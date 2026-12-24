@@ -4,10 +4,10 @@ import { useEffect, useRef, useState } from 'react';
 import type { UnitFamily } from '@/types/unit/UnitIndex';
 
 import { Button } from '@/components/ui';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { isReadOnlyUnitDefinition } from '@/services/units/unitLoaderService/definitionTypes';
 
 import { findLibraryEntry } from '../../components/units/findLibraryEntry';
-import { EditIcon } from './detail.icons';
 
 type DesignToOpen =
   | {
@@ -93,7 +93,7 @@ export function OpenDesignButton(design: DesignToOpen): React.ReactElement {
           'Open read-only'
         ) : (
           <>
-            <EditIcon className="mr-1 h-4 w-4" />
+            <AppIcon name="edit" className="mr-1" />
             {design.source === 'canonical' ? 'Customize' : 'Edit'}
           </>
         )}

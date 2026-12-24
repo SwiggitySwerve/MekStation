@@ -10,11 +10,15 @@ import type {
   IInitiativeRolledPayload,
   IMovementDeclaredPayload,
   IPhysicalAttackResolvedPayload,
+  IPilotHitPayload,
   IPSRResolvedPayload,
   ISpottingDeclaredPayload,
 } from '@/types/gameplay';
 
-import { criticalOutcome } from '@/components/gameplay/damageFeedback';
+import {
+  criticalOutcome,
+  stripLeadingGlyph,
+} from '@/components/gameplay/damageFeedback';
 import { damageLocationShortLabel } from '@/components/gameplay/effects/damageEffectHelpers';
 import { isCompleteSentence } from '@/components/gameplay/EventLogDisplay.conditionText';
 import { MOVED } from '@/components/gameplay/EventLogDisplay.formatters';
@@ -145,12 +149,13 @@ function groupsAt(groups: readonly IHitGroup[]): string {
   return [...byPlace].map(([at, damage]) => `${damage} ${at}`).join(', ');
 }
 
-/** An event's text without the unit's own name, which the row leads with. */
-function textAfterActor(text: string, actor?: string): string {
-  const at = actor ? text.indexOf(actor) : -1;
-  // Only at the start, or behind the one-character mark.
-  if (at !== 0 && at !== 2) return text;
-  return text.slice(0, at) + text.slice(at + actor!.length).replace(/^:? /, '');
+/** An event's text without its sign and the unit's own name, which the row
+ * leads with. */
+function textAfterActor(line: string, actor?: string): string {
+  const text = stripLeadingGlyph(line);
+  return actor && text.startsWith(actor)
+    ? text.slice(actor.length).replace(/^:? /, '')
+    : text;
 }
 
 function rowParts(
@@ -288,6 +293,23 @@ function rowParts(
             : damageAt(hit.damage, hit.location),
       };
     }
+    case GameEventType.PilotHit: {
+      const wound = event.payload as IPilotHitPayload;
+      if (!finite(wound.totalWounds)) return undefined;
+      return {
+        icon: 'damage',
+        actor: unit(wound.unitId),
+        text: 'Pilot hit',
+        result: [
+          `${wound.totalWounds}/6`,
+          wound.totalWounds >= 6
+            ? 'killed'
+            : wound.consciousnessCheckPassed === false && 'unconscious',
+        ]
+          .filter(Boolean)
+          .join(' '),
+      };
+    }
     case GameEventType.CriticalHitResolved: {
       const critical = event.payload as ICriticalHitResolvedPayload;
       if (!critical.componentName) return undefined;
@@ -357,7 +379,9 @@ export function replayLog(
       index: last,
       first: waiting ?? index,
       last,
-      sentence: full.actor ? `${full.actor} ${full.text}` : full.text,
+      sentence: [full.actor, stripLeadingGlyph(full.text)]
+        .filter(Boolean)
+        .join(' '),
     });
     waiting = undefined;
   };

@@ -17,6 +17,7 @@ import {
   TechBaseBadge,
   WeightClassBadge,
 } from '@/components/ui';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { SavedDesignEligibility } from '@/components/units/SavedDesignEligibility';
 import { UnitDesignDownloads } from '@/components/units/UnitDesignDownloads';
 import { UnitQuirkSummary } from '@/components/units/UnitQuirkSummary';
@@ -33,12 +34,6 @@ import {
 } from '@/components/units/VersionHistoryViewNotice';
 import { buildDesignCompareHref } from '@/pages-modules/compare/designCompareRoute';
 import { getUnitTypeDisplay } from '@/pages-modules/units/detail.constants';
-import {
-  CubeIcon,
-  FlameIcon,
-  ShieldIcon,
-  SpeedIcon,
-} from '@/pages-modules/units/detail.icons';
 import {
   parseUnitFields,
   resolveWeightClass,
@@ -100,7 +95,11 @@ function PhysicalPropertiesCard({
   readonly engine?: IParsedUnitFields['engine'];
 }) {
   return (
-    <StatCard title="Physical Properties" icon={<CubeIcon />} variant="emerald">
+    <StatCard
+      title="Physical Properties"
+      icon={<AppIcon name="weight" />}
+      variant="emerald"
+    >
       <StatList>
         <StatRow label="Tonnage" value={`${unit.tonnage} tons`} highlight />
         <StatRow label="Weight Class" value={resolveWeightClass(unit)} />
@@ -127,7 +126,11 @@ function MovementCard({
   readonly movement?: IParsedUnitFields['movement'];
 }) {
   return (
-    <StatCard title="Movement" icon={<SpeedIcon />} variant="cyan">
+    <StatCard
+      title="Movement"
+      icon={<AppIcon name="movement" />}
+      variant="cyan"
+    >
       <StatList>
         {movement?.walkMP !== undefined && (
           <StatRow label="Walk MP" value={movement.walkMP} highlight />
@@ -157,7 +160,7 @@ function ArmorCard({
   readonly totalArmor?: IParsedUnitFields['totalArmor'];
 }) {
   return (
-    <StatCard title="Armor" icon={<ShieldIcon />} variant="rose">
+    <StatCard title="Armor" icon={<AppIcon name="shield" />} variant="rose">
       <StatList>
         {totalArmor !== undefined && (
           <StatRow label="Total Armor" value={totalArmor} highlight />
@@ -183,7 +186,11 @@ function HeatManagementCard({
   if (!heatSinks) return null;
 
   return (
-    <StatCard title="Heat Management" icon={<FlameIcon />} variant="amber">
+    <StatCard
+      title="Heat Management"
+      icon={<AppIcon name="flame" />}
+      variant="amber"
+    >
       <StatList>
         {heatSinks.total !== undefined && (
           <StatRow label="Heat Sinks" value={heatSinks.total} highlight />

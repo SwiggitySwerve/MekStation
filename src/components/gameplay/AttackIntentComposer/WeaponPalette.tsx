@@ -59,7 +59,7 @@ function ToggleMarker({
         data-weapon-blocked-glyph="true"
         className="text-tactical-opposing w-3.5 flex-none text-center"
       >
-        {'⊘'}
+        <AppIcon name="unavailable" size="inline" className="-mx-px" />
       </span>
     );
   }
@@ -72,7 +72,7 @@ function ToggleMarker({
           : 'border-tactical-border-strong'
       }`}
     >
-      {assigned ? '✓' : ''}
+      {assigned && <AppIcon name="check" size="inline" />}
     </span>
   );
 }

@@ -5,10 +5,6 @@ import { battleGoal } from '@/utils/gameplay/objectives/crippleVictory';
 
 import type { IBattlePanelControls } from './useBattlePanels';
 
-import {
-  FoldedMapIcon,
-  TerrainIcon,
-} from '../HexMapDisplay/HexMapDisplay.controlIcons';
 import { turnStage, turnInstruction } from '../turnSequence/turnPresentation';
 import { COMPACT_MAP_GROUPS, useBattleSurface } from './BattleSurface';
 import styles from './CompactBattle.module.css';
@@ -16,8 +12,8 @@ import mapStyles from './MapTools.module.css';
 import { battlePanelTrigger } from './useBattlePanels';
 
 const toolIcons = {
-  View: <FoldedMapIcon />,
-  Terrain: <TerrainIcon />,
+  View: <AppIcon name="map" />,
+  Terrain: <AppIcon name="terrain" />,
   Targeting: <AppIcon name="encounter" className="size-5" />,
 };
 

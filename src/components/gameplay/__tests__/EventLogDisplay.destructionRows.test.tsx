@@ -124,9 +124,9 @@ describe('EventLogDisplay destruction rows', () => {
       expect(iconType(unitRow)).not.toBe(iconType(componentRow));
     }
     // Not by colour or glyph alone: the spoken row names the result.
-    expect(spokenText(unitRow)).toMatch(/ATL-7K ✕ destroyed/);
+    expect(spokenText(unitRow)).toMatch(/ATL-7K destroyed/);
     for (const componentRow of componentRows) {
-      expect(spokenText(componentRow)).not.toMatch(/✕ destroyed/);
+      expect(spokenText(componentRow)).not.toMatch(/ATL-7K destroyed/);
     }
   });
 
@@ -166,7 +166,7 @@ describe('EventLogDisplay destruction rows', () => {
     const row = rowFor(hiddenWreck);
 
     expect(hiddenWreck.type).toBe(GameEventType.UnitDestroyed);
-    expect(row).toHaveTextContent(/ATL-7K ✕ destroyed$/);
+    expect(row).toHaveTextContent(/ATL-7K destroyed$/);
     expect(spokenText(row)).not.toMatch(
       /center torso|ct destroyed|ammo|damage|component/i,
     );

@@ -289,6 +289,28 @@ describe('check-agent-invariants planted-violation & real-tree proof', () => {
     );
   });
 
+  it('rejects a screen that draws its own icon, and allows artwork and comments', () => {
+    const drawing = 'export const A = () => <svg><path d="M1 1" /></svg>;\n';
+    const dir = createTempRepo({
+      'src/components/x/Own.tsx': drawing,
+      'src/components/x/Frame.tsx': 'export const A = () => <SvgIcon />;\n',
+      'src/components/x/Sign.tsx':
+        "export const A = () => <b>{open ? '▾' : '⚠'}</b>;\n",
+      'src/components/x/Fine.tsx':
+        '/* ✓ <svg> */\n// ✕\nexport const A = () => <AppIcon name="check" />;\n',
+      'src/components/gameplay/minimap/Board.tsx': drawing,
+    });
+    const found = auditAgentInvariants({ root: dir })
+      .violations.filter((v) => v.rule === 'one-icon-component')
+      .map((v) => `${v.file}:${v.line}`)
+      .sort();
+    assert.deepEqual(found, [
+      'src/components/x/Frame.tsx:1',
+      'src/components/x/Own.tsx:1',
+      'src/components/x/Sign.tsx:1',
+    ]);
+  });
+
   it('rejects wall-clock budgets that PR unit shards can run, and allows gated or perf-lane ones', () => {
     const timed = (bound) =>
       `const start = Date.now();\nwork();\nconst elapsed = Date.now() - start;\nconst avg = elapsed / 10;\n${bound}\n`;

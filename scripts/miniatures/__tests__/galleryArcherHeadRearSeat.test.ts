@@ -2,7 +2,7 @@
  * The ARC-6S and ARC-7S carry a head laser facing aft (mm-data 50f7efef,
  * data/mekfiles/meks/3085u/Phoenix/Archer ARC-6S.mtf:139-143 and
  * Archer ARC-7S.mtf:138-142, both marked "(R)"). The Archer's cockpit is
- * sunk into its torso, so the gun lies on the raised deck behind it and
+ * sunk into its torso, so the gun seats in the raised spine behind it and
  * still leaves with the head.
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
@@ -55,23 +55,10 @@ const variants = [
   [archerId('7s'), 'Small Pulse Laser'],
 ] as const;
 
-/** Every other seat as it was: id, section, origin, forward, up, scale. */
+/** Every other ordinary seat on the fitted mech: id, section, origin, forward, up, scale. */
 const SEATS = [
-  ['hd-front', 'head', 0.1594, 12.5725, 37.1344, 0, 1, 0, 0, 0, 1, 0.5508],
-  [
-    'ct-front',
-    'center-torso',
-    -0.1594,
-    3.9774,
-    28.8469,
-    0,
-    1,
-    0,
-    0,
-    0,
-    1,
-    1.1016,
-  ],
+  ['hd-front', 'head', 0, 12.24, 35.9, 0, 1, 0, 0, 0, 1, 0.5508],
+  ['ct-front', 'center-torso', -2.23, 3.53, 28.98, 0, 1, 0, 0, 0, 1, 1.1016],
   [
     'ct-rear',
     'center-torso',
@@ -145,70 +132,42 @@ const SEATS = [
   [
     'la-front',
     'left-forearm',
-    -19.7221,
-    7.0204,
-    26.9133,
-    -0.2929,
-    0.9333,
-    -0.2077,
-    -0.0281,
-    0.2087,
-    0.9776,
+    -20.35,
+    7.07,
+    26.92,
+    -0.0818,
+    0.9747,
+    -0.2079,
+    -0.0174,
+    0.2072,
+    0.9781,
     0.8519,
   ],
   [
     'ra-front',
     'right-forearm',
-    19.7222,
-    7.0314,
-    26.9137,
-    0.2929,
-    0.9333,
-    -0.2077,
-    0.0281,
-    0.2087,
-    0.9776,
+    20.35,
+    7.07,
+    26.92,
+    0.0818,
+    0.9747,
+    -0.2079,
+    0.0174,
+    0.2072,
+    0.9781,
     0.8519,
   ],
   ['ll-front', 'left-shin', -8.1281, 5.8132, 10.6781, 0, 1, 0, 0, 0, 1, 0.7956],
   ['rl-front', 'right-shin', 8.1281, 5.7987, 10.6781, 0, 1, 0, 0, 0, 1, 0.7956],
-  [
-    'lt-front-2',
-    'left-torso',
-    -6.8531,
-    5.2317,
-    40.3219,
-    0,
-    1,
-    0,
-    0,
-    0,
-    1,
-    0.8877,
-  ],
-  [
-    'rt-front-2',
-    'right-torso',
-    6.8531,
-    5.2133,
-    40.3219,
-    0,
-    1,
-    0,
-    0,
-    0,
-    1,
-    0.8877,
-  ],
+  ['lt-front-2', 'left-torso', -6.77, 4.83, 40.16, 0, 1, 0, 0, 0, 1, 0.8877],
+  ['rt-front-2', 'right-torso', 6.77, 4.83, 40.16, 0, 1, 0, 0, 0, 1, 0.8877],
 ] as const;
 /** Where the coarse mesh puts a seat at another depth: y, z. */
 const BOARD: Readonly<Record<string, readonly [number, number]>> = {
-  'hd-front': [12.5642, 37.1344],
   'ct-rear': [-9.6674, 34.2656],
   'rt-front': [1.4344, 47.2668],
   'll-front': [5.8131, 10.6781],
   'rl-front': [5.7987, 10.6781],
-  'rt-front-2': [5.199, 40.3219],
 };
 
 /** Whether the ray straight out of any muzzle point meets this mesh. */
@@ -243,10 +202,12 @@ const range = (mesh: Mesh, axis: number) => {
   return [Math.min(...values), Math.max(...values)] as const;
 };
 
-/** Highest armor straight below any point of the gun's footprint. */
+/** Highest armor under the last 1.5 units of the barrel. The back now
+ * enters the raised spine, so the deck there must reach above the bore. */
 function deck(body: Mesh, gun: Mesh): number {
   const [x0, x1] = range(gun, 0),
-    [y0, y1] = range(gun, 1);
+    [y0] = range(gun, 1),
+    y1 = y0 + 1.5;
   const tree = body.filter((s) => s.group === G.Upper);
   const down = new Vector3(0, 0, -1),
     a = new Vector3(),
@@ -306,11 +267,11 @@ async function loadoutOf(id: string) {
 
 for (const level of LEVELS) {
   itWithModels(
-    'lays the rear Archer head seat level on the deck and moves no other seat on ' +
+    'keeps the rear Archer head gun in the spine and the ordinary guns on their measured seats on ' +
       level,
     async () => {
       const { table } = await source(level);
-      const seats = table.hardpoints;
+      const seats = table.hardpoints.filter((s) => !s.extraPoint);
       expect(seats.map((s) => s.id).sort()).toEqual(
         [...SEATS.map((s) => s[0]), 'hd-rear'].sort(),
       );
@@ -327,9 +288,8 @@ for (const level of LEVELS) {
         seats.find((s) => s.id === 'hd-front')!.anchor.rest.scale,
       );
       expect(origin[0]).toBe(0);
-      expect(origin[1]).toBe(2);
-      // 47.211 on the studio mesh, 47.191 on the board mesh.
-      expect(Math.abs(origin[2] - 47.2)).toBeLessThan(0.03);
+      expect(origin[1]).toBeCloseTo(-2.774, 2);
+      expect(origin[2]).toBeCloseTo(44.528, 2);
       for (const [id, section, ...values] of SEATS) {
         const seat = seats.find((s) => s.id === id)!;
         const { rest } = seat.anchor;
@@ -356,7 +316,7 @@ for (const level of LEVELS) {
     itWithModels(
       'seats the ' +
         id +
-        ' rear head gun aft, clear and on the deck on ' +
+        ' rear head gun in the spine, clear of the deck on ' +
         level,
       async () => {
         const { record, body, table } = await source(level);
@@ -401,13 +361,11 @@ for (const level of LEVELS) {
         ).checkLoadout(loadout);
         expect(mentions(found, 'hd-rear')).toBe(false);
         expect(found).not.toContain('missing:' + aft[0].instanceId);
-        // Let into the deck, with the whole bore above it.
+        // The rear of the housing meets armor. Its muzzle clears the deck.
         const top = deck(body, gun);
-        const [floor, roof] = range(gun, 2);
+        const [floor] = range(gun, 2);
         expect(crosses(meshTree(gun), meshTree(body))).toBe(true);
-        expect(top - floor).toBeGreaterThan(0.02);
-        expect(top - floor).toBeLessThan(0.45);
-        expect(roof - top).toBeGreaterThan(0.5);
+        expect(floor - top).toBeGreaterThan(1);
         expect(z).toBeGreaterThan(top);
       },
       600000,

@@ -17,6 +17,7 @@ import type {
   IGameplaySessionPort,
 } from '@/types/gameplay/GameplaySessionPort';
 
+import { AppIcon } from '@/components/ui/AppIcon';
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import { GameEventType, GameSide } from '@/types/gameplay';
 
@@ -41,24 +42,6 @@ export interface ConcedeButtonProps {
   readonly onNavigate?: (path: string) => void;
   /** Optional className for layout overrides. */
   readonly className?: string;
-}
-
-/** White flag: marks concede as ending the whole match, not one unit. */
-function ConcedeIcon(): React.ReactElement {
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 16 16"
-      className="size-3.5 shrink-0"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.6"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M3.5 14V2.5M3.5 3h8l-1.75 2.75L11.5 8.5h-8" />
-    </svg>
-  );
 }
 
 // =============================================================================
@@ -203,7 +186,7 @@ export function ConcedeButton({
         aria-label="Concede match"
         title={isGameOver ? 'Match already ended' : 'Concede the match'}
       >
-        <ConcedeIcon />
+        <AppIcon name="concede" size="inline" />
         Concede
       </button>
 

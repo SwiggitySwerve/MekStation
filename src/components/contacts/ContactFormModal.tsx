@@ -9,7 +9,6 @@ import { useEffect, useState } from 'react';
 
 import { Button, Input } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
-import { SvgIcon } from '@/components/ui/SvgIcon';
 
 // =============================================================================
 // Types
@@ -25,50 +24,6 @@ export interface EditingContact {
   id: string;
   nickname: string;
   notes: string;
-}
-
-// =============================================================================
-// Icons
-// =============================================================================
-
-function UserPlusIcon({ className = '' }: { className?: string }) {
-  return (
-    <SvgIcon
-      xmlns="http://www.w3.org/2000/svg"
-      fill="none"
-      viewBox="0 0 24 24"
-      stroke="currentColor"
-      className={className}
-    >
-      <path
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        d="M19 7.5v3m0 0v3m0-3h3m-3 0h-3m-2.25-4.125a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zM4 19.235v-.11a6.375 6.375 0 0112.75 0v.109A12.318 12.318 0 0110.374 21c-2.331 0-4.512-.645-6.374-1.766z"
-      />
-    </SvgIcon>
-  );
-}
-
-function PencilIcon({ className = '' }: { className?: string }) {
-  return <AppIcon name="edit" className={className} />;
-}
-
-function XMarkIcon({ className = '' }: { className?: string }) {
-  return (
-    <SvgIcon
-      xmlns="http://www.w3.org/2000/svg"
-      fill="none"
-      viewBox="0 0 24 24"
-      stroke="currentColor"
-      className={className}
-    >
-      <path
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        d="M6 18L18 6M6 6l12 12"
-      />
-    </SvgIcon>
-  );
 }
 
 // =============================================================================
@@ -122,7 +77,7 @@ export function AddContactDialog({
         <div className="border-border-theme-subtle relative border-b bg-gradient-to-r from-cyan-950/30 to-transparent px-6 py-5">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-cyan-600/20">
-              <UserPlusIcon className="h-5 w-5 text-cyan-400" />
+              <AppIcon name="add-person" className="text-cyan-400" />
             </div>
             <div>
               <h2 className="text-text-theme-primary text-lg font-semibold">
@@ -137,7 +92,7 @@ export function AddContactDialog({
             onClick={handleClose}
             className="text-text-theme-muted hover:text-text-theme-primary hover:bg-surface-raised/50 absolute top-4 right-4 rounded-lg p-2 transition-colors"
           >
-            <XMarkIcon />
+            <AppIcon name="close" />
           </button>
         </div>
 
@@ -278,7 +233,7 @@ export function EditContactDialog({
         <div className="border-border-theme-subtle relative border-b bg-gradient-to-r from-violet-950/30 to-transparent px-6 py-5">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-violet-600/20">
-              <PencilIcon className="h-5 w-5 text-violet-400" />
+              <AppIcon name="edit" className="text-violet-400" />
             </div>
             <div>
               <h2 className="text-text-theme-primary text-lg font-semibold">
@@ -293,7 +248,7 @@ export function EditContactDialog({
             onClick={onClose}
             className="text-text-theme-muted hover:text-text-theme-primary hover:bg-surface-raised/50 absolute top-4 right-4 rounded-lg p-2 transition-colors"
           >
-            <XMarkIcon />
+            <AppIcon name="close" />
           </button>
         </div>
 

@@ -9,6 +9,7 @@ import React from 'react';
 import type { IUnitToken, MapLayerId } from '@/types/gameplay';
 import type { IObjectiveMarker } from '@/types/scenario/ScenarioInterfaces';
 
+import { AppIcon } from '@/components/ui/AppIcon';
 import { Facing, GameSide, TokenUnitType } from '@/types/gameplay';
 
 import type { MapInteractionState } from '../useMapInteraction';
@@ -263,7 +264,7 @@ describe('LayerToggle', () => {
       sensors: true,
     });
     const markups = specs.map(
-      ({ Icon }) => render(<Icon />).container.innerHTML,
+      ({ icon }) => render(<AppIcon name={icon} />).container.innerHTML,
     );
     expect(new Set(markups).size).toBe(specs.length);
     for (const markup of markups) {

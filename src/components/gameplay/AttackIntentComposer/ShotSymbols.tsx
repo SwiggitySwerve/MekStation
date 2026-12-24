@@ -12,10 +12,6 @@ import {
 } from '@/lib/battle-session/planning/shotCover';
 import { canonicalModifierKey } from '@/utils/gameplay/toHit/calculationAudit.modifiers';
 
-import {
-  CoverIcon,
-  TerrainIcon,
-} from '../HexMapDisplay/HexMapDisplay.controlIcons';
 import { shotSymbols, type ShotSymbol } from './shotSymbolCatalog';
 
 export function ShotIcon({
@@ -38,9 +34,9 @@ export function ShotIcon({
     case '@spotter':
       return <AppIcon name="spotter" size="inline" />;
     case '@cover':
-      return <CoverIcon size="inline" />;
+      return <AppIcon name="cover" size="inline" />;
     case '@terrain':
-      return <TerrainIcon size="inline" />;
+      return <AppIcon name="terrain" size="inline" />;
     case '@to-hit':
       return <AppIcon name="to-hit" size="inline" />;
     default:

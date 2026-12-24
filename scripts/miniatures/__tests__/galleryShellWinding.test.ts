@@ -12,8 +12,20 @@ import { tallyEdges } from '../gallery/edgeTally';
 import { correctMirror, winding } from '../gallery/shellWinding';
 import { stripMesh } from '../gallery/stripMesh';
 
-function arm(x: number, inside = false, height = 10): IMiniatureSurface {
-  const geo = new BoxGeometry(3, 4, height).translate(x, 1, 22);
+function arm(
+  x: number,
+  inside = false,
+  height = 10,
+  segments = 1,
+): IMiniatureSurface {
+  const geo = new BoxGeometry(
+    3,
+    4,
+    height,
+    segments,
+    segments,
+    segments,
+  ).translate(x, 1, 22);
   const indices = Uint32Array.from(geo.getIndex()!.array);
   const normals = Float32Array.from(geo.getAttribute('normal').array);
   if (inside) {
@@ -58,6 +70,34 @@ describe('edge tally', () => {
 });
 
 describe('closed mirrored-shell winding', () => {
+  it('rejects a repeated corner even within the reference hole allowance', () => {
+    // More than 100 edges keep one open edge below the reference limit.
+    // The other two edges of the added triangle cancel on a shared edge.
+    const box = arm(8, false, 10, 3);
+    const [a, b] = box.indices;
+    const indices = Uint32Array.from([...box.indices, a, a, b]);
+    const mesh = stripMesh([{ ...box, indices }], G.Upper);
+    expect(winding(mesh, mesh.shells[0])).toMatchObject({
+      open: 1,
+      reference: false,
+    });
+  });
+
+  it('rejects two closed boxes joined only at a corner', () => {
+    const other = arm(11);
+    for (let i = 0; i < other.positions.length; i += 3) {
+      other.positions[i + 1] += 4;
+      other.positions[i + 2] += 10;
+    }
+    const mesh = stripMesh([right, other], G.Upper);
+    expect(mesh.shells).toHaveLength(1);
+    expect(winding(mesh, mesh.shells[0])).toMatchObject({
+      open: 0,
+      closed: false,
+      reference: false,
+    });
+  });
+
   it('corrects only the negative shell and preserves all positions and original buffers', () => {
     const before = surfaceDigest([left, right]);
     const fit = repair(left)!;

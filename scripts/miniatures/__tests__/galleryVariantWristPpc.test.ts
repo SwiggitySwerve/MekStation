@@ -2,10 +2,7 @@
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { assembleCustomMount } from '@/components/gameplay/miniatureAssets/assembleCustomMount';
 import { seatHardware } from '@/components/gameplay/miniatureAssets/seatHardware';
-import {
-  groupBounds,
-  surfaceDigest,
-} from '@/components/gameplay/miniatureAssets/surfaces';
+import { groupBounds } from '@/components/gameplay/miniatureAssets/surfaces';
 import {
   LEVELS,
   transformByFrame,
@@ -17,15 +14,14 @@ import {
   SectionId as S,
 } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
 import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
-import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 
 import { readGalleryJobs } from '../gallery/inputs';
+import { galleryBodyProblems, removalNotes } from '../gallery/packRules';
 import { prepareBody } from '../gallery/prepare';
+import { measuredSeat } from '../gallery/registration';
 import { verifyGalleryResult } from '../gallery/results';
-import { readGalleryRoster, type IGalleryRoster } from '../gallery/rosters';
-import { seatContact } from '../gallery/seats';
-import { selectGalleryPrint } from '../gallery/selection';
-import { wristPpcTable } from '../gallery/variantWristPpc';
+import reviewedPrints from '../gallery/reviewedPrints.json';
+import { readGalleryRoster } from '../gallery/rosters';
 import { expectListedGaps } from './listedGaps.test-support';
 
 /** The mech's tonnage sets every gun's size. */
@@ -49,97 +45,76 @@ async function read() {
     recipes,
     directory,
   } = readGalleryJobs([], ids);
-  const rosters = new Map<string, IGalleryRoster>();
-  for (const id of ids) rosters.set(id, await readGalleryRoster(id, C.BIPED));
-  const print = selectGalleryPrint(job, recipes, rosters, directory);
   const result = await prepareBody(job, recipes, directory, false);
   verifyGalleryResult(job, result, false);
-  return { job, rosters, print, result };
+  const { loadout } = await readGalleryRoster(
+    target,
+    result.record.configuration,
+  );
+  return { result, loadout };
 }
 let cached: ReturnType<typeof read> | undefined;
 const load = () => (cached ??= read());
 
 for (const level of LEVELS) {
   itWithModels(
-    'joins both 10S wrist sockets and clears the fist without moving the 5S guns on ' +
+    'packs the full-size 10S ER PPC on the ordinary forward wrist mount on ' +
       level,
     async () => {
-      const { print, job, result, rosters } = await load();
+      const { result, loadout } = await load();
       const { record } = result;
-      expect(record.approved).toBe(false);
-      expect(
-        record.variants.filter((v) => v.wristPpc).map((v) => v.stockId),
-      ).toEqual([target]);
       const variant = record.variants.find((v) => v.stockId === target)!;
-      const proof = variant.wristPpc![level];
-      // The wrist PPC is fitted although three left torso lasers collide.
-      expect(variant.clear).toBe(false);
-      expect(variant[level]).toEqual([
-        'collision:lt-front[0]/lt-front-2[0]',
-        'collision:lt-front[0]/lt-front-3[0]',
-        'collision:lt-front-2[0]/lt-front-3[0]',
-      ]);
+      expect(variant.clear).toBe(true);
+      expect(variant[level]).toEqual([]);
       await expectListedGaps(record);
-      const source = record.levels[level].table;
-      for (const v of record.variants)
-        if (v !== variant) expect(wristPpcTable(record, v, level)).toBe(source);
-      const table = wristPpcTable(record, variant, level);
-      expect(table.sectionCuts).toBe(source.sectionCuts);
-      expect(table.hardpoints.filter((s) => s.location !== L.LEFT_ARM)).toEqual(
-        source.hardpoints.filter((s) => s.location !== L.LEFT_ARM),
-      );
-      expect(table.hardpoints.filter((s) => s.location === L.LEFT_ARM)).toEqual(
-        [proof.seat],
-      );
-      const sleeves = source.hardpoints.filter(
-        (s) => s.location === L.LEFT_ARM,
-      );
-      expect(sleeves).toHaveLength(2);
-      const lower = sleeves[0];
-      const base = {
-        ...lower.anchor.rest,
-        origin: seatContact(lower),
-        scale: 1,
-      };
-      const inverse = invertFrame(base);
-      const { seat } = proof;
-      expect(seat.section).toBe(S.LEFT_FOREARM);
-      expect(seat.anchor.rest.forward).toEqual(base.forward);
-      expect(seat.anchor.rest.up).toEqual(base.up);
-      const gun = seatHardware(seat, ['ppc.er.s2'], level, SIZING).weapons[0];
-      const { lo, hi } = groupBounds(
-        transformByFrame(gun, inverse),
-        seat.group,
-      );
-      // Measure the rendered 10S in the lower sleeve frame. The gun has its
-      // table size and sits on the middle of the joined socket, which grows
-      // outwards from the lower sleeve. The board fist starts at x=1.05 and
-      // ends at y=3.83.
-      const box = gunExtents('ppc.er.s2', level, SIZING);
-      const middle =
-        (lower.barrelFit!.width * lower.anchor.rest.scale -
-          seat.barrelFit!.width * seat.anchor.rest.scale) /
-        2;
-      expect(hi[0] - lo[0]).toBeCloseTo(box.width, 3);
-      expect(hi[2] - lo[2]).toBeCloseTo(box.height, 3);
-      expect(hi[0]).toBeCloseTo(middle + box.width / 2, 3);
-      expect(hi[0]).toBeLessThan(1.05);
-      expect(hi[1]).toBeCloseTo(5.859, 3);
-      expect(lo[2]).toBeLessThan(0);
-      expect(hi[2]).toBeGreaterThan(2.1);
+      const review = reviewedPrints['thunderbolt-tdr-5s'];
+      expect(record.sourceHash).toBe(review.sourceHash);
+      expect(
+        galleryBodyProblems(
+          { ...record, review: removalNotes(record) },
+          new Set(),
+          { notes: review.notes },
+        ),
+      ).toEqual([]);
+
+      const { table } = record.levels[level];
       const input = {
         tonnage: TONNAGE,
         assetId: record.modelId,
         level,
-        bodySurfaces: print[level].strip.surfaces,
+        bodySurfaces: result.surfaces[level],
         table,
-        loadout: rosters.get(target)!.loadout,
+        loadout,
       };
       const assembled = assembleCustomMount(input);
-      expect(surfaceDigest(assembled.surfaces)).toBe(proof.stockHash);
       expect(assembled.placements.map((p) => p.instanceId)).toEqual(
         variant.weapons.map((w) => w.instanceId),
       );
+      const wrist = assembled.placements.find((p) => p.style === 'ppc.er.s2')!;
+      expect(wrist.hardpointId).toBe('la-front');
+      const seat = table.hardpoints.find((s) => s.id === wrist.hardpointId)!;
+      expect(seat.location).toBe(L.LEFT_ARM);
+      expect(seat.section).toBe(S.LEFT_FOREARM);
+      const frame = seat.anchor.rest;
+      const [x, y] = frame.forward;
+      expect(Math.atan2(Math.abs(x), y)).toBeLessThanOrEqual(Math.PI / 36);
+      const gun = seatHardware(seat, [wrist.style], level, SIZING).weapons[0];
+      const { lo, hi } = groupBounds(
+        transformByFrame(gun, invertFrame({ ...frame, scale: 1 })),
+        seat.group,
+      );
+      const box = gunExtents(wrist.style, level, SIZING);
+      expect(hi[0] - lo[0]).toBeCloseTo(box.width, 3);
+      expect(hi[2] - lo[2]).toBeCloseTo(box.height, 3);
+      // The table fixes the cross section. A replacement on a measured
+      // sleeve keeps the original muzzle reach from its new seat.
+      const sleeve = measuredSeat(seat);
+      expect(hi[1]).toBeCloseTo(
+        sleeve.barrelFit!.front * sleeve.anchor.rest.scale,
+        3,
+      );
+      expect(frame.forward).toEqual(sleeve.anchor.rest.forward);
+      expect(hi[0] + lo[0]).toBeCloseTo(0, 3);
       for (const section of [
         S.LEFT_HAND,
         S.LEFT_FOREARM,
@@ -152,19 +127,6 @@ for (const level of LEVELS) {
           section === S.LEFT_HAND,
         );
       }
-      const changed = { ...proof, seat: { ...seat, anchor: lower.anchor } };
-      const variants = record.variants.map((v) =>
-        v === variant
-          ? { ...v, wristPpc: { ...variant.wristPpc!, [level]: changed } }
-          : v,
-      );
-      expect(() =>
-        verifyGalleryResult(
-          job,
-          { ...result, record: { ...record, variants } },
-          false,
-        ),
-      ).toThrow(/wrist PPC/);
     },
     120_000,
   );

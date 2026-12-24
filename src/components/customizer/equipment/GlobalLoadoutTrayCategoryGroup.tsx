@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 
-import { SvgIcon } from '@/components/ui/SvgIcon';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { getCategoryIndicatorClass } from '@/utils/colors/equipmentColors';
 
 import { trayStyles } from './GlobalLoadoutTray.styles';
@@ -44,9 +44,9 @@ export function GlobalLoadoutTrayCategoryGroup({
 
   const groupIcon =
     grouping === 'location'
-      ? 'm12 21s7-4.35 7-11a7 7 0 1 0-14 0c0 6.65 7 11 7 11Zm0-8.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 5Z'
+      ? 'location'
       : grouping === 'fixed'
-        ? 'M7 11V7a5 5 0 0 1 10 0v4m-9 0h8a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2v-6a2 2 0 0 1 2-2Z'
+        ? 'lock'
         : // Category headers lead with their colour dot alone: a ≡ glyph
           // there read as a drag handle on a header that cannot be dragged.
           null;
@@ -73,13 +73,11 @@ export function GlobalLoadoutTrayCategoryGroup({
           />
         )}
         {groupIcon && (
-          <SvgIcon
+          <AppIcon
+            name={groupIcon}
             size="inline"
-            aria-hidden="true"
             className="text-text-theme-secondary"
-          >
-            <path d={groupIcon} />
-          </SvgIcon>
+          />
         )}
         <span
           className={`${trayStyles.text.secondary} text-text-theme-secondary min-w-0 truncate font-medium tracking-wide uppercase`}

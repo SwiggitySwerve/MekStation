@@ -2,44 +2,6 @@ import React from 'react';
 
 import { Button } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
-import { SvgIcon } from '@/components/ui/SvgIcon';
-
-function CheckIcon({ className = '' }: { className?: string }) {
-  return <AppIcon name="check" className={className} />;
-}
-
-function TrashIcon({ className = '' }: { className?: string }) {
-  return <AppIcon name="trash" className={className} />;
-}
-
-function PencilIcon({ className = '' }: { className?: string }) {
-  return <AppIcon name="edit" className={className} />;
-}
-
-function ShieldCheckIcon({ className = '' }: { className?: string }) {
-  return (
-    <SvgIcon className={className} aria-hidden="true">
-      <path d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z" />
-    </SvgIcon>
-  );
-}
-
-function ShieldExclamationIcon({ className = '' }: { className?: string }) {
-  return (
-    <SvgIcon
-      fill="none"
-      viewBox="0 0 24 24"
-      stroke="currentColor"
-      className={className}
-    >
-      <path
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        d="M12 9v3.75m0-10.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285zm0 13.036h.008v.008H12v-.008z"
-      />
-    </SvgIcon>
-  );
-}
 
 export interface ContactDeleteConfirmProps {
   isProcessing: boolean;
@@ -64,7 +26,7 @@ function ContactDeleteConfirm({
         disabled={isProcessing}
         isLoading={isProcessing}
       >
-        <CheckIcon className="h-4 w-4" />
+        <AppIcon name="check" />
         Confirm
       </Button>
       <Button
@@ -117,7 +79,7 @@ export function ContactCardActions({
             disabled={isProcessing}
             title="Edit nickname & notes"
           >
-            <PencilIcon className="h-4 w-4" />
+            <AppIcon name="edit" />
           </Button>
 
           <Button
@@ -129,9 +91,9 @@ export function ContactCardActions({
             className={isTrusted ? 'text-emerald-400' : 'text-text-theme-muted'}
           >
             {isTrusted ? (
-              <ShieldCheckIcon className="h-4 w-4" />
+              <AppIcon name="shield-check" />
             ) : (
-              <ShieldExclamationIcon className="h-4 w-4" />
+              <AppIcon name="shield-alert" />
             )}
           </Button>
 
@@ -143,7 +105,7 @@ export function ContactCardActions({
             title="Delete contact"
             className="text-red-400/70 hover:text-red-400"
           >
-            <TrashIcon className="h-4 w-4" />
+            <AppIcon name="trash" />
           </Button>
         </>
       )}

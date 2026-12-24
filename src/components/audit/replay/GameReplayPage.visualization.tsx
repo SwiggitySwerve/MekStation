@@ -7,12 +7,12 @@ import { DamagePlayheadContext } from '@/components/gameplay/DamageFloater';
 import { viewerKnownTokenHexes } from '@/components/gameplay/fogVisibility';
 import { HexMapDisplay } from '@/components/gameplay/HexMapDisplay/HexMapDisplay';
 import { Card } from '@/components/ui';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { selectReplayEventsUpToSequence } from '@/utils/gameplay/replayEventCursor';
 
 import type { ReplayProjection } from './GameReplayPage.types';
 import type { IReplayEventLine } from './replayEventLines';
 
-import { PlayCircleIcon } from './GameReplayPage.icons';
 import { ReplayEventText } from './ReplayEventList';
 
 interface ReplayVisualizationProps {
@@ -39,7 +39,7 @@ export function ReplayVisualization({
     return (
       <Card className="max-h-full w-full max-w-lg overflow-auto p-4 text-center lg:p-8">
         <div className="bg-surface-raised mx-auto mb-6 hidden h-20 w-20 items-center justify-center rounded-2xl lg:flex">
-          <PlayCircleIcon />
+          <AppIcon name="play" size="feature" className="text-accent" />
         </div>
         <h2 className="text-text-theme-primary mb-3 text-xl font-bold">
           No replay loaded
@@ -83,7 +83,7 @@ export function ReplayVisualization({
   return (
     <Card className="max-h-full w-full max-w-lg overflow-auto p-4 text-center lg:p-8">
       <div className="bg-surface-raised mx-auto mb-6 hidden h-20 w-20 items-center justify-center rounded-2xl lg:flex">
-        <PlayCircleIcon />
+        <AppIcon name="play" size="feature" className="text-accent" />
       </div>
       <h2 className="text-text-theme-primary mb-3 text-xl font-bold">
         Event {replay.currentIndex + 1} of {replay.totalEvents}

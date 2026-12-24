@@ -9,8 +9,8 @@ import React from 'react';
 
 import { ModalOverlay } from '@/components/customizer/dialogs/ModalOverlay';
 import { Button } from '@/components/ui';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { DialogTemplate } from '@/components/ui/DialogTemplate';
-import { SvgIcon } from '@/components/ui/SvgIcon';
 
 import type {
   DesktopSettingsDialogProps,
@@ -176,28 +176,9 @@ function DesktopSettingsHeader({
         className="text-text-theme-secondary hover:text-text-theme-primary rounded p-1"
         disabled={isSaving}
       >
-        <CloseIcon />
+        <AppIcon name="close" />
       </button>
     </div>
-  );
-}
-
-function CloseIcon(): React.ReactElement {
-  return (
-    <SvgIcon
-      size="control"
-      className="h-5 w-5"
-      fill="none"
-      stroke="currentColor"
-      viewBox="0 0 24 24"
-    >
-      <path
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeWidth={2}
-        d="M6 18L18 6M6 6l12 12"
-      />
-    </SvgIcon>
   );
 }
 

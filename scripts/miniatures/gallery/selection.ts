@@ -6,6 +6,8 @@
 import type { IMiniatureAsset } from '@/components/gameplay/miniatureAssets/pack';
 import type { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 
+import { HardpointFacing } from '@/components/gameplay/miniatureHierarchy/hardpoints';
+
 import type { IRecipe } from '../recipes';
 import type { IHeldToolInput } from './heldTool';
 import type { IGalleryJob } from './inputs';
@@ -17,6 +19,7 @@ import {
   checkedGalleryUnit,
   physicalSectionsForBody,
 } from '../mounts/hardpoints';
+import { readPointsFile } from '../mounts/points';
 import { readGalleryLevel } from './inputs';
 import { pairObservedSword } from './observedSword';
 import { pairPrint } from './pairedPrint';
@@ -114,13 +117,19 @@ export function* galleryPrints(
       ...recipe.treatment,
       ...entry.alignment,
     };
+    // A partial roster can omit the only rear gun on a head or limb.
+    // Still measure its original socket before applying the reviewed move.
+    const rearLocations = new Set(rear);
+    for (const seat of readPointsFile(asset.id)?.seats ?? [])
+      if (seat.moved && seat.facing === HardpointFacing.REAR)
+        rearLocations.add(seat.location);
     const geometry: IGalleryGeometry = {
       configuration,
       waist,
       cockpit,
       rigid: !!rigid,
       sections: physicalSectionsForBody(stockId, configuration),
-      rearLocations: [...rear],
+      rearLocations: [...rearLocations],
     };
     const identified = !!asset.designId;
     return {

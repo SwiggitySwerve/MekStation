@@ -195,7 +195,7 @@ describe('live battle event log under fog of war', () => {
     expect(rows).not.toMatch(/Heat \+7/);
     expect(rows).not.toMatch(/total: 17/);
     expect(rows).not.toMatch(/took 9 damage/);
-    expect(rows).toMatch(/✕ Hunchback HBK-4G destroyed/);
+    expect(rows).toMatch(/Hunchback HBK-4G destroyed/);
     expect(rows).not.toMatch(/cumulative damage|undefined/);
 
     // The count badge counts only what the viewer may see.
@@ -221,7 +221,7 @@ describe('live battle event log under fog of war', () => {
     expect(rows).toMatch(/Walked \(3 MP\)/);
     expect(rows).toMatch(/Heat \+7 from \w+ \(total: 17\)/);
     expect(rows).toMatch(/took 9 damage/);
-    expect(rows).toMatch(/✕ Hunchback HBK-4G destroyed \(cumulative damage\)/);
+    expect(rows).toMatch(/Hunchback HBK-4G destroyed \(cumulative damage\)/);
     expect(screen.getByTestId('event-log-count')).toHaveTextContent(
       `(${session.events.length})`,
     );

@@ -7,7 +7,7 @@ import { useState } from 'react';
 import type { ICampaign } from '@/types/campaign/Campaign';
 
 import { PageLayout, Card, EmptyState, Badge } from '@/components/ui';
-import { SvgIcon } from '@/components/ui/SvgIcon';
+import { AppIcon } from '@/components/ui/AppIcon';
 import {
   CampaignPageFrame,
   useCampaignPageShell,
@@ -63,39 +63,16 @@ function ForceNode({
       >
         {/* Expand/Collapse Icon */}
         {hasChildren ? (
-          <SvgIcon
-            size="control"
+          <AppIcon
+            name="chevron-right"
             className={`text-text-theme-secondary h-4 w-4 transition-transform ${isExpanded ? 'rotate-90' : ''}`}
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
-          >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth={2}
-              d="M9 5l7 7-7 7"
-            />
-          </SvgIcon>
+          />
         ) : (
           <div className="w-4" />
         )}
 
         {/* Force Icon */}
-        <SvgIcon
-          size="control"
-          className="text-accent h-5 w-5"
-          fill="none"
-          stroke="currentColor"
-          viewBox="0 0 24 24"
-        >
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeWidth={2}
-            d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"
-          />
-        </SvgIcon>
+        <AppIcon name="force" className="text-accent" />
 
         {/* Force Name */}
         <span className="text-text-theme-primary min-w-0 flex-1 basis-32 font-semibold">
@@ -180,20 +157,11 @@ export default function ForcesPage(): React.ReactElement {
         <EmptyState
           icon={
             <div className="bg-surface-raised/50 mx-auto flex h-16 w-16 items-center justify-center rounded-full">
-              <SvgIcon
+              <AppIcon
+                name="warning"
                 size="feature"
-                className="text-text-theme-muted h-8 w-8"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={1.5}
-                  d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
-                />
-              </SvgIcon>
+                className="text-text-theme-muted"
+              />
             </div>
           }
           title="Campaign not found"
@@ -218,20 +186,11 @@ export default function ForcesPage(): React.ReactElement {
         <EmptyState
           icon={
             <div className="bg-surface-raised/50 mx-auto flex h-16 w-16 items-center justify-center rounded-full">
-              <SvgIcon
+              <AppIcon
+                name="force"
                 size="feature"
-                className="text-text-theme-muted h-8 w-8"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"
-                />
-              </SvgIcon>
+                className="text-text-theme-muted"
+              />
             </div>
           }
           title="No force structure"

@@ -8,7 +8,7 @@ import { useRouter } from 'next/router';
 import { useEffect, useRef, useState } from 'react';
 
 import { Button, Card } from '@/components/ui';
-import { SvgIcon } from '@/components/ui/SvgIcon';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { navigateToGameSession } from '@/lib/battle-session/tacticalNavigation';
 import GameSessionPage from '@/pages/gameplay/games/[id]';
 import { useGameplaySelector } from '@/stores/useGameplayStore';
@@ -241,20 +241,11 @@ export function QuickGamePlay(): React.ReactElement {
       <div className="bg-surface-deep flex min-h-screen items-center justify-center">
         <Card className="mx-4 max-w-md border-red-700/50">
           <div className="p-6 text-center">
-            <SvgIcon
+            <AppIcon
+              name="warning"
               size="hero"
-              className="mx-auto mb-4 h-12 w-12 text-red-400"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L4.082 16.5c-.77.833.192 2.5 1.732 2.5z"
-              />
-            </SvgIcon>
+              className="mx-auto mb-4 text-red-400"
+            />
             <h3 className="mb-2 text-lg font-medium text-red-300">
               Battle Error
             </h3>

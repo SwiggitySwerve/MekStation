@@ -15,6 +15,7 @@ import type { IRawSerializedUnit } from '@/services/units/unitLoaderService/type
 import type { IUnrecoveredCriticalSlot } from '@/types/unit/UnitLoadDiagnostics';
 
 import { UnrecoveredCriticalSlotsNotice } from '@/components/customizer/shared/UnrecoveredCriticalSlotsNotice';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { Button } from '@/components/ui/Button';
 import { DialogTemplate } from '@/components/ui/DialogTemplate';
 import {
@@ -24,13 +25,6 @@ import {
 import { logger } from '@/utils/logger';
 
 import { customizerStyles as cs } from '../styles';
-import {
-  CheckIcon,
-  CloseIcon,
-  ErrorIcon,
-  SpinnerIcon,
-  WarningIcon,
-} from './dialogPresentation';
 import {
   SaveUnitDialogConstructionStatus,
   type ConstructionValidationState,
@@ -113,19 +107,19 @@ function ValidationStatusIndicator({
   const messages: Partial<Record<ValidationStatus, React.ReactElement>> = {
     validating: (
       <div className="text-text-theme-secondary flex items-center gap-2">
-        <SpinnerIcon size="inline" />
+        <AppIcon name="loader" size="inline" className="animate-spin" />
         <span className="text-sm">Checking availability...</span>
       </div>
     ),
     valid: (
       <div className="flex items-center gap-2 text-green-400">
-        <CheckIcon />
+        <AppIcon name="check" size="inline" />
         <span className="text-sm">Name is available</span>
       </div>
     ),
     'canonical-conflict': (
       <div className="flex items-center gap-2 text-red-400">
-        <CloseIcon size="inline" />
+        <AppIcon name="close" size="inline" />
         <span className="text-sm">
           {result?.errorMessage || 'Conflicts with official unit'}
         </span>
@@ -133,13 +127,13 @@ function ValidationStatusIndicator({
     ),
     'custom-conflict': (
       <div className="text-accent flex items-center gap-2">
-        <WarningIcon />
+        <AppIcon name="warning" size="inline" />
         <span className="text-sm">Conflicts with existing custom unit</span>
       </div>
     ),
     error: (
       <div className="flex items-center gap-2 text-red-400">
-        <ErrorIcon />
+        <AppIcon name="info" size="inline" />
         <span className="text-sm">
           {result?.errorMessage || 'Invalid name'}
         </span>

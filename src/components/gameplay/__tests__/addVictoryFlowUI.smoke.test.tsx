@@ -427,7 +427,7 @@ describe('add-victory-flow-ui — smoke test', () => {
   });
 
   describe('EventLogDisplay damage-feedback wiring', () => {
-    it('renders DamageApplied via formatDamageEntry (includes ✓ glyph)', () => {
+    it('renders DamageApplied via formatDamageEntry', () => {
       const damageEvent: IGameEvent = {
         id: 'd-1',
         gameId: 'g',
@@ -449,8 +449,7 @@ describe('add-victory-flow-ui — smoke test', () => {
 
       render(<EventLogDisplay events={[damageEvent]} />);
       const row = screen.getByTestId('event-row');
-      // Canonical formatter output: glyph + canonical wording.
-      expect(row.title).toContain('✓');
+      // Canonical formatter output: canonical wording.
       expect(row.title).toContain('5 damage');
       expect(row.title).toContain('Center Torso');
     });

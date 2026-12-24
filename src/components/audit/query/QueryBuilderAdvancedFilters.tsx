@@ -2,9 +2,8 @@ import React from 'react';
 
 import type { IEventQueryFilters, IEventContext } from '@/types/events';
 
+import { AppIcon } from '@/components/ui/AppIcon';
 import { Input } from '@/components/ui/Input';
-
-import { ChevronDownIcon, ChevronUpIcon } from './QueryBuilderIcons';
 
 interface QueryBuilderAdvancedFiltersProps {
   isOpen: boolean;
@@ -31,7 +30,11 @@ export function QueryBuilderAdvancedFilters({
         className="bg-surface-raised/30 text-text-theme-secondary hover:text-text-theme-primary flex w-full items-center justify-between px-4 py-3 transition-colors duration-150"
       >
         <span className="text-sm font-medium">Advanced Filters</span>
-        {isOpen ? <ChevronUpIcon /> : <ChevronDownIcon />}
+        {isOpen ? (
+          <AppIcon name="chevron-up" size="inline" />
+        ) : (
+          <AppIcon name="chevron-down" size="inline" />
+        )}
       </button>
 
       {isOpen && (

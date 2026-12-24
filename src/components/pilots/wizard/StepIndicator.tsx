@@ -1,6 +1,6 @@
 import React from 'react';
 
-import { SvgIcon } from '@/components/ui/SvgIcon';
+import { AppIcon } from '@/components/ui/AppIcon';
 
 import { type CreationMode, type WizardStep } from './WizardTypes';
 
@@ -51,20 +51,7 @@ export function StepIndicator({
                 } `}
               >
                 {isCompleted ? (
-                  <SvgIcon
-                    size="inline"
-                    className="h-4 w-4"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M5 13l4 4L19 7"
-                    />
-                  </SvgIcon>
+                  <AppIcon name="check" size="inline" />
                 ) : (
                   index + 1
                 )}

@@ -6,9 +6,8 @@
  * "MEK" uses the badge cyan and "STATION" follows the theme text colour, so
  * the mark reads on every dark theme without a framing block.
  */
+import Image from 'next/image';
 import React from 'react';
-
-import { MekStationIcon } from './icons/NavigationIcons';
 
 /** Cyan sampled from the badge outline in /icons/icon-128x128.png. */
 const BADGE_CYAN = '#62f6ee';
@@ -43,7 +42,13 @@ export function MekStationBrand({
     <span
       className={`text-text-theme-primary items-center gap-[6px] ${editor ? 'hidden md:flex' : 'flex'}`}
     >
-      <MekStationIcon size={40} className="shrink-0" decorative />
+      <Image
+        src="/icons/icon-128x128.png"
+        alt=""
+        width={40}
+        height={40}
+        className="shrink-0 object-contain"
+      />
       <svg
         viewBox={`0 0 ${WORDMARK_WIDTH} ${WORDMARK_HEIGHT}`}
         aria-hidden="true"

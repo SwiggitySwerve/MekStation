@@ -7,15 +7,8 @@ import { useRouter } from 'next/router';
 import React, { ReactElement } from 'react';
 
 import { ModeAvailabilityNotice } from '@/components/multiplayer/ModeAvailabilityNotice';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { useMobileSidebarSelector } from '@/stores/useNavigationStore';
-
-import {
-  HomeIcon,
-  BookIcon,
-  ForceIcon,
-  GameplayIcon,
-  GearIcon,
-} from './icons/NavigationIcons';
 
 interface NavItem {
   label: string;
@@ -28,32 +21,32 @@ const navItems: NavItem[] = [
   {
     label: 'Home',
     href: '/',
-    icon: <HomeIcon />,
+    icon: <AppIcon name="home" />,
     matchPaths: ['/'],
   },
   {
     label: 'Browse',
     href: '/compendium',
-    icon: <BookIcon />,
+    icon: <AppIcon name="book" />,
     matchPaths: ['/compendium', '/units'],
   },
   {
     label: 'Gameplay',
     href: '/gameplay',
-    icon: <GameplayIcon />,
+    icon: <AppIcon name="gameplay" />,
     matchPaths: ['/gameplay'],
   },
   {
     label: 'Multiplayer',
     href: '/multiplayer',
     // A group of pilots, so Multiplayer reads apart from Gameplay's puzzle piece.
-    icon: <ForceIcon />,
+    icon: <AppIcon name="players" />,
     matchPaths: ['/multiplayer'],
   },
   {
     label: 'Settings',
     href: '/settings',
-    icon: <GearIcon />,
+    icon: <AppIcon name="settings" />,
     matchPaths: ['/settings'],
   },
 ];

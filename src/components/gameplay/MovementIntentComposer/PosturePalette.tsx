@@ -71,9 +71,7 @@ function BackwardButton({
       }`}
     >
       {backward && (
-        <span aria-hidden="true" className="text-tactical-primary">
-          {'✓'}
-        </span>
+        <AppIcon name="check" size="inline" className="text-tactical-primary" />
       )}
       {WALK_BACKWARDS_LABEL}
     </button>
@@ -125,7 +123,7 @@ function PostureButton({
           // Non-color-only disabled encoding: a blocked glyph so the disabled
           // state is distinguishable without relying on the dimmed hue alone.
           <span aria-hidden="true" data-posture-disabled-glyph="true">
-            {'⊘'}
+            <AppIcon name="unavailable" size="inline" />
           </span>
         )}
         {compact ? (

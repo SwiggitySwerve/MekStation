@@ -18,7 +18,6 @@ import { canFitPodLasers } from './variantPodLasers';
 import { canFitVariantShield } from './variantShield';
 import { canFitSpikes } from './variantSpikes';
 import { canFitVariantSword } from './variantSword';
-import { canFitWristPpc } from './variantWristPpc';
 
 type Inventory = ReturnType<typeof readGalleryJobs>;
 type Context = Omit<Inventory, 'jobs'> & { readonly views: boolean };
@@ -44,7 +43,6 @@ const variantFits = [
     eligible: canFitStockAdjustment,
   },
   { key: 'sword', label: 'sword', eligible: canFitVariantSword },
-  { key: 'wristPpc', label: 'wrist PPC', eligible: canFitWristPpc },
 ] as const satisfies readonly {
   key: keyof Measurement['record']['variants'][number];
   label: string;

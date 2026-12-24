@@ -2,7 +2,6 @@
  * Stock and custom weapons on the prepared Panther.
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
-import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type { IMiniatureMount } from '@/components/gameplay/miniatureWorkshop/loadout/types';
 
 import { describeWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
@@ -36,6 +35,14 @@ import { readBodyRecipes } from '../mounts/bodies';
 import { crosses, meshTree } from '../mounts/checks';
 import { weaponSizeFailures } from '../weaponSizeCheck';
 import {
+  checkOrdinaryGuns,
+  laser,
+  rack,
+  row,
+  sections,
+  trianglesOnlyIn,
+} from './galleryGuns.test-support';
+import {
   extractBareBody,
   preparedBodyModels,
 } from './preparedBody.test-support';
@@ -62,53 +69,6 @@ const additions: Readonly<Record<string, string>> = {
   'panther-pnt-14s': 'lt-01-lower=rocket.s2.r15',
   'panther-pnt-16k': 'ct-upper=streak.srm.s1.r4',
 };
-const sections = [
-  [L.HEAD, 1],
-  [L.CENTER_TORSO, 2],
-  [L.LEFT_LEG, 2],
-  [L.RIGHT_LEG, 2],
-  [L.LEFT_ARM, 8],
-  [L.RIGHT_ARM, 8],
-  [L.LEFT_TORSO, 12],
-  [L.RIGHT_TORSO, 12],
-] as const;
-const laser = 'Medium Laser';
-const rack = 'SRM 4';
-function row(location: L, names: readonly string[]): IMiniatureMount[] {
-  return names.map((name, i) => ({
-    instanceId: location + '-' + i,
-    location,
-    name,
-    equipmentId: name,
-    isRearMounted: false,
-  }));
-}
-
-/** The triangles of `surfaces` that `rest` does not have. */
-function trianglesOnlyIn(
-  surfaces: readonly IMiniatureSurface[],
-  rest: readonly IMiniatureSurface[],
-): IMiniatureSurface[] {
-  const keys = ({ positions, indices }: IMiniatureSurface) =>
-    Array.from({ length: indices.length / 3 }, (_, t) =>
-      [0, 1, 2]
-        .map((c) => {
-          const at = indices[t * 3 + c] * 3;
-          return positions.slice(at, at + 3).join();
-        })
-        .sort()
-        .join('|'),
-    );
-  const kept = new Set(rest.flatMap(keys));
-  return surfaces.flatMap((surface) => {
-    const all = keys(surface);
-    const indices = surface.indices.filter(
-      (_, i) => !kept.has(all[Math.floor(i / 3)]),
-    );
-    return indices.length ? [{ ...surface, indices }] : [];
-  });
-}
-
 for (const level of LEVELS)
   describeWithModels('Prepared Panther on ' + level, () => {
     const options = { assetId, table, level, tonnage, bodySurfaces: [] };
@@ -266,50 +226,6 @@ for (const level of LEVELS)
     });
 
     it('clears ordinary guns and mixed launcher banks on either side', () => {
-      for (const [location, count] of sections) {
-        const check = (names: readonly string[]) => {
-          const issues = verifier.checkLoadout(row(location, names));
-          expect([location, names, issues]).toEqual([location, names, []]);
-        };
-        for (const [gun, slots] of [
-          [laser, 1],
-          ['Machine Gun', 1],
-          ['SRM 2', 1],
-          [rack, 1],
-          ['LRM 5', 1],
-          ['SRM 6', 2],
-          ['LRM 10', 2],
-          ['Large Laser', 2],
-          ['LRM 15', 3],
-          ['PPC', 3],
-          ['AC/5', 4],
-        ] as const) {
-          for (let n = 1; n <= Math.min(4, Math.floor(count / slots)); n++)
-            check(Array(n).fill(gun));
-        }
-        if (count >= 2) {
-          const mixed = [laser, rack, 'Machine Gun'].slice(0, count);
-          check(mixed);
-          check(mixed.reverse());
-        }
-        if (count < 8) continue;
-        for (const third of ['SRM 2', rack, 'SRM 6', 'LRM 5', 'LRM 10']) {
-          for (let i = 0; i < 3; i++) {
-            const names = ['LRM 15', 'LRM 15'];
-            names.splice(i, 0, third);
-            check(names);
-          }
-        }
-        for (const names of [
-          ['LRM 10', 'Large Laser', 'SRM 2', 'LRM 5'],
-          ['AC/5', 'PPC', laser],
-          ['LRM 15', laser, rack, 'LRM 10'],
-        ]) {
-          check(names);
-          check([...names].reverse());
-        }
-        for (let mask = 0; mask < 16; mask++)
-          check([0, 1, 2, 3].map((i) => (mask & (1 << i) ? rack : laser)));
-      }
+      checkOrdinaryGuns(verifier);
     });
   });

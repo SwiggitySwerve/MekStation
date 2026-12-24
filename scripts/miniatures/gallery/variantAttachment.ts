@@ -21,7 +21,6 @@ import { fitVariantRail } from './variantRail';
 import { fitVariantShield } from './variantShield';
 import { fitVariantSpikes } from './variantSpikes';
 import { fitVariantSword } from './variantSword';
-import { fitVariantWristPpc } from './variantWristPpc';
 
 type Stock = IGalleryPrint['stock'][number];
 
@@ -55,7 +54,6 @@ interface IVariantAttachment extends Pick<Stock, 'roster' | 'status'> {
     readonly backRack?: ReturnType<typeof fitVariantBackRack>;
     readonly podLasers?: ReturnType<typeof fitVariantPodLasers>;
     readonly stockAdjustment?: ReturnType<typeof fitStockAdjustment>;
-    readonly wristPpc?: ReturnType<typeof fitVariantWristPpc>;
   };
 }
 
@@ -189,14 +187,4 @@ export function fitVariantAttachment({
     judge(),
   );
   if (stockAdjustment) return attach({ stockAdjustment });
-  const wristPpc = fitVariantWristPpc(
-    body,
-    choice,
-    item,
-    levels,
-    high,
-    low,
-    judge(),
-  );
-  if (wristPpc) return attach({ wristPpc });
 }

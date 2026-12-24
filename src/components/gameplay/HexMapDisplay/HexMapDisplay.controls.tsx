@@ -9,6 +9,8 @@
  */
 import React, { useId, useLayoutEffect, useRef, useState } from 'react';
 
+import { AppIcon } from '@/components/ui/AppIcon';
+
 import type { MapControlsProps } from './HexMapDisplay.types';
 
 import { BattleFullscreenButton } from '../compactBattle/BattleMenu';
@@ -19,7 +21,6 @@ import {
 } from '../compactBattle/BattleSurface';
 import styles from '../compactBattle/CompactBattle.module.css';
 import mapStyles from '../compactBattle/MapTools.module.css';
-import { LayerNamesIcon, PinLayerRailIcon } from './HexMapDisplay.controlIcons';
 import {
   controlButtonClass,
   TOOLBAR_CAMERA_GROUP_CLASS,
@@ -158,7 +159,7 @@ export function MapControls(props: MapControlsProps): React.ReactElement {
             aria-pressed={showLayers}
             onClick={() => setShowLayers(!showLayers)}
           >
-            <PinLayerRailIcon />
+            <AppIcon name="pin" />
             <span className="sr-only">Show layer buttons on wide maps</span>
           </button>
         )}
@@ -321,7 +322,7 @@ function MapToolbar({
               data-testid="overlay-labels-toggle"
               data-control-tone="idle"
             >
-              <LayerNamesIcon />
+              <AppIcon name="list" />
               {showLayerNames && (
                 <span className="whitespace-nowrap" aria-hidden="true">
                   Hide names

@@ -322,15 +322,36 @@ itWithModels(
       const face = level.table.hardpoints.find(
         (s) => s.id === launcher.hardpointId,
       )!;
-      expect(face.podFace!.width * face.anchor.rest.scale).toBeCloseTo(
+      // The cut spans the whole bay. Its inset plate fits the chamfers
+      // of the simplified mesh, including at the four back corners.
+      const measured = face.moved!.was;
+      expect(measured.podFace!.width * face.anchor.rest.scale).toBeCloseTo(
         rack.width,
         5,
+      );
+      expect(measured.podFace!.height * face.anchor.rest.scale).toBeCloseTo(
+        rack.height,
+        5,
+      );
+      expect(face.podFace!.width * face.anchor.rest.scale).toBeCloseTo(
+        5.339,
+        3,
+      );
+      expect(face.podFace!.height * face.anchor.rest.scale).toBeCloseTo(
+        6.703,
+        3,
       );
       const report = record.alignment.find(
         (r) => r.level === detail && r.instanceId === launcher.instanceId,
       )!;
-      expect(report.width).toBeCloseTo(rack.width, 2);
-      expect(report.height).toBeCloseTo(rack.height, 2);
+      expect(report.width).toBeCloseTo(
+        face.podFace!.width * face.anchor.rest.scale,
+        2,
+      );
+      expect(report.height).toBeCloseTo(
+        face.podFace!.height * face.anchor.rest.scale,
+        2,
+      );
       for (const gun of shots.filter((p) => p !== launcher)) {
         const seat = level.table.hardpoints.find(
           (s) => s.id === gun.hardpointId,
@@ -350,7 +371,9 @@ itWithModels(
       expect(new Set(left.map((p) => p.hardpointId)).size).toBe(3);
       const bank = level.table.hardpoints.filter(
         (s) =>
-          s.location === L.LEFT_TORSO && s.facing === HardpointFacing.FRONT,
+          s.location === L.LEFT_TORSO &&
+          s.facing === HardpointFacing.FRONT &&
+          !s.extraPoint,
       );
       expect(bank.map((s) => s.id)).toEqual([
         'lt-front',
@@ -385,32 +408,12 @@ itWithModels(
           const opposite = level.table.hardpoints.find(
             (s) => s.id === other.hardpointId,
           )!;
-          // A seat moved off its mirrored place to clear a neighbor carries
-          // no issue in any variant. The board takes the studio's moves.
-          const moved = [seat.id, opposite.id].filter(
-            (id) =>
-              level.moved.includes(id) ||
-              record.levels.studio.moved.includes(id),
-          );
-          if (moved.length) {
-            expect(moved).toEqual(['rt-front-3']);
-            // Its place, on both levels: inboard of the mirrored seat, above it.
-            [6.2156, 4.9843, 40.6406].forEach((v, i) =>
-              expect(seatContact(opposite)[i]).toBeCloseTo(v, 3),
-            );
-            const issues = record.variants.flatMap((v) => v[detail]);
-            expect(
-              issues.filter((issue) =>
-                issue.split(/[^\w-]+/).some((word) => moved.includes(word)),
-              ),
-            ).toEqual([]);
-          } else {
-            const [x, y, z] = seatContact(seat);
-            const [rx, ry, rz] = seatContact(opposite);
-            expect(rx).toBeCloseTo(-x, 4);
-            expect(rz).toBeCloseTo(z, 4);
-            expect(Math.abs(ry - y)).toBeLessThan(0.05);
-          }
+          // The inner pair has room for a launcher on either side now.
+          const [x, y, z] = seatContact(seat);
+          const [rx, ry, rz] = seatContact(opposite);
+          expect(rx).toBeCloseTo(-x, 4);
+          expect(rz).toBeCloseTo(z, 4);
+          expect(ry).toBeCloseTo(y, 4);
           expect(fit.width).toBeCloseTo(peer.width!, 4);
           expect(fit.depth).toBeCloseTo(peer.depth!, 4);
         }

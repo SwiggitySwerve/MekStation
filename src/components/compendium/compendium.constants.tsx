@@ -1,14 +1,6 @@
 import React from 'react';
 
-import {
-  StructureIcon,
-  LightningIcon,
-  ShieldIcon,
-  FlameIcon,
-  GyroIcon,
-  RocketIcon,
-  ListIcon,
-} from './CompendiumIcons';
+import { AppIcon } from '@/components/ui/AppIcon';
 
 export interface RuleSection {
   id: string;
@@ -17,11 +9,11 @@ export interface RuleSection {
 }
 
 export const RULE_SECTIONS: RuleSection[] = [
-  { id: 'structure', title: 'Structure', icon: <StructureIcon /> },
-  { id: 'engine', title: 'Engine', icon: <LightningIcon /> },
-  { id: 'armor', title: 'Armor', icon: <ShieldIcon /> },
-  { id: 'heatsinks', title: 'Heat Sinks', icon: <FlameIcon /> },
-  { id: 'gyro', title: 'Gyro', icon: <GyroIcon /> },
-  { id: 'movement', title: 'Movement', icon: <RocketIcon /> },
-  { id: 'criticals', title: 'Criticals', icon: <ListIcon /> },
+  { id: 'structure', title: 'Structure', icon: <AppIcon name="structure" /> },
+  { id: 'engine', title: 'Engine', icon: <AppIcon name="engine" /> },
+  { id: 'armor', title: 'Armor', icon: <AppIcon name="shield" /> },
+  { id: 'heatsinks', title: 'Heat Sinks', icon: <AppIcon name="flame" /> },
+  { id: 'gyro', title: 'Gyro', icon: <AppIcon name="orbit" /> },
+  { id: 'movement', title: 'Movement', icon: <AppIcon name="movement" /> },
+  { id: 'criticals', title: 'Criticals', icon: <AppIcon name="criticals" /> },
 ];

@@ -1,7 +1,7 @@
 import React from 'react';
 
 import { Badge } from '@/components/ui';
-import { SvgIcon } from '@/components/ui/SvgIcon';
+import { AppIcon } from '@/components/ui/AppIcon';
 
 import { CreationMode, MODE_INFO } from './WizardTypes';
 
@@ -40,27 +40,14 @@ function ModeCard({
         } `}
       >
         {isSelected && (
-          <SvgIcon
-            size="inline"
-            className="text-surface-deep h-3 w-3"
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
-          >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth={3}
-              d="M5 13l4 4L19 7"
-            />
-          </SvgIcon>
+          <AppIcon name="check" size="inline" className="text-surface-deep" />
         )}
       </div>
 
       <div
         className={`mb-3 flex h-10 w-10 items-center justify-center rounded-lg ${isSelected ? 'bg-accent/20 text-accent' : 'bg-surface-raised text-text-theme-secondary group-hover:text-text-theme-primary'} `}
       >
-        {info.icon}
+        <AppIcon name={info.icon} size="toolbar" />
       </div>
 
       <h3

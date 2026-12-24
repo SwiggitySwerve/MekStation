@@ -1,14 +1,7 @@
 import type { ISharedItem } from '@/services/vault/sharedItems';
 import type { PermissionLevel, ShareableContentType } from '@/types/vault';
 
-import {
-  DocumentIcon,
-  EncounterIcon,
-  FolderIcon,
-  ForceIcon,
-  MechIcon,
-  PilotIcon,
-} from '@/pages-modules/shared/icons';
+import { AppIcon } from '@/components/ui/AppIcon';
 
 export function getTypeDisplay(type: ShareableContentType | 'folder'): {
   icon: React.ReactNode;
@@ -18,37 +11,37 @@ export function getTypeDisplay(type: ShareableContentType | 'folder'): {
   switch (type) {
     case 'unit':
       return {
-        icon: <MechIcon className="h-5 w-5" />,
+        icon: <AppIcon name="mech" />,
         label: 'Unit',
         color: 'text-cyan-400',
       };
     case 'pilot':
       return {
-        icon: <PilotIcon className="h-5 w-5" />,
+        icon: <AppIcon name="pilot" />,
         label: 'Pilot',
         color: 'text-violet-400',
       };
     case 'force':
       return {
-        icon: <ForceIcon className="h-5 w-5" />,
+        icon: <AppIcon name="force" />,
         label: 'Force',
         color: 'text-amber-400',
       };
     case 'encounter':
       return {
-        icon: <EncounterIcon className="h-5 w-5" />,
+        icon: <AppIcon name="encounter" />,
         label: 'Encounter',
         color: 'text-rose-400',
       };
     case 'folder':
       return {
-        icon: <FolderIcon className="h-5 w-5" />,
+        icon: <AppIcon name="folder" />,
         label: 'Folder',
         color: 'text-emerald-400',
       };
     default:
       return {
-        icon: <DocumentIcon className="h-5 w-5" />,
+        icon: <AppIcon name="document" />,
         label: 'Item',
         color: 'text-text-theme-secondary',
       };

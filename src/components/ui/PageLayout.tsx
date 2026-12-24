@@ -5,7 +5,7 @@ import Link from 'next/link';
  */
 import React from 'react';
 
-import { SvgIcon } from '@/components/ui/SvgIcon';
+import { AppIcon } from '@/components/ui/AppIcon';
 
 import { Breadcrumb, BreadcrumbItem } from './Breadcrumb';
 
@@ -58,20 +58,7 @@ export function PageLayout({
       : backLink;
 
   const BackIcon = () => (
-    <SvgIcon
-      size="inline"
-      xmlns="http://www.w3.org/2000/svg"
-      fill="none"
-      viewBox="0 0 24 24"
-      stroke="currentColor"
-      className="mr-2 h-4 w-4"
-    >
-      <path
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18"
-      />
-    </SvgIcon>
+    <AppIcon name="arrow-left" size="inline" className="mr-2" />
   );
 
   const showBackLink = !breadcrumbs && (normalizedBackLink || onBack);

@@ -28,6 +28,7 @@ import { fitBarrels } from '../gallery/barrels';
 import { registerHandCollars } from '../gallery/cutsHandCollars';
 import { readGalleryJobs } from '../gallery/inputs';
 import { prepareBody } from '../gallery/prepare';
+import { measuredSeat } from '../gallery/registration';
 import { makeSeat, seatContact } from '../gallery/seats';
 import { frontFace } from '../gallery/stripCandidates';
 import { stripMesh } from '../gallery/stripMesh';
@@ -219,19 +220,21 @@ itWithModels(
         (c) => c.section === S.LEFT_HAND,
       )!;
       const lasers = level.table.hardpoints.filter(
-        (s) => s.location === L.LEFT_ARM,
+        (s) => s.location === L.LEFT_ARM && !s.extraPoint,
       );
       expect(lasers).toHaveLength(2);
       for (const seat of lasers) {
         expect(seat.section).toBe(S.LEFT_FOREARM);
-        expect(seat.barrelFit).toBeDefined();
-        expect(seat.barrelFit?.estimated).toBeUndefined();
+        const bore = measuredSeat(seat);
+        expect(bore.barrelFit).toBeDefined();
+        expect(bore.barrelFit?.estimated).toBeUndefined();
+        expect(seat.saddle).toBeDefined();
         expect(seatContact(seat)[1]).toBeLessThan(wrist.plane.point[1]);
         const original = record.levels.studio.table.hardpoints.find(
           (p) => p.id === seat.id,
         )!;
         expect(seat.anchor.rest).toEqual(original.anchor.rest);
-        expect(seat.barrelFit).toEqual(original.barrelFit);
+        expect(bore.barrelFit).toEqual(measuredSeat(original).barrelFit);
       }
     }
     expect(record.checks).toMatchObject({

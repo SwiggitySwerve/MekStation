@@ -212,7 +212,7 @@ describe('L0-11 event log names', () => {
     );
 
     const texts = screen.getAllByTestId('event-row').map((n) => n.textContent);
-    expect(texts.join('\n')).toContain('Shadow Hawk SHD-2H ✕ destroyed');
+    expect(texts.join('\n')).toContain('Shadow Hawk SHD-2H destroyed');
     expect(texts.join('\n')).toContain('Shadow Hawk SHD-2H Damaged');
     expect(texts.join('\n')).not.toContain('unit-k8bj4ws');
   });

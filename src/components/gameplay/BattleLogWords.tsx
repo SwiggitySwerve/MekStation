@@ -24,6 +24,7 @@ const OPENING_SIGNS: Readonly<Record<string, ISign>> = {
   'Stood still': { icon: 'pause', className: MOVE },
   Heat: { icon: 'flame', className: 'text-orange-400' },
   Damaged: { icon: 'impact', className: 'text-red-400' },
+  'Pilot hit': { icon: 'wound', className: 'text-red-400' },
   'Indirect fire': {
     icon: 'indirect-fire',
     className: 'text-tactical-primary',
@@ -38,7 +39,6 @@ const SIGNS: Readonly<Record<string, ISign>> = {
   Miss: { icon: 'close' },
   Passed: { icon: 'check', className: 'text-tactical-success' },
   Failed: { icon: 'close', className: 'text-tactical-danger' },
-  '✕ destroyed': { icon: 'destroyed', className: 'text-tactical-danger' },
   destroyed: { icon: 'destroyed', className: 'text-tactical-danger' },
   killed: { icon: 'destroyed', className: 'text-tactical-danger' },
   'armor gone': { icon: 'breach', className: 'text-tactical-danger' },

@@ -60,7 +60,11 @@ export function CompendiumLayout({
               return (
                 <li key={index} className="flex items-center gap-2">
                   {!isFirst && (
-                    <ChevronIcon className="text-text-theme-muted" />
+                    <AppIcon
+                      name="chevron-right"
+                      size="inline"
+                      className="text-text-theme-muted"
+                    />
                   )}
                   {crumb.href && !isLast ? (
                     <Link
@@ -110,8 +114,4 @@ export function CompendiumLayout({
       </div>
     </div>
   );
-}
-
-function ChevronIcon({ className = '' }: { className?: string }) {
-  return <AppIcon name="chevron-right" size="inline" className={className} />;
 }
