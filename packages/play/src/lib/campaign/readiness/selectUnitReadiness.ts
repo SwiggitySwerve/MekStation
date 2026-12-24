@@ -116,6 +116,19 @@ export function readinessStatusFromReasons(
   return 'eligible';
 }
 
+const WEAR = { Ready: 0, Damaged: 1, Destroyed: 2 } as const;
+
+/**
+ * A battle fought in the browser is written to the combat state and not to the
+ * journal, whose status can lag it. Neither revives what the other lost.
+ */
+function worse(
+  journal: IRosterUnitProjection['readiness'],
+  condition: IRosterUnitProjection['readiness'] = 'Ready',
+): IRosterUnitProjection['readiness'] {
+  return WEAR[condition] > WEAR[journal] ? condition : journal;
+}
+
 /** Per-unit campaign readiness; catalog and mission limits belong to the caller. */
 export function selectUnitReadiness({
   unit,
@@ -141,12 +154,11 @@ export function selectUnitReadiness({
       : journalStatus === 'damaged'
         ? 'Damaged'
         : 'Destroyed';
+  const condition = state && deriveRosterReadiness(state, maxima);
   let readiness =
     authority.kind === 'journal'
-      ? journalReadiness
-      : state
-        ? deriveRosterReadiness(state, maxima)
-        : unit.readiness;
+      ? worse(journalReadiness, condition)
+      : (condition ?? unit.readiness);
   // With no maxima, an old armor-only damage cache cannot be disproved.
   if (
     authority.kind !== 'journal' &&

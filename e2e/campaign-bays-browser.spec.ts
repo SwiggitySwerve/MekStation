@@ -260,7 +260,8 @@ test('days of work clear a repair ticket and the damage with it', async ({
   await openReloaded(page, repairBay);
   await expect(page.getByText('No Repair Tickets')).toBeVisible();
   await openReloaded(page, mechBay);
-  await expect(unit.getByText('Ready', { exact: true })).toBeVisible();
+  // Whole again; it stays blocked because nobody is assigned to it.
+  await expect(unit.getByText('blocked', { exact: true })).toBeVisible();
   await expect(unit.getByText('Damaged', { exact: true })).toHaveCount(0);
   await expect(tickets).toHaveCount(0);
 });

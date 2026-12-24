@@ -199,9 +199,9 @@ it('blocks a journal-operational unit whose saved condition is destroyed', () =>
     campaign: campaign(state),
     authority: journal('operational'),
   });
-  expect(verdict.readiness).toBe('Ready');
+  expect(verdict.readiness).toBe('Destroyed');
   expect(soloDeploymentBlocker(verdict)).toBe(
-    "The center torso is gone, so this 'Mech cannot go out.",
+    'Unit is destroyed and cannot deploy.',
   );
 });
 
