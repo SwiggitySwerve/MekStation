@@ -6,9 +6,9 @@
 import type { IMovementCapability, IUnitGameState } from '@/types/gameplay';
 import type { ShieldMode } from '@/types/gameplay/GameSessionStatusEvents';
 
-import { isCriticalSlotRearMarked } from '@/simulation/runner/criticalSlotWeaponIdentity';
 import { ActuatorType } from '@/types/construction/MechConfigurationSystem';
 
+import { isCriticalSlotRearMarked } from './criticalSlotMarkers';
 import { normalizeWeaponMountLocation } from './hullDownRestrictions';
 import { withWalkMP } from './movement/movementCapability';
 import { slotKey } from './physicalAttacks/carriedWeapons';

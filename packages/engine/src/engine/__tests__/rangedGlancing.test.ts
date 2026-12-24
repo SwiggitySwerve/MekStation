@@ -236,7 +236,12 @@ describe('ordinary cluster hits agree on both paths', () => {
     ['Rocket Launcher 10', rocket10, [3, 4], [5, 1]],
     ['Streak SRM 4', streak4, [], [2, 2, 2, 2]],
     ['HAG/20 at short range (7 counts as 9)', hag20, [3, 4], [5, 5, 5, 1]],
-    ['Thunderbolt 10 in one block', thunderbolt10, [], [10]],
+    [
+      'Thunderbolt 10 in one block, half inside 5 hexes',
+      thunderbolt10,
+      [],
+      [5],
+    ],
   ] as const)('%s', (_label, weapon, cluster, groups) => {
     const grid = grids.open();
     const { events, runner, die } = resolveBoth(
