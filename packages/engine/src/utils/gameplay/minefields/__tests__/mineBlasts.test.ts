@@ -118,3 +118,44 @@ describe('a Mech that falls in a mined hex', () => {
     expect(drawn).toBe(7);
   });
 });
+
+describe('a vibrabomb under a vehicle', () => {
+  it('hits the vehicle in its hex when a Mech sets it off', () => {
+    const TRACKED = 'vehicles/Demolisher Heavy Tank (Defensive)';
+    const scout = catalogBattle(LOCUST, 2, TRACKED);
+    const units = scout.session.getSession().currentState.units;
+    const tank = units[scout.target.id].position;
+    const beside = {
+      q: units[scout.attacker.id].position.q,
+      r: units[scout.attacker.id].position.r - 1,
+    };
+    // Set for 10 tons, a 20-ton Mech sets it off from one hex away.
+    const battle = catalogBattle(LOCUST, 2, TRACKED, [], {
+      minefields: {
+        [`${tank.q},${tank.r}`]: {
+          type: 'vibrabomb',
+          damagePerLeg: 0,
+          density: 10,
+          setting: 10,
+        },
+      },
+    });
+    const state = () => battle.session.getSession().currentState;
+    while (state().phase !== GamePhase.Movement) battle.session.advancePhase();
+    const from = battle.session.getSession().events.length;
+    battle.session.applyMovement(
+      battle.attacker.id,
+      beside,
+      state().units[battle.attacker.id].facing,
+      MovementType.Walk,
+    );
+
+    const struck = battle.session
+      .getSession()
+      .events.slice(from)
+      .filter((event) => event.type === GameEventType.DamageApplied)
+      .map((event) => (event.payload as { unitId: string }).unitId);
+    expect(struck).toContain(battle.target.id);
+    expect(struck).not.toContain(battle.attacker.id);
+  });
+});
