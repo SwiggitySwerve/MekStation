@@ -226,7 +226,14 @@ describe('GM damage correction', () => {
     [damage('a', 'left_arm', 11, 10), /Armor must be .* 0 to 10/],
     [damage('a', 'left_arm', -1, 10), /Armor must be/],
     [damage('a', 'left_arm', 1.5, 10), /Armor must be/],
-    [damage('a', 'left_arm', 10, 0), /Structure must be .* 1 to 10/],
+    [damage('a', 'left_arm', 10, 0), /has no armor/],
+    [damage('a', 'left_arm', 0, -1), /Structure must be .* 0 to 10/],
+    [
+      damage('a', 'head', 0, 0),
+      /Structure must be .* 1 to .*only an arm or a leg/,
+    ],
+    [damage('a', 'left_torso', 0, 0), /only an arm or a leg/],
+    [damage('c', VehicleLocation.FRONT, 0, 0), /only an arm or a leg/],
     [damage('a', 'left_arm', 10, 11), /Structure must be/],
     [damage('a', 'turret', 1, 1), /no .*location/],
     [damage('c', VehicleLocation.FRONT, 21, 5), /0 to 20/],
@@ -235,7 +242,29 @@ describe('GM damage correction', () => {
     expectRefused(battle(), correction, reason);
   });
 
-  it('neither destroys nor restores a location', () => {
+  it('destroys a limb and restores it', async () => {
+    const session = battle();
+    const before = session.getState().units.a;
+    session.applyGmCorrection(damage('a', 'left_leg', 0, 0));
+    const lost = session.getState().units.a;
+    expect(lost).toMatchObject({
+      destroyed: false,
+      destroyedLocations: ['left_leg'],
+      armor: { ...before.armor, left_leg: 0 },
+      structure: { ...before.structure, left_leg: 0 },
+    });
+    await expectKept(session);
+
+    session.applyGmCorrection(damage('a', 'left_leg', 4, 6));
+    const back = session.getState().units.a;
+    expect(back.destroyedLocations).toEqual([]);
+    expect(back.armor).toEqual({ ...before.armor, left_leg: 4 });
+    expect(back.structure).toEqual({ ...before.structure, left_leg: 6 });
+    session.advancePhase();
+    await expectKept(session);
+  });
+
+  it('restores neither a torso nor the arm that went with it', () => {
     const session = battle();
     const { id, events } = session.getSession();
     session.appendEvent({
@@ -248,7 +277,7 @@ describe('GM damage correction', () => {
       type: GameEventType.DamageApplied,
       payload: {
         unitId: 'a',
-        location: 'left_arm',
+        location: 'left_torso',
         damage: 20,
         armorRemaining: 0,
         structureRemaining: 0,
@@ -257,8 +286,13 @@ describe('GM damage correction', () => {
     });
     expectRefused(
       session,
+      damage('a', 'left_torso', 5, 5),
+      /restores only an arm or a leg/,
+    );
+    expectRefused(
+      session,
       damage('a', 'left_arm', 5, 5),
-      /neither destroys nor restores/,
+      /went with its side torso/,
     );
   });
 });

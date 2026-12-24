@@ -33,7 +33,8 @@ import {
   applyVehicleDestroyedToCombatState,
 } from './vehicleCombatStateUpdates';
 
-function getArmForSideTorso(location: string): string | null {
+/** The arm that goes with this side torso when it is destroyed. */
+export function getArmForSideTorso(location: string): string | null {
   if (location === 'left_torso' || location === 'left_torso_rear') {
     return 'left_arm';
   }

@@ -36,6 +36,10 @@ successful approvals.
 - An ammunition correction sets the rounds of a bin and nothing else, so a dump
   order stays on it. A bin that exploded, lost its critical slot or sits in a
   destroyed location is not restored; an emptied bin can be refilled.
+- A damage correction to no structure destroys an arm or a leg of a 'Mech, and
+  one with structure restores it. Neither rolls dice, and equipment a critical
+  hit destroyed there stays destroyed. Any other location keeps at least one
+  point of structure, because losing it can end the unit.
 - The heat and ammunition command records one of the two per approval.
 - Stale ready previews are rechecked, and unknown preview IDs refuse before
   preparation, engine calls, session updates or ledger writes.

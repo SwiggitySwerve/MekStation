@@ -30,7 +30,7 @@ export const gmCorrectionSchema = z.discriminatedUnion('family', [
       unitId: z.string().min(1),
       location: z.string().min(1),
       armor: z.number().int().nonnegative(),
-      structure: z.number().int().positive(),
+      structure: z.number().int().nonnegative(),
     })
     .strict(),
   z

@@ -234,7 +234,7 @@ function DamageEntry({
       <NumberField
         name="structure"
         label="Structure"
-        min={1}
+        min={0}
         value={fields.structure}
         onEdit={(structure) => edit({ ...fields, structure })}
       />
