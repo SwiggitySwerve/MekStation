@@ -49,7 +49,9 @@
       "board:source-arm-optics:Left Arm:2/1",
       "studio:source-arm-optics:Left Arm:2/1",
       "strip-unlabeled:urbanmech-metro-1",
-      "strip-paired:1/2"
+      "strip-paired:1/2",
+      "board:strip-unresolved:Left Arm:front:0/1",
+      "studio:strip-unresolved:Left Arm:front:0/1"
     ],
     "why": "The print names no version. The long right arm barrel comes off leaving a closed face, and of the two printed left arm lenses the upper socket gets a flat cap and the lower one an armor plate."
   }
