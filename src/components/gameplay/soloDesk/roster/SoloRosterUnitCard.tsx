@@ -7,7 +7,11 @@ import { useId, type ReactElement } from 'react';
 import type { IRepairTicket } from '@/types/campaign/RepairTicket';
 import type { SerializedCampaignRosterEntry } from '@/types/campaign/SerializedCampaign';
 
-import { Badge, Disclosure } from '@/components/ui';
+import { CampaignFact } from '@/components/campaign/CampaignRow';
+import { readinessStatusVariant } from '@/components/campaign/missionLaunchReadinessPanel';
+import { readinessVariant } from '@/components/campaign/RosterStateCards';
+import { Badge } from '@/components/ui/Badge';
+import { Disclosure } from '@/components/ui/Disclosure';
 import { MAX_WOUNDS } from '@/constants/PilotConstants';
 
 import {
@@ -25,18 +29,6 @@ import {
   type IRosterUnitView,
 } from './soloRosterModel';
 
-const ELIGIBILITY_BADGE = {
-  eligible: 'success',
-  risky: 'warning',
-  blocked: 'red',
-} as const;
-
-const READINESS_BADGE = {
-  Ready: 'success',
-  Damaged: 'warning',
-  Destroyed: 'red',
-} as const;
-
 const termClass = 'text-text-theme-secondary text-xs';
 const cellClass = 'px-2 py-1';
 
@@ -48,12 +40,21 @@ export function PilotFacts({
   return (
     <span className="text-text-theme-secondary flex flex-wrap gap-x-3 gap-y-1 text-xs">
       <span>{pilotStatusLabel(pilot)}</span>
-      <span>{`Wounds ${pilot.wounds} of ${MAX_WOUNDS}`}</span>
+      <CampaignFact icon="wound" word="Wounds">
+        {`${pilot.wounds} of ${MAX_WOUNDS}`}
+      </CampaignFact>
       {pilot.recoveryTime > 0 ? (
-        <span>{`${plural(pilot.recoveryTime, 'day')} to recover`}</span>
+        <CampaignFact icon="clock" word="Recovery">
+          {`${plural(pilot.recoveryTime, 'day')} to recover`}
+        </CampaignFact>
       ) : null}
-      <span>{`${pilot.xp} XP`}</span>
-      <span>{plural(pilot.campaignMissions, 'mission')}</span>
+      <CampaignFact
+        icon="star"
+        word="Experience"
+      >{`${pilot.xp} XP`}</CampaignFact>
+      <CampaignFact icon="mission" word="Missions">
+        {plural(pilot.campaignMissions, 'mission')}
+      </CampaignFact>
       {pilot.departureReason ? (
         <span>{`Departed: ${pilot.departureReason}`}</span>
       ) : null}
@@ -119,14 +120,10 @@ function Condition({
 }: {
   readonly view: IRosterUnitView;
   readonly name: string;
-}): ReactElement {
+}): ReactElement | null {
   const state = view.condition;
-  if (state.kind === 'unrecorded')
-    return (
-      <p className="text-text-theme-secondary text-sm">
-        No saved condition yet
-      </p>
-    );
+  // An undamaged unit that never fought has nothing to report.
+  if (state.kind === 'unrecorded') return null;
   const lines: readonly [string, string][] = [
     ['Armor', state.armor.summary],
     ['Structure', state.structure.summary],
@@ -241,7 +238,7 @@ export function SoloRosterUnitCard({
   return (
     <article
       aria-labelledby={headingId}
-      className="border-border-theme-subtle bg-surface-base/50 space-y-3 rounded-lg border p-3"
+      className="border-border-theme-subtle space-y-3 border-t pt-3"
       data-testid={`solo-roster-unit-${entry.unit.unitId}`}
     >
       <header className="flex flex-wrap items-start justify-between gap-2">
@@ -257,10 +254,10 @@ export function SoloRosterUnitCard({
           ) : null}
         </h3>
         <span className="flex flex-wrap gap-1">
-          <Badge variant={READINESS_BADGE[entry.readiness]} size="sm">
+          <Badge variant={readinessVariant(entry.readiness)} size="sm">
             {entry.readiness}
           </Badge>
-          <Badge variant={ELIGIBILITY_BADGE[entry.status]} size="sm">
+          <Badge variant={readinessStatusVariant(entry.status)} size="sm">
             {ELIGIBILITY_LABEL[entry.status]}
           </Badge>
         </span>
@@ -301,9 +298,7 @@ export function SoloRosterUnitCard({
 
       {repairs.length > 0 ? (
         <RepairItems tickets={repairs} label={`Repairs for ${name}`} />
-      ) : (
-        <p className="text-text-theme-secondary text-xs">No active repairs</p>
-      )}
+      ) : null}
     </article>
   );
 }

@@ -14,14 +14,14 @@ test.describe('Campaign wizard force reconciliation', () => {
 
     try {
       await expect(page.getByTestId('force-snapshot-mech-count')).toHaveText(
-        '1 mechs',
+        '1 mech',
       );
 
       await page.getByTestId('force-snapshot-mech-count').click();
       await expect(page).toHaveURL(
         new RegExp(`/gameplay/campaigns/${campaign.campaignId}/forces$`),
       );
-      await expect(page.getByText('1 units', { exact: true })).toBeVisible();
+      await expect(page.getByText('1 unit', { exact: true })).toBeVisible();
     } finally {
       await deleteCampaign(page, campaign.campaignId).catch(() => undefined);
     }

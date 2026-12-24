@@ -10,6 +10,7 @@
 import React, { useState } from 'react';
 
 import { SalvageAcceptancePanel } from '@/components/campaign/bays/SalvageAcceptancePanel';
+import { Notice } from '@/components/ui';
 import { selectSalvageBay } from '@/lib/campaign/bays/campaignBaySelectors';
 import * as CampaignShell from '@/pages-modules/gameplay/campaigns/campaignPageShell';
 import {
@@ -40,7 +41,9 @@ export default function SalvagePage(): React.ReactElement {
   const salvageBay = selectSalvageBay(campaign);
   const frame = {
     title: 'Salvage',
-    subtitle: `${campaign.name} - ${salvageBay.length} salvage candidates`,
+    subtitle: salvageBay.length
+      ? `${campaign.name} — ${salvageBay.length} salvage ${salvageBay.length === 1 ? 'candidate' : 'candidates'}`
+      : campaign.name,
     currentPage: 'salvage',
   } as const;
   const saveError = CampaignShell.renderCampaignBaySaveError(
@@ -71,7 +74,7 @@ export default function SalvagePage(): React.ReactElement {
 
   return (
     <CampaignShell.CampaignPageFrameFromShell shell={shell} frame={frame}>
-      {decisionError && <p role="alert">{decisionError}</p>}
+      <Notice>{decisionError}</Notice>
       {deciding && <p role="status">Saving salvage decision...</p>}
       {saveError ?? (
         <fieldset
@@ -82,6 +85,7 @@ export default function SalvagePage(): React.ReactElement {
           <SalvageAcceptancePanel
             salvageBay={salvageBay}
             onDecide={handleDecide}
+            campaignId={campaign.id}
           />
         </fieldset>
       )}

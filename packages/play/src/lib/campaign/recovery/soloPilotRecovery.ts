@@ -27,7 +27,7 @@ import {
   isRosterPilotRecovering,
   RETURNED_TO_DUTY,
 } from '@/lib/campaign/personnel/statusRules';
-import { formatCostFull } from '@/utils/formatting/gameValueFormatters';
+import { formatCBills } from '@/types/campaign/Money';
 import { entryAt } from '@/utils/indexed';
 
 import type { ISoloRecoveryWork } from './soloRecoveryWork';
@@ -128,7 +128,7 @@ function careOrder(entry: SerializedCampaignRosterEntry): ISoloRecoveryWork {
     ...base,
     details: [
       `${plural(wounds, 'wound')}, ${plural(rest, 'day')} of rest left`,
-      `${plural(days, 'clinic day')} at ${formatCostFull(SOLO_PILOT_DAY_PRICE)} a day`,
+      `${plural(days, 'clinic day')} at ${formatCBills(SOLO_PILOT_DAY_PRICE)} a day`,
       `Returns to active duty after ${plural(days, 'day')}`,
       ...(injuries > 0
         ? [
@@ -165,7 +165,7 @@ function practiceOrder(
       ? `${entry.pilotName} · ${days} days of practice for ${skill}`
       : `Simulator practice for ${entry.pilotName}`,
     details: [
-      `${plural(days, 'simulator day')} at ${formatCostFull(SOLO_PILOT_DAY_PRICE)} a day`,
+      `${plural(days, 'simulator day')} at ${formatCBills(SOLO_PILOT_DAY_PRICE)} a day`,
       nextXP === undefined
         ? 'Campaign XP unknown'
         : `Campaign XP ${xp} → ${nextXP} (+${amount})`,
@@ -207,7 +207,7 @@ function trainOrder(
     cost: SOLO_PILOT_DAY_PRICE,
     stock: [],
   };
-  const price = `1 simulator day at ${formatCostFull(SOLO_PILOT_DAY_PRICE)}`;
+  const price = `1 simulator day at ${formatCBills(SOLO_PILOT_DAY_PRICE)}`;
   const xpNow = xp === undefined ? 'Campaign XP unknown' : `Campaign XP ${xp}`;
 
   if (typeof rating !== 'number' || !isValidSkillValue(rating))

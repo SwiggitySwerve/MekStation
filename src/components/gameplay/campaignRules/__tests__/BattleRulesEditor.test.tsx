@@ -45,7 +45,7 @@ beforeEach(() => {
 describe('BattleRulesEditor choices', () => {
   it('builds labelled native radio groups from the rule metadata', () => {
     render(<BattleRulesEditor value={draft()} onChange={jest.fn()} />);
-    const region = screen.getByRole('region', { name: 'Battle rules' });
+    const region = screen.getByRole('region', { name: 'Battle Rules' });
     expect(region).toHaveTextContent('MekStation v1');
     expect(region).toHaveTextContent('Using defaults');
     expect(
@@ -77,7 +77,7 @@ describe('BattleRulesEditor choices', () => {
       overrides: { rangedPenaltyPerWound: 0 },
     });
     expect(
-      screen.getByRole('region', { name: 'Battle rules' }),
+      screen.getByRole('region', { name: 'Battle Rules' }),
     ).toHaveTextContent('1 house rule');
 
     await user.click(
@@ -158,25 +158,25 @@ describe('BattleRulesEditor choices', () => {
         onChange={onChange}
       />,
     );
-    const trigger = screen.getByRole('button', { name: 'Reset all choices' });
+    const trigger = screen.getByRole('button', { name: 'Reset All Choices' });
     await user.click(trigger);
-    const confirm = screen.getByRole('group', { name: 'Reset all choices?' });
+    const confirm = screen.getByRole('group', { name: 'Reset All Choices?' });
     expect(confirm).toHaveTextContent('2 changes');
     expect(
-      within(confirm).getByRole('button', { name: 'Keep changes' }),
+      within(confirm).getByRole('button', { name: 'Keep Changes' }),
     ).toHaveFocus();
 
     await user.keyboard('{Escape}');
     expect(
-      screen.queryByRole('group', { name: 'Reset all choices?' }),
+      screen.queryByRole('group', { name: 'Reset All Choices?' }),
     ).toBeNull();
     expect(trigger).toHaveFocus();
     expect(onChange).not.toHaveBeenCalled();
 
     await user.click(trigger);
-    await user.click(screen.getByRole('button', { name: 'Reset all' }));
+    await user.click(screen.getByRole('button', { name: 'Reset All' }));
     expect(onChange).toHaveBeenLastCalledWith(draft());
-    expect(screen.getByRole('heading', { name: 'Battle rules' })).toHaveFocus();
+    expect(screen.getByRole('heading', { name: 'Battle Rules' })).toHaveFocus();
     expect(screen.getByRole('status')).toHaveTextContent(
       'All choices reset to MekStation v1 defaults',
     );
@@ -233,14 +233,14 @@ describe('BattleRulesEditor boundaries', () => {
       screen.getByRole('button', { name: 'Reset Hull-down in partial cover' }),
     );
     await user.type(
-      screen.getByRole('textbox', { name: 'Preset name' }),
+      screen.getByRole('textbox', { name: 'Preset Name' }),
       'Mine{Enter}',
     );
-    await user.click(screen.getByRole('button', { name: 'Apply preset' }));
+    await user.click(screen.getByRole('button', { name: 'Apply Preset' }));
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(onSubmit).not.toHaveBeenCalled();
     expect(
-      screen.getByRole('combobox', { name: 'Saved presets' }),
+      screen.getByRole('combobox', { name: 'Saved Presets' }),
     ).toHaveDisplayValue('Mine');
   });
 
@@ -282,7 +282,7 @@ describe('BattleRulesEditor boundaries', () => {
     expect(alert).toHaveTextContent('These battle rules need correction');
     expect(alert).toHaveTextContent('mystery');
     expect(
-      screen.getByRole('region', { name: 'Battle rules' }),
+      screen.getByRole('region', { name: 'Battle Rules' }),
     ).toHaveTextContent('Needs correction');
     expect(
       within(woundGroup()).queryByRole('radio', { checked: true }),
@@ -292,7 +292,7 @@ describe('BattleRulesEditor boundaries', () => {
     );
     expect(onChange).not.toHaveBeenCalled();
     expect(
-      screen.getByRole('button', { name: 'Save as preset' }),
+      screen.getByRole('button', { name: 'Save as Preset' }),
     ).toBeDisabled();
 
     await user.click(within(woundGroup()).getByRole('radio', { name: '0' }));
@@ -312,9 +312,9 @@ describe('BattleRulesEditor presets', () => {
         onChange={onChange}
       />,
     );
-    const name = screen.getByRole('textbox', { name: 'Preset name' });
+    const name = screen.getByRole('textbox', { name: 'Preset Name' });
     await user.type(name, 'No wound penalty');
-    await user.click(screen.getByRole('button', { name: 'Save as preset' }));
+    await user.click(screen.getByRole('button', { name: 'Save as Preset' }));
     expect(onChange).not.toHaveBeenCalled();
     expect(name).toHaveValue('');
     expect(screen.getByRole('status')).toHaveTextContent(
@@ -329,8 +329,8 @@ describe('BattleRulesEditor presets', () => {
   it('announces a name error on the field', async () => {
     const user = userEvent.setup();
     render(<Harness initial={draft()} />);
-    await user.click(screen.getByRole('button', { name: 'Save as preset' }));
-    const name = screen.getByRole('textbox', { name: 'Preset name' });
+    await user.click(screen.getByRole('button', { name: 'Save as Preset' }));
+    const name = screen.getByRole('textbox', { name: 'Preset Name' });
     expect(name).toHaveAttribute('aria-invalid', 'true');
     expect(name).toHaveAccessibleDescription('Enter a preset name');
     expect(screen.getByRole('alert')).toHaveTextContent('Enter a preset name');
@@ -361,7 +361,7 @@ describe('BattleRulesEditor presets', () => {
         onChange={onChange}
       />,
     );
-    const apply = screen.getByRole('button', { name: 'Apply preset' });
+    const apply = screen.getByRole('button', { name: 'Apply Preset' });
     await user.click(apply);
     const review = screen.getByRole('group', { name: 'Apply “Brutal”?' });
     const diff = within(review).getByRole('list', { name: 'Differences' });
@@ -378,7 +378,7 @@ describe('BattleRulesEditor presets', () => {
     expect(apply).toHaveFocus();
 
     await user.click(apply);
-    await user.click(screen.getByRole('button', { name: 'Apply to draft' }));
+    await user.click(screen.getByRole('button', { name: 'Apply to Draft' }));
     expect(onChange).toHaveBeenLastCalledWith(
       draft({ hullDownCover: 'stack' }),
     );
@@ -392,21 +392,21 @@ describe('BattleRulesEditor presets', () => {
     const user = userEvent.setup();
     render(<Harness initial={draft()} />);
     await user.type(
-      screen.getByRole('textbox', { name: 'Preset name' }),
+      screen.getByRole('textbox', { name: 'Preset Name' }),
       'Temp',
     );
-    await user.click(screen.getByRole('button', { name: 'Save as preset' }));
-    await user.click(screen.getByRole('button', { name: 'Delete preset' }));
+    await user.click(screen.getByRole('button', { name: 'Save as Preset' }));
+    await user.click(screen.getByRole('button', { name: 'Delete Preset' }));
     const confirm = screen.getByRole('group', { name: 'Delete “Temp”?' });
     expect(confirm).toHaveTextContent(
       'Campaigns that used it keep their rules',
     );
     await user.click(within(confirm).getByRole('button', { name: 'Delete' }));
     expect(
-      screen.queryByRole('combobox', { name: 'Saved presets' }),
+      screen.queryByRole('combobox', { name: 'Saved Presets' }),
     ).toBeNull();
     expect(screen.getByText('No saved presets yet.')).toBeInTheDocument();
-    expect(screen.getByRole('textbox', { name: 'Preset name' })).toHaveFocus();
+    expect(screen.getByRole('textbox', { name: 'Preset Name' })).toHaveFocus();
   });
 
   it('reports unreadable local presets and refuses to overwrite them', async () => {
@@ -414,7 +414,7 @@ describe('BattleRulesEditor presets', () => {
     render(<Harness initial={draft()} />);
     expect(screen.getByRole('alert')).toHaveTextContent(/could not be read/);
     expect(
-      screen.getByRole('button', { name: 'Save as preset' }),
+      screen.getByRole('button', { name: 'Save as Preset' }),
     ).toBeDisabled();
     expect(window.localStorage.getItem(BATTLE_RULE_PRESETS_STORAGE_KEY)).toBe(
       '{oops',
@@ -448,7 +448,7 @@ describe('BattleRulesEditor presets', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(
       '1 saved preset could not be read and was left unchanged.',
     );
-    const select = screen.getByRole('combobox', { name: 'Saved presets' });
+    const select = screen.getByRole('combobox', { name: 'Saved Presets' });
     expect(
       within(select)
         .getAllByRole('option')

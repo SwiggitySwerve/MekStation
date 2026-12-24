@@ -87,6 +87,7 @@ export function useDayWarningGate(): IDayWarningGate {
             <p>{warning.text}</p>
             {warning.href && (
               <Link
+                prefetch={false}
                 href={warning.href}
                 onClick={cancel}
                 className="text-accent inline-flex min-h-[32px] items-center underline"

@@ -5,7 +5,7 @@
  * unit" and "Mech Bay empty state".
  */
 
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -137,8 +137,8 @@ describe('MechBay', () => {
     ).toHaveTextContent('1 ticket');
     // unit-warhammer has no tickets.
     expect(
-      screen.getByTestId('mech-bay-ticket-count-unit-warhammer'),
-    ).toHaveTextContent('0 tickets');
+      screen.queryByTestId('mech-bay-ticket-count-unit-warhammer'),
+    ).not.toBeInTheDocument();
   });
 
   it('shows quality and the last maintenance check while checks are on', () => {
@@ -170,11 +170,11 @@ describe('MechBay', () => {
     expect(
       screen.getByTestId(`mech-bay-maintenance-${first.unitId}`),
     ).toHaveTextContent(
-      'Quality: C (Below Average) | Last Check: 3025-01-08, rolled 4 against 9, was D, no technician had time',
+      'Quality: C (Below Average). Last check 3025-01-08: rolled 4 against 9, was D, no technician had time.',
     );
     expect(
       screen.getByTestId(`mech-bay-maintenance-${second.unitId}`),
-    ).toHaveTextContent('Quality: D (Standard) | Not checked yet');
+    ).toHaveTextContent('Quality: D (Standard). Not checked yet.');
     rerender(bay());
     expect(screen.queryByText(/Quality:/)).not.toBeInTheDocument();
   });
@@ -412,7 +412,7 @@ describe('MechBay', () => {
     ];
     const resolved = resolveMechBayLoadout({ units, canonicalIndex: [{ id: 'warhammer-whm-6r', tonnage: 70, bv: 1299 }], savedDesigns: [{ id: savedId, tonnage: 70, battleValue: 1312 }] });
     render(<MechBay units={units} unitTonnageById={resolved.unitTonnageById} unitBattleValueById={resolved.unitBattleValueById} unresolvedUnitIds={resolved.unresolvedUnitIds} customBvAvailableIds={resolved.customBvAvailableIds} repairBay={[]} campaignId="campaign-1" />);
-    const heading = screen.getByRole('heading', { name: savedName });
+    const heading = within(screen.getByRole('heading', { name: savedName })).getByText(savedName);
     expect(heading).toHaveAttribute('data-unit-ref', savedId);
     expect(heading).toHaveAttribute('data-unit-source', 'custom');
     expect(screen.getByTestId(`mech-bay-loadout-${rosterInstanceId}`)).toHaveTextContent('Weight: 70 tons');

@@ -95,7 +95,7 @@ test.describe('Solo recovery between missions @campaign', () => {
     // Check the desk and choose the order at phone width.
     const size = page.viewportSize()!;
     await page.setViewportSize(NARROW);
-    const panel = summary(page, 'Between missions');
+    const panel = summary(page, 'Between Missions');
     await expect(panel).toHaveAttribute('data-testid', 'solo-recovery');
     await panel.scrollIntoViewIfNeeded();
     const choice = panel.getByTestId('recovery-choice');

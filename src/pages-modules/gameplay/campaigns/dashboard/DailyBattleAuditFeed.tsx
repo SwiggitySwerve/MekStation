@@ -119,6 +119,7 @@ export function DailyBattleAuditFeed({
                 kind={kind ?? 'battle'}
                 text={
                   <Link
+                    prefetch={false}
                     href={`/gameplay/games/${match.matchId}/review`}
                     className="text-accent hover:underline"
                     data-testid={`audit-match-link-${match.matchId}`}

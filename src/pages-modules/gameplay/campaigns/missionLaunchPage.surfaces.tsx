@@ -7,9 +7,12 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IContractBattle } from '@/types/campaign/ContractBattle';
 
 import { CampaignAvailabilityFooter } from '@/components/campaign/CampaignAvailabilityFooter';
+import { CampaignFactList } from '@/components/campaign/CampaignFactList';
 import { CampaignNavigation } from '@/components/campaign/CampaignNavigation';
+import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { SharedBattleRulesPanelConnected } from '@/components/campaign/coop/SharedBattleRulesPanelConnected';
-import { PageLayout } from '@/components/ui';
+import { Button, Notice, PageLayout } from '@/components/ui';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { getCoopMatchId } from '@/lib/campaign/coop/coopRuntimeSession';
 import { buildCampaignCustomizerHref } from '@/lib/campaign/customizer/campaignCustomizerRoute';
 import { RulesLevel } from '@/types/enums/RulesLevel';
@@ -65,51 +68,8 @@ function directLaunchButtonLabel({
   readonly isLaunching: boolean;
   readonly warningCount: number;
 }): string {
-  if (isLaunching) return 'Launching mission...';
-  return warningCount > 0 ? 'Launch with warnings' : 'Launch mission';
-}
-
-function directLaunchButtonClass({
-  canLaunch,
-  isLaunching,
-  warningCount,
-}: {
-  readonly canLaunch: boolean;
-  readonly isLaunching: boolean;
-  readonly warningCount: number;
-}): string {
-  if (isLaunching) {
-    return 'cursor-wait rounded-lg border border-border-theme bg-surface-deep/40 px-4 py-2 font-semibold text-text-theme-muted';
-  }
-  if (!canLaunch) {
-    return 'cursor-not-allowed rounded-lg border border-border-theme bg-surface-deep/40 px-4 py-2 font-semibold text-text-theme-muted';
-  }
-  if (warningCount > 0) {
-    return 'rounded-lg border border-amber-500/70 bg-amber-500/15 px-4 py-2 font-semibold text-amber-100';
-  }
-  return 'rounded-lg border border-sky-500/60 bg-sky-600/20 px-4 py-2 font-semibold text-sky-100';
-}
-
-function BattleFactRows({
-  battle,
-  campaign,
-}: {
-  readonly battle: IContractBattle | undefined;
-  readonly campaign: ICampaign;
-}): React.ReactElement | null {
-  if (!battle) return null;
-  return (
-    <>
-      {battleFacts(battle, campaign.forces).map(({ label, value }) => (
-        <div key={label} className="flex items-center justify-between gap-3">
-          <dt className="text-text-theme-secondary">{label}</dt>
-          <dd className="text-text-theme-primary text-right font-medium">
-            {value}
-          </dd>
-        </div>
-      ))}
-    </>
-  );
+  if (isLaunching) return 'Launching Mission...';
+  return warningCount > 0 ? 'Launch With Warnings' : 'Launch Mission';
 }
 
 export function SinglePlayerMissionLaunchSurface({
@@ -164,60 +124,41 @@ export function SinglePlayerMissionLaunchSurface({
           className="lg:sticky lg:top-6 lg:self-start"
           data-testid="mission-launch-briefing"
         >
-          <div className="border-border-theme-subtle bg-surface-base/70 rounded-lg border p-4">
-            <h2 className="text-text-theme-primary text-lg font-semibold">
-              Mission briefing
-            </h2>
-            <dl className="mt-3 space-y-2 text-sm">
-              <div className="flex items-center justify-between gap-3">
-                <dt className="text-text-theme-secondary">Mission</dt>
-                <dd className="text-text-theme-primary text-right font-medium">
-                  {missionDisplayName}
-                </dd>
-              </div>
-              <div className="flex items-center justify-between gap-3">
-                <dt className="text-text-theme-secondary">Company</dt>
-                <dd className="text-text-theme-primary text-right font-medium">
-                  {loadedCampaign.name}
-                </dd>
-              </div>
-              <div className="flex items-center justify-between gap-3">
-                <dt className="text-text-theme-secondary">Units selected</dt>
-                <dd className="text-text-theme-primary text-right font-medium">
-                  {readinessProjection.selectedUnits.length} /{' '}
-                  {readinessProjection.units.length}
-                </dd>
-              </div>
-              <BattleFactRows battle={battle} campaign={loadedCampaign} />
-            </dl>
-
-            {launchError ? (
-              <p
-                role="alert"
-                data-testid="mission-launch-error"
-                className="mt-3 text-sm text-rose-300"
-              >
-                {launchError}
-              </p>
-            ) : null}
-
-            <button
-              type="button"
+          <CampaignPanel title="Mission Briefing">
+            <CampaignFactList
+              facts={[
+                { label: 'Mission', value: missionDisplayName },
+                { label: 'Company', value: loadedCampaign.name },
+                {
+                  label: 'Units Selected',
+                  value: `${readinessProjection.selectedUnits.length} / ${readinessProjection.units.length}`,
+                },
+                ...(battle ? battleFacts(battle, loadedCampaign.forces) : []),
+              ]}
+            />
+            <Notice className="mt-3" data-testid="mission-launch-error">
+              {launchError}
+            </Notice>
+            <Button
+              variant="primary"
+              fullWidth
+              className="mt-4"
               data-testid="launch-mission-direct"
-              disabled={isLaunching || !readinessProjection.canLaunch}
+              disabled={!readinessProjection.canLaunch}
+              isLoading={isLaunching}
+              leftIcon={
+                readinessProjection.warnings.length > 0 && (
+                  <AppIcon name="warning" size="inline" />
+                )
+              }
               onClick={onLaunch}
-              className={`mt-4 w-full ${directLaunchButtonClass({
-                canLaunch: readinessProjection.canLaunch,
-                isLaunching,
-                warningCount: readinessProjection.warnings.length,
-              })}`}
             >
               {directLaunchButtonLabel({
                 isLaunching,
                 warningCount: readinessProjection.warnings.length,
               })}
-            </button>
-          </div>
+            </Button>
+          </CampaignPanel>
         </aside>
       </div>
       <CampaignAvailabilityFooter
@@ -273,12 +214,11 @@ export function CoopMissionLaunchSurface({
           />
         )}
         {battle && (
-          <dl
-            className="border-border-theme-subtle bg-surface-base/70 max-w-xl space-y-2 rounded-lg border p-4 text-sm"
+          <CampaignFactList
+            className="max-w-xl"
             data-testid="coop-launch-battle"
-          >
-            <BattleFactRows battle={battle} campaign={loadedCampaign} />
-          </dl>
+            facts={battleFacts(battle, loadedCampaign.forces)}
+          />
         )}
         {children}
 
@@ -293,44 +233,24 @@ export function CoopMissionLaunchSurface({
         ) : null}
 
         {noDeploy ? (
-          <p
-            data-testid="coop-launch-zero-deploy-block"
-            className="text-sm text-rose-400"
-          >
+          <Notice tone="warning" data-testid="coop-launch-zero-deploy-block">
             No player chose to deploy - the mission cannot launch (at least one
             player must take the field).
-          </p>
+          </Notice>
         ) : null}
 
         {tooManyDeploy ? (
-          <p
-            data-testid="coop-launch-too-many-deploy"
-            className="text-sm text-rose-400"
-          >
+          <Notice tone="warning" data-testid="coop-launch-too-many-deploy">
             Only two players can deploy on one mission. Somebody has to stay in
             Command HQ.
-          </p>
+          </Notice>
         ) : null}
 
-        {participationRefusal ? (
-          <p
-            role="alert"
-            data-testid="coop-participation-refusal"
-            className="text-sm text-rose-300"
-          >
-            {participationRefusal}
-          </p>
-        ) : null}
+        <Notice data-testid="coop-participation-refusal">
+          {participationRefusal}
+        </Notice>
 
-        {launchError ? (
-          <p
-            role="alert"
-            data-testid="coop-launch-error"
-            className="text-sm text-rose-300"
-          >
-            {launchError}
-          </p>
-        ) : null}
+        <Notice data-testid="coop-launch-error">{launchError}</Notice>
 
         {guest ? (
           <p className="text-text-theme-secondary text-sm">
@@ -342,17 +262,13 @@ export function CoopMissionLaunchSurface({
             The campaign clock is advancing.
           </p>
         ) : null}
-        <button
-          type="button"
+        <Button
+          variant="primary"
           data-testid={guest ? 'coop-join-mission' : 'coop-launch-mission'}
           disabled={disabled}
+          isLoading={isLaunching}
           aria-busy={isLaunching}
           onClick={onLaunch}
-          className={
-            !disabled
-              ? 'rounded-lg border border-sky-500/60 bg-sky-600/20 px-4 py-2 font-semibold text-sky-100'
-              : 'border-border-theme bg-surface-deep/40 text-text-theme-muted cursor-not-allowed rounded-lg border px-4 py-2 font-semibold'
-          }
         >
           {isLaunching
             ? guest
@@ -361,7 +277,7 @@ export function CoopMissionLaunchSurface({
             : guest
               ? 'Join Mission'
               : 'Launch Mission'}
-        </button>
+        </Button>
       </div>
       <CampaignAvailabilityFooter
         campaignId={loadedCampaign.id}

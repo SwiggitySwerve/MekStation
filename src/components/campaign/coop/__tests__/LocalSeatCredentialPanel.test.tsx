@@ -231,14 +231,14 @@ describe('LocalSeatCredentialPanel chooser (LS12-LS15)', () => {
       name: 'Co-op credential choice',
     });
     const chooser = within(region).getByRole('combobox', {
-      name: 'This browser profile joins as',
+      name: 'This Browser Profile Joins As',
     }) as HTMLSelectElement;
     expect(
       Array.from(chooser.options).map((o) => [o.value, o.textContent]),
     ).toEqual([
       ['primary', 'Primary vault identity'],
-      ['seat1', 'Local seat 1'],
-      ['seat2', 'Local seat 2'],
+      ['seat1', 'Local Seat 1'],
+      ['seat2', 'Local Seat 2'],
     ]);
     expect(chooser).toHaveValue('primary');
 
@@ -254,7 +254,7 @@ describe('LocalSeatCredentialPanel chooser (LS12-LS15)', () => {
     );
     fireEvent.click(
       within(region).getByRole('button', {
-        name: 'Show / refresh local seat availability',
+        name: 'Show / Refresh Local Seat Availability',
       }),
     );
     expect(await within(region).findByRole('alert')).toHaveTextContent(
@@ -270,7 +270,7 @@ describe('LocalSeatCredentialPanel chooser (LS12-LS15)', () => {
       within(region).getByRole('list', {
         name: 'Public local seat availability',
       }),
-    ).toHaveTextContent('local-seat-1');
+    ).toHaveTextContent('Local Seat 1');
 
     fireEvent.change(chooser, { target: { value: 'seat1' } });
     expect(within(region).queryByRole('alert')).toBeNull();
@@ -280,7 +280,7 @@ describe('LocalSeatCredentialPanel chooser (LS12-LS15)', () => {
     );
     fireEvent.click(
       within(region).getByRole('button', {
-        name: 'Show / refresh local seat availability',
+        name: 'Show / Refresh Local Seat Availability',
       }),
     );
     expect(await within(region).findByRole('alert')).toHaveTextContent(
@@ -331,7 +331,7 @@ describe('LocalSeatCredentialPanel chooser (LS12-LS15)', () => {
     expect(fetchMock).not.toHaveBeenCalled();
 
     fireEvent.click(
-      screen.getByRole('button', { name: 'Forget next-join choice' }),
+      screen.getByRole('button', { name: 'Forget Next-Join Choice' }),
     );
     expect(screen.getByRole('combobox')).toHaveValue('primary');
     expect(screen.getByRole('combobox')).toBeEnabled();
@@ -346,7 +346,7 @@ describe('LocalSeatCredentialPanel chooser (LS12-LS15)', () => {
     expect(screen.getByRole('combobox')).toHaveValue('seat2');
 
     fireEvent.click(
-      screen.getByRole('button', { name: 'Forget next-join choice' }),
+      screen.getByRole('button', { name: 'Forget Next-Join Choice' }),
     );
     expect(screen.getByRole('combobox')).toHaveValue('primary');
     expect(window.localStorage.getItem(CHOICE_KEY)).toBeNull();
@@ -448,8 +448,8 @@ describe('CoopCredentialRenewal explicit renewal (LS17-LS20)', () => {
         choice === 'primary'
           ? 'Primary vault identity'
           : choice === 'seat1'
-            ? 'Local seat 1'
-            : 'Local seat 2'
+            ? 'Local Seat 1'
+            : 'Local Seat 2'
       }`,
     ) as HTMLInputElement;
   const renewButton = () =>
@@ -542,7 +542,7 @@ describe('CoopCredentialRenewal explicit renewal (LS17-LS20)', () => {
 
     fireEvent.click(
       screen.getByRole('button', {
-        name: 'Forget choice and match sign-in; return to co-op entry',
+        name: 'Forget Choice and Match Sign-In; Return to Co-op Entry',
       }),
     );
 
@@ -987,7 +987,7 @@ describe('LS21 three identities on one authority', () => {
       window.dispatchEvent(new Event('focus'));
     });
     expect(flatText(renewalRegion())).toContain('expires within four minutes');
-    fireEvent.change(screen.getByLabelText('Password for Local seat 1'), {
+    fireEvent.change(screen.getByLabelText('Password for Local Seat 1'), {
       target: { value: passwords.seat1 },
     });
     fireEvent.click(screen.getByRole('button', { name: /renew and reload/i }));
@@ -1015,7 +1015,7 @@ describe('LS21 three identities on one authority', () => {
     });
     expect(flatText(renewalRegion())).toContain('sign-in expired');
     expect(fetchMockCalls()).toBe(callsBeforeRecovery);
-    fireEvent.change(screen.getByLabelText('Password for Local seat 1'), {
+    fireEvent.change(screen.getByLabelText('Password for Local Seat 1'), {
       target: { value: passwords.seat1 },
     });
     fireEvent.click(

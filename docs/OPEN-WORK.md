@@ -163,6 +163,16 @@ Smaller known limits are written beside the code in its `*.RULES.md` files: heat
   - Restoring an old version from a page that is out of date replaces a newer save without a warning. The newer save stays in the history. The request does not say which version the page was showing. _Where:_ `src/pages/api/units/custom/[id]/revert/[version].ts`.
   - A new design and its first version are written in two steps, so a failure between them leaves a design without a history. _Where:_ `create` in `packages/server/src/services/units/UnitRepository.ts`.
 
+## Screens
+
+- **Shared dialogs do not hold their buttons in view.** On a phone the buttons of a tall dialog scroll away, so the Join Co-op dialog holds its own with `!` overrides. The phone's bottom bar also covers the lower edge of pages and dialogs. _Where:_ `.dialog-footer` in `src/styles/globals.css`, `src/components/ui/Dialog.tsx`, `CampaignCoopEntryPanel.tsx`.
+- **The score counts every danger button as dimmed.** Its red text (`text-red-400`) reads as faded to the check. Change the shade or the check. _Where:_ `src/components/ui/Button.tsx`, `scripts/qc/ui-score/measurePage.ts`.
+- **A closed Disclosure inside an open one points up.** Both use the same group name, so the outer one turns the inner arrow. _Where:_ `src/components/ui/Disclosure.tsx`.
+- **The step bar is cut off at 390 pixels.** It scrolls sideways and nothing says so. _Where:_ `src/components/ui/StepIndicator.tsx`.
+- **A pilot's page repeats itself.** Progression shows the abilities that have their own tab, and "Need XP" does not say how much is missing. _Where:_ `src/components/pilots/PilotProgressionPanel.tsx`.
+- **Shared campaigns still show code words.** A player without a known name shows as a short id, sharing lists raw scopes, and the host's authority line reads "host-authoritative". _Where:_ `HostGmReviewSurface.tsx`, `CampaignSharePanel.tsx` in `src/components/campaign/`.
+- **The GM Ledger page says its name twice.** The page and its private list have the same title. _Where:_ `src/components/campaign/gm/GmCampaignLedgerProjection.tsx`.
+
 ## Desktop app and data
 
 - **Solo campaigns on another computer.** Import Data brings back everything an export holds, but exports leave out sign-ins, so a solo campaign cannot be opened on a computer that never had it. _Where:_ `desktop/services/local/dataImport.ts`, `carryOverSecrets` in `dataExport.ts`.

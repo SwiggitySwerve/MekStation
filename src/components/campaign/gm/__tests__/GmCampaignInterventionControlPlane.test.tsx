@@ -393,7 +393,7 @@ describe('GmCampaignInterventionControlPlane', () => {
     previewCorrection();
 
     expect(screen.getByTestId('gm-ledger-preview-status')).toHaveTextContent(
-      'requires-manual-takeover',
+      'Needs manual takeover',
     );
     expect(screen.getByTestId('gm-ledger-approve-btn')).toBeDisabled();
     expect(screen.getByTestId('gm-ledger-manual-btn')).not.toBeDisabled();

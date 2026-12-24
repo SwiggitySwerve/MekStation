@@ -81,14 +81,15 @@ describe('SoloAssignmentPanel', () => {
     expect(screen.getByRole('status')).toHaveTextContent(
       'Finish the current operation before changing pilots.',
     );
-    expect(unitSelect()).toBeDisabled();
-    expect(assignButton()).toBeDisabled();
+    expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
     pending.unmount();
     setup({ pilots: fullDesk.pilots });
     expect(screen.getByRole('status')).toHaveTextContent(
       'No pilot is free to take a unit.',
     );
-    expect(pilotSelect()).toBeDisabled();
+    expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
 
   it('drops a choice the reloaded desk no longer offers', async () => {

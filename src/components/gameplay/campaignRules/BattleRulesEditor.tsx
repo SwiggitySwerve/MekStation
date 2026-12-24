@@ -7,8 +7,10 @@ import { useId, useRef, useState, type ReactElement } from 'react';
 
 import type { HouseRulesDraft } from '@/types/gameplay/HouseRules';
 
+import { Button, Notice } from '@/components/ui';
+
 import { BattleRulePresetPanel } from './BattleRulePresetPanel';
-import { ConfirmStrip, actionButtonClass } from './ConfirmStrip';
+import { ConfirmStrip } from './ConfirmStrip';
 import { RuleChoiceField } from './RuleChoiceField';
 import {
   draftOf,
@@ -96,7 +98,6 @@ export function BattleRulesEditor({
   return (
     <section
       aria-labelledby={`${id}-heading`}
-      className="border-border-theme-subtle bg-surface-raised/40 rounded-lg border p-4"
       data-testid="battle-rules-editor"
     >
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
@@ -106,9 +107,9 @@ export function BattleRulesEditor({
           tabIndex={-1}
           className="text-text-theme-primary focus-visible:ring-text-theme-primary rounded text-sm font-semibold focus-visible:ring-2 focus-visible:outline-none"
         >
-          Battle rules
+          Battle Rules
         </h3>
-        <p className="text-text-theme-muted text-xs">
+        <p id={`${id}-count`} className="text-text-theme-muted text-xs">
           {baseName} ·{' '}
           <span className="text-text-theme-secondary font-medium">
             {review.ok
@@ -123,10 +124,7 @@ export function BattleRulesEditor({
       </p>
 
       {errors.length > 0 && (
-        <div
-          role="alert"
-          className="mt-3 rounded-lg border border-red-500/60 p-3 text-sm text-red-400"
-        >
+        <Notice className="mt-3">
           <p className="font-medium">
             These battle rules need correction before saving.
           </p>
@@ -143,7 +141,7 @@ export function BattleRulesEditor({
               );
             })}
           </ul>
-        </div>
+        </Notice>
       )}
 
       <div className="mt-3 grid gap-3 lg:grid-cols-2">
@@ -169,21 +167,22 @@ export function BattleRulesEditor({
       </div>
 
       <div className="mt-3 flex flex-wrap items-center gap-2">
-        <button
+        <Button
           ref={resetAllRef}
           type="button"
           disabled={disabled || overrideCount === 0}
+          // The count above says there is nothing to reset.
+          aria-describedby={overrideCount === 0 ? `${id}-count` : undefined}
           onClick={() => setConfirmingReset(true)}
-          className={actionButtonClass}
         >
-          Reset all choices
-        </button>
+          Reset All Choices
+        </Button>
       </div>
       {confirmingReset && (
         <ConfirmStrip
-          title="Reset all choices?"
-          confirmLabel="Reset all"
-          cancelLabel="Keep changes"
+          title="Reset All Choices?"
+          confirmLabel="Reset All"
+          cancelLabel="Keep Changes"
           danger
           disabled={disabled}
           onConfirm={resetAll}

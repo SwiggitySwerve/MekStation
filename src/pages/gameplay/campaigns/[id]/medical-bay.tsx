@@ -37,7 +37,9 @@ export default function MedicalBayPage(): React.ReactElement {
   const medicalBay = selectMedicalBay(campaign, pilots);
   const frame = {
     title: 'Medical Bay',
-    subtitle: `${campaign.name} — ${medicalBay.length} pilots in care`,
+    subtitle: medicalBay.length
+      ? `${campaign.name} — ${medicalBay.length} ${medicalBay.length === 1 ? 'pilot' : 'pilots'} in care`
+      : campaign.name,
     currentPage: 'medical-bay',
   } as const;
   const saveError = CampaignShell.renderCampaignBaySaveError(
@@ -51,6 +53,7 @@ export default function MedicalBayPage(): React.ReactElement {
         <div className="space-y-6">
           <MedicalBay
             medicalBay={medicalBay}
+            campaignId={campaign.id}
             renderCare={(pilotId) => <PatientCare pilotId={pilotId} />}
           />
           <PermanentInjuries />

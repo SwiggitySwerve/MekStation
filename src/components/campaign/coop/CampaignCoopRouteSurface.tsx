@@ -204,6 +204,8 @@ export interface CampaignCoopRouteSurfaceProps {
    * no-op; Wave 6.2 replaces with a wire-through to `CampaignGmArbiter.decide`.
    */
   readonly onDecide?: (proposalId: string, decision: GmDecision) => void;
+  /** Host-side: names of the session's players, by player id. */
+  readonly playerNames?: ReadonlyMap<string, string>;
   /**
    * Guest-side: the submit transport. Default resolves as unavailable
    * so the UI never leaves a guest action pending forever while the
@@ -282,6 +284,7 @@ export function CampaignCoopRouteSurface(
       /* Wave 6.2 wires to CampaignGmArbiter.decide */
     },
     proposalTransport = defaultUnavailableTransport,
+    playerNames,
     proposingPlayerId = 'co-op-guest',
     auditEvents = [],
     lastRefusalCode = null,
@@ -390,6 +393,7 @@ export function CampaignCoopRouteSurface(
         <HostGmReviewSurface
           pending={pendingProposals}
           onDecide={onDecide}
+          playerNames={playerNames}
           authorityProjection={authorityProjection}
           lifecycle={gmLifecycle}
           onClearLifecycleRefusal={onClearRefusal}

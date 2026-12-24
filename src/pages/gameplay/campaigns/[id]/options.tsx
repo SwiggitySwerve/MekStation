@@ -50,7 +50,8 @@ export default function CampaignOptionsPage(): React.ReactElement {
       shell={shell}
       frame={{
         title: 'Campaign Options',
-        subtitle: campaign.name,
+        subtitle:
+          'What the game charges, awards and checks. Changes are saved at once.',
         currentPage: 'options',
       }}
     >

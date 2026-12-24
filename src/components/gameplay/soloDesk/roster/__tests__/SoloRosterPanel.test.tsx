@@ -42,7 +42,7 @@ describe('SoloRosterPanel', () => {
     expect(within(atlas).getByText('Ana Ruiz')).toBeInTheDocument();
     expect(within(atlas).getByText('Active')).toBeInTheDocument();
     expect(within(atlas).getByText('Alpha Lance')).toBeInTheDocument();
-    expect(within(atlas).getByText('Wounds 1 of 6')).toBeInTheDocument();
+    expect(atlas).toHaveTextContent('Wounds: 1 of 6');
     expect(within(atlas).getByText('140 XP')).toBeInTheDocument();
     expect(within(atlas).getByText('3 missions')).toBeInTheDocument();
     expect(within(atlas).getByText('Not Eligible')).toBeInTheDocument();
@@ -97,8 +97,8 @@ describe('SoloRosterPanel', () => {
     render(<SoloRosterPanel desk={fullDesk} />);
     const locust = unitCard(/Locust LCT-1V/);
     expect(
-      within(locust).getByText('No saved condition yet'),
-    ).toBeInTheDocument();
+      within(locust).queryByText('No saved condition yet'),
+    ).not.toBeInTheDocument();
     expect(within(locust).queryByText(/below limit/)).not.toBeInTheDocument();
     expect(within(locust).queryByRole('table')).not.toBeInTheDocument();
 
@@ -130,8 +130,8 @@ describe('SoloRosterPanel', () => {
     expect(items[1]).toHaveTextContent('1 of 1 h left');
 
     expect(
-      within(unitCard(/Wasp WSP-1A/)).getByText('No active repairs'),
-    ).toBeInTheDocument();
+      within(unitCard(/Wasp WSP-1A/)).queryByText('No active repairs'),
+    ).not.toBeInTheDocument();
 
     const orphan = screen.getByRole('list', {
       name: 'Repairs Without a Roster Unit',
@@ -148,7 +148,7 @@ describe('SoloRosterPanel', () => {
     expect(rows).toHaveLength(2);
     expect(rows[0]).toHaveTextContent('Ivo Brandt');
     expect(rows[0]).toHaveTextContent('Wounded');
-    expect(rows[0]).toHaveTextContent('Wounds 2 of 6');
+    expect(rows[0]).toHaveTextContent('Wounds: 2 of 6');
     expect(rows[0]).toHaveTextContent('4 days to recover');
     expect(rows[0]).toHaveTextContent('35 XP');
     expect(rows[0]).toHaveTextContent('1 mission');
@@ -177,7 +177,9 @@ describe('SoloRosterPanel', () => {
       within(atlas).getByRole('list', { name: 'Condition for Atlas' }),
     ).toHaveTextContent('Armor29 · limit not recorded');
     expect(within(atlas).queryByText(/below limit/)).not.toBeInTheDocument();
-    expect(within(atlas).getByText('No active repairs')).toBeInTheDocument();
+    expect(
+      within(atlas).queryByText('No active repairs'),
+    ).not.toBeInTheDocument();
     expect(
       screen.getByRole('list', { name: 'Roster Summary' }),
     ).toHaveTextContent('No open repair tickets');

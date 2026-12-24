@@ -2,7 +2,7 @@
  * Contract Market Panel
  *
  * The Contract Market surface (CP2b — `add-campaign-command-ui`,
- * design D5). Renders the current contract-market offers — one card per
+ * design D5). Renders the current contract-market offers — one row per
  * offer showing employer, pay, salvage share, and duration — with
  * accept / decline actions per offer.
  *
@@ -13,17 +13,21 @@
  * @module components/campaign/command/ContractMarketPanel
  */
 
+import Link from 'next/link';
 import React from 'react';
 
 import type { IContract } from '@/types/campaign/Mission';
 
-import { CampaignListCard } from '@/components/campaign/CampaignListCard';
-import { Badge, EmptyState } from '@/components/ui';
+import { CampaignRow } from '@/components/campaign/CampaignRow';
+import { Badge, Button, buttonClasses, EmptyState } from '@/components/ui';
 import {
   contractSalvageShare,
   contractTermFacts,
 } from '@/pages-modules/gameplay/campaigns/missionContractDisplay';
 import { contractInertReason } from '@/types/campaign/ContractLifecycleRules';
+
+/** The id the page gives the line that says why the market is held. */
+const MARKET_BLOCKED_ID = 'market-blocked-reason';
 
 // =============================================================================
 // Duration Helper
@@ -46,12 +50,8 @@ function formatDuration(contract: IContract): string {
   return `${days} days`;
 }
 
-// =============================================================================
-// Offer Card
-// =============================================================================
-
 interface OfferCardProps {
-  /** The contract-market offer for this card. */
+  /** The contract-market offer for this row. */
   readonly offer: IContract;
   /** Accept callback — invoked with the offer id. */
   readonly onAccept: (offerId: string) => void;
@@ -64,10 +64,37 @@ interface OfferCardProps {
   readonly blockedReason?: string;
 }
 
-/**
- * One contract-market offer card — employer, pay, salvage share, and
- * duration, with accept / decline buttons.
- */
+/** One named term of an offer; the same column in every row. */
+function Term({
+  label,
+  testId,
+  strong = false,
+  children,
+}: {
+  readonly label: string;
+  readonly testId?: string;
+  /** The pay, which offers are compared by. */
+  readonly strong?: boolean;
+  readonly children: React.ReactNode;
+}): React.ReactElement {
+  return (
+    <div className="min-w-0" data-testid={testId}>
+      <dt className="text-text-theme-secondary text-xs">
+        {label}
+        <span className="sr-only">: </span>
+      </dt>
+      <dd
+        className={`text-text-theme-primary [overflow-wrap:anywhere] ${
+          strong ? 'text-base font-semibold tabular-nums' : 'text-[13px]'
+        }`}
+      >
+        {children}
+      </dd>
+    </div>
+  );
+}
+
+/** One contract-market offer: its terms, with decline / negotiate / accept. */
 export function OfferCard({
   offer,
   onAccept,
@@ -78,108 +105,92 @@ export function OfferCard({
 }: OfferCardProps): React.ReactElement {
   // An offer this build cannot process cannot be accepted (S1b); it says why.
   const inertReason = contractInertReason(offer);
-  const acceptBlockedReason =
-    blockedReason ??
-    (inertReason === null
+  const inertText =
+    inertReason === null
       ? undefined
       : inertReason === 'newer-rules'
         ? 'This offer uses rules from a newer version of MekStation. Update to accept it.'
-        : 'This offer has data this version of MekStation cannot read.');
+        : 'This offer has data this version of MekStation cannot read.';
+  const acceptBlockedReason = blockedReason ?? inertText;
+  const inertId = `offer-inert-why-${offer.id}`;
+  // The page prints why the market is held; the row prints why an offer is inert.
+  const blockedBy = blockedReason ? MARKET_BLOCKED_ID : undefined;
   return (
-    <CampaignListCard
-      testId={`offer-card-${offer.id}`}
-      align="start"
-      left={
+    <CampaignRow
+      title={offer.name}
+      data-testid={`offer-card-${offer.id}`}
+      actions={
         <>
-          <h3 className="text-text-theme-primary truncate text-base font-semibold">
-            {offer.name}
-          </h3>
-          <p
-            className="text-text-theme-secondary mt-1 text-xs"
-            data-testid={`offer-employer-${offer.id}`}
-          >
-            Employer: {offer.employerId}
-          </p>
-          <p
-            className="text-text-theme-secondary mt-1 text-xs"
-            data-testid={`offer-pay-${offer.id}`}
-          >
-            Base pay: {offer.paymentTerms.basePayment.format()}
-          </p>
-          <p
-            className="text-text-theme-secondary mt-1 text-xs"
-            data-testid={`offer-duration-${offer.id}`}
-          >
-            Duration: {formatDuration(offer)}
-          </p>
-          <p
-            className="text-text-theme-secondary mt-1 text-xs"
-            data-testid={`offer-target-${offer.id}`}
-          >
-            Against: {offer.targetId}
-          </p>
-          {contractTermFacts(offer).map(({ label, value }) => (
-            <p key={label} className="text-text-theme-secondary mt-1 text-xs">
-              {label}: {value}
-            </p>
-          ))}
-        </>
-      }
-      right={
-        <div className="flex flex-col items-end gap-3">
-          <Badge
-            className="bg-sky-500/20 text-sky-400"
-            data-testid={`offer-salvage-${offer.id}`}
-          >
-            Salvage: {contractSalvageShare(offer)}
-          </Badge>
           {inertReason && (
-            <Badge
-              className="bg-amber-500/20 text-amber-400"
-              data-testid={`offer-inert-${offer.id}`}
-            >
+            <Badge variant="amber" data-testid={`offer-inert-${offer.id}`}>
               {inertReason === 'newer-rules'
                 ? 'Needs a Newer MekStation'
                 : 'Unreadable Contract Data'}
             </Badge>
           )}
-
-          <div className="flex flex-wrap justify-end gap-2">
-            {onNegotiate && offer.terms && inertReason === null && (
-              <button
-                type="button"
-                onClick={() => onNegotiate(offer.id)}
-                disabled={isBusy || !!blockedReason}
-                title={blockedReason}
-                className="bg-surface-raised hover:bg-border-theme text-text-theme-primary rounded-lg px-3 py-1.5 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                Negotiate
-              </button>
-            )}
-            <button
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={() => onDecline(offer.id)}
+            disabled={isBusy || !!blockedReason}
+            title={blockedReason}
+            aria-describedby={blockedBy}
+            data-testid={`offer-decline-${offer.id}`}
+          >
+            Decline
+          </Button>
+          {onNegotiate && offer.terms && inertReason === null && (
+            <Button
               type="button"
-              onClick={() => onAccept(offer.id)}
-              disabled={isBusy || !!acceptBlockedReason}
-              title={acceptBlockedReason}
-              className="bg-accent text-surface-base hover:bg-accent/90 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50"
-              data-testid={`offer-accept-${offer.id}`}
-            >
-              Accept
-            </button>
-            <button
-              type="button"
-              onClick={() => onDecline(offer.id)}
+              onClick={() => onNegotiate(offer.id)}
               disabled={isBusy || !!blockedReason}
               title={blockedReason}
-              className="bg-surface-raised hover:bg-border-theme text-text-theme-primary rounded-lg px-3 py-1.5 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50"
-              data-testid={`offer-decline-${offer.id}`}
+              aria-describedby={blockedBy}
             >
-              Decline
-            </button>
-          </div>
-        </div>
+              Negotiate
+            </Button>
+          )}
+          <Button
+            type="button"
+            onClick={() => onAccept(offer.id)}
+            disabled={isBusy || !!acceptBlockedReason}
+            title={acceptBlockedReason}
+            aria-describedby={blockedBy ?? (inertText ? inertId : undefined)}
+            data-testid={`offer-accept-${offer.id}`}
+          >
+            Accept
+          </Button>
+        </>
       }
-    />
+    >
+      <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-4 xl:grid-cols-[1.5fr_repeat(7,minmax(0,1fr))]">
+        <Term label="Base Pay" testId={`offer-pay-${offer.id}`} strong>
+          {offer.paymentTerms.basePayment.format()}
+        </Term>
+        <Term label="Duration" testId={`offer-duration-${offer.id}`}>
+          {formatDuration(offer)}
+        </Term>
+        <Term label="Employer" testId={`offer-employer-${offer.id}`}>
+          {offer.employerId}
+        </Term>
+        <Term label="Against" testId={`offer-target-${offer.id}`}>
+          {offer.targetId}
+        </Term>
+        <Term label="Salvage" testId={`offer-salvage-${offer.id}`}>
+          {contractSalvageShare(offer)}
+        </Term>
+        {contractTermFacts(offer).map(({ label, value }) => (
+          <Term key={label} label={label}>
+            {value}
+          </Term>
+        ))}
+      </dl>
+      {inertText && (
+        <p id={inertId} className="mt-1 text-xs text-amber-400">
+          {inertText}
+        </p>
+      )}
+    </CampaignRow>
   );
 }
 
@@ -201,6 +212,8 @@ export interface ContractMarketPanelProps {
   readonly blockedReason?: string;
   /** The campaign's options turned the market off. */
   readonly marketOff?: boolean;
+  /** Where the empty market is filled; without it there is no link. */
+  readonly campaignHref?: string;
 }
 
 /**
@@ -216,12 +229,24 @@ export function ContractMarketPanel({
   busyOfferId,
   blockedReason,
   marketOff,
+  campaignHref,
 }: ContractMarketPanelProps): React.ReactElement {
   if (offers.length === 0 && marketOff) {
     return (
       <EmptyState
         title="The Contract Market Is Off"
         message="Turn it on under Options, Contracts. New offers come on the first of the next month."
+        action={
+          campaignHref && (
+            <Link
+              prefetch={false}
+              href={`${campaignHref}/options`}
+              className={buttonClasses('primary')}
+            >
+              Open Options
+            </Link>
+          )
+        }
         data-testid="command-empty"
       />
     );
@@ -229,15 +254,26 @@ export function ContractMarketPanel({
   if (offers.length === 0) {
     return (
       <EmptyState
-        title="No contracts on the market"
-        message="The contract market has no offers this cycle. Advance to the next month to refresh the market."
+        title="No Contracts on the Market"
+        message="New offers come each month. Advance the campaign to the next month."
+        action={
+          campaignHref && (
+            <Link
+              prefetch={false}
+              href={campaignHref}
+              className={buttonClasses('primary')}
+            >
+              Go to the Dashboard
+            </Link>
+          )
+        }
         data-testid="command-empty"
       />
     );
   }
 
   return (
-    <div className="space-y-3" data-testid="contract-market-grid">
+    <ul className="space-y-2" data-testid="contract-market-grid">
       {offers.map((offer) => (
         <OfferCard
           key={offer.id}
@@ -249,6 +285,6 @@ export function ContractMarketPanel({
           blockedReason={blockedReason}
         />
       ))}
-    </div>
+    </ul>
   );
 }

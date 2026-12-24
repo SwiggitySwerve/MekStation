@@ -362,7 +362,7 @@ test.describe('campaign starmap logistics', () => {
         );
         await expect(page.getByTestId('starmap-travel-btn')).toBeDisabled();
         await expect(page.getByTestId('starmap-travel-btn')).toContainText(
-          'Already at Luthien',
+          'Approve Travel',
         );
         await expect(
           page.getByTestId('starmap-travel-action-reason'),
@@ -371,7 +371,7 @@ test.describe('campaign starmap logistics', () => {
           page.getByTestId('starmap-travel-action-reason'),
         ).not.toContainText('destination-current-system');
         await expect(page.getByTestId('starmap-lens-panel')).toContainText(
-          'Current campaign location',
+          'Luthien is already the campaign location.',
         );
         await expect(page.getByTestId('starmap-lens-panel')).not.toContainText(
           'Single-jump reachable',

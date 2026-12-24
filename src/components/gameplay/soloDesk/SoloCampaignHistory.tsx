@@ -20,6 +20,7 @@ import { campaignLogLine } from '@/components/campaign/campaignLogLine';
 import { CampaignLogWords } from '@/components/campaign/CampaignLogRow';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { disabledButtonClasses } from '@/components/ui/Button';
+import { Disclosure } from '@/components/ui/Disclosure';
 import { LogSign } from '@/components/ui/Log';
 import {
   KindLogRow,
@@ -28,8 +29,8 @@ import {
   LogMoney,
 } from '@/components/ui/LogKind';
 import { TRANSACTION_TYPE_SIGN } from '@/lib/campaign/fastForward/invariants/ledger';
+import { formatCBills } from '@/types/campaign/Money';
 import { DamageLevel } from '@/types/campaign/Salvage';
-import { formatCostFull } from '@/utils/formatting/gameValueFormatters';
 
 import { OUTCOME_LABEL } from '../soloReview/soloReviewModel';
 import { panelClass } from './deployment/SoloDeploymentSections';
@@ -114,9 +115,9 @@ function SalvageDetails({ report }: { report: ISalvageReport }): ReactElement {
       </summary>
       <p>
         <KindSign kind="company" />{' '}
-        <LogMoney text={formatCostFull(report.totalValueMercenary)} /> ·{' '}
+        <LogMoney text={formatCBills(report.totalValueMercenary)} /> ·{' '}
         <KindSign kind="employer" />{' '}
-        <LogMoney text={formatCostFull(report.totalValueEmployer)} />
+        <LogMoney text={formatCBills(report.totalValueEmployer)} />
       </p>
       <ul>
         {report.candidates.map((item, index) => (
@@ -124,7 +125,7 @@ function SalvageDetails({ report }: { report: ISalvageReport }): ReactElement {
             <KindLogRow
               kind="salvage"
               text={<SalvageFacts item={item} />}
-              result={formatCostFull(item.recoveredValue)}
+              result={formatCBills(item.recoveredValue)}
             />
           </li>
         ))}
@@ -148,20 +149,17 @@ export function SoloCampaignHistory({
     .reverse();
   return (
     <div className="space-y-4">
-      <section className={panelClass} aria-label="Company finances">
+      <section className={panelClass} aria-label="Company Finances">
         <h2 className="text-text-theme-primary font-semibold">
-          Company finances
+          Company Finances
         </h2>
         <p
           className="text-text-theme-primary my-3 text-xl font-semibold tabular-nums"
           data-testid="campaign-balance"
         >
-          {formatCostFull(desk.balance)}
+          {formatCBills(desk.balance)}
         </p>
-        <details>
-          <summary className="text-accent min-h-11 cursor-pointer py-3 text-sm font-medium">
-            Transactions ({desk.transactions.length})
-          </summary>
+        <Disclosure title={`Transactions (${desk.transactions.length})`}>
           <ol className="max-h-80 overflow-auto">
             {[...desk.transactions].reverse().map((row) => (
               <li key={row.id}>
@@ -180,16 +178,16 @@ export function SoloCampaignHistory({
                       />
                     </>
                   }
-                  result={formatCostFull(row.amount)}
+                  result={formatCBills(row.amount)}
                 />
               </li>
             ))}
           </ol>
-        </details>
+        </Disclosure>
       </section>
-      <section className={panelClass} aria-label="Mission history">
+      <section className={panelClass} aria-label="Mission History">
         <h2 className="text-text-theme-primary font-semibold">
-          Mission history
+          Mission History
         </h2>
         {!finished.length && (
           <p className="text-text-theme-secondary mt-3 text-sm">
@@ -227,12 +225,12 @@ export function SoloCampaignHistory({
                         <>
                           <span>
                             <KindSign kind="moneyIn" word="Payment" />{' '}
-                            <LogMoney text={formatCostFull(receipt.payment)} />
+                            <LogMoney text={formatCBills(receipt.payment)} />
                           </span>
                           <span>
                             <KindSign kind="salvage" word="Salvage value" />{' '}
                             <LogMoney
-                              text={formatCostFull(receipt.salvageValue)}
+                              text={formatCBills(receipt.salvageValue)}
                             />
                           </span>
                         </>

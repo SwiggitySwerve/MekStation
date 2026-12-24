@@ -4,7 +4,9 @@
  * battles differed or could not be identified, never which rule differed, so
  * every concrete difference here is an example, not a finding.
  */
-import { useId, type ReactElement } from 'react';
+import type { ReactElement } from 'react';
+
+import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 
 import { formatRuleValue, ruleDefinition, ruleKeys } from './ruleDisplay';
 
@@ -40,42 +42,43 @@ export function PendingRulesExplanation({
 }: {
   readonly status: PendingRuleMigration;
 }): ReactElement {
-  const headingId = useId();
   return (
-    <section
-      aria-labelledby={headingId}
-      className="border-warning/60 bg-surface-raised space-y-2 rounded-lg border p-3 text-sm"
+    <CampaignPanel
+      level={3}
+      title={TITLE[status]}
+      className="!border-warning/60 text-sm"
     >
-      <h3 id={headingId} className="text-text-theme-primary font-semibold">
-        {TITLE[status]}
-      </h3>
-      <p className="text-text-theme-secondary">{LEAD[status]}</p>
-      <p className="text-text-theme-secondary">Possible differences include:</p>
-      <ul className="text-text-theme-secondary list-disc space-y-1 pl-5">
-        <li>
-          Hull-down without partial cover: older versions added +2 to hit.
-          MekStation v1 adds 0.
-        </li>
-        <li>
-          Leg hits on a hull-down BattleMech: older versions did not move front
-          leg hits to the center torso or let partial cover absorb leg hits.
-          MekStation v1 does both.
-        </li>
-        <li>
-          Pilot wounds: earlier battles may have added 0 instead of +1 per wound
-          to ranged attacks.
-        </li>
-        <li>
-          Hull-down in partial cover: earlier battles may have stacked both
-          modifiers for +3 instead of replacing the +1 with +2.
-        </li>
-      </ul>
-      <p className="text-text-theme-secondary">{CLOSING[status]}</p>
-      <RuleChoiceGuide />
-      <p className="text-text-theme-secondary">
-        Battles already played keep their original rules.
-      </p>
-    </section>
+      <div className="space-y-2">
+        <p className="text-text-theme-secondary">{LEAD[status]}</p>
+        <p className="text-text-theme-secondary">
+          Possible differences include:
+        </p>
+        <ul className="text-text-theme-secondary list-disc space-y-1 pl-5">
+          <li>
+            Hull-down without partial cover: older versions added +2 to hit.
+            MekStation v1 adds 0.
+          </li>
+          <li>
+            Leg hits on a hull-down BattleMech: older versions did not move
+            front leg hits to the center torso or let partial cover absorb leg
+            hits. MekStation v1 does both.
+          </li>
+          <li>
+            Pilot wounds: earlier battles may have added 0 instead of +1 per
+            wound to ranged attacks.
+          </li>
+          <li>
+            Hull-down in partial cover: earlier battles may have stacked both
+            modifiers for +3 instead of replacing the +1 with +2.
+          </li>
+        </ul>
+        <p className="text-text-theme-secondary">{CLOSING[status]}</p>
+        <RuleChoiceGuide />
+        <p className="text-text-theme-secondary">
+          Battles already played keep their original rules.
+        </p>
+      </div>
+    </CampaignPanel>
   );
 }
 

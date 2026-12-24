@@ -145,9 +145,9 @@ describe('SharedBattleRulesPanel through the battle-rules route', () => {
     loseNextSave = 'request';
     const gm = mountAs(fixture.host);
     await userEvent.click(
-      await screen.findByRole('button', { name: 'Confirm proposed rules' }),
+      await screen.findByRole('button', { name: 'Confirm Proposed Rules' }),
     );
-    await userEvent.click(button('Confirm battle rules'));
+    await userEvent.click(button('Confirm Battle Rules'));
     expect(await screen.findByRole('alert')).toHaveTextContent(UNREACHABLE);
     await settleReads(3);
     expect(sent.map((body) => body.kind)).toEqual([
@@ -158,7 +158,7 @@ describe('SharedBattleRulesPanel through the battle-rules route', () => {
     expect(version()).toBe(before);
     expect(screen.queryByText(STALE)).not.toBeInTheDocument();
 
-    await userEvent.click(button('Confirm battle rules'));
+    await userEvent.click(button('Confirm Battle Rules'));
     expect(
       await screen.findByText('Battle rules confirmed for future battles.'),
     ).toBeInTheDocument();
@@ -170,18 +170,18 @@ describe('SharedBattleRulesPanel through the battle-rules route', () => {
     });
     expect(version()).toBe(before + 1);
     expect(
-      screen.getByRole('region', { name: 'Saved rules for future battles' }),
+      screen.getByRole('region', { name: 'Saved Rules for Future Battles' }),
     ).toBeInTheDocument();
     gm.unmount();
 
     mountAs(fixture.guest);
     expect(
       await screen.findByRole('region', {
-        name: 'Saved rules for future battles',
+        name: 'Saved Rules for Future Battles',
       }),
     ).toHaveTextContent('Using defaults');
-    expect(button('I have reviewed these rules')).toBeEnabled();
-    noButton('Edit battle rules');
+    expect(button('I Have Reviewed These Rules')).toBeEnabled();
+    noButton('Edit Battle Rules');
     noButton(/confirm/i);
   });
 
@@ -190,16 +190,16 @@ describe('SharedBattleRulesPanel through the battle-rules route', () => {
     loseNextSave = 'reply';
     mountAs(fixture.host);
     await userEvent.click(
-      await screen.findByRole('button', { name: 'Confirm proposed rules' }),
+      await screen.findByRole('button', { name: 'Confirm Proposed Rules' }),
     );
-    await userEvent.click(button('Confirm battle rules'));
+    await userEvent.click(button('Confirm Battle Rules'));
     expect(await screen.findByRole('alert')).toHaveTextContent(UNREACHABLE);
     expect(
       await screen.findByRole('region', {
-        name: 'Saved rules for future battles',
+        name: 'Saved Rules for Future Battles',
       }),
     ).toBeInTheDocument();
-    noButton('Confirm battle rules');
+    noButton('Confirm Battle Rules');
     expect(screen.queryByText(STALE)).not.toBeInTheDocument();
     expect(version()).toBe(before + 1);
 
@@ -225,7 +225,7 @@ describe('SharedBattleRulesPanel through the battle-rules route', () => {
     const before = version();
     const gm = mountAs(fixture.host);
     await userEvent.click(
-      await screen.findByRole('button', { name: 'Edit proposed rules' }),
+      await screen.findByRole('button', { name: 'Edit Proposed Rules' }),
     );
     await userEvent.click(
       within(
@@ -234,7 +234,7 @@ describe('SharedBattleRulesPanel through the battle-rules route', () => {
         }),
       ).getByRole('radio', { name: '0' }),
     );
-    await userEvent.click(button('Review rule changes'));
+    await userEvent.click(button('Review Rule Changes'));
     expect(
       screen.getByRole('heading', { name: 'Changes from the proposed rules' }),
     ).toBeInTheDocument();
@@ -244,7 +244,7 @@ describe('SharedBattleRulesPanel through the battle-rules route', () => {
     mountAs(fixture.guest);
     expect(
       await screen.findByRole('region', {
-        name: 'Proposed rules for future battles',
+        name: 'Proposed Rules for Future Battles',
       }),
     ).toHaveTextContent('Using defaults');
     expect(
@@ -287,14 +287,14 @@ describe('SharedBattleRulesPanel through the battle-rules route', () => {
 
     mountAs(fixture.host);
     await userEvent.click(
-      await screen.findByRole('button', { name: 'Edit battle rules' }),
+      await screen.findByRole('button', { name: 'Edit Battle Rules' }),
     );
     const cover = screen.getByRole('radiogroup', {
       name: 'Hull-down in partial cover',
     });
     await userEvent.click(within(cover).getByRole('radio', { name: 'Stack' }));
-    await userEvent.click(button('Review rule changes'));
-    expect(button('Save battle rules')).toBeEnabled();
+    await userEvent.click(button('Review Rule Changes'));
+    expect(button('Save Battle Rules')).toBeEnabled();
 
     const elsewhere = await postBattleRules(target(fixture.host), {
       kind: 'SetHouseRules',
@@ -311,11 +311,11 @@ describe('SharedBattleRulesPanel through the battle-rules route', () => {
       window.dispatchEvent(new Event('focus'));
     });
     expect(await screen.findByText(STALE)).toBeInTheDocument();
-    noButton('Save battle rules');
+    noButton('Save Battle Rules');
     expect(within(cover).getByRole('radio', { name: 'Stack' })).toBeChecked();
 
-    await userEvent.click(button('Review rule changes'));
-    await userEvent.click(button('Save battle rules'));
+    await userEvent.click(button('Review Rule Changes'));
+    await userEvent.click(button('Save Battle Rules'));
     expect(
       await screen.findByText('Battle rules saved for future battles.'),
     ).toBeInTheDocument();
@@ -365,7 +365,7 @@ describe('SharedBattleRulesPanel through the battle-rules route', () => {
     mountAs(fixture.host);
     expect(
       await screen.findByRole('region', {
-        name: 'Proposed rules for future battles',
+        name: 'Proposed Rules for Future Battles',
       }),
     ).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
