@@ -4,6 +4,10 @@ import { formatEquipmentName } from '@/services/conversion/MTFExportHelpers';
 import { type IUnitDetails } from '@/types/pages';
 import { getEquipmentById } from '@/utils/equipment/equipmentAggregation';
 
+/** Weapon families written in capitals, where only the id gives a name. */
+const ACRONYMS =
+  /\b(?:ac|ams|ap|atm|ba|ecm|er|hag|lb|lrm|lrt|mml|mrm|ppc|srm|srt|tag)\b/gi;
+
 /** The catalog's name, else the unit file's own, else words from the id. */
 function equipmentName(mount: {
   readonly id: string;
@@ -12,7 +16,9 @@ function equipmentName(mount: {
   return (
     getEquipmentById(mount.id)?.name ??
     mount.name ??
-    formatEquipmentName(mount.id)
+    formatEquipmentName(mount.id).replace(ACRONYMS, (word) =>
+      word.toUpperCase(),
+    )
   );
 }
 

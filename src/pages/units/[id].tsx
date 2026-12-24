@@ -4,12 +4,13 @@ import { useEffect, useRef, useState } from 'react';
 import type { UnitData } from '@/pages-modules/units/detail.types';
 
 import {
-  Badge,
+  Card,
+  CardSection,
+  LoadingState,
   PageError,
   PageLayout,
-  LoadingState,
-  StatGrid,
-  TechBaseBadge,
+  StatList,
+  StatRow,
   WeightClassBadge,
 } from '@/components/ui';
 import { SavedDesignEligibility } from '@/components/units/SavedDesignEligibility';
@@ -30,32 +31,31 @@ import { buildDesignCompareHref } from '@/pages-modules/compare/designCompareRou
 import {
   parseUnitFields,
   resolveWeightClass,
+  savedUnitDetails,
+  savedUnitFamily,
 } from '@/pages-modules/units/detail.parse';
-import { getUnitTypeDisplay } from '@/pages-modules/units/list.constants';
 import { OpenDesignButton } from '@/pages-modules/units/OpenDesignButton';
-import {
-  ArmorCard,
-  EquipmentCard,
-  HeatManagementCard,
-  MovementCard,
-  PhysicalPropertiesCard,
-  UnitInformationCard,
-} from '@/pages-modules/units/SavedUnitFacts';
 import { UnitComparisonLink } from '@/pages-modules/units/UnitComparisonLink';
-import { rulesLevelName } from '@/pages-modules/units/unitWords';
+import { UnitDetailFacts } from '@/pages-modules/units/UnitDetailFacts';
 import { isReadOnlyUnitDefinition } from '@/services/units/unitLoaderService/definitionTypes';
-import { unitTechFields } from '@/utils/unit/unitTechLabel';
 
-function UnitBadges({ unit }: { readonly unit: UnitData }) {
-  const typeDisplay = getUnitTypeDisplay(unit.unitType);
-
+/** When this version was made. */
+function UnitInformationCard({ unit }: { readonly unit: UnitData }) {
   return (
-    <div className="mb-6 flex flex-wrap items-center gap-2">
-      <Badge variant={typeDisplay.badgeVariant}>{typeDisplay.label}</Badge>
-      <TechBaseBadge {...unitTechFields(unit.techBase)} />
-      <WeightClassBadge weightClass={resolveWeightClass(unit)} />
-      <Badge variant="muted">{rulesLevelName(unit.rulesLevel)}</Badge>
-    </div>
+    <Card variant="dark">
+      <CardSection title="Unit Information" />
+      <StatList>
+        <StatRow label="Version" value={`v${unit.currentVersion}`} />
+        <StatRow
+          label="Created"
+          value={new Date(unit.createdAt).toLocaleDateString()}
+        />
+        <StatRow
+          label="Last Updated"
+          value={new Date(unit.updatedAt).toLocaleDateString()}
+        />
+      </StatList>
+    </Card>
   );
 }
 
@@ -154,7 +154,7 @@ function SavedUnitDetail({ id }: { readonly id: string }): React.ReactElement {
   );
 
   const unitName = `${unit.chassis} ${unit.variant}`;
-  const fields = shown ? parseUnitFields(shown) : undefined;
+  const role = shown && parseUnitFields(shown).role;
 
   const breadcrumbs = [
     { label: 'Home', href: '/' },
@@ -165,10 +165,9 @@ function SavedUnitDetail({ id }: { readonly id: string }): React.ReactElement {
   return (
     <PageLayout
       title={unitName}
-      subtitle={fields?.role ? `Role: ${fields.role}` : undefined}
+      subtitle={role ? `Role: ${role}` : undefined}
       headerContent={
-        shown &&
-        fields && (
+        shown && (
           <div className="flex max-w-full flex-wrap items-start gap-2">
             <UnitComparisonLink
               source="custom"
@@ -204,38 +203,24 @@ function SavedUnitDetail({ id }: { readonly id: string }): React.ReactElement {
           onRestore={canRestore ? restore.ask : undefined}
         />
       )}
-      {shown && fields && (
+      {shown && (
         <>
-          <UnitBadges unit={shown} />
-          {!isOldVersion && (
-            <SavedDesignEligibility
-              designId={unit.id}
-              version={unit.currentVersion}
-              onReload={() => router.reload()}
-              className="mb-6"
-            />
-          )}
-
-          <StatGrid cols={2} className="mb-6">
-            <PhysicalPropertiesCard
-              unit={shown}
-              structure={fields.structure}
-              engine={fields.engine}
-            />
-            <MovementCard movement={fields.movement} />
-          </StatGrid>
-
-          <StatGrid cols={2} className="mb-6">
-            <ArmorCard armor={fields.armor} totalArmor={fields.totalArmor} />
-            <HeatManagementCard heatSinks={fields.heatSinks} />
-          </StatGrid>
-
-          <EquipmentCard equipment={fields.equipment} />
-          <UnitQuirkSummary
-            quirks={fields.quirks}
-            weaponQuirks={fields.weaponQuirks}
-            className="mb-6"
-          />
+          <UnitDetailFacts
+            unit={savedUnitDetails(shown)}
+            family={savedUnitFamily(shown)}
+            badges={
+              <WeightClassBadge weightClass={resolveWeightClass(shown)} />
+            }
+          >
+            {!isOldVersion && (
+              <SavedDesignEligibility
+                designId={unit.id}
+                version={unit.currentVersion}
+                onReload={() => router.reload()}
+                className="mb-6"
+              />
+            )}
+          </UnitDetailFacts>
           <UnitInformationCard unit={shown} />
         </>
       )}
