@@ -21,6 +21,8 @@ export interface IStarmapScene extends Pick<
   readonly systems: readonly IStarmapDisplaySystem[];
   readonly hoveredSystem: string | null;
   readonly realms: readonly IRealm[];
+  /** The systems one jump from the selected one. */
+  readonly inJump: readonly IStarmapDisplaySystem[];
 }
 
 interface ISize {
@@ -42,6 +44,7 @@ const TAG_FONT = `bold 11px ${FONT}`;
 const BACKGROUND = '#0b1120';
 const SELECTED = '#fbbf24';
 const ROUTE = '#fde68a';
+const JUMP_LINE = '#22d3ee';
 const LAND_ALPHA = 0.3;
 const STRIPE_ALPHA = 0.5;
 /** Pixels of one colour in the border of a disputed system. */
@@ -80,6 +83,7 @@ export function drawStarmap(
 
   drawRealms(ctx, scene.realms, view, size);
   drawJumpRange(ctx, scene, view);
+  drawJumpLines(ctx, scene, view);
   drawRoute(ctx, scene.route, view);
   const radius = dotRadius(view.zoom);
   const shown = visibleSystems(scene.systems, view, size, NAME_MARGIN);
@@ -207,6 +211,29 @@ function drawJumpRange(
   ctx.setLineDash([]);
 }
 
+function drawJumpLines(
+  ctx: CanvasRenderingContext2D,
+  { systems, selectedSystem, inJump }: IStarmapScene,
+  view: IStarmapView,
+): void {
+  const from = systems.find(({ id }) => id === selectedSystem);
+  if (!from) return;
+  ctx.strokeStyle = JUMP_LINE;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  for (const { position } of inJump) {
+    ctx.moveTo(
+      from.position.x * view.zoom + view.x,
+      from.position.y * view.zoom + view.y,
+    );
+    ctx.lineTo(
+      position.x * view.zoom + view.x,
+      position.y * view.zoom + view.y,
+    );
+  }
+  ctx.stroke();
+}
+
 function drawRoute(
   ctx: CanvasRenderingContext2D,
   route: IStarmapScene['route'],
@@ -214,7 +241,7 @@ function drawRoute(
 ): void {
   if (!route || route.length < 2) return;
   ctx.strokeStyle = ROUTE;
-  ctx.lineWidth = 2;
+  ctx.lineWidth = 3;
   ctx.beginPath();
   route.forEach((point, index) => {
     const x = point.x * view.zoom + view.x;

@@ -29,6 +29,7 @@ import {
   panBy,
   routeView,
   systemAt,
+  systemsInJump,
   ZOOM_STEP,
   zoomAt,
 } from './StarmapDisplay.model';
@@ -103,6 +104,7 @@ export function StarmapDisplay({
       currentSystem,
       hoveredSystem: null,
       realms: realmsOf(systems),
+      inJump: systemsInJump(systems, selectedSystem, jumpRangeLy),
       jumpRangeLy,
       route,
       selectedSystem,
