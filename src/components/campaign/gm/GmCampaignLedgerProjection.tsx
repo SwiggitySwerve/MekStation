@@ -114,7 +114,7 @@ export function GmLedgerProjection({
 }): React.ReactElement {
   return (
     <Ledger
-      title="GM Ledger"
+      title="GM Private Action Log"
       testId="gm-ledger-private-log"
       empty="No GM-private ledger entries yet."
     >
