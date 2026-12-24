@@ -34,6 +34,9 @@ const OPENING_SIGNS: Readonly<Record<string, ISign>> = {
   Spotting: { icon: 'spotter', className: 'text-tactical-primary' },
   'Command changed': { icon: 'swap', className: 'text-tactical-primary' },
   'Ammo explosion': { icon: 'ammo-explosion', className: 'text-red-400' },
+  'Minefield exploded': { icon: 'mine', className: 'text-orange-400' },
+  Minefield: { icon: 'mine', className: 'text-orange-400' },
+  Jam: { icon: 'jam', className: 'text-amber-400' },
   'Pilot ejected': LOG_KINDS.ejected,
   Withdrawing: LOG_KINDS.withdrawal,
 };
@@ -49,6 +52,7 @@ const SIGNS: Readonly<Record<string, ISign>> = {
   killed: { icon: 'destroyed', className: 'text-tactical-danger' },
   'armor gone': { icon: 'breach', className: 'text-tactical-danger' },
   'Hit cover': { icon: 'cover' },
+  jammed: { icon: 'jam', className: 'text-amber-400' },
   unconscious: { icon: 'unconscious', className: 'text-amber-400' },
   'ammo explosion': { icon: 'ammo-explosion', className: 'text-red-400' },
   'Player wins': { icon: 'trophy', className: 'text-tactical-allied' },

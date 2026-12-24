@@ -64,7 +64,7 @@ export function BattleLogRow({
   const Word = found ? 'mark' : 'span';
   return (
     <LogRow
-      icon={sign?.icon ?? EVENT_ICON_NAMES[row.icon]}
+      icon={sign?.icon ?? row.sign ?? EVENT_ICON_NAMES[row.icon]}
       iconClassName={
         found ? MARKED : (sign?.className ?? getIconColor(row.icon))
       }
