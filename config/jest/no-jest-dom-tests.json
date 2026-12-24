@@ -2957,6 +2957,7 @@
   "scripts/miniatures/__tests__/galleryOrionTorsoRacks.test.ts",
   "scripts/miniatures/__tests__/galleryOrnamentSeats.test.ts",
   "scripts/miniatures/__tests__/galleryOstscoutCuts.test.ts",
+  "scripts/miniatures/__tests__/galleryOstscoutGuns.test.ts",
   "scripts/miniatures/__tests__/galleryOwnPrintPair.test.ts",
   "scripts/miniatures/__tests__/galleryPairedArmFit.test.ts",
   "scripts/miniatures/__tests__/galleryPairedFlanks.test.ts",

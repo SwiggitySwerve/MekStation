@@ -395,6 +395,10 @@ The fourth point on each forearm and side torso also takes an SRM 4. Later point
 
 [Clint gun tests](../scripts/miniatures/__tests__/galleryClintGuns.test.ts) check all ten stock variants at both detail levels, representative pairs and triples, and head clearance for the MRM 30 and 40. Each arm and side torso also takes every ordering of four guns drawn from SRM 4s and Medium Lasers, and four SRM 4s followed by Medium Lasers in all remaining slots. The front mount test fills each section one Medium Laser at a time and then all 47 slots together. It checks one point on the head, two each on the center torso and shins, eight on each forearm and twelve on each side torso. This checks geometry only. Larger weapons can exhaust the wide points, and a second rear gun in the left torso can still be left off.
 
+On the jumping Ostscout (`ostscout-mid-jump`), the center gun sits 0.225 body units deeper along the printed bore so the heel reaches the chest without moving the muzzle. The left arm laser rests on the wrist plate beside the fist. The chin mount clears the visor, and the knee guards and shins carry the leg guns above the exhaust.
+
+The [Ostscout gun tests](../scripts/miniatures/__tests__/galleryOstscoutGuns.test.ts) check all nine stock designs and all 47 forward places on both meshes. The first four places on each arm and side torso take launcher boxes up to the LRM 15. The smaller points fill the gaps around the wrists, chest and shoulder grilles. The shoulder brackets stay on the torso when the arms come off. The existing rear points remain available separately.
+
 #### Scenario: A bay holds both launchers
 
 - **WHEN** two equal launchers share an arm whose plain bay holds both and the arm has an extra point

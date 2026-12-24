@@ -178,6 +178,7 @@
   "scripts/miniatures/__tests__/galleryMatchingShell.test.ts": 590,
   "scripts/miniatures/__tests__/galleryMediumArmCuts.test.ts": 1360,
   "scripts/miniatures/__tests__/galleryOrionHipBlocks.test.ts": 860,
+  "scripts/miniatures/__tests__/galleryOstscoutGuns.test.ts": 18000,
   "scripts/miniatures/__tests__/galleryOwnPrintPair.test.ts": 640,
   "scripts/miniatures/__tests__/galleryPairedArmFit.test.ts": 1320,
   "scripts/miniatures/__tests__/galleryPairedJacket.test.ts": 1280,
