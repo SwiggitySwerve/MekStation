@@ -5,8 +5,7 @@
  * Shots are counted per firing, not per missile or trooper: a squad's launcher
  * uses one shot of its bin each time it fires (AmmoWeaponHandler.java:93).
  *
- * Not modelled: swarming (one hit, WeaponHandler.java:576), and shots that
- * always hit (:578, MissileWeaponHandler.java:256-259).
+ * Not modelled: swarming (one hit, WeaponHandler.java:576).
  */
 
 import type { D6Roller } from '../diceTypes';
@@ -30,6 +29,8 @@ interface ISquadWeaponParams {
   readonly damagePerHit: number;
   /** The target is a conventional infantry platoon. */
   readonly targetIsPlatoon?: boolean;
+  /** A building next door: nothing misses. */
+  readonly everyShotHits?: boolean;
   readonly d6Roller: D6Roller;
 }
 
@@ -60,6 +61,7 @@ export function resolveSquadWeaponHits({
   rackSize,
   damagePerHit,
   targetIsPlatoon = false,
+  everyShotHits = false,
   d6Roller,
 }: ISquadWeaponParams): ISquadWeaponHits {
   const shooters =
@@ -76,7 +78,10 @@ export function resolveSquadWeaponHits({
         groups: repeat(shooters, rackSize * damagePerHit),
         rolls: [],
       };
-    const { hits, rolls } = rollClusterHits(rackSize * shooters, d6Roller);
+    // One launcher's rack, however many fire (MissileWeaponHandler.java:255-259).
+    const { hits, rolls } = everyShotHits
+      ? { hits: Math.min(shooters, 1) * rackSize, rolls: [] }
+      : rollClusterHits(rackSize * shooters, d6Roller);
     const groups =
       damagePerHit === SRM_DAMAGE
         ? repeat(hits, damagePerHit)
@@ -90,6 +95,9 @@ export function resolveSquadWeaponHits({
       groups: repeat(shooters, damagePerHit),
       rolls: [],
     };
-  const { hits, rolls } = rollClusterHits(shooters, d6Roller);
+  // WeaponHandler.java:578.
+  const { hits, rolls } = everyShotHits
+    ? { hits: shooters, rolls: [] }
+    : rollClusterHits(shooters, d6Roller);
   return { hits, groups: repeat(hits, damagePerHit), rolls };
 }

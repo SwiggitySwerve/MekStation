@@ -27,7 +27,7 @@ import {
 import { plural } from '@/utils/formatting/plural';
 
 export interface RepairPreviewPanelProps {
-  /** This battle's tickets; null while the campaign has not worked them out. */
+  /** This battle's tickets; null when they could not be worked out. */
   readonly tickets: readonly IRepairTicket[] | null;
 }
 
@@ -94,8 +94,8 @@ export function RepairPreviewPanel({
             data-testid="repair-empty"
           >
             {tickets
-              ? 'No repairs needed — all units returned in service.'
-              : 'Repairs are worked out when the campaign day advances.'}
+              ? 'This battle opens no repair jobs.'
+              : 'No repair figures are available for this battle.'}
           </p>
         </CardSection>
       </Card>
@@ -123,7 +123,7 @@ export function RepairPreviewPanel({
           >
             <div>
               <div className="text-text-theme-secondary text-xs">
-                Tickets Queued
+                Repair Tickets
               </div>
               <div
                 className="text-text-theme-primary font-mono text-lg"

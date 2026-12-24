@@ -88,7 +88,7 @@ export function planVolley(
       ...unit,
       weapons: unit.weapons.map((weapon) => {
         const shot = weaponAsFiredAt(unit, weapon, distance);
-        return { ...shot, damage: damageAgainst(shot, target) };
+        return { ...shot, damage: damageAgainst(shot, target, unit) };
       }),
     },
     target,

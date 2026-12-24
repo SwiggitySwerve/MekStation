@@ -398,6 +398,9 @@ describe('Advanced Aerospace Rules', () => {
 
       expect(result.passed).toBe(false);
       expect(result.errors[0].message).toContain('Too many rear-arc weapons');
+      expect(result.errors[0].suggestion).toBe(
+        'Remove 1 rear-arc weapon or relocate to forward arcs',
+      );
     });
 
     it('should count rear-mounted weapons toward limit', () => {
