@@ -10,7 +10,8 @@ the watchers. For each recorded event the fold gives at most one frame: the
 changes of that audience's view, and the events it is shown. If neither
 changed there is no frame, so an audience cannot count what it is not told.
 A device applies the changes. It never folds the events of a fogged battle.
-Live play, a reconnect and a restart run the same fold over the same record.
+Live play, a reconnect and a restart run the same fold over the same record,
+and judge sight by the board as it was at each event.
 
 Everything is an allow-list. A new field of a unit, of the state or of an
 event does not compile until somebody decides who may know it, and unknown
@@ -35,7 +36,9 @@ the id of a unit the audience has never had a contact for.
   the attacker.
 - Orders and plans are the owner's alone until the battle rules reveal them.
   A sealed order of the other side gives no frame until then.
-- Watchers are told what both sides know.
+- Watchers are told what both sides found out.
+- Dice (`rolls`) are told to nobody: the first event of a command carries the
+  dice of all its events. The results are told with each event.
 - The game master has the full record. They may tell the other side where a
   unit is and how much they know of it, also past `fogDetail`. That is an
   event of the battle (`UnitRevealed`): the side that is told sees it at
@@ -47,4 +50,5 @@ the id of a unit the audience has never had a contact for.
 
 The turn order is common knowledge, so both sides see that the other side
 took a turn, also when the unit that acted is not in sight. From this a
-player can count the units that still act.
+player can count the units that still act. Who holds an objective is common
+knowledge too, also when the unit that holds it is not in sight.

@@ -81,11 +81,11 @@ function contactAfter(
   event: IGameEvent,
   state: VisibilityState,
   most: FogDetail,
+  told: FogDetail | undefined,
 ): IFogContact | undefined {
   const unit = state.units[unitId];
   // A unit that left the map is not in sight, whatever hex it still names.
   const onMap = unit !== undefined && !unit.hasRetreated;
-  const told = toldBy(event, unitId);
   const seen = onMap && canPlayerSeeUnit(side, unitId, asSeenBy(side, state));
   if (seen || (onMap && told)) {
     const { position, facing } = unit;
@@ -118,13 +118,15 @@ function contactAfter(
 
 /**
  * Knowledge after `event`; `state` is the battle right after it and `most`
- * the last step the match allows.
+ * the last step the match allows. Watchers do not hear what the game master
+ * `tells` one side, so their fold leaves it out.
  */
 export function knowledgeAfter(
   before: FogKnowledge,
   event: IGameEvent,
   state: VisibilityState,
   most: FogDetail = 'exact',
+  tells = true,
 ): FogKnowledge {
   const known = (side: GameSide): SideKnowledge =>
     Object.fromEntries(
@@ -137,6 +139,7 @@ export function knowledgeAfter(
           event,
           state,
           most,
+          tells ? toldBy(event, unit.id) : undefined,
         );
         return contact ? [[unit.id, contact]] : [];
       }),

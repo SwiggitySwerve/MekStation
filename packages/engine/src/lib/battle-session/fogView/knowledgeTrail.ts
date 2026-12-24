@@ -3,16 +3,13 @@
  * The knowledge after every event is kept, because a revealed order is put in
  * its recorded place: the fold then goes on from the last unchanged event.
  */
-import type {
-  IGameCreatedPayload,
-  IGameEvent,
-  IHexGrid,
-} from '@/types/gameplay';
+import type { IGameCreatedPayload, IGameEvent } from '@/types/gameplay';
 
 import { GameEventType, type IGameState } from '@/types/gameplay';
 import { applyEvent, createInitialGameState } from '@/utils/gameplay/gameState';
 import { buildVisibilityState } from '@/utils/gameplay/visibility';
 
+import { FoldedGrid } from './foldedGrid';
 import { knowledgeAfter, NO_KNOWLEDGE, type FogKnowledge } from './knowledge';
 
 interface IStep {
@@ -23,12 +20,14 @@ interface IStep {
 
 export class KnowledgeTrail {
   private steps: readonly IStep[] = [];
+  private readonly grid = new FoldedGrid();
 
   /** What each side knows after `events`, the record from its opening on. */
-  public after(events: readonly IGameEvent[], grid?: IHexGrid): FogKnowledge {
+  public after(events: readonly IGameEvent[]): FogKnowledge {
     const [first] = events;
     if (first?.type !== GameEventType.GameCreated) return NO_KNOWLEDGE;
-    const { config, units } = first.payload as IGameCreatedPayload;
+    const opening = first.payload as IGameCreatedPayload;
+    const { config, units } = opening;
     const changed = this.steps.findIndex(
       ({ eventId }, index) => events[index]?.id !== eventId,
     );
@@ -38,7 +37,7 @@ export class KnowledgeTrail {
     for (const event of events.slice(steps.length)) {
       state = applyEvent(state, event);
       const sight = buildVisibilityState(state, {
-        ...(grid ? { grid } : {}),
+        grid: this.grid.at(opening, state),
         optionalRules: config.optionalRules,
         rosterUnits: units,
       });

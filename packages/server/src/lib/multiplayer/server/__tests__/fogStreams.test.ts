@@ -476,7 +476,8 @@ describe('a host who runs the battle without a side', () => {
     // How exact its condition is stays hidden, and so does its pilot.
     expect(news(BLUE)).not.toContain('Pilot of red-1');
     expect(news(RED)).toBe('');
-    expect(news(EYES)).not.toContain(GameEventType.UnitRevealed);
+    // Or its owner could learn of it from somebody who watches.
+    expect(news(EYES)).toBe('');
   });
 
   it('is the only one who may reveal, and only a unit on the map', async () => {

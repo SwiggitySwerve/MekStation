@@ -392,7 +392,6 @@ export class ServerMatchHost {
     );
     this.fogFrames = new FogFrames({
       matchId,
-      grid: () => this.session.getGrid(),
       read: this.getEventsFromSeq,
     });
     this.viewerResolver = new AuthorizedViewerResolver(

@@ -25,6 +25,7 @@ import { GameEventType, GameSide } from '@/types/gameplay';
 
 import { isUnknownMinefield } from '../hiddenMinefields';
 import {
+  COMMAND_DICE,
   isRecord,
   orderRule,
   publicRule,
@@ -44,19 +45,6 @@ function ofSide(side: GameSide): Field {
 /** A value that names a side, read only by that side. */
 const ownSideName: Field = (value, cut) =>
   value === cut.audience.audience ? value : undefined;
-
-/** A side's Tactical Genius reroll shows in the dice; only it reads those. */
-const initiativeDice: Field = (value, cut) => {
-  const rerolls = [
-    cut.payload.tacticalGeniusRerollSide,
-    cut.payload.tacticalGeniusSecondRerollSide,
-  ];
-  return rerolls.every(
-    (side) => side === undefined || side === cut.audience.audience,
-  )
-    ? value
-    : undefined;
-};
 
 const knownField = (field: unknown): boolean =>
   isRecord(field) &&
@@ -200,7 +188,7 @@ export const BATTLE_RULES = {
     opponentOriginalRoll: ofSide(GameSide.Opponent),
     winner: 'open',
     movesFirst: 'open',
-    rolls: initiativeDice,
+    rolls: COMMAND_DICE,
   } satisfies Record<keyof IInitiativeRolledPayload, Field>),
   [GameEventType.InitiativeOrderSet]: publicRule({
     winner: 'open',

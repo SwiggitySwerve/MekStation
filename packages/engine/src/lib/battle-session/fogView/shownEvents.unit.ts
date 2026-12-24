@@ -41,7 +41,12 @@ import type {
 import { GameEventType } from '@/types/gameplay';
 import { PSRTrigger } from '@/types/gameplay/PSRTriggerCodes';
 
-import { subjectRule, unitRule, type Field } from './shownEvents.rule';
+import {
+  COMMAND_DICE,
+  subjectRule,
+  unitRule,
+  type Field,
+} from './shownEvents.rule';
 
 const CODES: readonly string[] = Object.values(PSRTrigger);
 const CODE_WORDS = /^([a-z]+(_[a-z]+)*|[a-z]+(-[a-z]+)*_miss)$/;
@@ -91,7 +96,7 @@ export const UNIT_RULES = {
     fallDamage: 'exact',
     newFacing: 'contact',
     pilotDamage: 'exact',
-    rolls: 'exact',
+    rolls: COMMAND_DICE,
     location: 'identified',
     reason: 'exact',
     reasonCode: 'exact',
@@ -108,7 +113,7 @@ export const UNIT_RULES = {
     roll: 'exact',
     targetNumber: 'exact',
     automaticSuccessReason: 'exact',
-    rolls: 'exact',
+    rolls: COMMAND_DICE,
   } satisfies Record<keyof IUnitStoodPayload, Field>),
   [GameEventType.PSRTriggered]: unitRule(
     {
@@ -139,7 +144,7 @@ export const UNIT_RULES = {
       edgeTrigger: 'exact',
       edgePointsRemaining: 'exact',
       outOfControl: 'exact',
-      rolls: 'exact',
+      rolls: COMMAND_DICE,
       reasonCode: 'exact',
     } satisfies Record<keyof IPSRResolvedPayload, Field>,
     'exact',
@@ -163,7 +168,7 @@ export const UNIT_RULES = {
       roll: 'exact',
       shutdownOccurred: 'exact',
       automatic: 'exact',
-      rolls: 'exact',
+      rolls: COMMAND_DICE,
     } satisfies Record<keyof IShutdownCheckPayload, Field>,
     'exact',
   ),
@@ -173,7 +178,7 @@ export const UNIT_RULES = {
       targetNumber: 'exact',
       roll: 'exact',
       success: 'exact',
-      rolls: 'exact',
+      rolls: COMMAND_DICE,
     } satisfies Record<keyof IStartupAttemptPayload, Field>,
     'exact',
   ),
@@ -189,7 +194,7 @@ export const UNIT_RULES = {
       edgeSuperseded: 'exact',
       edgeTrigger: 'exact',
       edgePointsRemaining: 'exact',
-      rolls: 'exact',
+      rolls: COMMAND_DICE,
     } satisfies Record<keyof IPilotHitPayload, Field>,
     'exact',
   ),
@@ -254,7 +259,7 @@ export const UNIT_RULES = {
       missing: 'exact',
       breached: 'exact',
       edgePointsRemaining: 'exact',
-      rolls: 'exact',
+      rolls: COMMAND_DICE,
     } satisfies Record<keyof ICriticalHitResolvedPayload, Field>,
     'exact',
   ),
@@ -343,7 +348,7 @@ export const UNIT_RULES = {
       unitId: 'contact',
       severity: 'exact',
       mpPenalty: 'exact',
-      rolls: 'exact',
+      rolls: COMMAND_DICE,
     } satisfies Record<keyof IMotiveDamagedPayload, Field>,
     'exact',
   ),

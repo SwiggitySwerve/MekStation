@@ -11,7 +11,6 @@ import {
   type FogDetail,
   type IFogContact,
 } from '@/types/gameplay/FogView';
-import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
 
 const DETAIL_LABEL: Readonly<Record<FogDetail, string>> = {
   contact: 'Position',
@@ -56,12 +55,8 @@ export function GameMasterReveal({
   const trail = useRef<KnowledgeTrail>(null);
   trail.current ??= new KnowledgeTrail();
   const knowledge = useMemo(
-    () =>
-      trail.current!.after(
-        session.events,
-        createRecoveredGridFromSession(session),
-      ),
-    [session],
+    () => trail.current!.after(session.events),
+    [session.events],
   );
   return (
     <section

@@ -311,7 +311,6 @@ describe('ServerMatchHost fog-of-war integration', () => {
       location: 'center_torso',
       damage: 5,
       attackerArc: 'front',
-      rolls: [3, 5, 2, 6],
     });
     expect(JSON.stringify(target)).not.toContain('player-gun');
 

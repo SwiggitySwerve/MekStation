@@ -35,6 +35,7 @@ import { GameEventType } from '@/types/gameplay';
 import { displacements } from './shownEvents.movement';
 import { FALL_ON_UNIT } from './shownEvents.nested';
 import {
+  COMMAND_DICE,
   each,
   isRecord,
   orderRule,
@@ -132,7 +133,7 @@ const attackResolved = partyRule(PARTIES, {
   visualSubtype: WEAPON,
   projectileCount: WEAPON,
   hitGroups: ON,
-  rolls: ON,
+  rolls: COMMAND_DICE,
   edgeReroll: ON_SHEET,
   edgeSuperseded: ON_SHEET,
   edgeTrigger: ON_SHEET,
@@ -329,7 +330,7 @@ export const ATTACK_RULES = {
     automaticHit: BETWEEN,
     automaticHitReason: WORKING,
     selectedINarcPod: ON_SHEET,
-    rolls: BETWEEN,
+    rolls: COMMAND_DICE,
   } satisfies Record<keyof IPhysicalAttackResolvedPayload, Field>),
   [GameEventType.AMSInterception]: interception,
   [GameEventType.DesignatorMarkerApplied]: partyRule(PARTIES, {

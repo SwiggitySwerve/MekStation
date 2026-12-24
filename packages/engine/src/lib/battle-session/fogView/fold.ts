@@ -3,7 +3,6 @@ import type {
   IGameEvent,
   IGameState,
   IGameUnit,
-  IHexGrid,
 } from '@/types/gameplay';
 /**
  * One audience's view of a battle, folded event by event. Live play, a
@@ -29,6 +28,7 @@ import {
   isMatchWireSealedDeclaration,
   isSealedChoiceRevealPoint,
 } from '../sealedChoices';
+import { FoldedGrid } from './foldedGrid';
 import {
   contactsOf,
   knowledgeAfter,
@@ -56,7 +56,6 @@ export interface IFogViewFrame {
 export interface IFogFoldOptions {
   readonly gameId: string;
   readonly audience: FogAudience;
-  readonly grid?: IHexGrid;
 }
 
 interface IHeldEvent {
@@ -68,6 +67,7 @@ const SIDES = [GameSide.Player, GameSide.Opponent] as const;
 
 export class FogViewFold {
   private readonly log: IGameEvent[] = [];
+  private readonly grid = new FoldedGrid();
   private opening: IGameCreatedPayload | null = null;
   private createdAt = '';
   /** The state right before the first order still held back. */
@@ -103,6 +103,7 @@ export class FogViewFold {
       event,
       this.visibility(this.opening),
       this.opening.config.fogDetail,
+      this.options.audience !== 'watcher',
     );
     const source = this.source(this.opening);
     const view = buildFogView(source);
@@ -179,11 +180,10 @@ export class FogViewFold {
     return unit !== undefined && ownsUnit(this.options.audience, unit);
   }
 
-  private visibility({ config }: IGameCreatedPayload): VisibilityState {
-    const { grid } = this.options;
+  private visibility(opening: IGameCreatedPayload): VisibilityState {
     return buildVisibilityState(this.state, {
-      ...(grid ? { grid } : {}),
-      optionalRules: config.optionalRules,
+      grid: this.grid.at(opening, this.state),
+      optionalRules: opening.config.optionalRules,
       rosterUnits: this.roster(),
     });
   }

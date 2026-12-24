@@ -20,6 +20,7 @@ import {
   GameEventType,
   GamePhase,
 } from '@/types/gameplay/GameSessionInterfaces';
+import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSession';
 
 /** While the battle runs: the frames so far, in order. */
 export interface IFogViewStream {
@@ -95,17 +96,12 @@ export function fogMirrorSession({
   const shown = frames.flatMap(
     (frame) => frameOf(frame).events as readonly IGameEvent[],
   );
-  return {
-    id: first.gameId,
-    matchId: first.gameId,
-    createdAt: view.createdAt,
-    updatedAt: frames.at(-1)?.timestamp ?? view.createdAt,
-    config: view.config,
-    units: Object.values(view.roster),
-    events: [
+  return hydrateGameSessionFromEvents(
+    first.gameId,
+    [
       knownOpening(first.gameId, view),
       ...shown.map((event, index) => ({ ...event, sequence: index + 1 })),
     ],
-    currentState: view.state as unknown as IGameState,
-  };
+    { view: view.state as unknown as IGameState },
+  );
 }

@@ -104,8 +104,27 @@ function castings(keys: readonly string[]): readonly Record<string, string>[] {
   );
 }
 
+/** The game master names a unit to the side that has not seen it. */
+const NAMES_NO_HIDDEN_UNIT = Object.values(GameEventType).filter(
+  (type) => type !== GameEventType.UnitRevealed,
+);
+
 describe('shownEvent over every event kind', () => {
-  it.each(Object.values(GameEventType))('%s names no hidden unit', (type) => {
+  it('tells of a revealed unit only the side that learns of it', () => {
+    const told = { unitId: 'foe-lost', detail: 'contact' };
+    expect(shown(GameEventType.UnitRevealed, told)).toEqual(told);
+    expect(
+      shown(GameEventType.UnitRevealed, { ...told, unitId: 'own-1' }),
+    ).toBeNull();
+    expect(
+      shown(GameEventType.UnitRevealed, told, {
+        ...SIGHT,
+        audience: 'watcher',
+      }),
+    ).toBeNull();
+  });
+
+  it.each(NAMES_NO_HIDDEN_UNIT)('%s names no hidden unit', (type) => {
     const rule = EVENT_RULES[type];
     if (!rule) {
       expect(shown(type, { unitId: 'own-1', result: 'x' })).toBeNull();
@@ -177,7 +196,6 @@ describe('attacks', () => {
         location: 'center_torso',
         damage: 20,
         attackerArc: 'rear',
-        rolls: [4, 5],
       },
     });
   });
@@ -199,13 +217,13 @@ describe('attacks', () => {
       location: 'center_torso',
       damage: 20,
       attackerArc: 'rear',
-      rolls: [4, 5],
     });
   });
 
   it('keeps an own shooter whole against a unit in sight', () => {
     const own = { ...shot, attackerId: 'own-1', targetId: 'foe-seen' };
-    expect(shown(GameEventType.AttackResolved, own)).toEqual(own);
+    const { rolls: _allDiceOfTheVolley, ...told } = own;
+    expect(shown(GameEventType.AttackResolved, own)).toEqual(told);
   });
 
   it('cuts an unseen target from an own shot', () => {
@@ -446,7 +464,7 @@ describe('facts of the whole battle', () => {
     });
   });
 
-  it('keeps the initiative dice but not the other side modifier or total', () => {
+  it('keeps the initiative rolls but not the other side modifier or total', () => {
     const roll = {
       playerRoll: 7,
       opponentRoll: 6,
@@ -458,7 +476,7 @@ describe('facts of the whole battle', () => {
       movesFirst: 'opponent',
       rolls: [3, 4, 3, 3],
     };
-    const { opponentModifier, opponentTotal, ...mine } = roll;
+    const { opponentModifier, opponentTotal, rolls, ...mine } = roll;
     expect(shown(GameEventType.InitiativeRolled, roll)).toEqual(mine);
   });
 

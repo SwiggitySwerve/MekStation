@@ -129,7 +129,7 @@ export const AUDIENCES: readonly FogAudience[] = [
 ];
 
 export function newFold(audience: FogAudience, gameId = 'battle'): FogViewFold {
-  return new FogViewFold({ gameId, audience, grid: GRID });
+  return new FogViewFold({ gameId, audience });
 }
 
 /** One entry for each recorded event; null where nothing is sent. */

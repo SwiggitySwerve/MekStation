@@ -2,12 +2,7 @@
 import { GameEventType, GameSide } from '@/types/gameplay';
 
 import { KnowledgeTrail } from '../knowledgeTrail';
-import {
-  deviceView,
-  fogBattle,
-  framesFor,
-  GRID,
-} from './fogBattle.test-helpers';
+import { deviceView, fogBattle, framesFor } from './fogBattle.test-helpers';
 
 const RECORD = fogBattle();
 const END = RECORD.findIndex(({ type }) => type === GameEventType.GameEnded);
@@ -28,7 +23,7 @@ describe('KnowledgeTrail', () => {
     const trail = new KnowledgeTrail();
     expect(CHECKS.length).toBeGreaterThan(5);
     for (const steps of CHECKS) {
-      const known = trail.after(RECORD.slice(0, steps), GRID);
+      const known = trail.after(RECORD.slice(0, steps));
       for (const side of [GameSide.Player, GameSide.Opponent])
         expect(known[side]).toEqual(contactsTold(side, steps));
     }
@@ -40,12 +35,9 @@ describe('KnowledgeTrail', () => {
       ({ type }) => type === GameEventType.MovementDeclared,
     );
     const trail = new KnowledgeTrail();
-    trail.after(
-      RECORD.slice(0, steps).filter((_, index) => index !== move),
-      GRID,
-    );
-    expect(trail.after(RECORD.slice(0, steps), GRID)).toEqual(
-      new KnowledgeTrail().after(RECORD.slice(0, steps), GRID),
+    trail.after(RECORD.slice(0, steps).filter((_, index) => index !== move));
+    expect(trail.after(RECORD.slice(0, steps))).toEqual(
+      new KnowledgeTrail().after(RECORD.slice(0, steps)),
     );
   });
 });

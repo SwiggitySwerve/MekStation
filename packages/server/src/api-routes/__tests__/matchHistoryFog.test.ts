@@ -12,8 +12,7 @@
  * shape production writes; the first assertion pins that, so a fixture
  * on `root` cannot quietly come back.
  *
- * `/timeline` carries audit rows only and is pinned so it cannot start
- * carrying events unnoticed. Fog off is the parent projection unchanged.
+ * `/timeline` is refused too: its lineage counts the recorded events. Fog off is the parent projection unchanged.
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';
@@ -579,16 +578,13 @@ describe('fog of war on the HTTP match-history chain', () => {
       },
     );
     it.each(['opponent', 'spectator'] as const)(
-      '%s timeline carries audit rows only, never match events',
+      'refuses %s the timeline, whose lineage counts hidden events',
       async (who) => {
         const timeline = await getTimeline(
           who === 'opponent' ? opponent : spectator,
         );
-        expect(timeline.statusCode).toBe(200);
-        expectOnly(timeline.body, []);
-        const blob = JSON.stringify(timeline.body);
-        expect(blob).not.toContain('customUnitDefinition');
-        expect(blob).not.toContain('criticalSlotManifest');
+        expect(timeline.statusCode).toBe(403);
+        expect(timeline.body).toEqual({ error: 'fog-projection-unavailable' });
       },
     );
     it('B14 policy throws before journal projection for admitted viewer', async () => {

@@ -8,7 +8,6 @@
 import type { IAuthorizedViewer } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
 import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 import type { FogAudience, IFogFramePayload } from '@/types/gameplay/FogView';
-import type { IHexGrid } from '@/types/gameplay/HexGridInterfaces';
 
 import { FogViewFold } from '@/lib/battle-session/fogView/fold';
 import { isSpectatorPlayer } from '@/lib/multiplayer/server/lobby/spectatorSeats';
@@ -98,7 +97,6 @@ export class FogFrames {
   public constructor(
     private readonly match: {
       readonly matchId: string;
-      readonly grid: () => IHexGrid | undefined;
       /** The served record from a sequence on, in order. */
       readonly read: (from: number) => Promise<readonly IGameEvent[]>;
     },
@@ -148,11 +146,9 @@ export class FogFrames {
   private stream(audience: FogAudience): readonly IGameEvent[] {
     let stream = this.streams.get(audience);
     if (!stream) {
-      const grid = this.match.grid();
       const fold = new FogViewFold({
         gameId: this.match.matchId,
         audience,
-        ...(grid ? { grid } : {}),
       });
       stream = { fold, frames: [], folded: 0 };
       this.streams.set(audience, stream);

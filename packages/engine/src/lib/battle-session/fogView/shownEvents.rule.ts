@@ -116,6 +116,12 @@ export function subjectRule(
   return { roles, when: (cut) => cut.reads(first, step), fields };
 }
 
+/**
+ * `rolls`: never told. The first event of a command carries every die thrown
+ * for it, so also those of units out of sight.
+ */
+export const COMMAND_DICE: Field = () => undefined;
+
 export const UNIT = { unit: 'unitId' } as const;
 
 /** Something that happened to `unitId`. */
