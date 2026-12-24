@@ -10,7 +10,6 @@ import { support } from './builders';
 export const MISC_SPAS: readonly ISPADefinition[] = [
   support({
     id: 'eagle_eyes',
-    missingSystem: 'minefields',
     displayName: "Eagle's Eyes",
     description: 'Mines go off under this unit on 2 more than usual.',
     pipelines: ['sensors'],

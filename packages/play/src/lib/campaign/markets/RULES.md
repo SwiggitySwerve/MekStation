@@ -110,8 +110,8 @@ campaign records neither.
 `unitSale.ts` owns the price and what leaves the campaign with the unit;
 `src/stores/campaign/unitMarketActions.ts` values the design the server stores
 for it and commits roster, force and money in one save. The price is asked for
-first and checked again at the sale. `calculateUnitCost` owns the new price, so
-only 'Mechs and combat vehicles can be sold.
+first and checked again at the sale. `calculateUnitCost` owns the new price;
+a design it cannot price cannot be sold.
 
 ## Recruits
 
