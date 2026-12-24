@@ -24,6 +24,7 @@ import type { ICriticalSlotEntry } from '../criticalHitResolution/types';
 
 import { isAmmoFeedOrder, withAmmoFeed } from '../ammoFeedChoice';
 import { ARM_FLIP_ORDER_ID, withArmsFlipped } from '../armFlip';
+import { stalkedBy } from '../bloodStalker';
 import { isMountOrder, mountFacingsAfter } from '../directionalTorsoMounts';
 import {
   vibrobladeIn,
@@ -326,6 +327,8 @@ export function applyEquipmentSwitched(
       };
     }
     if (weaponId === ARM_FLIP_ORDER_ID) return withArmsFlipped(unit, on);
+    const quarry = stalkedBy(weaponId);
+    if (quarry !== undefined) return { ...unit, designatedTargetId: quarry };
     if (isAmmoFeedOrder(weaponId)) return withAmmoFeed(unit, weaponId);
     if (isMountOrder(weaponId))
       return { ...unit, mountFacings: mountFacingsAfter(unit, weaponId, on) };

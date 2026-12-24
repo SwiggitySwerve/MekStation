@@ -28,6 +28,7 @@ import type { IOrderLog } from './orderLog';
 import { ammoFeedOrders } from './ammoFeedChoice';
 import { armFlipOrders } from './armFlip';
 import { getLiveWeaponLegality } from './attackLegality';
+import { bloodStalkerOrders } from './bloodStalker';
 import { mountOrders } from './directionalTorsoMounts';
 import { createEventBase } from './gameEvents/base';
 import { createCriticalHitResolvedEvent } from './gameEvents/statusCritical';
@@ -257,6 +258,7 @@ function activationOrders(
           ...mountOrders(unit, declared),
           ...armFlipOrders(unit, declared),
           ...ammoFeedOrders(unit, declared),
+          ...bloodStalkerOrders(log, unit, declared),
         ]
       : [];
   return [

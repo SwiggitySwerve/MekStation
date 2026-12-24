@@ -7,6 +7,7 @@ import {
   type IPhaseChangedPayload,
   LockState,
 } from '@/types/gameplay';
+import { withoutLostQuarry } from '@/utils/gameplay/bloodStalker';
 import { sweepINarcPods } from '@/utils/gameplay/iNarcPodSweep';
 import {
   clearPendingMovementCosts,
@@ -32,7 +33,7 @@ export function applyPhaseChanged(
   for (const [unitId, held] of Object.entries(units)) {
     // A dodge lasts for the turn's physical attacks (TWGameManager.java:1578),
     // which shooting may split in two.
-    const { isDodging, ...rest } = held;
+    const { isDodging, ...rest } = withoutLostQuarry(held, phaseState.units);
     const unit =
       isDodging &&
       (payload.toPhase === GamePhase.WeaponAttack ||

@@ -30,6 +30,7 @@ import {
 import { plural } from '@/utils/formatting/plural';
 import { isAmmoFeedOrder } from '@/utils/gameplay/ammoFeedChoice';
 import { ARM_FLIP_ORDER_ID } from '@/utils/gameplay/armFlip';
+import { stalkedBy } from '@/utils/gameplay/bloodStalker';
 import { isMountOrder } from '@/utils/gameplay/directionalTorsoMounts';
 
 import type { IReplayLogRow, IReplayLogUnit } from './replayLogRows';
@@ -105,6 +106,7 @@ export function equipmentOrderSign({
   if (!weaponId) return undefined;
   if (isMountOrder(weaponId) || weaponId === ARM_FLIP_ORDER_ID)
     return 'rotate-right';
+  if (stalkedBy(weaponId) !== undefined) return 'eye';
   if (isAmmoFeedOrder(weaponId)) return 'swap';
   if (shieldOrder(weaponId)) return 'shield';
   return ammoDumpOrderBin(weaponId) === undefined ? 'power' : 'trash';
