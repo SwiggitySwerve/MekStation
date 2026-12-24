@@ -142,7 +142,12 @@ export function declareWeaponAttacksForUnit(options: {
   readonly shots: readonly IDeclaredWeaponShot[];
 } {
   const unit = options.currentState.units[options.unitId];
-  if (!unit || isInactiveWeaponPhaseUnit(unit)) {
+  // A charging unit has no weapon turn (`physicalAttacks/chargeAndFire.ts`).
+  if (
+    !unit ||
+    isInactiveWeaponPhaseUnit(unit) ||
+    unit.madeMovementAttackThisTurn
+  ) {
     return { state: options.currentState, shots: [] };
   }
 

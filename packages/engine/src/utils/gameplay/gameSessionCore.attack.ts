@@ -17,6 +17,7 @@ import {
 } from './gameSessionActivation';
 import {
   appendAttackInvalid,
+  invalidateChargingAttackerAttack,
   invalidateEvadingAttackerAttack,
   invalidateInvalidTargetAttack,
   invalidateSameHexAttack,
@@ -74,6 +75,12 @@ function invalidateAttackDeclaration(
       weaponIds,
     ) ??
     invalidateEvadingAttackerAttack(
+      context.session,
+      context.attackerId,
+      context.targetId,
+      weaponIds,
+    ) ??
+    invalidateChargingAttackerAttack(
       context.session,
       context.attackerId,
       context.targetId,

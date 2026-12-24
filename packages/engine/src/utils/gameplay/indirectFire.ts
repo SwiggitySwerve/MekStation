@@ -59,6 +59,8 @@ export interface ISpotterCandidate {
   readonly movementType: MovementType;
   /** Explicit TacOps Sprint state. */
   readonly sprintedThisTurn?: boolean;
+  /** Charging or jumping onto a target: it has no firing turn to spot in. */
+  readonly madeMovementAttackThisTurn?: boolean;
   /** Explicit TacOps Evade state. Evading units cannot spot in MegaMek. */
   readonly isEvading?: boolean;
   /** Infantry and battle armor ignore spotter movement penalties in MegaMek. */
@@ -260,6 +262,7 @@ export function isEligibleSpotter(
     candidate.movementType === MovementType.Sprint ||
     candidate.movementType === MovementType.Evade ||
     candidate.sprintedThisTurn === true ||
+    candidate.madeMovementAttackThisTurn === true ||
     candidate.isEvading === true
   ) {
     return false;

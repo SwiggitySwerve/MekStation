@@ -8,6 +8,7 @@ import {
   GameEventType,
   GamePhase,
   GameSide,
+  type IAttackDeclaredPayload,
   type IGameEvent,
   type IGameState,
   type IInitiativeRolledPayload,
@@ -33,9 +34,13 @@ import {
 
 const SEEDS = [1, 2, 3, 4, 5, 6, 7, 8];
 
-/** One Atlas a side; the player's pilot may have abilities. */
-function duel(seed: number, abilities: readonly string[] = []) {
-  const fullUnit = atlas as unknown as IFullUnit;
+/** One Atlas a side, or another 'Mech; the player's pilot may have abilities. */
+function duel(
+  seed: number,
+  abilities: readonly string[] = [],
+  mech: unknown = atlas,
+) {
+  const fullUnit = mech as IFullUnit;
   const hydration = new Map<string, IHydratedUnitData>(
     [GameSide.Player, GameSide.Opponent].map((side) => {
       const id = `${side}-1`;
@@ -182,15 +187,31 @@ describe('turn order in the simulator', () => {
 
   test('any pilot charges or jumps onto a target before shooting', () => {
     let early = 0;
-    for (const turn of SEEDS.flatMap((seed) => turnsOf(duel(seed)))) {
+    // With all its guns the computer shoots instead: a volley does more.
+    const gun = atlas.equipment.filter(({ id }) => id === 'medium-laser');
+    const light = { ...atlas, equipment: gun.slice(0, 1) };
+    const turns = SEEDS.flatMap((seed) => turnsOf(duel(seed, [], light)));
+    for (const turn of turns) {
       const firstShot = turn.findIndex(
         (event) => event.type === GameEventType.AttackDeclared,
       );
       turn.forEach((event, at) => {
         if (event.type !== GameEventType.PhysicalAttackDeclared) return;
-        const { attackType } = event.payload as IPhysicalAttackDeclaredPayload;
+        const { attackType, attackerId } =
+          event.payload as IPhysicalAttackDeclaredPayload;
         const movement = attackType === 'charge' || attackType === 'dfa';
-        if (movement) early++;
+        if (movement) {
+          early++;
+          // A charging unit has no weapon fire.
+          expect(
+            turn.filter(
+              (other) =>
+                other.type === GameEventType.AttackDeclared &&
+                (other.payload as IAttackDeclaredPayload).attackerId ===
+                  attackerId,
+            ),
+          ).toEqual([]);
+        }
         if (firstShot === -1) return;
         if (movement) expect(at).toBeLessThan(firstShot);
         else expect(at).toBeGreaterThan(firstShot);

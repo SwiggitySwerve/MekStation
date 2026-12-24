@@ -631,6 +631,7 @@ function canRequestSpot(
     !unit.shutdown &&
     unit.pilotConscious &&
     !unit.sprintedThisTurn &&
+    !unit.madeMovementAttackThisTurn &&
     !unit.isEvading &&
     !unit.isSpotting &&
     !target.destroyed &&

@@ -105,6 +105,10 @@ export function chooseAIPhysicalAttack(
         ({ attackType }) => attackType,
       ),
       criticalSlots: unit.criticalSlotManifest,
+      // Before shooting a charge or a jump attack costs this turn's volley.
+      shootingStillAhead: early
+        ? (input.weaponsByUnit.get(unit.id) ?? [])
+        : undefined,
       attackerTonnage: input.tonnageByUnit?.get(unit.id),
       pilotingSkill: input.pilotingByUnit.get(unit.id),
       toHitFor: (targetId, order) => toHitOf(input, targetId, order),

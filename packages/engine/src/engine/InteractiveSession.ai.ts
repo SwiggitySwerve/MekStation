@@ -193,6 +193,8 @@ export function chooseInteractiveWeaponAttack(
   unit: IUnitGameState,
   { canTwist = true }: { readonly canTwist?: boolean } = {},
 ): IAttackEvent | null {
+  // A charging unit has no weapon fire (`physicalAttacks/chargeAndFire.ts`).
+  if (unit.madeMovementAttackThisTurn) return null;
   const session = context.getSession();
   const aiUnit = {
     ...toAIUnitState(

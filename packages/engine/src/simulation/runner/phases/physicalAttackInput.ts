@@ -114,6 +114,7 @@ export function buildPhysicalAttackInput(options: {
       targetHasNativeHitTable: hasNativeHitTable(target),
       targetPilotingSkill: target.piloting,
       attackerEvading: unit.isEvading,
+      attackerFiredThisTurn: selection.weaponUsage.attackerFiredThisTurn,
       attackerLoadingOrUnloadingCargo: unit.isLoadingOrUnloadingCargo,
       attackerTargetedByDisplacementAttackerId:
         unit.targetedByDisplacementAttackerId,

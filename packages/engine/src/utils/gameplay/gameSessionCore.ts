@@ -511,6 +511,9 @@ function assertCanRequestSpot(
   if (unit.sprintedThisTurn || unit.isEvading) {
     throw new Error(`Unit ${unitId} cannot spot after sprinting or evading`);
   }
+  if (unit.madeMovementAttackThisTurn) {
+    throw new Error(`Unit ${unitId} cannot spot while charging`);
+  }
   if (unit.isSpotting) {
     throw new Error(`Unit ${unitId} is already spotting`);
   }

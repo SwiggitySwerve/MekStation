@@ -38,6 +38,7 @@ export interface IRuntimePhysicalWeaponUsageInput {
 
 export interface IRuntimePhysicalWeaponUsage {
   readonly weaponsFiredThisTurn: readonly string[];
+  readonly attackerFiredThisTurn: boolean;
   readonly weaponLocationById: Readonly<Record<string, string>> | undefined;
   readonly weaponsFiredFromLeftArm: readonly string[];
   readonly weaponsFiredFromRightArm: readonly string[];
@@ -58,6 +59,7 @@ export interface IPhysicalEligibilityWeaponUsage {
   readonly weaponsFiredFromLeftArm: readonly string[];
   readonly weaponsFiredFromRightArm: readonly string[];
   readonly weaponsFiredThisTurn: readonly string[];
+  readonly attackerFiredThisTurn: boolean;
   readonly leftLegWeaponFiredThisTurn: boolean;
   readonly rightLegWeaponFiredThisTurn: boolean;
 }
@@ -140,11 +142,15 @@ export function resolvePhysicalWeaponLocationById(input: {
  * Single pure owner for effective fired weapon IDs in physical attack checks
  * (reuses `deriveTurnWeaponUsage` + `resolveEventsForState` from
  * `attackResolutionLifecycle.ts`, including reactive AMS and excluding
- * resolution rejections like `OutOfAmmo`).
+ * resolution rejections like `OutOfAmmo`). `attackerFiredThisTurn` leaves the
+ * anti-missile fire out; with no log every listed weapon counts as a shot.
  */
-export function resolveEffectivePhysicalWeaponsFiredThisTurn(
+function resolveEffectivePhysicalWeaponUsage(
   input: IRuntimePhysicalWeaponUsageInput,
-): readonly string[] {
+): Pick<
+  IRuntimePhysicalWeaponUsage,
+  'weaponsFiredThisTurn' | 'attackerFiredThisTurn'
+> {
   const resolvedTurn = input.turn ?? input.gameState?.turn;
   const resolvedEvents =
     input.events !== undefined
@@ -158,15 +164,30 @@ export function resolveEffectivePhysicalWeaponsFiredThisTurn(
     resolvedTurn !== undefined &&
     input.unitId !== undefined
   ) {
-    return deriveTurnWeaponUsage(
+    const usage = deriveTurnWeaponUsage(
       resolvedEvents,
       resolvedTurn,
       input.unitId,
       input.unit ?? undefined,
-    ).effectiveWeaponsFiredThisTurn;
+    );
+    return {
+      weaponsFiredThisTurn: usage.effectiveWeaponsFiredThisTurn,
+      attackerFiredThisTurn: usage.attackedThisTurn,
+    };
   }
 
-  return input.unit?.weaponsFiredThisTurn ?? [];
+  const listed = input.unit?.weaponsFiredThisTurn ?? [];
+  return {
+    weaponsFiredThisTurn: listed,
+    attackerFiredThisTurn: listed.length > 0,
+  };
+}
+
+/** The effective fired weapon IDs alone, anti-missile systems included. */
+export function resolveEffectivePhysicalWeaponsFiredThisTurn(
+  input: IRuntimePhysicalWeaponUsageInput,
+): readonly string[] {
+  return resolveEffectivePhysicalWeaponUsage(input).weaponsFiredThisTurn;
 }
 
 /**
@@ -183,8 +204,8 @@ export function resolveEffectivePhysicalWeaponsFiredThisTurn(
 export function resolveRuntimePhysicalWeaponUsage(
   input: IRuntimePhysicalWeaponUsageInput,
 ): IRuntimePhysicalWeaponUsage {
-  const weaponsFiredThisTurn =
-    resolveEffectivePhysicalWeaponsFiredThisTurn(input);
+  const { weaponsFiredThisTurn, attackerFiredThisTurn } =
+    resolveEffectivePhysicalWeaponUsage(input);
   const weaponLocationById = resolvePhysicalWeaponLocationById(input);
   const projectedUnit = {
     weaponsFiredThisTurn,
@@ -193,6 +214,7 @@ export function resolveRuntimePhysicalWeaponUsage(
 
   return {
     weaponsFiredThisTurn,
+    attackerFiredThisTurn,
     weaponLocationById,
     weaponsFiredFromLeftArm: firedWeaponIdsFromMountedArm(
       projectedUnit,
@@ -269,6 +291,7 @@ export function toPhysicalEligibilityWeaponUsage(
     weaponsFiredFromLeftArm: usage.weaponsFiredFromLeftArm,
     weaponsFiredFromRightArm: usage.weaponsFiredFromRightArm,
     weaponsFiredThisTurn: usage.weaponsFiredThisTurn,
+    attackerFiredThisTurn: usage.attackerFiredThisTurn,
     leftLegWeaponFiredThisTurn: usage.leftLegWeaponFiredThisTurn,
     rightLegWeaponFiredThisTurn: usage.rightLegWeaponFiredThisTurn,
   };
