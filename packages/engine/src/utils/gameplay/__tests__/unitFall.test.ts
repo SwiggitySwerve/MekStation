@@ -25,6 +25,7 @@ import { turnUnit } from '@/utils/gameplay/__tests__/sequencedRoster';
 
 import { buildDefaultCriticalSlotManifest } from '../criticalHitResolution';
 import { createEnvironmentalConditions } from '../environmentalModifiers';
+import { resolveFallPilotDamageAvoidance } from '../fallMechanics';
 import {
   createPSRTriggeredEvent,
   createPilotHitEvent,
@@ -41,6 +42,7 @@ import { attemptStandUp, resolvePendingPSRs } from '../gameSessionPSR';
 import { createHexGrid } from '../hexGrid';
 import { coordToKey } from '../hexMath';
 import { createDiceRoll } from '../hitLocation';
+import { appendUnitFall } from '../unitFall';
 
 /** A failed 5+ check, landing on the front with the hits on location 7. */
 const FALLS = [1, 1, 1];
@@ -518,6 +520,46 @@ describe('a fall after a failed check', () => {
       pilotWounds: 0,
       armor: session.currentState.units.p.armor,
     });
+  });
+});
+
+describe('the Core seatbelt check, a house rule', () => {
+  // CoreRulesPilot.java:218-242: piloting 5 plus the levels fallen.
+  it.each([
+    // [case, the failed roll's target, height, pilot's dice, wounds off, on]
+    ['leaves out what the damage added', 11, 0, [3, 3], 1, 0],
+    ['adds every level fallen', 5, 1, [2, 3], 0, 1],
+  ])('%s', (_case, pilotingTarget, height, pilot, off, on) => {
+    const wounds = (optionalRules: readonly string[]) => {
+      const before = battle();
+      const dice = [
+        1,
+        ...Array.from({ length: height + 1 }, () => TORSO).flat(),
+        ...pilot,
+      ];
+      return appendUnitFall(
+        { ...before, config: { ...before.config, optionalRules } },
+        {
+          unitId: 'p',
+          pilotingTarget,
+          drop: { height },
+          d6Roller: () => dice.shift() ?? 6,
+        },
+      ).currentState.units.p.pilotWounds;
+    };
+    expect(wounds([])).toBe(off);
+    expect(wounds(['core_seatbelt'])).toBe(on);
+  });
+
+  it('wounds the pilot of a shut down Mek without a roll', () => {
+    let drawn = 0;
+    expect(
+      resolveFallPilotDamageAvoidance(5, 0, () => ++drawn, [], true, {
+        piloting: 5,
+        shutdown: true,
+      }).pilotDamage,
+    ).toBe(1);
+    expect(drawn).toBe(0);
   });
 });
 
