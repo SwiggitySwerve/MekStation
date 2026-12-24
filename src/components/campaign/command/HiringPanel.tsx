@@ -29,6 +29,7 @@ import {
   CampaignPersonnelRole,
   getRoleCategory,
 } from '@/types/campaign/enums/CampaignPersonnelRole';
+import { PersonnelMarketStyle } from '@/types/campaign/markets/marketTypes';
 import { Money } from '@/types/campaign/Money';
 
 /** Better-trained recruits read greener; green and unknown levels amber. */
@@ -188,6 +189,30 @@ export function HiringPanel({
     useCampaignStore(),
     (state) => state.campaign?.options,
   );
+
+  const style = options?.personnelMarketStyle ?? PersonnelMarketStyle.DISABLED;
+  if (
+    candidates.length === 0 &&
+    campaignHref &&
+    style === PersonnelMarketStyle.DISABLED
+  ) {
+    return (
+      <EmptyState
+        title="Hiring Is Off"
+        message="Nobody applies in this campaign until its Hiring Market option is on."
+        action={
+          <Link
+            prefetch={false}
+            href={`${campaignHref}/options`}
+            className={buttonClasses('primary')}
+          >
+            Options
+          </Link>
+        }
+        data-testid="command-empty"
+      />
+    );
+  }
 
   if (candidates.length === 0) {
     return (
