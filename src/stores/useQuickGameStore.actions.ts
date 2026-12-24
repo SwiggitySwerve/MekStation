@@ -10,6 +10,7 @@ import { persistInteractiveLaunchRecoveryLog } from '@/engine/InteractiveSession
 import {
   quickGameConditions,
   quickGameMinefields,
+  quickGameRules,
   quickGameOpponentForce,
   quickGameScenarioRequest,
 } from '@/lib/quick-game/quickGameOpponent';
@@ -60,7 +61,7 @@ function createEngineForQuickGame(
     turnLimit: game.scenario?.turnLimit,
     grid,
     environmentalConditions: quickGameConditions(game),
-    optionalRules: game.scenarioConfig.optionalRules,
+    optionalRules: quickGameRules(game),
     minefields: quickGameMinefields(
       game,
       grid ?? createMinimalGrid(mapRadius),

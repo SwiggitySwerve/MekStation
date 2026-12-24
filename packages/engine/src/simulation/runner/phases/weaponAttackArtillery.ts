@@ -4,6 +4,10 @@
  */
 import type { IGameState } from '@/types/gameplay';
 
+import {
+  bringsSupport,
+  mayOrderArtillery,
+} from '@/utils/gameplay/artillery/artillerySupport';
 import { artilleryWeapon } from '@/utils/gameplay/artillery/artilleryWeapons';
 import { incomingShells } from '@/utils/gameplay/artilleryFlight';
 import { type D6Roller, roll2d6 } from '@/utils/gameplay/diceTypes';
@@ -38,8 +42,15 @@ export function declareRunnerArtillery(
 ): IGameState {
   const { grid } = context;
   const weapons = context.weaponsByUnit?.get(unitId) ?? [];
-  if (!grid || !weapons.some(({ id, name }) => artilleryWeapon(id, name)))
+  // Most battles have no artillery at all: ask before copying the log.
+  if (
+    !grid ||
+    (!weapons.some(({ id, name }) => artilleryWeapon(id, name)) &&
+      !bringsSupport(context.optionalRules))
+  )
     return state;
+  const log = runnerCombatLog(state, context);
+  if (!mayOrderArtillery(log, unitId, weapons)) return state;
   const side = entryAt(state.units, unitId).side;
   const known = Object.fromEntries(
     Object.entries(state.units).filter(
@@ -48,7 +59,7 @@ export function declareRunnerArtillery(
     ),
   );
   const order = chooseArtilleryOrder({
-    log: runnerCombatLog(state, context),
+    log,
     grid,
     unitId,
     weapons,

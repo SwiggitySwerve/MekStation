@@ -71,7 +71,7 @@ export function getModifiersForBiome(
 
 /**
  * Whether a battle carries this modifier's effect: it sets environmental
- * conditions, lays mines, damages armor, or changes a finite turn limit.
+ * conditions, lays mines, adds a battle rule, damages armor, or changes a finite turn limit.
  */
 export function isModifierApplied(
   modifier: IBattleModifier,
@@ -80,10 +80,12 @@ export function isModifierApplied(
   if (modifier.implementation.type === 'objective_modifier') {
     return turnLimit > 0;
   }
-  const { conditions, minefields, parameters } = modifier.implementation;
+  const { conditions, minefields, optionalRules, parameters } =
+    modifier.implementation;
   return (
     conditions !== undefined ||
     minefields !== undefined ||
+    optionalRules !== undefined ||
     parameters.armorDamageMax !== undefined
   );
 }

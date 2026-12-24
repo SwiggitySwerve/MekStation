@@ -17,6 +17,7 @@ import { GameEventType } from '@/types/gameplay';
 
 import type { IHexFireLog } from './hexAttack';
 
+import { isSupportShot, supportCallers } from './artillery/artillerySupport';
 import { artilleryWeapon } from './artillery/artilleryWeapons';
 import { landingHex } from './artillery/blast';
 import { HOMING_TO_HIT, homingTarget } from './artillery/homing';
@@ -212,23 +213,28 @@ function landShell<Log extends IHexFireLog>(
   const shell = artilleryWeapon(shot.weaponId, shot.weaponName);
   const attacker = log.currentState.units[attackerId];
   if (!shell || !attacker) return log;
+  const support = isSupportShot(shot);
   const spotter = bestSpotter(log, grid, incoming);
   const { toHitNumber } = numberOnLanding(
     { toHitNumber: shot.toHitNumber ?? 2, modifiers: shot.modifiers ?? [] },
-    adjustedFire(log.events, attackerId, hex),
+    adjustedFire(
+      log.events,
+      attackerId,
+      hex,
+      support ? supportCallers(log.currentState.units, attackerId) : undefined,
+    ),
     spotter,
   );
-  const roll = rollSkillCheck(
-    diceRoller,
-    hasGunneryAptitude(attacker.abilities),
-  ).total;
+  // The caller's own skills do not help the battery.
+  const abilities = support ? [] : (attacker.abilities ?? []);
+  const roll = rollSkillCheck(diceRoller, hasGunneryAptitude(abilities)).total;
   const hit = roll >= toHitNumber;
   const landed = landingHex({
     shell,
     hex,
     hit,
     marginOfFailure: Math.max(2, toHitNumber) - roll,
-    oblique: hasSPA(attacker.abilities ?? [], 'oblique_artillery'),
+    oblique: hasSPA(abilities, 'oblique_artillery'),
     d6Roller: d6RollerFromDice(diceRoller),
     board: effectiveSessionGrid(log, grid),
   });

@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/Button';
 import { Checkbox } from '@/components/ui/Checkbox';
 import { Dialog } from '@/components/ui/Dialog';
 import { useGameplaySelector } from '@/stores/useGameplayStore';
+import { mayOrderArtillery } from '@/utils/gameplay/artillery/artillerySupport';
 import {
   artilleryWeapon,
   shellOfShot,
@@ -42,13 +43,12 @@ const KIND_LABEL: Record<HexTargetKind, string> = {
 
 /** What of the hex this unit may aim at; artillery comes first. */
 function targetKinds(
-  weapons: readonly { readonly id: string; readonly name: string }[],
+  artillery: boolean,
   grid: IHexGrid | undefined,
   hex: IHexCoordinate,
 ): readonly HexTargetKind[] {
   const tile = grid?.hexes.get(coordToKey(hex));
   if (!tile) return [];
-  const artillery = weapons.some(({ id, name }) => artilleryWeapon(id, name));
   return [
     ...(artillery ? ['artillery' as const] : []),
     ...hexTargetKinds(tile),
@@ -73,7 +73,11 @@ export function HexAttackDialog({
   const weaponsOf = useGameplaySelector((state) => state.hexAttackWeapons);
   const commit = useGameplaySelector((state) => state.commitHexAttack);
   const unitWeapons = weaponsOf(attackerId);
-  const kinds = targetKinds(unitWeapons, grid, hex);
+  const kinds = targetKinds(
+    mayOrderArtillery(session, attackerId, unitWeapons),
+    grid,
+    hex,
+  );
   const [chosenKind, setChosenKind] = useState<HexTargetKind | null>(null);
   const [left, setLeft] = useState<ReadonlySet<string>>(new Set());
   const [wantsHoming, setWantsHoming] = useState(false);
@@ -306,10 +310,17 @@ export function useHexAttackPick(input: {
   const click = useCallback(
     (hex: IHexCoordinate) => {
       onHexClick?.(hex);
-      if (attackerId && targetKinds(weaponsOf(attackerId), grid, hex).length)
+      if (
+        attackerId &&
+        targetKinds(
+          mayOrderArtillery(session, attackerId, weaponsOf(attackerId)),
+          grid,
+          hex,
+        ).length
+      )
         setPicked({ scope, hex });
     },
-    [onHexClick, attackerId, grid, scope, weaponsOf],
+    [onHexClick, attackerId, grid, scope, session, weaponsOf],
   );
   return {
     onHexClick: onHexClick && click,

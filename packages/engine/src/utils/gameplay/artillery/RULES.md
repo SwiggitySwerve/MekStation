@@ -67,6 +67,16 @@ a hosted battle, the computer and the simulator use these same functions.
 - The computer gives an indirect shot a third of its worth unless the target
   cannot move. That weight is ours, not MegaMek's.
 
+## Artillery Support
+
+The battle modifiers Artillery Support and Enemy Artillery give one side a
+Thumper off the map with gunnery 4, one shell a turn and 6 in all. MegaMek
+deploys such a gun as a unit off the board; here any unit of the side that may
+fire calls the shell in with an artillery order. It is an indirect shot like any
+other: number 11 before adjustment, on the map after the next turn's movement,
+and corrected by whoever saw the last one land. The caller spends no heat or
+ammunition and its skills do not count. The number of shells is ours.
+
 ## Homing rounds
 
 - An Arrow IV fires homing rounds from their own bins; the order says which

@@ -20,6 +20,7 @@ import { hexEquals } from '../hexMath';
 import { hasSPA } from '../spaModifiers';
 import { rangedTargetNumber } from '../toHit/aggregation';
 import { calculateToHit } from '../toHit/calculate';
+import { isSupportShot } from './artillerySupport';
 import { MAP_SHEET } from './artilleryToHit';
 
 /** TWRulesArtillery.java: beyond one map sheet. */
@@ -76,12 +77,20 @@ export interface IAdjustedFire {
   readonly commImplant: boolean;
 }
 
-/** Read the unit's fire at the hex from the log (ArtilleryTracker.java). */
+/**
+ * Read the unit's fire at the hex from the log (ArtilleryTracker.java), or that
+ * of the battery off the map, which `callers` call in and which never moves.
+ */
 export function adjustedFire(
   events: readonly IGameEvent[],
   unitId: string,
   hex: IHexCoordinate,
+  callers?: ReadonlySet<string>,
 ): IAdjustedFire {
+  const isOwn = (shot: IHexAttackResolvedPayload): boolean =>
+    callers
+      ? isSupportShot(shot) && callers.has(shot.attackerId)
+      : !isSupportShot(shot) && shot.attackerId === unitId;
   let zeroedIn = false;
   let corrections = 0;
   let forwardObserver = false;
@@ -90,10 +99,11 @@ export function adjustedFire(
     if (type === GameEventType.MovementDeclared) {
       const move = payload as IMovementDeclaredPayload;
       // MovePathHandler.java:865-869.
-      if (move.unitId === unitId && move.mpUsed > 0) zeroedIn = false;
+      if (!callers && move.unitId === unitId && move.mpUsed > 0)
+        zeroedIn = false;
     } else if (type === GameEventType.HexAttackResolved) {
       const shot = payload as IHexAttackResolvedPayload;
-      if (shot.attackerId !== unitId || shot.firedTurn === undefined) continue;
+      if (!isOwn(shot) || shot.firedTurn === undefined) continue;
       if (shot.homing) continue;
       if (!shot.hit && shot.spotter) {
         forwardObserver ||= !!shot.spotter.forwardObserver;

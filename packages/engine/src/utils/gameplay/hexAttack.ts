@@ -13,10 +13,21 @@ import type {
 } from '@/types/gameplay';
 import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
 
-import { GameEventType, GamePhase, RangeBracket } from '@/types/gameplay';
+import {
+  GameEventType,
+  GamePhase,
+  MovementType,
+  RangeBracket,
+} from '@/types/gameplay';
 
 import { consumeShotAmmo, firesWithoutAmmo } from './ammoTracking';
 import { amsAsWeaponBlockedReason } from './amsEligibility';
+import {
+  SUPPORT_GUN,
+  SUPPORT_GUNNERY,
+  supportCallers,
+  supportReady,
+} from './artillery/artillerySupport';
 import {
   artilleryDirectToHit,
   directFireBlockedReason,
@@ -255,6 +266,55 @@ function weaponBlockedReason(
   return undefined;
 }
 
+/** The shell the unit may call in from the battery off the map, if any. */
+function supportOption({
+  session,
+  attackerId,
+  hex,
+  targetKind,
+  homing,
+}: IHexAttackContext): readonly IHexWeaponOption[] {
+  if (
+    targetKind !== 'artillery' ||
+    homing ||
+    !supportReady(session, attackerId)
+  )
+    return [];
+  const { units, turn } = session.currentState;
+  const shell = artilleryWeapon(SUPPORT_GUN.weaponId, SUPPORT_GUN.weaponName);
+  if (!shell) return [];
+  const { toHitNumber, modifiers } = artilleryIndirectToHit({
+    attacker: {
+      gunnery: SUPPORT_GUNNERY,
+      movementType: MovementType.Stationary,
+      heat: 0,
+      damageModifiers: [],
+    },
+    weaponId: SUPPORT_GUN.weaponId,
+    range: hexDistance(units[attackerId]?.position ?? hex, hex),
+    adjusted: adjustedFire(
+      session.events,
+      attackerId,
+      hex,
+      supportCallers(units, attackerId),
+    ),
+  });
+  return [
+    {
+      ...SUPPORT_GUN,
+      shot: {
+        ...SUPPORT_GUN,
+        damage: shell.damage,
+        heat: 0,
+        toHitNumber,
+        // The battery stands within eight map sheets.
+        landsTurn: turn + 1,
+        modifiers,
+      },
+    },
+  ];
+}
+
 /** What every weapon of the unit could do against the hex right now. */
 export function previewHexAttack(
   context: IHexAttackContext,
@@ -397,7 +457,7 @@ export function previewHexAttack(
       },
     };
   });
-  return { range: distance, weapons };
+  return { range: distance, weapons: [...weapons, ...supportOption(context)] };
 }
 
 /**

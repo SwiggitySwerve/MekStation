@@ -5,6 +5,7 @@
  */
 import type { IGameState, IHexGrid } from '@/types/gameplay';
 
+import { mayOrderArtillery } from '@/utils/gameplay/artillery/artillerySupport';
 import {
   artilleryWeapon,
   shellOfShot,
@@ -58,8 +59,7 @@ export function chooseArtilleryOrder(
 ): IHexAttackOrder | undefined {
   const { log, grid, unitId, weapons, known } = choice;
   const side = log.currentState.units[unitId]?.side;
-  if (!weapons.some(({ id, name }) => artilleryWeapon(id, name)))
-    return undefined;
+  if (!mayOrderArtillery(log, unitId, weapons)) return undefined;
   const room = heatRoom(choice);
   let best: { order: IHexAttackOrder; worth: number } | undefined;
   const seen = new Set<string>();

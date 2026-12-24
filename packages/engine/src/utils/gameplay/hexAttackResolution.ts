@@ -18,6 +18,7 @@ import { entryAt } from '@/utils/indexed';
 
 import { consumeShotAmmo, firesWithoutAmmo } from './ammoTracking';
 import { isApolloGuided } from './apolloGuidance';
+import { isSupportShot } from './artillery/artillerySupport';
 import { artilleryWeapon, shellOfShot } from './artillery/artilleryWeapons';
 import { landingHex } from './artillery/blast';
 import { artilleryBlastEvents } from './artillery/blastDamage';
@@ -130,15 +131,16 @@ function resolveHexShot<Log extends ICombatLog>(
   const { turn } = start.currentState;
   const attacker = entryAt(start.currentState.units, attackerId);
   const ammoState = attacker.ammoState ?? {};
-  const drawn = firesWithoutAmmo(ammoState, weaponName, weaponId)
-    ? undefined
-    : consumeShotAmmo(
-        binsForShot(ammoState, shot.homing),
-        attackerId,
-        hexShotAmmoFamily(weaponId, weaponName, ammoState),
-        roundsPerShot(weaponId, weaponName),
-        weaponId,
-      );
+  const drawn =
+    isSupportShot(shot) || firesWithoutAmmo(ammoState, weaponName, weaponId)
+      ? undefined
+      : consumeShotAmmo(
+          binsForShot(ammoState, shot.homing),
+          attackerId,
+          hexShotAmmoFamily(weaponId, weaponName, ammoState),
+          roundsPerShot(weaponId, weaponName),
+          weaponId,
+        );
   // The bin was emptied or destroyed after the declaration: nothing fires.
   if (drawn && !drawn.length) return start;
   const spendAmmo = (log: Log): Log =>

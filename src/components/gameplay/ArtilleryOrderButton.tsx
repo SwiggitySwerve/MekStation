@@ -7,7 +7,7 @@ import React, { useState } from 'react';
 
 import type { IAttackComposerContext } from '@/lib/battle-session/planning/attackComposerContext';
 
-import { artilleryWeapon } from '@/utils/gameplay/artillery/artilleryWeapons';
+import { mayOrderArtillery } from '@/utils/gameplay/artillery/artillerySupport';
 
 import { HexAttackDialog } from './HexAttackDialog';
 
@@ -27,7 +27,7 @@ export function ArtilleryOrderButton({
     !session ||
     !grid ||
     !attackerId ||
-    !weapons.some(({ id, name }) => artilleryWeapon(id, name))
+    !mayOrderArtillery(session, attackerId, weapons)
   )
     return null;
   const target = targetId ? session.currentState.units[targetId] : undefined;
