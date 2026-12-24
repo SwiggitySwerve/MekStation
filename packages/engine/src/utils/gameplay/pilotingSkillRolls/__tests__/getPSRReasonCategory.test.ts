@@ -1,6 +1,6 @@
 /**
  * Tests for `getPSRReasonCategory` — the bucket helper that partitions
- * the 37-code `PSRTrigger` taxonomy into the four `PSRReasonCategory`
+ * the 39-code `PSRTrigger` taxonomy into the four `PSRReasonCategory`
  * buckets (movement / damage / heat / recovery).
  */
 import {
@@ -32,7 +32,7 @@ describe('getPSRReasonCategory', () => {
     });
   });
 
-  describe('exhaustive partitioning over all 37 codes', () => {
+  describe('exhaustive partitioning over all 39 codes', () => {
     const allTriggers = Object.values(PSRTrigger) as readonly PSRTrigger[];
 
     it('enumerates the canonical PSRTrigger codes', () => {
@@ -45,10 +45,11 @@ describe('getPSRReasonCategory', () => {
       // controlled-sideslip checks, represented flanking-and-turning
       // pending checks, represented out-of-control movement checks, the
       // movement-start swamp recovery roll, being fallen on and the heavy
-      // Gauss recoil roll, for a total of 37. These counts
+      // Gauss recoil roll, extreme gravity and the backward level change, for a
+      // total of 39. These counts
       // are stable; if either changes the
       // test fails and forces a spec / enum reconciliation.
-      expect(allTriggers).toHaveLength(37);
+      expect(allTriggers).toHaveLength(39);
     });
 
     it('every PSRTrigger value maps to exactly one of the four buckets', () => {
@@ -81,7 +82,7 @@ describe('getPSRReasonCategory', () => {
     });
 
     it('matches the canonical partition documented in the spec', () => {
-      // 26 movement + 8 damage + 1 heat + 2 recovery = 37
+      // 28 movement + 8 damage + 1 heat + 2 recovery = 39
       // (8 + 21 + 1 + 1; the spec text mentions 27 but the enum carries
       // 32 — the bucket helper treats every enum member, regardless).
       const buckets: Record<PSRReasonCategory, number> = {
@@ -94,7 +95,7 @@ describe('getPSRReasonCategory', () => {
         buckets[getPSRReasonCategory(trigger)] += 1;
       }
       expect(buckets.damage).toBe(8);
-      expect(buckets.movement).toBe(26);
+      expect(buckets.movement).toBe(28);
       expect(buckets.heat).toBe(1);
       expect(buckets.recovery).toBe(2);
     });
@@ -126,6 +127,7 @@ describe('getPSRReasonCategory', () => {
       PSRTrigger.EnteringWater,
       PSRTrigger.ExitingWater,
       PSRTrigger.Skidding,
+      PSRTrigger.ExtremeGravity,
       PSRTrigger.SwampBogDown,
       PSRTrigger.AirMekLanding,
       PSRTrigger.RunningDamagedHip,

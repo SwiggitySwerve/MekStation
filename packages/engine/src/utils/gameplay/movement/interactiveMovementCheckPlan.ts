@@ -23,6 +23,10 @@ import {
   decomposeMovementSteps,
   resolveDecompositionMpUsedForLateralShift,
 } from './eventPathDecomposition';
+import {
+  planExtremeGravityCheck,
+  type IExtremeGravityCheck,
+} from './extremeGravity';
 import { groundTurnRulesForUnit } from './groundTurnRules';
 import {
   lateralShiftUnitContextForUnit,
@@ -49,6 +53,30 @@ export interface IInteractiveMovementTerrainInput {
   /** The unit after the declaration applied (stand-up and jump unstick included). */
   readonly mover: IUnitGameState;
   readonly capability?: IMovementCapability;
+}
+
+/**
+ * The extreme gravity check the declared move owes, if any. It is rolled as
+ * the move is made (`extremeGravityEvents`), not with the queued checks.
+ */
+export function planDeclaredExtremeGravity(
+  session: IGameSession,
+  input: IInteractiveMovementTerrainInput,
+): IExtremeGravityCheck | null {
+  const { capability, declared, grid, mover } = input;
+  const unit = resolveTerrainMover(
+    mover,
+    session.units.find((entry) => entry.id === declared.unitId),
+  );
+  return planExtremeGravityCheck({
+    unitId: declared.unitId,
+    unit,
+    movementType: declared.movementType,
+    mpUsed: declared.mpUsed,
+    path: declared.path,
+    capability: resolveEffectiveMovementCapability(unit, capability, declared),
+    grid,
+  });
 }
 
 /**
@@ -132,7 +160,11 @@ export function planInteractiveMovementChecks(
     ...(declaredConvertingNow ? { convertingNow: true } : {}),
   });
   const lastStep = steps[steps.length - 1];
+  const gravity = planDeclaredExtremeGravity(session, input);
   return [
+    ...(gravity && lastStep
+      ? [{ effect: { kind: 'psr' as const, psr: gravity.psr }, step: lastStep }]
+      : []),
     ...(runningDamage && lastStep
       ? [
           {

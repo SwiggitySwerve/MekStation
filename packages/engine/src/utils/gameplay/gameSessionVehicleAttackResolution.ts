@@ -1,4 +1,3 @@
-import { VehicleLocation } from '@/types/construction/UnitLocation';
 import {
   GamePhase,
   type IGameUnit,
@@ -8,12 +7,11 @@ import {
   type IVehicleCombatState,
   type IVehicleHitLocationResult,
   type IVehicleLocationDamage,
-  type VehicleAttackDirection,
   type VehicleCritKind,
 } from '@/types/gameplay';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 
-import type { D6Roller, DiceRoller } from './diceTypes';
+import type { DiceRoller } from './diceTypes';
 import type {
   INativeAttackHit,
   INativeHitEventWriter,
@@ -28,9 +26,11 @@ import {
   createMotiveDamagedEvent,
   createMotivePenaltyAppliedEvent,
   createVehicleImmobilizedEvent,
-  createVTOLCrashCheckEvent,
 } from './gameEvents';
-import { resolveVehicleCriticalIfTriggered } from './gameSessionVehicleCriticalResolution';
+import {
+  destroyStruckRotor,
+  resolveVehicleCriticalIfTriggered,
+} from './gameSessionVehicleCriticalResolution';
 import { computeEffectiveMP } from './motiveDamage';
 import {
   LANCE_PIERCE_CRITICAL_MODIFIER,
@@ -39,17 +39,17 @@ import {
 } from './physicalAttacks/lancePenetration';
 import {
   type IStruckVehicle,
+  forceLanding,
   resolveAirborneConsequences,
   sinkStoppedHovercraft,
 } from './vehicleAirborneCrash';
-import { isFusionVehicle } from './vehicleCriticalTables';
 import {
   vehicleHitLocationToArmorKey,
   vehicleResolveDamage,
 } from './vehicleDamage';
 import { hasAvailableTurret, hasTwoTurrets } from './vehicleFiringArc';
+import { vehicleFlight } from './vehicleFlight';
 import {
-  determineVehicleHitLocation,
   determineVehicleHitLocationFromRoll,
   hullDownFixesVehicleHit,
   type IVehicleHitLocationOptions,
@@ -64,6 +64,8 @@ interface IVehicleBlow {
   readonly physical: boolean;
   /** A lance's point, which goes past the armor to the structure. */
   readonly pierce?: boolean;
+  /** Damage that starts at the structure, with no lance's critical bonus. */
+  readonly structureOnly?: boolean;
 }
 
 interface IBlowResult extends IStruckVehicle {
@@ -123,50 +125,75 @@ export function emitVehicleAttackHit(
     { vehicle: vehicleState, unit: targetState },
     output,
   );
-  const struck = params.lance ? pierceWithLance(blow, first, output) : first;
-  const engineType =
-    vehicleState.engineType ?? definition?.vehicleInit?.engineType;
+  const pierced = params.lance ? pierceWithLance(blow, first, output) : first;
+  const struck =
+    params.destroysRotor && vehicleState.motionType === GroundMotionType.VTOL
+      ? withRotorDestroyed(pierced, params.targetId, output)
+      : pierced;
   const landed = resolveAirborneConsequences({
     before: vehicleState,
     after: struck,
     criticals: struck.criticals,
-    grid: params.grid,
-    tonnage: vehicleTonnage(targetState, definition),
-    fusionEngine: engineType === undefined || isFusionVehicle(engineType),
-    d6: params.d6Roller,
-    report: (payload) =>
-      output.emit(
-        createVTOLCrashCheckEvent(
-          {
-            gameId: output.gameId,
-            sequence: output.nextSequence,
-            turn: output.turn,
-            phase: GamePhase.WeaponAttack,
-          },
-          payload,
+    ...vehicleFlight(
+      { params, definition, hitOptions, vehicleState, output },
+      (hitLocation, damage, fallen) =>
+        strikeVehicle(
+          { params, definition, hitLocation, damage, physical: true },
+          fallen,
+          output,
         ),
-      ),
-    strike: (fallen, side, damage, rerollRotor) =>
-      strikeVehicle(
-        {
-          params,
-          definition,
-          hitLocation: rollFallLocation(
-            side,
-            hitOptions,
-            params.d6Roller,
-            rerollRotor,
-          ),
-          damage,
-          physical: true,
-        },
-        fallen,
-        output,
-      ),
+    ),
   });
   const { vehicle } = sinkStoppedHovercraft(landed, params.grid);
   return vehicle.destroyed
     ? mapVehicleDestructionCause(vehicle.destructionCause)
+    : undefined;
+}
+
+/** The blow's own criticals, then the rotor it takes off. */
+function withRotorDestroyed(
+  struck: IBlowResult,
+  targetId: string,
+  output: INativeHitEventWriter,
+): IBlowResult {
+  const rotor = destroyStruckRotor(output, targetId, struck);
+  return { ...rotor, criticals: [...struck.criticals, ...rotor.criticals] };
+}
+
+/**
+ * A flying vehicle that shuts down is forced to set down (MegaMek 48fcb2f64
+ * TWGameManager.java:19255-19266).
+ */
+export function emitVehicleForcedLanding(
+  params: INativeAttackHit,
+  vehicle: IVehicleCombatState,
+  output: INativeHitEventWriter,
+): ReturnType<typeof mapVehicleDestructionCause> | undefined {
+  const definition = params.roster?.find((unit) => unit.id === params.targetId);
+  const struck = { vehicle, unit: params.targetState };
+  const hitOptions = buildVehicleHitLocationOptions(
+    params.targetState,
+    vehicle.motionType,
+  );
+  const landed = forceLanding(
+    {
+      before: vehicle,
+      after: struck,
+      criticals: [],
+      ...vehicleFlight(
+        { params, definition, hitOptions, vehicleState: vehicle, output },
+        (hitLocation, damage, fallen) =>
+          strikeVehicle(
+            { params, definition, hitLocation, damage, physical: true },
+            fallen,
+            output,
+          ),
+      ),
+    },
+    struck,
+  );
+  return landed.vehicle.destroyed
+    ? mapVehicleDestructionCause(landed.vehicle.destructionCause)
     : undefined;
 }
 
@@ -203,40 +230,13 @@ function pierceWithLance(
   };
 }
 
-/** Where falling damage lands; a rotor that is gone already is rolled again. */
-function rollFallLocation(
-  side: VehicleAttackDirection,
-  options: IVehicleHitLocationOptions,
-  d6: D6Roller,
-  rerollRotor: boolean,
-): IVehicleHitLocationResult {
-  const roll = () =>
-    determineVehicleHitLocation(side, d6, { ...options, hullDown: undefined });
-  let hit = roll();
-  while (rerollRotor && hit.location === 'rotor') hit = roll();
-  return hit;
-}
-
-/** The vehicle's mass; its structure is a tenth of it where none is recorded. */
-function vehicleTonnage(
-  target: IUnitGameState,
-  definition: IGameUnit | undefined,
-): number {
-  const structure: Partial<Record<string, number>> | undefined =
-    definition?.vehicleInit?.structure;
-  return (
-    target.tonnage ??
-    definition?.tonnage ??
-    (structure?.[VehicleLocation.FRONT] ?? 0) * 10
-  );
-}
-
 /** Damage, motive damage and criticals of one blow, with their events. */
 function strikeVehicle(
-  { params, definition, hitLocation, damage, physical, pierce }: IVehicleBlow,
+  blow: IVehicleBlow,
   { vehicle, unit }: IStruckVehicle,
   output: INativeHitEventWriter,
 ): IBlowResult {
+  const { params, definition, hitLocation, damage, physical, pierce } = blow;
   const damageResult = vehicleResolveDamage(vehicle, hitLocation, damage, {
     diceRoller: params.d6Roller,
     armorTypeByLocation: unit.armorTypeByLocation,
@@ -245,7 +245,7 @@ function strikeVehicle(
     energy:
       !physical &&
       weaponHitKind(params.weaponId, params.weaponData.weaponName) === 'energy',
-    internal: pierce,
+    internal: pierce || blow.structureOnly,
   });
   emitLocationDamage(params, damageResult.locationDamages, output);
   if (damageResult.motiveRoll) {
@@ -277,6 +277,40 @@ function strikeVehicle(
         ? 0
         : humanTroCriticalModifier(params.attackerState, unit),
   });
+}
+
+/**
+ * Damage straight to a vehicle's front structure, then a motive roll: what a
+ * failed extreme gravity check does (MegaMek 48fcb2f64
+ * TWGameManager.java:29975-29978).
+ */
+export function emitVehicleStructureDamage(
+  params: INativeAttackHit,
+  vehicle: IVehicleCombatState,
+  output: INativeHitEventWriter,
+): ReturnType<typeof mapVehicleDestructionCause> | undefined {
+  const struck = strikeVehicle(
+    {
+      params,
+      definition: params.roster?.find((unit) => unit.id === params.targetId),
+      hitLocation: {
+        dice: [0, 0],
+        roll: 0,
+        direction: 'front',
+        location: 'front',
+        isTAC: false,
+        motiveModifier: 0,
+      },
+      damage: params.weaponData.damage,
+      physical: true,
+      structureOnly: true,
+    },
+    { vehicle, unit: params.targetState },
+    output,
+  );
+  return struck.vehicle.destroyed
+    ? mapVehicleDestructionCause(struck.vehicle.destructionCause)
+    : undefined;
 }
 
 function emitLocationDamage(

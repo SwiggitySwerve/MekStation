@@ -1,0 +1,202 @@
+/**
+ * Extreme gravity: a 'Mech that moves faster than it could at 1 G rolls, and a
+ * failure damages its legs without dropping it (MegaMek 48fcb2f64
+ * TWGameManager.java:29907-29945, 18288-18337).
+ */
+
+import { describe, expect, it } from '@jest/globals';
+
+import { applyRunnerExtremeGravity } from '@/simulation/runner/phases/movementExtremeGravity';
+import { EngineType } from '@/types/construction/EngineType';
+import { VehicleLocation } from '@/types/construction/UnitLocation';
+import {
+  GameEventType,
+  GameSide,
+  MovementType,
+  type IGameSession,
+  type IGameUnit,
+  type IHex,
+  type IHexGrid,
+  type IMovementCapability,
+} from '@/types/gameplay';
+import { TerrainType } from '@/types/gameplay/TerrainTypes';
+import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
+import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { DEFAULT_ENVIRONMENTAL_CONDITIONS } from '@/utils/gameplay/environmentalModifiers';
+import {
+  advancePhase,
+  createGameSession,
+  startGame,
+} from '@/utils/gameplay/gameSession';
+import {
+  appendInteractiveMovementTerrainEffects,
+  forecastMovementChecks,
+} from '@/utils/gameplay/gameSessionMovementTerrain';
+
+import { createMovementDeclaredEvent } from '../gameEvents';
+import { appendEvent } from '../gameSessionCore';
+
+const CAPABILITY: IMovementCapability = { walkMP: 4, runMP: 6, jumpMP: 0 };
+
+function grid(): IHexGrid {
+  const hexes = new Map<string, IHex>();
+  for (let q = -8; q <= 8; q++) {
+    for (let r = -8; r <= 8; r++) {
+      hexes.set(`${q},${r}`, {
+        coord: { q, r },
+        occupantId: null,
+        terrain: TerrainType.Clear,
+        elevation: 0,
+      });
+    }
+  }
+  return { config: { radius: 8 }, hexes };
+}
+
+function unit(id: string, side: GameSide): IGameUnit {
+  return {
+    id,
+    name: id,
+    side,
+    unitRef: id,
+    pilotRef: `${id}-pilot`,
+    gunnery: 4,
+    piloting: 5,
+    armorByLocation: { left_leg: 10, right_leg: 10 },
+    structureByLocation: { left_leg: 8, right_leg: 8, center_torso: 10 },
+  };
+}
+
+/** A battle at `gravity` where `m1` has just run `mpUsed` MP. */
+function ran(
+  gravity: number,
+  mpUsed: number,
+  m1: Partial<IGameUnit> = {},
+): IGameSession {
+  let session = createGameSession(
+    {
+      mapRadius: 8,
+      turnLimit: 0,
+      victoryConditions: ['elimination'],
+      optionalRules: [],
+      environmentalConditions: {
+        ...DEFAULT_ENVIRONMENTAL_CONDITIONS,
+        gravity,
+      },
+    },
+    [{ ...unit('m1', GameSide.Player), ...m1 }, unit('opp', GameSide.Opponent)],
+  );
+  session = advancePhase(startGame(session, GameSide.Player));
+  const mover = session.currentState.units.m1;
+  return appendEvent(
+    session,
+    createMovementDeclaredEvent(
+      session.id,
+      session.events.length,
+      session.currentState.turn,
+      'm1',
+      mover.position,
+      { q: mover.position.q, r: mover.position.r - 3 },
+      mover.facing,
+      MovementType.Run,
+      mpUsed,
+      2,
+    ),
+  );
+}
+
+function resolve(session: IGameSession) {
+  return appendInteractiveMovementTerrainEffects(session, {
+    grid: grid(),
+    unitId: 'm1',
+    fromFacing: session.currentState.units.m1.facing,
+    capability: CAPABILITY,
+    d6Roller: () => 1,
+  });
+}
+
+describe('extreme gravity', () => {
+  it('damages each leg by the MP spent beyond the 1 G run', () => {
+    const before = ran(0.5, 9);
+    const after = resolve(before);
+
+    const added = after.events.slice(before.events.length);
+    expect(
+      added
+        .filter((event) => event.type === GameEventType.DamageApplied)
+        .map((event) => event.payload),
+    ).toMatchObject([
+      { location: 'left_leg', damage: 3, armorRemaining: 10 },
+      { location: 'right_leg', damage: 3, armorRemaining: 10 },
+    ]);
+    const landed = after.currentState.units.m1;
+    expect(landed.structure.left_leg).toBe(5);
+    expect(landed.prone ?? false).toBe(false);
+    expect(landed.pendingPSRs ?? []).toEqual([]);
+  });
+
+  it('damages the front of a vehicle and rolls for its motive system', () => {
+    const vehicle = {
+      unitType: UnitType.VEHICLE,
+      vehicleInit: {
+        motionType: GroundMotionType.TRACKED,
+        engineType: EngineType.STANDARD,
+        originalCruiseMP: 4,
+        armor: { [VehicleLocation.FRONT]: 30 },
+        structure: { [VehicleLocation.FRONT]: 5 },
+      },
+    } as unknown as Partial<IGameUnit>;
+    const before = ran(0.5, 8, vehicle);
+    const added = resolve(before).events.slice(before.events.length);
+
+    expect(
+      added
+        .filter((event) => event.type === GameEventType.DamageApplied)
+        .map((event) => event.payload),
+    ).toMatchObject([
+      { location: VehicleLocation.FRONT, damage: 2, armorRemaining: 30 },
+    ]);
+  });
+
+  it('is rolled by the simulator too, whose log has no roster', () => {
+    const session = ran(0.5, 9);
+    const events = [...session.events];
+    const state = applyRunnerExtremeGravity(
+      session.currentState,
+      {
+        events,
+        gameId: session.id,
+        grid: grid(),
+        unitId: 'm1',
+        d6Roller: () => 1,
+        environmentalConditions: session.config.environmentalConditions,
+      },
+      { movementType: MovementType.Run, mpUsed: 9, capability: CAPABILITY },
+    );
+
+    expect(state.units.m1.structure.left_leg).toBe(5);
+    expect(events.length).toBeGreaterThan(session.events.length);
+  });
+
+  it('rolls nothing within the 1 G run or at 1 G', () => {
+    for (const before of [ran(0.5, 6), ran(1, 6)]) {
+      expect(resolve(before).events).toEqual(before.events);
+    }
+  });
+
+  it('previews the roll', () => {
+    const session = ran(0.5, 9);
+    const declared = session.events[session.events.length - 1].payload;
+    expect(
+      forecastMovementChecks(session, {
+        grid: grid(),
+        declared: declared as Parameters<
+          typeof forecastMovementChecks
+        >[1]['declared'],
+        fromFacing: session.currentState.units.m1.facing,
+        mover: session.currentState.units.m1,
+        capability: CAPABILITY,
+      }),
+    ).toMatchObject([{ reasonCode: 'extreme_gravity', targetNumber: 5 }]);
+  });
+});
