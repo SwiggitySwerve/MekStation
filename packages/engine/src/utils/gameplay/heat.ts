@@ -29,6 +29,7 @@ import {
 } from './gameState/switchedEquipmentState';
 import { isLegLocation } from './hitLocation';
 import { radicalHeatSinkDamageHeat } from './radicalHeatSinks';
+import { terrainFeaturesFromString } from './terrainEncoding';
 import { parseWaterDepth } from './waterDepth';
 
 /** Capacity before terrain or environmental modifiers. */
@@ -200,7 +201,8 @@ export function getTerrainHeatEffect(
           prone,
           legCapacity,
         );
-    } else {
+    } else if (!feature.justLit) {
+      // A fire heats from the turn after it was lit (HeatResolver.java:253-262).
       heatEffect += props.heatEffect;
     }
   }
@@ -219,20 +221,19 @@ export function getGridTerrainHeatEffect(
   if (!hex) return 0;
 
   const terrainType = parseTerrainType(hex.terrain);
-  if (!terrainType) return 0;
-
-  return getTerrainHeatEffect(
-    [
-      {
-        type: terrainType,
-        level:
-          terrainType === TerrainType.Water ? parseWaterDepth(hex.terrain) : 1,
-      },
-    ],
-    capacity,
-    prone,
-    legCapacity,
-  );
+  // Woods that burn are two features in one hex.
+  const features = terrainType
+    ? [
+        {
+          type: terrainType,
+          level:
+            terrainType === TerrainType.Water
+              ? parseWaterDepth(hex.terrain)
+              : 1,
+        },
+      ]
+    : terrainFeaturesFromString(hex.terrain);
+  return getTerrainHeatEffect(features, capacity, prone, legCapacity);
 }
 
 /**

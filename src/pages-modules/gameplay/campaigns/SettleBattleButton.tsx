@@ -1,6 +1,8 @@
 /**
  * "Settle Without Playing" on a contract battle card. Hidden in a co-op
- * campaign, whose battles are launched and fought through the server.
+ * campaign, whose battles are launched and fought through the server. Once the
+ * battle's result waits to be applied, this is the card's "Review Result" link,
+ * in co-op too.
  */
 import Link from 'next/link';
 import { useRouter } from 'next/router';
@@ -11,7 +13,14 @@ import type { IContractBattle } from '@/types/campaign/ContractBattle';
 import type { IContract } from '@/types/campaign/Mission';
 
 import { useToast } from '@/components/shared/Toast';
-import { Button, buttonClasses, ConfirmDialog } from '@/components/ui';
+import {
+  Button,
+  buttonClasses,
+  ConfirmDialog,
+  LoadingState,
+} from '@/components/ui';
+import { waitingResult } from '@/lib/campaign/contracts/contractBattles';
+import { nextRosterUnitSelection } from '@/pages-modules/gameplay/campaigns/missionLaunchPage.launch';
 import {
   launchPreBattle,
   type IPendingLaunch,
@@ -20,8 +29,12 @@ import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 
 import {
   prepareContractBattleSettlement,
+  readSettlementRoster,
+  settlementRefusal,
   type SettlementLaunch,
+  type SettlementRoster,
 } from './settleContractBattle';
+import { SettleUnitList } from './SettleUnitList';
 
 export function SettleBattleButton({
   contract,
@@ -40,13 +53,14 @@ export function SettleBattleButton({
   const [error, setError] = useState<string | null>(null);
   const launch = useRef<SettlementLaunch | null>(null);
   const pending: IPendingLaunch = useRef<IPendingLaunch['current']>(null);
-  if (!campaign || campaign.coopSession) return null;
+  const [roster, setRoster] = useState<SettlementRoster | null>(null);
+  // The player's selection; `null` is the default one.
+  const [chosen, setChosen] = useState<readonly string[] | null>(null);
+  // A battle that started and has not finished opening keeps its units.
+  const [started, setStarted] = useState(false);
 
   // A result not yet on the campaign leaves the battle open: no second fight.
-  const fought = outcomes.find(
-    ({ scenarioId }) =>
-      scenarioId === battle.id || scenarioId === battle.encounterId,
-  );
+  const fought = waitingResult(battle, outcomes);
   if (fought && !busy)
     return (
       <Link
@@ -57,8 +71,30 @@ export function SettleBattleButton({
         Review Result
       </Link>
     );
+  if (!campaign || campaign.coopSession) return null;
+
+  const projection = roster?.(chosen ?? undefined) ?? null;
+  const refusal =
+    projection && !started
+      ? settlementRefusal(projection, campaign.forces.get(battle.forceId)?.name)
+      : '';
+
+  const readUnits = async (): Promise<void> => {
+    try {
+      const read = await readSettlementRoster(campaign, contract.id, battle);
+      setRoster(() => read);
+    } catch (caught) {
+      setError(
+        caught instanceof Error ? caught.message : 'Failed to read units',
+      );
+    }
+  };
 
   const settle = async (): Promise<void> => {
+    if (!projection) return;
+    // Hold what is ticked now, so a later read cannot pick anyone else.
+    const selectedRosterUnitIds = projection.selectedRosterUnitIds;
+    setChosen(selectedRosterUnitIds);
     setBusy(true);
     setError(null);
     try {
@@ -68,6 +104,7 @@ export function SettleBattleButton({
           campaign,
           missionId: contract.id,
           battle,
+          selectedRosterUnitIds,
           router,
         });
       let failure: string | null = null;
@@ -88,7 +125,10 @@ export function SettleBattleButton({
       setError(
         caught instanceof Error ? caught.message : 'Failed to resolve battle',
       );
+      // Show why: the units may have changed since they were read.
+      void readUnits();
     } finally {
+      setStarted(pending.current !== null);
       setBusy(false);
     }
   };
@@ -98,6 +138,11 @@ export function SettleBattleButton({
       <Button
         onClick={() => {
           setError(null);
+          if (!started) {
+            setRoster(null);
+            setChosen(null);
+            void readUnits();
+          }
           setAsking(true);
         }}
         data-testid={`contract-battle-settle-${battle.id}`}
@@ -111,12 +156,39 @@ export function SettleBattleButton({
         confirmTestId="contract-battle-settle-confirm"
         tone="primary"
         busy={busy}
+        confirmDisabled={!projection || refusal !== ''}
         error={error}
         onCancel={() => setAsking(false)}
         onConfirm={() => void settle()}
       >
-        The computer fights both sides, with up to four units of the force
-        assigned to this battle. The result is final.
+        <p>
+          The computer fights both sides. Send up to four units of the force
+          assigned to this battle. The result is final.
+        </p>
+        {projection ? (
+          <SettleUnitList
+            projection={projection}
+            locked={busy || started}
+            note={
+              started
+                ? 'The battle has started with these units. Settle it to finish.'
+                : refusal === error
+                  ? ''
+                  : refusal
+            }
+            onToggle={(unitId) => {
+              setError(null);
+              setChosen(
+                nextRosterUnitSelection(
+                  projection.selectedRosterUnitIds,
+                  unitId,
+                ),
+              );
+            }}
+          />
+        ) : (
+          !error && <LoadingState message="Loading units..." />
+        )}
       </ConfirmDialog>
     </>
   );

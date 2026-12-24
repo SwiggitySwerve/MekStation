@@ -47,7 +47,7 @@ const contractParity: [
 ] = [true, true, true, true, true, true, true, true];
 
 describe('UnitDestroyed cause contract', () => {
-  it('preserves exactly the seven serialized causes', () => {
+  it('preserves exactly the eight serialized causes', () => {
     expect(UNIT_DESTROYED_CAUSES).toEqual([
       'damage',
       'ammo_explosion',
@@ -56,6 +56,7 @@ describe('UnitDestroyed cause contract', () => {
       'impossible_displacement',
       'ct_destroyed',
       'head_destroyed',
+      'fire',
     ]);
     expect(contractParity.every(Boolean)).toBe(true);
   });

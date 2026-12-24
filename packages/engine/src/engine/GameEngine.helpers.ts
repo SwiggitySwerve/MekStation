@@ -13,6 +13,7 @@ import {
 
 export { createGridFromHexTerrain, createMinimalGrid };
 export {
+  createEncounterGrid,
   createGridFromTerrainPreset,
   hexTerrainFromGrid,
   seedHexTerrainFromGrid,
