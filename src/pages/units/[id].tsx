@@ -135,6 +135,12 @@ function MovementCard({
         {movement?.runMP !== undefined && (
           <StatRow label="Run MP" value={movement.runMP} />
         )}
+        {movement?.cruiseMP !== undefined && (
+          <StatRow label="Cruise MP" value={movement.cruiseMP} highlight />
+        )}
+        {movement?.flankMP !== undefined && (
+          <StatRow label="Flank MP" value={movement.flankMP} />
+        )}
         {movement?.jumpMP !== undefined && movement.jumpMP > 0 && (
           <StatRow label="Jump MP" value={movement.jumpMP} />
         )}
