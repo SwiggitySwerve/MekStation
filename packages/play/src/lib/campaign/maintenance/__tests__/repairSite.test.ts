@@ -4,6 +4,7 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 import { AtBContractType } from '@/types/campaign/contracts/contractTypes';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { createContract } from '@/types/campaign/Mission';
+import { PartQuality } from '@/types/campaign/quality/PartQuality';
 
 import { refitTarget } from '../../refit/refitCheck';
 import { maintenanceTarget } from '../maintenanceCheck';
@@ -56,7 +57,7 @@ it('makes a refit and a maintenance check harder', () => {
 
   const check = (at: ICampaign) =>
     maintenanceTarget({
-      quality: 3,
+      quality: PartQuality.D,
       techSkill: 7,
       unpaid: false,
       site: repairSite(at),

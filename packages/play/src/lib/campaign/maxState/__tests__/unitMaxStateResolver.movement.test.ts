@@ -97,7 +97,7 @@ describe('design movement in the limits', () => {
     ['a VTOL', warrior, 'vehicles'],
     ['a fighter', gotha, 'aerospace'],
     ['a small craft', ares, 'aerospace'],
-  ])(
+  ] as const)(
     'fills the movement of %s saved without its own copy of the design',
     async (_kind, data, family) => {
       jest
