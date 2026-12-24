@@ -144,7 +144,7 @@ describe('a campaign battle', () => {
     const battle = tankBattle();
     const spot = { name: 'Request Spot' };
     const view = render(<Campaign battle={battle} />);
-    expect(corner().getByRole('button', spot)).toBeDisabled();
+    expect(corner().queryByRole('button', spot)).toBeNull();
     await userEvent.click(screen.getByTestId(`unit-token-${opponentId}`));
     await userEvent.click(corner().getByRole('button', spot));
     const order = {

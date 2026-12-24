@@ -15,7 +15,6 @@ import type {
 } from '@/types/gameplay';
 
 import { equipmentOrders } from '@/utils/gameplay/equipmentSwitch';
-import { spotRefusal } from '@/utils/gameplay/gameSession';
 import { availableUnitOrders } from '@/utils/gameplay/unitOrders';
 import { mayOrderTurretJamCleared } from '@/utils/gameplay/vehicleTurretLifecycle';
 
@@ -68,7 +67,7 @@ export function ServerSystemOrders({
       activeUnitOrders: availableUnitOrders(session, unitId),
     }),
     ...buildBoosterCommands(boosterOrdersFor(session, unitId)),
-    ...(unitId && !spotRefusal(session, unitId, null)
+    ...(UtilityRequestSpotCommand.availability(ctx).available
       ? [UtilityRequestSpotCommand]
       : []),
   ];
