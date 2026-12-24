@@ -142,7 +142,10 @@ function isBattleSocket(
 
 function refuseUpgrade(socket: Duplex, status: string): void {
   logger.warn(`[home-door] refused upgrade: ${status}`);
-  socket.end(`HTTP/1.1 ${status}\r\nContent-Length: 0\r\n\r\n`);
+  // Destroyed, not only ended: a peer that never closes would keep its place.
+  socket.end(`HTTP/1.1 ${status}\r\nContent-Length: 0\r\n\r\n`, () =>
+    socket.destroy(),
+  );
 }
 
 export function createHomeDoor(options: IHomeDoorOptions): IHomeDoor {

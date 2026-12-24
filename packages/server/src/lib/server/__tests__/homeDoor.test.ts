@@ -8,6 +8,7 @@ import type { IncomingMessage } from 'node:http';
 import type { Duplex } from 'node:stream';
 
 import { request } from 'node:http';
+import { connect } from 'node:net';
 import { WebSocket, WebSocketServer } from 'ws';
 
 import { verifyPlayerToken } from '@/lib/multiplayer/server/auth';
@@ -305,9 +306,30 @@ describe('home door code', () => {
 
   it('refuses a body over 1 kB', async () => {
     const { port, code } = await open();
-    const reply = await join(port, code, 'x'.repeat(5000)).catch(() => null);
+    const reply = await send(
+      port,
+      'POST',
+      '/door',
+      { 'Content-Type': 'application/x-www-form-urlencoded' },
+      new URLSearchParams({ code, name: 'Robin', pad: 'x'.repeat(5000) }) + '',
+    ).catch(() => null);
     expect(reply?.headers['set-cookie']).toBeUndefined();
   });
+
+  it('drops a refused upgrade whose other end stays open', async () => {
+    const { port } = await open();
+    const socket = connect({ port, host: '127.0.0.1', allowHalfOpen: true });
+    const reset = new Promise<void>((resolve) => {
+      const poke = setInterval(() => socket.write('x'), 20);
+      socket.on('error', () => undefined);
+      socket.on('close', () => (clearInterval(poke), resolve()));
+    });
+    socket.resume();
+    socket.write(
+      `GET /api/multiplayer/socket HTTP/1.1\r\nHost: 127.0.0.1:${port}\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\n`,
+    );
+    await reset;
+  }, 3000);
 
   it('stops one address after 5 wrong codes, even with the right one', async () => {
     const { port, code } = await open();
