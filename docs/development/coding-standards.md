@@ -10,6 +10,7 @@
 
 - `tsconfig.json` is the shared base and must not extend another file, because the packaged server ships only that one. The packages and `scripts/` extend it. `desktop/` is separate, with its own install, and is the only place where TypeScript writes the JavaScript we ship.
 - Each package's `tsconfig.json` checks its own code, without tests, under stricter options than the base; the base still checks its tests. The engine's has no browser types: what it needs of a page is in `packages/engine/src/utils/browserPage.ts`. `scripts/qc/typecheck.mjs` lists every project and `npm run typecheck` checks them all at once.
+- Package code reads lists and keys under `noUncheckedIndexedAccess`. Let the type say that a value is there (a tuple, a `Record` over an enum, `for...of`). Where it cannot, and a missing value is a fault in our own code, use `itemAt` or `entryAt` from `packages/engine/src/utils/indexed.ts`, which throw. Never use them for input.
 - No project references: they need a build step and reject import cycles. No package-wide `index.ts`, which invites cycles and loads code nobody asked for.
 - `tsrs` is the check and `typescript7` verifies it; see [the side-check](../ci/tsrs-side-check.md). `typescript` (version 6) is here only because scripts and tests read source code with its JavaScript API.
 - Kept off on purpose: `noUnusedLocals` and `noUnusedParameters` (lint owns them), `erasableSyntaxOnly` (it bans enums), and `exactOptionalPropertyTypes` and `noPropertyAccessFromIndexSignature` (thousands of edits for few likely bugs).
