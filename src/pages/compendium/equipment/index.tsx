@@ -19,7 +19,7 @@ import {
   type EquipmentEntry,
 } from '@/components/compendium/equipment/EquipmentViews';
 import {
-  PageLoading,
+  LoadingState,
   PageError,
   Button,
   PaginationButtons,
@@ -247,7 +247,7 @@ export default function EquipmentListPage(): React.ReactElement {
   };
 
   if (loading) {
-    return <PageLoading message="Loading equipment catalog..." />;
+    return <LoadingState fullPage message="Loading equipment catalog..." />;
   }
 
   if (error) {

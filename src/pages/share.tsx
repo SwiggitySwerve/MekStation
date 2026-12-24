@@ -12,7 +12,7 @@ import {
   EmptyState,
   PageError,
   PageLayout,
-  PageLoading,
+  LoadingState,
 } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { DesignHandOverNote } from '@/components/vault/DesignHandOverNote';
@@ -81,7 +81,7 @@ export default function ManageShareLinksPage(): React.ReactElement {
   };
 
   if (loading) {
-    return <PageLoading message="Loading share links..." />;
+    return <LoadingState fullPage message="Loading share links..." />;
   }
 
   if (error) {

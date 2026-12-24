@@ -54,45 +54,6 @@ export function StatList({
   return <div className={`space-y-2 ${className}`}>{children}</div>;
 }
 
-// Section stat card (with title, icon, and children)
-interface StatCardProps {
-  title: string;
-  icon?: React.ReactNode;
-  variant?: 'amber' | 'cyan' | 'emerald' | 'violet' | 'rose';
-  children: React.ReactNode;
-  className?: string;
-}
-
-const titleVariantColors: Record<string, string> = {
-  amber: 'text-amber-400',
-  cyan: 'text-cyan-400',
-  emerald: 'text-emerald-400',
-  violet: 'text-violet-400',
-  rose: 'text-rose-400',
-};
-
-export function StatCard({
-  title,
-  icon,
-  variant = 'amber',
-  children,
-  className = '',
-}: StatCardProps): React.ReactElement {
-  return (
-    <div
-      className={`bg-surface-base/30 border-border-theme-subtle rounded-xl border p-6 ${className}`}
-    >
-      <h3
-        className={`mb-4 flex items-center gap-2 text-lg font-semibold ${titleVariantColors[variant]}`}
-      >
-        {icon}
-        {title}
-      </h3>
-      {children}
-    </div>
-  );
-}
-
 // Stats grid
 interface StatGridProps {
   children: React.ReactNode;
@@ -118,41 +79,25 @@ export function StatGrid({
   );
 }
 
-// Simple stat display card (for home page stats)
-interface SimpleStatCardProps {
-  value: React.ReactNode;
-  label: string;
-  loading?: boolean;
-  valueColor?: 'amber' | 'cyan' | 'emerald' | 'violet';
-}
-
-const simpleCardValueColors: Record<string, string> = {
-  amber: 'text-accent',
-  cyan: 'text-cyan-400',
-  emerald: 'text-emerald-400',
-  violet: 'text-violet-400',
-};
-
-export function SimpleStatCard({
-  value,
+/** One number with its name, and an icon for what it counts. */
+export function StatCard({
   label,
-  loading = false,
-  valueColor = 'amber',
-}: SimpleStatCardProps): React.ReactElement {
+  value,
+  icon,
+}: {
+  label: string;
+  value: React.ReactNode;
+  icon?: React.ReactNode;
+}): React.ReactElement {
   return (
-    <div className="bg-surface-base/50 border-border-theme-subtle rounded-xl border p-6 text-center backdrop-blur">
-      <div
-        className={`mb-1 text-3xl font-bold ${simpleCardValueColors[valueColor]}`}
-      >
-        {loading ? (
-          <span className="bg-surface-raised inline-block h-8 w-16 animate-pulse rounded" />
-        ) : (
-          value
-        )}
+    <div className="bg-surface-base/50 border-border-theme-subtle flex items-center justify-between gap-3 rounded-xl border px-4 py-3">
+      <div className="min-w-0">
+        <p className="text-text-theme-secondary text-sm">{label}</p>
+        <p className="text-text-theme-primary text-2xl font-bold tabular-nums">
+          {value}
+        </p>
       </div>
-      <div className="text-text-theme-secondary text-sm tracking-wide uppercase">
-        {label}
-      </div>
+      {icon && <div className="text-accent">{icon}</div>}
     </div>
   );
 }

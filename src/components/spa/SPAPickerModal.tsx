@@ -20,8 +20,8 @@ import React from 'react';
 
 import type { ISPADefinition, SPASource } from '@/types/spa/SPADefinition';
 
-import { ModalOverlay } from '@/components/customizer/dialogs/ModalOverlay';
 import { AppIcon } from '@/components/ui/AppIcon';
+import { ModalOverlay } from '@/components/ui/ModalOverlay';
 
 import type { SPADesignation, SPAPickerMode } from './SPAPicker/types';
 

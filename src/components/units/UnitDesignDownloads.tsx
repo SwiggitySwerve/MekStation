@@ -13,7 +13,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import type { UnitDesignExportResult } from '@/services/units/unitDesignExport';
 
-import { Button } from '@/components/ui';
+import { Button, Disclosure } from '@/components/ui';
 import {
   getUnitDesignExportFormat,
   getUnitDesignExportUnavailableReason,
@@ -186,17 +186,17 @@ export function UnitDesignDownloads({
               </div>
             )}
           </div>
-          <details className="text-text-theme-secondary w-full">
-            <summary className="min-h-[44px] cursor-pointer py-3">
-              Read-back checks
-            </summary>
+          <Disclosure
+            title="Read-back checks"
+            className="text-text-theme-secondary w-full"
+          >
             <ul className="list-disc space-y-1 pl-5">
               {state.result.checked.map((check) => (
                 <li key={check}>{check}</li>
               ))}
             </ul>
             <p className="mt-1">{SCOPE_NOTE}</p>
-          </details>
+          </Disclosure>
         </>
       )}
 

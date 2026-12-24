@@ -53,7 +53,7 @@ jest.mock('@/components/shared/Toast', () => ({
   useToast: () => ({ showToast: mockShowToast }),
 }));
 
-jest.mock('@/components/customizer/dialogs/ModalOverlay', () => ({
+jest.mock('@/components/ui/ModalOverlay', () => ({
   ModalOverlay: ({
     isOpen,
     children,

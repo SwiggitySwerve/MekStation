@@ -20,6 +20,8 @@ import React, { useCallback, useState } from 'react';
 
 import type { IBatchResult } from '@/types/simulation/QuickResolveResultTypes';
 
+import { Disclosure } from '@/components/ui/Disclosure';
+
 // =============================================================================
 // Raw data section
 // =============================================================================
@@ -29,7 +31,6 @@ interface RawDataSectionProps {
 }
 
 function RawDataSection({ result }: RawDataSectionProps): React.ReactElement {
-  const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState(false);
 
   const handleCopy = useCallback(() => {
@@ -43,16 +44,12 @@ function RawDataSection({ result }: RawDataSectionProps): React.ReactElement {
   }, [result.baseSeed]);
 
   return (
-    <details
+    <Disclosure
+      title="Raw Data"
       className="border-border-theme bg-surface-deep/30 rounded-md border"
-      open={open}
-      onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)}
       data-testid="raw-data-section"
     >
-      <summary className="text-text-theme-primary cursor-pointer px-4 py-2 text-sm font-semibold">
-        Raw Data
-      </summary>
-      <div className="text-text-theme-secondary grid grid-cols-1 gap-3 px-4 py-3 text-xs sm:grid-cols-3">
+      <div className="text-text-theme-secondary grid grid-cols-1 gap-3 text-xs sm:grid-cols-3">
         <div>
           <div className="text-text-theme-muted">Total runs</div>
           <div className="text-text-theme-primary text-base font-semibold">
@@ -82,7 +79,7 @@ function RawDataSection({ result }: RawDataSectionProps): React.ReactElement {
           </div>
         </div>
       </div>
-    </details>
+    </Disclosure>
   );
 }
 

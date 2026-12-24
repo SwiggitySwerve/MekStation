@@ -51,7 +51,7 @@ describe('EventLogDisplay movement animation sync', () => {
     expect(
       screen.queryByText(/(Walked|Ran|Jumped|Stood still|Moved)/),
     ).toBeNull();
-    expect(screen.queryByText(/Heat \+1/)).toBeNull();
+    expect(screen.queryByText('+1 → 1')).toBeNull();
 
     rerender(
       <EventLogDisplay
@@ -62,7 +62,7 @@ describe('EventLogDisplay movement animation sync', () => {
     expect(
       screen.getByText(/(Walked|Ran|Jumped|Stood still|Moved)/),
     ).toBeInTheDocument();
-    expect(screen.getByText(/Heat \+1/)).toBeInTheDocument();
+    expect(screen.getByText('+1 → 1')).toBeInTheDocument();
   });
 
   it('renders AirMek landing control context from runtime movement events', () => {
@@ -86,11 +86,9 @@ describe('EventLogDisplay movement animation sync', () => {
       />,
     );
 
-    expect(
-      screen.getByText(
-        /AirMek landing control: roll required \(\+6\).*Right Leg destroyed \+5/,
-      ),
-    ).toBeInTheDocument();
+    expect(screen.getByTestId('event-row')).toHaveTextContent(
+      /AirMek landing control: roll required \(\+6\).*Right Leg destroyed \+5/,
+    );
   });
 });
 

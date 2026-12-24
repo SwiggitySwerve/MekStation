@@ -6,7 +6,7 @@
 import { render, screen, fireEvent } from '@testing-library/react';
 import React from 'react';
 
-import { Input, Select, SearchInput } from '@/components/ui/Input';
+import { Input, Select } from '@/components/ui/Input';
 
 describe('Input', () => {
   describe('Base Input', () => {
@@ -164,40 +164,23 @@ describe('Input', () => {
     });
   });
 
-  describe('SearchInput', () => {
-    it('should render search input', () => {
-      render(<SearchInput />);
-      expect(screen.getByRole('textbox')).toBeInTheDocument();
-    });
-
-    it('should show search icon', () => {
-      const { container } = render(<SearchInput />);
-      expect(container.querySelector('svg')).toBeInTheDocument();
-    });
-
-    it('should show clear button when value is present and onClear provided', () => {
-      render(<SearchInput value="test" onClear={() => {}} />);
-      // Should have multiple SVGs - search icon and clear button
-      const buttons = screen.getAllByRole('button');
-      expect(buttons.length).toBe(1);
-    });
-
-    it('should not show clear button when value is empty', () => {
-      render(<SearchInput value="" onClear={() => {}} />);
-      expect(screen.queryByRole('button')).not.toBeInTheDocument();
-    });
-
-    it('should call onClear when clear button clicked', () => {
-      const handleClear = jest.fn();
-      render(<SearchInput value="test" onClear={handleClear} />);
-
-      fireEvent.click(screen.getByRole('button'));
-      expect(handleClear).toHaveBeenCalledTimes(1);
-    });
-
-    it('should apply padding for icon', () => {
-      render(<SearchInput />);
-      expect(screen.getByRole('textbox')).toHaveClass('pl-10');
+  describe('texts around the control', () => {
+    it('joins the hint and the error to the control', () => {
+      render(
+        <Select
+          label="Theme"
+          description="Colors of the app"
+          error="Choose one"
+        >
+          <option>Dark</option>
+        </Select>,
+      );
+      const select = screen.getByRole('combobox', { name: 'Theme' });
+      expect(select).toHaveAccessibleDescription(
+        'Colors of the app Choose one',
+      );
+      expect(select).toBeInvalid();
+      expect(screen.getByRole('alert')).toHaveTextContent('Choose one');
     });
   });
 });

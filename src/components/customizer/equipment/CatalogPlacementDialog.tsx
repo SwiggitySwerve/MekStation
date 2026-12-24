@@ -3,7 +3,7 @@ import React, { useMemo, useState } from 'react';
 import type { IEquipmentItem } from '@/types/equipment';
 
 import { Button } from '@/components/ui/Button';
-import { DialogTemplate } from '@/components/ui/DialogTemplate';
+import { Dialog } from '@/components/ui/Dialog';
 import { previewCatalogEquipmentPlacement } from '@/stores/unit/catalogEquipmentPlacement';
 import { useUnitStore } from '@/stores/useUnitStore';
 import { MechLocation } from '@/types/construction';
@@ -44,7 +44,7 @@ export function CatalogPlacementDialog({
     );
   };
   return (
-    <DialogTemplate
+    <Dialog
       isOpen
       onClose={onClose}
       title="Add and Place Equipment"
@@ -123,6 +123,6 @@ export function CatalogPlacementDialog({
           </p>
         )}
       </div>
-    </DialogTemplate>
+    </Dialog>
   );
 }

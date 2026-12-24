@@ -93,6 +93,12 @@ jest.mock('@/components/ui', () => ({
     onClick?: () => void;
   }) => <button onClick={onClick}>{children}</button>,
   EmptyState: ({ title }: { title: string }) => <div>{title}</div>,
+  StatCard: ({ label, value }: { label: string; value: React.ReactNode }) => (
+    <section>
+      <p>{label}</p>
+      <p>{value}</p>
+    </section>
+  ),
   Badge: ({ children }: { children?: React.ReactNode }) => (
     <span>{children}</span>
   ),

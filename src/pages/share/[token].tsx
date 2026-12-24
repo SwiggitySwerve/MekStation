@@ -11,7 +11,7 @@ import { useEffect, useState, useCallback } from 'react';
 
 import type { IShareLink } from '@/types/vault';
 
-import { PageLayout, PageLoading, Card, Button } from '@/components/ui';
+import { PageLayout, LoadingState, Card, Button } from '@/components/ui';
 import { AppIcon, type AppIconName } from '@/components/ui/AppIcon';
 import { DesignHandOverNote } from '@/components/vault/DesignHandOverNote';
 
@@ -219,7 +219,7 @@ export default function ShareLinkPage(): React.JSX.Element {
   if (loading || !token) {
     return (
       <>
-        <PageLoading message="Validating share link..." />
+        <LoadingState fullPage message="Validating share link..." />
       </>
     );
   }

@@ -9,7 +9,7 @@ import React, {
 } from 'react';
 
 import { Button } from '@/components/ui/Button';
-import { DialogTemplate } from '@/components/ui/DialogTemplate';
+import { Dialog } from '@/components/ui/Dialog';
 
 export interface CustomizerConfirmationScope {
   readonly unitId: string | null;
@@ -132,7 +132,7 @@ export function CustomizerConfirmationProvider({
     <ConfirmationContext.Provider value={context}>
       {children}
       {pending && (
-        <DialogTemplate
+        <Dialog
           topLayer
           isOpen
           title={pending.request.title}
@@ -152,7 +152,7 @@ export function CustomizerConfirmationProvider({
           }
         >
           <p>{pending.request.message}</p>
-        </DialogTemplate>
+        </Dialog>
       )}
     </ConfirmationContext.Provider>
   );

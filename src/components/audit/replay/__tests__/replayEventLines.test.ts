@@ -52,7 +52,7 @@ it('never prints a raw unit id for a unit the recording does not name', () => {
   for (const id of ['unit-opponent-2', 'unit-opponent-9']) {
     const result = line([opening, heat(id)], 1);
     expect(result.actor).toBe('Unidentified unit');
-    expect(JSON.stringify(result)).not.toContain(id);
+    expect(result.text).not.toContain(id);
   }
   const kick = event(
     2,

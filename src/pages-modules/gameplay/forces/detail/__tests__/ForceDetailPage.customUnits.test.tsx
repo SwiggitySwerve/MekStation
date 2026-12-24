@@ -99,7 +99,6 @@ jest.mock(
 jest.mock(
   '@/pages-modules/gameplay/forces/detail/ForceDetailPage.modals',
   () => ({
-    DeleteConfirmModal: () => null,
     EditNameModal: () => null,
   }),
 );

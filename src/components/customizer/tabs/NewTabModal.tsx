@@ -1,10 +1,10 @@
 import React, { useId } from 'react';
 
 import { AppIcon } from '@/components/ui/AppIcon';
+import { ModalOverlay } from '@/components/ui/ModalOverlay';
 
 import type { CreateUnit } from './NewTabModal.constants';
 
-import { ModalOverlay } from '../dialogs/ModalOverlay';
 import { UnitSetupForm } from './UnitSetupForm';
 
 interface INewTabModalProps {

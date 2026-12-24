@@ -2,7 +2,7 @@
  * Shared components and types for the Settings page.
  *
  * Contains section navigation, collapsible wrappers, and
- * reusable form controls (Toggle, Select, AccentColorPicker, UIThemePicker).
+ * the AccentColorPicker and UIThemePicker.
  */
 
 import React from 'react';
@@ -132,96 +132,6 @@ export function SettingsSection({
           <div className="space-y-4">{children}</div>
         </div>
       </div>
-    </div>
-  );
-}
-
-/**
- * Toggle switch component
- * Rectangular tactical style with proper sizing math
- */
-export function Toggle({
-  label,
-  description,
-  checked,
-  onChange,
-}: {
-  label: string;
-  description?: string;
-  checked: boolean;
-  onChange: (checked: boolean) => void;
-}): React.ReactElement {
-  return (
-    <div className="flex items-center justify-between gap-4">
-      <div className="min-w-0 flex-1">
-        <div className="text-text-theme-primary text-sm font-medium">
-          {label}
-        </div>
-        {description && (
-          <div className="text-text-theme-secondary mt-0.5 text-xs">
-            {description}
-          </div>
-        )}
-      </div>
-      <button
-        type="button"
-        role="switch"
-        aria-label={label}
-        aria-checked={checked}
-        onClick={() => onChange(!checked)}
-        className={`focus:ring-accent focus:ring-offset-surface-base relative h-7 w-12 flex-shrink-0 cursor-pointer rounded-md border-2 transition-colors duration-200 ease-in-out focus:ring-2 focus:ring-offset-2 focus:outline-none ${
-          checked
-            ? 'bg-accent border-accent-hover'
-            : 'bg-surface-raised border-border-theme-strong hover:bg-surface-raised/80 hover:border-border-theme-strong'
-        } `}
-      >
-        <span
-          aria-hidden="true"
-          className={`border-border-theme absolute top-0.5 left-0.5 h-5 w-5 rounded border bg-white shadow-md transition-transform duration-200 ease-in-out ${checked ? 'translate-x-5' : 'translate-x-0'} `}
-        />
-      </button>
-    </div>
-  );
-}
-
-/**
- * Select dropdown component
- */
-export function Select<T extends string>({
-  label,
-  description,
-  value,
-  options,
-  onChange,
-}: {
-  label: string;
-  description?: string;
-  value: T;
-  options: { value: T; label: string; description?: string }[];
-  onChange: (value: T) => void;
-}): React.ReactElement {
-  return (
-    <div>
-      <div className="text-text-theme-primary mb-1 text-sm font-medium">
-        {label}
-      </div>
-      {description && (
-        <div className="text-text-theme-secondary mb-2 text-xs">
-          {description}
-        </div>
-      )}
-      <select
-        value={value}
-        onChange={(e) => onChange(e.target.value as T)}
-        aria-label={label}
-        className="bg-surface-raised border-border-theme text-text-theme-primary focus:ring-accent w-full rounded-lg border px-3 py-2 text-sm focus:ring-2 focus:outline-none"
-      >
-        {options.map((opt) => (
-          <option key={opt.value} value={opt.value}>
-            {opt.label}
-          </option>
-        ))}
-      </select>
     </div>
   );
 }

@@ -7,20 +7,17 @@
 import type { CampaignAction } from '@/lib/campaign/battle/campaignAction';
 import type {
   Facing,
-  IFormattedEvent,
-  IGameEvent,
   IGameSession,
   IHexCoordinate,
   IHexGrid,
   IMovementRangeHex,
   IUnitToken,
 } from '@/types/gameplay';
-import type { IAttackResolvedPayload } from '@/types/gameplay/GameSessionAttackEvents';
 import type { IMovementCapability } from '@/types/gameplay/HexGridInterfaces';
 import type { IPhysicalAttackOption } from '@/utils/gameplay/physicalAttacks/types';
 
 import { unitStateToToken } from '@/lib/battle-session/unitStateToToken';
-import { GameEventType, GameSide, MovementType } from '@/types/gameplay';
+import { GameSide, MovementType } from '@/types/gameplay';
 import { hexDistance } from '@/utils/gameplay/hexMath';
 import {
   forecastAcceptedMove,
@@ -39,11 +36,8 @@ import { hasPendingStandaloneStandUp } from '@/utils/gameplay/movement/standalon
 import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
 import { getUnitOperability } from '@/utils/gameplay/unitOperability';
 
-import { stripLeadingGlyph } from '../damageFeedback';
-import { formatEvent } from '../EventLogDisplay.formatters';
 import { MOVEMENT_TYPE_LABEL } from '../movementTypeLabels';
 import { soloUnitPresentation, unitNames } from '../soloUnitDisplay';
-import { attackSentence } from '../turnSequence/shotSummary';
 export { unitNames } from '../soloUnitDisplay';
 
 export type SoloActivationOwner = 'player' | 'opponent' | 'none';
@@ -286,35 +280,6 @@ export {
 } from '@/lib/battle-session/planning/physicalAttackOptions';
 
 export { filterSealedChoices as publicEvents } from '@/lib/battle-session/sealedChoices';
-
-/** A solo shot names its target. The drawer already names the acting unit.
- */
-export function formatSoloHistoryEvent(
-  event: IGameEvent,
-  weaponNames: Readonly<Record<string, string>> = {},
-  names: Readonly<Record<string, string>> = {},
-): IFormattedEvent {
-  const formatted = formatEvent(event, weaponNames, names);
-  const actorId = formatted.unitId ?? event.actorId;
-  const actor = actorId ? (names[actorId] ?? null) : null;
-  const text =
-    event.type === GameEventType.AttackResolved
-      ? attackSentence(
-          event.payload as IAttackResolvedPayload,
-          names,
-          weaponNames,
-        )
-      : formatted.text;
-  const bare = stripLeadingGlyph(text);
-  return {
-    ...formatted,
-    unitId: formatted.unitId ?? (actor ? actorId : undefined),
-    text:
-      actor && bare.startsWith(`${actor} `)
-        ? bare.slice(actor.length + 1)
-        : bare,
-  };
-}
 
 // Action proposals. The parent sends these; nothing here resolves them.
 

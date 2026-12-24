@@ -18,10 +18,8 @@ import React from 'react';
 import type { IPersonnelMarketOffer } from '@/types/campaign/markets/marketTypes';
 
 import { CampaignListCard } from '@/components/campaign/CampaignListCard';
-import { Badge } from '@/components/ui';
+import { Badge, EmptyState } from '@/components/ui';
 import { Money } from '@/types/campaign/Money';
-
-import { CommandEmpty } from './CommandStates';
 
 // =============================================================================
 // Experience Badge
@@ -151,9 +149,10 @@ export function HiringPanel({
 }: HiringPanelProps): React.ReactElement {
   if (candidates.length === 0) {
     return (
-      <CommandEmpty
+      <EmptyState
         title="No candidates on the market"
         message="The personnel market has no recruits this cycle. Advance the day to refresh the hiring pool."
+        data-testid="command-empty"
       />
     );
   }

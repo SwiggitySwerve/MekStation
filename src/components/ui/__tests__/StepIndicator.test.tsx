@@ -2,7 +2,7 @@ import '@testing-library/jest-dom';
 import { render, screen } from '@testing-library/react';
 import React from 'react';
 
-import { StepIndicator } from '../CreateCampaignPage.sections';
+import { StepIndicator } from '../StepIndicator';
 
 const STEPS = ['Basic Info', 'Type', 'Preset', 'Roster', 'Review'];
 
@@ -20,14 +20,16 @@ describe('StepIndicator', () => {
   });
 
   it('keeps the first current step visible in its own horizontal scroller', () => {
-    render(<StepIndicator steps={STEPS} currentStep={0} />);
+    render(
+      <StepIndicator steps={STEPS} current={0} data-testid="step-indicator" />,
+    );
 
-    const stepper = screen.getByTestId('campaign-step-indicator');
+    const stepper = screen.getByTestId('step-indicator');
     const currentStep = stepper.querySelector('[aria-current="step"]');
 
     expect(stepper).toHaveClass('overflow-x-auto');
-    expect(stepper.firstElementChild).toHaveClass('min-w-max');
-    expect(stepper.firstElementChild).toHaveClass('justify-center');
+    expect(stepper.firstElementChild).toHaveClass('w-max');
+    expect(stepper.firstElementChild).toHaveClass('mx-auto');
     expect(currentStep).toHaveTextContent('1');
     expect(scrollIntoView).toHaveBeenCalledWith({
       block: 'nearest',
@@ -36,7 +38,7 @@ describe('StepIndicator', () => {
   });
 
   it('recovers a later current step without changing the current-step contract', () => {
-    render(<StepIndicator steps={STEPS} currentStep={3} />);
+    render(<StepIndicator steps={STEPS} current={3} />);
 
     const currentStep = document.querySelector('[aria-current="step"]');
 

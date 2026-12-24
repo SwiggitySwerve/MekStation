@@ -1,6 +1,4 @@
-/**
- * Modal Overlay Component
- */
+/** The frame under `Dialog`: focus trap, Escape, scroll lock and focus return. */
 
 import React, { useEffect, useLayoutEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
@@ -18,6 +16,7 @@ interface ModalOverlayProps {
   className?: string;
   ariaLabelledBy?: string;
   ariaDescribedBy?: string;
+  'data-testid'?: string;
 }
 
 const bodyScrollLocks = new WeakMap<
@@ -139,6 +138,7 @@ function CenteredModalOverlay({
   className = '',
   ariaLabelledBy,
   ariaDescribedBy,
+  'data-testid': testId,
 }: ModalOverlayProps): React.ReactElement | null {
   const modalRef = useRef<HTMLDivElement>(null);
   useModalLifecycle(modalRef, isOpen, false);
@@ -177,6 +177,7 @@ function CenteredModalOverlay({
         aria-modal="true"
         aria-labelledby={ariaLabelledBy}
         aria-describedby={ariaDescribedBy}
+        data-testid={testId}
         onKeyDown={(event) => {
           event.stopPropagation();
           if (event.key === 'Escape') {
@@ -200,6 +201,7 @@ function NativeModal({
   className = '',
   ariaLabelledBy,
   ariaDescribedBy,
+  'data-testid': testId,
 }: ModalOverlayProps): React.ReactElement | null {
   const dialogRef = useRef<HTMLDialogElement>(null);
   useModalLifecycle(dialogRef, true, true);
@@ -213,6 +215,7 @@ function NativeModal({
       tabIndex={-1}
       aria-labelledby={ariaLabelledBy}
       aria-describedby={ariaDescribedBy}
+      data-testid={testId}
       aria-modal="true"
       className={`${layout} ${className}`}
       onPointerDown={(event) => event.stopPropagation()}

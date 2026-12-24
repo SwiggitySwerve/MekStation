@@ -120,7 +120,7 @@ async function checkSoloHistory(page: Page, layout: 'desktop' | 'phone') {
   await trigger.press('Enter');
   const search = drawer.getByRole('searchbox');
   await expect(search).toBeFocused();
-  await search.fill('Game created');
+  await search.fill('Forces deployed');
   await expect(drawer.getByTestId('event-log-search-count')).toHaveText(
     '1 of 1',
   );

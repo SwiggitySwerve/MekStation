@@ -285,8 +285,8 @@ describe('QuickGameResults', () => {
       render(<QuickGameResults />);
 
       const summaryTab = screen.getByRole('tab', { name: 'Summary' });
-      expect(summaryTab).toHaveAttribute('aria-controls', 'tabpanel-summary');
-      expect(summaryTab).toHaveAttribute('id', 'tab-summary');
+      const panel = screen.getByRole('tabpanel', { name: 'Summary' });
+      expect(summaryTab).toHaveAttribute('aria-controls', panel.id);
     });
 
     it('has tablist role on tab container', () => {

@@ -10,14 +10,24 @@
 
 import React from 'react';
 
-import { ModalOverlay } from '@/components/customizer/dialogs/ModalOverlay';
+import { StepIndicator } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
+import { ModalOverlay } from '@/components/ui/ModalOverlay';
 
 import { PilotCreationWizardContent } from './wizard/PilotCreationWizardContent';
 import { PilotCreationWizardFooter } from './wizard/PilotCreationWizardFooter';
-import { StepIndicator } from './wizard/StepIndicator';
 import { usePilotCreationWizardState } from './wizard/usePilotCreationWizardState';
-import { type PilotCreationWizardProps } from './wizard/WizardTypes';
+import {
+  type PilotCreationWizardProps,
+  type WizardStep,
+} from './wizard/WizardTypes';
+
+const WIZARD_STEPS: readonly { id: WizardStep; label: string }[] = [
+  { id: 'mode', label: 'Mode' },
+  { id: 'identity', label: 'Identity' },
+  { id: 'skills', label: 'Skills' },
+  { id: 'review', label: 'Review' },
+];
 
 export function PilotCreationWizard({
   isOpen,
@@ -25,6 +35,11 @@ export function PilotCreationWizard({
   onCreated,
 }: PilotCreationWizardProps): React.ReactElement | null {
   const wizard = usePilotCreationWizardState({ isOpen, onClose, onCreated });
+
+  // A statblock pilot takes its skills as entered, so it has no Skills step.
+  const visibleSteps = WIZARD_STEPS.filter(
+    (step) => step.id !== 'skills' || wizard.state.mode !== 'statblock',
+  );
 
   return (
     <ModalOverlay
@@ -53,10 +68,12 @@ export function PilotCreationWizard({
           </button>
         </div>
 
-        <div className="bg-surface-base px-6 pt-4">
+        <div className="bg-surface-base px-6 pt-4 pb-4">
           <StepIndicator
-            currentStep={wizard.currentStep}
-            mode={wizard.state.mode}
+            steps={visibleSteps.map((step) => step.label)}
+            current={visibleSteps.findIndex(
+              (step) => step.id === wizard.currentStep,
+            )}
           />
         </div>
 

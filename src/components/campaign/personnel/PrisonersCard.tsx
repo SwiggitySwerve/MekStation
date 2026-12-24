@@ -11,7 +11,7 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IPrisoner } from '@/types/campaign/Prisoner';
 
 import { Badge, Button, Card } from '@/components/ui';
-import { DialogTemplate } from '@/components/ui/DialogTemplate';
+import { Dialog } from '@/components/ui/Dialog';
 import { prisonerCapacity } from '@/lib/campaign/prisoners/capacity';
 import { openPrisonerDecision } from '@/lib/campaign/prisoners/decisions';
 import {
@@ -144,7 +144,7 @@ export function PrisonersCard({
           </li>
         ))}
       </ul>
-      <DialogTemplate
+      <Dialog
         isOpen={releasing !== null}
         onClose={() => setReleasing(null)}
         title="Release Prisoner"
@@ -166,7 +166,7 @@ export function PrisonersCard({
         <p className="text-text-theme-secondary text-sm">
           {releasing?.name} goes home and cannot be ransomed or recruited.
         </p>
-      </DialogTemplate>
+      </Dialog>
     </Card>
   );
 }

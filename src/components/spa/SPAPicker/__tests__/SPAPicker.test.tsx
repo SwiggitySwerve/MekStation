@@ -42,6 +42,42 @@ describe('SPAPicker', () => {
     );
   });
 
+  it('offers an All tab and one tab per category, each with its count', () => {
+    render(<SPAPicker onSelect={jest.fn()} />);
+
+    const categories = new Set(allSpas.map((spa) => spa.category));
+    expect(
+      screen.getByRole('tablist', { name: 'SPA categories' }),
+    ).toBeInTheDocument();
+    expect(screen.getAllByRole('tab')).toHaveLength(categories.size + 1);
+    const all = screen.getByRole('tab', { name: /^All/ });
+    expect(all).toHaveAttribute('aria-selected', 'true');
+    expect(all).toHaveTextContent(`All${allSpas.length}`);
+    expect(screen.getByRole('tab', { name: /Gunnery/ })).toHaveTextContent(
+      `${allSpas.filter((spa) => spa.category === 'gunnery').length}`,
+    );
+  });
+
+  it('moves the selected category with the arrow, Home and End keys', () => {
+    render(<SPAPicker onSelect={jest.fn()} />);
+
+    const tabs = screen.getAllByRole('tab');
+    const press = (from: HTMLElement, key: string, to: HTMLElement): void => {
+      fireEvent.keyDown(from, { key });
+      expect(to).toHaveAttribute('aria-selected', 'true');
+      expect(screen.getByRole('tabpanel')).toHaveAttribute(
+        'aria-labelledby',
+        to.id,
+      );
+    };
+
+    press(tabs[0], 'ArrowRight', tabs[1]);
+    press(tabs[1], 'ArrowLeft', tabs[0]);
+    press(tabs[0], 'ArrowLeft', tabs[tabs.length - 1]);
+    press(tabs[tabs.length - 1], 'Home', tabs[0]);
+    press(tabs[0], 'End', tabs[tabs.length - 1]);
+  });
+
   it('filters to a single category when a tab is clicked', () => {
     render(<SPAPicker onSelect={jest.fn()} />);
 

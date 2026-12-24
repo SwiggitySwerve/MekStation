@@ -6,6 +6,7 @@ import React, { useCallback, useMemo, useState } from 'react';
 
 import type { ISPADefinition, SPASource } from '@/types/spa/SPADefinition';
 
+import { SearchField, TabPanel, Tabs } from '@/components/ui';
 import {
   canonicalizeSPAIds,
   getAllSPAs,
@@ -13,15 +14,20 @@ import {
   spaCreationRefusal,
 } from '@/lib/spa';
 
-import { CategoryTabs, type CategoryTabId } from './CategoryTabs';
-import { SearchInput } from './SearchInput';
 import { SourceFilters } from './SourceFilters';
 import { SPAItem } from './SPAItem';
 import {
   SPA_ALL_SOURCES,
+  SPA_CATEGORY_LABELS,
   type SPADesignation,
   type SPAPickerProps,
 } from './types';
+
+/** A category id from the catalog, or `all`. */
+type CategoryTabId = string | 'all';
+
+/** Joins the category tabs to the list panel below them. */
+const TABS_ID = 'spa-picker';
 
 interface IBaseFilterInput {
   readonly allSpas: readonly ISPADefinition[];
@@ -185,12 +191,7 @@ function SPAList({
   ) => void;
 }): React.ReactElement {
   return (
-    <ul
-      id="spa-picker-list"
-      role="tabpanel"
-      className="flex flex-col gap-2"
-      aria-label="Special pilot abilities"
-    >
+    <ul className="flex flex-col gap-2" aria-label="Special pilot abilities">
       {visible.map((spa) => (
         <SPAItem
           key={spa.id}
@@ -285,15 +286,25 @@ export function SPAPicker({
       onKeyDown={handleRootKeyDown}
       data-testid="spa-picker"
     >
-      <CategoryTabs
-        categories={categories}
-        counts={counts}
-        selected={activeCategory}
-        onSelect={setActiveCategory}
+      <Tabs
+        idBase={TABS_ID}
+        label="SPA categories"
+        tabs={['all', ...categories].map((id) => ({
+          id,
+          label: id === 'all' ? 'All' : (SPA_CATEGORY_LABELS[id] ?? id),
+          count: counts[id] ?? 0,
+        }))}
+        active={activeCategory}
+        onChange={setActiveCategory}
       />
 
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-        <SearchInput value={search} onChange={setSearch} />
+        <SearchField
+          label="Search abilities"
+          placeholder="Search abilities by name, description, or source"
+          value={search}
+          onChange={setSearch}
+        />
         <SourceFilters
           sources={visibleSources}
           active={activeSources}
@@ -301,17 +312,19 @@ export function SPAPicker({
         />
       </div>
 
-      {visible.length === 0 ? (
-        <EmptySPAList />
-      ) : (
-        <SPAList
-          visible={visible}
-          mode={mode}
-          excludedSet={excludedSet}
-          availableXP={availableXP}
-          onSelect={handleItemSelect}
-        />
-      )}
+      <TabPanel idBase={TABS_ID} active={activeCategory}>
+        {visible.length === 0 ? (
+          <EmptySPAList />
+        ) : (
+          <SPAList
+            visible={visible}
+            mode={mode}
+            excludedSet={excludedSet}
+            availableXP={availableXP}
+            onSelect={handleItemSelect}
+          />
+        )}
+      </TabPanel>
     </div>
   );
 }

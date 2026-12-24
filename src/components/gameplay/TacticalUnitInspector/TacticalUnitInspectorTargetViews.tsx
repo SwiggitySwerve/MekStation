@@ -1,5 +1,7 @@
 import React from 'react';
 
+import { Badge } from '@/components/ui/Badge';
+
 import type {
   TargetProjection,
   StatusBadgeSpec,
@@ -8,7 +10,6 @@ import type {
 import {
   InfoRow,
   heatStatusColor,
-  StatusBadge,
 } from './TacticalUnitInspectorViewPrimitives';
 
 const TARGET_BAND_LABEL: Record<string, string> = {
@@ -109,21 +110,18 @@ function TargetStatusFlags({
   const badges: StatusBadgeSpec[] = [
     {
       show: projection.destroyed,
-      label: 'DESTROYED',
-      className:
-        'rounded bg-red-100 px-1 py-0.5 text-xs font-semibold text-red-700',
+      label: 'Destroyed',
+      variant: 'red',
     },
     {
       show: projection.shutdown !== null && projection.shutdown,
-      label: 'SHUTDOWN',
-      className:
-        'rounded bg-surface-raised px-1 py-0.5 text-xs font-semibold text-text-theme-primary',
+      label: 'Shutdown',
+      variant: 'slate',
     },
     {
       show: projection.prone,
-      label: 'PRONE',
-      className:
-        'rounded bg-yellow-100 px-1 py-0.5 text-xs font-semibold text-yellow-700',
+      label: 'Prone',
+      variant: 'yellow',
     },
   ];
   const visibleBadges = badges.filter((badge) => badge.show);
@@ -132,11 +130,9 @@ function TargetStatusFlags({
   return (
     <div className="flex flex-wrap gap-1" data-testid="inspector-status-flags">
       {visibleBadges.map((badge) => (
-        <StatusBadge
-          key={badge.label}
-          label={badge.label}
-          className={badge.className}
-        />
+        <Badge key={badge.label} size="sm" variant={badge.variant}>
+          {badge.label}
+        </Badge>
       ))}
     </div>
   );

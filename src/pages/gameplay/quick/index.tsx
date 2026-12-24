@@ -12,81 +12,17 @@ import {
   QuickGameReview,
   QuickGameResults,
 } from '@/components/quickgame';
-import { Button, Card } from '@/components/ui';
+import { Button, Card, StepIndicator } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { QuickGamePlay } from '@/pages-modules/gameplay/quick/QuickGamePlay';
 import { useQuickGameSelector } from '@/stores/useQuickGameStore';
 import { QuickGameStep } from '@/types/quickgame';
-
-// =============================================================================
-// Step Indicator Component
-// =============================================================================
-
-interface StepIndicatorProps {
-  currentStep: QuickGameStep;
-}
 
 const SETUP_STEPS = [
   { step: QuickGameStep.SelectUnits, label: 'Select Units' },
   { step: QuickGameStep.ConfigureScenario, label: 'Configure' },
   { step: QuickGameStep.Review, label: 'Review' },
 ];
-
-function StepIndicator({
-  currentStep,
-}: StepIndicatorProps): React.ReactElement {
-  const currentIndex = SETUP_STEPS.findIndex((s) => s.step === currentStep);
-
-  return (
-    <div className="mb-6 flex items-center justify-center gap-2">
-      {SETUP_STEPS.map((stepInfo, index) => {
-        const isActive = stepInfo.step === currentStep;
-        const isCompleted = index < currentIndex;
-        const isPending = index > currentIndex;
-
-        return (
-          <div key={stepInfo.step} className="flex items-center">
-            {index > 0 && (
-              <div
-                className={`h-0.5 w-4 sm:w-12 ${
-                  isCompleted ? 'bg-cyan-500' : 'bg-surface-raised'
-                }`}
-              />
-            )}
-            <div className="flex flex-col items-center">
-              <div
-                className={`flex h-8 w-8 items-center justify-center rounded-full text-sm font-medium ${
-                  isActive
-                    ? 'bg-cyan-500 text-white'
-                    : isCompleted
-                      ? 'border border-cyan-500 bg-cyan-500/20 text-cyan-400'
-                      : 'bg-surface-raised text-text-theme-secondary'
-                }`}
-              >
-                {isCompleted ? (
-                  <AppIcon name="check" size="inline" />
-                ) : (
-                  index + 1
-                )}
-              </div>
-              <span
-                className={`mt-1 text-xs ${
-                  isActive
-                    ? 'text-cyan-400'
-                    : isPending
-                      ? 'text-text-theme-muted'
-                      : 'text-text-theme-secondary'
-                }`}
-              >
-                {stepInfo.label}
-              </span>
-            </div>
-          </div>
-        );
-      })}
-    </div>
-  );
-}
 
 // =============================================================================
 // Welcome Screen Component
@@ -273,7 +209,7 @@ export default function QuickGamePage(): React.ReactElement {
       <div className="bg-surface-deep min-h-screen">
         {/* Header */}
         <header className="border-border-theme bg-surface-base border-b px-4 py-3">
-          <div className="mx-auto flex max-w-6xl items-center justify-between">
+          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-y-2">
             <div className="flex items-center gap-3">
               <button
                 onClick={() => router.push('/gameplay/games')}
@@ -284,9 +220,15 @@ export default function QuickGamePage(): React.ReactElement {
               </button>
               <h1 className="text-lg font-semibold text-white">Quick Game</h1>
             </div>
-            {/* Step indicator for setup steps */}
             {game.step !== QuickGameStep.Results && (
-              <StepIndicator currentStep={game.step} />
+              <div className="order-last w-full min-w-0 sm:order-none sm:w-auto">
+                <StepIndicator
+                  steps={SETUP_STEPS.map((entry) => entry.label)}
+                  current={SETUP_STEPS.findIndex(
+                    (entry) => entry.step === game.step,
+                  )}
+                />
+              </div>
             )}
             <div className="w-20" /> {/* Spacer for centering */}
           </div>

@@ -1,5 +1,6 @@
 import type { IMechInstalledMass } from '@/utils/construction/mechEquipmentWeightTerms';
 
+import { Disclosure } from '@/components/ui';
 import { formatTons } from '@/utils/formatting';
 import { isValidWeight } from '@/utils/physical/weightUtils';
 
@@ -29,14 +30,12 @@ export function InstalledMassDetails({
   if (!installedMass) return null;
   const { terms, mounted, verifierRounded } = installedMass;
   return (
-    <details
+    <Disclosure
+      title="Installed Mass Breakdown"
       data-testid="overview-installed-mass-details"
       className="border-border-theme-subtle text-text-theme-primary rounded border text-sm"
     >
-      <summary className="focus-visible:ring-accent min-h-11 cursor-pointer rounded px-3 py-3 font-medium focus-visible:ring-2">
-        Installed Mass Breakdown
-      </summary>
-      <div className="space-y-3 px-3 pb-3">
+      <div className="space-y-3">
         <p className="text-text-theme-secondary">
           The tonnage bar already includes jump jets and retained systems. The
           categories below group them with mounted equipment.
@@ -80,6 +79,6 @@ export function InstalledMassDetails({
           </p>
         </div>
       </div>
-    </details>
+    </Disclosure>
   );
 }

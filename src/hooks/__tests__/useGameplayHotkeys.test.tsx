@@ -12,7 +12,7 @@ import { HotkeyHelpOverlay } from '@/components/gameplay/help/HotkeyHelpOverlay'
 import { POSTURE_SHORTCUTS } from '@/components/gameplay/help/tacticalShortcuts';
 import { TacticalActionDock } from '@/components/gameplay/TacticalActionDock';
 import { Button } from '@/components/ui/Button';
-import { DialogTemplate } from '@/components/ui/DialogTemplate';
+import { Dialog } from '@/components/ui/Dialog';
 import { GamePhase } from '@/types/gameplay';
 
 import type { CameraControls } from '../useCameraControls';
@@ -103,9 +103,9 @@ describe('useGameplayHotkeys', () => {
   it('suppresses camera and overlay/help shortcuts while a real app dialog is rendered', async () => {
     const { camera, callbacks } = renderHotkeys();
     render(
-      <DialogTemplate isOpen title="End Phase?" onClose={jest.fn()}>
+      <Dialog isOpen title="End Phase?" onClose={jest.fn()}>
         Continue to the next phase?
-      </DialogTemplate>,
+      </Dialog>,
     );
     screen.getByRole('button', { name: 'Close dialog' }).focus();
 
@@ -126,17 +126,17 @@ describe('useGameplayHotkeys', () => {
   it('restores ordinary shortcuts after the real app dialog closes', () => {
     const { camera, callbacks } = renderHotkeys();
     const { rerender } = render(
-      <DialogTemplate isOpen title="End Phase?" onClose={jest.fn()}>
+      <Dialog isOpen title="End Phase?" onClose={jest.fn()}>
         Continue to the next phase?
-      </DialogTemplate>,
+      </Dialog>,
     );
     fireEvent.keyDown(window, { key: 'w' });
     expect(camera.panByHex).not.toHaveBeenCalled();
 
     rerender(
-      <DialogTemplate isOpen={false} title="End Phase?" onClose={jest.fn()}>
+      <Dialog isOpen={false} title="End Phase?" onClose={jest.fn()}>
         Continue to the next phase?
-      </DialogTemplate>,
+      </Dialog>,
     );
     fireEvent.keyDown(window, { key: 'w' });
     fireEvent.keyDown(window, { key: ' ' });
@@ -200,14 +200,14 @@ describe('useGameplayHotkeys', () => {
     const { camera } = renderHotkeys();
     const confirm = jest.fn();
     render(
-      <DialogTemplate
+      <Dialog
         isOpen
         title="End Phase?"
         onClose={jest.fn()}
         footer={<Button onClick={confirm}>Confirm End Phase</Button>}
       >
         Continue to the next phase?
-      </DialogTemplate>,
+      </Dialog>,
     );
     screen.getByRole('button', { name: 'Confirm End Phase' }).focus();
 

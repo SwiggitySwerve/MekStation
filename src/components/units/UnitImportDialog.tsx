@@ -3,7 +3,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 
 import { useToast } from '@/components/shared/Toast';
 import { Button, Input } from '@/components/ui';
-import { DialogTemplate } from '@/components/ui/DialogTemplate';
+import { Dialog } from '@/components/ui/Dialog';
 
 import { UnitBatchImportList } from './UnitBatchImportList';
 import { canRename, useUnitBatchImport } from './useUnitBatchImport';
@@ -91,7 +91,7 @@ export function UnitImportDialog({
     batch.lines?.filter((line) => line.status === 'ready').length ?? 0;
   const renameable = batch.lines?.some(canRename) ?? false;
   return (
-    <DialogTemplate
+    <Dialog
       isOpen
       topLayer // A long list's buttons must stay above the phone's bottom bar.
       onClose={close}
@@ -261,6 +261,6 @@ export function UnitImportDialog({
           </section>
         ) : null}
       </form>
-    </DialogTemplate>
+    </Dialog>
   );
 }

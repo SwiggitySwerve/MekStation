@@ -12,7 +12,7 @@
  * that only some people can complete. So: focus enters the dialog, Tab
  * cycles inside it, Escape cancels, and focus RETURNS to where it came
  * from when the dialog closes. The shipped modal stack (ModalOverlay ->
- * DialogTemplate) already gives the trap and Escape; it does NOT restore
+ * Dialog) already gives the trap and Escape; it does NOT restore
  * focus on close, which is why that is asserted here rather than assumed.
  *
  * The last group is the refusal case, which is a real stranding bug rather

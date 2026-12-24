@@ -8,14 +8,13 @@ import { useEffect, useState } from 'react';
 import { CompendiumLayout } from '@/components/compendium';
 import { ArmorAllocationCard } from '@/components/compendium/units/ArmorAllocationCard';
 import {
-  PageLoading,
+  LoadingState,
   PageError,
   Card,
   CardSection,
   Badge,
   StatRow,
   StatList,
-  StatCard,
   StatGrid,
 } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
@@ -82,10 +81,11 @@ function MovementCard({
   readonly stats?: readonly IDetailMovementStat[];
 }): React.ReactElement {
   return (
-    <StatCard
+    <CardSection
+      asCard
       title="Movement"
       icon={<AppIcon name="movement" />}
-      variant="amber"
+      titleColor="amber"
     >
       {stats?.length === 0 && (
         <p className="text-text-theme-secondary text-sm">Not Yet Available</p>
@@ -131,7 +131,7 @@ function MovementCard({
           </div>
         </div>
       )}
-    </StatCard>
+    </CardSection>
   );
 }
 
@@ -143,10 +143,11 @@ function CoreSystemsCard({
   readonly structuralIntegrity?: number;
 }): React.ReactElement {
   return (
-    <StatCard
+    <CardSection
+      asCard
       title="Core Systems"
       icon={<AppIcon name="engine" />}
-      variant="cyan"
+      titleColor="cyan"
     >
       <StatList>
         {structuralIntegrity !== undefined && (
@@ -168,7 +169,7 @@ function CoreSystemsCard({
           <StatRow label="Structure" value={unit.structure.type} mono={false} />
         )}
       </StatList>
-    </StatCard>
+    </CardSection>
   );
 }
 
@@ -180,10 +181,11 @@ function HeatArmorCard({
   readonly totalArmor: number;
 }): React.ReactElement {
   return (
-    <StatCard
+    <CardSection
+      asCard
       title="Heat & Armor"
       icon={<AppIcon name="flame" />}
-      variant="rose"
+      titleColor="rose"
     >
       <StatList>
         {unit.heatSinks && (
@@ -199,7 +201,7 @@ function HeatArmorCard({
           </>
         )}
       </StatList>
-    </StatCard>
+    </CardSection>
   );
 }
 
@@ -297,7 +299,7 @@ export default function CanonicalUnitDetailPage(): React.ReactElement {
   }, [id, family]);
 
   if (loading) {
-    return <PageLoading message="Loading unit data..." />;
+    return <LoadingState fullPage message="Loading unit data..." />;
   }
 
   if (error || !unit || !isUnitFamily(family)) {

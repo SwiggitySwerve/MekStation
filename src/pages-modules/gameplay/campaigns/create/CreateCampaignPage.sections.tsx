@@ -1,9 +1,6 @@
-import { useEffect, useRef } from 'react';
-
 import { CampaignTypeCard } from '@/components/campaign/CampaignTypeCard';
 import { PresetCard } from '@/components/campaign/PresetCard';
 import { Card, Input } from '@/components/ui';
-import { AppIcon } from '@/components/ui/AppIcon';
 import { ALL_PRESETS } from '@/types/campaign/CampaignPreset';
 import { CAMPAIGN_TYPE_DISPLAY } from '@/types/campaign/CampaignType';
 import { CampaignType } from '@/types/campaign/CampaignType';
@@ -14,65 +11,6 @@ import type {
   PresetStepProps,
   ReviewStepProps,
 } from './CreateCampaignPage.types';
-
-interface StepIndicatorProps {
-  steps: string[];
-  currentStep: number;
-}
-
-export function StepIndicator({
-  steps,
-  currentStep,
-}: StepIndicatorProps): React.ReactElement {
-  const activeStepRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    activeStepRef.current?.scrollIntoView?.({
-      block: 'nearest',
-      inline: 'center',
-    });
-  }, [currentStep]);
-
-  return (
-    <div className="mb-8 overflow-x-auto" data-testid="campaign-step-indicator">
-      <div className="flex min-w-max items-center justify-center">
-        {steps.map((step, idx) => (
-          <div key={step} className="flex items-center">
-            <div className="flex flex-col items-center">
-              <div
-                ref={idx === currentStep ? activeStepRef : undefined}
-                aria-current={idx === currentStep ? 'step' : undefined}
-                className={`flex h-10 w-10 items-center justify-center rounded-full text-sm font-bold transition-all ${
-                  idx < currentStep
-                    ? 'bg-accent text-surface-deep'
-                    : idx === currentStep
-                      ? 'bg-accent/20 border-accent text-accent border-2'
-                      : 'bg-surface-raised text-text-theme-muted'
-                }`}
-              >
-                {idx < currentStep ? <AppIcon name="check" /> : idx + 1}
-              </div>
-              <span
-                className={`mt-2 text-xs font-medium ${
-                  idx <= currentStep ? 'text-accent' : 'text-text-theme-muted'
-                }`}
-              >
-                {step}
-              </span>
-            </div>
-            {idx < steps.length - 1 && (
-              <div
-                className={`mx-2 h-0.5 w-16 ${
-                  idx < currentStep ? 'bg-accent' : 'bg-surface-raised'
-                }`}
-              />
-            )}
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
 
 export function BasicInfoStep({
   name,

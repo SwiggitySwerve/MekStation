@@ -46,60 +46,6 @@
   box-shadow: inset 0 8px 9px -10px rgb(0 0 0 / 0.8);
 }
 
-/* One line per event, as in the replay log: icon, who and what, then the
-   turn and phase at the right edge. */
-.row [data-testid='event-row'] {
-  display: flex;
-  align-items: center;
-  gap: 0.375rem;
-  min-height: 1.5rem;
-  padding: 0.125rem 0.75rem;
-  font-size: 13px;
-  line-height: 1rem;
-}
-/* Fingers need a taller row than a mouse does. */
-@media (pointer: coarse) {
-  .row [data-testid='event-row'] {
-    min-height: 2.25rem;
-  }
-}
-.row mark {
-  background: var(--tactical-primary, #fbbf24);
-  color: var(--tactical-surface, #151c24);
-  border-radius: 0.125rem;
-  font: inherit;
-}
-.row[aria-current='true'] {
-  background: color-mix(in srgb, var(--tactical-primary) 12%, transparent);
-  box-shadow: inset 3px 0 var(--tactical-primary);
-}
-.drawer:has(mark)
-  .row:not(:has(mark), :focus-within, :hover)
-  [data-testid='event-text'] {
-  color: var(--text-secondary);
-}
-.row [data-indent-level='1'] {
-  padding-inline-start: 1.75rem;
-}
-.row [data-testid='event-line'] {
-  display: block;
-  flex: 1 1 0;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.row [data-testid='event-actor'] {
-  font-size: inherit;
-  font-weight: 600;
-  white-space: normal;
-}
-.row [data-testid='event-turn'],
-.row [data-testid='event-phase'] {
-  order: 1;
-  width: auto;
-  padding: 0;
-  background: none;
-  font-size: 10px;
-}
 @media (max-width: 599.98px) {
   .drawer {
     width: 100vw;
