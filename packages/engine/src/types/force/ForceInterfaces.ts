@@ -123,6 +123,8 @@ export interface IForceStats {
   readonly missingUnits?: readonly { family: UnitFamily; id: string }[];
   /** Total Battle Value of all assigned units */
   readonly totalBV: number;
+  /** Battle Value of the most valuable assigned unit */
+  readonly highestBV?: number;
   /** Total tonnage of all assigned units */
   readonly totalTonnage: number;
   /** Number of assigned pilots */
