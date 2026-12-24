@@ -69,6 +69,7 @@ describe('Tactical battlefield layout', () => {
     expect(log).toHaveAttribute('aria-expanded', 'false');
     fireEvent.click(log);
     expect(log).toHaveAttribute('aria-expanded', 'true');
+    // The log lies over the whole page, not inside the map panel.
     expect(screen.getByTestId('event-log-search')).toHaveFocus();
     fireEvent.keyDown(screen.getByTestId('event-log-content'), {
       key: 'Escape',
