@@ -66,14 +66,29 @@ function hydrationOf(player: CatalogUnitFile, opponent: CatalogUnitFile) {
 }
 
 /** The player fires the named gun at an Atlas three hexes off, with `dice`. */
-function fire(player: CatalogUnitFile, gunName: RegExp, dice: number[]) {
+function fire(
+  player: CatalogUnitFile,
+  gunName: RegExp,
+  dice: number[],
+  spent = false,
+) {
   const hydration = hydrationOf(player, readCatalogUnit(ATLAS));
   const roster = synthesizeGameUnits(config, hydration);
   const initial = createInitialState(config, hydration, roster);
   const state: IGameState = {
     ...initial,
     units: {
-      [P1]: { ...initial.units[P1], position: { q: 0, r: 3 } },
+      [P1]: {
+        ...initial.units[P1],
+        position: { q: 0, r: 3 },
+        ...(spent && {
+          ammoState: Object.fromEntries(
+            Object.entries(initial.units[P1].ammoState ?? {}).map(
+              ([id, bin]) => [id, { ...bin, remainingRounds: 0 }],
+            ),
+          ),
+        }),
+      },
       [O1]: { ...initial.units[O1], position: { q: 0, r: 0 } },
     },
   };
@@ -132,6 +147,9 @@ function fire(player: CatalogUnitFile, gunName: RegExp, dice: number[]) {
       (sum, bin) => sum + bin.remainingRounds,
       0,
     ),
+    refused: events
+      .filter((event) => event.type === GameEventType.AttackInvalid)
+      .map((event) => (event.payload as { reason: string }).reason),
     nextDie: random.next(),
   };
 }
@@ -251,5 +269,22 @@ describe('a simulated ’Mech with Flawed Cooling', () => {
         .payload as { amount: number };
     };
     expect(made(true).amount).toBe(made(false).amount + 5);
+  });
+});
+
+describe('a simulated chemical laser', () => {
+  const kite = readCatalogUnit('vehicles/Red Kite Attack VTOL');
+
+  it('spends a round for its shot, and jams on a feed roll of 10', () => {
+    const shot = fire(kite, /chemical/i, [4, 4]);
+    expect(shot.rounds).toBe(89);
+    expect(fire(kite, /chemical/i, [1, 1, 5, 5]).jammed).toBe(true);
+  });
+
+  it('does not fire from empty bins', () => {
+    expect(fire(kite, /chemical/i, [4, 4], true)).toMatchObject({
+      refused: ['OutOfAmmo'],
+      hit: false,
+    });
   });
 });

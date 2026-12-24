@@ -13,7 +13,7 @@ import type {
 import { GameEventType, GamePhase } from '@/types/gameplay';
 import { entryAt } from '@/utils/indexed';
 
-import { consumeShotAmmo, isEnergyWeapon } from './ammoTracking';
+import { consumeShotAmmo, firesWithoutAmmo } from './ammoTracking';
 import { isApolloGuided } from './apolloGuidance';
 import { ammoFeedFault, explodeOnTwo } from './attackRollExplosion';
 import { jamOnAttackRoll, recordWeaponJam } from './autocannonJam';
@@ -114,7 +114,7 @@ function resolveHexShot(
   const { turn } = start.currentState;
   const attacker = entryAt(start.currentState.units, attackerId);
   const ammoState = attacker.ammoState ?? {};
-  const drawn = isEnergyWeapon(weaponName)
+  const drawn = firesWithoutAmmo(ammoState, weaponName, weaponId)
     ? undefined
     : consumeShotAmmo(
         ammoState,
