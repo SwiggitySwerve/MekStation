@@ -174,7 +174,7 @@ const ECONOMY: readonly ICampaignOptionMeta[] = [
   number(
     'combatMaintenanceCostMultiplier',
     'Maintenance Cost On Contract',
-    'Multiplies what maintenance costs while a combat contract runs.',
+    'Maintenance comes four times as often while a combat contract runs. At 0.25 it costs the same as on other days, at 1 four times as much.',
     SHARE,
   ),
   number(
@@ -182,11 +182,6 @@ const ECONOMY: readonly ICampaignOptionMeta[] = [
     'Maintenance Cost In Transit',
     'Multiplies what maintenance costs while the force travels.',
     SHARE,
-  ),
-  toggle(
-    'increaseClanRepairCosts',
-    'Higher Clan Repair Costs',
-    'Work on Clan units and parts costs an Inner Sphere campaign more.',
   ),
   number(
     'unitMarketRarityModifier',

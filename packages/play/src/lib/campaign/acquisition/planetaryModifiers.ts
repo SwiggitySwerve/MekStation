@@ -5,14 +5,16 @@
  * campaign's date; one nobody has rated takes MekHQ's default.
  */
 import type { ICampaign } from '@/types/campaign/Campaign';
+import type { ICampaignOptions } from '@/types/campaign/CampaignOptions';
+import type { PriceTech } from '@/types/campaign/options/priceGroups';
 import type {
   IPlanetaryRatings,
   PlanetaryRating,
   TechRating,
 } from '@/types/starmap/StarSystem';
 
+import { partPriceTech } from '@/lib/finances/equipmentPrice';
 import { starMap } from '@/lib/starmap/starMap';
-import { getEquipmentEntry } from '@/utils/construction/equipmentBV/resolution';
 
 import type { IAcquisitionModifier } from './acquisitionRoll';
 
@@ -44,11 +46,14 @@ export const DEFAULT_RATINGS: IPlanetaryRatings = {
   output: 'C',
 };
 
-/** PENALTY_CLAN_PARTS_FROM_IS, CampaignOption.java:284. */
+/**
+ * PENALTY_CLAN_PARTS_FROM_IS, CampaignOption.java:284; also what a campaign
+ * saved without the number keeps.
+ */
 const CLAN_PART_PENALTY = 4;
 
 /** No roll of two dice reaches this. */
-const IMPOSSIBLE = 99;
+export const IMPOSSIBLE = 99;
 
 /** Industry changes nothing until it is so low that there is none. */
 export function getPlanetaryModifiers(
@@ -67,9 +72,30 @@ export function getPlanetaryModifiers(
 }
 
 /**
- * Everything that changes the roll to find `partId` for this campaign. Off
- * unless the campaign turns it on, as in MekHQ (USE_PLANETARY_ACQUISITION);
- * when it is on this needs the star map (loadStarMap).
+ * CLAN_ and IS_ACQUISITION_PENALTY, parts/missing/MissingPart.java:375-386: a
+ * part both sides make takes the smaller of the two.
+ */
+function technologyModifiers(
+  options: ICampaignOptions,
+  tech: PriceTech,
+): readonly IAcquisitionModifier[] {
+  const clan = options.clanAcquisitionPenalty ?? 0;
+  const innerSphere = options.innerSphereAcquisitionPenalty ?? 0;
+  const [name, value] =
+    tech === 'clan'
+      ? ['Clan Technology', clan]
+      : tech === 'innerSphere'
+        ? ['Inner Sphere Technology', innerSphere]
+        : ['Technology Limit', Math.min(clan, innerSphere)];
+  return value > 0 ? [{ name, value }] : [];
+}
+
+/**
+ * Everything that changes the roll to find `partId` for this campaign. The
+ * planet's part is off unless the campaign turns it on, as in MekHQ
+ * (USE_PLANETARY_ACQUISITION); when it is on this needs the star map
+ * (loadStarMap). Clan parts on a planet no Clan holds are impossible or
+ * penalized, Planet.java:925-936.
  */
 export function acquisitionModifiers(
   {
@@ -79,17 +105,29 @@ export function acquisitionModifiers(
   }: Pick<ICampaign, 'currentDate' | 'currentSystemId' | 'options'>,
   partId: string,
 ): readonly IAcquisitionModifier[] {
-  if (!options.planetAffectsParts) return [];
+  const tech = partPriceTech(partId);
+  const ordered = technologyModifiers(options, tech);
+  if (!options.planetAffectsParts) return ordered;
   const systemId = currentSystemId ?? 'terra';
-  const planet = getPlanetaryModifiers(
-    starMap().planetOn(systemId, currentDate).ratings ?? DEFAULT_RATINGS,
-  );
-  const isClanPart = getEquipmentEntry(partId)
-    ?.techBase?.toLowerCase()
-    .includes('clan');
-  if (!options.clanPartsPenalty || !isClanPart) return planet;
-  const onClanPlanet = starMap().findSystem(systemId, currentDate)?.isClan;
-  return onClanPlanet
-    ? planet
-    : [...planet, { name: 'Clan Part', value: CLAN_PART_PENALTY }];
+  const found = [
+    ...ordered,
+    ...getPlanetaryModifiers(
+      starMap().planetOn(systemId, currentDate).ratings ?? DEFAULT_RATINGS,
+    ),
+  ];
+  if (
+    !options.clanPartsPenalty ||
+    tech !== 'clan' ||
+    starMap().findSystem(systemId, currentDate)?.isClan
+  )
+    return found;
+  return [
+    ...found,
+    options.noClanPartsFromInnerSphere
+      ? { name: 'No Clan Parts On This Planet', value: IMPOSSIBLE }
+      : {
+          name: 'Clan Part',
+          value: options.clanPartsFromInnerSpherePenalty ?? CLAN_PART_PENALTY,
+        },
+  ];
 }

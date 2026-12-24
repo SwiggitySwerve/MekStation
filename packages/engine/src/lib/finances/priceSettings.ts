@@ -46,16 +46,14 @@ export const ROOT_PRICE_OPTIONS = {
 } as const satisfies Record<string, Record<PriceTech, keyof ICampaignOptions>>;
 
 /**
- * A root's multiplier. A campaign from before units and parts had their own
- * numbers used one Clan number for both, and one for mixed units.
+ * What a campaign from before units and parts had their own numbers used: one
+ * Clan number for both, and one for mixed units.
  */
-function rootMultiplier(
+function legacyMultiplier(
   options: PriceOptions,
   tree: 'units' | 'equipment',
   tech: PriceTech,
 ): number {
-  const own = options[ROOT_PRICE_OPTIONS[tree][tech]];
-  if (own !== undefined) return own;
   if (tech === 'clan') return options.clanPriceMultiplier ?? 1;
   return tree === 'units' && tech === 'shared'
     ? (options.mixedTechPriceMultiplier ?? 1)
@@ -68,21 +66,35 @@ export interface ISettledValue<T> {
   readonly from: string;
 }
 
+/**
+ * The multiplier the campaign states for this cell in the settings of today.
+ * Undefined in an older save nobody has changed: where the game did not
+ * multiply a price before, it then still does not.
+ */
+export function statedMultiplier(
+  options: PriceOptions,
+  groupId: string,
+  tech: PriceTech,
+): ISettledValue<number> | undefined {
+  for (const { id, parent, tree } of priceGroupPath(groupId)) {
+    const value = parent
+      ? options.priceGroups?.[priceCellId(id, tech)]?.multiplier
+      : options[ROOT_PRICE_OPTIONS[tree][tech]];
+    if (value !== undefined) return { value, from: id };
+  }
+  return undefined;
+}
+
 /** What this cell's list price is multiplied by, and which group says so. */
 export function groupMultiplier(
   options: PriceOptions,
   groupId: string,
   tech: PriceTech,
 ): ISettledValue<number> {
-  const path = priceGroupPath(groupId);
-  for (const { id, parent } of path) {
-    const own = parent
-      ? options.priceGroups?.[priceCellId(id, tech)]?.multiplier
-      : undefined;
-    if (own !== undefined) return { value: own, from: id };
-  }
-  const root = path.at(-1) ?? priceGroup(ALL_UNITS)!;
-  return { value: rootMultiplier(options, root.tree, tech), from: root.id };
+  const stated = statedMultiplier(options, groupId, tech);
+  if (stated) return stated;
+  const root = priceGroupPath(groupId).at(-1) ?? priceGroup(ALL_UNITS)!;
+  return { value: legacyMultiplier(options, root.tree, tech), from: root.id };
 }
 
 /** Whether this cell may be bought at all, and which group says so. */

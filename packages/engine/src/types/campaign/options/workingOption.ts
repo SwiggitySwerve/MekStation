@@ -47,3 +47,9 @@ export interface IOptionPart {
     value: boolean,
   ) => ICampaignOptions;
 }
+
+/** A titled group of options, as the Options page shows them. */
+export interface IOptionSection {
+  readonly title: string;
+  readonly options: readonly IWorkingOption[];
+}

@@ -3,7 +3,7 @@ import type { ICampaignDayStores } from '../campaignDayStores';
 import { restockProcessor } from '../acquisition/autoLogistics';
 import { getDayPipeline, type IDayProcessor } from '../dayPipeline';
 import { createMaintenanceProcessor } from '../maintenance/maintenanceProcessor';
-import { acquisitionProcessor } from './acquisitionProcessor';
+import { createAcquisitionProcessor } from './acquisitionProcessor';
 import { createAgingProcessor } from './agingProcessor';
 import { createAutoAwardsProcessor } from './autoAwardsProcessor';
 import { contractEventsProcessor } from './contractEventsProcessor';
@@ -110,7 +110,7 @@ export function builtinProcessors(
     createTurnoverProcessor(stores),
     // Orders for stores are placed before the day's orders are looked for.
     restockProcessor,
-    acquisitionProcessor,
+    createAcquisitionProcessor(stores),
     // Per `add-campaign-refit-and-prestige` design D5/D9: the refit
     // processor runs in DayPhase.UNITS (alongside maintenance/repair work);
     // the morale processor runs in DayPhase.EVENTS, after the battle-effects

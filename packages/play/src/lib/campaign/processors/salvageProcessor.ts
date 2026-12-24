@@ -151,7 +151,9 @@ function processOutcome(
 
   let allocation: ISalvageAllocation;
   try {
-    allocation = computeSalvage(outcome, contract);
+    allocation = computeSalvage(outcome, contract, {
+      priceOptions: campaign.options,
+    });
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     logger.error(

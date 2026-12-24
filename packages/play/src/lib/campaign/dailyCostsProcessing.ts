@@ -22,13 +22,13 @@ import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry'
 import type { Transaction } from '@/types/campaign/Transaction';
 
 import { isRosterPilotSalaryEligible } from '@/lib/campaign/personnel/statusRules';
+import { maintenanceToday } from '@/lib/finances/FinanceService';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { getAllUnits } from '@/types/campaign/Force';
 import { Money } from '@/types/campaign/Money';
 
 import {
   type DailyCostBreakdown,
-  DEFAULT_DAILY_MAINTENANCE,
   DEFAULT_DAILY_SALARY,
 } from './dayReportTypes';
 
@@ -150,15 +150,9 @@ export function processDailyCosts(
 
   // Calculate maintenance costs
   let maintenance = Money.ZERO;
-  if (
-    !options.useRoleBasedSalaries &&
-    options.payForMaintenance &&
-    unitCount > 0
-  ) {
-    const dailyMaintenancePerUnit = new Money(
-      DEFAULT_DAILY_MAINTENANCE * options.maintenanceCostMultiplier,
-    );
-    maintenance = dailyMaintenancePerUnit.multiply(unitCount);
+  const today = maintenanceToday(campaign);
+  if (!options.useRoleBasedSalaries && today.charged && unitCount > 0) {
+    maintenance = new Money(today.unitCost).multiply(unitCount);
 
     newTransactions.push({
       id: `tx-maintenance-${campaign.currentDate.toISOString()}`,

@@ -12,6 +12,7 @@ import {
 import { Notice } from '@/components/ui';
 import { useDayAdvanceInFlight } from '@/lib/campaign/hooks/useDayAdvanceInFlight';
 import { unitTradeRefusal } from '@/lib/campaign/markets/offerLifecycle';
+import { SELL_UNITS_OFF } from '@/lib/campaign/markets/unitSale';
 import {
   CampaignPageFrameFromShell,
   getLoadedCampaign,
@@ -98,6 +99,9 @@ export default function UnitMarketPage(): React.ReactElement {
           sale={sale}
           busy={busy}
           blockedReason={blockedReason}
+          sellOffReason={
+            campaign.options.sellUnits === false ? SELL_UNITS_OFF : undefined
+          }
           onBuy={(offerId) =>
             void run(async () => {
               const result = await buyUnit(offerId);

@@ -83,7 +83,6 @@ export function createDefaultCampaignOptions(): ICampaignOptions {
     maintenanceInTransit: true,
     combatMaintenanceCostMultiplier: 0.25,
     transitMaintenanceCostMultiplier: 1,
-    increaseClanRepairCosts: false,
     unitMarketRarityModifier: 0,
     damagedEquipmentMultiplier: 0.33,
 

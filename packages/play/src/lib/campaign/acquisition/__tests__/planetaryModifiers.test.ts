@@ -51,6 +51,8 @@ describe('acquisitionModifiers', () => {
     options: {
       ...createDefaultCampaignOptions(),
       planetAffectsParts: true,
+      // Off, so the rows below show the penalty a Clan part takes.
+      noClanPartsFromInnerSphere: false,
       ...options,
     },
   });
@@ -99,5 +101,55 @@ describe('acquisitionModifiers', () => {
     expect(
       acquisitionModifiers({ ...at('terra'), options: older }, 'medium-laser'),
     ).toEqual([]);
+  });
+
+  it('finds no Clan part on a planet no Clan holds when told so', () => {
+    const closed = { noClanPartsFromInnerSphere: true };
+    const clan = 'clan-er-medium-laser';
+    expect(
+      total(acquisitionModifiers(at('terra', closed), clan)),
+    ).toBeGreaterThan(12);
+    expect(total(acquisitionModifiers(at('strana-mechty', closed), clan))).toBe(
+      1,
+    );
+    expect(
+      total(
+        acquisitionModifiers(
+          at('terra', { ...closed, clanPartsPenalty: false }),
+          clan,
+        ),
+      ),
+    ).toBe(2);
+  });
+
+  it('adds the set penalty for Clan parts there, 4 in an older save', () => {
+    const clan = 'clan-er-medium-laser';
+    const harder = (clanPartsFromInnerSpherePenalty?: number) =>
+      total(
+        acquisitionModifiers(
+          at('terra', { clanPartsFromInnerSpherePenalty }),
+          clan,
+        ),
+      );
+    expect(harder(7)).toBe(9);
+    expect(harder(undefined)).toBe(6);
+  });
+
+  it.each([
+    ['clan-er-medium-laser', [['Clan Technology', 3]]],
+    ['medium-laser', [['Inner Sphere Technology', 1]]],
+    // Made by both sides: the smaller penalty.
+    ['standard-armor-pt', [['Technology Limit', 1]]],
+  ])('names the penalty for ordering %s', (part, named) => {
+    const options = {
+      planetAffectsParts: false,
+      clanAcquisitionPenalty: 3,
+      innerSphereAcquisitionPenalty: 1,
+    };
+    expect(
+      acquisitionModifiers(at('terra', options), part).map(
+        ({ name, value }) => [name, value],
+      ),
+    ).toEqual(named);
   });
 });

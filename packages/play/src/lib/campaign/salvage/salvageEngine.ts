@@ -1,4 +1,5 @@
-﻿import type { IContract } from '@/types/campaign/Mission';
+﻿import type { ICampaignOptions } from '@/types/campaign/CampaignOptions';
+import type { IContract } from '@/types/campaign/Mission';
 import type {
   ISalvageAllocation,
   ISalvageCandidate,
@@ -14,7 +15,13 @@ import {
   isSalvageEligibleAfterExit,
   readDeltaExitReason,
 } from '@/lib/battle-session/outcome/deltaExitReason';
+import { partIdFor } from '@/lib/campaign/partIdentity';
 import { listPrice } from '@/lib/campaign/repair/supplyPrice';
+import {
+  partPriceMultiplier,
+  unitPriceMultiplier,
+  type IDesignTechnology,
+} from '@/lib/finances/equipmentPrice';
 import {
   CBILLS_PER_BATTLE_VALUE,
   DamageLevel,
@@ -38,7 +45,9 @@ export {
   splitByContract,
   splitForCash,
 } from './salvageEngine.allocation';
-export interface IUnitValueMetadata {
+export interface IUnitValueMetadata extends IDesignTechnology {
+  readonly unitType?: string;
+  readonly motionType?: string;
   readonly designation: string;
   readonly tonnage: number;
   readonly battleValue: number;
@@ -131,16 +140,45 @@ export function estimatePartRepairCost(
 ): number {
   return Math.max(0, Math.round(originalValue * (1 - recoveryPercentage)));
 }
+/**
+ * The campaign's part price setting for a salvaged part. A save from before the
+ * part price settings values salvage at the list price, as it did.
+ */
+function salvagePartMultiplier(
+  options: Partial<ICampaignOptions>,
+  name: string,
+  design: IDesignTechnology,
+): number {
+  return options.innerSpherePartPriceMultiplier === undefined
+    ? 1
+    : partPriceMultiplier(options, partIdFor(name), design);
+}
+
+/** The same for a unit whose design the lookup knows. */
+function salvageUnitMultiplier(
+  options: Partial<ICampaignOptions>,
+  meta: IUnitValueMetadata | null,
+): number {
+  return !meta || options.innerSphereUnitPriceMultiplier === undefined
+    ? 1
+    : unitPriceMultiplier(options, meta);
+}
+
 function buildPartCandidates(
   delta: IUnitCombatDelta,
   matchId: string,
   damageLevel: DamageLevel,
+  priceOptions: Partial<ICampaignOptions>,
+  design: IDesignTechnology,
 ): ISalvageCandidate[] {
   const candidates: ISalvageCandidate[] = [];
   for (const name of delta.destroyedComponents) {
     if (!isSalvageablePart(name)) continue;
-    // What the campaign pays for this part, before its price settings.
-    const originalValue = listPrice('component', name);
+    // The part's list price, times the campaign's price setting for it.
+    const originalValue = Math.round(
+      listPrice('component', name) *
+        salvagePartMultiplier(priceOptions, name, design),
+    );
     const partLevel =
       damageLevel === DamageLevel.Destroyed ? DamageLevel.Heavy : damageLevel;
     const recoveryPercentage = computeRecoveryPercentage(partLevel);
@@ -186,6 +224,8 @@ function deltaToFinalStatus(
 export function aggregateSalvageCandidates(
   outcome: ICombatOutcome,
   options?: {
+    /** The campaign's options, for its price settings. */
+    readonly priceOptions?: Partial<ICampaignOptions>;
     readonly lookup?: UnitMetadataLookup;
     readonly hostileTerritory?: boolean;
     readonly initialStructure?: ReadonlyMap<
@@ -209,7 +249,10 @@ export function aggregateSalvageCandidates(
     const meta = lookup(delta.unitId);
     const designation = meta?.designation ?? DEFAULT_DESIGNATION;
     const recoveryPercentage = computeRecoveryPercentage(damageLevel);
-    const originalValue = estimateUnitValue(meta);
+    const priceOptions = options?.priceOptions ?? {};
+    const originalValue = Math.round(
+      estimateUnitValue(meta) * salvageUnitMultiplier(priceOptions, meta),
+    );
     const recoveredValue = Math.round(originalValue * recoveryPercentage);
     const repairCost = estimateRepairCost(meta, damageLevel);
     const recovery = prepareSalvageUnitRecovery(
@@ -236,7 +279,13 @@ export function aggregateSalvageCandidates(
     });
     if (damageLevel === DamageLevel.Destroyed) {
       candidates.push(
-        ...buildPartCandidates(delta, outcome.matchId, damageLevel),
+        ...buildPartCandidates(
+          delta,
+          outcome.matchId,
+          damageLevel,
+          priceOptions,
+          meta ?? {},
+        ),
       );
     }
   }
@@ -256,6 +305,7 @@ export function computeSalvage(
   outcome: ICombatOutcome,
   contract: IContract | null,
   options?: {
+    readonly priceOptions?: Partial<ICampaignOptions>;
     readonly lookup?: UnitMetadataLookup;
     readonly hostileTerritory?: boolean;
     readonly initialStructure?: ReadonlyMap<
@@ -267,6 +317,7 @@ export function computeSalvage(
   const hostileTerritory =
     options?.hostileTerritory ?? contract?.hostileTerritory ?? false;
   const pool = aggregateSalvageCandidates(outcome, {
+    priceOptions: options?.priceOptions,
     lookup: options?.lookup,
     hostileTerritory,
     initialStructure: options?.initialStructure,

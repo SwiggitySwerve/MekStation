@@ -85,6 +85,8 @@ export function partSaleRefusal(
 ): string | undefined {
   const blocked = localMarketRefusal(campaign, dayAdvanceInFlight);
   if (blocked) return blocked;
+  if (campaign.options.sellParts === false)
+    return "Selling parts is off in this campaign's options.";
   if (!Number.isInteger(quantity) || quantity < 1)
     return 'Sell one part or more.';
   const part = storedParts(campaign).find((one) => one.partId === partId);

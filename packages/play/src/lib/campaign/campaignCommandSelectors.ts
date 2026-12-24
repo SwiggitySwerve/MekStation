@@ -26,12 +26,10 @@ import type { IPersonnelMarketOffer } from '@/types/campaign/markets/marketTypes
 import type { IContract } from '@/types/campaign/Mission';
 import type { Transaction } from '@/types/campaign/Transaction';
 
-import {
-  DEFAULT_DAILY_MAINTENANCE,
-  DEFAULT_DAILY_SALARY,
-} from '@/lib/campaign/dayReportTypes';
+import { DEFAULT_DAILY_SALARY } from '@/lib/campaign/dayReportTypes';
 import { normalizeMarketOffers } from '@/lib/campaign/markets/offerLifecycle';
 import { isRosterPilotSalaryEligible } from '@/lib/campaign/personnel/statusRules';
+import { maintenanceToday } from '@/lib/finances/FinanceService';
 import { isContractInert } from '@/types/campaign/ContractLifecycleRules';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { getAllUnits } from '@/types/campaign/Force';
@@ -181,11 +179,7 @@ export function selectDailyCostProjection(
       : 0;
   }
 
-  const maintenance = options.payForMaintenance
-    ? DEFAULT_DAILY_MAINTENANCE *
-      options.maintenanceCostMultiplier *
-      resolvedUnitCount
-    : 0;
+  const maintenance = maintenanceToday(campaign).unitCost * resolvedUnitCount;
 
   const loanRepayment = selectActiveLoanDailyRepayment(campaign);
 

@@ -19,11 +19,17 @@ import type { IFinances } from '@/types/campaign/IFinances';
 import type { IContract } from '@/types/campaign/Mission';
 import type { Transaction } from '@/types/campaign/Transaction';
 
+import { getMissionsByStatus } from '@/types/campaign/Campaign';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
-import { isTerminalMissionStatus } from '@/types/campaign/enums/MissionStatus';
+import { isContractInert } from '@/types/campaign/ContractLifecycleRules';
+import { AtBContractType } from '@/types/campaign/contracts/contractTypes';
+import {
+  isTerminalMissionStatus,
+  MissionStatus,
+} from '@/types/campaign/enums/MissionStatus';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { getAllUnits } from '@/types/campaign/Force';
-import { getTotalPayout } from '@/types/campaign/Mission';
+import { getTotalPayout, isContract } from '@/types/campaign/Mission';
 import { Money } from '@/types/campaign/Money';
 
 // =============================================================================
@@ -35,6 +41,75 @@ export const DEFAULT_DAILY_SALARY = 50;
 
 /** Default daily maintenance cost per unit in C-bills */
 export const DEFAULT_DAILY_MAINTENANCE = 100;
+
+// =============================================================================
+// maintenanceToday
+// =============================================================================
+
+/** How far a day without a combat contract moves the check cycle. */
+const QUIET_PACE = 0.25;
+
+export interface IMaintenanceDay {
+  /** Whether units are maintained today at all. */
+  readonly runs: boolean;
+  /** How much of a day the maintenance check cycle moves on. */
+  readonly pace: number;
+  /** Whether maintenance is charged today. */
+  readonly charged: boolean;
+  /** What one unit is charged today, in C-bills; 0 when it is not charged. */
+  readonly unitCost: number;
+}
+
+/**
+ * The one rule for maintenance on `date`, asked by every charge, forecast and
+ * check. MekHQ e7adc2c6f unit/Maintenance.java:301-322 (only Garrison Duty and
+ * Retainer are quiet; quiet and idle days move the cycle a quarter), 374-383
+ * (which switches apply) and 421-432 (the multipliers, both on the whole cost).
+ *
+ * Our charge is a flat daily one where MekHQ charges per finished cycle. Our
+ * daily rate is the quiet one, so a combat day, which moves the cycle four times
+ * as far, costs four times the combat number: at MekHQ's 0.25 the same as a
+ * quiet day. A campaign saved without the number pays the same every day, as
+ * before. MekHQ spares large craft the transit number; our flat charge does not
+ * know a unit's type.
+ */
+export function maintenanceToday(
+  campaign: ICampaign,
+  date: Date = campaign.currentDate,
+): IMaintenanceDay {
+  const { options, arrivesOn } = campaign;
+  const contracts = getMissionsByStatus(campaign, MissionStatus.ACTIVE)
+    .filter(isContract)
+    .filter(
+      (one) =>
+        !isContractInert(one) && (!one.endDate || new Date(one.endDate) > date),
+    );
+  const combat = contracts.some(
+    ({ atbContractType: type }) =>
+      type !== AtBContractType.GARRISON_DUTY &&
+      type !== AtBContractType.RETAINER,
+  );
+  const inTransit = arrivesOn !== undefined && date < new Date(arrivesOn);
+  const onOrOff = contracts.length
+    ? options.maintenanceOnContract
+    : options.maintenanceOffContract;
+  const runs =
+    (onOrOff ?? true) && (!inTransit || (options.maintenanceInTransit ?? true));
+  const pace = combat ? 1 : QUIET_PACE;
+  const charged = runs && options.payForMaintenance;
+  const combatNumber = options.combatMaintenanceCostMultiplier;
+  const situation =
+    (combat && combatNumber !== undefined ? combatNumber / QUIET_PACE : 1) *
+    (inTransit ? (options.transitMaintenanceCostMultiplier ?? 1) : 1);
+  const unitCost = charged
+    ? new Money(
+        DEFAULT_DAILY_MAINTENANCE *
+          options.maintenanceCostMultiplier *
+          situation,
+      ).amount
+    : 0;
+  return { runs, pace, charged, unitCost };
+}
 
 // =============================================================================
 // recordTransaction
@@ -140,7 +215,7 @@ export interface DailyCosts {
  * Computes:
  * - Salary: DEFAULT_DAILY_SALARY * salaryMultiplier per eligible person
  *   (excludes KIA; Active/Wounded/Critical/MIA all incur daily salary)
- * - Maintenance: DEFAULT_DAILY_MAINTENANCE * maintenanceCostMultiplier per unit
+ * - Maintenance: what maintenanceToday charges per unit
  *
  * Respects campaign options:
  * - payForSalaries: if false, salary is zero
@@ -190,11 +265,9 @@ export function calculateDailyCosts(
 
   // Calculate maintenance costs
   let maintenance = Money.ZERO;
-  if (options.payForMaintenance && unitCount > 0) {
-    const dailyMaintenancePerUnit = new Money(
-      DEFAULT_DAILY_MAINTENANCE * options.maintenanceCostMultiplier,
-    );
-    maintenance = dailyMaintenancePerUnit.multiply(unitCount);
+  const today = maintenanceToday(campaign);
+  if (today.charged && unitCount > 0) {
+    maintenance = new Money(today.unitCost).multiply(unitCount);
   }
 
   const total = salaries.add(maintenance);

@@ -107,7 +107,6 @@ export interface ICampaignOptions {
   readonly maintenanceInTransit?: boolean;
   readonly combatMaintenanceCostMultiplier?: number;
   readonly transitMaintenanceCostMultiplier?: number;
-  readonly increaseClanRepairCosts?: boolean;
   readonly unitMarketRarityModifier?: number;
   readonly damagedEquipmentMultiplier: number;
 
