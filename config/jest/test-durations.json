@@ -131,6 +131,7 @@
   "scripts/miniatures/__tests__/galleryChin.test.ts": 900,
   "scripts/miniatures/__tests__/galleryClaw.test.ts": 1790,
   "scripts/miniatures/__tests__/galleryClintCenterCap.test.ts": 1180,
+  "scripts/miniatures/__tests__/galleryClintGuns.test.ts": 9000,
   "scripts/miniatures/__tests__/galleryClosedDoors.test.ts": 1010,
   "scripts/miniatures/__tests__/galleryCluster.test.ts": 2360,
   "scripts/miniatures/__tests__/galleryComposite.test.ts": 2020,

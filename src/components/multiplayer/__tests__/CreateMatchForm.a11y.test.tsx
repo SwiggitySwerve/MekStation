@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { axe } from 'jest-axe';
+
+import { axe } from '@/__tests__/helpers/axe';
 
 import { CreateMatchForm } from '../CreateMatchForm';
 

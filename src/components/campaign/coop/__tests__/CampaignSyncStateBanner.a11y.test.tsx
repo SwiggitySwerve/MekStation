@@ -1,5 +1,4 @@
 import { render, screen } from '@testing-library/react';
-import { axe } from 'jest-axe';
 /**
  * Accessibility of every campaign lifecycle state (umbrella 19.3/19.4).
  *
@@ -19,6 +18,7 @@ import type { ICampaignLifecyclePosture } from '@/lib/campaign/lifecycle/campaig
 import type { CampaignSyncUxState } from '@/lib/campaign/replica/campaignSyncUxState';
 import type { LifecycleState } from '@/lib/lifecycle/lifecycleState';
 
+import { axe } from '@/__tests__/helpers/axe';
 import { CampaignSyncStateBanner } from '@/components/campaign/coop/CampaignSyncStateBanner';
 import { HostGmReviewSurface } from '@/components/campaign/coop/HostGmReviewSurface';
 import {

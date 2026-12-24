@@ -101,9 +101,7 @@ npm run dev            # Start at http://localhost:3600
 ### Desktop Build
 
 ```bash
-npm run electron:dist:win   # Windows
-npm run electron:dist:mac   # macOS
-npm run electron:dist:linux # Linux
+npm run electron:dist  # Builds the installer for the system you run it on
 ```
 
 ### Development

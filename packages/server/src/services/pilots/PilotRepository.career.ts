@@ -1,11 +1,10 @@
-import { v4 as uuidv4 } from 'uuid';
-
 import type { IKillRecord, IMissionRecord, IPilot } from '@/types/pilot';
 
 import {
   PilotErrorCode,
   type IPilotOperationResult,
 } from '@/services/pilots/PilotRepository.types';
+import { generateUUID } from '@/utils/uuid';
 
 import { getSQLiteService } from '../persistence/SQLiteService';
 
@@ -32,7 +31,7 @@ export function recordKill(
       VALUES (?, ?, ?, ?, ?, ?, ?)
     `,
     ).run(
-      uuidv4(),
+      generateUUID(),
       pilotId,
       kill.targetId,
       kill.targetName,
@@ -81,7 +80,7 @@ export function recordMission(
       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
     `,
     ).run(
-      uuidv4(),
+      generateUUID(),
       pilotId,
       mission.gameId,
       mission.missionName,

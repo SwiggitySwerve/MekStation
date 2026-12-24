@@ -14,7 +14,7 @@ const moduleUrl = new URL('../next/run-dev.mjs', import.meta.url);
 if (input.busy) {
   const child = childProcess.spawn(
     process.execPath,
-    [fileURLToPath(moduleUrl), ...(input.next ? ['--next'] : [])],
+    [fileURLToPath(moduleUrl)],
     {
       env: {
         PORT: String(port),
@@ -60,11 +60,7 @@ if (input.busy) {
   };
   syncBuiltinESMExports();
   process.env.PORT = String(port);
-  process.argv = [
-    process.execPath,
-    fileURLToPath(moduleUrl),
-    ...(input.next ? ['--next'] : []),
-  ];
+  process.argv = [process.execPath, fileURLToPath(moduleUrl)];
   await import(moduleUrl.href);
   const code = process.exitCode ?? 0;
   process.exitCode = 0;

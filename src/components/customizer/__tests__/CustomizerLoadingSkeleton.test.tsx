@@ -347,7 +347,6 @@ jest.mock('@/stores/unitStoreRegistry', () => {
   };
 });
 
-jest.mock('jspdf', () => ({ jsPDF: jest.fn() }));
 jest.mock('../UnitEditorWithRouting', () => ({
   UnitEditorWithRouting: () => <div>Ready mech editor</div>,
 }));
