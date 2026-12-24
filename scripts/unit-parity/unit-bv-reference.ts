@@ -1,6 +1,9 @@
 /** Reference evidence is independent of converted-input receipts and BV parity. */
 import { z } from 'zod';
 
+import type { JsonValue } from '../unit-conversion/json';
+
+import { compareText, Float, jsonEntries } from '../unit-conversion/json';
 import { sourceKey } from './unit-bv-parity';
 
 export const ReferenceTrustMode = z
@@ -35,10 +38,80 @@ const Configuration = z.object({
   network: Settings,
   bvOverrides: Settings,
 });
+
+/** Text of one settings block; neither key order nor a `Float` wrapper changes it. */
+function blockKey(block: JsonValue): string {
+  return JSON.stringify(
+    [...(jsonEntries(block) ?? [])]
+      .sort(([left], [right]) => compareText(left, right))
+      .map(([key, value]) => [
+        key,
+        value instanceof Float ? value.value : value,
+      ]),
+  );
+}
+
+/**
+ * The stored form of the per-source settings: `settings` holds each distinct
+ * block once, in first-use order over the sorted paths, and `units` maps each
+ * path to its index in that list.
+ */
+export function compactVerifierSettings(
+  perPath: ReadonlyMap<string, JsonValue>,
+): { settings: JsonValue[]; units: Map<string, number> } {
+  const settings: JsonValue[] = [];
+  const units = new Map<string, number>();
+  const indexes = new Map<string, number>();
+  for (const [path, block] of [...perPath].sort(([left], [right]) =>
+    compareText(left, right),
+  )) {
+    const key = blockKey(block);
+    let index = indexes.get(key);
+    if (index === undefined) {
+      index = settings.push(block) - 1;
+      indexes.set(key, index);
+    }
+    units.set(path, index);
+  }
+  return { settings, units };
+}
+
+/** Gives each path its settings block again. The caller validates the indexes. */
+export function expandVerifierSettings<T>(
+  settings: readonly T[],
+  units: Readonly<Record<string, number>>,
+): Record<string, T | undefined> {
+  return Object.fromEntries(
+    Object.entries(units).map(([path, index]) => [path, settings[index]]),
+  );
+}
+
+/** Refuses unknown keys, an index outside the list and unused or repeated blocks. */
 const Policy = Configuration.extend({
   battleValueMode: z.string().min(1),
-  verifierSettings: z.record(sourceKey.path, Settings),
-});
+  settings: z.array(Settings),
+  units: z.record(sourceKey.path, z.number().int().nonnegative()),
+})
+  .strict()
+  .superRefine(({ settings, units }, context) => {
+    const reject = (path: (string | number)[], message: string): void =>
+      context.addIssue({ code: 'custom', path, message });
+    const used = new Set<number>();
+    for (const [path, index] of Object.entries(units)) {
+      if (index >= settings.length)
+        reject(['units', path], 'No settings block has this index');
+      used.add(index);
+    }
+    const seen = new Set<string>();
+    for (const [index, block] of settings.entries()) {
+      const key = blockKey(block);
+      if (!used.has(index))
+        reject(['settings', index], 'Settings block is used by no source');
+      if (seen.has(key))
+        reject(['settings', index], 'Settings block is repeated');
+      seen.add(key);
+    }
+  });
 const Receipt = Configuration.extend({ referenceSha256: sourceKey.sha256 });
 const ReferenceSettings = z.object({
   ...sourceKey,
@@ -121,6 +194,10 @@ export function buildReferenceTrustReport(
   for (const field of ['runtime', 'crew', 'network', 'bvOverrides'] as const)
     compareFields(field, policy.data[field], receipt.data[field]);
 
+  const expectedSettings = expandVerifierSettings(
+    policy.data.settings,
+    policy.data.units,
+  );
   const paths = new Set<string>();
   for (const [index, raw] of references.entries()) {
     const parsed = ReferenceSettings.safeParse(raw);
@@ -143,7 +220,7 @@ export function buildReferenceTrustReport(
       policy.data.battleValueMode,
       row.battleValue.mode,
     );
-    const settings = policy.data.verifierSettings[row.path];
+    const settings = expectedSettings[row.path];
     if (settings === undefined)
       mismatches.push({
         field: `${label}.construction.settings`,
@@ -158,7 +235,7 @@ export function buildReferenceTrustReport(
         row.construction.settings,
       );
   }
-  for (const path of Object.keys(policy.data.verifierSettings).sort())
+  for (const path of Object.keys(expectedSettings).sort())
     if (!paths.has(path))
       mismatches.push({
         field: `reference[${path}]`,

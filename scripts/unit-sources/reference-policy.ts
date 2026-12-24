@@ -2,7 +2,7 @@
  * Generates the expectations for every pinned source without reading an oracle
  * or comparator.
  *
- * The generated proposal needs Root approval; generating does not approve it.
+ * The generated proposal needs separate approval; generating does not approve it.
  */
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -16,6 +16,7 @@ import { writeJson } from '../unit-conversion/json';
 import { strip } from '../unit-conversion/python-values';
 import { decodeUtf8, sourceExtension } from '../unit-conversion/source';
 import { strictFolders } from '../unit-conversion/strict-export';
+import { compactVerifierSettings } from '../unit-parity/unit-bv-reference';
 import {
   completeProfile,
   optionProfiles,
@@ -160,7 +161,7 @@ function generate(runtimeRoot: string, configReceipt: string) {
     'VehicleAeroReferenceExporter.java',
   );
   const exporterBytes = readFileSync(exporterPath);
-  const settings = invocationSettings(
+  const invocation = invocationSettings(
     readText(path.join(runtimeRoot, 'README.md')),
     decodeUtf8(exporterBytes, true),
   );
@@ -218,7 +219,6 @@ function generate(runtimeRoot: string, configReceipt: string) {
   };
 
   const verifierSettings = new Map<string, JsonValue>();
-  const units = new Map<string, JsonValue>();
   const unspecified: Record<string, string>[] = [];
   for (const [file, content] of data.sortedUnits()) {
     if (path.posix.extname(file) !== SOURCE_EXTENSIONS.get(file.split('/')[0]))
@@ -249,23 +249,21 @@ function generate(runtimeRoot: string, configReceipt: string) {
           reason: 'No independently recognized source rule',
         });
     verifierSettings.set(file, expected);
-    units.set(file, {
-      sha256: origin.sha256,
-      blob: origin.blob,
-      profile,
-      technologySource: file.endsWith('.mtf')
-        ? 'loaders/MtfFile.java:setTechLevel'
-        : 'loaders/BLKFile.java:setTechLevel',
-    });
   }
 
-  const policy = { version: 1, runtime, ...settings, verifierSettings };
+  const policy = {
+    version: 1,
+    runtime,
+    ...invocation,
+    ...compactVerifierSettings(verifierSettings),
+  };
   const generatorInputs = [
     ...[
       'reference-policy.ts',
       'reference-policy-sources.ts',
       'reference-policy-units.ts',
     ].map((name) => path.join(__dirname, name)),
+    path.join(REPO, 'scripts/unit-parity/unit-bv-reference.ts'),
     exporterPath,
     SOURCE_PINS,
   ];
@@ -275,9 +273,8 @@ function generate(runtimeRoot: string, configReceipt: string) {
     status: 'proposal-not-approved',
     goalPins: pins,
     nonConsumedGoalContext: ['mekhq'],
-    sourceCount: units.size,
+    sourceCount: verifierSettings.size,
     unspecified,
-    units,
     settingCitations: new Map<string, JsonValue>([
       ...citations,
       ['gameYear', 'verifier/TestEntity.java:private gameYear initializer'],
