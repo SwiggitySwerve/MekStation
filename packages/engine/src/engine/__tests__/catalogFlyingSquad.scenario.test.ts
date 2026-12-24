@@ -20,6 +20,7 @@ import {
 } from '@/types/gameplay';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSession';
 import { obstaclesFor } from '@/utils/gameplay/gameSessionSlideUnits';
+import { altitudeOrderPatch } from '@/utils/gameplay/movement/altitudeOrder';
 
 import { adapted, catalogBattle, type ICatalogBattle } from './catalogBattle';
 
@@ -209,6 +210,39 @@ describe('a flying squad that lands', () => {
       movementMode: 'vtol',
     });
     expect(walk(battle, 5)).toBeUndefined();
+  });
+});
+
+describe('landing where others stand', () => {
+  /** The landing order over `count` friendly landed squads in the hex. */
+  const landingOver = (count: number, source = SYLPH) => {
+    const battle = moving({}, source);
+    const session = battle.session.getSession();
+    const { attacker } = session.currentState.units;
+    const others = Array.from({ length: count }, (_, index) => ({
+      ...unitOf(landed()),
+      id: `friend-${index}`,
+      position: attacker.position,
+    }));
+    const units = Object.fromEntries(
+      [...Object.values(session.currentState.units), ...others].map((unit) => [
+        unit.id,
+        unit,
+      ]),
+    );
+    return altitudeOrderPatch(
+      { ...session, currentState: { ...session.currentState, units } },
+      battle.session.getGrid(),
+      capabilityOf(battle),
+      'attacker',
+      'down',
+    );
+  };
+
+  // Compute.java:567-761: two units of a side to a hex, at one level.
+  it('is refused where the hex is full', () => {
+    expect(landingOver(1)).toMatchObject({ vehicleAltitude: 0 });
+    expect(landingOver(2)).toBeUndefined();
   });
 });
 

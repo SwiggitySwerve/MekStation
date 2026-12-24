@@ -30,6 +30,7 @@ function altitudeSubject(ctx: ITacticalCommandContext): IAltitudeSubject {
     lamAirMekAltitude: ctx.activeUnitLamAirMekAltitude,
     infantryAltitude: ctx.activeUnitInfantryAltitude,
     altitudeMpSpent: ctx.activeUnitAltitudeMpSpent,
+    landingHexFull: ctx.activeUnitLandingHexFull,
     capability: ctx.movementCapability,
     terrain: ctx.activeUnitTerrain,
     elevation: ctx.activeUnitElevation,

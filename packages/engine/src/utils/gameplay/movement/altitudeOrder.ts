@@ -18,6 +18,7 @@ import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
 import { swarmHostId } from '@/utils/gameplay/battlearmor/swarm';
 import { coordToKey } from '@/utils/gameplay/hexMath';
+import { recordedAltitude } from '@/utils/gameplay/physicalAttacks/unitState';
 import { terrainFeaturesFromString } from '@/utils/gameplay/terrainEncoding';
 import { lowestAltitude } from '@/utils/gameplay/vehicleAltitude';
 
@@ -27,6 +28,7 @@ import {
 } from './airMekLandingControl';
 import { pendingAltitudeControlMovementCost } from './altitudeControlAccounting';
 import { movementDeclarationLockInvalidState } from './declarationEligibility';
+import { gridForForcedMovement } from './occupancy';
 import { squadAltitude } from './squadFlight';
 
 export type AltitudeDirection = 'up' | 'down';
@@ -45,6 +47,8 @@ export interface IAltitudeSubject extends ILandingDamage {
   readonly infantryAltitude?: number;
   /** MP its altitude orders have cost this turn. */
   readonly altitudeMpSpent?: number;
+  /** Too many units stand on the ground of the hex it is above. */
+  readonly landingHexFull?: boolean;
   readonly capability?: IMovementCapability | null;
   readonly terrain?: string;
   readonly elevation?: number;
@@ -167,6 +171,9 @@ export function altitudeOrder(
     }
   }
   const next = altitude + (direction === 'up' ? 1 : -1);
+  if (next === 0 && subject.landingHexFull) {
+    return { reason: 'Other units leave no room to land in this hex.' };
+  }
   return {
     patch: {
       source: 'altitude_control_action',
@@ -194,8 +201,38 @@ export function infantryAltitudeControl(
     : undefined;
 }
 
+/**
+ * Whether a unit one level up would land in a hex that others fill
+ * (Compute.java:567-761). The order takes effect at once and the unit may give
+ * no other, so it must be able to stay.
+ */
+export function landingHexFull(
+  unit: IUnitGameState,
+  units: Readonly<Record<string, IUnitGameState>>,
+  grid: IHexGrid,
+): boolean {
+  const combat = unit.combatState;
+  const altitude = recordedAltitude(unit) ?? 1;
+  if (altitude !== 1 || combat?.kind === 'aero') return false;
+  const landed = {
+    ...unit,
+    lamAirMekAltitude: unit.lamAirMekAltitude === undefined ? undefined : 0,
+    combatState: combat && {
+      ...combat,
+      state: { ...combat.state, altitude: 0 },
+    },
+  } as IUnitGameState;
+  return (
+    gridForForcedMovement(grid, {
+      ...units,
+      [unit.id]: landed,
+    }).stackingViolator(unit.id, unit.position, new Set()) !== undefined
+  );
+}
+
 function altitudeSubject(
   unit: IUnitGameState,
+  units: Readonly<Record<string, IUnitGameState>>,
   capability: IMovementCapability | null | undefined,
   grid: IHexGrid,
   optionalRules: readonly string[] | undefined,
@@ -215,6 +252,7 @@ function altitudeSubject(
     lamAirMekAltitude: unit.lamAirMekAltitude,
     infantryAltitude: infantryAltitudeControl(unit, capability),
     altitudeMpSpent: pendingAltitudeControlMovementCost(unit).mpCost,
+    landingHexFull: landingHexFull(unit, units, grid),
     capability,
     terrain: hex?.terrain,
     elevation: hex?.elevation,
@@ -243,7 +281,13 @@ export function altitudeOrderPatch(
     return undefined;
   }
   const order = altitudeOrder(
-    altitudeSubject(unit, capability, grid, session.config.optionalRules),
+    altitudeSubject(
+      unit,
+      session.currentState.units,
+      capability,
+      grid,
+      session.config.optionalRules,
+    ),
     direction,
   );
   return 'patch' in order ? order.patch : undefined;

@@ -263,6 +263,8 @@ export interface ITacticalCommandContext {
   readonly activeUnitInfantryAltitude?: number;
   /** MP its altitude orders have cost this turn. */
   readonly activeUnitAltitudeMpSpent?: number;
+  /** Too many units stand on the ground of the hex it is above. */
+  readonly activeUnitLandingHexFull?: boolean;
   /** True when the active ProtoMek combat state is a represented Glider chassis. */
   readonly activeUnitProtoGlider?: boolean;
   /** Represented ProtoMek Glider altitude, where 0 means grounded. */

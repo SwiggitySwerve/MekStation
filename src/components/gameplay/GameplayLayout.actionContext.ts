@@ -11,7 +11,10 @@ import type {
 import type { IPhysicalAttackOption } from '@/utils/gameplay/physicalAttacks/types';
 
 import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
-import { infantryAltitudeControl } from '@/utils/gameplay/movement/altitudeOrder';
+import {
+  infantryAltitudeControl,
+  landingHexFull,
+} from '@/utils/gameplay/movement/altitudeOrder';
 import {
   hasWorkingMASC,
   hasWorkingSupercharger,
@@ -114,6 +117,10 @@ export function buildTacticalActionContext({
       ? infantryAltitudeControl(selectedUnit, selectedMovementCapability)
       : undefined,
     activeUnitAltitudeMpSpent: selectedUnit?.pendingAltitudeControlMpCost,
+    activeUnitLandingHexFull:
+      !!selectedUnit &&
+      !!grid &&
+      landingHexFull(selectedUnit, session.currentState.units, grid),
     activeUnitProtoGlider: getProtoGliderState(selectedUnit),
     activeUnitProtoAltitude: getProtoAltitude(selectedUnit),
     activeUnitLamAirMekAltitude: selectedUnit?.lamAirMekAltitude,
