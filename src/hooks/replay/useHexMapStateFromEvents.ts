@@ -40,6 +40,7 @@ import {
   MovementType,
   TokenUnitType,
 } from '@/types/gameplay';
+import { readBattleOpening } from '@/utils/gameplay/battleOpening';
 import { readBattleDeployment } from '@/utils/gameplay/deployPlacement';
 import { deriveState } from '@/utils/gameplay/gameState';
 import { coordToKey } from '@/utils/gameplay/hexMath';
@@ -476,12 +477,30 @@ export function deriveHexMapStateFromEvents(
   };
 }
 
+/**
+ * The log with its opening already verified. readBattleOpening knows the copy
+ * it returns, so a projection of this log does not verify the opening again.
+ */
+function withVerifiedOpening(
+  events: readonly IGameEvent[],
+): readonly IGameEvent[] {
+  return events.map((event) =>
+    event.type === GameEventType.GameCreated
+      ? {
+          ...event,
+          payload: readBattleOpening(event.payload as IGameCreatedPayload),
+        }
+      : event,
+  );
+}
+
 export function useHexMapStateFromEvents(
   events: readonly IGameEvent[],
   currentSequence: number,
 ): ReplayHexMapState {
+  const verified = useMemo(() => withVerifiedOpening(events), [events]);
   return useMemo(
-    () => deriveHexMapStateFromEvents(events, currentSequence),
-    [events, currentSequence],
+    () => deriveHexMapStateFromEvents(verified, currentSequence),
+    [verified, currentSequence],
   );
 }

@@ -13,7 +13,7 @@ import {
   advanceReplayIndex,
   clearReplayInterval,
   createMarkers,
-  deriveReplayState,
+  createReplayStateReader,
   findIndexAtSequence,
   findTurnStartIndex,
   getEventAtIndex,
@@ -63,7 +63,7 @@ export interface ISharedReplayState {
   readonly speed: PlaybackSpeed;
   /** Current sequence number being shown */
   readonly currentSequence: number;
-  /** Current derived game state */
+  /** Current derived game state, folded only when a screen reads it */
   readonly currentState: IGameState;
   /** Current event (at currentIndex) */
   readonly currentEvent: IGameEvent | null;
@@ -228,11 +228,10 @@ export function useSharedReplayPlayer(
   // Current turn
   const currentTurn = currentEvent?.turn ?? 0;
 
-  // Current state (derived from events up to current index)
-  const currentState = useMemo(
-    (): IGameState =>
-      deriveReplayState(gameId, events, currentIndex, verifiedOpeningState),
-    [events, currentIndex, gameId, verifiedOpeningState],
+  // The states of this log, folded as they are read
+  const stateAt = useMemo(
+    () => createReplayStateReader(gameId, events, verifiedOpeningState),
+    [events, gameId, verifiedOpeningState],
   );
 
   // Progress (0-1)
@@ -369,7 +368,9 @@ export function useSharedReplayPlayer(
     playbackState,
     speed,
     currentSequence,
-    currentState,
+    get currentState() {
+      return stateAt(currentIndex);
+    },
     currentEvent,
     currentIndex,
     totalEvents: events.length,
