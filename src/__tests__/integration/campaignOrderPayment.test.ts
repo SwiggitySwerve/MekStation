@@ -142,13 +142,14 @@ describe('ordered parts', () => {
     expect(live().shoppingList?.items ?? []).toEqual([]);
   });
 
+  // A new campaign pays half of the price back on a cancelled order.
   it('give the money back once when cancelled before they arrive', () => {
     seed();
     const { requestId } = order('Medium Laser', 2);
     expect(funds()).toBe(START - 80_000);
     expect(removeAcquisitionRequest(requestId!).applied).toBe(true);
     expect(removeAcquisitionRequest(requestId!).applied).toBe(false);
-    expect(funds()).toBe(START);
+    expect(funds()).toBe(START - 40_000);
   });
 
   it('give nothing back once delivered, or when an older save ordered them free', () => {
@@ -193,6 +194,6 @@ describe('ordered parts', () => {
       });
     const before = funds();
     expect(removeAcquisitionRequest(requestId!).applied).toBe(true);
-    expect(funds()).toBe(before + 10_000);
+    expect(funds()).toBe(before + 5_000);
   });
 });

@@ -116,7 +116,7 @@ describe('whyUnitStaysHome', () => {
       undefined,
     ],
     [
-      'a vehicle, which has no such rule here',
+      'a vehicle that lost only its turret',
       {
         ...whole,
         currentStructurePerLocation: { Front: 3, Turret: 0 },

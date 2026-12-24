@@ -104,6 +104,8 @@ export const customCombatSnapshotSchema = mech
     // -1 every saved custom mech carries into each recorded GameCreated payload and change recorded bytes (D-8).
     baseChassisHeatSinks: true,
     clanName: true,
+    // Only the unit's price reads this; keep recorded snapshots unchanged.
+    fullHeadEjection: true,
   })
   .extend({
     unitType: z.literal('BattleMech'),
@@ -182,6 +184,7 @@ const nativeSnapshot = native
     clanName: true,
     // BattleMech-only RISC kit (Mek.java:6619-6625): never part of recorded vehicle or aerospace snapshots.
     riscHeatSinkOverrideKit: true,
+    fullHeadEjection: true,
     configuration: true,
     gyro: true,
     criticalSlots: true,

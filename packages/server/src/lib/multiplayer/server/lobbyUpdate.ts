@@ -5,6 +5,7 @@ import type { ILobbyUpdated } from '@/types/multiplayer/Protocol';
 import { changedRuleLabels } from '@/constants/scenario/battleSetupRules';
 import { unitsOfSeats } from '@/lib/multiplayer/server/sideAssignments';
 import { nowIso } from '@/types/multiplayer/Protocol';
+import { minefieldSummary } from '@/utils/gameplay/minefields/minefieldSetting';
 import { battleGoal } from '@/utils/gameplay/objectives/crippleVictory';
 
 import { disconnectedSlots } from './lobby/lobbyPresence';
@@ -21,7 +22,10 @@ function matchSetup(
   return {
     mapRadius: config.mapRadius,
     goal: battleGoal(currentState, config.turnLimit).label,
-    rules: [...changedRuleLabels(config.optionalRules)],
+    rules: [
+      ...changedRuleLabels(config.optionalRules),
+      minefieldSummary(config.minefields),
+    ].filter((label) => label !== undefined),
     units: config.fogOfWar
       ? {}
       : Object.fromEntries(

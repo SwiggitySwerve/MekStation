@@ -3,6 +3,7 @@
  * campaign is saved. Uses the refit action, the day step, the campaign's own
  * database and the battle builder.
  */
+import type { IRefitOrder } from '@/types/campaign/Refit';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 import type { IAppliedCombatOutcome } from '@/types/combat/CombatOutcome';
 import type { IForce } from '@/types/force';
@@ -15,7 +16,10 @@ import { refitProcessor } from '@/lib/campaign/processors/refitProcessor';
 import { DEFAULT_UNIT_CONFIGURATION } from '@/lib/campaign/refit/unitConfiguration';
 import { partsNeeded } from '@/lib/campaign/repair/partsNeeded';
 import { isActiveRepairTicket } from '@/lib/campaign/repair/repairTicketLifecycle';
-import { saveCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';
+import {
+  readCampaign,
+  saveCampaign,
+} from '@/services/campaignPersistence/CampaignPersistenceService';
 import { readAssignedDesign } from '@/services/campaignPersistence/readAssignedDesign';
 import {
   getSQLiteService,
@@ -35,6 +39,7 @@ import { addAcquisitionRequest } from '@/stores/campaign/campaignCommandActions'
 import {
   cancelCampaignRefitOrder,
   commitRefitOrder,
+  quoteRefit,
 } from '@/stores/campaign/campaignRefitActions';
 import { ensureCampaignUnitMaxStates } from '@/stores/campaign/campaignUnitMaxStates';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
@@ -45,6 +50,7 @@ import {
 } from '@/stores/campaign/useCampaignStore';
 import { AvailabilityRating } from '@/types/campaign/acquisition/acquisitionTypes';
 import { Money } from '@/types/campaign/Money';
+import { RefitClass } from '@/types/campaign/Refit';
 import { createInitialCombatState } from '@/types/campaign/UnitCombatState';
 import {
   COMBAT_OUTCOME_VERSION,
@@ -252,7 +258,7 @@ it('refuses a refit the campaign cannot pay for before saving its design', async
 });
 
 it.each([
-  ['returns the price of a refit cancelled before work starts', 0],
+  ['returns half the price of a refit cancelled before work starts', 0],
   ['keeps the price once work has started', 1],
 ])('%s', async (_name, days) => {
   const { order } = await orderRefit();
@@ -263,7 +269,7 @@ it.each([
     applied: true,
   });
   expect(live().finances.balance.amount - before).toBe(
-    days === 0 ? order!.estimatedCost : 0,
+    days === 0 ? order!.estimatedCost / 2 : 0,
   );
 });
 
@@ -523,4 +529,154 @@ it.each([
   );
   expect(live().refitOrders ?? []).toEqual([]);
   expect(live().finances.balance.amount).toBe(FUNDS);
+});
+
+/** The refit's design: a pulse laser where the left arm had a medium laser. */
+function savePulseLaserDesign() {
+  return saveRefitDesign({
+    equipment: atlas.equipment.map((item) =>
+      item.location === 'LEFT_ARM'
+        ? { ...item, id: 'medium-pulse-laser' }
+        : item,
+    ),
+    criticalSlots: {
+      ...atlas.criticalSlots,
+      LEFT_ARM: atlas.criticalSlots.LEFT_ARM.map((slot) =>
+        slot === 'Medium Laser' ? 'Medium Pulse Laser' : slot,
+      ),
+    },
+  });
+}
+
+/** The weapons the unit brings to a battle launched now, by location. */
+async function weaponsInBattle(): Promise<string> {
+  const [unit] = roster().units;
+  const { playerAdapted } = await buildPreparedBattleData({
+    playerForce: {
+      assignments: [
+        { unitId: unit.unitRef, pilotId: null, rosterUnitId: unit.unitId },
+      ],
+    } as unknown as IForce,
+    opponentForce: undefined,
+    pilots: [],
+    campaignRoster: roster().units,
+    readCampaignDesign: async (bound) => readAssignedDesign(live().id, bound),
+  });
+  return JSON.stringify(playerAdapted[0].weapons);
+}
+
+it('fights with the new weapon, and only the kept one is still damaged', async () => {
+  jest
+    .spyOn(getCanonicalUnitService(), 'getById')
+    .mockResolvedValue(atlas as never);
+  save(0);
+  expect(await weaponsInBattle()).not.toContain('medium-pulse-laser');
+
+  const quote = quoteRefit(current, current, true)!;
+  const { order, reason } = await commitRefitOrder({
+    unitId: UNIT,
+    currentConfiguration: current,
+    targetConfiguration: current,
+    loadoutChanged: true,
+    saveDesign: async () => savePulseLaserDesign(),
+  });
+  expect(reason).toBeUndefined();
+  expect(order).toMatchObject({
+    status: 'in-progress',
+    refitClass: 'equipment-swap',
+    estimatedCost: 85_000,
+    estimatedHours: 20,
+    price: quote.price,
+  });
+
+  // Both arm lasers were destroyed before the work finished.
+  const parts = order!.targetDesign!.parts!;
+  const arm = (name: string) =>
+    parts.find(
+      (part) => part.componentName === name && /left/i.test(part.location),
+    )!;
+  const left = arm('Medium Pulse Laser');
+  const right = parts.find(
+    (part) =>
+      part.componentName === 'Medium Laser' && /right/i.test(part.location),
+  )!;
+  const destroyed = ({ location, slotIndex }: typeof left) => ({
+    location,
+    slot: slotIndex,
+    componentType: 'weapon',
+    name: 'Medium Laser',
+    destroyedAt: 'match-0',
+    hits: [
+      {
+        location,
+        slotIndex,
+        componentType: 'weapon',
+        componentName: 'Medium Laser',
+        effect: 'destroyed',
+        destroyed: true,
+      },
+    ],
+  });
+  campaignStore()
+    .getState()
+    .updateCampaign({
+      unitCombatStates: {
+        [UNIT]: {
+          ...createInitialCombatState({
+            unitId: UNIT,
+            armorPerLocation: {},
+            structurePerLocation: {},
+          }),
+          destroyedComponents: [destroyed(left), destroyed(right)],
+        },
+      },
+    });
+  save(1);
+  await workRefit();
+  save(2);
+
+  expect(live().refitOrders?.[0].status).toBe('completed');
+  expect(await weaponsInBattle()).toContain('medium-pulse-laser');
+  expect(
+    live().unitCombatStates[UNIT].destroyedComponents.map((c) => c.location),
+  ).toEqual([right.location]);
+});
+
+it('loads and finishes an order saved before loadouts were priced', async () => {
+  save(0);
+  const design = saveRefitDesign();
+  const before: IRefitOrder = {
+    id: 'refit-old',
+    unitId: UNIT,
+    targetConfiguration: target,
+    refitClass: RefitClass.VariantUpgrade,
+    estimatedCost: 255_000,
+    estimatedHours: 60,
+    hoursCompleted: 8,
+    status: 'in-progress',
+    createdAt: '3025-01-01T00:00:00.000Z',
+    price: 255_000,
+    targetDesign: {
+      ...design,
+      limits: {
+        unitId: UNIT,
+        maxArmorPerLocation: {},
+        maxStructurePerLocation: {},
+        maxAmmoPerBin: {},
+      },
+    },
+  };
+  campaignStore()
+    .getState()
+    .updateCampaign({ refitOrders: [before] });
+  save(1);
+  const stored = readCampaign(live().id);
+  expect(JSON.stringify(stored)).toContain('"estimatedHours":60');
+  await workRefit();
+  expect(live().refitOrders?.[0]).toMatchObject({
+    status: 'completed',
+    estimatedCost: 255_000,
+    estimatedHours: 60,
+    price: 255_000,
+  });
 });

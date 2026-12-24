@@ -54,6 +54,8 @@ export interface UnitMarketPanelProps {
   /** True while a purchase, a valuation or a sale runs. */
   readonly busy: boolean;
   readonly blockedReason?: string;
+  /** Why this campaign sells no units. */
+  readonly sellOffReason?: string;
   readonly onBuy: (offerId: string) => void;
   readonly onAskPrice: (unitId: string) => void;
   readonly onSell: (sale: IUnitSaleOffer) => void;
@@ -72,6 +74,7 @@ export function UnitMarketPanel({
   sale,
   busy,
   blockedReason,
+  sellOffReason,
   onBuy,
   onAskPrice,
   onSell,
@@ -182,6 +185,12 @@ export function UnitMarketPanel({
           <ul className="space-y-2">
             {units.map((unit) => {
               const quote = sale?.unitId === unit.unitId ? sale : null;
+              const offId = `sell-unit-why-${unit.unitId}`;
+              const sellWhy = sellOffReason
+                ? offId
+                : blockedReason
+                  ? 'market-blocked-reason'
+                  : undefined;
               return (
                 <CampaignRow
                   key={unit.unitId}
@@ -193,7 +202,24 @@ export function UnitMarketPanel({
                     )
                   }
                   actions={
-                    quote ? (
+                    sellOffReason ? (
+                      <>
+                        <span
+                          id={offId}
+                          className="text-text-theme-secondary text-xs"
+                        >
+                          {sellOffReason}
+                        </span>
+                        <Button
+                          variant="secondary"
+                          disabled
+                          aria-describedby={sellWhy}
+                          data-testid={`price-unit-${unit.unitId}`}
+                        >
+                          Sell
+                        </Button>
+                      </>
+                    ) : quote ? (
                       <>
                         <Button
                           variant="ghost"
@@ -205,9 +231,7 @@ export function UnitMarketPanel({
                         <Button
                           variant="danger"
                           disabled={held}
-                          aria-describedby={
-                            blockedReason ? 'market-blocked-reason' : undefined
-                          }
+                          aria-describedby={sellWhy}
                           onClick={() => onSell(quote)}
                           data-testid={`sell-unit-${unit.unitId}`}
                         >
@@ -219,9 +243,7 @@ export function UnitMarketPanel({
                         variant="secondary"
                         disabled={held}
                         title={blockedReason}
-                        aria-describedby={
-                          blockedReason ? 'market-blocked-reason' : undefined
-                        }
+                        aria-describedby={sellWhy}
                         onClick={() => onAskPrice(unit.unitId)}
                         data-testid={`price-unit-${unit.unitId}`}
                       >

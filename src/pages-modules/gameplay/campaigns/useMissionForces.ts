@@ -19,6 +19,7 @@ import {
   publishCoopParticipation,
   subscribeCoopParticipation,
 } from '@/lib/campaign/coop/coopRuntimeSession';
+import { whyCampaignUnitStaysHome } from '@/lib/campaign/coop/missionForces';
 
 import {
   participationRefusalMessage,
@@ -33,12 +34,18 @@ export type MissionForcePick = Pick<
 
 const COMMAND_HQ: MissionForcePick = { choice: 'command-hq' };
 
-/** The host starts with the main force, or the first that has units. */
+/**
+ * The host starts with the main force, or the first that has units and none
+ * that stays home.
+ */
 function openingPick(campaign: ICampaign | null): MissionForcePick {
   if (campaign?.coopSession?.mode !== 'host') return COMMAND_HQ;
   const root = campaign.forces.get(campaign.rootForceId);
   const force = [root, ...Array.from(campaign.forces.values())].find(
-    (candidate) => candidate && candidate.unitIds.length > 0,
+    (candidate) =>
+      candidate &&
+      candidate.unitIds.length > 0 &&
+      !candidate.unitIds.some((id) => whyCampaignUnitStaysHome(campaign, id)),
   );
   return force ? { choice: 'deploy', forceId: force.id } : COMMAND_HQ;
 }

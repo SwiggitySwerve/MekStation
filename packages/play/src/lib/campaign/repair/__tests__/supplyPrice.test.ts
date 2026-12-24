@@ -3,9 +3,34 @@ import { createDefaultCampaignOptions } from '@/types/campaign/createDefaultCamp
 import { UnitFinalStatus } from '@/types/combat/CombatOutcome';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 
-import { orderedPartPrice, supplyPrice } from '../supplyPrice';
+import {
+  isStandInPrice,
+  orderedPartPrice,
+  supplyKindOf,
+  supplyPrice,
+} from '../supplyPrice';
 
 const options = createDefaultCampaignOptions();
+
+/** A 50 ton 'Mech with a 200 rated XL engine, as a unit file gives it. */
+const mech = {
+  unitType: 'BattleMech',
+  tonnage: 50,
+  techBase: 'INNER_SPHERE',
+  engine: { type: 'XL', rating: 200 },
+  gyro: { type: 'STANDARD' },
+  cockpit: 'STANDARD',
+  structure: { type: 'STANDARD' },
+  armor: { type: 'FERRO_FIBROUS', allocation: {} },
+  movement: { walk: 4 },
+  criticalSlots: {
+    RIGHT_ARM: ['Hatchet', 'Hatchet', 'Hatchet', 'Hatchet'],
+    LEFT_TORSO: ['ISTargeting Computer'],
+    RIGHT_TORSO: ['Medium Laser'],
+  },
+};
+const priceFor = (part: string, design: object = mech): number =>
+  supplyPrice(options, supplyKindOf(part), part, 1, design);
 
 describe('what a part costs', () => {
   it.each([
@@ -14,8 +39,7 @@ describe('what a part costs', () => {
     ['salvage-unit::Medium Laser', 40_000],
     ['LRM 10', 100_000],
     ['ER PPC', 300_000],
-    // 80,000 in the catalog, doubled by the default Clan price.
-    ['CLERMediumLaser', 160_000],
+    ['CLERMediumLaser', 80_000],
     ['Gauss Rifle', 300_000],
   ])('is the catalog price of %s', (name, price) => {
     expect(orderedPartPrice(options, name, 1)).toBe(price);
@@ -40,7 +64,7 @@ describe('what a part costs', () => {
     'MASC',
     // Never a price from a part of the name.
     'Medium Laser Mount Bracket',
-  ])('is the flat rate for %s, which the catalog cannot price', (name) => {
+  ])('is the stand-in rate for %s ordered for no unit', (name) => {
     expect(orderedPartPrice(options, name, 1)).toBe(10_000);
   });
 
@@ -53,6 +77,51 @@ describe('what a part costs', () => {
     expect(orderedPartPrice(options, 'ammo-unknown-bin', 3)).toBe(300);
     expect(orderedPartPrice(options, 'standard-armor-pt', 2)).toBe(1_250);
     expect(orderedPartPrice(options, 'internal-structure-ct', 2)).toBe(2_500);
+  });
+
+  // MekHQ e7adc2c6f's price of each, worked by hand for the 'Mech above.
+  it.each([
+    ['Engine', 20_000 * 200 * (50 / 75)],
+    ['Gyro', 300_000 * 2],
+    ['Cockpit', 200_000],
+    ['Sensors', 100_000],
+    ['Life Support', 50_000],
+    ['Upper Arm Actuator', 5_000],
+    ['Lower Arm Actuator', 2_500],
+    ['Hand Actuator', 4_000],
+    ['Upper Leg Actuator', 7_500],
+    ['Lower Leg Actuator', 4_000],
+    ['Foot Actuator', 6_000],
+    ['Jump Jet', 10_000],
+    // MiscType.java: 5,000 a ton of hatchet, a ton for each 15 of the 'Mech.
+    ['Hatchet', 20_000],
+  ])('prices %s from the unit it is for', (part, price) => {
+    expect(priceFor(part)).toBe(Math.round(price));
+    expect(isStandInPrice(part, mech)).toBe(false);
+  });
+
+  it('prices a targeting computer by the weapons the unit aims', () => {
+    // One ton of Medium Laser needs one ton of computer at 10,000 a ton.
+    expect(priceFor('Targeting Computer')).toBe(10_000);
+  });
+
+  it('prices armor and structure points of the unit they are for', () => {
+    // Ferro-fibrous: 20,000 a ton of 17.92 points.
+    expect(priceFor('standard-armor-pt')).toBe(Math.round(20_000 / 17.92));
+    // A tenth of (400 + 2,000) * 50 is one location, of 16 or 8 points.
+    expect(priceFor('internal-structure-ct')).toBe(750);
+    expect(priceFor('internal-structure-center_torso')).toBe(750);
+    expect(priceFor('internal-structure-left_arm')).toBe(1_500);
+  });
+
+  it('says when a price is a stand-in', () => {
+    // No unit, a part MekHQ does not sell alone, and a unit without the data.
+    expect(isStandInPrice('Engine')).toBe(true);
+    expect(isStandInPrice('standard-armor-pt')).toBe(true);
+    expect(isStandInPrice('Shoulder', mech)).toBe(true);
+    expect(isStandInPrice('Engine', { tonnage: 50 })).toBe(true);
+    expect(priceFor('Engine', { tonnage: 50 })).toBe(10_000);
+    expect(isStandInPrice('Medium Laser')).toBe(false);
   });
 
   it('still applies the acquisition multiplier', () => {

@@ -44,7 +44,11 @@ import type {
 import type { ICampaignWithBattleState } from './postBattleProcessor';
 
 import { DayPhase } from '../dayPipeline';
-import { computeSalvage, summarizeAllocation } from '../salvage/salvageEngine';
+import {
+  computeSalvage,
+  summarizeAllocation,
+  type SalvageNewPrices,
+} from '../salvage/salvageEngine';
 
 // =============================================================================
 // Extended Campaign Surface
@@ -92,10 +96,14 @@ export interface ISalvageProcessed {
  * Outcomes without a contractId (standalone skirmish) still get a
  * recorded allocation — but it's empty. We still mark the matchId as
  * processed so reruns are no-ops.
+ *
+ * `newPrices` come from a caller that can read unit designs. A design without
+ * one is valued from its battle value estimate.
  */
 function processOutcome(
   campaign: ICampaignWithSalvageState,
   outcome: ICombatOutcome,
+  newPrices?: SalvageNewPrices,
 ): {
   campaign: ICampaignWithSalvageState;
   summary: ISalvageProcessed;
@@ -151,7 +159,10 @@ function processOutcome(
 
   let allocation: ISalvageAllocation;
   try {
-    allocation = computeSalvage(outcome, contract);
+    allocation = computeSalvage(outcome, contract, {
+      priceOptions: campaign.options,
+      newPrices,
+    });
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     logger.error(
@@ -286,10 +297,13 @@ export function applySalvage(
   outcome: ICombatOutcome,
   campaign: ICampaignWithSalvageState,
   consultArtifactUse: CampaignArtifactUseConsult,
+  newPrices?: SalvageNewPrices,
 ): ApplySalvageResult;
 export function applySalvage(
   outcome: ICombatOutcome,
   campaign: ICampaignWithSalvageState,
+  consultArtifactUse?: undefined,
+  newPrices?: SalvageNewPrices,
 ): {
   campaign: ICampaignWithSalvageState;
   summary: ISalvageProcessed;
@@ -298,6 +312,7 @@ export function applySalvage(
   outcome: ICombatOutcome,
   campaign: ICampaignWithSalvageState,
   consultArtifactUse?: CampaignArtifactUseConsult,
+  newPrices?: SalvageNewPrices,
 ): ApplySalvageResult {
   // Refuse before compute-and-persist: an invalidated matchId must not
   // grow salvage allocations or the reported-id set.
@@ -306,7 +321,7 @@ export function applySalvage(
     artifactId: outcome.matchId,
   });
   if (refused) return refused;
-  const result = processOutcome(campaign, outcome);
+  const result = processOutcome(campaign, outcome, newPrices);
   return { campaign: result.campaign, summary: result.summary };
 }
 

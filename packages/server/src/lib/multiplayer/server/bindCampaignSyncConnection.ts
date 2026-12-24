@@ -19,6 +19,7 @@ import {
   captureCampaignConnectionBaseline,
 } from '@/lib/multiplayer/server/authorizeCampaignParticipation';
 import { campaignEventWireFrame } from '@/lib/multiplayer/server/campaignEventWireFrame';
+import { savedCampaignStaysHome } from '@/lib/multiplayer/server/campaignParticipationFreshness';
 import {
   formatCampaignProgressionRefusalReason,
   isCampaignProgressionLateRefusal,
@@ -1554,6 +1555,7 @@ async function handleCampaignParticipation({
       ...(forceId === undefined ? {} : { forceId }),
     },
     asDefault: envelope.asDefault,
+    unitStaysHome: savedCampaignStaysHome(entry.campaignId),
     isParticipant: (playerId) =>
       !membership || membership.isActive(entry.campaignId, matchId, playerId),
   });

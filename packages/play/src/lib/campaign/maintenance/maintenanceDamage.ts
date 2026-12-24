@@ -4,14 +4,18 @@
  * mounted item (`maintenanceParts.ts`) makes its own check, and each that
  * fails badly is damaged (Maintenance.java:498-515).
  *
- * More than three points destroy a part: all the armor of a location, or a
- * whole location of a 'Mech (MekLocation.java:431-465). The head and the
- * cockpit can go: the 'Mech then stays home until repaired
- * (`whyUnitStaysHome`). Two places are kept at one point of structure: the
- * center torso, without which a 'Mech can never be repaired
- * (`beyondRepair.ts`), and a side torso with one or two engine slots, whose
- * loss would not by itself keep the 'Mech home. So are the locations of a
- * vehicle, and of a 'Mech whose mounted items are not recorded.
+ * More than three points destroy a part: all the armor of a location, a whole
+ * location of a 'Mech (MekLocation.java:431-465) or a VTOL's rotor
+ * (TankLocation.java:363-368). The head, the cockpit and the rotor can go: the
+ * unit then stays home until repaired (`whyUnitStaysHome`). These are kept at
+ * one point of structure:
+ * - the center torso, without which a 'Mech can never be repaired
+ *   (`beyondRepair.ts`);
+ * - a side torso with one or two engine slots, whose loss would not by itself
+ *   keep the 'Mech home;
+ * - a vehicle's turret, whose loss does not keep it home, and its other
+ *   locations, whose loss can never be repaired;
+ * - every location of a 'Mech whose mounted items are not recorded.
  * Less damage never takes the last point of structure (Part.java:2001-2007).
  *
  * A damaged item or actuator counts as one critical hit and is out of use
@@ -32,6 +36,7 @@ import {
   type IUnitMaxState,
   type IUnitMountedPart,
 } from '@/types/campaign/UnitCombatState';
+import { VTOLLocation } from '@/types/construction/UnitLocation';
 import { ENGINE_DESTRUCTION_THRESHOLD } from '@/utils/gameplay/criticalHitResolution/constants';
 import { entryAt } from '@/utils/indexed';
 
@@ -190,9 +195,8 @@ export function breakParts(
       const cost = check();
       const lost =
         cost >= DESTROYED &&
-        mech &&
-        limits.mountedParts !== undefined &&
-        !kept(location);
+        (location === VTOLLocation.ROTOR ||
+          (mech && limits.mountedParts !== undefined && !kept(location)));
       const points = lost ? left : Math.min(cost, left - 1);
       return points > 0
         ? [{ kind: 'structure', location, points, ...(lost && { lost }) }]

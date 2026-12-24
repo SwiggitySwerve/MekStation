@@ -1,4 +1,5 @@
 {
+  "packages/engine/src/lib/unit-cost/__tests__/referencePrices.test.ts": 1350,
   "packages/engine/src/engine/__tests__/catalogAutocannonModes.scenario.test.ts": 3700,
   "packages/engine/src/engine/__tests__/computerFireChoices.scenario.test.ts": 1000,
   "packages/engine/src/engine/__tests__/catalogAimedShots.scenario.test.ts": 1040,

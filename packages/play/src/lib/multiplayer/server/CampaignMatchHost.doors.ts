@@ -320,6 +320,7 @@ export async function chooseMissionForceLocked(
     readonly pick: IMissionForceChosenPayload;
     readonly asDefault?: boolean;
     readonly isParticipant: (playerId: string) => boolean;
+    readonly unitStaysHome?: (unitId: string) => boolean;
   },
 ): Promise<MissionForceResult> {
   if (host.isClosed()) return { ok: false, reason: 'session-closed' };

@@ -8,6 +8,7 @@ import type {
   ICombatOutcome,
   IUnitCombatDelta,
 } from '@/types/combat/CombatOutcome';
+import type { IGameCreatedPayload } from '@/types/gameplay';
 import type {
   IEncounterMeta,
   IGameConfig,
@@ -75,6 +76,7 @@ export interface ICampaignBattleInput {
   readonly config: IGameConfig;
   readonly encounterMeta?: IEncounterMeta;
   readonly hexTerrain?: readonly IHexTerrain[];
+  readonly minefields?: IGameCreatedPayload['minefields'];
   readonly deployment: ICampaignDeployment & {
     readonly gameUnits: readonly IGameUnit[];
   };
@@ -188,6 +190,7 @@ export function createCampaignBattle(
     createdAt: input.startedAt,
     encounterMeta: input.encounterMeta,
     hexTerrain: input.hexTerrain,
+    minefields: input.minefields,
   });
   const events = startGame(initial, GameSide.Player).events.map((event) =>
     recordedEvent(event, input.startedAt),

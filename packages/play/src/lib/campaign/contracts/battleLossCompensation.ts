@@ -7,7 +7,7 @@ import type { IBattleLossOffer } from '@/types/campaign/BattleLossOffer';
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
-import { equipmentPriceMultiplier } from '@/lib/finances/equipmentPrice';
+import { unitPriceMultiplier } from '@/lib/finances/equipmentPrice';
 import { recordTransaction } from '@/lib/finances/FinanceService';
 import { isContractInert } from '@/types/campaign/ContractLifecycleRules';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
@@ -94,9 +94,8 @@ export function offerBattleLosses<T extends ICampaign>({
       continue;
     }
     const amount = Math.round(
-      Math.round(
-        price.cBills * equipmentPriceMultiplier(before.options, '', price),
-      ) * share,
+      Math.round(price.cBills * unitPriceMultiplier(before.options, price)) *
+        share,
     );
     offers.push({ ...data, unitName, amount });
     repairQueue = repairQueue?.map((ticket) =>

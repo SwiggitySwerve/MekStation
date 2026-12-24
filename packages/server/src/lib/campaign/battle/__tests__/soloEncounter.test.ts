@@ -474,3 +474,30 @@ it('respects an elimination scenario with no round limit', async () => {
   expect(end.session.currentState.status).toBe(GameStatus.Completed);
   expect(end.session.currentState.result?.winner).toBe(GameSide.Player);
 }, 60000);
+
+describe('a campaign battle with minefields', () => {
+  it('has the server lay them from the mission encounter, and keeps them over a restart', async () => {
+    const { access, selection } = setupSolo('snapshot');
+    const open = () =>
+      previewSoloEncounter(access, selection).request.scenarioDigest;
+    const without = open();
+    const updated = getEncounterService().updateEncounter(
+      selection.encounterId,
+      { mapConfig: { minefields: { count: 8, density: 10 } } },
+    );
+    expect(updated.success).toBe(true);
+    // A setting changed after a review asks for a new review.
+    expect(open()).not.toBe(without);
+
+    const opened = await launchSoloEncounter(access, {
+      ...previewSoloEncounter(access, selection).request,
+      launchId: 'mined-attempt',
+    });
+    const fields = opened.session.currentState.minefields ?? {};
+    expect(Object.keys(fields)).toHaveLength(8);
+    restart();
+    expect(
+      loadSoloBattle(access, opened.session.id).session.currentState.minefields,
+    ).toEqual(fields);
+  });
+});

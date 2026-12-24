@@ -44,6 +44,8 @@ interface AcquisitionsPanelProps {
   readonly priceOf: (part: string, quantity: number) => number;
   /** The share an employer pays of parts repairs lack; prices include it. */
   readonly employerShare?: number;
+  /** C-bills that come back when an order paid at this price is cancelled. */
+  readonly refundOf: (paid: number) => number;
   /** C-bills the campaign can spend. */
   readonly funds: number;
   /** What a pending order must roll to be found, where orders are rolled for. */
@@ -98,9 +100,11 @@ function OrderPrice({
 
 function AcquisitionRequestRow({
   onRemove,
+  refundOf,
   request,
   rollNeeded,
 }: {
+  readonly refundOf: (paid: number) => number;
   readonly rollNeeded?: number;
   readonly request: IAcquisitionRequest;
   readonly onRemove: (requestId: string) => void;
@@ -136,9 +140,22 @@ function AcquisitionRequestRow({
           >
             {request.status.replace('_', ' ')}
           </Badge>
+          {request.price && request.status !== 'delivered' ? (
+            <span
+              id={`acquisition-refund-${request.id}`}
+              className="text-text-theme-secondary text-sm"
+            >
+              Refund: {formatCBills(refundOf(request.price))}
+            </span>
+          ) : null}
           <Button
             type="button"
             variant="ghost"
+            aria-describedby={
+              request.price && request.status !== 'delivered'
+                ? `acquisition-refund-${request.id}`
+                : undefined
+            }
             onClick={() => onRemove(request.id)}
             data-testid={`acquisition-remove-${request.id}`}
           >
@@ -201,6 +218,7 @@ export function AcquisitionsPanel({
   partsInventory,
   employerShare = 0,
   priceOf,
+  refundOf,
   repairNeeds = [],
   rollNeeded,
   shoppingList,
@@ -449,6 +467,7 @@ export function AcquisitionsPanel({
                 <AcquisitionRequestRow
                   key={request.id}
                   request={request}
+                  refundOf={refundOf}
                   rollNeeded={rollNeeded?.(request)}
                   onRemove={onRemoveRequest}
                 />

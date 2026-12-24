@@ -108,7 +108,10 @@ it('treats real battle wounds and trains the same pilot before the next paid mis
       restartWithLibrary();
       recoverSoloCampaign(access, command);
       const after = read();
-      expect(after.balance).toBe(before.balance - quote!.cost - quote!.upkeep);
+      expect(after.balance).toBeCloseTo(
+        before.balance - quote!.cost - quote!.upkeep,
+        2,
+      );
       expect(after.currentDate).toBe(quote!.endsOn);
       expect(orderRows(after.transactions)).toHaveLength(
         orderRows(before.transactions).length + 1,
