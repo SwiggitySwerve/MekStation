@@ -29,6 +29,7 @@ import { Badge } from '@/components/ui/Badge';
 import { isAMSMount } from '@/utils/gameplay/amsEligibility';
 import { type IAttackPreview } from '@/utils/gameplay/toHit/preview';
 
+import { HeatSign } from './HeatSign';
 import { WeaponModeControl } from './WeaponModeControl';
 import { PreviewColumns } from './WeaponSelector.preview';
 import {
@@ -112,7 +113,7 @@ function WeaponRow({
           {weapon.name}
         </span>
         <span className="text-text-theme-muted text-xs">
-          Heat {weapon.heat}
+          <HeatSign /> {weapon.heat}
         </span>
       </label>
       <div className="ml-6 flex flex-wrap items-center gap-1.5">
