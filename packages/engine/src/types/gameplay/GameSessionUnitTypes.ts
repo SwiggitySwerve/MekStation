@@ -273,6 +273,8 @@ export interface IGameUnit {
   readonly designatedUnitType?: SPAUnitType;
   /** Unit and weapon quirk ids copied into combat state for modifier resolution. */
   readonly unitQuirks?: readonly string[];
+  /** Set on the unit whose pilot leads the force and rolls its initiative. */
+  readonly commandsForce?: true;
   /** Set on a Clan unit with Improved Sensors, which reach a hex farther. */
   readonly clanSensors?: true;
   readonly weaponQuirks?: Readonly<Record<string, readonly string[]>>;

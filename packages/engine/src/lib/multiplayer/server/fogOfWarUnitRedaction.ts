@@ -114,6 +114,7 @@ const UNIT_FIELDS = {
   targetingComputerEquipment: 'owner',
   unitQuirks: 'owner',
   clanSensors: 'owner',
+  commandsForce: 'owner',
   weaponFirepowerById: 'owner',
   weaponLocationById: 'owner',
   weaponQuirks: 'owner',

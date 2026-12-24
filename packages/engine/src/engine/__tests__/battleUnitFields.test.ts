@@ -65,6 +65,7 @@ const SOURCE = {
   coreLegDamage: 'scenario',
   designatedClusterWeaponType: 'pilot',
   designatedUnitType: 'pilot',
+  commandsForce: 'pilot',
 
   ecmSuites: { unit: 'battlemechs/2-star-league/advanced/Dragoon AEM-01' },
   activeProbes: {

@@ -17,6 +17,7 @@ import { appendEvent } from './gameSessionEvents';
 import {
   calculateSideInitiativeModifier,
   hasSideTacticalGeniusInitiativeReroll,
+  sideInitiativeAptitude,
 } from './initiativeModifiers';
 
 /** Ends the rerolls when a roller can only tie (TurnOrdered.java:411). */
@@ -81,9 +82,28 @@ export function rollInitiative<Log extends ICombatLog>(
   // Per `add-quick-resolve-monte-carlo`: accept an injectable D6 roller
   // so the Monte Carlo wrapper can drive initiative deterministically
   // from a SeededRandom. Default preserves prior behavior (Math.random).
+  const aptitudes = {
+    [GameSide.Player]: sideInitiativeAptitude(
+      session.currentState,
+      GameSide.Player,
+    ),
+    [GameSide.Opponent]: sideInitiativeAptitude(
+      session.currentState,
+      GameSide.Opponent,
+    ),
+  };
+  // Every roll of a side, ties and rerolls too, uses its commander's aptitude
+  // (MegaMek 48fcb2f64a1b InitiativeRoll.java:153-171).
+  const rollFor = (side: GameSide) => {
+    const aptitude = aptitudes[side];
+    if (!aptitude) return roll2d6(diceRoller);
+    const dice = [diceRoller(), diceRoller(), diceRoller()];
+    const left = aptitude === 'best' ? Math.min(...dice) : Math.max(...dice);
+    return dice.reduce((sum, die) => sum + die, -left);
+  };
   const rolls: Record<GameSide, number> = {
-    [GameSide.Player]: roll2d6(diceRoller),
-    [GameSide.Opponent]: roll2d6(diceRoller),
+    [GameSide.Player]: rollFor(GameSide.Player),
+    [GameSide.Opponent]: rollFor(GameSide.Opponent),
   };
   const playerModifier = calculateSideInitiativeModifier(
     session.currentState,
@@ -102,8 +122,8 @@ export function rollInitiative<Log extends ICombatLog>(
   // deciding roll.
   const breakTies = () => {
     for (let tie = 0; tie < MAX_TIE_REROLLS && lead() === 0; tie++) {
-      rolls[GameSide.Player] = roll2d6(diceRoller);
-      rolls[GameSide.Opponent] = roll2d6(diceRoller);
+      rolls[GameSide.Player] = rollFor(GameSide.Player);
+      rolls[GameSide.Opponent] = rollFor(GameSide.Opponent);
     }
   };
   breakTies();
@@ -123,7 +143,7 @@ export function rollInitiative<Log extends ICombatLog>(
       break;
     if (rerolled.length === 0) Object.assign(beforeReroll, rolls);
     rerolled.push(behind);
-    rolls[behind] = roll2d6(diceRoller);
+    rolls[behind] = rollFor(behind);
     breakTies();
   }
   const playerRoll = rolls[GameSide.Player];

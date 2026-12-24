@@ -16,9 +16,11 @@
 import type { IPilot, IPilotAbilityRef } from '@/types/pilot';
 
 import { CANONICAL_SPA_CATALOG, resolveSPAId } from '@/lib/spa';
+import { ForcePosition } from '@/types/force/ForceInterfaces';
 import { RangeBracket, type IGameUnit } from '@/types/gameplay';
 import { SPA_UNIT_TYPES } from '@/types/pilot/SPADesignation';
 import { RETIRED_PILOT_ABILITIES } from '@/types/pilot/SpecialAbilities';
+import { hasSPA } from '@/utils/gameplay/spaModifiers/canonicalize';
 import { EDGE_OFF } from '@/utils/gameplay/spaModifiers/edgeOff';
 import { deriveEdgePointCountFromPilotAbilities } from '@/utils/gameplay/spaModifiers/edgeTriggers';
 import { collectAttackerDesignations } from '@/utils/gameplay/spaModifiers/integration';
@@ -34,6 +36,7 @@ export type PilotAbilityProjection = Pick<
   | 'designatedClusterWeaponType'
   | 'designatedUnitType'
   | 'edgePointsRemaining'
+  | 'commandsForce'
 >;
 
 const VALID_RANGE_BRACKETS: ReadonlySet<string> = new Set(
@@ -56,11 +59,17 @@ function validRangeBracket(value: unknown): RangeBracket | undefined {
 function checkedChoices(
   from: Omit<
     PilotAbilityProjection,
-    'abilities' | 'designatedRangeBracket' | 'edgePointsRemaining'
+    | 'abilities'
+    | 'commandsForce'
+    | 'designatedRangeBracket'
+    | 'edgePointsRemaining'
   > & {
     readonly designatedRangeBracket?: string;
   },
-): Omit<PilotAbilityProjection, 'abilities' | 'edgePointsRemaining'> {
+): Omit<
+  PilotAbilityProjection,
+  'abilities' | 'commandsForce' | 'edgePointsRemaining'
+> {
   const choices = {
     designatedWeaponType: nonEmptyString(from.designatedWeaponType),
     designatedWeaponCategory: nonEmptyString(from.designatedWeaponCategory),
@@ -138,6 +147,23 @@ function newBattleEdge(
 }
 
 /**
+ * Marks the pilot in the force's lead slot, whose Combat Sense or Combat
+ * Paralysis decides how the force rolls initiative. Other pilots stay unmarked,
+ * so openings without the two abilities keep their bytes.
+ */
+function forceCommand(
+  abilities: readonly string[],
+  position: ForcePosition | undefined,
+): Pick<PilotAbilityProjection, 'commandsForce'> {
+  return (position === ForcePosition.Lead ||
+    position === ForcePosition.Commander) &&
+    (hasSPA(abilities, 'atow_combat_sense') ||
+      hasSPA(abilities, 'atow_combat_paralysis'))
+    ? { commandsForce: true }
+    : {};
+}
+
+/**
  * Project a trusted assigned `IPilot`'s recognized SPAs and typed designations
  * into optional `IGameUnit` fields. Returns `{}` when no pilot or no trusted
  * abilities exist so `GameCreated` stays byte-identical for plain units.
@@ -145,6 +171,7 @@ function newBattleEdge(
 export function projectAssignedPilotAbilities(
   pilot: Pick<IPilot, 'abilities'> | undefined,
   optionalRules?: readonly string[],
+  position?: ForcePosition,
 ): PilotAbilityProjection {
   if (
     !pilot ||
@@ -173,6 +200,7 @@ export function projectAssignedPilotAbilities(
     abilities,
     ...newBattleEdge(abilities, optionalRules),
     ...checkedChoices(collectAttackerDesignations(trustedRefs)),
+    ...forceCommand(abilities, position),
   };
 }
 

@@ -87,7 +87,6 @@ export const SPA_MISSING_SYSTEM_LABELS = {
   aircraft_criticals: 'aircraft lucky hits or fuel explosions',
   sensors: 'sensor detection',
   lifting: 'lifting or carrying of objects',
-  force_commander: 'force commander',
   vehicle_terrain: 'terrain that keeps vehicles out',
 } as const;
 
