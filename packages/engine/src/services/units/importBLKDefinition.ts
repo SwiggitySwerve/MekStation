@@ -20,7 +20,6 @@ import type {
 
 import { BlkParserService } from '@/services/conversion/BlkParserService';
 import { isClanSourceChassis } from '@/services/conversion/ValueMappings';
-import { RULES_LEVEL_TAGS } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
 import { blkComponentTechBases } from '@/types/formats/ArmorTechSide';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
@@ -298,7 +297,9 @@ export async function importBLKDefinition(
     techBase: Object.entries(TechBase).find(
       ([, value]) => value === unit.techBase,
     )?.[0],
-    rulesLevel: RULES_LEVEL_TAGS[unit.rulesLevel],
+    // As the file states it: `unit.rulesLevel` has no Unofficial, and some
+    // families replace Experimental there.
+    rulesLevel: getUnitSourceTechnology(unit).rulesLevel.toUpperCase(),
     isValid: unit.isValid,
     validationErrors: unit.validationErrors,
     ...familyFields,

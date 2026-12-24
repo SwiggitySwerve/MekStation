@@ -58,6 +58,27 @@ describe('native Mixed BLK binary technology import', () => {
   );
 
   it.each([
+    ['BattleArmor', 'IS Level 4', 'EXPERIMENTAL'],
+    ['Infantry', 'IS Level 4', 'EXPERIMENTAL'],
+    ['Infantry', 'IS Level 5', 'UNOFFICIAL'],
+    ['Tank', 'IS Level 5', 'UNOFFICIAL'],
+  ])(
+    'keeps the level a %s file states as %s',
+    async (unitType, type, level) => {
+      const source = fixtures.fixtures.find((row) => row.unitType === unitType);
+      if (!source) throw new Error(`Missing pinned ${unitType} fixture`);
+      // Synthetic variants of the exact source, not additional native fixtures.
+      const imported = await importBLKDefinition(
+        source.blk.replace(/<type>[\s\S]*?<\/type>/i, `<type>${type}</type>`),
+      );
+      expect(imported).toMatchObject({
+        success: true,
+        data: { definition: { rulesLevel: level } },
+      });
+    },
+  );
+
+  it.each([
     ['Clan', false, TechBase.CLAN],
     ['IS', true, TechBase.INNER_SPHERE],
   ] as const)(

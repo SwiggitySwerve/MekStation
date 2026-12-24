@@ -132,18 +132,15 @@ function statedGravDecks(document: IBlkDocument): number[] {
 }
 
 /**
- * The rules level the file states (the handler's binary level loses some), and
- * for Mixed technology the file text and both sides, as the catalog has them.
+ * For Mixed technology the file text and both sides, as the catalog has them.
  */
 function technologyFields(
   document: IBlkDocument,
   unit: CapitalBlkUnit,
   code: number,
 ): Record<string, unknown> {
-  const { chassisTechBase, isMixedTech, rulesLevel } =
-    getUnitSourceTechnology(unit);
+  const { chassisTechBase, isMixedTech } = getUnitSourceTechnology(unit);
   return {
-    rulesLevel: rulesLevel.toUpperCase(),
     ...(isMixedTech && { techBase: 'MIXED', sourceTechType: document.type }),
     ...blkComponentTechBases(
       chassisTechBase === TechBase.CLAN ? 'CLAN' : 'INNER_SPHERE',

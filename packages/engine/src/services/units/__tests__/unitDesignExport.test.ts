@@ -254,19 +254,15 @@ describe('caveats name what does not survive', () => {
     );
   });
 
-  // Omissions the file makes the same way twice: writing the imported copy
-  // again gives the same text, so only comparing the saved design with what
-  // MekStation reads from the file finds them.
-  it('reports a saved setting the file drops even though it rewrites identically', async () => {
+  it('keeps laser heat sinks', async () => {
     const result = expectReady(
       await exportSavedUnitDesign(
         savedDesign('battlemechs/6-dark-age/experimental/Notos B.json'),
       ),
     );
-    expect(result.readBackMatches).toBe(false);
-    expect(result.caveats).toEqual([
-      'Saved settings that read back differently: heat sink type is "Laser" in the save, "Single" in the file.',
-    ]);
+    expect(result.file.content).toMatch(/^heat sinks:\d+ Laser/im);
+    expect(result.caveats).toEqual([]);
+    expect(result.readBackMatches).toBe(true);
   });
 
   it('names where a nested saved setting parts ways with the file', async () => {
@@ -304,11 +300,13 @@ describe('caveats name what does not survive', () => {
     );
     expect(result.readBackMatches).toBe(false);
     expect(result.caveats).toEqual([
-      'Saved settings that read back differently: jump MP is 3 in the save, 0 in the file; tech base mode is "mixed" in the save, not set in the file; chassis tech base is "Inner Sphere" in the save, not set in the file.',
-      'Writing the imported file again gains "IS Level 4"; loses "Mixed (IS Chassis) Experimental".',
+      'Saved settings that read back differently: jump MP is 3 in the save, 0 in the file.',
     ]);
   });
 
+  // Omissions the file makes the same way twice: writing the imported copy
+  // again gives the same text, so only comparing the saved design with what
+  // MekStation reads from the file finds them.
   it('reports a changed armor allocation the writer leaves out of the file', async () => {
     const real = new UnitLoaderService();
     const result = expectReady(
