@@ -9,6 +9,7 @@ import { loadStarMap } from '../starMap';
 import {
   buildStarmapTravelPreview,
   departForSystem,
+  travelDaysTo,
 } from '../starmapTravelPreview';
 import { closedSystemReason } from '../systemAccess';
 
@@ -140,6 +141,57 @@ describe('a faction that outlawed the company closes its systems', () => {
     ).toBe(true);
     expect(preview.reasons).toEqual([]);
     expect(preview.status).toBe('ready');
+  });
+
+  it('goes around closed systems, unless the switch is off', () => {
+    const campaign = makeCampaign('Kurita');
+    const { options } = campaign;
+    const around = buildStarmapTravelPreview(
+      campaign,
+      'aldrecht',
+      campaignDayStores,
+    );
+    const through = buildStarmapTravelPreview(
+      { ...campaign, options: { ...options, standingClosesSystems: false } },
+      'aldrecht',
+      campaignDayStores,
+    );
+
+    expect(around.status).toBe('ready');
+    expect(around.jumpCount).toBeGreaterThan(through.jumpCount);
+    expect(around.elapsedDays).toBeGreaterThan(through.elapsedDays);
+    expect(around.travelFees.amount).toBeGreaterThan(through.travelFees.amount);
+    const closedOn = ({ route }: typeof around) =>
+      route.filter(
+        ({ systemId }) =>
+          systemId !== undefined &&
+          closedSystemReason(campaign, systemId) !== undefined,
+      );
+    expect(closedOn(around)).toEqual([]);
+    expect(closedOn(through)).not.toEqual([]);
+    expect(travelDaysTo(campaign, 'aldrecht')).toBe(around.elapsedDays);
+  });
+
+  it('refuses a journey with no way around, save to a contract', () => {
+    const campaign = makeCampaign('Kurita');
+    const reason =
+      'Every way to Beils leads through systems where the company is outlawed.';
+    const preview = buildStarmapTravelPreview(
+      campaign,
+      'beils',
+      campaignDayStores,
+    );
+
+    expect(preview.status).toBe('blocked');
+    expect(preview.reasons).toEqual([`system-closed: ${reason}`]);
+    // The host and the server judge by the same sentence.
+    expect(closedSystemReason(campaign, 'beils')).toBe(reason);
+    expect(
+      closedSystemReason(
+        withContract(campaign, { systemId: 'Beils' }),
+        'beils',
+      ),
+    ).toBeUndefined();
   });
 
   it('refuses a closed destination, and still prices a journey under way', () => {

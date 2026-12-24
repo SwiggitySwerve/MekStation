@@ -10,7 +10,10 @@ import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 import { HomeDoorControl } from '@/components/multiplayer/HomeDoorControl';
 import { LobbyMenu } from '@/components/multiplayer/LobbyMenu';
 import { LobbyPanel } from '@/components/multiplayer/LobbyPanel';
-import { NetworkedGameSurface } from '@/components/multiplayer/NetworkedGameSurface';
+import {
+  NetworkedGameSurface,
+  usePreloadedGameSurface,
+} from '@/components/multiplayer/NetworkedGameSurfaceLoader';
 import { ReplayReloadRequired } from '@/components/multiplayer/ReplayReloadRequired';
 import { RoomCode } from '@/components/multiplayer/RoomCode';
 import { Button, Input, LoadingState, Notice } from '@/components/ui';
@@ -348,6 +351,7 @@ function isTerminalStaleCredentialRejection(
 }
 
 export default function LobbyPage(): React.ReactElement {
+  usePreloadedGameSurface();
   const router = useRouter();
   const roomCode =
     typeof router.query.roomCode === 'string' ? router.query.roomCode : null;

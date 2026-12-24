@@ -1,5 +1,6 @@
 ﻿import type { ICampaign, IContract, IMission } from '@/types/campaign/Campaign';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
+import type { RefitDesignPart } from '@/types/campaign/Refit';
 import type {
   IDestroyedComponent,
   IUnitCombatState,
@@ -45,6 +46,7 @@ import {
 } from '../medical/healing';
 import { transitionMissionStatus } from '../missionStatusMachine';
 import { awardKillXP, awardScenarioXP } from '../progression/xpAwards';
+import { damagedPartsAfterRefit } from '../refit/refitDamagedParts';
 import { recoverWreck } from '../repair/beyondRepair';
 import { createDailyRandom } from '../utils/campaignRng';
 
@@ -396,6 +398,8 @@ function lessBattleLoss(
  * destroyed but recovered may be repaired (`recoverWreck`).
  * `onSkippedLocation` hears about every armor/structure value that was not
  * a finite number and so was not written.
+ * `refits` are the designs of the refits since the battle was launched
+ * (`refitsToCarryHitsThrough`); the battle hit parts of the design before them.
  */
 export function applyUnitDelta(
   existing: IUnitCombatState | undefined,
@@ -405,6 +409,7 @@ export function applyUnitDelta(
   lostOnField = false,
   onSkippedLocation?: (skip: ISkippedNonFiniteLocation) => void,
   maxState?: IUnitMaxState,
+  refits: readonly (readonly RefitDesignPart[] | undefined)[] = [],
 ): IUnitCombatState {
   const armorRemaining = finiteLocations(
     delta.armorRemaining,
@@ -460,6 +465,22 @@ export function applyUnitDelta(
       destroyedAt: matchId,
     }));
 
+  const damaged = refits.reduce<readonly IDestroyedComponent[]>(
+    (parts, design, index) =>
+      damagedPartsAfterRefit(
+        parts,
+        design,
+        index === refits.length - 1 ? base.destroyedComponents : [],
+      ),
+    [...withNewHits([], hits, matchId), ...namedOnly],
+  );
+  const ammoMax = refits.length > 0 ? maxState?.maxAmmoPerBin : undefined;
+  const ammoRemaining = ammoMax
+    ? Object.fromEntries(
+        Object.entries(delta.ammoRemaining).filter(([bin]) => bin in ammoMax),
+      )
+    : delta.ammoRemaining;
+
   const knockedOut =
     delta.finalStatus === UnitFinalStatus.Destroyed || delta.destroyed;
   const { wreckRecovered } = base;
@@ -479,14 +500,18 @@ export function applyUnitDelta(
       new Set<string>([...base.destroyedLocations, ...lostNow]),
     ),
     destroyedComponents: [
-      ...withNewHits(base.destroyedComponents, hits, matchId),
-      ...namedOnly,
+      ...withNewHits(
+        base.destroyedComponents,
+        damaged.flatMap((component) => component.hits ?? []),
+        matchId,
+      ),
+      ...damaged.filter((component) => !component.hits),
     ],
     heatEnd: delta.heatEnd,
     ammoRemaining: lessBattleLoss(
       base.ammoRemaining,
       started?.ammo,
-      delta.ammoRemaining,
+      ammoRemaining,
     ),
     combatReady: base.combatReady && !knockedOut && !lostOnField,
     lastCombatOutcomeId: matchId,

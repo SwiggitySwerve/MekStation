@@ -5,7 +5,10 @@ import {
   COCKPIT_DEFINITIONS,
   getCockpitIntroductionYear,
 } from '@/types/construction/CockpitType';
-import { ENGINE_DEFINITIONS } from '@/types/construction/EngineType';
+import {
+  ENGINE_DEFINITIONS,
+  getMechEngineIntroductionYear,
+} from '@/types/construction/EngineType';
 import { GYRO_DEFINITIONS } from '@/types/construction/GyroType';
 import { INTERNAL_STRUCTURE_DEFINITIONS } from '@/types/construction/InternalStructureType';
 import { getEnhancementPrototypeYear } from '@/types/construction/MovementEnhancement';
@@ -130,9 +133,21 @@ function getMechComponentIntroductionDates(
     ),
     ARMOR_DEFINITIONS.find((e) => e.type === unit.armorType),
     GYRO_DEFINITIONS.find((e) => e.type === unit.gyroType),
-    ENGINE_DEFINITIONS.find((e) => e.type === unit.engineType),
   ]) {
     if (definition) components.push(definition);
+  }
+  const engine = ENGINE_DEFINITIONS.find((e) => e.type === unit.engineType);
+  if (engine) {
+    const rating = unit.engineRating ?? 0;
+    components.push({
+      name: rating > 0 ? `${engine.name} ${rating}` : engine.name,
+      introductionYear: getMechEngineIntroductionYear(
+        engine.type,
+        rating,
+        clan,
+        mixed,
+      ),
+    });
   }
   return components;
 }
