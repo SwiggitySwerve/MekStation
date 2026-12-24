@@ -11,6 +11,10 @@ import {
   connectCampaignSyncTransport,
   getActiveCampaignSyncTransport,
 } from '@/lib/campaign/coop/campaignSyncTransport';
+import {
+  rememberHostedCoopMatch,
+  storeCoopCampaignToken,
+} from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
 import { encodeTokenForWire } from '@/types/multiplayer/Player';
 import {
@@ -22,13 +26,13 @@ import {
 
 const ts = '2026-12-24T00:00:00.000Z';
 
-function harness(wireToken = 'token') {
+function harness(wireToken = 'token', playerId = 'guest') {
   const sockets: (ICampaignSyncWebSocket & { sent: string[] })[] = [];
   const transport = connectCampaignSyncTransport({
     expectedCampaignId: 'c1',
     matchId: 'm1',
     role: 'guest',
-    playerId: 'guest',
+    playerId,
     wireToken,
     roomCode: 'ABC234',
     socketFactory: () => {
@@ -259,12 +263,17 @@ describe('campaign transport reconnect', () => {
     expect(h.sockets).toHaveLength(3);
   });
 
-  it('does not time an open socket to a server that never beats', () => {
+  it('gives up an open socket that never hears anything, and reconnects', () => {
     const h = harness();
+    // Counted from the opening, not from the socket's creation.
+    jest.advanceTimersByTime(HEARTBEAT_TIMEOUT_MS / 2);
     h.open();
-    h.inject(dayEvent(1));
-    jest.advanceTimersByTime(HEARTBEAT_TIMEOUT_MS * 4);
-    expect(h.sockets).toHaveLength(1);
+    jest.advanceTimersByTime(HEARTBEAT_TIMEOUT_MS - 1);
+    expect(h.latest().readyState).toBe(1);
+    jest.advanceTimersByTime(1);
+    expect(h.latest().readyState).toBe(3);
+    jest.advanceTimersByTime(RECONNECT_INITIAL_MS);
+    expect(h.sockets).toHaveLength(2);
   });
 
   it('gives up a socket that never opens and keeps retrying', () => {
@@ -380,5 +389,77 @@ describe('campaign transport reconnect', () => {
     jest.advanceTimersByTime(RECONNECT_MAX_MS * 2);
     expect(h.sockets).toHaveLength(1);
     expect(getActiveCampaignSyncTransport('m1')).toBeNull();
+  });
+
+  describe('a sign-in renewed in storage', () => {
+    const HOST = 'pid_2NEpo7TZRRrLZSi2U';
+    const OTHER = 'pid_ABCDEFGHJKLMNPQRSTUVWXY';
+    const bearer = (expiresAt: number, playerId = HOST) =>
+      encodeTokenForWire({
+        playerId,
+        issuedAt: new Date(expiresAt - 120_000).toISOString(),
+        expiresAt: new Date(expiresAt).toISOString(),
+        publicKey: 'key',
+        signature: 'signature',
+      });
+    const store = (wireToken: string, playerId = HOST) =>
+      storeCoopCampaignToken({
+        matchId: 'm1',
+        playerId,
+        wireToken,
+        displayName: 'Host',
+      });
+    const rejoinToken = (h: ReturnType<typeof harness>) => {
+      h.drop();
+      jest.advanceTimersByTime(RECONNECT_INITIAL_MS);
+      h.open();
+      return h.sent()[0]?.token;
+    };
+
+    afterEach(() => {
+      window.sessionStorage.clear();
+      window.localStorage.clear();
+    });
+
+    it('is offered by the next socket', () => {
+      const old = bearer(Date.now() + 60_000);
+      const renewed = bearer(Date.now() + 600_000);
+      const h = harness(old, HOST);
+      h.open();
+      store(renewed);
+      expect(rejoinToken(h)).toBe(renewed);
+    });
+
+    it.each([
+      ['another player', () => bearer(Date.now() + 600_000, OTHER), OTHER],
+      ['an earlier expiry', () => bearer(Date.now() + 30_000), HOST],
+    ])('is not offered when it has %s', (_name, stored, playerId) => {
+      const old = bearer(Date.now() + 60_000);
+      const h = harness(old, HOST);
+      h.open();
+      store(stored(), playerId);
+      expect(rejoinToken(h)).toBe(old);
+    });
+
+    it('reaches a host whose connection dropped after the old one ran out', () => {
+      rememberHostedCoopMatch('m1', HOST);
+      const h = harness(bearer(Date.now() + 1000), HOST);
+      const closed = jest.fn();
+      h.transport.onClose?.(closed);
+      h.open();
+      jest.advanceTimersByTime(2000);
+      h.drop();
+      // No socket is opened with a bearer the server would refuse.
+      jest.advanceTimersByTime(RECONNECT_MAX_MS * 3);
+      expect(h.sockets).toHaveLength(1);
+      expect(closed).not.toHaveBeenCalled();
+
+      const renewed = bearer(Date.now() + 600_000);
+      store(renewed);
+      jest.advanceTimersByTime(RECONNECT_MAX_MS);
+      expect(h.sockets).toHaveLength(2);
+      h.open();
+      expect(h.sent()[0]?.token).toBe(renewed);
+    });
   });
 });

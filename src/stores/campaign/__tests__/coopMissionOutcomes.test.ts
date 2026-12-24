@@ -58,7 +58,10 @@ function outcomeOf(matchId: string): ICombatOutcome {
 function open(coopSession: ICoopSession): string {
   const store = campaignStore();
   store.getState().createCampaign('Co-op', 'mercenary');
-  store.getState().updateCampaign({ coopSession });
+  // Set directly: updateCampaign saves, and takes the session back unsaved.
+  store.setState((state) => ({
+    campaign: { ...state.campaign!, coopSession },
+  }));
   const saveCampaign = jest.fn(() => ({ committed: true as const }));
   store.setState({
     saveCampaign,
@@ -106,6 +109,26 @@ it('records a finished mission once', async () => {
   expect(campaignStore().getState().saveCampaign).toHaveBeenCalledTimes(1);
   expect(await record()).toBe('nothing-to-record');
   expect(fetchImpl).toHaveBeenCalledTimes(1);
+});
+
+it('records the battle fought after one that was closed without a result', async () => {
+  const campaignId = open(createHostCoopSession('ROOM', SESSION));
+  const closed = coopMissionMatchId(campaignId, SESSION, MISSION);
+  const matchId = coopMissionMatchId(campaignId, SESSION, MISSION, 0, 1);
+  const fetchImpl = jest.fn(async (input: RequestInfo | URL) => {
+    const reply = String(input).endsWith(closed)
+      ? {}
+      : { outcome: outcomeOf(matchId) };
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({ meta: { status: 'completed' }, ...reply }),
+    } as Response;
+  });
+  const record = () => recordCoopMissionOutcome(campaignId, MISSION, fetchImpl);
+  expect(await record()).toBe('recorded');
+  expect(campaignStore().getState().processedBattleIds).toEqual([matchId]);
+  expect(await record()).toBe('nothing-to-record');
 });
 
 it('opens the saved campaign instead of applying a battle the server recorded', async () => {
