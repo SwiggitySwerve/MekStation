@@ -16,6 +16,7 @@ import { charger, CHARGER_PRINT } from './charger';
 import { cyclops, CYCLOPS_PRINT } from './cyclops';
 import { firestarter, FIRESTARTER_PRINT } from './firestarter';
 import { goliath, GOLIATH_PRINT } from './goliath';
+import { hunchback } from './hunchback';
 import { javelin, JAVELIN_PRINT } from './javelin';
 import { bounds, isSolid, shells } from './measure';
 import { weldKey, type IPart, type Mesh } from './mesh';
@@ -69,6 +70,7 @@ export const BODIES: Readonly<Record<string, IBodyEntry>> = {
     ]),
   ),
   goliath: fromPrint(GOLIATH_PRINT, goliath),
+  hunchback: { make: hunchback },
   javelin: fromPrint(JAVELIN_PRINT, javelin),
   firestarter: fromPrint(FIRESTARTER_PRINT, firestarter),
   charger: fromPrint(CHARGER_PRINT, charger),
