@@ -25,6 +25,7 @@ import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 import { readGalleryJobs } from '../gallery/inputs';
 import { fitOffsetLauncher } from '../gallery/offsetLauncher';
 import { prepareBody } from '../gallery/prepare';
+import { measuredSeat } from '../gallery/registration';
 import { verifyGalleryResult } from '../gallery/results';
 import { readGalleryRoster, type IGalleryRoster } from '../gallery/rosters';
 import { selectGalleryPrint } from '../gallery/selection';
@@ -245,9 +246,12 @@ itWithModels(
   async () => {
     const { print, record } = await load();
     const { table } = record.levels.board;
-    const seats = table.hardpoints.filter(
-      (h) => !(h.location === L.LEFT_TORSO && h.podFace),
-    );
+    // The launcher is measured on the printed collars before the points file.
+    const seats = table.hardpoints
+      .filter(
+        (h) => !h.extraPoint && !(h.location === L.LEFT_TORSO && h.podFace),
+      )
+      .map(measuredSeat);
     const reference = record.levels.studio.table.hardpoints;
     const stock = print.stock.find((r) => r.id === record.stockId)!.roster
       .loadout;

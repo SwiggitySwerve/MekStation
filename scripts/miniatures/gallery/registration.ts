@@ -158,7 +158,7 @@ export function matchedStockRemovals(
   ).size;
 }
 
-const measuredSeat = (seat: ISeatHardpoint) =>
+export const measuredSeat = (seat: ISeatHardpoint) =>
   (seat.moved?.was as ISeatHardpoint | undefined) ?? seat;
 
 /** A gun can be firmly attached to a different part of the model. Measure

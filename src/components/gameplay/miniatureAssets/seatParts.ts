@@ -90,17 +90,20 @@ export function cover(
   );
 }
 
-/** Keep the reviewed contact surface against the forearm. Extend the
- * saddle in to the bore axis so it also supports a narrower replacement. */
-export function saddle(f: Sculpt, { center, size }: ISeatSaddle): void {
+/** A side saddle runs from the armor to the bore axis. A centered bore
+ * uses both halves of the measured plate across the original socket. */
+export function saddle(
+  f: Sculpt,
+  { center, size, centerBore }: ISeatSaddle,
+): void {
   const [x, y, z] = center;
   const [w, d, h] = size;
   const edge = x + (Math.sign(x) * w) / 2;
   f.block(
     'saddle',
     M.Frame,
-    [edge / 2, y, z],
-    [Math.abs(edge), d, h],
+    centerBore ? center : [edge / 2, y, z],
+    centerBore ? size : [Math.abs(edge), d, h],
     0.06,
     0.05,
   );

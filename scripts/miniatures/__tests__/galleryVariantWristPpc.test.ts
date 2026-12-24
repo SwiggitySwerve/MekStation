@@ -21,6 +21,7 @@ import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 
 import { readGalleryJobs } from '../gallery/inputs';
 import { prepareBody } from '../gallery/prepare';
+import { measuredSeat } from '../gallery/registration';
 import { verifyGalleryResult } from '../gallery/results';
 import { readGalleryRoster, type IGalleryRoster } from '../gallery/rosters';
 import { seatContact } from '../gallery/seats';
@@ -72,13 +73,8 @@ for (const level of LEVELS) {
       ).toEqual([target]);
       const variant = record.variants.find((v) => v.stockId === target)!;
       const proof = variant.wristPpc![level];
-      // The wrist PPC is fitted although three left torso lasers collide.
-      expect(variant.clear).toBe(false);
-      expect(variant[level]).toEqual([
-        'collision:lt-front[0]/lt-front-2[0]',
-        'collision:lt-front[0]/lt-front-3[0]',
-        'collision:lt-front-2[0]/lt-front-3[0]',
-      ]);
+      expect(variant.clear).toBe(true);
+      expect(variant[level]).toEqual([]);
       await expectListedGaps(record);
       const source = record.levels[level].table;
       for (const v of record.variants)
@@ -91,9 +87,9 @@ for (const level of LEVELS) {
       expect(table.hardpoints.filter((s) => s.location === L.LEFT_ARM)).toEqual(
         [proof.seat],
       );
-      const sleeves = source.hardpoints.filter(
-        (s) => s.location === L.LEFT_ARM,
-      );
+      const arm = source.hardpoints.filter((s) => s.location === L.LEFT_ARM);
+      expect(arm).toHaveLength(8);
+      const sleeves = arm.filter((s) => !s.extraPoint).map(measuredSeat);
       expect(sleeves).toHaveLength(2);
       const lower = sleeves[0];
       const base = {

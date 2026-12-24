@@ -243,6 +243,7 @@
   "scripts/miniatures/__tests__/galleryStripRails.test.ts": 710,
   "scripts/miniatures/__tests__/galleryStripSupports.test.ts": 750,
   "scripts/miniatures/__tests__/galleryStripWells.test.ts": 2120,
+  "scripts/miniatures/__tests__/galleryThunderboltGuns.test.ts": 36526,
   "scripts/miniatures/__tests__/galleryTiedBoreHousing.test.ts": 14120,
   "scripts/miniatures/__tests__/galleryTorsoBattery.test.ts": 1590,
   "scripts/miniatures/__tests__/galleryTrimmedPod.test.ts": 1250,

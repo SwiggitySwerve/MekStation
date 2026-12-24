@@ -24,6 +24,7 @@ import { seatFlankBattery } from './flankBattery';
 import { sharesCasting } from './gunCluster';
 import { seatQuadArrays } from './quadArrays';
 import { crownMounts } from './quadCrownFit';
+import { measuredSeat } from './registration';
 import { seatScene, type ISeatScene } from './seatProjection';
 import { patches, makeSeat, seatContact, type IChoice } from './seats';
 import { seatTurnedBays } from './turnedBaySeats';
@@ -221,7 +222,9 @@ export function addSocketSeats(
     let slot = 2;
     while (roots.length) {
       const id = seat.id + '-' + slot;
-      const previous = reference.find((s) => s.id === id);
+      // Match the printed shaft before applying its offset saddle on either mesh.
+      const prior = reference.find((s) => s.id === id);
+      const previous = prior && measuredSeat(prior);
       if (previous) {
         const anchor = seatContact(previous);
         roots.sort((a, b) => distance(anchor, a) - distance(anchor, b));

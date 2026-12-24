@@ -14,7 +14,7 @@ import {
   MechPartMaterial as M,
 } from '../../tabletop/mechKitParts';
 import { seatHardware } from '../seatHardware';
-import { surfaceDigest } from '../surfaces';
+import { groupBounds, surfaceDigest } from '../surfaces';
 import { LEVELS, transformByFrame } from '../weaponGeometry';
 
 const SIZING = { tonnage: 65 };
@@ -43,6 +43,44 @@ const laser = { style: 'laser.s3', frame: turned } as const;
 const calibrated = { ...base, weaponLayouts: [{ slots: [laser] }] } as const;
 
 describe.each(LEVELS)('weapon-specific carrier frames on %s', (level) => {
+  /** @spec docs/miniature-weapon-mounts.md */
+  it('backs both sides of an offset bore and preserves the size of its gun', () => {
+    const seat = {
+      ...base,
+      anchor: { ...base.anchor, rest: { ...IDENTITY_FRAME, scale: 2 } },
+      saddle: { centerBore: true, center: [-0.5, 0, 0.25], size: [2, 1, 2] },
+    } as const;
+    const plate = seatHardware(seat, ['laser.s3'], level, SIZING);
+    const plain = seatHardware(
+      { ...seat, saddle: undefined },
+      ['laser.s3'],
+      level,
+      SIZING,
+    );
+    const support = groupBounds(plate.supports, G.Upper);
+    expect(support.lo).toEqual([-3, -1, -1.5]);
+    expect(support.hi).toEqual([1, 1, 2.5]);
+    const shifted = groupBounds(plate.weapons[0], G.Upper);
+    const before = groupBounds(plain.weapons[0], G.Upper);
+    for (const edge of ['lo', 'hi'] as const) {
+      expect(shifted[edge][0]).toBeCloseTo(before[edge][0] - 1, 5);
+      expect(shifted[edge][1]).toBeCloseTo(before[edge][1], 5);
+      expect(shifted[edge][2]).toBeCloseTo(before[edge][2] + 0.5, 5);
+    }
+    for (const center of [
+      [2, 0, 0],
+      [0, 1, 0],
+      [0, 0, -2],
+    ]) {
+      const errors: string[] = [];
+      validateSeatGeometry(
+        { ...seat, saddle: { ...seat.saddle, center } },
+        'offset',
+        errors,
+      );
+      expect(errors.join()).toContain('saddle');
+    }
+  });
   it('composes the chosen local rotation and offset with the primary pose without turning the support', () => {
     const canonical = seatHardware(
       { ...base, anchor: { ...base.anchor, rest: IDENTITY_FRAME } },
