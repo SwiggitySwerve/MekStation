@@ -167,7 +167,7 @@ const OPEN_CASES: OpenCase[] = [
       'Preview',
       'Fluff',
     ],
-    tonnage: '5.0 t',
+    tonnage: '/ 5,000 kg',
     armor: '20',
     movement: '6/9',
     bv: '190',
@@ -328,7 +328,7 @@ function libraryRow(
   return dialog
     .getByRole('row')
     .filter({ has: cell(1, unit.chassis) })
-    .filter({ has: cell(2, unit.model) });
+    .filter({ has: cell(2, unit.model || '—') });
 }
 
 function statusItem(shell: Page | Locator, label: string) {
@@ -1802,11 +1802,11 @@ test.describe('library persistence and printing', () => {
         await expect(input).toHaveValue('60');
         await input.fill('20');
         await expect(statusItem(shell, 'Weight')).toContainText(
-          '40.5 / 20.0 t',
+          /40\.5\s*\/ 20\.0 t/,
         );
         const bar = shell.locator(':scope > div').first();
         await expectStatsFit(bar);
-        await expect(statusItem(shell, 'Armor')).toContainText('66 over');
+        await expect(statusItem(shell, 'Armor')).toContainText(/176\s*\/ 110/);
         await expect(statusItem(shell, 'Movement')).toContainText('Tracked');
         const checks = shell.getByRole('button', {
           name: /Review vehicle checks, 2 errors/,

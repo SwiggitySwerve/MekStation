@@ -28,7 +28,7 @@ async function openUnit(
     })
     .filter({
       has: page.locator('td:nth-child(2)', {
-        hasText: new RegExp(`^\\s*${model}\\s*$`),
+        hasText: new RegExp(`^\\s*${model || '—'}\\s*$`),
       }),
     });
   await expect(row).toHaveCount(1);

@@ -3,7 +3,7 @@ import React from 'react';
 import { useDeviceType } from '@/hooks/useDeviceType';
 import { useTabManagerStore } from '@/stores/useTabManagerStore';
 
-import { UnitSaveDetails } from './UnitSaveSummary';
+import { UnitSaveSummary } from './UnitSaveSummary';
 
 /** The save state for a phone's checks panel; wide screens show it beside Save. */
 export function usePhoneSaveDetails(): React.ReactElement | undefined {
@@ -14,7 +14,7 @@ export function usePhoneSaveDetails(): React.ReactElement | undefined {
   );
   return isMobile && unitId ? (
     <div className="py-3">
-      <UnitSaveDetails unitId={unitId} unitType={unitType} />
+      <UnitSaveSummary unitId={unitId} unitType={unitType} />
     </div>
   ) : undefined;
 }

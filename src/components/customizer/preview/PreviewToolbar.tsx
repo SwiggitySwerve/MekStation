@@ -233,7 +233,7 @@ export function PreviewToolbar({
             {(['quick', 'paper'] as const).map((view) => (
               <label
                 key={view}
-                className={`has-[:focus-visible]:outline-accent relative flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded px-2.5 text-[0.8125rem] leading-tight font-medium has-[:focus-visible]:outline-2 ${phoneView === view ? 'bg-surface-raised text-text-theme-primary shadow-sm' : 'text-text-theme-secondary'}`}
+                className={`has-[:focus-visible]:outline-accent relative flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded px-2 text-[0.8125rem] leading-tight font-medium has-[:focus-visible]:outline-2 ${phoneView === view ? 'bg-surface-raised text-text-theme-primary shadow-sm' : 'text-text-theme-secondary'}`}
               >
                 <input
                   type="radio"

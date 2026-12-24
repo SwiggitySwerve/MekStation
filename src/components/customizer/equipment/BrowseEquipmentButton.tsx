@@ -9,7 +9,7 @@ export function BrowseEquipmentButton({
   onClick: () => void;
 }): React.ReactElement {
   return (
-    <Button type="button" onClick={onClick} className="mx-2 shrink-0">
+    <Button type="button" onClick={onClick}>
       Browse Equipment
     </Button>
   );

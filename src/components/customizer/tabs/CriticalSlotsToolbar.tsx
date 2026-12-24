@@ -129,6 +129,7 @@ export function CriticalSlotsToolbar({
         label="Critical slot tools"
         aria-expanded={open}
         aria-controls={id}
+        className="max-md:min-h-11 max-md:min-w-11"
         onClick={() => setOpen((value) => !value)}
       />
       <Button
