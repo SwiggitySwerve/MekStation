@@ -1,5 +1,5 @@
 /** One group in one technology: its multiplier and whether it may be bought. */
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
 
 import type { ICampaignOptions } from '@/types/campaign/CampaignOptions';
 
@@ -52,8 +52,9 @@ function buyingSetBy(tech: PriceTech): string | undefined {
 
 /**
  * A group without a value of its own shows the one that counts, greyed, and
- * the group it comes from. A root's number is an option; its buying rule is
- * shown only. The number is sent when the player leaves it.
+ * the group it comes from unless that is the root. A root's number is an
+ * option; its buying rule is shown only. The number is sent when the player
+ * leaves it.
  */
 export function PriceGroupCell({
   options,
@@ -65,6 +66,7 @@ export function PriceGroupCell({
 }: PriceGroupCellProps): React.ReactElement {
   const [draft, setDraft] = useState<string | null>(null);
   const [error, setError] = useState<string | undefined>();
+  const errorId = useId();
   const root = group.parent === undefined;
   const own = root
     ? undefined
@@ -74,7 +76,22 @@ export function PriceGroupCell({
   const inherited = !root && own?.multiplier === undefined;
   const column = PRICE_TECH_LABELS[group.tree][tech];
   const name = `${group.label}, ${column}`;
-  const fromGroup = (id: string): string => `From ${priceGroup(id)!.label}`;
+  // Said only for a group between this one and the root.
+  const numberFrom =
+    inherited && priceGroup(times.from)?.parent ? times.from : undefined;
+  const buyingFrom =
+    !root && own?.mayBuy === undefined && priceGroup(buying.from)?.parent
+      ? buying.from
+      : undefined;
+  const note = [
+    numberFrom && `From ${priceGroup(numberFrom)!.label}`,
+    buyingFrom &&
+      buyingFrom !== numberFrom &&
+      `Buying: from ${priceGroup(buyingFrom)!.label}`,
+    root && buyingSetBy(tech),
+  ]
+    .filter(Boolean)
+    .join('. ');
 
   /** Sends the cell with this field replaced, or nothing when none is left. */
   const send = (change: IPriceCell): void =>
@@ -98,12 +115,12 @@ export function PriceGroupCell({
   };
 
   return (
-    <div role="cell" className="min-w-0 space-y-1" onFocus={onEdit}>
-      <div className="text-text-theme-secondary text-xs font-medium @[44rem]:hidden">
-        {column}
-      </div>
-      <div className="flex items-start gap-1">
-        <div className="w-24">
+    <div role="cell" className="min-w-0" onFocus={onEdit}>
+      <div className="flex items-center gap-1">
+        <span className="text-text-theme-secondary w-[5.5rem] shrink-0 text-xs font-medium @[52rem]:hidden">
+          {column}
+        </span>
+        <div className="w-[4.5rem] shrink-0">
           <Input
             type="number"
             inputMode="decimal"
@@ -111,10 +128,11 @@ export function PriceGroupCell({
             min={0}
             step={0.1}
             aria-label={`Price multiplier: ${name}`}
-            className={inherited ? '!text-text-theme-secondary italic' : ''}
+            aria-invalid={error ? true : undefined}
+            aria-describedby={error ? errorId : undefined}
+            className={`${inherited ? '!text-text-theme-secondary italic' : ''} ${error ? '!border-red-500' : ''}`}
             value={draft ?? String(times.value)}
             disabled={disabled}
-            error={error}
             onChange={(event) => setDraft(event.target.value)}
             onBlur={commit}
             onKeyDown={(event) => {
@@ -122,44 +140,43 @@ export function PriceGroupCell({
             }}
           />
         </div>
-        {own && !disabled ? (
-          <IconButton
-            icon="undo"
-            label={`Reset ${name}`}
-            onClick={() => {
-              setDraft(null);
-              setError(undefined);
-              onChange(group.id, tech, undefined);
-            }}
-          />
-        ) : null}
+        <span className="w-9 shrink-0 pointer-coarse:w-11">
+          {own && !disabled ? (
+            <IconButton
+              icon="undo"
+              label={`Reset ${name}`}
+              onClick={() => {
+                setDraft(null);
+                setError(undefined);
+                onChange(group.id, tech, undefined);
+              }}
+            />
+          ) : null}
+        </span>
+        <Checkbox
+          aria-label={`May Be Bought: ${name}`}
+          label={
+            <span
+              className={
+                own?.mayBuy === undefined ? 'text-text-theme-secondary' : ''
+              }
+            >
+              Buy
+            </span>
+          }
+          checked={buying.value}
+          disabled={disabled || root}
+          onChange={(mayBuy) => send({ mayBuy })}
+        />
       </div>
-      {inherited ? (
-        <p className="text-text-theme-secondary text-xs">
-          {fromGroup(times.from)}
+      {error ? (
+        <p id={errorId} role="alert" className="text-xs text-red-400">
+          {error}
         </p>
       ) : null}
-      <Checkbox
-        aria-label={`May Be Bought: ${name}`}
-        label={
-          <span
-            className={
-              own?.mayBuy === undefined ? 'text-text-theme-secondary' : ''
-            }
-          >
-            May Be Bought
-          </span>
-        }
-        checked={buying.value}
-        disabled={disabled || root}
-        onChange={(mayBuy) => send({ mayBuy })}
-      />
-      {root ? (
-        <p className="text-text-theme-secondary text-xs">{buyingSetBy(tech)}</p>
-      ) : own?.mayBuy === undefined &&
-        (!buying.value || priceGroup(buying.from)?.parent) ? (
-        <p className="text-text-theme-secondary text-xs">
-          {`Buying: from ${priceGroup(buying.from)!.label}`}
+      {note ? (
+        <p className="text-text-theme-secondary pl-[5.75rem] text-xs @[52rem]:pl-0">
+          {note}
         </p>
       ) : null}
     </div>

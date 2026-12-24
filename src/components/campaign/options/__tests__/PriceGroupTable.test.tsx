@@ -44,7 +44,7 @@ it('shows the wider number where a group has none, and says whose', () => {
   expect(buyable('Spheroid DropShips, Clan')).not.toBeChecked();
   const inside = within(row('dropShip/spheroid')!);
   expect(inside.getByText('From DropShips')).toBeInTheDocument();
-  expect(inside.getByText('Buying: from DropShips')).toBeInTheDocument();
+  expect(inside.queryByText(/All Units/)).not.toBeInTheDocument();
   expect(number('DropShips, Clan')).toHaveValue(3);
   expect(
     within(row('dropShip')!).queryByText('From DropShips'),
@@ -162,4 +162,18 @@ it('follows the edited row with its example', () => {
   expect(example).toHaveTextContent('Locust LCT-1V');
   fireEvent.focus(number('DropShips, Inner Sphere'));
   expect(example).toHaveTextContent('Union');
+});
+
+it('shows only the wanted groups and the rows above them', () => {
+  show(
+    { [DROPSHIPS]: { multiplier: 3 } },
+    { only: new Set(['dropShip/spheroid']) },
+  );
+  for (const id of ['units', 'dropShip', 'dropShip/spheroid'])
+    expect(row(id)).not.toBeNull();
+  expect(row('dropShip/aerodyne')).toBeNull();
+  expect(row('mech')).toBeNull();
+  expect(
+    screen.queryByRole('button', { name: 'Close DropShips' }),
+  ).not.toBeInTheDocument();
 });

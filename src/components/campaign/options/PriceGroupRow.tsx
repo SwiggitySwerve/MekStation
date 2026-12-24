@@ -1,4 +1,4 @@
-/** One group of the price table: a line with a mouse, a card on a phone. */
+/** One group of the price table: a line when wide, a card when narrow. */
 import React from 'react';
 
 import type { ICampaignOptions } from '@/types/campaign/CampaignOptions';
@@ -39,7 +39,7 @@ export function PriceGroupRow({
     <div
       role="row"
       data-testid={`price-row-${group.id}`}
-      className={`border-border-theme-subtle grid grid-cols-1 gap-3 rounded border p-2 @[44rem]:rounded-none @[44rem]:border-0 @[44rem]:border-t ${columns}`}
+      className={`border-border-theme-subtle grid grid-cols-1 gap-1 rounded border px-2 py-1 @[52rem]:gap-3 @[52rem]:rounded-none @[52rem]:border-0 @[52rem]:border-t ${columns}`}
     >
       <div
         role="rowheader"
@@ -56,7 +56,7 @@ export function PriceGroupRow({
         ) : (
           <span className="w-9 shrink-0 pointer-coarse:w-11" />
         )}
-        <div className="min-w-0 py-1">
+        <div className="min-w-0 py-2">
           <div className="text-text-theme-primary text-sm font-medium">
             {group.label}
           </div>

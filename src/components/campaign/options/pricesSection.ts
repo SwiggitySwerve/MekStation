@@ -7,6 +7,8 @@ import type { ICampaignOptionState } from '@/types/campaign/options/workingOptio
 
 import { ROOT_PRICE_OPTIONS } from '@/lib/finances/priceSettings';
 import {
+  ALL_EQUIPMENT,
+  ALL_UNITS,
   PRICE_TECHS,
   type PriceGroupTree,
   type PriceTech,
@@ -37,32 +39,68 @@ export interface IPriceTableView {
   readonly search?: string;
   readonly tech?: PriceTech;
   readonly tree?: PriceGroupTree;
+  /** Only these groups and the rows above them. */
+  readonly only?: ReadonlySet<string>;
+}
+
+const ROOT_GROUPS: ReadonlySet<string> = new Set([ALL_UNITS, ALL_EQUIPMENT]);
+
+/** The groups, roots included, with a value of their own in these columns. */
+function changedGroups(
+  fields: readonly ICampaignOptionState[],
+  { priceGroups }: ICampaignOptions,
+  tech?: PriceTech,
+): ReadonlySet<string> {
+  const techs = tech ? [tech] : PRICE_TECHS;
+  const found = new Set<string>();
+  for (const [cellId, cell] of Object.entries(priceGroups ?? {})) {
+    const [group = '', column] = cellId.split('|');
+    if (cell.multiplier === undefined && cell.mayBuy === undefined) continue;
+    if (techs.some((one) => one === column)) found.add(group);
+  }
+  const changed = new Set(
+    fields.filter((field) => !field.isDefault).map((field) => field.id),
+  );
+  for (const [tree, root] of [
+    ['units', ALL_UNITS],
+    ['equipment', ALL_EQUIPMENT],
+  ] as const)
+    if (techs.some((one) => changed.has(ROOT_PRICE_OPTIONS[tree][one])))
+      found.add(root);
+  return found;
 }
 
 /**
  * What to show of the table, or undefined when the filters leave nothing of
- * it. A search for a group shows that group; a search that only matches the
- * words of the six main prices shows the whole table.
+ * it. "Changed From Default" keeps the groups with a value of their own. A
+ * search for a group shows that group; a search that only matches the words of
+ * the settings in Prices shows the two root rows.
  */
 export function priceTableView(
   fields: readonly ICampaignOptionState[],
-  changed: number,
+  options: ICampaignOptions,
   { search, show, tech, kind }: IOptionFilters,
 ): IPriceTableView | undefined {
-  if (show === 'changed' && changed === 0) return undefined;
+  const column = tech === '' ? undefined : tech === 'mixed' ? 'shared' : tech;
+  const only =
+    show === 'changed' ? changedGroups(fields, options, column) : undefined;
   const view: IPriceTableView = {
-    tech: tech === '' ? undefined : tech === 'mixed' ? 'shared' : tech,
+    tech: column,
     tree: kind === '' ? undefined : kind,
+    only,
   };
-  if (!search.trim()) return view;
   const trees = view.tree ? [view.tree] : (['units', 'equipment'] as const);
-  const inGroups = trees.some(
-    (tree) => priceGroupRows(tree, new Set(), search).length > 0,
-  );
-  if (inGroups) return { ...view, search };
-  return fields.some(({ meta }) =>
-    matchesSearch(search, `${meta.label} ${meta.description}`),
+  const rows = (text: string): boolean =>
+    trees.some(
+      (tree) => priceGroupRows(tree, new Set(), text, only).length > 0,
+    );
+  if (!search.trim()) return !only || rows('') ? view : undefined;
+  if (rows(search)) return { ...view, search };
+  return fields.some(
+    (field) =>
+      (!only || !field.isDefault) &&
+      matchesSearch(search, `${field.meta.label} ${field.meta.description}`),
   )
-    ? view
+    ? { ...view, only: ROOT_GROUPS }
     : undefined;
 }

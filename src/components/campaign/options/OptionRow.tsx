@@ -88,7 +88,7 @@ export function OptionRow({
       <div>
         <label
           htmlFor={id}
-          className="text-text-theme-primary text-sm font-medium"
+          className={`text-text-theme-primary text-sm font-medium ${disabled ? 'opacity-60' : ''}`}
         >
           {label}
         </label>

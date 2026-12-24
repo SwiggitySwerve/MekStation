@@ -29,27 +29,31 @@ const hasNarrower = (id: string): boolean =>
   PRICE_GROUPS.some((one) => one.parent === id);
 
 /**
- * A tree's rows in order. Without a search, a row shows when every wider row
- * is open. With one, the rows whose own or a wider row's label holds the text
- * show, with every row above them, all of them open.
+ * A tree's rows in order. Without a search or a set of wanted groups, a row
+ * shows when every wider row is open. Otherwise the wanted groups show (all of
+ * them without a set), of those the ones whose own or a wider row's label holds
+ * the search text, with every row above them, all of them open.
  */
 export function priceGroupRows(
   tree: PriceGroupTree,
   open: ReadonlySet<string>,
   search = '',
+  only?: ReadonlySet<string>,
 ): readonly IPriceGroupRow[] {
   const groups = PRICE_GROUPS.filter((one) => one.tree === tree);
   const wanted = search.trim().toLowerCase();
+  const filtered = wanted !== '' || only !== undefined;
   const found = new Set<string>();
-  if (wanted)
+  if (filtered)
     for (const { id } of groups) {
+      if (only && !only.has(id)) continue;
       const path = priceGroupPath(id);
       if (path.some((one) => one.label.toLowerCase().includes(wanted)))
         path.forEach((one) => found.add(one.id));
     }
   return groups
     .filter((group) =>
-      wanted
+      filtered
         ? found.has(group.id)
         : priceGroupPath(group.id)
             .slice(1)
@@ -59,7 +63,7 @@ export function priceGroupRows(
       group,
       depth: priceGroupPath(group.id).length - 1,
       hasNarrower: hasNarrower(group.id),
-      isOpen: wanted ? true : open.has(group.id),
+      isOpen: filtered || open.has(group.id),
     }));
 }
 

@@ -176,12 +176,12 @@ export function CampaignOptionsPanel({
             ),
             table:
               prices && hasTable
-                ? priceTableView(section.fields, section.changed, listed)
+                ? priceTableView(section.fields, options, listed)
                 : undefined,
           };
         })
         .filter((section) => section.matched.length > 0 || section.table),
-    [all, listed, hasTable],
+    [all, options, listed, hasTable],
   );
   const changed = all.reduce((sum, section) => sum + section.changed, 0);
 
@@ -211,7 +211,7 @@ export function CampaignOptionsPanel({
       ids: idsOf(section),
     });
   return (
-    <div className="max-w-5xl space-y-4" data-testid="campaign-options-panel">
+    <div className="space-y-4" data-testid="campaign-options-panel">
       {lockedReason ? <Notice tone="info">{lockedReason}</Notice> : null}
       <OptionToolbar filters={filters} onChange={filter} />
       {reset && (

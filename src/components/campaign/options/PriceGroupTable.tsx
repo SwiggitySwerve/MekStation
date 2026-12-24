@@ -33,6 +33,8 @@ export interface PriceGroupTableProps {
   readonly tree?: PriceGroupTree;
   /** Show only this technology's column. */
   readonly tech?: PriceTech;
+  /** Only these groups and the rows above them. */
+  readonly only?: ReadonlySet<string>;
   readonly onChange: (
     group: string,
     tech: PriceTech,
@@ -40,15 +42,25 @@ export interface PriceGroupTableProps {
   ) => void;
 }
 
-interface ISectionProps extends Omit<PriceGroupTableProps, 'search' | 'tree'> {
+interface ISectionProps extends Omit<
+  PriceGroupTableProps,
+  'search' | 'tree' | 'only'
+> {
   readonly tree: PriceGroupTree;
   readonly title: string;
   readonly rows: readonly IPriceGroupRow[];
   readonly onToggle: (id: string) => void;
-  readonly searching: boolean;
+  /** A search or a filter chose the rows; none of them can be closed. */
+  readonly filtered: boolean;
 }
 
-/** One tree: its example, the column names and its rows. */
+/** Scrolls a field reached by keyboard out from under the stuck headings. */
+function reveal({ target }: React.FocusEvent): void {
+  if (target.scrollIntoView && target.matches(':focus-visible'))
+    target.scrollIntoView({ block: 'nearest' });
+}
+
+/** One tree: its example and column names, which stay in view, and its rows. */
 function PriceSection({
   tree,
   title,
@@ -56,7 +68,7 @@ function PriceSection({
   options,
   lockedReason,
   tech,
-  searching,
+  filtered,
   onToggle,
   onChange,
 }: ISectionProps): React.ReactElement {
@@ -66,8 +78,8 @@ function PriceSection({
   });
   const techs = tech ? [tech] : PRICE_TECHS;
   const columns = tech
-    ? '@[44rem]:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]'
-    : '@[44rem]:grid-cols-[minmax(0,1.5fr)_repeat(3,minmax(0,1fr))]';
+    ? '@[52rem]:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]'
+    : '@[52rem]:grid-cols-[minmax(0,1.5fr)_repeat(3,minmax(0,1fr))]';
   // A search can hide the row being edited; the root then gives the example.
   const shown = rows.some(({ group }) => group.id === edited.group);
   const example = priceExample(
@@ -76,24 +88,32 @@ function PriceSection({
     tech ?? edited.tech,
   );
   return (
-    <section className="space-y-2">
-      <h3 className="text-text-theme-primary text-sm font-semibold">{title}</h3>
-      {example ? (
-        <p
-          className="text-text-theme-secondary text-xs"
-          data-testid={`price-example-${tree}`}
-        >
-          {`Example: ${example}`}
-        </p>
-      ) : null}
+    <section
+      role="table"
+      aria-label={`${title} Prices`}
+      className="space-y-2 @[52rem]:space-y-0 [&_button]:scroll-mt-28 [&_input]:scroll-mt-28"
+      onFocus={reveal}
+    >
       <div
-        role="table"
-        aria-label={`${title} Prices`}
-        className="space-y-2 @[44rem]:space-y-0"
+        role="presentation"
+        className="bg-surface-base sticky top-0 z-10 space-y-1 py-2"
       >
+        <div role="caption" className="px-2">
+          <h3 className="text-text-theme-primary text-sm font-semibold">
+            {title}
+          </h3>
+          {example ? (
+            <p
+              className="text-text-theme-secondary text-xs"
+              data-testid={`price-example-${tree}`}
+            >
+              {`Example: ${example}`}
+            </p>
+          ) : null}
+        </div>
         <div
           role="row"
-          className={`text-text-theme-secondary hidden gap-3 px-2 pb-1 text-xs font-medium @[44rem]:grid ${columns}`}
+          className={`text-text-theme-secondary hidden gap-3 px-2 text-xs font-medium @[52rem]:grid ${columns}`}
         >
           <div role="columnheader">Group</div>
           {techs.map((one) => (
@@ -102,20 +122,20 @@ function PriceSection({
             </div>
           ))}
         </div>
-        {rows.map((one) => (
-          <PriceGroupRow
-            key={one.group.id}
-            row={one}
-            columns={columns}
-            techs={techs}
-            options={options}
-            disabled={lockedReason !== undefined}
-            onToggle={searching ? undefined : () => onToggle(one.group.id)}
-            onChange={onChange}
-            onEdit={(edit) => setEdited({ group: one.group.id, tech: edit })}
-          />
-        ))}
       </div>
+      {rows.map((one) => (
+        <PriceGroupRow
+          key={one.group.id}
+          row={one}
+          columns={columns}
+          techs={techs}
+          options={options}
+          disabled={lockedReason !== undefined}
+          onToggle={filtered ? undefined : () => onToggle(one.group.id)}
+          onChange={onChange}
+          onEdit={(edit) => setEdited({ group: one.group.id, tech: edit })}
+        />
+      ))}
     </section>
   );
 }
@@ -128,6 +148,7 @@ const SECTIONS = [
 export function PriceGroupTable({
   search,
   tree,
+  only,
   ...props
 }: PriceGroupTableProps): React.ReactElement {
   const [open, setOpen] = useState<ReadonlySet<string>>(
@@ -142,7 +163,7 @@ export function PriceGroupTable({
   const sections = SECTIONS.filter((section) => !tree || section.tree === tree)
     .map((section) => ({
       ...section,
-      rows: priceGroupRows(section.tree, open, search),
+      rows: priceGroupRows(section.tree, open, search, only),
     }))
     .filter(({ rows }) => rows.length > 0);
 
@@ -151,7 +172,7 @@ export function PriceGroupTable({
       {sections.length ? (
         <p className="text-text-theme-secondary text-sm">
           A number set on a group replaces the number of the wider group; the
-          two are not multiplied.
+          two are not multiplied. Tick Buy where a group May Be Bought.
         </p>
       ) : null}
       {sections.map((section) => (
@@ -159,7 +180,7 @@ export function PriceGroupTable({
           key={section.tree}
           {...props}
           {...section}
-          searching={Boolean(search?.trim())}
+          filtered={Boolean(search?.trim()) || only !== undefined}
           onToggle={toggle}
         />
       ))}

@@ -48,7 +48,7 @@ export function OptionSection({
         }
       >
         {onReset && changed > 0 && (
-          <div className="flex justify-end">
+          <div className="mb-3 flex justify-end">
             <Button variant="danger" onClick={onReset}>
               Reset {title}
             </Button>

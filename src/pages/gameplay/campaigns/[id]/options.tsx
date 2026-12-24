@@ -72,7 +72,12 @@ export default function CampaignOptionsPage(): React.ReactElement {
           onReset={(ids) => report(resetCampaignOptions(ids))}
         />
       )}
-      {loaded && <CampaignPresetFileControls />}
+      {loaded && (
+        // The presets box has its own narrower limit; here it is as wide as the options.
+        <div className="[&>*]:!max-w-none">
+          <CampaignPresetFileControls />
+        </div>
+      )}
     </CampaignPageFrameFromShell>
   );
 }
