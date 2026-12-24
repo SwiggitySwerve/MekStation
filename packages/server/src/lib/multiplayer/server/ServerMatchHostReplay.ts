@@ -17,6 +17,10 @@ import type {
 
 import { rulesFingerprint } from '@/constants/appVersion';
 import {
+  openingHidesMinefields,
+  playerMinefieldEvents,
+} from '@/lib/battle-session/hiddenMinefields';
+import {
   AuthorizedViewerError,
   AuthorizedViewerResolver,
   mintVerifiedPrincipal,
@@ -336,7 +340,11 @@ export async function handleReconnectRequest(
     matchId: ctx.matchId,
     metadata,
     channel,
-    getEventsFromSeq: (seq) => getEventsFromSeq(ctx, seq),
+    // Both peers of this channel are players.
+    getEventsFromSeq: async (seq) =>
+      playerMinefieldEvents(await getEventsFromSeq(ctx, 0)).filter(
+        (event) => event.sequence >= seq,
+      ),
   });
 }
 
@@ -645,7 +653,10 @@ async function sealedChoiceAudienceContext(ctx: IServerMatchHostReplayContext) {
       meta.config,
     );
   } catch {
-    return undefined;
+    // Without seats nothing sealed is shown, and no dice of a mined battle.
+    return {
+      hidesMinefields: openingHidesMinefields(ctx.session.getSession().events),
+    };
   }
 }
 
