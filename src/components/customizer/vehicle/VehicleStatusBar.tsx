@@ -182,7 +182,12 @@ function calculateArmorStats(
     | 'turret'
     | 'secondaryTurret'
   >,
-): { allocated: number; available: number; unallocated: number } {
+): {
+  allocated: number;
+  available: number;
+  maximum: number;
+  unallocated: number;
+} {
   const figures = getVehicleArmorEditorFigures({
     ...state,
     profile: getVehicleArmorProfile(state),
@@ -190,6 +195,7 @@ function calculateArmorStats(
   return {
     allocated: figures.allocatedPoints,
     available: figures.availablePoints,
+    maximum: figures.maxTotalArmor,
     unallocated: figures.unallocatedPoints,
   };
 }
@@ -579,13 +585,13 @@ function VehicleReadouts({
           label="Armor"
           value={armorStats.allocated}
           subValue={
-            Number.isFinite(armorStats.available)
-              ? `/ ${armorStats.available}`
+            Number.isFinite(armorStats.maximum)
+              ? `/ ${armorStats.maximum}`
               : '/ —'
           }
-          fill={armorStats.allocated / armorStats.available || 0}
+          fill={armorStats.allocated / armorStats.maximum || 0}
           status={armorStatus}
-          title="Points placed of the points the armor weight gives"
+          title={`${armorStats.allocated} of ${armorStats.available} available (${armorStats.maximum} max)`}
         />
 
         {turret && (

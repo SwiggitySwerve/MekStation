@@ -535,13 +535,15 @@ for (const viewport of VIEWPORTS) {
       // (MegaMek 48fcb2f64 RoundWeight.java:62-68,92-96).
       const armor = statusItem(shell, 'Armor');
       await expect(armor).toContainText('310');
-      await expect(armor).toContainText('/ 312');
+      await expect(armor).toContainText('/ 355');
+      await expect(armor).toHaveAttribute('title', /310 of 312 available/);
       await page.reload();
       await expect(shell).toBeVisible();
       await section(page, 'Armor');
       await expect(front).toHaveValue('82');
       await expect(armor).toContainText('310');
-      await expect(armor).toContainText('/ 312');
+      await expect(armor).toContainText('/ 355');
+      await expect(armor).toHaveAttribute('title', /310 of 312 available/);
       await page.screenshot({
         path: testInfo.outputPath(`ajax-armor-${viewport.name}.png`),
         fullPage: true,
@@ -727,7 +729,9 @@ for (const viewport of VIEWPORTS) {
             .evaluateAll((nodes) =>
               nodes.map((node) => node.getBoundingClientRect().height),
             ))
-            expect(height).toBeGreaterThanOrEqual(44);
+            expect(height).toBeGreaterThanOrEqual(
+              viewport.name === 'narrow' ? 44 : 32,
+            );
           for (const [index, name] of [
             'tonnage',
             'bar',

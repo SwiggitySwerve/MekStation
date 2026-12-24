@@ -264,6 +264,18 @@ describe('AerospaceArmorTab Auto-Allocate confirmation with the real store', () 
     expect(window.confirm).not.toHaveBeenCalled();
   });
 
+  it('allocates without a question when no location has points', () => {
+    const store = createStore({
+      armorAllocation: createEmptyAerospaceArmorAllocation(),
+    });
+    render(tree(store));
+    fireEvent.click(screen.getByTestId('aerospace-armor-auto-allocate'));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(
+      Object.values(store.getState().armorAllocation).some((n) => (n ?? 0) > 0),
+    ).toBe(true);
+  });
+
   it('keeps allocation and modification state unchanged when Cancel is chosen', () => {
     const store = createStore();
     const before = store.getState();

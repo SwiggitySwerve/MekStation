@@ -103,6 +103,12 @@ function valueElement(label: string): Element | null {
   return screen.getByText(label).nextElementSibling;
 }
 
+/** Points placed "of" the points the armor weight pays for, from the tooltip. */
+function paidArmor(): string {
+  const title = screen.getByText('Armor').parentElement?.getAttribute('title');
+  return title?.replace(/ available.*$/, '') ?? '';
+}
+
 /** Free tons: the design weight under the Weight cell minus the weight used. */
 function weightFree(): number {
   const [used, design] = item('Weight');
@@ -131,7 +137,7 @@ describe('vehicle checks', () => {
     expect(trigger).not.toHaveTextContent('VAL-VEHICLE');
     expect(item('Weight')).toEqual(['60.5', '/ 50.0 t']);
     expect(valueElement('Weight')).toHaveClass('text-red-400');
-    expect(item('Armor')).toEqual(['240', '/ 215']);
+    expect(paidArmor()).toBe('240 of 215');
     expect(valueElement('Armor')).toHaveClass('text-red-400');
     expect(screen.queryByText(/^-.*%$/)).toBeNull();
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -230,12 +236,14 @@ describe('VehicleStatusBar — full layout', () => {
   it('shows allocated armor and the unallocated remainder', () => {
     // 8 t of standard armor = 128 points; 100 allocated
     renderBar();
-    expect(item('Armor')).toEqual(['100', '/ 128']);
+    expect(paidArmor()).toBe('100 of 128');
+    // The strip counts against the most the design can carry, as a 'Mech's does.
+    expect(item('Armor')).toEqual(['100', '/ 215']);
   });
 
   it('reports a class-total excess independently of concentrated location armor', () => {
     renderBar({ armorTonnage: 40, armorAllocation: { ...ARMOR, Front: 170 } });
-    expect(item('Armor')).toEqual(['240', '/ 215']);
+    expect(paidArmor()).toBe('240 of 215');
     expect(valueElement('Armor')).toHaveClass('text-red-400');
     // The class total is the shared source rule's (one owner, 3.2-vd 4a-1).
     expect(checks()).toBe('2 errors');
@@ -251,33 +259,33 @@ describe('VehicleStatusBar — full layout', () => {
       armorAllocation: { ...createEmptyVehicleArmorAllocation(), Front: 19 },
     };
     const view = renderBar(state);
-    expect(item('Armor')).toEqual(['19', '/ 19']);
+    expect(paidArmor()).toBe('19 of 19');
     rerenderBar(view, { ...state, armorTechRating: 4 });
-    expect(item('Armor')).toEqual(['19', '/ 17']);
+    expect(paidArmor()).toBe('19 of 17');
     expect(valueElement('Armor')).toHaveClass('text-red-400');
     rerenderBar(view, { ...state, armorTechRating: 4, barRating: 8 });
-    expect(item('Armor')).toEqual(['19', '/ 22']);
+    expect(paidArmor()).toBe('19 of 22');
   });
 
   it('recomputes the class ceiling when tonnage or support motion changes', () => {
     const view = renderBar({ armorTonnage: 40 });
-    expect(item('Armor')).toEqual(['100', '/ 215']);
+    expect(paidArmor()).toBe('100 of 215');
     rerenderBar(view, { armorTonnage: 40, tonnage: 60 });
-    expect(item('Armor')).toEqual(['100', '/ 250']);
+    expect(paidArmor()).toBe('100 of 250');
     rerenderBar(view, { armorTonnage: 40, unitType: UnitType.SUPPORT_VEHICLE });
-    expect(item('Armor')).toEqual(['100', '/ 104']);
+    expect(paidArmor()).toBe('100 of 104');
     rerenderBar(view, {
       armorTonnage: 40,
       unitType: UnitType.SUPPORT_VEHICLE,
       motionType: GroundMotionType.HOVER,
     });
-    expect(item('Armor')).toEqual(['100', '/ 54']);
+    expect(paidArmor()).toBe('100 of 54');
     expect(valueElement('Armor')).toHaveClass('text-red-400');
   });
 
   it('reports fully allocated armor', () => {
     renderBar({ armorTonnage: 100 / 16, armorAllocation: ARMOR });
-    expect(item('Armor')).toEqual(['100', '/ 100']);
+    expect(paidArmor()).toBe('100 of 100');
   });
 
   it('shows the turret item only when a turret is present', () => {
@@ -406,10 +414,10 @@ describe('VehicleStatusBar — reacts to the store fields it derives from', () =
   it('armor stats follow armor allocation and armor tonnage', () => {
     const view = renderBar();
     rerenderBar(view, { armorAllocation: FRONT_40 });
-    expect(item('Armor')).toEqual(['110', '/ 128']);
+    expect(paidArmor()).toBe('110 of 128');
 
     rerenderBar(view, { armorAllocation: FRONT_40, armorTonnage: 4 });
-    expect(item('Armor')).toEqual(['110', '/ 64']);
+    expect(paidArmor()).toBe('110 of 64');
     expect(valueElement('Armor')).toHaveClass('text-red-400');
   });
 
@@ -448,7 +456,7 @@ describe('VehicleStatusBar — the strip', () => {
     renderBar();
     expect(item('Weight')).toEqual(['28.5', '/ 50.0 t']);
     expect(item('Movement')).toEqual(['4/6', 'Tracked']);
-    expect(item('Armor')).toEqual(['100', '/ 128']);
+    expect(item('Armor')).toEqual(['100', '/ 215']);
     expect(item('BV')[0]).toMatch(/^[\d,]+$/);
   });
 });

@@ -240,14 +240,14 @@ export function AerospaceStatusBar({
           value={armorBudget.allocatedPoints}
           subValue={
             armorBudget.unallocatedPoints !== undefined
-              ? `/ ${armorBudget.availablePoints}`
+              ? `/ ${armorBudget.maximumPoints ?? '—'}`
               : armorBudget.overCapPoints > 0
                 ? 'over max'
                 : '—'
           }
           fill={
-            armorBudget.availablePoints
-              ? armorBudget.allocatedPoints / armorBudget.availablePoints
+            armorBudget.maximumPoints
+              ? armorBudget.allocatedPoints / armorBudget.maximumPoints
               : undefined
           }
           status={armorStatus}
