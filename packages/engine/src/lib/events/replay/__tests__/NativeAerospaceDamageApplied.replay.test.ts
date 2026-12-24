@@ -19,9 +19,12 @@ import type {
   ISIReducedEvent,
   IUnitDestroyedEvent,
 } from '@/utils/gameplay/aerospace/events';
-import type { IAerospaceCombatState } from '@/utils/gameplay/aerospace/state';
+import type {
+  IAerospaceCombatState,
+  IFlightState,
+} from '@/utils/gameplay/aerospace/state';
 
-import { GameEventType, GameSide } from '@/types/gameplay';
+import { Facing, GameEventType, GameSide } from '@/types/gameplay';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { createAttackDeclaredEvent } from '@/utils/gameplay/gameEvents';
 import { prepareEventForSerialization } from '@/utils/gameplay/gameEvents/serialization';
@@ -37,6 +40,7 @@ import type {
 } from '../CombatAerospaceDamageSchemas';
 
 import { VALID_COMBAT_DAMAGE_EVENT_PAYLOADS } from '../__fixtures__/CombatDamageBaselineSchemaPack.fixture';
+import { flightStateSchema } from '../CombatAerospaceDamageSchemas';
 import { REPLAY_BASELINE_DOMAIN_SCHEMA_PACK } from '../ReplayBaselineDomainRegistry';
 import {
   createReplayCheckpointMetadata,
@@ -482,4 +486,24 @@ describe('native aerospace DamageApplied replay', () => {
       kind: 'full-replay',
     });
   });
+});
+
+it('stores the state of an aircraft after any flight', () => {
+  const flight: Required<IFlightState> = {
+    path: [
+      { q: 0, r: 1 },
+      { q: 0, r: 0 },
+    ],
+    facings: [Facing.North, Facing.North],
+    straightHexes: 1,
+    thrust: 1,
+    thrustInOneHex: 1,
+    overThrust: true,
+    descent: 1,
+    exit: 'return',
+    struck: 'foe',
+    pulledUp: true,
+    strafing: { terrain: 1 },
+  };
+  expect(flightStateSchema.parse(flight)).toEqual(flight);
 });

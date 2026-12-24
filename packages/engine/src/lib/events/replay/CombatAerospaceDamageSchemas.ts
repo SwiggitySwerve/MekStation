@@ -62,7 +62,7 @@ function armorWithinMax(current: ArcArmor, max: ArcArmor): boolean {
   });
 }
 
-const flightStateSchema = z
+export const flightStateSchema = z
   .object({
     path: z.array(hexCoordinateSchema),
     facings: z.array(z.nativeEnum(Facing)),
@@ -74,6 +74,7 @@ const flightStateSchema = z
     exit: z.enum(['return', 'for-good']).optional(),
     struck: z.string().optional(),
     pulledUp: z.literal(true).optional(),
+    strafing: z.object({ terrain: count }).strict().optional(),
   })
   .strict();
 
