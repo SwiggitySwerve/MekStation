@@ -81,8 +81,8 @@ export interface UseUnitInspectorProjectionOptions {
   readonly session: IGameSession;
   /** Local viewer's player id. */
   readonly viewerPlayerId: PlayerId;
-  /** The game side the viewer controls. */
-  readonly viewerSide: GameSide;
+  /** The game side the viewer controls; null for a watcher. */
+  readonly viewerSide: GameSide | null;
   /**
    * Per-opponent intel tier map from `ITacticalShellState.opponentVisibilityScopes`.
    * Key = opponent player id. Missing key defaults to 'rough'.
