@@ -369,14 +369,10 @@ const TakeOverIntentSchema = z.object({
 });
 
 /**
- * ForfeitMatch — host-only escape hatch. Concedes the match on behalf
- * of the side that has the timed-out seat so the other humans get
- * credit for a clean win instead of a hung lobby. Server resolves which
- * side to concede based on the host's own side assignment (host
- * forfeits the OPPOSITE side — i.e., declares the host's opponent the
- * winner). For Wave 4 we keep the resolution simple: concede the side
- * that is NOT the host's side. In a co-op mission that side is the
- * server's, so the host gives up their own side instead.
+ * ForfeitMatch: host only, in a match in progress. Between players the side
+ * facing the host LOSES, and the server takes it only while that side is
+ * missing: the battle waits for every human player on it. In a co-op mission
+ * that side is the server's, so the host's own side loses instead.
  */
 const ForfeitMatchIntentSchema = z.object({
   kind: z.literal('ForfeitMatch'),

@@ -230,7 +230,7 @@ export async function handleLobbyIntent(
         ),
       );
     }
-    return handleForfeitMatch(ctx, meta, envelope.intentId);
+    return handleMissingSideForfeit(ctx, meta, envelope.intentId);
   }
 
   // A take-over changes who commands a unit, never who sits in the seat, so
@@ -343,35 +343,82 @@ export async function handleLobbyIntent(
   return out;
 }
 
-async function handleForfeitMatch(
+type ForfeitMeta = Pick<
+  IMatchMeta,
+  'hostPlayerId' | 'sideAssignments' | 'coopMission' | 'seats'
+>;
+
+/**
+ * The side that loses by `ForfeitMatch`, or why the order is refused.
+ *
+ * Between players it is the side facing the host, and only while that side
+ * is missing: it has a human seat and the battle waits for every one of
+ * them. A rival who is there never loses for an absent teammate, as when a
+ * reconnect time runs out and a teammate takes over instead.
+ *
+ * In a mission the other side is the server, so it is the host's own side.
+ */
+function losingSide(
   ctx: IServerMatchHostLobbyContext,
-  meta: Pick<IMatchMeta, 'hostPlayerId' | 'sideAssignments' | 'coopMission'>,
+  meta: ForfeitMeta,
+):
+  | { readonly side: GameSide }
+  | {
+      readonly refusal:
+        | 'side-not-played'
+        | 'forfeit-needs-the-rival-side-missing';
+    } {
+  const hostSide = sideOfPlayer(meta.sideAssignments, meta.hostPlayerId);
+  if (meta.coopMission) {
+    if (hostSide === undefined) return { refusal: 'side-not-played' };
+    return {
+      side: hostSide === 'opponent' ? GameSide.Opponent : GameSide.Player,
+    };
+  }
+  const rivalSide = hostSide === 'opponent' ? 'player' : 'opponent';
+  const awaited = awaitedSlots(ctx);
+  const rivals = (meta.seats ?? []).filter(
+    ({ kind, occupant }) =>
+      kind === 'human' &&
+      occupant !== null &&
+      sideOfPlayer(meta.sideAssignments, occupant.playerId) === rivalSide,
+  );
+  if (
+    rivals.length === 0 ||
+    !rivals.every((seat) => awaited.includes(seat.slotId))
+  )
+    return { refusal: 'forfeit-needs-the-rival-side-missing' };
+  return {
+    side: rivalSide === 'opponent' ? GameSide.Opponent : GameSide.Player,
+  };
+}
+
+/**
+ * End the game by making one side lose (see `losingSide`). A refusal
+ * leaves the reconnect times and the session as they are.
+ */
+async function handleMissingSideForfeit(
+  ctx: IServerMatchHostLobbyContext,
+  meta: ForfeitMeta,
   intentId?: string,
 ): Promise<readonly IServerMessage[]> {
   const out: IServerMessage[] = [];
-  const hostSide = sideOfPlayer(meta.sideAssignments, meta.hostPlayerId);
-  // Between players the host ends the game for a missing rival. In a mission
-  // the other side is the server, so the host can only give up their own.
-  if (meta.coopMission && hostSide === undefined) {
+  const forfeit = losingSide(ctx, meta);
+  if ('refusal' in forfeit) {
     const err = intentRefusalMessage(
       ctx.matchId,
       'INVALID_INTENT',
-      'side-not-played',
+      forfeit.refusal,
       intentId,
     );
     ctx.sendRefusal(err);
     return [err];
   }
-  const [own, other] =
-    hostSide === 'opponent'
-      ? [GameSide.Opponent, GameSide.Player]
-      : [GameSide.Player, GameSide.Opponent];
-  const concededSide = meta.coopMission ? own : other;
 
   ctx.pendingPeers.clearAll();
   ctx.installFreshCapture();
   try {
-    ctx.session.concede(concededSide);
+    ctx.session.concede(forfeit.side);
   } catch (e) {
     const err = intentRefusalMessage(
       ctx.matchId,

@@ -31,6 +31,7 @@ import {
 } from '../DurableMatchStore';
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
 import { ServerMatchHost } from '../ServerMatchHost';
+import { loseRival } from './missingRival.test-helpers';
 
 const MATCH_ID = 'match-completed-guard';
 
@@ -105,8 +106,11 @@ describe('completed-match intent guard', () => {
         _resetCombatOutcomeBus();
         const published = jest.fn();
         const stop = subscribeToCombatOutcome(published);
-        const host = await completedHost(store);
+        // A rival is waited for only while units of theirs are in the battle.
+        const host = await completedHost(store, ending === 'forfeit');
         try {
+          if (ending === 'forfeit')
+            await loseRival(store, host, MATCH_ID, 'p1');
           const command = intent(ending);
           const frames = await host.handleIntent({
             ...command,
