@@ -33,6 +33,10 @@ import { MatchPageHeader } from '@/pages-modules/multiplayer/LobbyMatchFrame';
 import { usePlayerSession } from '@/pages-modules/multiplayer/usePlayerSession';
 import { usePilotSelector } from '@/stores/usePilotStore';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
+import {
+  minefieldSettingOf,
+  minefieldSummary,
+} from '@/utils/gameplay/minefields/minefieldSetting';
 
 interface ICreateMatchResponse {
   readonly matchId: string;
@@ -70,6 +74,7 @@ export default function ChooseMechsPage(): React.ReactElement {
   const [session] = usePlayerSession();
   const draft = useMatchDraft();
   const { layout, mapRadius, turnLimit, optionalRules, seats } = draft;
+  const minefields = minefieldSettingOf(draft.minefields ?? '');
   const [editing, setEditing] = useState<string | null>(null);
   const [picking, setPicking] = useState<{
     readonly slotIds: readonly string[];
@@ -144,6 +149,7 @@ export default function ChooseMechsPage(): React.ReactElement {
         turnLimit,
         fogOfWar: false,
         ...(optionalRules.length > 0 ? { optionalRules } : {}),
+        ...(minefields ? { minefields } : {}),
       };
       const res = await fetch('/api/multiplayer/matches', {
         method: 'POST',
@@ -198,6 +204,7 @@ export default function ChooseMechsPage(): React.ReactElement {
             `Map Radius ${mapRadius} Hexes`,
             `${turnLimit} Turns`,
             ...changedRuleLabels(optionalRules),
+            ...(minefields ? [minefieldSummary(minefields) ?? ''] : []),
           ]}
         />
         <div className="grid gap-4 md:grid-cols-2">

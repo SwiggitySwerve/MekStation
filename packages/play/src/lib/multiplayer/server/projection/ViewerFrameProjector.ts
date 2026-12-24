@@ -25,7 +25,10 @@
  * PURE, like the rest of this directory: no IO, no clock, no store.
  */
 
+import type { IGameEvent } from '@/types/gameplay';
 import type { IReplayEnd, IReplayStart } from '@/types/multiplayer/Protocol';
+
+import { withoutHiddenMinefields } from '@/lib/battle-session/hiddenMinefields';
 
 import type {
   IAuthorizedViewer,
@@ -101,11 +104,16 @@ export function projectEventForViewerClass(
     return { kind: 'failure', error: projectionFailed() };
   }
   const privateRefProjection = removePrivateRecordRefs(event, role);
-  const record = privateRefProjection.value as Record<string, unknown>;
+  // The GM is shown hidden mines, as it is shown sealed orders.
+  const open =
+    role === 'gm'
+      ? privateRefProjection.value
+      : withoutHiddenMinefields(privateRefProjection.value as IGameEvent);
+  const record = open as Record<string, unknown>;
   const carries = Object.keys(record).some((key) =>
     shouldRemoveAuthorityFieldForRole(role, key),
   );
-  if (!carries && !privateRefProjection.changed) {
+  if (!carries && open === event) {
     return { kind: 'project', event };
   }
   const projected: Record<string, unknown> = {};

@@ -15,7 +15,7 @@ import type {
 import { GameEventType, GamePhase, RangeBracket } from '@/types/gameplay';
 
 import { consumeShotAmmo } from './ammoTracking';
-import { isEnergyWeapon } from './ammoTracking';
+import { firesWithoutAmmo } from './ammoTracking';
 import { amsAsWeaponBlockedReason } from './amsEligibility';
 import { getLiveWeaponLegality } from './attackLegality';
 import { lbxAmmunition } from './autocannonModes';
@@ -183,7 +183,7 @@ function weaponBlockedReason(
   if (hullDown) return hullDown;
   const ammoState = unit.ammoState ?? {};
   if (
-    !isEnergyWeapon(weapon.weaponName) &&
+    !firesWithoutAmmo(ammoState, weapon.weaponName, weapon.weaponId) &&
     !consumeShotAmmo(
       ammoState,
       attackerId,

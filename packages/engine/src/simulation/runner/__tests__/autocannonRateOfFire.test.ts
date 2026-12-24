@@ -224,3 +224,51 @@ describe('Rate of fire: one attack roll, then the cluster table (UltraWeaponHand
     ).toBe(2);
   });
 });
+
+describe('a prototype Ultra in a simulated battle (PrototypeCLUltraWeaponHandler.java:77-84)', () => {
+  const id = 'prototype-ultra-autocannon-10-0';
+  const gun = {
+    ...toAIWeapon(weaponLookup('uac-10') as ICatalogWeaponStats, 0),
+    id,
+  };
+
+  it.each([
+    ['Burst2', 3, [id]],
+    ['Burst2', 4, []],
+    ['Direct', 3, []],
+  ])('%s on a roll of %i destroys %j', (mode, roll, destroyed) => {
+    const bin = createAmmoBin({ weaponType: 'uac-10', remainingRounds: 20 });
+    const { state, weaponsByUnit } = buildScenario({
+      attackerWeapons: [gun],
+      attackerStateOverride: {
+        gunnery: 0,
+        ammoState: { [bin.binId]: bin },
+        criticalSlotManifest: {
+          right_torso: [
+            {
+              slotIndex: 0,
+              componentType: 'weapon',
+              componentName: gun.name,
+              weaponId: id,
+              destroyed: false,
+            },
+          ],
+        },
+      },
+    });
+    const { events, state: after } = runPhaseWithResult({
+      state,
+      weaponsByUnit,
+      botPlayer: new ScriptedAttackAI(id, mode),
+      random: new SequenceRandom([...diceFor(roll), ...SEVENS]),
+    });
+    expect(after.units['player-1'].componentDamage?.weaponsDestroyed).toEqual(
+      destroyed,
+    );
+    // The log alone gives the same unit back.
+    expect(
+      events.reduce(applyEvent, state).units['player-1'].componentDamage
+        ?.weaponsDestroyed,
+    ).toEqual(destroyed);
+  });
+});
