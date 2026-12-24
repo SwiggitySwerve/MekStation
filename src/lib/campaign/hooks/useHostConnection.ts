@@ -9,10 +9,14 @@
  */
 import { useEffect } from 'react';
 
+import type { ICampaign } from '@/types/campaign/Campaign';
+
 import {
   connectStoredCampaignSyncTransport,
   getActiveCampaignSyncTransport,
 } from '@/lib/campaign/coop/campaignSyncTransport';
+import { useHostsCoopSession } from '@/lib/campaign/hooks/useHostsCoopSession';
+import { getCoopMatchId } from '@/types/campaign/CoopSession';
 
 /** Pass no session id for anybody but the game master of the session. */
 export function useHostConnection(
@@ -29,4 +33,17 @@ export function useHostConnection(
     });
     return () => connection?.close();
   }, [campaignId, sessionId]);
+}
+
+/**
+ * The same for a page of a loaded campaign, when this browser hosts it. Not
+ * for a page with the co-op surface: that one opens the connection itself and
+ * needs its first snapshot.
+ */
+export function useCampaignHostConnection(
+  campaign: ICampaign | null | undefined,
+): void {
+  const session = campaign?.coopSession;
+  const hosts = useHostsCoopSession(session);
+  useHostConnection(campaign?.id, hosts ? getCoopMatchId(session) : null);
 }

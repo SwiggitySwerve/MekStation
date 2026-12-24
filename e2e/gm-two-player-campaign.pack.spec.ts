@@ -2,7 +2,8 @@
  * Ten co-op missions of one campaign, one after another, through the screens:
  * the host is game master in Command HQ, the guest fights, the host concedes.
  * Along the way both browsers reload, the guest closes the page and comes
- * back, a launch is cut short, one campaign day passes and the server is
+ * back, a launch is cut short, one campaign day passes, the game master
+ * corrects the funds while a battle runs and the server is
  * killed three times: between missions, in mid-battle and as a concession
  * commits, before the battle is counted.
  *
@@ -49,6 +50,9 @@ import { declineActivation } from './helpers/sharedBattle';
 interface ICampaignRecord {
   readonly body: {
     readonly currentDate: string;
+    readonly gmInterventionEvents?: readonly {
+      readonly publicSummary: string;
+    }[];
     readonly coopSession: { readonly matchId: string };
     readonly processedBattleIds?: readonly string[];
     readonly forces: readonly (readonly [
@@ -452,10 +456,44 @@ test('ten co-op missions in a row survive reloads and server kills, each counted
       ).toHaveLength(1);
     });
 
-    await test.step('mission 8: the day after', async () => {
+    await test.step('mission 8: the funds are corrected in mid-battle', async () => {
       const matchId = await launch();
       await fight();
+      const corrections = async () =>
+        (await readCampaign(request, campaignId)).body.gmInterventionEvents ??
+        [];
+      expect(await corrections()).toEqual([]);
+      await host.goto(missionsPath);
+      await host.getByTestId('campaign-nav-command-group').click();
+      await host.getByRole('link', { name: 'GM Ledger' }).click();
+      await host.getByTestId('gm-ledger-correction-type').selectOption('funds');
+      await host.getByTestId('gm-ledger-amount').fill('1234');
+      await host.getByTestId('gm-ledger-reason').fill('Table ruling');
+      await host.getByTestId('gm-ledger-preview-btn').click();
+      await host.getByTestId('gm-ledger-approve-btn').click();
+      await expect(host.getByTestId('gm-ledger-approval-status')).toContainText(
+        'Approved and applied',
+      );
+      await expect.poll(async () => (await corrections()).length).toBe(1);
+      const [{ publicSummary }] = await corrections();
+      expect(publicSummary).toContain('1,234');
+      const funds = /[\d,]+(?= C-bills)/.exec(
+        await host.getByTestId('gm-ledger-balance').innerText(),
+      )?.[0];
+      expect(funds).toBeTruthy();
+      // The guest's battle goes on meanwhile.
+      await expect(guest.getByText('Match Paused')).toHaveCount(0);
+      await declineActivation(guest).click();
+      await expect(guest.getByText('Plot or stay')).toBeHidden();
+      await host.goto(missionsPath);
+      await host.getByRole('link', { name: 'Open Battle' }).click();
       await concedeAndCount(matchId);
+      for (const page of [host, guest]) {
+        await page.goto(`/gameplay/campaigns/${campaignId}/finances`);
+        await expect(page.getByTestId('finances-balance')).toContainText(
+          funds!,
+        );
+      }
     });
 
     await test.step('mission 9: the server dies before the battle is counted', async () => {
@@ -547,6 +585,9 @@ test('ten co-op missions in a row survive reloads and server kills, each counted
       expect(journal(campaignId)).toEqual(before);
       expect(receipts(campaignId)).toEqual(counted);
       expect(new Set(counted).size).toBe(10);
+      expect(
+        (await readCampaign(request, campaignId)).body.gmInterventionEvents,
+      ).toHaveLength(1);
     });
   } finally {
     await Promise.all([hostContext.close(), guestContext.close()]);
