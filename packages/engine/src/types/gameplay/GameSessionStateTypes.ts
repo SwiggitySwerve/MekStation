@@ -575,6 +575,8 @@ export interface IUnitGameState {
   readonly radicalHeatSinkWentUp?: boolean;
   /** A failed roll destroyed it. */
   readonly radicalHeatSinksFailed?: boolean;
+  /** The system was damaged when this turn's movement ended. */
+  readonly radicalHeatSinksDamagedInMovement?: boolean;
   /** A Blue Shield Particle Field Damper is mounted; it starts switched off. */
   readonly hasBlueShield?: boolean;
   readonly blueShieldOn?: boolean;
