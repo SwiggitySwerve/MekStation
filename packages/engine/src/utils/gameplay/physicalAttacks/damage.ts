@@ -374,6 +374,14 @@ export function calculateDFADamageToAttacker(
     : damage;
 }
 
+/**
+ * A tree, girder or limb club does a fifth of the tonnage, strengthened as a
+ * hand weapon is (ClubAttackAction.java:148-218).
+ */
+export function calculateClubDamage(input: IPhysicalAttackInput): number {
+  return strengthenedWeaponDamage(input, Math.floor(input.attackerTonnage / 5));
+}
+
 export function calculateHatchetDamage(input: IPhysicalAttackInput): number {
   return strengthenedWeaponDamage(
     input,

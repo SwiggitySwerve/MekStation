@@ -155,9 +155,13 @@ export function withVibrobladeSwitched(
 export function isPhysicalWeaponAttack(
   attackType: PhysicalAttackType,
 ): boolean {
+  // An improvised club swings by the hand weapons' rules (ClubAttackAction).
   return (
-    SUPPORTED_PHYSICAL_WEAPON_ATTACK_TYPES as readonly PhysicalAttackType[]
-  ).includes(attackType);
+    attackType === 'club' ||
+    (
+      SUPPORTED_PHYSICAL_WEAPON_ATTACK_TYPES as readonly PhysicalAttackType[]
+    ).includes(attackType)
+  );
 }
 
 /** Every weapon in the arms and every torso tool, the right arm's first. */

@@ -50,6 +50,8 @@ const PLAYWRIGHT_PACK_IDS = [
   // artifacts (`e2e/helpers/matchLogSeeding.ts`,
   // `e2e/seam-fresh-construction-no-instant-defeat.spec.ts`) exist.
   'combat-midbattle',
+  'coop-host-review',
+  'coop-guest-proposal',
 ];
 
 // W3-gated mint-from-fast-forward modes (add-scenario-packs, task 5.1) —

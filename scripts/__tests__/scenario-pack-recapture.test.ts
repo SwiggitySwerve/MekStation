@@ -24,24 +24,23 @@ describe('scenario pack recapture dispatch', () => {
   };
 
   it.each(['coop-host-review', 'coop-guest-proposal'])(
-    'reports %s as unsupported campaign genesis without invoking the combat comparator',
+    'checks %s by its own predicate and never as a match log',
     (id) => {
       matchlog.mockClear();
       const entry = SCENARIO_PACK_MANIFEST.find(
         (candidate) => candidate.id === id,
       )!;
-      const genesis = classifyGenesisSource(entry);
-      const result = validateCommittedPayloadStage(
-        entry,
-        {},
-        genesis,
-        42,
-        [],
-        deps,
-      );
-      expect(genesis).toBe('campaign-anchor');
+      const refused = jest.fn(() => {
+        throw new Error("not this player's session");
+      });
+      const input = [entry, {}, classifyGenesisSource(entry), 42] as const;
+      expect(validateCommittedPayloadStage(...input, [], deps)).toBeNull();
+      const result = validateCommittedPayloadStage(...input, [], {
+        ...deps,
+        assertFlowCheckpointInvariant: refused,
+      });
       expect(result?.ok).toBe(false);
-      expect(result?.issues.join('\n')).toContain('no sanctioned co-op minter');
+      expect(result?.issues).toEqual(["not this player's session"]);
       expect(matchlog).not.toHaveBeenCalled();
     },
   );
@@ -68,26 +67,34 @@ describe('scenario pack recapture dispatch', () => {
     );
   });
 
-  it('cannot compare an unsupported fresh campaign as deterministic finances', () => {
+  it('checks a fresh co-op campaign by the same predicate, not its finances', () => {
     const entry = SCENARIO_PACK_MANIFEST.find(
       (candidate) => candidate.id === 'coop-host-review',
     )!;
     const deriveFinances = jest.fn(() => []);
+    const invariant = jest.fn();
+    const fresh = { body: {} };
     const result = validateAndCompareFreshStage({
       entry,
       genesisClass: classifyGenesisSource(entry),
       committedRaw: {},
-      freshRaw: {},
+      freshRaw: fresh,
       freshSizeBytes: 42,
       committedSizeBytes: 42,
       provenanceBackup: { absolutePath: '', existed: false, content: null },
       provenanceAbsolutePath: '',
       issues: [],
-      deps: { ...deps, deriveComparableTransactions: deriveFinances },
+      deps: {
+        ...deps,
+        assertFlowCheckpointInvariant: invariant,
+        deriveComparableTransactions: deriveFinances,
+      },
     });
-    expect(result.ok).toBe(false);
-    expect(result.issues.join('\n')).toContain(
-      'unsupported campaign-anchor genesis',
+    expect(result.ok).toBe(true);
+    expect(invariant).toHaveBeenCalledWith(
+      'coop-host-review',
+      fresh,
+      expect.stringContaining('fresh'),
     );
     expect(deriveFinances).not.toHaveBeenCalled();
   });

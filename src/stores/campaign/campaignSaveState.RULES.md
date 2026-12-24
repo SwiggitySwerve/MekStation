@@ -108,7 +108,12 @@ version, journal revision, or replay fence.
   load whose stored roster another window wrote, the server's roster is taken.
 - **A save in another window.** [A newer row version is announced](campaignWindowSync.ts).
   A window without unsaved edits reads the row again; an edit made meanwhile
-  stops that read. One with unsaved edits is told, and its own save is refused.
+  stops that read. One with unsaved edits saves them at once; the player is told
+  only when the server refuses that save. A co-op host's window waits until its
+  own change is answered, then looks again.
+- **A refused save of the very same change.** When the row named in the 409
+  holds the content that was sent ([time stamps and house rules apart](campaignFlushedCopy.ts)),
+  the row is adopted as this save's answer. Nothing is merged otherwise.
 - **Roster copies.** The [roster snapshot](campaignRosterStore.helpers.ts)
   belongs to the requested campaign. Saves and fast-forward packs use the
   same projection. The [pilot serializer](../../../packages/play/src/lib/campaign/persistence/rosterEntry.ts)

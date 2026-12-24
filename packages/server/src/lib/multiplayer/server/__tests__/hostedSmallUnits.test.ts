@@ -109,27 +109,26 @@ async function accepts(
 
 async function attack(unitId: string): Promise<boolean> {
   const player = ownerOf(unitId);
+  if (battle.state.phase === GamePhase.PhysicalAttack) return false;
   for (const targetId of TARGETS[unitId]) {
-    if (battle.state.phase === GamePhase.PhysicalAttack) {
-      if (unitId !== 'squad') return false;
-      if (
-        await accepts(player, {
-          kind: 'Physical',
-          attackerId: unitId,
-          targetId,
-          attackType: 'leg-attack',
-        })
+    if (
+      await accepts(
+        player,
+        // The squad gives up its fire for the legs.
+        unitId === 'squad'
+          ? {
+              kind: 'Physical',
+              attackerId: unitId,
+              targetId,
+              attackType: 'leg-attack',
+            }
+          : {
+              kind: 'Attack',
+              attackerId: unitId,
+              targetId,
+              weaponIds: ['all-weapons'],
+            },
       )
-        return true;
-    } else if (
-      // The squad keeps its fire for the legs.
-      unitId !== 'squad' &&
-      (await accepts(player, {
-        kind: 'Attack',
-        attackerId: unitId,
-        targetId,
-        weaponIds: ['all-weapons'],
-      }))
     )
       return true;
   }
