@@ -5,7 +5,7 @@
   "unitType": "BattleMech",
   "configuration": "Quad",
   "techBase": "INNER_SPHERE",
-  "rulesLevel": "ADVANCED",
+  "rulesLevel": "STANDARD",
   "era": "SUCCESSION_WARS",
   "year": 2801,
   "tonnage": 20,

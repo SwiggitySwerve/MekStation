@@ -26,17 +26,6 @@ export function validateSpaceStation(unit: ISpaceStation): {
     warnings.push('Space station has no crew assigned');
   }
 
-  const totalPersonnel =
-    unit.crewConfiguration.crew +
-    unit.crewConfiguration.passengers +
-    unit.crewConfiguration.marines;
-  const escapeCapacity = unit.escapePods * 7 + unit.lifeBoats * 6;
-  if (escapeCapacity < totalPersonnel && totalPersonnel > 0) {
-    warnings.push(
-      `Insufficient escape capacity (${escapeCapacity}) for personnel (${totalPersonnel})`,
-    );
-  }
-
   infos.push(`Station type: ${unit.stationType}`);
 
   if (unit.hasHPG) {

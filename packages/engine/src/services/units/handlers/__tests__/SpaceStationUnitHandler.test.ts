@@ -254,12 +254,13 @@ describe('SpaceStationUnitHandler', () => {
       expect(result.data?.unit?.transportBays.length).toBe(3);
     });
 
-    it('should warn for low tonnage stations', () => {
-      const doc = createMockBlkDocument({ tonnage: 3000 });
-      const result = handler.parse(doc);
-
-      expect(result.success).toBe(true);
-      expect(result.data!.warnings.some((w) => w.includes('5,000'))).toBe(true);
+    it("should warn below MegaMek's 2,000 tons and not at them", () => {
+      const warnings = (tonnage: number) =>
+        handler.parse(createMockBlkDocument({ tonnage })).data?.warnings;
+      expect(warnings(1500)).toContain(
+        'Space stations weigh at least 2,000 tons',
+      );
+      expect(warnings(2000)).toEqual([]);
     });
 
     it('should parse tech base', () => {
@@ -321,7 +322,7 @@ describe('SpaceStationUnitHandler', () => {
       );
     });
 
-    it('should warn for insufficient escape capacity', () => {
+    it('should not judge escape capacity, which MegaMek does not check', () => {
       const doc = createMockBlkDocument({
         crew: 200,
         passengers: 500,
@@ -335,7 +336,7 @@ describe('SpaceStationUnitHandler', () => {
       const validateResult = handler.validate(parseResult.data!.unit);
       expect(
         validateResult.warnings.some((w) => w.includes('escape capacity')),
-      ).toBe(true);
+      ).toBe(false);
     });
 
     it('should include station type info', () => {

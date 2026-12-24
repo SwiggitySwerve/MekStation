@@ -1,12 +1,14 @@
 /**
  * BattleMechs: MTF files, in folders by era and rules level.
  *
- * Their ids can come from an earlier catalog, because saved units and links
- * name them. Their index has no `unitType`.
+ * Their ids and files come from an earlier catalog when it holds the design,
+ * because saved units, links and tests name them. So a folder does not tell the
+ * rules level of a design: only `rulesLevel` does. Their index has no `unitType`.
  */
 import { createHash } from 'node:crypto';
 import {
   closeSync,
+  existsSync,
   fstatSync,
   openSync,
   readFileSync,
@@ -50,7 +52,7 @@ const LEVEL_FOLDERS: ReadonlySet<string> = new Set([
   'experimental',
 ]);
 
-/** The file of a unit, relative to the family folder. */
+/** The file of a design that no earlier catalog holds, relative to the family folder. */
 export function unitFile(unit: Unit): string {
   const era = ERA_FOLDERS[String(unit.era)] ?? '99-unknown';
   const level = String(unit.rulesLevel).toLowerCase();
@@ -67,8 +69,8 @@ type Shipped = Pick<Unit, 'id' | 'chassis' | 'model'> & {
   readonly path?: string;
 };
 
-/** The ids of an earlier catalog by design. The unit file decides, not its index row. */
-function readShippedIds(folder: string): ReadonlyMap<string, string> {
+/** The designs of an earlier catalog. The unit file decides the id, not its index row. */
+function readShipped(folder: string): ReadonlyMap<string, Shipped> {
   const read = (file: string) => readFileSync(path.join(folder, file), 'utf8');
   const index: { readonly units: readonly Shipped[] } = JSON.parse(
     read('index.json'),
@@ -77,17 +79,17 @@ function readShippedIds(folder: string): ReadonlyMap<string, string> {
     index.units.map((row) => {
       const unit: Shipped =
         row.path === undefined ? row : JSON.parse(read(row.path));
-      return [designKey(unit), unit.id];
+      return [designKey(unit), { ...unit, path: row.path }];
     }),
   );
 }
 
 /** Gives a design its earlier id, and never the earlier id of another design. */
-function keepIds(shipped: ReadonlyMap<string, string>): (unit: Unit) => Unit {
-  const taken = new Set(shipped.values());
+function keepIds(shipped: ReadonlyMap<string, Shipped>): (unit: Unit) => Unit {
+  const taken = new Set([...shipped.values()].map(({ id }) => id));
   return (unit) => {
     const key = designKey(unit);
-    const id = shipped.get(key);
+    const id = shipped.get(key)?.id;
     if (id !== undefined) return { ...unit, id };
     if (!taken.has(unit.id)) return unit;
     const suffix = createHash('sha256').update(key).digest('hex').slice(0, 8);
@@ -121,9 +123,12 @@ function convert(source: SourceFile, warn: Warn): Unit | undefined {
 
 function buildCatalog(options: CatalogOptions): Catalog {
   const { mekfiles, output, generatedAt, preserveIdsFrom, warn } = options;
-  const finish = keepIds(
-    preserveIdsFrom ? readShippedIds(preserveIdsFrom) : new Map(),
-  );
+  // Without a named catalog, the one in the output folder is the earlier one.
+  const earlier =
+    preserveIdsFrom ??
+    (existsSync(path.join(output, 'index.json')) ? output : undefined);
+  const shipped = earlier ? readShipped(earlier) : new Map<string, Shipped>();
+  const finish = keepIds(shipped);
   const errors: string[] = [];
   const units = new Map<string, Unit>();
   const ids = new Set<string>();
@@ -132,7 +137,7 @@ function buildCatalog(options: CatalogOptions): Catalog {
       const converted = convert(source, warn);
       if (!converted) throw new SourceError('The file names no chassis');
       const unit = finish(converted);
-      const file = unitFile(unit);
+      const file = shipped.get(designKey(unit))?.path ?? unitFile(unit);
       if (ids.has(unit.id) || units.has(file))
         throw new SourceError(
           `Duplicate unit id or output path: ${unit.id}, ${file}`,

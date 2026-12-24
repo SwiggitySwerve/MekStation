@@ -5,7 +5,7 @@
   "unitType": "BattleMech",
   "configuration": "Biped",
   "techBase": "INNER_SPHERE",
-  "rulesLevel": "ADVANCED",
+  "rulesLevel": "STANDARD",
   "era": "DARK_AGE",
   "year": 3109,
   "tonnage": 100,

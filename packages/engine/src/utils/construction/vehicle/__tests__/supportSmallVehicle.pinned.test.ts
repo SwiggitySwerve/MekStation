@@ -7,6 +7,7 @@ import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { createSupportRegistryMass } from '@/services/units/handlers/supportRegistryMass';
 import { SupportVehicleUnitHandler } from '@/services/units/handlers/SupportVehicleUnitHandler';
 
+import { getEquipmentEntry } from '../../equipmentBVResolver';
 import { computeSupportVehicleWeight } from '../supportWeight';
 import {
   getMountSourceSize,
@@ -72,6 +73,27 @@ it('charges one extra clip per pintle without adding its mass to the mechanism',
   expect(weight.weapons).toBe(0.014);
   expect(weight.miscEquipment).toBe(0.002);
   expect(weight.ammo).toBe(0.004);
+});
+
+// The source name "Machine Gun (Light)" is the infantry support gun for every
+// unit: it is that item's internal name, and the battle-armor gun only displays
+// it (InfantrySupportMGLightWeapon.java:64-73, CLBAMGLight.java:56-57,
+// EquipmentType.java:888-896). The battle-armor date (3068) refused this unit.
+it('reads the Ibex RV machine guns as the 1950 infantry support gun', () => {
+  const row = sources.find((r) => r.path.includes('Ibex RV (Militarized MG)'));
+  if (!row) throw new Error('fixture');
+  const unit = unitFor(row.content);
+  expect(unit.metadata.year).toBe(3049);
+  expect(handler.validate(unit).errors.filter((e) => /intro/i.test(e))).toEqual(
+    [],
+  );
+  expect(getEquipmentEntry('Machine Gun (Light)(PT):SIZE:1.0')).toMatchObject({
+    id: 'machine-gun-light-registry',
+    battleValue: 1.5,
+    introductionYear: 1950,
+  });
+  // MegaMek's Battle Value for the unit.
+  expect(handler.calculateBV(unit)).toBe(26);
 });
 
 it('charges only the second clip of a size-2 Support Laser (InfantrySupportLaserWeapon.java:77)', () => {
