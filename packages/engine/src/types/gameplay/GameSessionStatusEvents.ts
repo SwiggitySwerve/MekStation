@@ -529,6 +529,24 @@ export interface IForcedWithdrawalTriggeredPayload {
 }
 
 /**
+ * The exact values a game master gave one unit. It carries no reason or note:
+ * every player receives the event, and the GM's reason stays in the GM ledger.
+ */
+export type IGmCorrectionAppliedPayload =
+  | {
+      readonly family: 'heat';
+      readonly unitId: string;
+      readonly heat: number;
+    }
+  | {
+      readonly family: 'position-facing';
+      readonly unitId: string;
+      readonly position: IHexCoordinate;
+      readonly facing: Facing;
+      readonly secondaryFacing: Facing;
+    };
+
+/**
  * Names the player who commands a unit of a shared battle from this event
  * on. `ownerPlayerId` is the player it belongs to and never changes, so
  * campaign results stay with the owner's unit and pilot.
@@ -787,6 +805,7 @@ export type GameEventPayload =
   | IWithdrawalDeclaredPayload
   | IForcedWithdrawalTriggeredPayload
   | IUnitControlChangedPayload
+  | IGmCorrectionAppliedPayload
   // Wave 8 PR-K4: indirect-fire dispatch events.
   | IIndirectFireSpotterSelectedPayload
   | IIndirectFireSpotterLostPayload

@@ -75,3 +75,4 @@ export {
   InterventionLedger,
   type IInterventionLedgerOptions,
 } from './InterventionLedger';
+export { toGmCorrectionPayload } from './GmCorrectionPayload';

@@ -44,6 +44,7 @@ import {
   type IMission,
 } from '@/types/campaign/Mission';
 
+import { coopMissionFailureText } from './coopMissionRefusalWords';
 import {
   coopDestination,
   joinRecordedCoopMission,
@@ -283,11 +284,7 @@ async function launchCoopMissionFromPage(
   });
   if (outcome.kind === 'failed') {
     if (outcome.error instanceof CoopMissionLaunchRefusal) {
-      setLaunchError(
-        outcome.error.message.includes('COOP_MISSION_UNIT_NOT_READY')
-          ? 'A deploying unit is not ready.'
-          : outcome.error.message,
-      );
+      setLaunchError(coopMissionFailureText(outcome.error.message));
     } else surfacePageLaunchFailure(outcome.error, setLaunchError);
   } else if (outcome.kind === 'complete') setLaunchError(null);
 }

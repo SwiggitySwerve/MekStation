@@ -14,6 +14,7 @@ import type {
   IGameplaySessionPort,
 } from '@/types/gameplay/GameplaySessionPort';
 import type { IRuntimeMovementStateChangedPayload } from '@/types/gameplay/GameSessionMovementEvents';
+import type { IGmCorrectionAppliedPayload } from '@/types/gameplay/GameSessionStatusEvents';
 import type {
   Facing,
   IHexCoordinate,
@@ -53,6 +54,7 @@ import {
 } from '@/utils/gameplay/battlearmor/vibroClawDispatch';
 import { assertBattleOpeningMatches } from '@/utils/gameplay/battleOpening';
 import { orderEquipmentSwitch } from '@/utils/gameplay/equipmentSwitch';
+import { createGmCorrectionAppliedEvent } from '@/utils/gameplay/gameEvents/gmCorrection';
 import {
   createGameSession,
   lockAttack,
@@ -63,6 +65,7 @@ import {
   getActivePhaseUnitId,
 } from '@/utils/gameplay/gameSessionActivation';
 import { passPhaseActivation } from '@/utils/gameplay/gameSessionCore';
+import { getGmCorrectionRefusal } from '@/utils/gameplay/gmCorrectionRules';
 import { cloneRecoveredGameConfig } from '@/utils/gameplay/recoveredGameConfig';
 import { orderStealthArmor } from '@/utils/gameplay/stealthArmorSwitch';
 import { giveUnitOrder } from '@/utils/gameplay/unitOrders';
@@ -948,6 +951,22 @@ export class InteractiveSession
     this.assertActiveForAction();
     this.runtimeContext.setSession(passPhaseActivation(this.session, unitId));
   };
+
+  /**
+   * Records a GM's exact new values for one unit as a battle event. Refuses,
+   * and records nothing, when the values do not fit the battle.
+   */
+  applyGmCorrection = (correction: IGmCorrectionAppliedPayload): void => {
+    const refusal = this.getGmCorrectionRefusal(correction);
+    if (refusal) throw new Error(refusal);
+    this.appendEvent(createGmCorrectionAppliedEvent(this.session, correction));
+  };
+
+  /** Why applyGmCorrection would refuse these values, or undefined. */
+  getGmCorrectionRefusal = (
+    correction: IGmCorrectionAppliedPayload,
+  ): string | undefined =>
+    getGmCorrectionRefusal(this.session.currentState, this.grid, correction);
 
   advancePhase = (firstMover?: GameSide): void => {
     advanceInteractiveSession(this.runtimeContext, firstMover);
