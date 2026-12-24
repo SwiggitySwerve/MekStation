@@ -7,6 +7,10 @@ import type { IUnitTechBaseIdentity } from '@/types/construction/TechBaseConfigu
  */
 import type { IUnitContract } from '@/types/contracts';
 import type { IEquipmentItem } from '@/types/equipment';
+import type {
+  ICarriedQuirks,
+  ISmallUnitQuirkActions,
+} from '@/types/unit/CarriedQuirks';
 import type { UnitIdentityActions } from '@/unit-editor/unitStoreIdentityActions';
 import type { IBABreakdown } from '@/utils/construction/battlearmor/battleArmorBV';
 
@@ -66,7 +70,7 @@ export function createBattleArmorMountedEquipment(
  * Complete state for a single Battle Armor unit (squad)
  */
 export interface BattleArmorState
-  extends IUnitSaveMetadata, IUnitTechBaseIdentity {
+  extends IUnitSaveMetadata, IUnitTechBaseIdentity, ICarriedQuirks {
   /** Original catalog facts not expressible by the editor. */
   librarySource?: IUnitContract;
   // =========================================================================
@@ -248,7 +252,8 @@ export interface BattleArmorState
 /**
  * Actions available on a Battle Armor store
  */
-export interface BattleArmorStoreActions extends UnitIdentityActions<BattleArmorState> {
+export interface BattleArmorStoreActions
+  extends ISmallUnitQuirkActions, UnitIdentityActions<BattleArmorState> {
   // Classification Actions
   setTechBase: (techBase: TechBase) => void;
   setChassisType: (type: BattleArmorChassisType) => void;
