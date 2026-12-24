@@ -2,10 +2,15 @@ import { useMemo, useState } from 'react';
 
 import type { IHexCoordinate, IMovementRangeHex } from '@/types/gameplay';
 
+import { turnsWhileProne } from '@/lib/battle-session/planning/movementIntent';
+import { useGameplaySelector } from '@/stores/useGameplayStore';
+
 import type {
   GameplayLayoutProps,
   IGameplayMovementHover,
 } from './GameplayLayout.types';
+
+const NO_HEXES: readonly IMovementRangeHex[] = [];
 
 interface GameplayLayoutHover extends IGameplayMovementHover {
   readonly hoveredHex: IHexCoordinate | null | undefined;
@@ -27,7 +32,8 @@ interface GameplayLayoutHoverProps {
  * Hover inputs for the layout (perf P2). With `resolveMovementHover` the
  * layout owns the hovered hex, so a hover re-renders the layout (map and
  * dock both draw it) but not the page above. Without it, the caller's hover
- * props pass through unchanged.
+ * props pass through unchanged. A unit ordered to turn while prone goes
+ * nowhere, so it gets no hexes to move to.
  */
 export function useGameplayLayoutHover({
   resolveMovementHover,
@@ -40,10 +46,15 @@ export function useGameplayLayoutHover({
     () => resolveMovementHover?.(ownHoveredHex),
     [resolveMovementHover, ownHoveredHex],
   );
-  if (!ownHover) return props;
-  return {
-    ...ownHover,
-    hoveredHex: ownHoveredHex,
-    onHexHover: setOwnHoveredHex,
-  };
+  const stayingProne = useGameplaySelector((state) =>
+    turnsWhileProne(state.movementIntent),
+  );
+  const hover = ownHover
+    ? {
+        ...ownHover,
+        hoveredHex: ownHoveredHex,
+        onHexHover: setOwnHoveredHex,
+      }
+    : props;
+  return stayingProne ? { ...hover, movementRange: NO_HEXES } : hover;
 }

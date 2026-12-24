@@ -286,7 +286,7 @@ function GroundArrow({
               'translate(' + fmt(at.x) + ' ' + fmt(at.y) + ') scale(' + k + ')'
             }
           >
-            <circle r={10} fill={OUTLINE} stroke={colour} strokeWidth={1.5} />
+            <circle r={12} fill={OUTLINE} />
             <AppIcon
               name="backwards"
               size="inline"

@@ -13,6 +13,7 @@ import type {
   IMovementRangeHex,
 } from '@/types/gameplay';
 
+import { waypointRouteTotalLabel } from '@/components/gameplay/overlays/waypointBadge';
 import { MovementType } from '@/types/gameplay';
 
 import { HexMapDisplay } from '../HexMapDisplay';
@@ -63,6 +64,14 @@ function mount(onHexClick: (hex: IHexCoordinate) => void) {
     />,
   );
 }
+
+it('calls a route walked backwards by the name of its order', () => {
+  const total = { mode: MovementType.Walk, mp: 1 };
+  expect(waypointRouteTotalLabel(total)).toBe('Walk total 1 MP');
+  expect(waypointRouteTotalLabel({ ...total, backward: true })).toBe(
+    'Walk Backwards total 1 MP',
+  );
+});
 
 describe('Tabletop reach prices on a drafted route', () => {
   it('clears the sight area of reach chips, keeping the route cost and price descriptions', () => {

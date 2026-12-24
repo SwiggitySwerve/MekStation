@@ -21,7 +21,7 @@ import type { ILabelRect } from '../tabletop/labelTypes';
 
 import { overlayMidpoint } from '../HexMapDisplay/Overlays.tabletopAnchor';
 import { hexToPixel } from '../HexMapDisplay/renderHelpers';
-import { movementTypeLabel } from '../movementTypeLabels';
+import { backwardLabel, movementTypeLabel } from '../movementTypeLabels';
 import { liftClear, rectsOverlap } from '../tabletop/labelReserve';
 import {
   ARROW_OUTLINE_WIDTH,
@@ -32,6 +32,8 @@ export interface IWaypointRouteTotal {
   readonly mode: MovementType;
   readonly mp: number;
   readonly facing?: Facing;
+  /** Every leg is walked backwards. */
+  readonly backward?: boolean;
 }
 
 /** "Run total 3 MP"; Jump matches the cost ledger's "Jump route". */
@@ -39,7 +41,7 @@ export function waypointRouteTotalLabel(total: IWaypointRouteTotal): string {
   const name =
     total.mode === MovementType.Jump
       ? 'Jump route'
-      : `${movementTypeLabel(total.mode)} total`;
+      : `${(total.backward ? backwardLabel : movementTypeLabel)(total.mode)} total`;
   return `${name} ${total.mp} MP`;
 }
 

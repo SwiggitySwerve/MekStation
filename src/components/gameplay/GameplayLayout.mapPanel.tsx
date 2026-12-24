@@ -138,6 +138,9 @@ export function GameplayMapPanel({
   readonly interactivePhase: InteractivePhase | undefined;
   readonly hitChance: number | null | undefined;
 }): React.ReactElement {
+  const stayingProne = useGameplaySelector((state) =>
+    turnsWhileProne(state.movementIntent),
+  );
   const surface = useBattleSurface();
   const openMapMenu = useMapMenu()?.open;
   // The compact melee composer owns the selected actor. An empty map tap
@@ -236,6 +239,7 @@ export function GameplayMapPanel({
                 mode: budget.mode,
                 mp: budget.ledgerMp,
                 facing: intentComposer?.finalFacing ?? undefined,
+                backward: composedLegs.every((leg) => leg.backward),
               }
             : undefined,
           zoom: controls.camera.zoom,
@@ -248,9 +252,6 @@ export function GameplayMapPanel({
     movementEvents,
     mapTokens,
     fogOfWar,
-  );
-  const stayingProne = useGameplaySelector((state) =>
-    turnsWhileProne(state.movementIntent),
   );
   const hoverBackward = useGameplaySelector(
     (state) => state.movementIntent.backward === true,

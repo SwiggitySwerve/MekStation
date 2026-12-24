@@ -3772,6 +3772,7 @@
   "src/components/gameplay/__tests__/GameplayLayout.actionContext.test.ts",
   "src/components/gameplay/__tests__/GameplayLayout.commandPreview.fogTarget.test.ts",
   "src/components/gameplay/__tests__/GameplayLayout.commandPreview.test.ts",
+  "src/components/gameplay/__tests__/GameplayLayout.hover.test.ts",
   "src/components/gameplay/__tests__/GameplayLayout.mapPanel.traceOrigin.test.tsx",
   "src/components/gameplay/__tests__/GameplayLayout.tacticalProjection.hoverMovement.test.ts",
   "src/components/gameplay/__tests__/GameplayLayout.tokens.hiddenDropShip.test.ts",

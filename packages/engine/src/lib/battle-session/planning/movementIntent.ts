@@ -75,6 +75,7 @@ import { getEnvironmentalMaxMP } from '@/utils/gameplay/movement/validation';
 
 export {
   intentToMovementDeclaration,
+  isProneTurnItem,
   isSameHexTurnItem,
   selectIntentWithoutSameHexTurn,
   selectLedgerTotalMp,

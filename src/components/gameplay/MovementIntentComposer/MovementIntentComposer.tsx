@@ -23,6 +23,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import type { IMovementIntentState, PostureActionType } from '@/types/gameplay';
 
 import {
+  isProneTurnItem,
   selectBudgetOptions,
   selectLedgerTotalMp,
   selectLedgerTotalMpForMode,
@@ -53,7 +54,7 @@ import { ShakeOffSwarmOrder } from '../ShakeOffSwarmOrder';
 import { BudgetResolver } from './BudgetResolver';
 import { buildCostLedgerRows, CostLedger } from './CostLedger';
 import { movementDecision, type ComposerNextStep } from './movementDecision';
-import { PosturePalette } from './PosturePalette';
+import { posturePrice, PosturePalette } from './PosturePalette';
 import { buildPosturePaletteEntries } from './posturePaletteSource';
 
 function lockInHint(
@@ -392,7 +393,7 @@ export function MovementIntentComposer({
             .map((entry) => ({
               id: `posture.${entry.action}`,
               label: entry.label,
-              detail: `${entry.mpCost} MP`,
+              detail: posturePrice(entry),
               run: () => handleAddPosture(entry.action, entry.mpCost),
             })),
         ]}
@@ -402,6 +403,14 @@ export function MovementIntentComposer({
           <PosturePalette
             entries={postureEntries}
             onAddPosture={handleAddPosture}
+            onDropProneTurn={
+              stayingProne
+                ? () =>
+                    removeIntentItem(
+                      movementIntent.items.findIndex(isProneTurnItem),
+                    )
+                : undefined
+            }
             backward={movementIntent.backward === true}
             onBackward={onBackward}
           />
