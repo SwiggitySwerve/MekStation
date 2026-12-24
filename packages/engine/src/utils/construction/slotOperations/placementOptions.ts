@@ -73,6 +73,7 @@ export function getEquipmentPlacementOption(
 export interface ISingleLocationLayout {
   readonly configuration: MechConfiguration;
   readonly engineType: EngineType;
+  readonly engineRating: number;
   readonly gyroType: GyroType;
   readonly equipment: readonly IMountedEquipmentInstance[];
   readonly armActuators?: ArmActuatorConfig;
@@ -95,6 +96,7 @@ export function singleLocationOptions(
       getAvailableSlotIndices(
         location,
         layout.engineType,
+        layout.engineRating,
         layout.gyroType,
         layout.equipment,
         layout.armActuators,

@@ -90,6 +90,7 @@ describe('EquipmentBrowser', () => {
   ];
 
   const defaultMockHook = {
+    candidates: mockEquipment,
     paginatedEquipment: mockEquipment,
     isLoading: false,
     error: null,

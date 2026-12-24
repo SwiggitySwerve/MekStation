@@ -15,9 +15,9 @@ export type UnitCriticalSlots = Readonly<
 
 export type CriticalSlotSystemContext = Pick<
   UnitState,
-  'engineType' | 'gyroType' | 'armActuators' | 'cockpitType'
+  'engineType' | 'engineRating' | 'gyroType' | 'armActuators' | 'cockpitType'
 > &
-  Partial<Pick<UnitState, 'configuration' | 'engineRating' | 'enhancement'>>;
+  Partial<Pick<UnitState, 'configuration' | 'enhancement'>>;
 
 export type CriticalEntryKind =
   | 'armor-marker'

@@ -1,4 +1,4 @@
-import React, { useContext, useId, useState } from 'react';
+import React, { useContext, useId, useMemo, useState } from 'react';
 
 import { AppIcon } from '@/components/ui/AppIcon';
 import { Button } from '@/components/ui/Button';
@@ -9,6 +9,10 @@ import { useEquipmentBrowser } from '@/hooks/useEquipmentBrowser';
 import { SortColumn } from '@/stores/useEquipmentStore';
 import { IEquipmentItem } from '@/types/equipment';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import {
+  equipmentRowName,
+  techTwinIds,
+} from '@/utils/equipment/equipmentTechSide';
 
 import workbenchStyles from '../CustomizerWorkbench.module.css';
 import { MoreBelowCue } from '../shared/MoreBelowCue';
@@ -64,6 +68,15 @@ function EquipmentBrowserContent({
 }: EquipmentBrowserProps): React.ReactElement {
   const browser = useEquipmentBrowser({ catalogFilter, unitType, viewOwner });
   const unit = useContext(EquipmentBrowserUnitContext);
+  const twins = useMemo(
+    () => techTwinIds(browser.candidates),
+    [browser.candidates],
+  );
+  const rowName = (equipment: IEquipmentItem): string =>
+    equipmentRowName(
+      equipment.name,
+      twins.has(equipment.id) ? equipment : undefined,
+    );
   const capacity = unit ? getCatalogCapacityNotice(unit) : undefined;
   // At the limit every Add names the notice as its description.
   const limitNoteId = useId();
@@ -94,7 +107,7 @@ function EquipmentBrowserContent({
     if (readOnly) return;
     onAddEquipment(equipment);
     setFeedback((previous) => ({
-      message: `${equipment.name}. ${addHint}`,
+      message: `${rowName(equipment)}. ${addHint}`,
       count: previous.count + 1,
       owner: browser.viewOwner,
     }));
@@ -254,6 +267,7 @@ function EquipmentBrowserContent({
                   <EquipmentCatalogCard
                     key={entryKey}
                     equipment={equipment}
+                    techTwin={twins.has(equipment.id)}
                     mountedCount={unit?.mountedCounts.get(equipment.id)}
                     remainingWeight={unit?.remainingWeight}
                     expanded={selectedId === entryKey}

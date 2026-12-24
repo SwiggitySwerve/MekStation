@@ -50,6 +50,7 @@ export function BattleArmorSquadTab({
   className = '',
 }: BattleArmorSquadTabProps): React.ReactElement {
   const viewOwner = useBattleArmorStoreApi();
+  const unitType = useBattleArmorStore((s) => s.unitType);
   const squadSize = useBattleArmorStore((s) => s.squadSize);
   const weightClass = useBattleArmorStore((s) => s.weightClass);
   const armorPerTrooper = useBattleArmorStore((s) => s.armorPerTrooper);
@@ -141,7 +142,7 @@ export function BattleArmorSquadTab({
       <EditorCard title="Equipment">
         <EquipmentBrowser
           viewOwner={viewOwner}
-          unitType={useBattleArmorStore((state) => state.unitType)}
+          unitType={unitType}
           onAddEquipment={handleAddEquipment}
           className="h-[26rem]"
         />
@@ -161,6 +162,11 @@ export function BattleArmorSquadTab({
             <MountedEquipmentRow
               key={item.id}
               name={name}
+              catalog={{
+                unitType,
+                equipmentId: parseBattleArmorEquipmentLine(item.equipmentId, 0)
+                  .equipName,
+              }}
               location={item.location}
               locations={LOCATION_OPTIONS}
               onLocationChange={(location) =>

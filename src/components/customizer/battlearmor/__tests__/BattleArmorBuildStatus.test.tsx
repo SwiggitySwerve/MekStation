@@ -9,14 +9,23 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
+import * as fs from 'fs';
+import * as path from 'path';
 import React from 'react';
 
+import type { IEquipmentItem } from '@/types/equipment';
+
+import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import {
   BattleArmorStoreContext,
   createNewBattleArmorStore,
 } from '@/stores/useBattleArmorStore';
+import { BattleArmorLocation } from '@/types/construction/UnitLocation';
 import { TechBase } from '@/types/enums/TechBase';
-import { BattleArmorWeightClass } from '@/types/unit/PersonnelInterfaces';
+import {
+  BattleArmorChassisType,
+  BattleArmorWeightClass,
+} from '@/types/unit/PersonnelInterfaces';
 
 import { getBattleArmorBuildGuidance } from '../battleArmorBuildGuidance';
 import { BattleArmorCustomizer } from '../BattleArmorCustomizer';
@@ -24,6 +33,18 @@ import { BattleArmorCustomizer } from '../BattleArmorCustomizer';
 jest.mock('../../equipment/EquipmentBrowser', () => ({
   EquipmentBrowser: () => <div data-testid="mock-equipment-browser" />,
 }));
+
+jest.mock('@/services/equipment/EquipmentFileReader', () => ({
+  readJsonFile: async (file: string) =>
+    JSON.parse(
+      fs.readFileSync(
+        path.join(process.cwd(), 'public/data/equipment/official', file),
+        'utf8',
+      ),
+    ),
+}));
+
+const item = (id: string) => ({ id, name: id }) as IEquipmentItem;
 
 function lightStore() {
   const store = createNewBattleArmorStore({
@@ -48,6 +69,7 @@ describe('Battle Armor build guidance', () => {
   it('names the exact control for each live rule result', () => {
     const guidance = getBattleArmorBuildGuidance({
       ...lightStore().getState(),
+      catalogReady: true,
       armorPerTrooper: 9,
       jumpMP: 9,
       weightPerTrooper: 900,
@@ -108,6 +130,7 @@ describe('Battle Armor build guidance', () => {
   it('keeps a squad-size advisory as a warning on the squad size control', () => {
     const guidance = getBattleArmorBuildGuidance({
       ...lightStore().getState(),
+      catalogReady: true,
       squadSize: 5,
     });
     expect(guidance).toEqual([
@@ -119,5 +142,83 @@ describe('Battle Armor build guidance', () => {
         }),
       }),
     ]);
+  });
+
+  it('waits for the catalog before it judges weapon limits', () => {
+    const store = lightStore();
+    for (let i = 0; i < 2; i += 1)
+      store
+        .getState()
+        .addEquipment(item('ISBASmallLaser'), BattleArmorLocation.LEFT_ARM);
+    expect(
+      getBattleArmorBuildGuidance({ ...store.getState(), catalogReady: false }),
+    ).toEqual([]);
+  });
+
+  describe('with the catalog', () => {
+    beforeAll(() => getEquipmentRegistry().initialize());
+
+    // BattleArmor.java:1716-1759: an arm takes one anti-Mek weapon.
+    it('is not ready with too many weapons on an arm, and leads to the location field', async () => {
+      const store = lightStore();
+      renderEditor(store);
+      const add = (id: string, place: BattleArmorLocation) =>
+        act(() => store.getState().addEquipment(item(id), place));
+      add('ISBASmallLaser', BattleArmorLocation.LEFT_ARM);
+      expect(
+        screen.getByRole('button', { name: /Battle Armor checks, Ready/ }),
+      ).toBeInTheDocument();
+      add('ISBASmallLaser', BattleArmorLocation.LEFT_ARM);
+
+      fireEvent.click(
+        screen.getByRole('button', { name: /Battle Armor checks, 1 error/ }),
+      );
+      const row = within(screen.getByRole('dialog', { name: /Not Legal/ }))
+        .getByText("Left Arm has 2 anti-'Mech weapons, but only 1 is allowed")
+        .closest('li') as HTMLElement;
+      fireEvent.click(within(row).getByRole('button', { name: /Go to Squad/ }));
+      await waitFor(() =>
+        expect(screen.getAllByLabelText(/^Location of /)[0]).toHaveFocus(),
+      );
+    });
+
+    it('names anti-personnel mounts over the limit', () => {
+      const store = lightStore();
+      for (let i = 0; i < 3; i += 1)
+        store
+          .getState()
+          .addEquipment(item('BAAPMount'), BattleArmorLocation.RIGHT_ARM);
+      expect(
+        getBattleArmorBuildGuidance({
+          ...store.getState(),
+          catalogReady: true,
+        }).map((issue) => issue.message),
+      ).toEqual([
+        'Right Arm has 3 anti-personnel weapons, but only 2 are allowed',
+      ]);
+    });
+
+    it('says it once when the body and turret share an overrun', () => {
+      const store = lightStore();
+      store.setState({
+        chassisType: BattleArmorChassisType.QUAD,
+        hasTurretMount: true,
+        turretSize: 6,
+      });
+      for (let i = 0; i < 5; i += 1)
+        store
+          .getState()
+          .addEquipment(item('ISBASmallLaser'), BattleArmorLocation.TURRET);
+      expect(
+        getBattleArmorBuildGuidance({
+          ...store.getState(),
+          catalogReady: true,
+        })
+          .filter((issue) => issue.ruleId === 'VAL-BA-WEAPONS')
+          .map((issue) => issue.message),
+      ).toEqual([
+        "Body and Turret have 5 anti-'Mech weapons, but only 4 are allowed",
+      ]);
+    });
   });
 });

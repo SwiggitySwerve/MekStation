@@ -12,6 +12,7 @@ import {
   resolveXXLEngineSide,
 } from '@/types/construction/EngineType';
 import { parseTechBase } from '@/types/enums/TechBase';
+import { getEngineCTSlots } from '@/utils/construction/engineCalculations';
 
 const ENGINE_PLACEHOLDER = 'ENGINE_PLACEHOLDER';
 
@@ -66,12 +67,13 @@ function fixedIndexedContent(
 
 function getCenterTorsoFixedSlotContent(
   slotIndex: number,
+  engineSlots: number,
   gyroSlots: number,
 ): string | null {
   const firstEngineSlots = 3;
   const gyroStart = firstEngineSlots;
   const secondEngineStart = gyroStart + gyroSlots;
-  const secondEngineEnd = secondEngineStart + 3;
+  const secondEngineEnd = secondEngineStart + engineSlots - firstEngineSlots;
 
   if (slotIndex < firstEngineSlots) {
     return ENGINE_PLACEHOLDER;
@@ -99,7 +101,7 @@ export function getFixedSlotContent(
   }
 
   if (location === MechLocation.CENTER_TORSO) {
-    return getCenterTorsoFixedSlotContent(slotIndex, gyroSlots);
+    return getCenterTorsoFixedSlotContent(slotIndex, engineSlots.ct, gyroSlots);
   }
 
   if (SIDE_TORSO_LOCATIONS.has(location)) {
@@ -120,6 +122,7 @@ export function getFixedSlotContent(
  */
 export function getEngineSlots(
   engineType: string,
+  engineRating: number,
   unitTechBase: string,
   tonnage: number,
 ): { ct: number; sideTorso: number } {
@@ -129,7 +132,10 @@ export function getEngineSlots(
     engineType === EngineType.XXL_CLAN
       ? type
       : resolveXXLEngineSide(type, techBase);
-  return { ct: 6, sideTorso: getEngineSideTorsoSlots(sided, tonnage > 100) };
+  return {
+    ct: getEngineCTSlots(engineRating, sided),
+    sideTorso: getEngineSideTorsoSlots(sided, tonnage > 100),
+  };
 }
 
 /**

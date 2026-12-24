@@ -12,6 +12,7 @@ import { AppIcon } from '@/components/ui/AppIcon';
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
 import { EquipmentCategory } from '@/types/equipment';
+import { equipmentTechLabel } from '@/utils/equipment/equipmentTechSide';
 
 import { getEquipmentDisplayColors } from './equipment.helpers';
 import { fixedAmount, weaponDamage, weaponRangeText } from './weaponFacts';
@@ -242,7 +243,8 @@ const EQUIPMENT_COLUMNS: readonly DataColumn<EquipmentEntry>[] = [
       <Link
         prefetch={false}
         href={`/compendium/equipment/${encodeURIComponent(eq.id)}`}
-        aria-label={`Open ${eq.name} equipment details`}
+        // The Tech column is outside the link, so the link's name carries it too.
+        aria-label={`Open ${eq.name} equipment details${eq.techBase ? ` (${equipmentTechLabel({ ...eq, techBase: eq.techBase })})` : ''}`}
         data-testid={`equipment-table-link-${eq.id}`}
         className="text-text-theme-primary hover:text-accent focus-visible:ring-accent flex min-h-6 items-center rounded-sm font-medium focus-visible:ring-2 focus-visible:outline-none pointer-coarse:min-h-11"
       >

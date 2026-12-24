@@ -1,11 +1,15 @@
 /**
- * Limits on LandAirMeks, leg gear and superheavy 'Mechs.
+ * Limits on LandAirMeks, leg gear, superheavy 'Mechs and center torso room.
  * Every rule passes a fact it does not have.
  */
 import {
   ArmorTypeEnum,
   getArmorDefinition,
 } from '@/types/construction/ArmorType';
+import {
+  LOCATION_SLOT_COUNTS,
+  MechLocation,
+} from '@/types/construction/CriticalSlotAllocation';
 import { EngineType } from '@/types/construction/EngineType';
 import { GyroType } from '@/types/construction/GyroType';
 import {
@@ -24,6 +28,8 @@ import {
   UnitValidationSeverity,
 } from '@/types/validation/UnitValidationInterfaces';
 import { isSuperHeavy } from '@/utils/construction/constructionRules/tonnage';
+import { LARGE_ENGINE_ABOVE_RATING } from '@/utils/construction/engineCalculations';
+import { getFixedSlotNames } from '@/utils/construction/slotOperations/topology';
 
 import { addRuleDiagnostic, createRuleResult } from '../ruleResults';
 
@@ -166,6 +172,62 @@ export const BattleMechSuperheavyGyro: IUnitValidationRuleDefinition = {
           ? "A 'Mech over 100 tons needs a superheavy gyro."
           : "Only a 'Mech over 100 tons can use a superheavy gyro.",
         { field: 'gyroType' },
+      );
+    }
+    return createRuleResult(this, { errors });
+  },
+};
+
+/**
+ * VAL-BM-017: engine, gyro and cockpit fit the center torso (MegaMekLab
+ * 62bf1936 BMStructureTab.java:612-683,1203-1241 hasCTSpace; superheavies are
+ * exempt there), and a compact engine is never large (MegaMek 48fcb2f64
+ * Engine.java:297, invalidCompactLarge).
+ */
+export const BattleMechCenterTorsoRoom: IUnitValidationRuleDefinition = {
+  id: 'VAL-BM-017',
+  name: 'Center Torso Room',
+  description:
+    'Engine, gyro and cockpit must fit the center torso, and a compact engine stops at rating 400',
+  category: ValidationCategory.CONSTRUCTION,
+  priority: 26,
+  applicableUnitTypes: MECH_TYPES,
+
+  validate(context: IUnitValidationContext): IUnitValidationRuleResult {
+    const { unit } = context;
+    const errors: IUnitValidationError[] = [];
+    const engineType = unit.engineType as EngineType | undefined;
+    const rating = unit.engineRating;
+    if (!engineType || rating === undefined || !unit.gyroType) {
+      return createRuleResult(this, { errors });
+    }
+    const refuse = (field: string, message: string): void =>
+      addRuleDiagnostic(errors, this, UnitValidationSeverity.ERROR, message, {
+        field,
+      });
+
+    if (
+      engineType === EngineType.COMPACT &&
+      rating > LARGE_ENGINE_ABOVE_RATING
+    ) {
+      refuse(
+        'engineType',
+        `A compact engine cannot be rated above ${LARGE_ENGINE_ABOVE_RATING}.`,
+      );
+    }
+    const needed = getFixedSlotNames(
+      MechLocation.CENTER_TORSO,
+      engineType,
+      rating,
+      unit.gyroType as GyroType,
+      undefined,
+      unit.cockpitType,
+    ).size;
+    const room = LOCATION_SLOT_COUNTS[MechLocation.CENTER_TORSO];
+    if (!isSuperHeavy(unit.weight) && needed > room) {
+      refuse(
+        'engineRating',
+        `The engine, gyro and cockpit need ${needed} center torso slots, but there are ${room}.`,
       );
     }
     return createRuleResult(this, { errors });

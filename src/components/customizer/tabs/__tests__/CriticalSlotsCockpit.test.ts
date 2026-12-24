@@ -142,6 +142,7 @@ it.each(['manual', 'auto'] as const)(
       for (const slot of getAvailableSlotIndices(
         location,
         state.engineType,
+        state.engineRating,
         state.gyroType,
         [],
         state.armActuators,

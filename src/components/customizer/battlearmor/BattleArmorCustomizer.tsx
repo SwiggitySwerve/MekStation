@@ -17,6 +17,7 @@ import {
 } from '@/components/customizer/tabs/customizerTabPanel';
 import { FamilySectionBar } from '@/components/customizer/tabs/FamilySectionBar';
 import { useCustomizerTabShell } from '@/components/customizer/tabs/useCustomizerTabShell';
+import { useEquipmentRegistry } from '@/hooks/useEquipmentRegistry';
 import {
   BattleArmorStoreContext,
   BattleArmorStore,
@@ -90,10 +91,11 @@ export function BattleArmorCustomizer({
   const umuMP = useStore(store, (s) => s.umuMP);
   const bv = useStore(store, (s) => s.bvBreakdown?.final);
   const unitName = useStore(store, (s) => s.chassis);
+  const { isReady: catalogReady } = useEquipmentRegistry();
   const guidanceInput = useStore(
     store,
     useShallow(
-      (s): BattleArmorGuidanceInput => ({
+      (s): Omit<BattleArmorGuidanceInput, 'catalogReady'> => ({
         squadSize: s.squadSize,
         techBase: s.techBase,
         weightClass: s.weightClass,
@@ -103,12 +105,17 @@ export function BattleArmorCustomizer({
         jumpMP: s.jumpMP,
         umuMP: s.umuMP,
         weightPerTrooper: s.weightPerTrooper,
+        chassisType: s.chassisType,
+        techBaseMode: s.techBaseMode,
+        equipment: s.equipment,
+        hasTurretMount: s.hasTurretMount,
+        turretSize: s.turretSize,
       }),
     ),
   );
   const guidance = useMemo(
-    () => getBattleArmorBuildGuidance(guidanceInput),
-    [guidanceInput],
+    () => getBattleArmorBuildGuidance({ ...guidanceInput, catalogReady }),
+    [guidanceInput, catalogReady],
   );
   const maxMassKg = getBattleArmorMaxTrooperMassKg(weightClass);
   const trooperMassValidation = validateTrooperMass(

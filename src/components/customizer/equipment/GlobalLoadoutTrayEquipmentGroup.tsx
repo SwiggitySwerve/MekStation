@@ -1,7 +1,9 @@
 import React from 'react';
 
 import { AppIcon } from '@/components/ui/AppIcon';
+import { TechBaseBadge } from '@/components/ui/Badge';
 import { getEquipmentAccentClasses } from '@/utils/colors/equipmentColors';
+import { equipmentRowName } from '@/utils/equipment/equipmentTechSide';
 import { formatTons } from '@/utils/formatting';
 import { getLocationShorthand } from '@/utils/mech/locationUtils';
 
@@ -40,7 +42,7 @@ export function GlobalLoadoutTrayEquipmentGroup({
   const [representative] = items;
   const location = getGroupLocation(representative);
   const count = items.length;
-  const groupName = `${representative.name} in ${location}`;
+  const groupName = `${equipmentRowName(representative.name, representative.techTwin)} in ${location}`;
 
   if (count === 1) {
     return (
@@ -77,7 +79,7 @@ export function GlobalLoadoutTrayEquipmentGroup({
         className="focus-visible:ring-text-theme-primary hover:bg-surface-raised flex min-h-11 w-full items-stretch gap-1.5 rounded-md !py-0 !pr-0 !pl-6 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset"
       >
         <span className="flex min-w-0 flex-1 flex-col justify-center py-1">
-          <span className="flex min-w-0 items-center gap-1.5">
+          <span className="flex min-w-0 flex-wrap items-center gap-x-1.5">
             <span
               className="border-border-theme bg-surface-base text-text-theme-primary shrink-0 rounded border px-1.5 text-xs leading-5 font-semibold tabular-nums"
               aria-hidden="true"
@@ -89,6 +91,9 @@ export function GlobalLoadoutTrayEquipmentGroup({
             >
               {representative.name}
             </span>
+            {representative.techTwin && (
+              <TechBaseBadge {...representative.techTwin} />
+            )}
           </span>
           <span
             className={`text-text-theme-secondary mt-0.5 block truncate leading-tight tabular-nums ${trayStyles.text.secondary}`}
