@@ -133,6 +133,8 @@ export interface IDeclarePhysicalPayload {
   readonly targetId: string;
   readonly attackType: PhysicalAttackType;
   readonly limb?: PhysicalAttackLimb;
+  /** Swung with both hands (Zweihander). */
+  readonly twoHandedZweihander?: boolean;
 }
 
 export interface IRequestSpotPayload {
@@ -469,7 +471,8 @@ function toAttackIntent(payload: unknown): IIntentPayload | null {
 
 function toPhysicalIntent(payload: unknown): IIntentPayload | null {
   if (!isRecord(payload)) return null;
-  const { attackerId, targetId, attackType, limb } = payload;
+  const { attackerId, targetId, attackType, limb, twoHandedZweihander } =
+    payload;
   if (typeof attackerId !== 'string' || attackerId.length === 0) return null;
   if (typeof targetId !== 'string' || targetId.length === 0) return null;
   if (!isSupportedPhysicalAttackType(attackType)) return null;
@@ -485,6 +488,7 @@ function toPhysicalIntent(payload: unknown): IIntentPayload | null {
     targetId,
     attackType,
     ...(limb !== undefined ? { limb: limb as PhysicalAttackLimb } : {}),
+    ...(twoHandedZweihander === true ? { twoHandedZweihander } : {}),
   };
 }
 

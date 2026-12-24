@@ -1,5 +1,5 @@
 /** A seat can propose one physical attack for the active unit. Keep the
- * target and hover local to that activation until the server accepts it.
+ * target, hover and grip local to that activation until the server accepts it.
  */
 import React, { useState } from 'react';
 
@@ -10,13 +10,22 @@ import type { IPhysicalAttackOption } from '@/utils/gameplay/physicalAttacks/typ
 import { legalPhysicalOptions } from '@/lib/battle-session/planning/physicalAttackOptions';
 import { projectSelectedUnit } from '@/lib/battle-session/planning/selectedUnit';
 import { GamePhase } from '@/types/gameplay';
+import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
 
 import type { PhysicalAttackIntent } from '../PhysicalAttackPanel';
 
+import { EMPTY_DAMAGE } from '../PhysicalAttackPanel.helpers';
 import {
   buildMeleeTargets,
+  buildPhysicalAttackForecastInput,
   buildPhysicalAttackIntent,
+  forecastTargetName,
+  showZweihanderToggleFor,
 } from '../PhysicalAttackPanel.model';
+import {
+  PHYSICAL_ATTACK_PREVIEW_ID,
+  PhysicalAttackPreview,
+} from '../PhysicalAttackPanel.preview';
 import { PhysicalAttackPlanView } from '../PhysicalAttackPlanView';
 import { physicalAction } from '../soloBattle/soloBattleBoard.model';
 
@@ -24,7 +33,13 @@ interface IMeleeDraft {
   readonly key: string;
   readonly targetId: string;
   readonly hover?: IPhysicalAttackOption;
+  /** The row whose preview asks for the Zweihander grip. */
+  readonly preview?: string;
+  readonly twoHanded?: boolean;
 }
+
+const rowKey = (option: IPhysicalAttackOption): string =>
+  `${option.attackType}-${option.limb}`;
 
 interface IServerMelee {
   readonly targetId: string | undefined;
@@ -43,6 +58,8 @@ export function useServerMelee({
   actor,
   available,
   isHidden,
+  tonnageByUnit,
+  weapons,
   send,
 }: {
   readonly key: string;
@@ -50,6 +67,11 @@ export function useServerMelee({
   readonly actor: string | null;
   readonly available: boolean;
   readonly isHidden: (unitId: string) => boolean;
+  readonly tonnageByUnit: ReadonlyMap<string, number>;
+  /** The acting unit's mounts: an arm that fired cannot join a swing. */
+  readonly weapons: Parameters<
+    typeof buildPhysicalAttackForecastInput
+  >[0]['attackerWeapons'];
   readonly send: (order: CampaignAction) => void;
 }): IServerMelee | undefined {
   const [draft, setDraft] = useState<IMeleeDraft | null>(null);
@@ -73,6 +95,51 @@ export function useServerMelee({
           session.currentState.units[targetId],
         )
       : null;
+  // Quick Game's forecast and grip choice, for one row of the list.
+  const renderPreview = (option: IPhysicalAttackOption, id: string) => {
+    const attackerTonnage = tonnageByUnit.get(actor);
+    if (attackerTonnage === undefined) return null;
+    const twoHanded = draft?.twoHanded === true;
+    const input = buildPhysicalAttackForecastInput({
+      selected,
+      targetState: session.currentState.units[id] ?? null,
+      session,
+      physicalAttackPlan: {
+        targetUnitId: id,
+        attackType: option.attackType,
+        limb: option.limb ?? null,
+        twoHandedZweihander: twoHanded,
+      },
+      selectedTargetIsINarcPod: false,
+      attackerTonnage,
+      targetTonnage: tonnageByUnit.get(id),
+      physicalGrid: createRecoveredGridFromSession(session),
+      attackerWeapons: weapons,
+      emptyDamage: EMPTY_DAMAGE,
+    });
+    if (!input) return null;
+    const grip = (next: Partial<IMeleeDraft>) =>
+      setDraft({ key, targetId: id, ...next });
+    return (
+      <PhysicalAttackPreview
+        attackInput={input}
+        targetName={forecastTargetName(targets, id)}
+        onDeclare={() => {
+          if (available)
+            send({
+              ...physicalAction(actor, id, option),
+              ...(twoHanded ? { twoHandedZweihander: true as const } : {}),
+            });
+        }}
+        onClose={() => grip({})}
+        showZweihanderToggle
+        zweihanderTwoHanded={twoHanded}
+        onZweihanderTwoHandedChange={(next) =>
+          grip({ preview: rowKey(option), twoHanded: next })
+        }
+      />
+    );
+  };
   return {
     targetId,
     selectTarget: (id) => setDraft({ key, targetId: id }),
@@ -81,6 +148,8 @@ export function useServerMelee({
       byTarget: Readonly<Record<string, readonly IPhysicalAttackOption[]>>,
     ) => {
       const options = targetId ? (byTarget[targetId] ?? []) : [];
+      const current = draft?.key === key ? draft : undefined;
+      const previewed = options.find((o) => rowKey(o) === current?.preview);
       return (
         <fieldset disabled={!available} className="min-w-0">
           <PhysicalAttackPlanView
@@ -90,17 +159,34 @@ export function useServerMelee({
             hasTarget={!!targetId}
             options={options}
             onRowHover={(hover) =>
-              targetId && setDraft({ key, targetId, hover })
+              targetId && setDraft({ ...current, key, targetId, hover })
             }
-            onRowLeave={() => targetId && setDraft({ key, targetId })}
+            onRowLeave={() =>
+              targetId &&
+              setDraft({ ...current, key, targetId, hover: undefined })
+            }
             onDeclare={(option) => {
               if (
-                available &&
-                targetId &&
-                legalPhysicalOptions(options).includes(option)
+                !available ||
+                !targetId ||
+                !legalPhysicalOptions(options).includes(option)
               )
-                send(physicalAction(actor, targetId, option));
+                return;
+              // A grip to choose opens the preview; nothing is sent yet.
+              if (
+                showZweihanderToggleFor(
+                  option.attackType,
+                  selected.state.abilities,
+                )
+              )
+                setDraft({ key, targetId, preview: rowKey(option) });
+              else send(physicalAction(actor, targetId, option));
             }}
+            previewedOption={previewed}
+            previewId={PHYSICAL_ATTACK_PREVIEW_ID}
+            preview={
+              previewed && targetId && renderPreview(previewed, targetId)
+            }
           />
         </fieldset>
       );
