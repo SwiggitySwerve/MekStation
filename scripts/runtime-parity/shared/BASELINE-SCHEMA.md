@@ -140,7 +140,7 @@ gzip, no index tables.**
 
 ```
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "measure": "load"|"reopen",
   "sha": string,                    // 40 hex: the commit the run was made at; must be an ancestor of any run it gates
   "factsSchemaVersion": number,     // provenance: must equal tonight's facts-meta.json
@@ -152,13 +152,18 @@ gzip, no index tables.**
   "notes": [
     {"sha": string, "pr": number|null, "reason": string, "units": string[]}   // one per line; sha 7-40 hex; reason non-empty; at least one note
   ],
+  "defaults": { "<fact>": value, ... },   // each fact's most common value
   "units": {
-    "<family>/<unitId>": { "<every fact of the measure>": value, ... }          // one per line, sorted
+    "<family>/<unitId>": { "<fact that differs from defaults>": value, ... }          // one per line, sorted
   }
 }
 ```
 
-In `units`, a `bool` is `true`/`false`, a `distance` a number, and a **set fact is `{"n": <member count>, "h": "<16 hex>"}`**: the
+A unit's facts are `defaults` with its own line on top (`expandDefaults` in `gate.mjs`), and together they must cover every
+fact of the measure. When a rebaseline changes a most common value, `defaults` changes and lines of units that did not move can
+change with it; the gate's report, which compares full facts, names the units that moved.
+
+In `defaults` and `units`, a `bool` is `true`/`false`, a `distance` a number, and a **set fact is `{"n": <member count>, "h": "<16 hex>"}`**: the
 set's size and its member-set hash, so a reviewer sees which units' sets changed here and which members in the sidecar. (An
 unknown value, `null`, is allowed only in an older baseline; `--write-baseline` refuses unknown facts.)
 
@@ -173,19 +178,6 @@ the facts' members, so the comparison is exact set inclusion. The member-set has
 `gate.mjs` (first 16 hex of the sha256 of the sorted members joined by `\n`); `--write-baseline` writes both files from
 `serializeBaseline`, and the gate recomputes it at load. `load` has no set facts and no sidecar.
 
-### Measured sizes (accepted full-population rows, 4,263 units)
-
-| file                                 | bytes     | lines |
-| ------------------------------------ | --------- | ----- |
-| `baseline-load.json`                 | 445,813   | 4,279 |
-| `baseline-reopen.json`               | 1,597,807 | 4,279 |
-| `baseline-reopen.sets.ndjson`        | 7,208,570 | 4,263 |
-| `facts.ndjson` (load, CI artifact)   | 963,023   |       |
-| `facts.ndjson` (reopen, CI artifact) | 8,517,390 |       |
-
-Size is not a gate. The reopen sidecar is almost all `rawIdentityLosses` (243,753 members), because the inclusion rule needs
-the members, not a count.
-
 ### Writing it
 
 `node scripts/runtime-parity/path-bv/run.mjs --out <dir> --write-baseline --reason "<why>" [--pr <n>]` (and the same for the reopen
@@ -197,7 +189,7 @@ with a note.
 
 ### Reviewing a rebaseline PR
 
-- **The main file's diff is the reviewable part.** `baseline-<measure>.json` has one line per unit, so its changed lines are exactly the units that moved.
+- **The main file's diff is the reviewable part.** `baseline-<measure>.json` has one line per unit, so its changed lines are the units that moved (unless `defaults` changed too, see above).
   - Check each one against the PR's stated prediction and direction: a boolean flipping, a distance changing, a set's `n`/`h` changing, a unit added or removed.
   - Also check the new `notes[]` entry: reason, PR and SHA.
 - **The sidecar's diff isn't read by eye.** It's expected to be large. The gate checks it mechanically: any line whose members don't hash to the main file's `n`/`h` fails closed with `BASELINE_SIDECAR_MISMATCH`.

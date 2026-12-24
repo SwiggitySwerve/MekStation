@@ -23,6 +23,7 @@ import {
   defaultRules,
   evaluate,
   main,
+  expandDefaults,
   parseBaseline,
   populationHash,
   readBaselineNotes,
@@ -528,7 +529,7 @@ test('a malformed baseline fails closed: bad JSON, a fact missing from a unit, a
     'not json': '{nope',
     'a gated fact missing': JSON.stringify({
       ...good,
-      units: { ...good.units, [U1]: { bvExact: true } },
+      defaults: { bvExact: true },
     }),
     'unit removed by hand': JSON.stringify({
       ...good,
@@ -764,7 +765,7 @@ killed(
   'a hand-edited member count in the main file is caught by the sidecar check too',
   (rules) => {
     const files = baselineFiles(reopenUnits(), 'reopen');
-    const main = JSON.parse(files.main);
+    const main = expandDefaults(JSON.parse(files.main));
     main.units[U2].rawIdentityLosses = {
       n: 5,
       h: main.units[U2].rawIdentityLosses.h,
@@ -791,10 +792,7 @@ test('the two files: main is one sorted unit per line with set sizes and hashes,
   const unitLines = mainLines.filter((l) => l.includes('"battlemechs/'));
   assert.equal(unitLines.length, 2);
   assert.ok(unitLines[0].includes(U1) && unitLines[1].includes(U2));
-  assert.match(
-    unitLines[0],
-    /"rawIdentityLosses":\{"n":2,"h":"[a-f0-9]{16}"\}/,
-  );
+  assert.match(main, /"rawIdentityLosses":\{"n":2,"h":"[a-f0-9]{16}"\}/);
   assert.ok(
     !main.includes('LT:1:a'),
     'members live in the sidecar, not the main file',
@@ -808,12 +806,7 @@ test('the two files: main is one sorted unit per line with set sizes and hashes,
   assert.ok(!('loadedMountLosses' in setLines[0]), 'empty sets are omitted');
   // One function hashes members for both files.
   assert.equal(
-    JSON.parse(
-      mainLines
-        .find((l) => l.includes(U1))
-        .replace(/^\s*"[^"]+":\s*/, '')
-        .replace(/,$/, ''),
-    ).rawIdentityLosses.h,
+    expandDefaults(JSON.parse(main)).units[U1].rawIdentityLosses.h,
     setHash(['LT:1:a', 'LT:2:b']),
   );
   // Reading both back gives the logical baseline, members exact.
@@ -822,6 +815,29 @@ test('the two files: main is one sorted unit per line with set sizes and hashes,
   assert.deepEqual(back.units[U2].noticeResidual, []);
   // A load baseline has no sidecar.
   assert.equal(baselineFiles(two(loadFacts(), loadFacts())).sets, null);
+});
+
+test('the main file states the usual value of each fact once, and a unit line only what differs', () => {
+  const units = {
+    [U1]: loadFacts(),
+    [U2]: loadFacts({ bvExact: false, bvDistance: 7 }),
+    'battlemechs/c': loadFacts(),
+  };
+  const { main } = baselineFiles(units);
+  const file = JSON.parse(main);
+  assert.deepEqual(file.defaults, loadFacts());
+  assert.deepEqual(file.units, {
+    [U1]: {},
+    [U2]: { bvExact: false, bvDistance: 7 },
+    'battlemechs/c': {},
+  });
+  assert.deepEqual(parseBaseline('load', main, null).units, units);
+  // A fact missing from the defaults is missing from every unit that relies on it.
+  delete file.defaults.validity;
+  assert.throws(
+    () => parseBaseline('load', JSON.stringify(file), null),
+    /no baseline entry for gated fact validity/,
+  );
 });
 
 // --- last green -------------------------------------------------------------------------------------------
@@ -1109,7 +1125,7 @@ test('buildBaseline records a complete run with its SHA, provenance, population 
 test('a rebaseline reads the notes of a baseline that predates a new fact; a malformed note or file is refused', () => {
   // The very rebaseline that adds a fact reads a baseline without it: parseBaseline would call that malformed.
   const files = baselineFiles(two(loadFacts(), loadFacts()));
-  const old = JSON.parse(files.main);
+  const old = expandDefaults(JSON.parse(files.main));
   for (const unit of Object.values(old.units)) delete unit.previewEqualsStatus;
   const text = JSON.stringify(old);
   assert.throws(
