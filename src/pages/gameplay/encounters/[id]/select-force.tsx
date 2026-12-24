@@ -8,6 +8,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import {
   Button,
+  buttonClasses,
   Card,
   EmptyState,
   PageError,
@@ -147,8 +148,9 @@ export default function EncounterForceSelectionPage(): React.ReactElement {
           message="Create and configure a force, then return to this encounter to continue."
           action={
             <Link
+              prefetch={false}
               href="/gameplay/forces/create"
-              className="bg-accent-hover hover:bg-accent text-text-theme-primary inline-flex min-h-11 items-center rounded-lg px-4 py-2 text-sm font-medium"
+              className={buttonClasses('primary')}
             >
               Create Force
             </Link>
@@ -164,8 +166,9 @@ export default function EncounterForceSelectionPage(): React.ReactElement {
                     {force.name}
                   </h2>
                   <p className="text-text-theme-secondary mt-1 text-sm">
-                    {getForceTypeName(force.forceType)} |{' '}
-                    {force.stats.assignedUnits} units |{' '}
+                    {getForceTypeName(force.forceType)} •{' '}
+                    {force.stats.assignedUnits}{' '}
+                    {force.stats.assignedUnits === 1 ? 'unit' : 'units'} •{' '}
                     {force.stats.totalBV.toLocaleString()} BV
                   </p>
                   {force.stats.assignedUnits === 0 && (
@@ -176,7 +179,6 @@ export default function EncounterForceSelectionPage(): React.ReactElement {
                   )}
                 </div>
                 <Button
-                  variant="primary"
                   onClick={() => void handleSelect(force.id)}
                   isLoading={pendingForceId === force.id}
                   disabled={pendingForceId !== null}
