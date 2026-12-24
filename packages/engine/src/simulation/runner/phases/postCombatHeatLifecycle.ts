@@ -12,7 +12,9 @@ import {
   type CriticalHitEvent,
   type CriticalSlotManifest,
 } from '@/utils/gameplay/criticalHitResolution';
+import { rollBlueShield } from '@/utils/gameplay/equipmentSwitch';
 import { createPilotWakeUpRolledEvent } from '@/utils/gameplay/gameEvents';
+import { applyEvent } from '@/utils/gameplay/gameState';
 import {
   rollRadicalHeatSinks,
   withRadicalHeatSinksChecked,
@@ -344,4 +346,29 @@ export function applyHeatRadicalSinks(options: {
     ),
   );
   return withRadicalHeatSinksChecked(unit, payload);
+}
+
+/** Count and roll for an active Blue Shield, as a player's battle does. */
+export function applyHeatBlueShield(
+  state: IGameState,
+  unitId: string,
+  emission: IHeatEmissionContext | undefined,
+): IGameState {
+  if (!emission) return state;
+  const payload = rollBlueShield(
+    entryAt(state.units, unitId),
+    () => emission.d6Roller() + emission.d6Roller(),
+  );
+  if (!payload) return state;
+  const event = createGameEvent(
+    emission.gameId,
+    emission.events.length,
+    GameEventType.BlueShieldChecked,
+    state.turn,
+    GamePhase.Heat,
+    payload,
+    unitId,
+  );
+  emission.events.push(event);
+  return applyEvent(state, event);
 }

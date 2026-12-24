@@ -1,5 +1,9 @@
 import { GamePhase, type IGameState } from '@/types/gameplay';
 import { createPSRTriggeredEvent } from '@/utils/gameplay/gameEvents/statusChecks';
+import {
+  computeResolvedPhysicalDisplacementOutcome,
+  friendlyUnitIdsForDisplacement,
+} from '@/utils/gameplay/gameSessionPhysicalDisplacement';
 import { sourceContainsGroundedDropShip } from '@/utils/gameplay/physicalAttacks';
 import { projectPsrTriggerTarget } from '@/utils/gameplay/pilotingSkillRolls/eventTargets';
 
@@ -10,14 +14,8 @@ import type {
 } from './physicalAttackResolutionTypes';
 
 import { applyRepresentedMinefieldEntryDamage } from './movementMines';
-import {
-  computePhysicalDisplacementOutcome,
-  displaceUnit,
-} from './physicalAttackDisplacement';
-import {
-  friendlyUnitIdsForDisplacement,
-  representedDominoTerrainPSRsForDisplacement,
-} from './physicalAttackHelpers';
+import { displaceUnit } from './physicalAttackDisplacement';
+import { representedDominoTerrainPSRsForDisplacement } from './physicalAttackHelpers';
 import { queuePendingPSR } from './physicalAttackPsr';
 import { applyBreakGrappleState } from './physicalAttackState';
 
@@ -27,15 +25,15 @@ export function physicalAttackDisplacementOutcome(
   if (options.result.restrictionReasonCode !== undefined) {
     return { displacements: [] };
   }
-  return computePhysicalDisplacementOutcome({
+  return computeResolvedPhysicalDisplacementOutcome({
     grid: options.grid,
     attackType: options.attackType,
     attacker: options.unit,
     target: options.target,
     hit: options.result.hit,
     d6Roller: options.d6Roller,
-    targetFriendlyUnitIds: friendlyUnitIdsForDisplacement(
-      options.state,
+    friendlyUnitIds: friendlyUnitIdsForDisplacement(
+      options.state.units,
       options.target,
     ),
     targetSourceContainsGroundedDropShip: sourceContainsGroundedDropShip(
@@ -43,6 +41,8 @@ export function physicalAttackDisplacementOutcome(
       options.target,
     ),
     blockerStepOutDecision: options.blockerStepOutDecision,
+    // Who stands where now, after the earlier blows of this phase.
+    liveUnits: options.state.units,
   });
 }
 

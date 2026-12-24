@@ -33,10 +33,11 @@ export const fogRefused = (): IMatchRecordRefusal =>
 
 const NOBODY: ReadonlySet<string> = new Set();
 
+/** What the openness rules read of an entry. */
+type IOpennessEntry = Pick<IMatchRecordEntry, 'sequence' | 'event'>;
+
 /** The first order in `entries` that its side has not shown yet. */
-function firstSealedChoice(
-  entries: readonly IMatchRecordEntry[],
-): number | null {
+function firstSealedChoice(entries: readonly IOpennessEntry[]): number | null {
   const open = filterSealedChoices(
     { events: entries.map(({ event }) => event) },
     NOBODY,
@@ -70,7 +71,7 @@ export function openEntries(
  * locked parts of docs/SHARED-GAMES-DESIGN.md to settle.
  */
 export function hiddenInformation(
-  entries: readonly IMatchRecordEntry[],
+  entries: readonly IOpennessEntry[],
   state: IGameState | null | undefined,
 ): IMatchRecordRefusal | null {
   const opening = entries.find(

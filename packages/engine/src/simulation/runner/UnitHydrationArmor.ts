@@ -7,6 +7,7 @@ import {
   mekChassisIdentityFromUnitData,
 } from '@/engine/adapters/CompendiumAdapter.unitIdentity';
 import { decodeNativeArmorType } from '@/services/conversion/BlkArmorCodes';
+import { normalizeLocation } from '@/services/conversion/MTFParser.mapping';
 import {
   getStructurePoints,
   STRUCTURE_POINTS_TABLE,
@@ -26,16 +27,43 @@ import {
 
 type ArmorAllocationEntry = number | { front?: number; rear?: number };
 
+/**
+ * A 'Mech's armor allocation under location enum keys. A catalog file keys a
+ * quad's legs `FLL`; a saved design keys them `Front Left Leg`, and also
+ * writes a zero for every location its configuration lacks. Those zeros are
+ * left out, so they cannot overwrite a leg that shares a combat location.
+ */
+export function mechArmorAllocation(
+  fullUnit: IFullUnit,
+): Record<string, ArmorAllocationEntry> | undefined {
+  const allocation = (
+    fullUnit.armor as
+      | { allocation?: Record<string, ArmorAllocationEntry> }
+      | undefined
+  )?.allocation;
+  if (!allocation) return undefined;
+  const configuration = Object.values(MechConfiguration).find(
+    (value) => value === fullUnit.configuration,
+  );
+  const chassisLocations =
+    configuration &&
+    new Set(getLocationsForConfig(configuration).map(normalizeLocation));
+  return Object.fromEntries(
+    Object.entries(allocation).flatMap(([key, value]) => {
+      const location = normalizeLocation(key);
+      return value === 0 && chassisLocations?.has(location) === false
+        ? []
+        : [[location, value]];
+    }),
+  );
+}
+
 export function hydrateArmorFromFullUnit(fullUnit: IFullUnit): {
   readonly armor: Record<string, number>;
   readonly totalArmor: number;
   readonly locationCount: number;
 } {
-  const armorBlock = (
-    fullUnit.armor as
-      | { allocation?: Record<string, ArmorAllocationEntry> }
-      | undefined
-  )?.allocation;
+  const armorBlock = mechArmorAllocation(fullUnit);
   const armor: Record<string, number> = {};
   let total = 0;
   let locationCount = 0;

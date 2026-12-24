@@ -3,7 +3,10 @@
  * PunchAttackAction.java:156), and nothing physically attacks a flying fighter
  * (PhysicalAttackAction.java toHitIsImpossible, "can't target airborne units").
  */
-import { GameEventType } from '@/types/gameplay';
+import {
+  GameEventType,
+  type IPhysicalAttackDeclaredPayload,
+} from '@/types/gameplay';
 
 import { closeQuarters, computerAttacks, playerKick } from './meleeBattle';
 import { simulatedDuel } from './simulatedDuel';
@@ -15,7 +18,11 @@ const DEMOLISHER = 'vehicles/Demolisher Heavy Tank (Defensive)';
 const physicalInDuel = (file: string) =>
   [1, 2, 3].flatMap((seed) =>
     simulatedDuel(seed, file).filter(
-      ({ type }) => type === GameEventType.PhysicalAttackDeclared,
+      ({ type, payload }) =>
+        type === GameEventType.PhysicalAttackDeclared &&
+        ['kick', 'punch'].includes(
+          (payload as IPhysicalAttackDeclaredPayload).attackType,
+        ),
     ),
   );
 

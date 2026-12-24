@@ -14,6 +14,10 @@ import {
 import { externalHeatTaken } from '@/utils/gameplay/damage/targetHeat';
 import { calculateEnvironmentalHeatModifier } from '@/utils/gameplay/environmentalModifiers';
 import {
+  ppcCapacitorHeat,
+  vibrobladeHeat,
+} from '@/utils/gameplay/gameState/switchedEquipmentState';
+import {
   getGridTerrainHeatEffect,
   legHeatSinkCapacity,
   workingHeatSinkCapacity,
@@ -121,6 +125,8 @@ export function computeHeatAccounting(options: {
   readonly unit: IUnitGameState;
   readonly unitId: string;
   readonly declaredMovementHeat?: number;
+  /** Weapons declared in Pulse mode this turn. */
+  readonly pulsedWeaponIds?: ReadonlySet<string>;
   readonly weaponsByUnit?: ReadonlyMap<string, readonly IWeapon[]>;
   readonly grid?: IHexGrid;
   readonly environmentalConditions?: IEnvironmentalConditions;
@@ -132,7 +138,11 @@ export function computeHeatAccounting(options: {
     weaponsFired,
     weaponsByUnit?.get(unitId),
     unit.weaponQuirks,
+    options.pulsedWeaponIds,
   );
+  // Capacitors and switched on vibroblades count with the fire, as in a
+  // player's battle (HeatResolver.java:429-448).
+  const gearHeat = ppcCapacitorHeat(unit) + vibrobladeHeat(unit);
   // HeatResolver.java:87-109 and QuadVee.java:311-343 (MegaMek 48fcb2f64).
   // The move was priced with its actual mode, before clearing conversion state.
   const movementHeat =
@@ -176,6 +186,7 @@ export function computeHeatAccounting(options: {
 
   const generated =
     weaponHeat +
+    gearHeat +
     radicalDamageHeat +
     movementHeat +
     engineHeat +
@@ -218,7 +229,7 @@ export function computeHeatAccounting(options: {
       engineHeat,
       stealthHeat,
       environmentHeat,
-      weaponHeat,
+      weaponHeat: weaponHeat + gearHeat,
       movementHeat,
     }),
     unitAfterHeatAccounting: {

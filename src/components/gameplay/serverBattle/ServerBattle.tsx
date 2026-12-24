@@ -237,6 +237,8 @@ function ProjectedBattle({
     actor: missingProfile ? null : actor,
     available: allowed,
     isHidden: (id) => isUnitHiddenFromViewer(viewer, id),
+    tonnageByUnit: tonnage,
+    weapons: actor ? display.unitWeapons[actor] : undefined,
     send,
   });
   return (

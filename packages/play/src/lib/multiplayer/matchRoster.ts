@@ -22,6 +22,11 @@ export const MATCH_ROSTER_UNIT_OPTIONS: readonly [
   { unitRef: 'catapult-cplt-c1', unitName: 'Catapult CPLT-C1' },
   { unitRef: 'hunchback-hbk-4g', unitName: 'Hunchback HBK-4G' },
   { unitRef: 'locust-lct-1v', unitName: 'Locust LCT-1V' },
+  {
+    unitRef: 'battlearmor:elemental-battle-armor-fire-[flamer]sqd5',
+    unitName: 'Elemental Battle Armor (Fire) [Flamer](Sqd5)',
+  },
+  { unitRef: 'infantry:foot-platoon-rifle', unitName: 'Foot Platoon (Rifle)' },
 ];
 
 export interface IMatchRosterSeatInput {

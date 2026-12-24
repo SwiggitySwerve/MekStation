@@ -8,10 +8,13 @@ import {
   GamePhase,
   GameStatus,
   UNIT_ORDERS,
+  type IGameEvent,
   type IGameSession,
   type IUnitGameState,
   type UnitOrder,
 } from '@/types/gameplay';
+
+import type { IOrderLog } from './orderLog';
 
 import { clearableRotaryJams } from './autocannonJam';
 import { deriveTargetIsAirborne } from './combatAirborne';
@@ -107,14 +110,26 @@ export function mayGiveUnitOrder(
   unitId: string | null | undefined,
   order: UnitOrder,
 ): boolean {
-  const { phase, status, units } = session.currentState;
-  const unit = unitId ? units[unitId] : undefined;
+  return (
+    !!unitId &&
+    getActivePhaseUnitId(session) === unitId &&
+    mayOrderInActivation(session, unitId, order)
+  );
+}
+
+/** Whether the order is open to a unit in its activation. */
+function mayOrderInActivation(
+  log: IOrderLog,
+  unitId: string,
+  order: UnitOrder,
+): boolean {
+  const { phase, status, units } = log.currentState;
+  const unit = units[unitId];
   if (
     !unit ||
     status !== GameStatus.Active ||
     PHASE_LOCK_EVENTS[phase] === undefined ||
-    isActivationComplete(unit) ||
-    getActivePhaseUnitId(session) !== unit.id
+    isActivationComplete(unit)
   ) {
     return false;
   }
@@ -153,8 +168,8 @@ export function mayGiveUnitOrder(
         phase === GamePhase.PhysicalAttack &&
         canDodge(unit) &&
         physicalAttackDeclarationsForTurn(
-          session.events,
-          session.currentState.turn,
+          log.events,
+          log.currentState.turn,
           unit.id,
         ).length === 0
       );
@@ -171,6 +186,40 @@ export function availableUnitOrders(
   );
 }
 
+/** The record of an order, at its place in the log. */
+function orderEvent(
+  { id, currentState, events }: IOrderLog,
+  unitId: string,
+  order: UnitOrder,
+): IGameEvent {
+  const { turn, phase } = currentState;
+  return {
+    ...createEventBase(
+      id,
+      events.length,
+      GameEventType.UnitOrderGiven,
+      turn,
+      phase,
+      unitId,
+    ),
+    payload: { unitId, order },
+  };
+}
+
+/**
+ * The event that records an ECM mode order of a unit that has its activation, or
+ * undefined when it may not be given. The unit stays free to act.
+ */
+export function ecmOrderEvent(
+  log: IOrderLog,
+  unitId: string,
+  order: keyof typeof ECM_ORDER_MODES,
+): IGameEvent | undefined {
+  return mayOrderInActivation(log, unitId, order)
+    ? orderEvent(log, unitId, order)
+    : undefined;
+}
+
 /**
  * The session with the order recorded, or unchanged if it may not be given.
  * An order that takes effect next turn leaves the unit free to act; the others
@@ -182,22 +231,15 @@ export function giveUnitOrder(
   order: UnitOrder,
 ): IGameSession {
   if (!mayGiveUnitOrder(session, unitId, order)) return session;
-  const { turn, phase } = session.currentState;
   const acted =
     isECMOrder(order) || isRangeOrder(order)
       ? session
       : passPhaseActivation(session, unitId);
-  return appendEvent(acted, {
-    ...createEventBase(
-      session.id,
-      acted.events.length,
-      GameEventType.UnitOrderGiven,
-      turn,
-      phase,
-      unitId,
-    ),
-    payload: { unitId, order },
-  });
+  // The activation passed above; the order keeps the phase it was given in.
+  return appendEvent(
+    acted,
+    orderEvent({ ...session, events: acted.events }, unitId, order),
+  );
 }
 
 /** What the unit's ECM suite, range targeting and dodge read as, for a unit's details. */

@@ -368,6 +368,8 @@ export interface IAIEstimatedShotContext {
   readonly attackerState: IAttackerState;
   /** Hydrated target to-hit state (`partialCover: false`; board cover resolved per shot). */
   readonly targetState: ITargetState;
+  /** The unit as the battle holds it, for rules that read it whole. */
+  readonly unit?: IUnitGameState;
   /** Board-dependent facts are resolved at the current positions, after movement. */
   readonly terrainUnit: Pick<
     IUnitGameState,

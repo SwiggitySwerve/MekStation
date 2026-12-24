@@ -190,6 +190,7 @@ export function projectAIUnit(
     estimatedShotContext: {
       attackerState,
       targetState,
+      unit,
       terrainUnit: {
         combatState: unit.combatState,
         pilotSpas: unit.pilotSpas,

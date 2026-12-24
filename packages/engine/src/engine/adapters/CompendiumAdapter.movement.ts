@@ -2,6 +2,7 @@ import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 import type {
   IMovementStandUpCapability,
   IMovementWaterCapability,
+  IInfantryMovementTraits,
   MovementHeatProfile,
   MovementMotiveMode,
   MovementPavementRoadBonusProfile,
@@ -48,6 +49,7 @@ export interface AdaptedMovementState {
   unitHeightProfile?: MovementUnitHeightProfile;
   waterCapability?: IMovementWaterCapability;
   standUpCapability?: IMovementStandUpCapability;
+  infantryTraits?: IInfantryMovementTraits;
 }
 
 export function calculateMovement(
@@ -93,6 +95,7 @@ export function calculateMovement(
     ...(movementMode ? { movementMode } : {}),
     ...(movementHeatProfile ? { movementHeatProfile } : {}),
     ...(movementTerrainProfile ? { movementTerrainProfile } : {}),
+    ...(infantry?.traits ? { infantryTraits: infantry.traits } : {}),
     ...(turnsAreFree ? { turnsAreFree } : {}),
     ...(pavementRoadBonusProfile ? { pavementRoadBonusProfile } : {}),
     ...(unitHeight !== undefined ? { unitHeight } : {}),

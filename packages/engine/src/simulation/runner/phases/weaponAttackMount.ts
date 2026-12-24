@@ -15,6 +15,7 @@ import type { IAttackEvent } from '../../ai/AIPlayerEvents';
 import type { IWeapon } from '../../ai/types';
 import type { WeaponAttackManifestResolver } from './weaponAttackManifest';
 
+import { withPulseMode } from '../../ai/AIWeaponFireModes';
 import { createMinimalWeapon } from '../SimulationRunnerSupport';
 import {
   appendWeaponAttackInvalidEvent,
@@ -91,7 +92,7 @@ export function declareWeaponAttackMount(options: {
     options.weaponId,
     options.attackEvent.payload,
   );
-  const baseWeapon = loadedWeapon(
+  const mounted = loadedWeapon(
     workingMachineGunArray(
       hydratedWeapon ?? createMinimalWeapon(options.weaponId),
       Array.from(options.weaponLookup.values()),
@@ -99,6 +100,10 @@ export function declareWeaponAttackMount(options: {
     ),
     fireMode,
     options.currentState.units[options.unitId]?.ammoState,
+  );
+  const baseWeapon = withPulseMode(
+    mounted,
+    entryAt(options.currentState.units, options.unitId),
   );
   const selectedModeId =
     options.attackEvent.payload.weaponModes?.[options.weaponId];

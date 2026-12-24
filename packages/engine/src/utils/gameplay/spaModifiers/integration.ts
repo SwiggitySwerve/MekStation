@@ -53,6 +53,7 @@ import { calculateTerrainMasterDefensiveToHitModifier } from './abilityModifiers
 import { calculateVdniRangedToHitModifier } from './abilityModifiers';
 import { calculateSensoryImplantModifier } from './abilityModifiers';
 import { hasSPA } from './canonicalize';
+import { calculateInfantryTargetModifiers } from './infantryAbilityModifiers';
 import { calculateWeaponSpecialistModifier } from './weaponSpecialists';
 import { calculateGunnerySpecialistModifier } from './weaponSpecialists';
 import { calculateGunneryClassModifier } from './weaponSpecialists';
@@ -159,6 +160,8 @@ export function calculateAttackerSPAModifiers(
       target.terrainFeatures ?? [],
     );
   if (terrainMasterDefensiveMod) modifiers.push(terrainMasterDefensiveMod);
+
+  modifiers.push(...calculateInfantryTargetModifiers(target));
 
   const shakyStickMod = calculateShakyStickModifier(
     targetAbilities,

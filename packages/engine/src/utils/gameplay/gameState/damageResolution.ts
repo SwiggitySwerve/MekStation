@@ -9,7 +9,6 @@ import type {
   IUnitDestroyedPayload,
   IUnitGameState,
 } from '@/types/gameplay';
-import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution';
 
 import { torsoStructureMirror } from '@/types/gameplay/CombatLocationHelpers';
 import { isAerospaceHitArc } from '@/types/unit/AerospaceArcTypes';
@@ -17,7 +16,10 @@ import { PILOT_DEATH_WOUND_THRESHOLD } from '@/utils/gameplay/damage/constants';
 import { applyDestroyedLocationPhysicalEquipmentState } from '@/utils/gameplay/physicalAttacks/equipmentLifecycle';
 
 import { clearAttackLinks } from '../attackLinks';
-import { normalizeLocation } from '../criticalHitResolution/manifest';
+import {
+  markCriticalSlotManifestEntryDestroyed,
+  normalizeLocation,
+} from '../criticalHitResolution/manifest';
 import { addCowlDamage } from '../damage/cowl';
 import { withShieldHits } from '../shields';
 import { applyCriticalHitComponentDamage } from './criticalHitComponentDamage';
@@ -39,30 +41,6 @@ function getArmForSideTorso(location: string): string | null {
     return 'right_arm';
   }
   return null;
-}
-
-function markCriticalSlotManifestEntryDestroyed(
-  manifest: CriticalSlotManifest | undefined,
-  payload: ICriticalHitResolvedPayload,
-  location: string,
-): CriticalSlotManifest | undefined {
-  if (!manifest || !payload.destroyed) {
-    return manifest;
-  }
-
-  const slots = manifest[location];
-  if (!slots) {
-    return manifest;
-  }
-
-  return {
-    ...manifest,
-    [location]: slots.map((slot) =>
-      slot.slotIndex === payload.slotIndex
-        ? { ...slot, destroyed: true }
-        : slot,
-    ),
-  };
 }
 
 export function applyDamageApplied(

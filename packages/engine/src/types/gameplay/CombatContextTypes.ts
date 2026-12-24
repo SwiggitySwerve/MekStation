@@ -190,6 +190,8 @@ export interface IAttackerState extends IRangedUnitIdentity {
   readonly riscPulseShot?: boolean;
   /** The location of the target this shot is aimed at. */
   readonly aimedLocation?: AimedLocation;
+  /** Penalty of a platoon's prosthetic melee weapons in its own hex. */
+  readonly prostheticToHit?: number;
   /** Declared alongside the primary in the recorded platoon loadout. */
   readonly infantrySecondary?: { readonly id?: string; readonly name?: string };
   readonly designatedWeaponType?: string;
@@ -239,6 +241,8 @@ export interface ITargetState extends IRangedUnitIdentity {
   readonly squadConcealment?: import('@/utils/gameplay/battlearmor/stealth').ISquadConcealment;
   readonly unitQuirks?: readonly string[];
   readonly weaponQuirks?: Readonly<Record<string, readonly string[]>>;
+  /** A leg platoon whose prosthetic MASC makes it harder to hit. */
+  readonly legMasc?: boolean;
   readonly abilities?: readonly string[];
   readonly isDodging?: boolean;
   readonly isEvading?: boolean;

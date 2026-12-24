@@ -2,12 +2,16 @@
  * Movement points and motive mode of catalog platoons and squads, which list
  * a motion type but mostly no MP (platoons) or unadjusted MP (squads).
  */
-import type { MovementMotiveMode } from '@/types/gameplay/HexGridInterfaces';
+import type {
+  IInfantryMovementTraits,
+  MovementMotiveMode,
+} from '@/types/gameplay/HexGridInterfaces';
 
 import { getEquipmentEntry } from '@/utils/construction/equipmentBV/resolution';
 import { findCatalogInfantryWeapon } from '@/utils/construction/infantry/catalogInfantryWeapon';
 import { lookupDeclaredInfantryMotion } from '@/utils/construction/infantry/infantryMotionFacts';
 import { parseInfantryMount } from '@/utils/construction/infantry/infantryMounts';
+import { beastMountLimits } from '@/utils/gameplay/infantry/closeCombat';
 
 import {
   normalizedKey,
@@ -23,6 +27,7 @@ export interface IInfantryMovementPoints {
   readonly landMP?: number;
   readonly jumpMP: number;
   readonly movementMode: MovementMotiveMode;
+  readonly traits?: IInfantryMovementTraits;
 }
 
 /**
@@ -81,7 +86,8 @@ function platoonMovement(
     walk = Math.max(walk - 1, 1);
   }
   if (support && !tracked && motion !== 'jump') walk = Math.max(walk - 1, 0);
-  if (carriesFieldArtillery(unitData.equipment)) walk = Math.min(walk, 1);
+  const artillery = carriesFieldArtillery(unitData.equipment);
+  if (artillery) walk = Math.min(walk, 1);
 
   let jumpMP = jump;
   if ((support && !submarine) || (vtol && perSquad > 0)) {
@@ -98,7 +104,32 @@ function platoonMovement(
       : motion === 'tracked' || motion === 'wheeled' || motion === 'hover'
         ? motion
         : 'walk';
-  return { walkMP: walk, jumpMP, movementMode };
+  return {
+    walkMP: walk,
+    jumpMP,
+    movementMode,
+    ...footTraits(motion, artillery),
+  };
+}
+
+/**
+ * What abilities add to a platoon on foot: Foot Cavalry to leg and jump
+ * troops, prosthetic leg MASC to leg troops (MegaMek 48fcb2f64,
+ * ConvInfantry.java:1143-1160).
+ */
+function footTraits(
+  motion: string,
+  artillery: boolean,
+): Pick<IInfantryMovementPoints, 'traits'> {
+  if (motion !== 'foot' && motion !== 'jump') return {};
+  const legs = motion === 'foot';
+  return {
+    traits: {
+      ...(legs && { legs: true }),
+      abilityMP: legs ? ['pl_masc', 'foot_cav'] : ['foot_cav'],
+      ...(artillery && { maxWalkMP: 1 }),
+    },
+  };
 }
 
 /**
@@ -109,10 +140,21 @@ function beastMovement(motive: string): IInfantryMovementPoints | undefined {
   const mount = parseInfantryMount(motive);
   if (!mount) return undefined;
   const swims = mount.movementMode === 'SUBMARINE';
+  // A beast keeps its own MP: abilities add none (ConvInfantry.java:1127).
+  const traits: IInfantryMovementTraits = {
+    ...(mount.movementMode === 'INF_LEG' && { legs: true }),
+    mount: beastMountLimits(mount),
+  };
   if (swims && mount.secondaryGroundMP > 0) {
-    return { walkMP: mount.secondaryGroundMP, jumpMP: 0, movementMode: 'umu' };
+    return {
+      walkMP: mount.secondaryGroundMP,
+      jumpMP: 0,
+      movementMode: 'umu',
+      traits,
+    };
   }
   return {
+    traits,
     walkMP: mount.movementPoints,
     jumpMP: 0,
     movementMode: swims

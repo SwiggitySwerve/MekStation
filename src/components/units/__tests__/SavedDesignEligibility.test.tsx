@@ -30,8 +30,9 @@ const vehicle: ISavedDesignEligibility = {
   solo: {
     eligible: false,
     reason: SavedDesignEligibilityReason.FAMILY_NOT_ENROLLABLE,
-    message: "Solo campaigns don't enroll saved Tracked designs yet.",
-    nextStep: 'Use a saved BattleMech to start a Solo campaign.',
+    message: "Solo campaigns don't enroll saved Infantry designs yet.",
+    nextStep:
+      'Use a saved BattleMech, vehicle or aircraft to start a Solo campaign.',
   },
 };
 
@@ -117,7 +118,9 @@ describe('SavedDesignEligibility', () => {
     expect(row('Solo Campaign')).toHaveTextContent('Not Eligible');
     expect(
       row('Solo Campaign').querySelector('[data-next-step]'),
-    ).toHaveTextContent('Use a saved BattleMech to start a Solo campaign.');
+    ).toHaveTextContent(
+      'Use a saved BattleMech, vehicle or aircraft to start a Solo campaign.',
+    );
   });
 
   it('marks results stale when the page shows an older saved version', async () => {
