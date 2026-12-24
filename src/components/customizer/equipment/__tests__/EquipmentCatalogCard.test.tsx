@@ -65,7 +65,11 @@ it('shows mounted count as plain text and marks an overweight item in the Tons c
   expect(screen.getAllByText(/exceeds free weight by 0\.25 t/)).toHaveLength(2);
   expect(screen.queryByText(/t over/)).not.toBeInTheDocument();
   const add = screen.getByRole('button', { name: 'Add Small Laser' });
-  expect(add).toHaveClass('border', 'bg-surface-raised', 'catalogAddHit');
+  expect(add).toHaveClass(
+    'border',
+    'border-border-theme-strong/60',
+    'catalogAddHit',
+  );
   expect(add).toBeEnabled();
   await user.click(add);
   expect(onAdd).toHaveBeenCalledTimes(1);

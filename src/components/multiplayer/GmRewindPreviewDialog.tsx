@@ -345,7 +345,7 @@ export function GmRewindPreviewDialog({
             <Button
               ref={confirmRef}
               type="button"
-              variant="danger"
+              variant="danger-confirm"
               data-testid="gm-rewind-confirm"
               disabled={!confirmEnabled}
               aria-describedby={

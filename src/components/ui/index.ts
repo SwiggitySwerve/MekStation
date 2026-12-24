@@ -3,7 +3,7 @@ export { AppIcon } from './AppIcon';
 export { Badge, TechBaseBadge, WeightClassBadge } from './Badge';
 export { Breadcrumb } from './Breadcrumb';
 export type { BreadcrumbItem, BreadcrumbProps } from './Breadcrumb';
-export { Button, PaginationButtons } from './Button';
+export { Button, buttonClasses, PaginationButtons } from './Button';
 export { Card, CardSection } from './Card';
 export type { CardAccentColor } from './Card';
 export { Checkbox } from './Checkbox';
