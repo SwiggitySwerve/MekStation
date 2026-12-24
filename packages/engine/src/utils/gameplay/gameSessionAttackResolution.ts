@@ -291,6 +291,8 @@ function processDeclaration(
         { id: weaponId, name: weaponName },
         shotsFired,
         attackRoll.total,
+        entryAt(currentSession.currentState.units, attackerId),
+        d6RollerFromDice(diceRoller),
       ),
     );
     currentSession = queueHeavyGaussRecoil(

@@ -263,7 +263,13 @@ function resolveShotOnBoard(
   );
   // The attack that jams the weapon still resolves: RACHandler.java:72-120
   // marks the jam and carries on with the hit.
-  const jam = jamOnAttackRoll(baseWeapon, shotsFired, attackRoll);
+  const jam = jamOnAttackRoll(
+    baseWeapon,
+    shotsFired,
+    attackRoll,
+    entryAt(currentState.units, unitId),
+    d6Roller,
+  );
   if (jam)
     currentState = recordRunnerJam(currentState, events, gameId, unitId, jam);
   const modeShots = selectedShotCount(baseWeapon, selectedMode);

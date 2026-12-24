@@ -1,5 +1,5 @@
 /**
- * Edge triggers — reroll abilities for specific failure types (11).
+ * Edge triggers — reroll abilities for specific failure types (13).
  * Source: MegaMek OptionsConstants.java — edge trigger block.
  */
 
@@ -32,6 +32,16 @@ export const EDGE_SPAS: readonly ISPADefinition[] = [
     id: 'edge_when_masc_fails',
     displayName: 'Edge: MASC / Supercharger Failure',
     description: 'Reroll a MASC / Supercharger failure check.',
+  }),
+  edge({
+    id: 'edge_when_uac_jams_or_malfunctions',
+    displayName: 'Edge: Autocannon Jam',
+    description: 'Reroll the attack roll that jams an autocannon.',
+  }),
+  edge({
+    id: 'edge_when_risc_fail',
+    displayName: 'Edge: RISC Malfunction',
+    description: 'Reroll the attack roll that blows up a RISC pulse module.',
   }),
   edge({
     id: 'edge_when_aero_alt_loss',

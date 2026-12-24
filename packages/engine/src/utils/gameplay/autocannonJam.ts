@@ -18,21 +18,36 @@ import { isWeaponLocationDestroyed } from './attackLegality';
 import { autocannonJamThreshold, isRotaryAutocannon } from './autocannonModes';
 import { createEventBase } from './gameEvents/base';
 import { appendEvent } from './gameSessionEvents';
+import { rerollAttackCheck } from './spaModifiers/edgeTriggers';
 import { getUnitOperability } from './unitOperability';
 
 const DEFAULT_GUNNERY = 4;
 
 export type WeaponJam = Omit<IWeaponJamChangedPayload, 'unitId'>;
 
-/** The jam an attack roll causes, if any. */
+/**
+ * The jam an attack roll causes, if any. Edge may buy a new roll, which jams
+ * only inside the same range (UltraWeaponHandler.java:164-260,
+ * RACHandler.java:83-86); the result then says so, jam or not.
+ */
 export function jamOnAttackRoll(
   weapon: { readonly id: string; readonly name: string },
   shotsFired: number,
   roll: number,
+  unit: Parameters<typeof rerollAttackCheck>[0],
+  d6: D6Roller,
 ): WeaponJam | undefined {
-  return roll <= autocannonJamThreshold(weapon.id, weapon.name, shotsFired)
-    ? { weaponId: weapon.id, weaponName: weapon.name, jammed: true, roll }
-    : undefined;
+  const threshold = autocannonJamThreshold(weapon.id, weapon.name, shotsFired);
+  if (roll > threshold) return undefined;
+  const edge = rerollAttackCheck(
+    unit,
+    'edge_when_uac_jams_or_malfunctions',
+    d6,
+  );
+  const gun = { weaponId: weapon.id, weaponName: weapon.name };
+  return edge
+    ? { ...gun, ...edge, jammed: edge.roll <= threshold }
+    : { ...gun, jammed: true, roll };
 }
 
 /**
@@ -68,8 +83,10 @@ export function rollRotaryJams(
 
 export function withWeaponJam(
   unit: IUnitGameState,
-  { weaponId, weaponName, jammed }: WeaponJam,
+  { weaponId, weaponName, jammed, edgePointsRemaining }: WeaponJam,
 ): IUnitGameState {
+  if (edgePointsRemaining !== undefined)
+    unit = { ...unit, edgePointsRemaining };
   const jammedWeapons = (unit.jammedWeapons ?? []).filter(
     (id) => id !== weaponId,
   );

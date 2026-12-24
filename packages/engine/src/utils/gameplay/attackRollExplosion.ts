@@ -15,10 +15,12 @@ import { entryAt } from '@/utils/indexed';
 import type { ICriticalSlotEntry } from './criticalHitResolution/types';
 import type { D6Roller } from './diceTypes';
 
+import { recordWeaponJam } from './autocannonJam';
 import { resolveCriticalHits } from './criticalHitResolution';
 import { appendCritInducedAmmoExplosionEvents } from './gameSessionAttackResolution.ammoExplosions';
 import { emitCriticalEvents } from './gameSessionAttackResolutionHelpers';
 import { workingRiscPulseModule } from './riscPulseModule';
+import { rerollAttackCheck } from './spaModifiers/edgeTriggers';
 import { criticalSlotsNow, isHyperVelocityAutocannon } from './weaponExplosion';
 
 interface IShotRoll {
@@ -58,11 +60,22 @@ export function explodeOnTwo(
   shot: IShotRoll,
   d6Roller: D6Roller,
 ): IGameSession {
-  const blast = criticalsOnTwo(
-    entryAt(session.currentState.units, shot.unitId),
-    shot,
-  );
+  const unit = entryAt(session.currentState.units, shot.unitId);
+  const blast = criticalsOnTwo(unit, shot);
   if (!blast) return session;
+  // Edge may roll the module's 2 again (PulseLaserWeaponHandler.java:72-82).
+  const edge =
+    shot.mode === 'Pulse' &&
+    rerollAttackCheck(unit, 'edge_when_risc_fail', d6Roller);
+  if (edge) {
+    session = recordWeaponJam(session, shot.unitId, {
+      weaponId: shot.weaponId,
+      weaponName: shot.weaponName,
+      jammed: false,
+      ...edge,
+    });
+    if (edge.roll !== 2) return session;
+  }
   const { events } = blast;
   return appendCritInducedAmmoExplosionEvents({
     session: emitCriticalEvents(
