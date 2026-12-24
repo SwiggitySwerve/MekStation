@@ -1,5 +1,5 @@
 /** Standard movement brackets shared by construction and combat.
- * See packages/engine/src/utils/construction/BATTLE_VALUE_MOVEMENT.md for caller contracts.
+ * See packages/engine/src/utils/construction/battleValueMovement.RULES.md for caller contracts.
  */
 export const TMM_BRACKETS: readonly {
   min: number;
