@@ -9,6 +9,7 @@ import {
   DEFAULT_CAMPAIGN_START,
 } from '@/types/campaign/campaignStart';
 import { CampaignType } from '@/types/campaign/CampaignType';
+import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 
 import type {
   BasicInfoStepProps,
@@ -58,6 +59,7 @@ interface UseCampaignRosterDraftResult {
   handleAddPilot: () => void;
   handleRemovePilot: (pilotId: string) => void;
   handleAssignPilot: (unitId: string, pilotId: string) => void;
+  handleSelectTrade: (pilotId: string, trade: CampaignPersonnelRole) => void;
 }
 
 export function useCampaignWizardNavigation({
@@ -178,6 +180,17 @@ export function useCampaignRosterDraft(): UseCampaignRosterDraftResult {
     );
   }, []);
 
+  const handleSelectTrade = useCallback(
+    (pilotId: string, trade: CampaignPersonnelRole) => {
+      setSelectedPilots((previous) =>
+        previous.map((pilot) =>
+          pilot.id === pilotId ? { ...pilot, trade } : pilot,
+        ),
+      );
+    },
+    [],
+  );
+
   return {
     selectedUnits,
     selectedPilots,
@@ -188,6 +201,7 @@ export function useCampaignRosterDraft(): UseCampaignRosterDraftResult {
     handleAddPilot,
     handleRemovePilot,
     handleAssignPilot,
+    handleSelectTrade,
   };
 }
 

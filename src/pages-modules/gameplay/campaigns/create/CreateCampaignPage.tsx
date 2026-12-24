@@ -1,8 +1,6 @@
 import { useRouter } from 'next/router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
-import type { RosterUnitSource } from '@/types/campaign/RosterUnitSource';
-
 import { useToast } from '@/components/shared/Toast';
 import { Button, Notice, PageLayout, StepIndicator } from '@/components/ui';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
@@ -11,6 +9,7 @@ import { CampaignType } from '@/types/campaign/CampaignType';
 
 import type {
   PilotAssignments,
+  RosterStepProps,
   SelectedPilot,
   SelectedUnit,
 } from './CreateCampaignPage.types';
@@ -44,7 +43,15 @@ import {
 
 const WIZARD_STEPS = ['Basic Info', 'Type', 'Preset', 'Roster', 'Review'];
 
-interface StepContentInput {
+interface StepContentInput extends Pick<
+  RosterStepProps,
+  | 'onAddPilot'
+  | 'onAddTemplateUnit'
+  | 'onAssignPilot'
+  | 'onRemovePilot'
+  | 'onRemoveUnit'
+  | 'onSelectTrade'
+> {
   campaignType: CampaignType;
   homeFaction: string;
   currentStep: number;
@@ -56,19 +63,8 @@ interface StepContentInput {
   selectedPresetDef?: (typeof ALL_PRESETS)[number];
   selectedUnits: SelectedUnit[];
   enrollmentRefusal: string | null;
-  onAddPilot: () => void;
-  onAddTemplateUnit: (
-    templateName: string,
-    tonnage: number,
-    unitRef: string,
-    unitSource?: RosterUnitSource,
-    sourceVersion?: number,
-  ) => void;
-  onAssignPilot: (unitId: string, pilotId: string) => void;
   onDescriptionChange: (description: string) => void;
   onNameChange: (name: string) => void;
-  onRemovePilot: (pilotId: string) => void;
-  onRemoveUnit: (unitId: string) => void;
   onSelectPreset: (preset: CampaignPreset) => void;
   onSelectType: (type: CampaignType) => void;
   onHomeFactionChange: (faction: string) => void;
@@ -100,6 +96,7 @@ function renderStepContent({
   onAddPilot,
   onAddTemplateUnit,
   onAssignPilot,
+  onSelectTrade,
   onDescriptionChange,
   onNameChange,
   onRemovePilot,
@@ -151,6 +148,7 @@ function renderStepContent({
           onAddPilot={onAddPilot}
           onRemovePilot={onRemovePilot}
           onAssignPilot={onAssignPilot}
+          onSelectTrade={onSelectTrade}
         />
       );
     case 4:
@@ -244,6 +242,7 @@ export default function CreateCampaignPage(): React.ReactElement {
     handleAddPilot,
     handleRemovePilot,
     handleAssignPilot,
+    handleSelectTrade,
   } = useCampaignRosterDraft();
 
   const { currentStep, localError, setLocalError, handleNext, handleBack } =
@@ -370,6 +369,7 @@ export default function CreateCampaignPage(): React.ReactElement {
     onAddPilot: handleAddPilot,
     onAddTemplateUnit: handleAddTemplateUnit,
     onAssignPilot: handleAssignPilot,
+    onSelectTrade: handleSelectTrade,
     onDescriptionChange: setDescription,
     onNameChange: setName,
     onRemovePilot: handleRemovePilot,

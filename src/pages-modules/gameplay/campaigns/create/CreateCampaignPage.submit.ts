@@ -243,7 +243,7 @@ function createPilotState({
       pilot.vaultPilotId,
       pilot.name,
       hireDate,
-      assignedUnitId ? limits?.[assignedUnitId]?.crewRole : undefined,
+      assignedUnitId ? limits?.[assignedUnitId]?.crewRole : pilot.trade,
     ),
     assignedUnitId,
   };

@@ -94,6 +94,7 @@ function candidateEnrollment(draft: ISoloEnrollmentDraft): unknown {
     selectedPilots: draft.selectedPilots.map((pilot, index) => ({
       id: pilot.id,
       name: wizardPilotName(index),
+      ...(pilot.trade ? { trade: pilot.trade } : {}),
     })),
     pilotAssignments: { ...draft.pilotAssignments },
     selection: {

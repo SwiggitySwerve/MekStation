@@ -47,6 +47,9 @@ const TRADE_SKILLS: ReadonlyMap<Role, readonly ITradeSkill[]> = new Map([
   [Role.VESSEL_PILOT, [drive('Spacecraft')]],
 ]);
 
+/** Every trade that crews a unit. */
+export const CREW_TRADES: readonly Role[] = Array.from(TRADE_SKILLS.keys());
+
 type Trained = Pick<
   ICampaignRosterEntry,
   'primaryRole' | 'secondaryRole' | 'trades'
@@ -66,7 +69,7 @@ const knownTrades = ({
 export function learnableTrades(person: Trained): readonly Role[] {
   const known = knownTrades(person);
   return TRADE_SKILLS.has(person.primaryRole)
-    ? Array.from(TRADE_SKILLS.keys()).filter((trade) => !known.includes(trade))
+    ? CREW_TRADES.filter((trade) => !known.includes(trade))
     : [];
 }
 

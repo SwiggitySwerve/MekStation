@@ -10,6 +10,10 @@ import { z } from 'zod';
 import { CampaignPreset } from '@/types/campaign/CampaignPreset';
 import { campaignStartProblem } from '@/types/campaign/campaignStart';
 import { CampaignType, servesFaction } from '@/types/campaign/CampaignType';
+import {
+  CampaignPersonnelRole,
+  isCombatRole,
+} from '@/types/campaign/enums/CampaignPersonnelRole';
 import { soloRequestIdSchema } from '@/types/campaign/SoloCampaign';
 import { houseRulesDraftSchema } from '@/types/gameplay/HouseRules';
 
@@ -38,6 +42,11 @@ const soloEnrollmentUnitSchema = z.strictObject({
 const soloEnrollmentPilotSchema = z.strictObject({
   id: enrollmentIdSchema,
   name: label(120),
+  /** The trade of a reserve; absent means 'Mech pilot. */
+  trade: z
+    .enum(CampaignPersonnelRole)
+    .refine(isCombatRole, 'Not a crew trade')
+    .optional(),
 });
 
 const soloEnrollmentFields = z.strictObject({

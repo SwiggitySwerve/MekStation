@@ -22,6 +22,7 @@ import {
 import { resetVersionRepository } from '@/services/units/VersionRepository';
 import { CampaignPreset } from '@/types/campaign/CampaignPreset';
 import { CampaignType } from '@/types/campaign/CampaignType';
+import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { DEFAULT_PILOT_SKILLS } from '@/types/pilot';
 
 import atlas from '../../../../../../../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json';
@@ -577,6 +578,27 @@ describe('buildSoloEnrollment', () => {
       enroll({ ...input, campaignType: CampaignType.MERCENARY }),
     ).toThrow();
     expect(enroll(input).envelope.body.factionId).toBe('Davion');
+  });
+
+  it('gives a reserve the trade the wizard chose', () => {
+    const input = company(saveCustomDesign());
+    const taken = new Set(Object.values(input.pilotAssignments));
+    const { envelope } = enroll({
+      ...input,
+      selectedPilots: input.selectedPilots.map((pilot) => ({
+        ...pilot,
+        trade: CampaignPersonnelRole.VEHICLE_DRIVER,
+      })),
+    });
+    const { pilots } = envelope.body.rosterProjection!;
+    expect(pilots.map(({ primaryRole }) => primaryRole)).toEqual(
+      input.selectedPilots.map(({ id }) =>
+        taken.has(id)
+          ? CampaignPersonnelRole.PILOT
+          : CampaignPersonnelRole.VEHICLE_DRIVER,
+      ),
+    );
+    expect(taken.size).toBeLessThan(pilots.length);
   });
 
   it('refuses a malformed campaign id', () => {

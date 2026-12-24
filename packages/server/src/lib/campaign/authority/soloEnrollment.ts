@@ -1,3 +1,4 @@
+import type { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 /**
  * Server-side solo campaign enrollment.
  *
@@ -194,6 +195,7 @@ function rosterPilot(
   hireDate: string,
   assignments: PilotAssignments,
   limits: Readonly<Record<string, IUnitMaxState>>,
+  reserveTrade: CampaignPersonnelRole | undefined,
 ): SerializedCampaignRosterEntry {
   const assignedUnitId = getAssignedUnitIdForPilot({ ...assignments }, pilotId);
   return {
@@ -202,7 +204,7 @@ function rosterPilot(
       wizardPilotName(index),
       hireDate,
       assignedUnitId === undefined
-        ? undefined
+        ? reserveTrade
         : limits[assignedUnitId]?.crewRole,
     ),
     ...(assignedUnitId === undefined ? {} : { assignedUnitId }),
@@ -283,7 +285,14 @@ export function buildSoloEnrollment(
         pilotId: assignments[unit.unitId],
       })),
       pilots: [...vaultIds.values()].map((pilotId, index) =>
-        rosterPilot(pilotId, index, hireDate, assignments, unitMaxStates),
+        rosterPilot(
+          pilotId,
+          index,
+          hireDate,
+          assignments,
+          unitMaxStates,
+          enrollment.selectedPilots[index]?.trade,
+        ),
       ),
       missions: [],
       activeMissionId: null,
