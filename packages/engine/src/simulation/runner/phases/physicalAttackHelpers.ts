@@ -49,6 +49,7 @@ export function representedDominoTerrainPSRsForDisplacement(options: {
   readonly from: IHexCoordinate;
   readonly to: IHexCoordinate;
   readonly reason: string;
+  readonly optionalRules?: readonly string[];
 }): readonly IPendingPSR[] {
   if (options.reason !== 'domino' && options.reason !== 'fallen_on') return [];
 
@@ -58,6 +59,7 @@ export function representedDominoTerrainPSRsForDisplacement(options: {
     unit: options.state.units[options.unitId],
     from: options.from,
     to: options.to,
+    optionalRules: options.optionalRules,
   });
 }
 

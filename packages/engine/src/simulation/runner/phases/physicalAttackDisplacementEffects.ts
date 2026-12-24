@@ -114,6 +114,7 @@ function applyMinefieldAndTerrainEffects(
     from: options.displacement.from,
     to: options.displacement.to,
     reason: options.displacement.reason,
+    optionalRules: options.optionalRules,
   })) {
     currentState = queuePendingPSR(
       currentState,

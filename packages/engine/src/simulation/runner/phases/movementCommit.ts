@@ -439,6 +439,7 @@ export function commitValidatedMovement(
     movementMode: legContext.capability.movementMode,
     unitHeightProfile: legContext.capability.unitHeightProfile,
     ...(convertingNow ? { convertingNow: true } : {}),
+    optionalRules: options.optionalRules,
     steps: decomposition.steps,
   });
   if (hasPendingReserves) {

@@ -42,6 +42,7 @@ import {
   terrainLevelFromFeatures,
   waterDepthFromFeatures,
 } from './terrainFeatureQueries';
+import { isFreeWaterEntry, WATER_ENTRY_EXEMPT_MODES } from './waterEntryRoll';
 
 export type TerrainBearingMovementStep = {
   readonly kind: string;
@@ -63,6 +64,8 @@ export interface ITerrainPsrMover {
   readonly conversionMode?: MovementConversionMode | number;
   readonly pendingConversionStepCount?: number;
   readonly pendingConversionMpCost?: number;
+  /** How the unit moved this turn; a forced move into water reads it. */
+  readonly movementThisTurn?: MovementType;
 }
 
 type ICanFallOptions = IQuadVeeFallBlockOptions;
@@ -108,6 +111,7 @@ export interface IMovementTerrainPlanOptions {
   /** The move began by standing up; read only with `sequencedTurnSkids`. */
   readonly startsAfterStanding?: boolean;
   readonly steps: readonly TerrainBearingMovementStep[];
+  readonly optionalRules?: readonly string[];
 }
 
 type TerrainPsrContext = {
@@ -127,24 +131,9 @@ type TerrainPsrContext = {
   readonly fromFeatures: readonly ITerrainFeature[];
   readonly sequencedTurnSkids?: boolean;
   readonly startsAfterStanding?: boolean;
+  /** The Core water house rule lets this entry pass without a roll. */
+  readonly freeWaterEntry?: boolean;
 };
-
-/**
- * Motive modes that never roll for entering water: MegaMek 48fcb2f64
- * `Entity.checkWaterMove` (L9615-L9641) skips hover, VTOL, naval, hydrofoil,
- * submarine, UMU, biped/quad swim and WiGE movement.
- */
-const WATER_ENTRY_EXEMPT_MODES: ReadonlySet<MovementMotiveMode> = new Set([
-  'hover',
-  'vtol',
-  'naval',
-  'hydrofoil',
-  'submarine',
-  'umu',
-  'biped_swim',
-  'quad_swim',
-  'wige',
-]);
 
 /**
  * The single producer of movement terrain PSRs. Both the standalone runner and
@@ -215,6 +204,7 @@ export function planMovementTerrainEffectSteps(
       movementMode,
       sequencedTurnSkids: options.sequencedTurnSkids,
       startsAfterStanding: options.startsAfterStanding,
+      freeWaterEntry: isFreeWaterEntry(options.optionalRules, movementType),
     })) {
       effects.push({ effect: { kind: 'psr', psr }, step });
     }
@@ -260,6 +250,7 @@ export function planDisplacementTerrainPSRs(options: {
   readonly to: IHexCoordinate;
   readonly movementMode?: MovementMotiveMode;
   readonly unitHeightProfile?: MovementUnitHeightProfile;
+  readonly optionalRules?: readonly string[];
 }): readonly IPendingPSR[] {
   const { from, grid, to, unit, unitId } = options;
   const context: TerrainPsrContext = {
@@ -277,6 +268,10 @@ export function planDisplacementTerrainPSRs(options: {
       inMovementPhase: false,
     }),
     canSkid: false,
+    freeWaterEntry: isFreeWaterEntry(
+      options.optionalRules,
+      unit?.movementThisTurn,
+    ),
     enteredFeatures: terrainFeaturesFromTag(terrainAt(grid, to)),
     fromFeatures: [],
   };
@@ -306,7 +301,8 @@ function terrainPsrContext(options: TerrainPsrStepInput): TerrainPsrContext {
  * ice-covered water is walked on, so it is not a water roll.
  */
 function waterEntryPSRs(context: TerrainPsrContext): readonly IPendingPSR[] {
-  if (!context.canFall || context.step.kind === 'turn') return [];
+  if (!context.canFall || context.freeWaterEntry) return [];
+  if (context.step.kind === 'turn') return [];
   if (!hasTerrainFeature(context.enteredFeatures, TerrainType.Water)) return [];
   if (hasTerrainFeature(context.enteredFeatures, TerrainType.Ice)) return [];
   if (
