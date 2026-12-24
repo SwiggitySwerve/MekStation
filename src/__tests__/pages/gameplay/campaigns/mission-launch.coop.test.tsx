@@ -32,6 +32,7 @@ import {
 } from '@/lib/campaign/coop/coopRuntimeSession';
 import { createCampaign, createMission } from '@/types/campaign/Campaign';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
+import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
 import {
   createGuestCoopSession,
   createHostCoopSession,
@@ -1316,6 +1317,108 @@ describe('CoopMissionLaunchPage - creator binding and reseat (P2CG1G2)', () => {
 
     expect(screen.queryByTestId('coop-participation-refusal')).toBeNull();
     expect(screen.getByTestId('coop-launch-mission')).not.toBeDisabled();
+  });
+
+  it('reads the rules again when the server says a member reviewed them', async () => {
+    const fetchRules = jest.spyOn(globalThis, 'fetch').mockResolvedValue({
+      ok: false,
+      status: 409,
+      json: async () => ({ error: 'Not yet.' }),
+    } as Response);
+    const reads = () =>
+      fetchRules.mock.calls.filter(([url]) =>
+        String(url).includes('/battle-rules'),
+      ).length;
+    try {
+      await mountHost();
+      sockets[0].open();
+      await settle();
+      const before = reads();
+      await act(async () =>
+        sockets[0].inject({
+          kind: 'CampaignRulesChanged',
+          matchId: MATCH,
+          ts: TS,
+        }),
+      );
+      await settle();
+      expect(reads()).toBe(before + 1);
+    } finally {
+      fetchRules.mockRestore();
+    }
+  });
+
+  it("reads the campaign again when the host's forces change, and only then", async () => {
+    mockLoadPersistedCampaign.mockReset().mockResolvedValue(true);
+    storeCoopCampaignToken({
+      matchId: MATCH,
+      playerId: 'pid-guest-1',
+      wireToken: 'wire',
+      displayName: 'Guest',
+    });
+    const base = createCampaign('Co-op Guest', 'mercenary');
+    const root = makeForce(base.rootForceId, ['u-host-1']);
+    const guestCampaign = {
+      ...base,
+      id: CAMPAIGN,
+      forces: new Map([[root.id, root]]),
+      coopSession: createGuestCoopSession(MATCH, 'ABC234'),
+    };
+    mockGetCampaign.mockReturnValue(guestCampaign);
+    const view = await act(async () => render(<CoopMissionLaunchPage />));
+    const socket = sockets[0];
+    socket.open();
+    await settle();
+    // Opening the page reads the campaign once.
+    mockLoadPersistedCampaign.mockClear();
+    const checkpoint = (
+      sequence: number,
+      forceUnits: Record<string, string[]>,
+    ) => ({
+      kind: 'CampaignEvent',
+      matchId: MATCH,
+      ts: TS,
+      event: {
+        type: 'CampaignSnapshotPublished',
+        sequence,
+        campaignId: CAMPAIGN,
+        ts: TS,
+        authorPlayerId: 'pid-gm-1',
+        scope: 'campaign',
+        payload: {
+          state: { ...createEmptyCampaignState(CAMPAIGN), forceUnits },
+        },
+      },
+    });
+
+    await act(async () =>
+      socket.inject(checkpoint(1, { [root.id]: ['u-host-1'] })),
+    );
+    expect(mockLoadPersistedCampaign).not.toHaveBeenCalled();
+
+    const added = makeForce('force-new', ['u-guest-1']);
+    mockLoadPersistedCampaign.mockImplementation(async () => {
+      mockGetCampaign.mockReturnValue({
+        ...guestCampaign,
+        forces: new Map([
+          [root.id, root],
+          [added.id, added],
+        ]),
+      });
+      return true;
+    });
+    await act(async () =>
+      socket.inject(
+        checkpoint(2, { [root.id]: ['u-host-1'], [added.id]: ['u-guest-1'] }),
+      ),
+    );
+    expect(mockLoadPersistedCampaign).toHaveBeenCalledTimes(1);
+    expect(mockLoadPersistedCampaign).toHaveBeenCalledWith(CAMPAIGN);
+    view.rerender(<CoopMissionLaunchPage />);
+    fireEvent.click(screen.getByTestId('participation-deploy'));
+    expect(
+      screen.getAllByRole('option', { name: /Force force-new/ }).length,
+    ).toBeGreaterThan(0);
   });
 
   it('detaches on unmount without closing the shared socket', async () => {

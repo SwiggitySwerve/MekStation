@@ -399,7 +399,7 @@ export const DIRECT_ALIAS_MAP: Record<string, string> = {
   'prototype-ultra-autocannon-10': 'uac-10',
   'prototype-lb-10-x-autocannon': 'lb-10-x-ac',
   'rocket-launcher-10-pp': 'rocket-launcher-10',
-  'ac-10p': 'ac-10',
+  'ac-10p': 'autocannon-10-primitive-registry',
   'c3-boosted-system-master': 'c3-boosted-master',
   'c3-computer-[master]': 'c3-master',
   'c3-remote-sensor-launcher': 'isc3remotesensorlauncher-registry',

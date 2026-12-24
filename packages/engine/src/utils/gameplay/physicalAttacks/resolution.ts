@@ -21,6 +21,7 @@ import {
 import { hasPhysicalAptitude, rollSkillDice } from '../naturalAptitude';
 import { PUNCH_HIT_TABLE } from './constants';
 import { calculatePhysicalDamage, getPhysicalMissConsequences } from './damage';
+import { standingLeg } from './legAttack';
 import { calculatePhysicalToHit } from './toHit';
 
 /** TWGameManager.java:16140-16149 (48fcb2f64) rolls on the charger's own side. */
@@ -178,8 +179,10 @@ export function resolvePhysicalAttack(
         ? input.targetProne
           ? FiringArc.Rear
           : FiringArc.Front
-        : input.targetHitArc;
-    const hitLocation =
+        : input.attackType === 'leg-attack'
+          ? FiringArc.Front
+          : input.targetHitArc;
+    const rolledLocation =
       damageResult.targetDamage > 0 && !input.targetHasNativeHitTable
         ? determinePhysicalHitLocation(damageResult.hitTable, diceRoller, {
             isTripod: input.targetIsTripod,
@@ -187,6 +190,13 @@ export function resolvePhysicalAttack(
             arc: hitArc,
           })
         : undefined;
+    const hitLocation =
+      rolledLocation && input.attackType === 'leg-attack'
+        ? standingLeg(
+            rolledLocation,
+            input.legAttack?.targetDestroyedLocations ?? [],
+          )
+        : rolledLocation;
 
     return {
       attackType: input.attackType,

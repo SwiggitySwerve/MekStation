@@ -34,7 +34,8 @@ export function selectPhysicalHitTable(
   input: IPhysicalAttackInput,
 ): PhysicalHitTable {
   if (input.hitTableOverride) return input.hitTableOverride;
-  if (input.attackType === 'kick') return 'kick';
+  if (input.attackType === 'kick' || input.attackType === 'leg-attack')
+    return 'kick';
   // ChargeAttackAction.java:364-381 and DfaAttackAction.java:398-406 (48fcb2f64).
   if (input.attackType === 'charge') {
     if (

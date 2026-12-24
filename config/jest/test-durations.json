@@ -179,6 +179,7 @@
   "scripts/miniatures/__tests__/galleryLegContact.test.ts": 660,
   "scripts/miniatures/__tests__/galleryLegSeams.test.ts": 1320,
   "scripts/miniatures/__tests__/galleryLightLegs.test.ts": 1520,
+  "scripts/miniatures/__tests__/galleryLocustGuns.test.ts": 12000,
   "scripts/miniatures/__tests__/galleryMatchingShell.test.ts": 590,
   "scripts/miniatures/__tests__/galleryMediumArmCuts.test.ts": 1360,
   "scripts/miniatures/__tests__/galleryOrionHipBlocks.test.ts": 860,

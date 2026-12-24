@@ -33,7 +33,7 @@
       },
       "costCBills": 0,
       "battleValue": 0,
-      "introductionYear": 2471,
+      "introductionYear": 2464,
       "special": ["Variable weight"]
     },
     {
@@ -65,7 +65,7 @@
       },
       "costCBills": 0,
       "battleValue": 0,
-      "introductionYear": 3068,
+      "introductionYear": 3067,
       "clanIntroductionYear": 3055,
       "special": ["Variable weight"]
     },
@@ -131,7 +131,7 @@
       },
       "costCBills": 0,
       "battleValue": 0,
-      "introductionYear": 2464,
+      "introductionYear": 2459,
       "special": ["Variable weight"],
       "extinctionYear": 2471
     },
@@ -179,7 +179,6 @@
       "costCBills": 0,
       "battleValue": 0,
       "introductionYear": 3061,
-      "clanIntroductionYear": 3060,
       "special": ["Variable weight"]
     },
     {
@@ -273,7 +272,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": null },
       "costCBills": 0,
       "battleValue": 0,
-      "introductionYear": 2440,
+      "introductionYear": 2425,
       "special": ["Variable weight", "Variable critical slots"]
     },
     {
@@ -302,6 +301,7 @@
       "costCBills": 10000,
       "battleValue": 0,
       "introductionYear": 3072,
+      "clanIntroductionYear": 3074,
       "special": []
     },
     {
@@ -315,7 +315,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 0 },
       "costCBills": 1000,
       "battleValue": 0,
-      "introductionYear": 2300,
+      "introductionYear": 2100,
       "special": []
     },
     {
@@ -329,7 +329,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 0 },
       "costCBills": 1500,
       "battleValue": 0,
-      "introductionYear": 2400,
+      "introductionYear": 2385,
       "special": []
     },
     {
@@ -343,7 +343,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 0 },
       "costCBills": 800,
       "battleValue": 0,
-      "introductionYear": 2305,
+      "introductionYear": 2295,
       "special": []
     },
     {
@@ -357,7 +357,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 0 },
       "costCBills": 1400,
       "battleValue": 0,
-      "introductionYear": 2300,
+      "introductionYear": 2385,
       "special": []
     },
     {
@@ -371,7 +371,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 0 },
       "costCBills": 1600,
       "battleValue": 0,
-      "introductionYear": 2310,
+      "introductionYear": 2300,
       "special": []
     },
     {
@@ -447,7 +447,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 0 },
       "costCBills": 7500,
       "battleValue": 0,
-      "introductionYear": 2350,
+      "introductionYear": 2335,
       "special": []
     },
     {
@@ -475,7 +475,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 0 },
       "costCBills": 10000,
       "battleValue": 0,
-      "introductionYear": 2300,
+      "introductionYear": 2100,
       "special": []
     },
     {
@@ -489,7 +489,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 0 },
       "costCBills": 15000,
       "battleValue": 0,
-      "introductionYear": 2325,
+      "introductionYear": 2310,
       "special": []
     },
     {
@@ -531,7 +531,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 0 },
       "costCBills": 100,
       "battleValue": 0,
-      "introductionYear": 2355,
+      "introductionYear": 2345,
       "special": []
     },
     {
@@ -545,7 +545,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 0 },
       "costCBills": 20000,
       "battleValue": 0,
-      "introductionYear": 2790,
+      "introductionYear": 2685,
       "special": []
     },
     {
@@ -559,7 +559,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 0 },
       "costCBills": 500,
       "battleValue": 0,
-      "introductionYear": 2500,
+      "introductionYear": 2475,
       "special": [],
       "extinctionYear": 2850,
       "reintroductionYear": 3050
@@ -575,7 +575,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 0 },
       "costCBills": 200,
       "battleValue": 0,
-      "introductionYear": 2460,
+      "introductionYear": 2435,
       "special": []
     },
     {
@@ -895,7 +895,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 0 },
       "costCBills": 5000,
       "battleValue": 0,
-      "introductionYear": 2575,
+      "introductionYear": 2565,
       "special": []
     },
     {
@@ -994,7 +994,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 0 },
       "costCBills": 7000,
       "battleValue": 0,
-      "introductionYear": 2450,
+      "introductionYear": 2425,
       "special": []
     },
     {
@@ -1008,7 +1008,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 0 },
       "costCBills": 7000,
       "battleValue": 0,
-      "introductionYear": 2450,
+      "introductionYear": 2425,
       "special": []
     },
     {
@@ -1022,7 +1022,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 0 },
       "costCBills": 7000,
       "battleValue": 0,
-      "introductionYear": 2450,
+      "introductionYear": 2425,
       "special": []
     },
     {
@@ -1036,7 +1036,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 0 },
       "costCBills": 21000,
       "battleValue": 0,
-      "introductionYear": 2460,
+      "introductionYear": 2440,
       "special": []
     },
     {
@@ -1050,7 +1050,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 0 },
       "costCBills": 21000,
       "battleValue": 0,
-      "introductionYear": 2460,
+      "introductionYear": 2440,
       "special": []
     },
     {
@@ -1064,7 +1064,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 0 },
       "costCBills": 21000,
       "battleValue": 0,
-      "introductionYear": 2460,
+      "introductionYear": 2440,
       "special": []
     },
     {
@@ -1078,7 +1078,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 0 },
       "costCBills": 28000,
       "battleValue": 0,
-      "introductionYear": 2475,
+      "introductionYear": 2460,
       "special": []
     },
     {
@@ -1125,6 +1125,7 @@
       "costCBills": 0,
       "battleValue": 0,
       "introductionYear": 3045,
+      "clanIntroductionYear": 3090,
       "special": ["Variable weight", "Variable critical slots"]
     },
     {
@@ -1440,7 +1441,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 0 },
       "costCBills": 500000,
       "battleValue": 0,
-      "introductionYear": 2631,
+      "introductionYear": 2620,
       "special": [],
       "extinctionYear": 2850,
       "reintroductionYear": 3030
@@ -1456,7 +1457,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 1 },
       "costCBills": 4000,
       "battleValue": 9,
-      "introductionYear": 3083,
+      "introductionYear": 3048,
       "clanIntroductionYear": 3062,
       "special": []
     },
@@ -1581,7 +1582,7 @@
       },
       "costCBills": 0,
       "battleValue": 0,
-      "introductionYear": 2100,
+      "introductionYear": 2755,
       "special": ["Variable weight"],
       "extinctionYear": 2780,
       "reintroductionYear": 3077
@@ -1623,7 +1624,7 @@
       },
       "costCBills": 0,
       "battleValue": 0,
-      "introductionYear": 2100,
+      "introductionYear": 2755,
       "special": ["Variable weight"],
       "extinctionYear": 2780,
       "reintroductionYear": 3077
@@ -1665,7 +1666,7 @@
       },
       "costCBills": 0,
       "battleValue": 0,
-      "introductionYear": 2100,
+      "introductionYear": 2755,
       "special": ["Variable weight"],
       "extinctionYear": 2780,
       "reintroductionYear": 3077
@@ -1743,7 +1744,8 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 0 },
       "costCBills": 0,
       "battleValue": 0,
-      "introductionYear": 2700,
+      "introductionYear": 2695,
+      "clanIntroductionYear": 2705,
       "special": ["Variable weight"],
       "extinctionYear": 2780
     },
@@ -1818,7 +1820,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 1 },
       "costCBills": 25000,
       "battleValue": 0,
-      "introductionYear": 2445,
+      "introductionYear": 2425,
       "special": []
     },
     {
@@ -2197,7 +2199,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 1 },
       "costCBills": 1000,
       "battleValue": 0,
-      "introductionYear": 2315,
+      "introductionYear": 2300,
       "special": []
     },
     {
@@ -2765,7 +2767,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 2 },
       "costCBills": 50000,
       "battleValue": 0,
-      "introductionYear": 2415,
+      "introductionYear": 2395,
       "special": []
     },
     {
@@ -2783,7 +2785,7 @@
       },
       "costCBills": 75000,
       "battleValue": 5,
-      "introductionYear": 2320,
+      "introductionYear": 2307,
       "special": []
     },
     {
@@ -2815,7 +2817,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 0 },
       "costCBills": 1000000,
       "battleValue": 0,
-      "introductionYear": 2131,
+      "introductionYear": 2100,
       "special": []
     },
     {
@@ -2855,7 +2857,7 @@
       },
       "costCBills": 0,
       "battleValue": 0,
-      "introductionYear": 2131,
+      "introductionYear": 2100,
       "special": ["Variable weight"]
     },
     {
@@ -2895,7 +2897,7 @@
       },
       "costCBills": 50000000,
       "battleValue": 0,
-      "introductionYear": 2200,
+      "introductionYear": 2100,
       "special": []
     },
     {
@@ -2909,7 +2911,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 1 },
       "costCBills": 250000000,
       "battleValue": 0,
-      "introductionYear": 2200,
+      "introductionYear": 2100,
       "special": []
     },
     {
@@ -2951,7 +2953,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 0 },
       "costCBills": 2000000,
       "battleValue": 0,
-      "introductionYear": 2200,
+      "introductionYear": 2100,
       "special": []
     },
     {
@@ -2965,7 +2967,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 0 },
       "costCBills": 0,
       "battleValue": 0,
-      "introductionYear": 2529,
+      "introductionYear": 2515,
       "special": ["Variable weight"]
     },
     {
@@ -3181,7 +3183,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 12 },
       "costCBills": 500000,
       "battleValue": 0,
-      "introductionYear": 2710,
+      "introductionYear": 2695,
       "special": []
     },
     {
@@ -3209,7 +3211,8 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": null },
       "costCBills": 2000,
       "battleValue": 0,
-      "introductionYear": 2300,
+      "introductionYear": 2295,
+      "clanIntroductionYear": 2300,
       "special": ["Variable weight", "Variable critical slots"]
     },
     {
@@ -3223,7 +3226,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 1 },
       "costCBills": 120000,
       "battleValue": 0,
-      "introductionYear": 3115,
+      "introductionYear": 3067,
       "clanIntroductionYear": 3059,
       "special": []
     },
@@ -3374,7 +3377,7 @@
       },
       "costCBills": 1000,
       "battleValue": 0,
-      "introductionYear": 2351,
+      "introductionYear": 2343,
       "special": []
     },
     {
@@ -3406,7 +3409,7 @@
       },
       "costCBills": 3000,
       "battleValue": 0,
-      "introductionYear": 2353,
+      "introductionYear": 2343,
       "special": []
     },
     {
@@ -3438,7 +3441,7 @@
       },
       "costCBills": 5000,
       "battleValue": 0,
-      "introductionYear": 2355,
+      "introductionYear": 2343,
       "special": []
     },
     {
@@ -3470,7 +3473,7 @@
       },
       "costCBills": 0,
       "battleValue": 0,
-      "introductionYear": 2353,
+      "introductionYear": 2343,
       "special": []
     },
     {
@@ -3578,7 +3581,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 50 },
       "costCBills": 1000000000,
       "battleValue": 0,
-      "introductionYear": 2655,
+      "introductionYear": 2640,
       "special": []
     },
     {
@@ -3592,7 +3595,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 12 },
       "costCBills": 4000000000,
       "battleValue": 0,
-      "introductionYear": 2751,
+      "introductionYear": 2735,
       "special": []
     },
     {
@@ -3677,6 +3680,7 @@
       "costCBills": 150000,
       "battleValue": 88,
       "introductionYear": 3060,
+      "clanIntroductionYear": 3101,
       "special": []
     },
     {
@@ -3690,8 +3694,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": null },
       "costCBills": 0,
       "battleValue": 0,
-      "introductionYear": 3108,
-      "clanIntroductionYear": 3070,
+      "introductionYear": 3070,
       "special": ["Variable weight", "Variable critical slots"]
     },
     {
@@ -3738,7 +3741,7 @@
       },
       "costCBills": 0,
       "battleValue": 0,
-      "introductionYear": 2350,
+      "introductionYear": 2295,
       "special": ["Variable weight"]
     },
     {
@@ -3772,7 +3775,7 @@
       },
       "costCBills": 0,
       "battleValue": 0,
-      "introductionYear": 2472,
+      "introductionYear": 2470,
       "special": []
     },
     {
@@ -3808,7 +3811,7 @@
       },
       "costCBills": 0,
       "battleValue": 0,
-      "introductionYear": 2472,
+      "introductionYear": 2470,
       "special": ["Variable weight"]
     },
     {
@@ -3844,7 +3847,7 @@
       },
       "costCBills": 0,
       "battleValue": 0,
-      "introductionYear": 2474,
+      "introductionYear": 2470,
       "special": ["Variable weight"]
     },
     {
@@ -3882,7 +3885,7 @@
       },
       "costCBills": 0,
       "battleValue": 0,
-      "introductionYear": 2471,
+      "introductionYear": 2470,
       "special": []
     },
     {
@@ -3994,7 +3997,7 @@
       },
       "costCBills": 0,
       "battleValue": 0,
-      "introductionYear": 2471,
+      "introductionYear": 2470,
       "special": []
     },
     {
@@ -4241,8 +4244,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 1 },
       "costCBills": 0,
       "battleValue": 0,
-      "introductionYear": 3082,
-      "clanIntroductionYear": 2450,
+      "introductionYear": 2450,
       "special": ["Variable weight"]
     },
     {
@@ -4256,8 +4258,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 1 },
       "costCBills": 0,
       "battleValue": 0,
-      "introductionYear": 3082,
-      "clanIntroductionYear": 2450,
+      "introductionYear": 2450,
       "special": ["Variable weight"]
     },
     {
@@ -4271,8 +4272,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 1 },
       "costCBills": 0,
       "battleValue": 0,
-      "introductionYear": 3079,
-      "clanIntroductionYear": 2320,
+      "introductionYear": 2320,
       "special": ["Variable weight"]
     },
     {
@@ -4332,7 +4332,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 1 },
       "costCBills": 10000,
       "battleValue": 0,
-      "introductionYear": 2715,
+      "introductionYear": 2707,
       "special": []
     },
     {
@@ -4346,7 +4346,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 1 },
       "costCBills": 500,
       "battleValue": 0,
-      "introductionYear": 2744,
+      "introductionYear": 2735,
       "special": []
     },
     {
@@ -4517,7 +4517,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 0 },
       "costCBills": 0,
       "battleValue": 0,
-      "introductionYear": 2110,
+      "introductionYear": 2100,
       "special": ["Variable weight"]
     },
     {
@@ -4545,7 +4545,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 0 },
       "costCBills": 50000,
       "battleValue": 0,
-      "introductionYear": 2415,
+      "introductionYear": 2405,
       "special": []
     },
     {
@@ -4559,7 +4559,8 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 0 },
       "costCBills": 12500,
       "battleValue": 1.5,
-      "introductionYear": 3055,
+      "introductionYear": 3048,
+      "clanIntroductionYear": 3058,
       "special": []
     },
     {
@@ -4573,7 +4574,8 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 0 },
       "costCBills": 31250,
       "battleValue": 1.5,
-      "introductionYear": 3055,
+      "introductionYear": 3048,
+      "clanIntroductionYear": 3058,
       "special": []
     },
     {
@@ -4587,7 +4589,8 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 0 },
       "costCBills": 7500,
       "battleValue": 0,
-      "introductionYear": 3057,
+      "introductionYear": 3050,
+      "clanIntroductionYear": 3063,
       "special": []
     },
     {
@@ -4601,7 +4604,8 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 0 },
       "costCBills": 15000,
       "battleValue": 1,
-      "introductionYear": 3054,
+      "introductionYear": 3048,
+      "clanIntroductionYear": 3062,
       "special": []
     },
     {
@@ -4615,7 +4619,8 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 0 },
       "costCBills": 30000,
       "battleValue": 1,
-      "introductionYear": 3054,
+      "introductionYear": 3048,
+      "clanIntroductionYear": 3062,
       "special": []
     },
     {
@@ -4629,7 +4634,8 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 2 },
       "costCBills": 10000,
       "battleValue": 0,
-      "introductionYear": 3058,
+      "introductionYear": 3047,
+      "clanIntroductionYear": 3061,
       "special": []
     },
     {
@@ -4703,7 +4709,8 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 2 },
       "costCBills": 75000,
       "battleValue": 0,
-      "introductionYear": 3051,
+      "introductionYear": 3045,
+      "clanIntroductionYear": 3062,
       "special": []
     },
     {
@@ -4972,7 +4979,8 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 1 },
       "costCBills": 5000,
       "battleValue": 0,
-      "introductionYear": 2684,
+      "introductionYear": 2680,
+      "clanIntroductionYear": 2684,
       "special": []
     },
     {
@@ -5017,7 +5025,7 @@
       },
       "costCBills": 2500,
       "battleValue": 2,
-      "introductionYear": 3068,
+      "introductionYear": 3063,
       "clanIntroductionYear": 3060,
       "special": ["anti-battle-armor", "one-shot"]
     },

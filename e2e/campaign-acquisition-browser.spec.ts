@@ -178,6 +178,7 @@ test.describe(
             { timeout: 30_000 },
           );
           await page.getByTestId('acquisition-part-name').fill('PPC');
+          await page.getByRole('option', { name: /^PPC/ }).click();
           await page.getByTestId('acquisition-quantity').fill('2');
           await page.getByTestId('acquisition-availability').selectOption('E');
           await page.getByTestId('acquisition-add-request').click();

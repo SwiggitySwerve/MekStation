@@ -360,7 +360,7 @@ describe('ammunition exclusion (TestEntity.java:1490)', () => {
         mixed: false,
       }),
     ).toEqual([
-      'B-Pod has intro date of 3068',
+      'B-Pod has intro date of 3063',
       'Anti-BattleArmor Pods (B-Pods) has intro date of 3060',
       'Chaff Pod has intro date of 3069',
       'Anti-Personnel Pods (A-Pods) has intro date of 3055',

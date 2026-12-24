@@ -330,6 +330,11 @@ export interface IMovementCapability {
   readonly gravity?: number;
   /** Walking MP */
   readonly walkMP: number;
+  /**
+   * Ground MP of a squad whose `walkMP` is its UMU MP: the most it may have
+   * spent on a step that does not lead from water to water.
+   */
+  readonly landMP?: number;
   /** Running MP (calculated: ceil(walkMP * 1.5), less 1 for hardened legs) */
   readonly runMP: number;
   /** Hardened leg armor: run and sprint MP are 1 lower, after any booster. */

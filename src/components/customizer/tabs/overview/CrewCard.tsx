@@ -1,7 +1,8 @@
 /**
  * Crew card
  *
- * Tripod and QuadVee crew seats for the record sheet. The seats come from the
+ * The seats of a crew of several (Tripod, QuadVee, dual cockpit, command
+ * console) for the record sheet. The seats come from the
  * unit's native crew type (TripodMek.java:115-117, Mek.java:7167,
  * QuadVee.java:164-166, MM 48fcb2f64); unassigned seats stay blank on the sheet.
  * A seat is assigned once it has a name and both skills (0 to Crew.MAX_SKILL).
@@ -176,7 +177,8 @@ export function CrewCard({
   const configuration = useUnitStore((s) => s.configuration);
   const tonnage = useUnitStore((s) => s.tonnage);
   const crewSeats = useUnitStore((s) => s.crewSeats);
-  const crewType = getMechCrewType(configuration, tonnage);
+  const cockpitType = useUnitStore((s) => s.cockpitType);
+  const crewType = getMechCrewType(configuration, tonnage, cockpitType);
   if (!crewType) return null;
 
   const roles = getMechCrewRoles(crewType);

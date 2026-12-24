@@ -2,7 +2,9 @@ import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { isHosted } from '../jest/local-run.mjs';
 import { pipeFilteredOutput } from '../lib/known-validation-output.mjs';
+import { flowList, planLocalRun } from './local-flows.mjs';
 
 const repoRoot = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -23,7 +25,14 @@ const rawArgs = process.argv.slice(2);
 // and stamps the evidence manifest buildMode accordingly (the capture spec
 // reads MEKSTATION_COMMAND_SCREEN_BUILD_MODE from this process's env).
 const prodEvidence = rawArgs.includes('--prod-evidence');
-const playwrightArgs = rawArgs.filter((arg) => arg !== '--prod-evidence');
+const { args: playwrightArgs, refusal } = planLocalRun(
+  rawArgs.filter((arg) => arg !== '--prod-evidence'),
+  isHosted(),
+);
+if (refusal) {
+  console.error([refusal, ...flowList()].join('\n'));
+  process.exit(2);
+}
 const prodServerCommand =
   'node scripts/next/run-dev.mjs --check-port && npm run build && node .next/standalone/server.js';
 const prodEvidenceEnv = prodEvidence

@@ -425,19 +425,20 @@ it.each([
 );
 
 it('retains unsupported source diagnostics rather than admitting substituted fields', async () => {
-  const unsupported = fixtures.rows.find((row) =>
-    row.fields.Config.includes('FrankenMek'),
-  )!;
   const res = await post({
     sourceFormat: 'mtf',
-    sourceText: Buffer.from(unsupported.base64, 'base64').toString('utf8'),
+    sourceText: text
+      .replace(/^Config:.*$/m, 'Config:Biped Mystery')
+      .replace(/^engine:.*$/m, 'engine:300 Mystery Engine'),
   });
   expect(res._getStatusCode()).toBe(400);
   expect(parseImportResponse(res).error).toMatchObject({
     validationErrors: expect.arrayContaining([
       expect.stringContaining('configuration'),
     ]),
-    warnings: expect.arrayContaining([expect.stringContaining('FrankenMek')]),
+    warnings: expect.arrayContaining([
+      expect.stringContaining('Mystery Engine'),
+    ]),
   });
   expect(getUnitRepository().list()).toHaveLength(0);
 });

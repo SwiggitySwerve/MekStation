@@ -44,10 +44,13 @@ itWithModels(
     expect(plated).toBeDefined();
     expect(stockIssues[row]).toEqual([]);
 
-    // The checks before the plates still see this seat and its gun.
+    // Remove the spare points too, or the gun can move to a bracket on the
+    // same pod. Only the check after plating sees the missing gun.
     jest.mocked(withCoverPlates).mockImplementationOnce((table) => ({
       ...table,
-      hardpoints: table.hardpoints.filter((s) => s.id !== plated.id),
+      hardpoints: table.hardpoints.filter(
+        (s) => s.location !== plated.location || s.facing !== plated.facing,
+      ),
     }));
     const changed = await measure();
     expect(changed.stockIssues[row]).toEqual([

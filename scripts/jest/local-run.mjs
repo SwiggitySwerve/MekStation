@@ -1,0 +1,73 @@
+/**
+ * Keeps local Jest runs small. Hosted CI (the `CI` variable) is never changed:
+ * no refusal, no slot, no worker limit.
+ *
+ * At most SLOTS runs work at once on this machine, whichever worktree they
+ * start in. A slot is a lock on /tmp/mek-test-slot-<n>, held by the `flock`
+ * command until the run and its workers end, also when they are killed. A
+ * machine without `flock` (Windows, macOS) has no shared limit.
+ */
+import { spawnSync } from 'node:child_process';
+
+const SLOTS = [1, 2, 3];
+const SLOT_BUSY = 75;
+const LOCAL_WORKERS = 3;
+
+/** Jest options whose value is the next argument, so that is not a file. */
+const TAKES_VALUE =
+  /^(?:-[tcwm]|--(?:testNamePattern|maxWorkers|config|shard|testTimeout|outputFile|reporters|seed|selectProjects|cacheDirectory|maxConcurrency|workerIdleMemoryLimit))$/;
+/** Options that pick files themselves, or run no test at all. */
+const PICKS_FILES =
+  /^(?:-o|--(?:onlyChanged|onlyFailures|changedSince|lastCommit|findRelatedTests|watch|listTests|showConfig|help|version|clearCache|testPathPatterns?)(?:=.*)?)$/;
+/** Runs nothing, or waits for a person between runs. */
+const HOLDS_NO_SLOT = /^--(?:listTests|watch|watchAll)$/;
+const SETS_WORKERS = /^(?:-w|-i|--runInBand|--maxWorkers(?:=.*)?)$/;
+
+export const isHosted = (env = process.env) =>
+  Boolean(env.CI) && env.CI !== 'false';
+
+/** Whether these Jest arguments leave every file in: no path and no picker. */
+export function runsEveryFile(args) {
+  return !args.some(
+    (arg, i) =>
+      PICKS_FILES.test(arg) ||
+      (!arg.startsWith('-') && !TAKES_VALUE.test(args[i - 1] ?? '')),
+  );
+}
+
+/** `args` with a worker limit, unless they already set one. */
+export const withFewWorkers = (args) =>
+  args.some((arg) => SETS_WORKERS.test(arg))
+    ? args
+    : [...args, `--maxWorkers=${LOCAL_WORKERS}`];
+
+/** spawnSync that first waits for a free slot when it runs locally. */
+export function spawnInSlot(command, args, options) {
+  const useSlots =
+    !isHosted() &&
+    !args.some((arg) => HOLDS_NO_SLOT.test(arg)) &&
+    spawnSync('flock', ['--version'], { stdio: 'ignore' }).status === 0;
+  if (!useSlots) return spawnSync(command, args, options);
+  for (let waited = 0; ; waited += 1) {
+    for (const slot of SLOTS) {
+      const result = spawnSync(
+        'flock',
+        [
+          '--nonblock',
+          '--conflict-exit-code',
+          String(SLOT_BUSY),
+          `/tmp/mek-test-slot-${slot}`,
+          command,
+          ...args,
+        ],
+        options,
+      );
+      if (result.status !== SLOT_BUSY) return result;
+    }
+    if (waited === 0)
+      console.log(
+        `Waiting: ${SLOTS.length} test runs already work on this machine.`,
+      );
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1000);
+  }
+}

@@ -14,6 +14,7 @@ import {
 } from '@/pages-modules/gameplay/campaigns/campaignPageShell';
 import { ForceAssignments } from '@/pages-modules/gameplay/campaigns/ForceAssignments';
 import { ForceRolePicker } from '@/pages-modules/gameplay/campaigns/ForceRolePicker';
+import { useGuestForces } from '@/pages-modules/gameplay/campaigns/useGuestForces';
 import { FormationLevel } from '@/types/campaign/enums';
 import { IForce } from '@/types/campaign/Force';
 
@@ -148,6 +149,7 @@ function ForceNode({
 export default function ForcesPage(): React.ReactElement {
   const { campaign, isClient, breadcrumbs } =
     useCampaignPageShell('Forces (TO&E)');
+  useGuestForces(campaign);
 
   // Hydration fix — see PT-102 (`src/pages/gameplay/campaigns/index.tsx`).
   // Show loading state during SSR/hydration

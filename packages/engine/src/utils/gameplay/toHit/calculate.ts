@@ -16,7 +16,10 @@ import { computerAimModifiers } from '../aimedShots';
 import { squadConcealmentModifiers } from '../battlearmor/stealth';
 import { calculateStealthArmorModifier } from '../electronicWarfare/stealth';
 import { infantryKind } from '../infantry/identity';
-import { sameHexInfantryModifiers } from '../infantry/ranged';
+import {
+  longArmRangeModifier,
+  sameHexInfantryModifiers,
+} from '../infantry/ranged';
 import { hasGunneryAptitude } from '../naturalAptitude';
 import {
   protoSensorRangeBlocked,
@@ -176,16 +179,23 @@ function collectBaseAndRangeModifiers({
   weaponId,
   c3BenefitApplied,
 }: IResolvedCalculateToHitInput): IToHitModifierDetail[] {
+  const weapon = { id: weaponId, name: attacker.weaponType };
   if (range === 0) {
-    const infantry = sameHexInfantryModifiers(attacker, {
-      id: weaponId,
-      name: attacker.weaponType,
-    });
+    const infantry = sameHexInfantryModifiers(attacker, weapon);
     if (infantry) return [createBaseModifier(attacker.gunnery), ...infantry];
   }
+  const bracketModifier = rangeModifier(
+    attacker,
+    rangeBracket,
+    c3BenefitApplied,
+  );
+  const longArm =
+    range > 0 ? longArmRangeModifier(attacker, weapon, range) : undefined;
   const modifiers = [
     createBaseModifier(attacker.gunnery),
-    rangeModifier(attacker, rangeBracket, c3BenefitApplied),
+    longArm === undefined
+      ? bracketModifier
+      : { ...bracketModifier, value: longArm },
   ];
 
   appendModifier(modifiers, calculateMinimumRangeModifier(range, minRange));

@@ -66,10 +66,10 @@ export function mapStructureType(
 }
 
 export function mapConfiguration(configuration: string): string {
-  // Only the recognized Omni suffix is removable. FrankenMek carries location
-  // structure/source-mass rules absent from the current serialized model.
+  // A recognized suffix does not change the geometry: `isOmni` holds the one,
+  // the per-location structure (parseStructure) the other.
   return configuration.replace(
-    /^(Biped|Quad|Tripod|LAM|QuadVee)\s+omni(?:mek|mech)$/i,
+    /^(Biped|Quad|Tripod|LAM|QuadVee)\s+(?:omni(?:mek|mech)|frankenmek)$/i,
     '$1',
   );
 }

@@ -81,6 +81,7 @@ const NATIVE_CREW_CONFIGURATION: Readonly<
 > = {
   tripod: MechConfiguration.TRIPOD,
   quadvee: MechConfiguration.QUADVEE,
+  lam: MechConfiguration.LAM,
 };
 
 export type { IUnitConfig };
@@ -324,12 +325,13 @@ export class RecordSheetService {
       : { entries: [], hasContent: false };
 
     const mechType = getMechType(unit.configuration);
-    // One native default: a Tripod and a QuadVee always have their crew type
-    // (TripodMek.java:115-117, QuadVee.java:164-166), so without an explicit
-    // roster they extract it with every seat unassigned.
+    // One native default: the 'Mech and its cockpit fix the crew type
+    // (getMechCrewType), so without an explicit roster it is extracted with
+    // every seat unassigned.
     const nativeCrewType = getMechCrewType(
       NATIVE_CREW_CONFIGURATION[mechType] ?? MechConfiguration.BIPED,
       unit.tonnage,
+      unit.cockpitType,
     );
     const crew =
       unit.crew === undefined

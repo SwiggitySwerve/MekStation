@@ -27,7 +27,9 @@
  *          `matchId`, in the conflict shape with the stored record (the
  *          blocked shape when no record is readable). A host save that
  *          takes a unit fighting in this session's battle off the roster is
- *          refused `403` with code `UNIT_IN_BATTLE`. Every refusal writes
+ *          refused `403` with code `UNIT_IN_BATTLE`. A save with a new order
+ *          for a part the campaign's options rule out is refused `403` with
+ *          code `PART_NOT_ALLOWED` (`orderableParts`). Every refusal writes
  *          nothing and tells the live host nothing.
  * DELETE — removes the server record; `204`. Idempotent. While a live
  *          co-op host holds the campaign, everyone is refused: no usable
@@ -55,6 +57,7 @@ import {
   rejectMissingQueryString as readCampaignId,
   sendCaughtApiError as sendCampaignError,
 } from '@/api-routes/routeHelpers';
+import { savedOrderRefusal } from '@/lib/campaign/acquisition/orderableParts';
 import {
   REPLICA_NOT_SOURCE_REFUSAL_REASON,
   UNKNOWN_AUTHORITY_ROLE_REASON,
@@ -170,6 +173,16 @@ const HOST_SESSION_EXPIRED = 'HOST_SESSION_EXPIRED';
 
 /** Why a host save that drops a unit from a battle being fought is refused. */
 const UNIT_IN_BATTLE = 'UNIT_IN_BATTLE';
+
+/** Why a save with an order the campaign's options rule out is refused. */
+const PART_NOT_ALLOWED = 'PART_NOT_ALLOWED';
+
+type PartOrderRefusal = {
+  error: string;
+  kind: 'refused';
+  code: typeof PART_NOT_ALLOWED;
+  reason: 'part-not-allowed';
+};
 
 /** The typed body of a `401`/`403` live-write refusal. */
 type LiveWriteRefusal = {
@@ -291,7 +304,11 @@ export const config = {
 export default async function handler(
   req: NextApiRequest,
   res: NextApiResponse<
-    SerializedCampaign | ConflictResponse | ErrorResponse | LiveWriteRefusal
+    | SerializedCampaign
+    | ConflictResponse
+    | ErrorResponse
+    | LiveWriteRefusal
+    | PartOrderRefusal
   >,
 ): Promise<void> {
   if (req.method === 'GET') varyByLifecycleRules(res);
@@ -426,6 +443,19 @@ export default async function handler(
           code: UNIT_IN_BATTLE,
           reason: 'unit-in-battle',
           matchId: live.matchId,
+        });
+        return;
+      }
+
+      const orderRefusal =
+        stored.kind === 'ok' &&
+        savedOrderRefusal(stored.record.body, body.envelope.body);
+      if (orderRefusal) {
+        res.status(403).json({
+          error: orderRefusal,
+          kind: 'refused',
+          code: PART_NOT_ALLOWED,
+          reason: 'part-not-allowed',
         });
         return;
       }
