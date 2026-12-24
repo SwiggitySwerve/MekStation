@@ -48,10 +48,12 @@ export function UnknownContactSymbol({
   token,
   destroyed,
   observedFacing,
+  upright,
 }: {
   readonly token: IUnitToken;
   readonly destroyed: boolean;
   readonly observedFacing: Facing | null;
+  readonly upright?: string;
 }): React.ReactElement {
   return (
     <g data-testid={`unknown-contact-${token.unitId}`}>
@@ -66,7 +68,7 @@ export function UnknownContactSymbol({
       {observedFacing !== null && (
         <LastObservedWedge unitId={token.unitId} facing={observedFacing} />
       )}
-      {renderFogMarker(token)}
+      {renderFogMarker(token, upright)}
       {destroyed && <DestroyedCrossOverlay xRadius={14} strokeWidth={3} />}
     </g>
   );
