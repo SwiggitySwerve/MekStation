@@ -20,7 +20,7 @@ import type { IUnitGameState, IWeaponStatus } from '@/types/gameplay';
 
 import { isEnergyWeapon } from './ammoTracking';
 import { binsFeedingWeapon, roundsInBin } from './ammoTracking/state';
-import { isPlatoonSmallArm } from './infantry/ranged';
+import { isSelfSuppliedArm } from './infantry/ranged';
 
 /** The two live ammo sources a unit state may carry. */
 type LiveAmmoSource = Pick<
@@ -53,7 +53,7 @@ export function mergeLiveAmmoIntoWeaponStatuses(
   const legacyAmmo = unitState.ammo;
 
   return weapons.map((weapon) => {
-    const personal = isPlatoonSmallArm(unitState, weapon);
+    const personal = isSelfSuppliedArm(unitState, weapon);
     if (hasBins) {
       const bins = binsFeedingWeapon(ammoState, weapon);
       if (bins.length === 0) {

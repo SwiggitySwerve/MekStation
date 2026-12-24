@@ -1,0 +1,189 @@
+/**
+ * Resolve one hit on a platoon or a battle armor squad into ordered events.
+ * A platoon is one location whose structure is its troopers; a squad has a
+ * location per trooper with that trooper's armor and one point of structure
+ * (BattleArmor.java:818-823, MegaMek 48fcb2f64). Neither has criticals.
+ */
+import type { ITrooperKilledPayload, IUnitGameState } from '@/types/gameplay';
+import type { IInfantryCombatState } from '@/utils/gameplay/infantry/state';
+
+import { GameEventType, GamePhase } from '@/types/gameplay';
+
+import type { D6Roller } from './diceTypes';
+import type {
+  INativeAttackHit,
+  INativeHitEventWriter,
+} from './nativeAttackHitEvents';
+
+import {
+  createAttackResolvedEvent,
+  createDamageAppliedEvent,
+} from './gameEvents';
+import { createEventBase } from './gameEvents/base';
+import { isPlatoonInOpen, platoonCasualties } from './infantry/platoonDamage';
+import {
+  PLATOON_LOCATION,
+  trooperIndexOf,
+  trooperLocation,
+} from './infantry/smallUnitLocations';
+import { terrainFeaturesAt } from './sessionTerrain';
+
+/** Record that the shot hit, where, and what it did there. */
+function reportHit(
+  input: INativeAttackHit,
+  output: INativeHitEventWriter,
+  location: string,
+  damage: number,
+): void {
+  output.emit(
+    createAttackResolvedEvent(
+      output.gameId,
+      output.nextSequence,
+      output.turn,
+      input.attackerId,
+      input.targetId,
+      input.weaponId,
+      input.attackRollTotal,
+      input.toHitNumber,
+      true,
+      location,
+      damage,
+      input.weaponData.heat,
+      input.attackDirection,
+      input.ammoBinId ?? null,
+    ),
+  );
+}
+
+/** Record what is left at the location that was hit. */
+function reportDamage(
+  input: INativeAttackHit,
+  output: INativeHitEventWriter,
+  hit: {
+    readonly location: string;
+    readonly damage: number;
+    readonly armor: number;
+    readonly structure: number;
+  },
+): void {
+  output.emit(
+    createDamageAppliedEvent({
+      gameId: output.gameId,
+      sequence: output.nextSequence,
+      turn: output.turn,
+      unitId: input.targetId,
+      sourceUnitId: input.attackerId,
+      location: hit.location,
+      damage: hit.damage,
+      armorRemaining: hit.armor,
+      structureRemaining: hit.structure,
+      locationDestroyed: hit.structure === 0,
+    }),
+  );
+}
+
+/** Troopers a hit of `points` kills, never more than are left. */
+export function platoonLosses(
+  target: Pick<IUnitGameState, 'position' | 'abilities' | 'structure'>,
+  { damageDivisor }: Pick<IInfantryCombatState, 'damageDivisor'>,
+  points: number,
+  grid: INativeAttackHit['grid'],
+): number {
+  const casualties = platoonCasualties({
+    points,
+    inOpen: isPlatoonInOpen({
+      terrainTypes: terrainFeaturesAt(grid, target.position).map(
+        ({ type }) => type,
+      ),
+      abilities: target.abilities ?? [],
+    }),
+    damageDivisor,
+    areaEffect: false,
+  });
+  return Math.min(casualties, target.structure[PLATOON_LOCATION] ?? 0);
+}
+
+/** One hit on a platoon; returns the cause when nobody is left. */
+export function emitPlatoonAttackHit(
+  input: INativeAttackHit,
+  platoon: IInfantryCombatState,
+  output: INativeHitEventWriter,
+): 'damage' | undefined {
+  const { targetState, weaponData } = input;
+  const losses = platoonLosses(
+    targetState,
+    platoon,
+    weaponData.damage,
+    input.grid,
+  );
+  const left = (targetState.structure[PLATOON_LOCATION] ?? 0) - losses;
+  reportHit(input, output, PLATOON_LOCATION, losses);
+  if (losses > 0)
+    reportDamage(input, output, {
+      location: PLATOON_LOCATION,
+      damage: losses,
+      armor: 0,
+      structure: left,
+    });
+  return left === 0 ? 'damage' : undefined;
+}
+
+/**
+ * The trooper a d6 names, rolled again for one who is dead or never was
+ * (BattleArmor.java:635-648). Dice that never name a living one, as scripted
+ * dice can, hit the first of them after a hundred rolls.
+ */
+function rollTrooper(alive: readonly string[], d6Roller: D6Roller): string {
+  for (let roll = 0; roll < 100; roll++) {
+    const location = trooperLocation(d6Roller() - 1);
+    if (alive.includes(location)) return location;
+  }
+  return alive[0];
+}
+
+/**
+ * One hit on a squad. Damage past his armor kills him and
+ * the rest is lost.
+ */
+export function emitSquadAttackHit(
+  input: INativeAttackHit,
+  output: INativeHitEventWriter,
+): 'damage' | undefined {
+  const { armor, structure } = input.targetState;
+  const alive = Object.keys(structure).filter(
+    (location) =>
+      trooperIndexOf(location) !== undefined && structure[location] > 0,
+  );
+  if (alive.length === 0) return 'damage';
+  const location = rollTrooper(alive, input.d6Roller);
+
+  const { damage } = input.weaponData;
+  const plate = armor[location] ?? 0;
+  const killed = damage > plate;
+  reportHit(input, output, location, damage);
+  if (damage <= 0) return undefined;
+  reportDamage(input, output, {
+    location,
+    damage: Math.min(damage, plate + 1),
+    armor: Math.max(0, plate - damage),
+    structure: killed ? 0 : 1,
+  });
+  if (!killed) return undefined;
+  const payload: ITrooperKilledPayload = {
+    unitId: input.targetId,
+    trooperIndex: trooperIndexOf(location) ?? 0,
+    survivingTroopers: alive.length - 1,
+  };
+  output.emit({
+    ...createEventBase(
+      output.gameId,
+      output.nextSequence,
+      GameEventType.TrooperKilled,
+      output.turn,
+      GamePhase.WeaponAttack,
+      input.targetId,
+    ),
+    payload,
+  });
+  return alive.length === 1 ? 'damage' : undefined;
+}

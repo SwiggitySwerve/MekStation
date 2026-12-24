@@ -92,7 +92,8 @@ describe('canonical force BV for every non-Mek family', () => {
     const summary = await buildForceSummary(args);
     expect(summary).toMatchObject({
       totalBV: 9247,
-      totalTonnage: 4511,
+      // The four-trooper squad adds no tons: its catalog `tonnage` is its size.
+      totalTonnage: 4507,
       unitCount: 4,
       heatDissipation: 124,
       weaponDamagePerTurnPotential: 0,

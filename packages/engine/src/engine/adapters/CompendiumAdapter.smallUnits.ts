@@ -6,7 +6,8 @@ import { z } from 'zod';
 
 import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 import type { IWeapon } from '@/simulation/ai/types';
-import type { IGameUnit } from '@/types/gameplay';
+import type { IAmmoSlotState, IGameUnit } from '@/types/gameplay';
+import type { ISmallUnitWeaponFacts } from '@/types/gameplay/SmallUnitWeaponTypes';
 import type { IInfantry } from '@/types/unit/PersonnelInterfaces';
 
 import { UNIT_DEFINITION_FAMILIES } from '@/services/units/unitLoaderService/definitionTypes';
@@ -20,15 +21,18 @@ import { mapBattleArmorContractArmor } from '@/utils/construction/battlearmor/ba
 import { isMagneticClamp } from '@/utils/construction/battlearmor/battleArmorMounts';
 import { battleArmorEquipmentBlock } from '@/utils/construction/battlearmor/sourceEquipment';
 import { calculateUnitBV } from '@/utils/construction/bvAdapter';
+import { nativeOneShotAmmoMounts } from '@/utils/construction/equipmentBV/nativeOneShotAmmoMounts';
 import { getEquipmentEntry } from '@/utils/construction/equipmentBVResolver';
 import { findInfantryWeapon } from '@/utils/construction/infantry/infantryWeaponResolver';
 import { mapInfantryDefinition } from '@/utils/construction/infantry/libraryMapping';
 import { isPrimaryWeaponDamageCapped } from '@/utils/construction/infantry/primaryWeaponDamage';
+import { selectedAmmoWeaponType } from '@/utils/gameplay/ammoTracking/weapons';
 import { infantryDamagePerTrooper } from '@/utils/gameplay/infantry/platoonFire';
 import {
   PLATOON_LOCATION,
   trooperLocation,
 } from '@/utils/gameplay/infantry/smallUnitLocations';
+import { logger } from '@/utils/logger';
 
 import { calculateMovement } from './CompendiumAdapter.movement';
 import { getWeaponData } from './CompendiumAdapter.weaponData';
@@ -37,32 +41,13 @@ import {
   type AdaptableEquipmentItem,
 } from './CompendiumAdapter.weapons';
 
-/** What attack resolution needs to know about a small unit's weapon. */
-export interface ISmallUnitWeaponFacts {
-  /**
-   * Who fires it: the platoon's small arms, a platoon's field gun, every
-   * trooper of a squad, one trooper, or a squad support weapon.
-   */
-  readonly carriedBy?: 'platoon' | 'fieldGun' | 'squad' | 'trooper' | 'support';
-  /** Set on infantry weapons only: resolve these with `resolvePlatoonFire`. */
-  readonly damagePerTrooper?: number;
-  /** +1D6 against conventional infantry. */
-  readonly burst?: boolean;
-  /** MegaMek's infantry range: short, medium and long are 1x, 2x, 3x it. */
-  readonly infantryRange?: number;
-  readonly isMissile?: boolean;
-  readonly rackSize?: number;
-  /** Damage of one shot or missile, for `resolveSquadWeaponHits`. */
-  readonly damagePerHit?: number;
-}
-
-export type ISmallUnitWeapon = IWeapon & ISmallUnitWeaponFacts;
-
 type SmallUnitEquipment = AdaptableEquipmentItem & {
-  readonly fire: ISmallUnitWeaponFacts &
-    Partial<
-      Pick<IWeapon, 'damage' | 'shortRange' | 'mediumRange' | 'longRange'>
-    >;
+  readonly fire: ISmallUnitWeaponFacts;
+  /** Infantry weapons carry their own damage and MegaMek ranges. */
+  readonly line?: Pick<
+    IWeapon,
+    'damage' | 'shortRange' | 'mediumRange' | 'longRange'
+  >;
 };
 
 interface ISmallUnitConstruction {
@@ -115,7 +100,7 @@ export function isBattleArmorDefinition(unit: IFullUnit): boolean {
 export function extractSmallUnitWeapons(
   equipment: readonly AdaptableEquipmentItem[],
   unitId: string,
-): readonly ISmallUnitWeapon[] {
+): readonly IWeapon[] {
   const counts = new Map<string, number>();
   return (equipment as readonly SmallUnitEquipment[]).flatMap((item) =>
     extractWeapons([item], unitId, {}).map((weapon) => {
@@ -123,7 +108,18 @@ export function extractSmallUnitWeapons(
       counts.set(weapon.mountId ?? weapon.id, count);
       return {
         ...weapon,
-        ...item.fire,
+        ...item.line,
+        // Neither family has a heat scale (Infantry.java, getHeatCapacity).
+        heat: 0,
+        // Only launchers count shots; other weapons list no ammunition.
+        ...(!item.fire.isMissile && item.fire.carriedBy !== 'fieldGun'
+          ? { ammoPerTon: -1 }
+          : {}),
+        // The launchers of one kind draw on the same rounds.
+        ...(item.fire.isMissile && isReloadable(weapon)
+          ? { ammoWeaponType: weapon.name }
+          : {}),
+        smallUnit: item.fire,
         id: `${unitId}-${weapon.mountId ?? weapon.id}-${count}`,
       };
     }),
@@ -133,6 +129,54 @@ export function extractSmallUnitWeapons(
 /** Ammunition rows; small unit ammunition is not a weapon of its own. */
 function isAmmunition(item: { id: string; name?: string }): boolean {
   return /ammo/i.test(`${item.id} ${item.name ?? ''}`);
+}
+
+/** `SRM 2` of a launcher's name or of `ba-srm2-ammo`; undefined for others. */
+function launcherType(name: string): string | undefined {
+  const match = /(srm|lrm|mrm)\D*(\d+)/i.exec(name);
+  return match ? `${match[1].toLowerCase()}-${match[2]}` : undefined;
+}
+
+/** Whether a launcher draws on ammunition rows, not on a round of its own. */
+function isReloadable(weapon: IWeapon): boolean {
+  return (
+    launcherType(weapon.name) !== undefined &&
+    !weapon.isOneShot &&
+    !Object.hasOwn(nativeOneShotAmmoMounts, selectedAmmoWeaponType(weapon))
+  );
+}
+
+/**
+ * The rounds of a squad's launchers. The unit file counts them per launcher,
+ * and one round is a salvo of every trooper who carries it.
+ */
+export function squadAmmoState(
+  fullUnit: IFullUnit,
+  weapons: readonly IWeapon[],
+): Record<string, IAmmoSlotState> {
+  const state: Record<string, IAmmoSlotState> = {};
+  const rows = battleArmorSource.parse(fullUnit).equipment ?? [];
+  rows.forEach((row, index) => {
+    if (!isAmmunition(row) || !row.shots) return;
+    const type = launcherType(row.id);
+    const launcher = weapons.find(
+      ({ name, ammoWeaponType, smallUnit }) =>
+        smallUnit?.isMissile &&
+        ammoWeaponType === name &&
+        launcherType(name) === type,
+    );
+    if (!launcher) return;
+    const binId = `squad-${index}-${row.id}`;
+    state[binId] = {
+      binId,
+      weaponType: launcher.name,
+      location: 'none',
+      remainingRounds: row.shots,
+      maxRounds: row.shots,
+      isExplosive: false,
+    };
+  });
+  return state;
 }
 
 /**
@@ -148,9 +192,8 @@ function infantryLine(
   const infantryRange = weapon.longRange / 3;
   return {
     id: weapon.editor?.catalogId ?? weapon.id,
-    fire: {
-      damagePerTrooper,
-      infantryRange,
+    fire: { damagePerTrooper },
+    line: {
       damage: Math.round(damagePerTrooper * troopers),
       shortRange: infantryRange,
       mediumRange: infantryRange * 2,
@@ -227,6 +270,7 @@ export function adaptInfantryConstruction(
     equipment.push({
       id: line.id,
       location: PLATOON_LOCATION,
+      line: line.line,
       fire: {
         ...line.fire,
         carriedBy: 'platoon',
@@ -337,6 +381,7 @@ const battleArmorSource = z.object({
         id: z.string(),
         name: z.string().optional(),
         unitLocation: z.string().optional(),
+        shots: z.number().int().nonnegative().optional(),
         isSquadSupportWeapon: z.boolean().optional(),
       }),
     )
@@ -408,6 +453,7 @@ export function adaptBattleArmorConstruction(
       equipment.push({
         id: line.id,
         ...location,
+        line: line.line,
         fire: {
           ...line.fire,
           carriedBy,
@@ -469,4 +515,25 @@ export function adaptBattleArmorConstruction(
     unresolvedWeapons,
     bv: calculateUnitBV(definition),
   };
+}
+
+/**
+ * What a battle needs of a catalog platoon or squad; undefined for any other
+ * unit. A weapon a battle cannot mount leaves the unit with the others, and a
+ * unit left without any weapon still moves and takes fire.
+ */
+export function adaptSmallUnitConstruction(fullUnit: IFullUnit) {
+  const adapted = isInfantryDefinition(fullUnit)
+    ? adaptInfantryConstruction(fullUnit)
+    : isBattleArmorDefinition(fullUnit)
+      ? adaptBattleArmorConstruction(fullUnit)
+      : undefined;
+  if (!adapted) return undefined;
+  const { equipment, unresolvedWeapons, ...facts } = adapted;
+  if (unresolvedWeapons.length > 0)
+    logger.warn(
+      `[CompendiumAdapter] "${fullUnit.id}" fights without ` +
+        unresolvedWeapons.join(', '),
+    );
+  return { ...facts, weapons: extractSmallUnitWeapons(equipment, fullUnit.id) };
 }

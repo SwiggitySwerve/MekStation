@@ -8,6 +8,7 @@ import path from 'node:path';
 
 import { gameUnitSchema } from '@/lib/events/replay/CombatLifecycleSharedSchemas';
 
+import { adaptUnitFromData } from '../CompendiumAdapter';
 import {
   adaptBattleArmorConstruction,
   adaptInfantryConstruction,
@@ -15,17 +16,11 @@ import {
   isBattleArmorDefinition,
   isInfantryDefinition,
 } from '../CompendiumAdapter.smallUnits';
-import { catalogUnit, UNITS } from './catalogTurnUnit.test-support';
-
-/** Files beside the catalog in an older shape; no index lists them. */
-const NOT_CATALOG_UNITS = new Set([
-  'foot-rifle-platoon.json',
-  'jump-srm-platoon.json',
-  'mechanized-tracked-platoon.json',
-  'clan-sylph-sqd5.json',
-  'elemental-standard-sqd5.json',
-  'is-cavalier-sqd4.json',
-]);
+import {
+  catalogUnit,
+  NOT_CATALOG_UNITS,
+  UNITS,
+} from './catalogTurnUnit.test-support';
 
 function files(family: string): string[] {
   return readdirSync(path.join(UNITS, family))
@@ -67,11 +62,6 @@ function sweep(
       failed.push(`${file}: ${String(error).slice(0, 300)}`);
     }
   }
-  process.stdout.write(
-    `${family}: ${all.length} units\nfailed ${failed.length}\n${failed.slice(0, 20).join('\n')}\n` +
-      `unarmed ${unarmed.length}\n${unarmed.join('\n')}\n` +
-      `unresolved ${unresolved.length}\n${unresolved.slice(0, 40).join('\n')}\nlost ${lost.join(' ')}\n`,
-  );
   return { failed, unarmed, unresolved, lost };
 }
 
@@ -109,15 +99,14 @@ describe('small unit catalog adaptation', () => {
     const [line, ...rest] = extractSmallUnitWeapons(adapted.equipment, 'p');
     expect(rest).toEqual([]);
     expect(line).toMatchObject({
-      carriedBy: 'platoon',
       location: 'platoon',
       shortRange: 2,
       mediumRange: 4,
       longRange: 6,
-      burst: false,
+      smallUnit: { carriedBy: 'platoon', burst: false },
     });
     // (0.52 x 3 rifles + 0.57 x 2 launchers) / 5 troopers.
-    expect(line.damagePerTrooper).toBeCloseTo(0.54, 10);
+    expect(line.smallUnit?.damagePerTrooper).toBeCloseTo(0.54, 10);
   });
 
   it('gives a squad one location per trooper and marks who carries each weapon', () => {
@@ -141,14 +130,39 @@ describe('small unit catalog adaptation', () => {
       vibroClawCount: 0,
     });
     const weapons = extractSmallUnitWeapons(adapted.equipment, 'e');
-    const srm = weapons.find((weapon) => weapon.isMissile);
-    expect(srm).toMatchObject({
+    const srm = weapons.find((weapon) => weapon.smallUnit?.isMissile);
+    expect(srm?.smallUnit).toMatchObject({
       carriedBy: 'squad',
       rackSize: 2,
       damagePerHit: 2,
     });
     expect(
-      weapons.find((weapon) => weapon.damagePerTrooper !== undefined),
+      weapons.find((weapon) => weapon.smallUnit?.damagePerTrooper !== undefined)
+        ?.smallUnit,
     ).toMatchObject({ damagePerTrooper: 0.52, burst: false });
+  });
+
+  it('loads every launcher and field gun of the catalog', () => {
+    const empty = ['battlearmor', 'infantry'].flatMap((family) =>
+      files(family).flatMap((file) => {
+        const unit = adaptUnitFromData(catalogUnit(file));
+        return (unit?.weapons ?? []).flatMap(({ id, smallUnit }) =>
+          (smallUnit?.isMissile || smallUnit?.carriedBy === 'fieldGun') &&
+          !unit?.ammo?.[id]
+            ? [file]
+            : [],
+        );
+      }),
+    );
+    // The unit files of these guns list no ammunition.
+    expect([...new Set(empty)]).toEqual([
+      'infantry/clan-field-gun-point-wheeled-clbx10-advanced.json',
+      'infantry/clan-field-gun-point-wheeled-clbx2-advanced.json',
+      'infantry/clan-field-gun-point-wheeled-clbx20-advanced.json',
+      'infantry/clan-field-gun-point-wheeled-clbx5-advanced.json',
+      'infantry/clan-field-gun-point-wheeled-cuac10-advanced.json',
+      'infantry/clan-field-gun-point-wheeled-cuac2-advanced.json',
+      'infantry/clan-field-gun-point-wheeled-cuac20-advanced.json',
+    ]);
   });
 });

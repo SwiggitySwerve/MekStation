@@ -15,6 +15,7 @@ import type { PhysicalAttackType } from '@/utils/gameplay/physicalAttacks';
 import { GameEventType } from '@/types/gameplay';
 import { isActivationComplete } from '@/utils/gameplay/gameSessionActivation';
 import { declarePhysicalAttack } from '@/utils/gameplay/gameSessionPhysical';
+import { isSmallUnit } from '@/utils/gameplay/infantry/identity';
 import { physicalAttackDeclarationsForTurn } from '@/utils/gameplay/physicalAttacks';
 import { carriedPhysicalWeapons } from '@/utils/gameplay/physicalAttacks/carriedWeapons';
 import {
@@ -126,6 +127,8 @@ export function shouldAIDodge(
   }
   const threatened = Object.values(state.units).some(
     (enemy) =>
+      // Platoons and squads have no melee attack to dodge.
+      !isSmallUnit(enemy) &&
       isAdjacentEnemy(unit, enemy) &&
       (isActivationComplete(enemy)
         ? physicalAttackDeclarationsForTurn(events, state.turn, enemy.id).some(

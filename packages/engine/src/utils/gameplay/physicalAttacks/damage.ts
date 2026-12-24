@@ -126,11 +126,18 @@ function finishedWeaponDamage(
   damage: number,
 ): number {
   const wet = applyUnderwaterModifier(damage, upperBodyWet(input));
-  const dealt =
-    normalizedUnitType(input.targetUnitType) === 'infantry'
-      ? Math.max(1, Math.floor(wet / 10))
-      : wet;
-  return dealt + physicalDamageBonus(input);
+  return againstPlatoon(input, wet) + physicalDamageBonus(input);
+}
+
+/**
+ * A tenth, at least 1, against conventional infantry
+ * (KickAttackAction.java:139-141, PunchAttackAction.java:430-432,
+ * DfaAttackAction.java:99-101); any other target takes it all.
+ */
+function againstPlatoon(input: IPhysicalAttackInput, damage: number): number {
+  return normalizedUnitType(input.targetUnitType) === 'infantry'
+    ? Math.max(1, Math.floor(damage / 10))
+    : damage;
 }
 
 function footActuatorWorksForLeg(
@@ -253,7 +260,10 @@ export function calculatePunchDamage(input: IPhysicalAttackInput): number {
   if (selectedArmActuatorDown(input, ActuatorType.LOWER_ARM)) multiplier /= 2;
   const damage = Math.floor(base * multiplier) + punchDamageBonus(input);
 
-  return applyUnderwaterModifier(damage, input.isUnderwater ?? false);
+  return againstPlatoon(
+    input,
+    applyUnderwaterModifier(damage, input.isUnderwater ?? false),
+  );
 }
 
 export function calculateKickDamage(input: IPhysicalAttackInput): number {
@@ -264,7 +274,10 @@ export function calculateKickDamage(input: IPhysicalAttackInput): number {
     damage = Math.round(damage * 1.5);
   }
   damage += physicalDamageBonus(input);
-  return applyUnderwaterModifier(damage, input.isUnderwater ?? false);
+  return againstPlatoon(
+    input,
+    applyUnderwaterModifier(damage, input.isUnderwater ?? false),
+  );
 }
 
 export function calculateBrushOffAttackDamage(
@@ -324,6 +337,7 @@ export function calculateDFADamageToTarget(
   if (dfaHasWorkingTalons(input)) {
     damage = Math.trunc(damage * 1.5);
   }
+  damage = againstPlatoon(input, damage);
   // TWGameManager.java:16942-16945 checks the target after DFA rounding.
   const depth =
     input.targetWaterDepth ?? input.terrainContext?.targetWaterDepth;

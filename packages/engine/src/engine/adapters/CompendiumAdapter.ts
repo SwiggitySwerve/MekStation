@@ -64,6 +64,10 @@ import {
   calculateMovement,
 } from './CompendiumAdapter.movement';
 import {
+  adaptSmallUnitConstruction,
+  squadAmmoState,
+} from './CompendiumAdapter.smallUnits';
+import {
   isRepresentedUnitType,
   mekChassisIdentityFromUnitData,
 } from './CompendiumAdapter.unitIdentity';
@@ -153,6 +157,8 @@ export function adaptUnitFromData(
   const facing =
     options.facing ?? (side === GameSide.Player ? Facing.North : Facing.South);
   const initialDamage = options.initialDamage ?? {};
+  const smallUnit = adaptSmallUnit(fullUnit, { side, position, facing });
+  if (smallUnit) return smallUnit;
   const isVehicle = isVehicleDefinition(fullUnit);
   if (options.family === 'vehicles' && !isVehicle)
     throw new Error(`Unit '${fullUnit.id}' is not a vehicle definition`);
@@ -279,6 +285,49 @@ export function adaptUnitFromData(
       initiativeEquipment,
       c3Equipment,
     ),
+  };
+}
+
+/** A platoon or a squad ready for battle; undefined for any other unit. */
+function adaptSmallUnit(
+  fullUnit: IFullUnit,
+  placement: Pick<IAdaptedUnit, 'side' | 'position' | 'facing'>,
+): IAdaptedUnit | undefined {
+  const construction = adaptSmallUnitConstruction(fullUnit);
+  if (!construction) return undefined;
+  const { weapons, ...facts } = construction;
+  const movement = calculateMovement({ ...fullUnit });
+  const ammoState = {
+    ...hydrateAmmoStateFromFullUnit(fullUnit),
+    ...('battleArmorInit' in facts ? squadAmmoState(fullUnit, weapons) : {}),
+    ...oneShotAmmoState(weapons),
+  };
+  return {
+    ...facts,
+    ...placement,
+    id: fullUnit.id,
+    ...unitEquipment(fullUnit),
+    heat: 0,
+    movementThisTurn: MovementType.Stationary,
+    hexesMovedThisTurn: 0,
+    heatSinks: 0,
+    startingInternalStructure: { ...facts.structure },
+    destroyedLocations: [],
+    destroyedEquipment: [],
+    ammo: ammoFromWeapons(weapons, ammoState),
+    ammoState,
+    ammoConstruction: ammoConstructionFromState(ammoState, weapons),
+    pilotWounds: 0,
+    pilotConscious: true,
+    destroyed: false,
+    hasRetreated: false,
+    hasEjected: false,
+    lockState: LockState.Pending,
+    weapons: battleWeapons(weapons),
+    walkMP: movement.walkMP,
+    runMP: movement.runMP,
+    jumpMP: movement.jumpMP,
+    ...adaptedUnitOptionalState(movement, undefined, undefined, undefined),
   };
 }
 

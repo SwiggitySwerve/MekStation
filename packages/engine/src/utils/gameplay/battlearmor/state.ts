@@ -65,13 +65,14 @@ export function createBattleArmorCombatState(
 // =============================================================================
 
 /**
- * Count surviving troopers (alive && armorRemaining > 0).
+ * Count surviving troopers. One without armor left still fights: each has a
+ * point of structure of his own (BattleArmor.java:818-823,1222-1235).
  * Used by squad-fire scaling, leg-attack damage, swarm damage, vibro-claw.
  */
 export function getSurvivingTroopers(state: IBattleArmorCombatState): number {
   let count = 0;
   for (const t of state.troopers) {
-    if (t.alive && t.armorRemaining > 0) {
+    if (t.alive) {
       count++;
     }
   }
@@ -87,7 +88,7 @@ export function getSurvivingTrooperIndices(
   const out: number[] = [];
   for (let i = 0; i < state.troopers.length; i++) {
     const t = state.troopers[i];
-    if (t.alive && t.armorRemaining > 0) {
+    if (t.alive) {
       out.push(i);
     }
   }

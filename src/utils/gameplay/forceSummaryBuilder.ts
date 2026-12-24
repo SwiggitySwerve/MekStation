@@ -48,6 +48,7 @@ import {
   type IForceSummaryUnitInput,
   deriveForceSummary,
 } from '@/utils/gameplay/forceSummary';
+import { infantryKind } from '@/utils/gameplay/infantry/identity';
 import { weaponsWithArrays } from '@/utils/gameplay/machineGunArrays';
 
 // =============================================================================
@@ -160,8 +161,9 @@ function toUnitInput(
 
     // MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587 TestInfantry.java:550-556:
     // Conventional infantry has no authored chassis tonnage tag (0t in index).
-    const rawTonnage =
-      unit.tonnage === undefined && family === 'infantry' ? 0 : unit.tonnage;
+    // A battle armor definition's `tonnage` is its squad size, so neither adds
+    // tons to the force.
+    const rawTonnage = infantryKind({ unitType: family }) ? 0 : unit.tonnage;
     const tonnage = toKnownNonNegativeStat(rawTonnage);
     if (tonnage === null) {
       return invalidUnitInput(unitId);

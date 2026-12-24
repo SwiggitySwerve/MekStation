@@ -19,6 +19,8 @@ import { refMatchesRecordedSource } from '@/lib/campaign/readiness/rosterDesignR
 import { isCustomCombatReference } from '@/services/units/customCombatDefinition';
 import { customCombatVersionReader } from '@/services/units/customCombatVersionReader';
 import { GameSide, type IGameUnit } from '@/types/gameplay';
+import { assertNoSmallUnit } from '@/types/unit/CombatUnitFamily';
+import { parseUnitReference } from '@/types/unit/UnitIndex';
 import { sameNormalizedUnitIdentity } from '@/types/unit/UnitReference';
 import { projectAssignedPilotAbilities } from '@/utils/gameplay/pilotAbilityProjection';
 import { assertSkirmishUnitReference } from '@/utils/gameplay/preBattleSessionBuilder';
@@ -219,6 +221,12 @@ async function adaptAssignments(
     const unit = rosterBinding(assignment, campaignRoster);
     const resolvedRef = unit?.unitRef ?? assignment.unitId;
     resolvedUnitRefs?.push(unit?.unitRef);
+    if (unit)
+      assertNoSmallUnit(
+        resolvedRef,
+        'campaign',
+        parseUnitReference(resolvedRef).family,
+      );
     const saved =
       unit && readCampaignDesign ? await readCampaignDesign(unit) : undefined;
     if (saved?.kind === 'refused') throw new Error(saved.message);

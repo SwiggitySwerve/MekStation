@@ -749,6 +749,25 @@ export const gameUnitSchema = z
         }),
       )
       .optional(),
+    smallUnitWeaponsById: z
+      .record(
+        z.string(),
+        z.strictObject({
+          carriedBy: z.enum([
+            'platoon',
+            'fieldGun',
+            'squad',
+            'trooper',
+            'support',
+          ]),
+          damagePerTrooper: finiteNumber.optional(),
+          burst: z.boolean().optional(),
+          isMissile: z.boolean().optional(),
+          rackSize: finiteNumber.optional(),
+          damagePerHit: finiteNumber.optional(),
+        }),
+      )
+      .optional(),
     partialWingJumpBonus: finiteNumber.optional(),
     leftLegHasTalons: z.boolean().optional(),
     rightLegHasTalons: z.boolean().optional(),
