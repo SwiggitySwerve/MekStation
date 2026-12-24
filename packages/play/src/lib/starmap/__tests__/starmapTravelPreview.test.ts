@@ -95,6 +95,33 @@ describe('starmap travel preview', () => {
     );
   });
 
+  it.each([
+    { pay: false, free: true },
+    { pay: true, free: false },
+    { pay: undefined, free: false },
+  ])('charges by payForTransport $pay', ({ pay, free }) => {
+    const base = makeCampaign();
+    const campaign = {
+      ...base,
+      options: { ...base.options, payForTransport: pay },
+    };
+    const preview = buildStarmapTravelPreview(
+      campaign,
+      'luthien',
+      campaignDayStores,
+    );
+    const departed = departForSystem(campaign, preview);
+
+    expect(preview.status).toBe('ready');
+    expect(preview.travelFees.isZero()).toBe(free);
+    expect(departed.finances.transactions).toHaveLength(free ? 0 : 1);
+    expect(departed.finances.balance.amount).toBeCloseTo(
+      1_000_000 - preview.travelFees.amount,
+      2,
+    );
+    expect(preview.projectedFunds.amount === 1_000_000).toBe(free);
+  });
+
   it('takes only the transit buffer for a single jump', () => {
     const preview = buildStarmapTravelPreview(
       makeCampaign(),

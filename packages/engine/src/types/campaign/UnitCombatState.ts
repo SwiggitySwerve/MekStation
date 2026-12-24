@@ -125,6 +125,11 @@ export interface IUnitNewPrice {
    * unit, keyed by part id. Absent in older saves.
    */
   readonly partPrices?: Readonly<Record<string, number>>;
+  /**
+   * The part name of a 'Mech's own engine (`ratedEngine.ts`). Absent in older
+   * saves until a load fills it, and when the design does not give a rating.
+   */
+  readonly enginePart?: string;
 }
 
 /** One mounted item that a failed maintenance check can break. */

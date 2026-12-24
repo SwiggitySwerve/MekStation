@@ -27,7 +27,7 @@ import { campaignOutcome } from './campaignBattle';
 import { creditBattlePilots } from './creditBattlePilots';
 import { readSoloBattleForSettlement } from './soloEncounter';
 import {
-  soloOpponentNewPrices,
+  readOpponentNewPrices,
   soloSettlementDesignDigest,
   soloSettlementNewPrice,
 } from './soloSettlementDesign';
@@ -91,7 +91,7 @@ export function applySoloBattle(
         designs,
         new Date().toISOString(),
         newPrices,
-        soloOpponentNewPrices(battle.session.units, outcome.combat.unitDeltas),
+        readOpponentNewPrices(battle.session.units, outcome.combat.unitDeltas),
       );
       if (pilots.some((pilot) => !settled.plan.battleRecords.has(pilot.id)))
         throw new Error('Missing pilot result');

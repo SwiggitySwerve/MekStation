@@ -52,6 +52,7 @@ import {
   buildContractRecord,
   buildOutcomePaymentTerms,
 } from './contracts/contractPayment';
+import { withContractPayOptions } from './contracts/contractPayOptions';
 import {
   defaultRandom,
   type RandomFn,
@@ -242,15 +243,16 @@ export function generateAtBContracts(
     const basePayment = calculateAtBBasePayment(atbType, durationDays).multiply(
       getContractPayMultiplier(campaign, employer),
     );
+    const rolled = rollContractTerms(
+      atbType,
+      basePayment,
+      negotiatorSkill +
+        factionStandingMod +
+        getContractNegotiationModifier(campaign, employer),
+      random,
+    );
     const terms = contractFieldsFromTerms(
-      rollContractTerms(
-        atbType,
-        basePayment,
-        negotiatorSkill +
-          factionStandingMod +
-          getContractNegotiationModifier(campaign, employer),
-        random,
-      ),
+      withContractPayOptions(campaign.options, rolled),
     );
 
     const contract = buildContractRecord({

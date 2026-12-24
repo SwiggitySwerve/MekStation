@@ -1,15 +1,23 @@
 /**
  * Stores that restock themselves. Every Monday, with the option on, the
- * campaign orders the parts its open repairs lack and tops its spare armor and
- * ammunition up to a share of what its units carry. MekHQ e7adc2c6f does this
- * on Mondays (CampaignNewDayManager.java:540-552) and keeps 100% of armor and
- * ammunition (CampaignOption.java, AUTO_LOGISTICS_ARMOR and _AMMUNITION).
+ * campaign orders the parts its open repairs lack and tops its spares up to a
+ * share, one for each kind of part, of what its units carry. MekHQ e7adc2c6f
+ * does this on Mondays (CampaignNewDayManager.java:540-552). Kinds and needed
+ * numbers follow campaign/market/PartsInUseManager.java:245-303 and 620-642.
  */
 import type { ICampaign } from '@/types/campaign/Campaign';
+import type { StockKind } from '@/types/campaign/CampaignOptions';
+import type { IRepairTicket } from '@/types/campaign/RepairTicket';
+import type {
+  IUnitMaxState,
+  IUnitMountedPart,
+} from '@/types/campaign/UnitCombatState';
 
 import { AvailabilityRating } from '@/types/campaign/acquisition/acquisitionTypes';
 import { getAllUnits } from '@/types/campaign/Campaign';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
+import { campaignOptionSections } from '@/types/campaign/options/workingOptions';
+import { isCenterTorso } from '@/types/campaign/UnitCombatState';
 
 import { companyPartPrice } from '../contracts/employerSupport';
 import {
@@ -18,10 +26,15 @@ import {
   type IDayEvent,
   type IDayProcessor,
 } from '../dayPipeline';
+import { WHOLE_SYSTEMS } from '../maintenance/maintenanceParts';
 import { partIdFor } from '../partIdentity';
 import { orderPriceRefusal, payForOrder } from '../repair/orderPayment';
 import { partsNeeded, type IPartNeed } from '../repair/partsNeeded';
-import { unitPartOrder } from '../repair/supplyPrice';
+import {
+  supplyKindOf,
+  supplyPrice,
+  unitPartOrder,
+} from '../repair/supplyPrice';
 import { partOrderRefusal } from './orderableParts';
 import {
   addRequest,
@@ -29,28 +42,191 @@ import {
   normalizeShoppingList,
 } from './shoppingList';
 
-/** The spare armor and ammunition the campaign wants to keep in stores. */
-function stockLevels(campaign: ICampaign): readonly IPartNeed[] {
-  const share = (campaign.options.restockLevelPercent ?? 100) / 100;
-  return getAllUnits(campaign).flatMap((unitId) => {
+/** PartsInUseManager.java:277-303: the kind each mounted item is stocked as. */
+const MOUNTED_KINDS: Readonly<
+  Record<IUnitMountedPart['componentType'], StockKind>
+> = {
+  heat_sink: 'HeatSink',
+  jump_jet: 'JumpJet',
+  actuator: 'Actuator',
+  engine: 'Engine',
+  gyro: 'Gyro',
+  sensor: 'HeadComponent',
+  life_support: 'HeadComponent',
+  cockpit: 'HeadComponent',
+  weapon: 'Weapon',
+  equipment: 'Other',
+};
+
+const WHOLE: readonly string[] = WHOLE_SYSTEMS;
+
+/** A part one unit has, under the name its repair asks for. */
+interface ICarried {
+  readonly kind: StockKind;
+  readonly partName: string;
+  readonly count: number;
+}
+
+/**
+ * The structure points and mounted items of one unit that a repair can ask
+ * parts for. Heat sinks inside the engine are not mounted items, as in MekHQ
+ * (Unit.java:4824-4827).
+ */
+function carriedParts(limits: IUnitMaxState): readonly ICarried[] {
+  const locations = Object.entries(limits.maxStructurePerLocation);
+  // PartsInUseManager.java:248-269: only a 'Mech has a center torso, and every
+  // vehicle location counts as one that is not repaired.
+  const mech = locations.some(([location]) => isCenterTorso(location));
+  const structure = locations.map(([location, count]) => ({
+    kind: (!mech || isCenterTorso(location)
+      ? 'NonRepairableLocation'
+      : /^(?:head|hd)$/i.test(location)
+        ? 'MekHead'
+        : 'MekLocation') as StockKind,
+    partName: `internal-structure-${location.toLowerCase()}`,
+    count,
+  }));
+  const systems = new Set<string>();
+  const mounted = (limits.mountedParts ?? []).flatMap(
+    ({ componentType, componentName }) => {
+      // A whole system is one part, however many slots it lists.
+      if (WHOLE.includes(componentType)) {
+        if (systems.has(componentType)) return [];
+        systems.add(componentType);
+      }
+      return [
+        {
+          kind: MOUNTED_KINDS[componentType],
+          // The name a repair ticket asks for (`repairQueueBuilder.ts`).
+          partName:
+            (componentType === 'engine' && limits.newPrice?.enginePart) ||
+            componentName,
+          count: 1,
+        },
+      ];
+    },
+  );
+  return [...structure, ...mounted];
+}
+
+/** A spare the stores should hold, and the units that carry it. */
+interface IStockLevel extends IPartNeed {
+  readonly kind: StockKind;
+  readonly carriers: readonly string[];
+}
+
+/** The spare parts the campaign wants to keep in stores. */
+function stockLevels(campaign: ICampaign): readonly IStockLevel[] {
+  const percents = new Map(
+    campaignOptionSections(campaign.options).flatMap(({ fields }) =>
+      fields.map((field) => [field.id, field.value] as const),
+    ),
+  );
+  const percent = (kind: StockKind): number =>
+    Number(percents.get(`restock${kind}Percent`) ?? 0);
+  const levels: IStockLevel[] = [];
+  // Counted items are rounded once, over all units (java:626).
+  const counted = new Map<string, ICarried & { carriers: string[] }>();
+  for (const unitId of getAllUnits(campaign)) {
     const full = campaign.unitMaxStates?.[unitId];
-    if (!full) return [];
+    if (!full) continue;
     const armor = Object.values(full.maxArmorPerLocation);
-    return [
-      {
-        partId: partIdFor('standard-armor-pt'),
-        partName: 'Armor Points',
-        quantity: Math.ceil(share * armor.reduce((sum, one) => sum + one, 0)),
-        isConsumable: false,
-      },
-      ...Object.entries(full.maxAmmoPerBin).map(([bin, rounds]) => ({
-        partId: partIdFor(`ammo-${bin}`),
-        partName: `Ammo Rounds (${bin})`,
-        quantity: Math.ceil(share * rounds),
-        isConsumable: true,
-      })),
-    ].filter(({ quantity }) => quantity > 0);
-  });
+    const spare = (
+      kind: StockKind,
+      part: string,
+      partName: string,
+      quantity: number,
+    ): IStockLevel => ({
+      kind,
+      partId: partIdFor(part),
+      partName,
+      quantity: Math.ceil((percent(kind) / 100) * quantity),
+      isConsumable: kind === 'Ammunition',
+      carriers: [unitId],
+    });
+    // Armor and ammunition are rounded unit by unit.
+    levels.push(
+      spare(
+        'Armor',
+        'standard-armor-pt',
+        'Armor Points',
+        armor.reduce((sum, one) => sum + one, 0),
+      ),
+      ...Object.entries(full.maxAmmoPerBin).map(([bin, rounds]) =>
+        spare('Ammunition', `ammo-${bin}`, `Ammo Rounds (${bin})`, rounds),
+      ),
+    );
+    for (const part of carriedParts(full)) {
+      const partId = partIdFor(part.partName);
+      const known = counted.get(partId);
+      counted.set(partId, {
+        ...part,
+        count: part.count + (known?.count ?? 0),
+        carriers: [...(known?.carriers ?? []), unitId],
+      });
+    }
+  }
+  for (const [partId, { kind, partName, count, carriers }] of Array.from(
+    counted,
+  ))
+    levels.push({
+      kind,
+      partId,
+      partName: partName.startsWith('internal-structure-')
+        ? `Internal Structure (${partName.slice('internal-structure-'.length)})`
+        : partName,
+      quantity: Math.ceil((percent(kind) / 100) * count),
+      isConsumable: false,
+      carriers,
+    });
+  return levels.filter(({ quantity }) => quantity > 0);
+}
+
+/** One part, asked for as a repair of the unit would, to price it by. */
+const asRepairOf = (partId: string, unitId: string): IRepairTicket => ({
+  ticketId: `stock-${unitId}-${partId}`,
+  unitId,
+  kind: 'component',
+  expectedHours: 0,
+  partsRequired: [{ partId, quantity: 1, matched: false }],
+  source: 'combat',
+  matchId: null,
+  createdAt: '',
+  status: 'parts-needed',
+});
+
+/**
+ * The price of one order, or why it cannot be priced. A part priced by the
+ * unit that no open repair needs takes the price its repair on a carrying unit
+ * would (`unitPartOrder`). `carriers` is empty for an older save's level.
+ */
+function orderPrice(
+  campaign: ICampaign,
+  { partId, quantity }: IPartNeed,
+  carriers: readonly string[],
+): { readonly price: number; readonly refusal?: string } {
+  const price = () => companyPartPrice(campaign, partId, quantity);
+  const { refusal } = unitPartOrder(campaign, partId);
+  if (!refusal) return { price: price() };
+  const { unit, listed } = unitPartOrder(
+    {
+      ...campaign,
+      repairQueue: carriers.map((unitId) => asRepairOf(partId, unitId)),
+    },
+    partId,
+  );
+  if (listed === undefined) return { price: price(), refusal };
+  // No open repair needs it, so no employer pays a part of it.
+  return {
+    price: supplyPrice(
+      campaign.options,
+      supplyKindOf(partId),
+      partId,
+      quantity,
+      unit,
+      listed,
+    ),
+  };
 }
 
 export const restockProcessor: IDayProcessor = {
@@ -68,23 +244,29 @@ export const restockProcessor: IDayProcessor = {
       campaign.partsInventory,
     ) ?? { items: [] };
     const events: IDayEvent[] = [];
+    const levels = stockLevels(campaign);
     for (const need of partsNeeded(
       campaign.repairQueue,
       campaign.partsInventory,
       shoppingList,
-      stockLevels(campaign),
+      levels,
     )) {
       // The same day run again finds its own order and does not pay twice.
       const id = `req-restock-${date.toISOString().slice(0, 10)}-${need.partId}`;
       if (shoppingList.items.some((order) => order.id === id)) continue;
-      const price = companyPartPrice(
-        { ...campaign, shoppingList },
-        need.partId,
-        need.quantity,
+      // Only a level the campaign has saved is priced by its carriers, so an
+      // older save orders what it did.
+      const carriers = levels.flatMap(({ partId, kind, carriers }) =>
+        partId === need.partId &&
+        campaign.options[`restock${kind}Percent`] !== undefined
+          ? carriers
+          : [],
       );
+      const priced = orderPrice({ ...campaign, shoppingList }, need, carriers);
+      const { price } = priced;
       const refusal =
         partOrderRefusal({ ...campaign, currentDate: date }, need.partId) ??
-        unitPartOrder(campaign, need.partId).refusal ??
+        priced.refusal ??
         orderPriceRefusal({ finances }, price);
       const what = `${need.quantity} ${need.partName}`;
       if (refusal) {
@@ -106,7 +288,11 @@ export const restockProcessor: IDayProcessor = {
       );
       shoppingList = addRequest(shoppingList, {
         ...createAcquisitionRequest({
-          ...need,
+          // Named one by one: a need from a stock level holds more than these.
+          partId: need.partId,
+          partName: need.partName,
+          quantity: need.quantity,
+          isConsumable: need.isConsumable,
           // The rating the order form starts with; parts have no other owner.
           availability: AvailabilityRating.D,
           ...(price > 0 ? { price } : {}),

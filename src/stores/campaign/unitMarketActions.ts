@@ -65,7 +65,10 @@ export function logUnitEvent(
   });
 }
 
-/** Buy an offered unit. It joins the roster and the root force, paid once. */
+/**
+ * Buy an offered unit, paid once. It joins the roster and the root force at
+ * once, or is listed as on the way until its arrival day.
+ */
 export async function buyUnit(offerId: string): Promise<UnitTradeResult> {
   const { campaign, dayAdvanceInFlight, commitRosterEnrollment } =
     getCampaignStore().getState();
@@ -93,6 +96,19 @@ export async function buyUnit(offerId: string): Promise<UnitTradeResult> {
       applied: true,
       swindle: `Swindled. ${new Money(bought.cost!).format()} paid for ${unitName}, and no unit was delivered.`,
     };
+  }
+  if (bought.arrivesOn) {
+    const ordered = await getCampaignStore()
+      .getState()
+      .commitRosterChange(campaign, (roster) => roster, bought.campaign);
+    if (!ordered.committed)
+      return refuse(ordered.reason ?? 'The campaign could not be saved.');
+    logUnitEvent(
+      'purchase',
+      offerId,
+      `Bought ${design.name}, arrives ${bought.arrivesOn}`,
+    );
+    return { applied: true };
   }
   const unitId = boughtUnitId(offerId);
   const result = await commitRosterEnrollment(

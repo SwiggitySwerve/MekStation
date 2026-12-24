@@ -18,6 +18,7 @@ import {
   supplyPrice,
   unitPartOrder,
 } from '../repair/supplyPrice';
+import { scaledShare } from './contractPayOptions';
 import { termShare } from './contractTerms';
 
 function bestShare(
@@ -27,7 +28,7 @@ function bestShare(
   return Math.max(
     0,
     ...contracts.map(({ terms }) =>
-      terms ? termShare(term, terms.agreed[term]) : 0,
+      terms ? scaledShare(terms, term, termShare(term, terms.agreed[term])) : 0,
     ),
   );
 }

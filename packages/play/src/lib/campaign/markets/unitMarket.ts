@@ -50,6 +50,11 @@ import {
   unitTradeRefusal,
 } from './offerLifecycle';
 import {
+  rollUnitTransitDays,
+  unitArrivalDay,
+  unitDeliveryDays,
+} from './unitDelivery';
+import {
   UNIT_MARKET_DESIGNS,
   type IUnitMarketDesign,
 } from './unitMarketDesigns';
@@ -326,8 +331,14 @@ export function generateUnitOffers(
       const quality = getMarketTypeQuality(marketType, random);
       const pricePercent = calculatePricePercent(random, priceModifier);
       if (!drawn) continue;
+      const id = `umo-${campaign.id}-${day}-${offers.length}`;
       offers.push({
-        id: `umo-${campaign.id}-${day}-${offers.length}`,
+        id,
+        // Rolled for every seller who does not hand over at once.
+        ...(campaign.options.instantUnitMarketDelivery === false &&
+        marketType !== UnitMarketType.EMPLOYER
+          ? { transitDays: rollUnitTransitDays(campaign, id) }
+          : {}),
         unitId: drawn.id,
         unitName: drawn.name,
         rarity,
@@ -350,6 +361,17 @@ export function unitOfferPrice(
 }
 
 /**
+ * What the buyer pays for an offer: nothing in a campaign that does not pay
+ * for units (MekHQ e7adc2c6f ForceQuartermaster.java:703).
+ */
+export function unitOfferCharge(
+  { options }: Pick<ICampaign, 'options'>,
+  offer: Pick<IUnitMarketOffer, 'baseCost' | 'pricePercent'>,
+): number {
+  return options.payForUnits === false ? 0 : unitOfferPrice(offer);
+}
+
+/**
  * What a black market seller takes and keeps from the buyer of `offerId`: on a
  * one or two of a d6 it cheats, and the buyer loses the price divided by that
  * die (UnitMarketPane.java:501-518). The die comes from the campaign's seed and
@@ -369,9 +391,12 @@ function swindleLoss(
 /**
  * Buy an offered unit: pay, take the offer off the market and put the unit in
  * the root force with the quality it was offered in. The caller adds the unit
- * `unitId` to the roster in the same commit. A black market seller may cheat:
+ * `unitId` to the roster in the same commit. A unit that takes days to arrive
+ * goes to `unitDeliveries` instead and `arrivesOn` is set; no unit is added
+ * yet. A black market seller may cheat:
  * then `swindled` is set, `cost` is what was lost and no unit is added. The
- * campaign must be able to pay the whole price either way.
+ * campaign must be able to pay the whole price either way. A campaign that
+ * does not pay for units is charged nothing and gets no ledger entry.
  */
 export function purchaseUnit(
   campaign: ICampaign,
@@ -385,6 +410,7 @@ export function purchaseUnit(
   unitId?: string;
   cost?: number;
   swindled?: { readonly unitName: string };
+  arrivesOn?: string;
 } {
   const blocked = unitTradeRefusal(campaign, dayAdvanceInFlight);
   if (blocked) return { success: false, reason: blocked };
@@ -396,9 +422,13 @@ export function purchaseUnit(
   if (refusal || !offer)
     return { success: false, reason: refusal ?? 'Offer not found' };
 
-  const price = unitOfferPrice(offer);
+  const paying = campaign.options.payForUnits !== false;
+  const price = unitOfferCharge(campaign, offer);
   const unitId = boughtUnitId(offer.id);
-  const fundsRefusal = marketFundsRefusal(campaign, new Money(price));
+  // A free unit is not refused to a company in debt.
+  const fundsRefusal = paying
+    ? marketFundsRefusal(campaign, new Money(price))
+    : undefined;
   if (fundsRefusal) return { success: false, reason: fundsRefusal };
   const lost =
     offer.marketType === UnitMarketType.BLACK_MARKET
@@ -408,19 +438,21 @@ export function purchaseUnit(
 
   const rootForce = campaign.forces.get(campaign.rootForceId);
   if (!rootForce) return { success: false, reason: 'Root force not found' };
-  const finances = {
-    ...campaign.finances,
-    ...recordTransaction(campaign.finances, {
-      id: purchaseTransactionId(offer.id),
-      type: TransactionType.UnitPurchase,
-      amount: new Money(cost),
-      date: campaign.currentDate,
-      description:
-        lost === undefined
-          ? `Purchased ${offer.unitName}`
-          : `Swindled: ${offer.unitName}, no unit delivered`,
-    }),
-  };
+  const finances = !paying
+    ? campaign.finances
+    : {
+        ...campaign.finances,
+        ...recordTransaction(campaign.finances, {
+          id: purchaseTransactionId(offer.id),
+          type: TransactionType.UnitPurchase,
+          amount: new Money(cost),
+          date: campaign.currentDate,
+          description:
+            lost === undefined
+              ? `Purchased ${offer.unitName}`
+              : `Swindled: ${offer.unitName}, no unit delivered`,
+        }),
+      };
   const paid = {
     ...campaign,
     finances,
@@ -434,6 +466,31 @@ export function purchaseUnit(
       swindled: { unitName: offer.unitName },
       campaign: paid,
     };
+  const days = unitDeliveryDays(campaign, offer);
+  if (days > 0) {
+    const design = UNIT_MARKET_DESIGNS.find(({ id }) => id === offer.unitId);
+    if (!design)
+      return { success: false, reason: 'This unit is no longer for sale.' };
+    const arrivesOn = unitArrivalDay(campaign.currentDate, days);
+    const delivery = {
+      unitId,
+      unitRef: design.id,
+      unitName: design.name,
+      chassisVariant: design.variant,
+      quality: offer.quality,
+      arrivesOn,
+    };
+    return {
+      success: true,
+      unitId,
+      cost,
+      arrivesOn,
+      campaign: {
+        ...paid,
+        unitDeliveries: [...(paid.unitDeliveries ?? []), delivery],
+      } as ICampaignWithCommand,
+    };
+  }
   const nextForces = new Map(campaign.forces);
   nextForces.set(rootForce.id, {
     ...rootForce,

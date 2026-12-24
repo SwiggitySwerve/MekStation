@@ -206,6 +206,7 @@ export function serializeCampaign(campaign: ICampaign): SerializedCampaignBody {
     // derives active-contract state from this field.
     activeContract: extended.activeContract,
     unitMarket: extended.unitMarket,
+    unitDeliveries: extended.unitDeliveries,
   };
 }
 
@@ -299,5 +300,6 @@ export function deserializeCampaignBody(
     // from `missions` rather than this compatibility projection.
     activeContract: body.activeContract,
     unitMarket: body.unitMarket,
+    unitDeliveries: body.unitDeliveries,
   } as ICampaign);
 }

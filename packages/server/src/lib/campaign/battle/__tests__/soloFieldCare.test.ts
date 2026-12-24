@@ -108,6 +108,7 @@ it('treats real battle wounds and trains the same pilot before the next paid mis
       restartWithLibrary();
       recoverSoloCampaign(access, command);
       const after = read();
+      // Upkeep has cents, so the sum is compared to the cent.
       expect(after.balance).toBeCloseTo(
         before.balance - quote!.cost - quote!.upkeep,
         2,

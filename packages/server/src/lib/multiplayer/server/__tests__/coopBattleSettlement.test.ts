@@ -180,6 +180,11 @@ it('counts the battle as soon as it ends, and tells everyone what it earned', as
   expect(after.body.processedBattleIds).toEqual([missionMatch]);
   const pay = after.body.finances.balance - before.body.finances.balance;
   const pilot = rosterPilot('pilot-unit-guest');
+  // The saved battle keeps the enemy's prices for the day's salvage.
+  const [applied] = after.body.recentlyAppliedOutcomes ?? [];
+  expect(
+    Object.values(applied?.opponentNewPrices ?? {})[0]?.cBills,
+  ).toBeGreaterThan(0);
   expect(pay).toBeGreaterThan(0);
   expect(pilot?.campaignXpEarned).toBeGreaterThan(0);
   expect(heard).toEqual(

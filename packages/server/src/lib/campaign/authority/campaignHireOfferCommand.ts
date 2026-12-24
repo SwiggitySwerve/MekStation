@@ -164,7 +164,8 @@ function withRecruit(
 
 /**
  * The `campaigns` row the source record becomes once the hire commits: the
- * offer leaves the market, the recruit joins the roster, the ledger gains the hire's expense under the id
+ * offer leaves the market, the recruit joins the roster, the ledger gains a
+ * paid hire's expense under the id
  * K14a's `isPersonnelOfferConsumed` reads, and the balance is the journal's
  * post-hire balance. Everything else rides along as stored. The fence is
  * stamped by `materializeCampaignSourceRow`, which performs the write.
@@ -191,16 +192,20 @@ function nextSourceRecordAfterHire(
     finances: {
       ...source.storedFinances,
       balance,
-      transactions: [
-        ...source.storedTransactions,
-        {
-          id: hireTransactionId(offer.offerId),
-          type: TransactionType.Expense,
-          amount: offer.hireCost,
-          date: source.campaignDate,
-          description: `Hired ${offer.name}${role}`,
-        },
-      ],
+      // A free hire has no ledger entry.
+      transactions:
+        offer.hireCost === 0
+          ? source.storedTransactions
+          : [
+              ...source.storedTransactions,
+              {
+                id: hireTransactionId(offer.offerId),
+                type: TransactionType.Expense,
+                amount: offer.hireCost,
+                date: source.campaignDate,
+                description: `Hired ${offer.name}${role}`,
+              },
+            ],
     },
   };
   return {
@@ -279,7 +284,12 @@ export async function appendDurableHireOffer(
       const offer =
         stored === null
           ? null
-          : authoritativePersonnelOfferOf(stored, source.campaignDate);
+          : authoritativePersonnelOfferOf(
+              stored,
+              source.campaignDate,
+              // The saved campaign's own options, never the caller's.
+              asRecord(source.storedBody.options) ?? undefined,
+            );
 
       // The one validator every authority shares, handed the offer THIS
       // transaction read. An unusable stored offer reads as not found.

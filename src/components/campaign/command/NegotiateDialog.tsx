@@ -122,8 +122,8 @@ export function NegotiateDialog({
       <ul className="divide-border-theme-subtle mt-3 divide-y">
         {CONTRACT_TERMS.map((term) => {
           const { label, help } = TERM[term];
-          const now = describeTerm(term, steps[term]);
-          const before = describeTerm(term, terms.offered[term]);
+          const now = describeTerm(term, steps[term], terms);
+          const before = describeTerm(term, terms.offered[term], terms);
           const locked = isTermLocked(terms, term);
           const better = locked ? undefined : stepsToBetter(term, steps[term]);
           return (

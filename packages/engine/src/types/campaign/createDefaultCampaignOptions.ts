@@ -85,6 +85,15 @@ export function createDefaultCampaignOptions(): ICampaignOptions {
     combatMaintenanceCostMultiplier: 0.25,
     transitMaintenanceCostMultiplier: 1,
     unitMarketRarityModifier: 0,
+    instantUnitMarketDelivery: false,
+    payForUnits: true,
+    payForRecruitment: true,
+    payForTransport: true,
+    contractBasePayMultiplier: 1,
+    contractSupportMultiplier: 1,
+    contractBattleLossMultiplier: 1,
+    contractTransportMultiplier: 1,
+    contractSalvageMultiplier: 1,
     damagedEquipmentMultiplier: 0.33,
 
     useAutoResolve: false,
@@ -143,7 +152,22 @@ export function createDefaultCampaignOptions(): ICampaignOptions {
     acquisitionTransitUnit: 'month',
     clanPartsPenalty: true,
     restockParts: false,
+    // Only older saves are read by it; the levels below replace it.
     restockLevelPercent: 100,
+    // MekHQ e7adc2c6f campaignOptions/CampaignOption.java:238-263.
+    restockHeatSinkPercent: 50,
+    restockMekHeadPercent: 40,
+    restockMekLocationPercent: 25,
+    restockNonRepairableLocationPercent: 0,
+    restockArmorPercent: 100,
+    restockAmmunitionPercent: 100,
+    restockActuatorPercent: 100,
+    restockJumpJetPercent: 50,
+    restockEnginePercent: 0,
+    restockWeaponPercent: 50,
+    restockGyroPercent: 0,
+    restockHeadComponentPercent: 15,
+    restockOtherPercent: 0,
 
     rankSystemCode: 'MERC',
 

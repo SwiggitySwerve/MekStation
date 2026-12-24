@@ -1,9 +1,16 @@
 /** The sections of the Options page about money, parts and upkeep. */
-import type { ICampaignOptions } from '@/types/campaign/CampaignOptions';
+import type {
+  ICampaignOptions,
+  StockKind,
+} from '@/types/campaign/CampaignOptions';
 
 import { ALL_RULES_LEVELS, RULES_LEVEL_ORDER } from '@/types/enums/RulesLevel';
 
-import type { IOptionSection, OptionSubject } from './workingOption';
+import type {
+  IOptionSection,
+  IWorkingOption,
+  OptionSubject,
+} from './workingOption';
 
 import * as on from './campaignOptionConditions';
 import { LEGACY_QUALITY_PRICE, type UsedPriceQuality } from './usedPrices';
@@ -21,6 +28,23 @@ const usedPrice = (quality: UsedPriceQuality) => ({
     o.usedEquipmentMultiplier === undefined
       ? undefined
       : o.usedEquipmentMultiplier * LEGACY_QUALITY_PRICE[quality],
+});
+
+/** An older save has one level, for armor and ammunition. */
+const ONE_LEVEL: Pick<IWorkingOption, 'legacy' | 'whenAbsent'> = {
+  legacy: (o) => o.restockLevelPercent,
+  whenAbsent: 100,
+};
+
+/** One kind's stock level. An older save keeps none of the other kinds. */
+const stock = (
+  kind: StockKind,
+  older: typeof ONE_LEVEL = { whenAbsent: 0 },
+): IWorkingOption => ({
+  key: `restock${kind}Percent`,
+  about: PARTS,
+  ...older,
+  ...on.restocks,
 });
 
 export const MONEY_SECTIONS: readonly IOptionSection[] = [
@@ -88,7 +112,24 @@ export const MONEY_SECTIONS: readonly IOptionSection[] = [
       { key: 'repairCostMultiplier', about: UNITS, ...on.paysRefits },
       { key: 'cancelledOrderRefundMultiplier', whenAbsent: 1, about: PARTS },
       { key: 'restockParts', about: PARTS },
-      { key: 'restockLevelPercent', about: PARTS, ...on.restocks },
+    ],
+  },
+  {
+    title: 'Stock Levels',
+    options: [
+      stock('Armor', ONE_LEVEL),
+      stock('Ammunition', ONE_LEVEL),
+      stock('HeatSink'),
+      stock('Weapon'),
+      stock('JumpJet'),
+      stock('Actuator'),
+      stock('HeadComponent'),
+      stock('Engine'),
+      stock('Gyro'),
+      stock('MekHead'),
+      stock('MekLocation'),
+      stock('NonRepairableLocation'),
+      stock('Other'),
     ],
   },
   {
@@ -159,6 +200,13 @@ export const MONEY_SECTIONS: readonly IOptionSection[] = [
         ],
       },
       { key: 'unitMarketRarityModifier', about: UNITS, ...on.unitsOffered },
+      { key: 'payForUnits', about: UNITS, ...on.unitsOffered },
+      {
+        key: 'instantUnitMarketDelivery',
+        whenAbsent: true,
+        about: UNITS,
+        ...on.unitsOffered,
+      },
     ],
   },
   {
@@ -217,6 +265,8 @@ export const MONEY_SECTIONS: readonly IOptionSection[] = [
           { value: 'annually', label: 'Yearly' },
         ],
       },
+      { key: 'payForRecruitment' },
+      { key: 'payForTransport' },
       { key: 'useLoanSystem' },
       { key: 'defaultLoanRate', ...on.lends },
       { key: 'useShareSystem', whenAbsent: false },

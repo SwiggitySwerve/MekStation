@@ -193,10 +193,8 @@ export async function resolveUnitMaxState(
 }
 
 /**
- * A verified entry saved without a price, with it; null when none is known.
- * Only the design is read: the pinned limits are not derived again. A custom
- * unit with a saved version is read at that version, never from a reader that
- * only knows the latest.
+ * A saved entry given the price or 'Mech engine part it lacks, else null. Limits
+ * and a saved price are kept; a saved custom version is read at that version.
  */
 async function withMissingPrice(
   unit: IMaxStateRosterUnit,
@@ -204,7 +202,9 @@ async function withMissingPrice(
   readCustom?: CustomUnitDefinitionReader,
 ): Promise<IUnitMaxState | null> {
   const { unitRef, sourceVersion } = unit;
-  if (limits.newPrice || !unitRef) return null;
+  const saved = limits.newPrice;
+  const mech = saved?.priceGroup?.startsWith('mech');
+  if (!unitRef || (saved && (saved.enginePart || !mech))) return null;
   try {
     let design: unknown;
     if (!isCustomCombatReference(unitRef)) {
@@ -218,7 +218,9 @@ async function withMissingPrice(
       design = await read(parseUnitReference(unitRef).id);
     }
     const newPrice = unitNewPrice(design);
-    return newPrice ? { ...limits, newPrice } : null;
+    const enginePart = newPrice?.enginePart;
+    const price = saved ? enginePart && { ...saved, enginePart } : newPrice;
+    return price ? { ...limits, newPrice: price } : null;
   } catch (error) {
     logger.warn('Could not read a campaign unit price', { unitRef, error });
     return null;
@@ -228,9 +230,9 @@ async function withMissingPrice(
 /**
  * Resolve maxima for every roster unit that has no entry yet.
  *
- * Returns newly resolved entries, and verified entries that only lacked a new
- * price, with their limits unchanged. Units that cannot be resolved are absent
- * from the result.
+ * Returns newly resolved entries, and verified entries that lacked a new price
+ * or a 'Mech engine part, with their limits unchanged. Units that cannot be
+ * resolved are absent from the result.
  */
 export async function resolveMissingUnitMaxStates(
   units: readonly IMaxStateRosterUnit[],
@@ -349,7 +351,8 @@ async function nextAssignedLimits(
       sameMaxima(next, limits) &&
       // Limits saved with fewer mounted items, or none, take them on this load.
       next.mountedParts?.length === limits.mountedParts?.length &&
-      next.newPrice?.cBills === limits.newPrice?.cBills
+      next.newPrice?.cBills === limits.newPrice?.cBills &&
+      next.newPrice?.enginePart === limits.newPrice?.enginePart
       ? KEEP
       : next;
   }

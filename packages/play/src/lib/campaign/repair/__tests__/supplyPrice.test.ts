@@ -41,6 +41,8 @@ describe('what a part costs', () => {
     ['ER PPC', 300_000],
     ['CLERMediumLaser', 80_000],
     ['Gauss Rifle', 300_000],
+    ['ISDoubleHeatSink', 6_000],
+    ['CLDoubleHeatSink', 6_000],
   ])('is the catalog price of %s', (name, price) => {
     expect(orderedPartPrice(options, name, 1)).toBe(price);
     expect(orderedPartPrice(options, name, 2)).toBe(2 * price);

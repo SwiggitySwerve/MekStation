@@ -414,7 +414,11 @@ export const salvageProcessor: IDayProcessor = {
     let working: ICampaignWithSalvageState = extended;
     const events: IDayEvent[] = [];
     for (const outcome of unique) {
-      const result = processOutcome(working, outcome);
+      const result = processOutcome(
+        working,
+        outcome,
+        outcome.opponentNewPrices,
+      );
       working = result.campaign;
       events.push(...result.events);
     }
