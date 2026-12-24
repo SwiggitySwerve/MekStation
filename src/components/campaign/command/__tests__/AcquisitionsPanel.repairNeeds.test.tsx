@@ -31,6 +31,7 @@ it('orders exactly what a waiting repair needs', async () => {
     <AcquisitionsPanel
       refundOf={(paid) => paid * 0.4}
       parts={PARTS}
+      availabilityOf={() => undefined}
       shoppingList={{ items: [] }}
       partsInventory={[]}
       repairNeeds={[need]}
@@ -59,6 +60,7 @@ it('says an order costs too much before it is placed', () => {
     <AcquisitionsPanel
       refundOf={(paid) => paid * 0.4}
       parts={PARTS}
+      availabilityOf={() => undefined}
       shoppingList={{ items: [] }}
       partsInventory={[]}
       repairNeeds={[
@@ -90,6 +92,7 @@ it('orders a part picked from the list, never typed text', async () => {
     <AcquisitionsPanel
       refundOf={(paid) => paid * 0.4}
       parts={PARTS}
+      availabilityOf={() => undefined}
       shoppingList={{ items: [] }}
       partsInventory={[]}
       currentDate={new Date('3025-01-01T00:00:00.000Z')}
@@ -127,6 +130,7 @@ it('says before the click what a cancelled order gives back', () => {
   render(
     <AcquisitionsPanel
       parts={PARTS}
+      availabilityOf={() => undefined}
       shoppingList={{
         items: [
           { ...order, id: 'paid', status: 'in_transit', price: 80_000 },

@@ -41,6 +41,7 @@ import {
 import { createGameSession } from '@/utils/gameplay/gameSessionCore';
 import { battlePatchError } from '@/utils/gameplay/houseRules';
 import { identitySeed } from '@/utils/gameplay/identitySeed';
+import { importedBoardError } from '@/utils/gameplay/importedBoard';
 import { layMinefields } from '@/utils/gameplay/minefields/minefieldSetting';
 import { createMinimalGrid } from '@/utils/gameplay/sessionTerrain';
 import { generateUUID } from '@/utils/uuid';
@@ -167,7 +168,10 @@ export class EncounterService {
     id: string,
     input: IUpdateEncounterInput,
   ): IEncounterOperationResult => {
-    const error = battlePatchError(input);
+    const board = input.mapConfig?.board;
+    const error =
+      battlePatchError(input) ??
+      (board ? importedBoardError(board) : undefined);
     if (error) return { success: false, error };
     return this.repository.updateEncounter(id, input);
   };

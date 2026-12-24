@@ -106,7 +106,10 @@ async function createRosteredCampaignViaWizard(page: Page): Promise<string> {
   await expect(page.getByText('Configure Roster')).toBeVisible();
   await page.getByTestId('add-unit-light-mech').click();
   await page.getByTestId('add-pilot-btn').click();
-  await page.locator('select').first().selectOption({ index: 1 });
+  await page
+    .getByLabel(/^Assign pilot to /)
+    .first()
+    .selectOption({ index: 1 });
 
   await page.getByTestId('wizard-next-btn').click();
   await expect(page.getByText('Review Campaign')).toBeVisible();

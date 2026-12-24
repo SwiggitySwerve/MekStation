@@ -9,6 +9,7 @@ import {
 
 import { createPSRTriggeredEvent } from './gameEvents';
 import { appendEvent } from './gameSessionCore';
+import { weaponPhase } from './gameSessionPhysicalSupport';
 import { planShovedTerrainPSRs } from './movement/shovedTerrainPsrs';
 import {
   CHARGE_HIT_PSR_MODIFIER,
@@ -175,7 +176,7 @@ function appendPhysicalPsrEvent(
       gameId: session.id,
       sequence: session.events.length,
       turn: options.turn,
-      phase: options.phase ?? GamePhase.PhysicalAttack,
+      phase: options.phase ?? weaponPhase(session) ?? GamePhase.PhysicalAttack,
       unitId: options.unitId,
       reason: options.descriptor.reason,
       additionalModifier: options.descriptor.additionalModifier,

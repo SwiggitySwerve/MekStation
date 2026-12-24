@@ -5,6 +5,7 @@ import {
   type IGameState,
   type IUnitGameState,
 } from '@/types/gameplay';
+import { chainWhipTargetBlockedReason } from '@/utils/gameplay/chainWhipHold';
 import { stealthSecondaryTargetBlockedReason } from '@/utils/gameplay/electronicWarfare';
 import {
   getUnitLifecycle,
@@ -112,6 +113,7 @@ export function validateDeclaredAttackTarget(options: {
   const target = currentState.units[targetId];
   const details =
     invalidTargetDetails(attacker, target, targetId) ??
+    chainWhipTargetBlockedReason(attacker, targetId) ??
     stealthSecondaryTargetBlockedReason(
       target,
       targetId,

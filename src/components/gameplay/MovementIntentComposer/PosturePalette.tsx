@@ -78,10 +78,12 @@ function BackwardButton({
   );
 }
 
-function PostureButton({
+export function PostureButton({
   entry,
   onAddPosture,
+  testId = `posture-action-${entry.action}`,
 }: {
+  readonly testId?: string;
   readonly entry: IPosturePaletteEntry;
   readonly onAddPosture: (action: PostureActionType, mpCost: number) => void;
 }): React.ReactElement {
@@ -99,7 +101,7 @@ function PostureButton({
         onClick={() => {
           if (!disabled) onAddPosture(entry.action, entry.mpCost);
         }}
-        data-testid={`posture-action-${entry.action}`}
+        data-testid={testId}
         data-posture-action={entry.action}
         data-posture-mp={entry.mpCost}
         data-posture-disabled={disabled ? 'true' : undefined}

@@ -17,8 +17,6 @@ import { TerrainType } from '@/types/gameplay';
 import {
   applyDamageToLocation,
   applyDamageWithTransfer,
-  checkCriticalHitTrigger,
-  getCriticalHitCount,
   applyPilotDamage,
   checkUnitDestruction,
   resolveDamage,

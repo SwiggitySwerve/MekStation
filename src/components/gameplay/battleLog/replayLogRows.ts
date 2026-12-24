@@ -38,7 +38,10 @@ import {
   PLATOON_LOCATION,
   trooperIndexOf,
 } from '@/utils/gameplay/infantry/smallUnitLocations';
-import { physicalAttackTypeLabel } from '@/utils/gameplay/physicalAttacks/types';
+import {
+  IMPROVISED_CLUB_NAMES,
+  physicalAttackTypeLabel,
+} from '@/utils/gameplay/physicalAttacks/types';
 
 import {
   actingOrderAfter,
@@ -237,6 +240,33 @@ function rowParts(
       const melee = event.payload as IPhysicalAttackResolvedPayload;
       if (typeof melee.attackType !== 'string') return undefined;
       const swarms = melee.attackType === 'swarm';
+      if (melee.attackType === 'find-club') {
+        return {
+          icon: melee.hit ? 'status' : 'miss',
+          actor: unit(melee.attackerId),
+          text: physicalAttackTypeLabel(melee.attackType),
+          // Only a girder is rolled for.
+          roll: melee.roll
+            ? rollComparison(melee.roll, melee.toHitNumber).trim()
+            : undefined,
+          result: melee.foundClub
+            ? IMPROVISED_CLUB_NAMES[melee.foundClub]
+            : 'Miss',
+          muted: !melee.hit,
+        };
+      }
+      if (melee.chainWhipGrapple) {
+        const keeps = melee.chainWhipGrapple.check === 'hold';
+        return {
+          icon: melee.hit ? 'attack' : 'miss',
+          actor: unit(melee.attackerId),
+          text: keeps ? 'Chain whip grip' : 'Chain whip grapple',
+          target: unit(melee.targetId),
+          roll: rollComparison(melee.roll, melee.toHitNumber).trim(),
+          result: melee.hit ? 'Held' : keeps ? 'Lost' : 'Miss',
+          muted: !melee.hit,
+        };
+      }
       const kind = physicalAttackTypeLabel(melee.attackType).replace(
         /[-_]/g,
         ' ',
@@ -252,7 +282,7 @@ function rowParts(
           ? 'Miss'
           : swarms
             ? undefined
-            : (damageAt(melee.damage, melee.location) ?? 'Hit'),
+            : `${damageAt(melee.damage, melee.location) ?? 'Hit'}${melee.clubLost ? ', club lost' : ''}`,
         muted: !melee.hit,
       };
     }
