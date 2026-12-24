@@ -164,7 +164,7 @@ import {
 import { getCampaignHostRegistry } from './CampaignHostRegistry';
 import { driveCoopOpponent } from './CoopOpponentDriver';
 import { bindViewerDeliveryPersist } from './DurableMatchStore.viewerDelivery';
-import { holdsLobbySeat, withLobbyPresence } from './lobby/lobbyPresence';
+import { holdsLobbySeat, lobbyFrame } from './lobby/lobbyPresence';
 import { updateMatchSeats } from './lobby/seatUpdate';
 import {
   deriveMatchJournalAuthorityStartedHead,
@@ -1140,14 +1140,7 @@ export class ServerMatchHost {
       if (removal.kind === 'applied') {
         // Keep delivery cursors/acks by viewer identity: a later authenticated
         // re-registration resumes the same stream (including after restart).
-        this.broadcast({
-          kind: 'LobbyUpdated',
-          matchId: this.matchId,
-          ts: nowIso(),
-          seats: [...(removal.meta.seats ?? [])],
-          status: removal.meta.status,
-          hostPlayerId: removal.meta.hostPlayerId,
-        });
+        this.broadcast(lobbyFrame(removal.meta, this.lifecycle.hasPlayer));
       }
       return;
     }
@@ -1168,15 +1161,8 @@ export class ServerMatchHost {
    * A match that has started pauses instead.
    */
   private announceLobbyPresence(meta: IMatchMeta, playerId: string): void {
-    if (!holdsLobbySeat(meta, playerId)) return;
-    this.broadcast({
-      kind: 'LobbyUpdated',
-      matchId: this.matchId,
-      ts: nowIso(),
-      seats: [...(meta.seats ?? [])],
-      status: meta.status,
-      hostPlayerId: meta.hostPlayerId,
-    });
+    if (holdsLobbySeat(meta, playerId))
+      this.broadcast(lobbyFrame(meta, this.lifecycle.hasPlayer));
   }
 
   /**
@@ -1995,9 +1981,7 @@ export class ServerMatchHost {
    * swallowed — the heartbeat timer will reap dead sockets.
    */
   private broadcast = (message: IServerMessage): void =>
-    void this.broadcaster.broadcast(
-      withLobbyPresence(message, this.lifecycle.hasPlayer),
-    );
+    void this.broadcaster.broadcast(message);
 
   /**
    * Broadcast one live game event. Recipient selection resolves each
@@ -2117,10 +2101,7 @@ export class ServerMatchHost {
    * of the upgrade handler.
    */
   private safeSend = (socket: IMatchSocket, message: IServerMessage): void =>
-    void this.broadcaster.safeSend(
-      socket,
-      withLobbyPresence(message, this.lifecycle.hasPlayer),
-    );
+    void this.broadcaster.safeSend(socket, message);
 
   // ---------------------------------------------------------------------------
   // Wave 3b — lobby intent handlers

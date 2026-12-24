@@ -146,6 +146,7 @@ export function buildReplayContext(
     safeSend: host.safeSend,
     maybeResume: host.maybeResume,
     pauseSnapshot: host.pauseSnapshot,
+    isConnected: host.isConnected,
     viewerResolver: host.viewerResolver,
     deliveryCursors: host.deliveryCursors,
     // The match store can lead the journal while a mirror write is down.
