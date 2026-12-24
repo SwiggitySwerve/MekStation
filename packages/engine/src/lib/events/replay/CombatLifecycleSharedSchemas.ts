@@ -186,6 +186,7 @@ const c3NetworkUnitSchema = z
     position: hexCoordinateSchema,
     operational: z.boolean(),
     ecmDisrupted: z.boolean(),
+    masterId: z.string().optional(),
   })
   .strict();
 
