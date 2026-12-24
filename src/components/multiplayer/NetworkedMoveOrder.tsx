@@ -6,7 +6,7 @@ import {
 } from '@/components/gameplay/FacingPicker.dial';
 import {
   MOVEMENT_TYPE_LABEL,
-  WALK_BACKWARDS_LABEL,
+  backwardLabel,
 } from '@/components/gameplay/movementTypeLabels';
 import { Button } from '@/components/ui/Button';
 import {
@@ -14,6 +14,7 @@ import {
   standIntent,
 } from '@/lib/multiplayer/gameIntentMap';
 import {
+  goesBackward,
   isJumpRefused,
   offeredMoves,
 } from '@/lib/multiplayer/hostedMovementModes';
@@ -28,7 +29,9 @@ import type { IActionControlContext } from './NetworkedGameSurface.actionContext
 
 import { OrderSelect } from './NetworkedOrderSelect';
 
-const BACKWARD_OPTION = 'walk-backwards';
+/** The select value of a mode declared backwards. */
+const backwardOption = (movementType: MovementType) =>
+  `${movementType}-backwards`;
 
 /** Mode and facing owned by the surface, which forecasts the chosen move. */
 export interface IMoveDraftControl {
@@ -106,7 +109,7 @@ export function MoveOrder({
   }, [jumpRefused, setMode]);
   const movementType = jumpRefused ? MovementType.Walk : mode;
   const backward =
-    movementType === MovementType.Walk &&
+    goesBackward(movementType, capability) &&
     ((draft ? draft.backward : ownBackward) ?? false);
   // Hold is a stationary declaration at the unit's own hex and facing; the
   // shared commit readiness check refuses a locked, immobile or stuck unit.
@@ -127,23 +130,24 @@ export function MoveOrder({
           aria-label="Movement mode"
           aria-describedby={describedBy}
           disabled={!enabled}
-          value={backward ? BACKWARD_OPTION : movementType}
+          value={backward ? backwardOption(movementType) : movementType}
           onChange={(e) => {
             const next = moves[e.currentTarget.selectedIndex];
             setMode(next.movementType, next.backward);
           }}
         >
-          {moves.map((move) =>
-            move.backward ? (
-              <option key={BACKWARD_OPTION} value={BACKWARD_OPTION}>
-                {WALK_BACKWARDS_LABEL}
+          {moves.map((move) => {
+            const value = move.backward
+              ? backwardOption(move.movementType)
+              : move.movementType;
+            return (
+              <option key={value} value={value}>
+                {move.backward
+                  ? backwardLabel(move.movementType)
+                  : MOVEMENT_TYPE_LABEL[move.movementType]}
               </option>
-            ) : (
-              <option key={move.movementType} value={move.movementType}>
-                {MOVEMENT_TYPE_LABEL[move.movementType]}
-              </option>
-            ),
-          )}
+            );
+          })}
         </OrderSelect>
         {selectedHex && (
           <BareFacingDial

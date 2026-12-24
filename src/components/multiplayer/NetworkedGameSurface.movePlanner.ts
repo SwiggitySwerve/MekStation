@@ -16,7 +16,10 @@ import type {
   IUnitToken,
 } from '@/types/gameplay';
 
-import { offeredMovementType } from '@/lib/multiplayer/hostedMovementModes';
+import {
+  goesBackward,
+  offeredMovementType,
+} from '@/lib/multiplayer/hostedMovementModes';
 import {
   activeLocalMoverId,
   backwardMoverContext,
@@ -101,7 +104,8 @@ export function useNetworkedMovePlanner({
     current?.movementType ?? MovementType.Walk,
     context?.capability,
   );
-  const backward = movementType === MovementType.Walk && !!current?.backward;
+  const backward =
+    goesBackward(movementType, context?.capability) && !!current?.backward;
   const rangeContext = useMemo(
     () => (context && backward ? backwardMoverContext(context) : context),
     [context, backward],
