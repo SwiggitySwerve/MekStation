@@ -232,7 +232,8 @@ function assessAgainstMaxima(
   const structureMax: Record<string, number> = {};
   for (const row of projection.rows) {
     armorMax[row.location] = row.maxArmor;
-    structureMax[row.location] = row.maxStructure;
+    if (row.maxStructure !== undefined)
+      structureMax[row.location] = row.maxStructure;
     if (row.maxRearArmor !== undefined) {
       armorMax[`${row.location}_rear`] = row.maxRearArmor;
     }
