@@ -92,6 +92,9 @@ version, journal revision, or replay fence.
   an empty one for its ID. A roster belonging to another campaign must
   never appear on the loaded campaign, even on a cache hit.
   A later local edit stays dirty until the ordinary save is acknowledged.
+- **Reload before a save is answered.** The marker names the last ordinary save
+  and the last discard-time flush. When the server's row is either of them, it
+  is this browser's own write and never a conflict.
 - **Several windows of one browser.** They share the stored copy, and each
   writes it whole. [Each write names its writer](campaignWindowCopies.ts). A
   window about to replace a copy with unsaved edits it does not hold puts that

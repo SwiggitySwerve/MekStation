@@ -297,7 +297,7 @@ describe('derivePendingWrite', () => {
 
   it('attaches the flush it is handed', () => {
     const flush = { baseVersion: 7, editSeq: 3, digest: FLUSH_DIGEST };
-    expect(derivePendingWrite(source, null, flush)).toEqual(flushed);
+    expect(derivePendingWrite(source, null, { flush })).toEqual(flushed);
   });
 });
 
@@ -345,5 +345,39 @@ describe('pendingWritesEqual', () => {
         flush: { ...flushed.flush!, digest: 'other' },
       }),
     ).toBe(false);
+  });
+});
+
+describe('an ordinary save whose answer the document never read', () => {
+  const save = { baseVersion: 7, editSeq: 3, digest: 'digest-of-our-save' };
+  const digestOf = () => save.digest;
+
+  it('is adopted when it landed, also when the flush of the same edit lost', () => {
+    const lost = { ...flushed, save };
+    expect(decide({ marker: lost, version: 8, digestOf }).decision).toEqual({
+      kind: 'adopt-flushed',
+    });
+  });
+
+  it('keeps an edit made after it', () => {
+    const edited = { ...marker, editSeq: 4, save };
+    expect(decide({ marker: edited, version: 8, digestOf }).decision).toEqual({
+      kind: 'keep-local',
+      viaFlush: true,
+    });
+  });
+
+  it("is a conflict when the row is another writer's", () => {
+    const other = decide({
+      marker: { ...marker, save },
+      version: 8,
+      digestOf: () => 'another digest',
+    });
+    expect(other.decision.kind).toBe('conflict');
+  });
+
+  it('survives storage', () => {
+    const stored = JSON.parse(JSON.stringify({ ...marker, save }));
+    expect(parsePendingWrite(stored)).toEqual({ ...marker, save });
   });
 });
