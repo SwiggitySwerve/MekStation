@@ -10,7 +10,6 @@ import type { ISoloCombatProfile } from '@/lib/battle-session/soloRoster';
 import type { CampaignAction } from '@/lib/campaign/battle/campaignAction';
 import type { IGameSession, IHexCoordinate } from '@/types/gameplay';
 
-import { revealedWeaponNames } from '@/lib/battle-session/battleWeaponNames';
 import { soloPlayerEvents } from '@/lib/battle-session/sealedChoices';
 import { weaponOptions } from '@/lib/battle-session/soloBattleWeaponForecast';
 import { projectSoloRoster } from '@/lib/battle-session/soloRoster';
@@ -47,7 +46,6 @@ import {
   previewMoveOrder,
   publicEvents,
   reachableDestinations,
-  formatSoloHistoryEvent,
   soloBattleGrid,
   unitNames,
 } from './soloBattleBoard.model';
@@ -227,10 +225,6 @@ function LegacySoloBoard({
   const visibleEvents = useMemo(
     () => publicEvents(session, playerIds),
     [session, playerIds],
-  );
-  const historyWeapons = useMemo(
-    () => ({ ...revealedWeaponNames(visibleEvents), ...weaponNames }),
-    [visibleEvents, weaponNames],
   );
 
   const destinations = useMemo(
@@ -492,8 +486,6 @@ function LegacySoloBoard({
                   key={session.id}
                   events={visibleEvents}
                   actorLookup={names}
-                  weaponLookup={historyWeapons}
-                  formatRow={formatSoloHistoryEvent}
                   floating
                   collapsed
                 />

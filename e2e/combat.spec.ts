@@ -525,9 +525,9 @@ test.describe('Event Log Display @combat', () => {
   });
 
   test('displays event rows when expanded', async ({ page }) => {
-    // The log is windowed: rows outside the view are not mounted, so the
-    // full row count is each list item's aria-setsize, which must equal the
-    // header count (the play page passes no filter).
+    // The log is windowed: rows outside the view are not mounted, so the full
+    // row count is each list item's aria-setsize. One row can cover several
+    // recorded events, never fewer than one.
     await openEventLog(page);
     await expect(page.getByTestId('event-log-content')).toBeVisible();
     const countText = await page.getByTestId('event-log-count').textContent();
@@ -536,11 +536,13 @@ test.describe('Event Log Display @combat', () => {
     const items = page
       .getByRole('list', { name: 'Event Log' })
       .getByRole('listitem');
-    await expect(items.first()).toHaveAttribute('aria-setsize', String(total));
+    const rows = Number(await items.first().getAttribute('aria-setsize'));
+    expect(rows).toBeGreaterThan(0);
+    expect(rows).toBeLessThanOrEqual(total);
     await expect(items.first()).toHaveAttribute('aria-posinset', '1');
     const mounted = await page.locator('[data-testid="event-row"]').count();
     expect(mounted).toBeGreaterThan(0);
-    expect(mounted).toBeLessThanOrEqual(total);
+    expect(mounted).toBeLessThanOrEqual(rows);
   });
 });
 

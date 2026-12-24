@@ -449,11 +449,10 @@ describe('add-victory-flow-ui — smoke test', () => {
 
       render(<EventLogDisplay events={[damageEvent]} />);
       const row = screen.getByTestId('event-row');
-      const text = within(row).getByTestId('event-text');
       // Canonical formatter output: glyph + canonical wording.
-      expect(text.textContent).toContain('✓');
-      expect(text.textContent).toContain('5 damage');
-      expect(text.textContent).toContain('Center Torso');
+      expect(row.title).toContain('✓');
+      expect(row.title).toContain('5 damage');
+      expect(row.title).toContain('Center Torso');
     });
   });
 });

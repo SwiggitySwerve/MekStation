@@ -1,0 +1,91 @@
+import { mountKey } from '@/components/gameplay/turnSequence/shotSummary';
+import {
+  GameEventType,
+  GamePhase,
+  GameSide,
+  type IGameEvent,
+} from '@/types/gameplay';
+
+import { replayLog } from '../replayLogRows';
+
+const T = GameEventType;
+const event = (id: number, type: GameEventType, payload: unknown) =>
+  ({
+    id: `e${id}`,
+    gameId: 'g',
+    sequence: id,
+    timestamp: '',
+    turn: Math.ceil(id / 60),
+    phase: GamePhase.WeaponAttack,
+    type,
+    payload,
+  }) as IGameEvent;
+const opening = event(0, T.GameCreated, {
+  units: [
+    { id: 'p1', name: 'Atlas AS7-D', side: GameSide.Player },
+    { id: 'o1', name: 'Locust LCT-1V', side: GameSide.Opponent },
+  ],
+});
+const declared = {
+  attackerId: 'p1',
+  targetId: 'o1',
+  weapons: ['m'],
+  toHitNumber: 7,
+  modifiers: [],
+  weaponAttacks: [{ weaponId: 'm', weaponName: 'LRM 10' }],
+};
+const shot = {
+  attackerId: 'p1',
+  targetId: 'o1',
+  weaponId: 'm',
+  roll: 9,
+  toHitNumber: 7,
+  hit: true,
+};
+const hit = (damage: number, location: string) => ({
+  unitId: 'o1',
+  damage,
+  location,
+  armorRemaining: 5,
+  structureRemaining: 5,
+  locationDestroyed: false,
+});
+const rows = (
+  events: readonly IGameEvent[],
+  weapons?: Record<string, string>,
+) =>
+  replayLog(events, {}, weapons)
+    .flatMap((turn) => turn.rows)
+    .slice(1)
+    .map(({ text, result }) => [text, result].filter(Boolean).join(': '));
+
+it('puts a cluster volley and all its damage on one row', () => {
+  const groups = [hit(5, 'left_arm'), hit(4, 'right_torso')];
+  const events = [
+    opening,
+    event(1, T.AttackDeclared, declared),
+    event(2, T.AttackResolved, { ...shot, damage: 9, hitGroups: groups }),
+    ...groups.map((payload, i) => event(3 + i, T.DamageApplied, payload)),
+  ];
+  expect(rows(events)).toEqual(['LRM 10: 5 LA, 4 RT']);
+  // A second equal hit was not part of the volley.
+  events.push(event(5, T.DamageApplied, groups[0]));
+  expect(rows(events)).toEqual(['LRM 10: 5 LA, 4 RT', 'Damaged: 5 LA']);
+});
+
+it('shows a declared volley until its results arrive', () => {
+  const events = [opening, event(1, T.AttackDeclared, declared)];
+  expect(rows(events)).toEqual([
+    expect.stringMatching(/^Aimed 1 weapon at Locust/),
+  ]);
+  events.push(event(2, T.AttackResolved, { ...shot, hit: false }));
+  expect(rows(events)).toEqual(['LRM 10: Miss']);
+});
+
+it('names a weapon revealed after its shot only when told to', () => {
+  const events = [opening, event(1, T.AttackResolved, { ...shot, hit: false })];
+  expect(rows(events)).toEqual(['Unidentified shot: Miss']);
+  expect(rows(events, { [mountKey('p1', 'm')]: 'LRM 10' })).toEqual([
+    'LRM 10: Miss',
+  ]);
+});

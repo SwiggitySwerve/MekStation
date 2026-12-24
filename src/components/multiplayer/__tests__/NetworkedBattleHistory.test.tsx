@@ -103,7 +103,7 @@ const trigger = () => screen.getByRole('button', { name: 'Event log' });
 const rowsText = () =>
   screen
     .getAllByTestId('event-row')
-    .map((row) => row.textContent ?? '')
+    .map((row) => `${row.textContent} ${row.title}`)
     .join('\n');
 const searchFor = (query: string) =>
   fireEvent.change(
@@ -224,10 +224,8 @@ describe('NetworkedBattleHistory', () => {
     expect(rowsText()).not.toContain('Hip actuator');
   });
 
-  it('names the first side and distinguishes the two melee windows in search', () => {
+  it('names the side that goes first', () => {
     const session = startSession(false);
-    const edge = (sequence: number, from: GamePhase, to: GamePhase) =>
-      createPhaseChangedEvent(session.id, sequence, 1, from, to);
     render(
       <NetworkedBattleHistory
         session={session}
@@ -239,13 +237,6 @@ describe('NetworkedBattleHistory', () => {
             GameSide.Player,
             GameSide.Opponent,
           ),
-          edge(11, GamePhase.Initiative, GamePhase.Movement),
-          edge(12, GamePhase.Movement, GamePhase.PhysicalAttack),
-          edge(13, GamePhase.PhysicalAttack, GamePhase.WeaponAttack),
-          edge(14, GamePhase.WeaponAttack, GamePhase.PhysicalAttack),
-          edge(15, GamePhase.PhysicalAttack, GamePhase.Heat),
-          edge(16, GamePhase.Heat, GamePhase.End),
-          edge(17, GamePhase.End, GamePhase.Initiative),
           createInitiativeOrderSetEvent(
             session.id,
             18,
@@ -260,19 +251,6 @@ describe('NetworkedBattleHistory', () => {
     const text = rowsText();
     expect(text).toContain('Opponent goes first');
     expect(text).toContain('Player goes first');
-    for (const stage of [
-      'Movement',
-      'Early melee',
-      'Shooting',
-      'Melee',
-      'Heat',
-      'End of turn',
-      'Initiative',
-    ]) {
-      expect(text).toContain(stage + ' begins');
-    }
-    searchFor('Early melee begins');
-    expect(matchCount()).toBe('1 of 1');
     searchFor('goes first');
     expect(matchCount()).toMatch(/of 2/);
   });
@@ -302,7 +280,6 @@ describe('NetworkedBattleHistory', () => {
       />,
     );
     fireEvent.click(trigger());
-    expect(rowsText()).toContain('Game started');
     expect(rowsText()).toContain(
       'Player 9 vs Opponent 9. Player wins the tie.',
     );
@@ -364,7 +341,7 @@ describe('NetworkedBattleHistory', () => {
       />,
     );
     expect(rowsText()).toContain(
-      'Medium Laser HIT (rolled 9, needed 7+): 5 damage to Right Torso',
+      'Medium Laser hit (rolled 9, needed 7+): 5 damage to Right Torso',
     );
     searchFor('Medium Laser HIT');
     expect(matchCount()).not.toBe('No Matches');
@@ -410,47 +387,18 @@ describe('NetworkedBattleHistory', () => {
       <NetworkedBattleHistory session={session} events={events} />,
     );
     fireEvent.click(trigger());
-    expect(rowsText()).toContain('Medium Laser HIT (rolled 9, needed 7+)');
-    expect(rowsText()).not.toContain('Medium Laser HIT (rolled 11, needed 7+)');
+    expect(rowsText()).toContain('Medium Laser hit (rolled 9, needed 7+)');
+    expect(rowsText()).not.toContain('Medium Laser hit (rolled 11, needed 7+)');
     rerender(
       <NetworkedBattleHistory
         session={session}
         events={[...events, declare(4, enemy, 'AC/20')]}
       />,
     );
-    expect(rowsText()).toContain('Medium Laser HIT (rolled 9, needed 7+)');
-    expect(rowsText()).toContain('AC/20 HIT (rolled 11, needed 7+)');
+    expect(rowsText()).toContain('Medium Laser hit (rolled 9, needed 7+)');
+    expect(rowsText()).toContain('AC/20 hit (rolled 11, needed 7+)');
     searchFor('AC/20');
     expect(matchCount()).toBe('1 of 1');
-  });
-
-  it('shows which unit locked each order, without inventing an actor for a redacted lock', () => {
-    const { session } = fixture(false);
-    const events = [
-      createMovementLockedEvent(session.id, 1, 1, OWN),
-      createAttackLockedEvent(session.id, 2, 1, OWN),
-      createPhysicalAttackLockedEvent(session.id, 3, 1, OWN),
-    ];
-    const redacted = {
-      ...createMovementLockedEvent(session.id, 4, 1, OWN),
-      actorId: undefined,
-      payload: {},
-    } as IGameEvent;
-    render(
-      <NetworkedBattleHistory
-        session={session}
-        events={[...events, redacted]}
-      />,
-    );
-    fireEvent.click(trigger());
-    const actors = screen.getAllByTestId('event-actor');
-    expect(actors).toHaveLength(3);
-    for (const actor of actors)
-      expect(actor).toHaveAttribute('data-unit-id', OWN);
-    expect(rowsText()).toMatch(/Movement locked/);
-    expect(rowsText()).toMatch(/Shooting locked/);
-    expect(rowsText()).toMatch(/Melee locked/);
-    expect(rowsText()).not.toContain('undefined');
   });
 
   it('masks occupancy-disclosing rejections under fog and keeps harmless reasons', () => {

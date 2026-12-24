@@ -1,5 +1,6 @@
 import React from 'react';
 
+import { AppIcon } from '@/components/ui/AppIcon';
 import { SvgIcon, type IconSize } from '@/components/ui/SvgIcon';
 
 interface ControlIconProps {
@@ -83,12 +84,7 @@ export function MovementIcon(): React.ReactElement {
 export function CoverIcon({
   size,
 }: { readonly size?: IconSize } = {}): React.ReactElement {
-  return (
-    <ControlIcon size={size}>
-      <path d="M2 12 7 3h10l5 9" opacity=".45" />
-      <path d="M2 12 7 21h10l5-9" style={{ strokeWidth: 3 }} />
-    </ControlIcon>
-  );
+  return <AppIcon name="cover" size={size} />;
 }
 
 export function TerrainIcon({

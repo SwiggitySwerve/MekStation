@@ -13,26 +13,19 @@ import React, {
   useRef,
 } from 'react';
 
-import type {
-  IEventLogFilter,
-  IGameCreatedPayload,
-  IGameEvent,
-} from '@/types/gameplay';
+import type { IReplayLogRow } from '@/components/audit/replay/replayLogRows';
+import type { IGameEvent } from '@/types/gameplay';
 
+import { replayLog, turnLabel } from '@/components/audit/replay/replayLogRows';
 import { AppIcon } from '@/components/ui/AppIcon';
-import { GameEventType } from '@/types/gameplay';
+import { LogHeading } from '@/components/ui/Log';
 import { SR_ONLY_CLASSES } from '@/utils/accessibility';
 
-import {
-  annotateGroupedEvents,
-  filterEvents,
-  formatEvent,
-  type IFormattedEventWithGrouping,
-} from './EventLogDisplay.helpers';
 import { EventRow } from './EventLogDisplayRow';
 import { EventLogDrawer } from './EventLogDrawer';
 import drawerStyles from './EventLogDrawer.module.css';
 import { EventLogSearchBar } from './EventLogSearchBar';
+import { revealedWeaponNames } from './turnSequence/shotSummary';
 import { useEventLogPaging } from './useEventLogPaging';
 import { useEventLogSearch } from './useEventLogSearch';
 import { useEventLogWindow } from './useEventLogWindow';
@@ -40,33 +33,14 @@ import { useEventLogWindow } from './useEventLogWindow';
 export interface EventLogDisplayProps {
   /** All game events */
   events: readonly IGameEvent[];
-  /** Use the same player-facing narration for both the rows and search. */
-  formatRow?: typeof formatEvent;
-  /** Current filter settings */
-  filter?: IEventLogFilter;
-  /** Callback when filter changes */
-  onFilterChange?: (filter: IEventLogFilter) => void;
   /** Is log collapsed? */
   collapsed?: boolean;
   /** Callback when collapse state changes */
   onCollapsedChange?: (collapsed: boolean) => void;
   /** Maximum height in pixels (for scrolling) */
   maxHeight?: number;
-  /**
-   * Per `add-interactive-combat-core-ui` § 11.3: map of unit id →
-   * short designation (e.g., "ATL-7K") so each event row can render
-   * the acting unit's designation inline instead of an opaque id.
-   * Optional — when omitted rows fall back to the raw unit id, and
-   * events without a unit id render only phase + summary.
-   */
+  /** Names for units that are not in the battle's opening. */
   actorLookup?: Record<string, string>;
-  /**
-   * Per `add-attack-phase-ui` task 8.1: map of weapon id → display
-   * name so AttackResolved rows can read "Medium Laser HIT ..." rather
-   * than rely on the raw `weaponId`. Missing entries fall back to the
-   * raw id so the row never blanks.
-   */
-  weaponLookup?: Record<string, string>;
   /**
    * Called when the player clicks an event row to focus the map on the
    * relevant unit or hex.
@@ -91,9 +65,7 @@ export interface EventLogDisplayProps {
 const LIST_FOCUS_RING_ON_VIEWPORT =
   '[&:has(>[role=list]:focus)]:ring-2 [&:has(>[role=list]:focus)]:ring-accent [&:has(>[role=list]:focus)]:ring-inset';
 
-// One shared empty filter: a fresh `{}` default per render would re-filter
-// and re-format every event on every parent render (perf P2).
-const NO_FILTER: IEventLogFilter = {};
+const NO_ROWS: readonly IReplayLogRow[] = [];
 
 /**
  * Event log display with filtering and collapse. Memoized so a parent
@@ -101,14 +73,10 @@ const NO_FILTER: IEventLogFilter = {};
  */
 export const EventLogDisplay = React.memo(function EventLogDisplay({
   events,
-  filter = NO_FILTER,
-  formatRow = formatEvent,
-  onFilterChange: _onFilterChange,
   collapsed = false,
   onCollapsedChange,
   maxHeight = 200,
   actorLookup,
-  weaponLookup,
   onRowFocus,
   locatedUnitIds,
   floating = false,
@@ -144,31 +112,19 @@ export const EventLogDisplay = React.memo(function EventLogDisplay({
     [onRowFocus, floating, closeDrawer],
   );
 
-  // Filter and format events. We annotate BEFORE reversing so the
-  // grouping walk sees events oldest-first, then reverse for display.
-  const formattedEvents = useMemo<
-    readonly IFormattedEventWithGrouping[]
-  >(() => {
-    const filtered = filterEvents(events, filter);
-    const formatted = filtered.map((e) =>
-      formatRow(e, weaponLookup, actorLookup),
-    );
-    const grouped = annotateGroupedEvents(filtered, formatted);
-    return [...grouped].reverse();
-  }, [events, filter, formatRow, weaponLookup, actorLookup]);
-
-  // Reinforcements have no side here; their names stay in the text colour.
-  const sides = useMemo(() => {
-    const opening = events.find((e) => e.type === GameEventType.GameCreated)
-      ?.payload as IGameCreatedPayload | undefined;
-    return new Map(opening?.units?.map((unit) => [unit.id, unit.side]));
-  }, [events]);
-
-  const ids = useMemo(
-    () => formattedEvents.map((event) => event.id),
-    [formattedEvents],
+  // The replay's rows, newest first. A closed log builds none.
+  const rows = useMemo(
+    () =>
+      isCollapsed
+        ? NO_ROWS
+        : replayLog(events, actorLookup, revealedWeaponNames(events))
+            .flatMap((turn) => turn.rows)
+            .reverse(),
+    [events, actorLookup, isCollapsed],
   );
-  const search = useEventLogSearch(formattedEvents, actorLookup);
+
+  const ids = useMemo(() => rows.map((row) => row.id), [rows]);
+  const search = useEventLogSearch(rows);
   const logWindow = useEventLogWindow(ids, maxHeight, ids[search.activeIndex]);
   const {
     announcement,
@@ -205,7 +161,9 @@ export const EventLogDisplay = React.memo(function EventLogDisplay({
   );
 
   const { range, padTop, padBottom } = logWindow;
-  const rowCount = formattedEvents.length;
+  const rowCount = rows.length;
+  // The heading over the list names the turn at the top of the view.
+  const topTurn = rows[logWindow.visible.start]?.turn;
 
   const eventCountLabel = `${events.length} ${events.length === 1 ? 'event' : 'events'}`;
 
@@ -222,7 +180,7 @@ export const EventLogDisplay = React.memo(function EventLogDisplay({
       }}
       data-testid="event-log-content"
     >
-      {formattedEvents.length === 0 ? (
+      {rowCount === 0 ? (
         <div
           className="text-text-theme-muted p-4 text-center text-sm"
           data-testid="event-log-empty"
@@ -240,42 +198,40 @@ export const EventLogDisplay = React.memo(function EventLogDisplay({
           style={{ paddingTop: padTop, paddingBottom: padBottom }}
           data-testid="event-log-list"
         >
-          {formattedEvents
-            .slice(range.start, range.end)
-            .map((event, offset) => {
-              const index = range.start + offset;
-              const isActiveMatch = index === search.activeIndex;
-              const rowClass = floating ? drawerStyles.row : '';
-              return (
-                <div
-                  key={event.id}
-                  role="listitem"
-                  aria-posinset={index + 1}
-                  aria-setsize={rowCount}
-                  aria-current={isActiveMatch ? 'true' : undefined}
-                  className={
-                    isActiveMatch
-                      ? `ring-accent bg-surface-raised ring-1 ring-inset ${rowClass}`
-                      : rowClass || undefined
+          {rows.slice(range.start, range.end).map((row, offset) => {
+            const index = range.start + offset;
+            const isActiveMatch = index === search.activeIndex;
+            return (
+              <div
+                key={row.id}
+                role="listitem"
+                aria-posinset={index + 1}
+                aria-setsize={rowCount}
+                aria-current={isActiveMatch ? 'true' : undefined}
+                className={
+                  isActiveMatch
+                    ? 'ring-accent bg-surface-raised ring-1 ring-inset'
+                    : undefined
+                }
+                data-row-id={row.id}
+                data-row-index={index}
+              >
+                {index > 0 && rows[index - 1].turn !== row.turn && (
+                  <LogHeading>{turnLabel(row.turn)}</LogHeading>
+                )}
+                <EventRow
+                  row={row}
+                  highlight={search.needle || undefined}
+                  onRowFocus={focusRow}
+                  located={
+                    !locatedUnitIds ||
+                    (row.actor?.id !== undefined &&
+                      locatedUnitIds.has(row.actor.id))
                   }
-                  data-row-id={event.id}
-                  data-row-index={index}
-                >
-                  <EventRow
-                    event={event}
-                    highlight={floating ? search.needle : undefined}
-                    actorLookup={actorLookup}
-                    side={event.unitId ? sides.get(event.unitId) : undefined}
-                    onRowFocus={focusRow}
-                    located={
-                      !locatedUnitIds ||
-                      (event.unitId !== undefined &&
-                        locatedUnitIds.has(event.unitId))
-                    }
-                  />
-                </div>
-              );
-            })}
+                />
+              </div>
+            );
+          })}
         </div>
       )}
     </div>
@@ -292,6 +248,11 @@ export const EventLogDisplay = React.memo(function EventLogDisplay({
         onStep={onSearchStep}
         large={floating}
       />
+      {topTurn !== undefined && (
+        <LogHeading data-testid="event-log-turn">
+          {turnLabel(topTurn)}
+        </LogHeading>
+      )}
       {scrollerAndRows}
     </>
   );

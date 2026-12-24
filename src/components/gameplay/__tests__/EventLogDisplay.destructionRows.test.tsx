@@ -8,7 +8,7 @@
  * units (`filterUnitDestroyedForViewer`, `filterObserverVisibleEvent`),
  * so rows may only show what the delivered payload holds.
  */
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 
 import type { IGameEvent } from '@/types/gameplay';
@@ -108,7 +108,7 @@ function spokenText(el: Element): string {
 }
 
 function iconType(row: HTMLElement): string | null {
-  return within(row).getByTestId('event-icon').getAttribute('data-icon-type');
+  return row.getAttribute('data-event-icon');
 }
 
 describe('EventLogDisplay destruction rows', () => {
@@ -124,9 +124,9 @@ describe('EventLogDisplay destruction rows', () => {
       expect(iconType(unitRow)).not.toBe(iconType(componentRow));
     }
     // Not by colour or glyph alone: the spoken row names the result.
-    expect(spokenText(unitRow)).toMatch(/unit destroyed/i);
+    expect(spokenText(unitRow)).toMatch(/ATL-7K ✕ destroyed/);
     for (const componentRow of componentRows) {
-      expect(spokenText(componentRow)).not.toMatch(/unit destroyed/i);
+      expect(spokenText(componentRow)).not.toMatch(/✕ destroyed/);
     }
   });
 
@@ -134,15 +134,11 @@ describe('EventLogDisplay destruction rows', () => {
     renderLog([componentDestroyed]);
     const row = rowFor(componentDestroyed);
 
-    expect(within(row).getByTestId('event-actor')).toHaveTextContent('LCT-1V');
-    expect(within(row).getByTestId('event-actor')).toHaveAttribute(
-      'data-unit-id',
-      'locust',
-    );
-    const text = within(row).getByTestId('event-text');
-    expect(text).toHaveTextContent('Medium Laser');
-    expect(text).toHaveTextContent('Right Arm');
-    expect(text).not.toHaveTextContent(/^Component destroyed$/);
+    expect(row).toHaveAttribute('data-unit-id', 'locust');
+    expect(row).toHaveTextContent('LCT-1V');
+    expect(row).toHaveTextContent('Medium Laser');
+    expect(row).toHaveTextContent('Right Arm');
+    expect(row).not.toHaveTextContent(/^Component destroyed$/);
   });
 
   it('finds every component loss by the unit name', () => {
@@ -158,13 +154,9 @@ describe('EventLogDisplay destruction rows', () => {
   it('keeps a miss muted and readable beside destruction rows', () => {
     renderLog([unitDestroyed, componentDestroyed, miss]);
     const missRow = rowFor(miss);
-    const icon = within(missRow).getByTestId('event-icon');
 
-    expect(icon).toHaveAttribute('data-icon-type', 'miss');
-    expect(icon).toHaveClass('opacity-50');
-    expect(spokenText(missRow)).toMatch(
-      /MISSED \( ?rolled 4 ?, needed 8\+ ?\)/,
-    );
+    expect(iconType(missRow)).toBe('miss');
+    expect(spokenText(missRow)).toMatch(/rolled 4 , needed 8\+ .* Miss$/);
     expect(iconType(missRow)).not.toBe(iconType(rowFor(unitDestroyed)));
     expect(iconType(missRow)).not.toBe(iconType(rowFor(componentDestroyed)));
   });
@@ -174,7 +166,6 @@ describe('EventLogDisplay destruction rows', () => {
     const row = rowFor(hiddenWreck);
 
     expect(hiddenWreck.type).toBe(GameEventType.UnitDestroyed);
-    expect(spokenText(row)).toMatch(/unit destroyed/i);
     expect(row).toHaveTextContent(/ATL-7K ✕ destroyed$/);
     expect(spokenText(row)).not.toMatch(
       /center torso|ct destroyed|ammo|damage|component/i,

@@ -742,10 +742,8 @@ describe('SoloBattleBoard', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Event log' }));
     const drawer = screen.getByRole('dialog', { name: 'Event Log' });
     const latest = within(drawer).getAllByTestId('event-row')[0];
-    expect(within(latest).getByTestId('event-actor')).toHaveTextContent(
-      names[playerId],
-    );
-    expect(within(latest).getByTestId('event-text')).toHaveTextContent(
+    expect(latest).toHaveAttribute('data-unit-id', playerId);
+    expect(latest.title).toContain(
       'took 5 damage to Right Torso (3 armor / 8 structure left)',
     );
     const search = within(drawer).getByLabelText('Search Event Log');
@@ -754,14 +752,9 @@ describe('SoloBattleBoard', () => {
       within(drawer).getByTestId('event-log-search-count'),
     ).toHaveTextContent('1 of 1');
     const shot = drawer.querySelector<HTMLElement>('[data-event-id="feed-3"]')!;
-    expect(within(shot).getByTestId('event-actor')).toHaveTextContent(
-      names[opponentId],
-    );
-    expect(within(shot).getByTestId('event-turn')).toHaveTextContent(
-      `T${turn}`,
-    );
-    expect(within(shot).getByTestId('event-text')).toHaveTextContent(
-      `Medium Laser hit ${names[playerId]} (rolled 7, needed 6+): 5 damage to Right Torso, front arc`,
+    expect(shot).toHaveAttribute('data-unit-id', opponentId);
+    expect(shot.title).toMatch(
+      /Medium Laser hit .* \(rolled 7, needed 6\+\): 5 damage to Right Torso, front arc$/,
     );
   });
 

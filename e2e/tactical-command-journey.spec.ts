@@ -1692,6 +1692,9 @@ test.describe('battle history drawer @game @command-screen', () => {
     expect(box.width).toBeGreaterThanOrEqual(400);
     expect(box.x + box.width).toBeCloseTo(1920, 0);
 
+    // Two turns fit a full-height screen, so scroll a shorter one.
+    await page.setViewportSize({ width: 1920, height: 560 });
+
     // Independently scrollable: only the rows move, the page and heading stay.
     const scroller = drawer.getByTestId('event-log-content');
     const list = drawer.getByTestId('event-log-list');
@@ -1726,11 +1729,10 @@ test.describe('battle history drawer @game @command-screen', () => {
     // Earlier turns stay readable: End reaches the oldest rows from turn 1.
     await list.focus();
     await page.keyboard.press('End');
-    const turnOne = drawer
-      .getByTestId('event-turn')
-      .filter({ hasText: /^T1$/ })
-      .last();
-    await expect(turnOne).toBeInViewport();
+    await expect(drawer.getByText('Forces deployed').last()).toBeInViewport();
+    await expect(
+      drawer.getByRole('heading', { name: 'Deployment', exact: true }).last(),
+    ).toBeInViewport();
     const jumpLatest = drawer.getByTestId('event-log-jump-latest');
     await expect(jumpLatest).toBeVisible();
     await page.screenshot({
@@ -1742,7 +1744,9 @@ test.describe('battle history drawer @game @command-screen', () => {
     await expect(jumpLatest).toHaveCount(0);
     const newest = drawer.locator('[data-row-index="0"]');
     await expect(newest).toBeInViewport();
-    await expect(newest.getByTestId('event-turn')).toHaveText('T3');
+    await expect(drawer.getByTestId('event-log-turn').first()).toHaveText(
+      'Turn 3',
+    );
 
     // Find every initiative roll, then step with Enter and Shift+Enter.
     const rolls = drafted.initiativeTurns.length;
@@ -1751,18 +1755,18 @@ test.describe('battle history drawer @game @command-screen', () => {
     const current = drawer.locator('[role="listitem"][aria-current="true"]');
     await search.fill('Initiative: Player');
     await expect(count).toHaveText(`1 of ${rolls}`);
-    await expect(current).toContainText('Initiative: Player');
+    await expect(current).toContainText(/Initiative .*\d+ vs /);
     await expect(current).toBeInViewport();
-    const firstTurn = await current.getByTestId('event-turn').textContent();
+    const firstRoll = await current.getAttribute('data-row-id');
     await search.press('Enter');
     await expect(count).toHaveText(`2 of ${rolls}`);
-    await expect(current).toContainText('Initiative: Player');
+    await expect(current).toContainText(/Initiative .*\d+ vs /);
     await expect(current).toBeInViewport();
-    await expect(current.getByTestId('event-turn')).not.toHaveText(firstTurn!);
+    await expect(current).not.toHaveAttribute('data-row-id', firstRoll!);
     await page.screenshot({ path: info.outputPath('history-search.png') });
     await search.press('Shift+Enter');
     await expect(count).toHaveText(`1 of ${rolls}`);
-    await expect(current.getByTestId('event-turn')).toHaveText(firstTurn!);
+    await expect(current).toHaveAttribute('data-row-id', firstRoll!);
 
     // First Escape clears the search and keeps the drawer open.
     await page.keyboard.press('Escape');

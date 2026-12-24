@@ -10,7 +10,9 @@ type Drawing =
   | '@terrain'
   | '@to-hit'
   | '@impact'
-  | '@lock';
+  | '@lock'
+  | '@indirect-fire'
+  | '@spotter';
 
 function group(group: string) {
   return (name: string, path: Drawing) => ({ group, name, path });
@@ -83,14 +85,8 @@ export const shotSymbols = {
     'Split fire',
     'M3 20v-2c0-6 5-6 9-6s7-2 7-8m-4 3 4-4 3 5M11 12q8 0 8 8m-4-3 4 4 3-5',
   ),
-  indirect_fire: weaponAndRange(
-    'Indirect fire',
-    'M2 17Q10-10 21 15m-6-2 6 3 1-7M8 21v-7h6v7',
-  ),
-  attacker_spotting: weaponAndRange(
-    'Shooter spotting',
-    'M4 7h5v8H2zM15 7h5l2 8h-7zM9 10h6M2 15a3.5 3.5 0 0 0 7 0m6 0a3.5 3.5 0 0 0 7 0',
-  ),
+  indirect_fire: weaponAndRange('Indirect fire', '@indirect-fire'),
+  attacker_spotting: weaponAndRange('Shooter spotting', '@spotter'),
 
   attacker_movement: movementAndStance(
     'Shooter movement',

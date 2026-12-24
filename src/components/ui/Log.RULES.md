@@ -1,0 +1,11 @@
+# Logs
+
+Every log in the app is built from `LogRow` and `LogHeading` in [`Log.tsx`](Log.tsx): battle, replay, campaign, audit, money, repairs. One row is one action, with its outcome at the right edge.
+
+**Use an icon instead of an English word wherever an icon says the same thing** (owner decision, 23 December 2026).
+
+- Do not write a standard word such as walked, ran, jumped, heat, missed, hit cover, passed, failed, destroyed, rolled, needed, indirect fire or spotted by. Show its icon. Names, numbers, places and short units (`LRM 15`, `9 CT`, `3 MP`) stay text.
+- Before adding a sentence to a log, look for an icon in the [icon rules](AppIcon.RULES.md) and in the shot symbols. If a term comes back often and has none, add one named drawing there. One term has one icon everywhere: map, orders, results and logs.
+- Keep a word only when no icon is clear without it, for example a rare event or a reason. Then use as few words as possible.
+- Draw the icon with `LogSign`. It keeps the word for screen readers and for search, and the row's tooltip gives the full sentence.
+- The words the battle log replaces are listed once, in [`BattleLogWords.tsx`](../gameplay/BattleLogWords.tsx). Dice and target numbers are in [`RollText.tsx`](../gameplay/RollText.tsx).

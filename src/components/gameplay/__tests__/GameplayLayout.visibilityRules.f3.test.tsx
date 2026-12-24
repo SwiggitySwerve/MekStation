@@ -712,7 +712,7 @@ describe('Phase 2 F3 live UI visibility rules parity (items 3 & 4)', () => {
       fireEvent.click(screen.getByTestId('event-log-toggle'));
       const twRows = screen
         .getAllByTestId('event-row')
-        .map((row) => row.textContent ?? '')
+        .map((row) => `${row.textContent} ${row.title}`)
         .join('\n');
       expect(twRows).toMatch(/Heat \+6 from firing \(total: 14\)/);
       twView.unmount();
@@ -737,7 +737,7 @@ describe('Phase 2 F3 live UI visibility rules parity (items 3 & 4)', () => {
       fireEvent.click(screen.getByTestId('event-log-toggle'));
       const tacOpsRows = screen
         .getAllByTestId('event-row')
-        .map((row) => row.textContent ?? '')
+        .map((row) => `${row.textContent} ${row.title}`)
         .join('\n');
       expect(tacOpsRows).not.toMatch(/Heat \+6/);
       tacOpsView.unmount();
@@ -842,7 +842,7 @@ describe('Phase 2 F3 live UI visibility rules parity (items 3 & 4)', () => {
       fireEvent.click(screen.getByTestId('event-log-toggle'));
       const dsRows = screen
         .getAllByTestId('event-row')
-        .map((row) => row.textContent ?? '')
+        .map((row) => `${row.textContent} ${row.title}`)
         .join('\n');
       expect(dsRows).toMatch(/Heat \+3 from firing \(total: 3\)/);
       expect(dsRows).not.toMatch(/Heat \+8/);

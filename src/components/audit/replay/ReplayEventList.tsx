@@ -2,19 +2,18 @@ import { memo, useEffect, useId, useMemo, useRef } from 'react';
 
 import type { IFormattedEvent, IGameEvent } from '@/types/gameplay';
 
+import {
+  BattleLogRow,
+  EVENT_ICON_NAMES,
+} from '@/components/gameplay/BattleLogRow';
 import { getIconColor } from '@/components/gameplay/EventLogDisplay.helpers';
-import { EVENT_ICON_NAMES } from '@/components/gameplay/EventLogDisplayRow';
 import { RollText } from '@/components/gameplay/RollText';
-import { tabletopSideColor } from '@/components/gameplay/tabletop/TabletopLabels.headingTag';
 import { AppIcon } from '@/components/ui/AppIcon';
+import { LogHeading } from '@/components/ui/Log';
 
 import type { IReplayEventLine } from './replayEventLines';
 
-import {
-  replayLog,
-  type IReplayLogRow,
-  type IReplayLogUnit,
-} from './replayLogRows';
+import { replayLog, type IReplayLogRow } from './replayLogRows';
 
 interface IReplayEventListProps {
   readonly events: readonly IGameEvent[];
@@ -36,12 +35,9 @@ export function ReplayEventList({
         const heading = `${id}-${rows[0].first}`;
         return (
           <div key={heading} role="group" aria-labelledby={heading}>
-            <h3
-              id={heading}
-              className="bg-surface-deep text-text-theme-secondary sticky top-11 z-10 px-2 py-1 text-xs font-semibold"
-            >
+            <LogHeading id={heading} className="sticky top-11 z-10">
               {label}
-            </h3>
+            </LogHeading>
             {rows.map((row) => (
               <ReplayLogRow
                 key={row.first}
@@ -68,56 +64,20 @@ const ReplayLogRow = memo(function ReplayLogRow({
   readonly isCurrent: boolean;
   readonly onSelect: (index: number) => void;
 }): React.ReactElement {
-  const button = useRef<HTMLButtonElement>(null);
+  const button = useRef<HTMLElement>(null);
   useEffect(() => {
     if (isCurrent) button.current?.scrollIntoView({ block: 'nearest' });
   }, [isCurrent]);
   return (
-    <button
-      ref={button}
-      type="button"
-      aria-current={isCurrent || undefined}
-      title={row.sentence}
-      onClick={() => onSelect(row.index)}
-      className={`flex min-h-9 w-full scroll-mt-20 scroll-mb-4 items-center gap-1.5 rounded border-l-2 px-1.5! py-0.5! text-left text-[13px]! leading-4! font-normal! lg:min-h-6 ${
-        isCurrent
-          ? 'border-accent bg-surface-raised'
-          : 'hover:bg-surface-base border-transparent'
-      } ${row.muted ? 'text-text-theme-secondary' : 'text-text-theme-primary'}`}
-    >
-      <ReplayEventIcon icon={row.icon} />{' '}
-      <span className="min-w-0 flex-1 break-words">
-        {row.actor && <LogUnit unit={row.actor} />} <RollText text={row.text} />
-        {row.target && (
-          <>
-            {' '}
-            <span aria-hidden="true">→</span>
-            <span className="sr-only">at</span> <LogUnit unit={row.target} />
-          </>
-        )}
-      </span>{' '}
-      {row.result && (
-        <span className="shrink-0 tabular-nums">{row.result}</span>
-      )}
-    </button>
+    <BattleLogRow
+      row={row}
+      rowRef={button}
+      current={isCurrent}
+      onSelect={() => onSelect(row.index)}
+      className="scroll-mt-20 scroll-mb-4"
+    />
   );
 });
-
-/** The name and side colour the unit carries on the map. */
-function LogUnit({
-  unit,
-}: {
-  readonly unit: IReplayLogUnit;
-}): React.ReactElement {
-  return (
-    <span
-      className="font-semibold"
-      style={unit.side && { color: tabletopSideColor(unit.side) }}
-    >
-      {unit.name}
-    </span>
-  );
-}
 
 export function ReplayEventIcon({
   icon,
