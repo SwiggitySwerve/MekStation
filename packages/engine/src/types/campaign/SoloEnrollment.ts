@@ -9,7 +9,7 @@ import { z } from 'zod';
 
 import { CampaignPreset } from '@/types/campaign/CampaignPreset';
 import { campaignStartProblem } from '@/types/campaign/campaignStart';
-import { CampaignType } from '@/types/campaign/CampaignType';
+import { CampaignType, servesFaction } from '@/types/campaign/CampaignType';
 import { soloRequestIdSchema } from '@/types/campaign/SoloCampaign';
 import { houseRulesDraftSchema } from '@/types/gameplay/HouseRules';
 
@@ -49,6 +49,8 @@ const soloEnrollmentFields = z.strictObject({
   /** `YYYY-MM-DD`; 1 January 3025 when absent. */
   startDate: z.string().optional(),
   campaignType: z.enum(CampaignType),
+  /** The House or Clan a House or Clan force serves, when one was chosen. */
+  homeFaction: label(120).optional(),
   selectedPreset: z.enum(CampaignPreset),
   selectedUnits: z.array(soloEnrollmentUnitSchema).min(1).max(64),
   selectedPilots: z.array(soloEnrollmentPilotSchema).min(1).max(128),
@@ -57,7 +59,13 @@ const soloEnrollmentFields = z.strictObject({
 });
 
 export const soloEnrollmentSchema = soloEnrollmentFields.superRefine(
-  ({ startDate, campaignType }, context) => {
+  ({ startDate, campaignType, homeFaction }, context) => {
+    if (homeFaction !== undefined && !servesFaction(campaignType))
+      context.addIssue({
+        code: 'custom',
+        path: ['homeFaction'],
+        message: 'Only a House or Clan force serves a faction',
+      });
     const problem =
       startDate === undefined
         ? null

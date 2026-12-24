@@ -571,6 +571,14 @@ describe('buildSoloEnrollment', () => {
     expectNothingCommitted();
   });
 
+  it('keeps the House the force serves, which only a House or Clan force has', () => {
+    const input = { ...company(saveCustomDesign()), homeFaction: 'Davion' };
+    expect(() =>
+      enroll({ ...input, campaignType: CampaignType.MERCENARY }),
+    ).toThrow();
+    expect(enroll(input).envelope.body.factionId).toBe('Davion');
+  });
+
   it('refuses a malformed campaign id', () => {
     expect(() =>
       enroll(company(saveCustomDesign()), 'snapshot', ' spaced id'),

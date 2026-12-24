@@ -54,6 +54,10 @@ export const CAMPAIGN_TYPE_DESCRIPTIONS: Record<CampaignType, string> = {
  * @param value - The value to check
  * @returns true if the value is a valid CampaignType
  */
+/** Whether forces of this type serve a House or Clan the campaign can name. */
+export const servesFaction = (type: CampaignType): boolean =>
+  type === CampaignType.HOUSE_COMMAND || type === CampaignType.CLAN;
+
 export function isCampaignType(value: unknown): value is CampaignType {
   return (
     typeof value === 'string' &&

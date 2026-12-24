@@ -1878,6 +1878,7 @@
   "packages/play/src/lib/campaign/__tests__/dayWarnings.test.ts",
   "packages/play/src/lib/campaign/__tests__/factionUnitTables.later.test.ts",
   "packages/play/src/lib/campaign/__tests__/healingProcessing.advanced.test.ts",
+  "packages/play/src/lib/campaign/__tests__/homeFaction.test.ts",
   "packages/play/src/lib/campaign/__tests__/legacyRosterResolver.test.ts",
   "packages/play/src/lib/campaign/__tests__/loanRepaymentDailyCost.test.ts",
   "packages/play/src/lib/campaign/__tests__/migrateSessionKeyedCombatStates.test.ts",

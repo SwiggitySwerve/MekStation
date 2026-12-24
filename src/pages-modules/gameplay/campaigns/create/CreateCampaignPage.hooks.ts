@@ -4,10 +4,15 @@ import type { RosterUnitSource } from '@/types/campaign/RosterUnitSource';
 
 import { wizardPilotName } from '@/lib/campaign/wizard/wizardEnrollment';
 import { pinSourceVersion } from '@/lib/game-plugin/mapRosterInstanceProvenance';
-import { campaignStartProblem } from '@/types/campaign/campaignStart';
+import {
+  campaignStartProblem,
+  DEFAULT_CAMPAIGN_START,
+} from '@/types/campaign/campaignStart';
 import { CampaignType } from '@/types/campaign/CampaignType';
 
 import type {
+  BasicInfoStepProps,
+  CampaignTypeStepProps,
   PilotAssignments,
   SelectedPilot,
   SelectedUnit,
@@ -183,5 +188,37 @@ export function useCampaignRosterDraft(): UseCampaignRosterDraftResult {
     handleAddPilot,
     handleRemovePilot,
     handleAssignPilot,
+  };
+}
+
+type CampaignKind = Pick<
+  BasicInfoStepProps,
+  'startDate' | 'onStartDateChange'
+> &
+  CampaignTypeStepProps;
+
+/** The type of force, the day it starts and the House or Clan it serves. */
+export function useCampaignKind(): CampaignKind {
+  const [startDate, setStartDate] = useState(DEFAULT_CAMPAIGN_START);
+  const [campaignType, setCampaignType] = useState<CampaignType>(
+    CampaignType.MERCENARY,
+  );
+  const [homeFaction, setHomeFaction] = useState('');
+  // Another type or date has other factions.
+  const onSelectType = useCallback((type: CampaignType) => {
+    setCampaignType(type);
+    setHomeFaction('');
+  }, []);
+  const onStartDateChange = useCallback((day: string) => {
+    setStartDate(day);
+    setHomeFaction('');
+  }, []);
+  return {
+    startDate,
+    campaignType,
+    homeFaction,
+    onHomeFactionChange: setHomeFaction,
+    onSelectType,
+    onStartDateChange,
   };
 }

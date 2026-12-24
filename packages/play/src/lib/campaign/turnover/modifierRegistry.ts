@@ -12,6 +12,7 @@ import {
   getAgeModifier,
   getBaseTargetModifier,
   getClanOriginModifier,
+  getEnemyOriginModifier,
   getFactionLoyaltyModifier,
   getFatigueModifier,
   getFounderModifier,
@@ -154,6 +155,12 @@ export const TURNOVER_MODIFIER_REGISTRY: readonly TurnoverModifierDefinition[] =
       displayName: 'Clan Origin',
       evaluate: (entry, _pilot, campaign) =>
         getClanOriginModifier(entry, campaign),
+    },
+    {
+      id: 'factionEnemy',
+      displayName: 'At War With Their Faction',
+      evaluate: (entry, _pilot, campaign) =>
+        getEnemyOriginModifier(entry, campaign),
     },
     {
       id: 'age',

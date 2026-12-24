@@ -32,6 +32,11 @@ export interface BasicInfoStepProps {
 export interface CampaignTypeStepProps {
   campaignType: CampaignType;
   onSelectType: (type: CampaignType) => void;
+  /** `YYYY-MM-DD`. */
+  startDate: string;
+  /** The House or Clan the force serves; empty when none is chosen. */
+  homeFaction: string;
+  onHomeFactionChange: (faction: string) => void;
 }
 
 export interface PresetStepProps {
@@ -63,6 +68,7 @@ export interface ReviewStepProps {
   name: string;
   description: string;
   campaignType: CampaignType;
+  homeFaction: string;
   selectedPreset: CampaignPreset;
   selectedPresetName?: string;
   selectedPresetDescription?: string;

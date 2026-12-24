@@ -7,7 +7,6 @@ import { useToast } from '@/components/shared/Toast';
 import { Button, Notice, PageLayout, StepIndicator } from '@/components/ui';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 import { CampaignPreset, ALL_PRESETS } from '@/types/campaign/CampaignPreset';
-import { DEFAULT_CAMPAIGN_START } from '@/types/campaign/campaignStart';
 import { CampaignType } from '@/types/campaign/CampaignType';
 
 import type {
@@ -17,6 +16,7 @@ import type {
 } from './CreateCampaignPage.types';
 
 import {
+  useCampaignKind,
   useCampaignRosterDraft,
   useCampaignWizardNavigation,
 } from './CreateCampaignPage.hooks';
@@ -46,6 +46,7 @@ const WIZARD_STEPS = ['Basic Info', 'Type', 'Preset', 'Roster', 'Review'];
 
 interface StepContentInput {
   campaignType: CampaignType;
+  homeFaction: string;
   currentStep: number;
   description: string;
   name: string;
@@ -70,6 +71,7 @@ interface StepContentInput {
   onRemoveUnit: (unitId: string) => void;
   onSelectPreset: (preset: CampaignPreset) => void;
   onSelectType: (type: CampaignType) => void;
+  onHomeFactionChange: (faction: string) => void;
   startDate: string;
   onStartDateChange: (day: string) => void;
 }
@@ -85,6 +87,7 @@ interface CampaignWizardActionsProps {
 
 function renderStepContent({
   campaignType,
+  homeFaction,
   currentStep,
   description,
   name,
@@ -103,6 +106,7 @@ function renderStepContent({
   onRemoveUnit,
   onSelectPreset,
   onSelectType,
+  onHomeFactionChange,
   startDate,
   onStartDateChange,
 }: StepContentInput): React.ReactNode {
@@ -123,6 +127,9 @@ function renderStepContent({
         <CampaignTypeStep
           campaignType={campaignType}
           onSelectType={onSelectType}
+          startDate={startDate}
+          homeFaction={homeFaction}
+          onHomeFactionChange={onHomeFactionChange}
         />
       );
     case 2:
@@ -153,6 +160,7 @@ function renderStepContent({
           name={name}
           description={description}
           campaignType={campaignType}
+          homeFaction={homeFaction}
           selectedPreset={selectedPreset}
           selectedPresetName={selectedPresetDef?.name}
           selectedPresetDescription={selectedPresetDef?.description}
@@ -219,10 +227,8 @@ export default function CreateCampaignPage(): React.ReactElement {
 
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
-  const [startDate, setStartDate] = useState(DEFAULT_CAMPAIGN_START);
-  const [campaignType, setCampaignType] = useState<CampaignType>(
-    CampaignType.MERCENARY,
-  );
+  const kind = useCampaignKind();
+  const { startDate, campaignType, homeFaction } = kind;
   const [selectedPreset, setSelectedPreset] = useState<CampaignPreset>(
     CampaignPreset.STANDARD,
   );
@@ -262,6 +268,7 @@ export default function CreateCampaignPage(): React.ReactElement {
             description,
             startDate,
             campaignType,
+            homeFaction,
             selectedPreset,
             selectedUnits,
             selectedPilots,
@@ -276,6 +283,7 @@ export default function CreateCampaignPage(): React.ReactElement {
       description,
       startDate,
       campaignType,
+      homeFaction,
       selectedPreset,
       selectedUnits,
       selectedPilots,
@@ -287,6 +295,7 @@ export default function CreateCampaignPage(): React.ReactElement {
     () =>
       submitCampaignCreation({
         campaignType,
+        homeFaction,
         description,
         name,
         pilotAssignments,
@@ -302,6 +311,7 @@ export default function CreateCampaignPage(): React.ReactElement {
       }),
     [
       campaignType,
+      homeFaction,
       description,
       name,
       pilotAssignments,
@@ -347,7 +357,7 @@ export default function CreateCampaignPage(): React.ReactElement {
   }, [router]);
 
   const stepContent = renderStepContent({
-    campaignType,
+    ...kind,
     currentStep,
     description,
     name,
@@ -365,9 +375,6 @@ export default function CreateCampaignPage(): React.ReactElement {
     onRemovePilot: handleRemovePilot,
     onRemoveUnit: handleRemoveUnit,
     onSelectPreset: setSelectedPreset,
-    onSelectType: setCampaignType,
-    startDate,
-    onStartDateChange: setStartDate,
   });
 
   return (

@@ -21,6 +21,7 @@ import { GameSide } from '@/types/gameplay';
 import { itemAt } from '@/utils/indexed';
 
 import { isClanFaction } from '../../starmap/factionNames';
+import { homeFaction } from '../homeFaction';
 import { createDailyRandom, type RandomFn } from '../utils/campaignRng';
 import { captureContract, isFound, leftOnField } from './capture';
 import { capturingForce, defectionChance, factionKind, rollFate } from './fate';
@@ -47,11 +48,13 @@ export interface ILostPerson {
 
 /**
  * The faction one of ours is from: a recruit keeps theirs, and everyone else
- * is of the company's kind. A campaign names no House, so only a recruit can be
- * from the Draconis Combine.
+ * is of the faction the campaign serves, or of the company's kind when it names
+ * none.
  */
 function originOf(entry: ICampaignRosterEntry, campaign: ICampaign): string {
   if (entry.originFaction !== undefined) return entry.originFaction;
+  const home = homeFaction(campaign);
+  if (home !== undefined) return home;
   const own = capturingForce(campaign);
   return own === CampaignType.CLAN
     ? 'Clan'

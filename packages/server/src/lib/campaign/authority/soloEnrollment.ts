@@ -239,8 +239,8 @@ export function buildSoloEnrollment(
 
   const created = createCampaign(
     enrollment.name.trim(),
-    // The wizard passes the campaign type as the faction id.
-    enrollment.campaignType,
+    // A force that names no House or Clan keeps its type as the faction id.
+    enrollment.homeFaction ?? enrollment.campaignType,
     {
       ...applyPreset(enrollment.selectedPreset, enrollment.campaignType),
       // The Solo desk has no unit market.

@@ -81,6 +81,8 @@ interface AddSelectedPilotInput {
 
 interface SubmitCampaignInput {
   campaignType: CampaignType;
+  /** The House or Clan the force serves; empty when none is chosen. */
+  homeFaction?: string;
   description: string;
   name: string;
   pilotAssignments: PilotAssignments;
@@ -253,6 +255,7 @@ function addSelectedPilotToRoster(input: AddSelectedPilotInput): void {
 
 export async function submitCampaignCreation({
   campaignType,
+  homeFaction = '',
   description,
   name,
   pilotAssignments,
@@ -288,6 +291,7 @@ export async function submitCampaignCreation({
     const existingCampaign = store.getState().campaign;
     const choices = JSON.stringify([
       campaignType,
+      homeFaction,
       description,
       name,
       pilotAssignments,
@@ -305,11 +309,16 @@ export async function submitCampaignCreation({
       const presetOptions = applyPreset(selectedPreset, campaignType);
       campaignId = store
         .getState()
-        .createCampaign(name.trim(), campaignType, presetOptions, {
-          campaignType,
-          startDate: campaignDateFrom(startDate),
-          replacesId: retried?.campaignId,
-        });
+        .createCampaign(
+          name.trim(),
+          homeFaction || campaignType,
+          presetOptions,
+          {
+            campaignType,
+            startDate: campaignDateFrom(startDate),
+            replacesId: retried?.campaignId,
+          },
+        );
 
       if (!campaignId) {
         showToast({ message: 'Failed to create campaign', variant: 'error' });
