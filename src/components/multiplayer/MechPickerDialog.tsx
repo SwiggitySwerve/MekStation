@@ -48,7 +48,12 @@ export function MechPickerDialog({
     [catalog, searchQuery, tonnageFilter],
   );
   return (
-    <Dialog isOpen title={title} onClose={onClose}>
+    <Dialog
+      isOpen
+      title={title}
+      onClose={onClose}
+      className="mx-4 w-full max-w-2xl"
+    >
       <CatalogControls
         family="battlemechs"
         side={side}

@@ -95,7 +95,7 @@ export function SideRoster({
       summary={sideTotals(rows.map((row) => mechOf(row.unitRef)))}
       control={
         several && (
-          <div className="w-44 shrink-0">
+          <div className="w-44 shrink-0 sm:w-60">
             <MechButton
               label={wholeSide}
               name={alike ? `All ${mechName(unitRef)}` : "Different 'Mechs"}
