@@ -2,7 +2,7 @@
  * Project an accepted route with the same declaration, state fold, terrain
  * checks and movement modifiers used at lock. No dice, events or mutations.
  */
-import { getHeatMovementPenalty } from '@/constants/heat';
+import { getHeatMovementPenalty, STAND_UP_HEAT } from '@/constants/heat';
 import {
   PSRTrigger,
   type MovementType,
@@ -173,7 +173,9 @@ export function forecastAcceptedMove({
     };
   });
   return {
-    heatGenerated: declared.heatGenerated,
+    // The declaration leaves out the try to stand.
+    heatGenerated:
+      declared.heatGenerated + (standUpAttempt ? STAND_UP_HEAT : 0),
     attackerToHitModifier: calculateAttackerMovementModifier(
       movementType,
       target,

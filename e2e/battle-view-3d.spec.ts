@@ -691,7 +691,7 @@ test.describe('opt-in 3D battle view @game @battle-view', () => {
     await page
       .getByRole('button', { name: 'Pass activation', exact: true })
       .click();
-    await completePhase(page, 'Lock movement');
+    await completePhase(page, 'Lock Movement');
     await expect(page.getByTestId('weapon-wheel-grip')).toBeVisible();
     await expect.poll(() => selectedUnitId(page)).toBe(unitId);
     await settle(page);

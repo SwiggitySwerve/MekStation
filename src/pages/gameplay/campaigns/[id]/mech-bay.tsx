@@ -13,6 +13,7 @@ import { MechBay } from '@/components/campaign/bays/MechBay';
 import { RefitOrdersPanel } from '@/components/campaign/bays/RefitOrdersPanel';
 import { unitCountText } from '@/components/campaign/coop/unitCountText';
 import { selectRepairBay } from '@/lib/campaign/bays/campaignBaySelectors';
+import { readCustomUnitBattleValues } from '@/lib/campaign/bays/readCustomUnitBattleValues';
 import { resolveMechBayLoadout } from '@/lib/campaign/bays/resolveMechBayUnit';
 import { buildCampaignCustomizerHref } from '@/lib/campaign/customizer/campaignCustomizerRoute';
 import { buildMissionReadinessProjection } from '@/lib/campaign/readiness/missionReadinessProjection';
@@ -30,6 +31,7 @@ import {
   formatUnitReference,
   isVehicleReference,
 } from '@/types/unit/UnitIndex';
+import { plural } from '@/utils/formatting/plural';
 import { generateUUID } from '@/utils/uuid';
 
 const MECH_BAY_LOADING = {
@@ -81,6 +83,7 @@ export function buildMechBayUnitLoadoutMaps({
   unitConfigurations,
   canonicalIndex,
   savedDesigns = [],
+  customBattleValues,
 }: {
   readonly units: readonly {
     readonly unitId: string;
@@ -97,12 +100,14 @@ export function buildMechBayUnitLoadoutMaps({
     readonly tonnage: number;
     readonly battleValue?: number;
   }[];
+  readonly customBattleValues?: ReadonlyMap<string, number>;
 }): MechBayUnitLoadoutMaps {
   return resolveMechBayLoadout({
     units,
     unitConfigurations,
     canonicalIndex,
     savedDesigns,
+    customBattleValues,
   });
 }
 
@@ -130,6 +135,20 @@ export default function MechBayPage(): React.ReactElement {
   const [savedDesigns, setSavedDesigns] = useState<
     readonly { id: string; tonnage: number; battleValue?: number }[]
   >([]);
+
+  const [customBattleValues, setCustomBattleValues] =
+    useState<ReadonlyMap<string, number>>();
+  const campaignId = shell.campaign?.id;
+  useEffect(() => {
+    if (!campaignId) return;
+    let cancelled = false;
+    void readCustomUnitBattleValues(campaignId, units).then((values) => {
+      if (!cancelled) setCustomBattleValues(values);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [campaignId, units]);
 
   const hasVehicles = units.some(({ unitRef }) => isVehicleReference(unitRef));
   useEffect(() => {
@@ -199,6 +218,7 @@ export default function MechBayPage(): React.ReactElement {
     unitConfigurations: campaign.unitConfigurations,
     canonicalIndex: canonicalUnitIndex,
     savedDesigns,
+    customBattleValues,
   });
   const frame = {
     title: 'Mech Bay',
@@ -209,7 +229,7 @@ export default function MechBayPage(): React.ReactElement {
             units.length,
             units.filter((unit) => unit.readiness === 'Destroyed').length,
           )
-        : `${units.length} units`
+        : plural(units.length, 'unit')
     }`,
     currentPage: 'mech-bay',
     coopRouteId: 'mech-bay',

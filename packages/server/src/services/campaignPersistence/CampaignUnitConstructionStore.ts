@@ -13,7 +13,8 @@
  * - Writing the same record again is a no-op; any other record for a
  *   recorded unit throws `conflict`.
  * - Only a finished refit replaces a unit's copy, with the copy held for its
- *   order (`captureAssignedConstructions.ts`).
+ *   order (`captureAssignedConstructions.ts`). A replaced built-in copy is kept,
+ *   because earlier battles record only its digest.
  *
  * The caller supplies the SQLite handle (its own transaction included);
  * this module never opens or looks up another.
@@ -70,7 +71,7 @@ const DIGEST_DOMAIN = 'mekstation.campaign-unit-construction.v1';
  * The JSON array framing keeps the fields unambiguous: `data` is a string
  * member, so no choice of ids can make two records hash alike.
  */
-function digestOf(record: ICampaignUnitConstruction): string {
+export function digestOf(record: ICampaignUnitConstruction): string {
   return createHash('sha256')
     .update(
       JSON.stringify([
@@ -268,6 +269,34 @@ export function writeCampaignUnitConstruction(
       digest,
     );
   })();
+}
+
+/** Where a unit's built-in copy stays after a refit replaced it. */
+const replacedId = (unitId: string): string => `before-refit:${unitId}`;
+
+/**
+ * Move a unit's built-in copy aside for the battles that recorded it. A custom
+ * copy is not kept: a battle holds its own snapshot of a custom design.
+ */
+export function keepReplacedConstruction(
+  db: Database.Database,
+  record: ICampaignUnitConstruction,
+): void {
+  if (record.unitSource !== 'canonical') return;
+  writeCampaignUnitConstruction(db, {
+    ...record,
+    unitId: replacedId(record.unitId),
+  });
+}
+
+/** The copy kept from before the unit's refit, under the unit's own id. */
+export function readReplacedConstruction(
+  db: Database.Database,
+  campaignId: string,
+  unitId: string,
+): ICampaignUnitConstruction | null {
+  const kept = readCampaignUnitConstruction(db, campaignId, replacedId(unitId));
+  return kept && { ...kept, unitId };
 }
 
 /** Remove one recorded construction, with its assignment. */

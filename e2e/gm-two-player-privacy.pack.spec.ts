@@ -1486,7 +1486,7 @@ async function expectShotRevealed(
 }
 
 /**
- * Lock shooting. Before the close neither seat holds a result; after it
+ * Lock Shooting. Before the close neither seat holds a result; after it
  * every given shot has resolved on both wires and both boards show the
  * shooting results, outside the Shooting phase.
  */
@@ -1499,7 +1499,7 @@ async function closeShooting(
     { page: fixture.guestPage, tap: fixture.guestTap },
   ];
   for (const { page, tap } of seats) {
-    await expect(battleAdvance(page)).toContainText('Lock shooting');
+    await expect(battleAdvance(page)).toContainText('Lock Shooting');
     await expect(
       page.getByLabel('Shooting results', { exact: true }),
     ).toHaveCount(0);

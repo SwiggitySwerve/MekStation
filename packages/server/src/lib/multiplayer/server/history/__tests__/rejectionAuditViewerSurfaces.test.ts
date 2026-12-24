@@ -693,7 +693,7 @@ describe('live-path rejection across viewer surfaces', () => {
           kind: 'Error',
           code: 'INVALID_INTENT',
           intentId: original.intentId,
-          reason: 'Intent could not be applied.',
+          reason: 'That order is not possible now.',
         }),
       ]);
       const audit = new SQLiteActionAuditRepository(db);
@@ -875,7 +875,7 @@ describe('live-path rejection across viewer surfaces', () => {
       expect(errors).toEqual([
         expect.objectContaining({
           code: 'INVALID_INTENT',
-          reason: 'Intent could not be applied.',
+          reason: 'That order is not possible now.',
         }),
       ]);
       for (const observer of [socket, first.server, other, spectator])

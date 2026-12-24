@@ -3,6 +3,7 @@ import type { IContract } from '@/types/campaign/Mission';
 import type { Money } from '@/types/campaign/Money';
 import type { Transaction } from '@/types/campaign/Transaction';
 
+import { recordTransaction } from '@/lib/finances/FinanceService';
 import { missionPayoutOutcome } from '@/types/campaign/enums/MissionStatus';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { calculateTotalPayout } from '@/types/campaign/PaymentTerms';
@@ -30,20 +31,16 @@ export function applyContractClosure(
   event: IDayEvent;
 } {
   const outcome = missionPayoutOutcome(contract.status);
-  const payout = calculateTotalPayout(contract.paymentTerms, outcome);
-  const newBalance = campaign.finances.balance.add(payout);
+  const payout = calculateTotalPayout(contract.paymentTerms, outcome).rounded();
   const txnId = `${CLOSURE_ID}${contract.id}-${nowIso}`;
 
-  const transactions = [
-    ...campaign.finances.transactions,
-    {
-      id: txnId,
-      type: TransactionType.Income,
-      amount: payout,
-      date: campaign.currentDate,
-      description: `Final payment for contract ${contract.name} (${contract.status})`,
-    },
-  ];
+  const { balance, transactions } = recordTransaction(campaign.finances, {
+    id: txnId,
+    type: TransactionType.Income,
+    amount: payout,
+    date: campaign.currentDate,
+    description: `Final payment for contract ${contract.name} (${contract.status})`,
+  });
 
   const event: IDayEvent = {
     type: 'contract_closed',
@@ -59,5 +56,5 @@ export function applyContractClosure(
     },
   };
 
-  return { balance: newBalance, transactions, event };
+  return { balance, transactions, event };
 }

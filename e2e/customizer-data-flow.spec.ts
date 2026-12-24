@@ -315,7 +315,6 @@ test('library save failures preserve the draft and successful saves reload the s
   });
   await expect(toPlace).toContainText('5 items to place: Heat Sink and 4 more');
   // MASC needs five contiguous slots; the Left Arm has six free below its laser.
-  await page.getByRole('button', { name: /^Fixed Systems/ }).click();
   await page
     .getByRole('button', {
       name: 'Select MASC in unallocated loadout',

@@ -57,3 +57,38 @@ export function selectOpponentUnits({
     return { unitRef: representativeUnit.unitRef };
   });
 }
+
+/**
+ * As many stock designs as the player fields, with a total Battle Value as
+ * close to theirs as the designs allow. A design may appear more than once.
+ */
+export function selectClosestOpponentUnits({
+  battleValueOf,
+  count,
+  playerBV,
+}: {
+  readonly battleValueOf: (unitRef: string) => number;
+  readonly count: number;
+  readonly playerBV: number;
+}): readonly AssignedForceUnit[] {
+  const designs = WIZARD_REPRESENTATIVE_UNITS.map(({ unitRef }) => ({
+    unitRef,
+    bv: battleValueOf(unitRef),
+  }));
+  let best: { readonly miss: number; readonly refs: readonly string[] } = {
+    miss: Infinity,
+    refs: [],
+  };
+  // Each choice starts at the last design taken, so no mix is tried twice.
+  const extend = (from: number, refs: readonly string[], left: number) => {
+    if (refs.length === count) {
+      if (Math.abs(left) < best.miss) best = { miss: Math.abs(left), refs };
+      return;
+    }
+    designs.slice(from).forEach(({ unitRef, bv }, step) => {
+      extend(from + step, [...refs, unitRef], left - bv);
+    });
+  };
+  extend(0, [], playerBV);
+  return best.refs.map((unitRef) => ({ unitRef }));
+}

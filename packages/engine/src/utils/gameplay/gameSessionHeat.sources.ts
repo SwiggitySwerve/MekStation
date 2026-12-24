@@ -40,7 +40,10 @@ import {
   engineHitHeat,
   stealthArmorHeat,
 } from './heat';
-import { declaredMovementHeatForUnit } from './movement/declaredHeat';
+import {
+  declaredMovementHeatForUnit,
+  standUpTryHeat,
+} from './movement/declaredHeat';
 import {
   getWeaponCoolingHeatModifier,
   combatComputerCooling,
@@ -233,7 +236,8 @@ function collectHeatSourceTotals(
 
   return {
     heatFromMovement:
-      declaredMovementHeatForUnit(turnEvents, context.unitId) ?? 0,
+      (declaredMovementHeatForUnit(turnEvents, context.unitId) ?? 0) +
+      standUpTryHeat(turnEvents, context.unitId),
     heatFromWeapons: firingHeatForUnit(turnEvents, context),
     heatFromEngine: engineHitHeat(context.unitState),
     heatFromStealthArmor: stealthArmorHeat(context.unitState),

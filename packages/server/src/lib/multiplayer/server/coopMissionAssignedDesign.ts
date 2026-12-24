@@ -3,6 +3,7 @@ import type {
   IMatchUnitBootstrapEntry,
 } from '@/lib/multiplayer/server/IMatchStore';
 import type {
+  AssignedDesignRequest,
   AssignedDesignResult,
   AssignedDesignUnit,
   IAssignedCatalogUnit,
@@ -34,7 +35,7 @@ export type CoopAssignedDesignResult =
 
 type ReadAssigned = (
   campaignId: string,
-  unit: AssignedDesignUnit,
+  unit: AssignedDesignRequest,
 ) => AssignedDesignResult;
 
 function assignedIdentity(stored: IRosterUnitProjection): AssignedDesignUnit {
@@ -169,8 +170,9 @@ function isRecordedUnit(value: unknown): value is IAssignedCatalogUnit {
  * WHAT: the assigned copy of each built-in the match metadata lists, by
  * session unit id, each read again and matched to its recorded digest.
  * WHY: recovery and rewind must rebuild a bound built-in from what it
- * launched with, not from today's catalog. A missing, changed, duplicated
- * or malformed record refuses; it never falls back to the catalog. A match
+ * launched with, also when the unit has been refitted since. A missing,
+ * changed, duplicated or malformed record refuses: only a design with the
+ * recorded digest will do. A match
  * recorded without the list returns an empty map: the historical path.
  */
 export function readRecordedCatalogDesigns(
@@ -198,7 +200,7 @@ export function readRecordedCatalogDesigns(
         `Recorded built-in ${sessionUnitId} does not match the match roster.`,
       );
     }
-    const result = read(mission.campaignId, unit);
+    const result = read(mission.campaignId, { ...unit, digest });
     if (
       result.kind !== 'bound' ||
       result.unitSource !== 'canonical' ||

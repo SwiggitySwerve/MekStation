@@ -138,7 +138,7 @@ describe('evaluateMoraleTransition', () => {
         OCCURRED_AT,
       );
 
-      expect(result.transition?.reason).toMatch(/victory/);
+      expect(result.transition?.reason).toMatch(/2 recent victories$/);
       expect(result.transition?.reason).not.toMatch(/pay/);
     });
 

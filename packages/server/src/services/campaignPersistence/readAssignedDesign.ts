@@ -2,8 +2,8 @@ import type Database from 'better-sqlite3';
 
 import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 import type {
+  AssignedDesignRequest,
   AssignedDesignResult,
-  AssignedDesignUnit,
 } from '@/types/campaign/AssignedDesign';
 
 import { matchesAssignedConstruction } from '@/lib/campaign/assignedDesignIdentity';
@@ -12,16 +12,41 @@ import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { parseUnit } from '@/services/units/unitLoaderService/unitContractAdapter';
 
 import {
+  digestOf,
   matchesAssignment,
+  readReplacedConstruction,
   readVerifiedAssignment,
 } from './CampaignUnitConstructionStore';
+import { resolveAssignedConstruction } from './resolveAssignedConstruction';
+
+/**
+ * The built-in design a battle recorded by digest, for a unit since refitted
+ * to a custom one: the copy kept at the refit or, for a refit before copies
+ * were kept, the catalog's design. Either counts only when it hashes to that
+ * digest.
+ */
+function readEarlierDesign(
+  db: Database.Database,
+  campaignId: string,
+  { unitId, unitRef, unitSource, digest }: AssignedDesignRequest,
+): ReturnType<typeof readVerifiedAssignment> {
+  if (!digest || !unitRef || unitSource === 'custom') return null;
+  let record = readReplacedConstruction(db, campaignId, unitId);
+  if (!record) {
+    const data = resolveAssignedConstruction(db, { unitRef });
+    if (data === null) return null;
+    record = { campaignId, unitId, unitRef, unitSource: 'canonical', data };
+  }
+  return digestOf(record) === digest ? { record, digest } : null;
+}
 
 /** Server only. The caller authorizes the campaign and selects the roster unit.
- * The assignment is independent of both the library and today's catalog.
+ * The assignment is independent of both the library and today's catalog. A
+ * request that names a recorded digest may also find the unit's earlier design.
  */
 export function readAssignedDesign(
   campaignId: string,
-  unit: AssignedDesignUnit,
+  unit: AssignedDesignRequest,
   db?: Database.Database,
 ): AssignedDesignResult {
   const refused = (reason: string): AssignedDesignResult => ({
@@ -29,11 +54,12 @@ export function readAssignedDesign(
     message: `Assigned design for ${unit.unitId} ${reason}.`,
   });
   try {
-    const verified = readVerifiedAssignment(
-      db ?? getSQLiteService().getDatabase(),
-      campaignId,
-      unit.unitId,
-    );
+    const handle = db ?? getSQLiteService().getDatabase();
+    const current = readVerifiedAssignment(handle, campaignId, unit.unitId);
+    const verified =
+      (current?.record.unitSource === 'custom' &&
+        readEarlierDesign(handle, campaignId, unit)) ||
+      current;
     if (!verified) {
       if (
         unit.unitRef &&

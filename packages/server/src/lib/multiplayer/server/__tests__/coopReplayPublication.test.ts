@@ -17,7 +17,11 @@ import {
 } from '@/services/encounter/EncounterService';
 import { linkHostedEncounter } from '@/services/encounter/HostedEncounterLink';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
-import { GameSide, type IGameEvent } from '@/types/gameplay';
+import {
+  GameSide,
+  type IGameCreatedPayload,
+  type IGameEvent,
+} from '@/types/gameplay';
 import { nowIso } from '@/types/multiplayer/Protocol';
 import { deriveState } from '@/utils/gameplay/gameState';
 
@@ -121,6 +125,20 @@ it('lists a finished mission once, under its campaign, with its exact state', as
     campaign: { campaignId: fixture.entry.campaignId },
     winner: GameSide.Opponent,
   });
+  // The encounter of a co-op mission stores no force: its units say who fought.
+  const { units } = stored[0]!.payload as IGameCreatedPayload;
+  const names = (side: GameSide) =>
+    units.filter((unit) => unit.side === side).map((unit) => unit.name);
+  for (const [side, summary] of [
+    [GameSide.Player, 'playerForceSummary'],
+    [GameSide.Opponent, 'opponentSummary'],
+  ] as const) {
+    expect(names(side)).not.toEqual([]);
+    expect(entry).toHaveProperty(
+      summary,
+      expect.stringContaining(names(side)[0]!),
+    );
+  }
   const raw = await readFile(
     path.join(library, 'simulation-reports', 'encounter', `${matchId}.jsonl`),
     'utf8',

@@ -705,7 +705,7 @@ describe('hosted refusal privacy with two players and a spectator', () => {
     expect(f.sockets.p1.frames).toEqual([
       expect.objectContaining({
         code: 'INVALID_INTENT',
-        reason: 'Intent could not be applied.',
+        reason: 'That order is not possible now.',
       }),
     ]);
     expect(f.sockets.p2.frames).toEqual([]);

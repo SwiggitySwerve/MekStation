@@ -8,7 +8,7 @@ import { CampaignRow } from '@/components/campaign/CampaignRow';
 import { UnitReadinessReasons } from '@/components/campaign/missionLaunchReadinessPanel';
 import {
   computeDamagePercent,
-  readinessVariant,
+  UnitStateBadges,
 } from '@/components/campaign/RosterStateCards';
 import { Badge, Button, EmptyState, PageLayout } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
@@ -237,9 +237,10 @@ export function CampaignRosterCard({
               data-testid="roster-unit-card"
               title={unit.unitName}
               actions={
-                <Badge variant={readinessVariant(unit.readiness)} size="sm">
-                  {unit.readiness}
-                </Badge>
+                <UnitStateBadges
+                  readiness={unit.readiness}
+                  status={readinessByUnitId?.get(unit.unitId)?.status}
+                />
               }
             >
               <UnitReadinessReasons

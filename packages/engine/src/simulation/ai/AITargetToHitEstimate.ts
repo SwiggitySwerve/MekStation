@@ -317,7 +317,7 @@ function bestWeaponEstimate(
 /**
  * Single-owner check for whether `attacker` has at least one planned weapon
  * that can legally engage `target` (mount legality + optional grid LOS /
- * indirect-fire legality). Shared by coordinated and self-scored selection.
+ * indirect-fire legality) and can hit it. Shared by coordinated and self-scored selection.
  */
 export function hasEngageablePlannedWeapons(
   attacker: IAIUnitState,
@@ -332,9 +332,20 @@ export function hasEngageablePlannedWeapons(
   );
   if (planned.length === 0) return false;
   return (
-    grid === undefined ||
-    canWeaponsEngageWithGridLOS(attacker, target, planned, grid)
+    (grid === undefined ||
+      canWeaponsEngageWithGridLOS(attacker, target, planned, grid)) &&
+    planned.some((weapon) => canHit(attacker, target, weapon, grid))
   );
+}
+
+/** Whether two dice can reach the number `weapon` needs against `target`. */
+export function canHit(
+  attacker: IAIUnitState,
+  target: IAIUnitState,
+  weapon: IWeapon,
+  grid?: IHexGrid,
+): boolean {
+  return !estimateAIAttackToHit(attacker, target, { weapon, grid }).impossible;
 }
 
 /**

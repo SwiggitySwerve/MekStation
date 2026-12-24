@@ -36,6 +36,7 @@ import { isActiveRepairTicket } from '@/lib/campaign/repair/repairTicketLifecycl
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 import { getAllUnits } from '@/types/campaign/Force';
+import { plural } from '@/utils/formatting/plural';
 
 // =============================================================================
 // Summary shape
@@ -50,7 +51,10 @@ export interface IForceSnapshotSummary {
   readonly mechCount: number;
   readonly pilotCount: number;
   readonly injuredPilotCount: number;
+  /** Open repair tickets. */
   readonly repairQueueDepth: number;
+  /** Units with at least one open repair ticket. */
+  readonly unitsInRepair: number;
 }
 
 /**
@@ -246,7 +250,7 @@ function extractFinancesSummary(
   const runwayDays =
     dailyTotalAmount === 0
       ? Number.POSITIVE_INFINITY
-      : Math.floor(balanceAmount / dailyTotalAmount);
+      : Math.max(0, Math.floor(balanceAmount / dailyTotalAmount));
 
   return {
     balanceFormatted,
@@ -273,20 +277,23 @@ export function extractForceSnapshot(
       pilotCount: 0,
       injuredPilotCount: 0,
       repairQueueDepth: 0,
+      unitsInRepair: 0,
     };
   }
   const extended = campaign as ICampaign & {
-    repairBay?: { tickets?: readonly unknown[] };
+    repairBay?: { tickets?: readonly { readonly unitId: string }[] };
   };
   const rootForce = campaign.forces.get(campaign.rootForceId);
+  const openTickets =
+    campaign.repairQueue?.filter(isActiveRepairTicket) ??
+    extended.repairBay?.tickets ??
+    [];
   return {
     mechCount: rootForce ? getAllUnits(rootForce, campaign.forces).length : 0,
     pilotCount: rosterPilots.length,
     injuredPilotCount: rosterPilots.filter(isRosterPilotRecovering).length,
-    repairQueueDepth:
-      campaign.repairQueue?.filter(isActiveRepairTicket).length ??
-      extended.repairBay?.tickets?.length ??
-      0,
+    repairQueueDepth: openTickets.length,
+    unitsInRepair: new Set(openTickets.map(({ unitId }) => unitId)).size,
   };
 }
 
@@ -399,9 +406,7 @@ function buildCampaignOperationsSummary(
     items.push({
       id: 'finance-runway',
       title: 'Funds Running Low',
-      detail: `${finances.runwayDays} day${
-        finances.runwayDays === 1 ? '' : 's'
-      } of money left at the current daily costs.`,
+      detail: `${plural(finances.runwayDays, 'day')} of money left at the current daily costs.`,
       href: `${campaignHref}/finances`,
       ctaLabel: 'Review Finances',
       priority: finances.runwayDays <= 7 ? 'critical' : 'warning',

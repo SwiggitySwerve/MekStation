@@ -13,6 +13,7 @@
 import React, { useMemo } from 'react';
 import { useStore } from 'zustand';
 
+import type { MissionReadinessUnitStatus } from '@/lib/campaign/readiness/selectUnitReadiness';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 import type {
   IUnitCombatState,
@@ -20,6 +21,7 @@ import type {
 } from '@/types/campaign/UnitCombatState';
 
 import { PILOT_STATUS_LABEL } from '@/components/campaign/campaignStatusLabels';
+import { readinessStatusVariant } from '@/components/campaign/missionLaunchReadinessPanel';
 import { Badge } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { selectUnitReadiness } from '@/lib/campaign/readiness/selectUnitReadiness';
@@ -38,6 +40,42 @@ export function readinessVariant(
 ): 'success' | 'warning' | 'red' {
   if (readiness === 'Ready') return 'success';
   return readiness === 'Damaged' ? 'warning' : 'red';
+}
+
+/**
+ * A unit's condition and whether it can go out. An undamaged unit that cannot,
+ * or that has open work, is not called "Ready": the second badge says it all.
+ */
+export function UnitStateBadges({
+  readiness,
+  status,
+  statusTestId,
+}: {
+  readonly readiness: IRosterUnitProjection['readiness'];
+  /** Absent where nothing checks deployment. */
+  readonly status?: MissionReadinessUnitStatus;
+  readonly statusTestId?: string;
+}): React.ReactElement {
+  const free = status === undefined || status === 'eligible';
+  return (
+    <>
+      {(free || readiness !== 'Ready') && (
+        <Badge variant={readinessVariant(readiness)} size="sm">
+          {readiness}
+        </Badge>
+      )}
+      {!free && (
+        <Badge
+          variant={readinessStatusVariant(status)}
+          size="sm"
+          className="capitalize"
+          data-testid={statusTestId}
+        >
+          {status}
+        </Badge>
+      )}
+    </>
+  );
 }
 
 export function getPilotStatusStyles(status: CampaignPilotStatus): {
@@ -245,7 +283,7 @@ export function RosterUnitCard({
   const campaign = useStore(useCampaignStore(), (state) => state.campaign);
   const pilots = useCampaignRosterStore((state) => state.pilots);
   const authority = useReadinessAuthority(campaign?.id, campaign);
-  const { unit } = selectUnitReadiness({
+  const { unit, status } = selectUnitReadiness({
     unit: rosterUnit,
     campaign,
     pilots,
@@ -276,9 +314,9 @@ export function RosterUnitCard({
             {unit.unitId.slice(0, 8)}...
           </p>
         </div>
-        <Badge variant={readinessVariant(unit.readiness)} size="sm">
-          {unit.readiness}
-        </Badge>
+        <span className="flex flex-wrap gap-1">
+          <UnitStateBadges readiness={unit.readiness} status={status} />
+        </span>
       </div>
 
       {!isDestroyed && (

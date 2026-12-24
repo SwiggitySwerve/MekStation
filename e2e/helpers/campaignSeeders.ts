@@ -314,9 +314,9 @@ export async function seedHiringHall(
   // panel keys cards by `id`, renders `name`, badges `experienceLevel`,
   // and builds the hire price via `new Money(offer.hireCost)` — all
   // JSON-safe, so a page-evaluate seed satisfies the full contract.
-  const expirationDate = new Date(
-    Date.now() + 30 * 24 * 60 * 60 * 1000,
-  ).toISOString();
+  // The market drops an offer that is past the campaign's own date (3025 in a
+  // new campaign), so the offer outlasts any date.
+  const expirationDate = '9999-12-31';
   await applyCampaignUpdate(page, {
     personnelMarket: offers.map((o) => ({
       id: o.offerId,

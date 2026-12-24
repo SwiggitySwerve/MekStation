@@ -39,7 +39,6 @@ import {
   derivePendingWrite,
   pendingWritesEqual,
   type IPendingWrite,
-  type IPendingWriteFlush,
 } from '@/lib/campaign/persistence/campaignPendingWrite';
 import {
   lifecycleRefusalMessageFor,
@@ -349,7 +348,7 @@ export function __resetCampaignPersistenceCoordinationForTests(): void {
  * strict JCS encoder rejects `undefined` outright and would throw on the
  * discard path.
  */
-function flushedEnvelopeDigest(envelope: SerializedCampaign): string {
+function sentEnvelopeDigest(envelope: SerializedCampaign): string {
   return sha256Sync(
     toCanonicalJson({
       schemaVersion: envelope.schemaVersion,
@@ -365,8 +364,8 @@ function flushedEnvelopeDigest(envelope: SerializedCampaign): string {
  * Compare the read-back record as written by the client. An ordinary PUT
  * retains the server's house rules, which are absent from the browser PUT.
  */
-function storedFlushDigest(record: SerializedCampaign): string {
-  return flushedEnvelopeDigest({
+function storedEnvelopeDigest(record: SerializedCampaign): string {
+  return sentEnvelopeDigest({
     ...record,
     body: withoutCampaignHouseRules(record.body),
   });
@@ -469,7 +468,7 @@ function readPendingWrite(): IPendingWrite | null {
  */
 function syncPendingWrite(
   state: CampaignSaveSnapshot,
-  flush?: IPendingWriteFlush,
+  sent?: Pick<IPendingWrite, 'flush' | 'save'>,
 ): void {
   const store = getCampaignStoreForRoster();
   if (!store) return;
@@ -487,7 +486,7 @@ function syncPendingWrite(
       liveIsCoop: isCoopCampaign(live),
     },
     previous,
-    flush,
+    sent,
   );
   if (next === undefined || pendingWritesEqual(previous, next)) return;
   store.getState().setPendingWrite?.(next);
@@ -718,7 +717,7 @@ export function coopRecordAuthHeaders(
 async function putLiveCampaign(
   campaignId: string,
   baseVersion: number,
-  fence: ICampaignSourceReplayFence | null,
+  state: CampaignSaveSnapshot,
 ): Promise<SaveAttemptResult> {
   const campaign = readLiveCampaign();
   if (!campaign) {
@@ -731,8 +730,18 @@ async function putLiveCampaign(
       baseVersion + 1,
       readLiveRosterSnapshot(campaign.id),
     ),
-    fence,
+    state.sourceReplayFence,
   );
+  // Before the request leaves: the document may close before the answer.
+  if (state.dirty) {
+    syncPendingWrite(state, {
+      save: {
+        baseVersion,
+        editSeq: state.editSeq,
+        digest: sentEnvelopeDigest(envelope),
+      },
+    });
+  }
   const response = await fetch(
     `/api/campaigns/${encodeURIComponent(campaignId)}`,
     {
@@ -937,11 +946,7 @@ async function runSave(
   dispatchSaveEvent(set, { type: 'operation-started', operation: 'save' });
 
   try {
-    const attempt = await putLiveCampaign(
-      campaignId,
-      baseVersion,
-      get().sourceReplayFence,
-    );
+    const attempt = await putLiveCampaign(campaignId, baseVersion, get());
     if (attempt.status === 'refused') {
       // Not rolled back and not cleared: the server holds nothing newer, so
       // the local change is still the player's and stays pending (dirty) for
@@ -1141,7 +1146,7 @@ async function runLoad(
         liveIsCoop: isCoopCampaign(liveForPending),
         cachedInstanceId: readCachedCampaignKey()?.instanceId ?? null,
         record: migrated,
-        digestOf: () => storedFlushDigest(migrated),
+        digestOf: () => storedEnvelopeDigest(migrated),
         // An edit this document made before its first read landed is not in
         // the marker, so a flush that matches the marker alone must not clean.
         editedBeforeLoad: get().dirty && get().baseVersion === 0,
@@ -1507,15 +1512,17 @@ function flushPendingMutationsAction(
     issuedFlush = {
       campaignId,
       baseVersion,
-      envelopeDigest: flushedEnvelopeDigest(envelope),
+      envelopeDigest: sentEnvelopeDigest(envelope),
     };
     // The same evidence, persisted with the copy BEFORE the request leaves:
     // it is what lets a reloaded document tell "our flush landed" from
     // "someone else wrote this version".
     syncPendingWrite(state, {
-      baseVersion,
-      editSeq: state.editSeq,
-      digest: issuedFlush.envelopeDigest,
+      flush: {
+        baseVersion,
+        editSeq: state.editSeq,
+        digest: issuedFlush.envelopeDigest,
+      },
     });
     fireKeepaliveFlush(campaignId, body);
   };
@@ -1549,7 +1556,7 @@ async function adoptFlushedRevision(
     if (record.version !== flushed.baseVersion + 1) {
       return false;
     }
-    if (storedFlushDigest(record) !== flushed.envelopeDigest) {
+    if (storedEnvelopeDigest(record) !== flushed.envelopeDigest) {
       return false;
     }
     // A guarded refresh that read before this adoption holds an older row:

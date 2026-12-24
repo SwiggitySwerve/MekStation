@@ -29,6 +29,7 @@ import {
 import { WHOLE_SYSTEMS } from '../maintenance/maintenanceParts';
 import { partIdFor } from '../partIdentity';
 import { orderPriceRefusal, payForOrder } from '../repair/orderPayment';
+import { displayPartNames } from '../repair/partDisplayName';
 import { partsNeeded, type IPartNeed } from '../repair/partsNeeded';
 import {
   supplyKindOf,
@@ -153,7 +154,12 @@ function stockLevels(campaign: ICampaign): readonly IStockLevel[] {
         armor.reduce((sum, one) => sum + one, 0),
       ),
       ...Object.entries(full.maxAmmoPerBin).map(([bin, rounds]) =>
-        spare('Ammunition', `ammo-${bin}`, `Ammo Rounds (${bin})`, rounds),
+        spare(
+          'Ammunition',
+          `ammo-${bin}`,
+          displayPartNames(`Ammo Rounds (${bin})`),
+          rounds,
+        ),
       ),
     );
     for (const part of carriedParts(full)) {
@@ -172,9 +178,7 @@ function stockLevels(campaign: ICampaign): readonly IStockLevel[] {
     levels.push({
       kind,
       partId,
-      partName: partName.startsWith('internal-structure-')
-        ? `Internal Structure (${partName.slice('internal-structure-'.length)})`
-        : partName,
+      partName: displayPartNames(partName),
       quantity: Math.ceil((percent(kind) / 100) * count),
       isConsumable: false,
       carriers,

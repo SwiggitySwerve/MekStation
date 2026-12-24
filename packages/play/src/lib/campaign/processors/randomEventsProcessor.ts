@@ -11,6 +11,7 @@ import { processPrisonerDay } from '@/lib/campaign/prisoners/prisonerDay';
 import { recordTransaction } from '@/lib/finances/FinanceService';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { Money } from '@/types/campaign/Money';
+import { plural } from '@/utils/formatting/plural';
 
 import type { ICampaignDayStores } from '../campaignDayStores';
 import type {
@@ -43,7 +44,7 @@ function newRansomOffer(before: ICampaign, after: ICampaign): IDayEvent[] {
   return [
     {
       type: 'prisoner_ransom_offer',
-      description: `A ransom of ${new Money(offer.amount).format()} is offered for ${offer.prisonerIds.length} prisoner(s). Answer it on the Personnel page.`,
+      description: `A ransom of ${new Money(offer.amount).format()} is offered for ${plural(offer.prisonerIds.length, 'prisoner')}. Answer it on the Personnel page.`,
       severity: 'info',
       data: { ...offer },
     },

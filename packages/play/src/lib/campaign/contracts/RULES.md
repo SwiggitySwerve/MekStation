@@ -13,7 +13,7 @@ it is and no build that does not know it acts on it.
 - **Battles** only add a result to the contract, once per match. It stays
   active, and each battle gets its own encounter and shared match
   (`contractBattleIds`).
-- **Monthly payments** are floor(base/N) cents for months 1 to N-1 of the
+- **Monthly payments** are floor(base/N) C-bills for months 1 to N-1 of the
   original term; the settlement pays the remainder. A contract month is 30 days
   (`contractLengthToDays`). `advanceContract` pays an installment once: the
   contract's record and the ledger each prove it. If only the ledger has it, the

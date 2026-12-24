@@ -428,6 +428,7 @@ describe('campaign access checks run first', () => {
     ['an unknown source', { unitId: 'atlas', unitSource: 'salvage' }],
     ['a non-integer version', { unitId: 'atlas', sourceVersion: '1.5' }],
     ['a zero version', { unitId: 'atlas', sourceVersion: '0' }],
+    ['a malformed digest', { unitId: 'atlas', digest: 'F'.repeat(64) }],
     ['a repeated parameter', { unitId: ['atlas', 'atlas'] }],
     ['client content', { unitId: 'atlas', design: '{"tonnage":17}' }],
   ])('answers 400 for %s', async (_label, params) => {

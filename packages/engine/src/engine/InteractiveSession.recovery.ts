@@ -1,6 +1,6 @@
 import type {
+  AssignedDesignRequest,
   AssignedDesignResult,
-  AssignedDesignUnit,
   IAssignedCatalogUnit,
 } from '@/types/campaign/AssignedDesign';
 import type { CustomCombatSnapshot } from '@/types/contracts/CustomCombatSnapshot';
@@ -161,7 +161,7 @@ export { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain'
  */
 type ReadAssignedCatalogDesign = (
   campaignId: string,
-  unit: AssignedDesignUnit,
+  unit: AssignedDesignRequest,
 ) => AssignedDesignResult | Promise<AssignedDesignResult>;
 
 /**
@@ -189,7 +189,7 @@ export async function adaptAssignedCatalogUnits(
       slot.customUnitDefinition !== undefined
     )
       throw new Error(`Invalid assigned design for ${sessionUnitId}.`);
-    const copy = await readAssigned(campaignId, unit);
+    const copy = await readAssigned(campaignId, { ...unit, digest });
     if (
       copy.kind !== 'bound' ||
       copy.unitSource !== 'canonical' ||

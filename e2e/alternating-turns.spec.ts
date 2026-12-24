@@ -229,7 +229,7 @@ test('the winner defers, both teams alternate, and a second turn needs fresh ini
     await closeBattleRoster(page);
     await completePhase(
       page,
-      playerPhase === 'moves' ? 'Lock movement' : 'Lock shooting',
+      playerPhase === 'moves' ? 'Lock Movement' : 'Lock Shooting',
     );
     await expect(page.getByTestId('movement-arrow')).toHaveCount(0);
   }
@@ -241,10 +241,10 @@ test('the winner defers, both teams alternate, and a second turn needs fresh ini
     );
     await page.keyboard.press('Escape');
   }
-  await completePhase(page, 'Resolve melee');
-  await expect(advance(page)).toContainText('Resolve heat');
+  await completePhase(page, 'Resolve Melee');
+  await expect(advance(page)).toContainText('Resolve Heat');
   await advance(page).click();
-  await expect(advance(page)).toContainText('End turn');
+  await expect(advance(page)).toContainText('End Turn');
   await advance(page).click();
   await expect(advance(page)).toContainText('Roll Initiative');
   expect(await readTurn(page)).toMatchObject({ turn: 2, rolls: 0, choices: 0 });
@@ -354,7 +354,7 @@ test('a run into contact declares an early charge that resolves before shooting 
     ]);
   expect((await readEarlyMelee(page)).resolved).toEqual([]);
 
-  await completePhase(page, 'Resolve early melee');
+  await completePhase(page, 'Resolve Early Melee');
   await expect(page.getByTestId('phase-name')).toHaveText('Shooting');
   await expect(pass(page)).toBeEnabled();
   await expect(advance(page)).toHaveCount(0);

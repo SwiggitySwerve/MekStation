@@ -9,6 +9,7 @@ import { recordTransaction } from '@/lib/finances/FinanceService';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { Money, formatCBills } from '@/types/campaign/Money';
 import { MORALE_DEFAULT } from '@/types/campaign/Prestige';
+import { plural } from '@/utils/formatting/plural';
 import { itemAt } from '@/utils/indexed';
 
 import type { RandomFn } from '../utils/campaignRng';
@@ -138,6 +139,6 @@ export function applyPrisonerEffect(
   }[effect.type];
   return {
     campaign: { ...campaign, ...withoutPrisoners(campaign, gone) },
-    note: `${gone.length} prisoner(s) ${fate}.`,
+    note: `${plural(gone.length, 'prisoner')} ${fate}.`,
   };
 }

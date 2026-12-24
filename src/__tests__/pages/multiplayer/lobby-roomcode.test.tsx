@@ -13,6 +13,7 @@ import {
   act,
   fireEvent,
   render,
+  renderHook,
   screen,
   waitFor,
   within,
@@ -20,6 +21,7 @@ import {
 import React from 'react';
 
 import type { IUseMultiplayerSessionResult } from '@/hooks/useMultiplayerSession';
+import type { MultiplayerTokenState } from '@/lib/multiplayer/client/playerToken';
 import type { ILobbyUpdated } from '@/types/multiplayer/Protocol';
 
 import {
@@ -30,6 +32,7 @@ import { IntentNoticeKind } from '@/hooks/useMultiplayerSession';
 import { commitGmCombatRewind } from '@/lib/multiplayer/client/commitGmCombatRewind';
 import { previewGmCombatRewind } from '@/lib/multiplayer/client/previewGmCombatRewind';
 import { buildMirrorSession } from '@/lib/multiplayer/mirrorMatchSession';
+import { usePlayerSession } from '@/pages-modules/multiplayer/usePlayerSession';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import {
   decodeTokenFromWire,
@@ -338,6 +341,32 @@ describe('Multiplayer lobby page — surface swap on status', () => {
       ).toHaveLength(open ? 1 : 0);
     },
   );
+
+  it('asks a player who signed in on the Multiplayer page for no password', async () => {
+    window.sessionStorage.clear();
+    window.history.pushState({}, '', '/multiplayer');
+    const hub = renderHook(() => usePlayerSession());
+    act(() =>
+      hub.result.current[1]({
+        wireToken: wireToken(),
+        token: decodeTokenFromWire(wireToken()),
+        displayName: 'Joiner',
+      } as MultiplayerTokenState),
+    );
+    window.history.pushState({}, '', '/multiplayer/lobby/ROOM01');
+    hub.unmount();
+
+    const lobby = render(<LobbyPage />);
+    expect(screen.queryByLabelText('Vault Password')).toBeNull();
+    await screen.findByTestId('multiplayer-lobby-page');
+
+    // Any other page forgets the sign-in.
+    window.history.pushState({}, '', '/');
+    lobby.unmount();
+    window.sessionStorage.clear();
+    render(<LobbyPage />);
+    expect(screen.getByLabelText('Vault Password')).toBeInTheDocument();
+  });
 
   it('tells a newcomer that the lobby is full', async () => {
     mockReload.mockClear();

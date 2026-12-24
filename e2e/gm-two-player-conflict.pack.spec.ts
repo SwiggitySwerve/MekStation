@@ -63,9 +63,10 @@ const HOST_PASSWORD = 'ConflictPackHost123!';
 const GUEST_PASSWORD = 'ConflictPackGuest123!';
 
 const COLLISION_CODE = 'PROTOCOL_VIOLATION';
-const COLLISION_RECOVERY = 'sequence-collision';
+const COLLISION_WORDS =
+  'The battle shown here no longer matches the server. Reload the page.';
 const DUPLICATE_CODE = 'DUPLICATE_INTENT';
-const DUPLICATE_RECOVERY = 'Intent id already accepted for this match';
+const DUPLICATE_WORDS = 'That order was already given.';
 
 type WireFrame = Record<string, unknown>;
 
@@ -165,7 +166,7 @@ test('E2E-77 reachable conflict messages are actionable and leak-safe @conflict-
       captured,
       'integrity-duplicate',
       DUPLICATE_CODE,
-      DUPLICATE_RECOVERY,
+      DUPLICATE_WORDS,
     );
 
     // Passes complete BEFORE the arm, so the collided delivery is the
@@ -179,7 +180,7 @@ test('E2E-77 reachable conflict messages are actionable and leak-safe @conflict-
       captured,
       'integrity-collision',
       COLLISION_CODE,
-      COLLISION_RECOVERY,
+      COLLISION_WORDS,
     );
 
     expect(captured).toEqual(['integrity-duplicate', 'integrity-collision']);
@@ -197,14 +198,14 @@ async function captureConflict(
   captured: string[],
   className: string,
   code: string,
-  recovery: string,
+  words: string,
 ): Promise<void> {
   const toast = page.getByTestId('intent-error-toast');
-  const expected = `Action rejected (${code}): ${recovery}`;
-  await expect(toast).toContainText(expected, { timeout: 15_000 });
+  await expect(toast.locator(`[data-code="${code}"]`)).toBeVisible({
+    timeout: 15_000,
+  });
+  await expect(toast).toContainText(words);
   const text = (await toast.innerText()).trim();
-  expect(text).toContain(`(${code})`);
-  expect(text).toContain(recovery);
   // Safety property, not a regex proxy (U1b M4).
   for (const secret of secrets) {
     expect(text.includes(secret)).toBe(false);

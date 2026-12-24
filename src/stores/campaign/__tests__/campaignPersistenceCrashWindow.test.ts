@@ -913,6 +913,11 @@ describe('the pending-write marker follows the unsaved edit', () => {
       campaignId: campaign.id,
       baseVersion: BASE_VERSION,
       editSeq: 1,
+      save: {
+        baseVersion: BASE_VERSION,
+        editSeq: 1,
+        digest: digestOfPut(putRequests()[0]),
+      },
     });
   });
 

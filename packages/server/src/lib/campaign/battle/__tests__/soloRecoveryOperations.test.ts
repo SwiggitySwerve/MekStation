@@ -241,7 +241,7 @@ it.each([
     expect(rest.cost).toBe(0);
     // Three days: three pilots, two Locusts by kind and weight, and the loan.
     if (!byRole)
-      expect(rest.upkeep).toBeCloseTo(3 * (3 * 50 + 2 * 2.68) + 250, 2);
+      expect(rest.upkeep).toBe(3 * (3 * 50 + Math.round(2 * 2.68)) + 250);
     expect(rest.balanceAfter).toBe(before.desk.balance - rest.upkeep);
     const command = {
       kind: 'Recover',

@@ -26,6 +26,7 @@ import {
 } from '@/components/audit/replay/GameReplayPage.states';
 import { useReplayBattleRules } from '@/components/audit/replay/replayBattleRules';
 import { useReplayCurrentLine } from '@/components/audit/replay/useReplayCurrentLine';
+import { useReplayDesignNames } from '@/components/audit/replay/useReplayDesignNames';
 import {
   PLAYBACK_SPEEDS,
   useHexMapStateFromEvents,
@@ -98,6 +99,8 @@ export function GameReplayScreen({
   const [showKeyboardHelp, setShowKeyboardHelp] = useState(false);
   const [activeTab, setActiveTab] = useState<ReplayViewTab>('timeline');
   const directEvents = recording?.events ?? EMPTY_EVENTS;
+  // Only for show: the player, the rules and Save Replay read the recording.
+  const namedEvents = useReplayDesignNames(directEvents);
   const replaySourceLabel =
     recording?.source === 'upload'
       ? 'Loaded from file'
@@ -112,13 +115,13 @@ export function GameReplayScreen({
     baseInterval: 1000,
   });
   const hexMapState = useHexMapStateFromEvents(
-    directEvents,
+    namedEvents,
     replay.currentSequence,
   );
   useReplayMovementAnimations(directEvents, replay.currentSequence, {
     mapId: 'replay',
   });
-  const currentLine = useReplayCurrentLine(directEvents, replay.currentIndex);
+  const currentLine = useReplayCurrentLine(namedEvents, replay.currentIndex);
   const uploadSummary = useReplaySummary(directEvents);
   const battleRules = useReplayBattleRules(recording?.events ?? null);
   useReplayKeyboardBindings({
@@ -193,6 +196,7 @@ export function GameReplayScreen({
             battleRules={battleRules}
             activeTab={activeTab}
             events={directEvents}
+            namedEvents={namedEvents}
             currentLine={currentLine}
             source={recording?.source ?? null}
             replay={replay}
@@ -226,7 +230,7 @@ export function GameReplayScreen({
                 }
                 replay={replay}
                 currentLine={currentLine}
-                events={directEvents}
+                events={namedEvents}
               />
             </div>
             {!controlsOnMap && footer}

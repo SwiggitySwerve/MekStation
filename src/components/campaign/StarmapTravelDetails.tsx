@@ -6,6 +6,7 @@ import type { IStarmapTravelPreview } from '@/lib/starmap/starmapTravelTypes';
 
 import { CampaignFactList } from '@/components/campaign/CampaignFactList';
 import { Notice } from '@/components/ui';
+import { plural } from '@/utils/formatting/plural';
 
 /** The journey to the selected system: costs, route and what waits on it. */
 export function StarmapPreviewDetails({
@@ -73,15 +74,16 @@ export function StarmapPreviewDetails({
       {preview.deadlineWarnings.length > 0 ? (
         <Notice tone="warning" data-testid="starmap-deadline-warning">
           {preview.deadlineWarnings[0].missionName} is projected{' '}
-          {preview.deadlineWarnings[0].daysLate} day(s) late.
+          {plural(preview.deadlineWarnings[0].daysLate, 'day')} late.
         </Notice>
       ) : null}
 
       <p className="text-text-theme-secondary text-xs">
-        Repair: {preview.progressSummary.repairProgressEvents} progress,{' '}
-        {preview.progressSummary.repairCompletedEvents} complete,{' '}
-        {preview.progressSummary.repairBlockedEvents} blocked. Medical:{' '}
-        {preview.progressSummary.medicalSummary}
+        Repair: {plural(preview.progressSummary.repairProgressUnits, 'unit')}{' '}
+        worked on,{' '}
+        {plural(preview.progressSummary.repairCompletedEvents, 'job')} complete,{' '}
+        {plural(preview.progressSummary.repairBlockedUnits, 'unit')} waiting for
+        parts. Medical: {preview.progressSummary.medicalSummary}
       </p>
     </div>
   );

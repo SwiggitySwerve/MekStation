@@ -419,7 +419,7 @@ export function takeLoan(params: ITakeLoanParams): ICommandActionResult {
     });
 
     // Credit the principal via a campaign-finances transaction (design D4).
-    const principal = new Money(params.principal);
+    const principal = new Money(params.principal).rounded();
     const transaction = {
       id: `tx-loan-${loan.id}`,
       type: TransactionType.LoanDisbursement,
@@ -427,11 +427,7 @@ export function takeLoan(params: ITakeLoanParams): ICommandActionResult {
       date: campaign.currentDate,
       description: `Loan disbursement: ${principal.format()}`,
     };
-    const finances = {
-      transactions: [...campaign.finances.transactions, transaction],
-      balance: campaign.finances.balance.add(principal),
-      loans: campaign.finances.loans,
-    };
+    const finances = recordTransaction(campaign.finances, transaction);
 
     const nextLoans: readonly ICampaignLoan[] = [
       ...(campaign.loans ?? []),

@@ -2403,7 +2403,7 @@ describe.each([false, true])(
         expect.objectContaining({
           code: 'INVALID_INTENT',
           intentId: expect.stringMatching(/^coop-ai:/),
-          reason: 'Intent could not be applied.',
+          reason: 'That order is not possible now.',
         }),
       ]);
       expect(await opponentCommandEvents()).toHaveLength(1); // the deferral

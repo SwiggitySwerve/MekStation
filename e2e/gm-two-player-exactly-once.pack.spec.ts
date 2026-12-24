@@ -32,7 +32,6 @@ import {
   advancePhase,
   advanceToMovement,
   captureMatchCreation,
-  connectLobby,
   deleteIdentities,
   markReady,
   openContextPage,
@@ -74,7 +73,7 @@ test.describe('tactical client exactly-once delivery', () => {
     test.setTimeout(180_000);
     const fixture = await openTacticalFixture(browser, request, 'duplicate');
     try {
-      await passToLock(fixture.hostPage, fixture.guestPage, /Lock movement/i);
+      await passToLock(fixture.hostPage, fixture.guestPage, /Lock Movement/i);
       fixture.harness.arm();
       await lockInto(fixture.hostPage, fixture.guestPage, /Shooting/i);
       await expect(fixture.guestPage.getByTestId('phase-name')).toContainText(
@@ -107,7 +106,7 @@ test.describe('tactical client exactly-once delivery', () => {
     test.setTimeout(180_000);
     const fixture = await openTacticalFixture(browser, request, 'reconnect');
     try {
-      await passToLock(fixture.hostPage, fixture.guestPage, /Lock movement/i);
+      await passToLock(fixture.hostPage, fixture.guestPage, /Lock Movement/i);
       fixture.harness.arm();
       await lockInto(fixture.hostPage, fixture.guestPage, /Shooting/i);
       const target = requiredTarget(fixture.harness);
@@ -147,7 +146,7 @@ test.describe('tactical client exactly-once delivery', () => {
     test.setTimeout(180_000);
     const fixture = await openTacticalFixture(browser, request, 'gap');
     try {
-      await passToLock(fixture.hostPage, fixture.guestPage, /Lock movement/i);
+      await passToLock(fixture.hostPage, fixture.guestPage, /Lock Movement/i);
       fixture.harness.arm();
       await lockInto(fixture.hostPage, fixture.guestPage, /Shooting/i);
       const target = requiredTarget(fixture.harness);
@@ -173,7 +172,7 @@ test.describe('tactical client exactly-once delivery', () => {
       );
       // The recovered guest is a full participant again: it passes its
       // own activation and both sides lock into Melee.
-      await passToLock(fixture.hostPage, fixture.guestPage, /Lock shooting/i);
+      await passToLock(fixture.hostPage, fixture.guestPage, /Lock Shooting/i);
       await lockInto(fixture.hostPage, fixture.guestPage, /Melee/i);
       await expect(fixture.guestPage.getByTestId('phase-name')).toContainText(
         /Melee/i,
@@ -191,13 +190,15 @@ test.describe('tactical client exactly-once delivery', () => {
     test.setTimeout(180_000);
     const fixture = await openTacticalFixture(browser, request, 'collision');
     try {
-      await passToLock(fixture.hostPage, fixture.guestPage, /Lock movement/i);
+      await passToLock(fixture.hostPage, fixture.guestPage, /Lock Movement/i);
       fixture.harness.arm();
       await lockInto(fixture.hostPage, fixture.guestPage, /Shooting/i);
       const target = requiredTarget(fixture.harness);
       await expect(
-        fixture.guestPage.getByTestId('intent-error-toast'),
-      ).toContainText(/PROTOCOL_VIOLATION.*sequence-collision/i, {
+        fixture.guestPage
+          .getByTestId('intent-error-toast')
+          .locator('[data-code="PROTOCOL_VIOLATION"]'),
+      ).toBeVisible({
         timeout: 15_000,
       });
 
@@ -265,7 +266,6 @@ async function openTacticalFixture(
     await hostPage.waitForURL(/\/multiplayer\/lobby\/[A-Z0-9]+$/, {
       timeout: 30_000,
     });
-    await connectLobby(hostPage, HOST_PASSWORD);
 
     const guest = await seedIdentity(
       request,
@@ -282,7 +282,6 @@ async function openTacticalFixture(
       }),
       guestPage.getByRole('button', { name: 'Join match' }).click(),
     ]);
-    await connectLobby(guestPage, GUEST_PASSWORD);
     await markReady(hostPage, 'alpha-1');
     await markReady(guestPage, 'bravo-1');
     await hostPage.getByRole('button', { name: 'Launch match' }).click();

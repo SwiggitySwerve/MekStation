@@ -77,7 +77,7 @@ function BattleScreen({
             />
           ) : (
             <Notice
-              action={<Button onClick={onReturn}>Return to campaign</Button>}
+              action={<Button onClick={onReturn}>Return to Campaign</Button>}
             >
               Battle review unavailable.
             </Notice>
@@ -88,7 +88,7 @@ function BattleScreen({
   }
   const returnButton = (
     <Button variant="secondary" disabled={busy} onClick={onReturn}>
-      Return to campaign
+      Return to Campaign
     </Button>
   );
   const rules = (
@@ -154,7 +154,7 @@ export function SoloOperationsScreen(props: ISoloScreenProps): ReactElement {
         <ErrorNotice controller={controller} />
         {busy && <LoadingState message="Loading saved campaign…" />}
         {props.matchId && !busy && (
-          <Button onClick={() => onOpen()}>Return to campaign</Button>
+          <Button onClick={() => onOpen()}>Return to Campaign</Button>
         )}
       </PageLayout>
     );

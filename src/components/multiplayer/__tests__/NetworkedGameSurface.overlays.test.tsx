@@ -1,6 +1,6 @@
 /**
  * IntentErrorToast notice kinds: a rewind that cleared pending orders is
- * information, not a server refusal, so it must not read as "Action rejected".
+ * information, not a server refusal, so it must not read as a refusal.
  */
 
 import { fireEvent, render, screen, within } from '@testing-library/react';
@@ -64,12 +64,23 @@ describe('IntentErrorToast notice kinds', () => {
       );
 
       const toast = screen.getByRole('alert');
-      expect(toast).toHaveTextContent(
-        'Action rejected (INVALID_INTENT): wrong phase',
-      );
+      expect(toast).toHaveTextContent(/^wrong phase$/);
       expect(
         within(toast).getByRole('button', { name: 'Dismiss rejected action' }),
       ).toBeTruthy();
     },
   );
+
+  it('says a refusal in words, never the code', () => {
+    render(
+      <IntentErrorToast
+        code="STALE_BRANCH"
+        reason="resync-to-active-head"
+        onDismiss={jest.fn()}
+      />,
+    );
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      /^The battle has moved on\. Look again, then give the order\.$/,
+    );
+  });
 });

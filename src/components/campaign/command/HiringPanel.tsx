@@ -21,12 +21,15 @@ import type { IPersonnelMarketOffer } from '@/types/campaign/markets/marketTypes
 
 import { CampaignRow } from '@/components/campaign/CampaignRow';
 import { Badge, Button, buttonClasses, EmptyState } from '@/components/ui';
+import { recruitRosterEntry } from '@/lib/campaign/markets/hiredRecruit';
 import { hiringPrice } from '@/lib/campaign/markets/offerLifecycle';
+import { supportSkillText } from '@/lib/campaign/personnel/supportSkills';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 import {
   CampaignPersonnelRole,
   getRoleCategory,
 } from '@/types/campaign/enums/CampaignPersonnelRole';
+import { PersonnelMarketStyle } from '@/types/campaign/markets/marketTypes';
 import { Money } from '@/types/campaign/Money';
 
 /** Better-trained recruits read greener; green and unknown levels amber. */
@@ -98,11 +101,13 @@ function CandidateCard({
   blockedReason,
   price,
 }: CandidateCardProps): React.ReactElement {
-  // The candidate skill set is a `{ skill: level }` record — flatten it
-  // into "Gunnery 3 / Piloting 4" for display.
-  const skillSummary = Object.entries(offer.skills)
-    .map(([skill, level]) => `${titleCase(skill)} ${level}`)
-    .join(' / ');
+  // An offer stores one number for every support job; what the person can do
+  // follows from their job and experience once they are hired.
+  const skillSummary =
+    supportSkillText(recruitRosterEntry(offer, new Date(0))) ??
+    Object.entries(offer.skills)
+      .map(([skill, level]) => `${titleCase(skill)} ${level}`)
+      .join(' / ');
 
   return (
     <CampaignRow
@@ -184,6 +189,30 @@ export function HiringPanel({
     useCampaignStore(),
     (state) => state.campaign?.options,
   );
+
+  const style = options?.personnelMarketStyle ?? PersonnelMarketStyle.DISABLED;
+  if (
+    candidates.length === 0 &&
+    campaignHref &&
+    style === PersonnelMarketStyle.DISABLED
+  ) {
+    return (
+      <EmptyState
+        title="Hiring Is Off"
+        message="Nobody applies in this campaign until its Hiring Market option is on."
+        action={
+          <Link
+            prefetch={false}
+            href={`${campaignHref}/options`}
+            className={buttonClasses('primary')}
+          >
+            Options
+          </Link>
+        }
+        data-testid="command-empty"
+      />
+    );
+  }
 
   if (candidates.length === 0) {
     return (
