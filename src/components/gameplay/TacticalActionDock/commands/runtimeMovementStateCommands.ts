@@ -4,6 +4,7 @@ import {
   runtimeConversionActionUnavailableReason,
   runtimeConversionCommandMetadata,
 } from '@/lib/battle-session/planning/runtimeConversionRules';
+import { runtimeStateUnavailableReason } from '@/lib/battle-session/planning/runtimeMovementStateAvailability';
 import {
   GamePhase,
   type ITacticalCommand,
@@ -12,7 +13,6 @@ import {
 } from '@/types/gameplay';
 
 import { buildRuntimeAltitudeCommands } from './runtimeAltitudeCommands';
-import { runtimeStateUnavailableReason } from './runtimeMovementStateAvailability';
 
 export function buildRuntimeMovementStateCommands(
   ctx: ITacticalCommandContext | undefined,
