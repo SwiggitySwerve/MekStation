@@ -77,10 +77,7 @@ export function CompletedGame({
           {winnerText}
         </div>
         <p className="text-text-theme-secondary mb-8 text-lg">
-          {victoryReasonLabel(
-            reason as IPostBattleReport['reason'],
-            result === 'defeat' ? 'loser' : 'winner',
-          )}
+          {victoryReasonLabel(reason as IPostBattleReport['reason'], result)}
         </p>
 
         {session?.currentState.sequencedTurns && (

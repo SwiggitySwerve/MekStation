@@ -99,11 +99,7 @@ export function VictoryScreen({
     color: outcomeColorClass,
   } = battleResultBanner(report.winner, playerSide);
 
-  // battleEndLabel takes 'winner'|'loser' perspective. The loser
-  // gets the personalized "You conceded" copy.
-  const perspective: 'winner' | 'loser' =
-    outcome === 'defeat' ? 'loser' : 'winner';
-  const reasonText = battleEndLabel(report, perspective);
+  const reasonText = battleEndLabel(report, outcome);
 
   const unitColumns: DataColumn<IPostBattleReport['units'][number]>[] = [
     ...UNIT_RESULT_COLUMNS,

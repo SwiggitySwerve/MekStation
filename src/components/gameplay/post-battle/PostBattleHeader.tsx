@@ -14,6 +14,8 @@
 
 import React from 'react';
 
+import type { BattleResult } from '@/types/gameplay/BattleResult';
+
 import {
   type ICombatOutcome,
   CombatEndReason,
@@ -36,15 +38,12 @@ export interface PostBattleHeaderProps {
 }
 
 /** The same words as the victory screen, from this player's side. */
-function endReasonLabel(
-  reason: CombatEndReason,
-  perspective: 'winner' | 'loser',
-): string {
+function endReasonLabel(reason: CombatEndReason, result: BattleResult): string {
   switch (reason) {
     case CombatEndReason.Destruction:
-      return victoryReasonLabel('destruction');
+      return victoryReasonLabel('destruction', result);
     case CombatEndReason.Concede:
-      return victoryReasonLabel('concede', perspective);
+      return victoryReasonLabel('concede', result);
     case CombatEndReason.TurnLimit:
       return victoryReasonLabel('turn_limit');
     case CombatEndReason.ObjectiveMet:
@@ -66,7 +65,6 @@ export function PostBattleHeader({
     label: outcomeLabel,
     color: outcomeColorClass,
   } = battleResultBanner(outcome.report.winner, playerSide);
-  const perspective = outcomeKey === 'defeat' ? 'loser' : 'winner';
 
   return (
     <div
@@ -84,8 +82,8 @@ export function PostBattleHeader({
         className="text-text-theme-secondary mt-2 text-base"
         data-testid="post-battle-end-reason"
       >
-        {crippleEndLabel(outcome.report, perspective) ??
-          endReasonLabel(outcome.endReason, perspective)}{' '}
+        {crippleEndLabel(outcome.report, outcomeKey) ??
+          endReasonLabel(outcome.endReason, outcomeKey)}{' '}
         &middot; Turn {outcome.report.turnCount}
       </p>
       {contractName ? (

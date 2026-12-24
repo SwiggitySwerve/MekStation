@@ -221,7 +221,15 @@ describe('authored scenario rules editor smoke test', () => {
         screen.getByTestId(`optional-rule-${rule.id}`),
       ).toBeInTheDocument();
     }
-    expect(screen.getByTestId('optional-rule-tacops_los1')).toBeChecked();
+    expect(
+      screen.getByRole('switch', { name: /Diagrammed Line of Sight/ }),
+    ).toBeChecked();
+    expect(screen.getByText('Trip Attacks')).toBeInTheDocument();
+    expect(screen.getByText('Grappling')).toBeInTheDocument();
+    // Nothing that can be fielded reads it, so it is not offered.
+    expect(
+      screen.queryByTestId('optional-rule-tacops_leg_damage'),
+    ).not.toBeInTheDocument();
     const quirks = screen.getByTestId('optional-rule-quirks_off');
     expect(quirks).toBeChecked();
     fireEvent.click(quirks);

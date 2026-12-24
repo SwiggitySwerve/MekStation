@@ -73,10 +73,7 @@ function MatchReportHeader({
         className="text-text-theme-secondary mt-3 text-lg"
         data-testid="match-report-reason"
       >
-        {battleEndLabel(
-          report,
-          outcome.result === 'defeat' ? 'loser' : 'winner',
-        )}
+        {battleEndLabel(report, outcome.result)}
       </p>
       <p
         className="text-text-theme-secondary mt-1 text-sm"
