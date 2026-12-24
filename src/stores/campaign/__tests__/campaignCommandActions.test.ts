@@ -233,6 +233,45 @@ describe('campaignCommandActions', () => {
   // ===========================================================================
 
   describe('hireCandidate', () => {
+    it.each([
+      { pay: false, charged: false },
+      { pay: true, charged: true },
+      { pay: undefined, charged: true },
+    ])('charges by payForRecruitment $pay', ({ pay, charged }) => {
+      const campaign = seedCampaign();
+      const offer = SAMPLE_CANDIDATES[0];
+      useCampaignStore()
+        .getState()
+        .updateCampaign({
+          options: { ...campaign.options, payForRecruitment: pay },
+        } as Partial<ICampaign>);
+      const before = currentCampaign().finances;
+
+      expect(hireCandidate(offer.id)).toEqual({ applied: true });
+
+      const after = currentCampaign().finances;
+      expect(after.balance.amount).toBe(
+        before.balance.amount - (charged ? offer.hireCost : 0),
+      );
+      expect(after.transactions.length).toBe(
+        before.transactions.length + (charged ? 1 : 0),
+      );
+      expect(useCampaignRosterStore.getState().pilots).toHaveLength(1);
+    });
+
+    it('hires for free with a negative balance when hiring costs nothing', () => {
+      const campaign = seedCampaign();
+      useCampaignStore()
+        .getState()
+        .updateCampaign({
+          options: { ...campaign.options, payForRecruitment: false },
+          finances: { ...campaign.finances, balance: new Money(-5) },
+        } as Partial<ICampaign>);
+
+      expect(hireCandidate(SAMPLE_CANDIDATES[0].id)).toEqual({ applied: true });
+      expect(currentCampaign().finances.balance.amount).toBe(-5);
+    });
+
     it.each([-1, NaN, Infinity])(
       'refuses an invalid hire cost %s without mutation',
       (hireCost) => {

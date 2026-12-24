@@ -1,6 +1,7 @@
 /** Local offer eligibility and compatible recovery. Authority stays on the host. */
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
+import type { ICampaignOptions } from '@/types/campaign/CampaignOptions';
 import type {
   IPersonnelMarketOffer,
   IUnitMarketOffer,
@@ -79,13 +80,26 @@ export function purchaseTransactionId(offerId: string): string {
   return `tx-purchase-${offerId}`;
 }
 
+/**
+ * What hiring `offer` costs, asked when the person is hired: nothing when the
+ * campaign does not pay for hiring (MekHQ e7adc2c CampaignOption.java:811,
+ * ForceHumanResources.java:2560). Unset, as in older saves, means it pays.
+ */
+export function hiringPrice(
+  options: Pick<ICampaignOptions, 'payForRecruitment'> | undefined,
+  offer: { readonly hireCost: number },
+): number {
+  return options?.payForRecruitment === false ? 0 : offer.hireCost;
+}
+
+/** Why `cost` cannot be paid. A cost of nothing is never refused. */
 export function marketFundsRefusal(
   campaign: ICampaign,
   cost: Money,
 ): string | undefined {
   if (!Number.isFinite(cost.amount) || cost.isNegative())
     return 'Invalid offer cost';
-  return campaign.finances.balance.compareTo(cost) < 0
+  return !cost.isZero() && campaign.finances.balance.compareTo(cost) < 0
     ? 'Insufficient funds'
     : undefined;
 }
@@ -154,10 +168,13 @@ function isPersonnelOfferConsumed(
 }
 
 function isUnitOfferConsumed(
-  campaign: ICampaign,
+  campaign: ICampaignWithCommand,
   offer: IUnitMarketOffer,
 ): boolean {
   return (
+    !!campaign.unitDeliveries?.some(
+      ({ unitId }) => unitId === boughtUnitId(offer.id),
+    ) ||
     campaign.finances.transactions.some(
       (tx) => tx.id === purchaseTransactionId(offer.id),
     ) ||

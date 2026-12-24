@@ -13,21 +13,26 @@ import type {
   ICampaignIntentContext,
 } from '@/lib/multiplayer/server/CampaignMatchHostIntent';
 import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
+import type { ICampaignOptions } from '@/types/campaign/CampaignOptions';
 import type { IContract } from '@/types/campaign/Mission';
 
 import { isStarMapLoaded } from '@/lib/starmap/starMap';
 import { closedSystemReason } from '@/lib/starmap/systemAccess';
+
+import { hiringPrice } from './offerLifecycle';
 
 /**
  * A stored personnel offer as an authoritative hire fact, or `null` when it
  * is not one. Every field the hire commits must be PRESENT: a missing price
  * must never become a free recruit, and a missing name must never become a
  * pilot the market did not offer. Takes the offer as untrusted JSON because
- * a saved row is read as JSON.
+ * a saved row is read as JSON. The cost is what the authority's own campaign
+ * `options` charge now (`hiringPrice`).
  */
 export function authoritativePersonnelOfferOf(
   stored: Readonly<Record<string, unknown>>,
   campaignDate: string,
+  options?: Pick<ICampaignOptions, 'payForRecruitment'>,
 ): IAuthoritativePersonnelOffer | null {
   const { id, name, hireCost, expirationDate } = stored;
   if (
@@ -42,7 +47,13 @@ export function authoritativePersonnelOfferOf(
   ) {
     return null;
   }
-  return { offerId: id, name, hireCost, expirationDate, campaignDate };
+  return {
+    offerId: id,
+    name,
+    hireCost: hiringPrice(options, { hireCost }),
+    expirationDate,
+    campaignDate,
+  };
 }
 
 /** A contract offer as an authoritative acceptance fact. */
@@ -95,6 +106,7 @@ export function campaignMarketIntentContext(
         : authoritativePersonnelOfferOf(
             offer as unknown as Readonly<Record<string, unknown>>,
             campaign.currentDate.toISOString(),
+            campaign.options,
           );
     },
     contractOffer: (contractId) => {

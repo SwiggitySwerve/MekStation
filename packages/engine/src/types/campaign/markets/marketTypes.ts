@@ -145,6 +145,25 @@ export interface IUnitMarketOffer {
 
   /** ISO date string when this offer expires */
   readonly expirationDate: string;
+
+  /**
+   * Days from a purchase until the unit joins, rolled with the offer. Absent:
+   * it joins at once.
+   */
+  readonly transitDays?: number;
+}
+
+/** A unit that is bought and paid for and has not arrived. */
+export interface IUnitDelivery {
+  /** The roster id the unit takes when it joins. */
+  readonly unitId: string;
+  /** The canonical design it is. */
+  readonly unitRef: string;
+  readonly unitName: string;
+  readonly chassisVariant: string;
+  readonly quality: string;
+  /** The day it joins, as YYYY-MM-DD. */
+  readonly arrivesOn: string;
 }
 
 // =============================================================================

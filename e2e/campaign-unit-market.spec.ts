@@ -23,7 +23,11 @@ async function openMarket(page: Page): Promise<void> {
       await updateCampaign({
         rngSeed: seed,
         currentDate: new Date('3025-01-01T00:00:00.000Z'),
-        options: { ...campaign.options, unitMarketMethod: 'atb_monthly' },
+        options: {
+          ...campaign.options,
+          unitMarketMethod: 'atb_monthly',
+          instantUnitMarketDelivery: true,
+        },
       });
       await store.getState().advanceDay();
       if (store.getState().campaign.unitMarket?.length) return;

@@ -1,0 +1,112 @@
+/**
+ * A bought unit on its way: how long it takes, when it is due and what the
+ * campaign becomes when it joins. A unit on its way is in no force and on no
+ * roster; it is only the entry in `unitDeliveries`.
+ */
+import type { ICampaign } from '@/types/campaign/Campaign';
+import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
+import type {
+  IUnitDelivery,
+  IUnitMarketOffer,
+} from '@/types/campaign/markets/marketTypes';
+import type { PartQuality } from '@/types/campaign/quality/PartQuality';
+
+import { createKeyedRandom } from '@/lib/campaign/utils/campaignRng';
+import { UnitMarketType } from '@/types/campaign/markets/marketTypes';
+import { NEW_UNIT_MAINTENANCE } from '@/types/campaign/quality/IUnitQuality';
+
+import {
+  deliveryDateFrom,
+  roll1d6,
+  transitUnitsFor,
+} from '../acquisition/deliveryTime';
+
+const DAY_MS = 86_400_000;
+
+const dayOf = (date: Date): string => date.toISOString().slice(0, 10);
+
+/**
+ * The days a new offer takes to arrive: an availability of 2d6-2, then the
+ * part transit time in the campaign's transit unit, counted on the calendar
+ * from today. MekHQ e7adc2c6f AbstractUnitMarket.java:253-257,
+ * Campaign.java:5641-5656. The dice are keyed by the offer.
+ */
+export function rollUnitTransitDays(
+  campaign: ICampaign,
+  offerId: string,
+): number {
+  const random = createKeyedRandom(campaign, `unit-transit:${offerId}`);
+  const availability = roll1d6(random) + roll1d6(random) - 2;
+  const arrives = deliveryDateFrom(
+    campaign.currentDate,
+    transitUnitsFor(availability, random),
+    campaign.options.acquisitionTransitUnit,
+  );
+  return Math.round(
+    (arrives.getTime() - campaign.currentDate.getTime()) / DAY_MS,
+  );
+}
+
+/**
+ * The days from buying `offer` until the unit joins; 0 is at once. An employer
+ * sells at once, and so does a campaign with instant delivery on, which a save
+ * without the option has (MekHQ e7adc2c6f UnitMarketPane.java:558-559).
+ */
+export function unitDeliveryDays(
+  { options }: Pick<ICampaign, 'options'>,
+  offer: Pick<IUnitMarketOffer, 'marketType' | 'transitDays'>,
+): number {
+  return options.instantUnitMarketDelivery === false &&
+    offer.marketType !== UnitMarketType.EMPLOYER
+    ? (offer.transitDays ?? 0)
+    : 0;
+}
+
+/** The day a unit bought today with `days` of transit arrives, YYYY-MM-DD. */
+export function unitArrivalDay(today: Date, days: number): string {
+  return dayOf(new Date(today.getTime() + days * DAY_MS));
+}
+
+/** The deliveries whose day has come. */
+export function dueUnitDeliveries(
+  campaign: ICampaignWithCommand,
+): readonly IUnitDelivery[] {
+  const today = dayOf(campaign.currentDate);
+  return (campaign.unitDeliveries ?? []).filter(
+    ({ arrivesOn }) => arrivesOn <= today,
+  );
+}
+
+/**
+ * The campaign with a delivered unit: in the root force, new to maintenance
+ * in the quality it was bought in, and off the list of deliveries. Undefined
+ * when the campaign has no root force.
+ */
+export function campaignWithDeliveredUnit(
+  campaign: ICampaignWithCommand,
+  { unitId, quality }: IUnitDelivery,
+): ICampaignWithCommand | undefined {
+  const rootForce = campaign.forces.get(campaign.rootForceId);
+  if (!rootForce) return undefined;
+  const forces = new Map(campaign.forces);
+  if (!rootForce.unitIds.includes(unitId))
+    forces.set(rootForce.id, {
+      ...rootForce,
+      unitIds: [...rootForce.unitIds, unitId],
+      updatedAt: new Date().toISOString(),
+    });
+  return {
+    ...campaign,
+    forces,
+    unitMaintenance: {
+      ...campaign.unitMaintenance,
+      [unitId]: {
+        ...NEW_UNIT_MAINTENANCE,
+        quality: quality as PartQuality,
+      },
+    },
+    unitDeliveries: campaign.unitDeliveries?.filter(
+      (one) => one.unitId !== unitId,
+    ),
+  };
+}

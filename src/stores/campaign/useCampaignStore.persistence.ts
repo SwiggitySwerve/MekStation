@@ -25,6 +25,7 @@ import type {
 import type { ILoan } from '@/types/campaign/Loan';
 import type {
   IPersonnelMarketOffer,
+  IUnitDelivery,
   IUnitMarketOffer,
 } from '@/types/campaign/markets/marketTypes';
 import type { IPartsInventoryItem } from '@/types/campaign/PartsInventory';
@@ -177,6 +178,8 @@ export interface SerializedCampaignState {
   activeContract?: ICampaignActiveContract;
   /** Unit-market offers stored by unitMarketProcessor (audit D-7, W3.4). */
   unitMarket?: readonly IUnitMarketOffer[];
+  /** Bought units that have not arrived yet. */
+  unitDeliveries?: readonly IUnitDelivery[];
   /**
    * Campaign RNG seed for replayable daily rolls (audit D-10, W3.4).
    * Absent on pre-fix snapshots — consumers fall back to an id-derived
@@ -361,6 +364,7 @@ export function serializeCampaign(
     contractMarket: extended.contractMarket,
     activeContract: extended.activeContract,
     unitMarket: extended.unitMarket,
+    unitDeliveries: extended.unitDeliveries,
     combatTeams: campaign.combatTeams,
     refitOrders: campaign.refitOrders,
     unitConfigurations: campaign.unitConfigurations,
@@ -478,6 +482,7 @@ export function deserializeCampaign(
     contractMarket: rehydrateContractMarket(serialized.contractMarket),
     activeContract: serialized.activeContract,
     unitMarket: serialized.unitMarket,
+    unitDeliveries: serialized.unitDeliveries,
     combatTeams: serialized.combatTeams,
     refitOrders: serialized.refitOrders,
     unitConfigurations: serialized.unitConfigurations,

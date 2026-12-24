@@ -23,8 +23,12 @@ import {
   LIFECYCLE_UNSUPPORTED_CODE,
 } from '@/lib/campaign/persistence/lifecycleReaderGate';
 import { installCampaignPersistenceWiring } from '@/stores/campaign/campaignPersistenceWiring';
+import { deliverDueUnits } from '@/stores/campaign/unitDeliveryActions';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
-import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
+import {
+  useCampaignStore,
+  useCampaignStore as getCampaignStore,
+} from '@/stores/campaign/useCampaignStore';
 
 import { campaignRouteIdFromRouter } from './campaignRouteIdentity';
 import { useGuestRecordRefresh } from './useGuestRecordRefresh';
@@ -208,7 +212,10 @@ export function useCampaignRouteLoader({
     }
 
     setRequestedCampaignId(routeCampaignId);
-    void loadCampaign(routeCampaignId);
+    // A bought unit whose arrival was not saved joins once the campaign is read.
+    void Promise.resolve(loadCampaign(routeCampaignId)).then((loaded) => {
+      if (loaded) return deliverDueUnits(getCampaignStore().getState);
+    });
   }, [
     baseVersion,
     campaign,

@@ -43,6 +43,7 @@ import type {
 } from './LegacyCombatStateMigration';
 import type {
   IPersonnelMarketOffer,
+  IUnitDelivery,
   IUnitMarketOffer,
 } from './markets/marketTypes';
 import type { IMission } from './Mission';
@@ -296,6 +297,8 @@ export interface SerializedCampaignBody {
   readonly activeContract?: ICampaignActiveContract;
   /** Unit-market offers stored by unitMarketProcessor (audit D-7, W3.4). */
   readonly unitMarket?: readonly IUnitMarketOffer[];
+  /** Bought units that have not arrived yet. */
+  readonly unitDeliveries?: readonly IUnitDelivery[];
   /** Server-backed projection of the separate campaign roster store. */
   readonly rosterProjection?: SerializedCampaignRosterState;
 }
