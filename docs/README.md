@@ -21,7 +21,7 @@ Work that is wanted but not built is in [Open Work](./OPEN-WORK.md).
 - [Open Work](./OPEN-WORK.md) - What is not built yet and still wanted
 - [Owner Decisions](./OWNER-DECISIONS.md) - Decisions that still bind
 - [Rule Sets](./RULE-SETS.md) - Total Warfare against Core, line by line
-- [Shared Games Design](./SHARED-GAMES-DESIGN.md) - How devices share one game (proposal)
+- [Shared Games Design](./SHARED-GAMES-DESIGN.md) - How devices share one game; step 1 is built
 - [Campaign House Rules](./CAMPAIGN-HOUSE-RULES.md) - The rules a game master can change
 
 ### Development
