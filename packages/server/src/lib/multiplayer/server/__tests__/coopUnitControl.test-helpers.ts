@@ -1,6 +1,8 @@
 /**
  * A three-player co-op mission on a real durable store. `guest` deploys two
- * units, `host` and `ally` one each, and the server plays `opponent`.
+ * units, `host` and `ally` one each, and the server plays `opponent`. With
+ * `teams` it is a hosted match of `host` and `ally` against `guest` and
+ * `rival`, whose units belong to their seats.
  */
 import { rm } from 'node:fs/promises';
 import path from 'node:path';
@@ -33,6 +35,7 @@ import { DEFAULT_HOUSE_RULES_DRAFT } from '@/types/gameplay/HouseRules';
 import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
 import { getActivePhaseUnitId } from '@/utils/gameplay/gameSessionCore';
 import { reviewHouseRules } from '@/utils/gameplay/houseRules';
+import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
 import atlas from '../../../../../../../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json';
 import { _resetCampaignHostRegistry } from '../CampaignHostRegistry';
@@ -61,6 +64,53 @@ export const OWNERS: Readonly<Record<string, string>> = {
   'unit-ally': 'ally',
 };
 
+/** The hosted two-against-two match: one unit for each seat, in seat order. */
+export const TEAM_OWNERS: Readonly<Record<string, string>> = {
+  'unit-host': 'host',
+  'unit-ally': 'ally',
+  'unit-guest': 'guest',
+  'unit-rival': 'rival',
+};
+
+const TEAM_SEATS = [
+  ['alpha-1', 'Alpha', 'host'],
+  ['alpha-2', 'Alpha', 'ally'],
+  ['bravo-1', 'Bravo', 'guest'],
+  ['bravo-2', 'Bravo', 'rival'],
+] as const;
+
+/** What sets the hosted match apart from the mission: seats and no owners. */
+function teamMeta(
+  unitRef: string,
+): Pick<
+  IMatchMeta,
+  'playerIds' | 'sideAssignments' | 'unitBootstrap' | 'layout' | 'seats'
+> {
+  const side = (name: string) => (name === 'Alpha' ? 'player' : 'opponent');
+  return {
+    layout: '2v2',
+    playerIds: TEAM_SEATS.map(([, , playerId]) => playerId),
+    sideAssignments: TEAM_SEATS.map(([, name, playerId]) => ({
+      playerId,
+      side: side(name),
+    })),
+    unitBootstrap: TEAM_SEATS.map(([, name, playerId], index) => ({
+      unitId: `unit-${playerId}`,
+      unitRef,
+      side: side(name),
+      startHex: { q: name === 'Alpha' ? -4 : 4, r: index % 2 },
+    })),
+    seats: TEAM_SEATS.map(([slotId, name, playerId], index) => ({
+      slotId,
+      side: name,
+      seatNumber: (index % 2) + 1,
+      kind: 'human',
+      occupant: { playerId, displayName: playerId },
+      ready: true,
+    })),
+  };
+}
+
 export function crewSocket() {
   const frames: IServerMessage[] = [];
   return {
@@ -81,6 +131,10 @@ export interface ICrewOptions {
   readonly separateGm?: boolean;
   /** Two humans against each other instead of a co-op mission. */
   readonly versus?: boolean;
+  /** Two players on each side of a hosted match instead of a co-op mission. */
+  readonly teams?: boolean;
+  /** Changes to the stored match before the battle opens. */
+  readonly meta?: (meta: IMatchMeta) => IMatchMeta;
   /** Catalog designs for some units; the rest are the fixture Atlas. */
   readonly unitRefs?: Readonly<Record<string, string>>;
   /** Deployers who never open the battle. */
@@ -101,6 +155,7 @@ export class CrewBattle {
   readonly sockets = new Map<string, CrewSocket>();
   private dir = '';
   private orders = 0;
+  private owners = OWNERS;
 
   static async open(options: ICrewOptions = {}): Promise<CrewBattle> {
     const battle = new CrewBattle();
@@ -135,11 +190,14 @@ export class CrewBattle {
     if (!created.success || !created.data)
       throw new Error('fixture unit creation failed');
     const unitRef = created.data.id;
-    const deploying = options.versus
-      ? ['host', 'guest']
-      : ['host', 'guest', 'ally'];
+    if (options.teams) this.owners = TEAM_OWNERS;
+    const deploying = options.teams
+      ? Object.values(TEAM_OWNERS)
+      : options.versus
+        ? ['host', 'guest']
+        : ['host', 'guest', 'ally'];
     const players = options.separateGm ? ['gm', ...deploying] : deploying;
-    const meta: IMatchMeta = {
+    const crewMeta: IMatchMeta = {
       matchId: CREW_MATCH,
       hostPlayerId: players[0],
       playerIds: players,
@@ -222,6 +280,10 @@ export class CrewBattle {
             },
           }),
     };
+    const base = options.teams
+      ? { ...crewMeta, coopMission: undefined, ...teamMeta(unitRef) }
+      : crewMeta;
+    const meta = options.meta?.(base) ?? base;
     await this.store.createMatch(meta);
     const bootstrap = await buildMatchHostBootstrapFromMeta(meta, {
       diceSeed: 1,
@@ -305,12 +367,24 @@ export class CrewBattle {
   }
 
   commander = (unitId: string): string =>
-    this.state.units[unitId].controllerPlayerId ?? OWNERS[unitId];
+    this.state.units[unitId].controllerPlayerId ?? this.owners[unitId];
 
   /** Pass through the current phase and enter the next one. */
   async nextPhase(by: string): Promise<void> {
     await this.passUntil(() => this.activeUnitId === null);
-    const errors = refusals(await this.order(by, { kind: 'AdvancePhase' }));
+    const winner = pendingInitiativeWinner(this.host.getSessionForTests());
+    const chooser =
+      winner === null || this.owners === OWNERS
+        ? by
+        : this.commander(winner === 'player' ? 'unit-host' : 'unit-guest');
+    const errors = refusals(
+      await this.order(chooser, {
+        kind: 'AdvancePhase',
+        ...(winner !== null && this.owners === TEAM_OWNERS
+          ? { firstMover: winner }
+          : {}),
+      }),
+    );
     if (errors.length > 0) throw new Error(errors.join());
   }
 
@@ -318,7 +392,7 @@ export class CrewBattle {
   async passUntil(done: () => boolean): Promise<void> {
     for (let step = 0; step < 12 && !done(); step += 1) {
       const unitId = this.activeUnitId;
-      if (unitId === null || !(unitId in OWNERS)) break;
+      if (unitId === null || !(unitId in this.owners)) break;
       const errors = refusals(await this.pass(this.commander(unitId), unitId));
       if (errors.length > 0) throw new Error(errors.join());
     }

@@ -352,7 +352,7 @@ describe('NetworkedBattleHud — warnings stay on the board', () => {
       'inert',
     );
     expect(overlay.closest('[inert]')).toBeNull();
-    expect(overlay).toHaveTextContent('Waiting for bravo-1 to reconnect.');
+    expect(overlay).toHaveTextContent('Waiting for Guest to reconnect.');
     expect(isVisuallyHidden(overlay)).toBe(false);
     expect(menu()).not.toContainElement(overlay);
 

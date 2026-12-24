@@ -1,6 +1,6 @@
 /**
  * Baseline v1 replay schema for `UnitControlChanged`, the event that says
- * which player commands a co-op mission unit.
+ * which player commands a unit of a shared battle.
  */
 import { z } from 'zod';
 

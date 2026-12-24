@@ -41,6 +41,7 @@ export interface IServerBattleProps {
   readonly playerAdapted?: readonly ISoloCombatProfile[];
   readonly movementCapabilities?: ReadonlyMap<string, IMovementCapability>;
   readonly gate: CommandAvailability;
+  readonly commandedBy?: IServerBattleControls['commandedBy'];
   readonly onOrder: (order: CampaignAction) => void;
   readonly onOpponent?: () => void;
   readonly mode: IServerBattleControls['mode'];
@@ -51,6 +52,10 @@ export interface IServerBattleProps {
 }
 export function ServerBattle(props: IServerBattleProps): React.ReactElement {
   const { session, activeUnitId, playerSide, gate, onOrder } = props;
+  // A teammate's unit takes no orders here, like an opposing one.
+  const waitingFor = activeUnitId
+    ? props.commandedBy?.(activeUnitId)
+    : undefined;
   const state = session.currentState;
   const winner = pendingInitiativeWinner(session);
   const active = state.status === GameStatus.Active;
@@ -60,6 +65,7 @@ export function ServerBattle(props: IServerBattleProps): React.ReactElement {
     active &&
     inSync &&
     !winner &&
+    !waitingFor &&
     activeUnitId &&
     state.units[activeUnitId]?.side === playerSide
       ? activeUnitId
@@ -109,6 +115,7 @@ export function ServerBattle(props: IServerBattleProps): React.ReactElement {
         {...props}
         orderKey={key}
         actor={actor}
+        waitingFor={waitingFor}
         inSync={inSync}
         send={send}
         focus={store.getState().focusAttackTarget}
@@ -122,6 +129,8 @@ function ProjectedBattle({
   playerSide,
   playerAdapted,
   gate,
+  waitingFor,
+  commandedBy,
   viewerId,
   mode,
   paused,
@@ -138,6 +147,7 @@ function ProjectedBattle({
 }: IServerBattleProps & {
   readonly orderKey: string;
   readonly actor: string | null;
+  readonly waitingFor: string | undefined;
   readonly inSync: boolean;
   readonly focus: (id: string | null) => void;
   readonly send: IServerBattleProps['onOrder'];
@@ -206,7 +216,7 @@ function ProjectedBattle({
           label: opponent
             ? onOpponent
               ? 'Resolve Enemy Activation'
-              : 'Waiting for opponent'
+              : `Waiting for ${waitingFor ?? 'opponent'}`
             : advanceLabel(state),
           disabled: !allowed || (opponent && !onOpponent),
           disabledReason: gate.available ? undefined : gate.reason,
@@ -238,6 +248,7 @@ function ProjectedBattle({
       serverBattle={{
         mode,
         viewerId,
+        commandedBy,
         paused,
         source,
         details,

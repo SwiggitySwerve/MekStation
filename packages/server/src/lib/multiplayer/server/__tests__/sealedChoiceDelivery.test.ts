@@ -15,7 +15,6 @@ import { InteractiveSession } from '@/engine/InteractiveSession';
 import { _resetRateLimitBucketsForTests } from '@/lib/api/security';
 import { createSealedChoiceReveal } from '@/lib/battle-session/sealedChoices';
 import { filterSealedChoices } from '@/lib/battle-session/sealedChoices';
-import { readUnitOwners } from '@/lib/multiplayer/coopUnitControl';
 import {
   AuthorizedViewerResolver,
   mintVerifiedPrincipal,
@@ -31,6 +30,7 @@ import {
   type IServerMatchHostReconnectContext,
 } from '@/lib/multiplayer/server/ServerMatchHostReconnectLifecycle';
 import { sideOfPlayer } from '@/lib/multiplayer/server/sideAssignments';
+import { readUnitOwners } from '@/lib/multiplayer/unitCommand';
 import spectateHandler from '@/pages/api/multiplayer/matches/[id]/spectate';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
@@ -1056,6 +1056,9 @@ describe('concession side selection compatibility', () => {
         sendRefusal: jest.fn(),
         broadcastEvent: async () => undefined,
         maybeResume: jest.fn(),
+        takeOverSeat: async () => [],
+        noteSeatReplaced: async () => undefined,
+        unattendedSlots: [],
         installFreshCapture: jest.fn(),
         drainNewEvents: () => [],
         stampRollsOnNewEvents: (e) => e,

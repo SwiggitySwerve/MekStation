@@ -521,6 +521,7 @@
         "e2e/gm-two-player-token.pack.spec.ts",
         "e2e/multiplayer-live-vault-auth.spec.ts",
         "e2e/multiplayer-preview-labels.spec.ts",
+        "e2e/own-mech-control.spec.ts",
         "e2e/p2p-lobby-two-peer.probe.spec.ts",
         "e2e/playtest-mp-smoke.spec.ts"
       ],
