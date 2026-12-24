@@ -139,6 +139,7 @@ export function SkirmishLauncher({
       <DeploymentZonePreview
         radius={mapConfig.radius}
         preset={mapConfig.terrain}
+        board={mapConfig.board}
       />
 
       {showBvWarning && (

@@ -2,7 +2,7 @@
  * DeploymentZonePreview
  *
  * Non-interactive hex grid preview for the pre-battle setup screen.
- * Colors each hex with the terrain `createGridFromTerrainPreset` gives it
+ * Colors each hex with the terrain `createEncounterGrid` gives it
  * (the function the battle builds its grid with; it takes no seed), and
  * overlays per-side deployment zones (Player = west edge band in blue,
  * Opponent = east edge band in red) with semi-transparent tints.
@@ -17,9 +17,10 @@ import { useMemo, useState } from 'react';
 import { Card } from '@/components/ui';
 import { hexToPixel as layoutHexToPixel } from '@/constants/hexMap';
 import { TERRAIN_COLORS } from '@/constants/terrain';
-import { TerrainPreset } from '@/types/encounter';
+import { TerrainPreset, type IImportedBoard } from '@/types/encounter';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
-import { createGridFromTerrainPreset } from '@/utils/gameplay/sessionTerrain';
+import { createEncounterGrid } from '@/utils/gameplay/sessionTerrain';
+import { getPrimaryTerrainFeatureFromTerrainTag } from '@/utils/gameplay/terrainMovementCost';
 
 // =============================================================================
 // Public Props
@@ -30,6 +31,8 @@ export interface DeploymentZonePreviewProps {
   radius: number;
   /** Terrain preset selected by the user. */
   preset: TerrainPreset;
+  /** A loaded board file, drawn instead of the preset. */
+  board?: IImportedBoard | null;
 }
 
 // =============================================================================
@@ -102,17 +105,23 @@ function computeZones(radius: number): {
 export function DeploymentZonePreview({
   radius,
   preset,
+  board,
 }: DeploymentZonePreviewProps): React.ReactElement {
-  // Recompute everything when radius or preset changes — this guarantees
+  // Recompute everything when radius, preset or board changes — this guarantees
   // the spec's "preview updates within the same frame" requirement holds.
   const hexes = useMemo(
     () =>
       Array.from(
-        createGridFromTerrainPreset(radius, preset).hexes.values(),
-        // The generator only writes `TerrainType` values.
-        (hex) => ({ ...hex.coord, terrain: hex.terrain as TerrainType }),
+        createEncounterGrid({ radius, terrain: preset, board }).hexes.values(),
+        // A hex of a board can stack terrain; draw the topmost.
+        (hex) => ({
+          ...hex.coord,
+          terrain:
+            getPrimaryTerrainFeatureFromTerrainTag(hex.terrain)?.type ??
+            TerrainType.Clear,
+        }),
       ),
-    [radius, preset],
+    [radius, preset, board],
   );
   const zones = useMemo(() => computeZones(radius), [radius]);
   // Terrain types on this map, in `TerrainType` declaration order.
@@ -332,6 +341,8 @@ function prettyTerrainLabel(terrain: TerrainType): string {
     case TerrainType.Pavement:
       return 'Pavement';
     default:
-      return terrain;
+      return terrain
+        .replace(/_/g, ' ')
+        .replace(/\b\w/g, (c) => c.toUpperCase());
   }
 }
