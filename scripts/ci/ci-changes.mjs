@@ -185,11 +185,9 @@ function testPackagesFor(file) {
 
 const E2E = [/^e2e\//, /^playwright\.config\.[^/]+$/];
 
-const COMBAT_SCRIPT = 'scripts/qc/validate-combat-suite.mjs';
-const COMBAT_TEST_RE = new RegExp(
-  `^\\s*'(${SOURCE_ROOT_PATTERN}/[^']+)',?$`,
-  'gm',
-);
+/** The test file "Run full-size combat proofs" runs in pr-checks.yml. */
+export const COMBAT_PROOF_TEST =
+  'packages/engine/src/simulation/__tests__/simulation-combat-integration.test.ts';
 
 /**
  * Closure-gated checks. `entries` returns the files the check starts from;
@@ -210,12 +208,10 @@ export const CLOSURE_GATES = {
       /^public\/data\/(equipment|units)\//,
     ],
   },
-  // Validate Combat Suite: the Jest files listed in validate-combat-suite.mjs.
+  // Run full-size combat proofs: one Jest file and what it imports.
   combat: {
-    entries(root) {
-      const source = fs.readFileSync(path.join(root, COMBAT_SCRIPT), 'utf8');
-      const tests = [...source.matchAll(COMBAT_TEST_RE)].map((m) => m[1]);
-      return [COMBAT_SCRIPT, ...tests];
+    entries() {
+      return [COMBAT_PROOF_TEST];
     },
     data: [/^public\/data\//, /^scripts\/lib\//],
   },
