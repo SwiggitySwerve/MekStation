@@ -26,8 +26,8 @@ export type FogAccess = FogAudience | 'all';
  * What a member of a match may be sent. Playing outranks every other role: a
  * game master or host who holds a side knows what that side knows. A host
  * without a side is the game master. Somebody who plays both sides has both
- * halves anyway. Seats change hands freely in the lobby, so nobody is shown a
- * side before the launch.
+ * halves anyway. Seats change hands freely in the lobby, the host's too, so
+ * nobody is shown more than a watcher before the launch.
  */
 export function fogAccess(
   meta: Pick<
@@ -37,6 +37,7 @@ export function fogAccess(
   viewer: Pick<IAuthorizedViewer, 'principalId' | 'role'>,
 ): FogAccess {
   if (meta.config.fogOfWar !== true) return 'all';
+  if (meta.status === 'lobby') return 'watcher';
   const isMaster =
     viewer.role === 'gm' || viewer.principalId === meta.hostPlayerId;
   const outside = isMaster ? 'all' : 'watcher';
@@ -48,8 +49,33 @@ export function fogAccess(
   );
   if (side === undefined) return outside;
   if (others.length > 0) return 'all';
-  if (meta.status === 'lobby') return 'watcher';
   return side === 'player' ? GameSide.Player : GameSide.Opponent;
+}
+
+/**
+ * Whether `playerId` leads a match with hidden information without a side:
+ * the only one who may tell a side what the other one hides.
+ */
+export function leadsFoggedMatch(
+  meta: Parameters<typeof fogAccess>[0],
+  playerId: string,
+): boolean {
+  return (
+    meta.config.fogOfWar === true &&
+    meta.hostPlayerId === playerId &&
+    isSpectatorPlayer(meta.seats ?? [], playerId)
+  );
+}
+
+/**
+ * The rules by which sealed orders open for whoever is sent recorded events
+ * live. In a match with hidden information that is only somebody who may read
+ * the whole record, so sight does not matter to them.
+ */
+export function fullRecordConfig<T extends { readonly fogOfWar?: boolean }>(
+  config: T | undefined,
+): T | undefined {
+  return config && { ...config, fogOfWar: false };
 }
 
 interface IStream {

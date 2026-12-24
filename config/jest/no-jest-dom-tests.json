@@ -265,6 +265,7 @@
   "packages/engine/src/lib/battle-session/__tests__/unitStateToToken.test.ts",
   "packages/engine/src/lib/battle-session/fogView/__tests__/fold.test.ts",
   "packages/engine/src/lib/battle-session/fogView/__tests__/knowledge.test.ts",
+  "packages/engine/src/lib/battle-session/fogView/__tests__/knowledgeTrail.test.ts",
   "packages/engine/src/lib/battle-session/fogView/__tests__/shownEvents.test.ts",
   "packages/engine/src/lib/battle-session/fogView/__tests__/stateView.test.ts",
   "packages/engine/src/lib/battle-session/outcome/__tests__/combatOutcome.test.ts",

@@ -162,6 +162,7 @@ export const MATCH_WIRE_V2_DECISIONS = {
   [GameEventType.WithdrawalDeclared]: PUBLIC,
   [GameEventType.ForcedWithdrawalTriggered]: PUBLIC,
   [GameEventType.UnitControlChanged]: PUBLIC,
+  [GameEventType.UnitRevealed]: PUBLIC,
   [GameEventType.GmCorrectionApplied]: PUBLIC,
 } as const satisfies Record<
   GameEventType,

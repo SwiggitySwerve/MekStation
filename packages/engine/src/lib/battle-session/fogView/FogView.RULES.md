@@ -36,7 +36,11 @@ the id of a unit the audience has never had a contact for.
 - Orders and plans are the owner's alone until the battle rules reveal them.
   A sealed order of the other side gives no frame until then.
 - Watchers are told what both sides know.
-- The game master has the full record.
+- The game master has the full record. They may tell the other side where a
+  unit is and how much they know of it, also past `fogDetail`. That is an
+  event of the battle (`UnitRevealed`): the side that is told sees it at
+  once, the owner and the watchers after the battle. What is told is kept like
+  what was found, and a unit out of sight is marked as one last seen there.
 - After the battle everything is shown to everyone.
 
 ## What stays visible

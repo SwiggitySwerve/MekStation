@@ -3,6 +3,7 @@ import {
   GameSide,
   type IGameEvent,
   type IHexCoordinate,
+  type IUnitRevealedPayload,
 } from '@/types/gameplay';
 /**
  * What each side knows of the units of the others, folded from the battle.
@@ -56,11 +57,21 @@ export function sideSeesHex(
   return canPlayerSeeUnit(side, unitId, asSeenBy(side, { ...state, units }));
 }
 
-/** One step further, but never past what the match allows. */
+const further = (one: FogDetail, other: FogDetail): FogDetail =>
+  FOG_DETAILS.indexOf(one) > FOG_DETAILS.indexOf(other) ? one : other;
+
+/** One step further, but not by looking past what the match allows. */
 function nextDetail(detail: FogDetail, most: FogDetail): FogDetail {
-  return detail === most
+  return further(detail, most) === detail
     ? detail
     : (FOG_DETAILS[FOG_DETAILS.indexOf(detail) + 1] ?? detail);
+}
+
+/** What the game master tells of `unitId` with this event, if anything. */
+function toldBy(event: IGameEvent, unitId: string): FogDetail | undefined {
+  if (event.type !== GameEventType.UnitRevealed) return undefined;
+  const payload = event.payload as IUnitRevealedPayload;
+  return payload.unitId === unitId ? payload.detail : undefined;
 }
 
 function contactAfter(
@@ -74,14 +85,16 @@ function contactAfter(
   const unit = state.units[unitId];
   // A unit that left the map is not in sight, whatever hex it still names.
   const onMap = unit !== undefined && !unit.hasRetreated;
-  if (onMap && canPlayerSeeUnit(side, unitId, asSeenBy(side, state))) {
+  const told = toldBy(event, unitId);
+  const seen = onMap && canPlayerSeeUnit(side, unitId, asSeenBy(side, state));
+  if (seen || (onMap && told)) {
     const { position, facing } = unit;
     const grows =
       before?.seen === true && event.type === GameEventType.PhaseChanged;
-    const detail = before?.detail ?? 'contact';
+    const detail = further(before?.detail ?? 'contact', told ?? 'contact');
     return {
       detail: grows ? nextDetail(detail, most) : detail,
-      seen: true,
+      seen,
       turn: state.turn,
       lastKnown: {
         position,

@@ -28,6 +28,7 @@ function matchSetup(
       minefieldSummary(config.minefields),
       hiddenInformationSummary(config),
     ].filter((label) => label !== undefined),
+    ...(config.fogOfWar && { hiddenInformation: true as const }),
     units: config.fogOfWar
       ? {}
       : Object.fromEntries(

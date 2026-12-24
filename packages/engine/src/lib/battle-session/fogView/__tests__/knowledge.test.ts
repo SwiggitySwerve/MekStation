@@ -1,4 +1,4 @@
-import type { IUnitGameState } from '@/types/gameplay';
+import type { IUnitGameState, IUnitRevealedPayload } from '@/types/gameplay';
 import type { FogDetail, IFogContact } from '@/types/gameplay/FogView';
 
 import { GameEventType, GameSide } from '@/types/gameplay';
@@ -31,6 +31,7 @@ function look(
   red: Placed,
   type: GameEventType = GameEventType.MovementLocked,
   most?: FogDetail,
+  payload?: IUnitRevealedPayload,
 ): FogKnowledge {
   const units = {
     'blue-1': { ...battle.units['blue-1'], ...blue },
@@ -38,7 +39,7 @@ function look(
   } as Record<string, IUnitGameState>;
   return knowledgeAfter(
     before,
-    { ...fogBattle()[5], type } as never,
+    { ...fogBattle()[5], type, ...(payload ? { payload } : {}) } as never,
     buildVisibilityState({ ...battle, units }, { grid: GRID }),
     most,
   );
@@ -127,6 +128,62 @@ describe('what a side knows of an enemy unit', () => {
           look(NO_KNOWLEDGE, { position: TOP, ...lost }, { position: NORTH }),
         ),
       ).toBeUndefined();
+  });
+
+  describe('when the game master reveals a unit', () => {
+    const tell = (
+      before: FogKnowledge,
+      detail: FogDetail,
+      red: Placed = { position: NORTH },
+      most?: FogDetail,
+      unitId = 'red-1',
+    ) =>
+      look(before, { position: SOUTH }, red, GameEventType.UnitRevealed, most, {
+        unitId,
+        detail,
+      });
+
+    it('marks the place of a unit nobody has seen, as last seen there', () => {
+      const told = tell(NO_KNOWLEDGE, 'contact');
+      expect(seenByBlue(told)).toMatchObject({
+        detail: 'contact',
+        seen: false,
+        lastKnown: { position: NORTH },
+      });
+      expect(told[GameSide.Opponent]).toEqual({});
+      const later = look(told, { position: SOUTH }, { position: NORTH_TOO });
+      expect(seenByBlue(later)?.lastKnown?.position).toEqual(NORTH);
+    });
+
+    it('may tell more than the match allows, which then stops growing', () => {
+      let known = tell(met, 'identified', undefined, 'contact');
+      expect(seenByBlue(known)?.detail).toBe('identified');
+      for (let step = 0; step < 3; step += 1)
+        known = look(
+          known,
+          { position: TOP },
+          { position: NORTH },
+          GameEventType.PhaseChanged,
+          'contact',
+        );
+      expect(seenByBlue(known)?.detail).toBe('identified');
+    });
+
+    it('takes nothing back that was already known', () => {
+      const exact = tell(NO_KNOWLEDGE, 'exact');
+      expect(seenByBlue(tell(exact, 'contact'))?.detail).toBe('exact');
+    });
+
+    it('says nothing of other units or of one that left the map', () => {
+      expect(
+        seenByBlue(tell(NO_KNOWLEDGE, 'exact', undefined, undefined, 'red-2')),
+      ).toBeUndefined();
+      expect(
+        seenByBlue(
+          tell(NO_KNOWLEDGE, 'exact', { position: NORTH, hasRetreated: true }),
+        ),
+      ).toBeUndefined();
+    });
   });
 
   it('is for a watcher what the other side knows of each unit', () => {

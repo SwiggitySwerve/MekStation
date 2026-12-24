@@ -18,6 +18,7 @@ import type {
   ITurnEndedPayload,
   ITurnStartedPayload,
   IUnitControlChangedPayload,
+  IUnitRevealedPayload,
 } from '@/types/gameplay';
 
 import { GameEventType, GameSide } from '@/types/gameplay';
@@ -31,6 +32,7 @@ import {
   unitsInSight,
   UNIT,
   type Field,
+  type ICut,
   type IRule,
 } from './shownEvents.rule';
 
@@ -245,5 +247,18 @@ export const BATTLE_RULES = {
     controllerPlayerId: 'owner',
     reason: 'owner',
   } satisfies Record<keyof IUnitControlChangedPayload, Field>),
+  // The game master speaks to the side that learns of the unit. Its owner
+  // reads of it after the battle, and so do the watchers.
+  [GameEventType.UnitRevealed]: {
+    roles: UNIT,
+    when: ({ audience, payload }: ICut): boolean =>
+      audience.audience !== 'watcher' &&
+      typeof payload.unitId === 'string' &&
+      !audience.owns(payload.unitId),
+    fields: { unitId: 'open', detail: 'open' } satisfies Record<
+      keyof IUnitRevealedPayload,
+      Field
+    >,
+  },
   [GameEventType.GmCorrectionApplied]: gmCorrectionRule,
 };

@@ -58,6 +58,7 @@ import {
   type ITurretLockedPayload,
   type IGmCorrectionAppliedPayload,
   type IUnitControlChangedPayload,
+  type IUnitRevealedPayload,
   type IUnitEjectedPayload,
   type IUnitRetreatedPayload,
   type IUnitStoodPayload,
@@ -150,6 +151,12 @@ export const DISMOUNTED_BY: Record<ISwarmDismountedPayload['cause'], string> = {
   let_go: 'let go',
   host_jumped: 'thrown off by the jump',
   host_fell: 'thrown off by the fall',
+};
+
+const REVEALED: Record<IUnitRevealedPayload['detail'], string> = {
+  contact: 'The game master revealed its position',
+  identified: 'The game master revealed its position and rough condition',
+  exact: 'The game master revealed everything about it',
 };
 
 const COMMAND_CHANGED_BY: Record<IUnitControlChangedPayload['reason'], string> =
@@ -422,6 +429,10 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
   [GameEventType.UnitControlChanged]: condition<IUnitControlChangedPayload>(
     'Command changed',
     (p) => COMMAND_CHANGED_BY[p.reason],
+  ),
+  [GameEventType.UnitRevealed]: condition<IUnitRevealedPayload>(
+    'Revealed by the game master',
+    (p) => REVEALED[p.detail],
   ),
   [GameEventType.UnitRetreated]: condition<IUnitRetreatedPayload>(
     'Left the battlefield',

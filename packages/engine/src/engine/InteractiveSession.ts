@@ -8,6 +8,7 @@ import type { IDeriveCombatOutcomeOptions } from '@/lib/battle-session/outcome/c
 import type { IWeapon } from '@/simulation/ai/types';
 import type { IAssignedCatalogUnit } from '@/types/campaign/AssignedDesign';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
+import type { FogDetail } from '@/types/gameplay/FogView';
 import type {
   IBattleLaunchLinkage,
   IGameplaySessionIntents,
@@ -57,6 +58,7 @@ import { assertBattleOpeningMatches } from '@/utils/gameplay/battleOpening';
 import { chooseC3Network } from '@/utils/gameplay/c3Network/order';
 import { orderEquipmentSwitch } from '@/utils/gameplay/equipmentSwitch';
 import { createGmCorrectionAppliedEvent } from '@/utils/gameplay/gameEvents/gmCorrection';
+import { createUnitRevealedEvent } from '@/utils/gameplay/gameEvents/unitRevealed';
 import {
   createGameSession,
   lockAttack,
@@ -64,6 +66,7 @@ import {
 } from '@/utils/gameplay/gameSession';
 import {
   assertActiveUnit,
+  GameplayActionRefused,
   getActivePhaseUnitId,
 } from '@/utils/gameplay/gameSessionActivation';
 import { passPhaseActivation } from '@/utils/gameplay/gameSessionCore';
@@ -937,6 +940,24 @@ export class InteractiveSession
   ): void => {
     this.assertActiveForAction();
     declareInteractiveSessionWithdrawal(this.runtimeContext, unitId, edge);
+  };
+
+  /** The game master tells the other side about a unit on the map. */
+  revealUnit = (unitId: string, detail: FogDetail): void => {
+    this.assertActiveForAction();
+    const { id, events, currentState, config } = this.getSession();
+    const unit = currentState.units[unitId];
+    if (config.fogOfWar !== true || !unit || unit.hasRetreated)
+      throw new GameplayActionRefused('There is nothing to reveal');
+    this.appendEvent(
+      createUnitRevealedEvent(
+        id,
+        events.length,
+        currentState.turn,
+        currentState.phase,
+        { unitId, detail },
+      ),
+    );
   };
 
   ejectUnit = (unitId: string): void => {

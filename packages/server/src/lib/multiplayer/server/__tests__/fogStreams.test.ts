@@ -47,7 +47,7 @@ const AUDIENCE_OF: Readonly<Record<string, FogAudience>> = {
 };
 const MEMBERS = Object.keys(AUDIENCE_OF);
 
-/** The recording without the marks only a battle on one device writes. */
+/** The recording as a match with hidden information would hold it. */
 const RECORD: readonly IGameEvent[] = fogBattle().map((event) => {
   const {
     aiDraws: _ai,
@@ -55,6 +55,8 @@ const RECORD: readonly IGameEvent[] = fogBattle().map((event) => {
     localBatchSize: _batch,
     ...payload
   } = event.payload as unknown as Record<string, unknown>;
+  if (event.type === GameEventType.GameCreated)
+    payload.config = { ...(payload.config as object), fogOfWar: true };
   return {
     ...event,
     gameId: MATCH,
@@ -394,6 +396,133 @@ describe('somebody who is given another stream', () => {
   });
 });
 
+describe('a host who runs the battle without a side', () => {
+  const MASTER = 'game-master';
+  const UNSEEN = 'red-1';
+
+  /** The match as it is right after `steps` recorded events. */
+  async function led(steps: number) {
+    const store = await storeWith(RECORD.slice(0, steps));
+    const { seats } = await store.getMatchMeta(MATCH);
+    await store.updateMatchMeta(MATCH, {
+      hostPlayerId: MASTER,
+      seats: addSpectatorSeat(seats!, {
+        playerId: MASTER,
+        displayName: MASTER,
+      }),
+    });
+    const host = await hostOf(store);
+    const sockets = Object.fromEntries(
+      await Promise.all(
+        [...MEMBERS, MASTER].map(
+          async (id) => [id, await join(host, id)] as const,
+        ),
+      ),
+    );
+    const reveal = (playerId: string, unitId = UNSEEN) =>
+      host.handleIntent(
+        {
+          kind: 'Intent',
+          matchId: MATCH,
+          ts: NOW,
+          playerId,
+          intentId: `reveal-by-${playerId}-${unitId}`,
+          intent: { kind: 'RevealUnit', unitId, detail: 'identified' },
+        },
+        playerId,
+        playerId,
+      );
+    return { store, host, sockets, reveal };
+  }
+
+  it('is sent the whole record, orders at their reveal', async () => {
+    const { store, host, sockets } = await led(OPENING);
+    const { session } = host as unknown as { session: InteractiveSession };
+    for (const event of RECORD.slice(OPENING, END)) {
+      session.appendEvent(event);
+      await publish(host, store, event);
+      for (const [id, { sent }] of Object.entries(sockets))
+        await host.handleDeliveryAck(
+          id,
+          delivered({ sent } as never).length - 1,
+        );
+    }
+    const ids = (from: IRecordedSocket) =>
+      new Set(delivered(from).map(({ event }) => event.id));
+    const recorded = new Set(RECORD.slice(0, END).map(({ id }) => id));
+    expect(ids(sockets[MASTER]!)).toEqual(recorded);
+    expect(ids(await join(host, MASTER))).toEqual(recorded);
+  });
+
+  it('reveals a unit to the other side, and to nobody else', async () => {
+    const { store, sockets, reveal } = await led(OPENING);
+    const before = Object.fromEntries(
+      Object.entries(sockets).map(([id, { sent }]) => [id, sent.length]),
+    );
+    const news = (id: string) => sockets[id]!.sent.slice(before[id]).join('\n');
+
+    expect(await reveal(MASTER)).not.toContainEqual(
+      expect.objectContaining({ kind: 'Error' }),
+    );
+
+    const recorded = (await store.getEvents(MATCH, 0)).at(-1)!;
+    expect(recorded).toMatchObject({
+      type: GameEventType.UnitRevealed,
+      payload: { unitId: UNSEEN, detail: 'identified' },
+    });
+    expect(news(MASTER)).toContain(recorded.id);
+    expect(news(BLUE)).toContain(UNSEEN);
+    expect(news(BLUE)).toContain('Design of red-1');
+    // How exact its condition is stays hidden, and so does its pilot.
+    expect(news(BLUE)).not.toContain('Pilot of red-1');
+    expect(news(RED)).toBe('');
+    expect(news(EYES)).not.toContain(GameEventType.UnitRevealed);
+  });
+
+  it('is the only one who may reveal, and only a unit on the map', async () => {
+    const { store, reveal } = await led(OPENING);
+    const before = (await store.getEvents(MATCH, 0)).length;
+    for (const refused of [
+      await reveal(BLUE),
+      await reveal(RED),
+      await reveal(EYES),
+      await reveal(MASTER, 'no-such-unit'),
+    ])
+      expect(refused).toEqual([expect.objectContaining({ kind: 'Error' })]);
+    expect((await store.getEvents(MATCH, 0)).length).toBe(before);
+  });
+
+  it('may not reveal while playing on a side', async () => {
+    const store = await storeWith(RECORD.slice(0, OPENING));
+    const host = await hostOf(store);
+    await join(host, BLUE);
+    const refused = await host.handleIntent(
+      {
+        kind: 'Intent',
+        matchId: MATCH,
+        ts: NOW,
+        playerId: BLUE,
+        intentId: 'reveal-by-a-player',
+        intent: { kind: 'RevealUnit', unitId: UNSEEN, detail: 'exact' },
+      },
+      BLUE,
+      BLUE,
+    );
+    expect(refused).toEqual([expect.objectContaining({ kind: 'Error' })]);
+  });
+
+  it('stays the host when the connection is lost', async () => {
+    const { store, host, sockets } = await led(OPENING);
+    host.detachSocket(sockets[MASTER]!);
+    await new Promise((done) => setTimeout(done, 50));
+    const meta = await store.getMatchMeta(MATCH);
+    expect(meta.hostPlayerId).toBe(MASTER);
+    expect(fogAccess(meta, { principalId: MASTER, role: 'player' })).toBe(
+      'all',
+    );
+  });
+});
+
 describe('who gets which stream', () => {
   const access = (
     sideAssignments: readonly ISideAssignment[],
@@ -445,6 +574,12 @@ describe('who gets which stream', () => {
     expect(access([plays('player')], 'player', true, { status: 'lobby' })).toBe(
       'watcher',
     );
+  });
+
+  it('shows a host without a seat nothing before the launch either', () => {
+    expect(
+      access([], 'player', true, { hostPlayerId: BLUE, status: 'lobby' }),
+    ).toBe('watcher');
   });
 
   it('takes a host who does not play for the game master', () => {
