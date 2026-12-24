@@ -11,6 +11,7 @@ import React from 'react';
 
 import type {
   GameSide,
+  IGameState,
   IMapLayerStateById,
   IUnitToken,
 } from '@/types/gameplay';
@@ -21,6 +22,7 @@ import {
   ObjectiveMarkersLayer,
   SensorRingsLayer,
 } from './HexMapDisplay.layers';
+import { MapMinesLayer } from './MapMinesLayer';
 import { MapPinsLayer } from './MapPins';
 
 type ObjectiveMarkers = Readonly<Record<string, IObjectiveMarker>>;
@@ -56,19 +58,21 @@ export function useLayerAvailability(
   );
 }
 
-/** Objective markers and sensor rings, each gated by its layer, then pins. */
+/** Objective markers and sensor rings, each gated by its layer, then mines and pins. */
 export function OptionalLayers({
   layerState,
   objectives,
   tokens,
   orderedTokens,
   friendlySide,
+  minefields,
 }: {
   readonly layerState: IMapLayerStateById;
   readonly objectives: ObjectiveMarkers | undefined;
   readonly tokens: readonly IUnitToken[];
   readonly orderedTokens: readonly IUnitToken[];
   readonly friendlySide: GameSide;
+  readonly minefields: IGameState['minefields'];
 }): React.ReactElement {
   return (
     <>
@@ -82,6 +86,7 @@ export function OptionalLayers({
       {layerState.sensors.visible && (
         <SensorRingsLayer orderedTokens={orderedTokens} />
       )}
+      <MapMinesLayer minefields={minefields} />
       <MapPinsLayer />
     </>
   );

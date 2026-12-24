@@ -3,6 +3,7 @@ import {
   MAP_COVER_RIM,
   MAP_FRONT_EDGE,
   MAP_HEX_PAINT,
+  MAP_MINE_PAINT,
   MAP_OBJECTIVE_PAINT,
   MAP_PIN_PAINT,
   MAP_SENSOR_EDGE,
@@ -140,6 +141,12 @@ export function mapKeyEntries(
       label: 'Sensor Range',
       edge: MAP_SENSOR_EDGE,
       dash: '4 3',
+    },
+    {
+      id: 'mines',
+      label: 'Minefield',
+      fill: MAP_MINE_PAINT.fill,
+      shape: 'dot',
     },
     {
       id: 'pin',
