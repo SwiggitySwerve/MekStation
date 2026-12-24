@@ -137,9 +137,9 @@ Battles from before step 1 stay readable as they are and are never signed afterw
 - Built: a friend's own MekStation receives the first entry, fingerprints and signatures, checks them and keeps the record. A friend who has only a browser plays, but keeps and checks nothing; that would need the small library named above.
 - Built: the host's key leads a game and is fixed when a friend's MekStation joins. No screen shows it.
 - Built: a battle that stays closed because its record is damaged says so on its page. Its host reads which entry is the first damaged one and can save what came before it as a replay.
-- An entry that says "continued by another device or build", and one that says "rewound". Today only the signer changes, and a rewind is kept outside the record.
-- A state fingerprint without sealed choices, or one that is sent only after they are shown.
-- Sign the players' orders.
+- An entry that says "continued by another device or build", and one that says "rewound". Today only the signer changes, and a rewind is kept outside the record. A friend's copy is taken again after a rewind, so this is needed only when a game can move to another device.
+- Built: a state fingerprint that covers a sealed choice is sent only after the choice is shown, together with every entry since.
+- Sign the players' orders. A browser on plain http needs a package for that, and the host's computer holds the key of a guest who has only a browser.
 
 ## Questions for the owner
 

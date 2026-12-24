@@ -46,7 +46,7 @@ const PROBLEMS = {
     'The host did not let you in. Join again with the code on their screen.',
   'not-a-door': 'That address did not answer like a MekStation home door.',
   unreachable:
-    'The host could not be reached. Check the address, and that the door is still open.',
+    'The host could not be reached. Check the address, that their home network connection is on, and that their firewall lets MekStation through.',
 };
 
 export type DoorProblem = keyof typeof PROBLEMS;

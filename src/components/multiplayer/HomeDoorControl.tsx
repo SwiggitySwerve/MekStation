@@ -1,7 +1,7 @@
 /**
  * The host's control for letting a friend on another computer at home join
- * this battle or co-op campaign: the address and code to read out, who is connected, and Turn
- * Off. It talks to `/api/multiplayer/home-door`, which only answers this
+ * this battle or co-op campaign: the address and code to read out, who is
+ * connected, and Turn Off. It talks to `/api/multiplayer/home-door`, which only answers this
  * computer.
  */
 import { useState } from 'react';
@@ -100,6 +100,11 @@ export function HomeDoorPanel({
           {designs > 0 && (
             <span>
               {`Turning off also ends ${designs === 1 ? 'the link' : 'the links'} to ${designs} shared ${designs === 1 ? 'design' : 'designs'}.`}
+            </span>
+          )}
+          {!inBattle && status.guests.length === 0 && (
+            <span>
+              {`If the address does not open on the other device, let MekStation (port ${status.port}) through this computer’s firewall.`}
             </span>
           )}
           <Button onClick={turnOff}>Turn Off</Button>
