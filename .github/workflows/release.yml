@@ -389,6 +389,30 @@ jobs:
       - name: Check every installer is complete
         run: node scripts/ci/package-contents.mjs installers
 
+      # After the installers are checked: the app may write beside itself.
+      # Starts the unpacked app with an empty profile: its server answers, its
+      # window loads the app, and it quits without leaving the server behind.
+      - name: Start the packaged app
+        working-directory: desktop
+        shell: bash
+        timeout-minutes: 8
+        env:
+          PLATFORM: ${{ matrix.platform }}
+        run: |
+          set -euo pipefail
+          # A tag older than the script has no start check.
+          if [ ! -f scripts/smoke-packaged-app.js ]; then
+            echo "This tag has no start check."
+          elif [ "$PLATFORM" = linux ]; then
+            # Ubuntu runners refuse unprivileged user namespaces, so give
+            # Chromium's sandbox its setuid helper rather than turn it off.
+            sudo chown root:root release/linux-unpacked/chrome-sandbox
+            sudo chmod 4755 release/linux-unpacked/chrome-sandbox
+            xvfb-run --auto-servernum node scripts/smoke-packaged-app.js
+          else
+            node scripts/smoke-packaged-app.js
+          fi
+
       - name: Upload artifacts
         uses: actions/upload-artifact@v7
         with:
