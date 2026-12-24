@@ -8,6 +8,7 @@ import {
 } from '@/components/gameplay/damageFeedback';
 import { formatCondition } from '@/components/gameplay/EventLogDisplay.conditionText';
 import { formatRuntimeMovementStateChangedEvent } from '@/components/gameplay/EventLogDisplay.runtimeMovement';
+import { recordSheetWeaponLocationLabels } from '@/components/gameplay/recordSheetLiveFacts';
 import {
   GameEventType,
   GameSide,
@@ -116,6 +117,8 @@ const EVENT_ICON_BY_TYPE: Partial<
   [GameEventType.AttackLocked]: 'attack',
   [GameEventType.AttacksRevealed]: 'attack',
   [GameEventType.AttackResolved]: 'attack',
+  [GameEventType.HexAttackDeclared]: 'attack',
+  [GameEventType.HexAttackResolved]: 'attack',
   [GameEventType.PhysicalAttackDeclared]: 'attack',
   [GameEventType.PhysicalAttackResolved]: 'attack',
   [GameEventType.DamageApplied]: 'damage',
@@ -199,10 +202,16 @@ function formatMovementDeclared(event: IGameEvent): IEventFormatParts {
     movementType: string;
     mpUsed: number;
     backward?: true;
+    backwardHexes?: readonly number[];
   };
+  const way = payload.backward
+    ? ' backwards'
+    : payload.backwardHexes
+      ? ' partly backwards'
+      : '';
   return {
     unitId: payload.unitId,
-    text: `${MOVED[payload.movementType] ?? 'Moved'}${payload.backward ? ' backwards' : ''} (${payload.mpUsed} MP)`,
+    text: `${MOVED[payload.movementType] ?? 'Moved'}${way} (${payload.mpUsed} MP)`,
   };
 }
 
@@ -267,9 +276,20 @@ function formatAttackDeclared(
         : '';
     })
     .join('');
-  const [aimed] = [payload, ...(payload.weaponAttacks ?? [])].flatMap(
-    ({ aimedLocation }) => aimedLocation ?? [],
-  );
+  // Weapons may aim apart, so every location aimed at is named once.
+  const aimed = Array.from(
+    new Set(
+      [payload, ...(payload.weaponAttacks ?? [])].flatMap(
+        ({ aimedLocation }) => aimedLocation ?? [],
+      ),
+    ),
+    (location) => `the ${recordSheetWeaponLocationLabels(location).full}`,
+  ).join(' and ');
+  const calls = (payload.weaponAttacks ?? [])
+    .flatMap(({ weaponName, calledShotDirection: at }) =>
+      at ? [`, ${weaponName} called ${at}`] : [],
+    )
+    .join('');
   // A target this viewer cannot name is left out, not shown as an id.
   const target =
     payload.targetId && unitName(payload.targetId) !== payload.targetId
@@ -277,7 +297,7 @@ function formatAttackDeclared(
       : '';
   return {
     unitId: payload.attackerId,
-    text: `Aimed ${plural(payload.weapons.length, 'weapon')}${target}, needs ${payload.toHitNumber}+${modes}${aimed ? `, aimed at the ${humanLocation(aimed)}` : ''}`,
+    text: `Aimed ${plural(payload.weapons.length, 'weapon')}${target}, needs ${payload.toHitNumber}+${modes}${calls}${aimed ? `, aimed at ${aimed}` : ''}`,
   };
 }
 
@@ -633,6 +653,10 @@ const EVENT_FORMATTERS: Partial<Record<GameEventType, EventFormatter>> = {
     formatRuntimeMovementStateChanged,
   [GameEventType.AttackDeclared]: formatAttackDeclared,
   [GameEventType.AttackResolved]: formatAttackResolved,
+  [GameEventType.HexAttackResolved]: (event, { unitName }) => ({
+    ...formatCondition(event, unitName)!,
+    icon: (event.payload as { hit: boolean }).hit ? 'attack' : 'miss',
+  }),
   [GameEventType.PhysicalAttackDeclared]: formatPhysicalAttackDeclared,
   [GameEventType.PhysicalAttackResolved]: formatPhysicalAttackResolved,
   [GameEventType.DamageApplied]: formatDamageApplied,

@@ -75,6 +75,7 @@ export type CampaignSavePosture =
       conflictServerRecord: null;
       saveConflict: null;
       saveRefusal: null;
+      retriesFailedSave: false;
     }
   | {
       saveState: 'saving';
@@ -82,6 +83,7 @@ export type CampaignSavePosture =
       conflictServerRecord: null;
       saveConflict: null;
       saveRefusal: null;
+      retriesFailedSave: false;
     }
   | {
       saveState: 'saved';
@@ -91,6 +93,7 @@ export type CampaignSavePosture =
       conflictServerRecord: null;
       saveConflict: null;
       saveRefusal: null;
+      retriesFailedSave: false;
     }
   | {
       saveState: 'error';
@@ -98,6 +101,8 @@ export type CampaignSavePosture =
       conflictServerRecord: null;
       saveConflict: null;
       saveRefusal: ICampaignSaveRefusal | null;
+      /** The store is trying this failed save again by itself. */
+      retriesFailedSave: boolean;
     }
   | {
       saveState: 'conflict';
@@ -105,6 +110,7 @@ export type CampaignSavePosture =
       conflictServerRecord: SerializedCampaign;
       saveConflict: ICampaignSaveConflict | null;
       saveRefusal: null;
+      retriesFailedSave: false;
     };
 
 export type CampaignSaveSnapshot = ICampaignSaveContext & CampaignSavePosture;
@@ -133,6 +139,8 @@ export type CampaignSaveEvent =
       type: 'operation-failed';
       operation: CampaignSaveOperation;
       message: string;
+      /** The store arms a retry for this failure. */
+      retries?: boolean;
     }
   | { type: 'record-missing'; adoptable: boolean }
   | ({

@@ -1,5 +1,7 @@
 import React from 'react';
 
+import { Select } from '@/components/ui/Input';
+import { Stepper } from '@/components/ui/Stepper';
 import { formatTons } from '@/utils/formatting';
 
 import type { StructureTabCalculations } from './StructureTabViewTypes';
@@ -12,9 +14,7 @@ import {
   STRUCTURE_ROW_GRID,
   STRUCTURE_ROW_LABEL,
   STRUCTURE_ROW_STACK,
-  STRUCTURE_SELECT,
 } from './StructureTabRowLayout';
-import { StructureStepper } from './StructureTabStepper';
 
 interface StructureOption {
   readonly type: string;
@@ -119,42 +119,39 @@ function HeatSinkCountControl({
         <label className={STRUCTURE_ROW_LABEL} htmlFor="heat-sink-type">
           Heat Sink Type
         </label>
-        <select
+        <Select
+          variant="compact"
           id="heat-sink-type"
-          className={STRUCTURE_SELECT}
+          className={STRUCTURE_CONTROL_WIDTH}
           disabled={readOnly}
-          aria-label="Heat Sink Type"
           value={heatSinkType}
           onChange={handleHeatSinkTypeChange}
           data-testid="structure-heat-sink-type"
-        >
-          {heatSinkOptions.map((hs) => (
-            <option key={hs.type} value={hs.type}>
-              {hs.name}
-            </option>
-          ))}
-        </select>
+          options={heatSinkOptions.map(({ type, name }) => ({
+            value: type,
+            label: name,
+          }))}
+        />
       </div>
 
       <div className={STRUCTURE_ROW_GRID}>
         <label className={STRUCTURE_ROW_LABEL} htmlFor="heat-sink-count">
           Installed
         </label>
-        <StructureStepper
+        <Stepper
           id="heat-sink-count"
-          inputLabel="Heat sink count"
-          decreaseLabel="Decrease heat sink count"
-          increaseLabel="Increase heat sink count"
+          label="Heat sink count"
+          noun="heat sink count"
           value={heatSinkCount}
           min={minimumHeatSinks}
           disabled={readOnly}
-          decreaseDisabled={heatSinkCount <= minimumHeatSinks}
-          increaseDisabled={false}
-          decreaseTestId="structure-heat-sink-decrement"
-          increaseTestId="structure-heat-sink-increment"
-          onDecrease={() => handleHeatSinkCountChange(heatSinkCount - 1)}
-          onIncrease={() => handleHeatSinkCountChange(heatSinkCount + 1)}
-          onInputChange={(raw) => {
+          className={STRUCTURE_CONTROL_WIDTH}
+          testIds={{
+            decrease: 'structure-heat-sink-decrement',
+            increase: 'structure-heat-sink-increment',
+          }}
+          onChange={handleHeatSinkCountChange}
+          onInput={(raw) => {
             const parsed = parseInt(raw, 10);
             handleHeatSinkCountChange(
               Number.isNaN(parsed) ? minimumHeatSinks : parsed,
@@ -229,12 +226,11 @@ function BaseChassisHeatSinkControl({
           >
             Auto
           </button>
-          <StructureStepper
+          <Stepper
             id="base-chassis-heat-sinks"
             className="min-w-0 flex-1"
-            inputLabel="Base chassis heat sinks"
-            decreaseLabel="Decrease base chassis heat sinks"
-            increaseLabel="Increase base chassis heat sinks"
+            label="Base chassis heat sinks"
+            noun="base chassis heat sinks"
             value={displayedCount}
             min={1}
             max={heatSinkCount}
@@ -244,10 +240,9 @@ function BaseChassisHeatSinkControl({
               baseChassisHeatSinks !== -1 &&
               baseChassisHeatSinks >= heatSinkCount
             }
-            onDecrease={() => onChange(displayedCount - 1)}
-            onIncrease={() => onChange(displayedCount + 1)}
-            onInputChange={(raw) => onChange(parseInt(raw, 10) || 10)}
-          />{' '}
+            onChange={onChange}
+            onInput={(raw) => onChange(parseInt(raw, 10) || 10)}
+          />
         </div>
         <span className={STRUCTURE_META_END}>
           {baseChassisHeatSinks === -1

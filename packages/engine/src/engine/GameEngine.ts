@@ -254,7 +254,7 @@ export class GameEngine {
         weaponsByUnit,
         grid,
       );
-      session = resolveSwarmDamage(session, d6Roller);
+      session = resolveSwarmDamage(session, d6Roller, grid);
       session = advancePhase(session);
       // Per `wire-bot-ai-helpers-and-capstone`: PhysicalAttack phase
       // body — declare melee attacks via the bot, then resolve them.

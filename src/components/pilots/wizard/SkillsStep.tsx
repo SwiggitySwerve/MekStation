@@ -8,12 +8,13 @@ import {
   PILOT_TEMPLATES,
   MIN_SKILL_VALUE,
   MAX_SKILL_VALUE,
-  getSkillLabel,
   getPilotRating,
   GUNNERY_IMPROVEMENT_COSTS,
   PILOTING_IMPROVEMENT_COSTS,
 } from '@/types/pilot';
 
+import { CombatSkills } from '../CombatSkills';
+import { SkillLevelBadge, skillTextClass } from '../SkillLevel';
 import { WizardState, calculatePointCost } from './WizardTypes';
 
 // =============================================================================
@@ -33,7 +34,6 @@ export function SkillSlider({
   onChange,
   improvementCosts,
 }: SkillSliderProps): React.ReactElement {
-  const skillLabel = getSkillLabel(value);
   const nextCost = improvementCosts[value];
 
   return (
@@ -43,21 +43,19 @@ export function SkillSlider({
           {label}
         </span>
         <div className="flex items-center gap-2">
-          <span className="text-accent text-2xl font-bold tabular-nums">
+          <span
+            className={`text-2xl font-bold tabular-nums ${skillTextClass(value)}`}
+          >
             {value}
           </span>
-          <Badge
-            variant={value <= 3 ? 'emerald' : value <= 5 ? 'amber' : 'slate'}
-            size="sm"
-          >
-            {skillLabel}
-          </Badge>
+          <SkillLevelBadge value={value} />
         </div>
       </div>
 
       <div className="relative">
         <input
           type="range"
+          aria-label={label}
           min={MIN_SKILL_VALUE}
           max={MAX_SKILL_VALUE}
           value={value}
@@ -116,12 +114,14 @@ function TemplateSelector({
         return (
           <button
             key={level}
+            type="button"
+            aria-pressed={isSelected}
             onClick={() => onChange(level)}
-            className={`rounded-lg border-2 p-4 text-left transition-all duration-200 ${
+            className={`rounded-lg border-2 p-4 text-left ${
               isSelected
                 ? 'border-accent bg-accent/10'
                 : 'border-border-theme-subtle bg-surface-raised/30 hover:border-border-theme'
-            } `}
+            }`}
           >
             <div className="mb-2 flex items-center justify-between">
               <h4
@@ -129,7 +129,7 @@ function TemplateSelector({
               >
                 {template.name}
               </h4>
-              <span className="text-accent text-lg font-bold tabular-nums">
+              <span className="text-accent font-bold tabular-nums">
                 {getPilotRating(template.skills)}
               </span>
             </div>
@@ -149,79 +149,23 @@ function TemplateSelector({
 }
 
 // =============================================================================
-// SkillPreview
+// PointCost
 // =============================================================================
 
-interface SkillPreviewProps {
-  skills: IPilotSkills;
-  label?: string;
-  showPointCost?: boolean;
-}
-
-export function SkillPreview({
+/** The XP the chosen skills cost over 4/5; nothing when they cost none. */
+export function PointCost({
   skills,
-  label,
-  showPointCost,
-}: SkillPreviewProps): React.ReactElement {
-  const pointCost = showPointCost ? calculatePointCost(skills) : 0;
+}: {
+  readonly skills: IPilotSkills;
+}): React.ReactElement | null {
+  const pointCost = calculatePointCost(skills);
+  if (pointCost <= 0) return null;
 
   return (
-    <div className="bg-surface-raised/50 border-border-theme-subtle rounded-lg border p-4">
-      {label && (
-        <h4 className="text-text-theme-secondary mb-3 text-sm font-medium">
-          {label}
-        </h4>
-      )}
-      <div className="flex items-center justify-center gap-8">
-        <div className="text-center">
-          <div className="text-accent text-3xl font-bold tabular-nums">
-            {skills.gunnery}
-          </div>
-          <div className="text-text-theme-secondary mt-1 text-xs">Gunnery</div>
-          <Badge
-            variant={
-              skills.gunnery <= 3
-                ? 'emerald'
-                : skills.gunnery <= 5
-                  ? 'amber'
-                  : 'slate'
-            }
-            size="sm"
-            className="mt-2"
-          >
-            {getSkillLabel(skills.gunnery)}
-          </Badge>
-        </div>
-        <div className="text-border-theme text-4xl font-light">/</div>
-        <div className="text-center">
-          <div className="text-accent text-3xl font-bold tabular-nums">
-            {skills.piloting}
-          </div>
-          <div className="text-text-theme-secondary mt-1 text-xs">Piloting</div>
-          <Badge
-            variant={
-              skills.piloting <= 3
-                ? 'emerald'
-                : skills.piloting <= 5
-                  ? 'amber'
-                  : 'slate'
-            }
-            size="sm"
-            className="mt-2"
-          >
-            {getSkillLabel(skills.piloting)}
-          </Badge>
-        </div>
-      </div>
-      {showPointCost && pointCost > 0 && (
-        <div className="border-border-theme-subtle mt-4 border-t pt-3 text-center">
-          <span className="text-text-theme-secondary text-sm">
-            Total XP Investment:{' '}
-          </span>
-          <span className="text-accent text-lg font-bold">{pointCost}</span>
-        </div>
-      )}
-    </div>
+    <p className="text-text-theme-secondary border-border-theme-subtle border-t pt-3 text-center text-sm">
+      Total XP Investment:{' '}
+      <span className="text-accent font-bold">{pointCost}</span>
+    </p>
   );
 }
 
@@ -244,18 +188,11 @@ export function SkillsStep({
 }: SkillsStepProps): React.ReactElement {
   return (
     <div className="space-y-6">
-      <div className="mb-6 text-center">
-        <h3 className="text-text-theme-primary text-lg font-semibold">
-          {state.mode === 'template' && 'Select Experience Level'}
-          {state.mode === 'custom' && 'Configure Skills'}
-          {state.mode === 'random' && 'Random Skills'}
-        </h3>
-        <p className="text-text-theme-secondary mt-1 text-sm">
-          {state.mode === 'template' && 'Choose a preset skill configuration'}
-          {state.mode === 'custom' && 'Set gunnery and piloting values'}
-          {state.mode === 'random' && 'Your randomly generated pilot skills'}
-        </p>
-      </div>
+      <h3 className="text-text-theme-primary text-center font-semibold">
+        {state.mode === 'template' && 'Select Experience Level'}
+        {state.mode === 'custom' && 'Configure Skills'}
+        {state.mode === 'random' && 'Random Skills'}
+      </h3>
 
       {state.mode === 'template' && (
         <TemplateSelector
@@ -278,13 +215,15 @@ export function SkillsStep({
             onChange={(v) => onCustomSkillChange('piloting', v)}
             improvementCosts={PILOTING_IMPROVEMENT_COSTS}
           />
-          <SkillPreview skills={state.customSkills} showPointCost />
+          <CombatSkills skills={state.customSkills}>
+            <PointCost skills={state.customSkills} />
+          </CombatSkills>
         </div>
       )}
 
       {state.mode === 'random' && state.randomSkills && (
         <div className="space-y-4">
-          <SkillPreview skills={state.randomSkills} label="Generated Skills" />
+          <CombatSkills skills={state.randomSkills} title="Generated Skills" />
 
           <div className="flex justify-center">
             <Button

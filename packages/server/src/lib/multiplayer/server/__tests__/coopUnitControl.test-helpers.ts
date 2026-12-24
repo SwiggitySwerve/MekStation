@@ -139,6 +139,12 @@ export interface ICrewOptions {
   readonly unitRefs?: Readonly<Record<string, string>>;
   /** Deployers who never open the battle. */
   readonly neverJoined?: readonly string[];
+  readonly mapRadius?: number;
+  readonly turnLimit?: number;
+  /** In a versus battle, the computer plays the guest's seat. */
+  readonly aiGuest?: boolean;
+  /** The whole deployment, in place of the fixture units. */
+  readonly units?: IMatchMeta['unitBootstrap'];
   /** Older turn order: a declaration stays sealed until its phase closes. */
   readonly sealedUntilPhaseClose?: boolean;
 }
@@ -203,53 +209,59 @@ export class CrewBattle {
       createdAt: AT,
       updatedAt: AT,
       config: {
-        mapRadius: 8,
-        turnLimit: 8,
+        mapRadius: options.mapRadius ?? 8,
+        turnLimit: options.turnLimit ?? 8,
         houseRules: reviewHouseRules({
           ...DEFAULT_HOUSE_RULES_DRAFT,
           revision: 1,
         }).recorded,
       },
-      unitBootstrap: options.versus
-        ? [
-            {
-              unitId: 'unit-host',
-              unitRef,
-              side: 'player',
-              ownerPlayerId: 'host',
-              startHex: { q: -4, r: 0 },
-            },
-            {
-              unitId: 'unit-guest',
-              unitRef,
-              side: 'opponent',
-              ownerPlayerId: 'guest',
-              startHex: { q: 4, r: 0 },
-            },
-          ]
-        : [
-            ...Object.entries(OWNERS).map(([unitId, ownerPlayerId], r) => ({
-              unitId,
-              unitRef: options.unitRefs?.[unitId] ?? unitRef,
-              side: 'player' as const,
-              ownerPlayerId,
-              startHex: { q: -4, r },
-            })),
-            {
-              unitId: 'opponent',
-              unitRef,
-              side: 'opponent' as const,
-              startHex: { q: 4, r: 0 },
-            },
-          ],
+      unitBootstrap:
+        options.units ??
+        (options.versus
+          ? [
+              {
+                unitId: 'unit-host',
+                unitRef,
+                side: 'player',
+                ownerPlayerId: 'host',
+                startHex: { q: -4, r: 0 },
+              },
+              {
+                unitId: 'unit-guest',
+                unitRef,
+                side: 'opponent',
+                ownerPlayerId: 'guest',
+                startHex: { q: 4, r: 0 },
+              },
+            ]
+          : [
+              ...Object.entries(OWNERS).map(([unitId, ownerPlayerId], r) => ({
+                unitId,
+                unitRef: options.unitRefs?.[unitId] ?? unitRef,
+                side: 'player' as const,
+                ownerPlayerId,
+                startHex: { q: -4, r },
+              })),
+              {
+                unitId: 'opponent',
+                unitRef,
+                side: 'opponent' as const,
+                startHex: { q: 4, r: 0 },
+              },
+            ]),
       ...(options.versus
         ? {
             seats: deploying.map((playerId, index) => ({
               slotId: index === 0 ? 'alpha-1' : 'bravo-1',
               side: index === 0 ? ('Alpha' as const) : ('Bravo' as const),
               seatNumber: 1,
-              kind: 'human' as const,
-              occupant: { playerId, displayName: playerId },
+              ...(options.aiGuest && playerId === 'guest'
+                ? { kind: 'ai' as const, occupant: null }
+                : {
+                    kind: 'human' as const,
+                    occupant: { playerId, displayName: playerId },
+                  }),
               ready: true,
             })),
           }

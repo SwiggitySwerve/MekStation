@@ -89,7 +89,9 @@ function enrollsInSolo(designId: string): boolean {
     selectedUnits: [
       {
         id: 'unit-a',
-        unitRef: record.id,
+        unitRef:
+          listServerCustomCombatRefs().find((ref) => ref.endsWith(record.id)) ??
+          record.id,
         unitSource: 'custom',
         sourceVersion: record.currentVersion,
         name: `${record.chassis} ${record.variant}`,
@@ -139,12 +141,12 @@ describe('readSavedDesignEligibility', () => {
   });
 
   it('names the configuration combat refuses and keeps Solo closed', () => {
-    const id = save({ ...atlas, configuration: 'Quad' });
+    const id = save({ ...atlas, configuration: 'QuadVee' });
     const result = readSavedDesignEligibility(id)!;
     expect(result.combat).toEqual({
       eligible: false,
       reason: SavedDesignEligibilityReason.UNSUPPORTED_CONFIGURATION,
-      message: expect.stringContaining('Quad'),
+      message: expect.stringContaining('QuadVee'),
       nextStep: expect.stringContaining('Biped'),
     });
     expect(result.solo).toMatchObject({
@@ -183,19 +185,13 @@ describe('readSavedDesignEligibility', () => {
     expectAgreesWithOwners(id);
   });
 
-  it('lets a saved vehicle fight but explains Solo enrollment refuses it', () => {
+  it('lets a saved vehicle fight and enroll in Solo', () => {
     const id = savedVehicle();
     const result = readSavedDesignEligibility(id)!;
     expect(result.combat).toMatchObject({ eligible: true });
-    // Solo still requires saved BattleMechs.
-    expect(result.solo.eligible || result.solo.nextStep).not.toMatch(
-      /Quick Game/i,
-    );
     expect(result.solo).toEqual({
-      eligible: false,
-      reason: SavedDesignEligibilityReason.FAMILY_NOT_ENROLLABLE,
-      message: expect.any(String),
-      nextStep: expect.any(String),
+      eligible: true,
+      message: expect.stringContaining('version 1'),
     });
     expectAgreesWithOwners(id);
   });

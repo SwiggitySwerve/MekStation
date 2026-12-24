@@ -34,6 +34,7 @@ import {
   ScenarioObjectiveType,
 } from '@/types/scenario';
 import { getEraDefinition } from '@/types/temporal/Era';
+import { parseUnitReference } from '@/types/unit/UnitIndex';
 import { plural } from '@/utils/formatting/plural';
 import {
   OPPONENT_DEPLOY_ROW,
@@ -74,6 +75,10 @@ export function quickGameScenarioRequest(
   seed: number,
 ): IScenarioGeneratorConfig {
   const { faction, era } = resolveQuickGameEnemy(scenarioConfig);
+  const fieldsPlatoon = playerForce.units.some(
+    ({ sourceUnitId }) =>
+      parseUnitReference(sourceUnitId).family === 'infantry',
+  );
   return {
     playerBV: playerForce.totalBV,
     playerUnitCount: playerForce.units.length,
@@ -83,7 +88,11 @@ export function quickGameScenarioRequest(
     year: scenarioConfig.era && getEraDefinition(era)?.endYear,
     difficulty: scenarioConfig.difficulty,
     maxModifiers: scenarioConfig.modifierCount,
-    conditions: scenarioConfig.conditions,
+    // A platoon cannot fight in extreme heat or cold (assertPlatoonCanFight),
+    // so none is drawn; a temperature the player chose stands.
+    conditions: fieldsPlatoon
+      ? { temperature: 'normal', ...scenarioConfig.conditions }
+      : scenarioConfig.conditions,
     allowNegativeModifiers: scenarioConfig.allowNegativeModifiers,
     biome: (scenarioConfig.biome as BiomeType) || undefined,
     scenarioType: objectiveOf(scenarioConfig),

@@ -123,6 +123,8 @@ export interface IWeaponAttack {
   }[];
   /** Attack declares a TacOps-style called shot. */
   readonly calledShot?: boolean;
+  /** Where a called shot was called; absent on a plain `calledShot`. */
+  readonly calledShotDirection?: import('./CombatLocationTypes').CalledShot;
   /** Called-shot setup was provided by a teammate. */
   readonly teammateCalledShot?: boolean;
 }

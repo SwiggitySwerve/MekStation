@@ -30,7 +30,7 @@ import {
   createFailureResult,
 } from './AbstractUnitTypeHandler';
 import {
-  hasBombEquipment,
+  countBombBays,
   parseAerospaceBasics,
   parseAerospaceCockpitType,
   parseAerospaceEquipment,
@@ -86,9 +86,8 @@ export class AerospaceUnitHandler extends AbstractUnitTypeHandler<IAerospace> {
 
     const cockpitType = parseAerospaceCockpitType(document);
     const equipment = parseAerospaceEquipment(document);
-    const hasBombBay =
-      hasBombEquipment(document) || getRawTagBoolean(rawTags, 'bombbay');
-    const bombCapacity = hasBombBay ? Math.floor(document.tonnage * 0.1) : 0;
+    const bombCapacity = countBombBays(document);
+    const hasBombBay = bombCapacity > 0 || getRawTagBoolean(rawTags, 'bombbay');
 
     const hasReinforcedCockpit = getRawTagBoolean(rawTags, 'reinforcedcockpit');
     const hasEjectionSeat = getRawTagBoolean(rawTags, 'ejectionseat');

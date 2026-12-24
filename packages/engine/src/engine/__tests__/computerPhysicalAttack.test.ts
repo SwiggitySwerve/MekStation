@@ -2,7 +2,6 @@ import type { IWeapon } from '@/simulation/ai/types';
 import type { IGameSession } from '@/types/gameplay';
 
 import { SeededRandom } from '@/simulation/core/SeededRandom';
-import { runPhysicalAttackForUnit } from '@/simulation/runner/phases/physicalAttackTurn';
 import {
   FiringArc,
   GameEventType,
@@ -25,6 +24,7 @@ import {
   type Profiles,
   profiles,
 } from './computerTurnFixtures';
+import { runPhysicalAttackForUnit } from './runPhysicalAttackForUnit';
 
 const PATHS: Record<
   string,

@@ -7,10 +7,9 @@
 
 import React from 'react';
 
-import { AppIcon } from '@/components/ui/AppIcon';
-import { ModalOverlay } from '@/components/ui/ModalOverlay';
-
-import { customizerStyles as cs } from '../styles';
+import { Button } from '@/components/ui/Button';
+import { Dialog } from '@/components/ui/Dialog';
+import { Notice } from '@/components/ui/Notice';
 
 interface UnsavedChangesDialogProps {
   /** Whether dialog is open */
@@ -41,67 +40,46 @@ export function UnsavedChangesDialog({
   onSave,
 }: UnsavedChangesDialogProps): React.ReactElement {
   return (
-    <ModalOverlay
+    <Dialog
       isOpen={isOpen}
       onClose={onClose}
+      title="Save Unit Before Proceeding?"
       className="mx-4 w-full max-w-md"
-    >
-      {/* Header */}
-      <div className={cs.dialog.header}>
-        <h3 className={cs.dialog.headerTitle}>Save Unit Before Proceeding?</h3>
-        <button onClick={onClose} className={cs.dialog.closeBtn}>
-          <AppIcon name="close" size="control" />
-        </button>
-      </div>
-
-      {/* Content */}
-      <div className="p-4">
-        <div className="flex items-start gap-4">
-          {/* Warning icon */}
-          <div className={cs.dialog.warningIcon}>
-            <AppIcon name="warning" size="toolbar" className="text-accent" />
-          </div>
-
-          {/* Message */}
-          <div className="flex-1">
-            <p className="text-text-theme-secondary">
-              All unsaved changes in the current unit will be discarded.
-            </p>
-            <p className="text-text-theme-secondary mt-1">
-              Save the unit first?
-            </p>
-            {unitName && (
-              <p className="text-text-theme-muted mt-2 font-mono text-sm">
-                Unit: {unitName}
-              </p>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* Footer - Yes/No/Cancel buttons like MegaMekLab */}
-      <div className={cs.dialog.footer}>
-        {onSave && (
-          <button
-            onClick={onSave}
-            className={`min-w-[80px] ${cs.dialog.btnPrimary}`}
+      footer={
+        <>
+          {onSave && (
+            <Button
+              type="button"
+              variant="primary"
+              onClick={onSave}
+              className="min-w-[80px]"
+            >
+              Yes
+            </Button>
+          )}
+          <Button type="button" onClick={onDiscard} className="min-w-[80px]">
+            No
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={onClose}
+            className="min-w-[80px]"
           >
-            Yes
-          </button>
+            Cancel
+          </Button>
+        </>
+      }
+    >
+      <Notice tone="warning">
+        <p>All unsaved changes in the current unit will be discarded.</p>
+        <p className="mt-1">Save the unit first?</p>
+        {unitName && (
+          <p className="text-text-theme-muted mt-2 font-mono">
+            Unit: {unitName}
+          </p>
         )}
-        <button
-          onClick={onDiscard}
-          className={`min-w-[80px] ${cs.dialog.btnSecondary}`}
-        >
-          No
-        </button>
-        <button
-          onClick={onClose}
-          className={`min-w-[80px] ${cs.dialog.btnGhost} bg-surface-raised hover:bg-surface-base rounded`}
-        >
-          Cancel
-        </button>
-      </div>
-    </ModalOverlay>
+      </Notice>
+    </Dialog>
   );
 }

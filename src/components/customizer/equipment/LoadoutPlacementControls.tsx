@@ -1,5 +1,6 @@
 import React from 'react';
 
+import { Select } from '@/components/ui/Input';
 import { MechLocation } from '@/types/construction';
 
 import type {
@@ -41,30 +42,25 @@ export function LoadoutPlacementControls({
         {item.name} · {item.criticalSlots} cr
       </p>
       <div className="mt-1 flex items-center gap-1">
-        <select
-          aria-label="Place selected equipment"
-          disabled={fixed || !onAssign}
-          value=""
-          onChange={(event) => {
-            if (event.target.value)
-              onAssign?.(item.instanceId, event.target.value as MechLocation);
-          }}
-          className="border-border-theme bg-surface-base text-text-theme-primary focus:outline-accent min-h-11 min-w-0 flex-1 rounded border px-2 text-xs focus:outline-2 disabled:opacity-50"
-        >
-          <option value="">
-            {fixed ? 'Fixed Equipment' : 'Choose location…'}
-          </option>
-          {locations.map((option) => (
-            <option
-              key={option.location}
-              value={option.location}
-              disabled={!option.canFit}
-            >
-              {option.label}
-              {option.canFit ? '' : ` — ${option.reason}`}
-            </option>
-          ))}
-        </select>
+        <div className="min-w-0 flex-1">
+          <Select
+            variant="compact"
+            aria-label="Place selected equipment"
+            disabled={fixed || !onAssign}
+            value=""
+            onChange={(event) => {
+              if (event.target.value)
+                onAssign?.(item.instanceId, event.target.value as MechLocation);
+            }}
+            className="disabled:opacity-50"
+            placeholder={fixed ? 'Fixed Equipment' : 'Choose location…'}
+            options={locations.map((option) => ({
+              value: option.location,
+              label: `${option.label}${option.canFit ? '' : ` — ${option.reason}`}`,
+              disabled: !option.canFit,
+            }))}
+          />
+        </div>
         <button
           type="button"
           aria-label="Cancel selection"

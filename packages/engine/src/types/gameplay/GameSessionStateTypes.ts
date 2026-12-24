@@ -357,6 +357,8 @@ export interface IUnitGameState {
    * sprinting-attacker ranged attack invalidation.
    */
   readonly sprintedThisTurn?: boolean;
+  /** It skidded this turn: attacks on it take +2 (Compute.java:3074). */
+  readonly skiddedThisTurn?: boolean;
   /**
    * Whether this unit is loading or unloading cargo this turn. Explicit true
    * blocks source-backed physical attack declarations by this attacker;
@@ -579,6 +581,8 @@ export interface IUnitGameState {
   readonly radicalHeatSinksFailed?: boolean;
   /** The system was damaged when this turn's movement ended. */
   readonly radicalHeatSinksDamagedInMovement?: boolean;
+  /** A Flawed Cooling System has broken: 5 more heat each turn. */
+  readonly coolingFlawActive?: boolean;
   /** A Blue Shield Particle Field Damper is mounted; it starts switched off. */
   readonly hasBlueShield?: boolean;
   readonly blueShieldOn?: boolean;
@@ -918,7 +922,10 @@ export interface IGameTerrainOverride {
   readonly hex: IHexCoordinate;
   readonly terrain: string;
   readonly elevation?: number;
-  readonly reason?: 'battlefield_wreckage' | 'damageable_cover_hit';
+  readonly reason?:
+    | 'battlefield_wreckage'
+    | 'damageable_cover_hit'
+    | 'weapons_fire';
   readonly sourceEventId?: string;
   readonly sourceUnitId?: string;
   readonly optionalRule?: string;
@@ -966,6 +973,8 @@ export interface IGameState {
   readonly sequencedTurns?: true;
   /** Immutable projection of the opening choices, never an editable encounter option. */
   readonly rangedRules?: RangedRules;
+  /** The house rule of the opening. Owner: `electronicWarfare/lineRule.ts`. */
+  readonly ecmLineEndsOnly?: true;
   /**
    * Armor, structure and troopers each unit had at the opening, kept only when
    * damage decides the turn limit. Owner: `turnLimitOutcome.ts`.

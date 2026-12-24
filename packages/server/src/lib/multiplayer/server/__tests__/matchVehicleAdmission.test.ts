@@ -8,15 +8,11 @@ it('refuses a hosted battle with a gun emplacement and says why', async () => {
   ).rejects.toThrow(/Gun emplacements are for look-up only/);
 });
 
-it.each(['infantry:foot-platoon-rifle', 'battlearmor:any-squad'])(
-  'refuses a hosted battle with %s and says why',
-  async (unitRef) => {
-    await expect(
-      assertMatchVehiclesCanBattle([
-        { unitId: 'u1', unitRef, side: 'player', name: 'Second Platoon' },
-      ]),
-    ).rejects.toThrow(
-      'Second Platoon is infantry, and hosted battles cannot use infantry or battle armor yet.',
-    );
-  },
-);
+it.each([
+  'infantry:foot-platoon-rifle',
+  'battlearmor:elemental-battle-armor-fire-[flamer]sqd5',
+])('admits a hosted battle with %s', async (unitRef) => {
+  await expect(
+    assertMatchVehiclesCanBattle([{ unitId: 'u1', unitRef, side: 'player' }]),
+  ).resolves.toBeUndefined();
+});

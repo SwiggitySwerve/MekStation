@@ -526,16 +526,25 @@ export function* declaredAttacksForTurn(
   }
 }
 
+/** Every weapon the unit has declared this turn, in order. */
+export function declaredWeaponIdsForTurn(
+  session: Pick<IGameSession, 'events' | 'currentState'>,
+  attackerId: string,
+): readonly string[] {
+  return [...declaredAttacksForTurn(session, attackerId)].flatMap(
+    ({ weapons }) => weapons,
+  );
+}
+
 export function findAlreadyDeclaredWeaponIdsForTurn(
   session: Pick<IGameSession, 'events' | 'currentState'>,
   attackerId: string,
   weaponIds: readonly string[],
 ): string[] {
   if (weaponIds.length === 0) return [];
-  const declaredThisTurn = new Set<string>();
-  for (const payload of declaredAttacksForTurn(session, attackerId)) {
-    for (const declaredId of payload.weapons) declaredThisTurn.add(declaredId);
-  }
+  const declaredThisTurn = new Set(
+    declaredWeaponIdsForTurn(session, attackerId),
+  );
   if (declaredThisTurn.size === 0) return [];
   return [...new Set(weaponIds.filter((id) => declaredThisTurn.has(id)))];
 }

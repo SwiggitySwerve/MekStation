@@ -226,12 +226,9 @@ describe('materializeCampaignMissionEncounter', () => {
 
   it.each([
     ['turns quirks off in', { playWithoutQuirks: true }, [], ['quirks_off']],
-    [
-      'turns quirks back on in',
-      { playWithoutQuirks: false },
-      ['quirks_off'],
-      [],
-    ],
+    ['turns quirks back on in', {}, ['quirks_off'], []],
+    ['turns Edge off in', { useEdge: false }, [], ['edge_off']],
+    ['turns Edge back on in', { useEdge: true }, ['edge_off'], []],
     [
       'caps ammunition explosions in',
       { cappedAmmoExplosions: true },
@@ -265,10 +262,28 @@ describe('materializeCampaignMissionEncounter', () => {
       ['narc_to_hit'],
     ],
     [
+      'turns called shots on for',
+      { calledShots: true },
+      [],
+      ['tacops_called_shots'],
+    ],
+    [
       'groups ATM hits by six in',
       { atmGroupsOfSix: true },
       [],
       ['atm_groups_of_six'],
+    ],
+    [
+      'lets a prone unit fire with one arm in',
+      { proneFireWithOneArm: true },
+      [],
+      ['prone_fire_one_arm'],
+    ],
+    [
+      'counts ECM at the two ends in',
+      { ecmLineEndsOnly: true },
+      [],
+      ['ecm_line_ends_only'],
     ],
   ])(
     '%s an encounter the mission already has',

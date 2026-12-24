@@ -145,10 +145,15 @@ export function parseAerospaceEquipment(
   );
 }
 
-export function hasBombEquipment(document: IBlkDocument): boolean {
-  return Object.values(document.equipmentByLocation).some((items) =>
-    items.some(isBombBayName),
-  );
+/**
+ * The number of "Bomb Bay" entries in the file, one bay each
+ * (MiscType.java:12413-12419). A fighter's bomb capacity is this count, as the
+ * unit converter writes it.
+ */
+export function countBombBays(document: IBlkDocument): number {
+  return Object.values(document.equipmentByLocation)
+    .flat()
+    .filter(isBombBayName).length;
 }
 
 function normalizeAerospaceLocation(locationKey: string): AerospaceLocation {

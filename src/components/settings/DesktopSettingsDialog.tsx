@@ -7,10 +7,15 @@
 
 import React from 'react';
 
-import { Button } from '@/components/ui';
-import { AppIcon } from '@/components/ui/AppIcon';
-import { Dialog } from '@/components/ui/Dialog';
-import { ModalOverlay } from '@/components/ui/ModalOverlay';
+import {
+  Button,
+  Dialog,
+  LoadingState,
+  Notice,
+  TabPanel,
+  Tabs,
+  type TabItem,
+} from '@/components/ui';
 
 import type {
   DesktopSettingsDialogProps,
@@ -27,10 +32,7 @@ import {
   UpdatesTab,
 } from './DesktopSettingsDialog.tabs';
 
-const TABS: ReadonlyArray<{
-  readonly id: SettingsTab;
-  readonly label: string;
-}> = [
+const TABS: readonly TabItem<SettingsTab>[] = [
   { id: 'general', label: 'General' },
   { id: 'data', label: 'Data' },
   { id: 'updates', label: 'Updates' },
@@ -68,45 +70,14 @@ function DesktopSettingsDialogShell({
 
   return (
     <>
-      <ModalOverlay
+      <Dialog
         isOpen={dialog.isOpen}
         onClose={dialog.handleClose}
         preventClose={dialog.isSaving}
+        title="Preferences"
         ariaLabelledBy="desktop-settings-title"
-        className="max-h-[80vh] w-[600px] overflow-hidden"
-      >
-        <div className="flex h-full flex-col">
-          <DesktopSettingsHeader
-            isSaving={dialog.isSaving}
-            onClose={dialog.handleClose}
-          />
-
-          <div className="flex flex-1 overflow-hidden">
-            <TabNavigation
-              activeTab={dialog.activeTab}
-              onTabChange={dialog.setActiveTab}
-            />
-
-            <fieldset
-              disabled={dialog.isSaving}
-              className="min-w-0 flex-1 overflow-y-auto border-0 p-6"
-            >
-              <DesktopSettingsTabContent
-                activeTab={dialog.activeTab}
-                isLoading={dialog.isLoading}
-                tabContentProps={tabContentProps}
-              />
-            </fieldset>
-          </div>
-
-          {dialog.resetStatus && (
-            <p
-              role={dialog.resetStatus.error ? 'alert' : 'status'}
-              className="text-text-theme-primary px-6 py-2 text-sm"
-            >
-              {dialog.resetStatus.message}
-            </p>
-          )}
+        className="max-w-[600px]"
+        footer={
           <DesktopSettingsFooter
             hasChanges={dialog.hasChanges}
             isSaving={dialog.isSaving}
@@ -114,8 +85,41 @@ function DesktopSettingsDialogShell({
             onClose={dialog.handleClose}
             onSave={dialog.handleSave}
           />
-        </div>
-      </ModalOverlay>
+        }
+      >
+        <Tabs
+          idBase="desktop-settings"
+          label="Preferences Sections"
+          tabs={TABS}
+          active={dialog.activeTab}
+          onChange={dialog.setActiveTab}
+        />
+        <fieldset
+          disabled={dialog.isSaving}
+          className="max-h-[55vh] min-w-0 overflow-y-auto border-0 p-1"
+        >
+          <TabPanel idBase="desktop-settings" active={dialog.activeTab}>
+            <DesktopSettingsTabContent
+              activeTab={dialog.activeTab}
+              isLoading={dialog.isLoading}
+              tabContentProps={tabContentProps}
+            />
+          </TabPanel>
+        </fieldset>
+        {dialog.resetStatus && (
+          <Notice
+            tone={
+              dialog.resetStatus.error
+                ? 'error'
+                : dialog.isSaving
+                  ? 'info'
+                  : 'success'
+            }
+          >
+            {dialog.resetStatus.message}
+          </Notice>
+        )}
+      </Dialog>
       <Dialog
         topLayer
         isOpen={dialog.isOpen && dialog.decision !== null}
@@ -155,59 +159,6 @@ function DesktopSettingsDialogShell({
   );
 }
 
-function DesktopSettingsHeader({
-  isSaving,
-  onClose,
-}: {
-  readonly isSaving: boolean;
-  readonly onClose: () => void;
-}): React.ReactElement {
-  return (
-    <div className="border-border-theme-subtle flex items-center justify-between border-b px-6 py-4">
-      <h2
-        id="desktop-settings-title"
-        className="text-text-theme-primary text-xl font-semibold"
-      >
-        Preferences
-      </h2>
-      <button
-        aria-label="Close preferences"
-        onClick={onClose}
-        className="text-text-theme-secondary hover:text-text-theme-primary rounded p-1"
-        disabled={isSaving}
-      >
-        <AppIcon name="close" />
-      </button>
-    </div>
-  );
-}
-
-function TabNavigation({
-  activeTab,
-  onTabChange,
-}: {
-  readonly activeTab: SettingsTab;
-  readonly onTabChange: (tab: SettingsTab) => void;
-}): React.ReactElement {
-  return (
-    <div className="bg-surface-deep/50 border-border-theme-subtle w-40 border-r py-2">
-      {TABS.map((tab) => (
-        <button
-          key={tab.id}
-          onClick={() => onTabChange(tab.id)}
-          className={`w-full px-4 py-2 text-left text-sm transition-colors ${
-            activeTab === tab.id
-              ? 'bg-accent/20 text-accent border-accent border-r-2'
-              : 'text-text-theme-secondary hover:bg-surface-base hover:text-text-theme-primary'
-          }`}
-        >
-          {tab.label}
-        </button>
-      ))}
-    </div>
-  );
-}
-
 function DesktopSettingsTabContent({
   activeTab,
   isLoading,
@@ -218,11 +169,7 @@ function DesktopSettingsTabContent({
   readonly tabContentProps: TabContentProps;
 }): React.ReactElement {
   if (isLoading) {
-    return (
-      <div className="flex h-full items-center justify-center">
-        <div className="text-text-theme-secondary">Loading settings...</div>
-      </div>
-    );
+    return <LoadingState message="Loading settings..." />;
   }
 
   switch (activeTab) {
@@ -251,7 +198,7 @@ function DesktopSettingsFooter({
   readonly onSave: () => void;
 }): React.ReactElement {
   return (
-    <div className="border-border-theme-subtle flex items-center justify-end gap-3 border-t px-6 py-4">
+    <>
       {hasChanges && (
         <span className="text-accent mr-auto text-xs">Unsaved changes</span>
       )}
@@ -269,9 +216,10 @@ function DesktopSettingsFooter({
         variant="primary"
         onClick={onSave}
         disabled={isSaving || !hasChanges}
+        isLoading={isSaving}
       >
         {isSaving ? 'Saving...' : 'Save'}
       </Button>
-    </div>
+    </>
   );
 }

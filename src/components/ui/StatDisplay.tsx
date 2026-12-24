@@ -34,9 +34,9 @@ export function StatRow({
     : `${valueColorClasses[valueColor]} ${mono ? 'font-mono' : ''}`;
 
   return (
-    <div className="flex items-center justify-between">
+    <div className="flex items-center justify-between gap-4">
       <span className="text-text-theme-secondary">{label}</span>
-      <span className={valueClasses}>{value}</span>
+      <span className={`text-right ${valueClasses}`}>{value}</span>
     </div>
   );
 }

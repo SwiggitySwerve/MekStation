@@ -6,6 +6,7 @@ import { itemAt } from '@/utils/indexed';
 import { amsAsWeaponBlockedReason } from './amsEligibility';
 import {
   evaluateAttackDeclaration,
+  declaredWeaponIdsForTurn,
   getLiveWeaponLegality,
   indirectTrajectoryBlockedReason,
 } from './attackLegality';
@@ -36,6 +37,7 @@ import {
   normalizeIndirectFireResolution,
 } from './gameSessionCore.attackToHit';
 import { appendEvent } from './gameSessionEvents';
+import { proneFireBlockedReason } from './proneFire';
 import { isProtoMechSensorUnit } from './protomech/sensorRestrictions';
 import {
   bestRangeBracket,
@@ -123,6 +125,14 @@ function getAttackParticipants(
   }
   // The raw API receives an already selected batch. Refuse it intact if a
   // mount became unusable after selection, instead of committing part of it.
+  const proneFire = {
+    optionalRules: session.config.optionalRules,
+    declaredWeaponIds: [
+      ...declaredWeaponIdsForTurn(session, attackerId),
+      ...weaponIds,
+    ],
+    roster: context.attackerRoster ?? context.weapons,
+  };
   for (const weapon of context.weapons) {
     const amsReason = amsAsWeaponBlockedReason(
       weapon.weaponId,
@@ -135,6 +145,16 @@ function getAttackParticipants(
         targetId,
         'InvalidTarget',
         amsReason,
+        weapon.weaponId,
+      );
+    const prone = proneFireBlockedReason(attackerUnit, weapon, proneFire);
+    if (prone)
+      return appendAttackInvalid(
+        session,
+        attackerId,
+        targetId,
+        'InvalidTarget',
+        prone,
         weapon.weaponId,
       );
     const live = getLiveWeaponLegality(weapon, attackerUnit, {

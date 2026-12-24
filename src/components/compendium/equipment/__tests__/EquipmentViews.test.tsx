@@ -22,6 +22,7 @@ const mediumLaser: EquipmentEntry = {
   criticalSlots: 1,
   damage: 5,
   heat: 3,
+  ranges: { minimum: 0, short: 3, medium: 6, long: 9 },
 };
 
 describe('EquipmentViews links', () => {
@@ -74,4 +75,42 @@ describe('EquipmentViews links', () => {
       '/compendium/equipment/medium-laser',
     );
   });
+});
+
+describe('EquipmentViews weapon facts', () => {
+  const lrm: EquipmentEntry = {
+    ...mediumLaser,
+    id: 'lrm-20',
+    name: 'LRM 20',
+    damage: '1/missile',
+    heat: 6,
+    ranges: { minimum: 6, short: 7, medium: 14, long: 21 },
+    ammoPerTon: 6,
+  };
+
+  it('fills a weapon row of the table', () => {
+    render(<EquipmentTableView equipment={[lrm]} />);
+
+    const headers = screen.getAllByRole('columnheader');
+    const cells = screen.getAllByRole('cell');
+    const cell = (header: string) =>
+      cells[headers.findIndex((one) => one.textContent === header)]
+        ?.textContent;
+    expect(cell('Damage')).toBe('1/missile');
+    expect(cell('Heat')).toBe('6');
+    expect(cell('Min Range')).toBe('6');
+    expect(cell('Range (S/M/L)')).toBe('7/14/21');
+    expect(cell('Shots/Ton')).toBe('6');
+  });
+
+  it.each([EquipmentGridView, EquipmentListView])(
+    'gives damage and range on a card and in a list row',
+    (View) => {
+      render(<View equipment={[lrm]} />);
+
+      const text = screen.getByRole('link').textContent;
+      expect(text).toContain('1/missile dmg');
+      expect(text).toContain('7/14/21 range');
+    },
+  );
 });

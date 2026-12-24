@@ -23,8 +23,10 @@ import {
   type IWeaponJamChangedPayload,
   type UnitOrder,
   type IEquipmentSwitchedPayload,
+  type IC3NetworkChosenPayload,
   type IBlueShieldCheckedPayload,
   type IRadicalHeatSinksCheckedPayload,
+  type ICoolingFlawCheckedPayload,
   type IForcedWithdrawalTriggeredPayload,
   type IGameEvent,
   type IGroundObjectDroppedPayload,
@@ -42,6 +44,8 @@ import {
   type IRetreatTriggeredPayload,
   type IShutdownCheckPayload,
   type ISpottingDeclaredPayload,
+  type IHexAttackDeclaredPayload,
+  type IHexAttackResolvedPayload,
   type IPilotWakeUpRolledPayload,
   type IStartupAttemptPayload,
   type IStealthBonusPayload,
@@ -53,6 +57,7 @@ import {
   type ITransferDamagePayload,
   type ITrooperKilledPayload,
   type ITurretLockedPayload,
+  type IGmCorrectionAppliedPayload,
   type IUnitControlChangedPayload,
   type IUnitEjectedPayload,
   type IUnitRetreatedPayload,
@@ -76,8 +81,16 @@ import {
 } from '@/utils/gameplay/directionalTorsoMounts';
 
 import { humanLocation } from './damageFeedback';
+import { FACING_LABELS } from './FacingPicker.model';
 import { rollComparison } from './rollReadout';
 import { turnSideLabel } from './turnSequence/turnPresentation';
+
+/** What a terrain change row says happened to the hex. */
+const TERRAIN_CHANGE_TEXT: Record<ITerrainChangedPayload['reason'], string> = {
+  battlefield_wreckage: 'Wreckage left',
+  damageable_cover_hit: 'Cover damaged',
+  weapons_fire: 'Terrain damaged',
+};
 
 type UnitName = (unitId: string) => string;
 
@@ -225,12 +238,24 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
       (p, name) =>
         `${name(p.unitId)}: radical heat sinks rolled ${p.roll} vs ${p.targetNumber}, ${p.failed ? 'and failed' : 'and held'}`,
     ),
+  [GameEventType.CoolingFlawChecked]: condition<ICoolingFlawCheckedPayload>(
+    'Flawed cooling',
+    (p, name) =>
+      `${name(p.unitId)}: flawed cooling rolled ${p.roll}, ${p.active ? 'and broke' : 'and held'}`,
+  ),
   [GameEventType.StealthArmorSwitched]: condition<IStealthArmorSwitchedPayload>(
     'Stealth armor order',
     (p) =>
       p.on
         ? 'Stealth armor on from next turn'
         : 'Stealth armor off from next turn',
+  ),
+  [GameEventType.C3NetworkChosen]: condition<IC3NetworkChosenPayload>(
+    'C3 network',
+    (p, name) =>
+      p.peerId === null
+        ? `${name(p.unitId)} leaves its C3 network`
+        : `${name(p.unitId)} links with ${name(p.peerId)}`,
   ),
   [GameEventType.UnitOrderGiven]: condition<IUnitOrderGivenPayload>(
     'Unit order',
@@ -242,6 +267,18 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
       const twist = p.twist ?? p.torsoTwist;
       return twist ? `Torso twisted ${twist}` : 'Turned';
     },
+  ),
+  [GameEventType.HexAttackDeclared]: condition<IHexAttackDeclaredPayload>(
+    'Shooting at a hex',
+    (p, name) =>
+      `${name(p.attackerId)} shoots at the ${p.targetKind} at ${p.hex.q},${p.hex.r}`,
+    'attackerId',
+  ),
+  [GameEventType.HexAttackResolved]: condition<IHexAttackResolvedPayload>(
+    'Shot at a hex',
+    (p, name) =>
+      `${name(p.attackerId)}: ${p.weaponName} ${p.hit ? `hit the ${p.targetKind} at ${p.hex.q},${p.hex.r} for ${p.damage}` : `missed the ${p.targetKind} at ${p.hex.q},${p.hex.r}`}${rollComparison(p.roll, p.toHitNumber)}`,
+    'attackerId',
   ),
   [GameEventType.SpottingDeclared]: condition<ISpottingDeclaredPayload>(
     'Spotting',
@@ -318,8 +355,7 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
   ),
   [GameEventType.TerrainChanged]: condition<ITerrainChangedPayload>(
     'Terrain changed',
-    (p) =>
-      `${p.reason === 'battlefield_wreckage' ? 'Wreckage left' : 'Cover damaged'} at ${p.hex.q},${p.hex.r}`,
+    (p) => `${TERRAIN_CHANGE_TEXT[p.reason]} at ${p.hex.q},${p.hex.r}`,
   ),
   // Only a detonation is public. Laying, finding and clearing mines stays
   // unspecific so the row cannot give a hidden field away.
@@ -362,6 +398,13 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
       'Forced to withdraw',
       (p) => `Forced to withdraw (${words(p.reason)})`,
     ),
+  [GameEventType.GmCorrectionApplied]: condition<IGmCorrectionAppliedPayload>(
+    'GM correction',
+    (p) =>
+      p.family === 'heat'
+        ? `Heat: ${p.heat} (GM)`
+        : `Placed: ${p.position.q},${p.position.r} ${FACING_LABELS[p.facing]} (GM)`,
+  ),
   [GameEventType.UnitControlChanged]: condition<IUnitControlChangedPayload>(
     'Command changed',
     (p) => COMMAND_CHANGED_BY[p.reason],

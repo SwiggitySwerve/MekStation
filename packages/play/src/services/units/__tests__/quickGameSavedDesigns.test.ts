@@ -89,7 +89,7 @@ it('only returns references admitted by the server combat catalog', async () => 
     { id: 'local-draft', name: 'Local only', tonnage: 70 },
     {
       id: 'custom-quad',
-      name: 'Unsupported Quad',
+      name: 'Refused by the server',
       tonnage: 70,
       unitType: 'BattleMech',
     },

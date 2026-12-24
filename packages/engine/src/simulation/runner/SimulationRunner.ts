@@ -36,7 +36,12 @@ import {
   runPhysicalAttackPhase,
   runPSRPhase,
 } from './phases';
-import { createGameEvent, createRunnerTurnStartedEvent } from './phases/utils';
+import { runInitiativePhase } from './phases/turnOrder';
+import {
+  createD6Roller,
+  createGameEvent,
+  createRunnerTurnStartedEvent,
+} from './phases/utils';
 import { runWithdrawalPhase } from './phases/withdrawal';
 import {
   appendNativeRunnerDeploymentEvents,
@@ -290,6 +295,12 @@ export class SimulationRunner {
         events.push(event);
         currentState = applyEvent(currentState, event);
       }
+
+      currentState = runInitiativePhase(
+        currentState,
+        fallContext,
+        createD6Roller(random),
+      );
 
       currentState = runMovementPhase({
         state: currentState,

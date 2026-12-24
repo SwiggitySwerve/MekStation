@@ -154,6 +154,7 @@ export function buildGameUnitsFromEncounter(
     playerForce,
     GameSide.Player,
     resolvers.getPilotById,
+    encounter.optionalRules,
   );
   if (playerUnits.length === 0) {
     errors.push('Player force has no assigned units');
@@ -173,6 +174,7 @@ export function buildGameUnitsFromEncounter(
         opponentForce,
         GameSide.Opponent,
         resolvers.getPilotById,
+        encounter.optionalRules,
       );
       if (opponentUnits.length === 0) {
         errors.push('Opponent force has no assigned units');
@@ -192,6 +194,7 @@ function assignmentsToGameUnits(
   force: IForce,
   side: GameSide,
   getPilotById: (id: string) => IPilot | null,
+  optionalRules: readonly string[],
 ): readonly IGameUnit[] {
   const units: IGameUnit[] = [];
 
@@ -207,7 +210,7 @@ function assignmentsToGameUnits(
       pilotRef: assignment.pilotId ?? '',
       gunnery: pilot?.skills.gunnery ?? DEFAULT_GUNNERY,
       piloting: pilot?.skills.piloting ?? DEFAULT_PILOTING,
-      ...projectAssignedPilotAbilities(pilot ?? undefined),
+      ...projectAssignedPilotAbilities(pilot ?? undefined, optionalRules),
     });
   }
 

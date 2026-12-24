@@ -83,8 +83,8 @@ export function CampaignNavigation({
   currentPage,
   coopSession,
 }: CampaignNavigationProps): React.ReactElement {
-  const canUseGmLedger = canUseCampaignGmControls(coopSession);
   const hostsSession = useHostsCoopSession(coopSession);
+  const canUseGmLedger = canUseCampaignGmControls(coopSession, hostsSession);
   const coopRole = hostsSession
     ? 'Host'
     : coopSession?.mode === 'guest'
@@ -312,8 +312,8 @@ export function CampaignNavigation({
          * "Co-op session" badge — only rendered when a coopSession is set
          * (`wire-coop-campaign-route` task 2.5). Surfaces the local user's
          * role and the session's room code at a glance, legible from every
-         * campaign sub-route. "Host" and the room code show only once
-         * `useHostsCoopSession` confirms it; a host-mode record opened by
+         * campaign sub-route. "Host" and the room code show only when
+         * `useHostsCoopSession` says so; a host-mode record opened by
          * anyone else shows no role. Single-player campaigns
          * MUST not render this badge (spec scenario "Single-player campaign
          * mounts neither co-op surface").

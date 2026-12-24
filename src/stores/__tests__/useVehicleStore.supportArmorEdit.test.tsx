@@ -512,7 +512,7 @@ describe('VehicleArmorTab ground support armor controls', () => {
       within(select).getByRole('option', { name: /^BAR/ }),
     ).toHaveTextContent('BAR 2');
     expect(
-      summary.getByText('Available Points:').nextElementSibling,
+      summary.getByText('Available Points').nextElementSibling,
     ).toHaveTextContent('5');
 
     act(() => store.getState().setBarRating(7));
@@ -520,7 +520,7 @@ describe('VehicleArmorTab ground support armor controls', () => {
       within(select).getByRole('option', { name: /^BAR/ }),
     ).toHaveTextContent('BAR 2 (rating 7)');
     expect(
-      summary.getByText('Available Points:').nextElementSibling,
+      summary.getByText('Available Points').nextElementSibling,
     ).toHaveTextContent('5');
 
     // Selecting Standard from the dropdown exits BAR cleanly and sets BAR 10

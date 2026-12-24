@@ -2,6 +2,7 @@ import type { ICampaignDayStores } from '../campaignDayStores';
 
 import { restockProcessor } from '../acquisition/autoLogistics';
 import { getDayPipeline, type IDayProcessor } from '../dayPipeline';
+import { createFatigueProcessor } from '../fatigue/fatigueProcessor';
 import { createMaintenanceProcessor } from '../maintenance/maintenanceProcessor';
 import { acquisitionProcessor } from './acquisitionProcessor';
 import { createAgingProcessor } from './agingProcessor';
@@ -82,6 +83,8 @@ export function builtinProcessors(
     createMaintenanceProcessor(stores),
     repairProgressProcessor,
     createHealingProcessor(stores),
+    // Before turnover, which counts the fatigue left after Monday's recovery.
+    createFatigueProcessor(stores),
     createAgingProcessor(stores),
     contractProcessor,
     // Monthly enemy-morale check (phase MISSIONS + 10): after post-battle and the

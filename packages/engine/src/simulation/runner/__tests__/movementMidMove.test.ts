@@ -6,6 +6,7 @@ import { describe, expect, it } from '@jest/globals';
 
 import { commitValidatedMovement } from '@/simulation/runner/phases/movementCommit';
 import { createMinimalUnitState } from '@/simulation/runner/SimulationRunnerSupport';
+import { VehicleLocation } from '@/types/construction/UnitLocation';
 import {
   Facing,
   GameEventType,
@@ -16,8 +17,11 @@ import {
   type IGameState,
 } from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
+import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
+import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { createHexGrid } from '@/utils/gameplay/hexGrid';
-import { coordToKey } from '@/utils/gameplay/hexMath';
+import { coordToKey, hexNeighbor } from '@/utils/gameplay/hexMath';
+import { createVehicleCombatState } from '@/utils/gameplay/vehicleDamage';
 
 const START = { q: 0, r: 0 };
 const MIDDLE = { q: 0, r: -1 };
@@ -97,5 +101,90 @@ describe('a movement check the simulator rolls where it is met', () => {
     expect(types).not.toContain(GameEventType.MovementInterrupted);
     expect(next.units.mover.position).toEqual(END);
     expect(next.units.mover.prone).toBeFalsy();
+  });
+});
+
+/** A tank runs four paved hexes north, turns and runs one more. */
+function drive(die: number) {
+  const grid = createHexGrid({ radius: 8 });
+  for (const [key, hex] of grid.hexes) {
+    grid.hexes.set(key, { ...hex, terrain: TerrainType.Pavement });
+  }
+  const points = Object.fromEntries(
+    [
+      VehicleLocation.FRONT,
+      VehicleLocation.LEFT,
+      VehicleLocation.RIGHT,
+      VehicleLocation.REAR,
+    ].map((location) => [location, 30]),
+  );
+  const path = [2, 1, 0, -1, -2].map((r) => ({ q: 0, r }));
+  const end = hexNeighbor({ q: 0, r: -2 }, Facing.Northeast);
+  const tank = {
+    ...createMinimalUnitState('tank', GameSide.Player, path[0]!),
+    facing: Facing.North,
+    piloting: 5,
+    tonnage: 40,
+    unitType: UnitType.VEHICLE,
+    combatState: {
+      kind: 'vehicle',
+      state: createVehicleCombatState({
+        unitId: 'tank',
+        motionType: GroundMotionType.TRACKED,
+        originalCruiseMP: 8,
+        armor: points,
+        structure: points,
+      }),
+    },
+  };
+  const state = {
+    gameId: 'skid',
+    turn: 1,
+    phase: GamePhase.Movement,
+    units: { tank },
+  } as unknown as IGameState;
+  const events: IGameEvent[] = [];
+  const next = commitValidatedMovement({
+    currentState: state,
+    events,
+    gameId: state.gameId,
+    grid,
+    unitId: 'tank',
+    unit: state.units.tank!,
+    payload: {
+      unitId: 'tank',
+      from: path[0]!,
+      to: end,
+      facing: Facing.Northeast,
+      movementType: MovementType.Run,
+      mpUsed: 6,
+      heatGenerated: 0,
+    },
+    validationCapability: {
+      walkMP: 8,
+      runMP: 12,
+      jumpMP: 0,
+      movementMode: 'tracked',
+    },
+    mpCost: 6,
+    heatGenerated: 0,
+    path: [...path, end],
+    d6Roller: () => die,
+  });
+  return { tank: next.units.tank!, end };
+}
+
+describe('a vehicle in the simulator', () => {
+  it('skids straight on when its driving roll fails', () => {
+    const { tank } = drive(1);
+
+    expect(tank.position).toEqual({ q: 0, r: -4 });
+    expect(tank.skiddedThisTurn).toBe(true);
+  });
+
+  it('turns as ordered when it passes', () => {
+    const { tank, end } = drive(6);
+
+    expect(tank.position).toEqual(end);
   });
 });

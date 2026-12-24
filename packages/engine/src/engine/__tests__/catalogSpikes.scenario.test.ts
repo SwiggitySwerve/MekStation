@@ -1,6 +1,5 @@
 import { BotPlayer } from '@/simulation/ai/BotPlayer';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
-import { runPhysicalAttackForUnit } from '@/simulation/runner/phases/physicalAttackTurn';
 /**
  * Spikes: they soften a blow and hurt whoever struck them, add to the
  * wearer's charge, and break on 9 or more whenever their location is hit
@@ -19,6 +18,7 @@ import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain'
 
 import { catalogBattle } from './catalogBattle';
 import { closeQuarters, type MeleeBattle } from './meleeBattle';
+import { runPhysicalAttackForUnit } from './runPhysicalAttackForUnit';
 import { hasMoved } from './unitCircumstances';
 
 const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';

@@ -14,6 +14,7 @@ import type {
 } from '@/types/gameplay';
 
 import { type D6Roller, defaultD6Roller, dicePair, roll2d6 } from './diceTypes';
+import { aimHolds } from './hitLocation';
 
 /** The side facing the attacker. */
 const STRUCK_SIDE: Readonly<
@@ -24,6 +25,19 @@ const STRUCK_SIDE: Readonly<
   right: 'right_side',
   rear: 'rear',
 };
+
+/** The side facing away, which no roll from this direction hits. */
+export function sideFacingAway(
+  direction: VehicleAttackDirection,
+): VehicleHitLocation {
+  const opposite: typeof STRUCK_SIDE = {
+    front: 'rear',
+    left: 'right_side',
+    right: 'left_side',
+    rear: 'front',
+  };
+  return opposite[direction];
+}
 
 /** The side a roll of 5 hits instead of the struck one. */
 const ON_FIVE: typeof STRUCK_SIDE = {
@@ -46,8 +60,21 @@ export interface IVehicleHitLocationOptions {
   readonly isVTOL?: boolean;
   /** Without a turret, its rolls hit the struck side. */
   readonly hasTurret?: boolean;
+  /**
+   * A battle armor squad's swarm: a critical roll wherever it lands, except on
+   * a side hull-down cover fixes (Tank.java:1322-1361, 1463-1466).
+   */
+  readonly critical?: boolean;
   /** Two turrets: another die picks the one that is hit. */
   readonly hasSecondTurret?: boolean;
+  /**
+   * An aimed shot: the dice given decide whether the aim holds. `roll` makes
+   * the ordinary location roll when it does not.
+   */
+  readonly aimed?: {
+    readonly location: VehicleHitLocation;
+    readonly roll: () => readonly [number, number];
+  };
   /** Fixed-location rules for hull-down vehicles and vehicle-mode QuadVees. */
   readonly hullDown?: {
     /** True when the target is currently hull-down. */
@@ -202,6 +229,26 @@ export function determineVehicleHitLocation(
 }
 
 /**
+ * An aim that holds hits that location, with no through-armor critical and no
+ * motive damage but the rotor's own (Tank.java:1367-1375, VTOL.java:223-229,
+ * TWGameManager.java:31603-31632).
+ */
+function aimedResult(
+  direction: VehicleAttackDirection,
+  [d1, d2]: readonly [number, number],
+  location: VehicleHitLocation,
+): IVehicleHitLocationResult {
+  return {
+    dice: [d1, d2],
+    roll: d1 + d2,
+    direction,
+    location,
+    isTAC: false,
+    ...(location === 'rotor' && { motiveModifier: 0 }),
+  };
+}
+
+/**
  * Resolve a vehicle hit location for a given pre-determined 2d6 result.
  * Used in tests and deterministic replays.
  */
@@ -215,7 +262,11 @@ export function determineVehicleHitLocationFromRoll(
     return createHullDownFixedResult(direction, options, dice, d6);
   }
 
-  const [d1, d2] = dice;
+  const { aimed } = options;
+  if (aimed && aimHolds(dice[0] + dice[1])) {
+    return aimedResult(direction, dice, aimed.location);
+  }
+  const [d1, d2] = aimed?.roll() ?? dice;
   const roll = d1 + d2;
   const location = tableLocation(roll, direction, options, d6);
   return {
@@ -223,7 +274,7 @@ export function determineVehicleHitLocationFromRoll(
     roll,
     direction,
     location,
-    isTAC: isThroughArmor(roll, direction),
+    isTAC: options.critical === true || isThroughArmor(roll, direction),
     ...motiveModifier(roll, direction, location, options),
   };
 }

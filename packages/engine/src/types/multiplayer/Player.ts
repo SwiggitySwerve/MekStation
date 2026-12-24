@@ -105,11 +105,6 @@ export const PlayerTokenSchema = z.object({
 /**
  * Server-side persisted view of a player. Built lazily the first time a
  * `playerId` connects; updated on each subsequent connection.
- *
- * `matchHistory` is a chronological list of match ids the player
- * participated in. Wave 2 only writes entries on lobby-ready -> launch
- * transitions (a Wave 3b concern); Wave 2 just keeps the field present
- * so future waves can append without a schema change.
  */
 export interface IPlayerProfile {
   readonly playerId: string;
@@ -119,7 +114,6 @@ export interface IPlayerProfile {
   readonly createdAt: string;
   readonly lastSeenAt: string;
   readonly avatarUrl?: string;
-  readonly matchHistory: readonly string[];
 }
 
 // =============================================================================

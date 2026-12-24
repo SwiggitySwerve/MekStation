@@ -195,17 +195,20 @@ describe('ConventionalFighterUnitHandler', () => {
         expect(result.data?.unit?.hasBombBay).toBe(true);
       });
 
-      it('should calculate bomb capacity as 10% of tonnage', () => {
+      // Each "Bomb Bay" entry is one bay (MiscType.java:12413-12419), and
+      // MegaMek takes no bomb load from 10% of the tonnage
+      // (AeroSpaceFighter.java:55-62). The unit converter counts the bays.
+      it('should count the bomb bays as the bomb capacity', () => {
         const doc = createMockBlkDocument({
           tonnage: 80,
           equipmentByLocation: {
-            'Fuselage Equipment': ['Bomb Bay'],
+            'Fuselage Equipment': ['Bomb Bay', 'Bomb Bay'],
           },
         });
         const result = handler.parse(doc);
 
         expect(result.success).toBe(true);
-        expect(result.data?.unit?.bombCapacity).toBe(8); // 80 * 0.1
+        expect(result.data?.unit?.bombCapacity).toBe(2);
       });
 
       it('should set bombCapacity to 0 without bomb bay', () => {

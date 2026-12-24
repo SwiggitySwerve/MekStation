@@ -28,8 +28,6 @@ import { INVALID_CAMPAIGN_INTENT } from '@/types/campaign/CampaignSync';
 
 import type { CampaignCoopRouteSurfaceProps } from './CampaignCoopRouteSurface';
 
-import { isCampaignApplicationError } from './useCampaignApplicationConsumer';
-
 /** The last server refusal: its raw wire code and the recovery it names. */
 export interface ICampaignSurfaceRefusal {
   readonly code: string;
@@ -43,13 +41,12 @@ export interface ICampaignSurfaceRefusal {
  * when a committed campaign event clears the standing one, and `undefined`
  * when the frame leaves it alone. Clearing is deliberately OPTIMISTIC: no
  * "you may command again" frame exists and the server re-refuses if the
- * condition still holds. Application errors are the consumer's, never a
- * command refusal.
+ * condition still holds.
  */
 export function refusalFromFrame(
   message: IServerMessage,
 ): ICampaignSurfaceRefusal | null | undefined {
-  if (message.kind === 'Error' && !isCampaignApplicationError(message)) {
+  if (message.kind === 'Error') {
     return { code: message.code, action: message.recoveryAction ?? null };
   }
   return message.kind === 'CampaignEvent' ? null : undefined;

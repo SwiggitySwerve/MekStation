@@ -200,6 +200,10 @@ describe('fog-of-war event filtering', () => {
         type: GameEventType.MovementEnhancementActivated,
       }),
     ).toBe('actor-only');
+    // Like the links of the opening, which fog leaves to their owner.
+    expect(
+      classifyEventVisibility({ type: GameEventType.C3NetworkChosen }),
+    ).toBe('actor-only');
     expect(
       classifyEventVisibility({ type: GameEventType.MovementLocked }),
     ).toBe('observer-visible');

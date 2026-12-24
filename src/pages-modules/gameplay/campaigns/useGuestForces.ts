@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'react';
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignAuthoritativeState } from '@/types/campaign/CampaignSync';
 
+import { projectForceCommand } from '@/lib/campaign/coop/campaignAuthoritativeState';
 import { campaignSnapshotFromMessage } from '@/lib/campaign/coop/campaignSyncTransport';
 import { followCampaignSyncSeat } from '@/lib/campaign/coop/campaignSyncTransportSeat';
 import { readCoopCampaignToken } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
@@ -29,10 +30,26 @@ function forcesDiffer(
   );
 }
 
+/** Whether the host's commanders or companies differ from these. */
+function commandDiffers(
+  forces: ICampaign['forces'],
+  told: ICampaignAuthoritativeState['forceCommand'],
+): boolean {
+  // A state that does not carry command says nothing about it.
+  if (!told) return false;
+  const held = projectForceCommand(forces);
+  return Object.keys({ ...held, ...told }).some(
+    (id) =>
+      held[id]?.commanderId !== told[id]?.commanderId ||
+      held[id]?.parentForceId !== told[id]?.parentForceId,
+  );
+}
+
 /**
  * Keeps a guest's forces with the host's. The host's save arrives as a
- * snapshot that names only the units of each force, so a snapshot that
- * differs makes this page read the saved campaign again, as opening it does.
+ * snapshot that names the units of each force, its chosen commander and its
+ * company, so a snapshot that differs in one of them makes this page read the
+ * saved campaign again, as opening it does.
  * It listens on the campaign's live connection and never opens one.
  */
 export function useGuestForces(campaign: ICampaign | null): void {
@@ -56,7 +73,8 @@ export function useGuestForces(campaign: ICampaign | null): void {
           if (
             state?.campaignId === campaignId &&
             forces.current &&
-            forcesDiffer(forces.current, state.forceUnits)
+            (forcesDiffer(forces.current, state.forceUnits) ||
+              commandDiffers(forces.current, state.forceCommand))
           )
             void useCampaignPersistenceStore
               .getState()

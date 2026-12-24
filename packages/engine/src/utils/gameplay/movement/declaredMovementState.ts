@@ -24,6 +24,7 @@ type Move = Pick<
   | 'hexesMoved'
   | 'steps'
   | 'backward'
+  | 'backwardHexes'
 >;
 
 type DeclaredMovementState = Pick<
@@ -56,6 +57,7 @@ export function declaredMovementState(
     hexesMovedThisTurn: payload.hexesMoved ?? payload.mpUsed,
     movedBackwardThisTurn:
       payload.backward === true ||
+      payload.backwardHexes !== undefined ||
       movementStepsUseBackwardMovement(payload.steps),
     usedMechanicalJumpBoosterThisTurn: movementStepsUseMechanicalJumpBooster(
       payload.steps,

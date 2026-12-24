@@ -47,6 +47,7 @@ const END_KINDS: Readonly<Record<string, LogKind>> = {
   withdrawal: 'withdrawal',
   concede: 'concede',
   'turn limit': 'timeUp',
+  aborted: 'aborted',
 };
 
 /** "destruction (2 pilots)" with icons for its words. */

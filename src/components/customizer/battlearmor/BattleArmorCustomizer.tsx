@@ -15,7 +15,7 @@ import {
   editorStatsClass,
   nonMechPanelProps,
 } from '@/components/customizer/tabs/customizerTabPanel';
-import { PersonnelTabs } from '@/components/customizer/tabs/PersonnelTabs';
+import { FamilySectionBar } from '@/components/customizer/tabs/FamilySectionBar';
 import { useCustomizerTabShell } from '@/components/customizer/tabs/useCustomizerTabShell';
 import {
   BattleArmorStoreContext,
@@ -26,7 +26,9 @@ import {
   validateTrooperMass,
 } from '@/utils/construction/battlearmor/mass';
 
-import { StatusItem, UnitStatusBar } from '../tabs/StatusItem';
+import { focusFamilyBuildField } from '../shared/familyBuildGuidance';
+import { FamilyBuildStatus } from '../shared/FamilyBuildStatus';
+import { budgetText, StatusItem, UnitStatusBar } from '../tabs/StatusItem';
 import {
   getBattleArmorBuildGuidance,
   type BattleArmorGuidanceInput,
@@ -137,10 +139,19 @@ export function BattleArmorCustomizer({
                 Trooper
               </>
             }
-            value={weightFinite ? `${weightPerTrooper} kg` : 'Unavailable'}
-            subValue={
-              Number.isFinite(maxMassKg) ? `max ${maxMassKg} kg` : undefined
-            }
+            {...(weightFinite && Number.isFinite(maxMassKg)
+              ? {
+                  ...budgetText(
+                    weightPerTrooper.toLocaleString('en-US'),
+                    `${maxMassKg.toLocaleString('en-US')} kg`,
+                  ),
+                  fill: weightPerTrooper / maxMassKg,
+                }
+              : {
+                  value: weightFinite
+                    ? `${weightPerTrooper} kg`
+                    : 'Unavailable',
+                })}
             status={!trooperMassValidation.isValid ? 'error' : 'normal'}
           />
           <StatusItem
@@ -160,15 +171,23 @@ export function BattleArmorCustomizer({
           <StatusItem
             label="BV"
             value={bv ?? 'Unavailable'}
-            status={bv === undefined ? 'warning' : 'success'}
+            status={bv === undefined ? 'warning' : 'normal'}
           />
         </UnitStatusBar>
-        <PersonnelTabs
+        <FamilySectionBar
           {...tabBarProps}
           readOnly={readOnly}
-          familyLabel="Battle Armor"
-          unitName={unitName}
-          issues={guidance}
+          checks={
+            <FamilyBuildStatus
+              familyLabel="Battle Armor"
+              unitName={unitName}
+              issues={guidance}
+              onNavigate={(field) => {
+                tabBarProps.onTabChange(field.tabId);
+                focusFamilyBuildField(field);
+              }}
+            />
+          }
         />
 
         {/* Main Content Area */}
@@ -178,7 +197,7 @@ export function BattleArmorCustomizer({
             {TabComponent && <TabComponent readOnly={readOnly} />}
           </div>
 
-          {/* Diagram Sidebar (visible on large screens) */}
+          {/* Diagram side panel (large screens) */}
           <div className="border-border-theme bg-surface-base hidden w-64 overflow-auto border-l p-4 lg:block">
             <h3 className="text-text-theme-primary mb-3 text-sm font-semibold">
               Squad Overview

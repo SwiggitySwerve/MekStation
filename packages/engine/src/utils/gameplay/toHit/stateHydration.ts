@@ -20,6 +20,7 @@ import { deriveTargetIsAirborne } from '../combatAirborne';
 import { isRepresentedTargetImmobile } from '../combatImmobility';
 import { paysForSpotting } from '../designatorMarkers';
 import { isStealthArmorActive } from '../electronicWarfare/fromUnits';
+import { proneFireModifier } from '../proneFire';
 import { unitSensorHits } from '../sensorDamage';
 import { shieldToHitByWeapon } from '../shields';
 import { hasSPA, unitAbilityIds } from '../spaModifiers/canonicalize';
@@ -73,6 +74,16 @@ export function combineAttackModifiers(
   return context.length === 0 ? base : [...base, ...context];
 }
 
+/** The to-hit penalty a platoon's recorded line lists for its prosthetics. */
+function prostheticPenalty(
+  unit: Pick<IUnitGameState, 'smallUnitWeaponsById'>,
+): Pick<IAttackerState, 'prostheticToHit'> {
+  const line = Object.values(unit.smallUnitWeaponsById ?? {}).find(
+    ({ prostheticToHit }) => prostheticToHit,
+  );
+  return line ? { prostheticToHit: line.prostheticToHit } : {};
+}
+
 export function buildWeaponAttackAttackerToHitState(
   unit: IUnitGameState,
   gunnery: number,
@@ -116,6 +127,7 @@ export function buildWeaponAttackAttackerToHitState(
       (calledShotOptions.calledShot === true &&
         processorAims(unitAbilityIds(unit), unit.neuralInterfaceActive)),
     prone: unit.prone ?? false,
+    ...(unit.prone && { proneModifier: proneFireModifier(unit) }),
     isSpotting: paysForSpotting(unit, weapon ? [weapon] : []),
     abilities: unit.abilities,
     neuralInterfaceActive: unit.neuralInterfaceActive,
@@ -133,6 +145,7 @@ export function buildWeaponAttackAttackerToHitState(
           weapon.id,
         ),
       ) && { firesArmorPiercingRound: true }),
+    ...prostheticPenalty(unit),
     ...(calledShotOptions.firingFacts?.infantrySecondary && {
       infantrySecondary: calledShotOptions.firingFacts.infantrySecondary,
     }),
@@ -196,10 +209,13 @@ export function buildWeaponAttackTargetToHitState(
     unitQuirks: unit.unitQuirks,
     weaponQuirks: unit.weaponQuirks,
     abilities: unit.abilities,
+    ...(unit.combatState?.kind === 'platoon' &&
+      unit.combatState.state.legMasc && { legMasc: true }),
     isDodging: unit.isDodging,
     isEvading: unit.isEvading,
     evasionBonus: unit.evasionBonus,
     sprintedThisTurn: unit.sprintedThisTurn,
+    ...(unit.skiddedThisTurn ? { skiddedThisTurn: true } : {}),
     terrainFeatures,
   };
 }

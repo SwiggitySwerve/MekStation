@@ -14,6 +14,7 @@ import {
   type IUnitPosition,
 } from '@/types/gameplay';
 import { hexEquals } from '@/utils/gameplay/hexMath';
+import { groundEntries } from '@/utils/gameplay/minefields/sessionMines';
 import {
   clearPendingAltitudeControlMovementCost,
   hasPendingAltitudeControlMovementCost,
@@ -52,7 +53,6 @@ import {
 } from '@/utils/gameplay/movement/groundTurnRules';
 import { getHullDownExitCost } from '@/utils/gameplay/movement/hullDownExit';
 import { lateralShiftUnitContextForUnit } from '@/utils/gameplay/movement/lateralShift';
-import { stepsUpTo } from '@/utils/gameplay/movement/movementAsMade';
 import { jumpPostureBlockedReason } from '@/utils/gameplay/movement/standaloneStandUp';
 import {
   planMovement,
@@ -416,11 +416,11 @@ export function commitValidatedMovement(
       mpUsed: committedPayload.mpUsed,
       heatGenerated: committedPayload.heatGenerated,
       path,
+      ...(payload.backward ? { backward: true } : {}),
     },
     fromFacing: unit.facing as Facing,
     steps: decomposition.steps,
-    movementMode: legContext.capability.movementMode,
-    unitHeightProfile: legContext.capability.unitHeightProfile,
+    capability: legContext.capability,
     ...(convertingNow ? { convertingNow: true } : {}),
     environmentalConditions,
     optionalRules,
@@ -463,7 +463,7 @@ export function commitValidatedMovement(
     grid,
     unitId,
     steps: walked.ended
-      ? stepsUpTo(decomposition.steps, walked.ended.hexesMoved)
+      ? groundEntries(walked.ended.path)
       : decomposition.steps,
     d6Roller,
     manifestsByUnit: options.manifestsByUnit,

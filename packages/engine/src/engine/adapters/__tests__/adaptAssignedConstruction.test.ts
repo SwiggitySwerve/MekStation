@@ -85,13 +85,13 @@ it('refuses a design that does not match its reference', () => {
 });
 
 it('refuses unsupported custom construction with the adaptUnit message', async () => {
-  const quad = { ...saved, configuration: 'Quad' };
+  const quadVee = { ...saved, configuration: 'QuadVee' };
   const ref = saved.id as string;
-  await expect(adaptUnit(ref, {}, () => quad)).rejects.toThrow(
+  await expect(adaptUnit(ref, {}, () => quadVee)).rejects.toThrow(
     `Saved custom unit ${ref} is missing, invalid or unsupported for combat.`,
   );
   expect(() =>
-    adaptAssignedConstruction(ref, { unitSource: 'custom', design: quad }),
+    adaptAssignedConstruction(ref, { unitSource: 'custom', design: quadVee }),
   ).toThrow(
     `Saved custom unit ${ref} is missing, invalid or unsupported for combat.`,
   );

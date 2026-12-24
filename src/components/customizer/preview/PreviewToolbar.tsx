@@ -9,6 +9,7 @@ import React, { useCallback, useState } from 'react';
 
 import { usePageMenuCommand } from '@/components/desktop/pageMenuCommands';
 import { AppIcon } from '@/components/ui/AppIcon';
+import { Button } from '@/components/ui/Button';
 import { PaperSize } from '@/types/printing';
 import { logger } from '@/utils/logger';
 
@@ -163,19 +164,14 @@ export function PreviewToolbar({
     </div>
   );
   const published = onUsePublished && (
-    <button
-      type="button"
-      className={PREVIEW_CONTROL_CLASS}
-      onClick={onUsePublished}
-      disabled={isBusy}
-    >
-      Use published dots
-    </button>
+    <Button type="button" onClick={onUsePublished} disabled={isBusy}>
+      Use Published Dots
+    </Button>
   );
   const print = (
-    <button
+    <Button
       type="button"
-      className={`${PREVIEW_CONTROL_CLASS} inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap max-sm:!px-2 sm:px-4`}
+      className="shrink-0 whitespace-nowrap"
       onClick={() => {
         void runAction('print');
       }}
@@ -185,10 +181,10 @@ export function PreviewToolbar({
     >
       <AppIcon name="print" size="inline" />
       {isPrinting ? 'Printing...' : 'Print'}
-    </button>
+    </Button>
   );
   const download = (
-    <button
+    <Button
       type="button"
       onClick={() => {
         void runAction('export');
@@ -196,7 +192,7 @@ export function PreviewToolbar({
       disabled={isBusy || exportBlocked}
       aria-busy={isExporting}
       title="Download PDF"
-      className="border-border-theme-strong bg-surface-raised text-text-theme-primary hover:bg-border-theme focus-visible:ring-accent inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-md border !px-2 !text-[0.8125rem] leading-none font-semibold whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset disabled:cursor-not-allowed disabled:opacity-70 sm:!px-4"
+      className="shrink-0 whitespace-nowrap"
     >
       <AppIcon name="download" size="inline" aria-hidden="true" />
       <span className="max-sm:sr-only">
@@ -205,7 +201,7 @@ export function PreviewToolbar({
       <span aria-hidden="true" className="sm:hidden">
         {isExporting ? '…' : 'PDF'}
       </span>
-    </button>
+    </Button>
   );
 
   return (
@@ -237,7 +233,7 @@ export function PreviewToolbar({
             {(['quick', 'paper'] as const).map((view) => (
               <label
                 key={view}
-                className={`has-[:focus-visible]:outline-accent relative flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded px-2.5 text-[0.8125rem] leading-tight font-medium has-[:focus-visible]:outline-2 ${phoneView === view ? 'bg-surface-raised text-text-theme-primary shadow-sm' : 'text-text-theme-secondary'}`}
+                className={`has-[:focus-visible]:outline-accent relative flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded px-2 text-[0.8125rem] leading-tight font-medium has-[:focus-visible]:outline-2 ${phoneView === view ? 'bg-surface-raised text-text-theme-primary shadow-sm' : 'text-text-theme-secondary'}`}
               >
                 <input
                   type="radio"
@@ -253,9 +249,9 @@ export function PreviewToolbar({
               </label>
             ))}
           </div>
-          <div className="flex shrink-0 items-center gap-1">
+          <div className="flex shrink-0 items-center gap-2">
             {download}
-            <button
+            <Button
               ref={optionButton}
               type="button"
               aria-label="Print and paper options"
@@ -268,11 +264,11 @@ export function PreviewToolbar({
                 event.currentTarget.focus({ preventScroll: true });
                 setOptionsOpen((open) => !open);
               }}
-              className={`${PREVIEW_CONTROL_CLASS} inline-flex min-w-11 shrink-0 items-center justify-center gap-0.5 !px-1`}
+              className="shrink-0"
             >
               <AppIcon name="print" size="inline" />
               <AppIcon name="chevron-down" size="inline" aria-hidden="true" />
-            </button>
+            </Button>
           </div>
           {optionsOpen && (
             <div

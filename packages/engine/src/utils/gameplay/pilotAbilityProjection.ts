@@ -19,6 +19,7 @@ import { CANONICAL_SPA_CATALOG, resolveSPAId } from '@/lib/spa';
 import { RangeBracket, type IGameUnit } from '@/types/gameplay';
 import { SPA_UNIT_TYPES } from '@/types/pilot/SPADesignation';
 import { RETIRED_PILOT_ABILITIES } from '@/types/pilot/SpecialAbilities';
+import { EDGE_OFF } from '@/utils/gameplay/spaModifiers/edgeOff';
 import { deriveEdgePointCountFromPilotAbilities } from '@/utils/gameplay/spaModifiers/edgeTriggers';
 import { collectAttackerDesignations } from '@/utils/gameplay/spaModifiers/integration';
 
@@ -123,10 +124,15 @@ function projectTrustedPilotAbilityIds(
   return out.length > 0 ? out : undefined;
 }
 
-/** The Edge points these abilities give for the battle being set up. */
+/**
+ * The Edge points these abilities give for the battle being set up: none when
+ * the battle's optional rules play without Edge.
+ */
 function newBattleEdge(
   abilities: readonly string[],
+  optionalRules: readonly string[] | undefined,
 ): Pick<PilotAbilityProjection, 'edgePointsRemaining'> {
+  if (optionalRules?.includes(EDGE_OFF)) return {};
   const points = deriveEdgePointCountFromPilotAbilities(abilities);
   return points === undefined ? {} : { edgePointsRemaining: points };
 }
@@ -138,6 +144,7 @@ function newBattleEdge(
  */
 export function projectAssignedPilotAbilities(
   pilot: Pick<IPilot, 'abilities'> | undefined,
+  optionalRules?: readonly string[],
 ): PilotAbilityProjection {
   if (
     !pilot ||
@@ -164,7 +171,7 @@ export function projectAssignedPilotAbilities(
 
   return {
     abilities,
-    ...newBattleEdge(abilities),
+    ...newBattleEdge(abilities, optionalRules),
     ...checkedChoices(collectAttackerDesignations(trustedRefs)),
   };
 }
@@ -175,6 +182,7 @@ export function projectAssignedPilotAbilities(
  */
 export function projectSkirmishPilotAbilities(
   pilot: PilotAbilityProjection | null | undefined,
+  optionalRules?: readonly string[],
 ): PilotAbilityProjection {
   if (!pilot) {
     return {};
@@ -183,5 +191,9 @@ export function projectSkirmishPilotAbilities(
   if (!abilities) {
     return {};
   }
-  return { abilities, ...newBattleEdge(abilities), ...checkedChoices(pilot) };
+  return {
+    abilities,
+    ...newBattleEdge(abilities, optionalRules),
+    ...checkedChoices(pilot),
+  };
 }

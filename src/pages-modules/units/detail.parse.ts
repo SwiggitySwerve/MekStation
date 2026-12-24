@@ -2,18 +2,22 @@
  * Custom unit detail - saved-shape mapping.
  *
  * Maps the persisted custom unit payload (`ISerializedUnit`, as returned in
- * `parsedData` by GET /api/units/custom/:id) onto the fields the detail page
- * renders. Legacy/alternate field names are still honored so older saved units
- * keep rendering.
+ * `parsedData` by GET /api/units/custom/:id) onto the unit the detail pages
+ * draw, and onto the fields the comparison reads. Legacy/alternate field names
+ * are still honored so older saved units keep rendering.
  *
  * Browser-safe: no SQLite / server imports.
  */
 
 import type { WeightClass } from '@/types/enums/WeightClass';
+import type { IUnitDetails } from '@/types/pages';
+import type { UnitFamily } from '@/types/unit/UnitIndex';
 
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getSavedUnitWeightClassFromData } from '@/services/units/customUnitMetadata';
+import { getFamilyForUnitType } from '@/services/units/unitLoaderService/definitionTypes';
 import { UnitContract, type IUnitContract } from '@/types/contracts';
+import { isUnitFamily } from '@/types/unit/UnitIndex';
 import { calculateRunMP } from '@/utils/construction/movementCalculations';
 import { getEquipmentById } from '@/utils/equipment/equipmentAggregation';
 
@@ -109,13 +113,19 @@ function armorPoints(value: unknown): number {
   return (asNumber(sides?.front) ?? 0) + (asNumber(sides?.rear) ?? 0);
 }
 
+/** The armor by location, under any of the names it has been saved with. */
+function armorAllocation(parsed: Dict): Dict | undefined {
+  return (
+    asDict(asDict(parsed.armor)?.allocation) ??
+    asDict(asDict(parsed.armor)?.byLocation) ??
+    asDict(parsed.armorAllocation)
+  );
+}
+
 function parseArmor(
   parsed: Dict,
 ): Pick<IParsedUnitFields, 'armor' | 'totalArmor'> {
-  const allocation =
-    asDict(asDict(parsed.armor)?.allocation) ??
-    asDict(asDict(parsed.armor)?.byLocation) ??
-    asDict(parsed.armorAllocation);
+  const allocation = armorAllocation(parsed);
   if (!allocation) {
     return { totalArmor: asNumber(parsed.totalArmorPoints) };
   }
@@ -129,16 +139,16 @@ function parseArmor(
   return { armor, totalArmor: asNumber(parsed.totalArmorPoints) ?? total };
 }
 
+function equipmentId(item: Dict): string {
+  if (typeof item.id === 'string') return item.id;
+  return typeof item.equipmentId === 'string' ? item.equipmentId : '';
+}
+
 function parseEquipment(raw: unknown): IDetailEquipmentRow[] | undefined {
   if (!Array.isArray(raw)) return undefined;
   return raw.map((entry) => {
     const item = asDict(entry) ?? {};
-    const id =
-      typeof item.id === 'string'
-        ? item.id
-        : typeof item.equipmentId === 'string'
-          ? item.equipmentId
-          : '';
+    const id = equipmentId(item);
     const name =
       typeof item.name === 'string' && item.name
         ? item.name
@@ -181,6 +191,61 @@ export function parseUnitFields(unit: UnitData): IParsedUnitFields {
       typeof parsed.role === 'string'
         ? parsed.role
         : (asDict(parsed.metadata)?.role as string | undefined),
+  };
+}
+
+/** The family the saved document states, else the one of its unit type. */
+export function savedUnitFamily(unit: UnitData): UnitFamily {
+  const family = unit.parsedData?.family;
+  return isUnitFamily(family)
+    ? family
+    : (getFamilyForUnitType(unit.unitType) ?? 'battlemechs');
+}
+
+/**
+ * A saved unit in the shape of a stock one, for the cards both pages share.
+ * The saved document has that shape already; only its older names differ.
+ */
+export function savedUnitDetails(unit: UnitData): IUnitDetails {
+  const parsed: Dict = unit.parsedData ?? {};
+  const { movement, heatSinks, quirks, weaponQuirks } = parseUnitFields(unit);
+  const armor = asDict(parsed.armor);
+  const allocation = armorAllocation(parsed);
+  return {
+    ...parsed,
+    id: unit.id,
+    tonnage: unit.tonnage,
+    unitType: unit.unitType,
+    // The document says Mixed where the record's own field has one side.
+    techBase:
+      typeof parsed.techBase === 'string' ? parsed.techBase : unit.techBase,
+    era: unit.era,
+    rulesLevel: unit.rulesLevel,
+    movement: movement && {
+      ...asDict(parsed.movement),
+      walk: movement.walkMP,
+      jump: movement.jumpMP,
+    },
+    armor:
+      armor || allocation
+        ? ({ ...armor, allocation } as IUnitDetails['armor'])
+        : undefined,
+    heatSinks: heatSinks && {
+      type: heatSinks.type ?? '',
+      count: heatSinks.total ?? 0,
+    },
+    equipment: Array.isArray(parsed.equipment)
+      ? parsed.equipment.map((entry) => {
+          const item = asDict(entry) ?? {};
+          return {
+            ...item,
+            id: equipmentId(item) || 'Unknown equipment',
+            location: typeof item.location === 'string' ? item.location : '',
+          };
+        })
+      : undefined,
+    quirks: quirks && [...quirks],
+    weaponQuirks,
   };
 }
 

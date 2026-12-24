@@ -117,13 +117,13 @@ describe('scoped-perspective UI', () => {
 
     expect(screen.getByTestId('gm-scope-audit')).toBeInTheDocument();
     expect(screen.getByTestId('gm-scope-audit-scope-1')).toHaveTextContent(
-      'campaign',
+      'Whole Campaign',
     );
     expect(screen.getByTestId('gm-scope-audit-scope-2')).toHaveTextContent(
-      'gm',
+      'GM Only',
     );
     expect(screen.getByTestId('gm-scope-audit-scope-3')).toHaveTextContent(
-      'team:alpha',
+      'Team alpha',
     );
   });
 

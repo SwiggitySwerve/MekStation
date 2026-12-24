@@ -32,6 +32,7 @@ import {
   type CampaignSyncFrameHandler,
   type ICampaignSyncTransport,
 } from '@/lib/campaign/coop/campaignSyncTransport';
+import { rememberHostedCoopMatch } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import GmLedgerPage from '@/pages/gameplay/campaigns/[id]/gm-ledger';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
@@ -127,6 +128,9 @@ async function settle(): Promise<void> {
 }
 
 const measurements: Record<string, unknown> = {};
+
+// This browser hosts the session, as one that started it does.
+beforeEach(() => rememberHostedCoopMatch(MATCH_ID, 'pid_host'));
 
 describe('GM ledger page approve in flight (U97)', () => {
   beforeEach(() => {

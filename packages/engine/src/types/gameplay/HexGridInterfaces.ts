@@ -322,6 +322,23 @@ export interface IMovementValidation {
   readonly heatGenerated: number;
 }
 
+/** What a platoon's motion and beast change about its movement. */
+export interface IInfantryMovementTraits {
+  /** Moves on legs (MegaMek's INF_LEG), on foot or on a beast. */
+  readonly legs?: true;
+  /** Pilot abilities that each add 1 walking MP to this platoon. */
+  readonly abilityMP?: readonly string[];
+  /** Field artillery holds the walking MP to this, abilities included. */
+  readonly maxWalkMP?: number;
+  /** A beast's own limits. */
+  readonly mount?: {
+    /** MP a building hex costs on top. */
+    readonly buildingMP: number;
+    /** Deepest water the beast enters. */
+    readonly maxWaterDepth: number;
+  };
+}
+
 /**
  * Movement capabilities for a unit.
  */
@@ -378,6 +395,7 @@ export interface IMovementCapability {
   /** Source-backed dynamic height profile for conversion or mounted infantry state. */
   readonly unitHeightProfile?: MovementUnitHeightProfile;
   /** Optional equipment that modifies water movement legality and MP costs. */
+  readonly infantryTraits?: IInfantryMovementTraits;
   readonly waterCapability?: IMovementWaterCapability;
   /** Optional stand-up rules that affect prone movement projection. */
   readonly standUpCapability?: IMovementStandUpCapability;

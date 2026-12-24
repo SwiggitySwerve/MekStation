@@ -27,7 +27,7 @@ export function Disclosure({
       onToggle={
         onOpenChange && ((event) => onOpenChange(event.currentTarget.open))
       }
-      className={`group/disclosure ${className}`}
+      className={className}
       data-testid={testId}
     >
       <summary className="text-text-theme-secondary hover:text-text-theme-primary focus-visible:ring-accent flex min-h-9 cursor-pointer list-none items-center justify-between gap-2 rounded px-3 py-1 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none pointer-coarse:min-h-11 [&::-webkit-details-marker]:hidden">
@@ -35,7 +35,7 @@ export function Disclosure({
         <AppIcon
           name="chevron-down"
           size="inline"
-          className="transition-transform group-open/disclosure:rotate-180"
+          className="transition-transform [[open]>summary>&]:rotate-180"
         />
       </summary>
       <div className="px-3 pt-1 pb-3">{children}</div>

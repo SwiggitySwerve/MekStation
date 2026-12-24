@@ -8,11 +8,16 @@
 import { useRouter } from 'next/router';
 import { useEffect, useState } from 'react';
 
-import { CompareModeSwitch } from '@/pages-modules/compare/CompareModeSwitch';
+import { PageLayout, TabPanel, Tabs } from '@/components/ui';
 import { InvalidLinkNotice } from '@/pages-modules/compare/DesignCompareNotice';
 import { parseCompareRoute } from '@/pages-modules/compare/designCompareRoute';
 import { DesignCompareView } from '@/pages-modules/compare/DesignCompareView';
 import { StockCompareView } from '@/pages-modules/compare/StockCompareView';
+
+const MODES = [
+  { id: 'catalog', label: 'Stock Units' },
+  { id: 'design', label: 'Saved Design' },
+] as const;
 
 export default function ComparePage(): React.ReactElement {
   const router = useRouter();
@@ -23,36 +28,41 @@ export default function ComparePage(): React.ReactElement {
     setQueryReady(router.isReady);
   }, [router.isReady]);
   const route = queryReady ? parseCompareRoute(router.query) : null;
+  const mode = route?.mode === 'catalog' ? 'catalog' : 'design';
 
   return (
-    <div className="bg-surface-deep min-h-full px-[12px] py-3 sm:p-6">
-      <div className="mx-auto max-w-7xl space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h1
-            className="text-text-theme-primary text-xl leading-tight font-bold [overflow-wrap:anywhere] sm:text-3xl"
-            data-testid="page-title"
-          >
-            Unit Comparison
-          </h1>
-          {route && (
-            <CompareModeSwitch
-              mode={route.mode === 'catalog' ? 'catalog' : 'design'}
-              className="w-full"
+    <PageLayout title="Unit Comparison">
+      <div className="space-y-3">
+        {route && (
+          <>
+            <Tabs
+              idBase="compare"
+              label="Comparison mode"
+              tabs={MODES}
+              active={mode}
+              onChange={(next) =>
+                void router.push(
+                  next === 'catalog' ? '/compare' : '/compare?mode=design',
+                )
+              }
+              className="flex-wrap"
             />
-          )}
-        </div>
-        {route?.mode === 'catalog' && <StockCompareView />}
-        {route?.mode === 'invalid' && (
-          <InvalidLinkNotice message={route.message} />
-        )}
-        {route?.mode === 'design' && (
-          <DesignCompareView
-            design={route.design}
-            base={route.base}
-            onNavigate={(href) => void router.push(href)}
-          />
+            <TabPanel idBase="compare" active={mode} className="space-y-3">
+              {route.mode === 'catalog' && <StockCompareView />}
+              {route.mode === 'invalid' && (
+                <InvalidLinkNotice message={route.message} />
+              )}
+              {route.mode === 'design' && (
+                <DesignCompareView
+                  design={route.design}
+                  base={route.base}
+                  onNavigate={(href) => void router.push(href)}
+                />
+              )}
+            </TabPanel>
+          </>
         )}
       </div>
-    </div>
+    </PageLayout>
   );
 }

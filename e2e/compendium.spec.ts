@@ -144,53 +144,54 @@ test.describe('Unit Browser @compendium', () => {
     const unitBrowser = new UnitBrowserPage(page);
     const unitBrowserRead = new UnitBrowserReadPage(page);
     await unitBrowser.goto();
+    await unitBrowser.waitForUnits();
 
     // Default should be table view
     const table = page.locator('table');
 
-    // If there are units, table should be visible
-    const hasUnits = await unitBrowserRead.getDisplayedUnitCount();
-    if (hasUnits > 0) {
-      await expect(table).toBeVisible();
-    }
+    expect(await unitBrowserRead.getDisplayedUnitCount()).toBeGreaterThan(0);
+    await expect(table).toBeVisible();
   });
 
-  test('empty state displays when no units', async ({ page }) => {
+  test.describe('without units', () => {
+    // The worker would answer the catalog request before the route below.
+    test.use({ serviceWorkers: 'block' });
+
+    test('empty state displays when no units', async ({ page }) => {
+      const unitBrowser = new UnitBrowserPage(page);
+      const unitBrowserRead = new UnitBrowserReadPage(page);
+      await page.route('**/api/catalog?*', (route) =>
+        route.fulfill({ json: { success: true, data: [] } }),
+      );
+      await page.route('**/api/catalog', (route) =>
+        route.fulfill({ json: { success: true, data: [] } }),
+      );
+      await unitBrowser.goto();
+      await unitBrowser.waitForUnits();
+
+      await expect(
+        page.getByText('No units are available in this family yet.'),
+      ).toBeVisible();
+      expect(await unitBrowserRead.getDisplayedUnitCount()).toBe(0);
+    });
+  });
+
+  test('the catalog lists units once it has loaded', async ({ page }) => {
     const unitBrowser = new UnitBrowserPage(page);
     const unitBrowserRead = new UnitBrowserReadPage(page);
     await unitBrowser.goto();
+    await unitBrowser.waitForUnits();
 
-    // Check if empty state or units are displayed
-    const hasUnits = await unitBrowserRead.getDisplayedUnitCount();
-
-    if (hasUnits === 0) {
-      // Empty state should be visible
-      await expect(page.getByText(/no units yet/i)).toBeVisible();
-      await expect(
-        page.getByRole('link', { name: /create unit/i }),
-      ).toBeVisible();
-    } else {
-      // Units should be displayed
-      expect(hasUnits).toBeGreaterThan(0);
-    }
+    expect(await unitBrowserRead.getDisplayedUnitCount()).toBeGreaterThan(1);
   });
 
   test('pagination displays when many units', async ({ page }) => {
     const unitBrowser = new UnitBrowserPage(page);
-    const unitBrowserRead = new UnitBrowserReadPage(page);
     await unitBrowser.goto();
+    await unitBrowser.waitForUnits();
 
-    // Check the subtitle for total count
-    const subtitleText = await unitBrowserRead.getSubtitleText();
-    const match = subtitleText.match(/(\d+)/);
-
-    if (match) {
-      const totalUnits = parseInt(match[1], 10);
-      // Pagination should appear if more than ITEMS_PER_PAGE (36)
-      if (totalUnits > 36) {
-        await expect(page.getByText(/page \d+ of \d+/i)).toBeVisible();
-      }
-    }
+    // The BattleMech catalog holds far more than one page of units.
+    await expect(page.getByText(/page \d+ of \d+/i)).toBeVisible();
   });
 });
 
@@ -363,7 +364,7 @@ test.describe('Breadcrumb Navigation @compendium', () => {
 // ============================================================================
 
 test.describe('Compendium Responsive @compendium', () => {
-  test('compendium hub header search stays inside the mobile viewport', async ({
+  test('compendium hub rule search stays inside the mobile viewport', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 375, height: 667 });

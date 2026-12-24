@@ -29,6 +29,7 @@ import {
   resolveJumpShakeOff,
   resolveSwarmDamage,
 } from '@/utils/gameplay/battlearmor/swarmSession';
+import { checkFlawedCooling } from '@/utils/gameplay/flawedCooling';
 import {
   advancePhase,
   checkAndQueueDamagePSRs,
@@ -108,6 +109,17 @@ function lockStragglers(
   return next;
 }
 
+/** The rolls the ending phase calls for on a flawed cooling system. */
+function checkCoolingAtPhaseEnd(
+  context: IInteractiveSessionPhaseContext,
+  session: IGameSession,
+): IGameSession {
+  return checkFlawedCooling(
+    session,
+    context.diceRollerForResolvers() ?? missingDiceRoller,
+  );
+}
+
 /**
  * Run the phase-transition branch for the session's current `GamePhase`
  * and write the resulting session back onto the coordinator. This is the
@@ -164,6 +176,7 @@ export function advanceInteractiveSessionPhase(
     });
     // Per `add-combat-morale-and-withdrawal`: a withdrawing unit that
     // moved onto its target edge exits here via `UnitRetreated`.
+    session = checkCoolingAtPhaseEnd(context, session);
     session = runMoraleAndWithdrawalPass(session);
     session = advancePhase(session);
     context.setSession(session);
@@ -183,6 +196,7 @@ export function advanceInteractiveSessionPhase(
     session = resolveSwarmDamage(
       session,
       context.d6RollerForResolvers() ?? missingDiceRoller,
+      context.grid?.(),
     );
     // Per `wire-piloting-skill-rolls` § 2: after weapon damage has
     // accumulated via the reducer, scan every unit and enqueue a
@@ -192,6 +206,7 @@ export function advanceInteractiveSessionPhase(
     // Per `add-combat-morale-and-withdrawal`: weapon-phase destruction
     // / vital crits feed the morale pass, which may break a side and
     // trip the Forced Withdrawal check.
+    session = checkCoolingAtPhaseEnd(context, session);
     session = runMoraleAndWithdrawalPass(session);
     session = advancePhase(session);
     context.setSession(session);
@@ -213,6 +228,7 @@ export function advanceInteractiveSessionPhase(
     // also breach the 20+ threshold. Queue any new damage PSRs before
     // the phase flips so they resolve in the End phase.
     session = checkAndQueueDamagePSRs(session);
+    session = checkCoolingAtPhaseEnd(context, session);
     session = runMoraleAndWithdrawalPass(session);
     session = advancePhase(session);
     context.setSession(session);
@@ -278,6 +294,7 @@ export function advanceInteractiveSessionPhase(
     // forced-withdrawal pass runs before the game-over guard so a
     // forced withdrawal that empties the board is reflected in the
     // victory check this same advance.
+    session = checkCoolingAtPhaseEnd(context, session);
     session = runMoraleAndWithdrawalPass(session);
     // The End-phase advance is gated on `isGameOver`, which inspects
     // the coordinator's live session. The PSR drain above can itself

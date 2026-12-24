@@ -9,10 +9,12 @@ import {
   GameStatus,
   type IAttackDeclaredPayload,
   type IEquipmentOrder,
+  type IGameEvent,
   type IGameSession,
   type IUnitGameState,
 } from '@/types/gameplay';
 import {
+  type IBlueShieldCheckedPayload,
   ammoDumpOrderId,
   RADICAL_HEAT_SINKS_ORDER_ID,
   vibrobladeOrderId,
@@ -21,6 +23,7 @@ import {
 } from '@/types/gameplay/GameSessionStatusEvents';
 
 import type { DiceRoller } from './diceTypes';
+import type { IOrderLog } from './orderLog';
 
 import { getLiveWeaponLegality } from './attackLegality';
 import { mountOrders } from './directionalTorsoMounts';
@@ -61,24 +64,27 @@ const LOCATION_LABEL: Readonly<Record<string, string>> = {
   NOSE: 'Nose',
 };
 
-/** The weapons given a target this turn. */
-function declaredWeaponIds(session: IGameSession): readonly string[] {
-  const { turn } = session.currentState;
-  return session.events
+/** The weapons the unit has given a target this turn. */
+function declaredWeaponIds(
+  { currentState, events }: IOrderLog,
+  unitId: string,
+): readonly string[] {
+  return events
     .filter(
       (event) =>
-        event.turn === turn && event.type === GameEventType.AttackDeclared,
+        event.turn === currentState.turn &&
+        event.type === GameEventType.AttackDeclared,
     )
-    .flatMap(
-      (event) => (event.payload as IAttackDeclaredPayload).weapons ?? [],
-    );
+    .map((event) => event.payload as IAttackDeclaredPayload)
+    .filter(({ attackerId }) => attackerId === unitId)
+    .flatMap(({ weapons }) => weapons ?? []);
 }
 
 function capacitorOrders(
-  session: IGameSession,
+  log: IOrderLog,
   unit: IUnitGameState,
 ): readonly IEquipmentOrder[] {
-  const declared = declaredWeaponIds(session);
+  const declared = declaredWeaponIds(log, unit.id);
   return ppcCapacitorMounts(unit).flatMap(
     ({ weaponId, location, working }): IEquipmentOrder[] => {
       const charge = unit.ppcCapacitors?.[weaponId];
@@ -209,23 +215,22 @@ function ammoDumpOrders(unit: IUnitGameState): readonly IEquipmentOrder[] {
 }
 
 /**
- * What the unit may be told to switch now: in its own activation. The damper
- * needs to be whole; a burned out one is gone for the battle.
+ * What the unit may be told to switch in its activation, which the caller
+ * establishes. The damper needs to be whole; a burned out one is gone for the
+ * battle.
  */
-export function equipmentOrders(
-  session: IGameSession | null | undefined,
-  unitId: string | null | undefined,
+function activationOrders(
+  log: IOrderLog,
+  unitId: string,
 ): readonly IEquipmentOrder[] {
-  if (!session) return [];
-  const { phase, status, units } = session.currentState;
-  const unit = unitId ? units[unitId] : undefined;
+  const { phase, status, units } = log.currentState;
+  const unit = units[unitId];
   if (
     !unit ||
     status !== GameStatus.Active ||
     PHASE_LOCK_EVENTS[phase] === undefined ||
     !getUnitOperability(unit).canAct ||
-    isActivationComplete(unit) ||
-    getActivePhaseUnitId(session) !== unit.id
+    isActivationComplete(unit)
   )
     return [];
   const shield: IEquipmentOrder[] = [];
@@ -244,17 +249,27 @@ export function equipmentOrders(
   // A mount turns when torsos twist: before the unit declares its fire.
   const mounts =
     phase === GamePhase.WeaponAttack
-      ? mountOrders(unit, declaredWeaponIds(session))
+      ? mountOrders(unit, declaredWeaponIds(log, unit.id))
       : [];
   return [
     ...shield,
     ...radicalHeatSinkOrders(unit),
     ...ammoDumpOrders(unit),
     ...shieldOrders(unit),
-    ...capacitorOrders(session, unit),
+    ...capacitorOrders(log, unit),
     ...vibrobladeOrders(unit),
     ...mounts,
   ];
+}
+
+/** What the unit may be told to switch now: in its own activation. */
+export function equipmentOrders(
+  session: IGameSession | null | undefined,
+  unitId: string | null | undefined,
+): readonly IEquipmentOrder[] {
+  if (!session || !unitId || getActivePhaseUnitId(session) !== unitId)
+    return [];
+  return activationOrders(session, unitId);
 }
 
 export function mayOrderEquipmentSwitch(
@@ -268,6 +283,34 @@ export function mayOrderEquipmentSwitch(
   );
 }
 
+/**
+ * The event that records the order of a unit that has its activation, or
+ * undefined when it may not be given.
+ */
+export function equipmentSwitchedEvent(
+  log: IOrderLog,
+  unitId: string,
+  on: boolean,
+  weaponId?: string,
+): IGameEvent | undefined {
+  const allowed = activationOrders(log, unitId).some(
+    (order) => order.on === on && order.weaponId === weaponId,
+  );
+  if (!allowed) return undefined;
+  const { turn, phase } = log.currentState;
+  return {
+    ...createEventBase(
+      log.id,
+      log.events.length,
+      GameEventType.EquipmentSwitched,
+      turn,
+      phase,
+      unitId,
+    ),
+    payload: { unitId, on, ...(weaponId ? { weaponId } : {}) },
+  };
+}
+
 /** The session with the order recorded, or unchanged if it may not be given. */
 export function orderEquipmentSwitch(
   session: IGameSession,
@@ -275,34 +318,24 @@ export function orderEquipmentSwitch(
   on: boolean,
   weaponId?: string,
 ): IGameSession {
-  if (!mayOrderEquipmentSwitch(session, unitId, on, weaponId)) return session;
-  const { turn, phase } = session.currentState;
-  return appendEvent(session, {
-    ...createEventBase(
-      session.id,
-      session.events.length,
-      GameEventType.EquipmentSwitched,
-      turn,
-      phase,
-      unitId,
-    ),
-    payload: { unitId, on, ...(weaponId ? { weaponId } : {}) },
-  });
+  if (getActivePhaseUnitId(session) !== unitId) return session;
+  const event = equipmentSwitchedEvent(session, unitId, on, weaponId);
+  return event ? appendEvent(session, event) : session;
 }
 
 /**
- * A charged PPC whose attack roll is a 2 is destroyed (PPCHandler.java:226-232,
- * TWRulesWeapons.java:150-170).
+ * The event that destroys a charged PPC whose attack roll is a 2, or undefined
+ * when nothing is lost (PPCHandler.java:226-232, TWRulesWeapons.java:150-170).
  */
-export function loseChargedPpcOnTwo(
-  session: IGameSession,
+export function chargedPpcLossEvent(
+  log: IOrderLog,
   unitId: string,
   weaponId: string,
   attackRoll: number,
-): IGameSession {
-  const unit = session.currentState.units[unitId];
+): IGameEvent | undefined {
+  const unit = log.currentState.units[unitId];
   if (!unit || attackRoll !== 2 || !holdsCharge(unit.ppcCapacitors?.[weaponId]))
-    return session;
+    return undefined;
   const slot =
     Object.entries(unit.criticalSlotManifest ?? {})
       .flatMap(([location, entries]) =>
@@ -316,24 +349,32 @@ export function loseChargedPpcOnTwo(
           componentName: 'PPC',
         }
       : undefined);
-  if (!slot) return session;
-  return appendEvent(
-    session,
-    createCriticalHitResolvedEvent({
-      gameId: session.id,
-      sequence: session.events.length,
-      turn: session.currentState.turn,
-      phase: GamePhase.WeaponAttack,
-      unitId,
-      location: slot.location,
-      slotIndex: slot.slotIndex,
-      componentType: 'weapon',
-      componentName: slot.componentName,
-      effect: 'PPC capacitor failure',
-      destroyed: true,
-      weaponId,
-    }),
-  );
+  if (!slot) return undefined;
+  return createCriticalHitResolvedEvent({
+    gameId: log.id,
+    sequence: log.events.length,
+    turn: log.currentState.turn,
+    phase: GamePhase.WeaponAttack,
+    unitId,
+    location: slot.location,
+    slotIndex: slot.slotIndex,
+    componentType: 'weapon',
+    componentName: slot.componentName,
+    effect: 'PPC capacitor failure',
+    destroyed: true,
+    weaponId,
+  });
+}
+
+/** The session with a charged PPC lost to an attack roll of 2. */
+export function loseChargedPpcOnTwo(
+  session: IGameSession,
+  unitId: string,
+  weaponId: string,
+  attackRoll: number,
+): IGameSession {
+  const event = chargedPpcLossEvent(session, unitId, weaponId, attackRoll);
+  return event ? appendEvent(session, event) : session;
 }
 
 /** Roll for a switched on Radical Heat Sink System in the heat phase. */
@@ -362,22 +403,38 @@ export function checkRadicalHeatSinks(
  * Count a turn of an active damper and, from the sixth on, roll 2d6 against
  * turns - 3 for it to hold (TWGameManager.java:18020,
  * TWRulesEquipment.java:124). Aircraft never roll. The roll ends the turn,
- * where MegaMek rolls as the next one starts.
+ * where MegaMek rolls as the next one starts. Undefined without an active
+ * damper.
  */
-export function checkBlueShield(
-  session: IGameSession,
-  unitId: string,
-  diceRoller: DiceRoller,
-): IGameSession {
-  const unit = session.currentState.units[unitId];
-  if (!unit || !blueShieldActive(unit)) return session;
+export function rollBlueShield(
+  unit: IUnitGameState,
+  roll2d6: () => number,
+): IBlueShieldCheckedPayload | undefined {
+  if (!blueShieldActive(unit)) return undefined;
   const turnsUsed = (unit.blueShieldTurns ?? 0) + 1;
   const rolls =
     turnsUsed >= 6 &&
     unit.pendingBlueShieldOn !== false &&
     unit.combatState?.kind !== 'aero';
   const targetNumber = turnsUsed - 3;
-  const roll = rolls ? diceRoller().total : undefined;
+  const roll = rolls ? roll2d6() : undefined;
+  return {
+    unitId: unit.id,
+    turnsUsed,
+    ...(roll === undefined ? {} : { targetNumber, roll }),
+    burnedOut: roll !== undefined && roll < targetNumber,
+  };
+}
+
+/** The session with the damper's turn counted and rolled for. */
+export function checkBlueShield(
+  session: IGameSession,
+  unitId: string,
+  diceRoller: DiceRoller,
+): IGameSession {
+  const unit = session.currentState.units[unitId];
+  const payload = unit && rollBlueShield(unit, () => diceRoller().total);
+  if (!payload) return session;
   return appendEvent(session, {
     ...createEventBase(
       session.id,
@@ -387,11 +444,6 @@ export function checkBlueShield(
       GamePhase.Heat,
       unitId,
     ),
-    payload: {
-      unitId,
-      turnsUsed,
-      ...(roll === undefined ? {} : { targetNumber, roll }),
-      burnedOut: roll !== undefined && roll < targetNumber,
-    },
+    payload,
   });
 }

@@ -10,6 +10,7 @@ import {
 import { unitAbilityIds } from '../spaModifiers/canonicalize';
 import {
   calculateAttackerMovementModifier,
+  calculateTargetSkiddedModifier,
   calculateTargetSprintedModifier,
   calculateTMM,
 } from '../toHit/movementModifiers';
@@ -90,7 +91,8 @@ export function physicalAttackCircumstances(
     muleKick: isMuleKick(attacker, target),
     targetMovementModifier:
       calculateTMM(facts.movementType, facts.hexesMoved, facts).value +
-      (calculateTargetSprintedModifier(facts.sprintedThisTurn)?.value ?? 0),
+      (calculateTargetSprintedModifier(facts.sprintedThisTurn)?.value ?? 0) +
+      (calculateTargetSkiddedModifier(facts.skiddedThisTurn)?.value ?? 0),
     targetProne: facts.prone,
     targetImmobile: facts.immobile,
     targetDodgeModifier: calculateDodgeManeuverModifier(

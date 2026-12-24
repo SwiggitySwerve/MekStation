@@ -26,7 +26,6 @@ interface PageLayoutProps {
   onBack?: () => void;
   backTestId?: string;
   headerContent?: React.ReactNode;
-  gradient?: boolean;
   'data-testid'?: string;
 }
 
@@ -48,13 +47,8 @@ export function PageLayout({
   onBack,
   backTestId,
   headerContent,
-  gradient = false,
   'data-testid': testId,
 }: PageLayoutProps): React.ReactElement {
-  const bgClasses = gradient
-    ? 'min-h-screen bg-gradient-to-br from-surface-deep via-surface-base to-surface-deep'
-    : 'min-h-screen bg-surface-deep';
-
   // Normalize backLink
   const normalizedBackLink =
     typeof backLink === 'string'
@@ -68,7 +62,10 @@ export function PageLayout({
   const showBackLink = !breadcrumbs && (normalizedBackLink || onBack);
 
   return (
-    <div className={`${bgClasses} p-6`} data-testid={testId}>
+    <div
+      className="bg-surface-deep min-h-screen px-4 py-6 sm:px-6"
+      data-testid={testId}
+    >
       <div className={`${maxWidthClasses[maxWidth]} mx-auto`}>
         {/* Breadcrumb navigation - replaces backLink when provided */}
         {breadcrumbs && breadcrumbs.length > 0 && (
@@ -81,7 +78,7 @@ export function PageLayout({
             <button
               onClick={onBack}
               data-testid={backTestId}
-              className="text-text-theme-secondary hover:text-accent mb-6 inline-flex items-center transition-colors"
+              className="text-text-theme-secondary hover:text-accent mb-3 inline-flex min-h-8 items-center transition-colors pointer-coarse:min-h-11"
             >
               <BackIcon />
               {normalizedBackLink?.label || backLabel}
@@ -91,7 +88,7 @@ export function PageLayout({
               <Link
                 prefetch={false}
                 href={normalizedBackLink.href}
-                className="text-text-theme-secondary hover:text-accent mb-6 inline-flex items-center transition-colors"
+                className="text-text-theme-secondary hover:text-accent mb-3 inline-flex min-h-8 items-center transition-colors pointer-coarse:min-h-11"
               >
                 <BackIcon />
                 {normalizedBackLink.label}
@@ -100,11 +97,11 @@ export function PageLayout({
           ))}
 
         {/* Header */}
-        <div className="mb-8">
+        <div className="mb-6">
           <div className="flex flex-wrap items-start justify-between gap-4">
-            <div>
+            <div className="min-w-0">
               <h1
-                className="text-text-theme-primary mb-2 text-3xl font-bold"
+                className="text-text-theme-primary mb-1 text-3xl font-bold [overflow-wrap:anywhere]"
                 data-testid="page-title"
               >
                 {title}

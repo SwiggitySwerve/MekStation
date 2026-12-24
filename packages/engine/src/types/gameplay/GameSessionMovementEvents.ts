@@ -43,6 +43,13 @@ export interface IMovementDeclaredPayload {
   readonly path?: readonly IHexCoordinate[];
   /** The unit walked backwards. Absent on every other move. */
   readonly backward?: true;
+  /**
+   * Path indexes entered backwards in a move that also went forwards (see
+   * `movement/mixedMove.ts`). Absent on every other move.
+   */
+  readonly backwardHexes?: readonly number[];
+  /** A vehicle's driver tried to shake a swarming squad off with this move. */
+  readonly shakeOffSwarm?: true;
   /** MP spent */
   readonly mpUsed: number;
   /** Heat generated */
@@ -60,7 +67,8 @@ export interface IMovementDeclaredPayload {
   /**
    * Per `enrich-movement-declared-with-chain-and-displacement` (movement-system
    * delta — Movement Decomposition Fields): total hex transitions in the
-   * move (`path.length - 1`). Equals the count of forward + backward +
+   * move (`path.length - 1`; in a mixed move only those since the last change
+   * between forwards and backwards). Equals the count of forward + backward +
    * lateral + jump steps that result in a hex-position change. Optional
    * for legacy event-stream compat.
    */
@@ -102,7 +110,7 @@ export interface IMovementInterruptedPayload {
   /** Where the unit is now. */
   readonly at: IHexCoordinate;
   readonly facing: Facing;
-  /** Hexes really entered this move. */
+  /** Hexes really entered, in a mixed move since its last change of gear. */
   readonly hexesMoved: number;
   /** Every hex really entered, origin first; `at` may be another one. */
   readonly path: readonly IHexCoordinate[];
@@ -281,6 +289,12 @@ export type UnitOrder = (typeof UNIT_ORDERS)[number];
 export interface IUnitOrderGivenPayload {
   readonly unitId: string;
   readonly order: UnitOrder;
+}
+
+/** The unit links with `peerId`'s network, or leaves its own when null. */
+export interface IC3NetworkChosenPayload {
+  readonly unitId: string;
+  readonly peerId: string | null;
 }
 
 export interface IFacingChangedPayload {

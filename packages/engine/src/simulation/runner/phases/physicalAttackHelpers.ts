@@ -117,18 +117,6 @@ export function defaultPhysicalAttackLimb(
   return undefined;
 }
 
-export function friendlyUnitIdsForDisplacement(
-  state: IGameState,
-  displacedUnit: IGameState['units'][string],
-): readonly string[] {
-  return Object.values(state.units)
-    .filter(
-      (unit) =>
-        unit.id !== displacedUnit.id && unit.side === displacedUnit.side,
-    )
-    .map((unit) => unit.id);
-}
-
 export function terrainAtPosition(
   grid: IHexGrid | undefined,
   position: IGameState['units'][string]['position'],

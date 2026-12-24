@@ -15,6 +15,9 @@ import type {
 import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
 import type { IContract } from '@/types/campaign/Mission';
 
+import { isStarMapLoaded } from '@/lib/starmap/starMap';
+import { closedSystemReason } from '@/lib/starmap/systemAccess';
+
 /**
  * A stored personnel offer as an authoritative hire fact, or `null` when it
  * is not one. Every field the hire commits must be PRESENT: a missing price
@@ -63,7 +66,8 @@ export function authoritativeContractOfferOf(
  * in-browser co-op host. Read at every intent, so a market refreshed after
  * the session opened is the one judged. A campaign that is gone or is not
  * `campaignId` holds no market for this host, and every hire and acceptance
- * is then refused rather than judged against the wrong campaign.
+ * is then refused rather than judged against the wrong campaign. It also says
+ * which systems are closed to that campaign; one that is gone closes none.
  */
 export function campaignMarketIntentContext(
   campaignId: string,
@@ -74,6 +78,14 @@ export function campaignMarketIntentContext(
     return campaign?.id === campaignId ? campaign : null;
   };
   return {
+    journeyClosed: (systemId) => {
+      const campaign = live();
+      return (
+        campaign !== null &&
+        isStarMapLoaded() &&
+        closedSystemReason(campaign, systemId) !== undefined
+      );
+    },
     personnelOffer: (offerId) => {
       const campaign = live();
       if (campaign === null) return 'source-unavailable';

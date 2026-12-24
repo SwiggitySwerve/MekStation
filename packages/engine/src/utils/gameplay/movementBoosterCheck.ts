@@ -195,7 +195,6 @@ function appendCheckEvents<Log extends ICombatLog>(
           sequence: log.events.length,
           targetNumber: resolution.check.targetNumber + penalty,
           roll: attempt.roll,
-          rolls: attempt.dice,
           modifiers: penalty,
           passed: attempt.passed,
           reason: psr.reason,

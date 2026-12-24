@@ -40,7 +40,11 @@ function recordedSnapshot() {
     { ...atlas, id: SOURCE_ID },
     SOURCE_ID,
   );
-  if (!snapshot || snapshot.unitType !== 'BattleMech') {
+  if (
+    !snapshot ||
+    snapshot.unitType !== 'BattleMech' ||
+    snapshot.configuration === 'LAM'
+  ) {
     throw new Error('expected Atlas construction to project to a snapshot');
   }
   return snapshot;

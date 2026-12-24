@@ -6,6 +6,7 @@ import type {
   ITacticalCommandContext,
 } from '@/types/gameplay';
 import type {
+  GmCombatInterventionCorrection,
   IGmCascadePreview,
   IGmPrivateMetadata,
   IGmPublicEffect,
@@ -18,6 +19,8 @@ export interface IGmTacticalCommandPreviewRequest {
   readonly commandId: GmTacticalCommandId;
   readonly command: ITacticalCommand;
   readonly ctx: ITacticalCommandContext;
+  /** The values the GM entered; absent for the first preview of a command. */
+  readonly correction?: GmCombatInterventionCorrection;
 }
 
 export interface IGmTacticalInterventionApprovalResult {
@@ -44,12 +47,15 @@ export interface IGmTacticalInterventionSurface {
 
 export interface IGmPreviewState {
   readonly commandLabel: string;
+  readonly request?: IGmTacticalCommandPreviewRequest;
   readonly preview: IGmCascadePreview<IGmPrivateMetadata, IGmPublicEffect>;
   readonly approvalIssue?: string;
 }
 
 interface GmInterventionConfirmationPanelProps {
   readonly previewState: IGmPreviewState;
+  /** Fields for the values this command sets. */
+  readonly children?: React.ReactNode;
   readonly onApprove?: () => void;
   readonly onCancel: () => void;
   readonly onManualTakeover?: () => void;
@@ -60,6 +66,7 @@ export function GmInterventionConfirmationPanel({
   onApprove,
   onCancel,
   onManualTakeover,
+  children,
 }: GmInterventionConfirmationPanelProps): React.ReactElement {
   const { commandLabel, preview } = previewState;
   const titleId = `gm-intervention-confirm-title-${preview.interventionId}`;
@@ -115,6 +122,7 @@ export function GmInterventionConfirmationPanel({
       </div>
 
       <div className="space-y-2">
+        {children}
         <section data-testid="gm-intervention-public-effect">
           <h4 className="text-text-theme-secondary text-xs font-semibold uppercase">
             Player Net Effect

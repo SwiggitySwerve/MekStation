@@ -88,6 +88,25 @@ describe('UnitRepository', () => {
       expect(result.data.version).toBe(1);
     });
 
+    it('leaves no design behind when its first version cannot be written', () => {
+      const db = getSQLiteService().getDatabase();
+      db.exec(
+        "CREATE TEMP TRIGGER no_history BEFORE INSERT ON unit_versions BEGIN SELECT RAISE(ABORT, 'history refused'); END",
+      );
+
+      const result = repository.create({
+        chassis: 'Atlas',
+        variant: 'AS7-D-Half',
+        data: { chassis: 'Atlas', variant: 'AS7-D-Half', tonnage: 100 },
+      });
+
+      expect(result).toMatchObject({
+        success: false,
+        error: { errorCode: UnitErrorCode.DATABASE_ERROR },
+      });
+      expect(repository.list()).toEqual([]);
+    });
+
     it('should reject duplicate names', () => {
       // Create first unit
       repository.create({

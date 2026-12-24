@@ -11,6 +11,7 @@ import type { IKeyMoment } from '@/types/simulation-viewer/IKeyMoment';
 
 import { Card } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
+import { UnitEndSign } from '@/components/ui/LogKind';
 import { useQuickGameSelector } from '@/stores/useQuickGameStore';
 import { GamePhase } from '@/types/gameplay';
 import { projectUnitPerformance } from '@/utils/gameplay/combatStatistics';
@@ -221,7 +222,7 @@ export function BattleSummary({
 // =============================================================================
 
 interface UnitStatusLabel {
-  readonly text: string;
+  readonly text: React.ReactNode;
   readonly color: string;
 }
 
@@ -236,24 +237,47 @@ function unitStatusLabel(
   condition: IQuickGameUnitCondition | undefined,
 ): UnitStatusLabel {
   if (!condition) {
-    if (unit.isDestroyed) return { text: 'Destroyed', color: 'text-red-400' };
-    if (unit.isWithdrawn) return { text: 'Withdrawn', color: 'text-amber-400' };
+    if (unit.isDestroyed)
+      return { text: <UnitEndSign code="destroyed" />, color: 'text-red-400' };
+    if (unit.isWithdrawn)
+      return {
+        text: <UnitEndSign code="withdrawn" word="Withdrawn" />,
+        color: 'text-amber-400',
+      };
     return { text: 'Survived', color: 'text-emerald-400' };
   }
 
   const { standing, damage } = condition;
   if (standing.kind === 'destroyed') {
-    return { text: 'Destroyed', color: 'text-red-400' };
+    return { text: <UnitEndSign code="destroyed" />, color: 'text-red-400' };
   }
   if (standing.kind === 'exited') {
-    const exit = standing.reason === 'ejected' ? 'Ejected' : 'Retreated';
+    const ejected = standing.reason === 'ejected';
+    const exit = (
+      <UnitEndSign
+        code={ejected ? 'ejected' : 'retreated'}
+        word={ejected ? 'Ejected' : 'Retreated'}
+      />
+    );
     return standing.destroyed
-      ? { text: `${exit}, destroyed`, color: 'text-red-400' }
+      ? {
+          text: (
+            <>
+              {exit} <UnitEndSign code="destroyed" />
+            </>
+          ),
+          color: 'text-red-400',
+        }
       : { text: exit, color: 'text-amber-400' };
   }
   if (!damage) return { text: 'Survived', color: 'text-emerald-400' };
   return {
-    text: damage.status.replace(/_/g, ' '),
+    text: (
+      <UnitEndSign
+        code={damage.status}
+        word={damage.status.replace(/_/g, ' ')}
+      />
+    ),
     color:
       damage.status === 'crippled' || damage.status === 'critical'
         ? 'text-amber-400'

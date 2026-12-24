@@ -44,6 +44,7 @@ import {
   selectPrimaryWeaponAttackTargetId,
   weaponPhaseEnemyUnits,
 } from './weaponAttackContext';
+import { giveRunnerGearOrders } from './weaponAttackGear';
 import { declareWeaponAttackMount } from './weaponAttackMount';
 import { legalDeclaredTargetIdsForPrimarySelection } from './weaponAttackMountLegality';
 
@@ -121,8 +122,9 @@ function clearJamInstead(
 }
 
 /**
- * Chooses and declares one unit's fire. Nothing is resolved here; the state
- * changes only by a torso twist or a cleared turret.
+ * Chooses and declares one unit's fire and switches its gear. Nothing is
+ * resolved here; the state changes only by those orders, a torso twist or a
+ * cleared jam.
  */
 export function declareWeaponAttacksForUnit(options: {
   readonly currentState: IGameState;
@@ -143,11 +145,7 @@ export function declareWeaponAttacksForUnit(options: {
   readonly shots: readonly IDeclaredWeaponShot[];
 } {
   const unit = options.currentState.units[options.unitId];
-  if (
-    !unit ||
-    isInactiveWeaponPhaseUnit(unit) ||
-    sensorsDestroyedReason(unit)
-  ) {
+  if (!unit || isInactiveWeaponPhaseUnit(unit)) {
     return { state: options.currentState, shots: [] };
   }
 
@@ -161,8 +159,10 @@ export function declareWeaponAttacksForUnit(options: {
     allAIUnits: [...options.allAIUnits],
   });
   const shooter = withAttackSight(aiUnit, enemyUnits, options.grid, options);
-  const attackEvent =
-    options.grid !== undefined
+  const blind = sensorsDestroyedReason(unit);
+  const attackEvent = blind
+    ? null
+    : options.grid !== undefined
       ? options.botPlayer.playAttackPhase(
           shooter,
           enemyUnits,
@@ -170,14 +170,30 @@ export function declareWeaponAttacksForUnit(options: {
           options.grid,
         )
       : options.botPlayer.playAttackPhase(shooter, enemyUnits);
-  if (!hasDeclaredWeaponAttackEvent(attackEvent)) {
-    return { state: clearJamInstead(options, unit), shots: [] };
+  const fires = hasDeclaredWeaponAttackEvent(attackEvent);
+  const ordered = giveRunnerGearOrders({
+    ...options,
+    shooter,
+    enemies: enemyUnits,
+    attack: fires ? attackEvent : null,
+  });
+  if (!fires) {
+    const state = blind
+      ? ordered
+      : clearJamInstead(
+          { ...options, currentState: ordered },
+          entryAt(ordered.units, options.unitId),
+        );
+    return { state, shots: [] };
   }
   if (holdsFireForLegs(options, unit, attackEvent)) {
     return { state: options.currentState, shots: [] };
   }
 
-  const plannedState = applyPlannedTorsoTwist(options, attackEvent);
+  const plannedState = applyPlannedTorsoTwist(
+    { ...options, currentState: ordered },
+    attackEvent,
+  );
   const declaredWeaponIds = attackEvent.payload.weapons;
   const hydratedWeapons = options.weaponsByUnit?.get(options.unitId);
   const weaponLookup = buildWeaponLookup(unit, hydratedWeapons);

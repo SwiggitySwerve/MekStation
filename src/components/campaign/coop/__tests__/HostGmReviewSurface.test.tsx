@@ -95,6 +95,19 @@ describe('HostGmReviewSurface — pending list', () => {
     expect(
       screen.getByTestId('host-command-authority-private'),
     ).toHaveTextContent('GM-private');
+    expect(screen.getByTestId('host-command-authority-path')).toHaveTextContent(
+      'You resolve orders',
+    );
+    expect(
+      screen.getByTestId('host-command-authority-path'),
+    ).not.toHaveTextContent('host-authoritative');
+    // A player the session has no name for reads as words, not as an id.
+    expect(screen.getByTestId('pending-proposal-p1')).toHaveTextContent(
+      'Guest',
+    );
+    expect(screen.getByTestId('pending-proposal-p1')).not.toHaveTextContent(
+      'guest-pl',
+    );
 
     screen.getByTestId('preview-p1').click();
     screen.getByTestId('manual-takeover-p1').click();

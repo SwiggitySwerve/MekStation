@@ -70,16 +70,17 @@ export interface IInfantryCombatState {
   fieldGunCrew: number;
   /** Remaining field-gun ammo rounds. */
   fieldGunAmmo: number;
-  /** True if the platoon has declared an anti-mech leg attack this turn. */
   /** Preserved anti-mech training flag from construction. */
   readonly hasAntiMechTraining: boolean;
+  /** Leg infantry with prosthetic MASC, which is harder to hit. */
+  readonly legMasc?: boolean;
   /** Set at the start for a platoon that may never attack legs. */
   readonly cannotLegAttack?: true;
   readonly mountainTroops?: true;
   readonly motion?: 'umu';
   /** The platoon's damage per trooper; without it the platoon cannot swarm. */
   readonly damagePerTrooper?: number;
-  /** The 'Mech the platoon is attached to, while it swarms one. */
+  /** The unit the platoon is attached to, while it swarms one. */
   swarmingUnitId?: string;
   /** True when `survivingTroopers === 0` OR the platoon has routed. */
   destroyed: boolean;

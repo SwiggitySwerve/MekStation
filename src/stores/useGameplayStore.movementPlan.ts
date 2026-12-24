@@ -41,7 +41,11 @@ export function clearPlannedMovementLogic(set: SetFn): void {
  * selected unit; a rejection (`MovementInvalid`) or a skipped commit returns
  * false and leaves the plan and selection for the caller to settle.
  */
-export function commitPlannedMovementLogic(get: GetFn, set: SetFn): boolean {
+export function commitPlannedMovementLogic(
+  get: GetFn,
+  set: SetFn,
+  order?: { readonly shakeOffSwarm: true },
+): boolean {
   const { interactiveSession, plannedMovement, session, ui } = get();
   if (!interactiveSession || !plannedMovement || !ui.selectedUnitId) {
     return false;
@@ -74,7 +78,11 @@ export function commitPlannedMovementLogic(get: GetFn, set: SetFn): boolean {
     plannedMovement.movementType,
     plannedMovement.path,
     undefined,
-    { backward: plannedMovement.backward },
+    {
+      backward: plannedMovement.backward,
+      backwardHexes: plannedMovement.backwardHexes,
+      ...order,
+    },
   );
   const nextSession = interactiveSession.getSession();
   if (!hasNewMovementDeclaredEvent(nextSession, unitId, beforeEventCount)) {

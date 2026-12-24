@@ -190,6 +190,16 @@ function overrideContext(patch: Partial<IServerMatchHostIntentContext>) {
     .spyOn(contexts, 'buildIntentContext')
     .mockImplementation((host) => ({ ...build(host), ...patch }));
 }
+/** A forfeit needs a missing rival: the battle waits for seat `bravo-1`. */
+function forfeitDue(arrange?: (session: InteractiveSession) => void) {
+  const build = jest.requireActual<
+    typeof import('@/lib/multiplayer/server/ServerMatchHostContexts')
+  >('../ServerMatchHostContexts').buildLobbyContext;
+  jest.spyOn(contexts, 'buildLobbyContext').mockImplementation((host) => {
+    arrange?.(host.session);
+    return { ...build(host), unattendedSlots: ['bravo-1'] };
+  });
+}
 function journal(): IJournalAuthorityHostHandle {
   return {
     enabled: true,
@@ -575,14 +585,10 @@ const cases: Case[] = [
     code: 'INVALID_INTENT',
     prepare: (_, i) => {
       i.intent = { kind: 'ForfeitMatch' };
-      const build = jest.requireActual<
-        typeof import('@/lib/multiplayer/server/ServerMatchHostContexts')
-      >('../ServerMatchHostContexts').buildLobbyContext;
-      jest.spyOn(contexts, 'buildLobbyContext').mockImplementation((host) => {
-        jest.spyOn(host.session, 'concede').mockImplementation(() => {
+      forfeitDue((session) => {
+        jest.spyOn(session, 'concede').mockImplementation(() => {
           throw new Error(RAW);
         });
-        return build(host);
       });
     },
   },
@@ -591,6 +597,7 @@ const cases: Case[] = [
     code: 'STORE_FAILURE',
     prepare: ({ store }, i) => {
       i.intent = { kind: 'ForfeitMatch' };
+      forfeitDue();
       jest.spyOn(store, 'appendEvent').mockRejectedValue(new Error(RAW));
     },
   },

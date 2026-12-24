@@ -6,7 +6,10 @@ import type {
   CombatLocation,
   IAmmoSlotState,
 } from '@/types/gameplay';
-import type { AimedLocation } from '@/types/gameplay/CombatLocationTypes';
+import type {
+  AimedLocation,
+  CalledShot,
+} from '@/types/gameplay/CombatLocationTypes';
 import type { WeaponFireMode } from '@/types/gameplay/IndirectFireInterfaces';
 import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution/types';
 import type { ILOSDamageableCoverProvider } from '@/utils/gameplay/lineOfSight';
@@ -27,7 +30,10 @@ import { resolveNeuralFeedback } from '@/utils/gameplay/damage/neuralFeedback';
 import { weaponHitKind } from '@/utils/gameplay/damage/specialArmor';
 import { hitEffect, withTargetHeat } from '@/utils/gameplay/damage/targetHeat';
 import { buildDefaultComponentDamageState } from '@/utils/gameplay/gameSessionAttackResolutionHelpers';
-import { determineHitLocation } from '@/utils/gameplay/hitLocation';
+import {
+  determineCalledHitLocation,
+  determineHitLocation,
+} from '@/utils/gameplay/hitLocation';
 import { getPrototypeCriticalHitModifier } from '@/utils/gameplay/quirkModifiers';
 import { criticalSlotsNow } from '@/utils/gameplay/weaponExplosion';
 import { entryAt } from '@/utils/indexed';
@@ -106,6 +112,7 @@ export function resolveWeaponHit(options: {
   partialCover: boolean;
   /** The location of the target the shot was aimed at. */
   aimedLocation?: AimedLocation;
+  calledShotDirection?: CalledShot;
   damageableCoverProvider?: ILOSDamageableCoverProvider;
   grid?: IHexGrid;
   /**
@@ -163,23 +170,29 @@ export function resolveWeaponHit(options: {
   const native = tryResolveNativeRunnerHit(options);
   if (native) return native;
 
-  const hitLocationResult = determineHitLocation(
-    toFiringArc(firingArc),
-    d6Roller,
-    {
-      hullDown: hullDown ?? false,
-      ...(options.aimedLocation && {
-        aimed: { location: options.aimedLocation },
-      }),
-      isTripod: currentState.units[targetId]?.isTripod,
-      edge: {
-        edgePointsRemaining: currentState.units[targetId]?.edgePointsRemaining,
-        pilotAbilities: currentState.units[targetId]?.abilities ?? [],
-        turn: currentState.turn,
-        unitId: targetId,
-      },
+  const { calledShotDirection: called } = options;
+  const hitOptions = {
+    hullDown: hullDown ?? false,
+    ...(options.aimedLocation && {
+      aimed: { location: options.aimedLocation },
+    }),
+    isTripod: currentState.units[targetId]?.isTripod,
+    edge: {
+      edgePointsRemaining: currentState.units[targetId]?.edgePointsRemaining,
+      pilotAbilities: currentState.units[targetId]?.abilities ?? [],
+      turn: currentState.turn,
+      unitId: targetId,
     },
-  );
+  };
+  const hitLocationResult =
+    called === 'high' || called === 'low'
+      ? determineCalledHitLocation(
+          called,
+          toFiringArc(firingArc),
+          d6Roller,
+          hitOptions,
+        )
+      : determineHitLocation(toFiringArc(firingArc), d6Roller, hitOptions);
   const location = hitLocationResult.location;
   currentState = applyHitLocationEdgePoints(
     currentState,

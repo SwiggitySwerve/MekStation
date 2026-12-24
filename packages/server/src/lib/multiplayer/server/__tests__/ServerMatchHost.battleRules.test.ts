@@ -173,11 +173,13 @@ async function hosted(battle: IBattle) {
         },
         GameSide.Player,
         mine,
+        optionalRules,
       ),
       buildHostGameUnitFromAdapted(
         { unitId: 'theirs', unitRef: ATLAS, side: 'opponent' },
         GameSide.Opponent,
         theirs,
+        optionalRules,
       ),
     ],
   });

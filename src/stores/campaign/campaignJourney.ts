@@ -43,8 +43,9 @@ function emitTravelActivityEntries(
 
   const campaignDay = campaignDayFor(campaign);
   const append = get().appendActivityLogEntry;
+  const jumpId = `travel-${campaign.id}-${preview.generatedAt}-${destination.id}`;
   append({
-    id: `travel-${campaign.id}-${preview.generatedAt}-${destination.id}`,
+    id: jumpId,
     timestamp: preview.generatedAt,
     campaignDay,
     category: 'travel',
@@ -63,6 +64,7 @@ function emitTravelActivityEntries(
       timestamp: preview.generatedAt,
       campaignDay,
       category: 'finances',
+      causedBy: jumpId,
       message: `Travel fees: ${preview.travelFees.format()}`,
       payload: {
         event: 'spend',

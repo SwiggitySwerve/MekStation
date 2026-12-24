@@ -100,6 +100,8 @@ interface IAITargetToHitEstimate {
   readonly hasLOS: boolean;
   /** True when the estimated shot relies on indirect fire (no direct LOS). */
   readonly usesIndirectFire: boolean;
+  /** True when the target stands in partial cover from this attacker. */
+  readonly partialCover: boolean;
   /** Capped BattleTech target number (`13` when impossible). */
   readonly finalToHit: number;
   /** True when the shot cannot legally be taken or `finalToHit > 12`. */
@@ -133,6 +135,7 @@ function impossibleEstimate(hasLOS: boolean): IAITargetToHitEstimate {
   return {
     hasLOS,
     usesIndirectFire: false,
+    partialCover: false,
     finalToHit: IMPOSSIBLE_TO_HIT,
     impossible: true,
     probability2d6: 0,
@@ -262,6 +265,7 @@ function evaluateShot(
   return {
     hasLOS: ctx.hasDirectLOS,
     usesIndirectFire: ctx.usesIndirectFire,
+    partialCover: ctx.partialCover,
     finalToHit: calc.finalToHit,
     impossible: calc.impossible,
     probability2d6: calc.impossible ? 0 : calc.probability,

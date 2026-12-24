@@ -122,6 +122,16 @@ export function targetIsSwarmingInfantryOnAttacker(
   return hostId === undefined || hostId === attackerId;
 }
 
+/** Why a declared attack finds its target gone, if it does. */
+export function departedTargetReason(
+  target: IGameSession['currentState']['units'][string],
+): string | undefined {
+  if (target.destroyed) return 'TargetDestroyed';
+  if (target.hasRetreated) return 'TargetRetreated';
+  if (target.hasEjected) return 'TargetEjected';
+  return undefined;
+}
+
 export function appendInvalidPhysicalResolution(
   session: IGameSession,
   turn: number,

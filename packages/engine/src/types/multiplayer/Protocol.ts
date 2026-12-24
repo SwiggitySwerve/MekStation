@@ -28,7 +28,10 @@ import {
   rosterUnitSchema,
 } from '@/types/campaign/campaignSyncSchemas';
 import { sharedRulesIntentSchema } from '@/types/campaign/SharedBattleRules';
-import { AIMED_LOCATIONS } from '@/types/gameplay/CombatLocationTypes';
+import {
+  AIMED_LOCATIONS,
+  CALLED_SHOTS_DIRECTIONS,
+} from '@/types/gameplay/CombatLocationTypes';
 import { PHYSICAL_ATTACK_LIMBS } from '@/types/gameplay/GameSessionAttackEvents';
 import { GameSide } from '@/types/gameplay/GameSessionCoreTypes';
 import { UNIT_ORDERS } from '@/types/gameplay/GameSessionMovementEvents';
@@ -154,7 +157,8 @@ const DeliveryAckSchema = z.object({
  *
  * Wave 1 supports `Move`, `Stand`, `GoProne`, `ActivateMovementEnhancement`,
  * `TorsoTwist`, `ClearTurretJam`,
- * `ClearWeaponJam`, `SwitchStealthArmor`, `SwitchEquipment`, `UnitOrder`, `Attack`, `Physical`,
+ * `ClearWeaponJam`, `SwitchStealthArmor`, `SwitchEquipment`, `UnitOrder`, `Attack`, `HexAttack`,
+ * `Physical`,
  * `Pass`, `AdvancePhase`, `Eject`, `Withdraw`, `RequestSpot`, `Concede`.
  * Lobby intents (`OccupySeat`, `LeaveSeat`, `Ready`, `LaunchMatch`) land in Wave 3b and slot in here as additional
  * discriminants.
@@ -169,6 +173,10 @@ export const MoveIntentSchema = z.object({
   movementType: z.string().min(1),
   /** The unit walks backwards. */
   backward: z.boolean().optional(),
+  /** Path indexes walked backwards in a move that also goes forwards. */
+  backwardHexes: z.array(z.number().int().min(1)).max(100).optional(),
+  /** A swarmed vehicle's driver shakes the squad off with this move. */
+  shakeOffSwarm: z.literal(true).optional(),
   hullDownEntryAttempt: z.boolean().optional(),
 });
 
@@ -217,6 +225,12 @@ export const UnitOrderIntentSchema = z.object({
   order: z.enum(UNIT_ORDERS),
 });
 
+export const C3NetworkIntentSchema = z.object({
+  kind: z.literal('ChooseC3Network'),
+  unitId: z.string().min(1),
+  peerId: z.string().min(1).nullable(),
+});
+
 export const SwitchEquipmentIntentSchema = z.object({
   kind: z.literal('SwitchEquipment'),
   unitId: z.string().min(1),
@@ -233,6 +247,12 @@ const attackGroup = z.object({
     .record(z.string().min(1), z.enum(WEAPON_FIRE_MODES))
     .optional(),
   aimedLocation: z.enum(AIMED_LOCATIONS).optional(),
+  aimedLocationsByWeaponId: z
+    .record(z.string().min(1), z.enum(AIMED_LOCATIONS))
+    .optional(),
+  calledShots: z
+    .record(z.string().min(1), z.enum(CALLED_SHOTS_DIRECTIONS))
+    .optional(),
 });
 export const AttackIntentSchema = attackGroup.extend({
   kind: z.literal('Attack'),
@@ -243,6 +263,15 @@ export const AttackIntentSchema = attackGroup.extend({
   secondaryTargets: z.array(attackGroup.strict()).min(1).optional(),
 });
 export type IAttackIntent = z.infer<typeof AttackIntentSchema>;
+
+/** Fire at the woods or the building in a hex; the unit fires at nothing else. */
+export const HexAttackIntentSchema = z.object({
+  kind: z.literal('HexAttack'),
+  attackerId: z.string().min(1),
+  hex: orderHex.strict(),
+  targetKind: z.enum(['woods', 'building']),
+  weaponIds: z.array(z.string().min(1)).min(1),
+});
 
 export const PhysicalIntentSchema = z.object({
   kind: z.literal('Physical'),
@@ -369,14 +398,10 @@ const TakeOverIntentSchema = z.object({
 });
 
 /**
- * ForfeitMatch — host-only escape hatch. Concedes the match on behalf
- * of the side that has the timed-out seat so the other humans get
- * credit for a clean win instead of a hung lobby. Server resolves which
- * side to concede based on the host's own side assignment (host
- * forfeits the OPPOSITE side — i.e., declares the host's opponent the
- * winner). For Wave 4 we keep the resolution simple: concede the side
- * that is NOT the host's side. In a co-op mission that side is the
- * server's, so the host gives up their own side instead.
+ * ForfeitMatch: host only, in a match in progress. Between players the side
+ * facing the host LOSES, and the server takes it only while that side is
+ * missing: the battle waits for every human player on it. In a co-op mission
+ * that side is the server's, so the host's own side loses instead.
  */
 const ForfeitMatchIntentSchema = z.object({
   kind: z.literal('ForfeitMatch'),
@@ -404,7 +429,9 @@ export const IntentPayloadSchema = z.discriminatedUnion('kind', [
   SwitchStealthArmorIntentSchema,
   SwitchEquipmentIntentSchema,
   UnitOrderIntentSchema,
+  C3NetworkIntentSchema,
   AttackIntentSchema,
+  HexAttackIntentSchema,
   PhysicalIntentSchema,
   RequestSpotIntentSchema,
   AdvancePhaseIntentSchema,
@@ -973,6 +1000,23 @@ export const LobbyUpdatedSchema = z.object({
   seats: z.array(MatchSeatSchema),
   status: z.enum(MATCH_STATUSES),
   hostPlayerId: z.string().min(1),
+  /** What the host set up. Absent after the launch and from older servers. */
+  match: z
+    .object({
+      mapRadius: z.number(),
+      /** What decides the battle, in the words the battle uses. */
+      goal: z.string(),
+      /** The battle rules the host changed, by name. */
+      rules: z.array(z.string()),
+      /** Names of the units each seat starts with, by slot id. */
+      units: z.record(z.string(), z.array(z.string())),
+    })
+    .optional(),
+  /**
+   * While in the lobby: seats whose player has no connection to the match.
+   * Absent when every seated player is connected. Never stored.
+   */
+  disconnectedSlots: z.array(z.string().min(1)).optional(),
 });
 export type ILobbyUpdated = z.infer<typeof LobbyUpdatedSchema>;
 

@@ -4,13 +4,7 @@ import { Switch } from '@/components/ui';
 import { useTacticalSettingsStore } from '@/stores/useTacticalSettingsStore';
 import { useUIBehaviorStore } from '@/stores/useUIBehaviorStore';
 
-import { SettingsSection, SettingsSectionProps } from './SettingsShared';
-
-export function UIBehaviorSettings({
-  isExpanded,
-  onToggle,
-  onRef,
-}: SettingsSectionProps): React.ReactElement {
+export function UIBehaviorSettings(): React.ReactElement {
   const confirmOnClose = useUIBehaviorStore((s) => s.confirmOnClose);
   const setConfirmOnClose = useUIBehaviorStore((s) => s.setConfirmOnClose);
   const showTooltips = useUIBehaviorStore((s) => s.showTooltips);
@@ -27,14 +21,7 @@ export function UIBehaviorSettings({
   );
 
   return (
-    <SettingsSection
-      id="ui-behavior"
-      title="UI Behavior"
-      description="Control how the interface behaves"
-      isExpanded={isExpanded}
-      onToggle={onToggle}
-      onRef={onRef}
-    >
+    <>
       <Switch
         label="Confirm Before Closing"
         description="Show a confirmation when closing tabs with unsaved changes. When off, closing a tab discards them."
@@ -62,6 +49,6 @@ export function UIBehaviorSettings({
         checked={centerOnActiveUnit}
         onChange={setCenterOnActiveUnit}
       />
-    </SettingsSection>
+    </>
   );
 }

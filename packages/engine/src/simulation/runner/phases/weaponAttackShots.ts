@@ -1,4 +1,7 @@
-import type { AimedLocation } from '@/types/gameplay/CombatLocationTypes';
+import type {
+  AimedLocation,
+  CalledShot,
+} from '@/types/gameplay/CombatLocationTypes';
 import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution/types';
 
 import {
@@ -19,6 +22,11 @@ import { damageAtRange } from '@/utils/gameplay/damage/rangeDamage';
 import { shotMode } from '@/utils/gameplay/damage/targetHeat';
 import { firstNemesisHit } from '@/utils/gameplay/designatorMarkers';
 import { createIndirectFireSpotterLostEvent } from '@/utils/gameplay/gameEvents';
+import {
+  holdsCharge,
+  ppcHitDamage,
+  spendPpcCharge,
+} from '@/utils/gameplay/gameState/switchedEquipmentState';
 import { mergeHitGroupEvents } from '@/utils/gameplay/hitGroups';
 import { missileShotContext } from '@/utils/gameplay/missileGuidance';
 import {
@@ -60,6 +68,7 @@ import { consumeWeaponRounds } from './weaponAttackHitResolution.helpers';
 import { appendWeaponAttackIndirectFireEvents } from './weaponAttackIndirectFireEvents';
 import { recordRunnerJam } from './weaponAttackJams';
 import { resolveWeaponAttackMiss } from './weaponAttackMiss';
+import { loseChargedPpc } from './weaponAttackOnTwo';
 import { applyHeavyGaussRecoilPSR } from './weaponAttackPsrTriggers';
 import { withShotsFired } from './weaponAttackShotsFired';
 
@@ -86,6 +95,7 @@ export interface IDeclaredWeaponShot {
   readonly firingArc: FiringArc;
   readonly targetPartialCover: boolean;
   readonly aimedLocation?: AimedLocation;
+  readonly calledShotDirection?: CalledShot;
   readonly damageableCoverProvider: ReturnType<
     typeof validateLineOfSightForAttack
   >['losResult'] extends infer T
@@ -300,10 +310,6 @@ function resolveShotOnBoard(
     shot.attackRoll ??
     rollSkillDice(d6Roller, hasGunneryAptitude(attackerBefore.abilities)).total;
   const oneShot = singleShotWeapon(baseWeapon, selectedMode);
-  const shotWeapon = {
-    ...oneShot,
-    damage: damageAtRange(baseWeapon.name, oneShot.damage, distance),
-  };
   const shotsFired = shotsFiredThisAttack(
     attackerBefore,
     baseWeapon,
@@ -349,6 +355,19 @@ function resolveShotOnBoard(
     attackerId: unitId,
     weaponName: baseWeapon.name,
   });
+
+  currentState = loseChargedPpc(currentState, shot, attackRoll);
+  const shotWeapon = {
+    ...oneShot,
+    damage: ppcHitDamage(
+      damageAtRange(baseWeapon.name, oneShot.damage, distance),
+      baseWeapon.name,
+      holdsCharge(currentState.units[unitId]?.ppcCapacitors?.[weaponId]),
+      targetBefore,
+    ),
+  };
+  // The charge is spent by the shot it fed, hit or miss.
+  currentState = spendPpcCharge(currentState, unitId, weaponId);
 
   const spotterLost = hasLostSpotter(currentState, shot);
   const miss = (): IGameState =>
@@ -525,6 +544,7 @@ function resolveShotOnBoard(
       firingArc,
       partialCover: targetPartialCover,
       aimedLocation: shot.aimedLocation,
+      calledShotDirection: shot.calledShotDirection,
       damageableCoverProvider: shot.damageableCoverProvider,
       grid,
       hullDown: targetBefore.hullDown ?? false,

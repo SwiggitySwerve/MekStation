@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { useEffect, useRef } from 'react';
 
-import { Badge, Button, Input } from '@/components/ui';
+import { Badge, Button, Input, Notice } from '@/components/ui';
 
 import {
   canRename,
@@ -82,17 +82,18 @@ function BatchLineItem({
       )}
       {issues > 0 && line.id && !batch.running && (
         <Link
+          prefetch={false}
           href={`/units/${encodeURIComponent(line.id)}`}
           className="text-accent inline-flex min-h-11 items-center underline"
         >
-          Review saved unit
+          Review Saved Unit
         </Link>
       )}
       {line.status === 'taken' && (
         <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
           <Input
-            label="New variant"
-            aria-label={`New variant for ${line.name}`}
+            label="New Variant"
+            aria-label={`New Variant for ${line.name}`}
             value={line.variant ?? ''}
             disabled={batch.running}
             onChange={(event) => batch.setVariant(line.key, event.target.value)}
@@ -106,10 +107,16 @@ function BatchLineItem({
             type="button"
             className="shrink-0"
             disabled={batch.running || !canRename(line)}
+            aria-describedby={canRename(line) ? undefined : `${nameId}-blocked`}
             onClick={() => void batch.renameLine(line.key)}
           >
             Import With New Name
           </Button>
+          {!canRename(line) && (
+            <p id={`${nameId}-blocked`} className="text-sm">
+              Enter a new variant name.
+            </p>
+          )}
         </div>
       )}
       {line.status === 'failed' && (
@@ -139,7 +146,7 @@ export function UnitBatchImportList({
     if (started) summary.current?.focus();
   }, [running, started]);
   if (!lines) return <p role="status">Reading files…</p>;
-  if (lines.length === 0) return <p role="alert">No units were found.</p>;
+  if (lines.length === 0) return <Notice>No units were found.</Notice>;
   return (
     <>
       <p role="status" ref={summary} tabIndex={-1}>

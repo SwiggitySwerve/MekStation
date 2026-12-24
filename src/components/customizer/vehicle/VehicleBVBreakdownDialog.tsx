@@ -1,8 +1,6 @@
 /**
  * Vehicle BV Breakdown Dialog
  *
- * Modal dialog showing the full vehicle Battle Value breakdown.
- *
  * Surfaces every field on IVehicleBVBreakdown so players can audit how the
  * final BV was computed (required by spec: defensive, offensive, pilot
  * multiplier, turret modifier, final + supporting components).
@@ -19,25 +17,17 @@ import {
   BVBreakdownDialogFrame,
 } from '../tabs/BVBreakdownDialogParts';
 
-// =============================================================================
-// Types
-// =============================================================================
-
 interface VehicleBVBreakdownDialogProps {
   breakdown: IVehicleBVBreakdown;
   onClose: () => void;
 }
-
-// =============================================================================
-// Dialog
-// =============================================================================
 
 export function VehicleBVBreakdownDialog({
   breakdown,
   onClose,
 }: VehicleBVBreakdownDialogProps): React.ReactElement {
   return (
-    <BVBreakdownDialogFrame titleId="vehicle-bv-dialog-title" onClose={onClose}>
+    <BVBreakdownDialogFrame onClose={onClose}>
       <BreakdownRow label="Final BV" value={breakdown.final} highlight />
       <BreakdownRow
         label="Pilot Multiplier"

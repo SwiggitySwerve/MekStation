@@ -9,7 +9,6 @@
  */
 
 import { act, cleanup, render } from '@testing-library/react';
-import React from 'react';
 
 import type {
   ICampaignSyncTransport,
@@ -19,14 +18,18 @@ import type {
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IServerMessage } from '@/types/multiplayer/Protocol';
 
+import { QUIET_WINDOW_MS } from '@/components/campaign/coop/useCampaignApplicationConsumer';
 import {
   _resetCampaignSyncTransportsForTest,
-  APPLICATION_CONFIRMATION_TIMEOUT_MS,
   connectCampaignSyncTransport,
   connectStoredCampaignSyncTransport,
   getActiveCampaignSyncTransport,
 } from '@/lib/campaign/coop/campaignSyncTransport';
-import { storeCoopCampaignToken } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
+import {
+  rememberHostedCoopMatch,
+  storeCoopCampaignToken,
+} from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
+import { openCoopRuntimeSession } from '@/lib/campaign/coop/coopRuntimeSession';
 import { useCampaignMirrorStore } from '@/lib/p2p/campaignMirrorStore';
 import {
   resetCampaignStore,
@@ -189,6 +192,8 @@ describe('CampaignCoopRouteSurfaceConnected creator binding (P2CG1G2)', () => {
     useCampaignMirrorStore.getState().reset();
     resetCampaignStore();
     window.sessionStorage.clear();
+    window.localStorage.clear();
+    rememberHostedCoopMatch(MATCH_ID, 'host-player');
   });
 
   afterEach(() => {
@@ -198,6 +203,16 @@ describe('CampaignCoopRouteSurfaceConnected creator binding (P2CG1G2)', () => {
     useCampaignMirrorStore.getState().reset();
     resetCampaignStore();
     window.sessionStorage.clear();
+  });
+
+  it('opens no host connection in a browser that does not host the session', async () => {
+    window.localStorage.clear();
+    jest.mocked(openCoopRuntimeSession).mockClear();
+    mount('host');
+    await settled();
+
+    expect(connectSpy).not.toHaveBeenCalled();
+    expect(openCoopRuntimeSession).not.toHaveBeenCalled();
   });
 
   it.each<['host' | 'guest', string]>([
@@ -267,7 +282,7 @@ describe('CampaignCoopRouteSurfaceConnected creator binding (P2CG1G2)', () => {
     mount('host');
     await settled();
     await act(async () => {
-      jest.advanceTimersByTime(2 * APPLICATION_CONFIRMATION_TIMEOUT_MS);
+      jest.advanceTimersByTime(2 * QUIET_WINDOW_MS);
     });
     await settled();
 

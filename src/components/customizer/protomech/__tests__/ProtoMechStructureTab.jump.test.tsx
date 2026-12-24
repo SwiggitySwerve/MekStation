@@ -69,7 +69,7 @@ describe('glider jump (no bonus of its own)', () => {
     renderTab(unit('Svartalfa.json'));
     expect(jumpInput()).toBeDisabled();
     expect(jumpInput()).toHaveAttribute('max', '0');
-    expect(screen.getByText(/Jump MP/)).toHaveTextContent(/Glider/);
+    expect(screen.getByText('(Glider: 0)')).toBeInTheDocument();
   });
 
   it('does not add 2 to a glider that stores jump MP (a loaded unit; the control is locked)', () => {

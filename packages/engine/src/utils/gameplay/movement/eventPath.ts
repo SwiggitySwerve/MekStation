@@ -11,6 +11,7 @@ import { hexDistance, hexEquals, hexLine } from '@/utils/gameplay/hexMath';
 
 import type { IGroundTurnRules } from './groundTurnRules';
 
+import { oppositeFacing } from './backwardMove';
 import {
   getSprintMPForCapability,
   getUnboostedRunMP,
@@ -149,6 +150,7 @@ export function calculateGroundPathTurningMpCost(params: {
   readonly toFacing: Facing;
   readonly startsAfterStanding?: boolean;
   readonly turnRules?: IGroundTurnRules;
+  readonly backwardHexes?: readonly number[];
 }): number {
   return prepareGroundPathTurningMpCost(params)(params.toFacing);
 }
@@ -162,6 +164,8 @@ export function prepareGroundPathTurningMpCost(params: {
   readonly fromFacing: Facing;
   readonly startsAfterStanding?: boolean;
   readonly turnRules?: IGroundTurnRules;
+  /** Path indexes entered facing away from the direction of travel. */
+  readonly backwardHexes?: readonly number[];
 }): (toFacing: Facing) => number {
   const { path, fromFacing, turnRules } = params;
   const start = path[0];
@@ -172,10 +176,15 @@ export function prepareGroundPathTurningMpCost(params: {
   let turningMpCost = 0;
   let turnsAreFree = params.startsAfterStanding === true;
 
-  for (const next of path.slice(1)) {
+  const backwardHexes = new Set(params.backwardHexes);
+  for (const [offset, next] of path.slice(1).entries()) {
     if (hexEquals(currentCoord, next)) continue;
 
-    const requiredFacing = facingForHexTransition(currentCoord, next);
+    const travel = facingForHexTransition(currentCoord, next);
+    const requiredFacing =
+      travel !== null && backwardHexes.has(offset + 1)
+        ? oppositeFacing(travel)
+        : travel;
     if (requiredFacing !== null) {
       if (!turnsAreFree) {
         turningMpCost += turnRunMpCost(

@@ -185,6 +185,11 @@ interface IActivityLogEntryBase {
   readonly message: string;
   /** Campaign the entry belongs to; absent on entries saved without it. */
   readonly campaignId?: string;
+  /**
+   * Id of the entry that brought this one, where its writer knew it. The cause
+   * may have been trimmed from the log since.
+   */
+  readonly causedBy?: string;
 }
 
 /** Per-category discriminated union member. */

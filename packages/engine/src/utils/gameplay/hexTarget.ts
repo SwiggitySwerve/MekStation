@@ -1,0 +1,202 @@
+/**
+ * Shooting at a hex: what can be targeted, the to-hit, and what the damage does
+ * to the terrain. Rules and limits: hexTarget.RULES.md. MegaMek 48fcb2f64a1b.
+ */
+import type {
+  IHex,
+  IHexCoordinate,
+  IHexGrid,
+  ITerrainChangedPayload,
+  ITerrainFeature,
+  IToHitModifier,
+} from '@/types/gameplay';
+
+import {
+  MovementType,
+  RangeBracket,
+  TerrainType,
+  type IAttackerState,
+} from '@/types/gameplay';
+import { type RangedRules } from '@/types/gameplay/HouseRules';
+import { computeBuildingDamageTerrainChange } from '@/utils/gameplay/damageableCover';
+import { coordToKey } from '@/utils/gameplay/hexMath';
+import { isFuelTankFeature } from '@/utils/gameplay/lineOfSight.terrain';
+import {
+  terrainFeaturesFromString,
+  terrainStringFromFeatures,
+} from '@/utils/gameplay/terrainEncoding';
+
+import { rangedTargetNumber } from './toHit/aggregation';
+import { calculateToHit } from './toHit/calculate';
+
+/** MegaMek's TYPE_HEX_CLEAR and TYPE_BUILDING targets (Targetable.java:48-50). */
+export type HexTargetKind = 'woods' | 'building';
+
+/** Terrain factor of untouched woods (Terrains.java:591-598). */
+const LIGHT_WOODS_FACTOR = 50;
+const HEAVY_WOODS_FACTOR = 90;
+
+function isWoods(feature: ITerrainFeature): boolean {
+  return (
+    feature.type === TerrainType.LightWoods ||
+    feature.type === TerrainType.HeavyWoods
+  );
+}
+
+/** A building that can be damaged. Fuel tanks explode and are not targets yet. */
+function isTargetableBuilding(feature: ITerrainFeature): boolean {
+  return (
+    feature.type === TerrainType.Building &&
+    !isFuelTankFeature(feature) &&
+    (feature.constructionFactor ?? 0) > 0
+  );
+}
+
+/** What of this hex a weapon can be aimed at; empty for open ground. */
+export function hexTargetKinds(
+  hex: IHex | undefined,
+): readonly HexTargetKind[] {
+  if (!hex) return [];
+  const features = terrainFeaturesFromString(hex.terrain);
+  return [
+    ...(features.some(isTargetableBuilding) ? (['building'] as const) : []),
+    ...(features.some(isWoods) ? (['woods'] as const) : []),
+  ];
+}
+
+/**
+ * The hex's terrain after `damage` to its woods, or undefined with no woods.
+ * The damage adds up across shots in the feature's terrain factor. At 0 the
+ * woods become rough; heavy woods at 50 or less become light
+ * (TWGameManager.java:12079-12115).
+ */
+export function damagedWoodsTerrain(
+  terrain: string,
+  damage: number,
+): string | undefined {
+  const features = terrainFeaturesFromString(terrain);
+  const woods = features.find(isWoods);
+  if (!woods || !(damage > 0)) return undefined;
+  const heavy = woods.type === TerrainType.HeavyWoods;
+  const factor =
+    (woods.terrainFactor ?? (heavy ? HEAVY_WOODS_FACTOR : LIGHT_WOODS_FACTOR)) -
+    damage;
+  const others = features.filter((feature) => feature !== woods);
+  if (factor <= 0) {
+    return terrainStringFromFeatures(
+      others.some((feature) => feature.type === TerrainType.Rough)
+        ? others
+        : [...others, { type: TerrainType.Rough, level: 1 }],
+    );
+  }
+  const lighter = heavy && factor <= LIGHT_WOODS_FACTOR;
+  return terrainStringFromFeatures(
+    features.map((feature) =>
+      feature !== woods
+        ? feature
+        : {
+            ...woods,
+            ...(lighter ? { type: TerrainType.LightWoods, level: 1 } : {}),
+            terrainFactor: factor,
+          },
+    ),
+  );
+}
+
+/** The terrain change a hit on the hex makes, if any. Never mutates `grid`. */
+export function computeHexTargetTerrainChange(options: {
+  readonly grid: IHexGrid;
+  readonly hex: IHexCoordinate;
+  readonly kind: HexTargetKind;
+  readonly damage: number;
+  readonly attackerId: string;
+}): ITerrainChangedPayload | undefined {
+  const { attackerId, damage, grid, kind } = options;
+  const hex = grid.hexes.get(coordToKey(options.hex));
+  if (!hex) return undefined;
+  if (kind === 'building') {
+    return computeBuildingDamageTerrainChange({
+      grid,
+      coord: options.hex,
+      damage,
+      attackerId,
+    });
+  }
+  const terrain = damagedWoodsTerrain(hex.terrain, damage);
+  if (terrain === undefined) return undefined;
+  return {
+    hex: options.hex,
+    terrain,
+    elevation: hex.elevation,
+    previousTerrain: hex.terrain,
+    previousElevation: hex.elevation,
+    reason: 'weapons_fire',
+    sourceUnitId: attackerId,
+  };
+}
+
+/** Every projectile lands: clearing woods, or a building next door (WeaponHandler.java:1933-1939). */
+export function hexTargetAllShotsHit(
+  kind: HexTargetKind,
+  distance: number,
+): boolean {
+  return kind === 'woods' || distance <= 1;
+}
+
+/**
+ * To-hit number of a hex. A hex is immobile (HexTarget.java:147-150) and its
+ * own woods and smoke add nothing (Compute.java:3184-3260). An adjacent
+ * building is hit without a roll (ComputeToHit.java:1100-1110): it gets the
+ * target number 2, which every roll meets.
+ */
+export function hexTargetToHit(input: {
+  readonly kind: HexTargetKind;
+  readonly attacker: IAttackerState;
+  readonly rules?: RangedRules;
+  readonly range: number;
+  readonly rangeBracket: RangeBracket;
+  readonly minRange?: number;
+  readonly weaponId?: string;
+  readonly interveningTerrain: readonly IToHitModifier[];
+}): {
+  readonly toHitNumber: number;
+  readonly modifiers: readonly IToHitModifier[];
+} {
+  if (input.kind === 'building' && input.range === 1) {
+    return {
+      toHitNumber: 2,
+      modifiers: [
+        {
+          name: 'Adjacent building: automatic hit',
+          value: 2,
+          source: 'other',
+        },
+      ],
+    };
+  }
+  const base = calculateToHit({
+    rules: input.rules,
+    attacker: input.attacker,
+    target: {
+      movementType: MovementType.Stationary,
+      hexesMoved: 0,
+      prone: false,
+      immobile: true,
+      partialCover: false,
+    },
+    rangeBracket: input.rangeBracket,
+    range: input.range,
+    minRange: input.minRange,
+    weaponId: input.weaponId,
+  });
+  const modifiers: IToHitModifier[] = [
+    ...base.modifiers.map(({ name, value, source, description }) => ({
+      name,
+      value,
+      source,
+      description,
+    })),
+    ...input.interveningTerrain,
+  ];
+  return { toHitNumber: rangedTargetNumber(modifiers), modifiers };
+}

@@ -20,7 +20,7 @@ import { p2pCommandAvailability } from '@/lib/p2p/p2pCommandGate';
 import { useP2PMirrorStore } from '@/lib/p2p/p2pMirrorStore';
 import { useGameplayStore } from '@/stores/useGameplayStore';
 
-import { deriveReconnectRoomCode } from './useP2PReconnectSession';
+import { isP2PMatchId } from './useP2PReconnectSession.defaults';
 
 export function useP2PCommandGate(
   matchId: string | null,
@@ -31,8 +31,7 @@ export function useP2PCommandGate(
   // at the board.
   const mirrorMatchId = useP2PMirrorStore((state) => state.matchId);
   const mirrorDivergence = useP2PMirrorStore((state) => state.divergence);
-  const isP2PMatch =
-    matchId !== null && deriveReconnectRoomCode(matchId) !== null;
+  const isP2PMatch = isP2PMatchId(matchId);
   const divergence =
     mirrorMatchId !== null && mirrorMatchId === matchId
       ? mirrorDivergence

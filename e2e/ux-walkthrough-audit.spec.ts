@@ -173,10 +173,9 @@ test.describe('ux walkthrough audit — desktop', () => {
     try {
       await walk.step('my units is empty', async () => {
         await page.goto('/units');
-        await expect(page.getByTestId('page-title')).toHaveText(
-          'Custom Units',
-          { timeout: 20_000 },
-        );
+        await expect(page.getByTestId('page-title')).toHaveText('My Units', {
+          timeout: 20_000,
+        });
       });
 
       await walk.step('replay library', async () => {

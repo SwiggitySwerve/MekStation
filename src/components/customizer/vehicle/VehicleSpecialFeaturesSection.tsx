@@ -1,5 +1,7 @@
 import React from 'react';
 
+import { Checkbox } from '@/components/ui/Checkbox';
+
 import { customizerStyles as cs } from '../styles';
 
 interface VehicleSpecialFeaturesSectionProps {
@@ -29,65 +31,28 @@ export function VehicleSpecialFeaturesSection({
   setTrailerHitch,
   setIsTrailer,
 }: VehicleSpecialFeaturesSectionProps): React.ReactElement {
+  const features = [
+    ['Environmental Sealing', hasEnvironmentalSealing, setEnvironmentalSealing],
+    ['Flotation Hull', hasFlotationHull, setFlotationHull],
+    ['Amphibious', isAmphibious, setAmphibious],
+    ['Trailer Hitch', hasTrailerHitch, setTrailerHitch],
+    ['Is Trailer (No Engine)', isTrailer, setIsTrailer],
+  ] as const;
+
   return (
     <section>
       <h3 className={cs.text.sectionTitle}>Special Features</h3>
 
-      <div className="space-y-3">
-        <label className="flex cursor-pointer items-center gap-2">
-          <input
-            type="checkbox"
-            checked={hasEnvironmentalSealing}
-            onChange={(e) => setEnvironmentalSealing(e.target.checked)}
+      <div className="space-y-2">
+        {features.map(([label, checked, onChange]) => (
+          <Checkbox
+            key={label}
+            label={label}
+            checked={checked}
+            onChange={onChange}
             disabled={readOnly}
-            className="border-border-theme bg-surface-raised rounded"
           />
-          <span className={cs.text.label}>Environmental Sealing</span>
-        </label>
-
-        <label className="flex cursor-pointer items-center gap-2">
-          <input
-            type="checkbox"
-            checked={hasFlotationHull}
-            onChange={(e) => setFlotationHull(e.target.checked)}
-            disabled={readOnly}
-            className="border-border-theme bg-surface-raised rounded"
-          />
-          <span className={cs.text.label}>Flotation Hull</span>
-        </label>
-
-        <label className="flex cursor-pointer items-center gap-2">
-          <input
-            type="checkbox"
-            checked={isAmphibious}
-            onChange={(e) => setAmphibious(e.target.checked)}
-            disabled={readOnly}
-            className="border-border-theme bg-surface-raised rounded"
-          />
-          <span className={cs.text.label}>Amphibious</span>
-        </label>
-
-        <label className="flex cursor-pointer items-center gap-2">
-          <input
-            type="checkbox"
-            checked={hasTrailerHitch}
-            onChange={(e) => setTrailerHitch(e.target.checked)}
-            disabled={readOnly}
-            className="border-border-theme bg-surface-raised rounded"
-          />
-          <span className={cs.text.label}>Trailer Hitch</span>
-        </label>
-
-        <label className="flex cursor-pointer items-center gap-2">
-          <input
-            type="checkbox"
-            checked={isTrailer}
-            onChange={(e) => setIsTrailer(e.target.checked)}
-            disabled={readOnly}
-            className="border-border-theme bg-surface-raised rounded"
-          />
-          <span className={cs.text.label}>Is Trailer (No Engine)</span>
-        </label>
+        ))}
       </div>
     </section>
   );

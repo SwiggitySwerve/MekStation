@@ -35,6 +35,7 @@ import { buildPhysicalAttackInput } from './gameSessionPhysicalInput';
 import { appendPhysicalAttackPsrEvents } from './gameSessionPhysicalPsrEvents';
 import {
   appendInvalidPhysicalResolution,
+  departedTargetReason,
   selectedINarcPodForBrushOff,
 } from './gameSessionPhysicalSupport';
 import { appendDisplacementMines } from './minefields/sessionMines';
@@ -272,10 +273,7 @@ function resolvedTargetOrInvalidReason(
       ) ?? 'TargetMissing'
     );
   }
-  if (targetState.destroyed) return 'TargetDestroyed';
-  if (targetState.hasRetreated) return 'TargetRetreated';
-  if (targetState.hasEjected) return 'TargetEjected';
-  return targetState;
+  return departedTargetReason(targetState) ?? targetState;
 }
 
 function appendResolvedEvent(options: {

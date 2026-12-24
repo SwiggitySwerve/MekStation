@@ -39,9 +39,9 @@ describe('Input', () => {
       expect(screen.getByText('Field is required')).toBeInTheDocument();
     });
 
-    it('should apply error border style when error present', () => {
+    it('stays red with an error, also in the focus', () => {
       render(<Input error="Error" />);
-      expect(screen.getByRole('textbox')).toHaveClass('border-red-500');
+      expect(screen.getByRole('textbox')).toHaveClass('!border-red-500');
     });
 
     it('should apply default variant styles', () => {

@@ -84,10 +84,14 @@ export const MATCH_WIRE_V2_DECISIONS = {
   [GameEventType.FacingChanged]: PUBLIC,
   [GameEventType.StealthArmorSwitched]: PUBLIC,
   [GameEventType.UnitOrderGiven]: PUBLIC,
+  [GameEventType.C3NetworkChosen]: PUBLIC,
   [GameEventType.EquipmentSwitched]: PUBLIC,
   [GameEventType.BlueShieldChecked]: PUBLIC,
   [GameEventType.RadicalHeatSinksChecked]: PUBLIC,
+  [GameEventType.CoolingFlawChecked]: PUBLIC,
   [GameEventType.AttackDeclared]: SEALED_TO_ACTOR_UNTIL_REVEALED,
+  [GameEventType.HexAttackDeclared]: SEALED_TO_ACTOR_UNTIL_REVEALED,
+  [GameEventType.HexAttackResolved]: PUBLIC,
   [GameEventType.AttackLocked]: PUBLIC,
   [GameEventType.AttacksRevealed]: PUBLIC,
   [GameEventType.AttackResolved]: PUBLIC,
@@ -157,6 +161,7 @@ export const MATCH_WIRE_V2_DECISIONS = {
   [GameEventType.WithdrawalDeclared]: PUBLIC,
   [GameEventType.ForcedWithdrawalTriggered]: PUBLIC,
   [GameEventType.UnitControlChanged]: PUBLIC,
+  [GameEventType.GmCorrectionApplied]: PUBLIC,
 } as const satisfies Record<
   GameEventType,
   IViewerAudienceEventDecision['decision']

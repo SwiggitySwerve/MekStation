@@ -50,6 +50,7 @@ function attackerAirborneVtolOrWige(
     isAirborneVTOLOrWiGEForPhysicalAttack(
       attacker,
       context.attackerMovementMode,
+      context.terrainContext?.attackerTerrainFeatures,
     )
   );
 }

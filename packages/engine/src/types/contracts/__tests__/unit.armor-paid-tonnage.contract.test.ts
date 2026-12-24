@@ -450,7 +450,7 @@ describe('recorded combat snapshot: armor.paidTonnage projection and strict excl
       );
       expect(projected).not.toBeNull();
       if (!projected) return;
-      expect('paidTonnage' in projected.armor).toBe(false);
+      expect(projected).not.toHaveProperty('armor.paidTonnage');
       expect(JSON.stringify(projected)).toBe(JSON.stringify(bare));
       expect(sha256(projected)).toBe(ATLAS_RECORDED_SHA256);
     }
@@ -466,7 +466,7 @@ describe('recorded combat snapshot: armor.paidTonnage projection and strict excl
     expect(bareRisc).not.toBeNull();
     expect(paidWithRisc).not.toBeNull();
     if (!bareRisc || !paidWithRisc) return;
-    expect('paidTonnage' in paidWithRisc.armor).toBe(false);
+    expect(paidWithRisc).not.toHaveProperty('armor.paidTonnage');
     expect(
       'riscHeatSinkOverrideKit' in paidWithRisc
         ? paidWithRisc.riscHeatSinkOverrideKit
@@ -508,7 +508,7 @@ describe('recorded combat snapshot: armor.paidTonnage projection and strict excl
         );
         expect(projected).not.toBeNull();
         if (!projected) return;
-        expect('paidTonnage' in projected.armor).toBe(false);
+        expect(projected).not.toHaveProperty('armor.paidTonnage');
         expect(JSON.stringify(projected)).toBe(JSON.stringify(bare));
       }
 

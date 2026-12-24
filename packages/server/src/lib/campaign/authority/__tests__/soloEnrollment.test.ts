@@ -252,6 +252,12 @@ describe('buildSoloEnrollment', () => {
         'unit-d',
       ]);
       expect(maxima['unit-a'].designRevision).toBeUndefined();
+      // Maintenance checks a server company's items and systems one by one.
+      expect(
+        new Set(
+          maxima['unit-a'].mountedParts?.map((part) => part.componentType),
+        ),
+      ).toContain('engine');
       expect(maxima['unit-a'].maxArmorPerLocation).toEqual(
         maxima['unit-b'].maxArmorPerLocation,
       );

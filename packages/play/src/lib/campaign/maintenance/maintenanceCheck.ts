@@ -1,8 +1,10 @@
 /**
- * One maintenance check of a unit, after MekHQ e7adc2c6f Maintenance.java:
- * 548-690. MekHQ checks each part; a campaign here keeps one quality for the
- * whole unit, so it makes one check, and what that check breaks is one part of
- * the unit (`maintenanceDamage.ts`).
+ * The maintenance checks of a unit, after MekHQ e7adc2c6f Maintenance.java:
+ * 545-690. MekHQ rolls once for each part, which moves that part's quality and
+ * may damage it. A campaign here keeps one quality for the whole unit, so one
+ * roll (`checkMaintenance`) moves the quality, and each part makes its own
+ * roll only for damage (`partCheckDamage`), against the same target number
+ * and at the quality the unit had before the check.
  */
 import {
   PartQuality,
@@ -80,8 +82,20 @@ export interface IMaintenanceCheckResult {
   readonly roll: number;
   readonly targetNumber: number;
   readonly quality: PartQuality;
-  /** Points of damage to one part. */
-  readonly damage: number;
+}
+
+function twoDice(random: () => number): number {
+  const die = (): number => Math.floor(random() * 6) + 1;
+  return die() + die();
+}
+
+/** The damage one part's own roll does it, in points; 0 for most rolls. */
+export function partCheckDamage(
+  quality: PartQuality,
+  targetNumber: number,
+  random: () => number,
+): number {
+  return maintenanceDamage(quality, twoDice(random) - targetNumber);
 }
 
 export function maintenanceTarget({
@@ -103,15 +117,13 @@ export function checkMaintenance(
   input: IMaintenanceCheckInput,
   random: () => number,
 ): IMaintenanceCheckResult {
-  const die = (): number => Math.floor(random() * 6) + 1;
   const targetNumber = maintenanceTarget(input);
-  const roll = die() + die();
+  const roll = twoDice(random);
   const margin = roll - targetNumber;
   const { rise, fall } = MARGINS[input.quality];
   return {
     roll,
     targetNumber,
-    damage: maintenanceDamage(input.quality, margin),
     quality:
       margin >= rise
         ? improveQuality(input.quality)

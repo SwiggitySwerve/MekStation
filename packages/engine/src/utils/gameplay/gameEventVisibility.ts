@@ -21,8 +21,10 @@ const ACTOR_ONLY_EVENTS = new Set<GameEventType>([
   GameEventType.MovementInterrupted,
   GameEventType.MovementEnhancementActivated,
   GameEventType.AttackDeclared,
+  GameEventType.HexAttackDeclared,
   GameEventType.AttackLocked,
   GameEventType.PhysicalAttackDeclared,
+  GameEventType.C3NetworkChosen,
 ]);
 
 const TARGET_VISIBLE_EVENTS = new Set<GameEventType>([

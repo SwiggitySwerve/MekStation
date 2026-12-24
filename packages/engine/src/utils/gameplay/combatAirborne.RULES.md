@@ -38,10 +38,11 @@ that have one. It defaults to the same terrain input used for target abilities.
 See `toHit/stateHydration.ts`, `combatProjection.toHit.ts` and
 `gameSessionCore.attackToHit.ts`.
 
-Existing physical `isAirborneVTOLOrWiGEForPhysicalAttack` and movement
+Physical `isAirborneVTOLOrWiGEForPhysicalAttack` and movement
 `isAirborneAeroState` answer different eligibility questions with different
-destruction, terrain and supported-mode contracts. They are not copies of
-this full native target predicate and are not replaced by it.
+destruction and supported-mode contracts. They are not copies of this full
+native target predicate and are not replaced by it. The physical check shares
+only the roof and bridge rule, `isOnOrInStructure`.
 No complete native airborne/gameplay parity is claimed for other families.
 
 ## Ground-map ranged modifiers

@@ -25,13 +25,17 @@ import type {
   IPlannedMovementTerrainEffect,
   TerrainBearingMovementStep,
 } from './movement/terrainPsrTriggers';
+import type { IPlannedMovementCheck } from './movement/vehicleControlChecks';
 
 import { fallOnUnitEvents } from './fallOnUnit';
 import { createPSRTriggeredEvent } from './gameEvents';
 import { createMovementInterruptedEvent } from './gameEvents/movementInterrupted';
 import { appendEvent } from './gameSessionEvents';
+import { slidingAfter } from './gameSessionMekSkid';
 import { resolvePSRNow } from './gameSessionPSRResolution';
+import { resolveVehicleControl } from './gameSessionVehicleSlide';
 import { coordToKey } from './hexMath';
+import { hexesMovedSinceGearChange } from './movement/mixedMove';
 import {
   appendDisplacedAftermath,
   appendLandingLosses,
@@ -118,11 +122,18 @@ function fallHex(
   return from && to && from.elevation < to.elevation ? step.from : step.to;
 }
 
-/** The hexes entered and the facing held when the unit reaches `step`. */
+/**
+ * The hexes entered, those that count as moved and the facing held when the
+ * unit reaches `step`.
+ */
 export function walkedTo(
   move: IMidMove,
   step: TerrainBearingMovementStep,
-): { readonly path: readonly IHexCoordinate[]; readonly facing: Facing } {
+): {
+  readonly path: readonly IHexCoordinate[];
+  readonly hexesMoved: number;
+  readonly facing: Facing;
+} {
   const path: IHexCoordinate[] = [move.declared.from];
   let facing = move.fromFacing;
   for (const taken of move.steps) {
@@ -131,7 +142,11 @@ export function walkedTo(
     if (taken.kind === 'forward' || taken.kind === 'lateral')
       path.push(taken.to);
   }
-  return { path, facing };
+  const hexesMoved = hexesMovedSinceGearChange(
+    path,
+    move.declared.backwardHexes,
+  );
+  return { path, hexesMoved, facing };
 }
 
 /** Roll now; a failure stops the move and the unit falls or bogs down. */
@@ -150,7 +165,7 @@ const rollWhereMet: MidMoveCheckHandler = (session, { psr, step, move }) => {
       d6Roller: move.checkRoller ?? d6Roller,
       grid,
       beforeFailure: (failed) => {
-        const { path, facing } = walkedTo(move, step);
+        const { path, hexesMoved, facing } = walkedTo(move, step);
         const lands = fallHex(grid, step, psr) ?? declared.to;
         const bogged = psr.reasonCode === PSRTrigger.SwampBogDown;
         const otherHex =
@@ -171,7 +186,7 @@ const rollWhereMet: MidMoveCheckHandler = (session, { psr, step, move }) => {
           cause: bogged ? 'bog-down' : 'fall',
           at,
           facing,
-          hexesMoved: path.length - 1,
+          hexesMoved,
           path,
           ...(displaced.length > 0 ? { displaced } : {}),
           ...(fallOnUnit ? { fallOnUnit } : {}),
@@ -228,6 +243,7 @@ export const MID_MOVE_CHECK_HANDLERS: Partial<
   [PSRTrigger.MovingOnIce]: rollWhereMet,
   [PSRTrigger.SwampBogDown]: rollWhereMet,
   [PSRTrigger.BuildingCollapse]: rollWhereMet,
+  [PSRTrigger.Skidding]: slidingAfter(rollWhereMet),
 };
 
 /**
@@ -237,7 +253,7 @@ export const MID_MOVE_CHECK_HANDLERS: Partial<
 export function walkMovementChecks(
   session: IGameSession,
   move: IMidMove,
-  terrainChecks: readonly IPlannedMovementTerrainEffect[],
+  terrainChecks: readonly IPlannedMovementCheck[],
 ): IMidMoveCheckResult & {
   readonly queued: readonly IPlannedMovementTerrainEffect[];
 } {
@@ -245,7 +261,17 @@ export function walkMovementChecks(
   const queued: IPlannedMovementTerrainEffect[] = [];
   let current = session;
   for (const planned of terrainChecks) {
-    const { effect, step } = planned;
+    const { effect, step, control } = planned;
+    if (control && !jumped) {
+      const slid = resolveVehicleControl(current, {
+        control,
+        move,
+        walked: walkedTo(move, control.step),
+      });
+      current = slid.session;
+      if (slid.ended) return { session: current, ended: slid.ended, queued };
+      continue;
+    }
     const handler =
       effect.kind === 'psr' && !jumped && effect.psr.reasonCode !== undefined
         ? MID_MOVE_CHECK_HANDLERS[effect.psr.reasonCode]

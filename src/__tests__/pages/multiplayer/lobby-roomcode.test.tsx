@@ -59,8 +59,13 @@ jest.mock('next/link', () => ({
 
 const mockReload = jest.fn();
 
+const mockPush = jest.fn(async () => true);
 jest.mock('next/router', () => ({
-  useRouter: () => ({ query: { roomCode: 'ROOM01' }, reload: mockReload }),
+  useRouter: () => ({
+    query: { roomCode: 'ROOM01' },
+    reload: mockReload,
+    push: mockPush,
+  }),
 }));
 
 // The networked game surface needs only the hook's contract — the hook
@@ -267,17 +272,17 @@ function mockFetch(headStatus = 200): void {
 
 /**
  * Drive the page past the vault-unlock gate: type a password, click
- * "Connect to lobby", wait for the token mint to resolve.
+ * "Connect to Lobby", wait for the token mint to resolve.
  */
 async function unlockVault(): Promise<void> {
   await waitFor(() =>
-    expect(screen.getByText('Unlock vault')).toBeInTheDocument(),
+    expect(screen.getByLabelText('Vault Password')).toBeInTheDocument(),
   );
-  fireEvent.change(screen.getByPlaceholderText('Vault password'), {
+  fireEvent.change(screen.getByLabelText('Vault Password'), {
     target: { value: 'hunter2' },
   });
   await act(async () => {
-    fireEvent.click(screen.getByText('Connect to lobby'));
+    fireEvent.click(screen.getByText('Connect to Lobby'));
   });
 }
 
@@ -304,6 +309,92 @@ describe('Multiplayer lobby page — surface swap on status', () => {
     mockCapabilityInputs.length = 0;
     mockSurfaceProps.length = 0;
     mockCapabilities = undefined;
+  });
+
+  it.each([true, false])(
+    'says how seats fill only while one is open (open: %s)',
+    async (open) => {
+      const session = baseSession('lobby');
+      const lobby = lobbyState('lobby');
+      mockSession = {
+        ...session,
+        lobbyState: {
+          ...lobby,
+          seats: lobby.seats.map((seat) =>
+            open && seat.slotId === 'bravo-1'
+              ? { ...seat, occupant: null, ready: false }
+              : seat,
+          ),
+        },
+      };
+      render(<LobbyPage />);
+      await unlockVault();
+
+      await screen.findByTestId('match-setup');
+      expect(
+        screen.queryAllByText(
+          'Friends join with this code and get an open seat. The host can fill seats with AI.',
+        ),
+      ).toHaveLength(open ? 1 : 0);
+    },
+  );
+
+  it('tells a newcomer that the lobby is full', async () => {
+    mockReload.mockClear();
+    mockSession = {
+      ...baseSession('lobby'),
+      status: 'closed',
+      lobbyState: null,
+      closedInfo: {
+        code: 'AUTH_REJECTED',
+        reason: 'not an active member of this match',
+      },
+    };
+    render(<LobbyPage />);
+    await unlockVault();
+
+    const full = await screen.findByTestId('multiplayer-lobby-full');
+    expect(full).toHaveTextContent('Every seat is taken. Ask the host');
+    expect(full).not.toHaveTextContent('no longer');
+    expect(screen.queryByText('Joining lobby...')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Try Again' }));
+    expect(mockReload).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    [
+      'membership revoked',
+      'You no longer have a seat. The host gave it to the computer. Ask the host to open one, then try again. Once the battle starts, you can watch it from the Multiplayer page.',
+    ],
+    // Coming back to a lost seat, the page cannot tell who gave it away.
+    [
+      'not an active member of this match',
+      'You lost your seat. The computer has it now. Ask the host',
+    ],
+  ])('tells a player what happened to the seat: %s', async (reason, text) => {
+    mockSession = baseSession('lobby');
+    const { rerender } = render(<LobbyPage />);
+    await unlockVault();
+    await screen.findByTestId('match-setup');
+
+    const lobby = lobbyState('lobby');
+    mockSession = {
+      ...baseSession('lobby'),
+      status: 'closed',
+      lobbyState: {
+        ...lobby,
+        seats: lobby.seats.map((seat) =>
+          seat.slotId === 'alpha-1'
+            ? { ...seat, kind: 'ai', occupant: null }
+            : seat,
+        ),
+      },
+      closedInfo: { code: 'AUTH_REJECTED', reason },
+    };
+    rerender(<LobbyPage />);
+    expect(screen.getByTestId('multiplayer-lobby-full')).toHaveTextContent(
+      text,
+    );
   });
 
   it("hands the planner the capabilities derived for this seat's side", async () => {
@@ -445,7 +536,7 @@ describe('Multiplayer lobby page — surface swap on status', () => {
 
     expect(
       await screen.findByTestId('multiplayer-unavailable-panel'),
-    ).toHaveTextContent('Multiplayer unavailable');
+    ).toHaveTextContent('Multiplayer Unavailable');
     expect(screen.queryByRole('button', { name: 'Reconnect' })).toBeNull();
     expect(screen.queryByText('Joining lobby...')).not.toBeInTheDocument();
   });
@@ -478,7 +569,7 @@ describe('Multiplayer lobby page — surface swap on status', () => {
     render(<LobbyPage />);
 
     await waitFor(() =>
-      expect(screen.getByText('Unlock vault')).toBeInTheDocument(),
+      expect(screen.getByLabelText('Vault Password')).toBeInTheDocument(),
     );
     expect(
       window.sessionStorage.getItem('mekstation.multiplayer.token.ROOM01'),
@@ -523,7 +614,7 @@ describe('Multiplayer lobby page — surface swap on status', () => {
     ).toContain(validWireToken);
     const reconnect = screen.getByRole('button', { name: 'Reconnect' });
     expect(
-      screen.getByRole('link', { name: /back to multiplayer hub/i }),
+      screen.getByRole('link', { name: /back to multiplayer/i }),
     ).toBeVisible();
     expect(screen.queryByText(/try the invite again/i)).toBeNull();
     expect(mockReload).not.toHaveBeenCalled();
@@ -549,7 +640,7 @@ describe('Multiplayer lobby page — surface swap on status', () => {
 
     await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(1));
     await act(async () => {});
-    expect(screen.getByText('Unlock vault')).toBeInTheDocument();
+    expect(screen.getByLabelText('Vault Password')).toBeInTheDocument();
     expect(
       screen.queryByText('Invite code not found or expired'),
     ).not.toBeInTheDocument();
@@ -722,6 +813,76 @@ describe('Multiplayer lobby page — surface swap on status', () => {
   });
 });
 
+describe('Multiplayer lobby page — going away', () => {
+  beforeEach(() => {
+    mockFetch();
+    mockPush.mockClear();
+    window.sessionStorage.clear();
+  });
+
+  const openLobby = async (
+    change: Partial<IUseMultiplayerSessionResult>,
+  ): Promise<void> => {
+    mockSession = { ...baseSession('lobby'), status: 'ready', ...change };
+    render(<LobbyPage />);
+    await unlockVault();
+  };
+
+  it('ends the lobby on the server and shows a refusal', async () => {
+    await openLobby({});
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Lobby Actions' }),
+    );
+    fireEvent.click(screen.getByRole('menuitem', { name: 'End Lobby' }));
+    const dialog = await screen.findByRole('dialog');
+    await act(async () => {
+      fireEvent.click(
+        within(dialog).getByRole('button', { name: 'End Lobby' }),
+      );
+    });
+    expect(global.fetch).toHaveBeenCalledWith(
+      '/api/multiplayer/matches/match-1',
+      { method: 'DELETE', headers: { Authorization: `Bearer ${wireToken()}` } },
+    );
+    // The fake server answers 404: the reason shows and nobody is moved.
+    expect(dialog).toHaveTextContent('HTTP 404');
+    expect(mockPush).not.toHaveBeenCalled();
+  });
+
+  it('gives up the seat when a guest leaves', async () => {
+    const lobby = lobbyState('lobby');
+    await openLobby({ lobbyState: { ...lobby, hostPlayerId: 'someone-else' } });
+    fireEvent.click(await screen.findByRole('button', { name: 'Leave Lobby' }));
+    const own = lobby.seats.find(
+      (seat) => seat.occupant?.playerId === PLAYER_ID,
+    );
+    expect(mockSession.sendIntent).toHaveBeenCalledWith({
+      kind: 'LeaveSeat',
+      slotId: own?.slotId,
+    });
+    expect(mockPush).toHaveBeenCalledWith('/multiplayer');
+  });
+
+  it('says so when the host ended the lobby', async () => {
+    await openLobby({
+      status: 'closed',
+      closedInfo: { reason: 'Match closed' },
+    });
+    expect(
+      await screen.findByTestId('multiplayer-lobby-closed'),
+    ).toHaveTextContent('The host ended this lobby');
+  });
+
+  it('switches every control off while the connection is down', async () => {
+    await openLobby({ status: 'connecting' });
+    expect(await screen.findByText(/Connecting again/)).toBeVisible();
+    expect(screen.getByRole('button', { name: /Ready$/ })).toBeDisabled();
+    expect(
+      screen.getByRole('button', { name: 'Lobby Actions' }),
+    ).toBeDisabled();
+  });
+});
+
 describe('Multiplayer lobby page — playing-area width', () => {
   beforeEach(() => {
     mockFetch();
@@ -764,7 +925,7 @@ describe('Multiplayer lobby page — in-match header', () => {
     expect(screen.queryByTestId('lobby-match-header')).toBeNull();
     expect(screen.getByText(hostedWarning)).toBeVisible();
     expect(
-      screen.getByRole('link', { name: 'Back to multiplayer hub' }),
+      screen.getByRole('link', { name: 'Back to Multiplayer' }),
     ).toHaveAttribute('href', '/multiplayer');
   });
 
@@ -779,7 +940,7 @@ describe('Multiplayer lobby page — in-match header', () => {
     expect(screen.getAllByTestId('lobby-match-header')).toHaveLength(1);
     expect(screen.getByTestId('lobby-match-header')).not.toBeVisible();
     expect(
-      screen.queryByRole('link', { name: 'Back to multiplayer hub' }),
+      screen.queryByRole('link', { name: 'Back to Multiplayer' }),
     ).toBeNull();
     for (const node of screen.queryAllByText(hostedWarning)) {
       expect(node).not.toBeVisible();
@@ -791,7 +952,7 @@ describe('Multiplayer lobby page — in-match header', () => {
     expect(header).toBeVisible();
 
     const link = within(side).getByRole('link', {
-      name: 'Back to multiplayer hub',
+      name: 'Back to Multiplayer',
     });
     expect(link).toHaveAttribute('href', '/multiplayer');
     expect(header).toContainElement(link);
@@ -833,7 +994,7 @@ describe('Multiplayer lobby page — in-match header', () => {
     fireEvent.click(menu);
     expect(side).toBeVisible();
     expect(
-      within(side).getByRole('link', { name: 'Back to multiplayer hub' }),
+      within(side).getByRole('link', { name: 'Back to Multiplayer' }),
     ).toBeVisible();
     expect(within(side).getByTestId('concede-button')).toBeVisible();
   });
@@ -861,7 +1022,7 @@ describe('Multiplayer lobby page — in-match header', () => {
         ),
       ).toBeVisible();
       expect(
-        within(header).getByRole('link', { name: 'Back to multiplayer hub' }),
+        within(header).getByRole('link', { name: 'Back to Multiplayer' }),
       ).toHaveAttribute('href', '/multiplayer');
       expect(within(header).getByLabelText('Room code ROOM01')).toBeVisible();
     },
@@ -935,7 +1096,7 @@ describe('Multiplayer lobby page — immersive match viewport', () => {
     expect(side).toContainElement(screen.getByTestId('lobby-match-header'));
     expect(
       within(side).getByRole('link', {
-        name: 'Back to multiplayer hub',
+        name: 'Back to Multiplayer',
         hidden: true,
       }),
     ).toHaveAttribute('href', '/multiplayer');

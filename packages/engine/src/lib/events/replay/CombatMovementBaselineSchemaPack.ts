@@ -48,9 +48,11 @@ export type CombatMovementEventType =
   | GameEventType.FacingChanged
   | GameEventType.StealthArmorSwitched
   | GameEventType.UnitOrderGiven
+  | GameEventType.C3NetworkChosen
   | GameEventType.EquipmentSwitched
   | GameEventType.BlueShieldChecked
-  | GameEventType.RadicalHeatSinksChecked;
+  | GameEventType.RadicalHeatSinksChecked
+  | GameEventType.CoolingFlawChecked;
 
 const finiteNumber = z.number().finite();
 const finiteInt = z.number().int().finite();
@@ -226,6 +228,8 @@ const COMBAT_MOVEMENT_PAYLOAD_SCHEMAS = {
       mode: movementAnimationModeSchema.optional(),
       path: z.array(hexCoordinateSchema).optional(),
       backward: z.literal(true).optional(),
+      backwardHexes: z.array(finiteNumber).optional(),
+      shakeOffSwarm: z.literal(true).optional(),
       mpUsed: finiteNumber,
       heatGenerated: finiteNumber,
       standUpAttempt: z.boolean().optional(),
@@ -327,6 +331,9 @@ const COMBAT_MOVEMENT_PAYLOAD_SCHEMAS = {
   [GameEventType.UnitOrderGiven]: z
     .object({ unitId: z.string(), order: z.enum(UNIT_ORDERS) })
     .strict(),
+  [GameEventType.C3NetworkChosen]: z
+    .object({ unitId: z.string(), peerId: z.string().nullable() })
+    .strict(),
   [GameEventType.EquipmentSwitched]: z
     .object({
       unitId: z.string(),
@@ -350,6 +357,14 @@ const COMBAT_MOVEMENT_PAYLOAD_SCHEMAS = {
       targetNumber: finiteInt,
       roll: finiteInt,
       failed: z.boolean(),
+    })
+    .strict(),
+  [GameEventType.CoolingFlawChecked]: z
+    .object({
+      unitId: z.string(),
+      reason: z.enum(['damage', 'fall', 'struck']),
+      roll: finiteInt,
+      active: z.boolean(),
     })
     .strict(),
   [GameEventType.FacingChanged]: z

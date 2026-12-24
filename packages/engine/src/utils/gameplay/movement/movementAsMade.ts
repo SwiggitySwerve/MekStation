@@ -6,6 +6,7 @@
 import {
   GameEventType,
   type IGameEvent,
+  type IHexCoordinate,
   type IMovementDeclaredPayload,
   type IMovementInterruptedPayload,
   type IMovementStep,
@@ -13,12 +14,16 @@ import {
 
 import { coordToKey } from '../hexMath';
 
-/** The interruption that cut `declared` short, when the log holds one. */
+/**
+ * The interruption that cut `declared` short, when the log holds one. A 'Mech
+ * that slides after its fall has two; the last holds the whole route.
+ */
 export function interruptionOf(
   events: readonly IGameEvent[],
   declared: IGameEvent,
 ): IMovementInterruptedPayload | undefined {
   const { unitId } = declared.payload as IMovementDeclaredPayload;
+  let ended: IMovementInterruptedPayload | undefined;
   for (const event of events) {
     if (event.turn !== declared.turn || event.sequence <= declared.sequence)
       continue;
@@ -30,11 +35,10 @@ export function interruptionOf(
     const payload = event.payload as IMovementInterruptedPayload;
     if (payload.unitId !== unitId) continue;
     // A later declaration of the same unit ends the search.
-    return event.type === GameEventType.MovementInterrupted
-      ? payload
-      : undefined;
+    if (event.type === GameEventType.MovementDeclared) return ended;
+    ended = payload;
   }
-  return undefined;
+  return ended;
 }
 
 /** The declaration this interruption cut short. */
@@ -52,16 +56,20 @@ export function declarationOf(
   );
 }
 
-/** The steps up to and including the last of `hexes` entered hexes. */
-export function stepsUpTo(
+/** The steps taken along `path`; undefined when it leaves the declared route. */
+function stepsAlong(
   steps: readonly IMovementStep[],
-  hexes: number,
-): readonly IMovementStep[] {
+  path: readonly IHexCoordinate[],
+): readonly IMovementStep[] | undefined {
   let entered = 0;
-  return steps.filter((step) => {
-    if (step.kind === 'forward' || step.kind === 'lateral') entered += 1;
-    return entered <= hexes;
-  });
+  for (const [index, step] of steps.entries()) {
+    if (step.kind !== 'forward' && step.kind !== 'lateral') continue;
+    const hex = path[entered + 1];
+    if (!hex) return steps.slice(0, index);
+    if (coordToKey(hex) !== coordToKey(step.to)) return undefined;
+    entered += 1;
+  }
+  return entered === path.length - 1 ? steps : undefined;
 }
 
 /**
@@ -86,7 +94,7 @@ export function movementAsMade(
     path: onRoute ? ended.path : [...ended.path, ended.at],
     steps:
       onRoute && payload.steps
-        ? stepsUpTo(payload.steps, ended.hexesMoved)
+        ? stepsAlong(payload.steps, ended.path)
         : undefined,
   };
 }

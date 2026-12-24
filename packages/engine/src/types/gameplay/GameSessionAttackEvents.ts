@@ -112,6 +112,8 @@ export interface IAttacksRevealedPayload {
  * Carries the real weapon stats so resolveAttack can use actual damage/heat values.
  */
 export interface IWeaponAttackData {
+  /** Where the shot was called; it picks the side or the table it strikes. */
+  readonly calledShotDirection?: import('./CombatLocationTypes').CalledShot;
   readonly guidance?: import('./CombatAttackTypes').IWeaponAttack['guidance'];
   readonly mode?: import('./IndirectFireInterfaces').WeaponFireMode;
   /** The location the shot was aimed at. */
@@ -138,6 +140,11 @@ export interface IWeaponAttackData {
     readonly modifiers: readonly IToHitModifier[];
   }[];
 }
+
+export type {
+  IHexAttackDeclaredPayload,
+  IHexAttackResolvedPayload,
+} from './GameSessionHexAttackEvents';
 
 /** Damage of one group of projectiles; no location when cover stopped it. */
 export interface IHitGroup {
@@ -348,6 +355,7 @@ export interface IHeatPayload {
     | 'weapons'
     | 'engine_hit'
     | 'stealth_armor'
+    | 'flawed_cooling'
     | 'environment'
     | 'dissipation'
     | 'external';

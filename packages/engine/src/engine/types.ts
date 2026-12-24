@@ -98,6 +98,7 @@ export interface IAdaptedUnit extends IUnitGameState {
   readonly unitHeightProfile?: IMovementCapability['unitHeightProfile'];
   readonly waterCapability?: IMovementCapability['waterCapability'];
   readonly standUpCapability?: IMovementCapability['standUpCapability'];
+  readonly infantryTraits?: IMovementCapability['infantryTraits'];
 }
 
 // =============================================================================
