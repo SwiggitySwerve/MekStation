@@ -122,8 +122,31 @@ export function overviewOf(
   size: ISize,
 ): IStarmapView {
   if (systems.length === 0) return centreOn({ x: 0, y: 0 }, 1, size);
-  const x = trimmedExtent(systems.map(({ position }) => position.x));
-  const y = trimmedExtent(systems.map(({ position }) => position.y));
+  return fitTo(
+    systems.map(({ position }) => position),
+    FIT_TRIM,
+    size,
+  );
+}
+
+/** The view that shows all of `route`, no closer than LOCAL_ZOOM. */
+export function routeView(route: readonly IPoint[], size: ISize): IStarmapView {
+  return fitTo(route, 0, size);
+}
+
+function fitTo(
+  points: readonly IPoint[],
+  trim: number,
+  size: ISize,
+): IStarmapView {
+  const x = trimmedExtent(
+    points.map((point) => point.x),
+    trim,
+  );
+  const y = trimmedExtent(
+    points.map((point) => point.y),
+    trim,
+  );
   const zoom = clampZoom(
     Math.min(
       Math.max(size.width - FIT_PADDING * 2, 1) / Math.max(x.max - x.min, 1),
@@ -138,13 +161,17 @@ export function overviewOf(
   );
 }
 
-function trimmedExtent(values: readonly number[]): {
+/** The range of `values` without the share `trim` at each end. */
+function trimmedExtent(
+  values: readonly number[],
+  trim: number,
+): {
   readonly min: number;
   readonly max: number;
 } {
   const sorted = [...values].sort((a, b) => a - b);
-  const lo = Math.floor(sorted.length * FIT_TRIM);
-  const hi = Math.ceil(sorted.length * (1 - FIT_TRIM)) - 1;
+  const lo = Math.floor(sorted.length * trim);
+  const hi = Math.ceil(sorted.length * (1 - trim)) - 1;
   return { min: sorted[lo], max: sorted[Math.max(hi, lo)] };
 }
 

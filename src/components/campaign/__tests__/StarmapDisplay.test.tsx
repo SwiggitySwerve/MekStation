@@ -275,6 +275,34 @@ describe('StarmapDisplay', () => {
     expect(names).toContain('FAR');
   });
 
+  it('shows the whole way to a destination that was off the screen', () => {
+    const map = (selected: string, route?: { x: number; y: number }[]) => (
+      <StarmapDisplay
+        systems={SYSTEMS}
+        currentSystem="home"
+        selectedSystem={selected}
+        route={route}
+      />
+    );
+    const { rerender } = render(map('home'));
+    flushFrames();
+    rerender(
+      map('far', [
+        { x: 0, y: 0 },
+        { x: 0, y: 900 },
+        { x: 900, y: 900 },
+      ]),
+    );
+    flushFrames();
+    for (const end of [SYSTEMS[0], SYSTEMS[2]]) {
+      const { clientX, clientY } = onScreen(end);
+      expect(clientX).toBeGreaterThan(0);
+      expect(clientX).toBeLessThan(SIZE.width);
+      expect(clientY).toBeGreaterThan(0);
+      expect(clientY).toBeLessThan(SIZE.height);
+    }
+  });
+
   it('leaves out a name that would cover a more important one', () => {
     openMap({
       systems: [

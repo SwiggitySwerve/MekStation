@@ -27,6 +27,7 @@ import {
   LOCAL_ZOOM,
   overviewOf,
   panBy,
+  routeView,
   systemAt,
   ZOOM_STEP,
   zoomAt,
@@ -173,7 +174,7 @@ export function StarmapDisplay({
     show(homeView(size));
   }, [homeView, show, size]);
 
-  // A destination chosen from the list may be off the screen.
+  // A destination chosen by name may be off the screen: show the way there.
   useEffect(() => {
     const view = viewRef.current;
     const target = scene.systems.find(({ id }) => id === selectedSystem);
@@ -182,7 +183,11 @@ export function StarmapDisplay({
     const y = target.position.y * view.zoom + view.y;
     if (x >= 0 && x <= size.width && y >= 0 && y <= size.height) return;
     isMovedByPlayer.current = true;
-    show(centreOn(target.position, view.zoom, size));
+    show(
+      scene.route?.length
+        ? routeView(scene.route, size)
+        : centreOn(target.position, view.zoom, size),
+    );
     // Only a new choice moves the map, never a pan away from the old one.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedSystem]);
