@@ -81,7 +81,8 @@ function isActiveWeaponPhaseUnit(unit: RevealEligibleUnit): boolean {
 function countAttackDeclarationsForTurn(session: IGameSession): number {
   return session.events.filter(
     (event) =>
-      event.type === GameEventType.AttackDeclared &&
+      (event.type === GameEventType.AttackDeclared ||
+        event.type === GameEventType.HexAttackDeclared) &&
       event.turn === session.currentState.turn,
   ).length;
 }

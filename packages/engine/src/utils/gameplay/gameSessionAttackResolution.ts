@@ -60,6 +60,7 @@ import {
 } from './gameSessionAttackResolutionValidation';
 import { appendEvent, canAdvancePhase } from './gameSessionCore';
 import { heavyGaussRecoilPsr } from './heavyGaussRecoil';
+import { resolveHexAttacks } from './hexAttackResolution';
 import { roll2d6 as rollDice } from './hitLocation';
 import { mmlAmmunition } from './mmlRounds';
 import { nativeDamageTargetBlockedReason } from './nativeDamageTarget';
@@ -574,6 +575,8 @@ export function resolveAllAttacks(
       );
     }
   }
+  // Before the reserved impacts, so ammunition is drawn from the same board.
+  currentSession = resolveHexAttacks(currentSession, diceRoller, grid);
   return volley
     ? volley.reduce((board, commit) => commit(board), currentSession)
     : currentSession;

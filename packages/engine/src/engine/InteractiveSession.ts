@@ -25,6 +25,7 @@ import type {
   WeaponFireMode,
 } from '@/types/gameplay/IndirectFireInterfaces';
 import type { D6Roller } from '@/utils/gameplay/diceTypes';
+import type { IHexAttackOrder } from '@/utils/gameplay/hexAttack';
 import type {
   PhysicalAttackLimb,
   PhysicalAttackType,
@@ -103,6 +104,7 @@ import {
   type ApplyMovementArgs,
   type IInteractiveSessionPhysicalAttackOptions,
 } from './InteractiveSession.commands';
+import { applyInteractiveSessionHexAttackCommand } from './InteractiveSession.hexAttack';
 import {
   getInteractiveSessionHost,
   requireHostMatchLog,
@@ -870,6 +872,12 @@ export class InteractiveSession
       attackerId,
       groups,
     );
+  };
+
+  /** Declare the unit's fire at a hex (hexAttack.ts); refusals throw. */
+  applyHexAttack = (order: IHexAttackOrder): void => {
+    this.assertActiveForAction();
+    applyInteractiveSessionHexAttackCommand(this.runtimeContext, order);
   };
 
   applyPhysicalAttack = (

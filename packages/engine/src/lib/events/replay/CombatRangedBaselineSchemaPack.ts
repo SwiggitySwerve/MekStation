@@ -49,7 +49,9 @@ export type CombatRangedEventType =
   | GameEventType.AmmoConsumed
   | GameEventType.AMSInterception
   | GameEventType.DesignatorMarkerApplied
-  | GameEventType.WeaponJamChanged;
+  | GameEventType.WeaponJamChanged
+  | GameEventType.HexAttackDeclared
+  | GameEventType.HexAttackResolved;
 
 const finiteNumber = z.number().finite();
 
@@ -274,6 +276,30 @@ const COMBAT_RANGED_PAYLOAD_SCHEMAS = {
     attackResolvedPublicSchema,
     attackResolvedRedactedSchema,
   ]),
+  [GameEventType.HexAttackDeclared]: z
+    .object({
+      attackerId: z.string(),
+      hex: hexCoordinateSchema,
+      targetKind: z.enum(['woods', 'building']),
+      range: finiteNumber,
+      weaponAttacks: z.array(weaponAttackDataSchema),
+    })
+    .strict(),
+  [GameEventType.HexAttackResolved]: z
+    .object({
+      attackerId: z.string(),
+      hex: hexCoordinateSchema,
+      targetKind: z.enum(['woods', 'building']),
+      weaponId: z.string(),
+      weaponName: z.string(),
+      roll: finiteNumber,
+      toHitNumber: finiteNumber,
+      hit: z.boolean(),
+      damage: finiteNumber,
+      heat: finiteNumber,
+      shotsFired: finiteNumber,
+    })
+    .strict(),
   [GameEventType.SpottingDeclared]: z
     .object({
       unitId: z.string(),

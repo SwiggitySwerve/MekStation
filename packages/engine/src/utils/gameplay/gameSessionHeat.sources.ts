@@ -3,6 +3,7 @@ import {
   GameEventType,
   GamePhase,
   type IAMSInterceptionPayload,
+  type IHexAttackResolvedPayload,
   type IAttackDeclaredPayload,
   type IEnvironmentalConditions,
   type IGameEvent,
@@ -174,6 +175,22 @@ function firingHeatForUnit(
         context.unit,
       );
     }
+  }
+
+  // A shot at a hex carries its heat, 0 when the weapon held its fire.
+  for (const event of turnEvents) {
+    if (
+      event.turn !== context.turn ||
+      event.type !== GameEventType.HexAttackResolved
+    )
+      continue;
+    const shot = event.payload as IHexAttackResolvedPayload;
+    if (shot.attackerId === context.unitId && shot.heat > 0)
+      heatFromWeapons += weaponAttackHeat(
+        { ...shot, damage: shot.damage },
+        context.unitState,
+        context.unit,
+      );
   }
 
   // Anti-missile fire has no declaration; its event carries the heat.

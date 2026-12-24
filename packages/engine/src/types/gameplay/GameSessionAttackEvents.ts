@@ -139,6 +139,11 @@ export interface IWeaponAttackData {
   }[];
 }
 
+export type {
+  IHexAttackDeclaredPayload,
+  IHexAttackResolvedPayload,
+} from './GameSessionHexAttackEvents';
+
 /** Damage of one group of projectiles; no location when cover stopped it. */
 export interface IHitGroup {
   readonly location?: string;

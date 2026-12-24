@@ -2,6 +2,7 @@ import {
   GameEventType,
   type IAMSInterceptionPayload,
   type IAmmoConsumedPayload,
+  type IHexAttackResolvedPayload,
   type IAttackDeclaredPayload,
   type IAttackResolvedPayload,
   type IAttacksRevealedPayload,
@@ -172,7 +173,11 @@ function applyAttackResolvedEdgeSpend(
 /** The attacker's fired weapons, one entry per shot the event reports. */
 function applyShotsFired(
   state: IGameState,
-  { attackerId, weaponId, shotsFired }: IAttackResolvedPayload,
+  {
+    attackerId,
+    weaponId,
+    shotsFired,
+  }: Pick<IAttackResolvedPayload, 'attackerId' | 'weaponId' | 'shotsFired'>,
 ): IGameState {
   const attacker = state.units[attackerId];
   if (shotsFired === undefined || !attacker) return state;
@@ -190,6 +195,18 @@ function applyShotsFired(
       },
     },
   };
+}
+
+/** A shot at a hex marks its weapon fired and spends a charged capacitor. */
+function applyHexAttackResolved(
+  state: IGameState,
+  { attackerId, weaponId, shotsFired }: IHexAttackResolvedPayload,
+): IGameState {
+  return spendPpcCharge(
+    applyShotsFired(state, { attackerId, weaponId, shotsFired }),
+    attackerId,
+    weaponId,
+  );
 }
 
 function applyAttackResolved(
@@ -292,6 +309,11 @@ const EVENT_HANDLERS: Partial<Record<GameEventType, EventHandler>> = {
   ),
   [GameEventType.VTOLCrashCheck]:
     withPayload<IVTOLCrashCheckPayload>(applyVTOLCrashCheck),
+  // The declaration changes nothing: the lock that follows it does.
+  [GameEventType.HexAttackDeclared]: (state) => state,
+  [GameEventType.HexAttackResolved]: withPayload<IHexAttackResolvedPayload>(
+    applyHexAttackResolved,
+  ),
   [GameEventType.HeatGenerated]: withPayload<IHeatPayload>(applyHeatChange),
   [GameEventType.HeatDissipated]: withPayload<IHeatPayload>(applyHeatChange),
   [GameEventType.PilotHit]: withPayload<IPilotHitPayload>(applyPilotHit),
