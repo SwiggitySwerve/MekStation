@@ -36,7 +36,6 @@ import { Money } from '@/types/campaign/Money';
 import {
   type IContractCrew,
   monthlyContractBase,
-  NO_CREW,
 } from './contracts/contractBase';
 import {
   calculateContractLength,
@@ -226,7 +225,7 @@ export function generateAtBContracts(
   factionStandingMod: number = 0,
   random: RandomFn = defaultRandom,
   idForOffer: (index: number) => string = generateContractId,
-  crew: IContractCrew = NO_CREW,
+  crew?: IContractCrew,
 ): IContract[] {
   const contracts: IContract[] = [];
   // Undefined keeps the monthly rate of the kind of work.
@@ -263,6 +262,7 @@ export function generateAtBContracts(
         factionStandingMod +
         getContractNegotiationModifier(campaign, employer),
       random,
+      campaign.options.useNonNegotiableTerms,
     );
     const terms = contractFieldsFromTerms(
       withContractPayOptions(campaign.options, rolled),

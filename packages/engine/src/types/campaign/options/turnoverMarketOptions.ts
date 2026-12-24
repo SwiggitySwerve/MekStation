@@ -110,9 +110,18 @@ export const TURNOVER_MARKET_OPTIONS: Record<string, ICampaignOptionMeta> = {
     group: OptionGroupId.FactionStanding,
     label: 'Standing Closes Systems',
     description:
-      'Journeys go around the systems of a faction that outlawed the company. A contract can still be reached.',
+      'Journeys go around the systems of a faction that outlawed the company or is at war with its own. A contract can still be reached.',
     type: 'boolean',
     defaultValue: defaults.standingClosesSystems,
+  },
+  standingCommandCircuit: {
+    key: 'standingCommandCircuit',
+    group: OptionGroupId.FactionStanding,
+    label: 'Standing Command Circuits',
+    description:
+      'An employer that thinks highly of the company lends a command circuit until the contract starts, so JumpShips recharge much faster.',
+    type: 'boolean',
+    defaultValue: defaults.standingCommandCircuit,
   },
   autoAwardConfig: {
     key: 'autoAwardConfig',

@@ -43,6 +43,7 @@ import type {
 } from '../dayPipeline';
 import type { ICampaignWithBattleState } from './postBattleProcessor';
 
+import { contractUnderOptions } from '../contracts/contractTerms';
 import { DayPhase } from '../dayPipeline';
 import {
   computeSalvage,
@@ -158,7 +159,7 @@ function processOutcome(
           events: [],
         };
       }
-      contract = mission;
+      contract = contractUnderOptions(campaign.options, mission);
     }
   }
 

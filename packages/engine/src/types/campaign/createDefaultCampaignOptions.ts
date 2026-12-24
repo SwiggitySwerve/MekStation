@@ -100,6 +100,7 @@ export function createDefaultCampaignOptions(): ICampaignOptions {
     contractBattleLossMultiplier: 1,
     contractTransportMultiplier: 1,
     contractSalvageMultiplier: 1,
+    useNonNegotiableTerms: true,
     // MekHQ e7adc2c6f CampaignOption.java, lines in options/supplyOptions.ts
     // and options/payOptions.ts.
     // MekHQ starts at 'Tech' with a hired staff; a company here starts without one.
@@ -204,6 +205,8 @@ export function createDefaultCampaignOptions(): ICampaignOptions {
     regardChangeMultiplier: 1.0,
     // MekHQ CampaignOption.java:1199-1200 useFactionStandingOutlawed.
     standingClosesSystems: true,
+    // MekHQ CampaignOption.java:1171-1172 useFactionStandingCommandCircuit.
+    standingCommandCircuit: true,
 
     useAcquisitionSystem: false,
     planetAffectsParts: false,

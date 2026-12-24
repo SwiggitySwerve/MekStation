@@ -175,6 +175,11 @@ export const CAMPAIGN_OPTION_SECTIONS: readonly IOptionSection[] = [
       { key: 'battleLossPaysSaleValue', about: ['units'] },
       { key: 'contractTransportMultiplier', ...on.contractsOffered },
       { key: 'contractSalvageMultiplier', ...on.contractsOffered },
+      {
+        key: 'useNonNegotiableTerms',
+        whenAbsent: true,
+        ...on.contractsOffered,
+      },
       { key: 'useAtBScenarios' },
       { key: 'difficultyMultiplier', ...on.weeklyBattles },
       { key: 'useContractEvents', ...on.weeklyBattles },
@@ -190,6 +195,7 @@ export const CAMPAIGN_OPTION_SECTIONS: readonly IOptionSection[] = [
       },
       { key: 'standingChangesContractPay', ...on.standing },
       { key: 'standingClosesSystems', ...on.standing },
+      { key: 'standingCommandCircuit', ...on.standing },
     ],
   },
   {

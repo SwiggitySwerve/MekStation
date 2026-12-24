@@ -4,6 +4,7 @@
  */
 import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
 import type { ICampaignOptions } from '@/types/campaign/CampaignOptions';
+import type { IPilot } from '@/types/pilot/PilotInterfaces';
 
 import { serializeRosterEntry } from '@/lib/campaign/persistence/rosterEntry';
 import { serializeCampaign } from '@/lib/campaign/persistence/serializeCampaign';
@@ -215,17 +216,26 @@ describe('the monthly base', () => {
     );
   });
 
-  it('is nothing for the old rule, an empty company or unknown prices', () => {
+  it('is none under the old rule or without knowing the people', () => {
     expect(equipment({ contractPayBasis: undefined })).toBeUndefined();
     expect(equipment({ contractPayBasis: 'work' })).toBeUndefined();
     expect(
       monthlyContractBase(campaign({ contractPayBasis: 'payroll' })),
     ).toBeUndefined();
+  });
+
+  it('is 0 for a force worth nothing', () => {
+    expect(
+      monthlyContractBase(campaign({ contractPayBasis: 'payroll' }), {
+        entries: [],
+        pilots: new Map(),
+      }),
+    ).toBe(0);
     expect(
       monthlyContractBase(
         campaign({ contractPayBasis: 'equipment' }, [['x', 'mech']]),
       ),
-    ).toBeUndefined();
+    ).toBe(0);
   });
 });
 
@@ -269,7 +279,7 @@ describe('market offers', () => {
     expect(made.terms!.fullPay).toBe(4_500 * (days(made) / 30));
   });
 
-  it('keeps an older save and an empty company on the pay by kind of work', () => {
+  it('keeps the pay of an older save and pays a worthless force 0', () => {
     const old = campaign({});
     const options = { ...old.options } as Record<string, unknown>;
     for (const key of Object.keys(options))
@@ -290,7 +300,7 @@ describe('market offers', () => {
     expect(
       offer(campaign({ contractPayBasis: 'equipment' }, [['x', 'mech']])).terms!
         .fullPay,
-    ).toBe(before.terms!.fullPay);
+    ).toBe(0);
   });
 });
 
@@ -336,21 +346,36 @@ describe('offers made away from the market page', () => {
         (30 * 86_400_000),
     ]);
 
+  const desk = (from: ICampaign) => ({
+    ...serializeCampaign(from),
+    rosterProjection: {
+      campaignId: from.id,
+      units: [],
+      pilots: CREW.entries.map((entry) =>
+        serializeRosterEntry({ ...entry, hireDate: new Date(0) }),
+      ),
+      missions: [],
+      activeMissionId: null,
+      missionCount: 0,
+    },
+  });
+
   it('pays the saved roster on the server', () => {
-    const offers = soloContracts({
-      ...serializeCampaign(paid),
-      rosterProjection: {
-        campaignId: paid.id,
-        units: [],
-        pilots: CREW.entries.map((entry) =>
-          serializeRosterEntry({ ...entry, hireDate: new Date(0) }),
-        ),
-        missions: [],
-        activeMissionId: null,
-        missionCount: 0,
-      },
-    });
+    const offers = soloContracts(desk(paid), new Map());
     for (const [pay, months] of wholePay(offers)) expect(pay).toBe(months);
+  });
+
+  it('pays a Solo offer by what the vault says of a pilot', () => {
+    const byRole = desk({
+      ...paid,
+      options: { ...paid.options, useRoleBasedSalaries: true },
+    });
+    const ace = { id: 'pilot', skills: { gunnery: 1, piloting: 2 } };
+    const pay = (vault: IContractCrew['pilots']) =>
+      soloContracts(byRole, vault)[0].terms!.fullPay;
+    expect(pay(new Map([['pilot', ace as IPilot]]))).toBeGreaterThan(
+      pay(new Map()),
+    );
   });
 
   it('pays the live roster on the monthly refresh', () => {

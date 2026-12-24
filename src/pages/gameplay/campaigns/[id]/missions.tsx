@@ -21,6 +21,7 @@ import {
 import { AppIcon } from '@/components/ui/AppIcon';
 import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import { openBattles } from '@/lib/campaign/contracts/contractBattles';
+import { contractUnderOptions } from '@/lib/campaign/contracts/contractTerms';
 import {
   getLoadedCampaign,
   renderPendingCampaignPage,
@@ -226,8 +227,13 @@ export default function MissionsPage(): React.ReactElement {
 
   const campaign = getLoadedCampaign(shell);
 
-  // Convert Map to array and filter
-  const allMissions = Array.from(campaign.missions.values());
+  // Convert Map to array and filter,
+  // with each contract's shares under the options of today.
+  const allMissions = Array.from(campaign.missions.values(), (mission) =>
+    isContract(mission)
+      ? contractUnderOptions(campaign.options, mission)
+      : mission,
+  );
   const filteredMissions =
     filter === 'all'
       ? allMissions

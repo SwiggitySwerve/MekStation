@@ -10,10 +10,7 @@ import type {
 
 import { SoloOperationConflict } from '@/lib/campaign/authority/soloOperationConflict';
 import { betweenSoloMissions } from '@/lib/campaign/authority/soloRoster';
-import {
-  soloContracts,
-  describeSoloOffer,
-} from '@/lib/campaign/battle/soloOffers';
+import { describeSoloOffer } from '@/lib/campaign/battle/soloOffers';
 import { selectSoloUnitReadiness } from '@/lib/campaign/battle/soloUnitReadiness';
 import { soloPersonnelMarket } from '@/lib/campaign/markets/soloPersonnelMarket';
 import { deserializeCampaignBody } from '@/lib/campaign/persistence/serializeCampaign';
@@ -34,7 +31,7 @@ import { soloCrewRoster, soloCrewTrade } from '../authority/soloCrewTrade';
 import { soloRecoveryQuotes } from '../authority/soloRecovery';
 import { assertSoloWorkspace } from '../authority/soloWorkspace';
 import { readSoloEncounterSnapshot } from './soloEncounter';
-import { matchReviewedLaunch } from './soloOperationReview';
+import { matchReviewedLaunch, vaultSoloContracts } from './soloOperationReview';
 export {
   prepareSoloOperation,
   launchSoloOperation,
@@ -167,7 +164,9 @@ export function soloOperationDesk(
         receipts,
         operation,
         offers:
-          operation || !rules ? [] : soloContracts(body).map(describeSoloOffer),
+          operation || !rules
+            ? []
+            : vaultSoloContracts(body).map(describeSoloOffer),
       };
     })
     .deferred();
