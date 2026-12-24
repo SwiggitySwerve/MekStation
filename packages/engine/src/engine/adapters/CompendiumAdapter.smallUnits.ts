@@ -390,6 +390,9 @@ const battleArmorSource = z.object({
 
 type BattleArmorInit = NonNullable<IGameUnit['battleArmorInit']>;
 
+/** Armor code of standard stealth, which has no `BAArmorType` of its own. */
+const STANDARD_STEALTH_CODE = 32;
+
 const STEALTH_KINDS: Partial<
   Record<BAArmorType, NonNullable<BattleArmorInit['stealthKind']>>
 > = {
@@ -398,6 +401,21 @@ const STEALTH_KINDS: Partial<
   [BAArmorType.STEALTH_IMPROVED]: 'stealth_improved',
   [BAArmorType.STEALTH_PROTOTYPE]: 'stealth_prototype',
 };
+
+/**
+ * The concealing armor of a squad. A myomer booster cancels it (MegaMek
+ * 48fcb2f64, BattleArmor.java:1117,1124).
+ */
+function stealthKind(
+  armor: string,
+  hasMyomerBooster: boolean,
+): NonNullable<BattleArmorInit['stealthKind']> {
+  if (hasMyomerBooster) return 'none';
+  const { armorType, baArmorType } = mapBattleArmorContractArmor(armor);
+  return armorType === STANDARD_STEALTH_CODE
+    ? 'stealth_standard'
+    : (STEALTH_KINDS[baArmorType] ?? 'none');
+}
 
 /** Missiles per launcher and damage per missile, read from a weapon's name. */
 function missileFacts(name: string) {
@@ -490,10 +508,13 @@ export function adaptBattleArmorConstruction(
   const battleArmorInit: BattleArmorInit = {
     squadSize: source.squadSize,
     armorPointsPerTrooper: source.armorPerTrooper,
-    stealthKind:
-      STEALTH_KINDS[
-        mapBattleArmorContractArmor(source.armor.type).baArmorType
-      ] ?? 'none',
+    stealthKind: stealthKind(
+      source.armor.type,
+      items.some((item) => /myomer-?booster/i.test(item.id)),
+    ),
+    ...(items.some((item) => item.id === 'camo-system') && {
+      hasCamoSystem: true,
+    }),
     hasMagneticClamp: items.some((item) => isMagneticClamp(item.id)),
     hasVibroClaws: vibroClawCount > 0,
     vibroClawCount,

@@ -593,10 +593,12 @@ const battleArmorInitSchema = z
         'none',
         'mimetic',
         'stealth_basic',
+        'stealth_standard',
         'stealth_improved',
         'stealth_prototype',
       ])
       .optional(),
+    hasCamoSystem: z.boolean().optional(),
     hasMagneticClamp: z.boolean().optional(),
     hasVibroClaws: z.boolean().optional(),
     vibroClawCount: finiteNumber.optional(),

@@ -532,6 +532,7 @@ export interface IGameUnit {
     readonly squadSize: number;
     readonly armorPointsPerTrooper: number;
     readonly stealthKind?: import('./BattleArmorCombatInterfaces').BattleArmorStealthKind;
+    readonly hasCamoSystem?: boolean;
     readonly hasMagneticClamp?: boolean;
     readonly hasVibroClaws?: boolean;
     readonly vibroClawCount?: number;

@@ -5,6 +5,7 @@ import {
   GameEventType,
   GameSide,
   GameStatus,
+  type IAttackDeclaredPayload,
   type IGameEvent,
 } from '@/types/gameplay';
 import { weaponImpactForStatus } from '@/utils/gameplay/combatProjection.weaponOptions';
@@ -193,4 +194,35 @@ describe('played to a result', () => {
       ),
     ).toEqual(session.currentState);
   });
+});
+
+it.each<[string, number, Record<string, number>]>([
+  // A medium laser is at short range 3, medium 5 and long 8.
+  ['Achileus Light Battle Armor (WoB)(Sqd4)', 3, { 'Stealth Armor': 1 }],
+  ['Achileus Light Battle Armor (WoB)(Sqd4)', 8, { 'Stealth Armor': 3 }],
+  ['Aerie PA(L) (Salvage)(Sqd4)', 3, { 'Stealth Armor': 1 }],
+  ['Cavalier II Battle Armor [Flamer](Sqd4)', 3, {}],
+  ['Cavalier II Battle Armor [Flamer](Sqd4)', 5, { 'Stealth Armor': 1 }],
+  ['Hauberk Battle Armor Commando(Sqd4)', 5, { 'Mimetic Armor': 3 }],
+  [
+    'Angerona Scout Suit (Recon)(Sqd4)',
+    5,
+    { 'Stealth Armor': 2, 'Camo System': 2 },
+  ],
+  ['Elemental Battle Armor [Laser](Sqd5)', 5, {}],
+])('%s standing %i hexes away is hidden by %j', (squad, distance, hidden) => {
+  const battle = catalogBattle(ATLAS, distance, `battlearmor/${squad}`);
+  battle.nextWeaponPhase();
+  expect(unit(battle, 'target').hexesMovedThisTurn).toBe(0);
+  const declared = fire(battle, 'medium-laser-1', []).find(
+    ({ type }) => type === GameEventType.AttackDeclared,
+  )?.payload as IAttackDeclaredPayload;
+  const names = ['Stealth Armor', 'Mimetic Armor', 'Camo System'];
+  expect(
+    Object.fromEntries(
+      declared.modifiers
+        .filter(({ name }) => names.includes(name))
+        .map(({ name, value }) => [name, value]),
+    ),
+  ).toEqual(hidden);
 });

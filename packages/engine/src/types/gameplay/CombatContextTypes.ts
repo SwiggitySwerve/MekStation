@@ -229,6 +229,8 @@ export interface ITargetState extends IRangedUnitIdentity {
   readonly hullDown?: boolean;
   /** The target has stealth armor and it is on. */
   readonly stealthArmorActive?: boolean;
+  /** The stealth or mimetic armor and camo system of a target squad. */
+  readonly squadConcealment?: import('@/utils/gameplay/battlearmor/stealth').ISquadConcealment;
   readonly unitQuirks?: readonly string[];
   readonly weaponQuirks?: Readonly<Record<string, readonly string[]>>;
   readonly abilities?: readonly string[];

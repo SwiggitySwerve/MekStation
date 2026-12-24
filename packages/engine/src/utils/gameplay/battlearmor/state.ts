@@ -24,6 +24,7 @@ interface ICreateBattleArmorCombatStateParams {
   readonly squadSize: number;
   readonly armorPointsPerTrooper: number;
   readonly stealthKind?: BattleArmorStealthKind;
+  readonly hasCamoSystem?: boolean;
   readonly hasMagneticClamp?: boolean;
   readonly hasVibroClaws?: boolean;
   readonly vibroClawCount?: number;
@@ -53,6 +54,7 @@ export function createBattleArmorCombatState(
     legAttackCommitted: false,
     mimeticActiveThisTurn: false,
     stealthKind: params.stealthKind ?? 'none',
+    ...(params.hasCamoSystem && { hasCamoSystem: true }),
     hasMagneticClamp: params.hasMagneticClamp ?? false,
     hasVibroClaws: params.hasVibroClaws ?? false,
     vibroClawCount: params.vibroClawCount ?? 0,
