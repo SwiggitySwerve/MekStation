@@ -122,9 +122,10 @@ export function forceCommand(
 }
 
 /**
- * The forces with every chosen commander who is no longer eligible forgotten,
- * so that one who comes back is not put in charge again (MekHQ
- * Formation.java:1028 at e7adc2c). The same map when nothing lapsed.
+ * The forces with every chosen commander who is no longer eligible forgotten
+ * (MekHQ Formation.java:1028 at e7adc2c). Run at each change to the forces, so
+ * one who is back before the next change commands again. The same map when
+ * nothing lapsed.
  */
 export function withoutLapsedCommanders(
   forces: ICampaign['forces'],

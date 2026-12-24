@@ -1,8 +1,13 @@
+import { createCampaign } from '@/types/campaign/Campaign';
 /** The fatigue numbers, against MekHQ `Fatigue.java` and `Person.java`. */
+import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
+import { CampaignType } from '@/types/campaign/CampaignType';
+
 import { rosterEntry } from '../../processors/__tests__/planBattleOutcome.scenarios';
 import {
   effectiveFatigue,
   fatigueAfterBattle,
+  fatigueAfterDays,
   fatigueLevel,
   fatigueTurnoverModifier,
 } from '../fatigue';
@@ -44,7 +49,20 @@ it.each([
     fatigue: 10,
     experienceLevel: experienceLevel as never,
   });
-  expect(effectiveFatigue(entry, null)).toBe(felt);
+  expect(effectiveFatigue(entry, null, createCampaign('c', 'davion'))).toBe(
+    felt,
+  );
+});
+
+it('Clan personnel and bondsmen feel 2 points less', () => {
+  const entry = rosterEntry('p', { fatigue: 10 });
+  const mercenary = createCampaign('c', 'davion');
+  const clan = { ...mercenary, campaignType: CampaignType.CLAN };
+  const felt = effectiveFatigue(entry, null, mercenary);
+  expect(effectiveFatigue(entry, null, clan)).toBe(felt - 2);
+  expect(
+    effectiveFatigue({ ...entry, isBondsman: true }, null, mercenary),
+  ).toBe(felt - 2);
 });
 
 it.each([
@@ -66,4 +84,21 @@ it('adds the rate per wound unscaled, at least 1 for the battle, up to 30', () =
   expect(
     fatigueAfterBattle(rosterEntry('p', { fatigue: 29 }), 5, 1, false),
   ).toBe(30);
+});
+
+it('takes the weekly recovery off once for each Monday among the days', () => {
+  // 3030-02-02 is a Tuesday, so the next Mondays are 6 and 13 days on.
+  const campaign = {
+    ...createCampaign('Tired', 'mercenary'),
+    currentDate: new Date('3030-02-02T00:00:00.000Z'),
+  };
+  const tired = rosterEntry('p1', { fatigue: 10 });
+  expect(fatigueAfterDays(tired, campaign, 6)).toBe(tired);
+  expect(fatigueAfterDays(tired, campaign, 7).fatigue).toBe(7);
+  expect(fatigueAfterDays(tired, campaign, 14).fatigue).toBe(4);
+  expect(fatigueAfterDays(tired, campaign, 2_000_000_000).fatigue).toBe(0);
+  const missing = { ...tired, status: CampaignPilotStatus.MIA };
+  expect(fatigueAfterDays(missing, campaign, 14)).toBe(missing);
+  const fresh = rosterEntry('p1');
+  expect(fatigueAfterDays(fresh, campaign, 14)).toBe(fresh);
 });

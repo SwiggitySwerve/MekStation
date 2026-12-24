@@ -115,6 +115,8 @@ export function standingsAfterAccept(
 export function standingChangeEvents(
   before: ICampaign,
   after: ICampaign,
+  /** The one contract whose end moved the standings, where there is one. */
+  contractId?: string,
 ): IDayEvent[] {
   const standings: [string, IFactionStanding][] = Object.entries(
     after.factionStandings ?? {},
@@ -128,7 +130,12 @@ export function standingChangeEvents(
         type: 'faction_standing_changed',
         description: `Standing with ${factionId} ${moved} to ${regard.toFixed(1)} (${STANDING_LEVEL_NAMES[level]})`,
         severity: regard > earlier ? 'info' : 'warning',
-        data: { factionId, regard, previousRegard: earlier },
+        data: {
+          factionId,
+          regard,
+          previousRegard: earlier,
+          ...(contractId && { contractId }),
+        },
       },
     ];
   });

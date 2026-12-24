@@ -224,6 +224,7 @@ export function getLoyaltyModifier(entry: ICampaignRosterEntry): number {
 export function getFatigueModifier(
   entry: ICampaignRosterEntry,
   pilot: IPilot | null,
+  campaign: ICampaign,
 ): number {
-  return fatigueTurnoverModifier(effectiveFatigue(entry, pilot));
+  return fatigueTurnoverModifier(effectiveFatigue(entry, pilot, campaign));
 }

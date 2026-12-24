@@ -234,7 +234,11 @@ export function applyPilotDelta(context: {
   )
     return { patch, xpAwarded: xpDelta };
   const { recoveryTime } = healInjuries(
-    { injuries: patch.injuries, recoveryTime: 0, wounds: newWounds },
+    {
+      injuries: patch.injuries,
+      recoveryTime: entry.recoveryTime,
+      wounds: newWounds,
+    },
     0,
     true,
   );

@@ -2,22 +2,16 @@
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 
-import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
-
 import type { ICampaignDayStores } from '../campaignDayStores';
 
 import {
   DayPhase,
-  isMonday,
   type IDayProcessor,
   type IDayProcessorResult,
 } from '../dayPipeline';
-import { weeklyFatigueRecovery } from './fatigue';
+import { fatigueAfterDays } from './fatigue';
 
-/**
- * Recovers everyone who has fatigue and is not missing, whether or not the
- * option is still on (`CampaignNewDayManager.java:1017-1021`, e7adc2c).
- */
+/** The day's recovery for everyone on the roster; see `fatigueAfterDays`. */
 export function createFatigueProcessor(
   stores: ICampaignDayStores,
 ): IDayProcessor {
@@ -27,15 +21,11 @@ export function createFatigueProcessor(
     displayName: 'Fatigue Recovery',
 
     process(campaign: ICampaign, date: Date): IDayProcessorResult {
-      if (!isMonday(date)) return { campaign, events: [] };
-      const recovered = weeklyFatigueRecovery(campaign);
+      const today = { ...campaign, currentDate: date };
       const patches = new Map<string, Partial<ICampaignRosterEntry>>();
       for (const entry of stores.roster.getState().pilots) {
-        if (!entry.fatigue || entry.status === CampaignPilotStatus.MIA)
-          continue;
-        patches.set(entry.pilotId, {
-          fatigue: Math.max(0, entry.fatigue - recovered),
-        });
+        const { fatigue } = fatigueAfterDays(entry, today, 1);
+        if (fatigue !== entry.fatigue) patches.set(entry.pilotId, { fatigue });
       }
       if (patches.size > 0) stores.roster.getState().applyPilotPatches(patches);
       return { campaign, events: [] };

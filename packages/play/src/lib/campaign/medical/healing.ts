@@ -1,9 +1,9 @@
 /**
- * How injuries get better with rest. The day step, a Solo rest and the game
- * master's skipped days work through the healable injuries one after
- * another. Under Advanced Medical the day step heals them all at once
- * (`InjuryUtil.java:583` at e7adc2c6f3b17ec8ad243d30843e22207fe935e4). Each
- * one that heals takes a wound with it.
+ * How injuries get better with rest, in the day step and in a Solo rest. The
+ * healable injuries heal one after another, or under Advanced Medical all at
+ * once (`InjuryUtil.java:583` at e7adc2c6f3b17ec8ad243d30843e22207fe935e4).
+ * Each one that heals takes a wound with it. A game master's skipped days are
+ * ordinary day steps (`dayRehearsal.ts`).
  */
 import type { IMedicalBayItem } from '@/types/campaign/CampaignInventory';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
@@ -44,12 +44,10 @@ export function withInjuryDays(
   entries: readonly ICampaignRosterEntry[],
 ): readonly IMedicalBayItem[] {
   return items.map((item) => {
-    const injuries = entries.find(
-      ({ pilotId }) => pilotId === item.pilotId,
-    )?.injuries;
+    const patient = entries.find(({ pilotId }) => pilotId === item.pilotId);
     return item.status === 'recovering' &&
-      injuries?.some((one) => !one.permanent)
-      ? { ...item, daysToRecover: longestInjury(injuries) }
+      patient?.injuries?.some((one) => !one.permanent)
+      ? { ...item, daysToRecover: healInjuries(patient, 0, true).recoveryTime }
       : item;
   });
 }
@@ -58,8 +56,8 @@ export function withInjuryDays(
  * Take `days` off the patient's injuries and off the recovery time. With
  * `atOnce` every injury loses the days, and the recovery time is that of the
  * longest one left; otherwise the injuries share the days in order. People
- * from older saves have wounds and a recovery time but no injuries; only the
- * time counts for them.
+ * from older saves have wounds no injury stands for; their recovery time
+ * counts on beside the injuries.
  */
 export function healInjuries(
   patient: Patient,
@@ -79,12 +77,15 @@ export function healInjuries(
     if (daysToHeal === 0) healed.push(injury);
     else injuries.push({ ...injury, daysToHeal });
   }
+  const isRecorded =
+    patient.injuries?.some((one) => !one.permanent) &&
+    patient.wounds <= patient.injuries.length;
+  const rest = Math.max(0, patient.recoveryTime - days);
   return {
     injuries,
-    recoveryTime:
-      atOnce && patient.injuries?.some((one) => !one.permanent)
-        ? longestInjury(injuries)
-        : Math.max(0, patient.recoveryTime - days),
+    recoveryTime: !atOnce
+      ? rest
+      : Math.max(longestInjury(injuries), isRecorded ? 0 : rest),
     wounds: Math.max(0, patient.wounds - healed.length),
     healed,
   };

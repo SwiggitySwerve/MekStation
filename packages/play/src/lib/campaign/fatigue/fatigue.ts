@@ -11,9 +11,14 @@ import {
   EXPERIENCE_RANK,
   experienceRank,
 } from '@/lib/campaign/personnel/supportSkills';
+import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
+import { CampaignType } from '@/types/campaign/CampaignType';
 import { MarketExperienceLevel } from '@/types/campaign/markets/marketTypes';
 
+import { addCampaignDays } from '../campaignCalendar';
 import { selectActiveContracts } from '../campaignCommandSelectors';
+import { isMonday } from '../dayPipeline';
+import { capturingForce } from '../prisoners/fate';
 
 /** `Person.java:214,219`. */
 const FATIGUE_CAP = 30;
@@ -75,20 +80,24 @@ export function fatigueAfterBattle(
 
 /**
  * The fatigue that counts: veterans feel 1 point less and elites 2
- * (`Fatigue.java:368-385,400-403`). MekHQ also takes 2 off Clan personnel and
- * adds Dobrowski Syndrome and permanent implant fatigue; this app records
- * none of those for a person.
+ * (`Fatigue.java:368-385,400-403`). Clan personnel feel 2 less again: here
+ * everyone in a Clan company, and bondsmen, who are captured Clan warriors.
+ * MekHQ also adds Dobrowski Syndrome and permanent implant fatigue, which this
+ * app does not record.
  */
 export function effectiveFatigue(
   entry: ICampaignRosterEntry,
   pilot: IPilot | null,
+  campaign: Pick<ICampaign, 'factionId' | 'campaignType'>,
 ): number {
+  const isClan =
+    entry.isBondsman || capturingForce(campaign) === CampaignType.CLAN;
   const rank = experienceRank(entry, pilot);
   const relief = Math.max(
     0,
     rank - EXPERIENCE_RANK[MarketExperienceLevel.REGULAR],
   );
-  return clampFatigue(entry.fatigue ?? 0) - relief;
+  return clampFatigue(entry.fatigue ?? 0) - relief - (isClan ? 2 : 0);
 }
 
 export function fatigueLevel(effective: number): FatigueLevel | null {
@@ -113,8 +122,9 @@ const NEWS: Readonly<Record<FatigueLevel, string>> = {
 export function fatigueNewsText(
   entry: ICampaignRosterEntry,
   pilot: IPilot | null,
+  campaign: Pick<ICampaign, 'factionId' | 'campaignType'>,
 ): string | null {
-  const level = fatigueLevel(effectiveFatigue(entry, pilot));
+  const level = fatigueLevel(effectiveFatigue(entry, pilot, campaign));
   return level && `${entry.pilotName} ${NEWS[level]}`;
 }
 
@@ -131,4 +141,27 @@ export function weeklyFatigueRecovery(campaign: ICampaign): number {
     campaign.arrivesOn !== undefined &&
     campaign.currentDate < new Date(campaign.arrivesOn);
   return inTransit ? 2 : 1;
+}
+
+/**
+ * The person after `days` days from the campaign's date: each Monday among
+ * them takes off that Monday's `weeklyFatigueRecovery`. The missing do not
+ * recover, and neither needs the option still on
+ * (`CampaignNewDayManager.java:1017-1021`). Returns `entry` itself when
+ * nothing changes.
+ */
+export function fatigueAfterDays<
+  T extends Pick<ICampaignRosterEntry, 'fatigue' | 'status'>,
+>(entry: T, campaign: ICampaign, days: number): T {
+  if (!entry.fatigue || entry.status === CampaignPilotStatus.MIA) return entry;
+  let { fatigue } = entry;
+  for (let day = 0; day < days && fatigue > 0; day += 1) {
+    const currentDate = addCampaignDays(campaign.currentDate, day);
+    if (isMonday(currentDate))
+      fatigue = Math.max(
+        0,
+        fatigue - weeklyFatigueRecovery({ ...campaign, currentDate }),
+      );
+  }
+  return fatigue === entry.fatigue ? entry : { ...entry, fatigue };
 }

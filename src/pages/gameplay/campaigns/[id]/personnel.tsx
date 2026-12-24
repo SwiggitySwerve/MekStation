@@ -221,7 +221,7 @@ export default function PersonnelPage(): React.ReactElement {
   const fatigueOf = (pilot: ICampaignRosterEntry) =>
     (useFatigue &&
       fatigueLevel(
-        effectiveFatigue(pilot, vault.get(pilot.pilotId) ?? null),
+        effectiveFatigue(pilot, vault.get(pilot.pilotId) ?? null, campaign),
       )) ||
     undefined;
 

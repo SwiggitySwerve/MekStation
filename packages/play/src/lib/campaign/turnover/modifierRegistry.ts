@@ -75,7 +75,8 @@ export const TURNOVER_MODIFIER_REGISTRY: readonly TurnoverModifierDefinition[] =
       id: 'fatigue',
       displayName: 'Fatigue',
       appliesTo: (campaign) => fatigueOptions(campaign).useFatigue,
-      evaluate: (entry, pilot) => getFatigueModifier(entry, pilot),
+      evaluate: (entry, pilot, campaign) =>
+        getFatigueModifier(entry, pilot, campaign),
     },
     {
       id: 'hrStrain',

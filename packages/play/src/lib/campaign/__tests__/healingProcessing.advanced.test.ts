@@ -10,7 +10,11 @@ import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelR
 import { MarketExperienceLevel } from '@/types/campaign/markets/marketTypes';
 
 import { processHealing } from '../healingProcessing';
-import { battleInjuries, withInjuryDays } from '../medical/healing';
+import {
+  battleInjuries,
+  healInjuries,
+  withInjuryDays,
+} from '../medical/healing';
 
 const START = new Date('3025-01-01T00:00:00Z');
 const dayAfter = (days: number) =>
@@ -220,6 +224,18 @@ describe('battle injuries', () => {
     expect(days('pain_resistance')).toBe(26);
     expect(days('iron_man')).toBe(27);
   });
+});
+
+it('keeps the rest left for wounds from before injuries were recorded', () => {
+  const old = {
+    ...patient(injury('new', 12)),
+    wounds: 3,
+    recoveryTime: 20,
+  };
+  expect(healInjuries(old, 1, true).recoveryTime).toBe(19);
+  expect(healInjuries({ ...old, recoveryTime: 5 }, 1, true).recoveryTime).toBe(
+    11,
+  );
 });
 
 describe('the bay under Advanced Medical', () => {
