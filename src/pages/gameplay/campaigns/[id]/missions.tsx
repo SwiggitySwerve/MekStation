@@ -202,7 +202,9 @@ export function MissionCard({
       {fightable &&
         (contract || (openBattles(mission).length === 0 && !battleOpen)) && (
           <div className="border-border-theme mt-4 flex flex-wrap justify-end gap-2 border-t pt-3 empty:hidden">
-            {contract && <EndContractButton contract={contract} />}
+            {contract && (
+              <EndContractButton contract={contract} battleOpen={battleOpen} />
+            )}
             {openBattles(mission).length === 0 && !battleOpen && (
               <Link
                 prefetch={false}
