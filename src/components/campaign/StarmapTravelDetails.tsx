@@ -74,7 +74,7 @@ export function StarmapPreviewDetails({
       {preview.deadlineWarnings.length > 0 ? (
         <Notice tone="warning" data-testid="starmap-deadline-warning">
           {preview.deadlineWarnings[0].missionName} is projected{' '}
-          {preview.deadlineWarnings[0].daysLate} day(s) late.
+          {plural(preview.deadlineWarnings[0].daysLate, 'day')} late.
         </Notice>
       ) : null}
 

@@ -24,6 +24,7 @@ import type { IPilotBattleRecord } from '@/types/pilot';
 import type { IPilot } from '@/types/pilot/PilotInterfaces';
 
 import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces';
+import { plural } from '@/utils/formatting/plural';
 
 import type { IContractFulfilledEvent } from '../contractFulfillmentBus';
 import type { IDayEvent } from '../dayPipeline';
@@ -321,7 +322,7 @@ export function planBattleOutcome({
   if (taken > 0) {
     events.push({
       type: 'prisoners_taken',
-      description: `${taken} enemy pilot(s) taken prisoner`,
+      description: `${plural(taken, 'enemy pilot')} taken prisoner`,
       severity: 'info',
       data: { matchId: outcome.matchId, taken },
     });

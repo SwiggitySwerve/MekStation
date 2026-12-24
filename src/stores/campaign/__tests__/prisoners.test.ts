@@ -644,7 +644,7 @@ it('frees the drawn prisoners once, and they may give away intelligence', () => 
   const morale = enemyMorale();
   const result = answerPrisonerDecision(openedOn, 'free');
   expect(result.applied).toBe(true);
-  expect(result.note).toContain(`${freeIds.length} prisoner(s) were freed.`);
+  expect(result.note).toContain(`${freeIds.length} prisoners were freed.`);
   expect(prisoners()).toHaveLength(count - freeIds.length);
   expect(prisoners().some(({ id }) => freeIds.includes(id))).toBe(false);
   expect(decision()).toBeUndefined();

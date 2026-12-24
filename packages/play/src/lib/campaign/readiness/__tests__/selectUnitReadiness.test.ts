@@ -154,6 +154,27 @@ describe('derived readiness', () => {
     ).toMatchObject({ readiness: 'Destroyed', status: 'blocked' });
   });
 
+  it.each([
+    [{ CT: 0, HD: 3 }, 'Destroyed', 'blocked'],
+    [{ CT: 20, HD: 1 }, 'Damaged', 'risky'],
+  ] as const)(
+    'shows battle damage %j the journal has not heard of',
+    (currentStructurePerLocation, readiness, status) => {
+      expect(
+        selectUnitReadiness({
+          unit: assigned,
+          pilot,
+          combatState: { ...state, currentStructurePerLocation },
+          maxState,
+          authority: {
+            kind: 'journal',
+            units: { [unit.unitId]: 'operational' },
+          },
+        }),
+      ).toMatchObject({ readiness, status, unit: { readiness } });
+    },
+  );
+
   it('blocks a missing required pilot', () => {
     expect(selectUnitReadiness({ unit }).status).toBe('blocked');
   });

@@ -12,6 +12,7 @@ import type { IPostBattleReport } from '@/utils/gameplay/postBattleReport';
 import { BattleRulesSummary } from '@/components/gameplay/campaignRules/BattleRulesSummary';
 import { MvpDisplay } from '@/components/gameplay/MvpDisplay';
 import { BattleLosses } from '@/components/gameplay/post-battle/BattleLosses';
+import { useNamedReport } from '@/components/gameplay/post-battle/useNamedReport';
 import { Button, Notice } from '@/components/ui';
 import { soloReplaySource } from '@/hooks/replay/soloReplayOpening';
 import { GameStatus } from '@/types/gameplay';
@@ -110,6 +111,7 @@ export function SoloBattleReview({
   onReturn,
   openingState,
 }: ISoloBattleReviewProps): ReactElement {
+  const named = useNamedReport(report);
   const outcome = outcomeFor(report.winner);
   const complete = session.currentState.status === GameStatus.Completed;
   const receiptMatches = !receipt || receipt.matchId === report.matchId;
@@ -200,10 +202,10 @@ export function SoloBattleReview({
         </p>
       </div>
 
-      <MvpDisplay report={report} heading="h2" />
-      <UnitReportTable report={report} finalState={session.currentState} />
+      <MvpDisplay report={named} heading="h2" />
+      <UnitReportTable report={named} finalState={session.currentState} />
       <BattleLosses
-        report={report}
+        report={named}
         openingState={
           source.kind === 'verified-opening' ? source.openingState : undefined
         }

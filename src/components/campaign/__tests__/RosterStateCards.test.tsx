@@ -118,7 +118,10 @@ describe('RosterUnitCard damage bar', () => {
         },
       });
     });
-    expect(screen.getByText('Ready')).toBeInTheDocument();
+    // Whole again; without a pilot it is blocked, not "Ready".
+    expect(screen.queryByText('Damaged')).toBeNull();
+    expect(screen.queryByText('Ready')).toBeNull();
+    expect(screen.getByText('blocked')).toBeInTheDocument();
     expect(screen.queryByText('Needs Repair')).toBeNull();
     expect(cached.readiness).toBe('Damaged');
   });

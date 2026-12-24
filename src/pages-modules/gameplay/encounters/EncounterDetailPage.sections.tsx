@@ -21,6 +21,7 @@ import {
 import { describeBattleConditions } from '@/constants/scenario/battleConditions';
 import { settingLabel } from '@/pages-modules/gameplay/encounters/settingLabel';
 import { unjudgedVictoryNote, VictoryConditionType } from '@/types/encounter';
+import { plural } from '@/utils/formatting/plural';
 
 function getVictoryConditionLabel(type: VictoryConditionType): string {
   switch (type) {
@@ -165,7 +166,7 @@ export function EncounterForcesCard({
               className="text-text-theme-muted mt-1 text-sm"
               data-testid="player-force-stats"
             >
-              {encounter.playerForce.unitCount} units •{' '}
+              {plural(encounter.playerForce.unitCount, 'unit')} •{' '}
               {encounter.playerForce.totalBV.toLocaleString()} BV
             </div>
           </div>
@@ -208,7 +209,7 @@ export function EncounterForcesCard({
               className="text-text-theme-muted mt-1 text-sm"
               data-testid="opponent-force-stats"
             >
-              {encounter.opponentForce.unitCount} units •{' '}
+              {plural(encounter.opponentForce.unitCount, 'unit')} •{' '}
               {encounter.opponentForce.totalBV.toLocaleString()} BV
             </div>
           </div>
