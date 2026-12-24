@@ -12,6 +12,7 @@ import { hash } from '../digest';
 import { findSourceFiles, type IPinnedInput } from '../sourceFiles';
 import { attachedGroups } from './attach';
 import { blackjack, BLACKJACK_KITS, type Kit } from './blackjack';
+import { commando } from './commando';
 import { cyclops, CYCLOPS_PRINT } from './cyclops';
 import { bounds, isSolid, shells } from './measure';
 import { weldKey, type IPart, type Mesh } from './mesh';
@@ -61,6 +62,7 @@ export const BODIES: Readonly<Record<string, IBodyEntry>> = {
       blackjackKit(kit),
     ]),
   ),
+  commando: { make: commando },
   shadowhawk: { make: () => shadowHawk() },
   stinger: fromPrint(STINGER_PRINT, stinger),
   cyclops: fromPrint(CYCLOPS_PRINT, cyclops),
