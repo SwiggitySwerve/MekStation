@@ -3156,6 +3156,7 @@
   "scripts/miniatures/__tests__/galleryWaspTorso.test.ts",
   "scripts/miniatures/__tests__/galleryWeldedReach.test.ts",
   "scripts/miniatures/__tests__/galleryWeldedSocket.test.ts",
+  "scripts/miniatures/__tests__/galleryWhitworthGuns.test.ts",
   "scripts/miniatures/__tests__/galleryWhitworthLegCuts.test.ts",
   "scripts/miniatures/__tests__/galleryWholeArmRacks.test.ts",
   "scripts/miniatures/__tests__/galleryWingDamage.test.ts",

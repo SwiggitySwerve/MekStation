@@ -2299,24 +2299,5 @@
   },
   "wendigo-vp-prime": {
     "wendigo-vp-a": ["missing: AP Gauss Rifle (Left Arm)"]
-  },
-  "whitworth-wth-1": {
-    "whitworth-wth-1h": [
-      "missing: Rocket Launcher 10 (Right Torso)",
-      "missing: Rocket Launcher 10 (Right Torso)",
-      "missing: Rocket Launcher 10 (Right Torso)",
-      "missing: Rocket Launcher 10 (Right Torso)",
-      "missing: Rocket Launcher 10 (Right Torso)",
-      "missing: Rocket Launcher 10 (Right Torso)",
-      "missing: Rocket Launcher 10 (Right Torso)"
-    ],
-    "whitworth-wth-2a": [
-      "missing: Streak SRM 4 (Left Torso)",
-      "missing: Streak SRM 4 (Right Torso)"
-    ],
-    "whitworth-wth-3": [
-      "shared: LRM 5 + LRM 5 (Left Torso)",
-      "shared: LRM 5 + LRM 5 (Right Torso)"
-    ]
   }
 }
