@@ -19,6 +19,8 @@ import { carriesFieldArtillery } from './CompendiumAdapter.turnRules';
 
 export interface IInfantryMovementPoints {
   readonly walkMP: number;
+  /** Ground MP of a squad whose `walkMP` is its UMU MP. */
+  readonly landMP?: number;
   readonly jumpMP: number;
   readonly movementMode: MovementMotiveMode;
 }
@@ -184,6 +186,12 @@ function squadMovement(
     // It flies on its jump MP; without any it has only its ground MP
     // (MoveStep.java:2419-2423).
     return { walkMP: jumpMP || walk, jumpMP: 0, movementMode: 'vtol' };
+  }
+  // It swims on its UMU MP (MoveStep.java:2404-2408) and walks on the ground
+  // MP, whichever is lower on land.
+  const umuMP = motion === 'umu' ? (numberField(movement, 'umuMP') ?? 0) : 0;
+  if (umuMP > walk) {
+    return { walkMP: umuMP, landMP: walk, jumpMP, movementMode: 'umu' };
   }
   return {
     walkMP: walk,

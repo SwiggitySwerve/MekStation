@@ -7,7 +7,10 @@ import type {
 } from '@/types/gameplay';
 
 import { MovementType } from '@/types/gameplay';
-import { environmentalSpecialtyOf } from '@/utils/gameplay/environmentalModifiers';
+import {
+  environmentalSpecialtyOf,
+  scaleMovementPoints,
+} from '@/utils/gameplay/environmentalModifiers';
 import { hasQuirk } from '@/utils/gameplay/quirkModifiers/catalog';
 import { hasSPA } from '@/utils/gameplay/spaModifiers/canonicalize';
 
@@ -27,6 +30,12 @@ export interface ILateralShiftUnitContext {
 }
 
 export interface IMovementCostContext {
+  /**
+   * The most a swimming squad may have spent when a step touches land. MegaMek
+   * 48fcb2f64, MoveStep.java:2404-2408: only a step from water to water has
+   * the UMU MP.
+   */
+  readonly landBudget?: number;
   /** The planned move goes backwards (see `backwardMove.ts`). */
   readonly backward?: true;
   /** A 0 MP platoon, whose one hex of walking costs 1 MP whatever is there. */
@@ -98,6 +107,16 @@ export function isMinimalGroundMover(capability: IMovementCapability): boolean {
   );
 }
 
+/** `landMP`, with what running adds to the swimming MP, in the gravity. */
+export function landBudgetFor(
+  movementType: MovementType,
+  { landMP, walkMP, runMP, gravity }: IMovementCapability,
+): Pick<IMovementCostContext, 'landBudget'> {
+  if (landMP === undefined || movementType === MovementType.Jump) return {};
+  const extra = movementType === MovementType.Walk ? 0 : runMP - walkMP;
+  return { landBudget: scaleMovementPoints(landMP + extra, gravity ?? 1) };
+}
+
 export function movementCostContextForCapability(
   movementType: MovementType,
   capability: IMovementCapability,
@@ -107,6 +126,7 @@ export function movementCostContextForCapability(
     declaredMovementType: movementType,
     ...(capability.backward ? { backward: true } : {}),
     ...(isMinimalGroundMover(capability) ? { minimalGroundMover: true } : {}),
+    ...landBudgetFor(movementType, capability),
     ...(stepContext.isFirstStep !== undefined
       ? { isFirstStep: stepContext.isFirstStep }
       : {}),
