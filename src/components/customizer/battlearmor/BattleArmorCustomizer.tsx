@@ -197,15 +197,13 @@ export function BattleArmorCustomizer({
             {TabComponent && <TabComponent readOnly={readOnly} />}
           </div>
 
-          {/* Diagram Sidebar (large screens); the Squad tab draws the squad itself */}
-          {activeTab !== 'squad' && (
-            <div className="border-border-theme bg-surface-base hidden w-64 overflow-auto border-l p-4 lg:block">
-              <h3 className="text-text-theme-primary mb-3 text-sm font-semibold">
-                Squad Overview
-              </h3>
-              <BattleArmorDiagram />
-            </div>
-          )}
+          {/* Diagram side panel (large screens) */}
+          <div className="border-border-theme bg-surface-base hidden w-64 overflow-auto border-l p-4 lg:block">
+            <h3 className="text-text-theme-primary mb-3 text-sm font-semibold">
+              Squad Overview
+            </h3>
+            <BattleArmorDiagram />
+          </div>
         </div>
       </div>
     </BattleArmorStoreContext.Provider>

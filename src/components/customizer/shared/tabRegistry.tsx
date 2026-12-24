@@ -63,12 +63,19 @@ import { VehicleArmorTab } from '@/components/customizer/vehicle/VehicleArmorTab
 import { VehicleEquipmentTab } from '@/components/customizer/vehicle/VehicleEquipmentTab';
 import { VehicleStructureTab } from '@/components/customizer/vehicle/VehicleStructureTab';
 import { VehicleTurretTab } from '@/components/customizer/vehicle/VehicleTurretTab';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { InfantryMotive } from '@/types/unit/InfantryInterfaces';
 import { AerospaceState } from '@/unit-editor/aerospaceState';
 import { InfantryState } from '@/unit-editor/infantryState';
 
 import { TabSpec } from './TabSpec';
+
+// =============================================================================
+// Inline SVG icon helpers
+// =============================================================================
+// These small SVGs follow the same pattern as the icons in CustomizerTabs.tsx.
+// Using inline JSX keeps the registry self-contained with zero extra icon deps.
 
 // =============================================================================
 // Per-type Overview / Preview specs and the genuinely-shared Fluff spec
@@ -92,6 +99,7 @@ function overviewSpecFor(unitType: UnitType): TabSpec {
   return {
     id: 'overview',
     label: 'Overview',
+    icon: <AppIcon name="chart" size="inline" />,
     component: ({ readOnly, className }) => (
       <OverviewTabForType
         unitType={unitType}
@@ -111,6 +119,7 @@ function previewSpecFor(unitType: UnitType): TabSpec {
   return {
     id: 'preview',
     label: 'Preview',
+    icon: <AppIcon name="eye" size="inline" />,
     component: ({ readOnly, className }) => (
       <PreviewTabForType
         unitType={unitType}
@@ -125,6 +134,7 @@ function previewSpecFor(unitType: UnitType): TabSpec {
 const SHARED_FLUFF: TabSpec = {
   id: 'fluff',
   label: 'Fluff',
+  icon: <AppIcon name="document" size="inline" />,
   component: FluffTab,
 };
 
@@ -146,22 +156,26 @@ export const MECH_TABS: TabSpec[] = [
   {
     id: 'structure',
     label: 'Structure',
+    icon: <AppIcon name="structure" size="inline" />,
     component: StructureTab,
   },
   {
     id: 'armor',
     label: 'Armor',
+    icon: <AppIcon name="shield" size="inline" />,
     component: ArmorTab,
   },
   {
     id: 'equipment',
     label: 'Equipment',
+    icon: <AppIcon name="equipment" size="inline" />,
     component: EquipmentTab,
   },
   {
     id: 'criticals',
     label: 'Critical Slots',
     ariaLabel: 'Critical Slots',
+    icon: <AppIcon name="criticals" size="inline" />,
     component: CriticalSlotsTab,
   },
   previewSpecFor(UnitType.BATTLEMECH),
@@ -182,21 +196,25 @@ export const VEHICLE_TABS: TabSpec[] = [
   {
     id: 'structure',
     label: 'Structure',
+    icon: <AppIcon name="structure" size="inline" />,
     component: VehicleStructureTab,
   },
   {
     id: 'armor',
     label: 'Armor',
+    icon: <AppIcon name="shield" size="inline" />,
     component: VehicleArmorTab,
   },
   {
     id: 'turret',
     label: 'Turret',
+    icon: <AppIcon name="turret" size="inline" />,
     component: VehicleTurretTab,
   },
   {
     id: 'equipment',
     label: 'Equipment',
+    icon: <AppIcon name="equipment" size="inline" />,
     component: VehicleEquipmentTab,
   },
   previewSpecFor(UnitType.VEHICLE),
@@ -222,26 +240,31 @@ export const AEROSPACE_TABS: TabSpec<AerospaceVisibilityState>[] = [
   {
     id: 'structure',
     label: 'Structure',
+    icon: <AppIcon name="structure" size="inline" />,
     component: AerospaceStructureTab,
   },
   {
     id: 'armor',
     label: 'Armor',
+    icon: <AppIcon name="shield" size="inline" />,
     component: AerospaceArmorTab,
   },
   {
     id: 'equipment',
     label: 'Equipment',
+    icon: <AppIcon name="equipment" size="inline" />,
     component: AerospaceEquipmentTab,
   },
   {
     id: 'velocity',
     label: 'Velocity',
+    icon: <AppIcon name="movement" size="inline" />,
     component: AerospaceVelocityTab,
   },
   {
     id: 'bombs',
     label: 'Bombs',
+    icon: <AppIcon name="bomb" size="inline" />,
     component: AerospaceBombTab,
     // Conventional fighters cannot carry external ordnance
     visibleWhen: (s) => s.unitType !== UnitType.CONVENTIONAL_FIGHTER,
@@ -265,31 +288,37 @@ export const BATTLE_ARMOR_TABS: TabSpec[] = [
   {
     id: 'chassis',
     label: 'Chassis',
+    icon: <AppIcon name="structure" size="inline" />,
     component: BattleArmorChassisTab,
   },
   {
     id: 'squad',
     label: 'Squad',
+    icon: <AppIcon name="force" size="inline" />,
     component: BattleArmorSquadTab,
   },
   {
     id: 'manipulators',
     label: 'Manipulators',
+    icon: <AppIcon name="hand" size="inline" />,
     component: BattleArmorManipulatorsTab,
   },
   {
     id: 'modularWeapons',
     label: 'Modular Weapons',
+    icon: <AppIcon name="weapon" size="inline" />,
     component: BattleArmorModularWeaponsTab,
   },
   {
     id: 'apWeapons',
     label: 'AP Weapons',
+    icon: <AppIcon name="weapon" size="inline" />,
     component: BattleArmorAPWeaponsTab,
   },
   {
     id: 'jumpUMU',
     label: 'Jump/UMU',
+    icon: <AppIcon name="jump" size="inline" />,
     component: BattleArmorJumpUMUTab,
   },
   previewSpecFor(UnitType.BATTLE_ARMOR),
@@ -316,21 +345,25 @@ export const INFANTRY_TABS: TabSpec<InfantryVisibilityState>[] = [
   {
     id: 'platoon',
     label: 'Platoon',
+    icon: <AppIcon name="force" size="inline" />,
     component: InfantryPlatoonTab,
   },
   {
     id: 'primaryWeapon',
     label: 'Primary Weapon',
+    icon: <AppIcon name="weapon" size="inline" />,
     component: InfantryPrimaryWeaponTab,
   },
   {
     id: 'secondaryWeapons',
     label: 'Secondary Weapons',
+    icon: <AppIcon name="weapon" size="inline" />,
     component: InfantrySecondaryWeaponsTab,
   },
   {
     id: 'fieldGuns',
     label: 'Field Guns',
+    icon: <AppIcon name="cannon" size="inline" />,
     component: InfantryFieldGunsTab,
     // Only Foot and Motorized platoons can deploy field guns
     visibleWhen: (s) =>
@@ -340,6 +373,7 @@ export const INFANTRY_TABS: TabSpec<InfantryVisibilityState>[] = [
   {
     id: 'specialization',
     label: 'Specialization',
+    icon: <AppIcon name="award" size="inline" />,
     component: InfantrySpecializationTab,
   },
   previewSpecFor(UnitType.INFANTRY),
@@ -363,21 +397,25 @@ export const PROTOMECH_TABS: TabSpec[] = [
   {
     id: 'structure',
     label: 'Structure',
+    icon: <AppIcon name="structure" size="inline" />,
     component: ProtoMechStructureTab,
   },
   {
     id: 'armor',
     label: 'Armor',
+    icon: <AppIcon name="shield" size="inline" />,
     component: ProtoMechArmorTab,
   },
   {
     id: 'mainGun',
     label: 'Main Gun',
+    icon: <AppIcon name="cannon" size="inline" />,
     component: ProtoMechMainGunTab,
   },
   {
     id: 'equipment',
     label: 'Equipment',
+    icon: <AppIcon name="equipment" size="inline" />,
     component: ProtoMechEquipmentTab,
   },
   previewSpecFor(UnitType.PROTOMECH),

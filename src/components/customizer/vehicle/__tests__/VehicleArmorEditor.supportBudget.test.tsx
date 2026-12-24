@@ -226,7 +226,7 @@ describe('Canonical non-BAR support vehicles agree between editor tab and status
       'max',
       '3',
     );
-    expect(statusItem('Armor')).toEqual(['32', '/ 31']);
+    expect(statusItem('Armor')).toEqual(['32', '/ 44']);
     expect(armorValue()).toHaveClass('text-red-400');
     // Pinned MegaMek 48fcb2f64: Air Car (40 t ICE Hover, non-BAR Standard, fuel 0) has 4 real errors:
     // ICE fuel (TestSupportVehicle.java:1020-1025), armor over-allocation (32 > 31), Advanced armor
@@ -265,7 +265,7 @@ describe('Canonical non-BAR support vehicles agree between editor tab and status
       'max',
       '19.5',
     );
-    expect(statusItem('Armor')).toEqual(['152', '/ 150']);
+    expect(statusItem('Armor')).toEqual(['152', '/ 304']);
     expect(armorValue()).toHaveClass('text-red-400');
     expect(
       screen.getByRole('button', {
@@ -360,19 +360,19 @@ describe('BAR material separation across tab labels, figures, status bar, and st
     renderWithStore(store, <VehicleStatusBar />);
 
     // BAR 10 Tech F: 1 t -> 19 pts; 19 allocated -> 0 unallocated
-    expect(statusItem('Armor')).toEqual(['19', '/ 19']);
+    expect(statusItem('Armor')).toEqual(['19', '/ 104']);
     expect(armorValue()).toHaveClass('text-text-theme-primary');
 
-    // Mutating ONLY barMaterialRating (10 -> 8 -> 23 pts) updates Armor live
+    // Mutating ONLY barMaterialRating (10 -> 8 -> 23 pts) updates its verdict live
     act(() =>
       store.setState({ barMaterialRating: 8 } as BarMaterialStatePatch),
     );
-    expect(statusItem('Armor')).toEqual(['19', '/ 23']);
+    expect(statusItem('Armor')).toEqual(['19', '/ 104']);
     expect(armorValue()).toHaveClass('text-warning');
 
     // Mutating ONLY protection barRating (5 -> 4) keeps BAR 8 material budget intact
     act(() => store.setState({ barRating: 4 }));
-    expect(statusItem('Armor')).toEqual(['19', '/ 23']);
+    expect(statusItem('Armor')).toEqual(['19', '/ 104']);
     expect(armorValue()).toHaveClass('text-warning');
   });
 

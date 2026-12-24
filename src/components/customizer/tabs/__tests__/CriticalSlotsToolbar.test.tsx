@@ -27,23 +27,18 @@ const makeProps = () => ({
 it('runs the existing sort action directly without resetting equipment', () => {
   const props = makeProps();
   render(<CriticalSlotsToolbar {...props} />);
-  // Each button wears its shared role, at the shared touch height. Cream or
-  // red text, so enabled tools never read as disabled grey chips.
-  for (const [name, role] of [
-    ['Auto-Arrange', 'secondary'],
-    // Destructive: the danger role is red before it is hovered.
-    ['Reset slot assignments', 'danger'],
-  ] as const) {
+  // Both wear the shared secondary role, at the shared touch height. Cream
+  // text, so enabled tools never read as disabled grey chips.
+  for (const name of ['Auto-Arrange', 'Reset slot assignments']) {
     expect(screen.getByRole('button', { name })).toHaveClass(
-      ...buttonClasses(role).split(' '),
+      ...buttonClasses('secondary').split(' '),
+      'text-text-theme-primary',
     );
   }
-  expect(screen.getByRole('button', { name: 'Auto-Arrange' })).toHaveClass(
-    'text-text-theme-primary',
-  );
+  // Reset is destructive: a red outline on hover and keyboard focus.
   expect(
     screen.getByRole('button', { name: 'Reset slot assignments' }),
-  ).toHaveClass('border-red-500/70', 'text-danger');
+  ).toHaveClass('hover:!border-red-400', 'focus-visible:!border-red-400');
   // The menu opener is the shared icon button, 44 px for touch.
   expect(
     screen.getByRole('button', { name: 'Critical slot tools' }),

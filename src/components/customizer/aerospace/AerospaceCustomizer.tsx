@@ -107,18 +107,16 @@ function AerospaceCustomizerInner({
           {TabComponent && <TabComponent readOnly={readOnly} />}
         </div>
 
-        {/* The Armor tab shows this diagram beside its rows. */}
-        {activeTab !== 'armor' && (
-          <div
-            className="border-border-theme bg-surface-base hidden w-64 overflow-auto border-l p-4 lg:block"
-            data-testid="aerospace-diagram-sidebar"
-          >
-            <h3 className="text-text-theme-primary mb-3 text-sm font-semibold">
-              Fighter Overview
-            </h3>
-            <AerospaceDiagram />
-          </div>
-        )}
+        {/* Diagram side panel (large screens) */}
+        <div
+          className="border-border-theme bg-surface-base hidden w-64 overflow-auto border-l p-4 lg:block"
+          data-testid="aerospace-diagram-sidebar"
+        >
+          <h3 className="text-text-theme-primary mb-3 text-sm font-semibold">
+            Fighter Overview
+          </h3>
+          <AerospaceDiagram />
+        </div>
       </div>
     </div>
   );

@@ -178,7 +178,7 @@ export function VehicleArmorTab({
       className={`${cs.panel.main} ${className}`}
       data-testid="vehicle-armor-tab"
     >
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 xl:grid-cols-3">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         {/* Armor Configuration Section */}
         <section data-testid="vehicle-armor-config-section">
           <h3 className={cs.text.sectionTitle}>Armor Configuration</h3>
@@ -255,9 +255,9 @@ export function VehicleArmorTab({
               );
             })}
           </div>
-        </section>
 
-        <VehicleArmorDiagram className="lg:col-span-2 xl:col-span-1" />
+          <VehicleArmorDiagram className="mt-4" />
+        </section>
       </div>
     </div>
   );

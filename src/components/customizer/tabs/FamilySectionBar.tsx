@@ -32,7 +32,7 @@ export function FamilySectionBar({
       <div
         className={`${styles.sectionBar} bg-surface-base border-border-theme flex h-[45px] shrink-0 items-center gap-1 border-b px-1 sm:px-0`}
       >
-        <CustomizerTabs {...tabs} className="min-w-0 flex-1" />
+        <CustomizerTabs {...tabs} spread className="min-w-0 flex-1" />
         {unitId && (
           <div className="hidden max-w-64 min-w-0 shrink px-2 sm:block md:hidden">
             <UnitSaveSummary unitId={unitId} unitType={unitType} />

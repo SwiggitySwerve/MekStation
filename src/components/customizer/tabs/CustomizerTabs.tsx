@@ -2,7 +2,8 @@
  * Customizer Tabs Component
  *
  * Tabbed navigation for unit configuration sections.
- * One scrollable row of words, starting at the left, with 44px targets.
+ * One scrollable row with 44px targets: words starting at the left, or with
+ * `spread` icons and words over the whole width.
  */
 
 import React, { useState, useRef, useEffect, useId } from 'react';
@@ -37,6 +38,8 @@ export interface CustomizerTabConfig {
   id: string;
   /** Tab label */
   label: string;
+  /** Drawn before the label when the tabs are spread. */
+  icon?: React.ReactNode;
   /** Is tab disabled */
   disabled?: boolean;
 }
@@ -47,6 +50,8 @@ interface CustomizerTabsProps {
   onTabChange: (tabId: string) => void;
   readOnly?: boolean;
   className?: string;
+  /** Icons and labels over the whole width (the unit types other than BattleMechs). */
+  spread?: boolean;
   validationCounts?: ValidationCountsByTab;
   /**
    * Titles of the issues behind each tab's badge. When present, hovering or
@@ -101,6 +106,7 @@ export function CustomizerTabs({
   onTabChange,
   readOnly = false,
   className = '',
+  spread = false,
   validationCounts,
   issueTitles,
   dirtyTabs,
@@ -324,7 +330,10 @@ export function CustomizerTabs({
           const validationId = `customizer-tab-validation-${tab.id}`;
           const issueLines = describeTabIssues(counts, issueTitles?.[tab.id]);
           return (
-            <div key={tab.id} className="flex shrink-0 items-center">
+            <div
+              key={tab.id}
+              className={`flex shrink-0 items-center ${spread ? 'sm:grow' : ''}`}
+            >
               <button
                 id={customizerTabId(tab.id)}
                 role="tab"
@@ -359,12 +368,13 @@ export function CustomizerTabs({
                 // from a neighbouring tab, so it never reads as the active
                 // tab or touches its underline. The active tab is amber text
                 // on that underline alone, with no fill.
-                className={`${workbenchStyles.sectionTab} focus-visible:outline-text-theme-primary flex min-h-[44px] min-w-[72px] flex-shrink-0 flex-row items-center justify-center gap-2 border-b-2 px-2 py-2 text-sm font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-6px] sm:min-h-[44px] sm:min-w-[44px] sm:flex-none sm:flex-row sm:gap-2 sm:px-2 ${
+                className={`${workbenchStyles.sectionTab} focus-visible:outline-text-theme-primary flex min-h-[44px] min-w-[72px] flex-shrink-0 flex-row items-center justify-center gap-2 border-b-2 px-2 py-2 text-sm font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-6px] sm:min-h-[44px] sm:min-w-[44px] ${spread ? 'sm:flex-1' : 'sm:flex-none'} sm:flex-row sm:gap-2 sm:px-2 ${
                   tab.id === activeTab
                     ? 'text-accent border-accent bg-transparent'
                     : 'text-text-theme-secondary border-transparent bg-transparent'
                 } ${tab.disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'} ${readOnly ? 'pointer-events-none' : ''} `}
               >
+                {spread && tab.icon}
                 <span className="text-xs sm:text-sm">{tab.label}</span>
                 {/* The check marks the current section in the open phone
                     list only, so it is not rendered otherwise. */}

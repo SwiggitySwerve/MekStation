@@ -730,7 +730,7 @@
 }
 
 /* The strip of the other unit types: the same labels, numbers and bars as
-   the BattleMech strip. Phones and tablets put the label over the value. */
+   the BattleMech strip, the label over the value and spread evenly. */
 .unitStats {
   padding: 4px 0;
   row-gap: 4px;
@@ -746,64 +746,25 @@
   text-align: center;
 }
 
-.unitStat > :first-child,
-.unitStatBar {
+.unitStat > :first-child {
   flex-basis: 100%;
 }
 
+/* The bar is at most 96px wide; its margins fill the line, so it always
+   stands under the value. */
 .unitStatBar {
-  max-width: 96px;
-}
-
-.budgetSpacer {
-  display: none;
+  flex: none;
+  width: min(96px, 100%);
+  margin-inline: max(0px, calc(50% - 48px));
 }
 
 @media (min-width: 768px) {
   .unitStats {
-    overflow: hidden;
-    padding: 4px 0;
-  }
-
-  .unitStats > * {
-    flex: 1 1 auto;
-    /* The first rule of each line lies on the strip's edge, out of sight. */
-    margin-left: -1px;
-    border-left: 1px solid var(--border-default);
-  }
-}
-
-@media (min-width: 1024px) {
-  .unitStats {
-    min-height: 38px;
-    align-items: center;
-    padding-block: 2px;
-  }
-
-  .unitStats > * {
-    flex: none;
+    justify-content: space-between;
   }
 
   .unitStat {
-    display: grid;
-    grid-template-columns: auto auto auto;
-    justify-content: start;
-    column-gap: 4px;
-    padding-inline: 16px;
-    text-align: left;
-    white-space: nowrap;
-  }
-
-  .unitStat > :first-child {
-    margin-right: 4px;
-  }
-
-  .unitStatBar,
-  .budgetSpacer {
-    display: block;
-    max-width: none;
-    height: 3px;
-    grid-column: 2 / -1;
+    padding-inline: 12px;
   }
 }
 

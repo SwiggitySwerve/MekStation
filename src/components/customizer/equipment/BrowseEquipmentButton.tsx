@@ -9,7 +9,11 @@ export function BrowseEquipmentButton({
   onClick: () => void;
 }): React.ReactElement {
   return (
-    <Button type="button" onClick={onClick}>
+    <Button
+      type="button"
+      onClick={onClick}
+      className="!border-accent/50 !text-accent hover:!bg-accent/10"
+    >
       Browse Equipment
     </Button>
   );

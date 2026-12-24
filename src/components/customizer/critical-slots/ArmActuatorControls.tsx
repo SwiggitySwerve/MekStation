@@ -60,7 +60,7 @@ export function ArmActuatorControls({
         <Button
           key={part}
           variant="secondary"
-          className="flex-1 whitespace-nowrap"
+          className="flex-1"
           disabled={readOnly || refusal !== undefined}
           onClick={() => setArmActuator(location, part, !installed)}
         >

@@ -23,6 +23,7 @@ import {
   UnitStatusBar,
 } from '@/components/customizer/tabs/StatusItem';
 import { useCustomizerTabShell } from '@/components/customizer/tabs/useCustomizerTabShell';
+import { AppIcon } from '@/components/ui/AppIcon';
 import {
   getCapitalShipView,
   type ICapitalShipRow,
@@ -280,16 +281,19 @@ export const CAPITAL_SHIP_TABS: TabSpec[] = [
   {
     id: 'overview',
     label: 'Overview',
+    icon: <AppIcon name="chart" size="inline" />,
     component: CapitalOverviewPanel,
   },
   {
     id: 'structure',
     label: 'Structure',
+    icon: <AppIcon name="structure" size="inline" />,
     component: CapitalStructurePanel,
   },
   {
     id: 'preview',
     label: 'Preview',
+    icon: <AppIcon name="eye" size="inline" />,
     component: CapitalRecordSheetPreview,
   },
 ];

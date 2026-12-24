@@ -1,8 +1,8 @@
 /**
  * TabSpec — per-type tab configuration contract
  *
- * A TabSpec defines a single customizer tab: its id, label, an
- * optional visibility predicate (so conditional tabs hide when irrelevant),
+ * A TabSpec defines a single customizer tab: its id, label, optional icon,
+ * an optional visibility predicate (so conditional tabs hide when irrelevant),
  * and the React component that fills the tab panel.
  *
  * This is the authoritative contract that each per-type tab registry must
@@ -27,6 +27,12 @@ export interface TabSpec<TState = unknown> {
 
   /** Human-readable tab label rendered in the tab bar */
   readonly label: string;
+
+  /**
+   * Optional SVG icon node.  When present it is rendered to the left of the
+   * label (desktop) or instead of the label (mobile ≤ sm).
+   */
+  readonly icon?: React.ReactNode;
 
   /**
    * Optional ARIA label override.  Defaults to `label` when absent.
@@ -100,11 +106,13 @@ export function toCustomizerTabConfigs<TState>(
 ): Array<{
   id: string;
   label: string;
+  icon?: React.ReactNode;
   ariaLabel?: string;
 }> {
   return specs.map((spec) => ({
     id: spec.id,
     label: spec.label,
+    icon: spec.icon,
     ariaLabel: spec.ariaLabel ?? spec.label,
   }));
 }

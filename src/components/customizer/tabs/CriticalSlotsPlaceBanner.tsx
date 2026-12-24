@@ -63,7 +63,8 @@ export function CriticalSlotsPlaceBanner({
           variant="secondary"
           aria-pressed={selectedEquipmentId === firstUnassigned.instanceId}
           onClick={() => onSelectEquipment(firstUnassigned.instanceId)}
-          className="shrink-0"
+          // The clear action of this banner, in its red status tone.
+          className="shrink-0 !border-red-400/70 !text-red-300"
         >
           Select {firstUnassigned.name}
         </Button>

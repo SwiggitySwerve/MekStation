@@ -130,9 +130,10 @@ export function CriticalSlotsToolbar({
         aria-expanded={open}
         aria-controls={id}
         onClick={() => setOpen((value) => !value)}
+        className="border-border-theme border"
       />
       <Button
-        variant="danger"
+        variant="secondary"
         type="button"
         aria-label="Reset slot assignments"
         disabled={readOnly}
@@ -140,7 +141,8 @@ export function CriticalSlotsToolbar({
           setOpen(false);
           setResetOpen(true);
         }}
-        className="shrink-0"
+        // Destructive: a red outline on hover and keyboard focus.
+        className="shrink-0 hover:!border-red-400 focus-visible:!border-red-400"
       >
         Reset…
       </Button>

@@ -94,22 +94,18 @@ export function StatusItem({
           {subValue}
         </span>
       )}
-      <span
-        aria-hidden="true"
-        className={
-          fill === undefined
-            ? styles.budgetSpacer
-            : `${styles.budgetTrack} ${styles.unitStatBar}`
-        }
-      >
-        {fill !== undefined && (
+      {fill !== undefined && (
+        <span
+          aria-hidden="true"
+          className={`${styles.budgetTrack} ${styles.unitStatBar}`}
+        >
           <span
             className={styles.budgetFill}
             data-status={status}
             style={{ width: `${Math.min(1, Math.max(0, fill)) * 100}%` }}
           />
-        )}
-      </span>
+        </span>
+      )}
     </div>
   );
 }

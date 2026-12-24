@@ -32,21 +32,16 @@ export function ProtoMechArmorTab({
   const armorControls = useProtoMechArmorControls(readOnly);
 
   return (
-    <div
-      className={`grid gap-6 lg:grid-cols-[minmax(0,1fr)_auto] ${className}`}
-      data-testid="protomech-armor-tab"
-    >
-      <div className="min-w-0 space-y-6">
-        <ProtoMechArmorPanelSection
-          readOnly={readOnly}
-          controls={armorControls}
-        />
-        <ProtoMechArmorAllocationSection
-          readOnly={readOnly}
-          controls={armorControls}
-        />
-      </div>
-      <div className="flex items-start justify-center">
+    <div className={`space-y-6 ${className}`} data-testid="protomech-armor-tab">
+      <ProtoMechArmorPanelSection
+        readOnly={readOnly}
+        controls={armorControls}
+      />
+      <ProtoMechArmorAllocationSection
+        readOnly={readOnly}
+        controls={armorControls}
+      />
+      <div className="flex justify-center">
         <ProtoMechArmorDiagram />
       </div>
     </div>

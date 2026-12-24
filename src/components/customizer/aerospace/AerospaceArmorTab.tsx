@@ -301,7 +301,7 @@ export function AerospaceArmorTab({
       className={`${cs.panel.main} ${className}`}
       data-testid="aerospace-armor-tab"
     >
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 xl:grid-cols-3">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         {/* Armor Configuration Section */}
         <section data-testid="aerospace-armor-config-section">
           <h3 className={cs.text.sectionTitle}>Armor Configuration</h3>
@@ -354,16 +354,17 @@ export function AerospaceArmorTab({
           />
         </section>
 
-        {/* Arc Allocation Section */}
-        <AerospaceArcAllocationSection
-          subType={subType}
-          tonnage={tonnage}
-          armorAllocation={armorAllocation}
-          readOnly={readOnly}
-          onArcArmorChange={handleArcArmorChange}
-        />
-
-        <AerospaceArmorDiagram className="lg:col-span-2 xl:col-span-1" />
+        {/* Arc Allocation Section, with the diagram under it */}
+        <div>
+          <AerospaceArcAllocationSection
+            subType={subType}
+            tonnage={tonnage}
+            armorAllocation={armorAllocation}
+            readOnly={readOnly}
+            onArcArmorChange={handleArcArmorChange}
+          />
+          <AerospaceArmorDiagram className="mt-4" />
+        </div>
       </div>
     </div>
   );
