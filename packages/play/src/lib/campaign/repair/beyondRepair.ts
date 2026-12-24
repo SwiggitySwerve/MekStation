@@ -63,8 +63,8 @@ function isBroken(state: IUnitCombatState, maxState?: IUnitMaxState): boolean {
 /**
  * The record of a unit a battle destroyed and the company brought off the
  * field. With its frame gone, or with no structure recorded, it stays as it
- * is. With nothing broken (only the crew was lost) it can fight. Otherwise it
- * is a wreck that waits for the workshop.
+ * is. With nothing broken (only the crew was lost) it can fight. Otherwise, or
+ * when its full values are not known, it is a wreck that waits for the workshop.
  */
 export function recoverWreck(
   state: IUnitCombatState,
@@ -75,7 +75,7 @@ export function recoverWreck(
     frameLost(state)
   )
     return state;
-  return isBroken(state, maxState)
+  return !maxState || isBroken(state, maxState)
     ? { ...state, wreckRecovered: true }
     : { ...state, combatReady: true };
 }
