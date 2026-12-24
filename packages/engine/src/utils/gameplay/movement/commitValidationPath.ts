@@ -9,7 +9,10 @@ import type { IMovementInvalidPayload } from '@/types/gameplay/GameSessionMoveme
 
 import { MovementType } from '@/types/gameplay';
 
-import type { ILateralShiftUnitContext } from './costContext';
+import type {
+  ILateralShiftUnitContext,
+  IMovementCostContext,
+} from './costContext';
 import type { IGroundTurnRules } from './groundTurnRules';
 
 import { hexDistance, hexEquals } from '../hexMath';
@@ -64,6 +67,7 @@ export function directTerrainBlockedStep(input: {
   readonly pilotAbilities?: readonly string[];
   readonly animalMimicGait?: boolean;
   readonly environmentalSpecialty?: string;
+  readonly vehicleTerrain?: IMovementCostContext['vehicleTerrain'];
 }): { readonly blockedReason: string; readonly mpCost: number } | null {
   if (input.movementType === MovementType.Jump) return null;
   if (hexDistance(input.from, input.to) !== 1) return null;
@@ -81,6 +85,7 @@ export function directTerrainBlockedStep(input: {
       pilotAbilities: input.pilotAbilities,
       animalMimicGait: input.animalMimicGait,
       environmentalSpecialty: input.environmentalSpecialty,
+      vehicleTerrain: input.vehicleTerrain,
     },
   );
   const step = getMovementStepCostBreakdown(
@@ -122,6 +127,7 @@ export function validateSuppliedMovementPath(input: {
   readonly pilotAbilities?: readonly string[];
   readonly animalMimicGait?: boolean;
   readonly environmentalSpecialty?: string;
+  readonly vehicleTerrain?: IMovementCostContext['vehicleTerrain'];
   /** Explicit typed unit/chassis facts for lateral shift legality. */
   readonly lateralShiftUnit?: ILateralShiftUnitContext;
   /** Path indexes entered backwards in a mixed move (`mixedMove.ts`). */
@@ -180,6 +186,7 @@ export function validateSuppliedMovementPath(input: {
     pilotAbilities: input.pilotAbilities,
     animalMimicGait: input.animalMimicGait,
     environmentalSpecialty: input.environmentalSpecialty,
+    vehicleTerrain: input.vehicleTerrain,
     lateralShiftUnit: input.lateralShiftUnit,
   };
   const costContext = movementCostContextForCapability(

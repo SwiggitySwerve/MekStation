@@ -141,7 +141,10 @@ export function resolveBotMovementCostContext(
   capability: IMovementCapability,
   unit: Pick<
     IAIUnitState,
-    'abilities' | 'animalMimicGait' | 'environmentalSpecialty'
+    | 'abilities'
+    | 'animalMimicGait'
+    | 'environmentalSpecialty'
+    | 'vehicleTerrain'
   >,
   movementContext?: IMovementCostContext,
 ): IMovementCostContext {
@@ -153,6 +156,7 @@ export function resolveBotMovementCostContext(
       pilotAbilities: unit.abilities,
       animalMimicGait: unit.animalMimicGait,
       environmentalSpecialty: unit.environmentalSpecialty,
+      vehicleTerrain: unit.vehicleTerrain,
     },
   );
 }

@@ -116,7 +116,6 @@ const WITHOUT_EFFECT: readonly (readonly [
   ['internal_bomb', 'Internal Bomb Bay', true],
   ['nimble_jumper', 'Nimble Jumper', true],
   ['rumble_seat', 'Rumble Seat', true],
-  ['scout_bike', 'Scout Bike', true],
   ['searchlight', 'Searchlight', true],
   ['trailer_hitch', 'Trailer Hitch', true],
   ['ubiquitous_is', 'Ubiquitous (Inner Sphere)', true, 'campaign'],
@@ -253,6 +252,14 @@ export const QUIRK_CATALOG: Record<string, IQuirkCatalogEntry> = {
     pipelines: ['to-hit', 'damage'],
     combatEffect: 'Gets no partial cover as a target',
     isPositive: false,
+  },
+  scout_bike: {
+    id: 'scout_bike',
+    name: 'Scout Bike',
+    category: 'piloting',
+    pipelines: ['movement'],
+    combatEffect: 'A hover or wheeled combat vehicle may enter light woods',
+    isPositive: true,
   },
   animalistic: {
     id: 'animalistic',
