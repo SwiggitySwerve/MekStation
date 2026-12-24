@@ -84,6 +84,9 @@ const TECH_BASE_OPTIONS = [
 // Display Rules
 // =============================================================================
 
+const isBattleMech = ({ family }: UnitInfo): boolean =>
+  family === undefined || family === 'battlemechs';
+
 /** How many matching units the list draws; the rest are found by searching. */
 const DRAWN_UNITS = 100;
 
@@ -156,12 +159,16 @@ export function UnitSelector({
         );
       })
       .sort((a, b) => {
-        // Sort by: unassigned first, then by known BV descending (absent/invalid BV last)
+        // Sort by: unassigned first, BattleMechs before the rest (a WarShip has the
+        // highest value of all), then known BV descending (absent/invalid BV last)
         const aAssigned = isUnitReferenceAssigned(assignedSet, a.id, a.family);
         const bAssigned = isUnitReferenceAssigned(assignedSet, b.id, b.family);
 
         if (aAssigned !== bAssigned) {
           return aAssigned ? 1 : -1;
+        }
+        if (isBattleMech(a) !== isBattleMech(b)) {
+          return isBattleMech(a) ? -1 : 1;
         }
 
         return (
@@ -328,7 +335,7 @@ export function UnitSelector({
                             // squad size; a platoon has none.
                             small === 'squad' && `${unit.tonnage} Troopers`
                           ) : knownTonnage !== null ? (
-                            `${knownTonnage}t`
+                            `${knownTonnage.toLocaleString('en-US')}t`
                           ) : (
                             <span aria-label="Tonnage unavailable">—</span>
                           )}

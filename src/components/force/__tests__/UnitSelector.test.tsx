@@ -168,3 +168,31 @@ describe('UnitSelector — alias normalization, duplicate ID isolation, malforme
     expect(screen.queryByText('NaN')).not.toBeInTheDocument();
   });
 });
+
+it('lists BattleMechs before a WarShip that is worth more', () => {
+  render(
+    <UnitSelector
+      isOpen
+      onClose={jest.fn()}
+      onSelect={jest.fn()}
+      units={[
+        {
+          ...sampleUnits[1],
+          id: 'capital:leviathan',
+          family: 'capital',
+          name: 'Leviathan III',
+          tonnage: 2400000,
+          bv: 386721,
+        },
+        sampleUnits[2],
+        sampleUnits[0],
+      ]}
+    />,
+  );
+
+  const rows = screen.getAllByRole('listitem').map((row) => row.textContent);
+  expect(rows[0]).toContain('Tomahawk C');
+  expect(rows[1]).toContain('Atlas AS7-D');
+  expect(rows[2]).toContain('Leviathan III');
+  expect(rows[2]).toContain('2,400,000t');
+});

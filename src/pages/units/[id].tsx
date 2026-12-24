@@ -15,7 +15,6 @@ import {
 } from '@/components/ui';
 import { SavedDesignEligibility } from '@/components/units/SavedDesignEligibility';
 import { UnitDesignDownloads } from '@/components/units/UnitDesignDownloads';
-import { UnitQuirkSummary } from '@/components/units/UnitQuirkSummary';
 import {
   useRestoreVersion,
   useVersionHistory,

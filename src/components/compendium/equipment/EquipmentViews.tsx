@@ -230,7 +230,10 @@ export function EquipmentListView({
   );
 }
 
-/** The table's columns. The name is the link to the equipment's page. */
+/**
+ * The table's columns, what a weapon does first, so that a phone shows it
+ * without scrolling sideways. The name is the link to the equipment's page.
+ */
 const EQUIPMENT_COLUMNS: readonly DataColumn<EquipmentEntry>[] = [
   {
     key: 'name',
@@ -278,29 +281,6 @@ const EQUIPMENT_COLUMNS: readonly DataColumn<EquipmentEntry>[] = [
     },
   },
   {
-    key: 'tech',
-    header: 'Tech',
-    cell: (eq) =>
-      eq.techBase && (
-        <TechBaseBadge
-          techBase={eq.techBase}
-          sharedTechBase={eq.sharedTechBase}
-        />
-      ),
-  },
-  {
-    key: 'weight',
-    header: 'Weight',
-    numeric: true,
-    cell: (eq) => fixedAmount(eq.weight, eq) ?? 'Varies',
-  },
-  {
-    key: 'slots',
-    header: 'Slots',
-    numeric: true,
-    cell: (eq) => fixedAmount(eq.criticalSlots, eq) ?? 'Varies',
-  },
-  {
     key: 'damage',
     header: 'Damage',
     numeric: true,
@@ -315,22 +295,45 @@ const EQUIPMENT_COLUMNS: readonly DataColumn<EquipmentEntry>[] = [
     cell: (eq) => <span className="text-accent">{eq.heat ?? '-'}</span>,
   },
   {
-    key: 'minimum',
-    header: 'Min Range',
-    numeric: true,
-    cell: (eq) => eq.ranges?.minimum || '-',
-  },
-  {
     key: 'range',
     header: 'Range (S/M/L)',
     numeric: true,
     cell: (eq) => weaponRangeText(eq) ?? '-',
   },
   {
+    key: 'minimum',
+    header: 'Min Range',
+    numeric: true,
+    cell: (eq) => eq.ranges?.minimum || '-',
+  },
+  {
     key: 'shots',
     header: 'Shots/Ton',
     numeric: true,
     cell: (eq) => eq.ammoPerTon || '-',
+  },
+  {
+    key: 'weight',
+    header: 'Weight',
+    numeric: true,
+    cell: (eq) => fixedAmount(eq.weight, eq) ?? 'Varies',
+  },
+  {
+    key: 'slots',
+    header: 'Slots',
+    numeric: true,
+    cell: (eq) => fixedAmount(eq.criticalSlots, eq) ?? 'Varies',
+  },
+  {
+    key: 'tech',
+    header: 'Tech',
+    cell: (eq) =>
+      eq.techBase && (
+        <TechBaseBadge
+          techBase={eq.techBase}
+          sharedTechBase={eq.sharedTechBase}
+        />
+      ),
   },
 ];
 

@@ -173,7 +173,7 @@ function CombatStatsGrid({
         titleColor="rose"
       >
         <StatList>
-          <StatRow label="Damage" value={damage.full} highlight />
+          <StatRow label="Damage" value={damage.full} highlight mono={false} />
           {equipment.heat !== undefined && (
             <StatRow label="Heat" value={equipment.heat} />
           )}
