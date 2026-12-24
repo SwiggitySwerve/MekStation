@@ -3,13 +3,20 @@
  * campaign is saved. Uses the refit action, the day step, the campaign's own
  * database and the battle builder.
  */
+import type { NextApiRequest, NextApiResponse } from 'next';
+
+import { createMocks } from 'node-mocks-http';
+
 import type { IRefitWork } from '@/lib/campaign/refit/refitWork';
 import type { IRefitOrder } from '@/types/campaign/Refit';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 import type { IAppliedCombatOutcome } from '@/types/combat/CombatOutcome';
 import type { IForce } from '@/types/force';
+import type { IGameSession } from '@/types/gameplay/GameSessionInterfaces';
 import type { MechBuildConfig } from '@/utils/construction/constructionRules/types';
 
+import assignedDesignHandler from '@/api-routes/campaignAssignedDesignRoute';
+import { deriveAdaptedUnitsFromSession } from '@/engine/InteractiveSession.recovery';
 import { buildPreparedBattleData } from '@/lib/battle-session/preBattleSessionBuilder';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
 import { serializeRosterEntry } from '@/lib/campaign/persistence/rosterEntry';
@@ -17,6 +24,7 @@ import { refitProcessor } from '@/lib/campaign/processors/refitProcessor';
 import { DEFAULT_UNIT_CONFIGURATION } from '@/lib/campaign/refit/unitConfiguration';
 import { partsNeeded } from '@/lib/campaign/repair/partsNeeded';
 import { isActiveRepairTicket } from '@/lib/campaign/repair/repairTicketLifecycle';
+import { readRecordedCatalogDesigns } from '@/lib/multiplayer/server/coopMissionAssignedDesign';
 import {
   readCampaign,
   saveCampaign,
@@ -154,10 +162,12 @@ async function workRefit(): Promise<void> {
   throw new Error('the refit never finished');
 }
 
-/** Armor the unit brings to a battle launched now. */
-async function armorInBattle(): Promise<Record<string, number>> {
+type IPreparedBattle = Awaited<ReturnType<typeof buildPreparedBattleData>>;
+
+/** The battle as the campaign launches it now. */
+function prepareBattle(): Promise<IPreparedBattle> {
   const [unit] = roster().units;
-  const { playerAdapted } = await buildPreparedBattleData({
+  return buildPreparedBattleData({
     playerForce: {
       assignments: [
         { unitId: unit.unitRef, pilotId: null, rosterUnitId: unit.unitId },
@@ -168,6 +178,11 @@ async function armorInBattle(): Promise<Record<string, number>> {
     campaignRoster: roster().units,
     readCampaignDesign: async (bound) => readAssignedDesign(live().id, bound),
   });
+}
+
+/** Armor the unit brings to a battle launched now. */
+async function armorInBattle(): Promise<Record<string, number>> {
+  const { playerAdapted } = await prepareBattle();
   return playerAdapted[0].armor as Record<string, number>;
 }
 
@@ -232,6 +247,101 @@ it('sends the refitted unit into the next battle', async () => {
     unitName: 'Atlas AS7-D Refit',
   });
   save(3);
+});
+
+/** Reopen a battle by its address, asking the campaign's own server route. */
+async function reopenBattle(battle: IPreparedBattle): Promise<number> {
+  const [unit] = battle.playerAdapted;
+  const session = {
+    config: { campaignId: live().id },
+    units: [{ id: unit.id, unitRef: atlas.id, side: GameSide.Player }],
+  } as unknown as IGameSession;
+  const [recovered] = await deriveAdaptedUnitsFromSession(
+    session,
+    undefined,
+    battle.assignedCatalogUnits?.map((entry) => ({
+      ...entry,
+      sessionUnitId: unit.id,
+    })),
+  );
+  return (recovered.armor as Record<string, number>).left_arm;
+}
+
+describe('a battle fought before the refit', () => {
+  beforeEach(() => {
+    jest.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = new URL(String(input), 'http://localhost');
+      const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
+        method: 'GET',
+        query: { id: live().id, ...Object.fromEntries(url.searchParams) },
+      });
+      assignedDesignHandler(req, res);
+      return {
+        status: res._getStatusCode(),
+        json: async () => res._getJSONData(),
+      } as Response;
+    });
+  });
+
+  it('opens with the old design while the refit runs and after it', async () => {
+    save(0);
+    const battle = await prepareBattle();
+    expect(await reopenBattle(battle)).toBe(34);
+    await orderRefit();
+    save(1);
+    expect(await reopenBattle(battle)).toBe(34);
+    await workRefit();
+    save(2);
+    expect((await armorInBattle()).left_arm).toBe(30);
+    expect(await reopenBattle(battle)).toBe(34);
+    // A hosted match reads the same record on the server.
+    const hosted = readRecordedCatalogDesigns(
+      {
+        campaignId: live().id,
+        assignedCatalogUnits: battle.assignedCatalogUnits?.map((entry) => ({
+          ...entry,
+          sessionUnitId: UNIT,
+        })),
+      },
+      new Map([[UNIT, atlas.id]]),
+    );
+    expect(hosted.get(UNIT)?.design.id).toBe(atlas.id);
+  });
+
+  it('opens after a refit that finished before old designs were kept', async () => {
+    save(0);
+    const battle = await prepareBattle();
+    await orderRefit();
+    save(1);
+    await workRefit();
+    save(2);
+    for (const table of ['construction', 'assignment'])
+      getSQLiteService()
+        .getDatabase()
+        .prepare(
+          `DELETE FROM campaign_unit_${table} WHERE unit_id LIKE 'before-refit:%'`,
+        )
+        .run();
+    expect(await reopenBattle(battle)).toBe(34);
+  });
+
+  it('stays closed when the recorded design cannot be proved', async () => {
+    save(0);
+    const battle = await prepareBattle();
+    await orderRefit();
+    save(1);
+    await workRefit();
+    save(2);
+    await expect(
+      reopenBattle({
+        ...battle,
+        assignedCatalogUnits: battle.assignedCatalogUnits?.map((entry) => ({
+          ...entry,
+          digest: 'a'.repeat(64),
+        })),
+      }),
+    ).rejects.toThrow('Cannot verify the assigned design');
+  });
 });
 
 it('pays for a refit once when it is ordered', async () => {
@@ -643,18 +753,7 @@ function savePulseLaserDesign() {
 
 /** The weapons the unit brings to a battle launched now, by location. */
 async function weaponsInBattle(): Promise<string> {
-  const [unit] = roster().units;
-  const { playerAdapted } = await buildPreparedBattleData({
-    playerForce: {
-      assignments: [
-        { unitId: unit.unitRef, pilotId: null, rosterUnitId: unit.unitId },
-      ],
-    } as unknown as IForce,
-    opponentForce: undefined,
-    pilots: [],
-    campaignRoster: roster().units,
-    readCampaignDesign: async (bound) => readAssignedDesign(live().id, bound),
-  });
+  const { playerAdapted } = await prepareBattle();
   return JSON.stringify(playerAdapted[0].weapons);
 }
 

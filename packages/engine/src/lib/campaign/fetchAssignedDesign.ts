@@ -15,8 +15,8 @@
 
 import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 import type {
+  AssignedDesignRequest,
   AssignedDesignResult,
-  AssignedDesignUnit,
 } from '@/types/campaign/AssignedDesign';
 
 import { matchesAssignedConstruction } from '@/lib/campaign/assignedDesignIdentity';
@@ -72,7 +72,7 @@ function refusalMessage(payload: unknown, status: number): string | null {
 
 export async function fetchAssignedDesign(
   campaignId: string,
-  unit: AssignedDesignUnit,
+  unit: AssignedDesignRequest,
 ): Promise<AssignedDesignResult> {
   const source = parseRosterUnitSource(unit.unitSource);
   if (!campaignId || !unit.unitId || source.kind === 'invalid')
@@ -83,6 +83,7 @@ export async function fetchAssignedDesign(
   if (unit.unitSource !== undefined) query.set('unitSource', unit.unitSource);
   if (unit.sourceVersion !== undefined)
     query.set('sourceVersion', String(unit.sourceVersion));
+  if (unit.digest !== undefined) query.set('digest', unit.digest);
 
   let response: Response;
   try {

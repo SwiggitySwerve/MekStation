@@ -8,6 +8,7 @@ import { parseRosterUnitSource } from '@/types/campaign/RosterUnitSource';
 
 import {
   deleteCampaignUnitConstruction,
+  keepReplacedConstruction,
   matchesAssignment,
   readCampaignUnitConstruction,
   writeCampaignUnitConstruction,
@@ -133,6 +134,7 @@ function deliverRefitDesigns(
         throw new CampaignAssignmentError(
           `Refit design ${identity.unitRef} version ${identity.sourceVersion} is unavailable for ${order.unitId}.`,
         );
+      if (existing) keepReplacedConstruction(db, existing);
       deleteCampaignUnitConstruction(db, campaignId, order.unitId);
       writeCampaignUnitConstruction(db, { campaignId, ...identity, data });
     }

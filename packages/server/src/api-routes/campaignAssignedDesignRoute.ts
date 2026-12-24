@@ -3,8 +3,9 @@
  * design copy (preserve-design-and-campaign-unit-identity task 1.2.2).
  *
  * Query: `unitId` (required), `unitRef`, `unitSource`, `sourceVersion` -
- * the identity the caller holds for that unit. No other parameter is
- * accepted, so no client content can reach the answer.
+ * the identity the caller holds for that unit - and `digest`, the copy an
+ * earlier battle recorded. No other parameter is accepted, so no client
+ * content can reach the answer.
  *
  * The route runs the same checks as `GET /api/campaigns/:id` (missing,
  * corrupt or invalid-authority row, then the stored-record reader gate),
@@ -12,6 +13,10 @@
  * unless the caller's ref, source and version equal the stored unit's.
  * Only then does it read the copy, with the stored identity, in the same
  * read transaction as the roster.
+ *
+ * With `digest` the roster is not asked, since the unit may have been
+ * refitted or sold since that battle: the answer is the design with exactly
+ * that digest, or a refusal.
  *
  * Answers:
  * - 200 `{ kind: 'bound', unitSource, design, digest }` - the copy.
@@ -27,8 +32,8 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
 
 import type {
+  AssignedDesignRequest,
   AssignedDesignResult,
-  AssignedDesignUnit,
 } from '@/types/campaign/AssignedDesign';
 
 import {
@@ -57,8 +62,10 @@ const QUERY_KEYS = new Set([
   'unitRef',
   'unitSource',
   'sourceVersion',
+  'digest',
 ]);
 const VERSION_PATTERN = /^[1-9][0-9]*$/;
+const DIGEST_PATTERN = /^[0-9a-f]{64}$/;
 
 function refused(message: string): Refused {
   return { kind: 'refused', message };
@@ -67,7 +74,7 @@ function refused(message: string): Refused {
 /** The identity the caller asserts, or null for a query this route does not take. */
 function parseIdentity(
   query: NextApiRequest['query'],
-): AssignedDesignUnit | null {
+): AssignedDesignRequest | null {
   if (Object.keys(query).some((key) => !QUERY_KEYS.has(key))) return null;
   const single = (key: string): string | undefined | null => {
     const value = query[key];
@@ -78,7 +85,9 @@ function parseIdentity(
   const unitRef = single('unitRef');
   const unitSource = single('unitSource');
   const version = single('sourceVersion');
+  const digest = single('digest');
   if (typeof unitId !== 'string') return null;
+  if (digest === null || (digest && !DIGEST_PATTERN.test(digest))) return null;
   if (unitRef === null || unitSource === null || version === null) return null;
   if (
     unitSource !== undefined &&
@@ -92,7 +101,7 @@ function parseIdentity(
     sourceVersion = Number(version);
     if (!isSavedDesignVersion(sourceVersion)) return null;
   }
-  return { unitId, unitRef, unitSource, sourceVersion };
+  return { unitId, unitRef, unitSource, sourceVersion, digest };
 }
 
 /** Copy only the result's own fields: nothing else leaves this route. */
@@ -136,7 +145,7 @@ function resolve(
   req: NextApiRequest,
   res: NextApiResponse,
   campaignId: string,
-  asked: AssignedDesignUnit,
+  asked: AssignedDesignRequest,
 ): Outcome {
   const db = getSQLiteService().getDatabase();
   return db.transaction((): Outcome => {
@@ -156,6 +165,16 @@ function resolve(
       })
     )
       return { kind: 'answered' };
+
+    if (asked.digest !== undefined) {
+      const earlier = readAssignedDesign(campaignId, asked, db);
+      return earlier.kind === 'bound' && earlier.digest === asked.digest
+        ? respond(200, project(earlier))
+        : respond(
+            409,
+            refused(`no design of ${asked.unitId} has the recorded digest`),
+          );
+    }
 
     const units = stored.record.body.rosterProjection?.units ?? [];
     const matches = units.filter((unit) => unit.unitId === asked.unitId);

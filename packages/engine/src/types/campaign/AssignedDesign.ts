@@ -10,6 +10,15 @@ export type AssignedDesignUnit = Pick<
   'unitId' | 'unitRef' | 'unitSource' | 'sourceVersion'
 >;
 
+/**
+ * What a reader is asked for. With the digest a battle recorded, a design the
+ * unit has since been refitted out of is still found; without it, only the
+ * unit's present design is.
+ */
+export type AssignedDesignRequest = AssignedDesignUnit & {
+  readonly digest?: string;
+};
+
 /** Browser match metadata, outside GameCreated and its historical schemas. */
 export interface IAssignedCatalogUnit {
   readonly sessionUnitId: string;

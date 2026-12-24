@@ -18,6 +18,9 @@ use its predicates instead of repeating status classifications.
   parts the new design keeps or moves. A part the design no longer has takes
   its damage with it, and its open repair ticket is cancelled. An order that
   recorded no parts keeps all damage and tickets.
+- Battles from before the refit still open with the design they were fought
+  with. The server keeps the replaced built-in copy and gives it out only for
+  the digest the battle recorded; a battle holds its own custom designs.
 - Orders from before designs were recorded cannot be finished without guessing
   weapons and armor placement. The day step cancels them with a warning.
 - Work is paid for when it is ordered, in the same campaign change, at the
