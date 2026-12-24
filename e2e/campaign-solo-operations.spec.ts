@@ -66,6 +66,11 @@ test.describe('Solo campaign operations @campaign', () => {
     page,
     context,
   }) => {
+    // Windows of one browser tell each other about a save. This one hears
+    // nothing, as on another device, so the server has to refuse it.
+    await page.addInitScript(() => {
+      Reflect.deleteProperty(window, 'BroadcastChannel');
+    });
     const initial = await createCompany(page);
     const reviewed = await stage(page, initial, initial.units[0].unit.unitId);
     const editor = await context.newPage();
