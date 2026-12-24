@@ -106,24 +106,26 @@ function PendingUnits({
   const next = known[(known.indexOf(shown ?? '') + 1) % known.length];
   const label = `${pending.length} left to act`;
   return (
-    <button
-      type="button"
-      className={styles.pending}
-      data-testid="compact-pending"
-      data-map-fit-inset
-      data-minimap-avoid
-      disabled={!next}
-      aria-label={
-        next ? `${label}. Show ${view.eventActorLookup[next]}` : label
-      }
-      title={next ? 'Show the next unit to act' : undefined}
-      onClick={() => {
-        controls.centerOnUnit(next);
-        setShown(next);
-      }}
-    >
-      <strong>{pending.length}</strong> Left
-    </button>
+    <span className={styles.pendingSlot}>
+      <button
+        type="button"
+        className={styles.pending}
+        data-testid="compact-pending"
+        data-map-fit-inset
+        data-minimap-avoid
+        disabled={!next}
+        aria-label={
+          next ? `${label}. Show ${view.eventActorLookup[next]}` : label
+        }
+        title={next ? 'Show the next unit to act' : undefined}
+        onClick={() => {
+          controls.centerOnUnit(next);
+          setShown(next);
+        }}
+      >
+        <strong>{pending.length}</strong> <span>Left</span>
+      </button>
+    </span>
   );
 }
 

@@ -170,6 +170,18 @@
     bottom: auto;
     left: max(var(--edge), env(safe-area-inset-left));
   }
+  /* Folded, it is as narrow as those buttons and covers no framed unit. */
+  .battle:has(.systems:not([hidden]) button)
+    .field
+    [data-testid='map-paint-key']:has([aria-expanded='false']) {
+    width: 46px;
+    padding-inline: 0;
+  }
+  .field [data-testid='map-paint-key'] > [aria-expanded='false'] {
+    width: 100%;
+    padding-inline: 0;
+    text-align: center;
+  }
   /* Beside the folded strip of automatic steps, which has that corner. */
   .battle:has(.systems:not([hidden]) button):has([data-folded])
     .field
@@ -644,8 +656,21 @@ section.panel[data-battle-panel='orders'] {
 .controls .status strong {
   font-size: 12px;
 }
-/* The amber count says units still owe an action. */
+/* The amber count says units still owe an action. It takes no width, so the
+   phase pill and the panel under it stay centered. */
+.pendingSlot {
+  display: flex;
+  width: 0;
+  margin-left: -6px;
+}
 .controls .row .pending {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  margin-left: 6px;
+  pointer-events: auto;
   min-height: 44px;
   min-width: 44px;
   border: 0;
@@ -661,6 +686,11 @@ section.panel[data-battle-panel='orders'] {
 .pending strong {
   color: var(--tactical-warning);
   font-size: 14px;
+}
+@media (max-width: 339px) {
+  .pending span {
+    display: none;
+  }
 }
 .controls .row.bottom {
   position: relative;
