@@ -37,6 +37,8 @@ export function whyUnitStaysHome(
   state: IUnitCombatState,
   maxState?: IUnitMaxState,
 ): string | undefined {
+  // An old or partial record without locations says nothing about damage.
+  if (!state.currentStructurePerLocation) return undefined;
   // Only a 'Mech has a center torso.
   const mech = [
     ...Object.keys(state.currentStructurePerLocation),

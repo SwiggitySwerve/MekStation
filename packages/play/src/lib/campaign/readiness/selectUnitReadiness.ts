@@ -187,9 +187,7 @@ export function selectUnitReadiness({
   const blockingRepairTickets = repairTickets.filter((ticket) =>
     BLOCKING_REPAIR_STATUSES.has(ticket.status),
   );
-  // A written-off record of an old save may hold no locations to ask about.
-  const staysHome =
-    readiness !== 'Destroyed' && state && whyUnitStaysHome(state, maxima);
+  const staysHome = state && whyUnitStaysHome(state, maxima);
   if (readiness === 'Destroyed') {
     reasons.push({
       code: 'unit_destroyed',
