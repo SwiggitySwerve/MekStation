@@ -145,6 +145,13 @@ describe('what a plan says', () => {
     expect(setUp().plan().summary.controlRolls).toEqual([]);
   });
 
+  it('counts fuel only where the battle does', () => {
+    expect(setUp().plan().summary.fuel).toBeNull();
+    const { plan, unit, grid } = setUp({ fuelRate: 1, fuelRemaining: 3 });
+    expect(plan({ altitude: 6 }).summary.fuel).toEqual({ burnt: 3, held: 3 });
+    expect(velocityLimits(unit, grid, {}).max).toBe(3);
+  });
+
   it('draws no path for refused orders', () => {
     const { unit, grid } = setUp();
     expect(

@@ -2,7 +2,7 @@
  * How the computer flies an aircraft over a ground map, in a player's battle
  * and in the simulator alike. As MegaMek's AeroGroundPathFinder it stays slow
  * and within safe thrust, keeps to the height from which it can strike and
- * prefers a path over an enemy; a damaged one leaves for good. It rolls no
+ * prefers a path over an enemy; a damaged one, or one low on fuel, leaves for good. It rolls no
  * dice, so the same battle flies the same way.
  */
 import type {
@@ -26,6 +26,7 @@ import {
   planFlight,
   type IAircraftOrders,
 } from './flightState';
+import { fuelIsLow } from './fuel';
 
 /** The computer flies no faster over a ground map (AeroGroundPathFinder:70). */
 const FASTEST = 3;
@@ -129,7 +130,10 @@ export function chooseFlight(
 ): IAircraftOrders | undefined {
   const aircraft = flyingAircraft(unit);
   if (!aircraft) return undefined;
-  const leaving = unit.isRetreating === true || unit.isWithdrawing === true;
+  const leaving =
+    unit.isRetreating === true ||
+    unit.isWithdrawing === true ||
+    fuelIsLow(unit);
   const view: IPilotView = {
     grid,
     leaving,

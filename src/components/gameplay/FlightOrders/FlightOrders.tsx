@@ -81,8 +81,10 @@ function Summary({
   return (
     <>
       <p data-testid="flight-summary">
-        Thrust {thrust} of {safeThrust} safe, {maxThrust} maximum. Ends at
-        altitude {summary.altitude}.
+        Thrust {thrust} of {safeThrust} safe, {maxThrust} maximum.{' '}
+        {summary.fuel &&
+          `Burns ${summary.fuel.burnt} of ${summary.fuel.held} fuel. `}
+        Ends at altitude {summary.altitude}.
         {summary.leftMap &&
           (leavesForGood
             ? ' Leaves the battle at the end of the turn.'

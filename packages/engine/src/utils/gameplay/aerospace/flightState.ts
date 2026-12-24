@@ -28,6 +28,7 @@ import {
   type IFlyingAircraft,
   type IFlightOrders,
 } from './flight';
+import { fuelFor } from './fuel';
 import { effectiveSafeThrust } from './state';
 
 export interface IAircraftOrders extends IFlightOrders {
@@ -154,9 +155,13 @@ export function planFlight(
     return refused('It is over the map already');
   }
   const aircraft = flyingAircraft(unit, entry);
-  return aircraft
-    ? flyPath(aircraft, orders, (hex) => isInBounds(grid, hex))
-    : refused('Only an aircraft flies');
+  if (!aircraft) return refused('Only an aircraft flies');
+  const flown = flyPath(aircraft, orders, (hex) => isInBounds(grid, hex));
+  const burnt = flown.ok ? fuelFor(unit, flown.flight.thrust) : undefined;
+  if (!flown.ok || !burnt) return flown;
+  return burnt.refusal
+    ? refused(burnt.refusal)
+    : { ok: true, flight: { ...flown.flight, fuel: burnt.fuel } };
 }
 
 /**
@@ -194,6 +199,7 @@ export function flightRecord(
     straightHexes: flight.straightHexes,
     thrustInOneHex: flight.thrustInOneHex,
     ...(flight.overThrust ? { overThrust: true as const } : {}),
+    ...(flight.fuel ? { fuel: flight.fuel } : {}),
     ...(flight.leftMap
       ? { exit: leaveForGood ? ('for-good' as const) : ('return' as const) }
       : {}),
@@ -218,6 +224,7 @@ export function flownCombatState(
         altitude: flight.altitude,
         currentVelocity: flight.velocity,
         nextVelocity: flight.velocity,
+        fuelRemaining: Math.max(0, state.fuelRemaining - (flight.fuel ?? 0)),
         ...(flight.entered ? { offMap: false, offMapReturnTurn: -1 } : {}),
         flight: {
           path: payload.path ?? [unit.position],

@@ -382,6 +382,7 @@ const aerospaceInitSchema = z
       .strict(),
     heatSinks: finiteNumber,
     fuelPoints: finiteNumber,
+    fuelRate: z.literal(0.5).optional(),
     safeThrust: finiteNumber,
     maxThrust: finiteNumber,
     altitude: finiteNumber.optional(),

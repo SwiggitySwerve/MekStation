@@ -108,6 +108,8 @@ export interface IAerospaceCombatState {
   readonly heatSinks: number;
   /** Fuel points remaining. */
   fuelRemaining: number;
+  /** Set where fuel counts: 0.5 burns half (`fuel.ts`). */
+  readonly fuelRate?: 1 | 0.5;
   /** Running count of failed control rolls this battle. */
   controlRollsFailed: number;
   /** Set by a failed control roll until a recovery roll passes. */

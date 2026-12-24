@@ -115,6 +115,11 @@ export function tryAdaptAerospaceUnit(
       heatSinks.count,
     ),
     fuelPoints: definition.fuel,
+    // ConvFighter.java:107 asks for a fusion engine.
+    ...(unitType === UnitType.CONVENTIONAL_FIGHTER &&
+    definition.engine?.type !== 'FUSION'
+      ? { fuelRate: 0.5 as const }
+      : {}),
     safeThrust,
     maxThrust,
     // Aero.java:3154 (MegaMek 48fcb2f64): an aircraft starts at altitude 5.

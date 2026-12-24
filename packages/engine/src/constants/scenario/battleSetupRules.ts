@@ -2,6 +2,7 @@
  * Optional rules a player can switch on for a battle, as ids in
  * `config.optionalRules`. Quick Game and encounters offer the same ones.
  */
+import { FUEL_CONSUMPTION } from '@/utils/gameplay/aerospace/fuelId';
 import { CAPPED_AMMO_EXPLOSIONS } from '@/utils/gameplay/ammoTracking/cappedExplosions';
 import { CALLED_SHOTS } from '@/utils/gameplay/calledShotsId';
 import { ATM_GROUPS_OF_SIX } from '@/utils/gameplay/clusterWeapons/atmGroups';
@@ -147,11 +148,19 @@ export const CALLED_SHOTS_OPTION: IBattleSetupRule = {
     'A weapon may call its shot High, Low, Left or Right for +3 to hit, which changes where it lands.',
 };
 
+export const FUEL_COUNTS: IBattleSetupRule = {
+  id: FUEL_CONSUMPTION,
+  label: 'Aircraft Burn Fuel',
+  description:
+    'Each point of thrust burns 1 fuel, above safe thrust 2. An aircraft without fuel can only glide until it falls.',
+};
+
 /** What a hosted match offers besides the Core rules. */
 export const HOSTED_BATTLE_RULES: readonly IBattleSetupRule[] = [
   SPRINTING,
   CALLED_SHOTS_OPTION,
   STARTING_FIRES,
+  FUEL_COUNTS,
   USE_DESIGN_QUIRKS,
 ];
 

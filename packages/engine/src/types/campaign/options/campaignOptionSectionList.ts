@@ -213,6 +213,7 @@ export const CAMPAIGN_OPTION_SECTIONS: readonly IOptionSection[] = [
       { key: 'tacopsSprint' },
       { key: 'calledShots' },
       { key: 'startingFires' },
+      { key: 'fuelConsumption' },
     ],
   },
   {

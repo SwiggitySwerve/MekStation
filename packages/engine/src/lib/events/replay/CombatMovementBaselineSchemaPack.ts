@@ -75,6 +75,7 @@ const flownSchema = z
     straightHexes: finiteInt,
     thrustInOneHex: finiteInt,
     overThrust: z.literal(true).optional(),
+    fuel: finiteInt.optional(),
     exit: z.enum(['return', 'for-good']).optional(),
     entered: z.literal(true).optional(),
   })

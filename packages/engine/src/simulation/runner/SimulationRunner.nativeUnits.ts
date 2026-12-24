@@ -28,6 +28,7 @@ import {
 } from '@/types/gameplay';
 import { formatUnitReference } from '@/types/unit/UnitIndex';
 import { isAerospaceUnitType } from '@/utils/construction/aerospace/aerospaceBVUnitAdapter';
+import { withBattleFuel } from '@/utils/gameplay/aerospace/fuel';
 import { isArmorPiercingBin } from '@/utils/gameplay/armorPiercing';
 import { roll2d6 } from '@/utils/gameplay/diceTypes';
 import { applyEvent, createInitialUnitState } from '@/utils/gameplay/gameState';
@@ -103,10 +104,14 @@ export function runnerConstruction(
   return {
     unit,
     movement: toMovementCapability(adapted),
-    state: createInitialUnitState(
-      withBattleQuirks(unit, optionalRules),
-      data.position,
-      facingForPositionedUnit(side),
+    state: withBattleFuel(
+      createInitialUnitState(
+        withBattleQuirks(unit, optionalRules),
+        data.position,
+        facingForPositionedUnit(side),
+      ),
+      unit,
+      optionalRules,
     ),
     weapons: adapted.weapons.map(withCatalogFiringModes),
   };

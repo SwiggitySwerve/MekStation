@@ -215,6 +215,8 @@ export interface IFlightSummary {
   readonly safeThrust: number;
   readonly maxThrust: number;
   readonly altitude: number;
+  /** Fuel this flight burns and what is in the tank; null where it is free. */
+  readonly fuel: { readonly burnt: number; readonly held: number } | null;
   /** What the End phase will roll for because of this flight. */
   readonly controlRolls: readonly string[];
   readonly leftMap: boolean;
@@ -283,6 +285,13 @@ export function flightPlan(
       safeThrust: aircraft?.safeThrust ?? 0,
       maxThrust: aircraft?.maxThrust ?? 0,
       altitude: flight.altitude,
+      fuel:
+        flight.fuel === undefined || unit.combatState?.kind !== 'aero'
+          ? null
+          : {
+              burnt: flight.fuel,
+              held: unit.combatState.state.fuelRemaining,
+            },
       // Heat is settled before the End phase, so only the flight's own causes
       // are asked for. The dice do not matter: only the reasons are read.
       controlRolls: aerospaceControlChecks(

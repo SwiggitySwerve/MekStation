@@ -68,6 +68,13 @@ describe('FlightOrders', () => {
     expect(fly).not.toHaveBeenCalled();
   });
 
+  it('says what the flight burns where fuel counts', () => {
+    open({ fuelRate: 1 });
+    expect(screen.getByTestId('flight-summary')).toHaveTextContent(
+      'maximum. Burns 1 of 40 fuel. Ends at altitude 5.',
+    );
+  });
+
   it('offers leaving for good only to a flight that leaves the map', () => {
     const { fly } = open();
     expect(screen.queryByRole('switch')).toBeNull();

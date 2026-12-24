@@ -63,6 +63,8 @@ export interface IFlight {
   /** The most thrust spent without entering a new hex. */
   readonly thrustInOneHex: number;
   readonly overThrust: boolean;
+  /** Fuel burnt, in a battle where fuel counts. */
+  readonly fuel?: number;
   /** The aircraft flew over the edge after the last hex of `path`. */
   readonly leftMap: boolean;
 }

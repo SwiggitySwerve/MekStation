@@ -29,6 +29,8 @@ export interface IFlownMove {
   /** The most thrust spent without entering a new hex. */
   readonly thrustInOneHex: number;
   readonly overThrust?: true;
+  /** Fuel burnt, in a battle where fuel counts. */
+  readonly fuel?: number;
   /** It flew over the edge: to come back, or for good. */
   readonly exit?: 'return' | 'for-good';
   /** It came back onto the map at `from`. */
