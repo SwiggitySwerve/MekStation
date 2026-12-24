@@ -314,6 +314,35 @@ describe('test result cache key', () => {
     expect(before.repoWide).toBe(false);
   });
 
+  it('does not key on a folder that a file names only in a comment', () => {
+    const root = makeRepo({
+      'docs/a.md': 'one\n',
+      'public/data.json': '{}\n',
+      'src/reader.ts':
+        "/**\n * Written up in `docs/a.md`.\n */\nimport * as fs from 'fs';\n// see docs/a.md\nexport const read = () => fs.readFileSync('public/data.json');\n",
+      'src/r.test.ts': "import './reader';\n",
+      'src/named.test.ts':
+        "import * as fs from 'fs';\nfs.readFileSync('docs/a.md'); // the record\n",
+    });
+    const before = keyOf(root, 'src/r.test.ts');
+    const named = keyOf(root, 'src/named.test.ts').key;
+    expect(before.repoWide).toBe(false);
+    write(root, { 'docs/a.md': 'two\n' });
+    expect(keyOf(root, 'src/r.test.ts').key).toBe(before.key);
+    expect(keyOf(root, 'src/named.test.ts').key).not.toBe(named);
+    write(root, { 'public/data.json': '{"a":1}\n' });
+    expect(keyOf(root, 'src/r.test.ts').key).not.toBe(before.key);
+  });
+
+  it('keys on the whole repo when a file reads and names its folder only in a comment', () => {
+    const root = makeRepo({
+      'docs/a.md': 'one\n',
+      'src/r.test.ts':
+        "// reads docs/a.md\nimport * as fs from 'fs';\nexport const read = (file) => fs.readFileSync(file);\n",
+    });
+    expect(keyOf(root, 'src/r.test.ts').repoWide).toBe(true);
+  });
+
   it('keys on the env vars the closure reads, and refuses a bare process.env', () => {
     const root = makeRepo({
       'src/lib/flag.ts': 'export const on = process.env.FEATURE_X === "1";\n',

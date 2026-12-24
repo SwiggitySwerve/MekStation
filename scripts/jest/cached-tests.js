@@ -19,7 +19,9 @@
  *     @swc/core, or if a file does not parse, nothing is dropped,
  *   - the "data inputs" it can read: if any closure file uses fs read APIs,
  *     the digest of every repo directory the closure names (public/data/,
- *     docs/, ...), or of the WHOLE repo when it names none; a file
+ *     docs/, ...), or of the WHOLE repo when it names none (a comment line names
+ *     nothing: a doc comment in SQLiteService.ts used to key two server tests in
+ *     three on all of packages/ and src/); a file
  *     using __dirname adds its own directory, widened to the ancestor reached by
  *     the `..` segments in the file,
  *   - the whole repo when the closure spawns child processes or has a dynamic
@@ -819,7 +821,7 @@ function analyzeSource(text, rel, nameMatchers) {
   const tokens = new Set();
   if (usesFs || FS_EXISTS.test(code)) {
     for (const [matcher, prefix] of nameMatchers) {
-      if (matcher.test(text)) tokens.add(prefix);
+      if (matcher.test(code)) tokens.add(prefix);
     }
     if (OWN_DIR.test(code)) {
       // A path built from __dirname can climb out of the directory: widen to the
