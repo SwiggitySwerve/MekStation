@@ -2,7 +2,12 @@ import { act, renderHook } from '@testing-library/react';
 
 import type { IAdaptedUnit } from '@/engine/types';
 import type { GmTacticalCommandId } from '@/lib/interventions';
-import type { IGameEvent, ITacticalCommandContext } from '@/types/gameplay';
+import type {
+  IGameEvent,
+  IGameSession,
+  ITacticalCommandContext,
+  IUnitGameState,
+} from '@/types/gameplay';
 import type {
   GmCombatInterventionCorrection,
   IGmCombatInterventionDomainPayload,
@@ -23,6 +28,7 @@ import {
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSessionCore';
 
 import { useGmTacticalInterventionSurface } from '../gmTacticalInterventionSurface';
+import { currentValueCorrection } from '../gmTacticalValueCorrections';
 
 const ARMOR = { head: 9, center_torso: 20, center_torso_rear: 6, left_arm: 10 };
 const STRUCTURE = { head: 3, center_torso: 16, left_arm: 8 };
@@ -67,7 +73,20 @@ const unit = ([id, side, q, r]: (typeof SIDES)[number]) =>
   }) as unknown as IAdaptedUnit;
 
 const UNITS = SIDES.map(unit);
+const BIN = 'left_torso-0-ac-20-ammo';
 const GAME_UNITS = SIDES.map(([id, side]) => ({
+  ...(id === 'a' && {
+    ammoConstruction: [
+      {
+        binId: BIN,
+        weaponType: 'ac-20',
+        location: 'left_torso',
+        maxRounds: 5,
+        damagePerRound: 20,
+        isExplosive: true,
+      },
+    ],
+  }),
   id,
   side,
   name: `Unit ${id.toUpperCase()}`,
@@ -234,6 +253,59 @@ describe('GM damage, initiative, rescue and objective corrections', () => {
     expect(value.status).toBe('blocked');
     expect(value.reason).toBe('Armor must be a whole number, 0 to 10.');
     expect(engine.getSession().events).toHaveLength(events);
+  });
+
+  it('sets the rounds of one ammunition bin', () => {
+    const { engine, preview, approve } = mount();
+    const bin = engine.getState().units.a.ammoState![BIN];
+    const rounds = (remainingRounds: number) => ({
+      family: 'heat-ammo' as const,
+      unitId: 'a',
+      ammoState: { [BIN]: { ...bin, remainingRounds } },
+    });
+    expect(preview('gm.set-heat-ammo', rounds(6))).toMatchObject({
+      status: 'blocked',
+      reason: 'Rounds must be a whole number, 0 to 5.',
+    });
+    const value = preview('gm.set-heat-ammo', rounds(1));
+    expect(value.status).toBe('ready');
+    expect(value.publicEffect?.summary).toBe(
+      'GM correction of ammunition for Unit A: AC/20 Ammo, Left Torso, 1 round.',
+    );
+    expect(approve(value)).toMatchObject({
+      family: 'ammo',
+      unitId: 'a',
+      binId: BIN,
+      remainingRounds: 1,
+    });
+    engine.advancePhase();
+    expect(engine.getState().units.a.ammoState![BIN]).toEqual({
+      ...bin,
+      remainingRounds: 1,
+    });
+  });
+
+  it('starts a unit without heat at its first bin', () => {
+    const session = liveBattle().getSession();
+    const { units } = session.currentState;
+    const vehicle: IGameSession = {
+      ...session,
+      currentState: {
+        ...session.currentState,
+        units: {
+          ...units,
+          a: {
+            ...units.a,
+            combatState: { kind: 'vehicle' },
+          } as IUnitGameState,
+        },
+      },
+    };
+    expect(currentValueCorrection(vehicle, 'gm.set-heat-ammo', ctx)).toEqual({
+      family: 'heat-ammo',
+      unitId: 'a',
+      ammoState: { [BIN]: units.a.ammoState![BIN] },
+    });
   });
 
   it('sets who won initiative and who moves first', () => {

@@ -10,7 +10,8 @@ interface IExportDataContext {
   readonly browserData: unknown;
   /** Null while the server that owns the databases is not running. */
   readonly databases: IExportDatabases | null;
-  readonly mainWindow: BrowserWindow | null;
+  /** The window that asked; the save dialog opens over it. */
+  readonly ownerWindow: BrowserWindow | null;
   readonly settings: IDesktopSettings | null;
   readonly userDataPath: string;
 }
@@ -24,12 +25,12 @@ let running = false;
 export async function exportData({
   browserData,
   databases,
-  mainWindow,
+  ownerWindow,
   settings,
   ...sources
 }: IExportDataContext): Promise<IExportDataResult> {
   if (running) return failed('An export is already running.');
-  if (!mainWindow || !databases || !settings) {
+  if (!ownerWindow || !databases || !settings) {
     return failed('MekStation is still starting. Try again in a moment.');
   }
   if (typeof browserData !== 'string') {
@@ -38,7 +39,7 @@ export async function exportData({
 
   running = true;
   try {
-    const { canceled, filePath } = await dialog.showSaveDialog(mainWindow, {
+    const { canceled, filePath } = await dialog.showSaveDialog(ownerWindow, {
       title: 'Export Data',
       defaultPath: `mekstation-export-${localDate(new Date())}.zip`,
       filters: [{ name: 'Zip Files', extensions: ['zip'] }],

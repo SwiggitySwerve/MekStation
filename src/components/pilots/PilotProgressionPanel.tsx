@@ -38,7 +38,9 @@ export function PilotProgressionPanel({
 }: PilotProgressionPanelProps): React.ReactElement {
   const improveGunnery = usePilotSelector((state) => state.improveGunnery);
   const improvePiloting = usePilotSelector((state) => state.improvePiloting);
+  const loadPilots = usePilotSelector((state) => state.loadPilots);
   const error = usePilotSelector((state) => state.error);
+  const [refusal, setRefusal] = useState<string>();
   const [upgrading, setUpgrading] = useState<SkillName | null>(null);
 
   // Calculate XP and costs
@@ -60,20 +62,18 @@ export function PilotProgressionPanel({
   const handleUpgrade = async (skill: SkillName) => {
     const improve = skill === 'gunnery' ? improveGunnery : improvePiloting;
     setUpgrading(skill);
+    setRefusal(undefined);
     try {
-      const fee = training[skill];
-      // Fetched before the experience is spent, so the payment follows at once.
-      const campaign =
-        fee > 0
-          ? await import('@/stores/campaign/campaignTrainingActions')
-          : null;
-      const success = await improve(
-        pilot.id,
-        campaignTerms,
-        campaign
-          ? () => campaign.payForSkillTraining(pilot, skill, fee)
-          : undefined,
-      );
+      let success: boolean;
+      if (training[skill] > 0) {
+        // Loaded on demand: the campaign store is large.
+        const { trainForMoney } =
+          await import('@/stores/campaign/campaignTrainingActions');
+        const { applied, reason } = await trainForMoney(pilot, skill);
+        if (applied) await loadPilots();
+        else setRefusal(reason ?? 'The training could not be saved.');
+        success = applied;
+      } else success = await improve(pilot.id, campaignTerms);
       if (success) {
         onUpdate?.();
       }
@@ -112,7 +112,7 @@ export function PilotProgressionPanel({
         }}
       />
 
-      <Notice>{error}</Notice>
+      <Notice>{refusal ?? error}</Notice>
     </div>
   );
 }

@@ -12,11 +12,12 @@ import { InteractiveSession } from '@/engine/GameEngine';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import { GameEventType, TerrainType } from '@/types/gameplay';
+import { START_FIRES } from '@/utils/gameplay/hexFireId';
 import { createGridFromHexTerrain } from '@/utils/gameplay/sessionTerrain';
 
 import { useHexAttackPick } from '../HexAttackDialog';
 
-function battle(minRange = 0) {
+function battle(minRange = 0, rules: readonly string[] = []) {
   const grid = createGridFromHexTerrain(7, [
     {
       coordinate: adjacent,
@@ -37,6 +38,9 @@ function battle(minRange = 0) {
     [attacker],
     [defender],
     roster,
+    {},
+    undefined,
+    rules,
   );
   live.advancePhase();
   live.advancePhase();
@@ -107,4 +111,15 @@ it('states the chance to hit in percent', () => {
   render(<Screen live={live} grid={grid} hex={adjacent} />);
   fireEvent.click(screen.getByText('click hex'));
   expect(screen.getByText(/To hit 4\+ \(92%\)/)).toBeInTheDocument();
+});
+
+it('offers to set the hex on fire with Starting Fires', () => {
+  const { live, grid } = battle(0, [START_FIRES]);
+  render(<Screen live={live} grid={grid} hex={adjacent} />);
+  fireEvent.click(screen.getByText('click hex'));
+  fireEvent.click(screen.getByRole('button', { name: 'Set on Fire' }));
+  expect(screen.getByText('Set Hex on Fire')).toBeInTheDocument();
+  expect(screen.getByText(/A hit lights it on 7\+/)).toBeInTheDocument();
+  fireEvent.click(screen.getByTestId('hex-attack-fire'));
+  expect(declared(live)[0].payload).toMatchObject({ targetKind: 'ignite' });
 });
