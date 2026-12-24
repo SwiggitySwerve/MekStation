@@ -247,10 +247,12 @@ export interface IUnitMaxState {
   readonly crewSize?: number;
   /**
    * Field kitchens a vehicle or conventional aircraft mounts
-   * (`fieldKitchensOf`). Absent on other units, and on older saves until a
+   * (`facilitiesOf`). Absent on other units, and on older saves until a
    * load fills it.
    */
   readonly fieldKitchens?: number;
+  /** MASH theatres of the same units and of vessels; absent likewise. */
+  readonly mashTheatres?: number;
   /** The design's quirks that the campaign day reads; absent when none. */
   readonly maintenanceQuirks?: readonly string[];
   /**

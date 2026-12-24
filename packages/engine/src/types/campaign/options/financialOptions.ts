@@ -47,6 +47,39 @@ export const FINANCIAL_OPTIONS: Record<string, ICampaignOptionMeta> = {
     step: 0.1,
     defaultValue: defaults.acquisitionCostMultiplier,
   },
+  rentedHospitalPrice: {
+    key: 'rentedHospitalPrice',
+    group: OptionGroupId.Financial,
+    label: 'Rented MASH Theater A Month',
+    description:
+      'What a contract pays for 25 more hospital beds. Rent them on the Missions page. 0 offers none.',
+    type: 'number',
+    min: 0,
+    step: 1000,
+    defaultValue: defaults.rentedHospitalPrice ?? 0,
+  },
+  rentedKitchenPrice: {
+    key: 'rentedKitchenPrice',
+    group: OptionGroupId.Financial,
+    label: 'Rented Field Kitchen A Month',
+    description:
+      'What a contract pays to feed 150 more people. Rent them on the Missions page. 0 offers none.',
+    type: 'number',
+    min: 0,
+    step: 1000,
+    defaultValue: defaults.rentedKitchenPrice ?? 0,
+  },
+  rentedGuardPrice: {
+    key: 'rentedGuardPrice',
+    group: OptionGroupId.Financial,
+    label: 'Rented Prison Guards A Month',
+    description:
+      'What a contract pays for guards for 35 more prisoners. Rent them on the Missions page. 0 offers none.',
+    type: 'number',
+    min: 0,
+    step: 1000,
+    defaultValue: defaults.rentedGuardPrice ?? 0,
+  },
   payForMaintenance: {
     key: 'payForMaintenance',
     group: OptionGroupId.Financial,

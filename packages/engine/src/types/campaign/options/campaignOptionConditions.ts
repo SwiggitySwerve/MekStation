@@ -187,6 +187,10 @@ export const trains = aboveZero((o) => o.vocationalXP !== 0, 'vocationalXP');
 export const worksForXP = aboveZero((o) => o.taskXP !== 0, 'taskXP');
 export const officeXP = aboveZero((o) => !!o.adminXP, 'adminXP');
 export const tires = turnedOn((o) => o.useFatigue === true, 'useFatigue');
+export const theatres = turnedOn(
+  (o) => o.useMASHTheatres === true,
+  'useMASHTheatres',
+);
 export const standardMedicine = when(
   (o) =>
     o.medicalSystem !== MedicalSystem.ADVANCED &&

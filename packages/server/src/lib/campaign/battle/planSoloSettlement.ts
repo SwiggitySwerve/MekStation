@@ -146,6 +146,9 @@ export function attributeSoloDeployment(
       ...(prior?.fieldKitchens !== undefined && {
         fieldKitchens: prior.fieldKitchens,
       }),
+      ...(prior?.mashTheatres !== undefined && {
+        mashTheatres: prior.mashTheatres,
+      }),
       ...(prior?.designRevision && { designRevision: prior.designRevision }),
       assignedCopy: { ...identity, digest },
     });

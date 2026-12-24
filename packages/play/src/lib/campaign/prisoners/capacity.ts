@@ -21,6 +21,7 @@ import {
   PLATOON_LOCATION,
 } from '@/utils/gameplay/infantry/smallUnitLocations';
 
+import { rentedCapacity } from '../facilities/rentals';
 import { DAYS_PER_WOUND } from '../medical/healing';
 import { guardedPrisoners } from './fate';
 import { guardUnitIds } from './guardDuty';
@@ -64,6 +65,8 @@ export interface IPrisonerCapacityBreakdown {
   readonly securityPercent: number;
   /** Temporary capacity, applied to the result. */
   readonly percent: number;
+  /** Rented guards, whom the percentages do not touch. */
+  readonly rented: number;
   readonly total: number;
 }
 
@@ -159,7 +162,7 @@ function unitGuards(campaign: GuardedCampaign, roster: IPrisonerGuards) {
  * is not among those troopers counts wherever they serve, once.
  */
 export function prisonerCapacity(
-  campaign: GuardedCampaign,
+  campaign: ICampaign,
   roster: IPrisonerGuards,
 ): IPrisonerCapacityBreakdown {
   const guarding = unitGuards(campaign, roster);
@@ -183,13 +186,17 @@ export function prisonerCapacity(
     BASE_PRISONER_CAPACITY +
     soldiers * SOLDIER_CAPACITY +
     battleArmour * BATTLE_ARMOUR_CAPACITY;
+  const rented = rentedCapacity(campaign, 'holdingCells');
   return {
     base: BASE_PRISONER_CAPACITY,
     soldiers,
     battleArmour,
     securityPercent,
     percent,
-    total: Math.round((guards * (100 + securityPercent) * percent) / 10_000),
+    rented,
+    total:
+      Math.round((guards * (100 + securityPercent) * percent) / 10_000) +
+      rented,
   };
 }
 

@@ -27,11 +27,15 @@ import {
   isCombatRole,
 } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { MarketExperienceLevel } from '@/types/campaign/markets/marketTypes';
-import { deriveRosterReadiness } from '@/types/campaign/RosterUnitProjection';
 
 import { addCampaignDays } from '../campaignCalendar';
 import { selectActiveContracts } from '../campaignCommandSelectors';
 import { isMonday } from '../dayPipeline';
+import { rentedCapacity } from '../facilities/rentals';
+import {
+  onContractPlanetside,
+  workingFacilities,
+} from '../facilities/supportUnits';
 import { capturingForce } from '../prisoners/fate';
 import { isInUnfinishedBattle } from '../turnover/modifiers/companyModifiers';
 
@@ -188,47 +192,22 @@ export interface IFatigueCompany {
 /** What fatigue reads and changes on a person. */
 type FatiguePerson = IFatigueCompany['pilots'][number];
 
-/** Whether the company is on contract and not on the road. */
-function onContractPlanetside(campaign: ICampaign): boolean {
-  if (selectActiveContracts(campaign).length === 0) return false;
-  return !(
-    campaign.arrivesOn !== undefined &&
-    campaign.currentDate < new Date(campaign.arrivesOn)
-  );
-}
-
 /**
- * Whether the field kitchens feed everyone. A kitchen counts when its unit is
- * in a force, whole, crewed and not in a battle (`Fatigue.java:78-97`). People
- * on active duty eat, combatants only unless the option says otherwise, and
- * not those aboard their own vessel (`Fatigue.java:112-162`). Rented kitchens
- * do not exist here.
+ * Whether the field kitchens feed everyone: the working ones of the company's
+ * forces and the rented ones (`CampaignNewDayManager.java:860-877`). People on
+ * active duty eat, combatants only unless the option says otherwise, and not
+ * those aboard their own vessel (`Fatigue.java:112-162`).
  */
 export function kitchensFeedEveryone(
   campaign: ICampaign,
-  { units, pilots }: IFatigueCompany,
+  company: IFatigueCompany,
 ): boolean {
   const { kitchenCapacity, kitchensIgnoreNonCombatants } =
     fatigueOptions(campaign);
-  const forces = Array.from(campaign.forces.values());
-  const serving = pilots.filter(isRosterPilotDeployable);
-  let kitchens = 0;
-  for (const unit of units) {
-    const limits = campaign.unitMaxStates?.[unit.unitId];
-    if (!limits?.fieldKitchens) continue;
-    const crew = serving.find((entry) => entry.pilotId === unit.pilotId);
-    const state = campaign.unitCombatStates?.[unit.unitId];
-    const readiness = state
-      ? deriveRosterReadiness(state, limits)
-      : unit.readiness;
-    if (
-      crew &&
-      readiness === 'Ready' &&
-      !isInUnfinishedBattle(crew, campaign) &&
-      forces.some((force) => force.unitIds.includes(unit.unitId))
-    )
-      kitchens += limits.fieldKitchens;
-  }
+  const serving = company.pilots.filter(isRosterPilotDeployable);
+  const fed =
+    workingFacilities(campaign, company, 'fieldKitchens') * kitchenCapacity +
+    rentedCapacity(campaign, 'kitchens');
   const hungry = serving.filter((entry) => {
     const combatant =
       isCombatRole(entry.primaryRole) ||
@@ -240,7 +219,7 @@ export function kitchensFeedEveryone(
         CampaignPersonnelRole.VESSEL_PILOT;
     return !aboard && (combatant || !kitchensIgnoreNonCombatants);
   }).length;
-  return kitchens * kitchenCapacity >= hungry;
+  return fed >= hungry;
 }
 
 /**

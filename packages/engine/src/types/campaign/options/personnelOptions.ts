@@ -79,6 +79,26 @@ export const PERSONNEL_OPTIONS: Record<string, ICampaignOptionMeta> = {
     type: 'boolean',
     defaultValue: defaults.doctorsUseAdministration,
   },
+  useMASHTheatres: {
+    key: 'useMASHTheatres',
+    group: OptionGroupId.Medical,
+    label: 'Doctors Need MASH Theaters',
+    description:
+      'On contract and planetside, doctors treat only as many patients as the MASH theaters in your forces have beds for.',
+    type: 'boolean',
+    defaultValue: defaults.useMASHTheatres ?? false,
+  },
+  mashTheatreCapacity: {
+    key: 'mashTheatreCapacity',
+    group: OptionGroupId.Medical,
+    label: 'Beds Per MASH Theater',
+    description: 'Patients one MASH theater has beds for.',
+    type: 'number',
+    min: 1,
+    max: 1000,
+    step: 1,
+    defaultValue: defaults.mashTheatreCapacity ?? 25,
+  },
   xpPerMission: {
     key: 'xpPerMission',
     group: OptionGroupId.Personnel,

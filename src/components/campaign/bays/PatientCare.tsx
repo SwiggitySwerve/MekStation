@@ -8,6 +8,8 @@ import type { IInjury } from '@/types/campaign/Person';
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { CampaignRow } from '@/components/campaign/CampaignRow';
 import { Button, Notice, Select } from '@/components/ui';
+import { offeredRentals } from '@/lib/campaign/facilities/rentals';
+import { theatreBeds } from '@/lib/campaign/facilities/theatres';
 import { advancedOdds } from '@/lib/campaign/medical/advancedMedical';
 import { bodyScore } from '@/lib/campaign/medical/alternateMedical';
 import {
@@ -56,6 +58,7 @@ export function PatientCare({
 }): React.ReactElement | null {
   const entries = useCampaignRosterStore((state) => state.pilots);
   const campaign = useStore(useCampaignStore(), (state) => state.campaign);
+  const units = useCampaignRosterStore((state) => state.units);
   const pilots = buildPilotLookup(usePilotSelector((state) => state.pilots));
   const [error, setError] = useState<string>();
 
@@ -66,9 +69,9 @@ export function PatientCare({
   const doctors = workingDoctors(entries).filter(
     (doctor) => doctor.pilotId !== pilotId,
   );
-  const treating = assignDoctors(entries, pilots, campaign.options).get(
-    pilotId,
-  );
+  const beds = theatreBeds(campaign, { pilots: entries, units });
+  const treated = assignDoctors(entries, pilots, campaign.options, beds);
+  const treating = treated.get(pilotId);
   const system = campaign.options.medicalSystem;
   const advanced = system === MedicalSystem.ADVANCED;
   const alternate = system === MedicalSystem.ALTERNATE;
@@ -88,6 +91,14 @@ export function PatientCare({
   if (alternate)
     noDoctor =
       'No doctor is fit to work, so injuries only move on Mondays, on a Body roll.';
+  const rentsBeds = offeredRentals(campaign.options).some(
+    ({ kind }) => kind === 'hospitalBeds',
+  );
+  let noBed = 'Every doctor has as many patients as they can treat.';
+  if (beds !== undefined && treated.size >= beds)
+    noBed = beds
+      ? `All ${beds} MASH beds are taken.`
+      : `Doctors need a working MASH theater on this contract. Put one in a force${rentsBeds ? ' or rent one on the Missions page' : ''}.`;
 
   return (
     <div className="mt-3 space-y-3" data-testid={`patient-care-${pilotId}`}>
@@ -171,7 +182,7 @@ export function PatientCare({
               : recovering
                 ? treating
                   ? `Treated by ${treating.pilotName}.`
-                  : 'Every doctor has as many patients as they can treat.'
+                  : noBed
                 : 'Surgery removes the injury, helps with an implant, or fails.'}
           </p>
         </div>

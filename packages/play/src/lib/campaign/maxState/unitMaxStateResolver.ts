@@ -47,7 +47,7 @@ import { logger } from '@/utils/logger';
 
 import { mountedPartsOf } from '../maintenance/maintenanceParts';
 import { crewTradeOf } from '../personnel/crewTrade';
-import { fieldKitchensOf, KITCHEN_TRADES } from './unitFieldKitchens';
+import { facilitiesOf, lacksFacilities } from './unitFacilities';
 import { unitNewPrice } from './unitNewPrice';
 
 /**
@@ -129,6 +129,7 @@ export function unitMaxStateFromAdapted(
     | 'crewRole'
     | 'crewSize'
     | 'fieldKitchens'
+    | 'mashTheatres'
   > = {},
 ): IUnitMaxState {
   const maxAmmoPerBin = ammoCapacityByBin(adapted.ammoConstruction);
@@ -158,17 +159,18 @@ export function unitMaxStateFromAdapted(
 /** What the campaign reads from the raw design next to its limits. */
 export function designFacts(
   design: unknown,
-): Pick<IUnitMaxState, 'newPrice' | 'crewRole' | 'crewSize' | 'fieldKitchens'> {
+): Pick<
+  IUnitMaxState,
+  'newPrice' | 'crewRole' | 'crewSize' | 'fieldKitchens' | 'mashTheatres'
+> {
   const newPrice = unitNewPrice(design);
   const crewRole = crewTradeOf(design);
   const crewSize = designCrewSize(design);
-  const fieldKitchens = fieldKitchensOf(design);
   return {
     ...(newPrice && { newPrice }),
     ...(crewRole && { crewRole }),
     ...(crewSize && { crewSize }),
-    // 0 is kept, so a vehicle without one is not read again on every load.
-    ...(KITCHEN_TRADES.has(crewRole) && { fieldKitchens }),
+    ...facilitiesOf(design, crewRole),
   };
 }
 
@@ -273,14 +275,13 @@ async function withMissingFacts(
     saved?.upkeep && (saved.enginePart || !mech) && (saved.suitPart || !squad);
   const uncounted =
     isVehicleTrade(limits.crewRole) && limits.crewSize === undefined;
-  const unfed =
-    KITCHEN_TRADES.has(limits.crewRole) && limits.fieldKitchens === undefined;
+  const unfed = lacksFacilities(limits);
   if (!unitRef || (priced && limits.crewRole && !uncounted && !unfed))
     return null;
   try {
     const design = await readUnitDesign({ unitRef, sourceVersion }, readCustom);
     await loadCrewCatalog(design);
-    const { newPrice, crewRole, crewSize, fieldKitchens } = designFacts(design);
+    const { newPrice, crewRole, crewSize, ...facilities } = designFacts(design);
     const { enginePart = saved?.enginePart, upkeep = saved?.upkeep } =
       newPrice ?? {};
     // Nothing new to add when neither can be read from the design.
@@ -302,15 +303,16 @@ async function withMissingFacts(
           };
     const trade = limits.crewRole ? undefined : crewRole;
     const size = limits.crewSize === undefined ? crewSize : undefined;
-    const kitchens =
-      limits.fieldKitchens === undefined ? fieldKitchens : undefined;
-    return price || trade || size || kitchens !== undefined
+    const counted =
+      lacksFacilities({ ...limits, crewRole: limits.crewRole ?? trade }) &&
+      Object.keys(facilities).length > 0;
+    return price || trade || size || counted
       ? {
           ...limits,
           ...(price && { newPrice: price }),
           ...(trade && { crewRole: trade }),
           ...(size && { crewSize: size }),
-          ...(kitchens !== undefined && { fieldKitchens: kitchens }),
+          ...(counted && facilities),
         }
       : null;
   } catch (error) {
@@ -451,6 +453,7 @@ async function nextAssignedLimits(
       // A size the catalog cannot give now keeps the one already saved.
       (next.crewSize === undefined || next.crewSize === limits.crewSize) &&
       next.fieldKitchens === limits.fieldKitchens &&
+      next.mashTheatres === limits.mashTheatres &&
       // Limits saved with fewer mounted items, or none, take them on this load.
       next.mountedParts?.length === limits.mountedParts?.length &&
       next.newPrice?.cBills === limits.newPrice?.cBills &&

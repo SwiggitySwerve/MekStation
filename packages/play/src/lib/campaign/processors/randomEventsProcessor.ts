@@ -3,6 +3,7 @@ import type { IRandomEvent } from '@/types/campaign/events/randomEventTypes';
 
 import { processGrayMonday } from '@/lib/campaign/events/grayMonday';
 import { processLifeEvents } from '@/lib/campaign/events/lifeEvents';
+import { theatreBeds } from '@/lib/campaign/facilities/theatres';
 import {
   homecoming,
   processCaptiveDay,
@@ -153,6 +154,7 @@ export function createRandomEventsProcessor(
             date,
             roster.pilots,
             buildPilotLookup(stores.vault.getState().pilots),
+            theatreBeds(before, roster),
           )
         : { campaign: before, patches: new Map<string, never>() };
       if (care.patches.size) roster.applyPilotPatches(care.patches);

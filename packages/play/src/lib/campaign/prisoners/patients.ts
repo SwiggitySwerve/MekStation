@@ -113,6 +113,7 @@ export function treatPrisoners(
   date: Date,
   entries: readonly ICampaignRosterEntry[],
   pilots: ReadonlyMap<string, IPilot>,
+  beds?: number,
 ): {
   readonly campaign: ICampaign;
   readonly patches: ReadonlyMap<string, Partial<ICampaignRosterEntry>>;
@@ -142,6 +143,7 @@ export function treatPrisoners(
     [...entries, ...patients.map(({ entry }) => entry)],
     pilots,
     plain.options,
+    beds,
   );
   const healed = new Map<string, IPrisoner>();
   for (const { prisoner, entry } of patients) {

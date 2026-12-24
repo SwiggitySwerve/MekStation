@@ -50,6 +50,8 @@ interface ICareDay {
   readonly entries: readonly ICampaignRosterEntry[];
   readonly pilots: ReadonlyMap<string, IPilot>;
   readonly random: () => number;
+  /** The most patients doctors can treat; absent means no limit. */
+  readonly beds?: number;
 }
 
 /**
@@ -240,7 +242,12 @@ export function processHealing(day: ICareDay): {
   const patches = new Map<string, EntryPatch>();
   const events: HealedPersonEvent[] = [];
   const news: { personId: string; text: string }[] = [];
-  const doctors = assignDoctors(day.entries, day.pilots, day.campaign.options);
+  const doctors = assignDoctors(
+    day.entries,
+    day.pilots,
+    day.campaign.options,
+    day.beds,
+  );
 
   /** Finished treatments, by doctor. */
   const jobs = new Map<string, number>();
