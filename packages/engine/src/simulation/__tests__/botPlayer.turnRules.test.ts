@@ -461,14 +461,15 @@ describe('Hull-down exit, prone stand-up, and hasJustStood through BotPlayer and
       makeUnit({ unitType: 'Vehicle', hullDown: true }),
     );
 
-    // SE(1) requires 2 turns + 1 entry = 3 MP > Walk 2 because tanks do not GET_UP from hull-down.
+    // SE(1) forwards takes 2 turns + 1 entry = 3 MP > Walk 2, as a tank does not
+    // GET_UP from hull-down. Backwards it pays 1 turn + 1 entry.
     expect(
       new BotPlayer(new SeededRandom(3)).playMovementPhase(
         hullDownTank,
         openOnlyGrid([{ coord: SE1 }]),
         tankWalk2,
-      ),
-    ).toBeNull();
+      )?.payload,
+    ).toMatchObject({ to: SE1, backward: true, mpUsed: 2 });
 
     // Forward N(1) costs only 1 MP (0 exit cost, not 2 + 1 = 3 > 2!).
     const forward = new BotPlayer(new SeededRandom(3)).playMovementPhase(
@@ -653,7 +654,8 @@ describe('Hull-down exit, prone stand-up, and hasJustStood through BotPlayer and
 
 describe('Unit-family turn context through BotPlayer', () => {
   it('allows BattleArmor and non-artillery Infantry free turns at Walk 1, while artillery Infantry and Vehicles pay turns', () => {
-    const grid = openOnlyGrid([{ coord: S1 }]);
+    // A turn away both forwards and backwards.
+    const grid = openOnlyGrid([{ coord: SE1 }]);
     const freeTurnCap: IMovementCapability = {
       walkMP: 1,
       runMP: 1,
@@ -671,12 +673,12 @@ describe('Unit-family turn context through BotPlayer', () => {
         freeTurnCap,
       );
       expect(event?.payload).toMatchObject({
-        to: S1,
+        to: SE1,
         mpUsed: 1,
       });
     }
 
-    // Control: Infantry with active field artillery (turnsAreFree absent) or Vehicle cannot reach S(1) at Walk 1.
+    // Control: Infantry with active field artillery (turnsAreFree absent) or Vehicle cannot reach SE(1) at Walk 1.
     const payingCap: IMovementCapability = {
       walkMP: 1,
       runMP: 1,

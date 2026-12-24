@@ -9,8 +9,6 @@
  * the textured top with soft directional lips, water shore, connected
  * roads, the gold-and-dark rim at the real board edge, then scenery.
  * The top's hit path stays HexCell's native polygon.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 
 import React from 'react';

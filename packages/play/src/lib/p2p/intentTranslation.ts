@@ -160,6 +160,7 @@ export type IntentTranslationCommand =
       readonly facing: Facing;
       readonly movementType: MovementType;
       readonly path?: readonly IHexCoordinate[];
+      readonly backward?: boolean;
     };
 
 export interface IIntentCommandTranslation {

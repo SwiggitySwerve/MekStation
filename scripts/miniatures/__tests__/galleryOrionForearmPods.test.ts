@@ -1,7 +1,8 @@
 /**
  * The Orion's launchers on its real body. Those of the arms lie beside and on
  * top of the forearms, on stock and custom builds alike, at full size and on
- * the armor. Those of the left torso stand on its two printed bays.
+ * the armor. Those of the left torso stand on its two printed bays. Every
+ * section has a place for each of its open slots.
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
@@ -70,6 +71,39 @@ const PAIRS = [
   ['ATM 12', 'MRM 30'],
   ['MRM 40', 'LRM 15'],
   ['MRM 40', 'MRM 20'],
+];
+
+/** Slots left for guns in each section of a standard mech. */
+const OPEN_SLOTS = [
+  [L.HEAD, 1],
+  [L.CENTER_TORSO, 2],
+  [L.LEFT_LEG, 2],
+  [L.RIGHT_LEG, 2],
+  [L.LEFT_ARM, 8],
+  [L.RIGHT_ARM, 8],
+  [L.LEFT_TORSO, 12],
+  [L.RIGHT_TORSO, 12],
+] as const;
+/** The guns most builds use, with their slots. */
+const ORDINARY = [
+  ['Medium Laser', 1],
+  ['Machine Gun', 1],
+  ['SRM 2', 1],
+  ['SRM 4', 1],
+  ['Large Laser', 2],
+  ['LRM 10', 2],
+  ['PPC', 3],
+  ['AC/5', 4],
+] as const;
+/** Launchers which share one side torso, some beside lasers. */
+const LAUNCHER_SETS = [
+  ['SRM 4', 'SRM 4', 'SRM 4', 'SRM 4'],
+  ['SRM 4', 'SRM 4', 'SRM 4', 'SRM 6'],
+  ['SRM 4', 'SRM 4', 'SRM 4', 'LRM 10'],
+  ['LRM 10', 'LRM 10', 'LRM 10', 'LRM 10'],
+  ['LRM 15', 'LRM 15', 'LRM 15'],
+  ['Medium Laser', 'SRM 2', 'SRM 2', 'LRM 10'],
+  ['Medium Laser', 'Medium Laser', 'SRM 4', 'LRM 15'],
 ];
 
 const load = galleryPrintFixture(id);
@@ -273,6 +307,76 @@ for (const level of LEVELS) {
   );
 
   itWithModels(
+    'holds two or three ordinary guns in every section on ' + level,
+    async () => {
+      const { [level]: found } = await measured();
+      const { surfaces, record } = found;
+      const { table } = record;
+      const verifier = createGalleryVerifier(surfaces, table, level, TONNAGE);
+      for (const [location, slots] of OPEN_SLOTS) {
+        const most = Math.min(slots, 3);
+        for (const [name, size] of ORDINARY)
+          for (let count = 1; count <= most; count++) {
+            if (count * size > slots) continue;
+            const loadout = Array.from({ length: count }, (_, i) =>
+              mount(location, name, i),
+            );
+            const label = `${location}: ${count} ${name}`;
+            expect([label, verifier.checkLoadout(loadout)]).toEqual([
+              label,
+              [],
+            ]);
+          }
+      }
+    },
+    240_000,
+  );
+
+  itWithModels(
+    'holds a full set of launchers in each side torso on ' + level,
+    async () => {
+      const { [level]: found } = await measured();
+      const { surfaces, record } = found;
+      const { table } = record;
+      const verifier = createGalleryVerifier(surfaces, table, level, TONNAGE);
+      for (const location of [L.LEFT_TORSO, L.RIGHT_TORSO])
+        for (const names of LAUNCHER_SETS) {
+          const loadout = names.map((name, i) => mount(location, name, i));
+          const label = location + ': ' + names.join(' + ');
+          expect([label, verifier.checkLoadout(loadout)]).toEqual([label, []]);
+        }
+    },
+    240_000,
+  );
+
+  itWithModels(
+    'shows a medium laser for every open slot of the mech on ' + level,
+    async () => {
+      const { [level]: found } = await measured();
+      const { surfaces, record } = found;
+      const { table } = record;
+      const verifier = createGalleryVerifier(surfaces, table, level, TONNAGE);
+      const lasers = OPEN_SLOTS.flatMap(([location, slots]) =>
+        Array.from({ length: slots }, (_, i) =>
+          mount(location, 'Medium Laser', i),
+        ),
+      );
+      expect(lasers).toHaveLength(47);
+      expect(verifier.checkLoadout(lasers)).toEqual([]);
+      const { placements } = assembleCustomMount({
+        assetId: id,
+        level,
+        bodySurfaces: [],
+        table,
+        loadout: lasers,
+        tonnage: TONNAGE,
+      });
+      expect(new Set(placements.map((p) => p.hardpointId)).size).toBe(47);
+    },
+    240_000,
+  );
+
+  itWithModels(
     'takes the launchers of a lost forearm along and leaves the rest on ' +
       level,
     async () => {
@@ -309,12 +413,9 @@ for (const level of LEVELS) {
       const extra = table.hardpoints.filter(
         (s) => isArmLocation(s.location) && s.extraPoint,
       );
-      expect(extra.map((s) => s.id)).toEqual([
-        'la-side',
-        'la-top',
-        'ra-side',
-        'ra-top',
-      ]);
+      // One place for each of the eight open slots; the wrist is the first.
+      for (const [location] of ARMS)
+        expect(extra.filter((s) => s.location === location)).toHaveLength(7);
     },
     240_000,
   );

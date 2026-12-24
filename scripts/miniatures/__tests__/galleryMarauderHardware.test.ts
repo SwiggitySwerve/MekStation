@@ -1,295 +1,215 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
-import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
+/**
+ * Every Marauder gun uses the same connection points in the gallery and
+ * the custom assembler, including the two Streak racks on the 9M and 9M2.
+ * @spec docs/miniature-weapon-mounts.md
+ */
+import type { IMiniatureMount } from '@/components/gameplay/miniatureWorkshop/loadout/types';
 
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
-import { seatHardware } from '@/components/gameplay/miniatureAssets/seatHardware';
-import {
-  groupBounds,
-  surfaceDigest,
-} from '@/components/gameplay/miniatureAssets/surfaces';
 import {
   LEVELS,
   MountLevel,
 } from '@/components/gameplay/miniatureAssets/weaponGeometry';
-import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
-import { applyFrame } from '@/components/gameplay/miniatureHierarchy/frames';
-import { HEEL_INSET } from '@/components/gameplay/miniatureHierarchy/hardpoints';
-import {
-  SectionId as S,
-  sectionSubtree,
-} from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
-import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
 import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
 
-import type { IStockAdjustmentInput } from '../gallery/stockAdjustment';
-
-import { readGalleryJobs } from '../gallery/inputs';
+import { measureLevel } from '../gallery/measure';
+import { canFitStockAdjustment } from '../gallery/stockAdjustment';
+import { createGalleryVerifier } from '../gallery/verify';
+import { weaponSizeFailures } from '../weaponSizeCheck';
 import {
-  MARAUDER_STOCK_IDS,
-  marauderHardware,
-} from '../gallery/marauderHardware';
-import { prepareBody } from '../gallery/prepare';
-import { readGalleryRoster } from '../gallery/rosters';
-import { seatContact } from '../gallery/seats';
-import { selectGalleryPrint } from '../gallery/selection';
-import { crosses, meshTree } from '../mounts/checks';
-
-/** The mech's tonnage sets every gun's size. */
-const TONNAGE = 75;
-const SIZING = { tonnage: TONNAGE };
+  exactGalleryPrint,
+  galleryPrintFixture,
+} from './galleryPrint.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
 
-const donor = 'marauder-mad-3r';
-const targets = ['marauder-mad-9m', 'marauder-mad-9m2'];
-const streak = ['streak.srm.s1.r6'] as const;
-
-async function read() {
-  const {
-    jobs: [job],
-    recipes,
-    directory,
-  } = readGalleryJobs([], [donor, ...targets]);
-  const { record } = await prepareBody(job, recipes, directory, false);
-  const rosters = new Map(
-    await Promise.all(
-      job.body.variantIds.map(
-        async (id) =>
-          [id, await readGalleryRoster(id, record.configuration)] as const,
-      ),
-    ),
+const id = 'marauder-mad-3r';
+const load = galleryPrintFixture(id);
+async function measure() {
+  const { body } = exactGalleryPrint(id).job;
+  const print = await load();
+  const { geometry, asset, stockId, stock } = print;
+  const loadouts = stock.map((row) => row.roster.loadout);
+  const input = { asset, geometry, body, stockId, loadouts, views: false };
+  const studio = await measureLevel(input, MountLevel.Studio, print.studio);
+  const board = await measureLevel(
+    input,
+    MountLevel.Board,
+    print.board,
+    studio.record.table.hardpoints,
   );
-  return {
-    record,
-    print: selectGalleryPrint(job, recipes, rosters, directory),
-  };
+  return { stock, body, studio, board };
 }
-let source: ReturnType<typeof read> | undefined;
-async function trial(stockId: string, level: MountLevel) {
-  const { record, print } = await (source ??= read());
-  const { table } = record.levels[level];
-  const request: IStockAdjustmentInput = {
-    tonnage: TONNAGE,
-    referenceId: record.referenceId,
-    modelId: record.modelId,
-    donorId: record.stockId,
-    stockId,
-    table,
-    level,
-    levels: record.levels,
-    weapons: record.variants.find((v) => v.stockId === stockId)!.weapons,
-  };
-  const left = table.hardpoints.find((s) => s.id === 'lt-front')!;
-  const right = table.hardpoints.find((s) => s.id === 'rt-front')!;
-  return { request, left, right, body: print[level].strip.surfaces };
+let cached: ReturnType<typeof measure> | undefined;
+const measured = () => (cached ??= measure());
+
+function mounts(
+  location: L,
+  names: string[],
+  isRearMounted = false,
+): IMiniatureMount[] {
+  return names.map((name, i) => ({
+    instanceId: `${location}:${i}:${name}`,
+    equipmentId: name,
+    name,
+    location,
+    isRearMounted,
+  }));
 }
 
-function spans(mesh: readonly IMiniatureSurface[]) {
-  const { lo, hi } = groupBounds(mesh, G.Upper);
-  return hi.map((v, i) => v - lo[i]);
-}
-
-// A few triangles piercing the plate can hide a floating heel corner.
-// Isolate the back face and check its entire perimeter against the real armor.
-function rearFace(mesh: readonly IMiniatureSurface[]) {
-  const y = groupBounds(mesh, G.Upper).lo[1];
-  return mesh.flatMap(({ positions, indices }) => {
-    const back: number[] = [];
-    for (let i = 0; i < indices.length; i += 3) {
-      const face = indices.subarray(i, i + 3);
-      if (face.every((k) => Math.abs(positions[3 * k + 1] - y) < 1e-5))
-        back.push(...face);
+itWithModels(
+  'sizes all 204 stock guns on the 40 Marauders without gallery-only fittings',
+  async () => {
+    const { stock, body, studio, board } = await measured();
+    expect(stock).toHaveLength(40);
+    expect(
+      stock.reduce((total, row) => total + row.status.weapons.length, 0),
+    ).toBe(204);
+    for (const found of [studio, board]) {
+      expect(found.record.table.chassisId).toBe('marauder-neutral');
+      expect(found.stockIssues.flat()).toEqual([]);
+      expect(found.stockBacks.flat()).toEqual([]);
+      expect(found.record.stockPieces).toBeUndefined();
     }
-    return back.length ? [{ positions, indices: back }] : [];
-  });
-}
+    expect(canFitStockAdjustment(body)).toBe(false);
+    for (const { id: variant, roster } of stock) {
+      expect(
+        weaponSizeFailures({
+          variant,
+          table: studio.record.table,
+          boardTable: board.record.table,
+          loadout: roster.loadout,
+          tonnage: body.tonnage,
+        }),
+      ).toEqual([]);
+    }
+  },
+  240_000,
+);
 
 for (const level of LEVELS) {
   itWithModels(
-    'seats both Streak racks at one table size on the Marauder torso on ' +
-      level,
+    'gives each custom gun a clear point on the Marauder on ' + level,
     async () => {
-      expect(MARAUDER_STOCK_IDS).toEqual(targets);
       const {
-        request: { table },
         body,
-      } = await trial(targets[0], level);
-      const remaining = (section: S) =>
-        meshTree(
-          segmentBodySurfaces(
-            body,
-            sectionSubtree(section, table.configuration),
-            table.sectionCuts!,
-          ).surfaces,
-        );
-      const armLost = remaining(S.LEFT_UPPER_ARM);
-      const torsoLost = remaining(S.LEFT_TORSO);
-      for (const id of targets) {
-        const { request, left, right } = await trial(id, level);
-        const resolve = marauderHardware(request) ?? seatHardware;
-        const original = seatHardware(left, streak, level, SIZING);
-        const fit = resolve(left, streak, level, SIZING);
-        const ref = seatHardware(right, streak, level, SIZING);
-        const rack = fit.weapons[0];
-        const expected = spans(ref.weapons[0]);
-        spans(rack).forEach((v, i) => expect(v).toBeCloseTo(expected[i], 4));
-        // The hand fit moves the rack; the table, not the seat's scale, sizes it.
-        expect(spans(rack)[0]).toBeCloseTo(spans(original.weapons[0])[0], 4);
-        expect(fit.slotFrames).toHaveLength(1);
-        const [frame] = fit.slotFrames!;
-        const [x, y, z] = seatContact(left);
-        expect(frame.forward).toEqual(left.anchor.rest.forward);
-        expect(frame.up).toEqual(left.anchor.rest.up);
-        expect(applyFrame(frame, [0, HEEL_INSET, 0])).toEqual([
-          x - 0.095,
-          y,
-          z - 0.25,
-        ]);
-        expect(fit.supports).toEqual(original.supports);
-        expect(crosses(meshTree(rack), armLost)).toBe(true);
-        // Known contact at the table size: the rack reaches the remaining
-        // torso, by less than 0.25. On the board mesh every place that clears
-        // the torso shows the rack's rear face, so it stays here.
-        expect(crosses(meshTree(rack), torsoLost)).toBe(true);
-        const outward = rack.map((s) => ({
-          ...s,
-          positions: s.positions.map((v, i) => (i % 3 ? v : v - 0.25)),
-        }));
-        expect(crosses(meshTree(outward), torsoLost)).toBe(false);
-        const rear = rearFace(rack);
-        expect(rear.length).toBeGreaterThan(0);
-        expect(crosses(meshTree(rear), armLost)).toBe(false);
-        const other =
-          level === MountLevel.Board ? MountLevel.Studio : MountLevel.Board;
-        for (const [seat, styles, detail] of [
-          [right, streak, level],
-          [{ ...left }, streak, level],
-          [left, streak, other],
-          [left, [], level],
-          [left, ['laser.s2'], level],
-        ] as const) {
-          const actual = resolve(seat, styles, detail, SIZING);
-          const unchanged = seatHardware(seat, styles, detail, SIZING);
-          expect(actual.slotFrames).toEqual(unchanged.slotFrames);
-          expect(
-            surfaceDigest([...actual.supports, ...actual.weapons.flat()]),
-          ).toBe(
-            surfaceDigest([...unchanged.supports, ...unchanged.weapons.flat()]),
-          );
-        }
-        // Two full-size racks never share a point.
-        expect(() =>
-          resolve(left, [...streak, ...streak], level, SIZING),
-        ).toThrow(/One gun per connection point/);
+        [level]: {
+          record: { table },
+          surfaces,
+        },
+      } = await measured();
+      const verifier = createGalleryVerifier(
+        surfaces,
+        table,
+        level,
+        body.tonnage,
+      );
+      function check(location: L, names: string[], rear = false) {
+        const loadout = mounts(location, names, rear);
+        const issues = verifier.checkLoadout(loadout);
+        expect({ location, names, rear, issues }).toEqual({
+          location,
+          names,
+          rear,
+          issues: [],
+        });
       }
-    },
-    180_000,
-  );
-
-  itWithModels(
-    'rejects stale Marauder plates and nonstock rosters on ' + level,
-    async () => {
-      for (const id of targets) {
-        const { request, left, right } = await trial(id, level);
-        const { weapons, table } = request;
-        expect(
-          marauderHardware({ ...request, weapons: [...weapons].reverse() }),
-        ).toBeDefined();
-        const [first, ...rest] = weapons;
-        for (const change of [
-          { style: 'laser.s2' as const },
-          { location: L.CENTER_TORSO },
-          { isRearMounted: true },
-          { instanceId: rest[0].instanceId },
-        ])
-          expect(
-            marauderHardware({
-              ...request,
-              weapons: [{ ...first, ...change }, ...rest],
-            }),
-          ).toBeUndefined();
-        for (const key of ['referenceId', 'donorId', 'stockId', 'modelId'])
-          expect(
-            marauderHardware({ ...request, [key]: 'other' }),
-          ).toBeUndefined();
-        expect(
-          marauderHardware({
-            ...request,
-            stockId: targets.find((k) => k !== id)!,
-          }),
-        ).toBeUndefined();
-        expect(marauderHardware({ ...request, weapons: rest })).toBeUndefined();
-        const changed = (patch: Partial<typeof table>) =>
-          marauderHardware({
-            ...request,
-            levels: undefined,
-            table: { ...table, ...patch },
-          });
-        expect(changed({ chassisId: 'another' })).toBeUndefined();
-        expect(changed({ rigid: true })).toBeUndefined();
-        expect(changed({ sectionCuts: [] })).toBeUndefined();
-        const cuts = table.sectionCuts!;
-        const wall = cuts.find((c) => c.section === S.LEFT_TORSO)!;
-        const { lo, hi } = wall.bounds!;
-        for (const patch of [
-          {
-            plane: {
-              ...wall.plane,
-              point: [wall.plane.point[0] - 0.02, 0, 0] as const,
-            },
-          },
-          {
-            bounds: {
-              lo,
-              hi: [hi[0], hi[1], left.anchor.rest.origin[2]] as const,
-            },
-          },
-        ])
-          expect(
-            changed({
-              sectionCuts: cuts.map((c) =>
-                c === wall ? { ...c, ...patch } : c,
-              ),
-            }),
-          ).toBeUndefined();
-        for (const seat of [left, right]) {
-          const { rest } = seat.anchor;
-          const plug = (change: Partial<typeof seat>) =>
-            changed({
-              hardpoints: table.hardpoints.map((s) =>
-                s === seat ? { ...seat, ...change } : s,
-              ),
-            });
-          expect(
-            changed({ hardpoints: [...table.hardpoints, seat] }),
-          ).toBeUndefined();
-          expect(plug({ section: S.CENTER_TORSO })).toBeUndefined();
-          expect(plug({ customOnly: false })).toBeUndefined();
-          expect(plug({ launcherGrade: 0 })).toBeUndefined();
-          expect(
-            plug({ barrelFit: { ...right.barrelFit!, estimated: true } }),
-          ).toBeUndefined();
-          for (const change of [
-            { scale: rest.scale * 1.01 },
-            {
-              origin: [
-                rest.origin[0] + 0.01,
-                rest.origin[1],
-                rest.origin[2],
-              ] as const,
-            },
-            { up: [1, 0, 0] as const },
-          ])
-            expect(
-              plug({
-                anchor: { ...seat.anchor, rest: { ...rest, ...change } },
-              }),
-            ).toBeUndefined();
+      const arms = [L.LEFT_ARM, L.RIGHT_ARM];
+      const sides = [L.LEFT_TORSO, L.RIGHT_TORSO];
+      const small = ['Medium Laser', 'Machine Gun', 'SRM 2', 'SRM 4'];
+      const mixed = ['Medium Laser', 'SRM 4', 'Machine Gun'];
+      for (const name of small) check(L.HEAD, [name]);
+      for (const location of [
+        L.CENTER_TORSO,
+        L.LEFT_LEG,
+        L.RIGHT_LEG,
+        ...arms,
+        ...sides,
+      ]) {
+        for (const name of small) {
+          check(location, [name]);
+          check(location, [name, name]);
+        }
+        check(location, mixed.slice(0, 2));
+        check(location, mixed.slice(0, 2).reverse());
+      }
+      for (const location of [...arms, ...sides]) {
+        for (const name of [
+          'Large Laser',
+          'PPC',
+          'AC/5',
+          'SRM 6',
+          'LRM 10',
+          'LRM 20',
+          'MRM 30',
+        ]) {
+          check(location, [name]);
+          check(location, [name, name]);
+        }
+        for (const name of [...small, 'Large Laser', 'LRM 10'])
+          check(location, [name, name, name]);
+        check(location, mixed);
+        check(location, [...mixed].reverse());
+        if (sides.includes(location)) {
+          for (const name of [...small, 'Large Laser', 'LRM 10', 'PPC'])
+            check(location, [name, name, name, name]);
+          check(location, ['PPC', 'PPC', 'PPC']);
+          check(location, ['AC/5', 'AC/5', 'AC/5']);
         }
       }
+      for (const location of [L.CENTER_TORSO, ...sides])
+        check(location, ['Medium Laser', 'Medium Laser'], true);
     },
-    180_000,
+    240_000,
   );
 }
+
+itWithModels(
+  'fills every open slot with a full-size Medium Laser, separately and together',
+  async () => {
+    const { body, studio, board } = await measured();
+    const sections = [
+      [L.HEAD, 1],
+      [L.CENTER_TORSO, 2],
+      [L.LEFT_LEG, 2],
+      [L.RIGHT_LEG, 2],
+      [L.LEFT_ARM, 8],
+      [L.RIGHT_ARM, 8],
+      [L.LEFT_TORSO, 12],
+      [L.RIGHT_TORSO, 12],
+    ] as const;
+    const batteries = sections.map(([location, count]) =>
+      mounts(location, Array<string>(count).fill('Medium Laser')),
+    );
+    const loadout = batteries.flat();
+    expect(loadout).toHaveLength(47);
+    for (const level of LEVELS) {
+      const {
+        record: { table },
+        surfaces,
+      } = level === MountLevel.Studio ? studio : board;
+      const verifier = createGalleryVerifier(
+        surfaces,
+        table,
+        level,
+        body.tonnage,
+      );
+      expect(verifier.checkLoadout(loadout)).toEqual([]);
+      for (const guns of batteries)
+        for (let count = 1; count <= guns.length; count++)
+          expect(verifier.checkLoadout(guns.slice(0, count))).toEqual([]);
+    }
+    expect(
+      weaponSizeFailures({
+        variant: 'custom-marauder-47-medium-lasers',
+        table: studio.record.table,
+        boardTable: board.record.table,
+        loadout,
+        tonnage: body.tonnage,
+      }),
+    ).toEqual([]);
+  },
+  240_000,
+);

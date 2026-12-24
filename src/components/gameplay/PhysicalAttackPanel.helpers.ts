@@ -38,6 +38,7 @@ export const REASON_COPY: Record<PhysicalAttackInvalidReason, string> = {
   SameLimbUsedThisTurn: 'Limb already used for a physical attack',
   InvalidArmSelection: 'Select a valid arm',
   AttackerEvading: 'Attacker is evading',
+  ShieldRaised: 'Shield on the punching arm is raised',
   AttackerCargoInteraction: 'Attacker is loading or unloading cargo',
   AttackerStuck: 'Attacker is stuck',
   NoJumpThisTurn: 'DFA requires jumping this turn',

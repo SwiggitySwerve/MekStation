@@ -20,9 +20,13 @@ function nonEmpty(value: unknown): value is string {
 }
 function mapRow(
   row: Record<string, unknown>,
+  battleMechsOnly: boolean,
 ): SavedDesignOption | SavedDesignRejection {
   if (!nonEmpty(row.id)) return { reason: 'empty-id' };
-  if ((row.unitType ?? row.entityType) !== UnitType.BATTLEMECH) {
+  if (
+    battleMechsOnly &&
+    (row.unitType ?? row.entityType) !== UnitType.BATTLEMECH
+  ) {
     return { reason: 'non-battlemech' };
   }
   if (!nonEmpty(row.name)) return { reason: 'empty-name' };
@@ -43,7 +47,14 @@ function mapRow(
       : {}),
   };
 }
-export function validateSavedBattleMechIndex(rows: unknown): {
+/**
+ * Rows a player may pick from. `battleMechsOnly` is for a caller that can use
+ * no other family; without it the caller has already chosen the families.
+ */
+export function validateSavedDesignIndex(
+  rows: unknown,
+  battleMechsOnly: boolean,
+): {
   readonly options: readonly SavedDesignOption[];
   readonly rejected: readonly SavedDesignRejection[];
 } {
@@ -56,7 +67,7 @@ export function validateSavedBattleMechIndex(rows: unknown): {
       rejected.push({ reason: 'empty-id' });
       continue;
     }
-    const mapped = mapRow(entry as Record<string, unknown>);
+    const mapped = mapRow(entry as Record<string, unknown>, battleMechsOnly);
     if ('reason' in mapped) rejected.push(mapped);
     else options.push(mapped);
   }

@@ -18,10 +18,9 @@ Edge there. New print slots omit the legacy pilot shape's aerospace Edge field. 
 62bf193 PrintEntity.java:495-550 prints indexed names/skills but selects the SPA
 region using total crew count minus one;574-593 reads global options. The print
 contract retains the existing crew-global SPA block and defines no per-slot SPA
-lists. Authoring, persistence and actual multi-slot rendering remain required
-follow-up work. `mechCrewPrintContract.test.ts` enforces this payload boundary.
+lists. `mechCrewPrintContract.test.ts` enforces this payload boundary.
 
-## Authored seats (row 4.3-c)
+## Authored seats
 
 `MechCrewSeats.ts` holds the editor's seats: `{ slotIndex, name, gunnery, piloting }`,
 unassigned seats absent, saved as the optional `crewSeats` field of a custom

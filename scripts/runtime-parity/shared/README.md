@@ -6,8 +6,6 @@ The shared library behind the runtime ports: `scripts/runtime-parity/path-bv` (m
 registry) and the nightly gate (`gate.mjs`, documented in
 `BASELINE-SCHEMA.md`).
 
-**Ownership:** C2 owns this library and `facts.mjs`. A change from another lane comes to C2 as a small batched PR.
-
 ## Families
 
 Every run, facts file, baseline and gate covers exactly **one family** (`--family`, default `battlemechs`), so families
@@ -17,8 +15,8 @@ never collide.
 - **Baselines:** each family has its own files (`baselinePath` / `baselineSetsPath` in `family-names.mjs`, re-exported by `gate.mjs`). Battlemechs keep the
   `baseline-<measure>` names; every other family uses `baseline-<family>-<measure>`.
 - **Gate:** the gate fails closed if the run, the facts, the facts-meta or a baseline unit key belongs to another family.
-- **Registered today:** `battlemechs` (both measures). `vehicles` has its row shape and fact table, and its capture
-  registers in V2.
+- **Registered today:** `battlemechs` (both measures). `vehicles` has its row shape and fact table, but no
+  capture yet.
 
 ## Family names
 
@@ -58,7 +56,7 @@ A family adds only its own parts. No gate, baseline-format or census change is n
        (`FACTS_DERIVER_CHANGED`) until that family gets a header-only rebaseline.
      - `coreDeriverSha`, the git blob of `facts-core.mjs` (the fact kinds, the facts-row schema, the shared helpers).
        Editing it fails **every family's** gate closed until every family gets a header-only rebaseline, so batch core
-       changes into one PR to C2 that lists every family's rebaseline.
+       changes into one PR that lists every family's rebaseline.
      - A header-only rebaseline changes 0 unit lines; only `sha`, the changed fingerprint and a new note change.
      - **Outside the fingerprints:** two inputs can change facts without moving either fingerprint.
        - `canonicalJson` from `rows.mjs` (owned by `document-leaves.cjs`), which the battlemech deriver uses for `loadedMountLosses` members.
@@ -76,7 +74,7 @@ A family adds only its own parts. No gate, baseline-format or census change is n
    - Facts: each fact, error rows unknown, and `validateFacts` against the family's own table.
    - Census: an unsupported family is refused until registered.
    - These are `node --test` files: `node --test scripts/runtime-parity/*/*.test.mjs`.
-5. **First baseline.** C5 writes it with the port's `--write-baseline --family <family> --reason ...`, naming every known
+5. **First baseline.** Write it with the port's `--write-baseline --family <family> --reason ...`, naming every known
    difference in `notes[]`. The first run is the baseline: a ratchet, not an acceptance.
 
 The hosted workflow and its two helpers (`scripts/ci/parity-runtime-last-green.mjs` and `parity-runtime-summary.mjs`)

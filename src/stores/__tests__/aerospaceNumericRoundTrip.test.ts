@@ -21,6 +21,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { gunzipSync } from 'node:zlib';
 
 import {
   getSQLiteService,
@@ -104,14 +105,16 @@ describe('aerospace numeric source -> editor -> save/reopen/export round-trip', 
     resetSQLiteService();
   });
 
-  describe('pinned fixture provenance against config/reference-policy/derivation.json', () => {
+  describe('pinned fixture provenance against config/reference/reference-full.jsonl.gz', () => {
     it('matches exact pinned mm-data SHA-256 digests for all tested BLK sources', () => {
-      const derivation = JSON.parse(
+      // Each MegaMek reference row records the digest of the source it read.
+      const rows = gunzipSync(
         fs.readFileSync(
-          path.join(process.cwd(), 'config/reference-policy/derivation.json'),
-          'utf8',
+          path.join(process.cwd(), 'config/reference/reference-full.jsonl.gz'),
         ),
-      ) as { units: Record<string, { sha256: string }> };
+      )
+        .toString('utf8')
+        .split('\n');
 
       for (const fixture of [
         PINNED_BLKS.ahab443,
@@ -121,7 +124,13 @@ describe('aerospace numeric source -> editor -> save/reopen/export round-trip', 
         PINNED_BLKS.intrepid2331,
       ]) {
         expect(sha256Hex(fixture.content)).toBe(fixture.sha256);
-        expect(derivation.units[fixture.path]?.sha256).toBe(fixture.sha256);
+        const row = rows.find((line) =>
+          line.includes(`"path":${JSON.stringify(fixture.path)}`),
+        );
+        expect(JSON.parse(row ?? '{}')).toMatchObject({
+          path: fixture.path,
+          sha256: fixture.sha256,
+        });
       }
     });
   });

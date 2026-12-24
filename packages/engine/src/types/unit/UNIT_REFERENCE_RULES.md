@@ -22,6 +22,6 @@ BV against the shared owner, and completes/replays a mixed catalog skirmish.
 `UnitPicker.family.test.tsx` covers family selection and collision filtering.
 `usePreBattleSkirmish.test.ts` checks instance-scoped construction seeds.
 
-This surface slice does not change the strict 21-key BattleMech custom snapshot.
+This surface does not change the strict 21-key BattleMech custom snapshot.
 Saved non-mech snapshot admission and SimulationRunner family hydration/damage
-remain the next UL-24 slice; the mixed proof uses the GameEngine session path.
+are not supported; mixed battles use the GameEngine session path.

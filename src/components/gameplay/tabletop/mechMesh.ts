@@ -6,9 +6,6 @@
  * Rotated ground frame: x east, y south (toward the camera), z up. The
  * camera looks north and down, so a face is visible when its normal has a
  * positive component toward (0, vertical, depth).
- *
- * @spec openspec/specs/unit-sprite-system/spec.md
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 
 import { MechPartMaterial, type IMechPart } from './mechKit';
@@ -94,7 +91,6 @@ function growBounds(box: IMechBoxBounds, x: number, y: number): void {
 /**
  * Screen bounds use actual skin vertices when present. Unskinned parts
  * keep the vector projector's face bounds without shading or path strings.
- * @spec openspec/changes/render-battle-miniatures/specs/tactical-map-interface/spec.md
  */
 export function measureMechModelBounds(
   parts: readonly IMechPart[],

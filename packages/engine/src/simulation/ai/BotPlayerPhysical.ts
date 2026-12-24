@@ -35,7 +35,7 @@ const HIGHEST_ROLL = 12;
  */
 export function openAttacks(
   best: PhysicalAttackType,
-  { attackTypes, weapons = [] }: IPhysicalAttackChoice,
+  { attackTypes, criticalSlots, weapons = [] }: IPhysicalAttackChoice,
   attackerTonnage: number,
   pilotingSkill: number,
   abilities: readonly string[] = [],
@@ -55,9 +55,10 @@ export function openAttacks(
   ];
   if (weapons.length === 0 && !zweihander) return bare.flatMap(swings);
 
-  const damage = (order: IPhysicalAttackOrder) =>
+  const damageOf = (order: IPhysicalAttackOrder) =>
     calculatePhysicalDamage({
       ...order,
+      attackerCriticalSlots: criticalSlots,
       pilotAbilities: abilities,
       attackerTonnage,
       pilotingSkill,
@@ -73,6 +74,15 @@ export function openAttacks(
         jumpJetsDestroyed: 0,
       },
     }).targetDamage;
+  // Only a vibroblade's own size sets its damage, so ask about each arm.
+  const damage = (order: IPhysicalAttackOrder) =>
+    order.attackType === 'vibroblade'
+      ? Math.max(
+          ...(['rightArm', 'leftArm'] as const).map((limb) =>
+            damageOf({ ...order, limb }),
+          ),
+        )
+      : damageOf(order);
   return [...weapons, ...bare]
     .flatMap(swings)
     .sort((a, b) => damage(b) - damage(a));

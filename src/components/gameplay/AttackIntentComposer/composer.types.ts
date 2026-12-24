@@ -14,6 +14,7 @@
  */
 
 import type { WeaponFireMode } from '@/types/gameplay';
+import type { AimedLocation } from '@/types/gameplay/CombatLocationTypes';
 
 /**
  * The weapon's own listed facts, copied verbatim from its `IWeaponStatus`
@@ -82,6 +83,8 @@ export interface IWeaponPaletteRow {
   readonly mode: WeaponFireMode;
   /** The fire modes to choose from; empty when there is no choice. */
   readonly fireModes: readonly WeaponFireMode[];
+  /** The location this assigned weapon aims at. */
+  readonly aimedAt: string | null;
   /** Listed heat, damage and ranges; null when the record carries none. */
   readonly listedStats: IListedWeaponStats | null;
 }
@@ -96,6 +99,16 @@ export interface IThresholdChip {
   readonly targetNumber: number;
   /** Player-facing detail, e.g. "TN 6 to avoid" or "below heat 14". */
   readonly detail: string;
+}
+
+/** The "Aim At" choice against the focused target. */
+export interface IAimControl {
+  readonly targetId: string;
+  readonly chosen: AimedLocation | null;
+  readonly options: readonly {
+    readonly location: AimedLocation;
+    readonly label: string;
+  }[];
 }
 
 /** One per-target group line in the Volley Resolver summary. */

@@ -144,8 +144,11 @@ function writeStandaloneLayout(imageDir: string): void {
   );
 }
 
-// Starts server.js in imageDir and returns its output once it prints READY.
-async function bootStandalone(imageDir: string): Promise<string> {
+// Starts server.js in imageDir until it prints READY or exits by itself.
+// `exitCode` is null when the server was still running and had to be stopped.
+async function bootStandalone(
+  imageDir: string,
+): Promise<{ output: string; exitCode: number | null }> {
   // A standalone server exits unless it binds exactly the configured port.
   const port = await new Promise<number>((resolve, reject) => {
     const probe = net.createServer();
@@ -176,15 +179,14 @@ async function bootStandalone(imageDir: string): Promise<string> {
   const exited = new Promise<number | null>((resolve) =>
     child.on('exit', resolve),
   );
+  let exitCode: number | null = null;
   try {
-    await new Promise<void>((resolve, reject) => {
+    await new Promise<void>((resolve) => {
       const poll = setInterval(() => {
-        if (output.includes('Ready on')) {
+        exitCode = child.exitCode;
+        if (output.includes('Ready on') || exitCode !== null) {
           clearInterval(poll);
           resolve();
-        } else if (child.exitCode !== null) {
-          clearInterval(poll);
-          reject(new Error(`server.js exited ${child.exitCode}:\n${output}`));
         }
       }, 50);
     });
@@ -192,7 +194,7 @@ async function bootStandalone(imageDir: string): Promise<string> {
     child.kill();
     await exited;
   }
-  return output;
+  return { output, exitCode };
 }
 
 function makeStandaloneLayout(): string {
@@ -206,8 +208,10 @@ function makeStandaloneLayout(): string {
 
 describe('prebuilt standalone server runtime', () => {
   it('boots a standalone server.js from the prebuilt bundles without tsx', async () => {
-    const output = await bootStandalone(makeStandaloneLayout());
+    const { output, exitCode } = await bootStandalone(makeStandaloneLayout());
 
+    expect(exitCode).toBeNull();
+    expect(output).toContain('Ready on');
     // With the values of its build, which the match record names.
     expect(output).toContain(
       'PREBUILT_RUNTIME_BOOTSTRAPPED catalog-of-this-build',
@@ -217,26 +221,24 @@ describe('prebuilt standalone server runtime', () => {
     expect(output).not.toContain('prebuilt server runtime missing');
   }, 60_000);
 
-  it('warns when a standalone image falls back to tsx for a missing bundle', async () => {
-    // A packaging regression that drops a bundle must not silently bring back
-    // the run-time compile (and its slow first start).
-    const imageDir = makeStandaloneLayout();
-    const missing = path.join(
-      imageDir,
-      'server-runtime',
-      'multiplayer-runtime.cjs',
-    );
-    fs.rmSync(missing);
+  it.each(['multiplayer-runtime.cjs', 'same-host-guard.cjs'])(
+    'stops a standalone image without its %s',
+    async (bundle) => {
+      const imageDir = makeStandaloneLayout();
+      const missing = path.join(imageDir, 'server-runtime', bundle);
+      fs.rmSync(missing);
 
-    const output = await bootStandalone(imageDir);
+      const { output, exitCode } = await bootStandalone(imageDir);
 
-    expect(output).toContain(
-      `[mp-boot] prebuilt server runtime missing: ${missing}; compiling its TypeScript through tsx instead (slow first start). Re-run hydration to restore it.`,
-    );
-    // The fallback ran: preload refuses tsx, so the runtime load then fails.
-    expect(output).toContain('run-time TypeScript load: tsx/cjs');
-    expect(output).not.toContain('PREBUILT_RUNTIME_BOOTSTRAPPED');
-  }, 60_000);
+      expect(output).toContain(
+        `[mp-boot] prebuilt server runtime missing: ${missing}. This copy of the app is damaged`,
+      );
+      expect(output).not.toContain('run-time TypeScript load');
+      expect(output).not.toContain('PREBUILT_RUNTIME_BOOTSTRAPPED');
+      expect(exitCode).toBe(1);
+    },
+    60_000,
+  );
 
   it('loads the same-host guard and the multiplayer runtime without compiling TypeScript', () => {
     const imageDir = fs.mkdtempSync(

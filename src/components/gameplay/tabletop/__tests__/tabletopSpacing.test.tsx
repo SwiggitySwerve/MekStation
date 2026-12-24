@@ -1,7 +1,6 @@
 /**
  * Two scouts sharing a screen column at a one-level step used to hide one
  * another's boots and facing dart in the live match.
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 import { fireEvent, render, screen, within } from '@testing-library/react';
 

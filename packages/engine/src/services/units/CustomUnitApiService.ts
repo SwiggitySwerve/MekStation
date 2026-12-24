@@ -429,9 +429,11 @@ export class CustomUnitApiService implements ICustomUnitApiService {
       },
     );
 
+    // The route answers a refusal as `{error: {message}}` and a bad request or
+    // thrown error as `{error: string}`.
     const result = (await response.json()) as {
       data?: { id: string; version?: number };
-      error?: { message: string; errorCode?: string };
+      error?: string | { message: string; errorCode?: string };
     };
 
     if (response.ok && result.data) {
@@ -440,9 +442,11 @@ export class CustomUnitApiService implements ICustomUnitApiService {
         data: { id: result.data.id, version: result.data.version },
       };
     }
+    const reason =
+      typeof result.error === 'string' ? result.error : result.error?.message;
     return {
       success: false,
-      error: { message: result.error?.message || 'Failed to revert' },
+      error: { message: reason || 'Failed to revert' },
     };
   };
 

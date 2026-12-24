@@ -4,8 +4,6 @@
  * tile's local origin as the tile's final element, screen-upright under the
  * projection's inverse linear transform, and never interactive. The tile owns
  * ground, rims, roads and hazards; tokens and labels belong to other layers.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 import React from 'react';
 

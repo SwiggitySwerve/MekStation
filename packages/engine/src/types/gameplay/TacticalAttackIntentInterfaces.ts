@@ -10,6 +10,7 @@
  * (`tactical-movement-intent-composer` design D5 precedent).
  */
 
+import type { AimedLocation } from './CombatLocationTypes';
 import type { Facing } from './HexGridInterfaces';
 import type { WeaponFireMode } from './IndirectFireInterfaces';
 
@@ -44,4 +45,6 @@ export interface IAttackIntentState {
   readonly composedTwist: Facing | null;
   /** A dual-turret vehicle's front turret; `composedTwist` is its main one. */
   readonly composedFrontTurret?: Facing | null;
+  /** The location aimed at, by target. Weapons that may not aim ignore it. */
+  readonly aimedLocations?: Readonly<Record<string, AimedLocation>>;
 }

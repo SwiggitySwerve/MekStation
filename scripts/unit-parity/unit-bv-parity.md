@@ -9,15 +9,12 @@ npm run units:convert -- --family all --form strict --source <mekfiles> --out <s
 node node_modules/tsx/dist/cli.mjs scripts/unit-parity/vehicle-aero-bv-delta-cli.ts --converted <scratch>/sources.ndjson --mekfiles <mekfiles> --reference <reference-full.jsonl> --reference-trust blocking --reference-policy config/reference-policy/expected-reference-policy.json --out <report-dir>
 ```
 
-For proof, `<reference-full.jsonl>` must be the accepted P1 `run-1/full.jsonl`
-with SHA-256
-`4e19c56b957de2a8fc70dbfd131e76b64caa05adf8ba145b1610cc6b3ec37d87`,
-or a byte-identical retained copy. The original is under
-`E:/Projects/Personal/MekStation-wt/_reports/2026-10-30/claude-coordinator/normal-work/P1-reference/`.
-The accepted proof copy is `expected-policy/default-correction/proof-d0c8c9e74/reference-full.jsonl`
-under that same report root, with its adjacent
-`reference-full.jsonl.provenance.json`. Supply the independently derived actual
-sidecar at `<reference-full.jsonl>.provenance.json`; it binds retained native
+For proof, `<reference-full.jsonl>` must have SHA-256
+`4e19c56b957de2a8fc70dbfd131e76b64caa05adf8ba145b1610cc6b3ec37d87`. The
+committed `config/reference/reference-full.jsonl.gz` decompresses to those bytes
+(`node scripts/ci/parity-scoreboard.mjs prepare --out <dir>`). Supply the
+independently derived actual sidecar at
+`<reference-full.jsonl>.provenance.json`; it binds retained native
 runtime/build/config/invocation evidence to the exact reference bytes. Do not
 derive it from the expected policy.
 
@@ -54,14 +51,15 @@ do not establish oracle runtime/settings.
 
 Proofs must use `--reference-trust blocking --reference-policy config/reference-policy/expected-reference-policy.json`,
 as shown above, to reject violations before numerical work (pipeline API
-`referenceTrust: 'blocking'`). No CI job runs this comparator: blocking is
-enforced by the documented proof command, not by CI or the code default.
+`referenceTrust: 'blocking'`). The parity scoreboard
+(`scripts/ci/parity-scoreboard.mjs`) runs the comparison with blocking trust; the
+code default stays report-only.
 Enforcement never activates from policy presence.
 `--reference-trust report-only` explicitly names the default. These are the only
 modes; there is no other legacy bypass. Source hashes, conversion receipts and
 numerical failures remain enforced in both modes. Report-only diagnostics do
 not replace the required blocking proof command. Any policy or pin change must
-regenerate the policy in the same PR using the independently pinned inputs and
+regenerate the policy with it, using the independently pinned inputs and
 the [policy generator instructions](../../config/reference-policy/README.md).
 
 Both version-1 JSON documents contain `runtime`, `crew`, `network` and
@@ -70,8 +68,8 @@ Both version-1 JSON documents contain `runtime`, `crew`, `network` and
 `dependencyManifestSha256`, `compiledRuntimeManifestSha256`, `exporterSha256`,
 `verifierConfigSha256`. Additional named runtime entries are retained and must
 also match. Crew, network and overrides are nonempty maps of explicitly recorded
-scalar settings; extra or absent fields are violations. For the accepted
-P1 invocation the documented declarations describe freshly loaded default crew,
+scalar settings; extra or absent fields are violations. For the committed
+reference's invocation the documented declarations describe freshly loaded default crew,
 no attached game/network, and no campaign/editor/custom-option mutations. These
 are recorded evidence declarations, not new typed crew/network instrumentation.
 The native runtime/exporter manifests and consumed verifier-config receipt supply
@@ -80,8 +78,10 @@ and requested configuration, never a copy learned at comparison time.
 
 The actual sidecar additionally records `referenceSha256`, binding its evidence
 to the exact JSONL bytes. The expected policy additionally records
-`battleValueMode` and `verifierSettings`, a map from each source path to its exact
-expected scalar verifier-settings map. Every row must record matching
+`battleValueMode`, `settings` (each distinct scalar verifier-settings block once)
+and `units` (source path to its block's index; see the
+[policy format](../../config/reference-policy/README.md#expected-reference-policyjson)).
+Every row must record matching
 `battleValue.mode` and `construction.settings`. Source-dependent settings such as
 `gameYear` and `ammoTechLevel` require their own approved expected values; there
 is no inferred global fallback. Missing/malformed evidence, extra settings,
@@ -95,13 +95,7 @@ calculation, cache work, or numerical report publication. Accepted
 trust leaves the existing source-hash, completeness, numeric and construction
 checks intact; it is not a parity result. Existing native exports can be used
 with their retained provenance and an approved policy without Java re-execution.
-[The accepted #2958 proof](https://github.com/SwiggitySwerve/MekStation/pull/2958#issuecomment-6694990810)
-audited the independently approved full policy against the reference above:
-`trust.ok === true`, **0 violations**, **9,815 sources in scope**. That audit
-ran in report-only mode and independently asserted those trust results;
-subsequent proofs must use the blocking command documented here. Fixed
-independent tests cover both modes. Trust acceptance does not establish full
-numerical or per-term parity.
+Trust acceptance does not establish full numerical or per-term parity.
 Actual manifests and native output must not be promoted into expectations.
 Independently undocumented values may be recorded as explicit `null` in a
 proposed policy, with their explanation in the policy owner's companion
@@ -211,7 +205,7 @@ queue ticket for the whole command when measuring locally:
 node --require tsx/cjs scripts/unit-parity/unit-bv-pipeline.ts --mekfiles <mekfiles> --reference <reference-full.jsonl> --reference-trust blocking --reference-policy config/reference-policy/expected-reference-policy.json --out <scratch> --workers 2
 ```
 
-The original two-command path above remains the fresh serial reference.
+The two-command path above remains the fresh serial reference.
 `strict-families.json` owns source-folder order for both paths. Family outputs
 are concatenated in that order, independently of worker completion order.
 Missing, failed and extra sources still reach the single strict comparator;
@@ -269,7 +263,7 @@ their previous meaning. Missing quantities never become neutral values.
 
 ## Opt-in source-handler validity
 
-Add `--construction-validity` to the guarded serial comparator, with the P1
+Add `--construction-validity` to the guarded serial comparator, with the
 `--reference` file (an exporter run made with the Java exporter's
 `--construction-terms`; the comparator has no such flag). The same source calculation writes separate
 `construction-validity-report.json` and `construction-validity-rows.jsonl`.
@@ -299,8 +293,8 @@ converted unit. Its staged failures are `mtf-converted-unit`, `mtf-load`,
 with `isValid:false` retains invalidity and all returned errors/warnings/infos.
 Registry/validation work runs only with the opt-in flag. Under the flag the CLI
 first loads the JSON equipment catalog, because weight validity resolves
-mounted mass through it: without the catalog Ajax Assault Tank C, Lightning
-Attack Hovercraft CX-3 and SturmFeur Kalki read as valid instead of overweight.
+mounted mass through it: without the catalog some overweight vehicles (Ajax
+Assault Tank C, for example) read as valid.
 A fallback to the hardcoded catalog stops the run rather than changing results.
 Other local-family projections,
 weight terms/totals (compared only under `--construction-weights`, below),
@@ -314,17 +308,13 @@ Runtime/BV mode/settings mismatches use the independent policy/actual-evidence
 boundary and explicit enforcement mode above. Validity mode does not compare
 local construction weights or instrument previously absent crew/network facts.
 
-This vehicle slice does not fix domain mismatches. Its proof records the actual
-integrated validator/input head, including any landed source changes. If P3's
-`#2870` modernization remains draft at that proof, complete row 3.4 acceptance
-still needs a later comparison including its final merged validators. Historical
-failed proofs are not waived. Exact BV, successful loading and report presence
-do not establish validity, weight, quantities, settings or complete row 3.4.
+Exact BV, successful loading and report presence
+do not establish validity, weight, quantities or settings.
 
 ## Opt-in construction weight terms
 
-`--construction-weights` (row 3.4 W1) compares MekStation's construction
-weight terms with the pinned-Java additive maps in the same P1 `--reference`
+`--construction-weights` compares MekStation's construction
+weight terms with the pinned-Java additive maps in the same `--reference`
 (`construction.weightTerms` and `weightTotal`, tons, keyed by native method
 name; BattleArmor keeps `trooper.<index>.<method>`). It runs next to, and
 independent of, `--construction-validity` (either flag loads the JSON equipment
@@ -333,8 +323,8 @@ catalog first) and writes `construction-weight-report.json` and
 every row's other fields, keep their previous bytes; the flag only adds the
 local `constructionWeights` fact to each computed row. Either selected report
 failing keeps the CLI exit nonzero. It is measurement only: a disagreement or a
-missing local term is a finding for a later PR, never fixed here. Verifier
-quantities and settings are the separate W3 comparison.
+missing local term is a finding, never fixed by the comparator. Verifier
+quantities and settings are the separate comparison below.
 
 The Java keys define the required terms. Compare each finished term, group
 and total in integer hundredths of a ton. Sum a group's raw members first.
@@ -372,7 +362,7 @@ the row (`unavailable`):
   structure, armor, turret, equipment, weapon, ammunition and rounding
   terms of each trooper. Missing mounts leave the dependent totals unknown.
 - Infantry uses computeInfantrySourceConstruction. It measures troopers and
-  their specializations, mounts, field equipment and ammunition. The W2
+  their specializations, mounts, field equipment and ammunition. The
   supplement supplies only the independent reference terms.
 - For aerospace and capital designs, computeAerospaceConstructionMass uses
   the BLK type to select the verifier. Fighters, small craft and capital ships
@@ -385,10 +375,9 @@ the row (`unavailable`):
 
 For a declared group, the comparator sums the reference members and reports
 one group verdict. A subtotal is a separate check on individually measured
-members and never contributes twice. The December 13 stock run compared
-all 128,665 additive terms individually. No term required a group verdict.
+members and never contributes twice.
 The slot-capacity comparison and the additional raw BattleMech structure
-ceiling probe still have audit-only provenance.
+ceiling probe have audit-only provenance.
 
 Infantry's Java map is `unsupported`, so those rows fail as
 `reference-unsupported` and are listed under `pendingInputs`. The mode accepts
@@ -407,9 +396,9 @@ every term with Java and local values, delta and relative percent.
 
 ## Opt-in verifier quantities and settings
 
-`--construction-quantities` (row 3.4 W3) compares the five finite verifier
+`--construction-quantities` compares the five finite verifier
 quantities and the 24 construction settings the pinned Java exporter writes per
-row (`construction.verifierQuantities`, `construction.settings`, in the same P1
+row (`construction.verifierQuantities`, `construction.settings`, in the same
 `--reference` file) with MekStation's own owners. It runs next to, and
 independent of, `--construction-validity` and `--construction-weights` (any of
 the three loads the JSON equipment catalog first) and writes
@@ -418,15 +407,15 @@ Without the flag every existing report, and every row's other fields, keep their
 previous bytes; the flag only adds the local `constructionQuantities` fact. When
 `--construction-weights` also runs, one weight capture feeds both comparators.
 Either selected report failing keeps the CLI exit nonzero. It is measurement
-only: a disagreement or a missing local value is a finding for a later PR.
+only: a disagreement or a missing local value is a finding.
 
 ### Quantities (per row)
 
 `weightExact` (`calculateWeightExact`, t), `weightRounded` (`calculateWeight`, t),
 `weightDesign` (`getWeight`, t), `armorPoints` (`getTotalOArmor`, points) and
-`criticalSlots` (`totalCritSlotCount`, slots). Apply the W1 hundredth-ton rule
-to the three mass quantities. Points and slots retain the exporter's numeric
-tolerance of 1e-9 absolute or 1e-12 relative. The same raw tolerance checks
+`criticalSlots` (`totalCritSlotCount`, slots). Apply the hundredth-ton rule of
+the weight-term comparison to the three mass quantities. Points and slots retain
+the exporter's numeric tolerance of 1e-9 absolute or 1e-12 relative. The same raw tolerance checks
 agreement between the two pinned inputs, including mass, before any local
 comparison. For each quantity, a difference must be strictly below 1% of the
 reference to count as `within1Pct`. A zero reference requires a zero result.
@@ -437,7 +426,7 @@ carries an exporter `status` is `reference-invalid`, never a zero.
 
 Local sources, all existing owners:
 
-- `weightExact`: the W1 total, including ProtoMech mass before final rounding.
+- `weightExact`: the weight-term total, including ProtoMech mass before final rounding.
 - `weightDesign`: the editor state tonnage (BattleMech) or the handler unit
   tonnage (BLK families with a handler).
 - `armorPoints`: `getTotalAllocatedArmor` over the editor allocation
@@ -467,17 +456,15 @@ Local sources, all existing owners:
 
 The verifier options and game year are compared once per family and verifier
 class. A change inside a cell is a finding. The ammunition technology level
-is compared per design. All 9,815 values matched in the December 13 run.
-That comparison recorded 97 matched settings, 154 accepted as inapplicable and two unresolved.
-An unreviewed candidate or unavailable setting still fails the report.
+is compared per design. An unreviewed candidate or unavailable setting fails
+the report.
 
 The comparison probes real rounding and validation behavior. At the pinned
 MegaMek revision `48fcb2f64a1b`, the gyro inputs always fall on half-ton
 boundaries (`TestMek.java:249–263`). The fixed-wing support loader cannot
 represent the distinguishing patchwork armor case (`BLKFile.java:484–499`).
-Neither setting counts as a match. The family-specific overweight comparison
-now agrees across the measured cells. Fighters and fixed-wing support use
-different verifier allowances (`TestEntity.java:137–163,1063–1094`,
+Neither setting counts as a match. Fighters and fixed-wing support use
+different verifier overweight allowances (`TestEntity.java:137–163,1063–1094`,
 `FixedWingSupport.java:131–133` and mm-data `50f7efef0`,
 `UnitVerifierOptions.xml:34–36,84–86,135–137`).
 
@@ -486,7 +473,7 @@ pinned 24, a value changes type, an option differs between rows of one cell, a
 verifier class is not in the pinned classification, or a quantity key is not one
 of the five.
 
-`--weight-terms-extra <rows.jsonl>` (the W2 additive infantry export) is also
+`--weight-terms-extra <rows.jsonl>` (the additive infantry export) is also
 accepted here. Its rows carry the same pinned-Java quantities, so they are
 cross-checked against the primary reference on path plus SHA-256 and any
 disagreement is drift (`extra-quantity-mismatch`, `extra-unknown`,
@@ -498,13 +485,14 @@ quantity, with exact/within1Pct/different/missing counts and the maximum
 absolute and relative difference), `settings` (`cells`, `counts`,
 `inapplicableCandidates`, `perRow`) and `drift`.
 
-## Accepted D3 settings exclusions (2026-11-09)
+## Accepted settings exclusions
 
-PARITY-PLAN §17 accepts exactly the 157 `(family, verifierClass, key)` cells
-recorded in `scripts/unit-parity/unit-construction-settings-acceptance.json`: 146 unused or
-report-only cells and 11 suppressed by pinned options. The JSON preserves the
-verbatim ruling, source-report digest, reference digest and sidecar digest.
-It is separate from `config/reference-policy/`; that policy is unchanged.
+Exactly the 157 `(family, verifierClass, key)` cells
+recorded in `scripts/unit-parity/unit-construction-settings-acceptance.json` are
+accepted: unused or report-only cells and cells suppressed by pinned options. The
+JSON preserves the verbatim ruling, source-report digest, reference digest and
+sidecar digest.
+It is separate from `config/reference-policy/`.
 
 The acceptance applies only to MegaMek
 `48fcb2f64a1b3f2d575707ce5653dad64927b587` and verifier configuration
@@ -515,11 +503,12 @@ them only after validating the sidecar against the actual reference bytes and
 the independent policy; its existing array-return callers remain supported.
 A missing, mismatched or untrusted identity authorizes no exclusions.
 
-To reproduce or check the reviewed data, supply the original W3 proof report,
-the reference sidecar and PARITY-PLAN:
+To reproduce or check the reviewed data, supply the original
+construction-quantity report, the reference sidecar and PARITY-PLAN (kept outside
+this repository):
 
 ```text
-node scripts/unit-parity/derive-construction-settings-acceptance.mjs --report <parity-W3/proof-rev/head/construction-quantity-report.json> --sidecar <reference-full.jsonl.provenance.json> --plan <PARITY-PLAN.md> --check
+node scripts/unit-parity/derive-construction-settings-acceptance.mjs --report <construction-quantity-report.json> --sidecar <reference-full.jsonl.provenance.json> --plan <PARITY-PLAN.md> --check
 ```
 
 The derivation requires exactly 157 distinct triples. Check mode compares the
@@ -533,14 +522,12 @@ If a listed cell becomes consumed (including an enabled formerly suppressed
 gate), `accepted-inapplicable-consumer-drift` fails the report even if its local
 value matches. An unlisted triple remains outside the acceptance.
 
-The original November census recorded 24 matched / 4 different / 68 missing-local /
-0 inapplicable-candidate / 157 accepted-inapplicable. The December amendment revoked three game-year exclusions once their
-consumers were demonstrated. The original receipt remains historical evidence. This acceptance does not close row 3.4 or change BV, validity, weight,
+This acceptance does not change BV, validity, weight,
 source loading, catalog data or persistence.
 
-## Support-vehicle weight capture (G1)
+## Support-vehicle weight capture
 
-W1 also captures SupportTank, LargeSupportTank and SupportVTOL sources through
+The weight comparison also captures SupportTank, LargeSupportTank and SupportVTOL sources through
 `SupportVehicleUnitHandler` and `computeSupportVehicleWeight`. It passes
 `createSupportRegistryMass(unit.techBase)`, exactly as the handler does, so raw
 BLK launcher names use the same registry masses.
@@ -554,7 +541,7 @@ inherit zero armored-component mass (MegaMek `48fcb2f64`, TestEntity.java:1011�
 2065–2067 and TestSupportVehicle.java:768–774). The adapter preserves the
 owner's `unresolved` inputs verbatim in `local.unresolved`.
 
-## Combat VTOL weight capture (G1b)
+## Combat VTOL weight capture
 
 Combat VTOL sources use `computeNativeVTOLWeight` and the same typed component
 projection and mounted subtotal as tanks. The existing turret, secondary
@@ -568,4 +555,4 @@ and captures no total. A handler-rejected VTOL retains its parse diagnostics as
 `missing-local`. The common parser's nominal defaults never establish computed
 mass. Numeric-field coverage lists mechanism bases, overlapping mounted/energy
 subsets and remaining budget as non-additive diagnostics with explicit reasons.
-Support VTOLs continue through the support owner and retain G1's behavior.
+Support VTOLs continue through the support owner above.

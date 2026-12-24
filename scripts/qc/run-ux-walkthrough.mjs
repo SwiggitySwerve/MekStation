@@ -9,8 +9,8 @@
  *
  * Usage:
  *   npm run qc:ux-audit            # dev server capture
- *   npm run qc:ux-audit:deep      # deep-play journeys only
- *   npm run qc:ux-audit:prod      # production standalone-server capture
+ *   npm run qc:ux-audit -- --deep  # deep-play journeys only
+ *   npm run qc:ux-audit -- --prod  # production standalone-server capture
  *   npm run qc:ux-audit -- -g "sp campaign"
  *                                  # pass Playwright grep through to one journey
  *

@@ -3,8 +3,6 @@
  * centre when a projection is present, and on the flat hex centre otherwise.
  * The parent group already applies the camera transform, so the layers add
  * only the lift offset and never project a second time.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 import { render, screen } from '@testing-library/react';
 import React from 'react';

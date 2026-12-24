@@ -2,8 +2,6 @@
  * Authored palette and facet lighting for original tabletop scenery art.
  * Muted miniature-terrain colours; one directional light fixed to the screen
  * (upper left, above) so every camera heading reads the same way.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 import {
   TABLETOP_DEPTH,

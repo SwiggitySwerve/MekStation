@@ -7,7 +7,7 @@
  * from current edited inputs through the single owner `aerospaceEngineRatingForDesign`,
  * while preserving valid hand edits, explicit zeros, unavailable figures, and metadata.
  *
- * Independent of `docs/data/examples/*.json`: constructs representative pre-Phase-2
+ * Constructs representative pre-Phase-2
  * snapshots directly from canonical catalog units.
  *
  * Pinned authority (`config/reference-policy/derivation.json` `goalPins`):

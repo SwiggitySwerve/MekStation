@@ -50,7 +50,7 @@ it('emits OutOfAmmo before declaration, heat, or damage side effects', () => {
   const result = runPhaseWithResult({
     state,
     weaponsByUnit,
-    botPlayer: new ScriptedAttackAI(weapon.id, 'double'),
+    botPlayer: new ScriptedAttackAI(weapon.id, 'Burst2'),
   });
 
   const invalid = result.events.filter(
@@ -95,7 +95,7 @@ it('fires only the rounds left when the rate of fire asks for more', () => {
   const result = runPhaseWithResult({
     state,
     weaponsByUnit,
-    botPlayer: new ScriptedAttackAI(weapon.id, 'rof-3'),
+    botPlayer: new ScriptedAttackAI(weapon.id, 'Burst3'),
     // Attack 11, cluster 8 on two shots: both land.
     random: new SequenceRandom([6, 5, 4, 4, 3, 4, 3, 4]),
   });
@@ -121,7 +121,9 @@ it('fires only the rounds left when the rate of fire asks for more', () => {
   expect(
     result.events.some((event) => event.type === GameEventType.AttackInvalid),
   ).toBe(false);
+  // Heat follows the rate chosen, not the rounds left (WeaponMounted.java:143-205).
   expect(result.state.units['player-1'].weaponsFiredThisTurn).toEqual([
+    weapon.id,
     weapon.id,
     weapon.id,
   ]);
@@ -147,7 +149,7 @@ it('rejects a declared UAC/RAC attack when the weapon is already jammed', () => 
   const result = runPhaseWithResult({
     state,
     weaponsByUnit,
-    botPlayer: new ScriptedAttackAI(weapon.id, 'double'),
+    botPlayer: new ScriptedAttackAI(weapon.id, 'Burst2'),
   });
   const invalid = result.events.filter(
     (event) => event.type === GameEventType.AttackInvalid,

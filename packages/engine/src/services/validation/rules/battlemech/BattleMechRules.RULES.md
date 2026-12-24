@@ -45,15 +45,12 @@ readiness and the equipment catalog are explicit pure-projection dependencies.
 Source paths label failures, not projected identity. Capture serializes rule IDs
 and messages only, so mount relabeling remains unnecessary.
 
-The shared selections now include `lamType`: pinned MegaMek `48fcb2f64`
+The shared selections include `lamType`: pinned MegaMek `48fcb2f64`
 `TestMek.java:191-200` assigns bimodal LAM conversion equipment 15% of tonnage,
-rounded up. Shadow Hawk SHD-X1/X2 require 9 t conversion and 55 t total, whereas
-the previous focused selections supplied 6 t conversion and 52 t total.
-`getLAMConversionWeight` remains the arithmetic owner.
+rounded up (Shadow Hawk SHD-X1/X2 require 9 t conversion and 55 t total).
+`getLAMConversionWeight` is the arithmetic owner.
 
-Campaign refit will consume the construction selections in C2's follow-up PR;
-this change does not alter campaign adapters or their behavior. Other editor
-selection assemblies are inventoried in the PR as follow-ups for their owners.
+Campaign refit does not consume these construction selections.
 
 ## Introductory ammunition legality
 

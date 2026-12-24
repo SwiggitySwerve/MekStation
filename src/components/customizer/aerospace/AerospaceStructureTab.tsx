@@ -17,6 +17,7 @@ import { AerospaceSubType } from '@/types/unit/AerospaceInterfaces';
 import { makeSmallCraftCrew } from '@/utils/construction/aerospace/crewCalculations';
 import { formatTons } from '@/utils/formatting';
 
+import { AerospaceQuirksCard } from '../quirks/FamilyQuirksCards';
 import { customizerStyles as cs } from '../styles';
 import { ChassisSection } from './AerospaceStructureTab.ChassisSection';
 import { CockpitSection } from './AerospaceStructureTab.CockpitSection';
@@ -93,6 +94,8 @@ export function AerospaceStructureTab({
           </div>
         )}
       </div>
+
+      <AerospaceQuirksCard className="mt-4" readOnly={readOnly} />
 
       {/* Validation Errors — spans full width */}
       <ValidationPanel errors={validationErrors} />

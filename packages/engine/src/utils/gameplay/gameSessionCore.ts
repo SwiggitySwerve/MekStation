@@ -1,6 +1,4 @@
-﻿import { v4 as uuidv4 } from 'uuid';
-
-import { stampReplayBvTotal } from '@/lib/replay-library/eventMetadata';
+﻿import { stampReplayBvTotal } from '@/lib/replay-library/eventMetadata';
 import {
   GameEventType,
   GamePhase,
@@ -15,6 +13,7 @@ import {
   IHexTerrain,
   LockState,
 } from '@/types/gameplay';
+import { generateUUID } from '@/utils/uuid';
 
 import {
   invalidBattleEventIndex,
@@ -96,7 +95,7 @@ export function createGameSession(
   units: readonly IGameUnit[],
   options: ICreateGameSessionOptions = {},
 ): IGameSession {
-  const id = options.id ?? uuidv4();
+  const id = options.id ?? generateUUID();
   const now = options.createdAt ?? new Date().toISOString();
 
   const stamped = stampReplayBvTotal(
@@ -430,7 +429,7 @@ function canCompletePhysicalAttack(
 
   const unit = session.currentState.units[unitId];
   if (
-    !isPhaseActivationEligible(unit) ||
+    !isPhaseActivationEligible(unit, GamePhase.PhysicalAttack) ||
     (unit.lockState !== LockState.Pending &&
       unit.lockState !== LockState.Planning)
   ) {

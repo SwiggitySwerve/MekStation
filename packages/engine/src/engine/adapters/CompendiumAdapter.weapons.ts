@@ -22,7 +22,10 @@ import { explosionDamagePerRound } from '@/utils/gameplay/ammoTracking/roundDama
 import { mountAmmoWeaponType } from '@/utils/gameplay/ammoTracking/state';
 import { isEnergyWeapon } from '@/utils/gameplay/ammoTracking/weapons';
 import { linkMachineGunArrays } from '@/utils/gameplay/machineGunArrays';
-import { torpedoMount } from '@/utils/gameplay/underwaterAttacks';
+import {
+  torpedoMount,
+  torpedoWeaponName,
+} from '@/utils/gameplay/underwaterAttacks';
 import { getVehicleWeaponArcs } from '@/utils/gameplay/vehicleFiringArc';
 import { logger } from '@/utils/logger';
 
@@ -118,12 +121,14 @@ export function extractWeapons(
       'locationKey',
     );
     const data = technologyOf(catalogData, location);
+    const torpedo = torpedoMount(sourceWeaponId);
     weapons.push({
       ...data,
       id: `${unitId}-${canonicalId}-${count}`,
       mountId: canonicalId,
       ammoWeaponType: data.id,
-      ...torpedoMount(sourceWeaponId),
+      ...torpedo,
+      ...(torpedo && { name: torpedoWeaponName(data.name) }),
       ...mountAmmoWeaponType(sourceWeaponId),
       ...(isOneShotMissileBVWeapon(sourceWeaponId) &&
         !isEnergyWeapon(data.name) && { isOneShot: true }),

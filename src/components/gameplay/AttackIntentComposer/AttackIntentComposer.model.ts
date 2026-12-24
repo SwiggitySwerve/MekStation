@@ -42,7 +42,13 @@ import {
   type IVolleyLedgerTotals,
 } from '@/lib/battle-session/planning/attackIntent.derive';
 import { VehicleLocation } from '@/types/construction/UnitLocation';
+import {
+  AIMED_LOCATIONS,
+  type AimedLocation,
+} from '@/types/gameplay/CombatLocationTypes';
+import { aimableLocations, aimedLocationOf } from '@/utils/gameplay/aimedShots';
 import { isAMSMount } from '@/utils/gameplay/amsEligibility';
+import { fireModeHeat, shotsOfMode } from '@/utils/gameplay/autocannonModes';
 import { getTwistedFacing } from '@/utils/gameplay/firingArc';
 import { standingHeat } from '@/utils/gameplay/heat';
 import {
@@ -51,7 +57,6 @@ import {
   mmlOutOfIndirectRounds,
 } from '@/utils/gameplay/mmlRounds';
 import { combatComputerCooling } from '@/utils/gameplay/quirkModifiers';
-import { riscPulseShotHeat } from '@/utils/gameplay/riscPulseModule';
 import { hasTwoTurrets } from '@/utils/gameplay/vehicleFiringArc';
 import {
   turretFacingOf,
@@ -59,15 +64,21 @@ import {
   type VehicleTurret,
 } from '@/utils/gameplay/vehicleTurretLifecycle';
 import { viewerKnownCombatState } from '@/utils/gameplay/viewerTokenVisibility';
-import { weaponFireModes } from '@/utils/gameplay/weaponAttackBuilder';
+import {
+  resolveWeaponFireMode,
+  weaponFireModes,
+} from '@/utils/gameplay/weaponAttackBuilder';
 import { isVehicleTurretMount } from '@/utils/gameplay/weaponMountFiringArc';
 
 import type {
+  IAimControl,
   IListedWeaponStats,
   IResolverGroupLine,
   IThresholdChip,
   IWeaponPaletteRow,
 } from './composer.types';
+
+import { recordSheetWeaponLocationLabels } from '../recordSheetLiveFacts';
 
 function unitName(
   context: IAttackComposerContext,
@@ -124,8 +135,13 @@ function isListedNumber(value: unknown): value is number {
  */
 function listedWeaponStats(weapon: IWeaponStatus): IListedWeaponStats | null {
   const heat = isListedNumber(weapon.heat) ? weapon.heat : null;
+  const shots = shotsOfMode(weapon.mode);
   const damage = isListedNumber(weapon.damage)
-    ? String(weapon.damage)
+    ? weapon.mode === 'Cluster'
+      ? `1 × ${weapon.damage}`
+      : shots > 1
+        ? `${weapon.damage} × ${shots}`
+        : String(weapon.damage)
     : typeof weapon.damage === 'string' && weapon.damage.trim() !== ''
       ? weapon.damage.trim()
       : null;
@@ -198,11 +214,23 @@ function buildWeaponPaletteRow(
       ? rowContext.preview.get(weapon.id)
       : undefined;
 
+  const chosenMode = assignment?.mode ?? weapon.mode;
   const mode =
-    assignment?.mode ??
-    (rowContext.projection.indirect.has(weapon.id)
+    chosenMode === undefined && rowContext.projection.indirect.has(weapon.id)
       ? 'Indirect'
-      : (weapon.mode ?? 'Direct'));
+      : resolveWeaponFireMode(
+          weapon.id,
+          chosenMode,
+          weapon.name,
+          context.unit!,
+        );
+  const target = assignment && viewState.units[assignment.targetId];
+  const aimedLocation = aimedLocationOf(
+    context.unit!,
+    target,
+    { ...weapon, mode },
+    assignment && intent.aimedLocations?.[assignment.targetId],
+  );
   const { ammoState } = context.unit!;
   return {
     weaponId: weapon.id,
@@ -247,10 +275,13 @@ function buildWeaponPaletteRow(
     fireModes: mmlOutOfIndirectRounds(weapon.id, weapon.name, ammoState)
       ? []
       : weaponFireModes(weapon.id, weapon.name, context.unit!),
-    // The figures of this shot: a Pulse shot's heat, an MML's loaded missiles.
+    aimedAt: aimedLocation
+      ? recordSheetWeaponLocationLabels(aimedLocation, target?.isQuad).full
+      : null,
+    // The figures of this shot: the heat of its mode, an MML's loaded missiles.
     listedStats: listedWeaponStats(
       loadedStatus(
-        { ...weapon, mode, heat: riscPulseShotHeat(weapon.heat, mode) },
+        { ...weapon, mode, heat: fireModeHeat(weapon.heat, mode) },
         ammoState,
       ),
     ),
@@ -331,6 +362,48 @@ export function buildWeaponPaletteRows(
   );
 }
 
+/**
+ * What the weapons assigned to the focused target may aim at; null when none
+ * of them may aim. One aim serves them all, and the others fire as usual.
+ */
+export function buildAimControl(
+  intent: IAttackIntentState,
+  context: IAttackComposerContext,
+): IAimControl | null {
+  const { unit, session } = context;
+  const targetId = intent.focusedTargetId;
+  if (!unit || !session || targetId === null) return null;
+  const target = viewerKnownState(context, session).units[targetId];
+  const offered = new Set<AimedLocation>();
+  for (const { weaponId, targetId: at, mode } of intent.assignments) {
+    const weapon = context.weapons.find((each) => each.id === weaponId);
+    if (at !== targetId || !weapon) continue;
+    const chosen = resolveWeaponFireMode(
+      weaponId,
+      mode ?? weapon.mode,
+      weapon.name,
+      unit,
+    );
+    for (const location of aimableLocations(unit, target, {
+      ...weapon,
+      mode: chosen,
+    }))
+      offered.add(location);
+  }
+  if (offered.size === 0) return null;
+  const aim = intent.aimedLocations?.[targetId];
+  return {
+    targetId,
+    chosen: aim && offered.has(aim) ? aim : null,
+    options: AIMED_LOCATIONS.filter((location) => offered.has(location)).map(
+      (location) => ({
+        location,
+        label: recordSheetWeaponLocationLabels(location, target?.isQuad).full,
+      }),
+    ),
+  };
+}
+
 /** Ledger view-model: totals + projected heat + always-visible chips. */
 export interface ILedgerModel {
   readonly totals: IVolleyLedgerTotals;
@@ -361,6 +434,8 @@ export function buildLedgerModel(
     // A shot does the damage of its range, not the listed one.
     weapons: context.weapons.map((weapon) => ({
       ...weapon,
+      // The forecast has counted the shots of the mode.
+      mode: undefined,
       damage: projection.forecasts.get(weapon.id)?.damage ?? weapon.damage,
     })),
     hitProbabilityByWeaponId,

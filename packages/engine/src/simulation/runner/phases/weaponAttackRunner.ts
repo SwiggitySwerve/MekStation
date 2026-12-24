@@ -17,6 +17,7 @@ import { IViolation } from '../../invariants/types';
 import { toAIUnitState } from '../SimulationRunnerSupport';
 import { createD6Roller, resetPhaseDamage } from './utils';
 import { assignRunnerAMS } from './weaponAttackAMS';
+import { clearRunnerJams } from './weaponAttackJams';
 import { createWeaponAttackManifestResolver } from './weaponAttackManifest';
 import {
   type IDeclaredWeaponShot,
@@ -116,6 +117,7 @@ export function runAttackPhase(options: {
     currentState = declared.state;
     shots.push(...declared.shots);
   }
+  currentState = clearRunnerJams(currentState, events, gameId, d6Roller);
   currentState = assignRunnerAMS(currentState, shots).reduce(
     resolveDeclaredWeaponShot,
     currentState,

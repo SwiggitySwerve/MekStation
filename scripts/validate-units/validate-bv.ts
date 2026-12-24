@@ -179,12 +179,10 @@ async function main(): Promise<void> {
     const megamekCachePath = path.join(referenceDir, 'megamek-bv-cache.json');
     if (fs.existsSync(megamekCachePath)) {
       const cache = JSON.parse(fs.readFileSync(megamekCachePath, 'utf-8'));
-      for (const [id, entry] of Object.entries(
-        cache.entries as Record<string, { megamekBV: number }>,
+      for (const [id, bv] of Object.entries(
+        cache.entries as Record<string, number>,
       )) {
-        if (entry.megamekBV > 0) {
-          megamekBVMap.set(id, entry.megamekBV);
-        }
+        if (bv > 0) megamekBVMap.set(id, bv);
       }
       console.log(
         `  MegaMek BV reference available for: ${megamekBVMap.size} units`,

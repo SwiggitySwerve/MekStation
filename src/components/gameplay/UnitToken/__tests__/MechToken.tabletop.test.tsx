@@ -2,9 +2,6 @@
  * MechToken in tabletop mode swaps the flat sprite and its designation text
  * for the projected TabletopMech, and keeps every status, armour and target
  * overlay. Outside tabletop mode nothing changes.
- *
- * @spec openspec/specs/unit-sprite-system/spec.md
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 
 import { act, render } from '@testing-library/react';

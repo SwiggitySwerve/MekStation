@@ -48,8 +48,8 @@ starting states to hold the line.
 
 The exhaustive event switch is the transition guard. Operations can start or
 finish from any public status because existing callers permit overlapping
-loads, queued saves, explicit retries, and resets. Adding status eligibility
-restrictions during extraction would reject valid existing interleavings.
+loads, queued saves, explicit retries, and resets. Status eligibility
+restrictions would reject valid existing interleavings.
 An unknown event throws one domain error. No transition manufactures a server
 version, journal revision, or replay fence.
 
@@ -70,8 +70,8 @@ version, journal revision, or replay fence.
   afterward:** `restoreDirtyAfterRollback` dispatches nothing. Unlike an ordinary
   reducer field no-op, this preserves state identity and notifies no subscribers.
 - **Take-server without conflictServerRecord:** returns false without fetching
-  or dispatching, including launch-only conflicts. Real launch resync is held
-  for PR3; the UI's existing return check remains authoritative.
+  or dispatching, including launch-only conflicts. There is no launch resync
+  through this path; the UI checks the return value.
 - **Pending-write marker:** `useCampaignStore.pendingWrite` is not reducer
   state. A subscriber on the persistence store derives it in the same task as
   the dispatch that changes `dirty`, `baseVersion`, `editSeq`, `campaignId` or
@@ -106,9 +106,9 @@ version, journal revision, or replay fence.
 
 These cases are intentional preservation, not a general policy of ignoring
 unexpected events. In particular a save started before reset can still answer
-under the existing unguarded-save contract; PR1 adds no new generation fence.
+under the existing unguarded-save contract; no generation fence covers it.
 
-## Production writers and held work
+## Production writers
 
 The campaign-id binding in useCampaignStore.actions, dirty restoration in
 dayAdvanceSnapshot, and captured-state restoration in CampaignCoopEntryPanel
@@ -119,16 +119,14 @@ Creation still resets before its separate id-binding notification. Failed co-op
 creation still resets coordination, reinstalls the previous campaign, and then
 restores its captured persistence state. That last action does not cancel a timer
 the campaign install just armed. Folding reset into snapshot restoration would
-change the behavior held for PR3. Snapshot fields and carried action references
-are restored with the same shallow-merge semantics as the previous setState.
+change that behavior. Snapshot fields and carried action references
+are restored with the same shallow-merge semantics as `setState`.
 
-PR3 coordinates launch-only recovery, stale evidence cleanup, and suppression
-of installation-triggered auto-save with D-11. PR1 preserves timer behavior,
-legacy/guest creation exemptions, co-op rollback and typed refusal distinctions,
-the keepalive cap, and flush diagnostic lifetime. All state here is transient;
-persisted envelopes, wire messages, fixtures, and journals are unchanged.
+Timer behavior, legacy/guest creation exemptions, co-op rollback and typed
+refusal distinctions, the keepalive cap and flush diagnostic lifetime are
+deliberate. All state here is transient.
 
-## Root's PR 2 authoritative-load rulings
+## Authoritative load
 
 `runLoad` decides the pending-write marker before installing a record. A
 stale-key replacement and explicit take-server pass `pendingSource: 'server'`
@@ -142,8 +140,7 @@ store accessor. Its synchronous, store-scoped provenance prevents the dirty
 bridge from treating that replacement as an edit or arming a save. The bridge
 still records the new campaign baseline, so the next real edit saves normally.
 Immediately before `record-loaded`, the persistence effect cancels any timer
-armed earlier. The adoption integration tests check both causes independently,
-zero PUTs beyond 2000 ms, and an ordinary edit's debounced PUT.
+armed earlier. The adoption integration tests check both causes independently.
 
 Explicit `saveCampaign()` calls write even when `dirty` is false: creation,
 co-op host commits, Save now and credential renewal rely on that contract.
@@ -156,7 +153,7 @@ If the first edit arrives before any read completes, no old marker is replaced.
 With no marker, `derivePendingWrite` can use the persisted cache revision to
 claim the edit. This does not grant a transient server token: the next read
 still verifies instance and base, adopting or raising a visible conflict.
-Carry-over of outcomes onto a moved row remains a proposal outside this change.
+Outcomes are not carried over onto a moved row.
 
 ## Failed day and travel outcome preservation
 
@@ -172,6 +169,5 @@ ledger references and existing synchronous rollback behavior are preserved.
 `rollbackDayAdvance` installs that result in both store and embedded campaign,
 writes those same ledgers to the per-campaign browser record, and retains dirty
 when an independent result still needs saving. No persisted fields or locks are
-added. The acceptance suite covers failed co-op day/travel, rehydration, one
-retry and duplicate battle delivery; ordinary single-player failures stay
-synchronous and retain their former reference restoration behavior.
+added. Ordinary single-player failures stay
+synchronous and restore references.

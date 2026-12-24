@@ -106,6 +106,27 @@ describe('dispatchToEngine', () => {
     );
   });
 
+  it('walks a unit backwards when the order says so', () => {
+    const applyMovement = jest.fn();
+    dispatchToEngine({ applyMovement } as unknown as InteractiveSession, {
+      kind: 'Move',
+      unitId: 'opp-1',
+      to: { q: 2, r: 0 },
+      facing: 4,
+      movementType: 'walk',
+      backward: true,
+    });
+    expect(applyMovement).toHaveBeenLastCalledWith(
+      'opp-1',
+      { q: 2, r: 0 },
+      4,
+      MovementType.Walk,
+      undefined,
+      undefined,
+      { backward: true },
+    );
+  });
+
   it.each(['true', 1, 0, null, {}])(
     'rejects forged non-boolean hullDownEntryAttempt (%j) before calling InteractiveSession.applyMovement',
     (invalidFlag) => {

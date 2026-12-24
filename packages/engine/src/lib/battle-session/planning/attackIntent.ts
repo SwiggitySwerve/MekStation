@@ -12,6 +12,7 @@ import type {
   IWeaponAssignment,
   WeaponFireMode,
 } from '@/types/gameplay';
+import type { AimedLocation } from '@/types/gameplay/CombatLocationTypes';
 import type { VehicleTurret } from '@/utils/gameplay/vehicleTurretLifecycle';
 
 // ---------------------------------------------------------------------------
@@ -124,6 +125,19 @@ export function setComposedTwistReducer(
   return { ...state, [key]: twist };
 }
 
+/** Aim at one location of a target, or stop aiming at it. */
+export function setAimedLocationReducer(
+  state: IAttackIntentState,
+  targetId: string,
+  location: AimedLocation | null,
+): IAttackIntentState {
+  const { [targetId]: _dropped, ...others } = state.aimedLocations ?? {};
+  return {
+    ...state,
+    aimedLocations: location ? { ...others, [targetId]: location } : others,
+  };
+}
+
 /** Reset the whole composition (unit change, phase change, post-commit). */
 export function clearAttackIntentReducer(): IAttackIntentState {
   return INITIAL_ATTACK_INTENT_STATE;
@@ -164,6 +178,7 @@ export function selectVolleyGroups(state: IAttackIntentState): readonly {
   readonly targetId: string;
   readonly weaponIds: readonly string[];
   readonly modesByWeaponId: Readonly<Record<string, WeaponFireMode>>;
+  readonly aimedLocation?: AimedLocation;
 }[] {
   const order: string[] = [];
   const byTarget = new Map<
@@ -182,10 +197,12 @@ export function selectVolleyGroups(state: IAttackIntentState): readonly {
   }
   return order.map((targetId) => {
     const group = byTarget.get(targetId)!;
+    const aimedLocation = state.aimedLocations?.[targetId];
     return {
       targetId,
       weaponIds: group.weaponIds,
       modesByWeaponId: group.modes,
+      ...(aimedLocation && { aimedLocation }),
     };
   });
 }

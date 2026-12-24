@@ -4,7 +4,8 @@
  * GET /api/units/custom/:id - Get a custom unit by ID
  * PUT /api/units/custom/:id - Update a custom unit; an optional `baseVersion`
  *   makes it a compare-and-swap that answers 409 when the unit moved on
- * DELETE /api/units/custom/:id - Delete a custom unit
+ * DELETE /api/units/custom/:id - Delete a custom unit and take it out of every
+ *   folder
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';
@@ -16,12 +17,14 @@ import {
   type ApiErrorResponse,
 } from '@/api-routes/routeHelpers';
 import { getUnitRepository } from '@/services/units/UnitRepository';
+import { getVaultService } from '@/services/vault/VaultService';
 import {
   ICustomUnitRecord,
   IUpdateUnitRequest,
   IUnitOperationResult,
   UnitErrorCode,
 } from '@/types/persistence/UnitPersistence';
+import { logger } from '@/utils/logger';
 
 /**
  * Response types
@@ -151,7 +154,7 @@ function handlePut(
 /**
  * DELETE /api/units/custom/:id - Delete a custom unit
  */
-function handleDelete(
+async function handleDelete(
   unitRepository: ReturnType<typeof getUnitRepository>,
   id: string,
   res: NextApiResponse<DeleteResponse | ApiErrorResponse>,
@@ -160,6 +163,7 @@ function handleDelete(
     const result = unitRepository.delete(id);
 
     if (result.success) {
+      await removeFromFolders(id);
       return res.status(200).json(result);
     } else {
       return res.status(400).json(result);
@@ -167,5 +171,17 @@ function handleDelete(
   } catch (error) {
     sendCustomUnitError(res, error, 'Failed to delete unit');
     return;
+  }
+}
+
+/**
+ * Takes a deleted design out of every folder. A failure is only logged: the
+ * design is already gone, so the deletion still succeeded.
+ */
+async function removeFromFolders(id: string): Promise<void> {
+  try {
+    await getVaultService().removeItemFromAllFolders(id, 'unit');
+  } catch (error) {
+    logger.error(`Deleted unit ${id} is still listed in a folder:`, error);
   }
 }

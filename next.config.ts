@@ -1,14 +1,13 @@
 import type { NextConfig } from 'next';
-import type { Configuration, WebpackPluginInstance } from 'webpack';
 
 import {
+  PHASE_ANALYZE,
   PHASE_DEVELOPMENT_SERVER,
   PHASE_PRODUCTION_BUILD,
 } from 'next/constants';
 import { execSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 
 import { buildSecurityHeaders } from './desktop/electron/securityPolicy';
 import { buildIdentity } from './scripts/next/build-identity.mjs';
@@ -61,36 +60,12 @@ const buildNumber =
 const gitSha = runCommand('git rev-parse --short HEAD') || 'unknown';
 const buildVersion = `${appVersion}+${buildNumber}`;
 
-interface WebpackContext {
-  buildId: string;
-  dev: boolean;
-  isServer: boolean;
-  defaultLoaders: unknown;
-  webpack: {
-    ProgressPlugin: new (options: {
-      activeModules?: boolean;
-      entries?: boolean;
-      modules?: boolean;
-      dependencies?: boolean;
-    }) => WebpackPluginInstance;
-  };
-}
-
-function productionHarnessAliases(
-  production: boolean,
-  absolute: boolean,
-): Record<string, string> {
+function productionHarnessAliases(production: boolean): Record<string, string> {
   if (!production || process.env.NEXT_PUBLIC_E2E_MODE === 'true') return {};
-  const target =
-    './src/pages-modules/test-pages/emptyTacticalMapE2EHarness.tsx';
-  const storeExposure = './src/lib/e2e/emptyStoreExposure.ts';
   return {
-    '@/pages-modules/test-pages/TacticalMapE2EHarness': absolute
-      ? resolve(process.cwd(), target)
-      : target,
-    '@/lib/e2e/storeExposure': absolute
-      ? resolve(process.cwd(), storeExposure)
-      : storeExposure,
+    '@/pages-modules/test-pages/TacticalMapE2EHarness':
+      './src/pages-modules/test-pages/emptyTacticalMapE2EHarness.tsx',
+    '@/lib/e2e/storeExposure': './src/lib/e2e/emptyStoreExposure.ts',
   };
 }
 
@@ -113,7 +88,10 @@ const nextConfig = (phase: string): NextConfig => ({
       path: {
         browser: './packages/engine/src/utils/construction/emptyModule.ts',
       },
-      ...productionHarnessAliases(phase === PHASE_PRODUCTION_BUILD, false),
+      // `next analyze` has its own phase and must report what a build ships.
+      ...productionHarnessAliases(
+        phase === PHASE_PRODUCTION_BUILD || phase === PHASE_ANALYZE,
+      ),
     },
   },
 
@@ -145,82 +123,11 @@ const nextConfig = (phase: string): NextConfig => ({
   agentRules: false,
 
   experimental: {
-    // Retain Next's ESM externals policy for the remaining --webpack commands.
-    esmExternals: true,
     agentUpgrade: false,
     // 16.3 turned the on-disk build cache on by default. Builds stay uncached,
     // as before the upgrade, until the cache is adopted deliberately: Next waits
     // for it to be written before exiting and a corrupt cache fails a build.
     turbopackFileSystemCacheForBuild: false,
-  },
-
-  // Webpack configuration for bundle optimization
-  webpack: (
-    config: Configuration,
-    { dev, isServer, webpack }: WebpackContext,
-  ): Configuration => {
-    // Preserve the existing --webpack side-effect policy. This disables
-    // package sideEffects optimization; Turbopack does not use this callback.
-    if (!dev && config.optimization && config.module?.rules) {
-      config.optimization.sideEffects = false;
-
-      // Retain the legacy equipment rule for webpack builds on POSIX paths.
-      config.module.rules.push({
-        test: /src\/data\/equipment.*\.ts$/,
-        sideEffects: false,
-      });
-    }
-
-    // Analyze development bundles only when explicitly requested.
-    if (dev && !isServer && process.env.ANALYZE === 'true' && config.plugins) {
-      const { BundleAnalyzerPlugin } = createRequire(
-        join(process.cwd(), 'next.config.ts'),
-      )('webpack-bundle-analyzer') as typeof import('webpack-bundle-analyzer');
-      config.plugins.push(
-        new BundleAnalyzerPlugin({
-          analyzerMode: 'server',
-          analyzerPort: 8888,
-          openAnalyzer: false,
-        }),
-      );
-    }
-
-    // Keep progress feedback for webpack analysis/profile/debug.
-    if (!dev && config.plugins) {
-      config.plugins.push(
-        new webpack.ProgressPlugin({
-          activeModules: true,
-          entries: true,
-          modules: true,
-          dependencies: true,
-        }),
-      );
-    }
-
-    // Optimize module resolution for faster builds
-    if (config.resolve) {
-      const browserNodeAliases: Record<string, string> = !isServer
-        ? {
-            fs: join(
-              process.cwd(),
-              'packages/engine/src/utils/construction/emptyModule.ts',
-            ),
-            path: join(
-              process.cwd(),
-              'packages/engine/src/utils/construction/emptyModule.ts',
-            ),
-          }
-        : {};
-      const e2eHarnessAliases = productionHarnessAliases(!dev, true);
-
-      config.resolve.alias = {
-        ...(config.resolve.alias as Record<string, string | false | string[]>),
-        ...browserNodeAliases,
-        ...e2eHarnessAliases,
-      };
-    }
-
-    return config;
   },
 
   // Enable static optimization
@@ -258,7 +165,6 @@ const nextConfig = (phase: string): NextConfig => ({
 
   // Environment variables for build optimization
   env: {
-    BUNDLE_ANALYZE: process.env.ANALYZE === 'true' ? 'true' : 'false',
     BUILD_TIME: new Date().toISOString(),
     APP_VERSION: appVersion,
     BUILD_NUMBER: buildNumber,

@@ -45,6 +45,7 @@ import {
   mapVehicleInternalType,
   resolveSavedVehicleEquipmentId,
 } from '@/utils/construction/vehicle/vehicleContractProjection';
+import { carriedQuirkFacts } from '@/utils/serialization/designQuirks';
 import { generateUUID } from '@/utils/uuid';
 
 import {
@@ -349,6 +350,7 @@ export function normalizeVehicleConfiguration(
       unitType === UnitType.SUPPORT_VEHICLE && isSmallSupportVehicle(tonnage),
     ),
     ...mapUnitTechBaseIdentity('vehicles', definition),
+    ...carriedQuirkFacts(definition),
   };
 }
 

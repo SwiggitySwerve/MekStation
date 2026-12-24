@@ -54,7 +54,8 @@ describe('reference runtime/settings trust before numerical work', () => {
         version: 1,
         ...configuration(),
         battleValueMode: mode,
-        verifierSettings: { [sourcePath]: { ...settings } },
+        settings: [{ ...settings }],
+        units: { [sourcePath]: 0 },
       },
     };
   };
@@ -209,6 +210,12 @@ describe('reference runtime/settings trust before numerical work', () => {
         f.reference.construction.settings.ammoTechLevel = 2;
       },
     ],
+    [
+      `reference[${sourcePath}].construction.settings.gameYear`,
+      (f) => {
+        f.policy.settings[0].gameYear = 3025;
+      },
+    ],
   ];
   it.each(failures)(
     'rejects %s with named expected/actual evidence before source calculation',
@@ -277,7 +284,7 @@ describe('reference runtime/settings trust before numerical work', () => {
         const fixture = make();
         fs.writeFileSync(
           path.join(root, 'expected.json'),
-          JSON.stringify({ ...fixture.policy, verifierSettings: {} }),
+          JSON.stringify({ ...fixture.policy, settings: [], units: {} }),
         );
       }
       if (missing === 'payload')
@@ -314,9 +321,7 @@ describe('reference runtime/settings trust before numerical work', () => {
       path.join(root, 'expected.json'),
       JSON.stringify({
         ...fixture.policy,
-        verifierSettings: {
-          [sourcePath]: { ...settings, unknownOption: true },
-        },
+        settings: [{ ...settings, unknownOption: true }],
       }),
     );
     expect(() => main()).toThrow('Reference provenance rejected');
@@ -342,6 +347,45 @@ describe('reference runtime/settings trust before numerical work', () => {
         }),
       ]),
     );
+  });
+  const other = 'vehicles/other.blk';
+  const beside = (index: number) => ({
+    units: { [sourcePath]: 0, [other]: index },
+  });
+  const otherField = `expectedReference.units.${other}`;
+  it.each<[string, Record<string, unknown>, string]>([
+    ['an index past the list', beside(1), otherField],
+    ['a negative index', beside(-1), otherField],
+    ['a fractional index', beside(0.5), otherField],
+    [
+      'an unused block',
+      { settings: [settings, { ...settings, gameYear: 3025 }] },
+      'expectedReference.settings.1',
+    ],
+    [
+      'a repeated block',
+      {
+        settings: [settings, settings],
+        units: { [sourcePath]: 0, 'vehicles/other.blk': 1 },
+      },
+      'expectedReference.settings.1',
+    ],
+    ['an unknown key', { verifierSettings: {} }, 'expectedReference'],
+  ])('rejects a policy with %s', (_fault, change, field) => {
+    const fixture = make();
+    publish(fixture);
+    fs.writeFileSync(
+      path.join(root, 'expected.json'),
+      JSON.stringify({ ...fixture.policy, ...change }),
+    );
+    expect(() => main()).toThrow('Reference provenance rejected');
+    const report = JSON.parse(
+      fs.readFileSync(
+        path.join(root, 'report/reference-provenance-report.json'),
+        'utf8',
+      ),
+    );
+    expect(report.mismatches).toEqual([expect.objectContaining({ field })]);
   });
   it('preserves native source hash rejection after accepting reference settings', () => {
     publish(make());

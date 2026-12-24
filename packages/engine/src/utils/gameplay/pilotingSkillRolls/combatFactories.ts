@@ -3,7 +3,7 @@
  * Factory functions for PSRs triggered by physical attacks.
  */
 
-import type { IPendingPSR } from '@/types/gameplay';
+import type { IPendingPSR, IPhysicalDisplacement } from '@/types/gameplay';
 
 import {
   CHARGE_HIT_PSR_MODIFIER,
@@ -93,6 +93,27 @@ export function createDominoEffectPSR(entityId: string): IPendingPSR {
     reasonCode: PSRTrigger.DominoEffect,
     additionalModifier: 0,
     triggerSource: PSRTrigger.DominoEffect,
+  };
+}
+
+/**
+ * The check a unit owes for being pushed out of its hex: +2 when a falling
+ * unit landed on it, 0 for a domino (MegaMek 48fcb2f64
+ * TWGameManager.java:9514,9674). Undefined for the units the attack itself
+ * moved, whose attack has its own check.
+ */
+export function createPushedAsidePSR(
+  displacement: Pick<IPhysicalDisplacement, 'reason' | 'unitId'>,
+): IPendingPSR | undefined {
+  const { reason, unitId } = displacement;
+  if (reason === 'domino') return createDominoEffectPSR(unitId);
+  if (reason !== 'fallen_on') return undefined;
+  return {
+    entityId: unitId,
+    reason: 'Fallen on',
+    reasonCode: PSRTrigger.FallenOn,
+    additionalModifier: 2,
+    triggerSource: PSRTrigger.FallenOn,
   };
 }
 

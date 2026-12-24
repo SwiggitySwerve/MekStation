@@ -16,6 +16,7 @@ import { DialogTemplate } from '@/components/ui/DialogTemplate';
 
 import { BattleOutlet, useBattleSurface } from '../compactBattle/BattleSurface';
 import { InlineOrderConfirmation } from '../compactBattle/InlineOrderConfirmation';
+import { SWITCH_EQUIPMENT_COMMAND } from './commands/facingCommands';
 import {
   isDangerCommand,
   resolveAvailability,
@@ -41,18 +42,18 @@ interface ITacticalCommandDispatchSurface {
 
 /**
  * Whether an order asked about in `asked` still stands. An order beside the unit
- * depends only on the unit, the phase and whose turn it is, so the pointer may
+ * or for its equipment depends only on the unit, the phase and whose turn it is, so the pointer may
  * cross the map on its way to the answer. Any other order may carry the target or
  * path it was asked about, and stands only while nothing has changed.
  */
 function stillStands(
   asked: ITacticalCommandContext,
   now: ITacticalCommandContext,
-  besideUnit: boolean,
+  unitOnly: boolean,
 ): boolean {
   return (
     asked === now ||
-    (besideUnit &&
+    (unitOnly &&
       asked.activeUnitId === now.activeUnitId &&
       asked.phase === now.phase &&
       asked.canAct === now.canAct)
@@ -102,13 +103,21 @@ export function useTacticalCommandDispatch(
 
   const inBattleMenu = surface && pending && isDangerCommand(pending.command);
   // The board hides the dock while a unit shoots, and a dialog inside it. An
-  // order given beside the unit is confirmed there too.
+  // order given beside the unit is confirmed there too, and so is one from the
+  // "Unit actions" of a moving unit, whose panel hides the dock as well.
   const besideUnit =
     surface?.systems?.contains(pending?.trigger ?? null) === true;
+  const askOnBoard =
+    besideUnit ||
+    (!!surface?.systems &&
+      surface.actions?.contains(pending?.trigger ?? null) === true);
+  const unitOnly =
+    besideUnit ||
+    pending?.command.id.startsWith(SWITCH_EQUIPMENT_COMMAND) === true;
   const available =
     pending !== null &&
     (!inBattleMenu || surface.panel === 'menu') &&
-    stillStands(pending.ctx, inputs.ctx, besideUnit) &&
+    stillStands(pending.ctx, inputs.ctx, unitOnly) &&
     resolveAvailability(pending.command, inputs.ctx, inputs.commandGate)
       .available;
 
@@ -125,13 +134,13 @@ export function useTacticalCommandDispatch(
     dismiss();
     // A pending command belongs to the context that requested it. Refuse stale
     // phase/unit/target/projection snapshots instead of applying captured payloads.
-    if (!stillStands(request.ctx, latest.ctx, besideUnit)) return;
+    if (!stillStands(request.ctx, latest.ctx, unitOnly)) return;
     commitTacticalCommand(request.command, latest);
   };
 
   const confirmationDialog =
-    pending && (inBattleMenu || besideUnit) ? (
-      <BattleOutlet into={besideUnit ? 'systems' : 'menu'}>
+    pending && (inBattleMenu || askOnBoard) ? (
+      <BattleOutlet into={askOnBoard ? 'systems' : 'menu'}>
         <InlineOrderConfirmation
           title={`${pending.command.label}?`}
           confirmLabel={`Confirm ${pending.command.label}`}

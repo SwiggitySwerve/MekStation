@@ -119,9 +119,12 @@ function weaponStatus(
       facts.ammoType !== undefined &&
       hasBinFor(bins, [facts.ammoType], weapon.id) &&
       getTotalAmmo(bins, facts.ammoType, weapon.id) === 0;
+    // A shield that is up can be lowered again: its weapons are not lost.
+    const asFought = { ...unit, shieldModes: undefined };
     return {
       ...facts,
-      works: !spent && getLiveWeaponLegality(weapon, unit, { roster }).legal,
+      works:
+        !spent && getLiveWeaponLegality(weapon, asFought, { roster }).legal,
     };
   });
 }
@@ -135,7 +138,11 @@ function hasLostEveryWeapon(unit: IUnitGameState): boolean {
     weapons.length > 0 &&
     weapons.every(
       (weapon) =>
-        !getLiveWeaponLegality(weapon, unit, { roster: weapons }).legal,
+        !getLiveWeaponLegality(
+          weapon,
+          { ...unit, shieldModes: undefined },
+          { roster: weapons },
+        ).legal,
     )
   );
 }

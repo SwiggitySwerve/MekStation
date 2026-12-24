@@ -11,7 +11,8 @@ original versus saved ammo cells. The main writer's source SHA-256 is recorded
 separately. The library and embedded document IDs differ because creating a
 library record assigns its own ID; the first overwrite adopts that library ID.
 
-The old-save cases in `mixedTechEquipmentIdentity.test.tsx` insert the frozen
+The `frozen main-writer old saves` cases in
+`useMultiUnitTabsController.mixedTechEquipmentIdentity.test.tsx` insert the frozen
 documents into real SQLite, open them through the custom loader, render the real
 editor diagnostics and targeted save dialog, and overwrite/reopen three times.
 They assert unchanged main-open mount facts, BV and ammo BV, exact first-save
@@ -25,13 +26,8 @@ the old reopen values rather than repairing them. In particular Sentinel stays
 at 719 BV / 19 ammo BV, versus its canonical/Java 717 / 18. Both old documents
 show no critical-slot loss notice and offer an enabled Overwrite action.
 
-Generation receipts are in
-`E:/Projects/Personal/_scratch/sm-audit-reports/parity-0c-a-ammo-identity/old-saves/`;
-`RECOVERY-PROPOSAL.md` is in its parent report directory.
-The generation used create-only writes; existing fixtures were never replaced.
-
-Rerun from this checkout with the Node version matching the SQLite binary:
+Run them from the repository root:
 
 ```text
-node node_modules/jest/bin/jest.js --selectProjects unit --maxWorkers=3 --runTestsByPath packages/engine/src/services/units/unitLoaderService/__tests__/mixedTechEquipmentIdentity.test.tsx --testNamePattern="frozen main-writer old saves"
+node node_modules/jest/bin/jest.js --selectProjects unit --runTestsByPath src/components/customizer/tabs/__tests__/useMultiUnitTabsController.mixedTechEquipmentIdentity.test.tsx --testNamePattern="frozen main-writer old saves"
 ```

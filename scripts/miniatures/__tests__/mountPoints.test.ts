@@ -167,6 +167,13 @@ describe('points file', () => {
     expect(got.barrelFit).toBeUndefined();
   });
 
+  it('keeps a bearing block measured for an extra point', () => {
+    const supported = { ...extra, saddle: seat.saddle };
+    const merged = mergePoints(table, file(supported));
+    expect(merged.hardpoints[1].saddle).toEqual(seat.saddle);
+    expect(hardpointTableErrors(merged)).toEqual(hardpointTableErrors(table));
+  });
+
   it('adds extra points beside the seats', () => {
     const merged = mergePoints(table, file(point([4, 2, 30]), extra));
     expect(merged.hardpoints.map((s) => s.id)).toEqual(['arm', 'arm-extra-1']);

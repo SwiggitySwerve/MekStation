@@ -3,9 +3,7 @@
  * facing wedge, selection and wreck states, a base clipped by foreground
  * high ground, no text, and no live detail for fogged contacts.
  *
- * @spec openspec/specs/unit-sprite-system/spec.md
  *        §Side Tint and Selection Ring
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 
 import { render } from '@testing-library/react';

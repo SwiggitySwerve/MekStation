@@ -75,13 +75,13 @@ export const AI_TIER_REGISTRY: Readonly<Record<AITierName, IAITierParameters>> =
         losDenialWeight: 0,
         terrainCostWeight: 0,
       },
-      // A2: fully inert — see `Green`. The determinism golden traces are
-      // pinned to this tier, so every A2 weight must stay zero here.
+      // The computer opponent of a player's battle plays at this tier, so it
+      // picks its fire modes; the rest of the block is inert.
       resource: {
         heatLookaheadTurns: 0,
         ammoConservationWeight: 0,
         critSeekingWeight: 0,
-        weaponModeSelection: false,
+        weaponModeSelection: true,
       },
       // A3a: fully inert — see `Green`. The determinism golden traces are
       // pinned to this tier, so every coordination weight must stay zero.

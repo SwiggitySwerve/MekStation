@@ -10,9 +10,8 @@ MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587`
 `OptionsConstants.java:72-74,135-137` names native targeting ids.
 `Entity.java:12721-12781` applies -1 Improved / +1 Poor Targeting in the
 matching short, medium or long bracket; independent checks cancel when both
-are present. The native-id port changes lookup only, retaining existing
-range/SPA arithmetic and every legacy quirk id. Parsers and converters carry
-native data; they do not own runtime modifier rules.
+are present. Native ids are recognized at lookup only. Parsers and converters
+carry native data; they do not own runtime modifier rules.
 
 ## Explicit Hard Pilot
 
@@ -28,10 +27,9 @@ Missing mode remains inactive; the represented jack-in flag does not replace
 native context. BVDNI qualifies even though its represented PSR bonus is zero.
 EI and BA NIU do not establish DNI activity or cockpit hardware.
 
-This correction covers explicit design/save quirks. DNI-induced Hard Pilot
+Not covered: DNI-induced Hard Pilot
 synthesis (`Entity.java:15675-15693`), higher-level mode authoring and AirMek
-landing PSRs remain separate. Easy Pilot's existing arithmetic and represented
-SPA modifiers are preserved.
+landing PSRs.
 
 ## Easy Pilot identity
 
@@ -40,9 +38,8 @@ membership owner, retaining the `easy_to_pilot` saved key. This is a unit
 design quirk, not a pilot SPA.
 `Entity.java:9989-9995` gates Easy Pilot terrain relief to base piloting >3;
 `TWGameManager.java:17878-17888` applies that same gate to damage PSRs.
-This identity correction preserves existing PSR arithmetic and eligibility.
 Both native Easy and Hard identities coexist; the explicit Hard exception
-continues to use the public native DNI owner and actual session inputs.
+uses the public native DNI owner and actual session inputs.
 
 ## Weapon cooling
 
@@ -57,11 +54,10 @@ No Cooling is not a multiplier. `WeaponQuirks.java:81-83` and
 
 Native `imp_cooling` and saved `improved_cooling` are one boolean flag here;
 duplicates and both spellings together do not multiply it. Unknown near ids
-do not match. Existing consumers retain their outer zero clamp and per-fired-
-weapon summation. This does not bind source critical slots to runtime mount
-ids, change heat sinks/firing modes, regenerate catalogs or establish complete
-weapon-quirk parity. Those source/runtime and other modifier paths remain
-separate from this bounded cooling correction.
+do not match. Consumers keep their outer zero clamp and per-fired-
+weapon summation. Not covered: binding source critical slots to runtime mount
+ids, changing heat sinks or firing modes, and complete
+weapon-quirk parity.
 
 ## Native Weak Legs
 
@@ -82,15 +78,13 @@ ids do not stack; unknown or differently cased ids do not match.
 
 Session and runner consume this owner after the relevant damage. Normal
 determinations reuse the critical resolver, existing component/event owners,
-and injected dice. The runner's omitted `rollNumber` option preserves the
-existing forced-single path. Critical limb/head loss uses one shared event
+and injected dice. The runner's omitted `rollNumber` option keeps the
+forced-single path. Critical limb/head loss uses one shared event
 adapter so the zero-damage location removal also survives replay; the extra
 check does not invent another physical damage amount.
 
-This slice adds the check requests and represented critical consequences.
-Existing broader physical critical-system and ammunition-explosion consequence
-gaps remain separate; this is not full critical-system or quirk parity.
-It changes no catalog data, parser, regeneration, construction or BV rule.
+Broader physical critical-system and ammunition-explosion consequence
+gaps remain; this is not full critical-system or quirk parity.
 
 ## Native Prototype: BattleMech ranged critical determination
 
@@ -107,12 +101,11 @@ cancels Prototype's +2. The critical owner still decides the count and slot
 effects. Forced-single checks, including the existing armored TAC path,
 bypass the determination roll and retain their count.
 
-The family gate reuses public `isMechUnit`; absent family retains the existing
+The family gate reuses public `isMechUnit`; absent family keeps the
 legacy BattleMech convention. Explicit other or unknown families receive no
-new modifier. Existing source hydration, GameCreated, session and serialized
-replay carry the native quirk, family and resolved critical events. This slice
-changes no construction, BV, catalog data or input producer. Other families,
-physical attacks and broader critical-system parity remain open.
+modifier. Source hydration, GameCreated, session and serialized
+replay carry the native quirk, family and resolved critical events. Other families,
+physical attacks and broader critical-system parity are open.
 
 ## Native Anti-Air
 
@@ -126,14 +119,10 @@ unknown, differently cased and near-match ids do not create new aliases.
 The target's own Anti-Air quirk does not grant the attacker a benefit.
 
 The modifier consumes `target.isAirborne` from the shared native
-`combatAirborne.ts` owner merged in #2972. That owner interprets transported
+`combatAirborne.ts` owner. That owner interprets transported
 flight lifecycle, altitude/elevation, destruction and existing building/bridge
 terrain; see `../combatAirborne.RULES.md`. No quirk helper duplicates those
 predicates or infers flight from chassis/family. Missing native state remains
 unqualified. Direct public to-hit callers must supply that established fact.
-Normal range/movement, other unit/weapon quirks and outer to-hit clamping stay
-unchanged. Real converted Orion metadata reaches the effect through the
-existing source hydration owner and GameCreated/session/replay paths.
-
-This slice adds no parser, generated/catalog data, producer, BV or additional
-quirk effect. Other family airborne mappings and other quirk gaps remain open.
+Normal range/movement, other unit/weapon quirks and outer to-hit clamping are
+unaffected. Other family airborne mappings and other quirk gaps are open.

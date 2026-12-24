@@ -1,4 +1,3 @@
-/** @spec openspec/specs/tactical-map-interface/spec.md */
 import type { MapIsometricRotationStep } from '@/types/gameplay';
 
 import {

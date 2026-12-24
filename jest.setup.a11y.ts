@@ -7,4 +7,6 @@
  * Loaded from `jest.config.js` only for the `a11y` project — unit tests
  * remain unchanged.
  */
-import 'jest-axe/extend-expect';
+import { toHaveNoViolations } from './src/__tests__/helpers/axe';
+
+expect.extend(toHaveNoViolations);
