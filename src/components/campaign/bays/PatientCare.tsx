@@ -9,6 +9,7 @@ import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { CampaignRow } from '@/components/campaign/CampaignRow';
 import { Button, Notice, Select } from '@/components/ui';
 import { advancedOdds } from '@/lib/campaign/medical/advancedMedical';
+import { bodyScore } from '@/lib/campaign/medical/alternateMedical';
 import {
   assignDoctors,
   surgeryRefusal,
@@ -29,12 +30,13 @@ import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 import { usePilotSelector } from '@/stores/usePilotStore';
 
-function injuryState(injury: IInjury, advanced: boolean): string {
+function injuryState(injury: IInjury, system?: MedicalSystem): string {
   if (injury.surgeryOrdered) return 'surgery ordered for the next day';
   if (injury.hasProsthetic) return 'permanent, an implant makes up for it';
   if (injury.permanent) return 'permanent';
   const days = `${injury.daysToHeal} ${injury.daysToHeal === 1 ? 'day' : 'days'}`;
-  if (!advanced) return `${days} of rest`;
+  if (system === MedicalSystem.ALTERNATE) return `${days} to the deciding roll`;
+  if (system !== MedicalSystem.ADVANCED) return `${days} of rest`;
   return `${days} to heal, ${injury.treated ? 'treated' : 'not yet treated'}`;
 }
 
@@ -61,18 +63,33 @@ export function PatientCare({
   const treating = assignDoctors(entries, pilots, campaign.options).get(
     pilotId,
   );
-  const advanced = campaign.options.medicalSystem === MedicalSystem.ADVANCED;
+  const system = campaign.options.medicalSystem;
+  const advanced = system === MedicalSystem.ADVANCED;
+  const alternate = system === MedicalSystem.ALTERNATE;
   /** What the doctor brings: odds under Advanced, else the number to roll. */
   const skill = (doctor: ICampaignRosterEntry) => {
+    if (alternate)
+      return `Surgery ${medicineTarget(doctor, pilots.get(doctor.pilotId) ?? null)}+`;
     if (!advanced)
       return `Medicine ${medicineTarget(doctor, pilots.get(doctor.pilotId) ?? null)}+`;
     const { mistake, quicker } = advancedOdds(doctor);
     return `Mistake ${mistake}%, Quicker ${quicker}%`;
   };
   const report = ({ reason }: { readonly reason?: string }) => setError(reason);
+  let noDoctor = 'No doctor is fit to work, so only rest helps.';
+  if (advanced)
+    noDoctor = 'No doctor is fit to work, so untreated injuries may stall.';
+  if (alternate)
+    noDoctor =
+      'No doctor is fit to work, so injuries only move on Mondays, on a Body roll.';
 
   return (
     <div className="mt-3 space-y-3" data-testid={`patient-care-${pilotId}`}>
+      {alternate && (
+        <p className="text-text-theme-secondary text-sm">
+          Body {bodyScore(patient, campaign.options)}
+        </p>
+      )}
       {!!patient.injuries?.length && (
         <ul className="space-y-2">
           {patient.injuries.map((injury) => {
@@ -84,7 +101,7 @@ export function PatientCare({
               >
                 <span>
                   {injury.type} ({injury.location.toLowerCase()}):{' '}
-                  {injuryState(injury, advanced)}
+                  {injuryState(injury, system)}
                 </span>
                 {alive && injury.permanent && !injury.hasProsthetic && (
                   <Button
@@ -144,9 +161,7 @@ export function PatientCare({
           </Select>
           <p className="text-text-theme-secondary text-xs">
             {doctors.length === 0
-              ? advanced
-                ? 'No doctor is fit to work, so untreated injuries may stall.'
-                : 'No doctor is fit to work, so only rest helps.'
+              ? noDoctor
               : recovering
                 ? treating
                   ? `Treated by ${treating.pilotName}.`

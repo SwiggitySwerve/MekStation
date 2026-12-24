@@ -45,7 +45,7 @@ export const PERSONNEL_OPTIONS: Record<string, ICampaignOptionMeta> = {
     group: OptionGroupId.Medical,
     label: 'Medical System',
     description:
-      'Standard heals a wound in about a week, sooner with a doctor. Advanced injuries take weeks, a doctor treats each one once for better or worse, and neglect can stall them.',
+      'Standard heals a wound in about a week, sooner with a doctor. Advanced injuries take weeks, a doctor treats each one once for better or worse, and neglect can stall them. Alternate rolls for every injury every day with a doctor, on Mondays without, and a bad last roll leaves it permanent.',
     type: 'enum',
     enumValues: Object.values(MedicalSystem),
     defaultValue: defaults.medicalSystem,

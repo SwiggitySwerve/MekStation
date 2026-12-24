@@ -12,6 +12,10 @@
  * Advanced: a doctor treats every untreated injury once, an injury with no
  * doctor may stall, and then all of them heal by the day
  * (`InjuryUtil.java:92`).
+ *
+ * Alternate: a roll on every injury every day with a doctor, on Mondays
+ * without, and the last one decides how it ends
+ * (`medical/alternateMedical.ts`).
  */
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
@@ -31,6 +35,7 @@ import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 
 import type { HealedPersonEvent } from './dayReportTypes';
 
+import { alternateDay } from './medical/alternateMedical';
 import { assignDoctors, surgeonFor } from './medical/doctorCapacity';
 import { healInjuries } from './medical/healing';
 import { performMedicalCheck } from './medical/performMedicalCheck';
@@ -146,8 +151,21 @@ function careFor(
 ) {
   const {
     campaign: { options },
+    date,
+    pilots,
     random,
   } = day;
+  if (options.medicalSystem === MedicalSystem.ALTERNATE)
+    return alternateDay(patient, doctor, {
+      options,
+      date,
+      random,
+      doctorPilot: doctor ? (pilots.get(doctor.pilotId) ?? null) : null,
+      abilities:
+        pilots
+          .get(patient.pilotId)
+          ?.abilities?.map(({ abilityId }) => abilityId) ?? [],
+    });
   const injuries = [...(patient.injuries ?? [])];
   const advanced = options.medicalSystem === MedicalSystem.ADVANCED;
   const check = advanced ? checkEach : checkOne;
@@ -165,6 +183,8 @@ function careFor(
     injuries: [...after.injuries, ...lasting],
     lasting,
     jobs,
+    complications: 0,
+    died: false,
   };
 }
 
@@ -244,13 +264,23 @@ export function processHealing(day: ICareDay): {
     const care = careFor(patient, doctor, day);
     if (doctor && care.jobs)
       jobs.set(doctor.pilotId, (jobs.get(doctor.pilotId) ?? 0) + care.jobs);
-    const returnedToActive = canReturnToDuty(care.injuries, care.recoveryTime);
+    const returnedToActive =
+      !care.died && canReturnToDuty(care.injuries, care.recoveryTime);
     patches.set(personId, {
       injuries: care.injuries,
       recoveryTime: care.recoveryTime,
       wounds: care.wounds,
+      ...('fatigue' in care ? { fatigue: care.fatigue } : {}),
       ...(returnedToActive ? RETURNED_TO_DUTY : {}),
+      ...(care.died ? { status: CampaignPilotStatus.KIA } : {}),
     });
+    if (care.complications)
+      news.push({
+        personId,
+        text: care.died
+          ? `${entry.pilotName} died of medical complications.`
+          : `${entry.pilotName} has a medical complication.`,
+      });
     news.push(
       ...care.lasting.map(({ type }) => ({
         personId,

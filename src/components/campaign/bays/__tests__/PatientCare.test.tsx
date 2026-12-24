@@ -6,6 +6,7 @@ import React from 'react';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 
 import { MedicalSystem } from '@/lib/campaign/medical/medicalTypes';
+import { changeCampaignOption } from '@/stores/campaign/campaignOptionActions';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import {
@@ -68,6 +69,29 @@ beforeEach(() => {
 });
 
 describe('patient care', () => {
+  it('shows Body and the Surgery number only under Alternate Medical', () => {
+    addPerson('Ann', {
+      status: CampaignPilotStatus.Wounded,
+      wounds: 1,
+      recoveryTime: 7,
+      injuries: [injury],
+      body: 7,
+    });
+    addPerson('Bo', doctor(MarketExperienceLevel.ELITE));
+    const { rerender } = render(<PatientCare pilotId="Ann" />);
+    expect(screen.queryByText('Body 7')).not.toBeInTheDocument();
+
+    act(() => {
+      changeCampaignOption('medicalSystem', MedicalSystem.ALTERNATE);
+    });
+    rerender(<PatientCare pilotId="Ann" />);
+    expect(screen.getByText('Body 7')).toBeVisible();
+    expect(screen.getByLabelText('Doctor')).toHaveTextContent(
+      'Bo (Surgery 6+)',
+    );
+    expect(screen.getByText(/7 days to the deciding roll/)).toBeVisible();
+  });
+
   it('shows who treats a patient and lets the player choose another doctor', () => {
     addPerson('Ann', {
       status: CampaignPilotStatus.Wounded,
