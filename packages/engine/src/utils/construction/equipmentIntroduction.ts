@@ -144,7 +144,7 @@ const CANONICAL_EQUIPMENT_TECH_SIDES: Readonly<
  * while preserving direct catalog IDs such as `b-pod`
  * (aligned with `equipmentBV/normalization.ts:146-148`).
  */
-function stripEquipmentMountDecorators(raw: string): string {
+export function stripEquipmentMountDecorators(raw: string): string {
   const base = itemAt(raw.split(':'), 0).trim();
   if (!base) return '';
   if (loadEquipmentCatalog().has(base.toLowerCase())) {
