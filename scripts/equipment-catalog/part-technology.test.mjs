@@ -21,23 +21,24 @@ const sources = {
     public static MiscType createNext() {
       misc.name = "Next";
       misc.techAdvancement.setTechBase(TechBase.IS)
-        .setAvailability(AvailabilityValue.A, AvailabilityValue.A, AvailabilityValue.A, AvailabilityValue.A);
+        .setAvailability(AvailabilityValue.A, AvailabilityValue.A, AvailabilityValue.A, AvailabilityValue.A)
+        .setStaticTechLevel(SimpleTechLevel.UNOFFICIAL);
       return misc;
     }`,
 };
 
-test('reads tech base, codes and years, with the approximate margin', () => {
-  const [first] = parseSources(sources);
+test('reads tech base, codes, level and years, with the margin', () => {
+  const [first, next] = parseSources(sources);
   assert.deepEqual(factsOf(first, sources), [
     'A',
     'C*DC',
-    2452,
-    2825,
-    2845,
-    3031,
-    0,
-    0,
+    1, // no level set: Standard
+    ...[2452, 2476, 0], // Inner Sphere prototype, production, common
+    ...[0, 2825, 2850], // Clan
+    ...[2845, 3031],
+    ...[0, 0],
   ]);
+  assert.equal(factsOf(next, sources)[2], 4);
 });
 
 test('the committed table is of the pinned revision and rates every part', () => {

@@ -174,6 +174,7 @@ export interface ICampaignOptions
   readonly partSearchWaitDays?: number;
   readonly compatibleAmmunition?: boolean;
   readonly noExtinctParts?: boolean;
+  readonly variableTechLevel?: boolean;
   readonly partSearchJumps?: number;
   readonly noClanTradeWithOthers?: boolean;
   readonly reportEveryPlanetSearched?: boolean;

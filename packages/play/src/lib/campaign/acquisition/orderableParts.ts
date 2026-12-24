@@ -42,6 +42,7 @@ import {
 
 import { looseRoundsId, partIdFor } from '../partIdentity';
 import { unitPartOrder } from '../repair/supplyPrice';
+import { partRulesLevel } from './partTechnology';
 
 export interface IOrderablePart {
   readonly partId: string;
@@ -80,7 +81,12 @@ const TECH_SIDES: Readonly<Record<string, IOrderablePart['techSide']>> = {
   CLAN: 'Clan',
 };
 
-const levelOf = (part: EquipmentCatalogEntry): number =>
+/**
+ * MegaMek's rules level of the part, in `year` when one is given; the catalog's
+ * own mark for a part partTechnology.json does not have.
+ */
+const levelOf = (part: EquipmentCatalogEntry, year?: number): number =>
+  partRulesLevel(part.id, year) ??
   RULES_LEVEL_ORDER[parseRulesLevel(part.rulesLevel ?? '')];
 
 /**
@@ -146,13 +152,20 @@ function limitRefusal(
 const entryRefusal = (
   campaign: Orderer,
   part: EquipmentCatalogEntry,
-): string | undefined =>
-  limitRefusal(
+): string | undefined => {
+  const year = new Date(campaign.currentDate).getUTCFullYear();
+  // MekHQ's variableTechLevel (CampaignOption.java:302): the level follows the
+  // year. As with the year limit, not before the first BattleMech.
+  const levelYear =
+    campaign.options.variableTechLevel && year >= FIRST_BATTLEMECH_YEAR
+      ? year
+      : undefined;
+  return limitRefusal(
     campaign,
     {
       id: part.id,
       name: part.name,
-      level: levelOf(part),
+      level: levelOf(part, levelYear),
       introduced:
         campaign.campaignType === CampaignType.CLAN
           ? (part.clanIntroductionYear ?? part.introductionYear)
@@ -161,6 +174,7 @@ const entryRefusal = (
     // Only rounds need this: an equipment id says its own technology.
     { techBase: part.techBase },
   );
+};
 
 /** Catalog ammunition as the part its rounds are stored as. */
 const asRounds = (ammo: EquipmentCatalogEntry): EquipmentCatalogEntry => ({

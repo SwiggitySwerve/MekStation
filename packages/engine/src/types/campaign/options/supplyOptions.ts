@@ -33,6 +33,12 @@ export const SUPPLY_OPTIONS = byKey([
     'No Extinct Parts',
     'Parts nobody makes any more in the current year cannot be found.',
   ),
+  // 302.
+  toggle(
+    'variableTechLevel',
+    'Technology Level Follows The Year',
+    'A part counts as experimental or advanced until the year it came into common use.',
+  ),
   // 274-286.
   number(
     'partSearchJumps',

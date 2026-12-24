@@ -1,6 +1,7 @@
 /**
- * What a part's technology says for a year. partTechnology.json holds the years
- * and codes of each catalog item, generated from MegaMek (see its header).
+ * What a part's technology says for a year. partTechnology.json holds the rules
+ * level, years and codes of each catalog item, generated from MegaMek (see its
+ * header).
  */
 import type { ICampaign } from '@/types/campaign/Campaign';
 
@@ -15,8 +16,13 @@ import table from './partTechnology.json';
 type Row = readonly [
   base: string,
   availability: string,
+  level: number,
   prototype: number,
-  clanIntroduced: number,
+  production: number,
+  common: number,
+  clanPrototype: number,
+  clanProduction: number,
+  clanCommon: number,
   extinct: number,
   reintroduced: number,
   clanExtinct: number,
@@ -49,7 +55,21 @@ export function isOutOfUse(
 ): boolean {
   const row = rowOf(partId);
   if (!row) return false;
-  const [, , , , extinct, reintroduced, clanExtinct, clanReintroduced] = row;
+  const [
+    ,
+    ,
+    ,
+    ,
+    ,
+    ,
+    ,
+    ,
+    ,
+    extinct,
+    reintroduced,
+    clanExtinct,
+    clanReintroduced,
+  ] = row;
   const comStar =
     factionId === 'comstar' || campaignType === CampaignType.COMSTAR;
   if (comStar && reintroduced) return false;
@@ -58,6 +78,34 @@ export function isOutOfUse(
       ? [clanExtinct, clanReintroduced]
       : [extinct, reintroduced];
   return gone > 0 && gone < year && (back === 0 || year < back);
+}
+
+/** SimpleTechLevel's order, and our setting's up to Experimental. */
+const [INTRO, STANDARD, ADVANCED, EXPERIMENTAL, UNOFFICIAL] = [0, 1, 2, 3, 4];
+
+/**
+ * The rules level MegaMek gives the part; undefined when the table has no such
+ * part. Given a `year`, the level of that year: by the side further along, and
+ * unofficial, which no setting allows, before either side has a prototype. A
+ * part MegaMek always calls unofficial counts as Experimental, the highest a
+ * campaign can set. MegaMek 48fcb2f64 interfaces/ITechnology.java:133-165;
+ * MekHQ e7adc2c6f parts/Part.java:666-672.
+ */
+export function partRulesLevel(
+  partId: string,
+  year?: number,
+): number | undefined {
+  const row = rowOf(partId);
+  if (!row) return undefined;
+  const [, , level, proto, built, common, clanProto, clanBuilt, clanCommon] =
+    row;
+  if (level === UNOFFICIAL) return EXPERIMENTAL;
+  if (year === undefined) return level;
+  const reached = (...years: number[]) =>
+    years.some((one) => one > 0 && one <= year);
+  if (reached(common, clanCommon)) return level === INTRO ? INTRO : STANDARD;
+  if (reached(built, clanBuilt)) return ADVANCED;
+  return reached(proto, clanProto) ? EXPERIMENTAL : UNOFFICIAL;
 }
 
 /** ITechnology.getTechEra: Star League, Succession Wars, Clan, Dark Age. */
@@ -74,7 +122,10 @@ const CODES = 'ABCDEF*X';
  * calcYearAvailability, with no faction as MekHQ e7adc2c6f Part.java:2333 asks.
  */
 function codeIn(row: Row, year: number, clanUser: boolean): string {
-  const [base, byEra, prototype, clanIntroduced, extinct, reintroduced] = row;
+  const [base, byEra, , prototype, , , ...clan] = row;
+  const [clanPrototype, clanProduction, clanCommon, extinct, reintroduced] =
+    clan;
+  const clanIntroduced = clanPrototype || clanProduction || clanCommon;
   const era = eraOf(year);
   const code = byEra[era] as string;
   const harder = CODES[Math.min(CODES.length - 1, CODES.indexOf(code) + 1)];

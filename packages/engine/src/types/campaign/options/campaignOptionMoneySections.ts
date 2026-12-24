@@ -233,6 +233,7 @@ export const MONEY_SECTIONS: readonly IOptionSection[] = [
           label: level,
         })),
       },
+      { key: 'variableTechLevel', about: PARTS, ...on.searches },
       { key: 'limitByYear', about: PARTS, ...on.searches },
       { key: 'noExtinctParts', about: PARTS, ...on.searches },
       {

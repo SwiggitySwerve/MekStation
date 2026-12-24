@@ -109,6 +109,7 @@ export function createDefaultCampaignOptions(): ICampaignOptions {
     partSearchPeople: 'support',
     partSearchWaitDays: 7,
     noExtinctParts: false,
+    variableTechLevel: false,
     partSearchJumps: 2,
     noClanTradeWithOthers: true,
     reportEveryPlanetSearched: false,
