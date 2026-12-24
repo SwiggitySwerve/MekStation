@@ -6,6 +6,7 @@
   "packages/engine/src/engine/__tests__/catalogAimedShots.scenario.test.ts": 1040,
   "packages/engine/src/engine/__tests__/catalogArtillery.scenario.test.ts": 1300,
   "packages/engine/src/engine/__tests__/catalogArtilleryBlast.scenario.test.ts": 1500,
+  "packages/engine/src/engine/__tests__/catalogArtilleryIndirect.scenario.test.ts": 1500,
   "packages/server/src/lib/campaign/battle/__tests__/campaignComputerFire.test.ts": 3050,
   "src/components/gameplay/AttackIntentComposer/__tests__/AimControl.test.tsx": 1450,
   "packages/engine/src/engine/__tests__/catalogMmlFire.scenario.test.ts": 1800,

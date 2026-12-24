@@ -5,6 +5,7 @@ import {
   preferRegistryEquipment,
   WEAPON_CATALOG_FILES,
 } from '@/utils/construction/equipmentBVCatalogData';
+import { artilleryWeapon } from '@/utils/gameplay/artillery/artilleryWeapons';
 
 import type { IWeaponData } from '../types';
 
@@ -124,5 +125,16 @@ export function getWeaponData(equipmentId: string): IWeaponData | undefined {
     getOfficialWeaponData(canonicalId, fallbackWeaponLookup) ??
     WEAPON_DATABASE[canonicalId];
   const imported = getOfficialWeaponData(equipmentId);
-  return preferRegistryEquipment(legacy, imported, equipmentId);
+  return withShellDamage(
+    preferRegistryEquipment(legacy, imported, equipmentId),
+  );
+}
+
+/** The catalog lists cruise missiles with damage 0; the shell knows its own. */
+function withShellDamage(
+  weapon: IWeaponData | undefined,
+): IWeaponData | undefined {
+  if (!weapon || weapon.damage) return weapon;
+  const shell = artilleryWeapon(weapon.id, weapon.name);
+  return shell ? { ...weapon, damage: shell.damage } : weapon;
 }

@@ -51,7 +51,10 @@ import { fogContactFromToken } from './fogVisibility';
 import { buildTacticalActionContext } from './GameplayLayout.actionContext';
 import { buildCommandPreviewInputs } from './GameplayLayout.commandPreview';
 import { useGameplayLayoutControls } from './GameplayLayout.controls';
-import { useFogRedactedEvents } from './GameplayLayout.fogEvents';
+import {
+  useFogRedactedEvents,
+  withoutEnemyFireMissions,
+} from './GameplayLayout.fogEvents';
 import { useGameplayLayoutHover } from './GameplayLayout.hover';
 import { useGameplayLayoutPanelState } from './GameplayLayout.layoutState';
 import { buildPhaseAdvanceControl } from './GameplayLayout.phaseAdvance';
@@ -194,11 +197,18 @@ export function GameplayLayout({
   const visibleEvents = useMemo(
     () =>
       filterEventsForMovementAnimations(
-        fogEvents,
+        withoutEnemyFireMissions(fogEvents, session.units, playerSide),
         [...activeAnimations, ...queuedAnimations],
         session.id,
       ),
-    [activeAnimations, fogEvents, queuedAnimations, session.id],
+    [
+      activeAnimations,
+      fogEvents,
+      playerSide,
+      queuedAnimations,
+      session.id,
+      session.units,
+    ],
   );
   const fogContactMemoryRef = useRef<GameplayFogContactMemory | null>(null);
   const fogContactMemory = resolveFogContactMemory(

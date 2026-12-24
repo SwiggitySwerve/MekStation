@@ -7,6 +7,7 @@ import type {
   IEmpMinefieldEffectAppliedPayload,
   IEquipmentSwitchedPayload,
   IGameEvent,
+  IArtilleryFiredPayload,
   IHexAttackDeclaredPayload,
   IHexAttackResolvedPayload,
   IHexCoordinate,
@@ -168,6 +169,16 @@ function buildRow(
         actor: unit(p.attackerId),
         text: `Aimed ${plural(p.weaponAttacks.length, 'weapon')}`,
         target: ground(p.targetKind, p.hex),
+      };
+    }
+    case GameEventType.ArtilleryFired: {
+      const p = event.payload as IArtilleryFiredPayload;
+      return {
+        icon: 'attack',
+        sign: 'indirect-fire',
+        actor: unit(p.attackerId),
+        text: p.weaponName,
+        result: `Lands Turn ${p.landsTurn}`,
       };
     }
     case GameEventType.HexAttackResolved: {

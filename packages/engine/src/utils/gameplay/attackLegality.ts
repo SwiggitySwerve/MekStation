@@ -556,6 +556,15 @@ export function* declaredFireForTurn(
   }
 }
 
+/** Artillery that lands on a later turn is fired apart from the turn's other fire. */
+export function landsLater({
+  weaponAttacks,
+}: {
+  readonly weaponAttacks?: readonly IWeaponAttackData[];
+}): boolean {
+  return !!weaponAttacks?.some(({ landsTurn }) => landsTurn !== undefined);
+}
+
 /** Every weapon the unit has declared this turn, in order. */
 export function declaredWeaponIdsForTurn(
   session: Pick<IGameSession, 'events' | 'currentState'>,
@@ -613,7 +622,9 @@ export function evaluateAttackDeclaration(input: {
   if (!targetOnField.onField) {
     return invalidTargetFailure(targetOnField.details!, input.weaponIds[0]);
   }
-  const [first] = declaredFireForTurn(input.session, input.attackerId);
+  const first = [...declaredFireForTurn(input.session, input.attackerId)].find(
+    (fire) => !landsLater(fire),
+  );
   const unavailable =
     nativeDamageTargetBlockedReason(input.targetUnit) ??
     stealthSecondaryTargetBlockedReason(

@@ -201,6 +201,15 @@ it('tells a shot at a hex once its result is in, as with a unit', () => {
   expect(rows.map(({ text }) => text)).toEqual(['Forces deployed', 'LRM 15']);
 });
 
+it('tells when an artillery shell in the air lands', () => {
+  expect(
+    seen([
+      T.ArtilleryFired,
+      { attackerId: 'atlas', weaponName: 'Arrow IV', landsTurn: 5 },
+    ]),
+  ).toMatch(/Arrow IV.*Lands Turn 5/);
+});
+
 it('keeps the plain label for an event a viewer may not read in full', () => {
   for (const type of [
     T.WeaponJamChanged,

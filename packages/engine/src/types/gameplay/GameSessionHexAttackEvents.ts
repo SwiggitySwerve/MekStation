@@ -11,6 +11,18 @@ export interface IHexAttackDeclaredPayload {
   readonly targetKind: HexTargetKind;
   readonly range: number;
   readonly weaponAttacks: readonly IWeaponAttackData[];
+  /** Indirect artillery: the friends that see the hex now. */
+  readonly spotterIds?: readonly string[];
+}
+
+/** An indirect artillery shot: everyone learns of the shot, not of its hex. */
+export interface IArtilleryFiredPayload {
+  readonly attackerId: string;
+  readonly weaponId: string;
+  readonly weaponName: string;
+  readonly heat: number;
+  /** The shell comes down after this turn's movement. */
+  readonly landsTurn: number;
 }
 
 /** One weapon's shot at a hex; `damage` is what the hex took. */
@@ -28,4 +40,11 @@ export interface IHexAttackResolvedPayload {
   readonly shotsFired: number;
   /** Where an artillery shell came down; absent when nothing landed on the map. */
   readonly landed?: IHexCoordinate;
+  /** The turn an indirect shell was fired; absent when it lands at once. */
+  readonly firedTurn?: number;
+  /** A friend watched the indirect shell land, so the next one is corrected. */
+  readonly spotter?: {
+    readonly forwardObserver?: true;
+    readonly commImplant?: true;
+  };
 }

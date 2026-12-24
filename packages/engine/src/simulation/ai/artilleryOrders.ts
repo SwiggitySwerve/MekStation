@@ -16,6 +16,7 @@ import {
 } from '@/utils/gameplay/hexAttack';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 import { getTwoD6HitProbability } from '@/utils/gameplay/toHit/forecast';
+import { isRepresentedUnitImmobile } from '@/utils/gameplay/unitImmobility';
 
 import type { IWeapon } from './types';
 
@@ -25,6 +26,9 @@ import { heatDissipationForAI } from './AIUnitProjection';
 const OWN_DAMAGE_WEIGHT = 2;
 /** Heat above what the unit sheds that it accepts, short of a to-hit penalty. */
 const SPARE_HEAT = 4;
+
+/** What a shell of a later turn is worth on a hex its target can leave. */
+const MOVING_TARGET_WEIGHT = 1 / 3;
 
 interface IArtilleryChoice {
   readonly log: IHexFireLog;
@@ -81,7 +85,13 @@ export function chooseArtilleryOrder(
             : sum + struck.damage,
         0,
       );
-      const chance = getTwoD6HitProbability(shot.toHitNumber ?? 13, false);
+      // A target that can move is seldom still there when the shell lands.
+      const waits =
+        shot.landsTurn === undefined || isRepresentedUnitImmobile(enemy)
+          ? 1
+          : MOVING_TARGET_WEIGHT;
+      const chance =
+        waits * getTwoD6HitProbability(shot.toHitNumber ?? 13, false);
       if (damage <= 0 || chance <= 0) continue;
       heat += shot.heat;
       worth += damage * chance;

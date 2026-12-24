@@ -54,7 +54,8 @@ export type CombatRangedEventType =
   | GameEventType.DesignatorMarkerApplied
   | GameEventType.WeaponJamChanged
   | GameEventType.HexAttackDeclared
-  | GameEventType.HexAttackResolved;
+  | GameEventType.HexAttackResolved
+  | GameEventType.ArtilleryFired;
 
 const finiteNumber = z.number().finite();
 
@@ -92,6 +93,7 @@ const weaponAttackDataSchema = z
     calledShotDirection: z.enum(CALLED_SHOTS_DIRECTIONS).optional(),
     rangeBracket: z.enum(['short', 'medium', 'long', 'extreme']).optional(),
     toHitNumber: finiteNumber.nullable().optional(),
+    landsTurn: finiteNumber.optional(),
     modifiers: z.array(toHitModifierSchema).optional(),
     nemesisShots: z
       .array(
@@ -288,6 +290,16 @@ const COMBAT_RANGED_PAYLOAD_SCHEMAS = {
       targetKind: z.enum(['woods', 'building', 'artillery']),
       range: finiteNumber,
       weaponAttacks: z.array(weaponAttackDataSchema),
+      spotterIds: z.array(z.string()).optional(),
+    })
+    .strict(),
+  [GameEventType.ArtilleryFired]: z
+    .object({
+      attackerId: z.string(),
+      weaponId: z.string(),
+      weaponName: z.string(),
+      heat: finiteNumber,
+      landsTurn: finiteNumber,
     })
     .strict(),
   [GameEventType.HexAttackResolved]: z
@@ -304,6 +316,14 @@ const COMBAT_RANGED_PAYLOAD_SCHEMAS = {
       heat: finiteNumber,
       shotsFired: finiteNumber,
       landed: hexCoordinateSchema.optional(),
+      firedTurn: finiteNumber.optional(),
+      spotter: z
+        .object({
+          forwardObserver: z.literal(true).optional(),
+          commImplant: z.literal(true).optional(),
+        })
+        .strict()
+        .optional(),
     })
     .strict(),
   [GameEventType.SpottingDeclared]: z

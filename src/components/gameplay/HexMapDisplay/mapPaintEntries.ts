@@ -2,6 +2,7 @@ import type { AppIconName } from '@/components/ui/AppIcon';
 
 import {
   MAP_ARC_PAINT,
+  MAP_ARTILLERY_PAINT,
   MAP_COVER_RIM,
   MAP_FRONT_EDGE,
   MAP_HEX_PAINT,
@@ -151,6 +152,12 @@ export function mapKeyEntries(
       label: 'Minefield',
       fill: MAP_MINE_PAINT.fill,
       icon: 'mine',
+    },
+    {
+      id: 'artillery',
+      label: 'Your Artillery, Turn It Lands',
+      fill: MAP_ARTILLERY_PAINT.fill,
+      icon: 'indirect-fire',
     },
     {
       id: 'pin',

@@ -133,6 +133,10 @@ export const REPLAY_INPUT_PROVENANCE_MANIFEST = {
   [GameEventType.HexAttackDeclared]: provenance({
     catalogRules: ['weaponAttacks'],
   }),
+  [GameEventType.ArtilleryFired]: provenance({
+    time: ['landsTurn'],
+    catalogRules: ['heat'],
+  }),
   [GameEventType.HexAttackResolved]: provenance({
     randomness: ['roll', 'hit', 'damage'],
     catalogRules: ['toHitNumber'],

@@ -2,6 +2,7 @@ import {
   GameEventType,
   type IAMSInterceptionPayload,
   type IAmmoConsumedPayload,
+  type IArtilleryFiredPayload,
   type IHexAttackResolvedPayload,
   type IAttackDeclaredPayload,
   type IAttackResolvedPayload,
@@ -294,6 +295,10 @@ const EVENT_HANDLERS: Partial<Record<GameEventType, EventHandler>> = {
   [GameEventType.HexAttackDeclared]: (state) => state,
   [GameEventType.HexAttackResolved]: withPayload<IHexAttackResolvedPayload>(
     applyHexAttackResolved,
+  ),
+  [GameEventType.ArtilleryFired]: withPayload<IArtilleryFiredPayload>(
+    (state, { attackerId, weaponId }) =>
+      applyShotsFired(state, { attackerId, weaponId, shotsFired: 1 }),
   ),
   [GameEventType.HeatGenerated]: withPayload<IHeatPayload>(applyHeatChange),
   [GameEventType.HeatDissipated]: withPayload<IHeatPayload>(applyHeatChange),

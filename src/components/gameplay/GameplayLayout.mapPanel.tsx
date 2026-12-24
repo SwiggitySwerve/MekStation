@@ -48,6 +48,7 @@ import { HitChancePanel, MapOverlayChildren } from './GameplayLayout.sections';
 import { HexMapDisplay } from './HexMapDisplay';
 import { useSelectedToken } from './HexMapDisplay/HexMapDisplay.derivedStateHooks';
 import { buildEffectiveHexTerrainFromProjectionFrame } from './HexMapDisplay/HexMapDisplay.stateDefaults';
+import { IncomingArtilleryLayer } from './HexMapDisplay/IncomingArtilleryLayer';
 import { movementBudgets } from './MovementIntentComposer/movementDecision';
 import { FacingPickerOverlay } from './overlays/FacingPickerOverlay';
 import { PhysicalAttackIntentArrow } from './overlays/PhysicalAttackIntentArrow';
@@ -383,6 +384,7 @@ export function GameplayMapPanel({
           waypoints={waypoints}
           foregroundSvgChildren={
             <>
+              <IncomingArtilleryLayer events={visibleEvents} />
               <BattleShotMarkers mapId={session.id} tokens={mapTokens} />
               <MovementCheckMarkers
                 budget={budget}

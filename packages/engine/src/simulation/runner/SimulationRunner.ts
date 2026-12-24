@@ -43,6 +43,7 @@ import {
   createGameEvent,
   createRunnerTurnStartedEvent,
 } from './phases/utils';
+import { landRunnerArtillery } from './phases/weaponAttackArtillery';
 import { runWithdrawalPhase } from './phases/withdrawal';
 import {
   appendNativeRunnerDeploymentEvents,
@@ -331,6 +332,10 @@ export class SimulationRunner {
           ]),
         ),
       };
+
+      const shelled = landRunnerArtillery(currentState, fallContext, random);
+      if (shelled !== currentState)
+        currentState = runPSRPhase({ state: shelled, ...fallContext, random });
 
       currentState = runWithdrawalPhase(currentState, fallContext, settings);
       checkCooling();

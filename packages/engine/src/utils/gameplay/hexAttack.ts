@@ -23,6 +23,15 @@ import {
 } from './artillery/artilleryToHit';
 import { artilleryWeapon } from './artillery/artilleryWeapons';
 import {
+  adjustedFire,
+  artilleryIndirectToHit,
+  firesIndirectly,
+  flightTurns,
+  indirectReach,
+  isIndirectOrder,
+} from './artillery/indirectFire';
+import { shellSpotterIds } from './artilleryFlight';
+import {
   declaredWeaponIdsForTurn,
   getLiveWeaponLegality,
 } from './attackLegality';
@@ -186,7 +195,10 @@ function weaponBlockedReason(
   if (!(weapon.damage > 0) || isTagDesignatorWeapon(identity))
     return 'Does no damage to terrain';
   const bracket = getWeaponRangeBracket(distance, weaponRangeProfile(weapon));
-  if (artillery) {
+  if (artillery && firesIndirectly(artillery, distance)) {
+    if (distance > indirectReach(artillery, unit.abilities ?? []))
+      return 'Out of range';
+  } else if (artillery) {
     const refused = directFireBlockedReason(
       artillery,
       distance,
@@ -348,9 +360,17 @@ export function previewHexAttack(
       interveningTerrain: terrain,
     };
     const artillery = artilleryWeapon(weapon.weaponId, weapon.weaponName);
+    const indirect = artillery && firesIndirectly(artillery, distance);
     let toHit;
     if (targetKind !== 'artillery')
       toHit = hexTargetToHit({ ...aim, kind: targetKind });
+    else if (indirect)
+      toHit = artilleryIndirectToHit({
+        attacker: base,
+        weaponId: weapon.weaponId,
+        range: distance,
+        adjusted: adjustedFire(session.events, attackerId, hex),
+      });
     else if (artillery)
       toHit = artilleryDirectToHit({ ...aim, kind: artillery.kind });
     else return { ...named, blocked: NOT_ARTILLERY };
@@ -362,6 +382,11 @@ export function previewHexAttack(
         heat: weapon.heat,
         ...(weapon.guidance ? { guidance: weapon.guidance } : {}),
         toHitNumber: toHit.toHitNumber,
+        // The order stands for the targeting phase of the next turn.
+        ...(indirect && {
+          landsTurn:
+            session.currentState.turn + 1 + flightTurns(artillery, distance),
+        }),
         modifiers: toHit.modifiers,
       },
     };
@@ -434,6 +459,9 @@ export function appendHexAttack<Log extends IHexFireLog>(
       targetKind,
       range: preview.range,
       weaponAttacks: accepted,
+      ...(isIndirectOrder({ weaponAttacks: accepted }) && {
+        spotterIds: shellSpotterIds(session, grid, attackerId, hex),
+      }),
     },
   });
 }

@@ -93,6 +93,9 @@ export function HexAttackDialog({
     kind === 'artillery'
       ? unitsStruck(session, grid, hex, preview, weaponIds)
       : [];
+  const indirect = preview.weapons.some(
+    ({ shot }) => shot?.landsTurn !== undefined,
+  );
   const side = session.currentState.units[attackerId]?.side;
   const heat = preview.weapons
     .filter((weapon) => weaponIds.includes(weapon.weaponId))
@@ -167,6 +170,9 @@ export function HexAttackDialog({
                             ? 'Always hits'
                             : `To hit ${number}+ (${getTwoD6HitProbability(number, aptitude)}%)`,
                           `Heat ${shot.heat}`,
+                          ...(shot.landsTurn
+                            ? [`Lands in turn ${shot.landsTurn}`]
+                            : []),
                           ...(shot.modifiers ?? [])
                             .filter((modifier) => modifier.value !== 0)
                             .map(
@@ -186,6 +192,9 @@ export function HexAttackDialog({
             data-testid="artillery-blast"
             className="text-text-theme-primary flex flex-col gap-1 text-sm"
           >
+            {indirect && (
+              <li className="text-text-theme-secondary">If They Stay There</li>
+            )}
             {struck.map(({ unitId, damage }) => (
               <li key={unitId} className="flex justify-between gap-3">
                 <span>
@@ -202,7 +211,7 @@ export function HexAttackDialog({
         <p className="text-text-theme-secondary text-xs">
           {weaponIds.length
             ? kind === 'artillery'
-              ? `Heat ${heat}. A miss lands nearby. The other weapons may still fire.`
+              ? `Heat ${heat}. ${indirect ? 'The shell lands after everyone has moved and hits whoever is there then.' : 'A miss lands nearby.'} The other weapons may still fire.`
               : `Heat ${heat}. This unit fires at nothing else this turn.`
             : 'No weapon chosen.'}
         </p>

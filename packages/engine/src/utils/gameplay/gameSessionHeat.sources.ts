@@ -91,7 +91,10 @@ function applyWeaponCoolingQuirks(
 }
 
 function weaponAttackHeat(
-  weaponAttack: NonNullable<IAttackDeclaredPayload['weaponAttacks']>[number],
+  weaponAttack: Pick<
+    NonNullable<IAttackDeclaredPayload['weaponAttacks']>[number],
+    'heat' | 'weaponId' | 'weaponName'
+  >,
   unitState: HeatPhaseUnitState,
   unit: HeatPhaseUnit,
 ): number {
@@ -182,10 +185,14 @@ function firingHeatForUnit(
   for (const event of turnEvents) {
     if (
       event.turn !== context.turn ||
-      event.type !== GameEventType.HexAttackResolved
+      (event.type !== GameEventType.HexAttackResolved &&
+        event.type !== GameEventType.ArtilleryFired)
     )
       continue;
-    const shot = event.payload as IHexAttackResolvedPayload;
+    const shot = event.payload as Pick<
+      IHexAttackResolvedPayload,
+      'attackerId' | 'weaponId' | 'weaponName' | 'heat'
+    >;
     if (shot.attackerId === context.unitId && shot.heat > 0)
       heatFromWeapons += weaponAttackHeat(
         shot,

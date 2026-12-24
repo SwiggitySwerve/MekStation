@@ -48,6 +48,7 @@ import type {
   IGroundObjectPickedUpPayload,
 } from './GameSessionGroundObjectEvents';
 import type {
+  IArtilleryFiredPayload,
   IHexAttackDeclaredPayload,
   IHexAttackResolvedPayload,
 } from './GameSessionHexAttackEvents';
@@ -832,6 +833,7 @@ export type GameEventPayload =
   | ISpottingDeclaredPayload
   | IHexAttackDeclaredPayload
   | IHexAttackResolvedPayload
+  | IArtilleryFiredPayload
   | IAttackInvalidPayload
   | ILocationDestroyedPayload
   | ITransferDamagePayload

@@ -43,6 +43,7 @@ import {
   type IRetreatTriggeredPayload,
   type IShutdownCheckPayload,
   type ISpottingDeclaredPayload,
+  type IArtilleryFiredPayload,
   type IHexAttackDeclaredPayload,
   type IHexAttackResolvedPayload,
   type IPilotWakeUpRolledPayload,
@@ -305,6 +306,12 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
     'Shooting at a hex',
     (p, name) =>
       `${name(p.attackerId)} shoots at the ${HEX_TARGET[p.targetKind]} ${p.hex.q},${p.hex.r}`,
+    'attackerId',
+  ),
+  [GameEventType.ArtilleryFired]: condition<IArtilleryFiredPayload>(
+    'Artillery fired',
+    (p, name) =>
+      `${name(p.attackerId)} fires its ${p.weaponName}; the shell lands in turn ${p.landsTurn}`,
     'attackerId',
   ),
   [GameEventType.HexAttackResolved]: condition<IHexAttackResolvedPayload>(

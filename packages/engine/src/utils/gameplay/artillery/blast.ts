@@ -2,11 +2,12 @@
  * The shape of an artillery blast and where a miss comes down.
  * Rules: RULES.md. MegaMek 48fcb2f64a1b.
  */
-import type { Facing, IHexCoordinate } from '@/types/gameplay';
+import type { Facing, IHexCoordinate, IHexGrid } from '@/types/gameplay';
 
 import type { D6Roller } from '../diceTypes';
 
 import {
+  coordToKey,
   hexAdd,
   hexNeighbor,
   hexRing,
@@ -83,6 +84,27 @@ export function scatterDistance(
 ): number {
   if (kind === 'cannon') return Math.floor((marginOfFailure + 1) / 2);
   return Math.max(0, marginOfFailure - (obliqueArtilleryman ? 2 : 0));
+}
+
+/** Where a shell comes down: on the hex, where a miss drifts, or off the map. */
+export function landingHex(shot: {
+  readonly shell: Pick<IArtilleryWeapon, 'kind'>;
+  readonly hex: IHexCoordinate;
+  readonly hit: boolean;
+  readonly marginOfFailure: number;
+  readonly oblique: boolean;
+  readonly d6Roller: D6Roller;
+  readonly board: IHexGrid | undefined;
+}): IHexCoordinate | undefined {
+  const { shell, hex, board } = shot;
+  const landing = shot.hit
+    ? hex
+    : scatteredHex(
+        hex,
+        scatterDistance(shell, shot.marginOfFailure, shot.oblique),
+        shot.d6Roller,
+      );
+  return !board || board.hexes.has(coordToKey(landing)) ? landing : undefined;
 }
 
 /** The hex a missed shell lands in: a die picks one of the six directions. */
