@@ -251,6 +251,7 @@
   "scripts/miniatures/__tests__/galleryTorsoBattery.test.ts": 1590,
   "scripts/miniatures/__tests__/galleryTrimmedPod.test.ts": 1250,
   "scripts/miniatures/__tests__/galleryTwinMortar.test.ts": 930,
+  "scripts/miniatures/__tests__/galleryUrbanmechGuns.test.ts": 10000,
   "scripts/miniatures/__tests__/galleryVariantAttachment.test.ts": 940,
   "scripts/miniatures/__tests__/galleryVariantScope.test.ts": 1970,
   "scripts/miniatures/__tests__/galleryVerify.test.ts": 3530,
