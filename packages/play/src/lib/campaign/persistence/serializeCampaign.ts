@@ -2,10 +2,8 @@
  * Campaign serialization
  *
  * Pure, total `serializeCampaign` / `deserializeCampaignBody` functions.
- * Per design D3 they share the `campaignFieldMap` constants so the two
- * directions cannot drift, and a round-trip
- * (`deserializeCampaignBody(serializeCampaign(c))`) reproduces the
- * original campaign — `Map`s restored as `Map`s, `Date`s restored as
+ * A round-trip (`deserializeCampaignBody(serializeCampaign(c))`)
+ * reproduces the original campaign — `Map`s restored as `Map`s, `Date`s restored as
  * `Date`s, `Money` restored as `Money`.
  */
 
@@ -138,13 +136,10 @@ export function serializeCampaign(campaign: ICampaign): SerializedCampaignBody {
   return {
     id: campaign.id,
     name: campaign.name,
-    // CAMPAIGN_DATE_FIELDS: currentDate
     currentDate: campaign.currentDate.toISOString(),
     factionId: campaign.factionId,
-    // CAMPAIGN_MAP_FIELDS: forces
     forces: Array.from(campaign.forces.entries()),
     rootForceId: campaign.rootForceId,
-    // CAMPAIGN_MAP_FIELDS: missions
     missions: Array.from(campaign.missions.entries()),
     finances: serializeFinances(campaign.finances),
     factionStandings: campaign.factionStandings,
@@ -152,7 +147,6 @@ export function serializeCampaign(campaign: ICampaign): SerializedCampaignBody {
     options: campaign.options,
     campaignType: campaign.campaignType,
     activePreset: campaign.activePreset,
-    // CAMPAIGN_DATE_FIELDS: campaignStartDate (optional)
     campaignStartDate: campaign.campaignStartDate
       ? campaign.campaignStartDate.toISOString()
       : undefined,

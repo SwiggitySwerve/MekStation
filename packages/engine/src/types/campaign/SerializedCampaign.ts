@@ -170,10 +170,8 @@ export interface SerializedCampaignRosterState {
  * `[key, value]` pairs and every `Date` field replaced by an ISO 8601
  * string. This is the JSON-safe campaign body wrapped by the envelope.
  *
- * Per design D2/D3: when `ICampaign` gains a new `Map` or `Date` field,
- * this interface AND the `CAMPAIGN_MAP_FIELDS` / `CAMPAIGN_DATE_FIELDS`
- * constants must be updated together — a type-level test fails the build
- * on drift.
+ * A campaign key missing from this interface fails the typecheck in
+ * `serverFieldMirror.test.ts`.
  */
 export interface SerializedCampaignBody {
   /** Server-owned. Whole-envelope writes cannot supply a selection. */

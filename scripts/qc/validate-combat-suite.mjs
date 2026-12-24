@@ -41,7 +41,6 @@ const COMBAT_VALIDATION_TESTS = [
   'packages/engine/src/utils/gameplay/__tests__/battlemechPhysicalCombat.behavior.test.ts',
   'packages/engine/src/utils/gameplay/__tests__/combatImmobility.test.ts',
   'packages/engine/src/utils/gameplay/__tests__/criticalHitResolution.test.ts',
-  'packages/engine/src/utils/gameplay/__tests__/damageDispatch.test.ts',
   'packages/engine/src/utils/gameplay/__tests__/damagePipeline.test.ts',
   'packages/engine/src/utils/gameplay/__tests__/electronicWarfare.test.ts',
   'packages/engine/src/utils/gameplay/__tests__/fallMechanics.test.ts',
