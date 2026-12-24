@@ -650,16 +650,6 @@ export function readRequests(ids) {
     get('/api/equipment?search=ppc'),
     get('/api/equipment/catalog'),
     get('/api/equipment/catalog?type=weapon&search=laser'),
-    get('/api/equipment/filters'),
-    ...[
-      'categories',
-      'equipment_categories',
-      'equipment_eras',
-      'equipment_tech_bases',
-      'unit_eras',
-      'unit_tech_bases',
-      'unit_weight_classes',
-    ].map((name) => get(`/api/meta/${name}`)),
     get('/api/units/custom'),
     get('/api/units/custom/combat-catalog'),
     get(`/api/units/custom/${u}`),
@@ -901,7 +891,7 @@ export function refusalRequests(ids) {
     },
     // Paths.
     {
-      url: '/api/meta/unit_eras/',
+      url: '/api/database-version/',
       name: 'trailing slash',
       known: 'trailing slash: same 308, without the Refresh header',
     },

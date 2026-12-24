@@ -76,16 +76,6 @@ const WEIGHT_CLASS_RANGES: readonly WeightClassRange[] = Object.freeze([
 ]);
 
 /**
- * Standard mech weight classes (excluding ultra-light and super-heavy)
- */
-export const STANDARD_WEIGHT_CLASSES: readonly WeightClass[] = Object.freeze([
-  WeightClass.LIGHT,
-  WeightClass.MEDIUM,
-  WeightClass.HEAVY,
-  WeightClass.ASSAULT,
-]);
-
-/**
  * BattleMech weight classes (Ultralight through Super Heavy).
  * Use this for BattleMech-only filter dropdowns so aerospace/support classes
  * do not leak into mech-only lists.

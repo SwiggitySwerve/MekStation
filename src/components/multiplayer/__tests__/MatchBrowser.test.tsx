@@ -16,7 +16,10 @@ import {
   waitFor,
 } from '@testing-library/react';
 
-import type { IJoinableLobby } from '@/lib/multiplayer/server/joinableLobbies';
+import type {
+  IJoinableLobby,
+  ISpectatableMatch,
+} from '@/lib/multiplayer/server/joinableLobbies';
 
 import { MatchBrowser } from '../MatchBrowser';
 
@@ -39,15 +42,24 @@ function lobby(overrides: Partial<IJoinableLobby> = {}): IJoinableLobby {
   };
 }
 
-/** A fetch stub that returns the given lobby list as the JSON body. */
+/** A running match, as the lobby list returns it. */
+function runningMatch(
+  overrides: Partial<ISpectatableMatch> = {},
+): ISpectatableMatch {
+  const { roomCode: _roomCode, ...match } = lobby();
+  return { ...match, ...overrides };
+}
+
+/** A fetch stub that returns the given lists as the JSON body. */
 function fetchReturning(
   lobbies: readonly IJoinableLobby[],
+  spectatable: readonly ISpectatableMatch[] = [],
 ): jest.Mock<Promise<Response>> {
   return jest.fn(async () =>
     Promise.resolve({
       ok: true,
       status: 200,
-      json: async () => Promise.resolve({ lobbies }),
+      json: async () => Promise.resolve({ lobbies, spectatable }),
     } as Response),
   );
 }
@@ -118,6 +130,46 @@ describe('MatchBrowser', () => {
     expect(screen.queryByTestId('match-browser-error')).not.toBeInTheDocument();
   });
 
+  it('offers a Watch link to the spectator page for each running match', async () => {
+    const fetchImpl = fetchReturning(
+      [],
+      [runningMatch({ matchId: 'match 7', hostDisplayName: 'Carol' })],
+    );
+    render(
+      <MatchBrowser
+        wireToken="tok"
+        onJoinLobby={jest.fn()}
+        fetchImpl={fetchImpl as unknown as typeof fetch}
+        refreshMs={0}
+      />,
+    );
+    const watch = await screen.findByRole('link', {
+      name: "Watch Carol's match",
+    });
+    expect(watch).toHaveAttribute('href', '/multiplayer/spectate/match%207');
+    // The server lists running matches only when asked.
+    expect(fetchImpl).toHaveBeenCalledWith(
+      '/api/multiplayer/lobbies?include=spectatable',
+      expect.anything(),
+    );
+    expect(screen.queryByTestId('match-browser-join')).not.toBeInTheDocument();
+  });
+
+  it('shows no running matches section when nothing is being played', async () => {
+    render(
+      <MatchBrowser
+        wireToken="tok"
+        onJoinLobby={jest.fn()}
+        fetchImpl={fetchReturning([lobby()]) as unknown as typeof fetch}
+        refreshMs={0}
+      />,
+    );
+    await screen.findByTestId('match-browser-row');
+    expect(
+      screen.queryByRole('heading', { name: 'Running Matches' }),
+    ).not.toBeInTheDocument();
+  });
+
   it('reflects lobby lifecycle changes on explicit refresh', async () => {
     // Scenario: Browser reflects lobby lifecycle changes — a lobby that
     // fills up or launches drops off the list after a refresh.
@@ -127,12 +179,15 @@ describe('MatchBrowser', () => {
         ok: true,
         status: 200,
         json: async () =>
-          Promise.resolve({ lobbies: [lobby({ roomCode: 'GONE01' })] }),
+          Promise.resolve({
+            lobbies: [lobby({ roomCode: 'GONE01' })],
+            spectatable: [],
+          }),
       })
       .mockResolvedValueOnce({
         ok: true,
         status: 200,
-        json: async () => Promise.resolve({ lobbies: [] }),
+        json: async () => Promise.resolve({ lobbies: [], spectatable: [] }),
       });
     render(
       <MatchBrowser

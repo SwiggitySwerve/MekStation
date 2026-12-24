@@ -17,6 +17,7 @@ import type Database from 'better-sqlite3';
 
 import { serializeEvent } from '@/utils/gameplay/gameEvents/serialization';
 
+import { dropMatchRecord } from './DurableMatchStore.record';
 import {
   IMPORTED_LEGACY_SOURCE_KIND,
   type IImportedLegacyEvent,
@@ -177,6 +178,7 @@ export function createDurableLegacyImportStore(
       );
     },
     insertMarker: (marker) => {
+      dropMatchRecord(db, marker.matchId);
       insertMarkerRow.run(
         marker.matchId,
         marker.firstRevision,

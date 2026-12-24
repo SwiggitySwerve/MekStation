@@ -430,7 +430,7 @@ jobs:
           cache-to: type=gha,mode=max
 
   release:
-    # Docker build is a health check only and must not block the installer release.
+    # This job only proves the image builds and must not block the installer release.
     needs: [release-context, build]
     environment: release
     runs-on: ubuntu-latest

@@ -2,10 +2,8 @@
  * Persistence and narrow-viewport contracts (umbrella 19.3).
  *
  * Both groups here are REGRESSION PINS, not fixes. The behaviours they
- * describe are already correct on `main`: a sweep for `setTimeout` /
- * `setInterval` across `src/components/campaign/coop/*.tsx` finds one hit
- * and it is in a Storybook mock transport, so nothing auto-dismisses a
- * refusal today; and the decision controls already declare `flex-wrap`.
+ * describe are already correct on `main`: no decision surface dismisses a
+ * refusal on a timer, and the decision controls already declare `flex-wrap`.
  * Writing them as pins is the point - these are exactly the properties
  * that get quietly destroyed by a later "tidy the toast away" or a switch
  * to a horizontally scrolling toolbar, and neither change would fail any

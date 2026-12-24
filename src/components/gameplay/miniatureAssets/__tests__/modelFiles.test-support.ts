@@ -82,7 +82,7 @@ export function describedFilesForManifests(
           for (const kind of bodyPartKinds)
             files.push({
               path: mountPartPath(body.id, kind),
-              bytes: body[kind].bytes,
+              bytes: body[kind]?.bytes ?? -1,
             });
         }
       }
@@ -94,6 +94,13 @@ export function describedFilesForManifests(
         });
     }
   }
+  for (const body of mounts.mountBodies ?? [])
+    if (body.points)
+      for (const kind of ['board', 'studio'] as const)
+        files.push({
+          path: mountPartPath(body.id, kind),
+          bytes: body[kind].bytes,
+        });
   return files;
 }
 

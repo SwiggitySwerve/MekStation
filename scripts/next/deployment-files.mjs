@@ -19,10 +19,9 @@ export const deploymentTraceExcludes = [
   '**/*.nft.json',
   '**/*.map',
   '**/*.d.{ts,mts,cts}',
-  './src/docs/*.mdx',
   '**/__tests__/**',
   '**/__mocks__/**',
-  '**/*.{test,spec,stories}.{ts,tsx,js,jsx,mjs,cjs}',
+  '**/*.{test,spec}.{ts,tsx,js,jsx,mjs,cjs}',
   // Retain documentation and notices, which some packages combine.
   '**/node_modules/**/{test,tests,examples}/**',
   // The API uses its platform package binary; this duplicate serves the CLI.

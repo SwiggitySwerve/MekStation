@@ -203,36 +203,3 @@ export function GradientDefs(): React.ReactElement {
     </defs>
   );
 }
-
-/**
- * Props for creating a tank-fill clip path
- */
-export interface TankFillProps {
-  id: string;
-  fillPercent: number;
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}
-
-/**
- * Create a clip path for tank-style bottom-up fill
- */
-export function TankFillClipPath({
-  id,
-  fillPercent,
-  x,
-  y,
-  width,
-  height,
-}: TankFillProps): React.ReactElement {
-  const fillHeight = height * (fillPercent / 100);
-  const fillY = y + height - fillHeight;
-
-  return (
-    <clipPath id={id}>
-      <rect x={x} y={fillY} width={width} height={fillHeight} />
-    </clipPath>
-  );
-}

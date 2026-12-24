@@ -24,9 +24,6 @@ const repoRoot = path.resolve(__dirname, '..', '..');
 const workflowPath =
   process.env.MEKSTATION_PR_WORKFLOW_PATH ??
   path.join(repoRoot, '.github', 'workflows', 'pr-checks.yml');
-const branchProtectionPath =
-  process.env.MEKSTATION_BRANCH_PROTECTION_PATH ??
-  path.join(repoRoot, '.github', 'scripts', 'setup-branch-protection.sh');
 const packageJsonPath =
   process.env.MEKSTATION_PACKAGE_JSON_PATH ??
   path.join(repoRoot, 'package.json');
@@ -92,7 +89,6 @@ function validatePackageScript(contract, scripts, errors) {
 function main() {
   const args = parseArgs(process.argv.slice(2));
   const workflow = readText(workflowPath);
-  const branchProtection = readText(branchProtectionPath);
   const packageJson = readJson(packageJsonPath);
   const errors = [];
   const workflowJobs = parseWorkflowJobs(workflow, errors);
@@ -129,11 +125,11 @@ function main() {
   }
 
   for (const context of requiredProtectedContexts) {
-    if (!branchProtection.includes(`"${context}"`)) {
+    if (!workflowJobs['lint-and-test']?.name?.includes(`'${context}'`)) {
       errors.push(
         issue(
-          'branch-protection-context-missing',
-          `Branch protection script must require ${context}.`,
+          'protected-context-missing',
+          `The aggregator job must report as ${context}, the check main requires.`,
           { context },
         ),
       );
@@ -147,7 +143,6 @@ function main() {
   const manifest = {
     status: errors.length === 0 ? 'pass' : 'fail',
     workflowPath: path.relative(repoRoot, workflowPath),
-    branchProtectionPath: path.relative(repoRoot, branchProtectionPath),
     workflowContracts,
     workflowJobContracts,
     aggregatorNeeds: {

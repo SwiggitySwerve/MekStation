@@ -5,10 +5,10 @@
  * earlier `if (cond) return;`) is closed under that env. A condition that cannot
  * be evaluated is not closed.
  */
-import fs from 'node:fs';
 import { createRequire } from 'node:module';
-import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
+
+import { COMBAT_PROOF_TEST } from '../ci/ci-changes.mjs';
 
 const require = createRequire(import.meta.url);
 const {
@@ -37,46 +37,15 @@ export const JOB_ENVS = {
   // PR Checks › Static Checks › "Test BV converted-input provenance gate":
   // BV_PROVENANCE_FILES, `unit` project.
   bvProvenance: {},
-  // PR Checks › Catalog, Combat and Model Tests › "Validate Combat Suite":
-  // `npm run validate:combat` runs Jest over COMBAT_SUITE_FILES, perf-sensitive included.
-  combatSuite: {},
+  // PR Checks › Catalog, Combat and Model Tests › "Run full-size combat
+  // proofs": COMBAT_PROOF_TEST, perf-sensitive, `unit` project, no perf env.
+  combatProofs: {},
 };
 export const BV_PROVENANCE_FILES = [
   'scripts/unit-parity/__tests__/unit-bv-provenance.test.ts',
   'scripts/unit-parity/__tests__/unit-bv-cache-provenance.test.ts',
 ];
 
-/** The string array `name` declared at the top level of script `file`. */
-function readStringArray(file, name) {
-  const source = ts.createSourceFile(
-    file,
-    fs.readFileSync(file, 'utf8'),
-    ts.ScriptTarget.Latest,
-    true,
-  );
-  for (const statement of source.statements) {
-    if (!ts.isVariableStatement(statement)) continue;
-    for (const { name: id, initializer } of statement.declarationList
-      .declarations) {
-      if (!ts.isIdentifier(id) || id.text !== name) continue;
-      if (
-        initializer &&
-        ts.isArrayLiteralExpression(initializer) &&
-        initializer.elements.every(ts.isStringLiteralLike)
-      ) {
-        return initializer.elements.map((element) => element.text);
-      }
-    }
-  }
-  throw new Error(`${file} has no string array ${name}`);
-}
-/** COMBAT_VALIDATION_TESTS, the files "Validate Combat Suite" runs. */
-export const COMBAT_SUITE_FILES = new Set(
-  readStringArray(
-    fileURLToPath(new URL('./validate-combat-suite.mjs', import.meta.url)),
-    'COMBAT_VALIDATION_TESTS',
-  ),
-);
 /**
  * The variables whose value in each job is known: JOB_ENVS sets them or they
  * are unset (check-agent-invariants.test.mjs pins every modeled workflow, job
@@ -108,7 +77,7 @@ export function jobEnvsFor(entry) {
   if (entry.includes('.a11y.test.')) return [JOB_ENVS.a11y];
   const lanes = [
     ...(BV_PROVENANCE_FILES.includes(entry) ? [JOB_ENVS.bvProvenance] : []),
-    ...(COMBAT_SUITE_FILES.has(entry) ? [JOB_ENVS.combatSuite] : []),
+    ...(entry === COMBAT_PROOF_TEST ? [JOB_ENVS.combatProofs] : []),
   ];
   const coverage = isPerfSensitive(entry) ? [] : [JOB_ENVS.coverage];
   if (splitSuites.has(entry)) return [JOB_ENVS.corpus, ...coverage, ...lanes];

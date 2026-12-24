@@ -28,6 +28,10 @@ import type {
   IMatchCommandReceipt,
   MatchBatchAppendResult,
 } from '@/lib/multiplayer/server/matchCommandBatchTypes';
+import type {
+  IMatchRecordState,
+  MatchRecordCheck,
+} from '@/lib/multiplayer/server/matchRecordTypes';
 import type { IAssignedCatalogUnit } from '@/types/campaign/AssignedDesign';
 import type { ICampaignAuthoritativeState } from '@/types/campaign/CampaignSync';
 import type { GmArbitrationMode } from '@/types/campaign/CoopCampaign';
@@ -721,6 +725,15 @@ export interface IMatchStore
     fromSequence: number,
     at: string,
   ): Promise<void>;
+
+  /**
+   * Reads a match's signed record and names what does not fit. Optional: a
+   * store that forgets its matches with the process has nothing to check.
+   */
+  checkMatchRecord?(matchId: string): MatchRecordCheck;
+
+  /** The state digest recorded with the newest entry, if there is one. */
+  readMatchRecordState?(matchId: string): IMatchRecordState | null;
 
   getJournalAuthorityStarted?(
     matchId: string,

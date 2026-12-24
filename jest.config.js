@@ -54,11 +54,6 @@ const sharedTransform = {
   ],
 };
 
-const sharedTransformIgnorePatterns = [
-  // ESM-only deps that Jest can't parse without transform
-  'node_modules/(?!react-window/)',
-];
-
 const sharedTestPathIgnorePatterns = [
   '<rootDir>/.next/',
   '<rootDir>/.claude/worktrees/',
@@ -118,7 +113,6 @@ const unitJestConfig = {
   testPathIgnorePatterns: unitTestPathIgnorePatterns,
   coveragePathIgnorePatterns: sharedCoveragePathIgnorePatterns,
   modulePathIgnorePatterns: sharedModulePathIgnorePatterns,
-  transformIgnorePatterns: sharedTransformIgnorePatterns,
   transform: sharedTransform,
 };
 
@@ -159,7 +153,6 @@ const a11yJestConfig = {
   testPathIgnorePatterns: sharedTestPathIgnorePatterns,
   coveragePathIgnorePatterns: sharedCoveragePathIgnorePatterns,
   modulePathIgnorePatterns: sharedModulePathIgnorePatterns,
-  transformIgnorePatterns: sharedTransformIgnorePatterns,
   transform: sharedTransform,
 };
 

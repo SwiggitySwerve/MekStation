@@ -1,5 +1,5 @@
 /**
- * Prestige & Morale fixtures — shared Storybook / test data
+ * Prestige & Morale fixtures — shared test data
  *
  * Sample morale-transition history and per-unit prestige records for the
  * Prestige & Morale surface (CP3 — `add-campaign-refit-and-prestige`).

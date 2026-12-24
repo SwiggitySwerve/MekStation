@@ -1,9 +1,9 @@
 /**
- * Bay UI Test / Storybook Fixtures
+ * Bay UI Test Fixtures
  *
  * Shared sample data for the post-battle bay surfaces (CP2a —
- * `add-campaign-bay-ui`). Used by both the Storybook stories and the
- * component / integration tests so the populated states are consistent.
+ * `add-campaign-bay-ui`). Used by the component /
+ * integration tests so the populated states are consistent.
  *
  * @module components/campaign/bays/__fixtures__/bayFixtures
  */

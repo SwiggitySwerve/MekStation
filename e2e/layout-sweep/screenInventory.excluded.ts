@@ -130,4 +130,15 @@ export const excludedEntries: readonly ExcludedScreenEntry[] = [
       'e2e/customizer.spec.ts already generates a saved unit; a follow-up may promote that seeder to a ' +
       'front-door pattern this sweep can consume.',
   },
+  {
+    id: 'excluded-data-restore',
+    class: 'excluded',
+    label: 'desktop data restore',
+    manifestPaths: ['/data-restore'],
+    reason:
+      'Only the desktop app loads this page; a browser is sent straight to the home page, so there is no ' +
+      'layout to visit.',
+    followUp:
+      'None needed: src/__tests__/pages/dataRestore.test.tsx covers what the page does.',
+  },
 ];

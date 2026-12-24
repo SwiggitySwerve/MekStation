@@ -365,34 +365,11 @@ test('storage failure is reported and a retry saves the selected colors @appeara
 });
 
 for (const palette of [palettes[1], palettes[4]]) {
-  test(`${palette.name} reaches simulation charts and tactical map controls @appearance`, async ({
+  test(`${palette.name} reaches tactical map controls @appearance`, async ({
     page,
   }, testInfo) => {
     await page.goto('/settings#appearance');
     await page.getByRole('button', { name: palette.name, exact: true }).click();
-    await page.goto('/e2e/simulation-viewer');
-    await expect(page.getByTestId('simulation-viewer-harness')).toBeVisible();
-    await expect(page.getByTestId('campaign-dashboard')).toBeVisible();
-    await expect(page.getByTestId('kpi-card').first()).toBeVisible();
-    const base = `rgb(${[1, 3, 5].map((i) => parseInt(palette.base.slice(i, i + 2), 16)).join(', ')})`;
-    await expect(page.getByTestId('kpi-card').first()).toHaveCSS(
-      'background-color',
-      base,
-    );
-    await page.screenshot({
-      path: testInfo.outputPath('simulation-dashboard.png'),
-      animations: 'disabled',
-    });
-    await page.getByTestId('tab-encounter-history').click();
-    await expect(page.getByTestId('encounter-history')).toBeVisible();
-    await page.getByTestId('battle-card-battle-1').click();
-    await expect(page.getByTestId('forces-section')).toBeVisible();
-    await page.getByTestId('tab-analysis-bugs').click();
-    await expect(page.getByTestId('analysis-bugs-page')).toBeVisible();
-    await page.screenshot({
-      path: testInfo.outputPath('simulation-analysis.png'),
-      animations: 'disabled',
-    });
     await page.goto('/e2e/tactical-map');
     const harness = page.getByTestId('tactical-map-e2e-harness');
     await expect(harness).toBeVisible();

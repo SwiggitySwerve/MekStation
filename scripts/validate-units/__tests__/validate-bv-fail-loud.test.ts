@@ -29,6 +29,15 @@ function writeReferenceCache(referenceDir: string, entries: object): void {
   );
 }
 
+// Five catalog Atlases with a Battle Value no calculation can match.
+const FIVE_WRONG_ATLAS_REFERENCES = {
+  'atlas-as7-d': 1,
+  'atlas-as7-00-jurn': 1,
+  'atlas-as7-s2': 1,
+  'atlas-as7-s3-dc': 1,
+  'atlas-c-3': 1,
+};
+
 describe('validate-bv fail-loud exits', () => {
   jest.setTimeout(60_000);
 
@@ -69,9 +78,7 @@ describe('validate-bv fail-loud exits', () => {
   it('exits distinctly when resolved coverage is below the committed floor', () => {
     const referenceDir = makeTempDir('validate-bv-floor-ref-');
     const outputDir = makeTempDir('validate-bv-floor-out-');
-    writeReferenceCache(referenceDir, {
-      'atlas-as7-d': 1,
-    });
+    writeReferenceCache(referenceDir, FIVE_WRONG_ATLAS_REFERENCES);
 
     const result = runValidateBv([
       '--reference-dir',
@@ -94,9 +101,7 @@ describe('validate-bv fail-loud exits', () => {
   it('exits distinctly when coverage passes but an accuracy gate fails', () => {
     const referenceDir = makeTempDir('validate-bv-gate-ref-');
     const outputDir = makeTempDir('validate-bv-gate-out-');
-    writeReferenceCache(referenceDir, {
-      'atlas-as7-d': 1,
-    });
+    writeReferenceCache(referenceDir, FIVE_WRONG_ATLAS_REFERENCES);
 
     const result = runValidateBv([
       '--reference-dir',

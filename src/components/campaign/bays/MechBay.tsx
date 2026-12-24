@@ -74,8 +74,7 @@ interface MechBayRowProps {
   readonly campaignId: string;
   /**
    * Open the refit launch flow for this unit (CP3 — design D6). When
-   * omitted, the Refit affordance is hidden (e.g. in a Storybook fixture
-   * without a refit handler wired).
+   * omitted, the Refit affordance is hidden.
    */
   readonly onLaunchRefit?: (unitId: string) => void;
 }
