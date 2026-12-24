@@ -128,15 +128,14 @@ export function unitMaxStateFromAdapted(
     vehicleInit?.motionType === GroundMotionType.VTOL
       ? vehicleInit.originalCruiseMP
       : undefined;
-  // A small craft loses 1 thrust per engine hit, not 2, so none is kept.
-  const safeThrust =
-    unitType === UnitType.SMALL_CRAFT ? undefined : aerospaceInit?.safeThrust;
+  const safeThrust = aerospaceInit?.safeThrust;
   return {
     unitId,
     ...provenance,
     ...(quirks.length > 0 ? { maintenanceQuirks: quirks } : {}),
     ...(cruiseMP !== undefined ? { cruiseMP } : {}),
     ...(safeThrust !== undefined ? { safeThrust } : {}),
+    ...(unitType === UnitType.SMALL_CRAFT ? { thrustPerEngineHit: 1 } : {}),
     maxArmorPerLocation: { ...adapted.armor },
     maxStructurePerLocation: { ...adapted.structure },
     maxAmmoPerBin,

@@ -193,12 +193,14 @@ export interface IUnitMaxState {
   /** The design's quirks that the campaign day reads; absent when none. */
   readonly maintenanceQuirks?: readonly string[];
   /**
-   * A VTOL's design cruise MP, and a fighter's design safe thrust, which
+   * A VTOL's design cruise MP, and an aircraft's design safe thrust, which
    * damage can use up (`whyUnitStaysHome`). Absent on older saves until a
    * load of the assigned copy fills it, and absent means not judged.
    */
   readonly cruiseMP?: number;
   readonly safeThrust?: number;
+  /** Safe thrust each engine hit takes: 1 on a small craft; absent means 2. */
+  readonly thrustPerEngineHit?: number;
   /** Max armor points per location code (e.g., `LT`, `CT`). */
   readonly maxArmorPerLocation: Readonly<Record<string, number>>;
   /** Max internal structure points per location code. */

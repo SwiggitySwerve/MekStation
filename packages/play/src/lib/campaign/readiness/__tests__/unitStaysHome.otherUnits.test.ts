@@ -32,8 +32,10 @@ import {
 import { baseGameUnit } from '@/utils/gameplay/gameState/__tests__/initialization.combatState.fixtures';
 import { motiveRollFor } from '@/utils/gameplay/vehicleDamage';
 
+import aresMk3 from '../../../../../../../public/data/units/aerospace/Ares Assault Craft Mk.III.json';
 import drake from '../../../../../../../public/data/units/aerospace/Drake Medium Stealth Fighter.json';
 import gotha from '../../../../../../../public/data/units/aerospace/Gotha GTHA-100.json';
+import lifeBoat from '../../../../../../../public/data/units/aerospace/Life Boat.json';
 import stingray from '../../../../../../../public/data/units/aerospace/Stingray F-90.json';
 import minotaur from '../../../../../../../public/data/units/protomechs/Minotaur.json';
 import scorpion from '../../../../../../../public/data/units/vehicles/Scorpion Light Tank.json';
@@ -443,6 +445,46 @@ describe('an aircraft with 4 safe thrust', () => {
     const { safeThrust: _safeThrust, ...older } = slow.limits;
     expect(whyUnitStaysHome(state, older)).toBeUndefined();
     expectHomeUntilRepaired(slow, state, ENGINE);
+  });
+});
+
+describe('a small craft', () => {
+  // Safe thrust 3 in the catalog; 2 is what a heavier design would keep.
+  const craft = catalogUnit(aresMk3);
+  const heavy = catalogUnit({
+    ...aresMk3,
+    movement: { ...aresMk3.movement, safeThrust: 2, maxThrust: 3 },
+  });
+  const ENGINE =
+    'The engine of this aircraft is wrecked. Repair it before it goes out.';
+
+  it('loses one thrust for each engine hit, where a fighter loses two', () => {
+    expect(craft.limits).toMatchObject({
+      safeThrust: 3,
+      thrustPerEngineHit: 1,
+    });
+    const state = fought(craft, aircraftHits(craft, 2));
+    expect(whyUnitStaysHome(state, craft.limits)).toBeUndefined();
+    expect(whyUnitStaysHome(state, { ...slow.limits, safeThrust: 3 })).toBe(
+      ENGINE,
+    );
+  });
+
+  it('stays home once its thrust is used up, until it is repaired', () => {
+    const once = fought(heavy, aircraftHits(heavy, 1));
+    expect(whyUnitStaysHome(once, heavy.limits)).toBeUndefined();
+    expectHomeUntilRepaired(
+      heavy,
+      fought(heavy, aircraftHits(heavy, 2)),
+      ENGINE,
+    );
+  });
+
+  it('stays home when it is built without thrust', () => {
+    const boat = catalogUnit(lifeBoat);
+    expect(whyUnitStaysHome(fought(boat, []), boat.limits)).toBe(
+      'This aircraft has no thrust, so it cannot go out.',
+    );
   });
 });
 
