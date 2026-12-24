@@ -53,7 +53,7 @@ import {
 } from './campaignCoopSurfaceHelpers';
 import { pendingProposalFromWire } from './pendingProposalFromWire';
 import { SharedBattleRulesPanelConnected } from './SharedBattleRulesPanelConnected';
-import { useCampaignApplicationConsumer } from './useCampaignApplicationConsumer';
+import { useCampaignQuietWatch } from './useCampaignQuietWatch';
 import { coopMemberName, useCoopParticipants } from './useCoopParticipants';
 import { promptsRulesRead } from './useSharedBattleRules';
 
@@ -123,7 +123,7 @@ export function CampaignCoopRouteSurfaceConnected({
     rejoins,
     recoveryError,
     bind: watchTransport,
-  } = useCampaignApplicationConsumer();
+  } = useCampaignQuietWatch();
   const applyRefusal = useCallback((message: IServerMessage): void => {
     const refusal = refusalFromFrame(message);
     if (refusal === undefined) return;

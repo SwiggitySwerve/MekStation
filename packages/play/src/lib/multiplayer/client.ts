@@ -36,7 +36,6 @@ import {
   ClientMessageSchema,
   ServerMessageSchema,
   HEARTBEAT_INTERVAL_MS,
-  HEARTBEAT_TIMEOUT_MS,
   RETRY_COMMITTED_ORDER,
   RETRY_PENDING_ADMISSION,
   type IClientMessage,
@@ -48,6 +47,7 @@ import {
 import { readClientBattleOpening } from '@/utils/gameplay/battleOpening';
 
 import { reconnectDelayMs } from './reconnectDelay';
+import { startSilenceDeadline } from './silenceDeadline';
 import { credentialProtocols } from './socketCredentialProtocol';
 
 // =============================================================================
@@ -191,7 +191,7 @@ interface IClientState {
   // The other half: the deadline by which the SERVER must have said
   // something. Re-armed by valid inbound traffic, never by our own
   // sends - a keepalive we wrote proves nothing about the peer.
-  livenessTimer: ReturnType<typeof setTimeout> | null;
+  cancelLiveness: (() => void) | null;
   /**
    * Last per-viewer delivery sequence seen on this connection, or null
    * before the first numbered frame. Reset per socket: a reconnect is a
@@ -794,7 +794,7 @@ export function connect(
     reconnectAttempt: 0,
     reconnectTimer: null,
     heartbeatTimer: null,
-    livenessTimer: null,
+    cancelLiveness: null,
     lastDeliverySequence: null,
     deliveryResumeCursor: null,
     deliveryHoleRevealSeq: null,
@@ -920,10 +920,10 @@ function terminateForReplayReload(
   state.pendingLiveEvents = [];
   if (state.reconnectTimer !== null) clearTimeout(state.reconnectTimer);
   if (state.heartbeatTimer !== null) clearInterval(state.heartbeatTimer);
-  if (state.livenessTimer !== null) clearTimeout(state.livenessTimer);
+  state.cancelLiveness?.();
   state.reconnectTimer = null;
   state.heartbeatTimer = null;
-  state.livenessTimer = null;
+  state.cancelLiveness = null;
   emit('error', {
     code:
       failure.code === 'reload-required'
@@ -1542,7 +1542,7 @@ function startHeartbeat(
  */
 function armLiveness(runtime: IClientRuntime, socket: IClientWebSocket): void {
   stopLiveness(runtime);
-  runtime.state.livenessTimer = setTimeout(() => {
+  runtime.state.cancelLiveness = startSilenceDeadline(() => {
     // A reconnect swaps the socket out; closing the old one would drop
     // a connection that is already healthy.
     if (runtime.state.socket !== socket) return;
@@ -1551,14 +1551,13 @@ function armLiveness(runtime: IClientRuntime, socket: IClientWebSocket): void {
     } catch {
       // Already dying. `onclose` reports it properly either way.
     }
-  }, HEARTBEAT_TIMEOUT_MS);
+  });
 }
 
 /** Idempotent, and called from every path that ends a connection. */
 function stopLiveness(runtime: IClientRuntime): void {
-  if (runtime.state.livenessTimer === null) return;
-  clearTimeout(runtime.state.livenessTimer);
-  runtime.state.livenessTimer = null;
+  runtime.state.cancelLiveness?.();
+  runtime.state.cancelLiveness = null;
 }
 
 /** Idempotent, and called from every path that ends a connection. */

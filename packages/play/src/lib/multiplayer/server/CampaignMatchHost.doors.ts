@@ -45,10 +45,7 @@ import { INVALID_CAMPAIGN_INTENT } from '@/types/campaign/CampaignSync';
 import { parseCampaignIntent } from '@/types/campaign/campaignSyncSchemas';
 import { nowIso } from '@/types/multiplayer/Protocol';
 
-import type {
-  CampaignCommitOutcome,
-  ICampaignCommitControls,
-} from './campaignHostBatchCommit';
+import type { CampaignCommitOutcome } from './campaignHostBatchCommit';
 
 import { resultOfCommit, throwCommitFailure } from './campaignHostBatchCommit';
 
@@ -71,7 +68,6 @@ export interface ICampaignMatchHostLockedContext {
   readonly commitEvents: (
     events: readonly UnsequencedCampaignEvent[],
     identity?: ICampaignIntentCommandIdentity,
-    controls?: ICampaignCommitControls,
   ) => Promise<CampaignCommitOutcome>;
 }
 
@@ -103,10 +99,9 @@ async function commitValidated(
   host: ICampaignMatchHostLockedContext,
   events: readonly UnsequencedCampaignEvent[],
   identity?: ICampaignIntentCommandIdentity,
-  controls?: ICampaignCommitControls,
 ): Promise<CampaignDoorOutcome> {
   try {
-    return await host.commitEvents(events, identity, controls);
+    return await host.commitEvents(events, identity);
   } catch (error) {
     if (error instanceof CampaignIntentIdentityConflictError) {
       return answered(
@@ -210,7 +205,6 @@ export async function handleIntentLocked(
 export async function applyHostIntentLocked(
   host: ICampaignMatchHostLockedContext,
   intent: CampaignHostCommand,
-  controls?: ICampaignCommitControls,
 ): Promise<CampaignDoorOutcome> {
   if (host.isClosed()) return answered(sessionClosed());
   const retry = await replayCommittedIntent(
@@ -232,7 +226,6 @@ export async function applyHostIntentLocked(
     host,
     validation.events,
     intentCommandIdentity(host.campaignId, intent),
-    controls,
   );
 }
 

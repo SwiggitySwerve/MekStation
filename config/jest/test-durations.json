@@ -1459,7 +1459,6 @@
   "packages/server/src/lib/campaign/sync/__tests__/campaignCombatOutcomeRecordRewrite.test.ts": 2080,
   "packages/server/src/lib/campaign/sync/__tests__/campaignEventLog.test.ts": 1270,
   "packages/server/src/lib/campaign/sync/__tests__/campaignEventScope.test.ts": 1570,
-  "packages/server/src/lib/campaign/sync/__tests__/campaignPublicAppliedView.integration.test.ts": 2230,
   "packages/server/src/lib/campaign/sync/__tests__/journalCampaignBranchRule.test.ts": 950,
   "packages/server/src/lib/campaign/wizard/__tests__/wizardStockEnrollment.test.ts": 1470,
   "packages/engine/src/lib/battle-session/outcome/__tests__/combatOutcome.test.ts": 580,

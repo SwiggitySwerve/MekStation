@@ -496,8 +496,7 @@ test('S2 guard: a live stale tab that edits is refused by the version fence, and
   expect((await refused).status()).toBe(409);
 
   const generic = page.getByTestId('campaign-save-conflict');
-  await expect(generic).toContainText('base-state-unavailable');
-  await expect(generic).toContainText(`version ${moved.version}`);
+  await expect(generic).toContainText('changed in another window');
   await expectSaveLabelAgreement(page, 'Conflict');
   // The ordinary conflict card, not the reload one.
   await expect(

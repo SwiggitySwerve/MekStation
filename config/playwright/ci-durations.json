@@ -25,6 +25,7 @@
     "campaign-solo-operations.spec.ts": 54977,
     "campaign-solo-recovery.spec.ts": 10400,
     "campaign-unit-market.spec.ts": 15400,
+    "campaign-two-windows.spec.ts": 20000,
     "combat-turn-rail-regression.spec.ts": 3657,
     "coop-mission-launch.spec.ts": 24000,
     "customizer-add-unit.spec.ts": 13621,

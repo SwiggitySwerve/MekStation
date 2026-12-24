@@ -293,7 +293,7 @@ describe('CampaignSaveStatusCard conflict block', () => {
     });
   }
 
-  it('names the reason and the version the server holds', () => {
+  it('says in plain words why nothing was saved and what the choice does', () => {
     seedConflict({
       reason: 'base-state-unavailable',
       recoveryAction: 'resync-to-active-head',
@@ -304,8 +304,11 @@ describe('CampaignSaveStatusCard conflict block', () => {
     render(<CampaignSaveStatusCard />);
 
     const message = screen.getByTestId('campaign-save-conflict');
-    expect(message).toHaveTextContent('base-state-unavailable');
-    expect(message).toHaveTextContent('version 7');
+    expect(message).toHaveTextContent(
+      'Not saved: this campaign was changed in another window or on another device.',
+    );
+    expect(message).toHaveTextContent('drops them');
+    expect(message).not.toHaveTextContent('base-state-unavailable');
   });
 
   it('offers exactly one action, and it is not an overwrite', () => {
@@ -336,7 +339,7 @@ describe('CampaignSaveStatusCard conflict block', () => {
     render(<CampaignSaveStatusCard />);
 
     expect(screen.getByTestId('campaign-save-conflict')).toHaveTextContent(
-      /changed elsewhere/i,
+      /changed in another window/i,
     );
     expect(
       screen.getByTestId('campaign-conflict-take-server-btn'),
