@@ -336,6 +336,26 @@ for (const level of LEVELS) {
   }
 
   itWithModels(
+    'keeps lasers clear of a launcher on the left forearm on ' + level,
+    async () => {
+      const { [level]: found } = await measured();
+      const { surfaces, record } = found;
+      const verifier = createGalleryVerifier(
+        surfaces,
+        record.table,
+        level,
+        TONNAGE,
+      );
+      for (const rack of ['LRM 10', 'LRM 15']) {
+        const names = ['Medium Laser', 'Medium Laser', 'Medium Laser', rack];
+        const loadout = names.map((name, i) => mount(L.LEFT_ARM, name, i));
+        expect([rack, verifier.checkLoadout(loadout)]).toEqual([rack, []]);
+      }
+    },
+    240_000,
+  );
+
+  itWithModels(
     'rests the lower right chest gun on its own plate on ' + level,
     async () => {
       const { [level]: found } = await measured();

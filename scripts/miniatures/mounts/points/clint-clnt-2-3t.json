@@ -485,7 +485,7 @@
         "kind": "seat",
         "seatId": "la-wing-4",
         "rest": {
-          "origin": [-17.77, 3.42, 26.25],
+          "origin": [-17.77, 3.42, 25],
           "forward": [0, 1, 0],
           "up": [0, 0, 1],
           "scale": 1
@@ -512,7 +512,7 @@
         "kind": "seat",
         "seatId": "la-wing-5",
         "rest": {
-          "origin": [-17.77, 3.42, 23.1],
+          "origin": [-17.77, 3.42, 21.85],
           "forward": [0, 1, 0],
           "up": [0, 0, 1],
           "scale": 1
@@ -539,7 +539,7 @@
         "kind": "seat",
         "seatId": "la-wing-6",
         "rest": {
-          "origin": [-21.1, 1.27, 26.25],
+          "origin": [-21.1, 1.27, 25],
           "forward": [0, 1, 0],
           "up": [0, 0, 1],
           "scale": 1
@@ -566,7 +566,7 @@
         "kind": "seat",
         "seatId": "la-wing-7",
         "rest": {
-          "origin": [-21.1, 1.27, 23.1],
+          "origin": [-21.1, 1.27, 21.85],
           "forward": [0, 1, 0],
           "up": [0, 0, 1],
           "scale": 1
