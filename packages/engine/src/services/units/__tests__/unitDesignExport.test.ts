@@ -95,6 +95,8 @@ const BLK_DESIGNS = [
   'aerospace/Ahab AHB-443.json',
   'aerospace/Bluehawk Combat Support Fighter MSF-42.json',
   'aerospace/Aquarius Escort.json',
+  // Unit and weapon quirks.
+  'aerospace/Cheetah OF-17A-R.json',
   'infantry/aa-jump-infantry-292nd-league-regulars.json',
   // Its worn kit is a trooper row in the save and the armor kit once read.
   'infantry/clan-field-gun-point-wheeled-ac2-basic.json',

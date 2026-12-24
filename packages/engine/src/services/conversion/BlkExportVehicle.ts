@@ -37,6 +37,7 @@ import type { IBlkExportResult } from './BlkExportServiceCore.types';
 
 import {
   barArmorTypeCode,
+  blkQuirkBlocks,
   extractBlkIdentity,
   isClanChassisIdentity,
   validateBlkLine,
@@ -253,6 +254,7 @@ export function exportVehicleUnit(
     for (const entry of transporters) {
       validateBlkLine(entry, `${blkUnitType} transporter`, errors);
     }
+    const quirkBlocks = blkQuirkBlocks(unit, errors);
 
     if (errors.length > 0) {
       return { success: false, errors };
@@ -337,6 +339,8 @@ export function exportVehicleUnit(
         lines.push('');
       }
     }
+
+    lines.push(...quirkBlocks);
 
     // Transporters (BLKFile.java:858-878)
     if (transporters.length > 0) {

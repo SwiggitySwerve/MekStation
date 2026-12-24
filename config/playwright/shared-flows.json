@@ -29,6 +29,7 @@
         "e2e/customizer-mech-crew-roster.spec.ts",
         "e2e/saved-custom-combat-launch.spec.ts",
         "e2e/saved-custom-combat.spec.ts",
+        "e2e/saved-family-quick-game.spec.ts",
         "e2e/small-craft-armor.spec.ts",
         "e2e/customizer-edit-recovery.spec.ts",
         "e2e/customizer-export-session.spec.ts",

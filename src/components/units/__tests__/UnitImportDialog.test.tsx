@@ -9,11 +9,14 @@ import {
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 
+import { useNativeDialogStub } from '@/components/multiplayer/__tests__/nativeDialog.test-support';
 import { ToastProvider } from '@/components/shared/Toast';
 import { UnitImportDialog } from '@/components/units/UnitImportDialog';
 import { useUnitImport } from '@/components/units/useUnitImport';
 import { getFileService } from '@/services/persistence/FileService';
 import { customUnitApiService } from '@/services/units/CustomUnitApiService';
+
+useNativeDialogStub();
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -267,7 +270,8 @@ it('labels the input, traps focus, restores it and clears state on reopen', asyn
   expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus();
   await user.tab();
   expect(close).toHaveFocus();
-  await user.keyboard('{Escape}');
+  // A browser turns Escape into this event on a native dialog; jsdom does not.
+  fireEvent(screen.getByRole('dialog'), new Event('cancel'));
   expect(trigger).toHaveFocus();
   await user.click(trigger);
   expect(screen.getByLabelText('Unit file')).toHaveValue('');
@@ -427,27 +431,24 @@ it('keeps a JSON name conflict renameable when the clone-name lookup fails', asy
   });
 });
 
-it('refuses a multi-file drop instead of silently importing only the first file', async () => {
+it('lists several dropped files and reads every one', async () => {
   const read = jest
     .spyOn(getFileService(), 'importUnit')
-    .mockResolvedValue(prepared('A'));
+    .mockImplementation(async (dropped) =>
+      prepared(dropped.name.replace('.mtf', '')),
+    );
   const user = userEvent.setup();
   render(<Harness />);
   await user.click(screen.getByRole('button', { name: 'Import Unit' }));
   fireEvent.drop(screen.getByRole('form', { name: 'Import unit file' }), {
     dataTransfer: { files: [file('A'), file('B')] },
   });
-  expect(await screen.findByRole('alert')).toHaveTextContent(
-    'Drop one unit file at a time. 2 files were dropped.',
-  );
-  expect(read).not.toHaveBeenCalled();
-  fireEvent.drop(screen.getByRole('form', { name: 'Import unit file' }), {
-    dataTransfer: { files: [file('A')] },
-  });
-  await waitFor(() =>
-    expect(screen.getByRole('button', { name: /^Import$/ })).toBeEnabled(),
-  );
-  expect(read).toHaveBeenCalledTimes(1);
+  expect(
+    await screen.findByRole('button', { name: 'Import 2 Units' }),
+  ).toBeEnabled();
+  expect(screen.getByRole('listitem', { name: 'A.mtf' })).toBeInTheDocument();
+  expect(screen.getByRole('listitem', { name: 'B.mtf' })).toBeInTheDocument();
+  expect(read).toHaveBeenCalledTimes(2);
 });
 
 it('reads the file it was opened with', async () => {

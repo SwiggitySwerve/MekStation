@@ -61,6 +61,7 @@ import { createAerospaceArmorActions } from './aerospaceArmorActions';
 
 // Re-export types for convenience
 export type { AerospaceStore } from '@/unit-editor/aerospaceState';
+import { createUnitQuirkActions } from '@/utils/serialization/designQuirks';
 
 // =============================================================================
 // Helper Functions
@@ -104,6 +105,8 @@ function createAerospaceDomainActions(
 ): Omit<
   AerospaceActions,
   | keyof ReturnType<typeof createUnitIdentityActions<AerospaceStore>>
+  | 'addQuirk'
+  | 'removeQuirk'
   | 'addEquipment'
   | 'removeEquipment'
   | 'updateEquipmentArc'
@@ -357,6 +360,7 @@ function createAerospaceStoreState(
     ),
     ...deriveAerospaceFuel(initialState),
     ...createUnitIdentityActions<AerospaceStore>(set),
+    ...createUnitQuirkActions<AerospaceStore>(set),
     ...createAerospaceDomainActions(set, get),
 
     addEquipment: (item: IEquipmentItem, arc?) =>
