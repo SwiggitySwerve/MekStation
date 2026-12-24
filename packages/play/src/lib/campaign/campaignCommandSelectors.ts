@@ -145,20 +145,17 @@ export function selectActiveLoanDailyRepayment(
 }
 
 /**
- * Project the daily-cost figure for the Finances page. `pilotCount` and
- * `unitCount` are passed in because billable-personnel state lives on
+ * Project the daily-cost figure for the Finances page. `pilotCount` is
+ * passed in because billable-personnel state lives on
  * `useCampaignRosterStore` (not the campaign aggregate) — the page
  * resolves them and hands them here so this stays a pure function.
  *
  * @param campaign - the live campaign
  * @param pilotCount - billable pilot count (roster store)
- * @param unitCount - unit count (campaign forces) — optional; derived
- *   from the campaign when omitted
  */
 export function selectDailyCostProjection(
   campaign: ICampaign | null,
   pilotCount: number,
-  unitCount?: number,
 ): IDailyCostProjection {
   if (!campaign) {
     return { salaries: 0, maintenance: 0, loanRepayment: 0, total: 0 };
@@ -170,16 +167,10 @@ export function selectDailyCostProjection(
     ? DEFAULT_DAILY_SALARY * options.salaryMultiplier * pilotCount
     : 0;
 
-  // Derive the unit count from the campaign force tree when not supplied.
-  let resolvedUnitCount = unitCount;
-  if (resolvedUnitCount === undefined) {
-    const rootForce = campaign.forces.get(campaign.rootForceId);
-    resolvedUnitCount = rootForce
-      ? getAllUnits(rootForce, campaign.forces).length
-      : 0;
-  }
-
-  const maintenance = maintenanceToday(campaign).unitCost * resolvedUnitCount;
+  const rootForce = campaign.forces.get(campaign.rootForceId);
+  const maintenance = maintenanceToday(campaign).costOf(
+    rootForce ? getAllUnits(rootForce, campaign.forces) : [],
+  );
 
   const loanRepayment = selectActiveLoanDailyRepayment(campaign);
 

@@ -44,7 +44,11 @@ import type {
 import type { ICampaignWithBattleState } from './postBattleProcessor';
 
 import { DayPhase } from '../dayPipeline';
-import { computeSalvage, summarizeAllocation } from '../salvage/salvageEngine';
+import {
+  computeSalvage,
+  summarizeAllocation,
+  type SalvageNewPrices,
+} from '../salvage/salvageEngine';
 
 // =============================================================================
 // Extended Campaign Surface
@@ -62,6 +66,12 @@ export interface ISalvageCampaignExtensions {
   readonly salvageReports?: Readonly<Record<string, ISalvageReport>>;
   /** Set of matchIds the salvage processor has already touched. */
   readonly salvageReportedBattleIds?: readonly string[];
+  /**
+   * New prices of the enemy designs, set by a caller that can read unit files,
+   * as `unitMaxStates[].newPrice` is for the company's own units. A design
+   * without one is valued from its battle value estimate.
+   */
+  readonly salvageNewPrices?: SalvageNewPrices;
 }
 
 export type ICampaignWithSalvageState = ICampaignWithBattleState &
@@ -153,6 +163,7 @@ function processOutcome(
   try {
     allocation = computeSalvage(outcome, contract, {
       priceOptions: campaign.options,
+      newPrices: campaign.salvageNewPrices,
     });
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);

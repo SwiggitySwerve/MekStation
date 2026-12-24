@@ -4,8 +4,10 @@
  * here; each is worked out by hand in the comment above it.
  */
 import type { ICampaign } from '@/types/campaign/Campaign';
+import type { IUnitCombatDelta } from '@/types/combat/CombatOutcome';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
+import { maintenanceToday } from '@/lib/finances/FinanceService';
 import { createDefaultCampaignOptions } from '@/types/campaign/Campaign';
 import { CampaignType } from '@/types/campaign/CampaignType';
 import { createContract } from '@/types/campaign/Mission';
@@ -19,8 +21,13 @@ import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import type { IOutcomeUnitWritePlan } from '../../battleUnitManifest';
 
 import { offerBattleLosses } from '../../contracts/battleLossCompensation';
+import { applySalvage } from '../../processors/salvageProcessor';
 import { orderRefund } from '../../repair/orderPayment';
-import { orderedPartPrice } from '../../repair/supplyPrice';
+import {
+  orderedPartPrice,
+  refitPrice,
+  supplyPrice,
+} from '../../repair/supplyPrice';
 import { computeSalvage } from '../../salvage/salvageEngine';
 import { partSalePrice } from '../partSale';
 import { generateUnitOffers, purchaseUnit } from '../unitMarket';
@@ -205,5 +212,157 @@ it('the employer payment for a lost unit', () => {
   // 1,512,400 * 1.1 = 1,663,640; support step 13 pays half.
   expect(after.battleLossOffers?.map(({ amount }) => amount)).toEqual([
     831_820,
+  ]);
+});
+
+/** The same settings with a price of their own for two groups. */
+const grouped = {
+  ...options,
+  priceGroups: {
+    'mech/light|innerSphere': { multiplier: 2 },
+    'energy|innerSphere': { multiplier: 5 },
+  },
+};
+
+/** What a unit file says the Locust costs new. */
+const newPrice = {
+  cBills: 1_512_400,
+  techBase: 'INNER_SPHERE',
+  priceGroup: 'mech/light',
+};
+
+it('the market, order, repair and sales of a group with its own price', () => {
+  const dear = { ...campaign, options: grouped };
+  const offers = generateUnitOffers(dear, () => 0);
+  // 1,512,400 * 2 = 3,024,800; * 1.2.
+  expect(purchaseUnit(dear, offers[0]!.id, offers).cost).toBe(3_629_760);
+  // 3,024,800 * 0.6 * 0.7.
+  const sold = { ...used(3), options: grouped };
+  expect(unitSaleValue(sold, 'unit-1', locust, 1_512_400).price).toBe(
+    1_270_416,
+  );
+  // 40,000 * 1.9 * 5 in place of 1.3, ordered or bought for the repair.
+  expect(orderedPartPrice(grouped, 'medium-laser', 4)).toBe(1_520_000);
+  const repair = (set: ICampaign['options']) =>
+    supplyPrice(set, 'component', 'medium-laser', 1, newPrice);
+  expect([repair(options), repair(grouped)]).toEqual([98_800, 380_000]);
+});
+
+it('refit has no price group, and maintenance by price has its unit one', () => {
+  for (const set of [options, grouped])
+    expect(refitPrice({ ...set, repairCostMultiplier: 1.5 }, 10_000)).toBe(
+      15_000,
+    );
+  const day = (set: ICampaign['options']) =>
+    maintenanceToday({
+      ...campaign,
+      options: {
+        ...set,
+        payForMaintenance: true,
+        maintenanceCostMultiplier: 1,
+        maintenanceCostMethod: 'byPrice',
+      },
+      unitMaxStates: { 'unit-1': { ...maxStates['unit-1'], newPrice } },
+    }).costOf(['unit-1']);
+  // 2% of 1,663,640 (or 3,024,800 in its group) a year, over 52 weeks of 28.
+  expect([day(options), day(grouped)]).toEqual([22.85, 41.55]);
+});
+
+/** The Locust again, taken damaged and not destroyed. */
+const damaged = {
+  ...destroyed,
+  unitRef: 'locust-lct-1v',
+  destroyed: false,
+  finalStatus: UnitFinalStatus.Damaged,
+  internalsRemaining: { center_torso: 6 },
+  destroyedComponents: ['Medium Laser'],
+} as unknown as IUnitCombatDelta;
+const newPrices = { 'locust-lct-1v': newPrice };
+
+it('salvage of a design by its new price', () => {
+  const values = (priceOptions: ICampaign['options'] | undefined) =>
+    computeSalvage(
+      { ...outcome, unitDeltas: [{ ...damaged, destroyed: true }] },
+      null,
+      { priceOptions, newPrices },
+    ).pool.candidates.map(({ originalValue }) => originalValue);
+  expect(values(options)).toEqual([1_663_640, 52_000]);
+  expect(values(grouped)).toEqual([3_024_800, 200_000]);
+  expect(values(undefined)).toEqual([1_512_400, 40_000]);
+  // An older save: only what somebody set since applies.
+  const older = {
+    priceGroups: grouped.priceGroups,
+  } as unknown as ICampaign['options'];
+  expect(values(older)).toEqual([3_024_800, 200_000]);
+});
+
+it('a design with no known price keeps the battle value estimate', () => {
+  const [unit] = computeSalvage({ ...outcome, unitDeltas: [damaged] }, null)
+    .pool.candidates;
+  // 1,000 battle value * 2,500.
+  expect(unit!.originalValue).toBe(2_500_000);
+});
+
+it('salvage paid as a share or in cash is one number', () => {
+  const resolve = (salvageRights: 'Integrated' | 'Exchange') => {
+    const contract = {
+      ...createContract({
+        id: 'contract-1',
+        name: 'Hold the Line',
+        employerId: 'davion',
+        targetId: 'liao',
+      }),
+      salvageRights,
+      salvagePercent: 100,
+    };
+    const { campaign: after } = applySalvage(
+      { ...outcome, unitDeltas: [damaged] },
+      {
+        ...campaign,
+        missions: new Map([[contract.id, contract]]),
+        salvageNewPrices: newPrices,
+      },
+    );
+    return after.salvageAllocations!['match-1']!;
+  };
+  // Light damage returns 75% of 1,663,640.
+  expect(resolve('Integrated').mercenaryAward.totalValue).toBe(1_247_730);
+  expect(resolve('Exchange').exchangePaid).toBe(1_247_730);
+});
+
+it('the employer payment for a unit whose group has its own price', () => {
+  const steps = {
+    pay: 7,
+    support: 13,
+    transport: 7,
+    salvage: 5,
+    command: 7,
+  };
+  const contract = {
+    ...createContract({
+      id: 'contract-1',
+      name: 'Hold the Line',
+      employerId: 'davion',
+      targetId: 'liao',
+    }),
+    terms: { offered: steps, agreed: steps, fullPay: 1_000_000 },
+  };
+  const before = {
+    ...campaign,
+    options: grouped,
+    missions: new Map([[contract.id, contract]]),
+    unitMaxStates: { 'unit-1': { ...maxStates['unit-1'], newPrice } },
+  } as unknown as ICampaign;
+  const { campaign: after } = offerBattleLosses({
+    before,
+    after: { ...before, unitCombatStates: { 'unit-1': state(0) } },
+    outcome,
+    plan: {
+      writes: [{ delta: destroyed, rosterUnitId: 'unit-1' }],
+    } as unknown as IOutcomeUnitWritePlan,
+  });
+  // 3,024,800 * 0.5.
+  expect(after.battleLossOffers?.map(({ amount }) => amount)).toEqual([
+    1_512_400,
   ]);
 });

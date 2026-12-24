@@ -40,3 +40,12 @@ The post-enrollment decline refusal is MekStation's owner ruling, not a claim
 that MekHQ exposes an identical post-settlement button. Eligibility, splitting,
 value calculations, processor deduplication and persisted formats stay outside
 this module.
+
+# Salvage value
+
+A wreck is worth its design's new price (`unitNewPrice`) times the campaign's
+price setting, then the recovery share for its damage. The engine reads that
+price from `salvageNewPrices` on the campaign, keyed by design reference; a
+design without one is valued at battle value times `CBILLS_PER_BATTLE_VALUE`.
+No caller sets `salvageNewPrices` yet, so battles still use the estimate.
+Exchange and percentage contracts value the same pool.

@@ -50,6 +50,8 @@ export interface ICampaignOptions {
   readonly payForSalaries: boolean;
   readonly payForAmmunition: boolean;
   readonly maintenanceCycleDays: number;
+  /** How a unit's maintenance is priced. Absent in older saves, which means 'flat'. */
+  readonly maintenanceCostMethod?: 'flat' | 'byUnit' | 'byPrice';
   /** Units are checked every cycle and their quality moves. Absent in older saves, which means off. */
   readonly checkMaintenance?: boolean;
   /** Days spent between solo missions cost pay, upkeep and loan repayment.

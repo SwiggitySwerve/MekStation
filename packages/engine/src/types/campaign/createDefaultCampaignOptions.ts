@@ -43,6 +43,8 @@ export function createDefaultCampaignOptions(): ICampaignOptions {
     payForSalaries: true,
     payForAmmunition: true,
     maintenanceCycleDays: 7,
+    // MekHQ's usePercentageMaintenance is off (CampaignOption.java:1195-1196).
+    maintenanceCostMethod: 'byUnit',
     checkMaintenance: false,
     useLoanSystem: true,
     useTaxes: true,

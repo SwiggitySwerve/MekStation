@@ -314,7 +314,7 @@ function processDailyMaintenance(
     return { events: [], campaign };
   }
 
-  const totalMaintenance = new Money(today.unitCost).multiply(unitCount);
+  const totalMaintenance = new Money(today.costOf(allUnitIds));
 
   const newBalance = campaign.finances.balance.subtract(totalMaintenance);
   const tx: Transaction = {

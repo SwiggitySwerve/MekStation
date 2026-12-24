@@ -86,7 +86,7 @@ function applyLoanRepayments(loans: readonly ICampaignLoan[] | undefined): {
  * Process daily costs for the campaign.
  *
  * Calculates:
- * - Flat salary and maintenance when role-based salaries are disabled
+ * - Flat salary, and maintenance, when role-based salaries are disabled
  * - Loan repayment: sum of every active loan's `dailyRepayment` (design D4)
  *
  * Role-based salaries and their maintenance are charged by financialProcessor;
@@ -141,18 +141,15 @@ export function processDailyCosts(
   }
 
   // Count units for maintenance
-  let unitCount = 0;
   const rootForce = campaign.forces.get(campaign.rootForceId);
-  if (rootForce) {
-    const allUnitIds = getAllUnits(rootForce, campaign.forces);
-    unitCount = allUnitIds.length;
-  }
+  const unitIds = rootForce ? getAllUnits(rootForce, campaign.forces) : [];
+  const unitCount = unitIds.length;
 
   // Calculate maintenance costs
   let maintenance = Money.ZERO;
   const today = maintenanceToday(campaign);
   if (!options.useRoleBasedSalaries && today.charged && unitCount > 0) {
-    maintenance = new Money(today.unitCost).multiply(unitCount);
+    maintenance = new Money(today.costOf(unitIds));
 
     newTransactions.push({
       id: `tx-maintenance-${campaign.currentDate.toISOString()}`,

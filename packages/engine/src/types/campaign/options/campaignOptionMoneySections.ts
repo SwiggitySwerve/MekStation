@@ -165,6 +165,17 @@ export const MONEY_SECTIONS: readonly IOptionSection[] = [
     title: 'Maintenance',
     options: [
       { key: 'payForMaintenance', about: UNITS },
+      {
+        key: 'maintenanceCostMethod',
+        whenAbsent: 'flat',
+        about: UNITS,
+        choices: [
+          { value: 'flat', label: 'The Same For Every Unit' },
+          { value: 'byUnit', label: 'By Kind And Weight, As In MekHQ' },
+          { value: 'byPrice', label: "A Share Of The Unit's Price" },
+        ],
+        ...on.maintained,
+      },
       { key: 'maintenanceCostMultiplier', about: UNITS, ...on.maintained },
       {
         key: 'combatMaintenanceCostMultiplier',

@@ -155,6 +155,17 @@ const ECONOMY: readonly ICampaignOptionMeta[] = [
   // SELL_UNITS and SELL_PARTS; on by default here, as the game always sold.
   toggle('sellUnits', 'Sell Units', 'Units can be sold for money.'),
   toggle('sellParts', 'Sell Parts', 'Parts in stores can be sold for money.'),
+  // 1195 has a switch for the share; the flat charge is ours.
+  {
+    key: 'maintenanceCostMethod',
+    group: OptionGroupId.Financial,
+    label: 'Maintenance Cost Method',
+    description:
+      'What the maintenance of one unit costs. A unit of unknown kind or price costs 100 C-bills a day.',
+    type: 'enum',
+    enumValues: ['flat', 'byUnit', 'byPrice'],
+    defaultValue: defaults.maintenanceCostMethod,
+  },
   // 93-100.
   toggle(
     'maintenanceOnContract',

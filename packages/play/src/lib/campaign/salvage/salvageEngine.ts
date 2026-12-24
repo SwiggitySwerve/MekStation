@@ -6,6 +6,7 @@ import type {
   ISalvagePool,
   SalvageSplitMethod,
 } from '@/types/campaign/Salvage';
+import type { IUnitNewPrice } from '@/types/campaign/UnitCombatState';
 import type {
   ICombatOutcome,
   IUnitCombatDelta,
@@ -19,9 +20,17 @@ import { partIdFor } from '@/lib/campaign/partIdentity';
 import { listPrice } from '@/lib/campaign/repair/supplyPrice';
 import {
   partPriceMultiplier,
+  partPriceTech,
   unitPriceMultiplier,
+  unitPriceTech,
   type IDesignTechnology,
 } from '@/lib/finances/equipmentPrice';
+import { partPriceGroup } from '@/lib/finances/partPriceGroup';
+import { statedMultiplier } from '@/lib/finances/priceSettings';
+import {
+  unitPriceGroup,
+  type IGroupedDesign,
+} from '@/types/campaign/options/priceGroups';
 import {
   CBILLS_PER_BATTLE_VALUE,
   DamageLevel,
@@ -56,6 +65,8 @@ export interface IUnitValueMetadata extends IDesignTechnology {
   readonly unitSource?: IUnitCombatDelta['unitSource'];
 }
 export type UnitMetadataLookup = (unitId: string) => IUnitValueMetadata | null;
+/** What designs cost new (`unitNewPrice`), keyed by design reference. */
+export type SalvageNewPrices = Readonly<Record<string, IUnitNewPrice>>;
 const DEFAULT_LOOKUP: UnitMetadataLookup = () => null;
 const DEFAULT_TONNAGE = 50;
 const DEFAULT_BATTLE_VALUE = 1_000;
@@ -142,26 +153,30 @@ export function estimatePartRepairCost(
 }
 /**
  * The campaign's part price setting for a salvaged part. A save from before the
- * part price settings values salvage at the list price, as it did.
+ * price settings that nobody changed values salvage at the list price.
  */
 function salvagePartMultiplier(
   options: Partial<ICampaignOptions>,
   name: string,
   design: IDesignTechnology,
 ): number {
-  return options.innerSpherePartPriceMultiplier === undefined
-    ? 1
-    : partPriceMultiplier(options, partIdFor(name), design);
+  const partId = partIdFor(name);
+  const group = partPriceGroup(partId);
+  return statedMultiplier(options, group, partPriceTech(partId, design))
+    ? partPriceMultiplier(options, partId, design)
+    : 1;
 }
 
-/** The same for a unit whose design the lookup knows. */
+/** The same for a unit whose design or new price is known. */
 function salvageUnitMultiplier(
   options: Partial<ICampaignOptions>,
-  meta: IUnitValueMetadata | null,
+  design: (IDesignTechnology & IGroupedDesign) | null,
 ): number {
-  return !meta || options.innerSphereUnitPriceMultiplier === undefined
-    ? 1
-    : unitPriceMultiplier(options, meta);
+  if (!design) return 1;
+  const group = unitPriceGroup(design);
+  return statedMultiplier(options, group, unitPriceTech(design))
+    ? unitPriceMultiplier(options, design)
+    : 1;
 }
 
 function buildPartCandidates(
@@ -227,6 +242,7 @@ export function aggregateSalvageCandidates(
     /** The campaign's options, for its price settings. */
     readonly priceOptions?: Partial<ICampaignOptions>;
     readonly lookup?: UnitMetadataLookup;
+    readonly newPrices?: SalvageNewPrices;
     readonly hostileTerritory?: boolean;
     readonly initialStructure?: ReadonlyMap<
       string,
@@ -250,8 +266,15 @@ export function aggregateSalvageCandidates(
     const designation = meta?.designation ?? DEFAULT_DESIGNATION;
     const recoveryPercentage = computeRecoveryPercentage(damageLevel);
     const priceOptions = options?.priceOptions ?? {};
+    // From the new price of the design. MekHQ sums the used values of the
+    // parts of the wreck (e7adc2c6f SalvageSettlement.java:161-162). An
+    // unknown design keeps the estimate.
+    const price = delta.unitRef
+      ? options?.newPrices?.[delta.unitRef]
+      : undefined;
     const originalValue = Math.round(
-      estimateUnitValue(meta) * salvageUnitMultiplier(priceOptions, meta),
+      (price?.cBills ?? estimateUnitValue(meta)) *
+        salvageUnitMultiplier(priceOptions, price ?? meta),
     );
     const recoveredValue = Math.round(originalValue * recoveryPercentage);
     const repairCost = estimateRepairCost(meta, damageLevel);
@@ -284,7 +307,7 @@ export function aggregateSalvageCandidates(
           outcome.matchId,
           damageLevel,
           priceOptions,
-          meta ?? {},
+          price ?? meta ?? {},
         ),
       );
     }
@@ -307,6 +330,7 @@ export function computeSalvage(
   options?: {
     readonly priceOptions?: Partial<ICampaignOptions>;
     readonly lookup?: UnitMetadataLookup;
+    readonly newPrices?: SalvageNewPrices;
     readonly hostileTerritory?: boolean;
     readonly initialStructure?: ReadonlyMap<
       string,
@@ -319,6 +343,7 @@ export function computeSalvage(
   const pool = aggregateSalvageCandidates(outcome, {
     priceOptions: options?.priceOptions,
     lookup: options?.lookup,
+    newPrices: options?.newPrices,
     hostileTerritory,
     initialStructure: options?.initialStructure,
   });

@@ -32,6 +32,8 @@ import { getAllUnits } from '@/types/campaign/Force';
 import { getTotalPayout, isContract } from '@/types/campaign/Mission';
 import { Money } from '@/types/campaign/Money';
 
+import { unitQuietDay } from './maintenanceCost';
+
 // =============================================================================
 // Constants
 // =============================================================================
@@ -39,7 +41,7 @@ import { Money } from '@/types/campaign/Money';
 /** Default daily salary per person in C-bills */
 export const DEFAULT_DAILY_SALARY = 50;
 
-/** Default daily maintenance cost per unit in C-bills */
+/** Daily maintenance per unit in C-bills where every unit costs the same */
 export const DEFAULT_DAILY_MAINTENANCE = 100;
 
 // =============================================================================
@@ -56,8 +58,8 @@ export interface IMaintenanceDay {
   readonly pace: number;
   /** Whether maintenance is charged today. */
   readonly charged: boolean;
-  /** What one unit is charged today, in C-bills; 0 when it is not charged. */
-  readonly unitCost: number;
+  /** What these units are charged today, in C-bills; 0 when not charged. */
+  readonly costOf: (unitIds: readonly string[]) => number;
 }
 
 /**
@@ -66,12 +68,12 @@ export interface IMaintenanceDay {
  * Retainer are quiet; quiet and idle days move the cycle a quarter), 374-383
  * (which switches apply) and 421-432 (the multipliers, both on the whole cost).
  *
- * Our charge is a flat daily one where MekHQ charges per finished cycle. Our
- * daily rate is the quiet one, so a combat day, which moves the cycle four times
+ * We charge daily where MekHQ charges per finished cycle. `unitQuietDay` gives
+ * each unit's rate, which is the quiet one, so a combat day, which moves the cycle four times
  * as far, costs four times the combat number: at MekHQ's 0.25 the same as a
  * quiet day. A campaign saved without the number pays the same every day, as
- * before. MekHQ spares large craft the transit number; our flat charge does not
- * know a unit's type.
+ * before. MekHQ spares large craft the transit number; the flat charge does not
+ * know a unit's type and applies it to all.
  */
 export function maintenanceToday(
   campaign: ICampaign,
@@ -98,17 +100,28 @@ export function maintenanceToday(
   const pace = combat ? 1 : QUIET_PACE;
   const charged = runs && options.payForMaintenance;
   const combatNumber = options.combatMaintenanceCostMultiplier;
-  const situation =
-    (combat && combatNumber !== undefined ? combatNumber / QUIET_PACE : 1) *
-    (inTransit ? (options.transitMaintenanceCostMultiplier ?? 1) : 1);
-  const unitCost = charged
-    ? new Money(
-        DEFAULT_DAILY_MAINTENANCE *
-          options.maintenanceCostMultiplier *
-          situation,
-      ).amount
-    : 0;
-  return { runs, pace, charged, unitCost };
+  const fighting =
+    combat && combatNumber !== undefined ? combatNumber / QUIET_PACE : 1;
+  const travelling = inTransit
+    ? (options.transitMaintenanceCostMultiplier ?? 1)
+    : 1;
+  // A flat charge is rounded per unit, as it always was; shares of a week are
+  // rounded once, on the sum, so small amounts do not drift.
+  const flat = (options.maintenanceCostMethod ?? 'flat') === 'flat';
+  const costOf = (unitIds: readonly string[]): number => {
+    if (!charged) return 0;
+    const sum = unitIds.reduce((total, unitId) => {
+      const unit = unitQuietDay(campaign, unitId, DEFAULT_DAILY_MAINTENANCE);
+      const cost =
+        unit.cBills *
+        options.maintenanceCostMultiplier *
+        fighting *
+        (unit.largeCraft ? 1 : travelling);
+      return total + (flat ? new Money(cost).amount : cost);
+    }, 0);
+    return new Money(sum).amount;
+  };
+  return { runs, pace, charged, costOf };
 }
 
 // =============================================================================
@@ -215,7 +228,7 @@ export interface DailyCosts {
  * Computes:
  * - Salary: DEFAULT_DAILY_SALARY * salaryMultiplier per eligible person
  *   (excludes KIA; Active/Wounded/Critical/MIA all incur daily salary)
- * - Maintenance: what maintenanceToday charges per unit
+ * - Maintenance: what maintenanceToday charges for the force's units
  *
  * Respects campaign options:
  * - payForSalaries: if false, salary is zero
@@ -256,18 +269,15 @@ export function calculateDailyCosts(
   }
 
   // Count units for maintenance
-  let unitCount = 0;
   const rootForce = campaign.forces.get(campaign.rootForceId);
-  if (rootForce) {
-    const allUnitIds = getAllUnits(rootForce, campaign.forces);
-    unitCount = allUnitIds.length;
-  }
+  const unitIds = rootForce ? getAllUnits(rootForce, campaign.forces) : [];
+  const unitCount = unitIds.length;
 
   // Calculate maintenance costs
   let maintenance = Money.ZERO;
   const today = maintenanceToday(campaign);
   if (today.charged && unitCount > 0) {
-    maintenance = new Money(today.unitCost).multiply(unitCount);
+    maintenance = new Money(today.costOf(unitIds));
   }
 
   const total = salaries.add(maintenance);
