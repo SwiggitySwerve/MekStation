@@ -9,7 +9,8 @@
  * persistence store auto-saves.
  *
  * Mirrors `campaignCommandActions` — campaign mutation through the live
- * store, dirty-mark for the debounced auto-save, graceful failure.
+ * store, dirty-mark for the debounced auto-save, graceful failure. The parts
+ * an order buys go onto the campaign's shopping list (`refitDelivery.ts`).
  *
  * @module stores/campaign/campaignRefitActions
  */
@@ -18,11 +19,16 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IRefitOrder, ISavedRefitDesign } from '@/types/campaign/Refit';
 import type { MechBuildConfig } from '@/utils/construction/constructionRules/types';
 
+import { normalizeShoppingList } from '@/lib/campaign/acquisition/shoppingList';
 import { wreckClaimRefusal } from '@/lib/campaign/contracts/battleLossCompensation';
 import { resolveUnitConstruction } from '@/lib/campaign/maxState/unitMaxStateResolver';
 import { refitDifficulty, refitTarget } from '@/lib/campaign/refit/refitCheck';
 import { refitCostsQuality } from '@/lib/campaign/refit/refitClass';
 import { refitDesignParts } from '@/lib/campaign/refit/refitDamagedParts';
+import {
+  refitRequests,
+  withoutRefitRequests,
+} from '@/lib/campaign/refit/refitDelivery';
 import { refitPartsCost } from '@/lib/campaign/refit/refitParts';
 import {
   advanceRefitOrder,
@@ -114,6 +120,7 @@ function supplyRefit(campaign: ICampaign, work: IRefitWork) {
   );
   const limits = refitPartLimits(campaign, toBuy, systems);
   return {
+    toBuy,
     fromStores,
     estimatedCost,
     price,
@@ -132,6 +139,8 @@ export function quoteRefit(
 ): {
   readonly price: number;
   readonly fromStores: IRefitSupply['fromStores'];
+  /** What it orders; work waits until all of it has arrived. */
+  readonly toBuy: IRefitSupply['toBuy'];
   /** What it may not buy, one sentence a part; part of `refusal`. */
   readonly limits: readonly string[];
   readonly refusal?: string;
@@ -233,7 +242,9 @@ export async function commitRefitOrder(
   const advance = advanceRefitOrder(proposed);
   let finalOrder = advance.order;
   let live: ICampaign = campaign;
-  let changes: Partial<Pick<ICampaign, 'finances' | 'partsInventory'>> = {};
+  let changes: Partial<
+    Pick<ICampaign, 'finances' | 'partsInventory' | 'shoppingList'>
+  > = {};
   if (advance.advanced) {
     const refused = supplyRefit(campaign, params.work).refusal;
     if (refused) return { applied: false, reason: refused };
@@ -260,7 +271,7 @@ export async function commitRefitOrder(
     if (latest?.id !== campaign.id || hasOpenRefit(latest, params.unitId)) {
       return { applied: false, reason: 'Refit order was not saved.' };
     }
-    const { price, estimatedCost, fromStores, refusal } = supplyRefit(
+    const { price, estimatedCost, fromStores, toBuy, refusal } = supplyRefit(
       latest,
       params.work,
     );
@@ -283,8 +294,17 @@ export async function commitRefitOrder(
         ...(parts && { parts }),
       },
     };
+    const ordered = refitRequests(finalOrder.id, toBuy);
+    const list = normalizeShoppingList(
+      latest.shoppingList,
+      latest.currentDate,
+      latest.partsInventory,
+    );
     changes = {
       ...(lots.length > 0 ? { partsInventory: inventory } : {}),
+      ...(ordered.length > 0
+        ? { shoppingList: { items: [...(list?.items ?? []), ...ordered] } }
+        : {}),
       finances: payForOrder(latest, {
         orderId: finalOrder.id,
         price,
@@ -355,6 +375,12 @@ export async function cancelCampaignRefitOrder(
             campaign.partsInventory,
             order.storedParts,
           ),
+        }
+      : {}),
+    // The refunded price paid for its ordered parts, so their orders go too.
+    ...(campaign.shoppingList && !hasRefitWorkStarted(order)
+      ? {
+          shoppingList: withoutRefitRequests(campaign.shoppingList, orderId),
         }
       : {}),
     // Parts are fitted as work goes on, so only an unstarted refit is refunded.

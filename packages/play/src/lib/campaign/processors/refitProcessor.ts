@@ -3,7 +3,8 @@
  *
  * Advances each `in-progress` refit order on the campaign by the day's
  * available tech-hours, mirroring how repair tickets are worked
- * (`add-campaign-refit-and-prestige` design D5). When a refit's
+ * (`add-campaign-refit-and-prestige` design D5). An order gets no hours while
+ * parts it ordered have not arrived (`refitDelivery.ts`). When a refit's
  * `hoursCompleted` reaches its `estimatedHours` the order completes: the
  * unit's repair limits and any damage still to repair move to the order's
  * saved design (`refitDesign.ts`), repairs of parts it no longer has are
@@ -45,6 +46,7 @@ import {
 } from '../dayPipeline';
 import { refitTarget, rollRefitCheck } from '../refit/refitCheck';
 import { refitClassLabel } from '../refit/refitClass';
+import { refitWait } from '../refit/refitDelivery';
 import { refittedCombatState, refitDesignName } from '../refit/refitDesign';
 import {
   DEFAULT_DAILY_REFIT_HOURS,
@@ -110,6 +112,9 @@ export const createRefitProcessor = (
         });
         return cancelRefitOrder(order);
       }
+
+      // No hour is worked until the ordered parts are in (`refitDelivery.ts`).
+      if (refitWait(campaign, order.id)) return order;
 
       let result = applyRefitHours(order, DEFAULT_DAILY_REFIT_HOURS);
       if (

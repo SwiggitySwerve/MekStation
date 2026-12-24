@@ -14,7 +14,6 @@ import type {
 } from '@/types/campaign/UnitCombatState';
 
 import { SUIT_ARMOR } from '@/lib/unit-cost/smallUnitParts';
-import { AvailabilityRating } from '@/types/campaign/acquisition/acquisitionTypes';
 import { getAllUnits } from '@/types/campaign/Campaign';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { campaignOptionSections } from '@/types/campaign/options/workingOptions';
@@ -46,6 +45,7 @@ import { partOrderRefusal } from './orderableParts';
 import {
   addRequest,
   createAcquisitionRequest,
+  DEFAULT_PART_AVAILABILITY,
   normalizeShoppingList,
 } from './shoppingList';
 
@@ -323,8 +323,7 @@ export const restockProcessor: IDayProcessor = {
           partName: need.partName,
           quantity: need.quantity,
           isConsumable: need.isConsumable,
-          // The rating the order form starts with; parts have no other owner.
-          availability: AvailabilityRating.D,
+          availability: DEFAULT_PART_AVAILABILITY,
           ...(price > 0 ? { price } : {}),
         }),
         id,

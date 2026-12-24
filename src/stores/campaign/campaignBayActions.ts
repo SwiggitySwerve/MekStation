@@ -195,6 +195,9 @@ function salvageInventoryItem(entry: ISalvageBayEntry): IPartsInventoryItem {
     source: 'salvage',
     acquiredAt: new Date().toISOString(),
     unitId: candidate.unitId,
+    ...(candidate.unitTonnage !== undefined && {
+      unitTonnage: candidate.unitTonnage,
+    }),
     location: candidate.location,
   };
 }

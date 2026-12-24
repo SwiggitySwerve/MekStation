@@ -109,6 +109,9 @@ export interface IAcquisitionRequest {
   /** C-bills paid when it was ordered. Absent on orders that were free. */
   readonly price?: number;
 
+  /** The refit that ordered it and takes it when it arrives. */
+  readonly refitOrderId?: string;
+
   /** Current status in acquisition lifecycle */
   readonly status: AcquisitionStatus;
 

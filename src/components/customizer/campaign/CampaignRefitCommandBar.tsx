@@ -266,6 +266,14 @@ export function CampaignRefitCommandBar({
                 : `This refit costs ${formatCBills(quote.price)}, paid when you order it.`)}
           </p>
         ) : null}
+        {quote && !quote.refusal && quote.toBuy.length > 0 ? (
+          <p
+            className="text-text-theme-primary mt-0.5 text-xs"
+            data-testid="campaign-refit-delivery"
+          >
+            Work starts when the parts you buy have arrived.
+          </p>
+        ) : null}
         {quote?.target !== undefined ? (
           <p
             className="text-text-theme-primary mt-0.5 text-xs"
