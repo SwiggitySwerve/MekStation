@@ -158,6 +158,60 @@ describe('campaign wizard creation recovery', () => {
     expect(submission.router.push).toHaveBeenCalledTimes(1);
   });
 
+  it('saves the current choices after a save failure, as the same campaign', async () => {
+    const createPilot = jest
+      .spyOn(usePilotStore.getState(), 'createPilot')
+      .mockResolvedValueOnce('vault-a')
+      .mockResolvedValueOnce('vault-b')
+      .mockResolvedValueOnce('vault-c');
+    const submission = input();
+    failSave = true;
+    await submitCampaignCreation(submission);
+    const first = puts[0].envelope;
+
+    failSave = false;
+    await submitCampaignCreation({
+      ...submission,
+      name: 'Renamed Co.',
+      campaignType: CampaignType.CLAN,
+      description: 'Now a Clan',
+      startDate: '3050-01-01',
+      pilotAssignments: { 'unit-b': 'pilot-c' },
+      selectedPilots: [
+        submission.selectedPilots[1],
+        { id: 'pilot-c', name: 'Three' },
+      ],
+      selectedUnits: [submission.selectedUnits[1]],
+    });
+
+    // Nobody is entered in the vault twice.
+    expect(createPilot).toHaveBeenCalledTimes(3);
+    const { envelope, baseVersion } = puts[puts.length - 1];
+    expect(envelope.campaignId).toBe(first.campaignId);
+    expect(baseVersion).toBe(puts[0].baseVersion);
+    const { body } = envelope;
+    expect(body).toMatchObject({
+      name: 'Renamed Co.',
+      campaignType: CampaignType.CLAN,
+      description: 'Now a Clan',
+    });
+    expect(JSON.stringify(body.currentDate)).toContain('3050-01-01');
+    expect(body.rosterProjection?.pilots.map((one) => one.pilotId)).toEqual([
+      'vault-b',
+      'vault-c',
+    ]);
+    expect(
+      body.rosterProjection?.units.map((one) => [one.unitId, one.pilotId]),
+    ).toEqual([['unit-b', 'vault-c']]);
+    const forces = useCampaignStore()
+      .getState()
+      .getForcesStore()!
+      .getState()
+      .getAllForces();
+    expect(forces.map((force) => force.unitIds)).toEqual([['unit-b']]);
+    expect(submission.router.push).toHaveBeenCalledTimes(1);
+  });
+
   it('repopulates after maxima preparation fails partway through assembly', async () => {
     const createPilot = jest
       .spyOn(usePilotStore.getState(), 'createPilot')

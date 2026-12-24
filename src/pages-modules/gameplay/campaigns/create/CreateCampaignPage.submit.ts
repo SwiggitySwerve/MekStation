@@ -41,11 +41,18 @@ import { customEnrollmentRefusal } from './customEnrollmentVersion';
 type ToastVariant = 'success' | 'error';
 
 let creationSubmitInFlight = false;
-let pendingCreatedCampaignId: string | null = null;
+/** The campaign made by an earlier try whose save failed. */
+let pending: {
+  readonly campaignId: string;
+  /** What it was made from; empty while it is being made again. */
+  readonly choices: string;
+  /** Its people in the vault, by their id on this page. */
+  readonly pilots: ReadonlyMap<string, RegisteredSelectedPilot>;
+} | null = null;
 
 export function resetCampaignCreationSubmitState(): void {
   creationSubmitInFlight = false;
-  pendingCreatedCampaignId = null;
+  pending = null;
 }
 
 interface AddSelectedUnitInput {
@@ -93,10 +100,21 @@ function normalizePilotNamesForSubmit(
 
 async function registerWizardPilots(
   selectedPilots: readonly SelectedPilot[],
+  /** People an earlier try entered; they are only renamed. */
+  entered: ReadonlyMap<string, RegisteredSelectedPilot> = new Map(),
 ): Promise<RegisteredSelectedPilot[]> {
   const registeredPilots: RegisteredSelectedPilot[] = [];
 
   for (const pilot of selectedPilots) {
+    const known = entered.get(pilot.id);
+    if (known) {
+      if (known.name !== pilot.name)
+        await usePilotStore
+          .getState()
+          .updatePilot(known.vaultPilotId, { name: pilot.name });
+      registeredPilots.push({ ...pilot, vaultPilotId: known.vaultPilotId });
+      continue;
+    }
     const vaultPilotId = await usePilotStore
       .getState()
       .createPilot(wizardPilotOptions(pilot.name));
@@ -237,12 +255,23 @@ export async function submitCampaignCreation({
     }
 
     const existingCampaign = store.getState().campaign;
-    const reusePending =
-      pendingCreatedCampaignId !== null &&
-      existingCampaign?.id === pendingCreatedCampaignId;
-    let campaignId = pendingCreatedCampaignId;
+    const choices = JSON.stringify([
+      campaignType,
+      description,
+      name,
+      pilotAssignments,
+      selectedPilots,
+      selectedPreset,
+      selectedUnits,
+      startDate,
+    ]);
+    const retried =
+      pending?.campaignId === existingCampaign?.id ? pending : null;
+    let campaignId = retried?.campaignId ?? null;
 
-    if (!reusePending) {
+    if (retried?.choices !== choices) {
+      // Made again below, with the choices of now.
+      if (retried) pending = { ...retried, choices: '' };
       const namedPilots = normalizePilotNamesForSubmit(selectedPilots);
       const presetOptions = applyPreset(selectedPreset, campaignType);
       campaignId = store
@@ -250,6 +279,7 @@ export async function submitCampaignCreation({
         .createCampaign(name.trim(), campaignType, presetOptions, {
           campaignType,
           startDate: campaignDateFrom(startDate),
+          replacesId: retried?.campaignId,
         });
 
       if (!campaignId) {
@@ -259,7 +289,10 @@ export async function submitCampaignCreation({
 
       updateCampaignDescription(store, description);
       useCampaignRosterStore.getState().initRoster(campaignId);
-      const registeredPilots = await registerWizardPilots(namedPilots);
+      const registeredPilots = await registerWizardPilots(
+        namedPilots,
+        retried?.pilots,
+      );
       const resolvedLocalPilotAssignments = resolvePilotAssignmentsForSubmit({
         pilotAssignments,
         selectedPilots: namedPilots,
@@ -291,7 +324,11 @@ export async function submitCampaignCreation({
           pilotAssignments: resolvedPilotAssignments,
         });
       }
-      pendingCreatedCampaignId = campaignId;
+      pending = {
+        campaignId,
+        choices,
+        pilots: new Map(registeredPilots.map((pilot) => [pilot.id, pilot])),
+      };
     }
 
     if (!campaignId) return;
@@ -320,7 +357,7 @@ export async function submitCampaignCreation({
       message: `Campaign "${name.trim()}" created successfully!`,
       variant: 'success',
     });
-    pendingCreatedCampaignId = null;
+    pending = null;
     await router.push(`/gameplay/campaigns/${campaignId}`);
   } catch (error) {
     const message =
