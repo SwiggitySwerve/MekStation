@@ -3103,6 +3103,7 @@
   "scripts/miniatures/__tests__/galleryTorsoSupport.test.ts",
   "scripts/miniatures/__tests__/galleryTowerRack.test.ts",
   "scripts/miniatures/__tests__/galleryTreadSeats.test.ts",
+  "scripts/miniatures/__tests__/galleryTrebuchetGuns.test.ts",
   "scripts/miniatures/__tests__/galleryTrimmedPod.test.ts",
   "scripts/miniatures/__tests__/galleryTripleOptics.test.ts",
   "scripts/miniatures/__tests__/galleryTripodRacks.test.ts",

@@ -1976,6 +1976,11 @@
     ],
     "trebaruna-tr-xl": ["collision: Plasma Rifle + Plasma Rifle (Left Torso)"]
   },
+  "trebuchet-tbt-5n": {
+    "trebuchet-tbt-7mm-merida": ["withheld: Vibroblade (Small) (Left Arm)"],
+    "trebuchet-tbt-k7r": ["withheld: Chain Whip (Right Arm)"],
+    "trebuchet-tbt-xk7": ["withheld: Chain Whip (Right Arm)"]
+  },
   "tsunami-ts-p1d": {
     "tsunami-ts-p1": [
       "missing: Machine Gun (Left Torso)",

@@ -10492,5 +10492,40 @@
       }
     ],
     "default": "hornet-hnt-171"
+  },
+  {
+    "referenceId": "trebuchet-tbt-5n",
+    "source": {
+      "listing": "https://www.thingiverse.com/thing:5093903",
+      "title": "Battletech Trebuchet",
+      "author": "Cato_Zilks",
+      "license": "https://creativecommons.org/licenses/by-nc/4.0/",
+      "note": "Adapted from the artist's standing legs and TBT-5N torso. Closed seams, replaced the sculpted chest rack and front armour, built a canopy frame, turntable, shoulders, arms, fist, knee guards, greaves and foot plates, and made five removable weapons."
+    },
+    "treatment": {
+      "waist": 57,
+      "forward": "+y",
+      "cockpit": [0, 8.6, 92.75, 5.5, -1.8],
+      "arms": [21, 39],
+      "panels": [
+        ["frame", 21, 34, -7, 8, 67.5, 75],
+        ["armor", 22, 38, 7, 24, 52, 74],
+        ["frame", 6, 20, 13.4, 18, 65.5, 71],
+        ["armor", 6, 21, 10, 17, 71, 84]
+      ]
+    },
+    "models": [
+      {
+        "id": "trebuchet-tbt-5n",
+        "name": "TBT-5N",
+        "original": "Trebuchet-TBT-5N.stl",
+        "sha256": "0253aa681c1d011f264f4998b2ba99ea32f5bbad2550ddec8e958df2908ac862",
+        "designId": "trebuchet-tbt-5n",
+        "alignment": {
+          "pivot": [0, -9.299]
+        }
+      }
+    ],
+    "default": "trebuchet-tbt-5n"
   }
 ]

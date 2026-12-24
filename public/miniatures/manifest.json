@@ -1227,6 +1227,13 @@
       "listing": "https://www.thingiverse.com/thing:3967995",
       "license": "https://creativecommons.org/licenses/by/4.0/",
       "note": "Daniel Graham (Dridge) describes this Hornet as a scratch build in Microsoft 3D Builder. Converted from the complete 10 mm print."
+    },
+    "trebuchet-tbt-5n": {
+      "listing": "https://www.thingiverse.com/thing:5093903",
+      "title": "Battletech Trebuchet",
+      "author": "Cato_Zilks",
+      "license": "https://creativecommons.org/licenses/by-nc/4.0/",
+      "note": "Adapted from the artist's standing legs and TBT-5N torso. Closed seams, replaced the sculpted chest rack and front armour, built a canopy frame, turntable, shoulders, arms, fist, knee guards, greaves and foot plates, and made five removable weapons."
     }
   },
   "bodies": [
@@ -15457,6 +15464,51 @@
           "thumbnail": {
             "sha256": "88ea2e53c3fef4728cb27485ff2d73d8af188f2266c4a084721ebe8c073f6ef0",
             "bytes": 21104
+          }
+        }
+      ]
+    },
+    {
+      "referenceId": "trebuchet-tbt-5n",
+      "chassis": "Trebuchet",
+      "tonnage": 50,
+      "variantIds": [
+        "trebuchet-tbt-3c",
+        "trebuchet-tbt-5j",
+        "trebuchet-tbt-5n",
+        "trebuchet-tbt-5s",
+        "trebuchet-tbt-7k",
+        "trebuchet-tbt-7m",
+        "trebuchet-tbt-7mm-merida",
+        "trebuchet-tbt-8b",
+        "trebuchet-tbt-9k",
+        "trebuchet-tbt-9n",
+        "trebuchet-tbt-9r",
+        "trebuchet-tbt-k7r",
+        "trebuchet-tbt-xk7"
+      ],
+      "defaultModel": "trebuchet-tbt-5n",
+      "models": [
+        {
+          "id": "trebuchet-tbt-5n",
+          "name": "TBT-5N",
+          "source": "trebuchet-tbt-5n",
+          "original": "Trebuchet-TBT-5N.stl",
+          "sourceHash": "0253aa681c1d011f264f4998b2ba99ea32f5bbad2550ddec8e958df2908ac862",
+          "designId": "trebuchet-tbt-5n",
+          "board": {
+            "sha256": "10f76992ad866bc39c3b85c94aec1543066e0f7d8ca9ea2a51db151ed90b9f09",
+            "bytes": 711416,
+            "triangles": 15826
+          },
+          "studio": {
+            "sha256": "7fbdd87ea2df29facdb3c41465d407b22dbdf4919f65dc9aba89b1616eb150ac",
+            "bytes": 1592624,
+            "triangles": 43816
+          },
+          "thumbnail": {
+            "sha256": "e0863abcd7d1387188a7cb40a96e445ed1a39aca930a887fd09ba230057c0086",
+            "bytes": 16046
           }
         }
       ]
