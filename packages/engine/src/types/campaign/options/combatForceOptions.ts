@@ -7,6 +7,7 @@ import {
   LIGHTER_LEG_DAMAGE,
   NARC_HELPS_TO_HIT,
   SIMPLER_SEATBELT,
+  SPRINTING,
 } from '@/constants/scenario/battleSetupRules';
 
 import type { ICampaignOptionMeta } from './campaignOptionMeta';
@@ -149,6 +150,14 @@ export const COMBAT_FORCE_OPTIONS: Record<string, ICampaignOptionMeta> = {
     description: BACKWARDS_BETWEEN_LEVELS.description,
     type: 'boolean',
     defaultValue: defaults.walkBackwardsLevels ?? false,
+  },
+  tacopsSprint: {
+    key: 'tacopsSprint',
+    group: OptionGroupId.Combat,
+    label: SPRINTING.label,
+    description: SPRINTING.description,
+    type: 'boolean',
+    defaultValue: defaults.tacopsSprint ?? false,
   },
   useAtBScenarios: {
     key: 'useAtBScenarios',

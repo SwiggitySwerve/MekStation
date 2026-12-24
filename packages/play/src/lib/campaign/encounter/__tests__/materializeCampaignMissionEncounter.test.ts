@@ -246,6 +246,7 @@ describe('materializeCampaignMissionEncounter', () => {
         coreSeatbelt: true,
         coreWater: true,
         walkBackwardsLevels: true,
+        tacopsSprint: true,
       },
       [],
       [
@@ -254,6 +255,7 @@ describe('materializeCampaignMissionEncounter', () => {
         'core_seatbelt',
         'core_water',
         'tacops_walk_backwards',
+        'tacops_sprint',
       ],
     ],
     [

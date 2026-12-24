@@ -3,6 +3,7 @@ import type {
   IHexGrid,
   IMovementCapability,
   IPSRTriggeredPayload,
+  MovementType,
   StandUpMode,
 } from '@/types/gameplay';
 
@@ -17,6 +18,7 @@ import {
 } from './gameEvents';
 import { appendEvent } from './gameSessionCore';
 import { roll2d6 as rollDice } from './hitLocation';
+import { standingMover } from './movement/sprint';
 import { hasPilotingAptitude, rollSkillCheck } from './naturalAptitude';
 import { checkPhaseDamagePSR, createStandingUpPSR } from './pilotingSkillRolls';
 import { projectRosterStandUpPsr } from './standUpRules';
@@ -97,6 +99,7 @@ export { resolvePendingPSRs } from './gameSessionPSRResolution';
  * Caller decides when (movement phase). `recordFailedMove` appends the move
  * that a failed attempt used up. It runs before the fall, because a fall can
  * destroy the unit or knock its pilot out, and neither can then move.
+ * `movementType` is the move this stand-up starts, when already declared.
  */
 export function attemptStandUp(
   session: IGameSession,
@@ -106,6 +109,7 @@ export function attemptStandUp(
   movementCapability?: IMovementCapability,
   grid?: IHexGrid,
   recordFailedMove?: (session: IGameSession) => IGameSession,
+  movementType?: MovementType,
 ): IGameSession {
   const { turn } = session.currentState;
   const phase = session.currentState.phase;
@@ -120,7 +124,7 @@ export function attemptStandUp(
 
   const psr = createStandingUpPSR(unitId);
   const standUpPsr = projectRosterStandUpPsr(
-    unitState,
+    standingMover(unitState, movementType),
     unit,
     movementCapability,
     standUpMode,

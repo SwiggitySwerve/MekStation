@@ -2,12 +2,14 @@ import {
   isJumpRefused,
   offeredMovementModes,
   offeredMovementType,
+  offeredMoves,
 } from '@/lib/multiplayer/hostedMovementModes';
 /**
  * The single owner of the hosted move order's offered modes and the
  * planner's Jump-to-Walk fallback.
  */
 import { MovementType, type IMovementCapability } from '@/types/gameplay';
+import { TACOPS_SPRINT } from '@/utils/gameplay/movement/sprint';
 
 const NO_JETS: IMovementCapability = { walkMP: 3, runMP: 5, jumpMP: 0 };
 const JETS: IMovementCapability = { walkMP: 4, runMP: 6, jumpMP: 4 };
@@ -55,5 +57,18 @@ describe('offeredMovementType', () => {
     expect(offeredMovementType(MovementType.Run, NO_JETS)).toBe(
       MovementType.Run,
     );
+  });
+});
+
+describe('a hosted sprint', () => {
+  it('is offered only under the optional rule', () => {
+    const mek: IMovementCapability = { ...JETS, movementHeatProfile: 'mek' };
+    const sprints = (rules: readonly string[]) =>
+      offeredMoves(mek, rules).some(
+        (move) => move.movementType === MovementType.Sprint,
+      );
+
+    expect(sprints([])).toBe(false);
+    expect(sprints([TACOPS_SPRINT])).toBe(true);
   });
 });

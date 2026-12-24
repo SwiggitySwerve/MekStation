@@ -16,6 +16,7 @@ import {
   CORE_WATER,
 } from '../coreRules';
 import { WALK_BACKWARDS_LEVELS } from '../movement/backwardMove';
+import { TACOPS_SPRINT } from '../movement/sprint';
 import { NARC_TO_HIT } from '../narcToHitId';
 import { QUIRKS_OFF } from './battleQuirks';
 import { findQuirk, hasQuirk } from './catalog';
@@ -34,6 +35,7 @@ const RULE_OF_OPTION = {
   coreSeatbelt: CORE_SEATBELT,
   coreWater: CORE_WATER,
   walkBackwardsLevels: WALK_BACKWARDS_LEVELS,
+  tacopsSprint: TACOPS_SPRINT,
 } as const satisfies Partial<Record<keyof ICampaignOptions, string>>;
 
 type RuleOption = keyof typeof RULE_OF_OPTION;

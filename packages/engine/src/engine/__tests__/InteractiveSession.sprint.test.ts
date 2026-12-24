@@ -3,8 +3,10 @@ import { describe, expect, it } from '@jest/globals';
 import { selectBudgetOptions } from '@/lib/battle-session/planning/movementIntent';
 import {
   Facing,
+  GameEventType,
   GameSide,
   MovementType,
+  PSRTrigger,
   type IGameSession,
   type IGameUnit,
   type IMovementCapability,
@@ -20,8 +22,10 @@ import {
   planSprintBoosterPSRs,
   TACOPS_SPRINT,
 } from '@/utils/gameplay/movement/sprint';
+import { movementBoosterChecks } from '@/utils/gameplay/movementBoosterCheck';
 import { calculatePSRModifiers } from '@/utils/gameplay/pilotingSkillRolls';
 import { buildPsrUnitModifierInputs } from '@/utils/gameplay/pilotingSkillRolls/unitModifierInputs';
+import { appendUnitFall } from '@/utils/gameplay/unitFall';
 
 import { applyInteractiveSessionMovement } from '../InteractiveSession.actions';
 
@@ -153,5 +157,39 @@ describe('TacOps sprinting', () => {
         pilotingSkill: 5,
       }),
     ).toContainEqual({ name: 'Sprinting', value: 2, source: 'movement' });
+  });
+
+  it('checks MASC for a sprint no farther than twice the walk', () => {
+    const unit = {
+      ...movementSession([TACOPS_SPRINT]).currentState.units[moverId],
+      hasMASC: true,
+      activeMASC: true,
+    };
+    const checks = (mpUsed: number) =>
+      movementBoosterChecks({
+        unit,
+        capability: { ...WALKER, runMP: 8, unboostedRunMP: 6, sprintMP: 10 },
+        movementType: MovementType.Sprint,
+        mpUsed,
+        heatPenalty: 0,
+      }).map((check) => check.enhancement);
+
+    expect(checks(8)).toEqual(['MASC']);
+    expect(checks(6)).toEqual([]);
+  });
+
+  it('adds +2 to the stand-up roll of a sprint', () => {
+    const prone = appendUnitFall(movementSession([TACOPS_SPRINT]), {
+      unitId: moverId,
+      pilotingTarget: 5,
+      d6Roller: () => 6,
+      reason: 'test fall',
+      reasonCode: PSRTrigger.StandingUp,
+    });
+    const rolled = sprint(prone, 3).events.find(
+      (event) => event.type === GameEventType.PSRResolved,
+    );
+
+    expect(rolled?.payload).toMatchObject({ targetNumber: 7, modifiers: 2 });
   });
 });

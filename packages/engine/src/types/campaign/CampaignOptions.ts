@@ -86,6 +86,8 @@ export interface ICampaignOptions {
   readonly coreSeatbelt?: boolean;
   readonly coreWater?: boolean;
   readonly walkBackwardsLevels?: boolean;
+  /** Set to let 'Mechs sprint (TacOps, see `movement/sprint.ts`). */
+  readonly tacopsSprint?: boolean;
   /** Set to give missiles at a target with a Narc pod -1 to hit. */
   readonly narcImprovesToHit?: boolean;
   /** Set to land ATM hits in groups of 6 points instead of 5. */

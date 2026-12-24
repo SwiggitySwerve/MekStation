@@ -198,6 +198,21 @@ export function networkedJumpRange(
   );
 }
 
+/**
+ * Legal sprint destinations from the same projection, merged with the walk
+ * and run options of each hex.
+ */
+export function networkedSprintRange(
+  session: IGameSession,
+  context: INetworkedMoverContext,
+): readonly IMovementRangeHex[] {
+  return mergeJumpMovementRangeHexes(
+    legalRange(session, context, MovementType.Sprint),
+    legalRange(session, context, MovementType.Run),
+    legalRange(session, context, MovementType.Walk),
+  );
+}
+
 /** Walk and run perimeters plus evasion thresholds for the shared band layer. */
 export function networkedMovementBands(
   range: readonly IMovementRangeHex[],

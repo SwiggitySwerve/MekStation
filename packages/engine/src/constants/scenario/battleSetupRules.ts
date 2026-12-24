@@ -96,8 +96,15 @@ export const CORE_RULES = [
   BACKWARDS_BETWEEN_LEVELS,
 ] as const;
 
+export const SPRINTING = {
+  id: TACOPS_SPRINT,
+  label: 'Sprinting',
+  description:
+    "A 'Mech may sprint, moving up to twice its walking MP for 3 heat. That turn it cannot attack or spot, and its piloting rolls take +2.",
+} as const;
+
 /** What a hosted match offers besides the Core rules. */
-export const HOSTED_BATTLE_RULES = [PLAY_WITHOUT_QUIRKS] as const;
+export const HOSTED_BATTLE_RULES = [SPRINTING, PLAY_WITHOUT_QUIRKS] as const;
 
 /** What Quick Game and encounters offer besides the Core rules. */
 export const BATTLE_SETUP_RULES = [
@@ -112,12 +119,6 @@ export const BATTLE_SETUP_RULES = [
     label: 'Decide Turn Limit by Damage',
     description:
       'At the turn limit the side that dealt more damage wins. Without this the battle is a draw.',
-  },
-  {
-    id: TACOPS_SPRINT,
-    label: 'Sprinting',
-    description:
-      "A 'Mech may sprint, moving up to twice its walking MP for 3 heat. That turn it cannot attack or spot, and its piloting rolls take +2.",
   },
   ...HOSTED_BATTLE_RULES,
 ] as const;

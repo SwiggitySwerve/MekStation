@@ -172,6 +172,7 @@ export function normalizeResolutionOptions(
     cockpitType: options.cockpitType,
     headSensorHits: options.headSensorHits,
     weatherModifiers: options.weatherModifiers,
+    sprintedThisTurn: options.sprintedThisTurn,
   };
 }
 

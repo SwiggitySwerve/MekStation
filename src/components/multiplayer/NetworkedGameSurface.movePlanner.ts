@@ -16,6 +16,7 @@ import {
   backwardMoverContext,
   networkedGroundRange,
   networkedJumpRange,
+  networkedSprintRange,
   networkedMovementBands,
   networkedMoverContext,
   previewNetworkedMove,
@@ -133,13 +134,12 @@ export function useNetworkedMovePlanner({
   );
 
   const jumping = movementType === MovementType.Jump;
-  const range = useMemo(
-    () =>
-      jumping && session && context
-        ? networkedJumpRange(session, context)
-        : groundRange,
-    [jumping, session, context, groundRange],
-  );
+  const sprinting = movementType === MovementType.Sprint;
+  const range = useMemo(() => {
+    if (!session || !context) return groundRange;
+    if (jumping) return networkedJumpRange(session, context);
+    return sprinting ? networkedSprintRange(session, context) : groundRange;
+  }, [jumping, sprinting, session, context, groundRange]);
   const facing =
     current?.facing ??
     (moverId && session ? session.currentState.units[moverId].facing : null);
@@ -176,6 +176,7 @@ export function useNetworkedMovePlanner({
           onFacingChange: (next: Facing) =>
             setState({ unitId: moverId, movementType, backward, facing: next }),
           capability: context?.capability,
+          optionalRules,
           blocked:
             preview?.kind === 'refused' && preview.blockedBy !== undefined,
         }

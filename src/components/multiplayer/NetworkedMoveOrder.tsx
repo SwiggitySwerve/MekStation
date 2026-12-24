@@ -49,6 +49,8 @@ export interface IMoveDraftControl {
    * server decides.
    */
   readonly capability?: IMovementCapability;
+  /** The battle's optional rules; Sprint is offered only under its rule. */
+  readonly optionalRules?: readonly string[];
   /** The known MP allowance or an impossible stand rules this draft out. */
   readonly blocked?: boolean;
 }
@@ -100,7 +102,7 @@ export function MoveOrder({
   const facing = draft?.facing ?? ownFacing,
     setFacing = draft?.onFacingChange ?? setOwnFacing;
   const capability = draft?.capability;
-  const moves = offeredMoves(capability);
+  const moves = offeredMoves(capability, draft?.optionalRules);
   const jumpRefused = isJumpRefused(mode, capability);
   // A Jump drafted before the capability arrived would be refused: return
   // the shared draft to Walk so the forecast and the declaration agree.

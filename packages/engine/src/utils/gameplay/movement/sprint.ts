@@ -40,6 +40,20 @@ export function sprintBlockedReason(
 }
 
 /**
+ * The unit as it rolls to stand at the start of a declared move. A sprint's
+ * stand-up roll already takes the sprinting +2 (MovePathHandler.java:1108,
+ * 3037).
+ */
+export function standingMover(
+  unit: IUnitGameState,
+  movementType: MovementType | undefined,
+): IUnitGameState {
+  return movementType === MovementType.Sprint
+    ? { ...unit, sprintedThisTurn: true }
+    : unit;
+}
+
+/**
  * The three piloting rolls of a sprint with MASC or a Supercharger armed
  * (MovePathHandler.java:1295-1328, Entity.java:9154-9195): more than twice the
  * walk MP, more than two and a half times it, and any sprint that used a

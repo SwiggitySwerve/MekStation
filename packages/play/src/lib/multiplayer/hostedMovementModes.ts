@@ -10,6 +10,7 @@ import {
   canWalkBackwards,
   mayMoveBackward,
 } from '@/utils/gameplay/movement/backwardMove';
+import { sprintBlockedReason } from '@/utils/gameplay/movement/sprint';
 
 const GROUND_MODES: readonly MovementType[] = [
   MovementType.Walk,
@@ -24,17 +25,33 @@ export function offeredMovementModes(
   return capability && capability.jumpMP <= 0 ? GROUND_MODES : ALL_MODES;
 }
 
+/** True when the shared sprint rule lets this known unit sprint. */
+export function maySprint(
+  capability: IMovementCapability | undefined,
+  optionalRules: readonly string[] | undefined,
+): boolean {
+  return !!capability && !sprintBlockedReason(capability, optionalRules);
+}
+
 /** One choice in the order's mode list. */
 export interface IOfferedMove {
   readonly movementType: MovementType;
   readonly backward: boolean;
 }
 
-/** The offered modes, with the walk (and a Power Reverse run) also backwards. */
+/**
+ * The offered modes, with the walk (and a Power Reverse run) also backwards,
+ * and Sprint where the shared sprint rule allows it.
+ */
 export function offeredMoves(
   capability: IMovementCapability | undefined,
+  optionalRules?: readonly string[],
 ): readonly IOfferedMove[] {
-  return offeredMovementModes(capability).flatMap((movementType) => [
+  const modes = [
+    ...offeredMovementModes(capability),
+    ...(maySprint(capability, optionalRules) ? [MovementType.Sprint] : []),
+  ];
+  return modes.flatMap((movementType) => [
     { movementType, backward: false },
     ...((
       capability
