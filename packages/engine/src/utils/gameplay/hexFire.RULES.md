@@ -33,4 +33,5 @@ first fire, rides on that event into `windDirection`.
 Limits. The board records no building class, so the class is read from the
 construction factor. No fuel tanks, melting snow, woods that burn down, Edge for
 the roll, fire on ProtoMechs, or harm and heat for a unit that only passes
-through a fire. The computer neither lights fires nor avoids them.
+through a fire. The computer keeps out of fires (`MoveAI.scoring.ts`) but lights
+none.

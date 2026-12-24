@@ -34,7 +34,8 @@ import { getUnitLifecycle } from './unitOperability';
 /** The 2d6 a unit needs to come through a fire unharmed. */
 const SAFE_FROM_FIRE = 8;
 
-function canBurn(unit: IUnitGameState): boolean {
+/** Whether a unit that ends its move in a fire rolls for harm. */
+export function canBurn(unit: IUnitGameState): boolean {
   if (unit.isAirborne || getUnitLifecycle(unit).standing.kind !== 'onField')
     return false;
   const combat = unit.combatState;
