@@ -5,6 +5,7 @@ import { useShallow } from 'zustand/react/shallow';
 import type { CustomizerTabId } from '@/hooks/useCustomizerRouter';
 import type { UnitValidationState } from '@/hooks/useUnitValidation';
 
+import { useStarMap } from '@/components/campaign/useStarMap';
 import { Badge } from '@/components/ui';
 import { Button } from '@/components/ui/Button';
 import { Notice } from '@/components/ui/Notice';
@@ -19,6 +20,7 @@ import { NO_REFIT_WORK } from '@/lib/campaign/refit/refitWork';
 import {
   commitRefitOrder,
   quoteRefit,
+  refitNeedsStarMap,
 } from '@/stores/campaign/campaignRefitActions';
 import {
   useCampaignPersistenceStore,
@@ -36,6 +38,7 @@ import { useCampaignCustomizerSession } from './CampaignCustomizerSessionContext
 import { RefitClassReasons } from './RefitClassReasons';
 import { refitWorkOf } from './refitWorkOf';
 import { saveRefitDesign } from './saveRefitDesign';
+import { usePublishedRefit } from './usePublishedRefit';
 
 function validationTabFor(message: string): CustomizerTabId {
   const lower = message.toLowerCase();
@@ -69,6 +72,8 @@ export function CampaignRefitCommandBar({
   const [saveError, setSaveError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [pendingOrderId, setPendingOrderId] = useState<string | null>(null);
+  // The price is quoted again once the map that may lower it has loaded.
+  useStarMap(refitNeedsStarMap());
 
   const targetConfiguration = useUnitStore(
     useShallow(extractMechBuildConfigFromUnitState),
@@ -102,6 +107,8 @@ export function CampaignRefitCommandBar({
         : null,
     [session, isLegal, changeCount, edited],
   );
+  const published = usePublishedRefit(edited);
+  const unpublished = work?.refitClass ? published.refusal : undefined;
   const canOrder = Boolean(work?.refitClass);
   const quote =
     work?.refitClass && pendingOrderId === null
@@ -112,7 +119,10 @@ export function CampaignRefitCommandBar({
     .flatMap(({ errors }) => errors)
     .filter(({ message }) => !quote?.limits.includes(message));
   const isOrderable =
-    isLegal && editorErrors.length === 0 && !quote?.limits.length;
+    isLegal &&
+    editorErrors.length === 0 &&
+    !quote?.limits.length &&
+    !unpublished;
   const toResolve = validation.isValid
     ? isLegal
       ? editorErrors.map(({ category, message }) => ({
@@ -186,6 +196,7 @@ export function CampaignRefitCommandBar({
           unitId: session.route.unitId,
           targetConfiguration: latestTarget,
           work: refitWorkOf(session, store.getState()),
+          design: store.getState(),
           saveDesign: () => saveRefitDesign(store.getState().id),
         });
         if (!result.applied || !result.order) {
@@ -296,6 +307,22 @@ export function CampaignRefitCommandBar({
               )
               .join(', ')}
             .
+          </p>
+        ) : null}
+        {published.notice ? (
+          <p
+            className="text-text-theme-primary mt-0.5 text-xs"
+            data-testid="campaign-refit-published"
+          >
+            {published.notice}
+          </p>
+        ) : null}
+        {unpublished ? (
+          <p
+            className="mt-0.5 text-xs text-rose-200"
+            data-testid="campaign-refit-unpublished"
+          >
+            {unpublished}
           </p>
         ) : null}
         {work?.refitClass ? <RefitClassReasons work={work} /> : null}

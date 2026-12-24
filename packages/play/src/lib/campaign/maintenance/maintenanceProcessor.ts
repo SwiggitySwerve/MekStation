@@ -28,6 +28,7 @@ import type { ICampaignDayStores } from '../campaignDayStores';
 import { DayPhase, type IDayEvent, type IDayProcessor } from '../dayPipeline';
 import { isActiveRefitOrder } from '../refit/refitPipeline';
 import { createDailyRandom } from '../utils/campaignRng';
+import { eraMaintenanceModifier } from './eraModifier';
 import {
   checkMaintenance,
   maintenanceModifiers,
@@ -104,15 +105,19 @@ export function createMaintenanceProcessor(
       );
       const states = { ...campaign.unitCombatStates };
       const tickets: IRepairTicket[] = [];
-      // One entry for each hour of work, the best technician's first.
+      // MekHQ multiplies a unit's minutes by this (Unit.java:8500-8510); a
+      // check here takes one hour at 1.
+      const hours = HOURS_PER_CHECK * (options.defaultMaintenanceTime ?? 1);
+      // One entry for each check of work, the best technician's first.
       const hired = hiredTechnicians(stores.roster.getState().pilots)
         .map(technicianTarget)
         .sort((a, b) => a - b)
         .flatMap((target) =>
-          Array<number>(TECHNICIAN_HOURS / HOURS_PER_CHECK).fill(target),
+          Array<number>(Math.floor(TECHNICIAN_HOURS / hours)).fill(target),
         );
       const site = repairSite(campaign);
       let shiftHours = DEFAULT_DAILY_REPAIR_HOURS;
+      const eraModifier = eraMaintenanceModifier(campaign, date);
 
       for (const unitId of maintainedUnits(campaign)) {
         const { cycleLength: _, ...before }: IUnitMaintenance =
@@ -131,10 +136,9 @@ export function createMaintenanceProcessor(
         }
 
         const hiredSkill = hired.shift();
-        const inShift =
-          hiredSkill === undefined && shiftHours >= HOURS_PER_CHECK;
+        const inShift = hiredSkill === undefined && shiftHours >= hours;
         const maintained = hiredSkill !== undefined || inShift;
-        if (inShift) shiftHours -= HOURS_PER_CHECK;
+        if (inShift) shiftHours -= hours;
 
         const modifiers = maintenanceQuirkModifiers(
           quirks,
@@ -145,6 +149,7 @@ export function createMaintenanceProcessor(
           techSkill: hiredSkill ?? (inShift ? WORKSHOP_SKILL : undefined),
           inShift,
           unpaid,
+          eraModifier,
           quirkModifier: modifiers.reduce(
             (sum, { modifier }) => sum + modifier,
             0,
@@ -180,7 +185,7 @@ export function createMaintenanceProcessor(
           lastCheck: {
             date: day,
             maintained,
-            shiftHours: inShift ? HOURS_PER_CHECK : 0,
+            shiftHours: inShift ? hours : 0,
             roll,
             targetNumber,
             qualityBefore: before.quality,

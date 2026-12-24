@@ -725,7 +725,10 @@ test.describe('campaign customizer handoff @campaign @customizer', () => {
     await page.getByTestId('wizard-next-btn').click();
     await page.getByTestId('add-unit-light-mech').click();
     await page.getByTestId('add-pilot-btn').click();
-    await page.locator('select').first().selectOption({ index: 1 });
+    await page
+      .getByLabel(/^Assign pilot to /)
+      .first()
+      .selectOption({ index: 1 });
     await page.getByTestId('wizard-next-btn').click();
     await page.getByTestId('wizard-submit-btn').click();
     await page.waitForURL(/\/gameplay\/campaigns\/(?!create)[^/]+$/);

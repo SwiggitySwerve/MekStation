@@ -1,7 +1,6 @@
 /**
  * No equipment list offers two rows with the same accessible text for different
- * items, over the real catalog. What is left is named in STILL_ALIKE: doubled
- * catalog records, which neither technology nor unit type can tell apart.
+ * items, over the real catalog.
  */
 import { cleanup, render, renderHook, screen } from '@testing-library/react';
 import React from 'react';
@@ -34,14 +33,6 @@ jest.mock('@/services/equipment/EquipmentFileReader', () => ({
 jest.mock('@/hooks/useEquipmentBrowser', () => ({
   useEquipmentBrowser: jest.fn(),
 }));
-
-const STILL_ALIKE: readonly string[] = [
-  // Two catalog records of one battle armor launcher (CLBALRM5OS.java,
-  // CLBASRM2OS.java, CLBASRM3OS.java).
-  'LRM 5 (OS) [Clan]: balrm5-os clbalrm5-os-registry',
-  'SRM 2 (OS) [Clan]: basrm2-os clbasrm2-os-registry',
-  'SRM 3 (OS) [Clan]: basrm3-os clbasrm3-os-registry',
-];
 
 const lookup = getEquipmentLookupService();
 beforeAll(() => lookup.initialize());
@@ -143,12 +134,12 @@ describe('rows a player cannot tell apart', () => {
     );
   });
 
-  it('are only the named ones', () => {
+  it('are none in the equipment lists', () => {
     expect(
       [...collisions]
         .map(([key, ids]) => `${key}: ${[...ids].sort().join(' ')}`)
         .sort(),
-    ).toEqual([...STILL_ALIKE].sort());
+    ).toEqual([]);
   });
 
   it('are none in the infantry weapon and field gun selects', () => {

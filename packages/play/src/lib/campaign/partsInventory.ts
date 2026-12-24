@@ -7,20 +7,24 @@ import type { IRepairPartRequirement } from '@/types/campaign/RepairTicket';
 import { ratedEngine } from '@/lib/unit-cost/ratedEngine';
 
 import { takeCompatibleAmmo } from './compatibleAmmunition';
-import { partIdFor } from './partIdentity';
+import { ammoIdOf, looseRoundsId, partIdFor } from './partIdentity';
 
 /** An engine stored without a rating, by any of the names saves have used. */
 const UNRATED_ENGINE = /(?:^|-)engine$/;
 
 /**
  * The stock ids that fill a need for `partId`, the one to use first ahead: the
- * part itself and, for a rated engine, then the engines of unknown rating,
- * which fit any unit.
+ * part itself and then, for a rated engine, the engines of unknown rating,
+ * which fit any unit, or, for a bin's rounds, the stores' rounds of the same
+ * ammunition.
  */
 function fittingIds(
   partId: string,
   stocked: Iterable<string>,
 ): readonly string[] {
+  const ammo = ammoIdOf(partId);
+  if (ammo !== undefined)
+    return Array.from(new Set([partId, looseRoundsId(ammo)]));
   if (!ratedEngine(partId)) return [partId];
   return [
     partId,

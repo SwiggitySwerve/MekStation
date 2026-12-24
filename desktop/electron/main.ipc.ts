@@ -15,26 +15,37 @@ import {
   IExportDataResult,
   MENU_IPC_CHANNELS,
   PAGE_MENU_COMMANDS,
+  PageMenuCommand,
   RECENT_FILES_IPC_CHANNELS,
   SETTINGS_IPC_CHANNELS,
 } from '../types/BaseTypes';
-import { MenuManager } from './MenuManager';
 import { resolveWithinSandbox } from './pathSandbox';
 
 interface IMainIpcContext {
   readonly checkForUpdates: () => Promise<void>;
   readonly developmentMode: boolean;
-  readonly exportData: (browserData: unknown) => Promise<IExportDataResult>;
+  readonly exportData: (
+    browserData: unknown,
+    owner: BrowserWindow | null,
+  ) => Promise<IExportDataResult>;
   readonly dataImport: Pick<
     DataImport,
     'inspect' | 'apply' | 'cancel' | 'pendingPageData' | 'finishPageData'
   >;
-  readonly getMainWindow: () => BrowserWindow | null;
-  readonly getMenuManager: () => MenuManager | null;
   readonly getRecentFilesService: () => RecentFilesService | null;
   readonly getSettingsService: () => SettingsService | null;
+  readonly setPageCommands: (
+    window: BrowserWindow | null,
+    commands: readonly PageMenuCommand[],
+  ) => void;
   readonly userDataPath: string;
 }
+
+/** The window whose page sent a message; that is the one it acts on. */
+const senderWindow = ({
+  sender,
+}: Electron.IpcMainInvokeEvent): BrowserWindow | null =>
+  BrowserWindow.fromWebContents(sender);
 
 /** The menus print these values, so the page may only send plain ones. */
 function isRecentFileParams(value: unknown): value is IAddRecentFileParams {
@@ -54,10 +65,9 @@ export function setupIpcHandlers({
   developmentMode,
   exportData,
   dataImport,
-  getMainWindow,
-  getMenuManager,
   getRecentFilesService,
   getSettingsService,
+  setPageCommands,
   userDataPath,
 }: IMainIpcContext): void {
   console.log('Setting up IPC handlers...');
@@ -142,11 +152,12 @@ export function setupIpcHandlers({
 
   ipcMain.handle(
     MENU_IPC_CHANNELS.SET_PAGE_COMMANDS,
-    (_event, commands: unknown) => {
+    (event, commands: unknown) => {
       const requested: readonly unknown[] = Array.isArray(commands)
         ? commands
         : [];
-      getMenuManager()?.setPageCommands(
+      setPageCommands(
+        senderWindow(event),
         PAGE_MENU_COMMANDS.filter((command) => requested.includes(command)),
       );
     },
@@ -154,27 +165,24 @@ export function setupIpcHandlers({
 
   ipcMain.handle(
     'save-file',
-    async (_event, defaultPath: string, filters: Electron.FileFilter[]) => {
-      const mainWindow = getMainWindow();
-      if (!mainWindow) return { canceled: true };
-      return await dialog.showSaveDialog(mainWindow, {
+    async (event, defaultPath: string, filters: Electron.FileFilter[]) => {
+      const window = senderWindow(event);
+      if (!window) return { canceled: true };
+      return await dialog.showSaveDialog(window, {
         defaultPath,
         filters,
       });
     },
   );
 
-  ipcMain.handle(
-    'open-file',
-    async (_event, filters: Electron.FileFilter[]) => {
-      const mainWindow = getMainWindow();
-      if (!mainWindow) return { canceled: true, filePaths: [] };
-      return await dialog.showOpenDialog(mainWindow, {
-        filters,
-        properties: ['openFile'],
-      });
-    },
-  );
+  ipcMain.handle('open-file', async (event, filters: Electron.FileFilter[]) => {
+    const window = senderWindow(event);
+    if (!window) return { canceled: true, filePaths: [] };
+    return await dialog.showOpenDialog(window, {
+      filters,
+      properties: ['openFile'],
+    });
+  });
 
   ipcMain.handle('read-file', async (_event, filePath: string) => {
     try {
@@ -212,10 +220,10 @@ export function setupIpcHandlers({
     },
   );
 
-  ipcMain.handle('select-directory', async () => {
-    const mainWindow = getMainWindow();
-    if (!mainWindow) return { canceled: true, filePaths: [] };
-    return await dialog.showOpenDialog(mainWindow, {
+  ipcMain.handle('select-directory', async (event) => {
+    const window = senderWindow(event);
+    if (!window) return { canceled: true, filePaths: [] };
+    return await dialog.showOpenDialog(window, {
       properties: ['openDirectory', 'createDirectory'],
     });
   });
@@ -227,25 +235,25 @@ export function setupIpcHandlers({
     developmentMode,
   }));
 
-  ipcMain.handle('minimize-window', () => {
-    getMainWindow()?.minimize();
+  ipcMain.handle('minimize-window', (event) => {
+    senderWindow(event)?.minimize();
   });
 
-  ipcMain.handle('maximize-window', () => {
-    const mainWindow = getMainWindow();
-    if (!mainWindow) return;
-    if (mainWindow.isMaximized()) {
-      mainWindow.unmaximize();
+  ipcMain.handle('maximize-window', (event) => {
+    const window = senderWindow(event);
+    if (!window) return;
+    if (window.isMaximized()) {
+      window.unmaximize();
     } else {
-      mainWindow.maximize();
+      window.maximize();
     }
   });
 
-  ipcMain.handle('close-window', () => {
-    getMainWindow()?.close();
+  ipcMain.handle('close-window', (event) => {
+    senderWindow(event)?.close();
   });
 
-  ipcMain.handle('service-call', async (_event, method: string) => {
+  ipcMain.handle('service-call', async (event, method: string) => {
     try {
       switch (method) {
         case 'checkForUpdates':
@@ -254,14 +262,14 @@ export function setupIpcHandlers({
         case 'clearCache': {
           // Clears only the HTTP web cache. Saved data, the database and
           // storage (clearStorageData) are never touched here.
-          const mainWindow = getMainWindow();
-          if (!mainWindow || mainWindow.isDestroyed()) {
+          const window = senderWindow(event);
+          if (!window || window.isDestroyed()) {
             return {
               success: false,
               error: 'Web cache is unavailable: no open application window.',
             };
           }
-          await mainWindow.webContents.session.clearCache();
+          await window.webContents.session.clearCache();
           return { success: true };
         }
         default:
@@ -273,14 +281,16 @@ export function setupIpcHandlers({
     }
   });
 
-  ipcMain.handle('export-data', async (_event, browserData: unknown) => {
-    return await exportData(browserData);
+  ipcMain.handle('export-data', async (event, browserData: unknown) => {
+    return await exportData(browserData, senderWindow(event));
   });
 
   // The page never names a file here; the main process asks the player.
-  ipcMain.handle('import-data:inspect', () => dataImport.inspect());
-  ipcMain.handle('import-data:apply', (_event, browserData: unknown) =>
-    dataImport.apply(browserData),
+  ipcMain.handle('import-data:inspect', (event) =>
+    dataImport.inspect(senderWindow(event)),
+  );
+  ipcMain.handle('import-data:apply', (event, browserData: unknown) =>
+    dataImport.apply(browserData, senderWindow(event)),
   );
   ipcMain.handle('import-data:cancel', () => dataImport.cancel());
   ipcMain.handle('import-data:pending-page', () =>

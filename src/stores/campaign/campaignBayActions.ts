@@ -37,6 +37,7 @@ import {
   salvageLotId,
   type ISalvageBayEntry,
 } from '@/lib/campaign/salvage/salvageAcceptance';
+import { declineIsFinal } from '@/lib/campaign/salvage/salvageRepayment';
 
 import type { MaybePromise } from './useCampaignStore.types';
 
@@ -247,6 +248,15 @@ export function setSalvageItemStatus(
     salvageAcceptanceStatus(campaign, entry) === 'accepted'
   )
     return { applied: false, reason: 'This part is already in stores.' };
+  if (
+    decision === 'accepted' &&
+    candidate.status === 'declined' &&
+    declineIsFinal(campaign, campaign.salvageAllocations![allocationId])
+  )
+    return {
+      applied: false,
+      reason: 'The contract has ended, so declined salvage stays declined.',
+    };
   const nextStatus = decisionToCandidateStatus(decision, candidate.source);
   const key = `${campaign.id}\0${partId}`;
   const pending = pendingSalvageDecisions.get(key);

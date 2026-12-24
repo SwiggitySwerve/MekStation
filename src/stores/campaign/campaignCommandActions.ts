@@ -68,7 +68,6 @@ import { createCampaignLoan } from '@/types/campaign/CampaignLoan';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { Money } from '@/types/campaign/Money';
 
-import { syncCampaignPilotRecords } from './campaignPilotRecords';
 import { getCampaignStoreForRoster } from './campaignStoreAccessor';
 import { useCampaignPersistenceStore } from './useCampaignPersistenceStore';
 import { useCampaignRosterStore } from './useCampaignRosterStore';
@@ -356,8 +355,6 @@ export function hireCandidate(offerId: string): ICommandActionResult {
     };
   }
   useCampaignPersistenceStore.getState().markDirty();
-  // Gives the recruit a pilot record; a mission launch tries again if it fails.
-  void syncCampaignPilotRecords();
   return { applied: true };
 }
 

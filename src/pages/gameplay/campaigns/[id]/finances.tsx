@@ -9,6 +9,7 @@
 import React, { useState } from 'react';
 
 import { FinancesPanel } from '@/components/campaign/command/FinancesPanel';
+import { useStarMap } from '@/components/campaign/useStarMap';
 import {
   selectActiveLoans,
   selectBalance,
@@ -39,6 +40,8 @@ export default function FinancesPage(): React.ReactElement {
   const [, setActionTick] = useState(0);
   const [isTakingLoan, setIsTakingLoan] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  // A planet's cost reduction in the daily costs is read from the star map.
+  useStarMap(shell.campaign?.options.usePlanetaryCostReductions === true);
 
   const pendingPage = renderPendingCampaignPage(shell, FINANCES_LOADING);
   if (pendingPage) return pendingPage;

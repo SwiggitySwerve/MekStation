@@ -14,6 +14,7 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IRefitPart } from './refitParts';
 
 import { shownArrival } from '../acquisition/heldDeliveries';
+import { partAvailability } from '../acquisition/partTechnology';
 import {
   createAcquisitionRequest,
   DEFAULT_PART_AVAILABILITY,
@@ -23,6 +24,7 @@ import { displayPartNames } from '../repair/partDisplayName';
 
 /** One order for each kind of part; the refit's price already paid for them. */
 export function refitRequests(
+  campaign: Pick<ICampaign, 'campaignType' | 'currentDate'>,
   orderId: string,
   toBuy: readonly IRefitPart[],
 ): readonly IAcquisitionRequest[] {
@@ -35,12 +37,14 @@ export function refitRequests(
       quantity: (wanted.get(partId)?.quantity ?? 0) + quantity,
     });
   }
+  const year = campaign.currentDate.getUTCFullYear();
   return Array.from(wanted, ([partId, { name, quantity }]) => ({
     ...createAcquisitionRequest({
       partId,
       partName: name,
       quantity,
-      availability: DEFAULT_PART_AVAILABILITY,
+      availability:
+        partAvailability(campaign, partId, year) ?? DEFAULT_PART_AVAILABILITY,
       isConsumable: BIN_PART.test(partId),
     }),
     refitOrderId: orderId,
@@ -70,8 +74,12 @@ export function refitWait(
     status === 'in_transit' && deliveryDate ? [deliveryDate] : [],
   );
   const last = dates.toSorted().at(-1);
+  // Units found before the rest are an order of their own.
+  const waiting = new Map<string, number>();
+  for (const { partName, quantity } of open)
+    waiting.set(partName, (waiting.get(partName) ?? 0) + quantity);
   return {
-    parts: open.map(({ partName, quantity }) => {
+    parts: Array.from(waiting, ([partName, quantity]) => {
       const name = displayPartNames(partName);
       return quantity > 1 ? `${quantity} × ${name}` : name;
     }),

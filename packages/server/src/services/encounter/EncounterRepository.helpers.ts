@@ -13,7 +13,9 @@ import {
   TerrainPreset,
   SCENARIO_TEMPLATES,
 } from '@/types/encounter';
+import { importedBoardError } from '@/utils/gameplay/importedBoard';
 import { minefieldSettingSchema } from '@/utils/gameplay/minefields/minefieldSetting';
+import { logger } from '@/utils/logger';
 
 import { getSQLiteService } from '../persistence/SQLiteService';
 
@@ -34,6 +36,16 @@ interface EncounterRow {
   updated_at: string;
 }
 
+/** A stored board that fails the check is not used; the preset is. */
+function readMapConfig(row: EncounterRow): IMapConfiguration {
+  const stored = JSON.parse(row.map_config_json) as IMapConfiguration;
+  if (!stored.board) return stored;
+  const error = importedBoardError(stored.board);
+  if (!error) return stored;
+  logger.warn(`Encounter ${row.id}: ${error}`);
+  return { ...stored, board: undefined };
+}
+
 export function rowToEncounter(row: EncounterRow): IEncounter {
   const playerForce = row.player_force_json
     ? (JSON.parse(row.player_force_json) as IForceReference)
@@ -44,7 +56,7 @@ export function rowToEncounter(row: EncounterRow): IEncounter {
   const opForConfig = row.opfor_config_json
     ? (JSON.parse(row.opfor_config_json) as IOpForConfig)
     : undefined;
-  const mapConfig = JSON.parse(row.map_config_json) as IMapConfiguration;
+  const mapConfig = readMapConfig(row);
   const storedConditions = JSON.parse(
     row.victory_conditions_json,
   ) as IVictoryCondition[];
@@ -148,20 +160,20 @@ export function buildEncounterUpdateParts(
   }
   if (input.mapConfig !== undefined) {
     updates.push('map_config_json = ?');
-    const { minefields, ...mapConfig } = {
+    const { minefields, board, ...mapConfig } = {
       ...existing.mapConfig,
       ...input.mapConfig,
     };
     // None is stored as no key at all, like every encounter before mines.
     params.push(
-      JSON.stringify(
-        minefields
-          ? {
-              ...mapConfig,
-              minefields: minefieldSettingSchema.parse(minefields),
-            }
-          : mapConfig,
-      ),
+      JSON.stringify({
+        ...mapConfig,
+        ...(minefields && {
+          minefields: minefieldSettingSchema.parse(minefields),
+        }),
+        // A board is cut to its own radius, so no other radius can apply.
+        ...(board && { board, radius: board.radius }),
+      }),
     );
   }
   if (input.victoryConditions !== undefined) {

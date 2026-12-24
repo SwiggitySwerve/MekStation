@@ -1,4 +1,5 @@
 interface IFakeItem {
+  readonly accelerator?: string;
   readonly click?: () => void;
   enabled?: boolean;
   readonly id?: string;
@@ -92,6 +93,25 @@ describe('desktop menu', () => {
     expect(onOpenRecent).toHaveBeenCalledWith(
       'canonical:battlemechs:atlas-as7-d',
     );
+  });
+
+  it.each([
+    ['win32', 'Ctrl+Shift+N'],
+    ['linux', 'Ctrl+Shift+N'],
+    ['darwin', 'Cmd+Shift+N'],
+  ])('offers New Window in File on %s', (platform, accelerator) => {
+    const real = process.platform;
+    Object.defineProperty(process, 'platform', { value: platform });
+    try {
+      const { item, onMenuCommand } = build();
+      const file = item('File').submenu ?? [];
+      const entry = file.find((found) => found.label === 'New Window');
+      expect(entry).toMatchObject({ accelerator });
+      entry?.click?.();
+      expect(onMenuCommand).toHaveBeenCalledWith('window:new');
+    } finally {
+      Object.defineProperty(process, 'platform', { value: real });
+    }
   });
 
   it('zooms through the built-in roles', () => {

@@ -1,10 +1,12 @@
 /**
  * The record of a platoon or squad during battle: how many troopers are left,
- * as figures, and for a squad each trooper's armor.
+ * as figures, what cuts a platoon's losses, and for a squad each trooper's
+ * armor.
  */
 import type { IUnitGameState } from '@/types/gameplay';
 
 import { AppIcon } from '@/components/ui/AppIcon';
+import { InfantryArmorKit } from '@/types/unit/PersonnelInterfaces';
 import { infantryKind } from '@/utils/gameplay/infantry/identity';
 import { trooperLocation } from '@/utils/gameplay/infantry/smallUnitLocations';
 
@@ -31,6 +33,29 @@ export function smallUnitStrength(
       starting: combat.state.squadSize,
     };
   return undefined;
+}
+
+/**
+ * A platoon's armor kit and the number its casualties are divided by; nothing
+ * for a platoon with neither, or for any other unit.
+ */
+function PlatoonArmor({
+  state,
+}: {
+  readonly state: IUnitGameState;
+}): React.ReactElement | null {
+  if (state.combatState?.kind !== 'platoon') return null;
+  const { armorKit, damageDivisor } = state.combatState.state;
+  const facts = [
+    ...(armorKit !== InfantryArmorKit.NONE ? [`Armor Kit: ${armorKit}`] : []),
+    ...(damageDivisor !== 1 ? [`Damage Divisor: ${damageDivisor}`] : []),
+  ];
+  if (facts.length === 0) return null;
+  return (
+    <p className="mt-2 text-xs" data-testid="small-unit-armor">
+      {facts.join(' · ')}
+    </p>
+  );
 }
 
 /** Green above half strength, amber down to a quarter, red below that. */
@@ -135,6 +160,7 @@ export function SmallUnitStatus({
           />
         ))}
       </div>
+      <PlatoonArmor state={state} />
       <TrooperRows
         state={state}
         maxArmor={maxArmor}

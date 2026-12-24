@@ -30,10 +30,12 @@ import {
 } from '@/lib/campaign/battle/soloOperations';
 import { applySoloBattle } from '@/lib/campaign/battle/soloSettlement';
 import { purchaseUnit } from '@/lib/campaign/markets/unitMarket';
+import { UNIT_MARKET_DESIGNS } from '@/lib/campaign/markets/unitMarketDesigns';
 import { deserializeCampaignBody } from '@/lib/campaign/persistence/serializeCampaign';
 import { UnitMarketType } from '@/types/campaign/markets/marketTypes';
 
 import { assignSoloPilot } from '../soloAssignment';
+import { enrollDesign } from '../soloEnrollment';
 import { recoverSoloCampaign } from '../soloRecovery';
 import { buySoloUnit } from '../soloUnitPurchase';
 
@@ -287,6 +289,19 @@ describe.each(['snapshot', 'journal'] as const)('%s campaign', (mode) => {
     expect(() => buy(access, atlas.id)).toThrow();
     expect(body(access)).toEqual(staged);
   });
+});
+
+it('can take every design the market sells', () => {
+  enroll('snapshot');
+  const refused = UNIT_MARKET_DESIGNS.filter(({ id, name }) => {
+    try {
+      return !enrollDesign({ id: 'unit', unitRef: id, name }, '').maxState
+        .crewRole;
+    } catch {
+      return true;
+    }
+  });
+  expect(refused.map(({ id }) => id)).toEqual([]);
 });
 
 it('buys a combat vehicle with its own limits', () => {

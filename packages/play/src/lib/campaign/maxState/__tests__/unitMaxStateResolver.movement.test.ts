@@ -9,6 +9,10 @@ import ares from '../../../../../../../public/data/units/aerospace/Ares Assault 
 import gotha from '../../../../../../../public/data/units/aerospace/Gotha GTHA-100.json';
 import untonned from '../../../../../../../public/data/units/battlearmor/elemental-standard-sqd5.json';
 import elementals from '../../../../../../../public/data/units/battlearmor/Elemental Battle Armor [AP Gauss](Sqd5).json';
+import demolition from '../../../../../../../public/data/units/battlemechs/1-age-of-war/advanced/DemolitionMech WI-DM.json';
+import lam from '../../../../../../../public/data/units/battlemechs/2-star-league/advanced/Screamer LAM SCR-1X-LAM.json';
+import horse from '../../../../../../../public/data/units/infantry/beast-infantry-horse-auto-rifle.json';
+import platoon from '../../../../../../../public/data/units/infantry/motorized-platoon-dcms-laser-2620+.json';
 import scorpion from '../../../../../../../public/data/units/vehicles/Scorpion Light Tank.json';
 import warrior from '../../../../../../../public/data/units/vehicles/Warrior Attack Helicopter H-7.json';
 import {
@@ -17,6 +21,7 @@ import {
   resolveMissingUnitMaxStates,
   unitMaxStateFromAdapted,
 } from '../unitMaxStateResolver';
+import { unitUpkeepFacts } from '../unitUpkeepFacts';
 
 const limitsOf = (data: unknown) =>
   unitMaxStateFromAdapted('unit-1', adaptUnitFromData(data as never));
@@ -166,6 +171,49 @@ describe('design movement in the limits', () => {
       suitPart,
       partPrices,
     });
+    expect(await load(saved)).toBeUndefined();
+  });
+
+  it('notes a LAM, an IndustrialMech and how infantry moves', () => {
+    expect(unitUpkeepFacts(lam)).toMatchObject({ lam: true });
+    expect(unitUpkeepFacts(demolition)).toMatchObject({ industrial: true });
+    expect(unitUpkeepFacts(platoon)?.infantryMotion).toBe('MOTORIZED');
+    // A beast moves as its mount does (InfantryMount.java:262-305).
+    expect(unitUpkeepFacts(horse)?.infantryMotion).toBe('FOOT');
+    expect(
+      unitUpkeepFacts({ ...horse, motiveType: 'Beast:Hipposaur' })
+        ?.infantryMotion,
+    ).toBe('SUBMARINE');
+  });
+
+  it('gives a platoon saved without its movement that fact on a load', async () => {
+    const load = async (existing: IUnitMaxState) =>
+      (
+        await reconcileAssignedUnitMaxStates(
+          [
+            {
+              unitId: 'unit-1',
+              unitRef: formatUnitReference(platoon.id, 'infantry'),
+              unitSource: 'canonical',
+            },
+          ],
+          { 'unit-1': existing },
+          async () => ({
+            kind: 'bound',
+            unitSource: 'canonical',
+            digest: 'digest-1',
+            design: platoon as never,
+          }),
+        )
+      ).get('unit-1');
+    const limits = limitsOf(platoon);
+    const saved = (await load(limits)) ?? limits;
+    const { infantryMotion, ...upkeep } = saved.newPrice!.upkeep!;
+    expect(infantryMotion).toBe('MOTORIZED');
+    const older = { ...saved, newPrice: { ...saved.newPrice!, upkeep } };
+    expect((await load(older))?.newPrice?.upkeep?.infantryMotion).toBe(
+      'MOTORIZED',
+    );
     expect(await load(saved)).toBeUndefined();
   });
 });

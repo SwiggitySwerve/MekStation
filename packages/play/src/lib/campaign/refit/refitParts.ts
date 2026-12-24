@@ -31,6 +31,7 @@ import { serializeCustomUnitState } from '@/utils/serialization/CustomUnitSerial
 import type { ISystemPart } from '../acquisition/orderableParts';
 import type { IRefitDiff } from './refitDiff';
 
+import { looseRoundsId } from '../partIdentity';
 import { isStandInPrice, listPrice, shotsPerTon } from '../repair/supplyPrice';
 
 export interface IRefitPart {
@@ -83,7 +84,7 @@ export function newParts(after: UnitState, fitted: IRefitDiff): IRefitPart[] {
           : undefined;
       if (perTon) {
         // Stored rounds of this ammunition fill it, whichever bin held them
-        // (Refit.java:1215-1236). Stores name rounds by a bin.
+        // (Refit.java:1215-1236).
         const shots = shotsPerTon(partId);
         return {
           partId,
@@ -91,7 +92,7 @@ export function newParts(after: UnitState, fitted: IRefitDiff): IRefitPart[] {
           value: perTon * weight,
           ...(shots && {
             stock: {
-              partId: `ammo-refit-0-${partId}`,
+              partId: looseRoundsId(partId),
               name: `${name} Rounds`,
               quantity: Math.round(shots * weight),
             },

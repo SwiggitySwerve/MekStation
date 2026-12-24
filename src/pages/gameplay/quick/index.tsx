@@ -3,6 +3,7 @@
  * Entry point for quick session mode - standalone games without campaign persistence.
  */
 
+import dynamic from 'next/dynamic';
 import Head from 'next/head';
 import { useRouter } from 'next/router';
 import { useEffect } from 'react';
@@ -12,11 +13,17 @@ import {
   QuickGameReview,
   QuickGameResults,
 } from '@/components/quickgame';
-import { Button, Card, StepIndicator } from '@/components/ui';
+import { Button, Card, LoadingState, StepIndicator } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
-import { QuickGamePlay } from '@/pages-modules/gameplay/quick/QuickGamePlay';
 import { useQuickGameSelector } from '@/stores/useQuickGameStore';
 import { QuickGameStep } from '@/types/quickgame';
+
+// The battle screen is larger than the setup; it is fetched while units are chosen.
+const loadPlay = () => import('@/pages-modules/gameplay/quick/QuickGamePlay');
+const QuickGamePlay = dynamic(
+  () => loadPlay().then((module) => module.QuickGamePlay),
+  { loading: () => <LoadingState fullPage message="Loading battle..." /> },
+);
 
 const SETUP_STEPS = [
   { step: QuickGameStep.SelectUnits, label: 'Select Units' },
@@ -135,9 +142,9 @@ export default function QuickGamePage(): React.ReactElement {
   const error = useQuickGameSelector((state) => state.error);
   const clearError = useQuickGameSelector((state) => state.clearError);
 
-  // Restore from session storage on mount
   useEffect(() => {
-    // Session storage restore is handled by zustand persist middleware
+    // A failed fetch is tried again when the battle opens.
+    loadPlay().catch(() => undefined);
   }, []);
 
   // Parse an optional `?seed=N` debug override from the query string once

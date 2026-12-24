@@ -29,9 +29,10 @@ interface CardProps {
 
 const variantClasses: Record<CardVariant, string> = {
   default:
-    'bg-surface-base/50 border border-border-theme-subtle rounded-xl p-6',
-  dark: 'bg-surface-base/30 border border-border-theme-subtle rounded-xl p-6',
-  header: 'bg-surface-base/50 border border-border-theme-subtle rounded-xl p-6',
+    'bg-surface-base/50 border border-border-theme-subtle rounded-xl p-4 sm:p-6',
+  dark: 'bg-surface-base/30 border border-border-theme-subtle rounded-xl p-4 sm:p-6',
+  header:
+    'bg-surface-base/50 border border-border-theme-subtle rounded-xl p-4 sm:p-6',
   interactive:
     'bg-surface-base/30 border border-border-theme-subtle rounded-xl p-4 hover:border-border-theme hover:bg-surface-base/50 transition-all cursor-pointer',
   gradient:

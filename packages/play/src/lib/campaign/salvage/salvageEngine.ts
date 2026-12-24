@@ -18,6 +18,7 @@ import {
 } from '@/lib/battle-session/outcome/deltaExitReason';
 import { partIdFor } from '@/lib/campaign/partIdentity';
 import { listPrice } from '@/lib/campaign/repair/supplyPrice';
+import { createKeyedRandom } from '@/lib/campaign/utils/campaignRng';
 import {
   partPriceMultiplier,
   partPriceTech,
@@ -39,7 +40,10 @@ import {
 } from '@/types/campaign/Salvage';
 import { UnitFinalStatus } from '@/types/combat/CombatOutcome';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
-import { isSmallUnitRecord } from '@/utils/gameplay/infantry/smallUnitLocations';
+import {
+  isSmallUnitRecord,
+  trooperIndexOf,
+} from '@/utils/gameplay/infantry/smallUnitLocations';
 
 import {
   applyHostileTerritoryModifier,
@@ -68,6 +72,8 @@ export interface IUnitValueMetadata extends IDesignTechnology {
 export type UnitMetadataLookup = (unitId: string) => IUnitValueMetadata | null;
 /** What designs cost new (`unitNewPrice`), keyed by design reference. */
 export type SalvageNewPrices = Readonly<Record<string, IUnitNewPrice>>;
+/** The campaign whose seed the salvage dice are rolled from. */
+export type SalvageDiceCampaign = Parameters<typeof createKeyedRandom>[0];
 const DEFAULT_LOOKUP: UnitMetadataLookup = () => null;
 const DEFAULT_TONNAGE = 50;
 const DEFAULT_BATTLE_VALUE = 1_000;
@@ -239,11 +245,34 @@ function deltaToFinalStatus(
       return 'intact';
   }
 }
+/**
+ * Whether a wiped-out battle armor squad leaves nothing to salvage: its wreck
+ * needs 10 or more on 2d6 (MekHQ e7adc2c6f ResolveScenarioTracker.java:478-482).
+ * The dice are the campaign's own for this battle and unit. No dice are rolled
+ * for any other unit, or without a campaign.
+ */
+function squadWreckIsLost(
+  delta: IUnitCombatDelta,
+  matchId: string,
+  campaign: SalvageDiceCampaign | undefined,
+): boolean {
+  const isSquad = Object.keys(delta.internalsRemaining).some(
+    (place) => trooperIndexOf(place) !== undefined,
+  );
+  if (!campaign || !delta.destroyed || !isSquad) return false;
+  const random = createKeyedRandom(
+    campaign,
+    `salvage-battle-armor:${matchId}:${delta.unitId}`,
+  );
+  const die = () => Math.floor(random() * 6) + 1;
+  return die() + die() < 10;
+}
 export function aggregateSalvageCandidates(
   outcome: ICombatOutcome,
   options?: {
     /** The campaign's options, for its price settings. */
     readonly priceOptions?: Partial<ICampaignOptions>;
+    readonly campaign?: SalvageDiceCampaign;
     readonly lookup?: UnitMetadataLookup;
     readonly newPrices?: SalvageNewPrices;
     readonly hostileTerritory?: boolean;
@@ -266,6 +295,7 @@ export function aggregateSalvageCandidates(
       : delta.finalStatus !== UnitFinalStatus.Intact &&
         delta.finalStatus !== UnitFinalStatus.Ejected;
     if (!isSalvageEligibleAfterExit(exitReason, stayedEligible)) continue;
+    if (squadWreckIsLost(delta, outcome.matchId, options?.campaign)) continue;
     const baseline = options?.initialStructure?.get(delta.unitId) ?? null;
     const damageLevel = classifyDamageLevel(delta, baseline);
     const meta = lookup(delta.unitId);
@@ -336,9 +366,12 @@ export function computeSalvage(
   contract: IContract | null,
   options?: {
     readonly priceOptions?: Partial<ICampaignOptions>;
+    readonly campaign?: SalvageDiceCampaign;
     readonly lookup?: UnitMetadataLookup;
     readonly newPrices?: SalvageNewPrices;
     readonly hostileTerritory?: boolean;
+    /** The employer takes every wreck and pays the share, as on exchange. */
+    readonly clanSalvageClause?: boolean;
     readonly initialStructure?: ReadonlyMap<
       string,
       Readonly<Record<string, number>>
@@ -349,6 +382,7 @@ export function computeSalvage(
     options?.hostileTerritory ?? contract?.hostileTerritory ?? false;
   const pool = aggregateSalvageCandidates(outcome, {
     priceOptions: options?.priceOptions,
+    campaign: options?.campaign,
     lookup: options?.lookup,
     newPrices: options?.newPrices,
     hostileTerritory,
@@ -364,7 +398,7 @@ export function computeSalvage(
     };
   }
   const percent = resolveSalvagePercent(contract);
-  if (contract.salvageRights === 'Exchange')
+  if (contract.salvageRights === 'Exchange' || options?.clanSalvageClause)
     return splitForCash(pool, percent, outcome);
   return applyHostileTerritoryModifier(splitByContract(pool, percent), outcome);
 }

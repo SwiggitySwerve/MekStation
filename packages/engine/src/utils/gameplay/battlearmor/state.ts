@@ -36,6 +36,7 @@ interface ICreateBattleArmorCombatStateParams {
   readonly hasMagneticClaws?: true;
   readonly swarmDamage?: IBattleArmorCombatState['swarmDamage'];
   readonly jumpsOnBooster?: true;
+  readonly fireResistant?: true;
   readonly motion?: 'vtol' | 'umu';
 }
 
@@ -73,6 +74,7 @@ export function createBattleArmorCombatState(
     ...(params.hasMagneticClaws && { hasMagneticClaws: true }),
     ...(params.swarmDamage && { swarmDamage: params.swarmDamage }),
     ...(params.jumpsOnBooster && { jumpsOnBooster: true }),
+    ...(params.fireResistant && { fireResistant: true }),
     ...(params.motion && { motion: params.motion }),
     destroyed: false,
   };

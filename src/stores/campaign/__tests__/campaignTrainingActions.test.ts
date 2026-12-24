@@ -1,7 +1,8 @@
 import { createCampaign } from '@/types/campaign/Campaign';
 import { Money } from '@/types/campaign/Money';
 
-import { payForSkillTraining } from '../campaignTrainingActions';
+import { trainForMoney } from '../campaignTrainingActions';
+import { useCampaignPersistenceStore } from '../useCampaignPersistenceStore';
 import { useCampaignStore } from '../useCampaignStore';
 
 const pilot = {
@@ -10,38 +11,53 @@ const pilot = {
   skills: { gunnery: 4, piloting: 5 },
 };
 
-describe('payForSkillTraining', () => {
+describe('trainForMoney', () => {
   const store = useCampaignStore();
-  const saveCampaign = jest.fn(async () => ({ committed: true }));
+  const commitRosterChange = jest.fn(async () => ({ committed: true }));
 
-  beforeEach(() => {
-    jest.clearAllMocks();
+  const company = (balance: number) => {
     const campaign = createCampaign('Training', 'mercenary');
     store.setState({
       campaign: {
         ...campaign,
-        finances: { transactions: [], balance: new Money(5_000_000) },
+        options: { ...campaign.options, trainingCostsMoney: true },
+        finances: { transactions: [], balance: new Money(balance) },
       },
-      saveCampaign: saveCampaign as never,
+      commitRosterChange: commitRosterChange as never,
+    });
+  };
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    useCampaignPersistenceStore.setState({ dirty: false });
+  });
+
+  it('sends one entry that names the step, at the campaign price', async () => {
+    company(5_000_000);
+    expect(await trainForMoney(pilot, 'gunnery')).toEqual({ applied: true });
+
+    const [, , change] = commitRosterChange.mock.calls[0] as unknown[];
+    expect(change).toMatchObject({
+      finances: {
+        balance: new Money(3_000_000),
+        transactions: [
+          {
+            id: expect.stringMatching(
+              /^tx-training-p1-gunnery-3-\d{4}-\d\d-\d\d$/,
+            ),
+            description: 'Gunnery 3 training for Mara Voss',
+          },
+        ],
+      },
     });
   });
 
-  it('takes the price from the campaign, records it and saves', () => {
-    payForSkillTraining(pilot, 'gunnery', 2_000_000);
-
-    const finances = store.getState().campaign!.finances;
-    expect(finances.balance.amount).toBe(3_000_000);
-    expect(finances.transactions).toHaveLength(1);
-    expect(finances.transactions[0].description).toBe(
-      'Gunnery 3 training for Mara Voss',
-    );
-    expect(saveCampaign).toHaveBeenCalledTimes(1);
-  });
-
-  it('records nothing for a free step', () => {
-    payForSkillTraining(pilot, 'gunnery', 0);
-
-    expect(store.getState().campaign!.finances.transactions).toHaveLength(0);
-    expect(saveCampaign).not.toHaveBeenCalled();
+  it('sends nothing the campaign cannot pay for', async () => {
+    company(1_000_000);
+    expect(await trainForMoney(pilot, 'gunnery')).toMatchObject({
+      applied: false,
+      reason: expect.stringMatching(/^Training costs/),
+    });
+    expect(commitRosterChange).not.toHaveBeenCalled();
   });
 });

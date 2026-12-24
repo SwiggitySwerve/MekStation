@@ -112,6 +112,15 @@ export interface IAcquisitionRequest {
   /** The refit that ordered it and takes it when it arrives. */
   readonly refitOrderId?: string;
 
+  /**
+   * Each unit is rolled for. Absent on an order of an older save, where one
+   * roll decides the whole order.
+   */
+  readonly rollPerItem?: boolean;
+
+  /** The order these units were found for, when they left it on their own. */
+  readonly splitFrom?: string;
+
   /** Current status in acquisition lifecycle */
   readonly status: AcquisitionStatus;
 
