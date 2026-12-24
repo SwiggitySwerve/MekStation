@@ -126,7 +126,7 @@ function Condition({
   if (state.kind === 'unrecorded') return null;
   const lines: readonly [string, string][] = [
     ['Armor', state.armor.summary],
-    ['Structure', state.structure.summary],
+    [state.structureLabel, state.structure.summary],
     ['Ammunition', state.ammo.summary],
   ];
   return (
@@ -167,7 +167,7 @@ function Condition({
             group={state.armor}
           />
           <ConditionTable
-            caption={`Structure for ${name}`}
+            caption={`${state.structureLabel} for ${name}`}
             head="Location"
             group={state.structure}
           />

@@ -18,6 +18,7 @@ import {
   soloFormationFor,
 } from '@/lib/campaign/battle/soloDeploymentCapacity';
 import {
+  opponentCount,
   selectClosestOpponentUnits,
   selectOpponentUnits,
   type AssignedForceUnit,
@@ -93,14 +94,15 @@ function opponentUnits(
   player: readonly AssignedForceUnit[],
   opponentRef: string | undefined,
 ): readonly AssignedForceUnit[] {
-  const count = player.length;
+  const count = opponentCount(player);
   if (opponentRef === undefined) {
     const playerBV = fieldedBattleValue(campaignId, player);
     return playerBV > 0
       ? selectClosestOpponentUnits({
           battleValueOf: (unitRef) =>
             fieldedBattleValue(campaignId, [{ unitRef }]),
-          count,
+          count: player.length,
+          fewest: count,
           playerBV,
         })
       : selectOpponentUnits({ count, seed: `${campaignId}:${missionId}` });

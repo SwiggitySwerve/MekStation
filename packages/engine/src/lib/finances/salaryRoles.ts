@@ -13,6 +13,9 @@ import type { PayRole } from '@/types/campaign/options/payRoles';
 
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 
+/** Months of salary a recruit costs (MekHQ e7adc2c6f RecruitmentCosts.java:42). */
+export const RECRUIT_SALARY_MONTHS = 2;
+
 /** The base monthly salary of a role that has no entry of its own. */
 const UNASSIGNED_MONTHLY_SALARY = 400;
 

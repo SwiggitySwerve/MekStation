@@ -1,6 +1,6 @@
 /**
  * The readable form of a part name that carries an internal id: an ammunition
- * bin or a structure location. Saved ids and names are not changed.
+ * bin, a structure location or a trooper's replacement. Saved ids and names are not changed.
  */
 import { getEquipmentEntry } from '@/utils/construction/equipmentBV/resolution';
 
@@ -52,6 +52,8 @@ const structureName = (location: string): string =>
  */
 export function displayPartNames(text: string): string {
   return text
+    .replace(/^replacement-trooper$/, 'Replacement Troopers')
+    .replace(/^battle-armor(?:-pt)?$/, 'Battle Armor Points')
     .replace(/Ammo Rounds \(([^()]*)\)/g, (_, bin: string) => ammoBinName(bin))
     .replace(/Internal Structure \(([^()]*)\)/g, (_, at: string) =>
       structureName(at),

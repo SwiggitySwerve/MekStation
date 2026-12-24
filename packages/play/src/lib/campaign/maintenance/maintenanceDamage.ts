@@ -38,6 +38,7 @@ import {
 } from '@/types/campaign/UnitCombatState';
 import { VTOLLocation } from '@/types/construction/UnitLocation';
 import { ENGINE_DESTRUCTION_THRESHOLD } from '@/utils/gameplay/criticalHitResolution/constants';
+import { isTrooperLocation } from '@/utils/gameplay/infantry/smallUnitLocations';
 import { entryAt } from '@/utils/indexed';
 
 import { buildTicketsFromUnitState } from '../repair/repairQueueBuilder';
@@ -191,7 +192,8 @@ export function breakParts(
   const structure = Object.entries(limits.maxStructurePerLocation).flatMap(
     ([location, max]): IMaintenanceDamage[] => {
       const left = state.currentStructurePerLocation[location] ?? max;
-      if (left <= 0 || gone(location)) return [];
+      // Troopers are not parts, so no check is made for them.
+      if (left <= 0 || gone(location) || isTrooperLocation(location)) return [];
       const cost = check();
       const lost =
         cost >= DESTROYED &&

@@ -76,7 +76,7 @@ describe('CreateCampaignPage RosterStep', () => {
     expect(listSavedDesignsMock).toHaveBeenCalledWith();
   });
 
-  it('offers saved vehicles and aircraft by family, and no troopers', async () => {
+  it('offers saved vehicles, aircraft and troopers by family, and no ProtoMechs', async () => {
     const onAddTemplateUnit = jest.fn();
     const saved = (id: string, unitType: UnitType) => ({
       id,
@@ -112,7 +112,12 @@ describe('CreateCampaignPage RosterStep', () => {
       fireEvent.click(button);
     expect(
       onAddTemplateUnit.mock.calls.map(([, , unitRef]) => unitRef),
-    ).toEqual(['vehicles:custom-tank', 'aerospace:custom-fighter']);
+    ).toEqual([
+      'vehicles:custom-tank',
+      'aerospace:custom-fighter',
+      'infantry:custom-platoon',
+      'battlearmor:custom-squad',
+    ]);
   });
 
   it('shows representative unit names and passes unitRef when adding a template unit', async () => {

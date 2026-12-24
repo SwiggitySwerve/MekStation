@@ -6,6 +6,10 @@ import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
 import { createAerospaceCombatState } from '@/utils/gameplay/aerospace/state';
 import { createBattleArmorCombatState } from '@/utils/gameplay/battlearmor/state';
+import {
+  PLATOON_LOCATION,
+  trooperLocation,
+} from '@/utils/gameplay/infantry/smallUnitLocations';
 import { createInfantryCombatStateFromUnit } from '@/utils/gameplay/infantry/state';
 import { createProtoMechCombatState } from '@/utils/gameplay/protomech/state';
 import { hasSPA } from '@/utils/gameplay/spaModifiers/canonicalize';
@@ -126,12 +130,27 @@ function buildAerospaceCombatState(
   return { kind: 'aero', state };
 }
 
+/**
+ * A platoon that carries losses starts with the troopers it has left. Its
+ * `startingTroopers` stays the design's, which is what MegaMek measures losses
+ * against (Entity.java `getInternalRemainingPercent`).
+ */
 function buildInfantryCombatState(
   unit: IGameUnit,
   unitType: UnitType,
+  condition?: IGameUnit['campaignCondition'],
 ): CombatStateEnvelope {
   const init = requireInit(unit, unitType, 'infantryInit');
-  const state = createInfantryCombatStateFromUnit(init);
+  const whole = createInfantryCombatStateFromUnit(init);
+  const left = condition?.structure[PLATOON_LOCATION];
+  const state =
+    left === undefined
+      ? whole
+      : {
+          ...whole,
+          survivingTroopers: left,
+          fieldGunCrew: Math.min(whole.fieldGunCrew, left),
+        };
   // ComputeTargetToHitMods.java:337 asks for leg infantry, on foot or on a
   // beast that walks. Added only with the ability, so other battles' states
   // are as before.
@@ -174,9 +193,14 @@ function buildProtoMechCombatState(
   };
 }
 
+/**
+ * A squad that carries losses starts with its dead troopers dead and each other
+ * one with the armor it has left. The squad keeps its full size.
+ */
 function buildBattleArmorCombatState(
   unit: IGameUnit,
   unitType: UnitType,
+  condition?: IGameUnit['campaignCondition'],
 ): CombatStateEnvelope {
   const init = requireInit(unit, unitType, 'battleArmorInit');
   assertRequiredFields(unit, unitType, [
@@ -184,26 +208,34 @@ function buildBattleArmorCombatState(
     ['battleArmorInit.armorPointsPerTrooper', init.armorPointsPerTrooper],
   ]);
 
-  return {
-    kind: 'squad',
-    state: createBattleArmorCombatState({
-      unitId: unit.id,
-      squadSize: init.squadSize,
-      armorPointsPerTrooper: init.armorPointsPerTrooper,
-      stealthKind: init.stealthKind,
-      hasCamoSystem: init.hasCamoSystem,
-      hasMagneticClamp: init.hasMagneticClamp,
-      hasVibroClaws: init.hasVibroClaws,
-      vibroClawCount: init.vibroClawCount,
-      hasMyomerBooster: init.hasMyomerBooster,
-      hasBodyLauncher: init.hasBodyLauncher,
-      cannotClimbLegs: init.cannotClimbLegs,
-      hasMagneticClaws: init.hasMagneticClaws,
-      swarmDamage: init.swarmDamage,
-      jumpsOnBooster: init.jumpsOnBooster,
-      motion: init.motion,
-    }),
-  };
+  const whole = createBattleArmorCombatState({
+    unitId: unit.id,
+    squadSize: init.squadSize,
+    armorPointsPerTrooper: init.armorPointsPerTrooper,
+    stealthKind: init.stealthKind,
+    hasCamoSystem: init.hasCamoSystem,
+    hasMagneticClamp: init.hasMagneticClamp,
+    hasVibroClaws: init.hasVibroClaws,
+    vibroClawCount: init.vibroClawCount,
+    hasMyomerBooster: init.hasMyomerBooster,
+    hasBodyLauncher: init.hasBodyLauncher,
+    cannotClimbLegs: init.cannotClimbLegs,
+    hasMagneticClaws: init.hasMagneticClaws,
+    swarmDamage: init.swarmDamage,
+    jumpsOnBooster: init.jumpsOnBooster,
+    motion: init.motion,
+  });
+  if (!condition) return { kind: 'squad', state: whole };
+  const troopers = whole.troopers.map((trooper, index) => {
+    const location = trooperLocation(index);
+    const alive = entryAt(condition.structure, location) > 0;
+    return {
+      ...trooper,
+      alive,
+      armorRemaining: alive ? entryAt(condition.armor, location) : 0,
+    };
+  });
+  return { kind: 'squad', state: { ...whole, troopers } };
 }
 
 function requireInit<K extends keyof IGameUnit>(

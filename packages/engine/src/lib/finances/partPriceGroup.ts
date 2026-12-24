@@ -2,6 +2,7 @@
  * Which group of the campaign's price settings one part belongs to. Repairs,
  * orders, sales and refits all name their parts to this function.
  */
+import { isSuit } from '@/lib/unit-cost/smallUnitParts';
 import { getEquipmentEntry } from '@/utils/construction/equipmentBV/resolution';
 
 const letters = (text: string): string =>
@@ -58,6 +59,8 @@ const PHYSICAL =
 
 /** The group of a part by its name or catalog id. */
 export function partPriceGroup(part: string): string {
+  // A suit's name repeats its weapons, which are not what is bought.
+  if (isSuit(part)) return 'other';
   const entry = getEquipmentEntry(part);
   const name = letters(`${entry?.name ?? ''} ${part}`);
   // Only a bin's record counts its shots by the ton.

@@ -13,11 +13,16 @@ import type {
   IUnitMountedPart,
 } from '@/types/campaign/UnitCombatState';
 
+import { SUIT_ARMOR } from '@/lib/unit-cost/smallUnitParts';
 import { AvailabilityRating } from '@/types/campaign/acquisition/acquisitionTypes';
 import { getAllUnits } from '@/types/campaign/Campaign';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { campaignOptionSections } from '@/types/campaign/options/workingOptions';
 import { isCenterTorso } from '@/types/campaign/UnitCombatState';
+import {
+  isTrooperLocation,
+  trooperIndexOf,
+} from '@/utils/gameplay/infantry/smallUnitLocations';
 
 import { companyPartPrice } from '../contracts/employerSupport';
 import {
@@ -28,6 +33,7 @@ import {
 } from '../dayPipeline';
 import { WHOLE_SYSTEMS } from '../maintenance/maintenanceParts';
 import { partIdFor } from '../partIdentity';
+import { armorPartOf } from '../repair/locationParts';
 import { orderPriceRefusal, payForOrder } from '../repair/orderPayment';
 import { displayPartNames } from '../repair/partDisplayName';
 import { partsNeeded, type IPartNeed } from '../repair/partsNeeded';
@@ -78,7 +84,23 @@ function carriedParts(limits: IUnitMaxState): readonly ICarried[] {
   // PartsInUseManager.java:248-269: only a 'Mech has a center torso, and every
   // vehicle location counts as one that is not repaired.
   const mech = locations.some(([location]) => isCenterTorso(location));
-  const structure = locations.map(([location, count]) => ({
+  // Suits are stocked as other parts (java:303); a platoon's soldiers are not
+  // parts (java:324).
+  const troopers = locations.filter(
+    ([place]) => trooperIndexOf(place) !== undefined,
+  );
+  const suits =
+    troopers.length > 0 && limits.newPrice?.suitPart
+      ? [
+          {
+            kind: 'Other' as const,
+            partName: limits.newPrice.suitPart,
+            count: troopers.length,
+          },
+        ]
+      : [];
+  const frame = locations.filter(([location]) => !isTrooperLocation(location));
+  const structure = frame.map(([location, count]) => ({
     kind: (!mech || isCenterTorso(location)
       ? 'NonRepairableLocation'
       : /^(?:head|hd)$/i.test(location)
@@ -107,7 +129,7 @@ function carriedParts(limits: IUnitMaxState): readonly ICarried[] {
       ];
     },
   );
-  return [...structure, ...mounted];
+  return [...structure, ...suits, ...mounted];
 }
 
 /** A spare the stores should hold, and the units that carry it. */
@@ -132,6 +154,9 @@ function stockLevels(campaign: ICampaign): readonly IStockLevel[] {
     const full = campaign.unitMaxStates?.[unitId];
     if (!full) continue;
     const armor = Object.values(full.maxArmorPerLocation);
+    const armorPart = armorPartOf(
+      Object.keys(full.maxArmorPerLocation)[0] ?? '',
+    );
     const spare = (
       kind: StockKind,
       part: string,
@@ -149,8 +174,8 @@ function stockLevels(campaign: ICampaign): readonly IStockLevel[] {
     levels.push(
       spare(
         'Armor',
-        'standard-armor-pt',
-        'Armor Points',
+        armorPart,
+        armorPart === SUIT_ARMOR ? displayPartNames(armorPart) : 'Armor Points',
         armor.reduce((sum, one) => sum + one, 0),
       ),
       ...Object.entries(full.maxAmmoPerBin).map(([bin, rounds]) =>

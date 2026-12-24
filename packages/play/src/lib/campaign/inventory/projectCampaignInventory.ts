@@ -32,6 +32,7 @@ import {
   salvageBayEntries,
 } from '@/lib/campaign/salvage/salvageAcceptance';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
+import { isTrooperLocation } from '@/utils/gameplay/infantry/smallUnitLocations';
 
 // =============================================================================
 // Projection Inputs
@@ -66,6 +67,10 @@ export function projectRepairBay(
     kind: ticket.kind,
     location: ticket.location ?? null,
     ...(ticket.componentName && { componentName: ticket.componentName }),
+    ...(ticket.kind === 'structure' &&
+      isTrooperLocation(ticket.location ?? '') && {
+        replacements: ticket.pointsToRestore,
+      }),
     ...(ticket.partsRequired.length === 0 && { needsNoParts: true as const }),
     expectedHours: ticket.expectedHours,
     partsReady: ticket.partsRequired.every((part) => part.matched),

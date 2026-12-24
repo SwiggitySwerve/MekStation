@@ -12,13 +12,17 @@ import type {
 
 import {
   pilotStatusDisplayLabel,
-  repairKindDisplayLabel,
   repairStatusDisplayLabel,
+  repairWorkLabel,
   unitLocationDisplayLabel,
 } from '@/components/campaign/campaignStatusLabels';
 import { isActiveRepairTicket } from '@/lib/campaign/repair/repairTicketLifecycle';
 import { formatTechHours } from '@/lib/campaign/repair/techHours';
 import { plural } from '@/utils/formatting/plural';
+import {
+  isSmallUnitRecord,
+  isTrooperLocation,
+} from '@/utils/gameplay/infantry/smallUnitLocations';
 
 export interface IConditionMeasure {
   readonly key: string;
@@ -38,6 +42,8 @@ export type RosterCondition =
       readonly kind: 'recorded';
       readonly armor: IConditionGroup;
       readonly structure: IConditionGroup;
+      /** A platoon's or squad's structure is its troopers. */
+      readonly structureLabel: 'Structure' | 'Troopers';
       readonly ammo: IConditionGroup;
       readonly destroyedLocations: readonly string[];
       readonly destroyedComponents: readonly string[];
@@ -154,6 +160,9 @@ function condition(unit: ISoloRosterUnit): RosterCondition {
       'location',
       recorded,
     ),
+    structureLabel: isSmallUnitRecord(state.currentStructurePerLocation)
+      ? 'Troopers'
+      : 'Structure',
     structure: group(
       measures(
         state.currentStructurePerLocation,
@@ -177,7 +186,7 @@ function condition(unit: ISoloRosterUnit): RosterCondition {
 }
 
 export function repairKindLabel(ticket: IRepairTicket): string {
-  return repairKindDisplayLabel(ticket.kind);
+  return repairWorkLabel(ticket);
 }
 
 export function repairStatusLabel(ticket: IRepairTicket): string {
@@ -190,7 +199,14 @@ export function repairTarget(ticket: IRepairTicket): string {
   if (ticket.location) parts.push(unitLocationDisplayLabel(ticket.location));
   if (ticket.ammoBinId) parts.push(`Bin ${ticket.ammoBinId}`);
   if (ticket.pointsToRestore !== undefined)
-    parts.push(plural(ticket.pointsToRestore, 'point'));
+    parts.push(
+      plural(
+        ticket.pointsToRestore,
+        ticket.kind === 'structure' && isTrooperLocation(ticket.location ?? '')
+          ? 'trooper'
+          : 'point',
+      ),
+    );
   return parts.join(' · ');
 }
 

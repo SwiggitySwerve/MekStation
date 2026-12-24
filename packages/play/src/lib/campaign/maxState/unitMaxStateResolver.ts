@@ -234,9 +234,10 @@ export async function readUnitDesign(
 }
 
 /**
- * A saved entry given the price, upkeep facts, 'Mech engine part or crew trade
- * it lacks, else null. Limits and a saved price are kept; a saved custom version
- * is read at that version.
+ * A saved entry given the price, upkeep facts, 'Mech engine part, suit part
+ * (with the part prices that go with it) or crew trade it lacks, else null.
+ * Limits and a saved price are kept; a saved custom version is read at that
+ * version.
  */
 async function withMissingFacts(
   unit: IMaxStateRosterUnit,
@@ -246,7 +247,9 @@ async function withMissingFacts(
   const { unitRef, sourceVersion } = unit;
   const saved = limits.newPrice;
   const mech = saved?.priceGroup?.startsWith('mech');
-  const priced = saved?.upkeep && (saved.enginePart || !mech);
+  const squad = saved?.priceGroup === 'battleArmor';
+  const priced =
+    saved?.upkeep && (saved.enginePart || !mech) && (saved.suitPart || !squad);
   if (!unitRef || (priced && limits.crewRole)) return null;
   try {
     const { newPrice, crewRole } = designFacts(
@@ -255,7 +258,9 @@ async function withMissingFacts(
     const { enginePart = saved?.enginePart, upkeep = saved?.upkeep } =
       newPrice ?? {};
     // Nothing new to add when neither can be read from the design.
-    const same = enginePart === saved?.enginePart && upkeep === saved?.upkeep;
+    const suitPart = saved?.suitPart ? undefined : newPrice?.suitPart;
+    const same =
+      enginePart === saved?.enginePart && upkeep === saved?.upkeep && !suitPart;
     const price = !saved
       ? newPrice
       : same || priced
@@ -264,6 +269,10 @@ async function withMissingFacts(
             ...saved,
             ...(enginePart && { enginePart }),
             ...(upkeep && { upkeep }),
+            ...(suitPart && {
+              suitPart,
+              partPrices: { ...newPrice?.partPrices, ...saved.partPrices },
+            }),
           };
     const trade = limits.crewRole ? undefined : crewRole;
     return price || trade
@@ -286,8 +295,8 @@ async function withMissingFacts(
  * Resolve maxima for every roster unit that has no entry yet.
  *
  * Returns newly resolved entries, and verified entries that lacked a new price,
- * a 'Mech engine part or a crew trade, with their limits unchanged. Units that cannot be
- * resolved are absent from the result.
+ * a 'Mech engine part, a suit part or a crew trade, with their limits
+ * unchanged. Units that cannot be resolved are absent from the result.
  */
 export async function resolveMissingUnitMaxStates(
   units: readonly IMaxStateRosterUnit[],
@@ -411,6 +420,7 @@ async function nextAssignedLimits(
       next.mountedParts?.length === limits.mountedParts?.length &&
       next.newPrice?.cBills === limits.newPrice?.cBills &&
       next.newPrice?.enginePart === limits.newPrice?.enginePart &&
+      next.newPrice?.suitPart === limits.newPrice?.suitPart &&
       // A price saved without the facts of upkeep takes them on this load.
       !next.newPrice?.upkeep === !limits.newPrice?.upkeep
       ? KEEP
