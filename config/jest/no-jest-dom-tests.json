@@ -2731,6 +2731,7 @@
   "packages/server/src/lib/replay-library/__tests__/persistQuickGame.test.ts",
   "packages/server/src/lib/replay-library/__tests__/storedBvRepair.cost.test.ts",
   "packages/server/src/lib/replay-library/__tests__/storedBvRepair.test.ts",
+  "packages/server/src/lib/server/__tests__/homeDoorGuests.test.ts",
   "packages/server/src/lib/server/__tests__/parseRequestUrl.test.ts",
   "packages/server/src/lib/simulation-files/__tests__/eventLogPersistence.integration.test.ts",
   "packages/server/src/lib/simulation-files/__tests__/integration.reportAndSnapshot.test.ts",

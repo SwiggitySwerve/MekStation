@@ -94,9 +94,11 @@ describe('data import', () => {
       path.join(userData, 'matches', 'multiplayer-matches.db'),
     );
     matches.exec(
-      `CREATE TABLE mp_matches (id TEXT); INSERT INTO mp_matches VALUES ('${unit}-match');
+      `CREATE TABLE mp_matches (match_id TEXT); INSERT INTO mp_matches VALUES ('${unit}-match');
       CREATE TABLE mp_device_signing_key (id INTEGER PRIMARY KEY, private_key TEXT);
-      INSERT INTO mp_device_signing_key VALUES (1, 'key of ${name}'); PRAGMA user_version = 1;`,
+      INSERT INTO mp_device_signing_key VALUES (1, 'key of ${name}');
+      CREATE TABLE mp_home_guests (match_id TEXT, player_id TEXT, private_key TEXT, PRIMARY KEY (match_id, player_id));
+      INSERT INTO mp_home_guests VALUES ('${unit}-match', 'pid_friend', 'guest of ${name}'); PRAGMA user_version = 1;`,
     );
     matches.close();
     await fs.writeFile(path.join(data, 'units', `${unit}.mtf`), unit);
@@ -149,6 +151,12 @@ describe('data import', () => {
       'SELECT private_key AS key FROM mp_device_signing_key',
     );
 
+  const guestKeys = (userData: string) =>
+    query(
+      path.join(userData, 'matches', 'multiplayer-matches.db'),
+      'SELECT private_key AS key FROM mp_home_guests',
+    );
+
   beforeEach(async () => {
     root = await fs.mkdtemp(path.join(os.tmpdir(), 'mekstation-import-'));
     zip = path.join(root, 'export.zip');
@@ -174,7 +182,7 @@ describe('data import', () => {
     expect(
       query(
         path.join(empty, 'matches', 'multiplayer-matches.db'),
-        'SELECT id FROM mp_matches',
+        'SELECT match_id AS id FROM mp_matches',
       ),
     ).toEqual([{ id: 'atlas-match' }]);
     expect(
@@ -183,6 +191,7 @@ describe('data import', () => {
     // Exports carry no sign-ins, so there is none to give.
     expect(signIn(empty)).toEqual([{ hash: null }]);
     expect(signingKey(empty)).toEqual([]);
+    expect(guestKeys(empty)).toEqual([]);
   });
 
   it('replaces existing data, keeps it aside and keeps its sign-ins', async () => {
@@ -199,6 +208,8 @@ describe('data import', () => {
     expect(units(mine)).toEqual([{ id: 'atlas' }]);
     expect(signIn(mine)).toEqual([{ hash: 'secret' }]);
     expect(signingKey(mine)).toEqual([{ key: 'key of mine' }]);
+    // The imported data does not hold the game that friend joined.
+    expect(guestKeys(mine)).toEqual([]);
     await expect(
       fs.access(path.join(mine, 'data', 'units', 'locust.mtf')),
     ).rejects.toThrow();
@@ -214,6 +225,35 @@ describe('data import', () => {
     await swapIn(mine, journal);
     expect(units(mine)).toEqual([{ id: 'atlas' }]);
     expect(units(path.join(mine, 'previous-data'))).toEqual([{ id: 'locust' }]);
+  });
+
+  it('keeps the keys of friends for a game both sides hold', async () => {
+    // The same game on both sides, as after playing on from an export.
+    const from = await profile('from', 'atlas', 's');
+    await exportUserData(sourcesOf(from), zip);
+    const mine = await profile('mine', 'atlas', 's');
+
+    await stageImport(zip, stagingOf(mine), { versionRefusal: anyVersion });
+    await swapIn(mine, await journalFor(mine));
+
+    expect(guestKeys(mine)).toEqual([{ key: 'guest of mine' }]);
+  });
+
+  it('imports into data saved before friends were kept', async () => {
+    const from = await profile('from', 'atlas', 's');
+    await exportUserData(sourcesOf(from), zip);
+    const mine = await profile('mine', 'locust', 's');
+    const older = new DatabaseSync(
+      path.join(mine, 'matches', 'multiplayer-matches.db'),
+    );
+    older.exec('DROP TABLE mp_home_guests');
+    older.close();
+
+    await stageImport(zip, stagingOf(mine), { versionRefusal: anyVersion });
+    await swapIn(mine, await journalFor(mine));
+
+    expect(guestKeys(mine)).toEqual([]);
+    expect(signingKey(mine)).toEqual([{ key: 'key of mine' }]);
   });
 
   it.each([1, 2, 3, 4])(
@@ -239,7 +279,7 @@ describe('data import', () => {
       expect(
         query(
           path.join(mine, 'matches', 'multiplayer-matches.db'),
-          'SELECT id FROM mp_matches',
+          'SELECT match_id AS id FROM mp_matches',
         ),
       ).toEqual([{ id: 'locust-match' }]);
       expect((await fs.readdir(mine)).sort()).toEqual([

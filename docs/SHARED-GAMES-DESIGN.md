@@ -129,7 +129,7 @@ Battles from before step 1 stay readable as they are and are never signed afterw
 
 - Built: the host can open a second listener for one battle, on one private address, for people with the code. It serves only that battle; the app itself still answers only its own computer (`packages/server/src/lib/server/homeDoor.ts`).
 - Let a friend join a co-op campaign the same way. Today the listener refuses it.
-- Keep a friend's seat when the host closes and opens the listener again. Today the friend comes back as somebody new.
+- Built: a friend who comes back with the new code, from the same browser, is the same player with the same seat, also after a restart. Their key stays in the host's match database and is left out of Export Data.
 - Send the first entry, fingerprints and signatures to the players' devices and check them there. In a browser on plain `http` this needs the small library named above.
 - Decide which device's key leads a game, and show it when a player joins. Today an entry signed by another key is accepted if the signature is right.
 - Tell the players which entry is damaged, and offer them the intact part. Today only the server's log says it.

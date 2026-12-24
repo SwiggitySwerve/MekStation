@@ -78,6 +78,7 @@ import {
   RoomCodeCollisionError,
   MatchNotFoundError,
   MatchStoreSequenceCollisionError,
+  type IHomeGuestBook,
   type IMatchMeta,
   type IMatchMetaPatch,
   type IMatchCombatOutcomeOutbox,
@@ -163,6 +164,7 @@ import {
   sameStoredEvents,
 } from './history/activatedRewindPath';
 import { matchStreamRef } from './history/GmCombatRewindPreview';
+import { SqliteHomeGuestBook } from './homeGuestBook';
 import {
   importLegacyMatchEvents,
   type IImportLegacyMatchEventsDeps,
@@ -680,6 +682,7 @@ export class DurableMatchStore
   private readonly db: Database.Database;
   private readonly record: MatchRecordBook;
   private readonly exchange: MatchRecordExchange;
+  readonly homeGuests: IHomeGuestBook;
 
   /**
    * Open (and migrate) the SQLite-backed match store. The constructor
@@ -714,6 +717,7 @@ export class DurableMatchStore
     migrateMatchRecords(this.db, ['mp_match_events', EVENTS_SUPERSEDED_TABLE]);
     this.record = new MatchRecordBook(this.db);
     this.exchange = new MatchRecordExchange(this.db, this.record);
+    this.homeGuests = new SqliteHomeGuestBook(this.db);
     // Capability tables are not in this.db — see durableCapabilityPorts.
     bindDurableCapabilityPorts(this, options);
   }

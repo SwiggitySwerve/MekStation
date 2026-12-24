@@ -513,6 +513,25 @@ export type JournalBatchRecovery =
       readonly retryable?: true;
     };
 
+/** A friend who joined through the home door, as the store keeps them. */
+export interface IKeptGuest {
+  readonly playerId: string;
+  readonly displayName: string;
+  /** Ed25519 public key (32 bytes raw), base64. */
+  readonly publicKey: string;
+  /** The matching private key, pkcs8 PEM. */
+  readonly privateKey: string;
+  /** SHA-256, in hex, of the newest session secret; the secret is not kept. */
+  readonly sessionDigest: string;
+}
+
+/** The home door guests of each game. */
+export interface IHomeGuestBook {
+  find(matchId: string, sessionDigest: string): IKeptGuest | undefined;
+  /** Adds a guest, or updates the one with the same player id. */
+  keep(matchId: string, guest: IKeptGuest): void;
+}
+
 /**
  * `IMatchStore` — the persistence boundary for the multiplayer server.
  *
@@ -529,6 +548,9 @@ export interface IMatchStore
     Partial<IEventHistoryBranchPort>,
     Partial<ICampaignSessionParticipantPort>,
     Partial<IParticipantDeliveryCursorPort> {
+  /** Kept home door guests; a store without it forgets them. */
+  readonly homeGuests?: IHomeGuestBook;
+
   /**
    * Persist a brand-new match. Implementations MUST reject if a match
    * with the same `matchId` already exists.

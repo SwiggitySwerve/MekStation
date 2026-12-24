@@ -95,17 +95,25 @@ function send(
   });
 }
 
-const join = (port: number, code: string, name = 'Robin') =>
+const join = (port: number, code: string, name = 'Robin', cookie = '') =>
   send(
     port,
     'POST',
     '/door',
-    { 'Content-Type': 'application/x-www-form-urlencoded' },
+    {
+      'Content-Type': 'application/x-www-form-urlencoded',
+      ...(cookie ? { Cookie: cookie } : {}),
+    },
     new URLSearchParams({ code, name }).toString(),
   );
 
-async function session(port: number, code: string, name?: string) {
-  const reply = await join(port, code, name);
+async function session(
+  port: number,
+  code: string,
+  name?: string,
+  earlier?: string,
+) {
+  const reply = await join(port, code, name, earlier);
   expect(reply.status).toBe(303);
   const cookies = reply.headers['set-cookie'] ?? [];
   return cookies.map((cookie) => cookie.split(';')[0]).join('; ');
@@ -288,8 +296,26 @@ describe('home door code', () => {
     expect(reply.headers.location).toBe('/multiplayer/lobby/ABC234');
     const [cookie] = reply.headers['set-cookie'] ?? [];
     expect(cookie).toMatch(
-      /^mekstation_door_session=[\w-]{43}; Path=\/; HttpOnly; SameSite=Strict$/,
+      /^mekstation_door_session_match-1=[\w-]{43}; Path=\/; Max-Age=5184000; HttpOnly; SameSite=Strict$/,
     );
+  });
+
+  it('gives a friend their player back when the door is opened again', async () => {
+    const first = await open();
+    const before = await session(first.port, first.code, 'Robin');
+    const { playerId } = await identity(first.port, before);
+    await door.close();
+
+    const again = await open();
+    // The old session alone opens nothing: the new code is needed.
+    expect(
+      (await send(again.port, 'GET', '/multiplayer', { Cookie: before }))
+        .status,
+    ).toBe(403);
+    const after = await session(again.port, again.code, 'Robin', before);
+    expect((await identity(again.port, after)).playerId).toBe(playerId);
+    const other = await session(again.port, again.code, 'Robin');
+    expect((await identity(again.port, other)).playerId).not.toBe(playerId);
   });
 
   it('refuses a wrong code and a bad name', async () => {

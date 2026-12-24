@@ -16,6 +16,8 @@ import { networkInterfaces } from 'node:os';
 
 import { TokenIssueBodySchema } from '@/lib/api/securitySchemas';
 import { verifyPlayerToken } from '@/lib/multiplayer/server/auth';
+import { getDefaultMatchStore } from '@/lib/multiplayer/server/getDefaultMatchStore';
+import { InMemoryHomeGuestBook } from '@/lib/multiplayer/server/homeGuestBook';
 import { readCredentialProtocol } from '@/lib/multiplayer/socketCredentialProtocol';
 import { decodeTokenFromWire } from '@/types/multiplayer/Player';
 import { logger } from '@/utils/logger';
@@ -34,7 +36,10 @@ import { setHomeDoor, type IHomeDoor } from './homeDoorRegistry';
 
 export type { IHomeDoor } from './homeDoorRegistry';
 
-const SESSION_COOKIE = 'mekstation_door_session';
+/** Kept for each game, so another game does not cost a friend their seat. */
+const SESSION_COOKIE = 'mekstation_door_session_';
+/** How long a browser remembers; a phone drops cookies without an age. */
+const COOKIE_AGE = `Max-Age=${60 * 24 * 60 * 60}`;
 /** Not a secret: it only tells the pages they were opened through the door. */
 const MARKER_COOKIE = 'mekstation_door';
 const MAX_BODY_BYTES = 1024;
@@ -76,10 +81,17 @@ interface IOpenDoor {
   readonly playing: Map<Duplex, string>;
 }
 
-function sessionOf(req: IncomingMessage): string | undefined {
+function sessionCookie(matchId: string): string {
+  return SESSION_COOKIE + matchId.replace(/[^\w-]/g, '_');
+}
+
+function sessionOf(
+  req: IncomingMessage,
+  at: { readonly matchId: string },
+): string | undefined {
   for (const part of (req.headers.cookie ?? '').split(';')) {
     const [name, value] = part.trim().split('=');
-    if (name === SESSION_COOKIE) return value;
+    if (name === sessionCookie(at.matchId)) return value;
   }
   return undefined;
 }
@@ -197,11 +209,11 @@ export function createHomeDoor(options: IHomeDoorOptions): IHomeDoor {
       return writeEntryPage(res, 429, 'Too many wrong codes from here.');
     if (verdict === 'wrong')
       return writeEntryPage(res, 401, 'That code is not right.');
-    const admitted = await at.guests.admit(name.data);
+    const admitted = await at.guests.admit(name.data, sessionOf(req, at));
     if (!admitted) return writeEntryPage(res, 429, 'No more players can join.');
     redirect(res, `/multiplayer/lobby/${at.roomCode}`, [
-      `${SESSION_COOKIE}=${admitted.session}; Path=/; HttpOnly; SameSite=Strict`,
-      `${MARKER_COOKIE}=1; Path=/; SameSite=Strict`,
+      `${sessionCookie(at.matchId)}=${admitted.session}; Path=/; ${COOKIE_AGE}; HttpOnly; SameSite=Strict`,
+      `${MARKER_COOKIE}=1; Path=/; ${COOKIE_AGE}; SameSite=Strict`,
     ]);
   }
 
@@ -211,7 +223,7 @@ export function createHomeDoor(options: IHomeDoorOptions): IHomeDoor {
     res: ServerResponse,
   ): Promise<void> {
     if (!fromHome(at, req)) return writeRefusal(res);
-    const guest = at.guests.guestOf(sessionOf(req));
+    const guest = at.guests.guestOf(sessionOf(req, at));
     const target = plainTarget(req.url);
     if (target?.path === '/door' && req.method === 'POST')
       return join(at, req, res);
@@ -224,7 +236,10 @@ export function createHomeDoor(options: IHomeDoorOptions): IHomeDoor {
     if (route === 'home')
       return redirect(res, `/multiplayer/lobby/${at.roomCode}`);
     if (route === 'identity') {
-      const { token, expiresAt } = at.guests.token(guest, at.matchId);
+      const { token, expiresAt } = at.guests.token(guest, {
+        kind: 'match',
+        id: at.matchId,
+      });
       return writeJson(res, 200, {
         token,
         expiresAt,
@@ -250,7 +265,7 @@ export function createHomeDoor(options: IHomeDoorOptions): IHomeDoor {
     head: Buffer,
   ): Promise<void> {
     socket.on('error', () => socket.destroy());
-    const guest = at.guests.guestOf(sessionOf(req));
+    const guest = at.guests.guestOf(sessionOf(req, at));
     if (!fromHome(at, req) || !guest || !isBattleSocket(req.url, at, guest))
       return refuseUpgrade(socket, '403 Forbidden');
     const wire = readCredentialProtocol(req.headers['sec-websocket-protocol']);
@@ -350,7 +365,11 @@ export function createHomeDoor(options: IHomeDoorOptions): IHomeDoor {
           port: options.port,
           matchId,
           roomCode,
-          guests: createDoorGuests(),
+          guests: createDoorGuests({
+            matchId,
+            book:
+              getDefaultMatchStore().homeGuests ?? new InMemoryHomeGuestBook(),
+          }),
           sockets: new Set(),
           playing: new Map(),
         };
