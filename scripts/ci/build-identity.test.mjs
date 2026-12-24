@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 
-import { fingerprintFiles } from '../next/build-identity.mjs';
+import { buildIdentity, fingerprintFiles } from '../next/build-identity.mjs';
 
 test('the fingerprint changes with a rule or its name, not with a test', (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'build-identity-'));
@@ -30,4 +30,21 @@ test('the fingerprint changes with a rule or its name, not with a test', (t) => 
   assert.notEqual(fingerprint(), changed);
 
   assert.equal(fingerprintFiles(path.join(dir, 'none'), /./), undefined);
+});
+
+test('a folder that is not there gives no fingerprint, however often it is asked', (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'build-identity-'));
+  const names = ['NEXT_PUBLIC_RULES_FINGERPRINT', 'CATALOG_FINGERPRINT'];
+  const before = names.map((name) => process.env[name]);
+  for (const name of names) delete process.env[name];
+  t.after(() => {
+    fs.rmSync(dir, { recursive: true, force: true });
+    names.forEach((name, index) => {
+      if (before[index] === undefined) delete process.env[name];
+      else process.env[name] = before[index];
+    });
+  });
+
+  buildIdentity(dir);
+  assert.deepEqual(Object.values(buildIdentity(dir)), [undefined, undefined]);
 });

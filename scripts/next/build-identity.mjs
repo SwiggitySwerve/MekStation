@@ -29,6 +29,19 @@ export function fingerprintFiles(dir, included, excluded) {
 }
 
 /**
+ * An environment variable, set from `read` when it is missing. Assigning
+ * undefined to one would store the word "undefined".
+ * @param {string} name
+ * @param {() => string | undefined} read
+ * @returns {string | undefined}
+ */
+function fromEnvironment(name, read) {
+  const value = process.env[name] || read();
+  if (value !== undefined) process.env[name] = value;
+  return value;
+}
+
+/**
  * What this build plays by, as environment variables: the rules engine's
  * sources and the unit and equipment catalog. The browser gets only the
  * first, to say it when it joins a match. Values already set are kept, so the
@@ -38,15 +51,17 @@ export function fingerprintFiles(dir, included, excluded) {
  */
 export function buildIdentity(root) {
   return {
-    NEXT_PUBLIC_RULES_FINGERPRINT:
-      (process.env.NEXT_PUBLIC_RULES_FINGERPRINT ??= fingerprintFiles(
-        path.join(root, 'packages/engine/src'),
-        /\.(ts|tsx|json)$/,
-        /(^|\/)__[a-z]+__\/|\.test[.-]/,
-      )),
-    CATALOG_FINGERPRINT: (process.env.CATALOG_FINGERPRINT ??= fingerprintFiles(
-      path.join(root, 'public/data'),
-      /\.json$/,
-    )),
+    NEXT_PUBLIC_RULES_FINGERPRINT: fromEnvironment(
+      'NEXT_PUBLIC_RULES_FINGERPRINT',
+      () =>
+        fingerprintFiles(
+          path.join(root, 'packages/engine/src'),
+          /\.(ts|tsx|json)$/,
+          /(^|\/)__[a-z]+__\/|\.test[.-]/,
+        ),
+    ),
+    CATALOG_FINGERPRINT: fromEnvironment('CATALOG_FINGERPRINT', () =>
+      fingerprintFiles(path.join(root, 'public/data'), /\.json$/),
+    ),
   };
 }
