@@ -32,7 +32,7 @@ export function StepIndicator({
               {index > 0 && (
                 <span
                   aria-hidden="true"
-                  className={`h-0.5 w-6 sm:w-10 ${done || here ? 'bg-accent' : 'bg-border-theme'}`}
+                  className={`h-0.5 w-3 sm:w-10 ${done || here ? 'bg-accent' : 'bg-border-theme'}`}
                 />
               )}
               <span

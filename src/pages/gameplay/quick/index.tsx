@@ -209,7 +209,7 @@ export default function QuickGamePage(): React.ReactElement {
       <div className="bg-surface-deep min-h-screen">
         {/* Header */}
         <header className="border-border-theme bg-surface-base border-b px-4 py-3">
-          <div className="mx-auto flex max-w-6xl items-center justify-between">
+          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-y-2">
             <div className="flex items-center gap-3">
               <button
                 onClick={() => router.push('/gameplay/games')}
@@ -221,7 +221,7 @@ export default function QuickGamePage(): React.ReactElement {
               <h1 className="text-lg font-semibold text-white">Quick Game</h1>
             </div>
             {game.step !== QuickGameStep.Results && (
-              <div className="min-w-0">
+              <div className="order-last w-full min-w-0 sm:order-none sm:w-auto">
                 <StepIndicator
                   steps={SETUP_STEPS.map((entry) => entry.label)}
                   current={SETUP_STEPS.findIndex(
