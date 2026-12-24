@@ -41,6 +41,7 @@ export default function UnitMarketPage(): React.ReactElement {
   const [sale, setSale] = useState<IUnitSaleOffer | null>(null);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [swindle, setSwindle] = useState<string | null>(null);
   useGuestMarketRefresh(shell.campaign);
 
   const pendingPage = renderPendingCampaignPage(shell, LOADING);
@@ -61,6 +62,7 @@ export default function UnitMarketPage(): React.ReactElement {
     if (busy) return;
     setBusy(true);
     setActionError(null);
+    setSwindle(null);
     try {
       setActionError((await trade()) ?? null);
     } catch (error) {
@@ -84,6 +86,9 @@ export default function UnitMarketPage(): React.ReactElement {
           {blockedReason}
         </Notice>
       </div>
+      <Notice tone="warning" className="mb-3" data-testid="unit-swindle">
+        {swindle}
+      </Notice>
       {feedback ?? (
         <UnitMarketPanel
           offers={offers}
@@ -96,7 +101,9 @@ export default function UnitMarketPage(): React.ReactElement {
           onBuy={(offerId) =>
             void run(async () => {
               const result = await buyUnit(offerId);
-              return result.applied ? undefined : result.reason;
+              if (!result.applied) return result.reason;
+              setSwindle(result.swindle ?? null);
+              return undefined;
             })
           }
           onAskPrice={(unitId) =>

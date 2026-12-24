@@ -34,6 +34,7 @@ import {
   UnitMarketRarity,
   UnitMarketType,
   MARKET_TYPE_QUALITY,
+  type IUnitMarketOffer,
 } from '@/types/campaign/markets/marketTypes';
 import { createContract } from '@/types/campaign/Mission';
 import { Money } from '@/types/campaign/Money';
@@ -279,15 +280,15 @@ describe('Unit Market', () => {
       expect(results.has('F')).toBe(true);
     });
 
-    it('should return "A" for BLACK_MARKET when random < 0.5', () => {
+    it('should return "A" for BLACK_MARKET on the low third of the die', () => {
       const lowRandom: RandomFn = () => 0.3;
       expect(getMarketTypeQuality(UnitMarketType.BLACK_MARKET, lowRandom)).toBe(
         'A',
       );
     });
 
-    it('should return "F" for BLACK_MARKET when random >= 0.5', () => {
-      const highRandom: RandomFn = () => 0.7;
+    it('should return "F" for BLACK_MARKET on the other two thirds', () => {
+      const highRandom: RandomFn = () => 0.4;
       expect(
         getMarketTypeQuality(UnitMarketType.BLACK_MARKET, highRandom),
       ).toBe('F');
@@ -404,7 +405,11 @@ describe('Unit Market', () => {
         expect(offer.quality).toMatch(/^[A-F]$/);
         expect(typeof offer.pricePercent).toBe('number');
         // The market's own modifier moves the rolled 85-115 by five a point.
-        const market = offer.marketType === UnitMarketType.OPEN ? 5 : -5;
+        const market = {
+          [UnitMarketType.OPEN]: 5,
+          [UnitMarketType.MERCENARY]: -5,
+          [UnitMarketType.BLACK_MARKET]: -40,
+        }[offer.marketType as 'open' | 'mercenary' | 'black_market'];
         expect(offer.pricePercent).toBeGreaterThanOrEqual(85 + market);
         expect(offer.pricePercent).toBeLessThanOrEqual(115 + market);
         expect(typeof offer.baseCost).toBe('number');
@@ -435,6 +440,7 @@ describe('Unit Market', () => {
         ).sort();
       const idle = createTestCampaign();
       expect(markets(idle)).toEqual([
+        UnitMarketType.BLACK_MARKET,
         UnitMarketType.MERCENARY,
         UnitMarketType.OPEN,
       ]);
@@ -449,6 +455,7 @@ describe('Unit Market', () => {
       expect(
         markets({ ...idle, missions: new Map([[contract.id, contract]]) }),
       ).toEqual([
+        UnitMarketType.BLACK_MARKET,
         UnitMarketType.EMPLOYER,
         UnitMarketType.MERCENARY,
         UnitMarketType.OPEN,
@@ -487,7 +494,10 @@ describe('Unit Market', () => {
           [],
         );
         for (const month of months) {
-          const kinds = month.map((one) => isVehicle(one.unitId));
+          // The black market rolls after all of this, 'Mechs first again.
+          const kinds = month
+            .filter((one) => one.marketType !== UnitMarketType.BLACK_MARKET)
+            .map((one) => isVehicle(one.unitId));
           expect(kinds).toEqual(kinds.toSorted((a, b) => +a - +b));
         }
       }
@@ -721,6 +731,108 @@ describe('Unit Market', () => {
         ),
       ).toHaveLength(8);
       expect(run()).toEqual(run());
+    });
+  });
+
+  // ===========================================================================
+  // black market
+  // ===========================================================================
+  describe('black market', () => {
+    const isBlack = (one: IUnitMarketOffer) =>
+      one.marketType === UnitMarketType.BLACK_MARKET;
+
+    it('sells after every other market, cheap, to a company that is not Clan', () => {
+      // Every die shows six: three 'Mechs (very rare), four vehicles (rare).
+      const offers = generateUnitOffers(createTestCampaign(), () => 0.99);
+      const black = offers.filter(isBlack);
+      expect(offers.slice(-black.length)).toEqual(black);
+      expect(black.map(({ rarity }) => rarity)).toEqual([
+        ...Array(3).fill(UnitMarketRarity.VERY_RARE),
+        ...Array(4).fill(UnitMarketRarity.RARE),
+      ]);
+      expect(black.map(({ unitId }) => isVehicle(unitId))).toEqual([
+        ...Array(3).fill(false),
+        ...Array(4).fill(true),
+      ]);
+      // 2d6 of twelve is -3, the market -8: 100 - 11 * 5.
+      expect(black.every(({ pricePercent }) => pricePercent === 45)).toBe(true);
+      expect(
+        generateUnitOffers(
+          { ...createTestCampaign(), campaignType: CampaignType.CLAN },
+          () => 0.99,
+        ).filter(isBlack),
+      ).toEqual([]);
+    });
+
+    const offerOf = (n: number): IUnitMarketOffer => ({
+      id: `umo-campaign-001-3025-06-01-${n}`,
+      unitId: 'locust-lct-1v',
+      unitName: 'Locust LCT-1V',
+      rarity: UnitMarketRarity.VERY_RARE,
+      marketType: UnitMarketType.BLACK_MARKET,
+      quality: 'F',
+      pricePercent: 100,
+      baseCost: 1_000_001,
+      expirationDate: '3025-06-30',
+    });
+    const buy = (offer: IUnitMarketOffer, campaign = createTestCampaign()) =>
+      purchaseUnit(
+        { ...campaign, unitMarket: [offer] } as ICampaignWithCommand,
+        offer.id,
+        [offer],
+      );
+
+    it('cheats one buyer in three, who loses all or half and gets no unit', () => {
+      const bought = Array.from({ length: 300 }, (_, n) => buy(offerOf(n)));
+      expect(bought.every(({ success }) => success)).toBe(true);
+      const cheated = bought.filter(({ swindled }) => swindled);
+      expect(cheated.length).toBeGreaterThan(70);
+      expect(cheated.length).toBeLessThan(130);
+      expect(new Set(cheated.map(({ cost }) => cost))).toEqual(
+        new Set([1_000_001, 500_001]),
+      );
+      const [first] = cheated;
+      const after = first.campaign as ICampaignWithCommand;
+      expect(first.unitId).toBeUndefined();
+      expect(after.forces.get('force-root')?.unitIds).toEqual([]);
+      expect(after.unitMaintenance ?? {}).toEqual({});
+      expect(after.unitMarket).toEqual([]);
+      expect(after.finances.balance.amount).toBe(12_000_000 - first.cost!);
+      expect(after.finances.transactions).toEqual([
+        expect.objectContaining({
+          amount: new Money(first.cost!),
+          description: 'Swindled: Locust LCT-1V, no unit delivered',
+        }),
+      ]);
+    });
+
+    it('decides the same for the same campaign and offer, whenever it is bought', () => {
+      const outcomes = (rngSeed: number, date: string) =>
+        Array.from({ length: 40 }, (_, n) =>
+          buy(offerOf(n), {
+            ...createTestCampaign(date),
+            rngSeed,
+          } as ICampaign),
+        ).map(({ swindled, cost }) => [swindled, cost]);
+      const first = outcomes(7, '3025-06-02T00:00:00Z');
+      expect(outcomes(7, '3025-06-29T00:00:00Z')).toEqual(first);
+      expect(outcomes(8, '3025-06-02T00:00:00Z')).not.toEqual(first);
+    });
+
+    it('cheats nobody elsewhere, and asks for the whole price first', () => {
+      for (let n = 0; n < 40; n++) {
+        const open = { ...offerOf(n), marketType: UnitMarketType.OPEN };
+        expect(buy(open).swindled).toBeUndefined();
+        const poor = createTestCampaign();
+        const refused = buy(offerOf(n), {
+          ...poor,
+          finances: { transactions: [], balance: new Money(600_000) },
+        });
+        expect(refused).toEqual({
+          success: false,
+          reason: 'Insufficient funds',
+        });
+      }
     });
   });
 

@@ -2,10 +2,12 @@
  * Unit Market - monthly 'Mech and vehicle offers and buying one.
  *
  * Which markets sell them, how many and at what price follow MekHQ e7adc2c6f
- * AtBMonthlyUnitMarket.java:88-345 and UnitMarketType.java:142-183. The factory
- * market needs a company rating and the black market can cheat the buyer; the
- * game has neither, so those two sell nothing. Nor does the civilian market: it
- * sells support vehicles, which have no price. The employer's roll draws from its
+ * AtBMonthlyUnitMarket.java:88-345 and UnitMarketType.java:142-183, and how the
+ * black market cheats a buyer follows UnitMarketPane.java:501-518. Neither
+ * factory market sells: one needs a company rating (AtBMonthlyUnitMarket.java:246)
+ * and the Clan one needs to know which Clan the company is (286-288); the game
+ * records neither. Nor does the civilian market: it sells support vehicles, which
+ * have no price. The employer's roll draws from its
  * own unit table and the salvage roll from the enemy's, where the game has one; no
  * table names vehicles, so those come from the general list.
  *
@@ -20,6 +22,7 @@ import type { PartQuality } from '@/types/campaign/quality/PartQuality';
 import { selectUnitFromRAT } from '@/constants/scenario/rats';
 import { selectActiveContracts } from '@/lib/campaign/campaignCommandSelectors';
 import { ownUnitTable } from '@/lib/campaign/factionUnitTables';
+import { createKeyedRandom } from '@/lib/campaign/utils/campaignRng';
 import { recordTransaction } from '@/lib/finances/FinanceService';
 import { CampaignType } from '@/types/campaign/CampaignType';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
@@ -129,14 +132,15 @@ export function calculatePricePercent(
 /**
  * Get the quality grade for a market type.
  *
- * BLACK_MARKET has a 50/50 chance of 'A' or 'F'. All others use the constant.
+ * BLACK_MARKET is 'A' on one or two of a d6 and 'F' otherwise
+ * (UnitMarketType.java:180). All others use the constant.
  */
 export function getMarketTypeQuality(
   marketType: UnitMarketType,
   random: RandomFn,
 ): string {
   if (marketType === UnitMarketType.BLACK_MARKET) {
-    return random() < 0.5 ? 'A' : 'F';
+    return random() < 1 / 3 ? 'A' : 'F';
   }
   return MARKET_TYPE_QUALITY[marketType];
 }
@@ -161,7 +165,19 @@ interface IUnitMarketSource {
   readonly faction?: string;
 }
 
-/** The markets that sell units to this campaign. */
+/**
+ * The black market, which sells to every company that is not Clan
+ * (AtBMonthlyUnitMarket.java:317-344). MekHQ draws from the table of a faction
+ * of the current system; this draws from the general list.
+ */
+const BLACK_MARKET: IUnitMarketSource = {
+  marketType: UnitMarketType.BLACK_MARKET,
+  rarity: UnitMarketRarity.VERY_RARE,
+  vehicles: UnitMarketRarity.RARE,
+  priceModifier: -8,
+};
+
+/** The markets that sell units to this campaign, apart from the black market. */
 function unitMarketSources(campaign: ICampaign): readonly IUnitMarketSource[] {
   const sources: IUnitMarketSource[] = [
     {
@@ -253,14 +269,21 @@ export function generateUnitOffers(
   const expirationDate = getEndOfMonth(campaign.currentDate);
   const offers: IUnitMarketOffer[] = [];
   const sources = unitMarketSources(campaign);
-  // Vehicles roll after every 'Mech, so they change no 'Mech offer.
-  for (const { marketType, rarity, priceModifier, faction, isVehicle } of [
-    ...sources.map((one) => ({ ...one, isVehicle: false })),
-    ...sources.map((one) => ({
+  const mechsThenVehicles = (sellers: readonly IUnitMarketSource[]) => [
+    ...sellers.map((one) => ({ ...one, isVehicle: false })),
+    ...sellers.map((one) => ({
       ...one,
       rarity: one.vehicles,
       isVehicle: true,
     })),
+  ];
+  // Vehicles roll after every 'Mech, so they change no 'Mech offer, and the
+  // black market rolls after everything else, so it changes no other offer.
+  for (const { marketType, rarity, priceModifier, faction, isVehicle } of [
+    ...mechsThenVehicles(sources),
+    ...mechsThenVehicles(
+      campaign.campaignType === CampaignType.CLAN ? [] : [BLACK_MARKET],
+    ),
   ]) {
     const draw = designDraw(campaign, isVehicle, faction, random);
     if (!draw) continue;
@@ -297,9 +320,28 @@ export function unitOfferPrice(
 }
 
 /**
+ * What a black market seller takes and keeps from the buyer of `offerId`: on a
+ * one or two of a d6 it cheats, and the buyer loses the price divided by that
+ * die (UnitMarketPane.java:501-518). The die comes from the campaign's seed and
+ * the offer, so it is the same whenever the offer is bought and is stored
+ * nowhere before that.
+ */
+function swindleLoss(
+  campaign: ICampaign,
+  offerId: string,
+  price: number,
+): number | undefined {
+  const random = createKeyedRandom(campaign, `unit-swindle:${offerId}`);
+  const die = Math.floor(random() * 6) + 1;
+  return die < 3 ? Math.round(price / die) : undefined;
+}
+
+/**
  * Buy an offered unit: pay, take the offer off the market and put the unit in
  * the root force with the quality it was offered in. The caller adds the unit
- * `unitId` to the roster in the same commit.
+ * `unitId` to the roster in the same commit. A black market seller may cheat:
+ * then `swindled` is set, `cost` is what was lost and no unit is added. The
+ * campaign must be able to pay the whole price either way.
  */
 export function purchaseUnit(
   campaign: ICampaign,
@@ -312,6 +354,7 @@ export function purchaseUnit(
   campaign?: ICampaign;
   unitId?: string;
   cost?: number;
+  swindled?: { readonly unitName: string };
 } {
   const blocked = unitTradeRefusal(campaign, dayAdvanceInFlight);
   if (blocked) return { success: false, reason: blocked };
@@ -323,11 +366,15 @@ export function purchaseUnit(
   if (refusal || !offer)
     return { success: false, reason: refusal ?? 'Offer not found' };
 
-  const cost = unitOfferPrice(offer);
+  const price = unitOfferPrice(offer);
   const unitId = boughtUnitId(offer.id);
-  const costMoney = new Money(cost);
-  const fundsRefusal = marketFundsRefusal(campaign, costMoney);
+  const fundsRefusal = marketFundsRefusal(campaign, new Money(price));
   if (fundsRefusal) return { success: false, reason: fundsRefusal };
+  const lost =
+    offer.marketType === UnitMarketType.BLACK_MARKET
+      ? swindleLoss(campaign, offer.id, price)
+      : undefined;
+  const cost = lost ?? price;
 
   const rootForce = campaign.forces.get(campaign.rootForceId);
   if (!rootForce) return { success: false, reason: 'Root force not found' };
@@ -336,11 +383,27 @@ export function purchaseUnit(
     ...recordTransaction(campaign.finances, {
       id: purchaseTransactionId(offer.id),
       type: TransactionType.UnitPurchase,
-      amount: costMoney,
+      amount: new Money(cost),
       date: campaign.currentDate,
-      description: `Purchased ${offer.unitName}`,
+      description:
+        lost === undefined
+          ? `Purchased ${offer.unitName}`
+          : `Swindled: ${offer.unitName}, no unit delivered`,
     }),
   };
+  const paid = {
+    ...campaign,
+    finances,
+    unitMarket: offers.filter((one) => one.id !== offerId),
+    updatedAt: new Date().toISOString(),
+  } as ICampaignWithCommand;
+  if (lost !== undefined)
+    return {
+      success: true,
+      cost,
+      swindled: { unitName: offer.unitName },
+      campaign: paid,
+    };
   const nextForces = new Map(campaign.forces);
   nextForces.set(rootForce.id, {
     ...rootForce,
@@ -353,10 +416,8 @@ export function purchaseUnit(
     unitId,
     cost,
     campaign: {
-      ...campaign,
+      ...paid,
       forces: nextForces,
-      finances,
-      unitMarket: offers.filter((one) => one.id !== offerId),
       unitMaintenance: {
         ...campaign.unitMaintenance,
         [unitId]: {
@@ -364,7 +425,6 @@ export function purchaseUnit(
           quality: offer.quality as PartQuality,
         },
       },
-      updatedAt: new Date().toISOString(),
     } as ICampaignWithCommand,
   };
 }

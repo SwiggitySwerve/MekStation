@@ -72,6 +72,24 @@ before the Battle of Tukayyid, 21 May 3052 (227-230, `MHQConstants.java:600`).
 The other offers keep their dice. The technology level does not limit the
 market. Offers already made stay.
 
+## The black market
+
+It sells to every company that is not Clan, after every other market has
+rolled, so it changes none of their offers (AtBMonthlyUnitMarket.java:317-344):
+'Mechs very rare, vehicles rare, price modifier -8, quality A on one or two of a
+d6 and F otherwise (UnitMarketType.java:180). It draws from the general list, not
+from a faction of the current system.
+
+On a purchase the seller cheats on one or two of a d6: the price divided by that
+die is lost and no unit arrives (UnitMarketPane.java:501-518). `purchaseUnit`
+rolls the die from the campaign seed and the offer id, so a retry or a reload
+cannot change it and no offer stores it. The buyer needs the whole price, the
+offer is consumed either way, and the page states the risk before the purchase.
+
+Neither factory market sells. The open one needs a company rating of B or better
+(246) and the Clan one needs to know which Clan the company is (286-288); the
+campaign records neither.
+
 ## Selling a unit
 
 `unitSale.ts` owns the price and what leaves the campaign with the unit;
