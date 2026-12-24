@@ -512,6 +512,13 @@ export function NetworkedGameSurface({
           hostPlayerId={playerId}
           onTakeOver={onTakeOver}
           onMarkSeatAi={onMarkSeatAi}
+          mission={
+            unitOwners && {
+              owners: unitOwners,
+              units: state.units,
+              unitName: (unitId) => unitNames.get(unitId)?.full ?? 'a unit',
+            }
+          }
         />
       )}
       {roomHeader}

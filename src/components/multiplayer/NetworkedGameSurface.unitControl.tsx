@@ -53,6 +53,8 @@ export interface ICrewCommand {
   readonly explained: boolean;
   /** Why this player cannot concede for the whole side now. */
   readonly concedeRefusal: string | undefined;
+  /** In a mission only the host has a concede control. */
+  readonly hidesConcede: boolean;
 }
 
 /** A null side is a spectator: they read who commands what, and order nothing. */
@@ -100,7 +102,8 @@ export function useCrewCommand({
         gate.available && refusal && localSide !== null
           ? { available: false, reason: refusal }
           : gate,
-      // A mission has its own rule: whoever commands a unit there may concede.
+      // A mission has its own rule: only the host gives up, for everyone.
+      hidesConcede: !!missionOwners && playerId !== hostPlayerId,
       concedeRefusal:
         !missionOwners &&
         localSide !== null &&

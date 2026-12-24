@@ -88,7 +88,10 @@ export interface INetworkedActionBarProps {
    */
   readonly commandGate?: CommandAvailability;
   /** What a teammate's units mean for this player's orders. */
-  readonly crew?: Pick<ICrewCommand, 'waitingFor' | 'concedeRefusal'>;
+  readonly crew?: Pick<
+    ICrewCommand,
+    'waitingFor' | 'concedeRefusal' | 'hidesConcede'
+  >;
   /**
    * Server recoveryAction from a branch refusal, rendered verbatim.
    * Absent or empty means the bar names no recovery of its own.
@@ -187,7 +190,7 @@ export function NetworkedActionBar({
   const ownActorId = crew?.waitingFor
     ? null
     : activeLocalOrderId(session, ownership.localSide);
-  const concede = (
+  const concede = crew?.hidesConcede ? null : (
     <>
       <ConcedeControl
         enabled={!paused && !controlContext.refused && !concedeRefusal}
@@ -516,8 +519,8 @@ interface IConcedeControlProps {
 }
 
 /**
- * The concede control is available in every phase regardless of the
- * turn-ownership gate — a player may always forfeit. It is still gated
+ * The concede control is mounted in every phase regardless of turn
+ * ownership, except for a mission player who is not the host. It is gated
  * by `paused` (D6) so a concede cannot race a reconnect, and by the
  * lifecycle gate (19.2): a forfeit is an engine-mutating command like
  * any other, and the server refuses it while history is rebuilding.

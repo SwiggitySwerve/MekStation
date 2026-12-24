@@ -24,6 +24,7 @@ import type { IServerMessage } from '@/types/multiplayer/Protocol';
 import {
   fieldCommands,
   matchUnitOwners,
+  missionSlotId,
   type ICommandedUnit,
   type UnitOwners,
 } from '@/lib/multiplayer/unitCommand';
@@ -46,9 +47,6 @@ interface ICrew {
   /** Seat of each player; null in a co-op mission, which has no seats. */
   readonly slots: ReadonlyMap<string, string> | null;
 }
-
-/** P1A missions persist participant identities without lobby seats. */
-export const missionSlotId = (playerId: string): string => `coop:${playerId}`;
 
 interface IUnitControlSituation {
   readonly hostPlayerId: string;

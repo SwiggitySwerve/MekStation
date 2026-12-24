@@ -146,6 +146,33 @@ export function teammateStillFights(
   );
 }
 
+/** How a pause names a mission player, who has no lobby seat. */
+export const missionSlotId = (playerId: string): string => `coop:${playerId}`;
+
+/**
+ * The mission player whose units the host may take over now: the one the
+ * awaited slot names, at once, as in a hosted match. A host who brought no
+ * unit takes nobody over.
+ */
+export function missionTakeOverPlayer(
+  owners: UnitOwners,
+  awaitedSlots: readonly string[],
+  slotId: string,
+  hostPlayerId: string,
+): string | undefined {
+  const players = Array.from(owners.values());
+  if (!awaitedSlots.includes(slotId) || !players.includes(hostPlayerId))
+    return undefined;
+  return (
+    players.find(
+      (player) =>
+        player !== null &&
+        player !== hostPlayerId &&
+        missionSlotId(player) === slotId,
+    ) ?? undefined
+  );
+}
+
 /**
  * Whether the host may take over the seat now: its player is being waited
  * for and is on the host's own side. A seat on the other side would show the
