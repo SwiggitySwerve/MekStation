@@ -1,4 +1,7 @@
-import type { IPhysicalAttackEvent } from '@/simulation/ai/AIPlayerEvents';
+import type {
+  IAttackEvent,
+  IPhysicalAttackEvent,
+} from '@/simulation/ai/AIPlayerEvents';
 import type {
   IAIPlayer,
   IPhysicalAttackOrder,
@@ -18,7 +21,6 @@ import { declarePhysicalAttack } from '@/utils/gameplay/gameSessionPhysical';
 import { isSmallUnit } from '@/utils/gameplay/infantry/identity';
 import { physicalAttackDeclarationsForTurn } from '@/utils/gameplay/physicalAttacks';
 import { carriedPhysicalWeapons } from '@/utils/gameplay/physicalAttacks/carriedWeapons';
-import { gasAttackTypes } from '@/utils/gameplay/physicalAttacks/gasAttack';
 import {
   isAdjacentEnemy,
   isEarlyPhysical,
@@ -26,7 +28,7 @@ import {
 } from '@/utils/gameplay/physicalTiming';
 import { mayGiveUnitOrder, giveUnitOrder } from '@/utils/gameplay/unitOrders';
 
-import { rankAntiMekAttacks, smallUnitMeleeTypes } from './aiLegAttack';
+import { chooseAntiMekOrder, smallUnitMeleeTypes } from './aiLegAttack';
 import { toAIUnitState } from './GameEngine.helpers';
 import { canUnitAct } from './GameEngine.phaseGuards';
 import { buildEnginePhysicalContext } from './InteractiveSession.physicalAttackContext';
@@ -48,7 +50,7 @@ interface IAIPhysicalAttackTurn {
 
 /** The session after the attack, declared the way a player declares it. */
 function declare(
-  input: IAIPhysicalAttackTurn,
+  input: Omit<IAIPhysicalAttackTurn, 'enemies' | 'botPlayer'>,
   targetId: string,
   { attackType, limb, twoHandedZweihander }: IPhysicalAttackOrder,
 ): IGameSession {
@@ -122,25 +124,39 @@ export function chooseAIPhysicalAttack(
   const brushOff =
     unit.swarmedByUnitId === undefined ? null : choose(['brush-off']);
   if (brushOff) return brushOff;
-  // Infantry's melee attacks are on the unit in its hex.
   return choose(
-    unit.combatState?.kind === 'squad' || unit.combatState?.kind === 'platoon'
-      ? [
-          ...gasAttackTypes(unit.abilities),
-          ...rankAntiMekAttacks({
-            unit,
-            enemies: input.enemies.flatMap(
-              ({ unitId }) => session.currentState.units[unitId] ?? [],
-            ),
-            piloting: input.pilotingByUnit.get(unit.id),
-            tonnageByUnit: input.tonnageByUnit,
-            grid: input.grid,
-          }),
-        ]
-      : (smallUnitMeleeTypes(unit) ??
-          input.attackTypes ??
-          (early ? [early] : undefined)),
+    smallUnitMeleeTypes(unit) ??
+      input.attackTypes ??
+      (early ? [early] : undefined),
   );
+}
+
+/**
+ * The computer's leg or swarm attack in place of `volley`, declared the way a
+ * player declares it; null when its infantry keeps to its weapons or the unit
+ * is no infantry.
+ */
+export function declareAIAntiMekOrder(
+  input: Omit<IAIPhysicalAttackTurn, 'enemies' | 'botPlayer'>,
+  /** The other side's units as the computer knows them. */
+  enemies: readonly IUnitGameState[],
+  volley: IAttackEvent | null,
+): IGameSession | null {
+  const { session, unit } = input;
+  if (!isSmallUnit(unit)) return null;
+  const order = chooseAntiMekOrder({
+    unit,
+    enemies,
+    attack: volley,
+    weapons: input.weaponsByUnit.get(unit.id) ?? [],
+    gunnery: input.gunneryByUnit.get(unit.id) ?? 4,
+    piloting: input.pilotingByUnit.get(unit.id),
+    tonnageByUnit: input.tonnageByUnit,
+    grid: input.grid,
+  });
+  if (!order) return null;
+  const declared = declare(input, order.targetId, order);
+  return declared === session ? null : declared;
 }
 
 /** An attack that needs this much or more is worth less than a dodge. */

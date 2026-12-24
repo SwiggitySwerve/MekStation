@@ -38,6 +38,7 @@ import {
   appendInvalidPhysicalResolution,
   departedTargetReason,
   selectedINarcPodForBrushOff,
+  weaponPhase,
 } from './gameSessionPhysicalSupport';
 import { appendDisplacementMines } from './minefields/sessionMines';
 import { gridWithGroundedDropShips } from './movement/occupancy';
@@ -58,10 +59,13 @@ export function physicalAttackDeclarationsForCurrentTurn(
 ): readonly IGameEvent[] {
   const { turn } = session.currentState;
   const start = physicalWindowStart(session.currentState);
+  // Leg and swarm attacks of the weapon phase are resolved there.
+  const inWeaponPhase = weaponPhase(session) !== undefined;
   return session.events.filter(
     (event) =>
       event.type === GameEventType.PhysicalAttackDeclared &&
       event.turn === turn &&
+      (event.phase === GamePhase.WeaponAttack) === inWeaponPhase &&
       (!start || event.sequence > start),
   );
 }
@@ -328,6 +332,7 @@ function appendResolvedEvent(options: {
       result.automaticHitReason,
       selectedINarcPodForBrushOff(payload.attackType, context, targetState),
       fallsOnUnits.length > 0 ? fallsOnUnits : undefined,
+      weaponPhase(session),
     ),
   );
 }

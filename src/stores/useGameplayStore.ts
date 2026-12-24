@@ -33,6 +33,7 @@ import type {
 } from '@/types/gameplay/CombatLocationTypes';
 import type { IRuntimeMovementStateChangedPayload } from '@/types/gameplay/GameSessionMovementEvents';
 import type { IHexAttackOrder } from '@/utils/gameplay/hexAttack';
+import type { PhysicalAttackType } from '@/utils/gameplay/physicalAttacks/types';
 import type { VehicleTurret } from '@/utils/gameplay/vehicleTurretLifecycle';
 
 import { recoverInteractiveSession } from '@/engine/InteractiveSession';
@@ -92,6 +93,7 @@ import { logger } from '@/utils/logger';
 import {
   clearAttackComposerState,
   commitComposedVolleyLogic,
+  commitAntiMekOrderLogic,
   commitHexAttackLogic,
   holdFireLogic,
 } from './useGameplayStore.attackIntent';
@@ -383,6 +385,11 @@ interface GameplayActions {
   commitComposedVolley: () => void;
   /** Explicit decline-to-attack: lock with no declarations, then reset. */
   holdFire: () => void;
+  /** Infantry's leg attack, swarm or letting go, in place of its volley. */
+  commitAntiMekOrder: (
+    targetId: string,
+    attackType: PhysicalAttackType,
+  ) => void;
   /** The weapons of a unit this screen may order to shoot at a hex. */
   hexAttackWeapons: (unitId: string) => readonly IWeapon[];
   /** Declare the unit's fire at a hex. */
@@ -822,6 +829,8 @@ const gameplayStateCreator: StateCreator<GameplayStore> = (set, get) => ({
   clearAttackIntent: () => set({ attackIntent: clearAttackIntentReducer() }),
   commitComposedVolley: () => commitComposedVolleyLogic(get, set),
   holdFire: () => holdFireLogic(get, set),
+  commitAntiMekOrder: (targetId, attackType) =>
+    commitAntiMekOrderLogic(get, set, targetId, attackType),
   hexAttackWeapons: (unitId) =>
     get().interactiveSession?.getUnitWeapons(unitId) ?? [],
   commitHexAttack: (order) => commitHexAttackLogic(get, set, order),

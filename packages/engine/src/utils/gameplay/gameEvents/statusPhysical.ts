@@ -52,6 +52,8 @@ interface ICreatePhysicalAttackDeclaredEventInput {
   readonly twoHandedZweihander?: boolean;
   readonly selectedINarcPod?: IPhysicalAttackDeclaredPayload['selectedINarcPod'];
   readonly blockerStepOutDecision?: IPhysicalAttackDeclaredPayload['blockerStepOutDecision'];
+  /** The melee phase when left out. */
+  readonly phase?: GamePhase;
 }
 
 export function createPhysicalAttackDeclaredEvent(
@@ -70,6 +72,7 @@ export function createPhysicalAttackDeclaredEvent(
         twoHandedZweihander?: boolean,
         selectedINarcPod?: IPhysicalAttackDeclaredPayload['selectedINarcPod'],
         blockerStepOutDecision?: IPhysicalAttackDeclaredPayload['blockerStepOutDecision'],
+        phase?: GamePhase,
       ]
 ): IGameEvent {
   const [
@@ -84,6 +87,7 @@ export function createPhysicalAttackDeclaredEvent(
     twoHandedZweihander,
     selectedINarcPod,
     blockerStepOutDecision,
+    phase,
   ] = legacy as [
     number,
     number,
@@ -96,6 +100,7 @@ export function createPhysicalAttackDeclaredEvent(
     boolean | undefined,
     IPhysicalAttackDeclaredPayload['selectedINarcPod'] | undefined,
     IPhysicalAttackDeclaredPayload['blockerStepOutDecision'] | undefined,
+    GamePhase | undefined,
   ];
   const eventInput =
     typeof input !== 'string'
@@ -113,6 +118,7 @@ export function createPhysicalAttackDeclaredEvent(
           twoHandedZweihander,
           selectedINarcPod,
           blockerStepOutDecision,
+          phase,
         };
   const payload: IPhysicalAttackDeclaredPayload = {
     attackerId: eventInput.attackerId,
@@ -137,7 +143,7 @@ export function createPhysicalAttackDeclaredEvent(
       eventInput.sequence,
       GameEventType.PhysicalAttackDeclared,
       eventInput.turn,
-      GamePhase.PhysicalAttack,
+      eventInput.phase ?? GamePhase.PhysicalAttack,
       eventInput.attackerId,
     ),
     payload,
@@ -167,6 +173,8 @@ interface ICreatePhysicalAttackResolvedEventInput {
   readonly automaticHitReason?: string;
   readonly selectedINarcPod?: IPhysicalAttackResolvedPayload['selectedINarcPod'];
   readonly fallsOnUnits?: IPhysicalAttackResolvedPayload['fallsOnUnits'];
+  /** The melee phase when left out. */
+  readonly phase?: GamePhase;
 }
 
 export function createPhysicalAttackResolvedEvent(
@@ -190,6 +198,7 @@ export function createPhysicalAttackResolvedEvent(
         automaticHitReason?: string,
         selectedINarcPod?: IPhysicalAttackResolvedPayload['selectedINarcPod'],
         fallsOnUnits?: IPhysicalAttackResolvedPayload['fallsOnUnits'],
+        phase?: GamePhase,
       ]
 ): IGameEvent {
   const [
@@ -209,6 +218,7 @@ export function createPhysicalAttackResolvedEvent(
     automaticHitReason,
     selectedINarcPod,
     fallsOnUnits,
+    phase,
   ] = legacy as [
     number,
     number,
@@ -226,6 +236,7 @@ export function createPhysicalAttackResolvedEvent(
     string | undefined,
     IPhysicalAttackResolvedPayload['selectedINarcPod'] | undefined,
     IPhysicalAttackResolvedPayload['fallsOnUnits'] | undefined,
+    GamePhase | undefined,
   ];
   const eventInput =
     typeof input !== 'string'
@@ -248,6 +259,7 @@ export function createPhysicalAttackResolvedEvent(
           automaticHitReason,
           selectedINarcPod,
           fallsOnUnits,
+          phase,
         };
   const payload: IPhysicalAttackResolvedPayload = {
     attackerId: eventInput.attackerId,
@@ -273,7 +285,7 @@ export function createPhysicalAttackResolvedEvent(
       eventInput.sequence,
       GameEventType.PhysicalAttackResolved,
       eventInput.turn,
-      GamePhase.PhysicalAttack,
+      eventInput.phase ?? GamePhase.PhysicalAttack,
       eventInput.attackerId,
     ),
     payload,

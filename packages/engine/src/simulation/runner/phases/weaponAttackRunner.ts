@@ -15,6 +15,11 @@ import type { InvariantRunner } from '../../invariants/InvariantRunner';
 import type { IViolation } from '../../invariants/types';
 
 import { toAIUnitState } from '../SimulationRunnerSupport';
+import {
+  declareRunnerPhysicalAttack,
+  type IRunnerPhysicalDeclaration,
+  resolveRunnerPhysicalAttack,
+} from './physicalAttackTurn';
 import { createD6Roller, resetPhaseDamage } from './utils';
 import { assignRunnerAMS } from './weaponAttackAMS';
 import { clearRunnerJams } from './weaponAttackJams';
@@ -24,6 +29,19 @@ import {
   resolveDeclaredWeaponShot,
 } from './weaponAttackShots';
 import { declareWeaponAttacksForUnit } from './weaponAttackUnit';
+
+/** Runs a melee step whose events belong to the weapon phase. */
+function inWeaponPhase<Result>(
+  events: IGameEvent[],
+  step: () => Result,
+): Result {
+  const start = events.length;
+  const result = step();
+  for (const [index, event] of events.slice(start).entries()) {
+    events[start + index] = { ...event, phase: GamePhase.WeaponAttack };
+  }
+  return result;
+}
 
 export function runAttackPhase(options: {
   state: IGameState;
@@ -95,6 +113,21 @@ export function runAttackPhase(options: {
   // Every unit declares on the undamaged board, then all the fire resolves in
   // the order declared, as in a player's battle (TWPhaseEndManager.java:193-199).
   const shots: IDeclaredWeaponShot[] = [];
+  const legAttacks: IRunnerPhysicalDeclaration[] = [];
+  const legAttackOptions = (unitId: string) => ({
+    currentState,
+    unitId,
+    botPlayer,
+    events,
+    gameId,
+    random,
+    d6Roller,
+    grid,
+    optionalRules,
+    manifestsByUnit,
+    environmentalConditions,
+    attackTypes: ['leg-attack'] as const,
+  });
   for (const unitId of Object.keys(currentState.units)) {
     const allAIUnits = Object.values(currentState.units).map((unit) =>
       toAIUnitState(unit, weaponsByUnit?.get(unit.id)),
@@ -116,6 +149,21 @@ export function runAttackPhase(options: {
     });
     currentState = declared.state;
     shots.push(...declared.shots);
+    if (declared.attacksLegs) {
+      const legAttack = inWeaponPhase(events, () =>
+        declareRunnerPhysicalAttack(legAttackOptions(unitId)),
+      );
+      if (legAttack) legAttacks.push(legAttack);
+    }
+  }
+  // Legs first, as in `resolveWeaponPhaseAttacks`.
+  for (const legAttack of legAttacks) {
+    currentState = inWeaponPhase(events, () =>
+      resolveRunnerPhysicalAttack(
+        legAttackOptions(legAttack.unitId),
+        legAttack,
+      ),
+    ).state;
   }
   currentState = clearRunnerJams(currentState, events, gameId, d6Roller);
   currentState = assignRunnerAMS(currentState, shots).reduce(

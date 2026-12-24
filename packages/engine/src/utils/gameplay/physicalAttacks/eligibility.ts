@@ -72,7 +72,7 @@ export function getEligiblePhysicalAttacks(
     chargeAttackerJumpedThisTurn:
       attacker.movementThisTurn === MovementType.Jump,
   });
-  return state?.sequencedTurns
+  return state
     ? options.filter((option) =>
         physicalTypeAllowed(state, attacker, option.attackType),
       )

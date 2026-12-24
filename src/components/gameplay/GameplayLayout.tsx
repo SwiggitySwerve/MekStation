@@ -695,8 +695,10 @@ export function GameplayLayout({
           )
         : 0,
       viewerTokens: tokens,
+      antiMekOptionsByTargetId: physicalAttackOptionsByTargetId,
     };
   }, [
+    physicalAttackOptionsByTargetId,
     actionContext.activeUnitId,
     currentState.phase,
     currentState.turn,

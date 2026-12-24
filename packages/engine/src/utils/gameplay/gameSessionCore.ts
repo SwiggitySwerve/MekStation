@@ -18,6 +18,7 @@ import { entryAt, itemAt } from '@/utils/indexed';
 import { generateUUID } from '@/utils/uuid';
 
 import type { IC3NetworkState } from './c3Network';
+import type { PhysicalAttackType } from './physicalAttacks/types';
 
 import {
   invalidBattleEventIndex,
@@ -47,6 +48,7 @@ import {
 import { appendAttackRevealIfReady } from './gameSessionAttackReveal';
 import { projectRevealedLocks } from './gameSessionBroadcast';
 import { vehiclesSweepingINarcPods } from './iNarcPodSweep';
+import { phaseOfMeleeOrder } from './physicalTiming';
 import { spotRefusal } from './spotRefusal';
 import {
   mayOrderTurretJamCleared,
@@ -429,15 +431,16 @@ export function lockHeldFire(
   return lockAttack(session, unitId, false, gun);
 }
 
-function canCompletePhysicalAttack(
+function canCompleteAttack(
   session: IGameSession,
   unitId: string,
+  phase: GamePhase,
 ): boolean {
-  if (session.currentState.phase !== GamePhase.PhysicalAttack) return false;
+  if (session.currentState.phase !== phase) return false;
 
   const unit = session.currentState.units[unitId];
   if (
-    !isPhaseActivationEligible(unit, GamePhase.PhysicalAttack) ||
+    !isPhaseActivationEligible(unit, phase) ||
     (unit.lockState !== LockState.Pending &&
       unit.lockState !== LockState.Planning)
   ) {
@@ -448,13 +451,18 @@ function canCompletePhysicalAttack(
   return activeUnitId === unitId;
 }
 
+/** Whether it is the unit's turn to give a melee order, or one of this type. */
 export function canActInPhysicalAttack(
   session: IGameSession,
   unitId: string,
+  type?: PhysicalAttackType,
 ): boolean {
   return (
-    canCompletePhysicalAttack(session, unitId) &&
-    !session.currentState.units[unitId]!.isWithdrawing
+    canCompleteAttack(
+      session,
+      unitId,
+      type ? phaseOfMeleeOrder(type) : GamePhase.PhysicalAttack,
+    ) && !session.currentState.units[unitId]!.isWithdrawing
   );
 }
 
@@ -462,7 +470,9 @@ export function lockPhysicalAttack(
   session: IGameSession,
   unitId: string,
 ): IGameSession {
-  if (!canCompletePhysicalAttack(session, unitId)) return session;
+  if (!canCompleteAttack(session, unitId, GamePhase.PhysicalAttack)) {
+    return session;
+  }
 
   const sequence = session.events.length;
   const { turn } = session.currentState;

@@ -25,10 +25,7 @@ import {
   LockState,
   type IGameSession,
 } from '@/types/gameplay/GameSessionInterfaces';
-import {
-  resolveJumpShakeOff,
-  resolveSwarmDamage,
-} from '@/utils/gameplay/battlearmor/swarmSession';
+import { resolveJumpShakeOff } from '@/utils/gameplay/battlearmor/swarmSession';
 import { checkFlawedCooling } from '@/utils/gameplay/flawedCooling';
 import {
   advancePhase,
@@ -186,18 +183,13 @@ export function advanceInteractiveSessionPhase(
   if (phase === GamePhase.WeaponAttack) {
     // Lock any units that haven't been locked yet
     if (!sequencedTurns) session = lockStragglers(session, lockAttack);
-    session = resolveWeaponPhaseAttacks(
-      session,
-      context.diceRollerForResolvers(),
-      context.weaponRosters,
-      context.grid?.(),
-    );
-    // Squads already attached hit their hosts in this phase.
-    session = resolveSwarmDamage(
-      session,
-      context.d6RollerForResolvers() ?? missingDiceRoller,
-      context.grid?.(),
-    );
+    session = resolveWeaponPhaseAttacks(session, {
+      diceRoller: context.diceRollerForResolvers(),
+      d6Roller: context.d6RollerForResolvers() ?? missingDiceRoller,
+      weaponRosters: context.weaponRosters,
+      physicalContexts: context.physicalContextByUnit,
+      grid: context.grid?.(),
+    });
     // Per `wire-piloting-skill-rolls` § 2: after weapon damage has
     // accumulated via the reducer, scan every unit and enqueue a
     // `TwentyPlusPhaseDamage` PSR on any that crossed 20 damage.

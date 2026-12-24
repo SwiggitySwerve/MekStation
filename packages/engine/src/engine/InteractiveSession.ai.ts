@@ -43,10 +43,12 @@ import { entryAt } from '@/utils/indexed';
 
 import { declareAuthoritativeAIAttack } from './aiAttackDeclaration';
 import { giveGearOrder } from './aiGearOrders';
-import { prefersLegAttack } from './aiLegAttack';
 import { visibleOpponents } from './aiMovementPlanning';
 import { executeAuthoritativeAIMovement } from './aiMovementResolution';
-import { declareAIPhysicalAttack } from './aiPhysicalAttack';
+import {
+  declareAIAntiMekOrder,
+  declareAIPhysicalAttack,
+} from './aiPhysicalAttack';
 import { toAIUnitState } from './GameEngine.helpers';
 import { canUnitAct } from './GameEngine.phaseGuards';
 
@@ -264,9 +266,13 @@ function runInteractiveSessionWeaponAI(
     if (
       unitSide !== context.side ||
       !canUnitAct(unit) ||
-      swarmHostId(unit) !== undefined ||
       isActivationComplete(unit)
     ) {
+      continue;
+    }
+    // An attached squad hits its host without an order.
+    if (swarmHostId(unit) !== undefined) {
+      setSession(lockAttack(session, unitId));
       continue;
     }
 
@@ -280,21 +286,20 @@ function runInteractiveSessionWeaponAI(
       continue;
     }
     const volley = chooseInteractiveWeaponAttack(context, refreshedUnit);
-    const holdsFire =
-      isSmallUnit(refreshedUnit) &&
-      prefersLegAttack({
-        unit: refreshedUnit,
-        enemies: Object.values(
-          viewerKnownSessionUnits(session, context.grid, context.side),
-        ).filter(({ side }) => side !== context.side),
-        attack: volley,
-        weapons,
-        gunnery,
-        piloting: context.pilotingByUnit.get(unitId),
-        tonnageByUnit: context.tonnageByUnit,
-        grid: context.grid,
-      });
-    const atkEvt = holdsFire ? null : volley;
+    const antiMek = isSmallUnit(refreshedUnit)
+      ? declareAIAntiMekOrder(
+          { ...context, session, unit: refreshedUnit },
+          Object.values(
+            viewerKnownSessionUnits(session, context.grid, context.side),
+          ).filter(({ side }) => side !== context.side),
+          volley,
+        )
+      : null;
+    if (antiMek) {
+      setSession(lockAttack(antiMek, unitId));
+      continue;
+    }
+    const atkEvt = volley;
     for (const order of chooseInteractiveGearOrders(
       context,
       refreshedUnit,

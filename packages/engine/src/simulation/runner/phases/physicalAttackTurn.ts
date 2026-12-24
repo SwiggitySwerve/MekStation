@@ -26,6 +26,7 @@ import {
   allowedInPhysicalWindow,
   canFightEarly,
   isAdjacentEnemy,
+  isAntiMekOrder,
   movementAttack,
 } from '@/utils/gameplay/physicalTiming';
 import { entryAt } from '@/utils/indexed';
@@ -111,6 +112,8 @@ export function declareRunnerPhysicalAttack(
     options.attackTypes ?? (movement ? [movement] : undefined);
   const refused = (attackType: PhysicalAttackType) =>
     options.attackTypes?.includes(attackType) === false ||
+    // Leg attacks are given in the weapon phase, which asks for them by name.
+    (isAntiMekOrder(attackType) && !options.attackTypes) ||
     isPronePhysicalAttackBlocked(unit, attackType) ||
     !allowedInPhysicalWindow(
       options.early === true,
