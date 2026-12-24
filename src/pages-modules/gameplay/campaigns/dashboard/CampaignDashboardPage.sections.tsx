@@ -69,7 +69,7 @@ export function CampaignHeaderContent({
 }: CampaignHeaderContentProps): React.ReactElement {
   return (
     <div className="flex flex-wrap items-center gap-4">
-      <div className="text-right">
+      <div className="flex items-baseline gap-2 sm:block sm:text-right">
         <p className="text-text-theme-secondary text-sm">Current Date</p>
         <p className="text-text-theme-primary text-lg font-semibold">
           <time

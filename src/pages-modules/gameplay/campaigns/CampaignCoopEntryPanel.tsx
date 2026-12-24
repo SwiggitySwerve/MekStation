@@ -365,7 +365,7 @@ export function CampaignCoopEntryPanel(): React.ReactElement {
 
   return (
     <>
-      <CampaignPanel className="mt-8" title="Play Together">
+      <CampaignPanel title="Play Together">
         <ModeAvailabilityNotice mode="coop" />
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <Button

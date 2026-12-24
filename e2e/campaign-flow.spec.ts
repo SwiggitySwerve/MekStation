@@ -896,7 +896,7 @@ test.describe('Campaign Flow - Damage Carry-Forward', () => {
         await page.getByTestId('salvage-accept-salvage-medium-laser').click();
         await partSaved;
         await expect(page.getByTestId('salvage-value-total')).toContainText(
-          '250,000 C-Bills',
+          '250,000 C-bills',
         );
 
         await page.goto(`/gameplay/campaigns/${seeded.campaignId}/finances`);

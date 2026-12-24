@@ -503,7 +503,7 @@ test.describe('long campaign browser signoff', () => {
       ).toContainText('Catapult Salvage Bundle');
       await page.getByTestId(`salvage-accept-${seeded.salvagePartId}`).click();
       await expect(page.getByTestId('salvage-value-total')).toContainText(
-        '450,000 C-Bills',
+        '450,000 C-bills',
       );
 
       await page.goto(`/gameplay/campaigns/${seeded.campaignId}/finances`);

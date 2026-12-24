@@ -332,69 +332,75 @@ export default function CampaignsListPage(): React.ReactElement {
       maxWidth="wide"
       headerContent={isEmpty ? undefined : newCampaign}
     >
-      {campaignListError && campaigns.length > 0 && (
-        <Notice tone="warning" className="mb-4">
-          Stored campaign list could not refresh: {campaignListError}
-        </Notice>
-      )}
+      {/* Beside the list, on a phone above it: a long list never hides it. */}
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+        <div className="min-w-0">
+          {campaignListError && campaigns.length > 0 && (
+            <Notice tone="warning" className="mb-4">
+              Stored campaign list could not refresh: {campaignListError}
+            </Notice>
+          )}
 
-      <CampaignListOmissionsNotice omitted={campaignListOmissions} />
+          <CampaignListOmissionsNotice omitted={campaignListOmissions} />
 
-      {campaignListError && campaigns.length === 0 ? (
-        // Per campaign-authority, "no campaigns" is a server-list claim the
-        // client cannot make when the list request failed - a failed fetch
-        // with an empty store must surface the failure, never the empty state.
-        <Notice
-          title="Campaign List Unavailable"
-          action={
-            <Button onClick={() => setListRetryToken((token) => token + 1)}>
-              Retry
-            </Button>
-          }
-          data-testid="campaigns-list-error"
-        >
-          The server campaign list could not be loaded: {campaignListError}
-        </Notice>
-      ) : isEmpty ? (
-        <EmptyState
-          icon={
-            <div className="bg-surface-raised/50 mx-auto flex h-16 w-16 items-center justify-center rounded-full">
-              <AppIcon
-                name="campaign"
-                size="feature"
-                className="text-text-theme-muted"
-              />
-            </div>
-          }
-          title="No Campaigns Yet"
-          message="Start a new campaign to lead your mercenary company through multi-mission operations"
-          action={newCampaign}
-          data-testid="campaigns-empty-state"
-        />
-      ) : (
-        <ul className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {campaigns.map((campaign) => (
-            <li key={campaign.id}>
-              <CampaignCard
-                campaign={campaign}
-                onClick={() => handleCampaignClick(campaign)}
-                onAdopt={() => {
-                  void (async () => {
-                    // Re-read the list afterwards: the server is what says
-                    // whether the campaign is now held, not this click.
-                    await useCampaignPersistenceStore
-                      .getState()
-                      .adoptLegacyCampaign();
-                    setListRetryToken((token) => token + 1);
-                  })();
-                }}
-              />
-            </li>
-          ))}
-        </ul>
-      )}
-
-      <CampaignCoopEntryPanel />
+          {campaignListError && campaigns.length === 0 ? (
+            // Per campaign-authority, "no campaigns" is a server-list claim the
+            // client cannot make when the list request failed - a failed fetch
+            // with an empty store must surface the failure, never the empty state.
+            <Notice
+              title="Campaign List Unavailable"
+              action={
+                <Button onClick={() => setListRetryToken((token) => token + 1)}>
+                  Retry
+                </Button>
+              }
+              data-testid="campaigns-list-error"
+            >
+              The server campaign list could not be loaded: {campaignListError}
+            </Notice>
+          ) : isEmpty ? (
+            <EmptyState
+              icon={
+                <div className="bg-surface-raised/50 mx-auto flex h-16 w-16 items-center justify-center rounded-full">
+                  <AppIcon
+                    name="campaign"
+                    size="feature"
+                    className="text-text-theme-muted"
+                  />
+                </div>
+              }
+              title="No Campaigns Yet"
+              message="Start a new campaign to lead your mercenary company through multi-mission operations"
+              action={newCampaign}
+              data-testid="campaigns-empty-state"
+            />
+          ) : (
+            <ul className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              {campaigns.map((campaign) => (
+                <li key={campaign.id}>
+                  <CampaignCard
+                    campaign={campaign}
+                    onClick={() => handleCampaignClick(campaign)}
+                    onAdopt={() => {
+                      void (async () => {
+                        // Re-read the list afterwards: the server is what says
+                        // whether the campaign is now held, not this click.
+                        await useCampaignPersistenceStore
+                          .getState()
+                          .adoptLegacyCampaign();
+                        setListRetryToken((token) => token + 1);
+                      })();
+                    }}
+                  />
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+        <div className="max-lg:order-first">
+          <CampaignCoopEntryPanel />
+        </div>
+      </div>
     </PageLayout>
   );
 }

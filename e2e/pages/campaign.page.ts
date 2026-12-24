@@ -35,7 +35,7 @@ export class CampaignListReadPage extends BasePage {
   }
 
   async getCampaignNames(): Promise<string[]> {
-    const names = this.page.locator('[data-testid^="campaign-card-"] h3');
+    const names = this.page.locator('[data-testid^="campaign-card-"] h2');
     return names.allTextContents();
   }
 

@@ -318,34 +318,6 @@ export function HostGmReviewSurface({
           </Notice>
         )}
 
-        {authorityProjection && (
-          <div
-            data-testid="host-command-authority-projection"
-            className="mb-3 flex flex-wrap gap-2 text-xs"
-          >
-            <p
-              data-testid="host-command-authority-summary"
-              className="w-full text-emerald-300"
-            >
-              {authorityProjection.summary}
-            </p>
-            <p
-              data-testid="host-command-authority-path"
-              className="text-text-theme-secondary w-full"
-            >
-              {authorityProjection.commandPath}
-            </p>
-            {authorityProjection.canViewPrivateGmMetadata && (
-              <Badge
-                data-testid="host-command-authority-private"
-                variant="violet"
-              >
-                GM-private
-              </Badge>
-            )}
-          </div>
-        )}
-
         {pending.length === 0 ? (
           <p
             data-testid="host-gm-review-empty"
@@ -467,6 +439,35 @@ export function HostGmReviewSurface({
               setVetoTarget(null);
             }}
           />
+        )}
+
+        {/* Under the proposals: what waits on the host comes first. */}
+        {authorityProjection && (
+          <div
+            data-testid="host-command-authority-projection"
+            className="mt-3 flex flex-wrap gap-2 text-xs"
+          >
+            <p
+              data-testid="host-command-authority-summary"
+              className="w-full text-emerald-300"
+            >
+              {authorityProjection.summary}
+            </p>
+            <p
+              data-testid="host-command-authority-path"
+              className="text-text-theme-secondary w-full"
+            >
+              {authorityProjection.commandPath}
+            </p>
+            {authorityProjection.canViewPrivateGmMetadata && (
+              <Badge
+                data-testid="host-command-authority-private"
+                variant="violet"
+              >
+                GM-private
+              </Badge>
+            )}
+          </div>
         )}
       </CampaignPanel>
     </div>
