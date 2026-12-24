@@ -141,5 +141,9 @@ Battles from before step 1 stay readable as they are and are never signed afterw
 
 Answered on 23 December 2026: every shared game needs a GM. An automatic referee in place of one is not built now, but may be explored later.
 
-1. Are all secrets released after a battle, or does the GM decide each time?
-2. If the GM's device disappears during a battle, should the game wait, or may the players finish it without the GM?
+Answered on 24 December 2026:
+
+1. All secrets are released after a battle.
+2. If the GM's device disappears, the game waits. It goes on when the GM is back, hands the lead to somebody else, or opens the game on another device.
+
+How hidden information is revealed is in [Owner decisions](OWNER-DECISIONS.md#campaign-and-shared-play).

@@ -40,10 +40,17 @@ _Source:_ `openspec/planning/2026-09-12-roadmap-completion/roadmap.json`, `OD-mv
 - **An employer that pays for a lost unit takes the wreck** (24 December 2026). The player chooses between the money and the wreck, so a unit is never paid for twice.
 - **A new campaign starts on a date the player chooses, 1 January 3025 by default** (24 December 2026). Common start years are one click away; campaigns that exist keep their date.
 - **JumpShips recharge as in MekHQ** (24 December 2026): by the star's class and recharge stations, and only for the stops between start and end.
+- **More campaign answers of 24 December 2026.** Ordered parts cost their catalog price; a part without one stays at 10,000 C-bills. A 'Mech with a broken cockpit or a lost head stays home until it is repaired. In a co-op mission only the host may give up for everyone, and the host may take over a missing player's 'Mechs at once. The co-op unit count shows destroyed units separately.
+- **Hidden information in shared battles** (24 December 2026). Players on one side share what their units see. A first contact is revealed step by step. The last place a unit was seen stays, marked as old, until it is proven wrong. When a unit nobody has seen is destroyed, the other side learns nothing. Watchers see only what both sides know; the game master sees everything and may reveal something by hand, which is recorded.
+- **Secrets and the game master's device** (24 December 2026). After a battle everything is shown. If the game master's device disappears, the battle waits until they are back, hand over the lead or open the game on another device.
+- **Old matches** (24 December 2026). Finished battles and their replays stay until the player deletes them. Lobbies that never started are removed after a week.
+- **The warning about uneven sides stays at 20% Battle Value** (24 December 2026).
 
 ## Gun emplacements are for look-up only
 
 24 December 2026: "yes, look-up only for gun emplacements". This replaces the exclusion of 1 November 2026. The unit list finds them and each has a page. They cannot join a force, battle or campaign, and cannot be edited, compared or imported. The rule is `LOOK_UP_ONLY_FAMILIES` in `packages/engine/src/types/unit/UnitIndex.ts`. Buildings and handheld weapons were not decided and stay out.
+
+The same holds for handheld weapons and buildings (24 December 2026).
 
 ## How screens read
 
