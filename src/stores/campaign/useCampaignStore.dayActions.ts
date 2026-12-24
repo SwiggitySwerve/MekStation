@@ -111,7 +111,8 @@ function advanceDayAction(
  * campaign runs the day locally and saves it; a co-op host whose socket is
  * not up then warns that guests may need to refetch once the save committed.
  * Finding parts by the planet the company is on needs the star map first, and
- * so does a contract battle, for its gravity.
+ * so does a contract battle, for its gravity. A campaign opened while the map
+ * or the vault loads is left alone.
  */
 function advanceOneDay(
   set: CampaignSet,
@@ -134,13 +135,19 @@ function advanceOneDay(
     (campaign.options.planetAffectsParts || mayOfferContractBattle(campaign)) &&
     !isStarMapLoaded()
   ) {
-    return withStarMap(null, () => advanceOneDay(set, get, loadVault, advance));
+    return withStarMap(null, () =>
+      get().campaign?.id === campaign.id
+        ? advanceOneDay(set, get, loadVault, advance)
+        : null,
+    );
   }
   const vaultLoad = loadVault(campaign, get().pendingBattleOutcomes);
   if (vaultLoad) {
     return vaultLoad.then(() => {
       const loaded = get().campaign;
-      return loaded ? advanceHostOrLocalDay(set, get, loaded, advance) : null;
+      return loaded?.id === campaign.id
+        ? advanceHostOrLocalDay(set, get, loaded, advance)
+        : null;
     });
   }
   return advanceHostOrLocalDay(set, get, campaign, advance);
