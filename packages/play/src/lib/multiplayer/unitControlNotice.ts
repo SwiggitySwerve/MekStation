@@ -8,18 +8,43 @@ import type {
   IGameSession,
   IUnitControlChangedPayload,
 } from '@/types/gameplay/GameSessionInterfaces';
+import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 
 import { GameEventType } from '@/types/gameplay/GameSessionInterfaces';
 
-import { fieldCommands, type UnitOwners } from './coopUnitControl';
+import { fieldCommands, type UnitOwners } from './unitCommand';
 
 /** Shown in place of orders while a teammate's unit is the active one. */
-export const TEAMMATE_ACTIVE_REASON =
-  'A teammate commands the active unit. You can give orders when one of your units is up.';
+export const teammateActiveReason = (commander: string): string =>
+  `${commander} commands the active unit.`;
+
+/** Shown to an owner who is back but does not command their unit yet. */
+export const COMMAND_RETURNS_REASON =
+  'You can give orders again at the start of the next phase.';
+
+/** The name on the player's seat. A co-op mission has no seats, so no names. */
+export const seatedName = (
+  seats: readonly IMatchSeat[],
+  playerId: string,
+): string | undefined =>
+  seats.find(({ occupant }) => occupant?.playerId === playerId)?.occupant
+    ?.displayName;
+
+/** Who commands a unit, as a teammate reads it; null is the computer. */
+export const commanderName = (
+  seats: readonly IMatchSeat[],
+  commander: string | null,
+  hostPlayerId?: string | null,
+): string =>
+  commander === null
+    ? 'The computer'
+    : (seatedName(seats, commander) ??
+      (commander === hostPlayerId ? 'The host' : 'A teammate'));
 
 interface IUnitControlNoticeInput {
   readonly session: Pick<IGameSession, 'currentState' | 'events'>;
   readonly owners: UnitOwners;
+  readonly seats: readonly IMatchSeat[];
   readonly playerId: string;
   readonly hostPlayerId: string | null | undefined;
   readonly unitName: (unitId: string) => string;
@@ -33,6 +58,7 @@ const list = (names: readonly string[]): string =>
 export function unitControlNotices({
   session,
   owners,
+  seats,
   playerId,
   hostPlayerId,
   unitName,
@@ -54,7 +80,7 @@ export function unitControlNotices({
   for (const { unitId, owner, commander } of fieldCommands(owners, units)) {
     const sentence =
       commander === owner
-        ? returned.has(unitId) && backInCommand(owner === playerId)
+        ? returned.has(unitId) && backInCommand(owner)
         : standingIn(owner, commander);
     if (!sentence) continue;
     names.set(sentence, [...(names.get(sentence) ?? []), unitName(unitId)]);
@@ -65,15 +91,16 @@ export function unitControlNotices({
 
   function standingIn(owner: string, commander: string): string {
     if (commander === playerId)
-      return 'A teammate lost connection. You now command {units} until they return.';
-    const who = commander === hostPlayerId ? 'The host' : 'A teammate';
+      return `${seatedName(seats, owner) ?? 'A teammate'} lost connection. You now command {units} until they return.`;
+    const who = commanderName(seats, commander, hostPlayerId);
     if (owner === playerId)
       return `${who} commands {units} for now. You take over again at the start of the next phase.`;
-    return `A player lost connection. ${who} now commands {units} until they return.`;
+    return `${seatedName(seats, owner) ?? 'A player'} lost connection. ${who} now commands {units} until they return.`;
+  }
+
+  function backInCommand(owner: string): string {
+    return owner === playerId
+      ? 'Welcome back. You command {units} again.'
+      : `${seatedName(seats, owner) ?? 'A player'} is back and commands {units} again.`;
   }
 }
-
-const backInCommand = (mine: boolean): string =>
-  mine
-    ? 'Welcome back. You command {units} again.'
-    : 'A player is back and commands {units} again.';

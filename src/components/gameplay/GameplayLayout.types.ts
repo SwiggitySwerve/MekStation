@@ -62,6 +62,8 @@ export interface IServerBattleControls {
   readonly mode: 'hosted' | 'campaign';
   /** The player at this screen, where several may share a browser. */
   readonly viewerId?: string;
+  /** Who commands a unit of this side that is not this player's to order. */
+  readonly commandedBy?: (unitId: string) => string | undefined;
   readonly paused?: boolean;
   readonly source: IGameplaySessionPort;
   readonly details: React.ReactNode;

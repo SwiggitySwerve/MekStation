@@ -140,10 +140,10 @@ const DISMOUNTED_BY: Record<ISwarmDismountedPayload['cause'], string> = {
 const COMMAND_CHANGED_BY: Record<IUnitControlChangedPayload['reason'], string> =
   {
     'owner-disconnected':
-      'A teammate took command because its player lost connection',
+      'Command changed: player lost connection, a teammate stands in',
     'controller-disconnected':
-      'Another teammate took command because the last one lost connection',
-    'owner-returned': 'Its own player is back in command',
+      'Command changed: stand-in lost connection, another teammate stands in',
+    'owner-returned': 'Command changed: player is back',
   };
 
 function flightText(p: IVTOLCrashCheckPayload): string {
