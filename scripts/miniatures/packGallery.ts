@@ -47,6 +47,8 @@ import { galleryOptions } from './gallery/options';
 import {
   galleryBodyProblems,
   listedHandWeapons,
+  removalNotes,
+  type IReviewedPrint,
   type Result,
 } from './gallery/packRules';
 import { verifyGalleryResult } from './gallery/results';
@@ -59,16 +61,11 @@ import { writePack, type Save } from './output';
 import { readGlbCopyright, readVerifiedAsset } from './readAsset';
 import { readMissingList } from './weaponSizeCheck';
 
-export { galleryBodyProblems, listedHandWeapons };
-
 const NOTICE =
   ' Local MekStation adaptation: the printed weapons are removed for ones the game fits.';
 
-/** The review notes of a print which a person looked at, and why its body is
- * good all the same. By reference id. */
-const REVIEWED: Readonly<
-  Record<string, { readonly notes: readonly string[]; readonly why: string }>
-> = reviewedPrints;
+/** The prints which a person looked at, by reference id. */
+const REVIEWED: Readonly<Record<string, IReviewedPrint>> = reviewedPrints;
 const GAPS = readMissingList(missingStockGuns);
 
 export interface IGalleryBodyInput {
@@ -185,10 +182,19 @@ export async function packGalleryBody(
     const items = listedHandWeapons(row, await stockMounts(row.stockId), gaps);
     if (items.length) leftOff.set(row.stockId, items);
   }
-  const problems = galleryBodyProblems(record, printed, {
-    notes: REVIEWED[job.body.referenceId]?.notes,
-    leftOff,
-  });
+  // Another file than the one looked at has no review, whatever its notes.
+  const reviewed = REVIEWED[job.body.referenceId];
+  const problems = galleryBodyProblems(
+    { ...record, review: removalNotes(record) },
+    printed,
+    {
+      notes:
+        reviewed && reviewed.sourceHash === record.sourceHash
+          ? reviewed.notes
+          : undefined,
+      leftOff,
+    },
+  );
   if (problems.length) return { problems };
   const asset = models.find((m) => m.id === record.modelId)!;
   for (const level of LEVELS)

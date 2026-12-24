@@ -8,6 +8,7 @@ import { describeMountStyle } from '@/components/gameplay/miniatureWorkshop/load
 
 import type { prepareBody } from './prepare';
 
+import { LEVELS } from '../mounts/geometry';
 import { withheldMounts, type IStockGap } from '../weaponSizeCheck';
 import { StockGapKind } from './fittingIssues';
 
@@ -67,6 +68,29 @@ function versionFaults(
   return leftOff.length
     ? faults.filter((fault) => !/^(jet|fitting):/.test(fault))
     : faults;
+}
+
+/** A print which a person looked at: its file, the notes the measurement gave
+ * and why the body is good all the same. */
+export interface IReviewedPrint {
+  readonly sourceHash: string;
+  readonly notes: readonly string[];
+  readonly why: string;
+}
+
+/** Everything the measurement noted about taking the printed guns off. The
+ * review list leaves out what the cuts themselves warned about, so those are
+ * added from the levels. */
+export function removalNotes({
+  review,
+  levels,
+}: Pick<Result['record'], 'review' | 'levels'>): string[] {
+  return [
+    ...review,
+    ...LEVELS.flatMap((level) =>
+      levels[level].warnings.map((warning) => level + ':' + warning),
+    ).filter((note) => !review.includes(note)),
+  ];
 }
 
 /** The notes which differ from the reviewed ones, in either direction. */

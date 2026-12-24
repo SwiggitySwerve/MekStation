@@ -38,13 +38,17 @@ import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 
 import { StockGapKind } from '../gallery/fittingIssues';
+import {
+  galleryBodyProblems,
+  listedHandWeapons,
+  removalNotes,
+} from '../gallery/packRules';
 import { verifyGalleryResult } from '../gallery/results';
+import reviewedPrints from '../gallery/reviewedPrints.json';
 import { readGalleryRoster } from '../gallery/rosters';
 import { stockMounts } from '../mounts/checks';
 import {
   encodeGalleryBody,
-  galleryBodyProblems,
-  listedHandWeapons,
   packGallery,
   packGalleryBody,
   undrawnGuns,
@@ -166,6 +170,34 @@ describe('a print which a person looked at', () => {
       'reviewed note gone: strip-paired:2/3',
     ]);
   });
+  it('refuses a failed removal check without notes when nobody looked', () => {
+    expect(
+      galleryBodyProblems(
+        {
+          checks: { ...good, removals: false },
+          review: [],
+          variants: [row('a')],
+        },
+        new Set(),
+      ),
+    ).toEqual(['failed check: removals']);
+  });
+  it('reads the warnings of the cuts, which the review list leaves out', () => {
+    const levels = {
+      board: { warnings: ['source-outlet:x', 'strip-open-boundary:Left Arm'] },
+      studio: { warnings: ['source-outlet:x'] },
+    };
+    expect(
+      removalNotes({
+        review: ['board:source-outlet:x', 'studio:source-outlet:x'],
+        levels,
+      } as never),
+    ).toEqual([
+      'board:source-outlet:x',
+      'studio:source-outlet:x',
+      'board:strip-open-boundary:Left Arm',
+    ]);
+  });
   it('never passes the custom or registration check', () => {
     expect(
       problems(notes, {
@@ -222,6 +254,21 @@ describe('a hand weapon without a model', () => {
   });
   it('keeps the body out when the list calls it missing', () => {
     expect(outcome(lacking, StockGapKind.Missing).problems).toHaveLength(1);
+  });
+  it('counts only for its own version, name and location, and no gun', () => {
+    const listed = gap(StockGapKind.Withheld);
+    const items = (over: object, mount = mace) =>
+      listedHandWeapons(lacking, [mount], [{ ...listed, ...over }]).length;
+    expect(items({})).toBe(1);
+    expect(items({ variant: 'b' })).toBe(0);
+    expect(items({ gun: 'Hatchet' })).toBe(0);
+    expect(items({ location: MechLocation.RIGHT_ARM })).toBe(0);
+    const laser = {
+      ...mace,
+      equipmentId: 'medium-laser',
+      name: 'Medium Laser',
+    };
+    expect(items({ gun: laser.name }, laser)).toBe(0);
   });
   it('keeps the body out for any other fault of the version', () => {
     for (const fault of [
@@ -326,6 +373,7 @@ describe('the files of a body', () => {
     const level = (name: MountLevel, points: IChassisHardpointTable) => ({
       table: points,
       surfaceHash: surfaceDigest(input.surfaces[name]),
+      warnings: [],
     });
     const job = {
       body: { tonnage: 75, models: [{ id: 'made-up' }] },
@@ -364,30 +412,38 @@ describe('the files of a body', () => {
     expect(points(MountLevel.Studio)).toEqual(finer);
   });
   describe('with the Mace of the MAD-3H, which the list withholds', () => {
-    const points = { ...table, chassisId: 'marauder-neutral' };
     async function pack(
       stockId: string,
       more: readonly { instanceId: string; location: MechLocation }[] = [],
+      {
+        modelId = 'marauder-neutral',
+        referenceId = 'marauder-mad-3r',
+        warnings = [] as readonly string[],
+        ...record
+      } = {},
     ) {
+      const points = { ...table, chassisId: modelId };
       const mace = (await stockMounts('marauder-mad-3h')).find(
         (m) => m.name === 'Mace',
       )!;
       const level = (name: MountLevel) => ({
         table: points,
         surfaceHash: surfaceDigest(input.surfaces[name]),
+        warnings: name === MountLevel.Board ? warnings : [],
       });
       const job = {
         body: {
-          referenceId: 'marauder-mad-3r',
+          referenceId,
           tonnage: 75,
-          models: [{ id: 'marauder-neutral' }],
+          models: [{ id: modelId }],
         },
       } as unknown as Parameters<typeof packGalleryBody>[0];
       const result = {
         record: {
-          modelId: 'marauder-neutral',
+          modelId,
           checks: good,
-          review: [],
+          review: [] as string[],
+          ...record,
           variants: [
             row(stockId, {
               clear: false,
@@ -470,8 +526,50 @@ describe('the files of a body', () => {
         ],
       });
     });
-    it('refuses the same item of a version the list does not name', async () => {
-      expect(await pack('marauder-mad-3r')).toHaveProperty('problems');
+    it('refuses the same item on a body the list does not name', async () => {
+      const other = { modelId: 'other', referenceId: 'other' };
+      expect(await pack('marauder-mad-3h', [], other)).toEqual({
+        problems: [expect.stringMatching(/^marauder-mad-3h: missing-style:/)],
+      });
+    });
+
+    const reviewed = {
+      checks: { ...good, removals: false },
+      review: reviewedPrints['marauder-mad-3r'].notes,
+      sourceHash: reviewedPrints['marauder-mad-3r'].sourceHash,
+    };
+    it('takes a reviewed print with exactly its notes', async () => {
+      expect(await pack('marauder-mad-3h', [], reviewed)).toHaveProperty(
+        'body',
+      );
+    });
+    it('refuses it with a new warning of a cut at one level', async () => {
+      const warnings = ['strip-open-boundary:Left Arm:front'];
+      expect(
+        await pack('marauder-mad-3h', [], { ...reviewed, warnings }),
+      ).toEqual({
+        problems: [
+          'failed check: removals',
+          'note not reviewed: board:strip-open-boundary:Left Arm:front',
+        ],
+      });
+    });
+    it('refuses another file and a print nobody looked at', async () => {
+      const refused = {
+        problems: [
+          'failed check: removals',
+          'note not reviewed: ' + reviewed.review[0],
+        ],
+      };
+      expect(
+        await pack('marauder-mad-3h', [], { ...reviewed, sourceHash: 'new' }),
+      ).toEqual(refused);
+      expect(
+        await pack('marauder-mad-3h', [], {
+          ...reviewed,
+          referenceId: 'other',
+        }),
+      ).toEqual(refused);
     });
   });
   it('refuses the points of another print', () => {

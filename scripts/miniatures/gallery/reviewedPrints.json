@@ -1,17 +1,33 @@
 {
   "clint-clnt-1-2r": {
+    "sourceHash": "6fbf32ade387c9e87b0958a15b9c2d104c498bd6268fe8aee2b7147cac71d48f",
     "notes": [
       "board:source-outlet:Right Torso:unmatched",
       "studio:source-outlet:Right Torso:unmatched",
-      "strip-paired:2/3"
+      "strip-paired:2/3",
+      "board:strip-unresolved:Left Torso:front:0/1",
+      "studio:strip-unresolved:Left Torso:front:0/1"
     ],
     "why": "The print has a torso laser port on the right where the unit file has the laser on the left, and the stripped body keeps it as a closed blank box, with the arm muzzle and the center port closed flat."
   },
+  "dervish-dv-6m": {
+    "sourceHash": "6d5d0b25cdb32d69b98ea23d1c0fc2bc3dd3a0a3b2f6b62af2680b338a7f292d",
+    "notes": [
+      "strip-paired:4/6",
+      "board:strip-launcher:Left Torso:front:0/1",
+      "board:strip-launcher:Right Torso:front:0/1",
+      "studio:strip-launcher:Left Torso:front:0/1",
+      "studio:strip-launcher:Right Torso:front:0/1"
+    ],
+    "why": "The four wrist guns come off leaving recesses with closed backs, and the torso launchers have nothing to remove because the print shows their doors closed."
+  },
   "marauder-mad-3r": {
+    "sourceHash": "e6dc5a6ebdfe35ab88bc537b2e194ddcdd309924a6628d380c3d16e0d8332593",
     "notes": ["strip-unlabeled:marauder-neutral"],
     "why": "The print names no version, and all five of its guns come off leaving closed arm sockets and an empty cannon cradle."
   },
   "ostscout-ott-7j": {
+    "sourceHash": "2fded9a0098aa691e1628579e06f5ab937e29ea4e9403847f19d76408cc05232",
     "notes": ["strip-unlabeled:ostscout-mid-jump"],
     "why": "The print names no version, and its one gun comes off leaving a short collar in the lower chest which is capped flat."
   }
