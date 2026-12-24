@@ -24,6 +24,7 @@ function matchSetup(
     mapRadius: config.mapRadius,
     goal: battleGoal(currentState, config.turnLimit).label,
     rules: [
+      config.customObjective || undefined,
       ...changedRuleLabels(config.optionalRules),
       minefieldSummary(config.minefields),
       config.environmentalConditions &&

@@ -209,6 +209,7 @@ export default function ChooseMechsPage(): React.ReactElement {
     }
   };
 
+  const { customObjective } = objectiveConfig(draft);
   return (
     <div className="text-text-theme-primary mx-auto flex min-h-full max-w-4xl flex-col px-4 pt-4 md:min-h-0 md:py-8">
       <MatchPageHeader title="Choose 'Mechs" />
@@ -219,6 +220,7 @@ export default function ChooseMechsPage(): React.ReactElement {
             `Map Radius ${mapRadius} Hexes`,
             `${turnLimit} Turns`,
             objectiveLabel(draft.objective),
+            ...(customObjective ? [customObjective] : []),
             ...changedRuleLabels(optionalRules),
             ...(minefields ? [minefieldSummary(minefields) ?? ''] : []),
             ...(conditions ? [describeBattleConditions(conditions)] : []),

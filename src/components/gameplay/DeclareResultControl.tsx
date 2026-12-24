@@ -72,6 +72,11 @@ export function DeclareResultControl({
       title={title}
       data-testid={ruling ? 'ruling' : 'declare-result'}
     >
+      {state.customVictory.description && (
+        <p className="mb-2 text-sm [overflow-wrap:anywhere]">
+          {state.customVictory.description}
+        </p>
+      )}
       <div className="flex flex-wrap gap-2">
         {open.map(([winner, label]) => (
           <ConfirmedOrder
@@ -122,36 +127,39 @@ export function ResultProposalNotice({
         : 'the enemy won';
   const own = claim.by === side;
   return (
-    <Notice
-      tone="warning"
-      data-testid="result-proposal"
-      title={own ? 'Result Proposed' : 'The Enemy Proposes a Result'}
-      action={
-        <div className="flex flex-wrap gap-2">
-          {!own && (
+    // The board lies under this notice.
+    <div className="bg-tactical-surface rounded-lg">
+      <Notice
+        tone="warning"
+        data-testid="result-proposal"
+        title={own ? 'Result Proposed' : 'The Enemy Proposes a Result'}
+        action={
+          <div className="flex flex-wrap gap-2">
+            {!own && (
+              <Button
+                variant="primary"
+                data-testid="result-proposal-agree"
+                disabled={!enabled}
+                onClick={() => onAnswer(claim.winner)}
+              >
+                Agree
+              </Button>
+            )}
             <Button
-              variant="primary"
-              data-testid="result-proposal-agree"
+              variant="secondary"
+              data-testid="result-proposal-refuse"
               disabled={!enabled}
-              onClick={() => onAnswer(claim.winner)}
+              onClick={() => onAnswer(null)}
             >
-              Agree
+              {own ? 'Withdraw Proposal' : 'Refuse'}
             </Button>
-          )}
-          <Button
-            variant="secondary"
-            data-testid="result-proposal-refuse"
-            disabled={!enabled}
-            onClick={() => onAnswer(null)}
-          >
-            {own ? 'Withdraw Proposal' : 'Refuse'}
-          </Button>
-        </div>
-      }
-    >
-      {own
-        ? `You proposed that ${result}. The other side has not answered.`
-        : `The enemy says ${result === 'a draw' ? 'it is a draw' : result}. Agreeing ends the battle.`}
-    </Notice>
+          </div>
+        }
+      >
+        {own
+          ? `You proposed that ${result}. The other side has not answered.`
+          : `The enemy says ${result === 'a draw' ? 'it is a draw' : result}. Agreeing ends the battle.`}
+      </Notice>
+    </div>
   );
 }
