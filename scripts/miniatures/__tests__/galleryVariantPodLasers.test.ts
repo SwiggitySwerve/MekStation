@@ -252,15 +252,17 @@ itWithModels(
       fitVariantPodLasers(job.body, source, request, tables, high, low, gate);
     // The refusals below mean something only if the unchanged request fits.
     expect(fit(print, item)).toBeDefined();
-    // Without one torso door a launcher has no seat. That gap is new and
-    // refuses, and fits once it is a gap of the plain build.
+    // Without the left door and spare points only one launcher fits. The
+    // missing gun must already be a gap of the plain build.
     const doorless = (level: MountLevel) => {
       const at = levels[level];
-      const hardpoints = at.table.hardpoints.map((s) =>
-        s.location === L.LEFT_TORSO && s.emptyCover?.retainDoor
-          ? { ...s, podFace: undefined, emptyCover: undefined }
-          : s,
-      );
+      const hardpoints = at.table.hardpoints
+        .filter((s) => s.location !== L.LEFT_TORSO || !s.extraPoint)
+        .map((s) =>
+          s.location === L.LEFT_TORSO && s.emptyCover?.retainDoor
+            ? { ...s, podFace: undefined, emptyCover: undefined }
+            : s,
+        );
       return { ...at, table: { ...at.table, hardpoints } };
     };
     const planted = {

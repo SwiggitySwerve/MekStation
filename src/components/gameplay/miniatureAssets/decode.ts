@@ -30,6 +30,7 @@ const documentSchema = z.strictObject({
       id: z.string(),
       sourceHash: z.string(),
       level: z.enum(['board', 'studio']),
+      points: z.unknown().optional(),
     }),
   }),
   scene: z.literal(0),
@@ -221,6 +222,15 @@ export function decodeSurfaces(
   bytes: ArrayBuffer | Uint8Array,
   expected: IMiniatureIdentity,
 ): IMiniatureSurface[] {
+  return decodeBody(bytes, expected).surfaces;
+}
+
+/** The surfaces of a bare body, and the connection points its file carries,
+ * as they were written. The reader of the points checks them. */
+export function decodeBody(
+  bytes: ArrayBuffer | Uint8Array,
+  expected: IMiniatureIdentity,
+): { readonly surfaces: IMiniatureSurface[]; readonly points?: unknown } {
   const { buffer, byteOffset, byteLength } = toAlignedView(bytes);
   const { doc, offset } = readDocument(buffer, byteOffset, byteLength);
   const meta = doc.asset.extras;
@@ -301,7 +311,7 @@ export function decodeSurfaces(
       });
     }
   }
-  return surfaces;
+  return { surfaces, points: meta.points };
 }
 
 /** Copies before normalising; never mutates its input. */

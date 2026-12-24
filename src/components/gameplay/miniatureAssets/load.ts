@@ -13,7 +13,7 @@ import type { IPieceLibrary } from './pieceLibrary';
 
 import { assembleMount, assembleMountSurfaces } from './assembleMount';
 import { mountBody } from './catalog';
-import { decodeMiniature, decodeSurfaces } from './decode';
+import { decodeBody, decodeMiniature, decodeSurfaces } from './decode';
 import { assetIdentity, assetUrl, mountPartPath } from './pack';
 import { decodePieceLibrary } from './pieceLibrary';
 
@@ -35,6 +35,11 @@ export interface IModelLoader {
     level: MiniatureLevel,
     signal?: AbortSignal,
   ) => Promise<readonly IMiniatureSurface[] | undefined>;
+  readonly loadBody: (
+    body: IMountBodyFiles,
+    level: MiniatureLevel,
+    signal?: AbortSignal,
+  ) => Promise<ReturnType<typeof decodeBody> | undefined>;
   readonly loadBodySurfaces: (
     body: IMountBodyFiles,
     level: MiniatureLevel,
@@ -164,17 +169,25 @@ export function createModelLoader(
     studio: 3,
   });
   // Bounded per-base caches for verified bare bodies and piece libraries.
-  const bodies = createSharedCache<readonly IMiniatureSurface[]>({
+  const bodies = createSharedCache<ReturnType<typeof decodeBody>>({
     board: 4,
     studio: 2,
   });
   const libraries = createSharedCache<IPieceLibrary>({ board: 4, studio: 2 });
 
-  function loadBodySurfacesImpl(
+  async function loadBodySurfacesImpl(
     bodyFiles: IMountBodyFiles,
     level: MiniatureLevel,
     signal?: AbortSignal,
   ): Promise<readonly IMiniatureSurface[] | undefined> {
+    return (await loadBodyImpl(bodyFiles, level, signal))?.surfaces;
+  }
+
+  function loadBodyImpl(
+    bodyFiles: IMountBodyFiles,
+    level: MiniatureLevel,
+    signal?: AbortSignal,
+  ): Promise<ReturnType<typeof decodeBody> | undefined> {
     const bodyDigest = bodyFiles[level];
     const bodyUrl = mountPartUrl(bodyFiles.id, level, bodyDigest);
     return bodies(
@@ -188,7 +201,7 @@ export function createModelLoader(
           'mount body ' + bodyFiles.id,
           innerSignal,
         );
-        return decodeSurfaces(bytes, {
+        return decodeBody(bytes, {
           id: bodyFiles.id,
           sourceHash: bodyDigest.surfaceHash,
           level,
@@ -205,6 +218,8 @@ export function createModelLoader(
   ): Promise<IPieceLibrary | undefined> {
     const piecesKind = level === 'board' ? 'boardPieces' : 'studioPieces';
     const piecesDigest = bodyFiles[piecesKind];
+    if (!piecesDigest)
+      return Promise.reject(Error('No piece library for ' + bodyFiles.id));
     const piecesUrl = mountPartUrl(bodyFiles.id, piecesKind, piecesDigest);
     return libraries(
       piecesUrl,
@@ -340,6 +355,7 @@ export function createModelLoader(
 
   Object.defineProperties(load, {
     loadAssetSurfaces: { value: loadAssetSurfacesImpl, enumerable: true },
+    loadBody: { value: loadBodyImpl, enumerable: true },
     loadBodySurfaces: { value: loadBodySurfacesImpl, enumerable: true },
   });
 
@@ -366,4 +382,13 @@ export function loadBodySurfaces(
   signal?: AbortSignal,
 ): Promise<readonly IMiniatureSurface[] | undefined> {
   return loadModel.loadBodySurfaces(body, level, signal);
+}
+
+/** The same for a gallery body, with the connection points of its file. */
+export function loadBody(
+  body: IMountBodyFiles,
+  level: MiniatureLevel,
+  signal?: AbortSignal,
+): Promise<ReturnType<typeof decodeBody> | undefined> {
+  return loadModel.loadBody(body, level, signal);
 }
