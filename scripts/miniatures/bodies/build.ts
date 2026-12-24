@@ -15,6 +15,7 @@ import { blackjack, BLACKJACK_KITS, type Kit } from './blackjack';
 import { cyclops, CYCLOPS_PRINT } from './cyclops';
 import { bounds, isSolid, shells } from './measure';
 import { weldKey, type IPart, type Mesh } from './mesh';
+import { rifleman } from './rifleman';
 import { shadowHawk } from './shadowhawk';
 import { stinger, STINGER_PRINT } from './stinger';
 import { encodeStl, isFiniteMesh, readTriangles } from './stlFile';
@@ -61,6 +62,7 @@ export const BODIES: Readonly<Record<string, IBodyEntry>> = {
       blackjackKit(kit),
     ]),
   ),
+  rifleman: { make: rifleman },
   shadowhawk: { make: () => shadowHawk() },
   stinger: fromPrint(STINGER_PRINT, stinger),
   cyclops: fromPrint(CYCLOPS_PRINT, cyclops),

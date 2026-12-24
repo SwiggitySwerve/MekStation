@@ -2941,6 +2941,8 @@
   "scripts/miniatures/__tests__/bodyCyclops.test.ts",
   "scripts/miniatures/__tests__/bodyHelpers.test.ts",
   "scripts/miniatures/__tests__/bodyPrintCut.test.ts",
+  "scripts/miniatures/__tests__/bodyRifleman.test.ts",
+  "scripts/miniatures/__tests__/bodySculpt.test.ts",
   "scripts/miniatures/__tests__/bodySegmentation.test.ts",
   "scripts/miniatures/__tests__/bodyShadowHawk.test.ts",
   "scripts/miniatures/__tests__/bodyStinger.test.ts",
