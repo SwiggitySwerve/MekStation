@@ -14,7 +14,7 @@ import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import {
   swarmDamage,
   swarmHitLocation,
-  swarmStatusLines,
+  holdStatusLines,
 } from '@/utils/gameplay/battlearmor/swarm';
 import { dislodgeByFall } from '@/utils/gameplay/battlearmor/swarmDislodge';
 import { resolveJumpShakeOff } from '@/utils/gameplay/battlearmor/swarmSession';
@@ -140,9 +140,9 @@ it('attaches, cannot be shot, and damages its host every turn', () => {
     state: { swarmingUnitId: 'target' },
   });
   expect(units(battle).target.swarmedByUnitId).toBe('attacker');
-  expect(swarmStatusLines(units(battle).target, session(battle).units)).toEqual(
-    [expect.stringMatching(/^Swarmed by /)],
-  );
+  expect(holdStatusLines(units(battle).target, session(battle).units)).toEqual([
+    expect.stringMatching(/^Swarmed by /),
+  ]);
 
   battle.nextWeaponPhase();
   const damage = swarmDamage(units(battle).attacker);

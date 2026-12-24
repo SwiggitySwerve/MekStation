@@ -12,7 +12,7 @@ import { HEX6_LABELS } from '@/lib/battle-session/facingRules';
 import { GamePhase, GameSide } from '@/types/gameplay';
 import { sumLocationValues } from '@/types/gameplay/CombatLocationHelpers';
 import { plural } from '@/utils/formatting/plural';
-import { swarmStatusLines } from '@/utils/gameplay/battlearmor/swarm';
+import { holdStatusLines } from '@/utils/gameplay/battlearmor/swarm';
 import { tracksHeat } from '@/utils/gameplay/damage/plasmaCannon';
 import { battleGoal } from '@/utils/gameplay/objectives/crippleVictory';
 import { unitSystemStatus } from '@/utils/gameplay/unitOrders';
@@ -191,7 +191,7 @@ export function UnitInspector({
   if (!unit || !info) return null;
   const flags = [
     ...conditionFlags(unit),
-    ...swarmStatusLines(unit, session.units),
+    ...holdStatusLines(unit, session.units),
   ];
   const crew = vehicleCrewState(unit);
   const rows: (readonly [string, string])[] = [

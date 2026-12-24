@@ -23,6 +23,7 @@ import {
   evaluateAttackDeclaration,
   getLiveWeaponLegality,
 } from '@/utils/gameplay/attackLegality';
+import { holdStatusLines } from '@/utils/gameplay/battlearmor/swarm';
 import { applyEvent } from '@/utils/gameplay/gameState';
 import { applyMovementDeclared } from '@/utils/gameplay/gameState/actionLocking';
 import { getEligiblePhysicalAttacks } from '@/utils/gameplay/physicalAttacks/eligibility';
@@ -142,6 +143,19 @@ describe('a chain whip that hits an arm', () => {
     expect(representedUnitMoveRefusal(target)).toBe('Held by a chain whip');
     expect(isPhaseActivationEligible(attacker, GamePhase.Movement)).toBe(true);
     expect(representedUnitMoveRefusal(attacker)).toBeNull();
+    // Both units' details name the other end of the whip.
+    const roster = [
+      { id: 'attacker', name: 'Night Stalker' },
+      { id: 'target', name: 'Atlas' },
+    ];
+    expect(holdStatusLines(attacker, roster)).toEqual([
+      'Chain whip holds Atlas',
+    ]);
+    expect(holdStatusLines(target, roster)).toEqual([
+      'Held by the chain whip of Night Stalker',
+    ]);
+    // A viewer who may not be told of a unit reads nothing.
+    expect(holdStatusLines(target, [])).toEqual([]);
   });
 
   it('lets go when the holder spends movement points, and only then', () => {

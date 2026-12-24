@@ -12,6 +12,7 @@ import {
   type IUnitGameState,
 } from '@/types/gameplay';
 
+import { chainWhipPartnerId, isHeldByChainWhip } from '../chainWhipHold';
 import { platoonLine, sameHexFire } from '../infantry/closeCombat';
 import { platoonHitDamage } from '../infantry/platoonFire';
 import { hasSPA } from '../spaModifiers/canonicalize';
@@ -42,9 +43,16 @@ export function swarmSitsOutPhase(
   );
 }
 
-/** Who swarms whom, for a unit's details. */
-export function swarmStatusLines(
-  unit: Pick<IUnitGameState, 'combatState' | 'swarmedByUnitId'>,
+/** Who swarms whom and who holds whom in a chain whip, for a unit's details. */
+export function holdStatusLines(
+  unit: Pick<
+    IUnitGameState,
+    | 'combatState'
+    | 'swarmedByUnitId'
+    | 'grappledUnitId'
+    | 'isGrappleAttacker'
+    | 'isChainWhipGrappled'
+  >,
   roster: readonly { readonly id: string; readonly name: string }[],
 ): readonly string[] {
   // `roster` holds the units the viewer may be told of; others stay unsaid.
@@ -55,6 +63,12 @@ export function swarmStatusLines(
   return [
     ...line('Swarming', swarmHostId(unit)),
     ...line('Swarmed by', unit.swarmedByUnitId),
+    ...line(
+      isHeldByChainWhip(unit)
+        ? 'Held by the chain whip of'
+        : 'Chain whip holds',
+      chainWhipPartnerId(unit),
+    ),
   ];
 }
 
