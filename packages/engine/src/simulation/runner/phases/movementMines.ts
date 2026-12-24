@@ -100,6 +100,11 @@ export function applyRepresentedMinefieldEntryDamage(
     terrainEntered?: string;
   },
 ): IGameState {
+  const { to, terrainEntered } = options;
+  const step = { kind: 'forward', index: 0, to, terrainEntered };
+  if (!meetsMines(options.currentState, options.grid, [step])) {
+    return options.currentState;
+  }
   return runRunnerMines(options, (host) =>
     enterMinedHex(host, options.unitId, options.to, {
       isGroundEntry: options.isGroundEntry,

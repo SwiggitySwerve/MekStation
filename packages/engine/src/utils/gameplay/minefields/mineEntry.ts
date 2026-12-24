@@ -423,11 +423,9 @@ function fireVibrabombs(
       mineCoord,
       distance === 0,
     )) {
-      if (host.state().units[target]?.combatState?.kind === 'vehicle') {
-        blastVehicle(host, target, density);
-      } else {
-        strikeByDensity(host, target, density);
-      }
+      const vehicle =
+        host.state().units[target]?.combatState?.kind === 'vehicle';
+      (vehicle ? blastVehicle : strikeByDensity)(host, target, density);
     }
     changeAfterDetonation(host, unitId, mineCoord, minefield);
   }
