@@ -1,6 +1,6 @@
 # Shared parts of the UI
 
-One part per job, in this folder. A screen composes parts; it does not draw its own dialog, field, table, spinner, empty state, notice or icon. Import from `@/components/ui`.
+One part per job, in this folder. A screen composes parts; it does not draw its own dialog, field, table, spinner, empty state, notice or icon. Import from `@/components/ui`. Correct parts do not make a good screen yet: [UI score](UI-SCORE.md) has the button roles, the order of a page and how a screen is judged.
 
 | Job                                              | Part                                         | Example                                                                                 |
 | ------------------------------------------------ | -------------------------------------------- | --------------------------------------------------------------------------------------- |
