@@ -137,6 +137,7 @@ export function SystemSelects({
   gyroType,
   internalStructureType,
   cockpitType,
+  isFrankenMek,
   handleEngineTypeChange,
   handleGyroTypeChange,
   handleStructureTypeChange,
@@ -149,6 +150,7 @@ export function SystemSelects({
   readonly gyroType: string;
   readonly internalStructureType: string;
   readonly cockpitType: string;
+  readonly isFrankenMek: boolean;
 } & ChassisSelectHandlers): React.ReactElement {
   return (
     <div className="space-y-4">
@@ -194,7 +196,12 @@ export function SystemSelects({
               calculations.structureWeight,
               calculations.structureSlots,
             )}
-            disabled={readOnly}
+            disabled={readOnly || isFrankenMek}
+            help={
+              isFrankenMek
+                ? 'Each location keeps its own structure type. Turn FrankenMek off to change it.'
+                : undefined
+            }
             value={internalStructureType}
             options={filteredOptions.structures}
             onChange={handleStructureTypeChange}
@@ -219,6 +226,7 @@ export function SystemSelects({
 function LabeledSelect({
   label,
   meta,
+  help,
   disabled,
   value,
   options,
@@ -226,6 +234,7 @@ function LabeledSelect({
 }: {
   readonly label: string;
   readonly meta: string;
+  readonly help?: string;
   readonly disabled: boolean;
   readonly value: string;
   readonly options: readonly StructureOption[];
@@ -243,6 +252,7 @@ function LabeledSelect({
         id={id}
         className={STRUCTURE_CONTROL_WIDTH}
         disabled={disabled}
+        aria-describedby={help ? `${id}-help` : undefined}
         value={value}
         onChange={onChange}
         options={options.map(({ type, name }) => ({
@@ -251,6 +261,11 @@ function LabeledSelect({
         }))}
       />
       <span className={STRUCTURE_META_END}>{meta}</span>
+      {help && (
+        <p id={`${id}-help`} className={`${STRUCTURE_HELP} m-0`}>
+          {help}
+        </p>
+      )}
     </div>
   );
 }
