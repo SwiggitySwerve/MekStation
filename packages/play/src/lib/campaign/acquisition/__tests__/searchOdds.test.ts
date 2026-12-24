@@ -79,3 +79,14 @@ it('names the best planet in reach', async () => {
   expect(near.where).toEqual(expect.any(String));
   expect(near.needed).toBeLessThanOrEqual(home.needed);
 });
+
+it('says when a seller must be found first', () => {
+  const seller = (options: object, rollPerItem?: boolean) => {
+    const odds = searchOdds(campaign(options), STAFF);
+    if (typeof odds === 'string') throw new Error(odds);
+    return odds({ ...LASER, rollPerItem }).seller;
+  };
+  expect(seller({ planetAffectsParts: true }, true)).toBe(true);
+  expect(seller({ planetAffectsParts: true })).toBeFalsy();
+  expect(seller({}, true)).toBeFalsy();
+});

@@ -5,7 +5,7 @@
  * What a shot adds in the attacker's own hex is in `closeCombat.ts`, and a
  * swarming platoon's fire in `battlearmor/swarm.ts`.
  * Not modelled: glancing blows (-4 on the cluster roll, :101-107) and
- * non-penetrating weapons (:265-272).
+ * non-penetrating weapons in ordinary fire (:265-272); a swarm does read them.
  */
 
 import { INFANTRY_PRIMARY_WEAPON_DAMAGE_CAP } from '@/utils/construction/infantry/primaryWeaponDamage';
@@ -93,6 +93,21 @@ interface IPlatoonFireResult {
 }
 
 /**
+ * Damage of `troopersHit` troopers, rounded, then what the beast adds once
+ * (InfantryWeaponHandler.java:227-244).
+ */
+export function platoonHitDamage(
+  damagePerTrooper: number,
+  troopersHit: number,
+  sameHex?: { readonly perTrooper: number; readonly flat: number },
+): number {
+  return (
+    Math.round((damagePerTrooper + (sameHex?.perTrooper ?? 0)) * troopersHit) +
+    (sameHex?.flat ?? 0)
+  );
+}
+
+/**
  * A hit by infantry weapons: troopers hit come from the cluster table
  * (InfantryWeaponHandler.java:93-125); damage is per-trooper damage times
  * them, rounded (:227), plus the beast's own, plus 1D6 for a burst weapon against a platoon
@@ -113,11 +128,8 @@ export function resolvePlatoonFire({
     ? survivingTroopers
     : rollClusterHits(survivingTroopers, d6Roller).hits;
   if (troopersHit === 0) return { troopersHit, damage: 0, groups: [] };
-  let damage = Math.round(
-    (damagePerTrooper + (sameHex?.perTrooper ?? 0)) * troopersHit,
-  );
-  // InfantryWeaponHandler.java:232-244, before the weapon's own burst die.
-  damage += sameHex?.flat ?? 0;
+  let damage = platoonHitDamage(damagePerTrooper, troopersHit, sameHex);
+  // The beast's dice come before the weapon's own burst die.
   for (let die = 0; die < (sameHex?.burstDice ?? 0); die++)
     damage += d6Roller();
   if (targetIsPlatoon && burst) damage += d6Roller();

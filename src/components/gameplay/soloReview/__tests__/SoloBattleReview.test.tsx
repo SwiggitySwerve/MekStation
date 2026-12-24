@@ -5,7 +5,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import type { SoloSettlementReceipt } from '@/types/campaign/SoloSettlement';
-import type { IGameSession } from '@/types/gameplay';
+import type { IGameSession, IUnitGameState } from '@/types/gameplay';
 
 import {
   open,
@@ -17,7 +17,9 @@ import { GameStatus } from '@/types/gameplay';
 import { deriveState } from '@/utils/gameplay/gameState';
 import { derivePostBattleReport } from '@/utils/gameplay/postBattleReport';
 
+import { UnitInspector } from '../../soloBattle/SoloBattlePanels';
 import { SoloBattleReview } from '../SoloBattleReview';
+import { UnitReportTable } from '../SoloBattleReview.sections';
 import { reviewUnitRows } from '../soloReviewModel';
 
 const battle = playCampaignBattle(open());
@@ -396,5 +398,99 @@ describe('SoloBattleReview', () => {
     } finally {
       global.fetch = original;
     }
+  });
+});
+
+describe('pilots, crews and units with neither', () => {
+  const [mechId, tankId, squadId] = report.units.map((unit) => unit.unitId);
+  const base = finished.currentState.units[mechId];
+  const tank = {
+    ...finished.currentState.units[tankId],
+    heat: 0,
+    combatState: {
+      kind: 'vehicle',
+      state: {
+        motive: { driverHits: 1, commanderHits: 0, crewStunnedPhases: 0 },
+      },
+    },
+  } as unknown as IUnitGameState;
+  const squad = {
+    ...base,
+    id: squadId ?? 'squad',
+    heat: 0,
+    combatState: {
+      kind: 'squad',
+      state: { squadSize: 4, troopers: Array(4).fill({ alive: true }) },
+    },
+  } as unknown as IUnitGameState;
+  const mixed = {
+    ...finished.currentState,
+    units: {
+      [mechId]: { ...base, pilotWounds: 1 },
+      [tankId]: tank,
+      [squad.id]: squad,
+    },
+  };
+  const roster = [mechId, tankId, squad.id].map((id) => ({
+    ...finished.units[0],
+    id,
+  }));
+  const mixedReport = {
+    ...report,
+    units: [mechId, tankId, squad.id].map((unitId) => ({
+      ...report.units[0],
+      unitId,
+    })),
+  };
+  const pilotCell = (unitId: string) =>
+    within(screen.getByTestId(`solo-review-unit-${unitId}`)).getAllByRole(
+      'cell',
+    )[6];
+
+  it('says who was hurt for each kind of unit in the results table', () => {
+    render(<UnitReportTable report={mixedReport} finalState={mixed} />);
+    expect(
+      screen.getByRole('columnheader', { name: 'Pilot or Crew' }),
+    ).toBeVisible();
+    expect(pilotCell(mechId)).toHaveTextContent(/^1 Wound$/);
+    expect(pilotCell(tankId)).toHaveTextContent(/^Driver Hit$/);
+    expect(within(pilotCell(squad.id)).getByText('No pilot')).toHaveClass(
+      'sr-only',
+    );
+    expect(pilotCell(squad.id)).not.toHaveTextContent('0');
+  });
+
+  it("keeps the Pilot Wounds heading and counts in a 'Mech battle", () => {
+    render(
+      <UnitReportTable report={report} finalState={finished.currentState} />,
+    );
+    expect(
+      screen.getByRole('columnheader', { name: 'Pilot Wounds' }),
+    ).toBeVisible();
+  });
+
+  it('gives replay rows no heat or wounds a unit does not have', () => {
+    const rows = reviewUnitRows(mixed, roster);
+    expect(rows.map((row) => row.pilotOrCrew)).toEqual([
+      { kind: 'pilot', wounds: 1 },
+      { kind: 'crew', text: 'Driver Hit' },
+      undefined,
+    ]);
+    expect(rows.map((row) => row.heat)).toEqual([base.heat, null, null]);
+  });
+
+  it('gives the live inspector no pilot row for a squad', () => {
+    render(
+      <UnitInspector
+        session={{ ...finished, currentState: mixed, units: roster }}
+        names={{}}
+        unitId={squad.id}
+        mine
+        movement={undefined}
+      />,
+    );
+    expect(screen.getByText('Armor')).toBeInTheDocument();
+    expect(screen.queryByText('Pilot Wounds')).not.toBeInTheDocument();
+    expect(screen.queryByText('Crew')).not.toBeInTheDocument();
   });
 });

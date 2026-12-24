@@ -44,7 +44,6 @@ async function postWithSuccess(
   errorFallback: string,
   set: PilotSetFn,
   get: PilotGetFn,
-  onAccepted?: () => void,
 ): Promise<boolean> {
   set({ error: null });
 
@@ -53,7 +52,6 @@ async function postWithSuccess(
     const data = (await response.json()) as SuccessResponse;
 
     if (data.success) {
-      onAccepted?.();
       return await reloadPilotsAfterMutation(set, get);
     }
     set({ error: data.error || errorFallback });
@@ -67,8 +65,8 @@ async function postWithSuccess(
 
 /**
  * Spend experience on one step of a skill. `terms` are those of the campaign
- * the pilot serves in; without them the general price applies. `onSpent` runs
- * as soon as the server has taken the experience, even if the reload fails.
+ * the pilot serves in; without them the general price applies. A step that
+ * costs C-bills goes through `trainForMoney` instead.
  */
 export function improveSkillLogic(
   skill: keyof IPilotSkills,
@@ -76,7 +74,6 @@ export function improveSkillLogic(
   terms: CampaignSkillTerms | undefined,
   set: PilotSetFn,
   get: PilotGetFn,
-  onSpent?: () => void,
 ): Promise<boolean> {
   return postWithSuccess(
     `/api/pilots/${pilotId}/improve-${skill}`,
@@ -90,7 +87,6 @@ export function improveSkillLogic(
     `Failed to improve ${skill}`,
     set,
     get,
-    onSpent,
   );
 }
 

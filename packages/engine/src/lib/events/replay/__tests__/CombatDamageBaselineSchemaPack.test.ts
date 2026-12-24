@@ -113,7 +113,7 @@ const MUTATIONS: Readonly<
   ],
   location_destroyed: [
     (p) => delete p['location'],
-    (p) => (p['blownOff'] = true),
+    (p) => (p['severed'] = true),
     (p) => (p['viaTransfer'] = 'cascade'),
   ],
   transfer_damage: [

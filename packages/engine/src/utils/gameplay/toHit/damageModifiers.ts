@@ -8,6 +8,7 @@ import type {
 
 import { DEFAULT_HOUSE_RULES } from '@/types/gameplay/HouseRules';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
+import { plural } from '@/utils/formatting/plural';
 
 import { gunneryFatigueModifier } from '../crewFatigue';
 import {
@@ -50,7 +51,7 @@ function crewHitModifiers(
         name: 'Aerospace Pilot Hits',
         value: unit.pilotWounds,
         source: 'other',
-        description: `Aerospace pilot has taken ${unit.pilotWounds} hit(s)`,
+        description: `Aerospace pilot has taken ${plural(unit.pilotWounds, 'hit')}`,
       },
     ];
   }

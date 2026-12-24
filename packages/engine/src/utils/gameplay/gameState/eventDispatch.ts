@@ -21,6 +21,7 @@ import {
   type IHeatPayload,
   type IInitiativeOrderSetPayload,
   type IInitiativeRolledPayload,
+  type ILocationDestroyedPayload,
   type IMinefieldChangedPayload,
   type IMoraleShiftedPayload,
   type IMotiveDamagedPayload,
@@ -68,6 +69,7 @@ import {
 import { applyC3NetworkChosen } from '../c3Network/order';
 import { withImpHits } from '../damage/improvedMagneticPulse';
 import { withTargetHeat } from '../damage/targetHeat';
+import { chargesAfterBlast } from '../demolitionState';
 import { applyCoolingFlawChecked } from '../flawedCooling';
 import {
   applyAttackDeclared,
@@ -116,6 +118,7 @@ import {
   applyGroundObjectDropped,
   applyGroundObjectPickedUp,
 } from './groundObjects';
+import { applyLimbLeftInHex } from './improvisedClubs';
 import {
   applyGameCreated,
   applyGameEnded,
@@ -207,15 +210,22 @@ function applyShotsFired(
   };
 }
 
-/** A shot at a hex marks its weapon fired and spends a charged capacitor. */
+/**
+ * A shot at a hex marks its weapon fired and spends a charged capacitor; a
+ * demolition charge that went off is gone.
+ */
 function applyHexAttackResolved(
   state: IGameState,
-  { attackerId, weaponId, shotsFired }: IHexAttackResolvedPayload,
+  { attackerId, weaponId, shotsFired, hex }: IHexAttackResolvedPayload,
 ): IGameState {
-  return spendPpcCharge(
-    applyShotsFired(state, { attackerId, weaponId, shotsFired }),
-    attackerId,
+  return chargesAfterBlast(
+    spendPpcCharge(
+      applyShotsFired(state, { attackerId, weaponId, shotsFired }),
+      attackerId,
+      weaponId,
+    ),
     weaponId,
+    hex,
   );
 }
 
@@ -325,6 +335,8 @@ const EVENT_HANDLERS: Partial<Record<GameEventType, EventHandler>> = {
   [GameEventType.PhysicalAttackDeclared]:
     withPayload<IPhysicalAttackDeclaredPayload>(applyPhysicalAttackDeclared),
   [GameEventType.PhysicalAttackLocked]: applyPhysicalAttackLocked,
+  [GameEventType.LocationDestroyed]:
+    withPayload<ILocationDestroyedPayload>(applyLimbLeftInHex),
   [GameEventType.PhysicalAttackResolved]:
     withPayload<IPhysicalAttackResolvedPayload>(applyPhysicalAttackResolved),
   [GameEventType.GroundObjectPickedUp]:

@@ -32,6 +32,7 @@ import {
   GameplayActionRefused as CampaignActionRefused,
 } from '@/utils/gameplay/gameSessionActivation';
 import { mayOrderMovementEnhancement } from '@/utils/gameplay/movement/movementBoosterState';
+import { phaseOfMeleeOrder } from '@/utils/gameplay/physicalTiming';
 import { spotRefusal } from '@/utils/gameplay/spotRefusal';
 import {
   mayOrderStealthArmorSwitch,
@@ -121,7 +122,8 @@ export function parseCampaignAction(
       phase !== GamePhase.WeaponAttack) ||
     ((action.kind === 'Move' || action.kind === 'Fly') &&
       phase !== GamePhase.Movement) ||
-    (action.kind === 'Physical' && phase !== GamePhase.PhysicalAttack)
+    (action.kind === 'Physical' &&
+      phase !== phaseOfMeleeOrder(action.attackType))
   )
     throw new CampaignActionRefused('Action is not available in this phase');
   if (action.kind === 'RequestSpot') {

@@ -15,6 +15,7 @@ import {
 } from '@/types/gameplay';
 import { itemAt } from '@/utils/indexed';
 
+import { strikesNobody } from './chainWhipHold';
 import {
   getAttackResolvedPayload,
   getDamageAppliedPayload,
@@ -126,7 +127,7 @@ function openHit(event: IGameEvent): IOpenHit | undefined {
       ? (event.payload as IPhysicalAttackResolvedPayload)
       : null;
   const attack = shot ?? strike;
-  if (!attack?.hit) return undefined;
+  if (!attack?.hit || (strike && strikesNobody(strike))) return undefined;
   return {
     attackerId: attack.attackerId,
     targetId: attack.targetId,

@@ -1,5 +1,6 @@
 import type { IGameState, IHexGrid } from '@/types/gameplay';
 
+import { chainWhipInputFields } from '@/utils/gameplay/chainWhipHold';
 import { calculateFiringArc } from '@/utils/gameplay/firingArc';
 import { hexDistance } from '@/utils/gameplay/hexMath';
 import { hasNativeHitTable } from '@/utils/gameplay/nativeAttackHitEvents';
@@ -82,6 +83,7 @@ export function buildPhysicalAttackInput(options: {
       twoHandedZweihander: selection.declaredTwoHandedZweihander,
       hexesMoved: selection.movement.hexesMoved,
       attackerProne: unit.prone ?? false,
+      attackerHullDown: unit.hullDown,
       attackerStuck: unit.isStuck ?? false,
       weaponsFiredFromArm: weaponsFiredFromPhysicalAttackArm({
         attackType,
@@ -135,6 +137,7 @@ export function buildPhysicalAttackInput(options: {
       attackerIsGrappleAttacker: unit.isGrappleAttacker,
       targetIsGrappleAttacker: target.isGrappleAttacker,
       attackerChainWhipGrappled: unit.isChainWhipGrappled,
+      ...chainWhipInputFields(unit, target),
       targetInFrontArc: isTargetInFrontArc(
         unit.position,
         unit.facing,

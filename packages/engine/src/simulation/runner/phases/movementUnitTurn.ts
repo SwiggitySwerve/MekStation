@@ -17,13 +17,13 @@ import { flyByComputer } from '@/utils/gameplay/aerospace/flightAction';
 import { isInFlight } from '@/utils/gameplay/aerospace/flightState';
 import { swarmHostId } from '@/utils/gameplay/battlearmor/swarm';
 import { releaseSwarm } from '@/utils/gameplay/battlearmor/swarmState';
+import { isHeldByChainWhip } from '@/utils/gameplay/chainWhipHold';
 import { createSwarmDismountedEvent } from '@/utils/gameplay/gameEvents/battleArmor';
 import { createMovementInvalidEvent } from '@/utils/gameplay/gameEvents/movement';
 import {
   canUnitGoProne,
   getGoProneMpCost,
 } from '@/utils/gameplay/gameSessionProne';
-import {} from '@/utils/gameplay/movement/calculations';
 import { movementInvalidReasonFromValidation } from '@/utils/gameplay/movement/commitValidation';
 import { resolveMovementCapabilityWithUnitLegProfile } from '@/utils/gameplay/movement/lateralShift';
 import { gridWithUnitOccupants } from '@/utils/gameplay/movement/occupancy';
@@ -51,6 +51,7 @@ import {
   resolveRunnerStandUps,
 } from './movementStandUp';
 import { applyRunnerCombatLog } from './runnerUnitFall';
+import { shakeOffRunnerSwarm } from './swarmTurn';
 import { createGameEvent } from './utils';
 import { orderJamCleared } from './weaponAttackJams';
 
@@ -123,6 +124,15 @@ export function runMovementUnitTurn(
     unit,
     movementCapabilitiesByUnit?.get(unitId),
   );
+  const shaken = shakeOffRunnerSwarm(
+    currentState,
+    { ...options, grid },
+    unitId,
+    capabilityContext.capability,
+    d6Roller,
+    movementCapabilitiesByUnit,
+  );
+  if (shaken) return shaken;
   const aiUnit = toAIUnitState(unit, weaponsByUnit?.get(unitId));
   const moveEvent = requestAIMovement(
     botPlayer,
@@ -281,7 +291,10 @@ function shouldSkipMovementUnit(unit: MovementUnit): boolean {
     unit.hasRetreated ||
     unit.hasEjected ||
     unit.shutdown ||
-    !unit.pilotConscious
+    !unit.pilotConscious ||
+    isHeldByChainWhip(unit) ||
+    // It moves with its host.
+    swarmHostId(unit) !== undefined
   );
 }
 

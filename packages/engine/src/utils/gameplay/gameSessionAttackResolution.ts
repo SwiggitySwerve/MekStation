@@ -26,6 +26,7 @@ import {
   rollRotaryJams,
 } from './autocannonJam';
 import { lbxAmmunition, shotsOfMode } from './autocannonModes';
+import { dislodgeFromDownedFlyers } from './battlearmor/swarmDislodge';
 import { struckArc } from './calledShots';
 import { missSpendsAmmoAndHeat, roundsPerShot } from './clusterWeapons';
 import { shotMode } from './damage/targetHeat';
@@ -605,7 +606,12 @@ export function resolveAllAttacks(
   }
   // Before the reserved impacts, so ammunition is drawn from the same board.
   currentSession = resolveHexAttacks(currentSession, diceRoller, grid);
-  return volley
+  const resolved = volley
     ? volley.reduce((board, commit) => commit(board), currentSession)
     : currentSession;
+  return dislodgeFromDownedFlyers(
+    session,
+    resolved,
+    d6RollerFromDice(diceRoller),
+  );
 }

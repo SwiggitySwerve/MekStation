@@ -359,6 +359,7 @@ export class SimulationRunner {
         gameId,
         random,
         weaponsByUnit: this.weaponsByUnit,
+        movementCapabilitiesByUnit: this.movementCapabilitiesByUnit,
         manifestsByUnit,
         optionalRules: settings.optionalRules,
       });

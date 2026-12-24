@@ -63,7 +63,7 @@ function company(
 
 /** The day's exact cost, after checking the charge and forecast round it. */
 function charged(campaign: ICampaign): number {
-  const exact = maintenanceToday(campaign).costOf(['unit']);
+  const exact = maintenanceToday(campaign).costOf(['unit'], 1);
   const { costs, finances } = processDailyCosts(campaign, []);
   expect(costs.maintenance.amount).toBe(Math.round(exact));
   expect(finances.balance.amount).toBe(
@@ -222,6 +222,6 @@ describe('maintenance cost method', () => {
   it('rounds the force once, not each unit', () => {
     const campaign = company(limits(scorpion), byUnit);
     const ids = Array<string>(28).fill('unit');
-    expect(maintenanceToday(campaign).costOf(ids)).toBe(25);
+    expect(maintenanceToday(campaign).costOf(ids, 1)).toBe(25);
   });
 });

@@ -58,6 +58,11 @@ function hasInternalDamage(unit: IUnitGameState, location: string): boolean {
   );
 }
 
+/** A raised shield and a chain whip grip both end: the weapons are not lost. */
+function withoutPassingBlocks(unit: IUnitGameState): IUnitGameState {
+  return { ...unit, shieldModes: undefined, isChainWhipGrappled: undefined };
+}
+
 const VIABLE_DAMAGE = 5;
 const VIABLE_LONG_RANGE = 6;
 
@@ -127,8 +132,7 @@ function weaponStatus(
       facts.ammoType !== undefined &&
       hasBinFor(bins, [facts.ammoType], weapon.id) &&
       getTotalAmmo(bins, facts.ammoType, weapon.id) === 0;
-    // A shield that is up can be lowered again: its weapons are not lost.
-    const asFought = { ...unit, shieldModes: undefined };
+    const asFought = withoutPassingBlocks(unit);
     return {
       ...facts,
       works:
@@ -146,11 +150,9 @@ function hasLostEveryWeapon(unit: IUnitGameState): boolean {
     weapons.length > 0 &&
     weapons.every(
       (weapon) =>
-        !getLiveWeaponLegality(
-          weapon,
-          { ...unit, shieldModes: undefined },
-          { roster: weapons },
-        ).legal,
+        !getLiveWeaponLegality(weapon, withoutPassingBlocks(unit), {
+          roster: weapons,
+        }).legal,
     )
   );
 }
