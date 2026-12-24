@@ -46,6 +46,7 @@ import {
 import { getDefaultMatchStore } from '@/lib/multiplayer/server/getDefaultMatchStore';
 import { getDefaultPlayerStore } from '@/lib/multiplayer/server/InMemoryPlayerStore';
 import { setAiSlot } from '@/lib/multiplayer/server/lobby/lobbyStateMachine';
+import { getMatchHostRegistry } from '@/lib/multiplayer/server/MatchHostRegistry';
 import { createMatchWithRoomCodeRetry } from '@/lib/multiplayer/server/matchRoomCodes';
 import {
   admitMatchUnits,
@@ -54,6 +55,7 @@ import {
 } from '@/lib/multiplayer/server/matchUnitAdmission';
 import { buildDefaultMatchUnitBootstrap } from '@/lib/multiplayer/server/matchUnitBootstrap';
 import { generateRoomCode } from '@/lib/p2p/roomCodes';
+import { isCustomCombatReference } from '@/types/contracts/CustomCombatSnapshot';
 import { STANDALONE_HOUSE_RULES } from '@/types/gameplay/HouseRules';
 import {
   defaultSeats,
@@ -381,6 +383,12 @@ async function handler(
 
   try {
     meta = await createMatchWithRoomCodeRetry(store, meta);
+    // A saved design is read when the battle's opening is stored, so it opens
+    // now: a later edit or delete of the design does not reach this match.
+    if (units?.some(({ unitRef }) => isCustomCombatReference(unitRef))) {
+      if (!(await getMatchHostRegistry().getOrCreate(meta.matchId)))
+        throw new Error('The battle could not be opened');
+    }
     if (body.coopCampaign) {
       if (!meta.roomCode) {
         throw new Error('Co-op campaign registration requires a room code');

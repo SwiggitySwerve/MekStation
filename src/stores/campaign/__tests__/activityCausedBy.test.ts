@@ -155,3 +155,51 @@ it('links the travel fee to the jump it paid for', () => {
     entries[0].id,
   ]);
 });
+
+it('links profit shares to the payment they come from', () => {
+  const shares = (data: Record<string, unknown>) =>
+    event('personnel_news', data);
+  const entries = logDay([
+    event('contract_installment', {
+      contractId: 'k3',
+      number: 2,
+      payoutAmount: 50,
+    }),
+    event('contract_payment', { contractId: 'k1', payoutAmount: 100 }),
+    shares({ paymentId: 'tx-contract-installment-k3-2' }),
+    shares({ paymentId: 'tx-contract-settlement-k1', contractId: 'k1' }),
+  ]);
+  expect(links(entries)).toEqual([
+    'personnel_news happened <- contract-payout',
+    'personnel_news happened <- contract-payout',
+  ]);
+  const causes = entries.flatMap(({ causedBy }) => causedBy ?? []);
+  expect(new Set(causes).size).toBe(2);
+
+  // The contract ended with a battle applied before this day step.
+  const before: IActivityLogEntry[] = [];
+  emitBattleActivityEntries((entry) => before.push(entry), campaign, [
+    event('contract_payment', { contractId: 'k1', payoutAmount: 100 }),
+  ]);
+  const [late] = logDay([
+    shares({ paymentId: 'tx-contract-close-k1-x', contractId: 'k1' }),
+  ]);
+  expect(late.causedBy).toBe(before[0].id);
+});
+
+it('links the pay of somebody who left to their leaving', () => {
+  const left = { personId: 'p1', personName: 'Ann' };
+  const entries = logDay([
+    event('turnover_departure', { ...left, payout: 4000 }),
+    event('turnover_departure', { personId: 'p2', payout: 0 }),
+  ]);
+  expect(entries.map(({ message }) => message)).toEqual([
+    'turnover_departure happened',
+    'Paid 4,000 C-bills to Ann on leaving',
+    'turnover_departure happened',
+  ]);
+  expect(entries[1]).toMatchObject({
+    causedBy: entries[0].id,
+    about: { pilotId: 'p1' },
+  });
+});

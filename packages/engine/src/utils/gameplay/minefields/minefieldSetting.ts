@@ -6,7 +6,7 @@ import { z } from 'zod';
 
 import type { IHexGrid, IRepresentedMinefieldState } from '@/types/gameplay';
 
-import { PLAYER_DEPLOY_ROW } from '@/utils/gameplay/deployPlacement';
+import { PLAYER_DEPLOY_ROW } from '@/utils/gameplay/deployRows';
 
 import { randomMinefields } from './randomMinefields';
 

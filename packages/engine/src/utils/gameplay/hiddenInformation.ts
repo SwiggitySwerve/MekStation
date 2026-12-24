@@ -6,8 +6,6 @@ import type { IGameConfig } from '@/types/gameplay/GameSessionUnitTypes';
 
 import { FOG_DETAILS, type FogDetail } from '@/types/gameplay/FogView';
 
-import { DEFAULT_SENSOR_RANGE } from './visibility';
-
 const LABELS: Readonly<Record<FogDetail, string>> = {
   exact: 'On: Everything About Units You Find',
   identified: 'On: Rough Condition of Units You Find',
@@ -44,14 +42,4 @@ export function hiddenInformationSummary({
   return fogOfWar
     ? `Hidden Information, ${LABELS[fogDetail].replace('On: ', '')}`
     : undefined;
-}
-
-/**
- * How far from the middle row the sides start when they may not see each
- * other: one row in from the map edge, or on the edge where one in would leave
- * them in sensor range. A map of radius 5 or less cannot keep them apart.
- */
-export function hiddenDeployRow(mapRadius: number): number {
-  const apart = 2 * (mapRadius - 1) > DEFAULT_SENSOR_RANGE;
-  return apart ? mapRadius - 1 : Math.max(1, mapRadius);
 }

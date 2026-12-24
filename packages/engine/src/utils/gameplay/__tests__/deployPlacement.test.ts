@@ -18,7 +18,7 @@ import { battleRuleEnabled } from '../battleOpening';
 import { deployPlacementsFor, readBattleDeployment } from '../deployPlacement';
 import { createGameSession } from '../gameSessionCore';
 import { coordToKey, hexDistance } from '../hexMath';
-import { hiddenDeployRow } from '../hiddenInformation';
+import { hiddenDeployRow } from '../hiddenDeployRow';
 import { groundedDropShipFootprint } from '../unitFootprint';
 import { DEFAULT_SENSOR_RANGE } from '../visibility';
 

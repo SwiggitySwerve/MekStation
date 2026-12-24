@@ -9,6 +9,7 @@ import { battleRadiusSchema } from '@/types/gameplay/BattleLimits';
 import { itemAt } from '@/utils/indexed';
 
 import { battleRuleEnabled, readBattleOpening } from './battleOpening';
+import { OPPONENT_DEPLOY_ROW, PLAYER_DEPLOY_ROW } from './deployRows';
 import { createInitialUnitState } from './gameState/initialization';
 import { coordToKey, hexDistance, hexesInRange } from './hexMath';
 import {
@@ -16,9 +17,6 @@ import {
   isMovementOccupant,
 } from './movement/stacking';
 import { groundedDropShipFootprint, isDropShipUnit } from './unitFootprint';
-
-export const PLAYER_DEPLOY_ROW = 5;
-export const OPPONENT_DEPLOY_ROW = -5;
 
 /** A unit's deploy hex and facing at GameCreated. */
 interface IDeployPlacement {

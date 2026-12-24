@@ -51,7 +51,7 @@ import {
 } from '@/types/gameplay/ReplayFidelityVersion';
 import { assertFamilyCanBattle } from '@/types/unit/CombatUnitFamily';
 import { parseUnitReference } from '@/types/unit/UnitIndex';
-import { hiddenDeployRow } from '@/utils/gameplay/hiddenInformation';
+import { hiddenDeployRow } from '@/utils/gameplay/hiddenDeployRow';
 import { validateBattleFlags } from '@/utils/gameplay/houseRules';
 import {
   layMinefields,
@@ -92,7 +92,7 @@ export function resolveRecoveredRandomSeed(
 }
 
 /**
- * Default units for a layout's playing seats: what Choose 'Mechs
+ * Default units for a layout's playing seats: what Choose Units
  * offers first, one unit per seat, never per occupant. A spectator-seated GM
  * owns no units; the two 1v1 players still spawn.
  */
