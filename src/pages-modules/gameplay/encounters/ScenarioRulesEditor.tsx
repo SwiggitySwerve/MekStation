@@ -35,11 +35,6 @@ interface ScenarioRulesEditorProps {
   disabled?: boolean;
 }
 
-/**
- * Every rule here changes a battle. `tacops_leg_damage` is not offered: only a
- * Land-Air 'Mech's landing reads it, and those cannot be fielded. Battles
- * saved with it still load.
- */
 export const SCENARIO_OPTIONAL_RULES: readonly IBattleSetupRule[] = [
   ...BATTLE_SETUP_RULES,
   {
@@ -47,6 +42,14 @@ export const SCENARIO_OPTIONAL_RULES: readonly IBattleSetupRule[] = [
     label: 'Diagrammed Line of Sight',
     description:
       'Hills, woods and buildings block a shot only when they rise into the straight line between the two units.',
+  },
+  // MegaMek's leg damage option also adds up hip and leg actuator damage for
+  // every 'Mech (BipedMek.java:109,251). Only this landing roll is built.
+  {
+    id: 'tacops_leg_damage',
+    label: 'Hip Damage in AirMek Landings',
+    description:
+      "Affects only Land-Air 'Mechs: landing from AirMek mode with a destroyed hip takes a piloting roll, and a failed roll means a fall.",
   },
   {
     id: 'tacops_trip_attack',

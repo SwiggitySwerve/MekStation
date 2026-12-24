@@ -226,10 +226,10 @@ describe('authored scenario rules editor smoke test', () => {
     ).toBeChecked();
     expect(screen.getByText('Trip Attacks')).toBeInTheDocument();
     expect(screen.getByText('Grappling')).toBeInTheDocument();
-    // Nothing that can be fielded reads it, so it is not offered.
+    // The only thing it changes, so its name must not promise more.
     expect(
-      screen.queryByTestId('optional-rule-tacops_leg_damage'),
-    ).not.toBeInTheDocument();
+      screen.getByRole('switch', { name: /Hip Damage in AirMek Landings/ }),
+    ).toHaveAccessibleDescription(/only Land-Air 'Mechs/);
     const quirks = screen.getByTestId('optional-rule-quirks_off');
     expect(quirks).toBeChecked();
     fireEvent.click(quirks);
