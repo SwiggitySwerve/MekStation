@@ -7,6 +7,7 @@ import type {
 
 import { readCoopCampaignToken } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import { reconnectDelayMs } from '@/lib/multiplayer/reconnectDelay';
+import { startSilenceDeadline } from '@/lib/multiplayer/silenceDeadline';
 import { credentialProtocols } from '@/lib/multiplayer/socketCredentialProtocol';
 import {
   isCampaignWireEvent,
@@ -190,6 +191,16 @@ export function connectCampaignSyncTransport(
     }, HEARTBEAT_INTERVAL_MS);
   };
 
+  // Set by the first server Heartbeat and kept across reconnects. Until then an
+  // open socket is not timed: a server that sends none would only look silent.
+  let serverBeats = false;
+  // Cancels the silence deadline of the socket in use.
+  let cancelSilence: (() => void) | null = null;
+  const stopSilence = (): void => {
+    cancelSilence?.();
+    cancelSilence = null;
+  };
+
   const emitError = (error: unknown): void => {
     errorListeners.forEach((handler) => handler(error));
   };
@@ -289,6 +300,7 @@ export function connectCampaignSyncTransport(
       notifyClosed();
       stopRetry();
       stopHeartbeat();
+      stopSilence();
       releaseActiveTransport(transport);
       socket.close();
     },
@@ -296,9 +308,40 @@ export function connectCampaignSyncTransport(
   };
 
   const attach = (current: ICampaignSyncWebSocket): void => {
-    // Every handler ignores a socket that has since been replaced.
+    // Every handler ignores a socket that has since been replaced or given up.
+    let abandoned = false;
+    const stale = (): boolean => abandoned || current !== socket;
+    // What the end of this socket does, whether it closed or went silent.
+    const lost = (): void => {
+      stopSilence();
+      stopHeartbeat();
+      if (closed || refusedForGood || credentialExpired(wireToken)) {
+        finish();
+        return;
+      }
+      rejoining = true;
+      if (!reconnecting) {
+        setReconnecting(true);
+        // Whoever waits for an answer to something already sent will not get it.
+        emitError(new Error('Campaign connection lost; reconnecting'));
+      }
+      scheduleRetry();
+    };
+    // Started at the socket's creation, so one that never opens is covered. A
+    // silent socket's close() may not fire onclose for a long time, so it is
+    // not waited for.
+    const expectFrame = (): void => {
+      stopSilence();
+      cancelSilence = startSilenceDeadline(() => {
+        abandoned = true;
+        current.close();
+        lost();
+      });
+    };
     current.onopen = () => {
-      if (current !== socket || closed) return;
+      if (stale() || closed) return;
+      if (serverBeats) expectFrame();
+      else stopSilence();
       setReconnecting(false);
       startHeartbeat();
       sendEnvelope({
@@ -317,8 +360,11 @@ export function connectCampaignSyncTransport(
       }
     };
     current.onmessage = (ev) => {
-      if (current !== socket || closed) return;
+      if (stale() || closed) return;
       const message = parseServerMessage(ev.data);
+      serverBeats ||= message?.kind === 'Heartbeat';
+      // Any frame counts, whether or not it parses.
+      if (serverBeats) expectFrame();
       if (!message) return;
       let retryJoin = false;
       if (message.kind === 'Error' || message.kind === 'Close') {
@@ -368,23 +414,12 @@ export function connectCampaignSyncTransport(
     };
     // A failed retry is not news: the drop was already reported.
     current.onerror = (ev) => {
-      if (current === socket && !reconnecting) emitError(ev);
+      if (!stale() && !reconnecting) emitError(ev);
     };
     current.onclose = () => {
-      if (current !== socket) return;
-      stopHeartbeat();
-      if (closed || refusedForGood || credentialExpired(wireToken)) {
-        finish();
-        return;
-      }
-      rejoining = true;
-      if (!reconnecting) {
-        setReconnecting(true);
-        // Whoever waits for an answer to something already sent will not get it.
-        emitError(new Error('Campaign connection lost; reconnecting'));
-      }
-      scheduleRetry();
+      if (!stale()) lost();
     };
+    expectFrame();
   };
   const finish = (): void => {
     stopRetry();
