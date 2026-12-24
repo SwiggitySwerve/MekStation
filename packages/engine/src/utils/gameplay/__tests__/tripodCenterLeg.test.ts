@@ -565,6 +565,8 @@ describe('Tripod hydration, center-leg internal structure, and combat damage', (
       },
       attackRollTotal: 9,
       weaponToHitNumber: 7,
+      shotsFired: 1,
+      clusterRound: false,
       firingArc: FiringArc.Front,
       arcString: 'front',
       ammoBinIdForResolved: null,

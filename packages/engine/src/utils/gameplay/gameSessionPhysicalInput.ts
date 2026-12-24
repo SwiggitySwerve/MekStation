@@ -33,6 +33,7 @@ import {
 } from './physicalAttacks';
 import { physicalAttackCircumstances } from './physicalAttacks/circumstances';
 import { physicalAttackUnitHeight } from './physicalAttacks/elevation';
+import { raisedShieldArms } from './shields';
 import { waterDepthAtPosition } from './waterDepth';
 
 type UnitState = IGameSession['currentState']['units'][string];
@@ -308,6 +309,7 @@ function buildLimbStateFields(
     rightFootActuatorPresent: context.rightFootActuatorPresent,
     leftArmFootActuatorPresent: context.leftArmFootActuatorPresent,
     rightArmFootActuatorPresent: context.rightArmFootActuatorPresent,
+    raisedShieldArms: raisedShieldArms(attackerState),
     leftArmHasClaw: context.leftArmHasClaw ?? attackerState.leftArmHasClaw,
     rightArmHasClaw: context.rightArmHasClaw ?? attackerState.rightArmHasClaw,
     leftArmCarryingCargo:

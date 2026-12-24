@@ -18,7 +18,6 @@ import {
   buildWeaponAttackTargetToHitState,
 } from '@/utils/gameplay/toHit';
 import { previewAttackOutcome } from '@/utils/gameplay/toHit/preview';
-import { weaponFireModes } from '@/utils/gameplay/weaponAttackBuilder';
 
 import { toAIUnitState } from '../GameEngine.helpers';
 import { catalogBattle } from './catalogBattle';
@@ -202,37 +201,36 @@ describe('pilot cluster abilities elsewhere', () => {
 });
 
 /**
- * No fire mode picks an LB-X cluster round or a rate of fire yet, so a player's
- * battle has no cluster roll for these guns and no cluster ability applies.
+ * The shots of an Ultra or Rotary and the pellets of an LB-X roll on the
+ * cluster table, so the abilities raise them too.
  */
 describe("autocannons in a player's battle", () => {
   it.each([
-    ['2-star-league/advanced/Champion CHP-1N', 'LB 10-X AC', 10],
-    ['2-star-league/advanced/Sentinel STN-3L', 'Ultra AC/5', 5],
-    ['4-clan-invasion/advanced/Centurion CN9-D5', 'Rotary AC/5', 5],
-  ])('fires one slug or shot from the %s', (unit, name, damage) => {
-    const battle = catalogBattle(`battlemechs/${unit}`, 3, undefined, [], {
-      attackerPilot: { abilities: ['cluster_master'] },
-    });
-    const gun = battle.attacker.weapons.find((w) => w.name === name);
-    if (!gun) throw new Error(`No ${name}`);
-    expect(weaponFireModes(gun.id, gun.name)).toEqual([]);
-
-    const { units } = battle.session.getSession().currentState;
-    const preview = previewAttackOutcome({
-      attacker: buildWeaponAttackAttackerToHitState(units.attacker, 4, gun),
-      target: buildWeaponAttackTargetToHitState(units.target, false),
-      weapon: gun,
-      range: 3,
-    });
-    expect(preview.clusterHitsMean).toBe(1);
-
-    // Attack roll and hit location; no cluster dice.
-    const { events, diceDrawn } = battle.fire([gun.id], [6, 6, 3, 4]);
-    expect(diceDrawn).toBe(4);
-    expect(landed(events)).toBe(damage);
-    expect(
-      events.filter(({ type }) => type === GameEventType.DamageApplied),
-    ).toHaveLength(1);
-  });
+    // Cluster roll 7, or 9 with Cluster Master.
+    ['2-star-league/advanced/Champion CHP-1N', 'LB 10-X AC', 'Cluster', 6, 8],
+    ['2-star-league/advanced/Sentinel STN-3L', 'Ultra AC/5', 'Burst2', 5, 10],
+    [
+      '4-clan-invasion/advanced/Centurion CN9-D5',
+      'Rotary AC/5',
+      'Burst6',
+      20,
+      25,
+    ],
+  ] as const)(
+    'helps the %s with its %s',
+    (unit, name, mode, plain, mastered) => {
+      const damage = (abilities: string[]) => {
+        const battle = catalogBattle(`battlemechs/${unit}`, 3, undefined, [], {
+          attackerPilot: { abilities },
+        });
+        const gun = battle.attacker.weapons.find((w) => w.name === name);
+        if (!gun) throw new Error(`No ${name}`);
+        return landed(
+          battle.fire([gun.id], shot(ROLL_7), { [gun.id]: mode }).events,
+        );
+      };
+      expect(damage([])).toBe(plain);
+      expect(damage(['cluster_master'])).toBe(mastered);
+    },
+  );
 });

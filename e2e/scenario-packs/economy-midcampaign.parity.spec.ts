@@ -10,8 +10,18 @@
  */
 
 import { expect, test } from '@playwright/test';
+import fs from 'node:fs';
+import path from 'node:path';
 
 import { loadCampaignPack } from '../helpers/scenarioPackLoading';
+
+const readPackFile = (name: string) =>
+  JSON.parse(
+    fs.readFileSync(
+      path.join(process.cwd(), 'e2e/scenario-packs/campaign', name),
+      'utf8',
+    ),
+  );
 
 test.describe(
   'scenario pack parity: economy-midcampaign',
@@ -28,34 +38,31 @@ test.describe(
         timeout: 20_000,
       });
 
-      // Balance (design D9: "the route-rendered economy surfaces agree with
-      // the mint-time invariant summary" — the payload's committed
-      // `body.finances.balance` is `1449600` C-bills: starting 1,000,000 +
-      // the paid contract's 450,000 closure payout - two 200 C-bill daily
-      // salary postings).
+      // What the pack recorded when it was made: the balance after the
+      // contract's payment and the daily salaries.
+      const { balance, transactions } = readPackFile(
+        'economy-midcampaign.campaign.json',
+      ).body.finances;
+      const { contractStatuses } = readPackFile(
+        'economy-midcampaign.provenance.json',
+      ).invariantSummary;
       await expect(page.getByTestId('finances-balance')).toBeVisible({
         timeout: 20_000,
       });
       await expect(page.getByTestId('finances-balance')).toContainText(
-        '1,449,600.00 C-bills',
+        `${balance.toLocaleString('en-US', { minimumFractionDigits: 2 })} C-bills`,
       );
 
-      // Mixed transaction types (design D6: "≥1 contract paid, mixed-type
-      // ledger") — exactly the three transactions the mint captured: two
-      // salary (expense) postings and one contract-closure (income) payout.
+      // Its ledger: salaries paid and the contract's payment received.
       const ledger = page.getByTestId('finances-ledger');
       await expect(ledger).toBeVisible({ timeout: 20_000 });
       const rows = page.locator('[data-testid^="ledger-row-"]');
-      await expect(rows).toHaveCount(3);
+      await expect(rows).toHaveCount(transactions.length);
       await expect(ledger).toContainText('Income');
       await expect(ledger).toContainText('Expense');
 
-      // Contract status (design D9's invariant summary includes
-      // `contractStatuses`) — the mint's committed provenance records the
-      // fixture's single contract closed `Partial Success` (its battle is a
-      // turn-limit draw), paying its partial payment — proving "a contract
-      // paid" never implies "a contract won".
-      await expect(ledger).toContainText('Partial Success');
+      // The payment names how the contract ended.
+      await expect(ledger).toContainText(`(${contractStatuses[0].status})`);
     });
   },
 );

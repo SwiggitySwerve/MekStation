@@ -99,7 +99,9 @@ const SYSTEM_COMPONENT_CLASSIFIERS: readonly {
     componentType: 'engine',
   },
   {
-    matches: (normalized) => normalized.includes('heatsink'),
+    // Not the Radical Heat Sink System, which sinks only when switched on.
+    matches: (normalized) =>
+      normalized.includes('heatsink') && !normalized.includes('radical'),
     componentType: 'heat_sink',
   },
 ];

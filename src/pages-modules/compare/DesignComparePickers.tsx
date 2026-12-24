@@ -349,7 +349,13 @@ export function DesignComparePickers({
                     value: option.id,
                     label:
                       option.id === design.id
-                        ? `${option.label} (latest)`
+                        ? `${option.label} (${
+                            base.kind === 'custom' &&
+                            base.id === design.id &&
+                            base.version !== undefined
+                              ? `version ${base.version}`
+                              : 'latest'
+                          })`
                         : option.label,
                   }))}
                   onChange={(event) => {

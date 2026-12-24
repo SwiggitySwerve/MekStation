@@ -626,8 +626,8 @@ describe('GameEngine', () => {
         }
         expect(digestReplayCheckpointState(strippedEvents)).toBe(
           seed === 42
-            ? '6966b29db2eb087a6800db022208ca515d24a089e923b36ea5fa7f7c94b3f57a'
-            : '660000401c26c8e361c0d4e09c8b8ba51b8fb0d4c88d2409a47bebde11f45a87',
+            ? '54a22897802c538234389c9b8a314fc3d1e85ab63e5b6d4608f1e437552e10ba'
+            : '11356d95ca4e1ed6d9dcf216e305f8b3f24b041b26dc318af43561d0fd0a9e5d',
         );
         const actual = {
           seed,
@@ -646,33 +646,36 @@ describe('GameEngine', () => {
         // moved into it (`viaTransfer`). Nothing else in the battle changed.
         // Both again: the opening lists each weapon's firepower for the
         // crippled-unit rule. Nothing else in either battle changed.
+        // Both again for combat round 7: a hit that passes inward counts once
+        // towards the 20-point roll, the computer player may walk backwards,
+        // and it aims at an unconscious pilot's 'Mech (TWRulesTarget.java:78-86).
         expect(actual).toEqual(
           {
             '42': {
               seed: 42,
-              declarations: 49,
+              declarations: 44,
               events:
-                '79a3b48a8514992839af29bf3ba65bba161a322df197d155cea808ce4ce68c43',
+                '51a690273c120cae76b1d615ef11d340f2e8afb403eca2005f3cb0a31c06d35d',
               outcome: {
                 winner: 'player',
                 reason: 'destruction',
-                turns: 16,
+                turns: 15,
               },
               units:
-                '198db3b245fef311a7bc0444b46b0a1fd4c884ac8b06e3a6272d439c3deb90b9',
+                '3bd1184a4182e938c5ae215a2ca122233ee03118d6cd5bbdbb47aea0e2173e3a',
             },
             '111': {
               seed: 111,
               declarations: 8,
               events:
-                'f2dc02759feae2673ee4c1f33b03c4c7f69105c8edb39bb534edf2251d12c690',
+                'f38b62239ed5f181ff71b9ed5934d27bd068584f28da829bd74e667fd2720859',
               outcome: {
                 winner: 'player',
                 reason: 'destruction',
                 turns: 4,
               },
               units:
-                '404a42f141ca08adcb6d26c899545275d0a8c1a6d04aee2d82319d06d085e1f1',
+                'dd863cfeb24411040abaedfdf55fea494e426200d35f61f7b5c4a9ad14b8836c',
             },
           }[seed],
         );

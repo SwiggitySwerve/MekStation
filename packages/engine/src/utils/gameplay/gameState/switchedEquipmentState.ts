@@ -12,7 +12,12 @@ import type {
   IEquipmentSwitchedPayload,
 } from '@/types/gameplay/GameSessionStatusEvents';
 
-import { vibrobladeOrderArm } from '@/types/gameplay/GameSessionStatusEvents';
+import {
+  ammoDumpOrderBin,
+  RADICAL_HEAT_SINKS_ORDER_ID,
+  shieldOrder,
+  vibrobladeOrderArm,
+} from '@/types/gameplay/GameSessionStatusEvents';
 
 import type { ICriticalSlotEntry } from '../criticalHitResolution/types';
 
@@ -21,6 +26,8 @@ import {
   vibrobladeIn,
   withVibrobladeSwitched,
 } from '../physicalAttacks/carriedWeapons';
+import { nextTurnAmmoDump, withAmmoDumpOrdered } from './ammoDump';
+import { nextTurnRadicalHeatSinks } from './radicalHeatSinks';
 
 type Gear = Pick<
   IUnitGameState,
@@ -285,6 +292,17 @@ export function applyEquipmentSwitched(
   { unitId, weaponId, on }: IEquipmentSwitchedPayload,
 ): IGameState {
   return changeUnit(state, unitId, (unit) => {
+    const dumpBin = ammoDumpOrderBin(weaponId);
+    if (dumpBin !== undefined) return withAmmoDumpOrdered(unit, dumpBin, on);
+    // A shield changes at once (MiscType.java:4235).
+    const shield = shieldOrder(weaponId);
+    if (shield) {
+      const shieldModes = { ...unit.shieldModes, [shield.arm]: shield.mode };
+      return { ...unit, shieldModes };
+    }
+    // Radical heat sinks switch at once, for this turn (MiscType.java:7141).
+    if (weaponId === RADICAL_HEAT_SINKS_ORDER_ID)
+      return { ...unit, radicalHeatSinksOn: on };
     // A vibroblade switches at once (MiscType.java:4347, Mounted.java:540).
     const arm = vibrobladeOrderArm(weaponId);
     if (arm) {
@@ -368,6 +386,8 @@ export function nextTurnSwitchedGear(
   unit: IUnitGameState,
 ): Partial<IUnitGameState> {
   return {
+    ...nextTurnRadicalHeatSinks(unit),
+    ...nextTurnAmmoDump(unit),
     ...(unit.ppcCapacitors
       ? {
           ppcCapacitors: Object.fromEntries(

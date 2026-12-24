@@ -45,6 +45,8 @@ function renderMovement(pathLength: number): void {
       movement={movement}
       unit={unit}
       movementType={MovementType.Walk}
+      backward={false}
+      onBackward={noop}
       destinations={[destination]}
       chosen={destination}
       facing={unit.facing}

@@ -1,5 +1,10 @@
+import type { WeaponFireMode } from '@/types/gameplay/IndirectFireInterfaces';
+
 import { isAmmoDependent } from '@/utils/gameplay/ammoTracking/weapons';
-import { rateOfFireHitDamage } from '@/utils/gameplay/damage/expectedDamage';
+import {
+  averageAutocannonDamage,
+  type IClusterPilot,
+} from '@/utils/gameplay/damage/expectedDamage';
 /**
  * AI Weapon-Mode Selector — multi-mode weapon mode choice.
  *
@@ -27,10 +32,10 @@ import { rateOfFireHitDamage } from '@/utils/gameplay/damage/expectedDamage';
 import type { IAIStructureState, IWeapon, IWeaponFiringMode } from './types';
 
 /** Mode-id constants for the LB-X cluster/slug family. */
-const LBX_CLUSTER_MODE_ID = 'cluster';
-const LBX_SLUG_MODE_ID = 'slug';
-const MML_LRM_MODE_ID = 'lrm';
-const MML_SRM_MODE_ID = 'srm';
+export const LBX_CLUSTER_MODE_ID: WeaponFireMode = 'Cluster';
+export const LBX_SLUG_MODE_ID: WeaponFireMode = 'Direct';
+export const MML_LRM_MODE_ID = 'lrm';
+export const MML_SRM_MODE_ID = 'srm';
 
 /**
  * The result of a weapon-mode selection: which mode was chosen and the
@@ -76,6 +81,12 @@ export interface IWeaponModeContext {
    * an energy weapon or an unknown ammo count.
    */
   readonly ammoTurnsRemaining: number;
+  /** The shooter's abilities that move a cluster roll. */
+  readonly pilot?: IClusterPilot;
+  /** What the shot needs to hit before its mode counts; asked of a laser. */
+  readonly toHit?: number;
+  /** Whether the shooter has a round for the mode; true when left out. */
+  readonly hasRounds?: (mode: IWeaponFiringMode) => boolean;
 }
 
 /**
@@ -104,6 +115,7 @@ function singleModeSelection(weapon: IWeapon): IWeaponModeSelection {
 function modeToSelection(
   weapon: IWeapon,
   mode: IWeaponFiringMode,
+  ctx: IWeaponModeContext,
 ): IWeaponModeSelection {
   return {
     weaponId: weapon.id,
@@ -111,7 +123,12 @@ function modeToSelection(
     // `mode.damage` counts every shot; only some of a burst lands.
     effectiveDamage:
       weapon.firingModes?.kind === 'rate-of-fire'
-        ? rateOfFireHitDamage(mode.damage, Math.max(1, mode.shotsPerTurn))
+        ? averageAutocannonDamage(
+            weapon,
+            mode.id as WeaponFireMode,
+            ctx.distance,
+            ctx.pilot,
+          )
         : mode.damage,
     effectiveHeat: mode.heat,
     effectiveShots: mode.shotsPerTurn,
@@ -166,6 +183,10 @@ function selectClusterSlugMode(
 ): IWeaponFiringMode {
   const exposed = isTargetExposed(ctx.targetStructure);
   const evading = ctx.targetEvading === true;
+  const loaded = [cluster, slug].filter(
+    (mode) => ctx.hasRounds?.(mode) ?? true,
+  );
+  if (loaded.length === 1) return loaded[0];
   // Cluster against an opened or evading target.
   if (exposed || evading) return cluster;
   // Slug against a fresh target only at short range — `weapon.shortRange`
@@ -205,6 +226,22 @@ function selectRateOfFireMode(
   }
   // Heat or ammo constrained — drop to the lowest-consumption (single) mode.
   return ranked[0];
+}
+
+/**
+ * A shot that hits on this or less gains too little from the -2 of Pulse mode
+ * to risk its module, which explodes on a 2 (PulseLaserWeaponHandler.java:72).
+ */
+const PULSE_MIN_TO_HIT = 6;
+
+function selectPulseMode(
+  modes: readonly IWeaponFiringMode[],
+  ctx: IWeaponModeContext,
+): IWeaponFiringMode {
+  const [direct, pulse] = modes;
+  return (ctx.toHit ?? 0) >= PULSE_MIN_TO_HIT && pulse.heat <= ctx.heatHeadroom
+    ? pulse
+    : direct;
 }
 
 function selectAmmoMode(
@@ -249,7 +286,7 @@ export function selectWeaponMode(
     modes.modes.find((m) => m.id === modes.defaultModeId) ?? modes.modes[0];
 
   if (!enabled) {
-    return modeToSelection(weapon, defaultMode);
+    return modeToSelection(weapon, defaultMode, ctx);
   }
 
   if (modes.kind === 'cluster-slug') {
@@ -261,15 +298,24 @@ export function selectWeaponMode(
     return modeToSelection(
       weapon,
       selectClusterSlugMode(weapon, cluster, slug, ctx),
+      ctx,
     );
   }
 
   if (modes.kind === 'ammo-mode') {
-    return modeToSelection(weapon, selectAmmoMode(weapon, modes.modes, ctx));
+    return modeToSelection(
+      weapon,
+      selectAmmoMode(weapon, modes.modes, ctx),
+      ctx,
+    );
+  }
+
+  if (modes.kind === 'pulse') {
+    return modeToSelection(weapon, selectPulseMode(modes.modes, ctx), ctx);
   }
 
   // 'rate-of-fire'
-  return modeToSelection(weapon, selectRateOfFireMode(modes.modes, ctx));
+  return modeToSelection(weapon, selectRateOfFireMode(modes.modes, ctx), ctx);
 }
 
 /**

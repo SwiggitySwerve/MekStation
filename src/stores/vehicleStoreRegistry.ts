@@ -15,6 +15,7 @@ import {
   CreateVehicleOptions,
 } from '@/unit-editor/vehicleState';
 import { logger } from '@/utils/logger';
+import { carriedQuirkFacts } from '@/utils/serialization/designQuirks';
 
 import { createVehicleStore, createNewVehicleStore } from './useVehicleStore';
 import { createStoreRegistry } from './utils/createStoreRegistry';
@@ -163,6 +164,7 @@ export function duplicateVehicle(
     isAmphibious: sourceState.isAmphibious,
     hasTrailerHitch: sourceState.hasTrailerHitch,
     isTrailer: sourceState.isTrailer,
+    ...carriedQuirkFacts(sourceState),
   };
 
   const store = createVehicleStore(mergedState);

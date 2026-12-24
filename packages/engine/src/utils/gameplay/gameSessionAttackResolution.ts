@@ -17,6 +17,13 @@ import {
   getDeclaredAttackLifecycle,
   isExplicitIndirectWeapon,
 } from './attackResolutionLifecycle';
+import { explodeOnTwo } from './attackRollExplosion';
+import {
+  jamOnAttackRoll,
+  recordWeaponJam,
+  rollRotaryJams,
+} from './autocannonJam';
+import { lbxAmmunition, shotsOfMode } from './autocannonModes';
 import { missSpendsAmmoAndHeat, roundsPerShot } from './clusterWeapons';
 import { shotMode } from './damage/targetHeat';
 import { d6RollerFromDice, type D6Roller, type DiceRoller } from './diceTypes';
@@ -27,6 +34,7 @@ import {
   createAttackInvalidEvent,
   createAttackResolvedEvent,
   createIndirectFireSpotterLostEvent,
+  createPSRTriggeredEvent,
 } from './gameEvents';
 import { assignPhaseAMS } from './gameSessionAttackResolution.ams';
 import {
@@ -49,11 +57,11 @@ import {
   invalidateSameHexAttack,
 } from './gameSessionAttackResolutionValidation';
 import { appendEvent, canAdvancePhase } from './gameSessionCore';
+import { heavyGaussRecoilPsr } from './heavyGaussRecoil';
 import { roll2d6 as rollDice } from './hitLocation';
 import { mmlAmmunition } from './mmlRounds';
 import { nativeDamageTargetBlockedReason } from './nativeDamageTarget';
 import { hasGunneryAptitude, rollSkillCheck } from './naturalAptitude';
-import { explodeRiscPulseModuleOnTwo } from './riscPulseExplosion';
 import { sessionCombatState } from './unitRosterTypes';
 
 /** Optional live installation identities for old games without a complete manifest. */
@@ -171,6 +179,8 @@ function processDeclaration(
 
     let ammoBinIdForResolved: string | null = null;
     let spendRound: (() => void) | undefined;
+    // Shots of the mode, cut to the rounds left (UltraWeaponHandler.java:78-84).
+    let shotsFired = shotsOfMode(weaponData.mode);
     const attackerStateForAmmo = currentSession.currentState.units[attackerId];
     const ammoState = attackerStateForAmmo?.ammoState ?? {};
     const personal = platoonAmmunition(attackerStateForAmmo, {
@@ -188,8 +198,9 @@ function processDeclaration(
         attackerId,
         personal?.family ??
           mmlAmmunition(weaponId, weaponName, weaponData.mode, ammoState) ??
+          lbxAmmunition(weaponId, weaponName, weaponData.mode) ??
           weaponName,
-        roundsPerShot(weaponId, weaponName),
+        roundsPerShot(weaponId, weaponName) * shotsFired,
         weaponId,
       );
       if (!drawn.length) {
@@ -210,6 +221,11 @@ function processDeclaration(
         );
         continue;
       }
+      if (shotsFired > 1)
+        shotsFired = drawn.reduce(
+          (rounds, { event }) => rounds + event.roundsConsumed,
+          0,
+        );
       spendRound = () => {
         for (const { event } of drawn) {
           currentSession = appendEvent(
@@ -258,22 +274,41 @@ function processDeclaration(
     const attackRoll =
       nemesis.taken?.roll ?? attackRolls?.get(weaponId) ?? skillRoll();
     let hit = attackRoll.total >= weaponToHitNumber;
+    // The attack that jams the gun still resolves (RACHandler.java:72-120).
+    currentSession = recordWeaponJam(
+      currentSession,
+      attackerId,
+      jamOnAttackRoll(
+        { id: weaponId, name: weaponName },
+        shotsFired,
+        attackRoll.total,
+      ),
+    );
+    currentSession = queueHeavyGaussRecoil(
+      currentSession,
+      attackerId,
+      weaponName,
+    );
     currentSession = loseChargedPpcOnTwo(
       currentSession,
       attackerId,
       weaponId,
       attackRoll.total,
     );
-    currentSession = explodeRiscPulseModuleOnTwo(
+    const intact = currentSession;
+    currentSession = explodeOnTwo(
       currentSession,
       {
         unitId: attackerId,
         weaponId,
+        weaponName,
         mode: weaponData.mode,
         attackRoll: attackRoll.total,
       },
       d6RollerFromDice(diceRoller),
     );
+    // A pulse module's laser still fires; an autocannon that blows up does not.
+    if (currentSession !== intact && weaponData.mode !== 'Pulse') hit = false;
 
     // Spotter-liveness mid-resolution re-check bound to this specific
     // AttackDeclared event, turn, attacker, and weapon (prevents stale
@@ -350,6 +385,8 @@ function processDeclaration(
         },
         attackRollTotal: attackRoll.total,
         weaponToHitNumber,
+        shotsFired,
+        clusterRound: weaponData.mode === 'Cluster',
         firingArc,
         arcString,
         ammoBinIdForResolved,
@@ -412,6 +449,55 @@ function processDeclaration(
   return currentSession;
 }
 
+/** Crews that clear a jam roll before any shot (TWGameManager.java:11311). */
+function clearRotaryJams(session: IGameSession, d6: D6Roller): IGameSession {
+  const rolled = new Set(
+    session.events
+      .filter(
+        ({ type, turn }) =>
+          type === GameEventType.WeaponJamChanged &&
+          turn === session.currentState.turn,
+      )
+      .map(({ actorId }) => actorId),
+  );
+  return Object.values(session.currentState.units)
+    .filter(({ id }) => !rolled.has(id))
+    .reduce(
+      (board, unit) =>
+        rollRotaryJams(unit, d6).reduce(
+          (next, jam) => recordWeaponJam(next, unit.id, jam),
+          board,
+        ),
+      session,
+    );
+}
+
+/** Records the piloting roll a heavy Gauss rifle's recoil asks of its firer. */
+function queueHeavyGaussRecoil(
+  session: IGameSession,
+  attackerId: string,
+  weaponName: string,
+): IGameSession {
+  const attacker = session.currentState.units[attackerId];
+  const psr = heavyGaussRecoilPsr(attacker, weaponName);
+  if (!psr) return session;
+  return appendEvent(
+    session,
+    createPSRTriggeredEvent(
+      session.id,
+      session.events.length,
+      session.currentState.turn,
+      GamePhase.WeaponAttack,
+      attackerId,
+      psr.reason,
+      psr.additionalModifier,
+      psr.reasonCode ?? psr.triggerSource,
+      session.units.find((unit) => unit.id === attackerId)?.piloting,
+      psr.reasonCode,
+    ),
+  );
+}
+
 export function resolveAllAttacks(
   session: IGameSession,
   diceRoller: DiceRoller = rollDice,
@@ -426,7 +512,7 @@ export function resolveAllAttacks(
   )
     return session;
   const volley: CommitShot[] | undefined = live ? [] : undefined;
-  let currentSession = session;
+  let currentSession = clearRotaryJams(session, d6RollerFromDice(diceRoller));
   for (const tagsOnly of [true, false]) {
     // Systems choose once TAG has marked: a mark changes which attacks hit.
     const engaged = tagsOnly

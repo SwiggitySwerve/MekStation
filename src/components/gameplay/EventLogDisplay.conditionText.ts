@@ -20,9 +20,11 @@ import {
   type IFacingChangedPayload,
   type IStealthArmorSwitchedPayload,
   type IUnitOrderGivenPayload,
+  type IWeaponJamChangedPayload,
   type UnitOrder,
   type IEquipmentSwitchedPayload,
   type IBlueShieldCheckedPayload,
+  type IRadicalHeatSinksCheckedPayload,
   type IForcedWithdrawalTriggeredPayload,
   type IGameEvent,
   type IGroundObjectDroppedPayload,
@@ -61,7 +63,12 @@ import {
   type IVTOLCrashCheckPayload,
   type IWithdrawalDeclaredPayload,
 } from '@/types/gameplay';
-import { vibrobladeOrderArm } from '@/types/gameplay/GameSessionStatusEvents';
+import {
+  ammoDumpOrderBin,
+  RADICAL_HEAT_SINKS_ORDER_ID,
+  shieldOrder,
+  vibrobladeOrderArm,
+} from '@/types/gameplay/GameSessionStatusEvents';
 import { plural } from '@/utils/formatting/plural';
 import {
   isMountOrder,
@@ -155,7 +162,35 @@ const UNIT_ORDER_LOG_TEXT: Readonly<Record<UnitOrder, string>> = {
   'shut-down': 'Shut down',
   'start-up': 'Started up',
   dodge: 'Dodging: +2 to physical attacks against it this turn',
+  'clear-jam': 'Clearing a jam, so it makes no attacks this turn',
 };
+
+/** What an equipment order says in the log. */
+function equipmentOrderText(
+  p: IEquipmentSwitchedPayload,
+  name: (unitId: string) => string,
+): string {
+  if (p.weaponId && isMountOrder(p.weaponId))
+    return `${name(p.unitId)} ${mountOrderText(p.weaponId, p.on)}`;
+  const shield = shieldOrder(p.weaponId);
+  if (shield) {
+    const held = {
+      none: 'lowers its shield',
+      active: 'raises its shield',
+      passive: 'holds its shield at its side',
+    }[shield.mode];
+    return `${name(p.unitId)} ${held} (${humanLocation(shield.arm)})`;
+  }
+  return ammoDumpOrderBin(p.weaponId) !== undefined
+    ? `${name(p.unitId)} ${p.on ? 'orders ammunition dumped from next turn' : 'keeps the ammunition after all'}`
+    : p.weaponId === RADICAL_HEAT_SINKS_ORDER_ID
+      ? `${name(p.unitId)} switches its radical heat sinks ${p.on ? 'on' : 'off'}`
+      : vibrobladeOrderArm(p.weaponId)
+        ? `${name(p.unitId)} switches its vibroblade ${p.on ? 'on' : 'off'}`
+        : p.weaponId
+          ? `${name(p.unitId)} ${p.on ? 'charges a PPC capacitor' : 'lets a PPC capacitor charge go'}`
+          : `${name(p.unitId)} switches its Blue Shield ${p.on ? 'on' : 'off'} from next turn`;
+}
 
 const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
   [GameEventType.TurnEnded]: {
@@ -172,14 +207,7 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
   ),
   [GameEventType.EquipmentSwitched]: condition<IEquipmentSwitchedPayload>(
     'Equipment order',
-    (p, name) =>
-      p.weaponId && isMountOrder(p.weaponId)
-        ? `${name(p.unitId)} ${mountOrderText(p.weaponId, p.on)}`
-        : vibrobladeOrderArm(p.weaponId)
-          ? `${name(p.unitId)} switches its vibroblade ${p.on ? 'on' : 'off'}`
-          : p.weaponId
-            ? `${name(p.unitId)} ${p.on ? 'charges a PPC capacitor' : 'lets a PPC capacitor charge go'}`
-            : `${name(p.unitId)} switches its Blue Shield ${p.on ? 'on' : 'off'} from next turn`,
+    equipmentOrderText,
   ),
   [GameEventType.BlueShieldChecked]: condition<IBlueShieldCheckedPayload>(
     'Blue Shield',
@@ -188,6 +216,12 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
         ? `${name(p.unitId)}: Blue Shield running, turn ${p.turnsUsed}`
         : `${name(p.unitId)}: Blue Shield rolled ${p.roll} vs ${p.targetNumber}, ${p.burnedOut ? 'and burned out' : 'and held'}`,
   ),
+  [GameEventType.RadicalHeatSinksChecked]:
+    condition<IRadicalHeatSinksCheckedPayload>(
+      'Radical Heat Sinks',
+      (p, name) =>
+        `${name(p.unitId)}: radical heat sinks rolled ${p.roll} vs ${p.targetNumber}, ${p.failed ? 'and failed' : 'and held'}`,
+    ),
   [GameEventType.StealthArmorSwitched]: condition<IStealthArmorSwitchedPayload>(
     'Stealth armor order',
     (p) =>
@@ -238,6 +272,13 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
           : `Attached ${p.marker === 'narc' ? 'a Narc' : `an iNarc ${p.podType ?? 'homing'}`} pod to ${name(p.targetId)}${p.fromNextTurn ? ', working from next turn' : ''}`,
       'attackerId',
     ),
+  [GameEventType.WeaponJamChanged]: condition<IWeaponJamChangedPayload>(
+    'Weapon jam',
+    (p) =>
+      p.targetNumber === undefined
+        ? `${p.weaponName} jammed (rolled ${p.roll})`
+        : `${p.jammed ? 'Failed to clear' : 'Cleared'} the jammed ${p.weaponName}${rollComparison(p.roll, p.targetNumber)}`,
+  ),
   [GameEventType.HeatEffectApplied]: condition<IHeatEffectAppliedPayload>(
     'Heat effect',
     (p) => `${HEAT_EFFECTS[p.effect]} (heat ${p.heatLevel})`,

@@ -20,19 +20,19 @@ import {
 
 const LBX_MODES: IWeaponFiringModes = {
   kind: 'cluster-slug',
-  defaultModeId: 'slug',
+  defaultModeId: 'Direct',
   modes: [
-    { id: 'slug', damage: 10, heat: 2, shotsPerTurn: 1 },
-    { id: 'cluster', damage: 6, heat: 2, shotsPerTurn: 1 },
+    { id: 'Direct', damage: 10, heat: 2, shotsPerTurn: 1 },
+    { id: 'Cluster', damage: 6, heat: 2, shotsPerTurn: 1 },
   ],
 };
 
 const ULTRA_MODES: IWeaponFiringModes = {
   kind: 'rate-of-fire',
-  defaultModeId: 'single',
+  defaultModeId: 'Direct',
   modes: [
-    { id: 'single', damage: 5, heat: 1, shotsPerTurn: 1 },
-    { id: 'double', damage: 10, heat: 2, shotsPerTurn: 2 },
+    { id: 'Direct', damage: 5, heat: 1, shotsPerTurn: 1 },
+    { id: 'Burst2', damage: 10, heat: 2, shotsPerTurn: 2 },
   ],
 };
 
@@ -144,7 +144,7 @@ describe('AIWeaponModeSelector.selectWeaponMode', () => {
         ctx({ targetStructure: EXPOSED_STRUCTURE }),
         true,
       );
-      expect(sel.modeId).toBe('cluster');
+      expect(sel.modeId).toBe('Cluster');
       expect(sel.effectiveDamage).toBe(6);
     });
 
@@ -154,7 +154,7 @@ describe('AIWeaponModeSelector.selectWeaponMode', () => {
         ctx({ targetStructure: FRESH_STRUCTURE, targetEvading: true }),
         true,
       );
-      expect(sel.modeId).toBe('cluster');
+      expect(sel.modeId).toBe('Cluster');
     });
 
     it('picks slug against a fresh fully-armoured target at short range', () => {
@@ -163,7 +163,7 @@ describe('AIWeaponModeSelector.selectWeaponMode', () => {
         ctx({ targetStructure: FRESH_STRUCTURE, distance: 4 }),
         true,
       );
-      expect(sel.modeId).toBe('slug');
+      expect(sel.modeId).toBe('Direct');
       expect(sel.effectiveDamage).toBe(10);
     });
 
@@ -173,7 +173,7 @@ describe('AIWeaponModeSelector.selectWeaponMode', () => {
         ctx({ targetStructure: FRESH_STRUCTURE, distance: 14 }),
         true,
       );
-      expect(sel.modeId).toBe('cluster');
+      expect(sel.modeId).toBe('Cluster');
     });
   });
 
@@ -184,7 +184,7 @@ describe('AIWeaponModeSelector.selectWeaponMode', () => {
         ctx({ heatHeadroom: 100, ammoTurnsRemaining: 40 }),
         true,
       );
-      expect(sel.modeId).toBe('double');
+      expect(sel.modeId).toBe('Burst2');
       // Two 5-point shots land 51/36 hits on average (cluster table).
       expect(sel.effectiveDamage).toBeCloseTo((5 * 51) / 36, 10);
     });
@@ -196,7 +196,7 @@ describe('AIWeaponModeSelector.selectWeaponMode', () => {
         ctx({ heatHeadroom: 1, ammoTurnsRemaining: 40 }),
         true,
       );
-      expect(sel.modeId).toBe('single');
+      expect(sel.modeId).toBe('Direct');
       expect(sel.effectiveHeat).toBe(1);
     });
 
@@ -208,7 +208,7 @@ describe('AIWeaponModeSelector.selectWeaponMode', () => {
         ctx({ heatHeadroom: 100, ammoTurnsRemaining: 4 }),
         true,
       );
-      expect(sel.modeId).toBe('single');
+      expect(sel.modeId).toBe('Direct');
     });
   });
 
@@ -249,7 +249,7 @@ describe('AIWeaponModeSelector.selectWeaponMode', () => {
       );
       // Default LB-X mode is slug — even against an exposed target the
       // selector is bypassed entirely.
-      expect(sel.modeId).toBe('slug');
+      expect(sel.modeId).toBe('Direct');
     });
 
     it('the declared mode matches default-mode behavior when disabled', () => {

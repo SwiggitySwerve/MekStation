@@ -1,10 +1,13 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 
 import {
   BareFacingDial,
   useFacingHeading,
 } from '@/components/gameplay/FacingPicker.dial';
-import { MOVEMENT_TYPE_LABEL } from '@/components/gameplay/movementTypeLabels';
+import {
+  MOVEMENT_TYPE_LABEL,
+  WALK_BACKWARDS_LABEL,
+} from '@/components/gameplay/movementTypeLabels';
 import { Button } from '@/components/ui/Button';
 import {
   declareMovementIntent,
@@ -12,7 +15,7 @@ import {
 } from '@/lib/multiplayer/gameIntentMap';
 import {
   isJumpRefused,
-  offeredMovementModes,
+  offeredMoves,
 } from '@/lib/multiplayer/hostedMovementModes';
 import {
   MovementType,
@@ -25,11 +28,17 @@ import type { IActionControlContext } from './NetworkedGameSurface.actionContext
 
 import { OrderSelect } from './NetworkedOrderSelect';
 
+const BACKWARD_OPTION = 'walk-backwards';
+
 /** Mode and facing owned by the surface, which forecasts the chosen move. */
 export interface IMoveDraftControl {
   readonly movementType: MovementType;
+  readonly backward?: boolean;
   readonly facing: Facing;
-  readonly onMovementTypeChange: (movementType: MovementType) => void;
+  readonly onMovementTypeChange: (
+    movementType: MovementType,
+    backward?: boolean,
+  ) => void;
   readonly onFacingChange: (facing: Facing) => void;
   /**
    * The mover's runtime capability when known. With it, Jump is offered only
@@ -77,13 +86,18 @@ export function MoveOrder({
   const unit = session.currentState.units[id];
   const { headingFor } = useFacingHeading();
   const [ownMode, setOwnMode] = useState(MovementType.Walk);
+  const [ownBackward, setOwnBackward] = useState(false);
   const [ownFacing, setOwnFacing] = useState(unit.facing);
-  const mode = draft?.movementType ?? ownMode,
-    setMode = draft?.onMovementTypeChange ?? setOwnMode;
+  const mode = draft?.movementType ?? ownMode;
+  const setOwnMove = useCallback((next: MovementType, back = false) => {
+    setOwnMode(next);
+    setOwnBackward(back);
+  }, []);
+  const setMode = draft?.onMovementTypeChange ?? setOwnMove;
   const facing = draft?.facing ?? ownFacing,
     setFacing = draft?.onFacingChange ?? setOwnFacing;
   const capability = draft?.capability;
-  const modes = offeredMovementModes(capability);
+  const moves = offeredMoves(capability);
   const jumpRefused = isJumpRefused(mode, capability);
   // A Jump drafted before the capability arrived would be refused: return
   // the shared draft to Walk so the forecast and the declaration agree.
@@ -91,6 +105,9 @@ export function MoveOrder({
     if (jumpRefused) setMode(MovementType.Walk);
   }, [jumpRefused, setMode]);
   const movementType = jumpRefused ? MovementType.Walk : mode;
+  const backward =
+    movementType === MovementType.Walk &&
+    ((draft ? draft.backward : ownBackward) ?? false);
   // Hold is a stationary declaration at the unit's own hex and facing; the
   // shared commit readiness check refuses a locked, immobile or stuck unit.
   const canHold =
@@ -110,14 +127,23 @@ export function MoveOrder({
           aria-label="Movement mode"
           aria-describedby={describedBy}
           disabled={!enabled}
-          value={movementType}
-          onChange={(e) => setMode(modes[e.currentTarget.selectedIndex])}
+          value={backward ? BACKWARD_OPTION : movementType}
+          onChange={(e) => {
+            const next = moves[e.currentTarget.selectedIndex];
+            setMode(next.movementType, next.backward);
+          }}
         >
-          {modes.map((m) => (
-            <option key={m} value={m}>
-              {MOVEMENT_TYPE_LABEL[m]}
-            </option>
-          ))}
+          {moves.map((move) =>
+            move.backward ? (
+              <option key={BACKWARD_OPTION} value={BACKWARD_OPTION}>
+                {WALK_BACKWARDS_LABEL}
+              </option>
+            ) : (
+              <option key={move.movementType} value={move.movementType}>
+                {MOVEMENT_TYPE_LABEL[move.movementType]}
+              </option>
+            ),
+          )}
         </OrderSelect>
         {selectedHex && (
           <BareFacingDial
@@ -143,6 +169,7 @@ export function MoveOrder({
                 to: selectedHex,
                 facing,
                 movementType,
+                ...(backward ? { backward } : {}),
               }),
             )
           }

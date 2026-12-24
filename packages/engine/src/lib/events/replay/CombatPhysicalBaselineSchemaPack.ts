@@ -129,7 +129,19 @@ const physicalDisplacementSchema = z
       'break-grapple',
       'domino_step_out',
       'domino',
+      'fallen_on',
     ]),
+  })
+  .strict();
+
+const fallOnUnitSchema = z
+  .object({
+    unitId: z.string(),
+    targetId: z.string(),
+    toHitNumber: finiteNumber.optional(),
+    roll: finiteNumber.optional(),
+    hit: z.boolean(),
+    damage: finiteNumber,
   })
   .strict();
 
@@ -151,6 +163,7 @@ const physicalAttackResolvedBase = z
       .array(z.object({ damage: finiteNumber, location: z.string() }).strict())
       .optional(),
     displacements: z.array(physicalDisplacementSchema).optional(),
+    fallsOnUnits: z.array(fallOnUnitSchema).optional(),
     automaticHit: z.boolean().optional(),
     automaticHitReason: z.string().optional(),
     selectedINarcPod: iNarcPodSelectionSchema.optional(),

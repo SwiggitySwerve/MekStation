@@ -36,13 +36,13 @@ import type { TorsoTwistDirection } from '@/utils/gameplay/firingArc';
 import { selectPrimaryTargetId } from '@/lib/battle-session/planning/attackIntent';
 import { FiringArc } from '@/types/gameplay';
 import { secondaryTargetForPosition } from '@/utils/gameplay/attackTargets';
+import { fireModeHeat } from '@/utils/gameplay/autocannonModes';
 import {
   deriveCombatWeaponRangeOptions,
   weaponImpactForStatus,
 } from '@/utils/gameplay/combatProjection.weaponOptions';
 import { determineArc } from '@/utils/gameplay/firingArcs';
 import { hexDistance } from '@/utils/gameplay/hexMath';
-import { riscPulseShotHeat } from '@/utils/gameplay/riscPulseModule';
 import {
   weaponAttackGeometry,
   type IWeaponRangeEndpoint,
@@ -308,7 +308,7 @@ export function deriveVolleyLedgerTotals({
     const impact = weaponImpactForStatus(weapon);
     const hitProbability =
       (hitProbabilityByWeaponId[assignment.weaponId] ?? 0) / 100;
-    weaponHeat += riscPulseShotHeat(impact.heat, assignment.mode);
+    weaponHeat += fireModeHeat(impact.heat, assignment.mode);
     expectedDamage += impact.damage * hitProbability;
     allMissProbability *= 1 - hitProbability;
   }

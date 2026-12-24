@@ -17,6 +17,7 @@ import { VehicleStructureType } from '@/utils/construction/vehicle/structure';
 import { formatTons } from '@/utils/formatting';
 import { isValidWeight } from '@/utils/physical/weightUtils';
 
+import { VehicleQuirksCard } from '../quirks/FamilyQuirksCards';
 import { customizerStyles as cs } from '../styles';
 import { SelectOptions } from '../tabs/SelectOptions';
 import { VehicleSpecialFeaturesSection } from './VehicleSpecialFeaturesSection';
@@ -380,6 +381,8 @@ export function VehicleStructureTab({
           setIsTrailer={setIsTrailer}
         />
       </div>
+
+      <VehicleQuirksCard className="mt-4" readOnly={readOnly} />
     </div>
   );
 }

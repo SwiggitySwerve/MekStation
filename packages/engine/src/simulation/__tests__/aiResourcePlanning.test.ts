@@ -264,10 +264,10 @@ describe('AttackAI.planFireList — ammo conservation', () => {
   it('records the selected mode for a multi-mode weapon', () => {
     const lbxModes: IWeaponFiringModes = {
       kind: 'cluster-slug',
-      defaultModeId: 'slug',
+      defaultModeId: 'Direct',
       modes: [
-        { id: 'slug', damage: 10, heat: 2, shotsPerTurn: 1 },
-        { id: 'cluster', damage: 6, heat: 2, shotsPerTurn: 1 },
+        { id: 'Direct', damage: 10, heat: 2, shotsPerTurn: 1 },
+        { id: 'Cluster', damage: 6, heat: 2, shotsPerTurn: 1 },
       ],
     };
     const lbx = weapon({
@@ -295,6 +295,6 @@ describe('AttackAI.planFireList — ammo conservation', () => {
     const planned = attackAI.planFireList(attacker, target, {
       resource: VETERAN_RESOURCE,
     });
-    expect(planned[0].mode.modeId).toBe('cluster');
+    expect(planned[0].mode.modeId).toBe('Cluster');
   });
 });
