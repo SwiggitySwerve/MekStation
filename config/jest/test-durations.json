@@ -258,6 +258,7 @@
   "scripts/miniatures/__tests__/galleryVariantAttachment.test.ts": 940,
   "scripts/miniatures/__tests__/galleryVariantScope.test.ts": 1970,
   "scripts/miniatures/__tests__/galleryVerify.test.ts": 3530,
+  "scripts/miniatures/__tests__/galleryVictorGuns.test.ts": 32000,
   "scripts/miniatures/__tests__/galleryViews.test.ts": 6540,
   "scripts/miniatures/__tests__/galleryWaistBarrel.test.ts": 760,
   "scripts/miniatures/__tests__/galleryWarhammerGuns.test.ts": 24000,

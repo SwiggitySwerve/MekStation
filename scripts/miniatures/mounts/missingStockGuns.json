@@ -1777,62 +1777,6 @@
       "missing: ER Medium Laser (Right Torso)"
     ]
   },
-  "victor-vtr-9d": {
-    "victor-c": [
-      "collision: ER Medium Laser (Clan) + ER Medium Laser (Clan) (Left Arm)"
-    ],
-    "victor-vtr-10d": [
-      "collision: ER Medium Laser + ER Medium Laser (Left Arm)"
-    ],
-    "victor-vtr-10l": [
-      "collision: ER Medium Laser + ER Medium Laser (Left Arm)"
-    ],
-    "victor-vtr-10s": [
-      "collision: ER Medium Laser + ER Medium Laser (Left Arm)"
-    ],
-    "victor-vtr-11d": ["collision: ER Large Laser + ER Large Laser (Left Arm)"],
-    "victor-vtr-12d": [
-      "collision: Medium Re-engineered Laser + Medium Re-engineered Laser (Left Arm)"
-    ],
-    "victor-vtr-9a": [
-      "collision: Medium Laser + Medium Laser (Left Arm)",
-      "missing: Flamer (Right Torso)"
-    ],
-    "victor-vtr-9a1": ["collision: Medium Laser + Medium Laser (Left Arm)"],
-    "victor-vtr-9b": ["collision: Medium Laser + Medium Laser (Left Arm)"],
-    "victor-vtr-9b-kataga": [
-      "collision: Large Pulse Laser + Large Pulse Laser (Left Arm)"
-    ],
-    "victor-vtr-9b-li": [
-      "missing: Medium Laser (Right Arm)",
-      "missing: Medium Laser (Right Arm)",
-      "missing: Medium Laser (Right Arm)",
-      "missing: Medium Laser (Right Arm)",
-      "missing: Medium Laser (Right Arm)",
-      "missing: Medium Laser (Right Arm)",
-      "missing: Medium Laser (Right Arm)",
-      "missing: Medium Laser (Right Arm)",
-      "missing: Medium Laser (Right Arm)"
-    ],
-    "victor-vtr-9b-shoji": [
-      "collision: Medium Pulse Laser + Medium Pulse Laser (Left Arm)",
-      "missing: Medium Pulse Laser (Left Arm)"
-    ],
-    "victor-vtr-9d": [
-      "collision: Medium Pulse Laser + Medium Pulse Laser (Left Arm)"
-    ],
-    "victor-vtr-9k": [
-      "collision: Medium Pulse Laser + Medium Pulse Laser (Left Arm)"
-    ],
-    "victor-vtr-9k2-st-james": [
-      "collision: Medium X-Pulse Laser + Medium X-Pulse Laser (Left Arm)"
-    ],
-    "victor-vtr-9s": ["collision: Medium Laser + Medium Laser (Left Arm)"],
-    "victor-vtr-c": [
-      "collision: Medium Pulse Laser + Medium Pulse Laser (Left Arm)"
-    ],
-    "victor-vtr-cr": ["collision: Medium Laser + Medium Laser (Left Arm)"]
-  },
   "viking-vkg-2g": {
     "viking-vkg-2f": [
       "missing: Machine Gun (Left Leg)",

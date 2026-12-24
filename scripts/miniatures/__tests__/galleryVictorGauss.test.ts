@@ -19,6 +19,7 @@ import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 import { readGalleryJobs } from '../gallery/inputs';
 import { pairPrint } from '../gallery/pairedPrint';
 import { prepareBody } from '../gallery/prepare';
+import { measuredSeat } from '../gallery/registration';
 import { repairLegs } from '../gallery/repairLegs';
 import { readGalleryRoster } from '../gallery/rosters';
 import { seatContact } from '../gallery/seats';
@@ -113,8 +114,12 @@ itWithModels(
       const companion = seat('lt-front-2');
       const left = seat('ll-front'),
         right = seat('rl-front');
-      expect(seatContact(companion)[2] - seatContact(rack)[2]).toBeGreaterThan(
-        rack.podFace!.height * rack.anchor.rest.scale,
+      expect(
+        seatContact(measuredSeat(companion))[2] - seatContact(rack)[2],
+      ).toBeGreaterThan(rack.podFace!.height * rack.anchor.rest.scale);
+      // The usable shoulder plate is outboard of the printed bay.
+      expect(seatContact(companion)[0]).toBeLessThan(
+        seatContact(rack)[0] - rack.podFace!.width * rack.anchor.rest.scale,
       );
       expect(right.anchor.rest.scale).toBe(left.anchor.rest.scale);
       expect(seatContact(right)[1]).toBeGreaterThan(seatContact(left)[1]);
@@ -244,7 +249,10 @@ itWithModels(
         )?.surfaces ?? strip.surfaces;
       expect(surfaceDigest(bodySurfaces)).toBe(surfaceHash);
       const mesh = stripMesh(bodySurfaces, G.Upper);
-      const mounts = table.hardpoints.filter((s) => s.barrelFit);
+      // Identify the casting that backs each moved saddle by its original bore.
+      const mounts = table.hardpoints
+        .map(measuredSeat)
+        .filter((s) => s.barrelFit);
       expect(mounts.map((s) => s.section)).toEqual([
         S.LEFT_FOREARM,
         S.RIGHT_FOREARM,
