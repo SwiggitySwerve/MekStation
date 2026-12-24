@@ -615,15 +615,7 @@
     ]
   },
   "dervish-dv-6m": {
-    "dervish-dv-8d2-lightbringer": [
-      "withheld: Spikes (Head)",
-      "missing: ER Medium Laser (Left Arm)",
-      "missing: ER Medium Laser (Right Arm)"
-    ],
-    "dervish-dv-9d": [
-      "shared: MML 5 + MML 5 (Left Torso)",
-      "shared: MML 5 + MML 5 (Right Torso)"
-    ]
+    "dervish-dv-8d2-lightbringer": ["withheld: Spikes (Head)"]
   },
   "deva-c-dva-ob-infernus": {
     "deva-c-dva-oa-dominus": [

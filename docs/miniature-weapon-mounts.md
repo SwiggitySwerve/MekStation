@@ -403,6 +403,8 @@ The fourth point on each forearm and side torso also takes an SRM 4. Later point
 
 The Hermes II (`hermes-ii-her-4k`) keeps both printed torso collars. On the HER-2M Mercury the second right torso laser sits above the collar and the two Machine Guns lie on the shoulder ridge. The HER-5C carries three ER Medium Lasers on the right arm at the forearm, elbow and upper arm. Its iNARC launcher rests beside the left elbow. The head gun sits below the visor. The [Hermes II tests](../scripts/miniatures/__tests__/galleryHermesIIHardware.test.ts) check all 38 stock guns across 12 designs, four racks per arm and side torso, and 47 separate Medium Lasers. The 24 side torso lasers keep their support when both arms are removed.
 
+The Dervish (`dervish-dv-6m`) keeps the original wrist optics, two-tube bays and sloping torso doors. The DV-8D2 Lightbringer carries its second ER Medium Laser on each outer forearm wall, parallel to the wrist. The DV-9D has one MML 5 on each door and one on the roof beside it. The other ten stock designs keep their original fits. The custom head gun sits below the visor. Brackets along the doors and saddles on the torso walls carry the outer guns even after both arms come off. The [Dervish gun tests](../scripts/miniatures/__tests__/galleryDervishGuns.test.ts) check 73 stock guns across twelve designs, all 47 forward positions together, and mixed guns and launcher banks at both detail levels.
+
 #### Scenario: A bay holds both launchers
 
 - **WHEN** two equal launchers share an arm whose plain bay holds both and the arm has an extra point
@@ -582,6 +584,22 @@ Sizes, connection points and left-off guns SHALL be worked out only for loadouts
 
 - **WHEN** a released stock unit is shown intact or after a section loss with the version 1 mount pack
 - **THEN** the game SHALL draw both from the same installed pack file
+
+### Requirement: A gallery body in a pack draws every build
+
+A mount pack (manifest version 2) MAY hold a gallery body without any prepared mount. Its entry SHALL say `points: true` and name no piece libraries, and each of its two bare GLBs SHALL carry the connection points measured at that detail level. The game SHALL refuse a file whose points are missing, invalid or those of another print, and SHALL then show what it shows without the body.
+
+With such a body installed the battle map and the Workshop SHALL draw a stock version from its disclosed loadout on the bare body, intact and damaged alike. A version with an artist print of its own SHALL keep that print while intact, and a print or mount the player chose SHALL be kept. Custom builds SHALL use the same body. The pack command SHALL leave out a body with a stock gun the game cannot draw from the points alone.
+
+#### Scenario: A stock version without its own print
+
+- **WHEN** the pack holds the Orion body and an ON1-M with a disclosed loadout is shown
+- **THEN** its guns SHALL be drawn on the bare body at their table sizes, and none of the ON1-K print's guns SHALL be shown
+
+#### Scenario: The version the artist printed
+
+- **WHEN** an intact ON1-K is shown with the same pack
+- **THEN** the artist's print SHALL be drawn
 
 ## Artist bodies: section cuts and weapon swaps
 
