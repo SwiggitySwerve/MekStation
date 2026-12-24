@@ -28,6 +28,7 @@ import { DOOR_GUEST_HEADER } from './homeDoorCampaign';
 import { seatCookies, sessionOf } from './homeDoorCookies';
 import { answerDesign } from './homeDoorDesignPage';
 import { createDesignShelf } from './homeDoorDesigns';
+import { watchGameOver } from './homeDoorGameOver';
 import { createDoorGuests, type IDoorGuests } from './homeDoorGuests';
 import { readBody, redirect, writeJson } from './homeDoorHttp';
 import {
@@ -53,6 +54,7 @@ import { refuseUpgrade, socketMatch } from './homeDoorSocket';
 export type { IHomeDoor } from './homeDoorRegistry';
 
 const TOO_MANY_TRIES = 'Too many wrong codes were tried.';
+const GAME_OVER = 'The game is over, so others can no longer join.';
 /** Headers Next or a proxy gives meaning to; a guest's are dropped. */
 const INTERNAL_HEADER = /^(x-|rsc$|next-|forwarded$)/;
 /** The one `x-` header a page sends: which campaign rules it can read. */
@@ -83,6 +85,7 @@ export interface IHomeDoorOptions {
 interface IDoorSeats {
   readonly game: IDoorGame;
   readonly guests: IDoorGuests;
+  readonly stopWatching: () => void;
 }
 
 interface IOpenDoor {
@@ -90,7 +93,7 @@ interface IOpenDoor {
   readonly bound: IHomeAddress;
   readonly port: number;
   /** Absent while the door is open only for designs. */
-  readonly seats?: IDoorSeats;
+  seats?: IDoorSeats;
   readonly sockets: Set<Socket>;
   /** Player ids with a live match socket, one entry for each socket. */
   readonly playing: Map<Duplex, string>;
@@ -323,6 +326,7 @@ export function createHomeDoor(options: IHomeDoorOptions): IHomeDoor {
     const at = door;
     if (!at) return;
     door = null;
+    at.seats?.stopWatching();
     closedBecause = reason;
     const closed = new Promise((resolve) => at.server.close(resolve));
     at.sockets.forEach((socket) => socket.destroy());
@@ -336,6 +340,15 @@ export function createHomeDoor(options: IHomeDoorOptions): IHomeDoor {
     await shut(reason);
   }
 
+  /** The game is over: only the shared designs stay. */
+  function endGame(matchId: string): void {
+    if (door?.seats?.game.matchId !== matchId) return;
+    if (shelf.list().length === 0) return void close(GAME_OVER);
+    door.seats = undefined;
+    door.sockets.forEach((socket) => socket.destroy());
+    logger.info('[home-door] the game is over; designs stay shared');
+  }
+
   /** Listen at `address`, for a game or only for designs. */
   async function openAt(
     address: string,
@@ -346,11 +359,12 @@ export function createHomeDoor(options: IHomeDoorOptions): IHomeDoor {
       return { ok: false, error: 'That is not a home network address.' };
     if (opening) return { ok: false, error: 'The door is being opened.' };
     opening = true;
+    let at: IOpenDoor | undefined;
     try {
       await shut();
       const book =
         getDefaultMatchStore().homeGuests ?? new InMemoryHomeGuestBook();
-      const at: IOpenDoor = {
+      at = {
         server: createServer({
           headersTimeout: 10_000,
           requestTimeout: 30_000,
@@ -360,6 +374,9 @@ export function createHomeDoor(options: IHomeDoorOptions): IHomeDoor {
         seats: game && {
           game,
           guests: createDoorGuests({ matchId: game.matchId, book }),
+          stopWatching: watchGameOver(game.matchId, () =>
+            endGame(game.matchId),
+          ),
         },
         sockets: new Set(),
         playing: new Map(),
@@ -372,6 +389,7 @@ export function createHomeDoor(options: IHomeDoorOptions): IHomeDoor {
       return { ok: true };
     } catch (error) {
       logger.error('[home-door] could not listen', error);
+      at?.seats?.stopWatching();
       shelf = createDesignShelf();
       return { ok: false, error: `Port ${options.port} is not free.` };
     } finally {

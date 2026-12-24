@@ -20,6 +20,14 @@ import { decodeTokenFromWire } from '@/types/multiplayer/Player';
 
 import { createHomeDoor, type IHomeDoor } from '../homeDoor';
 
+let mockGameOver: (() => void) | undefined;
+jest.mock('../homeDoorGameOver', () => ({
+  watchGameOver: (_matchId: string, onOver: () => void) => {
+    mockGameOver = onOver;
+    return () => undefined;
+  },
+}));
+
 const LOOPBACK = {
   name: 'lo-test',
   address: '127.0.0.1',
@@ -626,5 +634,38 @@ describe('designs shared with a link', () => {
     await door.share(design('a'), '');
     await door.unshare('a');
     expect(door.status().open).toBe(true);
+  });
+});
+
+describe('when the game is over', () => {
+  const design = {
+    unitId: 'a',
+    version: 1,
+    name: 'Archer',
+    filename: 'Archer.mtf',
+    text: 'chassis:Archer\n',
+  };
+  const end = async () => {
+    mockGameOver?.();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  };
+
+  it('closes the door and says why', async () => {
+    await open();
+    await end();
+    expect(door.status()).toEqual({
+      open: false,
+      closedBecause: 'The game is over, so others can no longer join.',
+    });
+  });
+
+  it('stays open for shared designs, with nothing to join', async () => {
+    const { port, code } = await open();
+    const cookie = await session(port, code);
+    await door.share(design, '');
+    await end();
+    expect(door.status()).toMatchObject({ open: true, code: '', guests: [] });
+    const page = await send(port, 'GET', '/', { Cookie: cookie });
+    expect(page.body).toContain('No Game to Join');
   });
 });
