@@ -233,6 +233,17 @@ export function validateSeatGeometry(
       hp.barrelFit,
       shoulderHeel,
     );
+  // A narrow printed sleeve can carry a wider gun on a plate centered on
+  // the bore. Its front must reach through the back of the gun.
+  const saddle = hp.saddle;
+  const backing =
+    isRecord(saddle) &&
+    isFiniteVec3(saddle.center) &&
+    isFiniteVec3(saddle.size) &&
+    saddle.center[0] === 0 &&
+    saddle.center[2] === 0 &&
+    saddle.center[1] <= 0 &&
+    saddle.center[1] + saddle.size[1] / 2 > 0;
   if (hp.barrelFit !== undefined) {
     const fit = hp.barrelFit;
     if (
@@ -246,7 +257,7 @@ export function validateSeatGeometry(
       ) ||
       !validBarrelOpening(fit, fit.width) ||
       hp.podFace !== undefined ||
-      hp.saddle !== undefined ||
+      (saddle !== undefined && (!backing || fit.estimated)) ||
       // Only an estimated envelope may carry a plain cover, drawn while the
       // seat is empty. On a measured bore it would change gun assignment.
       (hp.emptyCover !== undefined &&
@@ -259,17 +270,16 @@ export function validateSeatGeometry(
       );
     }
   }
-  if (hp.saddle !== undefined) {
-    const saddle = hp.saddle;
+  if (saddle !== undefined) {
     if (
       !isRecord(saddle) ||
       !isFiniteVec3(saddle.center) ||
-      saddle.center[0] === 0 ||
+      (saddle.center[0] === 0 && !backing) ||
       !isFiniteVec3(saddle.size) ||
       !saddle.size.every(isPositiveFinite)
     ) {
       errors.push(
-        `${where}: saddle requires a lateral offset, finite center and positive finite size`,
+        `${where}: saddle requires a lateral offset or centered backing, finite center and positive finite size`,
       );
     }
   }
