@@ -969,6 +969,11 @@ export const LobbyUpdatedSchema = z.object({
   seats: z.array(MatchSeatSchema),
   status: z.enum(MATCH_STATUSES),
   hostPlayerId: z.string().min(1),
+  /**
+   * While in the lobby: seats whose player has no connection to the match.
+   * Absent when every seated player is connected. Never stored.
+   */
+  disconnectedSlots: z.array(z.string().min(1)).optional(),
 });
 export type ILobbyUpdated = z.infer<typeof LobbyUpdatedSchema>;
 
