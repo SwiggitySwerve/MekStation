@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 
 import type { GmTacticalCommandId } from '@/lib/interventions';
 import type {
@@ -69,6 +69,11 @@ export function GmInterventionConfirmationPanel({
   children,
 }: GmInterventionConfirmationPanelProps): React.ReactElement {
   const { commandLabel, preview } = previewState;
+  const panel = useRef<HTMLElement>(null);
+  // The dock scrolls: a panel opened below its visible part comes into view.
+  useEffect(() => {
+    panel.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [commandLabel]);
   const titleId = `gm-intervention-confirm-title-${preview.interventionId}`;
   const detailId = `gm-intervention-confirm-detail-${preview.interventionId}`;
   const publicSummary =
@@ -86,6 +91,7 @@ export function GmInterventionConfirmationPanel({
 
   return (
     <section
+      ref={panel}
       role="dialog"
       aria-modal="false"
       aria-labelledby={titleId}
