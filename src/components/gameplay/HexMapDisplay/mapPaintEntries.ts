@@ -1,3 +1,5 @@
+import type { AppIconName } from '@/components/ui/AppIcon';
+
 import {
   MAP_ARC_PAINT,
   MAP_COVER_RIM,
@@ -24,6 +26,8 @@ export interface IMapKeyEntry {
   readonly dash?: string;
   readonly keyline?: string;
   readonly pattern?: string;
+  /** The shared icon the map marks it with, instead of a shape. */
+  readonly icon?: AppIconName;
   readonly shape?: 'hex' | 'partial' | 'dot' | 'chevron' | 'bar';
   /** The movement legend already explains this one. */
   readonly inMovementLegend?: boolean;
@@ -146,7 +150,7 @@ export function mapKeyEntries(
       id: 'mines',
       label: 'Minefield',
       fill: MAP_MINE_PAINT.fill,
-      shape: 'dot',
+      icon: 'mine',
     },
     {
       id: 'pin',

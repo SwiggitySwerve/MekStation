@@ -45,6 +45,7 @@ const OPENING_SIGNS: Readonly<Record<string, ISign>> = {
 const SIGNS: Readonly<Record<string, ISign>> = {
   'Player first': { icon: 'first', className: 'text-tactical-allied' },
   'Opponent first': { icon: 'first', className: 'text-tactical-opposing' },
+  Damage: { icon: 'impact', className: 'text-red-400' },
   Miss: { icon: 'close' },
   Passed: { icon: 'check', className: 'text-tactical-success' },
   Failed: { icon: 'close', className: 'text-tactical-danger' },
