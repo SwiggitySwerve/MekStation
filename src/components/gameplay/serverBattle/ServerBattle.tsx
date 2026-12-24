@@ -16,7 +16,13 @@ import type { IGameplaySessionPort } from '@/types/gameplay/GameplaySessionPort'
 import { projectActiveUnitId } from '@/hooks/gameplay/phaseQueueProjection';
 import { BattleDraftContext } from '@/stores/useGameplayStore';
 import { deriveSupplementalDisplayData } from '@/stores/useGameplayStore.session';
-import { GamePhase, GameSide, GameStatus, UNIT_ORDERS } from '@/types/gameplay';
+import {
+  GamePhase,
+  GameSide,
+  GameStatus,
+  MOVEMENT_STATE_ORDERS,
+  UNIT_ORDERS,
+} from '@/types/gameplay';
 import { projectAdaptedUnits } from '@/utils/gameplay/adaptedUnitProjection';
 import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
 import { orderedStealthArmorOn } from '@/utils/gameplay/stealthArmorSwitch';
@@ -350,7 +356,9 @@ function ProjectedBattle({
               ? { weaponId: payload.weaponId }
               : {}),
           });
-        const order = UNIT_ORDERS.find((each) => each === payload?.order);
+        const order = [...UNIT_ORDERS, ...MOVEMENT_STATE_ORDERS].find(
+          (each) => each === payload?.order,
+        );
         if (
           id === 'choose-c3-network' &&
           typeof payload?.unitId === 'string' &&

@@ -11,6 +11,7 @@ import { VehicleLocation } from '@/types/construction/UnitLocation';
 import {
   GamePhase,
   GameSide,
+  type MovementStateOrder,
   type UnitOrder,
 } from '@/types/gameplay/GameSessionInterfaces';
 import { createCriticalHitResolvedEvent } from '@/utils/gameplay/gameEvents';
@@ -292,5 +293,57 @@ describe('ECM, shutdown and dodge orders', () => {
     await battle.untilActive('unit-guest');
     await expectRefused('ally', given('eccm'), 'unit-not-owned');
     expect(guest().pendingECMMode).toBeUndefined();
+  });
+});
+
+describe('changing mode and altitude', () => {
+  const given = (order: MovementStateOrder) =>
+    ({ kind: 'UnitOrder', unitId: 'unit-guest', order }) as const;
+  const guest = () => battle.state.units['unit-guest'];
+  const accept = async (order: MovementStateOrder) =>
+    expect(refusals(await battle.order('guest', given(order)))).toEqual([]);
+
+  it('puts a QuadVee on its tracks, for its MP, before it moves', async () => {
+    await deploy('harpagos-unknown', GamePhase.Movement);
+    await battle.untilActive('unit-guest');
+    await expectRefused('ally', given('vehicle-mode'), 'unit-not-owned');
+    await expectRefused(
+      'guest',
+      given('mek-mode'),
+      'Unit is already in Mek Mode.',
+    );
+    await accept('vehicle-mode');
+    expect(guest()).toMatchObject({
+      conversionMode: 'vehicle',
+      pendingConversionMpCost: 2,
+    });
+    expect(battle.activeUnitId).toBe('unit-guest');
+  });
+
+  it('is refused for a unit without another mode, and outside movement', async () => {
+    await deploy(ARCHER, GamePhase.Movement);
+    await battle.untilActive('unit-guest');
+    await expectRefused('guest', given('vehicle-mode'));
+    await expectRefused('guest', given('climb'));
+  });
+
+  it('lets a helicopter climb as far as its MP carry it', async () => {
+    await deploy('vehicles:warrior-attack-helicopter-h-7', GamePhase.Movement);
+    await battle.untilActive('unit-guest');
+    const altitude = () => {
+      const { combatState } = guest();
+      if (combatState?.kind !== 'vehicle') throw new Error('Not a vehicle');
+      return combatState.state.altitude ?? 0;
+    };
+    const session = Reflect.get(battle.host, 'session') as InteractiveSession;
+    const { runMP } = session.getMovementCapability('unit-guest')!;
+    const from = altitude();
+    for (let level = 1; level <= runMP; level += 1) await accept('climb');
+    expect(altitude()).toBe(from + runMP);
+    await expectRefused(
+      'guest',
+      given('climb'),
+      'No MP is left to change altitude.',
+    );
   });
 });

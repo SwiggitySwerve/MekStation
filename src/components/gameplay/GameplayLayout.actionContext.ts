@@ -10,7 +10,7 @@ import type {
 } from '@/types/gameplay';
 import type { IPhysicalAttackOption } from '@/utils/gameplay/physicalAttacks/types';
 
-import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
+import { movementStateFacts } from '@/lib/battle-session/planning/movementStateContext';
 import {
   hasWorkingMASC,
   hasWorkingSupercharger,
@@ -95,9 +95,8 @@ export function buildTacticalActionContext({
     hoveredHex: null,
     phase,
     canAct,
-    activeUnitProne: selectedUnit?.prone ?? false,
+    ...movementStateFacts(selectedUnit, selectedUnitMapHex),
     activeUnitHullDown: selectedUnit?.hullDown ?? false,
-    activeUnitLockState: selectedUnit?.lockState,
     activeUnitHeat: selectedUnit?.heat ?? 0,
     activeUnitHasPlannedMovement: hasPlannedMovement(
       plannedMovement,
@@ -108,14 +107,6 @@ export function buildTacticalActionContext({
       ? hasWorkingSupercharger(selectedUnit)
       : false,
     activeUnitVibroClawCount: getVibroClawCount(selectedUnit),
-    activeUnitConversionMode: selectedUnit?.conversionMode,
-    activeUnitVehicleMotionType: getVehicleMotionType(selectedUnit),
-    activeUnitVehicleAltitude: getVehicleAltitude(selectedUnit),
-    activeUnitProtoGlider: getProtoGliderState(selectedUnit),
-    activeUnitProtoAltitude: getProtoAltitude(selectedUnit),
-    activeUnitLamAirMekAltitude: selectedUnit?.lamAirMekAltitude,
-    activeUnitTerrain: selectedUnitMapHex?.terrain,
-    activeUnitElevation: selectedUnitMapHex?.elevation,
     ...(cannotSpot ? { activeUnitSpotRefusal: cannotSpot } : {}),
     ...(selectedUnitId &&
     cannotSpot &&
@@ -126,10 +117,6 @@ export function buildTacticalActionContext({
     activeUnitInfantryMounted: selectedUnit?.infantryMounted,
     activeUnitInfantryMountHeight: selectedUnit?.infantryMountHeight,
     activeUnitStandUpImpossibleReason: selectedStandUpImpossibleReason,
-    activeUnitComponentDamage: selectedUnit?.componentDamage,
-    activeUnitCriticalSlots: selectedUnit?.criticalSlotManifest,
-    activeUnitGyroType: selectedUnit?.gyroType,
-    activeUnitDestroyedLocations: selectedUnit?.destroyedLocations,
     optionalRules,
     movementCapability: selectedMovementCapability,
   };
@@ -173,32 +160,4 @@ function getVibroClawCount(selectedUnit: IUnitGameState | null): number {
   if (selectedUnit?.combatState?.kind !== 'squad') return 0;
   const squad = selectedUnit.combatState.state;
   return squad.hasVibroClaws ? squad.vibroClawCount : 0;
-}
-
-function getVehicleMotionType(
-  selectedUnit: IUnitGameState | null,
-): ITacticalCommandContext['activeUnitVehicleMotionType'] {
-  if (selectedUnit?.combatState?.kind !== 'vehicle') return undefined;
-  return selectedUnit.combatState.state.motionType;
-}
-
-function getVehicleAltitude(
-  selectedUnit: IUnitGameState | null,
-): number | undefined {
-  if (selectedUnit?.combatState?.kind !== 'vehicle') return undefined;
-  return selectedUnit.combatState.state.altitude ?? 0;
-}
-
-function getProtoGliderState(
-  selectedUnit: IUnitGameState | null,
-): boolean | undefined {
-  if (selectedUnit?.combatState?.kind !== 'proto') return undefined;
-  return selectedUnit.combatState.state.chassisType === ProtoChassis.GLIDER;
-}
-
-function getProtoAltitude(
-  selectedUnit: IUnitGameState | null,
-): number | undefined {
-  if (selectedUnit?.combatState?.kind !== 'proto') return undefined;
-  return selectedUnit.combatState.state.altitude ?? 0;
 }

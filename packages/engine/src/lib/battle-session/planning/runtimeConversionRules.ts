@@ -2,7 +2,6 @@ import { ActuatorType } from '@/types/construction/MechConfigurationSystem';
 import {
   type CombatLocation,
   type IComponentDamageState,
-  type ITacticalCommandContext,
   type MovementConversionMode,
   type MovementUnitHeightProfile,
 } from '@/types/gameplay';
@@ -14,6 +13,8 @@ import {
 } from '@/utils/gameplay/movement/runtimeConversionMode';
 import { parseWaterDepth } from '@/utils/gameplay/waterDepth';
 
+import type { MovementStateContext } from './movementStateContext';
+
 const ARM_LOCATIONS: readonly CombatLocation[] = ['left_arm', 'right_arm'];
 const LEG_LOCATIONS: readonly CombatLocation[] = ['left_leg', 'right_leg'];
 
@@ -23,7 +24,7 @@ export interface IRuntimeConversionCommandMetadata {
 }
 
 export function runtimeConversionActionUnavailableReason(
-  ctx: ITacticalCommandContext,
+  ctx: MovementStateContext,
   conversionMode: MovementConversionMode,
 ): string | null {
   const profile = ctx.movementCapability?.unitHeightProfile;
@@ -64,7 +65,7 @@ export function runtimeConversionActionUnavailableReason(
 }
 
 export function runtimeConversionCommandMetadata(
-  ctx: ITacticalCommandContext,
+  ctx: MovementStateContext,
   conversionMode: MovementConversionMode,
 ): IRuntimeConversionCommandMetadata {
   const profile = ctx.movementCapability?.unitHeightProfile;
@@ -88,7 +89,7 @@ export function runtimeConversionCommandMetadata(
 }
 
 export function runtimeLamAirMekAutomaticLandingPatch(
-  ctx: ITacticalCommandContext,
+  ctx: MovementStateContext,
   conversionMode: MovementConversionMode,
 ): { readonly lamAirMekAltitude: number } | Record<string, never> {
   const profile = ctx.movementCapability?.unitHeightProfile;
@@ -128,7 +129,7 @@ function normalizeNonNegativeInteger(value: number | undefined): number {
 }
 
 function lamConversionUnavailableReason(
-  ctx: ITacticalCommandContext,
+  ctx: MovementStateContext,
   currentMode: ReturnType<typeof normalizedCommandConversionMode>,
   targetMode: ReturnType<typeof normalizedCommandConversionMode>,
 ): string | null {
@@ -165,7 +166,7 @@ function lamConversionUnavailableReason(
   return null;
 }
 
-function isUnderwaterConversionContext(ctx: ITacticalCommandContext): boolean {
+function isUnderwaterConversionContext(ctx: MovementStateContext): boolean {
   return (
     parseWaterDepth(ctx.activeUnitTerrain ?? '') > 0 &&
     (ctx.activeUnitElevation ?? 0) < 0

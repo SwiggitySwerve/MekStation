@@ -264,6 +264,8 @@ export interface ITacticalCommandContext {
   readonly activeUnitProtoAltitude?: number;
   /** Represented LAM AirMek WiGE elevation selected through altitude controls. */
   readonly activeUnitLamAirMekAltitude?: number;
+  /** MP already spent this turn on changing mode or altitude. */
+  readonly activeUnitPendingMpCost?: number;
   /** Active unit terrain tag at its current hex, used by source-backed action gates. */
   readonly activeUnitTerrain?: string;
   /** Active unit elevation at its current hex, when represented by the map. */

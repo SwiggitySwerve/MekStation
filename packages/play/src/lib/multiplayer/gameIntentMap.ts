@@ -27,6 +27,7 @@ import {
   type GameIntentType,
   type IGameIntent,
   type MovementEnhancementActivationKind,
+  type MovementStateOrder,
   type UnitOrder,
 } from '@/types/gameplay/GameSessionInterfaces';
 import {
@@ -105,7 +106,7 @@ export interface ISwitchEquipmentPayload {
 
 export interface IUnitOrderPayload {
   readonly unitId: string;
-  readonly order: UnitOrder;
+  readonly order: UnitOrder | MovementStateOrder;
 }
 
 export interface IChooseC3NetworkPayload {

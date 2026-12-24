@@ -1,10 +1,9 @@
-import type {
-  ITacticalCommandContext,
-  IRuntimeMovementStateChangedPayload,
-} from '@/types/gameplay';
+import type { IRuntimeMovementStateChangedPayload } from '@/types/gameplay';
 
 import { ActuatorType } from '@/types/construction/MechConfigurationSystem';
 import { isHeavyDutyGyro } from '@/utils/gameplay/gyroRules';
+
+import type { MovementStateContext } from './movementStateContext';
 
 import { normalizedCommandConversionMode } from './runtimeConversionRules';
 
@@ -44,7 +43,7 @@ const LEG_ACTUATOR_LABELS: Partial<Record<ActuatorType, string>> = {
 };
 
 export function lamAirMekLandingControlPatch(
-  ctx: ITacticalCommandContext,
+  ctx: MovementStateContext,
   currentAltitude: number,
   nextAltitude: number,
 ): Partial<LamAirMekLandingControlPatch> {
@@ -84,7 +83,7 @@ export function lamAirMekLandingControlPatch(
   };
 }
 
-function isLamAirMekWigeAltitudeControl(ctx: ITacticalCommandContext): boolean {
+function isLamAirMekWigeAltitudeControl(ctx: MovementStateContext): boolean {
   const profile = ctx.movementCapability?.unitHeightProfile;
   return (
     profile?.kind === 'lam' &&
@@ -94,7 +93,7 @@ function isLamAirMekWigeAltitudeControl(ctx: ITacticalCommandContext): boolean {
   );
 }
 
-function lamAirMekLandingLegDamage(ctx: ITacticalCommandContext): {
+function lamAirMekLandingLegDamage(ctx: MovementStateContext): {
   readonly required: boolean;
   readonly modifier: number;
   readonly details: readonly string[];
@@ -172,7 +171,7 @@ function globalLandingActuatorDetail(
 }
 
 function isDestroyedLandingLeg(
-  ctx: ITacticalCommandContext,
+  ctx: MovementStateContext,
   location: LegLocation,
 ): boolean {
   const destroyedLocations = ctx.activeUnitDestroyedLocations ?? [];

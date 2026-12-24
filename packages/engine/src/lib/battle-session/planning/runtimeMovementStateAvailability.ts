@@ -1,9 +1,9 @@
-import type { ITacticalCommandContext } from '@/types/gameplay';
-
 import { movementDeclarationLockInvalidState } from '@/utils/gameplay/movement';
 
+import type { MovementStateContext } from './movementStateContext';
+
 export function runtimeStateUnavailableReason(
-  ctx: ITacticalCommandContext,
+  ctx: MovementStateContext,
 ): string | null {
   if (!ctx.activeUnitId) return 'No unit is active.';
   if (!ctx.canAct) return 'Not your turn.';

@@ -33,12 +33,19 @@ import type {
 } from '@/utils/gameplay/physicalAttacks';
 import type { VehicleTurret } from '@/utils/gameplay/vehicleTurretLifecycle';
 
+import { movementStateFacts } from '@/lib/battle-session/planning/movementStateContext';
+import {
+  movementStateChange,
+  movementStateRefusal,
+} from '@/lib/battle-session/planning/movementStateOrders';
 import { BotPlayer } from '@/simulation/ai/BotPlayer';
 import { SeededD6Roller, SeededRandom } from '@/simulation/core';
 import {
   GameEventType,
+  GamePhase,
   GameSide,
   GameStatus,
+  isMovementStateOrder,
   type IGameSession,
   type IGameConfig,
   type IGameCreatedPayload,
@@ -46,6 +53,7 @@ import {
   type IGameEvent,
   type IGameState,
   type MovementEnhancementActivationKind,
+  type MovementStateOrder,
   type StandUpMode,
   type UnitOrder,
 } from '@/types/gameplay/GameSessionInterfaces';
@@ -64,10 +72,12 @@ import {
 } from '@/utils/gameplay/gameSession';
 import {
   assertActiveUnit,
+  GameplayActionRefused,
   getActivePhaseUnitId,
 } from '@/utils/gameplay/gameSessionActivation';
 import { passPhaseActivation } from '@/utils/gameplay/gameSessionCore';
 import { getGmCorrectionRefusal } from '@/utils/gameplay/gmCorrectionRules';
+import { coordToKey } from '@/utils/gameplay/hexMath';
 import { cloneRecoveredGameConfig } from '@/utils/gameplay/recoveredGameConfig';
 import { orderStealthArmor } from '@/utils/gameplay/stealthArmorSwitch';
 import { giveUnitOrder } from '@/utils/gameplay/unitOrders';
@@ -800,14 +810,40 @@ export class InteractiveSession
   };
 
   /** An ECM mode, a shutdown or startup, or a dodge (`unitOrders`). */
-  giveUnitOrder = (unitId: string, order: UnitOrder): void => {
+  giveUnitOrder = (
+    unitId: string,
+    order: UnitOrder | MovementStateOrder,
+  ): void => {
     assertActiveUnit(this.session, unitId);
     this.assertActiveForAction();
+    if (isMovementStateOrder(order)) {
+      this.changeMovementState(unitId, order);
+      return;
+    }
     this.session = giveUnitOrder(this.session, unitId, order, {
       d6Roller: this.d6Roller ?? (() => this.random.nextInt(6) + 1),
       grid: this.grid,
     });
   };
+
+  /** Another mode or altitude; throws the reason when the unit may not. */
+  private changeMovementState(unitId: string, order: MovementStateOrder): void {
+    const { units, phase } = this.session.currentState;
+    const unit = units[unitId];
+    const ctx = {
+      ...movementStateFacts(
+        unit,
+        unit && this.grid.hexes.get(coordToKey(unit.position)),
+      ),
+      activeUnitId: unitId,
+      canAct: phase === GamePhase.Movement,
+      optionalRules: this.session.config.optionalRules,
+      movementCapability: this.getMovementCapability(unitId),
+    };
+    const refusal = movementStateRefusal(ctx, order);
+    if (refusal) throw new GameplayActionRefused(refusal);
+    this.applyRuntimeMovementState(unitId, movementStateChange(ctx, order));
+  }
 
   /** Who the unit links with, before its side first moves (`c3Network/order`). */
   chooseC3Network = (unitId: string, peerId: string | null): void => {

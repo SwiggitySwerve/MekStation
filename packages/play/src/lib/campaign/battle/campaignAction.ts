@@ -5,7 +5,12 @@ import { z } from 'zod';
 
 import type { InteractiveSession } from '@/engine/InteractiveSession';
 
-import { GamePhase, GameStatus, type IGameSession } from '@/types/gameplay';
+import {
+  GamePhase,
+  GameStatus,
+  isMovementStateOrder,
+  type IGameSession,
+} from '@/types/gameplay';
 import { MovementType } from '@/types/gameplay/HexGridInterfaces';
 import {
   ActivateMovementEnhancementIntentSchema,
@@ -148,6 +153,8 @@ export function parseCampaignAction(
     throw new CampaignActionRefused('That equipment cannot be switched now');
   if (
     action.kind === 'UnitOrder' &&
+    // The session itself refuses a change of mode or altitude, with the reason.
+    !isMovementStateOrder(action.order) &&
     !mayGiveUnitOrder(session, unitId, action.order)
   )
     throw new CampaignActionRefused('That order cannot be given now');

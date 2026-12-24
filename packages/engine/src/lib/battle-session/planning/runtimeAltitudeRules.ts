@@ -1,11 +1,12 @@
 import {
   type IRuntimeMovementStateChangedPayload,
-  type ITacticalCommandContext,
   TerrainType,
 } from '@/types/gameplay';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { terrainFeaturesFromString } from '@/utils/gameplay/terrainEncoding';
 import { lowestAltitude } from '@/utils/gameplay/vehicleAltitude';
+
+import type { MovementStateContext } from './movementStateContext';
 
 import { lamAirMekLandingControlPatch } from './runtimeAirMekLandingControl';
 import { normalizedCommandConversionMode } from './runtimeConversionRules';
@@ -13,7 +14,7 @@ import { runtimeStateUnavailableReason } from './runtimeMovementStateAvailabilit
 
 /** A VTOL, a WiGE, an AirMek or a glider ProtoMech climbs and descends. */
 export function hasVehicleAltitudeControl(
-  ctx: ITacticalCommandContext | undefined,
+  ctx: MovementStateContext | undefined,
 ): boolean {
   return (
     ctx?.activeUnitVehicleMotionType === GroundMotionType.VTOL ||
@@ -24,7 +25,7 @@ export function hasVehicleAltitudeControl(
 }
 
 function isLamAirMekWigeAltitudeControl(
-  ctx: ITacticalCommandContext | undefined,
+  ctx: MovementStateContext | undefined,
 ): boolean {
   const profile = ctx?.movementCapability?.unitHeightProfile;
   return (
@@ -36,7 +37,7 @@ function isLamAirMekWigeAltitudeControl(
 }
 
 function isProtoGliderWigeAltitudeControl(
-  ctx: ITacticalCommandContext | undefined,
+  ctx: MovementStateContext | undefined,
 ): boolean {
   return (
     ctx?.activeUnitProtoGlider === true &&
@@ -44,7 +45,7 @@ function isProtoGliderWigeAltitudeControl(
   );
 }
 
-function currentVehicleAltitude(ctx: ITacticalCommandContext): number {
+function currentVehicleAltitude(ctx: MovementStateContext): number {
   const altitude = isLamAirMekWigeAltitudeControl(ctx)
     ? ctx.activeUnitLamAirMekAltitude
     : isProtoGliderWigeAltitudeControl(ctx)
@@ -55,14 +56,14 @@ function currentVehicleAltitude(ctx: ITacticalCommandContext): number {
     : Math.max(0, Math.floor(altitude));
 }
 
-function activeUnitBaseElevation(ctx: ITacticalCommandContext): number {
+function activeUnitBaseElevation(ctx: MovementStateContext): number {
   const elevation = ctx.activeUnitElevation;
   return elevation === undefined || !Number.isFinite(elevation)
     ? 0
     : Math.floor(elevation);
 }
 
-function activeUnitHeight(ctx: ITacticalCommandContext): number {
+function activeUnitHeight(ctx: MovementStateContext): number {
   const height = ctx.movementCapability?.unitHeight;
   return height === undefined || !Number.isFinite(height)
     ? 0
@@ -70,7 +71,7 @@ function activeUnitHeight(ctx: ITacticalCommandContext): number {
 }
 
 function maxFeatureLevel(
-  ctx: ITacticalCommandContext,
+  ctx: MovementStateContext,
   terrainType: TerrainType,
 ): number {
   return Math.max(
@@ -81,7 +82,7 @@ function maxFeatureLevel(
   );
 }
 
-function maxVehicleAltitude(ctx: ITacticalCommandContext): number {
+function maxVehicleAltitude(ctx: MovementStateContext): number {
   const baseElevation = activeUnitBaseElevation(ctx);
   const bridgeLevel = maxFeatureLevel(ctx, TerrainType.Bridge);
   const altitude = currentVehicleAltitude(ctx);
@@ -115,9 +116,7 @@ function maxVehicleAltitude(ctx: ITacticalCommandContext): number {
   return 0;
 }
 
-function climbClearanceBlockedReason(
-  ctx: ITacticalCommandContext,
-): string | null {
+function climbClearanceBlockedReason(ctx: MovementStateContext): string | null {
   const altitude = currentVehicleAltitude(ctx);
   if (
     ctx.activeUnitVehicleMotionType !== GroundMotionType.VTOL ||
@@ -134,7 +133,7 @@ function climbClearanceBlockedReason(
   return null;
 }
 
-function minVehicleAltitude(ctx: ITacticalCommandContext): number {
+function minVehicleAltitude(ctx: MovementStateContext): number {
   return lowestAltitude(
     terrainFeaturesFromString(ctx.activeUnitTerrain ?? ''),
     currentVehicleAltitude(ctx),
@@ -143,7 +142,7 @@ function minVehicleAltitude(ctx: ITacticalCommandContext): number {
 }
 
 function altitudeControlUnavailableReason(
-  ctx: ITacticalCommandContext,
+  ctx: MovementStateContext,
 ): string | null {
   const unavailable = runtimeStateUnavailableReason(ctx);
   if (unavailable) return unavailable;
@@ -153,11 +152,16 @@ function altitudeControlUnavailableReason(
   if (ctx.activeUnitHasPlannedMovement) {
     return 'Clear the current movement preview before changing altitude.';
   }
+  // Each level is a step of the move and costs 1 MP of it (MegaMek 48fcb2f64
+  // MoveStep.java, UP and DOWN).
+  const runMP = ctx.movementCapability?.runMP;
+  if (runMP !== undefined && (ctx.activeUnitPendingMpCost ?? 0) >= runMP)
+    return 'No MP is left to change altitude.';
   return null;
 }
 
 function altitudeControlAltitudePatch(
-  ctx: ITacticalCommandContext,
+  ctx: MovementStateContext,
   altitude: number,
 ):
   | { readonly lamAirMekAltitude: number }
@@ -174,7 +178,7 @@ function altitudeControlAltitudePatch(
 
 /** Why the unit may not climb one level now, or null. */
 export function climbUnavailableReason(
-  ctx: ITacticalCommandContext,
+  ctx: MovementStateContext,
 ): string | null {
   const unavailable = altitudeControlUnavailableReason(ctx);
   if (unavailable) return unavailable;
@@ -188,7 +192,7 @@ export function climbUnavailableReason(
 
 /** Why the unit may not descend one level now, or null. */
 export function descendUnavailableReason(
-  ctx: ITacticalCommandContext,
+  ctx: MovementStateContext,
 ): string | null {
   const unavailable = altitudeControlUnavailableReason(ctx);
   if (unavailable) return unavailable;
@@ -203,7 +207,7 @@ export function descendUnavailableReason(
 
 /** What climbing or descending one level records; each costs 1 MP. */
 export function altitudeChange(
-  ctx: ITacticalCommandContext,
+  ctx: MovementStateContext,
   step: 1 | -1,
 ): Omit<IRuntimeMovementStateChangedPayload, 'unitId'> {
   const current = currentVehicleAltitude(ctx);
