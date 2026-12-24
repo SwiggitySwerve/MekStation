@@ -123,14 +123,6 @@ jest.mock('@/components/customizer/tabs', () => ({
   ),
 }));
 
-jest.mock('react-dnd', () => ({
-  DndProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-}));
-
-jest.mock('react-dnd-html5-backend', () => ({
-  HTML5Backend: {},
-}));
-
 jest.mock('@/hooks/useAutoSaveIndicator', () => ({
   useAutoSaveIndicator: jest.fn(),
 }));

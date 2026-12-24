@@ -46,17 +46,15 @@ TypeScript Types → Services → Components
 
 ### Tech Stack
 
-| Layer       | Technology                   |
-| ----------- | ---------------------------- |
-| Framework   | Next.js 16                   |
-| UI          | React 19 + Tailwind CSS 4    |
-| State       | Zustand 5                    |
-| Drag & Drop | react-dnd                    |
-| Search      | MiniSearch                   |
-| Database    | SQLite (better-sqlite3)      |
-| PDF         | jsPDF                        |
-| Testing     | Jest + React Testing Library |
-| Language    | TypeScript 7                 |
+| Layer     | Technology                   |
+| --------- | ---------------------------- |
+| Framework | Next.js 16                   |
+| UI        | React 19 + Tailwind CSS 4    |
+| State     | Zustand 5                    |
+| Database  | SQLite (better-sqlite3)      |
+| PDF       | jsPDF                        |
+| Testing   | Jest + React Testing Library |
+| Language  | TypeScript 7                 |
 
 ### Project Structure (summary)
 
