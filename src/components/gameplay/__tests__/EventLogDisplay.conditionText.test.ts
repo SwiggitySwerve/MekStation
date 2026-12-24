@@ -52,6 +52,26 @@ it.each<[GameEventType, Record<string, unknown>, string]>([
   ],
   [
     GameEventType.GmCorrectionApplied,
+    {
+      family: 'ammo',
+      unitId: 'a',
+      binId: 'left_torso-0-ac-20-ammo',
+      remainingRounds: 3,
+    },
+    'AC/20 Ammo, Left Torso: 3 rounds (GM)',
+  ],
+  [
+    GameEventType.GmCorrectionApplied,
+    {
+      family: 'ammo',
+      unitId: 'a',
+      binId: 'one-shot-srm-4-1',
+      remainingRounds: 1,
+    },
+    'Ammunition: 1 round (GM)',
+  ],
+  [
+    GameEventType.GmCorrectionApplied,
     { family: 'initiative', winner: 'player', firstMover: 'opponent' },
     'Initiative: Player won, Opponent moves first (GM)',
   ],

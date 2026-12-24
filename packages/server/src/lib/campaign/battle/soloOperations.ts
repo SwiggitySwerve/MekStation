@@ -28,6 +28,7 @@ import { GameStatus } from '@/types/gameplay';
 
 import { soloDatabase } from '../authority/soloAuthority';
 import { soloCrewRoster, soloCrewTrade } from '../authority/soloCrewTrade';
+import { soloOptionsOf } from '../authority/soloOptions';
 import { soloRecoveryQuotes } from '../authority/soloRecovery';
 import { assertSoloWorkspace } from '../authority/soloWorkspace';
 import { readSoloEncounterSnapshot } from './soloEncounter';
@@ -154,8 +155,10 @@ export function soloOperationDesk(
         })),
         repairs: body.repairQueue?.filter(isActiveRepairTicket) ?? [],
         ...(rules &&
-          betweenSoloMissions(body, !!stage) &&
-          soloRecoveryQuotes(source)),
+          betweenSoloMissions(body, !!stage) && {
+            options: soloOptionsOf(body.options),
+            ...soloRecoveryQuotes(source),
+          }),
         ...(betweenSoloMissions(body, !!stage) && {
           hiring: soloPersonnelMarket(deserializeCampaignBody(body)),
         }),

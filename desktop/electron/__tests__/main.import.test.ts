@@ -26,6 +26,9 @@ describe('desktop data import', () => {
   const restart = jest.fn();
   const applySettings = jest.fn(async () => undefined);
   const setCookies = jest.fn(async (_: unknown) => undefined);
+  const asking = {} as never;
+  const release = jest.fn();
+  const holdOtherWindows = jest.fn(() => release);
 
   const databasesOf = (userData: string) => ({
     main: path.join(userData, 'data', 'mekstation.db'),
@@ -81,7 +84,7 @@ describe('desktop data import', () => {
         appVersion: '1.0.0',
         applySettings,
         databases: async () => databasesOf(mine),
-        getMainWindow: () => ({}) as never,
+        holdOtherWindows,
         getSettings: () => DEFAULT_DESKTOP_SETTINGS,
         setCookies,
         userDataPath: mine,
@@ -93,12 +96,12 @@ describe('desktop data import', () => {
   /** Confirms the picked export and runs what the next start runs. */
   async function confirmAndRestart(): Promise<DataImport> {
     const first = importer();
-    await expect(first.inspect()).resolves.toMatchObject({
+    await expect(first.inspect(asking)).resolves.toMatchObject({
       status: 'ready',
       incoming: { customUnits: 1 },
       current: { customUnits: 1 },
     });
-    await expect(first.apply('{"old":true}')).resolves.toEqual({
+    await expect(first.apply('{"old":true}', asking)).resolves.toEqual({
       status: 'restarting',
     });
     await resumeImport(mine);
@@ -129,14 +132,42 @@ describe('desktop data import', () => {
 
   it('changes nothing until confirmed, and nothing after a cancel', async () => {
     const asked = importer();
-    await asked.inspect();
+    await asked.inspect(asking);
     expect(units(mine)).toEqual([{ id: 'locust' }]);
     await asked.cancel();
     expect(await fs.readdir(mine)).toEqual(['data']);
-    await expect(asked.apply('{}')).resolves.toMatchObject({
+    await expect(asked.apply('{}', asking)).resolves.toMatchObject({
       status: 'failed',
     });
     expect(restart).not.toHaveBeenCalled();
+  });
+
+  it('holds the other windows before anything is written, and lets them go when it fails', async () => {
+    const asked = importer();
+    await expect(asked.apply('{}', asking)).resolves.toMatchObject({
+      status: 'failed',
+    });
+    expect(holdOtherWindows).not.toHaveBeenCalled();
+
+    await asked.inspect(asking);
+    // Another window never saw this file, so it cannot confirm it.
+    await expect(asked.apply('{}', {} as never)).resolves.toMatchObject({
+      status: 'failed',
+    });
+    expect(holdOtherWindows).not.toHaveBeenCalled();
+    // A file where the backup folder goes makes the first write fail.
+    await fs.writeFile(path.join(mine, 'import-backups'), 'in the way');
+    await expect(asked.apply('{}', asking)).resolves.toMatchObject({
+      status: 'failed',
+    });
+    expect(holdOtherWindows).toHaveBeenCalledWith(asking);
+    expect(release).toHaveBeenCalledTimes(1);
+
+    await fs.rm(path.join(mine, 'import-backups'));
+    await expect(asked.apply('{}', asking)).resolves.toEqual({
+      status: 'restarting',
+    });
+    expect(release).toHaveBeenCalledTimes(1);
   });
 
   it('keeps a backup, replaces the files and hands the page its data', async () => {
@@ -182,7 +213,9 @@ describe('desktop data import', () => {
     );
     mockShowOpenDialog.mockResolvedValue({ canceled: false, filePaths: [zip] });
     const asked = importer();
-    await expect(asked.inspect()).resolves.toMatchObject({ soloCampaigns: 1 });
+    await expect(asked.inspect(asking)).resolves.toMatchObject({
+      soloCampaigns: 1,
+    });
     await asked.cancel();
     expect(setCookies).not.toHaveBeenCalled();
 
