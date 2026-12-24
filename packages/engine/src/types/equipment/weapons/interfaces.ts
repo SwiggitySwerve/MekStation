@@ -44,6 +44,8 @@ export interface IWeapon extends Pick<
   readonly category: WeaponCategory;
   readonly subType: string;
   readonly techBase: TechBase;
+  /** Present when the other technology may use the item too. */
+  readonly sharedTechBase?: true;
   readonly rulesLevel: RulesLevel;
   readonly damage: number | string;
   readonly heat: number;

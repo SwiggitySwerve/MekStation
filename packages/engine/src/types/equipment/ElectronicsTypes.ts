@@ -36,6 +36,8 @@ export interface IElectronics extends Pick<
   readonly name: string;
   readonly category: ElectronicsCategory;
   readonly techBase: TechBase;
+  /** Present when the other technology may use the item too. */
+  readonly sharedTechBase?: true;
   readonly rulesLevel: RulesLevel;
   readonly weight: number;
   readonly criticalSlots: number;

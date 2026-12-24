@@ -7,6 +7,7 @@ import {
   WeaponCategory,
   type IWeapon,
 } from '@/types/equipment/weapons/interfaces';
+import { sharedTechFlag } from '@/utils/equipment/equipmentTechSide';
 
 import {
   parseAllowedUnitTypes,
@@ -147,6 +148,7 @@ export function convertWeapon(raw: IRawWeaponData): IWeapon {
     category: parseWeaponCategory(raw.category),
     subType: raw.subType,
     techBase: parseTechBase(raw.techBase),
+    ...sharedTechFlag(raw.techBase),
     rulesLevel: parseRulesLevel(raw.rulesLevel),
     damage: raw.damage,
     heat: raw.heat,
@@ -184,6 +186,7 @@ export function convertPhysicalWeapon(raw: IRawPhysicalWeaponData): IWeapon {
     category: WeaponCategory.PHYSICAL,
     subType: raw.type,
     techBase: parseTechBase(raw.techBase),
+    ...sharedTechFlag(raw.techBase),
     rulesLevel: parseRulesLevel(raw.rulesLevel),
     damage: 'Variable',
     heat: 0,
@@ -209,6 +212,7 @@ export function convertAmmunition(raw: IRawAmmunitionData): IAmmunition {
     category: parseAmmoCategory(raw.category),
     variant: parseAmmoVariant(raw.variant),
     techBase: parseTechBase(raw.techBase),
+    ...sharedTechFlag(raw.techBase),
     rulesLevel: parseRulesLevel(raw.rulesLevel),
     compatibleWeaponIds: raw.compatibleWeaponIds,
     shotsPerTon: raw.shotsPerTon,
@@ -241,6 +245,7 @@ export function convertElectronics(raw: IRawElectronicsData): IElectronics {
     name: raw.name,
     category: parseElectronicsCategory(raw.category),
     techBase: parseTechBase(raw.techBase),
+    ...sharedTechFlag(raw.techBase),
     rulesLevel: parseRulesLevel(raw.rulesLevel),
     weight: raw.weight,
     criticalSlots: raw.criticalSlots,
@@ -270,6 +275,7 @@ export function convertMiscEquipment(
     name: raw.name,
     category: parseMiscEquipmentCategory(raw.category),
     techBase: parseTechBase(raw.techBase),
+    ...sharedTechFlag(raw.techBase),
     rulesLevel: parseRulesLevel(raw.rulesLevel),
     weight: raw.weight,
     criticalSlots: raw.criticalSlots,

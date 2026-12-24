@@ -39,6 +39,8 @@ export interface IEquipmentItem extends Pick<
   readonly allowedUnitTypes?: readonly string[];
   readonly special?: readonly string[];
   readonly techBase: TechBase;
+  /** Present when the other technology may use the item too. */
+  readonly sharedTechBase?: true;
   readonly rulesLevel: RulesLevel;
   readonly weight: number;
   /** Raw construction heat, before BV-specific modifiers; absent when unknown. */

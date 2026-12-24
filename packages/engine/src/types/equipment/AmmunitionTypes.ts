@@ -64,6 +64,8 @@ export interface IAmmunition extends Pick<
   readonly category: AmmoCategory;
   readonly variant: AmmoVariant;
   readonly techBase: TechBase;
+  /** Present when the other technology may use the item too. */
+  readonly sharedTechBase?: true;
   readonly rulesLevel: RulesLevel;
   readonly compatibleWeaponIds: readonly string[];
   readonly shotsPerTon: number;
