@@ -1,6 +1,7 @@
 /** Published ProtoMechs move, shoot, lose what a hit takes, and die. */
 import {
   GameEventType,
+  GamePhase,
   GameSide,
   GameStatus,
   MovementType,
@@ -138,6 +139,26 @@ it('leg criticals slow it, and without legs it neither walks nor jumps', () => {
   expect(targetMoves(battle)).toEqual([0, 0, 0]);
   expect(unit(battle, 'target').prone).toBe(false);
   expect(torsoTwistRange(unit(battle, 'target'))).toBe(0);
+});
+
+it('without legs it may still turn one hexside, and no more', () => {
+  const battle = catalogBattle(ATLAS, 3, MINOTAUR);
+  shoot(battle, 'ac-20', [1, 4]);
+  const { session } = battle;
+  const { position, facing } = unit(battle, 'target');
+  const turnBy = (hexsides: number) => {
+    while (session.getSession().currentState.phase !== GamePhase.Movement)
+      session.advancePhase();
+    session.applyMovement(
+      'target',
+      position,
+      (facing + hexsides) % 6,
+      MovementType.Walk,
+    );
+    return unit(battle, 'target').facing;
+  };
+  expect(turnBy(2)).toBe(facing);
+  expect(turnBy(1)).toBe((facing + 1) % 6);
 });
 
 it('a torso critical slows its jump and can take a weapon with it', () => {

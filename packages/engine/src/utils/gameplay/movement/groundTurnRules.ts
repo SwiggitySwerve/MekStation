@@ -1,5 +1,7 @@
 import type { IMovementCapability, IUnitGameState } from '@/types/gameplay';
 
+import { ProtoLocation } from '@/types/unit/ProtoMechInterfaces';
+
 import { isLegLocation } from '../hitLocation';
 
 /**
@@ -17,6 +19,11 @@ export interface IGroundTurnRules {
    * consecutive turns (MegaMek `TurnStep.java:90-96`).
    */
   readonly onlyFirstOfConsecutiveTurnsCosts: boolean;
+  /**
+   * A ProtoMech without legs has no MP, yet may turn one hexside as its whole
+   * move (MegaMek `MoveStep.java:2288-2296`).
+   */
+  readonly firstTurnIsFree?: boolean;
 }
 
 /**
@@ -58,6 +65,7 @@ export function groundTurnOptionsKey(options?: IGroundTurnOptions): string {
     options?.turnRules?.turnsAreFree === true ? '1' : '0',
     options?.turnRules?.onlyFirstOfConsecutiveTurnsCosts === true ? '1' : '0',
     options?.startsAfterStanding === true ? '1' : '0',
+    options?.turnRules?.firstTurnIsFree === true ? '1' : '0',
   ].join(':');
 }
 
@@ -82,5 +90,9 @@ export function groundTurnRulesForUnit(
     turnsAreFree: capability?.turnsAreFree === true,
     onlyFirstOfConsecutiveTurnsCosts:
       unit.isTripod === true && !unit.destroyedLocations.some(isLegLocation),
+    // Only a ProtoMech has its legs in one location.
+    ...(unit.destroyedLocations.includes(ProtoLocation.LEGS) && {
+      firstTurnIsFree: true,
+    }),
   };
 }
