@@ -268,7 +268,7 @@ describe('ReplayLibraryPage', () => {
       screen.queryByTestId('replay-row-enc-plain'),
     ).not.toBeInTheDocument();
     expect(screen.getByTestId('replay-row-enc-campaign')).toHaveTextContent(
-      'campaign',
+      'Campaign',
     );
 
     // Watching still reads the encounter partition, where the file is.
@@ -332,6 +332,27 @@ describe('ReplayLibraryPage', () => {
     ).toBeTruthy();
   });
 
+  it('names a battle, dates it in words and shows no id, newest first', async () => {
+    const id = '7c9e6679-7425-40de-944b-e07fc1f90ae7';
+    const entries = [
+      makeQuickEntry({ id, winner: GameSide.Opponent, bvTotal: 3200 }),
+      makeEncounterEntry({ id: 'enc-later' }),
+    ];
+    setupFetchMock({ entries, total: entries.length });
+
+    await renderLibrary();
+
+    const rows = screen.getAllByRole('listitem');
+    expect(rows.map((row) => row.querySelector('h2')?.textContent)).toEqual([
+      'Defense of New Avalon',
+      'Quick Game',
+    ]);
+    expect(rows[1]).toHaveTextContent(/Defeat/);
+    expect(rows[1]).toHaveTextContent(/May 7, 2026/);
+    expect(rows[1]).toHaveTextContent('5 turns · BV 3,200');
+    expect(rows[1]).not.toHaveTextContent(id);
+  });
+
   it('source filter restricts the visible rows', async () => {
     const entries = [
       makeSwarmEntry({ id: 'sim-1' }),
@@ -379,7 +400,7 @@ describe('ReplayLibraryPage', () => {
       expect(screen.getByTestId('replay-library-empty')).toBeInTheDocument();
     });
     expect(screen.getByTestId('replay-library-empty')).toHaveTextContent(
-      'No replays yet',
+      'No Replays Yet',
     );
   });
 
@@ -525,7 +546,7 @@ describe('ReplayLibraryPage', () => {
 
     const row = screen.getByTestId('replay-row-enc-session-7');
     expect(row).toHaveTextContent('Defense of New Avalon');
-    expect(row).toHaveTextContent('duel');
+    expect(row).toHaveTextContent('Duel');
     expect(row).toHaveTextContent('Lance Alpha (4500 BV, 4 units)');
     expect(row).toHaveTextContent('Generated OpFor (~3000 BV)');
 
@@ -533,11 +554,11 @@ describe('ReplayLibraryPage', () => {
     expect(
       row.querySelector('[data-testid="replay-meta-encounter"]'),
     ).toBeTruthy();
-    expect(screen.getByTestId('replay-encounter-name')).toHaveTextContent(
+    expect(screen.getByTestId('replay-title')).toHaveTextContent(
       'Defense of New Avalon',
     );
     expect(screen.getByTestId('replay-template-type')).toHaveTextContent(
-      'duel',
+      'Duel',
     );
     expect(screen.getByTestId('replay-player-force-summary')).toHaveTextContent(
       'Lance Alpha (4500 BV, 4 units)',

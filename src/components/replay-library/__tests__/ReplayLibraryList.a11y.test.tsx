@@ -24,10 +24,12 @@ it.each([null, 0, 1197])(
       opponentSummary: 'Opponent',
     };
     const { container } = render(
-      <ReplayRow entry={entry} onWatch={() => undefined} />,
+      <ul>
+        <ReplayRow entry={entry} onWatch={() => undefined} />
+      </ul>,
     );
     expect(screen.getByTestId('replay-bv-total')).toHaveTextContent(
-      bvTotal === null ? 'not recorded' : String(bvTotal),
+      bvTotal?.toLocaleString('en-US') ?? 'not recorded',
     );
     expect((await axe(container)).violations).toEqual([]);
   },
