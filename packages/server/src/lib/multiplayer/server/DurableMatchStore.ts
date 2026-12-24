@@ -61,7 +61,10 @@ import type {
 } from '@/lib/multiplayer/server/matchJournalAuthority';
 import type {
   IMatchRecordState,
+  IMatchRecordStretch,
+  MatchRecordCatchUp,
   MatchRecordCheck,
+  MatchRecordCopy,
 } from '@/lib/multiplayer/server/matchRecordTypes';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
@@ -141,6 +144,7 @@ import {
   MatchRecordBook,
   migrateMatchRecords,
 } from './DurableMatchStore.record';
+import { MatchRecordExchange } from './DurableMatchStore.recordExchange';
 import {
   COMBAT_OUTCOME_COLUMNS,
   EVENTS_SUPERSEDED_TABLE,
@@ -656,6 +660,7 @@ export class DurableMatchStore
 
   private readonly db: Database.Database;
   private readonly record: MatchRecordBook;
+  private readonly exchange: MatchRecordExchange;
 
   /**
    * Open (and migrate) the SQLite-backed match store. The constructor
@@ -689,6 +694,7 @@ export class DurableMatchStore
     migrateMatchStoreSupersession(this.db);
     migrateMatchRecords(this.db, ['mp_match_events', EVENTS_SUPERSEDED_TABLE]);
     this.record = new MatchRecordBook(this.db);
+    this.exchange = new MatchRecordExchange(this.db, this.record);
     // Capability tables are not in this.db — see durableCapabilityPorts.
     bindDurableCapabilityPorts(this, options);
   }
@@ -1610,23 +1616,29 @@ export class DurableMatchStore
         }
         throw e;
       }
-      // Keep `updatedAt` fresh both on the row column and inside the
-      // serialized meta blob so a later `getMatchMeta` agrees with the
-      // column-level filter used by recovery.
-      const nextMeta: IMatchMeta = {
-        ...(JSON.parse(match.meta_json) as IMatchMeta),
-        updatedAt: new Date().toISOString(),
-      };
-      this.db
-        .prepare(
-          `UPDATE mp_matches SET updated_at = ?, meta_json = ?
-           WHERE match_id = ?`,
-        )
-        .run(nextMeta.updatedAt, JSON.stringify(nextMeta), mId);
+      this.touchMatch(mId, match.meta_json);
       this.record.seal(mId);
     });
     tx(matchId, event);
   };
+
+  /**
+   * Keeps `updatedAt` fresh both on the row column and inside the
+   * serialized meta blob, so a later `getMatchMeta` agrees with the
+   * column-level filter used by recovery.
+   */
+  private touchMatch(matchId: string, metaJson: string): void {
+    const nextMeta: IMatchMeta = {
+      ...(JSON.parse(metaJson) as IMatchMeta),
+      updatedAt: new Date().toISOString(),
+    };
+    this.db
+      .prepare(
+        `UPDATE mp_matches SET updated_at = ?, meta_json = ?
+           WHERE match_id = ?`,
+      )
+      .run(nextMeta.updatedAt, JSON.stringify(nextMeta), matchId);
+  }
 
   /**
    * See `IPublicationOutboxStore.listPendingPublications`. An unknown
@@ -1770,6 +1782,29 @@ export class DurableMatchStore
 
   checkMatchRecord = (matchId: string): MatchRecordCheck =>
     this.record.check(matchId);
+
+  /** This device's record from entry `from` on, for another device. */
+  copyMatchRecord = (matchId: string, from = 0): MatchRecordCopy =>
+    this.exchange.copy(matchId, from);
+
+  /**
+   * Catches up from another device's entries, all or none of them. Only for a
+   * match no host here is running.
+   */
+  receiveMatchRecord = (
+    matchId: string,
+    stretch: IMatchRecordStretch,
+  ): MatchRecordCatchUp =>
+    // Immediate: nobody else may add an entry between the check and the write.
+    this.db
+      .transaction(() => {
+        const result = this.exchange.receive(matchId, stretch);
+        const match = this.getMatchRow(matchId);
+        if (match && result.kind === 'accepted' && result.added > 0)
+          this.touchMatch(matchId, match.meta_json);
+        return result;
+      })
+      .immediate();
 
   readMatchRecordState = (matchId: string): IMatchRecordState | null =>
     this.record.lastState(matchId);
