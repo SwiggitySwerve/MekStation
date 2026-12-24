@@ -59,9 +59,9 @@ function statusBadgeProps(status: 'success' | 'failed' | 'unchanged'): {
   variant: 'emerald' | 'red' | 'slate';
   label: string;
 } {
-  if (status === 'success') return { variant: 'emerald', label: 'COMPLETED' };
-  if (status === 'failed') return { variant: 'red', label: 'FAILED' };
-  return { variant: 'slate', label: 'IN PROGRESS' };
+  if (status === 'success') return { variant: 'emerald', label: 'Completed' };
+  if (status === 'failed') return { variant: 'red', label: 'Failed' };
+  return { variant: 'slate', label: 'In Progress' };
 }
 
 function formatPaymentDelta(delta: number): string {
@@ -95,7 +95,7 @@ export function ContractPanel({
               className="text-text-theme-primary font-medium"
               data-testid="contract-name"
             >
-              {contractName ?? outcome.contractId}
+              {contractName ?? 'Unnamed Contract'}
             </span>
           </div>
           {employerName ? (
@@ -117,7 +117,7 @@ export function ContractPanel({
           </div>
           {paymentDelta !== null && paymentDelta !== 0 ? (
             <div className="flex items-center justify-between">
-              <span className="text-text-theme-secondary">Payment delta</span>
+              <span className="text-text-theme-secondary">Payment Change</span>
               <span
                 className={
                   paymentDelta >= 0 ? 'text-emerald-400' : 'text-red-400'

@@ -2,7 +2,7 @@
  * PostBattleHeader
  *
  * Top-of-page header for the post-battle review surface. Shows the
- * outcome banner (Victory / Defeat / Draw), the match id, and the
+ * outcome banner (Victory / Defeat / Draw) and the
  * linked contract name when present. Mirrors the visual treatment of
  * the existing victory screen so the two pages feel like siblings.
  *
@@ -86,12 +86,6 @@ export function PostBattleHeader({
           outcomeKey === 'defeat' ? 'loser' : 'winner',
         ) ?? endReasonLabel(outcome.endReason)}{' '}
         &middot; Turn {outcome.report.turnCount}
-      </p>
-      <p
-        className="text-text-theme-muted mt-1 font-mono text-xs"
-        data-testid="post-battle-match-id"
-      >
-        Match {outcome.matchId}
       </p>
       {contractName ? (
         <p

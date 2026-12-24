@@ -25,6 +25,9 @@ import {
   UnitFinalStatus,
 } from '@/types/combat/CombatOutcome';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
+import { plural } from '@/utils/formatting/plural';
+
+import { humanLocation } from '../damageFeedback';
 
 export interface CasualtyPanelProps {
   /** Hand-off shape from the engine. */
@@ -58,8 +61,19 @@ function statusBadgeVariant(
   }
 }
 
-function statusLabel(status: UnitFinalStatus): string {
-  return status.toUpperCase();
+const STATUS_LABEL: Readonly<Record<UnitFinalStatus, string>> = {
+  [UnitFinalStatus.Intact]: 'Intact',
+  [UnitFinalStatus.Damaged]: 'Damaged',
+  [UnitFinalStatus.Crippled]: 'Crippled',
+  [UnitFinalStatus.Destroyed]: 'Destroyed',
+  [UnitFinalStatus.Ejected]: 'Ejected',
+};
+
+/** The bins carry ids only, so the row gives their total. */
+function ammoLeft(bins: Readonly<Record<string, number>>): string {
+  const rounds = Object.values(bins);
+  const total = rounds.reduce((sum, left) => sum + left, 0);
+  return `${plural(total, 'shot')} in ${plural(rounds.length, 'bin')}`;
 }
 
 const EXIT_LABEL = { ejected: 'Ejected', retreated: 'Retreated' } as const;
@@ -110,18 +124,18 @@ function CasualtyRow({
             size="sm"
             data-testid={`casualty-status-${delta.unitId}`}
           >
-            {statusLabel(delta.finalStatus)}
+            {STATUS_LABEL[delta.finalStatus]}
           </Badge>
         </div>
       </div>
       <div className="text-text-theme-secondary mt-1 text-xs">
-        Heat at end: {delta.heatEnd}
+        Heat at End: {delta.heatEnd}
         {delta.destroyedLocations.length > 0 ? (
           <>
             {' '}
-            &middot; Destroyed locations:{' '}
+            &middot; Destroyed Locations:{' '}
             <span className="text-red-400">
-              {delta.destroyedLocations.join(', ')}
+              {delta.destroyedLocations.map(humanLocation).join(', ')}
             </span>
           </>
         ) : null}
@@ -131,7 +145,7 @@ function CasualtyRow({
           className="text-text-theme-secondary mt-1 text-xs"
           data-testid={`casualty-components-${delta.unitId}`}
         >
-          Components destroyed:{' '}
+          Components Destroyed:{' '}
           <span className="text-amber-400">
             {delta.destroyedComponents.join(', ')}
           </span>
@@ -142,12 +156,8 @@ function CasualtyRow({
           className="text-text-theme-secondary mt-1 text-xs"
           data-testid={`casualty-ammo-${delta.unitId}`}
         >
-          Ammo bins remaining:{' '}
-          <span className="text-cyan-400">
-            {Object.entries(delta.ammoRemaining)
-              .map(([binId, rounds]) => `${binId}: ${rounds}`)
-              .join(', ')}
-          </span>
+          Ammo Left:{' '}
+          <span className="text-cyan-400">{ammoLeft(delta.ammoRemaining)}</span>
         </div>
       ) : null}
     </li>
