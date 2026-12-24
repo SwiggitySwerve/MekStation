@@ -3,7 +3,7 @@ import React, { useEffect, useId, useRef, useState } from 'react';
 import { useBattleSurface } from '@/components/gameplay/compactBattle/BattleSurface';
 import { InlineOrderConfirmation } from '@/components/gameplay/compactBattle/InlineOrderConfirmation';
 import { Button } from '@/components/ui/Button';
-import { DialogTemplate } from '@/components/ui/DialogTemplate';
+import { Dialog } from '@/components/ui/Dialog';
 
 export interface IConfirmedOrderProps {
   readonly testId: string;
@@ -96,7 +96,7 @@ export function ConfirmedOrder({
         )
       ) : (
         // The old standalone bar clips overflow. The shared battle has a scrollable details panel.
-        <DialogTemplate
+        <Dialog
           topLayer
           isOpen={open && enabled}
           onClose={() => setOpen(false)}
@@ -123,7 +123,7 @@ export function ConfirmedOrder({
               {confirmLabel}
             </Button>
           </div>
-        </DialogTemplate>
+        </Dialog>
       )}
     </>
   );

@@ -6,12 +6,10 @@ import { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
 import { TechBase } from '@/types/enums/TechBase';
 import {
   TECH_BASE_COLORS,
-  TECH_BASE_MODE_COLORS,
   getTechBaseColors,
-  getTechBaseModeColors,
   getTechBaseBadgeClass,
   getTechBaseShortName,
-  getTechBaseModeShortName,
+  getTechBaseModeBadge,
 } from '@/utils/colors/techBaseColors';
 
 describe('Tech Base Colors', () => {
@@ -28,15 +26,6 @@ describe('Tech Base Colors', () => {
       expect(TECH_BASE_COLORS[TechBase.CLAN]).toBeDefined();
       expect(TECH_BASE_COLORS[TechBase.CLAN].text).toBe('text-green-400');
       expect(TECH_BASE_COLORS[TechBase.CLAN].bg).toBe('bg-green-900/50');
-    });
-  });
-
-  describe('TECH_BASE_MODE_COLORS constant', () => {
-    it('should have Mixed mode colors', () => {
-      expect(TECH_BASE_MODE_COLORS[TechBaseMode.MIXED]).toBeDefined();
-      expect(TECH_BASE_MODE_COLORS[TechBaseMode.MIXED].text).toBe(
-        'text-purple-400',
-      );
     });
   });
 
@@ -57,34 +46,6 @@ describe('Tech Base Colors', () => {
 
     it('should return default colors for unknown tech base', () => {
       const colors = getTechBaseColors('UNKNOWN' as TechBase);
-
-      expect(colors).toBeDefined();
-      expect(colors.text).toBe('text-slate-400');
-    });
-  });
-
-  describe('getTechBaseModeColors', () => {
-    it('should return Inner Sphere mode colors', () => {
-      const colors = getTechBaseModeColors(TechBaseMode.INNER_SPHERE);
-
-      expect(colors.text).toBe('text-blue-400');
-    });
-
-    it('should return Clan mode colors', () => {
-      const colors = getTechBaseModeColors(TechBaseMode.CLAN);
-
-      expect(colors.text).toBe('text-green-400');
-    });
-
-    it('should return Mixed mode colors', () => {
-      const colors = getTechBaseModeColors(TechBaseMode.MIXED);
-
-      expect(colors.text).toBe('text-purple-400');
-      expect(colors.bg).toBe('bg-purple-900/50');
-    });
-
-    it('should return default colors for unknown mode', () => {
-      const colors = getTechBaseModeColors('UNKNOWN' as TechBaseMode);
 
       expect(colors).toBeDefined();
       expect(colors.text).toBe('text-slate-400');
@@ -124,22 +85,16 @@ describe('Tech Base Colors', () => {
     });
   });
 
-  describe('getTechBaseModeShortName', () => {
-    it('should return "IS" for Inner Sphere mode', () => {
-      expect(getTechBaseModeShortName(TechBaseMode.INNER_SPHERE)).toBe('IS');
-    });
-
-    it('should return "Clan" for Clan mode', () => {
-      expect(getTechBaseModeShortName(TechBaseMode.CLAN)).toBe('Clan');
-    });
-
-    it('should return "Mixed" for Mixed mode', () => {
-      expect(getTechBaseModeShortName(TechBaseMode.MIXED)).toBe('Mixed');
-    });
-
-    it('should return string fallback for unknown modes', () => {
-      const result = getTechBaseModeShortName('unknown-mode' as TechBaseMode);
-      expect(result).toBe('unknown-mode');
+  describe('getTechBaseModeBadge', () => {
+    it.each([
+      [TechBaseMode.INNER_SPHERE, TechBase.INNER_SPHERE, undefined],
+      [TechBaseMode.CLAN, TechBase.CLAN, undefined],
+      [TechBaseMode.MIXED, TechBase.INNER_SPHERE, true],
+    ])('shows %s mode', (mode, techBase, isMixedTech) => {
+      expect(getTechBaseModeBadge(mode)).toStrictEqual({
+        techBase,
+        isMixedTech,
+      });
     });
   });
 });

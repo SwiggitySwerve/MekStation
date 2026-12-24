@@ -17,7 +17,7 @@ import type { IUnrecoveredCriticalSlot } from '@/types/unit/UnitLoadDiagnostics'
 import { UnrecoveredCriticalSlotsNotice } from '@/components/customizer/shared/UnrecoveredCriticalSlotsNotice';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { Button } from '@/components/ui/Button';
-import { DialogTemplate } from '@/components/ui/DialogTemplate';
+import { Dialog } from '@/components/ui/Dialog';
 import {
   unitNameValidator,
   INameValidationResult,
@@ -383,7 +383,7 @@ export function SaveUnitDialog({
   const saveButtonClass = getSaveButtonClass(status, canClickSave);
 
   return (
-    <DialogTemplate
+    <Dialog
       isOpen={isOpen}
       onClose={isConfirmingLoss ? cancelLossConfirmation : onCancel}
       preventClose={isSaving}
@@ -466,6 +466,6 @@ export function SaveUnitDialog({
           <SaveUnitDialogPreview chassis={chassis} variant={variant} />
         </>
       )}
-    </DialogTemplate>
+    </Dialog>
   );
 }

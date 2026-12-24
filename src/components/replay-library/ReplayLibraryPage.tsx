@@ -29,7 +29,7 @@ import {
   EmptyState,
   PageError,
   PageLayout,
-  PageLoading,
+  LoadingState,
 } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { IGameEvent } from '@/types/gameplay';
@@ -45,7 +45,7 @@ const loadReplayPanel = () =>
 /** The replay board and engine: 4 MB of script the list does not need. */
 const QuickGameReplayPanel = dynamic(loadReplayPanel, {
   ssr: false,
-  loading: () => <PageLoading message="Loading replay events..." />,
+  loading: () => <LoadingState fullPage message="Loading replay events..." />,
 });
 
 interface IViewerState {
@@ -202,7 +202,7 @@ function ReplayLibraryPage(): React.ReactElement {
   }, [entries, filter]);
 
   if (loading) {
-    return <PageLoading message="Loading replay library..." />;
+    return <LoadingState fullPage message="Loading replay library..." />;
   }
 
   if (error) {
@@ -297,7 +297,7 @@ function ReplayViewerBody({
   }
 
   if (viewer.events === null) {
-    return <PageLoading message="Loading replay events..." />;
+    return <LoadingState fullPage message="Loading replay events..." />;
   }
 
   return (

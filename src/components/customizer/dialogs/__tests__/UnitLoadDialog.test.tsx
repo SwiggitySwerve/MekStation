@@ -14,7 +14,7 @@ jest.mock('@/utils/logger', () => ({
 }));
 
 // Mock ModalOverlay
-jest.mock('@/components/customizer/dialogs/ModalOverlay', () => ({
+jest.mock('@/components/ui/ModalOverlay', () => ({
   ModalOverlay: ({
     children,
     isOpen,

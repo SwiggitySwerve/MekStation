@@ -6,13 +6,19 @@ import { useRouter } from 'next/router';
  */
 import { useEffect, useState, useCallback } from 'react';
 
-import { InlineErrorMessage } from '@/components/common/InlineErrorMessage';
 import {
   SkeletonText,
   SkeletonInput,
 } from '@/components/common/SkeletonLoader';
 import { ForceCard } from '@/components/force';
-import { PageLayout, Card, Input, Button, EmptyState } from '@/components/ui';
+import {
+  PageLayout,
+  Card,
+  Input,
+  Button,
+  EmptyState,
+  Notice,
+} from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { useForceSelector } from '@/stores/useForceStore';
 import { IForce } from '@/types/force';
@@ -152,7 +158,7 @@ export default function ForceRosterPage(): React.ReactElement {
         </div>
       </Card>
 
-      <InlineErrorMessage message={error} />
+      <Notice className="mb-6">{error}</Notice>
 
       {/* Force Grid */}
       {filteredForces.length === 0 ? (

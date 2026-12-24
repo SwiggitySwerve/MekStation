@@ -87,7 +87,7 @@ describe('ResetSettings in-app confirmation', () => {
 
   function open() {
     fireEvent.click(screen.getAllByRole('button', { name: 'Reset' }).at(-1)!);
-    return screen.getByRole('dialog', { name: 'Reset all settings?' });
+    return screen.getByRole('dialog', { name: 'Reset All Settings?' });
   }
 
   it('opens the shared top-layer dialog without resetting a store', () => {
@@ -115,7 +115,7 @@ describe('ResetSettings in-app confirmation', () => {
   it('consumes approval synchronously once and preserves all four reset calls in order', () => {
     render(<ResetSettings {...props} />);
     const approve = within(open()).getByRole('button', {
-      name: 'Reset settings',
+      name: 'Reset Settings',
     });
     act(() => {
       approve.click();
@@ -137,7 +137,7 @@ describe('ResetSettings in-app confirmation', () => {
     }
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     fireEvent.click(
-      within(open()).getByRole('button', { name: 'Reset settings' }),
+      within(open()).getByRole('button', { name: 'Reset Settings' }),
     );
     expect(mockAppearance).toHaveBeenCalledTimes(2);
   });

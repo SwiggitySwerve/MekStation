@@ -8,11 +8,12 @@ import {
 } from '@testing-library/react';
 import React, { useLayoutEffect, useRef, useState } from 'react';
 
+import { ModalOverlay } from '@/components/ui/ModalOverlay';
+
 import {
   CustomizerConfirmationProvider,
   useCustomizerConfirmation,
 } from '../CustomizerConfirmationProvider';
-import { ModalOverlay } from '../ModalOverlay';
 
 const mockApproveHandlers: Array<() => void> = [];
 const mockCancelHandlers: Array<() => void> = [];

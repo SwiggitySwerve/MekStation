@@ -4,7 +4,7 @@ import { useCallback, useMemo, useState } from 'react';
 import type { RosterUnitSource } from '@/types/campaign/RosterUnitSource';
 
 import { useToast } from '@/components/shared/Toast';
-import { PageLayout, Button } from '@/components/ui';
+import { PageLayout, Button, StepIndicator } from '@/components/ui';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 import { CampaignPreset, ALL_PRESETS } from '@/types/campaign/CampaignPreset';
 import { CampaignType } from '@/types/campaign/CampaignType';
@@ -25,7 +25,6 @@ import {
   PresetStep,
   ReviewStep,
   RosterStep,
-  StepIndicator,
 } from './CreateCampaignPage.sections';
 import {
   useSoloCampaignDraft,
@@ -358,7 +357,13 @@ export default function CreateCampaignPage(): React.ReactElement {
       backLink="/gameplay/campaigns"
       backLabel="Back to Campaigns"
     >
-      <StepIndicator steps={WIZARD_STEPS} currentStep={currentStep} />
+      <div className="mb-6">
+        <StepIndicator
+          steps={WIZARD_STEPS}
+          current={currentStep}
+          data-testid="campaign-step-indicator"
+        />
+      </div>
 
       <div className="mb-8">
         {stepContent}

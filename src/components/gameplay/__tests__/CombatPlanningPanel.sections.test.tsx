@@ -142,7 +142,7 @@ describe('planning-section ammunition memoization', () => {
         selected={selectedWithRounds(0)}
       />,
     );
-    expect(screen.getByText('No ammo')).toBeInTheDocument();
+    expect(screen.getByText('No Ammo')).toBeInTheDocument();
     expect(projection).toHaveBeenCalledTimes(2);
     expect(onIntentChange).not.toHaveBeenCalled();
   });

@@ -3,8 +3,8 @@ import { useId } from 'react';
 import type { IGameEvent } from '@/types/gameplay';
 
 import { JsonlFileLoader } from '@/components/audit/replay';
-import { ModalOverlay } from '@/components/customizer/dialogs/ModalOverlay';
 import { AppIcon } from '@/components/ui/AppIcon';
+import { ModalOverlay } from '@/components/ui/ModalOverlay';
 
 import type { ReplayViewTab, ReplayProjection } from './GameReplayPage.types';
 import type { IReplayBattleRules } from './replayBattleRules';

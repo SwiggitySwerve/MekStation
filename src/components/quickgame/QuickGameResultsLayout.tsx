@@ -1,11 +1,6 @@
-import type { KeyboardEventHandler, RefObject } from 'react';
-
 import { Button, Card } from '@/components/ui';
 
-import type { ResultsTab } from './quickGameResults.helpers';
 import type { QuickGamePersistStatus } from './useQuickGameReplayPersist';
-
-import { RESULTS_TABS } from './quickGameResults.helpers';
 
 export function NoGameResultsCard({
   onStartNewGame,
@@ -20,47 +15,6 @@ export function NoGameResultsCard({
           Start New Game
         </Button>
       </Card>
-    </div>
-  );
-}
-
-export function ResultsTabList({
-  activeTab,
-  tabListRef,
-  onKeyDown,
-  onTabChange,
-}: {
-  readonly activeTab: ResultsTab;
-  readonly tabListRef: RefObject<HTMLDivElement | null>;
-  readonly onKeyDown: KeyboardEventHandler<HTMLDivElement>;
-  readonly onTabChange: (tabId: ResultsTab) => void;
-}): React.ReactElement {
-  return (
-    <div
-      ref={tabListRef}
-      role="tablist"
-      aria-label="Battle results tabs"
-      className="border-border-theme flex border-b"
-      onKeyDown={onKeyDown}
-    >
-      {RESULTS_TABS.map((tab) => (
-        <button
-          key={tab.id}
-          role="tab"
-          id={`tab-${tab.id}`}
-          aria-selected={activeTab === tab.id}
-          aria-controls={`tabpanel-${tab.id}`}
-          tabIndex={activeTab === tab.id ? 0 : -1}
-          onClick={() => onTabChange(tab.id)}
-          className={`focus:ring-accent flex-1 px-4 py-3 text-sm font-medium transition-colors focus:ring-2 focus:outline-none focus:ring-inset ${
-            activeTab === tab.id
-              ? 'bg-surface-base/50 text-text-theme-primary border-accent border-b-2'
-              : 'text-text-theme-muted hover:bg-surface-base/30 hover:text-text-theme-primary'
-          } `}
-        >
-          {tab.label}
-        </button>
-      ))}
     </div>
   );
 }

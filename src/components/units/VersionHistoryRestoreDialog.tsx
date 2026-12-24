@@ -1,6 +1,6 @@
 /** Confirms a restore, and shows why the server refused one. */
 import { Button } from '@/components/ui';
-import { DialogTemplate } from '@/components/ui/DialogTemplate';
+import { Dialog } from '@/components/ui/Dialog';
 
 import type { IRestoreVersion } from './useVersionHistory';
 
@@ -17,7 +17,7 @@ export function VersionHistoryRestoreDialog({
   const { target: version, busy, error, confirm, cancel } = restore;
   if (version === null) return null;
   return (
-    <DialogTemplate
+    <Dialog
       isOpen
       onClose={cancel}
       preventClose={busy}
@@ -55,6 +55,6 @@ export function VersionHistoryRestoreDialog({
           {error}
         </p>
       )}
-    </DialogTemplate>
+    </Dialog>
   );
 }

@@ -3,7 +3,7 @@ import React, { useState } from 'react';
 import type { CoopParticipant } from '@/lib/campaign/coop/coopParticipants';
 
 import { Button } from '@/components/ui';
-import { DialogTemplate } from '@/components/ui/DialogTemplate';
+import { Dialog } from '@/components/ui/Dialog';
 import { getActiveCampaignSyncTransport } from '@/lib/campaign/coop/campaignSyncTransport';
 import {
   getCoopMatchId,
@@ -131,7 +131,7 @@ function HostPlayers({
         ))}
       </ul>
       {leaving && (
-        <DialogTemplate
+        <Dialog
           isOpen
           onClose={close}
           preventClose={busy}
@@ -166,7 +166,7 @@ function HostPlayers({
               try again.
             </p>
           )}
-        </DialogTemplate>
+        </Dialog>
       )}
     </section>
   );

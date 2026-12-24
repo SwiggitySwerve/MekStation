@@ -44,25 +44,6 @@ export const TECH_BASE_COLORS: Record<TechBase, TechBaseColorDefinition> = {
 };
 
 /**
- * Unit-level tech base mode colors (for mixed tech display)
- * Note: This is for UI display of unit modes, not component tech base
- */
-export const TECH_BASE_MODE_COLORS: Record<
-  TechBaseMode,
-  TechBaseColorDefinition
-> = {
-  inner_sphere: TECH_BASE_COLORS[TechBase.INNER_SPHERE],
-  clan: TECH_BASE_COLORS[TechBase.CLAN],
-  mixed: {
-    text: 'text-purple-400',
-    bg: 'bg-purple-900/50',
-    border: 'border-purple-700',
-    badge: 'bg-purple-700 text-purple-100',
-    accent: '#c084fc', // purple-400
-  },
-};
-
-/**
  * Default colors for unknown tech base
  */
 const DEFAULT_TECH_COLORS: TechBaseColorDefinition = {
@@ -78,15 +59,6 @@ const DEFAULT_TECH_COLORS: TechBaseColorDefinition = {
  */
 export function getTechBaseColors(techBase: TechBase): TechBaseColorDefinition {
   return TECH_BASE_COLORS[techBase] || DEFAULT_TECH_COLORS;
-}
-
-/**
- * Get colors for a unit-level tech base mode
- */
-export function getTechBaseModeColors(
-  mode: TechBaseMode,
-): TechBaseColorDefinition {
-  return TECH_BASE_MODE_COLORS[mode] || DEFAULT_TECH_COLORS;
 }
 
 /**
@@ -112,17 +84,16 @@ export function getTechBaseShortName(techBase: TechBase): string {
 }
 
 /**
- * Get short display name for tech base mode
+ * What the shared TechBaseBadge shows for a unit-level tech base mode: a
+ * mixed unit is marked mixed, and any mode other than Clan names IS.
  */
-export function getTechBaseModeShortName(mode: TechBaseMode): string {
-  switch (mode) {
-    case TechBaseMode.INNER_SPHERE:
-      return 'IS';
-    case TechBaseMode.CLAN:
-      return 'Clan';
-    case TechBaseMode.MIXED:
-      return 'Mixed';
-    default:
-      return String(mode);
-  }
+export function getTechBaseModeBadge(mode: TechBaseMode): {
+  techBase: TechBase;
+  isMixedTech?: true;
+} {
+  return {
+    techBase:
+      mode === TechBaseMode.CLAN ? TechBase.CLAN : TechBase.INNER_SPHERE,
+    isMixedTech: mode === TechBaseMode.MIXED ? true : undefined,
+  };
 }

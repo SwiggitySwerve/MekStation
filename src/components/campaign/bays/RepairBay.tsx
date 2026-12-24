@@ -23,12 +23,10 @@ import {
   repairStatusDisplayLabel,
   unitLocationDisplayLabel,
 } from '@/components/campaign/campaignStatusLabels';
-import { Badge, Card } from '@/components/ui';
+import { Badge, Card, EmptyState } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { groupRepairBayByUnit } from '@/lib/campaign/bays/campaignBaySelectors';
 import { formatTechHours } from '@/lib/campaign/repair/techHours';
-
-import { BayEmpty } from './BayStates';
 
 // =============================================================================
 // Ticket Status / Kind Badges
@@ -267,9 +265,10 @@ export function RepairBay({
 }: RepairBayProps): React.ReactElement {
   if (repairBay.length === 0) {
     return (
-      <BayEmpty
+      <EmptyState
         title="No Repair Tickets"
         message="Repair tickets appear here after a battle damages a unit."
+        data-testid="bay-empty"
       />
     );
   }

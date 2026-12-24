@@ -1,13 +1,10 @@
 import React from 'react';
 
+import { Switch } from '@/components/ui';
 import { useTacticalSettingsStore } from '@/stores/useTacticalSettingsStore';
 import { useUIBehaviorStore } from '@/stores/useUIBehaviorStore';
 
-import {
-  SettingsSection,
-  SettingsSectionProps,
-  Toggle,
-} from './SettingsShared';
+import { SettingsSection, SettingsSectionProps } from './SettingsShared';
 
 export function UIBehaviorSettings({
   isExpanded,
@@ -38,28 +35,28 @@ export function UIBehaviorSettings({
       onToggle={onToggle}
       onRef={onRef}
     >
-      <Toggle
+      <Switch
         label="Confirm Before Closing"
         description="Show a confirmation when closing tabs with unsaved changes. When off, closing a tab discards them."
         checked={confirmOnClose}
         onChange={setConfirmOnClose}
       />
 
-      <Toggle
+      <Switch
         label="Show Tooltips"
         description="Display helpful tooltips on hover"
         checked={showTooltips}
         onChange={setShowTooltips}
       />
 
-      <Toggle
+      <Switch
         label="Automatic Battle Steps"
         description="In skirmish and campaign battles, move on by itself when there is nothing to choose. Stops for your next choice, a new injury or a revealed enemy."
         checked={automaticSteps}
         onChange={setAutomaticSteps}
       />
 
-      <Toggle
+      <Switch
         label="Center on the Active Unit"
         description="In a battle, move the map to each unit when its turn comes. When off, the map shows the whole battle."
         checked={centerOnActiveUnit}

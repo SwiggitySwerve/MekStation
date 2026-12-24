@@ -53,7 +53,7 @@ jest.mock('@/components/shared/Toast', () => ({
 }));
 
 // Pass-through ModalOverlay so children render unconditionally when open.
-jest.mock('@/components/customizer/dialogs/ModalOverlay', () => ({
+jest.mock('@/components/ui/ModalOverlay', () => ({
   ModalOverlay: ({
     isOpen,
     children,

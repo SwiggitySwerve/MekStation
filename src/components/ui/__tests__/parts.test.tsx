@@ -1,0 +1,232 @@
+import { fireEvent, render, screen } from '@testing-library/react';
+import React, { useState } from 'react';
+
+import {
+  Checkbox,
+  ConfirmDialog,
+  DataTable,
+  Disclosure,
+  EmptyState,
+  IconButton,
+  LoadingState,
+  Notice,
+  SearchField,
+  TabPanel,
+  Tabs,
+} from '@/components/ui';
+
+describe('ConfirmDialog', () => {
+  const ask = (props: Partial<React.ComponentProps<typeof ConfirmDialog>>) => {
+    const onConfirm = jest.fn();
+    const onCancel = jest.fn();
+    render(
+      <ConfirmDialog
+        isOpen
+        title="Delete Pilot?"
+        confirmLabel="Delete Pilot"
+        onConfirm={onConfirm}
+        onCancel={onCancel}
+        {...props}
+      >
+        This cannot be undone.
+      </ConfirmDialog>,
+    );
+    return { onConfirm, onCancel };
+  };
+
+  it('says what happens and does it only on the named button', () => {
+    const { onConfirm, onCancel } = ask({});
+    expect(
+      screen.getByRole('dialog', { name: 'Delete Pilot?' }),
+    ).toHaveAccessibleDescription('This cannot be undone.');
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(onCancel).toHaveBeenCalledTimes(1);
+    expect(onConfirm).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Pilot' }));
+    expect(onConfirm).toHaveBeenCalledTimes(1);
+  });
+
+  it('cannot be closed or confirmed again while it runs', () => {
+    const { onCancel } = ask({ busy: true });
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+    expect(onCancel).not.toHaveBeenCalled();
+    for (const button of screen.getAllByRole('button'))
+      expect(button).toBeDisabled();
+  });
+
+  it('shows why the action failed', () => {
+    ask({ error: 'The server refused.' });
+    expect(screen.getByRole('alert')).toHaveTextContent('The server refused.');
+  });
+});
+
+describe('Notice', () => {
+  it('announces an error at once, the rest politely, and nothing when empty', () => {
+    const view = render(<Notice>Failed</Notice>);
+    expect(screen.getByRole('alert')).toHaveTextContent('Failed');
+    view.rerender(<Notice tone="info">Saved copy</Notice>);
+    expect(screen.getByRole('status')).toHaveTextContent('Saved copy');
+    view.rerender(<Notice>{null}</Notice>);
+    expect(view.container).toBeEmptyDOMElement();
+  });
+});
+
+describe('Tabs', () => {
+  function Example(): React.ReactElement {
+    const [active, setActive] = useState<'one' | 'two' | 'three'>('one');
+    return (
+      <>
+        <Tabs
+          idBase="t"
+          label="Example"
+          active={active}
+          onChange={setActive}
+          tabs={[
+            { id: 'one', label: 'One' },
+            { id: 'two', label: 'Two', count: 4 },
+            { id: 'three', label: 'Three' },
+          ]}
+        />
+        <TabPanel idBase="t" active={active}>
+          Content {active}
+        </TabPanel>
+      </>
+    );
+  }
+
+  it('moves selection and focus with the keys and names the panel', () => {
+    render(<Example />);
+    const first = screen.getByRole('tab', { name: 'One' });
+    first.focus();
+    fireEvent.keyDown(first, { key: 'ArrowRight' });
+    const second = screen.getByRole('tab', { name: /Two/ });
+    expect(second).toHaveFocus();
+    expect(second).toHaveAttribute('aria-selected', 'true');
+    expect(first).toHaveAttribute('tabindex', '-1');
+    expect(screen.getByRole('tabpanel', { name: /Two/ })).toHaveTextContent(
+      'Content two',
+    );
+    fireEvent.keyDown(second, { key: 'End' });
+    expect(screen.getByRole('tab', { name: 'Three' })).toHaveFocus();
+  });
+});
+
+describe('DataTable', () => {
+  const columns = [
+    {
+      key: 'name',
+      header: 'Name',
+      cell: (row: { name: string; tons: number }) => row.name,
+      sortable: true,
+    },
+    {
+      key: 'tons',
+      header: 'Tons',
+      cell: (row: { name: string; tons: number }) => row.tons,
+      sortable: true,
+      numeric: true,
+    },
+    { key: 'note', header: 'Note', cell: () => '-' },
+  ];
+
+  it('marks the sorted heading and asks for another', () => {
+    const onSort = jest.fn();
+    render(
+      <DataTable
+        label="Units"
+        columns={columns}
+        rows={[{ name: 'Atlas', tons: 100 }]}
+        rowKey={(row) => row.name}
+        sort={{ column: 'name', direction: 'desc' }}
+        onSort={onSort}
+      />,
+    );
+    const [name, tons, note] = screen.getAllByRole('columnheader');
+    expect(name).toHaveAttribute('aria-sort', 'descending');
+    expect(tons).toHaveAttribute('aria-sort', 'none');
+    expect(note).not.toHaveAttribute('aria-sort');
+    fireEvent.click(screen.getByRole('button', { name: 'Sort by Tons' }));
+    expect(onSort).toHaveBeenCalledWith('tons');
+  });
+
+  it('says so when there are no rows', () => {
+    render(
+      <DataTable
+        label="Units"
+        columns={columns}
+        rows={[]}
+        rowKey={(row) => row.name}
+        empty="No units"
+      />,
+    );
+    expect(screen.getByRole('cell', { name: 'No units' })).toHaveAttribute(
+      'colspan',
+      '3',
+    );
+  });
+});
+
+describe('small parts', () => {
+  it('IconButton is named by its label and never submits a form', () => {
+    render(<IconButton icon="trash" label="Remove Unit" pressed />);
+    const button = screen.getByRole('button', { name: 'Remove Unit' });
+    expect(button).toHaveAttribute('type', 'button');
+    expect(button).toHaveAttribute('aria-pressed', 'true');
+    expect(button).toHaveAttribute('title', 'Remove Unit');
+  });
+
+  it('SearchField passes text and offers to clear it', () => {
+    const onChange = jest.fn();
+    const view = render(
+      <SearchField label="Search units" value="" onChange={onChange} />,
+    );
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Search units' }), {
+      target: { value: 'atlas' },
+    });
+    expect(onChange).toHaveBeenLastCalledWith('atlas');
+    view.rerender(
+      <SearchField label="Search units" value="atlas" onChange={onChange} />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
+    expect(onChange).toHaveBeenLastCalledWith('');
+  });
+
+  it('Checkbox reports its new state and carries its hint', () => {
+    const onChange = jest.fn();
+    render(
+      <Checkbox
+        label="Fog of War"
+        description="Hides unseen units."
+        checked={false}
+        onChange={onChange}
+      />,
+    );
+    const box = screen.getByRole('checkbox', { name: 'Fog of War' });
+    expect(box).toHaveAccessibleDescription('Hides unseen units.');
+    fireEvent.click(box);
+    expect(onChange).toHaveBeenCalledWith(true);
+  });
+
+  it('Disclosure keeps its content behind its title', () => {
+    render(
+      <Disclosure title="Raw Data">
+        <p>Numbers</p>
+      </Disclosure>,
+    );
+    expect(screen.getByText('Numbers')).not.toBeVisible();
+    fireEvent.click(screen.getByText('Raw Data'));
+    expect(screen.getByText('Numbers')).toBeVisible();
+  });
+
+  it('LoadingState and EmptyState say what is going on', () => {
+    render(
+      <>
+        <LoadingState message="Loading units..." />
+        <EmptyState title="No units" action={<button>Add Unit</button>} />
+      </>,
+    );
+    expect(screen.getByRole('status')).toHaveTextContent('Loading units...');
+    expect(screen.getByRole('button', { name: 'Add Unit' })).toBeVisible();
+  });
+});

@@ -5,7 +5,6 @@ import { useRouter } from 'next/router';
  */
 import { useState, useCallback } from 'react';
 
-import { InlineErrorMessage } from '@/components/common/InlineErrorMessage';
 import { useToast } from '@/components/shared/Toast';
 import {
   PageLayout,
@@ -15,6 +14,7 @@ import {
   Input,
   Textarea,
   Badge,
+  Notice,
 } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { useForceSelector } from '@/stores/useForceStore';
@@ -191,7 +191,7 @@ export default function CreateForcePage(): React.ReactElement {
       backLabel="Back to Roster"
     >
       <form onSubmit={handleSubmit} className="mx-auto max-w-3xl space-y-6">
-        <InlineErrorMessage message={error} variant="form" />
+        <Notice>{error}</Notice>
 
         {/* Force Identity */}
         <Card variant="dark">

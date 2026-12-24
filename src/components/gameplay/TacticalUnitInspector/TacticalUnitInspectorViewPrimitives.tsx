@@ -2,6 +2,8 @@ import React from 'react';
 
 import type { IInspectorProjection } from '@/types/gameplay/TacticalInspectorInterfaces';
 
+import { Badge } from '@/components/ui/Badge';
+
 type FriendlyProjection = Extract<IInspectorProjection, { kind: 'friendly' }>;
 
 type TargetProjection = Extract<IInspectorProjection, { kind: 'target' }>;
@@ -16,7 +18,7 @@ interface InfoRowProps {
 interface StatusBadgeSpec {
   readonly show: boolean;
   readonly label: string;
-  readonly className: string;
+  readonly variant: React.ComponentProps<typeof Badge>['variant'];
 }
 
 function InfoRow({
@@ -35,13 +37,6 @@ function InfoRow({
   );
 }
 
-function StatusBadge({
-  label,
-  className,
-}: Omit<StatusBadgeSpec, 'show'>): React.ReactElement {
-  return <span className={className}>{label}</span>;
-}
-
 function heatStatusColor(heat: number): string {
   if (heat >= 20) return 'font-semibold text-red-600';
   return heat >= 10 ? 'font-medium text-amber-600' : 'text-text-theme-primary';
@@ -49,4 +44,4 @@ function heatStatusColor(heat: number): string {
 
 export type { FriendlyProjection, TargetProjection, StatusBadgeSpec };
 
-export { InfoRow, StatusBadge, heatStatusColor };
+export { InfoRow, heatStatusColor };

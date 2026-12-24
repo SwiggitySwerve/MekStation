@@ -13,15 +13,16 @@ import React, { useId, useState } from 'react';
 import type { IHeatGeneration } from '@/services/construction/CalculationService';
 
 import { AppIcon } from '@/components/ui/AppIcon';
+import { TechBaseBadge } from '@/components/ui/Badge';
 import { CustomizerTabId } from '@/hooks/useCustomizerRouter';
 import { UnitValidationState } from '@/hooks/useUnitValidation';
 import { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
 import { ValidationStatus } from '@/utils/colors/statusColors';
+import { getTechBaseModeBadge } from '@/utils/colors/techBaseColors';
 import { formatTons } from '@/utils/formatting';
 import { formatTonnage } from '@/utils/physical/tonnage';
 
 import workbenchStyles from '../CustomizerWorkbench.module.css';
-import { TechBaseBadge } from './TechBaseBadge';
 import { BudgetStat, MovementStat, SimpleStat } from './UnitInfoStats';
 import {
   describeHeat,
@@ -226,7 +227,7 @@ export function UnitInfoBanner({
             >
               {stats.name}
             </h2>
-            <TechBaseBadge techBaseMode={stats.techBaseMode} />
+            <TechBaseBadge {...getTechBaseModeBadge(stats.techBaseMode)} />
             {validation && (
               <ValidationSummary
                 validation={validation}

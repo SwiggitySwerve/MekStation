@@ -12,7 +12,7 @@ import type {
 } from '@/types/gameplay';
 
 import { Button } from '@/components/ui/Button';
-import { DialogTemplate } from '@/components/ui/DialogTemplate';
+import { Dialog } from '@/components/ui/Dialog';
 
 import { BattleOutlet, useBattleSurface } from '../compactBattle/BattleSurface';
 import { InlineOrderConfirmation } from '../compactBattle/InlineOrderConfirmation';
@@ -153,7 +153,7 @@ export function useTacticalCommandDispatch(
         </InlineOrderConfirmation>
       </BattleOutlet>
     ) : pending ? (
-      <DialogTemplate
+      <Dialog
         isOpen
         onClose={dismiss}
         title={`${pending.command.label}?`}
@@ -172,7 +172,7 @@ export function useTacticalCommandDispatch(
           <p>{pending.command.confirmationDetail}</p>
         )}
         <p>Confirm {pending.command.label.toLowerCase()}?</p>
-      </DialogTemplate>
+      </Dialog>
     ) : null;
 
   return {

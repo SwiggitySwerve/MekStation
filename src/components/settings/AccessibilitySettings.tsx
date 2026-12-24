@@ -1,12 +1,9 @@
 import React from 'react';
 
+import { Switch } from '@/components/ui';
 import { useAccessibilityStore } from '@/stores/useAccessibilityStore';
 
-import {
-  SettingsSection,
-  SettingsSectionProps,
-  Toggle,
-} from './SettingsShared';
+import { SettingsSection, SettingsSectionProps } from './SettingsShared';
 
 export function AccessibilitySettings({
   isExpanded,
@@ -27,14 +24,14 @@ export function AccessibilitySettings({
       onToggle={onToggle}
       onRef={onRef}
     >
-      <Toggle
+      <Switch
         label="High Contrast"
         description="Brighter text and stronger borders"
         checked={highContrast}
         onChange={setHighContrast}
       />
 
-      <Toggle
+      <Switch
         label="Reduce Motion"
         description="Minimize animations for motion sensitivity"
         checked={reduceMotion}

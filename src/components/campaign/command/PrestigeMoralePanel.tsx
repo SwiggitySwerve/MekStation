@@ -21,11 +21,9 @@ import type {
   MoraleState,
 } from '@/types/campaign/Prestige';
 
-import { Badge, Card } from '@/components/ui';
+import { Badge, Card, EmptyState } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { MORALE_STATE_ORDER, PRESTIGE_MAX } from '@/types/campaign/Prestige';
-
-import { CommandEmpty } from './CommandStates';
 
 // =============================================================================
 // Morale presentation
@@ -141,9 +139,10 @@ interface PrestigeListProps {
 function PrestigeList({ unitPrestige }: PrestigeListProps): React.ReactElement {
   if (unitPrestige.length === 0) {
     return (
-      <CommandEmpty
+      <EmptyState
         title="No prestige tracked yet"
         message="Unit prestige is recorded after a unit's first battle."
+        data-testid="command-empty"
       />
     );
   }

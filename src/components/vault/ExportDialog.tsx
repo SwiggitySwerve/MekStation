@@ -14,8 +14,8 @@ import type {
   IExportResult,
 } from '@/types/vault';
 
-import { InlineErrorMessage } from '@/components/common/InlineErrorMessage';
-import { DialogTemplate } from '@/components/ui/DialogTemplate';
+import { Notice } from '@/components/ui';
+import { Dialog } from '@/components/ui/Dialog';
 import { useVaultExport, type ExportOptions } from '@/hooks/useVaultExport';
 import { useIdentitySelector } from '@/stores/useIdentityStore';
 
@@ -211,7 +211,7 @@ export function ExportDialog({
   // Not unlocked state
   if (!isUnlocked || !publicIdentity) {
     return (
-      <DialogTemplate
+      <Dialog
         isOpen={isOpen}
         onClose={handleClose}
         title={`Export ${contentLabel}`}
@@ -228,14 +228,14 @@ export function ExportDialog({
         <p className="text-text-theme-secondary">
           You need to unlock your vault identity to export content.
         </p>
-      </DialogTemplate>
+      </Dialog>
     );
   }
 
   // Export complete state
   if (result?.success) {
     return (
-      <DialogTemplate
+      <Dialog
         isOpen={isOpen}
         onClose={handleClose}
         title="Export Complete"
@@ -267,13 +267,13 @@ export function ExportDialog({
             {copied ? 'Copied!' : 'Copy to Clipboard'}
           </button>
         </div>
-      </DialogTemplate>
+      </Dialog>
     );
   }
 
   // Main export form
   return (
-    <DialogTemplate
+    <Dialog
       isOpen={isOpen}
       onClose={handleClose}
       title={`Export ${itemCount} ${itemCount === 1 ? contentLabel : `${contentLabel}s`}`}
@@ -298,7 +298,7 @@ export function ExportDialog({
         </>
       }
     >
-      <InlineErrorMessage message={error} variant="dialog" />
+      <Notice className="mb-4">{error}</Notice>
 
       <div className="space-y-4">
         <div>
@@ -337,7 +337,7 @@ export function ExportDialog({
           <span className="font-mono text-xs">{publicIdentity.friendCode}</span>
         </div>
       </div>
-    </DialogTemplate>
+    </Dialog>
   );
 }
 

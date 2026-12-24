@@ -1,7 +1,8 @@
 ﻿import React, { useLayoutEffect } from 'react';
 import { createPortal } from 'react-dom';
 
-import { trapFocus } from '../dialogs/ModalOverlay';
+import { trapFocus } from '@/components/ui/ModalOverlay';
+
 import { type BuildStatusSummary } from './buildStatusSummary';
 import { type StatusPanelLayout } from './statusPanelLayout';
 import {

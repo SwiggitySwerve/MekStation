@@ -8,11 +8,10 @@ import type {
 } from '@/types/campaign/acquisition/acquisitionTypes';
 import type { IPartsInventoryItem } from '@/types/campaign/PartsInventory';
 
-import { Button, Card, Input, Select } from '@/components/ui';
+import { Button, Card, Input, Select, EmptyState } from '@/components/ui';
 import { AvailabilityRating } from '@/types/campaign/acquisition/acquisitionTypes';
 
 import { NameSearch } from '../NameSearch';
-import { CommandEmpty } from './CommandStates';
 
 interface AcquisitionFormValues {
   readonly partName: string;
@@ -416,9 +415,10 @@ export function AcquisitionsPanel({
 
       <section className="space-y-3" data-testid="acquisition-request-list">
         {shoppingList.items.length === 0 ? (
-          <CommandEmpty
+          <EmptyState
             title="No acquisition requests"
             message="Add parts to the shopping list before the acquisition processor runs."
+            data-testid="command-empty"
           />
         ) : (
           shoppingList.items.map((request) => (
@@ -437,9 +437,10 @@ export function AcquisitionsPanel({
           Delivered acquisition inventory
         </h2>
         {acquisitionInventory.length === 0 ? (
-          <CommandEmpty
+          <EmptyState
             title="No acquisition deliveries"
             message="Delivered acquisition parts appear here after the day processor materializes them."
+            data-testid="command-empty"
           />
         ) : (
           acquisitionInventory.map((item) => (

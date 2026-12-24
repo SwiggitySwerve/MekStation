@@ -1,5 +1,6 @@
 import React from 'react';
 
+import { Select } from '@/components/ui';
 import {
   useAppearanceStore,
   FontSize,
@@ -9,7 +10,6 @@ import {
 import {
   SettingsSection,
   SettingsSectionProps,
-  Select,
   AccentColorPicker,
   UIThemePicker,
 } from './SettingsShared';
@@ -95,11 +95,11 @@ export function AppearanceSettings({
         </p>
       )}
 
-      <Select<FontSize>
+      <Select
         label="Font Size"
         description="Base font size for the application"
         value={effectiveFontSize}
-        onChange={setDraftFontSize}
+        onChange={(event) => setDraftFontSize(event.target.value as FontSize)}
         options={[
           { value: 'small', label: 'Small (14px)' },
           { value: 'medium', label: 'Medium (16px)' },
@@ -107,11 +107,13 @@ export function AppearanceSettings({
         ]}
       />
 
-      <Select<AnimationLevel>
+      <Select
         label="Animation Level"
         description="Control the amount of motion and transitions"
         value={effectiveAnimationLevel}
-        onChange={setDraftAnimationLevel}
+        onChange={(event) =>
+          setDraftAnimationLevel(event.target.value as AnimationLevel)
+        }
         options={[
           { value: 'full', label: 'Full - All animations enabled' },
           {

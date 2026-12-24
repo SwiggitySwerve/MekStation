@@ -89,7 +89,7 @@ jest.mock('@/stores/unitStoreRegistry', () => {
     createUnitFromFullState: jest.fn(actual.createUnitFromFullState),
   };
 });
-jest.mock('@/components/customizer/dialogs/ModalOverlay', () => ({
+jest.mock('@/components/ui/ModalOverlay', () => ({
   ModalOverlay: ({ children }: { children: React.ReactNode }) => (
     <div>{children}</div>
   ),

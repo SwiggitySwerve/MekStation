@@ -4,7 +4,8 @@ import { useStore } from 'zustand';
 
 import type { IContract } from '@/types/campaign/Mission';
 
-import { DialogTemplate } from '@/components/ui/DialogTemplate';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { Notice } from '@/components/ui/Notice';
 import { endContract } from '@/stores/campaign/endContractAction';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 
@@ -28,46 +29,24 @@ export function EndContractButton({
       >
         End Contract
       </button>
-      {error && (
-        <p role="alert" className="w-full text-sm text-rose-300">
-          {error}
-        </p>
-      )}
-      <DialogTemplate
+      <Notice className="w-full">{error}</Notice>
+      <ConfirmDialog
         isOpen={asking}
-        onClose={() => setAsking(false)}
         title="End This Contract?"
-        footer={
-          <>
-            <button
-              type="button"
-              className="border-border-theme text-text-theme-secondary hover:bg-surface-raised rounded border px-4 py-2 text-sm font-semibold"
-              onClick={() => setAsking(false)}
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              className="rounded bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-500"
-              data-testid="contract-end-confirm"
-              onClick={() => {
-                const result = endContract(contract.id);
-                setError(result.applied ? null : (result.reason ?? null));
-                setAsking(false);
-              }}
-            >
-              End Contract
-            </button>
-          </>
-        }
+        confirmLabel="End Contract"
+        confirmTestId="contract-end-confirm"
+        onCancel={() => setAsking(false)}
+        onConfirm={() => {
+          const result = endContract(contract.id);
+          setError(result.applied ? null : (result.reason ?? null));
+          setAsking(false);
+        }}
       >
-        <p className="text-text-theme-secondary text-sm">
-          Leaving before the contract ends is a breach. You keep what has been
-          paid so far and receive nothing more.
-          {campaign?.options.trackFactionStanding &&
-            ` Your standing with ${contract.employerId} falls sharply.`}
-        </p>
-      </DialogTemplate>
+        Leaving before the contract ends is a breach. You keep what has been
+        paid so far and receive nothing more.
+        {campaign?.options.trackFactionStanding &&
+          ` Your standing with ${contract.employerId} falls sharply.`}
+      </ConfirmDialog>
     </>
   );
 }

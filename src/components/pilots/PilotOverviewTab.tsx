@@ -14,7 +14,7 @@ import {
   getSkillLabel,
 } from '@/types/pilot';
 
-import { StatusBadge } from './PilotDetailModals';
+import { PilotStatusBadge } from './PilotStatusBadge';
 
 export interface PilotOverviewTabProps {
   pilot: IPilot;
@@ -70,7 +70,7 @@ function IdentityCard({
           )}
 
           <div className="mt-3 flex items-center gap-2">
-            <StatusBadge status={pilot.status} />
+            <PilotStatusBadge status={pilot.status} />
             <Badge variant={isPersistent ? 'emerald' : 'amber'} size="sm">
               {isPersistent ? 'Persistent' : 'Statblock'}
             </Badge>

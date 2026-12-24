@@ -1,7 +1,7 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
 
 import { Button } from '@/components/ui';
-import { DialogTemplate } from '@/components/ui/DialogTemplate';
+import { Dialog } from '@/components/ui/Dialog';
 
 import type { TabContentProps } from './DesktopSettingsDialog.tabs';
 import type { IElectronAPI } from './useElectron';
@@ -221,7 +221,7 @@ export function AdvancedTab({
           </p>
         )}
       </div>
-      <DialogTemplate
+      <Dialog
         topLayer
         isOpen={cacheDecision !== null}
         onClose={dismissCache}
@@ -238,7 +238,7 @@ export function AdvancedTab({
         }
       >
         Remove temporary data? Your saved units will be kept.
-      </DialogTemplate>
+      </Dialog>
 
       <div className="mt-4 border-t border-red-900/50 pt-4">
         <h4 className="mb-3 text-sm font-medium text-red-400">Danger Zone</h4>

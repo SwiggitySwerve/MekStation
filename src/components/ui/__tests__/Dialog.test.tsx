@@ -1,9 +1,9 @@
 import { render, screen } from '@testing-library/react';
 import React from 'react';
 
-import { DialogTemplate } from '../DialogTemplate';
+import { Dialog } from '@/components/ui/Dialog';
 
-describe('DialogTemplate', () => {
+describe('Dialog', () => {
   it('forwards optional native centered modality without changing dialog naming', () => {
     const show = Object.getOwnPropertyDescriptor(
       HTMLDialogElement.prototype,
@@ -27,14 +27,9 @@ describe('DialogTemplate', () => {
     });
     try {
       const view = render(
-        <DialogTemplate
-          topLayer
-          isOpen
-          onClose={jest.fn()}
-          title="Confirm changes"
-        >
+        <Dialog topLayer isOpen onClose={jest.fn()} title="Confirm changes">
           <button>Confirm</button>
-        </DialogTemplate>,
+        </Dialog>,
       );
       const dialog = screen.getByRole('dialog', { name: 'Confirm changes' });
       expect(dialog.tagName).toBe('DIALOG');
@@ -54,7 +49,7 @@ describe('DialogTemplate', () => {
   });
   it('names and describes the actual dialog role from its header', () => {
     render(
-      <DialogTemplate
+      <Dialog
         isOpen
         onClose={jest.fn()}
         title="Save Unit"
@@ -64,15 +59,13 @@ describe('DialogTemplate', () => {
           Unit name
           <input />
         </label>
-      </DialogTemplate>,
+      </Dialog>,
     );
 
     const dialog = screen.getByRole('dialog', { name: 'Save Unit' });
     const descriptionId = dialog.getAttribute('aria-describedby');
 
     expect(dialog).toHaveAttribute('aria-modal', 'true');
-    expect(dialog).toHaveAttribute('aria-labelledby', 'dialog-title-save-unit');
-    expect(descriptionId).toBe('dialog-subtitle-save-unit');
     expect(document.getElementById(descriptionId ?? '')).toHaveTextContent(
       'Choose a name for this unit.',
     );

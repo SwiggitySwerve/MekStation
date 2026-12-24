@@ -1,12 +1,12 @@
 import type { IGeneratedScenario } from '@/types/scenario';
 
+import { Button } from '@/components/ui';
+import { AppIcon } from '@/components/ui/AppIcon';
 /**
  * Generate Scenario Modal
  * Modal dialog for generating a battle scenario with full configuration options.
  */
-import { ModalOverlay } from '@/components/customizer/dialogs/ModalOverlay';
-import { Button } from '@/components/ui';
-import { AppIcon } from '@/components/ui/AppIcon';
+import { ModalOverlay } from '@/components/ui/ModalOverlay';
 
 import { ScenarioGenerator } from './ScenarioGenerator';
 

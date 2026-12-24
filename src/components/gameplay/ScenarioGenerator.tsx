@@ -4,9 +4,8 @@
  */
 import { useState, useCallback } from 'react';
 
-import { InlineErrorMessage } from '@/components/common/InlineErrorMessage';
 import { runBusyErrorOperation } from '@/components/common/runUiOperation';
-import { Card, Button, Select } from '@/components/ui';
+import { Card, Button, Select, Notice } from '@/components/ui';
 import {
   ENEMY_ERA_OPTIONS,
   enemyFactionsForEra,
@@ -201,7 +200,7 @@ export function ScenarioGenerator({
           </div>
         </div>
 
-        <InlineErrorMessage message={error} variant="panel" />
+        <Notice className="mt-4">{error}</Notice>
 
         {/* Generate Button */}
         <div className="mt-4 flex justify-end">

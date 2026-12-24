@@ -1,9 +1,9 @@
 import { KeyboardShortcutsHelp } from '@/components/audit/replay';
-import { Button, PageLoading } from '@/components/ui';
+import { Button, LoadingState } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 
 export function ReplayLoading(): React.ReactElement {
-  return <PageLoading message="Loading game replay..." />;
+  return <LoadingState fullPage message="Loading game replay..." />;
 }
 
 interface ReplayErrorProps {

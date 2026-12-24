@@ -16,6 +16,7 @@ import React, {
 } from 'react';
 
 import { AppIcon } from '@/components/ui/AppIcon';
+import { ModalOverlay } from '@/components/ui/ModalOverlay';
 import { useEquipmentFiltering } from '@/hooks/useEquipmentFiltering';
 import { EquipmentCategory } from '@/types/equipment';
 import {
@@ -25,7 +26,6 @@ import {
 } from '@/utils/construction/equipmentMutationPolicy';
 
 import { useCustomizerConfirmation } from '../dialogs/CustomizerConfirmationProvider';
-import { ModalOverlay } from '../dialogs/ModalOverlay';
 import { CategoryFilterBar } from '../equipment/CategoryFilterBar';
 import { MobileEquipmentRow, MobileEquipmentItem } from './MobileEquipmentRow';
 import { MobileLoadoutStats } from './MobileLoadoutHeader';

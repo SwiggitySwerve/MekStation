@@ -6,9 +6,8 @@ import { GenerateScenarioModal } from '@/components/gameplay/GenerateScenarioMod
 import { QuickResolveLauncher } from '@/components/gameplay/quickResolve/QuickResolveLauncher';
 import { QuickSimResultSummary } from '@/components/gameplay/QuickSimResultSummary';
 import { useToast } from '@/components/shared/Toast';
-import { Badge, Button } from '@/components/ui';
+import { Badge, Button, ConfirmDialog } from '@/components/ui';
 import {
-  DeleteEncounterConfirmDialog,
   EncounterActionsFooter,
   EncounterScenarioGeneratorSection,
   EncounterWatchReplayButton,
@@ -236,13 +235,16 @@ export function EncounterDetailBody({
         />
       )}
 
-      {showDeleteConfirm && (
-        <DeleteEncounterConfirmDialog
-          encounterName={encounter.name}
-          onCancel={onCancelDelete}
-          onConfirm={onConfirmDelete}
-        />
-      )}
+      <ConfirmDialog
+        isOpen={showDeleteConfirm}
+        title="Delete Encounter?"
+        confirmLabel="Delete Encounter"
+        onCancel={onCancelDelete}
+        onConfirm={onConfirmDelete}
+      >
+        This will permanently delete &quot;{encounter.name}&quot;. This action
+        cannot be undone.
+      </ConfirmDialog>
 
       <GenerateScenarioModal
         isOpen={showGenerateModal}

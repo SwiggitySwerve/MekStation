@@ -1,6 +1,7 @@
 import React from 'react';
 
 import { useElectedSpotters } from '@/components/gameplay/TacticalCommandShell';
+import { Badge } from '@/components/ui/Badge';
 
 import type {
   FriendlyProjection,
@@ -9,7 +10,6 @@ import type {
 
 import {
   InfoRow,
-  StatusBadge,
   heatStatusColor,
 } from './TacticalUnitInspectorViewPrimitives';
 
@@ -109,27 +109,23 @@ function FriendlyStatusFlags({
   const badges: StatusBadgeSpec[] = [
     {
       show: projection.destroyed,
-      label: 'DESTROYED',
-      className:
-        'rounded bg-red-100 px-1 py-0.5 text-xs font-semibold text-red-700',
+      label: 'Destroyed',
+      variant: 'red',
     },
     {
       show: projection.shutdown,
-      label: 'SHUTDOWN',
-      className:
-        'rounded bg-surface-raised px-1 py-0.5 text-xs font-semibold text-text-theme-primary',
+      label: 'Shutdown',
+      variant: 'slate',
     },
     {
       show: projection.prone,
-      label: 'PRONE',
-      className:
-        'rounded bg-yellow-100 px-1 py-0.5 text-xs font-semibold text-yellow-700',
+      label: 'Prone',
+      variant: 'yellow',
     },
     {
       show: projection.isWithdrawing,
-      label: 'WITHDRAWING',
-      className:
-        'rounded bg-orange-100 px-1 py-0.5 text-xs font-semibold text-orange-700',
+      label: 'Withdrawing',
+      variant: 'orange',
     },
   ];
   const visibleBadges = badges.filter((badge) => badge.show);
@@ -138,11 +134,9 @@ function FriendlyStatusFlags({
   return (
     <div className="flex flex-wrap gap-1" data-testid="inspector-status-flags">
       {visibleBadges.map((badge) => (
-        <StatusBadge
-          key={badge.label}
-          label={badge.label}
-          className={badge.className}
-        />
+        <Badge key={badge.label} size="sm" variant={badge.variant}>
+          {badge.label}
+        </Badge>
       ))}
     </div>
   );

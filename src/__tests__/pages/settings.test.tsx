@@ -5,7 +5,7 @@ import { render, screen, fireEvent, act } from '@testing-library/react';
  */
 import React from 'react';
 
-import { Toggle } from '@/components/settings/SettingsShared';
+import { Switch } from '@/components/ui';
 import { modeAvailability } from '@/lib/multiplayer/modeAvailability';
 import { useAccessibilityStore } from '@/stores/useAccessibilityStore';
 import { useAppearanceStore } from '@/stores/useAppearanceStore';
@@ -472,7 +472,7 @@ describe('Settings Page', () => {
 
 it('names a settings switch with its visible label', () => {
   const onChange = jest.fn();
-  render(<Toggle label="Show previews" checked={false} onChange={onChange} />);
+  render(<Switch label="Show previews" checked={false} onChange={onChange} />);
   fireEvent.click(screen.getByRole('switch', { name: 'Show previews' }));
   expect(onChange).toHaveBeenCalledWith(true);
 });
