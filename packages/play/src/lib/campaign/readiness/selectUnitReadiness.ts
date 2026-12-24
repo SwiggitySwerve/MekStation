@@ -230,7 +230,7 @@ export function selectUnitReadiness({
         code: 'pilot_unavailable',
         severity: 'blocker',
         subjectId: unit.unitId,
-        message: `${pilot.pilotName} is ${pilot.departureReason ?? pilot.status} and cannot deploy.`,
+        message: `${pilot.pilotName} ${pilot.departureReason ? `has ${pilot.departureReason}` : `is ${pilot.status}`} and cannot deploy.`,
       });
     }
   } else {
