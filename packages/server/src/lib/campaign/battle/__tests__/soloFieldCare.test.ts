@@ -57,7 +57,7 @@ it('treats real battle wounds and trains the same pilot before the next paid mis
   await expectSameCustomPlay(async (mode) => {
     const { designId, access, first, final } = await findSoloBattle({
       needs: "two wounds for alpha's pilot in a 'Mech with no location lost",
-      firstSeed: 37,
+      firstSeed: 61,
       seeds: 250,
       play: async (rngSeed) => {
         restartWithLibrary();
@@ -67,7 +67,7 @@ it('treats real battle wounds and trains the same pilot before the next paid mis
           currentDate: '2026-01-01T00:00:00.000Z',
           rngSeed,
         });
-        const first = await deploy(access, 'field-care', 'atlas-as7-d');
+        const first = await deploy(access, 'field-care', 'marauder-mad-3r');
         const { id, events } = first.session;
         const final = simulateSoloBattle(access, id, events.length);
         return { designId, access, first, final };
