@@ -162,6 +162,18 @@ export function forecastByWeaponId(
   return projectComposerAssignments(intent, context).forecasts;
 }
 
+/** The weapons declared earlier this turn, then the drafted volley's. */
+export function composedWeaponIds(
+  intent: IAttackIntentState,
+  session: IGameSession,
+  attackerId: string,
+): readonly string[] {
+  return [
+    ...declaredWeaponIdsForTurn(session, attackerId),
+    ...selectVolleyGroups(intent).flatMap(({ weaponIds }) => weaponIds),
+  ];
+}
+
 type VolleyGroup = ReturnType<typeof selectVolleyGroups>[number];
 
 interface IComposerProjection {
@@ -321,6 +333,7 @@ function projectVolleyGroups(
     : session.currentState;
   if (!viewState.units[attackerId]) return result;
 
+  const declaredWeaponIds = composedWeaponIds(intent, session, attackerId);
   for (const group of groups) {
     const { targetId, weaponIds, modesByWeaponId } = group;
     const targetUnit = viewState.units[targetId];
@@ -376,10 +389,7 @@ function projectVolleyGroups(
       attacker,
       targetUnitId: targetId,
       primaryTargetId,
-      declaredWeaponIds: [
-        ...declaredWeaponIdsForTurn(session, attackerId),
-        ...selectVolleyGroups(intent).flatMap((each) => each.weaponIds),
-      ],
+      declaredWeaponIds,
       combatState,
       optionalRules: session.config?.optionalRules,
       environmentalConditions: session.config?.environmentalConditions,

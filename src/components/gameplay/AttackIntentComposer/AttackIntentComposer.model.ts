@@ -27,6 +27,7 @@ import type {
 
 import { getAmmoExplosionTN, getShutdownTN } from '@/constants/heat';
 import {
+  composedWeaponIds,
   projectComposerAssignments,
   projectFocusedTargetPreview,
 } from '@/lib/battle-session/planning/attackForecast';
@@ -58,6 +59,7 @@ import {
   loadedStatus,
   mmlOutOfIndirectRounds,
 } from '@/utils/gameplay/mmlRounds';
+import { proneFireBlockedReason } from '@/utils/gameplay/proneFire';
 import { combatComputerCooling } from '@/utils/gameplay/quirkModifiers';
 import { hasTwoTurrets } from '@/utils/gameplay/vehicleFiringArc';
 import {
@@ -348,11 +350,30 @@ export function buildWeaponPaletteRows(
         !mmlOutOfIndirectRounds(weapon.id, weapon.name, unit.ammoState),
     )
     .map((weapon) => ({ ...weapon, mode: 'Indirect' as const }));
+  const proneFire = {
+    optionalRules: session.config?.optionalRules,
+    declaredWeaponIds: composedWeaponIds(
+      intent,
+      session,
+      context.attackerId ?? unit.id,
+    ),
+    roster: context.weapons,
+  };
   const legalityByWeaponId = new Map(
     [
       ...inReach(context.weapons),
       ...inReach(lobbed).filter((option) => option.available),
-    ].map((option) => [option.weaponId, option]),
+    ].map((option) => {
+      const prone = proneFireBlockedReason(
+        unit,
+        context.weapons.find(({ id }) => id === option.weaponId) ?? {},
+        proneFire,
+      );
+      return [
+        option.weaponId,
+        prone ? { ...option, available: false, blockedReason: prone } : option,
+      ];
+    }),
   );
   const primaryTargetId = selectPrimaryTargetId(intent);
   const turrets = buildTurretControls(unit, session, intent);
