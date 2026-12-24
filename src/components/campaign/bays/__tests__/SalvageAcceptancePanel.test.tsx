@@ -75,7 +75,7 @@ describe('SalvageAcceptancePanel', () => {
     );
     expect(screen.getByTestId('salvage-accept-awarded-atlas')).toBeEnabled();
     expect(screen.getByTestId('salvage-value-total')).toHaveTextContent(
-      '0 C-Bills',
+      '0 C-bills',
     );
     fireEvent.click(screen.getByTestId('salvage-accept-awarded-atlas'));
     expect(onDecide).toHaveBeenCalledWith('awarded-atlas', 'accepted');
@@ -142,7 +142,7 @@ describe('SalvageAcceptancePanel', () => {
     );
     // SAMPLE_SALVAGE_BAY has one accepted item worth 200,000.
     expect(screen.getByTestId('salvage-value-total')).toHaveTextContent(
-      '200,000 C-Bills',
+      '200,000 C-bills',
     );
   });
 
@@ -156,7 +156,7 @@ describe('SalvageAcceptancePanel', () => {
     render(<SalvageAcceptancePanel salvageBay={bay} onDecide={() => {}} />);
     // 4,000,000 + 200,000 = 4,200,000 — the declined 60,000 is excluded.
     expect(screen.getByTestId('salvage-value-total')).toHaveTextContent(
-      '4,200,000 C-Bills',
+      '4,200,000 C-bills',
     );
   });
 
@@ -171,7 +171,7 @@ describe('SalvageAcceptancePanel', () => {
       <SalvageAcceptancePanel salvageBay={before} onDecide={() => {}} />,
     );
     expect(screen.getByTestId('salvage-value-total')).toHaveTextContent(
-      '200,000 C-Bills',
+      '200,000 C-bills',
     );
 
     const after: ISalvageBayItem[] = [
@@ -180,7 +180,7 @@ describe('SalvageAcceptancePanel', () => {
     ];
     rerender(<SalvageAcceptancePanel salvageBay={after} onDecide={() => {}} />);
     expect(screen.getByTestId('salvage-value-total')).toHaveTextContent(
-      '260,000 C-Bills',
+      '260,000 C-bills',
     );
   });
 

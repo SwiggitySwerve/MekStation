@@ -97,7 +97,7 @@ describe('GM ledger corrections chosen by the GM', () => {
     expect(
       screen.getByTestId('gm-ledger-preview-net-effect'),
     ).toHaveTextContent(
-      '1,000,000.00 C-bills -> 1,001,200.00 C-bills (+1,200.00 C-bills)',
+      '1,000,000 C-bills -> 1,001,200 C-bills (+1,200 C-bills)',
     );
     expect(screen.getByTestId('gm-ledger-preview-date')).toHaveTextContent(
       '3025-02-02 -> 3025-02-02',
@@ -114,10 +114,10 @@ describe('GM ledger corrections chosen by the GM', () => {
     expect(applied[1].finances?.balance.amount).toBe(1_001_400);
     expect(applied[1].finances?.transactions).toHaveLength(4);
     expect(screen.getByTestId('gm-ledger-player-log')).toHaveTextContent(
-      'Funds corrected by +1,200.00 C-bills.',
+      'Funds corrected by +1,200 C-bills.',
     );
     expect(screen.getByTestId('gm-ledger-player-log')).toHaveTextContent(
-      'Funds corrected by +200.00 C-bills.',
+      'Funds corrected by +200 C-bills.',
     );
     expect(screen.getByTestId('gm-ledger-private-log')).toHaveTextContent(
       'Billed twice',

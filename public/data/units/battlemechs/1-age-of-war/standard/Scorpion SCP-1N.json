@@ -5,7 +5,7 @@
   "unitType": "BattleMech",
   "configuration": "Quad",
   "techBase": "INNER_SPHERE",
-  "rulesLevel": "STANDARD",
+  "rulesLevel": "INTRODUCTORY",
   "era": "AGE_OF_WAR",
   "year": 2570,
   "tonnage": 55,

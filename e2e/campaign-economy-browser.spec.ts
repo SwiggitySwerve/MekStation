@@ -431,7 +431,7 @@ test.describe('Campaign economy browser proof', () => {
           page.getByTestId('dashboard-card-day-advance'),
         ).toBeVisible();
         await expect(page.getByTestId('finances-balance')).toContainText(
-          '2,500,000.00 C-bills',
+          '2,500,000 C-bills',
         );
         const dateBefore = await page
           .getByTestId('day-advance-current-date')
@@ -558,11 +558,11 @@ test.describe('Campaign economy browser proof', () => {
         await waitForLoadedCampaign(page, seeded.campaignId);
         await expect(page.getByTestId('finances-panel')).toBeVisible();
         await expect(page.getByTestId('finances-balance')).toContainText(
-          '2,500,000.00 C-bills',
+          '2,500,000 C-bills',
         );
         await page.getByTestId('loan-submit').click();
         await expect(page.getByTestId('finances-balance')).toContainText(
-          '3,500,000.00 C-bills',
+          '3,500,000 C-bills',
         );
         await expect(page.getByTestId('finances-ledger')).toBeVisible();
         await expect(page.getByTestId('finances-loan-list')).toBeVisible();
@@ -572,7 +572,7 @@ test.describe('Campaign economy browser proof', () => {
           loanCount: 1,
         });
         expect(financeSnapshot.ledgerDescriptions).toContain(
-          'Loan disbursement: 1,000,000.00 C-bills',
+          'Loan disbursement: 1,000,000 C-bills',
         );
 
         await saveCampaignInContext(page);
@@ -580,7 +580,7 @@ test.describe('Campaign economy browser proof', () => {
         await waitForLoadedCampaign(page, seeded.campaignId);
         await expect(page.getByTestId('finances-panel')).toBeVisible();
         await expect(page.getByTestId('finances-balance')).toContainText(
-          '3,500,000.00 C-bills',
+          '3,500,000 C-bills',
         );
         await expect(page.getByTestId('finances-loan-list')).toBeVisible();
         const reloadedFinanceSnapshot = await readCampaignEconomySnapshot(page);
@@ -589,7 +589,7 @@ test.describe('Campaign economy browser proof', () => {
           loanCount: 1,
         });
         expect(reloadedFinanceSnapshot.ledgerDescriptions).toContain(
-          'Loan disbursement: 1,000,000.00 C-bills',
+          'Loan disbursement: 1,000,000 C-bills',
         );
 
         await page.goto(`/gameplay/campaigns/${seeded.campaignId}`);

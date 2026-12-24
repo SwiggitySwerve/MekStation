@@ -58,10 +58,6 @@ describe('CreateMatchForm', () => {
     });
     expect(checkbox).toBeDisabled();
     expect(checkbox).not.toBeChecked();
-    expect(checkbox).toHaveAttribute(
-      'aria-describedby',
-      'cm-fogOfWar-description',
-    );
     expect(checkbox).toHaveAccessibleDescription(
       'Fog of war is unavailable in multiplayer in this release.',
     );

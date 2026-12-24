@@ -298,6 +298,47 @@ describe('BattleMech catalog', () => {
     });
   });
 
+  it('keeps the file of a shipped design and corrects its rules level', () => {
+    const file = '3-succession-wars/advanced/Gun GN-2O.json';
+    const old = { chassis: 'Gun', model: 'GN-2O', rulesLevel: 'ADVANCED' };
+    const files = {
+      'meks/gun.mtf': mtf('Gun', 'GN-2O', 'rules level:2'),
+      'meks/new.mtf': mtf('Gun', 'GN-3', 'rules level:2'),
+      [`shipped/${file}`]: JSON.stringify({ id: 'gun-gn-2o', ...old }),
+      'shipped/index.json': JSON.stringify({
+        units: [{ id: 'gun-gn-2o', ...old, path: file }],
+      }),
+    };
+    withFiles(files, (folder) => {
+      const shipped = path.join(folder, 'shipped');
+      // Named, or found because it is the folder that the run writes to.
+      for (const options of [
+        { preserveIdsFrom: shipped },
+        { output: shipped },
+      ]) {
+        const { files: written } = build(folder, options);
+        expect([...written.keys()].sort()).toStrictEqual([
+          file,
+          '3-succession-wars/standard/Gun GN-3.json',
+          'index.json',
+        ]);
+        expect(JSON.parse(written.get(file) ?? '')).toMatchObject({
+          id: 'gun-gn-2o',
+          rulesLevel: 'STANDARD',
+        });
+        expect(
+          JSON.parse(written.get('index.json') ?? '').units,
+        ).toContainEqual(
+          expect.objectContaining({
+            id: 'gun-gn-2o',
+            rulesLevel: 'STANDARD',
+            path: file,
+          }),
+        );
+      }
+    });
+  });
+
   it('never gives a new design the id of an old one', () => {
     // The nickname of the Phoenix Hawk moved from the model to the chassis.
     const retired = 'phoenix-hawk-l-fenikkusu-taka-pxh-11k';

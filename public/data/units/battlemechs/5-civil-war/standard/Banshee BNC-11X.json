@@ -5,7 +5,7 @@
   "unitType": "BattleMech",
   "configuration": "Biped",
   "techBase": "MIXED",
-  "rulesLevel": "UNOFFICIAL",
+  "rulesLevel": "EXPERIMENTAL",
   "era": "CIVIL_WAR",
   "year": 3076,
   "tonnage": 95,

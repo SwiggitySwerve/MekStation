@@ -22,7 +22,7 @@ import { Badge, Card, EmptyState } from '@/components/ui';
 import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import { computeDailyRepayment } from '@/types/campaign/CampaignLoan';
 import { displayTransactionType } from '@/types/campaign/enums/TransactionType';
-import { Money } from '@/types/campaign/Money';
+import { Money, withWholeCBills } from '@/types/campaign/Money';
 
 import { FinanceSummarySection } from './FinanceSummarySection';
 
@@ -113,7 +113,7 @@ function Ledger({ transactions }: LedgerProps): React.ReactElement {
         >
           <div className="min-w-0">
             <p className="text-text-theme-primary truncate text-sm">
-              {tx.description}
+              {withWholeCBills(tx.description)}
             </p>
             <p className="text-text-theme-secondary mt-0.5 text-xs">
               {formatCampaignDate(new Date(tx.date))} ·{' '}

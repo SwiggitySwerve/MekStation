@@ -1,6 +1,8 @@
 import type { ICampaignAuthoritativeState } from '@/types/campaign/CampaignSync';
 import type { IGuestProposal } from '@/types/campaign/CoopCampaign';
 
+import { formatCBills } from '@/types/campaign/Money';
+
 // =============================================================================
 // Context derivation — campaign context for the host review surface
 // =============================================================================
@@ -30,7 +32,7 @@ export function describeProposalEffect(proposal: IGuestProposal): string {
   const intent = proposal.intent;
   switch (intent.kind) {
     case 'HirePilot':
-      return `Hire pilot ${intent.payload.pilot.name} for ${formatCbills(
+      return `Hire pilot ${intent.payload.pilot.name} for ${formatCBills(
         intent.payload.cost,
       )}`;
     case 'HireOffer':
@@ -39,11 +41,11 @@ export function describeProposalEffect(proposal: IGuestProposal): string {
     case 'AcceptContract':
       return `Accept contract ${intent.payload.contract.name}`;
     case 'SpendFunds':
-      return `Spend ${formatCbills(intent.payload.amount)} — ${
+      return `Spend ${formatCBills(intent.payload.amount)} — ${
         intent.payload.reason
       }`;
     case 'AllocateSalvage':
-      return `Allocate ${formatCbills(intent.payload.value)} of salvage`;
+      return `Allocate ${formatCBills(intent.payload.value)} of salvage`;
     case 'AdvanceDay':
       return `Advance the campaign day by ${intent.payload.days ?? 1}${
         intent.payload.travelToSystemId
@@ -62,9 +64,4 @@ export function describeProposalEffect(proposal: IGuestProposal): string {
       return 'Unknown campaign action';
     }
   }
-}
-
-/** Format a C-bill amount with thousands separators for the review UI. */
-function formatCbills(amount: number): string {
-  return `${Math.round(amount).toLocaleString('en-US')} C-bills`;
 }

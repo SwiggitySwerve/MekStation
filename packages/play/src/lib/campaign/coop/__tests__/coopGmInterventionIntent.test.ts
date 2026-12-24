@@ -23,7 +23,7 @@ function fundsEffect(
     interventionId,
     transactionId: interventionId,
     changedStateRefs: ['campaign:c:finances'],
-    publicSummary: 'Merchant charge corrected by +2,500.00 C-bills.',
+    publicSummary: 'Merchant charge corrected by +2,500 C-bills.',
     before: { balanceCents: 38_000_000, transactionIds: [] },
     after: {
       balanceCents: 38_250_000,
@@ -56,7 +56,7 @@ describe('gmFundsInterventionIntent', () => {
       intentId: `gm-intervention-${approvalId}`,
       payload: {
         interventionId: approvalId,
-        summary: 'Merchant charge corrected by +2,500.00 C-bills.',
+        summary: 'Merchant charge corrected by +2,500 C-bills.',
         deltaCBills: 2500,
       },
     });

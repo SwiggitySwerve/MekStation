@@ -15,11 +15,6 @@ export function validateWarShip(unit: IWarShip): {
   const warnings: string[] = [];
   const infos: string[] = [];
 
-  if (unit.tonnage < 50000) {
-    warnings.push(
-      'WarShip tonnage is unusually low (typical minimum 100,000 tons)',
-    );
-  }
   if (unit.tonnage > 2500000) {
     errors.push('WarShip tonnage cannot exceed 2,500,000 tons');
   }
@@ -34,14 +29,6 @@ export function validateWarShip(unit: IWarShip): {
     'WarShip must have at least 1 safe thrust',
     'WarShip must have at least 1 SI',
   );
-
-  if (unit.crewConfiguration.crew < 100) {
-    warnings.push('WarShip has unusually small crew');
-  }
-
-  if (unit.gravityDecks.length === 0) {
-    warnings.push('WarShip has no gravity decks (crew comfort issue)');
-  }
 
   return { errors, warnings, infos };
 }

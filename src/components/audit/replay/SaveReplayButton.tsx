@@ -6,7 +6,7 @@ import { useState } from 'react';
 
 import type { IGameEvent } from '@/types/gameplay';
 
-import { Button } from '@/components/ui/Button';
+import { Button, Notice } from '@/components/ui';
 import { downloadTextFile } from '@/utils/downloadTextFile';
 
 import { parseNdjsonEvents } from './JsonlFileLoader';
@@ -36,11 +36,9 @@ export function SaveReplayButton({
       <Button variant="secondary" onClick={save}>
         Save Replay
       </Button>
-      {refused && (
-        <p role="alert" className="text-sm text-amber-400">
-          This battle could not be saved as a replay file.
-        </p>
-      )}
+      <Notice>
+        {refused && 'This battle could not be saved as a replay file.'}
+      </Notice>
     </div>
   );
 }

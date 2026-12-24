@@ -48,7 +48,7 @@ import { nowIso } from '@/types/multiplayer/Protocol';
 const MATCH_ID = 'match-u97';
 const HOST = 'pid_host';
 const GUEST = 'pid_guest';
-const SUMMARY = 'Merchant charge corrected by +2,500.00 C-bills.';
+const SUMMARY = 'Merchant charge corrected by +2,500 C-bills.';
 const PRIVATE_KEYS = [
   'privateMetadata',
   'reason',

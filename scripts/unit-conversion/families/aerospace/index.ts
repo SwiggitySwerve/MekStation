@@ -5,6 +5,7 @@
 import path from 'node:path';
 
 import cockpitCodes from '@/types/formats/blk-aerospace-cockpit.json';
+import { isBombBayName } from '@/utils/construction/aerospace/bombBays';
 import { calculateMaxThrust } from '@/utils/construction/aerospace/thrustCalculations';
 import {
   getAerospaceWeightClass,
@@ -245,10 +246,7 @@ function convert(source: BlkFile, warn: Warn): Unit | undefined {
     tags,
     smallCraft ? SMALL_CRAFT_EQUIPMENT : FIGHTER_EQUIPMENT,
   );
-  // MiscType.createLAMBombBay registers exactly "Bomb Bay".
-  const bombs = equipment.filter(
-    ({ name }) => name.toLowerCase() === 'bomb bay',
-  ).length;
+  const bombs = equipment.filter(({ name }) => isBombBayName(name)).length;
   const craft = smallCraftFields(tags, qualifiers.transporters);
 
   return {

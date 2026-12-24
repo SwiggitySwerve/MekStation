@@ -136,7 +136,7 @@ function DesktopSettingsDialogShell({
               {dialog.decision?.action === 'reset' ? 'Cancel' : 'Keep editing'}
             </Button>
             <Button
-              variant="danger"
+              variant="danger-confirm"
               onClick={dialog.approveDecision}
               disabled={dialog.isSaving}
             >

@@ -7,6 +7,7 @@
  * @module utils/formatting/gameValueFormatters
  */
 
+import { wholeCBills } from '@/types/campaign/Money';
 import { formatTonnage, roundTonnage } from '@/utils/physical/tonnage';
 
 /**
@@ -69,7 +70,7 @@ export function formatCost(cbills: number): string {
     const value = cbills / 1_000;
     return `${value.toFixed(value < 10 ? 1 : 0).replace(/\.0$/, '')}K C-Bills`;
   }
-  return `${cbills.toLocaleString('en-US')} C-Bills`;
+  return `${wholeCBills(cbills)} C-Bills`;
 }
 
 /**
@@ -82,7 +83,7 @@ export function formatCost(cbills: number): string {
  * formatCostFull(1500000) // "1,500,000 C-Bills"
  */
 export function formatCostFull(cbills: number): string {
-  return `${cbills.toLocaleString('en-US')} C-Bills`;
+  return `${wholeCBills(cbills)} C-Bills`;
 }
 
 /**

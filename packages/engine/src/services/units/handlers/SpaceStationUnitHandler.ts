@@ -120,9 +120,9 @@ export class SpaceStationUnitHandler extends AbstractUnitTypeHandler<ISpaceStati
     const escapePods = document.escapePod || 0;
     const lifeBoats = document.lifeBoat || 0;
 
-    // Tonnage validation (Space Stations: 5,000+ tons typically)
-    if (document.tonnage < 5000) {
-      warnings.push('Space stations are typically at least 5,000 tons');
+    // TestAdvancedAerospace.getMinTonnage (:208-215, MegaMek 48fcb2f64)
+    if (document.tonnage < 2000) {
+      warnings.push('Space stations weigh at least 2,000 tons');
     }
 
     return {

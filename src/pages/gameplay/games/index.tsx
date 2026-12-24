@@ -10,7 +10,16 @@ import { useCallback, useId, useState } from 'react';
 
 import { guidedBattleLink } from '@/components/common/gameplayNavItems';
 import { ModeAvailabilityNotice } from '@/components/multiplayer/ModeAvailabilityNotice';
-import { PageLayout, Card, Button, EmptyState, Badge } from '@/components/ui';
+import {
+  PageLayout,
+  Card,
+  Button,
+  EmptyState,
+  Badge,
+  Input,
+  LoadingState,
+  Notice,
+} from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { isModeDisabled } from '@/lib/multiplayer/modeAvailability';
 import { normalizeRoomCode } from '@/lib/p2p/roomCodes';
@@ -228,13 +237,15 @@ export default function GamesListPage(): React.ReactElement {
               Create Lobby
             </Button>
             <div className="flex gap-2">
-              <input
-                aria-label="Networked 1v1 room code"
-                value={joinCode}
-                onChange={(event) => setJoinCode(event.target.value)}
-                placeholder="Room code"
-                className="border-border-theme bg-surface-deep text-text-theme-primary min-h-[44px] rounded-lg border px-3 text-sm uppercase"
-              />
+              <div className="w-48 min-w-0">
+                <Input
+                  aria-label="Networked 1v1 room code"
+                  value={joinCode}
+                  onChange={(event) => setJoinCode(event.target.value)}
+                  placeholder="Room code"
+                  className="uppercase"
+                />
+              </div>
               <Button
                 variant="secondary"
                 onClick={handleJoinNetworked}
@@ -250,22 +261,14 @@ export default function GamesListPage(): React.ReactElement {
             </div>
           </div>
         </div>
-        {networkError && (
-          <p className="mt-3 text-sm text-rose-300" role="alert">
-            {networkError}
-          </p>
-        )}
+        <Notice className="mt-3">{networkError}</Notice>
       </section>
 
       {/* Games Grid */}
       {history.status === 'loading' ? (
-        <p className="text-text-theme-secondary" role="status">
-          Loading games...
-        </p>
+        <LoadingState message="Loading games..." />
       ) : history.status === 'error' ? (
-        <p className="text-sm text-rose-300" role="alert">
-          Failed to load games
-        </p>
+        <Notice>Failed to load games</Notice>
       ) : history.games.length === 0 ? (
         <EmptyState
           data-testid="games-empty-state"
