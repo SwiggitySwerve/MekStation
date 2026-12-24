@@ -13,7 +13,14 @@ import {
   LEVELS,
   MountLevel,
 } from '@/components/gameplay/miniatureAssets/weaponGeometry';
-import { isLauncherStyle } from '@/components/gameplay/miniatureAssets/weapons/layout';
+import {
+  isLauncherStyle,
+  launcherOpenings,
+} from '@/components/gameplay/miniatureAssets/weapons/layout';
+import {
+  gunExtents,
+  gunFactors,
+} from '@/components/gameplay/miniatureAssets/weaponSize';
 import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
 import { HardpointFacing } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 import {
@@ -92,6 +99,8 @@ const racks = [
   'SRM 2',
   'SRM 4',
   'SRM 6',
+  'Streak SRM 2',
+  'Streak SRM 6',
   'LRM 5',
   'LRM 10',
   'LRM 15',
@@ -193,20 +202,66 @@ function backing(plate: Tree, armor: Tree, flat: boolean) {
   return samples ? supported / samples : 0;
 }
 
-// The armor behind a rack must stay behind its face and the floors of its
-// tubes, or it shows through them. Count the samples where it does not.
-function blockedTubes(rack: Tree, armor: Tree): number {
+// Read the round holes off the flat front of a rack: the width and height of
+// each, through its middle. The face is the depth most of the front has. The
+// armor must stay behind that face and the floors of the tubes, or it shows
+// through them: count the samples where it does not. The fittings further
+// back on the box may lie inside the armor.
+function rackFront(rack: Tree, armor: Tree) {
   const { min, max } = rack.box;
   const ray = new Ray(new Vector3(), new Vector3(0, -1, 0)),
-    hit = new Vector3();
-  let blocked = 0;
-  for (let x = min.x + 0.05; x < max.x; x += 0.1)
-    for (let z = min.z + 0.05; z < max.z; z += 0.1) {
-      ray.origin.set(x, AHEAD, z);
-      const face = depth(rack, ray, hit);
-      if (Number.isFinite(face) && depth(armor, ray, hit) <= face) blocked++;
+    hit = new Vector3(),
+    step = 0.1;
+  const front = (x: number, z: number, tree = rack) => {
+    ray.origin.set(x, AHEAD, z);
+    return AHEAD - depth(tree, ray, hit);
+  };
+  const nx = Math.floor((max.x - min.x) / step),
+    nz = Math.floor((max.z - min.z) / step);
+  const x = (i: number) => min.x + (i + 0.5) * step;
+  const z = (j: number) => min.z + (j + 0.5) * step;
+  const at = Array.from({ length: nx * nz }, (_, k) =>
+    front(x(k % nx), z(Math.floor(k / nx))),
+  );
+  const common = new Map<number, number>();
+  for (const y of at) {
+    const key = Math.round(y * 50);
+    common.set(key, (common.get(key) ?? 0) + 1);
+  }
+  const face =
+    [...common].reduce((a, b) => (b[1] > a[1] ? b : a))[0] / 50 - 0.03;
+  const blocked = at.filter(
+    (y, k) =>
+      y > max.y - 1 && front(x(k % nx), z(Math.floor(k / nx)), armor) >= y,
+  ).length;
+  const seen = new Set<number>();
+  const tubes = at.flatMap((_, first): [number, number][] => {
+    const hole: number[] = [];
+    const queue = [first];
+    let inside = true;
+    for (let k = queue.pop(); k !== undefined; k = queue.pop()) {
+      if (seen.has(k) || !(at[k] < face)) continue;
+      seen.add(k);
+      hole.push(k);
+      const i = k % nx,
+        j = Math.floor(k / nx);
+      if (!i || !j || i === nx - 1 || j === nz - 1) inside = false;
+      else queue.push(k - 1, k + 1, k - nx, k + nx);
     }
-  return blocked;
+    // One sample alone is a gap between two parts of the frame.
+    if (!inside || hole.length < 5) return [];
+    const mean = (f: (k: number) => number) =>
+      hole.reduce((sum, k) => sum + f(k), 0) / hole.length;
+    const cx = mean((k) => x(k % nx)),
+      cz = mean((k) => z(Math.floor(k / nx)));
+    const reach = (dx: number, dz: number) => {
+      let d = 0;
+      while (d < 9 && front(cx + dx * d, cz + dz * d) < face) d += 0.02;
+      return d;
+    };
+    return [[reach(-1, 0) + reach(1, 0), reach(0, -1) + reach(0, 1)]];
+  });
+  return { tubes, blocked };
 }
 
 // Enclose two nozzle diameters of free travel in a square prism along the
@@ -387,11 +442,37 @@ for (const level of LEVELS) {
             const [gun] = hardware.weapons;
             const all = [...hardware.supports, ...gun];
             expect([key, crosses(meshTree(all), armor)]).toEqual([key, true]);
-            if (seat.podFace && isLauncherStyle(styles[0]))
-              expect([key, blockedTubes(meshTree(all), armor)]).toEqual([
+            if (
+              id !== 'battery' &&
+              isLauncherStyle(styles[0]) &&
+              (seat.section === S.LEFT_TORSO || seat.section === S.RIGHT_TORSO)
+            ) {
+              // One size per launcher: the face of the table with a round
+              // tube of the table's bore for every missile.
+              const [style] = styles;
+              const rack = meshTree(gun);
+              const { min, max } = rack.box;
+              const table = gunExtents(style, level, { tonnage });
+              expect([
                 key,
-                0,
+                +((max.x - min.x) / table.width).toFixed(2),
+                +((max.z - min.z) / table.height).toFixed(2),
+              ]).toEqual([key, 1, 1]);
+              const { mouth } = gunFactors(style, { tonnage });
+              const { tubes, blocked } = rackFront(rack, armor);
+              expect([key, tubes.length]).toEqual([
+                key,
+                launcherOpenings(style),
               ]);
+              // The bevel narrows the drawn hole of some modules a little.
+              const odd = tubes.filter(
+                ([w, h]) =>
+                  Math.abs(w / h - 1) > 0.1 ||
+                  [w, h].some((v) => Math.abs(v / mouth! - 1) > 0.15),
+              );
+              expect([key, odd]).toEqual([key, []]);
+              expect([key, blocked]).toEqual([key, 0]);
+            }
             if (stockGun) {
               // A wedge, plate or heel bears on the armor with its rear face,
               // and a gun without one with its own back.

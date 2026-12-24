@@ -369,7 +369,7 @@
         "kind": "seat",
         "seatId": "lt-01-low",
         "rest": {
-          "origin": [-4.5, 5.742, 32.85],
+          "origin": [-4.5, 3.1, 32.85],
           "forward": [0, 1, 0],
           "up": [0, 0, 1],
           "scale": 1
@@ -380,11 +380,6 @@
         "width": 4.3,
         "height": 2.95,
         "length": 9.2
-      },
-      "saddle": {
-        "center": [0, -0.391028, 0],
-        "size": [3.1, 1.02225, 2.1],
-        "rake": [0.064, 0.641]
       }
     },
     {
@@ -437,8 +432,8 @@
         "length": 9.2
       },
       "saddle": {
-        "center": [1.5, 0.1, 0.5],
-        "size": [3, 1.3, 2]
+        "center": [1.5, 0.1, -0.5],
+        "size": [3, 1.3, 1.9]
       }
     },
     {
@@ -647,7 +642,7 @@
         "kind": "seat",
         "seatId": "lt-front",
         "rest": {
-          "origin": [-4.626, 5.52, 37.33],
+          "origin": [-4.5, 3.15, 37.4],
           "forward": [0, 1, 0],
           "up": [0, 0, 1],
           "scale": 0.81216
@@ -656,19 +651,7 @@
       "existing": true,
       "moved": {
         "from": [-8.665625, 2.812538573236084, 39.509375],
-        "why": "Set the ten ports in two vertical files on the left chest slope, clear of the center vents."
-      },
-      "podFace": {
-        "width": 3.0782111899133175,
-        "height": 7.129137115839244,
-        "front": 1.4775413711583925
-      },
-      "collarFront": 1.4775413711583925,
-      "emptyCover": {
-        "width": 3.0782111899133175,
-        "height": 7.129137115839244,
-        "depth": 1.6745468873128446,
-        "retainDoor": true
+        "why": "Center the gun on the left chest panel and sink it, so its face stands just ahead of the armor."
       }
     },
     {
@@ -954,7 +937,7 @@
         "kind": "seat",
         "seatId": "rt-01-low",
         "rest": {
-          "origin": [4.5, 5.255, 32.85],
+          "origin": [4.5, 3.1, 32.85],
           "forward": [0, 1, 0],
           "up": [0, 0, 1],
           "scale": 1
@@ -965,11 +948,6 @@
         "width": 4.3,
         "height": 2.95,
         "length": 9.2
-      },
-      "saddle": {
-        "center": [0, -0.26667, 0],
-        "size": [3.1, 0.7725, 2.1],
-        "rake": [-0.037, 0.443]
       }
     },
     {
@@ -1022,8 +1000,8 @@
         "length": 9.2
       },
       "saddle": {
-        "center": [-1.5, 0.1, 0.5],
-        "size": [3, 1.3, 2]
+        "center": [-1.5, 0.1, -0.5],
+        "size": [3, 1.3, 1.9]
       }
     },
     {
@@ -1232,7 +1210,7 @@
         "kind": "seat",
         "seatId": "rt-front",
         "rest": {
-          "origin": [4.626, 5.12, 37.33],
+          "origin": [4.5, 3.25, 37.4],
           "forward": [0, 1, 0],
           "up": [0, 0, 1],
           "scale": 0.81216
@@ -1241,19 +1219,7 @@
       "existing": true,
       "moved": {
         "from": [6.021875000000001, 5.055256792993164, 38.334374999999994],
-        "why": "Sink the rack into the right chest slope opposite the left one."
-      },
-      "podFace": {
-        "width": 3.0782111899133175,
-        "height": 7.129137115839244,
-        "front": 2.093183609141056
-      },
-      "collarFront": 2.093183609141056,
-      "emptyCover": {
-        "width": 3.0782111899133175,
-        "height": 7.129137115839244,
-        "depth": 2.290189125295508,
-        "retainDoor": true
+        "why": "Center the gun on the right chest panel and sink it, so its face stands just ahead of the armor."
       }
     },
     {
