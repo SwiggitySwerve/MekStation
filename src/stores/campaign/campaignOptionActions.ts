@@ -76,7 +76,10 @@ export async function setHomeFaction(
         ? 'This campaign cannot serve that faction.'
         : undefined);
   if (reason) return { applied: false, reason };
-  updateCampaign({ factionId: faction });
+  await updateCampaign({ factionId: faction });
+  // A co-op save the server refuses puts the campaign back.
+  if (getCampaignStore().getState().campaign?.factionId !== faction)
+    return { applied: false, reason: 'The faction could not be saved.' };
   useCampaignPersistenceStore.getState().markDirty();
   return { applied: true };
 }

@@ -6,6 +6,7 @@ import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjectio
 
 import { settledRoster } from '@/lib/campaign/battle/settledRoster';
 import { serializeRosterEntry } from '@/lib/campaign/persistence/rosterEntry';
+import { captureOwnPeople } from '@/lib/campaign/prisoners/captives';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { createContract } from '@/types/campaign/Mission';
@@ -95,7 +96,7 @@ it('wounds or kills each of a destroyed vehicle, the same way every time', () =>
   );
 });
 
-it('lets the enemy capture the living crew of a wreck after a defeat', () => {
+const defeat = (): IPlanBattleOutcomeInput => {
   const base = input(true);
   const contract = {
     ...createContract({
@@ -106,7 +107,7 @@ it('lets the enemy capture the living crew of a wreck after a defeat', () => {
     }),
     status: MissionStatus.ACTIVE,
   };
-  const plan = planBattleOutcome({
+  return {
     ...base,
     campaign: campaignFixture({ missions: new Map([['job', contract]]) }),
     outcome: {
@@ -114,7 +115,25 @@ it('lets the enemy capture the living crew of a wreck after a defeat', () => {
       contractId: 'job',
       report: { ...base.outcome.report, winner: GameSide.Opponent },
     },
-  });
+  };
+};
+
+it('never captures somebody an old injury killed in the battle', () => {
+  const { campaign, outcome } = defeat();
+  const as = (status: CampaignPilotStatus) => {
+    const { held, lost } = captureOwnPeople(
+      campaign,
+      outcome,
+      roster.map((entry) => ({ ...entry, status })),
+    );
+    return held.length + lost.length;
+  };
+  expect(as(CampaignPilotStatus.Active)).toBe(1);
+  expect(as(CampaignPilotStatus.KIA)).toBe(0);
+});
+
+it('lets the enemy capture the living crew of a wreck after a defeat', () => {
+  const plan = planBattleOutcome(defeat());
   const taken = (plan.campaign.capturedPeople ?? []).map(
     ({ pilotId }) => pilotId,
   );

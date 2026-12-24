@@ -113,6 +113,17 @@ describe('force commanders', () => {
         ({ pilotId }) => pilotId,
       );
     expect(eligible(crew(person('gunner', 2)))).toEqual(['gunner']);
+    // A driver chosen earlier stays in command.
+    const chosen = done(
+      base,
+      new Map([
+        ...base.forces,
+        ['alpha', { ...base.forces.get('alpha')!, commanderId: 'driver' }],
+      ]),
+    );
+    expect(commanderOf(chosen, 'alpha', crew(person('gunner', 2)))).toBe(
+      'driver',
+    );
     // Of equals the driver, as before crews had more than one person.
     expect(eligible(crew(person('gunner', 1)))).toEqual(['driver']);
     expect(

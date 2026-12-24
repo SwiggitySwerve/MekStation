@@ -202,7 +202,13 @@ export function planBattleOutcome({
   if (errors.length > 0) {
     throw new Error(errors.join('; '));
   }
-  const captured = captureOwnPeople(campaign, outcome, roster, crewDeltas);
+  const captured = captureOwnPeople(
+    campaign,
+    outcome,
+    // As the battle left them: a strained old injury can have killed someone.
+    roster.map((entry) => ({ ...entry, ...battlePatches.get(entry.pilotId) })),
+    crewDeltas,
+  );
   const pilotPatches = new Map(battlePatches);
   for (const { pilotId } of captured.held) {
     pilotPatches.set(pilotId, {

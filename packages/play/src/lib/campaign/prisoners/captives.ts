@@ -151,6 +151,7 @@ export function captureOwnPeople(
       if (
         delta.side !== GameSide.Player ||
         place < 0 ||
+        itemAt(roster, place).status === CampaignPilotStatus.KIA ||
         already.some((one) => one.pilotId === pilotId) ||
         !leftOnField(outcome, delta) ||
         !isFound(

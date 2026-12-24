@@ -89,12 +89,14 @@ const canCommand = (entry: ICampaignRosterEntry): boolean =>
 
 /**
  * Who commands a force and who else could. The senior person of each of the
- * force's own units is eligible (Unit.java:5867-5896); when nobody is, the
- * commanders of its sub-forces are (MekHQ Formation.java:851-875 at e7adc2c). The player's choice stands while
- * it is eligible (Formation.java:1018-1028). Otherwise the higher rank
- * commands, then the more experienced (Person.java:5837-5858). MekHQ picks at
- * random between full equals; here the first in unit order commands, so the
- * screen and the rules always agree.
+ * force's own units is eligible (Unit.java:5867-5896), or the one of its crew
+ * the player chose, so that a crewmate's promotion takes no command away. When
+ * nobody is, the commanders of its sub-forces are (MekHQ
+ * Formation.java:851-875 at e7adc2c). The player's choice stands while it is
+ * eligible (Formation.java:1018-1028). Otherwise the higher rank commands,
+ * then the more experienced (Person.java:5837-5858). MekHQ picks at random
+ * between full equals; here the first in unit order commands, so the screen
+ * and the rules always agree.
  */
 export function forceCommand(
   forces: ICampaign['forces'],
@@ -114,15 +116,16 @@ export function forceCommand(
   let eligible = force.unitIds.flatMap((unitId) => {
     const unit = roster.units.find((one) => one.unitId === unitId);
     const crew = unit ? crewOf(unit) : [];
+    const able = crew.flatMap(
+      (id) =>
+        roster.pilots.find(
+          (pilot) => pilot.pilotId === id && canCommand(pilot),
+        ) ?? [],
+    );
     return (
-      senior(
-        crew.flatMap(
-          (id) =>
-            roster.pilots.find(
-              (pilot) => pilot.pilotId === id && canCommand(pilot),
-            ) ?? [],
-        ),
-      ) ?? []
+      able.find(({ pilotId }) => pilotId === force.commanderId) ??
+      senior(able) ??
+      []
     );
   });
   if (eligible.length === 0)
