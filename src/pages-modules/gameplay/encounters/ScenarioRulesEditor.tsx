@@ -284,7 +284,7 @@ export function ScenarioRulesEditor({
         </p>
       )}
 
-      <div className="mt-6 space-y-6">
+      <div className="mt-6 max-w-2xl space-y-6">
         {SCENARIO_OPTIONAL_RULES.map(ruleRow)}
         <Disclosure
           title={ruleGroupTitle(CORE_RULES_HEADING, CORE_RULES, optionalRules)}
