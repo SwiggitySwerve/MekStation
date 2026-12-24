@@ -1227,6 +1227,13 @@
       "listing": "https://www.thingiverse.com/thing:3967995",
       "license": "https://creativecommons.org/licenses/by/4.0/",
       "note": "Daniel Graham (Dridge) describes this Hornet as a scratch build in Microsoft 3D Builder. Converted from the complete 10 mm print."
+    },
+    "centurion-original": {
+      "title": "Centurion (original design)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "Original model built in code for MekStation."
     }
   },
   "bodies": [
@@ -5040,7 +5047,7 @@
         "centurion-cn9-ylw2-yen-lo-wang",
         "centurion-cn9-ylw3-yen-lo-wang"
       ],
-      "defaultModel": "centurion-cn11-o",
+      "defaultModel": "centurion-original",
       "models": [
         {
           "id": "centurion-cn11-o",
@@ -5172,6 +5179,27 @@
           "thumbnail": {
             "sha256": "f375165a7e9e6dffa7cfba20a282697c9dd1d8f6db94b215cf9d9605fce11d4a",
             "bytes": 14622
+          }
+        },
+        {
+          "id": "centurion-original",
+          "name": "Original",
+          "source": "centurion-original",
+          "original": "Centurion-CN9-A.stl",
+          "sourceHash": "e10e0f95766cf0c7261a610ccd9032818535d4a3d23ce171d4299d4a45759c17",
+          "board": {
+            "sha256": "51893c4ceacf097793138c86a6c91476d53ab632b3e6af19b25c70a6e9e86686",
+            "bytes": 453704,
+            "triangles": 9032
+          },
+          "studio": {
+            "sha256": "80859a654877c7e4abba9c4e2733fec12d5373081f45418eb4cfc9c18c268cc2",
+            "bytes": 1615980,
+            "triangles": 42656
+          },
+          "thumbnail": {
+            "sha256": "2693665d1a6e863f7118a8b2078eb58bc6acc0a8257542aca1b1e69a1b1b9beb",
+            "bytes": 15294
           }
         }
       ]

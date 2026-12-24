@@ -32,7 +32,8 @@ function crest(part: AddPart): void {
 export function helmet(add: AddPart): void {
   const part: AddPart = (name, m) => add('hd-' + name, m);
   const both = pairs(part);
-  part('frame-neck', zdrum([0, 1.5, 80], 4.3, 5, 16));
+  // The neck stays on the body when the head is lost.
+  add('ct-frame-neck', zdrum([0, 1.5, 80], 4.3, 5, 16));
   part('frame-collar', zdrum([0, 0.6, 82.2], 5.2, 1.5, 24));
   part(
     'skull',

@@ -96,7 +96,11 @@ import { pairedWristRacks } from './wristRacks';
 
 type Status = ReturnType<typeof rosterStatus>;
 
+/** Built without guns: the spine on its sleeve only looks like a barrel. */
+const BUILT_BARE: ReadonlySet<string> = new Set(['centurion-original']);
+
 interface IPrintInput {
+  readonly asset?: { readonly id: string };
   readonly stockId?: string;
   readonly studio: IStripResult['surfaces'];
   readonly board: IStripResult['surfaces'];
@@ -118,6 +122,7 @@ export interface IPairedPrint {
  * and nested assemblies can also supply a shared axis or an entire cut plan.
  * Keep those measurements tied to the surfaces from which they came. */
 function stripPrint({
+  asset,
   stockId,
   studio,
   board,
@@ -127,7 +132,7 @@ function stripPrint({
   status,
 }: IPrintInput) {
   const strip = (surfaces: IStripResult['surfaces']): IStripResult =>
-    identified && status.unarmed
+    (asset && BUILT_BARE.has(asset.id)) || (identified && status.unarmed)
       ? { surfaces, removals: [], warnings: [] }
       : stripGalleryWeapons(surfaces, geometry, roster.loadout);
   const split = identified

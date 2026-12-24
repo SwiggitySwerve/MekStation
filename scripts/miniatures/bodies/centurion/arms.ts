@@ -129,6 +129,19 @@ export function gunArm(add: AddPart): void {
       ),
     ),
   );
+  // Dark root of the barrel, one step inside the collar.
+  part(
+    'frame-root',
+    set(
+      armour(
+        loft([
+          [19, -3.75, 3.75, -3.7, 3.7, 2],
+          [21.1, -3.75, 3.75, -3.7, 3.7, 2],
+        ]),
+        { bevel: 0.22 },
+      ),
+    ),
+  );
   for (const t of [1, -1] as const) {
     const tag = t > 0 ? '-outer' : '-inner';
     const flank = (m: Mesh): Mesh => set(t > 0 ? m : mirrorX(m));

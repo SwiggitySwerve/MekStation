@@ -1,0 +1,107 @@
+{
+  "body": "centurion-original",
+  "surfaceHash": {
+    "studio": "cd8554d7a8cf1866e949962a84eefb6bc22d1ee475078e11668b0c57a55244d4",
+    "board": "809c55bedf8277d436a8df0cf8a92261fff768f4c47d4b468d585f8ed5f8761c"
+  },
+  "seats": [
+    {
+      "id": "ct-front",
+      "location": "Center Torso",
+      "section": "center-torso",
+      "facing": "front",
+      "group": "upper",
+      "anchor": {
+        "kind": "seat",
+        "seatId": "ct-front",
+        "rest": {
+          "origin": [2.1315, 1.746, 36.897],
+          "forward": [0, 1, 0],
+          "up": [0, 0, 1],
+          "scale": 1.0584
+        }
+      },
+      "existing": true,
+      "moved": {
+        "from": [-0.45937499999999964, 4.956618167022705, 36.903124999999996],
+        "why": "Set the laser into the ring of the chest panel, beside the launcher."
+      }
+    },
+    {
+      "id": "ct-rear",
+      "location": "Center Torso",
+      "section": "center-torso",
+      "facing": "rear",
+      "group": "upper",
+      "anchor": {
+        "kind": "seat",
+        "seatId": "ct-rear",
+        "rest": {
+          "origin": [0, -1.648, 37.534],
+          "forward": [0, -1, 0],
+          "up": [0, 0, 1],
+          "scale": 1.0584
+        }
+      },
+      "existing": true,
+      "moved": {
+        "from": [-0.1531249999999993, -3.5758231650390626, 34.453125],
+        "why": "Set the rear laser into its mount high on the spine."
+      }
+    },
+    {
+      "id": "lt-front",
+      "location": "Left Torso",
+      "section": "left-torso",
+      "facing": "front",
+      "group": "upper",
+      "anchor": {
+        "kind": "seat",
+        "seatId": "lt-front",
+        "rest": {
+          "origin": [-2.1315, 5.139, 35.77],
+          "forward": [0, 1, 0],
+          "up": [0, 0, 1],
+          "scale": 0.8467200000000001
+        }
+      },
+      "existing": true,
+      "moved": {
+        "from": [-7.196874999999999, 1.645641451724243, 40.271874999999994],
+        "why": "Stand the launcher upright in its bay, its face just proud of the plate."
+      },
+      "podFace": {
+        "width": 4.16714,
+        "height": 4.9367,
+        "front": 1.35818
+      },
+      "emptyCover": {
+        "width": 4.16714,
+        "height": 4.9367,
+        "depth": 1.9487
+      }
+    },
+    {
+      "id": "ra-front",
+      "location": "Right Arm",
+      "section": "right-forearm",
+      "facing": "front",
+      "group": "upper",
+      "anchor": {
+        "kind": "seat",
+        "seatId": "ra-front",
+        "rest": {
+          "origin": [11.662, 6.503, 32.144],
+          "forward": [0, 1, 0],
+          "up": [0, 0, 1],
+          "scale": 0.818496
+        }
+      },
+      "existing": true,
+      "moved": {
+        "from": [11.790625, 6.84272926793457, 32.615624999999994],
+        "why": "Continue the sleeve of the gun arm with the cannon on its open face."
+      }
+    }
+  ]
+}

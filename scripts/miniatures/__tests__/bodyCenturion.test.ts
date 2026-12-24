@@ -35,7 +35,7 @@ describe('Centurion body', () => {
     expect(entry.inputs ?? []).toEqual([]);
     expect(select(/^WEAPON-/)).toHaveLength(0);
     expect(print.sha256).toBe(
-      'd5ab21f8a3382018ccfa663600a20ed5630e4e7acff59319d9ab2b765bb318f6',
+      'e10e0f95766cf0c7261a610ccd9032818535d4a3d23ce171d4299d4a45759c17',
     );
     expect(encodeStl(entry.make(new Map()).flatMap((p) => p.mesh)).sha256).toBe(
       print.sha256,
@@ -121,10 +121,12 @@ describe('Centurion body', () => {
   });
 
   it('ends the sleeve, the bay and the rear mount in open flat faces', () => {
-    expect(flatEnd(/^ra-collar$/, 1)).toBeGreaterThan(40);
+    expect(flatEnd(/^ra-frame-root$/, 1)).toBeGreaterThan(40);
     expect(flatEnd(/^lt-bay-plate$/, 1)).toBeGreaterThan(80);
     expect(flatEnd(/^ct-rear-mount$/, -1)).toBeGreaterThan(20);
-    // Nothing else on the unit's right arm reaches as far as the collar.
-    expect(box(/^ra-(?!collar)/).hi[1]).toBeLessThan(box(/^ra-collar/).hi[1]);
+    // Nothing else on the unit's right arm reaches as far as that ring.
+    expect(box(/^ra-(?!frame-root)/).hi[1]).toBeLessThan(
+      box(/^ra-frame-root/).hi[1],
+    );
   });
 });
