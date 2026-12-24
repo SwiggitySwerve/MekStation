@@ -7,6 +7,7 @@ import React from 'react';
 
 import { AppIcon } from '@/components/ui/AppIcon';
 import { useGameplaySelector } from '@/stores/useGameplayStore';
+import { MovementType } from '@/types/gameplay';
 
 import type { IGameplayLayoutViewProps } from '../GameplayLayout.render';
 
@@ -32,6 +33,8 @@ const DEFENSE_ICON = <AppIcon name="shield" size="inline" />;
 function readouts(effects: IFocusedMovementEffects): readonly IReadout[] {
   const { route, mode, heatGenerated, attackerToHitModifier, evasion } =
     effects;
+  // A sprinting unit makes no attacks, so it has no own-fire penalty to show.
+  const sprinting = mode === MovementType.Sprint;
   const list: IReadout[] = [];
   if (route)
     list.push({
@@ -50,8 +53,10 @@ function readouts(effects: IFocusedMovementEffects): readonly IReadout[] {
     {
       effect: 'fire',
       icon: <AppIcon name="encounter" size="inline" />,
-      text: signed(attackerToHitModifier),
-      label: `Your fire ${signed(attackerToHitModifier)}`,
+      text: sprinting ? 'No Attacks' : signed(attackerToHitModifier),
+      label: sprinting
+        ? 'No attacks'
+        : `Your fire ${signed(attackerToHitModifier)}`,
     },
   );
   if (evasion !== undefined)
