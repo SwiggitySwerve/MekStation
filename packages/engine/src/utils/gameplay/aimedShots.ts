@@ -126,6 +126,17 @@ export function aimableLocations(
   return mayAim ? locationsOf(target, immobile) : [];
 }
 
+/** What an order asks of one weapon: its own aim, else the order's one aim. */
+export function askedAimOf(
+  order: {
+    readonly aimedLocation?: AimedLocation;
+    readonly aimedLocationsByWeaponId?: Readonly<Record<string, AimedLocation>>;
+  },
+  weaponId: string,
+): AimedLocation | undefined {
+  return order.aimedLocationsByWeaponId?.[weaponId] ?? order.aimedLocation;
+}
+
 /** The asked-for location, when this weapon may aim at it. */
 export function aimedLocationOf(
   attacker: IUnitGameState,

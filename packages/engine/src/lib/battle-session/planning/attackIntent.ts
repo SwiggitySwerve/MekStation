@@ -76,10 +76,18 @@ export function toggleWeaponAssignmentReducer(
   const withoutWeapon = state.assignments.filter(
     (assignment) => assignment.weaponId !== weaponId,
   );
+  // A location of one target says nothing about another.
   const next: IWeaponAssignment = existing
-    ? { ...existing, targetId: focused }
+    ? { ...withoutAim(existing), targetId: focused }
     : { weaponId, targetId: focused };
   return { ...state, assignments: [...withoutWeapon, next] };
+}
+
+function withoutAim({
+  aim: _dropped,
+  ...assignment
+}: IWeaponAssignment): IWeaponAssignment {
+  return assignment;
 }
 
 /** Undo just the latest declaration in progress. Focus, twist, and the
@@ -125,7 +133,33 @@ export function setComposedTwistReducer(
   return { ...state, [key]: twist };
 }
 
-/** Aim at one location of a target, or stop aiming at it. */
+/** Aim one assigned weapon, or with `null` fire it unaimed. */
+export function setWeaponAimReducer(
+  state: IAttackIntentState,
+  weaponId: string,
+  location: AimedLocation | null,
+): IAttackIntentState {
+  return {
+    ...state,
+    assignments: state.assignments.map((assignment) =>
+      assignment.weaponId === weaponId
+        ? { ...assignment, aim: location }
+        : assignment,
+    ),
+  };
+}
+
+/** Where an assigned weapon is aimed: its own choice, else the target's. */
+export function assignmentAim(
+  state: IAttackIntentState,
+  { targetId, aim }: IWeaponAssignment,
+): AimedLocation | undefined {
+  return aim === undefined
+    ? state.aimedLocations?.[targetId]
+    : (aim ?? undefined);
+}
+
+/** Aim all of a target's weapons at one location, or stop aiming at it. */
 export function setAimedLocationReducer(
   state: IAttackIntentState,
   targetId: string,
@@ -134,6 +168,9 @@ export function setAimedLocationReducer(
   const { [targetId]: _dropped, ...others } = state.aimedLocations ?? {};
   return {
     ...state,
+    assignments: state.assignments.map((assignment) =>
+      assignment.targetId === targetId ? withoutAim(assignment) : assignment,
+    ),
     aimedLocations: location ? { ...others, [targetId]: location } : others,
   };
 }
@@ -169,6 +206,28 @@ export function selectSecondaryTargetIds(
   return Array.from(seen);
 }
 
+/** One aim for the group, or one for each weapon once any has its own. */
+function groupAim(
+  state: IAttackIntentState,
+  targetId: string,
+): {
+  aimedLocation?: AimedLocation;
+  aimedLocationsByWeaponId?: Record<string, AimedLocation>;
+} {
+  const assigned = state.assignments.filter((a) => a.targetId === targetId);
+  if (assigned.every(({ aim }) => aim === undefined)) {
+    const aimedLocation = state.aimedLocations?.[targetId];
+    return aimedLocation ? { aimedLocation } : {};
+  }
+  const aims = assigned.flatMap((assignment) => {
+    const aim = assignmentAim(state, assignment);
+    return aim ? [[assignment.weaponId, aim] as const] : [];
+  });
+  return aims.length
+    ? { aimedLocationsByWeaponId: Object.fromEntries(aims) }
+    : {};
+}
+
 /**
  * Assignments grouped per target, PRIMARY FIRST, secondaries in first-
  * assignment order — the shape the volley compiles down through (one
@@ -179,6 +238,8 @@ export function selectVolleyGroups(state: IAttackIntentState): readonly {
   readonly weaponIds: readonly string[];
   readonly modesByWeaponId: Readonly<Record<string, WeaponFireMode>>;
   readonly aimedLocation?: AimedLocation;
+  /** In place of `aimedLocation` when a weapon has an aim of its own. */
+  readonly aimedLocationsByWeaponId?: Readonly<Record<string, AimedLocation>>;
 }[] {
   const order: string[] = [];
   const byTarget = new Map<
@@ -197,12 +258,11 @@ export function selectVolleyGroups(state: IAttackIntentState): readonly {
   }
   return order.map((targetId) => {
     const group = byTarget.get(targetId)!;
-    const aimedLocation = state.aimedLocations?.[targetId];
     return {
       targetId,
       weaponIds: group.weaponIds,
       modesByWeaponId: group.modes,
-      ...(aimedLocation && { aimedLocation }),
+      ...groupAim(state, targetId),
     };
   });
 }

@@ -17,7 +17,7 @@ import {
 } from '@/lib/battle-session/planning/attackIntent';
 import { unitStateToToken } from '@/lib/battle-session/unitStateToToken';
 import { GameSide, type Facing } from '@/types/gameplay';
-import { aimedLocationOf } from '@/utils/gameplay/aimedShots';
+import { aimedLocationOf, askedAimOf } from '@/utils/gameplay/aimedShots';
 import { attackingUnitIdsForState } from '@/utils/gameplay/attackResolutionLifecycle';
 import { deriveCombatRangeHexes } from '@/utils/gameplay/combatProjection';
 import { combatStateForProjection } from '@/utils/gameplay/combatProjection.state';
@@ -238,11 +238,18 @@ function projectCandidates(
   const focusedGroup = selectVolleyGroups(intent).find(
     (group) => group.targetId === focusedTargetId,
   );
+  // Assigned weapons keep their aim; a candidate would take the target's.
+  const targetAim = intent.aimedLocations?.[focusedTargetId];
+  const assignedIds = focusedGroup?.weaponIds ?? [];
+  const aims = [
+    ...assignedIds.map((id) => [id, askedAimOf(focusedGroup!, id)] as const),
+    ...candidates.map((id) => [id, targetAim] as const),
+  ].flatMap(([id, aim]) => (aim ? [[id, aim] as const] : []));
   const previewGroup: VolleyGroup = {
     targetId: focusedTargetId,
-    weaponIds: [...(focusedGroup?.weaponIds ?? []), ...candidates],
+    weaponIds: [...assignedIds, ...candidates],
     modesByWeaponId: focusedGroup?.modesByWeaponId ?? {},
-    aimedLocation: intent.aimedLocations?.[focusedTargetId],
+    aimedLocationsByWeaponId: Object.fromEntries(aims),
   };
   const { forecasts, focusedCombat } = projectVolleyGroups(
     [previewGroup],
@@ -332,7 +339,7 @@ function projectVolleyGroups(
           unit,
           targetUnit,
           { ...weapon, mode },
-          group.aimedLocation,
+          askedAimOf(group, weapon.id),
         );
         return {
           ...weapon,

@@ -32,7 +32,7 @@ import type { TwistControlProps } from './TwistControl';
 import { useBattleSurface } from '../compactBattle/BattleSurface';
 import { MapMenuOrders, type IMapMenuItem } from '../compactBattle/MapMenu';
 import { shortUnitLabels } from '../TacticalTurnRail/TacticalTurnRail.labels';
-import { AimControl } from './AimControl';
+import { AimControl, WeaponAimControl } from './AimControl';
 import styles from './CompactShooting.module.css';
 import { nextMount, weaponStamp } from './compactShotFlow';
 import { CompactShotStats, CompactVolleyLedger } from './CompactShotStats';
@@ -327,6 +327,7 @@ export function CompactShooting(
       )}
       <div className={styles.queue} data-map-fit-inset>
         {aimControl && <AimControl aim={aimControl} />}
+        {selected && <WeaponAimControl row={selected} prefix="This Shot" />}
         {selected && nextMode && selected.assignedTargetId && (
           <button
             type="button"

@@ -37,6 +37,7 @@ import {
   focusTargetReducer,
   INITIAL_ATTACK_INTENT_STATE,
   setAimedLocationReducer,
+  setWeaponAimReducer,
   setAssignmentModeReducer,
   setComposedTwistReducer,
   toggleWeaponAssignmentReducer,
@@ -363,6 +364,8 @@ interface GameplayActions {
   setComposedTwist: (twist: Facing | null, turret?: VehicleTurret) => void;
   /** Aim at one location of a target; null stops aiming. */
   setAimedLocation: (targetId: string, location: AimedLocation | null) => void;
+  /** One assigned weapon's own aim; `null` fires it unaimed. */
+  setWeaponAim: (weaponId: string, location: AimedLocation | null) => void;
   clearAttackIntent: () => void;
   /** Fire: commit the composed twist + volley atomically, then reset. */
   commitComposedVolley: () => void;
@@ -779,6 +782,10 @@ const gameplayStateCreator: StateCreator<GameplayStore> = (set, get) => ({
   setComposedTwist: (twist, turret) =>
     set((state) => ({
       attackIntent: setComposedTwistReducer(state.attackIntent, twist, turret),
+    })),
+  setWeaponAim: (weaponId, location) =>
+    set((state) => ({
+      attackIntent: setWeaponAimReducer(state.attackIntent, weaponId, location),
     })),
   setAimedLocation: (targetId, location) =>
     set((state) => ({

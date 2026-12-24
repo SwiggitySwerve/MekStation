@@ -85,6 +85,8 @@ export interface IWeaponPaletteRow {
   readonly fireModes: readonly WeaponFireMode[];
   /** The location this assigned weapon aims at. */
   readonly aimedAt: string | null;
+  /** Where this assigned weapon may aim; empty when it may not. */
+  readonly aimOptions: IAimControl['options'];
   /** Listed heat, damage and ranges; null when the record carries none. */
   readonly listedStats: IListedWeaponStats | null;
 }

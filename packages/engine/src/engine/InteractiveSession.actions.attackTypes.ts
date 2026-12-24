@@ -30,6 +30,8 @@ export interface IApplyAttackInput {
   readonly weaponModesByWeaponId?: Readonly<Record<string, WeaponFireMode>>;
   /** The location aimed at; weapons that may not aim at it ignore it. */
   readonly aimedLocation?: AimedLocation;
+  /** An aim of its own for a weapon; the others take `aimedLocation`. */
+  readonly aimedLocationsByWeaponId?: Readonly<Record<string, AimedLocation>>;
   /** Optional defender-selected AMS mount id keyed by incoming weapon id. */
   readonly selectedAMSWeaponIds?: IAttackDeclaredPayload['selectedAMSWeaponIds'];
   /** Optional called-shot intent keyed by weapon id. */

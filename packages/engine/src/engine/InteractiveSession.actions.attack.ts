@@ -8,7 +8,7 @@ import type {
 } from '@/types/gameplay/IndirectFireInterfaces';
 
 import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
-import { aimedLocationOf } from '@/utils/gameplay/aimedShots';
+import { aimedLocationOf, askedAimOf } from '@/utils/gameplay/aimedShots';
 import { platoonAttackAmmoRemaining } from '@/utils/gameplay/ammoTracking/weapons';
 import { calculateFiringArc } from '@/utils/gameplay/firingArc';
 import { declareAttack, lockAttack } from '@/utils/gameplay/gameSession';
@@ -119,7 +119,7 @@ export function declareInteractiveSessionAttackGroup(
         attackerUnit,
         targetUnit,
         { id: weapon.weaponId, name: weapon.weaponName, mode: weapon.mode },
-        input.aimedLocation,
+        askedAimOf(input, weapon.weaponId),
       );
       return aimedLocation ? { ...weapon, aimedLocation } : weapon;
     });
@@ -340,6 +340,7 @@ export interface IVolleyGroup {
   readonly weaponIds: readonly string[];
   readonly modesByWeaponId: Readonly<Record<string, WeaponFireMode>>;
   readonly aimedLocation?: AimedLocation;
+  readonly aimedLocationsByWeaponId?: Readonly<Record<string, AimedLocation>>;
 }
 
 type VolleyBase = Omit<
@@ -348,6 +349,7 @@ type VolleyBase = Omit<
   | 'weaponIds'
   | 'weaponModesByWeaponId'
   | 'aimedLocation'
+  | 'aimedLocationsByWeaponId'
   | 'targetHex'
 >;
 
@@ -372,6 +374,7 @@ export function stageAttackGroups(
         weaponIds: group.weaponIds,
         weaponModesByWeaponId: group.modesByWeaponId,
         aimedLocation: group.aimedLocation,
+        aimedLocationsByWeaponId: group.aimedLocationsByWeaponId,
         targetHex: session.currentState.units[group.targetId]?.position,
       },
       options,

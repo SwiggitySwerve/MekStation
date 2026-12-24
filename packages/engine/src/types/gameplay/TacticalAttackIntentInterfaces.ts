@@ -25,6 +25,8 @@ export interface IWeaponAssignment {
   readonly targetId: string;
   /** Fire mode for multi-mode weapons; absent = the weapon's default. */
   readonly mode?: WeaponFireMode;
+  /** This weapon's own aim: `null` for none, absent for the target's. */
+  readonly aim?: AimedLocation | null;
 }
 
 /**
@@ -45,6 +47,7 @@ export interface IAttackIntentState {
   readonly composedTwist: Facing | null;
   /** A dual-turret vehicle's front turret; `composedTwist` is its main one. */
   readonly composedFrontTurret?: Facing | null;
-  /** The location aimed at, by target. Weapons that may not aim ignore it. */
+  /** The location aimed at, by target, for the weapons without an aim of
+   * their own. Weapons that may not aim ignore it. */
   readonly aimedLocations?: Readonly<Record<string, AimedLocation>>;
 }

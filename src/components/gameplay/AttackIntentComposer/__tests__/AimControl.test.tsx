@@ -157,3 +157,58 @@ describe('the same choices in the orders menu', () => {
     expect(offered()).toContain('Rotary AC/5 1 Shot');
   });
 });
+
+describe('the aim of one weapon', () => {
+  const laser = idOf('ER Medium Laser');
+  const rotary = idOf('Rotary AC/5');
+  const intent = () => useGameplayStore.getState().attackIntent;
+  const rowOf = (weaponId: string) =>
+    buildWeaponPaletteRows(intent(), context).find(
+      (row) => row.weaponId === weaponId,
+    );
+
+  it('replaces the aim of the target for that weapon alone', () => {
+    useGameplayStore.setState({
+      attackIntent: {
+        focusedTargetId: 'target',
+        composedTwist: null,
+        assignments: [laser, rotary].map((weaponId) => ({
+          weaponId,
+          targetId: 'target',
+        })),
+        aimedLocations: { target: 'left_leg' },
+      },
+    });
+    const { setWeaponAim, setAimedLocation } = useGameplayStore.getState();
+
+    setWeaponAim(rotary, 'right_arm');
+    expect(selectVolleyGroups(intent())[0]).toMatchObject({
+      aimedLocationsByWeaponId: { [laser]: 'left_leg', [rotary]: 'right_arm' },
+    });
+    expect(selectVolleyGroups(intent())[0]).not.toHaveProperty('aimedLocation');
+    expect(rowOf(rotary)?.aimedAt).toBe('Right Arm');
+    expect(rowOf(laser)?.aimedAt).toBe('Left Leg');
+
+    setWeaponAim(rotary, null);
+    expect(selectVolleyGroups(intent())[0].aimedLocationsByWeaponId).toEqual({
+      [laser]: 'left_leg',
+    });
+    expect(rowOf(rotary)?.aimedAt).toBeNull();
+
+    setAimedLocation('target', 'center_torso');
+    expect(selectVolleyGroups(intent())[0].aimedLocation).toBe('center_torso');
+    expect(rowOf(rotary)?.aimedAt).toBe('Center Torso');
+  });
+
+  it('is chosen on the weapon itself', () => {
+    useGameplayStore.setState({ attackIntent: assigned('ER Medium Laser') });
+    render(<AttackIntentComposer context={context} />);
+    fireEvent.change(
+      screen.getByRole('combobox', { name: 'ER Medium Laser aim' }),
+      { target: { value: 'left_arm' } },
+    );
+    expect(selectVolleyGroups(intent())[0].aimedLocationsByWeaponId).toEqual({
+      [laser]: 'left_arm',
+    });
+  });
+});

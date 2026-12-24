@@ -247,9 +247,15 @@ function formatAttackDeclared(
         : '';
     })
     .join('');
-  const [aimed] = [payload, ...(payload.weaponAttacks ?? [])].flatMap(
-    ({ aimedLocation }) => aimedLocation ?? [],
-  );
+  // Weapons may aim apart, so every location aimed at is named once.
+  const aimed = Array.from(
+    new Set(
+      [payload, ...(payload.weaponAttacks ?? [])].flatMap(
+        ({ aimedLocation }) => aimedLocation ?? [],
+      ),
+    ),
+    (location) => `the ${recordSheetWeaponLocationLabels(location).full}`,
+  ).join(' and ');
   // A target this viewer cannot name is left out, not shown as an id.
   const target =
     payload.targetId && unitName(payload.targetId) !== payload.targetId
@@ -257,7 +263,7 @@ function formatAttackDeclared(
       : '';
   return {
     unitId: payload.attackerId,
-    text: `Aimed ${plural(payload.weapons.length, 'weapon')}${target}, needs ${payload.toHitNumber}+${modes}${aimed ? `, aimed at the ${recordSheetWeaponLocationLabels(aimed).full}` : ''}`,
+    text: `Aimed ${plural(payload.weapons.length, 'weapon')}${target}, needs ${payload.toHitNumber}+${modes}${aimed ? `, aimed at ${aimed}` : ''}`,
   };
 }
 

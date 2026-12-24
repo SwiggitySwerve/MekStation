@@ -32,6 +32,7 @@ import {
 } from '@/lib/battle-session/planning/attackForecast';
 import {
   selectPrimaryTargetId,
+  assignmentAim,
   selectVolleyGroups,
 } from '@/lib/battle-session/planning/attackIntent';
 import {
@@ -229,7 +230,7 @@ function buildWeaponPaletteRow(
     context.unit!,
     target,
     { ...weapon, mode },
-    assignment && intent.aimedLocations?.[assignment.targetId],
+    assignment && assignmentAim(intent, assignment),
   );
   const { ammoState } = context.unit!;
   return {
@@ -278,6 +279,10 @@ function buildWeaponPaletteRow(
     aimedAt: aimedLocation
       ? recordSheetWeaponLocationLabels(aimedLocation, target?.isQuad).full
       : null,
+    aimOptions: aimOptions(
+      aimableLocations(context.unit!, target, { ...weapon, mode }),
+      target,
+    ),
     // The figures of this shot: the heat of its mode, an MML's loaded missiles.
     listedStats: listedWeaponStats(
       loadedStatus(
@@ -362,9 +367,20 @@ export function buildWeaponPaletteRows(
   );
 }
 
+/** Each location with the name a player reads. */
+function aimOptions(
+  locations: readonly AimedLocation[],
+  target: IUnitGameState | undefined,
+): IAimControl['options'] {
+  return locations.map((location) => ({
+    location,
+    label: recordSheetWeaponLocationLabels(location, target?.isQuad).full,
+  }));
+}
+
 /**
  * What the weapons assigned to the focused target may aim at; null when none
- * of them may aim. One aim serves them all, and the others fire as usual.
+ * of them may aim. It aims them all at once; the others fire as usual.
  */
 export function buildAimControl(
   intent: IAttackIntentState,
@@ -395,11 +411,9 @@ export function buildAimControl(
   return {
     targetId,
     chosen: aim && offered.has(aim) ? aim : null,
-    options: AIMED_LOCATIONS.filter((location) => offered.has(location)).map(
-      (location) => ({
-        location,
-        label: recordSheetWeaponLocationLabels(location, target?.isQuad).full,
-      }),
+    options: aimOptions(
+      AIMED_LOCATIONS.filter((location) => offered.has(location)),
+      target,
     ),
   };
 }

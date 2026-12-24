@@ -239,6 +239,9 @@ const attackGroup = z.object({
     .record(z.string().min(1), z.enum(WEAPON_FIRE_MODES))
     .optional(),
   aimedLocation: z.enum(AIMED_LOCATIONS).optional(),
+  aimedLocationsByWeaponId: z
+    .record(z.string().min(1), z.enum(AIMED_LOCATIONS))
+    .optional(),
 });
 export const AttackIntentSchema = attackGroup.extend({
   kind: z.literal('Attack'),

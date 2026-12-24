@@ -326,3 +326,86 @@ describe('a shot aimed at a vehicle', () => {
     ).toBeUndefined();
   });
 });
+
+it('lets each weapon at one target have its own aim', () => {
+  const battle = catalogBattle(ARGUS, 3);
+  const [one, two] = battle.attacker.weapons
+    .filter(({ name }) => name === 'ER Medium Laser')
+    .map(({ id }) => id);
+  battle.session.applyVolley('attacker', [
+    {
+      targetId: 'target',
+      weaponIds: [one, two],
+      modesByWeaponId: {},
+      aimedLocation: 'left_arm',
+      aimedLocationsByWeaponId: { [two]: 'right_leg' },
+    },
+  ]);
+  const aims = battle.session
+    .getSession()
+    .events.filter(({ type }) => type === GameEventType.AttackDeclared)
+    .flatMap((e) => (e.payload as IAttackDeclaredPayload).weaponAttacks ?? [])
+    .map(({ weaponId, aimedLocation }) => [weaponId, aimedLocation]);
+  expect(aims).toEqual([
+    [one, 'left_arm'],
+    [two, 'right_leg'],
+  ]);
+});
+
+it('counts each weapon at its own aim, before and after firing', () => {
+  const battle = immobile(ARGUS);
+  const [one, two] = battle.attacker.weapons
+    .filter(({ name }) => name === 'ER Medium Laser')
+    .map(({ id }) => id);
+  const laser = weaponNamed(battle, 'ER Medium Laser');
+  const status = (id: string): IWeaponStatus => ({
+    id,
+    name: laser.name,
+    location: 'left_arm',
+    destroyed: false,
+    firedThisTurn: false,
+    heat: laser.heat,
+    damage: laser.damage,
+    ranges: weaponRangeProfile(laser),
+  });
+  const { forecasts } = projectComposerAssignments(
+    {
+      focusedTargetId: 'target',
+      composedTwist: null,
+      assignments: [
+        { weaponId: one, targetId: 'target' },
+        { weaponId: two, targetId: 'target', aim: 'head' },
+      ],
+      aimedLocations: { target: 'left_leg' },
+    },
+    {
+      active: true,
+      attackerId: 'attacker',
+      unit: stateOf(battle),
+      weapons: [status(one), status(two)],
+      session: battle.session.getSession(),
+      grid: battle.session.getGrid(),
+      gunnery: 4,
+      heatDissipation: 10,
+      movementHeat: 0,
+    },
+  );
+  battle.session.applyVolley('attacker', [
+    {
+      targetId: 'target',
+      weaponIds: [one, two],
+      modesByWeaponId: {},
+      aimedLocationsByWeaponId: { [one]: 'left_leg', [two]: 'head' },
+    },
+  ]);
+  const [torso, head] = battle.session
+    .getSession()
+    .events.filter(({ type }) => type === GameEventType.AttackDeclared)
+    .flatMap((e) => (e.payload as IAttackDeclaredPayload).weaponAttacks ?? [])
+    .map(({ toHitNumber }) => toHitNumber!);
+  expect(head).toBe(torso + 7);
+  expect([one, two].map((id) => forecasts.get(id)?.finalToHit)).toEqual([
+    torso,
+    head,
+  ]);
+});

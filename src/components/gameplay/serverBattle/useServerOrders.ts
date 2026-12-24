@@ -64,6 +64,9 @@ export function useServerOrders(
             weaponIds: [...group.weaponIds],
             modesByWeaponId: { ...group.modesByWeaponId },
             ...(group.aimedLocation && { aimedLocation: group.aimedLocation }),
+            ...(group.aimedLocationsByWeaponId && {
+              aimedLocationsByWeaponId: group.aimedLocationsByWeaponId,
+            }),
           }),
         );
         if (!primary) return;

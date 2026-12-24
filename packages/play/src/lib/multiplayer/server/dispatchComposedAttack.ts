@@ -41,10 +41,9 @@ export function dispatchComposedAttack(
   );
   const targets = new Set<string>();
   const groups: IVolleyGroup[] = [];
-  for (const { targetId, weaponIds, modesByWeaponId = {}, aimedLocation } of [
-    intent,
-    ...(secondaryTargets ?? []),
-  ]) {
+  for (const group of [intent, ...(secondaryTargets ?? [])]) {
+    const { targetId, weaponIds, modesByWeaponId = {} } = group;
+    const { aimedLocation, aimedLocationsByWeaponId } = group;
     const target = units[targetId];
     if (
       !Object.hasOwn(units, targetId) ||
@@ -54,14 +53,22 @@ export function dispatchComposedAttack(
       (viewer && isUnitHiddenFromViewer(viewer, targetId)) ||
       targets.has(targetId) ||
       !weaponIds.length ||
-      Object.keys(modesByWeaponId).some((id) => !weaponIds.includes(id))
+      Object.keys({ ...modesByWeaponId, ...aimedLocationsByWeaponId }).some(
+        (id) => !weaponIds.includes(id),
+      )
     )
       refuse();
     targets.add(targetId);
     for (const id of weaponIds) {
       if (id === ALL_AVAILABLE_WEAPONS || !available.delete(id)) refuse();
     }
-    groups.push({ targetId, weaponIds, modesByWeaponId, aimedLocation });
+    groups.push({
+      targetId,
+      weaponIds,
+      modesByWeaponId,
+      aimedLocation,
+      aimedLocationsByWeaponId,
+    });
   }
   if (secondaryFacing !== undefined) {
     session.torsoTwist(attackerId, secondaryFacing);
