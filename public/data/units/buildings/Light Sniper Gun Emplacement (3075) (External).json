@@ -1,0 +1,80 @@
+{
+  "id": "light-sniper-gun-emplacement-3075-external",
+  "chassis": "Light Sniper Gun Emplacement",
+  "model": "(3075) (External)",
+  "unitType": "Building",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "ADVANCED",
+  "era": "CIVIL_WAR",
+  "year": 3075,
+  "tonnage": 0,
+  "buildingType": "Light",
+  "buildingClass": "Gun Emplacement",
+  "height": 1,
+  "constructionFactor": 30,
+  "armorPoints": 20,
+  "equipment": [
+    {
+      "id": "isultraac2",
+      "name": "ISUltraAC2(ST)",
+      "location": "Level 0"
+    },
+    {
+      "id": "isultraac2",
+      "name": "ISUltraAC2(ST)",
+      "location": "Level 0"
+    },
+    {
+      "id": "machine-gun",
+      "name": "Machine Gun(ST)",
+      "location": "Level 0"
+    },
+    {
+      "id": "machine-gun",
+      "name": "Machine Gun(ST)",
+      "location": "Level 0"
+    },
+    {
+      "id": "searchlight",
+      "name": "Searchlight(ST)",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-ammo-mg-full",
+      "name": "IS Ammo MG - Full",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-ultra-ac-2-ammo",
+      "name": "IS Ultra AC/2 Ammo",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-ultra-ac-2-ammo",
+      "name": "IS Ultra AC/2 Ammo",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-ultra-ac-2-ammo",
+      "name": "IS Ultra AC/2 Ammo",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-ultra-ac-2-ammo",
+      "name": "IS Ultra AC/2 Ammo",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-ultra-ac-2-ammo",
+      "name": "IS Ultra AC/2 Ammo",
+      "location": "Level 0"
+    },
+    {
+      "id": "external-powergenerator",
+      "name": "EXTERNAL PowerGenerator:SIZE:4.0",
+      "location": "Level 0",
+      "size": 4
+    }
+  ],
+  "sourceTechType": "IS Level 3"
+}

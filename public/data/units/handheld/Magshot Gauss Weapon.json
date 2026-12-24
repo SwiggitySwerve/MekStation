@@ -1,0 +1,27 @@
+{
+  "id": "magshot-gauss-weapon",
+  "chassis": "Magshot Gauss Weapon",
+  "model": "",
+  "unitType": "Handheld Weapon",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "EXPERIMENTAL",
+  "era": "CLAN_INVASION",
+  "year": 3059,
+  "tonnage": 2,
+  "armorPoints": 8,
+  "equipment": [
+    {
+      "id": "ismagshotgr",
+      "name": "ISMagshotGR",
+      "location": "GUN"
+    },
+    {
+      "id": "ismagshotgr-ammo",
+      "name": "ISMagshotGR Ammo:Shots50#",
+      "location": "GUN",
+      "shots": 50
+    }
+  ],
+  "source": "TR:I",
+  "sourceTechType": "IS Level 4"
+}

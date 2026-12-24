@@ -1,0 +1,110 @@
+{
+  "id": "heavy-flak-gun-emplacement-3050-fusion",
+  "chassis": "Heavy Flak Gun Emplacement",
+  "model": "(3050) (Fusion)",
+  "unitType": "Building",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "ADVANCED",
+  "era": "CLAN_INVASION",
+  "year": 3050,
+  "tonnage": 0,
+  "buildingType": "Heavy",
+  "buildingClass": "Gun Emplacement",
+  "height": 1,
+  "constructionFactor": 120,
+  "armorPoints": 80,
+  "equipment": [
+    {
+      "id": "islbxac2",
+      "name": "ISLBXAC2(ST)",
+      "location": "Level 0"
+    },
+    {
+      "id": "islbxac2",
+      "name": "ISLBXAC2(ST)",
+      "location": "Level 0"
+    },
+    {
+      "id": "islbxac5",
+      "name": "ISLBXAC5(ST)",
+      "location": "Level 0"
+    },
+    {
+      "id": "lrm-5",
+      "name": "LRM 5(ST)",
+      "location": "Level 0"
+    },
+    {
+      "id": "lrm-5",
+      "name": "LRM 5(ST)",
+      "location": "Level 0"
+    },
+    {
+      "id": "lrm-5",
+      "name": "LRM 5(ST)",
+      "location": "Level 0"
+    },
+    {
+      "id": "lrm-5",
+      "name": "LRM 5(ST)",
+      "location": "Level 0"
+    },
+    {
+      "id": "searchlight",
+      "name": "Searchlight(ST)",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-lb-2-x-cluster-ammo",
+      "name": "IS LB 2-X Cluster Ammo",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-lb-2-x-cluster-ammo",
+      "name": "IS LB 2-X Cluster Ammo",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-lb-2-x-cluster-ammo",
+      "name": "IS LB 2-X Cluster Ammo",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-lb-5-x-cluster-ammo",
+      "name": "IS LB 5-X Cluster Ammo",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-lb-5-x-cluster-ammo",
+      "name": "IS LB 5-X Cluster Ammo",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-ammo-lrm-5",
+      "name": "IS Ammo LRM-5",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-ammo-lrm-5",
+      "name": "IS Ammo LRM-5",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-ammo-lrm-5",
+      "name": "IS Ammo LRM-5",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-ammo-lrm-5",
+      "name": "IS Ammo LRM-5",
+      "location": "Level 0"
+    },
+    {
+      "id": "fusion-powergenerator",
+      "name": "FUSION PowerGenerator:SIZE:13.0",
+      "location": "Level 0",
+      "size": 13
+    }
+  ],
+  "sourceTechType": "IS Level 3"
+}

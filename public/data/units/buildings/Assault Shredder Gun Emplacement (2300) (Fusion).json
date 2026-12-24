@@ -1,0 +1,115 @@
+{
+  "id": "assault-shredder-gun-emplacement-2300-fusion",
+  "chassis": "Assault Shredder Gun Emplacement",
+  "model": "(2300) (Fusion)",
+  "unitType": "Building",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "STANDARD",
+  "era": "AGE_OF_WAR",
+  "year": 2300,
+  "tonnage": 0,
+  "buildingType": "Hardened",
+  "buildingClass": "Gun Emplacement",
+  "height": 1,
+  "constructionFactor": 150,
+  "armorPoints": 150,
+  "equipment": [
+    {
+      "id": "srm-6",
+      "name": "SRM 6(ST)",
+      "location": "Level 0"
+    },
+    {
+      "id": "srm-6",
+      "name": "SRM 6(ST)",
+      "location": "Level 0"
+    },
+    {
+      "id": "srm-6",
+      "name": "SRM 6(ST)",
+      "location": "Level 0"
+    },
+    {
+      "id": "srm-6",
+      "name": "SRM 6(ST)",
+      "location": "Level 0"
+    },
+    {
+      "id": "srm-6",
+      "name": "SRM 6(ST)",
+      "location": "Level 0"
+    },
+    {
+      "id": "srm-6",
+      "name": "SRM 6(ST)",
+      "location": "Level 0"
+    },
+    {
+      "id": "searchlight",
+      "name": "Searchlight(ST)",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-ammo-srm-6",
+      "name": "IS Ammo SRM-6",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-ammo-srm-6",
+      "name": "IS Ammo SRM-6",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-ammo-srm-6",
+      "name": "IS Ammo SRM-6",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-ammo-srm-6",
+      "name": "IS Ammo SRM-6",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-ammo-srm-6",
+      "name": "IS Ammo SRM-6",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-ammo-srm-6",
+      "name": "IS Ammo SRM-6",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-ammo-srm-6",
+      "name": "IS Ammo SRM-6",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-ammo-srm-6",
+      "name": "IS Ammo SRM-6",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-ammo-srm-6",
+      "name": "IS Ammo SRM-6",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-ammo-srm-6",
+      "name": "IS Ammo SRM-6",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-ammo-srm-6",
+      "name": "IS Ammo SRM-6",
+      "location": "Level 0"
+    },
+    {
+      "id": "fusion-powergenerator",
+      "name": "FUSION PowerGenerator:SIZE:16.0",
+      "location": "Level 0",
+      "size": 16
+    }
+  ],
+  "sourceTechType": "IS Level 2"
+}

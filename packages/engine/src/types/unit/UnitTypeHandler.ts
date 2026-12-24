@@ -180,6 +180,8 @@ const UNIT_TYPE_CATEGORY_MAP: Record<UnitType, UnitCategory> = {
   [UnitType.INFANTRY]: UnitCategory.PERSONNEL,
   [UnitType.BATTLE_ARMOR]: UnitCategory.PERSONNEL,
   [UnitType.GUN_EMPLACEMENT]: UnitCategory.VEHICLE,
+  [UnitType.BUILDING]: UnitCategory.VEHICLE,
+  [UnitType.HANDHELD_WEAPON]: UnitCategory.VEHICLE,
 };
 
 /**

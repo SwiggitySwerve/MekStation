@@ -1,0 +1,50 @@
+{
+  "id": "heavy-siege-gun-emplacement-3039-external",
+  "chassis": "Heavy Siege Gun Emplacement",
+  "model": "(3039) (External)",
+  "unitType": "Building",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "STANDARD",
+  "era": "SUCCESSION_WARS",
+  "year": 3039,
+  "tonnage": 0,
+  "buildingType": "Heavy",
+  "buildingClass": "Gun Emplacement",
+  "height": 1,
+  "constructionFactor": 120,
+  "armorPoints": 80,
+  "equipment": [
+    {
+      "id": "iserppc",
+      "name": "ISERPPC(ST)",
+      "location": "Level 0"
+    },
+    {
+      "id": "iserppc",
+      "name": "ISERPPC(ST)",
+      "location": "Level 0"
+    },
+    {
+      "id": "iserppc",
+      "name": "ISERPPC(ST)",
+      "location": "Level 0"
+    },
+    {
+      "id": "iserppc",
+      "name": "ISERPPC(ST)",
+      "location": "Level 0"
+    },
+    {
+      "id": "searchlight",
+      "name": "Searchlight(ST)",
+      "location": "Level 0"
+    },
+    {
+      "id": "external-powergenerator",
+      "name": "EXTERNAL PowerGenerator:SIZE:13.0",
+      "location": "Level 0",
+      "size": 13
+    }
+  ],
+  "sourceTechType": "IS Level 2"
+}

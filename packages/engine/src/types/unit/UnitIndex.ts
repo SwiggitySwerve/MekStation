@@ -18,17 +18,24 @@ export const UNIT_FAMILIES = [
   'infantry',
   'protomechs',
   'gunemplacements',
+  'buildings',
+  'handheld',
 ] as const;
 export type UnitFamily = (typeof UNIT_FAMILIES)[number];
 
 /**
  * Families a player can look up but use nowhere (docs/OWNER-DECISIONS.md,
- * "Gun emplacements are for look-up only"). Every picker, import and battle
- * reads this rule; the unit list asks for such a family by its name.
+ * "Gun emplacements are for look-up only"); buildings and handheld weapons follow
+ * the same rule. Every picker, import and battle reads it; the unit list asks
+ * for such a family by its name.
  */
-const LOOK_UP_ONLY_FAMILIES: readonly UnitFamily[] = ['gunemplacements'];
+const LOOK_UP_ONLY_FAMILIES: readonly UnitFamily[] = [
+  'gunemplacements',
+  'buildings',
+  'handheld',
+];
 export const LOOK_UP_ONLY_REFUSAL =
-  'Gun emplacements are for look-up only. Choose another unit.';
+  'Gun emplacements, buildings and handheld weapons are for look-up only. Choose another unit.';
 export function isLookUpOnlyFamily(family: UnitFamily | undefined): boolean {
   return family !== undefined && LOOK_UP_ONLY_FAMILIES.includes(family);
 }
