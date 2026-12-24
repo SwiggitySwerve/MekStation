@@ -21,6 +21,7 @@ import {
   isVehicleUnitType,
 } from '@/utils/construction/vehicle/weightClass';
 import { logger } from '@/utils/logger';
+import { composeUnitName } from '@/utils/unit/composeUnitName';
 import { unitTechFields } from '@/utils/unit/unitTechLabel';
 import { isValidUnitType } from '@/utils/validation/UnitCategoryMapper';
 
@@ -96,6 +97,17 @@ function unitTypeFromRaw(raw: RawUnitIndexEntry): UnitType {
 }
 
 /**
+ * A catalog row or file with its model as MegaMek writes it. The 'Mech files
+ * say "Unknown" for the 133 designs whose published file leaves the model
+ * blank; the player sees and exports only the chassis name.
+ */
+export function withPublishedModel<Unit extends object>(unit: Unit): Unit {
+  return 'model' in unit && unit.model === 'Unknown'
+    ? { ...unit, model: '' }
+    : unit;
+}
+
+/**
  * Map a raw index row to IUnitIndexEntry. Throws on an unknown `unitType`
  * rather than defaulting to BattleMech. Undated rows retain no era label.
  */
@@ -106,6 +118,7 @@ export function mapRawIndexEntry(
   if (!raw || typeof raw.id !== 'string' || typeof raw.path !== 'string') {
     throw new Error('Invalid unit index row');
   }
+  const { model } = withPublishedModel(raw);
   const unitType = unitTypeFromRaw(raw);
   if (unitType === UnitType.SUPPORT_VEHICLE && !raw.motionType) {
     throw new Error(`Support vehicle index row "${raw.id}" has no motionType`);
@@ -119,9 +132,9 @@ export function mapRawIndexEntry(
   return {
     ...(family !== 'battlemechs' && { family }),
     id: raw.id,
-    name: `${raw.chassis} ${raw.model}`,
+    name: composeUnitName(raw.chassis, model),
     chassis: raw.chassis,
-    variant: raw.model,
+    variant: model,
     tonnage: raw.tonnage,
     ...unitTechFields(raw.techBase),
     era: getUnitEra(raw.year),

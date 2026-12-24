@@ -26,7 +26,11 @@ import { unitTechLabel } from '@/utils/unit/unitTechLabel';
 
 import type { IUnitIndexEntry, IUnitQueryCriteria } from '../core/types';
 
-import { mapRawIndexRows, type RawUnitIndexEntry } from './unitIndexMapper';
+import {
+  mapRawIndexRows,
+  type RawUnitIndexEntry,
+  withPublishedModel,
+} from './unitIndexMapper';
 import { assertUnitShape } from './unitShapeGuard';
 
 /**
@@ -274,13 +278,14 @@ export class CanonicalUnitService implements ICanonicalUnitService {
       }
 
       try {
-        const unit = await this.loadJson<IFullUnit>(
+        const file = await this.loadJson<IFullUnit>(
           entry.filePath,
           options.strict,
         );
-        if (!unit) {
+        if (!file) {
           return null;
         }
+        const unit = withPublishedModel(file);
         // Guard the shape before caching so no reader sees (or keeps) a
         // payload that is not a unit. Strict callers get the field issue;
         // lenient ones get null. Full contract validation runs in CI.

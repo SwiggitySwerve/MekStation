@@ -31,6 +31,30 @@ describe('CanonicalUnitService', () => {
     (global.fetch as jest.Mock).mockClear();
   });
 
+  it('leaves the model blank where the catalog file says "Unknown"', async () => {
+    const row = {
+      id: 'amarok-unknown',
+      chassis: 'Amarok',
+      model: 'Unknown',
+      tonnage: 100,
+      techBase: 'CLAN',
+      year: 3149,
+      path: 'amarok.json',
+    };
+    (global.fetch as jest.Mock)
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ units: [row] }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => catalogUnit(row) });
+
+    expect((await service.getIndex())[0]).toMatchObject({
+      name: 'Amarok',
+      variant: '',
+    });
+    expect(await service.getById('amarok-unknown')).toMatchObject({
+      chassis: 'Amarok',
+      model: '',
+    });
+  });
+
   describe('getIndex()', () => {
     it('should load index from JSON', async () => {
       const mockIndex = {
