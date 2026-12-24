@@ -14,6 +14,7 @@
  * never asserted; only the input → output contract.
  */
 
+import { normalizeLocation } from '../MTFLocations';
 import {
   generateUnitId,
   mapArmorType,
@@ -23,7 +24,6 @@ import {
   mapStructureType,
   mapTechBase,
   normalizeEquipmentId,
-  normalizeLocation,
 } from '../MTFParser.mapping';
 
 describe('MTFParser.mapping', () => {

@@ -15,7 +15,7 @@ import type {
 import type { UnitState } from '@/unit-editor/unitState';
 
 import { mapLocation } from '@/services/conversion/LocationMappings';
-import { MTF_LOCATION_CODES } from '@/services/conversion/MTFParser.mapping';
+import { MTF_LOCATION_CODES } from '@/services/conversion/MTFLocations';
 import {
   getTechHintFromToken,
   resolveEquipmentId,
