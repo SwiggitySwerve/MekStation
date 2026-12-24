@@ -8,6 +8,7 @@ import type { IWeaponOption } from '@/lib/battle-session/soloBattleWeaponForecas
 import type { CampaignAction } from '@/lib/campaign/battle/campaignAction';
 import type { IMovementRangeHex, IUnitGameState } from '@/types/gameplay';
 import type { IMovementCapability } from '@/types/gameplay/HexGridInterfaces';
+import type { IShakeOffSwarmOffer } from '@/utils/gameplay/battlearmor/swarmShakeOff';
 import type { IPhysicalAttackOption } from '@/utils/gameplay/physicalAttacks/types';
 
 import { Button, Select } from '@/components/ui';
@@ -26,6 +27,7 @@ import {
 } from '../movementTypeLabels';
 import { attackTypeLabel } from '../PhysicalAttackPanel.helpers';
 import { RollText } from '../RollText';
+import { ShakeOffSwarmOrder } from '../ShakeOffSwarmOrder';
 import { SHOTS_LOCK_GUIDANCE } from '../turnSequence/turnPresentation';
 import {
   ADVANCE_PHASE_ACTION,
@@ -64,6 +66,8 @@ export interface IMovementControlsProps {
   readonly onAction: (action: CampaignAction) => void;
   /** The whole order, final facing included, as the commit check prices it. */
   readonly order: MoveOrderPreview | null;
+  /** Set when the unit is a swarmed vehicle that can shake the squad off. */
+  readonly shakeOff?: IShakeOffSwarmOffer | null;
 }
 
 export function MovementControls(
@@ -156,6 +160,22 @@ export function MovementControls(
               'This order is not legal from your view of the board. Choose another hex or facing.')}
         </p>
       )}
+      <ShakeOffSwarmOrder
+        offer={props.shakeOff ?? null}
+        disabled={busy}
+        onOrder={() =>
+          props.onAction(
+            moveAction(
+              unit.id,
+              chosen?.hex ?? unit.position,
+              chosen ? facing : unit.facing,
+              MovementType.Run,
+              false,
+              true,
+            ),
+          )
+        }
+      />
       <div className={actionRowClass}>
         <Button
           variant="primary"

@@ -9,6 +9,7 @@ import {
   RUN_BACKWARDS_LABEL,
   WALK_BACKWARDS_LABEL,
 } from '@/components/gameplay/movementTypeLabels';
+import { ShakeOffSwarmOrder } from '@/components/gameplay/ShakeOffSwarmOrder';
 import { Button } from '@/components/ui/Button';
 import {
   declareMovementIntent,
@@ -23,6 +24,7 @@ import {
   type Facing,
   type IMovementCapability,
 } from '@/types/gameplay';
+import { shakeOffSwarmOffer } from '@/utils/gameplay/battlearmor/swarmShakeOff';
 import { validateCommitReadiness } from '@/utils/gameplay/movement/commitValidationContext';
 
 import type { IActionControlContext } from './NetworkedGameSurface.actionContext';
@@ -209,6 +211,21 @@ export function MoveOrder({
       >
         <PhoneLabel short="Hold" full="Hold position" />
       </Button>
+      <ShakeOffSwarmOrder
+        offer={shakeOffSwarmOffer(session, id, capability)}
+        disabled={!enabled}
+        onOrder={() =>
+          onSendIntent(
+            declareMovementIntent(authorPeerId, {
+              unitId: id,
+              to: selectedHex ?? unit.position,
+              facing: selectedHex ? facing : unit.facing,
+              movementType: MovementType.Run,
+              shakeOffSwarm: true,
+            }),
+          )
+        }
+      />
       {unit.prone && (
         <Button
           type="button"

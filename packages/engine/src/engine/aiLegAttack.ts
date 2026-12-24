@@ -84,7 +84,7 @@ function bestWorth(choice: AntiMekChoice, attackType: AntiMekAttack): number {
   );
 }
 
-/** A squad's two attacks on a 'Mech in its hex, the better one first. */
+/** A squad's two attacks on a unit in its hex, the better one first. */
 export function rankAntiMekAttacks(
   choice: AntiMekChoice,
 ): readonly AntiMekAttack[] {
@@ -94,8 +94,8 @@ export function rankAntiMekAttacks(
 }
 
 /**
- * Whether the computer's squad holds its fire to attack a 'Mech's legs or swarm
- * it in the melee phase: the attack is legal now and does more on average than
+ * Whether the computer's squad holds its fire to attack a 'Mech's legs, or swarm
+ * a unit, in the melee phase: the attack is legal now and does more on average than
  * the volley. The volley's chance counts gunnery and how both units moved, which
  * is what fire inside one hex rolls on.
  */

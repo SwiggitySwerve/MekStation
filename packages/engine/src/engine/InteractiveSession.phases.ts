@@ -183,6 +183,7 @@ export function advanceInteractiveSessionPhase(
     session = resolveSwarmDamage(
       session,
       context.d6RollerForResolvers() ?? missingDiceRoller,
+      context.grid?.(),
     );
     // Per `wire-piloting-skill-rolls` § 2: after weapon damage has
     // accumulated via the reducer, scan every unit and enqueue a

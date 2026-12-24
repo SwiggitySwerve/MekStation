@@ -44,6 +44,8 @@ export interface IMovementDeclaredPayload {
    * `movement/mixedMove.ts`). Absent on every other move.
    */
   readonly backwardHexes?: readonly number[];
+  /** A vehicle's driver tried to shake a swarming squad off with this move. */
+  readonly shakeOffSwarm?: true;
   /** MP spent */
   readonly mpUsed: number;
   /** Heat generated */

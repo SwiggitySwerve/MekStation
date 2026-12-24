@@ -79,6 +79,7 @@ import {
   type StandUpMode,
 } from '@/types/gameplay';
 import { RECONNECT_GRACE_MS } from '@/types/multiplayer/Protocol';
+import { shakeOffSwarmMove } from '@/utils/gameplay/battlearmor/swarmShakeOff';
 import { logger } from '@/utils/logger';
 
 import {
@@ -349,6 +350,8 @@ interface GameplayActions {
   commitComposedMovement: (
     intent: IMovementIntentState,
     lockedMode: MovementType,
+    /** The driver of a swarmed vehicle shakes the squad off with the move. */
+    order?: { readonly shakeOffSwarm: true },
   ) => void;
   /**
    * Per `attack-phase-intent-composer` (design D6/D7): Attack Intent
@@ -703,7 +706,7 @@ const gameplayStateCreator: StateCreator<GameplayStore> = (set, get) => ({
     set((state) => ({
       movementIntent: lockInReducer(state.movementIntent, mode),
     })),
-  commitComposedMovement: (intent, lockedMode) => {
+  commitComposedMovement: (intent, lockedMode, order) => {
     const { interactiveSession, ui } = get();
     if (!interactiveSession || !ui.selectedUnitId) return;
 
@@ -714,12 +717,15 @@ const gameplayStateCreator: StateCreator<GameplayStore> = (set, get) => ({
 
     // Translate the composed intent into the single applyMovement-shaped
     // declaration, using the unit's current hex/facing as the path anchor.
-    const declaration = intentToMovementDeclaration(
+    const composed = intentToMovementDeclaration(
       intent,
       lockedMode,
       unitState.position,
       unitState.facing,
     );
+    const declaration = order
+      ? shakeOffSwarmMove(composed, unitState)
+      : composed;
     if (!declaration) {
       // Nothing to commit — still reset the composition so a stale intent
       // never lingers into the next activation.
@@ -741,7 +747,7 @@ const gameplayStateCreator: StateCreator<GameplayStore> = (set, get) => ({
         backwardHexes: declaration.backwardHexes,
       },
     });
-    if (commitPlannedMovementLogic(get, set)) {
+    if (commitPlannedMovementLogic(get, set, order)) {
       set({ movementIntent: resetCompositionReducer() });
       return;
     }

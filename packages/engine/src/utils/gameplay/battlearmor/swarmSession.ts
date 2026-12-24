@@ -41,6 +41,7 @@ import { pilotingTargetFor } from '../unitFall';
 import { getUnitOperability } from '../unitOperability';
 import { swarmDamage, swarmHitLocation, swarmHostId } from './swarm';
 import { appendSwarmEnd, dislodgeByJump } from './swarmDislodge';
+import { appendVehicleSwarmHit } from './swarmVehicle';
 
 /** The record of a melee roll that attached a squad or let it go. */
 export function appendSwarmOrderEvents(
@@ -149,10 +150,12 @@ function appendSwarmHit(
  * damage (ComputeToHit.java:1239-1256, SwarmWeaponAttackHandler.java,
  * Mek.java:3014-3022). A platoon's fire lands in groups of 2, each with its own
  * location and no extra critical roll (InfantryWeaponHandler.java:100-119).
+ * A vehicle takes its hits on its own table (`swarmVehicle.ts`).
  */
 export function resolveSwarmDamage(
   session: IGameSession,
   d6Roller: D6Roller,
+  grid?: IHexGrid,
 ): IGameSession {
   let current = session;
   for (const { squad, host } of swarmers(session)) {
@@ -172,6 +175,17 @@ export function resolveSwarmDamage(
     for (const damage of platoon ? damageGroups(total, 2) : [total]) {
       const struck = current.currentState.units[host.id];
       if (!struck || !getUnitOperability(struck).onField) break;
+      if (struck.combatState?.kind === 'vehicle') {
+        current = appendVehicleSwarmHit(current, {
+          squadId: squad.id,
+          hostId: host.id,
+          damage,
+          critical: !platoon,
+          d6Roller,
+          grid,
+        });
+        continue;
+      }
       const location = swarmHitLocation(d6Roller() + d6Roller());
       current = appendSwarmHit(current, {
         squadId: squad.id,

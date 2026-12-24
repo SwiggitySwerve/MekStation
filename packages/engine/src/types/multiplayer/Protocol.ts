@@ -171,6 +171,8 @@ export const MoveIntentSchema = z.object({
   backward: z.boolean().optional(),
   /** Path indexes walked backwards in a move that also goes forwards. */
   backwardHexes: z.array(z.number().int().min(1)).max(100).optional(),
+  /** A swarmed vehicle's driver shakes the squad off with this move. */
+  shakeOffSwarm: z.literal(true).optional(),
   hullDownEntryAttempt: z.boolean().optional(),
 });
 

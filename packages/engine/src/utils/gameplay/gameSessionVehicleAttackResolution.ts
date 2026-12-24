@@ -90,7 +90,7 @@ export function emitVehicleAttackHit(
   const hitLocation = determineVehicleHitLocationFromRoll(
     attackDirection,
     locationDice,
-    hitOptions,
+    { ...hitOptions, ...params.swarm },
     params.d6Roller,
   );
 

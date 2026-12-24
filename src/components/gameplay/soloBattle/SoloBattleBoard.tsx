@@ -15,7 +15,9 @@ import { soloPlayerEvents } from '@/lib/battle-session/sealedChoices';
 import { weaponOptions } from '@/lib/battle-session/soloBattleWeaponForecast';
 import { projectSoloRoster } from '@/lib/battle-session/soloRoster';
 import { GamePhase, GameSide, GameStatus } from '@/types/gameplay';
+import { shakeOffSwarmOffer } from '@/utils/gameplay/battlearmor/swarmShakeOff';
 import { withPowerReverse } from '@/utils/gameplay/movement/backwardMove';
+import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runtimeCapability';
 import { hexTerrainFromGrid } from '@/utils/gameplay/sessionTerrain';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 import { scrollArrivalToTop } from '@/utils/scrollParent';
@@ -411,6 +413,11 @@ function LegacySoloBoard({
           onFacing={(facing) => updatePlan({ facing })}
           onAction={onAction}
           order={order}
+          shakeOff={shakeOffSwarmOffer(
+            session,
+            attacker.id,
+            resolveRuntimeMovementCapability(attacker, movement),
+          )}
         />
       );
     if (phase === GamePhase.WeaponAttack)

@@ -45,6 +45,7 @@ import {
   planAuthoritativeAIMovement,
   type IAIMovementTurn,
 } from './aiMovementPlanning';
+import { chooseAIShakeOffOrder, executeAIShakeOff } from './aiShakeOffSwarm';
 import {
   diceRollerForResolvers,
   missingDiceRoller,
@@ -353,6 +354,14 @@ export function executeAuthoritativeAIMovement(
   if (unit.prone === true) {
     return executeProneAIMovement({ ...input, moveEvent });
   }
+
+  const shakeOff = chooseAIShakeOffOrder(input, moveEvent);
+  if (shakeOff)
+    return executeAIShakeOff(
+      input,
+      shakeOff,
+      diceRollerForResolvers(input.d6Roller),
+    );
 
   if (moveEvent) {
     const validation = planAuthoritativeAIMovement({

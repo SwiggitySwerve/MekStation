@@ -222,6 +222,7 @@ const COMBAT_MOVEMENT_PAYLOAD_SCHEMAS = {
       path: z.array(hexCoordinateSchema).optional(),
       backward: z.literal(true).optional(),
       backwardHexes: z.array(finiteNumber).optional(),
+      shakeOffSwarm: z.literal(true).optional(),
       mpUsed: finiteNumber,
       heatGenerated: finiteNumber,
       standUpAttempt: z.boolean().optional(),

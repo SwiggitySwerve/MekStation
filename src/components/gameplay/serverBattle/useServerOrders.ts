@@ -10,6 +10,7 @@ import { selectVolleyGroups } from '@/lib/battle-session/planning/attackIntent';
 import { intentToMovementDeclaration } from '@/lib/battle-session/planning/movementIntent';
 import { createBattleDraft } from '@/stores/useGameplayStore';
 import { GamePhase } from '@/types/gameplay';
+import { shakeOffSwarmMove } from '@/utils/gameplay/battlearmor/swarmShakeOff';
 
 export function useServerOrders(
   session: IGameSession,
@@ -36,14 +37,15 @@ export function useServerOrders(
       if (actor) send({ kind: 'Pass', unitId: actor });
     };
     store.setState({
-      commitComposedMovement: (draft, mode) => {
+      commitComposedMovement: (draft, mode, order) => {
         if (!actor || !mover || state.phase !== GamePhase.Movement) return;
-        const move = intentToMovementDeclaration(
+        const composed = intentToMovementDeclaration(
           draft,
           mode,
           mover.position,
           mover.facing,
         );
+        const move = order ? shakeOffSwarmMove(composed, mover) : composed;
         if (!move) return;
         send({
           kind: 'Move',
@@ -56,6 +58,7 @@ export function useServerOrders(
           ...(move.backwardHexes
             ? { backwardHexes: [...move.backwardHexes] }
             : {}),
+          ...order,
         });
       },
       commitComposedVolley: () => {

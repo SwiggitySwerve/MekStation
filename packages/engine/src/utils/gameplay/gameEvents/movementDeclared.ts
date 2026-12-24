@@ -41,6 +41,8 @@ export interface IMovementDeclaredEventOptions {
   readonly backward?: boolean;
   /** Path indexes entered backwards in a mixed move. */
   readonly backwardHexes?: readonly number[];
+  /** The move shakes swarming infantry off a vehicle. */
+  readonly shakeOffSwarm?: boolean;
   readonly standUpAttempt?: boolean;
   readonly standUpSucceeded?: boolean;
   readonly standUpMode?: StandUpMode;
@@ -137,6 +139,7 @@ export function movementDeclaredPayload(
     ...(options?.backwardHexes?.length
       ? { backwardHexes: options.backwardHexes }
       : {}),
+    ...(options?.shakeOffSwarm ? { shakeOffSwarm: true as const } : {}),
     mpUsed,
     heatGenerated,
     ...(conversionStepCount > 0

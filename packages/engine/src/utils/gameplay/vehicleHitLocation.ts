@@ -46,6 +46,11 @@ export interface IVehicleHitLocationOptions {
   readonly isVTOL?: boolean;
   /** Without a turret, its rolls hit the struck side. */
   readonly hasTurret?: boolean;
+  /**
+   * A battle armor squad's swarm: a critical roll wherever it lands, except on
+   * a side hull-down cover fixes (Tank.java:1322-1361, 1463-1466).
+   */
+  readonly critical?: boolean;
   /** Two turrets: another die picks the one that is hit. */
   readonly hasSecondTurret?: boolean;
   /** Fixed-location rules for hull-down vehicles and vehicle-mode QuadVees. */
@@ -223,7 +228,7 @@ export function determineVehicleHitLocationFromRoll(
     roll,
     direction,
     location,
-    isTAC: isThroughArmor(roll, direction),
+    isTAC: options.critical === true || isThroughArmor(roll, direction),
     ...motiveModifier(roll, direction, location, options),
   };
 }

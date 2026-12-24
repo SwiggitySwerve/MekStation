@@ -81,7 +81,7 @@ export type ApplyMovementArgs = [
   options?: {
     readonly hullDownEntryAttempt?: boolean;
     readonly goProneAttempt?: boolean;
-  } & Pick<IApplyMovementInput, 'backward' | 'backwardHexes'>,
+  } & Pick<IApplyMovementInput, 'backward' | 'backwardHexes' | 'shakeOffSwarm'>,
 ];
 
 export type IInteractiveSessionPhysicalAttackOptions = Partial<
@@ -122,10 +122,7 @@ export function applyInteractiveSessionMovementCommand(
       movementType,
       path,
       standUpMode,
-      hullDownEntryAttempt: options?.hullDownEntryAttempt,
-      goProneAttempt: options?.goProneAttempt,
-      backward: options?.backward,
-      backwardHexes: options?.backwardHexes,
+      ...options,
       diceRoller: diceRollerForInteractiveSessionResolvers(context),
     }),
   );

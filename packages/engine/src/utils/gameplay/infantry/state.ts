@@ -79,7 +79,7 @@ export interface IInfantryCombatState {
   readonly motion?: 'umu';
   /** The platoon's damage per trooper; without it the platoon cannot swarm. */
   readonly damagePerTrooper?: number;
-  /** The 'Mech the platoon is attached to, while it swarms one. */
+  /** The unit the platoon is attached to, while it swarms one. */
   swarmingUnitId?: string;
   /** True when `survivingTroopers === 0` OR the platoon has routed. */
   destroyed: boolean;

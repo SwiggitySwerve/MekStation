@@ -13,7 +13,7 @@ import {
 import { hasSPA } from '../spaModifiers/canonicalize';
 import { getSurvivingTroopers } from './state';
 
-/** The 'Mech the squad is attached to, if it is. */
+/** The 'Mech or vehicle the squad is attached to, if it is. */
 export function swarmHostId(
   unit: Pick<IUnitGameState, 'combatState'> | undefined,
 ): string | undefined {
