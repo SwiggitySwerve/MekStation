@@ -5,6 +5,7 @@ import type { ICommandActionResult } from '@/stores/campaign/campaignCommandActi
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IForce } from '@/types/campaign/Force';
 
+import { Notice, Select } from '@/components/ui';
 import { selectActiveContracts } from '@/lib/campaign/campaignCommandSelectors';
 import { BASE_BATTLE_CHANCE } from '@/lib/campaign/scenario/battleChance';
 import {
@@ -15,9 +16,6 @@ import {
 import { ForceRole } from '@/types/campaign/enums';
 
 import { FORCE_ROLES } from './missionContractDisplay';
-
-const SELECT_CLASS =
-  'border-border-theme bg-surface-deep text-text-theme-primary rounded border py-2 pr-9 pl-3 text-sm';
 
 export function ForceRolePicker({
   campaign,
@@ -47,62 +45,54 @@ export function ForceRolePicker({
     setError(applied ? null : (reason ?? null));
 
   return (
-    <div className="px-3 pb-3" style={{ paddingLeft: `${indent + 40}px` }}>
-      <label className="text-text-theme-secondary flex flex-wrap items-center gap-2 text-sm">
-        Contract Role
-        <select
-          className={SELECT_CLASS}
+    <div
+      className="flex flex-wrap items-start gap-3 px-3 pb-3"
+      style={{ paddingLeft: `${indent + 40}px` }}
+    >
+      <div className="w-60 max-w-full">
+        <Select
+          variant="compact"
+          label="Contract Role"
+          description={`${BASE_BATTLE_CHANCE[role]}% chance of a battle each week`}
           value={role}
           disabled={guest}
           data-testid={`force-role-${force.id}`}
+          options={FORCE_ROLES}
           onChange={(event) => {
             const picked = FORCE_ROLES.find(
               ({ value }) => value === event.target.value,
             );
             if (picked) show(assignForceRole(force.id, picked.value));
           }}
-        >
-          {FORCE_ROLES.map(({ value, label }) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-        </select>
-        <span>{BASE_BATTLE_CHANCE[role]}% chance of a battle each week</span>
-      </label>
+        />
+      </div>
       {contracts.length > 1 && (
-        <label className="text-text-theme-secondary mt-2 flex flex-wrap items-center gap-2 text-sm">
-          Assigned To
-          <select
-            className={`${SELECT_CLASS} max-w-full`}
+        <div className="w-60 max-w-full">
+          <Select
+            variant="compact"
+            label="Assigned To"
+            description={
+              sentTo
+                ? 'Meets only the enemy of this contract'
+                : 'Can meet the enemy of every contract'
+            }
             value={sentTo}
             disabled={guest}
             data-testid={`force-contract-${force.id}`}
+            placeholder="All Contracts"
+            options={contracts.map(({ id, name }) => ({
+              value: id,
+              label: name,
+            }))}
             onChange={(event) =>
               show(
                 assignForceContract(force.id, event.target.value || undefined),
               )
             }
-          >
-            <option value="">All Contracts</option>
-            {contracts.map(({ id, name }) => (
-              <option key={id} value={id}>
-                {name}
-              </option>
-            ))}
-          </select>
-          <span>
-            {sentTo
-              ? 'Meets only the enemy of this contract'
-              : 'Can meet the enemy of every contract'}
-          </span>
-        </label>
+          />
+        </div>
       )}
-      {error && (
-        <p role="alert" className="mt-1 text-sm text-rose-300">
-          {error}
-        </p>
-      )}
+      <Notice className="w-full">{error}</Notice>
     </div>
   );
 }

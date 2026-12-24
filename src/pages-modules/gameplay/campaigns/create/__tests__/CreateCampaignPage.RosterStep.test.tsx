@@ -97,9 +97,11 @@ describe('CreateCampaignPage RosterStep', () => {
       />,
     );
 
-    expect(screen.getByText('Light - Locust LCT-1V')).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: 'Locust LCT-1V' }),
+    ).toBeInTheDocument();
 
-    // Each stock card shows and enrolls its canonical design's own facts.
+    // Each stock row shows and enrolls its canonical design's own facts.
     const expected = [
       ['light-mech', 'Locust LCT-1V', 'locust-lct-1v', 20, 'Walk 8 / Jump 0'],
       [
@@ -120,8 +122,10 @@ describe('CreateCampaignPage RosterStep', () => {
     ] as const;
     for (const [testId, name, unitRef, tonnage, movement] of expected) {
       const card = screen.getByTestId(`add-unit-${testId}`);
-      expect(card).toHaveTextContent(`${tonnage}t`);
-      expect(card).toHaveTextContent(movement);
+      // The facts stand on the row; the button on it adds the design.
+      const row = card.closest('li');
+      expect(row).toHaveTextContent(`${tonnage}t`);
+      expect(row).toHaveTextContent(movement);
       fireEvent.click(card);
       expect(onAddTemplateUnit).toHaveBeenLastCalledWith(
         name,

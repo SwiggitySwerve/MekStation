@@ -1,0 +1,25 @@
+{
+  "id": "er-ppc-turret-dual-is-level-3",
+  "chassis": "ER PPC Turret",
+  "model": "(Dual)",
+  "unitType": "Gun Emplacement",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "ADVANCED",
+  "era": "STAR_LEAGUE",
+  "year": 2751,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "iserppc",
+      "name": "ISERPPC",
+      "location": "GUNS"
+    },
+    {
+      "id": "iserppc",
+      "name": "ISERPPC",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "IS Level 3"
+}

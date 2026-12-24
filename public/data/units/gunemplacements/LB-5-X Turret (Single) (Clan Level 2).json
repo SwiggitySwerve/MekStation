@@ -1,0 +1,50 @@
+{
+  "id": "lb-5-x-turret-single-clan-level-2",
+  "chassis": "LB-5-X Turret",
+  "model": "(Single)",
+  "unitType": "Gun Emplacement",
+  "techBase": "CLAN",
+  "rulesLevel": "STANDARD",
+  "era": "SUCCESSION_WARS",
+  "year": 2828,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "cllbxac5",
+      "name": "CLLBXAC5",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-lb-5-x-ac-ammo",
+      "name": "Clan LB 5-X AC Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-lb-5-x-ac-ammo",
+      "name": "Clan LB 5-X AC Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-lb-5-x-ac-ammo",
+      "name": "Clan LB 5-X AC Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-lb-5-x-cluster-ammo",
+      "name": "Clan LB 5-X Cluster Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-lb-5-x-cluster-ammo",
+      "name": "Clan LB 5-X Cluster Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-lb-5-x-cluster-ammo",
+      "name": "Clan LB 5-X Cluster Ammo",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "Clan Level 2"
+}

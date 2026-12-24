@@ -247,19 +247,9 @@ async function assertCampaignPackMounted(
 // Post-load actions (design D8 — closed vocabulary, front-door only)
 // =============================================================================
 
-/** Count-guarded visibility check — `.isVisible()` on a zero-match locator throws in strict mode. */
-async function isLocatorVisible(page: Page, testId: string): Promise<boolean> {
-  const locator = page.getByTestId(testId);
-  if ((await locator.count()) === 0) return false;
-  return locator.first().isVisible();
-}
-
 /** Drives the production Advance Day control once (design D8's chosen `advance-day` post-load action — never writes `campaignInventory` directly). */
 async function runAdvanceDayAction(page: Page): Promise<void> {
-  const oneDayTestId = (await isLocatorVisible(page, 'day-advance-one-day'))
-    ? 'day-advance-one-day'
-    : 'advance-day-btn';
-  const control = page.getByTestId(oneDayTestId);
+  const control = page.getByTestId('advance-day-btn');
   await expect(control).toBeVisible({ timeout: 20_000 });
   await control.click();
   await page.waitForTimeout(1_500);
@@ -414,7 +404,7 @@ export async function loadCampaignPack(
 
   // Post-load actions run on the DASHBOARD, before the hop to the pack's
   // real `targetRoute` — the ONLY declared action's control
-  // (`day-advance-one-day`/`advance-day-btn`, design D8's `advance-day`)
+  // (`advance-day-btn`, design D8's `advance-day`)
   // is a dashboard-only surface (`CampaignDashboardPage.sections.tsx`);
   // every other campaign page (repair-bay, finances, personnel, ...) never
   // mounts it. Groups 3/4's packs never exercised this ordering (every

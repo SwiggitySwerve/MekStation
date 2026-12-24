@@ -2,6 +2,7 @@
  * Canonical Unit Detail Page (Compendium Section)
  * Displays full details for a single canonical unit.
  */
+import dynamic from 'next/dynamic';
 import { useRouter } from 'next/router';
 import { useEffect, useState } from 'react';
 
@@ -28,6 +29,12 @@ import { UnitComparisonLink } from '@/pages-modules/units/UnitComparisonLink';
 import { IUnitDetails, calculateTotalArmor } from '@/types/pages';
 import { isUnitFamily } from '@/types/unit/UnitIndex';
 import { calculateRunMP } from '@/utils/construction/movementCalculations';
+
+// Loaded only for this family: it names the guns from the equipment catalog.
+const GunEmplacementPage = dynamic(
+  () => import('@/pages-modules/units/GunEmplacementPage'),
+  { loading: () => <LoadingState fullPage message="Loading unit data..." /> },
+);
 
 function unitDisplayName(unit: IUnitDetails): string {
   return (
@@ -314,6 +321,14 @@ export default function CanonicalUnitDetailPage(): React.ReactElement {
   }
 
   const displayName = unitDisplayName(unit);
+  if (family === 'gunemplacements')
+    return (
+      <GunEmplacementPage
+        unit={unit}
+        displayName={displayName}
+        listHref={listHref}
+      />
+    );
   const { armor, movementStats, structuralIntegrity } =
     getCompendiumDetailPresentation(unit, family);
   const totalArmor = calculateTotalArmor(armor);

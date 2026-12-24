@@ -7,8 +7,7 @@ import React, { useState } from 'react';
 import type { ICommandActionResult } from '@/stores/campaign/campaignCommandActions';
 import type { IContract } from '@/types/campaign/Mission';
 
-import { Button } from '@/components/ui';
-import { Dialog } from '@/components/ui/Dialog';
+import { Button, Dialog, IconButton, Notice } from '@/components/ui';
 import {
   contractFieldsFromTerms,
   describeTerm,
@@ -101,7 +100,9 @@ export function NegotiateDialog({
       subtitle={offer.name}
       footer={
         <>
-          <Button onClick={onClose}>Cancel</Button>
+          <Button variant="ghost" onClick={onClose}>
+            Cancel
+          </Button>
           <Button
             variant="primary"
             onClick={() => {
@@ -138,13 +139,11 @@ export function NegotiateDialog({
                 )}
               </div>
               <div className="flex shrink-0 items-center gap-2">
-                <Button
-                  size="sm"
-                  aria-label={`Lower ${label}`}
+                <IconButton
+                  icon="remove"
+                  label={`Lower ${label}`}
                   onClick={() => move(term, -1)}
-                >
-                  −
-                </Button>
+                />
                 <span className="w-32 text-center text-sm">
                   <span
                     className="text-text-theme-primary block font-semibold"
@@ -158,13 +157,11 @@ export function NegotiateDialog({
                     </span>
                   )}
                 </span>
-                <Button
-                  size="sm"
-                  aria-label={`Raise ${label}`}
+                <IconButton
+                  icon="add"
+                  label={`Raise ${label}`}
                   onClick={() => move(term, 1)}
-                >
-                  +
-                </Button>
+                />
               </div>
             </li>
           );
@@ -180,20 +177,16 @@ export function NegotiateDialog({
           <strong className="text-text-theme-primary">{pay.format()}</strong>
         </span>
       </div>
-      {refusal && (
-        <p role="alert" className="mt-2 text-sm text-amber-400">
-          {refusal}
-        </p>
-      )}
+      <Notice className="mt-2">{refusal}</Notice>
       <div className="border-border-theme mt-4 border-t pt-3">
         <Button
-          size="sm"
           disabled={noHaggle !== undefined}
+          aria-describedby="haggle-about"
           onClick={() => save(haggleOverOffer(offer.id))}
         >
           Haggle Over the Offer
         </Button>
-        <p className="text-text-theme-secondary mt-2 text-sm">
+        <p id="haggle-about" className="text-text-theme-secondary mt-2 text-sm">
           {terms.haggle
             ? haggleResult(terms.haggle)
             : (noHaggle ??

@@ -3,12 +3,8 @@
  *
  * A confirmation dialog is the one place where getting the accessibility
  * tree wrong is worst: it is modal, so a screen-reader user who cannot
- * identify it is trapped in something they cannot name. The shipped
- * `Dialog` puts `aria-labelledby` on its CONTENT div rather than
- * on the element carrying `role="dialog"`, which leaves the dialog
- * announced as just "dialog" - the reason this surface does not build on
- * it, and the reason the name is asserted here by ROLE rather than by
- * testid.
+ * identify it is trapped in something they cannot name. So the name is
+ * asserted here by ROLE rather than by testid.
  */
 
 import { fireEvent, render, screen } from '@testing-library/react';

@@ -1,0 +1,70 @@
+{
+  "id": "lrm-20-turret-triple-is-level-2",
+  "chassis": "LRM/20 Turret",
+  "model": "(Triple)",
+  "unitType": "Gun Emplacement",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "STANDARD",
+  "era": "AGE_OF_WAR",
+  "year": 2300,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "lrm-20",
+      "name": "LRM 20",
+      "location": "GUNS"
+    },
+    {
+      "id": "lrm-20",
+      "name": "LRM 20",
+      "location": "GUNS"
+    },
+    {
+      "id": "lrm-20",
+      "name": "LRM 20",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-lrm-20",
+      "name": "IS Ammo LRM-20",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-lrm-20",
+      "name": "IS Ammo LRM-20",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-lrm-20",
+      "name": "IS Ammo LRM-20",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-lrm-20",
+      "name": "IS Ammo LRM-20",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-lrm-20",
+      "name": "IS Ammo LRM-20",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-lrm-20",
+      "name": "IS Ammo LRM-20",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-lrm-20",
+      "name": "IS Ammo LRM-20",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-lrm-20",
+      "name": "IS Ammo LRM-20",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "IS Level 2"
+}

@@ -1,0 +1,45 @@
+{
+  "id": "arrow-iv-artillery-turret-single-is-level-3",
+  "chassis": "Arrow IV Artillery Turret",
+  "model": "(Single)",
+  "unitType": "Gun Emplacement",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "ADVANCED",
+  "era": "STAR_LEAGUE",
+  "year": 2600,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "isarrowiv",
+      "name": "ISArrowIV",
+      "location": "GUNS"
+    },
+    {
+      "id": "isarrowivammo",
+      "name": "ISArrowIVAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "isarrowivammo",
+      "name": "ISArrowIVAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "isarrowivammo",
+      "name": "ISArrowIVAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "isarrowivammo",
+      "name": "ISArrowIVAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "isarrowivammo",
+      "name": "ISArrowIVAmmo",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "IS Level 3"
+}

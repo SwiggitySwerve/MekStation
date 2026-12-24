@@ -1,0 +1,35 @@
+{
+  "id": "heavy-flamer-turret-quad-clan-level-2",
+  "chassis": "Heavy Flamer Turret",
+  "model": "(Quad)",
+  "unitType": "Gun Emplacement",
+  "techBase": "CLAN",
+  "rulesLevel": "STANDARD",
+  "era": "CIVIL_WAR",
+  "year": 3079,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "clheavyflamer",
+      "name": "CLHeavyFlamer",
+      "location": "GUNS"
+    },
+    {
+      "id": "clheavyflamer",
+      "name": "CLHeavyFlamer",
+      "location": "GUNS"
+    },
+    {
+      "id": "clheavyflamer",
+      "name": "CLHeavyFlamer",
+      "location": "GUNS"
+    },
+    {
+      "id": "clheavyflamer",
+      "name": "CLHeavyFlamer",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "Clan Level 2"
+}

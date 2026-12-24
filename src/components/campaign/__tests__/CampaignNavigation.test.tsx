@@ -74,8 +74,9 @@ describe('CampaignNavigation — Bays group', () => {
       <CampaignNavigation campaignId="campaign-1" currentPage="repair-bay" />,
     );
     const baysGroup = screen.getByRole('group', { name: 'Bays' });
-    expect(screen.getByTestId('campaign-nav-bays-group')).toHaveTextContent(
-      'Repair Bay',
+    expect(screen.getByTestId('campaign-nav-bays-group')).toHaveAttribute(
+      'aria-current',
+      'true',
     );
     expect(
       within(baysGroup).getByRole('link', { name: 'Repair Bay' }),
@@ -179,8 +180,9 @@ describe('CampaignNavigation — Command group', () => {
       <CampaignNavigation campaignId="campaign-1" currentPage="finances" />,
     );
     const commandGroup = screen.getByRole('group', { name: 'Command' });
-    expect(screen.getByTestId('campaign-nav-command-group')).toHaveTextContent(
-      'Finances & Loans',
+    expect(screen.getByTestId('campaign-nav-command-group')).toHaveAttribute(
+      'aria-current',
+      'true',
     );
     expect(
       within(commandGroup).getByRole('link', { name: 'Finances & Loans' }),
@@ -195,8 +197,9 @@ describe('CampaignNavigation — Command group', () => {
       <CampaignNavigation campaignId="campaign-1" currentPage="gm-ledger" />,
     );
     const commandGroup = screen.getByRole('group', { name: 'Command' });
-    expect(screen.getByTestId('campaign-nav-command-group')).toHaveTextContent(
-      'GM Ledger',
+    expect(screen.getByTestId('campaign-nav-command-group')).toHaveAttribute(
+      'aria-current',
+      'true',
     );
     expect(
       within(commandGroup).getByRole('link', { name: 'GM Ledger' }),

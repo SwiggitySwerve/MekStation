@@ -1,7 +1,7 @@
 /**
  * The save-status card when the contract-rules reader gate refuses (S1b,
  * matrix row O): the server's sentence and a Reload action, never Retry or
- * Save now, because neither can succeed on this copy of MekStation.
+ * Save Now, because neither can succeed on this copy of MekStation.
  */
 
 import {
@@ -37,7 +37,7 @@ describe('CampaignSaveStatusCard reader-gate refusal', () => {
     useCampaignPersistenceStore.getState().reset();
   });
 
-  it('shows the server sentence with a Reload action and no Save now', async () => {
+  it('shows the server sentence with a Reload action and no Save Now', async () => {
     refuseWith('CAMPAIGN_LIFECYCLE_RULES_UNSUPPORTED');
     const reloadPage = jest.fn();
     render(<CampaignSaveStatusCard reloadPage={reloadPage} />);
@@ -64,7 +64,7 @@ describe('CampaignSaveStatusCard reader-gate refusal', () => {
       delete (window as unknown as { electronAPI?: object }).electronAPI;
     });
 
-    it('shows the update sentence with no Reload and no Save now', () => {
+    it('shows the update sentence with no Reload and no Save Now', () => {
       const desktopSentence = SENTENCE.replace(
         'Reload this page to update, then try again.',
         'Choose Help > Check for Updates... to update MekStation, then open this campaign again.',
@@ -82,7 +82,7 @@ describe('CampaignSaveStatusCard reader-gate refusal', () => {
     });
   });
 
-  it('for an unreadable version shows the sentence and offers neither Reload nor Save now', () => {
+  it('for an unreadable version shows the sentence and offers neither Reload nor Save Now', () => {
     refuseWith(
       'CAMPAIGN_LIFECYCLE_RULES_UNREADABLE',
       'This campaign has contract data this copy of MekStation cannot read, so changes to it are not saved. You can still look at it. Nothing was changed.',

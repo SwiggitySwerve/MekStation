@@ -235,8 +235,8 @@ export async function createCompany(page: Page): Promise<IDesk> {
   await next.click();
   await page.getByRole('radio', { name: '0', exact: true }).check();
   await page.getByRole('radio', { name: 'Stack', exact: true }).check();
-  await page.getByRole('textbox', { name: 'Preset name' }).fill('Valley rules');
-  await button(page, 'Save as preset').click();
+  await page.getByRole('textbox', { name: 'Preset Name' }).fill('Valley rules');
+  await button(page, 'Save as Preset').click();
   await next.click();
   await button(page, 'Add stock template Atlas AS7-D').click();
   await button(page, 'Add stock template Hunchback HBK-4G').click();
@@ -245,7 +245,7 @@ export async function createCompany(page: Page): Promise<IDesk> {
   await seats.nth(0).selectOption({ index: 2 });
   await seats.nth(1).selectOption({ index: 1 });
   await next.click();
-  await expect(summary(page, 'Solo battle rules')).toContainText('Stack');
+  await expect(summary(page, 'Solo Battle Rules')).toContainText('Stack');
   const { desk } = await after(page, 'Desk', () =>
     after(page, 'Create', () => page.getByTestId('wizard-submit-btn').click()),
   );
@@ -298,14 +298,14 @@ export async function stage(
   await form
     .getByRole('combobox', { name: 'Opponent' })
     .selectOption('locust-lct-1v');
-  await form.getByRole('spinbutton', { name: 'Map radius (hexes)' }).fill('4');
-  await form.getByRole('spinbutton', { name: 'Turn limit' }).fill('3');
-  const prepared = await command(page, 'Prepare', 'Review deployment');
+  await form.getByRole('spinbutton', { name: 'Map Radius (Hexes)' }).fill('4');
+  await form.getByRole('spinbutton', { name: 'Turn Limit' }).fill('3');
+  const prepared = await command(page, 'Prepare', 'Review Deployment');
   expect(prepared.desk.operation?.kind).toBe('review');
   await expect(
-    page.getByRole('list', { name: 'Your lineup' }).getByRole('listitem'),
+    page.getByRole('list', { name: 'Your Lineup' }).getByRole('listitem'),
   ).toHaveCount(1);
-  await expect(summary(page, 'Rules for this battle')).toContainText(
+  await expect(summary(page, 'Rules for This Battle')).toContainText(
     desk.rules.recorded.values.hullDownCover === 'stack'
       ? 'Stack'
       : 'Using defaults',
@@ -314,7 +314,7 @@ export async function stage(
 }
 
 export async function launch(page: Page): Promise<IBattle> {
-  const { battle } = await command(page, 'Launch', 'Launch battle');
+  const { battle } = await command(page, 'Launch', 'Launch Battle');
   await expect(page.getByTestId('solo-battle-board')).toBeVisible();
   await expect(page).toHaveURL(/\?matchId=/);
   expect(battle.session.units).toHaveLength(2);
@@ -488,21 +488,21 @@ export function checkOpening(
 }
 
 export async function resetRules(page: Page): Promise<IDesk> {
-  await button(page, 'Edit battle rules').click();
-  await button(page, 'Reset all choices').click();
-  await button(page, 'Reset all').click();
+  await button(page, 'Edit Battle Rules').click();
+  await button(page, 'Reset All Choices').click();
+  await button(page, 'Reset All').click();
   await expect(
     page
       .getByTestId('battle-rules-editor')
-      .getByRole('heading', { name: 'Battle rules', exact: true }),
+      .getByRole('heading', { name: 'Battle Rules', exact: true }),
   ).toBeFocused();
-  await button(page, 'Review rule changes').click();
-  const { desk } = await command(page, 'SetHouseRules', 'Save battle rules');
+  await button(page, 'Review Rule Changes').click();
+  const { desk } = await command(page, 'SetHouseRules', 'Save Battle Rules');
   expect(desk.rules.recorded.values).toMatchObject({
     rangedPenaltyPerWound: 1,
     hullDownCover: 'replace',
   });
-  await expect(summary(page, 'Saved rules for future battles')).toContainText(
+  await expect(summary(page, 'Saved Rules for Future Battles')).toContainText(
     'Using defaults',
   );
   return desk;

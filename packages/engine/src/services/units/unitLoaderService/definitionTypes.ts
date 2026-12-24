@@ -2,7 +2,11 @@ import type { IUnitContract } from '@/types/contracts';
 import type { IUnitDefinitionReference } from '@/types/unit/UnitDefinition';
 
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
-import { UNIT_FAMILIES, type UnitFamily } from '@/types/unit/UnitIndex';
+import {
+  isLookUpOnlyFamily,
+  UNIT_FAMILIES,
+  type UnitFamily,
+} from '@/types/unit/UnitIndex';
 export type {
   UnitSource,
   IUnitDefinitionReference,
@@ -52,6 +56,7 @@ export const UNIT_DEFINITION_FAMILIES = {
   },
   infantry: { unitTypes: [UnitType.INFANTRY], store: 'infantry' },
   protomechs: { unitTypes: [UnitType.PROTOMECH], store: 'protomech' },
+  gunemplacements: { unitTypes: [UnitType.GUN_EMPLACEMENT], store: null },
 } as const satisfies Record<
   UnitFamily,
   {
@@ -104,6 +109,22 @@ export function isDefinitionForFamily<F extends UnitFamily>(
 ): definition is UnitDefinitionForFamily<F> {
   const types: readonly string[] = UNIT_DEFINITION_FAMILIES[family].unitTypes;
   return types.includes(definition.unitType);
+}
+
+/** True for a definition that no player may save, by its family or unit type. */
+export function isLookUpOnlyDefinition(definition: unknown): boolean {
+  if (!definition || typeof definition !== 'object') return false;
+  const { family, unitType } = definition as {
+    family?: unknown;
+    unitType?: unknown;
+  };
+  return (
+    UNIT_FAMILIES.some(
+      (known) => known === family && isLookUpOnlyFamily(known),
+    ) ||
+    (typeof unitType === 'string' &&
+      isLookUpOnlyFamily(getFamilyForUnitType(unitType)))
+  );
 }
 
 /** Capital definitions may be imported and viewed, but never construction-edited. */

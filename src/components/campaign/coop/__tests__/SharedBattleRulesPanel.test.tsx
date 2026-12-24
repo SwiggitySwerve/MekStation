@@ -148,7 +148,7 @@ describe('SharedBattleRulesPanelConnected', () => {
     expect(calls[0].body).toEqual({ kind: 'ReviewHouseRules' });
 
     const saved = screen.getByRole('region', {
-      name: 'Saved rules for future battles',
+      name: 'Saved Rules for Future Battles',
     });
     expect(saved).toHaveTextContent('Using defaults');
     expect(saved).toHaveTextContent('MekStation v1');
@@ -159,7 +159,7 @@ describe('SharedBattleRulesPanelConnected', () => {
       screen.getByText(/battles already in progress/i),
     ).toBeInTheDocument();
     expect(
-      screen.queryByRole('button', { name: 'Edit battle rules' }),
+      screen.queryByRole('button', { name: 'Edit Battle Rules' }),
     ).not.toBeInTheDocument();
   });
 
@@ -172,7 +172,7 @@ describe('SharedBattleRulesPanelConnected', () => {
     await settle();
     expect(kinds(calls)).toEqual(['ReviewHouseRules']);
 
-    await userEvent.click(button('I have reviewed these rules'));
+    await userEvent.click(button('I Have Reviewed These Rules'));
     await settle();
 
     expect(calls[1].body).toEqual({
@@ -185,7 +185,7 @@ describe('SharedBattleRulesPanelConnected', () => {
       screen.getByText('1 member has not reviewed these rules yet.'),
     ).toBeInTheDocument();
     expect(
-      screen.queryByRole('button', { name: 'I have reviewed these rules' }),
+      screen.queryByRole('button', { name: 'I Have Reviewed These Rules' }),
     ).not.toBeInTheDocument();
   });
 
@@ -206,7 +206,7 @@ describe('SharedBattleRulesPanelConnected', () => {
       /matched MekStation v1.*pinned automatically/i,
     );
     expect(
-      screen.getByRole('region', { name: 'Saved rules for future battles' }),
+      screen.getByRole('region', { name: 'Saved Rules for Future Battles' }),
     ).toBeInTheDocument();
   });
 
@@ -240,21 +240,21 @@ describe('SharedBattleRulesPanelConnected', () => {
         /Hull-down in partial cover: Replace or Stack\. MekStation v1 uses Replace\./,
       );
       expect(
-        screen.queryByRole('button', { name: 'Edit proposed rules' }),
+        screen.queryByRole('button', { name: 'Edit Proposed Rules' }),
       ).not.toBeInTheDocument();
       expect(
         screen.getByRole('region', {
-          name: 'Proposed rules for future battles',
+          name: 'Proposed Rules for Future Battles',
         }),
       ).toBeInTheDocument();
       expect(
         screen.getByText(/waiting for the GM to confirm/i),
       ).toBeInTheDocument();
       expect(
-        screen.queryByRole('button', { name: 'I have reviewed these rules' }),
+        screen.queryByRole('button', { name: 'I Have Reviewed These Rules' }),
       ).not.toBeInTheDocument();
       expect(
-        screen.queryByRole('button', { name: 'Confirm proposed rules' }),
+        screen.queryByRole('button', { name: 'Confirm Proposed Rules' }),
       ).not.toBeInTheDocument();
     },
   );
@@ -274,8 +274,8 @@ describe('SharedBattleRulesPanelConnected', () => {
     mount();
     await settle();
 
-    await userEvent.click(button('Confirm proposed rules'));
-    await userEvent.click(button('Keep reviewing'));
+    await userEvent.click(button('Confirm Proposed Rules'));
+    await userEvent.click(button('Keep Reviewing'));
     expect(kinds(calls)).toEqual(['ReviewHouseRules']);
     expect(
       screen.getByRole('region', {
@@ -283,8 +283,8 @@ describe('SharedBattleRulesPanelConnected', () => {
       }),
     ).toBeInTheDocument();
 
-    await userEvent.click(button('Confirm proposed rules'));
-    await userEvent.click(button('Confirm battle rules'));
+    await userEvent.click(button('Confirm Proposed Rules'));
+    await userEvent.click(button('Confirm Battle Rules'));
     await settle();
     expect(screen.getByRole('alert')).toHaveTextContent(
       'The campaign server is busy.',
@@ -295,7 +295,7 @@ describe('SharedBattleRulesPanelConnected', () => {
       'ReviewHouseRules',
     ]);
 
-    await userEvent.click(button('Confirm battle rules'));
+    await userEvent.click(button('Confirm Battle Rules'));
     await settle();
     expect(calls[3].body).toEqual(calls[1].body);
     expect(calls[1].body).toEqual({
@@ -310,7 +310,7 @@ describe('SharedBattleRulesPanelConnected', () => {
       }),
     ).not.toBeInTheDocument();
     expect(
-      screen.getByRole('region', { name: 'Saved rules for future battles' }),
+      screen.getByRole('region', { name: 'Saved Rules for Future Battles' }),
     ).toBeInTheDocument();
   });
 
@@ -338,12 +338,12 @@ describe('SharedBattleRulesPanelConnected', () => {
     mount();
     await settle();
 
-    await userEvent.click(button('Edit proposed rules'));
+    await userEvent.click(button('Edit Proposed Rules'));
     const wounds = screen.getByRole('radiogroup', {
       name: 'Ranged penalty per pilot wound',
     });
     await userEvent.click(within(wounds).getByRole('radio', { name: '0' }));
-    await userEvent.click(button('Review rule changes'));
+    await userEvent.click(button('Review Rule Changes'));
     expect(
       screen.getByRole('heading', { name: 'Changes from the proposed rules' }),
     ).toBeInTheDocument();
@@ -354,15 +354,15 @@ describe('SharedBattleRulesPanelConnected', () => {
     await settle();
     expect(kinds(calls)).toEqual(['ReviewHouseRules', 'ReviewHouseRules']);
     expect(
-      screen.queryByRole('button', { name: 'Confirm battle rules' }),
+      screen.queryByRole('button', { name: 'Confirm Battle Rules' }),
     ).not.toBeInTheDocument();
     expect(
       screen.getByText(/rules changed while you were reviewing/i),
     ).toBeInTheDocument();
     expect(within(wounds).getByRole('radio', { name: '0' })).toBeChecked();
 
-    await userEvent.click(button('Review rule changes'));
-    await userEvent.click(button('Confirm battle rules'));
+    await userEvent.click(button('Review Rule Changes'));
+    await userEvent.click(button('Confirm Battle Rules'));
     await settle();
     expect(calls[2].body).toEqual({
       kind: 'SetHouseRules',
@@ -379,7 +379,7 @@ describe('SharedBattleRulesPanelConnected', () => {
     ).toBeInTheDocument();
     expect(
       within(
-        screen.getByRole('region', { name: 'Saved rules for future battles' }),
+        screen.getByRole('region', { name: 'Saved Rules for Future Battles' }),
       ).getByRole('list', { name: 'Changed rules' }),
     ).toHaveTextContent(/\+1.*0/);
   });
@@ -399,20 +399,20 @@ describe('SharedBattleRulesPanelConnected', () => {
     mount();
     await settle();
 
-    await userEvent.click(button('Confirm proposed rules'));
+    await userEvent.click(button('Confirm Proposed Rules'));
     act(() => {
       window.dispatchEvent(new Event('focus'));
     });
     await settle();
     expect(
-      screen.queryByRole('button', { name: 'Confirm battle rules' }),
+      screen.queryByRole('button', { name: 'Confirm Battle Rules' }),
     ).not.toBeInTheDocument();
     expect(
       screen.getByText(/rules changed while you were reviewing/i),
     ).toBeInTheDocument();
 
-    await userEvent.click(button('Confirm proposed rules'));
-    await userEvent.click(button('Confirm battle rules'));
+    await userEvent.click(button('Confirm Proposed Rules'));
+    await userEvent.click(button('Confirm Battle Rules'));
     await settle();
     expect(kinds(calls)).toEqual([
       'ReviewHouseRules',
@@ -426,8 +426,8 @@ describe('SharedBattleRulesPanelConnected', () => {
     installServer(ok(view({ editHead: GM_HEAD })));
     mount();
     await settle();
-    await userEvent.click(button('Edit battle rules'));
-    expect(button('Review rule changes')).toBeDisabled();
+    await userEvent.click(button('Edit Battle Rules'));
+    expect(button('Review Rule Changes')).toBeDisabled();
   });
 
   it('refreshes on a saved campaign frame, window focus and the refresh button, never on a timer', async () => {
@@ -443,7 +443,7 @@ describe('SharedBattleRulesPanelConnected', () => {
       window.dispatchEvent(new Event('focus'));
     });
     await settle();
-    fireEvent.click(button('Refresh rules'));
+    fireEvent.click(button('Refresh Rules'));
     await settle();
     expect(kinds(calls)).toEqual([
       'ReviewHouseRules',
@@ -499,7 +499,7 @@ describe('SharedBattleRulesPanelConnected', () => {
     await settle();
     expect(screen.getByRole('alert')).toHaveTextContent(/could not be read/i);
     expect(
-      screen.queryByRole('region', { name: 'Saved rules for future battles' }),
+      screen.queryByRole('region', { name: 'Saved Rules for Future Battles' }),
     ).not.toBeInTheDocument();
   });
 
@@ -550,20 +550,20 @@ describe('SharedBattleRulesPanel held commands', () => {
 
   it('retries a lost confirmation and a lost edit with the same command after a deserialized refresh', async () => {
     const confirmed = panel(pendingGm, [false, true]);
-    await userEvent.click(button('Confirm proposed rules'));
-    await userEvent.click(button('Confirm battle rules'));
+    await userEvent.click(button('Confirm Proposed Rules'));
+    await userEvent.click(button('Confirm Battle Rules'));
     confirmed.show(pendingGm);
-    await userEvent.click(button('Confirm battle rules'));
+    await userEvent.click(button('Confirm Battle Rules'));
     expect(confirmed.commands).toHaveLength(2);
     expect(confirmed.commands[1]).toEqual(confirmed.commands[0]);
     confirmed.unmount();
 
     const edited = panel(pendingGm, [false, true]);
-    await userEvent.click(button('Edit proposed rules'));
-    await userEvent.click(button('Review rule changes'));
-    await userEvent.click(button('Confirm battle rules'));
+    await userEvent.click(button('Edit Proposed Rules'));
+    await userEvent.click(button('Review Rule Changes'));
+    await userEvent.click(button('Confirm Battle Rules'));
     edited.show(pendingGm);
-    await userEvent.click(button('Confirm battle rules'));
+    await userEvent.click(button('Confirm Battle Rules'));
     expect(edited.commands).toHaveLength(2);
     expect(edited.commands[1]).toEqual(edited.commands[0]);
   });
@@ -573,11 +573,11 @@ describe('SharedBattleRulesPanel held commands', () => {
     ['a changed migration scope', { status: 'unknown' }],
   ])('drops a held confirmation after %s', async (_label, change) => {
     const { commands, show } = panel(pendingGm, [false]);
-    await userEvent.click(button('Confirm proposed rules'));
-    await userEvent.click(button('Confirm battle rules'));
+    await userEvent.click(button('Confirm Proposed Rules'));
+    await userEvent.click(button('Confirm Battle Rules'));
     show({ ...pendingGm, ...change });
     expect(
-      screen.queryByRole('button', { name: 'Confirm battle rules' }),
+      screen.queryByRole('button', { name: 'Confirm Battle Rules' }),
     ).not.toBeInTheDocument();
     expect(
       screen.getByText(/rules changed while you were reviewing/i),
@@ -589,32 +589,32 @@ describe('SharedBattleRulesPanel held commands', () => {
   // come back after the scope or the edit authority changed.
   it('drops a held confirmation when the scope or edit authority changes around the same head object', async () => {
     const scoped = panel(pendingGm, [false]);
-    await userEvent.click(button('Confirm proposed rules'));
-    await userEvent.click(button('Confirm battle rules'));
+    await userEvent.click(button('Confirm Proposed Rules'));
+    await userEvent.click(button('Confirm Battle Rules'));
     scoped.show({ ...pendingGm, status: 'unknown' }, false);
-    noButton('Confirm battle rules');
+    noButton('Confirm Battle Rules');
     scoped.unmount();
 
     const lapsed = panel(pendingGm, [false]);
-    await userEvent.click(button('Confirm proposed rules'));
-    await userEvent.click(button('Confirm battle rules'));
+    await userEvent.click(button('Confirm Proposed Rules'));
+    await userEvent.click(button('Confirm Battle Rules'));
     lapsed.show({ ...pendingGm, editHead: null }, false);
     lapsed.show(pendingGm, false);
-    noButton('Confirm battle rules');
+    noButton('Confirm Battle Rules');
     expect(lapsed.commands).toHaveLength(1);
   });
 
   it('drops a held confirmation when edit authority lapses, even if the same head returns', async () => {
     const { commands, show } = panel(pendingGm, [false]);
-    await userEvent.click(button('Confirm proposed rules'));
-    await userEvent.click(button('Confirm battle rules'));
+    await userEvent.click(button('Confirm Proposed Rules'));
+    await userEvent.click(button('Confirm Battle Rules'));
     show({ ...pendingGm, editHead: null });
     expect(
       screen.queryByRole('button', { name: /confirm/i }),
     ).not.toBeInTheDocument();
     show(pendingGm);
     expect(
-      screen.queryByRole('button', { name: 'Confirm battle rules' }),
+      screen.queryByRole('button', { name: 'Confirm Battle Rules' }),
     ).not.toBeInTheDocument();
     expect(commands).toHaveLength(1);
   });

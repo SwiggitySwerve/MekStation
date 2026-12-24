@@ -1,0 +1,80 @@
+{
+  "id": "arrow-iv-artillery-turret-triple-clan-level-3",
+  "chassis": "Arrow IV Artillery Turret",
+  "model": "(Triple)",
+  "unitType": "Gun Emplacement",
+  "techBase": "CLAN",
+  "rulesLevel": "ADVANCED",
+  "era": "SUCCESSION_WARS",
+  "year": 2850,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "clarrowiv",
+      "name": "CLArrowIV",
+      "location": "GUNS"
+    },
+    {
+      "id": "clarrowiv",
+      "name": "CLArrowIV",
+      "location": "GUNS"
+    },
+    {
+      "id": "clarrowiv",
+      "name": "CLArrowIV",
+      "location": "GUNS"
+    },
+    {
+      "id": "clarrowivammo",
+      "name": "CLArrowIVAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clarrowivammo",
+      "name": "CLArrowIVAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clarrowivammo",
+      "name": "CLArrowIVAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clarrowivammo",
+      "name": "CLArrowIVAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clarrowivammo",
+      "name": "CLArrowIVAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clarrowivammo",
+      "name": "CLArrowIVAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clarrowivammo",
+      "name": "CLArrowIVAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clarrowivammo",
+      "name": "CLArrowIVAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clarrowivammo",
+      "name": "CLArrowIVAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clarrowivammo",
+      "name": "CLArrowIVAmmo",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "Clan Level 3"
+}

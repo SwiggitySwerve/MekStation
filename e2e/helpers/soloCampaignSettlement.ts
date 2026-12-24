@@ -102,7 +102,7 @@ export async function settleOnce(
     } finally {
       db.exec('DROP TRIGGER ' + trigger);
     }
-    const reloaded = await command(page, 'Battle', 'Reload saved state');
+    const reloaded = await command(page, 'Battle', 'Reload Saved State');
     expect(reloaded.battle).toEqual(battle);
     const reopened = await after(page, 'Battle', () =>
       page.reload({ waitUntil: 'domcontentloaded' }),
@@ -281,7 +281,7 @@ export async function checkSettledDesk(
       checkOutstandingWork(after, now);
     } else expect(now.condition).toEqual(original.condition);
   }
-  await expect(summary(page, 'Mission history')).toContainText('Salvage value');
+  await expect(summary(page, 'Mission History')).toContainText('Salvage value');
   await expect(page.getByTestId('campaign-balance')).toContainText(
     after.balance.toLocaleString('en-US'),
   );

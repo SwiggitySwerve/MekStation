@@ -1,0 +1,40 @@
+{
+  "id": "lrm-15-turret-single-clan-level-2",
+  "chassis": "LRM/15 Turret",
+  "model": "(Single)",
+  "unitType": "Gun Emplacement",
+  "techBase": "CLAN",
+  "rulesLevel": "STANDARD",
+  "era": "SUCCESSION_WARS",
+  "year": 2825,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "cllrm15",
+      "name": "CLLRM15",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-lrm-15",
+      "name": "Clan Ammo LRM-15",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-lrm-15",
+      "name": "Clan Ammo LRM-15",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-lrm-15",
+      "name": "Clan Ammo LRM-15",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-lrm-15",
+      "name": "Clan Ammo LRM-15",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "Clan Level 2"
+}

@@ -1,0 +1,30 @@
+{
+  "id": "heavy-medium-laser-turret-triple-clan-level-2",
+  "chassis": "Heavy Medium Laser Turret",
+  "model": "(Triple)",
+  "unitType": "Gun Emplacement",
+  "techBase": "CLAN",
+  "rulesLevel": "STANDARD",
+  "era": "CLAN_INVASION",
+  "year": 3064,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "clheavymediumlaser",
+      "name": "CLHeavyMediumLaser",
+      "location": "GUNS"
+    },
+    {
+      "id": "clheavymediumlaser",
+      "name": "CLHeavyMediumLaser",
+      "location": "GUNS"
+    },
+    {
+      "id": "clheavymediumlaser",
+      "name": "CLHeavyMediumLaser",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "Clan Level 2"
+}

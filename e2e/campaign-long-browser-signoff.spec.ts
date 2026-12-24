@@ -470,10 +470,10 @@ test.describe('long campaign browser signoff', () => {
         currentSystemId: 'terra',
       });
 
-      await page.getByTestId('day-advance-one-day').click();
-      await expect(page.getByTestId('day-advance-current-date')).not.toHaveText(
-        '3025-08-17',
-      );
+      await page.getByTestId('advance-day-btn').click();
+      await expect(
+        page.getByTestId('day-advance-current-date'),
+      ).not.toHaveAttribute('datetime', '3025-08-17');
       const afterAdvance = await readLongCampaignState(page);
       expect(afterAdvance.currentDate).toBe('3025-08-18T00:00:00.000Z');
 

@@ -1,0 +1,55 @@
+{
+  "id": "streak-srm-4-turret-quad-is-level-2",
+  "chassis": "Streak SRM/4 Turret",
+  "model": "(Quad)",
+  "unitType": "Gun Emplacement",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "STANDARD",
+  "era": "CLAN_INVASION",
+  "year": 3058,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "isstreaksrm4",
+      "name": "ISStreakSRM4",
+      "location": "GUNS"
+    },
+    {
+      "id": "isstreaksrm4",
+      "name": "ISStreakSRM4",
+      "location": "GUNS"
+    },
+    {
+      "id": "isstreaksrm4",
+      "name": "ISStreakSRM4",
+      "location": "GUNS"
+    },
+    {
+      "id": "isstreaksrm4",
+      "name": "ISStreakSRM4",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-streak-srm-4-ammo",
+      "name": "IS Streak SRM 4 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-streak-srm-4-ammo",
+      "name": "IS Streak SRM 4 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-streak-srm-4-ammo",
+      "name": "IS Streak SRM 4 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-streak-srm-4-ammo",
+      "name": "IS Streak SRM 4 Ammo",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "IS Level 2"
+}

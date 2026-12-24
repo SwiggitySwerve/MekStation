@@ -1,0 +1,80 @@
+{
+  "id": "long-tom-artillery-turret-triple-clan-level-3",
+  "chassis": "Long Tom Artillery Turret",
+  "model": "(Triple)",
+  "unitType": "Gun Emplacement",
+  "techBase": "CLAN",
+  "rulesLevel": "ADVANCED",
+  "era": "SUCCESSION_WARS",
+  "year": 2820,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "islongtom",
+      "name": "ISLongTom",
+      "location": "GUNS"
+    },
+    {
+      "id": "islongtom",
+      "name": "ISLongTom",
+      "location": "GUNS"
+    },
+    {
+      "id": "islongtom",
+      "name": "ISLongTom",
+      "location": "GUNS"
+    },
+    {
+      "id": "islongtomammo",
+      "name": "ISLongTomAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "islongtomammo",
+      "name": "ISLongTomAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "islongtomammo",
+      "name": "ISLongTomAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "islongtomammo",
+      "name": "ISLongTomAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "islongtomammo",
+      "name": "ISLongTomAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "islongtomammo",
+      "name": "ISLongTomAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "islongtomammo",
+      "name": "ISLongTomAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "islongtomammo",
+      "name": "ISLongTomAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "islongtomammo",
+      "name": "ISLongTomAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "islongtomammo",
+      "name": "ISLongTomAmmo",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "Clan Level 3"
+}

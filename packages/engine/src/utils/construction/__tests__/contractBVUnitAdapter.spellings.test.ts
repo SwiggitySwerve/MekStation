@@ -4,7 +4,7 @@ import * as path from 'path';
 import { UNIT_DEFINITION_FAMILIES } from '@/services/units/unitLoaderService/definitionTypes';
 import { UnitContract } from '@/types/contracts';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
-import { UNIT_FAMILIES, type UnitFamily } from '@/types/unit/UnitIndex';
+import { USABLE_UNIT_FAMILIES, type UnitFamily } from '@/types/unit/UnitIndex';
 
 import { calculateBattleValueForUnit } from '../battleValueCalculations';
 import { calculateUnitBV } from '../bvAdapter';
@@ -51,7 +51,7 @@ describe('UnitContract compact vs spaced unitType spellings across all 7 familie
   // AeroBVCalculator.java:118-134 (ASF 1.2 vs ConvFighter 1.1 vs SmallCraft/FWS 1.0).
 
   it('exercises every accepted UnitContract spelling in UNIT_DEFINITION_FAMILIES', () => {
-    const registrySpellings = UNIT_FAMILIES.flatMap((family) =>
+    const registrySpellings = USABLE_UNIT_FAMILIES.flatMap((family) =>
       UNIT_DEFINITION_FAMILIES[family].unitTypes.map(
         (unitType) => `${family}:${unitType}`,
       ),

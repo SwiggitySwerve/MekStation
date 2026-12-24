@@ -85,19 +85,6 @@ export interface IFinancesSummary {
   readonly runwayDays: number;
 }
 
-/**
- * Day advance card payload — current date + pending event count
- * (the live "Advance to next event" target). For Wave 6.1 the
- * pending-event preview is a placeholder ("no events upcoming") —
- * the live event-prediction wiring lands in a follow-up.
- */
-export interface IDayAdvanceSummary {
-  readonly currentDate: Date;
-  readonly currentDay: number;
-  /** Always null in Wave 6.1; the field shape stays stable for follow-up wiring. */
-  readonly pendingEventPreview: string | null;
-}
-
 export type CampaignOperationPriority =
   | 'critical'
   | 'warning'
@@ -130,7 +117,6 @@ export interface IDashboardSummary {
   readonly forceSnapshot: IForceSnapshotSummary;
   readonly activeContract: IActiveContractSummary;
   readonly finances: IFinancesSummary;
-  readonly dayAdvance: IDayAdvanceSummary;
   readonly operations: ICampaignOperationsSummary;
 }
 
@@ -327,12 +313,12 @@ function buildCampaignOperationsSummary(
   if (pendingBattleCount > 0) {
     items.push({
       id: 'pending-battle-outcomes',
-      title: 'Battle outcome waiting',
+      title: 'Battle Outcome Waiting',
       detail: `${pendingBattleCount} result${
         pendingBattleCount === 1 ? '' : 's'
       } need campaign application before the next clean day advance.`,
       href: `${campaignHref}/gm-ledger`,
-      ctaLabel: 'Open GM ledger',
+      ctaLabel: 'Open GM Ledger',
       priority: 'critical',
     });
   }
@@ -360,12 +346,12 @@ function buildCampaignOperationsSummary(
   if (salvageCount > 0) {
     items.push({
       id: 'salvage-review',
-      title: 'Salvage review',
+      title: 'Salvage Review',
       detail: `${salvageCount} allocation${
         salvageCount === 1 ? '' : 's'
       } still need accept, decline, or GM correction.`,
       href: `${campaignHref}/salvage`,
-      ctaLabel: 'Review salvage',
+      ctaLabel: 'Review Salvage',
       priority: 'warning',
     });
   }
@@ -373,12 +359,12 @@ function buildCampaignOperationsSummary(
   if (forceSnapshot.repairQueueDepth > 0) {
     items.push({
       id: 'repair-queue',
-      title: 'Repair queue active',
+      title: 'Repair Queue Active',
       detail: `${forceSnapshot.repairQueueDepth} repair ticket${
         forceSnapshot.repairQueueDepth === 1 ? '' : 's'
       } can affect mission readiness and operating cost.`,
       href: `${campaignHref}/repair-bay`,
-      ctaLabel: 'Open repair bay',
+      ctaLabel: 'Open Repair Bay',
       priority: 'warning',
     });
   }
@@ -386,12 +372,12 @@ function buildCampaignOperationsSummary(
   if (forceSnapshot.injuredPilotCount > 0) {
     items.push({
       id: 'medical-attention',
-      title: 'Pilots need medical attention',
+      title: 'Pilots Need Medical Attention',
       detail: `${forceSnapshot.injuredPilotCount} injured pilot${
         forceSnapshot.injuredPilotCount === 1 ? '' : 's'
       } may block assignments or require recovery time.`,
       href: `${campaignHref}/medical-bay`,
-      ctaLabel: 'Open medical bay',
+      ctaLabel: 'Open Medical Bay',
       priority: 'warning',
     });
   }
@@ -399,34 +385,23 @@ function buildCampaignOperationsSummary(
   if (Number.isFinite(finances.runwayDays) && finances.runwayDays <= 14) {
     items.push({
       id: 'finance-runway',
-      title: 'Finance runway low',
+      title: 'Funds Running Low',
       detail: `${finances.runwayDays} day${
         finances.runwayDays === 1 ? '' : 's'
-      } of runway at the current daily cost estimate.`,
+      } of money left at the current daily costs.`,
       href: `${campaignHref}/finances`,
-      ctaLabel: 'Review finances',
+      ctaLabel: 'Review Finances',
       priority: finances.runwayDays <= 7 ? 'critical' : 'warning',
     });
   }
 
-  if (activeContract.contract) {
-    items.push({
-      id: 'active-contract',
-      title: 'Mission track ready',
-      detail: `${activeContract.contract.name} has ${activeContract.contract.daysRemaining} day${
-        activeContract.contract.daysRemaining === 1 ? '' : 's'
-      } remaining.`,
-      href: `${campaignHref}/missions`,
-      ctaLabel: 'Open missions',
-      priority: 'ready',
-    });
-  } else {
+  if (!activeContract.contract) {
     items.push({
       id: 'choose-contract',
-      title: 'Choose a contract',
-      detail: 'No active contract is attached to this campaign.',
+      title: 'Choose a Contract',
+      detail: 'A contract brings battles and pay.',
       href: `${campaignHref}/contract-market`,
-      ctaLabel: 'Browse contracts',
+      ctaLabel: 'Browse Contracts',
       priority: 'ready',
     });
   }
@@ -434,12 +409,12 @@ function buildCampaignOperationsSummary(
   if (gmEventCount > 0) {
     items.push({
       id: 'gm-audit-review',
-      title: 'GM audit trail available',
+      title: 'GM Corrections',
       detail: `${gmEventCount} approved correction${
         gmEventCount === 1 ? '' : 's'
       } can be reviewed without exposing private GM reasoning.`,
       href: `${campaignHref}/gm-ledger`,
-      ctaLabel: 'Review ledger',
+      ctaLabel: 'Review Ledger',
       priority: 'routine',
     });
   }
@@ -501,15 +476,6 @@ export function useCampaignDashboardSummary(): IDashboardSummary | null {
       forceSnapshot,
       activeContract,
       finances,
-      dayAdvance: {
-        currentDate: campaign.currentDate,
-        // Day-of-campaign is currently derived from currentDate vs createdAt
-        // on the existing day pipeline; for the dashboard's purposes this
-        // surfaces 0 if the campaign has not advanced yet. Acceptable for
-        // Wave 6.1 — the dashboard renders "Day X" as a header label only.
-        currentDay: 0,
-        pendingEventPreview: null,
-      },
       operations: buildCampaignOperationsSummary(
         campaign,
         forceSnapshot,

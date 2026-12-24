@@ -1,0 +1,75 @@
+{
+  "id": "lrm-20-turret-w-artemis-iv-dual-clan-level-2",
+  "chassis": "LRM/20 Turret (w/ Artemis IV)",
+  "model": "(Dual)",
+  "unitType": "Gun Emplacement",
+  "techBase": "CLAN",
+  "rulesLevel": "STANDARD",
+  "era": "SUCCESSION_WARS",
+  "year": 2825,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "cllrm20",
+      "name": "CLLRM20",
+      "location": "GUNS"
+    },
+    {
+      "id": "clartemisiv",
+      "name": "CLArtemisIV",
+      "location": "GUNS"
+    },
+    {
+      "id": "cllrm20",
+      "name": "CLLRM20",
+      "location": "GUNS"
+    },
+    {
+      "id": "clartemisiv",
+      "name": "CLArtemisIV",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-lrm-20-clan-artemis-capable",
+      "name": "Clan Ammo LRM-20 (Clan) Artemis-capable",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-lrm-20-clan-artemis-capable",
+      "name": "Clan Ammo LRM-20 (Clan) Artemis-capable",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-lrm-20-clan-artemis-capable",
+      "name": "Clan Ammo LRM-20 (Clan) Artemis-capable",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-lrm-20-clan-artemis-capable",
+      "name": "Clan Ammo LRM-20 (Clan) Artemis-capable",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-lrm-20-clan-artemis-capable",
+      "name": "Clan Ammo LRM-20 (Clan) Artemis-capable",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-lrm-20-clan-artemis-capable",
+      "name": "Clan Ammo LRM-20 (Clan) Artemis-capable",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-lrm-20-clan-artemis-capable",
+      "name": "Clan Ammo LRM-20 (Clan) Artemis-capable",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-lrm-20-clan-artemis-capable",
+      "name": "Clan Ammo LRM-20 (Clan) Artemis-capable",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "Clan Level 2"
+}

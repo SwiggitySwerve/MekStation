@@ -6,8 +6,6 @@ import {
   formatBV,
   formatWeight,
   formatTons,
-  formatCost,
-  formatCostFull,
   formatArmorPoints,
   formatHeat,
   formatDamage,
@@ -73,33 +71,6 @@ describe('gameValueFormatters', () => {
 
     it('should respect precision parameter', () => {
       expect(formatWeight(35.567, 2)).toBe('35.57 tons');
-    });
-  });
-
-  describe('formatCost', () => {
-    it('should format millions with M suffix', () => {
-      expect(formatCost(1500000)).toBe('1.5M C-Bills');
-      expect(formatCost(10000000)).toBe('10M C-Bills');
-    });
-
-    it('should format thousands with K suffix', () => {
-      expect(formatCost(750000)).toBe('750K C-Bills');
-      expect(formatCost(5000)).toBe('5K C-Bills');
-    });
-
-    it('should format small values without suffix', () => {
-      expect(formatCost(500)).toBe('500 C-Bills');
-    });
-
-    it('should format billions with B suffix', () => {
-      expect(formatCost(1500000000)).toBe('1.5B C-Bills');
-    });
-  });
-
-  describe('formatCostFull', () => {
-    it('should format with full number and separators', () => {
-      expect(formatCostFull(1500000)).toBe('1,500,000 C-Bills');
-      expect(formatCostFull(500)).toBe('500 C-Bills');
     });
   });
 

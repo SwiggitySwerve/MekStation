@@ -19,6 +19,7 @@ import {
   useCampaignLoadStatus,
   useCampaignPageShell,
 } from '@/pages-modules/gameplay/campaigns/campaignPageShell';
+import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { MORALE_DEFAULT } from '@/types/campaign/Prestige';
 
 const PRESTIGE_MORALE_LOADING = {
@@ -29,6 +30,7 @@ const PRESTIGE_MORALE_LOADING = {
 export default function PrestigeMoralePage(): React.ReactElement {
   const shell = useCampaignPageShell('Prestige & Morale');
   const loadStatus = useCampaignLoadStatus();
+  const units = useCampaignRosterStore((state) => state.units);
 
   const pendingPage = renderPendingCampaignPage(shell, PRESTIGE_MORALE_LOADING);
   if (pendingPage) return pendingPage;
@@ -36,7 +38,7 @@ export default function PrestigeMoralePage(): React.ReactElement {
   const campaign = getLoadedCampaign(shell);
   const frame = {
     title: 'Prestige & Morale',
-    subtitle: campaign.name,
+    subtitle: 'How your company feels and how your units are regarded.',
     currentPage: 'prestige-morale',
   } as const;
   const feedback = renderCampaignCommandFeedback({
@@ -52,6 +54,10 @@ export default function PrestigeMoralePage(): React.ReactElement {
           moraleState={campaign.moraleState ?? MORALE_DEFAULT}
           moraleTransitions={campaign.moraleTransitions ?? []}
           unitPrestige={campaign.unitPrestige ?? []}
+          unitNames={Object.fromEntries(
+            units.map((unit) => [unit.unitId, unit.unitName]),
+          )}
+          campaignHref={`/gameplay/campaigns/${campaign.id}`}
         />
       )}
     </CampaignPageFrameFromShell>

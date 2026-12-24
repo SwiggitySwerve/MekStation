@@ -51,7 +51,7 @@ export default function FinancesPage(): React.ReactElement {
   const activeLoans = selectActiveLoans(campaign);
   const frame = {
     title: 'Finances & Loans',
-    subtitle: `${campaign.name} - ${balance.format()}`,
+    subtitle: 'Money, daily costs and loans.',
     currentPage: 'finances',
     coopRouteId: 'finances',
   } as const;

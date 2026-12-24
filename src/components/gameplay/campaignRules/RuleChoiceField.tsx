@@ -1,5 +1,7 @@
 import { useId, type ReactElement } from 'react';
 
+import { Button } from '@/components/ui';
+
 import {
   formatRuleValue,
   ruleDefinition,
@@ -64,15 +66,15 @@ export function RuleChoiceField({
           </p>
         </div>
         {override !== undefined && (
-          <button
+          <Button
             type="button"
+            variant="ghost"
             disabled={disabled}
             onClick={() => onReset(ruleKey)}
             aria-label={`Reset ${definition.label}`}
-            className="text-text-theme-secondary hover:text-text-theme-primary focus-visible:ring-text-theme-primary min-h-[44px] rounded px-2 text-sm underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-70"
           >
             Reset
-          </button>
+          </Button>
         )}
       </div>
       <div

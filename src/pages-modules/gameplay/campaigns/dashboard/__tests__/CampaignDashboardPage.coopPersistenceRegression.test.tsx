@@ -319,7 +319,8 @@ describe('CampaignDashboardPage co-op persistence regression', () => {
       hostMatchId: MATCH_ID,
       roomCode: ROOM_CODE,
     });
-    expect(screen.getByTestId('day-advance-current-date')).toHaveTextContent(
+    expect(screen.getByTestId('day-advance-current-date')).toHaveAttribute(
+      'datetime',
       '3025-07-10',
     );
   });

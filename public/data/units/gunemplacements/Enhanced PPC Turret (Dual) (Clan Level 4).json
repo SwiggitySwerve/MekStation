@@ -1,0 +1,25 @@
+{
+  "id": "enhanced-ppc-turret-dual-clan-level-4",
+  "chassis": "Enhanced PPC Turret",
+  "model": "(Dual)",
+  "unitType": "Gun Emplacement",
+  "techBase": "CLAN",
+  "rulesLevel": "EXPERIMENTAL",
+  "era": "SUCCESSION_WARS",
+  "year": 2823,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "clwerppc",
+      "name": "CLWERPPC",
+      "location": "GUNS"
+    },
+    {
+      "id": "clwerppc",
+      "name": "CLWERPPC",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "Clan Level 4"
+}

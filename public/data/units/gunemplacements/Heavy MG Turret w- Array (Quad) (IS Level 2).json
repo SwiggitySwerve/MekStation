@@ -1,0 +1,50 @@
+{
+  "id": "heavy-mg-turret-w-array-quad-is-level-2",
+  "chassis": "Heavy MG Turret w/ Array",
+  "model": "(Quad)",
+  "unitType": "Gun Emplacement",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "STANDARD",
+  "era": "CIVIL_WAR",
+  "year": 3068,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "heavy-machine-gun",
+      "name": "Heavy Machine Gun",
+      "location": "GUNS"
+    },
+    {
+      "id": "heavy-machine-gun",
+      "name": "Heavy Machine Gun",
+      "location": "GUNS"
+    },
+    {
+      "id": "heavy-machine-gun",
+      "name": "Heavy Machine Gun",
+      "location": "GUNS"
+    },
+    {
+      "id": "heavy-machine-gun",
+      "name": "Heavy Machine Gun",
+      "location": "GUNS"
+    },
+    {
+      "id": "ishmga",
+      "name": "ISHMGA",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-heavy-machine-gun-ammo-full",
+      "name": "IS Heavy Machine Gun Ammo - Full",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-heavy-machine-gun-ammo-full",
+      "name": "IS Heavy Machine Gun Ammo - Full",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "IS Level 2"
+}

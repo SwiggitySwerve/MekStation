@@ -1,0 +1,55 @@
+{
+  "id": "uac-5-turret-dual-clan-level-2",
+  "chassis": "UAC/5 Turret",
+  "model": "(Dual)",
+  "unitType": "Gun Emplacement",
+  "techBase": "CLAN",
+  "rulesLevel": "STANDARD",
+  "era": "SUCCESSION_WARS",
+  "year": 2829,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "clultraac5",
+      "name": "CLUltraAC5",
+      "location": "GUNS"
+    },
+    {
+      "id": "clultraac5",
+      "name": "CLUltraAC5",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ultra-ac-5-ammo",
+      "name": "Clan Ultra AC/5 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ultra-ac-5-ammo",
+      "name": "Clan Ultra AC/5 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ultra-ac-5-ammo",
+      "name": "Clan Ultra AC/5 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ultra-ac-5-ammo",
+      "name": "Clan Ultra AC/5 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ultra-ac-5-ammo",
+      "name": "Clan Ultra AC/5 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ultra-ac-5-ammo",
+      "name": "Clan Ultra AC/5 Ammo",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "Clan Level 2"
+}

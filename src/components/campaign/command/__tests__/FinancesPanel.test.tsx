@@ -46,6 +46,34 @@ describe('FinancesPanel', () => {
     );
   });
 
+  it('says the amount of a loan payment once, also for older entries', () => {
+    const payment = (id: string, description: string, day: string) => ({
+      id,
+      type: TransactionType.LoanPayment,
+      amount: new Money(3014),
+      date: new Date(`3025-02-${day}T00:00:00.000Z`),
+      description,
+    });
+    render(
+      <FinancesPanel
+        currentDate={CURRENT_DATE}
+        balance={new Money(0)}
+        transactions={[
+          payment('new', 'Loan repayment', '03'),
+          payment('old', 'Loan repayment: 3,014.00 C-bills', '02'),
+        ]}
+        dailyCost={EMPTY_DAILY}
+        activeLoans={[]}
+        loanRate={null}
+        onTakeLoan={() => {}}
+      />,
+    );
+    const ledger = screen.getByTestId('finances-ledger');
+    expect(within(ledger).getByText('Loan repayment')).toBeVisible();
+    expect(ledger).toHaveTextContent('2 times');
+    expect(ledger).toHaveTextContent('3,014 C-bills each');
+  });
+
   it('lists the transaction ledger', () => {
     render(
       <FinancesPanel

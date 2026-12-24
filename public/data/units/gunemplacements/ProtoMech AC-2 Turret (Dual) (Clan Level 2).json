@@ -1,0 +1,55 @@
+{
+  "id": "protomech-ac-2-turret-dual-clan-level-2",
+  "chassis": "ProtoMech AC/2 Turret",
+  "model": "(Dual)",
+  "unitType": "Gun Emplacement",
+  "techBase": "CLAN",
+  "rulesLevel": "STANDARD",
+  "era": "DARK_AGE",
+  "year": 3145,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "clprotomechac2",
+      "name": "CLProtoMechAC2",
+      "location": "GUNS"
+    },
+    {
+      "id": "clprotomechac2",
+      "name": "CLProtoMechAC2",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-protomech-ac-2-ammo",
+      "name": "Clan ProtoMech AC/2 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-protomech-ac-2-ammo",
+      "name": "Clan ProtoMech AC/2 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-protomech-ac-2-ammo",
+      "name": "Clan ProtoMech AC/2 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-protomech-ac-2-ammo",
+      "name": "Clan ProtoMech AC/2 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-protomech-ac-2-ammo",
+      "name": "Clan ProtoMech AC/2 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-protomech-ac-2-ammo",
+      "name": "Clan ProtoMech AC/2 Ammo",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "Clan Level 2"
+}

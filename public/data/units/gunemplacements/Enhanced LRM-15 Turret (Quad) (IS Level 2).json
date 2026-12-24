@@ -1,0 +1,75 @@
+{
+  "id": "enhanced-lrm-15-turret-quad-is-level-2",
+  "chassis": "Enhanced LRM/15 Turret",
+  "model": "(Quad)",
+  "unitType": "Gun Emplacement",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "STANDARD",
+  "era": "DARK_AGE",
+  "year": 3082,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "enhanced-lrm-15",
+      "name": "Enhanced LRM 15",
+      "location": "GUNS"
+    },
+    {
+      "id": "enhanced-lrm-15",
+      "name": "Enhanced LRM 15",
+      "location": "GUNS"
+    },
+    {
+      "id": "enhanced-lrm-15",
+      "name": "Enhanced LRM 15",
+      "location": "GUNS"
+    },
+    {
+      "id": "enhanced-lrm-15",
+      "name": "Enhanced LRM 15",
+      "location": "GUNS"
+    },
+    {
+      "id": "isenhancedlrm15-ammo",
+      "name": "ISEnhancedLRM15 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "isenhancedlrm15-ammo",
+      "name": "ISEnhancedLRM15 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "isenhancedlrm15-ammo",
+      "name": "ISEnhancedLRM15 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "isenhancedlrm15-ammo",
+      "name": "ISEnhancedLRM15 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "isenhancedlrm15-ammo",
+      "name": "ISEnhancedLRM15 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "isenhancedlrm15-ammo",
+      "name": "ISEnhancedLRM15 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "isenhancedlrm15-ammo",
+      "name": "ISEnhancedLRM15 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "isenhancedlrm15-ammo",
+      "name": "ISEnhancedLRM15 Ammo",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "IS Level 2"
+}

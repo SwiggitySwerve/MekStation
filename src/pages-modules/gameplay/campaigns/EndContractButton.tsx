@@ -4,8 +4,7 @@ import { useStore } from 'zustand';
 
 import type { IContract } from '@/types/campaign/Mission';
 
-import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
-import { Notice } from '@/components/ui/Notice';
+import { Button, ConfirmDialog, Notice } from '@/components/ui';
 import { endContract } from '@/stores/campaign/endContractAction';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 
@@ -21,14 +20,13 @@ export function EndContractButton({
 
   return (
     <>
-      <button
-        type="button"
-        className="rounded border border-red-500/50 px-4 py-2 text-sm font-semibold text-red-400 transition-colors hover:bg-red-500/10"
+      <Button
+        className="border-red-500/50 text-red-400"
         onClick={() => setAsking(true)}
         data-testid={`contract-end-${contract.id}`}
       >
         End Contract
-      </button>
+      </Button>
       <Notice className="w-full">{error}</Notice>
       <ConfirmDialog
         isOpen={asking}

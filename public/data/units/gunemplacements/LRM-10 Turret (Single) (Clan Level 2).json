@@ -1,0 +1,35 @@
+{
+  "id": "lrm-10-turret-single-clan-level-2",
+  "chassis": "LRM/10 Turret",
+  "model": "(Single)",
+  "unitType": "Gun Emplacement",
+  "techBase": "CLAN",
+  "rulesLevel": "STANDARD",
+  "era": "SUCCESSION_WARS",
+  "year": 2825,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "cllrm10",
+      "name": "CLLRM10",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-lrm-10",
+      "name": "Clan Ammo LRM-10",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-lrm-10",
+      "name": "Clan Ammo LRM-10",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-lrm-10",
+      "name": "Clan Ammo LRM-10",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "Clan Level 2"
+}

@@ -1,20 +1,17 @@
 import type React from 'react';
 
-interface MissionRefitReturnStatusProps {
-  readonly customizerResult: string | null;
-}
+import { Notice } from '@/components/ui';
 
 export function MissionRefitReturnStatus({
   customizerResult,
-}: MissionRefitReturnStatusProps): React.ReactElement | null {
+}: {
+  readonly customizerResult: string | null;
+}): React.ReactElement | null {
   if (customizerResult !== 'saved') return null;
 
   return (
-    <div
-      data-testid="mission-readiness-refit-return-status"
-      className="rounded-lg border border-emerald-500/40 bg-emerald-950/40 px-4 py-3 text-sm text-emerald-100"
-    >
+    <Notice tone="success" data-testid="mission-readiness-refit-return-status">
       Refit order saved. Deployment validation refreshed for the selected unit.
-    </div>
+    </Notice>
   );
 }

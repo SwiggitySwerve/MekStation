@@ -1,0 +1,75 @@
+{
+  "id": "medium-chemical-laser-turret-quad-clan-level-5",
+  "chassis": "Medium Chemical Laser Turret",
+  "model": "(Quad)",
+  "unitType": "Gun Emplacement",
+  "techBase": "CLAN",
+  "rulesLevel": "UNOFFICIAL",
+  "era": "DARK_AGE",
+  "year": 3083,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "clmediumchemicallaser",
+      "name": "CLMediumChemicalLaser",
+      "location": "GUNS"
+    },
+    {
+      "id": "clmediumchemicallaser",
+      "name": "CLMediumChemicalLaser",
+      "location": "GUNS"
+    },
+    {
+      "id": "clmediumchemicallaser",
+      "name": "CLMediumChemicalLaser",
+      "location": "GUNS"
+    },
+    {
+      "id": "clmediumchemicallaser",
+      "name": "CLMediumChemicalLaser",
+      "location": "GUNS"
+    },
+    {
+      "id": "clmediumchemlaserammo",
+      "name": "CLMediumChemLaserAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clmediumchemlaserammo",
+      "name": "CLMediumChemLaserAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clmediumchemlaserammo",
+      "name": "CLMediumChemLaserAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clmediumchemlaserammo",
+      "name": "CLMediumChemLaserAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clmediumchemlaserammo",
+      "name": "CLMediumChemLaserAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clmediumchemlaserammo",
+      "name": "CLMediumChemLaserAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clmediumchemlaserammo",
+      "name": "CLMediumChemLaserAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clmediumchemlaserammo",
+      "name": "CLMediumChemLaserAmmo",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "Clan Level 5"
+}

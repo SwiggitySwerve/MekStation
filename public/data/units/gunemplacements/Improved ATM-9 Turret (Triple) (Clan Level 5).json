@@ -1,0 +1,120 @@
+{
+  "id": "improved-atm-9-turret-triple-clan-level-5",
+  "chassis": "Improved ATM/9 Turret",
+  "model": "(Triple)",
+  "unitType": "Gun Emplacement",
+  "techBase": "CLAN",
+  "rulesLevel": "UNOFFICIAL",
+  "era": "CIVIL_WAR",
+  "year": 3070,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "cliatm9",
+      "name": "CLiATM9",
+      "location": "GUNS"
+    },
+    {
+      "id": "cliatm9",
+      "name": "CLiATM9",
+      "location": "GUNS"
+    },
+    {
+      "id": "cliatm9",
+      "name": "CLiATM9",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-iatm-9-er",
+      "name": "Clan Ammo iATM-9 ER",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-iatm-9",
+      "name": "Clan Ammo iATM-9",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-iatm-9-he",
+      "name": "Clan Ammo iATM-9 HE",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-iatm-9-er",
+      "name": "Clan Ammo iATM-9 ER",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-iatm-9",
+      "name": "Clan Ammo iATM-9",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-iatm-9-he",
+      "name": "Clan Ammo iATM-9 HE",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-iatm-9-er",
+      "name": "Clan Ammo iATM-9 ER",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-iatm-9",
+      "name": "Clan Ammo iATM-9",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-iatm-9-he",
+      "name": "Clan Ammo iATM-9 HE",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-iatm-9-er",
+      "name": "Clan Ammo iATM-9 ER",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-iatm-9",
+      "name": "Clan Ammo iATM-9",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-iatm-9-he",
+      "name": "Clan Ammo iATM-9 HE",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-iatm-9-er",
+      "name": "Clan Ammo iATM-9 ER",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-iatm-9",
+      "name": "Clan Ammo iATM-9",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-iatm-9-he",
+      "name": "Clan Ammo iATM-9 HE",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-iatm-9-er",
+      "name": "Clan Ammo iATM-9 ER",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-iatm-9",
+      "name": "Clan Ammo iATM-9",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-iatm-9-he",
+      "name": "Clan Ammo iATM-9 HE",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "Clan Level 5"
+}

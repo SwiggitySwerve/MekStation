@@ -1,0 +1,30 @@
+{
+  "id": "small-pulse-laser-turret-triple-clan-level-2",
+  "chassis": "Small Pulse Laser Turret",
+  "model": "(Triple)",
+  "unitType": "Gun Emplacement",
+  "techBase": "CLAN",
+  "rulesLevel": "STANDARD",
+  "era": "SUCCESSION_WARS",
+  "year": 2831,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "clsmallpulselaser",
+      "name": "CLSmallPulseLaser",
+      "location": "GUNS"
+    },
+    {
+      "id": "clsmallpulselaser",
+      "name": "CLSmallPulseLaser",
+      "location": "GUNS"
+    },
+    {
+      "id": "clsmallpulselaser",
+      "name": "CLSmallPulseLaser",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "Clan Level 2"
+}

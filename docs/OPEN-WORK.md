@@ -140,7 +140,8 @@ Smaller known limits are written beside the code in its `*.RULES.md` files: heat
 - **Folders inside folders, and folders for pilots and forces.** The server keeps both; the Custom Units page makes one level of folders, for designs only. _Where:_ `src/components/units/folders/`, `src/pages/api/vault/folders/`.
 - **Drag equipment by touch.** Dragging needs a mouse; tapping to place works. Low value.
 - **Import every published unit correctly.** Measured on 23 December 2026 against the 10,988 published files: 9,815 import. Every import that could be paired with its catalog copy has the same Battle Value; 133 'Mechs could not be paired, because their name or year differs. Known gaps:
-  - Not imported: 1,035 gun emplacements, 106 buildings and 32 handheld weapons.
+  - Not imported: 106 buildings and 32 handheld weapons.
+  - Gun emplacements (1,035) are [for look-up only](OWNER-DECISIONS.md#gun-emplacements-are-for-look-up-only), so importing one is refused. They show no Battle Value (`GunEmplacementBVCalculator.java` is not built), 22 of their 421 equipment names find no catalog item, so the page shows the name from MegaMek or the source file, and 239 groups of different designs share one name and model, told apart only by their technology and rules level.
   - FrankenMeks (six published) cannot be started or have their donor tonnages changed in the editor, and their jump jets are weighed by the whole 'Mech instead of by location (`MiscType.java:855-864`); none of the six is affected.
   - Optional: 'Mech files stay in the folder of their old rules level, one step above the corrected `rulesLevel` they hold. No code reads a level from the folder. Moving them would change paths named in 293 tracked files, among them the JSON imports in `src/components/quickgame/quickGameSetup.helpers.ts` and the miniature test `src/components/gameplay/miniatureWorkshop/__tests__/stockLoadoutPlacement.test.ts`. _Where:_ `unitFile` in `scripts/unit-conversion/families/battlemech/index.ts`.
   - Regenerating the 'Mechs would also change `isOmni` and `baseChassisHeatSinks` (1,040 units), `clanName` (434) and `equipment` (308); the committed files are older than the converter.
@@ -163,6 +164,16 @@ Smaller known limits are written beside the code in its `*.RULES.md` files: heat
 - **Saved design versions.**
   - Restoring an old version from a page that is out of date replaces a newer save without a warning. The newer save stays in the history. The request does not say which version the page was showing. _Where:_ `src/pages/api/units/custom/[id]/revert/[version].ts`.
   - A new design and its first version are written in two steps, so a failure between them leaves a design without a history. _Where:_ `create` in `packages/server/src/services/units/UnitRepository.ts`.
+
+## Screens
+
+- **Shared dialogs do not hold their buttons in view.** On a phone the buttons of a tall dialog scroll away, so the Join Co-op dialog holds its own with `!` overrides. The phone's bottom bar also covers the lower edge of pages and dialogs. _Where:_ `.dialog-footer` in `src/styles/globals.css`, `src/components/ui/Dialog.tsx`, `CampaignCoopEntryPanel.tsx`.
+- **The score counts every danger button as dimmed.** Its red text (`text-red-400`) reads as faded to the check. Change the shade or the check. _Where:_ `src/components/ui/Button.tsx`, `scripts/qc/ui-score/measurePage.ts`.
+- **A closed Disclosure inside an open one points up.** Both use the same group name, so the outer one turns the inner arrow. _Where:_ `src/components/ui/Disclosure.tsx`.
+- **The step bar is cut off at 390 pixels.** It scrolls sideways and nothing says so. _Where:_ `src/components/ui/StepIndicator.tsx`.
+- **A pilot's page repeats itself.** Progression shows the abilities that have their own tab, and "Need XP" does not say how much is missing. _Where:_ `src/components/pilots/PilotProgressionPanel.tsx`.
+- **Shared campaigns still show code words.** A player without a known name shows as a short id, sharing lists raw scopes, and the host's authority line reads "host-authoritative". _Where:_ `HostGmReviewSurface.tsx`, `CampaignSharePanel.tsx` in `src/components/campaign/`.
+- **The GM Ledger page says its name twice.** The page and its private list have the same title. _Where:_ `src/components/campaign/gm/GmCampaignLedgerProjection.tsx`.
 
 ## Desktop app and data
 

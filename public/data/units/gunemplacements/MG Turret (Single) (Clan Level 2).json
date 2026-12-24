@@ -1,0 +1,25 @@
+{
+  "id": "mg-turret-single-clan-level-2",
+  "chassis": "MG Turret",
+  "model": "(Single)",
+  "unitType": "Gun Emplacement",
+  "techBase": "CLAN",
+  "rulesLevel": "STANDARD",
+  "era": "SUCCESSION_WARS",
+  "year": 2830,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "clmg",
+      "name": "CLMG",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-machine-gun-ammo-full",
+      "name": "Clan Machine Gun Ammo - Full",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "Clan Level 2"
+}

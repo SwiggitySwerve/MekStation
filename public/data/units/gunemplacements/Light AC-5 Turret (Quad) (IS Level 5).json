@@ -1,0 +1,75 @@
+{
+  "id": "light-ac-5-turret-quad-is-level-5",
+  "chassis": "Light AC/5 Turret",
+  "model": "(Quad)",
+  "unitType": "Gun Emplacement",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "UNOFFICIAL",
+  "era": "CIVIL_WAR",
+  "year": 3068,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "light-auto-cannon-5",
+      "name": "Light Auto Cannon/5",
+      "location": "GUNS"
+    },
+    {
+      "id": "light-auto-cannon-5",
+      "name": "Light Auto Cannon/5",
+      "location": "GUNS"
+    },
+    {
+      "id": "light-auto-cannon-5",
+      "name": "Light Auto Cannon/5",
+      "location": "GUNS"
+    },
+    {
+      "id": "light-auto-cannon-5",
+      "name": "Light Auto Cannon/5",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-lac-5",
+      "name": "IS Ammo LAC/5",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-lac-5",
+      "name": "IS Ammo LAC/5",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-lac-5",
+      "name": "IS Ammo LAC/5",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-lac-5",
+      "name": "IS Ammo LAC/5",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-lac-5",
+      "name": "IS Ammo LAC/5",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-lac-5",
+      "name": "IS Ammo LAC/5",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-lac-5",
+      "name": "IS Ammo LAC/5",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-lac-5",
+      "name": "IS Ammo LAC/5",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "IS Level 5"
+}

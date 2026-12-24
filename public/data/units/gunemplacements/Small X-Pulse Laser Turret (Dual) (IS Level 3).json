@@ -1,0 +1,25 @@
+{
+  "id": "small-x-pulse-laser-turret-dual-is-level-3",
+  "chassis": "Small X-Pulse Laser Turret",
+  "model": "(Dual)",
+  "unitType": "Gun Emplacement",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "ADVANCED",
+  "era": "CIVIL_WAR",
+  "year": 3078,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "issmallxpulselaser",
+      "name": "ISSmallXPulseLaser",
+      "location": "GUNS"
+    },
+    {
+      "id": "issmallxpulselaser",
+      "name": "ISSmallXPulseLaser",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "IS Level 3"
+}

@@ -45,8 +45,8 @@ export default function GmLedgerPage(): React.ReactElement {
   const frame = {
     title: 'GM Ledger',
     subtitle: authority.canUseGmControls
-      ? `${campaign.name} - intervention control plane`
-      : `${campaign.name} - player-visible ledger`,
+      ? `${campaign.name} — correct funds, repairs, salvage or time`
+      : `${campaign.name} — corrections the GM has made`,
     currentPage: 'gm-ledger',
   } as const;
 

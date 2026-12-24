@@ -1,0 +1,45 @@
+{
+  "id": "ams-turret-dual-is-level-3",
+  "chassis": "AMS Turret",
+  "model": "(Dual)",
+  "unitType": "Gun Emplacement",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "ADVANCED",
+  "era": "STAR_LEAGUE",
+  "year": 2617,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "isantimissilesystem",
+      "name": "ISAntiMissileSystem",
+      "location": "GUNS"
+    },
+    {
+      "id": "isantimissilesystem",
+      "name": "ISAntiMissileSystem",
+      "location": "GUNS"
+    },
+    {
+      "id": "isams-ammo",
+      "name": "ISAMS Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "isams-ammo",
+      "name": "ISAMS Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "isams-ammo",
+      "name": "ISAMS Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "isams-ammo",
+      "name": "ISAMS Ammo",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "IS Level 3"
+}

@@ -1,0 +1,75 @@
+{
+  "id": "mrm-30-turret-quad-is-level-5",
+  "chassis": "MRM 30 Turret",
+  "model": "(Quad)",
+  "unitType": "Gun Emplacement",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "UNOFFICIAL",
+  "era": "CLAN_INVASION",
+  "year": 3058,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "mrm-30",
+      "name": "MRM 30",
+      "location": "GUNS"
+    },
+    {
+      "id": "mrm-30",
+      "name": "MRM 30",
+      "location": "GUNS"
+    },
+    {
+      "id": "mrm-30",
+      "name": "MRM 30",
+      "location": "GUNS"
+    },
+    {
+      "id": "mrm-30",
+      "name": "MRM 30",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-mrm-30-ammo",
+      "name": "IS MRM 30 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-mrm-30-ammo",
+      "name": "IS MRM 30 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-mrm-30-ammo",
+      "name": "IS MRM 30 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-mrm-30-ammo",
+      "name": "IS MRM 30 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-mrm-30-ammo",
+      "name": "IS MRM 30 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-mrm-30-ammo",
+      "name": "IS MRM 30 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-mrm-30-ammo",
+      "name": "IS MRM 30 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-mrm-30-ammo",
+      "name": "IS MRM 30 Ammo",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "IS Level 5"
+}

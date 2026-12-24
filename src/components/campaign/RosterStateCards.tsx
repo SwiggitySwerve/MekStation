@@ -32,27 +32,12 @@ import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 // Status Helpers
 // =============================================================================
 
-/**
- * Map projection readiness to badge styles. Replaces the legacy
- * `getUnitStatusStyles` accessor that took the deleted unit-status enum
- * — `Repairing` and `Salvage` are no longer surfaced here because the
- * projection only carries the three derived readiness values. Repair-bay
- * flow surfaces those states via its own component.
- */
-function getReadinessStyles(unit: IRosterUnitProjection): {
-  badge: 'success' | 'warning' | 'red' | 'muted';
-  label: string;
-} {
-  switch (unit.readiness) {
-    case 'Ready':
-      return { badge: 'success', label: 'Ready' };
-    case 'Damaged':
-      return { badge: 'warning', label: 'Damaged' };
-    case 'Destroyed':
-      return { badge: 'red', label: 'Destroyed' };
-    default:
-      return { badge: 'muted', label: unit.readiness };
-  }
+/** The one colour of each readiness value, for every screen that shows it. */
+export function readinessVariant(
+  readiness: IRosterUnitProjection['readiness'],
+): 'success' | 'warning' | 'red' {
+  if (readiness === 'Ready') return 'success';
+  return readiness === 'Damaged' ? 'warning' : 'red';
 }
 
 export function getPilotStatusStyles(status: CampaignPilotStatus): {
@@ -266,7 +251,6 @@ export function RosterUnitCard({
     pilots,
     authority,
   });
-  const statusStyles = getReadinessStyles(unit);
   const isDestroyed = unit.readiness === 'Destroyed';
   const damageBar = useDamageBarData(unit.unitId);
   const missingRevision =
@@ -292,8 +276,8 @@ export function RosterUnitCard({
             {unit.unitId.slice(0, 8)}...
           </p>
         </div>
-        <Badge variant={statusStyles.badge} size="sm">
-          {statusStyles.label}
+        <Badge variant={readinessVariant(unit.readiness)} size="sm">
+          {unit.readiness}
         </Badge>
       </div>
 
@@ -358,7 +342,3 @@ export function RosterUnitCard({
     </div>
   );
 }
-
-// =============================================================================
-// Pilot Card
-// =============================================================================

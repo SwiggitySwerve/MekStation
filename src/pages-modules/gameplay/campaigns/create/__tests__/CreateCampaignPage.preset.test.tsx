@@ -65,7 +65,7 @@ async function createCampaignViaWizard(preset?: CampaignPreset): Promise<void> {
   fireEvent.click(screen.getByTestId('wizard-next-btn')); // -> Type
   fireEvent.click(screen.getByTestId('wizard-next-btn')); // -> Preset
   if (preset) {
-    // PresetCard stamps `data-testid="template-<presetId>"`.
+    // Each preset card carries `data-testid="template-<presetId>"`.
     fireEvent.click(screen.getByTestId(`template-${preset}`));
   }
   fireEvent.click(screen.getByTestId('wizard-next-btn')); // -> Roster

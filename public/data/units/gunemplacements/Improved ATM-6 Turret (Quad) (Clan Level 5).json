@@ -1,0 +1,185 @@
+{
+  "id": "improved-atm-6-turret-quad-clan-level-5",
+  "chassis": "Improved ATM/6 Turret",
+  "model": "(Quad)",
+  "unitType": "Gun Emplacement",
+  "techBase": "CLAN",
+  "rulesLevel": "UNOFFICIAL",
+  "era": "CIVIL_WAR",
+  "year": 3070,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "cliatm6",
+      "name": "CLiATM6",
+      "location": "GUNS"
+    },
+    {
+      "id": "cliatm6",
+      "name": "CLiATM6",
+      "location": "GUNS"
+    },
+    {
+      "id": "cliatm6",
+      "name": "CLiATM6",
+      "location": "GUNS"
+    },
+    {
+      "id": "cliatm6",
+      "name": "CLiATM6",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-iatm-6-er",
+      "name": "Clan Ammo iATM-6 ER",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-iatm-6",
+      "name": "Clan Ammo iATM-6",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-iatm-6-he",
+      "name": "Clan Ammo iATM-6 HE",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-iatm-6-er",
+      "name": "Clan Ammo iATM-6 ER",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-iatm-6",
+      "name": "Clan Ammo iATM-6",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-iatm-6-he",
+      "name": "Clan Ammo iATM-6 HE",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-iatm-6-er",
+      "name": "Clan Ammo iATM-6 ER",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-iatm-6",
+      "name": "Clan Ammo iATM-6",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-iatm-6-he",
+      "name": "Clan Ammo iATM-6 HE",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-iatm-6-er",
+      "name": "Clan Ammo iATM-6 ER",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-iatm-6",
+      "name": "Clan Ammo iATM-6",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-iatm-6-he",
+      "name": "Clan Ammo iATM-6 HE",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-iatm-6-er",
+      "name": "Clan Ammo iATM-6 ER",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-iatm-6",
+      "name": "Clan Ammo iATM-6",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-iatm-6-he",
+      "name": "Clan Ammo iATM-6 HE",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-iatm-6-er",
+      "name": "Clan Ammo iATM-6 ER",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-iatm-6",
+      "name": "Clan Ammo iATM-6",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-iatm-6-he",
+      "name": "Clan Ammo iATM-6 HE",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-iatm-6-er",
+      "name": "Clan Ammo iATM-6 ER",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-iatm-6",
+      "name": "Clan Ammo iATM-6",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-iatm-6-he",
+      "name": "Clan Ammo iATM-6 HE",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-iatm-6-er",
+      "name": "Clan Ammo iATM-6 ER",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-iatm-6",
+      "name": "Clan Ammo iATM-6",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-iatm-6-he",
+      "name": "Clan Ammo iATM-6 HE",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-iatm-6-er",
+      "name": "Clan Ammo iATM-6 ER",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-iatm-6",
+      "name": "Clan Ammo iATM-6",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-iatm-6-he",
+      "name": "Clan Ammo iATM-6 HE",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-iatm-6-er",
+      "name": "Clan Ammo iATM-6 ER",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-iatm-6",
+      "name": "Clan Ammo iATM-6",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-iatm-6-he",
+      "name": "Clan Ammo iATM-6 HE",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "Clan Level 5"
+}

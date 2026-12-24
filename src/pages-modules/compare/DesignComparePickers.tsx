@@ -20,7 +20,7 @@ import {
   type DesignCompareBase,
   type ISavedDesignRef,
 } from '@/pages-modules/compare/designCompareRoute';
-import { UNIT_FAMILIES, type UnitFamily } from '@/types/unit/UnitIndex';
+import { USABLE_UNIT_FAMILIES, type UnitFamily } from '@/types/unit/UnitIndex';
 
 export interface ISavedDesignOption {
   readonly id: string;
@@ -62,7 +62,7 @@ const BASE_KINDS: ReadonlyArray<{ kind: BaseKind; label: string }> = [
   { kind: 'custom', label: 'Saved' },
 ];
 
-const FAMILY_OPTIONS = UNIT_FAMILIES.map((family) => ({
+const FAMILY_OPTIONS = USABLE_UNIT_FAMILIES.map((family) => ({
   value: family,
   label: UNIT_FAMILY_LABELS[family],
 }));
@@ -115,7 +115,9 @@ function StockSearch({
           value={family}
           options={FAMILY_OPTIONS}
           onChange={(event) => {
-            const next = UNIT_FAMILIES.find((f) => f === event.target.value);
+            const next = USABLE_UNIT_FAMILIES.find(
+              (f) => f === event.target.value,
+            );
             if (next) setFamily(next);
           }}
         />

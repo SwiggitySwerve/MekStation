@@ -191,7 +191,7 @@ export async function expectMissionHistory(
   settled: readonly IBattle[],
   desk: IDesk,
 ): Promise<void> {
-  const rows = summary(page, 'Mission history')
+  const rows = summary(page, 'Mission History')
     .getByRole('listitem')
     .filter({ has: page.getByRole('button', { name: /Replay / }) });
   await expect(rows).toHaveCount(settled.length);

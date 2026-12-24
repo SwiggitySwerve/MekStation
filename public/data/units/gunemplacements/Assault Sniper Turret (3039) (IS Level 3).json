@@ -1,0 +1,110 @@
+{
+  "id": "assault-sniper-turret-3039-is-level-3",
+  "chassis": "Assault Sniper Turret",
+  "model": "(3039)",
+  "unitType": "Gun Emplacement",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "ADVANCED",
+  "era": "SUCCESSION_WARS",
+  "year": 3039,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "autocannon-2",
+      "name": "Autocannon/2",
+      "location": "GUNS"
+    },
+    {
+      "id": "autocannon-2",
+      "name": "Autocannon/2",
+      "location": "GUNS"
+    },
+    {
+      "id": "autocannon-2",
+      "name": "Autocannon/2",
+      "location": "GUNS"
+    },
+    {
+      "id": "autocannon-2",
+      "name": "Autocannon/2",
+      "location": "GUNS"
+    },
+    {
+      "id": "isultraac5",
+      "name": "ISUltraAC5",
+      "location": "GUNS"
+    },
+    {
+      "id": "isultraac5",
+      "name": "ISUltraAC5",
+      "location": "GUNS"
+    },
+    {
+      "id": "machine-gun",
+      "name": "Machine Gun",
+      "location": "GUNS"
+    },
+    {
+      "id": "machine-gun",
+      "name": "Machine Gun",
+      "location": "GUNS"
+    },
+    {
+      "id": "searchlight",
+      "name": "Searchlight",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-mg-full",
+      "name": "IS Ammo MG - Full",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-ac-2",
+      "name": "IS Ammo AC/2",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-ac-2",
+      "name": "IS Ammo AC/2",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-ac-2",
+      "name": "IS Ammo AC/2",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-ac-2",
+      "name": "IS Ammo AC/2",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-ac-2",
+      "name": "IS Ammo AC/2",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ultra-ac-5-ammo",
+      "name": "IS Ultra AC/5 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ultra-ac-5-ammo",
+      "name": "IS Ultra AC/5 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ultra-ac-5-ammo",
+      "name": "IS Ultra AC/5 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ultra-ac-5-ammo",
+      "name": "IS Ultra AC/5 Ammo",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "IS Level 3"
+}

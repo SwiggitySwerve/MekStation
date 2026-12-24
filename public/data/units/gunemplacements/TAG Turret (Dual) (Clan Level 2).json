@@ -1,0 +1,25 @@
+{
+  "id": "tag-turret-dual-clan-level-2",
+  "chassis": "TAG Turret",
+  "model": "(Dual)",
+  "unitType": "Gun Emplacement",
+  "techBase": "CLAN",
+  "rulesLevel": "STANDARD",
+  "era": "SUCCESSION_WARS",
+  "year": 2834,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "cltag",
+      "name": "CLTAG",
+      "location": "GUNS"
+    },
+    {
+      "id": "cltag",
+      "name": "CLTAG",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "Clan Level 2"
+}

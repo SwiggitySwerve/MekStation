@@ -212,6 +212,9 @@ const MECH_UNIT_LOCATIONS = [
   MechLocation.RIGHT_LEG,
 ] as const satisfies readonly string[];
 
+/** The one location of a gun emplacement (GunEmplacement.java:81-87). */
+const GUN_EMPLACEMENT_LOCATIONS = ['GUNS'] as const;
+
 const CAPITAL_SHIP_LOCATIONS = Object.values(CapitalShipLocation);
 
 const UNIT_LOCATIONS_BY_UNIT_TYPE = {
@@ -231,6 +234,7 @@ const UNIT_LOCATIONS_BY_UNIT_TYPE = {
   [UnitType.PROTOMECH]: Object.values(ProtoMechLocation),
   [UnitType.INFANTRY]: Object.values(InfantryLocation),
   [UnitType.SUPPORT_VEHICLE]: Object.values(SupportVehicleLocation),
+  [UnitType.GUN_EMPLACEMENT]: GUN_EMPLACEMENT_LOCATIONS,
 } as const satisfies Readonly<Record<UnitType, readonly string[]>>;
 
 /**
