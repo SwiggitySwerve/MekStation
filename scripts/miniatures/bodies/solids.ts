@@ -43,6 +43,10 @@ export function place(
   return s[0] * s[1] * s[2] < 0 ? flip(moved) : moved;
 }
 
+/** The mesh with its faces outward, whichever way they were wound. */
+export const outward = (mesh: Mesh): Mesh =>
+  check(mesh).volume < 0 ? flip(mesh) : mesh;
+
 /** Convex hull of a point cloud. */
 export function hull(points: readonly Vec3[]): Mesh {
   const convex = new ConvexHull().setFromPoints(
@@ -110,7 +114,7 @@ export function lathe(profile: readonly Point2[], segs = 20): Mesh {
       if (r0 > 0) out.push([a, c, b] as Triangle);
       if (r1 > 0) out.push([b, c, d] as Triangle);
     }
-  return check(out).volume < 0 ? flip(out) : out;
+  return outward(out);
 }
 
 /** Joint drum along +Y with a chamfered rim and recessed hub. */

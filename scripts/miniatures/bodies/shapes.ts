@@ -10,6 +10,7 @@ import {
   mul,
   sub,
   unit,
+  type AddPart,
   type Mesh,
   type Point2,
   type Vec3,
@@ -97,11 +98,27 @@ export function box(
   });
 }
 
+/** Name endings of a part's right and left copy. */
+const SIDE_TAGS = ['-right', '-left'] as const;
+
 /** Run once for the right side and once for the left, with the name suffix. */
 export function eachSide(build: (s: Side, tag: string) => void): void {
-  build(1, '-right');
-  build(-1, '-left');
+  build(1, SIDE_TAGS[0]);
+  build(-1, SIDE_TAGS[1]);
 }
+
+export const mirrorX = (mesh: Mesh): Mesh => place(mesh, { scale: [-1, 1, 1] });
+
+/** Adds a part made for the right side on both sides. */
+export const pairs =
+  (
+    part: AddPart,
+    [right, left]: readonly [string, string] = SIDE_TAGS,
+  ): AddPart =>
+  (name, mesh) => {
+    part(name + right, mesh);
+    part(name + left, mirrorX(mesh));
+  };
 
 /** An x span given for the right side, mirrored for the left. */
 export const sx = (s: Side, a: number, b: number): Point2 =>
@@ -233,6 +250,72 @@ export function gun(
 ): Mesh {
   return place(lathe(profile, 20), { at: [x, y, z] });
 }
+
+/** Put a part made facing +Y, its top toward +Z, onto a point so that it faces
+ * along `direction`. Its top leans toward `up`: +Z, or +Y for a part that
+ * faces nearly straight up or down. */
+export function facePart(
+  at: Vec3,
+  direction: Vec3,
+  mesh: Mesh,
+  up?: Vec3,
+): Mesh {
+  const front = unit(direction);
+  const hint: Vec3 = up ?? (Math.abs(front[2]) > 0.9 ? [0, 1, 0] : [0, 0, 1]);
+  const top = unit(sub(hint, mul(front, dot(hint, front))));
+  const right = cross(front, top);
+  return mapVertices(mesh, ([x, y, z]) =>
+    add(at, add(mul(right, x), add(mul(front, y), mul(top, z)))),
+  );
+}
+
+/** Chamfered annulus along +Y from y 0 to h. */
+export const ring = (
+  inner: number,
+  outer: number,
+  h: number,
+  c: number,
+  segs: number,
+): Mesh =>
+  lathe(
+    [
+      [inner, 0],
+      [outer, 0],
+      [outer, h - c],
+      [outer - c, h],
+      [inner + c, h],
+      [inner, h - c],
+      [inner, 0],
+    ],
+    segs,
+  );
+
+/** Gun barrel along +Y from y 0: sleeve, collar, tapered tube, muzzle ring and
+ * a real bore. */
+export const barrel = (
+  r: number,
+  len: number,
+  sleeve: number,
+  bore: number,
+  segs: number,
+): Mesh =>
+  lathe(
+    [
+      [0, 0],
+      [r * sleeve, 0],
+      [r * sleeve, len * 0.26],
+      [r * sleeve * 0.9, len * 0.3],
+      [r * 1.05, len * 0.31],
+      [r * 0.92, len * 0.84],
+      [r * 1.18, len * 0.85],
+      [r * 1.18, len * 0.985],
+      [r * 1.05, len],
+      [r * bore, len],
+      [r * bore, len * 0.86],
+      [0, len * 0.86],
+    ],
+    segs,
+  );
 
 /** Louvres centred on `at`, facing forward or back. */
 export function vents(

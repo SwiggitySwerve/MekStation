@@ -193,6 +193,7 @@ A body that MekStation models itself lives in `scripts/miniatures/bodies/`: one 
 
 ```
 node --import tsx scripts/miniatures/bodies/build.ts shadowhawk <dir>/Shadow-Hawk-SHD-2H.stl
+node --import tsx scripts/miniatures/bodies/build.ts stinger <dir>/Stinger-STG-3R.stl <folder with the print>
 ```
 
 The same source writes the same bytes. Before it writes anything, the build reads the parts back as the gallery will and refuses the body when:
@@ -207,7 +208,7 @@ The same source writes the same bytes. Before it writes anything, the build read
 
 The STL then enters the pipeline like any other print: a row in `sources.json` with its SHA-256.
 
-To add a chassis, add `bodies/<chassis>/`, import the shared helpers, and add one entry to `BODIES` in `bodies/build.ts`. A body made from a downloaded print lists that file under `inputs` with its SHA-256; pass the folder holding it after the output path. The build stops if the file is missing or has other bytes. No artist geometry goes into git.
+To add a chassis, add `bodies/<chassis>/`, import the shared helpers, and add one entry to `BODIES` in `bodies/build.ts`. For a body made from a downloaded print that entry is `fromPrint(<the file's name and SHA-256>, <its build>)`; pass the folder holding the file after the output path. The build stops if the file is missing or has other bytes. `bodies/printCut.ts` stands a print up, picks its shells, measures where a tube of it ends, cuts shells at planes and closes gaps. Type no number read off the artist's shells: measure it when the build runs. No artist geometry goes into git.
 
 ## File conventions
 

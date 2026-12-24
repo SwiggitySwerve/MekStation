@@ -21,16 +21,22 @@ import {
   type IBounds,
   type IShell,
 } from './measure';
-import { mapVertices, stored, sub, type Mesh, type Vec3 } from './mesh';
+import {
+  mapVertices,
+  storedPoint,
+  sub,
+  toIndexed,
+  type Mesh,
+  type Vec3,
+} from './mesh';
 
 /** Triangles in the form the gallery's ray test reads. */
 const surface = (mesh: Mesh): Parameters<typeof rayHits>[0] => [
   {
     group: MechPartGroup.Upper,
     material: MechPartMaterial.Armor,
-    positions: Float32Array.from(mesh.flat(2)),
     normals: new Float32Array(),
-    indices: Uint32Array.from({ length: 3 * mesh.length }, (_, i) => i),
+    ...toIndexed(mesh),
   },
 ];
 
@@ -64,9 +70,7 @@ export function insideOf(shell: Mesh): (p: Vec3) => boolean {
  * Coordinates are compared as the file stores them: a face that rests on
  * another often differs from it by a rounding error before that. */
 export function attachedGroups(mesh: Mesh): IShell[][] {
-  const all = shells(
-    mapVertices(mesh, ([x, y, z]) => [stored(x), stored(y), stored(z)]),
-  );
+  const all = shells(mapVertices(mesh, storedPoint));
   const parent = all.map((_, i) => i);
   const find = (i: number): number => {
     while (parent[i] !== i) i = parent[i] = parent[parent[i]];

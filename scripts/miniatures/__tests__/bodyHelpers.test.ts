@@ -22,14 +22,19 @@ import {
 } from '../bodies/mesh';
 import {
   ball,
+  barrel,
   beam,
   box,
   collar,
   eachSide,
   extrude,
+  facePart,
   frame,
   gun,
+  mirrorX,
   mx,
+  pairs,
+  ring,
   side,
   slab,
   sx,
@@ -160,7 +165,7 @@ describe('solids', () => {
 
 describe('shapes', () => {
   it('are closed and face outward', () => {
-    const ring: Point2[] = [
+    const profile: Point2[] = [
       [0, 0],
       [2, 0],
       [1, 2],
@@ -190,10 +195,12 @@ describe('shapes', () => {
       ),
       xdrum([0, 0, 0], 2, 3, -1),
       zdrum([0, 0, 0], 2, 3),
-      turned([0, 0, 0], ring),
+      turned([0, 0, 0], profile),
       ball([0, 0, 0], 2),
       collar(0, 0, 0, 3, 2),
-      gun(0, 0, 0, ring),
+      gun(0, 0, 0, profile),
+      ring(2, 3, 1, 0.2, 8),
+      barrel(1, 6, 1.3, 0.6, 12),
       vents([0, 0, 0], 4, 4, 3),
       ...frame(0, 6, 0, 6, 0, 1),
     ])
@@ -287,6 +294,63 @@ describe('shapes', () => {
     const inward = bounds(xdrum([0, 0, 0], 2, 4, -1));
     expect([inward.lo[0], inward.hi[0]].map((v) => +v.toFixed(3))).toEqual([
       -2, 2,
+    ]);
+  });
+});
+
+describe('placing a part', () => {
+  // Its front is at y 4 and its top at z 3.
+  const lug = (): Mesh => box(-1, 1, 0, 4, 0, 3, 0);
+  const span = (mesh: Mesh): number[][] => {
+    const { lo, hi } = bounds(mesh);
+    return [rounded(lo), rounded(hi)];
+  };
+
+  it('turns its front along a direction and keeps its top up', () => {
+    const at = [5, 0, 0] as const;
+    expect(span(facePart(at, [0, -2, 0], lug()))).toEqual([
+      [4, -4, 0],
+      [6, 0, 3],
+    ]);
+    expect(span(facePart(at, [7, 0, 0], lug()))).toEqual([
+      [5, -1, 0],
+      [9, 1, 3],
+    ]);
+    const slanted = facePart(at, [0, 3, 4], lug());
+    expectSolid(slanted);
+    expect(rounded(bounds(slanted).hi)).toEqual([6, 2.4, 5]);
+  });
+
+  it('leans the top forward on a part that faces up, or as told', () => {
+    const at = [0, 0, 0] as const;
+    expect(span(facePart(at, [0, 0, 1], lug()))).toEqual([
+      [-1, 0, 0],
+      [1, 3, 4],
+    ]);
+    expect(span(facePart(at, [0, 0, 1], lug(), [1, 0, 0]))).toEqual([
+      [0, -1, 0],
+      [3, 1, 4],
+    ]);
+  });
+
+  it('makes a pair of one part, mirrored and still facing outward', () => {
+    const made = new Map<string, Mesh>();
+    const add = (name: string, mesh: Mesh): void => void made.set(name, mesh);
+    pairs(add)('lug', box(2, 5, 0, 1, 0, 1));
+    pairs(add, [' R', ' L'])('lug', box(2, 5, 0, 1, 0, 1));
+    expect([...made.keys()]).toEqual([
+      'lug-right',
+      'lug-left',
+      'lug R',
+      'lug L',
+    ]);
+    for (const [name, mesh] of made) {
+      expectSolid(mesh);
+      expect(bounds(mesh).lo[0]).toBeCloseTo(/L|left/.test(name) ? -5 : 2);
+    }
+    expect(span(mirrorX(box(2, 5, 0, 1, 0, 1)))).toEqual([
+      [-5, 0, 0],
+      [-2, 1, 1],
     ]);
   });
 });
