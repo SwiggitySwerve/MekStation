@@ -1,6 +1,6 @@
 # Application icons
 
-Use `AppIcon` from `@/components/ui/AppIcon` for every icon. Look the meaning up below. If it is missing, add one drawing to `iconGlyphs.tsx` and its name here. Never draw an icon in a screen, wrap one in a local `*Icon` component, or use a Unicode sign or emoji as one: `npm run qc:agent-invariants` fails on it (rule `one-icon-component`). Its `ICON_ARTWORK` list names the artwork files that may draw.
+Use `AppIcon` from `@/components/ui/AppIcon` for every icon. Look the meaning up below. If it is missing, add one drawing to `iconGlyphs.battle.tsx`, `iconGlyphs.campaign.tsx` or `iconGlyphs.general.tsx` and its name here. Never draw an icon in a screen, wrap one in a local `*Icon` component, or use a Unicode sign or emoji as one: `npm run qc:agent-invariants` fails on it (rule `one-icon-component`). Its `ICON_ARTWORK` list names the artwork files that may draw.
 
 ## Names
 
@@ -40,4 +40,4 @@ Use `mech`, `pilot`, `force`, and `encounter` consistently for those entities ac
 
 Map artwork, unit/armor diagrams, graphs, print/record sheets, and brand images are not UI icons and keep their own drawing rules. Do not apply the `.ui-icon` class to them.
 
-`iconGlyphs.tsx` holds the named set and `ICON_SIZES` in `SvgIcon.tsx` the sizes. The browser test `e2e/application-icons.spec.ts` measures the size and stroke of the icons on the main screens at a wide and a narrow width.
+`iconGlyphs.tsx` joins the three files into the named set; `ICON_SIZES` in `SvgIcon.tsx` holds the sizes. The browser test `e2e/application-icons.spec.ts` measures the size and stroke of the icons on the main screens at a wide and a narrow width.

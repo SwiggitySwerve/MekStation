@@ -1,0 +1,143 @@
+import React from 'react';
+
+import { crossedSwords } from './crossedSwords';
+
+/** Drawings of a battle: attacks, damage, movement, unit parts and the ground. */
+export const battleGlyphs = {
+  encounter: (
+    <>
+      <circle cx="12" cy="12" r="7" />
+      <circle cx="12" cy="12" r="2" />
+      <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
+    </>
+  ),
+  flame: (
+    <path d="M12 2c2 5-4 6-2 11 2-1 4-3 4-6 4 4 6 6 6 9a8 8 0 0 1-16 0c0-4 4-7 8-14Z" />
+  ),
+  swords: crossedSwords,
+  roll: (
+    <>
+      <rect x="2.5" y="2.5" width="19" height="19" rx="4" />
+      <g fill="currentColor" stroke="none">
+        <circle cx="7.5" cy="7.5" r="1.65" />
+        <circle cx="16.5" cy="7.5" r="1.65" />
+        <circle cx="12" cy="12" r="1.65" />
+        <circle cx="7.5" cy="16.5" r="1.65" />
+        <circle cx="16.5" cy="16.5" r="1.65" />
+      </g>
+    </>
+  ),
+  'to-hit': (
+    <>
+      <circle cx="12" cy="12" r="10" />
+      <circle cx="12" cy="12" r="5.5" />
+      <circle cx="12" cy="12" r="1.75" fill="currentColor" stroke="none" />
+    </>
+  ),
+  first: (
+    <>
+      <circle cx="12" cy="12" r="10" />
+      <path d="m9 8.5 3.5-2V18" />
+    </>
+  ),
+  'indirect-fire': <path d="M2 17Q10-10 21 15m-6-2 6 3 1-7M8 21v-7h6v7" />,
+  spotter: (
+    <path d="M4 7h5v8H2zM15 7h5l2 8h-7zM9 10h6M2 15a3.5 3.5 0 0 0 7 0m6 0a3.5 3.5 0 0 0 7 0" />
+  ),
+  impact: <path d="m12 2 2 6 6-4-3 7 5 3-7 1 1 7-5-5-6 5 2-8-5-3 7-2 3-7Z" />,
+  quick: <path d="M13 2 4 14h7l-1 8 10-13h-7l0-7Z" />,
+  concede: <path d="M4 22V3h17v11H4" />,
+  wound: (
+    <path d="M12 21S2 15 2 8.5A5.5 5.5 0 0 1 12 5.3 5.5 5.5 0 0 1 22 8.5C22 15 12 21 12 21Z" />
+  ),
+  shield: <path d="M12 2 4 5v6c0 5.5 3.5 9 8 11 4.5-2 8-5.5 8-11V5l-8-3Z" />,
+  structure: (
+    <path d="M12 2v2m0 0a2 2 0 012 2v1h2a1 1 0 011 1v3l2 1v6h-3v2h-2v-2h-4v2H8v-2H5v-6l2-1V8a1 1 0 011-1h2V6a2 2 0 012-2z" />
+  ),
+  engine: (
+    <>
+      <circle cx="12" cy="12" r="2" fill="currentColor" stroke="none" />
+      <ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(30 12 12)" />
+      <ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(150 12 12)" />
+    </>
+  ),
+  equipment: (
+    <>
+      <path d="m12 2 9 5v10l-9 5-9-5V7l9-5Z" />
+      <circle cx="12" cy="12" r="3.5" />
+    </>
+  ),
+  criticals: (
+    <>
+      <rect x="4" y="2" width="16" height="20" rx="1" />
+      <path d="M4 7h16M4 12h16M4 17h16" />
+    </>
+  ),
+  weapon: <path d="M2 7h15v6H9l-2 6H3l2-6H2V7ZM17 10h5" />,
+  cannon: (
+    <>
+      <path d="m3 13 16-8 2 4-12 6" />
+      <circle cx="7" cy="17" r="4" />
+    </>
+  ),
+  turret: <path d="M3 20h18M6 20v-5a5 5 0 0 1 10 0v5M15 12l7-4" />,
+  bomb: (
+    <>
+      <circle cx="10" cy="14" r="8" />
+      <path d="m16 8 3-3m0 0V2m0 3h3" />
+    </>
+  ),
+  hand: (
+    <path d="M7 11.5V14m0-2.5v-6a1.5 1.5 0 113 0m-3 6a1.5 1.5 0 00-3 0v2a7.5 7.5 0 0015 0v-5a1.5 1.5 0 00-3 0m-6-3V11m0-5.5v-1a1.5 1.5 0 013 0v1m0 0V11m0-5.5a1.5 1.5 0 013 0v3m0 0V11" />
+  ),
+  weight: (
+    <>
+      <circle cx="12" cy="5.5" r="3" />
+      <path d="M6 9h12l3 12H3L6 9Z" />
+    </>
+  ),
+  range: <path d="M2 5v14M22 5v14M5 12h14m-11-3-3 3 3 3m8-6 3 3-3 3" />,
+  movement: (
+    <>
+      <circle cx="6" cy="18" r="2.5" />
+      <path d="M8 16 18 6M11 6h7v7" />
+    </>
+  ),
+  route: (
+    <>
+      <path d="M6 18h10.5a3 3 0 1 0 0-6h-9a3 3 0 1 1 0-6H20m-3-3 3 3-3 3" />
+      <circle cx="5" cy="18" r="2.5" fill="currentColor" stroke="none" />
+    </>
+  ),
+  jump: <path d="M2 18C6 2 16 2 21 17m-7-3 7 4 1-8" />,
+  breach: (
+    <path d="m4 3 8 3 8-3v8c0 4-4 8-8 10-4-2-8-6-8-10V3ZM14 4l-5 8h6l-4 8" />
+  ),
+  destroyed: (
+    <path d="m3 4 7 3 2-5 3 6 6-3-3 7 4 4-7-1-3 7-2-7-8 3 5-7-4-7ZM10 10l4 4m0-4-4 4" />
+  ),
+  cover: (
+    <>
+      <path d="M2 12 7 3h10l5 9" opacity=".45" />
+      <path d="m2 12 5 9h10l5-9" style={{ strokeWidth: 3 }} />
+    </>
+  ),
+  terrain: (
+    <path d="M1.7 19 9 5.7 13 13l3.5-6L23 19ZM6.5 10.4l2.3 1.2 2.6-1.5M13 13l1.4 2.4" />
+  ),
+  elevation: <path d="M4 19.5h5V15h5v-4.5h6M8 12.5v-8M5 7.5l3-3 3 3" />,
+  'firing-arc': <path d="M12 21 4.5 8a15 15 0 0 1 15 0L12 21Z" />,
+  objective: <path d="M5 21V3M5 4h13l-3.5 4.5L18 13H5" />,
+  sensors: (
+    <>
+      <circle cx="12" cy="12" r="2" />
+      <path d="M7.8 7.8a6 6 0 0 0 0 8.4M16.2 16.2a6 6 0 0 0 0-8.4M4.9 4.9a10 10 0 0 0 0 14.2M19.1 19.1a10 10 0 0 0 0-14.2" />
+    </>
+  ),
+  orbit: (
+    <>
+      <circle cx="12" cy="12" r="7" />
+      <ellipse cx="12" cy="12" rx="11" ry="3" transform="rotate(-33 12 12)" />
+    </>
+  ),
+} satisfies Record<string, React.ReactNode>;
