@@ -25,7 +25,7 @@ import {
 import { registerGmTimeCascadeInterventionImplementer } from '@/lib/interventions/GmTimeCascadeInterventionImplementer';
 import { projectTimeCascadeEffectsForRecord } from '@/lib/interventions/GmTimeCascadeProjection';
 import { InterventionLedger } from '@/lib/interventions/InterventionLedger';
-import { travelDaysBetween } from '@/lib/starmap/starmapTravelPreview';
+import { travelDaysTo } from '@/lib/starmap/starmapTravelPreview';
 import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { useCampaignStore as getCampaignStore } from '@/stores/campaign/useCampaignStore';
@@ -431,9 +431,7 @@ export function GmCampaignInterventionControlPlane({
 
       <GmCampaignInterventionActions
         systems={systems}
-        tripDaysTo={(id) =>
-          hasMap ? travelDaysBetween(here, id, campaign.currentDate) : undefined
-        }
+        tripDaysTo={(id) => (hasMap ? travelDaysTo(campaign, id) : undefined)}
         transactions={campaign.finances.transactions}
         fixTargets={gmFixTargets(campaign, rosterUnits)}
         canGenerate={view.canGenerate}

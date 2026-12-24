@@ -13408,7 +13408,7 @@
     "file": "weapons/missile-other.json",
     "index": 57,
     "id": "rl10",
-    "sha256": "eeff712193078ff9533f6598b31761718ba1b139c70fe59804ff0572322ce666",
+    "sha256": "4024aef7d7cca3c1290a1c4395270e668d1a12bde2e6cfc62e2732e1d5563aab",
     "item": {
       "id": "rl10",
       "name": "Rocket Launcher 10",
@@ -13434,6 +13434,7 @@
       "costCBills": 15000,
       "battleValue": 18,
       "introductionYear": 3064,
+      "clanIntroductionYear": null,
       "special": [],
       "allowedUnitTypes": [
         "BattleMech",
@@ -13456,7 +13457,7 @@
     "file": "weapons/missile-other.json",
     "index": 58,
     "id": "rl15",
-    "sha256": "5d16979ad508644b5b76185d0081a379b4068674185b486caca6854ee3685733",
+    "sha256": "73d762d2b2f06b691073a5d6019ff02ff72e2d7d571298056c2e9f1c5e6cf43c",
     "item": {
       "id": "rl15",
       "name": "Rocket Launcher 15",
@@ -13482,6 +13483,7 @@
       "costCBills": 30000,
       "battleValue": 23,
       "introductionYear": 3064,
+      "clanIntroductionYear": null,
       "special": [],
       "allowedUnitTypes": [
         "BattleMech",
@@ -13504,7 +13506,7 @@
     "file": "weapons/missile-other.json",
     "index": 59,
     "id": "rl20",
-    "sha256": "ded3d5fc287c943de76004d5acf31ff1ac9d77ffe2a3b1d912e3cb1f5bd0ad6e",
+    "sha256": "5af087993d15e78690afe2cdca831b6e3e78d46caa6eec1a40901b6f793d49f5",
     "item": {
       "id": "rl20",
       "name": "Rocket Launcher 20",
@@ -13530,6 +13532,7 @@
       "costCBills": 45000,
       "battleValue": 24,
       "introductionYear": 3064,
+      "clanIntroductionYear": null,
       "special": [],
       "allowedUnitTypes": [
         "BattleMech",

@@ -116,10 +116,13 @@ function CampaignStarmap({
     [travelPreview],
   );
 
-  const selectedLens = useMemo(
-    () => buildStarmapSystemLens(campaign, selectedSystemId),
-    [campaign, selectedSystemId],
-  );
+  const selectedLens = useMemo(() => {
+    const lens = buildStarmapSystemLens(campaign, selectedSystemId);
+    // The lens counts the open way; the journey may have to go around.
+    return lens && travelPreview?.route.length
+      ? { ...lens, jumpsRequired: travelPreview.jumpCount }
+      : lens;
+  }, [campaign, selectedSystemId, travelPreview]);
   const systemAnnotations = useMemo(
     () =>
       Object.fromEntries(
