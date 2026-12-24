@@ -413,7 +413,9 @@ function handleRequestSpotAction(context: GameplayActionContext): void {
 
   const unitId = selectedUnitId;
   const targetId = payload?.targetUnitId ?? ui.targetUnitId;
-  if (!unitId || !targetId || spotRefusal(session, unitId, targetId)) return;
+  const grid = interactiveSession?.getGrid();
+  if (!unitId || !targetId || spotRefusal(session, unitId, targetId, grid))
+    return;
 
   if (interactiveSession) {
     interactiveSession.requestSpot(unitId, targetId);

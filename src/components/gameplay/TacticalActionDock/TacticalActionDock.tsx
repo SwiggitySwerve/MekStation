@@ -50,6 +50,7 @@ import {
   type IMovementComposerContext,
 } from '../MovementIntentComposer';
 import { stealthArmorOrderFor, weaponJamOrdersFor } from '../unitSystemOrders';
+import { isSpotTargetRefused } from './commands/utilityCommands';
 import { CommandDeck } from './TacticalActionDock.deck';
 import {
   GmInterventionConfirmationPanel,
@@ -411,7 +412,11 @@ export function TacticalActionDock({
       )}
       <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-x-3 gap-y-2">
         <BattleOutlet into="actions">
-          <CommandDeck plan={plan} onDispatch={dispatchCommand} />
+          <CommandDeck
+            plan={plan}
+            spotTargetRefused={isSpotTargetRefused(effectiveCtx)}
+            onDispatch={dispatchCommand}
+          />
         </BattleOutlet>
         {commandPreview && <CommandPreviewPanel preview={commandPreview} />}
         {gmPreviewState && (

@@ -16,6 +16,7 @@ function contextFor(patch: Partial<IUnitGameState>) {
       },
       [],
     ),
+    grid: null,
     selectedUnitId: 'p1',
     selectedUnit: {
       ...createMinimalUnitState('p1', GameSide.Player, { q: 0, r: 0 }),

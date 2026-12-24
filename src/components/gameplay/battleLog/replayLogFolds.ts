@@ -90,16 +90,22 @@ export function heatRun(
   return { last, result: `${gained ? `+${gained} ` : ''}→ ${newTotal}` };
 }
 
+/** The event that ends each kind of volley. */
+const RESULT_OF: Partial<Record<GameEventType, GameEventType>> = {
+  [GameEventType.AttackDeclared]: GameEventType.AttackResolved,
+  [GameEventType.HexAttackDeclared]: GameEventType.HexAttackResolved,
+};
+
 /** Whether a declared volley has its results. Until then it is news of its own:
  * a live battle shows what was aimed before the shots land. */
 function isResolved(events: readonly IGameEvent[], index: number): boolean {
-  const { turn, payload } = events[index];
+  const { turn, payload, type } = events[index];
   const attackerId = (payload as { readonly attackerId?: string } | null)
     ?.attackerId;
   for (let i = index + 1; events[i]?.turn === turn; i++) {
     const later = events[i];
     if (
-      later.type === GameEventType.AttackResolved &&
+      later.type === RESULT_OF[type] &&
       (later.payload as { readonly attackerId?: string } | null)?.attackerId ===
         attackerId
     )
@@ -115,8 +121,7 @@ export function isRetold(
 ): boolean {
   const event = events[index];
   const previous = events[index - 1];
-  if (event.type === GameEventType.AttackDeclared)
-    return isResolved(events, index);
+  if (RESULT_OF[event.type]) return isResolved(events, index);
   if (FOLDED.has(event.type)) return true;
   if (!previous) return false;
   if (event.type === GameEventType.DamageApplied) {

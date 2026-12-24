@@ -10,6 +10,7 @@ import {
   type IGameEvent,
   type IGameSession,
   type IGameUnit,
+  type IHexGrid,
   type IHexTerrain,
   LockState,
 } from '@/types/gameplay';
@@ -46,6 +47,7 @@ import {
 import { appendAttackRevealIfReady } from './gameSessionAttackReveal';
 import { projectRevealedLocks } from './gameSessionBroadcast';
 import { vehiclesSweepingINarcPods } from './iNarcPodSweep';
+import { spotRefusal } from './spotRefusal';
 import {
   mayOrderTurretJamCleared,
   turretJamClearedEvent,
@@ -359,7 +361,6 @@ export function canAdvancePhase(session: IGameSession): boolean {
 
 export { roll2d6, rollInitiative } from './turnSequence';
 import { torsoResetEvents } from './gameSessionTorsoTwist';
-import { spotRefusal } from './spotRefusal';
 
 export function lockMovement(
   session: IGameSession,
@@ -491,8 +492,9 @@ export function requestSpot(
   session: IGameSession,
   unitId: string,
   targetId: string,
+  grid?: IHexGrid | null,
 ): IGameSession {
-  const refusal = spotRefusal(session, unitId, targetId);
+  const refusal = spotRefusal(session, unitId, targetId, grid);
   if (refusal) throw new Error(refusal);
   assertActiveUnit(session, unitId);
 

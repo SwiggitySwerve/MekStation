@@ -71,6 +71,11 @@ const UtilityConcedeCommand: ITacticalCommand = {
 const spotTarget = (ctx: ITacticalCommandContext): string | null =>
   ctx.targetUnitId ?? ctx.focusedTargetUnitId ?? null;
 
+/** The active unit could spot, but not the enemy chosen: say why at the unit. */
+export const isSpotTargetRefused = (ctx: ITacticalCommandContext): boolean =>
+  ctx.activeUnitSpotTargetRefused === true &&
+  activeUnitTurnAvailability(ctx).available;
+
 export const UtilityRequestSpotCommand: ITacticalCommand = {
   id: 'utility.request-spot',
   category: 'utility',

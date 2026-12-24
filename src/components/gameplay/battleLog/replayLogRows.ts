@@ -1,3 +1,4 @@
+import type { AppIconName } from '@/components/ui/AppIcon';
 import type {
   IAmmoExplosionPayload,
   ICriticalHitResolvedPayload,
@@ -58,6 +59,7 @@ import {
   isRetold,
   repeatsShot,
 } from './replayLogFolds';
+import { equipmentOrderSign, systemRowParts } from './replayLogSystemRows';
 import { replayShotSentence } from './replayShotSentence';
 
 export interface IReplayLogUnit {
@@ -79,6 +81,8 @@ export interface IReplayLogRow {
   readonly first: number;
   last: number;
   readonly icon: IFormattedEvent['icon'];
+  /** A clearer icon of the shared set in place of `icon`; the words stay. */
+  readonly sign?: AppIconName;
   readonly actor?: IReplayLogUnit;
   readonly text: string;
   readonly target?: IReplayLogUnit;
@@ -380,7 +384,7 @@ function rowParts(
       };
     }
     default:
-      return undefined;
+      return systemRowParts(event, unit);
   }
 }
 
@@ -414,6 +418,7 @@ export function replayLog(
         ? short
         : {
             icon: line.icon,
+            sign: equipmentOrderSign(events[index]),
             actor: actor ?? (line.actor ? { name: line.actor } : undefined),
             text: textAfterActor(line.text, actor?.name),
           };

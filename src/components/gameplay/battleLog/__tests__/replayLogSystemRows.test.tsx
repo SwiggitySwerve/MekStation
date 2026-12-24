@@ -1,0 +1,216 @@
+import { render } from '@testing-library/react';
+
+import {
+  GameEventType,
+  GamePhase,
+  GameSide,
+  type IGameEvent,
+} from '@/types/gameplay';
+
+import { BattleLogRow } from '../BattleLogRow';
+import { replayLog } from '../replayLogRows';
+
+const T = GameEventType;
+const event = (sequence: number, type: GameEventType, payload: unknown) =>
+  ({
+    id: `e${sequence}`,
+    gameId: 'g',
+    sequence,
+    timestamp: '',
+    turn: 1,
+    phase: GamePhase.WeaponAttack,
+    type,
+    payload,
+  }) as IGameEvent;
+const opening = event(0, T.GameCreated, {
+  units: [
+    { id: 'p1', name: 'Atlas AS7-D', side: GameSide.Player },
+    { id: 'o1', name: 'Locust LCT-1V', side: GameSide.Opponent },
+  ],
+});
+
+/** The last row of a log with these events, as a reader sees it: icons by name. */
+function seen(...told: readonly [GameEventType, unknown][]): string {
+  const events = told.map(([type, payload], i) => event(i + 1, type, payload));
+  const row = replayLog([opening, ...events])
+    .at(-1)!
+    .rows.at(-1)!;
+  const { container } = render(<BattleLogRow row={row} showRoll />);
+  container.querySelectorAll('.sr-only').forEach((node) => node.remove());
+  container
+    .querySelectorAll('[data-icon-name]')
+    .forEach((node) =>
+      node.replaceWith(`<${node.getAttribute('data-icon-name')}>`),
+    );
+  return container.textContent!.replace(/\s+/g, ' ').trim();
+}
+
+const hex = { q: 4, r: -1 };
+const hexShot = {
+  attackerId: 'p1',
+  hex,
+  targetKind: 'woods',
+  weaponName: 'LRM 15',
+  roll: 9,
+  toHitNumber: 7,
+};
+const jam = { unitId: 'p1', weaponId: 'a', weaponName: 'Ultra AC/5' };
+const unit = { unitId: 'p1' };
+
+it.each<[GameEventType, unknown, string]>([
+  [
+    T.MinefieldChanged,
+    { operation: 'detonate', hex, sourceUnitId: 'o1' },
+    '<mine> 4,-1',
+  ],
+  // Any other change gives no hex: the field may be hidden.
+  [T.MinefieldChanged, { operation: 'add', hex }, '<mine> changed'],
+  [
+    T.EmpMinefieldEffectApplied,
+    { ...unit, hex, modifiedRoll: 8, effect: 'interference' },
+    '<mine> Atlas EMP <roll>8 systems disrupted',
+  ],
+  [
+    T.WeaponJamChanged,
+    { ...jam, jammed: true, roll: 2 },
+    '<jam> Atlas Ultra AC/5 <roll>2',
+  ],
+  [
+    T.WeaponJamChanged,
+    { ...jam, jammed: true, roll: 5, targetNumber: 8 },
+    '<jam> Atlas Ultra AC/5 <roll>5<to-hit>8+ <close>',
+  ],
+  [
+    T.WeaponJamChanged,
+    { ...jam, jammed: false, roll: 9, targetNumber: 8 },
+    '<jam> Atlas Ultra AC/5 <roll>9<to-hit>8+ <check>',
+  ],
+  [
+    T.HexAttackDeclared,
+    { attackerId: 'p1', hex, targetKind: 'building', weaponAttacks: [{}] },
+    '<swords> Atlas Aimed 1 weapon → Building 4,-1',
+  ],
+  [
+    T.HexAttackResolved,
+    { ...hexShot, hit: true, damage: 12 },
+    '<swords> Atlas LRM 15 → Woods 4,-1 <roll>9<to-hit>7+ 12 damage',
+  ],
+  [
+    T.HexAttackResolved,
+    { ...hexShot, hit: false, damage: 0 },
+    '<swords> Atlas LRM 15 → Woods 4,-1 <roll>9<to-hit>7+ <close>',
+  ],
+  [
+    T.UnitOrderGiven,
+    { ...unit, order: 'eccm' },
+    '<sensors> Atlas ECCM next turn',
+  ],
+  [
+    T.UnitOrderGiven,
+    { ...unit, order: 'ecm-off' },
+    '<sensors> Atlas ECM off next turn',
+  ],
+  [
+    T.UnitOrderGiven,
+    { ...unit, order: 'target-long' },
+    '<range> Atlas Long range next turn',
+  ],
+  [
+    T.UnitOrderGiven,
+    { ...unit, order: 'shut-down' },
+    '<power> Atlas Shut down',
+  ],
+  [
+    T.UnitOrderGiven,
+    { ...unit, order: 'start-up' },
+    '<power> Atlas Started up',
+  ],
+  [
+    T.UnitOrderGiven,
+    { ...unit, order: 'dodge' },
+    '<shield> Atlas Dodging <to-hit>+2',
+  ],
+  [T.UnitOrderGiven, { ...unit, order: 'clear-jam' }, '<jam> Atlas clearing'],
+  [T.C3NetworkChosen, { ...unit, peerId: 'o1' }, '<link> Atlas C3 → Locust'],
+  [T.C3NetworkChosen, { ...unit, peerId: null }, '<unlink> Atlas C3'],
+  [
+    T.StealthArmorSwitched,
+    { ...unit, on: true },
+    '<power> Atlas Stealth armor on next turn',
+  ],
+  [
+    T.EquipmentSwitched,
+    { ...unit, on: true },
+    '<power> Atlas Blue Shield on next turn',
+  ],
+  [
+    T.EquipmentSwitched,
+    { ...unit, on: false, weaponId: 'vibroblade:left_arm' },
+    '<power> Atlas Vibroblade off',
+  ],
+  [
+    T.DesignatorMarkerApplied,
+    { attackerId: 'p1', targetId: 'o1', marker: 'tag' },
+    '<sensors> Atlas TAG → Locust',
+  ],
+  [
+    T.DesignatorMarkerApplied,
+    {
+      attackerId: 'p1',
+      targetId: 'o1',
+      marker: 'inarc',
+      podType: 'ecm',
+      fromNextTurn: true,
+    },
+    '<sensors> Atlas iNarc ECM pod → Locust next turn',
+  ],
+  [
+    T.CoolingFlawChecked,
+    { ...unit, roll: 10, active: true },
+    '<flame> Atlas Flawed cooling <roll>10 <close>',
+  ],
+  [
+    T.RadicalHeatSinksChecked,
+    { ...unit, roll: 5, targetNumber: 3, failed: false },
+    '<flame> Atlas Radical heat sinks <roll>5<to-hit>3+ <check>',
+  ],
+  [
+    T.BlueShieldChecked,
+    { ...unit, roll: 2, targetNumber: 3, burnedOut: true },
+    '<shield> Atlas Blue Shield <roll>2<to-hit>3+ <close>',
+  ],
+  [
+    T.BlueShieldChecked,
+    { ...unit, turnsUsed: 4 },
+    '<shield> Atlas Blue Shield turn 4',
+  ],
+])(
+  'shows icons in place of the standard words: %s %#',
+  (type, payload, expected) => {
+    expect(seen([type, payload])).toBe(expected);
+  },
+);
+
+it('tells a shot at a hex once its result is in, as with a unit', () => {
+  const events = [
+    opening,
+    event(1, T.HexAttackDeclared, { ...hexShot, weaponAttacks: [{}] }),
+    event(2, T.HexAttackResolved, { ...hexShot, hit: true, damage: 12 }),
+  ];
+  const { rows } = replayLog(events)[0];
+  expect(rows.map(({ text }) => text)).toEqual(['Forces deployed', 'LRM 15']);
+});
+
+it('keeps the plain label for an event a viewer may not read in full', () => {
+  for (const type of [
+    T.WeaponJamChanged,
+    T.HexAttackResolved,
+    T.HexAttackDeclared,
+    T.UnitOrderGiven,
+    T.DesignatorMarkerApplied,
+    T.EmpMinefieldEffectApplied,
+    T.CoolingFlawChecked,
+    T.StealthArmorSwitched,
+  ])
+    expect(seen([type, {}])).toMatch(/^<\w+> [A-Z][\w -]+$/);
+});

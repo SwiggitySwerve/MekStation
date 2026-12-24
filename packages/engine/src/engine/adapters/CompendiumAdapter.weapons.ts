@@ -6,6 +6,7 @@ import {
   artemisLinksInEquipment,
   withArtemisGuidance,
 } from '@/simulation/runner/UnitHydrationArtemis';
+import { isDefensivePodCriticalSlot } from '@/simulation/runner/UnitHydrationCriticalSlotSupport';
 import {
   SuperHeavyVehicleLocation,
   VehicleLocation,
@@ -32,7 +33,7 @@ import {
 import { getVehicleWeaponArcs } from '@/utils/gameplay/vehicleFiringArc';
 import { logger } from '@/utils/logger';
 
-import type { IWeaponData } from '../types';
+import type { IVehiclePod, IWeaponData } from '../types';
 
 import {
   normalizedKey,
@@ -95,7 +96,12 @@ export function extractWeapons(
     // Custom/saved units list ammo bins and heat sinks in the same equipment
     // array as weapons; they are not weapons, so skip them without warning.
     // Some ammunition has its weapon's id (`rotaryac2`): a save marks it.
-    if (item.isAmmo === true || isNonWeaponMount(sourceWeaponId)) continue;
+    if (
+      item.isAmmo === true ||
+      isNonWeaponMount(sourceWeaponId) ||
+      podName(sourceWeaponId)
+    )
+      continue;
     // The Long Tom artillery piece resolves to the Long Tom Cannon, another
     // gun (LongTom.java, not LongTomCannon.java). MegaMek fires the piece
     // directly only at 7 to 17 hexes, with its own to-hit and area damage
@@ -152,6 +158,34 @@ export function extractWeapons(
         ),
       )
     : weapons;
+}
+
+const podName = (equipmentId: string): IVehiclePod['name'] | undefined => {
+  const key = normalizedKey(equipmentId);
+  if (isDefensivePodCriticalSlot(key, 'b')) return 'B-Pod';
+  return isDefensivePodCriticalSlot(key, 'm') ? 'M-Pod' : undefined;
+};
+
+/** The B- and M-Pods of a vehicle, each at its location. */
+export function vehiclePods(
+  equipment: readonly AdaptableEquipmentItem[],
+  unitId: string,
+): readonly IVehiclePod[] {
+  return equipment.flatMap((item, index) => {
+    const name = podName(stringField(item, 'equipmentId', 'id') ?? '');
+    const vehicleMountLocation = vehicleMountLocationFromEquipment(item);
+    return name && vehicleMountLocation
+      ? [
+          {
+            id: `${unitId}-${name.toLowerCase()}-${index + 1}`,
+            name,
+            heat: 0,
+            destroyed: false,
+            vehicleMountLocation,
+          },
+        ]
+      : [];
+  });
 }
 
 /**

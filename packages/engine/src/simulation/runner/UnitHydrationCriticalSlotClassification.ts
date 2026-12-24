@@ -123,15 +123,13 @@ const FIXED_EXPLOSIVE_EQUIPMENT_CLASSIFIERS: readonly {
     matches: isEmergencyCoolantSystemCriticalSlot,
     explosionDamage: 5,
   },
-  // A loaded pod explodes (MegaMek 48fcb2f64a1b TWRulesExplosions.java:189-194,
-  // BPodWeapon.java:84, MPodWeapon.java:78). No order here fires one.
   {
     matches: (normalized) => isDefensivePodCriticalSlot(normalized, 'b'),
-    explosionDamage: 2,
+    explosionDamage: weaponExplosionDamage('B-Pod'),
   },
   {
     matches: (normalized) => isDefensivePodCriticalSlot(normalized, 'm'),
-    explosionDamage: 5,
+    explosionDamage: weaponExplosionDamage('M-Pod'),
   },
 ];
 

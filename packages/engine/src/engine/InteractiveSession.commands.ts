@@ -392,7 +392,9 @@ export function requestInteractiveSessionSpot(
   unitId: string,
   targetId: string,
 ): void {
-  context.setSession(requestSpotAction(context.getSession(), unitId, targetId));
+  context.setSession(
+    requestSpotAction(context.getSession(), unitId, targetId, context.grid),
+  );
   tryFinalizeAndPublishInteractiveSession(context);
 }
 
