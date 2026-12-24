@@ -255,6 +255,11 @@ export interface ICreateEncounterInput {
   readonly description?: string;
   /** Scenario template to apply */
   readonly template?: ScenarioTemplateType;
+  /**
+   * The hosted co-op mission match the encounter is for. A match has one
+   * encounter: a second create returns it.
+   */
+  readonly hostedMatchId?: string;
 }
 
 /**
