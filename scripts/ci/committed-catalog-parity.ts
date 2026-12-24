@@ -39,7 +39,6 @@ const Row = z.object({
 // These are Root's known classes at this measured commit, not predicates that
 // automatically classify every future change to the same fields.
 const knownClasses = [
-  ['mech rules level', 'rulesLevel'],
   ['mech Omni fields', 'isOmni / baseChassisHeatSinks'],
   ['mech Clan name', 'clanName'],
   ['mech slot-only equipment', 'equipment'],

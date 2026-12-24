@@ -45,6 +45,7 @@ const KNOWN_CONFLICTS = new Set([
   'clerlargepulselaser',
   'clerflamer',
   'flamer (vehicle)', // name map -> absent flamer-vehicle; Java ISVehicleFlamer is vehicle-flamer.
+  'machine gun (light)', // name map -> balightmg, which only displays the name; Java's owner is the infantry gun.
   'clersmallpulselaser', // name map -> absent baersmallpulselaser; Java CLERPulseLaserSmall is the 1.5 t mech laser.
 ]);
 

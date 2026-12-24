@@ -86,7 +86,29 @@ export const PATCHWORK_ARC_LABELS: Readonly<Record<string, string>> = {
   RIGHT_WING: 'Right Wing',
   LEFT_WING: 'Left Wing',
   AFT: 'Aft',
+  WINGS: 'Wings',
+  FUSELAGE: 'Fuselage',
 };
+
+/**
+ * The two fighter locations outside `<armor>` (Aero.java:91-93). MegaMek saves
+ * an armor code for them too (BLKFile.java:924-936, MegaMek 48fcb2f64).
+ */
+export const UNARMORED_FIGHTER_ARCS: readonly string[] = ['WINGS', 'FUSELAGE'];
+
+/**
+ * The `<arc>_armor_tech` text MegaMek saves for a fighter arc it loaded from
+ * armor code `code`: BLKAeroSpaceFighterFile.java:160-164 sets the arc's tech
+ * level to that code and never reads the tech block, and BLKFile.java:924-930
+ * saves `TechConstants.getTechName` of the level (TechConstants.java:375-392).
+ * MegaMek 48fcb2f64.
+ */
+export function loadedPatchworkArcTechName(code: number): string {
+  if ([2, 6, 8, 10].includes(code)) return 'Clan';
+  return [0, 1, 5, 7, 9].includes(code)
+    ? 'Inner Sphere'
+    : '(Unknown Technology Base)';
+}
 
 const BAY_TYPE_TO_BLK_KIND: Readonly<Partial<Record<BayType, string>>> = {
   [BayType.CARGO]: 'cargobay',

@@ -5,7 +5,7 @@
   "unitType": "BattleMech",
   "configuration": "Quad",
   "techBase": "INNER_SPHERE",
-  "rulesLevel": "ADVANCED",
+  "rulesLevel": "STANDARD",
   "era": "STAR_LEAGUE",
   "year": 2650,
   "tonnage": 25,

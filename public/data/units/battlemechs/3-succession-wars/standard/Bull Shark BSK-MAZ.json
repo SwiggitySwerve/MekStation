@@ -5,7 +5,7 @@
   "unitType": "BattleMech",
   "configuration": "Biped",
   "techBase": "MIXED",
-  "rulesLevel": "UNOFFICIAL",
+  "rulesLevel": "EXPERIMENTAL",
   "era": "SUCCESSION_WARS",
   "year": 3012,
   "tonnage": 95,

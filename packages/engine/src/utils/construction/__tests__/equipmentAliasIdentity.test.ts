@@ -262,10 +262,13 @@ describe('One-shot launchers and one-off names follow their Java identity (follo
     },
   );
 
-  // Java's only owner of this name is the infantry support MG (InfantrySupportMGLightWeapon),
-  // which deals less runner damage than balightmg; left unrouted (follow-up 92 slice 5).
-  it('keeps Machine Gun (Light) on its current record', () => {
-    expect(getEquipmentEntry('Machine Gun (Light)')?.id).toBe('balightmg');
+  // InfantrySupportMGLightWeapon.java:64-66 registers this as its internal name;
+  // CLBAMGLight.java:56-57 only displays it.
+  it('reads Machine Gun (Light) as the infantry support gun', () => {
+    expect(getEquipmentEntry('Machine Gun (Light)')?.id).toBe(
+      'machine-gun-light-registry',
+    );
+    expect(getEquipmentEntry('CLBALightMG')?.id).toBe('balightmg');
   });
 });
 

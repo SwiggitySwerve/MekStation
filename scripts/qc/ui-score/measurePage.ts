@@ -83,7 +83,7 @@ export function measurePage(): IUiFault[] {
         text(el).length > 0 &&
         !el.querySelector('p, h2, h3') &&
         !el.closest(
-          'nav, [role="tablist"], [role="radiogroup"], [data-board]',
+          'nav, [role="tablist"], [role="radiogroup"], [data-testid="hex-map-container"]',
         ) &&
         !el.matches('[role], [aria-expanded], [aria-pressed]'),
     )
@@ -184,12 +184,16 @@ export function measurePage(): IUiFault[] {
         add('8 px between buttons', 'Layout', `${names([a, b])}: ${gap} px`);
     }
 
-  const titles = [...main.querySelectorAll('h1')].filter(visible);
+  // A full-screen map has its title for screen readers only.
+  const board = !!document.querySelector('[data-testid="hex-map-container"]');
+  const titles = [...main.querySelectorAll('h1')].filter((el) =>
+    board ? el.checkVisibility() : visible(el),
+  );
   if (titles.length !== 1)
     add('one page title', 'Hierarchy', `${titles.length} h1`);
 
   // Short texts that stand on their own: badges, headings, values, labels.
-  const seen = new Map<string, number>();
+  const seen = new Map<string, Element[]>();
   const sizes = new Set<string>();
   const reported = new Set<string>();
   const once = (check: string, aspect: string, found: string) => {
@@ -208,9 +212,12 @@ export function measurePage(): IUiFault[] {
     const control = el.closest('button, a, input, select, [role="tab"]');
     const lone = text(el) === words && words.length <= 32;
     if (lone && /[a-z]{3}/i.test(words) && !control && !inList(el))
-      seen.set(words.toLowerCase(), (seen.get(words.toLowerCase()) ?? 0) + 1);
+      seen.set(words.toLowerCase(), [
+        ...(seen.get(words.toLowerCase()) ?? []),
+        el,
+      ]);
     if (
-      /\b(?=[0-9a-f-]*\d)[0-9a-f]{8}(?:-[0-9a-f-]+)?\b|\b[a-z]+(?:_[a-z]+)+\b|\b(?:undefined|NaN|\[object)/.test(
+      /\b(?=[0-9a-f-]*\d)[0-9a-f]{8}(?:-[0-9a-f-]+)?\b|\b[a-z]+(?:_\w+)+\b|\b(?:undefined|NaN|\[object)/.test(
         words,
       )
     )
@@ -240,8 +247,20 @@ export function measurePage(): IUiFault[] {
     )
       once('label in Title Case', 'Type', `"${words}"`);
   }
-  for (const [words, times] of seen)
-    if (times > 1) add('said twice', 'Content', `"${words}" ${times} times`);
+  // The same state on two things of a kind (two seats, both Ready) is no
+  // double: the parts that hold the words are built alike.
+  const twoOfAKind = (a: Element, b: Element) => {
+    let one = a;
+    while (one.parentElement && !one.parentElement.contains(b))
+      one = one.parentElement;
+    const two = [...(one.parentElement?.children ?? [])].find((el) =>
+      el.contains(b),
+    );
+    return !!two && one !== a && two !== b && one.className === two.className;
+  };
+  for (const [words, els] of seen)
+    if (els.slice(1).some((el) => !twoOfAKind(els[0], el)))
+      add('said twice', 'Content', `"${words}" ${els.length} times`);
   if (sizes.size > 6)
     add('type sizes', 'Type', `${sizes.size}: ${[...sizes].join(', ')}`);
 

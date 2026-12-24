@@ -5,7 +5,7 @@
   "unitType": "BattleMech",
   "configuration": "Biped",
   "techBase": "CLAN",
-  "rulesLevel": "ADVANCED",
+  "rulesLevel": "STANDARD",
   "era": "DARK_AGE",
   "year": 3136,
   "tonnage": 65,

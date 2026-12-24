@@ -10,6 +10,7 @@
  * - None: no turret weight
  */
 
+import { VehicleLocation } from '@/types/construction/UnitLocation';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import {
   TurretType,
@@ -79,6 +80,21 @@ export function computeTurretWeight(
     default:
       return 0;
   }
+}
+
+/**
+ * Whether a support vehicle turret's mechanism rounds to the kilogram. Under 5 t
+ * the first turret does (TestTank.java:198-204) and the second does not: it
+ * rounds up to the half ton like any tank's (getTankWeightDualTurret,
+ * TestTank.java:210-226, used by TestSupportVehicle.java:845-847, MegaMek
+ * 48fcb2f64). MegaMek's base-chassis limit check (TestTank.java:856-865) uses
+ * kilograms for both; this follows the mass it computes.
+ */
+export function turretRoundsToKilogram(
+  location: string,
+  smallSupport: boolean,
+): boolean {
+  return smallSupport && location !== VehicleLocation.TURRET_2;
 }
 
 export interface VehicleTurretMechanismResult {
