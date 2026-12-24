@@ -1,5 +1,5 @@
 /**
- * Hosted orders to pick up a club and to lay and set off demolition charges:
+ * Hosted orders to punch with both arms, to pick up a club and to lay and set off demolition charges:
  * the server decides whether the unit may, and the stored battle keeps them.
  */
 import type { InteractiveSession } from '@/engine/InteractiveSession';
@@ -65,7 +65,8 @@ function ground(terrain: string): void {
   );
 }
 
-it('arms a unit with the tree of its own woods, for its commander only', async () => {
+/** `unit-guest` stands right before the enemy `unit-host`. */
+async function besideHost(): Promise<void> {
   battle = await CrewBattle.open({ authority: false, teams: true });
   await battle.untilPhase(GamePhase.WeaponAttack);
   // Melee turns need an enemy next door.
@@ -84,6 +85,30 @@ it('arms a unit with the tree of its own woods, for its commander only', async (
       0,
     ),
   );
+}
+
+it('punches with both arms in one order', async () => {
+  await besideHost();
+  await battle.untilPhase(GamePhase.PhysicalAttack);
+  await battle.untilActive('unit-host');
+  const punch = {
+    kind: 'Physical',
+    attackerId: 'unit-host',
+    targetId: 'unit-guest',
+    attackType: 'punch',
+    limb: 'bothArms',
+  } as const;
+  expect(refusals(await battle.order('guest', punch))).toHaveLength(1);
+  expect(refusals(await battle.order('host', punch))).toEqual([]);
+  expect(
+    (await log())
+      .filter(({ type }) => type === GameEventType.PhysicalAttackDeclared)
+      .map(({ payload }) => payload),
+  ).toMatchObject([{ limb: 'leftArm' }, { limb: 'rightArm' }]);
+});
+
+it('arms a unit with the tree of its own woods, for its commander only', async () => {
+  await besideHost();
   const club = {
     kind: 'Physical',
     attackerId: 'unit-guest',
