@@ -90,6 +90,7 @@ export function partition(
       positions[i * 3 + 2],
     ],
   );
+  const finishes = profile.finish && verts.map(profile.finish);
   const hanging = hangingArms(verts, indices, profile);
   // A fused print can have no gap between the wrist and the hip. Drop
   // the cut outside the hip over one percent of the model's height.
@@ -148,13 +149,19 @@ export function partition(
     const a = distances[indices[i]],
       b = distances[indices[i + 1]],
       c = distances[indices[i + 2]];
+    function emit(group: G, material: M, fragment: readonly ICorner[]) {
+      const target = surface(group, material);
+      const ids = fragment.map((p) => target.vertex(p.id, p.point, p.smooth));
+      for (let j = 2; j < ids.length; j++)
+        target.triangle(ids[0], ids[j - 1], ids[j]);
+    }
+    if (finishes) {
+      const { group, material } = finishes[indices[i]];
+      emit(group, material, points);
+      continue;
+    }
     function draw(group: G, polygon: ICorner[]) {
-      paint(polygon, (material, fragment) => {
-        const target = surface(group, material);
-        const ids = fragment.map((p) => target.vertex(p.id, p.point, p.smooth));
-        for (let j = 2; j < ids.length; j++)
-          target.triangle(ids[0], ids[j - 1], ids[j]);
-      });
+      paint(polygon, (material, fragment) => emit(group, material, fragment));
     }
     if (profile.baseTriangles !== undefined) {
       draw(i < 3 * profile.baseTriangles ? G.Lower : G.Upper, points);

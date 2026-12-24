@@ -10,6 +10,7 @@ import { isUntwistedLegWeaponLocation } from '@/utils/gameplay/weaponMountFiring
 
 import type { FrameVec3 } from './frames';
 
+import { isLauncherStyle } from '../miniatureAssets/weapons/layout';
 import { reachesCut } from './boundedClip';
 import { isFiniteVec3, isRecord } from './hardpointGeometry';
 import {
@@ -226,6 +227,24 @@ export function fixedHullBore(
         cut.bounds.hi[0] > -radius
       );
     })
+  );
+}
+
+/** A launcher too large for the end of a forearm bay keeps its table tubes in
+ * a frame of its own. A collar round the bay carries that frame, so each
+ * bracket holds one launcher and states its frame and its collar. */
+export function areCollaredRacks(layouts: unknown): boolean {
+  return (
+    Array.isArray(layouts) &&
+    layouts.every(
+      (l) =>
+        isRecord(l) &&
+        isRecord(l.support) &&
+        Array.isArray(l.slots) &&
+        l.slots.length === 1 &&
+        isLauncherStyle(l.slots[0]?.style) &&
+        isRecord(l.slots[0].plate),
+    )
   );
 }
 

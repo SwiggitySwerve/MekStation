@@ -159,6 +159,7 @@
   "scripts/miniatures/__tests__/galleryClintGuns.test.ts": 9000,
   "scripts/miniatures/__tests__/galleryClosedDoors.test.ts": 1010,
   "scripts/miniatures/__tests__/galleryCluster.test.ts": 2360,
+  "scripts/miniatures/__tests__/galleryCommandoGuns.test.ts": 25000,
   "scripts/miniatures/__tests__/galleryComposite.test.ts": 2020,
   "scripts/miniatures/__tests__/galleryCradleRoll.test.ts": 950,
   "scripts/miniatures/__tests__/galleryCrossedSleeve.test.ts": 810,

@@ -49,6 +49,10 @@ export interface IModelTreatment {
   /** Wrists joined directly to a hip need a lower cut outboard of the leg. */
   readonly fusedArms?: readonly [reach: number, bottom: number];
   readonly paint: readonly IPaintRegion[];
+  /** Named shells can carry their own paint and waist assignment. */
+  readonly finish?: (
+    vertex: Vec3,
+  ) => Pick<IMiniatureSurface, 'group' | 'material'>;
   /** Source Z of the highest face of a print plinth, if present. */
   readonly baseTop?: number;
   /** Remove whole disconnected shells below this height, retaining embedded feet. */

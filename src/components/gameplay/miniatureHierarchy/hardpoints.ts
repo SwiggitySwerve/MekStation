@@ -30,6 +30,7 @@ import {
   isBareShoulder,
   isCabLaserSeat,
   fixedHullBore,
+  areCollaredRacks,
   isWholeArmLauncherSeat,
 } from './hardpointSeatRules';
 import {
@@ -335,15 +336,21 @@ export function hardpointTableErrors(value: unknown): string[] {
       if (hp.weaponLayouts !== undefined) {
         const prepared =
           value.source === ChassisSource.PREPARED_BODY && !hp.customOnly;
-        const wrist =
+        const forearm =
           candidate &&
           hp.customOnly === true &&
           hp.allowed === undefined &&
           hp.group === MechPartGroup.Upper &&
           hp.facing === HardpointFacing.FRONT &&
           (hp.section === SectionId.LEFT_FOREARM ||
-            hp.section === SectionId.RIGHT_FOREARM) &&
-          isRecord(hp.barrelFit);
+            hp.section === SectionId.RIGHT_FOREARM);
+        const wrist = forearm && isRecord(hp.barrelFit);
+        const bay =
+          forearm &&
+          hp.barrelFit === undefined &&
+          isRecord(hp.podFace) &&
+          isRecord(hp.saddle) &&
+          areCollaredRacks(hp.weaponLayouts);
         const cab =
           isCabLaserSeat(hp, configuration, rigid) &&
           isCabLaserLayout(hp.weaponLayouts, HEEL_INSET);
@@ -357,13 +364,13 @@ export function hardpointTableErrors(value: unknown): string[] {
               isLauncherStyle(l.slots[0]?.style),
           );
         if (
-          (!prepared && !wrist && !armRack && !cab && !shoulder) ||
+          (!prepared && !wrist && !bay && !armRack && !cab && !shoulder) ||
           !isRecord(hp.anchor) ||
           hp.anchor.kind !== HardpointAnchorKind.SEAT ||
           (hp.role ?? SeatRole.PRIMARY) !== SeatRole.PRIMARY
         )
           errors.push(
-            `${where}: weaponLayouts require a prepared primary seat, a measured gallery wrist or one-piece launcher arm, a bare shoulder or a fitted quad cab bracket`,
+            `${where}: weaponLayouts require a prepared primary seat, a measured gallery wrist or one-piece launcher arm, collared racks on a forearm bay, a bare shoulder or a fitted quad cab bracket`,
           );
       }
       if (

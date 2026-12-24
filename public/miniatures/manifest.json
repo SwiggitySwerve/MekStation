@@ -1227,6 +1227,13 @@
       "listing": "https://www.thingiverse.com/thing:3967995",
       "license": "https://creativecommons.org/licenses/by/4.0/",
       "note": "Daniel Graham (Dridge) describes this Hornet as a scratch build in Microsoft 3D Builder. Converted from the complete 10 mm print."
+    },
+    "commando-original": {
+      "title": "Commando (original design)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "Original model made for MekStation; no outside model was used."
     }
   },
   "bodies": [
@@ -5214,6 +5221,61 @@
           "thumbnail": {
             "sha256": "397031d75dcc2a20ef608d730fb1adaf690a1a2873b2de55fadc9f7c2ea3a0ad",
             "bytes": 12664
+          }
+        }
+      ]
+    },
+    {
+      "referenceId": "commando-com-2d",
+      "chassis": "Commando",
+      "tonnage": 25,
+      "variantIds": [
+        "commando-com-1a",
+        "commando-com-1ak",
+        "commando-com-1b",
+        "commando-com-1c",
+        "commando-com-1d",
+        "commando-com-2d",
+        "commando-com-2dr",
+        "commando-com-3a",
+        "commando-com-4h",
+        "commando-com-5s",
+        "commando-com-7a",
+        "commando-com-7b",
+        "commando-com-7j",
+        "commando-com-7s",
+        "commando-com-7s2-freyr",
+        "commando-com-7t-blazing-inferno-ii",
+        "commando-com-7w",
+        "commando-com-7x",
+        "commando-com-7y",
+        "commando-com-7y2-blazing-inferno",
+        "commando-com-7z",
+        "commando-com-7z2",
+        "commando-com-8s",
+        "commando-com-9s"
+      ],
+      "defaultModel": "commando-original",
+      "models": [
+        {
+          "id": "commando-original",
+          "name": "Original",
+          "source": "commando-original",
+          "original": "Commando-COM-2D.stl",
+          "sourceHash": "79067036a70b0fa395947e9d6548844092897f5ca14c38b59b469129a587355b",
+          "board": {
+            "sha256": "b76d9162d5654001f0ab9ed798ed0ef5aac14be0a79f0d14d859bccd3321b9af",
+            "bytes": 413132,
+            "triangles": 8798
+          },
+          "studio": {
+            "sha256": "327af131990931b5a15bb11bbac71338c57b278a915e52762da2090d8c48c0e2",
+            "bytes": 1335904,
+            "triangles": 42000
+          },
+          "thumbnail": {
+            "sha256": "fea8b3922eb887a710840546f56a8d6f22b81d7af9ad9c7508195fb78ae4f619",
+            "bytes": 10766
           }
         }
       ]

@@ -3029,6 +3029,7 @@
   "scripts/miniatures/__tests__/galleryClintOutlets.test.ts",
   "scripts/miniatures/__tests__/galleryClosedDoors.test.ts",
   "scripts/miniatures/__tests__/galleryCluster.test.ts",
+  "scripts/miniatures/__tests__/galleryCommandoGuns.test.ts",
   "scripts/miniatures/__tests__/galleryComposite.test.ts",
   "scripts/miniatures/__tests__/galleryConvergingArms.test.ts",
   "scripts/miniatures/__tests__/galleryCradleRoll.test.ts",

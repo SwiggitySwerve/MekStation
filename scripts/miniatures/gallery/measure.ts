@@ -55,6 +55,7 @@ import { fitChestDoors } from './chestDoors';
 import { fitClawArms } from './clawArms';
 import { fitClintLaser } from './clintOutlets';
 import { registerTorsoCollars } from './collarBounds';
+import { commandoCuts } from './commandoCuts';
 import { settleLengths, tableLengths } from './coveredLengths';
 import { galleryCutPlan } from './cuts';
 import { registerTorsoAttachments } from './cutsAttachments';
@@ -213,7 +214,9 @@ export async function measureLevel(
     throw Error(`Unexpected motion groups for ${asset.id} ${level}`);
   const stock = loadouts[body.variantIds.indexOf(stockId)];
   const { removals, warnings } = strip;
-  const { seed, refined } = cutPlan ?? galleryCutPlan(strip.surfaces, geometry);
+  const plan = cutPlan ?? galleryCutPlan(strip.surfaces, geometry);
+  const { seed } = plan;
+  const refined = commandoCuts(asset.id, strip.surfaces, plan.refined);
   const legs =
     repairLegs(strip.surfaces, refined, configuration) ??
     repairSplitHips(strip.surfaces, refined, configuration, paired);

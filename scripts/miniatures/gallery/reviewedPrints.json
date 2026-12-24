@@ -40,6 +40,11 @@
     ],
     "why": "The print has a torso laser port on the right where the unit file has the laser on the left, and the stripped body keeps it as a closed blank box, with the arm muzzle and the center port closed flat."
   },
+  "commando-com-2d": {
+    "sourceHash": "79067036a70b0fa395947e9d6548844092897f5ca14c38b59b469129a587355b",
+    "notes": ["strip-unlabeled:commando-original", "strip-paired:0/3"],
+    "why": "The Commando is built bare, with a closed chest bay, a closed forearm housing and a plain left forearm. All guns fit at assembly time, so there are no barrels to remove."
+  },
   "dervish-dv-6m": {
     "sourceHash": "6d5d0b25cdb32d69b98ea23d1c0fc2bc3dd3a0a3b2f6b62af2680b338a7f292d",
     "notes": [

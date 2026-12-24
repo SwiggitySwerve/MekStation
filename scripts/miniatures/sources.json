@@ -10492,5 +10492,31 @@
       }
     ],
     "default": "hornet-hnt-171"
+  },
+  {
+    "referenceId": "commando-com-2d",
+    "source": {
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "title": "Commando (original design)",
+      "author": "MekStation",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "Original model made for MekStation; no outside model was used."
+    },
+    "treatment": {
+      "waist": 51,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "arms": [17, 32],
+      "cockpit": [0, 5.7, 86.7, 7, -1.2]
+    },
+    "models": [
+      {
+        "id": "commando-original",
+        "name": "Original",
+        "original": "Commando-COM-2D.stl",
+        "sha256": "79067036a70b0fa395947e9d6548844092897f5ca14c38b59b469129a587355b"
+      }
+    ],
+    "default": "commando-original"
   }
 ]

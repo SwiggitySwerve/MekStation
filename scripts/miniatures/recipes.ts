@@ -12,6 +12,7 @@ import { MechPartMaterial as M } from '@/components/gameplay/tabletop/mechKitPar
 
 import type { IModelTreatment, IPaintRegion } from './convert';
 
+import { commandoPaint } from './bodies/commando/paint';
 import sources from './sources.json';
 
 const slug = z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
@@ -217,7 +218,9 @@ export function modelTreatment(
     Math.min(34.3, 17 + tonnage * 0.25) / boardScaleFactor(tonnage);
   return {
     ...frame,
-    paint: markings({ ...frame, cockpit, panels }),
+    ...(entry.id === 'commando-original'
+      ? { finish: commandoPaint(), paint: [] }
+      : { paint: markings({ ...frame, cockpit, panels }) }),
     height: Math.min(54, 44 + tonnage * 0.1),
     radius,
   };

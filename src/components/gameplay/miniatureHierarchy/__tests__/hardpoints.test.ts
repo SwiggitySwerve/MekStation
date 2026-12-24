@@ -671,6 +671,11 @@ describe('hardpoints', () => {
     for (const saddle of [
       { center: [0, 1, 0], size: [1, 1, 1] },
       { center: [1, 2, 3], size: [1, 0, 1] },
+      { center: [1, 0, 0], size: [1, 1, 1], rake: [NaN, 0] },
+      { center: [1, 0, 0], size: [1, 1, 1], rake: [0] },
+      { center: [1, 0, 0], size: [1, 1, 1], rake: [1, 1] },
+      // A side support extends back to the bore at x = 0.
+      { center: [2, 0, 0], size: [1, 1, 1], rake: [-0.6, 0] },
       { center: [0, Infinity, 0], size: [1, 1, 1] },
       { center: [0, 0, 0], size: [1, 1] },
     ]) {
@@ -759,6 +764,60 @@ describe('hardpoints', () => {
           dedicated,
         );
       }
+    });
+
+    it('frames one large launcher in a collar round a forearm bay', () => {
+      const { barrelFit: _, ...plain } = seat;
+      const rack = {
+        slots: [
+          {
+            style: 'missile.srm.s1.r6',
+            frame: IDENTITY_FRAME,
+            plate: { width: 2.3, height: 2.7, front: 1, columns: 2 },
+          },
+        ],
+        support: {
+          center: [0, -0.5, 0],
+          size: [2.6, 1.8, 3.7],
+          material: MechPartMaterial.Armor,
+          edge: 0.06,
+          round: 0.12,
+        },
+      };
+      const bay = {
+        ...plain,
+        id: 'ra-front',
+        section: SectionId.RIGHT_FOREARM,
+        location: MechLocation.RIGHT_ARM,
+        anchor: { ...seat.anchor, seatId: 'ra-front' },
+        podFace: { width: 2.3, height: 2.7, front: 0.9 },
+        emptyCover: { width: 2.3, height: 2.7, depth: 1.2 },
+        saddle: { center: [0, -0.3, 0], size: [2.5, 0.8, 2.7] },
+        weaponLayouts: [rack],
+      };
+      const [slot] = rack.slots;
+      const refused = expect.arrayContaining([
+        expect.stringMatching(/ra-front: weaponLayouts require/),
+      ]);
+      expect(errors(bay)).toEqual([]);
+      for (const change of [
+        { saddle: undefined },
+        { section: SectionId.RIGHT_UPPER_ARM },
+        { weaponLayouts: [{ ...rack, support: undefined }] },
+        { weaponLayouts: [{ ...rack, slots: [slot, slot] }] },
+        {
+          weaponLayouts: [{ ...rack, slots: [{ ...slot, plate: undefined }] }],
+        },
+        {
+          weaponLayouts: [
+            {
+              ...rack,
+              slots: [{ ...slot, style: 'laser.s2', plate: undefined }],
+            },
+          ],
+        },
+      ])
+        expect(errors({ ...bay, ...change })).toEqual(refused);
     });
 
     it('accepts barrelFit with a plain emptyCover', () => {
