@@ -698,6 +698,7 @@ describe('game session role and intent contracts', () => {
       'switchStealthArmor',
       'switchEquipment',
       'giveUnitOrder',
+      'fly',
       'chooseC3Network',
       'declareAttack',
       'declareHexAttack',
