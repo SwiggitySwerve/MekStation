@@ -112,6 +112,8 @@ export type IImportInspection =
       readonly browserData: string;
       readonly incoming: IDataCounts;
       readonly current: IDataCounts;
+      /** Solo campaigns in the file that this computer will own */
+      readonly soloCampaigns: number;
     }
   | { readonly status: 'cancelled' }
   | { readonly status: 'failed'; readonly error: string };

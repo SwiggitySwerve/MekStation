@@ -36,6 +36,8 @@ type State =
       readonly exportedAt: string;
       readonly incoming: ICounted;
       readonly current: ICounted;
+      /** Solo campaigns in the file that this computer will own. */
+      readonly soloCampaigns: number;
       /** The page data as it is now, kept for the backup. */
       readonly pageData: string;
     }
@@ -96,6 +98,7 @@ async function review(picked: Ready): Promise<State> {
       windowRecords: records(picked.browserData),
     },
     current: { ...picked.current, windowRecords: records(pageData) },
+    soloCampaigns: picked.soloCampaigns,
     pageData,
   };
 }
@@ -185,10 +188,17 @@ export function ImportData({
             file holds. The two are not merged. Your current data is saved to an
             export file first, and MekStation restarts.
           </p>
+          {state.soloCampaigns > 0 && (
+            <Notice tone="info">
+              Solo campaigns you can play on this computer after the import:{' '}
+              {state.soloCampaigns}. If the file comes from another computer,
+              both computers keep a copy. From then on the copies go separate
+              ways: what you play on one never reaches the other.
+            </Notice>
+          )}
           <p className="text-text-theme-secondary">
             Export files hold no sign-ins or private keys. Those this computer
-            already has are kept. On a computer that never had them, solo
-            campaigns from the file cannot be opened.
+            already has are kept.
           </p>
           <div className="flex flex-wrap gap-2">
             <Button
