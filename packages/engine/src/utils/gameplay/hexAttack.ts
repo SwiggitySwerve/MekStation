@@ -47,6 +47,7 @@ import {
 } from './hullDownRestrictions';
 import { calculateOccupiedLOS } from './lineOfSight.occupied';
 import { mmlAmmunition } from './mmlRounds';
+import { proneFireBlockedReason } from './proneFire';
 import { getWeaponRangeBracket, weaponRangeProfile } from './range';
 import {
   buildWeaponAttackAttackerToHitState,
@@ -89,6 +90,8 @@ interface IHexAttackContext {
   readonly targetKind: HexTargetKind;
   /** The attacker's weapons. */
   readonly unitWeapons: readonly IWeapon[];
+  /** The weapons ticked so far, in order (`proneFire`). */
+  readonly chosenWeaponIds?: readonly string[];
 }
 
 /** The ammunition family a shot draws from, as the resolver does. */
@@ -227,12 +230,27 @@ export function previewHexAttack(
     undefined,
     { attackerUnit: unit },
   );
+  const reasons = new Map(
+    attacks.map((weapon) => [
+      weapon.weaponId,
+      weaponBlockedReason(context, weapon, distance),
+    ]),
+  );
+  const proneFire = {
+    optionalRules: session.config.optionalRules,
+    declaredWeaponIds: context.chosenWeaponIds?.filter(
+      (id) => !reasons.get(id),
+    ),
+    roster: unitWeapons,
+  };
   const weapons = attacks.map((weapon): IHexWeaponOption => {
     const named = {
       weaponId: weapon.weaponId,
       weaponName: weapon.weaponName,
     };
-    const reason = weaponBlockedReason(context, weapon, distance);
+    const reason =
+      reasons.get(weapon.weaponId) ??
+      proneFireBlockedReason(unit, weapon, proneFire);
     if (reason) return { ...named, blocked: reason };
     const base = buildWeaponAttackAttackerToHitState(
       unit,
@@ -309,6 +327,7 @@ export function declareHexAttack(
     hex,
     targetKind,
     unitWeapons,
+    chosenWeaponIds: weaponIds,
   });
   const shots = weaponIds.map(
     (id) => preview.weapons.find((weapon) => weapon.weaponId === id)?.shot,

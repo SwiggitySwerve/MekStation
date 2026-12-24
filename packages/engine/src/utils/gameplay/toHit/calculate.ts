@@ -385,7 +385,10 @@ function collectAttackerConditionModifiers({
   }
   appendModifier(
     modifiers,
-    calculateAttackerProneModifier(attacker.prone ?? false),
+    calculateAttackerProneModifier(
+      attacker.prone ?? false,
+      attacker.proneModifier,
+    ),
   );
   appendModifier(
     modifiers,

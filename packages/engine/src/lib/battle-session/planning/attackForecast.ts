@@ -18,6 +18,7 @@ import {
 import { unitStateToToken } from '@/lib/battle-session/unitStateToToken';
 import { GameSide, type Facing } from '@/types/gameplay';
 import { aimedLocationOf, askedAimOf } from '@/utils/gameplay/aimedShots';
+import { declaredWeaponIdsForTurn } from '@/utils/gameplay/attackLegality';
 import { attackingUnitIdsForState } from '@/utils/gameplay/attackResolutionLifecycle';
 import { callableShots, calledShotCover } from '@/utils/gameplay/calledShots';
 import { deriveCombatRangeHexes } from '@/utils/gameplay/combatProjection';
@@ -375,6 +376,10 @@ function projectVolleyGroups(
       attacker,
       targetUnitId: targetId,
       primaryTargetId,
+      declaredWeaponIds: [
+        ...declaredWeaponIdsForTurn(session, attackerId),
+        ...selectVolleyGroups(intent).flatMap((each) => each.weaponIds),
+      ],
       combatState,
       optionalRules: session.config?.optionalRules,
       environmentalConditions: session.config?.environmentalConditions,

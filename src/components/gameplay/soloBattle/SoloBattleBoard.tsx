@@ -295,9 +295,9 @@ function LegacySoloBoard({
   const weapons = useMemo(
     () =>
       weaponPhase && adapted
-        ? weaponOptions(session, grid, adapted, plan.targetId)
+        ? weaponOptions(session, grid, adapted, plan.targetId, plan.weaponIds)
         : [],
-    [weaponPhase, session, grid, adapted, plan.targetId],
+    [weaponPhase, session, grid, adapted, plan.targetId, plan.weaponIds],
   );
 
   const aimWeapons = useCallback(

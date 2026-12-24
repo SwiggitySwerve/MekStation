@@ -43,6 +43,7 @@ describe('CreateMatchForm', () => {
     ['Capped Ammo Explosions', 'capped_ammo_explosions'],
     ['Narc Improves To-Hit', 'narc_to_hit'],
     ['ATM Hits in Groups of 6', 'atm_groups_of_six'],
+    ['Prone Fire With One Arm', 'prone_fire_one_arm'],
   ])('hosts a match with %s when the player says so', async (name, rule) => {
     const onSubmit = jest.fn();
     render(<CreateMatchForm onSubmit={onSubmit} />);

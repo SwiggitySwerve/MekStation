@@ -239,6 +239,7 @@ const SECTIONS: readonly {
       { key: 'cappedAmmoExplosions' },
       { key: 'narcImprovesToHit' },
       { key: 'atmGroupsOfSix' },
+      { key: 'proneFireWithOneArm' },
     ],
   },
   {

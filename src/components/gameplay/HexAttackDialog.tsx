@@ -46,13 +46,17 @@ function HexAttackDialog({
   const kind = chosenKind ?? kinds[0];
   if (!kind) return null;
 
+  const unitWeapons = weaponsOf(attackerId);
   const preview = previewHexAttack({
     session,
     grid,
     attackerId,
     hex,
     targetKind: kind,
-    unitWeapons: weaponsOf(attackerId),
+    unitWeapons,
+    chosenWeaponIds: unitWeapons
+      .map(({ id }) => id)
+      .filter((id) => !left.has(id)),
   });
   const aptitude = hasGunneryAptitude(
     session.currentState.units[attackerId]?.abilities,

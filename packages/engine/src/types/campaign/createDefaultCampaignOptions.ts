@@ -71,6 +71,7 @@ export function createDefaultCampaignOptions(): ICampaignOptions {
     cappedAmmoExplosions: false,
     narcImprovesToHit: false,
     atmGroupsOfSix: false,
+    proneFireWithOneArm: false,
 
     maxUnitsPerLance: 4,
     maxLancesPerCompany: 3,

@@ -256,6 +256,12 @@ describe('materializeCampaignMissionEncounter', () => {
       [],
       ['atm_groups_of_six'],
     ],
+    [
+      'lets a prone unit fire with one arm in',
+      { proneFireWithOneArm: true },
+      [],
+      ['prone_fire_one_arm'],
+    ],
   ])(
     '%s an encounter the mission already has',
     async (_, options, held, wanted) => {

@@ -86,6 +86,8 @@ export interface ICampaignOptions {
   readonly narcImprovesToHit?: boolean;
   /** Set to land ATM hits in groups of 6 points instead of 5. */
   readonly atmGroupsOfSix?: boolean;
+  /** Set to let a prone 'Mech fire with one arm left. */
+  readonly proneFireWithOneArm?: boolean;
   readonly useAtBScenarios?: boolean;
   readonly difficultyMultiplier?: number;
 

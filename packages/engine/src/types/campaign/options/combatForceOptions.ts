@@ -3,6 +3,7 @@ import {
   CALLED_SHOTS_OPTION,
   CAPPED_EXPLOSIONS,
   NARC_HELPS_TO_HIT,
+  PRONE_ONE_ARM,
 } from '@/constants/scenario/battleSetupRules';
 
 import type { ICampaignOptionMeta } from './campaignOptionMeta';
@@ -113,6 +114,14 @@ export const COMBAT_FORCE_OPTIONS: Record<string, ICampaignOptionMeta> = {
     description: ATM_GROUPS.description,
     type: 'boolean',
     defaultValue: defaults.atmGroupsOfSix ?? false,
+  },
+  proneFireWithOneArm: {
+    key: 'proneFireWithOneArm',
+    group: OptionGroupId.Combat,
+    label: PRONE_ONE_ARM.label,
+    description: PRONE_ONE_ARM.description,
+    type: 'boolean',
+    defaultValue: defaults.proneFireWithOneArm ?? false,
   },
   useAtBScenarios: {
     key: 'useAtBScenarios',

@@ -22,6 +22,7 @@ import { GameSide } from '@/types/gameplay';
 import { entryAt } from '@/utils/indexed';
 
 import { platoonAttackAmmoRemaining } from './ammoTracking/weapons';
+import { declaredWeaponIdsForTurn } from './attackLegality';
 import { attackingUnitIdsForState } from './attackResolutionLifecycle';
 import { primaryFireTargetThisTurn } from './attackTargets';
 import { deriveCombatRangeHexes } from './combatProjection';
@@ -162,6 +163,10 @@ export function projectCommittedAttack({
     attacker,
     targetUnitId: input.targetId,
     primaryTargetId: primaryFireTargetThisTurn(input.session, input.attackerId),
+    declaredWeaponIds: declaredWeaponIdsForTurn(
+      input.session,
+      input.attackerId,
+    ),
     attackingUnitIds: attackingUnitIdsForState(
       input.session.currentState,
       input.session.events,

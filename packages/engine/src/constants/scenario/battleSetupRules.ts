@@ -7,6 +7,7 @@ import { CALLED_SHOTS } from '@/utils/gameplay/calledShotsId';
 import { ATM_GROUPS_OF_SIX } from '@/utils/gameplay/clusterWeapons/atmGroups';
 import { FORCED_WITHDRAWAL } from '@/utils/gameplay/morale/forcedWithdrawalId';
 import { NARC_TO_HIT } from '@/utils/gameplay/narcToHitId';
+import { PRONE_FIRE_ONE_ARM } from '@/utils/gameplay/proneFireId';
 import { QUIRKS_OFF } from '@/utils/gameplay/quirkModifiers/battleQuirks';
 import { TURN_LIMIT_BY_DAMAGE } from '@/utils/gameplay/turnLimitOutcome';
 
@@ -38,6 +39,13 @@ export const ATM_GROUPS = {
     'Missiles from an ATM strike in groups of 6 damage points instead of 5, for the same total damage.',
 } as const;
 
+export const PRONE_ONE_ARM = {
+  id: PRONE_FIRE_ONE_ARM,
+  label: 'Prone Fire With One Arm',
+  description:
+    "A prone 'Mech that has lost one arm may still fire, but not the weapons in the arm it leans on.",
+} as const;
+
 /**
  * Rules of the Core rulebook that a player can choose over Total Warfare's.
  * Every place that offers battle rules lists them under this heading.
@@ -47,6 +55,7 @@ export const CORE_RULES = [
   CAPPED_EXPLOSIONS,
   NARC_HELPS_TO_HIT,
   ATM_GROUPS,
+  PRONE_ONE_ARM,
 ] as const;
 
 export const CALLED_SHOTS_OPTION = {
