@@ -1227,6 +1227,13 @@
       "listing": "https://www.thingiverse.com/thing:3967995",
       "license": "https://creativecommons.org/licenses/by/4.0/",
       "note": "Daniel Graham (Dridge) describes this Hornet as a scratch build in Microsoft 3D Builder. Converted from the complete 10 mm print."
+    },
+    "goliath-gol-1h": {
+      "title": "Goliath",
+      "author": "Dridge",
+      "listing": "https://www.thingiverse.com/thing:4557336",
+      "license": "https://creativecommons.org/licenses/by/4.0/",
+      "note": "Heavily adapted for MekStation. The rear hull, turret and upper legs come from Dridge's assembled Goliath. We removed the printed gun and launchers, widened the rear stance and rebuilt the nose, cockpit, turret front, side armour, joints, shin guards and feet. Flat mounting plates take interchangeable weapons."
     }
   },
   "bodies": [
@@ -7194,6 +7201,53 @@
           "thumbnail": {
             "sha256": "b43ecef6c2bb86732d188dd0b703e4c6d10fe0a9e91941d9e22e28c062b01180",
             "bytes": 15300
+          }
+        }
+      ]
+    },
+    {
+      "referenceId": "goliath-gol-1h",
+      "chassis": "Goliath",
+      "tonnage": 80,
+      "variantIds": [
+        "goliath-c",
+        "goliath-gol-1h",
+        "goliath-gol-1m",
+        "goliath-gol-2h",
+        "goliath-gol-3l",
+        "goliath-gol-3m",
+        "goliath-gol-3m2",
+        "goliath-gol-3s",
+        "goliath-gol-4s",
+        "goliath-gol-5d",
+        "goliath-gol-5w",
+        "goliath-gol-6h",
+        "goliath-gol-6m",
+        "goliath-gol-7c",
+        "goliath-gol-7k",
+        "goliath-gol-7r"
+      ],
+      "defaultModel": "goliath-gol-1h",
+      "models": [
+        {
+          "id": "goliath-gol-1h",
+          "name": "GOL-1H",
+          "source": "goliath-gol-1h",
+          "original": "Goliath-GOL-1H.stl",
+          "sourceHash": "f42c2f6be1413038a2946233a557af7e7495a36c0f194b7f046b391b5d5348dc",
+          "board": {
+            "sha256": "b7b50a647ea2a4264d13f5e91974b1faff48ebdaa86ee864c00baa3994237489",
+            "bytes": 807808,
+            "triangles": 18507
+          },
+          "studio": {
+            "sha256": "8d220914f1b6cbc1f3ba7567f8d6d1192b7d58be52523518e81c92bdbb9f2f41",
+            "bytes": 2073048,
+            "triangles": 58428
+          },
+          "thumbnail": {
+            "sha256": "f5dfffe96c40cc78a4f834704ddff82076a51c9874b136a91698f70ce06d1d07",
+            "bytes": 18468
           }
         }
       ]

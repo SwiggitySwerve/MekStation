@@ -10492,5 +10492,53 @@
       }
     ],
     "default": "hornet-hnt-171"
+  },
+  {
+    "referenceId": "goliath-gol-1h",
+    "source": {
+      "listing": "https://www.thingiverse.com/thing:4557336",
+      "title": "Goliath",
+      "author": "Dridge",
+      "license": "https://creativecommons.org/licenses/by/4.0/",
+      "note": "Heavily adapted for MekStation. The rear hull, turret and upper legs come from Dridge's assembled Goliath. We removed the printed gun and launchers, widened the rear stance and rebuilt the nose, cockpit, turret front, side armour, joints, shin guards and feet. Flat mounting plates take interchangeable weapons."
+    },
+    "treatment": {
+      "waist": 65.75,
+      "forward": "+y",
+      "rigid": true,
+      "pivot": [0, 2.209],
+      "cockpit": [0, 44.55, 74.5, 10, -2.5],
+      "panels": [
+        ["frame", 0, 10.1, 42.5, 46.1, 71.5, 77],
+        ["trim", 0, 12, 37, 46.1, 77, 79.1],
+        ["frame", 0, 22, -26, 22, 79.5, 82.5],
+        ["frame", 26, 41, -18.5, -12, 70, 81],
+        ["trim", 40, 48.1, 0, 27, 73.9, 77.1],
+        ["frame", 43, 48.1, -2, 28, 70, 89],
+        ["weapon", 0, 10.1, 29, 32.1, 80, 98],
+        ["weapon", 13, 30.1, 26.9, 30.1, 84, 98],
+        ["trim", 17.5, 39.5, 24, 30.5, 65, 68.05],
+        ["frame", 25, 40, -20.3, -18.4, 69, 83],
+        ["weapon", 33, 46, -47, -40, 17, 32],
+        ["armor", 12, 45, 18, 29.1, 65, 94],
+        ["frame", 33, 52, -36, 34, 52, 65],
+        ["trim", 15, 52, 12, 50, 49, 52],
+        ["weapon", 34, 39, 26, 42, 32, 46],
+        ["frame", 16, 39, 12, 46, 28.1, 31.6],
+        ["armor", 12, 52, -60, 50, 30, 55],
+        ["trim", 18, 52, -38, 45, 5.8, 7.8],
+        ["frame", 17, 53, -40, 49, 7.9, 12.1],
+        ["armor", 0, 60, -60, 60, 2.6, 100]
+      ]
+    },
+    "models": [
+      {
+        "id": "goliath-gol-1h",
+        "name": "GOL-1H",
+        "original": "Goliath-GOL-1H.stl",
+        "sha256": "f42c2f6be1413038a2946233a557af7e7495a36c0f194b7f046b391b5d5348dc"
+      }
+    ],
+    "default": "goliath-gol-1h"
   }
 ]

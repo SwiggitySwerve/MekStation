@@ -21,6 +21,22 @@
     ],
     "why": "The four wrist guns come off leaving recesses with closed backs, and the torso launchers have nothing to remove because the print shows their doors closed."
   },
+  "goliath-gol-1h": {
+    "sourceHash": "f42c2f6be1413038a2946233a557af7e7495a36c0f194b7f046b391b5d5348dc",
+    "notes": [
+      "strip-unlabeled:goliath-gol-1h",
+      "strip-paired:0/5",
+      "board:strip-launcher:Left Torso:front:0/1",
+      "board:strip-unresolved:Left Torso:front:0/1",
+      "board:strip-unresolved:Right Torso:front:0/2",
+      "board:strip-launcher:Right Torso:front:0/1",
+      "studio:strip-launcher:Left Torso:front:0/1",
+      "studio:strip-unresolved:Left Torso:front:0/1",
+      "studio:strip-unresolved:Right Torso:front:0/2",
+      "studio:strip-launcher:Right Torso:front:0/1"
+    ],
+    "why": "The working file names no variant. The body builder cuts away the printed gun and replaces both launcher assemblies. The turret and side plates are closed on both meshes, with no gun stubs or open holes."
+  },
   "jagermech-jm6-s": {
     "sourceHash": "e0143843e027020120e3c31262db4f57f4c93ea54db325c37439e75ae62eead9",
     "notes": [
