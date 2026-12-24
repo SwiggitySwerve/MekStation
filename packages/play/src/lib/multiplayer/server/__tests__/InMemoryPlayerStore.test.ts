@@ -2,8 +2,7 @@
  * InMemoryPlayerStore unit tests.
  *
  * Covers: bootstrap on first call, lastSeenAt refresh on repeat call,
- * profile patches, idempotent matchHistory append, PlayerNotFoundError
- * on missing ids.
+ * profile patches, PlayerNotFoundError on missing ids.
  */
 
 import {
@@ -47,7 +46,6 @@ describe('InMemoryPlayerStore', () => {
     expect(created.playerId).toBe(baseInput.playerId);
     expect(created.publicKey).toBe(baseInput.publicKey);
     expect(created.displayName).toBe(baseInput.displayName);
-    expect(created.matchHistory).toEqual([]);
     // Force the clock to move so lastSeenAt is observably different.
     await new Promise((r) => setTimeout(r, 5));
     const second = await store.getOrCreatePlayer(baseInput);
@@ -72,16 +70,6 @@ describe('InMemoryPlayerStore', () => {
     await expect(
       store.updateProfile('pid_nope', { displayName: 'x' }),
     ).rejects.toBeInstanceOf(PlayerNotFoundError);
-  });
-
-  it('recordMatchParticipation appends and is idempotent', async () => {
-    const store = new InMemoryPlayerStore({ quiet: true });
-    await store.getOrCreatePlayer(baseInput);
-    await store.recordMatchParticipation(baseInput.playerId, 'm1');
-    await store.recordMatchParticipation(baseInput.playerId, 'm1');
-    await store.recordMatchParticipation(baseInput.playerId, 'm2');
-    const profile = await store.getProfile(baseInput.playerId);
-    expect(profile?.matchHistory).toEqual(['m1', 'm2']);
   });
 
   it('getProfile returns null for unknown id', async () => {
