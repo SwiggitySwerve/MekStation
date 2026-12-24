@@ -1,0 +1,188 @@
+/** Finds one of thousands of named things by typing part of the name. */
+import React, { useId, useMemo, useRef, useState } from 'react';
+
+const MAX_MATCHES = 12;
+
+export interface INamedItem {
+  readonly id: string;
+  readonly name: string;
+  /** Shown at the end of the row. */
+  readonly detail?: string;
+  /** A dot before the name. */
+  readonly color?: string;
+  /** The higher comes first among names that match equally well. */
+  readonly weight?: number;
+}
+
+interface NameSearchProps {
+  readonly label: string;
+  readonly labelClassName?: string;
+  readonly items: readonly INamedItem[];
+  readonly selected?: INamedItem;
+  readonly onSelect: (id: string) => void;
+  readonly placeholder: string;
+  /** What to say when no name holds the text. */
+  readonly noMatch: string;
+  readonly testId: string;
+}
+
+/** Lower case, without accents and punctuation: "st ives" finds St. Ives. */
+function plain(text: string): string {
+  return text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f'’.]/g, '')
+    .replace(/[^a-zA-Z0-9]+/g, ' ')
+    .trim()
+    .toLowerCase();
+}
+
+/**
+ * The items whose name holds `query`: names that begin with it first, then
+ * names with a word that does, and the heaviest first among equals.
+ */
+function matchesOf(
+  names: readonly { readonly item: INamedItem; readonly name: string }[],
+  query: string,
+): readonly INamedItem[] {
+  const wanted = plain(query);
+  const groups: [INamedItem[], INamedItem[], INamedItem[]] = [[], [], []];
+  for (const { item, name } of names) {
+    if (name.startsWith(wanted)) groups[0].push(item);
+    else if (name.includes(` ${wanted}`)) groups[1].push(item);
+    else if (name.includes(wanted)) groups[2].push(item);
+  }
+  return groups.flatMap((group) =>
+    group.sort((a, b) => (b.weight ?? 0) - (a.weight ?? 0)),
+  );
+}
+
+export function NameSearch({
+  label,
+  labelClassName = 'text-text-theme-secondary block text-xs font-semibold tracking-wider uppercase',
+  items,
+  selected,
+  onSelect,
+  placeholder,
+  noMatch,
+  testId,
+}: NameSearchProps): React.ReactElement {
+  const id = useId();
+  const inputRef = useRef<HTMLInputElement>(null);
+  /** What is typed, or null while the list is closed. */
+  const [query, setQuery] = useState<string | null>(null);
+  const [active, setActive] = useState(0);
+  const names = useMemo(
+    () => items.map((item) => ({ item, name: plain(item.name) })),
+    [items],
+  );
+  const matches = useMemo(
+    () => (query === null ? [] : matchesOf(names, query)),
+    [names, query],
+  );
+  const shown = matches.slice(0, MAX_MATCHES);
+  const isOpen = query !== null;
+
+  const choose = (item: INamedItem | undefined): void => {
+    if (!item) return;
+    onSelect(item.id);
+    setQuery(null);
+  };
+  const type = (text: string): void => {
+    setQuery(text);
+    setActive(0);
+  };
+
+  const handleKeyDown = (event: React.KeyboardEvent): void => {
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      if (!isOpen) return type('');
+      const step = event.key === 'ArrowDown' ? 1 : -1;
+      setActive((at) =>
+        shown.length ? (at + step + shown.length) % shown.length : 0,
+      );
+    } else if (event.key === 'Enter' && isOpen) {
+      event.preventDefault();
+      choose(shown[active]);
+    } else if (event.key === 'Escape' && isOpen) {
+      event.preventDefault();
+      setQuery(null);
+    }
+  };
+
+  return (
+    <div className="relative text-sm">
+      <label htmlFor={`${id}-input`} className={labelClassName}>
+        {label}
+      </label>
+      <input
+        ref={inputRef}
+        id={`${id}-input`}
+        type="text"
+        role="combobox"
+        autoComplete="off"
+        spellCheck={false}
+        aria-expanded={isOpen}
+        aria-controls={`${id}-list`}
+        aria-autocomplete="list"
+        aria-activedescendant={
+          isOpen && shown[active] ? `${id}-${shown[active].id}` : undefined
+        }
+        placeholder={placeholder}
+        value={query ?? selected?.name ?? ''}
+        onFocus={() => inputRef.current?.select()}
+        onChange={(event) => type(event.target.value)}
+        onKeyDown={handleKeyDown}
+        onBlur={() => setQuery(null)}
+        className="border-border-theme bg-background-theme text-text-theme-primary placeholder-text-theme-secondary mt-1 min-h-11 w-full rounded border px-3 py-2 font-mono text-sm"
+        data-testid={testId}
+      />
+      {isOpen ? (
+        <div className="border-border-theme bg-surface-raised absolute top-full right-0 left-0 z-20 mt-1 rounded border shadow-lg">
+          <ul
+            id={`${id}-list`}
+            role="listbox"
+            aria-label={label}
+            className="max-h-80 overflow-y-auto py-1"
+          >
+            {shown.map((item, index) => (
+              // The input keeps the focus and takes the keys.
+              // eslint-disable-next-line jsx-a11y/click-events-have-key-events
+              <li
+                key={item.id}
+                id={`${id}-${item.id}`}
+                role="option"
+                aria-selected={index === active}
+                onMouseDown={(event) => event.preventDefault()}
+                onMouseEnter={() => setActive(index)}
+                onClick={() => choose(item)}
+                className={`flex min-h-11 cursor-pointer items-center gap-2 px-3 py-1 ${index === active ? 'bg-surface-base' : ''}`}
+              >
+                {item.color ? (
+                  <span
+                    className="h-2.5 w-2.5 shrink-0 rounded-full"
+                    style={{ backgroundColor: item.color }}
+                    aria-hidden="true"
+                  />
+                ) : null}
+                <span className="text-text-theme-primary">{item.name}</span>
+                <span className="text-text-theme-secondary ml-auto text-right text-xs">
+                  {item.detail}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <p
+            className="text-text-theme-secondary px-3 pb-2 text-xs"
+            role="status"
+          >
+            {matches.length === 0
+              ? noMatch
+              : matches.length > shown.length
+                ? `${matches.length - shown.length} more. Type more of the name.`
+                : `${matches.length} found.`}
+          </p>
+        </div>
+      ) : null}
+    </div>
+  );
+}

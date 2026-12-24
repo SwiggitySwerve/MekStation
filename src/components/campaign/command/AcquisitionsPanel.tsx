@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 
+import type { IOrderablePart } from '@/lib/campaign/acquisition/orderableParts';
 import type { IPartNeed } from '@/lib/campaign/repair/partsNeeded';
 import type {
   IAcquisitionRequest,
@@ -10,6 +11,7 @@ import type { IPartsInventoryItem } from '@/types/campaign/PartsInventory';
 import { Button, Card, Input, Select } from '@/components/ui';
 import { AvailabilityRating } from '@/types/campaign/acquisition/acquisitionTypes';
 
+import { NameSearch } from '../NameSearch';
 import { CommandEmpty } from './CommandStates';
 
 interface AcquisitionFormValues {
@@ -17,11 +19,12 @@ interface AcquisitionFormValues {
   readonly quantity: number;
   readonly availability: AvailabilityRating;
   readonly isConsumable: boolean;
-  /** Set when ordering for a repair ticket, which already names the part. */
-  readonly partId?: string;
+  readonly partId: string;
 }
 
 interface AcquisitionsPanelProps {
+  /** The parts the campaign can order. */
+  readonly parts: readonly IOrderablePart[];
   readonly shoppingList: IShoppingList;
   readonly partsInventory: readonly IPartsInventoryItem[];
   /** Parts open repair tickets wait for that nobody has ordered. */
@@ -184,6 +187,7 @@ export function AcquisitionsPanel({
   onAddRequest,
   onAdvanceDay,
   onRemoveRequest,
+  parts,
   partsInventory,
   employerShare = 0,
   priceOf,
@@ -191,17 +195,26 @@ export function AcquisitionsPanel({
   rollNeeded,
   shoppingList,
 }: AcquisitionsPanelProps): React.ReactElement {
-  const [partName, setPartName] = useState('Medium Laser');
+  const [partId, setPartId] = useState('medium-laser');
   const [quantity, setQuantity] = useState('1');
   const [availability, setAvailability] = useState<AvailabilityRating>(
     AvailabilityRating.D,
   );
-  const [isConsumable, setIsConsumable] = useState(false);
+  const items = useMemo(
+    () =>
+      parts.map((one) => ({
+        id: one.partId,
+        name: one.partName,
+        detail: one.techSide,
+      })),
+    [parts],
+  );
+  const part = parts.find((one) => one.partId === partId);
 
   const units = Number(quantity);
   const formPrice =
-    partName.trim() && Number.isInteger(units) && units > 0
-      ? priceOf(partName, units)
+    part && Number.isInteger(units) && units > 0
+      ? priceOf(part.partId, units)
       : null;
 
   const pending = shoppingList.items.filter(
@@ -219,11 +232,13 @@ export function AcquisitionsPanel({
 
   const handleSubmit = (event: React.FormEvent): void => {
     event.preventDefault();
+    if (!part) return;
     onAddRequest({
-      partName,
+      partId: part.partId,
+      partName: part.partName,
       quantity: Number(quantity),
       availability,
-      isConsumable,
+      isConsumable: false,
     });
   };
 
@@ -265,11 +280,15 @@ export function AcquisitionsPanel({
           className="grid gap-4 lg:grid-cols-[2fr_1fr_1fr_auto]"
           onSubmit={handleSubmit}
         >
-          <Input
+          <NameSearch
             label="Part"
-            value={partName}
-            onChange={(event) => setPartName(event.target.value)}
-            data-testid="acquisition-part-name"
+            labelClassName="text-text-theme-secondary block text-sm"
+            items={items}
+            selected={items.find((one) => one.id === partId)}
+            onSelect={setPartId}
+            placeholder="Type a part's name"
+            noMatch="No part you can order has that name."
+            testId="acquisition-part-name"
           />
           <Input
             label="Quantity"
@@ -289,20 +308,11 @@ export function AcquisitionsPanel({
             }
             data-testid="acquisition-availability"
           />
-          <div className="flex flex-col justify-end gap-3">
-            <label className="text-text-theme-secondary flex min-h-[44px] items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                checked={isConsumable}
-                onChange={(event) => setIsConsumable(event.target.checked)}
-                data-testid="acquisition-consumable"
-              />
-              Consumable
-            </label>
+          <div className="flex flex-col justify-end">
             <Button
               type="submit"
               variant="primary"
-              disabled={formPrice !== null && formPrice > funds}
+              disabled={!part || (formPrice !== null && formPrice > funds)}
               data-testid="acquisition-add-request"
             >
               Order

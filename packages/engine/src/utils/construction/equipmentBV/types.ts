@@ -23,6 +23,8 @@ export interface EquipmentCatalogEntry {
   category: string;
   subType?: string;
   techBase: string;
+  /** As the catalog writes it: INTRODUCTORY, STANDARD, ADVANCED, EXPERIMENTAL or UNOFFICIAL. */
+  rulesLevel?: string;
   heat?: number;
   weight?: number;
   criticalSlots?: number;

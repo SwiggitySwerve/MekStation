@@ -161,6 +161,9 @@ function toCatalogEntry(
         ? item.damage
         : undefined,
     ...catalogRanges(item.ranges),
+    ...(typeof item.rulesLevel === 'string'
+      ? { rulesLevel: item.rulesLevel }
+      : {}),
     ...(typeof item.introductionYear === 'number'
       ? { introductionYear: item.introductionYear }
       : {}),
