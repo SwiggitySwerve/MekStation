@@ -218,18 +218,23 @@ const MIN_CONSTRUCTION_FACTOR = 10;
 const MAX_CONSTRUCTION_FACTOR = 100;
 
 /**
- * Give each of the final connected building components an ID and one
- * construction factor for all its hexes. This runs after roads because road
+ * Give each of the final connected building components an ID, a level of
+ * height and one construction factor for all its hexes, whether a preset or
+ * the biome's base terrain put the building there. This runs after roads because road
  * tracing can split or erase generated footprints, and it is the last to roll,
  * so the factors move nothing else on a seed's map.
  */
 function assignBuildingComponents(
   out: IHexTerrain[],
-  buildingHexes: ReadonlySet<number>,
   width: number,
   height: number,
   rng: SeededRandom,
 ): void {
+  const buildingHexes = new Set(
+    out.flatMap((hex, idx) =>
+      hex.features[0]?.type === TerrainType.Building ? [idx] : [],
+    ),
+  );
   const visited = new Set<number>();
   const sortedBuildingHexes = Array.from(buildingHexes).sort((a, b) => a - b);
 
@@ -384,7 +389,7 @@ export function applyPresetFeatures(
     }
   }
 
-  assignBuildingComponents(out, buildingHexes, width, height, rng);
+  assignBuildingComponents(out, width, height, rng);
 
   // Phase 4: pavement auto-fill — every still-natural hex orthogonally
   // adjacent to a building becomes pavement (D4).
