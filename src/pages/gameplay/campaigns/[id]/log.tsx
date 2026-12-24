@@ -14,7 +14,7 @@ import { CampaignAvailabilityFooter } from '@/components/campaign/CampaignAvaila
 import { CATEGORY_LABELS } from '@/components/campaign/campaignLogLine';
 import { CampaignLogRow } from '@/components/campaign/CampaignLogRow';
 import { CampaignNavigation } from '@/components/campaign/CampaignNavigation';
-import { PageLayout } from '@/components/ui';
+import { PageLayout, SearchField, Select } from '@/components/ui';
 import { LogHeading } from '@/components/ui/Log';
 import { KindSign } from '@/components/ui/LogKind';
 import {
@@ -28,6 +28,14 @@ import {
   useCampaignPageShell,
 } from '@/pages-modules/gameplay/campaigns/campaignPageShell';
 import { ACTIVITY_LOG_CATEGORIES } from '@/types/campaign/ActivityLog';
+
+const CATEGORY_OPTIONS = [
+  { value: 'all', label: 'All Categories' },
+  ...ACTIVITY_LOG_CATEGORIES.map((value) => ({
+    value,
+    label: CATEGORY_LABELS[value],
+  })),
+];
 
 export default function CampaignActivityLogPage(): React.ReactElement {
   const shell = useCampaignPageShell('Activity Log');
@@ -91,44 +99,25 @@ export default function CampaignActivityLogPage(): React.ReactElement {
       {(!notice || notice.keepsEntries) && (
         <>
           <div className="my-4 flex flex-wrap items-center gap-2">
-            <label
-              htmlFor="activity-log-category-filter"
-              className="text-text-theme-secondary text-xs"
-            >
-              Category:
-            </label>
-            <select
-              id="activity-log-category-filter"
-              data-testid="activity-log-category-filter"
-              value={category}
-              onChange={(e) =>
-                setCategory(e.target.value as ActivityLogCategory | 'all')
-              }
-              className="border-border-theme bg-surface-deep text-text-theme-primary rounded border px-2 py-1 text-sm"
-            >
-              <option value="all">All categories</option>
-              {ACTIVITY_LOG_CATEGORIES.map((cat) => (
-                <option key={cat} value={cat}>
-                  {CATEGORY_LABELS[cat]}
-                </option>
-              ))}
-            </select>
-
-            <label
-              htmlFor="activity-log-search"
-              className="text-text-theme-secondary ml-4 text-xs"
-            >
-              Search:
-            </label>
-            <input
-              id="activity-log-search"
-              data-testid="activity-log-search"
-              type="search"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Filter messages…"
-              className="border-border-theme bg-surface-deep text-text-theme-primary rounded border px-2 py-1 text-sm"
-            />
+            <div className="w-48">
+              <Select
+                aria-label="Category"
+                data-testid="activity-log-category-filter"
+                value={category}
+                onChange={(e) =>
+                  setCategory(e.target.value as ActivityLogCategory | 'all')
+                }
+                options={CATEGORY_OPTIONS}
+              />
+            </div>
+            <div className="min-w-48 flex-1 sm:max-w-xs">
+              <SearchField
+                label="Search log"
+                data-testid="activity-log-search"
+                value={search}
+                onChange={setSearch}
+              />
+            </div>
           </div>
 
           <div data-testid="activity-log-table">

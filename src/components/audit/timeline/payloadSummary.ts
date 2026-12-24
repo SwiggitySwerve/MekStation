@@ -1,50 +1,20 @@
-const MEANINGFUL_PAYLOAD_KEYS = [
-  'name',
-  'damage',
-  'target',
-  'source',
-  'amount',
-  'skill',
-  'result',
-  'location',
-] as const;
+/** The recorded values a player can read, in the order they are said. */
+const READABLE: Readonly<Record<string, (value: string) => string>> = {
+  name: (value) => value,
+  skill: (value) => value,
+  amount: (value) => value,
+  damage: (value) => `${value} damage`,
+  location: (value) => value,
+  result: (value) => value,
+  reason: (value) => value,
+};
 
-/**
- * Generate the concise, human-readable payload summary used by timeline rows.
- */
-export function generatePayloadSummary(payload: unknown): string {
-  if (!payload || typeof payload !== 'object') {
-    return '';
-  }
-
-  const objectPayload = payload as Record<string, unknown>;
-  const keys = Object.keys(objectPayload);
-  if (keys.length === 0) {
-    return '';
-  }
-
-  // A sentence speaks for itself, without its key.
-  if (typeof objectPayload.message === 'string') {
-    return objectPayload.message;
-  }
-
-  for (const key of MEANINGFUL_PAYLOAD_KEYS) {
-    const value = objectPayload[key];
-    if (typeof value === 'string' || typeof value === 'number') {
-      return `${key}: ${value}`;
-    }
-  }
-
-  const firstKey = keys[0];
-  const firstValue =
-    firstKey === undefined ? undefined : objectPayload[firstKey];
-  if (
-    typeof firstValue === 'string' ||
-    typeof firstValue === 'number' ||
-    typeof firstValue === 'boolean'
-  ) {
-    return `${firstKey}: ${firstValue}`;
-  }
-
-  return `${keys.length} field${keys.length !== 1 ? 's' : ''}`;
+/** An event's own sentence, or what it records in plain words; never an id. */
+export function payloadSummary(payload: unknown): string {
+  const values = (payload ?? {}) as Readonly<Record<string, unknown>>;
+  if (typeof values.message === 'string') return values.message;
+  return Object.entries(READABLE)
+    .filter(([key]) => ['string', 'number'].includes(typeof values[key]))
+    .map(([key, say]) => say(String(values[key]).replaceAll('_', ' ')))
+    .join(', ');
 }

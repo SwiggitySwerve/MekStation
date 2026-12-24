@@ -247,38 +247,6 @@ describe('Electron download caches', () => {
       }
     },
   );
-
-  it('simulation-checks restores the native module cache before the rebuild and saves only a successful miss after it', () => {
-    const job = pr.jobs['simulation-checks'];
-    const cachePath = 'desktop/.electron-native-cache';
-    const rebuild = job.steps.indexOf(
-      command(job, 'npm run rebuild:next-standalone', 'desktop'),
-    );
-    const restore = job.steps.findIndex((step) => step.id === 'native-cache');
-    const save = job.steps.findIndex(
-      (step) =>
-        step.uses === 'actions/cache/save@v5' && step.with?.path === cachePath,
-    );
-    expect(restore).toBeGreaterThan(0);
-    expect(restore).toBeLessThan(rebuild);
-    expect(save).toBeGreaterThan(rebuild);
-    expect(job.steps[restore].uses).toBe('actions/cache/restore@v5');
-    expect(job.steps[restore].with?.path).toBe(cachePath);
-    // The runner image is in the key: a restored binding is only reused on
-    // the image it was built on (the rebuild script also probes it).
-    expect(job.steps[restore].with?.key).toContain(
-      '${{ steps.runner-image.outputs.id }}',
-    );
-    // No status function: the implicit success() keeps a failed rebuild's
-    // directory out of the cache.
-    expect(job.steps[save].if).toBe(
-      "${{ steps.native-cache.outputs.cache-hit != 'true' }}",
-    );
-    expect(job.steps[save].with).toEqual({
-      path: cachePath,
-      key: '${{ steps.native-cache.outputs.cache-primary-key }}',
-    });
-  });
 });
 
 describe('Lint and Test aggregator', () => {

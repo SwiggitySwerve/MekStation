@@ -342,7 +342,6 @@ const routeProofs: readonly RouteProof[] = [
     pageTitle: 'Event Timeline',
     affordances: [
       { label: 'timeline refresh', role: 'button', name: /Refresh timeline/i },
-      { label: 'timeline search', role: 'textbox', name: /Search events/i },
     ],
   },
   {

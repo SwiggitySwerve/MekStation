@@ -57,7 +57,7 @@ jobs:
         working-directory: desktop
         run: npm run build
 
-      - name: Rebuild native modules
+      - name: Prepare the standalone copy for Electron
         working-directory: desktop
         run: npm run rebuild:next-standalone
 

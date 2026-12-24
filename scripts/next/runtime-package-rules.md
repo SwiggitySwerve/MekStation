@@ -50,8 +50,8 @@ package without conditional exports can instead forward its entry to the exact
 canonical package already copied by the runtime closure, matched by realpath
 regardless of Windows cwd casing. A native external without that canonical
 closure package is refused. This keeps one native
-binding for Node and Electron's isolated ABI rebuild. Packages with ESM or
-conditional exports retain complete contents. An isolated image must resolve
+binding in the image, which plain Node and Electron both load. Packages with ESM
+or conditional exports retain complete contents. An isolated image must resolve
 both the generated alias and its dependencies inside the image.
 
 Full-copied aliases are a second module instance of any package also in the

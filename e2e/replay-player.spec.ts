@@ -276,57 +276,40 @@ async function seedCompletedMatchLog(
 // =============================================================================
 
 test.describe('Audit Timeline Page', () => {
-  test.beforeEach(async ({ page }) => {
+  test('says what goes there while nothing has happened', async ({ page }) => {
     await navigateToTimeline(page);
-  });
-
-  test('timeline page loads with filters', async ({ page }) => {
-    // Check page title/heading
     await expect(page.locator('h1')).toContainText('Event Timeline');
-
-    // Check filter controls exist
-    await expect(page.getByPlaceholder('Search events...')).toBeVisible();
-
-    // Check category filter buttons exist (at least the "All" option). Scope
-    // to the timeline-filters container — `/All/i` matches several buttons
-    // elsewhere on the page (top-bar dropdowns, etc.) and would trip strict
-    // mode. PT-007.
-    const filters = page.getByTestId('timeline-filters');
-    await expect(filters.getByRole('button', { name: /All/i })).toBeVisible();
+    await expect(page.getByText('No Campaign Is Open')).toBeVisible();
+    await expect(
+      page.getByRole('link', { name: 'Open Campaigns' }),
+    ).toHaveAttribute('href', '/gameplay/campaigns');
+    await expect(page.getByTestId('timeline-filters')).toHaveCount(0);
   });
 
-  test('can toggle advanced query builder', async ({ page }) => {
-    // Click the page-level "Advanced" toggle. The /audit/timeline page hosts
-    // two Advanced controls — first the page button (timeline.tsx:148) that
-    // toggles `showAdvancedQuery` state, then once QueryBuilder mounts, an
-    // "Advanced Filters" expand inside it. The /Advanced/i regex resolves to
-    // the first/visible one.
-    const advancedBtn = page.getByRole('button', { name: /Advanced/i });
-    await expect(advancedBtn).toBeVisible();
-    await advancedBtn.click();
+  test('filters by category, searches, and opens an event', async ({
+    page,
+  }) => {
+    await navigateToTimeline(page);
+    await seedAuditTimelineEvents(page, buildTimelineFixtureEvents('filter'));
+    await page.getByRole('button', { name: 'Refresh timeline' }).click();
+    await expect(page.getByText('3 events')).toBeVisible();
+    const waiting = page.getByRole('button', { name: /Battle Result Waiting/ });
 
-    // PT-009: clicking the page-level Advanced button renders the
-    // QueryBuilder component (QueryBuilder.tsx:223) with a "Category"
-    // Select, "From Time" / "To Time" Inputs, etc. Assert against the
-    // Category Select via its `<label>` — Select.placeholder ("All
-    // Categories") renders as an `<option>` child rather than the HTML
-    // placeholder attribute, so getByPlaceholder doesn't match it.
-    await expect(page.getByLabel('Category').first()).toBeVisible({
-      timeout: 5000,
-    });
-  });
+    await page.getByLabel('Category').selectOption('Game Created');
+    await expect(page.getByText('1 event', { exact: true })).toBeVisible();
+    await expect(waiting).toHaveCount(0);
+    await page.getByRole('button', { name: 'Clear Filters' }).click();
 
-  test('category filters are clickable', async ({ page }) => {
-    // Click a category filter — scope to the timeline-filters container so
-    // `/Game/i` doesn't strict-mode-collide with top-bar buttons that share
-    // the substring (e.g. an `aria-haspopup="menu"` Games dropdown). PT-007.
-    const filters = page.getByTestId('timeline-filters');
-    const gameFilter = filters.getByRole('button', { name: /Game/i });
-    if (await gameFilter.isVisible()) {
-      await gameFilter.click();
-      // Should be active
-      await expect(gameFilter).toHaveAttribute('data-active', 'true');
-    }
+    await page.getByLabel('Search events').fill('contract-export-proof');
+    await expect(page.getByText('1 event', { exact: true })).toBeVisible();
+    await expect(waiting).toBeVisible();
+    await expect(waiting).not.toContainText('contract-export-proof');
+
+    await waiting.click();
+    const details = page.getByTestId('event-details');
+    await expect(details).toContainText('Recorded');
+    await details.getByText('Raw Data').click();
+    await expect(details.locator('pre')).toContainText('contract-export-proof');
   });
 });
 
@@ -378,7 +361,7 @@ test.describe('Pilot Career Timeline Tab', () => {
     await expect(
       page.getByText(`Event timeline for ${seededPilot.name}`),
     ).toBeVisible();
-    await expect(page.getByText('0 events')).toBeVisible();
+    await expect(page.getByText('No Events Yet')).toBeVisible();
   });
 });
 
@@ -607,11 +590,8 @@ test.describe('Replay Library Browser Round-Trip', () => {
       page.getByTestId(`replay-row-${campaignGameId}`),
     ).toBeVisible();
     await expect(page.getByTestId('replay-meta-campaign')).toBeVisible();
-    await expect(page.getByTestId('replay-campaign-id')).toContainText(
-      'campaign-release-proof',
-    );
-    await expect(page.getByTestId('replay-mission-id')).toContainText(
-      'mission-release-proof',
+    await expect(page.getByTestId('replay-title')).toHaveText(
+      'Campaign Battle',
     );
     await expect(page.getByTestId('replay-difficulty')).toContainText(
       'Veteran',
@@ -627,11 +607,11 @@ test.describe('Replay Library Browser Round-Trip', () => {
       page.getByTestId(`replay-row-${encounterGameId}`),
     ).toBeVisible();
     await expect(page.getByTestId('replay-meta-encounter')).toBeVisible();
-    await expect(page.getByTestId('replay-encounter-name')).toContainText(
+    await expect(page.getByTestId('replay-title')).toContainText(
       'Depot Defense',
     );
     await expect(page.getByTestId('replay-template-type')).toContainText(
-      'defense',
+      'Defense',
     );
     await expect(page.getByTestId('replay-player-force-summary')).toContainText(
       'Northwind Irregulars',
@@ -1510,11 +1490,13 @@ test.describe('Timeline Export Functionality', () => {
     await seedAuditTimelineEvents(page, events);
 
     await page.getByRole('button', { name: 'Refresh timeline' }).click();
-    await expect(page.getByRole('button', { name: 'Export (3)' })).toBeVisible({
+    await expect(
+      page.getByRole('button', { name: 'Export', exact: true }),
+    ).toBeVisible({
       timeout: 5000,
     });
 
-    await page.getByRole('button', { name: 'Export (3)' }).click();
+    await page.getByRole('button', { name: 'Export', exact: true }).click();
     const [download] = await Promise.all([
       page.waitForEvent('download'),
       page.getByRole('button', { name: 'Export as JSON' }).click(),
