@@ -46,6 +46,17 @@ describe('CreateMatchForm', () => {
     );
   });
 
+  it('offers no, few or many minefields', () => {
+    const { onChange } = renderForm();
+    const select = screen.getByLabelText('Minefields');
+    expect(Array.from(select.children, (option) => option.textContent)).toEqual(
+      ['None', 'Few (8)', 'Many (16)'],
+    );
+    expect(select).toHaveValue('');
+    fireEvent.change(select, { target: { value: 'few' } });
+    expect(onChange).toHaveBeenLastCalledWith({ minefields: 'few' });
+  });
+
   it('has the same fields for every team size', () => {
     const fields = (layout: IMatchDraft['layout']) => {
       const { container, unmount } = renderForm({ layout });

@@ -1,6 +1,6 @@
 /** Light, weather, wind and gravity chosen before a battle. */
 import '@testing-library/jest-dom';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React, { useState } from 'react';
 
@@ -113,4 +113,41 @@ it('sends what an encounter chose to its hosted battle', async () => {
       optionalRules: [],
     }).environmentalConditions,
   ).toMatchObject({ blowingSand: true, wind: 'moderate', light: 'daylight' });
+});
+
+it('sends the minefields an encounter chose to its hosted battle, and clears them with null', () => {
+  const changes: Partial<IMapConfiguration>[] = [];
+  const mapConfig: IMapConfiguration = {
+    radius: 8,
+    terrain: TerrainPreset.Clear,
+    playerDeploymentZone: 'south',
+    opponentDeploymentZone: 'north',
+  };
+  const view = render(
+    <MapConfigEditor
+      mapConfig={mapConfig}
+      onChange={(change) => changes.push(change)}
+    />,
+  );
+  const select = () => screen.getByTestId('minefields-select');
+  fireEvent.change(select(), { target: { value: 'few' } });
+  expect(changes).toEqual([{ minefields: { count: 8, density: 10 } }]);
+  const chosen = { ...mapConfig, ...changes[0] };
+  expect(
+    coopMissionMatchConfig({
+      mapConfig: chosen,
+      victoryConditions: [{ type: VictoryConditionType.DestroyAll }],
+      optionalRules: [],
+    }).minefields,
+  ).toEqual({ count: 8, density: 10 });
+
+  view.rerender(
+    <MapConfigEditor
+      mapConfig={chosen}
+      onChange={(change) => changes.push(change)}
+    />,
+  );
+  expect(select()).toHaveValue('few');
+  fireEvent.change(select(), { target: { value: '' } });
+  expect(changes[1]).toEqual({ minefields: null });
 });

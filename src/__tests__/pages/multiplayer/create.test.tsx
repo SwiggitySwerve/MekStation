@@ -158,6 +158,15 @@ describe("Choose 'Mechs", () => {
     expect(router.push).toHaveBeenCalledWith('/multiplayer/lobby/ROOM01');
   });
 
+  it('sends the chosen minefields with the match, and says so', async () => {
+    open({ minefields: 'few' });
+    expect(screen.getByTestId('match-setup')).toHaveTextContent(
+      'Few Minefields',
+    );
+    const body = await create();
+    expect(body.config.minefields).toEqual({ count: 8, density: 10 });
+  });
+
   it('gives a whole side one Mech, and one seat another', async () => {
     open({ layout: '4v4', optionalRules: ['quirks_off'] });
     pick("Every Bravo 'Mech", 'locust-lct-1v');

@@ -21,6 +21,10 @@ import {
 } from '@/constants/scenario/battleSetupRules';
 import { MAX_SPECTATORS_PER_MATCH } from '@/lib/multiplayer/server/lobby/spectatorSeats';
 import { defaultSeats, HOSTED_LAYOUTS } from '@/types/multiplayer/Lobby';
+import {
+  MINEFIELD_HELP,
+  MINEFIELD_OPTIONS,
+} from '@/utils/gameplay/minefields/minefieldSetting';
 
 import { teamSize } from './teamSize';
 
@@ -123,6 +127,15 @@ export function CreateMatchForm({
           onChange={(e) => onChange({ turnLimit: Number(e.target.value) })}
         />
       </div>
+      <Select
+        id="cm-minefields"
+        label="Minefields"
+        description={<span className="text-sm">{MINEFIELD_HELP}</span>}
+        variant="compact"
+        value={draft.minefields ?? ''}
+        onChange={(e) => onChange({ minefields: e.target.value })}
+        options={[...MINEFIELD_OPTIONS]}
+      />
       <Disclosure
         title={ruleGroupTitle(
           'Battle Rules',
