@@ -379,7 +379,7 @@ describe('SoloBattleReview', () => {
     expect(select.closest('.w-36')).not.toBeNull();
   });
 
-  it('makes no network request', () => {
+  it('reads the static catalog for a design name and asks the server nothing', () => {
     const fetchSpy = jest.fn();
     const original = global.fetch;
     global.fetch = fetchSpy;
@@ -389,7 +389,10 @@ describe('SoloBattleReview', () => {
       fireEvent.click(
         screen.getByRole('button', { name: 'Apply Battle Result' }),
       );
-      expect(fetchSpy).not.toHaveBeenCalled();
+      // The Awesome is no stock design of the wizard.
+      expect(fetchSpy.mock.calls.map(([url]) => url)).toEqual([
+        '/data/units/battlemechs/index.json',
+      ]);
     } finally {
       global.fetch = original;
     }
