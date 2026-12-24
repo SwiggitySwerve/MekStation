@@ -13,7 +13,7 @@ damage does. MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587`.
 - Woods: damage adds up in the terrain factor, light 50 and heavy 90
   (`Terrains.java:591-598`). Heavy becomes light at 50 or less; at 0 the hex is
   rough (`TWGameManager.java:12079-12115`).
-- Building: the construction factor drops and the building is gone at 0, by the
+- Building: the construction factor drops and the building is rubble at 0, by the
   rule of [damageable cover](damageableCover.RULES.md).
 
 - Infantry and battle armor cannot clear woods

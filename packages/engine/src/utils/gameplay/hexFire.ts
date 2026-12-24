@@ -32,6 +32,7 @@ import { buildingClass } from './buildingShelter';
 import { missSpendsAmmoAndHeat } from './clusterWeapons';
 import { isPlasmaCannon, isPlasmaRifle } from './damage/plasmaCannon';
 import { isFlamer } from './damage/targetHeat';
+import { BUILDING_RUBBLE } from './damageableCover';
 import { createTerrainChangedEvent } from './gameEvents';
 import { appendEvent } from './gameSessionEvents';
 import { START_FIRES } from './hexFireId';
@@ -524,16 +525,16 @@ function smokeOf(
   return { id, hexes, level: heavy ? 2 : 1 };
 }
 
-/** A fire two points deeper into its building, which is gone at 0. */
+/** A fire two points deeper into its building, which is rubble at 0. */
 function burnedDown(features: Features): Features {
   const building = standingBuilding(features);
   if (!building) return features;
   const constructionFactor = (building.constructionFactor ?? 0) - 2;
-  return constructionFactor > 0
-    ? features.map((feature) =>
-        feature === building ? { ...building, constructionFactor } : feature,
-      )
-    : features.filter((feature) => feature !== building);
+  const left =
+    constructionFactor > 0
+      ? { ...building, constructionFactor }
+      : BUILDING_RUBBLE;
+  return features.map((feature) => (feature === building ? left : feature));
 }
 
 const fireOf = (features: Features) =>

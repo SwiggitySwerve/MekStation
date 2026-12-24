@@ -167,7 +167,7 @@ describe('shooting at a hex in a battle', () => {
     // CF 12 takes 5 and 5, then the rest. Gunnery 2 against an immobile
     // target needs no more than a 2.
     expect(changes(live.getSession())).toHaveLength(3);
-    expect(features(grid)).toEqual([{ type: TerrainType.Clear, level: 0 }]);
+    expect(features(grid)).toEqual([{ type: TerrainType.Rubble, level: 1 }]);
   });
 
   it('hits a building next door without regard to the range modifiers', () => {

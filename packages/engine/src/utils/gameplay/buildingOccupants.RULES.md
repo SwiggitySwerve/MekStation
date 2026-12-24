@@ -28,8 +28,7 @@ Limits. The board records no building armor and no hangar, fortress or gun
 emplacement, so no armor and no damage scaling (`IBuilding.java:304-321`,
 `TWGameManager.java:29040`). It records no basements,
 and battles record no floor a unit stands on, so everyone but a flying vehicle
-or a hovering AirMek is on the ground floor and nobody falls with the building. A collapsed hex leaves no
-rubble, the rest of a building never follows its fallen hexes, and a weakened
+or a hovering AirMek is on the ground floor and nobody falls with the building. The rest of a building never follows its fallen hexes, and a weakened
 floor is not checked against the weight on it. Fuel tanks do none of this.
 Inferno rounds do not reach infantry inside. The computer player does not weigh
 a building's protection.

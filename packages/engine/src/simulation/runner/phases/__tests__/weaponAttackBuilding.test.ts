@@ -40,7 +40,7 @@ it('takes the building’s part off a hit, then drops it on the unit', () => {
       .map(({ payload }) => (payload as IDamageAppliedPayload).damage);
 
   expect(damage()).toEqual([4]);
-  expect(grid.hexes.get('1,0')?.terrain).toBe(TerrainType.Clear);
+  expect(grid.hexes.get('1,0')?.terrain).toBe(TerrainType.Rubble);
 
   runCollapses(struck, { events, gameId: args.gameId, grid }, 0, () => 3);
   // A tenth of factor 1 times two floors, rounded up.
