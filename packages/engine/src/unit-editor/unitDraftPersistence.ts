@@ -68,6 +68,7 @@ export function pickPersistedVehicleState(
     passengerSlots: state.passengerSlots,
     transporters: state.transporters,
     fuelTonnage: state.fuelTonnage,
+    fuelType: state.fuelType,
     barRating: state.barRating,
     powerAmpWeight: state.powerAmpWeight,
     equipment: state.equipment,

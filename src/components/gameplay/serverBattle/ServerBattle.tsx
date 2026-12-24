@@ -44,6 +44,7 @@ export interface IServerBattleProps {
   readonly onOrder: (order: CampaignAction) => void;
   readonly onOpponent?: () => void;
   readonly mode: IServerBattleControls['mode'];
+  readonly viewerId?: string;
   readonly paused?: boolean;
   readonly details: React.ReactNode;
   readonly notice?: React.ReactNode;
@@ -121,6 +122,7 @@ function ProjectedBattle({
   playerSide,
   playerAdapted,
   gate,
+  viewerId,
   mode,
   paused,
   details,
@@ -233,6 +235,7 @@ function ProjectedBattle({
       playerSide={playerSide}
       serverBattle={{
         mode,
+        viewerId,
         paused,
         source,
         details,

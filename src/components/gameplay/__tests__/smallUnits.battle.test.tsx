@@ -10,6 +10,7 @@ import {
   createDemoUnitSpas,
 } from '@/__fixtures__/gameplay';
 import { RecordSheetBody } from '@/components/gameplay/GameplayLayout.sections';
+import { buildMeleeTargets } from '@/components/gameplay/PhysicalAttackPanel.model';
 import { buildCommandRegistry } from '@/components/gameplay/TacticalActionDock/useCommandRegistry';
 import { TacticalUnitInspector } from '@/components/gameplay/TacticalUnitInspector';
 import { GamePhase, GameSide } from '@/types/gameplay';
@@ -152,4 +153,32 @@ describe('order commands', () => {
       expect(ids(kind)).toContain('facing.rotate-left');
     },
   );
+
+  it('offers the leg attack to a squad only', () => {
+    expect(ids('squad')).toContain('physical.leg-attack');
+    expect(ids('platoon')).not.toContain('physical.leg-attack');
+    expect(ids()).not.toContain('physical.leg-attack');
+  });
+
+  it("offers a squad the 'Mech in its own hex as a melee target", () => {
+    const session = createDemoSession();
+    const { units } = session.currentState;
+    const enemy = Object.values(units).find(
+      ({ side }) => side !== GameSide.Player,
+    )!;
+    const targetsOf = (state: IUnitGameState) =>
+      buildMeleeTargets({
+        selected: {
+          id: OWN,
+          state: { ...state, side: GameSide.Player, position: enemy.position },
+          unit: {
+            ...session.units.find(({ id }) => id === OWN)!,
+            side: GameSide.Player,
+          },
+        },
+        session,
+      }).map(({ id }) => id);
+    expect(targetsOf(squadState())).toContain(enemy.id);
+    expect(targetsOf(units[OWN])).not.toContain(enemy.id);
+  });
 });

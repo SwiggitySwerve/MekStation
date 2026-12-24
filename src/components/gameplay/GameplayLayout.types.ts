@@ -60,6 +60,8 @@ export interface IGameplayMovementHover {
  * owns the map, draft and all phase controls in every mode. */
 export interface IServerBattleControls {
   readonly mode: 'hosted' | 'campaign';
+  /** The player at this screen, where several may share a browser. */
+  readonly viewerId?: string;
   readonly paused?: boolean;
   readonly source: IGameplaySessionPort;
   readonly details: React.ReactNode;

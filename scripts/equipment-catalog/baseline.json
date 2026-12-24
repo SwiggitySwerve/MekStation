@@ -2579,7 +2579,7 @@
     "file": "weapons/ballistic-machinegun.json",
     "index": 4,
     "id": "bamg",
-    "sha256": "170921801530860b9381db7f94049a4196c761f903de7c2c3da6752c13d01cad",
+    "sha256": "d2471c9c41cbdc4d2a899c79cbadc535863f0f78211fa3d06a5dc7ac492f5b72",
     "item": {
       "id": "bamg",
       "name": "Machine Gun (Medium)",
@@ -2604,7 +2604,8 @@
       },
       "costCBills": 5000,
       "battleValue": 5,
-      "introductionYear": 1950,
+      "introductionYear": 3050,
+      "clanIntroductionYear": 1950,
       "special": [],
       "allowedUnitTypes": ["Battle Armor"]
     }
@@ -2681,7 +2682,7 @@
     "file": "weapons/ballistic-machinegun.json",
     "index": 7,
     "id": "baheavymg",
-    "sha256": "a955e58271fd6c66380f1bec4e28c295c7fe06a297cb0dd182405b711439c30d",
+    "sha256": "6f34f08449292da24e6e763866e64545cbbf64f59a6bff6b5d2c98ff51a7f1ff",
     "item": {
       "id": "baheavymg",
       "name": "Machine Gun (Heavy)",
@@ -2706,7 +2707,8 @@
       },
       "costCBills": 7500,
       "battleValue": 6,
-      "introductionYear": 3050,
+      "introductionYear": 3068,
+      "clanIntroductionYear": 3050,
       "special": [],
       "allowedUnitTypes": ["Battle Armor"]
     }
@@ -2715,7 +2717,7 @@
     "file": "weapons/ballistic-machinegun.json",
     "index": 8,
     "id": "balightmg",
-    "sha256": "4a3007c3c6eaf1961dab835f41188106dcd96c5c6d15452c09ea99853a179667",
+    "sha256": "6780588e87c55da5e9cda8724af524a6edec8827848723dc044b50c1ddab7a91",
     "item": {
       "id": "balightmg",
       "name": "Machine Gun (Light)",
@@ -2736,7 +2738,7 @@
       "criticalSlots": 1,
       "costCBills": 5000,
       "battleValue": 5,
-      "introductionYear": 3060,
+      "introductionYear": 3068,
       "clanIntroductionYear": 3050,
       "special": [],
       "allowedUnitTypes": ["Battle Armor"]
@@ -3383,7 +3385,7 @@
     "file": "weapons/ballistic-other.json",
     "index": 9,
     "id": "baheavy-recoilless-rifle",
-    "sha256": "ff8bec37b16d7d20c1ac4a713ed76beb7b31d9ce11e01399679277d4115b3e7a",
+    "sha256": "68f2ed2d9f8fdb73723599b69f9e794e6e62be8a77385a2ed8a3246f669e9b4d",
     "item": {
       "id": "baheavy-recoilless-rifle",
       "name": "BA Recoilless Rifle (Heavy)",
@@ -3408,7 +3410,8 @@
       },
       "costCBills": 5000,
       "battleValue": 22,
-      "introductionYear": 3057,
+      "introductionYear": 3047,
+      "clanIntroductionYear": 3057,
       "special": [],
       "allowedUnitTypes": ["Battle Armor"]
     }
@@ -3417,7 +3420,7 @@
     "file": "weapons/ballistic-other.json",
     "index": 10,
     "id": "balight-recoilless-rifle",
-    "sha256": "33ab1fa6e123294ad06d05ee62da48052ad36bde2c9f9c70df14b5fd24b00887",
+    "sha256": "0a3174003e2251bb4996fd6d8ce239b8fcf3bac7ac69a114b01113524de5b91e",
     "item": {
       "id": "balight-recoilless-rifle",
       "name": "BA Recoilless Rifle (Light)",
@@ -3442,7 +3445,8 @@
       },
       "costCBills": 1000,
       "battleValue": 12,
-      "introductionYear": 3057,
+      "introductionYear": 3047,
+      "clanIntroductionYear": 3057,
       "special": [],
       "allowedUnitTypes": ["Battle Armor"]
     }
@@ -3451,7 +3455,7 @@
     "file": "weapons/ballistic-other.json",
     "index": 11,
     "id": "bamedium-recoilless-rifle",
-    "sha256": "43fd10bc55e72aaa0e604912a45f0dfd11cfff74ba6c0225e7bdf0a723edf328",
+    "sha256": "969fe3f9e60407478700de502d1e7b19e4a1a8d8102af9d8bfbc6451a3c141de",
     "item": {
       "id": "bamedium-recoilless-rifle",
       "name": "BA Recoilless Rifle (Medium)",
@@ -3476,7 +3480,8 @@
       },
       "costCBills": 3000,
       "battleValue": 19,
-      "introductionYear": 3057,
+      "introductionYear": 3047,
+      "clanIntroductionYear": 3057,
       "special": [],
       "allowedUnitTypes": ["Battle Armor"]
     }
@@ -5064,7 +5069,7 @@
     "file": "weapons/ballistic-other.json",
     "index": 57,
     "id": "long-tom",
-    "sha256": "a62d1bf6bdab903ba401647f121ef783eb8c201eb893ce2516c98dc33154062b",
+    "sha256": "5d23adca5e4b2ca07d3f0c09a076d1201292578597b0e0f26b4927b42a71b4ee",
     "item": {
       "id": "long-tom",
       "name": "Long Tom Cannon",
@@ -5090,6 +5095,7 @@
       "costCBills": 650000,
       "battleValue": 329,
       "introductionYear": 3012,
+      "clanIntroductionYear": 3032,
       "special": ["artillery"],
       "allowedUnitTypes": [
         "BattleMech",
@@ -5112,7 +5118,7 @@
     "file": "weapons/ballistic-other.json",
     "index": 58,
     "id": "sniper-cannon",
-    "sha256": "34ec0c3a751a00ff574c55487cd370884e4c3b00eaa7597507bf8efc15e5ce84",
+    "sha256": "bd8c7b3f618042c0ff56a2041478996e21c3c928e681e6c1d3a76a07ec275b62",
     "item": {
       "id": "sniper-cannon",
       "name": "Sniper Cannon",
@@ -5138,6 +5144,7 @@
       "costCBills": 475000,
       "battleValue": 77,
       "introductionYear": 3012,
+      "clanIntroductionYear": 3032,
       "special": ["artillery"],
       "allowedUnitTypes": [
         "BattleMech",
@@ -5160,7 +5167,7 @@
     "file": "weapons/ballistic-other.json",
     "index": 59,
     "id": "thumper-cannon",
-    "sha256": "0631315d61f5e19e96bf538a3041afc92c11b1c20a0c4c441e5e7a672d4b3f57",
+    "sha256": "9acf26fb1a535e21829a6cd3e8f4729d1c9a69a59e40bb8df372c1c6110ce25d",
     "item": {
       "id": "thumper-cannon",
       "name": "Thumper Cannon",
@@ -5186,6 +5193,7 @@
       "costCBills": 200000,
       "battleValue": 41,
       "introductionYear": 3012,
+      "clanIntroductionYear": 3032,
       "special": ["artillery"],
       "allowedUnitTypes": [
         "BattleMech",
@@ -5208,7 +5216,7 @@
     "file": "weapons/ballistic-other.json",
     "index": 60,
     "id": "mech-mortar-1",
-    "sha256": "e55e136ed64d400e6f45554d5f47dd4f5a7e68106f32a5b08db67fa8ed760db4",
+    "sha256": "0b351c2e1bf7cc874324b5e2d00fefd8efceb018622df5ab21fac2c6ea7864e4",
     "item": {
       "id": "mech-mortar-1",
       "name": "Mech Mortar 1",
@@ -5229,7 +5237,8 @@
       "ammoPerTon": 24,
       "costCBills": 7000,
       "battleValue": 10,
-      "introductionYear": 2531,
+      "introductionYear": 2521,
+      "clanIntroductionYear": 2526,
       "special": ["artillery"],
       "extinctionYear": 2819,
       "reintroductionYear": 3043,
@@ -5247,7 +5256,7 @@
     "file": "weapons/ballistic-other.json",
     "index": 61,
     "id": "mech-mortar-2",
-    "sha256": "3b6d2c4e00c743515ac951af894469ee072fc7db13b46c7e3e3879a0b5bfc730",
+    "sha256": "4ae829c4c42d338a7b62ae85068901672bdff933cbb8e0469a5d22dcfbf2e73c",
     "item": {
       "id": "mech-mortar-2",
       "name": "Mech Mortar 2",
@@ -5268,7 +5277,8 @@
       "ammoPerTon": 12,
       "costCBills": 15000,
       "battleValue": 14,
-      "introductionYear": 2531,
+      "introductionYear": 2521,
+      "clanIntroductionYear": 2526,
       "special": ["artillery"],
       "extinctionYear": 2819,
       "reintroductionYear": 3043,
@@ -5286,7 +5296,7 @@
     "file": "weapons/ballistic-other.json",
     "index": 62,
     "id": "mech-mortar-4",
-    "sha256": "b51904c134af0487f44201384d1fdde1091a836804ea242ae3f1309344b93853",
+    "sha256": "c93384e0a41f775b3abaccf9e75b2e170b2486ed113626c51f1310d9fd65eb8c",
     "item": {
       "id": "mech-mortar-4",
       "name": "Mech Mortar 4",
@@ -5307,7 +5317,8 @@
       "ammoPerTon": 6,
       "costCBills": 32000,
       "battleValue": 26,
-      "introductionYear": 2531,
+      "introductionYear": 2521,
+      "clanIntroductionYear": 2526,
       "special": ["artillery"],
       "extinctionYear": 2819,
       "reintroductionYear": 3043,
@@ -5325,7 +5336,7 @@
     "file": "weapons/ballistic-other.json",
     "index": 63,
     "id": "mech-mortar-8",
-    "sha256": "caa0a051a79ed6654a28dbfb7091b8b9544829f98a768d0a52acfbb03231972d",
+    "sha256": "ee822bca37dbe1ceb21281a3ea15b79bc3149273f405ca2ce11accfa34ea5533",
     "item": {
       "id": "mech-mortar-8",
       "name": "Mech Mortar 8",
@@ -5346,7 +5357,8 @@
       "ammoPerTon": 4,
       "costCBills": 70000,
       "battleValue": 50,
-      "introductionYear": 2531,
+      "introductionYear": 2521,
+      "clanIntroductionYear": 2526,
       "special": ["artillery"],
       "extinctionYear": 2819,
       "reintroductionYear": 3043,
@@ -11563,7 +11575,7 @@
     "file": "weapons/missile-other.json",
     "index": 11,
     "id": "bacompactnarc",
-    "sha256": "679bb040afb2910128f74213c0b2b16d2a6c806331934902f3e90c373938e050",
+    "sha256": "f0822bc67dc41b478e2497aff3d32a9b27bdbd5ef388c7d067cb8b34bd8f3172",
     "item": {
       "id": "bacompactnarc",
       "name": "Narc (Compact)",
@@ -11588,7 +11600,8 @@
       },
       "costCBills": 15000,
       "battleValue": 16,
-      "introductionYear": 2865,
+      "introductionYear": 3060,
+      "clanIntroductionYear": 2865,
       "special": [],
       "allowedUnitTypes": ["Battle Armor"]
     }
@@ -19996,7 +20009,7 @@
     "file": "ammunition/artillery.json",
     "index": 1,
     "id": "longtomammo",
-    "sha256": "f3f2fdd59d46ff979083c7ebca8827592f1a58201612dde37d65c2d15f4a89eb",
+    "sha256": "91ea71fe26534ccb8d3b63c9e2a12ca5775977038234d8a1322b0649487663af",
     "item": {
       "id": "longtomammo",
       "name": "Long Tom Ammo",
@@ -20011,7 +20024,7 @@
       "costPerTon": 10000,
       "battleValue": 46,
       "isExplosive": true,
-      "introductionYear": 2500,
+      "introductionYear": 2445,
       "special": []
     }
   },
@@ -20065,7 +20078,7 @@
     "file": "ammunition/artillery.json",
     "index": 4,
     "id": "longtomcannonammo",
-    "sha256": "7bab67c43cd4b0f31b52e15357ace58c0e311f8fa4771ecae707d3daec3c436f",
+    "sha256": "9b3afc310283361a247949d37dd04a83394b6f0a84143ce575bfd7788ffc1ad0",
     "item": {
       "id": "longtomcannonammo",
       "name": "Long Tom Cannon Ammo",
@@ -20080,7 +20093,8 @@
       "costPerTon": 20000,
       "battleValue": 41,
       "isExplosive": true,
-      "introductionYear": 3079,
+      "introductionYear": 3012,
+      "clanIntroductionYear": 3032,
       "special": []
     }
   },
@@ -20088,7 +20102,7 @@
     "file": "ammunition/artillery.json",
     "index": 5,
     "id": "snipercannonammo",
-    "sha256": "b0b7085fb5ed84c782f3ee45e45ff892f4d4587bf8f4a961b91976db2cf2799a",
+    "sha256": "a215f9efbd57e2cbb0a4eb5bfcf1607580f07049bec8a7a6b8131732148f3857",
     "item": {
       "id": "snipercannonammo",
       "name": "Sniper Cannon Ammo",
@@ -20103,7 +20117,8 @@
       "costPerTon": 15000,
       "battleValue": 10,
       "isExplosive": true,
-      "introductionYear": 3079,
+      "introductionYear": 3012,
+      "clanIntroductionYear": 3032,
       "special": []
     }
   },
@@ -20111,7 +20126,7 @@
     "file": "ammunition/artillery.json",
     "index": 6,
     "id": "thumpercannonammo",
-    "sha256": "3284ad8d9874b547c739cb25b746a08d8044151460d40b8840e8c92bcbfb1b3a",
+    "sha256": "fcc5f407881d4cb40d855ea1ecb5646ff2b15d935c0c7f9f06dc7272b7e48875",
     "item": {
       "id": "thumpercannonammo",
       "name": "Thumper Cannon Ammo",
@@ -20126,7 +20141,8 @@
       "costPerTon": 10000,
       "battleValue": 5,
       "isExplosive": true,
-      "introductionYear": 3079,
+      "introductionYear": 3012,
+      "clanIntroductionYear": 3032,
       "special": []
     }
   },
@@ -20994,7 +21010,7 @@
     "file": "ammunition/autocannon.json",
     "index": 0,
     "id": "ac-2-ammo",
-    "sha256": "082efd8a446bdb669cae34540b8aed86cde4f2b8c7f45f6b461d685d219621e8",
+    "sha256": "1fc210c894adbccca57f3fdfdc03641edfa55e92f4e47ceb347917573142667a",
     "item": {
       "id": "ac-2-ammo",
       "name": "AC/2 Ammo",
@@ -21009,14 +21025,14 @@
       "costPerTon": 1000,
       "battleValue": 5,
       "isExplosive": true,
-      "introductionYear": 2300
+      "introductionYear": 2290
     }
   },
   {
     "file": "ammunition/autocannon.json",
     "index": 1,
     "id": "ac-5-ammo",
-    "sha256": "03f76d24bcfb361b48305cf9aecf8c85be65b4dfc68e2d1171396576b6095471",
+    "sha256": "999b2e6fc520e98d801951a9004e3a5c76f6c2c9df48e7270f984d1a12ddd1d9",
     "item": {
       "id": "ac-5-ammo",
       "name": "AC/5 Ammo",
@@ -21031,14 +21047,14 @@
       "costPerTon": 4500,
       "battleValue": 9,
       "isExplosive": true,
-      "introductionYear": 2250
+      "introductionYear": 2240
     }
   },
   {
     "file": "ammunition/autocannon.json",
     "index": 2,
     "id": "ac-10-ammo",
-    "sha256": "bb4d5452754d34cbc3742dfbd6788227e6efe085f724aae9679a3d88949799ab",
+    "sha256": "f0ecca0693ec31ea6105314c95a5ca8c41db719d3f7cbbf58cee4e279652143a",
     "item": {
       "id": "ac-10-ammo",
       "name": "AC/10 Ammo",
@@ -21053,14 +21069,14 @@
       "costPerTon": 6000,
       "battleValue": 15,
       "isExplosive": true,
-      "introductionYear": 2460
+      "introductionYear": 2443
     }
   },
   {
     "file": "ammunition/autocannon.json",
     "index": 3,
     "id": "ac-20-ammo",
-    "sha256": "c005a2e8cd23cf6282bb0328256b0dd296181218c1d96834a28e4a64c575ccc6",
+    "sha256": "d9d38506c1ce432651f1506021c0d4b8a3e74fbb2f724935aa7546c6a554819d",
     "item": {
       "id": "ac-20-ammo",
       "name": "AC/20 Ammo",
@@ -21075,7 +21091,7 @@
       "costPerTon": 10000,
       "battleValue": 22,
       "isExplosive": true,
-      "introductionYear": 2500
+      "introductionYear": 2488
     }
   },
   {
@@ -21678,7 +21694,7 @@
     "file": "ammunition/autocannon.json",
     "index": 30,
     "id": "ammo-nac-10",
-    "sha256": "2b8ae8529040dcb733b8eecaecc3c8cded8834d89300fbaeb0c73532faa88877",
+    "sha256": "c21365632b3d9af180edee8b304dc7807b4d9951f02815ec708ab0b0590b2458",
     "item": {
       "id": "ammo-nac-10",
       "name": "NAC/10 Ammo",
@@ -21693,7 +21709,8 @@
       "costPerTon": 30000,
       "battleValue": 237,
       "isExplosive": true,
-      "introductionYear": 2200,
+      "introductionYear": 2100,
+      "clanIntroductionYear": 2095,
       "special": [],
       "extinctionYear": 2950,
       "reintroductionYear": 3051
@@ -21703,7 +21720,7 @@
     "file": "ammunition/autocannon.json",
     "index": 31,
     "id": "ammo-nac-20",
-    "sha256": "4374d31d24a89c703df5b59560e8b2677e068c74f1c2d2a4dd8486615ada025b",
+    "sha256": "2e11ce2611898a28bdbd542153489f853474906ade3947066d87c40686ef0aa4",
     "item": {
       "id": "ammo-nac-20",
       "name": "NAC/20 Ammo",
@@ -21718,7 +21735,8 @@
       "costPerTon": 60000,
       "battleValue": 474,
       "isExplosive": true,
-      "introductionYear": 2200,
+      "introductionYear": 2100,
+      "clanIntroductionYear": 2095,
       "special": [],
       "extinctionYear": 2950,
       "reintroductionYear": 3051
@@ -21728,7 +21746,7 @@
     "file": "ammunition/autocannon.json",
     "index": 32,
     "id": "ammo-nac-25",
-    "sha256": "e0e089953a7971c59cdfd39df55a307485aef6cccbd7c28c6a7bf678ab44d680",
+    "sha256": "e92b843905c876f74bb5ef9732d0f1c30dc7f6adcb845dfef20826e734dd1402",
     "item": {
       "id": "ammo-nac-25",
       "name": "NAC/25 Ammo",
@@ -21743,7 +21761,8 @@
       "costPerTon": 75000,
       "battleValue": 593,
       "isExplosive": true,
-      "introductionYear": 2200,
+      "introductionYear": 2100,
+      "clanIntroductionYear": 2095,
       "special": [],
       "extinctionYear": 2950,
       "reintroductionYear": 3051
@@ -21753,7 +21772,7 @@
     "file": "ammunition/autocannon.json",
     "index": 33,
     "id": "ammo-nac-30",
-    "sha256": "29fd05d499744769c3be5b1801062d912f9d5f8d5b2aebbd6ce5ef47ba8b87c5",
+    "sha256": "821dca3b226a307d4a0c42d2634cafd6966e70bfb97a93471051f9236918394a",
     "item": {
       "id": "ammo-nac-30",
       "name": "NAC/30 Ammo",
@@ -21768,7 +21787,8 @@
       "costPerTon": 90000,
       "battleValue": 711,
       "isExplosive": true,
-      "introductionYear": 2200,
+      "introductionYear": 2100,
+      "clanIntroductionYear": 2095,
       "special": [],
       "extinctionYear": 2950,
       "reintroductionYear": 3051
@@ -21778,7 +21798,7 @@
     "file": "ammunition/autocannon.json",
     "index": 34,
     "id": "ammo-nac-35",
-    "sha256": "26af4afd4025f1c3c136810d175b922e51f7eb5c328059e8960e5ec65282956b",
+    "sha256": "c0960fe7868570d3651afd6a152ecda2dc5d0852374a8e7c17e7d7dd857fb75b",
     "item": {
       "id": "ammo-nac-35",
       "name": "NAC/35 Ammo",
@@ -21793,7 +21813,8 @@
       "costPerTon": 105000,
       "battleValue": 620,
       "isExplosive": true,
-      "introductionYear": 2200,
+      "introductionYear": 2100,
+      "clanIntroductionYear": 2095,
       "special": [],
       "extinctionYear": 2950,
       "reintroductionYear": 3051
@@ -21803,7 +21824,7 @@
     "file": "ammunition/autocannon.json",
     "index": 35,
     "id": "ammo-nac-40",
-    "sha256": "ce71d2432a98f7d9b5f5cfaf9948c1332ef694db0d2706634345a2e5ce4df909",
+    "sha256": "aeb521436e77619b1add8dc1f2a6dda9170b1f14085c2879e37cdafafd8d16aa",
     "item": {
       "id": "ammo-nac-40",
       "name": "NAC/40 Ammo",
@@ -21818,7 +21839,8 @@
       "costPerTon": 120000,
       "battleValue": 708,
       "isExplosive": true,
-      "introductionYear": 2200,
+      "introductionYear": 2100,
+      "clanIntroductionYear": 2095,
       "special": [],
       "extinctionYear": 2950,
       "reintroductionYear": 3051
@@ -21828,7 +21850,7 @@
     "file": "ammunition/autocannon.json",
     "index": 36,
     "id": "ammo-barracuda",
-    "sha256": "dcb04d3b7c572dab5c3cdaecb9a39bbc4279ceed411051bb149f5b86119a10a0",
+    "sha256": "9af3ebfc12a34369fdab2c70f7bf1152c3afb1080f4b9ca388e1584047c3054c",
     "item": {
       "id": "ammo-barracuda",
       "name": "Barracuda Ammo",
@@ -21843,7 +21865,7 @@
       "costPerTon": 8000,
       "battleValue": 65,
       "isExplosive": true,
-      "introductionYear": 2305,
+      "introductionYear": 2195,
       "special": [],
       "extinctionYear": 2950,
       "reintroductionYear": 3051
@@ -22068,7 +22090,7 @@
     "file": "ammunition/autocannon.json",
     "index": 46,
     "id": "ammo-ac-15",
-    "sha256": "bf907e75b282890aef6a63fb56007ea57e2aa0c971cc720835284a20a4e5c844",
+    "sha256": "5987d4b32661822c0acf1f854b1ab67f82c15ab4f75b8b91d2c667389f1018ea",
     "item": {
       "id": "ammo-ac-15",
       "name": "AC/15 Ammo",
@@ -22083,7 +22105,7 @@
       "costPerTon": 8500,
       "battleValue": 22,
       "isExplosive": true,
-      "introductionYear": 2500,
+      "introductionYear": 2488,
       "special": []
     }
   },
@@ -22710,7 +22732,7 @@
     "file": "ammunition/gauss.json",
     "index": 10,
     "id": "ammo-light-n-gauss",
-    "sha256": "0b307c250d52b97b737573b5dfedfd4ae3201d11c28ba7d05c656677df092fe6",
+    "sha256": "a303f2ba46578e18ca243a4732cd2183f57cb0cad4ea88dc70a7e410b8fddfc8",
     "item": {
       "id": "ammo-light-n-gauss",
       "name": "Light N-Gauss Ammo",
@@ -22725,7 +22747,7 @@
       "costPerTon": 45000,
       "battleValue": 378,
       "isExplosive": true,
-      "introductionYear": 2448,
+      "introductionYear": 2435,
       "special": [],
       "extinctionYear": 2950,
       "reintroductionYear": 3052
@@ -22735,7 +22757,7 @@
     "file": "ammunition/gauss.json",
     "index": 11,
     "id": "ammo-medium-n-gauss",
-    "sha256": "68fdf33867b3e8da13567bafe69194e441184fdc0329bb7cc1dbbd6b61d2bfe6",
+    "sha256": "8b94769134ce14cbd26c36686ccd66b9956dddcd40b23b0da43830710771ec5f",
     "item": {
       "id": "ammo-medium-n-gauss",
       "name": "Medium N-Gauss Ammo",
@@ -22750,7 +22772,7 @@
       "costPerTon": 75000,
       "battleValue": 630,
       "isExplosive": true,
-      "introductionYear": 2448,
+      "introductionYear": 2435,
       "special": [],
       "extinctionYear": 2950,
       "reintroductionYear": 3052
@@ -22760,7 +22782,7 @@
     "file": "ammunition/gauss.json",
     "index": 12,
     "id": "ammo-heavy-n-gauss",
-    "sha256": "acf73cbfe4798cecfccf98dd3497a44c5d143319b713a5eaecefe497c6f9da55",
+    "sha256": "fb8847d32ecccf3148b7033a5e3bf0e4d6bb39625d2af37e756fe38d5d62c3b4",
     "item": {
       "id": "ammo-heavy-n-gauss",
       "name": "Heavy N-Gauss Ammo",
@@ -22775,7 +22797,7 @@
       "costPerTon": 90000,
       "battleValue": 756,
       "isExplosive": true,
-      "introductionYear": 2448,
+      "introductionYear": 2435,
       "special": [],
       "extinctionYear": 2950,
       "reintroductionYear": 3052
@@ -22916,7 +22938,7 @@
     "file": "ammunition/lrm.json",
     "index": 4,
     "id": "ammo-lrm-5",
-    "sha256": "be9b8bea8827e597df49c4e61685e087e1c4f0497ba91166988adfc53719fc36",
+    "sha256": "91ee6ef9ce374a9a5b20848e49b44ea3cf23a461842af6fc9f31ef731c350642",
     "item": {
       "id": "ammo-lrm-5",
       "name": "LRM 5 Ammo",
@@ -22931,7 +22953,7 @@
       "costPerTon": 30000,
       "battleValue": 6,
       "isExplosive": true,
-      "introductionYear": 2300,
+      "introductionYear": 2295,
       "special": []
     }
   },
@@ -22939,7 +22961,7 @@
     "file": "ammunition/lrm.json",
     "index": 5,
     "id": "ammo-lrm-10",
-    "sha256": "6068eb595ff5586f6ecf7d55a206f3f08023f313c895bf8ee1486800d4f9f546",
+    "sha256": "adaed870a8ad6f9e5ae3f264ecf4a7cffd37ff9b0a9efe1d7adbd441d70d3752",
     "item": {
       "id": "ammo-lrm-10",
       "name": "LRM 10 Ammo",
@@ -22954,7 +22976,7 @@
       "costPerTon": 30000,
       "battleValue": 11,
       "isExplosive": true,
-      "introductionYear": 2300,
+      "introductionYear": 2295,
       "special": []
     }
   },
@@ -22962,7 +22984,7 @@
     "file": "ammunition/lrm.json",
     "index": 6,
     "id": "ammo-lrm-15",
-    "sha256": "debaba67f0805244496b2f2ce6ce626053cb6075bcb17cb5290f8e0c0ff0b708",
+    "sha256": "e295e991355123881082d95732948dab7ca2d37d9ec4bd25a91e3971fba815f2",
     "item": {
       "id": "ammo-lrm-15",
       "name": "LRM 15 Ammo",
@@ -22977,7 +22999,7 @@
       "costPerTon": 30000,
       "battleValue": 17,
       "isExplosive": true,
-      "introductionYear": 2300,
+      "introductionYear": 2295,
       "special": []
     }
   },
@@ -22985,7 +23007,7 @@
     "file": "ammunition/lrm.json",
     "index": 7,
     "id": "ammo-lrm-20",
-    "sha256": "a1680b37356c1d9acd44063fde6457483bd97dfdaf596cc228407301cffb8144",
+    "sha256": "80670a95943a108fca28ed297948d95304c45022bc821f517a2e2f5a9a4811cb",
     "item": {
       "id": "ammo-lrm-20",
       "name": "LRM 20 Ammo",
@@ -23000,7 +23022,7 @@
       "costPerTon": 30000,
       "battleValue": 23,
       "isExplosive": true,
-      "introductionYear": 2300,
+      "introductionYear": 2295,
       "special": []
     }
   },
@@ -24930,7 +24952,7 @@
     "file": "ammunition/narc.json",
     "index": 2,
     "id": "narc-pods",
-    "sha256": "6ee64fd6d6eab5eea7d54f857c995b696b6d9c1df8dae19489ee521379054832",
+    "sha256": "a77a216ccd1a0c44b30b201454b39f0f8151fda2bd1166db59060a528e7f634f",
     "item": {
       "id": "narc-pods",
       "name": "Narc Pods",
@@ -24945,7 +24967,8 @@
       "costPerTon": 6000,
       "battleValue": 0,
       "isExplosive": true,
-      "introductionYear": 2587,
+      "introductionYear": 2575,
+      "clanIntroductionYear": 2818,
       "special": [],
       "extinctionYear": 2795,
       "reintroductionYear": 3035
@@ -25070,7 +25093,7 @@
     "file": "ammunition/narc.json",
     "index": 8,
     "id": "compact-narc-ammo",
-    "sha256": "84c1727f0107e7540d915790d058ec948b818a2453375e3a3dd87cf73347c5b7",
+    "sha256": "db85c54c31b39015c53d2d5e3500e13cbb0fbb7463bf2d509ba11f7c1d41375e",
     "item": {
       "id": "compact-narc-ammo",
       "name": "Compact Narc Ammo",
@@ -25087,6 +25110,7 @@
       "battleValue": 0,
       "isExplosive": false,
       "introductionYear": 3060,
+      "clanIntroductionYear": 2865,
       "special": []
     }
   },
@@ -26012,7 +26036,7 @@
     "file": "ammunition/srm.json",
     "index": 5,
     "id": "ammo-srm-2",
-    "sha256": "d584fd10310b3122167582091bd68d206d5e97058112561fb617479e74aaf17d",
+    "sha256": "e79ba27f151fd77910cb5d3ba8ad680634323e77d1716d9c2e9e53aa1b4afb12",
     "item": {
       "id": "ammo-srm-2",
       "name": "SRM 2 Ammo",
@@ -26027,7 +26051,7 @@
       "costPerTon": 27000,
       "battleValue": 3,
       "isExplosive": true,
-      "introductionYear": 2370,
+      "introductionYear": 2365,
       "special": []
     }
   },
@@ -26035,7 +26059,7 @@
     "file": "ammunition/srm.json",
     "index": 6,
     "id": "ammo-srm-4",
-    "sha256": "b72ee800cb9103e2dde6ebb115a6877943da765bb213b033dd207315b6666589",
+    "sha256": "3a3a12790b8d3e8fbf7ee15c715204ec7ef49c9b1340221b2fb8ca029ff5f12c",
     "item": {
       "id": "ammo-srm-4",
       "name": "SRM 4 Ammo",
@@ -26050,7 +26074,7 @@
       "costPerTon": 27000,
       "battleValue": 5,
       "isExplosive": true,
-      "introductionYear": 2370,
+      "introductionYear": 2365,
       "special": []
     }
   },
@@ -26058,7 +26082,7 @@
     "file": "ammunition/srm.json",
     "index": 7,
     "id": "ammo-srm-6",
-    "sha256": "e97834b99e0b6421fa04553c95a27444e9ef63d1d71887a6f385cd55b01c6e30",
+    "sha256": "aad7f95b56d92c38c3ebbc5d1a8f95fa8842e08e40108697d5f0de3f0da3c4bd",
     "item": {
       "id": "ammo-srm-6",
       "name": "SRM 6 Ammo",
@@ -26073,7 +26097,7 @@
       "costPerTon": 27000,
       "battleValue": 7,
       "isExplosive": true,
-      "introductionYear": 2370,
+      "introductionYear": 2365,
       "special": []
     }
   },
@@ -26432,7 +26456,7 @@
     "file": "ammunition/srm.json",
     "index": 23,
     "id": "ba-srm1",
-    "sha256": "81b6f465284c6b84dbe21199ff24eea59d68e77f35c9b673bf428381ef088ac0",
+    "sha256": "89cef703ed1847ffdff588ab7cc5441a1ba2fe0438f42789da1c8d2903590e60",
     "item": {
       "id": "ba-srm1",
       "name": "BA SRM 1 Ammo",
@@ -26448,7 +26472,8 @@
       "costPerTon": 0,
       "battleValue": 2,
       "isExplosive": true,
-      "introductionYear": 3050,
+      "introductionYear": 3045,
+      "clanIntroductionYear": 2860,
       "special": []
     }
   },
@@ -26456,7 +26481,7 @@
     "file": "ammunition/srm.json",
     "index": 24,
     "id": "ba-srm2",
-    "sha256": "425ef57970764c979e83b2115fda3b320bc3bfa0ccc4a679798564e6e3508602",
+    "sha256": "da6dbf101db8f581ae6fdab7a1df144ffe355c6ab686c28bbfa641ec845d1803",
     "item": {
       "id": "ba-srm2",
       "name": "BA SRM 2 Ammo",
@@ -26472,7 +26497,8 @@
       "costPerTon": 0,
       "battleValue": 3,
       "isExplosive": true,
-      "introductionYear": 3050,
+      "introductionYear": 3045,
+      "clanIntroductionYear": 2860,
       "special": []
     }
   },
@@ -26480,7 +26506,7 @@
     "file": "ammunition/srm.json",
     "index": 25,
     "id": "ba-srm3",
-    "sha256": "408bc8ff7b473ce2a5f9cb4e19723067cdb2ae8b3ca98e77a22186c67dca3978",
+    "sha256": "49e54764c4766598b4153809067163c3555c356958436c14dcb8341dd8035230",
     "item": {
       "id": "ba-srm3",
       "name": "BA SRM 3 Ammo",
@@ -26496,7 +26522,8 @@
       "costPerTon": 0,
       "battleValue": 4,
       "isExplosive": true,
-      "introductionYear": 3050,
+      "introductionYear": 3045,
+      "clanIntroductionYear": 2860,
       "special": []
     }
   },
@@ -26504,7 +26531,7 @@
     "file": "ammunition/srm.json",
     "index": 26,
     "id": "ba-srm4",
-    "sha256": "fd5643559280f134f732f525ec493c0b65b1463f9ab0a3519504c89c514558b0",
+    "sha256": "2a1e076235bef54dd37f1b4675e8e4e16388749fafb2b32872ce3b53fdf2ccf4",
     "item": {
       "id": "ba-srm4",
       "name": "BA SRM 4 Ammo",
@@ -26520,7 +26547,8 @@
       "costPerTon": 0,
       "battleValue": 5,
       "isExplosive": true,
-      "introductionYear": 3050,
+      "introductionYear": 3045,
+      "clanIntroductionYear": 2860,
       "special": []
     }
   },
@@ -26528,7 +26556,7 @@
     "file": "ammunition/srm.json",
     "index": 27,
     "id": "ba-srm5",
-    "sha256": "d02f48aa5d24bf724edd4d94b00fd223028d6f728450f196683fd2b5b7f84bf3",
+    "sha256": "14c7c2af55ea838ec6340abf08a3c56c3db49d4fef45aad59470a783a565d533",
     "item": {
       "id": "ba-srm5",
       "name": "BA SRM 5 Ammo",
@@ -26544,7 +26572,8 @@
       "costPerTon": 0,
       "battleValue": 6,
       "isExplosive": true,
-      "introductionYear": 3050,
+      "introductionYear": 3045,
+      "clanIntroductionYear": 2860,
       "special": []
     }
   },
@@ -26552,7 +26581,7 @@
     "file": "ammunition/srm.json",
     "index": 28,
     "id": "ba-srm6",
-    "sha256": "bcdc42dbf03ecec0c45a1a066af318aa28d644b3b308d50748b9bb3795fa4875",
+    "sha256": "4232f7b8bae1e07eb90166e5e584466b7806640187b4f829d43ec8f4b0ab9a6f",
     "item": {
       "id": "ba-srm6",
       "name": "BA SRM 6 Ammo",
@@ -26568,7 +26597,8 @@
       "costPerTon": 0,
       "battleValue": 7,
       "isExplosive": true,
-      "introductionYear": 3050,
+      "introductionYear": 3045,
+      "clanIntroductionYear": 2860,
       "special": []
     }
   },
@@ -26882,7 +26912,7 @@
     "file": "electronics/ecm.json",
     "index": 7,
     "id": "thbangelecmsuite",
-    "sha256": "53ded89b99130ab9c5e1d9f96df815df6325c44ce29a363ab3060f0712c4f79a",
+    "sha256": "8e7aacaf3a2d7bc36caec6d90a5c8ac517bb4c1070ad948e8ccfb5ff92f615f4",
     "item": {
       "id": "thbangelecmsuite",
       "name": "THB Angel ECM Suite",
@@ -26898,6 +26928,7 @@
       "costCBills": 1000000,
       "battleValue": 100,
       "introductionYear": 3057,
+      "clanIntroductionYear": 3058,
       "special": []
     }
   },
@@ -28252,7 +28283,7 @@
     "file": "miscellaneous/other.json",
     "index": 0,
     "id": "jump-jet",
-    "sha256": "e256a17dbc6e3ee338ddb033119dd16506fd122345d32f8e631e9f855eeea0a1",
+    "sha256": "fd20c2fb7a4798e042da5ffe5023cbf615314472965ea789e943f9aa078c00ab",
     "item": {
       "id": "jump-jet",
       "name": "Jump Jet",
@@ -28285,7 +28316,7 @@
       },
       "costCBills": 0,
       "battleValue": 0,
-      "introductionYear": 2471,
+      "introductionYear": 2464,
       "special": ["Variable weight"]
     }
   },
@@ -28293,7 +28324,7 @@
     "file": "miscellaneous/other.json",
     "index": 1,
     "id": "improved-jump-jet",
-    "sha256": "2649f8c2ab400b08a06e00d9ef59b1367d57a996e93f5b799223eda53cd81fe0",
+    "sha256": "c4907ed7915121e40f9a6c7102b941754c58a92c6f25cbc909152ddaabd6887e",
     "item": {
       "id": "improved-jump-jet",
       "name": "Improved Jump Jet",
@@ -28326,7 +28357,7 @@
       },
       "costCBills": 0,
       "battleValue": 0,
-      "introductionYear": 3068,
+      "introductionYear": 3067,
       "clanIntroductionYear": 3055,
       "special": ["Variable weight"]
     }
@@ -28377,7 +28408,7 @@
     "file": "miscellaneous/other.json",
     "index": 3,
     "id": "primitive-prototype-jump-jet",
-    "sha256": "6ffdd71ad2dff032769e3f7ad2b639ce62c34db1ded9622e6d5d71ec89cb7705",
+    "sha256": "eb39f44f1073893cefe8bb28d48f6d22fe58fd0baf6bb47ff86968ceeb5cb9f5",
     "item": {
       "id": "primitive-prototype-jump-jet",
       "name": "Primitive Prototype Jump Jet",
@@ -28410,7 +28441,7 @@
       },
       "costCBills": 0,
       "battleValue": 0,
-      "introductionYear": 2464,
+      "introductionYear": 2459,
       "special": ["Variable weight"],
       "extinctionYear": 2471
     }
@@ -28460,7 +28491,7 @@
     "file": "miscellaneous/other.json",
     "index": 5,
     "id": "umu",
-    "sha256": "246d3a9e30a75f206336e1f50a36a35fe3fa64bfcefa96d67127a1771bd467bb",
+    "sha256": "374035c23a30f9cbeaff502ea03c78b164230c3aa5fa79f0d15d6294a2dcc5f7",
     "item": {
       "id": "umu",
       "name": "UMU",
@@ -28476,7 +28507,6 @@
       "costCBills": 0,
       "battleValue": 0,
       "introductionYear": 3061,
-      "clanIntroductionYear": 3060,
       "special": ["Variable weight"]
     }
   },
@@ -28600,7 +28630,7 @@
     "file": "miscellaneous/other.json",
     "index": 10,
     "id": "tracks",
-    "sha256": "7751402a1e292d1d8ba030174209543d1c0e1d4ee77513d6338bba8ef5b9a97a",
+    "sha256": "ed993a19106cd90ecaa3bb3604783348b5b55dc3028e439ee2f2e5f206e18200",
     "item": {
       "id": "tracks",
       "name": "Tracks",
@@ -28615,7 +28645,7 @@
       },
       "costCBills": 0,
       "battleValue": 0,
-      "introductionYear": 2440,
+      "introductionYear": 2425,
       "special": ["Variable weight", "Variable critical slots"]
     }
   },
@@ -28646,7 +28676,7 @@
     "file": "miscellaneous/other.json",
     "index": 12,
     "id": "modulararmor",
-    "sha256": "1e6b22f17d84a4dd4c244ed9c8d3b37589fedb2b1526ac2f53c23ce6ac522bdc",
+    "sha256": "0d500dbd525a4dc12cede599992850691c5b163a667b9e51e2b594b65dc759d5",
     "item": {
       "id": "modulararmor",
       "name": "Modular Armor",
@@ -28662,6 +28692,7 @@
       "costCBills": 10000,
       "battleValue": 0,
       "introductionYear": 3072,
+      "clanIntroductionYear": 3074,
       "special": []
     }
   },
@@ -28669,7 +28700,7 @@
     "file": "miscellaneous/other.json",
     "index": 13,
     "id": "ablative-standard",
-    "sha256": "075b302075a8225b31e14920660df058d2958cf1ca57c064b612ac0ee58db635",
+    "sha256": "5552398d9f8ad2698bea7c042de101299ee0299aba464cb01173fa56a2498aca",
     "item": {
       "id": "ablative-standard",
       "name": "Ablative, Standard",
@@ -28684,7 +28715,7 @@
       },
       "costCBills": 1000,
       "battleValue": 0,
-      "introductionYear": 2300,
+      "introductionYear": 2100,
       "special": []
     }
   },
@@ -28692,7 +28723,7 @@
     "file": "miscellaneous/other.json",
     "index": 14,
     "id": "ablative-concealed",
-    "sha256": "d552d4f094cc7426d301070c8faf51d84d94f9c51576a10ee5117d4e5978bf89",
+    "sha256": "84accf618281396b483554c00d6d61fede58a498be6049a1a0c844103ee4e3de",
     "item": {
       "id": "ablative-concealed",
       "name": "Ablative, Concealed",
@@ -28707,7 +28738,7 @@
       },
       "costCBills": 1500,
       "battleValue": 0,
-      "introductionYear": 2400,
+      "introductionYear": 2385,
       "special": []
     }
   },
@@ -28715,7 +28746,7 @@
     "file": "miscellaneous/other.json",
     "index": 15,
     "id": "ablative-flak-standard",
-    "sha256": "0666e711785934c34188ff9991aba76ed1b2cd6d03b2ee82c20811f7ae3282d6",
+    "sha256": "62eebdf9927b00e438f8517361aed95dc113fb113d0b6bdddd46e50825b6b115",
     "item": {
       "id": "ablative-flak-standard",
       "name": "Ablative/Flak, Standard",
@@ -28730,7 +28761,7 @@
       },
       "costCBills": 800,
       "battleValue": 0,
-      "introductionYear": 2305,
+      "introductionYear": 2295,
       "special": []
     }
   },
@@ -28738,7 +28769,7 @@
     "file": "miscellaneous/other.json",
     "index": 16,
     "id": "ablative-flak-concealed",
-    "sha256": "8927dc3bb66beb7ef55f5f536932c9310d21b9d0dbf4d74f98102028ff8d4e34",
+    "sha256": "1442f539b839a2cd5600574ee89992025085f891e0940b32c1653fe67cc68c2c",
     "item": {
       "id": "ablative-flak-concealed",
       "name": "Ablative/Flak, Concealed",
@@ -28753,7 +28784,7 @@
       },
       "costCBills": 1400,
       "battleValue": 0,
-      "introductionYear": 2300,
+      "introductionYear": 2385,
       "special": []
     }
   },
@@ -28761,7 +28792,7 @@
     "file": "miscellaneous/other.json",
     "index": 17,
     "id": "ballistic-plate-standard",
-    "sha256": "e446c84f223eddc65712bb1cbc73860e8840c5ac6b52414a72fcbc8ef34baf07",
+    "sha256": "635b7aefa8b86a22dd12cd05168d88b2236f832e061d9ef614c7e688f2cb639c",
     "item": {
       "id": "ballistic-plate-standard",
       "name": "Ballistic Plate, Standard",
@@ -28776,7 +28807,7 @@
       },
       "costCBills": 1600,
       "battleValue": 0,
-      "introductionYear": 2310,
+      "introductionYear": 2300,
       "special": []
     }
   },
@@ -28882,7 +28913,7 @@
     "file": "miscellaneous/other.json",
     "index": 22,
     "id": "engineering-suit",
-    "sha256": "9a6b1365c0e5117595a0a5ab9812add63c77b8970e6cc04af553f56ef7df081c",
+    "sha256": "50ee1045d64a3bba88341a97412424775d170952be0c8dbfe188de3878592edc",
     "item": {
       "id": "engineering-suit",
       "name": "Engineering Suit",
@@ -28897,7 +28928,7 @@
       },
       "costCBills": 7500,
       "battleValue": 0,
-      "introductionYear": 2350,
+      "introductionYear": 2335,
       "special": []
     }
   },
@@ -28928,7 +28959,7 @@
     "file": "miscellaneous/other.json",
     "index": 24,
     "id": "environment-suit-hostile",
-    "sha256": "e9b7cf4e3596920b9eb626c2bde516754493cedd96022e2686e3e778234c0e1a",
+    "sha256": "2e8c136b6d031c53e25a7b09327b64bc2a556b8941639bccf76edd50abc6c699",
     "item": {
       "id": "environment-suit-hostile",
       "name": "Environment Suit, Hostile",
@@ -28943,7 +28974,7 @@
       },
       "costCBills": 10000,
       "battleValue": 0,
-      "introductionYear": 2300,
+      "introductionYear": 2100,
       "special": []
     }
   },
@@ -28951,7 +28982,7 @@
     "file": "miscellaneous/other.json",
     "index": 25,
     "id": "environment-suit-marine",
-    "sha256": "8e685526926e7709c2a19ae11351544a938961fb458963147918fd024ebe607b",
+    "sha256": "ba2158b3f589ec16aa8d77817cdc7572824be03c69333432ec5ab31e41408254",
     "item": {
       "id": "environment-suit-marine",
       "name": "Environment Suit, Marine",
@@ -28966,7 +28997,7 @@
       },
       "costCBills": 15000,
       "battleValue": 0,
-      "introductionYear": 2325,
+      "introductionYear": 2310,
       "special": []
     }
   },
@@ -29020,7 +29051,7 @@
     "file": "miscellaneous/other.json",
     "index": 28,
     "id": "heat-suit",
-    "sha256": "41685cfdc0c40f1df8eba00e4cd84ba220307e57916efc7a073bb8703b6c0034",
+    "sha256": "ac53582e632bc9c56e6c62d79527423b8d0d33e66165c4dc36402a7d25a81dd9",
     "item": {
       "id": "heat-suit",
       "name": "Heat Suit",
@@ -29035,7 +29066,7 @@
       },
       "costCBills": 100,
       "battleValue": 0,
-      "introductionYear": 2355,
+      "introductionYear": 2345,
       "special": []
     }
   },
@@ -29043,7 +29074,7 @@
     "file": "miscellaneous/other.json",
     "index": 29,
     "id": "mechwarrior-combat-suit",
-    "sha256": "854ef7969da210b5b9f66a2610499223341e3154744e1a341a71e7d61bb362dd",
+    "sha256": "7a71275994e39f26112fe500b10956dd5c26cc77cdce5c947c3bb2553b981ff6",
     "item": {
       "id": "mechwarrior-combat-suit",
       "name": "MechWarrior Combat Suit",
@@ -29058,7 +29089,7 @@
       },
       "costCBills": 20000,
       "battleValue": 0,
-      "introductionYear": 2790,
+      "introductionYear": 2685,
       "special": []
     }
   },
@@ -29066,7 +29097,7 @@
     "file": "miscellaneous/other.json",
     "index": 30,
     "id": "mechwarrior-cooling-suit",
-    "sha256": "64154c25cc38bcfefd584f49ad9d4237ce6193e0eb89e402eeaca83f57e4338f",
+    "sha256": "082e53b909839281b38193fb5c32d8a889bab965340d80da00de074a5ea145dd",
     "item": {
       "id": "mechwarrior-cooling-suit",
       "name": "MechWarrior Cooling Suit",
@@ -29081,7 +29112,7 @@
       },
       "costCBills": 500,
       "battleValue": 0,
-      "introductionYear": 2500,
+      "introductionYear": 2475,
       "special": [],
       "extinctionYear": 2850,
       "reintroductionYear": 3050
@@ -29091,7 +29122,7 @@
     "file": "miscellaneous/other.json",
     "index": 31,
     "id": "mechwarrior-cooling-vest-only",
-    "sha256": "15490dc83aa3058187c5dd0c8df3502dfa8887b1c85eb548e9a09961f78e4d82",
+    "sha256": "3b609df5e08d99fc8b24358ef5ee45e91bdf47673bc6ab40682062f74f9aa5bb",
     "item": {
       "id": "mechwarrior-cooling-vest-only",
       "name": "MechWarrior Cooling Vest (Only)",
@@ -29106,7 +29137,7 @@
       },
       "costCBills": 200,
       "battleValue": 0,
-      "introductionYear": 2460,
+      "introductionYear": 2435,
       "special": []
     }
   },
@@ -29609,7 +29640,7 @@
     "file": "miscellaneous/other.json",
     "index": 53,
     "id": "sldf-infantry-kit",
-    "sha256": "a05e856d024d864077b51e9cdfa2ee62ba92be6f3679c112458d156814d08ea0",
+    "sha256": "c9369ca398adaf29ca609d30ef3db225b7bb7d5a684d8cf99244916e6bf2bda4",
     "item": {
       "id": "sldf-infantry-kit",
       "name": "SLDF Infantry Kit",
@@ -29624,7 +29655,7 @@
       },
       "costCBills": 5000,
       "battleValue": 0,
-      "introductionYear": 2575,
+      "introductionYear": 2565,
       "special": []
     }
   },
@@ -29765,7 +29796,7 @@
     "file": "miscellaneous/other.json",
     "index": 60,
     "id": "sneak-suit-camo",
-    "sha256": "64ee8eb73b024d056e8ba0d2311829f495ddd964a80f895168443c79d8258d1f",
+    "sha256": "a26b334b5892011ed5b5fd540e59e9986a40126f836bf15f3129331008e020a2",
     "item": {
       "id": "sneak-suit-camo",
       "name": "Sneak Suit (Camo)",
@@ -29780,7 +29811,7 @@
       },
       "costCBills": 7000,
       "battleValue": 0,
-      "introductionYear": 2450,
+      "introductionYear": 2425,
       "special": []
     }
   },
@@ -29788,7 +29819,7 @@
     "file": "miscellaneous/other.json",
     "index": 61,
     "id": "sneak-suit-ir",
-    "sha256": "dc3db140f21e843d6e77f1a984d8bef0dbf096a620f8826c953a5add36f0a0c9",
+    "sha256": "d35912c586479898ba9b4f6af7472bfb49ae72330a7f00015318cbc6b510eca9",
     "item": {
       "id": "sneak-suit-ir",
       "name": "Sneak Suit (IR)",
@@ -29803,7 +29834,7 @@
       },
       "costCBills": 7000,
       "battleValue": 0,
-      "introductionYear": 2450,
+      "introductionYear": 2425,
       "special": []
     }
   },
@@ -29811,7 +29842,7 @@
     "file": "miscellaneous/other.json",
     "index": 62,
     "id": "sneak-suit-ecm",
-    "sha256": "88a784f13575c87439ac90bd978d7e379d0c0a791f178cf13ee03a464ea13374",
+    "sha256": "5f3ffb5074803fab80d89e0aa71813e68a2e5fb478f633f43b28bb6162aaeabe",
     "item": {
       "id": "sneak-suit-ecm",
       "name": "Sneak Suit (ECM)",
@@ -29826,7 +29857,7 @@
       },
       "costCBills": 7000,
       "battleValue": 0,
-      "introductionYear": 2450,
+      "introductionYear": 2425,
       "special": []
     }
   },
@@ -29834,7 +29865,7 @@
     "file": "miscellaneous/other.json",
     "index": 63,
     "id": "sneak-suit-camo-ir",
-    "sha256": "88f827ee91fa0a98a8df149a84854de7e9fe22feb053953ecb38b35276150231",
+    "sha256": "5aab91436f9c7dfb31562a702bbc9eaec58ed03eab1fa2e9ca416091a98dd75a",
     "item": {
       "id": "sneak-suit-camo-ir",
       "name": "Sneak Suit (Camo/IR)",
@@ -29849,7 +29880,7 @@
       },
       "costCBills": 21000,
       "battleValue": 0,
-      "introductionYear": 2460,
+      "introductionYear": 2440,
       "special": []
     }
   },
@@ -29857,7 +29888,7 @@
     "file": "miscellaneous/other.json",
     "index": 64,
     "id": "sneak-suit-camo-ecm",
-    "sha256": "a74fd80679dd0aec312a3cabe7a248de93d199e34022e5cd3cc379855ad244b8",
+    "sha256": "5e3df8b3d13f2dc05f12316b6f1b9eb833a19fc0e5b498f3624a9130c0644727",
     "item": {
       "id": "sneak-suit-camo-ecm",
       "name": "Sneak Suit (Camo/ECM)",
@@ -29872,7 +29903,7 @@
       },
       "costCBills": 21000,
       "battleValue": 0,
-      "introductionYear": 2460,
+      "introductionYear": 2440,
       "special": []
     }
   },
@@ -29880,7 +29911,7 @@
     "file": "miscellaneous/other.json",
     "index": 65,
     "id": "sneak-suit-ir-ecm",
-    "sha256": "44a7f858e3f7cacba418e81576d2d463f25f6f5eaf84fe5fbada092badfc062f",
+    "sha256": "0c6c46a191925146620d398662d26469104eade1fb903d82ccda7d28f58a3fc4",
     "item": {
       "id": "sneak-suit-ir-ecm",
       "name": "Sneak Suit (IR/ECM)",
@@ -29895,7 +29926,7 @@
       },
       "costCBills": 21000,
       "battleValue": 0,
-      "introductionYear": 2460,
+      "introductionYear": 2440,
       "special": []
     }
   },
@@ -29903,7 +29934,7 @@
     "file": "miscellaneous/other.json",
     "index": 66,
     "id": "sneak-suit-camo-ir-ecm",
-    "sha256": "e682eae7a6e0400dee5b32e90706754686aa88973b71da6d80f01c98c17a5129",
+    "sha256": "62cacb8fbe2dc9a4289ed455b236fe11b51d44a9d5bc6b69fb5a7786d0d12e9a",
     "item": {
       "id": "sneak-suit-camo-ir-ecm",
       "name": "Sneak Suit (Camo/IR/ECM)",
@@ -29918,7 +29949,7 @@
       },
       "costCBills": 28000,
       "battleValue": 0,
-      "introductionYear": 2475,
+      "introductionYear": 2460,
       "special": []
     }
   },
@@ -29976,7 +30007,7 @@
     "file": "miscellaneous/other.json",
     "index": 69,
     "id": "claw",
-    "sha256": "b953db069621cf16cd6512015480a6234b5450eb240426c2d32780c84c8113cc",
+    "sha256": "ec7e5a4838eb8d7e50afa34fc90bcbaccaceed8aa677e51b921cbbf2a84d7fc0",
     "item": {
       "id": "claw",
       "name": "Claw",
@@ -29992,6 +30023,7 @@
       "costCBills": 0,
       "battleValue": 0,
       "introductionYear": 3045,
+      "clanIntroductionYear": 3090,
       "special": ["Variable weight", "Variable critical slots"]
     }
   },
@@ -30490,7 +30522,7 @@
     "file": "miscellaneous/other.json",
     "index": 91,
     "id": "tankcockpitcommandconsole",
-    "sha256": "870beb1ff0e1c20fece055cab0b5acd27a8b897235749f01735cd01978260043",
+    "sha256": "a4b73f150202ceb9a6dc9006b1c2b5d65a28a858ed681a7abddfce36208df694",
     "item": {
       "id": "tankcockpitcommandconsole",
       "name": "Cockpit Command Console",
@@ -30505,7 +30537,7 @@
       },
       "costCBills": 500000,
       "battleValue": 0,
-      "introductionYear": 2631,
+      "introductionYear": 2620,
       "special": [],
       "extinctionYear": 2850,
       "reintroductionYear": 3030
@@ -30515,7 +30547,7 @@
     "file": "miscellaneous/other.json",
     "index": 92,
     "id": "mass",
-    "sha256": "762d3bfe3516469a553b646e59cfd52460ebe3bc793a0233ae92770c0bd395d8",
+    "sha256": "9d3f38672821158f4c4e841251a16378806962d1b4e31c6705f6e7a17d8ef900",
     "item": {
       "id": "mass",
       "name": "MechWarrior Aquatic Survival System (MASS)",
@@ -30530,7 +30562,7 @@
       },
       "costCBills": 4000,
       "battleValue": 9,
-      "introductionYear": 3083,
+      "introductionYear": 3048,
       "clanIntroductionYear": 3062,
       "special": []
     }
@@ -30677,7 +30709,7 @@
     "file": "miscellaneous/other.json",
     "index": 99,
     "id": "shieldedaerosrcs",
-    "sha256": "b47da0a48130e5fa3afa0560dbfe9904ba3d7c65ec596bbf33be32427094837a",
+    "sha256": "b50c61ff72633eb583e6abe580ccc7bf664a5f609f2ae9231eafea0dba289795",
     "item": {
       "id": "shieldedaerosrcs",
       "name": "Shielded Aerospace Smart Robotic Control System",
@@ -30718,7 +30750,7 @@
       },
       "costCBills": 0,
       "battleValue": 0,
-      "introductionYear": 2100,
+      "introductionYear": 2755,
       "special": ["Variable weight"],
       "extinctionYear": 2780,
       "reintroductionYear": 3077
@@ -30728,7 +30760,7 @@
     "file": "miscellaneous/other.json",
     "index": 100,
     "id": "improvedshieldedaerosrcs",
-    "sha256": "c5d18420e1f35ec4c37d0570ccf8f970b10dd71e4ac5f5605aab1521a9145428",
+    "sha256": "4edf98f9f8d60289a51a16642e21d46e0c7e753344734d28ae431cad31eb249f",
     "item": {
       "id": "improvedshieldedaerosrcs",
       "name": "Shielded Aerospace Smart Robotic Control System (Improved)",
@@ -30769,7 +30801,7 @@
       },
       "costCBills": 0,
       "battleValue": 0,
-      "introductionYear": 2100,
+      "introductionYear": 2755,
       "special": ["Variable weight"],
       "extinctionYear": 2780,
       "reintroductionYear": 3077
@@ -30779,7 +30811,7 @@
     "file": "miscellaneous/other.json",
     "index": 101,
     "id": "eliteshieldedaerosrcs",
-    "sha256": "c3288350aac2be9e07a762b5d5b0b8671210ed72d12709fc71f5926966ad73cf",
+    "sha256": "1822a02aa10ac109c82210bf9611c69746b022b8ebbf0582439d4224e0b18c4f",
     "item": {
       "id": "eliteshieldedaerosrcs",
       "name": "Shielded Aerospace Smart Robotic Control System (Elite)",
@@ -30820,7 +30852,7 @@
       },
       "costCBills": 0,
       "battleValue": 0,
-      "introductionYear": 2100,
+      "introductionYear": 2755,
       "special": ["Variable weight"],
       "extinctionYear": 2780,
       "reintroductionYear": 3077
@@ -30928,7 +30960,7 @@
     "file": "miscellaneous/other.json",
     "index": 106,
     "id": "autotacticalanalysiscomputer",
-    "sha256": "3313e4925a49460b45da3377178e529b40ea8120bd8a5de1340dcbecb00f2ab9",
+    "sha256": "a21682f6012b512fbfd69883d311988c6fad4f50d607bf06aaa7e2e2740c2ce1",
     "item": {
       "id": "autotacticalanalysiscomputer",
       "name": "Autonomous Tactical Analysis Computer (ATAC)",
@@ -30943,7 +30975,8 @@
       },
       "costCBills": 0,
       "battleValue": 0,
-      "introductionYear": 2700,
+      "introductionYear": 2695,
+      "clanIntroductionYear": 2705,
       "special": ["Variable weight"],
       "extinctionYear": 2780
     }
@@ -31048,7 +31081,7 @@
     "file": "miscellaneous/other.json",
     "index": 111,
     "id": "ejection-seat-industrialmech",
-    "sha256": "e39fc2b6e647063014bfd13e0dcc333f705518578827bd83315203cfb0e75232",
+    "sha256": "b854c822d52c83eeda1140ad05d4bedca84e74df66dc486f4aa62b8a5e12e847",
     "item": {
       "id": "ejection-seat-industrialmech",
       "name": "Ejection Seat (IndustrialMech)",
@@ -31063,7 +31096,7 @@
       },
       "costCBills": 25000,
       "battleValue": 0,
-      "introductionYear": 2445,
+      "introductionYear": 2425,
       "special": []
     }
   },
@@ -31589,7 +31622,7 @@
     "file": "miscellaneous/other.json",
     "index": 129,
     "id": "sprayer-mech",
-    "sha256": "c36adaefe53c8f84b052e562ff3745aae5607f8c0b67fbbe5859801a3c50f9f1",
+    "sha256": "af5a125e3584cc7502872ada3fbd9fd276f507976e3df52c304a0d8b09aeaef3",
     "item": {
       "id": "sprayer-mech",
       "name": "Sprayer (Mech)",
@@ -31604,7 +31637,7 @@
       },
       "costCBills": 1000,
       "battleValue": 0,
-      "introductionYear": 2315,
+      "introductionYear": 2300,
       "special": []
     }
   },
@@ -32427,7 +32460,7 @@
     "file": "miscellaneous/other.json",
     "index": 159,
     "id": "salvage-arm",
-    "sha256": "2973c53075fd5687287c01e3f844811253ffa7c84e71cbae9a324162c112d024",
+    "sha256": "335cdfba903b151511a799e8833f9e05caf89ca6930447d6a6b162e42ff4f32e",
     "item": {
       "id": "salvage-arm",
       "name": "Salvage Arm",
@@ -32442,7 +32475,7 @@
       },
       "costCBills": 50000,
       "battleValue": 0,
-      "introductionYear": 2415,
+      "introductionYear": 2395,
       "special": []
     }
   },
@@ -32450,7 +32483,7 @@
     "file": "miscellaneous/other.json",
     "index": 160,
     "id": "spot-welder",
-    "sha256": "3a3af910fa1562f2407a71fc47de3a15ee3b3d45632a13c935fb84b442de4b5a",
+    "sha256": "72b9557fa9362a237d0b0e491c9c1fafdfcefe34b33ed9a45af48896cd854db7",
     "item": {
       "id": "spot-welder",
       "name": "Spot Welder",
@@ -32469,7 +32502,7 @@
       },
       "costCBills": 75000,
       "battleValue": 5,
-      "introductionYear": 2320,
+      "introductionYear": 2307,
       "special": []
     }
   },
@@ -32504,7 +32537,7 @@
     "file": "miscellaneous/other.json",
     "index": 162,
     "id": "storagebattery",
-    "sha256": "5a4c85cc5a5d58f6e8c48644e54bc244050afa902b5626e5634e50ad7eb88e48",
+    "sha256": "75a7a09d571d0ca9dc91e102b7640d1396488b3d79adf9ae4521ad9fc0b673d5",
     "item": {
       "id": "storagebattery",
       "name": "Energy Storage Battery",
@@ -32519,7 +32552,7 @@
       },
       "costCBills": 1000000,
       "battleValue": 0,
-      "introductionYear": 2131,
+      "introductionYear": 2100,
       "special": []
     }
   },
@@ -32527,7 +32560,7 @@
     "file": "miscellaneous/other.json",
     "index": 163,
     "id": "lightsail",
-    "sha256": "f421e9f45e8f118a20dfade3ffb3e361c91bf61a96247ce0613b3b58294c3c3d",
+    "sha256": "4fcb015f8b9649f68eb39b754b1e1a4f32dabe2a79a29012319e91ec4e5ee1a3",
     "item": {
       "id": "lightsail",
       "name": "Light Sail",
@@ -32568,7 +32601,7 @@
       },
       "costCBills": 0,
       "battleValue": 0,
-      "introductionYear": 2131,
+      "introductionYear": 2100,
       "special": ["Variable weight"]
     }
   },
@@ -32576,7 +32609,7 @@
     "file": "miscellaneous/other.json",
     "index": 164,
     "id": "smallnavalcommscannersuite",
-    "sha256": "05cb4eee7d3043cd3b5be50f811a16b9744d0dae53d246e35f656e8126ab09d3",
+    "sha256": "d987d51a59d409ed658bb9197d5ac2b80e1fd0cbbd03b683deeec69da35ca8a7",
     "item": {
       "id": "smallnavalcommscannersuite",
       "name": "Naval Comm-Scanner Suite (Small)",
@@ -32617,7 +32650,7 @@
       },
       "costCBills": 50000000,
       "battleValue": 0,
-      "introductionYear": 2200,
+      "introductionYear": 2100,
       "special": []
     }
   },
@@ -32625,7 +32658,7 @@
     "file": "miscellaneous/other.json",
     "index": 165,
     "id": "largenavalcommscannersuite",
-    "sha256": "0b22a0f14379bd1b151ea195509b741f4699fb228037cdaa39c0b9f2ca41322f",
+    "sha256": "6a547a0042677d284d4c581679df783b571fb40c434830a552c0ef693d6a37dc",
     "item": {
       "id": "largenavalcommscannersuite",
       "name": "Naval Comm-Scanner Suite (Large)",
@@ -32640,7 +32673,7 @@
       },
       "costCBills": 250000000,
       "battleValue": 0,
-      "introductionYear": 2200,
+      "introductionYear": 2100,
       "special": []
     }
   },
@@ -32694,7 +32727,7 @@
     "file": "miscellaneous/other.json",
     "index": 168,
     "id": "pcmt",
-    "sha256": "93efc241562d6b8fb13722010420db409f97e25a81b1c40439dd8a384fd474f1",
+    "sha256": "0f8dd2f4c7eab33e81b0940e596d4f44aa03893c26b88c502e27b7bc7419f55a",
     "item": {
       "id": "pcmt",
       "name": "Power Collector and Microwave Transmitter (10 Tons)",
@@ -32709,7 +32742,7 @@
       },
       "costCBills": 2000000,
       "battleValue": 0,
-      "introductionYear": 2200,
+      "introductionYear": 2100,
       "special": []
     }
   },
@@ -32717,7 +32750,7 @@
     "file": "miscellaneous/other.json",
     "index": 169,
     "id": "lithiumfusion",
-    "sha256": "7625f9de5613e06262f0a3edf29166fc92a8c9d5161856d6f46cc04d37e67fdf",
+    "sha256": "d76f8cb22cfe0f0503a77d22076375600b1e449ba64ba5a6aa399e94891cc064",
     "item": {
       "id": "lithiumfusion",
       "name": "Lithium-Fusion Battery",
@@ -32732,7 +32765,7 @@
       },
       "costCBills": 0,
       "battleValue": 0,
-      "introductionYear": 2529,
+      "introductionYear": 2515,
       "special": ["Variable weight"]
     }
   },
@@ -33050,7 +33083,7 @@
     "file": "miscellaneous/other.json",
     "index": 182,
     "id": "collapsiblecommandmodule",
-    "sha256": "eaae9ca997588c8e3f9d184e5efe199a22228fc83c1c93e75159ce81c5e31942",
+    "sha256": "8d6e4ec702bf37d57c3e20fb9a39d2bb4a8373bda8cfcddd36be16a704d56ca1",
     "item": {
       "id": "collapsiblecommandmodule",
       "name": "Collapsible Command Module",
@@ -33065,7 +33098,7 @@
       },
       "costCBills": 500000,
       "battleValue": 0,
-      "introductionYear": 2710,
+      "introductionYear": 2695,
       "special": []
     }
   },
@@ -33096,7 +33129,7 @@
     "file": "miscellaneous/other.json",
     "index": 184,
     "id": "extended-fuel-tank",
-    "sha256": "0f79774053480b5d80ec375aa4f4d4052c4d3da890920d066cc9074c2ebc210e",
+    "sha256": "6d187aae6924b32701250d691b7e0ac6277e9ffd50615a9725c387768aa241a2",
     "item": {
       "id": "extended-fuel-tank",
       "name": "Extended Fuel Tank",
@@ -33111,7 +33144,8 @@
       },
       "costCBills": 2000,
       "battleValue": 0,
-      "introductionYear": 2300,
+      "introductionYear": 2295,
+      "clanIntroductionYear": 2300,
       "special": ["Variable weight", "Variable critical slots"]
     }
   },
@@ -33119,7 +33153,7 @@
     "file": "miscellaneous/other.json",
     "index": 185,
     "id": "harjel",
-    "sha256": "330b0ec1964d43302c757141a26d926e80b5700af1c969a935c8281db04c8049",
+    "sha256": "ac67aba83d30658e6613aa42aa02dc3077ea70193abcfe84bffa84333b5420a9",
     "item": {
       "id": "harjel",
       "name": "BattleMech/Vehicle HarJel System",
@@ -33134,7 +33168,7 @@
       },
       "costCBills": 120000,
       "battleValue": 0,
-      "introductionYear": 3115,
+      "introductionYear": 3067,
       "clanIntroductionYear": 3059,
       "special": []
     }
@@ -33333,7 +33367,7 @@
     "file": "miscellaneous/other.json",
     "index": 194,
     "id": "veedropchutestd",
-    "sha256": "adda629feeea310ab5631a69679ada31d68abdfef226420b0b27c09d9b08291c",
+    "sha256": "0a25dc78488b0cb6dd599f37baaa9a56b179dfc985d2dfac66c911b54149eb94",
     "item": {
       "id": "veedropchutestd",
       "name": "Vehicular DropChute (Standard)",
@@ -33366,7 +33400,7 @@
       },
       "costCBills": 1000,
       "battleValue": 0,
-      "introductionYear": 2351,
+      "introductionYear": 2343,
       "special": []
     }
   },
@@ -33374,7 +33408,7 @@
     "file": "miscellaneous/other.json",
     "index": 195,
     "id": "veedropchutecamo",
-    "sha256": "e1732876dfa635712f64557baf80ec491522015c39114b69ba980278a9144e04",
+    "sha256": "7d59a07a983b05eabaa49cd56189f7bb5d592b84b65a4b7af01954484fc2ded8",
     "item": {
       "id": "veedropchutecamo",
       "name": "Vehicular DropChute (Camouflage)",
@@ -33407,7 +33441,7 @@
       },
       "costCBills": 3000,
       "battleValue": 0,
-      "introductionYear": 2353,
+      "introductionYear": 2343,
       "special": []
     }
   },
@@ -33415,7 +33449,7 @@
     "file": "miscellaneous/other.json",
     "index": 196,
     "id": "veedropchutestealth",
-    "sha256": "4ece1c8ce4a6c646daabc7679d9b7a97bf43f6c7387d473ac0a6f000f65e0300",
+    "sha256": "855ab9719d729a89a36be6a7429716d9903b4a6d91b9b2559c5a5f12fee7b347",
     "item": {
       "id": "veedropchutestealth",
       "name": "Vehicular DropChute (Stealth)",
@@ -33448,7 +33482,7 @@
       },
       "costCBills": 5000,
       "battleValue": 0,
-      "introductionYear": 2355,
+      "introductionYear": 2343,
       "special": []
     }
   },
@@ -33456,7 +33490,7 @@
     "file": "miscellaneous/other.json",
     "index": 197,
     "id": "veedropchutereuse",
-    "sha256": "1f8c806740a1a89b928d0643b460f006ad2fecdcb9eb4c0cd7ffc7568d64e877",
+    "sha256": "24c279348e121c2cc2c0ac278afd46a40b6b346058cd26e4c0373716ce94ef7b",
     "item": {
       "id": "veedropchutereuse",
       "name": "Vehicular DropChute (Reusable)",
@@ -33489,7 +33523,7 @@
       },
       "costCBills": 0,
       "battleValue": 0,
-      "introductionYear": 2353,
+      "introductionYear": 2343,
       "special": []
     }
   },
@@ -33636,7 +33670,7 @@
     "file": "miscellaneous/other.json",
     "index": 203,
     "id": "mobilehpg",
-    "sha256": "9642ac6f6f37029e579f9a999164427813e1b8eca3e82185eab54a11c2a7d556",
+    "sha256": "c832aa1d67218262f7e9e551f68958275eccef02eba235869f360d858134d620",
     "item": {
       "id": "mobilehpg",
       "name": "Mobile Hyperpulse Generators (Mobile HPG)",
@@ -33651,7 +33685,7 @@
       },
       "costCBills": 1000000000,
       "battleValue": 0,
-      "introductionYear": 2655,
+      "introductionYear": 2640,
       "special": []
     }
   },
@@ -33659,7 +33693,7 @@
     "file": "miscellaneous/other.json",
     "index": 204,
     "id": "groundmobilehpg",
-    "sha256": "d311376d4528f75980bb98e45c661ac821b033fdcb0e7ec40b834ddd96c8c663",
+    "sha256": "fd3a03c10db4ffff2125b540030a702663827607c50f87807ca074ea3650f86a",
     "item": {
       "id": "groundmobilehpg",
       "name": "Mobile Hyperpulse Generators (Ground-Mobile HPG)",
@@ -33674,7 +33708,7 @@
       },
       "costCBills": 4000000000,
       "battleValue": 0,
-      "introductionYear": 2751,
+      "introductionYear": 2735,
       "special": []
     }
   },
@@ -33797,7 +33831,7 @@
     "file": "miscellaneous/other.json",
     "index": 210,
     "id": "ppc-capacitor",
-    "sha256": "908e1be165a5608ccd827415ffb2d2161833314c42d962bb816791004ab5e929",
+    "sha256": "f1101b49103b9deb30777926c2d4f2da0fedf9ec2f2f9b12f5641f3dc2a79e1a",
     "item": {
       "id": "ppc-capacitor",
       "name": "PPC Capacitor",
@@ -33813,6 +33847,7 @@
       "costCBills": 150000,
       "battleValue": 88,
       "introductionYear": 3060,
+      "clanIntroductionYear": 3101,
       "special": []
     }
   },
@@ -33820,7 +33855,7 @@
     "file": "miscellaneous/other.json",
     "index": 211,
     "id": "aes",
-    "sha256": "4beebcd83de1ab8e914c86d5fef384e952ecc8f75b144042c75e5763bd238b0f",
+    "sha256": "b57b0a6bad173745c9981720b7ce462c2e3e065138aebe094f2988ee2d17e8f9",
     "item": {
       "id": "aes",
       "name": "Actuator Enhancement System (AES)",
@@ -33835,8 +33870,7 @@
       },
       "costCBills": 0,
       "battleValue": 0,
-      "introductionYear": 3108,
-      "clanIntroductionYear": 3070,
+      "introductionYear": 3070,
       "special": ["Variable weight", "Variable critical slots"]
     }
   },
@@ -33891,7 +33925,7 @@
     "file": "miscellaneous/other.json",
     "index": 214,
     "id": "environmental-sealing-mech",
-    "sha256": "36e4aef1b2a24318952cccb0c6969a41b2deee6530fec9f23208a7f55f7f3140",
+    "sha256": "caa5c32867057f96d09e547a4f61fab1434e7d167227669814bf09cdeb87a77d",
     "item": {
       "id": "environmental-sealing-mech",
       "name": "Environmental Sealing (Mech)",
@@ -33910,7 +33944,7 @@
       },
       "costCBills": 0,
       "battleValue": 0,
-      "introductionYear": 2350,
+      "introductionYear": 2295,
       "special": ["Variable weight"]
     }
   },
@@ -33918,7 +33952,7 @@
     "file": "miscellaneous/other.json",
     "index": 215,
     "id": "flotationhull",
-    "sha256": "990e5f532806af218f2d28d152afbb4fa41d48c052e50ebf836edb0d25d4dc52",
+    "sha256": "efa1f664162415bcce954e894ed48e047325ea2af9191bf286e7af9caf614451",
     "item": {
       "id": "flotationhull",
       "name": "Combat Vehicle Chassis Mod (Flotation Hull)",
@@ -33953,7 +33987,7 @@
       },
       "costCBills": 0,
       "battleValue": 0,
-      "introductionYear": 2472,
+      "introductionYear": 2470,
       "special": []
     }
   },
@@ -33961,7 +33995,7 @@
     "file": "miscellaneous/other.json",
     "index": 216,
     "id": "limitedamphibiouschassis",
-    "sha256": "84398ad15e3d8f103ad6459735a4d85d5f74380d0e9d13223579529283f20e6c",
+    "sha256": "ee3344b87fca4ceecaf8e8c54c540daa548b4adeb0348ccf009de4c7d4cb1d43",
     "item": {
       "id": "limitedamphibiouschassis",
       "name": "Combat Vehicle Chassis Mod [Limited Amphibious]",
@@ -33998,7 +34032,7 @@
       },
       "costCBills": 0,
       "battleValue": 0,
-      "introductionYear": 2472,
+      "introductionYear": 2470,
       "special": ["Variable weight"]
     }
   },
@@ -34006,7 +34040,7 @@
     "file": "miscellaneous/other.json",
     "index": 217,
     "id": "fullyamphibiouschassis",
-    "sha256": "0d11443376c9c5a4a4624852a19a18b0f29a9ae664b4a7ee2e5a15e830d7baaa",
+    "sha256": "13763eadad2a05ff798340302ea0eaf40f4e2d1dcbc988f66ce1da2d815c0c3a",
     "item": {
       "id": "fullyamphibiouschassis",
       "name": "Combat Vehicle Chassis Mod [Fully Amphibious]",
@@ -34043,7 +34077,7 @@
       },
       "costCBills": 0,
       "battleValue": 0,
-      "introductionYear": 2474,
+      "introductionYear": 2470,
       "special": ["Variable weight"]
     }
   },
@@ -34051,7 +34085,7 @@
     "file": "miscellaneous/other.json",
     "index": 218,
     "id": "cvdunebuggychassis",
-    "sha256": "ee8a536d7c84774d7739995d055dd1aee1bee130f67fc86267e091cb02a4e5c1",
+    "sha256": "67c4a1ecd489fce6add4c65cac25b3e56546fe0714e129b777d6a81af2b3bd12",
     "item": {
       "id": "cvdunebuggychassis",
       "name": "Combat Vehicle Chassis Mod [Dune Buggy]",
@@ -34090,7 +34124,7 @@
       },
       "costCBills": 0,
       "battleValue": 0,
-      "introductionYear": 2471,
+      "introductionYear": 2470,
       "special": []
     }
   },
@@ -34217,7 +34251,7 @@
     "file": "miscellaneous/other.json",
     "index": 224,
     "id": "svdunebuggychassis",
-    "sha256": "a64a3ccf8d7d5162937f5a614e886a882e964261a88a699ffbeae385e253423f",
+    "sha256": "e65967b71f2f2465d8e27c7fcc321fc39a7d2969d09e9f6ca3d16d46e64c8c38",
     "item": {
       "id": "svdunebuggychassis",
       "name": "SV Chassis Mod [Dune Buggy]",
@@ -34256,7 +34290,7 @@
       },
       "costCBills": 0,
       "battleValue": 0,
-      "introductionYear": 2471,
+      "introductionYear": 2470,
       "special": []
     }
   },
@@ -34632,7 +34666,7 @@
     "file": "miscellaneous/other.json",
     "index": 240,
     "id": "shoulderturret",
-    "sha256": "fdc93b1491aa56fae338b65c410a7b69e4fb62a3be1edad657d514fffb31f96a",
+    "sha256": "84ade01090774d8d23b0a4cf3f0e4ce64c3b43d8cee870d9c654b8f42e1166ad",
     "item": {
       "id": "shoulderturret",
       "name": "BattleMech Turret (Shoulder)",
@@ -34647,8 +34681,7 @@
       },
       "costCBills": 0,
       "battleValue": 0,
-      "introductionYear": 3082,
-      "clanIntroductionYear": 2450,
+      "introductionYear": 2450,
       "special": ["Variable weight"]
     }
   },
@@ -34656,7 +34689,7 @@
     "file": "miscellaneous/other.json",
     "index": 241,
     "id": "headturret",
-    "sha256": "c4454a4f6b75ff59a162c87b5aeac85ac8544f2c11e8a6e1b797b2e69c72c918",
+    "sha256": "804732b1ed0c960ee9752b7138b61439a32e293707b8ecb51fd64b2dac117adb",
     "item": {
       "id": "headturret",
       "name": "BattleMech Turret (Head)",
@@ -34671,8 +34704,7 @@
       },
       "costCBills": 0,
       "battleValue": 0,
-      "introductionYear": 3082,
-      "clanIntroductionYear": 2450,
+      "introductionYear": 2450,
       "special": ["Variable weight"]
     }
   },
@@ -34680,7 +34712,7 @@
     "file": "miscellaneous/other.json",
     "index": 242,
     "id": "quadturret",
-    "sha256": "459b2f6b04cd0ef7eeb8b34260195b65245efad07793b50e821f9d197b130046",
+    "sha256": "331af4c42704d3971017bc831c78afb97f1c15aa80ef7fee3aea0040a4cd484a",
     "item": {
       "id": "quadturret",
       "name": "BattleMech Turret (Quad)",
@@ -34695,8 +34727,7 @@
       },
       "costCBills": 0,
       "battleValue": 0,
-      "introductionYear": 3079,
-      "clanIntroductionYear": 2320,
+      "introductionYear": 2320,
       "special": ["Variable weight"]
     }
   },
@@ -34777,7 +34808,7 @@
     "file": "miscellaneous/other.json",
     "index": 246,
     "id": "baextendedlifesupport",
-    "sha256": "488814e605073cba517c898d8cf32c4c5c91536a5fac298179c88d9ba3e397b4",
+    "sha256": "d1ce1e445605f8bed81d2c5f9b68958941e9a78dcf5f8f40cf83d1bf0d0d259e",
     "item": {
       "id": "baextendedlifesupport",
       "name": "Extended Life Support",
@@ -34792,7 +34823,7 @@
       },
       "costCBills": 10000,
       "battleValue": 0,
-      "introductionYear": 2715,
+      "introductionYear": 2707,
       "special": []
     }
   },
@@ -34800,7 +34831,7 @@
     "file": "miscellaneous/other.json",
     "index": 247,
     "id": "bafueltank",
-    "sha256": "716da0a71e3228d58a6a0c95a394091c5d209701a8390ff439752fce99a6dc40",
+    "sha256": "b46e348bc3ca4c27d7bc870e66fde212eaaa275793cf4037ea59e356276a5001",
     "item": {
       "id": "bafueltank",
       "name": "Fuel Tank",
@@ -34815,7 +34846,7 @@
       },
       "costCBills": 500,
       "battleValue": 0,
-      "introductionYear": 2744,
+      "introductionYear": 2735,
       "special": []
     }
   },
@@ -35079,7 +35110,7 @@
     "file": "miscellaneous/other.json",
     "index": 259,
     "id": "ba-manipulators-cargo-lifter",
-    "sha256": "7a332be8c0dd624f5d93fbe1d92872255139ce85970ec632b429b21f101947f2",
+    "sha256": "f5fb0c57e29c4a2c1fba999e71cee819b139b27c11a6c90ca649796809c4c01d",
     "item": {
       "id": "ba-manipulators-cargo-lifter",
       "name": "BA Manipulators [Cargo Lifter]",
@@ -35094,7 +35125,7 @@
       },
       "costCBills": 0,
       "battleValue": 0,
-      "introductionYear": 2110,
+      "introductionYear": 2100,
       "special": ["Variable weight"]
     }
   },
@@ -35125,7 +35156,7 @@
     "file": "miscellaneous/other.json",
     "index": 261,
     "id": "basalvagearm",
-    "sha256": "82f9f625f6db281e3b2fc33419a6fef83450f687a78409101841af6fbf9416a0",
+    "sha256": "8e69c794c4d8d6e8c8bec54834e88a855600c323c7a799facfa944e67e01013f",
     "item": {
       "id": "basalvagearm",
       "name": "BA Manipulators [Salvage Arm]",
@@ -35140,7 +35171,7 @@
       },
       "costCBills": 50000,
       "battleValue": 0,
-      "introductionYear": 2415,
+      "introductionYear": 2405,
       "special": []
     }
   },
@@ -35148,7 +35179,7 @@
     "file": "miscellaneous/other.json",
     "index": 262,
     "id": "babattleclawmagnets",
-    "sha256": "7a7de0fadbb0d3e6d26ca7393ddd37a34e8a370500f8da01c37cc689d44d920a",
+    "sha256": "6ce89ed28d185526a033a5405a28e298f50c7886befcb4032f61daaa2db93ff2",
     "item": {
       "id": "babattleclawmagnets",
       "name": "BA Manipulator Adaptation [Magnetic Battle Claw]",
@@ -35163,7 +35194,8 @@
       },
       "costCBills": 12500,
       "battleValue": 1.5,
-      "introductionYear": 3055,
+      "introductionYear": 3048,
+      "clanIntroductionYear": 3058,
       "special": []
     }
   },
@@ -35171,7 +35203,7 @@
     "file": "miscellaneous/other.json",
     "index": 263,
     "id": "baheavybattleclawmagnets",
-    "sha256": "fe1b4c9ca73ce0bfddfeb4fcbd646f98f12049916aec9be1ae35060626efbacb",
+    "sha256": "3207dd7adc601a804c7b2e7a23c3701628ff37992ea2ebbcbfb27536682d3893",
     "item": {
       "id": "baheavybattleclawmagnets",
       "name": "BA Manipulator Adaptation [Heavy Magnetic Battle Claw]",
@@ -35186,7 +35218,8 @@
       },
       "costCBills": 31250,
       "battleValue": 1.5,
-      "introductionYear": 3055,
+      "introductionYear": 3048,
+      "clanIntroductionYear": 3058,
       "special": []
     }
   },
@@ -35194,7 +35227,7 @@
     "file": "miscellaneous/other.json",
     "index": 264,
     "id": "babasicmanipulatormineclearance",
-    "sha256": "a2e899cb933b63fcca16b345b2275911c204cc618aa9247374fa21dc776b2e6f",
+    "sha256": "c85811cc5a648c87076a9902dff75ce4349ed8ae9850ca26eb37dd533e2e92b2",
     "item": {
       "id": "babasicmanipulatormineclearance",
       "name": "BA Manipulator Adaptation [Mine Clearance Equipment]",
@@ -35209,7 +35242,8 @@
       },
       "costCBills": 7500,
       "battleValue": 0,
-      "introductionYear": 3057,
+      "introductionYear": 3050,
+      "clanIntroductionYear": 3063,
       "special": []
     }
   },
@@ -35217,7 +35251,7 @@
     "file": "miscellaneous/other.json",
     "index": 265,
     "id": "babattleclawvibro",
-    "sha256": "e82f8cb99b946a1ab729285d2008c99a245a63241f32262d58ec79fac06b9fee",
+    "sha256": "ec296ca307990768d25380a9ff788818dcc77537e74d8824e5863233a562a523",
     "item": {
       "id": "babattleclawvibro",
       "name": "BA Manipulator Adaptation [Vibro-Claw]",
@@ -35232,7 +35266,8 @@
       },
       "costCBills": 15000,
       "battleValue": 1,
-      "introductionYear": 3054,
+      "introductionYear": 3048,
+      "clanIntroductionYear": 3062,
       "special": []
     }
   },
@@ -35240,7 +35275,7 @@
     "file": "miscellaneous/other.json",
     "index": 266,
     "id": "baheavybattleclawvibro",
-    "sha256": "c7524b08169934efecee4cab1123fce0f84618c8933c6aeee822b6e76349b522",
+    "sha256": "b6ccb971e5b118acc3101737d682cfc5aecf6b8621f4ae4f6bf65ae3a49f2e80",
     "item": {
       "id": "baheavybattleclawvibro",
       "name": "BA Manipulator Adaptation [Heavy Vibro-Claw]",
@@ -35255,7 +35290,8 @@
       },
       "costCBills": 30000,
       "battleValue": 1,
-      "introductionYear": 3054,
+      "introductionYear": 3048,
+      "clanIntroductionYear": 3062,
       "special": []
     }
   },
@@ -35263,7 +35299,7 @@
     "file": "miscellaneous/other.json",
     "index": 267,
     "id": "bamea",
-    "sha256": "f792785c46707dcdfee469ea880b096955f7c08ea30efcced6f3ac19af470f45",
+    "sha256": "c53485ea5359cd2c3ded595e0367de109c3a59588e5be28ae85f429e40269282",
     "item": {
       "id": "bamea",
       "name": "BA Manipulator Adaptation [Modular Equipment Adaptor]",
@@ -35278,7 +35314,8 @@
       },
       "costCBills": 10000,
       "battleValue": 0,
-      "introductionYear": 3058,
+      "introductionYear": 3047,
+      "clanIntroductionYear": 3061,
       "special": []
     }
   },
@@ -35373,7 +35410,7 @@
     "file": "miscellaneous/other.json",
     "index": 271,
     "id": "jump-booster-ba",
-    "sha256": "3f0f2504ae564b18347bfffdf3c9cfff009916f8a63bfe24c24b899256943c92",
+    "sha256": "a109b9a1cbb9a4133736798348835515d7baacb25d1506a1b5bdb4bf0ee652b3",
     "item": {
       "id": "jump-booster-ba",
       "name": "Jump Booster [BA]",
@@ -35388,7 +35425,8 @@
       },
       "costCBills": 75000,
       "battleValue": 0,
-      "introductionYear": 3051,
+      "introductionYear": 3045,
+      "clanIntroductionYear": 3062,
       "special": []
     }
   },
@@ -35810,7 +35848,7 @@
     "file": "miscellaneous/other.json",
     "index": 290,
     "id": "bomb-bay",
-    "sha256": "c44acae4c82e08742800053cfcd96549c84cf23a8f857166acfe488503402edf",
+    "sha256": "423dd4d6d931767cfd87e6b9f87ae671b8401935f9d54b3a9fe226903be14229",
     "item": {
       "id": "bomb-bay",
       "name": "Bomb Bay",
@@ -35825,7 +35863,8 @@
       },
       "costCBills": 5000,
       "battleValue": 0,
-      "introductionYear": 2684,
+      "introductionYear": 2680,
+      "clanIntroductionYear": 2684,
       "special": []
     }
   },
@@ -35875,7 +35914,7 @@
     "file": "miscellaneous/other.json",
     "index": 293,
     "id": "b-pod",
-    "sha256": "a3032a1fa6890f0bc7414401e1ca868f2907a558650463799fc61cab45de97d7",
+    "sha256": "c5df7e42c8fb937b7620f1b5f7a5cbef639962e61c773e87e98ae5b41e448ac9",
     "item": {
       "id": "b-pod",
       "name": "B-Pod",
@@ -35894,7 +35933,7 @@
       },
       "costCBills": 2500,
       "battleValue": 2,
-      "introductionYear": 3068,
+      "introductionYear": 3063,
       "clanIntroductionYear": 3060,
       "special": ["anti-battle-armor", "one-shot"]
     }

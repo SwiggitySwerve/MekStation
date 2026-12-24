@@ -28,6 +28,7 @@ import {
   movementCostContextForStep,
   type IMovementCostContext,
 } from './calculations';
+import { landBudgetFor } from './costContext';
 import {
   calculateGroundPathTurningMpCost,
   prepareGroundPathTurningMpCost,
@@ -275,6 +276,7 @@ function resolveMovementCostContext(
   const baseContext = input.movementContext;
   return {
     ...baseContext,
+    ...landBudgetFor(input.movementType, input.capability),
     ...(baseContext?.declaredMovementType === undefined
       ? { declaredMovementType: input.movementType }
       : {}),

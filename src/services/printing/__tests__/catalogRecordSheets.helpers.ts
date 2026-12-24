@@ -49,7 +49,6 @@ import {
 import { parseUnit } from '@/services/units/unitLoaderService/unitContractAdapter';
 import { unitLoaderService } from '@/services/units/unitLoaderService/unitLoader';
 import { mapToVehicleState } from '@/services/units/unitLoaderService/vehicleMapping';
-import { getStructurePoints } from '@/types/construction/InternalStructureType';
 import { configurationRegistry } from '@/types/construction/mechConfigRegistry';
 import { UnitContract, type IUnitContract } from '@/types/contracts';
 import { WeaponCategory } from '@/types/equipment';
@@ -59,6 +58,7 @@ import {
   computeInfantryStateBV,
 } from '@/unit-editor/infantryState';
 import { computeProtoMechBVFromState } from '@/unit-editor/protoMechState';
+import { getBattleMechLocationStructurePoints } from '@/utils/construction/armorCalculations/limits';
 import { calculateBattleArmorBVFromState } from '@/utils/construction/battlearmor/battleArmorBVAdapter';
 import { calculateBattleValueForUnit } from '@/utils/construction/battleValueCalculations';
 import { contractUnitToBVUnit } from '@/utils/construction/contractBVUnitAdapter';
@@ -662,7 +662,10 @@ export function verifyCatalogUnit(
           `structure.${id}`,
           data.structure.locations.find((location) => location.location === id)
             ?.points,
-          getStructurePoints(state.tonnage, id),
+          getBattleMechLocationStructurePoints(state.tonnage, id, {
+            configuration: state.configuration,
+            frankenStructure: state.frankenStructure,
+          }),
         );
         for (const [kind, locations] of locationGroups)
           check(

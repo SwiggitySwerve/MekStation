@@ -16,7 +16,6 @@ import {
   type IINarcPodState,
   type IUnitGameState,
 } from '@/types/gameplay';
-import { hexDistance } from '@/utils/gameplay/hexMath';
 import { carriedWeaponLimb } from '@/utils/gameplay/physicalAttacks/carriedWeapons';
 import { physicalAttackCircumstances } from '@/utils/gameplay/physicalAttacks/circumstances';
 import {
@@ -27,6 +26,7 @@ import { getEligiblePhysicalAttacks } from '@/utils/gameplay/physicalAttacks/eli
 import { buildPhysicalTerrainContext } from '@/utils/gameplay/physicalAttacks/terrain';
 import { isZweihanderPhysicalAttackType } from '@/utils/gameplay/physicalAttacks/types';
 import { isAirborneVTOLOrWiGEForPhysicalAttack } from '@/utils/gameplay/physicalAttacks/unitState';
+import { isAdjacentEnemy } from '@/utils/gameplay/physicalTiming';
 import { hasSPA } from '@/utils/gameplay/spaModifiers';
 import {
   buildINarcPodBrushOffTargetOptions,
@@ -61,12 +61,8 @@ export function buildMeleeTargets({
   for (const [unitId, unitState] of Object.entries(
     session.currentState.units,
   )) {
-    if (unitState.side === selected.unit.side) continue;
-    if (unitState.destroyed) continue;
     if (isHidden(unitId)) continue;
-    if (hexDistance(selected.state.position, unitState.position) !== 1) {
-      continue;
-    }
+    if (!isAdjacentEnemy(selected.state, unitState)) continue;
 
     const carrierName =
       session.units.find((u) => u.id === unitId)?.name ?? unitId;

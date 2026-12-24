@@ -99,6 +99,62 @@ export function isSelfSuppliedArm(
   );
 }
 
+/**
+ * To-hit steps past short range of infantry weapons that reach 4 or more, as
+ * [last hex, modifier]. MegaMek 48fcb2f64, Compute.java:1767-1838. Shorter
+ * weapons follow the usual +2 and +4 of their brackets.
+ */
+const LONG_ARM_RANGE_STEPS: Readonly<
+  Record<number, readonly (readonly [number, number])[]>
+> = {
+  4: [
+    [4, 0],
+    [6, 1],
+    [8, 2],
+    [10, 3],
+    [12, 4],
+  ],
+  5: [
+    [5, 0],
+    [7, 1],
+    [10, 2],
+    [12, 3],
+    [15, 4],
+  ],
+  6: [
+    [6, 0],
+    [9, 1],
+    [12, 2],
+    [15, 4],
+    [18, 5],
+  ],
+  7: [
+    [7, 0],
+    [10, 1],
+    [14, 2],
+    [17, 4],
+    [21, 6],
+  ],
+};
+
+/**
+ * The range modifier of an infantry weapon that reaches 4 or more, for a target
+ * in another hex; undefined where the ordinary range bracket already says it.
+ */
+export function longArmRangeModifier(
+  unit: IFiringUnit,
+  weapon: IWeaponIdentityCandidate,
+  distance: number,
+): number | undefined {
+  const kind = firingInfantryKind(unit);
+  if (!kind) return undefined;
+  const primary = personalInfantryWeapon(weapon, kind === 'platoon');
+  if (!primary) return undefined;
+  return LONG_ARM_RANGE_STEPS[primary.longRange / 3]?.find(
+    ([lastHex]) => distance <= lastHex,
+  )?.[1];
+}
+
 /** Compute.java:1676-1686,1724-1875. InfantryWeapon.java:191-195
  * returns three times infantryRange as the long range.
  */

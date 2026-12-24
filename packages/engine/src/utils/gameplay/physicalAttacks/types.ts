@@ -18,6 +18,8 @@ export const CORE_PHYSICAL_ATTACK_TYPES = [
   'brush-off',
   'grapple',
   'break-grapple',
+  // A squad's attack on the 'Mech in its hex.
+  'leg-attack',
 ] as const;
 
 export const SUPPORTED_PHYSICAL_WEAPON_ATTACK_TYPES = [
@@ -72,8 +74,9 @@ const PHYSICAL_WEAPON_LABELS: Readonly<
   vibroblade: 'Vibroblade',
 };
 
-/** A hand weapon's name, or the attack type itself for any other attack. */
+/** A hand weapon's name, or the attack type itself for most other attacks. */
 export function physicalAttackTypeLabel(attackType: string): string {
+  if (attackType === 'leg-attack') return 'Leg Attack';
   return (
     (PHYSICAL_WEAPON_LABELS as Readonly<Partial<Record<string, string>>>)[
       attackType
@@ -261,7 +264,14 @@ export type PhysicalAttackInvalidReason =
   | 'WeaponDamaged'
   | 'TargetNotInArc'
   | 'RequiredSpaMissing'
-  | 'DestinationBlocked';
+  | 'DestinationBlocked'
+  | 'AttackerNotSquad'
+  | 'SquadFiredThisTurn'
+  | 'SquadFlying'
+  | 'SquadBurdened'
+  | 'SquadJumpedOnBooster'
+  | 'SquadSwarming'
+  | 'TargetNotInWater';
 
 export interface IPhysicalAttackElevationContext {
   readonly attackerBaseElevation: number;

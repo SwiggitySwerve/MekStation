@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /* eslint-disable @typescript-eslint/no-require-imports -- a CommonJS CLI */
 /**
- * Per-test-file result cache for Jest (`npm run test:cached`), after T3 Code's
+ * Per-test-file result cache for Jest, which the test jobs in CI run, after T3 Code's
  * `test:cached`: skip a test file when an earlier run already passed with the
  * same inputs, re-run a sample of those skips to prove the cache is honest, and
  * run everything whenever there is any doubt.

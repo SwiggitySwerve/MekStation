@@ -12,6 +12,7 @@ const system = (name: string, population = 0): IStarSystem => ({
   position: { x: 0, y: 0 },
   faction: 'Federated Suns',
   factionCodes: ['FS'],
+  ownerColors: ['#0072bc'],
   color: '#ffdd00',
   isClan: false,
   isAbandoned: false,

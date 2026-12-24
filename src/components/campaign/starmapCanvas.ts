@@ -7,6 +7,7 @@ import {
   type IStarmapView,
   type StarmapDisplayProps,
 } from './StarmapDisplay.model';
+import { ownerColors, type IRealm, type IRealmLoop } from './starmapRealms';
 
 export interface IStarmapScene extends Pick<
   StarmapDisplayProps,
@@ -19,6 +20,9 @@ export interface IStarmapScene extends Pick<
   /** Capitals, then the most populous first: the first names drawn keep their place. */
   readonly systems: readonly IStarmapDisplaySystem[];
   readonly hoveredSystem: string | null;
+  readonly realms: readonly IRealm[];
+  /** The systems one jump from the selected one. */
+  readonly inJump: readonly IStarmapDisplaySystem[];
 }
 
 interface ISize {
@@ -40,8 +44,21 @@ const TAG_FONT = `bold 11px ${FONT}`;
 const BACKGROUND = '#0b1120';
 const SELECTED = '#fbbf24';
 const ROUTE = '#fde68a';
-/** Half the usual distance between neighbours, so that a realm closes up. */
-const TERRITORY_LY = 13;
+const JUMP_LINE = '#22d3ee';
+const LAND_ALPHA = 0.3;
+const STRIPE_ALPHA = 0.5;
+/** Pixels of one colour in the border of a disputed system. */
+const DASH = 6;
+/** Pixels; a shorter side of an outline is joined with the next. */
+const MIN_SIDE = 4;
+/** A dot below this radius has eight corners: nobody sees them, and it is quicker. */
+const SMALL_DOT = 2.5;
+const OCTAGON = Array.from({ length: 7 }, (_, corner) => {
+  const angle = ((corner + 1) * Math.PI) / 4;
+  return [Math.cos(angle), Math.sin(angle)] as const;
+});
+/** A system this far off the screen may still have its dot or name on it. */
+const NAME_MARGIN = 40;
 const MAX_NAMES = 140;
 /** Below this zoom names would hide the map, so only a few are drawn. */
 const FEW_NAMES_ZOOM = 1;
@@ -72,52 +89,141 @@ export function drawStarmap(
   ctx.fillStyle = BACKGROUND;
   ctx.fillRect(0, 0, size.width, size.height);
 
-  const territory = TERRITORY_LY * view.zoom;
-  const shown = visibleSystems(scene.systems, view, size, territory);
-  const byColor = groupByColor(shown);
-  const realms = groupByColor(shown.filter(({ isAbandoned }) => !isAbandoned));
-
-  ctx.globalAlpha = 0.16;
-  fillCircles(ctx, realms, view, territory);
-  ctx.globalAlpha = 1;
+  drawRealms(ctx, scene.realms, view, size);
   drawJumpRange(ctx, scene, view);
+  drawJumpLines(ctx, scene, view);
   drawRoute(ctx, scene.route, view);
   const radius = dotRadius(view.zoom);
-  fillCircles(ctx, byColor, view, radius);
+  const shown = visibleSystems(scene.systems, view, size, NAME_MARGIN);
+  drawDots(ctx, shown, view, radius);
   drawMarks(ctx, scene, view, radius);
   drawNames(ctx, scene, shown, view, radius);
 }
 
-function groupByColor(
-  systems: readonly IStarmapDisplaySystem[],
-): ReadonlyMap<string, readonly IStarmapDisplaySystem[]> {
-  const groups = new Map<string, IStarmapDisplaySystem[]>();
-  for (const system of systems) {
-    const same = groups.get(system.color);
-    if (same) same.push(system);
-    else groups.set(system.color, [system]);
+/** Each realm's land in its colour, with its border just inside the edge. */
+function drawRealms(
+  ctx: CanvasRenderingContext2D,
+  realms: readonly IRealm[],
+  view: IStarmapView,
+  size: ISize,
+): void {
+  const isShown = (loop: IRealmLoop): boolean =>
+    loop.right * view.zoom + view.x >= 0 &&
+    loop.left * view.zoom + view.x <= size.width &&
+    loop.bottom * view.zoom + view.y >= 0 &&
+    loop.top * view.zoom + view.y <= size.height;
+  const shown = realms.flatMap((realm) => {
+    const loops = realm.loops.filter(isShown);
+    return loops.length > 0 ? [{ ...realm, loops }] : [];
+  });
+
+  for (const { colors, loops, stripes } of shown) {
+    ctx.globalAlpha = stripes.length > 0 ? STRIPE_ALPHA : LAND_ALPHA;
+    colors.forEach((color, index) => {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      for (const loop of stripes[index]?.filter(isShown) ?? loops) {
+        traceLoop(ctx, loop, view, 0);
+      }
+      ctx.fill();
+    });
   }
-  return groups;
+  ctx.globalAlpha = 1;
+  const width = view.zoom < 1 ? 1.25 : 2.5;
+  ctx.lineWidth = width;
+  for (const { colors, loops } of shown) {
+    ctx.beginPath();
+    // Half a line inside, so that two neighbours' borders lie side by side.
+    for (const loop of loops) traceLoop(ctx, loop, view, width / 2);
+    colors.forEach((color, index) => {
+      if (colors.length > 1) {
+        ctx.setLineDash([DASH, DASH * (colors.length - 1)]);
+        ctx.lineDashOffset = -DASH * index;
+      }
+      ctx.strokeStyle = color;
+      ctx.stroke();
+    });
+    if (colors.length > 1) ctx.setLineDash([]);
+  }
+  ctx.lineDashOffset = 0;
 }
 
-/** One path for each colour: thousands of circles cost a few calls. */
-function fillCircles(
+/**
+ * Adds `loop` to the path, moved `inset` pixels into the realm. Corners too
+ * close together to see are left out, which halves the work of an overview.
+ */
+function traceLoop(
   ctx: CanvasRenderingContext2D,
-  byColor: ReadonlyMap<string, readonly IStarmapDisplaySystem[]>,
+  { points, inward }: IRealmLoop,
+  view: IStarmapView,
+  inset: number,
+): void {
+  let lastX = Infinity;
+  let lastY = Infinity;
+  for (let at = 0; at < points.length; at += 2) {
+    const x = points[at] * view.zoom + view.x + inward[at] * inset;
+    const y = points[at + 1] * view.zoom + view.y + inward[at + 1] * inset;
+    if (at === 0) ctx.moveTo(x, y);
+    else if (Math.abs(x - lastX) + Math.abs(y - lastY) < MIN_SIDE) continue;
+    else ctx.lineTo(x, y);
+    lastX = x;
+    lastY = y;
+  }
+  ctx.closePath();
+}
+
+/** One path for each colour: thousands of dots cost a few calls. */
+function drawDots(
+  ctx: CanvasRenderingContext2D,
+  systems: readonly IStarmapDisplaySystem[],
   view: IStarmapView,
   radius: number,
 ): void {
-  for (const [color, systems] of byColor) {
+  const byColor = new Map<string, IStarmapDisplaySystem[]>();
+  for (const system of systems) {
+    const same = byColor.get(system.color);
+    if (same) same.push(system);
+    else byColor.set(system.color, [system]);
+  }
+  const isSmall = radius < SMALL_DOT;
+  for (const [color, same] of byColor) {
     ctx.fillStyle = color;
     ctx.beginPath();
-    for (const { position } of systems) {
+    for (const { position } of same) {
       const x = position.x * view.zoom + view.x;
       const y = position.y * view.zoom + view.y;
       ctx.moveTo(x + radius, y);
-      ctx.arc(x, y, radius, 0, Math.PI * 2);
+      if (isSmall) {
+        for (const [dx, dy] of OCTAGON) {
+          ctx.lineTo(x + dx * radius, y + dy * radius);
+        }
+      } else ctx.arc(x, y, radius, 0, Math.PI * 2);
     }
     ctx.fill();
   }
+  for (const system of systems) drawOwnerSlices(ctx, system, view, radius);
+}
+
+/** A disputed system's dot, cut into its owners' colours. */
+function drawOwnerSlices(
+  ctx: CanvasRenderingContext2D,
+  system: IStarmapDisplaySystem,
+  view: IStarmapView,
+  radius: number,
+): void {
+  const colors = ownerColors(system);
+  if (colors.length < 2) return;
+  const x = system.position.x * view.zoom + view.x;
+  const y = system.position.y * view.zoom + view.y;
+  const slice = (Math.PI * 2) / colors.length;
+  colors.forEach((color, index) => {
+    const start = index * slice - Math.PI / 2;
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.arc(x, y, radius, start, start + slice);
+    ctx.fill();
+  });
 }
 
 function drawJumpRange(
@@ -135,6 +241,29 @@ function drawJumpRange(
   ctx.setLineDash([]);
 }
 
+function drawJumpLines(
+  ctx: CanvasRenderingContext2D,
+  { systems, selectedSystem, inJump }: IStarmapScene,
+  view: IStarmapView,
+): void {
+  const from = systems.find(({ id }) => id === selectedSystem);
+  if (!from) return;
+  ctx.strokeStyle = JUMP_LINE;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  for (const { position } of inJump) {
+    ctx.moveTo(
+      from.position.x * view.zoom + view.x,
+      from.position.y * view.zoom + view.y,
+    );
+    ctx.lineTo(
+      position.x * view.zoom + view.x,
+      position.y * view.zoom + view.y,
+    );
+  }
+  ctx.stroke();
+}
+
 function drawRoute(
   ctx: CanvasRenderingContext2D,
   route: IStarmapScene['route'],
@@ -142,7 +271,7 @@ function drawRoute(
 ): void {
   if (!route || route.length < 2) return;
   ctx.strokeStyle = ROUTE;
-  ctx.lineWidth = 2;
+  ctx.lineWidth = 3;
   ctx.beginPath();
   route.forEach((point, index) => {
     const x = point.x * view.zoom + view.x;

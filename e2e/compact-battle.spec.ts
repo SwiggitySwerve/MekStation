@@ -23,26 +23,39 @@ const orders = (page: Page) => page.getByTestId('compact-orders');
 const viewport = (width: number, height: number) => ({ width, height });
 
 /** A round face still owns the full 44px touch square. A missed corner
- * can otherwise activate the hex under the map tool. */
-async function expectTouchSquare(control: Locator) {
-  const hits = await control.evaluate((button) => {
-    const b = button.getBoundingClientRect();
-    const x = b.left + b.width / 2;
-    const y = b.top + b.height / 2;
-    const hit = (dx: number, dy: number) => {
-      const node = document.elementFromPoint(x + dx, y + dy);
-      return (
-        button.contains(node) || {
-          width: innerWidth,
-          height: innerHeight,
-          hit: node?.closest('[data-testid]')?.getAttribute('data-testid'),
-          at: [x + dx, y + dy],
-        }
-      );
-    };
-    return [hit(0, 0), hit(-20, -20), hit(20, -20), hit(-20, 20), hit(20, 20)];
-  });
-  expect.soft(hits, control.toString()).toEqual([true, true, true, true, true]);
+ * can otherwise activate the hex under the map tool. Several controls are
+ * measured in one step, because each step waits for the drawn map. */
+async function expectTouchSquare(...controls: Locator[]) {
+  const all = controls.reduce((some, control) => some.or(control));
+  await expect(all).toHaveCount(controls.length);
+  const hits = await all.evaluateAll((buttons) =>
+    buttons.map((button) => {
+      const b = button.getBoundingClientRect();
+      const x = b.left + b.width / 2;
+      const y = b.top + b.height / 2;
+      const hit = (dx: number, dy: number) => {
+        const node = document.elementFromPoint(x + dx, y + dy);
+        return (
+          button.contains(node) || {
+            width: innerWidth,
+            height: innerHeight,
+            hit: node?.closest('[data-testid]')?.getAttribute('data-testid'),
+            at: [x + dx, y + dy],
+          }
+        );
+      };
+      return [
+        hit(0, 0),
+        hit(-20, -20),
+        hit(20, -20),
+        hit(-20, 20),
+        hit(20, 20),
+      ];
+    }),
+  );
+  expect
+    .soft(hits, all.toString())
+    .toEqual(controls.map(() => [true, true, true, true, true]));
 }
 
 /** Dense single-line choices leave room for the board. The grip and
@@ -1604,6 +1617,33 @@ async function withLowBuilding(page: Page) {
   });
 }
 
+/** Every player unit still to act stands still or holds its fire, through the
+ * store functions behind those buttons. A press redraws the whole battle, so
+ * pressing for each unit takes most of a test's time. */
+async function finishTurns(page: Page, order: 'stand' | 'hold') {
+  await page.waitForFunction((order) => {
+    const store = window.__ZUSTAND_STORES__!.gameplay;
+    const host = store.getState().interactiveSession!;
+    const side = (id: string) =>
+      host.getSession().units.find((unit) => unit.id === id)?.side;
+    for (;;) {
+      const id = host.getActiveUnitId();
+      if (!id) return true;
+      if (side(id) !== 'player') return false;
+      store.getState().selectUnit(id);
+      if (order === 'hold') store.getState().holdFire();
+      else {
+        const { movementIntent, lockIn, commitComposedMovement } =
+          store.getState();
+        const still = 'stationary' as Parameters<typeof lockIn>[0];
+        lockIn(still);
+        commitComposedMovement(movementIntent, still);
+      }
+      if (host.getActiveUnitId() === id) throw new Error(order + ' refused');
+    }
+  }, order);
+}
+
 /** The enemy closes in: an Awesome ends its move behind the low building, a
  * Thunderbolt inside it and a Warhammer beside it. No battle modifiers, so the
  * drawn weather and light do not change the odds. */
@@ -1624,11 +1664,8 @@ async function readyToFire(page: Page) {
   const choice = page.getByRole('button', { name: 'Go first', exact: true });
   await expect(choice.or(orders(page))).toBeVisible();
   if (await choice.isVisible()) await choice.tap();
-  for (let i = 0; i < 4; i++) {
-    await orders(page).tap();
-    await page.getByTestId('movement-lock-in-btn').tap();
-    await expect(panel(page)).toBeHidden();
-  }
+  await expect(orders(page)).toBeEnabled();
+  await finishTurns(page, 'stand');
   await advance(page).tap();
   await expect(page.getByTestId('attack-intent-composer')).toBeVisible();
   await expect(orders(page)).toBeHidden();
@@ -1736,22 +1773,14 @@ async function checkFiringRails(page: Page) {
 
 test('assigns a real volley with touch, rotates and submits it once @game', async ({
   page,
-}, info) => {
-  await page.setViewportSize(viewport(844, 390));
+}) => {
+  await page.setViewportSize(viewport(390, 844));
   await readyToFire(page);
   const palette = page.getByTestId('attack-intent-composer');
   const candidates = page.getByTestId('compact-targets');
   const covered = candidates.getByRole('button', { name: /Awesome/i });
   const fire = page.getByTestId('volley-fire-button');
-  const capture = (name: string) =>
-    page.screenshot({
-      path: info.outputPath(name + '.png'),
-      animations: 'disabled',
-    });
-  await capture('ready-844');
-  await page.setViewportSize(viewport(390, 844));
   await expectFiringRow(covered);
-  await capture('ready-390');
   await checkAimLabels(page);
   await page.setViewportSize(viewport(844, 390));
   await expect(candidates.getByRole('button').first()).toHaveAccessibleName(
@@ -1776,14 +1805,10 @@ test('assigns a real volley with touch, rotates and submits it once @game', asyn
     target,
   );
   const roll = page.getByTestId('cover-shot-preview-need');
-  await capture('target-844');
   await expect(page.getByTestId('compact-target-reticle')).toHaveAttribute(
     'data-hex',
     '-2,-3',
   );
-  await page.setViewportSize(viewport(390, 844));
-  await capture('target-390');
-  await page.setViewportSize(viewport(844, 390));
   await expect(roll).toHaveAttribute('data-target-number', '8');
   await expect(roll).toHaveAttribute('data-open-target-number', '7');
   await expect(page.getByTestId('cover-shot-preview-cover')).toHaveAttribute(
@@ -1835,7 +1860,6 @@ test('assigns a real volley with touch, rotates and submits it once @game', asyn
   expect(before.attack.assignments).toEqual([
     { weaponId: weapon, targetId: target },
   ]);
-  await capture('volley');
   for (const [width, height] of [
     [720, 320],
     [320, 568],
@@ -1854,7 +1878,6 @@ test('assigns a real volley with touch, rotates and submits it once @game', asyn
         math.locator('[data-shot-symbol="' + symbol + '"]'),
       ).toBeInViewport({ ratio: 1 });
     }
-    await capture('aim-' + width + 'x' + height);
     await checkAimLabels(page);
     await expect(roll).toBeInViewport({ ratio: 1 });
     const chip = (await roll.locator('rect').boundingBox())!;
@@ -1864,12 +1887,15 @@ test('assigns a real volley with touch, rotates and submits it once @game', asyn
       .toBeGreaterThanOrEqual(11);
     await expect(fire).toBeInViewport({ ratio: 1 });
     await expect(fire).toBeEnabled();
-    await expectTouchSquare(fire);
-    for (const dir of ['left', 'none', 'right'])
-      await expectTouchSquare(page.getByTestId('twist-option-' + dir));
-    await expectTouchSquare(page.getByTestId('projection-rotate-left'));
-    await expectTouchSquare(page.getByTestId('projection-rotate-right'));
-    await expectTouchSquare(page.getByTestId('compact-add-shot'));
+    await expectTouchSquare(
+      fire,
+      page.getByTestId('twist-option-left'),
+      page.getByTestId('twist-option-none'),
+      page.getByTestId('twist-option-right'),
+      page.getByTestId('projection-rotate-left'),
+      page.getByTestId('projection-rotate-right'),
+      page.getByTestId('compact-add-shot'),
+    );
     await expect(panel(page)).toBeHidden();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     expect(await draft(page)).toEqual(before);
@@ -1890,12 +1916,10 @@ test('assigns a real volley with touch, rotates and submits it once @game', asyn
   );
   expect(result).toBe(1);
   await expect(roll).toBeHidden();
-  for (let i = 1; i < 4; i++) {
-    await page.getByTestId('volley-hold-fire-button').tap();
-    await expect(panel(page)).toBeHidden();
-  }
+  await page.getByTestId('volley-hold-fire-button').tap();
+  await expect(panel(page)).toBeHidden();
+  await finishTurns(page, 'hold');
   await expect(advance(page)).toContainText('Lock shooting');
-  await capture('lock-shooting');
   await advance(page).tap();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   const review = page.getByRole('button', { name: /Review \d+ shots?/i });
@@ -1914,12 +1938,8 @@ test('assigns a real volley with touch, rotates and submits it once @game', asyn
   expect
     .soft((await mark.locator('text').boundingBox())!.height)
     .toBeGreaterThanOrEqual(11);
-  await capture('shot-result');
-  await page.setViewportSize(viewport(844, 390));
-  await capture('shot-result-844');
   const next = page.getByRole('button', { name: 'Next shot', exact: true });
   await page.setViewportSize(viewport(720, 320));
-  await capture('shot-result-720');
   if (await next.isVisible()) {
     const avoid = await next.boundingBox();
     const marker = await mark.boundingBox();

@@ -11,6 +11,7 @@ import { sharedCampaignRules } from '@/lib/campaign/authority/sharedCampaignRule
 import { revokeCampaignSessionParticipant } from '@/services/campaignPersistence/CampaignSessionParticipantStore';
 import { DEFAULT_HOUSE_RULES_DRAFT } from '@/types/gameplay/HouseRules';
 import { ServerMessageSchema } from '@/types/multiplayer/Protocol';
+import { reviewHouseRules } from '@/utils/gameplay/houseRules';
 
 import { bindCampaignSyncConnection } from '../bindCampaignSyncConnection';
 import { getCampaignHostRegistry } from '../CampaignHostRegistry';
@@ -171,6 +172,34 @@ describe('shared battle rules change notice', () => {
 
     expect(notices(player)).toHaveLength(1);
     expect(notices(gm)).toHaveLength(1);
+  });
+
+  it('tells every member, the host included, that a player reviewed the rules', async () => {
+    const { gm, player, idle } = await seated(fixture);
+    await saveRules(fixture, gm, { hullDownCover: 'stack' }, 'rules-review');
+    const { entry, host, guest } = fixture;
+    const read = (playerId: string) =>
+      sharedCampaignRules(entry, playerId, { kind: 'ReviewHouseRules' });
+    const waiting = (await read(host.playerId)).awaitingCount;
+    const { offerId, selection } = await read(guest.playerId);
+    // Reading the rules changes nothing for anybody else.
+    expect(notices(gm)).toHaveLength(1);
+
+    await sharedCampaignRules(entry, guest.playerId, {
+      kind: 'AcknowledgeHouseRules',
+      offerId: offerId ?? '',
+      digest: reviewHouseRules(selection).digest,
+    });
+
+    expect(notices(gm)).toHaveLength(2);
+    expect(notices(player)).toHaveLength(2);
+    expect(Object.keys(notices(gm)[1]).sort()).toEqual([
+      'kind',
+      'matchId',
+      'ts',
+    ]);
+    expect(notices(idle)).toEqual([]);
+    expect((await read(host.playerId)).awaitingCount).toBe(waiting - 1);
   });
 
   it('does not notify a participant whose seat was revoked', async () => {

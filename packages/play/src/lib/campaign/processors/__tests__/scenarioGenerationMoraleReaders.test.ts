@@ -15,6 +15,7 @@ import type { IContract } from '@/types/campaign/Mission';
  * So morale changes the scenario mix only at ROUTED (none), and every other level
  * draws from the same tables with the same roll as STALEMATE.
  */
+import { loadStarMap } from '@/lib/starmap/starMap';
 import { createDefaultCampaignOptions } from '@/types/campaign/Campaign';
 import { CampaignType } from '@/types/campaign/CampaignType';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
@@ -120,6 +121,8 @@ function generated(
   return processor.process(campaignWith([contract('c1', level)], role), MONDAY)
     .events;
 }
+
+beforeAll(loadStarMap);
 
 describe('F1: a ROUTED contract generates no scenarios (pin StratConRulesManager.java:4492-4495)', () => {
   it('generates nothing for a ROUTED contract even when the battle roll hits', () => {
