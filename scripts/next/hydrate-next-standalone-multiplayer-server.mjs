@@ -34,12 +34,6 @@ const standaloneConfigPath = path.join(
   standaloneDir,
   'server.next-config.json',
 );
-const megaMekBVCacheRelativePath = path.join(
-  'scripts',
-  'data-migration',
-  'megamek-bv-cache.json',
-);
-
 const runtimeModuleDirs = runtimeLoaders;
 
 function rel(filePath) {
@@ -192,10 +186,6 @@ function copyRuntimeFile(relative, label) {
   assertExists(target, `standalone ${label}`);
 }
 
-function copyMegaMekBVCache() {
-  copyRuntimeFile(megaMekBVCacheRelativePath, 'MegaMek BV cache');
-}
-
 // The custom server loads its source through tsx inside the standalone tree, so
 // every file a source root imports from outside them must ship with it (public/
 // is copied whole).
@@ -315,10 +305,6 @@ function validateHydrationDestinations(runtimePackages = []) {
       `runtime package ${rel(source)}`,
     ]),
     [path.join(standaloneDir, 'public'), 'public assets'],
-    [
-      path.join(standaloneDir, megaMekBVCacheRelativePath),
-      'standalone MegaMek BV cache',
-    ],
     [path.join(standaloneDir, '.next', 'static'), 'Next static assets'],
   ];
 
@@ -516,7 +502,6 @@ async function main() {
     }
   }
   await copyPublicAssets();
-  copyMegaMekBVCache();
   await copyNextStaticAssets();
   // server.js loads these instead of compiling src through tsx at start. They
   // build from the image's own src/ copy, so their source maps name it.
@@ -582,9 +567,6 @@ async function main() {
         runtimeLoaders: runtimeModuleDirs,
         runtimePackages: runtimePackages.directories.map(rel),
         publicAssets: rel(path.join(standaloneDir, 'public')),
-        megaMekBVCache: rel(
-          path.join(standaloneDir, megaMekBVCacheRelativePath),
-        ),
         nextStaticAssets: rel(path.join(standaloneDir, '.next', 'static')),
         sourceTrees: sourceRoots.map((directory) =>
           rel(path.join(standaloneDir, directory)),

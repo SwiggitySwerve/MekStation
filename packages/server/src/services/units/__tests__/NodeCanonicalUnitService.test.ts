@@ -382,7 +382,7 @@ describe('NodeCanonicalUnitService - BV report merge', () => {
     // Plant an intentionally stale cache to verify automatic cache reads are retired.
     writeMegaMekBVCache(baseDir, {
       entries: {
-        'atlas-as7-d': { megamekBV: 1111 },
+        'atlas-as7-d': 1111,
       },
     });
 
@@ -410,7 +410,7 @@ describe('NodeCanonicalUnitService - BV report merge', () => {
     tempDir = fixture.baseDir;
     const cachePath = writeMegaMekBVCache(fixture.baseDir, {
       entries: {
-        'atlas-as7-d': { megamekBV: 1897 },
+        'atlas-as7-d': 1897,
       },
     });
 

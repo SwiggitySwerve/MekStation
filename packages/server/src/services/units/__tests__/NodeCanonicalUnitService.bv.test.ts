@@ -159,8 +159,8 @@ describe('NodeCanonicalUnitService — live catalog BV across all seven families
       staleCachePath,
       JSON.stringify({
         entries: {
-          'atlas-as7-d': { megamekBV: 1234 },
-          'wildfire-p1-wf': { megamekBV: 1292 },
+          'atlas-as7-d': 1234,
+          'wildfire-p1-wf': 1292,
         },
       }),
     );
