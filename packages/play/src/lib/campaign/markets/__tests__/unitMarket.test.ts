@@ -529,18 +529,27 @@ describe('Unit Market', () => {
       expect(campaign.finances.transactions).toEqual([]);
     });
 
-    it.each([
-      createHostCoopSession('ABCDEF', 'match'),
-      createGuestCoopSession('match', 'ABCDEF'),
-    ])('refuses local co-op purchases', (coopSession) => {
-      const campaign = { ...createTestCampaign(), coopSession };
-      const offers = generateUnitOffers(campaign, createSeededRandom(42));
-      const before = JSON.stringify(campaign);
-      expect(purchaseUnit(campaign, offers[0].id, offers)).toEqual({
+    it('lets the co-op host buy and refuses a co-op guest', () => {
+      const base = createTestCampaign();
+      const offers = generateUnitOffers(base, createSeededRandom(42));
+      const guest = {
+        ...base,
+        coopSession: createGuestCoopSession('match', 'ABCDEF'),
+      };
+      const before = JSON.stringify(guest);
+      expect(purchaseUnit(guest, offers[0].id, offers)).toEqual({
         success: false,
-        reason: 'Use the co-op proposal controls for market changes.',
+        reason:
+          'Only the host buys and sells units. You can look at the offers.',
       });
-      expect(JSON.stringify(campaign)).toBe(before);
+      expect(JSON.stringify(guest)).toBe(before);
+      expect(
+        purchaseUnit(
+          { ...base, coopSession: createHostCoopSession('ABCDEF', 'match') },
+          offers[0].id,
+          offers,
+        ).success,
+      ).toBe(true);
     });
 
     it('refuses an expired offer and a missing root force without charging', () => {

@@ -29,10 +29,10 @@ import { NEW_UNIT_MAINTENANCE } from '@/types/campaign/quality/IUnitQuality';
 
 import {
   boughtUnitId,
-  localMarketRefusal,
   marketFundsRefusal,
   purchaseTransactionId,
   unitOfferRefusal,
+  unitTradeRefusal,
 } from './offerLifecycle';
 import { UNIT_MARKET_DESIGNS } from './unitMarketDesigns';
 
@@ -235,7 +235,7 @@ export function purchaseUnit(
   unitId?: string;
   cost?: number;
 } {
-  const blocked = localMarketRefusal(campaign, dayAdvanceInFlight);
+  const blocked = unitTradeRefusal(campaign, dayAdvanceInFlight);
   if (blocked) return { success: false, reason: blocked };
   // A stale caller cannot reintroduce an offer into the campaign's live pool.
   const offers =

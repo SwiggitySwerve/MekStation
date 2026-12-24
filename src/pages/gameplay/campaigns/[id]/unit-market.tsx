@@ -10,7 +10,7 @@ import {
   type IUnitSaleOffer,
 } from '@/components/campaign/command/UnitMarketPanel';
 import { useDayAdvanceInFlight } from '@/lib/campaign/hooks/useDayAdvanceInFlight';
-import { localMarketRefusal } from '@/lib/campaign/markets/offerLifecycle';
+import { unitTradeRefusal } from '@/lib/campaign/markets/offerLifecycle';
 import {
   CampaignPageFrameFromShell,
   getLoadedCampaign,
@@ -19,6 +19,7 @@ import {
   useCampaignLoadStatus,
   useCampaignPageShell,
 } from '@/pages-modules/gameplay/campaigns/campaignPageShell';
+import { useGuestMarketRefresh } from '@/pages-modules/gameplay/campaigns/useGuestMarketRefresh';
 import {
   buyUnit,
   quoteUnitSale,
@@ -39,17 +40,19 @@ export default function UnitMarketPage(): React.ReactElement {
   const [sale, setSale] = useState<IUnitSaleOffer | null>(null);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  useGuestMarketRefresh(shell.campaign);
 
   const pendingPage = renderPendingCampaignPage(shell, LOADING);
   if (pendingPage) return pendingPage;
 
   const campaign: ICampaignWithCommand = getLoadedCampaign(shell);
   const offers = campaign.unitMarket ?? [];
-  const blockedReason = localMarketRefusal(campaign, dayAdvanceInFlight);
+  const blockedReason = unitTradeRefusal(campaign, dayAdvanceInFlight);
   const frame = {
     title: 'Unit Market',
     subtitle: `${campaign.name} — ${campaign.finances.balance.format()} available`,
     currentPage: 'unit-market',
+    coopRouteId: 'unit-market',
   } as const;
 
   /** One trade at a time; its refusal is shown and nothing else changes. */
