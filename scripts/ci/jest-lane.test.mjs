@@ -6,7 +6,12 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
 
-import { buildLaneInvocations } from '../jest/run-jest-lane.mjs';
+import { withFewWorkers } from '../jest/local-run.mjs';
+import {
+  buildLaneInvocations,
+  wholeRunRefusal,
+} from '../jest/run-jest-lane.mjs';
+import { planLocalRun } from '../playwright/local-flows.mjs';
 
 const script = fileURLToPath(
   new URL('../jest/run-jest-lane.mjs', import.meta.url),
@@ -107,7 +112,7 @@ test('an unknown lane keeps its error and exit 1', () => {
     assert.equal(plan.exitCode, 1);
     assert.equal(
       plan.error,
-      `Unknown Jest lane "${lane ?? ''}". Expected one of: engine, play, server, web, stable, corpus, perf-sensitive`,
+      `Unknown Jest lane "${lane ?? ''}". Expected one of: engine, play, server, web, all, stable, corpus, perf-sensitive`,
     );
   }
 });
@@ -171,4 +176,58 @@ test('perf-sensitive.js excludes exactly these lane files from the shards', () =
     'src/components/gameplay/__tests__/perfBudgets.test.tsx',
     'packages/server/src/lib/replay-library/__tests__/storedBvRepair.cost.test.ts',
   ]);
+});
+
+test('a whole package or everything needs --all on a local machine only', () => {
+  const local = {};
+  assert.match(
+    wholeRunRefusal('engine', [], local),
+    /every test of engine\. Nothing ran\.[\s\S]*melee [\s\S]*--all/,
+  );
+  // A name filter or a worker limit still loads every file.
+  assert.ok(wholeRunRefusal('all', ['-t', 'some name', '--ci'], local));
+  assert.ok(wholeRunRefusal('stable', ['--maxWorkers', '3'], local));
+  for (const [lane, args] of [
+    ['engine', ['melee']],
+    ['web', ['src/foo.test.ts']],
+    ['all', ['--listTests']],
+    ['all', ['--all']],
+    ['corpus', []],
+    ['perf-sensitive', []],
+  ])
+    assert.equal(wholeRunRefusal(lane, args, local), null, lane);
+  assert.equal(wholeRunRefusal('all', [], { CI: 'true' }), null);
+});
+
+test('a local run gets a worker limit unless it names one', () => {
+  assert.deepEqual(withFewWorkers(['jest']), ['jest', '--maxWorkers=3']);
+  for (const own of ['--maxWorkers=8', '--runInBand', '-i', '-w'])
+    assert.deepEqual(withFewWorkers(['jest', own]), ['jest', own]);
+});
+
+test('every browser test needs --all on a local machine only', () => {
+  assert.match(planLocalRun(['test', '--headed'], false).refusal, /every/);
+  assert.ok(planLocalRun(['test', '--workers', '1'], false).refusal);
+  assert.deepEqual(planLocalRun(['test', '--all'], false).args, ['test']);
+  for (const args of [
+    ['test', 'e2e/x.spec.ts'],
+    ['test', '--project=flow-audit'],
+    ['test', '--grep', '@smoke'],
+    ['show-report'],
+  ])
+    assert.deepEqual(planLocalRun(args, false), { args });
+  assert.deepEqual(planLocalRun(['test', '--headed'], true).args, [
+    'test',
+    '--headed',
+  ]);
+});
+
+test('--flow becomes the specs of that flow', () => {
+  assert.deepEqual(
+    planLocalRun(['test', '--flow', 'designer-journey'], false),
+    {
+      args: ['test', 'e2e/designer-journey.spec.ts', '--workers=2'],
+    },
+  );
+  assert.match(planLocalRun(['test', '--flow', 'nope'], false).refusal, /nope/);
 });

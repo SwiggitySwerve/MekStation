@@ -1,7 +1,14 @@
 #!/usr/bin/env node
-import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
+
+import {
+  isHosted,
+  runsEveryFile,
+  spawnInSlot,
+  withFewWorkers,
+} from './local-run.mjs';
+import { table } from './test-sections.mjs';
 
 const require = createRequire(import.meta.url);
 const { TEST_PACKAGES } = require('../../config/jest/test-packages.js');
@@ -35,6 +42,8 @@ const lanes = {
       { env: { TEST_PACKAGE: name }, args: ['jest', '--watchAll=false'] },
     ]),
   ),
+  // `npm test`: every package.
+  all: { env: {}, args: ['jest'] },
   stable: {
     env: {
       JEST_EXCLUDE_PERF_SENSITIVE: 'true',
@@ -115,8 +124,26 @@ export function buildLaneInvocations(lane, extraArgs = []) {
   };
 }
 
+/**
+ * Why a local run of a whole package or of everything may not start, or null.
+ * It needs `--all`; a section, a path or hosted CI does not.
+ */
+export function wholeRunRefusal(lane, args, env = process.env) {
+  const isWhole =
+    [...TEST_PACKAGES, 'all', 'stable'].includes(lane) && runsEveryFile(args);
+  if (!isWhole || args.includes('--all') || isHosted(env)) return null;
+  const one = TEST_PACKAGES.includes(lane);
+  return [
+    `This would run every test${one ? ` of ${lane}` : ''}. Nothing ran.`,
+    'Tests of what you changed: npm run test:changed',
+    'One section:',
+    ...table(one ? [lane] : TEST_PACKAGES),
+    `All of them: add -- --all`,
+  ].join('\n');
+}
+
 function runJest(args, env) {
-  return spawnSync(npxCommand, args, {
+  return spawnInSlot(npxCommand, args, {
     env: {
       ...process.env,
       ...env,
@@ -126,7 +153,13 @@ function runJest(args, env) {
   });
 }
 
-function main(lane, extraArgs) {
+function main(lane, args) {
+  const refusal = wholeRunRefusal(lane, args);
+  if (refusal) {
+    console.error(refusal);
+    return 2;
+  }
+  const extraArgs = args.filter((arg) => arg !== '--all');
   const plan = buildLaneInvocations(lane, extraArgs);
 
   if (plan.error) {
@@ -134,9 +167,13 @@ function main(lane, extraArgs) {
     return plan.exitCode;
   }
 
-  for (const { label, args } of plan.invocations) {
-    if (label) console.log(`[jest-lane:${lane}] ${label}`);
-    const result = runJest(args, plan.env);
+  for (const invocation of plan.invocations) {
+    if (invocation.label)
+      console.log(`[jest-lane:${lane}] ${invocation.label}`);
+    const result = runJest(
+      isHosted() ? invocation.args : withFewWorkers(invocation.args),
+      plan.env,
+    );
 
     if (result.error) {
       console.error(result.error);

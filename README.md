@@ -107,8 +107,9 @@ npm run electron:dist  # Builds the installer for the system you run it on
 ### Development
 
 ```bash
-npm test           # Run test suite (11,000+ tests)
-npm run lint       # Lint codebase
+npm run test:changed   # Run the tests of what you changed
+npm test -- --all      # Run every test (takes long)
+npm run lint           # Lint codebase
 ```
 
 ---
