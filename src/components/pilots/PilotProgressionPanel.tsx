@@ -1,9 +1,8 @@
 /**
  * Pilot Progression Panel
  *
- * Displays pilot XP, skills, and upgrade options. Hosts the SPA editor
- * via `<PilotAbilitiesPanel>` (Phase 5 Wave 2a) — the legacy
- * `AbilityPurchaseModal` was retired so we don't ship two SPA UIs.
+ * Displays pilot XP, skills and skill upgrades. Abilities are not here: each
+ * screen mounts `<PilotAbilitiesPanel>` in its own place.
  */
 
 import React, { useState } from 'react';
@@ -22,8 +21,6 @@ import {
   getPilotingImprovementCost,
   getSkillLabel,
 } from '@/types/pilot';
-
-import { PilotAbilitiesPanel } from './PilotAbilitiesPanel';
 
 // =============================================================================
 // Types
@@ -69,9 +66,16 @@ function getBadgeVariant(
   return 'red';
 }
 
-function getUpgradeButtonLabel(isMaxed: boolean, canAfford: boolean): string {
+/** 'Maxed', 'Upgrade', or the XP still missing for the next step. */
+function getUpgradeButtonLabel(
+  isMaxed: boolean,
+  xpCost: number | null,
+  availableXp: number,
+): string {
   if (isMaxed) return 'Maxed';
-  return canAfford ? 'Upgrade' : 'Need XP';
+  // No price means the rating has no step to buy.
+  if (xpCost === null) return 'No Upgrade';
+  return availableXp >= xpCost ? 'Upgrade' : `Need ${xpCost - availableXp} XP`;
 }
 
 function UpgradeIcon({
@@ -167,7 +171,7 @@ function SkillUpgradeRow({
         isLoading={isUpgrading}
         leftIcon={<UpgradeIcon isMaxed={isMaxed} isUpgrading={isUpgrading} />}
       >
-        {getUpgradeButtonLabel(isMaxed, canAfford)}
+        {getUpgradeButtonLabel(isMaxed, xpCost, availableXp)}
       </Button>
     </div>
   );
@@ -217,14 +221,6 @@ export function PilotProgressionPanel({
       onUpdate?.();
     }
   };
-
-  // The Phase 5 SPA editor decides creation-flow gating from the URL
-  // query (`?creating=1`) so the create page can hand off to the detail
-  // page without forking layout. Outside that window the panel renders
-  // the same chrome but disables Remove + flaws + origin-only.
-  const isCreationFlow =
-    typeof window !== 'undefined' &&
-    new URLSearchParams(window.location.search).get('creating') === '1';
 
   return (
     <div className="space-y-6">
@@ -302,14 +298,7 @@ export function PilotProgressionPanel({
         </div>
       </div>
 
-      {/* Abilities Section — Phase 5 Wave 2a SPA editor */}
-      <PilotAbilitiesPanel
-        pilot={pilot}
-        isCreationFlow={isCreationFlow}
-        onPilotChange={onUpdate}
-      />
-
-      {/* Skill-upgrade error display (panel manages its own SPA errors). */}
+      {/* Skill-upgrade error display. */}
       {error && (
         <div className="rounded-lg border border-red-600/30 bg-red-900/20 p-4">
           <p className="text-sm text-red-400">{error}</p>

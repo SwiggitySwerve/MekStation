@@ -51,16 +51,6 @@ jest.mock('@/components/campaign/CampaignNavigation', () => ({
   CampaignNavigation: () => <nav data-testid="campaign-nav-stub" />,
 }));
 
-// PilotProgressionPanel mounts PilotAbilitiesPanel inline, which calls
-// useToast — provide a no-op stub so we don't need a ToastProvider tree.
-jest.mock('@/components/shared/Toast', () => {
-  const actual = jest.requireActual('@/components/shared/Toast');
-  return {
-    ...actual,
-    useToast: () => ({ showToast: jest.fn() }),
-  };
-});
-
 // useCampaignStore is a singleton-factory wrapper around a vanilla
 // Zustand store with persist middleware that demands a fully-realized
 // ICampaign (Date objects, Money, nested Maps, etc.). The page only

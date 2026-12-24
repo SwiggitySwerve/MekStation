@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 
 import { AwardGrid, AwardProgress } from '@/components/award';
+import { PilotAbilitiesPanel } from '@/components/pilots/PilotAbilitiesPanel';
 import { PilotProgressionPanel } from '@/components/pilots/PilotProgressionPanel';
 import { SPAList, type ISPAListEntry } from '@/components/spa';
 import { Card, CardSection, Badge, StatRow, StatList } from '@/components/ui';
@@ -20,6 +21,8 @@ export interface PilotOverviewTabProps {
   pilot: IPilot;
   pilotId: string;
   onUpdate: () => void;
+  /** True right after the pilot was created (`?creating=1`). */
+  isCreationFlow?: boolean;
 }
 
 interface CareerStats {
@@ -230,18 +233,27 @@ function ProgressionUnavailableCard({
 function ProgressionColumn({
   pilot,
   isPersistent,
-  isActive,
+  canAdvance,
+  isCreationFlow,
   onUpdate,
 }: {
   readonly pilot: IPilot;
   readonly isPersistent: boolean;
-  readonly isActive: boolean;
+  readonly canAdvance: boolean;
+  readonly isCreationFlow: boolean;
   readonly onUpdate: () => void;
 }): React.ReactElement {
   return (
     <div className="lg:col-span-2">
-      {isPersistent && isActive ? (
-        <PilotProgressionPanel pilot={pilot} onUpdate={onUpdate} />
+      {canAdvance ? (
+        <div className="space-y-6">
+          <PilotProgressionPanel pilot={pilot} onUpdate={onUpdate} />
+          <PilotAbilitiesPanel
+            pilot={pilot}
+            isCreationFlow={isCreationFlow}
+            onPilotChange={onUpdate}
+          />
+        </div>
       ) : (
         <ProgressionUnavailableCard pilot={pilot} isPersistent={isPersistent} />
       )}
@@ -253,6 +265,7 @@ export function PilotOverviewTab({
   pilot,
   pilotId,
   onUpdate,
+  isCreationFlow = false,
 }: PilotOverviewTabProps): React.ReactElement {
   const isPersistent = pilot.type === PilotType.Persistent;
   const isActive =
@@ -278,10 +291,9 @@ export function PilotOverviewTab({
     };
   }, [isPersistent, pilot.battleRecords]);
 
-  // Phase 5 Wave 3 — Read-only SPA summary. The progression panel on the
-  // right hosts the Wave 2a editor; this card mirrors what the printed
-  // record sheet shows so players can quickly review their loadout.
-  // Empty state: rendered as `null` so the column collapses cleanly.
+  // A pilot who can advance has the abilities editor on the right. Any other
+  // pilot gets the read-only list, left out when there are no abilities.
+  const canAdvance = isPersistent && isActive;
   const spaEntries: readonly ISPAListEntry[] = useMemo(
     () =>
       (pilot.abilities ?? []).map((ref) => ({
@@ -303,8 +315,7 @@ export function PilotOverviewTab({
         {/* Career Stats Card */}
         <CareerStatsCard careerStats={careerStats} />
 
-        {/* Special Abilities Summary — Phase 5 Wave 3 (read-only) */}
-        <SpecialAbilitiesCard spaEntries={spaEntries} />
+        {!canAdvance && <SpecialAbilitiesCard spaEntries={spaEntries} />}
 
         {/* Awards Section */}
         {isPersistent && (
@@ -316,7 +327,8 @@ export function PilotOverviewTab({
       <ProgressionColumn
         pilot={pilot}
         isPersistent={isPersistent}
-        isActive={isActive}
+        canAdvance={canAdvance}
+        isCreationFlow={isCreationFlow}
         onUpdate={onUpdate}
       />
     </div>
