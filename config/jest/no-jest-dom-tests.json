@@ -3847,7 +3847,6 @@
   "src/lib/p2p/__tests__/lobbyChannel.closed.test.ts",
   "src/lib/p2p/__tests__/lobbyChannel.integration.test.ts",
   "src/lib/p2p/__tests__/lobbyChannel.test.ts",
-  "src/lib/p2p/__tests__/matchLogMaintenance.test.ts",
   "src/lib/p2p/__tests__/p2pColdRecovery.gyroWriter.test.ts",
   "src/lib/p2p/__tests__/p2pColdRecovery.hostStamps.test.ts",
   "src/lib/p2p/__tests__/p2pCommandGate.test.ts",

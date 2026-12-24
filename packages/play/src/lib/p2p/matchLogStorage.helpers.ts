@@ -10,7 +10,6 @@ import {
   type IMatchLogFlushInfo,
   type IMatchMetadataRecord,
   type IMatchMetadataUpsert,
-  type IPurgeOldMatchesResult,
   type MatchLogStoreName,
 } from './matchLogStorageSchema';
 
@@ -19,58 +18,6 @@ export interface IPendingEventWrite {
   readonly outcomePublication?: IPendingOutcomePublication;
   readonly resolve: (record: IMatchEventRecord) => void;
   readonly reject: (error: Error) => void;
-}
-
-/** Completion metadata must never get ahead of the persisted terminal event. */
-export function purgeOldMatchesInDatabase(
-  db: IDBDatabase,
-  now: string,
-  retentionMs: number,
-): Promise<IPurgeOldMatchesResult> {
-  const nowMs = Date.parse(now);
-  const cutoff = (Number.isFinite(nowMs) ? nowMs : Date.now()) - retentionMs;
-  return new Promise<IPurgeOldMatchesResult>((resolve, reject) => {
-    const transaction = db.transaction(
-      [
-        MATCH_LOG_STORES.MATCHES,
-        MATCH_LOG_STORES.MATCH_EVENTS,
-        MATCH_LOG_STORES.OUTCOME_PUBLICATIONS,
-      ],
-      'readwrite',
-    );
-    const matchesStore = transaction.objectStore(MATCH_LOG_STORES.MATCHES);
-    const eventsStore = transaction.objectStore(MATCH_LOG_STORES.MATCH_EVENTS);
-    const purgedMatchIds: string[] = [];
-    let purgedEventCount = 0;
-    const cursorRequest = matchesStore.openCursor();
-    cursorRequest.onsuccess = () => {
-      const cursor = cursorRequest.result;
-      if (!cursor) return;
-      const metadata = cursor.value as IMatchMetadataRecord;
-      if (shouldPurgeMatch(metadata, cutoff)) {
-        const range = matchSequenceRange(metadata.matchId);
-        purgedMatchIds.push(metadata.matchId);
-        const countRequest = eventsStore.count(range);
-        countRequest.onsuccess = () => {
-          purgedEventCount += countRequest.result;
-          eventsStore.delete(range);
-        };
-        transaction
-          .objectStore(MATCH_LOG_STORES.OUTCOME_PUBLICATIONS)
-          .delete(
-            IDBKeyRange.bound([metadata.matchId, ''], [metadata.matchId, []]),
-          );
-        cursor.delete();
-      }
-      cursor.continue();
-    };
-    transaction.oncomplete = () =>
-      resolve({ purgedMatchIds, purgedEventCount });
-    transaction.onerror = () =>
-      reject(toStorageError('Failed to purge old matches', transaction.error));
-    transaction.onabort = () =>
-      reject(toStorageError('Old match purge aborted', transaction.error));
-  });
 }
 
 export function migrateMatchLogDatabase(
@@ -250,17 +197,6 @@ export function deleteEventsForMatchInDatabase(
       reject(toStorageError('Match events delete aborted', transaction.error));
     };
   });
-}
-
-function shouldPurgeMatch(
-  metadata: IMatchMetadataRecord,
-  cutoff: number,
-): boolean {
-  if (metadata.status !== 'completed') {
-    return false;
-  }
-  const lastActivityMs = Date.parse(metadata.lastActivity);
-  return Number.isFinite(lastActivityMs) && lastActivityMs < cutoff;
 }
 
 export function requestToPromise<T>(
