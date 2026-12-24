@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useRef, useState } from 'react';
+import React, { useId, useLayoutEffect, useRef, useState } from 'react';
 
 import { IconButton } from './IconButton';
 
@@ -16,6 +16,59 @@ interface ActionMenuProps {
   className?: string;
 }
 
+/** Below the button if there is room, else above it, else to its left. */
+const PLACES = {
+  below: 'top-full right-0 mt-1',
+  above: 'right-0 bottom-full mb-1',
+  beside: 'top-0 right-full mr-1',
+} as const;
+
+type Place = keyof typeof PLACES;
+
+const GAP = 4;
+
+type Box = Pick<DOMRect, 'left' | 'right' | 'top' | 'bottom'>;
+
+function overlap(a: Box, b: Box): boolean {
+  return (
+    a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
+  );
+}
+
+/**
+ * The first place where the menu is wholly in view and covers nothing marked
+ * `data-menu-avoid`, such as a bar with the next step.
+ */
+function choosePlace(trigger: HTMLElement, menu: HTMLElement): Place {
+  const at = trigger.getBoundingClientRect();
+  const { width, height } = menu.getBoundingClientRect();
+  const boxAt = (right: number, top: number): Box => ({
+    left: right - width,
+    right,
+    top,
+    bottom: top + height,
+  });
+  const places: readonly (readonly [Place, Box])[] = [
+    ['below', boxAt(at.right, at.bottom + GAP)],
+    ['above', boxAt(at.right, at.top - GAP - height)],
+    ['beside', boxAt(at.left - GAP, at.top)],
+  ];
+  const view = (
+    trigger.closest('main') ?? document.documentElement
+  ).getBoundingClientRect();
+  const avoid = Array.from(document.querySelectorAll('[data-menu-avoid]'))
+    .filter((el) => !el.contains(trigger))
+    .map((el) => el.getBoundingClientRect());
+  const free = places.find(
+    ([, box]) =>
+      box.top >= view.top &&
+      box.bottom <= view.bottom &&
+      box.left >= view.left &&
+      !avoid.some((el) => overlap(box, el)),
+  );
+  return free?.[0] ?? 'below';
+}
+
 /**
  * The rare actions of a row or card behind one "more" button. Arrow keys,
  * Home and End move; Escape closes and gives the focus back. Renders nothing
@@ -28,12 +81,16 @@ export function ActionMenu({
 }: ActionMenuProps): React.ReactElement | null {
   const id = useId();
   const [open, setOpen] = useState(false);
+  const [place, setPlace] = useState<Place>('below');
   const trigger = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    if (open)
-      menu.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
+  useLayoutEffect(() => {
+    if (!open || !trigger.current || !menu.current) return;
+    setPlace(choosePlace(trigger.current, menu.current));
+    menu.current
+      .querySelector<HTMLElement>('[role="menuitem"]')
+      ?.focus({ preventScroll: true });
   }, [open]);
 
   if (items.length === 0) return null;
@@ -90,7 +147,7 @@ export function ActionMenu({
           tabIndex={-1}
           aria-label={label}
           onKeyDown={onMenuKeyDown}
-          className="border-border-theme bg-surface-base absolute top-full right-0 z-30 mt-1 min-w-48 rounded-md border py-1 shadow-xl"
+          className={`border-border-theme bg-surface-base absolute z-30 min-w-48 overflow-hidden rounded-md border shadow-xl ${PLACES[place]}`}
         >
           {items.map((item) => (
             <button
@@ -102,7 +159,7 @@ export function ActionMenu({
                 close();
                 item.onSelect();
               }}
-              className={`hover:bg-surface-raised focus-visible:bg-surface-raised flex min-h-8 w-full items-center !rounded-none !px-3 !py-1 text-left whitespace-nowrap focus-visible:outline-none pointer-coarse:min-h-11 ${item.danger ? 'text-red-400' : 'text-text-theme-primary'}`}
+              className={`hover:bg-surface-raised focus-visible:bg-surface-raised flex min-h-8 w-full items-center !rounded-none !px-3 !py-0 text-left whitespace-nowrap focus-visible:outline-none pointer-coarse:min-h-11 ${item.danger ? 'text-red-400' : 'text-text-theme-primary'}`}
             >
               {item.label}
             </button>

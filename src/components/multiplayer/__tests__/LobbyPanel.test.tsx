@@ -173,7 +173,7 @@ describe('seats', () => {
     const { onIntent } = renderLobby('host');
     const menu = openMenu('Bravo Seat 1');
     // Occupied and computer seats are refused by the server, so not offered.
-    expect(labels(menu)).toEqual(['Move To Alpha Seat 2', 'Set AI']);
+    expect(labels(menu)).toEqual(['Move To Alpha Seat 2', 'Replace With AI']);
     fireEvent.click(within(menu).getByText('Move To Alpha Seat 2'));
 
     expect(onIntent).toHaveBeenCalledWith({
@@ -193,12 +193,29 @@ describe('seats', () => {
       'host',
       seats.filter((seat) => seat.slotId !== 'alpha-2'),
     );
-    expect(labels(openMenu('Bravo Seat 1'))).toEqual(['Set AI']);
+    expect(labels(openMenu('Bravo Seat 1'))).toEqual(['Replace With AI']);
   });
 
   it('lets the host fill an open seat with a computer', () => {
     const { onIntent } = renderLobby('host', duel({}));
     fireEvent.click(screen.getByRole('button', { name: 'Set AI: Bravo Seat' }));
+    expect(onIntent).toHaveBeenCalledWith({
+      kind: 'SetAiSlot',
+      slotId: 'bravo-1',
+    });
+  });
+
+  it('asks before a computer takes the seat of a player', () => {
+    const { onIntent } = renderLobby('host');
+    fireEvent.click(
+      within(openMenu('Bravo Seat 1')).getByText('Replace With AI'),
+    );
+    const dialog = screen.getByRole('dialog', { name: 'Replace Gil With AI?' });
+    expect(dialog).toHaveTextContent('Gil loses the seat to the computer.');
+    expect(onIntent).not.toHaveBeenCalled();
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Replace With AI' }),
+    );
     expect(onIntent).toHaveBeenCalledWith({
       kind: 'SetAiSlot',
       slotId: 'bravo-1',

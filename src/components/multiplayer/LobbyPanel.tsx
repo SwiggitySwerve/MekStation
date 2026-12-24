@@ -149,9 +149,10 @@ function nextStep(
 
 /**
  * The bar with the next step, the same for host and guest: the quiet way out,
- * what is missing, then Ready and, for the host, Launch Match last. It sticks
- * to the bottom when a full lobby scrolls; the page's own padding keeps it above
- * the phone navigation.
+ * what is missing, then Ready and, for the host, Launch Match last. On a phone
+ * it stands on the app's navigation from edge to edge; its own colour goes on
+ * below it, so no seat shows in between. On a wide screen it is a card that
+ * sticks to the bottom when a full lobby scrolls.
  */
 function ActionBar({
   lobbyState,
@@ -167,7 +168,8 @@ function ActionBar({
   return (
     <div
       data-testid="lobby-actions"
-      className="border-border-theme bg-surface-base sticky bottom-0 z-20 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border p-2 shadow-lg sm:flex-nowrap md:bottom-4"
+      data-menu-avoid
+      className="border-border-theme bg-surface-base sticky bottom-0 z-20 flex flex-wrap items-center gap-x-4 gap-y-2 border-t p-2 after:absolute after:inset-x-0 after:top-full after:h-6 after:bg-inherit max-md:-mx-4 max-md:mt-auto max-md:px-4 sm:flex-nowrap md:bottom-4 md:rounded-lg md:border md:shadow-lg md:after:hidden"
     >
       {/* The host only frees the seat; the lobby menu ends the lobby. */}
       {isHost ? (
@@ -235,7 +237,7 @@ export function LobbyPanel(props: ILobbyPanelProps): React.ReactElement {
   const battleSides = battleSidesOfSeats(seats);
 
   return (
-    <div className="space-y-4">
+    <div className="flex flex-1 flex-col gap-4">
       <div className="grid gap-4 md:grid-cols-2">
         {Array.from(grouped.entries()).map(([side, sideSeats]) => {
           const look = SIDE_LOOK[battleSides.get(side) ?? 'player'];

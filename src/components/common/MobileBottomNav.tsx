@@ -72,6 +72,7 @@ export function MobileBottomNav(): ReactElement {
   return (
     <nav
       className={`bg-surface-base border-border-theme-subtle fixed right-0 bottom-0 left-0 z-50 border-t md:hidden ${isUnitCustomizer ? 'max-sm:hidden' : ''}`}
+      data-menu-avoid
       role="navigation"
       aria-label="Mobile navigation"
     >

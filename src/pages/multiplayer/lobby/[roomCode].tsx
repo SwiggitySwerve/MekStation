@@ -467,10 +467,14 @@ export default function LobbyPage(): React.ReactElement {
     <div
       data-testid="multiplayer-lobby-page"
       data-layout="lobby"
-      className="text-text-theme-primary mx-auto max-w-4xl px-4 pt-8 md:pb-8"
+      className="text-text-theme-primary mx-auto flex min-h-full max-w-4xl flex-col px-4 pt-8 md:min-h-0 md:pb-8"
     >
       {/* Nothing sent now would reach the server, so every control is off. */}
-      <fieldset disabled={reconnecting} className="contents">
+      <fieldset
+        disabled={reconnecting}
+        aria-describedby={reconnecting ? 'connection-lost' : undefined}
+        className="contents"
+      >
         <MatchPageHeader
           title="Lobby"
           menu={
@@ -487,9 +491,11 @@ export default function LobbyPage(): React.ReactElement {
           <RoomCode code={roomCode} />
         </MatchPageHeader>
         {reconnecting && (
-          <Notice tone="warning" className="mb-4">
-            The connection was lost. Connecting again...
-          </Notice>
+          <div id="connection-lost" className="mb-4">
+            <Notice tone="warning">
+              The connection was lost. Connecting again...
+            </Notice>
+          </div>
         )}
         <LobbyPanel
           lobbyState={session.lobbyState}

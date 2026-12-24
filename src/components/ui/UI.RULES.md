@@ -53,6 +53,7 @@ The meaning decides the look, not the wish to be seen.
 
 - Same meaning, same icon, same word, same colour everywhere. A state that several screens show has one component that maps it to a `Badge` (`PilotStatusBadge`).
 - An error is a `Notice`, never an `EmptyState`: "nothing found" and "could not load" are different. A field's own error goes into its `error`.
+- `ActionMenu` opens below, above or beside its button. Mark what it must never cover, such as a bar with the next step, with `data-menu-avoid`.
 - `ConfirmDialog` only for what cannot be undone. The button says what it does, never "OK".
 - Compact: 13 px rows of about 28 px with a mouse, at least 36 px for touch (`pointer-coarse:`).
 - Labels in Title Case, sentences in sentence case. Strong colours stay; colour is never the only sign.

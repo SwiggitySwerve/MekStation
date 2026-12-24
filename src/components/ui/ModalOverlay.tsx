@@ -129,6 +129,7 @@ function useModalLifecycle<T extends HTMLElement>(
   }, [isOpen, modalRef, native]);
 }
 
+/** Above the app's own bars (z-50), so the backdrop covers those too. */
 function CenteredModalOverlay({
   fullScreenOnMobile = false,
   isOpen,
@@ -162,7 +163,7 @@ function CenteredModalOverlay({
   if (!isOpen) return null;
   const content = (
     <div
-      className={`bg-surface-deep/80 fixed inset-0 flex items-center justify-center sm:p-6 ${fullScreenOnMobile ? 'z-[100] p-0' : 'z-50 p-4'}`}
+      className={`bg-surface-deep/80 fixed inset-0 flex items-center justify-center sm:p-6 ${fullScreenOnMobile ? 'z-[100] p-0' : 'z-[60] p-4'}`}
       onPointerDown={(event) => event.stopPropagation()}
       onClick={(event) => {
         event.stopPropagation();

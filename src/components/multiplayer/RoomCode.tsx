@@ -28,7 +28,7 @@ export function RoomCode({
   };
 
   return (
-    <div>
+    <div data-menu-avoid>
       <p className="text-text-theme-secondary text-sm">Room Code</p>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <span

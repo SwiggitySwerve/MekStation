@@ -1,7 +1,9 @@
+import { useState } from 'react';
+
 import type { ActionMenuItem } from '@/components/ui';
 import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 
-import { ActionMenu, Badge, Button } from '@/components/ui';
+import { ActionMenu, Badge, Button, ConfirmDialog } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 
 export interface ISeatRowProps {
@@ -25,7 +27,10 @@ export interface ISeatRowProps {
 }
 
 /** The host's changes to a taken seat; an open one shows its action. */
-function seatChanges(props: ISeatRowProps): ActionMenuItem[] {
+function seatChanges(
+  props: ISeatRowProps,
+  onReplace: () => void,
+): ActionMenuItem[] {
   if (!props.canHostManage) return [];
   if (props.seat.kind === 'ai')
     return [{ label: 'Remove AI', onSelect: props.onSetHuman }];
@@ -37,7 +42,7 @@ function seatChanges(props: ISeatRowProps): ActionMenuItem[] {
         : `Move To ${target.side}`,
       onSelect: () => props.onMove(target),
     })),
-    { label: 'Set AI', onSelect: props.onSetAi },
+    { label: 'Replace With AI', onSelect: onReplace, danger: true },
   ];
 }
 
@@ -47,6 +52,7 @@ function seatChanges(props: ISeatRowProps): ActionMenuItem[] {
  */
 export function SeatRow(props: ISeatRowProps): React.ReactElement {
   const { seat } = props;
+  const [replacing, setReplacing] = useState(false);
   const isAi = seat.kind === 'ai';
   const isOpen = !isAi && !seat.occupant;
   const place = props.numbered
@@ -104,8 +110,26 @@ export function SeatRow(props: ISeatRowProps): React.ReactElement {
             Set AI
           </Button>
         )}
-        <ActionMenu label={`Manage ${place}`} items={seatChanges(props)} />
+        <ActionMenu
+          label={`Manage ${place}`}
+          items={seatChanges(props, () => setReplacing(true))}
+        />
       </div>
+      {seat.occupant && (
+        <ConfirmDialog
+          isOpen={replacing}
+          title={`Replace ${seat.occupant.displayName} With AI?`}
+          confirmLabel="Replace With AI"
+          onConfirm={() => {
+            setReplacing(false);
+            props.onSetAi();
+          }}
+          onCancel={() => setReplacing(false)}
+        >
+          {props.isOwn ? 'You lose' : `${seat.occupant.displayName} loses`} the
+          seat to the computer.
+        </ConfirmDialog>
+      )}
     </li>
   );
 }

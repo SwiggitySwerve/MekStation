@@ -94,8 +94,7 @@ export function measurePage(): IUiFault[] {
       const filled = a > 0.8 && Math.max(r, g, b) - Math.min(r, g, b) > 90;
       const ink = rgba(style.color);
       const off =
-        (el as HTMLButtonElement).disabled === true ||
-        el.getAttribute('aria-disabled') === 'true';
+        el.matches(':disabled') || el.getAttribute('aria-disabled') === 'true';
       const bordered =
         parseFloat(style.borderTopWidth) > 0 &&
         rgba(style.borderTopColor)[3] > 0.05;
@@ -303,7 +302,10 @@ export function measurePage(): IUiFault[] {
 
   for (const { el, off } of buttons)
     if (off && !inList(el)) {
-      const reason = (el.getAttribute('aria-describedby') ?? '')
+      // A switched-off group gives its reason once, on the fieldset.
+      const reason = [el, el.closest('fieldset:disabled')]
+        .map((e) => e?.getAttribute('aria-describedby') ?? '')
+        .join(' ')
         .split(' ')
         .map((id) => id && document.getElementById(id))
         .some((r) => r && visible(r) && text(r));
