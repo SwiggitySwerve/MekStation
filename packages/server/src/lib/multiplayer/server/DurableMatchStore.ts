@@ -194,7 +194,7 @@ export const COMPLETED_MATCH_RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
  * Resolved lazily (not at module-eval time) so a test or deploy can
  * set `MULTIPLAYER_DB_PATH` before the first store is constructed.
  */
-function defaultDbPath(): string {
+export function defaultDbPath(): string {
   return process.env.MULTIPLAYER_DB_PATH || './data/multiplayer-matches.db';
 }
 

@@ -53,7 +53,8 @@ const RECORD_ROWS: Record<
   },
 };
 
-function recordDigest(
+/** One digest over a record and every row it owns; undefined if it is gone. */
+export function recordDigest(
   db: Database.Database,
   kind: StagedRecordKind,
   id: string,
