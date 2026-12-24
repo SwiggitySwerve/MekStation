@@ -1,0 +1,27 @@
+{
+  "id": "streak-srm-weapon",
+  "chassis": "Streak SRM Weapon",
+  "model": "",
+  "unitType": "Handheld Weapon",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "EXPERIMENTAL",
+  "era": "DARK_AGE",
+  "year": 3145,
+  "tonnage": 6.5,
+  "armorPoints": 16,
+  "equipment": [
+    {
+      "id": "isstreaksrm6",
+      "name": "ISStreakSRM6",
+      "location": "GUN"
+    },
+    {
+      "id": "is-streak-srm-6-ammo",
+      "name": "IS Streak SRM 6 Ammo:Shots15#",
+      "location": "GUN",
+      "shots": 15
+    }
+  ],
+  "source": "TR:Proto",
+  "sourceTechType": "IS Level 4"
+}

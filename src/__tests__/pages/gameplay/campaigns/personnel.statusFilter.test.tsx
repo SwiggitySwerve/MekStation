@@ -128,3 +128,11 @@ it('shows who is tired, only while the campaign has fatigue on', () => {
   expect(row('Ann')).toHaveTextContent('Fatigued');
   expect(row('Bo')).not.toHaveTextContent(/Tired|Fatigue/);
 });
+
+it('marks a bondsman', () => {
+  addPerson('ann');
+  addPerson('bondsman-ben', { isBondsman: true });
+  render(<PersonnelPage />);
+  expect(row('bondsman-ben')).toHaveTextContent('Bondsman');
+  expect(row('ann')).not.toHaveTextContent('Bondsman');
+});

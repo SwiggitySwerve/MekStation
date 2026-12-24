@@ -431,7 +431,9 @@ export function GmCampaignInterventionControlPlane({
 
       <GmCampaignInterventionActions
         systems={systems}
-        tripDaysTo={(id) => (hasMap ? travelDaysBetween(here, id) : undefined)}
+        tripDaysTo={(id) =>
+          hasMap ? travelDaysBetween(here, id, campaign.currentDate) : undefined
+        }
         transactions={campaign.finances.transactions}
         fixTargets={gmFixTargets(campaign, rosterUnits)}
         canGenerate={view.canGenerate}

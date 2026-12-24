@@ -5,17 +5,20 @@
  * fails badly is damaged (Maintenance.java:498-515).
  *
  * More than three points destroy a part: all the armor of a location, or a
- * whole location of a 'Mech (MekLocation.java:431-465). The center torso, the
- * head and a side torso with engine slots are kept at one point of structure,
- * because a 'Mech cannot deploy without them; so are the locations of a
+ * whole location of a 'Mech (MekLocation.java:431-465). The head and the
+ * cockpit can go: the 'Mech then stays home until repaired
+ * (`whyUnitStaysHome`). Two places are kept at one point of structure: the
+ * center torso, without which a 'Mech can never be repaired
+ * (`beyondRepair.ts`), and a side torso with one or two engine slots, whose
+ * loss would not by itself keep the 'Mech home. So are the locations of a
  * vehicle, and of a 'Mech whose mounted items are not recorded.
  * Less damage never takes the last point of structure (Part.java:2001-2007).
  *
  * A damaged item or actuator counts as one critical hit and is out of use
  * until replaced, the same as one a battle broke. A system takes as many hits
  * as the check costs, on slots not hit yet (Part.java:1975-1979), and every
- * slot when destroyed (MekGyro.java:206-222). The engine stops one hit short
- * of destroying the unit, where MekHQ destroys it (EnginePart.java:249-276,
+ * slot when destroyed (MekGyro.java:206-222). The engine takes at most three
+ * hits, which keep the unit home until it is repaired (EnginePart.java:249-276,
  * 279-352). All hits on one system are one record entry with one repair order.
  */
 import type { IMaintenanceDamage } from '@/types/campaign/quality/IUnitQuality';
@@ -126,7 +129,6 @@ function brokenSystems(
     const room =
       system === 'engine'
         ? ENGINE_DESTRUCTION_THRESHOLD -
-          1 -
           taken.length -
           slots.filter(({ location }) => gone(location)).length
         : open.length;
@@ -159,13 +161,16 @@ export function breakParts(
   const state = before ?? whole;
   // Only a 'Mech has a center torso.
   const mech = Object.keys(limits.maxStructurePerLocation).some(isCenterTorso);
-  /** Without this place the 'Mech could not deploy (Unit.java:1012-1031). */
-  const vital = (location: string): boolean =>
-    isCenterTorso(location) ||
-    /^(?:head|HD)$/i.test(location) ||
-    (limits.mountedParts ?? []).some(
+  /** A place maintenance never destroys; see the module comment. */
+  const kept = (location: string): boolean => {
+    const engineSlots = (limits.mountedParts ?? []).filter(
       (part) => part.componentType === 'engine' && part.location === location,
+    ).length;
+    return (
+      isCenterTorso(location) ||
+      (engineSlots > 0 && engineSlots < ENGINE_DESTRUCTION_THRESHOLD)
     );
+  };
   const gone = (location: string): boolean =>
     state.destroyedLocations.includes(location) ||
     state.currentStructurePerLocation[location] === 0;
@@ -187,7 +192,7 @@ export function breakParts(
         cost >= DESTROYED &&
         mech &&
         limits.mountedParts !== undefined &&
-        !vital(location);
+        !kept(location);
       const points = lost ? left : Math.min(cost, left - 1);
       return points > 0
         ? [{ kind: 'structure', location, points, ...(lost && { lost }) }]

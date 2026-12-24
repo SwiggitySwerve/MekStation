@@ -27,6 +27,7 @@ import {
   computeVehicleControlsLiftWeights,
   type VehicleControlsLiftContext,
 } from './controlsLift';
+import { EXTRA_CREW_SEAT_TONS } from './crew';
 import { isSmallSupportVehicle } from './engine';
 import {
   computeVehicleMountedWeightFigures,
@@ -116,6 +117,8 @@ export interface VehicleWeightState
   techBase?: TechBase;
   transporters?: readonly string[];
   fuelTonnage?: number;
+  /** Combat vehicle crew seats beyond the required crew. */
+  extraCrewSeats?: number;
 }
 
 export interface VehicleWeightBreakdown extends VehicleMountedWeightBreakdown {
@@ -228,7 +231,11 @@ export function computeVehicleWeightFigures(
   }
   const resolvedTransport =
     transport?.unresolved.length === 0 ? transport : null;
-  const carryingSpace = resolvedTransport?.carryingSpace ?? null;
+  // TestTank.java:296-298: extra crew seats add to the carrying space.
+  const seats = (state.extraCrewSeats ?? 0) * EXTRA_CREW_SEAT_TONS;
+  const carryingSpace = resolvedTransport
+    ? resolvedTransport.carryingSpace + seats
+    : null;
   if (transportError !== null) {
     issues.push(transportError);
   } else if (transport !== null && transport.unresolved.length > 0) {
@@ -320,7 +327,7 @@ export function computeVehicleWeightFigures(
     structure,
     armor,
     powerAmplifiers,
-    ...(state.transporters === undefined ? {} : { carryingSpace }),
+    ...(state.transporters === undefined && !seats ? {} : { carryingSpace }),
     ...(isSupport && state.fuelTonnage !== undefined ? { fuel } : {}),
     issues,
     exact,

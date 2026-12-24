@@ -47,6 +47,7 @@ import {
 import { itemAt } from '@/utils/indexed';
 import { logger } from '@/utils/logger';
 import { RecentCache } from '@/utils/recentCache';
+import { unitTechLabel } from '@/utils/unit/unitTechLabel';
 
 import { NodeCatalogBVEnricher, type UnitBVCalculator } from './nodeCatalogBV';
 
@@ -450,7 +451,7 @@ export class NodeCanonicalUnitService implements ICanonicalUnitService {
     let results = await this.getIndex({ family: criteria.family });
 
     if (criteria.techBase !== undefined) {
-      results = results.filter((e) => e.techBase === criteria.techBase);
+      results = results.filter((e) => unitTechLabel(e) === criteria.techBase);
     }
     if (criteria.era !== undefined) {
       results = results.filter((e) => e.era === criteria.era);

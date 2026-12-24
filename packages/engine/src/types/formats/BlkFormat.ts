@@ -514,6 +514,8 @@ export const BLK_UNIT_TYPE_MAP: Record<string, UnitType> = {
   SpaceStation: UnitType.SPACE_STATION,
   // Named so the import can say why it refuses one
   GunEmplacement: UnitType.GUN_EMPLACEMENT,
+  BuildingEntity: UnitType.BUILDING,
+  HandheldWeapon: UnitType.HANDHELD_WEAPON,
   // Personnel
   BattleArmor: UnitType.BATTLE_ARMOR,
   Infantry: UnitType.INFANTRY,

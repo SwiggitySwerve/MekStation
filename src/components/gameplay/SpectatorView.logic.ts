@@ -27,13 +27,16 @@ export function buildSpectatorTokens(
 ): IUnitToken[] {
   if (!session) return [];
 
-  return Object.entries(session.currentState.units).map(([unitId, state]) => {
-    const unitInfo = unitInfoLookup[unitId] ?? {
-      name: 'Unknown',
-      side: GameSide.Player,
-    };
-    return unitStateToToken(unitId, state, unitInfo);
-  });
+  return Object.entries(session.currentState.units).flatMap(
+    ([unitId, state]) => {
+      if (state.hasRetreated) return [];
+      const unitInfo = unitInfoLookup[unitId] ?? {
+        name: 'Unknown',
+        side: GameSide.Player,
+      };
+      return [unitStateToToken(unitId, state, unitInfo)];
+    },
+  );
 }
 
 export function terrainForInteractiveSession(

@@ -1,0 +1,70 @@
+{
+  "id": "medium-shredder-gun-emplacement-3057-external",
+  "chassis": "Medium Shredder Gun Emplacement",
+  "model": "(3057) (External)",
+  "unitType": "Building",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "STANDARD",
+  "era": "CLAN_INVASION",
+  "year": 3057,
+  "tonnage": 0,
+  "buildingType": "Medium",
+  "buildingClass": "Gun Emplacement",
+  "height": 1,
+  "constructionFactor": 90,
+  "armorPoints": 60,
+  "equipment": [
+    {
+      "id": "isstreaksrm4",
+      "name": "ISStreakSRM4(ST)",
+      "location": "Level 0"
+    },
+    {
+      "id": "isstreaksrm4",
+      "name": "ISStreakSRM4(ST)",
+      "location": "Level 0"
+    },
+    {
+      "id": "isstreaksrm4",
+      "name": "ISStreakSRM4(ST)",
+      "location": "Level 0"
+    },
+    {
+      "id": "searchlight",
+      "name": "Searchlight(ST)",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-streak-srm-4-ammo",
+      "name": "IS Streak SRM 4 Ammo",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-streak-srm-4-ammo",
+      "name": "IS Streak SRM 4 Ammo",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-streak-srm-4-ammo",
+      "name": "IS Streak SRM 4 Ammo",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-streak-srm-4-ammo",
+      "name": "IS Streak SRM 4 Ammo",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-streak-srm-4-ammo",
+      "name": "IS Streak SRM 4 Ammo",
+      "location": "Level 0"
+    },
+    {
+      "id": "external-powergenerator",
+      "name": "EXTERNAL PowerGenerator:SIZE:10.0",
+      "location": "Level 0",
+      "size": 10
+    }
+  ],
+  "sourceTechType": "IS Level 2"
+}

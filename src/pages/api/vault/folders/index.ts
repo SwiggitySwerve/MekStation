@@ -111,8 +111,8 @@ async function handleCreate(
       .json({ error: 'Folder name cannot exceed 100 characters' });
   }
 
-  // Validate parent exists if provided
-  if (parentId) {
+  // A parent that is named must exist, the empty id included.
+  if (parentId !== undefined && parentId !== null) {
     const parent = await vaultService.getFolder(parentId);
     if (!parent) {
       return res.status(400).json({ error: 'Parent folder not found' });

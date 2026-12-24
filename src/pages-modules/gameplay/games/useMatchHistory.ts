@@ -7,20 +7,16 @@ import {
   type IPostBattleReport,
 } from '@/utils/gameplay/postBattleReport';
 
+/** A finished match as the games list shows it. */
 export interface GameSummary {
-  id: string;
-  name: string;
-  status: 'active' | 'completed' | 'abandoned';
-  turn: number;
-  /** Legacy force summaries; absent for match-log rows. */
-  playerForce?: string;
-  opponentForce?: string;
-  /** Match-log result, e.g. "Opponent victory". */
-  resultLabel?: string;
-  /** Match-log end reason, e.g. "Last side standing". */
-  reasonLabel?: string;
-  createdAt: string;
-  updatedAt: string;
+  readonly id: string;
+  /** When it was played: the stored id means nothing to a player. */
+  readonly name: string;
+  readonly turn: number;
+  /** For example "Opponent victory". */
+  readonly resultLabel: string;
+  /** Why it ended, for example "Last side standing". */
+  readonly reasonLabel: string;
 }
 
 export type MatchHistory =
@@ -47,16 +43,15 @@ function endReasonLabel(reason: string | undefined): string {
 }
 
 function mapMatchLogToGame(summary: MatchLogSummary): GameSummary {
-  const createdAt = new Date(summary.createdAt).toISOString();
   return {
     id: summary.id,
-    name: `Match ${summary.id}`,
-    status: 'completed',
+    name: `Match of ${new Date(summary.createdAt).toLocaleString(undefined, {
+      dateStyle: 'medium',
+      timeStyle: 'short',
+    })}`,
     turn: summary.turnCount,
     resultLabel: winnerLabel(summary.winner),
     reasonLabel: endReasonLabel(summary.reason),
-    createdAt,
-    updatedAt: createdAt,
   };
 }
 

@@ -8,6 +8,7 @@ import type { IActivityLogEntry } from '@/types/campaign/ActivityLog';
 import type { ICampaign, ICampaignOptions } from '@/types/campaign/Campaign';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { ICampaignAuthoritativeState } from '@/types/campaign/CampaignSync';
+import type { CampaignType } from '@/types/campaign/CampaignType';
 import type { ICoopSession } from '@/types/campaign/CoopSession';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
@@ -31,15 +32,14 @@ export interface CampaignCommitResult {
   readonly recoverable?: boolean;
 }
 
-/**
- * Optional initialiser knobs passed to `createCampaign` for a co-op
- * session (`wire-coop-campaign-route`, task 1.3). Separate from
- * `ICampaignOptions` (which is the in-game options bag) because co-op
- * session metadata is per-campaign identity, not gameplay tuning.
- */
-export interface ICreateCampaignCoopOpts {
+/** What a new campaign is made with, apart from its in-game options. */
+export interface ICreateCampaignSetup {
   /** Stamped on `campaign.coopSession` at creation time. */
   readonly coopSession?: ICoopSession;
+  /** A mercenary company when absent. */
+  readonly campaignType?: CampaignType;
+  /** The first campaign day; 1 January 3025 when absent. */
+  readonly startDate?: Date;
 }
 
 /**
@@ -124,7 +124,7 @@ export interface CampaignActions {
     name: string,
     factionId: string,
     options?: Partial<ICampaignOptions>,
-    coopOpts?: ICreateCampaignCoopOpts,
+    setup?: ICreateCampaignSetup,
   ) => string;
   /**
    * Mint a guest-mode mirror campaign from a host snapshot — fired when

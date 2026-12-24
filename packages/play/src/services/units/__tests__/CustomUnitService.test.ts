@@ -64,6 +64,16 @@ describe('CustomUnitService', () => {
     };
   }
 
+  it('lists a unit under the era of its year', async () => {
+    mockIndexedDB.getAll.mockResolvedValue([
+      createMockUnit({ id: 'custom-dated', year: 3075, era: 'CIVIL_WAR' }),
+    ]);
+
+    const [entry] = await service.list();
+
+    expect(entry.era).toBe(Era.JIHAD);
+  });
+
   // ============================================================================
   // create()
   // ============================================================================

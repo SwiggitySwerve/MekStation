@@ -21,7 +21,7 @@ import type {
   CampaignGet,
   CampaignSet,
   CampaignStore,
-  ICreateCampaignCoopOpts,
+  ICreateCampaignSetup,
   IGuestMirrorSnapshot,
 } from './useCampaignStore.types';
 
@@ -100,8 +100,14 @@ function withRootForce(
 function createCampaignAction(
   set: CampaignSet,
 ): CampaignStore['createCampaign'] {
-  return (name, factionId, options, coopOpts?: ICreateCampaignCoopOpts) => {
-    const campaign = createCampaignEntity(name, factionId, options);
+  return (name, factionId, options, setup?: ICreateCampaignSetup) => {
+    const campaign = createCampaignEntity(
+      name,
+      factionId,
+      options,
+      setup?.campaignType,
+      setup?.startDate,
+    );
     resetPersistenceForCreatedCampaign(campaign.id);
     const rootForce = createRootForce(campaign.rootForceId, name);
     const { forcesStore, missionsStore } = initializeChildStores(
@@ -111,7 +117,7 @@ function createCampaignAction(
     set({
       ...hydrateCampaignBattleState(
         initializePersonnelMarket(
-          withRootForce(campaign, rootForce, coopOpts?.coopSession),
+          withRootForce(campaign, rootForce, setup?.coopSession),
         ),
       ),
       forcesStore,

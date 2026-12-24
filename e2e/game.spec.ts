@@ -89,7 +89,7 @@ test.describe('Game List Page @smoke @game', () => {
   test('shows new game button', async ({ page }) => {
     await expect(page.getByTestId('new-game-btn')).toBeVisible();
     await expect(
-      page.getByRole('link', { name: 'Watch demo replay', exact: true }),
+      page.getByRole('link', { name: 'Watch Demo Replay', exact: true }),
     ).toHaveAttribute('href', '/gameplay/games/demo/replay');
   });
 
@@ -401,7 +401,7 @@ test.describe('Demo Replay @game', () => {
     // Reach the recording from the games list, with nothing seeded.
     await new GameListPage(page).navigate();
     await page
-      .getByRole('link', { name: 'Watch demo replay', exact: true })
+      .getByRole('link', { name: 'Watch Demo Replay', exact: true })
       .click();
     await expect(page).toHaveURL(/\/gameplay\/games\/demo\/replay$/, {
       timeout: 30_000,

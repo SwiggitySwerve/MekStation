@@ -1,0 +1,115 @@
+{
+  "id": "assault-shredder-gun-emplacement-3057-external",
+  "chassis": "Assault Shredder Gun Emplacement",
+  "model": "(3057) (External)",
+  "unitType": "Building",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "STANDARD",
+  "era": "CLAN_INVASION",
+  "year": 3057,
+  "tonnage": 0,
+  "buildingType": "Hardened",
+  "buildingClass": "Gun Emplacement",
+  "height": 1,
+  "constructionFactor": 150,
+  "armorPoints": 150,
+  "equipment": [
+    {
+      "id": "isstreaksrm6",
+      "name": "ISStreakSRM6(ST)",
+      "location": "Level 0"
+    },
+    {
+      "id": "isstreaksrm6",
+      "name": "ISStreakSRM6(ST)",
+      "location": "Level 0"
+    },
+    {
+      "id": "isstreaksrm6",
+      "name": "ISStreakSRM6(ST)",
+      "location": "Level 0"
+    },
+    {
+      "id": "isstreaksrm6",
+      "name": "ISStreakSRM6(ST)",
+      "location": "Level 0"
+    },
+    {
+      "id": "isstreaksrm6",
+      "name": "ISStreakSRM6(ST)",
+      "location": "Level 0"
+    },
+    {
+      "id": "isstreaksrm6",
+      "name": "ISStreakSRM6(ST)",
+      "location": "Level 0"
+    },
+    {
+      "id": "searchlight",
+      "name": "Searchlight(ST)",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-streak-srm-6-ammo",
+      "name": "IS Streak SRM 6 Ammo",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-streak-srm-6-ammo",
+      "name": "IS Streak SRM 6 Ammo",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-streak-srm-6-ammo",
+      "name": "IS Streak SRM 6 Ammo",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-streak-srm-6-ammo",
+      "name": "IS Streak SRM 6 Ammo",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-streak-srm-6-ammo",
+      "name": "IS Streak SRM 6 Ammo",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-streak-srm-6-ammo",
+      "name": "IS Streak SRM 6 Ammo",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-streak-srm-6-ammo",
+      "name": "IS Streak SRM 6 Ammo",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-streak-srm-6-ammo",
+      "name": "IS Streak SRM 6 Ammo",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-streak-srm-6-ammo",
+      "name": "IS Streak SRM 6 Ammo",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-streak-srm-6-ammo",
+      "name": "IS Streak SRM 6 Ammo",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-streak-srm-6-ammo",
+      "name": "IS Streak SRM 6 Ammo",
+      "location": "Level 0"
+    },
+    {
+      "id": "external-powergenerator",
+      "name": "EXTERNAL PowerGenerator:SIZE:16.0",
+      "location": "Level 0",
+      "size": 16
+    }
+  ],
+  "sourceTechType": "IS Level 2"
+}

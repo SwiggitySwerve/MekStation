@@ -41,7 +41,7 @@ export function MobileLocationMenu({
                 onQuickAssign?.(loc.location);
                 onToggleLocationMenu?.();
               }}
-              className="bg-surface-raised hover:bg-accent/20 hover:border-accent/50 border-border-theme-subtle min-h-11 rounded border px-2 py-2 text-left text-xs transition-colors disabled:opacity-50"
+              className="bg-surface-raised hover:bg-accent/20 hover:border-accent/50 border-border-theme-subtle min-h-11 rounded border px-2 py-2 text-left text-sm transition-colors disabled:opacity-50"
             >
               <div className="text-text-theme-primary text-[11px] font-medium">
                 {loc.label}

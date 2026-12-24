@@ -266,7 +266,7 @@ export function advanceDays(
 
 /** The events the day report tells in their own words. */
 const NEWS_EVENTS: ReadonlySet<string> = new Set([
-  'battle_loss_compensation',
+  'battle_loss_offer',
   'battle_loss_price_unknown',
   'contract_battle_missed',
   'contract_event',

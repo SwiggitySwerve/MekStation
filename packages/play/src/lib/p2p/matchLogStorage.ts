@@ -25,7 +25,6 @@ import {
   mergeMatchMetadata,
   migrateMatchLogDatabase,
   persistBatchInTransaction,
-  purgeOldMatchesInDatabase,
   requestToPromise,
   scheduleNextFrame,
   toStorageError,
@@ -34,7 +33,6 @@ import {
 import {
   MATCH_LOG_DB_NAME,
   MATCH_LOG_DB_VERSION,
-  MATCH_LOG_RETENTION_MS,
   MATCH_LOG_STORES,
   MatchLogStorageError,
   MatchLogStorageUnavailableError,
@@ -43,13 +41,11 @@ import {
   type IMatchLogStorageOptions,
   type IMatchMetadataRecord,
   type IMatchMetadataUpsert,
-  type IPurgeOldMatchesResult,
 } from './matchLogStorageSchema';
 
 export {
   MATCH_LOG_DB_NAME,
   MATCH_LOG_DB_VERSION,
-  MATCH_LOG_RETENTION_MS,
   MATCH_LOG_STORES,
   MatchLogStorageError,
   MatchLogStorageUnavailableError,
@@ -58,7 +54,6 @@ export {
   type IMatchLogStorageOptions,
   type IMatchMetadataRecord,
   type IMatchMetadataUpsert,
-  type IPurgeOldMatchesResult,
   type MatchLogStatus,
   type MatchLogStoreName,
 } from './matchLogStorageSchema';
@@ -317,13 +312,6 @@ export class MatchLogStorage {
     );
   };
 
-  purgeOldMatches = async (
-    retentionMs = MATCH_LOG_RETENTION_MS,
-  ): Promise<IPurgeOldMatchesResult> => {
-    const db = await this.openDatabase();
-    return purgeOldMatchesInDatabase(db, this.now(), retentionMs);
-  };
-
   private async persistEventBatch(batch: IPendingEventWrite[]): Promise<void> {
     try {
       const db = await this.openDatabase();
@@ -444,10 +432,4 @@ export function markMatchCompleted(
   completedAt?: string,
 ): Promise<IMatchMetadataRecord> {
   return defaultMatchLogStorage.markMatchCompleted(matchId, completedAt);
-}
-
-export function purgeOldMatches(
-  retentionMs?: number,
-): Promise<IPurgeOldMatchesResult> {
-  return defaultMatchLogStorage.purgeOldMatches(retentionMs);
 }

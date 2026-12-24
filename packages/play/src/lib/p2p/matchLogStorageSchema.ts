@@ -3,7 +3,6 @@ import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 
 export const MATCH_LOG_DB_NAME = 'mekstation-match-log';
 export const MATCH_LOG_DB_VERSION = 3;
-export const MATCH_LOG_RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
 export const OUTCOME_PUBLICATION_KEY_PATH = [
   'matchId',
   'terminalEventId',
@@ -43,11 +42,6 @@ export interface IMatchMetadataUpsert {
   readonly guestPeerId?: string | null;
   readonly status?: MatchLogStatus;
   readonly lastActivity?: string;
-}
-
-export interface IPurgeOldMatchesResult {
-  readonly purgedMatchIds: readonly string[];
-  readonly purgedEventCount: number;
 }
 
 export interface IMatchLogFlushInfo {

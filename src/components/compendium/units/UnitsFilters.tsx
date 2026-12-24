@@ -69,7 +69,8 @@ export function UnitsFilters({
           />
         </div>
 
-        {children}
+        {/* A phone gives the family names, the longest here, a whole row. */}
+        <div className="col-span-2 md:col-span-1">{children}</div>
 
         <Select
           value={filters.techBase}
@@ -92,7 +93,7 @@ export function UnitsFilters({
           aria-label="Filter by rules level"
         />
 
-        <div className="col-span-2 flex items-center gap-2 md:col-span-4 xl:col-span-1">
+        <div className="flex flex-wrap items-center gap-2 md:col-span-4 xl:col-span-1">
           <FiltersButton
             open={showAdvancedFilters}
             count={ADVANCED_FILTERS.filter((key) => filters[key]).length}

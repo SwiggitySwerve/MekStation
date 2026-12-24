@@ -202,7 +202,7 @@ export function SoloBattleReview({
         </p>
       </div>
 
-      <MvpDisplay report={report} heading="h2" designationOnly />
+      <MvpDisplay report={report} heading="h2" />
       <UnitReportTable report={report} finalState={session.currentState} />
       <BattleLosses
         report={report}

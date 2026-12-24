@@ -37,6 +37,9 @@ export const PORTABLE_EXAMPLE_SOURCES = {
   infantry: 'infantry/bandit-motorized-point-rifle.json',
   protomechs: 'protomechs/Basilisk.json',
   gunemplacements: 'gunemplacements/Calliope Turret (2800) (IS Level 3).json',
+  buildings:
+    'buildings/Assault Air Defense Missile Emplacement (3075) (External).json',
+  handheld: 'handheld/AP Gauss Weapon (3 Tons).json',
 } as const satisfies Record<UnitFamily, string>;
 
 // Preserve separate rows for identical mounts without persisting random editor IDs.
@@ -100,6 +103,8 @@ function savedDefinition(source: IUnitContract, family: UnitFamily) {
     // These have no editable store; preserve the validated construction directly.
     case 'capital':
     case 'gunemplacements':
+    case 'buildings':
+    case 'handheld':
       return source;
   }
 }

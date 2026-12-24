@@ -224,6 +224,20 @@ export function getEraForYear(year: number): Era {
 }
 
 /**
+ * The era a unit is shown and filtered under: the era of its year. `stored`,
+ * the unit's saved `era` string, is returned only when the year is not a
+ * positive whole number.
+ */
+export function getUnitEra<T = never>(
+  year: unknown,
+  stored?: T,
+): Era | T | undefined {
+  return typeof year === 'number' && Number.isInteger(year) && year > 0
+    ? getEraForYear(year)
+    : stored;
+}
+
+/**
  * Get the date range for an era
  */
 function getEraRange(era: Era): EraRange | undefined {

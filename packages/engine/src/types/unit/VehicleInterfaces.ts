@@ -170,6 +170,9 @@ export interface IVehicle
   /** Is this a trailer (no engine) */
   readonly isTrailer: boolean;
 
+  /** Crew seats beyond the required crew, as the source states them (`extra_seats`). */
+  readonly extraCrewSeats?: number;
+
   /** Source-declared absence of control systems (BLKTankFile.java:268-270) */
   readonly hasNoControlSystems?: boolean;
 
@@ -213,6 +216,9 @@ export interface IVTOL
 
   /** BLK `transporters` lines (troop space, bays); item slots use them. */
   readonly transporters?: readonly string[];
+
+  /** Crew seats beyond the required crew, as the source states them (`extra_seats`). */
+  readonly extraCrewSeats?: number;
 
   /** Rotor type */
   readonly rotorType: string;

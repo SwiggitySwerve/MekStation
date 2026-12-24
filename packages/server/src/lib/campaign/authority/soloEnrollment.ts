@@ -39,6 +39,10 @@ import { resolveAssignedConstruction } from '@/services/campaignPersistence/reso
 import { getPilotRepository } from '@/services/pilots/PilotRepository';
 import { customCombatBattleRefusal } from '@/services/units/serverCustomCombatDefinition';
 import { createCampaign } from '@/types/campaign/Campaign';
+import {
+  campaignDateFrom,
+  DEFAULT_CAMPAIGN_START,
+} from '@/types/campaign/campaignStart';
 import { PersonnelMarketStyle } from '@/types/campaign/markets/marketTypes';
 import { soloRequestIdSchema } from '@/types/campaign/SoloCampaign';
 import {
@@ -237,6 +241,7 @@ export function buildSoloEnrollment(
       soloDailyCosts: true,
     },
     enrollment.campaignType,
+    campaignDateFrom(enrollment.startDate ?? DEFAULT_CAMPAIGN_START),
   );
   const description = enrollment.description.trim();
   const unitIds = designs.map(({ unit }) => unit.unitId);

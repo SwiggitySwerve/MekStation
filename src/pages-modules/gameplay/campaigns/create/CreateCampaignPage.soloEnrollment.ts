@@ -34,6 +34,7 @@ export const DEFAULT_SOLO_BATTLE_RULES = DEFAULT_HOUSE_RULES_DRAFT;
 export interface ISoloEnrollmentDraft {
   readonly name: string;
   readonly description: string;
+  readonly startDate: string;
   readonly campaignType: CampaignType;
   readonly selectedPreset: CampaignPreset;
   readonly selectedUnits: readonly SelectedUnit[];
@@ -72,6 +73,7 @@ function candidateEnrollment(draft: ISoloEnrollmentDraft): unknown {
   return {
     name: draft.name,
     description: draft.description,
+    startDate: draft.startDate,
     campaignType: draft.campaignType,
     selectedPreset: draft.selectedPreset,
     // Source and pinned revision travel whenever present: a custom design
@@ -102,6 +104,7 @@ function candidateEnrollment(draft: ISoloEnrollmentDraft): unknown {
 const FIELD_LABELS: Readonly<Record<string, string>> = {
   name: 'Campaign name',
   description: 'Description',
+  startDate: 'Start date',
   campaignType: 'Campaign type',
   selectedPreset: 'Preset',
   pilotAssignments: 'Pilot assignments',

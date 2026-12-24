@@ -64,7 +64,10 @@ jest.mock('@/services/equipment/EquipmentFileReader', () => ({
 // #2512, mm-data 50f7efef0c9f775b0258f8283525ed4f906e1985.
 // Java classes aggregate below. Nine vehicle-folder FixedWingSupport sources
 // count in aerospace. All five Mek classes map to BattleMech.
-type OpenableFamily = Exclude<UnitFamily, 'gunemplacements'>;
+type OpenableFamily = Exclude<
+  UnitFamily,
+  'gunemplacements' | 'buildings' | 'handheld'
+>;
 const SOURCE_TYPES: Record<OpenableFamily, Record<string, number>> = {
   battlemechs: { BattleMech: 4263 },
   vehicles: { Vehicle: 1074 + 12, 'Support Vehicle': 178 + 25 + 24, VTOL: 131 },

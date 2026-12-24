@@ -20,7 +20,7 @@ export function createGmCorrectionAppliedEvent(
       GameEventType.GmCorrectionApplied,
       turn,
       phase,
-      payload.unitId,
+      'unitId' in payload ? payload.unitId : undefined,
     ),
     payload,
   };

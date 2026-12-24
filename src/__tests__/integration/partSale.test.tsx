@@ -77,16 +77,16 @@ afterEach(() => {
 
 it('pays the used price once and takes the parts from stores', () => {
   stock([lot('a', 1), lot('b', 3, { quality: 'F' })]);
-  // Order price 10,000; half for standard quality, nine tenths for the best.
-  expect(orderedPartPrice(live().options, 'Medium Laser', 1)).toBe(10_000);
+  // Order price 40,000; half for standard quality, nine tenths for the best.
+  expect(orderedPartPrice(live().options, 'Medium Laser', 1)).toBe(40_000);
   expect(sellParts('medium-laser', 2)).toEqual({ applied: true });
-  expect(live().finances.balance.amount).toBe(14_000);
+  expect(live().finances.balance.amount).toBe(56_000);
   expect(live().partsInventory).toEqual([lot('b', 2, { quality: 'F' })]);
   expect(live().finances.transactions).toEqual([
     expect.objectContaining({ description: 'Sold 2 Medium Laser' }),
   ]);
   expect(sellParts('medium-laser', 2)).toEqual({ applied: true });
-  expect(live().finances.balance.amount).toBe(32_000);
+  expect(live().finances.balance.amount).toBe(128_000);
   expect(sellParts('medium-laser', 1)).toMatchObject({ applied: false });
   expect(live().finances.transactions).toHaveLength(2);
 });
@@ -95,7 +95,7 @@ it('never pays more than an order costs', () => {
   stock([lot('a', 1, { quality: 'F' })], {
     options: { ...live().options, usedEquipmentMultiplier: 10 },
   });
-  expect(partSalePrice(live(), 'medium-laser', 1)).toBe(10_000);
+  expect(partSalePrice(live(), 'medium-laser', 1)).toBe(40_000);
 });
 
 it.each([
@@ -153,8 +153,8 @@ it('shows the price before the sale and what repairs keep back', () => {
   const sell = screen.getByRole('button', { name: 'Sell Medium Laser' });
   expect(sell).toBeDisabled();
   fireEvent.change(quantity, { target: { value: '3' } });
-  expect(screen.getByText(/Sells for .*15,000/)).toBeInTheDocument();
+  expect(screen.getByText(/Sells for .*60,000/)).toBeInTheDocument();
   fireEvent.click(sell);
-  expect(live().finances.balance.amount).toBe(15_000);
+  expect(live().finances.balance.amount).toBe(60_000);
   expect(screen.getByText(/In Stores: 1/)).toBeInTheDocument();
 });

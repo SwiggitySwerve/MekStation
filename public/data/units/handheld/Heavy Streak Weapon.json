@@ -1,0 +1,37 @@
+{
+  "id": "heavy-streak-weapon",
+  "chassis": "Heavy Streak Weapon",
+  "model": "",
+  "unitType": "Handheld Weapon",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "EXPERIMENTAL",
+  "era": "CLAN_INVASION",
+  "year": 3055,
+  "tonnage": 12,
+  "armorPoints": 32,
+  "equipment": [
+    {
+      "id": "isstreaksrm4",
+      "name": "ISStreakSRM4",
+      "location": "GUN"
+    },
+    {
+      "id": "isstreaksrm4",
+      "name": "ISStreakSRM4",
+      "location": "GUN"
+    },
+    {
+      "id": "isstreaksrm4",
+      "name": "ISStreakSRM4",
+      "location": "GUN"
+    },
+    {
+      "id": "is-streak-srm-4-ammo",
+      "name": "IS Streak SRM 4 Ammo:Shots25#",
+      "location": "GUN",
+      "shots": 25
+    }
+  ],
+  "source": "TR:Proto",
+  "sourceTechType": "IS Level 4"
+}

@@ -3,6 +3,7 @@ import type { IForce } from '@/types/campaign/Force';
 import type { IFinances } from '@/types/campaign/IFinances';
 import type { IContract } from '@/types/campaign/Mission';
 
+import { loadStarMap } from '@/lib/starmap/starMap';
 import { createDefaultCampaignOptions } from '@/types/campaign/Campaign';
 import { CampaignType } from '@/types/campaign/CampaignType';
 import {
@@ -123,6 +124,9 @@ function createCompletedAtBContract(
 // =============================================================================
 // Tests
 // =============================================================================
+
+// Offers are placed on the map.
+beforeAll(loadStarMap);
 
 describe('Contract Market Enhancements', () => {
   describe('generateFollowupContract', () => {

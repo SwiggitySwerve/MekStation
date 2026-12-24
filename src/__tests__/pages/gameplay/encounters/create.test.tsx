@@ -74,6 +74,24 @@ describe('CreateEncounterPage navigation', () => {
     expect(mockRouterPush).not.toHaveBeenCalled();
   });
 
+  it('creates from the template chosen with the keyboard', async () => {
+    mockCreateEncounter.mockResolvedValue('enc-1');
+    const user = userEvent.setup();
+    render(<CreateEncounterPage />);
+    await user.type(screen.getByTestId('encounter-name-input'), 'Ridge Fight');
+    const duel = screen.getByRole('button', { name: 'Duel' });
+    duel.focus();
+    await user.keyboard('{Enter}');
+    expect(duel.getAttribute('aria-pressed')).toBe('true');
+
+    await user.click(screen.getByTestId('submit-encounter-btn'));
+    await waitFor(() =>
+      expect(mockCreateEncounter).toHaveBeenCalledWith(
+        expect.objectContaining({ template: 'duel' }),
+      ),
+    );
+  });
+
   it('returns to the encounter list on cancel', async () => {
     render(<CreateEncounterPage />);
     await userEvent.click(screen.getByTestId('cancel-btn'));

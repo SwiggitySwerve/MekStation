@@ -1,0 +1,117 @@
+/** Editing rules and the map on the pre-battle page while saves are slow. */
+import { act, fireEvent, render, screen } from '@testing-library/react';
+
+import PreBattlePage from '@/pages/gameplay/encounters/[id]/pre-battle';
+import {
+  EncounterStatus,
+  TerrainPreset,
+  VictoryConditionType,
+  type IEncounter,
+  type IForceReference,
+  type IUpdateEncounterInput,
+} from '@/types/encounter';
+
+jest.mock('next/router', () => ({
+  useRouter: () => ({
+    query: { id: 'enc-1' },
+    asPath: '/gameplay/encounters/enc-1/pre-battle',
+    push: jest.fn(),
+    isReady: true,
+  }),
+}));
+jest.mock('@/components/shared/Toast', () => ({
+  useToast: () => ({ showToast: jest.fn() }),
+}));
+
+const force = (forceId: string): IForceReference => ({
+  forceId,
+  forceName: forceId,
+  totalBV: 1000,
+  unitCount: 1,
+});
+
+const realFetch = global.fetch;
+let stored: IEncounter;
+/** Lets the oldest waiting save through. */
+let waiting: (() => void)[];
+
+const answer = (body: unknown) =>
+  ({ ok: true, status: 200, json: async () => body }) as Response;
+
+beforeEach(() => {
+  waiting = [];
+  stored = {
+    id: 'enc-1',
+    name: 'Night Raid',
+    status: EncounterStatus.Ready,
+    playerForce: force('Lance A'),
+    opponentForce: force('Lance B'),
+    mapConfig: {
+      radius: 6,
+      terrain: TerrainPreset.Clear,
+      playerDeploymentZone: 'south',
+      opponentDeploymentZone: 'north',
+    },
+    victoryConditions: [{ type: VictoryConditionType.DestroyAll }],
+    optionalRules: [],
+    createdAt: '2026-04-01T00:00:00.000Z',
+    updatedAt: '2026-04-01T00:00:00.000Z',
+  };
+  global.fetch = jest.fn(async (url: unknown, init?: RequestInit) => {
+    if (init?.method === 'PATCH') {
+      await new Promise<void>((resolve) => waiting.push(resolve));
+      const patch = JSON.parse(String(init.body)) as IUpdateEncounterInput;
+      stored = { ...stored, ...patch } as IEncounter;
+      return answer({ success: true });
+    }
+    return String(url) === '/api/encounters'
+      ? answer({ encounters: [stored] })
+      : answer({ forces: [], pilots: [], units: [] });
+  }) as typeof fetch;
+});
+afterEach(() => {
+  global.fetch = realFetch;
+});
+
+const saveNext = () => act(async () => waiting.shift()?.());
+
+it('keeps quick typing and map choices while the saves run', async () => {
+  render(<PreBattlePage />);
+  const limit = await screen.findByTestId('turn-limit-input');
+
+  await act(async () => {
+    fireEvent.change(limit, { target: { value: '1' } });
+  });
+  expect(limit).toBeInTheDocument();
+  await act(async () => {
+    fireEvent.change(limit, { target: { value: '15' } });
+  });
+  await act(async () => {
+    fireEvent.change(screen.getByTestId('map-radius-select'), {
+      target: { value: '12' },
+    });
+  });
+  await act(async () => {
+    fireEvent.change(screen.getByTestId('terrain-preset-select'), {
+      target: { value: TerrainPreset.Rough },
+    });
+  });
+
+  // A battle started now would still use the stored rules.
+  expect(screen.getByTestId('play-manually-btn')).toBeDisabled();
+  expect(limit).toHaveValue(15);
+
+  for (let save = 0; save < 4; save += 1) await saveNext();
+
+  expect(limit).toBeInTheDocument();
+  expect(limit).toHaveValue(15);
+  expect(stored.victoryConditions).toEqual([
+    { type: VictoryConditionType.DestroyAll },
+    { type: VictoryConditionType.TurnLimit, turnLimit: 15 },
+  ]);
+  expect(stored.mapConfig).toMatchObject({
+    radius: 12,
+    terrain: TerrainPreset.Rough,
+  });
+  expect(screen.getByTestId('play-manually-btn')).toBeEnabled();
+});

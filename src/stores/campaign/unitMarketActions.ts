@@ -1,5 +1,6 @@
 /** Buying a unit from the market and selling one from the roster. */
 import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
+import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 
 import { fetchAssignedDesign } from '@/lib/campaign/fetchAssignedDesign';
@@ -12,7 +13,10 @@ import {
   unitSaleValue,
   type IUnitSaleValue,
 } from '@/lib/campaign/markets/unitSale';
-import { unseatPilot } from '@/lib/campaign/personnel/pilotSeats';
+import {
+  unseatPilot,
+  type ISeatRoster,
+} from '@/lib/campaign/personnel/pilotSeats';
 import { createEquipmentPriceLookup } from '@/lib/unit-cost/priceLookup';
 import { calculateUnitCost } from '@/lib/unit-cost/unitCost';
 import { getEquipmentLoader } from '@/services/equipment/EquipmentLoaderService';
@@ -37,10 +41,12 @@ export type UnitSaleQuote =
     })
   | { readonly kind: 'refused'; readonly reason: string };
 
-const refuse = (reason: string) => ({ applied: false, reason }) as const;
+type ICampaignRoster = ISeatRoster<IRosterUnitProjection, ICampaignRosterEntry>;
 
-function log(
-  event: 'purchase' | 'sale',
+export const refuse = (reason: string) => ({ applied: false, reason }) as const;
+
+export function logUnitEvent(
+  event: 'purchase' | 'sale' | 'wreck-paid' | 'wreck-kept',
   id: string,
   message: string,
   severity: 'info' | 'warning' = 'info',
@@ -77,7 +83,7 @@ export async function buyUnit(offerId: string): Promise<UnitTradeResult> {
       .commitRosterChange(campaign, (roster) => roster, bought.campaign);
     if (!paid.committed)
       return refuse(paid.reason ?? 'The campaign could not be saved.');
-    log(
+    logUnitEvent(
       'purchase',
       offerId,
       `Swindled: ${unitName}, no unit delivered`,
@@ -103,7 +109,7 @@ export async function buyUnit(offerId: string): Promise<UnitTradeResult> {
   );
   if (!result.committed)
     return refuse(result.reason ?? 'The campaign could not be saved.');
-  log('purchase', unitId, `Bought ${design.name}`);
+  logUnitEvent('purchase', unitId, `Bought ${design.name}`);
   // The server now stores the unit, so its armor and structure can be read.
   await ensureCampaignUnitMaxStates(campaign.id);
   return { applied: true };
@@ -159,6 +165,20 @@ export async function quoteUnitSale(unitId: string): Promise<UnitSaleQuote> {
   };
 }
 
+/** The roster without the unit; undefined when it is not on it. */
+export function rosterWithoutUnit(
+  roster: ICampaignRoster,
+  unitId: string,
+): ICampaignRoster | undefined {
+  if (!roster.units.some((one) => one.unitId === unitId)) return undefined;
+  const seated = roster.pilots.find((pilot) => pilot.assignedUnitId === unitId);
+  const free = seated ? unseatPilot(roster, seated.pilotId) : roster;
+  return {
+    units: free.units.filter((one) => one.unitId !== unitId),
+    pilots: free.pilots,
+  };
+}
+
 /** Sell a unit at the quoted price. Its pilot stays without a unit. */
 export async function sellUnit(
   unitId: string,
@@ -177,21 +197,11 @@ export async function sellUnit(
   if (refusal) return refuse(refusal);
   const result = await commitRosterChange(
     campaign,
-    (roster) => {
-      if (!roster.units.some((one) => one.unitId === unitId)) return undefined;
-      const seated = roster.pilots.find(
-        (pilot) => pilot.assignedUnitId === unitId,
-      );
-      const free = seated ? unseatPilot(roster, seated.pilotId) : roster;
-      return {
-        units: free.units.filter((one) => one.unitId !== unitId),
-        pilots: free.pilots,
-      };
-    },
+    (roster) => rosterWithoutUnit(roster, unitId),
     sellUnitFromCampaign(campaign, unit, quote.price),
   );
   if (!result.committed)
     return refuse(result.reason ?? 'The campaign could not be saved.');
-  log('sale', unitId, `Sold ${unit.unitName}`);
+  logUnitEvent('sale', unitId, `Sold ${unit.unitName}`);
   return { applied: true };
 }

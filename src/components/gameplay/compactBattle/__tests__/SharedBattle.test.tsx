@@ -505,6 +505,103 @@ it('keeps campaign opponent steps separate from hosted waiting and never lets ob
   expect(screen.queryByTestId('movement-intent-composer')).toBeNull();
   expect(props.onSendGameIntent).not.toHaveBeenCalled();
 });
+it.each([
+  [390, 844],
+  [1440, 900],
+])(
+  'gives a watcher the controls of a player without the orders at %ix%i',
+  (width, height) => {
+    size(width, height);
+    const battle = reach(GamePhase.WeaponAttack);
+    const peer = hosted(battle);
+    const tools = () =>
+      within(screen.getByRole('group', { name: 'Battle tools' }))
+        .getAllByRole('button')
+        .map((button) => button.getAttribute('aria-label'));
+    const view = render(<NetworkedGameSurface {...peer} />);
+    const playerTools = tools();
+    const mapTools = () =>
+      Array.from(
+        screen.getByTestId('zoom-controls').querySelectorAll('button'),
+      ).map((button) => [button.dataset.testid, button.title, button.disabled]);
+    const playerMapTools = mapTools();
+    view.unmount();
+
+    render(
+      <NetworkedGameSurface
+        {...peer}
+        verifiedLocalSide={undefined}
+        playerAdapted={undefined}
+        spectator
+      />,
+    );
+    expect(tools()).toEqual(playerTools);
+    expect(mapTools()).toEqual(playerMapTools);
+    expect(screen.getByTestId('spectator-indicator')).toBeVisible();
+    for (const order of [
+      'compact-orders',
+      'compact-pass',
+      'weapon-wheel-grip',
+      'sp-advance-phase-button',
+      'networked-action-bar',
+    ])
+      expect(screen.queryByTestId(order)).toBeNull();
+    expect(screen.getByTestId('compact-status').title).not.toMatch(
+      /your|enemy/i,
+    );
+
+    // Either side can be followed and read.
+    fireEvent.click(screen.getByTestId('compact-focus'));
+    const team = within(screen.getByTestId('compact-panel'));
+    for (const id of [playerId, opponentId])
+      expect(
+        team
+          .getAllByRole('button')
+          .some((button) => button.dataset.unitId === id),
+      ).toBe(true);
+    fireEvent.click(screen.getByTestId('unit-token-' + opponentId));
+    expect(screen.getByTestId('compact-panel')).toHaveAttribute(
+      'data-battle-panel',
+      'unit',
+    );
+    expect(screen.getByTestId('tactical-unit-inspector')).toBeVisible();
+    openSeatDetails('Match details');
+    expect(screen.queryByTestId('concede-button')).toBeNull();
+    expect(peer.onSendGameIntent).not.toHaveBeenCalled();
+  },
+);
+
+it('tells a watcher who won initiative without offering the choice', () => {
+  size(1440, 900);
+  let battle = open({ sequencedTurns: true, damaged: false, mapRadius: 5 });
+  while (!pendingInitiativeWinner(battle.session))
+    battle = resolveCampaignAction(battle, { kind: 'AdvancePhase' });
+  const peer = hosted(battle);
+  render(
+    <NetworkedGameSurface {...peer} verifiedLocalSide={undefined} spectator />,
+  );
+  expect(screen.getByText('Waiting for the initiative winner')).toBeVisible();
+  expect(screen.queryByRole('button', { name: /go first/i })).toBeNull();
+});
+
+it('keeps the plain map for a watcher of a fogged match', () => {
+  const battle = reach(GamePhase.Movement);
+  const peer = hosted(battle);
+  const fogged = {
+    ...battle.session,
+    config: { ...battle.session.config, fogOfWar: true },
+  };
+  render(
+    <NetworkedGameSurface
+      {...peer}
+      mirrorSession={fogged}
+      verifiedLocalSide={undefined}
+      spectator
+    />,
+  );
+  expect(screen.getByTestId('networked-menu')).toBeVisible();
+  expect(screen.queryByTestId('compact-menu')).toBeNull();
+});
 it('shows the same firing wheel, edge tools and roster on the full desktop in both server modes', () => {
   size(1380, 860);
   const battle = reach(GamePhase.WeaponAttack);

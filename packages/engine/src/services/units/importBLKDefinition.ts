@@ -189,6 +189,8 @@ function unsupportedBlkTypeMessage(document: IBlkDocument): string {
   const refused = `Unsupported BLK unit type ${document.unitType}.`;
   switch (document.mappedUnitType) {
     case UnitType.GUN_EMPLACEMENT:
+    case UnitType.BUILDING:
+    case UnitType.HANDHELD_WEAPON:
       return LOOK_UP_ONLY_REFUSAL;
     case UnitType.BATTLEMECH:
     case UnitType.INDUSTRIALMECH:

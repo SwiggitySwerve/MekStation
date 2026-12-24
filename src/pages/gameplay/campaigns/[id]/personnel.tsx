@@ -153,6 +153,7 @@ function PilotRosterRow({
               {FATIGUE_BADGE[fatigue].label}
             </Badge>
           )}
+          {pilot.isBondsman && <Badge variant="cyan">Bondsman</Badge>}
           <Badge variant={getPilotStatusStyles(pilot.status).badge}>
             {STATUS_LABEL[pilot.status]}
           </Badge>

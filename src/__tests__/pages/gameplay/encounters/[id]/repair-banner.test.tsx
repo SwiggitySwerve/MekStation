@@ -102,6 +102,9 @@ describe('EncounterRepairBanner — render', () => {
 
     expect(screen.getByTestId('encounter-repair-banner')).toBeInTheDocument();
     expect(screen.getByTestId('repair-banner-player')).toHaveTextContent(
+      'The player force of this encounter was deleted.',
+    );
+    expect(screen.getByTestId('encounter-repair-banner')).not.toHaveTextContent(
       'force-deleted-p',
     );
     expect(

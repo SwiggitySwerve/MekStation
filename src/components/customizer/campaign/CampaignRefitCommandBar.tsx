@@ -239,7 +239,7 @@ export function CampaignRefitCommandBar({
                     <button
                       type="button"
                       onClick={() => onTabChange(tab)}
-                      className="rounded border border-rose-700/70 px-2 py-1 text-left text-xs text-rose-100 hover:border-rose-400"
+                      className="rounded border border-rose-700/70 px-2 py-1 text-left text-sm text-rose-100 hover:border-rose-400"
                     >
                       {tab}: {error}
                     </button>

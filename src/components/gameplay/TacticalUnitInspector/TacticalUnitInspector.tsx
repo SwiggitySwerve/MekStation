@@ -47,8 +47,8 @@ export interface TacticalUnitInspectorProps {
   readonly session: IGameSession;
   /** Local viewer's player id (from TacticalCommandShell context). */
   readonly viewerPlayerId: PlayerId;
-  /** The game side the viewer controls. */
-  readonly viewerSide: GameSide;
+  /** The game side the viewer controls; null for a watcher. */
+  readonly viewerSide: GameSide | null;
   /**
    * Per-opponent intel tier map from `ITacticalShellState.opponentVisibilityScopes`.
    * An empty map means no per-opponent redaction policy has been set

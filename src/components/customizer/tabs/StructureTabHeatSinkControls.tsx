@@ -217,7 +217,7 @@ function BaseChassisHeatSinkControl({
             type="button"
             onClick={() => onChange(-1)}
             disabled={readOnly}
-            className={`border-border-theme min-h-11 rounded border px-3 py-1 text-xs font-medium ${
+            className={`border-border-theme min-h-11 rounded border px-3 py-1 text-sm font-medium ${
               baseChassisHeatSinks === -1
                 ? 'bg-accent text-on-accent'
                 : 'bg-surface-deep text-text-theme-muted hover:bg-surface-raised'

@@ -25,10 +25,7 @@ import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { GameSide, type IGameUnit } from '@/types/gameplay';
 import { type IIntent, nowIso } from '@/types/multiplayer/Protocol';
 
-import {
-  COMPLETED_MATCH_RETENTION_MS,
-  DurableMatchStore,
-} from '../DurableMatchStore';
+import { STALE_LOBBY_AGE_MS, DurableMatchStore } from '../DurableMatchStore';
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
 import { ServerMatchHost } from '../ServerMatchHost';
 import { loseRival } from './missingRival.test-helpers';
@@ -147,33 +144,18 @@ describe('completed-match intent guard', () => {
     expect((await store.getMatchMeta(MATCH_ID)).status).toBe('active');
   });
 
-  it('prunes a naturally completed match after retention while keeping an active control', async () => {
+  it('keeps a naturally completed match however old it is', async () => {
     const store = new DurableMatchStore({ path: ':memory:' });
     try {
       const host = await completedHost(store);
       await host.handleIntent(intent('win'));
       const meta = await store.getMatchMeta(MATCH_ID);
-      await store.createMatch({
-        ...meta,
-        matchId: 'unfinished-control',
-        status: 'active',
-      });
       expect(
-        store.pruneExpiredMatches(
-          Date.parse(meta.updatedAt) + COMPLETED_MATCH_RETENTION_MS,
+        store.removeStaleLobbies(
+          Date.parse(meta.updatedAt) + 100 * STALE_LOBBY_AGE_MS,
         ),
       ).toBe(0);
-      expect(
-        store.pruneExpiredMatches(
-          Date.parse(meta.updatedAt) + COMPLETED_MATCH_RETENTION_MS + 1,
-        ),
-      ).toBe(1);
-      await expect(store.getMatchMeta(MATCH_ID)).rejects.toThrow(
-        'Match not found',
-      );
-      expect((await store.getMatchMeta('unfinished-control')).status).toBe(
-        'active',
-      );
+      expect((await store.getMatchMeta(MATCH_ID)).status).toBe('completed');
     } finally {
       store.close();
     }

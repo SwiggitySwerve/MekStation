@@ -106,6 +106,8 @@ export function resolveCoopMissionEntry(
   }
   if (meta.status === 'completed') return { kind: 'completed' };
   if (meta.status !== 'active') return refused('unavailable');
+  const owners = readUnitOwners(meta.unitBootstrap);
+  const unitOwners = owners.size > 0 ? { unitOwners: owners } : {};
   if (!mission.deployingPlayerIds.includes(expected.playerId)) {
     if (meta.hostPlayerId !== expected.playerId) return { kind: 'command-hq' };
     return {
@@ -113,19 +115,19 @@ export function resolveCoopMissionEntry(
       matchId: meta.matchId,
       playerId: expected.playerId,
       hostPlayerId: meta.hostPlayerId,
+      ...unitOwners,
     };
   }
   const assigned = meta.sideAssignments.find(
     (assignment) => assignment.playerId === expected.playerId,
   );
   if (!assigned) return refused('binding-mismatch');
-  const unitOwners = readUnitOwners(meta.unitBootstrap);
   return {
     kind: 'tactical',
     matchId: meta.matchId,
     playerId: expected.playerId,
     hostPlayerId: meta.hostPlayerId,
     localSide: assigned.side === 'player' ? GameSide.Player : GameSide.Opponent,
-    ...(unitOwners.size > 0 ? { unitOwners } : {}),
+    ...unitOwners,
   };
 }

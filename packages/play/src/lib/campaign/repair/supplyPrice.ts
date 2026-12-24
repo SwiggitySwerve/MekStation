@@ -1,10 +1,13 @@
 /**
  * What a campaign pays for repair supplies and refits. The one owner of these
- * prices: the Solo workshop, part orders and refit orders all ask here.
+ * prices: the Solo workshop, part orders, restocking, part sales, employer
+ * support, salvage values and refit orders all ask here.
  *
- * Repair tickets name abstract parts (`standard-armor-pt`, `ammo-<bin>`) with
- * no market price owner, so these are provisional flat rates instead of
- * upstream parity. Labor is free and parts already in stores cost nothing.
+ * A component costs its equipment catalog price, and a round its share of its
+ * bin's price. Armor, structure and whatever the catalog cannot price
+ * (engine, gyro, actuators, items priced by the unit) take the flat rates.
+ * Prices come from the catalog files built into the app, so the browser and the
+ * server agree. Labor is free and parts already in stores cost nothing.
  */
 import type { ICampaignOptions } from '@/types/campaign/CampaignOptions';
 import type { RepairTicketKind } from '@/types/campaign/RepairTicket';
@@ -13,16 +16,51 @@ import {
   equipmentPriceMultiplier,
   type IDesignTechnology,
 } from '@/lib/finances/equipmentPrice';
+import {
+  createEquipmentPriceLookup,
+  type IPricedEquipment,
+} from '@/lib/unit-cost/priceLookup';
+import {
+  AMMUNITION_CATALOG_FILES,
+  ELECTRONICS_CATALOG_FILES,
+  MISCELLANEOUS_CATALOG_FILES,
+  WEAPON_CATALOG_FILES,
+} from '@/utils/construction/equipmentBV/catalogData';
 
 import { partIdFor } from '../partIdentity';
 
-/** C-bills per point, round or component. */
+/** C-bills per point, round or component where the catalog has no price. */
 export const SUPPLY_RATES = {
   armor: 625,
   structure: 1250,
   ammo: 100,
   component: 10_000,
 } as const satisfies Record<Exclude<RepairTicketKind, 'heat-recovery'>, number>;
+
+/** A later file wins, so weapons come last, as in the loaded catalog. */
+const CATALOG_ITEMS = [
+  ...ELECTRONICS_CATALOG_FILES,
+  ...MISCELLANEOUS_CATALOG_FILES,
+  ...AMMUNITION_CATALOG_FILES,
+  ...WEAPON_CATALOG_FILES,
+].flatMap(
+  (file) => (file.items ?? []) as unknown as (IPricedEquipment & IBin)[],
+);
+
+interface IBin {
+  readonly shotsPerTon?: number;
+}
+
+const catalogPrice = createEquipmentPriceLookup(CATALOG_ITEMS);
+
+const SHOTS_PER_BIN = new Map(
+  CATALOG_ITEMS.flatMap(({ id, shotsPerTon }) =>
+    shotsPerTon ? [[id, shotsPerTon] as const] : [],
+  ),
+);
+
+/** A repair's ammunition part: `ammo-<location>-<index>-<catalog ammo id>`. */
+const BIN_PART = /^ammo-[a-z-]+?-\d+-(.+)$/;
 
 export type SupplyKind = keyof typeof SUPPLY_RATES;
 
@@ -35,6 +73,20 @@ export function supplyKindOf(part: string): SupplyKind {
   if (partId === partIdFor('standard-armor-pt')) return 'armor';
   if (partId.startsWith('internal-structure-')) return 'structure';
   return /(?:^|-)ammo(?:-|$)/.test(partId) ? 'ammo' : 'component';
+}
+
+/**
+ * C-bills for one of a part before the campaign's price settings. A catalog
+ * price of 0 is no price.
+ */
+export function listPrice(kind: SupplyKind, part: string): number {
+  if (kind === 'component')
+    return catalogPrice(partIdFor(part), 'equipment') || SUPPLY_RATES[kind];
+  if (kind !== 'ammo') return SUPPLY_RATES[kind];
+  const bin = BIN_PART.exec(partIdFor(part))?.[1] ?? '';
+  const price = catalogPrice(bin, 'ammunition');
+  const shots = SHOTS_PER_BIN.get(bin);
+  return price && shots ? price / shots : SUPPLY_RATES[kind];
 }
 
 /**
@@ -53,7 +105,7 @@ export function supplyPrice(
   return pays
     ? Math.round(
         quantity *
-          SUPPLY_RATES[kind] *
+          listPrice(kind, partId) *
           options.acquisitionCostMultiplier *
           equipmentPriceMultiplier(options, partId, design),
       )

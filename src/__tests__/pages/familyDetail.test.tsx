@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { gunRows } from '@/pages-modules/units/GunEmplacementPage';
+import { gunRows } from '@/pages-modules/units/LookUpUnitPage';
 import DetailPage from '@/pages/compendium/units/[id]';
 
 const mockRouter = { query: {} as Record<string, string>, isReady: true };
@@ -149,7 +149,7 @@ it.each([
   // Ruling item 3; pinned Tomahawk C.mtf:38 specifies Clan Double sinks.
   [
     'tomahawk-c',
-    '9d4ddbd195f5a6d67204a974e2ae44bf83b4851c84d78471e9ed8da310df51dc',
+    '98d8177dc402dfe88282eb2bf7786739eb3d26f06531a3e7c989dae218a79bf0',
   ],
   // Ruling item 3; pinned Battle Tripod R_H3L-2X.mtf:48 specifies Ferro-Lamellor armor.
   // Exposed Actuators now states its -1 to-hit for leg and swarm attacks.
@@ -160,7 +160,7 @@ it.each([
   // Ruling item 3; pinned Archer ARC-6W.mtf:32-36 fixes the quirk order.
   [
     'archer-arc-6w',
-    '18b687dec20efcf221bfdf77db7a5d4c7afa4577a2fd3cce2051e9d5cb56d942',
+    '0648801040551d0fdfe2d373ff1e8b459da38a4bc8358cbd94721e60e02858e4',
   ],
   [
     'dervish-dv-1s',
@@ -174,7 +174,7 @@ it.each([
   // Ruling item 3; pinned Zeus X ZEU-X4.mtf:32-33,59-63 fixes quirk and mount order.
   [
     'zeus-x-zeu-x4',
-    'c83371ea4683d33377f252ad9a033f62de71263cf23a66a1dd9f821507e58294',
+    '0a2db1dbc30bc050cc03dc4c6035c89974e49a66e20e993ab07b5cb9f5ef5d65',
   ],
 ])('shows every shipped detail of %s in order', async (id, hash) => {
   const rows = JSON.parse(
@@ -291,4 +291,78 @@ it('names every mount of all emplacements without a source code', () => {
   expect(
     Array.from(names.keys()).filter((name) => /^(IS|CL)[A-Z]|:/.test(name)),
   ).toEqual([]);
+});
+
+/** The page of one committed look-up unit. */
+async function renderLookUp(family: string, file: string, badge: string) {
+  mockRouter.query = { family, id: 'x' };
+  const unit = JSON.parse(
+    fs.readFileSync(`public/data/units/${family}/${file}.json`, 'utf8'),
+  );
+  global.fetch = jest
+    .fn()
+    .mockResolvedValue({ json: async () => ({ success: true, data: unit }) });
+  render(<DetailPage />);
+  expect((await screen.findAllByText(badge))[0]).toBeVisible();
+}
+
+it('shows what a building file states and nothing it does not', async () => {
+  await renderLookUp(
+    'buildings',
+    'Assault Air Defense Missile Emplacement (3075) (External)',
+    'Building',
+  );
+  expect(cardRows('Building')).toEqual([
+    'Building Type Hardened',
+    'Building Class Gun Emplacement',
+    'Height 1',
+    'Construction Factor 150',
+    'Armor Points 150',
+    'Year 3075',
+    'Era Jihad',
+    'Rules Level Advanced',
+  ]);
+  expect(cardRows('Weapons')).toEqual([
+    'Arrow IV Launcher ×2',
+    'ER Large Laser ×1',
+  ]);
+  expect(cardRows('Ammunition')).toEqual([
+    'Arrow IV Air-Defense Arrow (ADA) Missiles Ammo ×10',
+  ]);
+  expect(cardRows('Power Generator')).toEqual([
+    'External Power Generator (16 t) ×1',
+  ]);
+  expect(cardRows('Other Equipment')).toEqual(['Searchlight (Mounted) ×1']);
+  for (const absent of [/customiz/i, /compare/i, /movement/i, /battle value/i])
+    expect(screen.queryByText(absent)).not.toBeInTheDocument();
+});
+
+it('shows what a handheld weapon file states and nothing it does not', async () => {
+  await renderLookUp('handheld', 'MML Weapon', 'Handheld Weapon');
+  expect(cardRows('Handheld Weapon')).toEqual([
+    'Tonnage 6.5 t',
+    'Armor Points 16',
+    'Year 3067',
+    'Era Civil War',
+    'Rules Level Experimental',
+    'Source TR:Proto',
+  ]);
+  expect(cardRows('Weapons')).toEqual(['MML 7 ×1']);
+  expect(cardRows('Ammunition')).toEqual(['MML 7 LRM Ammo (17 shots) ×1']);
+  for (const absent of [/customiz/i, /compare/i, /movement/i, /battle value/i])
+    expect(screen.queryByText(absent)).not.toBeInTheDocument();
+});
+
+it('shows the era of the year, not the label stored in the file', async () => {
+  const file = 'public/data/units/battlearmor/elemental-standard-sqd5.json';
+  const unit = JSON.parse(fs.readFileSync(file, 'utf8'));
+  mockRouter.query = { family: 'battlearmor', id: unit.id };
+  global.fetch = jest.fn().mockResolvedValue({
+    json: async () => ({
+      success: true,
+      data: { ...unit, year: 3075, era: 'CIVIL_WAR' },
+    }),
+  });
+  render(<DetailPage />);
+  expect(await screen.findByText('Era: Jihad')).toBeInTheDocument();
 });

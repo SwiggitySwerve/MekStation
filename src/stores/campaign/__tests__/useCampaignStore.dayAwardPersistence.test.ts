@@ -35,6 +35,7 @@ import {
   registerBuiltinProcessors,
   _resetBuiltinRegistration,
 } from '@/lib/campaign/processors';
+import { loadStarMap } from '@/lib/starmap/starMap';
 import pilotByIdHandler from '@/pages/api/pilots/[id]';
 import pilotsHandler from '@/pages/api/pilots/index';
 import {
@@ -60,6 +61,9 @@ import { createDefaultAutoAwardConfig } from '@/types/campaign/awards/autoAwardT
 import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { PilotType } from '@/types/pilot/PilotInterfaces';
+
+// A month start draws contract offers, which need the map.
+beforeAll(loadStarMap);
 
 const autoAwardsProcessor = createAutoAwardsProcessor(campaignDayStores);
 

@@ -15,7 +15,7 @@ Therefore GM completion bypasses elapsed work time but blocks an atomic ticket w
 
 ## Paying for supplies
 
-Labor is free. Parts are paid for when they are ordered, at the [supply prices](supplyPrice.ts) the Solo workshop charges, under `payForRepairs`, `payForAmmunition` and `acquisitionCostMultiplier`. An order for stores belongs to no unit, so only the part's own technology raises its price. An order the campaign cannot pay for is refused. The [order](orderPayment.ts) keeps what was paid, and cancelling it before it arrives returns exactly that. The day step never charges, so a day played twice cannot charge twice. Orders from older saves were free and return nothing.
+Labor is free. Parts are paid for when they are ordered, at the [supply prices](supplyPrice.ts) the Solo workshop charges (owner decision of 24 December 2026): a component costs its equipment catalog price (`costCBills`) and a round its share of its bin's `costPerTon`. Armor (625 a point), structure (1,250 a point) and whatever the catalog cannot price (engine, gyro, actuators, items priced by the unit, a price of 0) keep flat rates, 10,000 for a component. MegaMek's per-unit formulas are not applied, because an order for stores belongs to no unit. Part sales, restocking, employer support and the value of salvaged parts use the same prices. Orders are paid under `payForRepairs`, `payForAmmunition` and `acquisitionCostMultiplier`. An order for stores belongs to no unit, so only the part's own technology raises its price. An order the campaign cannot pay for is refused. The [order](orderPayment.ts) keeps what was paid, and cancelling it before it arrives returns exactly that. The day step never charges, so a day played twice cannot charge twice. Orders from older saves were free and return nothing.
 
 ## Second battles
 
@@ -37,6 +37,7 @@ A vehicle's motive system and its wounded crew positions are component tickets w
 - A recovered 'Mech is lost without its center torso. A vehicle is lost without any location but a turret, the rotor or the body (`Unit.java:1073-1100`). Engine hits, a dead pilot or an ammunition explosion do not lose a unit whose frame holds.
 - A recovered wreck is saved with `wreckRecovered` and cannot deploy until no location, part or structure point is missing; armor and ammunition may stay short, as on any damaged unit. With nothing broken (only the pilot was lost) it can fight at once.
 - A record that cannot fight and has no `wreckRecovered` is written off, which keeps every unit destroyed in an older save lost, paid or not.
+- A wreck the player keeps instead of the employer's money counts as recovered (`keepBattleLossWreck`), also from a lost field.
 
 ## Lifecycle and pruning
 
