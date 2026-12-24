@@ -3,8 +3,8 @@
  * whenever a lobby frame is sent, and is never stored: the seat stays as it is.
  */
 import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
-import type { IMatchSeat } from '@/types/multiplayer/Lobby';
-import type { IServerMessage } from '@/types/multiplayer/Protocol';
+
+import { nowIso, type ILobbyUpdated } from '@/types/multiplayer/Protocol';
 
 /**
  * Whether the match has a lobby whose host has not launched it. A co-op
@@ -19,37 +19,48 @@ export function awaitsLaunch(meta: IMatchMeta): boolean {
   );
 }
 
-/** Whether the player sits in a seat of a match that is still in its lobby. */
+/** Whether the player sits in a seat of a lobby that waits for its launch. */
 export function holdsLobbySeat(meta: IMatchMeta, playerId: string): boolean {
   return (
-    meta.status === 'lobby' &&
+    awaitsLaunch(meta) &&
     (meta.seats ?? []).some(
       (seat) => seat.kind === 'human' && seat.occupant?.playerId === playerId,
     )
   );
 }
 
-/** The seats whose player has no connection. */
+/**
+ * The seats whose player has no connection, while the lobby waits for its
+ * launch. The players of a co-op campaign are connected to the campaign and
+ * not to its match, so there nobody is named.
+ */
 export function disconnectedSlots(
-  seats: readonly IMatchSeat[],
+  meta: IMatchMeta,
   isConnected: (playerId: string) => boolean,
 ): string[] {
-  return seats.flatMap(({ kind, occupant, slotId }) =>
+  if (!awaitsLaunch(meta)) return [];
+  return (meta.seats ?? []).flatMap(({ kind, occupant, slotId }) =>
     kind === 'human' && occupant && !isConnected(occupant.playerId)
       ? [slotId]
       : [],
   );
 }
 
-/** A lobby frame that names the seats of players who are not connected. */
-export function withLobbyPresence(
-  message: IServerMessage,
+/** The lobby as it is now, naming the seats that lost their connection. */
+export function lobbyFrame(
+  meta: IMatchMeta,
   isConnected: (playerId: string) => boolean,
-): IServerMessage {
-  if (message.kind !== 'LobbyUpdated' || message.status !== 'lobby')
-    return message;
-  const slots = disconnectedSlots(message.seats, isConnected);
-  return slots.length > 0 ? { ...message, disconnectedSlots: slots } : message;
+): ILobbyUpdated {
+  const slots = disconnectedSlots(meta, isConnected);
+  return {
+    kind: 'LobbyUpdated',
+    matchId: meta.matchId,
+    ts: nowIso(),
+    seats: [...(meta.seats ?? [])],
+    status: meta.status,
+    hostPlayerId: meta.hostPlayerId,
+    ...(slots.length > 0 ? { disconnectedSlots: slots } : {}),
+  };
 }
 
 /** What the host reads when a launch is refused for a player who is gone. */

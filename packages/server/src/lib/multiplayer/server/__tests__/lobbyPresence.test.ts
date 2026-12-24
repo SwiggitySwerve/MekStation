@@ -3,6 +3,7 @@
  * and announced again when they are back.
  */
 
+import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 import type { IGameUnit } from '@/types/gameplay/GameSessionInterfaces';
 
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
@@ -39,7 +40,7 @@ async function flush(): Promise<void> {
   for (let tick = 0; tick < 64; tick++) await Promise.resolve();
 }
 
-async function open() {
+async function open(more: Partial<IMatchMeta> = {}) {
   const store = new InMemoryMatchStore({ quiet: true });
   const now = nowIso();
   await store.createMatch({
@@ -59,6 +60,7 @@ async function open() {
       const playerId = seat.slotId === 'alpha-1' ? 'pid_host' : 'pid_friend';
       return { ...seat, occupant: { playerId, displayName: playerId } };
     }),
+    ...more,
   });
   const host = ServerMatchHost.create(MATCH_ID, store, {
     mapRadius: 4,
@@ -151,6 +153,42 @@ describe('lobby presence', () => {
       expect.objectContaining({ kind: 'Error', code: 'INVALID_INTENT' }),
     ]);
     expect(await lobby.store.getEvents(MATCH_ID)).toHaveLength(events);
+    await lobby.host.closeMatch();
+  });
+
+  it('names nobody in a co-op campaign, whose players connect elsewhere', async () => {
+    const lobby = await open({
+      coopCampaign: {
+        campaignId: 'campaign-1',
+        state: {
+          campaignId: 'campaign-1',
+          day: 0,
+          balance: 0,
+          rosterUnits: {},
+          forceUnits: {},
+          pilots: {},
+          contracts: {},
+          factionStanding: {},
+          salvagePool: 0,
+        },
+      },
+    });
+    await lobby.drop(lobby.friendSocket);
+    expect(lobby.hostSocket.frames).toEqual([]);
+    const reloaded = await lobby.join('pid_host');
+    expect(gone(reloaded.frames)).toEqual([]);
+    const seats = (await lobby.store.getMatchMeta(MATCH_ID)).seats ?? [];
+    await lobby.store.updateMatchMeta(MATCH_ID, {
+      seats: seats.map((seat) => ({ ...seat, ready: true })),
+    });
+    await lobby.host.handleIntent({
+      kind: 'Intent',
+      matchId: MATCH_ID,
+      ts: nowIso(),
+      playerId: 'pid_host',
+      intent: { kind: 'LaunchMatch' },
+    });
+    expect((await lobby.store.getMatchMeta(MATCH_ID)).status).toBe('active');
     await lobby.host.closeMatch();
   });
 

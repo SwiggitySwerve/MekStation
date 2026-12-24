@@ -44,6 +44,7 @@ import { logger } from '@/utils/logger';
 import {
   disconnectedSlots,
   LAUNCH_WAITS_FOR_DISCONNECTED,
+  lobbyFrame,
 } from './lobby/lobbyPresence';
 import { updateMatchSeats, type SeatUpdateResult } from './lobby/seatUpdate';
 import { markMatchCompleted } from './matchCompletion';
@@ -136,23 +137,13 @@ const LOBBY_INTENT_HANDLERS: LobbyIntentHandlers = {
       intent.ready,
     ),
   }),
-  LaunchMatch: (ctx, seats, envelope) => {
+  LaunchMatch: (_ctx, seats) => {
     const nextSeats = seats.slice();
     if (!canLaunch(nextSeats)) {
       throw new LobbyStateError(
         'Cannot launch: every seat must be filled and ready, with at least one player',
       );
     }
-    // A battle that starts without a player would only wait for them. Whoever
-    // sent this order is here.
-    if (
-      disconnectedSlots(
-        nextSeats,
-        (playerId) =>
-          playerId === envelope.playerId || ctx.isConnected(playerId),
-      ).length > 0
-    )
-      throw new LaunchWaitsError(LAUNCH_WAITS_FOR_DISCONNECTED);
     return { seats: nextSeats, status: 'active', clearRoomCode: true };
   },
   MarkSeatAi: (ctx, seats, _envelope, intent) => {
@@ -198,7 +189,17 @@ function deriveLobbyMutation(
       `Unhandled lobby intent: ${(intent as { kind: string }).kind}`,
     );
   }
-  return handler(ctx, meta.seats ?? [], envelope, intent as never);
+  const mutation = handler(ctx, meta.seats ?? [], envelope, intent as never);
+  // A battle that starts without a player would only wait for them. Whoever
+  // sent this order is here.
+  const isHere = (playerId: string) =>
+    playerId === envelope.playerId || ctx.isConnected(playerId);
+  if (
+    intent.kind === 'LaunchMatch' &&
+    disconnectedSlots(meta, isHere).length > 0
+  )
+    throw new LaunchWaitsError(LAUNCH_WAITS_FOR_DISCONNECTED);
+  return mutation;
 }
 
 export async function handleLobbyIntent(
@@ -349,13 +350,8 @@ export async function handleLobbyIntent(
   }
 
   const update: ILobbyUpdated = {
-    kind: 'LobbyUpdated',
+    ...lobbyFrame(result.meta, ctx.isConnected),
     intentId: envelope.intentId,
-    matchId: ctx.matchId,
-    ts: nowIso(),
-    seats: [...(result.meta.seats ?? [])],
-    status: result.meta.status,
-    hostPlayerId: result.meta.hostPlayerId,
   };
   ctx.broadcast(update);
   out.push(update);
