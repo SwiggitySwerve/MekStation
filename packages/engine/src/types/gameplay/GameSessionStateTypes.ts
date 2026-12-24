@@ -743,6 +743,8 @@ export interface IUnitGameState {
     IEnvironmentalConditions,
     'precipitation' | 'wind'
   >;
+  /** Set only when the battle plays the Core leg damage house rule. */
+  readonly coreLegDamage?: true;
   /** The battle's gravity, unless it is 1 G. */
   readonly gravity?: number;
   /** The battle's air and temperature, unless both are ordinary. */

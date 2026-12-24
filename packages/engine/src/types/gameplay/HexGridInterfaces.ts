@@ -397,6 +397,8 @@ export interface IMovementCapability {
   readonly shieldsApplied?: boolean;
   /** Walking MP leg damage has already taken off `walkMP`. */
   readonly legDamageWalkMP?: number;
+  /** A lost leg bars running (and, with no running MP left over, a Run order). */
+  readonly runBarred?: true;
   /** Cruise MP or thrust motive and engine damage have already taken off `walkMP`. */
   readonly motiveDamageWalkMP?: number;
 }
