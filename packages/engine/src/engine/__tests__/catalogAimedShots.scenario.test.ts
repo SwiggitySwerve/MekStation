@@ -1,0 +1,282 @@
+/**
+ * Aimed shots in a player's battle (Total Warfare p. 143, MegaMek
+ * 48fcb2f64a1b): Compute.java:1272-1290 and 7333-7441,
+ * ComputeAttackerToHitMods.java:310-346, Mek.java:2787-2795.
+ */
+import type {
+  IAttackDeclaredPayload,
+  IAttackResolvedPayload,
+  IAttackIntentState,
+  IDamageAppliedPayload,
+  IGameEvent,
+  IWeaponStatus,
+} from '@/types/gameplay';
+import type { AimedLocation } from '@/types/gameplay/CombatLocationTypes';
+import type { WeaponFireMode } from '@/types/gameplay/IndirectFireInterfaces';
+
+import { projectComposerAssignments } from '@/lib/battle-session/planning/attackForecast';
+import { GameEventType, GamePhase, GameSide } from '@/types/gameplay';
+import { aimableLocations } from '@/utils/gameplay/aimedShots';
+import { getActivePhaseUnitId } from '@/utils/gameplay/gameSessionActivation';
+import { weaponRangeProfile } from '@/utils/gameplay/range';
+
+import {
+  catalogBattle,
+  type ICatalogBattle,
+  type ICatalogBattleSetting,
+} from './catalogBattle';
+
+const MEKS = 'battlemechs';
+/** Targeting computer, two ER medium lasers, a Rotary AC/5 and an LRM 10. */
+const ARGUS = `${MEKS}/4-clan-invasion/advanced/Argus AGS-4D`;
+/** No targeting computer. */
+const ATLAS = `${MEKS}/2-star-league/standard/Atlas AS7-D`;
+
+const stateOf = ({ session }: ICatalogBattle, id = 'attacker') =>
+  session.getSession().currentState.units[id];
+
+function shutDownTarget(battle: ICatalogBattle): ICatalogBattle {
+  do battle.session.advancePhase();
+  while (battle.session.getSession().currentState.phase !== GamePhase.Movement);
+  if (getActivePhaseUnitId(battle.session.getSession()) === 'attacker')
+    battle.session.passActivation('attacker');
+  battle.session.giveUnitOrder('target', 'shut-down');
+  battle.nextWeaponPhase();
+  expect(stateOf(battle, 'target').shutdown).toBe(true);
+  return battle;
+}
+
+function weaponNamed({ attacker }: ICatalogBattle, name: string) {
+  const weapon = attacker.weapons.find((w) => w.name === name);
+  if (!weapon) throw new Error(`No ${name}`);
+  return weapon;
+}
+
+interface IShot {
+  readonly aim?: AimedLocation;
+  readonly mode?: WeaponFireMode;
+  readonly dice?: readonly number[];
+}
+
+function fire(
+  battle: ICatalogBattle,
+  weapon: string,
+  { aim, mode, dice = [] }: IShot = {},
+) {
+  const { id } = weaponNamed(battle, weapon);
+  const from = battle.session.getSession().events.length;
+  battle.session.applyVolley('attacker', [
+    {
+      targetId: 'target',
+      weaponIds: [id],
+      modesByWeaponId: mode ? { [id]: mode } : {},
+      aimedLocation: aim,
+    },
+  ]);
+  battle.load(dice);
+  battle.session.advancePhase();
+  const events = battle.session.getSession().events.slice(from);
+  const payloads = <T>(type: GameEventType) =>
+    events
+      .filter((e: IGameEvent) => e.type === type)
+      .map((e) => e.payload as T);
+  const [declared] = payloads<IAttackDeclaredPayload>(
+    GameEventType.AttackDeclared,
+  );
+  const shot = declared.weaponAttacks![0];
+  return {
+    aimedLocation: shot.aimedLocation,
+    toHit: shot.toHitNumber ?? declared.toHitNumber,
+    modifiers: Object.fromEntries(
+      (shot.modifiers ?? declared.modifiers).map((m) => [m.name, m.value]),
+    ),
+    hits: payloads<IAttackResolvedPayload>(GameEventType.AttackResolved).map(
+      ({ location }) => location,
+    ),
+    damaged: payloads<IDamageAppliedPayload>(GameEventType.DamageApplied).map(
+      ({ location }) => location,
+    ),
+  };
+}
+
+const immobile = (unit = ATLAS, setting?: ICatalogBattleSetting) =>
+  shutDownTarget(catalogBattle(unit, 3, ATLAS, [], setting));
+
+const HIT = [6, 6];
+
+describe('a shot aimed at an immobile target', () => {
+  it.each([
+    [6, [3, 3]],
+    [8, [4, 4]],
+  ])('hits the location on an aim roll of %i', (_roll, aimRoll) => {
+    const { damaged, aimedLocation } = fire(immobile(), 'Medium Laser', {
+      aim: 'left_leg',
+      dice: [...HIT, ...aimRoll],
+    });
+    expect(aimedLocation).toBe('left_leg');
+    expect(damaged).toEqual(['left_leg']);
+  });
+
+  it.each([
+    [5, [2, 3]],
+    [9, [4, 5]],
+  ])('rolls an ordinary location after an aim roll of %i', (_roll, aimRoll) => {
+    const { damaged } = fire(immobile(), 'Medium Laser', {
+      aim: 'left_leg',
+      dice: [...HIT, ...aimRoll, 5, 5],
+    });
+    expect(damaged).toEqual(['left_arm']);
+  });
+
+  it('costs nothing, but the head takes +3 instead of -4', () => {
+    const plain = fire(immobile(), 'Medium Laser');
+    const torso = fire(immobile(), 'Medium Laser', { aim: 'center_torso' });
+    const head = fire(immobile(), 'Medium Laser', { aim: 'head' });
+
+    expect(plain.modifiers['Target Immobile']).toBe(-4);
+    expect(torso.toHit).toBe(plain.toHit);
+    expect(head.toHit).toBe(plain.toHit + 7);
+    expect(head.modifiers).toMatchObject({ 'Aimed at Head': 3 });
+    expect(head.modifiers).not.toHaveProperty('Target Immobile');
+  });
+
+  it('keeps the -1 of a targeting computer', () => {
+    const { modifiers } = fire(immobile(ARGUS), 'ER Medium Laser', {
+      aim: 'center_torso',
+    });
+    expect(modifiers).toMatchObject({
+      'Target Immobile': -4,
+      'Targeting Computer': -1,
+    });
+    expect(modifiers).not.toHaveProperty('Aimed Shot');
+  });
+
+  it('is not made by missiles or by more than one shot', () => {
+    expect(
+      fire(immobile(), 'LRM 20', { aim: 'head' }).aimedLocation,
+    ).toBeUndefined();
+    expect(
+      fire(immobile(ARGUS), 'Rotary AC/5', { aim: 'head', mode: 'Burst2' })
+        .aimedLocation,
+    ).toBeUndefined();
+    expect(
+      fire(immobile(ARGUS), 'Rotary AC/5', { aim: 'left_arm' }).aimedLocation,
+    ).toBe('left_arm');
+  });
+});
+
+describe('a shot aimed with a targeting computer', () => {
+  const moving = (setting?: ICatalogBattleSetting, unit = ARGUS) =>
+    catalogBattle(unit, 3, ATLAS, [], setting);
+
+  it('takes +3 instead of -1 and hits the location', () => {
+    const plain = fire(moving(), 'ER Medium Laser');
+    const aimed = fire(moving(), 'ER Medium Laser', {
+      aim: 'right_arm',
+      dice: [...HIT, 3, 4],
+    });
+    expect(plain.modifiers['Targeting Computer']).toBe(-1);
+    expect(aimed.toHit).toBe(plain.toHit + 4);
+    expect(aimed.modifiers).toMatchObject({ 'Aimed Shot': 3 });
+    expect(aimed.damaged).toEqual(['right_arm']);
+  });
+
+  it('cannot aim at the head, nor without a computer', () => {
+    expect(
+      fire(moving(), 'ER Medium Laser', { aim: 'head' }).aimedLocation,
+    ).toBeUndefined();
+    expect(
+      fire(moving({}, ATLAS), 'Medium Laser', { aim: 'left_leg' })
+        .aimedLocation,
+    ).toBeUndefined();
+  });
+
+  it('takes 2 more by enhanced imaging alone, and 1 less with both', () => {
+    const setting = { attackerPilot: { abilities: ['ei_implant'] } };
+    const alone = fire(moving(setting, ATLAS), 'Medium Laser', {
+      aim: 'left_leg',
+    });
+    const both = fire(moving(setting), 'ER Medium Laser', { aim: 'left_leg' });
+    expect(alone.modifiers).toMatchObject({
+      'Aimed Shot': 3,
+      'Enhanced Imaging Aim': 2,
+    });
+    expect(both.modifiers).toMatchObject({
+      'Aimed Shot': 3,
+      'Neural Interface Aim': -1,
+    });
+  });
+});
+
+it('offers pulse lasers and clusters to neither, and no lost location', () => {
+  const battle = catalogBattle(ARGUS, 3);
+  const unit = stateOf(battle);
+  const target = stateOf(battle, 'target');
+  const offered = (name: string, mode?: string, at = target) =>
+    aimableLocations(unit, at, { id: name, name, mode });
+
+  expect(offered('ER Medium Laser')).toHaveLength(7);
+  expect(offered('Medium Pulse Laser')).toEqual([]);
+  expect(offered('Medium Laser', 'Pulse')).toEqual([]);
+  expect(offered('LB 10-X AC', 'Cluster')).toEqual([]);
+  expect(offered('LB 10-X AC', 'Direct')).toHaveLength(7);
+  expect(offered('Gauss Rifle')).toHaveLength(7);
+  const down = { ...target, shutdown: true, destroyedLocations: ['left_arm'] };
+  expect(offered('Medium Pulse Laser', undefined, down)).toHaveLength(7);
+  expect(offered('Medium Pulse Laser', undefined, down)).not.toContain(
+    'left_arm',
+  );
+  for (const name of ['SRM 6', 'Streak SRM 4', 'Narc Missile Beacon', 'HAG/20'])
+    expect(offered(name, undefined, down)).toEqual([]);
+});
+
+it('shows the number of the aimed shot before it is fired', () => {
+  const battle = catalogBattle(ARGUS, 3);
+  const laser = weaponNamed(battle, 'ER Medium Laser');
+  const status: IWeaponStatus = {
+    id: laser.id,
+    name: laser.name,
+    location: 'left_arm',
+    destroyed: false,
+    firedThisTurn: false,
+    heat: laser.heat,
+    damage: laser.damage,
+    ranges: weaponRangeProfile(laser),
+  };
+  const intent: IAttackIntentState = {
+    focusedTargetId: 'target',
+    composedTwist: null,
+    assignments: [{ weaponId: laser.id, targetId: 'target' }],
+    aimedLocations: { target: 'left_leg' },
+  };
+  const shown = projectComposerAssignments(intent, {
+    active: true,
+    attackerId: 'attacker',
+    unit: stateOf(battle),
+    weapons: [status],
+    session: battle.session.getSession(),
+    grid: battle.session.getGrid(),
+    gunnery: 4,
+    heatDissipation: 10,
+    movementHeat: 0,
+  }).forecasts.get(laser.id)?.finalToHit;
+  expect(shown).toBe(
+    fire(battle, 'ER Medium Laser', { aim: 'left_leg' }).toHit,
+  );
+});
+
+it('the computer aims at the center torso of an immobile target', () => {
+  const aims = (battle: ICatalogBattle) => {
+    battle.session.runAITurn(GameSide.Opponent);
+    const from = battle.session.getSession().events.length;
+    battle.session.runAITurn(GameSide.Player);
+    return battle.session
+      .getSession()
+      .events.slice(from)
+      .filter(({ type }) => type === GameEventType.AttackDeclared)
+      .flatMap((e) => (e.payload as IAttackDeclaredPayload).weaponAttacks ?? [])
+      .flatMap(({ aimedLocation }) => aimedLocation ?? []);
+  };
+  expect(new Set(aims(immobile()))).toEqual(new Set(['center_torso']));
+  expect(aims(catalogBattle(ATLAS, 3, ATLAS))).toEqual([]);
+});

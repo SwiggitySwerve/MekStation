@@ -41,6 +41,7 @@ const INVENTORY_MOVEMENT_DISCRIMINANTS = [
   'unit_order_given',
   'equipment_switched',
   'blue_shield_checked',
+  'radical_heat_sinks_checked',
 ] as const;
 
 type MutablePayload = Record<string, unknown>;
@@ -108,6 +109,11 @@ const MUTATIONS: Readonly<
   equipment_switched: [
     (p) => delete p['on'],
     (p) => (p['on'] = 'off'),
+    (p) => (p['pending'] = true),
+  ],
+  radical_heat_sinks_checked: [
+    (p) => delete p['uses'],
+    (p) => (p['roll'] = 'low'),
     (p) => (p['pending'] = true),
   ],
   blue_shield_checked: [

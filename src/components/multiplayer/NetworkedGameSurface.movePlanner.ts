@@ -19,6 +19,7 @@ import type {
 import { offeredMovementType } from '@/lib/multiplayer/hostedMovementModes';
 import {
   activeLocalMoverId,
+  backwardMoverContext,
   networkedGroundRange,
   networkedJumpRange,
   networkedMovementBands,
@@ -67,6 +68,7 @@ export interface INetworkedMovePlanner {
 interface IDraftState {
   readonly unitId: string;
   readonly movementType: MovementType;
+  readonly backward: boolean;
   readonly facing: Facing;
 }
 
@@ -99,16 +101,21 @@ export function useNetworkedMovePlanner({
     current?.movementType ?? MovementType.Walk,
     context?.capability,
   );
+  const backward = movementType === MovementType.Walk && !!current?.backward;
+  const rangeContext = useMemo(
+    () => (context && backward ? backwardMoverContext(context) : context),
+    [context, backward],
+  );
   // The selected gait gets the label on shared hexes. A destination
   // reachable only by running still shows Run even with Walk drafted.
   const groundMode =
     movementType === MovementType.Walk ? MovementType.Walk : MovementType.Run;
   const groundRange = useMemo(
     () =>
-      session && context
-        ? networkedGroundRange(session, context, groundMode)
+      session && rangeContext
+        ? networkedGroundRange(session, rangeContext, groundMode)
         : EMPTY_RANGE,
-    [session, context, groundMode],
+    [session, rangeContext, groundMode],
   );
   const bands = useMemo(
     () =>
@@ -136,22 +143,29 @@ export function useNetworkedMovePlanner({
         to: destination,
         facing,
         movementType,
+        backward,
       });
     } catch (error) {
       logger.warn('Hosted move forecast failed', error);
       return null;
     }
-  }, [session, context, destination, facing, movementType]);
+  }, [session, context, destination, facing, movementType, backward]);
 
   const draft =
     moverId && facing !== null
       ? {
           movementType,
+          backward,
           facing,
-          onMovementTypeChange: (next: MovementType) =>
-            setState({ unitId: moverId, movementType: next, facing }),
+          onMovementTypeChange: (next: MovementType, nextBackward = false) =>
+            setState({
+              unitId: moverId,
+              movementType: next,
+              backward: nextBackward,
+              facing,
+            }),
           onFacingChange: (next: Facing) =>
-            setState({ unitId: moverId, movementType, facing: next }),
+            setState({ unitId: moverId, movementType, backward, facing: next }),
           capability: context?.capability,
           blocked:
             preview?.kind === 'refused' && preview.blockedBy !== undefined,

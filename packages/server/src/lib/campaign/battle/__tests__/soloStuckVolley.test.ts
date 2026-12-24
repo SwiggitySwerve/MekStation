@@ -1,3 +1,5 @@
+import type { IAttackResolvedPayload } from '@/types/gameplay';
+
 import {
   GameEventType,
   GamePhase,
@@ -138,18 +140,16 @@ it('finishes the last volley when a skipped, unconscious pilot is hit in the hea
     phase: GamePhase.PhysicalAttack,
   });
   const volley = after.session.events.slice(before.session.events.length);
-  const shots = volley.filter(
-    (event) => event.type === GameEventType.AttackResolved,
-  );
-  expect(shots).toContainEqual(
-    expect.objectContaining({
-      payload: expect.objectContaining({
-        targetId: skipped,
-        hit: true,
-        location: 'head',
-      }),
-    }),
-  );
+  // A missile volley names each group that landed; one of them may be the head.
+  const struck = volley
+    .filter((event) => event.type === GameEventType.AttackResolved)
+    .map((event) => event.payload as IAttackResolvedPayload)
+    .filter(({ targetId, hit }) => targetId === skipped && hit)
+    .flatMap(({ location, hitGroups }) => [
+      location,
+      ...(hitGroups ?? []).map((group) => group.location),
+    ]);
+  expect(struck).toContain('head');
   // Only a conscious pilot rolls (TWGameManager.java:19141), so the hit adds
   // a wound and leaves the pilot out.
   const wounds = units[skipped].pilotWounds;

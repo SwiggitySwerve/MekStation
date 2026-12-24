@@ -27,7 +27,9 @@ export {
 export function isInactiveWeaponPhaseUnit(
   unit: IGameState['units'][string] | undefined,
 ): boolean {
-  return !unit || !getUnitOperability(unit).canAct;
+  return (
+    !unit || unit.clearingJams === true || !getUnitOperability(unit).canAct
+  );
 }
 
 export function isUnavailableWeaponAttackTarget(

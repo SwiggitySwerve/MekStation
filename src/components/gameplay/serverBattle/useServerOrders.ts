@@ -52,6 +52,7 @@ export function useServerOrders(
           facing: move.facing,
           movementType: move.movementType,
           path: [...move.path],
+          ...(move.backward ? { backward: true } : {}),
         });
       },
       commitComposedVolley: () => {
@@ -62,6 +63,7 @@ export function useServerOrders(
             targetId: group.targetId,
             weaponIds: [...group.weaponIds],
             modesByWeaponId: { ...group.modesByWeaponId },
+            ...(group.aimedLocation && { aimedLocation: group.aimedLocation }),
           }),
         );
         if (!primary) return;

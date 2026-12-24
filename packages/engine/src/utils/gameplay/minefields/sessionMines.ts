@@ -83,6 +83,8 @@ function runSessionMines(
         location,
         damage,
         d6Roller,
+        // A mine is not an impact (TWGameManager sets no damage type for it).
+        null,
       );
       current = appendPhysicalLocationDamage({
         session: current,

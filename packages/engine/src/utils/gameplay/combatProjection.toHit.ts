@@ -179,6 +179,7 @@ function buildProjectionAttackerState(
             : {}),
           location: primaryWeapon.location,
           ...(primaryWeapon.mode !== undefined && { mode: primaryWeapon.mode }),
+          aimedLocation: primaryWeapon.aimedLocation,
         }
       : undefined,
     targetUnitId,

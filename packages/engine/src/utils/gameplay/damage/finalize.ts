@@ -22,6 +22,7 @@ import { loseSideTorsoEngineSlots } from './engineLoss';
 import { resolveNeuralFeedback } from './neuralFeedback';
 import { applyPilotDamage } from './pilot';
 import { armorNegatedHit } from './specialArmor';
+import { breakSpikes } from './spikeBreakage';
 import {
   IPilotDamageResultWithState,
   IResolveDamageResult,
@@ -105,6 +106,21 @@ function resolveCriticalDamage(options: {
   let runningComponentDamage: IComponentDamageState | undefined =
     engineLoss?.componentDamage;
   const criticalEvents: CriticalHitEvent[] = [...(engineLoss?.events ?? [])];
+  // Spikes roll to break before the location's criticals, whether or not
+  // those are rolled here (TWDamageManager.java:3143-3146).
+  const spikes =
+    ctx &&
+    roller &&
+    breakSpikes(
+      ctx.unitId,
+      runningManifest ?? ctx.manifest,
+      locationDamages,
+      roller,
+    );
+  if (spikes) {
+    runningManifest = spikes.manifest;
+    criticalEvents.push(...spikes.events);
+  }
   const criticalHits: ICriticalHitResult[] = [];
   const criticalTriggers: { location: CombatLocation; count: number }[] = [];
 

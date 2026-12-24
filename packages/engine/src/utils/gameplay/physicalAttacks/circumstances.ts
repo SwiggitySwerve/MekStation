@@ -1,7 +1,8 @@
-import type { IUnitGameState } from '@/types/gameplay';
+import { FiringArc, type IUnitGameState } from '@/types/gameplay';
 
 import type { IPhysicalAttackInput } from './types';
 
+import { determineArc } from '../firingArcs';
 import {
   calculateDodgeManeuverModifier,
   calculateJumpingJackModifier,
@@ -34,6 +35,7 @@ export function physicalAttackCircumstances(
   | 'attackerHasModularArmor'
   | 'attackerCriticalSlots'
   | 'targetArcFromTorso'
+  | 'muleKick'
 > {
   const attackerMovementModifier =
     calculateAttackerMovementModifier(attacker.movementThisTurn, {
@@ -56,6 +58,18 @@ export function physicalAttackCircumstances(
   return {
     ...own,
     targetArcFromTorso: attackerTorsoArcTo(attacker, target.position),
+    // The legs' facing, not the torso's (KickAttackAction.java:269-273).
+    muleKick:
+      attacker.isQuad === true &&
+      determineArc(
+        {
+          unitId: attacker.id,
+          coord: attacker.position,
+          facing: attacker.facing,
+          prone: false,
+        },
+        target.position,
+      ).arc === FiringArc.Rear,
     targetMovementModifier:
       calculateTMM(facts.movementType, facts.hexesMoved, facts).value +
       (calculateTargetSprintedModifier(facts.sprintedThisTurn)?.value ?? 0),

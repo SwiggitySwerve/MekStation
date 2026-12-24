@@ -970,17 +970,6 @@
   "hellstar-standard": {
     "hellstar-3": ["missing: Medium Pulse Laser (Clan) (Center Torso)"]
   },
-  "hermes-ii-her-4k": {
-    "hermes-ii-her-2m-mercury": [
-      "missing: Machine Gun (Right Torso)",
-      "missing: Machine Gun (Right Torso)",
-      "missing: Medium Laser (Right Torso)"
-    ],
-    "hermes-ii-her-5c": [
-      "missing: ER Medium Laser (Right Arm)",
-      "missing: ER Medium Laser (Right Arm)"
-    ]
-  },
   "hitotsume-kozo-hkz-1f": {
     "hitotsume-kozo-hkz-1f": [
       "collision: ER Medium Laser + ER Medium Laser (Left Arm)"

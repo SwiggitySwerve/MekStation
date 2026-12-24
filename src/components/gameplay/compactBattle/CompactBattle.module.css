@@ -75,6 +75,16 @@
   [data-testid='compact-targets'] {
   visibility: hidden;
 }
+/* On a phone it needs the room of the orders it came from. They stay
+   focusable, for the focus returns there. */
+@container battle (orientation: portrait) {
+  .battle:has(.systems [data-order-confirmation])
+    [data-battle-panel='orders']
+    > div {
+    opacity: 0;
+    pointer-events: none;
+  }
+}
 .battle[data-orbit] {
   --tool-rows: 2;
   --zoom-rows: 0;

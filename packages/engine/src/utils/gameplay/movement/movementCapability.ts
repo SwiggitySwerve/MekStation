@@ -248,6 +248,13 @@ export function getMaxMP(
   movementType: MovementType,
   heatPenalty: number = 0,
 ): number {
+  // Only a walk goes backwards, and a WiGE never does (MoveStep.java:4085).
+  if (
+    capability.backward &&
+    (movementType !== MovementType.Walk || capability.movementMode === 'wige')
+  ) {
+    return 0;
+  }
   const gravity = capability.gravity ?? 1;
   if (heatPenalty <= 0 && gravity === 1) {
     return getRawMaxMP(capability, movementType);

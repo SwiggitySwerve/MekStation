@@ -14,6 +14,7 @@
 
 import { getWeaponData } from '@/engine/adapters/CompendiumAdapter.weaponData';
 import { FiringArc } from '@/types/gameplay';
+import { isCriticalSlotRearMarked } from '@/utils/gameplay/criticalSlotMarkers';
 
 import type { IWeapon } from '../ai/types';
 
@@ -21,7 +22,6 @@ import {
   catalogCriticalSlotsForSlotText,
   catalogCriticalSlotsForWeapon,
   stripSlotTagMarkers,
-  TRAILING_SLOT_TAG_REGEX,
 } from './UnitHydrationCatalogSlots';
 import { runnerCriticalLocationFromCatalogLocation } from './UnitHydrationLocations';
 import {
@@ -64,8 +64,6 @@ export {
   catalogCriticalSlotsForWeapon,
 } from './UnitHydrationCatalogSlots';
 
-const REAR_SLOT_MARKER_REGEX = /\s*\(r\)\s*$/i;
-
 const resolvedSlotWeaponIds = new Map<string, string | undefined>();
 
 /** The catalog weapon a slot names, for MTF names such as `ISLBXAC10`. */
@@ -76,16 +74,6 @@ function slotCatalogWeaponId(slotText: string): string | undefined {
       getWeaponData(stripSlotTagMarkers(slotText))?.id,
     );
   return resolvedSlotWeaponIds.get(slotText);
-}
-
-export function isCriticalSlotRearMarked(slotText: string): boolean {
-  let cleaned = slotText.trim();
-  let previous = '';
-  while (cleaned !== previous) {
-    previous = cleaned;
-    cleaned = cleaned.replace(TRAILING_SLOT_TAG_REGEX, '').trim();
-  }
-  return REAR_SLOT_MARKER_REGEX.test(cleaned);
 }
 
 function isWeaponRearMounted(weapon: IWeapon): boolean {

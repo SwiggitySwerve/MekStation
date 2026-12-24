@@ -137,6 +137,14 @@ const SOURCE = {
   pendingECMMode: 'battle',
   manualShutdown: 'battle',
   pendingStealthArmorOn: 'battle',
+  hasRadicalHeatSinks: {
+    unit: `${MEKS}/6-dark-age/experimental/Lament LMT-2R`,
+  },
+  radicalHeatSinksOn: 'battle',
+  radicalHeatSinkUses: 'battle',
+  radicalHeatSinkUsed: 'battle',
+  radicalHeatSinkWentUp: 'battle',
+  radicalHeatSinksFailed: 'battle',
   hasBlueShield: {
     unit: `${MEKS}/6-dark-age/standard/Quasimodo QSM-3D`,
   },
@@ -219,6 +227,8 @@ const SOURCE = {
   pendingPSRs: 'battle',
   weaponsFiredThisTurn: 'battle',
   jammedWeapons: 'battle',
+  rotaryJams: 'battle',
+  clearingJams: 'battle',
   narcedBy: 'battle',
   iNarcPods: 'battle',
   tagDesignated: 'battle',
@@ -235,6 +245,8 @@ const SOURCE = {
   pendingAltitudeControlStepCount: 'battle',
   pendingAltitudeControlMpCost: 'battle',
   lamAirMekAltitude: 'battle',
+  shieldModes: 'battle',
+  shieldDamage: 'battle',
 } satisfies Record<keyof IUnitGameState, Source>;
 
 const fields = Object.entries(SOURCE) as [keyof IUnitGameState, Source][];

@@ -33,7 +33,7 @@ import {
 it('Sandblaster shifts designated cluster-table weapons by source-backed range bands', () => {
   const lbx = createLBX10();
   const clusterMode = lbx.firingModes?.modes.find(
-    (mode) => mode.id === 'cluster',
+    (mode) => mode.id === 'Cluster',
   );
   const baseCluster = resolveSpecialProjectileHit({
     baseWeapon: lbx,
@@ -91,22 +91,22 @@ it('Sandblaster shifts designated cluster-table weapons by source-backed range b
   });
   const baseResult = runPhaseWithResult({
     ...baseScenario,
-    botPlayer: new ScriptedAttackAI(lbx.id, 'cluster'),
+    botPlayer: new ScriptedAttackAI(lbx.id, 'Cluster'),
     random: new SequenceRandom([6, 6, 4, 4, 1, 1]),
   });
   const sandblasterResult = runPhaseWithResult({
     ...sandblasterScenario,
-    botPlayer: new ScriptedAttackAI(lbx.id, 'cluster'),
+    botPlayer: new ScriptedAttackAI(lbx.id, 'Cluster'),
     random: new SequenceRandom([6, 6, 4, 4, 1, 1]),
   });
   const lowProfileResult = runPhaseWithResult({
     ...lowProfileScenario,
-    botPlayer: new ScriptedAttackAI(lbx.id, 'cluster'),
+    botPlayer: new ScriptedAttackAI(lbx.id, 'Cluster'),
     random: new SequenceRandom([6, 6, 4, 4, 1, 1]),
   });
   const lowProfileGlancingResult = runPhaseWithResult({
     ...lowProfileGlancingScenario,
-    botPlayer: new ScriptedAttackAI(lbx.id, 'cluster'),
+    botPlayer: new ScriptedAttackAI(lbx.id, 'Cluster'),
     random: new SequenceRandom([4, 4, 4, 4, 1, 1]),
   });
 

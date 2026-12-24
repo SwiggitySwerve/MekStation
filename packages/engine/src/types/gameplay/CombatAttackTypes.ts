@@ -2,7 +2,7 @@
  * Combat attack declaration and resolution types.
  */
 
-import type { CombatLocation } from './CombatLocationTypes';
+import type { AimedLocation, CombatLocation } from './CombatLocationTypes';
 import type { IToHitModifier } from './GameSessionAttackEvents';
 import type { WeaponFireMode } from './IndirectFireInterfaces';
 
@@ -73,6 +73,8 @@ export interface IWeaponAttack {
   readonly weaponName: string;
   /** Resolved per-weapon fire mode for this attack. Defaults to Direct. */
   readonly mode?: WeaponFireMode;
+  /** Aimed at this location of the target; set only when the weapon may aim. */
+  readonly aimedLocation?: AimedLocation;
   /** Mounted firing arc, when known. Missing means legacy omnidirectional. */
   readonly mountingArc?: FiringArc;
   /**

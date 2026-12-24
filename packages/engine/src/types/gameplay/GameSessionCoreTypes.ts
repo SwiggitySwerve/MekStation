@@ -95,6 +95,7 @@ export enum GameEventType {
   StealthArmorSwitched = 'stealth_armor_switched',
   EquipmentSwitched = 'equipment_switched',
   BlueShieldChecked = 'blue_shield_checked',
+  RadicalHeatSinksChecked = 'radical_heat_sinks_checked',
   UnitOrderGiven = 'unit_order_given',
 
   // Combat events
@@ -153,6 +154,8 @@ export enum GameEventType {
    * iNARC markers persist on the target; TAG designations are transient.
    */
   DesignatorMarkerApplied = 'designator_marker_applied',
+  /** A gun jammed as it fired, or its crew tried to clear it. */
+  WeaponJamChanged = 'weapon_jam_changed',
   /**
    * Per `wire-ammo-consumption`: attack attempt was rejected before any
    * damage, heat, or `AttackResolved` event fired. Reasons grow over

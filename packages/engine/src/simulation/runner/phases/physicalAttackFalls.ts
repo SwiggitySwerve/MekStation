@@ -1,5 +1,6 @@
-import type { IGameState } from '@/types/gameplay';
+import type { IFallOnUnit, IGameState } from '@/types/gameplay';
 
+import { fallOnUnitEvents } from '@/utils/gameplay/fallOnUnit';
 import {
   dfaMissFall,
   shovedUnitFall,
@@ -12,7 +13,7 @@ import type {
 
 import { DEFAULT_PILOTING } from '../SimulationRunnerConstants';
 import { dfaMissDropsAttacker } from './physicalAttackHelpers';
-import { applyRunnerUnitFall } from './runnerUnitFall';
+import { applyRunnerCombatLog, applyRunnerUnitFall } from './runnerUnitFall';
 
 export function physicalDfaMissFallApplies(
   options: PhysicalAttackResolutionOptions & {
@@ -32,6 +33,7 @@ export function physicalDfaMissFallApplies(
 export function applyPhysicalFalls(
   options: PhysicalAttackResolutionOptions & {
     readonly displacements: readonly PhysicalDisplacement[];
+    readonly fallsOnUnits: readonly IFallOnUnit[];
     readonly dfaMissFallApplies: boolean;
   },
 ): IGameState {
@@ -45,11 +47,23 @@ export function applyPhysicalFalls(
   let currentState = options.state;
   for (const displacement of options.displacements) {
     if (!grid || !currentState.units[displacement.unitId]) continue;
+    const onUnit = options.fallsOnUnits.find(
+      (fall) => fall.unitId === displacement.unitId,
+    );
+    if (onUnit) {
+      currentState = applyRunnerCombatLog(
+        currentState,
+        options,
+        onUnit.targetId,
+        (log) => fallOnUnitEvents(log, onUnit, { d6Roller, grid }),
+      );
+    }
     const fall = shovedUnitFall(
       fallen(currentState, displacement.unitId),
       displacement,
       unitId,
       grid,
+      onUnit,
     );
     if (fall) currentState = applyRunnerUnitFall(currentState, options, fall);
   }
