@@ -22,6 +22,7 @@ import type {
 } from '@/types/campaign/Prestige';
 
 import { Badge, Card } from '@/components/ui';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { MORALE_STATE_ORDER, PRESTIGE_MAX } from '@/types/campaign/Prestige';
 
 import { CommandEmpty } from './CommandStates';
@@ -109,7 +110,10 @@ function MoraleCard({
                   t.direction === 'up' ? 'text-emerald-400' : 'text-red-400'
                 }
               >
-                {t.direction === 'up' ? '▲' : '▼'}
+                <AppIcon
+                  name={t.direction === 'up' ? 'arrow-up' : 'arrow-down'}
+                  size="inline"
+                />
               </span>
               <span>
                 {moraleLabel(t.from)} → {moraleLabel(t.to)}

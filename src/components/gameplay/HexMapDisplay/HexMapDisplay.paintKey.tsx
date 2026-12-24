@@ -5,6 +5,8 @@
  */
 import React, { useId, useLayoutEffect, useState } from 'react';
 
+import { AppIcon } from '@/components/ui/AppIcon';
+
 import { mapKeyEntries, type IMapKeyEntry } from './mapPaintEntries';
 import { hexPath } from './renderHelpers';
 import { useMapFillStrengths } from './useMapFillStrengths';
@@ -144,7 +146,8 @@ export function MapPaintKey({
         aria-controls={listId}
         onClick={() => setOpen(!open)}
       >
-        Map Key <span aria-hidden="true">{open ? '▾' : '▸'}</span>
+        Map Key{' '}
+        <AppIcon name={open ? 'chevron-down' : 'chevron-right'} size="inline" />
       </button>
       <ul
         id={listId}

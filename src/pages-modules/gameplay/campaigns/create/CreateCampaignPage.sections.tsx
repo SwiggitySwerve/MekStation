@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'react';
 import { CampaignTypeCard } from '@/components/campaign/CampaignTypeCard';
 import { PresetCard } from '@/components/campaign/PresetCard';
 import { Card, Input } from '@/components/ui';
-import { SvgIcon } from '@/components/ui/SvgIcon';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { ALL_PRESETS } from '@/types/campaign/CampaignPreset';
 import { CAMPAIGN_TYPE_DISPLAY } from '@/types/campaign/CampaignType';
 import { CampaignType } from '@/types/campaign/CampaignType';
@@ -50,24 +50,7 @@ export function StepIndicator({
                       : 'bg-surface-raised text-text-theme-muted'
                 }`}
               >
-                {idx < currentStep ? (
-                  <SvgIcon
-                    size="control"
-                    className="h-5 w-5"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M5 13l4 4L19 7"
-                    />
-                  </SvgIcon>
-                ) : (
-                  idx + 1
-                )}
+                {idx < currentStep ? <AppIcon name="check" /> : idx + 1}
               </div>
               <span
                 className={`mt-2 text-xs font-medium ${

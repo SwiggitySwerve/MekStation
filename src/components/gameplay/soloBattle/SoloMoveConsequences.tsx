@@ -9,6 +9,8 @@ import React, { useId } from 'react';
 import type { IBudgetOption, MovementType } from '@/types/gameplay';
 import type { IAcceptedMoveForecast } from '@/utils/gameplay/movement/acceptedMoveForecast';
 
+import { AppIcon } from '@/components/ui/AppIcon';
+
 import {
   describeConsequences,
   formatCheckWarning,
@@ -58,7 +60,8 @@ export function MoveConsequences({
         >
           {forecast.checks.map((check) => (
             <li key={`${check.step}:${check.reason}`}>
-              {'⚠ ' + formatCheckWarning(budget, check)}
+              <AppIcon name="warning" size="inline" />{' '}
+              {formatCheckWarning(budget, check)}
             </li>
           ))}
         </ul>

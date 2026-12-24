@@ -1,7 +1,11 @@
 import { render, screen } from '@testing-library/react';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 
 import { AppIcon } from '../AppIcon';
+import { iconGlyphs } from '../iconGlyphs';
 import { SvgIcon } from '../SvgIcon';
 
 describe('application icon contract', () => {
@@ -33,5 +37,24 @@ describe('application icon contract', () => {
     const svg = container.querySelector('svg');
     expect(svg).toHaveAttribute('stroke', 'none');
     expect(svg).toHaveAttribute('viewBox', '0 0 20 20');
+  });
+
+  it('has one drawing per name, and every name is in the guide', () => {
+    const guide = readFileSync(
+      path.join(process.cwd(), 'src/components/ui/AppIcon.RULES.md'),
+      'utf8',
+    );
+    const drawings = new Map<string, string>();
+    for (const [name, glyph] of Object.entries(iconGlyphs)) {
+      const drawing = renderToStaticMarkup(<>{glyph}</>);
+      expect([name, drawings.get(drawing)]).toEqual([name, undefined]);
+      drawings.set(drawing, name);
+      const family = name.replace(/-(up|down|left|right)$/, '-*');
+      expect(
+        guide.includes(`\`${name}\``) || guide.includes(`\`${family}\``)
+          ? 'listed'
+          : name,
+      ).toBe('listed');
+    }
   });
 });

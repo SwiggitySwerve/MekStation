@@ -2,12 +2,12 @@ import type { ViewMode } from '@/pages-modules/shared/pageHelpers';
 import type { ISharedItem } from '@/services/vault/sharedItems';
 
 import { Badge, Button, Card } from '@/components/ui';
+import { AppIcon } from '@/components/ui/AppIcon';
 import {
   getLevelVariant,
   getSyncStatusDisplay,
   getTypeDisplay,
 } from '@/pages-modules/shared/helpers';
-import { CheckIcon, EyeIcon, TrashIcon } from '@/pages-modules/shared/icons';
 import { formatDate, formatRelativeTime } from '@/utils/formatting';
 
 interface SharedItemCardProps {
@@ -153,7 +153,7 @@ export function SharedItemCard({
                 disabled={isProcessing}
                 isLoading={isProcessing}
               >
-                <CheckIcon className="h-4 w-4" />
+                <AppIcon name="check" />
                 Confirm
               </Button>
               <Button
@@ -174,7 +174,7 @@ export function SharedItemCard({
                 disabled={isProcessing}
                 title="View item"
               >
-                <EyeIcon className="h-4 w-4" />
+                <AppIcon name="eye" />
               </Button>
 
               <Button
@@ -189,7 +189,7 @@ export function SharedItemCard({
                 }
                 className="text-red-400/70 hover:text-red-400"
               >
-                <TrashIcon className="h-4 w-4" />
+                <AppIcon name="trash" />
               </Button>
             </>
           )}

@@ -5,7 +5,7 @@ import type { IQuickGameUnitRequest } from '@/types/quickgame';
 import { AppearanceSelect } from '@/components/gameplay/miniatureAssets/AppearanceSelect';
 import { SmallUnitLine } from '@/components/gameplay/smallUnitLine';
 import { Button, Card } from '@/components/ui';
-import { SvgIcon } from '@/components/ui/SvgIcon';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { SavedDesignPicker } from '@/components/units/SavedDesignPicker';
 import {
   listQuickGameSavedDesigns,
@@ -30,26 +30,6 @@ import {
 /** Platoons and squads have no tonnage to show and no miniature to choose. */
 function isSmallUnit(reference: string): boolean {
   return !!infantryKind({ unitType: parseUnitReference(reference).family });
-}
-
-/** The plus sign at the end of a starter button. */
-function AddIcon(): React.ReactElement {
-  return (
-    <SvgIcon
-      size="control"
-      className="h-5 w-5 text-cyan-400"
-      fill="none"
-      stroke="currentColor"
-      viewBox="0 0 24 24"
-    >
-      <path
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeWidth={2}
-        d="M12 4v16m8-8H4"
-      />
-    </SvgIcon>
-  );
 }
 
 export function UnitSelectionStep(): React.ReactElement {
@@ -197,20 +177,7 @@ export function UnitSelectionStep(): React.ReactElement {
                       className="p-1 text-red-400 hover:text-red-300"
                       aria-label="Remove unit"
                     >
-                      <SvgIcon
-                        size="inline"
-                        className="h-4 w-4"
-                        fill="none"
-                        stroke="currentColor"
-                        viewBox="0 0 24 24"
-                      >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth={2}
-                          d="M6 18L18 6M6 6l12 12"
-                        />
-                      </SvgIcon>
+                      <AppIcon name="close" size="inline" />
                     </button>
                   </div>
                   {!isSmallUnit(unit.sourceUnitId) && (
@@ -271,7 +238,7 @@ export function UnitSelectionStep(): React.ReactElement {
                     <span>{unit.bv.toLocaleString()} BV</span>
                   </div>
                 </div>
-                <AddIcon />
+                <AppIcon name="add" className="text-cyan-400" />
               </button>
             ))}
             {SMALL_STARTER_SECTIONS.map(({ title, units }) => {
@@ -304,7 +271,7 @@ export function UnitSelectionStep(): React.ReactElement {
                               />
                             </p>
                           </div>
-                          <AddIcon />
+                          <AppIcon name="add" className="text-cyan-400" />
                         </button>
                       ))}
                     </div>

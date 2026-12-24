@@ -1,7 +1,6 @@
 ﻿import React, { useEffect, useId, useRef, useState } from 'react';
 
 import { AppIcon } from '@/components/ui/AppIcon';
-import { SvgIcon } from '@/components/ui/SvgIcon';
 
 import type { RecordSheetPreviewZoomMode } from './recordSheetPreviewZoom';
 
@@ -102,10 +101,7 @@ export function RecordSheetPreviewZoomControls({
           aria-label="Zoom out"
           className={STEP_BUTTON_CLASS}
         >
-          <SvgIcon size="inline" aria-hidden="true">
-            <circle cx="10" cy="10" r="7" />
-            <path d="m15 15 7 7M7 10h6" />
-          </SvgIcon>
+          <AppIcon name="zoom-out" size="inline" />
         </button>
         <button
           ref={trigger}
@@ -147,10 +143,7 @@ export function RecordSheetPreviewZoomControls({
           aria-label="Zoom in"
           className={STEP_BUTTON_CLASS}
         >
-          <SvgIcon size="inline" aria-hidden="true">
-            <circle cx="10" cy="10" r="7" />
-            <path d="m15 15 7 7M7 10h6M10 7v6" />
-          </SvgIcon>
+          <AppIcon name="zoom-in" size="inline" />
         </button>
       </div>
       {/* The zoom button's description is plain text: browsers describe the

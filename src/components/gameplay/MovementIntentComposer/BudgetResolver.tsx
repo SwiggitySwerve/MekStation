@@ -148,9 +148,11 @@ function BudgetOptionRow({
           }
         >
           {selected && (
-            <span aria-hidden="true" className="text-tactical-primary">
-              {'✓'}
-            </span>
+            <AppIcon
+              name="check"
+              size="inline"
+              className="text-tactical-primary"
+            />
           )}
           {MOVEMENT_TYPE_LABEL[budget.mode]}
           <span
@@ -172,7 +174,8 @@ function BudgetOptionRow({
               className="bg-tactical-warning/15 text-tactical-warning rounded px-1 text-[10px]"
               data-testid={`budget-roll-badge-${budget.mode}`}
             >
-              {compact ? '⚠' : '⚠ Roll'}
+              <AppIcon name="warning" size="inline" />
+              {!compact && ' Roll'}
             </span>
           )}
         </span>
@@ -228,7 +231,7 @@ function BudgetCheckWarnings({
               data-check-target-number={check.targetNumber}
               className="text-tactical-warning bg-tactical-warning/10 flex gap-1 rounded px-1.5 py-0.5 text-[11px] leading-4 break-words"
             >
-              <span aria-hidden="true">{'⚠'}</span>
+              <AppIcon name="warning" size="inline" />
               <span className="min-w-0">
                 {formatCheckWarning(budget, check)}
               </span>

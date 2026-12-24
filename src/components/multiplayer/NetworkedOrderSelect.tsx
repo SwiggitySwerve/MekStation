@@ -1,5 +1,7 @@
 import React from 'react';
 
+import { AppIcon } from '@/components/ui/AppIcon';
+
 // The global select rule paints a background caret; `bg-none` clears it so
 // only the positioned caret below shows, inside the reserved right padding.
 const orderSelectField =
@@ -33,18 +35,11 @@ export function OrderSelect({
       >
         {children}
       </select>
-      <svg
-        aria-hidden="true"
-        viewBox="0 0 12 12"
-        className="text-text-theme-secondary pointer-events-none absolute top-1/2 right-2 h-3 w-3 -translate-y-1/2"
-      >
-        <path
-          d="M2 4l4 4 4-4"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.5"
-        />
-      </svg>
+      <AppIcon
+        name="chevron-down"
+        size="inline"
+        className="text-text-theme-secondary pointer-events-none absolute top-1/2 right-2 -translate-y-1/2"
+      />
     </span>
   );
 }

@@ -1,6 +1,6 @@
 import React from 'react';
 
-import { ErrorIcon, SpinnerIcon } from './dialogPresentation';
+import { AppIcon } from '@/components/ui/AppIcon';
 
 export interface ConstructionValidationState {
   isValid: boolean;
@@ -21,7 +21,7 @@ export function SaveUnitDialogConstructionStatus({
   if (isLoading || isValidating) {
     return (
       <div className="text-text-theme-secondary flex items-center gap-2">
-        <SpinnerIcon size="inline" />
+        <AppIcon name="loader" size="inline" className="animate-spin" />
         <span className="text-sm">Checking construction readiness...</span>
       </div>
     );
@@ -30,7 +30,7 @@ export function SaveUnitDialogConstructionStatus({
   if (blockedReason) {
     return (
       <div className="flex items-start gap-2 text-red-400" role="alert">
-        <ErrorIcon />
+        <AppIcon name="info" size="inline" />
         <span className="text-sm">{blockedReason}</span>
       </div>
     );
@@ -42,7 +42,7 @@ export function SaveUnitDialogConstructionStatus({
   const errorLabel = `${displayedErrorCount} construction error${displayedErrorCount === 1 ? '' : 's'}`;
   return (
     <div className="flex items-start gap-2 text-red-400" role="alert">
-      <ErrorIcon />
+      <AppIcon name="info" size="inline" />
       <span className="text-sm">
         Fix {errorLabel} before saving. Cancel to keep editing your draft.
       </span>

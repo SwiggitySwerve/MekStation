@@ -5,7 +5,7 @@ import Link from 'next/link';
  */
 import React from 'react';
 
-import { SvgIcon } from '@/components/ui/SvgIcon';
+import { AppIcon } from '@/components/ui/AppIcon';
 
 export interface BreadcrumbItem {
   /** Display label for the breadcrumb item */
@@ -26,21 +26,11 @@ export interface BreadcrumbProps {
 /** Chevron separator icon */
 function ChevronSeparator() {
   return (
-    <SvgIcon
+    <AppIcon
+      name="chevron-right"
       size="inline"
-      xmlns="http://www.w3.org/2000/svg"
-      fill="none"
-      viewBox="0 0 24 24"
-      stroke="currentColor"
-      className="text-text-theme-muted h-3.5 w-3.5 flex-shrink-0"
-      aria-hidden="true"
-    >
-      <path
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        d="M8.25 4.5l7.5 7.5-7.5 7.5"
-      />
-    </SvgIcon>
+      className="text-text-theme-muted"
+    />
   );
 }
 

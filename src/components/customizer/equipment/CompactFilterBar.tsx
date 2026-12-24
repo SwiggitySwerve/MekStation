@@ -6,7 +6,6 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 
 import { AppIcon } from '@/components/ui/AppIcon';
 import { Button } from '@/components/ui/Button';
-import { SvgIcon } from '@/components/ui/SvgIcon';
 import { CATALOG_OTHER_CATEGORIES } from '@/stores/useEquipmentStore.filters';
 import { EquipmentCategory } from '@/types/equipment';
 import { getCategoryIndicatorClass } from '@/utils/colors/equipmentColors';
@@ -245,9 +244,7 @@ export function CompactFilterBar({
                   {active ? (
                     <AppIcon name="check" size="inline" aria-hidden="true" />
                   ) : (
-                    <SvgIcon size="inline" aria-hidden="true">
-                      <circle cx="12" cy="12" r="8" />
-                    </SvgIcon>
+                    <AppIcon name="circle" size="inline" />
                   )}
                 </span>
               </Button>

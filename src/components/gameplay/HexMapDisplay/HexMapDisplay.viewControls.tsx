@@ -7,20 +7,10 @@
 import React from 'react';
 
 import { AppIcon } from '@/components/ui/AppIcon';
-import { SvgIcon } from '@/components/ui/SvgIcon';
 
 import type { MapView3dToggleState } from './HexMapDisplay.types';
 import type { MapInteractionState } from './useMapInteraction';
 
-import {
-  IsometricIcon,
-  ResetViewIcon,
-  ZoomInIcon,
-  ZoomOutIcon,
-  RotateLeftIcon,
-  RotateRightIcon,
-  TopDownIcon,
-} from './HexMapDisplay.controlIcons';
 import { controlButtonClass } from './HexMapDisplay.controlParts';
 import {
   cameraRotationName,
@@ -33,40 +23,6 @@ import {
 } from './HexMapDisplay.projectionControls';
 import { isIsometricProjection } from './projection';
 
-function ViewIcon({
-  children,
-  className = 'h-5 w-5',
-}: {
-  readonly children: React.ReactNode;
-  readonly className?: string;
-}): React.ReactElement {
-  return (
-    <SvgIcon
-      size="control"
-      aria-hidden="true"
-      viewBox="0 0 24 24"
-      className={className}
-      fill="none"
-      stroke="currentColor"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      {children}
-    </SvgIcon>
-  );
-}
-
-/** A raised hex tile seen at a low angle: the Tabletop view. */
-function TabletopIcon(): React.ReactElement {
-  return (
-    <ViewIcon>
-      <path d="M7 6h10l4 5-4 5H7l-4-5 4-5Z" />
-      <path d="M3 11v3l4 5h10l4-5v-3" />
-      <path d="M7 16v3M17 16v3" />
-    </ViewIcon>
-  );
-}
-
 /** North needle turned with the camera so map north stays readable. */
 function CompassNeedle({
   degrees,
@@ -75,13 +31,12 @@ function CompassNeedle({
 }): React.ReactElement {
   return (
     <span data-testid="tabletop-compass" data-compass-degrees={degrees}>
-      <ViewIcon className="h-4 w-4">
-        <circle cx="12" cy="12" r="9" strokeOpacity="0.45" />
-        <g transform={`rotate(${degrees} 12 12)`}>
-          <path d="M12 4.5 15 12h-6l3-7.5Z" fill="currentColor" />
-          <path d="M12 19.5 9 12h6l-3 7.5Z" strokeOpacity="0.6" />
-        </g>
-      </ViewIcon>
+      <AppIcon
+        name="compass"
+        size="inline"
+        className="block"
+        transform={`rotate(${degrees})`}
+      />
     </span>
   );
 }
@@ -117,7 +72,7 @@ export function TabletopViewButton({
         rotationStep: interaction.isometricRotationStep,
       })}
     >
-      <TabletopIcon />
+      <AppIcon name="tabletop" />
       <span className="sr-only lg:not-sr-only">Tabletop</span>
     </button>
   );
@@ -160,7 +115,11 @@ export function LegacyProjectionToggle({
         rotationStep: interaction.isometricRotationStep,
       })}
     >
-      {mode === 'topDown' ? <IsometricIcon /> : <TopDownIcon />}
+      {mode === 'topDown' ? (
+        <AppIcon name="isometric" />
+      ) : (
+        <AppIcon name="top-down" />
+      )}
     </button>
   );
 }
@@ -209,7 +168,7 @@ export function CameraRotationControls({
         data-control-tone="idle"
         {...isometricCameraControlAttributes(step, 'left')}
       >
-        <RotateLeftIcon />
+        <AppIcon name="rotate-left" />
       </button>
       <button
         type="button"
@@ -221,7 +180,7 @@ export function CameraRotationControls({
         data-control-tone="idle"
         {...isometricCameraControlAttributes(step, 'right')}
       >
-        <RotateRightIcon />
+        <AppIcon name="rotate-right" />
       </button>
     </div>
   );
@@ -253,7 +212,7 @@ export function ZoomButtons({
         data-testid="zoom-in-btn"
         data-control-tone="idle"
       >
-        <ZoomInIcon />
+        <AppIcon name="zoom-in" />
       </button>
       <button
         type="button"
@@ -264,7 +223,7 @@ export function ZoomButtons({
         data-testid="zoom-out-btn"
         data-control-tone="idle"
       >
-        <ZoomOutIcon />
+        <AppIcon name="zoom-out" />
       </button>
       {withReset && <ResetViewButton interaction={interaction} />}
     </>
@@ -288,7 +247,7 @@ export function ResetViewButton({
       data-testid="reset-view-btn"
       data-control-tone="idle"
     >
-      <ResetViewIcon />
+      <AppIcon name="reset-view" />
       {extraClass && <span aria-hidden="true">Reset view</span>}
     </button>
   );

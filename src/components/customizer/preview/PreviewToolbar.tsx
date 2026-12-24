@@ -9,7 +9,6 @@ import React, { useCallback, useState } from 'react';
 
 import { usePageMenuCommand } from '@/components/desktop/pageMenuCommands';
 import { AppIcon } from '@/components/ui/AppIcon';
-import { SvgIcon } from '@/components/ui/SvgIcon';
 import { PaperSize } from '@/types/printing';
 import { logger } from '@/utils/logger';
 
@@ -184,7 +183,7 @@ export function PreviewToolbar({
       aria-busy={isPrinting}
       title="Print"
     >
-      <PrintIcon />
+      <AppIcon name="print" size="inline" />
       {isPrinting ? 'Printing...' : 'Print'}
     </button>
   );
@@ -199,7 +198,7 @@ export function PreviewToolbar({
       title="Download PDF"
       className="border-border-theme-strong bg-surface-raised text-text-theme-primary hover:bg-border-theme focus-visible:ring-accent inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-md border !px-2 !text-[0.8125rem] leading-none font-semibold whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset disabled:cursor-not-allowed disabled:opacity-70 sm:!px-4"
     >
-      <DownloadIcon />
+      <AppIcon name="download" size="inline" aria-hidden="true" />
       <span className="max-sm:sr-only">
         {isExporting ? 'Exporting...' : 'Download PDF'}
       </span>
@@ -271,7 +270,7 @@ export function PreviewToolbar({
               }}
               className={`${PREVIEW_CONTROL_CLASS} inline-flex min-w-11 shrink-0 items-center justify-center gap-0.5 !px-1`}
             >
-              <PrintIcon />
+              <AppIcon name="print" size="inline" />
               <AppIcon name="chevron-down" size="inline" aria-hidden="true" />
             </button>
           </div>
@@ -330,21 +329,4 @@ export function PreviewToolbar({
       )}
     </div>
   );
-}
-// =============================================================================
-// Icons
-// =============================================================================
-
-function PrintIcon(): React.ReactElement {
-  return (
-    <SvgIcon size="inline" aria-hidden="true">
-      <polyline points="6 9 6 2 18 2 18 9" />
-      <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
-      <rect x="6" y="14" width="12" height="8" />
-    </SvgIcon>
-  );
-}
-
-function DownloadIcon(): React.ReactElement {
-  return <AppIcon name="download" size="inline" aria-hidden="true" />;
 }

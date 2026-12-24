@@ -1,6 +1,25 @@
 # Application icons
 
-Use `AppIcon` from `@/components/ui/AppIcon` for recurring actions. Use `SvgIcon` from `@/components/ui/SvgIcon` for a domain-specific symbol that has no named equivalent. Reuse a named drawing when the action has the same meaning; do not substitute a Unicode character or emoji for a control icon.
+Use `AppIcon` from `@/components/ui/AppIcon` for every icon. Look the meaning up below. If it is missing, add one drawing to `iconGlyphs.tsx` and its name here. Never draw an icon in a screen, wrap one in a local `*Icon` component, or use a Unicode sign or emoji as one: `npm run qc:agent-invariants` fails on it (rule `one-icon-component`). Its `ICON_ARTWORK` list names the artwork files that may draw.
+
+## Names
+
+| Group             | Name: meaning                                                                                                                                                                                                                                                                                                   |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Places and things | `home`, `book` compendium, `customizer` unit builder, `compare`, `gameplay`, `campaign`, `encounter`, `mission`, `mech` unit, `pilot` person, `force` lance or squad, `players` several people or multiplayer, `document`, `folder`, `inbox`, `calendar`, `money`, `github`, `network` sync, `appearance` theme |
+| Actions           | `add`, `add-person`, `remove`, `trash`, `edit`, `save`, `copy`, `download`, `upload`, `print`, `share`, `link`, `unlink`, `external-link`, `search`, `filter`, `settings`, `refresh`, `undo`, `redo`, `swap` exchange or redistribute, `power` on or off, `sign-out` leave or withdraw, `concede`               |
+| Navigation        | `menu`, `more`, `close`, `chevron-*`, `chevrons-*`, `arrow-*`, `panel-right`, `panel-right-close`, `panel-right-open`, `pin`, `fullscreen`, `fullscreen-exit`                                                                                                                                                   |
+| Views             | `list`, `table`, `category` grid, `location`, `chart`, `eye` view, preview or line of sight                                                                                                                                                                                                                     |
+| State             | `check`, `check-circle`, `circle` not chosen or pending, `info`, `help`, `warning`, `error`, `unavailable`, `loader` (add `animate-spin`), `clock` time or history, `lock`, `unlock`, `shield-check` trusted, `shield-alert` blocked                                                                            |
+| Results           | `trophy` victory, `draw`, `award`, `star` experience or leader                                                                                                                                                                                                                                                  |
+| Playback          | `play`, `pause`, `stop`, `step-back`, `step-forward`, `skip-back`, `skip-forward` to the end or pass, `restart`, `replay`, `loop`, `hold-at-end`, `speed`                                                                                                                                                       |
+| Battle            | `roll` die rolled, `to-hit` number needed, `swords` attack, `impact` hit, `breach` internal damage, `destroyed`, `wound` pilot hit, `flame` heat, `shield` armor or defense, `cover`, `range`, `movement`, `route` planned path, `jump`, `quick` quick game or instant result                                   |
+| Unit parts        | `structure`, `engine`, `equipment`, `criticals`, `weapon`, `cannon` field or main gun, `turret`, `bomb`, `hand` manipulators, `weight`                                                                                                                                                                          |
+| Map               | `map`, `minimap`, `layers`, `terrain`, `elevation`, `firing-arc`, `objective`, `sensors`, `isometric`, `top-down`, `tabletop`, `orbit` 3D camera or gyro, `compass`, `rotate-left`, `rotate-right`, `zoom-in`, `zoom-out`, `reset-view`                                                                         |
+
+A math sign (`2 × 5`) and the arrow between an old and a new value (`7+ → 8+`) are text, not icons. An unsaved or error dot on a tab is a CSS dot.
+
+## Sizes
 
 | Role      |  Size | Use                                                               |
 | --------- | ----: | ----------------------------------------------------------------- |
@@ -20,4 +39,4 @@ Use `mech`, `pilot`, `force`, and `encounter` consistently for those entities ac
 
 Map artwork, unit/armor diagrams, graphs, print/record sheets, and brand images are not UI icons and keep their own drawing rules. Do not apply the `.ui-icon` class to them.
 
-The `glyphs` in `AppIcon.tsx` are the named set and `ICON_SIZES` in `SvgIcon.tsx` the sizes. The browser test `e2e/application-icons.spec.ts` measures the size and stroke of the icons on the main screens at a wide and a narrow width.
+`iconGlyphs.tsx` holds the named set and `ICON_SIZES` in `SvgIcon.tsx` the sizes. The browser test `e2e/application-icons.spec.ts` measures the size and stroke of the icons on the main screens at a wide and a narrow width.

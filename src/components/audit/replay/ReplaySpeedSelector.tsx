@@ -5,7 +5,7 @@
 
 import React, { useState, useRef, useCallback, useEffect } from 'react';
 
-import { SvgIcon } from '@/components/ui/SvgIcon';
+import { AppIcon } from '@/components/ui/AppIcon';
 import {
   type PlaybackSpeed,
   PLAYBACK_SPEEDS,
@@ -46,58 +46,6 @@ const SPEED_COLORS: Record<PlaybackSpeed, string> = {
   4: 'text-orange-400',
   8: 'text-rose-400',
 };
-
-// =============================================================================
-// Icons
-// =============================================================================
-
-const GaugeIcon = () => (
-  <SvgIcon
-    size="inline"
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 24 24"
-    fill="currentColor"
-    className="h-4 w-4"
-  >
-    <path
-      fillRule="evenodd"
-      d="M12 2.25c-5.385 0-9.75 4.365-9.75 9.75s4.365 9.75 9.75 9.75 9.75-4.365 9.75-9.75S17.385 2.25 12 2.25ZM12.75 6a.75.75 0 0 0-1.5 0v.816a3.128 3.128 0 0 0-1.768.896l-.578-.578a.75.75 0 0 0-1.06 1.06l.578.579c-.423.494-.744 1.091-.936 1.74l-.818-.282a.75.75 0 0 0-.49 1.417l.818.282a3.133 3.133 0 0 0 0 1.14l-.818.282a.75.75 0 0 0 .49 1.417l.818-.282c.192.649.513 1.246.936 1.74l-.578.579a.75.75 0 1 0 1.06 1.06l.578-.578c.494.423 1.091.744 1.74.936l-.282.818a.75.75 0 0 0 1.417.49l.282-.818a3.133 3.133 0 0 0 1.14 0l.282.818a.75.75 0 0 0 1.417-.49l-.282-.818c.649-.192 1.246-.513 1.74-.936l.579.578a.75.75 0 1 0 1.06-1.06l-.578-.579c.423-.494.744-1.091.936-1.74l.818.282a.75.75 0 0 0 .49-1.417l-.818-.282a3.133 3.133 0 0 0 0-1.14l.818-.282a.75.75 0 0 0-.49-1.417l-.818.282a3.128 3.128 0 0 0-.936-1.74l.578-.579a.75.75 0 0 0-1.06-1.06l-.579.578a3.128 3.128 0 0 0-1.74-.896V6ZM12 10.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3Z"
-      clipRule="evenodd"
-    />
-  </SvgIcon>
-);
-
-const ChevronDownIcon = () => (
-  <SvgIcon
-    size="inline"
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 20 20"
-    fill="currentColor"
-    className="h-4 w-4"
-  >
-    <path
-      fillRule="evenodd"
-      d="M5.22 8.22a.75.75 0 0 1 1.06 0L10 11.94l3.72-3.72a.75.75 0 1 1 1.06 1.06l-4.25 4.25a.75.75 0 0 1-1.06 0L5.22 9.28a.75.75 0 0 1 0-1.06Z"
-      clipRule="evenodd"
-    />
-  </SvgIcon>
-);
-
-const CheckIcon = () => (
-  <SvgIcon
-    size="inline"
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 20 20"
-    fill="currentColor"
-    className="h-4 w-4"
-  >
-    <path
-      fillRule="evenodd"
-      d="M16.704 4.153a.75.75 0 0 1 .143 1.052l-8 10.5a.75.75 0 0 1-1.127.075l-4.5-4.5a.75.75 0 0 1 1.06-1.06l3.894 3.893 7.48-9.817a.75.75 0 0 1 1.05-.143Z"
-      clipRule="evenodd"
-    />
-  </SvgIcon>
-);
 
 // =============================================================================
 // Component
@@ -187,7 +135,7 @@ export function ReplaySpeedSelector({
         title="Playback speed (+/- to adjust)"
       >
         <span className={decorationClass} aria-hidden="true">
-          <GaugeIcon />
+          <AppIcon name="speed" size="inline" />
         </span>
         <span
           className={`font-mono text-sm font-semibold ${SPEED_COLORS[speed]}`}
@@ -195,7 +143,7 @@ export function ReplaySpeedSelector({
           {formatSpeed(speed)}
         </span>
         <span className={decorationClass} aria-hidden="true">
-          <ChevronDownIcon />
+          <AppIcon name="chevron-down" size="inline" />
         </span>
       </button>
 
@@ -227,7 +175,7 @@ export function ReplaySpeedSelector({
                 </span>
                 {isSelected && (
                   <span className="text-accent">
-                    <CheckIcon />
+                    <AppIcon name="check" size="inline" />
                   </span>
                 )}
               </button>

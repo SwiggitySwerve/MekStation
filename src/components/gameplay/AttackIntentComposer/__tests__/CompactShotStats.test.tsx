@@ -262,7 +262,7 @@ it('keeps both heat risks readable and compact across safe, roll and automatic s
   expect(ammo.querySelector('svg')).toBeInTheDocument();
   expect(power).toHaveAccessibleName('Shutdown TN 4 to avoid');
   expect(power.textContent).toBe('4+');
-  expect(ammo.textContent).toBe('✓');
+  expect(ammo.querySelector('[data-icon-name="check"]')).toBeInTheDocument();
   expect(ammo).toHaveAccessibleName(/Ammo Safe below heat 19/);
   rerender(
     <CompactVolleyLedger
