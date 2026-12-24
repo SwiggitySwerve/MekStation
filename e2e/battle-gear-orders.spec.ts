@@ -287,7 +287,8 @@ test('a tank uses its supercharger and turns both its turrets @game', async ({
   const rear = page.getByTestId('turret-option-rear');
   const front = page.getByTestId('front-turret-option-right-front');
   await onBothScreens(page, info, 'turrets', async () => {
-    const heat = (await page.getByTestId('attack-heat-ledger').boundingBox())!;
+    // A tank keeps no heat, so no heat forecast stands beside the turret dials.
+    await expect(page.getByTestId('attack-heat-ledger')).toHaveCount(0);
     for (const [name, facingOption] of [
       ['turret', rear],
       ['front-turret', front],
@@ -295,12 +296,6 @@ test('a tank uses its supercharger and turns both its turrets @game', async ({
       await page.getByTestId(`show-${name}`).click();
       await facingOption.click();
       await expect(facingOption).toHaveAttribute('aria-checked', 'true');
-      const dial = (await page
-        .getByTestId(`attack-${name}-control`)
-        .boundingBox())!;
-      expect(
-        heat.y + heat.height <= dial.y || heat.x + heat.width <= dial.x,
-      ).toBe(true);
     }
   });
   await page.evaluate(
