@@ -37,6 +37,7 @@ import {
   coopHostTransport,
   warnCoopDayAdvanceWithoutHost,
 } from './coopDayAdvance';
+import { inHostClockTurn } from './hostClockTurn';
 import { finishOwedDay } from './owedDayCommit';
 import { withStarMap } from './withStarMap';
 
@@ -55,7 +56,8 @@ export { COOP_ADVANCE_TIMEOUT_MS } from './coopDayAdvance';
  * Run `run` as the only clock-moving action (day advance, multi-day advance,
  * travel) in flight on this store, holding `dayAdvanceInFlight` until its
  * result settles. A call made meanwhile changes nothing, toasts once and
- * returns `busy`. Releases on a throw as well as on a result.
+ * returns `busy`. Releases on a throw as well as on a result. A co-op host's
+ * other windows take turns (inHostClockTurn).
  */
 function runExclusive<T>(
   set: CampaignSet,
@@ -75,7 +77,7 @@ function runExclusive<T>(
   const release = (): void => set({ dayAdvanceInFlight: false });
   let result: MaybePromise<T>;
   try {
-    result = run();
+    result = inHostClockTurn(get, busy, run);
   } catch (error) {
     release();
     throw error;
