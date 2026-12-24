@@ -12,18 +12,22 @@ import {
   type IGameState,
   type IGameUnit,
   type IHexGrid,
+  type IMovementCapability,
   type IMovementDeclaredPayload,
   type IMovementInterruptedPayload,
   type IMovementStep,
   type Facing,
-  type MovementMotiveMode,
-  type MovementUnitHeightProfile,
 } from '@/types/gameplay';
 import { walkMovementChecks } from '@/utils/gameplay/gameSessionMidMoveChecks';
 import {
   planMovementTerrainEffectSteps,
   type MovementTerrainEffect,
 } from '@/utils/gameplay/movement/terrainPsrTriggers';
+import {
+  vehicleControlGear,
+  withVehicleControlChecks,
+} from '@/utils/gameplay/movement/vehicleControlChecks';
+import { entryAt } from '@/utils/indexed';
 
 import {
   DEFAULT_GUNNERY,
@@ -40,8 +44,7 @@ interface IRunnerMidMoveOptions {
   readonly declared: IMovementDeclaredPayload;
   readonly fromFacing: Facing;
   readonly steps: readonly IMovementStep[];
-  readonly movementMode?: MovementMotiveMode;
-  readonly unitHeightProfile?: MovementUnitHeightProfile;
+  readonly capability: IMovementCapability;
   readonly convertingNow?: boolean;
   readonly environmentalConditions?: IEnvironmentalConditions;
   readonly optionalRules?: readonly string[];
@@ -77,17 +80,29 @@ export function walkRunnerMovementChecks(
 ): IRunnerMidMoveResult {
   const { declared, fromFacing, steps, grid, d6Roller } = options;
   const { unitId } = declared;
-  const planned = planMovementTerrainEffectSteps({
+  const unit = entryAt(options.currentState.units, unitId);
+  const terrain = planMovementTerrainEffectSteps({
     grid,
     unitId,
-    unit: options.currentState.units[unitId],
+    unit,
     movementType: declared.movementType,
-    movementMode: options.movementMode,
-    unitHeightProfile: options.unitHeightProfile,
+    movementMode: options.capability.movementMode,
+    unitHeightProfile: options.capability.unitHeightProfile,
     convertingNow: options.convertingNow,
     optionalRules: options.optionalRules,
     steps,
   });
+  const planned = withVehicleControlChecks(
+    {
+      grid,
+      unitId,
+      unit,
+      movementType: declared.movementType,
+      steps,
+      ...vehicleControlGear(declared, options.capability),
+    },
+    terrain,
+  );
   let queued: readonly MovementTerrainEffect[] = [];
   let ended: IMovementInterruptedPayload | undefined;
   const state = applyRunnerCombatLog(

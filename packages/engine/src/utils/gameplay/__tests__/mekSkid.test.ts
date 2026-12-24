@@ -30,6 +30,7 @@ import {
 import { appendInteractiveMovementTerrainEffects } from '@/utils/gameplay/gameSessionMovementTerrain';
 import { deriveState } from '@/utils/gameplay/gameState';
 import { coordToKey } from '@/utils/gameplay/hexMath';
+import { movementAsMade } from '@/utils/gameplay/movement/movementAsMade';
 
 const unit = (id: string, side: GameSide): IGameUnit =>
   ({
@@ -149,6 +150,16 @@ describe("a 'Mech that fails its skid roll", () => {
     expect(live.pendingPSRs ?? []).toEqual([]);
     const replayed = deriveState(session.id, session.events).units.m1!;
     expect(replayed).toEqual(live);
+  });
+
+  it('shows the route to where the slide ended, not to the fall', () => {
+    const { session, past, far } = run({ dice: [1, 1] });
+    const declared = of(session, GameEventType.MovementDeclared)[0]!;
+    const made = movementAsMade(session.events, declared);
+
+    expect(made.to).toEqual(far);
+    expect(made.path?.slice(-2)).toEqual([past, far]);
+    expect(made.steps).toBeUndefined();
   });
 
   it('takes skid damage on top of the fall', () => {

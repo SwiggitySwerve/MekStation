@@ -52,7 +52,11 @@ export function slidingAfter(fall: MidMoveCheckHandler): MidMoveCheckHandler {
         direction: direction ?? ended.facing,
         distance: direction === undefined ? 0 : Math.round(hexesBefore / 2),
         hexesBefore,
-        walked: { path: ended.path, facing: unit.facing },
+        walked: {
+          path: ended.path,
+          hexesMoved: ended.hexesMoved,
+          facing: unit.facing,
+        },
         mode: 'walk',
         isMek: true,
         altitude: 0,

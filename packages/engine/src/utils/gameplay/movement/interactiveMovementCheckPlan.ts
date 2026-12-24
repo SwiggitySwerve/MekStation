@@ -43,6 +43,7 @@ import {
 } from './standaloneStandUp';
 import { planMovementTerrainEffectSteps } from './terrainPsrTriggers';
 import {
+  vehicleControlGear,
   withVehicleControlChecks,
   type IPlannedMovementCheck,
 } from './vehicleControlChecks';
@@ -224,13 +225,7 @@ export function planInteractiveMovement(
       unit: effectiveMover,
       movementType: declared.movementType,
       steps,
-      powerReverse:
-        declared.backward === true &&
-        declared.movementType === MovementType.Run &&
-        effectiveCapability?.powerReverse === true,
-      amphibious:
-        effectiveCapability?.waterCapability?.fullyAmphibious === true ||
-        effectiveCapability?.waterCapability?.flotationHull === true,
+      ...vehicleControlGear(declared, effectiveCapability),
     },
     planMovementTerrainEffectSteps({
       grid,

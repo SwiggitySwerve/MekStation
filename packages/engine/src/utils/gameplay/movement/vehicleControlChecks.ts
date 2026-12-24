@@ -3,17 +3,18 @@
  * against (MegaMek 48fcb2f64 MovePathHandler.java:3621-3790,
  * Entity.java:9459-9534 and 14083-14122). Rolls nothing.
  */
-import type {
-  Facing,
-  IHexCoordinate,
-  IHexGrid,
-  IMovementStep,
-  IPendingPSR,
-  IUnitGameState,
-  IVehicleCombatState,
+import {
+  type Facing,
+  type IHexCoordinate,
+  type IHexGrid,
+  type IMovementCapability,
+  type IMovementDeclaredPayload,
+  type IMovementStep,
+  type IPendingPSR,
+  type IUnitGameState,
+  type IVehicleCombatState,
   MovementType,
 } from '@/types/gameplay';
-
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { hexNeighbors } from '@/utils/gameplay/hexMath';
@@ -68,6 +69,25 @@ export interface IVehicleControlInput {
   /** The move backs away with the Power Reverse quirk. */
   readonly powerReverse?: boolean;
   readonly amphibious?: boolean;
+}
+
+/** The two gear facts a vehicle's rolls read, from the move and its MP. */
+export function vehicleControlGear(
+  {
+    backward,
+    movementType,
+  }: Pick<IMovementDeclaredPayload, 'backward' | 'movementType'>,
+  capability: IMovementCapability | undefined,
+): Pick<IVehicleControlInput, 'powerReverse' | 'amphibious'> {
+  const water = capability?.waterCapability;
+  return {
+    powerReverse:
+      backward === true &&
+      movementType === MovementType.Run &&
+      capability?.powerReverse === true,
+    amphibious:
+      water?.fullyAmphibious === true || water?.flotationHull === true,
+  };
 }
 
 const DRIVEN_MODES: Partial<Record<GroundMotionType, UnitMovementType>> = {

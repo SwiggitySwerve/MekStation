@@ -59,6 +59,7 @@ export interface IVehicleControlRoll {
   /** The hexes entered and the facing held when the unit rolls. */
   readonly walked: {
     readonly path: readonly IHexCoordinate[];
+    readonly hexesMoved: number;
     readonly facing: Facing;
   };
 }
@@ -239,7 +240,7 @@ export function slideUnit(
     cause: input.cause,
     at: plan.end,
     facing: walked.facing,
-    hexesMoved: path.length - 1,
+    hexesMoved: walked.hexesMoved + plan.entered.length,
     path,
   };
   let current = appendEvent(

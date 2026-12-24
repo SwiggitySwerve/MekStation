@@ -50,6 +50,7 @@ function makeUnit(id: string, side: GameSide): IGameUnit {
 function walk(
   terrain: Readonly<Record<number, string>>,
   dice: readonly number[],
+  backwardHexes?: readonly number[],
 ): { session: IGameSession; route: readonly IHexCoordinate[] } {
   let session = createGameSession(
     {
@@ -90,7 +91,7 @@ function walk(
     3,
     1,
     route,
-    { hexesMoved: 3 },
+    { hexesMoved: 3, backwardHexes },
   );
   const queue = [...dice];
   return {
@@ -160,6 +161,14 @@ describe('a movement check rolled where the unit meets it', () => {
 
     expect(unit.prone).toBe(true);
     expect(coordToKey(unit.position)).toBe(coordToKey(route[1]));
+  });
+
+  it('counts the hexes since the last change of gear in a mixed move', () => {
+    const { session, route } = walk({ 2: WATER }, [1, 1], [2, 3]);
+    const unit = session.currentState.units.m1;
+
+    expect(coordToKey(unit.position)).toBe(coordToKey(route[2]));
+    expect(unit.hexesMovedThisTurn).toBe(1);
   });
 
   it('goes on after a passed check and stops at the later one it fails', () => {

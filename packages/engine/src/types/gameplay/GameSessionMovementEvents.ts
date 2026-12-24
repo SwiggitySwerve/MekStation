@@ -110,7 +110,7 @@ export interface IMovementInterruptedPayload {
   /** Where the unit is now. */
   readonly at: IHexCoordinate;
   readonly facing: Facing;
-  /** Hexes really entered this move. */
+  /** Hexes really entered, in a mixed move since its last change of gear. */
   readonly hexesMoved: number;
   /** Every hex really entered, origin first; `at` may be another one. */
   readonly path: readonly IHexCoordinate[];

@@ -35,6 +35,7 @@ import { slidingAfter } from './gameSessionMekSkid';
 import { resolvePSRNow } from './gameSessionPSRResolution';
 import { resolveVehicleControl } from './gameSessionVehicleSlide';
 import { coordToKey } from './hexMath';
+import { hexesMovedSinceGearChange } from './movement/mixedMove';
 import {
   appendDisplacedAftermath,
   appendLandingLosses,
@@ -121,11 +122,18 @@ function fallHex(
   return from && to && from.elevation < to.elevation ? step.from : step.to;
 }
 
-/** The hexes entered and the facing held when the unit reaches `step`. */
+/**
+ * The hexes entered, those that count as moved and the facing held when the
+ * unit reaches `step`.
+ */
 export function walkedTo(
   move: IMidMove,
   step: TerrainBearingMovementStep,
-): { readonly path: readonly IHexCoordinate[]; readonly facing: Facing } {
+): {
+  readonly path: readonly IHexCoordinate[];
+  readonly hexesMoved: number;
+  readonly facing: Facing;
+} {
   const path: IHexCoordinate[] = [move.declared.from];
   let facing = move.fromFacing;
   for (const taken of move.steps) {
@@ -134,7 +142,11 @@ export function walkedTo(
     if (taken.kind === 'forward' || taken.kind === 'lateral')
       path.push(taken.to);
   }
-  return { path, facing };
+  const hexesMoved = hexesMovedSinceGearChange(
+    path,
+    move.declared.backwardHexes,
+  );
+  return { path, hexesMoved, facing };
 }
 
 /** Roll now; a failure stops the move and the unit falls or bogs down. */
@@ -153,7 +165,7 @@ const rollWhereMet: MidMoveCheckHandler = (session, { psr, step, move }) => {
       d6Roller: move.checkRoller ?? d6Roller,
       grid,
       beforeFailure: (failed) => {
-        const { path, facing } = walkedTo(move, step);
+        const { path, hexesMoved, facing } = walkedTo(move, step);
         const lands = fallHex(grid, step, psr) ?? declared.to;
         const bogged = psr.reasonCode === PSRTrigger.SwampBogDown;
         const otherHex =
@@ -174,7 +186,7 @@ const rollWhereMet: MidMoveCheckHandler = (session, { psr, step, move }) => {
           cause: bogged ? 'bog-down' : 'fall',
           at,
           facing,
-          hexesMoved: path.length - 1,
+          hexesMoved,
           path,
           ...(displaced.length > 0 ? { displaced } : {}),
           ...(fallOnUnit ? { fallOnUnit } : {}),

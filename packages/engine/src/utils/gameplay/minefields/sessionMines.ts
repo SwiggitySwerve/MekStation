@@ -7,6 +7,7 @@ import type {
   ICombatLog,
   IGameEvent,
   IGameSession,
+  IHexCoordinate,
   IHexGrid,
   IMovementDeclaredPayload,
   IPhysicalDisplacement,
@@ -171,6 +172,23 @@ export function appendMineEffects<Log extends ICombatLog>(
   return current as Log;
 }
 
+interface IGroundEntry {
+  readonly kind: 'forward';
+  readonly from: IHexCoordinate | undefined;
+  readonly to: IHexCoordinate;
+}
+
+/** The hexes of a ground route after the first, each entered from the last. */
+export function groundEntries(
+  path: readonly IHexCoordinate[],
+): readonly IGroundEntry[] {
+  return path.slice(1).map((to, index) => ({
+    kind: 'forward',
+    from: path[index],
+    to,
+  }));
+}
+
 /**
  * The mines along the route a unit has just declared. The declaration keeps the
  * path, so each hex after the first is entered on the ground; a jump enters
@@ -186,11 +204,7 @@ export function appendMovementMines(
   const steps =
     movementType === MovementType.Jump
       ? [{ kind: 'jump', from, to }]
-      : path.slice(1).map((hex, index) => ({
-          kind: 'forward',
-          from: path[index],
-          to: hex,
-        }));
+      : groundEntries(path);
   return appendMineEffects(session, options, GamePhase.Movement, (host) =>
     enterMinedSteps(host, unitId, steps),
   );
