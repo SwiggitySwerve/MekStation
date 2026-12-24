@@ -1,4 +1,4 @@
-import type { CombatLocation, IGameState, IHexGrid } from '@/types/gameplay';
+import type { IGameState, IHexGrid } from '@/types/gameplay';
 
 import { swarmHostId } from '@/utils/gameplay/battlearmor/swarm';
 import { releaseSwarm } from '@/utils/gameplay/battlearmor/swarmState';
@@ -27,14 +27,6 @@ export function dfaMissDropsAttacker(
     (displacement) =>
       displacement.unitId === attackerId && displacement.reason === 'dfa_miss',
   );
-}
-
-export function zweihanderSelfCriticalLocations(
-  attackType: IPhysicalAttackInput['attackType'],
-  limb?: PhysicalAttackLimb,
-): readonly CombatLocation[] {
-  if (attackType === 'punch') return ['right_arm', 'left_arm'];
-  return limb === 'leftArm' ? ['left_arm'] : ['right_arm'];
 }
 
 export function armForPhysicalLimb(

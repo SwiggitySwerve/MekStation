@@ -4,7 +4,6 @@ import { applyEvent } from '@/utils/gameplay/gameState';
 import { applyPheromoneImpairment } from '@/utils/gameplay/gameState/physicalAttackResolution';
 import {
   chargeAttackerHitArc,
-  isZweihanderPhysicalAttackType,
   rollMeleeHitLocation,
   splitPhysicalDamageIntoClusters,
 } from '@/utils/gameplay/physicalAttacks';
@@ -24,6 +23,7 @@ import {
 } from '@/utils/gameplay/physicalAttacks/retractableBlade';
 import { destroysVtolRotor } from '@/utils/gameplay/physicalAttacks/rotorStrike';
 import { hasWorkingSpikes } from '@/utils/gameplay/physicalAttacks/spikes';
+import { zweihanderCriticalLocations } from '@/utils/gameplay/physicalAttacks/zweihander';
 import { getWeakLegsCriticalLocations } from '@/utils/gameplay/quirkModifiers';
 import { entryAt } from '@/utils/indexed';
 
@@ -40,7 +40,6 @@ import { applyPhysicalDamage } from './physicalAttackDamageApplication';
 import {
   clearBrushOffSwarmingState,
   removeOneBrushOffINarcPod,
-  zweihanderSelfCriticalLocations,
 } from './physicalAttackHelpers';
 import { applyLegAttackCheck } from './physicalAttackLegCheck';
 import { queuePendingPSR } from './physicalAttackPsr';
@@ -284,22 +283,17 @@ function applyGrappleHitEffects(
 function applyTwoHandedZweihanderCriticals(
   options: PhysicalAttackResolutionOptions,
 ): IGameState {
-  if (
-    !options.declaredTwoHandedZweihander ||
-    options.result.restrictionReasonCode !== undefined ||
-    !isZweihanderPhysicalAttackType(options.attackType)
-  ) {
-    return options.state;
-  }
   return applyPhysicalCriticalHits({
     state: options.state,
     events: options.events,
     gameId: options.gameId,
     unitId: options.unitId,
-    locations: zweihanderSelfCriticalLocations(
-      options.attackType,
+    locations: zweihanderCriticalLocations(
+      options.attackInput,
+      options.result,
       options.effectiveLimb,
     ),
+    rollNumber: true,
     d6Roller: options.d6Roller,
     optionalRules: options.optionalRules,
     sourceUnitId: options.unitId,
