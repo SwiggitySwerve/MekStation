@@ -9,6 +9,8 @@ import type { MissionsStore } from './useMissionsStore';
 
 interface CampaignStoreForRosterState {
   campaign: ICampaign | null;
+  /** A day is being advanced; optional for test doubles. */
+  dayAdvanceInFlight?: boolean;
   /**
    * Id of a campaign that entered the store by storage rehydration. The
    * persistence store reads it to tell a legacy browser copy from a

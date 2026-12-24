@@ -138,7 +138,10 @@ jest.mock('@/stores/campaign/useCampaignPersistenceStore', () => {
     useCampaignPersistenceStore: Object.assign(
       (selector: (state: typeof persistenceState) => unknown) =>
         selector(persistenceState),
-      { getState: () => persistenceState },
+      {
+        getState: () => persistenceState,
+        subscribe: () => () => undefined,
+      },
     ),
   };
 });

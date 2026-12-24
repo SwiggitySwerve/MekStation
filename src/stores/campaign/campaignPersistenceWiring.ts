@@ -27,6 +27,10 @@ import {
   getCampaignStoreForRoster,
   isInstallingServerCampaign,
 } from './campaignStoreAccessor';
+import {
+  installCampaignWindowSync,
+  uninstallCampaignWindowSync,
+} from './campaignWindowSync';
 import { useCampaignPersistenceStore } from './useCampaignPersistenceStore';
 
 /** The currently-installed unsubscribe handle, or `null`. */
@@ -91,6 +95,7 @@ export function installCampaignPersistenceWiring(): void {
   // directly, so it stays useful even where the campaign-store accessor
   // is not registered yet.
   installDiscardFlushListeners();
+  installCampaignWindowSync();
   if (unsubscribe !== null) {
     return;
   }
@@ -122,6 +127,7 @@ export function installCampaignPersistenceWiring(): void {
  */
 export function uninstallCampaignPersistenceWiring(): void {
   uninstallDiscardFlushListeners();
+  uninstallCampaignWindowSync();
   if (unsubscribe !== null) {
     unsubscribe();
     unsubscribe = null;

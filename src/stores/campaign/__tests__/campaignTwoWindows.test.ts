@@ -10,6 +10,20 @@ import { sourceCampaignAuthority } from '@/lib/campaign/authority/campaignAuthor
 
 jest.mock('@/components/shared/Toast', () => ({ toast: jest.fn() }));
 
+/** The windows' BroadcastChannel: heard by every other open channel. */
+const channels = new Set<FakeChannel>();
+class FakeChannel {
+  onmessage: ((event: { data: unknown }) => void) | null = null;
+  constructor() {
+    channels.add(this);
+  }
+  postMessage(data: unknown): void {
+    channels.forEach((other) => {
+      if (other !== this) other.onmessage?.({ data });
+    });
+  }
+}
+
 const rows = new Map<string, SerializedCampaign>();
 let serverDown = false;
 
@@ -64,6 +78,7 @@ type ForceModule = typeof import('../campaignForceActions');
 
 /** A fresh document: new stores, hydrated from whatever storage holds now. */
 function openWindow() {
+  let toast!: jest.Mock;
   let modules!: [
     StoreModule,
     PersistenceModule,
@@ -72,6 +87,7 @@ function openWindow() {
     ForceModule,
   ];
   jest.isolateModules(() => {
+    ({ toast } = jest.requireMock('@/components/shared/Toast'));
     modules = [
       jest.requireActual('../useCampaignStore'),
       jest.requireActual('../useCampaignPersistenceStore'),
@@ -89,6 +105,7 @@ function openWindow() {
     persistence: save,
     roster: roster.useCampaignRosterStore,
     forces,
+    toast,
     async open(id: string) {
       await save.getState().loadCampaign(id);
     },
@@ -123,6 +140,7 @@ beforeEach(() => {
   localStorage.clear();
   rows.clear();
   serverDown = false;
+  channels.clear();
   jest.spyOn(globalThis, 'fetch').mockImplementation(fakeServer);
 });
 
@@ -312,4 +330,87 @@ it('does not bother another window with edits already refused in this one', asyn
   await reopened.open(x);
   expect(reopened.persistence.getState().saveState).toBe('saved');
   expect(reopened.campaign.getState().campaign?.name).toBe('A carries on');
+});
+
+describe('saves announced between windows', () => {
+  const settle = () => jest.advanceTimersByTimeAsync(0);
+
+  beforeEach(() => {
+    Object.assign(globalThis, { BroadcastChannel: FakeChannel });
+  });
+  afterEach(() => {
+    Reflect.deleteProperty(globalThis, 'BroadcastChannel');
+  });
+
+  async function twoWindows() {
+    const x = await newCampaign('X');
+    channels.clear();
+    const a = openWindow();
+    await a.open(x);
+    const b = openWindow();
+    await b.open(x);
+    return { x, a, b };
+  }
+
+  it('shows a save of one window in the other, which can then save too', async () => {
+    const { x, a, b } = await twoWindows();
+    a.rename('From A');
+    a.roster.getState().addPilot(pilot('Alice'));
+    await a.save();
+    await settle();
+
+    expect(b.campaign.getState().campaign?.name).toBe('From A');
+    expect(b.roster.getState().pilots.map((p) => p.pilotId)).toEqual([
+      'pilot-Alice',
+    ]);
+    expect(b.persistence.getState().dirty).toBe(false);
+
+    void b.campaign.getState().updateCampaign({ description: 'From B' });
+    await b.save();
+    await settle();
+    expect(rows.get(x)?.version).toBe(3);
+    expect(a.campaign.getState().campaign?.description).toBe('From B');
+    expect(a.campaign.getState().campaign?.name).toBe('From A');
+  });
+
+  it('leaves a window with unsaved edits alone and tells it', async () => {
+    const { a, b } = await twoWindows();
+    b.rename('Typed in B');
+    a.rename('From A');
+    await a.save();
+    await settle();
+
+    expect(b.campaign.getState().campaign?.name).toBe('Typed in B');
+    expect(b.toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: expect.stringContaining('changed in another window'),
+      }),
+    );
+  });
+
+  it('keeps an edit made while the other save is being read', async () => {
+    const { a, b } = await twoWindows();
+    a.rename('From A');
+    const saved = a.save();
+    // The answer to B's read is held back until B has typed.
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await saved;
+    jest.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      await held;
+      return fakeServer(input, init);
+    });
+    channels.forEach((channel) =>
+      channel.onmessage?.({
+        data: { campaignId: b.campaign.getState().campaign?.id, version: 9 },
+      }),
+    );
+    await settle();
+    b.rename('Typed in B');
+    release();
+    await settle();
+    expect(b.campaign.getState().campaign?.name).toBe('Typed in B');
+  });
 });
