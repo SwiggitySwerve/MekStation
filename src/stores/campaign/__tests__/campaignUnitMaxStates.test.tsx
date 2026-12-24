@@ -952,7 +952,10 @@ describe('campaign unit max-state population', () => {
         revertSource: null,
         data: savedCustom as unknown as IFullUnit,
       });
-      const existing = { 'unit-1': limits('unit-1', 99) };
+      // Priced already, so nothing about it has to be read again.
+      const existing = {
+        'unit-1': limits('unit-1', 99, { newPrice: { cBills: 1 } }),
+      };
 
       const next = await prepareCampaignUnitMaxStates(
         [canonicalRow, customRow],

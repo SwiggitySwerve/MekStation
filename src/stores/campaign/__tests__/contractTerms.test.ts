@@ -347,10 +347,10 @@ it('takes the employer share off parts a repair lacks, never off spares', () => 
   const spare = order(1);
   expect(spare.cost).toBeGreaterThan(0);
   expect(shared.cost).toBe(Math.round(spare.cost * 0.3));
-  // Cancelling gives back what was paid, not the full price.
+  // Cancelling gives back half of what was paid, not of the full price.
   const funds = balance();
   removeAcquisitionRequest(shared.id);
-  expect(balance() - funds).toBe(shared.cost);
+  expect(balance() - funds).toBe(shared.cost / 2);
 });
 
 it('pays part of the journey to the contract and to nowhere else', () => {

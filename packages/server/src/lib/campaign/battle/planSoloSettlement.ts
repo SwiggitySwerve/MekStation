@@ -2,6 +2,7 @@ import type {
   ICampaignBattle,
   ICampaignBattleOutcome,
 } from '@/lib/campaign/battle/campaignBattle';
+import type { SalvageNewPrices } from '@/lib/campaign/salvage/salvageEngine';
 /**
  * Attribute only the player units present at launch. The immutable battle
  * supplies final condition. The campaign supplies prior condition and the
@@ -141,6 +142,7 @@ export function planSoloSettlement(
   designDigests: ReadonlyMap<string, string>,
   nowIso: string,
   newPrices?: ReadonlyMap<string, IUnitNewPrice>,
+  salvagePrices?: SalvageNewPrices,
 ): ISoloSettlementPlan {
   const { combat, encounterId, campaignId } = outcome;
   const { matchId, report } = combat;
@@ -181,7 +183,12 @@ export function planSoloSettlement(
     (combat.contractId && plan.summary.contractUpdated !== combat.contractId)
   )
     throw new Error('Cannot attribute the complete battle outcome');
-  const salvaged = applySalvage(combat, plan.campaign);
+  const salvaged = applySalvage(
+    combat,
+    plan.campaign,
+    undefined,
+    salvagePrices,
+  );
   const allocation = salvaged.campaign.salvageReports?.[matchId];
   const allocated = salvaged.campaign.salvageAllocations?.[matchId];
   if (!salvaged.summary.allocationCreated || !allocation || !allocated)

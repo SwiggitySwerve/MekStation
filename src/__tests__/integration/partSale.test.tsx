@@ -93,7 +93,7 @@ it('pays the used price once and takes the parts from stores', () => {
 
 it('never pays more than an order costs', () => {
   stock([lot('a', 1, { quality: 'F' })], {
-    options: { ...live().options, usedEquipmentMultiplier: 10 },
+    options: { ...live().options, usedPriceQualityF: 10 },
   });
   expect(partSalePrice(live(), 'medium-laser', 1)).toBe(40_000);
 });

@@ -175,5 +175,6 @@
   },
   "mulId": 3381,
   "role": "Missile Boat",
-  "source": "TR:3085"
+  "source": "TR:3085",
+  "fullHeadEjection": true
 }

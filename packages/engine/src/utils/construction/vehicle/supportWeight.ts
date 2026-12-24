@@ -111,6 +111,27 @@ export interface SupportStructureContext {
   structuralTechRating?: number;
   equipment: readonly Pick<IVehicleMountedEquipment, 'equipmentId'>[];
 }
+/**
+ * The structure's tons before any rounding, multiplied in the order of
+ * SupportVeeStructure.java:123 (48fcb2f64): base, tech rating, the product of
+ * the chassis mods, tonnage. The price rounds this down.
+ */
+export function unroundedSupportStructureWeight(
+  state: SupportStructureContext,
+): number {
+  const base =
+    BASE[state.motionType][
+      getSupportVehicleSizeIndex(state.tonnage, state.motionType)
+    ];
+  const mods = state.equipment.reduce(
+    (all, mount) => all * (chassisMultiplier(mount.equipmentId) ?? 1),
+    1,
+  );
+  return (
+    base * (TECH[state.structuralTechRating ?? 3] ?? 1) * mods * state.tonnage
+  );
+}
+
 /** TestSupportVehicle.java:778-797: multiply every installed mod, then ceil. */
 export function computeSupportStructureWeight(
   state: SupportStructureContext,

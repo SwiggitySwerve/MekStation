@@ -175,5 +175,6 @@
   },
   "mulId": 3065,
   "role": "Scout",
-  "source": "TR:3085,BattleCorps"
+  "source": "TR:3085,BattleCorps",
+  "fullHeadEjection": true
 }

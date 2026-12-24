@@ -79,6 +79,23 @@ describe('the committed BattleMechs', () => {
       expect([id, committed]).toStrictEqual([same, converted]);
   });
 
+  it('record the full head ejection system exactly where the source does', () => {
+    const recorded = units.filter(
+      (row) =>
+        JSON.parse(readFileSync(path.join(UNITS, row.path ?? ''), 'utf8'))
+          .fullHeadEjection === true,
+    );
+    // mm-data names the system in 101 files; the Stinger STG-5R is one.
+    expect(recorded).toHaveLength(101);
+    const stinger = mtfUnit([
+      'chassis:Stinger',
+      'model:STG-5R',
+      'ejection:Full Head Ejection System',
+    ]);
+    expect(stinger.fullHeadEjection).toBe(true);
+    expect(recorded.map((row) => row.id)).toContain(stinger.id);
+  });
+
   it('are all where the index says', () => {
     expect(
       units.filter((row) => !existsSync(path.join(UNITS, row.path ?? ''))),
