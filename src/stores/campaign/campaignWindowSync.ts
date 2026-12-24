@@ -4,7 +4,8 @@
  * A window that comes to hold a newer saved version announces it. A window that
  * holds an older one and no unsaved edits reads the campaign again. One with
  * unsaved edits saves them at once: the server takes a change it already holds,
- * and refuses any other, which the player is told and settles on the save card.
+ * and a change that stays unsaved is told to the player, who settles it on the
+ * save card.
  */
 import { toast } from '@/components/shared/Toast';
 
@@ -67,7 +68,10 @@ function handleSavedElsewhere(saved: ICampaignSaveAnnouncement): void {
     return;
   }
   void state.saveCampaign().then((result) => {
-    if (result.status === 'conflict') tellChangedElsewhere();
+    // Refused, or the server was not reached: the change is still only here.
+    if (result.status === 'conflict' || result.status === 'error') {
+      tellChangedElsewhere();
+    }
   });
 }
 

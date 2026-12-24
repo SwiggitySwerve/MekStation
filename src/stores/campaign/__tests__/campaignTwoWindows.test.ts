@@ -495,6 +495,29 @@ describe('saves announced between windows', () => {
     );
   });
 
+  it('tells a window whose own save cannot reach the server', async () => {
+    const { a, b } = await twoWindows();
+    b.rename('Typed in B');
+    a.rename('From A');
+    // Only B is cut off.
+    jest
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation((input, init) =>
+        String(init?.body).includes('Typed in B')
+          ? Promise.reject(new TypeError('Failed to fetch'))
+          : fakeServer(input, init),
+      );
+    await a.save();
+    await settle();
+
+    expect(b.campaign.getState().campaign?.name).toBe('Typed in B');
+    expect(b.toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: expect.stringContaining('changed in another window'),
+      }),
+    );
+  });
+
   it('keeps an edit made while the other save is being read', async () => {
     const { a, b } = await twoWindows();
     a.rename('From A');
