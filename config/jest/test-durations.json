@@ -1,4 +1,9 @@
 {
+  "packages/engine/src/engine/__tests__/catalogAutocannonModes.scenario.test.ts": 3700,
+  "packages/engine/src/engine/__tests__/computerFireChoices.scenario.test.ts": 1000,
+  "packages/engine/src/engine/__tests__/catalogAimedShots.scenario.test.ts": 1040,
+  "packages/server/src/lib/campaign/battle/__tests__/campaignComputerFire.test.ts": 3050,
+  "src/components/gameplay/AttackIntentComposer/__tests__/AimControl.test.tsx": 1450,
   "packages/engine/src/engine/__tests__/catalogMmlFire.scenario.test.ts": 1800,
   "packages/engine/src/engine/__tests__/catalogPilotToHit.scenario.test.ts": 3430,
   "packages/engine/src/engine/__tests__/catalogPilotPsrAbilities.scenario.test.ts": 1650,
