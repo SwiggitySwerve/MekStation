@@ -215,6 +215,12 @@ function optionTargetNumberLabel(option: IPhysicalAttackOption): string {
 
 /** The option's roll as a screen reader hears it, with what a hit does. */
 function optionSpokenFigures(option: IPhysicalAttackOption): string {
+  if (option.arms) {
+    return option.arms
+      .map(optionSpokenFigures)
+      .join(' and')
+      .replace(' and — ', ' and ');
+  }
   if (needsNoRoll(option.attackType, option.toHit.finalToHit)) return '';
   const roll = ` — ${optionTargetNumberLabel(option)}`;
   if (dealsNoDamage(option.attackType)) return roll;
@@ -238,6 +244,7 @@ function optionAriaLabel(
 
 /** The roll, then what a hit does; an attack without damage has only its roll. */
 function optionDamageSummary(option: IPhysicalAttackOption): string {
+  if (option.arms) return option.arms.map(optionDamageSummary).join(' + ');
   if (needsNoRoll(option.attackType, option.toHit.finalToHit)) return '';
   if (dealsNoDamage(option.attackType)) return optionTargetNumberLabel(option);
   const selfDamage =

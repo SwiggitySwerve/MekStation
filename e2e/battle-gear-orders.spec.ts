@@ -139,7 +139,7 @@ const playerUnit = (page: Page) =>
     return session!.currentState.units[id];
   });
 
-test('a Centurion is offered its hatchet, and Dodge once its pilot is trained @game', async ({
+test('a Centurion is offered its hatchet, a punch with both arms, and Dodge once its pilot is trained @game', async ({
   page,
 }, info) => {
   await page.setViewportSize(DESKTOP);
@@ -159,6 +159,21 @@ test('a Centurion is offered its hatchet, and Dodge once its pilot is trained @g
     await expect(hatchet).toBeInViewport({ ratio: 1 });
     await expect(hatchet).toBeEnabled();
   });
+
+  await page
+    .getByTestId('physical-attack-preview-toggle-punch-bothArms')
+
+    .first()
+    .click();
+  const preview = page.getByTestId('physical-attack-preview');
+  await onBothScreens(page, info, 'both-arms', async () => {
+    await openOrders(page);
+    await expect(preview.getByTestId('physical-forecast-tn')).toHaveCount(2);
+    await preview
+      .getByTestId('physical-forecast-confirm-button')
+      .scrollIntoViewIfNeeded();
+  });
+  await preview.getByTestId('physical-forecast-back-button').click();
 
   const dodge = page.getByTestId('command-btn-facing.order.dodge');
   await expect(dodge).toHaveCount(0);

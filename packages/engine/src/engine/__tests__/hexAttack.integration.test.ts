@@ -252,6 +252,27 @@ describe('shooting at a hex in a battle', () => {
     expect(currentState.units.attacker.weaponsFiredThisTurn).toEqual(['ml-0']);
   });
 
+  it('punches a building with both arms, blow by blow', () => {
+    const { live, grid, hex } = besideDepot([1, 1, 1, 1]);
+    live.applyHexAttack({
+      ...order('building', ['strike:punch:bothArms']),
+      hex,
+    });
+    live.advancePhase();
+    live.advancePhase();
+    const blows = live
+      .getSession()
+      .events.filter(({ type }) => type === GameEventType.HexAttackResolved)
+      .map(({ payload }) => payload);
+    expect(blows).toEqual([
+      expect.objectContaining({ weaponName: 'Punch (Left Arm)', damage: 5 }),
+      expect.objectContaining({ weaponName: 'Punch (Right Arm)', damage: 5 }),
+    ]);
+    expect(features(grid, { ...depot, coordinate: hex })).toEqual([
+      expect.objectContaining({ constructionFactor: 2 }),
+    ]);
+  });
+
   it('adds the dice of a tool to its damage', () => {
     // Damage 5 of a chainsaw and 1D6 (TWGameManager.java:29626-29645).
     const { live, hex } = besideDepot([1, 1, 4], {

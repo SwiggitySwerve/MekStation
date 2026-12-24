@@ -148,7 +148,7 @@ describe('spikes', () => {
       attackerPilotingSkill: 5,
     });
     const damageOf = (type: string) =>
-      options.find((row) => row.attackType === type)?.damage;
+      options.find((row) => row.attackType === type && !row.arms)?.damage;
     expect(damageOf('punch')?.damageOnSpikes).toBe(6);
     // No spikes on the legs.
     expect(damageOf('kick')?.damageOnSpikes).toBeUndefined();

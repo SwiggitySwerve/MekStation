@@ -21,7 +21,7 @@ import type { IVolleyGroup } from '@/engine/InteractiveSession.actions.attack';
 import type { IHexCoordinate } from '@/types/gameplay/HexGridInterfaces';
 import type { IHexAttackOrder } from '@/utils/gameplay/hexAttack';
 
-import { PHYSICAL_ATTACK_LIMBS } from '@/types/gameplay/GameSessionAttackEvents';
+import { PHYSICAL_ORDER_LIMBS } from '@/types/gameplay/GameSessionAttackEvents';
 import {
   GameSide,
   type GameIntentType,
@@ -40,7 +40,7 @@ import {
   type IIntentPayload,
 } from '@/types/multiplayer/Protocol';
 import {
-  type PhysicalAttackLimb,
+  type PhysicalOrderLimb,
   type PhysicalAttackType,
 } from '@/utils/gameplay/physicalAttacks/types';
 import { isSupportedPhysicalAttackType } from '@/utils/gameplay/physicalAttacks/types';
@@ -144,7 +144,7 @@ export interface IDeclarePhysicalPayload {
   readonly attackerId: string;
   readonly targetId: string;
   readonly attackType: PhysicalAttackType;
-  readonly limb?: PhysicalAttackLimb;
+  readonly limb?: PhysicalOrderLimb;
   /** Swung with both hands (Zweihander). */
   readonly twoHandedZweihander?: boolean;
 }
@@ -515,7 +515,7 @@ function toPhysicalIntent(payload: unknown): IIntentPayload | null {
   if (!isSupportedPhysicalAttackType(attackType)) return null;
   if (
     limb !== undefined &&
-    !(PHYSICAL_ATTACK_LIMBS as readonly string[]).includes(String(limb))
+    !(PHYSICAL_ORDER_LIMBS as readonly string[]).includes(String(limb))
   ) {
     return null;
   }
@@ -524,7 +524,7 @@ function toPhysicalIntent(payload: unknown): IIntentPayload | null {
     attackerId,
     targetId,
     attackType,
-    ...(limb !== undefined ? { limb: limb as PhysicalAttackLimb } : {}),
+    ...(limb !== undefined ? { limb: limb as PhysicalOrderLimb } : {}),
     ...(twoHandedZweihander === true ? { twoHandedZweihander } : {}),
   };
 }

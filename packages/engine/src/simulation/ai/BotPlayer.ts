@@ -16,7 +16,11 @@ import type {
   IPhysicalAttackEvent,
   IRetreatEvent,
 } from './AIPlayerEvents';
-import type { IAIPlayer, IPhysicalAttackChoice } from './IAIPlayer';
+import type {
+  IAIPlayer,
+  IPhysicalAttackChoice,
+  IPhysicalAttackOrder,
+} from './IAIPlayer';
 import type { IBotBehavior, IAIUnitState, IMove } from './types';
 
 import { SeededRandom } from '../core/SeededRandom';
@@ -47,6 +51,7 @@ import {
   shouldHoldObjectiveHex,
 } from './BotPlayerObjectiveDecision';
 import {
+  damageOfOrder,
   firstLegalAttack,
   openAttacks,
   weighedAgainstShooting,
@@ -616,11 +621,15 @@ export class BotPlayer implements IAIPlayer {
 
     if (!bestAttack) return null;
 
+    const { abilities } = attacker;
+    const damage = (order: IPhysicalAttackOrder) =>
+      damageOfOrder(order, options, tonnage, piloting, abilities);
     const attack = firstLegalAttack(
       target,
       meleeTargets,
-      openAttacks(bestAttack, options, tonnage, piloting, attacker.abilities),
+      openAttacks(bestAttack, options, damage, abilities),
       weighedAgainstShooting(attacker, targets, options, tonnage),
+      damage,
     );
     if (!attack) return null;
 

@@ -29,6 +29,7 @@ import {
   pivotVehicleTurret,
   torsoTwist as torsoTwistAction,
   type IPhysicalAttackContext,
+  type IPhysicalAttackOrderContext,
 } from '@/utils/gameplay/gameSession';
 import {
   canActInPhysicalAttack,
@@ -44,7 +45,7 @@ import {
 import {
   physicalAttackDeclarationsForTurn,
   physicalAttacksSpent,
-  type PhysicalAttackLimb,
+  type PhysicalOrderLimb,
   type PhysicalAttackType,
 } from '@/utils/gameplay/physicalAttacks';
 import { buildPhysicalTerrainContext } from '@/utils/gameplay/physicalAttacks/terrain';
@@ -305,7 +306,7 @@ export function applyInteractiveSessionPhysicalAttackCommand(
   attackerId: string,
   targetId: string,
   attackType: PhysicalAttackType,
-  limb?: PhysicalAttackLimb,
+  limb?: PhysicalOrderLimb,
   options: IInteractiveSessionPhysicalAttackOptions = {},
 ): void {
   const session = context.getSession();
@@ -327,7 +328,7 @@ export function applyInteractiveSessionPhysicalAttackCommand(
     attacker,
     context.movementByUnit.get(attackerId),
   );
-  const attackContext: IPhysicalAttackContext = {
+  const attackContext: IPhysicalAttackOrderContext = {
     ...baseContext,
     attackerJumpMP: movement?.jumpMP,
     ...buildJumpJetAttackSessionContext({

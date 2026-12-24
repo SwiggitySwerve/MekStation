@@ -28,7 +28,7 @@ import type {
 import type { D6Roller } from '@/utils/gameplay/diceTypes';
 import type { IHexAttackOrder } from '@/utils/gameplay/hexAttack';
 import type {
-  PhysicalAttackLimb,
+  PhysicalOrderLimb,
   PhysicalAttackType,
 } from '@/utils/gameplay/physicalAttacks';
 import type { VehicleTurret } from '@/utils/gameplay/vehicleTurretLifecycle';
@@ -891,7 +891,7 @@ export class InteractiveSession
     attackerId: string,
     targetId: string,
     attackType: PhysicalAttackType,
-    limb?: PhysicalAttackLimb,
+    limb?: PhysicalOrderLimb,
     options?: IInteractiveSessionPhysicalAttackOptions,
   ): void => {
     this.assertActiveForAction();

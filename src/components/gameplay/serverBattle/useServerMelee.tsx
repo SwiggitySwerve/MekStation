@@ -127,6 +127,7 @@ export function useServerMelee({
     return (
       <PhysicalAttackPreview
         attackInput={input}
+        limb={option.limb}
         targetName={forecastTargetName(targets, id)}
         onDeclare={() => {
           if (available)
@@ -136,7 +137,7 @@ export function useServerMelee({
             });
         }}
         onClose={() => grip({})}
-        showZweihanderToggle
+        showZweihanderToggle={option.limb !== 'bothArms'}
         zweihanderTwoHanded={twoHanded}
         onZweihanderTwoHandedChange={(next) =>
           grip({ preview: rowKey(option), twoHanded: next })
@@ -181,6 +182,7 @@ export function useServerMelee({
                 showZweihanderToggleFor(
                   option.attackType,
                   selected.state.abilities,
+                  option.limb,
                 )
               )
                 setDraft({ key, targetId, preview: rowKey(option) });

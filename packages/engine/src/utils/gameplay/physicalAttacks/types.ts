@@ -173,6 +173,8 @@ export interface IPhysicalAttackDeclaration {
  */
 export type PhysicalAttackLimb = (typeof PHYSICAL_ATTACK_LIMBS)[number];
 
+export type { PhysicalOrderLimb } from '@/types/gameplay/GameSessionAttackEvents';
+
 export type PhysicalAttackINarcPodSelection = Pick<
   IINarcPodState,
   'teamId' | 'podType'

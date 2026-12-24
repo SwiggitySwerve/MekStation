@@ -5,7 +5,7 @@ import type {
   PhysicalAttackINarcPodSelection,
 } from '@/types/gameplay';
 import type {
-  PhysicalAttackLimb,
+  PhysicalOrderLimb,
   PhysicalAttackType,
 } from '@/utils/gameplay/physicalAttacks/types';
 
@@ -68,7 +68,7 @@ export interface IAttackPlan {
 export interface IPhysicalAttackPlan {
   readonly targetUnitId: string | null;
   readonly attackType: PhysicalAttackType | null;
-  readonly limb: PhysicalAttackLimb | null;
+  readonly limb: PhysicalOrderLimb | null;
   readonly twoHandedZweihander: boolean;
   readonly selectedINarcPod?: PhysicalAttackINarcPodSelection;
 }

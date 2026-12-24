@@ -156,13 +156,13 @@ export function runAttackPhase(options: {
     currentState = declared.state;
     shots.push(...declared.shots);
     if (declared.antiMek) {
-      const order = inWeaponPhase(events, () =>
+      const orders = inWeaponPhase(events, () =>
         declareRunnerPhysicalAttack({
           ...antiMekOptions(unitId),
           antiMek: declared.antiMek,
         }),
       );
-      if (order) antiMek.push(order);
+      antiMek.push(...orders);
     }
   }
   // Legs, fire, the squads already attached, then those that attach or let go,

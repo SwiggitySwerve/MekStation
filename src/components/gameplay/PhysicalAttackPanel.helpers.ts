@@ -4,7 +4,7 @@ import {
   physicalAttackTypeLabel,
   type IPhysicalDamageResult,
   type PhysicalAttackInvalidReason,
-  type PhysicalAttackLimb,
+  type PhysicalOrderLimb,
   type PhysicalAttackType,
 } from '@/utils/gameplay/physicalAttacks/types';
 
@@ -144,7 +144,7 @@ export const REASON_COPY: Record<PhysicalAttackInvalidReason, string> = {
 
 export function attackTypeLabel(
   attackType: PhysicalAttackType,
-  limb?: PhysicalAttackLimb,
+  limb?: PhysicalOrderLimb,
 ): string {
   // Hand weapons are named by their one owner.
   const base: Partial<Record<PhysicalAttackType, string>> = {
@@ -162,7 +162,7 @@ export function attackTypeLabel(
   };
   const label = base[attackType] ?? physicalAttackTypeLabel(attackType);
   if (!limb) return label;
-  const limbLabel: Record<PhysicalAttackLimb, string> = {
+  const limbLabel: Record<PhysicalOrderLimb, string> = {
     leftArm: 'L Arm',
     rightArm: 'R Arm',
     leftLeg: 'L Leg',
@@ -170,6 +170,7 @@ export function attackTypeLabel(
     leftTorso: 'L Torso',
     rightTorso: 'R Torso',
     centerTorso: 'C Torso',
+    bothArms: 'Both Arms',
   };
   return `${label} (${limbLabel[limb]})`;
 }
