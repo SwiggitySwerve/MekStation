@@ -176,6 +176,25 @@ export function calculateSideInitiativeModifier(
   return Math.max(quirkBonus, hqBonus, commandBonus, tcpBonus);
 }
 
+/**
+ * How a side rolls because of the pilot who commands it: Combat Sense keeps
+ * the best two of three dice, Combat Paralysis the worst two. Only a commander
+ * still fighting and awake counts, and Combat Sense goes first (MegaMek
+ * 48fcb2f64a1b Game.java:844-890, 2643-2662).
+ */
+export function sideInitiativeAptitude(
+  state: IGameState,
+  side: GameSide,
+): 'best' | 'worst' | undefined {
+  const abilities = Object.values(state.units)
+    .filter((unit) => unit.commandsForce && isActiveInitiativeUnit(unit, side))
+    .map(unitAbilityIds);
+  if (abilities.some((ids) => hasSPA(ids, 'atow_combat_sense'))) return 'best';
+  return abilities.some((ids) => hasSPA(ids, 'atow_combat_paralysis'))
+    ? 'worst'
+    : undefined;
+}
+
 export function hasSideTacticalGeniusInitiativeReroll(
   state: IGameState,
   side: GameSide,

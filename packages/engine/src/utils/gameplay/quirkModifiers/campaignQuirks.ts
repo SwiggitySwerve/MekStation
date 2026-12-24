@@ -18,6 +18,7 @@ import {
   CORE_WATER,
 } from '../coreRules';
 import { ECM_LINE_ENDS_ONLY } from '../electronicWarfare/lineRule';
+import { PROBES_SEE_THROUGH_WOODS } from '../electronicWarfare/probeWoodsRule';
 import {
   TACOPS_SPRINT,
   WALK_BACKWARDS_LEVELS,
@@ -46,6 +47,7 @@ const RULE_OF_OPTION = {
   tacopsSprint: TACOPS_SPRINT,
   proneFireWithOneArm: PRONE_FIRE_ONE_ARM,
   ecmLineEndsOnly: ECM_LINE_ENDS_ONLY,
+  probesSeeThroughWoods: PROBES_SEE_THROUGH_WOODS,
 } as const satisfies Partial<Record<keyof ICampaignOptions, string>>;
 
 type RuleOption = keyof typeof RULE_OF_OPTION;

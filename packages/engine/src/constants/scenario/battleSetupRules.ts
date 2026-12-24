@@ -12,6 +12,7 @@ import {
   CORE_WATER,
 } from '@/utils/gameplay/coreRules';
 import { ECM_LINE_ENDS_ONLY } from '@/utils/gameplay/electronicWarfare/lineRule';
+import { PROBES_SEE_THROUGH_WOODS } from '@/utils/gameplay/electronicWarfare/probeWoodsRule';
 import { FORCED_WITHDRAWAL } from '@/utils/gameplay/morale/forcedWithdrawalId';
 import {
   TACOPS_SPRINT,
@@ -139,10 +140,18 @@ export const CALLED_SHOTS_OPTION: IBattleSetupRule = {
     'A weapon may call its shot High, Low, Left or Right for +3 to hit, which changes where it lands.',
 };
 
+export const PROBES_THROUGH_WOODS: IBattleSetupRule = {
+  id: PROBES_SEE_THROUGH_WOODS,
+  label: 'Active Probes See Through Woods',
+  description:
+    "A shot through woods, or at a target in woods, gets -1 to hit when the shooter's active probe, or one in its C3 network, reaches the target and no enemy ECM is on the line.",
+};
+
 /** What a hosted match offers besides the Core rules. */
 export const HOSTED_BATTLE_RULES: readonly IBattleSetupRule[] = [
   SPRINTING,
   CALLED_SHOTS_OPTION,
+  PROBES_THROUGH_WOODS,
   USE_DESIGN_QUIRKS,
 ];
 

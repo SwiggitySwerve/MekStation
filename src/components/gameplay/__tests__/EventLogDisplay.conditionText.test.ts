@@ -24,6 +24,11 @@ const line = (type: GameEventType, payload: unknown) =>
 
 it.each<[GameEventType, Record<string, unknown>, string]>([
   [
+    GameEventType.EquipmentSwitched,
+    { unitId: 'a', weaponId: 'stalk:b', on: true },
+    'Atlas hunts Raven',
+  ],
+  [
     GameEventType.GmCorrectionApplied,
     { family: 'heat', unitId: 'a', heat: 12 },
     'Heat: 12 (GM)',

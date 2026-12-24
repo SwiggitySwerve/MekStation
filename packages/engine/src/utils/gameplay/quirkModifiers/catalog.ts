@@ -111,9 +111,7 @@ const WITHOUT_EFFECT: readonly (readonly [
   ['docking_arms', 'Docking Arms', true],
   ['fast_reload', 'Fast Reload', true],
   ['fine_manipulators', 'Fine Manipulators', true],
-  ['hyper_actuator', 'Hyper-Extending Actuators', true],
   ['imp_com', 'Improved Communications', true],
-  ['imp_sensors', 'Improved Sensors', true],
   ['internal_bomb', 'Internal Bomb Bay', true],
   ['nimble_jumper', 'Nimble Jumper', true],
   ['rumble_seat', 'Rumble Seat', true],
@@ -149,7 +147,6 @@ const WITHOUT_EFFECT: readonly (readonly [
   ['em_interference', 'EM Interference', false, 'weapon'],
   ['exposed_linkage', 'Exposed Weapon Linkage', false, 'weapon'],
   ['non_functional', 'Non-Functional Weapon', false, 'weapon'],
-  ['static_feed', 'Static Ammo Feed', false, 'weapon'],
 ];
 
 /**
@@ -170,6 +167,24 @@ export const QUIRK_CATALOG: Record<string, IQuirkCatalogEntry> = {
       },
     ]),
   ),
+  hyper_actuator: {
+    id: 'hyper_actuator',
+    name: 'Hyper-Extending Actuators',
+    category: 'combat',
+    pipelines: ['to-hit'],
+    combatEffect:
+      'The arms can be flipped to fire to the rear, even with lower arms and hands',
+    isPositive: true,
+  },
+  static_feed: {
+    id: 'static_feed',
+    name: 'Static Ammo Feed',
+    category: 'weapon',
+    pipelines: ['to-hit'],
+    combatEffect:
+      'Its ammunition feed can only be moved to a bin of the same kind of round',
+    isPositive: false,
+  },
   [UNIT_QUIRK_IDS.POWER_REVERSE]: {
     id: UNIT_QUIRK_IDS.POWER_REVERSE,
     name: 'Power Reverse',
@@ -184,6 +199,15 @@ export const QUIRK_CATALOG: Record<string, IQuirkCatalogEntry> = {
     category: 'campaign',
     pipelines: ['campaign'],
     combatEffect: '-1 to campaign maintenance checks',
+    isPositive: true,
+  },
+  imp_sensors: {
+    id: 'imp_sensors',
+    name: 'Improved Sensors',
+    category: 'combat',
+    pipelines: ['to-hit'],
+    combatEffect:
+      'With Active Probes See Through Woods on, works as an active probe that takes 1 off shots through or into woods up to 4 hexes away (5 for Clan units), or adds 2 hexes to a fitted probe',
     isPositive: true,
   },
   difficult_maintain: {

@@ -186,6 +186,7 @@ const c3NetworkUnitSchema = z
     position: hexCoordinateSchema,
     operational: z.boolean(),
     ecmDisrupted: z.boolean(),
+    masterId: z.string().optional(),
   })
   .strict();
 
@@ -750,6 +751,8 @@ export const gameUnitSchema = z
     designatedClusterWeaponType: z.string().optional(),
     designatedUnitType: z.enum(SPA_UNIT_TYPES).optional(),
     unitQuirks: z.array(z.string()).optional(),
+    clanSensors: z.literal(true).optional(),
+    commandsForce: z.literal(true).optional(),
     weaponQuirks: z.record(z.string(), z.array(z.string())).optional(),
     initiativeHQBonus: finiteNumber.optional(),
     initiativeCommandBonus: finiteNumber.optional(),

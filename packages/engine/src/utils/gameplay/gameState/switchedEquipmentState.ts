@@ -22,6 +22,9 @@ import { itemAt } from '@/utils/indexed';
 
 import type { ICriticalSlotEntry } from '../criticalHitResolution/types';
 
+import { isAmmoFeedOrder, withAmmoFeed } from '../ammoFeedChoice';
+import { ARM_FLIP_ORDER_ID, withArmsFlipped } from '../armFlip';
+import { stalkedBy } from '../bloodStalker';
 import { isMountOrder, mountFacingsAfter } from '../directionalTorsoMounts';
 import {
   vibrobladeIn,
@@ -323,6 +326,10 @@ export function applyEquipmentSwitched(
         pendingBlueShieldOn: on === present ? undefined : on,
       };
     }
+    if (weaponId === ARM_FLIP_ORDER_ID) return withArmsFlipped(unit, on);
+    const quarry = stalkedBy(weaponId);
+    if (quarry !== undefined) return { ...unit, designatedTargetId: quarry };
+    if (isAmmoFeedOrder(weaponId)) return withAmmoFeed(unit, weaponId);
     if (isMountOrder(weaponId))
       return { ...unit, mountFacings: mountFacingsAfter(unit, weaponId, on) };
     const charge = unit.ppcCapacitors?.[weaponId];
@@ -387,6 +394,8 @@ export function nextTurnSwitchedGear(
   unit: IUnitGameState,
 ): Partial<IUnitGameState> {
   return {
+    // Arms come forward with the new turn (Entity.java:8123).
+    ...(unit.armsFlipped ? { armsFlipped: undefined } : {}),
     ...nextTurnRadicalHeatSinks(unit),
     ...nextTurnAmmoDump(unit),
     ...(unit.ppcCapacitors

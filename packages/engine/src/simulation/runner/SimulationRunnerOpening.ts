@@ -11,6 +11,7 @@ import type {
 import { RECORDED_BATTLE_RELEASE } from '@/types/gameplay/ReplayFidelityVersion';
 import { readBattleOpening } from '@/utils/gameplay/battleOpening';
 import { seedEcmLineRule } from '@/utils/gameplay/electronicWarfare/lineRule';
+import { seedProbeWoodsRule } from '@/utils/gameplay/electronicWarfare/probeWoodsRule';
 import { withBattleCoreLegDamage } from '@/utils/gameplay/movement/runtimeLegDamage';
 import { seedCrippleVictory } from '@/utils/gameplay/objectives/crippleVictory';
 import { seedRetreatVictory } from '@/utils/gameplay/objectives/retreatVictory';
@@ -75,6 +76,7 @@ export function createRunnerOpening({
     ...seedRetreatVictory(opening.config.victoryConditions),
     ...seedTurnLimitByDamage(opening.config.optionalRules, initialState.units),
     ...seedEcmLineRule(opening.config.optionalRules),
+    ...seedProbeWoodsRule(opening.config.optionalRules),
   };
   return { opening, state };
 }

@@ -72,6 +72,21 @@ function mounts(fullUnit: IFullUnit, gear: string): boolean {
   );
 }
 
+/**
+ * Improved Sensors on a Clan unit, or on a mixed one with a Clan chassis,
+ * reach a hex farther (MegaMek 48fcb2f64a1b Entity.java:6952-6956).
+ */
+function hasClanSensors(fullUnit: IFullUnit): boolean {
+  const { techBase, componentTechBases } = fullUnit as Record<string, unknown>;
+  const clan =
+    techBase === 'CLAN' ||
+    (techBase === 'MIXED' &&
+      recordField(componentTechBases)?.chassis === 'CLAN');
+  return (
+    clan && hydrateUnitQuirksFromFullUnit(fullUnit).includes('imp_sensors')
+  );
+}
+
 /** Equipment any unit family can mount. */
 export function unitEquipment(fullUnit: IFullUnit): ConstructionFacts {
   return stated({
@@ -82,6 +97,7 @@ export function unitEquipment(fullUnit: IFullUnit): ConstructionFacts {
     targetingComputerEquipment:
       hydrateTargetingComputerEquipmentFromFullUnit(fullUnit),
     unitQuirks: hydrateUnitQuirksFromFullUnit(fullUnit),
+    clanSensors: hasClanSensors(fullUnit) ? true : undefined,
   });
 }
 

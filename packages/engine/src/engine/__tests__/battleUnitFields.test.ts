@@ -65,6 +65,7 @@ const SOURCE = {
   coreLegDamage: 'scenario',
   designatedClusterWeaponType: 'pilot',
   designatedUnitType: 'pilot',
+  commandsForce: 'pilot',
 
   ecmSuites: { unit: 'battlemechs/2-star-league/advanced/Dragoon AEM-01' },
   activeProbes: {
@@ -130,6 +131,7 @@ const SOURCE = {
   // False says the unit was checked and has no such cockpit.
   hasDNICockpitMod: { unit: ATLAS },
   unitQuirks: { unit: `${MEKS}/1-age-of-war/advanced/Galahad GLH-1D` },
+  clanSensors: { unit: `${MEKS}/4-clan-invasion/advanced/Fenris E` },
   weaponQuirks: { unit: `${MEKS}/1-age-of-war/standard/Bellerophon BEL-1X` },
   initiativeEquipment: {
     unit: `${MEKS}/2-star-league/advanced/BattleMaster BLR-1Gbc`,

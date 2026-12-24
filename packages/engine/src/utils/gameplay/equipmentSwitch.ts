@@ -25,7 +25,10 @@ import {
 import type { DiceRoller } from './diceTypes';
 import type { IOrderLog } from './orderLog';
 
+import { ammoFeedOrders } from './ammoFeedChoice';
+import { armFlipOrders } from './armFlip';
 import { getLiveWeaponLegality } from './attackLegality';
+import { bloodStalkerOrders } from './bloodStalker';
 import { mountOrders } from './directionalTorsoMounts';
 import { createEventBase } from './gameEvents/base';
 import { createCriticalHitResolvedEvent } from './gameEvents/statusCritical';
@@ -246,10 +249,17 @@ function activationOrders(
       detail: 'Takes effect next turn.',
     });
   }
-  // A mount turns when torsos twist: before the unit declares its fire.
-  const mounts =
+  // Mounts, arms and feeds are ordered in the weapon phase, before the fire
+  // they change.
+  const declared = declaredWeaponIds(log, unit.id);
+  const aiming =
     phase === GamePhase.WeaponAttack
-      ? mountOrders(unit, declaredWeaponIds(log, unit.id))
+      ? [
+          ...mountOrders(unit, declared),
+          ...armFlipOrders(unit, declared),
+          ...ammoFeedOrders(unit, declared),
+          ...bloodStalkerOrders(log, unit, declared),
+        ]
       : [];
   return [
     ...shield,
@@ -258,7 +268,7 @@ function activationOrders(
     ...shieldOrders(unit),
     ...capacitorOrders(log, unit),
     ...vibrobladeOrders(unit),
-    ...mounts,
+    ...aiming,
   ];
 }
 

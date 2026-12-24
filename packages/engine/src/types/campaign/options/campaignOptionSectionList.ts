@@ -212,6 +212,7 @@ export const CAMPAIGN_OPTION_SECTIONS: readonly IOptionSection[] = [
       { key: 'autoEject' },
       { key: 'tacopsSprint' },
       { key: 'calledShots' },
+      { key: 'probesSeeThroughWoods' },
     ],
   },
   {

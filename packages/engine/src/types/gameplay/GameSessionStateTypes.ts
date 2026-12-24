@@ -142,6 +142,8 @@ export interface IAmmoSlotState {
   readonly isExplosive: boolean;
   /** The one-shot weapon this round belongs to. No other weapon can use it. */
   readonly weaponId?: string;
+  /** The weapons ordered to draw from this bin first; absent on any other. */
+  readonly feeds?: readonly string[];
   /** The guidance its missiles take. Absent on every other round. */
   readonly munition?: import('./AmmoTypes').AmmoMunition;
 }
@@ -783,6 +785,10 @@ export interface IUnitGameState {
   readonly cowlDamage?: number;
   /** Unit and weapon quirk ids available to attack/to-hit resolvers. */
   readonly unitQuirks?: readonly string[];
+  /** Set on the unit whose pilot leads the force and rolls its initiative. */
+  readonly commandsForce?: true;
+  /** Set on a Clan unit with Improved Sensors, which reach a hex farther. */
+  readonly clanSensors?: true;
   readonly weaponQuirks?: Readonly<Record<string, readonly string[]>>;
   /** Explicit source-backed HQ initiative bonus for force-level initiative. */
   readonly initiativeHQBonus?: number;
@@ -993,6 +999,8 @@ export interface IGameState {
   readonly rangedRules?: RangedRules;
   /** The house rule of the opening. Owner: `electronicWarfare/lineRule.ts`. */
   readonly ecmLineEndsOnly?: true;
+  /** An optional rule of the opening. Owner: `electronicWarfare/probeWoodsRule.ts`. */
+  readonly probesSeeThroughWoods?: true;
   /**
    * Armor, structure and troopers each unit had at the opening, kept only when
    * damage decides the turn limit. Owner: `turnLimitOutcome.ts`.

@@ -7,8 +7,8 @@ import type { IAIUnitState } from './types';
 
 /**
  * `attacker` with its torso or turrets turned to the facings where
- * `volleyDamage` is highest. The unit itself comes back when no turn does
- * better, or when nothing can turn.
+ * `volleyDamage` is highest, or with its arms flipped when that does more. The
+ * unit itself comes back when nothing does better, or when nothing can turn.
  */
 export function turnTorsoToBestVolley(
   attacker: IAIUnitState,
@@ -19,9 +19,17 @@ export function turnTorsoToBestVolley(
     range === 0 || isAlreadyTwisted(attacker)
       ? attacker
       : bestFacing(attacker, 'secondaryFacing', range, volleyDamage);
-  return attacker.frontTurretMayTurn
-    ? bestFacing(turned, 'frontTurretFacing', 3, volleyDamage)
-    : turned;
+  if (attacker.frontTurretMayTurn)
+    return bestFacing(turned, 'frontTurretFacing', 3, volleyDamage);
+  // A flip and a twist do not go together (`armFlip.ts`).
+  if (
+    !attacker.armsMayFlip ||
+    attacker.armsFlipped ||
+    isAlreadyTwisted(attacker)
+  )
+    return turned;
+  const flipped = { ...attacker, armsFlipped: true };
+  return volleyDamage(flipped) > volleyDamage(turned) ? flipped : turned;
 }
 
 /** The best of the facings up to `range` hexsides either side of the hull. */

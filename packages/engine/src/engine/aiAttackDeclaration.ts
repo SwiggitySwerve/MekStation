@@ -4,7 +4,10 @@ import type { IGameSession } from '@/types/gameplay/GameSessionInterfaces';
 import type { IHexGrid } from '@/types/gameplay/HexGridInterfaces';
 import type { WeaponFireMode } from '@/types/gameplay/IndirectFireInterfaces';
 
+import { ARM_FLIP_ORDER_ID } from '@/utils/gameplay/armFlip';
 import { selectPrimaryWeaponAttackTargetId } from '@/utils/gameplay/attackTargets';
+import { equipmentSwitchedEvent } from '@/utils/gameplay/equipmentSwitch';
+import { appendEvent } from '@/utils/gameplay/gameSessionEvents';
 import { torsoTwist } from '@/utils/gameplay/gameSessionTorsoTwist';
 import { pivotVehicleTurret } from '@/utils/gameplay/gameSessionVehiclePivot';
 import { requestedWeaponFireMode } from '@/utils/gameplay/weaponAttackBuilder';
@@ -111,11 +114,16 @@ export function declareAuthoritativeAIAttack(input: {
       (a, b) => Number(b.targetId === primary) - Number(a.targetId === primary),
     );
   const session = sessionWithOptionalRules(input.session, optionalRules);
-  const { secondaryFacing, frontTurretFacing } = attackEvent.payload;
+  const { secondaryFacing, frontTurretFacing, flipArms } = attackEvent.payload;
+  // A battle that gives no gear orders of its own has not flipped yet.
+  const flip = flipArms
+    ? equipmentSwitchedEvent(session, attackerId, true, ARM_FLIP_ORDER_ID)
+    : undefined;
+  const held = flip ? appendEvent(session, flip) : session;
   const turned =
     secondaryFacing === undefined
-      ? session
-      : torsoTwist(session, attackerId, secondaryFacing);
+      ? held
+      : torsoTwist(held, attackerId, secondaryFacing);
   const aimed =
     frontTurretFacing === undefined
       ? turned
