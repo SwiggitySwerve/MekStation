@@ -1221,6 +1221,13 @@
       "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
       "note": "Erik Gustafson’s original Ostscout interpretation. This pose has fixed jump exhaust. It does not indicate the unit’s movement mode. The print base is removed."
     },
+    "valkyrie-original": {
+      "title": "Valkyrie (original design)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "Original model made for MekStation; no outside model was used."
+    },
     "hornet-hnt-171": {
       "title": "HNT-171 Hornet",
       "author": "Dridge",
@@ -15977,6 +15984,53 @@
           "thumbnail": {
             "sha256": "b4ee52c2831b80feecc0b23d9741109c8b6c5f4981d9a002b9264abe927d064e",
             "bytes": 16460
+          }
+        }
+      ]
+    },
+    {
+      "referenceId": "valkyrie-vlk-qa",
+      "chassis": "Valkyrie",
+      "tonnage": 30,
+      "variantIds": [
+        "valkyrie-c",
+        "valkyrie-vlk-qa",
+        "valkyrie-vlk-qd",
+        "valkyrie-vlk-qd-karano",
+        "valkyrie-vlk-qd1",
+        "valkyrie-vlk-qd2",
+        "valkyrie-vlk-qd3",
+        "valkyrie-vlk-qd4",
+        "valkyrie-vlk-qd5",
+        "valkyrie-vlk-qd6",
+        "valkyrie-vlk-qd8",
+        "valkyrie-vlk-qdd",
+        "valkyrie-vlk-qf",
+        "valkyrie-vlk-qs5",
+        "valkyrie-vlk-qt2",
+        "valkyrie-vlk-qw5"
+      ],
+      "defaultModel": "valkyrie-original",
+      "models": [
+        {
+          "id": "valkyrie-original",
+          "name": "Original",
+          "source": "valkyrie-original",
+          "original": "Valkyrie-VLK-QA.stl",
+          "sourceHash": "1692bd6028b4c28cda71fde915ec03221eab86d8cdf0aac6095d2daf508f1b3e",
+          "board": {
+            "sha256": "7277dba92c70a6b7cf5fc0426963bfb358a6ff0f0c0688133ab7b2687eed71ac",
+            "bytes": 431184,
+            "triangles": 8800
+          },
+          "studio": {
+            "sha256": "fbe22cb608f012ffeb1ae0c5fb40d1219188e7873d0e11a56abdee0231bb949f",
+            "bytes": 1336404,
+            "triangles": 42000
+          },
+          "thumbnail": {
+            "sha256": "a72422166ce573802a0d4888398d036f84623ae0b628dfc3dc0ada604b9d0cc9",
+            "bytes": 14072
           }
         }
       ]

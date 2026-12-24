@@ -15,7 +15,7 @@ import {
   type V3,
 } from '@/components/gameplay/tabletop/mechMeshGround';
 
-import type { IModelTreatment } from './convert';
+import type { IModelTreatment, IVertexFinish } from './convert';
 import type { IIndexedMesh } from './stl';
 
 import { capContours, hangingArms, type IContourPoint } from './articulation';
@@ -71,6 +71,7 @@ class Surface {
 export function partition(
   { positions, indices }: IIndexedMesh,
   profile: IModelTreatment,
+  finishes?: readonly IVertexFinish[],
 ): readonly IMiniatureSurface[] {
   const results = new Map<string, Surface>();
   function surface(group: G, material: M) {
@@ -118,6 +119,7 @@ export function partition(
   // Share a smoothed corner up to a hard crease. Lighting is independent of
   // the paint islands, including across the seam at the waist.
   let next = 0;
+  const byShell = finishes && ((id: number) => finishes[id].material);
   const paint = createPainter(profile.paint, () => next++);
   const corners = verts.map(() => [] as ICorner[]);
   function corner(id: number, n: V3): ICorner {
@@ -149,12 +151,25 @@ export function partition(
       b = distances[indices[i + 1]],
       c = distances[indices[i + 2]];
     function draw(group: G, polygon: ICorner[]) {
-      paint(polygon, (material, fragment) => {
+      function emit(material: M, fragment: ICorner[]) {
         const target = surface(group, material);
         const ids = fragment.map((p) => target.vertex(p.id, p.point, p.smooth));
         for (let j = 2; j < ids.length; j++)
           target.triangle(ids[0], ids[j - 1], ids[j]);
-      });
+      }
+      if (byShell) emit(byShell(indices[i]), polygon);
+      else paint(polygon, emit);
+    }
+    if (finishes) {
+      const finish = finishes[indices[i]];
+      if (
+        !finish ||
+        finish !== finishes[indices[i + 1]] ||
+        finish !== finishes[indices[i + 2]]
+      )
+        throw Error('Triangle crosses named parts at ' + i / 3);
+      draw(finish.group, points);
+      continue;
     }
     if (profile.baseTriangles !== undefined) {
       draw(i < 3 * profile.baseTriangles ? G.Lower : G.Upper, points);

@@ -8,6 +8,7 @@ import { MeshoptSimplifier } from 'meshoptimizer';
 
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type {
+  MechPartGroup as G,
   MechPartMaterial as M,
   Vec3,
 } from '@/components/gameplay/tabletop/mechKitParts';
@@ -26,7 +27,16 @@ export interface IPaintRegion {
   /** Mirror a pair about the model's centre line. */
   readonly both?: boolean;
 }
+export interface IVertexFinish {
+  readonly group: G;
+  readonly material: M;
+}
 export interface IModelTreatment {
+  /** Whole-part finishes for built bodies with separately modelled glass and joints. */
+  readonly vertexFinishes?: (
+    source: IIndexedMesh,
+    remap: Uint32Array,
+  ) => Promise<readonly IVertexFinish[]>;
   readonly forward: '+x' | '-x' | '+y' | '-y';
   readonly yaw?: number;
   readonly waist: number;
@@ -228,5 +238,6 @@ export async function prepareSculpture(
   return partition(
     { positions, indices },
     { ...profile, height, baseTriangles },
+    await profile.vertexFinishes?.(raw, remap),
   );
 }

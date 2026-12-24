@@ -92,12 +92,20 @@ export function cover(
 
 /** Extend a side saddle to the bore axis for a narrower replacement.
  * Keep both edges of a backing plate that already spans the axis. */
-export function saddle(f: Sculpt, { center, size }: ISeatSaddle): void {
+export function saddle(f: Sculpt, { center, size, rake }: ISeatSaddle): void {
   const [x, y, z] = center;
   const [w, d, h] = size;
   const left = Math.min(0, x - w / 2);
   const right = Math.max(0, x + w / 2);
-  f.block(
+  // Shift the back to the slope of the plate while the barrel faces forward.
+  const die = rake
+    ? f.map('wedge', ([u, v, t]) => [
+        u,
+        v + ((y + d / 2 - v) / d) * ((u - x) * rake[0] + (t - z) * rake[1]),
+        t,
+      ])
+    : f;
+  die.block(
     'saddle',
     M.Frame,
     [(left + right) / 2, y, z],

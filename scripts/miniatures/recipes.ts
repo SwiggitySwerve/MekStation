@@ -220,5 +220,11 @@ export function modelTreatment(
     paint: markings({ ...frame, cockpit, panels }),
     height: Math.min(54, 44 + tonnage * 0.1),
     radius,
+    ...(entry.id === 'valkyrie-original' && {
+      vertexFinishes: async (source, remap) => {
+        const { valkyrieFinishes } = await import('./bodies/valkyrie/paint');
+        return valkyrieFinishes(source, remap);
+      },
+    }),
   };
 }

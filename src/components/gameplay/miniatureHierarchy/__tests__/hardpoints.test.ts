@@ -671,6 +671,11 @@ describe('hardpoints', () => {
     for (const saddle of [
       { center: [0, 1, 0], size: [1, 1, 1] },
       { center: [1, 2, 3], size: [1, 0, 1] },
+      { center: [1, 0, 0], size: [1, 1, 1], rake: [NaN, 0] },
+      { center: [1, 0, 0], size: [1, 1, 1], rake: [0] },
+      { center: [1, 0, 0], size: [1, 1, 1], rake: [1, 1] },
+      // A side support extends back to the bore at x = 0.
+      { center: [2, 0, 0], size: [1, 1, 1], rake: [-0.6, 0] },
       { center: [0, Infinity, 0], size: [1, 1, 1] },
       { center: [0, 0, 0], size: [1, 1] },
     ]) {

@@ -443,6 +443,8 @@ The Hermes II (`hermes-ii-her-4k`) keeps both printed torso collars. On the HER-
 
 The Dervish (`dervish-dv-6m`) keeps the original wrist optics, two-tube bays and sloping torso doors. The DV-8D2 Lightbringer carries its second ER Medium Laser on each outer forearm wall, parallel to the wrist. The DV-9D has one MML 5 on each door and one on the roof beside it. The other ten stock designs keep their original fits. The custom head gun sits below the visor. Brackets along the doors and saddles on the torso walls carry the outer guns even after both arms come off. The [Dervish gun tests](../scripts/miniatures/__tests__/galleryDervishGuns.test.ts) check 73 stock guns across twelve designs, all 47 forward positions together, and mixed guns and launcher banks at both detail levels.
 
+The Valkyrie (`valkyrie-original`, VLK-QA) is built without guns. Its right cuff and both chest panels stay closed until a version carries a gun there. Each side torso takes an upright launcher plate, deep enough to keep the sloping armor behind its tubes. Versions with a launcher in the right torso use the matching plate there. The second SRM 6 of the QD Karano, the second Light AC/2 of the QD2 and the ATM 3 of the QD5 sit on the lower left chest. The QD3 stacks its two ER Medium Lasers on the left forearm. The [Valkyrie gun tests](../scripts/miniatures/__tests__/galleryValkyrieGuns.test.ts) check 36 ranged weapons across 16 versions, 47 forward places, bracket contact, open launcher tubes, the cockpit glass and five jet paths on both meshes.
+
 #### Scenario: A bay holds both launchers
 
 - **WHEN** two equal launchers share an arm whose plain bay holds both and the arm has an extra point
