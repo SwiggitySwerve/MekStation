@@ -18,6 +18,7 @@ import {
   dealsNoDamage,
   needsNoRoll,
   REASON_COPY,
+  spikeDamageText,
 } from './PhysicalAttackPanel.helpers';
 import { RollText } from './RollText';
 
@@ -245,9 +246,9 @@ function optionDamageSummary(option: IPhysicalAttackOption): string {
       : '';
   const missFall =
     option.selfRisk.onMiss === 'AttackerFalls' ? ' · fall on miss' : '';
-  const { targetDamage, damageOnSpikes } = option.damage;
-  const spikes =
-    damageOnSpikes === undefined ? '' : ` (${damageOnSpikes} on spikes)`;
+  const { targetDamage } = option.damage;
+  const onSpikes = spikeDamageText(option.damage);
+  const spikes = onSpikes === undefined ? '' : ` (${onSpikes} on spikes)`;
   const damage = targetDamage > 0 ? ` — ${targetDamage} dmg${spikes}` : '';
   return `${optionTargetNumberLabel(option)}${damage}${selfDamage}${missFall}`;
 }

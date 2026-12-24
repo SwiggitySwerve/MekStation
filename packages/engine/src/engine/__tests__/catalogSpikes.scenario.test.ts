@@ -141,17 +141,23 @@ describe('spikes', () => {
 
   it('show in the preview what reaches a spiked location', () => {
     const { session, attacker } = ready();
+    hasMoved(session, 'attacker', MovementType.Run, 4);
     const { units } = session.getSession().currentState;
     const options = getEligiblePhysicalAttacks(units.attacker, units.target, {
       attackerTonnage: attacker.tonnage ?? 0,
       attackerPilotingSkill: 5,
     });
-    const onSpikes = (type: string) =>
-      options.find((row) => row.attackType === type)?.damage.damageOnSpikes;
-    expect(onSpikes('punch')).toBe(6);
-    // No spikes on the legs, and a charge is reduced a cluster at a time.
-    expect(onSpikes('kick')).toBeUndefined();
-    expect(onSpikes('charge')).toBeUndefined();
+    const damageOf = (type: string) =>
+      options.find((row) => row.attackType === type)?.damage;
+    expect(damageOf('punch')?.damageOnSpikes).toBe(6);
+    // No spikes on the legs.
+    expect(damageOf('kick')?.damageOnSpikes).toBeUndefined();
+    // Reduced a cluster at a time: 4 off each 5.
+    for (const type of ['charge', 'dfa'])
+      expect(damageOf(type)).toMatchObject({
+        damageOnSpikes: 1,
+        spikesPerCluster: 5,
+      });
   });
 
   it('work the same in the simulator', () => {

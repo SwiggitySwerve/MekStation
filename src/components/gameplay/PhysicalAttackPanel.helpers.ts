@@ -2,6 +2,7 @@ import type { IComponentDamageState } from '@/types/gameplay';
 
 import {
   physicalAttackTypeLabel,
+  type IPhysicalDamageResult,
   type PhysicalAttackInvalidReason,
   type PhysicalAttackLimb,
   type PhysicalAttackType,
@@ -197,6 +198,17 @@ export const needsNoRoll = (
   toHit?: number | null,
 ): boolean =>
   attackType === 'stop-swarm' || (attackType === 'find-club' && toHit === 0);
+
+/** What a location with spikes takes; clusters of a charge one by one. */
+export const spikeDamageText = ({
+  damageOnSpikes,
+  spikesPerCluster,
+}: IPhysicalDamageResult): string | undefined => {
+  if (damageOnSpikes === undefined) return undefined;
+  return spikesPerCluster === undefined
+    ? String(damageOnSpikes)
+    : `${damageOnSpikes} of every ${spikesPerCluster}`;
+};
 
 /**
  * A swarm order damages nothing itself: attaching is DAMAGE_NONE

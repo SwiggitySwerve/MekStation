@@ -25,6 +25,7 @@ import {
   attackTypeLabel,
   dealsNoDamage,
   needsNoRoll,
+  spikeDamageText,
 } from './PhysicalAttackPanel.helpers';
 import { RollText } from './RollText';
 
@@ -193,7 +194,7 @@ export function PhysicalAttackPreview({
                   className="text-text-theme-muted text-xs"
                   data-testid="physical-forecast-spikes"
                 >
-                  On a location with spikes: {damage.damageOnSpikes} damage
+                  On a location with spikes: {spikeDamageText(damage)} damage
                 </p>
               )}
               {damage.attackerDamage > 0 && (

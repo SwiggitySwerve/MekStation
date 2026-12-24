@@ -351,6 +351,8 @@ export interface IPhysicalDamageResult {
   readonly targetDisplaced: boolean;
   /** What reaches a location with working spikes; only previews carry it. */
   readonly damageOnSpikes?: number;
+  /** Set when `damageOnSpikes` is what is left of each cluster of this size. */
+  readonly spikesPerCluster?: number;
 }
 
 export interface IPhysicalAttackResult {
