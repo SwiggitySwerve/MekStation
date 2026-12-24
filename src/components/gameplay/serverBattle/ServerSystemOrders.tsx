@@ -96,7 +96,8 @@ export function ServerSystemOrders({
       />
       {dumps.length > 0 && (
         <BattleOutlet into="actions">
-          <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+          {/* One button per bin, with a long name: it wraps in the panel. */}
+          <div className="flex min-w-0 flex-wrap items-center gap-1.5 [&_button]:py-1 [&_button]:text-left [&_button]:whitespace-normal [&>*]:max-w-full">
             {dumps.map(button)}
           </div>
         </BattleOutlet>

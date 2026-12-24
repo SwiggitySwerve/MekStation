@@ -218,6 +218,9 @@ function assessAgainstMaxima(
   maxArmor: Readonly<Record<string, number>>,
   maxStructure: Readonly<Record<string, number>>,
 ): IDamageAssessment | null {
+  // Damage here is read from the 'Mech location fields, which a unit with its
+  // own combat state does not keep up to date.
+  if (state.combatState) return null;
   const projection = projectRecordSheetLocations(
     state,
     { ...maxArmor },

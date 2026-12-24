@@ -62,6 +62,8 @@ const physicalAttackTypeSchema = z.enum([
   'grapple',
   'break-grapple',
   'leg-attack',
+  'toxin-gas',
+  'pheromone-gas',
   'swarm',
   'stop-swarm',
   'hatchet',

@@ -322,6 +322,17 @@ function collectHeatAndTargetDefenseModifiers({
     );
   }
 
+  // Total Warfare's large target, in shooting
+  // (ComputeTargetToHitMods.java:303-311; `isLargeTarget` says which units).
+  if (target.largeTarget) {
+    modifiers.push({
+      name: 'Large Target',
+      value: -1,
+      source: 'other',
+      description: 'Large target: -1',
+    });
+  }
+
   const coverDefense = resolveTargetCoverDefenseModifiers({
     rules,
     partialCover: target.partialCover,
@@ -363,6 +374,14 @@ function collectAttackerConditionModifiers({
   ];
 
   appendModifier(modifiers, getPilotWoundModifier(attacker, rules));
+  // ComputeAttackerToHitMods.java:157-160.
+  if (attacker.pheromoneImpaired)
+    modifiers.push({
+      name: 'Pheromone impaired',
+      value: 1,
+      source: 'other',
+      description: 'A pheromone cloud took this platoon: +1',
+    });
   appendModifier(modifiers, calculateSensorDamageModifier(attacker));
   appendModifier(
     modifiers,

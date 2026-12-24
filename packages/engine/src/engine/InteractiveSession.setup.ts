@@ -14,10 +14,7 @@
  */
 
 import type { IWeapon } from '@/simulation/ai/types';
-import type {
-  VehicleLocation,
-  VTOLLocation,
-} from '@/types/construction/UnitLocation';
+import type { VehicleArmorLocation } from '@/types/gameplay';
 import type { IBattleLaunchLinkage } from '@/types/gameplay/GameplaySessionPort';
 import type {
   IGameConfig,
@@ -27,10 +24,7 @@ import type {
 import type { IMovementCapability } from '@/types/gameplay/HexGridInterfaces';
 
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
-import {
-  assertPlatoonCanFight,
-  assertVehicleCanBattle,
-} from '@/types/unit/CombatUnitFamily';
+import { assertPlatoonCanFight } from '@/types/unit/CombatUnitFamily';
 import { isAerospaceUnitType } from '@/utils/construction/aerospace/aerospaceBVUnitAdapter';
 import { getWeaponBV } from '@/utils/construction/battleValueWeapons';
 import { projectAdaptedUnits } from '@/utils/gameplay/adaptedUnitProjection';
@@ -149,7 +143,6 @@ function adaptedCombatSeedPatch(
   }
 
   if (adapted.vehicleInit !== undefined) {
-    assertVehicleCanBattle(unit.name, adapted.vehicleInit.armor);
     patch.unitType =
       unit.unitType ?? (adapted.unitType as IGameUnit['unitType']);
     patch.vehicleInit = unit.vehicleInit ?? adapted.vehicleInit;
@@ -331,20 +324,19 @@ function weaponsByVehicleLocation(
 }
 
 function uniqueVehicleLocations(
-  locations: readonly (VehicleLocation | VTOLLocation | undefined)[],
-): readonly (VehicleLocation | VTOLLocation)[] {
+  locations: readonly (VehicleArmorLocation | undefined)[],
+): readonly VehicleArmorLocation[] {
   return Array.from(
     new Set(
       locations.filter(
-        (location): location is VehicleLocation | VTOLLocation =>
-          location !== undefined,
+        (location): location is VehicleArmorLocation => location !== undefined,
       ),
     ),
   );
 }
 
 function countVehicleLocations(
-  locations: readonly (VehicleLocation | VTOLLocation | undefined)[],
+  locations: readonly (VehicleArmorLocation | undefined)[],
 ): Partial<Record<string, number>> {
   return locations.reduce<Partial<Record<string, number>>>(
     (counts, location) => {

@@ -344,6 +344,7 @@ export function applyInteractiveSessionMovement(
     validation.path,
     {
       movementByUnit: input.movementByUnit,
+      grid: input.grid,
       backward: input.backward || validation.backward,
       backwardHexes: validation.backwardHexes,
       shakeOffSwarm: input.shakeOffSwarm,

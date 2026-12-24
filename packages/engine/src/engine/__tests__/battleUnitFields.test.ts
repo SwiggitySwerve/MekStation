@@ -146,6 +146,7 @@ const SOURCE = {
     unit: `${MEKS}/6-dark-age/experimental/Lament LMT-2R`,
   },
   radicalHeatSinksOn: 'battle',
+  madeMovementAttackThisTurn: 'battle',
   radicalHeatSinkUses: 'battle',
   radicalHeatSinkUsed: 'battle',
   radicalHeatSinkWentUp: 'battle',

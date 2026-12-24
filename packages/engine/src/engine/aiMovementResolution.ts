@@ -225,6 +225,7 @@ function executeProneAIMovement(
       eventPath,
       {
         movementByUnit: input.movementByUnit,
+        grid,
         backward: moveEvent.payload.backward,
         standUpAttempt: true,
         standUpSucceeded: true,
@@ -425,6 +426,7 @@ export function executeAuthoritativeAIMovement(
       eventPath,
       {
         movementByUnit: input.movementByUnit,
+        grid,
         backward: moveEvent.payload.backward,
         hexesMoved: hexesEnteredAlongPath(eventPath),
         ...(hullDownExitAttempt ? { hullDownExitAttempt: true } : {}),

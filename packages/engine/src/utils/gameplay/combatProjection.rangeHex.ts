@@ -270,6 +270,8 @@ function buildCombatRangeHex(
     attackerId: attacker.unitId,
     attackerIsEvading: attackerUnit?.isEvading === true,
     attackerSprintedThisTurn: attackerUnit?.sprintedThisTurn === true,
+    attackerMadeMovementAttack:
+      attackerUnit?.madeMovementAttackThisTurn === true,
   });
   const attackable =
     targetState.projectedTargetUnitId !== undefined &&

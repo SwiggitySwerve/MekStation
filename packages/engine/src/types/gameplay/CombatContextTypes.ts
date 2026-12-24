@@ -5,10 +5,6 @@
 import type { VariableRangeMode } from '@/utils/gameplay/quirkModifiers/types';
 
 import type { MechLocation } from '../construction/CriticalSlotAllocation';
-import type {
-  VehicleLocation,
-  VTOLLocation,
-} from '../construction/UnitLocation';
 import type { TurretType } from '../unit/VehicleInterfaces';
 import type {
   IDiceRoll,
@@ -24,6 +20,7 @@ import type {
   MovementType,
 } from './HexGridInterfaces';
 import type { ITerrainFeature } from './TerrainTypes';
+import type { VehicleArmorLocation } from './VehicleCombatInterfaces';
 
 export type PilotMatchTerminalState =
   | 'unhurt'
@@ -192,6 +189,8 @@ export interface IAttackerState extends IRangedUnitIdentity {
   readonly riscPulseShot?: boolean;
   /** The location of the target this shot is aimed at. */
   readonly aimedLocation?: AimedLocation;
+  /** A platoon a pheromone cloud took. */
+  readonly pheromoneImpaired?: boolean;
   /** Penalty of a platoon's prosthetic melee weapons in its own hex. */
   readonly prostheticToHit?: number;
   /** Declared alongside the primary in the recorded platoon loadout. */
@@ -218,7 +217,7 @@ export interface IAttackerState extends IRangedUnitIdentity {
    */
   readonly vehicleTurretType?: TurretType;
   readonly vehicleTurretPivotedThisTurn?: boolean;
-  readonly vehicleWeaponMountLocation?: VehicleLocation | VTOLLocation;
+  readonly vehicleWeaponMountLocation?: VehicleArmorLocation;
   readonly vehicleWeaponIsTurretMounted?: boolean;
 }
 
@@ -239,6 +238,8 @@ export interface ITargetState extends IRangedUnitIdentity {
   readonly hullDown?: boolean;
   /** The target has stealth armor and it is on. */
   readonly stealthArmorActive?: boolean;
+  /** Superheavy or large support weight class. */
+  readonly largeTarget?: boolean;
   /** The stealth or mimetic armor and camo system of a target squad. */
   readonly squadConcealment?: import('@/utils/gameplay/battlearmor/stealth').ISquadConcealment;
   readonly unitQuirks?: readonly string[];

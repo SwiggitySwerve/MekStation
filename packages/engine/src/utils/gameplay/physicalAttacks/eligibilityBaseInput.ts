@@ -202,6 +202,7 @@ export function buildEligibilityBaseInput(options: {
     targetPilotingSkill: target.piloting,
     attackerEvading: attacker.isEvading,
     attackerSpotting: paysForSpotting(attacker),
+    attackerFiredThisTurn: context.attackerFiredThisTurn,
     attackerLoadingOrUnloadingCargo: attacker.isLoadingOrUnloadingCargo,
     retractableBladeExtended: context.retractableBladeExtended,
     attackerTargetedByDisplacementAttackerId:

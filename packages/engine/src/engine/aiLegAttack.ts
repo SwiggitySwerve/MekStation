@@ -8,6 +8,7 @@ import { swarmDamage } from '@/utils/gameplay/battlearmor/swarm';
 import { isSmallUnit } from '@/utils/gameplay/infantry/identity';
 import { getEligiblePhysicalAttacks } from '@/utils/gameplay/physicalAttacks';
 import { physicalAttackCircumstances } from '@/utils/gameplay/physicalAttacks/circumstances';
+import { gasAttackTypes } from '@/utils/gameplay/physicalAttacks/gasAttack';
 import { averageSmallUnitDamage } from '@/utils/gameplay/smallUnitFire';
 import { getProbability } from '@/utils/gameplay/toHit/aggregation';
 
@@ -17,13 +18,15 @@ import { buildEnginePhysicalContext } from './InteractiveSession.physicalAttackC
 const CRITICAL_ROLL_WORTH = 4;
 
 /**
- * The one melee attack the computer gives infantry and battle armor; undefined
+ * The melee attacks the simulator gives infantry and battle armor; undefined
  * for any other unit, which may choose among its own.
  */
 export function smallUnitMeleeTypes(
   unit: IUnitGameState,
 ): readonly PhysicalAttackType[] | undefined {
-  return isSmallUnit(unit) ? ['leg-attack'] : undefined;
+  return isSmallUnit(unit)
+    ? [...gasAttackTypes(unit.abilities), 'leg-attack']
+    : undefined;
 }
 
 interface ILegAttackChoice {

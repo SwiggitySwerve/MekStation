@@ -49,10 +49,7 @@ import {
   readLogReplayFidelityVersion,
   RECORDED_BATTLE_RELEASE,
 } from '@/types/gameplay/ReplayFidelityVersion';
-import {
-  assertFamilyCanBattle,
-  assertVehicleCanBattle,
-} from '@/types/unit/CombatUnitFamily';
+import { assertFamilyCanBattle } from '@/types/unit/CombatUnitFamily';
 import { parseUnitReference } from '@/types/unit/UnitIndex';
 import { validateBattleFlags } from '@/utils/gameplay/houseRules';
 import {
@@ -157,10 +154,6 @@ async function adaptBootstrapUnit(
     entry.name ?? entry.unitRef,
     battle,
     parseUnitReference(entry.unitRef).family,
-  );
-  assertVehicleCanBattle(
-    entry.name ?? entry.unitRef,
-    adapted.vehicleInit?.armor,
   );
   const adaptedWithRuntimeId: IAdaptedUnit = {
     ...adapted,

@@ -13,13 +13,9 @@ import type { ICustomUnitRecord } from '@/types/persistence/UnitPersistence';
  */
 import { soloEnrollmentDesignRefusal } from '@/lib/campaign/authority/soloEnrollment';
 import { isCustomCombatReference } from '@/services/units/customCombatDefinition';
-import {
-  customCombatBattleRefusal,
-  readServerCustomCombatDefinition,
-} from '@/services/units/serverCustomCombatDefinition';
+import { readServerCustomCombatDefinition } from '@/services/units/serverCustomCombatDefinition';
 import {
   customCombatSnapshotFamily,
-  isSuperheavyTripodDesign,
   recordedCustomCombatSnapshotSchema,
   type CustomCombatSnapshot,
 } from '@/types/contracts/CustomCombatSnapshot';
@@ -68,19 +64,9 @@ export function readSavedDesignEligibility(
     typeof data?.unitType === 'string' ? data.unitType : record.unitType;
   const name = `${record.chassis} ${record.variant}`;
   const snapshot = readServerCustomCombatDefinition(record.id);
-  const battleRefusal = snapshot && customCombatBattleRefusal(snapshot);
   const combat: ISavedDesignVerdict = !snapshot
     ? combatRefusal(data, unitType)
-    : battleRefusal
-      ? refused(
-          SavedDesignEligibilityReason.SIX_ARMOR_SIDES,
-          battleRefusal,
-          'Make the vehicle light enough for four armor sides and save it.',
-        )
-      : {
-          eligible: true,
-          message: 'The combat engine accepts this design.',
-        };
+    : { eligible: true, message: 'The combat engine accepts this design.' };
   return {
     designId: record.id,
     name,
@@ -163,12 +149,6 @@ function combatRefusal(
         : `Combat doesn't accept this configuration. Build the design in another configuration and save it.`,
     );
   }
-  if (isSuperheavyTripodDesign(data))
-    return refused(
-      SavedDesignEligibilityReason.UNSUPPORTED_CONFIGURATION,
-      `Saved superheavy Tripod ${unitType} designs can't enter combat yet.`,
-      'Build a Tripod of 100 tons or less, or use the catalog unit.',
-    );
   return refused(
     SavedDesignEligibilityReason.INVALID_CONSTRUCTION,
     "The saved construction doesn't pass the combat check.",

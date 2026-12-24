@@ -134,6 +134,7 @@ export function fallOnUnitEvents(
       sourceId: fall.unitId,
       groups: splitPhysicalDamageIntoClusters(fall.damage),
       arc: FiringArc.Front,
+      fromFront: true,
       table: 'punch',
     },
     options,
@@ -151,6 +152,8 @@ export function struckInGroupsEvents(
     readonly sourceId: string;
     readonly groups: readonly number[];
     readonly arc: FiringArc;
+    /** The blow lands on the front side, whatever the source's hex. */
+    readonly fromFront?: boolean;
     readonly table: PhysicalHitTable;
   },
   options: { readonly d6Roller: D6Roller; readonly grid?: IHexGrid },
@@ -175,6 +178,7 @@ export function struckInGroupsEvents(
         targetState: target,
         damage,
         hitArc: arc,
+        fromFront: blow.fromFront,
         d6Roller,
         grid,
       });

@@ -43,6 +43,10 @@ export interface INativeAttackHit {
   readonly attackerId: string;
   readonly targetId: string;
   readonly targetState: IUnitGameState;
+  /** Where the blow comes from, for targets whose sides it picks. */
+  readonly attackerPosition?: IHexCoordinate;
+  /** The rules put the blow on the front wherever the attacker stands. */
+  readonly fromFront?: boolean;
   /** The shooter of a weapon attack, whose abilities reach the criticals. */
   readonly attackerState?: IUnitGameState;
   readonly roster?: readonly IGameUnit[];
@@ -56,6 +60,8 @@ export interface INativeAttackHit {
   readonly d6Roller: D6Roller;
   /** A physical attack or a fall, not a shot. */
   readonly physical?: boolean;
+  /** A gas cloud, which open ground does not double on a platoon. */
+  readonly gas?: boolean;
   /** A lance blow, which may pierce the armor it leaves. */
   readonly lance?: boolean;
   /** A melee blow that takes off the rotor of a VTOL it hits. */
@@ -239,6 +245,8 @@ export function resolveNativeMeleeHitEvents(input: {
   readonly d6Roller: D6Roller;
   readonly grid?: IHexGrid;
   readonly lance?: boolean;
+  readonly gas?: boolean;
+  readonly fromFront?: boolean;
   readonly destroysRotor?: boolean;
   /** The physical phase when left out. */
   readonly phase?: GamePhase;

@@ -8,6 +8,7 @@ import {
   type IVehicleHitLocationResult,
   type IVehicleLocationDamage,
   type VehicleCritKind,
+  type VehicleSixSide,
 } from '@/types/gameplay';
 import { isMekAimedLocation } from '@/types/gameplay/CombatLocationTypes';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
@@ -55,6 +56,7 @@ import {
   hullDownFixesVehicleHit,
   type IVehicleHitLocationOptions,
 } from './vehicleHitLocation';
+import { vehicleSixSideClass, vehicleSixSideFacing } from './vehicleSixSides';
 
 /** One blow at one location of a vehicle. */
 interface IVehicleBlow {
@@ -81,16 +83,22 @@ export function emitVehicleAttackHit(
   const { attackDirection, targetState } = params;
   const definition = params.roster?.find((unit) => unit.id === params.targetId);
   const physical = params.physical === true;
-  const hitOptions = buildVehicleHitLocationOptions(
-    targetState,
-    vehicleState.motionType,
-  );
-  const locationDice = hullDownFixesVehicleHit(attackDirection, hitOptions)
+  const hitOptions: IVehicleHitLocationOptions = {
+    ...buildVehicleHitLocationOptions(targetState, vehicleState.motionType),
+    sixSides: vehicleSixSideClass(
+      vehicleState.armor,
+      definition?.unitType ?? targetState.unitType,
+    ),
+  };
+  const struckSide = hitOptions.sixSides
+    ? sixSideStruck(params)
+    : attackDirection;
+  const locationDice = hullDownFixesVehicleHit(struckSide, hitOptions)
     ? ([0, 0] as const)
     : rollLocationDice(params.diceRoller);
   const { aimedLocation } = params.weaponData;
   const hitLocation = determineVehicleHitLocationFromRoll(
-    attackDirection,
+    struckSide,
     locationDice,
     {
       ...hitOptions,
@@ -209,6 +217,27 @@ export function emitVehicleForcedLanding(
   return landed.vehicle.destroyed
     ? mapVehicleDestructionCause(landed.vehicle.destructionCause)
     : undefined;
+}
+
+/**
+ * The side of a six-sided target that faces the attacker. The record of the
+ * attack keeps the four-way arc; the location it struck shows the side.
+ */
+function sixSideStruck({
+  attackerPosition,
+  targetState,
+  fromFront,
+}: INativeAttackHit): VehicleSixSide {
+  if (fromFront) return 'front';
+  if (!attackerPosition)
+    throw new TypeError(
+      'A hit on a vehicle with six sides requires an attacker position',
+    );
+  return vehicleSixSideFacing(
+    targetState.position,
+    targetState.facing,
+    attackerPosition,
+  );
 }
 
 /**

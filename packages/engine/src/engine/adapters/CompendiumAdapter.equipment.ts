@@ -1,11 +1,14 @@
 /** Mounted equipment and quirks the combat rules read from a unit in battle. */
 
+import { z } from 'zod';
+
 import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 import type { IWeapon } from '@/simulation/ai/types';
 import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution';
 import type { ConstructionFacts } from '@/utils/gameplay/gameState/constructionFields';
 
 import { MTF_LOCATION_CODES } from '@/services/conversion/MTFParser.mapping';
+import { UNIT_DEFINITION_FAMILIES } from '@/services/units/unitLoaderService/definitionTypes';
 import { hydrateCASEProtectionFromFullUnit } from '@/simulation/runner/UnitHydrationCase';
 import {
   hydrateActiveProbesFromFullUnit,
@@ -24,8 +27,12 @@ import {
   hydrateTargetingComputerEquipmentFromFullUnit,
   hydrateUnitQuirksFromFullUnit,
 } from '@/simulation/runner/UnitHydrationMovement';
-import { VehicleLocation } from '@/types/construction/UnitLocation';
+import { battleArmorEquipmentBlock } from '@/utils/construction/battlearmor/sourceEquipment';
+import { isEquipmentLocationCode } from '@/utils/equipment/equipmentLocations';
 import { isPpcWeapon } from '@/utils/gameplay/gameState/switchedEquipmentState';
+import { WEAPON_QUIRK_IDS } from '@/utils/gameplay/quirkModifiers/catalog';
+import { getWeaponCoolingHeatModifier } from '@/utils/gameplay/quirkModifiers/weaponQuirks';
+import { mountedWeaponQuirks } from '@/utils/serialization/designQuirks';
 import { parseNativeWeaponQuirkKey } from '@/utils/serialization/weaponQuirkParsing';
 
 import { recordField } from './CompendiumAdapter.fields';
@@ -113,54 +120,14 @@ export function vehicleOrFighterEquipment(
   weapons: readonly IWeapon[],
 ): ConstructionFacts {
   return stated({
-    weaponQuirks: vehicleWeaponQuirks(fullUnit, weapons),
     capacitorWeaponIds: capacitorWeaponIds(fullUnit, weapons),
     hasStealthArmor: hydrateHasStealthArmorFromFullUnit(fullUnit),
     // A VTOL cannot use a supercharger (VTOL.java:700-707).
     hasSupercharger:
       (fullUnit as Record<string, unknown>).motionType !== 'VTOL' &&
       hydrateHasSuperchargerFromFullUnit(fullUnit),
+    weaponQuirks: rowWeaponQuirks(fullUnit, weapons),
   });
-}
-
-/** The catalog's location codes of a combat vehicle. */
-const VEHICLE_QUIRK_LOCATIONS: Readonly<Record<string, string>> = {
-  FR: VehicleLocation.FRONT,
-  LS: VehicleLocation.LEFT,
-  RS: VehicleLocation.RIGHT,
-  RR: VehicleLocation.REAR,
-  TU: VehicleLocation.TURRET,
-};
-
-/**
- * A vehicle has no critical slot list to join a quirked mount's slot to a
- * weapon, so the quirked mounts of one name and location go, in slot order, to
- * the guns of that name mounted there. A fighter's weapons have no such
- * location and get none.
- */
-function vehicleWeaponQuirks(
-  fullUnit: IFullUnit,
-  weapons: readonly IWeapon[],
-): ConstructionFacts['weaponQuirks'] {
-  const byId: Record<string, readonly string[]> = {};
-  const mounts = Object.entries(
-    recordField((fullUnit as Record<string, unknown>).weaponQuirks) ?? {},
-  )
-    .flatMap(([key, names]) => {
-      const native = parseNativeWeaponQuirkKey(key);
-      return native && Array.isArray(names) ? [{ ...native, names }] : [];
-    })
-    .sort((a, b) => a.slot - b.slot);
-  for (const { location, weapon, names } of mounts) {
-    const gun = weapons.find(
-      (candidate) =>
-        !byId[candidate.id] &&
-        candidate.vehicleMountLocation === VEHICLE_QUIRK_LOCATIONS[location] &&
-        candidate.mountId === canonicalizeWeaponId(weapon),
-    );
-    if (gun) byId[gun.id] = names.filter((name) => typeof name === 'string');
-  }
-  return Object.keys(byId).length > 0 ? byId : undefined;
 }
 
 /** Equipment only a 'Mech mounts. */
@@ -177,20 +144,22 @@ export function mekEquipment(
     hasIndustrialTSM: hydrateHasIndustrialTSMFromFullUnit(fullUnit),
     hasIndustrialStructure: hasIndustrialStructure(fullUnit),
     partialWingJumpBonus: hydratePartialWingJumpBonusFromFullUnit(fullUnit),
-    weaponQuirks: weaponQuirksById(fullUnit, manifest),
+    weaponQuirks: weaponQuirksById(fullUnit, mekWeaponAt(manifest)),
     ...hydrateClawStateFromFullUnit(fullUnit),
     ...hydrateTalonStateFromFullUnit(fullUnit),
   });
 }
 
 /**
- * The catalog names a quirked weapon by where its critical slots start
- * ("RT:0:Autocannon/5"); the rules ask by weapon id. The slot's own weapon
- * joins the two.
+ * A unit file names a quirked weapon by location, slot and weapon
+ * ("RT:0:Autocannon/5"); the rules ask by weapon id. `weaponIdAt` says which
+ * battle weapon sits in that slot.
  */
 function weaponQuirksById(
   fullUnit: IFullUnit,
-  manifest: CriticalSlotManifest | undefined,
+  weaponIdAt: (
+    key: NonNullable<ReturnType<typeof parseNativeWeaponQuirkKey>>,
+  ) => string | undefined,
 ): ConstructionFacts['weaponQuirks'] {
   const byId: Record<string, readonly string[]> = {};
   const quirks = recordField(
@@ -198,16 +167,111 @@ function weaponQuirksById(
   );
   for (const [mount, names] of Object.entries(quirks ?? {})) {
     const native = parseNativeWeaponQuirkKey(mount);
-    const location =
-      native &&
-      runnerCriticalLocationFromCatalogLocation(
-        MTF_LOCATION_CODES[native.location] ?? native.location,
-      );
-    const weaponId = manifest?.[location ?? '']?.find(
-      (entry) => entry.slotIndex === Number(native?.slot),
-    )?.weaponId;
+    const weaponId = native && weaponIdAt(native);
     if (!weaponId || !Array.isArray(names)) continue;
     byId[weaponId] = names.filter((name) => typeof name === 'string');
   }
   return Object.keys(byId).length > 0 ? byId : undefined;
+}
+
+/** A 'Mech's slot is its critical slot. */
+const mekWeaponAt =
+  (
+    manifest: CriticalSlotManifest | undefined,
+  ): Parameters<typeof weaponQuirksById>[1] =>
+  ({ location, slot }) => {
+    const name = runnerCriticalLocationFromCatalogLocation(
+      MTF_LOCATION_CODES[location] ?? location,
+    );
+    return manifest?.[name ?? '']?.find((entry) => entry.slotIndex === slot)
+      ?.weaponId;
+  };
+
+const equipmentRow = z.object({
+  id: z.string(),
+  name: z.string().optional(),
+  location: z.string().optional(),
+  unitLocation: z.string().optional(),
+  isAmmo: z.boolean().optional(),
+});
+
+/** Whether a row sits in the location a vehicle, aircraft or squad key names. */
+function rowIsIn(
+  row: z.infer<typeof equipmentRow>,
+  code: string,
+  isSquad: boolean,
+): boolean {
+  if (isSquad) {
+    const block = battleArmorEquipmentBlock(row.unitLocation);
+    const named = battleArmorEquipmentBlock(code);
+    return (
+      block?.kind === named?.kind &&
+      (block?.kind !== 'trooper' ||
+        (named?.kind === 'trooper' && block.index === named.index))
+    );
+  }
+  return isEquipmentLocationCode(code, row.location ?? '');
+}
+
+/**
+ * On a vehicle, aircraft or squad the slot counts the unit file's equipment of
+ * that location, and the row there must be the named weapon (Entity.java
+ * `assignWeaponQuirk`). Battle weapons are numbered per weapon in row order.
+ * A quirk the family cannot use is left out. Only aerospace fighters and Small
+ * Craft keep heat (Entity.java:6046-6047, ConvFighter.java:85). Stable Weapon
+ * eases only a ground run (ComputeAbilityMods.java:87-89), which a VTOL, a
+ * WiGE (MoveStep.java:2520-2526) and an aircraft do not make.
+ */
+function rowWeaponQuirks(
+  fullUnit: IFullUnit,
+  weapons: readonly IWeapon[],
+): ConstructionFacts['weaponQuirks'] {
+  const { equipment, motionType } = fullUnit as Record<string, unknown>;
+  const rows = z.array(equipmentRow).catch([]).parse(equipment);
+  const types = (family: keyof typeof UNIT_DEFINITION_FAMILIES) =>
+    (UNIT_DEFINITION_FAMILIES[family].unitTypes as readonly string[]).includes(
+      fullUnit.unitType,
+    );
+  const byId = weaponQuirksById(fullUnit, ({ location, slot, weapon }) => {
+    const row = rows.filter((entry) =>
+      rowIsIn(entry, location, types('battlearmor')),
+    )[slot];
+    if (!row || !mountedWeaponQuirks({ [weapon]: [] }, [asMount(row)]))
+      return undefined;
+    const canonical = canonicalizeWeaponId(row.id);
+    const nth = rows
+      .slice(0, rows.indexOf(row) + 1)
+      .filter(
+        (entry) =>
+          !entry.isAmmo && canonicalizeWeaponId(entry.id) === canonical,
+      ).length;
+    const id = `${fullUnit.id}-${canonical}-${nth}`;
+    return weapons.some((candidate) => candidate.id === id) ? id : undefined;
+  });
+  const keepsHeat =
+    types('aerospace') && !/conventional/i.test(fullUnit.unitType);
+  const flies =
+    types('aerospace') || motionType === 'VTOL' || motionType === 'WiGE';
+  const used = Object.entries(byId ?? {}).flatMap(([id, names]) => {
+    const kept = names.filter(
+      (name) =>
+        (keepsHeat || getWeaponCoolingHeatModifier([name], 2) === 0) &&
+        !(flies && name === WEAPON_QUIRK_IDS.STABLE_WEAPON),
+    );
+    return kept.length > 0 ? [[id, kept] as const] : [];
+  });
+  return used.length > 0 ? Object.fromEntries(used) : undefined;
+}
+
+const asMount = (row: z.infer<typeof equipmentRow>) => ({
+  equipmentId: row.id,
+  name: row.name ?? row.id,
+});
+
+/** The weapon quirks of a battle armor squad, by battle weapon id. */
+export function squadEquipment(
+  fullUnit: IFullUnit,
+  weapons: readonly IWeapon[],
+): ConstructionFacts {
+  return stated({ weaponQuirks: rowWeaponQuirks(fullUnit, weapons) });
 }

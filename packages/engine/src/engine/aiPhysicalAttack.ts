@@ -18,6 +18,7 @@ import { declarePhysicalAttack } from '@/utils/gameplay/gameSessionPhysical';
 import { isSmallUnit } from '@/utils/gameplay/infantry/identity';
 import { physicalAttackDeclarationsForTurn } from '@/utils/gameplay/physicalAttacks';
 import { carriedPhysicalWeapons } from '@/utils/gameplay/physicalAttacks/carriedWeapons';
+import { gasAttackTypes } from '@/utils/gameplay/physicalAttacks/gasAttack';
 import {
   isAdjacentEnemy,
   isEarlyPhysical,
@@ -105,6 +106,10 @@ export function chooseAIPhysicalAttack(
           ({ attackType }) => attackType,
         ),
         criticalSlots: unit.criticalSlotManifest,
+        // Before shooting a charge or a jump attack costs this turn's volley.
+        shootingStillAhead: early
+          ? (input.weaponsByUnit.get(unit.id) ?? [])
+          : undefined,
         attackerTonnage: input.tonnageByUnit?.get(unit.id),
         pilotingSkill: input.pilotingByUnit.get(unit.id),
         toHitFor: (targetId, order) => toHitOf(input, targetId, order),
@@ -117,15 +122,18 @@ export function chooseAIPhysicalAttack(
   // Infantry's melee attacks are on the unit in its hex.
   return choose(
     unit.combatState?.kind === 'squad' || unit.combatState?.kind === 'platoon'
-      ? rankAntiMekAttacks({
-          unit,
-          enemies: input.enemies.flatMap(
-            ({ unitId }) => session.currentState.units[unitId] ?? [],
-          ),
-          piloting: input.pilotingByUnit.get(unit.id),
-          tonnageByUnit: input.tonnageByUnit,
-          grid: input.grid,
-        })
+      ? [
+          ...gasAttackTypes(unit.abilities),
+          ...rankAntiMekAttacks({
+            unit,
+            enemies: input.enemies.flatMap(
+              ({ unitId }) => session.currentState.units[unitId] ?? [],
+            ),
+            piloting: input.pilotingByUnit.get(unit.id),
+            tonnageByUnit: input.tonnageByUnit,
+            grid: input.grid,
+          }),
+        ]
       : (smallUnitMeleeTypes(unit) ??
           input.attackTypes ??
           (early ? [early] : undefined)),

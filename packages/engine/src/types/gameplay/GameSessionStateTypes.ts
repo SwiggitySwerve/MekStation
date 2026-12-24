@@ -714,6 +714,11 @@ export interface IUnitGameState {
   readonly pendingPSRs?: readonly IPendingPSR[];
   readonly weaponsFiredThisTurn?: readonly string[];
   /**
+   * The unit declared a charge or a jump attack this turn, so it has no weapon
+   * fire and cannot spot (`physicalAttacks/chargeAndFire.ts`).
+   */
+  readonly madeMovementAttackThisTurn?: boolean;
+  /**
    * Mounted weapon location by runtime weapon id. Used by physical legality
    * gates to distinguish arm-fired weapons from torso/head/leg weapons.
    */

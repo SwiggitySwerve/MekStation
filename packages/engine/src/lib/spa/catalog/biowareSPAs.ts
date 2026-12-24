@@ -48,10 +48,10 @@ export const BIOWARE_SPAS: readonly ISPADefinition[] = [
   }),
   bioware({
     id: 'pl_extra_limbs',
-    missingSystem: 'infantry',
     displayName: 'Prosthetic Limbs, Extraneous',
-    description: 'Additional prosthetic limbs provide extra weapon mounts.',
-    pipelines: ['special'],
+    description:
+      'Infantry built with extraneous limbs: their weapons add damage in its own hex.',
+    pipelines: ['damage'],
   }),
   bioware({
     id: 'pl_tail',
@@ -143,24 +143,22 @@ export const BIOWARE_SPAS: readonly ISPADefinition[] = [
   }),
   bioware({
     id: 'filtration_implants',
-    missingSystem: 'infantry',
     displayName: 'Filtration Implants',
-    description: 'Environmental hazard immunity (toxins, low-atmo).',
+    description: 'Infantry: gas effuser attacks cannot affect the platoon.',
     pipelines: ['special'],
   }),
   bioware({
     id: 'gas_effuser_pheromone',
-    missingSystem: 'infantry',
     displayName: 'Gas Effuser: Pheromone',
     description:
-      'Area effect (pheromone) — area/psi support (not yet simulated).',
+      "Infantry: a melee order that gives a platoon in the unit's own hex +1 to hit for the battle.",
     pipelines: ['special'],
   }),
   bioware({
     id: 'gas_effuser_toxin',
-    missingSystem: 'infantry',
     displayName: 'Gas Effuser: Toxin',
-    description: 'Area effect (toxin) — area/psi support (not yet simulated).',
+    description:
+      "Infantry: a melee order that poisons a platoon in the unit's own hex.",
     pipelines: ['special'],
   }),
   bioware({

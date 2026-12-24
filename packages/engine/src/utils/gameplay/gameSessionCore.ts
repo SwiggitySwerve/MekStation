@@ -510,6 +510,9 @@ export function spotRefusal(
   if (unit.sprintedThisTurn || unit.isEvading) {
     return 'This unit cannot spot after sprinting or evading.';
   }
+  if (unit.madeMovementAttackThisTurn) {
+    return 'This unit cannot spot while charging.';
+  }
   if (unit.isSpotting) return 'This unit is already spotting.';
   if (targetId === null) return null;
 

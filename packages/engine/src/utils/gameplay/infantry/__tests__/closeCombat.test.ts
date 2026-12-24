@@ -82,6 +82,31 @@ describe('fire in the own hex', () => {
     expect(damage(['pl_ienhanced'], facts, { onPlatoon: true })).toBe(18);
   });
 
+  it('adds extraneous limbs only with their own ability', () => {
+    const { equipment } = adaptInfantryConstruction({
+      ...catalogUnit(LEG),
+      augmentations: ['pl_extra_limbs'],
+      // Two blades on one pair, two lasers on the other (IO p.84).
+      prostheticEnhancements: {
+        extraneousPair1: 'BLADE',
+        extraneousPair2: 'LASER',
+      },
+      prostheticEnhancementCounts: { extraneousPair1: 2, extraneousPair2: 2 },
+    });
+    const { extraLimbDamage, extraLimbAntiInfantryDamage, prostheticToHit } =
+      equipment[0]?.fire ?? {};
+    expect(extraLimbDamage).toBeCloseTo(0.22, 10);
+    expect(extraLimbAntiInfantryDamage).toBeCloseTo(0.04, 10);
+    expect(prostheticToHit).toBe(2);
+
+    const facts = { extraLimbDamage: 0.2, extraLimbAntiInfantryDamage: 0.2 };
+    // Enhanced limbs are a different implant and unlock none of this.
+    expect(damage(['pl_enhanced'], facts)).toBe(13);
+    expect(damage(['pl_extra_limbs'], facts)).toBe(16);
+    expect(damage(['pl_extra_limbs'], facts, { onPlatoon: true })).toBe(18);
+    expect(damage(['pl_extra_limbs'], facts, { distance: 1 })).toBe(13);
+  });
+
   it("adds a beast's damage, or its burst dice against infantry", () => {
     const facts = { mountDamage: 4, mountBurstDice: 2 };
     expect(damage([], facts)).toBe(17);
