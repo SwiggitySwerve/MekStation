@@ -199,6 +199,7 @@ const UNIT_ORDER_LOG_TEXT: Readonly<Record<UnitOrder, string>> = {
   'start-up': 'Started up',
   dodge: 'Dodging: +2 to physical attacks against it this turn',
   'clear-jam': 'Clearing a jam, so it makes no attacks this turn',
+  detonate: "Suicide implants set off; they go before this turn's fire",
 };
 
 /** What an equipment order says in the log. */

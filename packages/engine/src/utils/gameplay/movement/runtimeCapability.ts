@@ -33,7 +33,7 @@ import {
   withPartialWing,
   withWorkingJumpJets,
 } from './runtimeEquipment';
-import { withInfantryAbilityMP } from './runtimeInfantryMP';
+import { withInfantryAbilities } from './runtimeInfantryMP';
 import { withLegDamage, withLegDamageRunLimits } from './runtimeLegDamage';
 import { withMotiveDamage } from './runtimeMotiveDamage';
 
@@ -405,7 +405,7 @@ export function resolveRuntimeMovementCapability(
   const converted = movesInOtherMode(unit, profile);
   const driven = withMotiveDamage(
     unit,
-    withInfantryAbilityMP(unit, capability),
+    withInfantryAbilities(unit, capability),
   );
   const jetted = withWorkingJumpJets(unit, driven);
   const damaged = withLegDamage(unit, jetted, converted);

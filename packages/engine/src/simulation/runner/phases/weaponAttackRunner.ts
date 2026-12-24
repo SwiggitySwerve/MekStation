@@ -15,6 +15,7 @@ import type { InvariantRunner } from '../../invariants/InvariantRunner';
 import type { IViolation } from '../../invariants/types';
 
 import { toAIUnitState } from '../SimulationRunnerSupport';
+import { applyRunnerImplantReactions } from './implantReactions';
 import { createD6Roller, resetPhaseDamage } from './utils';
 import { assignRunnerAMS } from './weaponAttackAMS';
 import { clearRunnerJams } from './weaponAttackJams';
@@ -89,6 +90,7 @@ export function runAttackPhase(options: {
   };
   violations.push(...invariantRunner.runAll(currentState));
 
+  const from = events.length;
   const getOrSeedManifest = createWeaponAttackManifestResolver(manifestsByUnit);
   const d6Roller = createD6Roller(random);
 
@@ -121,6 +123,12 @@ export function runAttackPhase(options: {
   currentState = assignRunnerAMS(currentState, shots).reduce(
     resolveDeclaredWeaponShot,
     currentState,
+  );
+  currentState = applyRunnerImplantReactions(
+    currentState,
+    { events, gameId, grid, manifestsByUnit },
+    from,
+    d6Roller,
   );
 
   violations.push(...invariantRunner.runAll(currentState));

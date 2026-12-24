@@ -13,7 +13,7 @@ import { GamePhase, type IGameSession, type IHexGrid } from '@/types/gameplay';
 
 import type { IPhysicalAttackContext } from './gameSessionPhysicalHelpers';
 
-import { type DiceRoller } from './diceTypes';
+import { d6RollerFromDice, type DiceRoller } from './diceTypes';
 import {
   createPhysicalAttackDeclaredEvent,
   createPhysicalAttackResolvedEvent,
@@ -65,6 +65,7 @@ import {
   isAdjacentEnemy,
   physicalResolutionStarted,
 } from './physicalTiming';
+import { appendImplantReactions } from './suicideImplants';
 
 type PhysicalAttackRestrictionResolver = (
   input: IPhysicalAttackInput,
@@ -284,5 +285,9 @@ export function resolveAllPhysicalAttacks(
     });
   }
 
-  return currentSession;
+  return appendImplantReactions(
+    currentSession,
+    currentSession.events.slice(session.events.length),
+    { d6Roller: d6RollerFromDice(diceRoller), grid },
+  );
 }
