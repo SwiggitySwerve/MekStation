@@ -18,7 +18,7 @@ import { createDefaultUnitState } from '@/unit-editor/unitState';
 import { createHeatSinkEquipmentList } from '@/utils/equipment/heatSinkEquipmentUtils';
 
 import { refitPartsCost } from '../refitParts';
-import { refitSystemsRefusal } from '../refitPipeline';
+import { refitPartLimits } from '../refitPipeline';
 import { refitSupply } from '../refitStores';
 import { refitWork } from '../refitWork';
 
@@ -321,13 +321,14 @@ describe('an Omni unit', () => {
   });
 });
 
-describe('the part limits on new systems', () => {
+describe('the part limits', () => {
   const refusal = (
     after: Partial<UnitState>,
     options: Partial<ReturnType<typeof createDefaultCampaignOptions>> = {},
     year = 3025,
-  ) =>
-    refitSystemsRefusal(
+  ) => {
+    const work = refitWork(base, { ...base, ...after });
+    return refitPartLimits(
       {
         campaignType: CampaignType.MERCENARY,
         currentDate: new Date(`${year}-01-01T00:00:00.000Z`),
@@ -337,8 +338,10 @@ describe('the part limits on new systems', () => {
           ...options,
         },
       },
-      refitWork(base, { ...base, ...after }).systems,
-    );
+      work.parts,
+      work.systems,
+    )[0];
+  };
 
   it.each([
     ['cockpit', { cockpitType: CockpitType.SMALL }, 3060],
@@ -368,6 +371,19 @@ describe('the part limits on new systems', () => {
     const after = { engineType: EngineType.XL_CLAN };
     expect(refusal(after, { allowClanEquipment: false })).toMatch(/Clan part/);
     expect(refusal(after)).toBeUndefined();
+  });
+
+  it('asks about new equipment, once a part', () => {
+    const after = {
+      equipment: [
+        mount('er-medium-laser', 'ER Medium Laser', LEFT_ARM, 1),
+        mount('er-medium-laser', 'ER Medium Laser', RIGHT_ARM, 1),
+      ],
+    };
+    expect(refusal(after)).toMatch(
+      /^ER Medium Laser is not made before 30\d\d/,
+    );
+    expect(refusal(after, { limitByYear: false })).toBeUndefined();
   });
 
   it('asks nothing about systems that stay', () => {

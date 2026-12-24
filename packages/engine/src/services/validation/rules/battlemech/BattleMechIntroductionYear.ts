@@ -149,6 +149,14 @@ export const BattleMechIntroductionYear: IUnitValidationRuleDefinition = {
   applicableUnitTypes: [UnitType.BATTLEMECH, UnitType.OMNIMECH],
   validate(context) {
     const { unit } = context;
+    const limits = context.options?.campaignPartLimits;
+    if (limits) {
+      return createRuleResult(this, {
+        errors: limits.map((limit) =>
+          createRuleError(this, UnitValidationSeverity.ERROR, limit),
+        ),
+      });
+    }
     const effectiveValidationYear = selectEffectiveValidationYear({
       validationYear:
         context.validationYear !== undefined

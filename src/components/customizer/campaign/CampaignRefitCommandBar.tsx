@@ -3,7 +3,6 @@ import React, { useCallback, useMemo, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 
 import type { CustomizerTabId } from '@/hooks/useCustomizerRouter';
-import type { UnitState } from '@/unit-editor/unitState';
 
 import { Badge } from '@/components/ui';
 import { Button } from '@/components/ui/Button';
@@ -12,7 +11,6 @@ import { useWeightValidation } from '@/hooks/validation/useWeightValidation';
 import { navigateToCampaignCustomizerReturn } from '@/lib/campaign/customizer/campaignCustomizerNavigation';
 import { buildCampaignCustomizerReturnHref } from '@/lib/campaign/customizer/campaignCustomizerRoute';
 import {
-  campaignRefitWork,
   describeRefitChanges,
   extractMechBuildConfigFromUnitState,
 } from '@/lib/campaign/customizer/campaignCustomizerSession';
@@ -33,10 +31,8 @@ import { useUnitStore, useUnitStoreApi } from '@/stores/useUnitStore';
 import { formatCBills } from '@/types/campaign/Money';
 import { validateConstruction } from '@/utils/construction/constructionRules/validation';
 
-import {
-  useCampaignCustomizerSession,
-  type CampaignCustomizerSession,
-} from './CampaignCustomizerSessionContext';
+import { useCampaignCustomizerSession } from './CampaignCustomizerSessionContext';
+import { refitWorkOf } from './refitWorkOf';
 import { saveRefitDesign } from './saveRefitDesign';
 
 function validationTabFor(message: string): CustomizerTabId {
@@ -104,6 +100,7 @@ export function CampaignRefitCommandBar({
   const canOrder = Boolean(work?.refitClass);
   const quote =
     work?.refitClass && pendingOrderId === null ? quoteRefit(work) : null;
+  const isOrderable = isLegal && !quote?.limits.length;
   const canSaveRefit =
     (pendingOrderId !== null || canOrder) && !quote?.refusal && !isSaving;
 
@@ -213,8 +210,8 @@ export function CampaignRefitCommandBar({
           <h2 className="text-text-theme-primary text-sm font-semibold">
             Campaign Refit: {session.unit.unitName}
           </h2>
-          <Badge variant={isLegal ? 'success' : 'red'} size="sm">
-            {isLegal ? 'Valid Target' : 'Blocked Target'}
+          <Badge variant={isOrderable ? 'success' : 'red'} size="sm">
+            {isOrderable ? 'Valid Target' : 'Blocked Target'}
           </Badge>
           {isModified ? (
             <Badge variant="warning" size="sm">
@@ -351,22 +348,6 @@ export function CampaignRefitCommandBar({
         </Button>
       </div>
     </section>
-  );
-}
-
-function refitWorkOf(
-  session: CampaignCustomizerSession,
-  edited: UnitState,
-): IRefitWork {
-  return campaignRefitWork(
-    session.openedDesign,
-    {
-      editorUnitId: session.route.editorUnitId ?? edited.id,
-      unit: session.unit,
-      currentConfiguration: session.currentConfiguration,
-      rulesLevel: session.route.rulesLevel,
-    },
-    edited,
   );
 }
 

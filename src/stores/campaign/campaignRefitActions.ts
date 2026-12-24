@@ -27,8 +27,7 @@ import {
   cancelRefitOrder,
   createRefitOrder,
   getOpenRefitOrders,
-  refitPartsRefusal,
-  refitSystemsRefusal,
+  refitPartLimits,
 } from '@/lib/campaign/refit/refitPipeline';
 import {
   refitSupply,
@@ -110,13 +109,16 @@ function supplyRefit(campaign: ICampaign, work: IRefitWork) {
   const systems = work.systems.filter(
     ({ partId }) => !has(work.parts, partId) || has(toBuy, partId),
   );
+  const limits = refitPartLimits(campaign, toBuy, systems);
   return {
     fromStores,
     estimatedCost,
     price,
+    limits,
     refusal:
-      refitSystemsRefusal(campaign, systems) ??
-      orderPriceRefusal(campaign, price),
+      limits.length > 0
+        ? `This refit needs parts the campaign cannot buy. ${limits.join(' ')}`
+        : orderPriceRefusal(campaign, price),
   };
 }
 
@@ -124,6 +126,8 @@ function supplyRefit(campaign: ICampaign, work: IRefitWork) {
 export function quoteRefit(work: IRefitWork): {
   readonly price: number;
   readonly fromStores: IRefitSupply['fromStores'];
+  /** What it may not buy, one sentence a part; part of `refusal`. */
+  readonly limits: readonly string[];
   readonly refusal?: string;
 } | null {
   const campaign = getCampaignStoreForRoster()?.getState().campaign;
@@ -239,10 +243,7 @@ export async function commitRefitOrder(
       latest,
       params.work,
     );
-    const refusedNow =
-      refusal ??
-      (before && refitPartsRefusal(latest, before.design, construction.design));
-    if (refusedNow) return { applied: false, reason: refusedNow };
+    if (refusal) return { applied: false, reason: refusal };
     live = latest;
     const { inventory, lots } = takeFromStores(
       latest.partsInventory,

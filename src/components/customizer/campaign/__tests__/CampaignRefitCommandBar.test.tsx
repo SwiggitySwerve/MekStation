@@ -42,6 +42,7 @@ import { createMountedEquipment } from '@/types/equipment/MountedEquipment';
 import atlasDesign from '../../../../../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json';
 import { CampaignCustomizerSessionProvider } from '../CampaignCustomizerSessionContext';
 import { CampaignRefitCommandBar } from '../CampaignRefitCommandBar';
+import { useRefitPartLimits } from '../refitWorkOf';
 
 const mockPush = jest.fn();
 
@@ -86,6 +87,11 @@ const mockNavigateToCampaignCustomizerReturn =
   navigateToCampaignCustomizerReturn as jest.MockedFunction<
     typeof navigateToCampaignCustomizerReturn
   >;
+
+/** The part limits as the editor's issue list reads them. */
+function IssueList() {
+  return <p data-testid="issue-list">{useRefitPartLimits()?.join(' ')}</p>;
+}
 
 function renderCommandBar(options?: {
   readonly invalid?: boolean;
@@ -144,6 +150,7 @@ function renderCommandBar(options?: {
     >
       <UnitStoreContext.Provider value={store}>
         <CampaignRefitCommandBar onTabChange={onTabChange} />
+        <IssueList />
       </UnitStoreContext.Provider>
     </CampaignCustomizerSessionProvider>,
   );
@@ -158,7 +165,7 @@ describe('CampaignRefitCommandBar', () => {
     jest
       .mocked(quoteRefit)
       .mockReset()
-      .mockReturnValue({ price: 85_000, fromStores: [] });
+      .mockReturnValue({ price: 85_000, fromStores: [], limits: [] });
     mockCommitRefitOrder.mockReset().mockResolvedValue({
       applied: true,
       order: {
@@ -270,12 +277,26 @@ describe('CampaignRefitCommandBar', () => {
     const refusal = 'This costs 85,000 C-bills and the campaign has 10.';
     jest
       .mocked(quoteRefit)
-      .mockReturnValue({ price: 85_000, fromStores: [], refusal });
+      .mockReturnValue({ price: 85_000, fromStores: [], limits: [], refusal });
     renderCommandBar({ changed: true });
     expect(screen.getByTestId('campaign-refit-price')).toHaveTextContent(
       refusal,
     );
     expect(screen.getByTestId('campaign-refit-save')).toBeDisabled();
+    expect(screen.getByText('Valid Target')).toBeInTheDocument();
+  });
+
+  it('blocks a target the campaign may not buy, like the issue list', () => {
+    const limit = 'Small Cockpit is not made before 3060.';
+    jest.mocked(quoteRefit).mockReturnValue({
+      price: 85_000,
+      fromStores: [],
+      limits: [limit],
+      refusal: limit,
+    });
+    renderCommandBar({ changed: true });
+    expect(screen.getByText('Blocked Target')).toBeInTheDocument();
+    expect(screen.getByTestId('issue-list')).toHaveTextContent(limit);
   });
 
   it('names the parts that come from stores', () => {
@@ -288,6 +309,7 @@ describe('CampaignRefitCommandBar', () => {
         { partId: 'medium-laser', name: 'Medium Laser', quantity: 1 },
         { partId: 'heat-sink', name: 'Heat Sink', quantity: 2 },
       ],
+      limits: [],
     });
     renderCommandBar({ changed: true });
     expect(screen.getByTestId('campaign-refit-stores')).toHaveTextContent(
@@ -471,6 +493,7 @@ describe('CampaignRefitCommandBar loadout changes', () => {
       .mockImplementation((work) => ({
         price: refitPartsCost(createDefaultCampaignOptions(), work),
         fromStores: [],
+        limits: [],
       }));
     mockCommitRefitOrder
       .mockReset()

@@ -137,10 +137,10 @@ function saveRefitDesign(changes: Partial<typeof atlas> = {}) {
   };
 }
 
-const orderRefit = (design = saveRefitDesign()) =>
+const orderRefit = (design = saveRefitDesign(), work = WORK) =>
   commitRefitOrder({
     unitId: UNIT,
-    work: WORK,
+    work,
     targetConfiguration: target,
     saveDesign: async () => design,
   });
@@ -572,7 +572,6 @@ it.each([
   ['refuses when stores hold only some of those parts', 1, false],
   ['fits parts in stores that the campaign may not buy', 2, true],
 ])('%s', async (_name, inStock, applied) => {
-  // The design the unit has now, which the parts to buy are counted against.
   jest
     .spyOn(getCanonicalUnitService(), 'getById')
     .mockResolvedValue(atlas as never);
@@ -600,7 +599,19 @@ it.each([
           ]
         : [],
     });
-  const result = await orderRefit(saveClanLaserDesign());
+  const laser = {
+    partId: 'clan-er-medium-laser',
+    value: 80_000,
+    stock: {
+      partId: 'clan-er-medium-laser',
+      name: 'ER Medium Laser (Clan)',
+      quantity: 1,
+    },
+  };
+  const result = await orderRefit(saveClanLaserDesign(), {
+    ...WORK,
+    parts: [laser, laser],
+  });
   expect(result.applied).toBe(applied);
   if (applied) return;
   expect(result.reason).toBe(

@@ -25,7 +25,8 @@ A single-tech design uses its own date side; mixed-tech small cockpits use
 the earliest side. The validation year (explicit campaign year when supplied,
 otherwise design introduction) permits dates through year + 5 inclusively.
 Unknown definitions have no available date to test. No chassis exceptions
-or changes to catalog dates belong in this rule.
+or changes to catalog dates belong in this rule. In a campaign refit the
+campaign's own part limits (`campaignPartLimits`) take its place.
 
 `packages/engine/src/utils/validation/mechValidationProjection.ts` is the React-free owner of
 editor construction selections and the full `IValidatableUnit` projection.

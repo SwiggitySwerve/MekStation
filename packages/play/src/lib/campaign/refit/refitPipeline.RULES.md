@@ -26,12 +26,14 @@ use its predicates instead of repeating status classifications.
   An order the campaign cannot pay for is refused before its design is saved.
   The order keeps what was paid (`price`); an older order has none.
   Cancelling before any hour of work returns it. Afterwards nothing comes
-  back, as in MekHQ. Orders reserve no parts.
+  back, as in MekHQ. An order takes the stored parts it uses at once.
 - A refit that must still buy a part the campaign may not order is refused,
   naming each part once; parts in stores can still be fitted
-  (`refitPartsRefusal`, which asks `partOrderRefusal`). It is checked when the
-  order is placed, from the saved design's critical slots, so the design stays
-  in the library. A running order is not asked again. The server has no refit
+  (`refitPartLimits`, which asks `partOrderRefusal` and `systemPartRefusal`).
+  The refit bar, the editor's issue list and the order read the same answer.
+  In a campaign refit it takes the place of the editor's check against the
+  design's own year (`BattleMechIntroductionYear`), so with the campaign's year
+  limit off no year is asked about. A running order is not asked again. The server has no refit
   admission check.
 - Old saves may contain duplicate open orders. Reads and serialization
   preserve every order. The day processor pauses all orders for that unit,
