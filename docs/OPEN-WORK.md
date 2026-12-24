@@ -78,6 +78,7 @@ Take an item off when it is built. Add one when you leave something undone.
 - **Solo campaign days, the rest.** Turnover, maintenance checks and calendar events run on the days an order takes. Prisoner, captive and contract events and the unit market do not. A hired doctor treats nobody there. Only the latest order's results are shown. Campaigns from before keep days without checks. _Where:_ `packages/play/src/lib/campaign/recovery/soloDayChecks.ts`.
 - **Solo campaigns keep their preset options.** The Solo desk cannot turn on Advanced Medical or fatigue. When it can, it also needs a rest order for somebody who is only tired. A Solo rest also ignores `healingRateMultiplier` (2 in the Casual preset). _Where:_ `packages/play/src/lib/campaign/recovery/`.
 - **Getting back into your own campaign.** Losing the browser's owner credential locks the owner out, with no recovery route. Any route must not hand the campaign to someone else. _Where:_ `packages/server/src/lib/campaign/authority/soloAuthority.RULES.md`.
+- **A false save conflict after two lost answers.** When a save reaches the server, its answer is lost and the page writes again before it reads the campaign, the second write is refused and saving stops with a conflict. No edit is lost; the player has to choose a copy. The pending-write marker names only the last write of each kind. The model check ends 3 of its 1,464 schedules this way. _Where:_ `packages/play/src/lib/campaign/persistence/campaignPendingWrite.ts`, `campaignPendingWriteSchedules.modelCheck.test.ts`.
 
 ## Battles and rules
 
@@ -184,6 +185,7 @@ Take an item off when it is built. Add one when you leave something undone.
 
 - **Small faults on the battle screen.** The review and replay tables of a solo battle have a Pilot Wounds column for vehicles, always 0 (`src/components/gameplay/soloReview/`). At 390 pixels "Elemental Squad" is cut to "Element". Route cost chips overlap when a move goes back over its own hexes. After a failed stand the map shows no reach, and the next try is hidden under More Movement Options.
 - **Counts still written with "(s)".** The customizer's "unit(s)" and the inspector's "location(s) destroyed". _Where:_ `useMultiUnitTabsController`, `useUnitInspectorProjection`.
+- **Results on small phones and in co-op.** The match report table is 14 pixels too wide at 320 pixels, and co-op rows in the replay list say "BV not recorded". _Where:_ `src/components/gameplay/post-battle/`, `src/components/replay-library/ReplayLibraryList.tsx`.
 
 ## Desktop app and data
 
