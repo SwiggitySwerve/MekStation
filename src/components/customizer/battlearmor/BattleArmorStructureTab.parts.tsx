@@ -1,5 +1,5 @@
 /**
- * Battle Armor Structure Tab — Movement & Propulsion Section
+ * Battle Armor Movement & Propulsion Section (the Jump/UMU tab)
  *
  * Exposes controlled inputs for motion type, ground MP, jump/VTOL MP, UMU MP,
  * and Mechanical Jump Boosters bound to existing `useBattleArmorStore` actions.
@@ -11,13 +11,16 @@
 
 import React from 'react';
 
-import { Checkbox } from '@/components/ui/Checkbox';
-import { Input, Select } from '@/components/ui/Input';
+import { Select } from '@/components/ui/Input';
 import { useBattleArmorStore } from '@/stores/useBattleArmorStore';
 import { SquadMotionType } from '@/types/unit/BaseUnitInterfaces';
 
-import { EditorCard } from '../shared/EditorParts';
-import { customizerStyles as cs } from '../styles';
+import {
+  CheckField,
+  CountField,
+  EditorCard,
+  FieldGrid,
+} from '../shared/EditorParts';
 
 const MOTION_TYPE_OPTIONS = [
   SquadMotionType.FOOT,
@@ -51,7 +54,7 @@ export function BattleArmorMovementSection({
 
   return (
     <EditorCard title="Movement">
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
+      <FieldGrid>
         <Select
           id="ba-motion-type"
           variant="compact"
@@ -63,49 +66,41 @@ export function BattleArmorMovementSection({
           disabled={readOnly}
           options={MOTION_TYPE_OPTIONS}
         />
-        <Input
+        <CountField
           id="ba-ground-mp"
-          variant="compact"
           label="Ground MP"
-          type="number"
           value={groundMP}
-          onChange={(e) => !readOnly && setGroundMP(Number(e.target.value))}
+          onChange={(next) => !readOnly && setGroundMP(next)}
           disabled={readOnly}
           min={0}
           max={5}
         />
-        <Input
+        <CountField
           id="ba-jump-mp"
-          variant="compact"
           label="Jump MP"
-          type="number"
           value={jumpMP}
-          onChange={(e) => !readOnly && setJumpMP(Number(e.target.value))}
+          onChange={(next) => !readOnly && setJumpMP(next)}
           disabled={readOnly}
           min={0}
           max={7}
         />
-        <Input
+        <CountField
           id="ba-umu-mp"
-          variant="compact"
           label="UMU MP"
-          type="number"
           value={umuMP}
-          onChange={(e) => !readOnly && setUmuMP(Number(e.target.value))}
+          onChange={(next) => !readOnly && setUmuMP(next)}
           disabled={readOnly}
           min={0}
           max={5}
         />
-      </div>
-      <div className={cs.layout.divider}>
-        <Checkbox
+        <CheckField
           id="ba-mechanical-jump-boosters"
           label="Mechanical Jump Boosters"
           checked={hasMechanicalJumpBoosters}
           onChange={(next) => !readOnly && setMechanicalJumpBoosters(next)}
           disabled={readOnly}
         />
-      </div>
+      </FieldGrid>
     </EditorCard>
   );
 }

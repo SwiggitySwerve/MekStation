@@ -722,7 +722,7 @@ describe('AerospaceArmorTab FWS controls & delegated real figures', () => {
 
 describe('FixedWingSupportFields independent Armor Tech Rating and honest BAR', () => {
   it('renders independent Armor Tech Rating (A-F) without touching Structural or Engine tech ratings', () => {
-    const { store } = renderFwsFields(
+    const { store } = renderFwsArmorTab(
       { id: 'fws-fields-atr', tonnage: 40 },
       {
         usesBarArmor: true,
@@ -757,11 +757,11 @@ describe('FixedWingSupportFields independent Armor Tech Rating and honest BAR', 
     expect(screen.getByRole('combobox', { name: 'BAR' })).toHaveValue('5');
     expect(screen.getByText(/BAR 10 \(rating 5\)/)).toBeInTheDocument();
     expect(
-      screen.getByRole('combobox', { name: 'Armor Tech Rating' }),
-    ).toBeEnabled();
+      screen.getByTestId('fixed-wing-armor-tech-rating'),
+    ).toHaveTextContent('F');
     split.unmount();
 
-    // Non-BAR armor: disables BAR & Armor Tech Rating and notes non-BAR protection
+    // Non-BAR armor: disables BAR and notes non-BAR protection
     const nonBar = renderFwsFields(
       { id: 'fws-fields-nonbar', tonnage: 50 },
       {
@@ -773,13 +773,10 @@ describe('FixedWingSupportFields independent Armor Tech Rating and honest BAR', 
       },
     );
     expect(screen.getByRole('combobox', { name: 'BAR' })).toBeDisabled();
-    expect(
-      screen.getByRole('combobox', { name: 'Armor Tech Rating' }),
-    ).toBeDisabled();
     expect(screen.getByText(/Standard/i)).toBeInTheDocument();
     nonBar.unmount();
 
-    // Patchwork armor: disables BAR & Armor Tech Rating and notes patchwork
+    // Patchwork armor: disables BAR and notes patchwork
     renderFwsFields(
       { id: 'fws-fields-patchwork', tonnage: 50 },
       {
@@ -789,9 +786,6 @@ describe('FixedWingSupportFields independent Armor Tech Rating and honest BAR', 
       },
     );
     expect(screen.getByRole('combobox', { name: 'BAR' })).toBeDisabled();
-    expect(
-      screen.getByRole('combobox', { name: 'Armor Tech Rating' }),
-    ).toBeDisabled();
     expect(screen.getByText(/Patchwork/i)).toBeInTheDocument();
   });
 });

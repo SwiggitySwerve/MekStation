@@ -705,8 +705,12 @@ for (const viewport of VIEWPORTS) {
           await expect(
             fields.getByRole('combobox', { name: 'BAR', exact: true }),
           ).toHaveValue('2');
-          // Boomerang's catalog record supplies all three ratings.
-          for (const label of ['Structural', 'Engine', 'Armor']) {
+          // Boomerang's catalog record supplies all three ratings. The armor
+          // rating is set on the Armor tab.
+          await expect(
+            fields.getByTestId('fixed-wing-armor-tech-rating'),
+          ).toHaveText('D');
+          for (const label of ['Structural', 'Engine']) {
             const rating = fields.getByRole('combobox', {
               name: `${label} Tech Rating`,
             });
@@ -737,7 +741,6 @@ for (const viewport of VIEWPORTS) {
             'bar',
             'structure-tech',
             'engine-tech',
-            'armor-tech',
           ].entries())
             await fields
               .locator('label')
@@ -746,8 +749,8 @@ for (const viewport of VIEWPORTS) {
                 path: testInfo.outputPath(`fws-${name}-${viewport.name}.png`),
                 animations: 'disabled',
               });
-          await fields.locator('dl').screenshot({
-            path: testInfo.outputPath(`fws-facts-${viewport.name}.png`),
+          await fields.screenshot({
+            path: testInfo.outputPath(`fws-fields-${viewport.name}.png`),
             animations: 'disabled',
           });
         } else if (unit.panel) {
@@ -865,6 +868,10 @@ for (const viewport of VIEWPORTS) {
           const maximum = await velocity
             .getByTestId('aerospace-max-thrust')
             .innerText();
+          await section(page, 'Structure');
+          await expect(
+            shell.getByTestId('aerospace-structure-thrust'),
+          ).toHaveText(`${editedThrust} / ${maximum}`);
           // Boomerang uses a small support chassis, a D-rated engine and a
           // propeller. Each fuel point costs 12 kg (MegaMek 48fcb2f64,
           // FixedWingSupport.java:157-179). Edit a whole number of points.
@@ -879,13 +886,9 @@ for (const viewport of VIEWPORTS) {
             : shell.getByText(/fuel points \(/);
           if (support) await expect(points).toHaveValue('208');
           const pointSummary = support ? undefined : await points.innerText();
+          await section(page, 'Velocity');
+          await expect(thrust).toHaveValue(editedThrust);
           await section(page, 'Structure');
-          await expect(
-            shell.getByTestId('aerospace-safe-thrust-input'),
-          ).toHaveValue(editedThrust);
-          await expect(shell.getByTestId('aerospace-max-thrust')).toHaveText(
-            maximum,
-          );
           await expect(fuel).toHaveValue(editedMass);
           if (pointSummary === undefined)
             await expect(points).toHaveValue('208');
@@ -2689,9 +2692,7 @@ test.describe('library persistence and printing', () => {
       await section(page, 'Structure');
       await expect(page.getByRole('radio', { name: 'Quad' })).toBeChecked();
       await expect(
-        page
-          .locator('section:has(> div > h3:text-is("Chassis Type"))')
-          .getByRole('radio'),
+        page.getByRole('group', { name: 'Chassis Type' }).getByRole('radio'),
       ).toHaveCount(3);
       await expect(tonnage(page)).toHaveValue('13');
       await expect(

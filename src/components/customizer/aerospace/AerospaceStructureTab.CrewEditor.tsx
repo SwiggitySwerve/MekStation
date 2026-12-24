@@ -1,8 +1,8 @@
 import React from 'react';
 
-import { Stepper } from '@/components/ui/Stepper';
 import { formatTons } from '@/utils/formatting';
 
+import { CountField } from '../shared/EditorParts';
 import { customizerStyles as cs } from '../styles';
 
 interface CrewEditorProps {
@@ -51,26 +51,20 @@ export function CrewEditor({
 
       <div className="space-y-4">
         {rows.map(({ id, label, tons, value, onChange }) => (
-          <div key={id}>
-            <div className={cs.text.label}>{label}</div>
-            <div className="mt-1 flex items-center gap-2">
-              <Stepper
-                label={label}
-                value={value}
-                min={0}
-                onChange={onChange}
-                disabled={readOnly}
-                testIds={{
-                  decrease: `aerospace-${id}-decrease`,
-                  input: `aerospace-${id}-input`,
-                  increase: `aerospace-${id}-increase`,
-                }}
-              />
-              <span className={cs.text.secondary}>
-                × {formatTons(tons)} each
-              </span>
-            </div>
-          </div>
+          <CountField
+            key={id}
+            label={label}
+            note={`× ${formatTons(tons)} each`}
+            value={value}
+            min={0}
+            onChange={onChange}
+            disabled={readOnly}
+            testIds={{
+              decrease: `aerospace-${id}-decrease`,
+              input: `aerospace-${id}-input`,
+              increase: `aerospace-${id}-increase`,
+            }}
+          />
         ))}
       </div>
     </section>

@@ -22,7 +22,7 @@ export function BattleArmorAPWeaponsTab({
     <div className={className} data-testid="ba-ap-weapons-tab">
       <div className={cs.panel.main}>
         <BattleArmorMountChoice kind="ap" readOnly={readOnly} />
-        <h3 className={cs.text.sectionTitle}>Assignments</h3>
+        <h3 className={`${cs.text.sectionTitle} mt-4`}>Assignments</h3>
         {rows.length ? (
           <ul className="divide-border-theme-subtle divide-y">
             {rows.map((row) => (

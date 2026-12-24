@@ -1,7 +1,6 @@
 import React, { useId, useState } from 'react';
 
 import { Input, Select } from '@/components/ui/Input';
-import { Stepper } from '@/components/ui/Stepper';
 import { useAerospaceStore } from '@/stores/useAerospaceStore';
 import { EngineType } from '@/types/construction/EngineType';
 import {
@@ -11,7 +10,7 @@ import {
 import { fwsEditorFuelMetrics } from '@/utils/construction/aerospace/fixedWingSupportEditorFuel';
 import { isSmallSupportVehicle } from '@/utils/construction/vehicle/engine';
 
-import { DerivedValue } from '../shared/EditorParts';
+import { DerivedValue, SetOnTab } from '../shared/EditorParts';
 import { customizerStyles as cs } from '../styles';
 import { SelectOptions } from '../tabs/SelectOptions';
 import {
@@ -42,7 +41,7 @@ function SupportFuelFields({ readOnly }: EngineSectionProps) {
   const disabled = readOnly || kgPerPoint === 0;
   const mass = tons === undefined ? '' : small ? Math.round(tons * 1000) : tons;
   return (
-    <div className="grid grid-cols-2 gap-2">
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
       <Input
         variant="compact"
         label="Fuel Points"
@@ -76,7 +75,7 @@ function SupportFuelFields({ readOnly }: EngineSectionProps) {
       />
       <p
         id={rateId}
-        className="text-text-theme-secondary col-span-2 text-xs"
+        className="text-text-theme-secondary text-xs sm:col-span-2"
         aria-live="polite"
       >
         {kgPerPoint === undefined
@@ -113,7 +112,6 @@ export function EngineSection({
   const setAerospaceEngineType = useAerospaceStore(
     (s) => s.setAerospaceEngineType,
   );
-  const setSafeThrust = useAerospaceStore((s) => s.setSafeThrust);
   const setFuelTons = useAerospaceStore((s) => s.setFuelTons);
 
   return (
@@ -152,32 +150,13 @@ export function EngineSection({
           <SelectOptions options={LEGACY_ENGINE_TYPE_OPTIONS} />
         </Select>
 
-        <div>
-          <div className={cs.text.label}>Safe Thrust</div>
-          <div className="mt-1 flex items-center gap-2">
-            <Stepper
-              label="Safe Thrust"
-              value={safeThrust}
-              min={1}
-              max={12}
-              onChange={(next) =>
-                setSafeThrust(Math.max(1, Math.min(12, next)))
-              }
-              disabled={readOnly}
-              testIds={{
-                decrease: 'aerospace-thrust-decrease',
-                input: 'aerospace-safe-thrust-input',
-                increase: 'aerospace-thrust-increase',
-              }}
-            />
-            <span
-              className={cs.text.secondary}
-              data-testid="aerospace-max-thrust"
-            >
-              (Max: {maxThrust})
-            </span>
-          </div>
-        </div>
+        <DerivedValue
+          label="Safe / Max Thrust"
+          note={<SetOnTab tab="Velocity" />}
+          data-testid="aerospace-structure-thrust"
+        >
+          {safeThrust} / {maxThrust}
+        </DerivedValue>
 
         <DerivedValue label="Engine Rating">{engineRating}</DerivedValue>
 
@@ -187,6 +166,7 @@ export function EngineSection({
           <Input
             variant="compact"
             label="Fuel Tonnage"
+            suffix="t"
             description={`${fuelPoints} fuel points (${aerospaceEngineType})`}
             type="number"
             value={fuelTons}

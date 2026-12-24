@@ -9,10 +9,9 @@
  * holds NO store reference, so it can be unit-tested in isolation and reused
  * by every per-type Overview wrapper.
  *
- * `techBase` is rendered read-only: only BattleArmor and Infantry stores have
- * a `setTechBase` action, and editing tech base after construction is a
- * deeper change than this panel covers. Weight-bearing families supply their
- * own Structure field so Overview cannot bypass its limits or refusal messages.
+ * `techBase` can be chosen where the store has a `setTechBase` action (Battle
+ * Armor and infantry) and is a plain value elsewhere. The tonnage is a plain
+ * value too: it is set on the Structure tab, beside what it limits.
  */
 
 import React from 'react';
@@ -20,11 +19,14 @@ import React from 'react';
 import { Input, Select } from '@/components/ui/Input';
 import { ALL_RULES_LEVELS, RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
+import { formatTonnage } from '@/utils/physical/tonnage';
 
 import {
   DerivedValue,
   EditorCard,
+  FieldGrid,
   ReadOnlyNotice,
+  SetOnTab,
 } from '../shared/EditorParts';
 import { customizerStyles as cs } from '../styles';
 
@@ -47,10 +49,9 @@ export interface NonMechIdentityPanelProps {
   year: number;
   /** Rules / tech level. */
   rulesLevel: RulesLevel;
-  /** Tech base — rendered read-only (see file header). */
   techBase: TechBase;
-  /** The same control used in the family’s Structure tab. */
-  tonnageField?: React.ReactElement;
+  /** Tons, on the weight-bearing types. */
+  tonnage?: number;
 
   // --- Change callbacks ---
   onChassisChange: (chassis: string) => void;
@@ -58,6 +59,8 @@ export interface NonMechIdentityPanelProps {
   onMulIdChange: (mulId: string) => void;
   onYearChange: (year: number) => void;
   onRulesLevelChange: (rulesLevel: RulesLevel) => void;
+  /** Without it the tech base is a plain value. */
+  onTechBaseChange?: (techBase: TechBase) => void;
 
   /** Read-only mode — disables every input. */
   readOnly?: boolean;
@@ -81,12 +84,13 @@ export function NonMechIdentityPanel({
   year,
   rulesLevel,
   techBase,
-  tonnageField,
+  tonnage,
   onChassisChange,
   onModelChange,
   onMulIdChange,
   onYearChange,
   onRulesLevelChange,
+  onTechBaseChange,
   readOnly = false,
   className = '',
 }: NonMechIdentityPanelProps): React.ReactElement {
@@ -96,80 +100,96 @@ export function NonMechIdentityPanel({
       data-testid="non-mech-identity-panel"
     >
       <EditorCard title="Basic Information">
-        <div className={cs.layout.formStack}>
-          {/* Chassis / Model / MUL ID */}
-          <div className={cs.layout.threeColumn}>
-            <Input
-              variant="compact"
-              type="text"
-              id="nonMechChassis"
-              label="Chassis"
-              value={chassis}
-              onChange={(e) => onChassisChange(e.target.value)}
-              disabled={readOnly}
-              placeholder="New"
-            />
-            <Input
-              variant="compact"
-              type="text"
-              id="nonMechModel"
-              label="Model"
-              value={model}
-              onChange={(e) => onModelChange(e.target.value)}
-              disabled={readOnly}
-              placeholder={unitTypeLabel}
-            />
-            <Input
-              variant="compact"
-              type="text"
-              id="nonMechMulId"
-              label="MUL ID"
-              value={mulId}
-              // Numbers and hyphens only; empty input collapses to the `-1`
-              // sentinel used everywhere for non-canonical custom units.
-              onChange={(e) =>
-                onMulIdChange(e.target.value.replace(/[^0-9-]/g, '') || '-1')
-              }
-              disabled={readOnly}
-              placeholder="-1"
-            />
-          </div>
-
-          {/* Year / Tech Level / Tonnage-or-TechBase */}
-          <div className={cs.layout.threeColumn}>
-            <Input
-              variant="compact"
-              type="number"
-              id="nonMechYear"
-              label="Year"
-              value={year}
-              onChange={(e) => {
-                const next = parseInt(e.target.value, 10);
-                if (next > 0) onYearChange(next);
-              }}
-              disabled={readOnly}
-              min={2000}
-              max={3200}
-              className={cs.input.noSpinners}
-            />
+        <FieldGrid>
+          <Input
+            variant="compact"
+            type="text"
+            id="nonMechChassis"
+            label="Chassis"
+            value={chassis}
+            onChange={(e) => onChassisChange(e.target.value)}
+            disabled={readOnly}
+            placeholder="New"
+          />
+          <Input
+            variant="compact"
+            type="text"
+            id="nonMechModel"
+            label="Model"
+            value={model}
+            onChange={(e) => onModelChange(e.target.value)}
+            disabled={readOnly}
+            placeholder={unitTypeLabel}
+          />
+          <Input
+            variant="compact"
+            type="text"
+            id="nonMechMulId"
+            label="MUL ID"
+            value={mulId}
+            // Numbers and hyphens only; empty input collapses to the `-1`
+            // sentinel used everywhere for non-canonical custom units.
+            onChange={(e) =>
+              onMulIdChange(e.target.value.replace(/[^0-9-]/g, '') || '-1')
+            }
+            disabled={readOnly}
+            placeholder="-1"
+          />
+          <Input
+            variant="compact"
+            type="number"
+            id="nonMechYear"
+            label="Year"
+            value={year}
+            onChange={(e) => {
+              const next = parseInt(e.target.value, 10);
+              if (next > 0) onYearChange(next);
+            }}
+            disabled={readOnly}
+            min={2000}
+            max={3200}
+            className={cs.input.noSpinners}
+          />
+          <Select
+            variant="compact"
+            id="nonMechRulesLevel"
+            label="Tech Level"
+            value={rulesLevel}
+            onChange={(e) => onRulesLevelChange(e.target.value as RulesLevel)}
+            disabled={readOnly}
+            options={ALL_RULES_LEVELS.map((level) => ({
+              value: level,
+              label: level,
+            }))}
+          />
+          {onTechBaseChange ? (
             <Select
               variant="compact"
-              id="nonMechRulesLevel"
-              label="Tech Level"
-              value={rulesLevel}
-              onChange={(e) => onRulesLevelChange(e.target.value as RulesLevel)}
+              label="Tech Base"
+              value={techBase}
+              onChange={(e) => onTechBaseChange(e.target.value as TechBase)}
               disabled={readOnly}
-              options={ALL_RULES_LEVELS.map((level) => ({
-                value: level,
-                label: level,
+              options={[TechBase.INNER_SPHERE, TechBase.CLAN].map((base) => ({
+                value: base,
+                label: base,
               }))}
+              data-testid="non-mech-tech-base"
             />
-            {tonnageField}
+          ) : (
             <DerivedValue label="Tech Base" data-testid="non-mech-tech-base">
               {techBase}
             </DerivedValue>
-          </div>
-        </div>
+          )}
+          {tonnage !== undefined && (
+            <DerivedValue
+              label="Tonnage"
+              note={<SetOnTab tab="Structure" />}
+              data-testid="non-mech-tonnage"
+            >
+              {formatTonnage(tonnage)} t
+            </DerivedValue>
+          )}
+        </FieldGrid>
       </EditorCard>
 
       {readOnly && <ReadOnlyNotice unit="unit" />}

@@ -9,17 +9,14 @@
 
 import React from 'react';
 
-import { UnitIdentityCard } from '../shared/EditorParts';
 import {
   useProtoMechChassisControls,
-  useProtoMechIdentityControls,
   useProtoMechMovementControls,
   useProtoMechTonnageControls,
 } from './ProtoMechStructureTab.logic';
 import {
-  ProtoMechChassisTypeSection,
+  ProtoMechChassisSection,
   ProtoMechMovementSection,
-  ProtoMechTonnageSection,
 } from './ProtoMechStructureTab.sections';
 
 interface ProtoMechStructureTabProps {
@@ -29,25 +26,17 @@ interface ProtoMechStructureTabProps {
 export function ProtoMechStructureTab({
   readOnly = false,
 }: ProtoMechStructureTabProps): React.ReactElement {
-  const identityControls = useProtoMechIdentityControls(readOnly);
   const chassisControls = useProtoMechChassisControls(readOnly);
   const tonnageControls = useProtoMechTonnageControls(readOnly);
   const movementControls = useProtoMechMovementControls(readOnly);
 
   return (
     <div className="space-y-6">
-      <UnitIdentityCard
-        chassis={identityControls.chassis}
-        model={identityControls.model}
+      <ProtoMechChassisSection
         readOnly={readOnly}
-        onChassisChange={identityControls.handleChassisNameChange}
-        onModelChange={identityControls.handleModelChange}
+        chassis={chassisControls}
+        tonnage={tonnageControls}
       />
-      <ProtoMechChassisTypeSection
-        readOnly={readOnly}
-        controls={chassisControls}
-      />
-      <ProtoMechTonnageSection readOnly={readOnly} controls={tonnageControls} />
       <ProtoMechMovementSection
         readOnly={readOnly}
         controls={movementControls}

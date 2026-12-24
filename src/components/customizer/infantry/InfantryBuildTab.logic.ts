@@ -50,8 +50,8 @@ export interface InfantryPlatoonControls {
   groundMP: number;
   jumpMP: number;
   handleMotiveChange: (event: ChangeEvent<HTMLSelectElement>) => void;
-  handleSquadsChange: (event: ChangeEvent<HTMLInputElement>) => void;
-  handleTroopersPerSquadChange: (event: ChangeEvent<HTMLInputElement>) => void;
+  handleSquadsChange: (count: number) => void;
+  handleTroopersPerSquadChange: (count: number) => void;
   /** Why the last Troopers / Squad entry was refused, if it was. */
   troopersPerSquadRefusal: string | undefined;
 }
@@ -141,10 +141,10 @@ export function useInfantryPlatoonControls(
   );
 
   const handleSquadsChange = useCallback(
-    (event: ChangeEvent<HTMLInputElement>) => {
+    (count: number) => {
       if (!readOnly) {
         setPlatoonComposition({
-          squads: clampPlatoonCount(Number(event.target.value)),
+          squads: clampPlatoonCount(count),
           troopersPerSquad: platoonComposition.troopersPerSquad,
         });
       }
@@ -153,11 +153,11 @@ export function useInfantryPlatoonControls(
   );
 
   const handleTroopersPerSquadChange = useCallback(
-    (event: ChangeEvent<HTMLInputElement>) => {
+    (count: number) => {
       if (readOnly) {
         return;
       }
-      const troopersPerSquad = clampPlatoonCount(Number(event.target.value));
+      const troopersPerSquad = clampPlatoonCount(count);
       const refusal = troopersPerSquadRefusal(
         troopersPerSquad,
         secondaryWeapon,

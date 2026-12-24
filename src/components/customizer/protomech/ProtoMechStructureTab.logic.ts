@@ -100,8 +100,8 @@ export interface ProtoMechMovementControls {
   canJump: boolean;
   isGliderChassis: boolean;
   hasMyomerBooster: boolean;
-  handleWalkMPChange: (event: ChangeEvent<HTMLInputElement>) => void;
-  handleJumpMPChange: (event: ChangeEvent<HTMLInputElement>) => void;
+  handleWalkMPChange: (next: number) => void;
+  handleJumpMPChange: (next: number) => void;
   handleMyomerBoosterChange: (checked: boolean) => void;
 }
 
@@ -270,18 +270,18 @@ export function useProtoMechMovementControls(
   );
 
   const handleWalkMPChange = useCallback(
-    (event: ChangeEvent<HTMLInputElement>) => {
+    (next: number) => {
       if (!readOnly) {
-        setWalkMP(Number(event.target.value));
+        setWalkMP(next);
       }
     },
     [readOnly, setWalkMP],
   );
 
   const handleJumpMPChange = useCallback(
-    (event: ChangeEvent<HTMLInputElement>) => {
+    (next: number) => {
       if (!readOnly) {
-        setJumpMP(Number(event.target.value));
+        setJumpMP(next);
       }
     },
     [readOnly, setJumpMP],

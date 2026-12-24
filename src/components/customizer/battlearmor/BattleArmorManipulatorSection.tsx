@@ -4,7 +4,7 @@ import { Select } from '@/components/ui/Input';
 import { useBattleArmorStore } from '@/stores/useBattleArmorStore';
 import { ManipulatorType } from '@/types/unit/PersonnelInterfaces';
 
-import { EditorCard } from '../shared/EditorParts';
+import { EditorCard, FieldGrid } from '../shared/EditorParts';
 
 const MANIPULATOR_OPTIONS = Object.values(ManipulatorType).map((type) => ({
   value: type,
@@ -26,7 +26,7 @@ export function BattleArmorManipulatorSection({
   ] as const;
   return (
     <EditorCard title="Manipulators">
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+      <FieldGrid>
         {sides.map(([label, manipulator, setManipulator]) => (
           <Select
             key={label}
@@ -40,7 +40,7 @@ export function BattleArmorManipulatorSection({
             options={MANIPULATOR_OPTIONS}
           />
         ))}
-      </div>
+      </FieldGrid>
     </EditorCard>
   );
 }

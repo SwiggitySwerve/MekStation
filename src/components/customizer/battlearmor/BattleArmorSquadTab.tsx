@@ -6,8 +6,6 @@
 
 import React, { useCallback } from 'react';
 
-import { Checkbox } from '@/components/ui/Checkbox';
-import { Input } from '@/components/ui/Input';
 import {
   useBattleArmorStore,
   useBattleArmorStoreApi,
@@ -19,13 +17,18 @@ import { getBattleArmorMaxArmorPoints } from '@/utils/construction/battlearmor/w
 import { smallUnitEquipmentName } from '@/utils/construction/smallUnitEquipmentName';
 
 import { EquipmentBrowser } from '../equipment/EquipmentBrowser';
-import { EditorCard } from '../shared/EditorParts';
+import {
+  CheckField,
+  CountField,
+  DerivedValue,
+  EditorCard,
+  FieldGrid,
+  SetOnTab,
+} from '../shared/EditorParts';
 import {
   MountedEquipmentCard,
   MountedEquipmentRow,
 } from '../shared/MountedEquipment';
-import { customizerStyles as cs } from '../styles';
-import { BattleArmorMountChoice } from './BattleArmorMountChoice';
 import { BattleArmorPipGrid } from './BattleArmorPipGrid';
 
 const LOCATION_OPTIONS: { value: BattleArmorLocation; label: string }[] = [
@@ -52,6 +55,8 @@ export function BattleArmorSquadTab({
   const maxArmorPoints = getBattleArmorMaxArmorPoints(weightClass);
   const armorExceedsCap =
     maxArmorPoints !== undefined && armorPerTrooper > maxArmorPoints;
+  const hasAPMount = useBattleArmorStore((s) => s.hasAPMount);
+  const hasModularMount = useBattleArmorStore((s) => s.hasModularMount);
   const hasTurretMount = useBattleArmorStore((s) => s.hasTurretMount);
   const equipment = useBattleArmorStore((s) => s.equipment);
 
@@ -76,71 +81,60 @@ export function BattleArmorSquadTab({
   return (
     <div className={`space-y-6 ${className}`}>
       <EditorCard title="Squad Configuration">
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <div>
-            <Input
-              variant="compact"
-              label="Squad Size"
-              data-build-field="ba-squad-size"
-              type="number"
-              value={squadSize}
-              onChange={(e) =>
-                !readOnly && setSquadSize(Number(e.target.value))
-              }
-              disabled={readOnly}
-              min={1}
-              max={6}
-            />
-            <p className={cs.text.secondary}>Number of troopers (1-6)</p>
-          </div>
-          <div>
-            <Input
-              id="ba-armor-per-trooper"
-              variant="compact"
-              label="Armor/Trooper"
-              type="number"
-              value={armorPerTrooper}
-              onChange={(e) =>
-                !readOnly && setArmorPerTrooper(Number(e.target.value))
-              }
-              disabled={readOnly}
-              min={0}
-              max={maxArmorPoints}
-              step={1}
-              aria-invalid={armorExceedsCap}
-            />
-            {armorExceedsCap ? (
-              <p
-                role="alert"
-                data-testid="ba-armor-cap-error"
-                className="mt-1 text-xs text-red-400"
-              >
-                Armor per trooper ({armorPerTrooper}) exceeds maximum (
-                {maxArmorPoints}) for {weightClass}
-              </p>
-            ) : (
-              <p className={cs.text.secondary}>
-                Total squad armor: {squadSize * armorPerTrooper}
-                {maxArmorPoints !== undefined
-                  ? ` (max ${maxArmorPoints}/trooper)`
-                  : ''}
-              </p>
-            )}
-          </div>
-        </div>
+        <FieldGrid>
+          <CountField
+            label="Squad Size"
+            note="Number of troopers (1-6)"
+            value={squadSize}
+            onChange={(next) => !readOnly && setSquadSize(next)}
+            disabled={readOnly}
+            min={1}
+            max={6}
+            inputProps={{ 'data-build-field': 'ba-squad-size' }}
+          />
+          <CountField
+            id="ba-armor-per-trooper"
+            label="Armor/Trooper"
+            note={`Total squad armor: ${squadSize * armorPerTrooper}${
+              maxArmorPoints !== undefined
+                ? ` (max ${maxArmorPoints}/trooper)`
+                : ''
+            }`}
+            error={
+              armorExceedsCap &&
+              `Armor per trooper (${armorPerTrooper}) exceeds maximum (${maxArmorPoints}) for ${weightClass}`
+            }
+            errorTestId="ba-armor-cap-error"
+            value={armorPerTrooper}
+            onChange={(next) => !readOnly && setArmorPerTrooper(next)}
+            disabled={readOnly}
+            min={0}
+            max={maxArmorPoints}
+          />
+        </FieldGrid>
       </EditorCard>
 
       <EditorCard title="Mount Options">
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-          <BattleArmorMountChoice kind="ap" readOnly={readOnly} />
-          <BattleArmorMountChoice kind="modular" readOnly={readOnly} />
-          <Checkbox
+        <FieldGrid>
+          <DerivedValue
+            label="Anti-Personnel Mount"
+            note={<SetOnTab tab="AP Weapons" />}
+          >
+            {hasAPMount ? 'Yes' : 'No'}
+          </DerivedValue>
+          <DerivedValue
+            label="Modular Mount"
+            note={<SetOnTab tab="Modular Weapons" />}
+          >
+            {hasModularMount ? 'Yes' : 'No'}
+          </DerivedValue>
+          <CheckField
             label="Turret Mount"
             checked={hasTurretMount}
             onChange={(next) => !readOnly && setTurretMount(next)}
             disabled={readOnly}
           />
-        </div>
+        </FieldGrid>
       </EditorCard>
 
       <EditorCard title="Equipment">

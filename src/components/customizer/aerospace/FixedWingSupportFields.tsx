@@ -9,6 +9,7 @@ import {
 import { formatTons } from '@/utils/formatting';
 import { formatTonnage } from '@/utils/physical/tonnage';
 
+import { DerivedValue, FieldGrid, SetOnTab } from '../shared/EditorParts';
 import { useDesignTonnageInput } from '../shared/useDesignTonnageInput';
 import { customizerStyles as cs } from '../styles';
 import { SelectOptions } from '../tabs/SelectOptions';
@@ -74,10 +75,6 @@ export function FixedWingSupportFields({
     })),
     barRating,
   );
-  const armorTechOptions = getPreservedNumberOptions(
-    FWS_TECH_RATING_OPTIONS,
-    armorTechRating,
-  );
   const fields = [
     {
       label: 'BAR',
@@ -103,60 +100,57 @@ export function FixedWingSupportFields({
       disabled: false,
       note: undefined,
     },
-    {
-      label: 'Armor Tech Rating',
-      field: 'armorTechRating',
-      value: armorTechRating,
-      options: armorTechOptions,
-      disabled: !identity.isBarArmor,
-      note: identity.isBarArmor
-        ? undefined
-        : 'Applies to uniform BAR armor only.',
-    },
   ] as const;
   return (
     <fieldset
       disabled={readOnly}
-      className="min-w-0 space-y-3"
+      className="min-w-0"
       data-testid="fixed-wing-support-fields"
     >
       <legend className={cs.text.sectionTitle}>Fixed-Wing Support</legend>
-      <FixedWingSupportTonnageField readOnly={readOnly} />
-      {fields.map(({ label, field, value, options, disabled, note }) => (
-        <Select
-          key={field}
-          variant="compact"
-          label={label}
-          description={note}
-          value={value ?? ''}
-          disabled={readOnly || disabled}
-          onChange={(e) =>
-            setSupportRating(
-              field,
-              e.target.value === '' ? undefined : Number(e.target.value),
-            )
-          }
-          placeholder="Unknown"
+      <FieldGrid>
+        <FixedWingSupportTonnageField readOnly={readOnly} />
+        {fields.map(({ label, field, value, options, disabled, note }) => (
+          <Select
+            key={field}
+            variant="compact"
+            label={label}
+            description={note}
+            value={value ?? ''}
+            disabled={readOnly || disabled}
+            onChange={(e) =>
+              setSupportRating(
+                field,
+                e.target.value === '' ? undefined : Number(e.target.value),
+              )
+            }
+            placeholder="Unknown"
+          >
+            <SelectOptions options={options} />
+          </Select>
+        ))}
+        <DerivedValue
+          label="Armor Tech Rating"
+          note={<SetOnTab tab="Armor" />}
+          data-testid="fixed-wing-armor-tech-rating"
         >
-          <SelectOptions options={options} />
-        </Select>
-      ))}
-      <dl className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2">
-        <div>
-          <dt className={cs.text.label}>Fire-Control Type</dt>
-          <dd aria-label="Fire-Control Type" className={cs.text.value}>
+          {FWS_TECH_RATING_OPTIONS.find(
+            ({ value }) => value === armorTechRating,
+          )?.label ??
+            armorTechRating ??
+            'Unknown'}
+        </DerivedValue>
+        <DerivedValue label="Fire-Control Type">
+          <span aria-label="Fire-Control Type">
             {getFixedWingSupportFireControl(
               equipment.map((m) => m.equipmentId),
             )}
-          </dd>
-        </div>
-        <div>
-          <dt className={cs.text.label}>Available Item Slots</dt>
-          <dd aria-label="Available Item Slots" className={cs.text.value}>
-            {limits.itemSlots}
-          </dd>
-        </div>
-      </dl>
+          </span>
+        </DerivedValue>
+        <DerivedValue label="Available Item Slots">
+          <span aria-label="Available Item Slots">{limits.itemSlots}</span>
+        </DerivedValue>
+      </FieldGrid>
     </fieldset>
   );
 }

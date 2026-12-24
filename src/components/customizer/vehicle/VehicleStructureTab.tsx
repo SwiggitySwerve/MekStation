@@ -13,7 +13,7 @@ import { formatTons } from '@/utils/formatting';
 import { isValidWeight } from '@/utils/physical/weightUtils';
 
 import { VehicleQuirksCard } from '../quirks/FamilyQuirksCards';
-import { DerivedValue } from '../shared/EditorParts';
+import { CountField, DerivedValue, SetOnTab } from '../shared/EditorParts';
 import { customizerStyles as cs } from '../styles';
 import { VehicleSpecialFeaturesSection } from './VehicleSpecialFeaturesSection';
 import {
@@ -53,7 +53,6 @@ function SupportFuelInput({ readOnly }: { readOnly: boolean }) {
         setDraft(value);
         if (isValidWeight(valueAsNumber)) setFuel(valueAsNumber);
       }}
-      className="!w-24"
     />
   );
 }
@@ -101,7 +100,6 @@ export function VehicleStructureTab({
   const setMotionType = useVehicleStore((s) => s.setMotionType);
   const setEngineType = useVehicleStore((s) => s.setEngineType);
   const setCruiseMP = useVehicleStore((s) => s.setCruiseMP);
-  const setTurretType = useVehicleStore((s) => s.setTurretType);
   const setIsOmni = useVehicleStore((s) => s.setIsOmni);
   const setStructureType = useVehicleStore((s) => s.setStructureType);
   const setPassengerSlots = useVehicleStore((s) => s.setPassengerSlots);
@@ -129,13 +127,6 @@ export function VehicleStructureTab({
     [setMotionType, setTonnage, tonnage, support],
   );
 
-  // Filter turret options based on motion type
-  const availableTurretOptions =
-    motionType === GroundMotionType.VTOL
-      ? TURRET_TYPE_OPTIONS.filter(
-          (t) => t.value === TurretType.NONE || t.value === TurretType.CHIN,
-        )
-      : TURRET_TYPE_OPTIONS.filter((t) => t.value !== TurretType.CHIN);
   const motionSelectOptions = MOTION_TYPE_OPTIONS.map(({ value, label }) => ({
     value,
     label: `${label} (max ${formatTons(getVehicleMaxTonnage(value, support))})`,
@@ -164,14 +155,11 @@ export function VehicleStructureTab({
               data-testid="vehicle-motion-type-select"
             />
 
-            <Select
-              variant="compact"
-              label="Turret"
-              value={turret?.type ?? TurretType.NONE}
-              onChange={(e) => setTurretType(e.target.value as TurretType)}
-              disabled={readOnly}
-              options={availableTurretOptions}
-            />
+            <DerivedValue label="Turret" note={<SetOnTab tab="Turret" />}>
+              {TURRET_TYPE_OPTIONS.find(
+                ({ value }) => value === (turret?.type ?? TurretType.NONE),
+              )?.label ?? turret?.type}
+            </DerivedValue>
 
             <Select
               variant="compact"
@@ -195,18 +183,14 @@ export function VehicleStructureTab({
               {crewSize ?? 'Unknown'}
             </DerivedValue>
 
-            <Input
-              variant="compact"
+            <CountField
               label="Passenger Slots"
-              type="number"
-              suffix="passengers"
               value={passengerSlots}
-              onChange={(e) => setPassengerSlots(Number(e.target.value))}
+              onChange={setPassengerSlots}
               min={0}
               max={99}
-              step={1}
               disabled={readOnly}
-              data-testid="vehicle-passenger-slots-input"
+              testIds={{ input: 'vehicle-passenger-slots-input' }}
             />
 
             <Checkbox
@@ -243,27 +227,21 @@ export function VehicleStructureTab({
               {engineRating}
             </DerivedValue>
 
-            <Input
-              variant="compact"
+            <CountField
               label="Cruise MP"
-              type="number"
-              suffix="hexes"
               value={cruiseMP}
-              onChange={(e) =>
-                setCruiseMP(Math.max(1, Math.min(20, Number(e.target.value))))
-              }
+              onChange={(next) => setCruiseMP(Math.max(1, Math.min(20, next)))}
               min={1}
               max={20}
-              step={1}
               disabled={readOnly || isTrailer}
-              data-testid="vehicle-cruise-mp-input"
+              testIds={{ input: 'vehicle-cruise-mp-input' }}
             />
-
-            {support && <SupportFuelInput readOnly={readOnly} />}
 
             <DerivedValue label="Flank MP" data-testid="vehicle-flank-mp">
               {flankMP}
             </DerivedValue>
+
+            {support && <SupportFuelInput readOnly={readOnly} />}
           </div>
         </section>
 

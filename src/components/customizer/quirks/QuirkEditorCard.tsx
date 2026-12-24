@@ -21,32 +21,36 @@ export function QuirkPicker({
   const selected = quirks.find((quirk) => quirk.id === chosen);
   return (
     <div className="min-w-0 space-y-1">
-      <Select
-        variant="compact"
-        label={label}
-        value={selected?.id ?? ''}
-        onChange={(event) => setChosen(event.target.value)}
-        placeholder="Choose a quirk"
-        options={quirks.map((quirk) => ({
-          value: quirk.id,
-          label: `${quirk.name} (${quirk.isPositive ? 'Good' : 'Bad'})`,
-        }))}
-      />
+      <div className="flex items-end gap-2">
+        <div className="min-w-0 flex-1">
+          <Select
+            variant="compact"
+            label={label}
+            value={selected?.id ?? ''}
+            onChange={(event) => setChosen(event.target.value)}
+            placeholder="Choose a quirk"
+            options={quirks.map((quirk) => ({
+              value: quirk.id,
+              label: `${quirk.name} (${quirk.isPositive ? 'Good' : 'Bad'})`,
+            }))}
+          />
+        </div>
+        <Button
+          type="button"
+          aria-label={`Add ${label}`}
+          aria-describedby={hintId}
+          disabled={!selected}
+          onClick={() => {
+            if (selected) onAdd(selected.id);
+            setChosen('');
+          }}
+        >
+          Add
+        </Button>
+      </div>
       <p id={hintId} className="text-text-theme-secondary text-xs">
         {selected ? selected.combatEffect : 'Pick one from the list to add it.'}
       </p>
-      <Button
-        type="button"
-        aria-label={`Add ${label}`}
-        aria-describedby={hintId}
-        disabled={!selected}
-        onClick={() => {
-          if (selected) onAdd(selected.id);
-          setChosen('');
-        }}
-      >
-        Add
-      </Button>
     </div>
   );
 }

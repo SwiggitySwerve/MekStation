@@ -1,10 +1,15 @@
 import React from 'react';
 
-import { Input, Select } from '@/components/ui/Input';
+import { Select } from '@/components/ui/Input';
 import { InfantryBVWeaponField } from '@/unit-editor/infantryState';
 import { smallUnitEquipmentName } from '@/utils/construction/smallUnitEquipmentName';
 
-import { DerivedValue, EditorCard } from '../shared/EditorParts';
+import {
+  CountField,
+  DerivedValue,
+  EditorCard,
+  FieldGrid,
+} from '../shared/EditorParts';
 import { customizerStyles as cs } from '../styles';
 import {
   MOTIVE_OPTIONS,
@@ -26,7 +31,7 @@ export function InfantryPlatoonConfigurationSection({
 }): React.ReactElement {
   return (
     <EditorCard title="Platoon Configuration">
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
+      <FieldGrid>
         <Select
           variant="compact"
           label="Motive Type"
@@ -36,38 +41,31 @@ export function InfantryPlatoonConfigurationSection({
           disabled={readOnly}
           options={MOTIVE_OPTIONS.map((value) => ({ value, label: value }))}
         />
-        <Input
-          variant="compact"
+        <CountField
           label="Squads"
-          data-build-field="inf-squads"
-          type="number"
           value={controls.platoonComposition.squads}
           onChange={controls.handleSquadsChange}
           disabled={readOnly}
           min={1}
           max={10}
+          inputProps={{ 'data-build-field': 'inf-squads' }}
         />
-        <Input
-          variant="compact"
+        <CountField
           label="Troopers / Squad"
-          data-build-field="inf-troopers-per-squad"
-          type="number"
           value={controls.platoonComposition.troopersPerSquad}
           onChange={controls.handleTroopersPerSquadChange}
           disabled={readOnly}
           min={1}
           max={10}
           error={controls.troopersPerSquadRefusal}
+          inputProps={{ 'data-build-field': 'inf-troopers-per-squad' }}
         />
         <DerivedValue label="Platoon Strength">
           {controls.platoonStrength} soldiers
         </DerivedValue>
-      </div>
-
-      <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
         <DerivedValue label="Ground MP">{controls.groundMP}</DerivedValue>
         <DerivedValue label="Jump MP">{controls.jumpMP}</DerivedValue>
-      </div>
+      </FieldGrid>
     </EditorCard>
   );
 }
@@ -84,11 +82,7 @@ export function InfantryWeaponsSection({
   return (
     <div className={cs.panel.main}>
       {focus === 'both' && <h3 className={cs.text.sectionTitle}>Weapons</h3>}
-      <div
-        className={
-          focus === 'both' ? 'grid grid-cols-1 gap-4 md:grid-cols-2' : ''
-        }
-      >
+      <FieldGrid>
         {fields.map((kind) => {
           if (focus !== 'both' && focus !== kind) return null;
           const primary = kind === 'primary';
@@ -174,7 +168,7 @@ export function InfantryWeaponsSection({
             </div>
           );
         })}
-      </div>
+      </FieldGrid>
     </div>
   );
 }

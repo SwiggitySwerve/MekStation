@@ -14,6 +14,9 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 
 import { ChassisSection } from '@/components/customizer/aerospace/AerospaceStructureTab.ChassisSection';
+import { FixedWingSupportTonnageField } from '@/components/customizer/aerospace/FixedWingSupportFields';
+import { ProtoMechStructureTab } from '@/components/customizer/protomech/ProtoMechStructureTab';
+import { VehicleTonnageField } from '@/components/customizer/vehicle/VehicleTonnageField';
 import {
   getVehicleMaxTonnage,
   getVehicleMinTonnage,
@@ -57,7 +60,7 @@ import {
 
 interface WrapperFixture {
   label: string;
-  /** Whether this type carries an editable tonnage field. */
+  /** Whether this type has a tonnage. */
   hasTonnage: boolean;
   /** Render the wrapper inside a fresh store context; return the store. */
   mount: () => {
@@ -153,52 +156,40 @@ const FIXTURES: WrapperFixture[] = [
 
 describe('NonMechOverviewTabs — per-type wrappers', () => {
   it.each([
-    {
-      name: 'Life Boat',
-      tonnage: 5,
-      isSmallCraft: true,
-      isConventional: false,
-    },
-    {
-      name: 'Conventional fighter',
-      tonnage: 35,
-      isSmallCraft: false,
-      isConventional: true,
-    },
-  ])('offers the same tonnage choices in both tabs for $name', (options) => {
-    const store = createNewAerospaceStore({
-      ...options,
-      techBase: TechBase.INNER_SPHERE,
-    });
-    const renderTab = (overview: boolean) => (
-      <AerospaceStoreContext.Provider value={store}>
-        {overview ? (
+    ['Life Boat', { tonnage: 5, isSmallCraft: true, isConventional: false }],
+    [
+      'Conventional fighter',
+      { tonnage: 35, isSmallCraft: false, isConventional: true },
+    ],
+  ])(
+    'shows on Overview the tonnage set on Structure for %s',
+    (name, options) => {
+      const store = createNewAerospaceStore({
+        name,
+        ...options,
+        techBase: TechBase.INNER_SPHERE,
+      });
+      render(
+        <AerospaceStoreContext.Provider value={store}>
           <AerospaceOverviewTab />
-        ) : (
           <ChassisSection readOnly={false} />
-        )}
-      </AerospaceStoreContext.Provider>
-    );
-    const view = render(renderTab(false));
-    const choices = (field: HTMLSelectElement) =>
-      Array.from(field.options, (option) => Number(option.value));
-    const select = screen.getByTestId<HTMLSelectElement>(
-      'aerospace-tonnage-select',
-    );
-    expect(select).toHaveValue(String(options.tonnage));
-    const available = choices(select);
-    if (options.isConventional) expect(Math.max(...available)).toBe(50);
-    view.rerender(renderTab(true));
-    const overview = screen.getByRole<HTMLSelectElement>('combobox', {
-      name: 'Tonnage',
-    });
-    expect(overview).toHaveValue(String(options.tonnage));
-    expect(choices(overview)).toEqual(available);
-    fireEvent.change(overview, { target: { value: String(available.at(-1)) } });
-    expect(store.getState().tonnage).toBe(available.at(-1));
-  });
+        </AerospaceStoreContext.Provider>,
+      );
+      const select = screen.getByTestId<HTMLSelectElement>(
+        'aerospace-tonnage-select',
+      );
+      expect(select).toHaveValue(String(options.tonnage));
+      const heaviest = Number(select.options[select.options.length - 1].value);
+      if (options.isConventional) expect(heaviest).toBe(50);
+      fireEvent.change(select, { target: { value: String(heaviest) } });
+      expect(store.getState().tonnage).toBe(heaviest);
+      expect(screen.getByTestId('non-mech-tonnage')).toHaveTextContent(
+        String(heaviest),
+      );
+    },
+  );
 
-  it('keeps kilogram edits and the motion-specific range in vehicle Overview', () => {
+  it('keeps kilogram edits and the motion-specific range of a vehicle', () => {
     const motionType = GroundMotionType.VTOL;
     const store = createNewVehicleStore({
       name: 'HTE Micro-Copter',
@@ -209,7 +200,7 @@ describe('NonMechOverviewTabs — per-type wrappers', () => {
     });
     render(
       <VehicleStoreContext.Provider value={store}>
-        <VehicleOverviewTab />
+        <VehicleTonnageField readOnly={false} />
       </VehicleStoreContext.Provider>,
     );
     const field = screen.getByLabelText('Tonnage');
@@ -233,7 +224,7 @@ describe('NonMechOverviewTabs — per-type wrappers', () => {
     });
     render(
       <AerospaceStoreContext.Provider value={store}>
-        <AerospaceOverviewTab />
+        <FixedWingSupportTonnageField readOnly={false} />
       </AerospaceStoreContext.Provider>,
     );
     const field = screen.getByRole('spinbutton', { name: /Tonnage/ });
@@ -254,7 +245,7 @@ describe('NonMechOverviewTabs — per-type wrappers', () => {
     store.getState().setWalkMP(40);
     render(
       <ProtoMechStoreContext.Provider value={store}>
-        <ProtoMechOverviewTab />
+        <ProtoMechStructureTab />
       </ProtoMechStoreContext.Provider>,
     );
     const field = screen.getByLabelText('Tonnage');
@@ -299,15 +290,15 @@ describe('NonMechOverviewTabs — per-type wrappers', () => {
       });
 
       it(
-        fx.hasTonnage
-          ? 'renders the tonnage field'
-          : 'does not render the tonnage field',
+        fx.hasTonnage ? 'shows the tonnage' : 'does not show a tonnage',
         () => {
           fx.mount();
           if (fx.hasTonnage) {
-            expect(screen.getByLabelText('Tonnage')).toBeInTheDocument();
+            expect(screen.getByTestId('non-mech-tonnage')).toBeInTheDocument();
           } else {
-            expect(screen.queryByLabelText('Tonnage')).not.toBeInTheDocument();
+            expect(
+              screen.queryByTestId('non-mech-tonnage'),
+            ).not.toBeInTheDocument();
           }
         },
       );

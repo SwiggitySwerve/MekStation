@@ -242,14 +242,14 @@ test('imports a pinned battle armor BLK and opens it in the editor with its mani
     await expect(library).toBeHidden();
     const shell = page.getByTestId('battlearmor-customizer');
     await expect(shell).toBeVisible();
-    await shell.getByRole('tab', { name: 'Chassis', exact: true }).click();
+    await shell.getByRole('tab', { name: 'Manipulators', exact: true }).click();
     // Pinned Java: left BAHeavyBattleClaw (after a searchlight), right BABasicManipulator.
     const manipulator = (label: string) =>
       shell.locator(`div:has(> label:text-is("${label}")) > select`);
     await expect(manipulator('Left Manipulator')).toHaveValue('Heavy Battle');
     await expect(manipulator('Right Manipulator')).toHaveValue('Basic');
     await page.screenshot({
-      path: testInfo.outputPath('imported-battle-armor-chassis.png'),
+      path: testInfo.outputPath('imported-battle-armor-manipulators.png'),
     });
   } finally {
     if (id) await request.delete(`/api/units/custom/${id}`);

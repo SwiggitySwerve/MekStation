@@ -10,6 +10,7 @@ import {
   DerivedValue,
   EditorCard,
   ErrorList,
+  FieldGrid,
 } from '../shared/EditorParts';
 import { SelectOptions } from '../tabs/SelectOptions';
 import {
@@ -50,7 +51,7 @@ export function ProtoMechArmorAllocationSection({
         </div>
       }
     >
-      <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
+      <FieldGrid>
         {controls.armorLocations.map((location: ProtoMechLocation) => (
           <Input
             key={location}
@@ -72,7 +73,7 @@ export function ProtoMechArmorAllocationSection({
             }
           />
         ))}
-      </div>
+      </FieldGrid>
 
       <ErrorList
         errors={controls.errors}
@@ -93,7 +94,7 @@ export function ProtoMechArmorPanelSection({
     formatOptionalNativeKilograms(controls.armorWeight) ?? 'Unavailable';
   return (
     <EditorCard title="Armor">
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+      <FieldGrid>
         <Select
           id="proto-armor-type"
           variant="compact"
@@ -117,7 +118,7 @@ export function ProtoMechArmorPanelSection({
         <DerivedValue label="Armor Weight" data-testid="protomech-armor-weight">
           {armorWeightText}
         </DerivedValue>
-      </div>
+      </FieldGrid>
     </EditorCard>
   );
 }

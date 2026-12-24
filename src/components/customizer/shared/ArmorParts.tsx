@@ -179,7 +179,7 @@ export function ArmorLocationRow({
           data-testid={testIds?.slider}
         />
       )}
-      <div className="shrink-0">
+      <div className="w-24 shrink-0 sm:w-28">
         <Input
           type="number"
           variant="compact"
@@ -189,7 +189,6 @@ export function ArmorLocationRow({
           min={0}
           max={max ?? undefined}
           disabled={disabled}
-          className={`text-center ${max === null ? '!w-20' : '!w-14'}`}
           suffix={max !== null && `/ ${max}`}
           data-testid={testIds?.input}
         />

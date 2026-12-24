@@ -1,7 +1,8 @@
 /**
  * Battle Armor Structure Tab Component
  *
- * Configuration of BA chassis, weight class, motion type, and manipulators.
+ * Chassis type, weight class and suit mass; shows the movement and the
+ * manipulators, which have tabs of their own.
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
@@ -23,10 +24,13 @@ import {
 import { deriveBattleArmorSuitMassFromState } from '@/utils/construction/battlearmor/suitMass';
 import { roundWeightToNearestKg } from '@/utils/physical/weightUtils';
 
-import { EditorCard, UnitIdentityCard } from '../shared/EditorParts';
+import {
+  DerivedValue,
+  EditorCard,
+  FieldGrid,
+  SetOnTab,
+} from '../shared/EditorParts';
 import { customizerStyles as cs } from '../styles';
-import { BattleArmorManipulatorSection } from './BattleArmorManipulatorSection';
-import { BattleArmorMovementSection } from './BattleArmorStructureTab.parts';
 
 const toOptions = (values: string[]) =>
   values.map((value) => ({ value, label: value }));
@@ -40,18 +44,18 @@ interface BattleArmorStructureTabProps {
 export function BattleArmorStructureTab({
   readOnly = false,
 }: BattleArmorStructureTabProps): React.ReactElement {
-  const chassis = useBattleArmorStore((s) => s.chassis);
-  const model = useBattleArmorStore((s) => s.model);
-  const techBase = useBattleArmorStore((s) => s.techBase);
+  const motionType = useBattleArmorStore((s) => s.motionType);
+  const groundMP = useBattleArmorStore((s) => s.groundMP);
+  const jumpMP = useBattleArmorStore((s) => s.jumpMP);
+  const umuMP = useBattleArmorStore((s) => s.umuMP);
+  const leftManipulator = useBattleArmorStore((s) => s.leftManipulator);
+  const rightManipulator = useBattleArmorStore((s) => s.rightManipulator);
   const chassisType = useBattleArmorStore((s) => s.chassisType);
   const weightClass = useBattleArmorStore((s) => s.weightClass);
   const weightPerTrooper = useBattleArmorStore((s) => s.weightPerTrooper);
   const squadSize = useBattleArmorStore((s) => s.squadSize);
   const suitMassState = useBattleArmorStore((s) => s);
 
-  const setChassis = useBattleArmorStore((s) => s.setChassis);
-  const setModel = useBattleArmorStore((s) => s.setModel);
-  const setTechBase = useBattleArmorStore((s) => s.setTechBase);
   const setChassisType = useBattleArmorStore((s) => s.setChassisType);
   const setWeightClass = useBattleArmorStore((s) => s.setWeightClass);
   const setWeightPerTrooper = useBattleArmorStore((s) => s.setWeightPerTrooper);
@@ -135,18 +139,8 @@ export function BattleArmorStructureTab({
 
   return (
     <div className="space-y-6">
-      <UnitIdentityCard
-        chassis={chassis}
-        model={model}
-        techBase={techBase}
-        readOnly={readOnly}
-        onChassisChange={setChassis}
-        onModelChange={setModel}
-        onTechBaseChange={setTechBase}
-      />
-
       <EditorCard title="Chassis Configuration">
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+        <FieldGrid>
           <Select
             variant="compact"
             label="Chassis Type"
@@ -186,7 +180,7 @@ export function BattleArmorStructureTab({
             {!massInputInvalid ? (
               <p
                 data-testid="ba-trooper-mass-summary"
-                className={cs.text.secondary}
+                className={`${cs.text.secondary} mt-1`}
               >
                 {weightPerTrooper} / {maxMassKg} kg max
               </p>
@@ -214,12 +208,28 @@ export function BattleArmorStructureTab({
               · {squadSize} t transport
             </p>
           </div>
-        </div>
+        </FieldGrid>
       </EditorCard>
 
-      <BattleArmorMovementSection readOnly={readOnly} />
+      <EditorCard title="Movement" action={<SetOnTab tab="Jump/UMU" />}>
+        <FieldGrid valuesOnly>
+          <DerivedValue label="Motion Type">{motionType}</DerivedValue>
+          <DerivedValue label="Ground MP">{groundMP}</DerivedValue>
+          <DerivedValue label="Jump MP">{jumpMP}</DerivedValue>
+          <DerivedValue label="UMU MP">{umuMP}</DerivedValue>
+        </FieldGrid>
+      </EditorCard>
 
-      <BattleArmorManipulatorSection readOnly={readOnly} />
+      <EditorCard title="Manipulators" action={<SetOnTab tab="Manipulators" />}>
+        <FieldGrid valuesOnly>
+          <DerivedValue label="Left Manipulator">
+            {leftManipulator}
+          </DerivedValue>
+          <DerivedValue label="Right Manipulator">
+            {rightManipulator}
+          </DerivedValue>
+        </FieldGrid>
+      </EditorCard>
     </div>
   );
 }

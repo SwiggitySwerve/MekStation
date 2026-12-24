@@ -5,10 +5,9 @@ import type {
   InfantrySpecialization,
 } from '@/types/unit/PersonnelInterfaces';
 
-import { Checkbox } from '@/components/ui/Checkbox';
 import { Select } from '@/components/ui/Input';
 
-import { EditorCard } from '../shared/EditorParts';
+import { CheckField, EditorCard, FieldGrid } from '../shared/EditorParts';
 import { SNEAK_SUIT_MOTIVE_ERROR } from './InfantryBuildTab.logic';
 
 interface InfantryProtectionSectionProps {
@@ -38,7 +37,7 @@ export function InfantryProtectionSection({
 }: InfantryProtectionSectionProps): React.ReactElement {
   return (
     <EditorCard title="Protection & Specialization">
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+      <FieldGrid>
         <Select
           variant="compact"
           label="Armor Kit"
@@ -75,15 +74,14 @@ export function InfantryProtectionSection({
             label: value,
           }))}
         />
-        <Checkbox
-          className="self-end pb-1.5"
+        <CheckField
           label="Anti-Mech Training"
           data-build-field="inf-anti-mech"
           checked={hasAntiMechTraining}
           onChange={setAntiMechTraining}
           disabled={readOnly}
         />
-      </div>
+      </FieldGrid>
       <p className="text-text-theme-secondary mt-3 text-xs">
         No per-location armor: damage removes troopers, and the armor kit
         divides it.

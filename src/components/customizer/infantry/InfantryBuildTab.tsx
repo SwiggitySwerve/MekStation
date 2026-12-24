@@ -1,8 +1,5 @@
 import React from 'react';
 
-import { useInfantryStore } from '@/stores/useInfantryStore';
-
-import { UnitIdentityCard } from '../shared/EditorParts';
 import {
   useInfantryPlatoonControls,
   useInfantryProtectionControls,
@@ -12,6 +9,7 @@ import {
   InfantryWeaponsSection,
 } from './InfantryBuildTab.sections';
 import { InfantryFieldGunsSection } from './InfantryFieldGunsSection';
+import { InfantryPlatoonCounter } from './InfantryPlatoonCounter';
 import { InfantryProtectionSection } from './InfantryProtectionSection';
 
 interface InfantryBuildTabProps {
@@ -23,26 +21,17 @@ export function InfantryBuildTab({
   readOnly = false,
   platoonOnly = false,
 }: InfantryBuildTabProps): React.ReactElement {
-  const state = useInfantryStore((s) => s);
   const platoonControls = useInfantryPlatoonControls(readOnly);
   const protectionControls = useInfantryProtectionControls(
     platoonControls.infantryMotive,
   );
   return (
     <div className="space-y-6">
-      <UnitIdentityCard
-        chassis={state.chassis}
-        model={state.model}
-        techBase={state.techBase}
-        readOnly={readOnly}
-        onChassisChange={state.setChassis}
-        onModelChange={state.setModel}
-        onTechBaseChange={state.setTechBase}
-      />
       <InfantryPlatoonConfigurationSection
         readOnly={readOnly}
         controls={platoonControls}
       />
+      <InfantryPlatoonCounter />
       {!platoonOnly && (
         <>
           <InfantryWeaponsSection readOnly={readOnly} />

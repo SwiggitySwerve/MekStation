@@ -4,7 +4,7 @@ import { Input, Select } from '@/components/ui/Input';
 import { useInfantryStore } from '@/stores/useInfantryStore';
 import { calculatePlatoonStrength } from '@/unit-editor/infantryState';
 
-import { ClearButton, EditorCard } from '../shared/EditorParts';
+import { ClearButton, EditorCard, FieldGrid } from '../shared/EditorParts';
 import {
   getFieldGunAssignmentRowKey,
   useInfantryFieldGunControls,
@@ -53,7 +53,7 @@ export function InfantryFieldGunsSection({
                 </div>
               </div>
 
-              <div>
+              <div className="w-32">
                 <Input
                   variant="compact"
                   aria-label="Ammo"
@@ -87,19 +87,21 @@ export function InfantryFieldGunsSection({
 
       {!readOnly && (
         <div className="mt-4">
-          <Select
-            variant="compact"
-            label="Add Field Gun"
-            placeholder="Select field gun to add..."
-            value=""
-            disabled={!canUseFieldGuns}
-            onChange={(event) => handleAddFieldGun(event.target.value)}
-            options={catalog.map((gun) => ({
-              value: gun.id,
-              label: `${gun.name} (crew ${gun.crewRequired}, ammo ${gun.defaultAmmoRounds})${addedFieldGunIds.has(gun.id) ? ' - added' : ''}`,
-              disabled: addedFieldGunIds.has(gun.id),
-            }))}
-          />
+          <FieldGrid>
+            <Select
+              variant="compact"
+              label="Add Field Gun"
+              placeholder="Select field gun to add..."
+              value=""
+              disabled={!canUseFieldGuns}
+              onChange={(event) => handleAddFieldGun(event.target.value)}
+              options={catalog.map((gun) => ({
+                value: gun.id,
+                label: `${gun.name} (crew ${gun.crewRequired}, ammo ${gun.defaultAmmoRounds})${addedFieldGunIds.has(gun.id) ? ' - added' : ''}`,
+                disabled: addedFieldGunIds.has(gun.id),
+              }))}
+            />
+          </FieldGrid>
         </div>
       )}
     </EditorCard>

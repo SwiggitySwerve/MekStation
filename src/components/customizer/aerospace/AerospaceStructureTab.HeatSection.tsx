@@ -2,9 +2,9 @@ import React from 'react';
 
 import { Checkbox } from '@/components/ui/Checkbox';
 import { Input } from '@/components/ui/Input';
-import { Stepper } from '@/components/ui/Stepper';
 import { useAerospaceStore } from '@/stores/useAerospaceStore';
 
+import { CountField } from '../shared/EditorParts';
 import { customizerStyles as cs } from '../styles';
 
 interface HeatSectionProps {
@@ -31,23 +31,18 @@ export function HeatSection({
       <h3 className={cs.text.sectionTitle}>Heat Management & Special</h3>
 
       <div className="space-y-4">
-        <div>
-          <div className={cs.text.label}>Heat Sinks</div>
-          <div className="mt-1">
-            <Stepper
-              label="Heat Sinks"
-              value={heatSinks}
-              min={0}
-              onChange={setHeatSinks}
-              disabled={readOnly}
-              testIds={{
-                decrease: 'aerospace-heatsinks-decrease',
-                input: 'aerospace-heatsinks-input',
-                increase: 'aerospace-heatsinks-increase',
-              }}
-            />
-          </div>
-        </div>
+        <CountField
+          label="Heat Sinks"
+          value={heatSinks}
+          min={0}
+          onChange={setHeatSinks}
+          disabled={readOnly}
+          testIds={{
+            decrease: 'aerospace-heatsinks-decrease',
+            input: 'aerospace-heatsinks-input',
+            increase: 'aerospace-heatsinks-increase',
+          }}
+        />
 
         <Checkbox
           label="Double Heat Sinks"

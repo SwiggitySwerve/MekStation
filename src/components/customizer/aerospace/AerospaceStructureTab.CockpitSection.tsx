@@ -2,13 +2,13 @@ import React from 'react';
 
 import { Checkbox } from '@/components/ui/Checkbox';
 import { Select } from '@/components/ui/Input';
-import { Stepper } from '@/components/ui/Stepper';
 import { useAerospaceStore } from '@/stores/useAerospaceStore';
 import {
   AerospaceCockpitType,
   AerospaceSubType,
 } from '@/types/unit/AerospaceInterfaces';
 
+import { CountField } from '../shared/EditorParts';
 import { customizerStyles as cs } from '../styles';
 import { SelectOptions } from '../tabs/SelectOptions';
 import { COCKPIT_TYPE_OPTIONS } from './AerospaceStructureTab.constants';
@@ -43,31 +43,20 @@ export function CockpitSection({
       <h3 className={cs.text.sectionTitle}>Structure & Cockpit</h3>
 
       <div className="space-y-4">
-        <div>
-          <div className={cs.text.label}>Structural Integrity</div>
-          <div className="mt-1">
-            <Stepper
-              label="Structural Integrity"
-              value={structuralIntegrity}
-              min={1}
-              onChange={setStructuralIntegrity}
-              disabled={siLocked}
-              testIds={{
-                decrease: 'aerospace-si-decrease',
-                input: 'aerospace-si-input',
-                increase: 'aerospace-si-increase',
-              }}
-            />
-          </div>
-          {siDerived && (
-            <p
-              className="text-text-theme-secondary mt-1 text-xs"
-              data-testid="aerospace-si-derived-note"
-            >
-              Derived from the chassis and thrust.
-            </p>
-          )}
-        </div>
+        <CountField
+          label="Structural Integrity"
+          value={structuralIntegrity}
+          min={1}
+          onChange={setStructuralIntegrity}
+          disabled={siLocked}
+          note={siDerived && 'Derived from the chassis and thrust.'}
+          noteTestId="aerospace-si-derived-note"
+          testIds={{
+            decrease: 'aerospace-si-decrease',
+            input: 'aerospace-si-input',
+            increase: 'aerospace-si-increase',
+          }}
+        />
 
         <Select
           variant="compact"
