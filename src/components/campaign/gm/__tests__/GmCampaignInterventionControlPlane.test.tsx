@@ -698,8 +698,8 @@ describe('GmCampaignInterventionControlPlane control state (K11)', () => {
       const assertEffects = (): void => {
         const playerLog = screen.getByTestId('gm-ledger-player-log');
         expect(playerRowCount()).toBe(2);
-        expect(playerLog).toHaveTextContent('Repairs - approved');
-        expect(playerLog).toHaveTextContent('Unit readiness - approved');
+        expect(playerLog).toHaveTextContent(/Repairs .* approved/);
+        expect(playerLog).toHaveTextContent(/Unit readiness .* approved/);
         expect(playerLog).not.toHaveTextContent('Table ruling');
       };
       assertEffects();

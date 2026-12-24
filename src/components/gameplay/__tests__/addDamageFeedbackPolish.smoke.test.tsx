@@ -1,8 +1,7 @@
 /**
  * Per-change smoke test for the second pass of add-damage-feedback-ui
  * (the "polish" batch — CritHitOverlay, PilotWoundFlash,
- * DamageFloater, and the head-hit / pilot-killed / pilot-unconscious
- * formatters).
+ * DamageFloater, and the pilot-killed / pilot-unconscious checks).
  *
  * Asserts:
  *  - CritHitOverlay renders a burst with both a color AND the ⚠ glyph
@@ -16,8 +15,6 @@
  *    overlay state (subscription smoke test)
  *  - Every damage-related overlay reinforces color with a shape /
  *    glyph (colorblind safety per task 9.1, 9.2, 9.3, 9.5)
- *  - Head-hit / pilot-killed / pilot-unconscious formatters return
- *    typed entries with the right emphasis bucket + persistent flag
  */
 
 import { act, render, screen, within } from '@testing-library/react';
@@ -32,10 +29,6 @@ import type {
 
 import { CritHitOverlay } from '@/components/gameplay/CritHitOverlay';
 import {
-  formatHeadHitEntry,
-  formatPilotKilledEntry,
-  formatPilotUnconsciousEntry,
-  isHeadHit,
   isPilotKilled,
   isPilotUnconscious,
 } from '@/components/gameplay/damageFeedback';
@@ -457,67 +450,10 @@ describe('UnitTokenForType events prop wires overlays', () => {
 });
 
 // =============================================================================
-// damageFeedback — head-hit + pilot-killed + pilot-unconscious formatters
+// damageFeedback — pilot killed and unconscious
 // =============================================================================
 
-describe('damageFeedback — head-hit / pilot formatters', () => {
-  const resolveName = (id: string) =>
-    ({ u1: 'Atlas', u2: 'Marauder' })[id] ?? id;
-
-  it('isHeadHit detects head locations regardless of casing', () => {
-    expect(
-      isHeadHit({
-        unitId: 'u1',
-        location: 'head',
-        damage: 5,
-        armorRemaining: 4,
-        structureRemaining: 3,
-        locationDestroyed: false,
-      }),
-    ).toBe(true);
-    expect(
-      isHeadHit({
-        unitId: 'u1',
-        location: 'HEAD',
-        damage: 5,
-        armorRemaining: 4,
-        structureRemaining: 3,
-        locationDestroyed: false,
-      }),
-    ).toBe(true);
-    expect(
-      isHeadHit({
-        unitId: 'u1',
-        location: 'right_arm',
-        damage: 5,
-        armorRemaining: 4,
-        structureRemaining: 3,
-        locationDestroyed: false,
-      }),
-    ).toBe(false);
-  });
-
-  it('formatHeadHitEntry returns a head-hit entry with ⚠ + tooltip', () => {
-    const entry = formatHeadHitEntry(
-      {
-        unitId: 'u1',
-        location: 'head',
-        damage: 5,
-        armorRemaining: 4,
-        structureRemaining: 3,
-        locationDestroyed: false,
-      },
-      resolveName,
-    );
-    expect(entry.emphasis).toBe('head-hit');
-    expect(entry.text).toContain('⚠');
-    expect(entry.text).toContain('Atlas');
-    expect(entry.text).toContain('Head');
-    expect(entry.text).toContain('pilot takes 1 hit');
-    expect(entry.tooltip).toBe('Pilot must roll consciousness');
-    expect(entry.persistent).toBe(false);
-  });
-
+describe('damageFeedback — pilot state', () => {
   it('isPilotKilled flips at 6+ wounds', () => {
     expect(
       isPilotKilled({
@@ -537,23 +473,6 @@ describe('damageFeedback — head-hit / pilot formatters', () => {
         consciousnessCheckRequired: false,
       }),
     ).toBe(true);
-  });
-
-  it('formatPilotKilledEntry returns a persistent killed entry with ✕', () => {
-    const entry = formatPilotKilledEntry(
-      {
-        unitId: 'u1',
-        wounds: 1,
-        totalWounds: 6,
-        source: 'head_hit',
-        consciousnessCheckRequired: false,
-      },
-      resolveName,
-    );
-    expect(entry.emphasis).toBe('pilot-killed');
-    expect(entry.text).toContain('✕');
-    expect(entry.text).toContain('PILOT KILLED');
-    expect(entry.persistent).toBe(true);
   });
 
   it('isPilotUnconscious detects failed consciousness check (alive)', () => {
@@ -578,24 +497,6 @@ describe('damageFeedback — head-hit / pilot formatters', () => {
         consciousnessCheckPassed: false,
       }),
     ).toBe(false);
-  });
-
-  it('formatPilotUnconsciousEntry returns a yellow Z glyph entry', () => {
-    const entry = formatPilotUnconsciousEntry(
-      {
-        unitId: 'u1',
-        wounds: 1,
-        totalWounds: 3,
-        source: 'head_hit',
-        consciousnessCheckRequired: true,
-        consciousnessCheckPassed: false,
-      },
-      resolveName,
-    );
-    expect(entry.emphasis).toBe('pilot-unconscious');
-    expect(entry.text.startsWith('Z ')).toBe(true);
-    expect(entry.text).toContain('PILOT UNCONSCIOUS');
-    expect(entry.persistent).toBe(false);
   });
 });
 

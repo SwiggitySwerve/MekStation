@@ -11,7 +11,7 @@
  *   2. VictoryScreen renders "VICTORY" when the player won and
  *      "DEFEAT" when the opponent won, plus the MVP card.
  *   3. EventLogDisplay routes DamageApplied through the canonical
- *      `formatDamageEntry` formatter (✓ glyph + standardized text).
+ *      `formatDamageEntry` formatter (standardized text).
  */
 
 import { fireEvent, render, screen, within } from '@testing-library/react';

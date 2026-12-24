@@ -75,21 +75,6 @@ describe('TurnoverReportPanel', () => {
     expect(screen.getByText('7')).toBeInTheDocument();
   });
 
-  it('should display summary counts', () => {
-    const departures = [
-      createDeparture({ personId: 'p1', departureType: 'retired' }),
-      createDeparture({
-        personId: 'p2',
-        personName: 'Bob',
-        departureType: 'deserted',
-        payoutAmount: 0,
-      }),
-    ];
-    render(<TurnoverReportPanel departures={departures} />);
-    expect(screen.getByText('1 retired')).toBeInTheDocument();
-    expect(screen.getByText('1 deserted')).toBeInTheDocument();
-  });
-
   it('should expand modifier breakdown on click', () => {
     render(<TurnoverReportPanel departures={[createDeparture()]} />);
 

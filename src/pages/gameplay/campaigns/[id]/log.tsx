@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 /**
  * Campaign Activity Log Page
  *
- * Full activity list for one campaign. Both this table and the
+ * Full activity list for one campaign. Both this log and the
  * dashboard card call `useCampaignActivityFeed` so they cannot drift
  * by one surface still reading the browser FIFO.
  */
@@ -11,8 +11,12 @@ import type { ICampaignActivityDisplayRow } from '@/lib/campaign/activity/campai
 import type { ActivityLogCategory } from '@/types/campaign/ActivityLog';
 
 import { CampaignAvailabilityFooter } from '@/components/campaign/CampaignAvailabilityFooter';
+import { CATEGORY_LABELS } from '@/components/campaign/campaignLogLine';
+import { CampaignLogRow } from '@/components/campaign/CampaignLogRow';
 import { CampaignNavigation } from '@/components/campaign/CampaignNavigation';
 import { PageLayout } from '@/components/ui';
+import { LogHeading } from '@/components/ui/Log';
+import { KindSign } from '@/components/ui/LogKind';
 import {
   campaignActivityFeedNotice,
   displayRowsFromCampaignActivityFeed,
@@ -24,16 +28,6 @@ import {
   useCampaignPageShell,
 } from '@/pages-modules/gameplay/campaigns/campaignPageShell';
 import { ACTIVITY_LOG_CATEGORIES } from '@/types/campaign/ActivityLog';
-
-const CATEGORY_LABELS: Record<ActivityLogCategory, string> = {
-  battle: 'Battle',
-  personnel: 'Personnel',
-  medical: 'Medical',
-  finances: 'Finances',
-  acquisitions: 'Acquisitions',
-  technical: 'Technical',
-  travel: 'Travel',
-};
 
 export default function CampaignActivityLogPage(): React.ReactElement {
   const shell = useCampaignPageShell('Activity Log');
@@ -137,49 +131,30 @@ export default function CampaignActivityLogPage(): React.ReactElement {
             />
           </div>
 
-          <table
-            data-testid="activity-log-table"
-            className="w-full border-collapse text-sm"
-          >
-            <thead>
-              <tr className="border-border-theme text-text-theme-secondary border-b text-xs tracking-wide uppercase">
-                <th className="py-2 text-left">Day</th>
-                <th className="py-2 text-left">Category</th>
-                <th className="py-2 text-left">Message</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.length === 0 ? (
-                <tr>
-                  <td
-                    colSpan={3}
-                    data-testid="activity-log-empty"
-                    className="text-text-theme-muted py-6 text-center text-xs"
-                  >
-                    No matching entries.
-                  </td>
-                </tr>
-              ) : (
-                filtered.map((entry) => (
-                  <tr
-                    key={entry.id}
+          <div data-testid="activity-log-table">
+            {filtered.length === 0 ? (
+              <p
+                data-testid="activity-log-empty"
+                className="text-text-theme-muted py-6 text-center text-xs"
+              >
+                No matching entries.
+              </p>
+            ) : (
+              filtered.map((entry, index) => (
+                <React.Fragment key={entry.id}>
+                  {entry.campaignDay !== filtered[index - 1]?.campaignDay && (
+                    <LogHeading>
+                      <KindSign kind="date" /> {entry.campaignDay}
+                    </LogHeading>
+                  )}
+                  <CampaignLogRow
+                    entry={entry}
                     data-testid={`activity-log-row-${entry.id}`}
-                    className="border-border-theme-subtle border-b"
-                  >
-                    <td className="text-text-theme-secondary py-2 font-mono">
-                      {entry.campaignDay}
-                    </td>
-                    <td className="text-text-theme-secondary py-2">
-                      {CATEGORY_LABELS[entry.category]}
-                    </td>
-                    <td className="text-text-theme-primary py-2">
-                      {entry.message}
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+                  />
+                </React.Fragment>
+              ))
+            )}
+          </div>
         </>
       )}
       <CampaignAvailabilityFooter

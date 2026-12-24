@@ -21,7 +21,7 @@ import React, { Profiler } from 'react';
 
 import type { IAdaptedUnit } from '@/engine/types';
 
-import { replayLog } from '@/components/audit/replay/replayLogRows';
+import { replayLog } from '@/components/gameplay/battleLog/replayLogRows';
 import {
   ESTIMATED_ROW_HEIGHT,
   FULL_RENDER_MAX_ROWS,
