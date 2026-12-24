@@ -37,7 +37,7 @@ import { breakParts } from './maintenanceDamage';
 import { maintenanceDamageText } from './maintenanceDamageText';
 import { DEFAULT_DAILY_REPAIR_HOURS } from './maintenanceHours';
 import { maintenanceLine } from './maintenanceReport';
-import { hiredTechnicians } from './technicians';
+import { hiredTechnicians, WORKSHOP_SKILL } from './technicians';
 
 /** A roster unit's name, or its id when the roster does not know it. */
 function unitNameOf(
@@ -50,8 +50,6 @@ function unitNameOf(
 
 const HOURS_PER_CHECK = 1;
 const TECHNICIAN_HOURS = 8;
-/** What the workshop needs on two dice without hired technicians. */
-const WORKSHOP_SKILL = 7;
 function maintainedUnits(campaign: ICampaign): readonly string[] {
   const root = campaign.forces.get(campaign.rootForceId);
   if (!root) return [];

@@ -57,6 +57,13 @@ export function isOpenRefitOrder(order: Pick<IRefitOrder, 'status'>): boolean {
   return order.status === 'proposed' || isActiveRefitOrder(order);
 }
 
+/** Work was done on the unit, also when a failed roll set the hours back. */
+export function hasRefitWorkStarted(
+  order: Pick<IRefitOrder, 'hoursCompleted' | 'failedCheck'>,
+): boolean {
+  return order.hoursCompleted > 0 || order.failedCheck === true;
+}
+
 export function getOpenRefitOrders(
   orders: readonly IRefitOrder[],
 ): readonly IRefitOrder[] {
