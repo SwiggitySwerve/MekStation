@@ -41,20 +41,24 @@ import { itemAt } from '@/utils/indexed';
 import { isFlamer } from './damage/targetHeat';
 import { applyDestroyedArtemisFcsToWeapons } from './fireControlLoss';
 import { workingMachineGunArray } from './machineGunArrays';
-import { loadedWeapon } from './mmlRounds';
+import { loadedWeapon, mmlFireModes } from './mmlRounds';
 import { workingRiscPulseModule } from './riscPulseModule';
 import { isMissileWeapon } from './specialWeaponMechanics/missileMechanics';
 import { effectiveWeaponLocation } from './weaponMountArcProfile';
 
-/** An ammo or rate-of-fire selection can coexist with an indirect trajectory. */
+/**
+ * An ammo or rate-of-fire selection can coexist with an indirect trajectory:
+ * an MML's long-range missiles asked for along one are an indirect shot.
+ */
 export function requestedWeaponFireMode(
   weaponId: string,
   plan: Pick<IAttackEvent['payload'], 'weaponModes' | 'indirectWeaponIds'>,
 ): WeaponFireMode | undefined {
   const mode = plan.weaponModes?.[weaponId];
   const fireMode = WEAPON_FIRE_MODES.find((known) => known === mode);
-  if (fireMode) return fireMode;
-  return plan.indirectWeaponIds?.includes(weaponId) ? 'Indirect' : undefined;
+  const lobbed = plan.indirectWeaponIds?.includes(weaponId);
+  if (fireMode && !(lobbed && fireMode === 'LRM')) return fireMode;
+  return lobbed ? 'Indirect' : undefined;
 }
 
 /** The modes a player picks from; empty when the weapon fires only one way. */
@@ -67,18 +71,25 @@ export function weaponFireModes(
   if (workingRiscPulseModule(unit, weaponId)) return ['Direct', 'Pulse'];
   const autocannon = autocannonFireModes(weaponId, weaponName, unit?.ammoState);
   if (autocannon) return autocannon;
+  const mml = mmlFireModes(weaponId, weaponName, unit?.ammoState);
+  if (mml) return mml;
   return isIndirectFireCapable(weaponId, weaponName)
     ? ['Direct', 'Indirect']
     : [];
 }
 
-/** What the player reads for a mode of this weapon. */
+/**
+ * What the player reads for a mode of this weapon. `offered` names the modes
+ * beside it: next to the LRM mode, an MML's direct shot is its SRM one.
+ */
 export function fireModeLabel(
   mode: WeaponFireMode,
   weaponId: string,
   weaponName?: string,
+  offered?: readonly WeaponFireMode[],
 ): string {
   if (mode === 'Direct' && isFlamer(weaponId, weaponName)) return 'Damage';
+  if (mode === 'Direct' && offered?.includes('LRM')) return 'SRM';
   return autocannonModeLabel(mode, weaponId, weaponName) ?? mode;
 }
 

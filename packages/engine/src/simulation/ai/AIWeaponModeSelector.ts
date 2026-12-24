@@ -35,7 +35,8 @@ import type { IAIStructureState, IWeapon, IWeaponFiringMode } from './types';
 /** Mode-id constants for the LB-X cluster/slug family. */
 export const LBX_CLUSTER_MODE_ID: WeaponFireMode = 'Cluster';
 export const LBX_SLUG_MODE_ID: WeaponFireMode = 'Direct';
-export const MML_LRM_MODE_ID = 'lrm';
+export const MML_LRM_MODE_ID: WeaponFireMode = 'LRM';
+// The SRM id is no fire mode, so it reads as no choice: the launcher's default.
 export const MML_SRM_MODE_ID = 'srm';
 
 /**

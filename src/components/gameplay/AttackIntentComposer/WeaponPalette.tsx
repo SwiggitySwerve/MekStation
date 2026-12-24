@@ -303,7 +303,12 @@ function WeaponRow({
             >
               {row.fireModes.map((mode) => (
                 <option key={mode} value={mode}>
-                  {fireModeLabel(mode, row.weaponId, row.weaponName)}
+                  {fireModeLabel(
+                    mode,
+                    row.weaponId,
+                    row.weaponName,
+                    row.fireModes,
+                  )}
                 </option>
               ))}
             </select>
