@@ -98,7 +98,7 @@ test('two players launch a co-op mission, fight it and see it counted', async ({
     await Promise.all([host.goto(launchPath), guest.goto(launchPath)]);
     for (const page of [host, guest])
       await page
-        .getByRole('button', { name: 'I have reviewed these rules' })
+        .getByRole('button', { name: 'I Have Reviewed These Rules' })
         .click();
     await guest.getByRole('button', { name: /^deploy onto the map/i }).click();
     await host.getByRole('button', { name: /^remain in command hq/i }).click();
@@ -137,7 +137,7 @@ test('two players launch a co-op mission, fight it and see it counted', async ({
       ),
     );
     for (const page of [host, guest]) {
-      await expect(page.getByText('Campaign battle rules')).toBeVisible();
+      await expect(page.getByText('Campaign Battle Rules')).toBeVisible();
       await expect(page.getByText('Using defaults').first()).toBeVisible();
       await expect(page.getByText('Cannot confirm these rules')).toHaveCount(0);
     }

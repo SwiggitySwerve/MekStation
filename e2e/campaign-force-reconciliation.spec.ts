@@ -14,7 +14,7 @@ test.describe('Campaign wizard force reconciliation', () => {
 
     try {
       await expect(page.getByTestId('force-snapshot-mech-count')).toHaveText(
-        '1 mechs',
+        '1 mech',
       );
 
       await page.getByTestId('force-snapshot-mech-count').click();

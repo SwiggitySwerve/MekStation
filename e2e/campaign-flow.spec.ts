@@ -221,10 +221,12 @@ async function acceptFirstMarketContract(
   campaignId: string,
 ): Promise<{ offerId: string; offerName: string }> {
   await page.goto(`/gameplay/campaigns/${campaignId}`);
-  await expect(page.getByTestId('quick-action-browse-contracts')).toBeVisible({
+  await expect(
+    page.getByTestId('operations-queue-link-choose-contract'),
+  ).toBeVisible({
     timeout: 20_000,
   });
-  await page.getByTestId('quick-action-browse-contracts').click();
+  await page.getByTestId('operations-queue-link-choose-contract').click();
   await page.waitForURL(
     new RegExp(`/gameplay/campaigns/${campaignId}/contract-market$`),
     { timeout: 20_000 },
@@ -1016,7 +1018,7 @@ test.describe('Campaign Flow - Store State', () => {
         await expect(serverBackedCard).toContainText(saved.name, {
           timeout: 20_000,
         });
-        await expect(serverBackedCard).toContainText('Faction: mercenary');
+        await expect(serverBackedCard).toContainText('Faction: Mercenary');
 
         await serverBackedCard.click();
         await page.waitForURL(

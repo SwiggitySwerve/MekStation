@@ -102,7 +102,7 @@ export async function settleOnce(
     } finally {
       db.exec('DROP TRIGGER ' + trigger);
     }
-    const reloaded = await command(page, 'Battle', 'Reload saved state');
+    const reloaded = await command(page, 'Battle', 'Reload Saved State');
     expect(reloaded.battle).toEqual(battle);
     const reopened = await after(page, 'Battle', () =>
       page.reload({ waitUntil: 'domcontentloaded' }),
