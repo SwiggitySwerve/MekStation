@@ -14,6 +14,7 @@ import {
   isSalvageEligibleAfterExit,
   readDeltaExitReason,
 } from '@/lib/battle-session/outcome/deltaExitReason';
+import { listPrice } from '@/lib/campaign/repair/supplyPrice';
 import {
   CBILLS_PER_BATTLE_VALUE,
   DamageLevel,
@@ -138,7 +139,8 @@ function buildPartCandidates(
   const candidates: ISalvageCandidate[] = [];
   for (const name of delta.destroyedComponents) {
     if (!isSalvageablePart(name)) continue;
-    const originalValue = partValueGuess(name);
+    // What the campaign pays for this part, before its price settings.
+    const originalValue = listPrice('component', name);
     const partLevel =
       damageLevel === DamageLevel.Destroyed ? DamageLevel.Heavy : damageLevel;
     const recoveryPercentage = computeRecoveryPercentage(partLevel);
@@ -163,24 +165,6 @@ function buildPartCandidates(
     });
   }
   return candidates;
-}
-function partValueGuess(name: string): number {
-  const lower = name.toLowerCase();
-  if (lower.includes('ppc')) return 200_000;
-  if (lower.includes('large laser')) return 100_000;
-  if (lower.includes('ac/20')) return 300_000;
-  if (lower.includes('ac/10')) return 200_000;
-  if (lower.includes('ac/5')) return 125_000;
-  if (lower.includes('ac/2')) return 75_000;
-  if (lower.includes('lrm') || lower.includes('lrt')) return 100_000;
-  if (lower.includes('srm') || lower.includes('srt')) return 50_000;
-  if (lower.includes('medium laser')) return 40_000;
-  if (lower.includes('small laser')) return 11_250;
-  if (lower.includes('machine gun')) return 5_000;
-  if (lower.includes('flamer')) return 7_500;
-  if (lower.includes('heat sink')) return 2_000;
-  if (lower.includes('jump jet')) return 5_000;
-  return 25_000;
 }
 function deltaToFinalStatus(
   delta: IUnitCombatDelta,

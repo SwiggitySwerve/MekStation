@@ -12,14 +12,14 @@ An open deployment hides the orders. Cancel an unlaunched review or finish and s
 
 ## Prices and time
 
-These are local Solo rules for abstract campaign supplies and paid practice. The prices are provisional. They make no claim of tabletop, MegaMek or MekHQ price parity.
+These are local Solo rules for campaign supplies and paid practice. Replacement parts and rounds cost their equipment catalog price; the other prices are provisional and make no claim of tabletop, MegaMek or MekHQ price parity.
 
 | Order               |                          C-bills | Elapsed campaign time                                                    |
 | ------------------- | -------------------------------: | ------------------------------------------------------------------------ |
 | Armor               |          625 per point purchased | Workshop time                                                            |
 | Structure           |        1,250 per point purchased | Workshop time                                                            |
-| Component           | 10,000 per replacement purchased | Workshop time                                                            |
-| Reload              |          100 per round purchased | Workshop time                                                            |
+| Component           |       Catalog price, else 10,000 | Workshop time                                                            |
+| Reload              |    Bin price per round, else 100 | Workshop time                                                            |
 | Rest                |                                0 | One day or until a listed recovery clock expires                         |
 | Clinic              |                    1,000 per day | One day per wound, minimum one day, available only when faster than rest |
 | Practice            |                    1,000 per day | One day or enough whole days to reach the next unaffordable skill        |
