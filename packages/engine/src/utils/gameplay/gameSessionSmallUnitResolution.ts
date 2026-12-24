@@ -19,7 +19,7 @@ import type {
 import { antiArmorPlatoonPoints, isAntiArmorBin } from './antiArmorMissiles';
 import {
   infernoCasualties,
-  infernoMissiles,
+  infernoTriples,
   isInfernoShot,
 } from './damage/targetHeat';
 import {
@@ -237,32 +237,28 @@ function reportTrooperKilled(
   });
 }
 
-const INFERNO_MISSILES_PER_TROOPER = 3;
-
 /**
  * Inferno missiles on a squad: every third one of the turn kills a trooper,
  * whatever his armor, and fire-resistant armor stops them all
- * (TWGameManager.java:7733-7751). As there, the heat waiting on the squad,
- * which has no other use, counts the missiles until the turn ends.
+ * (TWGameManager.java:7733-7751).
  */
 function burnSquad(
   input: INativeAttackHit,
   troopers: readonly string[],
   output: INativeHitEventWriter,
 ): 'damage' | undefined {
-  const { armor, combatState, pendingExternalHeat = 0 } = input.targetState;
+  const { armor, combatState, pendingExternalHeat } = input.targetState;
   if (combatState?.kind === 'squad' && combatState.state.fireResistant) {
     reportHit(input, output, undefined, 0);
     return undefined;
   }
-  const missiles = infernoMissiles(input.weaponData.damage);
+  const { missiles, triples } = infernoTriples(
+    input.weaponData.damage,
+    pendingExternalHeat,
+  );
   reportHit(input, output, undefined, 0, missiles);
-  const deaths =
-    Math.floor(
-      (pendingExternalHeat + missiles) / INFERNO_MISSILES_PER_TROOPER,
-    ) - Math.floor(pendingExternalHeat / INFERNO_MISSILES_PER_TROOPER);
   let alive = troopers;
-  for (let death = 0; death < deaths && alive.length > 0; death++) {
+  for (let death = 0; death < triples && alive.length > 0; death++) {
     const location = rollTrooper(alive, input.d6Roller);
     alive = alive.filter((trooper) => trooper !== location);
     reportDamage(input, output, {

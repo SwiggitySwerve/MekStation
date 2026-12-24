@@ -85,8 +85,27 @@ export function isInfernoShot(shot: {
 /** Every inferno missile is 2 points of the salvo that lands. */
 const DAMAGE_PER_INFERNO_MISSILE = 2;
 
+/**
+ * What inferno missiles do to a battle armor squad or a ProtoMech: every third
+ * one of the turn has an effect (TWGameManager.java:7690-7751). As there, the
+ * heat waiting on the unit, which has no other use, counts the missiles until
+ * the turn ends.
+ */
+export function infernoTriples(
+  points: number,
+  pendingExternalHeat = 0,
+): { readonly missiles: number; readonly triples: number } {
+  const missiles = infernoMissiles(points);
+  return {
+    missiles,
+    triples:
+      Math.floor((pendingExternalHeat + missiles) / 3) -
+      Math.floor(pendingExternalHeat / 3),
+  };
+}
+
 /** The missiles that landed, from the points the salvo is counted in. */
-export function infernoMissiles(points: number): number {
+function infernoMissiles(points: number): number {
   return Math.ceil(points / DAMAGE_PER_INFERNO_MISSILE);
 }
 
