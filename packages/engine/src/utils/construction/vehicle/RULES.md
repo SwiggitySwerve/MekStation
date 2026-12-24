@@ -34,6 +34,20 @@ Construction-invalid Tanks still parse for inspection. VTOL weight uses the
 same owner (see "Native combat VTOL weight transport"); support totals are under
 "Support construction weight".
 
+## Combat vehicle armor mass
+
+`combatArmorMass.ts` owns it for native and live Tanks and VTOLs. Uniform armor is
+points over the `ArmorType.ts` density, rounded up to the half ton
+(Entity.java:13145-13164); anti-penetrative ablation is 12 points/t
+(ArmorType.java:1105-1134). Patchwork sums each location's unrounded mass and
+rounds the total once (TestEntity.java:588-616,1017-1018); every location takes
+the chassis tech side (BLKTankFile.java:305-312).
+
+Industrial, primitive, heat-dissipating and impact-resistant armor, uniform or
+at one patchwork location, is refused with no weight: TestTank.java:106-122
+offers only `F_TANK_EQUIPMENT` armor and ArmorType.java:695-721,744-764,
+1048-1103 flag these for Meks only.
+
 ## Native equipment introduction validation
 
 `equipmentIntroduction.ts` owns the existing shared five-year margin and

@@ -7,6 +7,7 @@ import {
   type IPhysicalDominoStepOutDecisionPayload,
   MovementType,
 } from '@/types/gameplay';
+import { chainWhipInputFields } from '@/utils/gameplay/chainWhipHold';
 import { resolveRuntimePhysicalWeaponUsage } from '@/utils/gameplay/gameSessionPhysicalWeaponUsage';
 import { hexDistance } from '@/utils/gameplay/hexMath';
 import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runtimeCapability';
@@ -102,12 +103,17 @@ export function physicalAttackEnemyUnits(
   );
 }
 
+/**
+ * Whether a prone unit is refused this type before the rules are asked. A
+ * punch is left to them: one at a vehicle in its own hex is legal.
+ */
 export function isPronePhysicalAttackBlocked(
   unit: PhysicalAttackUnit,
   attackType: PhysicalAttackType,
 ): boolean {
   return (
     (unit.prone ?? false) &&
+    attackType !== 'punch' &&
     attackType !== 'thrash' &&
     attackType !== 'jump-jet-attack'
   );
@@ -179,7 +185,7 @@ function isEligiblePhysicalAttackTarget(
   );
 }
 
-function physicalAttackMovementContext(options: {
+export function physicalAttackMovementContext(options: {
   readonly unit: PhysicalAttackUnit;
   readonly movementCapabilitiesByUnit?: ReadonlyMap<
     string,
@@ -222,10 +228,17 @@ function botPhysicalAttackSelection(options: {
     toAIUnitState(options.unit),
     options.enemies.map((enemy) => toAIUnitState(enemy)),
     {
-      attackTypes: smallUnitMeleeTypes(options.unit) ?? options.attackTypes,
+      attackTypes: options.attackTypes ?? smallUnitMeleeTypes(options.unit),
       shootingStillAhead: options.shootingStillAhead,
       attackerTonnage: options.unit.tonnage ?? DEFAULT_TONNAGE,
       pilotingSkill: options.unit.piloting ?? DEFAULT_PILOTING,
+      targetTonnages: new Map(
+        options.enemies.map(({ id, tonnage }) => [
+          id,
+          tonnage ?? DEFAULT_TONNAGE,
+        ]),
+      ),
+      attackerQuirks: options.unit.unitQuirks,
       weapons: carriedPhysicalWeapons(options.unit.criticalSlotManifest).map(
         ({ attackType }) => attackType,
       ),
@@ -340,6 +353,7 @@ function automaticPhysicalAttackSelection(options: {
       targetedByDisplacementAttackerId: target.targetedByDisplacementAttackerId,
       elevationDifference,
       targetUnitType: target.unitType,
+      targetTonnage: target.tonnage ?? DEFAULT_TONNAGE,
       targetDistance: hexDistance(options.unit.position, target.position),
       targetIsSwarming: target.isSwarming,
       targetIsSwarmingInfantryOnAttacker: targetIsSwarmingInfantryOnAttacker(
@@ -357,6 +371,7 @@ function automaticPhysicalAttackSelection(options: {
       attackerIsGrappleAttacker: options.unit.isGrappleAttacker,
       targetIsGrappleAttacker: target.isGrappleAttacker,
       attackerChainWhipGrappled: options.unit.isChainWhipGrappled,
+      ...chainWhipInputFields(options.unit, target),
       tacOpsJumpJetAttackEnabled: options.optionalRules?.includes(
         'tacops_jump_jet_attack',
       ),

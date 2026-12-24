@@ -80,7 +80,6 @@ export type SPADesignationType =
  * words that follow "the game has no".
  */
 export const SPA_MISSING_SYSTEM_LABELS = {
-  infantry: 'infantry ability rules',
   artillery: 'artillery fire',
   bombing: 'bombing',
   aircraft_maneuvers: 'aircraft maneuvers',

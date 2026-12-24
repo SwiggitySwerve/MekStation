@@ -6,7 +6,7 @@
  */
 
 import type { IArmorAllocation } from '@/types/construction/ArmorAllocation';
-import type { UnitState } from '@/unit-editor/unitState';
+import type { UnitState, UnitStore } from '@/unit-editor/unitState';
 
 import { calculateArmorTonnage } from '@/services/units/unitLoaderService/armorCalculations';
 import { createEmptyArmorAllocation } from '@/types/construction/ArmorAllocation';
@@ -19,6 +19,7 @@ import {
   getMaxTotalArmor,
   calculateOptimalArmorAllocation,
 } from '@/utils/construction/armorCalculations';
+import { fitArmorToStructure } from '@/utils/construction/frankenMek';
 import { resolveEffectiveBattleMechArmorType } from '@/utils/validation/mechArmorValidation';
 
 import type { UnitSliceGetFn, UnitSliceSetFn } from './unitSliceTypes';
@@ -69,6 +70,31 @@ function resolvePatchworkMechArmorTonnage(
   );
 }
 
+/** The armor brought within each location's structure after a FrankenMek
+ * edit, with patchwork's derived tonnage. */
+export function fitArmorPatch(
+  state: UnitStore,
+  next: Pick<UnitState, 'tonnage' | 'configuration' | 'frankenStructure'>,
+): Partial<UnitStore> {
+  const armorAllocation = fitArmorToStructure(
+    state.armorAllocation,
+    next.tonnage,
+    next.configuration,
+    next.frankenStructure,
+  );
+  return {
+    armorAllocation,
+    ...(isPatchworkMechArmor(state)
+      ? {
+          armorTonnage: resolvePatchworkMechArmorTonnage(
+            { ...state, configuration: next.configuration },
+            armorAllocation,
+          ),
+        }
+      : {}),
+  };
+}
+
 // =============================================================================
 // Types
 // =============================================================================
@@ -115,7 +141,10 @@ export function createArmorSlice(
       }
       set((state) => {
         const newAllocation = { ...state.armorAllocation };
-        const maxArmor = getMaxArmorForLocation(state.tonnage, location);
+        const maxArmor = getMaxArmorForLocation(state.tonnage, location, {
+          configuration: state.configuration,
+          frankenStructure: state.frankenStructure,
+        });
 
         // Clamp front armor to valid range
         const clampedFront = Math.max(0, Math.min(front, maxArmor));
@@ -193,7 +222,14 @@ export function createArmorSlice(
         };
 
         return {
-          armorAllocation: newAllocation,
+          armorAllocation: state.frankenStructure
+            ? fitArmorToStructure(
+                newAllocation,
+                state.tonnage,
+                state.configuration,
+                state.frankenStructure,
+              )
+            : newAllocation,
           isModified: true,
           lastModifiedAt: Date.now(),
         };
@@ -205,6 +241,7 @@ export function createArmorSlice(
         const maxTotalArmor = getMaxTotalArmor(
           state.tonnage,
           state.configuration,
+          state.frankenStructure,
         );
         const tonnageNeeded = calculateArmorWeight(
           maxTotalArmor,

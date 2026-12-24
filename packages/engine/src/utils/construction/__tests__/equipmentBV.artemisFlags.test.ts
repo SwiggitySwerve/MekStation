@@ -2,11 +2,9 @@ import { readFileSync } from 'fs';
 
 import { UnitContract } from '@/types/contracts';
 
-import type { BVWeaponLinkType } from '../equipmentBV/resolution';
-
 import {
   isArtemisCompatibleBVWeapon,
-  linkMountedWeaponBVModifiers,
+  linkArtemisBVWeapons,
 } from '../equipmentBV/weaponLinks';
 import { getEquipmentEntry } from '../equipmentBVResolver';
 
@@ -39,17 +37,17 @@ describe('native Artemis-compatible launcher flags', () => {
               location: item.location,
               id,
               compatible: isArtemisCompatibleBVWeapon(id),
-              artemisType: undefined as BVWeaponLinkType | undefined,
+              artemisType: undefined as 'iv' | 'v' | undefined,
             },
           ]
         : [];
     });
     const links = mounted
       .filter((item) => getEquipmentEntry(item.id)?.id === 'artemisiv')
-      .map((item) => ({ location: item.location, id: item.id }));
+      .map((item) => ({ location: item.location, type: 'iv' as const }));
     expect(launchers).toHaveLength(2);
     expect(links).toHaveLength(2);
-    expect(linkMountedWeaponBVModifiers(launchers, links)).toEqual([]);
+    expect(linkArtemisBVWeapons(launchers, links)).toEqual([]);
     expect(launchers.map((weapon) => weapon.artemisType)).toEqual(['iv', 'iv']);
   });
 });

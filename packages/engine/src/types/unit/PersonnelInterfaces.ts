@@ -265,6 +265,8 @@ export interface IInfantry extends ISquadUnit {
   readonly damageDivisor?: number;
   /** Space suits, which keep gas out. */
   readonly sealedSuits?: boolean;
+  /** Carries demolition charges to lay in buildings. */
+  readonly demolitionCharges?: true;
   /** Adds 0.05 defensive structure BV per trooper. */
   readonly hasPheromoneEffuser?: boolean;
   /** A mountain platoon, which climbs a 'Mech more easily. */
@@ -343,6 +345,8 @@ export interface IInfantry extends ISquadUnit {
 
   /** Can make leg attacks */
   readonly canLegAttack: boolean;
+  /** Barred from swarm attacks though it may attack legs. */
+  readonly cannotSwarm?: true;
   /** Damage each trooper adds to the platoon's fire, for its swarm attack. */
   readonly damagePerTrooper?: number;
 

@@ -67,6 +67,10 @@ export interface IPhysicalAttackChoice {
    * attack gives them up, so the computer makes one only when it is worth more.
    */
   readonly shootingStillAhead?: readonly IWeapon[];
+  /** Target weights, which set what a charge does to the one who makes it. */
+  readonly targetTonnages?: ReadonlyMap<string, number>;
+  /** The attacker's quirks: reinforced legs halve a jump attack's own damage. */
+  readonly attackerQuirks?: readonly string[];
   /** The attacker's critical slots, which tell the size of a vibroblade. */
   readonly criticalSlots?: CriticalSlotManifest;
   /**

@@ -22,6 +22,7 @@ import { GameEventType } from '@/types/gameplay';
 import { crippleThreshold } from '@/utils/gameplay/objectives/crippleCondition';
 import { isRetreatVictory } from '@/utils/gameplay/objectives/retreatVictory';
 
+import { strikesNobody } from './chainWhipHold';
 import { projectUnitPerformances } from './combatStatistics';
 
 /** Schema version literal -- bump on breaking changes to the report. */
@@ -140,7 +141,7 @@ export function derivePostBattleReport(
     if (event.type === GameEventType.PhysicalAttackResolved) {
       const p = event.payload as IPhysicalAttackResolvedPayload;
       const attacker = reports.get(p.attackerId);
-      if (attacker) {
+      if (attacker && !strikesNobody(p)) {
         reports.set(p.attackerId, {
           ...attacker,
           physicalAttacks: attacker.physicalAttacks + 1,

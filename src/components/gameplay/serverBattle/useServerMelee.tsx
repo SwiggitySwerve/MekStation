@@ -60,6 +60,7 @@ export function useServerMelee({
   isHidden,
   tonnageByUnit,
   weapons,
+  attackerJumpMP,
   send,
 }: {
   readonly key: string;
@@ -72,6 +73,8 @@ export function useServerMelee({
   readonly weapons: Parameters<
     typeof buildPhysicalAttackForecastInput
   >[0]['attackerWeapons'];
+  /** The acting unit's jump MP, which limits a DFA on a flying target. */
+  readonly attackerJumpMP?: number;
   readonly send: (order: CampaignAction) => void;
 }): IServerMelee | undefined {
   const [draft, setDraft] = useState<IMeleeDraft | null>(null);
@@ -115,6 +118,7 @@ export function useServerMelee({
       targetTonnage: tonnageByUnit.get(id),
       physicalGrid: createRecoveredGridFromSession(session),
       attackerWeapons: weapons,
+      attackerJumpMP,
       emptyDamage: EMPTY_DAMAGE,
     });
     if (!input) return null;
