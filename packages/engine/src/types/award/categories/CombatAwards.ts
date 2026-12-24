@@ -12,7 +12,7 @@ import {
   AwardCategory,
   CriteriaType,
 } from '../AwardInterfaces';
-import { createAutoAwards } from './AutoAwardBuilders';
+import { createAutoAwards, grantedAutomatically } from './AutoAwardBuilders';
 
 const AUTO_GRANT_COMBAT_AWARDS = createAutoAwards([
   {
@@ -146,49 +146,53 @@ export const COMBAT_AWARDS: readonly IAward[] = [
     repeatable: false,
     sortOrder: 210,
   },
-  {
-    id: 'one-man-army',
-    name: 'One Man Army',
-    description: 'Destroy 3 or more enemy units in a single mission.',
-    category: AwardCategory.Combat,
-    rarity: AwardRarity.Rare,
-    icon: 'award-one-man-army',
-    criteria: {
-      type: CriteriaType.KillsInMission,
-      threshold: 3,
-      description: 'Destroy 3 enemy units in one mission',
+  ...grantedAutomatically(AutoAwardCategory.SCENARIO_KILL, [
+    {
+      id: 'one-man-army',
+      name: 'One Man Army',
+      description: 'Destroy 3 or more enemy units in a single mission.',
+      category: AwardCategory.Combat,
+      rarity: AwardRarity.Rare,
+      icon: 'award-one-man-army',
+      criteria: {
+        type: CriteriaType.KillsInMission,
+        threshold: 3,
+        description: 'Destroy 3 enemy units in one mission',
+      },
+      repeatable: false,
+      sortOrder: 220,
     },
-    repeatable: false,
-    sortOrder: 220,
-  },
-  {
-    id: 'devastator',
-    name: 'Devastator',
-    description: 'Deal over 100 points of damage in a single mission.',
-    category: AwardCategory.Combat,
-    rarity: AwardRarity.Uncommon,
-    icon: 'award-devastator',
-    criteria: {
-      type: CriteriaType.DamageInMission,
-      threshold: 100,
-      description: 'Deal 100 damage in one mission',
+  ]),
+  ...grantedAutomatically(AutoAwardCategory.COMBAT, [
+    {
+      id: 'devastator',
+      name: 'Devastator',
+      description: 'Deal over 100 points of damage in a single mission.',
+      category: AwardCategory.Combat,
+      rarity: AwardRarity.Uncommon,
+      icon: 'award-devastator',
+      criteria: {
+        type: CriteriaType.DamageInMission,
+        threshold: 100,
+        description: 'Deal 100 damage in one mission',
+      },
+      repeatable: false,
+      sortOrder: 230,
     },
-    repeatable: false,
-    sortOrder: 230,
-  },
-  {
-    id: 'annihilator',
-    name: 'Annihilator',
-    description: 'Deal over 250 points of damage in a single mission.',
-    category: AwardCategory.Combat,
-    rarity: AwardRarity.Rare,
-    icon: 'award-annihilator',
-    criteria: {
-      type: CriteriaType.DamageInMission,
-      threshold: 250,
-      description: 'Deal 250 damage in one mission',
+    {
+      id: 'annihilator',
+      name: 'Annihilator',
+      description: 'Deal over 250 points of damage in a single mission.',
+      category: AwardCategory.Combat,
+      rarity: AwardRarity.Rare,
+      icon: 'award-annihilator',
+      criteria: {
+        type: CriteriaType.DamageInMission,
+        threshold: 250,
+        description: 'Deal 250 damage in one mission',
+      },
+      repeatable: false,
+      sortOrder: 240,
     },
-    repeatable: false,
-    sortOrder: 240,
-  },
+  ]),
 ];

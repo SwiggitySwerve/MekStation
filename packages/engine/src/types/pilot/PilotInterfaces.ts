@@ -114,6 +114,12 @@ export interface IPilotBattleRecord {
   /** The pilot was not killed. */
   readonly survived: boolean;
   readonly result: BattleResult;
+  /** The pilot ejected. Absent when not, and on older records. */
+  readonly ejected?: true;
+  /** Won with at least twice as many enemy units as friendly ones. */
+  readonly wonOutnumbered?: true;
+  /** Won as the only unit of a team of two or more still standing. */
+  readonly soleSurvivorWin?: true;
 }
 
 /**

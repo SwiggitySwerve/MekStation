@@ -43,6 +43,8 @@ export interface IModifierImplementation {
   readonly parameters: Readonly<Record<string, unknown>>;
   /** Environmental conditions this modifier sets on the battle. */
   readonly conditions?: Partial<IEnvironmentalConditions>;
+  /** Hidden minefields this modifier lays between the two forces. */
+  readonly minefields?: { readonly count: number; readonly density: number };
 }
 
 /**

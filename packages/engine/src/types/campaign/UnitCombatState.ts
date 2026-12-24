@@ -131,6 +131,8 @@ export interface IUnitMaxState {
     readonly sourceVersion?: number;
     readonly digest: string;
   };
+  /** The design's quirks that the campaign day reads; absent when none. */
+  readonly maintenanceQuirks?: readonly string[];
   /** Max armor points per location code (e.g., `LT`, `CT`). */
   readonly maxArmorPerLocation: Readonly<Record<string, number>>;
   /** Max internal structure points per location code. */

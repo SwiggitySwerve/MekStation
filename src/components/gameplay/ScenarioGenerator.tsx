@@ -7,7 +7,12 @@ import { useState, useCallback } from 'react';
 import { InlineErrorMessage } from '@/components/common/InlineErrorMessage';
 import { runBusyErrorOperation } from '@/components/common/runUiOperation';
 import { Card, Button, Select } from '@/components/ui';
-import { Faction, FACTION_OPTIONS } from '@/constants/scenario/rats';
+import {
+  ENEMY_ERA_OPTIONS,
+  enemyFactionsForEra,
+  Faction,
+  resolveEnemyChoice,
+} from '@/constants/scenario/rats';
 import { scenarioGenerator } from '@/services/generators';
 import {
   BiomeType,
@@ -15,11 +20,10 @@ import {
   OpForSkillLevel,
   ScenarioObjectiveType,
 } from '@/types/scenario';
-import { Era } from '@/types/temporal/Era';
+import { Era, getEraDefinition } from '@/types/temporal/Era';
 
 import {
   GeneratorConfig,
-  ERA_OPTIONS,
   BIOME_OPTIONS,
   DIFFICULTY_OPTIONS,
   SKILL_LEVEL_OPTIONS,
@@ -83,6 +87,7 @@ export function ScenarioGenerator({
           scenarioType: ScenarioObjectiveType.Destroy,
           faction: config.faction,
           era: config.era,
+          year: getEraDefinition(config.era)?.endYear,
           biome: config.biome || undefined,
           difficulty: config.difficulty,
           skillLevel: config.skillLevel,
@@ -124,7 +129,7 @@ export function ScenarioGenerator({
           {/* Enemy Faction */}
           <Select
             label="Enemy Faction"
-            options={[...FACTION_OPTIONS]}
+            options={[...enemyFactionsForEra(config.era)]}
             value={config.faction}
             onChange={(e) => updateConfig('faction', e.target.value as Faction)}
             data-testid="faction-select"
@@ -133,9 +138,14 @@ export function ScenarioGenerator({
           {/* Era */}
           <Select
             label="Era"
-            options={ERA_OPTIONS}
+            options={[...ENEMY_ERA_OPTIONS]}
             value={config.era}
-            onChange={(e) => updateConfig('era', e.target.value as Era)}
+            onChange={(e) => {
+              const era = e.target.value as Era;
+              const { faction } = resolveEnemyChoice({ ...config, era });
+              updateConfig('era', era);
+              updateConfig('faction', faction);
+            }}
             data-testid="era-select"
           />
 

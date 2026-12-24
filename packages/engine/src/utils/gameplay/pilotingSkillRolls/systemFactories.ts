@@ -7,7 +7,7 @@ import type { IPendingPSR } from '@/types/gameplay';
 
 import { PSRTrigger } from './types';
 
-export const MASC_SUPERCHARGER_FAILURE_TARGET_NUMBERS = [
+const MASC_SUPERCHARGER_FAILURE_TARGET_NUMBERS = [
   3, 5, 7, 11, 13, 13, 13,
 ] as const;
 const ALTERNATE_MASC_SUPERCHARGER_FAILURE_TARGET_NUMBERS = [

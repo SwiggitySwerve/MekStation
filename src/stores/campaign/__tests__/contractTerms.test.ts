@@ -1,0 +1,421 @@
+/**
+ * Contract terms through the real store: an offer from the market generator is
+ * bargained over, signed, saved and fought, and every term does what it says.
+ */
+import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
+import type { IContractTermSteps } from '@/types/campaign/contracts/contractTerms';
+import type { IContract } from '@/types/campaign/Mission';
+
+import { generateAtBContracts } from '@/lib/campaign/contractMarket';
+import {
+  refuseBattle,
+  refusedBattles,
+} from '@/lib/campaign/contracts/contractBattles';
+import { contractFieldsFromTerms } from '@/lib/campaign/contracts/contractTerms';
+import { applyContractStanding } from '@/lib/campaign/factionStanding/contractStanding';
+import { recruitRosterEntry } from '@/lib/campaign/markets/hiredRecruit';
+import {
+  deserializeCampaignBody,
+  serializeCampaign,
+} from '@/lib/campaign/persistence/serializeCampaign';
+import { applyPreset } from '@/lib/campaign/presetService';
+import { registerBuiltinProcessors } from '@/lib/campaign/processors';
+import { scenarioGenerationProcessor } from '@/lib/campaign/processors/scenarioGenerationProcessor';
+import { resolveSystemId } from '@/lib/starmap/loadInnerSphereSeed';
+import { buildStarmapTravelPreview } from '@/lib/starmap/starmapTravelPreview';
+import { AvailabilityRating } from '@/types/campaign/acquisition/acquisitionTypes';
+import { CampaignPreset } from '@/types/campaign/CampaignPreset';
+import { CampaignType } from '@/types/campaign/CampaignType';
+import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
+import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
+import { TransactionType } from '@/types/campaign/enums/TransactionType';
+import { MarketExperienceLevel } from '@/types/campaign/markets/marketTypes';
+import { CombatRole } from '@/types/campaign/scenario/scenarioTypes';
+import {
+  COMBAT_OUTCOME_VERSION,
+  CombatEndReason,
+  PilotFinalStatus,
+  UnitFinalStatus,
+  type ICombatOutcome,
+} from '@/types/combat/CombatOutcome';
+import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
+
+import {
+  acceptContractOffer,
+  addAcquisitionRequest,
+  removeAcquisitionRequest,
+} from '../campaignCommandActions';
+import { campaignDayStores } from '../campaignDayStores';
+import {
+  agreeContractTerms,
+  haggleOverOffer,
+} from '../contractNegotiationActions';
+import { useCampaignPersistenceStore } from '../useCampaignPersistenceStore';
+import { useCampaignRosterStore } from '../useCampaignRosterStore';
+import {
+  resetCampaignStore,
+  useCampaignStore as campaignStore,
+} from '../useCampaignStore';
+
+const CONTRACT = 'contract-1';
+const MATCH = 'match-1';
+const state = () => campaignStore().getState();
+const contract = () => state().campaign!.missions.get(CONTRACT) as IContract;
+
+const OFFERED: IContractTermSteps = {
+  pay: 7,
+  support: 5,
+  transport: 7,
+  salvage: 5,
+  command: 7,
+};
+const offer = () =>
+  (state().campaign as ICampaignWithCommand).contractMarket!.offers[0];
+const balance = () => state().campaign!.finances.balance.amount;
+
+/** A campaign with an administrator and one generated offer on these steps. */
+function market(offered: Partial<IContractTermSteps> = {}): IContract {
+  window.localStorage.clear();
+  resetCampaignStore();
+  useCampaignRosterStore.getState().reset();
+  useCampaignPersistenceStore.getState().reset();
+  state().createCampaign('Gray Dawn', 'mercenary', {
+    ...applyPreset(CampaignPreset.STANDARD, CampaignType.MERCENARY),
+    trackFactionStanding: true,
+    payForRepairs: true,
+  });
+  const campaign = state().campaign!;
+  const [generated] = generateAtBContracts(
+    campaign,
+    1,
+    0,
+    0,
+    () => 0.5,
+    () => CONTRACT,
+  );
+  const steps = { ...OFFERED, ...offered };
+  const made: IContract = {
+    ...generated,
+    ...contractFieldsFromTerms({
+      offered: steps,
+      agreed: steps,
+      fullPay: 1_000_000,
+    }),
+  };
+  state().switchCampaign({
+    ...campaign,
+    rngSeed: 7,
+    contractMarket: { offers: [made], declinedOfferIds: [] },
+  } as ICampaignWithCommand);
+  useCampaignRosterStore.setState({
+    campaignId: campaign.id,
+    pilots: [
+      recruitRosterEntry(
+        {
+          id: 'admin-1',
+          name: 'Ada Quill',
+          role: CampaignPersonnelRole.ADMIN_COMMAND,
+          skills: {},
+          experienceLevel: MarketExperienceLevel.ELITE,
+        },
+        campaign.currentDate,
+      ),
+    ],
+  });
+  return made;
+}
+
+function sign(offered?: Partial<IContractTermSteps>): IContract {
+  const made = market(offered);
+  expect(acceptContractOffer(CONTRACT)).toEqual({ applied: true });
+  return made;
+}
+
+/** A won battle that crippled five enemy units, applied and salvaged. */
+function winAndSalvage(): void {
+  const outcome: ICombatOutcome = {
+    version: COMBAT_OUTCOME_VERSION,
+    matchId: MATCH,
+    contractId: CONTRACT,
+    scenarioId: 'scenario-1',
+    endReason: CombatEndReason.Destruction,
+    capturedAt: '2026-01-01T00:00:00.000Z',
+    report: {
+      version: 1,
+      matchId: MATCH,
+      winner: GameSide.Player,
+      reason: 'destruction',
+      turnCount: 3,
+      units: [],
+      mvpUnitId: null,
+      log: [],
+    },
+    unitDeltas: [1, 2, 3, 4, 5].map((n) => ({
+      unitId: `enemy-${n}`,
+      side: GameSide.Opponent,
+      destroyed: false,
+      finalStatus: UnitFinalStatus.Crippled,
+      armorRemaining: {},
+      internalsRemaining: {},
+      destroyedLocations: ['LL'],
+      destroyedComponents: [],
+      heatEnd: 0,
+      ammoRemaining: {},
+      pilotState: {
+        conscious: false,
+        wounds: 2,
+        killed: false,
+        finalStatus: PilotFinalStatus.Unconscious,
+      },
+    })),
+  };
+  state().enqueueOutcome(outcome);
+  state().retryOutcomeApplication(MATCH);
+  state().advanceDay();
+}
+
+/** What the player and the employer took from the battle. */
+function split(): { player: number; total: number } {
+  const allocation = (
+    state().campaign as unknown as {
+      salvageAllocations: Record<
+        string,
+        {
+          mercenaryAward: { candidates: unknown[] };
+          pool: { candidates: unknown[] };
+        }
+      >;
+    }
+  ).salvageAllocations[MATCH];
+  return {
+    player: allocation.mercenaryAward.candidates.length,
+    total: allocation.pool.candidates.length,
+  };
+}
+
+beforeEach(() => {
+  jest.useFakeTimers();
+  registerBuiltinProcessors(campaignDayStores);
+});
+afterEach(() => {
+  jest.useRealTimers();
+  resetCampaignStore();
+});
+
+/** Saves, forgets and loads the campaign, as the server and browser do. */
+function reload(): void {
+  const stored = JSON.parse(
+    JSON.stringify(serializeCampaign(state().campaign!)),
+  );
+  state().switchCampaign(deserializeCampaignBody(stored));
+}
+
+it('pays the player the salvage share the signed offer showed', () => {
+  const made = sign({ salvage: 9 });
+  expect(made).toMatchObject({
+    salvagePercent: 60,
+    salvageRights: 'Integrated',
+    commandRights: 'House',
+  });
+  reload();
+  expect(contract()).toMatchObject({ terms: made.terms, salvagePercent: 60 });
+  winAndSalvage();
+  expect(split()).toEqual({ player: 3, total: 5 });
+});
+
+it('gives no salvage and shows none when the employer keeps it all', () => {
+  expect(sign({ salvage: 1 })).toMatchObject({
+    salvagePercent: 0,
+    salvageRights: 'None',
+  });
+  winAndSalvage();
+  expect(split()).toEqual({ player: 0, total: 5 });
+});
+
+it('pays exchange salvage in cash once and leaves the wrecks', () => {
+  sign({ salvage: 3 });
+  winAndSalvage();
+  expect(split()).toEqual({ player: 0, total: 5 });
+  const paid = () =>
+    state().campaign!.finances.transactions.filter(
+      ({ type }) => type === TransactionType.Salvage,
+    );
+  expect(paid()).toHaveLength(1);
+  const { salvageAllocations } = state().campaign!;
+  expect(paid()[0].amount.amount).toBe(
+    Math.round(salvageAllocations![MATCH].pool.totalEstimatedValue * 0.25),
+  );
+  reload();
+  state().advanceDay();
+  expect(paid()).toHaveLength(1);
+});
+
+it('raises pay for ground given on transport, and signs what was agreed', () => {
+  market();
+  const agreed = { ...OFFERED, transport: 5, pay: 8 };
+  expect(agreeContractTerms(CONTRACT, agreed)).toEqual({ applied: true });
+  expect(offer().paymentTerms.basePayment.amount).toBe(1_100_000);
+  // The same terms again change nothing more.
+  agreeContractTerms(CONTRACT, agreed);
+  expect(offer().paymentTerms.basePayment.amount).toBe(1_100_000);
+  acceptContractOffer(CONTRACT);
+  expect(contract().terms!.agreed).toEqual(agreed);
+  expect(agreeContractTerms(CONTRACT, OFFERED).applied).toBe(false);
+});
+
+it.each([
+  ['a raise nothing was given for', { pay: 8 }],
+  ['ground given on three terms', { transport: 6, support: 4, salvage: 4 }],
+  ['more than four steps given up', { transport: 4, support: 3 }],
+  ['a third raise', { transport: 3, pay: 10 }],
+])('refuses %s', (_what, change) => {
+  const made = market();
+  expect(agreeContractTerms(CONTRACT, { ...OFFERED, ...change }).applied).toBe(
+    false,
+  );
+  expect(offer().terms).toEqual(made.terms);
+});
+
+it('haggles once, and an older save gives the same answer', () => {
+  market();
+  const before = state().campaign!;
+  expect(haggleOverOffer(CONTRACT)).toEqual({ applied: true });
+  const result = offer().terms!;
+  expect(result.haggle).toMatchObject({ negotiator: 'Ada Quill' });
+  expect(result.haggle!.moved).toHaveLength(Math.abs(result.haggle!.margin));
+  expect(result.agreed).toEqual(result.offered);
+  expect(haggleOverOffer(CONTRACT).applied).toBe(false);
+  state().switchCampaign(before);
+  haggleOverOffer(CONTRACT);
+  expect(offer().terms).toEqual(result);
+});
+
+it('haggles only with an administrator on duty', () => {
+  market();
+  useCampaignRosterStore.setState({ pilots: [] });
+  expect(haggleOverOffer(CONTRACT).applied).toBe(false);
+  expect(offer().terms!.haggle).toBeUndefined();
+});
+
+it('takes the employer share off parts a repair lacks, never off spares', () => {
+  sign({ support: 5 });
+  state().updateCampaign({
+    repairQueue: [
+      {
+        ticketId: 'ticket-1',
+        matchId: MATCH,
+        unitId: 'unit-1',
+        kind: 'component',
+        componentName: 'Medium Laser',
+        expectedHours: 1,
+        partsRequired: [
+          { partId: 'medium-laser', quantity: 1, matched: false },
+        ],
+        source: 'combat',
+        status: 'queued',
+        createdAt: '2026-01-01T00:00:00.000Z',
+      },
+    ],
+  });
+  const order = (quantity: number) => {
+    const funds = balance();
+    const result = addAcquisitionRequest({
+      partName: 'Medium Laser',
+      partId: 'medium-laser',
+      quantity,
+      availability: AvailabilityRating.D,
+      isConsumable: false,
+    });
+    expect(result.applied).toBe(true);
+    return { id: result.requestId!, cost: funds - balance() };
+  };
+  const shared = order(1);
+  const spare = order(1);
+  expect(spare.cost).toBeGreaterThan(0);
+  expect(shared.cost).toBe(Math.round(spare.cost * 0.3));
+  // Cancelling gives back what was paid, not the full price.
+  const funds = balance();
+  removeAcquisitionRequest(shared.id);
+  expect(balance() - funds).toBe(shared.cost);
+});
+
+it('pays part of the journey to the contract and to nowhere else', () => {
+  const made = sign({ transport: 7 });
+  const there = resolveSystemId(made.systemId)!;
+  const elsewhere = there === 'tharkad' ? 'sian' : 'tharkad';
+  const fee = (systemId: string) =>
+    buildStarmapTravelPreview(state().campaign!, systemId, campaignDayStores)
+      .travelFees.amount;
+  const [shared, full] = [fee(there), fee(elsewhere)];
+  state().updateCampaign({ missions: new Map() });
+  expect(fee(there)).toBe(shared * 2);
+  expect(fee(elsewhere)).toBe(full);
+});
+
+it('costs regard with the enemy once, and the end still counts', async () => {
+  const made = sign();
+  const regard = () =>
+    state().campaign!.factionStandings[made.targetId]?.regard ?? 0;
+  const afterSigning = regard();
+  expect(afterSigning).toBeLessThan(0);
+  acceptContractOffer(CONTRACT);
+  expect(regard()).toBe(afterSigning);
+  reload();
+  const ended = {
+    ...contract(),
+    status: MissionStatus.SUCCESS,
+  };
+  const { factionStandings } = applyContractStanding(
+    state().campaign!,
+    ended,
+    state().campaign!.currentDate,
+  );
+  expect(factionStandings[made.employerId].regard).toBeGreaterThan(0);
+});
+
+it.each([
+  ['Integrated', 1, 1],
+  ['House', 7, 1 / 3],
+  ['Independent', 11, 1],
+] as const)(
+  'under %s command the right share of battles count when refused',
+  (_rights, command, expected) => {
+    sign({ command });
+    const root = state().campaign!.forces.get(state().campaign!.rootForceId)!;
+    let counting = 0;
+    let offered = 0;
+    for (let week = 0; week < 400; week += 1) {
+      const date = new Date(Date.UTC(3025, 0, 3 + 7 * week));
+      const { campaign } = scenarioGenerationProcessor.process(
+        {
+          ...state().campaign!,
+          forces: new Map([[root.id, { ...root, unitIds: ['unit-1'] }]]),
+          combatTeams: [
+            {
+              forceId: root.id,
+              role: CombatRole.PATROL,
+              battleChance: 100,
+            },
+          ],
+          currentDate: date,
+          missions: new Map([
+            [CONTRACT, { ...contract(), endDate: undefined }],
+          ]),
+        },
+        date,
+      );
+      const [battle] =
+        (campaign.missions.get(CONTRACT) as IContract).battles ?? [];
+      if (!battle) continue;
+      offered += 1;
+      const refused = refuseBattle(
+        campaign.missions.get(CONTRACT) as IContract,
+        battle.id,
+        date,
+      );
+      counting += refusedBattles(refused).length;
+    }
+    expect(offered).toBeGreaterThan(100);
+    expect(Math.abs(counting / offered - expected)).toBeLessThan(0.1);
+  },
+);

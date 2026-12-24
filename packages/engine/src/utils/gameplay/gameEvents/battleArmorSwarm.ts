@@ -1,5 +1,4 @@
 import type {
-  ISwarmAttachedPayload,
   ISwarmDamagePayload,
   ISwarmDismountedPayload,
 } from '@/types/gameplay';
@@ -12,64 +11,9 @@ import {
 } from './battleArmorCommon';
 
 /**
- * Emitted when a BA squad successfully swarms a mech (roll passed).
- */
-export interface ICreateSwarmAttachedEventInput extends IBattleArmorEventContext {
-  readonly targetUnitId: string;
-  readonly rollTotal: number;
-  readonly targetNumber: number;
-}
-
-type SwarmAttachedLegacyArgs = [
-  sequence: number,
-  turn: number,
-  phase: GamePhase,
-  unitId: string,
-  targetUnitId: string,
-  rollTotal: number,
-  targetNumber: number,
-];
-
-function swarmAttachedInput(
-  input: ICreateSwarmAttachedEventInput | string,
-  legacy: [] | SwarmAttachedLegacyArgs,
-): ICreateSwarmAttachedEventInput {
-  if (typeof input !== 'string') return input;
-  const [sequence, turn, phase, unitId, targetUnitId, rollTotal, targetNumber] =
-    legacy as SwarmAttachedLegacyArgs;
-  return {
-    gameId: input,
-    sequence,
-    turn,
-    phase,
-    unitId,
-    targetUnitId,
-    rollTotal,
-    targetNumber,
-  };
-}
-
-export function createSwarmAttachedEvent(
-  input: ICreateSwarmAttachedEventInput | string,
-  ...legacy: [] | SwarmAttachedLegacyArgs
-): IGameEvent {
-  const eventInput = swarmAttachedInput(input, legacy);
-  const payload: ISwarmAttachedPayload = {
-    unitId: eventInput.unitId,
-    targetUnitId: eventInput.targetUnitId,
-    rollTotal: eventInput.rollTotal,
-    targetNumber: eventInput.targetNumber,
-  };
-  return {
-    ...createBattleArmorSwarmEventBase(eventInput, GameEventType.SwarmAttached),
-    payload,
-  };
-}
-
-/**
  * Emitted for every per-turn swarm damage tick while attached.
  */
-export interface ICreateSwarmDamageEventInput extends IBattleArmorEventContext {
+interface ICreateSwarmDamageEventInput extends IBattleArmorEventContext {
   readonly targetUnitId: string;
   readonly damage: number;
   readonly locationLabel: string;
@@ -124,7 +68,7 @@ export function createSwarmDamageEvent(
 /**
  * Emitted when a swarming BA squad detaches.
  */
-export interface ICreateSwarmDismountedEventInput extends IBattleArmorEventContext {
+interface ICreateSwarmDismountedEventInput extends IBattleArmorEventContext {
   readonly targetUnitId: string;
   readonly cause: ISwarmDismountedPayload['cause'];
   readonly dismountDamage: number;

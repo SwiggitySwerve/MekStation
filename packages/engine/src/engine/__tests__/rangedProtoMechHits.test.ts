@@ -84,7 +84,16 @@ function volley(dice: readonly number[], weapons = [first]) {
     log
       .filter((e) => resolved.has(e.type))
       .map(({ type, payload }) => ({ type, payload }));
-  expect(effects(runner.events)).toEqual(effects(events));
+  // The simulator's log also says how often each weapon fired: once here.
+  expect(effects(runner.events)).toEqual(
+    effects(events).map(({ type, payload }) => ({
+      type,
+      payload:
+        type === GameEventType.AttackResolved
+          ? { ...payload, shotsFired: 1 }
+          : payload,
+    })),
+  );
   expect(die).toHaveBeenCalledTimes(dice.length);
   expect(runner.d6Roller).toHaveBeenCalledTimes(dice.length);
   expect(runner.state.units.e1).toEqual(live.currentState.units.e1);

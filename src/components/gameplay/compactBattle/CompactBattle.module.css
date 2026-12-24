@@ -56,6 +56,20 @@
 .battle:has(.systems:not([hidden]) > :nth-child(5)) {
   --systems-space: 240px;
 }
+/* So does the key above the chips of what the unit's movement did. */
+@container battle (orientation: landscape) {
+  .battle:has(.effectsRow:not([hidden]) [data-effect])
+    .field
+    [data-testid='map-paint-key'] {
+    --effects-space: 32px;
+  }
+  /* A chosen shot's modifiers take the target list's corner. */
+  .battle:has([data-testid='compact-shot-modifiers'])
+    .field
+    [data-testid='map-paint-key'] {
+    --targets-space: 6.25rem;
+  }
+}
 /* The question takes the target list's place until it is answered. */
 .battle:has(.systems [data-order-confirmation])
   [data-testid='compact-targets'] {
@@ -121,7 +135,8 @@
   --key-rows: 1;
   bottom: calc(
     max(var(--edge), env(safe-area-inset-bottom)) + var(--key-rows) *
-      var(--tool-step) + 6px + var(--systems-space, 0px)
+      var(--tool-step) + 6px + var(--systems-space, 0px) +
+      var(--effects-space, 0px)
   );
   left: calc(
     max(var(--edge), env(safe-area-inset-left)) + var(--targets-space, 0px)
@@ -195,6 +210,16 @@
   .field [data-testid='battle-view-3d-route-total'] {
     bottom: calc(100% + var(--tool-step));
     max-width: min(16rem, 100cqw - 2 * (var(--edge) + var(--tool-step) + 1rem));
+  }
+  /* The unit's own orders fill the left half above its name. Moving the
+     route higher would cover the mover, so it takes the right half. */
+  .battle:has(.systems:not([hidden]) button)
+    .field
+    [data-testid='battle-view-3d-route-total'] {
+    --route-edge: calc(var(--edge) + var(--tool-step) + 4px);
+    right: calc(50% - 50cqw + var(--route-edge));
+    transform: none;
+    max-width: min(16rem, 50cqw - var(--route-edge));
   }
 }
 @container battle (orientation: landscape) and (width < 820px) {

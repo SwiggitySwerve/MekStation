@@ -134,7 +134,6 @@ function departuresToEvents(report: TurnoverReport): IDayEvent[] {
           modifierId: m.modifierId,
           displayName: m.displayName,
           value: m.value,
-          isStub: m.isStub,
         })),
       },
     }));

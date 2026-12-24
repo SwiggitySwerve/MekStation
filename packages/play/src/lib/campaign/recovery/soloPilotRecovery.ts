@@ -31,6 +31,7 @@ import { formatCostFull } from '@/utils/formatting/gameValueFormatters';
 
 import type { ISoloRecoveryWork } from './soloRecoveryWork';
 
+import { healInjuries } from '../medical/healing';
 import { deserializeRosterEntry } from '../persistence/rosterEntry';
 import { campaignSkillUpgradeCost } from '../progression/combatSkillUpgrade';
 import { awardVocationalXP } from '../progression/xpAwards';
@@ -41,9 +42,7 @@ export const SOLO_PILOT_DAY_PRICE = 1000;
 type TrainableSkill = keyof IPilotSkills;
 const TRAINABLE_SKILLS: readonly TrainableSkill[] = ['gunnery', 'piloting'];
 
-/** Solo settlement records a wound count and a recovery clock. A separate
- * medical case must clear its own injuries before Solo can release a pilot.
- */
+/** Why this pilot's medical record cannot be used, if it cannot. */
 function recoveryBlocker(
   entry: SerializedCampaignRosterEntry,
 ): string | undefined {
@@ -53,8 +52,6 @@ function recoveryBlocker(
     entry.recoveryTime < 0
   )
     return 'The medical record has an invalid wound count or recovery time.';
-  if (!canReturnToDuty(entry.injuries, 0))
-    return 'An injury still needs treatment through the medical system.';
   return undefined;
 }
 
@@ -69,16 +66,18 @@ function plural(count: number, noun: string): string {
   return `${count} ${noun}${count === 1 ? '' : 's'}`;
 }
 
-/** Back on duty: wounds and the recovery counter cleared; injuries kept. */
+/** Back on duty: everything that can heal has healed. */
 function returnedToDuty(
   entry: SerializedCampaignRosterEntry,
 ): SerializedCampaignRosterEntry {
-  return { ...entry, ...RETURNED_TO_DUTY };
+  const injuries = entry.injuries?.filter(({ permanent }) => permanent);
+  return { ...entry, ...RETURNED_TO_DUTY, ...(injuries ? { injuries } : {}) };
 }
 
 /**
  * Apply `days` of passive recovery. A Wounded or Critical pilot's counter
- * drops by the elapsed days. Some older saves already restored Active after
+ * and injuries drop by the elapsed days. A Solo company has no doctor and no
+ * surgery, so here an injury never becomes permanent. Some older saves already restored Active after
  * the last day of recovery but retained the wound count.
  */
 export function recoverPilotOverTime(
@@ -93,10 +92,15 @@ export function recoverPilotOverTime(
     recoveryBlocker(entry)
   )
     return entry;
-  const remaining = Math.max(0, entry.recoveryTime - days);
-  return remaining > 0
-    ? { ...entry, recoveryTime: remaining }
-    : returnedToDuty(entry);
+  const { injuries, recoveryTime, wounds } = healInjuries(entry, days);
+  return canReturnToDuty(injuries, recoveryTime)
+    ? returnedToDuty(entry)
+    : {
+        ...entry,
+        recoveryTime,
+        wounds,
+        ...(entry.injuries ? { injuries } : {}),
+      };
 }
 
 function careOrder(entry: SerializedCampaignRosterEntry): ISoloRecoveryWork {
@@ -117,7 +121,8 @@ function careOrder(entry: SerializedCampaignRosterEntry): ISoloRecoveryWork {
     rest <= days
       ? `Rest alone returns ${entry.pilotName} to duty in ${plural(rest, 'day')}`
       : undefined;
-  const injuries = entry.injuries?.length ?? 0;
+  const injuries =
+    entry.injuries?.filter(({ permanent }) => permanent).length ?? 0;
   return {
     ...base,
     details: [

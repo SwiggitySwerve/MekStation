@@ -2,6 +2,7 @@ import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolutio
 import type { IResolveDamageResult } from '@/utils/gameplay/damage/types';
 
 import { IGameState, type CombatLocation } from '@/types/gameplay';
+import { INARC_EXPLOSIVE_DAMAGE } from '@/utils/gameplay/designatorMarkers';
 import { applyPhysicalEquipmentCriticalEvents } from '@/utils/gameplay/physicalAttacks/equipmentLifecycle';
 import { resolveLowProfileGlancingHit } from '@/utils/gameplay/quirkModifiers';
 
@@ -49,7 +50,7 @@ export function resolveWeaponHitDamage(options: {
     targetQuirks: target?.unitQuirks,
     attackRoll,
     toHitNumber,
-    damage: isINarcExplosiveAmmo ? 6 : baseDamage,
+    damage: isINarcExplosiveAmmo ? INARC_EXPLOSIVE_DAMAGE : baseDamage,
     projectileResolved: projectileCount !== undefined,
   });
 

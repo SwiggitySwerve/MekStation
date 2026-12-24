@@ -90,7 +90,7 @@ export function protoShouldRetreat(
  * Tag applied to moves the bot should prefer for proto units. Callers
  * interpret this as "score this candidate move higher" when path-finding.
  */
-export type ProtoMoveTag = 'flank' | 'retreat' | 'engage' | 'none';
+type ProtoMoveTag = 'flank' | 'retreat' | 'engage' | 'none';
 
 /**
  * Classify a candidate move for a proto unit. Parameters are intentionally

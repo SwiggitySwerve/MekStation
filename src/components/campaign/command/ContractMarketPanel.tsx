@@ -3,7 +3,7 @@
  *
  * The Contract Market surface (CP2b — `add-campaign-command-ui`,
  * design D5). Renders the current contract-market offers — one card per
- * offer showing employer, pay, salvage rights, and duration — with
+ * offer showing employer, pay, salvage share, and duration — with
  * accept / decline actions per offer.
  *
  * The panel owns NO mutation: accept / decline are callbacks the page
@@ -19,6 +19,10 @@ import type { IContract } from '@/types/campaign/Mission';
 
 import { CampaignListCard } from '@/components/campaign/CampaignListCard';
 import { Badge } from '@/components/ui';
+import {
+  contractSalvageShare,
+  contractTermFacts,
+} from '@/pages-modules/gameplay/campaigns/missionContractDisplay';
 import { contractInertReason } from '@/types/campaign/ContractLifecycleRules';
 
 import { CommandEmpty } from './CommandStates';
@@ -55,6 +59,8 @@ interface OfferCardProps {
   readonly onAccept: (offerId: string) => void;
   /** Decline callback — invoked with the offer id. */
   readonly onDecline: (offerId: string) => void;
+  /** Opens the negotiation of an offer; absent where nobody can bargain. */
+  readonly onNegotiate?: (offerId: string) => void;
   /** True while an action for this offer is in flight. */
   readonly isBusy: boolean;
   readonly blockedReason?: string;
@@ -63,13 +69,14 @@ interface OfferCardProps {
 }
 
 /**
- * One contract-market offer card — employer, pay, salvage rights, and
+ * One contract-market offer card — employer, pay, salvage share, and
  * duration, with accept / decline buttons.
  */
 export function OfferCard({
   offer,
   onAccept,
   onDecline,
+  onNegotiate,
   isBusy,
   blockedReason,
   declineBlockedReason = blockedReason,
@@ -110,6 +117,17 @@ export function OfferCard({
           >
             Duration: {formatDuration(offer)}
           </p>
+          <p
+            className="text-text-theme-secondary mt-1 text-xs"
+            data-testid={`offer-target-${offer.id}`}
+          >
+            Against: {offer.targetId}
+          </p>
+          {contractTermFacts(offer).map(({ label, value }) => (
+            <p key={label} className="text-text-theme-secondary mt-1 text-xs">
+              {label}: {value}
+            </p>
+          ))}
         </>
       }
       right={
@@ -118,7 +136,7 @@ export function OfferCard({
             className="bg-sky-500/20 text-sky-400"
             data-testid={`offer-salvage-${offer.id}`}
           >
-            Salvage: {offer.salvageRights}
+            Salvage: {contractSalvageShare(offer)}
           </Badge>
           {inertReason && (
             <Badge
@@ -131,7 +149,18 @@ export function OfferCard({
             </Badge>
           )}
 
-          <div className="flex gap-2">
+          <div className="flex flex-wrap justify-end gap-2">
+            {onNegotiate && offer.terms && inertReason === null && (
+              <button
+                type="button"
+                onClick={() => onNegotiate(offer.id)}
+                disabled={isBusy || !!blockedReason}
+                title={blockedReason}
+                className="bg-surface-raised hover:bg-border-theme text-text-theme-primary rounded-lg px-3 py-1.5 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                Negotiate
+              </button>
+            )}
             <button
               type="button"
               onClick={() => onAccept(offer.id)}
@@ -170,11 +199,15 @@ export interface ContractMarketPanelProps {
   readonly onAccept: (offerId: string) => void;
   /** Decline callback — invoked with the offer id. */
   readonly onDecline: (offerId: string) => void;
+  /** Opens the negotiation of an offer; absent where nobody can bargain. */
+  readonly onNegotiate?: (offerId: string) => void;
   /** Offer id of an action currently in flight, if any. */
   readonly busyOfferId?: string | null;
   readonly blockedReason?: string;
   /** Why Decline alone is unavailable; defaults to `blockedReason`. */
   readonly declineBlockedReason?: string;
+  /** The campaign's options turned the market off. */
+  readonly marketOff?: boolean;
 }
 
 /**
@@ -186,10 +219,20 @@ export function ContractMarketPanel({
   offers,
   onAccept,
   onDecline,
+  onNegotiate,
   busyOfferId,
   blockedReason,
   declineBlockedReason,
+  marketOff,
 }: ContractMarketPanelProps): React.ReactElement {
+  if (offers.length === 0 && marketOff) {
+    return (
+      <CommandEmpty
+        title="The Contract Market Is Off"
+        message="Turn it on under Options, Contracts. New offers come on the first of the next month."
+      />
+    );
+  }
   if (offers.length === 0) {
     return (
       <CommandEmpty
@@ -207,6 +250,7 @@ export function ContractMarketPanel({
           offer={offer}
           onAccept={onAccept}
           onDecline={onDecline}
+          onNegotiate={onNegotiate}
           isBusy={busyOfferId === offer.id}
           blockedReason={blockedReason}
           declineBlockedReason={declineBlockedReason ?? blockedReason}

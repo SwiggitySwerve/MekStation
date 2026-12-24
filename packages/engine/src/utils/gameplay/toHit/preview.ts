@@ -62,7 +62,7 @@ export interface IAttackPreview {
  * Range is included so out-of-range previews short-circuit to zeros
  * (matching the spec's out-of-range scenario).
  */
-export interface IAttackPreviewInput {
+interface IAttackPreviewInput {
   readonly forecastOptions?: IToHitForecastOptions;
   readonly attacker: IAttackerState;
   readonly target: ITargetState;
@@ -102,7 +102,7 @@ export const ZERO_PREVIEW: IAttackPreview = {
  * future spec deltas can plug in target-specific armor maps without
  * forking this helper.
  */
-export interface ICritProbabilityOptions {
+interface ICritProbabilityOptions {
   /**
    * Probability that a hit lands on a location with zero armor
    * (through-armor crit eligibility). Defaults to 1/36 — the 2d6 roll

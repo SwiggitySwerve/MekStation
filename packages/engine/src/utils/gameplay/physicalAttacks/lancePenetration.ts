@@ -1,11 +1,9 @@
 /**
- * A lance that leaves armor where it struck a 'Mech may still pierce it: on
+ * A lance that leaves armor where it struck may still pierce it: on
  * 10+ one point reaches the structure, with a glancing blow's -2 on its
  * critical roll (TWGameManager.java:14606-14625). Hardened and ferro-lamellor
  * armor cannot be pierced (TWRulesArmor.java:99).
  */
-import type { CombatLocation } from '@/types/gameplay';
-
 import type { D6Roller } from '../diceTypes';
 import type { PhysicalAttackType } from './types';
 
@@ -22,11 +20,11 @@ export function rollLancePierce(
     readonly armor: Readonly<Record<string, number>>;
     readonly armorTypeByLocation?: Readonly<Record<string, string>>;
   },
-  location: CombatLocation,
+  location: string,
   d6Roller: D6Roller,
 ): boolean {
   if (attackType !== 'lance' || target.destroyed) return false;
-  const front = location.replace(/_rear$/, '') as CombatLocation;
+  const front = location.replace(/_rear$/, '');
   if (
     (target.armor[location] ?? 0) <= 0 ||
     specialArmorFor(target.armorTypeByLocation?.[front]) !== undefined

@@ -2,6 +2,9 @@
  * Shared types for quirk modifiers.
  */
 
+/** The range Variable Range Targeting is set to. */
+export type VariableRangeMode = 'long' | 'short';
+
 /**
  * Quirk category for catalog organization.
  */
@@ -13,6 +16,7 @@ export type QuirkCategory =
   | 'initiative'
   | 'combat'
   | 'crit'
+  | 'heat'
   | 'campaign'
   | 'weapon';
 
@@ -22,6 +26,8 @@ export type QuirkCategory =
 export type QuirkPipeline =
   | 'to-hit'
   | 'psr'
+  | 'ejection'
+  | 'movement'
   | 'initiative'
   | 'physical'
   | 'damage'

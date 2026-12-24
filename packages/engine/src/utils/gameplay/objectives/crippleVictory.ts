@@ -41,7 +41,10 @@ export function crippleThreshold(
 
 /** What decides a battle, for its screen: a short label and the full rule. */
 export function battleGoal(
-  state: Pick<IGameState, 'crippleVictory' | 'objectives'>,
+  state: Pick<
+    IGameState,
+    'crippleVictory' | 'objectives' | 'pointsAtOpening' | 'retreatVictory'
+  >,
   turnLimit: number,
 ): { readonly label: string; readonly detail: string } {
   const share = state.crippleVictory?.threshold;
@@ -53,11 +56,20 @@ export function battleGoal(
             `Cripple ${share}%`,
             `A side loses once ${share}% of its units are crippled, destroyed or gone.`,
           ]
-        : ['Destroy All', 'The last side with a unit on the field wins.'];
+        : state.retreatVictory
+          ? [
+              'Force Retreat',
+              'A side loses once all of its units are withdrawing, destroyed or gone.',
+            ]
+          : ['Destroy All', 'The last side with a unit on the field wins.'];
   if (turnLimit <= 0) return { label, detail };
   return {
     label: `${label} · ${turnLimit} Turns`,
-    detail: `${detail} After turn ${turnLimit} the battle is a draw.`,
+    detail: `${detail} After turn ${turnLimit} ${
+      state.pointsAtOpening
+        ? 'the side that dealt more damage wins; equal damage is a draw'
+        : 'the battle is a draw'
+    }.`,
   };
 }
 

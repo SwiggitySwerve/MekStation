@@ -11,7 +11,7 @@ import {
 } from '@/utils/gameplay/gameEvents/battleArmor';
 import { appendEvent } from '@/utils/gameplay/gameSession';
 
-export interface IApplySwarmFireInput {
+interface IApplySwarmFireInput {
   readonly session: IGameSession;
   /** Attacker (BA squad) unit id. */
   readonly squadId: string;
@@ -93,7 +93,7 @@ export function applyInteractiveSessionSwarmFire(
  *
  * Pattern mirror: `applyInteractiveSessionSwarmFire` (PR-L2 §3).
  */
-export interface IApplyLegAttackInput {
+interface IApplyLegAttackInput {
   readonly session: IGameSession;
   /** Attacker (BA squad) unit id. */
   readonly squadId: string;

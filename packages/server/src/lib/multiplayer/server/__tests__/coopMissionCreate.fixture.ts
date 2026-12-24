@@ -22,11 +22,9 @@ import { selectOpponentUnits } from '@/lib/campaign/encounter/materializeCampaig
 import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
-import { admitCampaignParticipation } from '@/lib/multiplayer/server/authorizeCampaignParticipation';
 import { derivePlayerId } from '@/lib/multiplayer/server/playerIdFromPublicKey';
 import { writeCampaignMigrationMarker } from '@/services/campaignPersistence/CampaignMigrationMarkerStore';
 import { saveCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';
-import { claimCampaignSessionForce } from '@/services/campaignPersistence/CampaignSessionForceClaimStore';
 import { bindCampaignSessionParticipant } from '@/services/campaignPersistence/CampaignSessionParticipantStore';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
@@ -184,52 +182,28 @@ export interface IFixtureContribution {
   readonly playerId: string;
   readonly forceId: string;
   readonly choice: 'deploy' | 'command-hq';
-  readonly claim?: boolean;
-  readonly publish?: boolean;
 }
 
-export function acceptFixtureParticipation(
+export async function acceptFixtureParticipation(
   entry: ICampaignHostRegistryEntry,
   contributors: readonly IFixtureContribution[],
   missionId = 'mission-1',
-): void {
-  for (const contributor of contributors) {
+): Promise<void> {
+  for (const { playerId, forceId, choice } of contributors) {
     const bound = bindCampaignSessionParticipant({
       campaignId: entry.campaignId,
       sessionId: entry.matchId,
-      participantId: contributor.playerId,
-      seat: contributor.playerId === entry.hostPlayerId ? 'gm' : 'player',
+      participantId: playerId,
+      seat: playerId === entry.hostPlayerId ? 'gm' : 'player',
       boundAt: FIXTURE_AT,
     });
     assert.ok(bound.kind === 'bound' || bound.kind === 'already-bound');
-    const admitted = admitCampaignParticipation({
-      matchId: entry.matchId,
-      currentRevision: entry.revision,
-      acknowledgedRevision: entry.revision,
-      verifiedPlayerId: contributor.playerId,
-      hostPlayerId: entry.hostPlayerId,
-      forceUnits: entry.host.getState().forceUnits ?? {},
-      records: entry.getParticipationRecords(missionId),
-      payload: {
-        missionId,
-        forceId: contributor.forceId,
-        choice: contributor.choice,
-      },
+    const chosen = await entry.host.chooseMissionForce({
+      actorId: playerId,
+      pick: { missionId, playerId, forceId, choice },
+      isParticipant: () => true,
     });
-    assert.ok(admitted.ok);
-    if (contributor.claim !== false) {
-      const claimed = claimCampaignSessionForce({
-        campaignId: entry.campaignId,
-        sessionId: entry.matchId,
-        missionId,
-        forceId: contributor.forceId,
-        participantId: contributor.playerId,
-        claimedAt: FIXTURE_AT,
-      });
-      assert.ok(claimed.kind === 'claimed' || claimed.kind === 'already-held');
-    }
-    if (contributor.publish !== false)
-      entry.publishParticipation(admitted.record);
+    assert.ok(chosen.ok);
   }
 }
 

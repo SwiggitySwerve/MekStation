@@ -26,6 +26,25 @@ type AutoAwardDefinition = {
   readonly rankMode?: 'promotion' | 'inclusive' | 'exclusive';
 };
 
+/**
+ * Lets the engine grant these awards. Each one's own `criteria` stays the
+ * rule; `autoGrantCriteria` repeats its type and threshold under a category.
+ */
+export function grantedAutomatically(
+  category: AutoAwardCategory,
+  awards: readonly IAward[],
+): readonly IAward[] {
+  return awards.map((award) => ({
+    ...award,
+    autoGrantCriteria: {
+      category,
+      threshold: award.criteria.threshold,
+      thresholdType: award.criteria.type,
+      stackable: false,
+    },
+  }));
+}
+
 export function createAutoAwards(
   definitions: readonly AutoAwardDefinition[],
 ): readonly IAward[] {

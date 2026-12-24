@@ -142,6 +142,20 @@ describe('ScenarioConfigStep — Scenario Type + AI Tier selectors', () => {
   });
 });
 
+it('plays a Quick Game without quirks when the player says so', () => {
+  seedGameWithStep();
+  render(<ScenarioConfigStep />);
+  const rules = () =>
+    useQuickGameStore.getState().game?.scenarioConfig.optionalRules ?? [];
+  const toggle = screen.getByRole('switch', { name: 'Play Without Quirks' });
+
+  expect(toggle).not.toBeChecked();
+  fireEvent.click(toggle);
+  expect(rules()).toEqual(['quirks_off']);
+  fireEvent.click(toggle);
+  expect(rules()).toEqual([]);
+});
+
 describe('ScenarioConfigStep — accessible controls and force summary', () => {
   beforeEach(() => {
     seedGameWithStep();
@@ -180,7 +194,7 @@ describe('ScenarioConfigStep — accessible controls and force summary', () => {
     );
   });
 
-  it('offers only the factions that have a unit list', () => {
+  it('offers only the factions that have a unit list for the era', () => {
     render(<ScenarioConfigStep />);
 
     const select = screen.getByRole('combobox', { name: 'Enemy Faction' });
@@ -188,13 +202,7 @@ describe('ScenarioConfigStep — accessible controls and force summary', () => {
       within(select)
         .getAllByRole('option')
         .map((option) => option.textContent),
-    ).toEqual([
-      'Lyran Commonwealth',
-      'Federated Suns',
-      'Draconis Combine',
-      'Clan Wolf',
-      'Pirates',
-    ]);
+    ).toEqual(['Lyran Commonwealth', 'Draconis Combine', 'Pirates']);
   });
 
   it('shows a stored faction without a unit list as the Pirates it is played as', () => {

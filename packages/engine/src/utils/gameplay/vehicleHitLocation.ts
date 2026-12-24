@@ -114,7 +114,9 @@ function isThroughArmor(roll: number, direction: VehicleAttackDirection) {
 }
 
 /** What the attacker's side adds to a motive roll (`Entity.java:13726-13739`). */
-const MOTIVE_SIDE_MODIFIER: Readonly<Record<VehicleAttackDirection, number>> = {
+export const MOTIVE_SIDE_MODIFIER: Readonly<
+  Record<VehicleAttackDirection, number>
+> = {
   front: 0,
   left: 2,
   right: 2,

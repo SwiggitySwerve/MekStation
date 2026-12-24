@@ -39,8 +39,8 @@ export const XP_PROGRESSION_OPTIONS: Record<string, ICampaignOptionMeta> = {
   taskXP: {
     key: 'taskXP',
     group: OptionGroupId.XpProgression,
-    label: 'Task XP',
-    description: 'XP awarded per task completion',
+    label: 'Experience For Work',
+    description: 'Experience a doctor or technician earns for finished jobs.',
     type: 'number',
     min: 0,
     max: 100,
@@ -50,8 +50,8 @@ export const XP_PROGRESSION_OPTIONS: Record<string, ICampaignOptionMeta> = {
   nTasksXP: {
     key: 'nTasksXP',
     group: OptionGroupId.XpProgression,
-    label: 'Tasks For XP',
-    description: 'Number of tasks required to earn task XP',
+    label: 'Jobs Needed',
+    description: 'Finished jobs needed for that experience.',
     type: 'number',
     min: 1,
     max: 100,
@@ -94,8 +94,8 @@ export const XP_PROGRESSION_OPTIONS: Record<string, ICampaignOptionMeta> = {
   adminXP: {
     key: 'adminXP',
     group: OptionGroupId.XpProgression,
-    label: 'Admin XP',
-    description: 'XP awarded for administrative duties',
+    label: 'Experience For Office Work',
+    description: 'Experience an administrator earns each period.',
     type: 'number',
     min: 0,
     max: 100,
@@ -105,8 +105,8 @@ export const XP_PROGRESSION_OPTIONS: Record<string, ICampaignOptionMeta> = {
   adminXPPeriod: {
     key: 'adminXPPeriod',
     group: OptionGroupId.XpProgression,
-    label: 'Admin XP Period',
-    description: 'Days between admin XP awards',
+    label: 'Office Work Period',
+    description: 'Days an administrator works for that experience.',
     type: 'number',
     min: 1,
     max: 365,
@@ -116,8 +116,8 @@ export const XP_PROGRESSION_OPTIONS: Record<string, ICampaignOptionMeta> = {
   missionFailXP: {
     key: 'missionFailXP',
     group: OptionGroupId.XpProgression,
-    label: 'Mission Fail XP',
-    description: 'XP awarded for mission failure',
+    label: 'Experience For A Failed Contract',
+    description: 'Experience everyone earns when a contract fails.',
     type: 'number',
     min: 0,
     max: 100,
@@ -127,8 +127,8 @@ export const XP_PROGRESSION_OPTIONS: Record<string, ICampaignOptionMeta> = {
   missionSuccessXP: {
     key: 'missionSuccessXP',
     group: OptionGroupId.XpProgression,
-    label: 'Mission Success XP',
-    description: 'XP awarded for mission success',
+    label: 'Experience For A Contract',
+    description: 'Experience everyone earns when a contract succeeds.',
     type: 'number',
     min: 0,
     max: 100,
@@ -138,8 +138,8 @@ export const XP_PROGRESSION_OPTIONS: Record<string, ICampaignOptionMeta> = {
   missionOutstandingXP: {
     key: 'missionOutstandingXP',
     group: OptionGroupId.XpProgression,
-    label: 'Mission Outstanding XP',
-    description: 'XP awarded for outstanding mission success',
+    label: 'Experience For An Outstanding Contract',
+    description: 'Experience everyone earns when a contract goes very well.',
     type: 'number',
     min: 0,
     max: 100,
@@ -149,9 +149,9 @@ export const XP_PROGRESSION_OPTIONS: Record<string, ICampaignOptionMeta> = {
   useAgingEffects: {
     key: 'useAgingEffects',
     group: OptionGroupId.XpProgression,
-    label: 'Use Aging Effects',
+    label: 'Aging Effects',
     description:
-      'Whether to apply aging effects (attribute decay, trait application)',
+      'People learn more slowly from 61 and are easier to knock out from 71.',
     type: 'boolean',
     defaultValue: defaults.useAgingEffects,
   },

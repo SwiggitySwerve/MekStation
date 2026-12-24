@@ -184,8 +184,7 @@ function readMissionContext(
   ) {
     return { kind: 'legacy' };
   }
-  // Durable claims cannot reconstruct deploy/HQ choices after host loss.
-  // This read door never recovers a host or guesses a missing choice.
+  // This read door never recovers a host.
   if (
     !entry ||
     entry.host.isClosed() ||
@@ -197,7 +196,6 @@ function readMissionContext(
   return {
     kind: 'signed',
     records: entry.getParticipationRecords(input.missionId),
-    claims,
     members: listActiveCampaignSessionParticipants(
       input.campaignId,
       input.sessionId,
@@ -272,6 +270,15 @@ export default async function handler(
     )
       ? await prepareReceiptLaunch(id, body.sessionId)
       : null;
+    // The live session is only read here; this door never recovers a host.
+    const live =
+      receipt === null && body.sessionId !== undefined
+        ? getCampaignHostRegistry().get(body.sessionId)
+        : undefined;
+    const converged =
+      live?.campaignId === id && !live.host.isClosed()
+        ? await live.syncSession.convergedParticipants()
+        : undefined;
     // One read snapshot binds head, progression, membership, claims and roster.
     // Mission creation independently re-admits this same expected head later.
     getSQLiteService()
@@ -319,6 +326,7 @@ export default async function handler(
                 readers: resolveCampaignLaunchProgressionReaders(
                   createDurableCampaignProgressionReaders,
                 ),
+                converged,
               });
         if (gate !== null && !gate.ok) {
           res

@@ -28,6 +28,7 @@ import {
   rosterUnitSchema,
 } from '@/types/campaign/campaignSyncSchemas';
 import { sharedRulesIntentSchema } from '@/types/campaign/SharedBattleRules';
+import { PHYSICAL_ATTACK_LIMBS } from '@/types/gameplay/GameSessionAttackEvents';
 import { GameSide } from '@/types/gameplay/GameSessionCoreTypes';
 import { UNIT_ORDERS } from '@/types/gameplay/GameSessionMovementEvents';
 import { SUPPORTED_PHYSICAL_ATTACK_TYPES } from '@/utils/gameplay/physicalAttacks/types';
@@ -222,7 +223,7 @@ const attackGroup = z.object({
   targetId: z.string().min(1),
   weaponIds: z.array(z.string().min(1)).min(1),
   modesByWeaponId: z
-    .record(z.string().min(1), z.enum(['Direct', 'Indirect', 'Heat']))
+    .record(z.string().min(1), z.enum(['Direct', 'Indirect', 'Heat', 'Pulse']))
     .optional(),
 });
 export const AttackIntentSchema = attackGroup.extend({
@@ -240,7 +241,9 @@ export const PhysicalIntentSchema = z.object({
   attackerId: z.string().min(1),
   targetId: z.string().min(1),
   attackType: z.enum(SUPPORTED_PHYSICAL_ATTACK_TYPES),
-  limb: z.enum(['leftArm', 'rightArm', 'leftLeg', 'rightLeg']).optional(),
+  limb: z.enum(PHYSICAL_ATTACK_LIMBS).optional(),
+  /** Swung with both hands (Zweihander). */
+  twoHandedZweihander: z.literal(true).optional(),
 });
 
 const RequestSpotIntentSchema = z.object({
@@ -563,7 +566,8 @@ export const CampaignHostIntentSchema = z.object({
 const CampaignParticipationPayloadSchema = z
   .object({
     missionId: z.string().min(1),
-    forceId: z.string().min(1),
+    /** Only a player who stays in Command HQ may bring no force. */
+    forceId: z.string().min(1).optional(),
     choice: CampaignParticipationChoiceSchema,
   })
   .strict();
@@ -576,6 +580,10 @@ export const CampaignParticipationSchema = z.object({
   matchId: matchIdSchema,
   ts: tsSchema,
   playerId: z.string().min(1),
+  /** The player the pick is for, when the game master makes it for them. */
+  forPlayerId: z.string().min(1).optional(),
+  /** Sent on opening the page: keeps the pick that already stands. */
+  asDefault: z.boolean().optional(),
   participation: CampaignParticipationPayloadSchema,
 });
 

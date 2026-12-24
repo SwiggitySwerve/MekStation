@@ -1,0 +1,209 @@
+/**
+ * Mines in an event-sourced battle: the player's, a hosted match and the
+ * computer player. Every outcome of `mineEntry` becomes events through the
+ * session's own damage, critical, destruction and piloting-check owners.
+ */
+import type {
+  IGameEvent,
+  IGameSession,
+  IHexGrid,
+  IMovementDeclaredPayload,
+  IPhysicalDisplacement,
+} from '@/types/gameplay';
+
+import { GamePhase, MovementType } from '@/types/gameplay';
+
+import type { D6Roller } from '../diceTypes';
+
+import {
+  createEmpMinefieldEffectAppliedEvent,
+  createMinefieldChangedEvent,
+} from '../gameEvents/status';
+import { createPSRTriggeredEvent } from '../gameEvents/statusChecks';
+import { appendEvent } from '../gameSessionEvents';
+import {
+  appendPhysicalLocationDamage,
+  resolvePhysicalLocationDamage,
+} from '../gameSessionPhysicalDamageEvents';
+import { checkAndQueueDamagePSRs } from '../gameSessionPSR';
+import { coordToKey } from '../hexMath';
+import { enterMinedHex, enterMinedSteps, type IMineHost } from './mineEntry';
+import { revealRepresentedMinefield } from './mineState';
+import {
+  type IVehicleMineInput,
+  vehicleMineBlow,
+  vehicleMineMotive,
+} from './vehicleMineEvents';
+
+interface ISessionMineOptions {
+  readonly grid: IHexGrid;
+  readonly d6Roller: D6Roller;
+}
+
+function runSessionMines(
+  session: IGameSession,
+  { grid, d6Roller }: ISessionMineOptions,
+  phase: GamePhase,
+  run: (host: IMineHost) => void,
+): IGameSession {
+  let current = session;
+  const sessionUnit = (unitId: string) =>
+    current.units.find((unit) => unit.id === unitId);
+  const append = (
+    create: (gameId: string, sequence: number, turn: number) => IGameEvent,
+  ): void => {
+    current = appendEvent(
+      current,
+      create(current.id, current.events.length, current.currentState.turn),
+    );
+  };
+
+  const vehicleInput = (unitId: string): IVehicleMineInput => ({
+    gameId: current.id,
+    turn: current.currentState.turn,
+    phase,
+    history: current.events,
+    roster: current.units,
+    unit: current.currentState.units[unitId],
+    d6Roller,
+    grid,
+  });
+
+  run({
+    state: () => current.currentState,
+    grid,
+    d6Roller,
+    tonnageOf: (unitId) =>
+      current.currentState.units[unitId]?.tonnage ??
+      sessionUnit(unitId)?.tonnage,
+    strikeMech: (unitId, location, damage) => {
+      const damageResult = resolvePhysicalLocationDamage(
+        current,
+        current.currentState.units[unitId],
+        location,
+        damage,
+        d6Roller,
+      );
+      current = appendPhysicalLocationDamage({
+        session: current,
+        turn: current.currentState.turn,
+        unitId,
+        sourceUnitId: unitId,
+        d6Roller,
+        damageResult,
+        phase,
+      });
+      return damageResult.result.locationDamages;
+    },
+    settleMech: () => {
+      current = checkAndQueueDamagePSRs(current);
+    },
+    strikeVehicle: (unitId, damage) => {
+      current = vehicleMineBlow(vehicleInput(unitId), damage).reduce(
+        appendEvent,
+        current,
+      );
+    },
+    shakeVehicleMotive: (unitId) => {
+      current = vehicleMineMotive(vehicleInput(unitId)).reduce(
+        appendEvent,
+        current,
+      );
+    },
+    queuePsr: (unitId, psr) =>
+      append((gameId, sequence, turn) =>
+        createPSRTriggeredEvent({
+          gameId,
+          sequence,
+          turn,
+          phase,
+          unitId,
+          reason: psr.reason,
+          additionalModifier: psr.additionalModifier,
+          triggerSource: psr.triggerSource,
+          basePilotingSkill: sessionUnit(unitId)?.piloting,
+          reasonCode: psr.reasonCode,
+        }),
+      ),
+    emp: (effect) =>
+      append((gameId, sequence, turn) =>
+        createEmpMinefieldEffectAppliedEvent(
+          gameId,
+          sequence,
+          turn,
+          phase,
+          effect,
+        ),
+      ),
+    infernoHeat: (unitId, externalHeat, hex) => {
+      const minefield = current.currentState.minefields?.[coordToKey(hex)];
+      if (!minefield) return;
+      append((gameId, sequence, turn) =>
+        createMinefieldChangedEvent(gameId, sequence, turn, phase, {
+          operation: 'reveal',
+          hex,
+          minefield: revealRepresentedMinefield(minefield),
+          reason: 'movement_detonation',
+          sourceUnitId: unitId,
+          externalHeat,
+        }),
+      );
+    },
+    changeMinefield: (payload) =>
+      append((gameId, sequence, turn) =>
+        createMinefieldChangedEvent(gameId, sequence, turn, phase, payload),
+      ),
+  });
+
+  return current;
+}
+
+/**
+ * The mines along the route a unit has just declared. The declaration keeps the
+ * path, so each hex after the first is entered on the ground; a jump enters
+ * only the hex it lands in.
+ */
+export function appendMovementMines(
+  session: IGameSession,
+  options: ISessionMineOptions & {
+    readonly declared: IMovementDeclaredPayload;
+  },
+): IGameSession {
+  const { unitId, from, to, movementType, path = [] } = options.declared;
+  const steps =
+    movementType === MovementType.Jump
+      ? [{ kind: 'jump', from, to }]
+      : path.slice(1).map((hex, index) => ({
+          kind: 'forward',
+          from: path[index],
+          to: hex,
+        }));
+  return runSessionMines(session, options, GamePhase.Movement, (host) =>
+    enterMinedSteps(host, unitId, steps),
+  );
+}
+
+/** The mines under units that a physical attack pushed, threw or dropped. */
+export function appendDisplacementMines(
+  session: IGameSession,
+  options: {
+    readonly grid: IHexGrid | undefined;
+    readonly d6Roller: D6Roller;
+    readonly displacements: readonly IPhysicalDisplacement[];
+  },
+): IGameSession {
+  const { grid, d6Roller, displacements } = options;
+  if (!grid) return session;
+  return runSessionMines(
+    session,
+    { grid, d6Roller },
+    GamePhase.PhysicalAttack,
+    (host) => {
+      for (const { unitId, from, to } of displacements) {
+        if (coordToKey(from) === coordToKey(to)) continue;
+        if (host.state().units[unitId]?.destroyed) continue;
+        enterMinedHex(host, unitId, to);
+      }
+    },
+  );
+}

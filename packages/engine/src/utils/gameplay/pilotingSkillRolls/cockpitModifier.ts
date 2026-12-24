@@ -6,7 +6,7 @@ import { hasSPA } from '@/utils/gameplay/spaModifiers';
 const ALL_SENSOR_HITS = 3;
 const HEAD_SENSOR_HITS = 2;
 
-export interface ICockpitPilotingInput {
+interface ICockpitPilotingInput {
   /** Recorded only for the cockpits that change a piloting roll. */
   readonly cockpitType?: string;
   /** Destroyed sensor slots in the whole unit. */

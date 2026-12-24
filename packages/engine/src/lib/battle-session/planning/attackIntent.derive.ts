@@ -42,6 +42,7 @@ import {
 } from '@/utils/gameplay/combatProjection.weaponOptions';
 import { determineArc } from '@/utils/gameplay/firingArcs';
 import { hexDistance } from '@/utils/gameplay/hexMath';
+import { riscPulseShotHeat } from '@/utils/gameplay/riscPulseModule';
 import {
   weaponAttackGeometry,
   type IWeaponRangeEndpoint,
@@ -307,7 +308,7 @@ export function deriveVolleyLedgerTotals({
     const impact = weaponImpactForStatus(weapon);
     const hitProbability =
       (hitProbabilityByWeaponId[assignment.weaponId] ?? 0) / 100;
-    weaponHeat += impact.heat;
+    weaponHeat += riscPulseShotHeat(impact.heat, assignment.mode);
     expectedDamage += impact.damage * hitProbability;
     allMissProbability *= 1 - hitProbability;
   }

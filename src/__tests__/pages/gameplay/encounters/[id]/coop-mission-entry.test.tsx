@@ -126,15 +126,17 @@ describe('encounter detail page co-op mission entry', () => {
     });
   });
 
-  it('never offers a local launch for a hosted mission', async () => {
+  it('never offers a local launch or setup for a hosted mission', async () => {
     await renderWith(makeEncounter({ gameSessionId: COOP_MATCH_ID }));
     expect(screen.queryByTestId('launch-encounter-btn')).toBeNull();
+    expect(screen.queryByText('Select Player Force')).toBeNull();
     expect(screen.queryByTestId('quick-resolve-btn')).toBeNull();
   });
 
   it('keeps the local launch for an encounter that is not a hosted mission', async () => {
     await renderWith(makeEncounter({ gameSessionId: undefined }));
     expect(screen.getByTestId('launch-encounter-btn')).toBeInTheDocument();
+    expect(screen.getByText('Select Player Force')).toBeInTheDocument();
     expect(panelProps[panelProps.length - 1]).toMatchObject({
       gameSessionId: undefined,
     });

@@ -2,19 +2,18 @@
 'use strict';
 
 /**
- * Unit tests that a pull request leaves to main while the engine rework and the
- * repository split are under way (owner, 2026-12-23: "trim it down or cut it
- * out for now until the rework is complete"). When both are done, delete this
- * file, its use in jest.config.js and the step in pr-checks.yml.
+ * Unit tests that a pull request leaves to main: the miniature model tests,
+ * until the models move to their own repository (docs/OPEN-WORK.md). When they
+ * have moved, delete this file, its use in jest.config.js and the step in
+ * pr-checks.yml.
  *
  * Nothing is lost: a push to main and the daily run never set
  * DEFER_TEST_GROUPS, so they run every group. A failure in one of these shows
  * on main instead of on the pull request.
  *
  * A group stays on a pull request that changes one of its tests or a file
- * matching `keepWhen`, and all of them stay when Jest setup or packages change. Everything about battle rules stays on every pull
- * request, however slow, and so do the guards in KEPT_TOOLING: they read `src/`,
- * and nothing else in the pull request checks the same thing.
+ * matching `keepWhen`, and all of them stay when Jest setup or packages change.
+ * Everything about battle rules stays on every pull request, however slow.
  *
  *   node config/jest/deferred-tests.js [base]   prints DEFER_TEST_GROUPS=a,b
  *
@@ -27,15 +26,6 @@ const {
   srcPath,
 } = require('../../scripts/lib/package-roots.cjs');
 
-/** Tooling tests that check product source; they run on every pull request. */
-const KEPT_TOOLING = [
-  'check-domain-ownership',
-  'server-runtime-dependencies',
-  'server-runtime-graph-guard',
-  'tsrs-side-check',
-  'typescript-toolchain',
-];
-
 const GROUPS = {
   models: {
     tests: [
@@ -47,28 +37,6 @@ const GROUPS = {
       /^public\/miniature/,
       /^public\/data\/(equipment|units)\//,
     ],
-  },
-  'save-conversion': {
-    tests: [/^src\/services\/persistence\/cutover\//],
-    keepWhen: [
-      /^src\/services\/persistence\//,
-      /^scripts\/(campaign-cutover|e2e\/solo-copy)\//,
-    ],
-  },
-  'record-sheets': {
-    tests: [/^src\/services\/printing\/__tests__\//],
-    keepWhen: [
-      /^src\/services\/(printing|assets)\//,
-      /^src\/utils\/construction\//,
-      /^public\/(data|record-sheets)\//,
-    ],
-  },
-  tooling: {
-    tests: [
-      new RegExp(`^scripts/__tests__/(?!(?:${KEPT_TOOLING.join('|')})\\.)`),
-      /^scripts\/(campaign-cutover|e2e\/solo-copy|simulation|unit-parity|validate-units)\/__tests__\//,
-    ],
-    keepWhen: [/^(scripts|config|desktop|docs|\.github|\.husky)\//, /^[^/]+$/],
   },
 };
 

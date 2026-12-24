@@ -200,6 +200,14 @@ function checkOutstandingWork(desk: IDesk, seat: IDesk['units'][number]) {
   const work = desk.repairs.filter(
     (ticket) => ticket.unitId === seat.unit.unitId,
   );
+  // A destroyed unit is a write-off: the battle queues no repairs for it
+  // (buildTicketsFromUnitState). Work queued earlier stays as it was.
+  if (!condition.combatReady) {
+    expect(
+      work.filter((ticket) => ticket.matchId === condition.lastCombatOutcomeId),
+    ).toEqual([]);
+    return;
+  }
   for (const [kind, maximum, current] of [
     ['armor', limits.maxArmorPerLocation, condition.currentArmorPerLocation],
     [

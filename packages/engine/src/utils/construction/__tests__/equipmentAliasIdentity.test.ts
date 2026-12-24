@@ -27,6 +27,17 @@ describe('native equipment names follow their Java identity', () => {
   });
 });
 
+it.each([
+  // weapons/flamers/innerSphere/ISERFlamer.java, clan/CLERFlamer.java
+  ['ER Flamer', 'er-flamer'],
+  ['Clan ER Flamer', 'clan-er-flamer'],
+  // equipment/MiscType.java:5516-5550 and 6874-6910
+  ['Ejection Seat (Industrial Mech)', 'ejection-seat-industrialmech'],
+  ['MechSprayer', 'sprayer-mech'],
+])('the MegaMek name %s finds %s', (name, id) => {
+  expect(getEquipmentEntry(name)?.id).toBe(id);
+});
+
 describe('IS Streak SRM ammo follows its Java identity (follow-up 89)', () => {
   it.each([
     // equipment/AmmoType.java:10617, :10649, :10679 (IS items; same owner for every tech)

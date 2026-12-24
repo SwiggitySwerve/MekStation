@@ -11,6 +11,7 @@ import {
   EventTimeline,
   TimelineFilters,
   TimelineSearch,
+  TimelineCampaignDates,
   TimelineDatePicker,
 } from '@/components/audit/timeline';
 import { PageLayout, Card } from '@/components/ui';
@@ -28,7 +29,8 @@ export default function AuditTimelinePage(): React.ReactElement {
   const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
   const [showAdvancedQuery, setShowAdvancedQuery] = useState(false);
 
-  const { eventStore, hasNoCampaign, reload } = useCampaignEventStore();
+  const { eventStore, campaignToday, hasNoCampaign, reload } =
+    useCampaignEventStore();
   // What can be filtered on: the categories and types that have events.
   const { categories, eventTypes, hasCausedEvents } = useMemo(() => {
     const events = eventStore.getAllEvents();
@@ -48,6 +50,7 @@ export default function AuditTimelinePage(): React.ReactElement {
     pagination,
     setFilters,
     loadMore,
+    readMatches,
     reset,
   } = useEventTimeline({
     eventStore,
@@ -96,7 +99,11 @@ export default function AuditTimelinePage(): React.ReactElement {
       maxWidth="wide"
       headerContent={
         <div className="flex items-center gap-3">
-          <ExportButton events={allEvents} filename="event-timeline" />
+          <ExportButton
+            count={pagination.total}
+            readEvents={readMatches}
+            filename="event-timeline"
+          />
           <button
             onClick={reload}
             disabled={isLoading}
@@ -142,10 +149,20 @@ export default function AuditTimelinePage(): React.ReactElement {
                 placeholder="Search events..."
               />
             </div>
-            <TimelineDatePicker
-              timeRange={filters.timeRange}
-              onChange={handleTimeRangeChange}
-            />
+            {campaignToday ? (
+              <TimelineCampaignDates
+                dates={filters.campaignDates}
+                today={campaignToday}
+                onChange={(campaignDates) =>
+                  setFilters({ ...filters, campaignDates })
+                }
+              />
+            ) : (
+              <TimelineDatePicker
+                timeRange={filters.timeRange}
+                onChange={handleTimeRangeChange}
+              />
+            )}
             <button
               onClick={() => setShowAdvancedQuery(!showAdvancedQuery)}
               className={`rounded-lg border px-3 py-2 transition-colors ${
@@ -219,6 +236,7 @@ export default function AuditTimelinePage(): React.ReactElement {
           {(filters.category ||
             filters.searchQuery ||
             filters.timeRange ||
+            filters.campaignDates ||
             filters.rootEventsOnly) && (
             <div className="border-border-theme-subtle flex items-center gap-2 border-t pt-2">
               <span className="text-text-theme-muted text-sm">Active:</span>

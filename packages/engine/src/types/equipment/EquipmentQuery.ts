@@ -40,7 +40,8 @@ export interface IVariableEquipmentContext {
 export interface ICalculatedEquipmentProperties {
   readonly weight: number;
   readonly criticalSlots: number;
-  readonly costCBills: number;
+  /** Absent when the context lacks a field the price is made from. */
+  readonly costCBills?: number;
   /** Damage for physical weapons (optional) */
   readonly damage?: number;
 }

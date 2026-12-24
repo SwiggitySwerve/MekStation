@@ -1,8 +1,10 @@
 import type { IComponentDamageState } from '@/types/gameplay';
-import type {
-  PhysicalAttackInvalidReason,
-  PhysicalAttackLimb,
-  PhysicalAttackType,
+
+import {
+  physicalAttackTypeLabel,
+  type PhysicalAttackInvalidReason,
+  type PhysicalAttackLimb,
+  type PhysicalAttackType,
 } from '@/utils/gameplay/physicalAttacks/types';
 
 import type { PhysicalAttackIntentVariant } from './overlays/PhysicalAttackIntentArrow';
@@ -124,7 +126,8 @@ export function attackTypeLabel(
   attackType: PhysicalAttackType,
   limb?: PhysicalAttackLimb,
 ): string {
-  const base: Record<PhysicalAttackType, string> = {
+  // Hand weapons are named by their one owner.
+  const base: Partial<Record<PhysicalAttackType, string>> = {
     punch: 'Punch',
     kick: 'Kick',
     charge: 'Charge',
@@ -136,21 +139,17 @@ export function attackTypeLabel(
     'brush-off': 'Brush Off',
     grapple: 'Grapple',
     'break-grapple': 'Break Grapple',
-    hatchet: 'Hatchet',
-    sword: 'Sword',
-    mace: 'Mace',
-    lance: 'Lance',
-    'retractable-blade': 'Retractable Blade',
-    flail: 'Flail',
-    'wrecking-ball': 'Wrecking Ball',
   };
-  const label = base[attackType];
+  const label = base[attackType] ?? physicalAttackTypeLabel(attackType);
   if (!limb) return label;
   const limbLabel: Record<PhysicalAttackLimb, string> = {
     leftArm: 'L Arm',
     rightArm: 'R Arm',
     leftLeg: 'L Leg',
     rightLeg: 'R Leg',
+    leftTorso: 'L Torso',
+    rightTorso: 'R Torso',
+    centerTorso: 'C Torso',
   };
   return `${label} (${limbLabel[limb]})`;
 }

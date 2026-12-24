@@ -87,7 +87,7 @@ export function AwardEarnedToast({
 
   return (
     <div
-      className={`fixed right-6 bottom-6 z-50 w-80 max-w-[calc(100vw-3rem)] transform transition-all duration-300 ease-out ${
+      className={`pointer-events-auto transform transition-all duration-300 ease-out ${
         isVisible && !isExiting
           ? 'translate-y-0 opacity-100'
           : 'translate-y-4 opacity-0'
@@ -125,13 +125,15 @@ export function AwardEarnedToast({
               <h4 className="text-text-theme-primary truncate text-base font-bold">
                 {award.name}
               </h4>
-              <p className="text-text-theme-muted mt-0.5 text-xs">
+              <p className="text-text-theme-muted mt-0.5 truncate text-xs">
                 {pilotName}
               </p>
             </div>
 
             {/* Close Button */}
             <button
+              type="button"
+              aria-label={`Dismiss ${award.name} for ${pilotName}`}
               onClick={handleDismiss}
               className="text-text-theme-muted hover:text-text-theme-primary hover:bg-surface-raised flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full transition-colors"
             >
@@ -139,8 +141,8 @@ export function AwardEarnedToast({
             </button>
           </div>
 
-          {/* Description */}
-          <p className="text-text-theme-secondary mt-3 line-clamp-2 text-sm">
+          {/* Description: left out on phones, where three cards would fill the screen. */}
+          <p className="text-text-theme-secondary mt-3 hidden text-sm sm:line-clamp-2">
             {award.description}
           </p>
 
@@ -182,28 +184,55 @@ interface AwardToastContainerProps {
   onDismiss: (id: string) => void;
 }
 
+/** How many cards show at once; the rest wait and are only counted. */
+const SHOWN = 3;
+
+/**
+ * The messages at the bottom of the screen: at most three cards and a count
+ * of the others. The region is always on the page, so a screen reader hears
+ * what is added to it.
+ */
 export function AwardToastContainer({
   toasts,
   onDismiss,
 }: AwardToastContainerProps): React.ReactElement {
+  const waiting = toasts.length - SHOWN;
   return (
-    <div className="fixed right-6 bottom-6 z-50 space-y-3">
-      {toasts.map((toast, index) => (
-        <div
-          key={toast.id}
-          style={{
-            transform: `translateY(-${index * 8}px)`,
-            zIndex: toasts.length - index,
-          }}
-        >
-          <AwardEarnedToast
-            award={toast.award}
-            pilotName={toast.pilotName}
-            onDismiss={() => onDismiss(toast.id)}
-          />
-        </div>
+    <div
+      role="status"
+      aria-label="Awards earned"
+      className="pointer-events-none fixed right-3 bottom-20 z-50 flex w-80 max-w-[calc(100vw-1.5rem)] flex-col gap-2 md:right-6 md:bottom-6"
+    >
+      {toasts.slice(0, SHOWN).map((toast) => (
+        <ContainedToast key={toast.id} toast={toast} onDismiss={onDismiss} />
       ))}
+      {waiting > 0 && (
+        <p className="bg-surface-base border-border-theme-subtle text-text-theme-primary pointer-events-auto rounded-lg border px-3 py-2 text-sm shadow-lg">
+          And {waiting} more {waiting === 1 ? 'award' : 'awards'}.
+        </p>
+      )}
     </div>
+  );
+}
+
+/** One card, with a dismiss handler that keeps its auto-dismiss timer. */
+function ContainedToast({
+  toast,
+  onDismiss,
+}: {
+  toast: AwardToastContainerProps['toasts'][number];
+  onDismiss: (id: string) => void;
+}): React.ReactElement {
+  const dismiss = React.useCallback(
+    () => onDismiss(toast.id),
+    [onDismiss, toast.id],
+  );
+  return (
+    <AwardEarnedToast
+      award={toast.award}
+      pilotName={toast.pilotName}
+      onDismiss={dismiss}
+    />
   );
 }
 

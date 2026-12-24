@@ -40,7 +40,7 @@ export interface ICombatOutcomeReadyEvent {
 // Subscriber Bookkeeping
 // =============================================================================
 
-export type CombatOutcomeListener = (event: ICombatOutcomeReadyEvent) => void;
+type CombatOutcomeListener = (event: ICombatOutcomeReadyEvent) => void;
 
 const listeners = new Set<CombatOutcomeListener>();
 
@@ -90,12 +90,4 @@ export function publishCombatOutcome(event: ICombatOutcomeReadyEvent): boolean {
  */
 export function _resetCombatOutcomeBus(): void {
   listeners.clear();
-}
-
-/**
- * Test/observability helper: how many subscribers are currently
- * attached. Useful for asserting that store wiring or test cleanup ran.
- */
-export function getCombatOutcomeListenerCount(): number {
-  return listeners.size;
 }

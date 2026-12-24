@@ -7,12 +7,13 @@
  */
 
 import type { ITacticalCommandContext } from '@/types/gameplay';
-import type {
-  IPhysicalAttackOption,
-  PhysicalAttackType,
-} from '@/utils/gameplay/physicalAttacks/types';
 
 import { GamePhase, type ITacticalCommand } from '@/types/gameplay';
+import {
+  physicalAttackTypeLabel,
+  type IPhysicalAttackOption,
+  type PhysicalAttackType,
+} from '@/utils/gameplay/physicalAttacks/types';
 
 import { REASON_COPY } from '../../PhysicalAttackPanel.helpers';
 
@@ -44,6 +45,7 @@ export function buildPhysicalAttackCommands(
     PhysicalRetractableBladeCommand,
     PhysicalFlailCommand,
     PhysicalWreckingBallCommand,
+    ...carriedToolCommands(ctx),
     ...(showVibroClaw ? [PhysicalVibroClawCommand] : []),
   ];
 }
@@ -391,3 +393,40 @@ const PhysicalWreckingBallCommand = weaponCommand(
   'wrecking-ball',
   'Wrecking Ball',
 );
+
+const TOOL_ATTACK_TYPES: readonly PhysicalAttackType[] = [
+  'backhoe',
+  'chainsaw',
+  'dual-saw',
+  'combine',
+  'mining-drill',
+  'pile-driver',
+  'rock-cutter',
+  'spot-welder',
+  'chain-whip',
+  'vibroblade',
+];
+
+const TOOL_COMMANDS = TOOL_ATTACK_TYPES.map((attackType) => ({
+  attackType,
+  command: weaponCommand(
+    `physical.${attackType}`,
+    attackType,
+    physicalAttackTypeLabel(attackType),
+  ),
+}));
+
+/** The commands of the tools and blades the projection says the unit mounts. */
+function carriedToolCommands(
+  ctx: ITacticalCommandContext | undefined,
+): readonly ITacticalCommand[] {
+  const projected = new Set(
+    [
+      ctx?.targetPhysicalAttackOption,
+      ...(ctx?.targetPhysicalAttackOptions ?? []),
+    ].map((option) => option?.attackType),
+  );
+  return TOOL_COMMANDS.filter(({ attackType }) =>
+    projected.has(attackType),
+  ).map(({ command }) => command);
+}

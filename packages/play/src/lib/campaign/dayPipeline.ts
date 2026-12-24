@@ -67,6 +67,23 @@ export enum DayPhase {
 
 export type { IDayEvent };
 
+/** The event type the day report lists under Personnel News. */
+export const PERSONNEL_NEWS = 'personnel_news';
+
+/** One sentence about a person for the day report. */
+export function personnelNews(
+  personId: string,
+  description: string,
+  data: Readonly<Record<string, unknown>> = {},
+): IDayEvent {
+  return {
+    type: PERSONNEL_NEWS,
+    description,
+    severity: 'info',
+    data: { ...data, personId },
+  };
+}
+
 // =============================================================================
 // Processor Interface
 // =============================================================================

@@ -65,7 +65,9 @@ export function edge(overrides: Overrides): ISPADefinition {
   return {
     category: 'edge',
     source: 'CamOps',
-    xpCost: null,
+    // MekHQ sells one point of Edge for 10 experience (CampaignOption.java:979
+    // at e7adc2c6); here each Edge trigger is one ability.
+    xpCost: 10,
     isFlaw: false,
     isOriginOnly: false,
     pipelines: ['special'],

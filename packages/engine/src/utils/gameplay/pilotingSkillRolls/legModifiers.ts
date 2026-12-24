@@ -6,7 +6,7 @@ import type { IPSRModifier } from './types';
 
 import { legDamage, type LegActuator } from '../legDamage';
 
-export interface ILegPilotingInput extends Partial<
+interface ILegPilotingInput extends Partial<
   Pick<IUnitGameState, 'componentDamage' | 'destroyedLocations'>
 > {
   readonly isQuadMek?: boolean;

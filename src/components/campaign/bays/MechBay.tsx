@@ -22,6 +22,7 @@ import type { IUnitMaintenance } from '@/types/campaign/quality/IUnitQuality';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 
 import { CampaignListCard } from '@/components/campaign/CampaignListCard';
+import { unitLocationDisplayLabel } from '@/components/campaign/campaignStatusLabels';
 import { UnitReadinessReasons } from '@/components/campaign/missionLaunchReadinessPanel';
 import { Badge } from '@/components/ui';
 import { NEW_UNIT_MAINTENANCE } from '@/types/campaign/quality/IUnitQuality';
@@ -80,14 +81,21 @@ interface MechBayRowProps {
 }
 
 function maintenanceText(kept: IUnitMaintenance): string {
-  const quality = `Quality: ${getQualityDisplayName(kept.quality)}`;
+  const rugged = kept.cycleLength
+    ? ` | Rugged: checked every ${kept.cycleLength} days`
+    : '';
+  const quality = `Quality: ${getQualityDisplayName(kept.quality)}${rugged}`;
   const check = kept.lastCheck;
   if (!check) return `${quality} | Not checked yet`;
+  const quirks = check.quirks ? ` | Quirks: ${check.quirks.join(', ')}` : '';
   const outcome =
     kept.quality === check.qualityBefore
       ? 'no change'
       : `was ${check.qualityBefore}`;
-  return `${quality} | Last Check: ${check.date}, rolled ${check.roll} against ${check.targetNumber}, ${outcome}${check.maintained ? '' : ', no technician had time'}`;
+  const damage = check.damage
+    ? `, ${unitLocationDisplayLabel(check.damage.location)} lost ${check.damage.points} ${check.damage.kind}`
+    : '';
+  return `${quality} | Last Check: ${check.date}, rolled ${check.roll} against ${check.targetNumber}, ${outcome}${damage}${check.maintained ? '' : ', no technician had time'}${quirks}`;
 }
 
 /**

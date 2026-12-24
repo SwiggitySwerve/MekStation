@@ -27,11 +27,8 @@ separate contracts; no whole-unit numerical parity follows from this refactor.
 ## Standard TMM thresholds
 
 `packages/engine/src/constants/movement.ts` owns the standard bracket table and the pure
-`getTMMByUpperBound` selector. Construction and the legacy validation BV helper
-call that selector, retaining negative/fractional/nonfinite behavior. The
-validation helper in `packages/engine/src/types/validation/BattleValue.ts` first takes the
-greater raw Run/Jump MP, without a jump bonus. Either input being NaN retains
-TMM six; its `getDefensiveSpeedFactor` consumer is unchanged.
+`getTMMByUpperBound` selector, retaining negative/fractional/nonfinite behavior.
+`battleValueMovement.calculateTMM` is the one Battle Value TMM.
 
 The defensive calculator uses actual movement values. It compares running
 TMM plus the caller's bonus, positive jump TMM plus one and unmodified

@@ -24,7 +24,7 @@ import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
 import { standUpCapabilityFromUnitData } from '@/engine/adapters/CompendiumAdapter.movementProfiles';
 import { gameUnitsWithAdaptedCombatSeeds } from '@/engine/InteractiveSession.setup';
 import { gameUnitSchema } from '@/lib/events/replay/CombatLifecycleSharedSchemas';
-import { applyMineDamageToBattleMech } from '@/simulation/runner/phases/movementMineDamage';
+import { applyMineDamageToBattleMech } from '@/simulation/runner/phases/movementMines';
 import { applyDfaAttackerLegDamage } from '@/simulation/runner/phases/physicalAttackDamage';
 import { resolveRunnerPSRs } from '@/simulation/runner/phases/psrEdgeRerolls';
 import { applyRunnerCombatLog } from '@/simulation/runner/phases/runnerUnitFall';

@@ -8,6 +8,8 @@ import {
   PSRTrigger,
 } from '@/types/gameplay';
 
+import type { CriticalHitEvent } from './criticalHitResolution/types';
+
 import {
   checkTACTrigger,
   processTAC,
@@ -28,7 +30,10 @@ import {
   createTransferDamageEvent,
 } from './gameEvents';
 import { appendCritInducedAmmoExplosionEvents } from './gameSessionAttackResolution.ammoExplosions';
-import { appendNeuralFeedbackEvents } from './gameSessionAttackResolution.neuralFeedback';
+import {
+  appendNeuralFeedbackEvents,
+  withBufferedFeedback,
+} from './gameSessionAttackResolution.neuralFeedback';
 import {
   appendUnitDestroyedEvent,
   buildDefaultComponentDamageState,
@@ -115,6 +120,7 @@ export function emitLocationDamageEvents<Log extends ICombatLog>(input: {
         location: locationDamage.location,
         damage: locationDamage.damage,
         phaseDamage: locationDamage.phaseDamage,
+        cowlDamage: locationDamage.cowlDamage,
         armorRemaining: locationDamage.armorRemaining,
         structureRemaining: locationDamage.structureRemaining,
         locationDestroyed: locationDamage.destroyed,
@@ -183,6 +189,11 @@ export function emitLocationDamageEvents<Log extends ICombatLog>(input: {
   );
 }
 
+/**
+ * Roll and record the criticals of one hit: one set for each location whose
+ * structure was damaged, and one through armor on a location roll of 2. The
+ * returned damage result carries the wounds a buffered VDNI passes on for them.
+ */
 export function emitDamageCriticalEvents(input: {
   readonly session: IGameSession;
   readonly damageResult: AttackDamageResult;
@@ -193,8 +204,9 @@ export function emitDamageCriticalEvents(input: {
   readonly hitLocationRollTotal: number;
   readonly d6Roller: D6Roller;
   readonly buildTargetCriticalEdgeOptions: CriticalEdgeOptionsFactory;
-}): IGameSession {
+}): { session: IGameSession; damageResult: AttackDamageResult } {
   let currentSession = input.session;
+  const slotHits: CriticalHitEvent[] = [];
   let manifest =
     input.damageResult.manifest ??
     input.targetStateForDamage.criticalSlotManifest ??
@@ -226,6 +238,7 @@ export function emitDamageCriticalEvents(input: {
         undefined,
         criticalEdgeOptions(),
       );
+      slotHits.push(...criticalResult.events);
       currentSession = emitCriticalEvents(
         currentSession,
         criticalResult.events,
@@ -279,6 +292,7 @@ export function emitDamageCriticalEvents(input: {
             ),
         },
       );
+      slotHits.push(...tacResult.events);
       currentSession = emitCriticalEvents(
         currentSession,
         tacResult.events,
@@ -294,7 +308,16 @@ export function emitDamageCriticalEvents(input: {
     }
   }
 
-  return currentSession;
+  return {
+    session: currentSession,
+    damageResult: withBufferedFeedback({
+      damageResult: input.damageResult,
+      before: input.targetStateForDamage,
+      now: currentSession.currentState.units[input.targetId],
+      criticalEvents: slotHits,
+      roller: input.d6Roller,
+    }),
+  };
 }
 
 export function emitDamagePsrEvents(input: {

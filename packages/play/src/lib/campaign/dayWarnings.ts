@@ -1,0 +1,226 @@
+/**
+ * What the coming days would cost the player, asked before the clock moves.
+ * Only real losses are listed: a warning that shows every day is clicked away.
+ * MekHQ asks the same about open scenarios, ending contracts and money
+ * (gui/dialog/nagDialogs/nagLogic at pin e7adc2c); which days count is our own
+ * rule. Its wounded and maintenance nags have nothing to act on here: pilots
+ * heal and repairs progress by advancing.
+ */
+import type { ICampaign } from '@/types/campaign/Campaign';
+import type { IContractBattle } from '@/types/campaign/ContractBattle';
+import type { IContract } from '@/types/campaign/Mission';
+import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
+
+import { isContractInert } from '@/types/campaign/ContractLifecycleRules';
+import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
+import { isContract } from '@/types/campaign/Mission';
+import { Money } from '@/types/campaign/Money';
+
+import type { ICampaignDayStores } from './campaignDayStores';
+
+import { addCampaignDays } from './campaignCalendar';
+import {
+  campaignDay,
+  costOfMissing,
+  openBattles,
+  settleBattle,
+} from './contracts/contractBattles';
+import { isFirstOfMonth } from './dayPipeline';
+import { createDailyCostsProcessor } from './processors/dailyCostsProcessor';
+import { createFinancialProcessor } from './processors/financialProcessor';
+import { projectDays, sumDailyCosts } from './projectDays';
+
+export interface IDayWarning {
+  readonly id: string;
+  readonly text: string;
+  readonly href?: string;
+  readonly linkLabel?: string;
+}
+
+export interface IDayWarningFacts {
+  /** The roster and pilots the bills are worked out from. */
+  readonly stores: ICampaignDayStores;
+  /** Battle results not yet applied to the campaign. */
+  readonly queuedOutcomes: readonly ICombatOutcome[];
+  /** Paid on departure, before the days of a journey pass. */
+  readonly departureFee?: Money;
+}
+
+/**
+ * Active contracts with battles still to be answered, each battle list most
+ * urgent first. A battle whose result is only waiting to be applied is fought.
+ */
+export function battlesAwaitingAnswer(
+  campaign: ICampaign,
+  queuedOutcomes: readonly ICombatOutcome[],
+): readonly {
+  readonly contract: IContract;
+  readonly open: readonly IContractBattle[];
+}[] {
+  return Array.from(campaign.missions.values()).flatMap((mission) => {
+    if (
+      !isContract(mission) ||
+      mission.status !== MissionStatus.ACTIVE ||
+      isContractInert(mission)
+    )
+      return [];
+    const contract = queuedOutcomes
+      .filter(({ contractId }) => contractId === mission.id)
+      .reduce<IContract>(settleBattle, mission);
+    const open = openBattles(contract);
+    return open.length ? [{ contract, open }] : [];
+  });
+}
+
+const counted = (count: number, noun: string): string =>
+  `${count} ${noun}${count === 1 ? '' : 's'}`;
+
+function battleWarnings(
+  campaign: ICampaign,
+  days: number,
+  queuedOutcomes: readonly ICombatOutcome[],
+  askedAbout: ReadonlySet<string> = new Set(),
+): readonly IDayWarning[] {
+  const today = campaign.currentDate;
+  const dayAfter = campaignDay(addCampaignDays(today, days));
+  const lastPassing = addCampaignDays(today, days - 1);
+  const link = {
+    href: `/gameplay/campaigns/${campaign.id}/missions`,
+    linkLabel: 'Open Missions',
+  };
+  return battlesAwaitingAnswer(campaign, queuedOutcomes).flatMap(
+    ({ contract, open: allOpen }) => {
+      const open = allOpen.filter(({ id }) => !askedAbout.has(id));
+      const warnings: IDayWarning[] = [];
+      const missed = open.filter(({ dueOn }) => dueOn < dayAfter);
+      if (missed.length)
+        warnings.push({
+          id: `battle-due-${contract.id}`,
+          text:
+            missed.length === 1
+              ? `${contract.name}: the battle that must be fought by ${missed[0].dueOn} would be missed. ${costOfMissing(missed)}`
+              : `${contract.name}: ${missed.length} battles would be missed, the first due by ${missed[0].dueOn}. ${costOfMissing(missed)}`,
+          ...link,
+        });
+      const end = contract.endDate ? new Date(contract.endDate) : undefined;
+      const stranded = open.length - missed.length;
+      if (end && end <= lastPassing && stranded > 0)
+        warnings.push({
+          id: `contract-ending-${contract.id}`,
+          text: `${contract.name} ends on ${campaignDay(end)} with ${counted(stranded, 'battle')} still open. A battle cannot be fought after the contract ends.`,
+          ...link,
+        });
+      return warnings;
+    },
+  );
+}
+
+/** The battles open now, which the player is asked about before days pass. */
+export const openBattleIds = (
+  campaign: ICampaign,
+  queuedOutcomes: readonly ICombatOutcome[],
+): ReadonlySet<string> =>
+  new Set(
+    battlesAwaitingAnswer(campaign, queuedOutcomes).flatMap(({ open }) =>
+      open.map(({ id }) => id),
+    ),
+  );
+
+/**
+ * Why a run of several days must stop before the next one: that day would lose
+ * a battle offered since the run began, so not among `askedAbout`.
+ */
+export const battlesLostUnseen = (
+  campaign: ICampaign,
+  queuedOutcomes: readonly ICombatOutcome[],
+  askedAbout: ReadonlySet<string>,
+): readonly IDayWarning[] =>
+  battleWarnings(campaign, 1, queuedOutcomes, askedAbout);
+
+/** The bills of the coming days, from the processors that will charge them. */
+function moneyWarnings(
+  campaign: ICampaign,
+  days: number,
+  { stores, departureFee = Money.ZERO }: IDayWarningFacts,
+): readonly IDayWarning[] {
+  const { events } = projectDays(
+    campaign,
+    days,
+    [createDailyCostsProcessor(stores), createFinancialProcessor(stores)],
+    campaign.updatedAt,
+  );
+  const charges = sumDailyCosts(events).add(departureFee);
+  const { balance } = campaign.finances;
+  if (charges.isZero() || charges.amount <= balance.amount) return [];
+  return [
+    {
+      id: 'funds',
+      text: `Charges of ${charges.format()} fall due ${days === 1 ? 'today' : `in these ${days} days`}, more than your balance of ${balance.format()}.`,
+      href: `/gameplay/campaigns/${campaign.id}/finances`,
+      linkLabel: 'Review Finances',
+    },
+  ];
+}
+
+/** A ransom offer, for either side's prisoners, lapses when a later first of the month passes. */
+function ransomWarnings(
+  campaign: ICampaign,
+  days: number,
+): readonly IDayWarning[] {
+  const lapses = (offeredOn: string): boolean =>
+    Array.from({ length: days }, (_, index) =>
+      addCampaignDays(campaign.currentDate, index),
+    ).some(
+      (date) =>
+        isFirstOfMonth(date) && campaignDay(date) > offeredOn.slice(0, 10),
+    );
+  const warning = (id: string, text: string): IDayWarning => ({
+    id,
+    text,
+    href: `/gameplay/campaigns/${campaign.id}/personnel`,
+    linkLabel: 'Open Personnel',
+  });
+  const { prisonerRansomOffer: theirs, capturedRansomOffer: ours } = campaign;
+  return [
+    ...(theirs && lapses(theirs.offeredOn)
+      ? [
+          warning(
+            'ransom-offer',
+            `The ransom offer of ${new Money(theirs.amount).format()} for ${counted(theirs.prisonerIds.length, 'prisoner')} lapses.`,
+          ),
+        ]
+      : []),
+    ...(ours && lapses(ours.offeredOn)
+      ? [
+          warning(
+            'captive-ransom-offer',
+            `The enemy's offer to return ${counted(ours.pilotIds.length, 'captured pilot')} for ${new Money(ours.amount).format()} lapses.`,
+          ),
+        ]
+      : []),
+  ];
+}
+
+/** Everything worth stopping for before `days` pass; empty when nothing is. */
+export function dayAdvanceWarnings(
+  campaign: ICampaign,
+  days: number,
+  facts: IDayWarningFacts,
+): readonly IDayWarning[] {
+  const waiting = facts.queuedOutcomes;
+  return [
+    ...(waiting.length
+      ? [
+          {
+            id: 'battle-results',
+            text: `${counted(waiting.length, 'battle result')} not yet applied to the campaign. Advancing applies ${waiting.length === 1 ? 'it' : 'them'}, so review first if you want to check.`,
+            href: `/gameplay/games/${waiting[0].matchId}/review`,
+            linkLabel: 'Review Result',
+          },
+        ]
+      : []),
+    ...battleWarnings(campaign, days, waiting),
+    ...moneyWarnings(campaign, days, facts),
+    ...ransomWarnings(campaign, days),
+  ];
+}

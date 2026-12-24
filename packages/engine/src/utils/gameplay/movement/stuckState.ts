@@ -3,7 +3,7 @@ import type { IPendingPSR } from '@/types/gameplay';
 import { MovementType } from '@/types/gameplay';
 
 /** The persistent swamp-stuck fields. C8's per-turn reset leaves them alone. */
-export interface IStuckState {
+interface IStuckState {
   readonly isStuck?: boolean;
   readonly canUnstickByJumping?: boolean;
 }

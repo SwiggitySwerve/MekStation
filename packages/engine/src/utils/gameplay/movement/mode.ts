@@ -10,7 +10,7 @@ import type { UnitMovementType } from './types';
  * motive-specific vehicles and swimming mechs preserve their terrain mode
  * while still enforcing running-gait legality.
  */
-export function isRunningMovementType(
+function isRunningMovementType(
   movementType: MovementType | undefined,
 ): boolean {
   return (

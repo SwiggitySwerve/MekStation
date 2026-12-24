@@ -6,7 +6,7 @@
  */
 
 import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
+import { persist, createJSONStorage } from 'zustand/middleware';
 
 import { DEFAULT_UI_THEME } from '@/constants/appearance';
 import {
@@ -272,6 +272,7 @@ export const useAppearanceStore = create<AppearanceState>()(
     }),
     {
       name: 'mekstation-appearance',
+      storage: createJSONStorage(() => window.localStorage),
       // Validate the rehydrated `localStorage` payload against a Zod schema;
       // a corrupt payload is discarded and the store keeps its default state.
       merge: (persisted, current) => {

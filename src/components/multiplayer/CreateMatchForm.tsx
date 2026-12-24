@@ -19,6 +19,7 @@ import type { IMatchUnitBootstrapEntry } from '@/lib/multiplayer/server/IMatchSt
 import type { TeamLayout } from '@/types/multiplayer/Lobby';
 
 import { ModeAvailabilityNotice } from '@/components/multiplayer/ModeAvailabilityNotice';
+import { PLAY_WITHOUT_QUIRKS } from '@/constants/scenario/battleSetupRules';
 import {
   buildCustomRosterSeatRows,
   buildMatchUnitBootstrapForCustomRoster,
@@ -38,6 +39,8 @@ export interface ICreateMatchFormValue {
   readonly mapRadius: number;
   readonly turnLimit: number;
   readonly fogOfWar: boolean;
+  /** Present only when a rule is switched on. */
+  readonly optionalRules?: readonly string[];
   readonly rosterMode: MatchRosterMode;
   readonly rosterPresetId: MatchRosterPresetId;
   readonly unitBootstrap: readonly IMatchUnitBootstrapEntry[];
@@ -89,6 +92,7 @@ export function CreateMatchForm(
   const [displayName, setDisplayName] = useState<string>('MechWarrior');
   const [mapRadius, setMapRadius] = useState<number>(8);
   const [turnLimit, setTurnLimit] = useState<number>(20);
+  const [withoutQuirks, setWithoutQuirks] = useState<boolean>(false);
   const [rosterMode, setRosterMode] = useState<MatchRosterMode>('preset');
   const [rosterPresetId, setRosterPresetId] = useState<MatchRosterPresetId>(
     DEFAULT_MATCH_ROSTER_PRESET_ID,
@@ -123,6 +127,7 @@ export function CreateMatchForm(
           mapRadius,
           turnLimit,
           fogOfWar: false,
+          ...(withoutQuirks ? { optionalRules: [PLAY_WITHOUT_QUIRKS.id] } : {}),
           rosterMode,
           rosterPresetId,
           unitBootstrap:
@@ -382,6 +387,24 @@ export function CreateMatchForm(
             className="border-border-theme bg-surface-deep text-text-theme-primary mt-1 w-full rounded border px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
           />
         </div>
+      </div>
+      <div>
+        <label className="border-border-theme bg-surface-deep text-text-theme-primary flex items-start gap-3 rounded border px-3 py-2 text-sm">
+          <input
+            type="checkbox"
+            checked={withoutQuirks}
+            onChange={(e) => setWithoutQuirks(e.target.checked)}
+            aria-describedby="cm-withoutQuirks-description"
+            className="border-border-theme bg-surface-deep mt-0.5 h-4 w-4 rounded text-emerald-600 focus:ring-emerald-500"
+          />
+          <span>{PLAY_WITHOUT_QUIRKS.label}</span>
+        </label>
+        <p
+          id="cm-withoutQuirks-description"
+          className="text-text-theme-secondary mt-1 text-xs"
+        >
+          {PLAY_WITHOUT_QUIRKS.description}
+        </p>
       </div>
       <div>
         <label className="border-border-theme bg-surface-deep text-text-theme-primary flex items-start gap-3 rounded border px-3 py-2 text-sm">

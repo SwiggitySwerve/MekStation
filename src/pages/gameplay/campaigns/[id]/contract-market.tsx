@@ -12,6 +12,7 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
 
 import { ContractMarketPanel } from '@/components/campaign/command/ContractMarketPanel';
+import { NegotiateDialog } from '@/components/campaign/command/NegotiateDialog';
 import { selectVisibleContractOffers } from '@/lib/campaign/campaignCommandSelectors';
 import { generateAtBContracts } from '@/lib/campaign/contractMarket';
 import {
@@ -57,6 +58,7 @@ export default function ContractMarketPage(): React.ReactElement {
   const [, setActionTick] = useState(0);
   const [busyOfferId, setBusyOfferId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [negotiatingId, setNegotiatingId] = useState<string | null>(null);
 
   useEffect(() => {
     if (
@@ -66,7 +68,11 @@ export default function ContractMarketPage(): React.ReactElement {
     )
       return;
     const extended = shellCampaign as ICampaignWithCommand;
-    if (extended.contractMarket !== undefined) return;
+    if (
+      extended.contractMarket !== undefined ||
+      shellCampaign.options.contractMarketMethod === 'none'
+    )
+      return;
     const offers = generateAtBContracts(shellCampaign);
     store.getState().updateCampaign({
       contractMarket: { offers, declinedOfferIds: [] },
@@ -79,6 +85,7 @@ export default function ContractMarketPage(): React.ReactElement {
 
   const campaign = getLoadedCampaign(shell);
   const offers = selectVisibleContractOffers(campaign);
+  const negotiating = offers.find(({ id }) => id === negotiatingId);
   const frame = {
     title: 'Contract Market',
     subtitle: `${campaign.name} - ${offers.length} contracts on offer`,
@@ -159,9 +166,21 @@ export default function ContractMarketPage(): React.ReactElement {
           offers={offers}
           onAccept={handleAccept}
           onDecline={handleDecline}
+          onNegotiate={campaign.coopSession ? undefined : setNegotiatingId}
           busyOfferId={busyOfferId}
           blockedReason={blockedReason}
           declineBlockedReason={declineBlockedReason}
+          marketOff={campaign.options.contractMarketMethod === 'none'}
+        />
+      )}
+      {negotiating?.terms && (
+        <NegotiateDialog
+          // Haggling makes a new offer, so the moves start from it again.
+          key={`${negotiating.id}-${negotiating.terms.haggle ? 'haggled' : 'new'}`}
+          campaignId={campaign.id}
+          offer={negotiating}
+          terms={negotiating.terms}
+          onClose={() => setNegotiatingId(null)}
         />
       )}
     </CampaignPageFrameFromShell>

@@ -11,7 +11,7 @@ import type { IWeapon } from '@/simulation/ai/types';
 
 import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
 import { gameUnitsWithAdaptedCombatSeeds } from '@/engine/InteractiveSession.setup';
-import { applyMineDamageToBattleMech } from '@/simulation/runner/phases/movementMineDamage';
+import { applyMineDamageToBattleMech } from '@/simulation/runner/phases/movementMines';
 import { applyPhysicalDamage } from '@/simulation/runner/phases/physicalAttackDamageApplication';
 import { resolveWeaponHit as resolveRunnerWeaponHit } from '@/simulation/runner/phases/weaponAttackHitResolution';
 import { VehicleLocation } from '@/types/construction/UnitLocation';

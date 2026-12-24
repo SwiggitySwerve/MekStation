@@ -17,6 +17,7 @@ import {
   IMedicalCheckResult,
   MedicalSystem,
 } from '@/lib/campaign/medical/medicalTypes';
+import { medicineTarget } from '@/lib/campaign/personnel/supportSkills';
 import { ICampaignOptions } from '@/types/campaign/Campaign';
 import { IInjury } from '@/types/campaign/Person';
 
@@ -34,36 +35,6 @@ export function roll2d6(random: RandomFn): number {
   const die1 = Math.floor(random() * 6) + 1;
   const die2 = Math.floor(random() * 6) + 1;
   return die1 + die2;
-}
-
-/**
- * Gets medicine skill value for a doctor.
- *
- * @stub Plan 7 - IPilot.skills only carries gunnery/piloting; medicine skill
- * will be added in a future change. Returns hardcoded 7 until then.
- *
- * @param _doctorEntry - The doctor roster entry
- * @param _pilot - The doctor's vault pilot (null for NPC doctors)
- * @returns Medicine skill value (default 7)
- */
-function getMedicineSkillValue(
-  doctorEntry: ICampaignRosterEntry,
-  pilot: IPilot | null,
-): number {
-  const pilotSkills = pilot?.skills as
-    | { readonly medicine?: number }
-    | undefined;
-  const statblockSkills = (
-    doctorEntry.statblockData as
-      | { readonly skills?: { readonly medicine?: number } }
-      | undefined
-  )?.skills;
-  return (
-    doctorEntry.medicineSkill ??
-    statblockSkills?.medicine ??
-    pilotSkills?.medicine ??
-    7
-  );
 }
 
 /**
@@ -161,7 +132,7 @@ export function standardMedicalCheck(
   }
 
   // Get medicine skill
-  const medicineSkill = getMedicineSkillValue(doctorEntry, doctorPilot);
+  const medicineSkill = medicineTarget(doctorEntry, doctorPilot);
 
   // Calculate modifiers
   const modifiers: { name: string; value: number }[] = [

@@ -178,17 +178,7 @@ describe('add-attack-phase-ui — to-hit forecast smoke test', () => {
       );
     });
 
-    it.each([
-      ['non-TAG', { isSemiGuided: true, targetTagDesignated: false }],
-      [
-        'ECM-protected',
-        {
-          isSemiGuided: true,
-          targetTagDesignated: true,
-          targetEcmProtected: true,
-        },
-      ],
-    ])('does not over-cancel target movement for %s targets', (_, context) => {
+    it('does not cancel target movement for a target without a TAG mark', () => {
       const movingTarget: ITargetState = {
         ...baseTarget,
         movementType: MovementType.Walk,
@@ -200,7 +190,12 @@ describe('add-attack-phase-ui — to-hit forecast smoke test', () => {
         movingTarget,
         [semiGuidedLrm],
         7,
-        { semiGuidedTagContext: context },
+        {
+          semiGuidedTagContext: {
+            isSemiGuided: true,
+            targetTagDesignated: false,
+          },
+        },
       );
 
       expect(forecast[0].finalToHit).toBe(6);

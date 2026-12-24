@@ -738,6 +738,16 @@ export const gameUnitSchema = z
     c3Equipment: z.array(c3EquipmentMountStateSchema).optional(),
     weaponLocationById: z.record(z.string(), z.string()).optional(),
     apolloWeaponIds: z.array(z.string()).optional(),
+    weaponFirepowerById: z
+      .record(
+        z.string(),
+        z.strictObject({
+          damage: finiteNumber,
+          longRange: finiteNumber,
+          ammoType: z.string().optional(),
+        }),
+      )
+      .optional(),
     partialWingJumpBonus: finiteNumber.optional(),
     leftLegHasTalons: z.boolean().optional(),
     rightLegHasTalons: z.boolean().optional(),
@@ -747,6 +757,7 @@ export const gameUnitSchema = z
     rightArmHasClaw: z.boolean().optional(),
     hasStealthArmor: z.boolean().optional(),
     hasBlueShield: z.boolean().optional(),
+    capacitorWeaponIds: z.array(z.string()).optional(),
     ecmSuites: z.array(ecmSuiteMountSchema).optional(),
     activeProbes: z.array(activeProbeMountSchema).optional(),
     conversionMode: z

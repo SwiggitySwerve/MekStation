@@ -3,7 +3,7 @@ import type { IGameEvent } from '@/types/gameplay';
 import { acceptReplayStoredImage } from '@/lib/events/replay/ReplayEventAcceptance';
 import { logger } from '@/utils/logger';
 
-export type StoredGameEventFormat =
+type StoredGameEventFormat =
   | 'simulation-report-jsonl'
   | 'match-log-idb'
   | 'match-broadcast';

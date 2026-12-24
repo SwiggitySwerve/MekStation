@@ -1,154 +1,194 @@
 /**
- * Healing Processing - Personnel healing phase of day advancement
+ * A day of care for everyone who is hurt. The day pipeline and the older
+ * `advanceDay` both heal through `processHealing`.
  *
- * Extracted from `dayAdvancement.ts` (decompose refactor). Contains the
- * standalone `processHealing` phase used by the legacy `advanceDay` path
- * and by direct unit tests. Production runs this logic through the
- * `healingProcessor` registered in the `DayPipelineRegistry`.
- *
- * Behavior is identical to the pre-refactor implementation — this module
- * is a pure cut/paste of the healing phase with no logic change.
- *
- * @module lib/campaign/healingProcessing
+ * Each day a patient's doctor works on one injury. When the check fails, or
+ * there is no doctor, the day counts as rest. MekHQ heals one hit a day the
+ * same way (`MedicalController.java` at
+ * e7adc2c6f3b17ec8ad243d30843e22207fe935e4); its fifteen days a hit without a
+ * doctor are seven here, the length this game has always used.
  */
-
+import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { IPilot } from '@/types/pilot/PilotInterfaces';
 
 import { MedicalSystem } from '@/lib/campaign/medical/medicalTypes';
 import {
   canReturnToDuty,
+  hasLeftoverWounds,
+  isRosterPilotDeparted,
   isRosterPilotRecovering,
   recoveryDaysOn,
   RETURNED_TO_DUTY,
 } from '@/lib/campaign/personnel/statusRules';
-import { ICampaign } from '@/types/campaign/Campaign';
-import { IInjury } from '@/types/campaign/Person';
+import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 
-import { HealedPersonEvent } from './dayReportTypes';
-import { getBestAvailableDoctor } from './medical/doctorCapacity';
+import type { HealedPersonEvent } from './dayReportTypes';
+
+import { assignDoctors, surgeonFor } from './medical/doctorCapacity';
+import { healInjuries } from './medical/healing';
 import { performMedicalCheck } from './medical/performMedicalCheck';
+import { performSurgery } from './medical/surgery';
+import { finishJobs } from './progression/serviceExperience';
 
-/**
- * Process healing for all recovering roster entries.
- *
- * Per PR4 of `wire-iperson-hard-cutover`: this legacy function reads roster
- * entries directly (no personnel Map) and returns per-pilot patches that
- * the caller commits via `useCampaignRosterStore.applyPilotPatches`.
- * Production uses `healingProcessor` via the DayPipelineRegistry; this
- * standalone function is a thin wrapper kept for the `advanceDay` legacy
- * path and direct unit tests.
- *
- * For each Wounded or Critical entry:
- * - Use selected medical system to process injuries
- * - Apply medical check results to reduce healing time
- * - Remove injuries where daysToHeal reaches 0
- * - Reduce recoveryTime by the day's recovery (min 0)
- * - Once all injuries healed + recoveryTime is 0, return to Active with the
- *   wounds cleared
- *
- * @param entries - All roster entries (typically `useCampaignRosterStore.getState().pilots`)
- * @param campaign - Campaign with options for doctor assignment
- * @returns Per-pilot patches plus healing events
- */
-export function processHealing(
-  entries: readonly ICampaignRosterEntry[],
-  campaign?: ICampaign,
-): {
-  patches: Map<string, Partial<ICampaignRosterEntry>>;
-  events: HealedPersonEvent[];
-} {
-  const patches = new Map<string, Partial<ICampaignRosterEntry>>();
-  const events: HealedPersonEvent[] = [];
+type EntryPatch = Partial<ICampaignRosterEntry>;
 
-  const medicalSystem =
-    campaign?.options.medicalSystem ?? MedicalSystem.STANDARD;
-  // Doctor lookup uses ALL entries (for primaryRole=DOCTOR filtering).
-  // No vault join in this legacy path — pass empty pilot map (NPCs only).
-  const emptyPilots: ReadonlyMap<string, IPilot> = new Map<string, IPilot>();
+interface ICareDay {
+  readonly campaign: ICampaign;
+  readonly date: Date;
+  readonly entries: readonly ICampaignRosterEntry[];
+  readonly pilots: ReadonlyMap<string, IPilot>;
+  readonly random: () => number;
+}
 
-  for (const entry of entries) {
-    if (!isRosterPilotRecovering(entry)) continue;
-
-    // Process injuries: apply medical checks, track healed ones
-    const healedInjuryIds: string[] = [];
-    const updatedInjuries: IInjury[] = [];
-    const injuries: readonly IInjury[] = entry.injuries ?? [];
-
-    for (const injury of injuries) {
-      if (injury.permanent) {
-        // Permanent injuries don't heal
-        updatedInjuries.push(injury);
-        continue;
-      }
-
-      // Get assigned doctor for this patient using new two-arg signature
-      const doctorEntry = campaign
-        ? getBestAvailableDoctor(entry, entries, emptyPilots, campaign.options)
-        : null;
-
-      // Perform medical check using selected system with new two-arg signature
-      const medicalResult = campaign
-        ? performMedicalCheck({
-            system: medicalSystem,
-            patientEntry: entry,
-            injury,
-            doctorEntry,
-            doctorPilot: null, // no vault join in this legacy path
-            options: campaign.options,
-            random: Math.random,
-          })
-        : null;
-
-      const daysReduced = medicalResult?.healingDaysReduced ?? 1;
-      const newDaysToHeal = Math.max(0, injury.daysToHeal - daysReduced);
-
-      if (newDaysToHeal === 0) {
-        healedInjuryIds.push(injury.id);
-      } else {
-        updatedInjuries.push({ ...injury, daysToHeal: newDaysToHeal });
-      }
-    }
-
-    // Reduce recoveryTime (the roster-entry recovery counter)
-    const oldRecoveryTime = entry.recoveryTime ?? 0;
-    const newRecoveryTime = Math.max(
-      0,
-      oldRecoveryTime -
-        (campaign ? recoveryDaysOn(campaign.options, campaign.currentDate) : 1),
-    );
-
-    // Check if entry should return to active duty
-    const returnedToActive = canReturnToDuty(updatedInjuries, newRecoveryTime);
-
-    // Commit a patch when ANY field changes — recoveryTime decrements
-    // even when no injury cleared, so the early-return must consider
-    // the recoveryTime delta too. Otherwise wounded pilots would never
-    // tick down their recovery clock.
-    const recoveryChanged = newRecoveryTime !== oldRecoveryTime;
-    const injuriesChanged = healedInjuryIds.length > 0;
-    if (!injuriesChanged && !returnedToActive && !recoveryChanged) {
-      continue;
-    }
-
-    patches.set(entry.pilotId, {
-      injuries: updatedInjuries,
-      recoveryTime: newRecoveryTime,
-      ...(returnedToActive ? RETURNED_TO_DUTY : {}),
+/** One day's change to a patient: what the doctor heals, or a day of rest. */
+function careFor(
+  patient: ICampaignRosterEntry,
+  doctor: ICampaignRosterEntry | null,
+  { campaign: { options }, date, pilots, random }: ICareDay,
+) {
+  const injuries = [...(patient.injuries ?? [])];
+  const next = injuries.findIndex((injury) => !injury.permanent);
+  let days = recoveryDaysOn(options, date);
+  let helped = false;
+  if (next >= 0 && doctor) {
+    const injury = { ...injuries[next], treated: true };
+    injuries[next] = injury;
+    const { healingDaysReduced } = performMedicalCheck({
+      system: options.medicalSystem ?? MedicalSystem.STANDARD,
+      patientEntry: patient,
+      injury,
+      doctorEntry: doctor,
+      doctorPilot: pilots.get(doctor.pilotId) ?? null,
+      options,
+      random,
     });
-
-    // Only emit a healing event when something user-visible happened
-    // (injury cleared OR returned to active). A silent recovery-time
-    // tick stays internal to keep the event log noise-free.
-    if (injuriesChanged || returnedToActive) {
-      events.push({
-        personId: entry.pilotId,
-        personName: entry.pilotName,
-        healedInjuries: healedInjuryIds,
-        returnedToActive,
-      });
+    if (healingDaysReduced !== 0) {
+      days = healingDaysReduced;
+      helped = healingDaysReduced > 0;
     }
   }
+  const after = healInjuries({ ...patient, injuries }, days);
+  // MekHQ: one in six, and only when no doctor ever worked on the injury
+  // (`InjuryUtil.java:590`).
+  const lasting = options.permanentInjuries
+    ? after.healed
+        .filter(({ treated }) => !treated && random() < 1 / 6)
+        .map((injury) => ({ ...injury, permanent: true, daysToHeal: 0 }))
+    : [];
+  return {
+    ...after,
+    injuries: [...after.injuries, ...lasting],
+    lasting,
+    helped,
+  };
+}
 
-  return { patches, events };
+/** Carry out the surgery ordered for this person. */
+function operate(
+  patient: ICampaignRosterEntry,
+  { campaign: { options }, entries, pilots, random }: ICareDay,
+): { patch: EntryPatch; news: string[] } | null {
+  const ordered = patient.injuries?.some((injury) => injury.surgeryOrdered);
+  if (!ordered || isRosterPilotDeparted(patient)) return null;
+  if (
+    patient.status === CampaignPilotStatus.KIA ||
+    patient.status === CampaignPilotStatus.MIA
+  )
+    return null;
+  // The order waits while no doctor is fit to work.
+  const surgeon = surgeonFor(patient, entries, pilots);
+  if (!surgeon) return null;
+
+  const news: string[] = [];
+  const injuries = (patient.injuries ?? []).flatMap((injury) => {
+    if (!injury.surgeryOrdered) return [injury];
+    const { surgeryOrdered: _done, ...rest } = injury;
+    const { permanentRemoved, prostheticInstalled } = performSurgery(
+      patient,
+      injury,
+      surgeon,
+      pilots.get(surgeon.pilotId) ?? null,
+      options,
+      random,
+    );
+    const what = `${surgeon.pilotName} operated on ${patient.pilotName} (${injury.type.toLowerCase()})`;
+    if (permanentRemoved) {
+      news.push(`${what}: the injury is gone.`);
+      return [];
+    }
+    if (prostheticInstalled) {
+      news.push(`${what}: an implant now makes up for the injury.`);
+      return [{ ...rest, hasProsthetic: true }];
+    }
+    news.push(`${what}: the surgery did not help.`);
+    return [rest];
+  });
+  return { patch: { injuries }, news };
+}
+
+export function processHealing(day: ICareDay): {
+  readonly patches: Map<string, EntryPatch>;
+  readonly events: HealedPersonEvent[];
+  /** Surgery and injuries that will not heal, one sentence each. */
+  readonly news: { readonly personId: string; readonly text: string }[];
+} {
+  const patches = new Map<string, EntryPatch>();
+  const events: HealedPersonEvent[] = [];
+  const news: { personId: string; text: string }[] = [];
+  const doctors = assignDoctors(day.entries, day.pilots, day.campaign.options);
+
+  /** Treatments that worked, by doctor. */
+  const jobs = new Map<string, number>();
+
+  for (const entry of day.entries) {
+    const personId = entry.pilotId;
+    const surgery = operate(entry, day);
+    if (surgery) {
+      patches.set(personId, surgery.patch);
+      news.push(...surgery.news.map((text) => ({ personId, text })));
+    }
+    const patient = surgery ? { ...entry, ...surgery.patch } : entry;
+
+    if (hasLeftoverWounds(patient)) {
+      patches.set(personId, { ...surgery?.patch, ...RETURNED_TO_DUTY });
+      continue;
+    }
+    if (!isRosterPilotRecovering(patient)) continue;
+
+    const doctor = doctors.get(personId) ?? null;
+    const care = careFor(patient, doctor, day);
+    if (doctor && care.helped)
+      jobs.set(doctor.pilotId, (jobs.get(doctor.pilotId) ?? 0) + 1);
+    const returnedToActive = canReturnToDuty(care.injuries, care.recoveryTime);
+    patches.set(personId, {
+      injuries: care.injuries,
+      recoveryTime: care.recoveryTime,
+      wounds: care.wounds,
+      ...(returnedToActive ? RETURNED_TO_DUTY : {}),
+    });
+    news.push(
+      ...care.lasting.map(({ type }) => ({
+        personId,
+        text: `${entry.pilotName}'s ${type.toLowerCase()} healed badly and is permanent. A doctor can operate on it.`,
+      })),
+    );
+    if (care.healed.length > 0 || returnedToActive)
+      events.push({
+        personId,
+        personName: entry.pilotName,
+        healedInjuries: care.healed.map(({ id }) => id),
+        returnedToActive,
+      });
+  }
+  for (const entry of day.entries) {
+    const earned = finishJobs(
+      entry,
+      jobs.get(entry.pilotId) ?? 0,
+      day.campaign.options,
+    );
+    if (Object.keys(earned).length > 0)
+      patches.set(entry.pilotId, { ...patches.get(entry.pilotId), ...earned });
+  }
+  return { patches, events, news };
 }

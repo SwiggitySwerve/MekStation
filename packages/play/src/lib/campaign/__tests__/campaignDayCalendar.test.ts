@@ -16,8 +16,8 @@ import {
   formatCampaignDate,
 } from '../campaignCalendar';
 import { advanceDay } from '../dayAdvancement';
+import { calculateAge, isBirthday } from '../events/eventProbability';
 import { buildPopulatedCampaign } from '../persistence/__tests__/campaignFixture';
-import { calculateAge, isBirthday } from '../progression/aging';
 import { campaignDayStores } from './campaignDayStores.test-helpers';
 
 const day = (iso: string) => new Date(`${iso}T00:00:00.000Z`);

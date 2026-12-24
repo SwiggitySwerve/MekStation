@@ -1330,13 +1330,7 @@
     ]
   },
   "marauder-neutral": {
-    "marauder-bounty-hunter-3015": ["missing: Medium Laser (Right Torso)"],
-    "marauder-mad-3h": [
-      "withheld: Mace (Left Arm)",
-      "missing: Light Blazer (Left Torso)",
-      "missing: Light Blazer (Right Torso)"
-    ],
-    "marauder-mad-sd-douglass": ["missing: SRM 4 (Right Torso)"]
+    "marauder-mad-3h": ["withheld: Mace (Left Arm)"]
   },
   "men-shen-ms1-of": {
     "men-shen-li": [

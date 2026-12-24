@@ -4,7 +4,9 @@ import { restockProcessor } from '../acquisition/autoLogistics';
 import { getDayPipeline } from '../dayPipeline';
 import { createMaintenanceProcessor } from '../maintenance/maintenanceProcessor';
 import { registerAcquisitionProcessor } from './acquisitionProcessor';
+import { createAgingProcessor } from './agingProcessor';
 import { createAutoAwardsProcessor } from './autoAwardsProcessor';
+import { contractEventsProcessor } from './contractEventsProcessor';
 import { contractMoraleProcessor } from './contractMoraleProcessor';
 import { contractProcessor } from './contractProcessor';
 import { createDailyCostsProcessor } from './dailyCostsProcessor';
@@ -19,6 +21,7 @@ import {
 } from './marketProcessors';
 import { moraleProcessor } from './moraleProcessor';
 import { createPostBattleProcessor } from './postBattleProcessor';
+import { createProfitShareProcessor } from './profitShareProcessor';
 import { createRandomEventsProcessor } from './randomEventsProcessor';
 import { refitProcessor } from './refitProcessor';
 import { repairProgressProcessor } from './repairProgressProcessor';
@@ -26,6 +29,7 @@ import { repairQueueBuilderProcessor } from './repairQueueBuilderProcessor';
 import { salvageProcessor } from './salvageProcessor';
 import { scenarioEncounterBridgeProcessor } from './scenarioEncounterBridgeProcessor';
 import { scenarioGenerationProcessor } from './scenarioGenerationProcessor';
+import { createServiceProcessor } from './serviceProcessor';
 import { createTurnoverProcessor } from './turnoverProcessor';
 import { createVocationalTrainingProcessor } from './vocationalTrainingProcessor';
 
@@ -44,6 +48,7 @@ let registered = false;
  *   3. repairQueueBuilderProcessor (phase = MISSIONS - 10 = 390) [Wave 5]
  *   4. contractProcessor         (phase = MISSIONS = 400)
  *      contractMoraleProcessor   (phase = MISSIONS + 10 = 410, monthly)
+ *      contractEventsProcessor   (phase = MISSIONS + 20 = 420, monthly)
  *   5. healingProcessor          (phase = PERSONNEL = 100, runs earlier
  *      because it doesn't depend on combat outcomes — pre-Wave-5 order
  *      preserved)
@@ -77,11 +82,15 @@ export function registerBuiltinProcessors(stores: ICampaignDayStores): void {
   pipeline.register(createMaintenanceProcessor(stores));
   pipeline.register(repairProgressProcessor);
   pipeline.register(createHealingProcessor(stores));
+  pipeline.register(createAgingProcessor(stores));
   pipeline.register(contractProcessor);
   // Monthly enemy-morale check (phase MISSIONS + 10): after post-battle and the
   // expiry pass, before scenario generation reads the level. CampaignNewDayManager
   // .java:1264-1271 (e7adc2c).
   pipeline.register(contractMoraleProcessor);
+  pipeline.register(contractEventsProcessor);
+  pipeline.register(createServiceProcessor(stores));
+  pipeline.register(createProfitShareProcessor(stores));
   pipeline.register(createDailyCostsProcessor(stores));
   // Per audit finding D-2 (2026-06-09): the role-based financial
   // processor (phase FINANCES, same as dailyCosts) was shipped and

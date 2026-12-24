@@ -16,7 +16,7 @@ import { Money } from '@/types/campaign/Money';
 
 import {
   deserializeRosterEntry,
-  reviveRosterEntrySalary,
+  reviveRosterEntry,
   rosterSalaryAmount,
   serializeRosterEntry,
 } from '../rosterEntry';
@@ -82,7 +82,7 @@ describe.each([5000, 1234.56, 0])('a salary of %p', (amount) => {
 
   it('is revived to Money on a reloaded entry and keeps every other field', () => {
     const afterReload = reloaded(entry(new Money(amount)));
-    const revived = reviveRosterEntrySalary(afterReload);
+    const revived = reviveRosterEntry(afterReload);
     expect(revived.salary).toBeInstanceOf(Money);
     expect(revived.salary?.equals(new Money(amount))).toBe(true);
     const { salary: _revived, ...others } = revived;
@@ -119,7 +119,7 @@ describe('no salary override', () => {
       'salary' in sent(serializeRosterEntry(stored as ICampaignRosterEntry)),
     ).toBe(false);
     expect(
-      reviveRosterEntrySalary(stored as ICampaignRosterEntry).salary,
+      reviveRosterEntry(stored as ICampaignRosterEntry).salary,
     ).toBeUndefined();
     expect(rosterSalaryAmount(null)).toBeUndefined();
     expect(rosterSalaryAmount(undefined)).toBeUndefined();
@@ -140,12 +140,12 @@ describe('no salary override', () => {
 describe('reviving an entry that needs nothing', () => {
   it('returns the same entry when the salary is already Money', () => {
     const live = entry(new Money(5000));
-    expect(reviveRosterEntrySalary(live)).toBe(live);
+    expect(reviveRosterEntry(live)).toBe(live);
   });
 
   it('returns the same entry when there is no salary', () => {
     const live = entry();
-    expect(reviveRosterEntrySalary(live)).toBe(live);
+    expect(reviveRosterEntry(live)).toBe(live);
   });
 });
 
@@ -154,4 +154,25 @@ describe('the salary scalar', () => {
     expect(rosterSalaryAmount(new Money(amount))).toBe(amount);
     expect(rosterSalaryAmount(amount)).toBe(amount);
   });
+});
+
+it('gives injuries their date back in both copies', () => {
+  const live: ICampaignRosterEntry = {
+    ...entry(),
+    injuries: [
+      {
+        id: 'match-1:pilot-1:0',
+        type: 'Broken Arm',
+        location: 'Left Arm',
+        severity: 1,
+        daysToHeal: 7,
+        permanent: false,
+        acquired: new Date('3025-02-03T00:00:00.000Z'),
+      },
+    ],
+  };
+  expect(
+    deserializeRosterEntry(sent(serializeRosterEntry(live))).injuries,
+  ).toEqual(live.injuries);
+  expect(reviveRosterEntry(reloaded(live)).injuries).toEqual(live.injuries);
 });

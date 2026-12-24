@@ -6,7 +6,7 @@ import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelR
 import { IInjury } from '@/types/campaign/Person';
 
 /* oxlint-disable @typescript-eslint/no-unsafe-assignment */
-import { performSurgery, installProsthetic } from '../surgery';
+import { performSurgery } from '../surgery';
 
 function createMockRosterEntry(id: string, name: string): ICampaignRosterEntry {
   return {
@@ -291,48 +291,5 @@ describe('performSurgery', () => {
     );
     expect(surgeryModifier).toBeDefined();
     expect(surgeryModifier?.value).toBe(2);
-  });
-});
-
-describe('installProsthetic', () => {
-  it('should add prosthetic flag to injury', () => {
-    const injury = createMockInjury('inj-1', true);
-
-    const result = installProsthetic(injury, 'Left Arm');
-
-    expect(result.hasProsthetic).toBe(true);
-  });
-
-  it('should preserve injury properties when installing prosthetic', () => {
-    const injury = createMockInjury('inj-1', true);
-
-    const result = installProsthetic(injury, 'Left Arm');
-
-    expect(result.id).toBe(injury.id);
-    expect(result.type).toBe(injury.type);
-    expect(result.location).toBe(injury.location);
-    expect(result.severity).toBe(injury.severity);
-    expect(result.permanent).toBe(injury.permanent);
-  });
-
-  it('should set prosthetic location', () => {
-    const injury = createMockInjury('inj-1', true);
-
-    const result = installProsthetic(injury, 'Right Leg');
-
-    expect(result.prostheticLocation).toBe('Right Leg');
-  });
-
-  it('should handle multiple prosthetic installations', () => {
-    const injury1 = createMockInjury('inj-1', true);
-    const injury2 = createMockInjury('inj-2', true);
-
-    const result1 = installProsthetic(injury1, 'Left Arm');
-    const result2 = installProsthetic(injury2, 'Right Leg');
-
-    expect(result1.hasProsthetic).toBe(true);
-    expect(result2.hasProsthetic).toBe(true);
-    expect(result1.prostheticLocation).toBe('Left Arm');
-    expect(result2.prostheticLocation).toBe('Right Leg');
   });
 });

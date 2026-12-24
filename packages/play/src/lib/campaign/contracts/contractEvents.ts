@@ -1,11 +1,9 @@
 /**
  * Contract Events System
  *
- * Implements monthly contract event checking for AtB campaigns.
- * Events are checked once per month during active contracts and
- * can affect morale, parts availability, scenario generation, and payments.
- *
- * Based on MekHQ's AtBContract event checking.
+ * What can happen on a contract each month: enemy morale moves, a battle is
+ * offered or a month's pay changes. `contractEventsProcessor` applies it. The
+ * list and the odds are our own rule: MekHQ at the pin has no such events.
  *
  * @module campaign/contracts/contractEvents
  */
@@ -18,7 +16,7 @@ export type RandomFn = () => number;
 // =============================================================================
 
 /**
- * 10 contract event types that can occur during active contracts.
+ * The event types that can occur during active contracts.
  */
 export enum ContractEventType {
   /** Bonus payment for exceeding expectations */
@@ -33,12 +31,8 @@ export enum ContractEventType {
   BETRAYAL = 'betrayal',
   /** Treacherous ambush or double-cross */
   TREACHERY = 'treachery',
-  /** Supply chain failure */
-  LOGISTICS_FAILURE = 'logistics_failure',
   /** Friendly reinforcements arrive */
   REINFORCEMENTS = 'reinforcements',
-  /** Miscellaneous special events */
-  SPECIAL_EVENTS = 'special_events',
   /** Large-scale battle event */
   BIG_BATTLE = 'big_battle',
 }
@@ -48,11 +42,9 @@ export enum ContractEventType {
 // =============================================================================
 
 /**
- * 6 sub-types of betrayal events.
+ * Sub-types of betrayal events.
  */
 export enum BetrayalSubType {
-  /** Employer withholds supplies */
-  SUPPLY_CUTOFF = 'supply_cutoff',
   /** Employer feeds false intelligence */
   FALSE_INTEL = 'false_intel',
   /** Employer redirects reinforcements */
@@ -74,7 +66,6 @@ export enum BetrayalSubType {
  */
 export type ContractEventEffect =
   | { readonly type: 'morale_change'; readonly value: number }
-  | { readonly type: 'parts_modifier'; readonly value: number }
   | { readonly type: 'scenario_trigger'; readonly scenarioType: string }
   | { readonly type: 'payment_modifier'; readonly multiplier: number };
 
@@ -122,7 +113,7 @@ const CONTRACT_EVENT_DEFINITIONS: Record<
 > = {
   [ContractEventType.BONUS_ROLL]: {
     type: ContractEventType.BONUS_ROLL,
-    description: 'Employer provides a bonus payment for excellent performance',
+    description: "Employer adds a tenth to this month's pay",
     effects: [{ type: 'payment_modifier', multiplier: 1.1 }],
   },
   [ContractEventType.SPECIAL_SCENARIO]: {
@@ -151,20 +142,10 @@ const CONTRACT_EVENT_DEFINITIONS: Record<
       { type: 'scenario_trigger', scenarioType: 'ambush' },
     ],
   },
-  [ContractEventType.LOGISTICS_FAILURE]: {
-    type: ContractEventType.LOGISTICS_FAILURE,
-    description: 'Supply lines have been disrupted',
-    effects: [{ type: 'parts_modifier', value: -1 }],
-  },
   [ContractEventType.REINFORCEMENTS]: {
     type: ContractEventType.REINFORCEMENTS,
     description: 'Friendly reinforcements arrive to assist operations',
     effects: [{ type: 'morale_change', value: -1 }],
-  },
-  [ContractEventType.SPECIAL_EVENTS]: {
-    type: ContractEventType.SPECIAL_EVENTS,
-    description: 'An unexpected event occurs during the contract',
-    effects: [{ type: 'morale_change', value: 0 }],
   },
   [ContractEventType.BIG_BATTLE]: {
     type: ContractEventType.BIG_BATTLE,
@@ -188,10 +169,6 @@ const BETRAYAL_EVENT_DEFINITIONS: Record<
   BetrayalSubType,
   Omit<IContractEvent, 'type' | 'betrayalSubType'>
 > = {
-  [BetrayalSubType.SUPPLY_CUTOFF]: {
-    description: 'Employer has cut off supply shipments',
-    effects: [{ type: 'parts_modifier', value: -2 }],
-  },
   [BetrayalSubType.FALSE_INTEL]: {
     description: 'Employer provided false intelligence',
     effects: [{ type: 'scenario_trigger', scenarioType: 'ambush' }],
@@ -215,7 +192,7 @@ const BETRAYAL_EVENT_DEFINITIONS: Record<
     ],
   },
   [BetrayalSubType.CONTRACT_BREACH]: {
-    description: 'Employer has breached the contract terms',
+    description: "Employer holds back half of this month's pay",
     effects: [{ type: 'payment_modifier', multiplier: 0.5 }],
   },
 };
@@ -246,20 +223,4 @@ export function checkMonthlyEvents(random: RandomFn): IContractEvent[] {
   }
 
   return events;
-}
-
-/**
- * Get all possible event types.
- * @returns Array of all ContractEventType values
- */
-export function getAllEventTypes(): ContractEventType[] {
-  return Object.values(ContractEventType);
-}
-
-/**
- * Get all betrayal sub-types.
- * @returns Array of all BetrayalSubType values
- */
-export function getAllBetrayalSubTypes(): BetrayalSubType[] {
-  return Object.values(BetrayalSubType);
 }

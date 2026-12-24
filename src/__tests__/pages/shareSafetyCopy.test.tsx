@@ -5,6 +5,9 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 
+import type { IShareLink } from '@/types/vault';
+
+import { fetchShareLinksList } from '@/pages-modules/share/pageHelpers';
 import ManageShareLinksPage from '@/pages/share';
 import ShareLinkPage from '@/pages/share/[token]';
 import SharedPage from '@/pages/shared';
@@ -112,6 +115,38 @@ describe('share link redeem page', () => {
     expect(
       screen.getByRole('button', { name: 'Try Again' }),
     ).toBeInTheDocument();
+  });
+});
+
+/** No link reaches another person, so each page names what does work. */
+describe('handing a design over', () => {
+  it.each([
+    ['Share Links', <ManageShareLinksPage key="links" />],
+    ['Shared Items', <SharedPage key="shared" />],
+    ['a redeemed link', <ShareLinkPage key="redeemed" />],
+  ])('is explained on %s', async (_name, page) => {
+    mockRedeemResponse({ success: true, link: redeemedLink });
+    render(page);
+
+    const note = await screen.findByRole('note');
+    expect(note).toHaveTextContent(/cannot send a design with a link/);
+    expect(note).toHaveTextContent(/Download MTF or Download BLK/);
+    expect(note).toHaveTextContent(/Import Unit/);
+    expect(screen.getByRole('link', { name: 'My Units' })).toHaveAttribute(
+      'href',
+      '/units',
+    );
+  });
+
+  it('offers no copy of a stored link, which would open nowhere', async () => {
+    jest
+      .mocked(fetchShareLinksList)
+      .mockResolvedValueOnce([redeemedLink as unknown as IShareLink]);
+    render(<ManageShareLinksPage />);
+
+    expect(await screen.findByText('Lance roster')).toBeInTheDocument();
+    expect(screen.queryByTitle('Copy share URL')).not.toBeInTheDocument();
+    expect(screen.getByTitle('Delete link')).toBeInTheDocument();
   });
 });
 

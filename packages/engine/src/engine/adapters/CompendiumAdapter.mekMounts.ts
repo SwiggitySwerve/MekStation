@@ -2,6 +2,7 @@
 import type { IWeapon } from '@/simulation/ai/types';
 import type { CriticalSlotMap } from '@/simulation/runner/UnitHydrationTypes';
 
+import { normalizeLocation } from '@/services/conversion/MTFParser.mapping';
 import {
   bindCriticalSlotWeaponsForLocation,
   isCriticalSlotRearMarked,
@@ -55,9 +56,11 @@ export function mountMekWeapons(
   const rear = rearMountedWeaponIds(weapons, criticalSlots);
   const mounted = weapons.map((weapon) => {
     if (rear.has(weapon.id)) return withArcs(weapon, [FiringArc.Rear]);
-    if (weapon.location === 'LEFT_ARM')
+    // The catalog names an arm LEFT_ARM, a saved design Left Arm.
+    const location = normalizeLocation(weapon.location ?? '');
+    if (location === 'LEFT_ARM')
       return withArcs(weapon, [FiringArc.Front, FiringArc.Left]);
-    if (weapon.location === 'RIGHT_ARM')
+    if (location === 'RIGHT_ARM')
       return withArcs(weapon, [FiringArc.Front, FiringArc.Right]);
     return withArcs(weapon, [FiringArc.Front]);
   });

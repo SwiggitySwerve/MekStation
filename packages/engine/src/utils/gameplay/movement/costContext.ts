@@ -7,6 +7,7 @@ import type {
 } from '@/types/gameplay';
 
 import { MovementType } from '@/types/gameplay';
+import { environmentalSpecialtyOf } from '@/utils/gameplay/environmentalModifiers';
 import { hasQuirk } from '@/utils/gameplay/quirkModifiers/catalog';
 import { hasSPA } from '@/utils/gameplay/spaModifiers/canonicalize';
 
@@ -35,6 +36,8 @@ export interface IMovementCostContext {
   readonly pilotAbilities?: readonly string[] | undefined;
   /** The mover has Animal Mimicry and the legs or quirk it works with. */
   readonly animalMimicGait?: boolean;
+  /** What the mover's Environmental Specialist was taken for. */
+  readonly environmentalSpecialty?: string;
   readonly unitHeight?: number;
   readonly waterCapability?: IMovementWaterCapability;
   readonly lateralShiftUnit?: ILateralShiftUnitContext;
@@ -49,20 +52,30 @@ export function pilotMovementFacts(unit: {
   readonly abilities?: readonly string[];
   readonly isQuad?: boolean;
   readonly unitQuirks?: readonly string[];
-}): Pick<IMovementCostContext, 'pilotAbilities' | 'animalMimicGait'> {
+  readonly designatedEnvironment?: string;
+}): Pick<
+  IMovementCostContext,
+  'pilotAbilities' | 'animalMimicGait' | 'environmentalSpecialty'
+> {
+  const specialty = environmentalSpecialtyOf(
+    unit.abilities ?? [],
+    unit.designatedEnvironment,
+  );
   return {
     pilotAbilities: unit.abilities,
     ...(hasSPA(unit.abilities ?? [], 'animal_mimic') &&
     (unit.isQuad === true || hasQuirk(unit.unitQuirks ?? [], 'animalistic'))
       ? { animalMimicGait: true }
       : {}),
+    ...(specialty ? { environmentalSpecialty: specialty } : {}),
   };
 }
 
-export type MovementStepContextDefaults = Pick<
+type MovementStepContextDefaults = Pick<
   IMovementCostContext,
   | 'animalMimicGait'
   | 'environmentalConditions'
+  | 'environmentalSpecialty'
   | 'isFirstStep'
   | 'lateralShiftUnit'
   | 'optionalRules'
@@ -96,6 +109,9 @@ export function movementCostContextForCapability(
       : {}),
     ...(stepContext.animalMimicGait !== undefined
       ? { animalMimicGait: stepContext.animalMimicGait }
+      : {}),
+    ...(stepContext.environmentalSpecialty !== undefined
+      ? { environmentalSpecialty: stepContext.environmentalSpecialty }
       : {}),
     ...(stepContext.lateralShiftUnit !== undefined
       ? { lateralShiftUnit: stepContext.lateralShiftUnit }
@@ -132,6 +148,9 @@ export function resolveMovementCostContextForCapability(
       movementContext?.pilotAbilities ?? fallbackStepContext?.pilotAbilities,
     animalMimicGait:
       movementContext?.animalMimicGait ?? fallbackStepContext?.animalMimicGait,
+    environmentalSpecialty:
+      movementContext?.environmentalSpecialty ??
+      fallbackStepContext?.environmentalSpecialty,
     lateralShiftUnit:
       movementContext?.lateralShiftUnit ??
       fallbackStepContext?.lateralShiftUnit,

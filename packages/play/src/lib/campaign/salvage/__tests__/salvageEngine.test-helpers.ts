@@ -3,7 +3,7 @@
  *
  * Covers the pure-function pipeline:
  *   classifyDamageLevel → computeRecoveryPercentage → estimate*
- *   → aggregateSalvageCandidates → splitByContract / splitByAuction
+ *   → aggregateSalvageCandidates → splitByContract
  *   → applyHostileTerritoryModifier → computeSalvage (top-level).
  */
 
@@ -37,7 +37,6 @@ import {
   estimateRepairCost,
   estimateUnitValue,
   resolveSalvagePercent,
-  splitByAuction,
   splitByContract,
 } from '../salvageEngine';
 import { validateSalvageUnitRecovery } from '../salvageUnitRecovery';
@@ -646,39 +645,6 @@ describe('splitByContract', () => {
 });
 
 // =============================================================================
-// Auction split
-// =============================================================================
-
-describe('splitByAuction', () => {
-  it('alternates with employer first; same seed → identical result', () => {
-    const outcome = makeOutcome({
-      unitDeltas: [
-        makeDelta({ unitId: 'e-1', finalStatus: UnitFinalStatus.Damaged }),
-        makeDelta({ unitId: 'e-2', finalStatus: UnitFinalStatus.Damaged }),
-        makeDelta({ unitId: 'e-3', finalStatus: UnitFinalStatus.Damaged }),
-        makeDelta({ unitId: 'e-4', finalStatus: UnitFinalStatus.Damaged }),
-        makeDelta({ unitId: 'e-5', finalStatus: UnitFinalStatus.Damaged }),
-        makeDelta({ unitId: 'e-6', finalStatus: UnitFinalStatus.Damaged }),
-      ],
-    });
-    const pool = aggregateSalvageCandidates(outcome, {
-      lookup: (id) => ({
-        designation: id,
-        tonnage: 50,
-        battleValue: 1000 + Number(id.replace('e-', '')) * 100,
-      }),
-    });
-    const a = splitByAuction(pool, 7);
-    const b = splitByAuction(pool, 7);
-    expect(a).toEqual(b);
-    // 6 candidates → 3 each side.
-    expect(a.employerAward.candidates).toHaveLength(3);
-    expect(a.mercenaryAward.candidates).toHaveLength(3);
-    expect(a.splitMethod).toBe('auction');
-  });
-});
-
-// =============================================================================
 // Hostile-territory modifier
 // =============================================================================
 
@@ -784,7 +750,7 @@ describe('computeSalvage', () => {
     expect(allocation.employerAward.candidates).toHaveLength(0);
   });
 
-  it('routes Exchange-clause contracts through auction split', () => {
+  it('leaves every wreck to the employer and pays the share in cash on exchange salvage', () => {
     const contract = createContract({
       id: 'c-exchange',
       name: 'Test',
@@ -800,7 +766,11 @@ describe('computeSalvage', () => {
       ],
     });
     const allocation = computeSalvage(outcome, contract);
-    expect(allocation.splitMethod).toBe('auction');
+    expect(allocation.splitMethod).toBe('exchange');
+    expect(allocation.mercenaryAward.candidates).toHaveLength(0);
+    expect(allocation.exchangePaid).toBe(
+      Math.round(allocation.pool.totalEstimatedValue / 2),
+    );
   });
 
   it('damaged unit yields more recoveredValue than destroyed unit', () => {

@@ -19,7 +19,6 @@ import {
   isTechSkill,
   calculateTraitMultiplier,
   getSkillImprovementCostWithTraits,
-  checkVeterancySPA,
 } from '../skillCostTraits';
 
 // =============================================================================
@@ -104,7 +103,6 @@ function makeOptions(
     pilotDeathChance: 0.1,
     autoEject: true,
     trackAmmunition: true,
-    useQuirks: true,
     maxUnitsPerLance: 4,
     maxLancesPerCompany: 4,
     enforceFormationRules: false,
@@ -392,33 +390,5 @@ describe('getSkillImprovementCostWithTraits', () => {
       options,
     );
     expect(costLevel3).toBeGreaterThanOrEqual(costLevel0);
-  });
-});
-
-// =============================================================================
-// checkVeterancySPA Tests
-// =============================================================================
-
-describe('checkVeterancySPA', () => {
-  it('should return false if entry has hasGainedVeterancySPA flag', () => {
-    const entry = makeEntry({ traits: { hasGainedVeterancySPA: true } });
-    expect(checkVeterancySPA(entry, 'gunnery')).toBe(false);
-  });
-
-  it('should return false if entry has no traits', () => {
-    const entry = makeEntry();
-    expect(checkVeterancySPA(entry, 'gunnery')).toBe(false);
-  });
-
-  it('should return false if traits is undefined', () => {
-    const entry = makeEntry({ traits: undefined });
-    expect(checkVeterancySPA(entry, 'gunnery')).toBe(false);
-  });
-
-  it('should return false for any skill (stub always returns false)', () => {
-    const entry = makeEntry({ traits: {} });
-    expect(checkVeterancySPA(entry, 'piloting')).toBe(false);
-    expect(checkVeterancySPA(entry, 'tech-mech')).toBe(false);
-    expect(checkVeterancySPA(entry, 'gunnery')).toBe(false);
   });
 });

@@ -60,7 +60,7 @@ const VISION_GAME_ID = 'ai-vision-advisor';
  * Both fields are non-negative magnitudes; `scoreMove` combines them as
  * `scoutBonus + losBreakBonus`, scaled by `visionWeight`.
  */
-export interface IVisionAdvice {
+interface IVisionAdvice {
   /** Bonus magnitude for scouting a previously-unspotted enemy (>= 0). */
   readonly scoutBonus: number;
   /** Bonus magnitude for breaking an enemy's spotting line to this unit (>= 0). */
@@ -374,15 +374,6 @@ export function adviseDestination(
   }
 
   return { scoutBonus, losBreakBonus };
-}
-
-/**
- * Convenience guard for callers that resolved an inert advanced block — when
- * advanced systems are disabled the advisor is never consulted, but exposing
- * the inert advice keeps the call site uniform.
- */
-export function inertVisionAdvice(): IVisionAdvice {
-  return NO_ADVICE;
 }
 
 /**

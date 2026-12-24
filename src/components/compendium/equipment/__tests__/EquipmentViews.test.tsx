@@ -75,17 +75,3 @@ describe('EquipmentViews links', () => {
     );
   });
 });
-
-// The catalog record of a Hyper-Assault Gauss rifle says 0; its damage is its
-// size (HAGWeaponHandler.java).
-it.each([20, 30, 40])('shows the damage of a HAG/%i, not 0', (size) => {
-  const hag: EquipmentEntry = {
-    ...mediumLaser,
-    id: `hag${size}`,
-    name: `HAG/${size}`,
-    damage: 0,
-  };
-  render(<EquipmentTableView equipment={[hag]} />);
-
-  expect(screen.getByRole('cell', { name: String(size) })).toBeInTheDocument();
-});

@@ -1,10 +1,27 @@
+import type { IContractBattle } from '@/types/campaign/ContractBattle';
+import type { IForce } from '@/types/campaign/Force';
 import type { IContract } from '@/types/campaign/Mission';
 
+import { describeBattleConditions } from '@/constants/scenario/battleConditions';
 import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
+import {
+  refusalCounts,
+  refusedBattles,
+} from '@/lib/campaign/contracts/contractBattles';
 import { planInstallments } from '@/lib/campaign/contracts/contractCompletion';
+import { describeTerm } from '@/lib/campaign/contracts/contractTerms';
+import {
+  battleSetup,
+  formatScenarioType,
+} from '@/lib/campaign/encounter/buildEncounterFromScenario';
+import { resolveSalvagePercent } from '@/lib/campaign/salvage/salvageEngine.allocation';
 import { hasContractLifecycleRule } from '@/types/campaign/ContractLifecycleRules';
 import { Money } from '@/types/campaign/Money';
-import { AtBMoraleLevel } from '@/types/campaign/scenario/scenarioTypes';
+import {
+  AtBMoraleLevel,
+  CombatRole,
+} from '@/types/campaign/scenario/scenarioTypes';
+import { TerrainPreset, VictoryConditionType } from '@/types/encounter';
 
 export function formatContractSalvageShare(salvagePercent: number): string {
   if (salvagePercent <= 0) {
@@ -12,6 +29,27 @@ export function formatContractSalvageShare(salvagePercent: number): string {
   }
 
   return `${Math.round(salvagePercent)}%`;
+}
+
+/** The salvage share the salvage engine will use for this contract. */
+export function contractSalvageShare(contract: IContract): string {
+  const share = formatContractSalvageShare(resolveSalvagePercent(contract));
+  return contract.salvageRights === 'Exchange' && share !== 'None'
+    ? `${share} in Cash`
+    : share;
+}
+
+/** The negotiated terms the pay and salvage lines do not show. */
+export function contractTermFacts({
+  terms,
+}: IContract): readonly { readonly label: string; readonly value: string }[] {
+  if (!terms) return [];
+  const { support, transport, command } = terms.agreed;
+  return [
+    { label: 'Repair Support', value: describeTerm('support', support) },
+    { label: 'Transport', value: describeTerm('transport', transport) },
+    { label: 'Command Rights', value: describeTerm('command', command) },
+  ];
 }
 
 const MORALE_LABEL: Readonly<Record<AtBMoraleLevel, string>> = {
@@ -23,6 +61,68 @@ const MORALE_LABEL: Readonly<Record<AtBMoraleLevel, string>> = {
   [AtBMoraleLevel.DOMINATING]: 'Dominating',
   [AtBMoraleLevel.OVERWHELMING]: 'Overwhelming',
 };
+
+export const FORCE_ROLES: readonly {
+  readonly value: CombatRole;
+  readonly label: string;
+}[] = [
+  { value: CombatRole.FRONTLINE, label: 'Front Line' },
+  { value: CombatRole.MANEUVER, label: 'Maneuver' },
+  { value: CombatRole.PATROL, label: 'Scout' },
+  { value: CombatRole.TRAINING, label: 'Training' },
+  { value: CombatRole.RESERVE, label: 'Reserve' },
+];
+
+function battleGoalLabel(battle: IContractBattle): string {
+  return battleSetup(battle)
+    .victoryConditions.map(({ type, threshold, turnLimit }) =>
+      type === VictoryConditionType.TurnLimit
+        ? `${turnLimit} Turns`
+        : type === VictoryConditionType.Cripple
+          ? `Cripple ${threshold}%`
+          : 'Destroy All',
+    )
+    .join(' · ');
+}
+
+const TERRAIN_LABEL: Partial<Record<TerrainPreset, string>> = {
+  [TerrainPreset.Clear]: 'Open Ground',
+  [TerrainPreset.LightWoods]: 'Light Woods',
+  [TerrainPreset.Rough]: 'Rough Ground',
+};
+
+/** What the player knows about an open battle before fighting it. */
+export function battleFacts(
+  battle: IContractBattle,
+  forces: ReadonlyMap<string, Pick<IForce, 'name'>>,
+): readonly { readonly label: string; readonly value: string }[] {
+  const { terrain, conditions } = battleSetup(battle).mapConfig;
+  const role = FORCE_ROLES.find(({ value }) => value === battle.role)?.label;
+  return [
+    { label: 'Battle', value: formatScenarioType(battle.scenarioType) },
+    {
+      label: 'Met By',
+      value: [forces.get(battle.forceId)?.name, role]
+        .filter(Boolean)
+        .join(' · '),
+    },
+    {
+      label: 'Enemy Strength',
+      value: `${battle.strengthPercent}% of the units you send`,
+    },
+    { label: 'Goal', value: battleGoalLabel(battle) },
+    { label: 'Ground', value: TERRAIN_LABEL[terrain] ?? terrain },
+    { label: 'Conditions', value: describeBattleConditions(conditions) },
+    {
+      label: 'If Refused',
+      value: refusalCounts(battle) ? 'Counts as Lost' : 'No Penalty',
+    },
+    {
+      label: 'Fight By',
+      value: formatCampaignDate(new Date(`${battle.dueOn}T00:00:00.000Z`)),
+    },
+  ];
+}
 
 /** What a contract that runs to its end date has done so far, for its card. */
 export function contractProgress(
@@ -44,6 +144,14 @@ export function contractProgress(
       label: 'Battles Won / Lost',
       value: `${count('victory')} / ${count('defeat')}`,
     },
+    ...(contract.battles
+      ? [
+          {
+            label: 'Battles Refused',
+            value: String(refusedBattles(contract).length),
+          },
+        ]
+      : []),
     {
       label: 'Enemy Morale',
       value: MORALE_LABEL[contract.moraleLevel ?? AtBMoraleLevel.STALEMATE],

@@ -7,6 +7,13 @@
  */
 import type { ICampaignOptions } from '@/types/campaign/CampaignOptions';
 
+import {
+  RANK_SYSTEM_CLAN,
+  RANK_SYSTEM_COMSTAR,
+  RANK_SYSTEM_GENERIC_HOUSE,
+  RANK_SYSTEM_MERCENARY,
+  RANK_SYSTEM_SLDF,
+} from '@/lib/campaign/ranks/rankSystems';
 import { PersonnelMarketStyle } from '@/types/campaign/markets/marketTypes';
 
 import type { ICampaignOptionMeta } from './campaignOptionMeta';
@@ -25,6 +32,8 @@ interface IWorkingOption {
   /** What to pick from. A saved value not listed acts as the last choice. */
   readonly choices?: readonly IOptionChoice[];
   readonly appliesWhen?: (options: ICampaignOptions) => boolean;
+  /** What a campaign from before this option does; else the default. */
+  readonly whenAbsent?: CampaignOptionValue;
 }
 
 export interface ICampaignOptionField {
@@ -38,7 +47,10 @@ const taxed = (o: ICampaignOptions) => byRole(o) && o.useTaxes;
 const leaves = (o: ICampaignOptions) => o.useTurnover;
 const paysParts = (o: ICampaignOptions) =>
   o.payForRepairs || o.payForAmmunition;
+const weeklyBattles = (o: ICampaignOptions) => o.useAtBScenarios === true;
 const trains = (o: ICampaignOptions) => o.vocationalXP !== 0;
+const hasEvents = (o: ICampaignOptions) => o.useRandomEvents;
+const tracksStanding = (o: ICampaignOptions) => o.trackFactionStanding;
 
 const SECTIONS: readonly {
   readonly title: string;
@@ -75,6 +87,12 @@ const SECTIONS: readonly {
       },
       { key: 'useLoanSystem' },
       { key: 'defaultLoanRate', appliesWhen: (o) => o.useLoanSystem },
+      { key: 'payForSecondaryRole', appliesWhen: byRole },
+      { key: 'useShareSystem', whenAbsent: false },
+      {
+        key: 'sharesPercent',
+        appliesWhen: (o) => o.useShareSystem === true,
+      },
     ],
   },
   {
@@ -134,6 +152,19 @@ const SECTIONS: readonly {
       { key: 'vocationalXPCheckFrequency', appliesWhen: trains },
       { key: 'xpCostMultiplier' },
       { key: 'healingRateMultiplier' },
+      { key: 'maxPatientsPerDoctor' },
+      { key: 'doctorsUseAdministration' },
+      { key: 'tougherHealing' },
+      { key: 'permanentInjuries', whenAbsent: false },
+      { key: 'taskXP' },
+      { key: 'nTasksXP', appliesWhen: (o) => o.taskXP !== 0 },
+      { key: 'adminXP' },
+      { key: 'adminXPPeriod', appliesWhen: (o) => !!o.adminXP },
+      { key: 'missionFailXP' },
+      { key: 'missionSuccessXP' },
+      { key: 'missionOutstandingXP' },
+      { key: 'awardVeterancyAbilities', whenAbsent: false },
+      { key: 'useAgingEffects', whenAbsent: false },
     ],
   },
   {
@@ -160,6 +191,54 @@ const SECTIONS: readonly {
       },
       { key: 'turnoverFixedTargetNumber', appliesWhen: leaves },
       { key: 'turnoverPayoutMultiplier', appliesWhen: leaves },
+      { key: 'automaticAwards', whenAbsent: false },
+      { key: 'useHRStrain', whenAbsent: false, appliesWhen: leaves },
+      {
+        key: 'rankSystemCode',
+        // An unknown code uses the mercenary ranks, so they come last.
+        choices: [
+          RANK_SYSTEM_GENERIC_HOUSE,
+          RANK_SYSTEM_SLDF,
+          RANK_SYSTEM_COMSTAR,
+          RANK_SYSTEM_CLAN,
+          RANK_SYSTEM_MERCENARY,
+        ].map(({ code, name }) => ({ value: code, label: name })),
+      },
+    ],
+  },
+  {
+    title: 'Rules Of Battle',
+    options: [{ key: 'playWithoutQuirks' }],
+  },
+  {
+    title: 'Contracts',
+    options: [
+      { key: 'useAtBScenarios' },
+      { key: 'difficultyMultiplier', appliesWhen: weeklyBattles },
+      { key: 'useContractEvents', appliesWhen: weeklyBattles },
+      { key: 'usePrisonerEvents' },
+      { key: 'trackFactionStanding' },
+      { key: 'regardChangeMultiplier', appliesWhen: tracksStanding },
+      {
+        key: 'contractMarketMethod',
+        whenAbsent: 'none',
+        choices: [
+          { value: 'atb_monthly', label: 'On' },
+          { value: 'none', label: 'Off' },
+        ],
+      },
+    ],
+  },
+  {
+    title: 'Events',
+    options: [
+      { key: 'useRandomEvents' },
+      { key: 'useLifeEvents', appliesWhen: hasEvents },
+      {
+        key: 'simulateGrayMonday',
+        whenAbsent: false,
+        appliesWhen: hasEvents,
+      },
     ],
   },
   {
@@ -170,10 +249,12 @@ const SECTIONS: readonly {
 
 function fieldOf(
   options: ICampaignOptions,
-  { key, choices }: IWorkingOption,
+  { key, choices, whenAbsent }: IWorkingOption,
 ): ICampaignOptionField {
   const meta = OPTION_META[key];
-  const value = (options[key] ?? meta.defaultValue) as CampaignOptionValue;
+  const value = (options[key] ??
+    whenAbsent ??
+    meta.defaultValue) as CampaignOptionValue;
   if (!choices) return { meta, value };
   return {
     meta,

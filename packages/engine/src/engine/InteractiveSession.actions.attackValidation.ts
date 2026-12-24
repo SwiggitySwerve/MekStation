@@ -1,4 +1,3 @@
-import type { ICombatRangeHex } from '@/types/gameplay';
 import type { IWeaponAttack } from '@/types/gameplay/CombatInterfaces';
 import type { IGameSession } from '@/types/gameplay/GameSessionInterfaces';
 import type { IHexCoordinate } from '@/types/gameplay/HexGridInterfaces';
@@ -11,7 +10,6 @@ import {
   filterLiveLegalWeaponAttacks,
   indirectTrajectoryBlockedReason,
 } from '@/utils/gameplay/attackLegality';
-import { deriveIndirectFireUnavailableReason } from '@/utils/gameplay/combatProjection.indirectFire';
 import { sessionAttackLineOfSight } from '@/utils/gameplay/combatProjection.los';
 import {
   determineArc,
@@ -199,13 +197,11 @@ export function rangeAndArcInvalidSession({
 export function noLineOfSightInvalidSession({
   input,
   directLos,
-  projection,
   usableWeaponAttacks,
   indirectFireResolution,
 }: {
   readonly input: IApplyAttackInput;
   readonly directLos?: ReturnType<typeof sessionAttackLineOfSight>;
-  readonly projection?: ICombatRangeHex;
   readonly usableWeaponAttacks: readonly IWeaponAttack[];
   readonly indirectFireResolution?: IIndirectFireResolution;
 }): IGameSession | undefined {
@@ -220,31 +216,12 @@ export function noLineOfSightInvalidSession({
     losDetails,
   });
   if (indirectGate.permitted) return undefined;
-  const reason = projection
-    ? projection.indirectFireUnavailableReason
-    : deriveIndirectFireUnavailableReason({
-        combatState: input.session.currentState,
-        attackerUnitId: input.attackerId,
-        targetUnitId: input.targetId,
-        indirectWeapons: usableWeaponAttacks
-          .filter(({ weaponId, weaponName }) =>
-            canWeaponFireIndirectly(
-              weaponId,
-              input.weaponModesByWeaponId?.[weaponId],
-              weaponName,
-            ),
-          )
-          .map(({ weaponId, weaponName }) => ({
-            id: weaponId,
-            name: weaponName,
-          })),
-      });
   return appendAttackInvalid(
     input.session,
     input.attackerId,
     input.targetId,
     'NoLineOfSight',
-    indirectGate.details ?? (reason ? `${reason}; ${losDetails}` : losDetails),
+    indirectGate.details ?? losDetails,
     indirectGate.blockedWeaponId ?? input.weaponIds[0],
   );
 }

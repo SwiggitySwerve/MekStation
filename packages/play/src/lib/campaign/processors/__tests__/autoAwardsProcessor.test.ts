@@ -101,6 +101,7 @@ function createTestCampaign(overrides: Partial<ICampaign> = {}): ICampaign {
     factionStandings: {},
     options: {
       ...createDefaultCampaignOptions(),
+      automaticAwards: true,
       autoAwardConfig: createDefaultAutoAwardConfig(),
     },
     campaignType: CampaignType.MERCENARY,
@@ -313,6 +314,7 @@ describe('autoAwardsProcessor — vault persistence', () => {
     const campaign = createTestCampaign({
       options: {
         ...createDefaultCampaignOptions(),
+        automaticAwards: true,
         autoAwardConfig: {
           ...baseConfig,
           enabledCategories: {

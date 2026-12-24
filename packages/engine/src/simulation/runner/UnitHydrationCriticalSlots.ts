@@ -35,6 +35,7 @@ import {
   equipmentEntriesFromFullUnit,
 } from './UnitHydrationEquipment';
 import { runnerCriticalLocationFromCatalogLocation } from './UnitHydrationLocations';
+import { riscPulseLinksInSlots } from './UnitHydrationRiscPulse';
 import { stripCriticalSlotRearMarker } from './UnitHydrationText';
 
 const CRITICAL_SLOT_LOCATION_COUNTS: Readonly<Record<string, number>> = {
@@ -66,10 +67,6 @@ function criticalSlotEntryFromText(
     equipmentEntries,
     weaponBinding !== undefined ? { weaponBinding } : undefined,
   );
-  const linkedCriticalWeaponId =
-    guidedWeapon?.id ?? classification.linkedCriticalWeaponId;
-  const linkedCriticalWeaponName =
-    guidedWeapon?.name ?? classification.linkedCriticalWeaponName;
   const [bin, pairedBin] =
     classification.componentType === 'ammo'
       ? ammoBinsForCriticalSlot(slotText, sourceLocation, slotIndex, ammoLookup)
@@ -86,10 +83,10 @@ function criticalSlotEntryFromText(
     ...(classification.weaponId !== undefined
       ? { weaponId: classification.weaponId }
       : {}),
-    ...(linkedCriticalWeaponId !== undefined ? { linkedCriticalWeaponId } : {}),
-    ...(linkedCriticalWeaponName !== undefined
-      ? { linkedCriticalWeaponName }
-      : {}),
+    ...(guidedWeapon && {
+      linkedCriticalWeaponId: guidedWeapon.id,
+      linkedCriticalWeaponName: guidedWeapon.name,
+    }),
     ...(classification.hotLoaded !== undefined
       ? { hotLoaded: classification.hotLoaded }
       : {}),
@@ -207,12 +204,14 @@ export function hydrateCriticalSlotManifestFromFullUnit(
       },
     );
 
-    const guidedWeapons = new Map(
-      artemisLinksInSlots(sourceSlots, sourceLocation, aiWeapons).flatMap(
+    // Slots that serve one weapon: fire control systems and pulse modules.
+    const guidedWeapons = new Map([
+      ...artemisLinksInSlots(sourceSlots, sourceLocation, aiWeapons).flatMap(
         ({ slotIndexes, weapon }) =>
           slotIndexes.map((slotIndex) => [slotIndex, weapon] as const),
       ),
-    );
+      ...riscPulseLinksInSlots(sourceSlots, sourceLocation, aiWeapons),
+    ]);
     const sourceEntries = sourceSlots
       .map((slotText, slotIndex) =>
         typeof slotText === 'string'

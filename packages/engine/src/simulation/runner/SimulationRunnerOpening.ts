@@ -11,7 +11,9 @@ import type {
 import { RECORDED_BATTLE_RELEASE } from '@/types/gameplay/ReplayFidelityVersion';
 import { readBattleOpening } from '@/utils/gameplay/battleOpening';
 import { seedCrippleVictory } from '@/utils/gameplay/objectives/crippleVictory';
-import { withPilotingWeather } from '@/utils/gameplay/pilotingSkillRolls/weatherModifiers';
+import { seedRetreatVictory } from '@/utils/gameplay/objectives/retreatVictory';
+import { withBattleConditions } from '@/utils/gameplay/pilotingSkillRolls/weatherModifiers';
+import { seedTurnLimitByDamage } from '@/utils/gameplay/turnLimitOutcome';
 
 import type { ISimulationConfig } from '../core/types';
 
@@ -41,6 +43,8 @@ export function createRunnerOpening({
     config: simulationBattleConfig(config, producerSeed),
     units,
     replayFidelityVersion: RECORDED_BATTLE_RELEASE.writer,
+    // This log has no PhaseChanged or lock events; the fold must be told.
+    directResolution: true,
     ...(seededHexTerrain ? { hexTerrain: seededHexTerrain } : {}),
     // Per `add-scenario-objective-engine`: stamp the placed
     // objective markers so the event log fully replays
@@ -57,12 +61,14 @@ export function createRunnerOpening({
   // Play on the verified recorded values, as the GameCreated fold does.
   const state = {
     ...initialState,
-    units: withPilotingWeather(
+    units: withBattleConditions(
       initialState.units,
       opening.config.environmentalConditions,
     ),
     rangedRules: opening.config.houseRules!.values,
     ...seedCrippleVictory(opening.config.victoryConditions, initialState.units),
+    ...seedRetreatVictory(opening.config.victoryConditions),
+    ...seedTurnLimitByDamage(opening.config.optionalRules, initialState.units),
   };
   return { opening, state };
 }

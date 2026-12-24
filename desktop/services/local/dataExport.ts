@@ -23,6 +23,11 @@ export interface IExportSources {
   readonly userDataPath: string;
 }
 
+export interface IExportOptions {
+  /** Set for the copy MekStation keeps itself before it replaces the data. */
+  readonly ownBackup?: boolean;
+}
+
 export interface IExportSummary {
   readonly leftOut: readonly string[];
 }
@@ -47,8 +52,8 @@ const ALWAYS_LEFT_OUT = [
 ];
 
 /** Files in the data folder that belong to the app itself. */
-const APP_FILE = /^(desktop-settings|recent-files)-[0-9a-f]{32}\.json/;
-const SIDECAR = /-(wal|shm|journal)$/;
+export const APP_FILE = /^(desktop-settings|recent-files)-[0-9a-f]{32}\.json/;
+export const SIDECAR = /-(wal|shm|journal)$/;
 
 /**
  * Writes everything of the player's to one zip file. The file appears under
@@ -58,11 +63,14 @@ const SIDECAR = /-(wal|shm|journal)$/;
 export async function exportUserData(
   sources: IExportSources,
   destination: string,
+  { ownBackup = false }: IExportOptions = {},
 ): Promise<IExportSummary> {
   const { databases, userDataPath } = sources;
   const target = path.resolve(destination);
   const own = [userDataPath, path.dirname(databases.main)];
-  if (own.some((dir) => target.startsWith(path.resolve(dir) + path.sep))) {
+  const inside = (dir: string) =>
+    target.startsWith(path.resolve(dir) + path.sep);
+  if (!ownBackup && own.some(inside)) {
     throw new Error("Choose a folder outside MekStation's own data folder.");
   }
 
@@ -165,6 +173,53 @@ async function writeExport(
 }
 
 /**
+ * Gives an imported database back the sign-in material that exports leave out,
+ * from the database it replaces, wherever both hold the same row. Nothing else
+ * changes, and nothing is taken from a row that belongs to something else.
+ */
+export function carryOverSecrets(replaced: string, imported: string): void {
+  const database = new DatabaseSync(imported, {
+    enableForeignKeyConstraints: false,
+  });
+  try {
+    database.prepare('ATTACH DATABASE ? AS before').run(replaced);
+    const columns = (schema: string, table: string): string[] =>
+      database
+        .prepare('SELECT name FROM pragma_table_info(?, ?)')
+        .all(table, schema)
+        .map((row) => String(row.name));
+    for (const [table, restore] of Object.entries(RESTORES)) {
+      const shared = columns('before', table).filter((name) =>
+        columns('main', table).includes(name),
+      );
+      if (shared.length > 0) database.exec(restore(shared.join(', ')));
+    }
+  } finally {
+    database.close();
+  }
+}
+
+/** The reverse of `SECRETS`, one statement per table. */
+const RESTORES: Readonly<Record<string, (columns: string) => string>> = {
+  vault_identities: () =>
+    `UPDATE main.vault_identities AS n SET encrypted_private_key = o.encrypted_private_key
+     FROM before.vault_identities AS o
+     WHERE o.id = n.id AND o.public_key = n.public_key AND n.encrypted_private_key = '{}'`,
+  vault_share_links: () =>
+    `UPDATE main.vault_share_links AS n SET token = o.token
+     FROM before.vault_share_links AS o
+     WHERE o.id = n.id AND n.token = 'removed:' || n.id`,
+  local_seat_credentials: (columns) =>
+    `INSERT OR IGNORE INTO main.local_seat_credentials (${columns})
+     SELECT ${columns} FROM before.local_seat_credentials`,
+  solo_campaign_owners: () =>
+    `UPDATE main.solo_campaign_owners AS n SET credential_hash = o.credential_hash
+     FROM before.solo_campaign_owners AS o
+     WHERE o.campaign_id = n.campaign_id AND o.instance_id = n.instance_id
+       AND o.owner_id = n.owner_id AND n.credential_hash IS NULL`,
+};
+
+/**
  * Copies a database that may be open and in use, with SQLite's own backup so
  * the newest writes are included. Secrets are removed from the copy, which
  * must then pass SQLite's integrity check.
@@ -198,7 +253,7 @@ async function copyDatabase(source: string, target: string): Promise<void> {
   }
 }
 
-function assertIntact(database: DatabaseSync): void {
+export function assertIntact(database: DatabaseSync): void {
   const [result] = database.prepare('PRAGMA integrity_check').all();
   if (result?.integrity_check !== 'ok') {
     throw new Error(`it is damaged (${String(result?.integrity_check)})`);

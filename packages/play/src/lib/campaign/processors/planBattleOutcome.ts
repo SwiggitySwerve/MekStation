@@ -23,13 +23,21 @@ import type {
 import type { IPilotBattleRecord } from '@/types/pilot';
 import type { IPilot } from '@/types/pilot/PilotInterfaces';
 
+import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces';
+
 import type { IContractFulfilledEvent } from '../contractFulfillmentBus';
 import type { IDayEvent } from '../dayPipeline';
 import type { ISkippedNonFiniteUnitLocation } from './postBattleProcessor.helpers';
 
 import { withAppliedOn, withoutStoredLog } from '../appliedOutcomes';
 import { planOutcomeUnitWrites } from '../battleUnitManifest';
+import {
+  applyContractStanding,
+  standingChangeEvents,
+} from '../factionStanding/contractStanding';
 import { applyOutcomePrestige } from '../prestige/applyOutcomePrestige';
+import { captureOwnPeople } from '../prisoners/captives';
+import { capturePrisoners } from '../prisoners/capture';
 import { unappliedDeltaEffects } from '../unappliedDeltaEffects';
 import { applyContractClosure } from './contractClosure';
 import { applyOutcomeDeltas } from './postBattleProcessor.deltas';
@@ -158,7 +166,7 @@ export function planBattleOutcome({
   const unapplied = unappliedDeltaEffects(campaign, outcome.matchId, plan);
 
   const {
-    pilotPatches,
+    pilotPatches: battlePatches,
     battleRecords,
     pilotsUpdated,
     unitsUpdated,
@@ -180,6 +188,14 @@ export function planBattleOutcome({
   // `processedBattleIds`.
   if (errors.length > 0) {
     throw new Error(errors.join('; '));
+  }
+  const captured = captureOwnPeople(campaign, outcome, roster);
+  const pilotPatches = new Map(battlePatches);
+  for (const { pilotId } of captured) {
+    pilotPatches.set(pilotId, {
+      ...pilotPatches.get(pilotId),
+      status: CampaignPilotStatus.MIA,
+    });
   }
   // D-5: every step that can throw (contract delta, prestige) runs before
   // the caller's commit point, so a partial failure leaves zero side effects
@@ -230,6 +246,10 @@ export function planBattleOutcome({
   } = {
     ...campaign,
     missions,
+    factionStandings: terminalContract
+      ? applyContractStanding(campaign, terminalContract, campaign.currentDate)
+          .factionStandings
+      : campaign.factionStandings,
     finances: contractClosure
       ? {
           ...campaign.finances,
@@ -243,6 +263,10 @@ export function planBattleOutcome({
     unitPrestige: updatedPrestige,
     recentlyAppliedOutcomes: recentlyApplied,
     ...unapplied.campaignFields,
+    ...capturePrisoners(campaign, outcome, wonByPlayer),
+    ...(captured.length && {
+      capturedPeople: [...(campaign.capturedPeople ?? []), ...captured],
+    }),
     ...(campaign.battleUnitManifests === undefined
       ? {}
       : { battleUnitManifests: pendingManifests }),
@@ -269,6 +293,28 @@ export function planBattleOutcome({
       },
     },
   ];
+  const taken =
+    (updatedCampaign.prisoners?.length ?? 0) -
+    (campaign.prisoners?.length ?? 0);
+  if (taken > 0) {
+    events.push({
+      type: 'prisoners_taken',
+      description: `${taken} enemy pilot(s) taken prisoner`,
+      severity: 'info',
+      data: { matchId: outcome.matchId, taken },
+    });
+  }
+  if (captured.length) {
+    events.push({
+      type: 'people_captured',
+      description: `${captured.length} of your people taken prisoner. Winning the contract frees them; the enemy may also ask a ransom.`,
+      severity: 'warning',
+      data: {
+        matchId: outcome.matchId,
+        pilotIds: captured.map(({ pilotId }) => pilotId),
+      },
+    });
+  }
   if (contractDelta?.flippedToTerminal) {
     events.push({
       type: 'contract_fulfilled',
@@ -287,6 +333,7 @@ export function planBattleOutcome({
       severity: contractClosure!.event.severity,
       data: contractClosure!.event.data,
     });
+    events.push(...standingChangeEvents(campaign, updatedCampaign));
   }
   return {
     campaign: updatedCampaign,

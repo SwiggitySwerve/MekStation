@@ -1,7 +1,9 @@
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
 import { toast } from '@/components/shared/Toast';
+import { campaignDay } from '@/lib/campaign/contracts/contractBattles';
 import { DayReport } from '@/lib/campaign/dayAdvancement';
+import { battlesLostUnseen, openBattleIds } from '@/lib/campaign/dayWarnings';
 import { loadPilotVaultFor } from '@/lib/campaign/processors/pilotVaultReadiness';
 import {
   logTravelCommitSucceeded,
@@ -177,10 +179,34 @@ function loadVaultOncePerRun(): LoadPilotVault {
 }
 
 /**
+ * For one multi-day run: whether the next day would lose a battle offered
+ * since the run began. The player is told, and asked again on the next
+ * advance, when the battle is no longer new.
+ */
+function stopForUnseenBattle(get: CampaignGet): () => boolean {
+  const { campaign: before, pendingBattleOutcomes: queued } = get();
+  const askedAbout = before ? openBattleIds(before, queued) : new Set<string>();
+  return () => {
+    const { campaign, pendingBattleOutcomes } = get();
+    if (!campaign) return false;
+    const lost = battlesLostUnseen(campaign, pendingBattleOutcomes, askedAbout);
+    if (lost.length === 0) return false;
+    toast({
+      message: `Stopped on ${campaignDay(campaign.currentDate)}. ${lost.map(({ text }) => text).join(' ')}`,
+      variant: 'warning',
+      // Stays until it is closed: the player may have looked away.
+      duration: 0,
+    });
+    return true;
+  };
+}
+
+/**
  * Advance `count` days holding the clock lock for the whole run, so nothing
  * moves the clock between two of its days. Each day is advanced by
  * advanceOneDay, not the public action, which would find the lock taken. The
- * run loads the pilot vault at most once (loadVaultOncePerRun).
+ * run loads the pilot vault at most once (loadVaultOncePerRun) and ends early
+ * rather than lose a battle the player has not seen (stopForUnseenBattle).
  */
 function advanceDaysAction(
   set: CampaignSet,
@@ -192,14 +218,17 @@ function advanceDaysAction(
         return null;
       }
       const loadVault = loadVaultOncePerRun();
+      const mustStop = stopForUnseenBattle(get);
       const reports: DayReport[] = [];
       for (let i = 0; i < count; i++) {
+        if (i > 0 && mustStop()) break;
         const report = advanceOneDay(set, get, loadVault);
         if (isPromiseLike(report)) {
           return finishAsyncAdvanceDays(
             set,
             get,
             loadVault,
+            mustStop,
             report,
             reports,
             i + 1,
@@ -217,6 +246,7 @@ async function finishAsyncAdvanceDays(
   set: CampaignSet,
   get: CampaignGet,
   loadVault: LoadPilotVault,
+  mustStop: () => boolean,
   firstPending: Promise<DayReport | null>,
   reports: DayReport[],
   nextIndex: number,
@@ -231,6 +261,7 @@ async function finishAsyncAdvanceDays(
   }
   reports.push(firstReport);
   for (let i = nextIndex; i < count; i++) {
+    if (mustStop()) break;
     const report = await advanceOneDay(set, get, loadVault);
     if (!report) break;
     reports.push(report);
@@ -242,8 +273,8 @@ async function finishAsyncAdvanceDays(
  * Commit a journey as campaign days: the whole trip is one advance of
  * `elapsedDays` through the path Advance Day uses (advanceOneDay), so every
  * day processor runs once per travel day and one owner moves the clock, the
- * host in co-op. Like a multi-day advance it does not stop for a battle, a
- * deadline or an empty balance. It is saved once: if any of its days fails
+ * host in co-op. It does not stop for a battle, a deadline or an
+ * empty balance; no battle is offered on the way. It is saved once: if any of its days fails
  * or the save is refused, the company is back where it left. A journey the
  * co-op host already made is finished first (finishOwedDay).
  */

@@ -42,6 +42,13 @@ function setupHandlers(
     checkForUpdates: jest.fn(),
     developmentMode: false,
     exportData: jest.fn(async () => ({ status: 'cancelled' as const })),
+    dataImport: {
+      inspect: jest.fn(async () => ({ status: 'cancelled' as const })),
+      apply: jest.fn(async () => ({ status: 'restarting' as const })),
+      cancel: jest.fn(async () => undefined),
+      pendingPageData: jest.fn(async () => null),
+      finishPageData: jest.fn(async () => undefined),
+    },
     getMainWindow: jest.fn(() => null),
     getMenuManager: jest.fn(() => null),
     getRecentFilesService: jest.fn(() => null),

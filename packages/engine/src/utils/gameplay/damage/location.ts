@@ -59,7 +59,7 @@ export function applyDamageWithTransfer(
   };
 }
 
-export function applyInternalDamageToLocation(
+function applyInternalDamageToLocation(
   state: IUnitDamageState,
   location: CombatLocation,
   damage: number,

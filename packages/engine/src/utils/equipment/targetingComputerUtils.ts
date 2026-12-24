@@ -119,12 +119,13 @@ export function calculateTargetingComputerSlots(
 
 /**
  * Calculate targeting computer cost.
- * Cost = weight × 10,000 C-Bills
+ * Cost = weight × 10,000 C-Bills. Undefined only when a custom formula prices
+ * it from a field not supplied here.
  */
 export function calculateTargetingComputerCost(
   directFireWeaponTonnage: number,
   techBase: TechBase,
-): number {
+): number | undefined {
   if (directFireWeaponTonnage <= 0) return 0;
 
   const formulaId = getTargetingComputerFormulaId(techBase);

@@ -30,7 +30,7 @@ export interface IAdaptedUnitFacts extends IAdaptedMovementFacts {
   readonly tonnage?: number;
 }
 
-export interface IAdaptedUnitProjection {
+interface IAdaptedUnitProjection {
   readonly movementByUnit: Map<string, IMovementCapability>;
   readonly tonnageByUnit: Map<string, number>;
 }

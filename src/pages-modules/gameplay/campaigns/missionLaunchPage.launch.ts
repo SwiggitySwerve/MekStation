@@ -1,12 +1,15 @@
 import type { NextRouter } from 'next/router';
 
-import type { ICoopParticipationRecord } from '@/lib/campaign/coop/coopRuntimeSession';
+import type { ICoopForceContribution } from '@/lib/campaign/coop/composeCoopEncounter';
 import type { IMissionReadinessProjection } from '@/lib/campaign/readiness/missionReadinessProjection';
 import type { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { CoopParticipationChoice } from '@/types/campaign/CoopCampaign';
-import type { IForce } from '@/types/campaign/Force';
 
+import {
+  battleToFight,
+  linkBattleEncounter,
+} from '@/lib/campaign/contracts/contractBattles';
 import {
   CoopMissionCheckpointConflict,
   CoopMissionLaunchRefusal,
@@ -54,8 +57,6 @@ import {
 export type CampaignPageStore = ReturnType<typeof useCampaignStore>;
 export {
   hasCoopSession,
-  coopIdentity,
-  defaultParticipationChoice,
   coopLaunchReadiness,
 } from '@/lib/campaign/coop/coopMissionLaunchAttempt';
 export type { CoopCampaign } from '@/lib/campaign/coop/coopMissionLaunchAttempt';
@@ -63,10 +64,11 @@ export interface ILaunchMissionInput {
   readonly campaign: ICampaign | null;
   readonly campaignKey: string | null;
   readonly missionKey: string | null;
+  /** The contract battle picked on the Missions page. */
+  readonly battleKey?: string | null;
   readonly matchId: string | null;
-  readonly localForce: IForce | null;
-  readonly otherRecord?: ICoopParticipationRecord;
-  readonly localPlayerId: string;
+  /** Every player who brings a force, when all players have picked. */
+  readonly contributions?: readonly ICoopForceContribution[];
   readonly localChoice: CoopParticipationChoice;
   readonly readinessProjection: IMissionReadinessProjection;
   readonly router: Pick<NextRouter, 'push'>;
@@ -79,8 +81,7 @@ export interface ICoopLaunchMissionInput extends ILaunchMissionInput {
   readonly campaign: CoopCampaign;
   readonly missionKey: string;
   readonly matchId: string;
-  readonly localForce: IForce;
-  readonly otherRecord: ICoopParticipationRecord;
+  readonly contributions: readonly ICoopForceContribution[];
 }
 
 interface ISinglePlayerLaunchMissionInput extends ILaunchMissionInput {
@@ -103,7 +104,7 @@ export async function launchMissionFromPage(
       );
       return;
     }
-    if (!input.matchId || !input.localForce || !input.otherRecord) {
+    if (!input.matchId || !input.contributions) {
       return;
     }
     await launchCoopMissionFromPage({
@@ -111,8 +112,7 @@ export async function launchMissionFromPage(
       campaign: input.campaign,
       matchId: input.matchId,
       missionKey: input.missionKey,
-      localForce: input.localForce,
-      otherRecord: input.otherRecord,
+      contributions: input.contributions,
     });
     return;
   }
@@ -193,7 +193,6 @@ async function launchCoopMissionFromPage(
     setLaunchError,
     setIsLaunching,
     router,
-    localChoice,
   } = input;
   if (store.getState().dayAdvanceInFlight) {
     setLaunchError('The campaign clock is advancing. Try again in a moment.');
@@ -214,6 +213,10 @@ async function launchCoopMissionFromPage(
     live?.id === campaign.id && hasCoopSession(live)
       ? { ...input, campaign: live }
       : input;
+  const battle = battleToFight(
+    latest.campaign.missions.get(missionKey),
+    input.battleKey,
+  );
   const outcome = await runCoopMissionLaunch({
     owner: store,
     key: [
@@ -221,6 +224,7 @@ async function launchCoopMissionFromPage(
       matchId,
       missionKey,
       ...contractBattleIds(latest.campaign.missions.get(missionKey)),
+      ...(battle ? [battle.id] : []),
     ],
     prepare: async () => {
       // The server starts each unit from its saved record.
@@ -260,6 +264,7 @@ async function launchCoopMissionFromPage(
           missionKey,
           receipt.encounterId,
           store,
+          battle?.id,
         );
       } catch (error) {
         if (useCampaignPersistenceStore.getState().saveState === 'conflict') {
@@ -272,7 +277,8 @@ async function launchCoopMissionFromPage(
     },
     navigate: (receipt) =>
       router.push(
-        coopDestination(campaign.id, missionKey, localChoice, receipt),
+        // The host is the game master: from command HQ they watch the battle.
+        coopDestination(campaign.id, missionKey, true, receipt),
       ),
   });
   if (outcome.kind === 'failed') {
@@ -290,6 +296,7 @@ async function launchSinglePlayerMissionFromPage({
   campaign,
   campaignKey,
   missionKey,
+  battleKey,
   readinessProjection,
   router,
   setIsLaunching,
@@ -323,9 +330,11 @@ async function launchSinglePlayerMissionFromPage({
       missionId: missionKey,
       launchHead,
     });
+    const battle = battleToFight(campaign.missions.get(missionKey), battleKey);
     const result = await materializeCampaignMissionEncounter({
       campaign,
       missionId: missionKey,
+      battle,
       rosterUnits,
       readinessContext: {
         campaign,
@@ -337,7 +346,13 @@ async function launchSinglePlayerMissionFromPage({
       assignedDesigns,
       ...(ownedForces === undefined ? {} : { ownedForces }),
     });
-    await syncLaunchedMission(campaign, missionKey, result.encounterId, store);
+    await syncLaunchedMission(
+      campaign,
+      missionKey,
+      result.encounterId,
+      store,
+      battle?.id,
+    );
     await router.push(
       campaignEncounterHref({
         encounterId: result.encounterId,
@@ -357,6 +372,7 @@ export function syncLaunchedMission(
   missionKey: string,
   encounterId: string,
   store: CampaignPageStore,
+  battleId?: string,
 ): Promise<void> {
   const mission = campaign.missions.get(missionKey);
   if (!mission) {
@@ -367,7 +383,10 @@ export function syncLaunchedMission(
     return Promise.resolve();
   }
 
-  const nextMission = withMissionScenario(mission, encounterId);
+  const launched = withMissionScenario(mission, encounterId);
+  const nextMission = battleId
+    ? linkBattleEncounter(launched, battleId, encounterId)
+    : launched;
   const missions = new Map(campaign.missions);
   missions.set(missionKey, nextMission);
   if (campaign.coopSession) {

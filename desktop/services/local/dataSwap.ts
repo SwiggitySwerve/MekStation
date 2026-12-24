@@ -1,0 +1,179 @@
+/**
+ * Puts a staged import in place of the player's data, and takes it out again.
+ * A journal file records the step reached, so a crash at any point leaves a
+ * state the next start can finish or undo. Only renames move data, and the
+ * replaced files are kept. Call `swapIn` and `swapBack` only while no database
+ * is open.
+ */
+import * as fs from 'fs/promises';
+import * as path from 'path';
+
+import { APP_FILE, carryOverSecrets } from './dataExport';
+import { MAIN_DB, OLDER_MATCHES, STAGED_FILES } from './dataImport';
+
+export const STAGING_DIR = 'import-staging';
+const JOURNAL = 'import-journal.json';
+
+/**
+ * `apply`: confirmed, files not moved yet. `page-data`: files are in place,
+ * browser storage is not. `rollback`: undo the files. `old-page-data`: files
+ * are back, browser storage may not be.
+ */
+export type ImportState = 'apply' | 'page-data' | 'rollback' | 'old-page-data';
+
+export interface ISwapItem {
+  /** A folder directly in the user data folder. */
+  readonly name: string;
+  readonly hadOld: boolean;
+  readonly hasNew: boolean;
+}
+
+export interface IImportJournal {
+  readonly state: ImportState;
+  readonly items: readonly ISwapItem[];
+  /** Folder in the user data folder that keeps what was replaced. */
+  readonly previous: string;
+  /** The export of the old data made before anything changed. */
+  readonly backup: string;
+  /** Why the import is being undone. */
+  readonly error?: string;
+}
+
+type Rename = (from: string, to: string) => Promise<void>;
+
+export async function readJournal(
+  userDataPath: string,
+): Promise<IImportJournal | null> {
+  try {
+    return JSON.parse(
+      await fs.readFile(path.join(userDataPath, JOURNAL), 'utf8'),
+    ) as IImportJournal;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
+    throw error;
+  }
+}
+
+export async function writeJournal(
+  userDataPath: string,
+  journal: IImportJournal,
+): Promise<void> {
+  const file = path.join(userDataPath, JOURNAL);
+  const handle = await fs.open(`${file}.tmp`, 'w', 0o600);
+  try {
+    await handle.writeFile(JSON.stringify(journal));
+    await handle.sync();
+  } finally {
+    await handle.close();
+  }
+  await fs.rename(`${file}.tmp`, file);
+}
+
+/** Ends an import: the journal goes first, so the rest is never replayed. */
+export async function clearImport(userDataPath: string): Promise<void> {
+  await fs.rm(path.join(userDataPath, JOURNAL), { force: true });
+  await fs.rm(path.join(userDataPath, STAGING_DIR), {
+    recursive: true,
+    force: true,
+  });
+}
+
+/** Which folders an import of the staged files replaces. */
+export async function planSwap(userDataPath: string): Promise<ISwapItem[]> {
+  const staged = path.join(userDataPath, STAGING_DIR, STAGED_FILES);
+  const live = await fs.readdir(userDataPath);
+  const incoming = await fs.readdir(staged);
+  const names = new Set([
+    'data',
+    'matches',
+    ...live.filter((name) => OLDER_MATCHES.test(name)),
+    ...incoming,
+  ]);
+  return [...names].sort().map((name) => ({
+    name,
+    hadOld: live.includes(name),
+    hasNew: incoming.includes(name),
+  }));
+}
+
+/** Moves the staged folders into place. Safe to run again after a crash. */
+export async function swapIn(
+  userDataPath: string,
+  journal: IImportJournal,
+  rename: Rename = fs.rename,
+): Promise<void> {
+  const staged = path.join(userDataPath, STAGING_DIR, STAGED_FILES);
+  const previous = path.join(userDataPath, journal.previous);
+  await fs.mkdir(previous, { recursive: true });
+  await prepareDataFolder(userDataPath, previous);
+  for (const { name, hasNew } of journal.items) {
+    const live = path.join(userDataPath, name);
+    const aside = path.join(previous, name);
+    const incoming = path.join(staged, name);
+    const waiting = hasNew && (await exists(incoming));
+    // Without a staged folder left, what is live is already the new one.
+    if (!(await exists(aside)) && (await exists(live))) {
+      if (!hasNew || waiting) await rename(live, aside);
+    }
+    if (waiting) await rename(incoming, live);
+  }
+}
+
+/** Puts the replaced folders back. Safe to run again after a crash. */
+export async function swapBack(
+  userDataPath: string,
+  journal: IImportJournal,
+): Promise<void> {
+  const staged = path.join(userDataPath, STAGING_DIR, STAGED_FILES);
+  for (const { name, hadOld, hasNew } of journal.items) {
+    const live = path.join(userDataPath, name);
+    const aside = path.join(userDataPath, journal.previous, name);
+    if (await exists(aside)) {
+      await fs.rm(live, { recursive: true, force: true });
+      await fs.rename(aside, live);
+    } else if (!hadOld && hasNew && !(await exists(path.join(staged, name)))) {
+      await fs.rm(live, { recursive: true, force: true });
+    }
+  }
+  // Empty unless something else was put there.
+  await fs.rmdir(path.join(userDataPath, journal.previous)).catch(() => {});
+}
+
+/**
+ * Gives the staged data folder what stays with this computer: the app's own
+ * files and the sign-in material that exports leave out.
+ */
+async function prepareDataFolder(
+  userDataPath: string,
+  previous: string,
+): Promise<void> {
+  const staged = path.join(userDataPath, STAGING_DIR, STAGED_FILES, 'data');
+  if (!(await exists(staged))) return;
+  const live = path.join(userDataPath, 'data');
+  // After a crash the old folder may already be set aside.
+  const old = (await exists(path.join(previous, 'data')))
+    ? path.join(previous, 'data')
+    : live;
+  const names = await fs.readdir(old).catch(() => []);
+  for (const name of names) {
+    if (name === '.metadata' || APP_FILE.test(name)) {
+      await fs.cp(path.join(old, name), path.join(staged, name), {
+        recursive: true,
+      });
+    }
+  }
+  const replaced = path.join(old, path.basename(MAIN_DB));
+  const imported = path.join(staged, path.basename(MAIN_DB));
+  if ((await exists(replaced)) && (await exists(imported))) {
+    carryOverSecrets(replaced, imported);
+  }
+}
+
+async function exists(file: string): Promise<boolean> {
+  try {
+    await fs.access(file);
+    return true;
+  } catch {
+    return false;
+  }
+}

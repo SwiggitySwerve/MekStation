@@ -167,6 +167,12 @@ export interface ICombatTeam {
 
   /** Battle chance percentage (0-100) */
   readonly battleChance: number;
+
+  /**
+   * The only contract whose enemy the force meets while that contract runs.
+   * Absent: every contract's.
+   */
+  readonly contractId?: string;
 }
 
 // =============================================================================
@@ -194,7 +200,9 @@ export interface IScenarioConditions {
     | 'daylight'
     | 'dusk'
     | 'full_moon'
+    | 'glare'
     | 'moonless'
+    | 'solar_flare'
     | 'pitch_black';
 
   /** Weather conditions */
@@ -206,6 +214,9 @@ export interface IScenarioConditions {
     | 'snow'
     | 'fog'
     | 'sandstorm';
+
+  /** Wind; absent on a battle offered before it was rolled. */
+  readonly wind?: 'none' | 'moderate' | 'strong';
 
   /** Planetary gravity (0.2 - 1.5 G) */
   readonly gravity?: number;

@@ -31,7 +31,7 @@ export interface IFallDamageCluster {
   readonly edge?: IHitLocationEdgeSpend;
 }
 
-export interface IFallOptions extends IFallDrop {
+interface IFallOptions extends IFallDrop {
   readonly gravity?: number;
   /** Set when the fall direction is fixed instead of rolled. */
   readonly fallRoll?: number;
@@ -225,7 +225,7 @@ const FALL_PILOT_DAMAGE_IMMUNITY_IDS = [
   'tsm_implant',
 ];
 
-export interface IFallPilotDamageAvoidanceResult {
+interface IFallPilotDamageAvoidanceResult {
   readonly targetNumber: number;
   readonly roll: number;
   readonly dice: readonly number[];

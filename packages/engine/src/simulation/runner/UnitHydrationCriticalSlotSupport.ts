@@ -1,3 +1,5 @@
+import { isRiscPulseModuleName } from '@/utils/gameplay/riscPulseModule';
+
 import type { IWeapon } from '../ai/types';
 import type { IUnitEquipmentEntry } from './UnitHydrationTypes';
 
@@ -11,7 +13,6 @@ import {
   normalizeEquipmentSignalKey,
   normalizeEquipmentLocation,
   normalizedWithoutTechPrefix,
-  runtimeWeaponCatalogId,
   stripCriticalSlotRearMarker,
 } from './UnitHydrationText';
 
@@ -48,7 +49,7 @@ export function isBlueShieldParticleFieldDamperCriticalSlot(
 export function isRiscLaserPulseModuleCriticalSlot(
   normalized: string,
 ): boolean {
-  return normalizedWithoutTechPrefix(normalized) === 'risclaserpulsemodule';
+  return isRiscPulseModuleName(normalized);
 }
 
 export function weaponForCriticalSlot(
@@ -154,49 +155,6 @@ export function equipmentExplosionMetadataForCriticalSlot(
     : { explosionDamage: match.explosionDamage };
 }
 
-export function linkedWeaponForRiscLaserPulseModule(
-  sourceLocation: string,
-  equipmentEntries: readonly IUnitEquipmentEntry[],
-  aiWeapons: readonly IWeapon[],
-): IWeapon | undefined {
-  const normalizedSourceLocation = normalizeEquipmentLocation(sourceLocation);
-  const moduleEntry = equipmentEntries.find((entry) => {
-    return (
-      normalizeEquipmentSignalKey(entry.id) === 'risclaserpulsemodule' &&
-      normalizeEquipmentLocation(entry.location) === normalizedSourceLocation &&
-      Array.isArray(entry.linkedEquipment) &&
-      entry.linkedEquipment.length > 0
-    );
-  });
-  if (!moduleEntry) {
-    return unambiguousSameLocationLaserWeapon(sourceLocation, aiWeapons);
-  }
-
-  const linkedIds = new Set(
-    moduleEntry.linkedEquipment?.map((id) => normalizeEquipmentSignalKey(id)) ??
-      [],
-  );
-  const candidates = aiWeapons.filter((weapon) => {
-    if (weapon.destroyed === true) return false;
-    if (
-      typeof weapon.location !== 'string' ||
-      normalizeEquipmentLocation(weapon.location) !== normalizedSourceLocation
-    ) {
-      return false;
-    }
-    if (!isLaserWeapon(weapon)) return false;
-
-    return (
-      linkedIds.has(normalizeEquipmentSignalKey(weapon.name)) ||
-      linkedIds.has(normalizeEquipmentSignalKey(weapon.id)) ||
-      linkedIds.has(
-        normalizeEquipmentSignalKey(runtimeWeaponCatalogId(weapon.id)),
-      )
-    );
-  });
-  return candidates.length === 1 ? candidates[0] : undefined;
-}
-
 function isBlueShieldEquipmentEntry(entry: IUnitEquipmentEntry): boolean {
   return (
     normalizedWithoutTechPrefix(normalizeEquipmentSignalKey(entry.id)) ===
@@ -257,31 +215,4 @@ function isHotLoadMode(mode: string | undefined): boolean {
   if (mode === undefined) return false;
   const normalized = normalizeCriticalSlotText(mode);
   return normalized === 'hotload' || normalized === 'hotloaded';
-}
-
-function unambiguousSameLocationLaserWeapon(
-  sourceLocation: string,
-  aiWeapons: readonly IWeapon[],
-): IWeapon | undefined {
-  const source = normalizeEquipmentLocation(sourceLocation);
-  const candidates = aiWeapons.filter((weapon) => {
-    if (weapon.destroyed === true) return false;
-    if (
-      typeof weapon.location !== 'string' ||
-      normalizeEquipmentLocation(weapon.location) !== source
-    ) {
-      return false;
-    }
-    return isLaserWeapon(weapon);
-  });
-
-  return candidates.length === 1 ? candidates[0] : undefined;
-}
-
-function isLaserWeapon(weapon: IWeapon): boolean {
-  const normalizedName = normalizeEquipmentSignalKey(weapon.name);
-  const normalizedId = normalizeEquipmentSignalKey(
-    runtimeWeaponCatalogId(weapon.id),
-  );
-  return normalizedName.includes('laser') || normalizedId.includes('laser');
 }

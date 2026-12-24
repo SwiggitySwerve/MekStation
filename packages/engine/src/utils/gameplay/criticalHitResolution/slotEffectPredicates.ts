@@ -1,3 +1,4 @@
+import { isRiscPulseModuleName } from '../riscPulseModule';
 import {
   IComponentDamageState,
   ICriticalEffectOptions,
@@ -101,7 +102,7 @@ export function isRiscLaserPulseModuleLinkedCritical(
 ): slot is ICriticalSlotEntry & { readonly linkedCriticalWeaponId: string } {
   return (
     slot.componentType === 'equipment' &&
-    normalizeEquipmentName(slot.componentName) === 'risclaserpulsemodule' &&
+    isRiscPulseModuleName(slot.componentName) &&
     slot.linkedCriticalWeaponId !== undefined &&
     !componentDamage.weaponsDestroyed.includes(slot.linkedCriticalWeaponId)
   );

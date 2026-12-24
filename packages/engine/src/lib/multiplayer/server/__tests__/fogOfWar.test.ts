@@ -455,3 +455,37 @@ describe('fog-of-war event filtering', () => {
     },
   );
 });
+
+describe('vehicles that shed iNarc pods', () => {
+  const only = (...known: readonly string[]) => ({
+    fogOfWar: true,
+    canSeeUnit: (_player: string, unitId: string) => known.includes(unitId),
+  });
+
+  it.each([GameEventType.PhaseChanged, GameEventType.TurnStarted])(
+    'are left out of %s for a viewer who cannot see them',
+    (type) => {
+      const phases = {
+        fromPhase: GamePhase.End,
+        toPhase: GamePhase.Initiative,
+      };
+      const event = makeEvent(type, {
+        ...phases,
+        sweptINarcPods: ['attacker', 'target', 'scout'],
+      });
+      const seen = (...known: readonly string[]) =>
+        filterEventForPlayer(event, PLAYER_A, makeState(), only(...known))
+          ?.payload;
+
+      expect(seen('scout')).toEqual({
+        ...phases,
+        sweptINarcPods: ['attacker', 'scout'],
+      });
+      const theirs = makeEvent(type, { ...phases, sweptINarcPods: ['target'] });
+      expect(
+        filterEventForPlayer(theirs, PLAYER_A, makeState(), only())?.payload,
+      ).toEqual(phases);
+      expect(seen('scout', 'target')).toBe(event.payload);
+    },
+  );
+});

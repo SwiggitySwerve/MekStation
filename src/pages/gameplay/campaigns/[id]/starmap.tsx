@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 
 import { StarmapDisplay } from '@/components/campaign/StarmapDisplay';
+import { useDayWarningGate } from '@/components/campaign/useDayWarningGate';
 import { loadInnerSphereSeed } from '@/lib/starmap/loadInnerSphereSeed';
 import {
   buildStarmapSystemLenses,
@@ -21,6 +22,7 @@ export default function CampaignStarmapPage(): React.ReactElement {
   const campaign = shell.campaign;
   const store = shell.store;
   const seed = useMemo(() => loadInnerSphereSeed(), []);
+  const dayWarnings = useDayWarningGate();
 
   const campaignCurrentSystemId = campaign?.currentSystemId;
   const initialSelection = campaignCurrentSystemId ?? 'terra';
@@ -100,8 +102,12 @@ export default function CampaignStarmapPage(): React.ReactElement {
     );
 
   const handleTravel = (): void => {
-    if (!selectedSystemId) return;
-    store.getState().travelToSystem(selectedSystemId);
+    if (!selectedSystemId || !travelPreview) return;
+    dayWarnings.guard(
+      travelPreview.elapsedDays,
+      () => void store.getState().travelToSystem(selectedSystemId),
+      travelPreview.travelFees,
+    );
   };
 
   const canApproveTravel = travelPreview?.status === 'ready';
@@ -261,6 +267,7 @@ export default function CampaignStarmapPage(): React.ReactElement {
         Map tags show jump distance, active contracts, deadlines, and risk in
         words.
       </div>
+      {dayWarnings.dialog}
     </CampaignPageFrameFromShell>
   );
 }
@@ -319,6 +326,12 @@ function renderPreviewDetails(
           testId="starmap-projected-funds"
         />
       </div>
+      {preview.employerShare ? (
+        <p className="text-text-theme-secondary">
+          Your employer there pays {Math.round(preview.employerShare * 100)}% of
+          the journey. The travel fees show your part.
+        </p>
+      ) : null}
 
       {preview.reasons.length > 0 ? (
         <ul className="text-danger space-y-1" data-testid="starmap-blockers">

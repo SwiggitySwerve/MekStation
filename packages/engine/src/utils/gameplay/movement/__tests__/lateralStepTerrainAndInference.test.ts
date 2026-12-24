@@ -928,6 +928,7 @@ describe('L6: InteractiveSession & gameSessionMovementTerrain request/commit, PS
       unitId: 'm1',
       fromFacing: facing,
       capability,
+      d6Roller: () => 1,
     });
     expect(psrRecords(session.events.slice(beforeTerrain))).toEqual([
       {
@@ -973,6 +974,7 @@ describe('L6: InteractiveSession & gameSessionMovementTerrain request/commit, PS
         unitId: 'm1',
         fromFacing: qFacing,
         capability,
+        d6Roller: () => 1,
       },
     );
     const quicksandDiceRoller = jest.fn(fixed2d6(12));

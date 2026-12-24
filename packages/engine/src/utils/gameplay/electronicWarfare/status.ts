@@ -1,5 +1,6 @@
 import type { IHexCoordinate } from '@/types/gameplay';
 
+import { hexLineWithPerpendicularNudge } from '../lineOfSight.geometry';
 import { calculateECCMCountering } from './countering';
 import {
   getEnemyECMSources,
@@ -135,6 +136,30 @@ export const isAttackECMProtected = (
 export const getECMProtectedFlag = (
   ...args: AttackECMProtectionArgs
 ): boolean => isAttackECMProtected(...args);
+
+/**
+ * Whether an enemy Angel ECM field that no Angel ECCM meets covers any hex from
+ * the shooter's to the target's, both included, and both hexes where the line
+ * runs between two (ComputeECM.java:120-124 and 545-569, MegaMek
+ * 48fcb2f64a1b).
+ */
+export function isLineUnderAngelECM(
+  attackerPosition: IHexCoordinate,
+  attackerTeamId: string,
+  targetPosition: IHexCoordinate,
+  ewState: IElectronicWarfareState,
+): boolean {
+  return ([-1, 1] as const)
+    .flatMap((side) =>
+      hexLineWithPerpendicularNudge(attackerPosition, targetPosition, side),
+    )
+    .some((hex) =>
+      calculateECCMCountering(
+        getEnemyECMSources(hex, attackerTeamId, ewState),
+        getFriendlyECCMSources(hex, attackerTeamId, ewState),
+      ).uncounteredEnemyECMs.some((ecm) => ecm.type === 'angel'),
+    );
+}
 
 export function resolveC3ECMDisruption(
   members: readonly {

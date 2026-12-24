@@ -22,7 +22,7 @@ import {
 import { createGameSession, startGame } from './gameSessionCore';
 
 /** The validated, side-mapped inputs a lobby session is created from. */
-export interface ILobbyGameData {
+interface ILobbyGameData {
   readonly config: IGameConfig;
   readonly units: readonly IGameUnit[];
   readonly options: {

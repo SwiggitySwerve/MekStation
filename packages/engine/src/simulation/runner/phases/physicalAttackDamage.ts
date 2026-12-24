@@ -59,6 +59,8 @@ export function applyPhysicalDamageClusters(options: {
   firstHitEdge?: IHitLocationEdgeSpend;
   manifestsByUnit?: Map<string, CriticalSlotManifest>;
   grid?: IHexGrid;
+  /** A lance blow, which may pierce the armor it leaves. */
+  lance?: boolean;
 }): IGameState {
   let currentState = options.state;
   for (let i = 0; i < options.clusters.length; i++) {
@@ -139,6 +141,7 @@ function applyNativeMeleeDamage(
     hitArc: options.hitArc ?? FiringArc.Front,
     d6Roller: options.d6Roller,
     grid: options.grid,
+    lance: options.lance,
   });
   return resolved
     ? applyNativeRunnerEvents(state, events, resolved)

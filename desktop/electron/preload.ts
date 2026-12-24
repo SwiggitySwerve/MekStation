@@ -19,6 +19,8 @@ import type * as SharedTypes from '../types/BaseTypes';
 import type {
   IDesktopSettings,
   IExportDataResult,
+  IImportInspection,
+  IImportStartResult,
   IRecentFile,
   ISettingsChangeEvent,
   PageMenuCommand,
@@ -109,6 +111,13 @@ interface IElectronAPI {
 
   // Data export
   exportData(browserData: string): Promise<IExportDataResult>;
+
+  // Data import
+  inspectImport(): Promise<IImportInspection>;
+  applyImport(browserData: string): Promise<IImportStartResult>;
+  cancelImport(): Promise<void>;
+  getPendingPageData(): Promise<string | null>;
+  finishPageData(error: string | null): Promise<void>;
 
   // Event listeners
   onOpenUnit(callback: (unitId: string) => void): void;
@@ -271,6 +280,23 @@ const electronAPI: IElectronAPI = {
   // Data export
   async exportData(browserData: string): Promise<IExportDataResult> {
     return await ipcRenderer.invoke('export-data', browserData);
+  },
+
+  // Data import
+  async inspectImport(): Promise<IImportInspection> {
+    return await ipcRenderer.invoke('import-data:inspect');
+  },
+  async applyImport(browserData: string): Promise<IImportStartResult> {
+    return await ipcRenderer.invoke('import-data:apply', browserData);
+  },
+  async cancelImport(): Promise<void> {
+    return await ipcRenderer.invoke('import-data:cancel');
+  },
+  async getPendingPageData(): Promise<string | null> {
+    return await ipcRenderer.invoke('import-data:pending-page');
+  },
+  async finishPageData(error: string | null): Promise<void> {
+    return await ipcRenderer.invoke('import-data:finish-page', error);
   },
 
   // Event listeners

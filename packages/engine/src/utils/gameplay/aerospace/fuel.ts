@@ -19,13 +19,13 @@ import { type IAerospaceCombatState } from './state';
 // API
 // ============================================================================
 
-export interface IBurnFuelParams {
+interface IBurnFuelParams {
   readonly unitId: string;
   readonly state: IAerospaceCombatState;
   readonly thrustUsed: number;
 }
 
-export interface IBurnFuelResult {
+interface IBurnFuelResult {
   readonly state: IAerospaceCombatState;
   readonly fuelSpent: number;
   readonly depletedThisTurn: boolean;

@@ -4,12 +4,16 @@
  */
 import { useState } from 'react';
 
+import type { ICampaign } from '@/types/campaign/Campaign';
+
 import { PageLayout, Card, EmptyState, Badge } from '@/components/ui';
 import { SvgIcon } from '@/components/ui/SvgIcon';
 import {
   CampaignPageFrame,
   useCampaignPageShell,
 } from '@/pages-modules/gameplay/campaigns/campaignPageShell';
+import { ForceAssignments } from '@/pages-modules/gameplay/campaigns/ForceAssignments';
+import { ForceRolePicker } from '@/pages-modules/gameplay/campaigns/ForceRolePicker';
 import { FormationLevel } from '@/types/campaign/enums';
 import { IForce } from '@/types/campaign/Force';
 
@@ -18,12 +22,14 @@ import { IForce } from '@/types/campaign/Force';
 // =============================================================================
 
 interface ForceNodeProps {
+  campaign: ICampaign;
   force: IForce;
   allForces: Map<string, IForce>;
   level: number;
 }
 
 function ForceNode({
+  campaign,
   force,
   allForces,
   level,
@@ -50,7 +56,7 @@ function ForceNode({
   return (
     <div>
       <div
-        className="hover:bg-surface-raised/50 flex cursor-pointer items-center gap-3 rounded p-3 transition-colors"
+        className="hover:bg-surface-raised/50 flex cursor-pointer flex-wrap items-center gap-3 rounded p-3 transition-colors"
         style={{ paddingLeft: `${indent + 12}px` }}
         onClick={() => hasChildren && setIsExpanded(!isExpanded)}
       >
@@ -91,7 +97,7 @@ function ForceNode({
         </SvgIcon>
 
         {/* Force Name */}
-        <span className="text-text-theme-primary flex-1 font-semibold">
+        <span className="text-text-theme-primary min-w-0 flex-1 basis-32 font-semibold">
           {force.name}
         </span>
 
@@ -107,9 +113,11 @@ function ForceNode({
 
         {/* Unit Count */}
         <span className="text-text-theme-secondary text-sm">
-          {force.unitIds.length} units
+          {force.unitIds.length} {force.unitIds.length === 1 ? 'unit' : 'units'}
         </span>
       </div>
+
+      <ForceRolePicker campaign={campaign} force={force} indent={indent} />
 
       {/* Child Forces */}
       {hasChildren && isExpanded && (
@@ -120,6 +128,7 @@ function ForceNode({
             return (
               <ForceNode
                 key={subForceId}
+                campaign={campaign}
                 force={subForce}
                 allForces={allForces}
                 level={level + 1}
@@ -239,6 +248,7 @@ export default function ForcesPage(): React.ReactElement {
 
           <div className="space-y-1">
             <ForceNode
+              campaign={campaign}
               force={rootForce}
               allForces={campaign.forces}
               level={0}
@@ -246,6 +256,7 @@ export default function ForcesPage(): React.ReactElement {
           </div>
         </Card>
       )}
+      {rootForce && <ForceAssignments campaign={campaign} />}
     </CampaignPageFrame>
   );
 }

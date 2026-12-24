@@ -9,13 +9,13 @@ import { terrainFeaturesFromString } from '@/utils/gameplay/terrainEncoding';
 import type { UnitMovementType } from './types';
 
 import { getHex } from '../hexGrid';
-import { hexDistance, hexLine } from '../hexMath';
+import { hexLine } from '../hexMath';
 import {
   movementCostContextForStep,
   type IMovementCostContext,
 } from './costContext';
 import {
-  lowLightMovementPenaltyCost,
+  poorVisibilityMovementCost,
   type IMutableMovementElevationStepCost,
   type IMutableMovementTerrainSummary,
   movementElevationStepCost,
@@ -29,7 +29,7 @@ import {
   waterMovementCostModifier,
 } from './terrainRules';
 
-export const PAVEMENT_ROAD_BONUS_MP = 1;
+const PAVEMENT_ROAD_BONUS_MP = 1;
 
 const movementTerrainSummary: IMutableMovementTerrainSummary = {
   terrainFeatures: [],
@@ -71,7 +71,6 @@ export {
   applyJumpJetCriticalDamage,
   applyPartialWingJumpBonus,
   calculateRunMP,
-  calculateSprintMP,
   createMovementCapability,
   getEffectiveWalkMP,
   getHeatAdjustedMovementCapability,
@@ -86,7 +85,7 @@ export {
 } from './costContext';
 export type { IMovementCostContext } from './costContext';
 
-export interface IMovementStepCostBreakdown {
+interface IMovementStepCostBreakdown {
   readonly mpCost: number;
   readonly baseCost: number;
   readonly terrainCost: number;
@@ -168,7 +167,7 @@ export function getMovementStepCostBreakdown(
     };
   }
 
-  terrainCost += lowLightMovementPenaltyCost(movementType, context);
+  terrainCost += poorVisibilityMovementCost(movementType, context);
 
   // Audit 2026-06-09 C-3/C-4: MegaMek Hex.movementCost sums Terrain.movementCost
   // over every terrain in the hex, so multi-feature hexes (e.g. rough under
@@ -320,7 +319,7 @@ export function getJumpClearanceBlockedReason(
   return null;
 }
 
-export interface IPathMovementCostOptions {
+interface IPathMovementCostOptions {
   /**
    * False when the path continues a move already under way, so its first step
    * is not the move's first step (MegaMek `MoveStep.evaluateFirstStep`).
@@ -349,15 +348,4 @@ export function calculatePathMovementCost(
     );
   }
   return total;
-}
-
-/**
- * Calculate the minimum MP cost to move from one hex to another.
- * Uses straight-line distance (pathfinding would use actual path cost).
- */
-export function estimateMovementCost(
-  from: IHexCoordinate,
-  to: IHexCoordinate,
-): number {
-  return hexDistance(from, to);
 }

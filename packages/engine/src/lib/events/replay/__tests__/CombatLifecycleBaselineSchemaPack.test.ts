@@ -142,7 +142,7 @@ describe('combat lifecycle baseline schema pack', () => {
         (entry) => entry.eventType === 'game_created',
       )?.schemas[0].schemaId,
     ).toBe(
-      'combat.game_created.v1.custom-construction-1.quick-meta-1.native-snapshots-1.native-dni-transport-1.replay-fidelity-1',
+      'combat.game_created.v1.custom-construction-1.quick-meta-1.native-snapshots-1.native-dni-transport-1.replay-fidelity-1.direct-resolution-1',
     );
   });
 

@@ -58,7 +58,7 @@ export interface IGroundedDropshipIncomingDirectionInput {
   readonly dividedLosPreference?: GroundedDropshipDividedLosPreference;
 }
 
-export interface IRollGroundedDropshipHitInput extends IGroundedDropshipIncomingDirectionInput {
+interface IRollGroundedDropshipHitInput extends IGroundedDropshipIncomingDirectionInput {
   /** Required injected d6 roller returning integers in 1..6. No default RNG fallback. */
   readonly d6Roller: D6Roller;
 }

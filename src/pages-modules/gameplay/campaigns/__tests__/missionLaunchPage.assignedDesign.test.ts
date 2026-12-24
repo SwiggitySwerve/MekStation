@@ -130,8 +130,6 @@ async function launch() {
     campaignKey: campaign.id,
     missionKey: mission.id,
     matchId: null,
-    localForce: null,
-    localPlayerId: 'host',
     localChoice: 'deploy',
     readinessProjection: projection(deleted),
     router,

@@ -156,8 +156,6 @@ export interface IMovementStandUpArmActuators {
 export interface IMovementStandUpCapability {
   /** MegaMek stand-up leg profile; intact quads stand without a PSR. */
   readonly standUpLegProfile?: MovementStandUpLegProfile;
-  /** MegaMek no/minimal-arms quirk: stand-up PSR gets +2 before arm checks. */
-  readonly noMinimalArmsQuirk?: boolean;
   /** Side-specific arm actuator losses represented for TacOps Attempting to Stand. */
   readonly armActuators?: IMovementStandUpArmActuators;
   /** TacOps Attempting to Stand: destroyed arms add represented PSR penalties. */
@@ -326,6 +324,8 @@ export interface IMovementValidation {
  * Movement capabilities for a unit.
  */
 export interface IMovementCapability {
+  /** The battle's gravity, unless it is 1 G. `getMaxMP` applies it. */
+  readonly gravity?: number;
   /** Walking MP */
   readonly walkMP: number;
   /** Running MP (calculated: ceil(walkMP * 1.5), less 1 for hardened legs) */

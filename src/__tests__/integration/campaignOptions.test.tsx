@@ -6,9 +6,11 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { useStore } from 'zustand';
 
 import type { ICampaign } from '@/types/campaign/Campaign';
+import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
 
 import { CampaignOptionsPanel } from '@/components/campaign/command/CampaignOptionsPanel';
 import { refitPrice } from '@/lib/campaign/repair/supplyPrice';
+import ContractMarketPage from '@/pages/gameplay/campaigns/[id]/contract-market';
 import { takeLoan } from '@/stores/campaign/campaignCommandActions';
 import { changeCampaignOption } from '@/stores/campaign/campaignOptionActions';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
@@ -20,6 +22,7 @@ import {
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { createGuestCoopSession } from '@/types/campaign/CoopSession';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
+import { Money } from '@/types/campaign/Money';
 
 const live = (): ICampaign => campaignStore().getState().campaign!;
 
@@ -35,6 +38,18 @@ afterEach(() => {
   useCampaignPersistenceStore.getState().reset();
   resetCampaignStore();
 });
+
+jest.mock('next/router', () => ({
+  useRouter: () => ({
+    query: { id: campaignStore().getState().campaign?.id },
+    isReady: true,
+    push: jest.fn(),
+    replace: jest.fn(),
+    pathname: '/gameplay/campaigns/[id]/contract-market',
+    asPath: '/gameplay/campaigns/x/contract-market',
+    events: { on: jest.fn(), off: jest.fn() },
+  }),
+}));
 
 const LOAN = { principal: 1000, interestRate: 0.05, termDays: 10 };
 
@@ -96,7 +111,7 @@ it('refuses a value out of range, an option that does nothing and a guest', () =
     ['scenarioXP', 1.5],
     ['turnoverCheckFrequency', 'hourly'],
     ['payForSalaries', 'yes'],
-    ['useQuirks', true],
+    ['trackAmmunition', false],
     // Taxes only exist with salaries by role.
     ['taxRate', 5],
   ] as const)
@@ -109,6 +124,65 @@ it('refuses a value out of range, an option that does nothing and a guest', () =
     reason: 'Only the host can change the options.',
   });
   expect(live().options).toEqual(before);
+});
+
+describe('events of the calendar', () => {
+  const goTo = (date: string) =>
+    campaignStore()
+      .getState()
+      .updateCampaign({ currentDate: new Date(date) });
+  const news = async () =>
+    (await campaignStore().getState().advanceDay())?.news ?? [];
+
+  it('tells of a holiday only while they are on', async () => {
+    goTo('3025-12-25T00:00:00Z');
+    expect(await news()).toEqual([]);
+    changeCampaignOption('useRandomEvents', true);
+    goTo('3025-12-25T00:00:00Z');
+    expect(await news()).toEqual([expect.stringContaining('Winter Holiday')]);
+    changeCampaignOption('useLifeEvents', false);
+    goTo('3025-12-25T00:00:00Z');
+    expect(await news()).toEqual([]);
+  });
+
+  it('takes the money of a company on Gray Monday, and says so', async () => {
+    changeCampaignOption('useRandomEvents', true);
+    changeCampaignOption('simulateGrayMonday', true);
+    goTo('3132-08-09T00:00:00Z');
+    campaignStore()
+      .getState()
+      .updateCampaign({
+        finances: { transactions: [], balance: new Money(1_000_000) },
+      });
+    expect(await news()).toEqual([expect.stringContaining('99%')]);
+    expect(live().finances.balance.amount).toBeLessThanOrEqual(10_000);
+  });
+});
+
+it('names ranks by the rank system chosen', () => {
+  expect(changeCampaignOption('rankSystemCode', 'NAVY')).toMatchObject({
+    applied: false,
+  });
+  expect(changeCampaignOption('rankSystemCode', 'CLAN')).toEqual({
+    applied: true,
+  });
+  expect(live().options.rankSystemCode).toBe('CLAN');
+});
+
+it('brings no contracts while the contract market is off', async () => {
+  changeCampaignOption('contractMarketMethod', 'none');
+  campaignStore()
+    .getState()
+    .updateCampaign({ currentDate: new Date('3025-02-01T00:00:00Z') });
+  await campaignStore().getState().advanceDay();
+  expect((live() as ICampaignWithCommand).contractMarket?.offers ?? []).toEqual(
+    [],
+  );
+  render(<ContractMarketPage />);
+  expect(screen.getByText('The Contract Market Is Off')).toBeInTheDocument();
+  expect((live() as ICampaignWithCommand).contractMarket?.offers ?? []).toEqual(
+    [],
+  );
 });
 
 describe('the page', () => {
@@ -125,7 +199,7 @@ describe('the page', () => {
   it('shows an option only while it does something', () => {
     render(<Page />);
     expect(screen.queryByLabelText('Tax Rate (%)')).toBeNull();
-    expect(screen.queryByText(/quirk/i)).toBeNull();
+    expect(screen.queryByText(/Track Ammunition/i)).toBeNull();
     fireEvent.click(screen.getByLabelText('Salaries By Role'));
     expect(screen.getByLabelText('Tax Rate (%)')).toHaveValue(10);
     fireEvent.click(screen.getByLabelText('Taxes'));

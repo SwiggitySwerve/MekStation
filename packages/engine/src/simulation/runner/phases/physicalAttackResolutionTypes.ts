@@ -16,7 +16,7 @@ import type {
 
 import type { computePhysicalDisplacementOutcome } from './physicalAttackDisplacement';
 
-export type PhysicalAttackResult = ReturnType<typeof resolvePhysicalAttack>;
+type PhysicalAttackResult = ReturnType<typeof resolvePhysicalAttack>;
 export type PhysicalAttackUnit = IGameState['units'][string];
 export type PhysicalDisplacementOutcome = ReturnType<
   typeof computePhysicalDisplacementOutcome
@@ -25,7 +25,7 @@ export type PhysicalDisplacement =
   PhysicalDisplacementOutcome['displacements'][number];
 export type D6Roller = () => number;
 
-export interface PhysicalAttackResolutionBaseOptions {
+interface PhysicalAttackResolutionBaseOptions {
   readonly grid?: IHexGrid;
   readonly events: IGameEvent[];
   readonly gameId: string;

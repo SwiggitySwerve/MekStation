@@ -9,7 +9,9 @@
  * @module campaign/Mission
  */
 
+import type { IContractBattle } from './ContractBattle';
 import type { IContractLifecycleState } from './ContractLifecycleRules';
+import type { IContractTerms } from './contracts/contractTerms';
 import type { AtBContractType } from './contracts/contractTypes';
 import type { IScenario } from './Scenario';
 import type { AtBMoraleLevel } from './scenario/scenarioTypes';
@@ -49,9 +51,12 @@ export type SalvageRights = 'None' | 'Exchange' | 'Integrated';
  *
  * - Independent: Unit has full tactical autonomy
  * - House: Employer provides strategic direction, unit handles tactics
+ * - Liaison: A liaison officer coordinates with the employer
  * - Integrated: Unit is fully integrated into employer's command structure
+ *
+ * Recorded on the contract only: no rule reads it yet.
  */
-export type CommandRights = 'Independent' | 'House' | 'Integrated';
+export type CommandRights = 'Independent' | 'House' | 'Liaison' | 'Integrated';
 
 // =============================================================================
 // Mission Interface
@@ -164,7 +169,7 @@ export interface IContract extends IMission {
    * mercenary that the legacy enum can't represent. When omitted, the
    * salvage engine derives a percent from `salvageRights`:
    * `None → 0`, `Exchange → 50`, `Integrated → 50` (Wave 3 MVP — Wave 4
-   * UI can refine this).
+   * UI can refine this). With `Exchange` the share is paid in cash.
    */
   readonly salvagePercent?: number;
 
@@ -176,14 +181,6 @@ export interface IContract extends IMission {
    */
   readonly hostileTerritory?: boolean;
 
-  /**
-   * When true, the contract routes salvage through an auction draft
-   * instead of a percentage split. Maps to the spec's `exchangeSalvage`
-   * flag. Defaults to false; the legacy `salvageRights = 'Exchange'`
-   * enum value implies `true` when `exchangeSalvage` is undefined.
-   */
-  readonly exchangeSalvage?: boolean;
-
   /** Command rights: Independent, House, or Integrated */
   readonly commandRights: CommandRights;
 
@@ -192,6 +189,12 @@ export interface IContract extends IMission {
 
   /** AtB contract type (optional) */
   readonly atbContractType?: AtBContractType;
+
+  /** Negotiable terms; absent on a contract from before there were any. */
+  readonly terms?: IContractTerms;
+
+  /** Weekly battles; absent on a contract signed without them. */
+  readonly battles?: readonly IContractBattle[];
 }
 
 // =============================================================================

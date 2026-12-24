@@ -14,10 +14,6 @@ import {
   MovementType,
   StandUpMode,
 } from '@/types/gameplay';
-import {
-  getWindJumpReduction,
-  scaleJumpDistance,
-} from '@/utils/gameplay/environmentalModifiers';
 
 import type { UnitMovementType } from './types';
 
@@ -523,11 +519,12 @@ export function getEnvironmentalMaxMP(
   heatPenalty: number,
   environmentalConditions: IEnvironmentalConditions | undefined,
 ): number {
-  if (
-    movementType !== MovementType.Jump ||
-    environmentalConditions === undefined
-  ) {
+  if (environmentalConditions === undefined) {
     return getMaxMP(capability, movementType, heatPenalty);
+  }
+  const { atmosphere, gravity } = environmentalConditions;
+  if (movementType !== MovementType.Jump) {
+    return getMaxMP({ ...capability, gravity }, movementType, heatPenalty);
   }
 
   const thinAirLoss =
@@ -537,15 +534,11 @@ export function getEnvironmentalMaxMP(
     ) -
     partialWingJumpBonusInAtmosphere(
       capability.partialWingJumpBonus,
-      environmentalConditions.atmosphere,
+      atmosphere,
     );
-  const scaledJumpMP = scaleJumpDistance(
-    capability.jumpMP - thinAirLoss,
-    environmentalConditions.gravity,
-  );
-  return Math.max(
-    0,
-    scaledJumpMP - getWindJumpReduction(environmentalConditions.wind),
+  return getMaxMP(
+    { ...capability, jumpMP: capability.jumpMP - thinAirLoss, gravity },
+    movementType,
   );
 }
 

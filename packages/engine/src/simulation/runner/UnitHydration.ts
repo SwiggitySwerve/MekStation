@@ -48,7 +48,6 @@ export {
   criticalSlotsFromFullUnit,
   equipmentEntriesFromFullUnit,
   equipmentSignalsFromFullUnit,
-  locationSlotTexts,
 } from './UnitHydrationEquipment';
 export { hydrateInitiativeEquipmentFromFullUnit } from './UnitHydrationInitiative';
 export {

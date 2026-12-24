@@ -2,14 +2,12 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 
 import { createDefaultCampaignOptions } from '@/types/campaign/Campaign';
 import { CampaignType } from '@/types/campaign/CampaignType';
+import { FactionStandingLevel } from '@/types/campaign/factionStanding/IFactionStanding';
 import { Money } from '@/types/campaign/Money';
 
 import {
-  getUnitMarketRarityModifier,
-  getRecruitmentTickets,
-  getRecruitmentRollsModifier,
-  getContractPayMultiplier,
   getContractNegotiationModifier,
+  getContractPayMultiplier,
 } from '../marketStandingIntegration';
 
 describe('marketStandingIntegration', () => {
@@ -31,58 +29,32 @@ describe('marketStandingIntegration', () => {
     unitCombatStates: {},
   };
 
-  describe('getUnitMarketRarityModifier', () => {
-    it('should return 0 (no modifier)', () => {
-      const result = getUnitMarketRarityModifier(mockCampaign);
-      expect(result).toBe(0);
-    });
+  const atRegard = (regard: number, track = true): ICampaign => ({
+    ...mockCampaign,
+    options: { ...mockCampaign.options, trackFactionStanding: track },
+    factionStandings: {
+      Davion: {
+        factionId: 'Davion',
+        regard,
+        level: FactionStandingLevel.LEVEL_4,
+        accoladeLevel: 0,
+        censureLevel: 0,
+        history: [],
+      },
+    },
+  });
+  const effects = (campaign: ICampaign, faction: string) => [
+    getContractPayMultiplier(campaign, faction),
+    getContractNegotiationModifier(campaign, faction),
+  ];
 
-    it('should accept ICampaign parameter without error', () => {
-      expect(() => getUnitMarketRarityModifier(mockCampaign)).not.toThrow();
-    });
+  it("applies the employer's level", () => {
+    expect(effects(atRegard(55), 'Davion')).toEqual([1.2, 4]);
+    expect(effects(atRegard(-55), 'Davion')).toEqual([0.6, -4]);
   });
 
-  describe('getRecruitmentTickets', () => {
-    it('should return 5 (default recruitment tickets)', () => {
-      const result = getRecruitmentTickets(mockCampaign);
-      expect(result).toBe(5);
-    });
-
-    it('should accept ICampaign parameter without error', () => {
-      expect(() => getRecruitmentTickets(mockCampaign)).not.toThrow();
-    });
-  });
-
-  describe('getRecruitmentRollsModifier', () => {
-    it('should return 0 (no modifier)', () => {
-      const result = getRecruitmentRollsModifier(mockCampaign);
-      expect(result).toBe(0);
-    });
-
-    it('should accept ICampaign parameter without error', () => {
-      expect(() => getRecruitmentRollsModifier(mockCampaign)).not.toThrow();
-    });
-  });
-
-  describe('getContractPayMultiplier', () => {
-    it('should return 1.0 (no multiplier)', () => {
-      const result = getContractPayMultiplier(mockCampaign);
-      expect(result).toBe(1.0);
-    });
-
-    it('should accept ICampaign parameter without error', () => {
-      expect(() => getContractPayMultiplier(mockCampaign)).not.toThrow();
-    });
-  });
-
-  describe('getContractNegotiationModifier', () => {
-    it('should return 0 (no modifier)', () => {
-      const result = getContractNegotiationModifier(mockCampaign);
-      expect(result).toBe(0);
-    });
-
-    it('should accept ICampaign parameter without error', () => {
-      expect(() => getContractNegotiationModifier(mockCampaign)).not.toThrow();
-    });
+  it('is neutral for a faction not met, or with tracking off', () => {
+    expect(effects(atRegard(55), 'Kurita')).toEqual([1, 0]);
+    expect(effects(atRegard(55, false), 'Davion')).toEqual([1, 0]);
   });
 });

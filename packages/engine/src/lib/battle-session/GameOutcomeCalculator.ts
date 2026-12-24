@@ -141,6 +141,8 @@ function generateVictoryDescription(
   playerSurviving: number,
   opponentSurviving: number,
   crippleThreshold: number | undefined,
+  byDamage: boolean,
+  byRetreat: boolean,
 ): string {
   switch (reason) {
     case 'elimination':
@@ -156,6 +158,10 @@ function generateVictoryDescription(
     case 'turn_limit':
       if (winner === 'draw') {
         return 'Turn limit reached with both sides standing - match is a draw.';
+      } else if (byDamage) {
+        return winner === 'player'
+          ? 'Victory! Turn limit reached and your side dealt more damage.'
+          : 'Defeat. Turn limit reached and the enemy dealt more damage.';
       } else if (winner === 'player') {
         return `Victory! Turn limit reached with ${playerSurviving} vs ${opponentSurviving} units surviving.`;
       } else {
@@ -170,6 +176,13 @@ function generateVictoryDescription(
         return winner === 'player'
           ? `Victory! ${share} the enemy ${fate}`
           : `Defeat. ${share} your ${fate}`;
+      }
+      if (byRetreat) {
+        if (winner === 'draw')
+          return 'Draw. Both forces were made to withdraw.';
+        return winner === 'player'
+          ? 'Victory! The enemy force was made to withdraw.'
+          : 'Defeat. Your force was made to withdraw.';
       }
       if (winner === 'player') {
         return 'Victory! Objective completed.';
@@ -263,7 +276,10 @@ function turnLimitOutcomeDecision(
     return null;
   }
 
-  return { winner: resolveTurnLimitWinner(), reason: 'turn_limit' };
+  return {
+    winner: `${resolveTurnLimitWinner(state)}`,
+    reason: 'turn_limit',
+  };
 }
 
 function survivorComparisonOutcomeDecision(
@@ -319,14 +335,15 @@ export function calculateGameOutcome(
     survivorComparisonOutcomeDecision(playerSurviving, opponentSurviving);
   const { winner, reason } = decision;
 
+  const judged = evaluateObjectiveOutcome(state)?.objectiveType;
   const description = generateVictoryDescription(
     winner,
     reason,
     playerSurviving,
     opponentSurviving,
-    evaluateObjectiveOutcome(state)?.objectiveType === 'cripple'
-      ? state.crippleVictory?.threshold
-      : undefined,
+    judged === 'cripple' ? state.crippleVictory?.threshold : undefined,
+    state.pointsAtOpening !== undefined,
+    judged === 'retreat',
   );
 
   return {
@@ -459,7 +476,7 @@ export function determineWinner(
   }
 
   if (hasReachedTurnLimit(state, config.turnLimit)) {
-    return resolveTurnLimitWinner();
+    return `${resolveTurnLimitWinner(state)}`;
   }
 
   return null;

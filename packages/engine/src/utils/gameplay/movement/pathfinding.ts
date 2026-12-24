@@ -228,7 +228,7 @@ interface IFloodNode extends IOpenNode {
  * for the price and the bound, so a rule change moves the A* and the overlay's
  * flood together. A new `IFindPathOptions` key is handled here.
  */
-export type NeighbourEntry = 'blocked' | 'endOnly' | 'passOnly' | 'open';
+type NeighbourEntry = 'blocked' | 'endOnly' | 'passOnly' | 'open';
 
 export function classifyNeighbourEntry(
   grid: IHexGrid,

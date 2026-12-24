@@ -205,37 +205,3 @@ export function getSkillImprovementCostWithTraits(
   // Apply multiplier and round to nearest integer, minimum 1 XP
   return Math.max(1, Math.round(baseCost * traitMultiplier));
 }
-
-/**
- * Checks if a person should roll for a veterancy SPA.
- *
- * This is a stub function that always returns false.
- * A full implementation would check if any skill has reached Veteran level
- * and the person hasn't already gained a veterancy SPA.
- *
- * @stub - Implement actual veterancy SPA check logic
- *
- * @param entry - The roster entry to check
- * @param skillId - The skill that was just improved
- * @returns true if the person should roll for a veterancy SPA, false otherwise
- *
- * @example
- * // Stub always returns false
- * checkVeterancySPA(entry, 'gunnery'); // false
- */
-export function checkVeterancySPA(
-  entry: ICampaignRosterEntry,
-  _skillId: string,
-): boolean {
-  // Stub implementation - always returns false
-  // Full implementation would check:
-  // 1. If entry already has hasGainedVeterancySPA flag
-  // 2. If any skill reached Veteran level (ExperienceLevel.Veteran)
-  // 3. Return true if conditions met, false otherwise
-  if (entry.traits?.hasGainedVeterancySPA) {
-    return false;
-  }
-
-  // Stub: no veterancy SPA check implemented yet
-  return false;
-}

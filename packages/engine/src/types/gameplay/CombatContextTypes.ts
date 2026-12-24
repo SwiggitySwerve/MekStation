@@ -2,6 +2,8 @@
  * Combat state, context, cluster, and battle-armor event types.
  */
 
+import type { VariableRangeMode } from '@/utils/gameplay/quirkModifiers/types';
+
 import type {
   IDiceRoll,
   IToHitModifierDetail,
@@ -174,6 +176,8 @@ export interface IAttackerState extends IRangedUnitIdentity {
   readonly firesClusterRound?: boolean;
   /** A working Apollo system aims the weapon. */
   readonly apolloGuided?: boolean;
+  /** A laser fired in the Pulse mode of its RISC laser pulse module. */
+  readonly riscPulseShot?: boolean;
   /** Declared alongside the primary in the recorded platoon loadout. */
   readonly infantrySecondary?: { readonly id?: string; readonly name?: string };
   readonly designatedWeaponType?: string;
@@ -185,6 +189,8 @@ export interface IAttackerState extends IRangedUnitIdentity {
   readonly designatedRangeBracket?: RangeBracket;
   readonly designatedEnvironment?: string;
   readonly unitQuirks?: readonly string[];
+  /** The ordered Variable Range Targeting setting; absent means long. */
+  readonly variableRangeMode?: VariableRangeMode;
   readonly weaponQuirks?: Readonly<Record<string, readonly string[]>>;
   /**
    * Vehicle-only context fields. Populated when the attacker is a ground or

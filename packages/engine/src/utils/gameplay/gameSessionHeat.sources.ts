@@ -27,7 +27,10 @@ import {
   createHeatGeneratedEvent,
 } from './gameEvents';
 import { appendEvent } from './gameSessionCore';
-import { ppcCapacitorHeat } from './gameState/switchedEquipmentState';
+import {
+  ppcCapacitorHeat,
+  vibrobladeHeat,
+} from './gameState/switchedEquipmentState';
 import {
   getWaterCoolingBonus,
   workingHeatSinkCapacity,
@@ -39,6 +42,7 @@ import {
 import { declaredMovementHeatForUnit } from './movement/declaredHeat';
 import {
   getWeaponCoolingHeatModifier,
+  combatComputerCooling,
   getWeaponQuirks,
 } from './quirkModifiers';
 
@@ -176,7 +180,11 @@ function firingHeatForUnit(
     if (defenderId === context.unitId) heatFromWeapons += heat ?? 0;
   }
 
-  return heatFromWeapons + ppcCapacitorHeat(context.unitState);
+  return (
+    heatFromWeapons +
+    ppcCapacitorHeat(context.unitState) +
+    vibrobladeHeat(context.unitState)
+  );
 }
 
 function collectHeatSourceTotals(
@@ -271,6 +279,7 @@ function appendPositiveHeatGeneratedEvents(
 function calculateHeatDissipation(
   context: HeatPhaseUnitContext,
   battleConditions: IEnvironmentalConditions | undefined,
+  heatMade: number,
 ): HeatDissipationBreakdown {
   const sinkCapacity = workingHeatSinkCapacity(
     context.unit.heatSinks ?? BASE_HEAT_SINKS,
@@ -309,7 +318,10 @@ function calculateHeatDissipation(
           context.options.environmentalConditions,
         )
       : getTemperatureHeatModifier(battleConditions?.temperature ?? 'normal');
-  const heatGenerationReduction = 0;
+  const heatGenerationReduction = combatComputerCooling(
+    context.unitState,
+    heatMade,
+  );
   const totalDissipation = Math.max(
     0,
     baseDissipation +
@@ -332,14 +344,16 @@ export function appendHeatSourcesAndDissipation(
   context: HeatPhaseUnitContext,
   turnEvents: readonly IGameEvent[],
 ): IGameSession {
+  const totals = collectHeatSourceTotals(turnEvents, context);
   const heatGeneratedSession = appendPositiveHeatGeneratedEvents(
     session,
     context,
-    collectHeatSourceTotals(turnEvents, context),
+    totals,
   );
   const breakdown = calculateHeatDissipation(
     context,
     session.config.environmentalConditions,
+    Object.values(totals).reduce((sum, amount) => sum + amount, 0),
   );
   const currentHeatBeforeDissipation =
     heatGeneratedSession.currentState.units[context.unitId].heat;

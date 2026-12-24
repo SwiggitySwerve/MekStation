@@ -1,7 +1,8 @@
 import * as combatScenario from './tactical-map.combat-scenarios.test-context';
 
 describe('tactical map combat scenarios', () => {
-  it('explains a live Guardian suite on a tagged target just like an explicit ECM marker', () => {
+  // TAGHandler.java:61-92 marks the target with no ECM check.
+  it('keeps semi-guided TAG fire against a target under a Guardian suite', () => {
     const input =
       combatScenario.tacticalMapSemiGuidedTagIndirectFireCommitInput();
     const { currentState } = input.session;
@@ -27,107 +28,17 @@ describe('tactical map combat scenarios', () => {
         },
       },
     });
-    expect(result.events.slice(input.session.events.length)).toMatchObject([
-      {
-        type: combatScenario.GameEventType.AttackInvalid,
-        payload: {
-          reason: 'NoLineOfSight',
-          details: expect.stringContaining(
-            combatScenario.ECM_NULLIFIED_TAG_INDIRECT_FIRE_BLOCKED_REASON,
-          ),
-        },
-      },
-    ]);
-  });
-
-  it('keeps ECM-nullified semi-guided TAG aligned between browser projection and committed rejection', () => {
+    const added = result.events.slice(input.session.events.length);
     expect(
-      combatScenario.tacticalMapEcmNullifiedTagIndirectFireCombatProjection,
-    ).toMatchObject({
-      hex: { q: 3, r: 0 },
-      distance: 3,
-      losState: 'blocked',
-      rangeBracket: 'short',
-      inRange: true,
-      inArc: true,
-      attackable: false,
-      targetUnitIds: ['indirect-target'],
-      validTargetUnitIds: [],
-      weaponIdsAvailable: ['semi-guided-lrm-15'],
-      attackInvalidReason: 'NoLineOfSight',
-      indirectFireUnavailableReason:
-        combatScenario.ECM_NULLIFIED_TAG_INDIRECT_FIRE_BLOCKED_REASON,
-    });
-    expect(
-      combatScenario.tacticalMapEcmNullifiedTagIndirectFireCombatProjection
-        .indirectFireAvailable,
-    ).toBeUndefined();
-    expect(
-      combatScenario.tacticalMapEcmNullifiedTagIndirectFireCombatProjection
-        .indirectFireBasis,
-    ).toBeUndefined();
-    expect(
-      combatScenario.tacticalMapEcmNullifiedTagIndirectFireCombatProjection
-        .attackInvalidDetails,
-    ).toEqual(
-      expect.stringContaining(
-        combatScenario.ECM_NULLIFIED_TAG_INDIRECT_FIRE_BLOCKED_REASON,
+      added.some(
+        (event) => event.type === combatScenario.GameEventType.AttackInvalid,
       ),
-    );
+    ).toBe(false);
     expect(
-      combatScenario.tacticalMapEcmNullifiedTagIndirectFireCombatProjection
-        .blockedReason,
-    ).toEqual(
-      expect.stringContaining(
-        combatScenario.ECM_NULLIFIED_TAG_INDIRECT_FIRE_BLOCKED_REASON,
-      ),
-    );
-
-    const result = combatScenario.applyInteractiveSessionAttack(
-      combatScenario.tacticalMapEcmNullifiedTagIndirectFireCommitInput(),
-    );
-
-    expect(
-      result.events.some(
+      added.some(
         (event) => event.type === combatScenario.GameEventType.AttackDeclared,
       ),
-    ).toBe(false);
-    expect(
-      result.events.some(
-        (event) => event.type === combatScenario.GameEventType.AttackLocked,
-      ),
-    ).toBe(false);
-    expect(
-      result.events.some(
-        (event) =>
-          event.type ===
-          combatScenario.GameEventType.IndirectFireSpotterSelected,
-      ),
-    ).toBe(false);
-    expect(
-      result.events.some(
-        (event) =>
-          event.type === combatScenario.GameEventType.IndirectFireNarcOverride,
-      ),
-    ).toBe(false);
-
-    const invalid = result.events.find(
-      (event) => event.type === combatScenario.GameEventType.AttackInvalid,
-    );
-    expect(invalid).toBeDefined();
-    expect(
-      invalid!.payload as combatScenario.IAttackInvalidPayload,
-    ).toMatchObject({
-      attackerId: 'attacker',
-      targetId: 'indirect-target',
-      weaponId: 'semi-guided-lrm-15',
-      reason:
-        combatScenario.tacticalMapEcmNullifiedTagIndirectFireCombatProjection
-          .attackInvalidReason,
-      details:
-        combatScenario.tacticalMapEcmNullifiedTagIndirectFireCombatProjection
-          .attackInvalidDetails,
-    });
+    ).toBe(true);
   });
 
   it('keeps the minimum-range browser projection aligned with committed to-hit modifiers', () => {

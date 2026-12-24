@@ -78,6 +78,7 @@ import {
   throwCommitFailure,
 } from './campaignHostBatchCommit';
 import {
+  chooseMissionForceLocked,
   type CampaignDoorOutcome,
   type ICampaignMatchHostLockedContext,
   announceMissionLaunchedLocked,
@@ -87,6 +88,7 @@ import {
   handleIntentLocked,
   openLocked,
   resultOfDoor,
+  type MissionForceResult,
 } from './CampaignMatchHost.doors';
 import {
   commitCampaignOutcomeConsequences,
@@ -362,6 +364,18 @@ export class CampaignMatchHost {
   ): Promise<readonly ICampaignEvent[]> =>
     this.runExclusive(() =>
       announceMissionLaunchedLocked(this.doorContext(), meta),
+    );
+
+  /** Record which force a player brings to a mission; see `missionForces`. */
+  chooseMissionForce = (
+    input: Parameters<typeof chooseMissionForceLocked>[2],
+  ): Promise<MissionForceResult> =>
+    this.runExclusive(() =>
+      chooseMissionForceLocked(
+        this.doorContext(),
+        () => this.log.getCampaignEvents(0),
+        input,
+      ),
     );
 
   /** The campaign event log facade — for the sync-session replay path. */

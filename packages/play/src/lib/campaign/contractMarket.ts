@@ -42,7 +42,6 @@ import {
   CBILLS_PER_BV,
   PLACEHOLDER_BV_PER_UNIT,
 } from './contracts/contractMarketConstants';
-import { negotiateAllClauses } from './contracts/contractNegotiation';
 import {
   buildContractRecord,
   buildOutcomePaymentTerms,
@@ -60,6 +59,10 @@ import {
   selectAtBContractType,
   selectFollowupContractType,
 } from './contracts/contractSelection';
+import {
+  contractFieldsFromTerms,
+  rollContractTerms,
+} from './contracts/contractTerms';
 import {
   getContractNegotiationModifier,
   getContractPayMultiplier,
@@ -196,7 +199,8 @@ export function generateContracts(
  * @param campaign - Campaign to generate contracts for
  * @param count - Number of contracts to generate (default 5)
  * @param negotiatorSkill - Negotiation skill modifier (default 0)
- * @param factionStandingMod - Faction standing modifier (default 0)
+ * @param factionStandingMod - Added to every offer's clause rolls (default 0),
+ * on top of what each employer's own standing adds
  * @param random - Random function for testability
  * @returns Array of generated contracts with AtB types and clauses
  */
@@ -221,17 +225,19 @@ export function generateAtBContracts(
     const lengthMonths = calculateContractLength(atbType, random);
     const durationDays = contractLengthToDays(lengthMonths);
 
-    // Negotiate clauses
-    const _clauses = negotiateAllClauses(
-      negotiatorSkill,
-      factionStandingMod,
-      random,
+    const basePayment = calculateAtBBasePayment(atbType, durationDays).multiply(
+      getContractPayMultiplier(campaign, employer),
     );
-
-    const basePayment = calculateAtBBasePayment(atbType, durationDays);
-    const salvagePercent = generateRandomSalvagePercent(random);
-
-    const paymentTerms = buildOutcomePaymentTerms(basePayment, salvagePercent);
+    const terms = contractFieldsFromTerms(
+      rollContractTerms(
+        atbType,
+        basePayment,
+        negotiatorSkill +
+          factionStandingMod +
+          getContractNegotiationModifier(campaign, employer),
+        random,
+      ),
+    );
 
     const contract = buildContractRecord({
       id: idForOffer(i),
@@ -239,7 +245,7 @@ export function generateAtBContracts(
       system,
       employer,
       target,
-      paymentTerms,
+      paymentTerms: terms.paymentTerms,
       startDate: campaign.currentDate,
       durationDays,
     });
@@ -247,6 +253,7 @@ export function generateAtBContracts(
     // Add AtB-specific fields
     const atbContract: IContract = {
       ...contract,
+      ...terms,
       atbContractType: atbType,
     };
 
@@ -330,7 +337,7 @@ export function acceptContract(
 }
 
 // =============================================================================
-// Standing Integration & Followup Functions
+// Followup Functions
 // =============================================================================
 
 /**
@@ -401,48 +408,4 @@ export function generateFollowupContract(
   }
 
   return contract;
-}
-
-/**
- * Generate AtB contracts with faction standing modifiers applied.
- *
- * Wraps generateAtBContracts with standing-based pay multiplier and
- * negotiation modifier from the faction standing system.
- *
- * @param campaign - Campaign to generate contracts for
- * @param count - Number of contracts to generate (default 5)
- * @param random - Random function for testability (default: Math.random)
- * @returns Array of generated contracts with standing modifiers applied
- */
-export function generateContractsWithStanding(
-  campaign: ICampaign,
-  count: number = 5,
-  random: RandomFn = defaultRandom,
-): IContract[] {
-  const payMultiplier = getContractPayMultiplier(campaign);
-  const negotiationMod = getContractNegotiationModifier(campaign);
-
-  // Generate contracts with negotiation modifier passed through
-  const contracts = generateAtBContracts(
-    campaign,
-    count,
-    0,
-    negotiationMod,
-    random,
-  );
-
-  // Apply pay multiplier to base payment of each contract
-  return contracts.map((contract) => {
-    const scaledBase =
-      contract.paymentTerms.basePayment.multiply(payMultiplier);
-    const scaledTerms = buildOutcomePaymentTerms(
-      scaledBase,
-      contract.paymentTerms.salvagePercent,
-    );
-
-    return {
-      ...contract,
-      paymentTerms: scaledTerms,
-    };
-  });
 }

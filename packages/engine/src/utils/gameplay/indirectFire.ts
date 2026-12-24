@@ -33,11 +33,7 @@ import { getObliqueAttackerBonus, hasSPA } from './spaModifiers';
 import { groundedDropShipOccupant } from './unitFootprint';
 import { weaponTypeText } from './weaponTypeText';
 
-export {
-  ECM_NULLIFIED_TAG_INDIRECT_FIRE_BLOCKED_REASON,
-  resolveSemiGuidedLRM,
-  semiGuidedTagIndirectFireBlockedReason,
-} from './indirectFireSemiGuided';
+export { resolveSemiGuidedLRM } from './indirectFireSemiGuided';
 export type {
   ISemiGuidedContext,
   ISemiGuidedResult,

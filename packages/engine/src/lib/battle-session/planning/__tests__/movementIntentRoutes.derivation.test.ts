@@ -1122,7 +1122,7 @@ describe('caller movementContext reconciliation, turn-aware preview, and jump pr
       }),
     ).toMatchObject({ valid: true, mpCost: 1 });
 
-    // Optional environmentalConditions (night +2 MP) and optionalRules (playtest2 run-in-water)
+    // Optional environmentalConditions (moonless night +2 MP) and optionalRules (playtest2 run-in-water)
     // must be threaded into routing and separated in a shared routeCache.
     const sharedCache = new Map();
     const clearWalk2Cap: IMovementCapability = {
@@ -1157,7 +1157,7 @@ describe('caller movementContext reconciliation, turn-aware preview, and jump pr
       routeCache: sharedCache,
       unitId: unit.id,
       environmentalConditions: {
-        light: 'night',
+        light: 'moonless',
         precipitation: 'none',
         fog: 'none',
         blowingSand: false,
@@ -1171,7 +1171,7 @@ describe('caller movementContext reconciliation, turn-aware preview, and jump pr
       unreachable: false,
       cumulativeMpCost: 1,
     });
-    // Night adds +2 MP -> 1 + 2 = 3 MP > Walk/Run 2 -> unreachable.
+    // A moonless night adds +2 MP -> 1 + 2 = 3 MP > Walk/Run 2 -> unreachable.
     expect(nightPreview).toMatchObject({ unreachable: true });
 
     const waterStep2Grid = setHex(createHexGrid({ radius: 4 }), N(2), WATER_1);

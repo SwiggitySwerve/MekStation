@@ -78,6 +78,8 @@ export function applyVehicleDamageToLocation(
   location: VehicleLocation | VTOLLocation,
   damage: number,
   armorType?: string,
+  /** Past the armor, to the structure. */
+  internal?: boolean,
 ): { state: IVehicleCombatState; result: IVehicleLocationDamage } {
   const alreadyDestroyed = state.destroyedLocations.includes(location);
   if (alreadyDestroyed || damage <= 0) {
@@ -102,7 +104,11 @@ export function applyVehicleDamageToLocation(
   const currentArmor = armorBag[location] ?? 0;
   const currentStructure = structureBag[location] ?? 0;
 
-  const absorption = absorbWithArmor(currentArmor, damage, armorType);
+  const absorption = absorbWithArmor(
+    internal ? 0 : currentArmor,
+    damage,
+    armorType,
+  );
   const { armorDamage, armorPhaseDamage } = absorption;
   let remaining = absorption.remainingDamage;
   let structureDamage = 0;
@@ -164,6 +170,8 @@ export interface IVehicleResolveDamageOptions {
   readonly armoredMotiveSystem?: boolean;
   /** Physical attacks and falls do their full damage to a rotor. */
   readonly physical?: boolean;
+  /** The damage goes past the armor to the structure. */
+  readonly internal?: boolean;
 }
 
 /**
@@ -185,9 +193,9 @@ function rotorHit({ motive }: IVehicleCombatState): IMotiveDamageResult {
 }
 
 /** Roll for the motive system when the hit location roll damaged it. */
-function motiveRollFor(
+export function motiveRollFor(
   state: IVehicleCombatState,
-  hit: IVehicleHitLocationResult,
+  hit: Pick<IVehicleHitLocationResult, 'motiveModifier'>,
   { armoredMotiveSystem, diceRoller }: IVehicleResolveDamageOptions,
 ): IMotiveDamageResult | undefined {
   if (hit.motiveModifier === undefined) return undefined;
@@ -220,6 +228,7 @@ export function vehicleResolveDamage(
     armorKey,
     hit.location === 'rotor' ? damageToRotor(damage, options.physical) : damage,
     options.armorTypeByLocation?.[armorKey],
+    options.internal,
   );
   const motiveRoll =
     damage > 0 ? motiveRollFor(struck, hit, options) : undefined;

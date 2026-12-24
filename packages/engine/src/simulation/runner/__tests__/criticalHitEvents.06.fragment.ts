@@ -170,7 +170,7 @@ it('cascades represented Extended Fuel Tank critical explosions through runner d
   expect(next.units['opponent-1'].structure.right_torso).toBe(0);
 });
 
-it('routes represented RISC Laser Pulse Module criticals to the linked laser without ammo explosion damage', () => {
+it('routes represented RISC Laser Pulse Module criticals to the linked laser and explodes for 2', () => {
   const scenario = buildPrimedRunnerScenario();
   const manifest = buildCriticalSlotManifest({
     right_torso: [
@@ -222,9 +222,12 @@ it('routes represented RISC Laser Pulse Module criticals to the linked laser wit
     effect: 'Weapon destroyed: Medium Laser',
     destroyed: true,
   });
+  // Mounted.java:1397, TWGameManager.java:24643-24660.
   expect(
-    events.some((event) => event.type === GameEventType.AmmoExplosion),
-  ).toBe(false);
+    events
+      .filter((event) => event.type === GameEventType.AmmoExplosion)
+      .map((event) => event.payload),
+  ).toEqual([expect.objectContaining({ damage: 2 })]);
   expect(next.units['opponent-1'].componentDamage?.weaponsDestroyed).toContain(
     'medium-laser-0',
   );

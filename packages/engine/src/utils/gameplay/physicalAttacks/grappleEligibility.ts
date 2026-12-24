@@ -23,7 +23,7 @@ export type GrappleAttackInvalidReason =
 
 export type GrappleAttackSide = 'left' | 'right' | 'both';
 
-export type GrappleAttackModifierReason =
+type GrappleAttackModifierReason =
   | 'LeftUpperArmActuatorDestroyed'
   | 'LeftLowerArmActuatorDestroyed'
   | 'LeftHandActuatorDestroyed'
@@ -34,7 +34,7 @@ export type GrappleAttackModifierReason =
   | 'TSMActiveBonus'
   | 'WeightClassDifference';
 
-export interface IGrappleAttackEligibilityInput {
+interface IGrappleAttackEligibilityInput {
   readonly tacOpsGrapplingEnabled?: boolean;
   readonly attackerIsAirborneVTOLorWIGE?: boolean;
   readonly commonImpossibleReasonCode?: 'LockedInGrapple' | 'Other';
@@ -62,13 +62,13 @@ export interface IGrappleAttackEligibilityInput {
   readonly targetIsGrappleAttacker?: boolean;
 }
 
-export interface IGrappleAttackEligibilityResult {
+interface IGrappleAttackEligibilityResult {
   readonly allowed: boolean;
   readonly reason?: string;
   readonly reasonCode?: GrappleAttackInvalidReason;
 }
 
-export interface IGrappleAttackModifierInput {
+interface IGrappleAttackModifierInput {
   readonly grappleSide?: GrappleAttackSide;
   readonly attackerIsMek?: boolean;
   readonly leftUpperArmWorking?: boolean;
@@ -86,13 +86,13 @@ export interface IGrappleAttackModifierInput {
   readonly targetWeightClass?: number;
 }
 
-export interface IGrappleAttackModifier {
+interface IGrappleAttackModifier {
   readonly value: number;
   readonly reasonCode: GrappleAttackModifierReason;
   readonly description: string;
 }
 
-export interface IGrappleAttackToHitModifierResult {
+interface IGrappleAttackToHitModifierResult {
   readonly modifiers: readonly IGrappleAttackModifier[];
 }
 

@@ -45,7 +45,7 @@ export function thrashBlockingTerrainsForHexTerrain(
   return blockers;
 }
 
-export interface IThrashAttackEligibilityInput {
+interface IThrashAttackEligibilityInput {
   readonly friendlyFireEnabled?: boolean;
   readonly targetIsFriendly?: boolean;
   readonly attackerIsMek?: boolean;
@@ -60,7 +60,7 @@ export interface IThrashAttackEligibilityInput {
   readonly hasWorkingArmOrLeg?: boolean;
 }
 
-export interface IThrashAttackEligibilityResult {
+interface IThrashAttackEligibilityResult {
   readonly allowed: boolean;
   readonly reason?: string;
   readonly reasonCode?: ThrashAttackInvalidReason;

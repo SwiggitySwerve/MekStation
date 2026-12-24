@@ -18,7 +18,7 @@ type MovementDamageStep = {
   readonly index: number;
 };
 
-export interface IQueueMovementDamagePSRsOptions extends IRunningDamageContextOptions {
+interface IQueueMovementDamagePSRsOptions extends IRunningDamageContextOptions {
   currentState: IGameState;
   events: IGameEvent[];
   gameId: string;

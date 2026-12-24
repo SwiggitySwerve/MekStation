@@ -7,6 +7,7 @@ import type { EmbeddedServer } from './main.server';
 import { RecentFilesService } from '../services/local/RecentFilesService';
 import { SettingsService } from '../services/local/SettingsService';
 import { IDesktopAppConfig } from './main.config';
+import { pendingPageData, restartApp, undoImport } from './main.import';
 import { MATCHES_DIR, prepareMatchStorage } from './main.matchStorage';
 import { getEmbeddedServer, SERVER_READY_TIMEOUT_MS } from './main.server';
 import { buildSecurityHeaders } from './securityPolicy';
@@ -22,7 +23,9 @@ interface ICreateMainWindowContext {
   readonly userDataPath: string;
 }
 
-const PACKAGED_APP_ORIGIN = 'http://127.0.0.1:3001';
+export const PACKAGED_APP_ORIGIN = 'http://127.0.0.1:3001';
+/** The bare page that writes imported browser storage; see main.import.ts. */
+const RESTORE_PATH = '/data-restore';
 const LOADING_PAGE_URL = `data:text/html;charset=utf-8,${encodeURIComponent(
   '<!doctype html><html><head><meta charset="utf-8"><title>MekStation</title></head>' +
     '<body style="margin:0;height:100vh;display:flex;align-items:center;justify-content:center;' +
@@ -50,6 +53,8 @@ export async function createMainWindow({
     : PACKAGED_APP_ORIGIN;
 
   installDesktopSecurityHeaders(config.developmentMode);
+  const restoring =
+    !config.developmentMode && (await pendingPageData(userDataPath)) !== null;
 
   const settings = settingsService?.getAll();
   const savedBounds = settings?.rememberWindowState
@@ -110,7 +115,7 @@ export async function createMainWindow({
 
   if (settingsService && recentFilesService) {
     const currentSettings = settingsService.getAll();
-    if (currentSettings.reopenLastUnit) {
+    if (currentSettings.reopenLastUnit && !restoring) {
       const lastUnit = recentFilesService.getMostRecent();
       if (lastUnit) {
         // The packaged window first shows a local loading page; wait for the app.
@@ -179,7 +184,17 @@ export async function createMainWindow({
     mainWindow.webContents.openDevTools();
   } else {
     // Not awaited: tray and IPC setup must not wait for the server cold start.
-    void loadPackagedUi(mainWindow, packagedServer(appPath, userDataPath));
+    void loadPackagedUi(mainWindow, packagedServer(appPath, userDataPath), {
+      startUrl: restoring
+        ? `${PACKAGED_APP_ORIGIN}${RESTORE_PATH}`
+        : PACKAGED_APP_ORIGIN,
+      // An imported database the server cannot start on is taken out again.
+      onStartFailed: async (error) => {
+        const undone = await undoImport(userDataPath, error);
+        if (undone) restartApp();
+        return undone;
+      },
+    });
   }
 
   console.log('Main window created successfully');
@@ -301,6 +316,9 @@ async function reportOlderMatches(
 interface ILoadPackagedUiOptions {
   readonly readyTimeoutMs?: number;
   readonly retryDelayMs?: number;
+  readonly startUrl?: string;
+  /** Returns true when it has dealt with the failure itself. */
+  readonly onStartFailed?: (error: string) => Promise<boolean>;
 }
 
 /**
@@ -314,6 +332,8 @@ export async function loadPackagedUi(
   {
     readyTimeoutMs = SERVER_READY_TIMEOUT_MS,
     retryDelayMs = 1000,
+    startUrl = PACKAGED_APP_ORIGIN,
+    onStartFailed,
   }: ILoadPackagedUiOptions = {},
 ): Promise<void> {
   await mainWindow.loadURL(LOADING_PAGE_URL).catch((error: unknown) => {
@@ -326,7 +346,7 @@ export async function loadPackagedUi(
       // A just-bound listener can still refuse the first connection.
       for (let attempt = 1; ; attempt++) {
         try {
-          await mainWindow.loadURL(PACKAGED_APP_ORIGIN);
+          await mainWindow.loadURL(startUrl);
           return;
         } catch (error) {
           if (attempt >= 3 || mainWindow.isDestroyed()) throw error;
@@ -337,6 +357,7 @@ export async function loadPackagedUi(
       if (mainWindow.isDestroyed()) return;
       const message = error instanceof Error ? error.message : String(error);
       console.error('Failed to load MekStation UI:', message);
+      if (await onStartFailed?.(message)) return;
       const { response } = await dialog.showMessageBox(mainWindow, {
         type: 'error',
         title: 'Startup Error',

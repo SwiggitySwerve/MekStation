@@ -26,6 +26,7 @@ import {
   isCustomCombatUnitRef,
 } from '@/engine/InteractiveSession.recovery';
 import { battleCondition } from '@/lib/campaign/battle/battleCondition';
+import { WIZARD_REPRESENTATIVE_UNITS } from '@/lib/campaign/wizard/representativeUnits';
 import {
   buildHostGameUnitFromAdapted,
   parseBootstrapEnvironmentalConditions,
@@ -50,6 +51,7 @@ import { seatLayoutSpec } from '@/types/multiplayer/Lobby';
 import { assertVehicleCanBattle } from '@/types/unit/CombatUnitFamily';
 import { validateBattleFlags } from '@/utils/gameplay/houseRules';
 import { crippleVictoryToken } from '@/utils/gameplay/objectives/crippleVictory';
+import { RETREAT_VICTORY_TOKEN } from '@/utils/gameplay/objectives/retreatVictory';
 import { logger } from '@/utils/logger';
 
 import type { CoopUnitRecord, CoopUnitRecords } from './coopMissionAdmission';
@@ -211,12 +213,25 @@ async function adaptBootstrapUnit(
     gameUnit: record
       ? {
           ...gameUnit,
+          name: record.name,
           pilotRef: record.pilotId ?? gameUnit.pilotRef,
           ...record.skills,
+          ...record.pilotAbilities,
           campaignCondition: battleCondition(adaptedWithRuntimeId, record),
         }
-      : gameUnit,
+      : { ...gameUnit, name: entry.name ?? opponentName(entry, gameUnit) },
   };
+}
+
+/** A co-op mission's opponents are stock designs stored without a name. */
+function opponentName(
+  { unitRef }: IMatchUnitBootstrapEntry,
+  { name }: IGameUnit,
+): string {
+  return (
+    WIZARD_REPRESENTATIVE_UNITS.find((design) => design.unitRef === unitRef)
+      ?.unitName ?? name
+  );
 }
 
 function buildHostBootstrapLinkage(meta: IMatchMeta): IBattleLaunchLinkage {
@@ -310,6 +325,9 @@ export async function buildMatchHostBootstrapFromMeta(
     optionalRules,
     ...(meta.config.crippleThreshold !== undefined && {
       victoryConditions: [crippleVictoryToken(meta.config.crippleThreshold)],
+    }),
+    ...(meta.config.forceRetreat && {
+      victoryConditions: [RETREAT_VICTORY_TOKEN],
     }),
     ...(environmentalConditions !== undefined
       ? { environmentalConditions }

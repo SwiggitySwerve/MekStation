@@ -44,7 +44,7 @@ export const PROTO_HIT_TABLE: Readonly<Record<number, ProtoHitSlot>> = {
   12: 'head',
 };
 
-export interface IProtoHitLocationOptions {
+interface IProtoHitLocationOptions {
   readonly chassisType: ProtoChassis;
   readonly hasMainGun: boolean;
 }
@@ -78,7 +78,7 @@ export function mapSlotToLocation(
 }
 
 /** Outcome of a ProtoMech hit-location roll. */
-export interface IProtoHitLocationResult {
+interface IProtoHitLocationResult {
   readonly dice: readonly [number, number];
   readonly roll: number;
   readonly slot: ProtoHitSlot;

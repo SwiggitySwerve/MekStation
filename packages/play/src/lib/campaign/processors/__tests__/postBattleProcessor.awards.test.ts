@@ -68,6 +68,14 @@ const prestigeMock = applyOutcomePrestige as jest.MockedFunction<
 
 const CAMPAIGN_DATE = new Date('3025-06-15T00:00:00Z');
 const FIRST_OF_JULY = new Date('3025-07-01T00:00:00Z');
+/** What one won battle with a kill earns a new pilot. */
+const BATTLE_GRANTS = [
+  'campaign-initiate',
+  'first-blood',
+  'recruit',
+  'survivor',
+];
+
 const VAULT = 'pilot-vault';
 const NPC = 'pilot-npc';
 
@@ -87,6 +95,7 @@ function campaign(
     shoppingList: { items: [] },
     options: {
       ...createDefaultCampaignOptions(),
+      automaticAwards: true,
       autoAwardConfig: createDefaultAutoAwardConfig(),
     },
     campaignType: CampaignType.MERCENARY,
@@ -273,7 +282,7 @@ describe('PR3b: applyOutcome grants the awards an applied battle earns', () => {
       CAMPAIGN_DATE,
     );
 
-    expect(awardIds()).toEqual(['campaign-initiate', 'first-blood']);
+    expect(awardIds()).toEqual(BATTLE_GRANTS);
     for (const award of awards()) {
       expect(award).toEqual({
         awardId: award.awardId,
@@ -289,6 +298,8 @@ describe('PR3b: applyOutcome grants the awards an applied battle earns', () => {
     ).toEqual([
       [VAULT, 'campaign-initiate', 'scenario', 'post_mission'],
       [VAULT, 'first-blood', 'kill', 'post_mission'],
+      [VAULT, 'recruit', 'service', 'post_mission'],
+      [VAULT, 'survivor', 'survival', 'post_mission'],
     ]);
     expect(saves).not.toHaveBeenCalled();
   });
@@ -322,8 +333,8 @@ describe('PR3b: applyOutcome grants the awards an applied battle earns', () => {
       campaign(),
       campaignDayStores,
     );
-    expect(awardIds()).toEqual(['campaign-initiate', 'first-blood']);
-    expect(grantEvents(result.events)).toHaveLength(2);
+    expect(awardIds()).toEqual(BATTLE_GRANTS);
+    expect(grantEvents(result.events)).toHaveLength(BATTLE_GRANTS.length);
     expect(saves.mock.calls).toEqual([[VAULT]]);
   });
 
@@ -358,7 +369,7 @@ describe('PR3b: applyOutcome grants the awards an applied battle earns', () => {
     expect(grantEvents(battle.events).map((d) => d.personId)).not.toContain(
       BENCH,
     );
-    expect(awardIds()).toEqual(['campaign-initiate', 'first-blood']);
+    expect(awardIds()).toEqual(BATTLE_GRANTS);
     expect(saves.mock.calls).toEqual([[VAULT]]);
 
     const monthly = autoAwardsProcessor.process(
@@ -412,6 +423,8 @@ describe('PR3b: applyOutcome grants the awards an applied battle earns', () => {
     ).toEqual([
       ['campaign-initiate', 1],
       ['first-blood', 1],
+      ['recruit', 1],
+      ['survivor', 1],
     ]);
   });
 
@@ -429,7 +442,7 @@ describe('PR3b: applyOutcome grants the awards an applied battle earns', () => {
     expect(grantEvents(failed.events)).toEqual([]);
 
     postBattleProcessor.process(failed.campaign, CAMPAIGN_DATE);
-    expect(awardIds()).toEqual(['campaign-initiate', 'first-blood', 'warrior']);
+    expect(awardIds()).toEqual([...BATTLE_GRANTS, 'warrior']);
   });
 });
 
@@ -467,11 +480,13 @@ describe('PR3b: P3(b) scoping on the apply paths (G5)', () => {
     );
     expect(
       [...new Set(grantEvents(battle.events).map((d) => d.category))].sort(),
-    ).toEqual(['injury', 'kill', 'scenario']);
+    ).toEqual(['injury', 'kill', 'scenario', 'service', 'survival']);
     expect(awardIds()).toEqual([
       'campaign-initiate',
       'first-blood',
       'purple-heart',
+      'recruit',
+      'survivor',
     ]);
 
     const monthly = autoAwardsProcessor.process(
@@ -501,7 +516,7 @@ describe('PR3b: P3(b) scoping on the apply paths (G5)', () => {
     );
     expect(
       [...new Set(grantEvents(result.events).map((d) => d.category))].sort(),
-    ).toEqual(['injury', 'kill', 'scenario']);
+    ).toEqual(['injury', 'kill', 'scenario', 'service', 'survival']);
   });
 });
 
@@ -511,6 +526,7 @@ describe('PR3b: bestAwardOnly holds post-battle (G8)', () => {
     const best = campaign({
       options: {
         ...createDefaultCampaignOptions(),
+        automaticAwards: true,
         autoAwardConfig: {
           ...createDefaultAutoAwardConfig(),
           bestAwardOnly: true,
@@ -518,7 +534,12 @@ describe('PR3b: bestAwardOnly holds post-battle (G8)', () => {
       },
     });
     applyPostBattle(outcome('match-ace'), best, campaignDayStores);
-    expect(awardIds()).toEqual(['ace', 'campaign-initiate']);
+    expect(awardIds()).toEqual([
+      'ace',
+      'campaign-initiate',
+      'recruit',
+      'survivor',
+    ]);
   });
 });
 
@@ -557,7 +578,7 @@ describe('PR3b: a co-op guest grants nothing (G7, P4(a))', () => {
       campaign({ coopSession: createHostCoopSession('ROOM-H', 'host-match') }),
       campaignDayStores,
     );
-    expect(awardIds()).toEqual(['campaign-initiate', 'first-blood']);
+    expect(awardIds()).toEqual(BATTLE_GRANTS);
   });
 });
 
@@ -594,11 +615,8 @@ describe('PR3b P4 probe: does a guest-contributed pilot resolve on the host?', (
     );
 
     expect(result.summary.errors).toEqual([]);
-    expect(awardIds(VAULT)).toEqual(['campaign-initiate', 'first-blood']);
-    expect(awardIds(GUEST_DEPLOYED)).toEqual([
-      'campaign-initiate',
-      'first-blood',
-    ]);
+    expect(awardIds(VAULT)).toEqual(BATTLE_GRANTS);
+    expect(awardIds(GUEST_DEPLOYED)).toEqual(BATTLE_GRANTS);
     expect(
       grantEvents(result.events).some((d) => d.personId === GUEST_VAULT_ONLY),
     ).toBe(false);

@@ -1,6 +1,6 @@
 import type { IMovementStep } from '@/types/gameplay';
 
-export function movementStepUsesBackwardMovement(step: IMovementStep): boolean {
+function movementStepUsesBackwardMovement(step: IMovementStep): boolean {
   if (step.kind === 'forward') {
     return step.direction === 'backward';
   }
@@ -18,9 +18,7 @@ export function movementStepsUseBackwardMovement(
   return steps?.some(movementStepUsesBackwardMovement) ?? false;
 }
 
-export function movementStepUsesMechanicalJumpBooster(
-  step: IMovementStep,
-): boolean {
+function movementStepUsesMechanicalJumpBooster(step: IMovementStep): boolean {
   return step.kind === 'jump' && step.usesMechanicalJumpBooster === true;
 }
 

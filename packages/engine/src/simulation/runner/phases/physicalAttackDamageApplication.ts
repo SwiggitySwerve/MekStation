@@ -35,7 +35,7 @@ import { appendUnitDestroyedEvent, createGameEvent } from './utils';
 import { applyCritAmmoExplosions } from './weaponAttackAmmoExplosions';
 import { applyCriticalPSRTriggers } from './weaponAttackPsrTriggers';
 
-export interface IApplyPhysicalDamageOptions {
+interface IApplyPhysicalDamageOptions {
   state: IGameState;
   events: IGameEvent[];
   gameId: string;
@@ -75,7 +75,12 @@ function resolvePhysicalDamageResult(
     manifest?: CriticalSlotManifest;
   },
 ): PhysicalDamageResult {
-  const damageState = buildDamageState(options.unitBefore);
+  const damageState = buildDamageState(
+    options.unitBefore,
+    options.sourceUnitId === options.unitId || !options.sourceUnitId
+      ? undefined
+      : options.state.units[options.sourceUnitId]?.position,
+  );
   const resolve = options.internal ? resolveInternalDamage : resolveDamage;
   return resolve(
     options.manifest === undefined

@@ -98,7 +98,7 @@ export function rollVehicleCrit(
 // Crit Effect Application
 // =============================================================================
 
-export interface IVehicleCritEffectContext {
+interface IVehicleCritEffectContext {
   /** Engine type of the target (governs fuel-tank reroll). */
   readonly engineType: EngineType | string | number;
   /** Whether ammo is mounted at the crit location (governs ammo-explosion resolution). */
@@ -228,19 +228,6 @@ export function applyVehicleCritEffect(
     applied,
     ammoExplosion: handled.ammoExplosion === true,
   };
-}
-
-/**
- * Roll + apply a vehicle crit in one call. The caller passes context telling
- * the resolver about the engine type and whether ammo is in the slot.
- */
-export function vehicleResolveCriticalHits(
-  state: IVehicleCombatState,
-  ctx: IVehicleCritEffectContext,
-  diceRoller: D6Roller = defaultD6Roller,
-): IVehicleCritEffectResult {
-  const rolled = rollVehicleCrit(diceRoller);
-  return applyVehicleCritEffect(state, rolled, ctx);
 }
 
 // =============================================================================

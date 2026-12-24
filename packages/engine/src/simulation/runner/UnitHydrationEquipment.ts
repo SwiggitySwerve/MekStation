@@ -24,15 +24,6 @@ export function criticalSlotsFromFullUnit(
   return out;
 }
 
-export function locationSlotTexts(
-  criticalSlots: CriticalSlotMap,
-  location: string,
-): readonly string[] {
-  return (criticalSlots[location] ?? []).filter(
-    (slot): slot is string => typeof slot === 'string',
-  );
-}
-
 export function equipmentSignalsFromFullUnit(
   fullUnit: IFullUnit,
 ): readonly IHydratableEquipmentSignal[] {

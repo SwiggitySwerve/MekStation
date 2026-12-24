@@ -52,6 +52,8 @@ export interface INativeAttackHit {
   readonly d6Roller: D6Roller;
   /** A physical attack or a fall, not a shot. */
   readonly physical?: boolean;
+  /** A lance blow, which may pierce the armor it leaves. */
+  readonly lance?: boolean;
   /** The board, for what the target stands on or falls into. */
   readonly grid?: IHexGrid;
 }
@@ -216,11 +218,15 @@ export function resolveNativeMeleeHitEvents(input: {
   readonly hitArc: FiringArc;
   readonly d6Roller: D6Roller;
   readonly grid?: IHexGrid;
+  readonly lance?: boolean;
+  /** The physical phase when left out. */
+  readonly phase?: GamePhase;
 }): readonly IGameEvent[] | null {
   const { d6Roller, damage, hitArc, targetState } = input;
+  const phase = input.phase ?? GamePhase.PhysicalAttack;
   const hit = resolveNativeAttackHitEvents({
     ...input,
-    phase: GamePhase.PhysicalAttack,
+    phase,
     targetId: targetState.id,
     weaponId: 'melee',
     weaponData: { weaponId: 'melee', weaponName: 'Melee', damage, heat: 0 },
@@ -235,7 +241,7 @@ export function resolveNativeMeleeHitEvents(input: {
       ?.filter((event) => event.type !== GameEventType.AttackResolved)
       .map((event, index) => ({
         ...event,
-        phase: GamePhase.PhysicalAttack,
+        phase,
         sequence: input.history.length + index,
       })) ?? null
   );

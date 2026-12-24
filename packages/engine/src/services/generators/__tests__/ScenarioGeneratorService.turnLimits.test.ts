@@ -3,7 +3,6 @@ import {
   EXTENDED_ENGAGEMENT,
   EXTREME_HEAT,
   isModifierApplied,
-  MINEFIELD,
   NIGHT_BATTLE,
   TIME_PRESSURE,
 } from '@/constants/scenario/modifiers';
@@ -137,7 +136,7 @@ describe('scenario modifier eligibility', () => {
   });
 
   it('drops a drawn modifier that a battle would not apply', () => {
-    useCatalog(15, [MINEFIELD]);
+    useCatalog(15, [AMBUSH]);
 
     expect(generate().modifiers).toEqual([]);
   });

@@ -19,6 +19,7 @@ import {
   phaseDamageOf,
   resolveDamage,
 } from '@/utils/gameplay/damage';
+import { resolveNeuralFeedback } from '@/utils/gameplay/damage/neuralFeedback';
 import { hitEffect, withTargetHeat } from '@/utils/gameplay/damage/targetHeat';
 import { buildDefaultComponentDamageState } from '@/utils/gameplay/gameSessionAttackResolutionHelpers';
 import { determineHitLocation } from '@/utils/gameplay/hitLocation';
@@ -217,7 +218,10 @@ export function resolveWeaponHit(options: {
     d6Roller,
     optionalRules,
   );
-  const damageState = buildDamageState(targetBefore);
+  const damageState = buildDamageState(
+    targetBefore,
+    currentState.units[unitId]?.position,
+  );
 
   // Per `add-combat-fidelity-suite` Phase 3: thread a
   // `criticalContext` into the damage state so `resolveDamage`
@@ -257,6 +261,7 @@ export function resolveWeaponHit(options: {
     damageResult.componentDamage ?? targetComponentDamage;
   const criticalEventsAfterDamage = [...(damageResult.criticalEvents ?? [])];
   let damageStateAfterCriticals = damageResult.state;
+  let { neuralFeedbackPilotDamage = [] } = damageResult;
 
   const tacLocation = checkTACTrigger(hitLocationResult.roll.total, firingArc);
   const [firstHit] = damageResult.result.locationDamages;
@@ -290,10 +295,23 @@ export function resolveWeaponHit(options: {
         edgePointsRemaining: tacResult.edgePointsRemaining,
       };
     }
+    // `resolveDamage` rolled for the slots its own criticals hit.
+    const feedback = resolveNeuralFeedback({
+      state: damageStateAfterCriticals,
+      locationDamages: [],
+      criticalEvents: tacResult.events,
+      roller: d6Roller,
+    });
+    damageStateAfterCriticals = feedback.state;
+    neuralFeedbackPilotDamage = [
+      ...neuralFeedbackPilotDamage,
+      ...feedback.vdni,
+    ];
   }
 
   const damageResultForCriticals = {
     ...damageResult,
+    neuralFeedbackPilotDamage,
     state: damageStateAfterCriticals,
     manifest: manifestAfterCriticals,
     componentDamage: componentDamageAfterCriticals,

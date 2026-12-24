@@ -2,9 +2,9 @@ import { hasSPA } from '@/utils/gameplay/spaModifiers/canonicalize';
 
 import type { CASEProtectionLevel } from './types';
 
-export const BATTLEMECH_AMMO_EXPLOSION_PILOT_DAMAGE = 2;
+const BATTLEMECH_AMMO_EXPLOSION_PILOT_DAMAGE = 2;
 
-export interface IResolveBattleMechAmmoExplosionPilotDamageOptions {
+interface IResolveBattleMechAmmoExplosionPilotDamageOptions {
   readonly totalDamage: number;
   readonly pilotAbilities?: readonly string[];
   readonly caseProtection?: CASEProtectionLevel;

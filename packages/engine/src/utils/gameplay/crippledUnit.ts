@@ -6,17 +6,25 @@
  * Tank.java:2885-2925, Aero.java:2553-2595, ProtoMek.java:1279-1297,
  * ConvInfantry.java:2158-2168 and BattleArmor.java:1436-1446.
  *
- * Two parts of MegaMek's rule need facts a battle's state does not record, so
- * a unit crippled only by them does not count here:
- * - weapons: MegaMek also counts a unit whose working weapons are out of ammo,
- *   or deal under 5 damage and reach under 6 hexes (Entity.java:1241-1262);
- * - aerospace: fuel tank, fire control and CIC hits.
+ * Weapons (Entity.java:1236-1262): a 'Mech, vehicle or aircraft that began
+ * with viable weapons is crippled once its working ones are not viable
+ * (Mek.java:6914-6924, Tank.java:2912-2922, Aero.java:2584-2590). Viable means
+ * 5 damage in total, or one weapon with long range 6. A ProtoMech is crippled
+ * once no weapon works (ProtoMek.java:1286-1296). A weapon out of ammunition
+ * does not work (Mounted.java:1466-1491). A battle whose opening records no
+ * weapon firepower counts only a unit that lost every weapon.
+ *
+ * One part of MegaMek's rule needs facts a battle's state does not record, so
+ * it does not count here: aerospace fuel tank, fire control and CIC hits.
  */
+import type { IWeapon } from '@/simulation/ai/types';
 import type { IUnitGameState } from '@/types/gameplay';
+import type { IWeaponFirepower } from '@/types/gameplay/GameSessionUnitTypes';
 
 import { CockpitType } from '@/types/construction/CockpitType';
 import { VehicleLocation } from '@/types/construction/UnitLocation';
 
+import { getTotalAmmo, hasBinFor } from './ammoTracking/state';
 import { getLiveWeaponLegality } from './attackLegality';
 import { destroyedSensorSlots } from './sensorDamage';
 
@@ -45,6 +53,79 @@ function hasInternalDamage(unit: IUnitGameState, location: string): boolean {
   );
 }
 
+const VIABLE_DAMAGE = 5;
+const VIABLE_LONG_RANGE = 6;
+
+/**
+ * What MegaMek counts a weapon as dealing. An anti-missile system deals damage
+ * when fired by hand (ISAMS.java:65, CLAMS.java:67, ISLaserAMS.java:67), and a
+ * machine gun array counts as one machine gun beside its guns (ISMGA.java:74).
+ * The catalog gives both 0 or the whole array's damage. A missile rack keeps
+ * its full salvo, where MegaMek counts one per tube (Compute.java:6806-6813):
+ * every rack reaches 6 hexes, so the difference decides nothing.
+ */
+function countedDamage(weapon: IWeapon): number {
+  if (weapon.linkedGunIds) return 2;
+  if (/anti-missile/i.test(weapon.name))
+    return /laser/i.test(weapon.name) ? 3 : 2;
+  return weapon.damage;
+}
+
+/**
+ * The facts a battle's opening records for this rule. `ammo` lists the weapons
+ * that draw on ammunition (`ammoFromWeapons`).
+ */
+export function weaponFirepowerFromWeapons(
+  weapons: readonly IWeapon[],
+  ammo: Readonly<Record<string, number>>,
+): Readonly<Record<string, IWeaponFirepower>> | undefined {
+  if (weapons.length === 0) return undefined;
+  return Object.fromEntries(
+    weapons.map((weapon) => [
+      weapon.id,
+      {
+        damage: countedDamage(weapon),
+        longRange: weapon.longRange,
+        ...(ammo[weapon.id] !== undefined && {
+          ammoType: weapon.ammoWeaponType ?? weapon.name,
+        }),
+      },
+    ]),
+  );
+}
+
+function areViable(weapons: readonly IWeaponFirepower[]): boolean {
+  return (
+    weapons.some((weapon) => weapon.longRange >= VIABLE_LONG_RANGE) ||
+    weapons.reduce((total, weapon) => total + weapon.damage, 0) >= VIABLE_DAMAGE
+  );
+}
+
+/** The unit's weapons, and whether each can still fire this battle. */
+function weaponStatus(
+  unit: IUnitGameState,
+  firepower: Readonly<Record<string, IWeaponFirepower>>,
+): readonly (IWeaponFirepower & { readonly works: boolean })[] {
+  const roster = Object.keys(firepower).map((id) => ({
+    id,
+    location: unit.weaponLocationById?.[id],
+  }));
+  return roster.map((weapon) => {
+    const facts = firepower[weapon.id];
+    const bins = unit.ammoState ?? {};
+    // No bin at all is a gap in the unit's data (some mortars, fluid guns and
+    // infantry missiles), not spent ammunition.
+    const spent =
+      facts.ammoType !== undefined &&
+      hasBinFor(bins, [facts.ammoType], weapon.id) &&
+      getTotalAmmo(bins, facts.ammoType, weapon.id) === 0;
+    return {
+      ...facts,
+      works: !spent && getLiveWeaponLegality(weapon, unit, { roster }).legal,
+    };
+  });
+}
+
 /** False when the state lists no weapons: unknown is not the same as lost. */
 function hasLostEveryWeapon(unit: IUnitGameState): boolean {
   const weapons = Object.entries(unit.weaponLocationById ?? {}).map(
@@ -57,6 +138,23 @@ function hasLostEveryWeapon(unit: IUnitGameState): boolean {
         !getLiveWeaponLegality(weapon, unit, { roster: weapons }).legal,
     )
   );
+}
+
+/** A 'Mech, vehicle or aircraft that can no longer fight with its weapons. */
+function hasNoViableWeapons(unit: IUnitGameState): boolean {
+  const firepower = unit.weaponFirepowerById;
+  if (!firepower) return hasLostEveryWeapon(unit);
+  const weapons = weaponStatus(unit, firepower);
+  return (
+    areViable(weapons) && !areViable(weapons.filter((weapon) => weapon.works))
+  );
+}
+
+/** A ProtoMech none of whose weapons works, whatever they are worth. */
+function hasNoWorkingWeapon(unit: IUnitGameState): boolean {
+  const firepower = unit.weaponFirepowerById;
+  if (!firepower) return hasLostEveryWeapon(unit);
+  return weaponStatus(unit, firepower).every((weapon) => !weapon.works);
 }
 
 function sensorsAreGone(unit: IUnitGameState): boolean {
@@ -84,7 +182,7 @@ function isMechCrippled(unit: IUnitGameState): boolean {
     (engineHits >= 1 && gyroHits >= 1) ||
     sensorsAreGone(unit) ||
     unit.pilotWounds >= CRIPPLING_CREW_HITS ||
-    hasLostEveryWeapon(unit)
+    hasNoViableWeapons(unit)
   );
 }
 
@@ -112,7 +210,7 @@ function isVehicleCrippled(
         !state.unarmoredLocations?.includes(location) &&
         (state.destroyedLocations.includes(location) ||
           (armor[location] ?? 1) < 1),
-    ) || hasLostEveryWeapon(unit)
+    ) || hasNoViableWeapons(unit)
   );
 }
 
@@ -124,7 +222,7 @@ function isAerospaceCrippled(
     state.currentSI < state.maxSI * 0.5 ||
     (unit.componentDamage?.engineHits ?? 0) > 0 ||
     unit.pilotWounds >= CRIPPLING_CREW_HITS ||
-    hasLostEveryWeapon(unit)
+    hasNoViableWeapons(unit)
   );
 }
 
@@ -144,7 +242,7 @@ export function isUnitCrippled(unit: IUnitGameState): boolean {
       return isAerospaceCrippled(unit, combat.state);
     case 'proto':
       return (
-        unit.pilotWounds >= CRIPPLING_CREW_HITS || hasLostEveryWeapon(unit)
+        unit.pilotWounds >= CRIPPLING_CREW_HITS || hasNoWorkingWeapon(unit)
       );
     case 'platoon':
       return (

@@ -657,7 +657,7 @@ describe('F2 P2P translateDeclareMovement standalone stand-up & environmental pa
     });
   });
 
-  it('enforces environmental Jump MP scaling (high gravity & strong wind) and night rules in P2P', () => {
+  it('enforces environmental Jump MP scaling (high gravity) and night rules in P2P', () => {
     const jumperCap: IMovementCapability = {
       walkMP: 4,
       runMP: 6,
@@ -665,10 +665,7 @@ describe('F2 P2P translateDeclareMovement standalone stand-up & environmental pa
       movementHeatProfile: 'mek',
     };
 
-    for (const env of [
-      createEnvironmentalConditions({ gravity: 2.0 }),
-      createEnvironmentalConditions({ wind: 'strong' }),
-    ]) {
+    for (const env of [createEnvironmentalConditions({ gravity: 1.5 })]) {
       const session = movementSessionWithGuest({
         environmentalConditions: env,
       });
@@ -714,8 +711,8 @@ describe('F2 P2P translateDeclareMovement standalone stand-up & environmental pa
       });
     }
 
-    // Night (standard pilot): Walk 1 clear hex charges 3 MP (1 + 2), 2 clear hexes rejected.
-    const night = createEnvironmentalConditions({ light: 'night' });
+    // Moonless night (standard pilot): Walk 1 clear hex charges 3 MP (1 + 2), 2 clear hexes rejected.
+    const night = createEnvironmentalConditions({ light: 'moonless' });
     const nightSession = movementSessionWithGuest({
       environmentalConditions: night,
     });

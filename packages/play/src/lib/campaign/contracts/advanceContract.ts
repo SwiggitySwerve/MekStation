@@ -1,5 +1,6 @@
 /**
- * One day of a staged contract: pay the monthly installments that are due,
+ * One day of a contract: refuse the battles whose time is up. If it is staged,
+ * pay the monthly installments that are due,
  * then settle it once its end date is reached.
  *
  * An installment is paid at most once. The contract's own record and the
@@ -16,6 +17,7 @@ import { Money } from '@/types/campaign/Money';
 
 import type { IDayEvent } from '../dayPipeline';
 
+import { refusalCounts, refuseOverdueBattles } from './contractBattles';
 import {
   completeContract,
   planInstallments,
@@ -30,23 +32,38 @@ export interface IContractDay {
 }
 
 export function advanceContract(
-  contract: IContract,
+  signed: IContract,
   today: Date,
   ledger: readonly Transaction[],
   pendingMatchIds: readonly string[],
 ): IContractDay {
+  const { contract, missed } =
+    signed.status === MissionStatus.ACTIVE
+      ? refuseOverdueBattles(signed, today)
+      : { contract: signed, missed: [] };
+  const lost = missed.filter(refusalCounts).length;
+  const events: IDayEvent[] =
+    missed.length > 0
+      ? [
+          {
+            type: 'contract_battle_missed',
+            description: `Contract "${contract.name}": ${missed.length === 1 ? 'a battle was' : `${missed.length} battles were`} not fought in time and ${lost} count${lost === 1 ? 's' : ''} as lost`,
+            severity: 'warning',
+            data: { contractId: contract.id, missed: missed.length },
+          },
+        ]
+      : [];
   const { lifecycle } = contract;
   if (
     contract.status !== MissionStatus.ACTIVE ||
     !lifecycle ||
     !hasContractLifecycleRule(contract, 'installments')
   )
-    return { contract, payments: [], events: [] };
+    return { contract, payments: [], events };
 
   const posted = new Map(ledger.map((entry) => [entry.id, entry]));
   const plan = planInstallments(contract);
   const payments: Transaction[] = [];
-  const events: IDayEvent[] = [];
   let { paidThrough, creditedCents } = lifecycle.installments;
 
   for (const due of plan) {

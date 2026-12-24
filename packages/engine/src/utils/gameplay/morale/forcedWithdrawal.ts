@@ -1,8 +1,9 @@
 /**
  * Forced Withdrawal rule.
  *
- * The Forced Withdrawal optional rule (scenario config flag
- * `forcedWithdrawal`) compels a unit to withdraw when its side's
+ * The Forced Withdrawal optional rule (`FORCED_WITHDRAWAL` in
+ * `config.optionalRules`; older battles carry the flag `forcedWithdrawal`)
+ * compels a unit to withdraw when its side's
  * `battleMorale` breaks, or when the unit is crippled. This module
  * holds the eligibility predicates — pure functions over the derived
  * state — that the end-of-phase check consults.
@@ -11,12 +12,31 @@
 import {
   GameSide,
   MORALE_LEVELS,
+  type IGameConfig,
   type IGameState,
   type IUnitGameState,
   type MoraleLevel,
 } from '@/types/gameplay';
 import { isUnitCrippled } from '@/utils/gameplay/crippledUnit';
+import { isRetreatVictory } from '@/utils/gameplay/objectives/retreatVictory';
 import { getUnitOperability } from '@/utils/gameplay/unitOperability';
+
+/** The `config.optionalRules` id. */
+export const FORCED_WITHDRAWAL = 'forced_withdrawal';
+
+/** Whether a battle makes crippled units and broken sides withdraw. */
+export function forcedWithdrawalApplies(
+  config: Pick<
+    IGameConfig,
+    'forcedWithdrawal' | 'optionalRules' | 'victoryConditions'
+  >,
+): boolean {
+  return (
+    config.forcedWithdrawal === true ||
+    config.optionalRules.includes(FORCED_WITHDRAWAL) ||
+    isRetreatVictory(config.victoryConditions)
+  );
+}
 
 /**
  * A side's morale is "broken" when it is `BROKEN` or worse (`ROUTED`).
@@ -32,7 +52,7 @@ export function isSideMoraleBroken(level: MoraleLevel): boolean {
  * unit on a broken side is reported as morale-broken even if it is also
  * crippled — matches the spec's per-scenario emphasis.
  */
-export type ForcedWithdrawalReason = 'morale-broken' | 'crippled';
+type ForcedWithdrawalReason = 'morale-broken' | 'crippled';
 
 /**
  * Decide whether `unit` should be forced to withdraw given the side's

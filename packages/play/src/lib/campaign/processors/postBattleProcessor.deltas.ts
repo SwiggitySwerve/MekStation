@@ -17,6 +17,7 @@ import type { IPilotBattleRecord } from '@/types/pilot';
 import type { IPilot } from '@/types/pilot/PilotInterfaces';
 import type { IUnitReport } from '@/utils/gameplay/postBattleReport';
 
+import { readDeltaExitReason } from '@/lib/battle-session/outcome/deltaExitReason';
 import { buildPilotLookup } from '@/lib/campaign/utils/pilotLookup';
 import { PilotFinalStatus } from '@/types/combat/CombatOutcome';
 import { battleResultForSide } from '@/types/gameplay/BattleResult';
@@ -41,6 +42,24 @@ function buildBattleRecord(
   delta: IUnitCombatDelta,
   report: IUnitReport | undefined,
 ): IPilotBattleRecord {
+  const survived =
+    !delta.pilotState.killed &&
+    delta.pilotState.finalStatus !== PilotFinalStatus.KIA;
+  const ejected = readDeltaExitReason(outcome, delta) === 'ejected';
+  const result = battleResultForSide(outcome.report.winner);
+  const team = outcome.unitDeltas.filter((d) => d.side === GameSide.Player);
+  const enemies = outcome.unitDeltas.length - team.length;
+  const soleSurvivor =
+    team.length > 1 &&
+    survived &&
+    !ejected &&
+    !delta.destroyed &&
+    team.every(
+      (d) =>
+        d === delta ||
+        d.destroyed ||
+        readDeltaExitReason(outcome, d) === 'ejected',
+    );
   return {
     matchId: outcome.matchId,
     campaignId: campaign.id,
@@ -50,10 +69,12 @@ function buildBattleRecord(
     kills: Math.max(0, report?.kills ?? 0),
     damageDealt: report?.damageDealt ?? 0,
     damageReceived: report?.damageReceived ?? 0,
-    survived:
-      !delta.pilotState.killed &&
-      delta.pilotState.finalStatus !== PilotFinalStatus.KIA,
-    result: battleResultForSide(outcome.report.winner),
+    survived,
+    result,
+    ...(ejected && { ejected: true }),
+    ...(result === 'victory' &&
+      enemies >= 2 * team.length && { wonOutnumbered: true }),
+    ...(result === 'victory' && soleSurvivor && { soleSurvivorWin: true }),
   };
 }
 
@@ -150,6 +171,7 @@ export function applyOutcomeDeltas({
           };
     const pilotResult = applyPilotDelta({
       campaign,
+      matchId: outcome.matchId,
       pilotId: resolvedPilotId,
       delta: pilotDelta,
       outcomeWonByPlayer: wonByPlayer,

@@ -1,6 +1,7 @@
 import { ActuatorType } from '@/types/construction/MechConfigurationSystem';
 import { hasSPA } from '@/utils/gameplay/spaModifiers/canonicalize';
 
+import { isTorsoLimb } from './carriedWeapons';
 import { type GrappleAttackSide } from './grappleEligibility';
 import { blocked } from './restrictionValidationShared';
 import {
@@ -139,6 +140,13 @@ export function zweihanderDeclarationRestriction(
   input: IPhysicalAttackInput,
 ): IPhysicalAttackRestriction {
   if (input.twoHandedZweihander !== true) return { allowed: true };
+
+  if (isTorsoLimb(input.limb)) {
+    return blocked(
+      'Two-handed Zweihander declaration needs a weapon held in an arm',
+      'InvalidArmSelection',
+    );
+  }
 
   if (!isZweihanderPhysicalAttackType(input.attackType)) {
     return blocked(
