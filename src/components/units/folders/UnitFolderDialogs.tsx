@@ -52,7 +52,7 @@ function FolderDialog({
           <Button
             type="submit"
             form={formId}
-            variant={danger ? 'danger' : 'primary'}
+            variant={danger ? 'danger-confirm' : 'primary'}
             isLoading={busy}
           >
             {submitLabel}

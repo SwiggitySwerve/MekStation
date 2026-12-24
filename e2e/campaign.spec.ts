@@ -263,7 +263,7 @@ test.describe('Campaign Detail Page @campaign', () => {
     // (Money.ts format(): "<amount> C-bills").
     await expect(page.getByTestId('dashboard-card-finances')).toBeVisible();
     await expect(page.getByTestId('finances-balance')).toHaveText(
-      '5,000,000.00 C-bills',
+      '5,000,000 C-bills',
     );
   });
 

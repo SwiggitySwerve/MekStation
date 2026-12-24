@@ -6,7 +6,11 @@
 import { render, screen, fireEvent } from '@testing-library/react';
 import React from 'react';
 
-import { Button, PaginationButtons } from '@/components/ui/Button';
+import {
+  Button,
+  disabledButtonClasses,
+  PaginationButtons,
+} from '@/components/ui/Button';
 
 describe('Button', () => {
   describe('Base Button', () => {
@@ -31,55 +35,41 @@ describe('Button', () => {
       expect(button).toHaveClass('bg-accent', 'hover:bg-accent-hover');
     });
 
-    it('should apply secondary variant (default)', () => {
+    it('outlines the secondary button, with the normal text colour', () => {
       render(<Button>Secondary</Button>);
-      const button = screen.getByRole('button');
-      expect(button).toHaveClass('bg-surface-raised');
+      expect(screen.getByRole('button')).toHaveClass(
+        'bg-transparent',
+        'border-border-theme-strong/60',
+        'text-text-theme-primary',
+      );
     });
 
-    it('should apply ghost variant', () => {
+    it('leaves the quiet button without an outline', () => {
       render(<Button variant="ghost">Ghost</Button>);
-      const button = screen.getByRole('button');
-      expect(button).toHaveClass('bg-transparent');
+      expect(screen.getByRole('button')).toHaveClass(
+        'bg-transparent',
+        'border-transparent',
+      );
     });
 
-    it('should apply pagination variant', () => {
-      render(<Button variant="pagination">Pagination</Button>);
-      const button = screen.getByRole('button');
-      expect(button).toHaveClass('bg-surface-base');
+    it('fills red only the button that confirms a loss', () => {
+      render(
+        <>
+          <Button variant="danger">Delete</Button>
+          <Button variant="danger-confirm">Delete Pilot</Button>
+        </>,
+      );
+      const [opens, confirms] = screen.getAllByRole('button');
+      expect(opens).toHaveClass('bg-transparent', 'text-red-400');
+      expect(confirms).toHaveClass('bg-red-600');
     });
 
-    it('should apply danger variant', () => {
-      render(<Button variant="danger">Danger</Button>);
-      const button = screen.getByRole('button');
-      expect(button).toHaveClass('bg-red-600');
-    });
-
-    it('should apply success variant', () => {
-      render(<Button variant="success">Success</Button>);
-      const button = screen.getByRole('button');
-      expect(button).toHaveClass('bg-emerald-600');
-    });
-
-    it('should apply small size', () => {
-      render(<Button size="sm">Small</Button>);
-      const button = screen.getByRole('button');
-      expect(button).toHaveClass('px-3');
-      expect(button).toHaveClass('py-1.5');
-    });
-
-    it('should apply medium size (default)', () => {
-      render(<Button size="md">Medium</Button>);
-      const button = screen.getByRole('button');
-      expect(button).toHaveClass('px-4');
-      expect(button).toHaveClass('py-2');
-    });
-
-    it('should apply large size', () => {
-      render(<Button size="lg">Large</Button>);
-      const button = screen.getByRole('button');
-      expect(button).toHaveClass('px-6');
-      expect(button).toHaveClass('py-3');
+    it('is 32 px with a mouse and 44 px for touch', () => {
+      render(<Button>Save</Button>);
+      expect(screen.getByRole('button')).toHaveClass(
+        'min-h-[44px]',
+        'md:pointer-fine:min-h-8',
+      );
     });
 
     it('should be disabled when disabled prop is true', () => {
@@ -87,7 +77,7 @@ describe('Button', () => {
       expect(screen.getByRole('button')).toBeDisabled();
     });
 
-    it('uses the shared solid disabled style, never a dashed border', () => {
+    it('keeps the fill of a primary button that is off, dimmed', () => {
       render(
         <Button variant="primary" disabled>
           Disabled
@@ -95,10 +85,19 @@ describe('Button', () => {
       );
       const button = screen.getByRole('button');
       expect(button).toHaveClass(
+        'disabled:bg-accent/25',
+        'disabled:cursor-not-allowed',
+      );
+      expect(button).not.toHaveClass('disabled:bg-transparent');
+    });
+
+    it('uses the shared solid disabled style, never a dashed border', () => {
+      render(<Button disabled>Disabled</Button>);
+      const button = screen.getByRole('button');
+      expect(button).toHaveClass(...disabledButtonClasses.split(' '));
+      expect(button).toHaveClass(
         'disabled:border-solid',
-        'disabled:border-border-theme',
         'disabled:bg-transparent',
-        'disabled:text-text-theme-secondary/85',
         'disabled:cursor-not-allowed',
       );
       expect(button.className).not.toContain('dashed');
@@ -155,7 +154,7 @@ describe('Button', () => {
     it('should have base classes', () => {
       render(<Button>Base</Button>);
       const button = screen.getByRole('button');
-      expect(button).toHaveClass('rounded-lg');
+      expect(button).toHaveClass('rounded-md');
       expect(button).toHaveClass('font-medium');
       expect(button).toHaveClass('transition-colors');
     });

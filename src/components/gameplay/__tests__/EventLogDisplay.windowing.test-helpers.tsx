@@ -8,7 +8,7 @@ import React from 'react';
 
 import type { IGameEvent } from '@/types/gameplay';
 
-import { replayLog } from '@/components/audit/replay/replayLogRows';
+import { replayLog } from '@/components/gameplay/battleLog/replayLogRows';
 import { EventRow } from '@/components/gameplay/EventLogDisplayRow';
 import {
   Facing,

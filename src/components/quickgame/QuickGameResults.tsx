@@ -7,7 +7,7 @@
 import { useRouter } from 'next/router';
 import { useState, useMemo } from 'react';
 
-import { Button, Card, Tabs } from '@/components/ui';
+import { Button, Card, LoadingState, Notice, Tabs } from '@/components/ui';
 import { useKeyMoments } from '@/hooks/useKeyMoments';
 import { useGameplaySelector } from '@/stores/useGameplayStore';
 import { useQuickGameSelector } from '@/stores/useQuickGameStore';
@@ -58,16 +58,22 @@ export function QuickGameResults(): React.ReactElement {
 
   return (
     <div className="mx-auto max-w-2xl p-4 py-8">
-      {isLoading && <p role="status">Loading recorded battle details...</p>}
+      {isLoading && (
+        <LoadingState message="Loading recorded battle details..." />
+      )}
       {error && (
-        <div role="alert">
-          <p>Detailed battle results are unavailable. {error}</p>
-          {game.activeTacticalSession && (
-            <Button variant="secondary" onClick={retry}>
-              Retry loading details
-            </Button>
-          )}
-        </div>
+        <Notice
+          className="mb-4"
+          action={
+            game.activeTacticalSession && (
+              <Button variant="secondary" onClick={retry}>
+                Retry loading details
+              </Button>
+            )
+          }
+        >
+          Detailed battle results are unavailable. {error}
+        </Notice>
       )}
       <div className="mb-6">
         <ResultBanner

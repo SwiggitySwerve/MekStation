@@ -15,10 +15,7 @@ import type {
   ISpottingDeclaredPayload,
 } from '@/types/gameplay';
 
-import {
-  criticalOutcome,
-  stripLeadingGlyph,
-} from '@/components/gameplay/damageFeedback';
+import { criticalOutcome } from '@/components/gameplay/damageFeedback';
 import { damageLocationShortLabel } from '@/components/gameplay/effects/damageEffectHelpers';
 import { isCompleteSentence } from '@/components/gameplay/EventLogDisplay.conditionText';
 import { MOVED } from '@/components/gameplay/EventLogDisplay.formatters';
@@ -149,13 +146,12 @@ function groupsAt(groups: readonly IHitGroup[]): string {
   return [...byPlace].map(([at, damage]) => `${damage} ${at}`).join(', ');
 }
 
-/** An event's text without its sign and the unit's own name, which the row
+/** An event's text without the unit's own name, which the row
  * leads with. */
 function textAfterActor(line: string, actor?: string): string {
-  const text = stripLeadingGlyph(line);
-  return actor && text.startsWith(actor)
-    ? text.slice(actor.length).replace(/^:? /, '')
-    : text;
+  return actor && line.startsWith(actor)
+    ? line.slice(actor.length).replace(/^:? /, '')
+    : line;
 }
 
 function rowParts(
@@ -379,9 +375,7 @@ export function replayLog(
       index: last,
       first: waiting ?? index,
       last,
-      sentence: [full.actor, stripLeadingGlyph(full.text)]
-        .filter(Boolean)
-        .join(' '),
+      sentence: [full.actor, full.text].filter(Boolean).join(' '),
     });
     waiting = undefined;
   };

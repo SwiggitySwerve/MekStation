@@ -17,6 +17,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
+import type { DataColumn } from '@/components/ui/DataTable';
 import type { IGameSession } from '@/types/gameplay';
 
 import { SaveReplayButton } from '@/components/audit/replay/SaveReplayButton';
@@ -27,6 +28,7 @@ import {
   PostBattleResultLinks,
   useIsActiveQuickGameMatch,
 } from '@/components/gameplay/post-battle/PostBattleResultLinks';
+import { UNIT_RESULT_COLUMNS } from '@/components/gameplay/post-battle/unitResultColumns';
 import {
   unitStatusKind,
   UNIT_STATUS_LABEL,
@@ -34,12 +36,15 @@ import {
 } from '@/components/gameplay/soloReview/unitStatusWording';
 import { CompletedVolley } from '@/components/gameplay/turnSequence/LocalTurnBar';
 import { Button } from '@/components/ui/Button';
+import { DataTable } from '@/components/ui/DataTable';
+import { LoadingState } from '@/components/ui/LoadingState';
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import { GameSide } from '@/types/gameplay';
 import { REPLAY_FIDELITY_READER_MAX_QUERY } from '@/types/gameplay/ReplayFidelityVersion';
 import {
   derivePostBattleReport,
   battleEndLabel,
+  type IPostBattleReport,
 } from '@/utils/gameplay/postBattleReport';
 
 // =============================================================================
@@ -99,6 +104,24 @@ export function VictoryScreen({
     outcome === 'defeat' ? 'loser' : 'winner';
   const reasonText = battleEndLabel(report, perspective);
 
+  const unitColumns: DataColumn<IPostBattleReport['units'][number]>[] = [
+    ...UNIT_RESULT_COLUMNS,
+    {
+      key: 'status',
+      header: 'Status',
+      cell: (unit) => {
+        const state = session.currentState.units[unit.unitId];
+        const kind = state ? unitStatusKind(state) : 'operational';
+        return (
+          <span className={UNIT_STATUS_TONE[kind]}>
+            {UNIT_STATUS_LABEL[kind]}
+          </span>
+        );
+      },
+      className: 'text-right font-medium',
+    },
+  ];
+
   return (
     <div
       className="bg-surface-deep min-h-screen px-6 py-10"
@@ -139,51 +162,18 @@ export function VictoryScreen({
 
         {/* Per-unit summary table */}
         <div
-          className="bg-surface-base border-border-theme-subtle overflow-x-auto rounded-lg border"
+          className="bg-surface-base border-border-theme-subtle overflow-hidden rounded-lg border"
           data-testid="victory-unit-summary"
         >
-          <table className="w-full text-sm">
-            <thead className="bg-surface-raised text-text-theme-secondary text-xs tracking-wider uppercase">
-              <tr>
-                <th className="px-4 py-3 text-left">Unit</th>
-                <th className="px-4 py-3 text-left">Side</th>
-                <th className="px-4 py-3 text-right">Damage Dealt</th>
-                <th className="px-4 py-3 text-right">Damage Taken</th>
-                <th className="px-4 py-3 text-right">Kills</th>
-                <th className="px-4 py-3 text-right">Status</th>
-              </tr>
-            </thead>
-            <tbody className="text-text-theme-primary">
-              {report.units.map((unit) => {
-                const state = session.currentState.units[unit.unitId];
-                const kind = state ? unitStatusKind(state) : 'operational';
-                const status = UNIT_STATUS_LABEL[kind];
-                const statusClass = UNIT_STATUS_TONE[kind];
-                return (
-                  <tr
-                    key={unit.unitId}
-                    className="border-border-theme-subtle border-t"
-                    data-testid={`victory-unit-row-${unit.unitId}`}
-                  >
-                    <td className="px-4 py-3 font-medium">
-                      {unit.designation}
-                    </td>
-                    <td className="px-4 py-3 capitalize">{unit.side}</td>
-                    <td className="px-4 py-3 text-right">{unit.damageDealt}</td>
-                    <td className="px-4 py-3 text-right">
-                      {unit.damageReceived}
-                    </td>
-                    <td className="px-4 py-3 text-right">{unit.kills}</td>
-                    <td
-                      className={`px-4 py-3 text-right font-medium ${statusClass}`}
-                    >
-                      {status}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+          <DataTable
+            label="Unit results"
+            columns={unitColumns}
+            rows={report.units}
+            rowKey={(unit) => unit.unitId}
+            rowProps={(unit) => ({
+              'data-testid': `victory-unit-row-${unit.unitId}`,
+            })}
+          />
         </div>
 
         <BattleLosses report={report} className="mt-6" />
@@ -308,14 +298,11 @@ export default function VictoryPage(): React.ReactElement {
 
   if (!isClient || recovery === 'probing') {
     return (
-      <div
-        className="bg-surface-deep flex h-screen items-center justify-center"
+      <LoadingState
+        fullPage
+        message="Loading post-battle report..."
         data-testid="victory-loading"
-      >
-        <p className="text-text-theme-secondary">
-          Loading post-battle report...
-        </p>
-      </div>
+      />
     );
   }
 

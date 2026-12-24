@@ -169,7 +169,7 @@ function buildExtendedCampaign(): ICampaignWithCommand & {
         family: 'funds-transaction',
         transactionId: 'gm-event-001',
         changedStateRefs: ['campaign:campaign-001:finances'],
-        publicSummary: 'Merchant charge corrected by +2,500.00 C-bills.',
+        publicSummary: 'Merchant charge corrected by +2,500 C-bills.',
         before: {
           balanceCents: 38_000_000,
           transactionIds: ['tx-1'],

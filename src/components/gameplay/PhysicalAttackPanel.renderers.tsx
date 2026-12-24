@@ -3,6 +3,7 @@ import React from 'react';
 import type { IHexCoordinate, IINarcPodState } from '@/types/gameplay';
 import type { IPhysicalAttackOption } from '@/utils/gameplay/physicalAttacks/types';
 
+import { Button, Notice, Select } from '@/components/ui';
 import {
   iNarcPodDisplayName,
   iNarcPodTargetKey,
@@ -19,6 +20,9 @@ export interface MeleeTarget {
   selectedINarcPod?: IINarcPodState;
 }
 
+/** Holds a `Notice` to the height of one dense HUD line. */
+const COMPACT_NOTICE = '!px-2 !py-1 !text-xs';
+
 interface CommittedSummaryProps {
   summary: string | null;
 }
@@ -26,16 +30,14 @@ interface CommittedSummaryProps {
 export function CommittedPhysicalAttackSummary({
   summary,
 }: CommittedSummaryProps): React.ReactElement | null {
-  if (!summary) return null;
-
   return (
-    <p
-      className="rounded border border-green-300 bg-green-50 px-2 py-1 text-xs text-green-900"
+    <Notice
+      tone="success"
+      className={COMPACT_NOTICE}
       data-testid="physical-attack-committed-summary"
-      role="status"
     >
       {summary}
-    </p>
+    </Notice>
   );
 }
 
@@ -52,24 +54,16 @@ export function PhysicalAttackCommitNotices({
 }: CommitNoticesProps): React.ReactElement {
   return (
     <>
-      {notice && (
-        <p
-          className="rounded border border-amber-300 bg-amber-50 px-2 py-1 text-xs text-amber-900"
-          data-testid="physical-attack-not-declared"
-          role="status"
-        >
-          {notice}
-        </p>
-      )}
-      {refusal && (
-        <p
-          className="rounded border border-red-300 bg-red-50 px-2 py-1 text-xs text-red-900"
-          data-testid="physical-attack-refusal"
-          role="alert"
-        >
-          {refusal}
-        </p>
-      )}
+      <Notice
+        tone="warning"
+        className={COMPACT_NOTICE}
+        data-testid="physical-attack-not-declared"
+      >
+        {notice}
+      </Notice>
+      <Notice className={COMPACT_NOTICE} data-testid="physical-attack-refusal">
+        {refusal}
+      </Notice>
     </>
   );
 }
@@ -114,7 +108,7 @@ export function PhysicalAttackTargetList({
               onClick={() => onSelectTarget(target)}
               className={`min-h-[36px] w-full rounded border px-2 py-1 text-left ${
                 isSelected
-                  ? 'border-blue-500 bg-blue-50 text-blue-900'
+                  ? 'border-accent bg-accent/20 text-accent'
                   : 'text-text-theme-primary border-border-theme-subtle bg-surface-base hover:bg-surface-base'
               }`}
               data-testid={`physical-attack-target-${target.id}`}
@@ -142,24 +136,17 @@ export function PhysicalAttackINarcPodSelect({
   if (targetINarcPods.length === 0) return null;
 
   return (
-    <label className="flex flex-col gap-1 text-xs">
-      <span className="text-text-theme-muted">Brush-Off pod</span>
-      <select
-        value={selectedINarcPodKey}
-        onChange={(event) => onSelectINarcPod(event.currentTarget.value)}
-        className="border-border-theme-subtle bg-surface-base text-text-theme-primary min-h-11 rounded border px-2 py-1"
-        data-testid="physical-attack-inarc-pod-select"
-      >
-        {targetINarcPods.map((pod) => {
-          const podKey = iNarcPodTargetKey(pod);
-          return (
-            <option key={podKey} value={podKey}>
-              {iNarcPodDisplayName(pod)}
-            </option>
-          );
-        })}
-      </select>
-    </label>
+    <Select
+      label="Brush-Off pod"
+      variant="compact"
+      value={selectedINarcPodKey}
+      onChange={(event) => onSelectINarcPod(event.currentTarget.value)}
+      data-testid="physical-attack-inarc-pod-select"
+      options={targetINarcPods.map((pod) => ({
+        value: iNarcPodTargetKey(pod),
+        label: iNarcPodDisplayName(pod),
+      }))}
+    />
   );
 }
 
@@ -278,7 +265,7 @@ function PhysicalAttackOptionRow({
         <RollText text={optionDamageSummary(option)} />
       </span>
       {!isEligible && reasonTooltip && (
-        <span className="text-xs text-red-600">{reasonTooltip}</span>
+        <span className="text-xs text-red-400">{reasonTooltip}</span>
       )}
     </>
   );
@@ -331,20 +318,18 @@ function PhysicalAttackOptionRow({
         ) : (
           <div className="flex flex-1 flex-col text-xs">{rowText}</div>
         )}
-        <button
+        <Button
           type="button"
+          variant="primary"
+          size="sm"
           onClick={() => onDeclare(option)}
           disabled={!isEligible}
           aria-label={`Declare ${attackLabel}`}
-          className={`min-h-11 min-w-11 rounded px-2 py-1 text-xs font-medium focus:ring-2 focus:ring-offset-2 focus:outline-none ${
-            isEligible
-              ? 'bg-accent text-on-accent hover:bg-accent-hover focus:ring-accent cursor-pointer'
-              : 'bg-surface-raised text-text-theme-muted cursor-not-allowed'
-          }`}
+          className="min-w-11"
           data-testid={`physical-attack-declare-${option.attackType}-${option.limb ?? 'body'}`}
         >
           Declare
-        </button>
+        </Button>
       </div>
       {previewOpen && preview}
     </li>
@@ -398,14 +383,14 @@ export function PhysicalAttackSkipButton({
 }: SkipButtonProps): React.ReactElement {
   return (
     <div className="flex items-center gap-2">
-      <button
+      <Button
         type="button"
         onClick={onSkip}
-        className="bg-surface-deep text-text-theme-primary hover:bg-surface-base min-h-[44px] flex-1 rounded px-4 py-2 font-medium focus:ring-2 focus:ring-offset-2 focus:outline-none"
+        className="flex-1"
         data-testid="physical-attack-skip-button"
       >
         Skip
-      </button>
+      </Button>
     </div>
   );
 }

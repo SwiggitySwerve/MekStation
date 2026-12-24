@@ -20,7 +20,7 @@ function ContactDeleteConfirm({
         Delete this contact?
       </span>
       <Button
-        variant="danger"
+        variant="danger-confirm"
         size="sm"
         onClick={onConfirmDelete}
         disabled={isProcessing}

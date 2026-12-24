@@ -6,7 +6,7 @@ import {
   replayEventLine,
   replayUnitNames,
   type IReplayEventLine,
-} from './replayEventLines';
+} from '@/components/gameplay/battleLog/replayEventLines';
 
 /** The sentence for the event under the playhead. */
 export function useReplayCurrentLine(

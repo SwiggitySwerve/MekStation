@@ -1,4 +1,6 @@
 import React, { useMemo } from 'react';
+
+import type { IPendingProposal } from '@/lib/multiplayer/server/CampaignGmArbiter';
 /**
  * CampaignCoopRouteSurface — page-level coordinator for the Wave 6.1
  * conditional-render contract (`wire-coop-campaign-route`, Section 2).
@@ -31,8 +33,6 @@ import React, { useMemo } from 'react';
  * The seam is deliberate so the live wiring is a single replacement of
  * the transport prop, not a re-architecture.
  */
-
-import type { IPendingProposal } from '@/lib/multiplayer/server/CampaignGmArbiter';
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type {
   ICampaignEvent,
@@ -53,6 +53,7 @@ import { COOP_GUEST_MARKET_REFUSAL } from '@/lib/campaign/markets/offerLifecycle
 import { campaignSyncPostureFromMirrorStatus } from '@/lib/campaign/replica/campaignSyncUxState';
 import { buildCoopCampaignAuthorityProjection } from '@/lib/command-screen';
 import { INVALID_CAMPAIGN_INTENT } from '@/types/campaign/CampaignSync';
+import { wholeCBills } from '@/types/campaign/Money';
 
 import { GmScopeAuditList } from './GmScopeAuditList';
 import {
@@ -459,7 +460,10 @@ export function CampaignCoopRouteSurface(
               <div>
                 <dt className="text-sky-300/80">Balance</dt>
                 <dd data-testid="guest-mirror-balance">
-                  {guestMirrorSummary.balance?.toLocaleString() ?? 'pending'}
+                  {guestMirrorSummary.balance === undefined ||
+                  guestMirrorSummary.balance === null
+                    ? 'pending'
+                    : wholeCBills(guestMirrorSummary.balance)}
                 </dd>
               </div>
               <div>

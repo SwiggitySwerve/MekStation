@@ -211,7 +211,7 @@ export function AdvancedTab({
             <Button variant="secondary" onClick={dismissCache}>
               Cancel
             </Button>
-            <Button variant="danger" onClick={clearCache}>
+            <Button variant="danger-confirm" onClick={clearCache}>
               Clear cache
             </Button>
           </>

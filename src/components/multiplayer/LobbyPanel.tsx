@@ -19,6 +19,7 @@ import type { ILobbyUpdated } from '@/types/multiplayer/Protocol';
 import type { IIntentPayload } from '@/types/multiplayer/Protocol';
 
 import { ModeAvailabilityNotice } from '@/components/multiplayer/ModeAvailabilityNotice';
+import { Badge, Button } from '@/components/ui';
 import {
   canLaunch,
   reassignSeat,
@@ -132,11 +133,7 @@ export function LobbyPanel(props: ILobbyPanelProps): React.ReactElement {
             {isHost ? 'you' : lobbyState.hostPlayerId.slice(0, 12)}
           </p>
         </div>
-        {isHost && (
-          <span className="rounded bg-violet-700 px-2 py-1 text-xs font-medium text-violet-100">
-            Host controls
-          </span>
-        )}
+        {isHost && <Badge variant="violet">Host controls</Badge>}
       </div>
 
       {/* Seat grid by side */}
@@ -203,25 +200,21 @@ export function LobbyPanel(props: ILobbyPanelProps): React.ReactElement {
               : 'Waiting for every seat to be filled and ready, with at least one player.'}
           </div>
           <div className="flex gap-2">
-            <button
-              type="button"
+            <Button
+              size="sm"
+              variant="primary"
               disabled={!launchReady}
               onClick={() => onIntent({ kind: 'LaunchMatch' })}
-              className={`rounded px-4 py-2 text-sm font-medium text-white ${
-                launchReady
-                  ? 'bg-emerald-600 hover:bg-emerald-500'
-                  : 'bg-surface-raised cursor-not-allowed'
-              }`}
             >
               Launch match
-            </button>
-            <button
-              type="button"
+            </Button>
+            <Button
+              size="sm"
+              variant="danger"
               onClick={() => onIntent({ kind: 'ForfeitMatch' })}
-              className="rounded bg-rose-700 px-4 py-2 text-sm font-medium text-white hover:bg-rose-600"
             >
               Forfeit
-            </button>
+            </Button>
           </div>
         </div>
       )}

@@ -7,9 +7,7 @@ import React, { useState, useCallback, useEffect } from 'react';
 
 import type { IPeer } from '@/lib/p2p/types';
 
-import { AppIcon } from '@/components/ui/AppIcon';
-import { Button } from '@/components/ui/Button';
-import { Input } from '@/components/ui/Input';
+import { Button, Dialog, IconButton, Input, Notice } from '@/components/ui';
 import {
   formatRoomCode,
   getRoomCodePlaceholder,
@@ -127,22 +125,11 @@ function RoomCodeDisplay({
         <span className="font-mono text-3xl font-bold tracking-[0.3em] text-cyan-400">
           {formattedCode}
         </span>
-        <button
-          type="button"
+        <IconButton
+          icon={copied ? 'check' : 'copy'}
+          label={copied ? 'Copied!' : 'Copy room code'}
           onClick={handleCopy}
-          className={`rounded-lg p-2 transition-all ${
-            copied
-              ? 'border border-emerald-500/30 bg-emerald-600/20 text-emerald-400'
-              : 'bg-surface-raised/50 text-text-theme-secondary hover:text-text-theme-primary hover:bg-surface-raised border-border-theme-subtle border'
-          } `}
-          aria-label={copied ? 'Copied!' : 'Copy room code'}
-        >
-          {copied ? (
-            <AppIcon name="check" size="control" />
-          ) : (
-            <AppIcon name="copy" size="control" />
-          )}
-        </button>
+        />
       </div>
       <p className="text-text-theme-muted text-xs">
         Share this code with others to sync
@@ -231,125 +218,71 @@ export function RoomCodeDialog({
     [],
   );
 
-  if (!isOpen) return null;
-
   const isJoinCodeValid = isValidRoomCode(joinCode);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center">
-      {/* Backdrop */}
-      <div
-        className="absolute inset-0 bg-black/70 backdrop-blur-sm"
-        onClick={onClose}
-        aria-hidden="true"
-      />
+    <Dialog
+      isOpen={isOpen}
+      onClose={onClose}
+      title={isConnected ? 'Sync Room' : 'Connect to Sync'}
+      className="w-full max-w-md"
+    >
+      {isConnected && currentRoomCode ? (
+        /* Connected state */
+        <div className="space-y-6">
+          <RoomCodeDisplay roomCode={currentRoomCode} />
 
-      {/* Dialog */}
-      <div className="bg-surface-base border-border-theme relative mx-4 w-full max-w-md overflow-hidden rounded-2xl border shadow-2xl shadow-black/50">
-        {/* Header */}
-        <div className="border-border-theme-subtle flex items-center justify-between border-b px-6 py-4">
-          <h2 className="text-text-theme-primary text-lg font-semibold">
-            {isConnected ? 'Sync Room' : 'Connect to Sync'}
-          </h2>
-          <button
-            type="button"
-            onClick={onClose}
-            className="text-text-theme-muted hover:text-text-theme-primary hover:bg-surface-raised rounded-lg p-1.5 transition-colors"
-            aria-label="Close dialog"
-          >
-            <AppIcon name="close" size="control" />
-          </button>
+          <div className="border-border-theme-subtle border-t pt-4">
+            <h3 className="text-text-theme-secondary mb-3 text-sm font-medium">
+              Connected Peers
+            </h3>
+            <PeerList
+              peers={peers}
+              localPeerId={localPeerId}
+              localPeerName={localPeerName}
+              className="max-h-48 overflow-y-auto"
+            />
+          </div>
+
+          <Button variant="danger" fullWidth onClick={handleLeaveRoom}>
+            Leave Room
+          </Button>
         </div>
+      ) : (
+        /* Disconnected state - show tabs */
+        <div className="space-y-6">
+          {/* Tab buttons */}
+          <div className="bg-surface-base/50 border-border-theme-subtle flex gap-2 rounded-xl border p-1">
+            <TabButton
+              active={activeTab === 'create'}
+              onClick={() => setActiveTab('create')}
+              disabled={isLoading || isConnecting}
+            >
+              Create Room
+            </TabButton>
+            <TabButton
+              active={activeTab === 'join'}
+              onClick={() => setActiveTab('join')}
+              disabled={isLoading || isConnecting}
+            >
+              Join Room
+            </TabButton>
+          </div>
 
-        {/* Content */}
-        <div className="p-6">
-          {isConnected && currentRoomCode ? (
-            /* Connected state */
-            <div className="space-y-6">
-              <RoomCodeDisplay roomCode={currentRoomCode} />
-
-              <div className="border-border-theme-subtle border-t pt-4">
-                <h3 className="text-text-theme-secondary mb-3 text-sm font-medium">
-                  Connected Peers
-                </h3>
-                <PeerList
-                  peers={peers}
-                  localPeerId={localPeerId}
-                  localPeerName={localPeerName}
-                  className="max-h-48 overflow-y-auto"
-                />
-              </div>
-
-              <Button variant="danger" fullWidth onClick={handleLeaveRoom}>
-                Leave Room
-              </Button>
-            </div>
-          ) : (
-            /* Disconnected state - show tabs */
-            <div className="space-y-6">
-              {/* Tab buttons */}
-              <div className="bg-surface-base/50 border-border-theme-subtle flex gap-2 rounded-xl border p-1">
-                <TabButton
-                  active={activeTab === 'create'}
-                  onClick={() => setActiveTab('create')}
-                  disabled={isLoading || isConnecting}
-                >
-                  Create Room
-                </TabButton>
-                <TabButton
-                  active={activeTab === 'join'}
-                  onClick={() => setActiveTab('join')}
-                  disabled={isLoading || isConnecting}
-                >
-                  Join Room
-                </TabButton>
-              </div>
-
-              {/* Tab content */}
-              {activeTab === 'create' ? (
-                <div className="space-y-4">
-                  {createdCode ? (
-                    <RoomCodeDisplay roomCode={createdCode} />
-                  ) : (
-                    <>
-                      <p className="text-text-theme-secondary text-center text-sm">
-                        Create a new room and share the code with others to sync
-                        your vault.
-                      </p>
-                      <Input
-                        type="password"
-                        placeholder="Optional password"
-                        value={password}
-                        onChange={(e) => setPassword(e.target.value)}
-                        accent="cyan"
-                      />
-                      <Button
-                        variant="primary"
-                        fullWidth
-                        onClick={handleCreateRoom}
-                        isLoading={isLoading || isConnecting}
-                      >
-                        Create Room
-                      </Button>
-                    </>
-                  )}
-                </div>
+          {/* Tab content */}
+          {activeTab === 'create' ? (
+            <div className="space-y-4">
+              {createdCode ? (
+                <RoomCodeDisplay roomCode={createdCode} />
               ) : (
-                <div className="space-y-4">
+                <>
                   <p className="text-text-theme-secondary text-center text-sm">
-                    Enter a room code to join an existing sync session.
+                    Create a new room and share the code with others to sync
+                    your vault.
                   </p>
                   <Input
-                    type="text"
-                    placeholder={getRoomCodePlaceholder()}
-                    value={joinCode}
-                    onChange={handleJoinCodeChange}
-                    accent="cyan"
-                    className="text-center font-mono text-lg tracking-wider"
-                  />
-                  <Input
                     type="password"
-                    placeholder="Password (if required)"
+                    placeholder="Optional password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     accent="cyan"
@@ -357,30 +290,49 @@ export function RoomCodeDialog({
                   <Button
                     variant="primary"
                     fullWidth
-                    onClick={handleJoinRoom}
-                    disabled={!isJoinCodeValid}
+                    onClick={handleCreateRoom}
                     isLoading={isLoading || isConnecting}
                   >
-                    Join Room
+                    Create Room
                   </Button>
-                </div>
-              )}
-
-              {/* Error display */}
-              {error && (
-                <div className="flex items-center gap-2 rounded-lg border border-red-500/30 bg-red-600/10 px-4 py-3">
-                  <AppIcon
-                    name="warning"
-                    size="control"
-                    className="flex-shrink-0 text-red-400"
-                  />
-                  <p className="text-sm text-red-400">{error}</p>
-                </div>
+                </>
               )}
             </div>
+          ) : (
+            <div className="space-y-4">
+              <p className="text-text-theme-secondary text-center text-sm">
+                Enter a room code to join an existing sync session.
+              </p>
+              <Input
+                type="text"
+                placeholder={getRoomCodePlaceholder()}
+                value={joinCode}
+                onChange={handleJoinCodeChange}
+                accent="cyan"
+                className="text-center font-mono text-lg tracking-wider"
+              />
+              <Input
+                type="password"
+                placeholder="Password (if required)"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                accent="cyan"
+              />
+              <Button
+                variant="primary"
+                fullWidth
+                onClick={handleJoinRoom}
+                disabled={!isJoinCodeValid}
+                isLoading={isLoading || isConnecting}
+              >
+                Join Room
+              </Button>
+            </div>
           )}
+
+          <Notice>{error}</Notice>
         </div>
-      </div>
-    </div>
+      )}
+    </Dialog>
   );
 }

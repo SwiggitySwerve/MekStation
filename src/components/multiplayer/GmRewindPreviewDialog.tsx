@@ -22,6 +22,7 @@ import { createPortal } from 'react-dom';
 
 import type { GmCombatRewindCommitResult } from '@/lib/multiplayer/server/history/GmCombatRewindResult';
 
+import { Button } from '@/components/ui';
 import { trapFocus } from '@/utils/accessibility';
 
 import type {
@@ -84,9 +85,6 @@ const ACTIVATION_KEYS = new Set(['Enter', ' ']);
 const stopAtOverlay = (event: React.SyntheticEvent): void => {
   event.stopPropagation();
 };
-
-const BUTTON_BASE =
-  'min-h-[44px] rounded-lg border px-3 py-1.5 text-sm font-medium focus:ring-2 focus:outline-none';
 
 export function GmRewindPreviewDialog({
   outcome,
@@ -323,31 +321,31 @@ export function GmRewindPreviewDialog({
           data-testid="gm-rewind-preview-actions"
           className="mt-4 flex flex-wrap justify-end gap-2"
         >
-          <button
+          <Button
             ref={cancelRef}
             type="button"
             data-testid="gm-rewind-cancel"
             onClick={onCancel}
-            className={`${BUTTON_BASE} border-border-theme bg-surface-base text-text-theme-primary hover:bg-surface-raised focus:ring-border-theme`}
           >
             {refused || commitResult?.kind === 'committed'
               ? 'Close'
               : 'Leave history alone'}
-          </button>
+          </Button>
 
           {refused ? (
-            <button
+            <Button
               type="button"
+              variant="primary"
               data-testid="gm-rewind-recovery"
               onClick={onRetryPreview}
-              className={`${BUTTON_BASE} border-sky-500/50 bg-sky-600/20 text-sky-200 hover:bg-sky-600/30 focus:ring-sky-400`}
             >
               Ask the server again
-            </button>
+            </Button>
           ) : (
-            <button
+            <Button
               ref={confirmRef}
               type="button"
+              variant="danger-confirm"
               data-testid="gm-rewind-confirm"
               disabled={!confirmEnabled}
               aria-describedby={
@@ -366,10 +364,9 @@ export function GmRewindPreviewDialog({
                   void askToConfirm();
                 })
               }
-              className={`${BUTTON_BASE} border-red-500/50 bg-red-600/20 text-red-200 hover:bg-red-600/30 focus:ring-red-400 disabled:cursor-not-allowed disabled:opacity-50`}
             >
               Rewind the match
-            </button>
+            </Button>
           )}
         </div>
       </div>

@@ -25,15 +25,16 @@ const makeProps = () => ({
 it('runs the existing sort action directly without resetting equipment', () => {
   const props = makeProps();
   render(<CriticalSlotsToolbar {...props} />);
-  for (const name of [
-    'Auto-Arrange',
-    'Reset slot assignments',
-    'Critical slot tools',
+  // The shared Button is an outline; the menu's icon button has a fill.
+  for (const [name, look] of [
+    ['Auto-Arrange', 'border-border-theme-strong/60'],
+    ['Reset slot assignments', 'border-border-theme-strong/60'],
+    ['Critical slot tools', 'bg-surface-raised'],
   ]) {
     expect(screen.getByRole('button', { name })).toHaveClass(
       'h-11',
       'border',
-      'bg-surface-raised',
+      look,
     );
     // Cream text, so enabled tools never read as disabled grey chips.
     expect(screen.getByRole('button', { name }).className).toMatch(

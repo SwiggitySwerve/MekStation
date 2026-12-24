@@ -3,7 +3,7 @@ import React from 'react';
 import { type AppIconName } from '@/components/ui/AppIcon';
 import { LogSign } from '@/components/ui/Log';
 
-import { RollText } from './RollText';
+import { RollText } from '../RollText';
 
 interface ISign {
   readonly icon: AppIconName;
