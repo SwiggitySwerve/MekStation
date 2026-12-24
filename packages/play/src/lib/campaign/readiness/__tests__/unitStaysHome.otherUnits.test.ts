@@ -26,7 +26,7 @@ import { AerospaceArc } from '@/types/unit/AerospaceArcTypes';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import {
   campaignFieldsFamily,
-  familyBattleRefusal,
+  familyCampaignRefusal,
 } from '@/types/unit/CombatUnitFamily';
 import { AerospaceEventType } from '@/utils/gameplay/aerospace/events';
 import {
@@ -494,8 +494,8 @@ describe('a small craft', () => {
 describe('a ProtoMech', () => {
   it('fights in skirmishes only, so a campaign keeps no damage to judge', () => {
     expect(campaignFieldsFamily('protomechs')).toBe(false);
-    expect(familyBattleRefusal('Minotaur', 'protomechs')).toBe(
-      'Minotaur: ProtoMechs can only fight in a skirmish.',
+    expect(familyCampaignRefusal('Minotaur', 'protomechs')).toBe(
+      'Minotaur: ProtoMechs cannot fight in a campaign.',
     );
   });
 });

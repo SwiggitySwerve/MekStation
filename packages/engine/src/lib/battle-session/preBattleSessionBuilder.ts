@@ -19,7 +19,7 @@ import { refMatchesRecordedSource } from '@/lib/campaign/readiness/rosterDesignR
 import { isCustomCombatReference } from '@/services/units/customCombatDefinition';
 import { customCombatVersionReader } from '@/services/units/customCombatVersionReader';
 import { GameSide, type IGameUnit } from '@/types/gameplay';
-import { assertFamilyCanBattle } from '@/types/unit/CombatUnitFamily';
+import { assertFamilyInCampaign } from '@/types/unit/CombatUnitFamily';
 import { parseUnitReference } from '@/types/unit/UnitIndex';
 import { sameNormalizedUnitIdentity } from '@/types/unit/UnitReference';
 import { projectAssignedPilotAbilities } from '@/utils/gameplay/pilotAbilityProjection';
@@ -224,7 +224,7 @@ async function adaptAssignments(
     const resolvedRef = unit?.unitRef ?? assignment.unitId;
     resolvedUnitRefs?.push(unit?.unitRef);
     if (unit)
-      assertFamilyCanBattle(
+      assertFamilyInCampaign(
         resolvedRef,
         parseUnitReference(resolvedRef).family,
       );

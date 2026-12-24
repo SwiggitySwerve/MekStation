@@ -44,22 +44,30 @@ export class UnsupportedBattleUnitError extends Error {
   }
 }
 
-/** Neither a campaign nor a hosted match can carry a ProtoMech yet. */
-const SKIRMISH_ONLY_REFUSAL = 'ProtoMechs can only fight in a skirmish.';
+/** A campaign cannot repair or replace a ProtoMech yet. */
+const NO_CAMPAIGN_REFUSAL = 'ProtoMechs cannot fight in a campaign.';
 
 /**
- * Why a campaign or hosted battle cannot use a unit of this family, or
- * undefined. No battle fields a family that is for look-up only, and a ProtoMech
- * fights in skirmishes only.
+ * Why no battle can use a unit of this family, or undefined: it is for look-up
+ * only.
  */
 export function familyBattleRefusal(
   name: string,
   family: UnitFamily | undefined,
 ): string | undefined {
-  if (family === 'protomechs') return `${name}: ${SKIRMISH_ONLY_REFUSAL}`;
   return isLookUpOnlyFamily(family)
     ? `${name}: ${LOOK_UP_ONLY_REFUSAL}`
     : undefined;
+}
+
+/** Why a campaign cannot use a unit of this family, or undefined. */
+export function familyCampaignRefusal(
+  name: string,
+  family: UnitFamily | undefined,
+): string | undefined {
+  return family === 'protomechs'
+    ? `${name}: ${NO_CAMPAIGN_REFUSAL}`
+    : familyBattleRefusal(name, family);
 }
 
 /** Whether a campaign can field a unit of this family. */
@@ -67,7 +75,7 @@ export function campaignFieldsFamily(family: UnitFamily | undefined): boolean {
   return (
     family !== undefined &&
     isSkirmishFamily(family) &&
-    !familyBattleRefusal('', family)
+    !familyCampaignRefusal('', family)
   );
 }
 
@@ -76,6 +84,14 @@ export function assertFamilyCanBattle(
   ...unit: Parameters<typeof familyBattleRefusal>
 ): void {
   const refusal = familyBattleRefusal(...unit);
+  if (refusal) throw new UnsupportedBattleUnitError(refusal);
+}
+
+/** Refuses a unit where `familyCampaignRefusal` gives a reason. */
+export function assertFamilyInCampaign(
+  ...unit: Parameters<typeof familyCampaignRefusal>
+): void {
+  const refusal = familyCampaignRefusal(...unit);
   if (refusal) throw new UnsupportedBattleUnitError(refusal);
 }
 
