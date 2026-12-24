@@ -47,7 +47,10 @@ const CATALOG = [
   bv,
 }));
 jest.mock('@/services/units/CanonicalUnitService', () => ({
-  getCanonicalUnitService: () => ({ getIndex: async () => CATALOG }),
+  // The list in the browser has no Battle Value; the server adds it.
+  getCanonicalUnitService: () => ({
+    getIndex: async () => CATALOG.map(({ bv: _bv, ...mech }) => mech),
+  }),
 }));
 
 const pilot = (
@@ -86,6 +89,7 @@ const GONE = pilot('pilot-gone', 'Gone Gus', 1, {
 });
 
 const fetchMock = jest.fn();
+const readValues = jest.fn();
 
 async function open(
   draft: Partial<typeof NEW_MATCH_DRAFT> = {},
@@ -147,7 +151,12 @@ beforeEach(() => {
       meta: { matchId: 'm', roomCode: 'ROOM01' },
     }),
   });
-  globalThis.fetch = fetchMock as unknown as typeof fetch;
+  readValues.mockReset().mockResolvedValue({
+    json: async () => ({ success: true, data: CATALOG }),
+  });
+  globalThis.fetch = jest.fn((url: string, init?: RequestInit) =>
+    url === '/api/catalog' ? readValues() : fetchMock(url, init),
+  ) as unknown as typeof fetch;
   session = {
     wireToken: 'wire',
     token: {} as IPlayerToken,
@@ -220,6 +229,16 @@ describe("Choose 'Mechs", () => {
     pickMech('Alpha 2', 'wolverine');
     expect(alpha).toHaveTextContent('155 Tons');
     expect(alpha).not.toHaveTextContent('BV');
+  });
+
+  it('goes on without Battle Values when the server has none', async () => {
+    readValues.mockRejectedValue(new Error('offline'));
+    await open();
+    expect(screen.getByRole('region', { name: 'Alpha' })).toHaveTextContent(
+      /100 Tons(?! ·)/,
+    );
+    pickMech('Alpha 1', 'griffin');
+    expect(mech('Alpha 1')).toHaveTextContent('Griffin GRF-1N');
   });
 
   it('shows a refused unit at its seat until another is chosen', async () => {

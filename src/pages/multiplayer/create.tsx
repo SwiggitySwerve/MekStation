@@ -12,13 +12,13 @@ import type { IMatchConfig } from '@/lib/multiplayer/server/IMatchStore';
 
 import { isAvailableForAssignment } from '@/components/force/PilotSelector';
 import { comparePilotsByGunnery } from '@/components/gameplay/PilotPicker';
-import { useCanonicalUnitCatalog } from '@/components/gameplay/UnitPicker.parts';
 import { MatchActionBar } from '@/components/multiplayer/MatchActionBar';
 import { MatchFacts } from '@/components/multiplayer/MatchFacts';
 import { MechPickerDialog } from '@/components/multiplayer/MechPickerDialog';
 import { SeatPilotDialog } from '@/components/multiplayer/SeatPilotDialog';
 import { seatName, SideRoster } from '@/components/multiplayer/SideRoster';
 import { teamSize } from '@/components/multiplayer/teamSize';
+import { useMechCatalog } from '@/components/multiplayer/useMechCatalog';
 import { Button, LoadingState, Notice } from '@/components/ui';
 import {
   isSetupRuleOn,
@@ -82,7 +82,7 @@ export default function ChooseMechsPage(): React.ReactElement {
   const [refusals, setRefusals] = useState<Readonly<Record<string, string>>>(
     {},
   );
-  const mechs = useCanonicalUnitCatalog();
+  const mechs = useMechCatalog();
   const mechById = useMemo(
     () => new Map(mechs.catalog.map((mech) => [mech.id, mech])),
     [mechs.catalog],
