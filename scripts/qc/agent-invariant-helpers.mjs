@@ -106,6 +106,70 @@ export const TEST_RESET_DEFINING_FILES = new Set([
 
 export const FORBIDDEN_SERVICE_SUFFIX_RE = /(ServiceImpl|V2|V3|Refactored)$/;
 
+// The only screens that may hold their own `<svg>`, `<SvgIcon>` or text sign: map
+// artwork, unit and armor diagrams, charts, badges and the brand. Every other
+// symbol is an AppIcon by name (src/components/ui/AppIcon.RULES.md). An entry
+// ending in `/` covers a folder.
+export const ICON_ARTWORK = [
+  'src/components/armor/schematic/',
+  'src/components/award/awardIconComponents.tsx',
+  'src/components/common/MekStationBrand.tsx',
+  'src/components/customizer/aerospace/AerospaceArmorDiagram.tsx',
+  'src/components/customizer/armor/',
+  'src/components/customizer/protomech/ProtoMechArmorDiagram.tsx',
+  'src/components/customizer/vehicle/VehicleArmorDiagram.tsx',
+  'src/components/customizer/vehicle/VehicleSixSideArmorDiagram.tsx',
+  'src/components/gameplay/AttackIntentComposer/ShotSymbols.tsx',
+  'src/components/gameplay/AttackIntentComposer/WeaponWheel.tsx',
+  'src/components/gameplay/CritHitOverlay.tsx',
+  'src/components/gameplay/DamageFloater.tsx',
+  'src/components/gameplay/DeploymentZonePreview.tsx',
+  'src/components/gameplay/FacingPicker.dial.tsx',
+  'src/components/gameplay/FacingPicker.tsx',
+  'src/components/gameplay/HexMapDisplay/HexMapDisplay.layers.tsx',
+  'src/components/gameplay/HexMapDisplay/HexMapDisplay.mpLegendGlyphs.tsx',
+  'src/components/gameplay/HexMapDisplay/HexMapDisplay.paintKey.tsx',
+  'src/components/gameplay/HexMapDisplay/HexMapDisplay.tsx',
+  'src/components/gameplay/MovementIntentComposer/MovementSpeed.tsx',
+  'src/components/gameplay/PilotWoundFlash.tsx',
+  'src/components/gameplay/UnitToken/',
+  'src/components/gameplay/miniatureWorkshop/',
+  'src/components/gameplay/minimap/',
+  'src/components/gameplay/overlays/',
+  'src/components/gameplay/sprites/',
+  'src/components/gameplay/terrain/',
+  'src/components/ui/AppIcon.tsx',
+  'src/components/ui/SvgIcon.tsx',
+  // Waiting for the shared log part; take these off when it lands.
+  'src/components/audit/timeline/',
+  'src/pages/audit/timeline.tsx',
+];
+
+const OWN_DRAWING_RE = /<(?:svg|SvgIcon)\b|createElement\(\s*['"]svg['"]/;
+const TEXT_SIGN_RE = /[✓✔✕✖✗✘★☆●▲▼▾▸▶◀⊘＋↔]|\p{Extended_Pictographic}/u;
+
+/** Lines of a component that draw their own icon or use a text sign as one. */
+export function ownIconLines(relFile, content) {
+  if (!relFile.endsWith('.tsx')) return [];
+  if (
+    ICON_ARTWORK.some((entry) =>
+      entry.endsWith('/') ? relFile.startsWith(entry) : relFile === entry,
+    )
+  )
+    return [];
+  // Blank out comments but keep the line count.
+  const code = content
+    .replace(/\/\*[\s\S]*?\*\//g, (text) => text.replace(/[^\n]/g, ' '))
+    .replace(/(^|\s)\/\/.*$/gm, '$1');
+  return code.split('\n').flatMap((line, index) => {
+    if (OWN_DRAWING_RE.test(line))
+      return [{ line: index + 1, what: 'drawing' }];
+    if (TEXT_SIGN_RE.test(line))
+      return [{ line: index + 1, what: 'text sign' }];
+    return [];
+  });
+}
+
 export const EXTERNAL_WORKFLOW_BLEED_ALLOWLIST = new Set([
   'scripts/__tests__/machine-idle.test.ts',
   'scripts/qc/check-agent-invariants.mjs',

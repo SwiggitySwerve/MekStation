@@ -28,6 +28,7 @@ import {
   isBrowserOnlySpecifier,
   isServerRuntimeSpecifier,
   isTestFile,
+  ownIconLines,
   resolveImportToSrcRelative,
   walkCodeFiles,
 } from './agent-invariant-helpers.mjs';
@@ -237,6 +238,15 @@ function checkSrcFile(root, relFile, add) {
       relFile,
       1,
       'External workflow reference (Open Brain / AstraBit) found in src/.',
+    );
+  }
+
+  for (const { line, what } of ownIconLines(relFile, content)) {
+    add(
+      'one-icon-component',
+      relFile,
+      line,
+      `Own icon ${what}; use <AppIcon name="…"> (names in src/components/ui/AppIcon.RULES.md) or add the missing glyph to iconGlyphs.tsx.`,
     );
   }
 

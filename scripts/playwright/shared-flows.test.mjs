@@ -364,7 +364,6 @@ test('map controls split out of HexMapDisplay.controls and the map tools tray se
     'src/components/gameplay/HexMapDisplay/HexMapDisplay.viewControls.tsx',
     'src/components/gameplay/HexMapDisplay/HexMapDisplay.controlParts.tsx',
     'src/components/gameplay/HexMapDisplay/HexMapDisplay.layerToggles.tsx',
-    'src/components/gameplay/HexMapDisplay/HexMapDisplay.controlIcons.tsx',
     'src/components/gameplay/HexMapDisplay/HexMapDisplay.projectionControls.ts',
     'src/components/gameplay/GameplayLayout.mapTools.tsx',
   ]) {
@@ -528,7 +527,6 @@ test('shared mark changes exercise the editor and live battle headers', () => {
     'src/components/common/CustomizerAppMenu.tsx',
     'src/components/common/MekStationBrand.tsx',
     'src/components/common/TopBar.tsx',
-    'src/components/common/icons/NavigationIcons.tsx',
   ]) {
     assert.deepEqual(
       flowSpecsForChanges(map, [file]).specs,
