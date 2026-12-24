@@ -22,6 +22,7 @@ import {
   SwitchStealthArmorIntentSchema,
   SwitchEquipmentIntentSchema,
   UnitOrderIntentSchema,
+  FlyIntentSchema,
   C3NetworkIntentSchema,
 } from '@/types/multiplayer/Protocol';
 import { chooseC3Network } from '@/utils/gameplay/c3Network/order';
@@ -59,6 +60,7 @@ export const campaignActionSchema = z.discriminatedUnion('kind', [
   SwitchStealthArmorIntentSchema.strict(),
   SwitchEquipmentIntentSchema.strict(),
   UnitOrderIntentSchema.strict(),
+  FlyIntentSchema.strict(),
   C3NetworkIntentSchema.strict(),
   ActivateMovementEnhancementIntentSchema.strict(),
 ]);
@@ -117,7 +119,8 @@ export function parseCampaignAction(
   if (
     ((action.kind === 'Attack' || action.kind === 'HexAttack') &&
       phase !== GamePhase.WeaponAttack) ||
-    (action.kind === 'Move' && phase !== GamePhase.Movement) ||
+    ((action.kind === 'Move' || action.kind === 'Fly') &&
+      phase !== GamePhase.Movement) ||
     (action.kind === 'Physical' && phase !== GamePhase.PhysicalAttack)
   )
     throw new CampaignActionRefused('Action is not available in this phase');

@@ -10,6 +10,7 @@ import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolutio
 
 import type { EngineType } from '../construction/EngineType';
 import type { SPAUnitType } from '../pilot/SPADesignation';
+import type { AerospaceArc } from '../unit/AerospaceArcTypes';
 import type { GroundMotionType } from '../unit/BaseUnitInterfaces';
 import type { TurretType } from '../unit/VehicleInterfaces';
 import type { IAmmoConstructionInit } from './AmmoTypes';
@@ -149,6 +150,12 @@ export interface IWeaponFirepower {
   readonly longRange: number;
   /** The ammunition it draws on; absent when it needs none. */
   readonly ammoType?: string;
+  /**
+   * An aircraft's gun only: its name and the arc it is mounted in, which a
+   * weapon critical needs to pick and explode it.
+   */
+  readonly name?: string;
+  readonly arc?: AerospaceArc;
 }
 
 /**
@@ -513,6 +520,8 @@ export interface IGameUnit {
     readonly airborneState?: import('@/utils/gameplay/aerospace/state').AerospaceAirborneState;
     /** Dogfight opponent if the scenario starts mid-engagement. */
     readonly dogfightWith?: string;
+    /** A small craft that hovers instead of flying forwards. */
+    readonly spheroid?: true;
   };
   readonly infantryInit?: import('@/types/unit/PersonnelInterfaces').IInfantry;
   readonly protoMechInit?: {

@@ -1,5 +1,6 @@
 import { GamePhase, type IUnitGameState } from '@/types/gameplay';
 
+import { aircraftSitsOut } from './aerospace/flightState';
 import { swarmSitsOutPhase } from './battlearmor/swarm';
 
 /**
@@ -117,6 +118,7 @@ export function isPhaseActivationEligible(
       unit.clearingJams &&
       (phase === GamePhase.WeaponAttack || phase === GamePhase.PhysicalAttack)
     ) &&
-    !swarmSitsOutPhase(unit, phase),
+    !swarmSitsOutPhase(unit, phase) &&
+    !aircraftSitsOut(unit, phase),
   );
 }

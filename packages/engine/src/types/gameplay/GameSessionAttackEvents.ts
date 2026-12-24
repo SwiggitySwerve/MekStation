@@ -413,6 +413,7 @@ export interface IPilotHitPayload {
   readonly source:
     | 'head_hit'
     | 'ammo_explosion'
+    | 'crew_critical'
     | 'mech_destruction'
     | 'fall'
     | 'heat'
@@ -622,6 +623,8 @@ interface IPSRResolvedDetails {
   readonly edgePointsRemaining?: number;
   /** Set on an aircraft's control roll: how it flies after the roll. */
   readonly outOfControl?: boolean;
+  /** Altitudes an aircraft lost with its control. */
+  readonly altitudeLost?: number;
   /**
    * Per `add-authoritative-roll-arbitration` (Wave 3a): the two d6 that
    * compose `roll`. OPTIONAL — see `IInitiativeRolledPayload.rolls`.

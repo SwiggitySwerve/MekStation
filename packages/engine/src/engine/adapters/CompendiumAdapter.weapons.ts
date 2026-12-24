@@ -215,6 +215,16 @@ function equipmentWeaponId(item: AdaptableEquipmentItem): string | undefined {
   );
 }
 
+/** The arc of an aircraft's mount, from where its unit file puts it. */
+export function aerospaceMountArc(location: string | undefined): AerospaceArc {
+  if (!location) throw new TypeError('Missing aerospace weapon location');
+  const arc =
+    normalizeArcLocation(location) ??
+    normalizeArcLocation(resolveAerospaceContractArc(location));
+  if (!arc) throw new TypeError(`Unknown aerospace weapon arc: ${location}`);
+  return arc;
+}
+
 function weaponMountArcsFromEquipment(
   item: AdaptableEquipmentItem,
   unitData: Record<string, unknown>,
@@ -226,17 +236,9 @@ function weaponMountArcsFromEquipment(
   | 'vehicleIsTurretMounted'
 > {
   if (isAerospaceUnitType({ unitType: stringField(unitData, 'unitType') })) {
-    const location = stringField(
-      item,
-      'location',
-      'mountLocation',
-      'locationKey',
+    const arc = aerospaceMountArc(
+      stringField(item, 'location', 'mountLocation', 'locationKey'),
     );
-    if (!location) throw new TypeError('Missing aerospace weapon location');
-    const arc =
-      normalizeArcLocation(location) ??
-      normalizeArcLocation(resolveAerospaceContractArc(location));
-    if (!arc) throw new TypeError(`Unknown aerospace weapon arc: ${location}`);
     const mapping: Record<AerospaceArc, readonly FiringArc[]> = {
       [AerospaceArc.NOSE]: [FiringArc.Front],
       [AerospaceArc.AFT]: [FiringArc.Rear],

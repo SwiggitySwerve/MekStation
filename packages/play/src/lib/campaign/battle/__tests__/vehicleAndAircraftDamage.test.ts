@@ -369,3 +369,71 @@ describe('an aircraft', () => {
     );
   });
 });
+
+describe("an aircraft after MegaMek's critical table", () => {
+  const start = open(fighter);
+  const component = (name: string, noLastingDamage?: true) => ({
+    type: AerospaceEventType.COMPONENT_DESTROYED,
+    unitId: fighter.id,
+    component: name,
+    arc: AerospaceArc.NOSE,
+    ...(noLastingDamage && { noLastingDamage }),
+  });
+  const critical = (componentType: string, weaponId?: string) => ({
+    type: GameEventType.CriticalHitResolved,
+    payload: {
+      unitId: fighter.id,
+      location: 'nose',
+      slotIndex: 0,
+      componentType,
+      componentName: weaponId ? 'Gauss Rifle' : 'Heat Sink',
+      effect: `${componentType}_destroyed`,
+      destroyed: true,
+      ...(weaponId && { weaponId }),
+    },
+  });
+  const battle = play(start, [
+    {
+      type: GameEventType.DamageApplied,
+      payload: {
+        unitId: fighter.id,
+        location: AerospaceArc.NOSE,
+        damage: 5,
+        armorRemaining: 0,
+        structureRemaining: aircraftState(start).currentSI,
+        locationDestroyed: false,
+        aerospaceState: { ...aircraftState(start), sensorHits: 1, fcsHits: 1 },
+        aerospaceEvents: [
+          component('sensor'),
+          component('fcs'),
+          component('controlSurfaces', true),
+          component('gear'),
+        ],
+      },
+    },
+    critical('weapon', 'nose-gun'),
+    critical('heat_sink'),
+  ] as Pick<IGameEvent, 'type' | 'payload'>[]);
+  const record = settle(battle);
+
+  it('starts its next battle without the gun and heat sink, sights damaged', () => {
+    const later = open(next(fighter, record));
+    expect(aircraftState(later)).toMatchObject({
+      sensorHits: 1,
+      fcsHits: 1,
+      thrustPenalty: 0,
+    });
+    expect(later.currentState.units[fighter.id].componentDamage).toMatchObject({
+      weaponsDestroyed: ['nose-gun'],
+      heatSinksDestroyed: 1,
+    });
+  });
+
+  it('repairs only what stays broken', () => {
+    expect(
+      tickets(fighter, record)
+        .filter(({ kind }) => kind === 'component')
+        .map(({ componentName }) => componentName),
+    ).toEqual(['Sensors', 'Fire Control', 'Gauss Rifle', 'Heat Sink']);
+  });
+});

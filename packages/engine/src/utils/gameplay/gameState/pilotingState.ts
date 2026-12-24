@@ -79,6 +79,9 @@ export function applyPSRResolved(
           state: {
             ...state,
             outOfControl: payload.outOfControl,
+            ...(payload.altitudeLost
+              ? { altitude: Math.max(0, state.altitude - payload.altitudeLost) }
+              : {}),
             controlRollsFailed:
               state.controlRollsFailed + (payload.passed ? 0 : 1),
           },

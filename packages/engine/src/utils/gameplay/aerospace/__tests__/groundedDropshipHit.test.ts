@@ -610,19 +610,20 @@ describe('groundedDropshipHit — input validation (no invented defaults)', () =
 describe('aerospaceResolveDamage — a grounded DropShip hit', () => {
   it('retains local SI conversion, local critical handling, and SI-zero destruction for grounded DropShips', () => {
     // Armor 5, SI 2, incoming 25 damage -> 5 armor absorbed, 20 excess -> floor(20/10) = 2 SI lost -> destroyed.
-    // Only critical-hit dice (2d6 + 1d6 tiebreak = 3 dice) should be drawn
+    // Only the critical's 2d6 should be drawn
     const state = makeGroundedDropshipState({ leftSide: 5, si: 2 });
-    const critDice = sequenceRoller([1, 1, 2]); // roll=2 -> crit category 'none', tiebreak=2
+    const critDice = sequenceRoller([1, 1]); // roll=2 -> no critical
     const result = aerospaceResolveDamage({
       unitId: 'ds-1',
       state,
       arc: AerospaceArc.LEFT_SIDE,
       damage: 25,
       isTAC: false,
+      location: { direction: AerospaceAttackDirection.SIDE_LEFT, total: 7 },
       diceRoller: critDice.roller,
     });
 
-    expect(critDice.drawCount()).toBe(3);
+    expect(critDice.drawCount()).toBe(2);
     expect(result.armorAbsorbed).toBe(5);
     expect(result.siLost).toBe(2);
     expect(result.state.armorByArc.leftSide).toBe(0);

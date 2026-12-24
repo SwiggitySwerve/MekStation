@@ -156,7 +156,7 @@ const DeliveryAckSchema = z.object({
  *
  * Wave 1 supports `Move`, `Stand`, `GoProne`, `ActivateMovementEnhancement`,
  * `TorsoTwist`, `ClearTurretJam`,
- * `ClearWeaponJam`, `SwitchStealthArmor`, `SwitchEquipment`, `UnitOrder`, `Attack`, `HexAttack`,
+ * `ClearWeaponJam`, `SwitchStealthArmor`, `SwitchEquipment`, `UnitOrder`, `Fly`, `Attack`, `HexAttack`,
  * `Physical`,
  * `Pass`, `AdvancePhase`, `Eject`, `Withdraw`, `RequestSpot`, `Concede`.
  * Lobby intents (`OccupySeat`, `LeaveSeat`, `Ready`, `LaunchMatch`) land in Wave 3b and slot in here as additional
@@ -222,6 +222,38 @@ export const UnitOrderIntentSchema = z.object({
   kind: z.literal('UnitOrder'),
   unitId: z.string().min(1),
   order: z.enum(UNIT_ORDERS),
+});
+
+/** The flight orders of an aircraft in the air (`IAircraftOrders`). */
+export const FlyIntentSchema = z.object({
+  kind: z.literal('Fly'),
+  unitId: z.string().min(1),
+  orders: z
+    .object({
+      velocity: z.number().int().min(0).max(100),
+      altitude: z.number().int().min(0).max(10),
+      turns: z
+        .array(
+          z
+            .object({
+              afterHexes: z.number().int().min(0).max(100),
+              direction: z.enum(['left', 'right']),
+            })
+            .strict(),
+        )
+        .max(100)
+        .readonly(),
+      hexes: z.number().int().min(0).max(100).optional(),
+      entry: z
+        .object({
+          position: orderHex.strict(),
+          facing: z.number().int().min(0).max(5),
+        })
+        .strict()
+        .optional(),
+      leaveForGood: z.literal(true).optional(),
+    })
+    .strict(),
 });
 
 export const C3NetworkIntentSchema = z.object({
@@ -432,6 +464,7 @@ export const IntentPayloadSchema = z.discriminatedUnion('kind', [
   SwitchStealthArmorIntentSchema,
   SwitchEquipmentIntentSchema,
   UnitOrderIntentSchema,
+  FlyIntentSchema,
   C3NetworkIntentSchema,
   AttackIntentSchema,
   HexAttackIntentSchema,

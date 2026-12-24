@@ -79,6 +79,7 @@ import {
   applyPhysicalAttackLocked,
   applyRuntimeMovementStateChanged,
 } from './actionLocking';
+import { applyAircraftCrashed } from './aircraftCrash';
 import {
   applyCriticalHitResolved,
   applyDamageApplied,
@@ -267,6 +268,7 @@ const EVENT_HANDLERS: Partial<Record<GameEventType, EventHandler>> = {
   [GameEventType.EquipmentSwitched]: withPayload(applyEquipmentSwitched),
   [GameEventType.BlueShieldChecked]: withPayload(applyBlueShieldChecked),
   [GameEventType.CoolingFlawChecked]: withPayload(applyCoolingFlawChecked),
+  [GameEventType.AircraftCrashed]: withPayload(applyAircraftCrashed),
   [GameEventType.RadicalHeatSinksChecked]: withPayload(
     applyRadicalHeatSinksChecked,
   ),

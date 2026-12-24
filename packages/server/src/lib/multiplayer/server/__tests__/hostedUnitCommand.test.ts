@@ -126,6 +126,11 @@ const UNIT_ORDERS: {
     unitId,
     order: 'dodge',
   }),
+  Fly: (unitId) => ({
+    kind: 'Fly',
+    unitId,
+    orders: { velocity: 1, altitude: 5, turns: [] },
+  }),
   Attack: (attackerId) => ({
     kind: 'Attack',
     attackerId,

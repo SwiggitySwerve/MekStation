@@ -14,6 +14,7 @@ import { Notice } from '@/components/ui';
 import { soloPlayerEvents } from '@/lib/battle-session/sealedChoices';
 import { weaponOptions } from '@/lib/battle-session/soloBattleWeaponForecast';
 import { projectSoloRoster } from '@/lib/battle-session/soloRoster';
+import { useGameplaySelector } from '@/stores/useGameplayStore';
 import { GamePhase, GameSide, GameStatus } from '@/types/gameplay';
 import { shakeOffSwarmOffer } from '@/utils/gameplay/battlearmor/swarmShakeOff';
 import { withPowerReverse } from '@/utils/gameplay/movement/backwardMove';
@@ -25,6 +26,8 @@ import { scrollArrivalToTop } from '@/utils/scrollParent';
 import { BattleEventAnnouncer } from '../BattleEventAnnouncer';
 import { BattleMiniatures } from '../battleMiniatures/BattleMiniatures';
 import { EventLogDisplay } from '../EventLogDisplay';
+import { FlightOrders } from '../FlightOrders/FlightOrders';
+import { draftedPath, unitToFly } from '../FlightOrders/flightOrders.model';
 import { HexMapDisplay } from '../HexMapDisplay/HexMapDisplay';
 /**
  * SoloBattleBoard — the human side of an active solo campaign battle.
@@ -46,6 +49,7 @@ import {
   enemyTargets,
   hexKey,
   legalPhysicalOptions,
+  passAction,
   physicalOptionsByTarget,
   previewMoveOrder,
   publicEvents,
@@ -261,6 +265,15 @@ function LegacySoloBoard({
     !pendingInitiativeWinner(session)
       ? playerUnitId
       : null;
+  // An aircraft in flight takes flight orders instead of a destination.
+  const flier = unitToFly(session, moverId, GameSide.Player);
+  const flightOrders = useGameplaySelector((state) => state.flightOrders);
+  const setFlightOrders = useGameplaySelector((state) => state.setFlightOrders);
+  // The draft belongs to one activation, like the rest of this board's plan.
+  useEffect(
+    () => () => setFlightOrders(null),
+    [session.id, session.events.length, phase, activeUnitId, setFlightOrders],
+  );
   const targets = useMemo(
     () =>
       isActive && playerUnitId && !passReason
@@ -393,6 +406,7 @@ function LegacySoloBoard({
     playerTonnage: tonnageByUnit,
   });
 
+  const flightPath = flier ? draftedPath(flier, grid, flightOrders) : undefined;
   const controls = (() => {
     if (!playerUnitId) return null;
     if (passReason)
@@ -405,6 +419,23 @@ function LegacySoloBoard({
             onAction={onAction}
           />
         </>
+      );
+    if (flier)
+      return (
+        <FlightOrders
+          key={flier.id}
+          session={session}
+          grid={grid}
+          unitId={flier.id}
+          disabled={busy}
+          onCommit={(orders) =>
+            onAction(
+              orders
+                ? { kind: 'Fly', unitId: flier.id, orders }
+                : passAction(flier.id),
+            )
+          }
+        />
       );
     if (phase === GamePhase.Movement && movement && attacker)
       return (
@@ -519,7 +550,7 @@ function LegacySoloBoard({
                 grid={grid}
                 events={visibleEvents}
                 tokens={tokens}
-                moverId={moverId}
+                moverId={flier ? null : moverId}
                 previewPath={destination?.path}
                 previewMode={plan.movementType}
               />
@@ -527,7 +558,7 @@ function LegacySoloBoard({
             hexTerrain={hexTerrain}
             selectedHex={destination?.hex ?? null}
             movementRange={destinations}
-            highlightPath={destination?.path}
+            highlightPath={flightPath ?? destination?.path}
             targetUnitId={plan.targetId}
             friendlySide={GameSide.Player}
             optionalRules={session.config.optionalRules}

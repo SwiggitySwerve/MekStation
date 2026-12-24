@@ -13,6 +13,7 @@ import {
   LockState,
   MovementType,
 } from '@/types/gameplay';
+import { withStrike } from '@/utils/gameplay/aerospace/flightAttack';
 import {
   accumulatedAltitudeControlMovementPatch,
   clearPendingAltitudeControlMovementCost,
@@ -358,18 +359,19 @@ export function applyAttackDeclared(
     return state;
   }
 
+  const units = {
+    ...state.units,
+    [payload.attackerId]: {
+      ...unit,
+      lockState: lockStateAfter(state, unit, LockState.Planning),
+      ...(payload.weaponAttacks?.some((shot) =>
+        isTagDesignatorWeapon({ id: shot.weaponId, name: shot.weaponName }),
+      ) && { firedTag: true }),
+    },
+  };
   return {
     ...state,
-    units: {
-      ...state.units,
-      [payload.attackerId]: {
-        ...unit,
-        lockState: lockStateAfter(state, unit, LockState.Planning),
-        ...(payload.weaponAttacks?.some((shot) =>
-          isTagDesignatorWeapon({ id: shot.weaponId, name: shot.weaponName }),
-        ) && { firedTag: true }),
-      },
-    },
+    units: withStrike(units, payload.attackerId, payload.targetId),
   };
 }
 

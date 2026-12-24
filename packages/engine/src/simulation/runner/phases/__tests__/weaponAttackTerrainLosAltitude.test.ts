@@ -1,7 +1,7 @@
 /**
  * Phase 2 A8b/A8c/A8d regression suite for SimulationRunner ranged attack
- * terrain, spotter intervening terrain, grounded DropShip LOS, and
- * ground-to-air altitude vs minimum-range parity with InteractiveSession.
+ * terrain, spotter intervening terrain, grounded DropShip LOS, and aircraft
+ * range and minimum-range parity with InteractiveSession.
  *
  * Pinned MegaMek (`config/reference-policy/derivation.json` `goalPins.megamek`
  * = `48fcb2f64a1b3f2d575707ce5653dad64927b587`):
@@ -16,10 +16,15 @@
  *   buildings; endpoint hexes and airborne/destroyed DropShips do not block)
  * - `megamek/src/megamek/common/compute/Compute.java:1670-1674,7214-7216`
  *   (minimum range applies only when `Compute.isGroundToGround(attacker, target)`)
+ * - `megamek/src/megamek/common/compute/Compute.java:2018-2065` (ground fire
+ *   adds 2 x altitude to the range to an aircraft in flight)
+ * - `megamek/src/megamek/common/actions/compute/ComputeTargetToHitMods.java:348-369`
+ *   (+1 nose-on, +2 from the side)
+ * - `megamek/src/megamek/common/actions/compute/ComputeAeroAttackerToHitMods.java:225-290`
+ *   (+2 to strike the ground)
  *
- * Local rule (`aerospace/groundToAir.ts`):
- * - Ground-to-air fire (low +1, medium +2, high +3; grounded altitude 0 behaves as ground unit;
- *   indirect fire rejected against airborne targets)
+ * A grounded aircraft (altitude 0) behaves as a ground unit. Indirect fire
+ * against airborne targets is rejected (`aerospace/groundToAir.ts`).
  */
 
 import type { IAdaptedUnit } from '@/engine/types';
@@ -48,6 +53,7 @@ import {
 } from '@/types/gameplay';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { unitsPassing } from '@/utils/gameplay/aerospace/flightAttack';
 import { INDIRECT_FIRE_AIRBORNE_TARGET_REJECTION } from '@/utils/gameplay/aerospace/groundToAir';
 import { createAerospaceCombatState } from '@/utils/gameplay/aerospace/state';
 import {
@@ -62,6 +68,7 @@ import {
 } from '@/utils/gameplay/gameEvents';
 import { terrainStringFromFeatures } from '@/utils/gameplay/terrainEncoding';
 import { aggregateModifiers, createBaseModifier } from '@/utils/gameplay/toHit';
+import { weaponAttackDistance } from '@/utils/gameplay/weaponAttackDistance';
 
 import type { IWeapon } from '../../../ai/types';
 
@@ -279,6 +286,8 @@ function buildWeaponPhaseSession(options: {
     readonly id: string;
     readonly to: { q: number; r: number };
     readonly facing: Facing;
+    /** The hexes an aircraft flew over, at altitude 2, facing `facing`. */
+    readonly flightPath?: readonly { q: number; r: number }[];
   }[];
   readonly optionalRules?: readonly string[];
 }): InteractiveSession {
@@ -312,8 +321,21 @@ function buildWeaponPhaseSession(options: {
         MovementType.Stationary,
         0,
         0,
-        [placement.to],
-        { hexesMoved: 0 },
+        placement.flightPath ?? [placement.to],
+        {
+          hexesMoved: 0,
+          ...(placement.flightPath
+            ? {
+                flight: {
+                  facings: placement.flightPath.map(() => placement.facing),
+                  altitude: 2,
+                  velocity: 4,
+                  straightHexes: placement.flightPath.length - 1,
+                  thrustInOneHex: 0,
+                },
+              }
+            : {}),
+        },
       ),
     );
     const beforeLock = session.getSession();
@@ -480,7 +502,7 @@ describe('SimulationRunner ranged attack parity — terrain, spotter LOS, DropSh
             'Target Terrain',
             'Intervening Terrain',
             'Partial Cover',
-            'Ground-to-air altitude',
+            'Aircraft',
           ].includes(modifier.name),
         ),
       ).toBe(false);
@@ -1352,14 +1374,16 @@ describe('SimulationRunner ranged attack parity — terrain, spotter LOS, DropSh
     });
   });
 
-  describe('A8d (altitude vs minimum range) — airborne aerospace suppresses minimum range and applies ground-to-air altitude tiers', () => {
+  describe('A8d (altitude vs minimum range) — airborne aerospace suppresses minimum range and adds its altitude to the range', () => {
+    // Range = 3 hexes + 2 x altitude; LRM-10 brackets are 7/14/21.
+    // Target number = 4 gunnery + range bracket + 1 nose-on.
     it.each([
-      { altitude: 1, tier: 'low', expectedAltitudeMod: 1, expectedTn: 5 },
-      { altitude: 5, tier: 'medium', expectedAltitudeMod: 2, expectedTn: 6 },
-      { altitude: 8, tier: 'high', expectedAltitudeMod: 3, expectedTn: 7 },
+      { altitude: 1, range: 5, bracket: 'short', expectedTn: 5 }, // 4+0+1
+      { altitude: 5, range: 13, bracket: 'medium', expectedTn: 7 }, // 4+2+1
+      { altitude: 8, range: 19, bracket: 'long', expectedTn: 9 }, // 4+4+1
     ])(
-      'suppresses LRM minimum range and applies +$expectedAltitudeMod ground-to-air altitude modifier at altitude $altitude ($tier), matching InteractiveSession',
-      ({ altitude, expectedAltitudeMod, expectedTn }) => {
+      'suppresses LRM minimum range and reaches altitude $altitude at $bracket range, matching InteractiveSession',
+      ({ altitude, range, expectedTn }) => {
         const grid = makeGridWithOverrides(5, {});
         const attacker = makeAdaptedMech(
           'p1',
@@ -1405,6 +1429,8 @@ describe('SimulationRunner ranged attack parity — terrain, spotter LOS, DropSh
         const liveDeclared = declaredAttackPayload(session);
 
         expect(shotContext).toBeDefined();
+        const { units } = session.getSession().currentState;
+        expect(weaponAttackDistance(units.p1!, units['aero-1']!)).toBe(range);
         expect(shotContext!.declaredAttack.toHitNumber).toBe(expectedTn);
         expect(shotContext!.declaredAttack.toHitNumber).toBe(
           liveDeclared.toHitNumber,
@@ -1412,8 +1438,8 @@ describe('SimulationRunner ranged attack parity — terrain, spotter LOS, DropSh
         expect(shotContext!.declaredAttack.modifiers).toEqual(
           expect.arrayContaining([
             expect.objectContaining({
-              name: 'Ground-to-air altitude',
-              value: expectedAltitudeMod,
+              name: 'Aircraft',
+              value: 1,
               source: 'other',
             }),
           ]),
@@ -1426,7 +1452,7 @@ describe('SimulationRunner ranged attack parity — terrain, spotter LOS, DropSh
       },
     );
 
-    it('keeps LRM minimum range (+4 at range 3) and omits altitude modifier against a grounded aerospace target (altitude 0), matching InteractiveSession', () => {
+    it('keeps LRM minimum range (+4 at range 3) and omits the Aircraft line against a grounded aerospace target (altitude 0), matching InteractiveSession', () => {
       const grid = makeGridWithOverrides(5, {});
       const attacker = makeAdaptedMech(
         'p1',
@@ -1471,7 +1497,7 @@ describe('SimulationRunner ranged attack parity — terrain, spotter LOS, DropSh
       session.applyAttack('p1', 'aero-0', [LRM_10.id]);
       const liveDeclared = declaredAttackPayload(session);
 
-      // Gunnery 4 + Minimum Range 4 (min 6 - dist 3 + 1) = 8; no altitude mod.
+      // Gunnery 4 + Minimum Range 4 (min 6 - dist 3 + 1) = 8; no aircraft line.
       expect(shotContext).toBeDefined();
       expect(shotContext!.declaredAttack.toHitNumber).toBe(8);
       expect(shotContext!.declaredAttack.toHitNumber).toBe(
@@ -1484,7 +1510,7 @@ describe('SimulationRunner ranged attack parity — terrain, spotter LOS, DropSh
       );
       expect(
         shotContext!.declaredAttack.modifiers.some(
-          (modifier) => modifier.name === 'Ground-to-air altitude',
+          (modifier) => modifier.name === 'Aircraft',
         ),
       ).toBe(false);
     });
@@ -1557,7 +1583,7 @@ describe('SimulationRunner ranged attack parity — terrain, spotter LOS, DropSh
       });
     });
 
-    it('suppresses LRM minimum range when the attacker is an airborne aerospace unit (air-to-ground)', () => {
+    it('suppresses LRM minimum range when the attacker is an airborne aerospace unit (air-to-ground), matching InteractiveSession', () => {
       const grid = makeGridWithOverrides(5, {});
       const airborneAttacker = makeAdaptedAero(
         'p-aero',
@@ -1572,9 +1598,11 @@ describe('SimulationRunner ranged attack parity — terrain, spotter LOS, DropSh
         { q: 3, r: 0 },
         Facing.Southwest,
       );
-      const state = buildWeaponPhaseSession({
+      // It flew southeast from its own hex, over the target and one beyond.
+      const flightPath = [0, 1, 2, 3, 4].map((q) => ({ q, r: 0 }));
+      const session = buildWeaponPhaseSession({
         grid,
-        playerAdapted: [airborneAttacker],
+        playerAdapted: [{ ...airborneAttacker, weapons: [LRM_10] }],
         opponentAdapted: [groundTarget],
         gameUnits: makeGameUnits([
           {
@@ -1586,26 +1614,42 @@ describe('SimulationRunner ranged attack parity — terrain, spotter LOS, DropSh
           { id: 'e1', side: GameSide.Opponent, unitType: UnitType.BATTLEMECH },
         ]),
         placements: [
-          { id: 'p-aero', to: { q: 0, r: 0 }, facing: Facing.Northeast },
+          {
+            id: 'p-aero',
+            to: { q: 4, r: 0 },
+            facing: Facing.Southeast,
+            flightPath,
+          },
           { id: 'e1', to: { q: 3, r: 0 }, facing: Facing.Southwest },
         ],
-      }).getSession().currentState;
+      });
 
+      const { currentState } = session.getSession();
+
+      // The runner shows a striking aircraft one hex short of its target.
       const { shotContext } = runShotContext({
-        state,
+        state: {
+          ...currentState,
+          units: unitsPassing(currentState.units, 'p-aero', 'e1'),
+        },
         grid,
         attackerId: 'p-aero',
         targetId: 'e1',
         weapon: LRM_10,
       });
+      session.applyAttack('p-aero', 'e1', [LRM_10.id]);
+      const liveDeclared = declaredAttackPayload(session);
 
+      // 4 gunnery + 2 strike; range 1, inside the LRM minimum range of 6.
       expect(shotContext).toBeDefined();
-      expect(shotContext!.declaredAttack.toHitNumber).toBe(4);
+      expect(shotContext!.declaredAttack.toHitNumber).toBe(6);
+      expect(liveDeclared.toHitNumber).toBe(6);
+      expect(shotContext!.declaredAttack.modifiers).toContainEqual(
+        expect.objectContaining({ name: 'Attack from the air', value: 2 }),
+      );
       expect(
         shotContext!.declaredAttack.modifiers.some(
-          (modifier) =>
-            modifier.name === 'Minimum Range' ||
-            modifier.name === 'Ground-to-air altitude',
+          (modifier) => modifier.name === 'Minimum Range',
         ),
       ).toBe(false);
     });

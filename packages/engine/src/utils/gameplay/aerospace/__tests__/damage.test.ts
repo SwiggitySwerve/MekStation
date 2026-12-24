@@ -31,10 +31,7 @@ function makeState(
 }
 
 // Deterministic D6 roller that returns 5 every time.
-// - 2d6 = 10 → control roll passes (10 + pilot 4 = 14 ≥ TN 8)
-// - Crit slot 10-11 = `controlSurfaces` (no SI change, no destruction)
-// Tests that specifically need a pass/fail or specific crit category override
-// this with their own roller.
+// No call here gives a hit location roll, so none rolls for a critical.
 const alwaysPass = () => 5;
 
 describe('aerospaceResolveDamage — armor absorption', () => {

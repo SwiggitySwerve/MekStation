@@ -91,7 +91,11 @@ const ALIGNMENT: readonly true[] = [
   true satisfies Equals<
     Arm<'UnitDestroyed'>,
     Wire<IUnitDestroyedEvent> & {
-      cause: 'si_zero' | 'catastrophic_crit' | 'engine_destroyed';
+      cause:
+        | 'si_zero'
+        | 'catastrophic_crit'
+        | 'engine_destroyed'
+        | 'fuel_explosion';
     }
   >,
 ];
@@ -103,7 +107,8 @@ const d6Sequence = (values: readonly number[]) => {
 
 /**
  * Atlas PPC (25) into a 2-SI Stuka nose: hit roll [3,4] = Nose, 20 excess
- * removes both SI, crit [4,4] = engine (+5 heat), tiebreak 1. Produces
+ * removes both SI, and crit [4,4] strikes the control surfaces, which a
+ * front location roll of 7 puts at risk. Produces
  * SIReduced, ComponentDestroyed and UnitDestroyed (si_zero).
  */
 function resolveLiveAerospaceHit(maxSI: number): {
@@ -214,7 +219,11 @@ describe('native aerospace DamageApplied replay', () => {
       'ComponentDestroyed',
       'UnitDestroyed',
     ]);
-    expect((produced['aerospaceState'] as Payload)['engineHits']).toBe(1);
+    expect(events[1]).toMatchObject({
+      component: 'controlSurfaces',
+      noLastingDamage: true,
+    });
+    expect((produced['aerospaceState'] as Payload)['thrustPenalty']).toBe(0);
     expect(produced['locationDestroyed']).toBe(true);
   });
 
@@ -354,6 +363,42 @@ describe('native aerospace DamageApplied replay', () => {
       (p) => (p['aerospaceEvents'] = { 0: events(p)[0] }),
     ],
   ];
+
+  it('loads an old recording and folds what it recorded', () => {
+    // Recorded before MegaMek's table: a component that table does not have,
+    // no sensor or FCS counters and no mark on the control hit.
+    const payload = JSON.parse(JSON.stringify(livePayload)) as Payload;
+    events(payload)[2] = {
+      type: 'ComponentDestroyed',
+      unitId: 'stuka',
+      component: 'catastrophic',
+      arc: 'Nose',
+    };
+    events(payload)[3]['cause'] = 'catastrophic_crit';
+    state(payload)['crewStunned'] = true;
+    state(payload)['thrustPenalty'] = 1;
+    const bytes = live.events
+      .map((event) =>
+        JSON.stringify(
+          event.type === GameEventType.DamageApplied
+            ? { ...event, payload }
+            : event,
+        ),
+      )
+      .join('\n');
+
+    const loaded = loadReplayLibraryNdjson(bytes, 'native-aero/old');
+
+    expect(loaded.kind).toBe('loaded');
+    if (loaded.kind !== 'loaded') return;
+    const stuka = hydrateGameSessionFromEvents(live.gameId, loaded.events)
+      .currentState.units['stuka'];
+    expect(stuka.destroyed).toBe(true);
+    expect(stuka.combatState).toEqual({
+      kind: 'aero',
+      state: state(payload),
+    });
+  });
 
   it.each(HOSTILE)('rejects %s', (_name, mutate) => {
     const payload = JSON.parse(JSON.stringify(livePayload)) as Payload;

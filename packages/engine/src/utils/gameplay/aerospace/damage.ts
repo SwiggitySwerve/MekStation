@@ -13,6 +13,8 @@ import { type D6Roller, defaultD6Roller } from '../diceTypes';
 import {
   resolveAerospaceCriticalHit,
   type IAerospaceCriticalResult,
+  type IAerospaceLocationRoll,
+  type IStruckAircraft,
 } from './criticalHits';
 import {
   AerospaceEventType,
@@ -64,6 +66,13 @@ export interface IAerospaceResolveDamageParams {
    * TAC ALWAYS triggers a critical-hit check.
    */
   readonly isTAC?: boolean;
+  /**
+   * The hit location roll, which names what a critical strikes. Damage that
+   * no location roll placed has no critical.
+   */
+  readonly location?: IAerospaceLocationRoll;
+  /** The struck unit's guns, pilot and CASE, for a critical. */
+  readonly unit?: IStruckAircraft;
   /** Injectable d6 roller for crit dice. */
   readonly diceRoller?: D6Roller;
 }
@@ -133,11 +142,13 @@ export function aerospaceResolveDamage(
   // ---- 3. Critical-hit check on TAC or SI-exposing damage ----
   let critical: IAerospaceCriticalResult | undefined;
   const siWasExposed = excess > 0; // armor was gone and damage bled into SI
-  if (params.isTAC || siWasExposed) {
+  if (params.location && (params.isTAC || siWasExposed)) {
     critical = resolveAerospaceCriticalHit({
       unitId,
       arc,
       state,
+      location: params.location,
+      unit: params.unit,
       diceRoller: roller,
     });
     state = critical.state;
@@ -149,6 +160,7 @@ export function aerospaceResolveDamage(
   // ---- 4. Destruction check ----
   let destroyedThisHit = false;
   if (!state.destroyed && state.currentSI <= 0) {
+    // A gun's explosion can take the last of the structure.
     state = { ...state, currentSI: 0, destroyed: true };
     destroyedThisHit = true;
     const ev: IUnitDestroyedEvent = {
@@ -158,7 +170,7 @@ export function aerospaceResolveDamage(
     };
     events.push(ev);
   } else if (state.destroyed && critical) {
-    // The crit pipeline may have set `destroyed` via catastrophic.
+    // The critical itself destroyed it: engine or fuel.
     destroyedThisHit = true;
   }
 

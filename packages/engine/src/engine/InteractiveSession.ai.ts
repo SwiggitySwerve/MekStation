@@ -19,6 +19,8 @@ import {
   type IGameSession,
   type IUnitGameState,
 } from '@/types/gameplay/GameSessionInterfaces';
+import { placeOf } from '@/utils/gameplay/aerospace/flightAttack';
+import { isInFlight } from '@/utils/gameplay/aerospace/flightState';
 import { swarmHostId } from '@/utils/gameplay/battlearmor/swarm';
 import {
   createRetreatTriggeredEvent,
@@ -38,6 +40,7 @@ import { gridWithUnitOccupants } from '@/utils/gameplay/movement/occupancy';
 import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runtimeCapability';
 import { physicalAttackDeclarationsForTurn } from '@/utils/gameplay/physicalAttacks';
 import { physicalAttackLimit } from '@/utils/gameplay/physicalTiming';
+import { sessionFireChoice } from '@/utils/gameplay/sessionThroughFlight';
 import { viewerKnownSessionUnits } from '@/utils/gameplay/viewerVisibility';
 import { entryAt } from '@/utils/indexed';
 
@@ -200,16 +203,23 @@ export function chooseInteractiveWeaponAttack(
 ): IAttackEvent | null {
   // A charging unit has no weapon fire (`physicalAttacks/chargeAndFire.ts`).
   if (unit.madeMovementAttackThisTurn) return null;
-  const session = context.getSession();
+  const { session, mayTarget } = sessionFireChoice(
+    context.getSession(),
+    unit.id,
+  );
+  const shown = session.currentState.units[unit.id] ?? unit;
   const aiUnit = {
     ...toAIUnitState(
-      { ...unit, shieldModes: undefined },
+      { ...unit, ...placeOf(shown), shieldModes: undefined },
       context.weaponsByUnit.get(unit.id) ?? [],
       context.gunneryByUnit.get(unit.id) ?? 4,
     ),
     ...(canTwist ? {} : { torsoTwistRange: undefined }),
   };
-  const enemies = buildEnemyAIUnits(context, context.side);
+  const enemies = buildEnemyAIUnits(
+    { ...context, getSession: () => session },
+    context.side,
+  ).filter(({ unitId }) => mayTarget(unitId));
   const shooter = withAttackSight(aiUnit, enemies, context.grid, {
     currentState: session.currentState,
     events: session.events,
@@ -413,6 +423,8 @@ function emitUnitRetreatedIfNeeded(
   if (
     !postMoveUnit ||
     postMoveUnit.destroyed ||
+    // An aircraft leaves by its flight (gameSessionControlRolls.ts).
+    isInFlight(postMoveUnit) ||
     postMoveUnit.hasEjected ||
     !postMoveUnit.isRetreating ||
     postMoveUnit.hasRetreated ||

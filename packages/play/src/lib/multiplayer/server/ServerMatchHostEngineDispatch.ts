@@ -104,6 +104,9 @@ const ENGINE_INTENT_HANDLERS: EngineIntentHandlers = {
   UnitOrder: (session, intent) => {
     session.giveUnitOrder(intent.unitId, intent.order);
   },
+  Fly: (session, intent) => {
+    session.fly(intent.unitId, intent.orders);
+  },
   Attack: (session, intent) => {
     assertDeclarationOpen(session, intent.attackerId);
     if (

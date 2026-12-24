@@ -4,6 +4,7 @@ import {
   GamePhase,
   type IConvertModeStep,
   type IGameEvent,
+  type IFlownMove,
   type IGoProneStep,
   type IHexCoordinate,
   type IMovementDeclaredPayload,
@@ -56,6 +57,7 @@ export interface IMovementDeclaredEventOptions {
   readonly altitudeControlMpCost?: number;
   /** Hexes entered along the path (MegaMek `delta_distance`). */
   readonly hexesMoved?: number;
+  readonly flight?: IFlownMove;
 }
 
 interface ICreateMovementDeclaredEventInput extends MovementEventContext {
@@ -153,6 +155,7 @@ export function movementDeclaredPayload(
     ...(options?.hexesMoved !== undefined
       ? { hexesMoved: options.hexesMoved }
       : {}),
+    ...(options?.flight ? { flight: options.flight } : {}),
     ...(options?.standUpAttempt ? { standUpAttempt: true } : {}),
     ...(options?.standUpAttempt && options.standUpSucceeded !== undefined
       ? { standUpSucceeded: options.standUpSucceeded }

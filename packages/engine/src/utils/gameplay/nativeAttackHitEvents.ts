@@ -157,6 +157,8 @@ export function resolveGroundedDropshipCoverHit(input: {
           state: target.state,
           arc: hit.arc,
           isTAC: hit.isTAC,
+          location: { direction: hit.direction, total: hit.roll.total },
+          unit: ship,
           damage,
           diceRoller: d6Roller,
         },

@@ -1,5 +1,6 @@
 import type { IPlannedMovement } from '@/lib/battle-session/planning/plannedOrders';
 import type { IRuntimeMovementStateChangedPayload } from '@/types/gameplay/GameSessionMovementEvents';
+import type { IAircraftOrders } from '@/utils/gameplay/aerospace/flightState';
 
 import { getPrefersReducedMotion } from '@/hooks/useReducedMotion';
 import {
@@ -99,6 +100,70 @@ export function commitPlannedMovementLogic(
     fallbackMode: plannedMovement.movementType,
   });
 
+  set({
+    session: nextSession,
+    interactivePhase: InteractivePhase.SelectUnit,
+    plannedMovement: null,
+    validMovementHexes: [],
+    ui: { ...get().ui, selectedUnitId: null },
+  });
+  return true;
+}
+
+/**
+ * Fly an aircraft by its orders, or pass its move (`orders` null), which flies
+ * it straight on. A recorded flight is animated and clears the selection.
+ *
+ * Returns false when nothing was done or the orders were refused; the session
+ * then keeps the engine's refusal and the caller keeps the draft.
+ */
+export function commitFlightLogic(
+  get: GetFn,
+  set: SetFn,
+  unitId: string,
+  orders: IAircraftOrders | null,
+): boolean {
+  const { interactiveSession, session } = get();
+  if (!interactiveSession) return false;
+  const currentPhase =
+    session?.currentState.phase ?? interactiveSession.getState().phase;
+  if (
+    !allowIntentInPhase({
+      currentPhase,
+      requiredPhase: GamePhase.Movement,
+      intent: 'movement',
+    })
+  ) {
+    return false;
+  }
+  const beforeSession = interactiveSession.getSession();
+  const unit = beforeSession.currentState.units[unitId];
+  if (!unit) return false;
+
+  if (orders) interactiveSession.fly(unitId, orders);
+  else interactiveSession.passActivation(unitId);
+
+  const nextSession = interactiveSession.getSession();
+  const flew = nextSession.events
+    .slice(beforeSession.events.length)
+    .some(
+      (event) =>
+        event.type === GameEventType.MovementDeclared &&
+        (event.payload as IMovementDeclaredPayload).unitId === unitId,
+    );
+  if (orders && !flew) {
+    set({ session: nextSession });
+    return false;
+  }
+  if (flew) {
+    enqueueCommittedMovementAnimation({
+      session: nextSession,
+      unitId,
+      initialFacing: unit.facing,
+      fallbackPath: [],
+      fallbackMode: MovementType.Walk,
+    });
+  }
   set({
     session: nextSession,
     interactivePhase: InteractivePhase.SelectUnit,

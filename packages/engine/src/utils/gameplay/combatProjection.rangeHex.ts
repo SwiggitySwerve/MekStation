@@ -1,6 +1,7 @@
 import type {
   ICombatRangeHex,
   IHexCoordinate,
+  IUnitToken,
   IWeaponStatus,
 } from '@/types/gameplay';
 
@@ -8,6 +9,7 @@ import { classifyLOS } from '@/utils/overlays/losClassifier';
 
 import type { ICombatProjectionInput } from './combatProjection.types';
 
+import { placeOf, unitsPassing } from './aerospace/flightAttack';
 import { canWeaponFireIndirectly } from './attackLegality';
 import { attackingUnitIdsForState } from './attackResolutionLifecycle';
 import { expectedDamageForProjection } from './combatProjection.expectedDamage';
@@ -428,6 +430,52 @@ function buildCombatRangeHex(
   };
 }
 
+/**
+ * The projection of a hex. For a shot from or at an aircraft in flight the two
+ * units are shown where they pass each other, as the engine resolves it.
+ */
+function rangeHexThroughFlight(
+  input: IPreparedProjectionInput,
+  hex: IHexCoordinate,
+): ICombatRangeHex {
+  const { attacker, combatState, targetUnitId, tokens } = input;
+  if (!combatState) return buildCombatRangeHex(input, hex);
+  const contacts = targetIdsAtHex(hex, attacker, tokens).filter(
+    ({ attackable }) => attackable,
+  );
+  const target =
+    contacts.find(({ unitId }) => unitId === targetUnitId) ?? contacts[0];
+  const units = target
+    ? unitsPassing(combatState.units, attacker.unitId, target.unitId)
+    : combatState.units;
+  const shown = target && units[target.unitId];
+  if (!shown || units === combatState.units)
+    return buildCombatRangeHex(input, hex);
+  const place = (token: IUnitToken): IUnitToken => {
+    const unit = units[token.unitId];
+    return unit && unit !== combatState.units[token.unitId]
+      ? { ...token, ...placeOf(unit) }
+      : token;
+  };
+  return {
+    ...buildCombatRangeHex(
+      {
+        ...input,
+        attacker: place(attacker),
+        combatState: { ...combatState, units },
+        tokens: tokens
+          .filter(
+            ({ unitId, side }) =>
+              side === attacker.side || unitId === target.unitId,
+          )
+          .map(place),
+      },
+      shown.position,
+    ),
+    hex,
+  };
+}
+
 export function deriveCombatRangeHexes({
   attacker,
   ...input
@@ -451,7 +499,7 @@ export function deriveCombatRangeHexes({
   });
 
   return input.hexes.map((hex) =>
-    buildCombatRangeHex(
+    rangeHexThroughFlight(
       {
         ...input,
         attacker,

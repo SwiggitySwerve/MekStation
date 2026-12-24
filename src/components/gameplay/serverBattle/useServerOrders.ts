@@ -94,6 +94,11 @@ export function useServerOrders(
         });
       },
       holdFire: pass,
+      commitFlight: (unitId, orders) => {
+        if (unitId !== actor || state.phase !== GamePhase.Movement) return;
+        if (orders) send({ kind: 'Fly', unitId, orders });
+        else pass();
+      },
       hexAttackWeapons: weaponsOf,
       commitHexAttack: (order) => {
         if (!actor || state.phase !== GamePhase.WeaponAttack) return;

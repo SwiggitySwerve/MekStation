@@ -7,6 +7,8 @@
  * this struct is owned by the combat engine.
  */
 
+import type { Facing, IHexCoordinate } from '@/types/gameplay';
+
 import { AerospaceArc } from '../../../types/unit/AerospaceInterfaces';
 
 // ============================================================================
@@ -55,6 +57,31 @@ export enum AerospaceAttackDirection {
 // Combat state
 // ============================================================================
 
+/** How an aircraft goes off the map: to come back, or for good. */
+export type FlightExit = 'return' | 'for-good';
+
+/** What the last flight left behind. The path is that of the current turn. */
+export interface IFlightState {
+  /** The hexes flown over this turn, the start first; empty before the move. */
+  readonly path: readonly IHexCoordinate[];
+  /** The facing with which each hex of `path` was left. */
+  readonly facings: readonly Facing[];
+  /** Hexes flown straight since the last turn, over earlier rounds as well. */
+  readonly straightHexes: number;
+  readonly thrust: number;
+  /** The most thrust spent without entering a new hex. */
+  readonly thrustInOneHex: number;
+  readonly overThrust?: true;
+  /** Altitudes lost by flying down this turn. */
+  readonly descent: number;
+  /** It crossed the edge and is off the map from the next turn. */
+  readonly exit?: FlightExit;
+  /** The unit on the ground it struck this turn. */
+  readonly struck?: string;
+  /** The altitude of that strike has been paid. */
+  readonly pulledUp?: true;
+}
+
 /**
  * Aerospace combat state carried for the duration of a battle.
  *
@@ -90,6 +117,9 @@ export interface IAerospaceCombatState {
    * they were counted.
    */
   engineHits?: number;
+  /** Sensor and fire control hits taken; absent until the first. */
+  sensorHits?: number;
+  fcsHits?: number;
   /** True while the unit has flown off the board. */
   offMap: boolean;
   /**
@@ -127,13 +157,21 @@ export interface IAerospaceCombatState {
   airborneState: AerospaceAirborneState;
   /** Opposing aerospace unit this unit is dogfighting, when any. */
   dogfightWith?: string;
+  /** A small craft that hovers instead of flying forwards. */
+  readonly spheroid?: true;
+  /** Absent until the first flight, and in battles recorded without flight. */
+  flight?: IFlightState;
+  /** Off the map and due: its next move brings it back in. */
+  returning?: true;
 }
 
 /** The hit that puts the engine, and with it the aircraft, out (Aero.java:2012). */
 export const MAX_ENGINE_HITS = 3;
 
 /** Small craft and DropShips have sides where fighters have wings. */
-function hasSides(state: Pick<IAerospaceCombatState, 'armorByArc'>): boolean {
+export function hasSides(
+  state: Pick<IAerospaceCombatState, 'armorByArc'>,
+): boolean {
   return state.armorByArc.leftSide !== undefined;
 }
 
@@ -264,6 +302,7 @@ export function createAerospaceCombatState(params: {
   readonly airborneState?: AerospaceAirborneState;
   /** Dogfight opponent if the scenario starts mid-dogfight. */
   readonly dogfightWith?: string;
+  readonly spheroid?: true;
 }): IAerospaceCombatState {
   const altitude = params.altitude ?? 1;
   const currentVelocity = params.currentVelocity ?? 0;
@@ -290,6 +329,7 @@ export function createAerospaceCombatState(params: {
     airborneState:
       params.airborneState ?? (altitude === 0 ? 'grounded' : 'airborne'),
     dogfightWith: params.dogfightWith,
+    ...(params.spheroid ? { spheroid: true as const } : {}),
     baseSafeThrust: params.safeThrust,
     baseMaxThrust: params.maxThrust,
   };

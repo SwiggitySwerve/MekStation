@@ -12,6 +12,7 @@ import {
   declareMovementIntent,
   declarePhysicalIntent,
   endPhaseIntent,
+  flyIntent,
   passActivationIntent,
   requestSpotIntent,
   switchStealthArmorIntent,
@@ -55,6 +56,10 @@ export function hostedBattleIntent(
     case 'ChooseC3Network': {
       const { unitId, peerId } = order;
       return chooseC3NetworkIntent(peer, { unitId, peerId });
+    }
+    case 'Fly': {
+      const { unitId, orders } = order;
+      return flyIntent(peer, { unitId, orders });
     }
     case 'UnitOrder': {
       const { unitId, order: given } = order;

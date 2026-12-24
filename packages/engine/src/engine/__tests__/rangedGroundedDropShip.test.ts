@@ -306,7 +306,7 @@ describe('grounded DropShip intercepting direct fire at a standing Mech', () => 
       makeMediumLaser('second', { damage: 20 }),
       makeMediumLaser('third'),
     ];
-    const dice = [4, 5, 2, 3, 3, 4, 4, 5, 2, 3, 3, 4, 3, 4, 1, 4, 5, 2, 3];
+    const dice = [4, 5, 2, 3, 3, 4, 4, 5, 2, 3, 3, 4, 3, 4, 4, 5, 2, 3];
     const { events, live, runner, die } = resolveBoth(
       session,
       dice,

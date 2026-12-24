@@ -44,6 +44,7 @@ import { recordedHouseRulesSchema } from '@/types/gameplay/HouseRules';
 import { TerrainType } from '@/types/gameplay/TerrainTypeDefinitions';
 import { SPA_UNIT_TYPES } from '@/types/pilot/SPADesignation';
 import { Era } from '@/types/temporal/Era';
+import { AerospaceArc } from '@/types/unit/AerospaceArcTypes';
 import {
   GroundMotionType,
   SquadMotionType,
@@ -390,6 +391,7 @@ const aerospaceInitSchema = z
       .enum(['grounded', 'taking-off', 'airborne', 'landing'])
       .optional(),
     dogfightWith: z.string().optional(),
+    spheroid: z.literal(true).optional(),
   })
   .strict();
 
@@ -764,6 +766,8 @@ export const gameUnitSchema = z
           damage: finiteNumber,
           longRange: finiteNumber,
           ammoType: z.string().optional(),
+          name: z.string().optional(),
+          arc: z.nativeEnum(AerospaceArc).optional(),
         }),
       )
       .optional(),

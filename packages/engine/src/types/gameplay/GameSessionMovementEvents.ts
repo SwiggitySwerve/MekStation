@@ -17,6 +17,24 @@ import type {
 
 export type StandUpMode = 'normal' | 'careful';
 
+/** The part of a move only an aircraft in flight has. */
+export interface IFlownMove {
+  /** Velocity and altitude at the end of the move. */
+  readonly velocity: number;
+  readonly altitude: number;
+  /** The facing with which each hex of the move's `path` was left. */
+  readonly facings: readonly Facing[];
+  /** Hexes flown straight since the last turn, over earlier rounds as well. */
+  readonly straightHexes: number;
+  /** The most thrust spent without entering a new hex. */
+  readonly thrustInOneHex: number;
+  readonly overThrust?: true;
+  /** It flew over the edge: to come back, or for good. */
+  readonly exit?: 'return' | 'for-good';
+  /** It came back onto the map at `from`. */
+  readonly entered?: true;
+}
+
 /**
  * Movement declared event payload.
  */
@@ -103,6 +121,8 @@ export interface IMovementDeclaredPayload {
    * compat. Discriminated union keyed on `kind`.
    */
   readonly steps?: readonly IMovementStep[];
+  /** Set when an aircraft flew this move. */
+  readonly flight?: IFlownMove;
 }
 
 /**

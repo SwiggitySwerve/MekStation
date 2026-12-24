@@ -28,6 +28,7 @@ import {
 } from '@/utils/construction/contractBVUnitAdapter';
 import { calculateHeatDissipation } from '@/utils/construction/heatSinkCalculations';
 import { arcArmorKey } from '@/utils/gameplay/aerospace/state';
+import { weaponFirepowerFromWeapons } from '@/utils/gameplay/crippledUnit';
 
 import type { IAdaptedUnit, IAdaptUnitOptions } from '../types';
 
@@ -41,6 +42,7 @@ import {
   extractWeapons,
   ammoFromWeapons,
   ammoConstructionFromState,
+  aerospaceMountArc,
 } from './CompendiumAdapter.weapons';
 
 export function tryAdaptAerospaceUnit(
@@ -115,6 +117,11 @@ export function tryAdaptAerospaceUnit(
     fuelPoints: definition.fuel,
     safeThrust,
     maxThrust,
+    // Aero.java:3154 (MegaMek 48fcb2f64): an aircraft starts at altitude 5.
+    altitude: 5,
+    ...(/spheroid/i.test(definition.motionType ?? '')
+      ? { spheroid: true as const }
+      : {}),
   };
   const source = {
     ...definition,
@@ -135,6 +142,14 @@ export function tryAdaptAerospaceUnit(
     ...hydrateAmmoStateFromFullUnit(fullUnit),
     ...oneShotAmmoState(weapons),
   };
+  // Any CASE halves what an exploding gun takes (Aero.java:1951-1961), and a
+  // Clan fighter has it wherever something can explode (Aero.java:1914-1945).
+  const hasCase =
+    (definition.equipment ?? []).some((item) =>
+      /^(is|cl)case/i.test(item.id),
+    ) ||
+    (definition.techBase === 'CLAN' && unitType !== UnitType.SMALL_CRAFT);
+  const ammo = ammoFromWeapons(weapons, ammoState);
   const side = options.side ?? GameSide.Player;
   return {
     id: fullUnit.id,
@@ -164,7 +179,12 @@ export function tryAdaptAerospaceUnit(
     bv: bv.breakdown.final,
     destroyedLocations: [],
     destroyedEquipment: [],
-    ammo: ammoFromWeapons(weapons, ammoState),
+    ...(hasCase && {
+      caseProtection: Object.fromEntries(
+        Object.keys(armor).map((arc) => [arc, 'case' as const]),
+      ),
+    }),
+    ammo,
     ammoState,
     ammoConstruction: ammoConstructionFromState(ammoState, weapons),
     pilotWounds: 0,
@@ -176,6 +196,10 @@ export function tryAdaptAerospaceUnit(
     tonnage,
     unitHeight: unitHeightFromUnitData(fullUnit),
     weapons: battleWeapons(weapons),
+    // A weapon critical picks a gun of the struck arc and explodes it by name.
+    weaponFirepowerById: weaponFirepowerFromWeapons(weapons, ammo, (weapon) =>
+      aerospaceMountArc(weapon.location),
+    ),
     walkMP: safeThrust,
     runMP: maxThrust,
     jumpMP: 0,

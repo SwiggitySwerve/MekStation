@@ -3,6 +3,7 @@
  * advance the authoritative state. No persistence or outcome subscribers.
  */
 import { weaponFireModesOf } from '@/engine/aiAttackDeclaration';
+import { chooseAIFlight } from '@/engine/aiFlight';
 import { giveGearOrder } from '@/engine/aiGearOrders';
 import { chooseAIMovement } from '@/engine/aiMovementPlanning';
 import {
@@ -26,6 +27,7 @@ import { BotPlayer } from '@/simulation/ai/BotPlayer';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { MAX_TURNS } from '@/simulation/runner/SimulationRunnerConstants';
 import { GamePhase, GameStatus, MovementType } from '@/types/gameplay';
+import { isInFlight } from '@/utils/gameplay/aerospace/flightState';
 import { opposingSide } from '@/utils/gameplay/morale/moraleShift';
 import { gridWithUnitOccupants } from '@/utils/gameplay/movement/occupancy';
 import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runtimeCapability';
@@ -67,6 +69,11 @@ export function chooseCampaignAction(battle: ICampaignBattle): CampaignAction {
   const context = { ...maps, side, getSession: () => session, grid, botPlayer };
   const gunnery = maps.gunneryByUnit.get(unitId);
   if (gunnery === undefined) throw new Error('Missing campaign pilot');
+  if (phase === GamePhase.Movement && isInFlight(unit)) {
+    // A pass flies the aircraft straight on.
+    const orders = chooseAIFlight(session, unitId, grid);
+    return orders ? { kind: 'Fly', unitId, orders } : pass;
+  }
   if (phase === GamePhase.Movement) {
     if (
       shouldClearRotaryJams(unit, maps.weaponsByUnit.get(unitId) ?? []) &&

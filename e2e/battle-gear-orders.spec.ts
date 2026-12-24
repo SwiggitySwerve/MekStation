@@ -493,3 +493,38 @@ test('an Atlas dumps an ammunition bin from its unit actions @game', async ({
     )
     .toContain('ordered');
 });
+
+test('a Stuka turns, flies its orders and takes no ground moves @game', async ({
+  page,
+}, info) => {
+  await startMovement(page, 'aerospace:stuka-stu-k5', 'Stuka STU-K5');
+  const flight = page.getByRole('group', { name: 'Flight Orders' });
+  const fly = flight.getByRole('button', { name: 'Fly', exact: true });
+  await onBothScreens(page, info, 'flight', async () => {
+    await openOrders(page);
+    await expect(flight).toBeVisible();
+    await fly.scrollIntoViewIfNeeded();
+    await expect(fly).toBeInViewport({ ratio: 1 });
+    await expect(fly).toBeEnabled();
+    // The ground movement panel stays away.
+    await expect(page.getByText(/Commit Move/)).toHaveCount(0);
+    await expect(
+      page.getByRole('button', { name: 'Pass activation', exact: true }),
+    ).toHaveCount(0);
+  });
+  await flight.getByRole('button', { name: 'Turn Left' }).click();
+  await flight.getByRole('button', { name: 'Increase Altitude' }).click();
+  await onBothScreens(page, info, 'flight-turned', async () => {
+    await openOrders(page);
+    await expect(
+      flight.getByRole('list', { name: 'Ordered Turns' }),
+    ).toBeVisible();
+    await expect(fly).toBeEnabled();
+  });
+  const before = await playerUnit(page);
+  await fly.click();
+  await expect
+    .poll(async () => (await playerUnit(page)).position)
+    .not.toEqual(before.position);
+  await onBothScreens(page, info, 'flown', async () => {});
+});

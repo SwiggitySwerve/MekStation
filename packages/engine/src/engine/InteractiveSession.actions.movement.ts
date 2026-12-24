@@ -14,6 +14,7 @@ import {
   type IHexGrid,
   type IMovementCapability,
 } from '@/types/gameplay/HexGridInterfaces';
+import { isInFlight } from '@/utils/gameplay/aerospace/flightState';
 import { applyAirMekLandingControlPSR } from '@/utils/gameplay/airMekLandingPsr';
 import {
   appendShakeOffSwarm,
@@ -53,6 +54,7 @@ import {
   commitFailedStandUpMovement,
   inPlaceWalkHeat,
 } from './InteractiveSession.actions.failedStand';
+import { lockMovementOrFlyOn } from './InteractiveSession.actions.flight';
 import {
   appendInteractiveMovementInvalid,
   hullDownEntryInvalidDetails,
@@ -99,6 +101,22 @@ export function applyInteractiveSessionMovement(
   if (!unit) return input.session;
 
   const from = unit.position;
+  if (isInFlight(unit)) {
+    if (input.movementType === MovementType.Stationary)
+      return lockMovementOrFlyOn(input.session, input.unitId, input.grid);
+    return appendInteractiveMovementInvalid({
+      session: input.session,
+      unitId: input.unitId,
+      from,
+      to: input.to,
+      facing: input.facing,
+      movementType: input.movementType,
+      reason: 'NoLegalPath',
+      details: 'An aircraft in the air moves by flight orders',
+      mpCost: 0,
+      heatGenerated: 0,
+    });
+  }
   const pendingConversion = pendingConversionMovementCost(unit);
   const pendingAltitudeControl = pendingAltitudeControlMovementCost(unit);
   const gridWithOccupants = gridWithUnitOccupants(

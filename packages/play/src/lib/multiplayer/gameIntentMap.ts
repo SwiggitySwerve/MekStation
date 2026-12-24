@@ -19,6 +19,7 @@
 
 import type { IVolleyGroup } from '@/engine/InteractiveSession.actions.attack';
 import type { IHexCoordinate } from '@/types/gameplay/HexGridInterfaces';
+import type { IAircraftOrders } from '@/utils/gameplay/aerospace/flightState';
 import type { IHexAttackOrder } from '@/utils/gameplay/hexAttack';
 
 import { PHYSICAL_ATTACK_LIMBS } from '@/types/gameplay/GameSessionAttackEvents';
@@ -35,6 +36,7 @@ import {
   ClearWeaponJamIntentSchema,
   SwitchEquipmentIntentSchema,
   UnitOrderIntentSchema,
+  FlyIntentSchema,
   C3NetworkIntentSchema,
   MoveIntentSchema,
   type IIntentPayload,
@@ -106,6 +108,11 @@ export interface ISwitchEquipmentPayload {
 export interface IUnitOrderPayload {
   readonly unitId: string;
   readonly order: UnitOrder;
+}
+
+export interface IFlyPayload {
+  readonly unitId: string;
+  readonly orders: IAircraftOrders;
 }
 
 export interface IChooseC3NetworkPayload {
@@ -253,6 +260,13 @@ export function unitOrderIntent(
   return { type: 'giveUnitOrder', payload, authorPeerId };
 }
 
+export function flyIntent(
+  authorPeerId: string,
+  payload: IFlyPayload,
+): IGameIntent {
+  return { type: 'fly', payload, authorPeerId };
+}
+
 export function chooseC3NetworkIntent(
   authorPeerId: string,
   payload: IChooseC3NetworkPayload,
@@ -378,6 +392,7 @@ const SERVER_INTENT_MAPPERS: Partial<
     parsedAs('SwitchEquipment', SwitchEquipmentIntentSchema)(payload),
   giveUnitOrder: (payload) =>
     parsedAs('UnitOrder', UnitOrderIntentSchema)(payload),
+  fly: (payload) => parsedAs('Fly', FlyIntentSchema)(payload),
   chooseC3Network: (payload) =>
     parsedAs('ChooseC3Network', C3NetworkIntentSchema)(payload),
   declareAttack: toAttackIntent,

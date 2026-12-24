@@ -195,6 +195,9 @@ export function projectAIUnit(
     ...(unit.combatState?.kind !== undefined
       ? { combatStateKind: unit.combatState.kind }
       : {}),
+    ...(unit.combatState?.kind === 'aero'
+      ? { combatState: unit.combatState }
+      : {}),
     ...(!tracksHeat(unit) && { tracksHeat: false }),
     ...(projectedAirborne !== undefined
       ? { isAirborne: projectedAirborne }

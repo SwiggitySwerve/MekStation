@@ -18,7 +18,10 @@ const THRUST_PER_ALTITUDE = 2;
 /** The highest altitude (AllowedDeploymentHelper.java:204). */
 export const MAX_ALTITUDE = 10;
 
-export type FlightKind = 'fighter' | 'conventional' | 'smallCraft';
+/** Most hexes a spheroid drifts in a turn (MoveStep.java:1908-1912). */
+export const SPHEROID_HEXES = 8;
+
+export type FlightKind = 'fighter' | 'conventional' | 'smallCraft' | 'spheroid';
 
 export interface IFlightTurn {
   /** Hexes flown this turn before the aircraft turns. */
@@ -32,6 +35,8 @@ export interface IFlightOrders {
   /** The altitude at the end of the turn. */
   readonly altitude: number;
   readonly turns: readonly IFlightTurn[];
+  /** Hexes a spheroid drifts; every other aircraft flies its velocity. */
+  readonly hexes?: number;
 }
 
 export interface IFlyingAircraft {
@@ -93,6 +98,8 @@ export function turnOffer(input: {
   readonly turnsSinceEight: number;
 }): TurnOffer {
   const { kind, velocity } = input;
+  // MoveStep.java:4676: a spheroid spins as it likes.
+  if (kind === 'spheroid') return { allowed: true, thrust: 0 };
   const free = freeTurnAfter(kind, velocity);
   if (input.straightHexes >= free) return { allowed: true, thrust: 0 };
   if (kind === 'conventional') {
@@ -136,6 +143,13 @@ export function flyPath(
   if (!Number.isInteger(altitude) || altitude < 1 || altitude > MAX_ALTITUDE)
     return refused(`The altitude must be 1 to ${MAX_ALTITUDE}`);
 
+  const hexes =
+    kind === 'spheroid' ? (orders.hexes ?? 0) : velocity * HEXES_PER_VELOCITY;
+  if (kind === 'spheroid' && velocity !== 0)
+    return refused('A spheroid hovers and has no velocity');
+  if (kind === 'spheroid' && !(hexes >= 0 && hexes <= SPHEROID_HEXES))
+    return refused(`A spheroid drifts at most ${SPHEROID_HEXES} hexes`);
+
   let thrust = Math.abs(velocity - aircraft.velocity);
   let sinceHex = thrust;
   let thrustInOneHex = 0;
@@ -145,7 +159,8 @@ export function flyPath(
   const path: IHexCoordinate[] = [aircraft.position];
   const facings: Facing[] = [];
   const turns = [...orders.turns];
-  const hexes = velocity * HEXES_PER_VELOCITY;
+  // One thrust carries a spheroid eight hexes (MoveStep.java:754-758).
+  if (kind === 'spheroid' && hexes > 0) thrust = sinceHex = 1;
 
   for (let flown = 0; flown <= hexes; flown++) {
     while (turns[0]?.afterHexes === flown) {
@@ -184,6 +199,12 @@ export function flyPath(
   const climb = Math.max(0, altitude - aircraft.altitude) * THRUST_PER_ALTITUDE;
   thrust += climb;
   thrustInOneHex = Math.max(thrustInOneHex, sinceHex + climb);
+  // A spheroid sinks without thrust or a descent, any other aircraft when it
+  // stalls over the map (MovePathHandler.java:1396-1430).
+  const sinks =
+    kind === 'spheroid'
+      ? thrust === 0 && altitude === aircraft.altitude
+      : velocity === 0;
   if (thrust > maxThrust)
     return refused(`It needs ${thrust} thrust and has ${maxThrust}`);
 
@@ -193,7 +214,7 @@ export function flyPath(
       path,
       facings,
       velocity,
-      altitude,
+      altitude: sinks ? altitude - 1 : altitude,
       straightHexes,
       thrust,
       thrustInOneHex,

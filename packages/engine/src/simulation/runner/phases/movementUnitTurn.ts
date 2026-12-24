@@ -13,6 +13,8 @@ import {
   type IMovementDeclaredPayload,
   MovementType,
 } from '@/types/gameplay';
+import { flyByComputer } from '@/utils/gameplay/aerospace/flightAction';
+import { isInFlight } from '@/utils/gameplay/aerospace/flightState';
 import { swarmHostId } from '@/utils/gameplay/battlearmor/swarm';
 import { releaseSwarm } from '@/utils/gameplay/battlearmor/swarmState';
 import { createSwarmDismountedEvent } from '@/utils/gameplay/gameEvents/battleArmor';
@@ -93,6 +95,16 @@ export function runMovementUnitTurn(
   let { currentState } = options;
   let unit = currentState.units[unitId];
   if (!unit || shouldSkipMovementUnit(unit)) return currentState;
+  if (isInFlight(unit)) {
+    const enemies = Object.values(currentState.units).filter(
+      ({ side }) => side !== unit?.side,
+    );
+    return applyRunnerCombatLog(currentState, options, unitId, (log) =>
+      flyByComputer(log, unitId, enemies, options.grid).events.slice(
+        log.events.length,
+      ),
+    );
+  }
   // A unit that clears a jam still moves, at a walk at most.
   if (shouldClearRotaryJams(unit, weaponsByUnit?.get(unitId) ?? [])) {
     currentState = orderJamCleared(currentState, events, gameId, unitId);

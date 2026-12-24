@@ -316,6 +316,7 @@ const WHOLE_UNIT_PARTS: ReadonlySet<string> = new Set([
   'copilot',
   'driver',
   'engine',
+  'fcs',
   'gyro',
   'life_support',
   MOTIVE_SYSTEM,

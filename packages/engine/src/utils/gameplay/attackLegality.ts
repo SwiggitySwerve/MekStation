@@ -28,6 +28,7 @@ import type { WeaponFireMode } from '@/types/gameplay/IndirectFireInterfaces';
 import { getFrontCombatLocation } from '@/types/gameplay/CombatLocationHelpers';
 import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
 
+import { flightAttackBlockedReason } from './aerospace/flightAttack';
 import { groundToAirIndirectWeaponBlockedReason } from './aerospace/groundToAir';
 import { swarmHostId } from './battlearmor/swarm';
 import {
@@ -586,6 +587,8 @@ export function evaluateAttackDeclaration(input: {
   const [first] = declaredAttacksForTurn(input.session, input.attackerId);
   const unavailable =
     nativeDamageTargetBlockedReason(input.targetUnit) ??
+    (input.targetUnit &&
+      flightAttackBlockedReason(input.attackerUnit, input.targetUnit)) ??
     stealthSecondaryTargetBlockedReason(
       input.targetUnit,
       input.targetId,

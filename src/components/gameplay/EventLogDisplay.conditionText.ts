@@ -11,6 +11,7 @@ import type { ObjectiveSide } from '@/types/scenario/ScenarioInterfaces';
 import {
   GameEventType,
   GameSide,
+  type IAircraftCrashedPayload,
   type IAmmoConsumedPayload,
   type IAmmoExplosionPayload,
   type IAMSInterceptionPayload,
@@ -177,6 +178,16 @@ function gmCorrectionText(p: IGmCorrectionAppliedPayload): string {
     case 'objective':
       return `Objective: ${objectiveSide(p.controlSide)} holds it, ${plural(p.holdProgress, 'turn')} held`;
   }
+}
+
+function crashText({ damage, landing, lost }: IAircraftCrashedPayload): string {
+  const roll = landing
+    ? rollComparison(landing.roll, landing.targetNumber)
+    : '';
+  if (lost)
+    return lost === 'water' ? 'Crashed into water' : 'Crashed off the map';
+  if (landing?.passed) return `Landed in an emergency${roll}`;
+  return `${landing ? 'Failed to land' : 'Crashed'}: ${damage} damage${roll}`;
 }
 
 function flightText(p: IVTOLCrashCheckPayload): string {
@@ -394,6 +405,10 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
         `EMP mine: ${{ none: 'no effect', interference: 'systems disrupted', shutdown: 'shut down' }[p.effect]} (rolled ${p.modifiedRoll})`,
     ),
   [GameEventType.UnitStuck]: condition('Stuck in the terrain'),
+  [GameEventType.AircraftCrashed]: condition<IAircraftCrashedPayload>(
+    'Came down',
+    crashText,
+  ),
   [GameEventType.UnitStood]: condition<IUnitStoodPayload>('Stood up', (p) =>
     p.automaticSuccessReason
       ? 'Stood up (automatic)'

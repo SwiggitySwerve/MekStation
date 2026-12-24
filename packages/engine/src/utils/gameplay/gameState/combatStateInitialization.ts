@@ -118,6 +118,7 @@ function buildAerospaceCombatState(
     nextVelocity: init.nextVelocity,
     airborneState: init.airborneState,
     dogfightWith: init.dogfightWith,
+    spheroid: init.spheroid,
   });
   // The factory also records the repair ceilings. Keep them independent
   // of the current damage carried by the campaign.
