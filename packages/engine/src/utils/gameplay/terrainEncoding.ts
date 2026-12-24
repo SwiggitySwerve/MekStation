@@ -24,6 +24,8 @@ export function hasFeatureMetadata(feature: ITerrainFeature): boolean {
     feature.fuelTankId !== undefined ||
     feature.isOnFire !== undefined ||
     feature.isFrozen !== undefined ||
+    feature.justLit !== undefined ||
+    feature.smokeClouds !== undefined ||
     feature.cliffTopExits !== undefined
   );
 }

@@ -698,6 +698,15 @@ export interface IUnitGameState {
   readonly empInterferenceTurns?: number;
   /** Remaining EMP minefield shutdown duration in turns. */
   readonly empShutdownTurns?: number;
+  /**
+   * iATM Improved Magnetic Pulse warheads that hit this turn and the turn
+   * before; on a battle armor squad, the troopers disabled
+   * (damage/improvedMagneticPulse.ts).
+   */
+  readonly impHits?: number;
+  readonly impHitsLastTurn?: number;
+  /** Not fusion powered: such a unit loses no MP and takes no pulse heat. */
+  readonly nonFusionEngine?: boolean;
   /** Ammo bin state tracking */
   readonly ammoState?: Record<string, IAmmoSlotState>;
   /**
@@ -942,7 +951,9 @@ export interface IGameTerrainOverride {
   readonly reason?:
     | 'battlefield_wreckage'
     | 'damageable_cover_hit'
-    | 'weapons_fire';
+    | 'weapons_fire'
+    | 'fire'
+    | 'smoke';
   readonly sourceEventId?: string;
   readonly sourceUnitId?: string;
   readonly optionalRule?: string;
@@ -1032,6 +1043,8 @@ export interface IGameState {
   readonly c3State?: IC3NetworkState;
   /** Event-sourced terrain mutations keyed by canonical `"q,r"` hex. */
   readonly terrainOverrides?: Record<string, IGameTerrainOverride>;
+  /** Where the wind blows, once a fire has burned. */
+  readonly windDirection?: Facing;
   /** Represented battle-wide minefield damage keyed by canonical `"q,r"` hex. */
   readonly minefields?: Readonly<Record<string, IRepresentedMinefieldState>>;
   /** Represented carryable ground objects keyed by object id. */

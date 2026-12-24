@@ -131,6 +131,10 @@ export function chooseCampaignAction(battle: ICampaignBattle): CampaignAction {
     const { targetId, weapons: weaponIds, secondaryFacing } = proposal.payload;
     const modesByWeaponId = weaponFireModesOf(proposal.payload);
     const aimedLocation = proposal.payload.aimedLocations?.[targetId];
+    // The computer calls a direction, never the bare cost of one.
+    const calledShots = proposal.payload.calledShots as
+      | Extract<CampaignAction, { kind: 'Attack' }>['calledShots']
+      | undefined;
     return {
       kind: 'Attack',
       attackerId: unitId,
@@ -140,6 +144,7 @@ export function chooseCampaignAction(battle: ICampaignBattle): CampaignAction {
         ? { modesByWeaponId }
         : {}),
       ...(composed && aimedLocation ? { aimedLocation } : {}),
+      ...(composed && calledShots ? { calledShots } : {}),
       ...(secondaryFacing !== undefined ? { secondaryFacing } : {}),
     };
   }

@@ -523,7 +523,18 @@ it('keeps about 600 mounts on about 100 bodies searchable and paged, building th
         : [];
     }),
   );
-  const chosen = designs.slice(0, 600);
+  // Take one design of every body, then a second, until there are 600. A body
+  // with many variants can then never crowd the others out of the sample.
+  const turns = new Map<string, number>();
+  const chosen = designs
+    .map((design) => {
+      const turn = turns.get(design.body.referenceId) ?? 0;
+      turns.set(design.body.referenceId, turn + 1);
+      return { design, turn };
+    })
+    .sort((a, b) => a.turn - b.turn)
+    .slice(0, 600)
+    .map(({ design }) => design);
   expect(chosen).toHaveLength(600);
   const bodies = new Set(chosen.map((d) => d.body.referenceId)).size;
   expect(bodies).toBeGreaterThanOrEqual(80);
@@ -597,12 +608,15 @@ it('keeps about 600 mounts on about 100 bodies searchable and paged, building th
     expect(
       catalog.getByText('1–' + byChassis + ' of ' + byChassis),
     ).toBeVisible();
-  const code = chosen[321];
+  // Any variant code from the middle on that is rare enough for one page.
+  const rare = chosen.findIndex((d, n) => n >= 321 && named(d.variant) <= 12);
+  expect(rare).toBeGreaterThanOrEqual(321);
+  const code = chosen[rare];
   const sameCode = named(code.variant);
   expect(await search(code.variant)).toBe(Math.min(12, sameCode));
   expect(
     catalog.getByRole('button', {
-      name: 'Preview ' + code.chassis + ' ' + code.variant + ' · Rack 321',
+      name: 'Preview ' + code.chassis + ' ' + code.variant + ' · Rack ' + rare,
     }),
   ).toBeVisible();
   expect(await search('Rack 517')).toBe(1);

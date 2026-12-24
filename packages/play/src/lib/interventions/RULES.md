@@ -27,12 +27,16 @@ successful approvals.
   version comparison requires a separate transport contract. These rules do not
   cover the local application path for co-op time corrections.
 - Advance Phase is event-backed through `InteractiveSession.advancePhase`. Heat,
-  position/facing, damage at one location, initiative (winner and first mover),
-  rescue and an objective's controller with its turns held are event-backed
-  through `InteractiveSession.applyGmCorrection`, which writes
-  `GmCorrectionApplied` with the exact new values.
-  `getGmCorrectionRefusal` in the engine owns which values fit the battle.
-  Ammunition has no event yet.
+  the rounds of one ammunition bin, position/facing, damage at one location,
+  initiative (winner and first mover), rescue and an objective's controller with
+  its turns held are event-backed through
+  `InteractiveSession.applyGmCorrection`, which writes `GmCorrectionApplied`
+  with the exact new values. `getGmCorrectionRefusal` in the engine owns which
+  values fit the battle.
+- An ammunition correction sets the rounds of a bin and nothing else, so a dump
+  order stays on it. A bin that exploded, lost its critical slot or sits in a
+  destroyed location is not restored; an emptied bin can be refilled.
+- The heat and ammunition command records one of the two per approval.
 - Stale ready previews are rechecked, and unknown preview IDs refuse before
   preparation, engine calls, session updates or ledger writes.
 - Public summaries name the unit, never its id, and the dock shows no state

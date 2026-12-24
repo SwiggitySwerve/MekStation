@@ -178,6 +178,10 @@ export function tryResolveNativeRunnerHit(
     heat: weapon.heat,
     mode: options.mode,
     ...(options.aimedLocation && { aimedLocation: options.aimedLocation }),
+    // A grounded DropShip's side is judged from the call.
+    ...(options.calledShotDirection && {
+      calledShotDirection: options.calledShotDirection,
+    }),
   };
   const diceRoller = () => roll2d6(d6Roller);
   const resolved = resolveNativeAttackHitEvents({
