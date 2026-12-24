@@ -19,7 +19,6 @@ import type { IRefitOrder, ISavedRefitDesign } from '@/types/campaign/Refit';
 import type { MechBuildConfig } from '@/utils/construction/constructionRules/types';
 
 import { wreckClaimRefusal } from '@/lib/campaign/contracts/battleLossCompensation';
-import { resolveUnitConstruction } from '@/lib/campaign/maxState/unitMaxStateResolver';
 import { refitCostsQuality } from '@/lib/campaign/refit/refitClass';
 import { refitDesignParts } from '@/lib/campaign/refit/refitDamagedParts';
 import { refitPartsCost } from '@/lib/campaign/refit/refitParts';
@@ -217,6 +216,9 @@ export async function commitRefitOrder(
   if (advance.advanced) {
     const refused = supplyRefit(campaign, params.work).refusal;
     if (refused) return { applied: false, reason: refused };
+    // Loaded before the save, so a failed load leaves no saved design behind.
+    const { resolveUnitConstruction } =
+      await import('@/lib/campaign/maxState/unitMaxStateResolver');
     const design = await params.saveDesign();
     const construction = await resolveUnitConstruction({
       unitId: params.unitId,

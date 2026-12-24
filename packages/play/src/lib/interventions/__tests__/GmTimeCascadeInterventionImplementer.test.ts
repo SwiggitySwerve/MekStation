@@ -20,14 +20,16 @@ import { Money } from '@/types/campaign/Money';
 
 import { campaignDayStores } from '../../campaign/__tests__/campaignDayStores.test-helpers';
 import { ActionLedger } from '../ActionLedger';
+import { registerGmTimeCascadeInterventionImplementer } from '../GmTimeCascadeInterventionImplementer';
 import {
   applyGmTimeCascadeProjectedEffects,
+  projectTimeCascadeEffectsForRecord,
+} from '../GmTimeCascadeProjection';
+import {
   approveGmCascadePreview,
   createGmCascadePreview,
   projectInterventionRecordForGm,
   projectInterventionRecordForPlayer,
-  projectTimeCascadeEffectsForRecord,
-  registerGmTimeCascadeInterventionImplementer,
 } from '../index';
 import { InterventionLedger } from '../InterventionLedger';
 

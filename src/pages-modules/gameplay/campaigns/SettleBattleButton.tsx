@@ -7,21 +7,15 @@ import { useRouter } from 'next/router';
 import { useRef, useState } from 'react';
 import { useStore } from 'zustand';
 
+import type { IPendingLaunch } from '@/pages-modules/gameplay/encounters/usePreBattleLaunch';
 import type { IContractBattle } from '@/types/campaign/ContractBattle';
 import type { IContract } from '@/types/campaign/Mission';
 
 import { useToast } from '@/components/shared/Toast';
 import { Button, buttonClasses, ConfirmDialog } from '@/components/ui';
-import {
-  launchPreBattle,
-  type IPendingLaunch,
-} from '@/pages-modules/gameplay/encounters/usePreBattleLaunch';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 
-import {
-  prepareContractBattleSettlement,
-  type SettlementLaunch,
-} from './settleContractBattle';
+import type { SettlementLaunch } from './settleContractBattle';
 
 export function SettleBattleButton({
   contract,
@@ -62,6 +56,12 @@ export function SettleBattleButton({
     setBusy(true);
     setError(null);
     try {
+      // Loaded on demand: both bring the battle engine.
+      const [{ prepareContractBattleSettlement }, { launchPreBattle }] =
+        await Promise.all([
+          import('./settleContractBattle'),
+          import('@/pages-modules/gameplay/encounters/usePreBattleLaunch'),
+        ]);
       // A battle that already started is finished, never prepared again.
       if (!pending.current || !launch.current)
         launch.current = await prepareContractBattleSettlement({

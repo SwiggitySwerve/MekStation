@@ -13,7 +13,6 @@ import {
   type CampaignSkillTerms,
 } from '@/lib/campaign/progression/combatSkillUpgrade';
 import { skillTrainingPrice } from '@/lib/campaign/progression/skillTrainingCost';
-import { payForSkillTraining } from '@/stores/campaign/campaignTrainingActions';
 import { usePilotSelector } from '@/stores/usePilotStore';
 import {
   IPilot,
@@ -61,15 +60,25 @@ export function PilotProgressionPanel({
   const handleUpgrade = async (skill: SkillName) => {
     const improve = skill === 'gunnery' ? improveGunnery : improvePiloting;
     setUpgrading(skill);
-    const fee = training[skill];
-    const success = await improve(
-      pilot.id,
-      campaignTerms,
-      fee > 0 ? () => payForSkillTraining(pilot, skill, fee) : undefined,
-    );
-    setUpgrading(null);
-    if (success) {
-      onUpdate?.();
+    try {
+      const fee = training[skill];
+      // Fetched before the experience is spent, so the payment follows at once.
+      const campaign =
+        fee > 0
+          ? await import('@/stores/campaign/campaignTrainingActions')
+          : null;
+      const success = await improve(
+        pilot.id,
+        campaignTerms,
+        campaign
+          ? () => campaign.payForSkillTraining(pilot, skill, fee)
+          : undefined,
+      );
+      if (success) {
+        onUpdate?.();
+      }
+    } finally {
+      setUpgrading(null);
     }
   };
 

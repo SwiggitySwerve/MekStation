@@ -30,18 +30,17 @@ import { refMatchesRecordedSource } from '@/lib/campaign/readiness/rosterDesignR
 import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { isCustomCombatReference } from '@/services/units/customCombatDefinition';
 import { customCombatVersionReader } from '@/services/units/customCombatVersionReader';
-import { customUnitApiService } from '@/services/units/CustomUnitApiService';
 import { parseRosterUnitSource } from '@/types/campaign/RosterUnitSource';
 import { ammoCapacityByBin } from '@/types/gameplay/AmmoTypes';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { isSavedDesignVersion } from '@/types/unit/UnitDefinition';
-import { parseUnitReference } from '@/types/unit/UnitIndex';
 import { maintenanceQuirksOf } from '@/utils/gameplay/quirkModifiers';
 import { logger } from '@/utils/logger';
 
 import { mountedPartsOf } from '../maintenance/maintenanceParts';
 import { crewTradeOf } from '../personnel/crewTrade';
+import { readUnitDesign } from './readUnitDesign';
 import { unitNewPrice } from './unitNewPrice';
 
 /**
@@ -210,27 +209,6 @@ export async function resolveUnitMaxState(
   readCustom?: CustomUnitDefinitionReader,
 ): Promise<IUnitMaxState | null> {
   return (await resolveUnitConstruction(unit, readCustom))?.limits ?? null;
-}
-
-/**
- * The unit file or saved design behind a reference; a saved custom version is
- * read at that version. Null when a latest-only reader cannot prove it.
- */
-export async function readUnitDesign(
-  {
-    unitRef,
-    sourceVersion,
-  }: Pick<IMaxStateRosterUnit, 'sourceVersion'> & { readonly unitRef: string },
-  readCustom?: CustomUnitDefinitionReader,
-): Promise<unknown> {
-  if (!isCustomCombatReference(unitRef))
-    return getCanonicalUnitService().getById(unitRef);
-  if (sourceVersion !== undefined && readCustom) return null;
-  const read =
-    sourceVersion !== undefined
-      ? customCombatVersionReader(sourceVersion)
-      : (readCustom ?? ((id: string) => customUnitApiService.getById(id)));
-  return read(parseUnitReference(unitRef).id);
 }
 
 /**
