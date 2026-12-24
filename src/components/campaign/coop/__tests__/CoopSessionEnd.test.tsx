@@ -26,6 +26,7 @@ import {
 import {
   readCoopCampaignToken,
   storeCoopCampaignToken,
+  rememberHostedCoopMatch,
 } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import { _resetEndedCoopSessionsForTest } from '@/lib/campaign/coop/coopSessionEnded';
 import {
@@ -149,7 +150,11 @@ const ENDED = {
   reason: 'host-ended-session',
 };
 
+/** A host record is seeded on the browser that started its session. */
 function seed(coopSession?: ICoopSession): string {
+  if (coopSession?.mode === 'host') {
+    rememberHostedCoopMatch(MATCH_ID, 'pid_host');
+  }
   return store().createCampaign('Grey Company', 'mercenary', undefined, {
     coopSession,
   });

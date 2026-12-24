@@ -10,6 +10,7 @@ import {
   gmFundsInterventionIntent,
   sendCoopGmIntervention,
 } from '@/lib/campaign/coop/coopGmIntervention';
+import { useHostsCoopSession } from '@/lib/campaign/hooks/useHostsCoopSession';
 import {
   CampaignPageFrameFromShell,
   getLoadedCampaign,
@@ -37,11 +38,15 @@ const GM_LEDGER_LOADING = {
 export default function GmLedgerPage(): React.ReactElement {
   const shell = useCampaignPageShell('GM Ledger');
   const [, setActionTick] = useState(0);
+  const hostsSession = useHostsCoopSession(shell.campaign?.coopSession);
   const pendingPage = renderPendingCampaignPage(shell, GM_LEDGER_LOADING);
   if (pendingPage) return pendingPage;
 
   const campaign = getLoadedCampaign(shell);
-  const authority = resolveCampaignAuthorityFromSession(campaign.coopSession);
+  const authority = resolveCampaignAuthorityFromSession(
+    campaign.coopSession,
+    hostsSession,
+  );
   const frame = {
     title: 'GM Ledger',
     subtitle: authority.canUseGmControls

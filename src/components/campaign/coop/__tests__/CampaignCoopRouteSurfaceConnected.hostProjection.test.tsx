@@ -42,7 +42,10 @@ import {
   connectStoredCampaignSyncTransport,
   getActiveCampaignSyncTransport,
 } from '@/lib/campaign/coop/campaignSyncTransport';
-import { storeCoopCampaignToken } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
+import {
+  rememberHostedCoopMatch,
+  storeCoopCampaignToken,
+} from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import { useCampaignMirrorStore } from '@/lib/p2p/campaignMirrorStore';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
@@ -264,6 +267,9 @@ async function flush(): Promise<void> {
     await Promise.resolve();
   });
 }
+
+// This browser hosts the session, as one that started it does.
+beforeEach(() => rememberHostedCoopMatch(MATCH_ID, 'host-player'));
 
 describe('CampaignCoopRouteSurfaceConnected — host view folds its own stream', () => {
   beforeEach(() => {

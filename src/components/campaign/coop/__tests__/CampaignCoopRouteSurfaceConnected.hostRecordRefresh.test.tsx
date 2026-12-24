@@ -39,7 +39,10 @@ import {
   connectCampaignSyncTransport,
   connectStoredCampaignSyncTransport,
 } from '@/lib/campaign/coop/campaignSyncTransport';
-import { storeCoopCampaignToken } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
+import {
+  rememberHostedCoopMatch,
+  storeCoopCampaignToken,
+} from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
 import { useCampaignMirrorStore } from '@/lib/p2p/campaignMirrorStore';
 import {
@@ -507,6 +510,9 @@ async function hostStartsRename(
   await settle();
   return { done };
 }
+
+// This browser hosts the session, as one that started it does.
+beforeEach(() => rememberHostedCoopMatch(MATCH_ID, 'host-player'));
 
 describe('CampaignCoopRouteSurfaceConnected - the host adopts the saved record after a co-op commit', () => {
   beforeEach(() => {
@@ -1936,9 +1942,10 @@ describe('CampaignCoopRouteSurfaceConnected - the GM refreshes the saved record 
       signals: errors.length,
       withinWindow,
       afterWindow,
-      newAcks: connection.acks(1).map((ack) => ack.receiptId),
+      newAcks: connection.acks(2).map((ack) => ack.receiptId),
     }).toEqual({
-      signals: 0,
+      // The drop itself; the transport's own retry opened socket 1.
+      signals: 1,
       withinWindow: 1,
       afterWindow: 2,
       newAcks: ['v2-r0'],
