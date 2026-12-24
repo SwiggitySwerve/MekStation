@@ -8,7 +8,6 @@ import type { PhysicalAttackType } from '@/utils/gameplay/physicalAttacks';
 
 import { BotPlayer } from '@/simulation/ai/BotPlayer';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
-import { runPhysicalAttackForUnit } from '@/simulation/runner/phases/physicalAttackTurn';
 import {
   GameEventType,
   MovementType,
@@ -29,6 +28,7 @@ import {
   declared,
 } from './meleeBattle';
 import { recordEvent } from './recordEvent';
+import { runPhysicalAttackForUnit } from './runPhysicalAttackForUnit';
 import { hasFallen, hasMoved } from './unitCircumstances';
 
 const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
