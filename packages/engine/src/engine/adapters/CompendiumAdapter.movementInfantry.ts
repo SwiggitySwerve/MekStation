@@ -1,0 +1,189 @@
+/**
+ * Movement points and motive mode of catalog platoons and squads, which list
+ * a motion type but mostly no MP (platoons) or unadjusted MP (squads).
+ */
+import type { MovementMotiveMode } from '@/types/gameplay/HexGridInterfaces';
+
+import { getEquipmentEntry } from '@/utils/construction/equipmentBV/resolution';
+import { findCatalogInfantryWeapon } from '@/utils/construction/infantry/catalogInfantryWeapon';
+import { lookupDeclaredInfantryMotion } from '@/utils/construction/infantry/infantryMotionFacts';
+import { parseInfantryMount } from '@/utils/construction/infantry/infantryMounts';
+
+import {
+  normalizedKey,
+  numberField,
+  recordField,
+  stringField,
+} from './CompendiumAdapter.fields';
+import { carriesFieldArtillery } from './CompendiumAdapter.turnRules';
+
+export interface IInfantryMovementPoints {
+  readonly walkMP: number;
+  readonly jumpMP: number;
+  readonly movementMode: MovementMotiveMode;
+}
+
+/**
+ * The MP and mode of a catalog platoon or squad. Returns `undefined` for any
+ * other unit, and for a platoon that states its own MP or an unknown motion.
+ */
+export function infantryMovementFromUnitData(
+  unitData: Record<string, unknown>,
+): IInfantryMovementPoints | undefined {
+  switch (normalizedKey(unitData.unitType)) {
+    case 'infantry':
+      return platoonMovement(unitData);
+    case 'battlearmor':
+      return squadMovement(unitData);
+    default:
+      return undefined;
+  }
+}
+
+/**
+ * A platoon's MP: its beast's, or its motion's with the support-weapon,
+ * encumbering-armor and field-artillery reductions (MegaMek 48fcb2f64,
+ * ConvInfantry.java:1125-1170 and 1739-1760). VTOL platoons fly on the
+ * jump figure.
+ */
+function platoonMovement(
+  unitData: Record<string, unknown>,
+): IInfantryMovementPoints | undefined {
+  if (
+    unitData.movement !== undefined ||
+    numberField(unitData, 'walkMP', 'groundMP', 'cruiseMP') !== undefined
+  ) {
+    return undefined;
+  }
+  const motive = stringField(unitData, 'motiveType', 'motionType');
+  if (!motive) return undefined;
+  if (/^beast:/i.test(motive)) return beastMovement(motive);
+  const declared = lookupDeclaredInfantryMotion(motive);
+  if (!declared) return undefined;
+
+  const [ground, jump, umu] = declared.defaultMP;
+  const motion = normalizedKey(declared.motionType);
+  const submarine = declared.contractMotionType === 'SUBMARINE';
+  const vtol = motion === 'vtol';
+  const tracked = motion === 'tracked';
+
+  const secondary = recordField(unitData.secondaryWeapon);
+  const perSquad = numberField(secondary, 'count') ?? 0;
+  const support =
+    perSquad > 1 &&
+    findCatalogInfantryWeapon(stringField(secondary, 'id'))?.support === true;
+
+  let walk = ground;
+  const flags = unitData.armorFlags;
+  if (Array.isArray(flags) && flags.includes('encumberingarmor')) {
+    walk = Math.max(walk - 1, 1);
+  }
+  if (support && !tracked && motion !== 'jump') walk = Math.max(walk - 1, 0);
+  if (carriesFieldArtillery(unitData.equipment)) walk = Math.min(walk, 1);
+
+  let jumpMP = jump;
+  if ((support && !submarine) || (vtol && perSquad > 0)) {
+    jumpMP = Math.max(jumpMP - 1, 0);
+  }
+
+  if (vtol) return { walkMP: jumpMP, jumpMP: 0, movementMode: 'vtol' };
+  if (submarine) {
+    return { walkMP: umu, jumpMP: 0, movementMode: 'submarine' };
+  }
+  const movementMode =
+    motion === 'umu'
+      ? 'umu'
+      : motion === 'tracked' || motion === 'wheeled' || motion === 'hover'
+        ? motion
+        : 'walk';
+  return { walkMP: walk, jumpMP, movementMode };
+}
+
+/**
+ * A beast platoon moves as its mount does (ConvInfantry.java:1980-2016). One
+ * that both swims and walks keeps its land MP in the mode that enters both.
+ */
+function beastMovement(motive: string): IInfantryMovementPoints | undefined {
+  const mount = parseInfantryMount(motive);
+  if (!mount) return undefined;
+  const swims = mount.movementMode === 'SUBMARINE';
+  if (swims && mount.secondaryGroundMP > 0) {
+    return { walkMP: mount.secondaryGroundMP, jumpMP: 0, movementMode: 'umu' };
+  }
+  return {
+    walkMP: mount.movementPoints,
+    jumpMP: 0,
+    movementMode: swims
+      ? 'submarine'
+      : mount.movementMode === 'VTOL'
+        ? 'vtol'
+        : 'walk',
+  };
+}
+
+/**
+ * A squad's MP with its boosters, detachable weapon pack and body missile
+ * launcher (MegaMek 48fcb2f64, BattleArmor.java:446-580 and 954-980).
+ */
+function squadMovement(
+  unitData: Record<string, unknown>,
+): IInfantryMovementPoints {
+  const movement = recordField(unitData.movement);
+  const equipment = Array.isArray(unitData.equipment)
+    ? unitData.equipment.map(recordField)
+    : [];
+  const mounts = (fragment: string): boolean =>
+    equipment.some((item) =>
+      normalizedKey(stringField(item, 'id')).includes(fragment),
+    );
+  const weight = normalizedKey(unitData.weightClass);
+  const heavy = weight === 'heavy' || weight === 'assault';
+  const motion = normalizedKey(unitData.motionType);
+  const detachablePack = equipment.some((item) => item?.isDWPMounted === true);
+  const jumpBooster = mounts('mechanicaljumpbooster');
+
+  // A few catalog squads state their MP beside the movement block.
+  let walk =
+    numberField(movement, 'groundMP', 'walk', 'walkMP') ??
+    numberField(unitData, 'groundMP', 'walkMP') ??
+    0;
+  if (mounts('myomerbooster')) walk += heavy ? 1 : 2;
+  else if (jumpBooster) walk += 1;
+  if (detachablePack) {
+    if (weight === 'medium') walk -= 3;
+    else if (heavy) walk -= 2;
+    walk = walk === 0 ? 1 : Math.max(walk, 0);
+  }
+
+  // Clan squads are never burdened.
+  const clan =
+    unitData.clanChassis === true ||
+    normalizedKey(unitData.techBase) === 'clan';
+  const burdened =
+    !clan &&
+    equipment.some(
+      (item) =>
+        item?.location === 'BODY' &&
+        getEquipmentEntry(stringField(item, 'id') ?? '')?.category ===
+          'Missile',
+    );
+  let jumpMP =
+    motion === 'umu'
+      ? 0
+      : (numberField(movement, 'jumpMP', 'jump') ??
+        numberField(unitData, 'jumpMP') ??
+        0);
+  if (jumpMP === 0 && jumpBooster) jumpMP = 1;
+  if (jumpMP > 0 && mounts('partialwing')) jumpMP += 1;
+  if (jumpMP > 0 && mounts('bajumpbooster')) jumpMP += 1;
+  if (burdened || detachablePack) jumpMP = 0;
+
+  if (motion === 'vtol') {
+    return { walkMP: jumpMP, jumpMP: 0, movementMode: 'vtol' };
+  }
+  return {
+    walkMP: walk,
+    jumpMP,
+    movementMode: motion === 'umu' ? 'umu' : 'walk',
+  };
+}
