@@ -303,9 +303,8 @@ test.describe('campaign customizer handoff @campaign @customizer', () => {
     // One heat sink is under a day's work, also when the technician's roll
     // fails and it is done twice.
     const order = page.locator('[data-testid^="refit-order-"]');
-    await expect(order).toContainText('Waiting For Parts');
-    await expect(order).toContainText('Waiting for Heat Sink');
-    await deliverOrderedParts(page, campaignId);
+    await expect(order).toContainText('In Progress');
+    await page.goto(`/gameplay/campaigns/${campaignId}`);
     const date = page.getByTestId('day-advance-current-date');
     const before = (await date.getAttribute('datetime'))!;
     await page.getByTestId('advance-day-btn').click();
@@ -790,6 +789,9 @@ test.describe('campaign customizer handoff @campaign @customizer', () => {
       .toBe('in-progress');
     const designRef = (await readOrder())?.targetDesign?.unitRef;
     expect(designRef).toMatch(/^custom-/);
+    const row = page.locator('[data-testid^="refit-order-"]');
+    await expect(row).toContainText('Waiting For Parts');
+    await expect(row).toContainText('Waiting for Heat Sink');
 
     // Seeded so one day is enough: the order is left one tech-hour of work, on
     // its second try, which needs no roll.
