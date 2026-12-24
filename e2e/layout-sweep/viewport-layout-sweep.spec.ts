@@ -45,7 +45,6 @@
 
 import { expect, test, type Page } from '@playwright/test';
 
-import { HOSTED_COOP_MATCH_KEY_PREFIX } from '../../packages/play/src/lib/campaign/coop/coopCampaignAuthTokenStore';
 import {
   expectClickable,
   expectNoHorizontalOverflow,
@@ -57,6 +56,7 @@ import {
   type LayoutOverlapTarget,
 } from '../helpers/layout';
 import {
+  hostedCoopEntries,
   loadCampaignPack,
   loadEncounterPack,
 } from '../helpers/scenarioPackLoading';
@@ -332,10 +332,7 @@ for (const group of groupPackSeededEntriesByPack(PACK_SEEDED_SWEPT_ENTRIES)) {
       // never from the loader's return value (see the module-header comment
       // and `campaignIdFromUrl` above).
       campaignId = campaignIdFromUrl(seedPage.url());
-      const { origins } = await context.storageState();
-      hosted = origins
-        .flatMap((origin) => origin.localStorage)
-        .filter(({ name }) => name.startsWith(HOSTED_COOP_MATCH_KEY_PREFIX));
+      hosted = await hostedCoopEntries(context);
       await context.close();
     });
 
