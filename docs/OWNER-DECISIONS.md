@@ -85,6 +85,7 @@ Answers of 23 December 2026.
 
 - **Total Warfare or MegaMek's Core rules: decided line by line.** "it will depend. Most of Megamech core rules are built such that it is easier to interpret by the rules engine, and we can probably make some customizations and edits such that it will fit into Total. Warfare's frame, but I want to preserve what we have today and go through line by line to figure out what disagreements there are and what we should do about it." Until a line is answered, its rule stays as it is. The lines are in [Rule sets](RULE-SETS.md).
   - Ammunition exploding in a 'Mech (lines 29 and 30), 24 December 2026: Total Warfare stays the standard; the milder Core rule is offered as a house rule.
+  - Hip and leg damage (lines 57 and 58), 24 December 2026: Total Warfare stays the standard; the milder Core rule is offered as a house rule.
 - **Wrong equipment catalog values are corrected to match MegaMek as they are found.** First a named list, then: "Yeah fix the catalog errors as you find them". Every old and new value is reported.
 - **Quirks always apply, and can be turned off.** "Usually quirks are just a thing that will always happen all the time. [...] go ahead and build in the ability for them to be disabled if somebody really wants to".
 - **A shared game needs a game master.** "game master should probably be required, handing off combat to some kind of AI is not the best option right now but probably explore the possibilities". An automatic referee stays an idea to look into. The design is in [Shared games](SHARED-GAMES-DESIGN.md).
