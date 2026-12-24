@@ -4,6 +4,7 @@ import * as os from 'os';
 import * as path from 'path';
 
 import type * as MainWindow from '../main.window';
+import type * as MainWindows from '../main.windows';
 
 const mockSpawn = jest.fn();
 const mockShowMessageBox = jest.fn(async (..._args: unknown[]) => ({
@@ -47,6 +48,8 @@ async function launchedServerEnv(): Promise<NodeJS.ProcessEnv> {
   jest.resetModules();
   const { createMainWindow } =
     jest.requireActual<typeof MainWindow>('../main.window');
+  const { AppWindows } =
+    jest.requireActual<typeof MainWindows>('../main.windows');
   const spawned = new Promise<NodeJS.ProcessEnv>((resolve) => {
     mockSpawn.mockImplementation(
       (_exe: string, _args: string[], options: { env: NodeJS.ProcessEnv }) => {
@@ -73,9 +76,8 @@ async function launchedServerEnv(): Promise<NodeJS.ProcessEnv> {
       },
     },
     getAppIcon: () => 'icon.png',
-    onClosed: jest.fn(),
+    windows: new AppWindows(jest.fn()),
     recentFilesService: null,
-    sendToRenderer: jest.fn(),
     settingsService: null,
     userDataPath,
   });

@@ -12,7 +12,7 @@ import { HEX6_LABELS } from '@/lib/battle-session/facingRules';
 import { GamePhase, GameSide } from '@/types/gameplay';
 import { sumLocationValues } from '@/types/gameplay/CombatLocationHelpers';
 import { plural } from '@/utils/formatting/plural';
-import { swarmStatusLines } from '@/utils/gameplay/battlearmor/swarm';
+import { holdStatusLines } from '@/utils/gameplay/battlearmor/swarm';
 import { tracksHeat } from '@/utils/gameplay/damage/plasmaCannon';
 import { battleGoal } from '@/utils/gameplay/objectives/crippleVictory';
 import { unitSystemStatus } from '@/utils/gameplay/unitOrders';
@@ -21,7 +21,7 @@ import type { SoloActivationOwner } from './soloBattleBoard.model';
 
 import { InlineOrderConfirmation } from '../compactBattle/InlineOrderConfirmation';
 import { getPhaseDisplayName } from '../EventLogDisplay.helpers';
-import { vehicleCrewState } from '../recordSheetLiveFacts';
+import { pilotOrCrewState } from '../recordSheetLiveFacts';
 import { panelClass, remainingStructure } from '../soloUnitDisplay';
 import { turnInstruction, turnStage } from '../turnSequence/turnPresentation';
 
@@ -191,9 +191,9 @@ export function UnitInspector({
   if (!unit || !info) return null;
   const flags = [
     ...conditionFlags(unit),
-    ...swarmStatusLines(unit, session.units),
+    ...holdStatusLines(unit, session.units),
   ];
-  const crew = vehicleCrewState(unit);
+  const people = pilotOrCrewState(unit);
   const rows: (readonly [string, string])[] = [
     ['Side', mine ? 'Your force' : 'Enemy'],
     [
@@ -203,9 +203,13 @@ export function UnitInspector({
     ['Armor', String(sumLocationValues(unit.armor))],
     ['Structure', String(remainingStructure(unit, info))],
     ...(tracksHeat(unit) ? [['Heat', String(unit.heat)] as const] : []),
-    crew
-      ? ['Crew', crew.join(' · ') || 'Unhurt']
-      : ['Pilot Wounds', String(unit.pilotWounds)],
+    ...(people
+      ? [
+          people.kind === 'crew'
+            ? (['Crew', people.text] as const)
+            : (['Pilot Wounds', String(people.wounds)] as const),
+        ]
+      : []),
     [
       'Moved',
       `${unit.movementThisTurn} · ${plural(unit.hexesMovedThisTurn, 'hex', 'hexes')}`,

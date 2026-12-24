@@ -72,6 +72,7 @@ export const CAMPAIGN_OPTION_SECTIONS: readonly IOptionSection[] = [
           { value: PersonnelMarketStyle.MEKHQ, label: 'On' },
         ],
       },
+      { key: 'personnelMarketApplicantMultiplier', ...on.recruitsOffered },
       {
         key: 'rankSystemCode',
         // An unknown code uses the mercenary ranks, so they come last.
@@ -136,16 +137,23 @@ export const CAMPAIGN_OPTION_SECTIONS: readonly IOptionSection[] = [
           { value: 'none', label: 'Off' },
         ],
       },
+      { key: 'variableContractLength', ...on.contractsOffered },
+      { key: 'contractSearchRadius', ...on.contractsOffered },
       { key: 'contractBasePayMultiplier', ...on.contractsOffered },
       {
         key: 'contractPayBasis',
         whenAbsent: 'work',
-        ...on.contractsOffered,
+        ...on.paidByBasis,
         choices: [
           { value: 'work', label: 'Kind Of Work' },
           { value: 'payroll', label: 'Payroll' },
           { value: 'equipment', label: 'Unit Prices' },
         ],
+      },
+      {
+        key: 'contractPayByUnitType',
+        about: ['units'],
+        ...on.contractsOffered,
       },
       {
         key: 'contractEquipmentPercent',
@@ -175,6 +183,8 @@ export const CAMPAIGN_OPTION_SECTIONS: readonly IOptionSection[] = [
       { key: 'battleLossPaysSaleValue', about: ['units'] },
       { key: 'contractTransportMultiplier', ...on.contractsOffered },
       { key: 'contractSalvageMultiplier', ...on.contractsOffered },
+      { key: 'repaySalvageOverage' },
+      { key: 'useClanSalvageClause', about: ['units'] },
       { key: 'useAtBScenarios' },
       { key: 'difficultyMultiplier', ...on.weeklyBattles },
       { key: 'useContractEvents', ...on.weeklyBattles },
@@ -212,6 +222,7 @@ export const CAMPAIGN_OPTION_SECTIONS: readonly IOptionSection[] = [
       { key: 'useEdge' },
       { key: 'tacopsSprint' },
       { key: 'calledShots' },
+      { key: 'startingFires' },
     ],
   },
   {

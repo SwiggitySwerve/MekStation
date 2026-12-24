@@ -43,6 +43,30 @@ export function physicalAttackUnitHeight(
   }
 }
 
+/**
+ * The levels a melee attack compares. A standing attacker's arms are one level
+ * over its base; a prone one's are at its base (Entity.relHeight, Mek.height).
+ * Hull down is left to the punch rule, the only one it lowers.
+ */
+export function elevationContextOf(
+  attacker: IUnitGameState,
+  target: IUnitGameState,
+  attackerHexElevation: number,
+  targetHexElevation: number,
+  targetHeight: number,
+): IPhysicalAttackElevationContext {
+  const attackerBaseElevation =
+    attackerHexElevation + unitAltitudeLevels(attacker);
+  const targetBaseElevation = targetHexElevation + unitAltitudeLevels(target);
+  return {
+    attackerBaseElevation,
+    attackerArmElevation: attackerBaseElevation + (attacker.prone ? 0 : 1),
+    targetBaseElevation,
+    targetTopElevation: targetBaseElevation + targetHeight,
+  };
+}
+
+/** The levels of one attack read off the grid; a prone target has no height. */
 export function buildPhysicalElevationContext(
   attacker: IUnitGameState,
   target: IUnitGameState,
@@ -57,17 +81,18 @@ export function buildPhysicalElevationContext(
     grid.hexes.get(coordToKey(attacker.position))?.elevation ?? 0;
   const targetHexElevation =
     grid.hexes.get(coordToKey(target.position))?.elevation ?? 0;
-  const attackerBaseElevation =
-    attackerHexElevation + unitAltitudeLevels(attacker);
-  const targetBaseElevation = targetHexElevation + unitAltitudeLevels(target);
   const targetHeight =
-    options.targetHeight ?? physicalAttackUnitHeight(options.targetUnit);
+    options.targetHeight ??
+    (target.prone ? 0 : physicalAttackUnitHeight(options.targetUnit));
 
   return {
-    attackerBaseElevation,
-    attackerArmElevation: attackerBaseElevation + 1,
-    targetBaseElevation,
-    targetTopElevation: targetBaseElevation + targetHeight,
+    ...elevationContextOf(
+      attacker,
+      target,
+      attackerHexElevation,
+      targetHexElevation,
+      targetHeight,
+    ),
     ...(options.targetIsAirborneVTOLOrWiGE !== undefined
       ? {
           targetIsAirborneVTOLOrWiGE: options.targetIsAirborneVTOLOrWiGE,

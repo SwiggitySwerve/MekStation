@@ -38,6 +38,7 @@ import {
 
 import { useBattleSurface } from '../compactBattle/BattleSurface';
 import { AimControl } from './AimControl';
+import { AntiMekOrders } from './AntiMekOrders';
 import {
   anyLegalAssignment,
   buildAimControl,
@@ -79,6 +80,9 @@ export function AttackIntentComposer({
     (state) => state.commitComposedVolley,
   );
   const holdFire = useGameplaySelector((state) => state.holdFire);
+  const commitAntiMekOrder = useGameplaySelector(
+    (state) => state.commitAntiMekOrder,
+  );
 
   const { active, unit } = context;
 
@@ -203,6 +207,9 @@ export function AttackIntentComposer({
           if (fireEnabled) submit(commitComposedVolley);
         }}
         onHold={() => submit(holdFire)}
+        onAntiMek={(targetId, attackType) =>
+          submit(() => commitAntiMekOrder(targetId, attackType))
+        }
       />
     );
   return (
@@ -259,6 +266,19 @@ export function AttackIntentComposer({
             onToggleWeapon={toggleWeaponAssignment}
             onSetMode={setAssignmentMode}
           />
+          <div className="flex min-w-0 flex-wrap gap-1.5 empty:hidden">
+            <AntiMekOrders
+              optionsByTargetId={context.antiMekOptionsByTargetId}
+              targetName={(id) =>
+                context.session?.units.find((u) => u.id === id)?.name ?? id
+              }
+              disabled={blocked !== null}
+              onOrder={(targetId, attackType) =>
+                submit(() => commitAntiMekOrder(targetId, attackType))
+              }
+              buttonClassName={`border-tactical-border-strong bg-tactical-surface-raised text-tactical-text hover:bg-tactical-surface-hover min-h-11 max-w-full cursor-pointer truncate rounded border px-3 text-sm font-medium disabled:cursor-not-allowed lg:pointer-fine:min-h-10 ${FOCUS_RING}`}
+            />
+          </div>
         </section>
         <section className="border-tactical-border min-w-0 border-t pt-2.5 lg:@min-[36rem]:border-t-0 lg:@min-[36rem]:border-l lg:@min-[36rem]:px-3 lg:@min-[36rem]:py-2">
           <HeatEffectLedger model={ledgerModel} />

@@ -5,6 +5,7 @@ import { useShallow } from 'zustand/react/shallow';
 import type { CustomizerTabId } from '@/hooks/useCustomizerRouter';
 import type { UnitValidationState } from '@/hooks/useUnitValidation';
 
+import { useStarMap } from '@/components/campaign/useStarMap';
 import { Badge } from '@/components/ui';
 import { Button } from '@/components/ui/Button';
 import { Notice } from '@/components/ui/Notice';
@@ -19,6 +20,7 @@ import { NO_REFIT_WORK } from '@/lib/campaign/refit/refitWork';
 import {
   commitRefitOrder,
   quoteRefit,
+  refitNeedsStarMap,
 } from '@/stores/campaign/campaignRefitActions';
 import {
   useCampaignPersistenceStore,
@@ -36,6 +38,7 @@ import { useCampaignCustomizerSession } from './CampaignCustomizerSessionContext
 import { RefitClassReasons } from './RefitClassReasons';
 import { refitWorkOf } from './refitWorkOf';
 import { saveRefitDesign } from './saveRefitDesign';
+import { usePublishedRefit } from './usePublishedRefit';
 
 function validationTabFor(message: string): CustomizerTabId {
   const lower = message.toLowerCase();
@@ -69,6 +72,8 @@ export function CampaignRefitCommandBar({
   const [saveError, setSaveError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [pendingOrderId, setPendingOrderId] = useState<string | null>(null);
+  // The price is quoted again once the map that may lower it has loaded.
+  useStarMap(refitNeedsStarMap());
 
   const targetConfiguration = useUnitStore(
     useShallow(extractMechBuildConfigFromUnitState),
@@ -102,15 +107,22 @@ export function CampaignRefitCommandBar({
         : null,
     [session, isLegal, changeCount, edited],
   );
+  const published = usePublishedRefit(edited);
+  const unpublished = work?.refitClass ? published.refusal : undefined;
   const canOrder = Boolean(work?.refitClass);
   const quote =
-    work?.refitClass && pendingOrderId === null ? quoteRefit(work) : null;
+    work?.refitClass && pendingOrderId === null
+      ? quoteRefit(work, session?.route.unitId)
+      : null;
   // A part limit has its own sentence in the price line.
   const editorErrors = (issues?.results ?? [])
     .flatMap(({ errors }) => errors)
     .filter(({ message }) => !quote?.limits.includes(message));
   const isOrderable =
-    isLegal && editorErrors.length === 0 && !quote?.limits.length;
+    isLegal &&
+    editorErrors.length === 0 &&
+    !quote?.limits.length &&
+    !unpublished;
   const toResolve = validation.isValid
     ? isLegal
       ? editorErrors.map(({ category, message }) => ({
@@ -184,6 +196,7 @@ export function CampaignRefitCommandBar({
           unitId: session.route.unitId,
           targetConfiguration: latestTarget,
           work: refitWorkOf(session, store.getState()),
+          design: store.getState(),
           saveDesign: () => saveRefitDesign(store.getState().id),
         });
         if (!result.applied || !result.order) {
@@ -264,6 +277,16 @@ export function CampaignRefitCommandBar({
                 : `This refit costs ${formatCBills(quote.price)}, paid when you order it.`)}
           </p>
         ) : null}
+        {quote?.target !== undefined ? (
+          <p
+            className="text-text-theme-primary mt-0.5 text-xs"
+            data-testid="campaign-refit-check"
+          >
+            {quote.target > 12
+              ? 'This work is beyond your technicians: it has to be done twice.'
+              : `At the end a technician must roll ${Math.max(3, quote.target)} or more on two dice. A failed roll means doing the work once more.`}
+          </p>
+        ) : null}
         {quote?.fromStores.length ? (
           <p
             className="text-text-theme-primary mt-0.5 text-xs"
@@ -276,6 +299,22 @@ export function CampaignRefitCommandBar({
               )
               .join(', ')}
             .
+          </p>
+        ) : null}
+        {published.notice ? (
+          <p
+            className="text-text-theme-primary mt-0.5 text-xs"
+            data-testid="campaign-refit-published"
+          >
+            {published.notice}
+          </p>
+        ) : null}
+        {unpublished ? (
+          <p
+            className="mt-0.5 text-xs text-rose-200"
+            data-testid="campaign-refit-unpublished"
+          >
+            {unpublished}
           </p>
         ) : null}
         {work?.refitClass ? <RefitClassReasons work={work} /> : null}

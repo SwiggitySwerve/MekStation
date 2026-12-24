@@ -1,11 +1,13 @@
 import type {
   IBattleArmorCombatState,
   IGameState,
+  IPhysicalAttackResolvedPayload,
   IUnitGameState,
 } from '@/types/gameplay';
 
 import type { IInfantryCombatState } from './infantry/state';
 
+import { chainWhipPartnerId } from './chainWhipHold';
 import { getUnitOperability } from './unitOperability';
 
 /** The existing break-grapple result, shared by reducer and runner. */
@@ -24,6 +26,76 @@ export function releasedGrappleState(): Pick<
     grappleSide: undefined,
     isChainWhipGrappled: false,
   };
+}
+
+/**
+ * A chain whip's grapple, or the roll that keeps it. A grip that takes leaves
+ * both units where they stand (TWGameManager.java:15108-15127); a failed keep
+ * lets go (17824-17829).
+ */
+export function applyChainWhipGrapple(
+  state: IGameState,
+  payload: IPhysicalAttackResolvedPayload,
+): IGameState {
+  const grip = payload.chainWhipGrapple;
+  const attacker = state.units[payload.attackerId];
+  const target = state.units[payload.targetId];
+  if (!grip || !attacker || !target) return state;
+  if (grip.check === 'hold')
+    return payload.hit ? state : releaseGrip(state, attacker, target);
+  if (!payload.hit) return state;
+  const gripped = (
+    unit: IUnitGameState,
+    partnerId: string,
+    arm: 'left' | 'right',
+    holder: boolean,
+  ): IUnitGameState => ({
+    ...unit,
+    grappledUnitId: partnerId,
+    isGrappleAttacker: holder,
+    grappledThisRound: true,
+    grappleSide: arm,
+    isChainWhipGrappled: true,
+  });
+  return {
+    ...state,
+    units: {
+      ...state.units,
+      [attacker.id]: gripped(attacker, target.id, grip.attackerArm, true),
+      [target.id]: gripped(target, attacker.id, grip.targetArm, false),
+    },
+  };
+}
+
+function releaseGrip(
+  state: IGameState,
+  first: IUnitGameState,
+  second: IUnitGameState,
+): IGameState {
+  return {
+    ...state,
+    units: {
+      ...state.units,
+      [first.id]: { ...first, ...releasedGrappleState() },
+      [second.id]: { ...second, ...releasedGrappleState() },
+    },
+  };
+}
+
+/**
+ * The holder of a chain whip grip lets go by spending movement points
+ * (TWGameManager.java:4600-4618).
+ */
+export function releaseChainWhipOnMove(
+  state: IGameState,
+  unitId: string,
+  mpUsed: number,
+): IGameState {
+  const holder = state.units[unitId];
+  if (!holder || holder.isGrappleAttacker !== true || !(mpUsed > 0))
+    return state;
+  const held = state.units[chainWhipPartnerId(holder) ?? ''];
+  return held ? releaseGrip(state, holder, held) : state;
 }
 
 /** Preserve the historical event-fold shape: remove the optional target key. */

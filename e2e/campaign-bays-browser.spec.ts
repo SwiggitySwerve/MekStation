@@ -1,7 +1,8 @@
 /**
  * The campaign bays, played through the screen on a prepared campaign: an
  * injured pilot gets a doctor and heals, a repair ticket is worked off, salvage
- * is accepted and declined, a refit is cancelled, and the enemy's morale on a
+ * is accepted and declined, a whole unit is salvaged, a refit is cancelled, and
+ * the enemy's morale on a
  * contract changes at the start of a month. Each change is read again after a
  * reload.
  *
@@ -344,6 +345,89 @@ test('accepted salvage reaches the stores and declined salvage does not', async 
   const stored = page.locator('[data-testid^="stored-part-"]');
   await expect(stored.filter({ hasText: 'Medium Laser' })).toBeVisible();
   await expect(stored.filter({ hasText: 'Autocannon/20' })).toHaveCount(0);
+});
+
+test('an accepted whole unit joins the roster with its battle damage', async ({
+  page,
+}) => {
+  const id = await newCampaign(page, 'Prize Crew');
+  await page.evaluate(async () => {
+    const locust = {
+      source: 'unit',
+      unitId: 'enemy-locust',
+      designation: 'Locust LCT-1V',
+      destroyedFromBattle: 'match-prize',
+      finalStatus: 'damaged',
+      damageLevel: 'light',
+      originalValue: 1_500_000,
+      recoveredValue: 1_125_000,
+      recoveryPercentage: 0.75,
+      repairCostEstimate: 375_000,
+      disposition: 'mercenary',
+      status: 'pending',
+      recovery: {
+        unitRef: 'locust-lct-1v',
+        unitSource: 'canonical',
+        combatState: {
+          unitId: 'enemy-locust',
+          currentArmorPerLocation: { left_arm: 1 },
+          currentStructurePerLocation: { left_arm: 3, center_torso: 6 },
+          destroyedLocations: [],
+          destroyedComponents: [],
+          heatEnd: 0,
+          ammoRemaining: {},
+          combatReady: true,
+          lastCombatOutcomeId: 'match-prize',
+          lastUpdated: '3025-01-01T00:00:00.000Z',
+        },
+      },
+    };
+    const award = (side: string, held: (typeof locust)[]) => ({
+      side,
+      candidates: held,
+      totalValue: held.reduce((sum, one) => sum + one.recoveredValue, 0),
+      estimatedRepairCost: 0,
+    });
+    await (window as unknown as StoreWindow).__ZUSTAND_STORES__.campaign
+      .getState()
+      .updateCampaign({
+        salvageAllocations: {
+          'match-prize': {
+            pool: {
+              battleId: 'match-prize',
+              contractId: null,
+              candidates: [locust],
+              totalEstimatedValue: locust.recoveredValue,
+              hostileTerritory: false,
+            },
+            employerAward: award('employer', []),
+            mercenaryAward: award('mercenary', [locust]),
+            splitMethod: 'contract',
+            processed: true,
+          },
+        },
+      });
+  });
+  await saveCampaignInContext(page);
+
+  const mechBay = `/gameplay/campaigns/${id}/mech-bay`;
+  const unit = page.getByTestId('mech-bay-row-enemy-locust');
+  await page.goto(mechBay);
+  await expect(page.getByTestId('bay-empty')).toBeVisible();
+
+  await page.goto(`/gameplay/campaigns/${id}/salvage`);
+  await saved(page, id, () =>
+    page.getByTestId('salvage-accept-enemy-locust').click(),
+  );
+  await page.reload();
+  await expect(page.getByTestId('salvage-row-enemy-locust')).toContainText(
+    'accepted',
+  );
+  await expect(page.getByTestId('salvage-accept-enemy-locust')).toBeDisabled();
+
+  await openReloaded(page, mechBay);
+  await expect(unit).toContainText('Locust LCT-1V');
+  await expect(unit.getByText('Damaged', { exact: true })).toBeVisible();
 });
 
 test('a cancelled refit order stays closed after a reload', async ({

@@ -4,6 +4,10 @@ import type { IGameUnit, IUnitGameState } from '@/types/gameplay';
 import { SquadMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
+import {
+  INFANTRY_BEAST_SIZE_SPECS,
+  parseInfantryMount,
+} from '@/utils/construction/infantry/infantryMounts';
 import { createAerospaceCombatState } from '@/utils/gameplay/aerospace/state';
 import { createBattleArmorCombatState } from '@/utils/gameplay/battlearmor/state';
 import {
@@ -154,14 +158,27 @@ function buildInfantryCombatState(
   // ComputeTargetToHitMods.java:337 asks for leg infantry, on foot or on a
   // beast that walks. Added only with the ability, so other battles' states
   // are as before.
+  // Powered flight takes it off its legs (ConvInfantry.java:1117-1119).
   const legMasc =
     hasSPA(unit.abilities ?? [], 'pl_masc') &&
+    !hasSPA(unit.abilities ?? [], 'pl_flight') &&
     (init.motionType === SquadMotionType.FOOT ||
       (init.motionType === SquadMotionType.BEAST &&
         unit.movementMode === 'walk'));
+  const mount = init.beastMount
+    ? parseInfantryMount(init.beastMount)
+    : undefined;
+  const mountSizeToHit = mount
+    ? INFANTRY_BEAST_SIZE_SPECS[mount.size].toHit
+    : 0;
   return {
     kind: 'platoon',
-    state: legMasc ? { ...state, legMasc } : state,
+    state: {
+      ...state,
+      ...(legMasc && { legMasc }),
+      // Added only when it counts, so other battles' states are as before.
+      ...(mountSizeToHit !== 0 && { mountSizeToHit }),
+    },
   };
 }
 
@@ -223,6 +240,7 @@ function buildBattleArmorCombatState(
     hasMagneticClaws: init.hasMagneticClaws,
     swarmDamage: init.swarmDamage,
     jumpsOnBooster: init.jumpsOnBooster,
+    fireResistant: init.fireResistant,
     motion: init.motion,
   });
   if (!condition) return { kind: 'squad', state: whole };

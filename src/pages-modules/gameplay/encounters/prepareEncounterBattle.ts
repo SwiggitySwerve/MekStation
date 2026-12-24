@@ -9,7 +9,6 @@ import type { IGameConfig } from '@/types/gameplay';
 import type { RecordedHouseRules } from '@/types/gameplay/HouseRules';
 import type { IPilot } from '@/types/pilot';
 
-import { createGridFromTerrainPreset } from '@/engine/GameEngine.helpers';
 import {
   buildPreparedBattleData,
   getAssignedUnitIds,
@@ -19,6 +18,7 @@ import { fetchAssignedDesign } from '@/lib/campaign/fetchAssignedDesign';
 import { settleQueuedBattles } from '@/stores/campaign/settleQueuedBattles';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { useCampaignStore as getCampaignStore } from '@/stores/campaign/useCampaignStore';
+import { createEncounterGrid } from '@/utils/gameplay/sessionTerrain';
 
 import { linkedCampaignRoster } from './linkedCampaignRoster';
 
@@ -48,7 +48,7 @@ interface IPreparedEncounterBattle {
     readonly mapRadius: number;
     readonly houseRules?: RecordedHouseRules;
     readonly minefieldSetting?: IMapConfiguration['minefields'];
-    readonly grid: ReturnType<typeof createGridFromTerrainPreset>;
+    readonly grid: ReturnType<typeof createEncounterGrid>;
   };
 }
 
@@ -118,7 +118,11 @@ export async function prepareEncounterBattle({
         gameConfig?.optionalRules &&
         Object.freeze([...gameConfig.optionalRules]),
       environmentalConditions: gameConfig?.environmentalConditions,
-      grid: createGridFromTerrainPreset(mapRadius, mapConfig?.terrain),
+      grid: createEncounterGrid({
+        radius: mapRadius,
+        terrain: mapConfig?.terrain,
+        board: mapConfig?.board,
+      }),
     },
   };
 }

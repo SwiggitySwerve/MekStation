@@ -25,10 +25,8 @@ import {
   LockState,
   type IGameSession,
 } from '@/types/gameplay/GameSessionInterfaces';
-import {
-  resolveJumpShakeOff,
-  resolveSwarmDamage,
-} from '@/utils/gameplay/battlearmor/swarmSession';
+import { resolveJumpShakeOff } from '@/utils/gameplay/battlearmor/swarmSession';
+import { resolveDemolition } from '@/utils/gameplay/demolitionCharges';
 import { checkFlawedCooling } from '@/utils/gameplay/flawedCooling';
 import {
   advancePhase,
@@ -45,13 +43,16 @@ import { rollSessionControlRolls } from '@/utils/gameplay/gameSessionControlRoll
 import { canAdvancePhase } from '@/utils/gameplay/gameSessionCore';
 import { createLocationIndexRollerFromD6 } from '@/utils/gameplay/gameSessionHeat.helpers';
 import { rollSessionStuckRecovery } from '@/utils/gameplay/gameSessionStuckRecovery';
+import { endTurnFires } from '@/utils/gameplay/hexFire';
 import { runMoraleAndWithdrawalPass } from '@/utils/gameplay/morale';
 import { rollSessionPilotWakeUps } from '@/utils/gameplay/pilotWakeUp';
+import { applyChangedSessionTerrain } from '@/utils/gameplay/sessionTerrain';
 import { hasReachedTurnLimit } from '@/utils/gameplay/turnLimitOutcome';
 import {
   chooseFirstMover,
   pendingInitiativeWinner,
 } from '@/utils/gameplay/turnSequence';
+import { burnUnitsInFire } from '@/utils/gameplay/unitsInFire';
 import { entryAt } from '@/utils/indexed';
 
 import { missingDiceRoller } from './InteractiveSession.resolvers';
@@ -174,6 +175,11 @@ export function advanceInteractiveSessionPhase(
       d6Roller: context.d6RollerForResolvers() ?? missingDiceRoller,
       grid: context.grid?.(),
     });
+    session = burnUnitsInFire(
+      session,
+      context.d6RollerForResolvers() ?? missingDiceRoller,
+      context.grid?.(),
+    );
     // Per `add-combat-morale-and-withdrawal`: a withdrawing unit that
     // moved onto its target edge exits here via `UnitRetreated`.
     session = checkCoolingAtPhaseEnd(context, session);
@@ -186,18 +192,13 @@ export function advanceInteractiveSessionPhase(
   if (phase === GamePhase.WeaponAttack) {
     // Lock any units that haven't been locked yet
     if (!sequencedTurns) session = lockStragglers(session, lockAttack);
-    session = resolveWeaponPhaseAttacks(
-      session,
-      context.diceRollerForResolvers(),
-      context.weaponRosters,
-      context.grid?.(),
-    );
-    // Squads already attached hit their hosts in this phase.
-    session = resolveSwarmDamage(
-      session,
-      context.d6RollerForResolvers() ?? missingDiceRoller,
-      context.grid?.(),
-    );
+    session = resolveWeaponPhaseAttacks(session, {
+      diceRoller: context.diceRollerForResolvers(),
+      d6Roller: context.d6RollerForResolvers() ?? missingDiceRoller,
+      weaponRosters: context.weaponRosters,
+      physicalContexts: context.physicalContextByUnit,
+      grid: context.grid?.(),
+    });
     // Per `wire-piloting-skill-rolls` § 2: after weapon damage has
     // accumulated via the reducer, scan every unit and enqueue a
     // `TwentyPlusPhaseDamage` PSR on any that crossed 20 damage.
@@ -218,12 +219,15 @@ export function advanceInteractiveSessionPhase(
     // PhysicalAttackDeclared events for the current turn before
     // advancing — without this, declarations made by `runAITurn`
     // would silently expire when the phase rolls over.
-    session = resolveAllPhysicalAttacks(
+    const grid = context.grid?.();
+    const struck = resolveAllPhysicalAttacks(
       session,
       context.physicalContextByUnit(),
       context.diceRollerForResolvers(),
-      context.grid?.(),
+      grid,
     );
+    applyChangedSessionTerrain(grid, session, struck);
+    session = struck;
     // Per `wire-piloting-skill-rolls` § 5: physical-attack damage can
     // also breach the 20+ threshold. Queue any new damage PSRs before
     // the phase flips so they resolve in the End phase.
@@ -255,6 +259,7 @@ export function advanceInteractiveSessionPhase(
       getWaterDepth: (_unitId, position) => context.waterDepthAt(position),
       getEnvironmentHeatEffect: (_unitId, position) =>
         context.environmentHeatEffectAt(position),
+      board: context.grid?.(),
       maxTechCriticalLocationRoller: heatD6Roller
         ? createLocationIndexRollerFromD6(heatD6Roller)
         : undefined,
@@ -272,6 +277,10 @@ export function advanceInteractiveSessionPhase(
   }
 
   if (session.currentState.phase === GamePhase.End) {
+    const grid = context.grid?.();
+    const blown = resolveDemolition(session, grid);
+    applyChangedSessionTerrain(grid, session, blown);
+    session = blown;
     // Per `wire-piloting-skill-rolls` § 7: drain the PSR queue for
     // every unit. Failures invoke `applyFall` (→ `UnitFell` +
     // `PilotHit`) and clear the remaining queue on that unit.
@@ -301,6 +310,14 @@ export function advanceInteractiveSessionPhase(
     // trip the win condition, so the post-drain session MUST be
     // committed before the guard runs — matching the pre-extraction
     // behaviour where `this.session` was reassigned in place.
+    const board = context.grid?.();
+    const burned = endTurnFires(
+      session,
+      context.d6RollerForResolvers() ?? missingDiceRoller,
+      board,
+    );
+    applyChangedSessionTerrain(board, session, burned);
+    session = burned;
     context.setSession(session);
     if (!context.isGameOver()) {
       session = advancePhase(session);
