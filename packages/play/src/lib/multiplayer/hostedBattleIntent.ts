@@ -15,6 +15,7 @@ import {
   flyIntent,
   passActivationIntent,
   requestSpotIntent,
+  strafeIntent,
   switchStealthArmorIntent,
   switchEquipmentIntent,
   unitOrderIntent,
@@ -80,6 +81,10 @@ export function hostedBattleIntent(
     case 'HexAttack': {
       const { kind: _, ...payload } = order;
       return declareHexAttackIntent(peer, payload);
+    }
+    case 'Strafe': {
+      const { kind: _, ...payload } = order;
+      return strafeIntent(peer, payload);
     }
     case 'Attack': {
       const { kind: _, secondaryTargets, ...payload } = order;

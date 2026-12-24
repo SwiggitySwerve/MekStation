@@ -371,7 +371,12 @@ export function applyAttackDeclared(
   };
   return {
     ...state,
-    units: withStrike(units, payload.attackerId, payload.targetId),
+    units: withStrike(
+      units,
+      payload.attackerId,
+      payload.targetId,
+      payload.strafing,
+    ),
   };
 }
 

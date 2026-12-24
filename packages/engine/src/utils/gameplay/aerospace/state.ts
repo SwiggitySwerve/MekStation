@@ -80,6 +80,11 @@ export interface IFlightState {
   readonly struck?: string;
   /** The altitude of that strike has been paid. */
   readonly pulledUp?: true;
+  /**
+   * It strafes in place of a strike. `terrain` is the woods and smoke it fires
+   * through at altitude 1, known only while the run is declared.
+   */
+  readonly strafing?: { readonly terrain: number };
 }
 
 /**

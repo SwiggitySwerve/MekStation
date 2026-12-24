@@ -150,6 +150,10 @@ import {
   buildInteractiveSessionUnitMaps,
   gameUnitsWithAdaptedCombatSeeds,
 } from './InteractiveSession.setup';
+import {
+  applyInteractiveSessionStrafe,
+  type IStrafeOrder,
+} from './InteractiveSession.strafing';
 import { createLegacyUnseededRecoveryD6Roller } from './legacyUnseededRecoveryD6Roller';
 
 export {
@@ -902,6 +906,12 @@ export class InteractiveSession
   applyHexAttack = (order: IHexAttackOrder): void => {
     this.assertActiveForAction();
     applyInteractiveSessionHexAttackCommand(this.runtimeContext, order);
+  };
+
+  /** Fly a strafing run with the aircraft's energy weapons; refusals throw. */
+  strafe = (order: IStrafeOrder): void => {
+    this.assertActiveForAction();
+    applyInteractiveSessionStrafe(this.runtimeContext, order);
   };
 
   applyPhysicalAttack = (

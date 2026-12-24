@@ -11,7 +11,6 @@ import type {
   IGameplayUIState,
   IGameSession,
 } from '@/types/gameplay';
-import type { IHexAttackOrder } from '@/utils/gameplay/hexAttack';
 import type { VehicleTurret } from '@/utils/gameplay/vehicleTurretLifecycle';
 
 import {
@@ -209,11 +208,11 @@ export function holdFireLogic(get: GetFn, set: SetFn): void {
   );
 }
 
-/** Fire the selected unit's chosen weapons at a hex and release it. */
-export function commitHexAttackLogic(
+/** Give an order to fire that is no volley, and release the unit. */
+export function commitFireLogic(
   get: GetFn,
   set: SetFn,
-  order: IHexAttackOrder,
+  fire: (battle: NonNullable<ReturnType<GetFn>['interactiveSession']>) => void,
 ): void {
   const { interactiveSession, session } = get();
   if (!interactiveSession) return;
@@ -228,6 +227,6 @@ export function commitHexAttackLogic(
   ) {
     return;
   }
-  interactiveSession.applyHexAttack(order);
+  fire(interactiveSession);
   finishCommit(interactiveSession, set);
 }

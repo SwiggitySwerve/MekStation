@@ -117,6 +117,9 @@ function firingHeatForUnit(
       (entry.attackerId || entry.declarationEvent.actorId) === context.unitId,
   );
 
+  // A weapon heats a strafing aircraft once, however many units it fires at
+  // (WeaponHandler.java:2075-2079).
+  const strafed = new Set<string>();
   for (const declared of unitDeclarations) {
     const payload = declared.declarationEvent.payload as IAttackDeclaredPayload;
     if (!payload.weaponAttacks || payload.weaponAttacks.length === 0) {
@@ -168,6 +171,10 @@ function firingHeatForUnit(
         slot?.resolvedHeat === 0
       ) {
         continue;
+      }
+      if (payload.strafing) {
+        if (strafed.has(weaponAttack.weaponId)) continue;
+        strafed.add(weaponAttack.weaponId);
       }
 
       heatFromWeapons += weaponAttackHeat(

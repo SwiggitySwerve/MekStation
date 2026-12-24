@@ -702,6 +702,7 @@ describe('game session role and intent contracts', () => {
       'chooseC3Network',
       'declareAttack',
       'declareHexAttack',
+      'strafe',
       'declarePhysical',
       'requestSpot',
       'confirmHeat',

@@ -109,6 +109,16 @@ export function useServerOrders(
           weaponIds: [...order.weaponIds],
         });
       },
+      commitStrafe: ({ attackerId, hexes, weaponIds }) => {
+        if (attackerId !== actor || state.phase !== GamePhase.WeaponAttack)
+          return;
+        send({
+          kind: 'Strafe',
+          attackerId,
+          hexes: hexes.map(({ q, r }) => ({ q, r })),
+          weaponIds: [...weaponIds],
+        });
+      },
     });
   }, [store, session, actor, send, weaponsOf]);
   return store;

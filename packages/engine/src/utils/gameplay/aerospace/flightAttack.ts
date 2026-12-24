@@ -22,6 +22,7 @@ import {
 } from '../groundToGround';
 import { hexDistance, hexEquals, hexNeighbor } from '../hexMath';
 import { isSmallUnit } from '../infantry/identity';
+import { isStrafing, STRAFE_ALTITUDE, withStrafing } from './strafing';
 
 type Units = IGameState['units'];
 
@@ -237,9 +238,14 @@ export function flightAttackBlockedReason(
     return attacker.combatState?.kind === 'aero'
       ? 'The aircraft has not flown over the target'
       : undefined;
+  const strafes = isStrafing(attacker);
+  if (strafes && flown.state.altitude > STRAFE_ALTITUDE)
+    return `Strafing needs altitude ${STRAFE_ALTITUDE} or less`;
   if (flown.state.altitude > STRIKE_ALTITUDE)
     return `A strike needs altitude ${STRIKE_ALTITUDE} or less`;
-  if (flown.state.altitude < 2) return 'A strike would fly it into the ground';
+  // A run costs no altitude (:1060-1063).
+  if (!strafes && flown.state.altitude < 2)
+    return 'A strike would fly it into the ground';
   if (!strikePlace(attacker, target.position))
     return 'The aircraft has not flown over the target';
   const { struck } = flown.flight;
@@ -294,7 +300,13 @@ function flightModifierLines(
       ? attacker.combatState.state
       : undefined;
   // ComputeAeroAttackerToHitMods.java:225-290.
-  if (strikes && !airTarget) {
+  const strafing = own?.flight?.strafing;
+  if (strikes && !airTarget && strafing) {
+    lines.push(['strafing', 4]);
+    if (own.altitude === 1) lines.push(['low altitude', 2]);
+    if (strafing.terrain > 0)
+      lines.push(['through woods or smoke', strafing.terrain]);
+  } else if (strikes && !airTarget) {
     lines.push(['strike', 2]);
     if (attacker.abilities?.includes('golden_goose'))
       lines.push(['Golden Goose', -1]);
@@ -303,8 +315,8 @@ function flightModifierLines(
   const { state } = target.combatState;
   if (strikes) {
     if (own?.altitude === 1) lines.push(['low altitude', 2]);
-    if (state.flight?.struck !== undefined)
-      lines.push(['target made a strike', -3]);
+    if (state.flight?.struck !== undefined || state.flight?.strafing)
+      lines.push(['target attacked the ground', -3]);
   } else if (state.altitude === 1 && attacker.position && state.flight) {
     // ComputeTargetToHitMods.java:277-284.
     const { position } = attacker;
@@ -346,13 +358,19 @@ export function flightAttackModifier(
   };
 }
 
-/** Remember that `attackerId` made a strike, for its height and its limits. */
+/**
+ * Remember that `attackerId` made a strike, for its height and its limits, or
+ * that it strafes, which costs no altitude and has many targets.
+ */
 export function withStrike(
   units: Units,
   attackerId: string,
   targetId: string,
+  strafing?: true,
 ): Units {
   const attacker = units[attackerId];
+  if (attacker && strafing)
+    return { ...units, [attackerId]: withStrafing(attacker) };
   const target = units[targetId];
   if (!attacker || !target || attacker.combatState?.kind !== 'aero')
     return units;

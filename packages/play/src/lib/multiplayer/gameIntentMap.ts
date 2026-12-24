@@ -18,6 +18,7 @@
  */
 
 import type { IVolleyGroup } from '@/engine/InteractiveSession.actions.attack';
+import type { IStrafeOrder } from '@/engine/InteractiveSession.strafing';
 import type { IHexCoordinate } from '@/types/gameplay/HexGridInterfaces';
 import type { IAircraftOrders } from '@/utils/gameplay/aerospace/flightState';
 import type { IHexAttackOrder } from '@/utils/gameplay/hexAttack';
@@ -33,6 +34,7 @@ import {
 import {
   AttackIntentSchema,
   HexAttackIntentSchema,
+  StrafeIntentSchema,
   ClearWeaponJamIntentSchema,
   SwitchEquipmentIntentSchema,
   UnitOrderIntentSchema,
@@ -289,6 +291,13 @@ export function declareHexAttackIntent(
   return { type: 'declareHexAttack', payload: order, authorPeerId };
 }
 
+export function strafeIntent(
+  authorPeerId: string,
+  payload: IStrafeOrder,
+): IGameIntent {
+  return { type: 'strafe', payload, authorPeerId };
+}
+
 export function declarePhysicalIntent(
   authorPeerId: string,
   payload: IDeclarePhysicalPayload,
@@ -398,6 +407,7 @@ const SERVER_INTENT_MAPPERS: Partial<
   declareAttack: toAttackIntent,
   declareHexAttack: (payload) =>
     HexAttackIntentSchema.safeParse(payload).data ?? null,
+  strafe: (payload) => parsedAs('Strafe', StrafeIntentSchema)(payload),
   declarePhysical: toPhysicalIntent,
   requestSpot: toRequestSpotIntent,
   endPhase: (payload) => {

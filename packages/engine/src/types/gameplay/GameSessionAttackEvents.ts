@@ -71,6 +71,8 @@ export interface IAttackDeclaredPayload {
    * compatibility.
    */
   readonly firingArc?: 'front' | 'left' | 'right' | 'rear';
+  /** Part of an aircraft's strafing run, which has one of these per target. */
+  readonly strafing?: true;
 }
 
 export interface ISelectedAMSWeaponMountData {

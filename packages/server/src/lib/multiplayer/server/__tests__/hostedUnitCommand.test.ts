@@ -144,6 +144,12 @@ const UNIT_ORDERS: {
     targetKind: 'woods',
     weaponIds: ['weapon'],
   }),
+  Strafe: (attackerId) => ({
+    kind: 'Strafe',
+    attackerId,
+    hexes: [{ q: 0, r: 0 }],
+    weaponIds: ['weapon'],
+  }),
   Physical: (attackerId) => ({
     kind: 'Physical',
     attackerId,

@@ -31,6 +31,7 @@ export {
   calculateInterveningTerrainModifier,
   calculateTargetTerrainModifier,
   calculateTargetTerrainModifierFromHex,
+  targetTopHeight,
   getTerrainToHitModifier,
 } from './environmentModifiers';
 export { calculateTargetingComputerModifier } from './equipmentModifiers';

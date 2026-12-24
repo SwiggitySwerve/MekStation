@@ -26,6 +26,7 @@ export const MATCH_INTENT_KINDS = {
   ChooseC3Network: { route: 'engine' },
   Attack: { route: 'engine' },
   HexAttack: { route: 'engine' },
+  Strafe: { route: 'engine' },
   Physical: { route: 'engine' },
   RequestSpot: { route: 'engine' },
   Pass: { route: 'engine' },

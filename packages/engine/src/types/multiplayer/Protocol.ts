@@ -156,7 +156,7 @@ const DeliveryAckSchema = z.object({
  *
  * Wave 1 supports `Move`, `Stand`, `GoProne`, `ActivateMovementEnhancement`,
  * `TorsoTwist`, `ClearTurretJam`,
- * `ClearWeaponJam`, `SwitchStealthArmor`, `SwitchEquipment`, `UnitOrder`, `Fly`, `Attack`, `HexAttack`,
+ * `ClearWeaponJam`, `SwitchStealthArmor`, `SwitchEquipment`, `UnitOrder`, `Fly`, `Attack`, `HexAttack`, `Strafe`,
  * `Physical`,
  * `Pass`, `AdvancePhase`, `Eject`, `Withdraw`, `RequestSpot`, `Concede`.
  * Lobby intents (`OccupySeat`, `LeaveSeat`, `Ready`, `LaunchMatch`) land in Wave 3b and slot in here as additional
@@ -301,6 +301,14 @@ export const HexAttackIntentSchema = z.object({
   attackerId: z.string().min(1),
   hex: orderHex.strict(),
   targetKind: z.enum(['woods', 'building']),
+  weaponIds: z.array(z.string().min(1)).min(1),
+});
+
+/** Fire energy weapons at everyone in hexes the aircraft flew over in a line. */
+export const StrafeIntentSchema = z.object({
+  kind: z.literal('Strafe'),
+  attackerId: z.string().min(1),
+  hexes: z.array(orderHex.strict()).min(1).max(5),
   weaponIds: z.array(z.string().min(1)).min(1),
 });
 
@@ -468,6 +476,7 @@ export const IntentPayloadSchema = z.discriminatedUnion('kind', [
   C3NetworkIntentSchema,
   AttackIntentSchema,
   HexAttackIntentSchema,
+  StrafeIntentSchema,
   PhysicalIntentSchema,
   RequestSpotIntentSchema,
   AdvancePhaseIntentSchema,

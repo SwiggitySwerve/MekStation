@@ -26,6 +26,7 @@ import {
 } from 'zustand';
 
 import type { InteractiveSession } from '@/engine/GameEngine';
+import type { IStrafeOrder } from '@/engine/InteractiveSession.strafing';
 import type { IWeapon } from '@/simulation/ai/types';
 import type {
   AimedLocation,
@@ -93,7 +94,7 @@ import { logger } from '@/utils/logger';
 import {
   clearAttackComposerState,
   commitComposedVolleyLogic,
-  commitHexAttackLogic,
+  commitFireLogic,
   holdFireLogic,
 } from './useGameplayStore.attackIntent';
 import {
@@ -391,6 +392,8 @@ interface GameplayActions {
   hexAttackWeapons: (unitId: string) => readonly IWeapon[];
   /** Declare the unit's fire at a hex. */
   commitHexAttack: (order: IHexAttackOrder) => void;
+  /** Fly a strafing run with the aircraft's energy weapons. */
+  commitStrafe: (order: IStrafeOrder) => void;
   setFlightOrders: (orders: IAircraftOrders | null) => void;
   /** Fly an aircraft by `orders`; null passes, which flies it straight on. */
   commitFlight: (unitId: string, orders: IAircraftOrders | null) => void;
@@ -834,7 +837,10 @@ const gameplayStateCreator: StateCreator<GameplayStore> = (set, get) => ({
   holdFire: () => holdFireLogic(get, set),
   hexAttackWeapons: (unitId) =>
     get().interactiveSession?.getUnitWeapons(unitId) ?? [],
-  commitHexAttack: (order) => commitHexAttackLogic(get, set, order),
+  commitHexAttack: (order) =>
+    commitFireLogic(get, set, (battle) => battle.applyHexAttack(order)),
+  commitStrafe: (order) =>
+    commitFireLogic(get, set, (battle) => battle.strafe(order)),
   setFlightOrders: (flightOrders) => set({ flightOrders }),
   commitFlight: (unitId, orders) => {
     if (commitFlightLogic(get, set, unitId, orders))

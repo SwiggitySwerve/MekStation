@@ -239,6 +239,7 @@ const COMBAT_RANGED_PAYLOAD_SCHEMAS = {
       modifiers: z.array(toHitModifierSchema),
       range: z.enum(['short', 'medium', 'long', 'extreme']).optional(),
       firingArc: arcLiteralSchema.optional(),
+      strafing: z.literal(true).optional(),
     })
     .strict(),
   [GameEventType.AttackInvalid]: z
