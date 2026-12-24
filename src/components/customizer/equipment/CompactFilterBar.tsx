@@ -218,7 +218,6 @@ export function CompactFilterBar({
               <Button
                 key={label}
                 variant="ghost"
-                size="sm"
                 aria-pressed={active}
                 onClick={toggle}
                 className="!justify-between !text-xs"
@@ -246,7 +245,6 @@ export function CompactFilterBar({
           )}
           <Button
             variant="secondary"
-            size="sm"
             onClick={onClearFilters}
             title="Clear all filters"
             className="mt-2 w-full"
@@ -328,7 +326,6 @@ export function CompactFilterBar({
         </div>
         {categoryOverflow !== 'none' && (
           <Button
-            size="sm"
             variant="secondary"
             aria-label={
               hiddenCategoryCount > 0

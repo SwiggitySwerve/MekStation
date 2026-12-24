@@ -23,6 +23,7 @@
 import React, { useMemo, useState } from 'react';
 
 import { AppIcon } from '@/components/ui/AppIcon';
+import { Notice } from '@/components/ui/Notice';
 import { RangeBracket } from '@/types/gameplay';
 import { isAMSMount } from '@/utils/gameplay/amsEligibility';
 import { weaponRangeProfile } from '@/utils/gameplay/range';
@@ -219,15 +220,9 @@ export function WeaponSelector({
           })}
         </ul>
       )}
-      {weaponModeError && (
-        <p
-          className="rounded border border-red-200 bg-red-50 px-2 py-1 text-xs font-semibold text-red-700"
-          role="alert"
-          data-testid="weapon-mode-error"
-        >
-          {weaponModeError}
-        </p>
-      )}
+      <Notice className="!px-2 !py-1 !text-xs" data-testid="weapon-mode-error">
+        {weaponModeError}
+      </Notice>
       <div
         className="text-text-theme-secondary border-border-theme-subtle border-t pt-2 text-xs"
         data-testid="weapon-selector-total-heat"

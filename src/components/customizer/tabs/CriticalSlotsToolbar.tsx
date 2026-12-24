@@ -120,7 +120,6 @@ export function CriticalSlotsToolbar({
   return (
     <div className="border-border-theme-subtle bg-surface-base @container flex shrink-0 items-center gap-1 border-b px-1 sm:gap-2 sm:px-3">
       <Button
-        size="sm"
         variant="secondary"
         disabled={readOnly}
         onClick={onSort}
@@ -142,7 +141,6 @@ export function CriticalSlotsToolbar({
         <AppIcon name="chevron-down" size="inline" aria-hidden="true" />
       </button>
       <Button
-        size="sm"
         variant="secondary"
         type="button"
         aria-label="Reset slot assignments"

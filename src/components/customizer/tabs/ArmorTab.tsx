@@ -353,7 +353,6 @@ function ArmorContent({
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-1">
                   <Button
                     type="button"
-                    size="compact"
                     variant="secondary"
                     onClick={handleMaximize}
                     disabled={readOnly || maximizeGain === null}
@@ -364,7 +363,6 @@ function ArmorContent({
                   </Button>
                   <Button
                     type="button"
-                    size="compact"
                     variant={pointsDelta !== 0 ? 'primary' : 'secondary'}
                     onClick={handleAutoAllocate}
                     disabled={autoAllocateDisabled}

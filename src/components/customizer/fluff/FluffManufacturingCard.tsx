@@ -136,7 +136,6 @@ export function FluffManufacturingCard({
           <Button
             type="button"
             variant="secondary"
-            size="sm"
             fullWidth
             leftIcon={<AppIcon name="add" size="inline" />}
             aria-describedby={ADD_HINT_ID}

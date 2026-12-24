@@ -5,7 +5,7 @@ import type { IForce } from '@/types/force';
 
 import { BattleConditionsControls } from '@/components/gameplay/BattleConditionsControls';
 import { MAP_RADIUS_OPTIONS } from '@/components/gameplay/generatedEncounterMap';
-import { Badge, Card } from '@/components/ui';
+import { Badge, Card, Select } from '@/components/ui';
 import {
   battleConditions,
   describeBattleConditions,
@@ -325,54 +325,34 @@ export function MapConfigEditor({
           Battlefield Configuration
         </h3>
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <div>
-            <label
-              htmlFor="map-radius-select"
-              className="text-text-theme-muted mb-1 block text-xs"
-            >
-              Hex Radius
-            </label>
-            <select
-              id="map-radius-select"
-              data-testid="map-radius-select"
-              className="bg-surface-base text-text-theme-primary border-border-theme w-full rounded border px-2 py-1 text-sm"
-              value={mapConfig.radius}
-              disabled={disabled}
-              onChange={(e) => onChange({ radius: Number(e.target.value) })}
-            >
-              {MAP_RADIUS_OPTIONS.map((r) => (
-                <option key={r} value={r}>
-                  {r} ({hexCount(r)} hexes)
-                </option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label
-              htmlFor="terrain-preset-select"
-              className="text-text-theme-muted mb-1 block text-xs"
-            >
-              Terrain Preset
-            </label>
-            <select
-              id="terrain-preset-select"
-              data-testid="terrain-preset-select"
-              className="bg-surface-base text-text-theme-primary border-border-theme w-full rounded border px-2 py-1 text-sm"
-              value={mapConfig.terrain}
-              disabled={disabled}
-              onChange={(e) =>
-                onChange({ terrain: e.target.value as TerrainPreset })
-              }
-            >
-              {Object.values(TerrainPreset).map((preset) => (
-                <option key={preset} value={preset}>
-                  {preset
-                    .replace('_', ' ')
-                    .replace(/\b\w/g, (c) => c.toUpperCase())}
-                </option>
-              ))}
-            </select>
-          </div>
+          <Select
+            label="Hex Radius"
+            id="map-radius-select"
+            data-testid="map-radius-select"
+            value={mapConfig.radius}
+            disabled={disabled}
+            onChange={(e) => onChange({ radius: Number(e.target.value) })}
+            options={MAP_RADIUS_OPTIONS.map((r) => ({
+              value: String(r),
+              label: `${r} (${hexCount(r)} hexes)`,
+            }))}
+          />
+          <Select
+            label="Terrain Preset"
+            id="terrain-preset-select"
+            data-testid="terrain-preset-select"
+            value={mapConfig.terrain}
+            disabled={disabled}
+            onChange={(e) =>
+              onChange({ terrain: e.target.value as TerrainPreset })
+            }
+            options={Object.values(TerrainPreset).map((preset) => ({
+              value: preset,
+              label: preset
+                .replace('_', ' ')
+                .replace(/\b\w/g, (c) => c.toUpperCase()),
+            }))}
+          />
         </div>
         <div className="mt-4">
           <BattleConditionsControls

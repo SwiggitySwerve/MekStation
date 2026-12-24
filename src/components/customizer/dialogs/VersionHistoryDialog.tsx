@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { IconButton } from '@/components/ui/IconButton';
 import { LoadingState } from '@/components/ui/LoadingState';
+import { LogRow, LogSign } from '@/components/ui/Log';
 import { ModalOverlay } from '@/components/ui/ModalOverlay';
 import { Notice } from '@/components/ui/Notice';
 import { IVersionWithData } from '@/services/units/CustomUnitApiService';
@@ -132,41 +133,35 @@ function VersionListItem({
   version: IVersionMetadata;
 }) {
   return (
-    <button
-      type="button"
-      onClick={() => onSelect(version.version)}
-      className={`min-h-11 w-full border-l-2 p-3 text-left transition-colors ${
-        isSelected
-          ? 'border-blue-500 bg-blue-600/20'
-          : 'hover:bg-surface-raised/50 border-transparent'
-      }`}
-    >
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <span className="text-text-theme-primary font-medium">
-            v{version.version}
-          </span>
+    <LogRow
+      current={isSelected}
+      onSelect={() => onSelect(version.version)}
+      text={
+        <>
+          <span className="font-semibold">v{version.version}</span>{' '}
           {version.version === currentVersion && (
-            <span className="rounded bg-green-500/20 px-1.5 py-0.5 text-xs text-green-400">
-              {currentLabel}
+            <span title={currentLabel}>
+              <LogSign
+                icon="save"
+                word={currentLabel}
+                className="text-green-400"
+              />
             </span>
-          )}
+          )}{' '}
           {version.revertSource && (
-            <span className="bg-accent/20 text-accent rounded px-1.5 py-0.5 text-xs">
-              Reverted
+            <span title="Reverted">
+              <LogSign icon="undo" word="Reverted" className="text-accent" />
             </span>
-          )}
-        </div>
-      </div>
-      <div className="text-text-theme-secondary mt-1 text-xs">
-        {formatDate(version.savedAt)}
-      </div>
-      {version.notes && (
-        <div className="text-text-theme-muted mt-1 truncate text-xs">
-          {version.notes}
-        </div>
-      )}
-    </button>
+          )}{' '}
+          <span className="text-text-theme-secondary">{version.notes}</span>
+        </>
+      }
+      result={
+        <span className="text-text-theme-secondary text-xs">
+          {formatDate(version.savedAt)}
+        </span>
+      }
+    />
   );
 }
 

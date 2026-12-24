@@ -2,7 +2,7 @@
  * Activation controls for the solo battle board. Each control proposes a
  * CampaignAction through `onAction`; legality is decided by the server.
  */
-import React, { useId } from 'react';
+import React from 'react';
 
 import type { IWeaponOption } from '@/lib/battle-session/soloBattleWeaponForecast';
 import type { CampaignAction } from '@/lib/campaign/battle/campaignAction';
@@ -10,7 +10,7 @@ import type { IMovementRangeHex, IUnitGameState } from '@/types/gameplay';
 import type { IMovementCapability } from '@/types/gameplay/HexGridInterfaces';
 import type { IPhysicalAttackOption } from '@/utils/gameplay/physicalAttacks/types';
 
-import { Button } from '@/components/ui/Button';
+import { Button, Select } from '@/components/ui';
 import { Facing, GamePhase, MovementType } from '@/types/gameplay';
 import { plural } from '@/utils/formatting/plural';
 import { canWalkBackwards } from '@/utils/gameplay/movement/backwardMove';
@@ -63,7 +63,6 @@ export interface IMovementControlsProps {
 export function MovementControls(
   props: IMovementControlsProps,
 ): React.ReactElement {
-  const selectId = useId();
   const { movement, unit, destinations, chosen, facing, order, busy } = props;
   const mode = movementModeOptions(movement).find(
     (option) => option.type === props.movementType,
@@ -99,14 +98,11 @@ export function MovementControls(
           </label>
         )}
       <div className={fieldsetClass}>
-        <label htmlFor={selectId} className={legendClass}>
-          Destination
-        </label>
-        <select
-          id={selectId}
+        <Select
+          label="Destination"
+          variant="compact"
           value={chosen ? hexKey(chosen.hex) : ''}
           onChange={(event) => props.onDestination(event.target.value || null)}
-          className="border-border-theme bg-surface-base text-text-theme-primary focus-visible:ring-text-theme-primary min-h-[44px] rounded-lg border px-3 text-sm focus-visible:ring-2 focus-visible:outline-none"
         >
           <option value="">
             {destinations.length
@@ -120,7 +116,7 @@ export function MovementControls(
               }`}
             </option>
           ))}
-        </select>
+        </Select>
         {chosen && (
           <p className="text-text-theme-secondary text-xs">
             {chosen.path
@@ -252,7 +248,7 @@ export function WeaponControls(
       )}
       <div className={actionRowClass}>
         <Button
-          variant="danger"
+          variant="primary"
           size="sm"
           disabled={busy || !targetId || legal.length === 0}
           onClick={() =>
@@ -341,7 +337,7 @@ export function PhysicalControls(
       )}
       <div className={actionRowClass}>
         <Button
-          variant="danger"
+          variant="primary"
           size="sm"
           disabled={busy || !targetId || !chosen}
           onClick={() =>

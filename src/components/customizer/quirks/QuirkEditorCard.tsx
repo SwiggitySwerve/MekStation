@@ -38,7 +38,6 @@ export function QuirkPicker({
       )}
       <Button
         type="button"
-        size="compact"
         aria-label={`Add ${label}`}
         disabled={!selected}
         onClick={() => {

@@ -286,7 +286,6 @@ export function UnitSaveAction({
       )}
       <Button
         type="button"
-        size="sm"
         variant={primary ? 'primary' : 'secondary'}
         aria-label="Save active unit to library"
         aria-describedby={

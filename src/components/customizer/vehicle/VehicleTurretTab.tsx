@@ -397,7 +397,6 @@ function TurretEquipmentRow({
       </div>
       <Button
         type="button"
-        size="compact"
         onClick={() => onRemove(item.id)}
         disabled={readOnly}
         title="Remove from turret"
@@ -425,7 +424,6 @@ function AvailableEquipmentRow({
       </div>
       <Button
         type="button"
-        size="compact"
         variant="primary"
         onClick={() => onAddToTurret(item.id)}
         disabled={readOnly}

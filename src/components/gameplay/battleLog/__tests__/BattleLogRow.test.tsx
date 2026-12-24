@@ -1,6 +1,6 @@
 import { render } from '@testing-library/react';
 
-import type { IReplayLogRow } from '@/components/audit/replay/replayLogRows';
+import type { IReplayLogRow } from '@/components/gameplay/battleLog/replayLogRows';
 
 import { BattleLogRow } from '../BattleLogRow';
 

@@ -66,7 +66,6 @@ export function EquipmentControlPopover({
     <div ref={root} className={`shrink-0 ${className}`}>
       <Button
         variant="ghost"
-        size="sm"
         aria-label={triggerLabel ?? ariaLabel}
         aria-expanded={open}
         aria-controls={id}

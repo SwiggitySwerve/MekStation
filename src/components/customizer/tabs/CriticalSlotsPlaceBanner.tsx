@@ -67,7 +67,6 @@ export function CriticalSlotsPlaceBanner({
       </p>
       {onSelectEquipment && !readOnly && (
         <Button
-          size="sm"
           variant="secondary"
           aria-pressed={selectedEquipmentId === firstUnassigned.instanceId}
           onClick={() => onSelectEquipment(firstUnassigned.instanceId)}

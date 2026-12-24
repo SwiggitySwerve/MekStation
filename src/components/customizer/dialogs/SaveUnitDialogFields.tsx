@@ -51,7 +51,6 @@ export function SaveDialogFields({
         {hasConflict && (
           <Button
             type="button"
-            size="compact"
             onClick={handleAutoSuggest}
             disabled={isSaving}
             title="Suggest unique name"

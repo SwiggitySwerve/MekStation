@@ -123,7 +123,6 @@ export function CriticalSlotsTab({
       <Button
         key={item.instanceId}
         variant={isSelected ? 'primary' : 'secondary'}
-        size="sm"
         aria-pressed={isSelected}
         onClick={() => onSelectEquipment?.(isSelected ? null : item.instanceId)}
       >
@@ -230,7 +229,6 @@ export function CriticalSlotsTab({
             </span>
             {selectedEquipment.location && (
               <Button
-                size="sm"
                 variant="secondary"
                 disabled={
                   readOnly ||
@@ -246,11 +244,7 @@ export function CriticalSlotsTab({
                 Unassign {selectedEquipment.name}
               </Button>
             )}
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => onSelectEquipment?.(null)}
-            >
+            <Button variant="ghost" onClick={() => onSelectEquipment?.(null)}>
               Cancel Selection
             </Button>
           </div>
@@ -258,7 +252,6 @@ export function CriticalSlotsTab({
             {placementOptions.map((option) => (
               <Button
                 key={option.location}
-                size="sm"
                 variant="secondary"
                 disabled={readOnly || !option.canFit}
                 title={option.reason}

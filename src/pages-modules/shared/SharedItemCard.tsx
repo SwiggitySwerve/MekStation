@@ -147,7 +147,7 @@ export function SharedItemCard({
                   : 'Revoke sharing?'}
               </span>
               <Button
-                variant="danger"
+                variant="danger-confirm"
                 size="sm"
                 onClick={onConfirmRevoke}
                 disabled={isProcessing}

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import type { IResolvedLaunchCampaign } from '@/lib/campaign/encounter/preBattleLaunchLinkage';
 
 import { BattleRulesSummary } from '@/components/gameplay/campaignRules/BattleRulesSummary';
+import { Button, LoadingState, Notice } from '@/components/ui';
 import {
   fetchEncounterPreview,
   type EncounterRulePreview,
@@ -68,14 +69,18 @@ export function EncounterBattleRules({
 }: IBattleRulesStatus): React.JSX.Element {
   if (error)
     return (
-      <div role="alert" className="mb-4 text-sm">
-        <p>{error}</p>
-        <button type="button" className="mt-2 underline" onClick={refresh}>
-          Refresh battle rules
-        </button>
-      </div>
+      <Notice
+        className="mb-4"
+        action={
+          <Button type="button" size="sm" onClick={refresh}>
+            Refresh battle rules
+          </Button>
+        }
+      >
+        {error}
+      </Notice>
     );
-  if (!ready) return <p role="status">Loading battle rules…</p>;
+  if (!ready) return <LoadingState message="Loading battle rules…" />;
   return (
     <div className="mb-6">
       <BattleRulesSummary

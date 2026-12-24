@@ -107,7 +107,6 @@ function EquipmentBrowserContent({
   ): React.ReactElement => (
     <Button
       key={column}
-      size="sm"
       variant="ghost"
       aria-pressed={sortColumn === column}
       aria-label={`Sort by ${column === 'weight' ? 'weight' : label.toLowerCase()}${sortColumn === column ? `, ${sortDirection === 'asc' ? 'ascending' : 'descending'}` : ''}`}
@@ -135,7 +134,7 @@ function EquipmentBrowserContent({
         <Notice
           title="Failed to load equipment"
           action={
-            <Button type="button" size="compact" onClick={browser.refresh}>
+            <Button type="button" onClick={browser.refresh}>
               Retry
             </Button>
           }
@@ -304,8 +303,6 @@ function EquipmentBrowserContent({
           </span>
           <div className="flex gap-1">
             <Button
-              size="sm"
-              variant="pagination"
               aria-label="First page"
               disabled={isLoading || currentPage <= 1}
               onClick={() => browser.setPage(1)}
@@ -313,8 +310,6 @@ function EquipmentBrowserContent({
               <AppIcon name="chevrons-left" size="inline" aria-hidden="true" />
             </Button>
             <Button
-              size="sm"
-              variant="pagination"
               aria-label="Previous page"
               disabled={isLoading || currentPage <= 1}
               onClick={() => browser.setPage(Math.max(1, currentPage - 1))}
@@ -322,8 +317,6 @@ function EquipmentBrowserContent({
               <AppIcon name="chevron-left" size="inline" aria-hidden="true" />
             </Button>
             <Button
-              size="sm"
-              variant="pagination"
               aria-label="Next page"
               disabled={isLoading || currentPage >= lastPage}
               onClick={() =>
@@ -333,8 +326,6 @@ function EquipmentBrowserContent({
               <AppIcon name="chevron-right" size="inline" aria-hidden="true" />
             </Button>
             <Button
-              size="sm"
-              variant="pagination"
               aria-label="Last page"
               disabled={isLoading || currentPage >= lastPage}
               onClick={() => browser.setPage(lastPage)}

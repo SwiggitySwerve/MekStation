@@ -1,12 +1,10 @@
 import type { IGeneratedScenario } from '@/types/scenario';
 
-import { Button } from '@/components/ui';
-import { AppIcon } from '@/components/ui/AppIcon';
 /**
  * Generate Scenario Modal
  * Modal dialog for generating a battle scenario with full configuration options.
  */
-import { ModalOverlay } from '@/components/ui/ModalOverlay';
+import { Button, Dialog } from '@/components/ui';
 
 import { ScenarioGenerator } from './ScenarioGenerator';
 
@@ -44,40 +42,29 @@ export function GenerateScenarioModal({
   };
 
   return (
-    <ModalOverlay isOpen={isOpen} onClose={onClose} className="max-w-4xl">
-      <div className="p-6">
-        <div className="mb-6 flex items-center justify-between">
-          <h2 className="text-text-theme-primary text-xl font-semibold">
-            Generate Battle Scenario
-          </h2>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={onClose}
-            aria-label="Close"
-          >
-            <AppIcon name="close" size="control" />
+    <Dialog
+      isOpen={isOpen}
+      onClose={onClose}
+      title="Generate Battle Scenario"
+      className="mx-4 w-full max-w-4xl"
+    >
+      {playerBV > 0 ? (
+        <ScenarioGenerator
+          playerBV={playerBV}
+          playerUnitCount={playerUnitCount}
+          onGenerate={handleGenerate}
+          variant="modal"
+        />
+      ) : (
+        <div className="py-8 text-center">
+          <p className="text-text-theme-secondary mb-4">
+            You need to select a player force before generating a scenario.
+          </p>
+          <Button variant="secondary" onClick={onClose}>
+            Close
           </Button>
         </div>
-
-        {playerBV > 0 ? (
-          <ScenarioGenerator
-            playerBV={playerBV}
-            playerUnitCount={playerUnitCount}
-            onGenerate={handleGenerate}
-            variant="modal"
-          />
-        ) : (
-          <div className="py-8 text-center">
-            <p className="text-text-theme-secondary mb-4">
-              You need to select a player force before generating a scenario.
-            </p>
-            <Button variant="secondary" onClick={onClose}>
-              Close
-            </Button>
-          </div>
-        )}
-      </div>
-    </ModalOverlay>
+      )}
+    </Dialog>
   );
 }

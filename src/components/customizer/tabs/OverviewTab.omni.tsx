@@ -78,7 +78,6 @@ export function OverviewOmniControls({
       {isOmni && !readOnly && (
         <Button
           type="button"
-          size="compact"
           variant="secondary"
           onClick={handleResetChassis}
           className="sm:ml-auto"

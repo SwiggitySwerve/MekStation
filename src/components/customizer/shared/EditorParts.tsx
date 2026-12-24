@@ -105,7 +105,7 @@ export function ClearButton({
   'children' | 'onClick' | 'disabled'
 > & { 'data-testid'?: string }): React.ReactElement {
   return (
-    <Button type="button" size="compact" variant="danger" {...props}>
+    <Button type="button" variant="danger" {...props}>
       {children}
     </Button>
   );

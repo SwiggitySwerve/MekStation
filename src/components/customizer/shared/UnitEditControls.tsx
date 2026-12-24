@@ -101,7 +101,6 @@ export function StoreEditControls({
       aria-label="Edit history"
     >
       <Button
-        size="sm"
         variant={variant}
         disabled={!state.canUndo}
         aria-label={state.undoLabel ? `Undo: ${state.undoLabel}` : 'Undo'}
@@ -117,7 +116,6 @@ export function StoreEditControls({
         {!compact && 'Undo'}
       </Button>
       <Button
-        size="sm"
         variant={variant}
         disabled={!state.canRedo}
         aria-label={state.redoLabel ? `Redo: ${state.redoLabel}` : 'Redo'}

@@ -1,11 +1,12 @@
 # Shared parts of the UI
 
-One part per job, in this folder. A screen composes parts; it does not draw its own dialog, field, table, spinner, empty state, notice or icon. Import from `@/components/ui`.
+One part per job, in this folder. A screen composes parts; it does not draw its own dialog, field, table, spinner, empty state, notice or icon. Import from `@/components/ui`. Correct parts do not make a good screen yet: [UI score](UI-SCORE.md) has the button roles, the order of a page and how a screen is judged.
 
 | Job                                              | Part                                         | Example                                                                                 |
 | ------------------------------------------------ | -------------------------------------------- | --------------------------------------------------------------------------------------- |
 | Icon                                             | `AppIcon` ([rules](AppIcon.RULES.md))        | `<AppIcon name="trash" />`                                                              |
 | Button with words                                | `Button`                                     | `<Button variant="primary" isLoading={saving}>Save</Button>`                            |
+| Link that stands among buttons                   | `buttonClasses`                              | `<Link href="/units" className={buttonClasses('primary')}>`                             |
 | Button that is only an icon                      | `IconButton`                                 | `<IconButton icon="edit" label="Edit Name" onClick={edit} />`                           |
 | Dialog                                           | `Dialog`                                     | `<Dialog isOpen={open} onClose={close} title="Save Unit" footer={buttons}>`             |
 | Question before a loss                           | `ConfirmDialog`                              | `<ConfirmDialog isOpen={asking} title="Delete Pilot?" confirmLabel="Delete Pilot" ...>` |
@@ -31,6 +32,23 @@ One part per job, in this folder. A screen composes parts; it does not draw its 
 | Line that opens                                  | `Disclosure`                                 | `<Disclosure title="Raw Data">`                                                         |
 
 `ModalOverlay` is the frame under `Dialog`: focus trap, Escape, focus return. Use it directly only for a dialog with its own layout, such as a full-screen editor.
+
+## Buttons
+
+The meaning decides the look, not the wish to be seen.
+
+| Role      | `variant`        | Use                                                                | Look                 |
+| --------- | ---------------- | ------------------------------------------------------------------ | -------------------- |
+| Primary   | `primary`        | The next step. One on a screen (a dialog counts as its own screen) | Filled accent        |
+| Secondary | `secondary`      | Everything else that does something                                | Outline, normal text |
+| Quiet     | `ghost`          | Back, Cancel, Leave                                                | Text only            |
+| Danger    | `danger`         | Loses something: delete, remove, forfeit. Opens a question         | Red text and outline |
+| Confirm   | `danger-confirm` | The answer to that question, inside the question only              | Filled red           |
+
+- One size: 32 px high with a mouse, 44 px for touch and on a phone-sized screen; one radius, one text size. `size` has no effect.
+- 8 px between buttons (`gap-2`).
+- Off: a filled button keeps its fill, dimmed; the others get a faint outline and dimmed text. The reason stands beside the button, not only in a tooltip.
+- A label never looks like a button. A state is a `Badge` or plain text, a button is what it does.
 
 ## Rules
 

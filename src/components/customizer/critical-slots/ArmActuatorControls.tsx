@@ -59,7 +59,6 @@ export function ArmActuatorControls({
       {controls.map(({ part, installed, text, refusal }) => (
         <Button
           key={part}
-          size="sm"
           variant="secondary"
           className="min-h-11 flex-1 lg:pointer-fine:min-h-[30px]"
           disabled={readOnly || refusal !== undefined}

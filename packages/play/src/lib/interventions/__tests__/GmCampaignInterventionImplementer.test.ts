@@ -494,7 +494,7 @@ describe('GM campaign intervention implementer', () => {
             transactionType: TransactionType.PartPurchase,
             date: '3025-02-02T00:00:00.000Z',
           },
-          'Merchant charge corrected by +2,500.00 C-bills.',
+          'Merchant charge corrected by +2,500 C-bills.',
         ),
       ),
       state,

@@ -500,6 +500,25 @@ describe('QuickGameResults', () => {
       expect(screen.getByText('Turn 3')).toBeInTheDocument();
       expect(screen.getByText('Turn 5')).toBeInTheDocument();
     });
+
+    it('names the acting unit instead of showing its id', async () => {
+      const game = createMockGame();
+      useQuickGameStore.setState({
+        game: {
+          ...game,
+          events: game.events.map((event) => ({ ...event, actorId: 'unit-1' })),
+        },
+      });
+      const user = userEvent.setup();
+      render(<QuickGameResults />);
+
+      await user.click(screen.getByRole('tab', { name: 'Timeline' }));
+
+      expect(screen.getAllByText('Atlas AS7-D')).toHaveLength(
+        game.events.length,
+      );
+      expect(screen.queryByText(/unit-1/)).not.toBeInTheDocument();
+    });
   });
 
   describe('Result Banner', () => {

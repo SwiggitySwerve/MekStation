@@ -22,6 +22,7 @@ import {
   type CampaignPersistenceSaveResult,
 } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useUnitStore, useUnitStoreApi } from '@/stores/useUnitStore';
+import { formatCBills } from '@/types/campaign/Money';
 import { validateConstruction } from '@/utils/construction/constructionRules/validation';
 
 import { useCampaignCustomizerSession } from './CampaignCustomizerSessionContext';
@@ -89,7 +90,7 @@ export function CampaignRefitCommandBar({
   const refitContextSummary = session
     ? `${session.campaignName} | ${formatCampaignDate(
         session.route.campaignDate,
-      )} | Budget ${session.route.budget.toLocaleString()} C-bills | ${
+      )} | Budget ${formatCBills(session.route.budget)} | ${
         session.route.rulesLevel
       } rules | ${formatRefitConstraintLabel(session.route.refitConstraints)}`
     : '';
@@ -213,7 +214,7 @@ export function CampaignRefitCommandBar({
             {quote.refusal ??
               (quote.price === 0
                 ? 'This refit is free.'
-                : `This refit costs ${quote.price.toLocaleString('en-US')} C-bills, paid when you order it.`)}
+                : `This refit costs ${formatCBills(quote.price)}, paid when you order it.`)}
           </p>
         ) : null}
         <p
@@ -266,7 +267,6 @@ export function CampaignRefitCommandBar({
       <div className="flex flex-wrap justify-end gap-2">
         <Button
           type="button"
-          size="compact"
           onClick={handleCancel}
           data-testid="campaign-refit-cancel"
         >
@@ -274,7 +274,6 @@ export function CampaignRefitCommandBar({
         </Button>
         <Button
           type="button"
-          size="compact"
           variant="primary"
           onClick={handleSave}
           disabled={!canSaveRefit}

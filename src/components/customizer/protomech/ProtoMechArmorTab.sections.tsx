@@ -37,7 +37,6 @@ export function ProtoMechArmorAllocationSection({
         <div className="flex gap-2">
           <Button
             type="button"
-            size="compact"
             variant="primary"
             onClick={controls.handleAutoAllocateArmor}
             disabled={readOnly}

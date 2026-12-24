@@ -9,7 +9,7 @@ import type { IPilot } from '@/types/pilot';
 import { QUICK_RESOLVE_RUN_COUNT_OPTIONS } from '@/components/gameplay/quickResolve/QuickResolveLauncher';
 import { QuickSimResultPanel } from '@/components/gameplay/QuickSimResultPanel';
 import { useToast } from '@/components/shared/Toast';
-import { Button, PageLayout } from '@/components/ui';
+import { Button, LoadingState, Notice, PageLayout } from '@/components/ui';
 import { logger } from '@/utils/logger';
 
 import {
@@ -52,12 +52,10 @@ export function buildQuickSimBreadcrumbs(
 function QuickSimLoadingState(): React.ReactElement {
   return (
     <PageLayout title="Quick Sim" backLink="/gameplay/encounters">
-      <div
-        className="border-border-theme bg-surface-deep/30 text-text-theme-secondary rounded-lg border p-6 text-sm"
+      <LoadingState
+        message="Loading encounter..."
         data-testid="quick-sim-page-loading"
-      >
-        Loading encounter...
-      </div>
+      />
     </PageLayout>
   );
 }
@@ -65,12 +63,9 @@ function QuickSimLoadingState(): React.ReactElement {
 function QuickSimNotFoundState(): React.ReactElement {
   return (
     <PageLayout title="Quick Sim" backLink="/gameplay/encounters">
-      <div
-        className="border-border-theme bg-surface-deep/30 text-text-theme-secondary rounded-lg border p-6 text-sm"
-        data-testid="quick-sim-page-not-found"
-      >
+      <Notice data-testid="quick-sim-page-not-found">
         Encounter not found.
-      </div>
+      </Notice>
     </PageLayout>
   );
 }
@@ -235,13 +230,9 @@ export function QuickSimError({
   readonly error: string;
 }): React.ReactElement {
   return (
-    <div
-      className="mb-6 rounded-md border border-red-600/30 bg-red-900/20 p-3 text-sm text-red-400"
-      data-testid="quick-sim-error"
-      role="alert"
-    >
+    <Notice className="mb-6" data-testid="quick-sim-error">
       {error}
-    </div>
+    </Notice>
   );
 }
 

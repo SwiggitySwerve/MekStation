@@ -105,7 +105,6 @@ export function ArmorActions({
     <div className="flex flex-wrap gap-2">
       <Button
         type="button"
-        size="compact"
         variant="primary"
         onClick={onAutoAllocate}
         disabled={readOnly || !canAutoAllocate}
@@ -115,7 +114,6 @@ export function ArmorActions({
       </Button>
       <Button
         type="button"
-        size="compact"
         variant="primary"
         onClick={onMaximize}
         disabled={readOnly || !canMaximize}

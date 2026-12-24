@@ -7,7 +7,8 @@
 import { useRouter } from 'next/router';
 import { useEffect, useRef, useState } from 'react';
 
-import { Button, Card } from '@/components/ui';
+import { HeatSign } from '@/components/gameplay/HeatSign';
+import { Badge, Button, Card, LoadingState, Notice } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { navigateToGameSession } from '@/lib/battle-session/tacticalNavigation';
 import GameSessionPage from '@/pages/gameplay/games/[id]';
@@ -76,19 +77,19 @@ function UnitCard({ unit, isPlayer }: UnitCardProps): React.ReactElement {
 
       <div className="mt-2 flex items-center gap-2">
         {unit.heat > 0 && (
-          <span className="rounded bg-orange-900/50 px-1.5 py-0.5 text-xs text-orange-300">
-            Heat: {unit.heat}
-          </span>
+          <Badge variant="orange" size="sm" className="gap-1">
+            <HeatSign /> {unit.heat}
+          </Badge>
         )}
         {unit.isDestroyed && (
-          <span className="rounded bg-red-900/50 px-1.5 py-0.5 text-xs text-red-300">
+          <Badge variant="red" size="sm">
             Destroyed
-          </span>
+          </Badge>
         )}
         {unit.isWithdrawn && (
-          <span className="rounded bg-amber-900/50 px-1.5 py-0.5 text-xs text-amber-300">
+          <Badge variant="amber" size="sm">
             Withdrawn
-          </span>
+          </Badge>
         )}
       </div>
     </div>
@@ -213,13 +214,17 @@ export function QuickGamePlay(): React.ReactElement {
   if (recovery.error && persistedTacticalSession) {
     return (
       <Card className="mx-auto max-w-lg p-8">
-        <div role="alert">
-          <h2>Recorded battle unavailable</h2>
-          <p>{recovery.error}</p>
-        </div>
-        <Button variant="primary" onClick={recovery.retry}>
-          Retry loading battle
-        </Button>
+        <Notice
+          title="Recorded battle unavailable"
+          className="mb-4"
+          action={
+            <Button variant="primary" onClick={recovery.retry}>
+              Retry loading battle
+            </Button>
+          }
+        >
+          {recovery.error}
+        </Notice>
         <Button variant="secondary" onClick={() => playAgain(false)}>
           Start New Setup
         </Button>
@@ -273,14 +278,16 @@ export function QuickGamePlay(): React.ReactElement {
   ) {
     return (
       <div className="bg-surface-deep flex min-h-screen items-center justify-center">
-        <Card className="mx-4 max-w-md p-8 text-center">
-          <p role="alert" className="text-text-theme-primary mb-4">
-            Could not open the tactical battle. Retry to continue your session.
-          </p>
-          <Button onClick={() => setFailedRoute(null)}>
-            Retry Opening Battle
-          </Button>
-        </Card>
+        <Notice
+          className="mx-4 max-w-md"
+          action={
+            <Button onClick={() => setFailedRoute(null)}>
+              Retry Opening Battle
+            </Button>
+          }
+        >
+          Could not open the tactical battle. Retry to continue your session.
+        </Notice>
       </div>
     );
   }
@@ -290,13 +297,7 @@ export function QuickGamePlay(): React.ReactElement {
       return <GameSessionPage />;
     }
 
-    return (
-      <div className="bg-surface-deep flex min-h-screen items-center justify-center">
-        <Card className="p-8 text-center">
-          <p className="text-text-theme-muted">Opening tactical battle...</p>
-        </Card>
-      </div>
-    );
+    return <LoadingState fullPage message="Opening tactical battle..." />;
   }
 
   if (
@@ -332,13 +333,7 @@ export function QuickGamePlay(): React.ReactElement {
     !isLoading &&
     persistedTacticalSession
   ) {
-    return (
-      <div className="bg-surface-deep flex min-h-screen items-center justify-center">
-        <Card className="p-8 text-center">
-          <p className="text-text-theme-muted">Recovering tactical battle...</p>
-        </Card>
-      </div>
-    );
+    return <LoadingState fullPage message="Recovering tactical battle..." />;
   }
 
   if (isLoading) {
@@ -425,12 +420,6 @@ export function QuickGamePlay(): React.ReactElement {
   }
 
   return (
-    <div className="bg-surface-deep flex min-h-screen items-center justify-center">
-      <Card className="p-8 text-center">
-        <p className="text-text-theme-muted">
-          Battle complete. Loading results...
-        </p>
-      </Card>
-    </div>
+    <LoadingState fullPage message="Battle complete. Loading results..." />
   );
 }

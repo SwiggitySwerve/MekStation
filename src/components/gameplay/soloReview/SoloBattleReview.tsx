@@ -12,7 +12,7 @@ import type { IPostBattleReport } from '@/utils/gameplay/postBattleReport';
 import { BattleRulesSummary } from '@/components/gameplay/campaignRules/BattleRulesSummary';
 import { MvpDisplay } from '@/components/gameplay/MvpDisplay';
 import { BattleLosses } from '@/components/gameplay/post-battle/BattleLosses';
-import { Button } from '@/components/ui/Button';
+import { Button, Notice } from '@/components/ui';
 import { soloReplaySource } from '@/hooks/replay/soloReplayOpening';
 import { GameStatus } from '@/types/gameplay';
 import { battleEndLabel } from '@/utils/gameplay/postBattleReport';
@@ -83,10 +83,10 @@ function RecordedBattleRules({
         <h2 className="text-text-theme-primary text-sm font-semibold">
           {BATTLE_RULES_TITLE}
         </h2>
-        <p role="alert" className="mt-2 text-sm text-red-400">
+        <Notice className="mt-2">
           The battle rules in this record could not be read. Nothing was assumed
           in their place.
-        </p>
+        </Notice>
       </section>
     );
   return (
@@ -165,9 +165,9 @@ export function SoloBattleReview({
           </div>
         </dl>
         {!complete && (
-          <p role="alert" className="mt-3 text-sm text-red-400">
+          <Notice className="mt-3">
             This battle has not finished, so its result cannot be applied.
-          </p>
+          </Notice>
         )}
       </header>
 
@@ -180,10 +180,10 @@ export function SoloBattleReview({
         (receiptMatches ? (
           <SettlementReceiptPanel receipt={receipt} />
         ) : (
-          <p role="alert" className={`${panelClass} text-sm text-red-400`}>
+          <Notice>
             The settlement receipt belongs to a different battle and is not
             shown.
-          </p>
+          </Notice>
         ))}
 
       <div

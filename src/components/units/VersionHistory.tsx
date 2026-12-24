@@ -7,14 +7,16 @@ import { useState } from 'react';
 
 import type { IVersionMetadata } from '@/types/persistence/UnitPersistence';
 
-import { Badge, Button, Card, CardSection } from '@/components/ui';
+import { Button, Card, CardSection } from '@/components/ui';
+import { AppIcon } from '@/components/ui/AppIcon';
+import { LogRow, LogSign } from '@/components/ui/Log';
 
 import type { VersionLoad } from './useVersionHistory';
 
 const SHOWN_AT_FIRST = 10;
 
-const linkClasses =
-  'border-border-theme text-text-theme-primary hover:border-accent focus-visible:ring-accent inline-flex min-h-11 items-center justify-center rounded-lg border px-3 text-sm font-medium focus-visible:ring-2';
+const actionClasses =
+  'text-text-theme-secondary hover:text-accent hover:bg-surface-raised focus-visible:ring-accent inline-flex min-h-6! min-w-8 items-center justify-center rounded p-0! focus-visible:ring-2 pointer-coarse:min-h-11! pointer-coarse:min-w-11';
 
 export interface IVersionHistoryProps {
   readonly history: VersionLoad<readonly IVersionMetadata[]>;
@@ -39,73 +41,88 @@ function VersionRow({
   const current = version === props.currentVersion;
   const viewing = version === props.viewingVersion;
   return (
-    <li
-      aria-label={`Version ${version}`}
-      className={`flex min-w-0 flex-col gap-2 rounded-lg border p-3 [overflow-wrap:anywhere] ${
-        current
-          ? 'border-emerald-500/70 bg-emerald-600/10'
-          : viewing
-            ? 'border-amber-500/70 bg-amber-500/10'
-            : 'border-border-theme-subtle'
-      }`}
-    >
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <span className="text-text-theme-primary font-semibold">
-          Version {version}
-        </span>
-        {current && (
-          <Badge variant="success" size="lg" className="font-bold">
-            Current
-          </Badge>
-        )}
-        {viewing && (
-          <Badge variant="amber" size="lg" className="font-bold">
-            Viewing
-          </Badge>
-        )}
-        <span className="text-text-theme-secondary text-sm">
-          {new Date(savedAt).toLocaleString()}
-        </span>
-      </div>
-      {revertSource !== null && (
-        <p className="text-sm text-cyan-400">
-          Restored From Version {revertSource}
-        </p>
-      )}
-      {notes && <p className="text-text-theme-secondary text-sm">{notes}</p>}
-      {!current && (
-        <div className="flex flex-wrap gap-2">
-          {!viewing && (
-            <Link
-              href={props.viewHref(version)}
-              prefetch={false}
-              aria-label={`View Version ${version}`}
-              className={linkClasses}
-            >
-              View
-            </Link>
-          )}
-          <Link
-            href={props.compareHref(version)}
-            prefetch={false}
-            aria-label={`Compare With Current, Version ${version}`}
-            className={linkClasses}
-          >
-            Compare With Current
-          </Link>
-          {props.canRestore && (
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              aria-label={`Restore Version ${version}`}
-              onClick={() => props.onRestore(version)}
-            >
-              Restore
-            </Button>
-          )}
-        </div>
-      )}
+    <li aria-label={`Version ${version}`}>
+      <LogRow
+        icon="document"
+        iconClassName={current ? 'text-emerald-400' : 'text-text-theme-muted'}
+        current={viewing}
+        className="[overflow-wrap:anywhere]"
+        text={
+          <>
+            <span className="font-semibold">
+              <span className="sr-only">Version </span>
+              {version}
+            </span>{' '}
+            {current && (
+              <span title="Current">
+                <LogSign
+                  icon="check-circle"
+                  word="Current"
+                  className="text-emerald-400"
+                />
+              </span>
+            )}
+            {viewing && (
+              <span title="Viewing">
+                <LogSign icon="eye" word="Viewing" className="text-amber-400" />
+              </span>
+            )}
+            {revertSource !== null && (
+              <span title={`Restored From Version ${revertSource}`}>
+                <LogSign
+                  icon="undo"
+                  word="Restored From Version"
+                  className="text-cyan-400"
+                />{' '}
+                {revertSource}
+              </span>
+            )}{' '}
+            {notes}
+          </>
+        }
+        detail={
+          <span className="text-text-theme-secondary">
+            {new Date(savedAt).toLocaleString()}
+          </span>
+        }
+        result={
+          !current && (
+            <span className="flex">
+              {!viewing && (
+                <Link
+                  href={props.viewHref(version)}
+                  prefetch={false}
+                  aria-label={`View Version ${version}`}
+                  title="View"
+                  className={actionClasses}
+                >
+                  <AppIcon name="eye" />
+                </Link>
+              )}
+              <Link
+                href={props.compareHref(version)}
+                prefetch={false}
+                aria-label={`Compare With Current, Version ${version}`}
+                title="Compare With Current"
+                className={actionClasses}
+              >
+                <AppIcon name="compare" />
+              </Link>
+              {props.canRestore && (
+                <button
+                  type="button"
+                  aria-label={`Restore Version ${version}`}
+                  title="Restore"
+                  className={actionClasses}
+                  onClick={() => props.onRestore(version)}
+                >
+                  <AppIcon name="undo" />
+                </button>
+              )}
+            </span>
+          )
+        }
+      />
     </li>
   );
 }
@@ -126,7 +143,7 @@ function VersionList(
           This design has only one saved version.
         </p>
       ) : (
-        <ul className="flex flex-col gap-2">
+        <ul>
           {(showAll ? versions : versions.slice(0, SHOWN_AT_FIRST)).map(
             (entry) => (
               <VersionRow key={entry.version} {...props} entry={entry} />

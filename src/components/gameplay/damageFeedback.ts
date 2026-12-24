@@ -5,10 +5,7 @@
  * surface. Decouples human-readable summary generation from the
  * `EventLogDisplay` component so consumers (action panel, replay,
  * post-battle report) can reuse the same wording.
- *
- * Per `add-damage-feedback-ui` task 4 + task 9.5: includes leading
- * glyphs (✓ hit, ⚠ critical, ✕ kill) on every entry so colorblind
- * users can distinguish entry types without relying on color.
+ * The texts carry no signs: the row or toast that shows one has an icon.
  */
 
 import type {
@@ -24,15 +21,9 @@ import {
   trooperIndexOf,
 } from '@/utils/gameplay/infantry/smallUnitLocations';
 
-/** A log line without its leading ✓ / ✕ / ⚠ glyph, for prose and speech. */
-export function stripLeadingGlyph(text: string): string {
-  return text.replace(/^[✓✕⚠]\s+/u, '');
-}
-
 /**
  * Format a single `DamageApplied` payload as a human-readable log
- * entry. Includes a leading ✓ glyph (hit) or ✕ glyph (location
- * destroyed). Caller resolves unit ids → designations.
+ * entry. Caller resolves unit ids → designations.
  */
 export function formatDamageEntry(
   payload: IDamageAppliedPayload,
@@ -40,13 +31,12 @@ export function formatDamageEntry(
 ): string {
   const target = resolveUnitName(payload.unitId);
   const location = humanLocation(payload.location);
-  const glyph = payload.locationDestroyed ? '✕' : '✓';
   // A melee hit on a vehicle in an old recording: it took no damage then.
   if (payload.structureRemaining === undefined) {
     return `${target} was hit for ${payload.damage} damage, but this older recording did not apply it`;
   }
   if (payload.location === PLATOON_LOCATION) {
-    return `${glyph} ${target}: Platoon loses ${plural(payload.damage, 'trooper')}, ${payload.structureRemaining} left`;
+    return `${target}: Platoon loses ${plural(payload.damage, 'trooper')}, ${payload.structureRemaining} left`;
   }
   const trooper = trooperIndexOf(payload.location);
   if (trooper !== undefined) {
@@ -54,9 +44,9 @@ export function formatDamageEntry(
       ? 'and is killed'
       : `${payload.armorRemaining} armor left`;
     const join = payload.locationDestroyed ? ' ' : ', ';
-    return `${glyph} ${target}: Trooper ${trooper + 1} takes ${payload.damage} damage${join}${after}`;
+    return `${target}: Trooper ${trooper + 1} takes ${payload.damage} damage${join}${after}`;
   }
-  const base = `${glyph} ${target} took ${payload.damage} damage to ${location}`;
+  const base = `${target} took ${payload.damage} damage to ${location}`;
   if (payload.locationDestroyed) {
     return `${base} — location destroyed`;
   }
@@ -84,8 +74,8 @@ export function criticalOutcome(payload: {
 }
 
 /**
- * Format a `CriticalHitResolved` payload — leading ⚠ glyph per task
- * 9.5; calls out the destroyed component when relevant.
+ * Format a `CriticalHitResolved` payload; calls out the destroyed component
+ * when relevant.
  */
 export function formatCriticalEntry(
   payload: ICriticalHitResolvedPayload,
@@ -93,12 +83,11 @@ export function formatCriticalEntry(
 ): string {
   const target = resolveUnitName(payload.unitId);
   const location = humanLocation(payload.location);
-  return `⚠ Critical: ${payload.componentName} ${criticalOutcome(payload)} in ${target}'s ${location}`;
+  return `Critical: ${payload.componentName} ${criticalOutcome(payload)} in ${target}'s ${location}`;
 }
 
 /**
- * Format a `PilotHit` payload — leading ⚠ for wound or ✕ for kill.
- * Includes the wound count + consciousness state per task 5 + 6.
+ * Format a `PilotHit` payload with the wound count and consciousness state.
  */
 export function formatPilotHitEntry(
   payload: IPilotHitPayload,
@@ -107,15 +96,15 @@ export function formatPilotHitEntry(
   const target = resolveUnitName(payload.unitId);
   const cause = payload.source.replace(/_/g, ' ');
   if (payload.totalWounds >= 6) {
-    return `✕ Pilot killed · ${target} (${payload.totalWounds} wounds, ${cause})`;
+    return `Pilot killed · ${target} (${payload.totalWounds} wounds, ${cause})`;
   }
   const conscious =
     payload.consciousnessCheckPassed === false ? ' — pilot unconscious' : '';
-  return `⚠ Pilot takes ${payload.wounds} hit${payload.wounds === 1 ? '' : 's'} (${payload.totalWounds}/6 wounds, ${cause})${conscious}`;
+  return `Pilot takes ${payload.wounds} hit${payload.wounds === 1 ? '' : 's'} (${payload.totalWounds}/6 wounds, ${cause})${conscious}`;
 }
 
 /**
- * Format a `UnitDestroyed` payload — leading ✕ glyph + cause. The fog-of-war
+ * Format a `UnitDestroyed` payload and its cause. The fog-of-war
  * reduced form (`{unitId}` only, out-of-LOS destruction) has no cause.
  */
 export function formatUnitDestroyedEntry(
@@ -124,8 +113,8 @@ export function formatUnitDestroyedEntry(
   resolveUnitName: (unitId: string) => string,
 ): string {
   const target = resolveUnitName(payload.unitId);
-  if (payload.cause === undefined) return `✕ ${target} destroyed`;
-  return `✕ ${target} destroyed (${humanCause(payload.cause)})`;
+  if (payload.cause === undefined) return `${target} destroyed`;
+  return `${target} destroyed (${humanCause(payload.cause)})`;
 }
 
 /**
@@ -158,111 +147,6 @@ export function humanCause(cause: string): string {
     default:
       return cause.replace(/_/g, ' ');
   }
-}
-
-// =============================================================================
-// Head-hit + Pilot emphasis formatters
-// =============================================================================
-//
-// Per `add-damage-feedback-ui` task 6 + task 9.5: head hits, pilot
-// kills, and pilot unconscious states each get their own formatter so
-// the EventLog (and post-battle screens, replay, etc.) can render
-// them with bold + color + glyph treatment instead of the generic
-// damage / pilot wording. Every formatter returns a discriminated
-// `IFormattedHeadOrPilotEntry` that callers can render with custom
-// CSS — distinct from the basic string formatters above.
-
-/**
- * Discriminated entry shape for head-hit / pilot-status entries.
- * Carries enough metadata for the EventLog renderer to apply emphasis
- * (red, bold, persistent, tooltip) without re-deriving from the
- * payload type.
- *
- */
-export interface IFormattedHeadOrPilotEntry {
-  /** Human-readable text (already includes the leading glyph). */
-  readonly text: string;
-  /**
-   * Emphasis bucket. Drives EventLog styling:
-   * - `'head-hit'`   — red ⚠ glyph + bold; tooltip explains the
-   *                    consciousness check requirement
-   * - `'pilot-killed'`     — bright red ✕, bold, persistent (won't
-   *                          collapse with other entries)
-   * - `'pilot-unconscious'` — yellow Z glyph, bold
-   */
-  readonly emphasis: 'head-hit' | 'pilot-killed' | 'pilot-unconscious';
-  /**
-   * Optional tooltip / hover text. Currently used by the head-hit
-   * variant to explain the consciousness check.
-   */
-  readonly tooltip?: string;
-  /**
-   * Should this entry resist collapse / dedupe? `true` for pilot
-   * kills so the player can't miss them in a long log.
-   */
-  readonly persistent: boolean;
-}
-
-/**
- * Format a head-hit `DamageApplied` entry — caller decides whether
- * to call this vs `formatDamageEntry` based on `payload.location`.
- * Adds the warning + consciousness-check tooltip per task 6.1.
- */
-export function formatHeadHitEntry(
-  payload: IDamageAppliedPayload,
-  resolveUnitName: (unitId: string) => string,
-): IFormattedHeadOrPilotEntry {
-  const target = resolveUnitName(payload.unitId);
-  const text = `⚠ ${target} took ${payload.damage} damage to Head — pilot takes 1 hit`;
-  return {
-    text,
-    emphasis: 'head-hit',
-    tooltip: 'Pilot must roll consciousness',
-    persistent: false,
-  };
-}
-
-/**
- * Format a pilot-killed `PilotHit` (or follow-up `UnitDestroyed` with
- * `cause: 'pilot_death'`). Always persistent so the player can scan
- * back and see when their pilot died (task 6.3).
- */
-export function formatPilotKilledEntry(
-  payload: IPilotHitPayload,
-  resolveUnitName: (unitId: string) => string,
-): IFormattedHeadOrPilotEntry {
-  const target = resolveUnitName(payload.unitId);
-  const text = `✕ ${target}: PILOT KILLED (${payload.totalWounds}/6 wounds, ${payload.source})`;
-  return {
-    text,
-    emphasis: 'pilot-killed',
-    persistent: true,
-  };
-}
-
-/**
- * Format a pilot-unconscious entry (consciousness check failed but
- * pilot is still alive). Yellow Z glyph (task 9.3 colorblind safety).
- */
-export function formatPilotUnconsciousEntry(
-  payload: IPilotHitPayload,
-  resolveUnitName: (unitId: string) => string,
-): IFormattedHeadOrPilotEntry {
-  const target = resolveUnitName(payload.unitId);
-  const text = `Z ${target}: PILOT UNCONSCIOUS (${payload.totalWounds}/6 wounds, failed consciousness check)`;
-  return {
-    text,
-    emphasis: 'pilot-unconscious',
-    persistent: false,
-  };
-}
-
-/**
- * Did this `DamageApplied` payload land on the head? Centralized so
- * the EventLog and the action panel use the same predicate.
- */
-export function isHeadHit(payload: IDamageAppliedPayload): boolean {
-  return payload.location === 'head' || payload.location === 'HEAD';
 }
 
 /**
