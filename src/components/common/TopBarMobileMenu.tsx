@@ -2,18 +2,13 @@ import Link from 'next/link';
 import { useRouter } from 'next/router';
 import React, { ReactElement, useEffect, useRef } from 'react';
 
+import { AppIcon } from '@/components/ui/AppIcon';
 import { APP_VERSION_LABEL } from '@/constants/appVersion';
 import { PROJECT_REPOSITORY_URL } from '@/constants/projectLinks';
 import { trapFocus } from '@/utils/accessibility';
 
 import type { NavItemConfig } from './TopBarMenu';
 
-import {
-  HomeIcon,
-  GearIcon,
-  GithubIcon,
-  CloseIcon,
-} from './icons/NavigationIcons';
 import { MekStationBrand } from './MekStationBrand';
 
 export function MobileMenu({
@@ -136,7 +131,7 @@ export function MobileMenu({
             className="text-text-theme-secondary hover:text-text-theme-primary hover:bg-surface-raised/50 grid min-h-[44px] min-w-[44px] place-items-center rounded-lg p-2 transition-colors"
             aria-label="Close menu"
           >
-            <CloseIcon />
+            <AppIcon name="close" />
           </button>
         </div>
 
@@ -150,7 +145,7 @@ export function MobileMenu({
             } `}
           >
             <span className="h-5 w-5">
-              <HomeIcon />
+              <AppIcon name="home" />
             </span>
             <span>Dashboard</span>
           </Link>
@@ -182,7 +177,7 @@ export function MobileMenu({
             } `}
           >
             <span className="h-5 w-5">
-              <GearIcon />
+              <AppIcon name="settings" />
             </span>
             <span>Settings</span>
           </Link>
@@ -198,7 +193,7 @@ export function MobileMenu({
               rel="noopener noreferrer"
               className="hover:text-accent transition-colors"
             >
-              <GithubIcon />
+              <AppIcon name="github" />
             </a>
           </div>
         </div>

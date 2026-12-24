@@ -16,7 +16,6 @@ import {
   usesSmallSupportKilogramReadout,
 } from '../shared/unitMassFormatting';
 import { customizerStyles as cs } from '../styles';
-import { CheckIcon, SpinnerIcon } from './dialogPresentation';
 import { rowsWithWidestTexts, useLibraryRowGroups } from './libraryRowGroups';
 
 export type UnitSource = 'all' | 'canonical' | 'custom';
@@ -75,7 +74,7 @@ export function UnitTableState({
   if (isLoading) {
     return (
       <div className={cs.dialog.loading}>
-        <SpinnerIcon size="toolbar" className="mr-2" />
+        <AppIcon name="loader" size="toolbar" className="mr-2 animate-spin" />
         Loading units...
       </div>
     );
@@ -302,7 +301,9 @@ function UnitTableRow({
         <UnitSourceLabel unit={unit} />
       </td>
       <td className="absolute top-3 right-3 text-right sm:static sm:px-2 sm:py-1.5">
-        {isSelected && <CheckIcon className="text-accent inline-block" />}
+        {isSelected && (
+          <AppIcon name="check" size="inline" className="text-accent" />
+        )}
       </td>
     </tr>
   );

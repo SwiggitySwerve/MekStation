@@ -14,13 +14,13 @@ import {
   PageLayout,
   LoadingState,
 } from '@/components/ui';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { DesignHandOverNote } from '@/components/vault/DesignHandOverNote';
 import {
   getLevelVariant,
   getLinkStatus,
   getScopeDisplay,
 } from '@/pages-modules/share/helpers';
-import { LinkIcon, ToggleOnIcon, TrashIcon } from '@/pages-modules/share/icons';
 import {
   deleteShareLink,
   fetchShareLinksList,
@@ -111,7 +111,11 @@ export default function ManageShareLinksPage(): React.ReactElement {
         {links.length === 0 ? (
           <EmptyState
             icon={
-              <LinkIcon size="hero" className="text-text-theme-muted mx-auto" />
+              <AppIcon
+                name="link"
+                className="text-text-theme-muted mx-auto"
+                size="hero"
+              />
             }
             title="No share links yet"
             message="There are no stored share links."
@@ -250,7 +254,7 @@ export default function ManageShareLinksPage(): React.ReactElement {
                                       : 'text-text-theme-muted'
                                   }
                                 >
-                                  <ToggleOnIcon size="inline" />
+                                  <AppIcon name="power" size="inline" />
                                 </Button>
 
                                 <Button
@@ -261,7 +265,7 @@ export default function ManageShareLinksPage(): React.ReactElement {
                                   title="Delete link"
                                   className="text-red-400/70 hover:text-red-400"
                                 >
-                                  <TrashIcon size="inline" />
+                                  <AppIcon name="trash" size="inline" />
                                 </Button>
                               </>
                             )}

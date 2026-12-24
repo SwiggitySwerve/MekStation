@@ -8,7 +8,7 @@ import Head from 'next/head';
 import Link from 'next/link';
 import { useMemo } from 'react';
 
-import { SvgIcon } from '@/components/ui/SvgIcon';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { useGameplaySelector } from '@/stores/useGameplayStore';
 
 import { HexMapDisplay } from './HexMapDisplay';
@@ -106,20 +106,7 @@ export function SpectatorView(): React.ReactElement {
                   className="text-text-theme-secondary transition-colors hover:text-white"
                   aria-label="Back to games"
                 >
-                  <SvgIcon
-                    size="control"
-                    className="h-5 w-5"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M10 19l-7-7m0 0l7-7m-7 7h18"
-                    />
-                  </SvgIcon>
+                  <AppIcon name="arrow-left" />
                 </Link>
                 <div>
                   <h1 className="text-sm font-semibold text-white">

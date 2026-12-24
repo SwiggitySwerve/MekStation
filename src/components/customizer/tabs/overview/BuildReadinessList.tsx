@@ -12,7 +12,6 @@ import {
   type BuildStatusSummary,
 } from '@/components/customizer/shared/buildStatusSummary';
 import { AppIcon } from '@/components/ui/AppIcon';
-import { SvgIcon } from '@/components/ui/SvgIcon';
 import { getTabLabel } from '@/utils/validation/validationNavigation';
 
 import type { ReadinessRow, ReadinessSeverity } from './buildReadiness';
@@ -111,14 +110,13 @@ export function BuildReadinessList({
             >
               <span className="mt-1 flex shrink-0 self-start">
                 {row.pending && row.severity === 'ok' ? (
-                  <SvgIcon
+                  <AppIcon
+                    name="circle"
                     size="inline"
                     label="Pending"
                     data-readiness-icon="pending"
-                    className="text-text-theme-muted shrink-0"
-                  >
-                    <circle cx="12" cy="12" r="9" />
-                  </SvgIcon>
+                    className="text-text-theme-muted"
+                  />
                 ) : (
                   <BuildStateIcon
                     state={row.severity === 'ok' ? 'ready' : row.severity}

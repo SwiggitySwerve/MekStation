@@ -11,8 +11,8 @@
 import React from 'react';
 
 import { StepIndicator } from '@/components/ui';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { ModalOverlay } from '@/components/ui/ModalOverlay';
-import { SvgIcon } from '@/components/ui/SvgIcon';
 
 import { PilotCreationWizardContent } from './wizard/PilotCreationWizardContent';
 import { PilotCreationWizardFooter } from './wizard/PilotCreationWizardFooter';
@@ -64,20 +64,7 @@ export function PilotCreationWizard({
             className="text-text-theme-secondary hover:text-text-theme-primary hover:bg-surface-raised rounded-lg p-2 transition-colors"
             aria-label="Close"
           >
-            <SvgIcon
-              size="control"
-              className="h-5 w-5"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M6 18L18 6M6 6l12 12"
-              />
-            </SvgIcon>
+            <AppIcon name="close" />
           </button>
         </div>
 

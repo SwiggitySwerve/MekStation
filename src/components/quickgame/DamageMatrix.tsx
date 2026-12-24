@@ -9,7 +9,7 @@ import { useMemo } from 'react';
 import type { IGameEvent } from '@/types/gameplay';
 import type { IQuickGameUnit } from '@/types/quickgame/QuickGameInterfaces';
 
-import { SvgIcon } from '@/components/ui/SvgIcon';
+import { AppIcon } from '@/components/ui/AppIcon';
 import {
   projectDamageMatrix,
   UNATTRIBUTED_DAMAGE_SOURCE,
@@ -76,20 +76,11 @@ export function DamageMatrix({
   if (matrix.size === 0) {
     return (
       <div className="text-text-theme-muted py-8 text-center">
-        <SvgIcon
+        <AppIcon
+          name="check-circle"
           size="hero"
-          className="mx-auto mb-3 h-12 w-12 opacity-50"
-          fill="none"
-          stroke="currentColor"
-          viewBox="0 0 24 24"
-        >
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeWidth={1.5}
-            d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
-          />
-        </SvgIcon>
+          className="mx-auto mb-3 opacity-50"
+        />
         <p className="text-lg font-medium">No damage dealt</p>
         <p className="text-text-theme-secondary mt-1 text-sm">
           No combat damage was recorded in this battle.

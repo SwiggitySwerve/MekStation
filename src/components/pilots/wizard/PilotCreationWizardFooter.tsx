@@ -1,7 +1,7 @@
 import React from 'react';
 
 import { Button } from '@/components/ui';
-import { SvgIcon } from '@/components/ui/SvgIcon';
+import { AppIcon } from '@/components/ui/AppIcon';
 
 import { type WizardStep } from './WizardTypes';
 
@@ -14,44 +14,6 @@ interface PilotCreationWizardFooterProps {
   onClose: () => void;
   onCreate: () => void;
   onNext: () => void;
-}
-
-function AddIcon(): React.ReactElement {
-  return (
-    <SvgIcon
-      size="inline"
-      className="h-4 w-4"
-      fill="none"
-      stroke="currentColor"
-      viewBox="0 0 24 24"
-    >
-      <path
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeWidth={2}
-        d="M12 4v16m8-8H4"
-      />
-    </SvgIcon>
-  );
-}
-
-function ContinueIcon(): React.ReactElement {
-  return (
-    <SvgIcon
-      size="inline"
-      className="h-4 w-4"
-      fill="none"
-      stroke="currentColor"
-      viewBox="0 0 24 24"
-    >
-      <path
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeWidth={2}
-        d="M9 5l7 7-7 7"
-      />
-    </SvgIcon>
-  );
 }
 
 export function PilotCreationWizardFooter({
@@ -85,7 +47,7 @@ export function PilotCreationWizardFooter({
             onClick={onCreate}
             isLoading={isLoading}
             disabled={hasCreationFailed}
-            leftIcon={<AddIcon />}
+            leftIcon={<AppIcon name="add" size="inline" />}
           >
             Create Pilot
           </Button>
@@ -94,7 +56,7 @@ export function PilotCreationWizardFooter({
             variant="primary"
             onClick={onNext}
             disabled={!canProceed}
-            rightIcon={<ContinueIcon />}
+            rightIcon={<AppIcon name="chevron-right" size="inline" />}
           >
             Continue
           </Button>

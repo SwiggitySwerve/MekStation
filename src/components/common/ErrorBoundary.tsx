@@ -5,7 +5,7 @@
 
 import React, { Component, ErrorInfo, ReactNode } from 'react';
 
-import { SvgIcon } from '@/components/ui/SvgIcon';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { logger } from '@/utils/logger';
 
 interface ErrorBoundaryState {
@@ -265,20 +265,7 @@ export class ErrorBoundary extends Component<
         <div className="error-boundary bg-surface-raised m-4 rounded-lg border border-red-500/40 p-6">
           <div className="mb-4 flex items-center">
             <div className="flex-shrink-0">
-              <SvgIcon
-                size="feature"
-                className="h-8 w-8 text-red-400"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L3.732 16.5c-.77.833.192 2.5 1.732 2.5z"
-                />
-              </SvgIcon>
+              <AppIcon name="warning" size="feature" className="text-red-400" />
             </div>
             <div className="ml-3">
               <h3 className="text-lg font-medium text-red-400">

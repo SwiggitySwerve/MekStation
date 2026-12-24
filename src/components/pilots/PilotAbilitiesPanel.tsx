@@ -34,7 +34,7 @@ import {
 } from '@/components/spa/SPAPicker';
 import { SPAPickerModal } from '@/components/spa/SPAPickerModal';
 import { Badge, Button, Card, CardSection } from '@/components/ui';
-import { SvgIcon } from '@/components/ui/SvgIcon';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { getOwnedSPADefinition, spaNoEffect } from '@/lib/spa';
 import { usePilotSelector } from '@/stores/usePilotStore';
 
@@ -296,22 +296,7 @@ export function PilotAbilitiesPanel({
             size="sm"
             onClick={() => setModalOpen(true)}
             data-testid="add-ability-btn"
-            leftIcon={
-              <SvgIcon
-                size="inline"
-                className="h-4 w-4"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M12 4v16m8-8H4"
-                />
-              </SvgIcon>
-            }
+            leftIcon={<AppIcon name="add" size="inline" />}
           >
             Add Ability
           </Button>

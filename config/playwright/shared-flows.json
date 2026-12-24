@@ -300,7 +300,7 @@
       "id": "shared-brand",
       "owner": "C4",
       "paths": [
-        "src/components/common/{CustomizerAppMenu,MekStationBrand,TopBar,icons/NavigationIcons}.tsx"
+        "src/components/common/{CustomizerAppMenu,MekStationBrand,TopBar}.tsx"
       ],
       "specs": [
         "e2e/combat-turn-rail-regression.spec.ts",
@@ -364,7 +364,6 @@
         "src/components/gameplay/HexMapDisplay/HexMapDisplay.viewControls.tsx",
         "src/components/gameplay/HexMapDisplay/HexMapDisplay.controlParts.tsx",
         "src/components/gameplay/HexMapDisplay/HexMapDisplay.layerToggles.tsx",
-        "src/components/gameplay/HexMapDisplay/HexMapDisplay.controlIcons.tsx",
         "src/components/gameplay/HexMapDisplay/HexMapDisplay.projectionControls.ts",
         "src/components/gameplay/HexMapDisplay/HexMapDisplay.tsx",
         "src/components/gameplay/HexMapDisplay/HexMapDisplay.types.ts",

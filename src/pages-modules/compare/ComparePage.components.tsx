@@ -2,7 +2,6 @@ import type { ComparisonUnit } from '@/pages-modules/compare/compareFetch';
 
 import { Card, EmptyState } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
-import { SvgIcon } from '@/components/ui/SvgIcon';
 import { NoStockMatches } from '@/pages-modules/compare/DesignCompareNotice';
 import { IUnitDetails, calculateTotalArmor } from '@/types/pages';
 import { calculateRunMP } from '@/utils/construction/movementCalculations';
@@ -101,7 +100,7 @@ export function ComparisonGrid({
   if (selectedUnits.length === 0) {
     return (
       <EmptyState
-        icon={<CompareIcon />}
+        icon={<AppIcon name="compare" size="hero" />}
         title="No Units Selected"
         message={`Compare up to ${maxCompare} units`}
       />
@@ -328,7 +327,7 @@ function RemoveUnitButton({
       className="text-text-theme-muted -mt-2 -mr-2 flex size-[44px] shrink-0 items-center justify-center p-0! transition-colors hover:text-red-400 active:text-red-500"
       aria-label={`Remove ${unit.name || unit.chassis} from comparison`}
     >
-      <CloseIcon />
+      <AppIcon name="close" size="control" />
     </button>
   );
 }
@@ -380,16 +379,4 @@ function MobileStatRow({
       </span>
     </div>
   );
-}
-
-function CompareIcon(): React.ReactElement {
-  return (
-    <SvgIcon size="hero">
-      <path d="M7.5 21L3 16.5m0 0L7.5 12M3 16.5h13.5m0-13.5L21 7.5m0 0L16.5 12M21 7.5H7.5" />
-    </SvgIcon>
-  );
-}
-
-function CloseIcon(): React.ReactElement {
-  return <AppIcon name="close" size="control" />;
 }

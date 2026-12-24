@@ -52,13 +52,11 @@ function badgeCount(count: number): string {
 export function DirtyTabMarker(): React.ReactElement {
   return (
     <span
-      className="ml-1 text-yellow-400"
+      className="ml-1 inline-block size-2 rounded-full bg-yellow-400"
       aria-label="Unsaved changes"
       role="img"
       title="Unsaved changes"
-    >
-      ●
-    </span>
+    />
   );
 }
 
@@ -79,13 +77,11 @@ export function ErrorTabMarker({
 }): React.ReactElement {
   return (
     <span
-      className="ml-1 text-red-500"
+      className="ml-1 inline-block size-2 rounded-full bg-red-500"
       aria-label={getErrorRuleCode(errorTabs, tabId)}
       role="img"
       title={getErrorRuleCode(errorTabs, tabId)}
-    >
-      ●
-    </span>
+    />
   );
 }
 

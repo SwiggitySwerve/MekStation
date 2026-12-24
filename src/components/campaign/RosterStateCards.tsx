@@ -21,7 +21,7 @@ import type {
 
 import { PILOT_STATUS_LABEL } from '@/components/campaign/campaignStatusLabels';
 import { Badge } from '@/components/ui';
-import { SvgIcon } from '@/components/ui/SvgIcon';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { selectUnitReadiness } from '@/lib/campaign/readiness/selectUnitReadiness';
 import { useReadinessAuthority } from '@/lib/campaign/readiness/useReadinessAuthority';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
@@ -350,20 +350,7 @@ export function RosterUnitCard({
       {unit.readiness === 'Damaged' && (
         <div className="border-border-theme-subtle mt-3 flex items-center justify-between border-t pt-3">
           <div className="flex items-center gap-1.5 text-amber-400">
-            <SvgIcon
-              size="inline"
-              className="h-4 w-4"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
-              />
-            </SvgIcon>
+            <AppIcon name="warning" size="inline" />
             <span className="text-xs font-medium">Needs Repair</span>
           </div>
         </div>

@@ -241,27 +241,7 @@ export function BattleControls({
                 </span>
               )}
               {moving ? (
-                <svg
-                  data-route-icon=""
-                  width="23"
-                  height="23"
-                  viewBox="0 0 24 24"
-                  aria-hidden="true"
-                  stroke="currentColor"
-                  fill="none"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <path d="M6 18h10.5a3 3 0 1 0 0-6h-9a3 3 0 1 1 0-6H20m-3-3 3 3-3 3" />
-                  <circle
-                    cx="5"
-                    cy="18"
-                    r="2.5"
-                    fill="currentColor"
-                    stroke="none"
-                  />
-                </svg>
+                <AppIcon name="route" size="toolbar" data-route-icon="" />
               ) : (
                 <AppIcon
                   name={

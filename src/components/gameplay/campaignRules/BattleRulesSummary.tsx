@@ -4,6 +4,7 @@
  */
 import { useId, useState, type ReactElement } from 'react';
 
+import { AppIcon } from '@/components/ui/AppIcon';
 import {
   recordedHouseRulesSchema,
   type RecordedHouseRules,
@@ -120,7 +121,10 @@ function RecordedRules({
         onClick={() => setExpanded((open) => !open)}
         className="text-text-theme-secondary hover:text-text-theme-primary focus-visible:ring-text-theme-primary mt-3 inline-flex min-h-[44px] items-center gap-2 rounded px-2 text-sm underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:outline-none"
       >
-        <span aria-hidden="true">{expanded ? '▾' : '▸'}</span>
+        <AppIcon
+          name={expanded ? 'chevron-down' : 'chevron-right'}
+          size="inline"
+        />
         {expanded ? 'Hide all rules' : 'Show all rules'}
       </button>
       <ul

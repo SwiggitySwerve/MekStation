@@ -26,6 +26,7 @@ import { unitLocationDisplayLabel } from '@/components/campaign/campaignStatusLa
 import { UnitReadinessReasons } from '@/components/campaign/missionLaunchReadinessPanel';
 import { RollText } from '@/components/gameplay/RollText';
 import { Badge, EmptyState } from '@/components/ui';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { NEW_UNIT_MAINTENANCE } from '@/types/campaign/quality/IUnitQuality';
 import { getQualityDisplayName } from '@/types/campaign/quality/PartQuality';
 import { isVehicleReference } from '@/types/unit/UnitIndex';
@@ -243,7 +244,7 @@ function MechBayRow({
             className="text-accent hover:text-accent/80 text-sm font-medium transition-colors"
             data-testid={`mech-bay-drilldown-${unit.unitId}`}
           >
-            Repair detail →
+            Repair Detail <AppIcon name="arrow-right" size="inline" />
           </Link>
         </div>
       }

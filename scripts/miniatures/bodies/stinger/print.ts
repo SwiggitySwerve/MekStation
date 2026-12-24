@@ -9,7 +9,7 @@ import { mirrorX } from '../shapes';
 import { middleOf } from './faces';
 
 /** UnrestedGuy, "Stinger Battlemech", thingiverse.com/thing:7310347,
- * CC BY-NC-SA. The file is downloaded by hand and never committed. */
+ * CC BY-NC-SA 4.0. The file is downloaded by hand and never committed. */
 export const STINGER_PRINT: IPinnedInput = {
   original: 'B-StinJaRest.stl',
   sha256: 'c1c96655d0e38b3e9f7dc8b51de088861d0eb20526710b2e9ccee5c34d47af41',

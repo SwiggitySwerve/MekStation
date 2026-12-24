@@ -18,11 +18,7 @@ import {
   usesSmallSupportKilogramReadout,
 } from '../shared/unitMassFormatting';
 import { customizerStyles as cs } from '../styles';
-import {
-  DialogCloseButton,
-  ErrorIcon,
-  SpinnerIcon,
-} from './dialogPresentation';
+import { DialogCloseButton } from './dialogPresentation';
 import { useVersionHistoryDialog } from './useVersionHistoryDialog';
 
 export interface VersionHistoryDialogProps {
@@ -91,7 +87,7 @@ function VersionList({
   if (isLoading) {
     return (
       <div className={cs.dialog.loading}>
-        <SpinnerIcon size="toolbar" className="mr-2" />
+        <AppIcon name="loader" size="toolbar" className="mr-2 animate-spin" />
         Loading...
       </div>
     );
@@ -100,7 +96,7 @@ function VersionList({
   if (error) {
     return (
       <div className="p-4 text-center text-red-400">
-        <ErrorIcon size="toolbar" className="mx-auto mb-2" />
+        <AppIcon name="info" size="toolbar" className="mx-auto mb-2" />
         {error}
       </div>
     );
@@ -200,7 +196,7 @@ function VersionPreview({
   if (isLoadingPreview) {
     return (
       <div className={`${cs.dialog.loading} h-full`}>
-        <SpinnerIcon size="toolbar" className="mr-2" />
+        <AppIcon name="loader" size="toolbar" className="mr-2 animate-spin" />
         Loading preview...
       </div>
     );
@@ -318,7 +314,7 @@ function ConfirmVersionButton({
     >
       {isRestoring ? (
         <span className="flex items-center gap-2">
-          <SpinnerIcon size="inline" />
+          <AppIcon name="loader" size="inline" className="animate-spin" />
           Restoring...
         </span>
       ) : (

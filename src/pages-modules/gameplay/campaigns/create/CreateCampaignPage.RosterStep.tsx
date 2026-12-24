@@ -1,5 +1,5 @@
 import { Button, Card, Badge } from '@/components/ui';
-import { SvgIcon } from '@/components/ui/SvgIcon';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { SavedDesignPicker } from '@/components/units/SavedDesignPicker';
 import { WIZARD_REPRESENTATIVE_UNITS } from '@/lib/campaign/wizard/representativeUnits';
 import { CANONICAL_LIBRARY_SOURCE_VERSION } from '@/lib/game-plugin/mekstationGamePlugin';
@@ -137,20 +137,7 @@ export function RosterStep({
                     onClick={() => onRemoveUnit(unit.id)}
                     className="text-text-theme-muted p-1 transition-colors hover:text-red-400"
                   >
-                    <SvgIcon
-                      size="inline"
-                      className="h-4 w-4"
-                      fill="none"
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth={2}
-                        d="M6 18L18 6M6 6l12 12"
-                      />
-                    </SvgIcon>
+                    <AppIcon name="close" size="inline" />
                   </button>
                 </div>
               </div>
@@ -198,20 +185,7 @@ export function RosterStep({
                 >
                   <div className="flex items-center gap-3">
                     <div className="flex h-8 w-8 items-center justify-center rounded-full bg-emerald-500/20 text-emerald-400">
-                      <SvgIcon
-                        size="inline"
-                        className="h-4 w-4"
-                        fill="none"
-                        stroke="currentColor"
-                        viewBox="0 0 24 24"
-                      >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth={2}
-                          d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"
-                        />
-                      </SvgIcon>
+                      <AppIcon name="pilot" size="inline" />
                     </div>
                     <div>
                       <span className="text-text-theme-primary text-sm font-medium">
@@ -230,20 +204,7 @@ export function RosterStep({
                     onClick={() => onRemovePilot(pilot.id)}
                     className="text-text-theme-muted p-1 transition-colors hover:text-red-400"
                   >
-                    <SvgIcon
-                      size="inline"
-                      className="h-4 w-4"
-                      fill="none"
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth={2}
-                        d="M6 18L18 6M6 6l12 12"
-                      />
-                    </SvgIcon>
+                    <AppIcon name="close" size="inline" />
                   </button>
                 </div>
               );

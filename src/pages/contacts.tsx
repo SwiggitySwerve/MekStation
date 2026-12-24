@@ -3,7 +3,6 @@ import { useEffect, useState, useCallback } from 'react';
 
 import type { IContact, ContactStatus } from '@/types/vault';
 
-import { UserPlusIcon } from '@/components/contacts/ContactFilters';
 import {
   AddContactDialog,
   EditContactDialog,
@@ -12,6 +11,7 @@ import {
 } from '@/components/contacts/ContactFormModal';
 import { ContactList } from '@/components/contacts/ContactList';
 import { PageLayout, LoadingState, PageError, Button } from '@/components/ui';
+import { AppIcon } from '@/components/ui/AppIcon';
 import {
   createContact,
   fetchContactsList,
@@ -154,7 +154,7 @@ export default function ContactsPage(): React.ReactElement {
           <Button
             variant="primary"
             onClick={() => setShowAddDialog(true)}
-            leftIcon={<UserPlusIcon className="h-4 w-4" />}
+            leftIcon={<AppIcon name="add-person" />}
             className="!bg-cyan-600 hover:!bg-cyan-500"
           >
             Add Contact

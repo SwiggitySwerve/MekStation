@@ -367,19 +367,7 @@ export function CompactShooting(
               undo();
             }}
           >
-            <svg
-              width="20"
-              height="20"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth="2"
-              aria-hidden="true"
-            >
-              <path d="m8 4-5 5 5 5M4 9h10a6 6 0 0 1 0 12H9" />
-            </svg>
+            <AppIcon name="undo" />
           </button>
         ) : (
           <button
@@ -395,17 +383,7 @@ export function CompactShooting(
             }
             onClick={onHold}
           >
-            <svg
-              width="20"
-              height="20"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-              fill="none"
-              strokeWidth="2"
-              aria-hidden="true"
-            >
-              <path d="M5 4h4v16H5zM15 4h4v16h-4z" />
-            </svg>
+            <AppIcon name="pause" />
           </button>
         )}
         <button

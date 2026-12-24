@@ -4,6 +4,7 @@
  */
 import React, { useId, useMemo, useState } from 'react';
 
+import { AppIcon } from '@/components/ui/AppIcon';
 import { useTacticalSettingsStore } from '@/stores/useTacticalSettingsStore';
 import { plural } from '@/utils/formatting/plural';
 
@@ -84,7 +85,10 @@ export function AutomaticStepsStrip({
             aria-controls={listId}
             onClick={() => setOpenRun(open ? null : start)}
           >
-            <span aria-hidden="true">{open ? '▾' : '▸'}</span>{' '}
+            <AppIcon
+              name={open ? 'chevron-down' : 'chevron-right'}
+              size="inline"
+            />{' '}
             <span data-words>Skipped Events (</span>
             {skipped.length}
             <span data-words>)</span>
@@ -96,7 +100,7 @@ export function AutomaticStepsStrip({
           aria-label="Dismiss"
           onClick={() => setDismissed(run)}
         >
-          <span aria-hidden="true">✕</span>
+          <AppIcon name="close" size="inline" />
         </button>
       </div>
       <div

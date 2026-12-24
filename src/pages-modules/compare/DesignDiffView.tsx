@@ -136,7 +136,7 @@ function ChangeValue({ delta, changed }: { delta?: number; changed: boolean }) {
     <td className={cell + (changed ? 'text-accent font-semibold' : '')}>
       {delta === undefined || !changed ? null : delta === 0 && changed ? (
         <span title="Redistributed">
-          <span aria-hidden="true">↔</span>
+          <AppIcon name="swap" size="inline" />
           <span className="sr-only">Redistributed</span>
         </span>
       ) : (

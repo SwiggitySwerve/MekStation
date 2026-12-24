@@ -5,7 +5,7 @@
  */
 import React from 'react';
 
-import { SvgIcon } from '@/components/ui/SvgIcon';
+import { AppIcon } from '@/components/ui/AppIcon';
 
 export type ViewMode = 'list' | 'table' | 'grid';
 
@@ -51,58 +51,6 @@ function ViewModeButton({
   );
 }
 
-// Icons for each view mode
-const ListIcon = () => (
-  <SvgIcon
-    size="control"
-    xmlns="http://www.w3.org/2000/svg"
-    fill="none"
-    viewBox="0 0 24 24"
-    stroke="currentColor"
-    className="h-5 w-5"
-  >
-    <path
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25H12"
-    />
-  </SvgIcon>
-);
-
-const TableIcon = () => (
-  <SvgIcon
-    size="control"
-    xmlns="http://www.w3.org/2000/svg"
-    fill="none"
-    viewBox="0 0 24 24"
-    stroke="currentColor"
-    className="h-5 w-5"
-  >
-    <path
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      d="M3.75 12h16.5m-16.5 3.75h16.5M3.75 19.5h16.5M5.625 4.5h12.75a1.875 1.875 0 010 3.75H5.625a1.875 1.875 0 010-3.75z"
-    />
-  </SvgIcon>
-);
-
-const GridIcon = () => (
-  <SvgIcon
-    size="control"
-    xmlns="http://www.w3.org/2000/svg"
-    fill="none"
-    viewBox="0 0 24 24"
-    stroke="currentColor"
-    className="h-5 w-5"
-  >
-    <path
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      d="M3.75 6A2.25 2.25 0 016 3.75h2.25A2.25 2.25 0 0110.5 6v2.25a2.25 2.25 0 01-2.25 2.25H6a2.25 2.25 0 01-2.25-2.25V6zM3.75 15.75A2.25 2.25 0 016 13.5h2.25a2.25 2.25 0 012.25 2.25V18a2.25 2.25 0 01-2.25 2.25H6A2.25 2.25 0 013.75 18v-2.25zM13.5 6a2.25 2.25 0 012.25-2.25H18A2.25 2.25 0 0120.25 6v2.25A2.25 2.25 0 0118 10.5h-2.25a2.25 2.25 0 01-2.25-2.25V6zM13.5 15.75a2.25 2.25 0 012.25-2.25H18a2.25 2.25 0 012.25 2.25V18A2.25 2.25 0 0118 20.25h-2.25A2.25 2.25 0 0113.5 18v-2.25z"
-    />
-  </SvgIcon>
-);
-
 export function ViewModeToggle({
   mode,
   onChange,
@@ -118,21 +66,21 @@ export function ViewModeToggle({
         mode="list"
         currentMode={mode}
         onClick={() => onChange('list')}
-        icon={<ListIcon />}
+        icon={<AppIcon name="list" />}
         label="list"
       />
       <ViewModeButton
         mode="table"
         currentMode={mode}
         onClick={() => onChange('table')}
-        icon={<TableIcon />}
+        icon={<AppIcon name="table" />}
         label="table"
       />
       <ViewModeButton
         mode="grid"
         currentMode={mode}
         onClick={() => onChange('grid')}
-        icon={<GridIcon />}
+        icon={<AppIcon name="category" />}
         label="grid"
       />
     </div>

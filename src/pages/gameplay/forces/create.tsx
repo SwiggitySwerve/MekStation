@@ -16,7 +16,7 @@ import {
   Badge,
   Notice,
 } from '@/components/ui';
-import { SvgIcon } from '@/components/ui/SvgIcon';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { useForceSelector } from '@/stores/useForceStore';
 import { ForceType } from '@/types/force';
 
@@ -303,22 +303,7 @@ export default function CreateForcePage(): React.ReactElement {
             disabled={!isValid}
             isLoading={isLoading}
             data-testid="submit-force-btn"
-            leftIcon={
-              <SvgIcon
-                size="inline"
-                className="h-4 w-4"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M12 4v16m8-8H4"
-                />
-              </SvgIcon>
-            }
+            leftIcon={<AppIcon name="add" size="inline" />}
           >
             Create Force
           </Button>

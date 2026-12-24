@@ -16,6 +16,7 @@ import {
   TechBaseBadge,
   WeightClassBadge,
 } from '@/components/ui';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { SavedDesignEligibility } from '@/components/units/SavedDesignEligibility';
 import { UnitDesignDownloads } from '@/components/units/UnitDesignDownloads';
 import { UnitQuirkSummary } from '@/components/units/UnitQuirkSummary';
@@ -32,12 +33,6 @@ import {
 } from '@/components/units/VersionHistoryViewNotice';
 import { buildDesignCompareHref } from '@/pages-modules/compare/designCompareRoute';
 import { getUnitTypeDisplay } from '@/pages-modules/units/detail.constants';
-import {
-  CubeIcon,
-  FlameIcon,
-  ShieldIcon,
-  SpeedIcon,
-} from '@/pages-modules/units/detail.icons';
 import {
   parseUnitFields,
   resolveWeightClass,
@@ -102,7 +97,7 @@ function PhysicalPropertiesCard({
     <CardSection
       asCard
       title="Physical Properties"
-      icon={<CubeIcon />}
+      icon={<AppIcon name="weight" />}
       titleColor="emerald"
     >
       <StatList>
@@ -131,7 +126,12 @@ function MovementCard({
   readonly movement?: IParsedUnitFields['movement'];
 }) {
   return (
-    <CardSection asCard title="Movement" icon={<SpeedIcon />} titleColor="cyan">
+    <CardSection
+      asCard
+      title="Movement"
+      icon={<AppIcon name="movement" />}
+      titleColor="cyan"
+    >
       <StatList>
         {movement?.walkMP !== undefined && (
           <StatRow label="Walk MP" value={movement.walkMP} highlight />
@@ -161,7 +161,12 @@ function ArmorCard({
   readonly totalArmor?: IParsedUnitFields['totalArmor'];
 }) {
   return (
-    <CardSection asCard title="Armor" icon={<ShieldIcon />} titleColor="rose">
+    <CardSection
+      asCard
+      title="Armor"
+      icon={<AppIcon name="shield" />}
+      titleColor="rose"
+    >
       <StatList>
         {totalArmor !== undefined && (
           <StatRow label="Total Armor" value={totalArmor} highlight />
@@ -190,7 +195,7 @@ function HeatManagementCard({
     <CardSection
       asCard
       title="Heat Management"
-      icon={<FlameIcon />}
+      icon={<AppIcon name="flame" />}
       titleColor="amber"
     >
       <StatList>

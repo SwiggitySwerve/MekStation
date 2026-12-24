@@ -450,7 +450,9 @@ describe('EquipmentBrowser', () => {
       name: 'Sort by weight, descending',
     });
     expect(active).toHaveAttribute('aria-pressed', 'true');
-    expect(active).toHaveTextContent('▼');
+    expect(
+      active.querySelector('[data-icon-name="chevron-down"]'),
+    ).toBeVisible();
     expect(
       screen.getByRole('button', { name: 'Sort by name' }),
     ).toHaveAttribute('aria-pressed', 'false');

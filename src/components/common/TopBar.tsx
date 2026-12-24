@@ -5,24 +5,12 @@ import { useRouter } from 'next/router';
  */
 import React, { useState, useEffect } from 'react';
 
+import { AppIcon } from '@/components/ui/AppIcon';
 import { PROJECT_REPOSITORY_URL } from '@/constants/projectLinks';
 import { useMobileSidebarSelector } from '@/stores/useNavigationStore';
 
 import { CustomizerAppMenu } from './CustomizerAppMenu';
 import { getGameplayNavItems } from './gameplayNavItems';
-import {
-  HomeIcon,
-  MechIcon,
-  BookIcon,
-  CustomizerIcon,
-  GearIcon,
-  CompareIcon,
-  GithubIcon,
-  GameIcon,
-  TimelineIcon,
-  GameplayIcon,
-  HamburgerIcon,
-} from './icons/NavigationIcons';
 import { MekStationBrand } from './MekStationBrand';
 import { DropdownMenu, NavLink, type NavItemConfig } from './TopBarMenu';
 import { MobileMenu } from './TopBarMobileMenu';
@@ -55,25 +43,33 @@ const TopBar: React.FC = () => {
 
   // Navigation config
   const browseItems: NavItemConfig[] = [
-    { href: '/units', icon: <MechIcon />, label: 'My Units' },
-    { href: '/compendium', icon: <BookIcon />, label: 'Compendium' },
+    { href: '/units', icon: <AppIcon name="mech" />, label: 'My Units' },
+    { href: '/compendium', icon: <AppIcon name="book" />, label: 'Compendium' },
   ];
 
   const toolsItems: NavItemConfig[] = [
     {
       href: '/customizer',
-      icon: <CustomizerIcon />,
+      icon: <AppIcon name="customizer" />,
       label: 'Customizer',
       prefetch: false,
     },
-    { href: '/compare', icon: <CompareIcon />, label: 'Compare' },
+    { href: '/compare', icon: <AppIcon name="compare" />, label: 'Compare' },
   ];
 
   const gameplayItems: NavItemConfig[] = getGameplayNavItems();
 
   const historyItems: NavItemConfig[] = [
-    { href: '/audit/timeline', icon: <TimelineIcon />, label: 'Timeline' },
-    { href: '/replay-library', icon: <GameIcon />, label: 'Replay Library' },
+    {
+      href: '/audit/timeline',
+      icon: <AppIcon name="clock" />,
+      label: 'Timeline',
+    },
+    {
+      href: '/replay-library',
+      icon: <AppIcon name="play" />,
+      label: 'Replay Library',
+    },
   ];
 
   // Check if any items in a section are active
@@ -131,13 +127,13 @@ const TopBar: React.FC = () => {
           <nav className="hidden flex-1 items-center justify-center gap-1 lg:flex">
             <NavLink
               href="/"
-              icon={<HomeIcon />}
+              icon={<AppIcon name="home" />}
               label="Dashboard"
               isActive={isPathActive('/')}
             />
             <DropdownMenu
               label="Browse"
-              icon={<BookIcon />}
+              icon={<AppIcon name="book" />}
               items={browseItems}
               isAnyActive={isAnyBrowseActive}
               isPathActive={isPathActive}
@@ -147,7 +143,7 @@ const TopBar: React.FC = () => {
             />
             <DropdownMenu
               label="Tools"
-              icon={<CustomizerIcon />}
+              icon={<AppIcon name="customizer" />}
               items={toolsItems}
               isAnyActive={isAnyToolsActive}
               isPathActive={isPathActive}
@@ -157,7 +153,7 @@ const TopBar: React.FC = () => {
             />
             <DropdownMenu
               label="Gameplay"
-              icon={<GameplayIcon />}
+              icon={<AppIcon name="gameplay" />}
               items={gameplayItems}
               isAnyActive={isAnyGameplayActive}
               isPathActive={isPathActive}
@@ -167,7 +163,7 @@ const TopBar: React.FC = () => {
             />
             <DropdownMenu
               label="History"
-              icon={<TimelineIcon />}
+              icon={<AppIcon name="clock" />}
               items={historyItems}
               isAnyActive={isAnyHistoryActive}
               isPathActive={isPathActive}
@@ -181,14 +177,14 @@ const TopBar: React.FC = () => {
           <nav className="hidden flex-1 items-center justify-center gap-1 md:flex lg:hidden">
             <NavLink
               href="/"
-              icon={<HomeIcon />}
+              icon={<AppIcon name="home" />}
               label="Dashboard"
               isActive={isPathActive('/')}
               iconOnly
             />
             <DropdownMenu
               label="Browse"
-              icon={<BookIcon />}
+              icon={<AppIcon name="book" />}
               items={browseItems}
               isAnyActive={isAnyBrowseActive}
               isPathActive={isPathActive}
@@ -199,7 +195,7 @@ const TopBar: React.FC = () => {
             />
             <DropdownMenu
               label="Tools"
-              icon={<CustomizerIcon />}
+              icon={<AppIcon name="customizer" />}
               items={toolsItems}
               isAnyActive={isAnyToolsActive}
               isPathActive={isPathActive}
@@ -210,7 +206,7 @@ const TopBar: React.FC = () => {
             />
             <DropdownMenu
               label="Gameplay"
-              icon={<GameplayIcon />}
+              icon={<AppIcon name="gameplay" />}
               items={gameplayItems}
               isAnyActive={isAnyGameplayActive}
               isPathActive={isPathActive}
@@ -221,7 +217,7 @@ const TopBar: React.FC = () => {
             />
             <DropdownMenu
               label="History"
-              icon={<TimelineIcon />}
+              icon={<AppIcon name="clock" />}
               items={historyItems}
               isAnyActive={isAnyHistoryActive}
               isPathActive={isPathActive}
@@ -245,7 +241,7 @@ const TopBar: React.FC = () => {
                 } `}
                 aria-label="Settings"
               >
-                <GearIcon />
+                <AppIcon name="settings" />
               </Link>
               <a
                 href={PROJECT_REPOSITORY_URL}
@@ -254,7 +250,7 @@ const TopBar: React.FC = () => {
                 className="text-text-theme-secondary hover:text-text-theme-primary hover:bg-surface-raised/50 rounded-lg p-2 transition-colors"
                 aria-label="GitHub"
               >
-                <GithubIcon />
+                <AppIcon name="github" />
               </a>
             </div>
 
@@ -264,7 +260,7 @@ const TopBar: React.FC = () => {
               className="text-text-theme-secondary hover:text-text-theme-primary hover:bg-surface-raised/50 flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg p-2 transition-colors md:hidden"
               aria-label="Open menu"
             >
-              <HamburgerIcon />
+              <AppIcon name="menu" />
             </button>
           </div>
         </div>

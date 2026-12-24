@@ -217,7 +217,9 @@ export function WeaponWheel({
                   }
                 >
                   {!contact && (staged || assigned) && (
-                    <b aria-hidden="true">{staged ? '＋' : '✓'}</b>
+                    <b aria-hidden="true">
+                      <AppIcon name={staged ? 'add' : 'check'} size="inline" />
+                    </b>
                   )}
                   <span className={styles.name}>{identity.name}</span>
                   <span

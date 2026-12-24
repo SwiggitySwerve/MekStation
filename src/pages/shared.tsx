@@ -12,12 +12,8 @@ import {
   PageLayout,
   LoadingState,
 } from '@/components/ui';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { DesignHandOverNote } from '@/components/vault/DesignHandOverNote';
-import {
-  InboxIcon,
-  RefreshIcon,
-  ShareIcon,
-} from '@/pages-modules/shared/icons';
 import {
   fetchSharedItemsList,
   requestVaultSync,
@@ -122,7 +118,7 @@ export default function SharedPage(): React.ReactElement {
             onClick={handleSync}
             disabled={isSyncing}
             isLoading={isSyncing}
-            leftIcon={<RefreshIcon size="inline" />}
+            leftIcon={<AppIcon name="refresh" size="inline" />}
           >
             Sync Now
           </Button>
@@ -132,7 +128,7 @@ export default function SharedPage(): React.ReactElement {
           <Button
             variant={viewMode === 'received' ? 'primary' : 'secondary'}
             onClick={() => setViewMode('received')}
-            leftIcon={<InboxIcon size="inline" />}
+            leftIcon={<AppIcon name="inbox" size="inline" />}
             className={
               viewMode === 'received' ? '!bg-cyan-600 hover:!bg-cyan-500' : ''
             }
@@ -147,7 +143,7 @@ export default function SharedPage(): React.ReactElement {
           <Button
             variant={viewMode === 'shared' ? 'primary' : 'secondary'}
             onClick={() => setViewMode('shared')}
-            leftIcon={<ShareIcon size="inline" />}
+            leftIcon={<AppIcon name="share" size="inline" />}
             className={
               viewMode === 'shared' ? '!bg-violet-600 hover:!bg-violet-500' : ''
             }
@@ -167,14 +163,16 @@ export default function SharedPage(): React.ReactElement {
           <EmptyState
             icon={
               viewMode === 'received' ? (
-                <InboxIcon
-                  size="hero"
+                <AppIcon
+                  name="inbox"
                   className="text-text-theme-muted mx-auto"
+                  size="hero"
                 />
               ) : (
-                <ShareIcon
-                  size="hero"
+                <AppIcon
+                  name="share"
                   className="text-text-theme-muted mx-auto"
+                  size="hero"
                 />
               )
             }

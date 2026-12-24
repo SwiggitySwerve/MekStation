@@ -16,7 +16,7 @@ import {
 export type { SectionId } from './SettingsShared.constants';
 export { isValidSectionId } from './SettingsShared.constants';
 
-import { SvgIcon } from '@/components/ui/SvgIcon';
+import { AppIcon } from '@/components/ui/AppIcon';
 
 import type { SectionId } from './SettingsShared.constants';
 
@@ -115,20 +115,7 @@ export function SettingsSection({
         <div
           className={`text-text-theme-secondary ml-4 transition-transform duration-200 ${isExpanded ? 'rotate-180' : ''}`}
         >
-          <SvgIcon
-            size="control"
-            xmlns="http://www.w3.org/2000/svg"
-            fill="none"
-            viewBox="0 0 24 24"
-            stroke="currentColor"
-            className="h-5 w-5"
-          >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              d="M19.5 8.25l-7.5 7.5-7.5-7.5"
-            />
-          </SvgIcon>
+          <AppIcon name="chevron-down" />
         </div>
       </button>
 

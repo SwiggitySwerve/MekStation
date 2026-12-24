@@ -17,7 +17,7 @@ import {
   StatList,
   StatGrid,
 } from '@/components/ui';
-import { SvgIcon } from '@/components/ui/SvgIcon';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { TechBase } from '@/types/enums/TechBase';
 
 interface EquipmentData {
@@ -107,7 +107,7 @@ function PhysicalPropertiesCard({
     <CardSection
       asCard
       title="Physical Properties"
-      icon={<CubeIcon />}
+      icon={<AppIcon name="weight" />}
       titleColor="cyan"
     >
       <StatList>
@@ -141,7 +141,7 @@ function AvailabilityCard({
     <CardSection
       asCard
       title="Availability"
-      icon={<CalendarIcon />}
+      icon={<AppIcon name="calendar" />}
       titleColor="amber"
     >
       <StatList>
@@ -176,7 +176,7 @@ function CombatStatsGrid({
       <CardSection
         asCard
         title="Combat Stats"
-        icon={<FlameIcon />}
+        icon={<AppIcon name="weapon" />}
         titleColor="rose"
       >
         <StatList>
@@ -196,7 +196,7 @@ function CombatStatsGrid({
         <CardSection
           asCard
           title="Range Profile"
-          icon={<TargetIcon />}
+          icon={<AppIcon name="range" />}
           titleColor="emerald"
         >
           <StatList>
@@ -330,82 +330,5 @@ export default function EquipmentDetailPage(): React.ReactElement {
       <SpecialRulesCard rules={equipment.specialRules} />
       <DescriptionCard description={equipment.description} />
     </CompendiumLayout>
-  );
-}
-
-// Icon Components
-function CubeIcon() {
-  return (
-    <SvgIcon
-      size="control"
-      xmlns="http://www.w3.org/2000/svg"
-      fill="none"
-      viewBox="0 0 24 24"
-      stroke="currentColor"
-      className="h-5 w-5"
-    >
-      <path
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        d="M6.429 9.75L2.25 12l4.179 2.25m0-4.5l5.571 3 5.571-3m-11.142 0L2.25 7.5 12 2.25l9.75 5.25-4.179 2.25m0 0L21.75 12l-4.179 2.25m0 0l4.179 2.25L12 21.75 2.25 16.5l4.179-2.25m11.142 0l-5.571 3-5.571-3"
-      />
-    </SvgIcon>
-  );
-}
-
-function CalendarIcon() {
-  return (
-    <SvgIcon
-      size="control"
-      xmlns="http://www.w3.org/2000/svg"
-      fill="none"
-      viewBox="0 0 24 24"
-      stroke="currentColor"
-      className="h-5 w-5"
-    >
-      <path
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5"
-      />
-    </SvgIcon>
-  );
-}
-
-function FlameIcon() {
-  return (
-    <SvgIcon
-      size="control"
-      xmlns="http://www.w3.org/2000/svg"
-      fill="none"
-      viewBox="0 0 24 24"
-      stroke="currentColor"
-      className="h-5 w-5"
-    >
-      <path
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        d="M15.362 5.214A8.252 8.252 0 0112 21 8.25 8.25 0 016.038 7.048 8.287 8.287 0 009 9.6a8.983 8.983 0 013.361-6.867 8.21 8.21 0 003 2.48z"
-      />
-    </SvgIcon>
-  );
-}
-
-function TargetIcon() {
-  return (
-    <SvgIcon
-      size="control"
-      xmlns="http://www.w3.org/2000/svg"
-      fill="none"
-      viewBox="0 0 24 24"
-      stroke="currentColor"
-      className="h-5 w-5"
-    >
-      <path
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        d="M7.5 3.75H6A2.25 2.25 0 003.75 6v1.5M16.5 3.75H18A2.25 2.25 0 0120.25 6v1.5m0 9V18A2.25 2.25 0 0118 20.25h-1.5m-9 0H6A2.25 2.25 0 013.75 18v-1.5M15 12a3 3 0 11-6 0 3 3 0 016 0z"
-      />
-    </SvgIcon>
   );
 }

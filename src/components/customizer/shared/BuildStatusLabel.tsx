@@ -1,7 +1,6 @@
 import React from 'react';
 
 import { AppIcon } from '@/components/ui/AppIcon';
-import { SvgIcon } from '@/components/ui/SvgIcon';
 
 import {
   BUILD_STATUS_SEPARATOR,
@@ -58,16 +57,12 @@ export function SeverityIcon({
   const classes = `shrink-0 ${BUILD_STATUS_KIND_TEXT_CLASS[kind]} ${className}`;
   if (kind === 'error')
     return (
-      <SvgIcon
+      <AppIcon
+        name="error"
         size="inline"
-        aria-hidden="true"
-        data-icon-name="error"
         data-severity-icon="error"
         className={classes}
-      >
-        <circle cx="12" cy="12" r="10" />
-        <path d="m15 9-6 6M9 9l6 6" />
-      </SvgIcon>
+      />
     );
   return (
     <AppIcon

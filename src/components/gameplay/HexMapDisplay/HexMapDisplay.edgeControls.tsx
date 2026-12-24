@@ -6,13 +6,10 @@ import React, {
   useState,
 } from 'react';
 
+import { AppIcon } from '@/components/ui/AppIcon';
+
 import type { MapControlsProps } from './HexMapDisplay.types';
 
-import {
-  IsometricIcon,
-  LayersIcon,
-  TopDownIcon,
-} from './HexMapDisplay.controlIcons';
 import { controlButtonClass } from './HexMapDisplay.controlParts';
 import styles from './HexMapDisplay.desktopControls.module.css';
 import {
@@ -318,7 +315,11 @@ export function EdgeMapControls({
             data-control-tone={viewTone}
             data-view-heading-degrees={headingDegrees}
           >
-            {mode === 'topDown' ? <TopDownIcon /> : <IsometricIcon />}
+            {mode === 'topDown' ? (
+              <AppIcon name="top-down" />
+            ) : (
+              <AppIcon name="isometric" />
+            )}
             {headingDegrees !== undefined && (
               <span className={styles.heading} aria-hidden="true">
                 {headingDegrees}°
@@ -347,7 +348,7 @@ export function EdgeMapControls({
                 data-testid="map-layers-toggle"
                 data-control-tone="idle"
               >
-                <LayersIcon />
+                <AppIcon name="layers" />
                 {showCount && (
                   <>
                     <span
