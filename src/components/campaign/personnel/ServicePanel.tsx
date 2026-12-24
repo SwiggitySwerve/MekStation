@@ -240,6 +240,11 @@ export function ServicePanel({
           Train to {levelLabel(training.level)} ({training.cost} XP)
         </Button>
       )}
+      {training && !guest && entry.xp < training.cost && (
+        <p className="text-text-theme-secondary mt-2">
+          Need {training.cost - entry.xp} more XP.
+        </p>
+      )}
       {!pilot && <LeadershipSkill pilotId={pilotId} />}
     </div>
   );

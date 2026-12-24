@@ -78,6 +78,11 @@ function Leadership({
           Raise Leadership to {training.level} ({training.cost} XP)
         </Button>
       )}
+      {training && xp < training.cost && (
+        <p className="text-text-theme-secondary">
+          Need {training.cost - xp} more XP.
+        </p>
+      )}
     </div>
   );
 }
