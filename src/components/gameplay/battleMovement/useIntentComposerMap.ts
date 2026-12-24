@@ -52,6 +52,11 @@ import {
   type IUnitGameState,
 } from '@/types/gameplay';
 import { hasPendingStandaloneStandUp } from '@/utils/gameplay/movement';
+import {
+  backwardCapability,
+  backwardMover,
+  oppositeFacing,
+} from '@/utils/gameplay/movement/backwardMove';
 
 export interface IntentComposerMapParams {
   /** `true` when the composer should own the map for the selected unit. */
@@ -109,13 +114,27 @@ function environmentalConditionsCacheKey(
   ].join('|');
 }
 
+/** The unit and capability a move is planned with (`backwardMove.ts`). */
+export function plannedMover(
+  unit: IUnitGameState | null,
+  capability: IMovementCapability | null,
+  backward: boolean,
+): Pick<IntentComposerMapParams, 'unit' | 'capability'> {
+  return backward
+    ? {
+        unit: unit && backwardMover(unit),
+        capability: capability && backwardCapability(capability),
+      }
+    : { unit, capability };
+}
+
 const NO_LEGS: readonly ILocomotionLeg[] = [];
 
 export function useIntentComposerMap({
   active,
   unitId,
-  unit,
-  capability,
+  unit: actualUnit,
+  capability: actualCapability,
   grid,
   environmentalConditions,
   optionalRules,
@@ -123,6 +142,13 @@ export function useIntentComposerMap({
   session,
 }: IntentComposerMapParams): IntentComposerMap {
   const movementIntent = useGameplaySelector((state) => state.movementIntent);
+  // Everything below plans a backward walk as the forward walk of a unit that
+  // faces the other way. Only the facings going in and out are turned round.
+  const backward = movementIntent.backward === true;
+  const { unit, capability } = useMemo(
+    () => plannedMover(actualUnit, actualCapability, backward),
+    [actualUnit, actualCapability, backward],
+  );
   const appendWaypoint = useGameplaySelector((state) => state.appendWaypoint);
   const popWaypoint = useGameplaySelector((state) => state.popWaypoint);
   const setFinalFacing = useGameplaySelector((state) => state.setFinalFacing);
@@ -150,6 +176,7 @@ export function useIntentComposerMap({
     readonly grid: IHexGrid | null;
     readonly envCacheKey: string;
     readonly optionalRulesCacheKey: string;
+    readonly backward: boolean;
     readonly cache: Map<string, ILocomotionLeg | null>;
   } | null>(null);
   if (
@@ -157,6 +184,7 @@ export function useIntentComposerMap({
     routeCacheStateRef.current.unitId !== unitId ||
     routeCacheStateRef.current.grid !== grid ||
     routeCacheStateRef.current.envCacheKey !== envCacheKey ||
+    routeCacheStateRef.current.backward !== backward ||
     routeCacheStateRef.current.optionalRulesCacheKey !== optionalRulesCacheKey
   ) {
     routeCacheStateRef.current = {
@@ -164,6 +192,7 @@ export function useIntentComposerMap({
       grid,
       envCacheKey,
       optionalRulesCacheKey,
+      backward,
       cache: new Map(),
     };
   }
@@ -328,8 +357,9 @@ export function useIntentComposerMap({
   );
 
   const handleFacingSelect = useCallback(
-    (facing: Facing) => {
+    (picked: Facing) => {
       if (!unit) return;
+      const facing = backward ? oppositeFacing(picked) : picked;
       // Without a waypoint the pick drafts a same-hex turn, which only a
       // ready composer may do.
       if (!ready && composedLegs.length === 0) return;
@@ -347,6 +377,7 @@ export function useIntentComposerMap({
     },
     [
       ready,
+      backward,
       unit,
       capability,
       composedLegs.length,
@@ -430,17 +461,22 @@ export function useIntentComposerMap({
     ],
   );
 
+  const plannedFacing = lastWaypointHex
+    ? (locomotion?.finalFacing ?? null)
+    : ready && unit
+      ? (locomotion?.finalFacing ?? unit.facing)
+      : null;
+
   return {
     budgetOptions,
     envelopeHexes,
     resolveHoverPreview,
     composedLegs,
     lastWaypointHex,
-    finalFacing: lastWaypointHex
-      ? (locomotion?.finalFacing ?? null)
-      : ready && unit
-        ? (locomotion?.finalFacing ?? unit.facing)
-        : null,
+    finalFacing:
+      backward && plannedFacing !== null
+        ? oppositeFacing(plannedFacing)
+        : plannedFacing,
     handleFacingSelect,
     handleBackspace,
     handleComposerHexClick,

@@ -97,7 +97,7 @@ const INFANTRY_WEAPON_CATEGORY_PATTERNS: readonly {
   { category: 'energy', matches: ['laser', 'ppc', 'plasma'] },
   {
     category: 'missile',
-    matches: ['lrm', 'srm', 'streak', 'mrm', 'atm', 'mml'],
+    matches: ['lrm', 'srm', 'lrt', 'srt', 'streak', 'mrm', 'atm', 'mml'],
   },
 ];
 

@@ -50,6 +50,7 @@ import { recordRunnerJam } from './weaponAttackJams';
 import { validateLineOfSightForAttack } from './weaponAttackLineOfSight';
 import { resolveWeaponAttackMiss } from './weaponAttackMiss';
 import { buildWeaponAttackModifierPayload } from './weaponAttackModifierPayload';
+import { applyHeavyGaussRecoilPSR } from './weaponAttackPsrTriggers';
 import { withShotsFired } from './weaponAttackShotsFired';
 
 /** One weapon's fire as declared; damage taken since does not change it. */
@@ -263,6 +264,14 @@ function resolveShotOnBoard(
     currentState = recordRunnerJam(currentState, events, gameId, unitId, jam);
   const modeShots = selectedShotCount(baseWeapon, selectedMode);
 
+  currentState = applyHeavyGaussRecoilPSR({
+    currentState,
+    events,
+    gameId,
+    attackerId: unitId,
+    weaponName: baseWeapon.name,
+  });
+
   const spotterLost = hasLostSpotter(currentState, shot);
   if (spotterLost || attackRoll < declaredAttack.toHitNumber) {
     return resolveWeaponAttackMiss({
@@ -398,6 +407,7 @@ function resolveShotOnBoard(
         heat: isFirstHit ? shotWeapon.heat * modeShots : 0,
       },
       ammoWeaponType,
+      roundBin: bin ?? undefined,
       ammoSpent: !isBurst && !isFirstHit,
       projectileCount: isBurst ? 1 : resolvedShot.projectileCount,
       mode,

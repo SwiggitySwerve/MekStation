@@ -8,7 +8,7 @@ import type {
 import { getHeatMovementPenalty } from '@/constants/heat';
 import { Facing, MovementType } from '@/types/gameplay';
 import { isInBounds } from '@/utils/gameplay/hexGrid';
-import { coordToKey, hexDistance } from '@/utils/gameplay/hexMath';
+import { coordToKey, hexDistance, hexEquals } from '@/utils/gameplay/hexMath';
 import {
   prepareGroundPathMpCost,
   calculateMovementHeat,
@@ -18,6 +18,11 @@ import {
   type IMovementCostContext,
   movementModeForPath,
 } from '@/utils/gameplay/movement';
+import {
+  backwardCapability,
+  backwardMover,
+  oppositeFacing,
+} from '@/utils/gameplay/movement/backwardMove';
 import { resolveMovementCostContextForCapability } from '@/utils/gameplay/movement/costContext';
 import { groundTurnMpCost } from '@/utils/gameplay/movement/eventPath';
 import {
@@ -234,6 +239,40 @@ export function getValidMoveCandidates(
   }
 
   return moves;
+}
+
+/**
+ * The walking moves plus those only a backward walk makes: the same hex with
+ * another facing within the MP. A hex and facing a forward walk also reaches
+ * is offered once, forwards, so the unit can still charge.
+ */
+export function withBackwardWalks(
+  forward: readonly IMove[],
+  ...[grid, position, movementType, capability, ...rest]: Parameters<
+    typeof getValidMoveCandidates
+  >
+): readonly IMove[] {
+  if (movementType !== MovementType.Walk) return forward;
+  const key = ({ destination, facing }: IMove): string =>
+    `${coordToKey(destination)}:${facing}`;
+  const offered = new Set(forward.map(key));
+  const backward = getValidMoveCandidates(
+    grid,
+    backwardMover(position),
+    movementType,
+    backwardCapability(capability),
+    ...rest,
+  )
+    .filter(({ destination }) => !hexEquals(destination, position.coord))
+    .map(
+      (move): IMove => ({
+        ...move,
+        facing: oppositeFacing(move.facing),
+        backward: true,
+      }),
+    )
+    .filter((move) => !offered.has(key(move)));
+  return backward.length > 0 ? [...forward, ...backward] : forward;
 }
 
 export function enrichScoreContext(

@@ -311,6 +311,8 @@ export interface IDamageAppliedPayload extends IHitLocationEdgeSpend {
   readonly phaseDamage?: number;
   /** Damage a Cowl quirk stopped in front of the armor. */
   readonly cowlDamage?: number;
+  /** What shields took of the hit; each costs its shield 1 capacity. */
+  readonly shieldAbsorbed?: readonly import('./CombatDamageTypes').IShieldAbsorbedEntry[];
   /** Armor remaining after damage (hardened armor can keep a half point) */
   readonly armorRemaining: number;
   /** Structure remaining after damage */
@@ -459,7 +461,8 @@ export interface IAmmoExplosionPayload {
   /** CASE protection that modified downstream damage transfer, when known. */
   readonly caseProtection?: 'none' | 'case' | 'case_ii';
   /** Why the bin exploded */
-  readonly source: 'HeatInduced' | 'CritInduced';
+  /** `DumpingHit`: a rear torso hit on a unit dumping the bin. */
+  readonly source: 'HeatInduced' | 'CritInduced' | 'DumpingHit';
 }
 
 /**
@@ -820,7 +823,21 @@ export interface IPhysicalDisplacement {
     | 'dfa_miss'
     | 'break-grapple'
     | 'domino_step_out'
-    | 'domino';
+    | 'domino'
+    /** Pushed out of its hex by a unit that fell on it. */
+    | 'fallen_on';
+}
+
+/** A unit shoved off a ledge onto another, and the roll that decided it. */
+export interface IFallOnUnit {
+  readonly unitId: string;
+  readonly targetId: string;
+  /** Left out when the fall hits without a roll, as on a vehicle. */
+  readonly toHitNumber?: number;
+  readonly roll?: number;
+  readonly hit: boolean;
+  /** What the unit below takes; 0 on a miss. */
+  readonly damage: number;
 }
 
 export interface IPhysicalAttackResolvedPayload {
@@ -848,6 +865,8 @@ export interface IPhysicalAttackResolvedPayload {
    * when the destination is legal.
    */
   readonly displacements?: readonly IPhysicalDisplacement[];
+  /** Units the attack dropped on another unit. */
+  readonly fallsOnUnits?: readonly IFallOnUnit[];
   readonly automaticHit?: boolean;
   readonly automaticHitReason?: string;
   readonly selectedINarcPod?: PhysicalAttackINarcPodSelection;

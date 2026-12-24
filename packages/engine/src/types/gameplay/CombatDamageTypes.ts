@@ -73,16 +73,24 @@ export interface ILocationDamage {
   readonly armorRemaining: number;
   /** Structure remaining after damage */
   readonly structureRemaining: number;
-  /** Damage counted this phase, when hardened or Ferro-Lamellor armor changed it */
+  /** Damage counted this phase, when armor or a shield changed it */
   readonly phaseDamage?: number;
   /** Damage a Cowl quirk stopped in front of the armor */
   readonly cowlDamage?: number;
+  /** What shields took before this location did. */
+  readonly shieldAbsorbed?: readonly IShieldAbsorbedEntry[];
   /** Was location destroyed? */
   readonly destroyed: boolean;
   /** Damage transferred to next location */
   readonly transferredDamage: number;
   /** Location damage transferred to */
   readonly transferLocation?: CombatLocation;
+}
+
+/** What one shield took of one hit. */
+export interface IShieldAbsorbedEntry {
+  readonly arm: 'left_arm' | 'right_arm';
+  readonly absorbed: number;
 }
 
 /**

@@ -38,6 +38,8 @@ export interface IMovementDeclaredPayload {
    * the origin and destination. Optional for legacy replay backfill.
    */
   readonly path?: readonly IHexCoordinate[];
+  /** The unit walked backwards. Absent on every other move. */
+  readonly backward?: true;
   /** MP spent */
   readonly mpUsed: number;
   /** Heat generated */

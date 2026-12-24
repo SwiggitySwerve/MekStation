@@ -12,7 +12,7 @@ import {
   getRearArmorLocation,
   isLocationDestroyed,
 } from './helpers';
-import { absorbWithArmor } from './specialArmor';
+import { absorbWithArmor, type ArmorHitKind } from './specialArmor';
 import {
   ILocationDamageResult,
   IUnitDamageState,
@@ -52,6 +52,7 @@ export function applyDamageToLocationCore(
   state: IUnitDamageState,
   location: CombatLocation,
   damage: number,
+  hitKind?: ArmorHitKind,
 ): ILocationDamageResult {
   const destroyedResult = createDestroyedLocationResult(
     state,
@@ -71,6 +72,7 @@ export function applyDamageToLocationCore(
     getCurrentArmor(state, context),
     damage - cowlDamage,
     state.armorTypeByLocation?.[location],
+    hitKind,
   );
   const structureApplication = applyStructureDamage(
     armorApplication.workingState,
@@ -182,8 +184,9 @@ function applyArmorDamage(
   currentArmor: number,
   damage: number,
   armorType: string | undefined,
+  hitKind: ArmorHitKind | undefined,
 ): ArmorDamageApplication {
-  const absorption = absorbWithArmor(currentArmor, damage, armorType);
+  const absorption = absorbWithArmor(currentArmor, damage, armorType, hitKind);
   const { armorDamage } = absorption;
   if (armorDamage === 0) return { workingState, ...absorption };
 

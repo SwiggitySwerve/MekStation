@@ -34,6 +34,11 @@ import {
   forecastAcceptedMove,
   type IAcceptedMoveForecast,
 } from '@/utils/gameplay/movement/acceptedMoveForecast';
+import {
+  backwardCapability,
+  backwardMover,
+  oppositeFacing,
+} from '@/utils/gameplay/movement/backwardMove';
 import { validateCommittedMovement } from '@/utils/gameplay/movement/commitValidation';
 import {
   buildCommittedMovementContext,
@@ -129,6 +134,17 @@ export function networkedMoverContext(
   };
 }
 
+/** The mover as a walk backwards is planned (see `backwardMove.ts`). */
+export function backwardMoverContext(
+  context: INetworkedMoverContext,
+): INetworkedMoverContext {
+  return {
+    ...context,
+    unit: backwardMover(context.unit),
+    capability: backwardCapability(context.capability),
+  };
+}
+
 function legalRange(
   session: IGameSession,
   context: INetworkedMoverContext,
@@ -193,6 +209,7 @@ export interface INetworkedMoveDraft {
   readonly to: IHexCoordinate;
   readonly facing: Facing;
   readonly movementType: MovementType;
+  readonly backward?: boolean;
 }
 
 export type NetworkedMovePreview =
@@ -235,6 +252,13 @@ export function previewNetworkedMove(
   context: INetworkedMoverContext,
   draft: INetworkedMoveDraft,
 ): NetworkedMovePreview {
+  if (draft.backward) {
+    return previewNetworkedMove(session, backwardMoverContext(context), {
+      ...draft,
+      backward: false,
+      facing: oppositeFacing(draft.facing),
+    });
+  }
   const validated = validateCommittedMovement({
     grid: context.grid,
     unit: context.unit,

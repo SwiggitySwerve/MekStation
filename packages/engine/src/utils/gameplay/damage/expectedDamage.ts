@@ -222,8 +222,9 @@ function clusterProfile(
   perProjectile: number;
   allHitDamage: number;
 } | null {
-  const missileRack = clusterRackSize(weapon.id, weapon.name);
+  const missileRack = clusterRackSize(weapon.id, weapon.name, range);
   if (missileRack !== undefined) {
+    const total = damageAtRange(weapon.name, weapon.damage, range);
     return {
       rackSize: missileRack,
       modifier:
@@ -241,8 +242,8 @@ function clusterProfile(
           shortRange: weapon.shortRange,
           mediumRange: weapon.mediumRange,
         }),
-      perProjectile: damageForProjectiles(weapon.damage, missileRack, 1),
-      allHitDamage: weapon.damage,
+      perProjectile: damageForProjectiles(total, missileRack, 1),
+      allHitDamage: total,
     };
   }
   const rackSize = resolveClusterSize(weapon);

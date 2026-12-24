@@ -113,6 +113,7 @@ export const REPLAY_INPUT_PROVENANCE_MANIFEST = {
   [GameEventType.UnitOrderGiven]: NONE,
   [GameEventType.EquipmentSwitched]: NONE,
   [GameEventType.BlueShieldChecked]: NONE,
+  [GameEventType.RadicalHeatSinksChecked]: NONE,
   [GameEventType.FacingChanged]: NONE,
 
   // Combat ranged / indirect.

@@ -39,6 +39,7 @@ export function chooseBestPhysicalAttack(
     rightFootActuatorPresent: options.rightFootActuatorPresent,
     leftArmFootActuatorPresent: options.leftArmFootActuatorPresent,
     rightArmFootActuatorPresent: options.rightArmFootActuatorPresent,
+    raisedShieldArms: options.raisedShieldArms,
     leftArmHasClaw: options.leftArmHasClaw,
     rightArmHasClaw: options.rightArmHasClaw,
     leftArmCarryingCargo: options.leftArmCarryingCargo,

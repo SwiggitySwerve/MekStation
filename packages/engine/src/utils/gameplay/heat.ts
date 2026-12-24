@@ -28,6 +28,7 @@ import {
   vibrobladeHeat,
 } from './gameState/switchedEquipmentState';
 import { isLegLocation } from './hitLocation';
+import { radicalHeatSinkDamageHeat } from './radicalHeatSinks';
 import { parseWaterDepth } from './waterDepth';
 
 /** Capacity before terrain or environmental modifiers. */
@@ -75,7 +76,8 @@ export function standingHeat(unit: IUnitGameState): number {
     engineHitHeat(unit) +
     stealthArmorHeat(unit) +
     ppcCapacitorHeat(unit) +
-    vibrobladeHeat(unit)
+    vibrobladeHeat(unit) +
+    radicalHeatSinkDamageHeat(unit, false)
   );
 }
 

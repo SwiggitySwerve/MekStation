@@ -89,8 +89,15 @@ export function chooseCampaignAction(battle: ICampaignBattle): CampaignAction {
       capability: resolveRuntimeMovementCapability(unit, raw) ?? raw,
     });
     if (!proposal) return pass;
-    const { to, facing, movementType } = proposal.payload;
-    return { kind: 'Move', unitId, to, facing, movementType };
+    const { to, facing, movementType, backward } = proposal.payload;
+    return {
+      kind: 'Move',
+      unitId,
+      to,
+      facing,
+      movementType,
+      ...(backward ? { backward } : {}),
+    };
   }
   if (phase === GamePhase.WeaponAttack) {
     // Battles saved before turns were taken one by one refuse a twist.

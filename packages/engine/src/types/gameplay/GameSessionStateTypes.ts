@@ -137,12 +137,14 @@ export interface IAmmoSlotState {
   readonly damagePerRound?: number;
   /** CASE protection represented at this ammo location, when known. */
   readonly caseProtection?: 'none' | 'case' | 'case_ii';
+  /** Ordered to be dumped, or dumping now; absent on any other bin. */
+  readonly dump?: 'ordered' | 'dumping';
   /** Whether this ammo is explosive (for CASE interactions) */
   readonly isExplosive: boolean;
   /** The one-shot weapon this round belongs to. No other weapon can use it. */
   readonly weaponId?: string;
   /** The guidance its missiles take. Absent on every other round. */
-  readonly munition?: import('./AmmoTypes').GuidedMunition;
+  readonly munition?: import('./AmmoTypes').AmmoMunition;
 }
 
 export type INarcPodType = 'homing' | 'ecm' | 'haywire' | 'nemesis';
@@ -548,6 +550,31 @@ export interface IUnitGameState {
   readonly stealthArmorOn?: boolean;
   /** The ordered setting, until the next turn starts. */
   readonly pendingStealthArmorOn?: boolean;
+  /** How each arm's shield is held, once ordered; none before that. */
+  readonly shieldModes?: Readonly<
+    Partial<
+      Record<
+        'left_arm' | 'right_arm',
+        import('./GameSessionStatusEvents').ShieldMode
+      >
+    >
+  >;
+  /** Hits each arm's shield has taken, each 1 point off its capacity. */
+  readonly shieldDamage?: Readonly<
+    Partial<Record<'left_arm' | 'right_arm', number>>
+  >;
+  /** A Radical Heat Sink System is mounted; it starts switched off. */
+  readonly hasRadicalHeatSinks?: boolean;
+  /** Switched on for this turn only. */
+  readonly radicalHeatSinksOn?: boolean;
+  /** Turns of use in a row, which drive its failure roll. */
+  readonly radicalHeatSinkUses?: number;
+  /** Its roll was made this turn. */
+  readonly radicalHeatSinkUsed?: boolean;
+  /** The last turn was one of use, so the next rest takes 2 off the count. */
+  readonly radicalHeatSinkWentUp?: boolean;
+  /** A failed roll destroyed it. */
+  readonly radicalHeatSinksFailed?: boolean;
   /** A Blue Shield Particle Field Damper is mounted; it starts switched off. */
   readonly hasBlueShield?: boolean;
   readonly blueShieldOn?: boolean;

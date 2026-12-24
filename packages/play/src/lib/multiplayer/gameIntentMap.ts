@@ -57,6 +57,7 @@ export interface IDeclareMovementPayload {
   readonly path?: readonly IHexCoordinate[];
   readonly facing: number;
   readonly movementType: string;
+  readonly backward?: boolean;
   readonly hullDownEntryAttempt?: boolean;
 }
 
@@ -393,6 +394,7 @@ function toMoveIntent(payload: unknown): IIntentPayload | null {
     // range so a wrapped value (e.g. 6) still sends a valid envelope.
     facing: ((Math.trunc(facing) % 6) + 6) % 6,
     movementType,
+    ...(payload.backward !== undefined ? { backward: payload.backward } : {}),
     ...(hullDownEntryAttempt !== undefined ? { hullDownEntryAttempt } : {}),
   });
   return result.success ? result.data : null;

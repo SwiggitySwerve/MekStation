@@ -84,14 +84,14 @@ describe('cluster weapons of a catalog unit in battle', () => {
   // Cluster roll 7: nine rockets on the 15 column, twelve on the 20 column
   // (Compute.java, clusterHitsTable). A Thunderbolt is one missile and does all
   // its damage in one block (ThunderBoltWeaponHandler.java, usesClusterTable).
-  // It keeps it inside its minimum range of 5 under the Core Rules, MegaMek's
-  // default (CoreRulesWeapons.java:193-198); only Total Warfare halves it.
+  // At or inside its minimum range of 5 it does half, rounded down, under
+  // Total Warfare (TWRulesWeapons.java:206-214).
   it.each([
     ['Anubis ABS-3R', 'Rocket Launcher 15', 3, SEVEN, [5, 4]],
     ['Archer ARC-6W', 'Rocket Launcher 20', 3, SEVEN, [5, 5, 2]],
     ['Avalanche AVL-1OB', 'Thunderbolt 5', 6, [], [5]],
     ['Axman AXM-6X', 'Thunderbolt 15', 6, [], [15]],
-    ['Axman AXM-6X', 'Thunderbolt 15', 3, [], [15]],
+    ['Axman AXM-6X', 'Thunderbolt 15', 3, [], [7]],
     ['Thunder Hawk TDK-7Z', 'Thunderbolt 20', 6, [], [20]],
   ])(
     'lands the damage of %s firing a %s at %i hexes',

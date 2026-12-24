@@ -46,7 +46,17 @@ const ENGINE_INTENT_HANDLERS: EngineIntentHandlers = {
       );
       return;
     }
-    if (intent.path) {
+    if (intent.backward) {
+      session.applyMovement(
+        intent.unitId,
+        intent.to,
+        facing,
+        movementType,
+        intent.path,
+        undefined,
+        { backward: true },
+      );
+    } else if (intent.path) {
       session.applyMovement(
         intent.unitId,
         intent.to,

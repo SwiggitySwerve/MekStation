@@ -8,6 +8,7 @@ import type {
 import {
   GameEventType,
   GamePhase,
+  type IFallOnUnit,
   type IGameEvent,
   type IGameState,
   type IPhysicalDisplacement,
@@ -80,12 +81,14 @@ export function emitPhysicalAttackResolvedEvent(options: {
   readonly attackType: PhysicalAttackType;
   readonly result: IPhysicalAttackResult;
   readonly displacements: readonly IPhysicalDisplacement[];
+  readonly fallsOnUnits: readonly IFallOnUnit[];
   readonly selectedINarcPod?: PhysicalAttackINarcPodSelection;
 }): void {
   const {
     attackType,
     attackerId,
     displacements,
+    fallsOnUnits,
     events,
     gameId,
     result,
@@ -112,6 +115,7 @@ export function emitPhysicalAttackResolvedEvent(options: {
           : result.restrictionReasonCode,
         roll: result.roll,
         displacements: displacements.length > 0 ? displacements : undefined,
+        ...(fallsOnUnits.length > 0 ? { fallsOnUnits } : {}),
         automaticHit: result.automaticHit,
         automaticHitReason: result.automaticHitReason,
         ...(selectedINarcPod !== undefined ? { selectedINarcPod } : {}),

@@ -324,6 +324,8 @@ export interface IMovementValidation {
  * Movement capabilities for a unit.
  */
 export interface IMovementCapability {
+  /** Set while a backward move is planned (see `backwardMove.ts`). */
+  readonly backward?: true;
   /** The battle's gravity, unless it is 1 G. `getMaxMP` applies it. */
   readonly gravity?: number;
   /** Walking MP */
@@ -376,6 +378,8 @@ export interface IMovementCapability {
   readonly workingJumpJetMP?: number;
   /** Walking MP Triple Strength Myomer has already added to `walkMP`. */
   readonly tsmWalkBonus?: number;
+  /** Set once shields have been taken off the walking and jumping MP. */
+  readonly shieldsApplied?: boolean;
   /** Walking MP leg damage has already taken off `walkMP`. */
   readonly legDamageWalkMP?: number;
   /** Cruise MP or thrust motive and engine damage have already taken off `walkMP`. */

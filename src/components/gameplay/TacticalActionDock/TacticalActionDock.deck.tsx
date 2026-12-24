@@ -19,6 +19,7 @@ import type {
 import { BattleOutlet, useBattleSurface } from '../compactBattle/BattleSurface';
 import {
   CLEAR_WEAPON_JAM_COMMAND,
+  isAmmoDumpCommand,
   SWITCH_EQUIPMENT_COMMAND,
   UNIT_ORDER_COMMAND,
 } from './commands/facingCommands';
@@ -70,6 +71,7 @@ export function CommandDeck({
   const systems = plan.orders.filter(
     ({ command }) =>
       onBoard &&
+      !isAmmoDumpCommand(command) &&
       (UNIT_SYSTEM_ORDERS.has(command.id) ||
         command.id.startsWith(CLEAR_WEAPON_JAM_COMMAND) ||
         command.id.startsWith(SWITCH_EQUIPMENT_COMMAND) ||

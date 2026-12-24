@@ -75,6 +75,7 @@ function serverAnswer(
   to: { q: number; r: number },
   facing: Facing,
   movementType: MovementType.Walk | MovementType.Run,
+  backward: boolean,
 ): Answer {
   let next: ICampaignBattle;
   try {
@@ -84,6 +85,7 @@ function serverAnswer(
       to,
       facing,
       movementType,
+      ...(backward ? { backward } : {}),
     });
   } catch (error) {
     const cost = /"reason":"InsufficientMP".*?"mpCost":(\d+)/.exec(
@@ -113,13 +115,18 @@ describe('previewMoveOrder', () => {
     );
     const grid = soloBattleGrid(battle.session);
     const kinds = new Set<string>();
-    for (const movementType of [MovementType.Walk, MovementType.Run] as const) {
+    for (const [movementType, backward] of [
+      [MovementType.Walk, false],
+      [MovementType.Run, false],
+      [MovementType.Walk, true],
+    ] as const) {
       const offers = reachableDestinations(
         battle.session,
         movementByUnit,
         playerId,
         movementType,
         grid,
+        backward,
       );
       expect(offers.length).toBeGreaterThan(0);
       for (const offer of offers)
@@ -132,6 +139,7 @@ describe('previewMoveOrder', () => {
             facing,
             movementType,
             grid,
+            backward,
           );
           kinds.add(preview.kind);
           if (preview.kind === 'accepted') {
@@ -144,12 +152,20 @@ describe('previewMoveOrder', () => {
             offer: offer.hex,
             facing,
             movementType,
+            backward,
             preview: answerOf(preview),
           }).toEqual({
             offer: offer.hex,
             facing,
             movementType,
-            preview: serverAnswer(battle, offer.hex, facing, movementType),
+            backward,
+            preview: serverAnswer(
+              battle,
+              offer.hex,
+              facing,
+              movementType,
+              backward,
+            ),
           });
         }
     }

@@ -15,7 +15,7 @@ import {
   type PhysicalAttackType,
 } from './physicalAttacks';
 import { CHAIN_WHIP_SNARE_PSR } from './physicalAttacks/chainWhip';
-import { createDominoEffectPSR } from './pilotingSkillRolls';
+import { createPushedAsidePSR } from './pilotingSkillRolls';
 
 interface IPhysicalPsrDescriptor {
   readonly reason: string;
@@ -182,39 +182,27 @@ function appendPhysicalPsrEvent(
   );
 }
 
-function dominoEffectDisplacedUnitIds(
-  displacements: readonly IPhysicalDisplacement[],
-): readonly string[] {
-  return displacements
-    .filter((displacement) => displacement.reason === 'domino')
-    .map((displacement) => displacement.unitId);
-}
-
-function appendDominoEffectPsrEvents(
+function appendPushedAsidePsrEvents(
   session: IGameSession,
   options: {
     readonly turn: number;
     readonly displacements: readonly IPhysicalDisplacement[];
   },
 ): IGameSession {
-  let currentSession = session;
-
-  for (const dominoUnitId of dominoEffectDisplacedUnitIds(
-    options.displacements,
-  )) {
-    const dominoPsr = createDominoEffectPSR(dominoUnitId);
-    const dominoUnit =
-      currentSession.currentState.units[dominoUnitId] ??
-      currentSession.units.find((unit) => unit.id === dominoUnitId);
-    currentSession = appendPhysicalPsrEvent(currentSession, {
+  return options.displacements.reduce((current, displacement) => {
+    const descriptor = createPushedAsidePSR(displacement);
+    if (!descriptor) return current;
+    const { unitId } = displacement;
+    const unit =
+      current.currentState.units[unitId] ??
+      current.units.find(({ id }) => id === unitId);
+    return appendPhysicalPsrEvent(current, {
       turn: options.turn,
-      unitId: dominoUnitId,
-      descriptor: dominoPsr,
-      basePilotingSkill: dominoUnit?.piloting,
+      unitId,
+      descriptor,
+      basePilotingSkill: unit?.piloting,
     });
-  }
-
-  return currentSession;
+  }, session);
 }
 
 export function appendPhysicalAttackPsrEvents(
@@ -279,7 +267,7 @@ export function appendPhysicalAttackPsrEvents(
     });
   }
 
-  return appendDominoEffectPsrEvents(currentSession, {
+  return appendPushedAsidePsrEvents(currentSession, {
     turn: options.turn,
     displacements: options.displacements,
   });

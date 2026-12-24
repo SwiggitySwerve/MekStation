@@ -20,11 +20,13 @@ import { humanTroCriticalModifier } from './criticalHitResolution/humanTro';
 import { resolveDamage as resolveDamagePipeline } from './damage';
 import { plasmaDamageGroups } from './damage/plasmaCannon';
 import { damageAtRange } from './damage/rangeDamage';
+import { weaponHitKind } from './damage/specialArmor';
 import { hitEffect } from './damage/targetHeat';
 import { iNarcRoundDamage } from './designatorMarkers';
 import { d6RollerFromDice, type D6Roller, type DiceRoller } from './diceTypes';
 import { calculateFiringArc } from './firingArc';
 import { createAttackResolvedEvent } from './gameEvents';
+import { appendDumpingAmmoExplosions } from './gameSessionAttackResolution.ammoExplosions';
 import {
   resolveMissileClusterDamage,
   resolveSelectedAMSCluster,
@@ -177,7 +179,7 @@ export function prepareWeaponHit(input: IResolveWeaponHitInput): {
     input.weaponData,
     input.weaponId,
   );
-  const rackSize = clusterRackSize(input.weaponId, input.weaponName);
+  const rackSize = clusterRackSize(input.weaponId, input.weaponName, distance);
   const shot = rackSize ? shotContext() : undefined;
   const clusterModifier = rackSize
     ? weaponClusterModifier(input.weaponId, input.weaponName, distance) +
@@ -206,6 +208,7 @@ export function prepareWeaponHit(input: IResolveWeaponHitInput): {
       )
     : 0;
   const selectedAMSResult = resolveSelectedAMSCluster({
+    range: distance,
     clusterModifier,
     streakLockBroken: shot?.streakLockBroken,
     session: currentSession,
@@ -228,6 +231,7 @@ export function prepareWeaponHit(input: IResolveWeaponHitInput): {
     };
   } else {
     const clusterDamage = resolveMissileClusterDamage({
+      range: distance,
       clusterModifier,
       streakLockBroken: shot?.streakLockBroken,
       weaponId: input.weaponId,
@@ -432,6 +436,15 @@ function applyHitGroup(
     }),
   );
 
+  // Before the hit's own damage (TWDamageManager.java:950-960).
+  currentSession = appendDumpingAmmoExplosions({
+    session: currentSession,
+    unitId: input.targetId,
+    locations: [location],
+    phase: currentSession.currentState.phase,
+    d6Roller: () => input.diceRoller().dice[0],
+  });
+
   const preAttackDamageThisPhase =
     currentSession.currentState.units[input.targetId]?.damageThisPhase ?? 0;
   const targetStateForDamage =
@@ -470,7 +483,11 @@ function applyHitGroup(
     location as CombatLocation,
     damage,
     d6Roller,
-    { rollCriticalHits: false },
+    {
+      rollCriticalHits: false,
+      hitKind: weaponHitKind(input.weaponId, input.weaponName),
+      shields: true,
+    },
   );
 
   currentSession = emitLocationDamageEvents({
@@ -490,6 +507,10 @@ function applyHitGroup(
     hitLocationRollTotal: hitLocationResult.roll.total,
     d6Roller,
     buildTargetCriticalEdgeOptions,
+    roundBin:
+      currentSession.currentState.units[input.attackerId]?.ammoState?.[
+        input.ammoBinIdForResolved ?? ''
+      ],
   });
   currentSession = emitDamagePsrEvents({
     session: criticals.session,

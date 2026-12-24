@@ -68,7 +68,7 @@ export function applyMineBlowToBattleMech(options: {
     location,
     damage,
     d6Roller,
-    { rollCriticalHits: false },
+    { rollCriticalHits: false, shields: true },
   );
 
   currentState = applyDamageResultToState(

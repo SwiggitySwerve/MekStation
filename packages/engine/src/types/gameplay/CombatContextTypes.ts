@@ -155,6 +155,8 @@ export interface IAttackerState extends IRangedUnitIdentity {
   readonly hasIndustrialStructure?: boolean;
   /** Arm damage by weapon id, for the weapons in a damaged arm. */
   readonly armDamageByWeapon?: Readonly<Record<string, IActuatorDamage>>;
+  /** What a shield on the arm adds, by weapon id. */
+  readonly shieldToHitByWeapon?: Readonly<Record<string, number>>;
   readonly targetingComputer?: boolean;
   readonly prone?: boolean;
   readonly isSpotting?: boolean;
@@ -174,6 +176,8 @@ export interface IAttackerState extends IRangedUnitIdentity {
   readonly weaponType?: string;
   /** An LB-X autocannon firing its cluster round instead of a slug. */
   readonly firesClusterRound?: boolean;
+  /** The bin the shot draws from holds armor-piercing rounds. */
+  readonly firesArmorPiercingRound?: boolean;
   /** A working Apollo system aims the weapon. */
   readonly apolloGuided?: boolean;
   /** A laser fired in the Pulse mode of its RISC laser pulse module. */

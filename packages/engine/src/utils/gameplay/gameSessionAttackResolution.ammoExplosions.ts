@@ -17,6 +17,7 @@ import {
   type CASEProtectionLevel,
 } from './ammoTracking';
 import {
+  explosionPhaseDamageField,
   PILOT_DEATH_WOUND_THRESHOLD,
   resolvePilotConsciousnessCheck,
 } from './damage';
@@ -36,6 +37,7 @@ import {
   emitCriticalEvents,
 } from './gameSessionAttackResolutionHelpers';
 import { appendEvent } from './gameSessionCore';
+import { dumpingBinsHit } from './gameState/ammoDump';
 import { isRiscPulseModuleName } from './riscPulseModule';
 
 function findExplodingAmmoBin(
@@ -130,6 +132,7 @@ function appendExplosionDamageCascade<Log extends ICombatLog>(
         unitId,
         location: locationDamage.location,
         damage: locationDamage.damage,
+        ...explosionPhaseDamageField(locationDamage),
         armorRemaining: locationDamage.armorRemaining,
         structureRemaining: locationDamage.structureRemaining,
         locationDestroyed: locationDamage.destroyed,
@@ -296,7 +299,7 @@ export function appendAmmoBinExplosionEvents<Log extends ICombatLog>(input: {
   readonly session: Log;
   readonly unitId: string;
   readonly bin: IAmmoSlotState;
-  readonly source: 'CritInduced' | 'HeatInduced';
+  readonly source: 'CritInduced' | 'HeatInduced' | 'DumpingHit';
   readonly phase: GamePhase;
   readonly d6Roller: D6Roller;
 }): Log {
@@ -357,6 +360,29 @@ export function appendAmmoBinExplosionEvents<Log extends ICombatLog>(input: {
     explosion.caseProtection,
     phase,
     d6Roller,
+  );
+}
+
+/** Explode each bin being dumped when damage lands on a rear torso. */
+export function appendDumpingAmmoExplosions<Log extends ICombatLog>(input: {
+  readonly session: Log;
+  readonly unitId: string;
+  readonly locations: readonly string[];
+  readonly phase: GamePhase;
+  readonly d6Roller: D6Roller;
+}): Log {
+  const { locations, session, unitId } = input;
+  const unit = session.currentState.units[unitId];
+  if (!unit) return session;
+  return dumpingBinsHit(unit, locations).reduce(
+    (log, bin) =>
+      appendAmmoBinExplosionEvents({
+        ...input,
+        session: log,
+        bin,
+        source: 'DumpingHit',
+      }),
+    session,
   );
 }
 

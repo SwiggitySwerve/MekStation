@@ -19,6 +19,7 @@ import { applyDestroyedLocationPhysicalEquipmentState } from '@/utils/gameplay/p
 import { clearAttackLinks } from '../attackLinks';
 import { normalizeLocation } from '../criticalHitResolution/manifest';
 import { addCowlDamage } from '../damage/cowl';
+import { withShieldHits } from '../shields';
 import { applyCriticalHitComponentDamage } from './criticalHitComponentDamage';
 import { applyCriticalHitEquipmentState } from './criticalHitEquipmentState';
 import { DEFAULT_COMPONENT_DAMAGE } from './initialization';
@@ -67,10 +68,11 @@ export function applyDamageApplied(
   state: IGameState,
   payload: IDamageAppliedPayload,
 ): IGameState {
-  const unit = state.units[payload.unitId];
-  if (!unit) {
+  const stored = state.units[payload.unitId];
+  if (!stored) {
     return state;
   }
+  const unit = withShieldHits(stored, payload.shieldAbsorbed);
 
   // The family resolver has already performed every roll and calculation.
   const aerospace =

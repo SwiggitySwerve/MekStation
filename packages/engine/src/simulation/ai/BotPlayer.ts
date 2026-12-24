@@ -57,6 +57,7 @@ import {
   planVolley,
 } from './BotPlayerVolley';
 import { MoveAI } from './MoveAI';
+import { withBackwardWalks } from './MoveAI.movement';
 import { heatBudgetBeforeSinks, resolveEdge, shouldRetreat } from './RetreatAI';
 import { DEFAULT_BEHAVIOR } from './types';
 
@@ -263,7 +264,7 @@ export class BotPlayer implements IAIPlayer {
       unit,
       movementContext,
     );
-    const moves = this.moveAI.getValidMoves(
+    const moveInputs = [
       grid,
       position,
       movementType,
@@ -271,6 +272,10 @@ export class BotPlayer implements IAIPlayer {
       effectiveMovementContext,
       turnOptions,
       unit.heat,
+    ] as const;
+    const moves = withBackwardWalks(
+      this.moveAI.getValidMoves(...moveInputs),
+      ...moveInputs,
     );
 
     const nonStationaryMoves = moves.filter(
@@ -350,6 +355,7 @@ export class BotPlayer implements IAIPlayer {
         to: selectedMove.destination,
         facing: selectedMove.facing,
         movementType: selectedMove.movementType,
+        ...(selectedMove.backward ? { backward: true } : {}),
         mpUsed: selectedMove.mpCost,
         heatGenerated: selectedMove.heatGenerated,
       },

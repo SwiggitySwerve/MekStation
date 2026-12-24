@@ -51,6 +51,7 @@ import {
   popWaypointReducer,
   removeIntentItemReducer,
   resetCompositionReducer,
+  setBackwardReducer,
   setFinalFacingReducer,
 } from '@/lib/battle-session/planning/movementIntent';
 import {
@@ -335,6 +336,8 @@ interface GameplayActions {
     finalFacingMpCost: number,
     startFacing?: Facing,
   ) => void;
+  /** Compose a backward walk, or go back to moving forwards. */
+  setBackward: (backward: boolean) => void;
   resetComposition: () => void;
   /** Record the explicit player Lock-In choice (never auto-picked). */
   lockIn: (mode: MovementType) => void;
@@ -691,6 +694,10 @@ const gameplayStateCreator: StateCreator<GameplayStore> = (set, get) => ({
         startFacing,
       ),
     })),
+  setBackward: (backward) =>
+    set((state) => ({
+      movementIntent: setBackwardReducer(state.movementIntent, backward),
+    })),
   resetComposition: () => set({ movementIntent: resetCompositionReducer() }),
   lockIn: (mode) =>
     set((state) => ({
@@ -730,6 +737,7 @@ const gameplayStateCreator: StateCreator<GameplayStore> = (set, get) => ({
         facing: declaration.facing,
         movementType: declaration.movementType,
         path: declaration.path,
+        backward: declaration.backward,
       },
     });
     if (commitPlannedMovementLogic(get, set)) {

@@ -2,6 +2,7 @@ import { type IUnitGameState, MovementType } from '@/types/gameplay';
 
 import type { IEligibilityContext } from './eligibilityContext';
 
+import { raisedShieldArms } from '../shields';
 import { physicalAttackCircumstances } from './circumstances';
 import { isTargetDirectlyAhead, isTargetInFrontArc } from './displacement';
 import { physicalAttackUnitHeight } from './elevation';
@@ -93,6 +94,7 @@ function mountedPhysicalEquipmentFields(
     rightLegHasTalons: context.rightLegHasTalons ?? attacker.rightLegHasTalons,
     leftArmHasTalons: context.leftArmHasTalons ?? attacker.leftArmHasTalons,
     rightArmHasTalons: context.rightArmHasTalons ?? attacker.rightArmHasTalons,
+    raisedShieldArms: raisedShieldArms(attacker),
     leftArmHasClaw: context.leftArmHasClaw ?? attacker.leftArmHasClaw,
     rightArmHasClaw: context.rightArmHasClaw ?? attacker.rightArmHasClaw,
     leftArmCarryingCargo:

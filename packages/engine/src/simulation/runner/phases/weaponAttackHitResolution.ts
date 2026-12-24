@@ -8,7 +8,10 @@ import {
   IGameState,
   IHexGrid,
   type IAttackResolvedPayload,
+  type CombatLocation,
+  IAmmoSlotState,
 } from '@/types/gameplay';
+import { armorPiercingCriticalModifier } from '@/utils/gameplay/armorPiercing';
 import {
   checkTACTrigger,
   processTAC,
@@ -21,6 +24,7 @@ import {
   resolveDamage,
 } from '@/utils/gameplay/damage';
 import { resolveNeuralFeedback } from '@/utils/gameplay/damage/neuralFeedback';
+import { weaponHitKind } from '@/utils/gameplay/damage/specialArmor';
 import { hitEffect, withTargetHeat } from '@/utils/gameplay/damage/targetHeat';
 import { buildDefaultComponentDamageState } from '@/utils/gameplay/gameSessionAttackResolutionHelpers';
 import { determineHitLocation } from '@/utils/gameplay/hitLocation';
@@ -36,7 +40,10 @@ import {
 } from '../SimulationRunnerState';
 import { emitNeuralFeedbackPilotEvent } from './neuralFeedbackEvents';
 import { appendAttackResolvedEvent } from './utils';
-import { applyCritAmmoExplosions } from './weaponAttackAmmoExplosions';
+import {
+  applyCritAmmoExplosions,
+  applyDumpingAmmoExplosions,
+} from './weaponAttackAmmoExplosions';
 import { emitCritEvents, toFiringArc } from './weaponAttackHelpers';
 import {
   DestructionCause,
@@ -80,6 +87,8 @@ export function resolveWeaponHit(options: {
   weaponId: string;
   weapon: IWeapon;
   ammoWeaponType?: string;
+  /** The bin the shot's round came from. */
+  roundBin?: IAmmoSlotState;
   /** The shot already drew its round for an earlier group of projectiles. */
   ammoSpent?: boolean;
   projectileCount?: number;
@@ -212,6 +221,22 @@ export function resolveWeaponHit(options: {
       projectileCount,
     });
 
+  // Before the hit's own damage (TWDamageManager.java:950-960).
+  currentState = applyDumpingAmmoExplosions(
+    {
+      events,
+      gameId,
+      targetId,
+      unitId,
+      d6Roller,
+      weaponsByUnit,
+      manifestsByUnit,
+      optionalRules,
+    },
+    currentState,
+    [location],
+  );
+
   const targetBefore = currentState.units[targetId];
   const { damage, targetHeat } = hitEffect(
     {
@@ -265,6 +290,7 @@ export function resolveWeaponHit(options: {
     location,
     damage,
     d6Roller,
+    { hitKind: weaponHitKind(weaponId, weapon.name), shields: true },
   );
   let manifestAfterCriticals = damageResult.manifest ?? targetManifest;
   let componentDamageAfterCriticals =
@@ -277,10 +303,23 @@ export function resolveWeaponHit(options: {
   const [firstHit] = damageResult.result.locationDamages;
   // A hit without damage lists no location and scores no critical
   // (TWDamageManager.java:796).
-  if (tacLocation && firstHit && !armorNegatedHit(firstHit)) {
+  const extraRolls: (readonly [CombatLocation, number])[] = [];
+  if (tacLocation && firstHit && !armorNegatedHit(firstHit))
+    extraRolls.push([
+      tacLocation,
+      hardenedCriticalModifier(firstHit, targetBefore.armorTypeByLocation),
+    ]);
+  const armorPiercing = armorPiercingCriticalModifier(
+    options.roundBin,
+    firstHit,
+    targetBefore.armorTypeByLocation,
+  );
+  if (firstHit && armorPiercing !== undefined)
+    extraRolls.push([firstHit.location as CombatLocation, armorPiercing]);
+  for (const [rollLocation, modifier] of extraRolls) {
     const tacResult = processTAC(
       targetId,
-      tacLocation,
+      rollLocation,
       manifestAfterCriticals,
       componentDamageAfterCriticals,
       d6Roller,
@@ -290,9 +329,7 @@ export function resolveWeaponHit(options: {
         edgePointsRemaining: damageStateAfterCriticals.edgePointsRemaining,
         turn: currentState.turn,
         unitId: targetId,
-        criticalHitModifier:
-          criticalHitModifier +
-          hardenedCriticalModifier(firstHit, targetBefore.armorTypeByLocation),
+        criticalHitModifier: criticalHitModifier + modifier,
         optionalRules,
       },
     );

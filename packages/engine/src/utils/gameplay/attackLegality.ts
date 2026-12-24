@@ -52,6 +52,7 @@ import {
 import { isMultiMissileLauncher } from './mmlRounds';
 import { nativeDamageTargetBlockedReason } from './nativeDamageTarget';
 import { sensorsDestroyedReason } from './sensorDamage';
+import { isRearMountedWeapon, raisedShieldsCovering } from './shields';
 import { getUnitLifecycle, getUnitOperability } from './unitOperability';
 
 export {
@@ -93,6 +94,9 @@ export type LiveWeaponLegalityUnitState = Partial<
     | 'criticalSlotManifest'
     | 'ammoState'
     | 'destroyedArtemisFcs'
+    | 'shieldModes'
+    | 'shutdown'
+    | 'pilotConscious'
   >
 >;
 
@@ -123,6 +127,7 @@ type LiveWeaponInoperableCause =
   | 'location_destroyed'
   | 'jammed'
   | 'capacitor_charging'
+  | 'shield_raised'
   | 'no_working_guns'
   | 'linked_to_array';
 
@@ -256,6 +261,7 @@ const FAILURE_REASONS: Partial<
   jammed: 'WeaponJammed',
   linked_to_array: 'InvalidTarget',
   capacitor_charging: 'InvalidTarget',
+  shield_raised: 'InvalidTarget',
 };
 
 function weaponFailure(
@@ -291,6 +297,20 @@ function legacyMatchSetsForUnit(
     policy,
     canonicalizeLocation: canonicalWeaponMountLocation,
   });
+}
+
+/** ComputeToHitIsImpossible.java:259-263. */
+function behindRaisedShield(
+  weapon: ILiveWeaponCandidate,
+  unit: LiveWeaponLegalityUnitState,
+  id: string,
+): boolean {
+  if (!unit.shieldModes) return false;
+  const stored = weapon.location ?? unit.weaponLocationById?.[id];
+  const location = canonicalWeaponMountLocation(stored);
+  if (!location) return false;
+  const rear = isRearMountedWeapon(unit, id);
+  return raisedShieldsCovering(unit, location, rear).length > 0;
 }
 
 function evaluateSingleWeaponLegality(
@@ -347,6 +367,13 @@ function evaluateSingleWeaponLegality(
       'capacitor_charging',
       id,
       `Weapon '${id}' is charging its capacitor and cannot fire`,
+    );
+  }
+  if (behindRaisedShield(weapon, unit, id)) {
+    return weaponFailure(
+      'shield_raised',
+      id,
+      `Weapon '${id}' is behind a raised shield and cannot fire`,
     );
   }
   return { legal: true };

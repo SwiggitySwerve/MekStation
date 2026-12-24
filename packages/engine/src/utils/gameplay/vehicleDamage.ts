@@ -27,6 +27,7 @@ import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 
 import {
   absorbWithArmor,
+  type ArmorHitKind,
   type ArmorTypeByLocation,
 } from './damage/specialArmor';
 import { D6Roller, defaultD6Roller } from './diceTypes';
@@ -80,6 +81,7 @@ export function applyVehicleDamageToLocation(
   armorType?: string,
   /** Past the armor, to the structure. */
   internal?: boolean,
+  hitKind?: ArmorHitKind,
 ): { state: IVehicleCombatState; result: IVehicleLocationDamage } {
   const alreadyDestroyed = state.destroyedLocations.includes(location);
   if (alreadyDestroyed || damage <= 0) {
@@ -108,6 +110,7 @@ export function applyVehicleDamageToLocation(
     internal ? 0 : currentArmor,
     damage,
     armorType,
+    hitKind,
   );
   const { armorDamage, armorPhaseDamage } = absorption;
   let remaining = absorption.remainingDamage;
@@ -170,6 +173,8 @@ export interface IVehicleResolveDamageOptions {
   readonly armoredMotiveSystem?: boolean;
   /** Physical attacks and falls do their full damage to a rotor. */
   readonly physical?: boolean;
+  /** An energy weapon's hit, which reflective armor halves. */
+  readonly energy?: boolean;
   /** The damage goes past the armor to the structure. */
   readonly internal?: boolean;
 }
@@ -229,6 +234,7 @@ export function vehicleResolveDamage(
     hit.location === 'rotor' ? damageToRotor(damage, options.physical) : damage,
     options.armorTypeByLocation?.[armorKey],
     options.internal,
+    options.physical ? 'physical' : options.energy ? 'energy' : undefined,
   );
   const motiveRoll =
     damage > 0 ? motiveRollFor(struck, hit, options) : undefined;

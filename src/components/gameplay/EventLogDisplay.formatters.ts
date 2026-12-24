@@ -19,6 +19,7 @@ import {
   type IComponentDestroyedPayload,
   type IDamageAppliedPayload,
   type IAttackLockedPayload,
+  type IFallOnUnit,
   type IFormattedEvent,
   type IHeatPayload,
   type IHitGroup,
@@ -194,10 +195,11 @@ function formatMovementDeclared(event: IGameEvent): IEventFormatParts {
     unitId: string;
     movementType: string;
     mpUsed: number;
+    backward?: true;
   };
   return {
     unitId: payload.unitId,
-    text: `${MOVED[payload.movementType] ?? 'Moved'} (${payload.mpUsed} MP)`,
+    text: `${MOVED[payload.movementType] ?? 'Moved'}${payload.backward ? ' backwards' : ''} (${payload.mpUsed} MP)`,
   };
 }
 
@@ -300,7 +302,25 @@ function formatPhysicalAttackDeclared(
   };
 }
 
-function formatPhysicalAttackResolved(event: IGameEvent): IEventFormatParts {
+/** Who the attack dropped on whom. A hidden unit is not named. */
+function fallOnUnitNote(
+  { damage, hit, roll, targetId, toHitNumber, unitId }: IFallOnUnit,
+  unitName: IEventFormatContext['unitName'],
+): string {
+  const [faller, below] = [unitId, targetId].map((id) =>
+    unitName(id) === id ? 'an unidentified unit' : unitName(id),
+  );
+  const comparison =
+    roll === undefined ? ' (automatic)' : rollComparison(roll, toHitNumber);
+  return hit
+    ? `. ${faller} falls on ${below}${comparison} for ${damage} damage`
+    : `. ${faller} falls past ${below}${comparison}`;
+}
+
+function formatPhysicalAttackResolved(
+  event: IGameEvent,
+  { unitName }: IEventFormatContext,
+): IEventFormatParts {
   const payload = event.payload as IPhysicalAttackResolvedPayload;
   const text = payload.hit
     ? formatPhysicalAttackHit(payload)
@@ -310,7 +330,12 @@ function formatPhysicalAttackResolved(event: IGameEvent): IEventFormatParts {
 
   return {
     unitId: payload.attackerId,
-    text,
+    text: [
+      text,
+      ...(payload.fallsOnUnits ?? []).map((fall) =>
+        fallOnUnitNote(fall, unitName),
+      ),
+    ].join(''),
     icon: payload.hit ? 'attack' : 'miss',
   };
 }
@@ -347,8 +372,18 @@ function formatDamageApplied(
   const payload = event.payload as IDamageAppliedPayload;
   return {
     unitId: payload.unitId,
-    text: formatDamageEntry(payload, unitName),
+    text: formatDamageEntry(payload, unitName) + shieldNote(payload),
   };
+}
+
+/** What shields took of the hit before it reached the location. */
+function shieldNote({ shieldAbsorbed }: IDamageAppliedPayload): string {
+  return (shieldAbsorbed ?? [])
+    .map(
+      ({ arm, absorbed }) =>
+        ` · ${humanLocation(arm)} shield stopped ${absorbed}`,
+    )
+    .join('');
 }
 
 const HEAT_FROM: Partial<Record<IHeatPayload['source'], string>> = {

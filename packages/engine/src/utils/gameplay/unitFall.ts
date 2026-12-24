@@ -8,6 +8,7 @@ import type {
   GamePhase,
   IGameEvent,
   IGameSession,
+  IGameUnit,
   IHexGrid,
   IPendingPSR,
   IUnitFellPayload,
@@ -45,7 +46,10 @@ import {
   createPilotHitEvent,
   createUnitFellEvent,
 } from './gameEvents';
-import { appendCritInducedAmmoExplosionEvents } from './gameSessionAttackResolution.ammoExplosions';
+import {
+  appendCritInducedAmmoExplosionEvents,
+  appendDumpingAmmoExplosions,
+} from './gameSessionAttackResolution.ammoExplosions';
 import {
   emitLocationDamageEvents,
   emitPilotAndDestructionEvents,
@@ -121,6 +125,19 @@ export function pilotingTargetFor(
   ).reduce((target, modifier) => target + modifier.value, piloting);
 }
 
+/** What a unit weighs: its state, else the roster, else the fallback. */
+export function unitMass(
+  unit: Pick<IUnitGameState, 'id' | 'tonnage'>,
+  roster?: readonly IGameUnit[],
+  fallback = UNKNOWN_TONNAGE,
+): number {
+  return (
+    unit.tonnage ??
+    roster?.find(({ id }) => id === unit.id)?.tonnage ??
+    fallback
+  );
+}
+
 /** Append a fall to a session. */
 export function appendUnitFall(
   session: IGameSession,
@@ -151,10 +168,7 @@ export function unitFallEvents(
   const waterDepth =
     fall.drop?.waterDepth ?? standingWaterDepth(session, unit, fall.grid);
   const result = resolveFall(
-    unit.tonnage ??
-      session.units?.find((entry) => entry.id === unitId)?.tonnage ??
-      fall.tonnage ??
-      UNKNOWN_TONNAGE,
+    unitMass(unit, session.units, fall.tonnage),
     unit.facing,
     d6Roller,
     {
@@ -286,8 +300,17 @@ function appendFallCluster(
   cluster: IFallDamageCluster,
   fall: IFallResult,
 ): ICombatLog {
-  const { d6Roller, session, unitId } = step;
-  const { turn } = session.currentState;
+  const { d6Roller, unitId } = step;
+  const { phase, turn } = step.session.currentState;
+  // Before the group's own damage (TWDamageManager.java:950-960).
+  const session = appendDumpingAmmoExplosions({
+    session: step.session,
+    unitId,
+    locations: [cluster.location],
+    phase,
+    d6Roller,
+  });
+  if (session.currentState.units[unitId].destroyed) return session;
   const damageState = buildDamageStateFromUnit(
     session.currentState.units[unitId],
   );
@@ -296,7 +319,7 @@ function appendFallCluster(
     cluster.location,
     cluster.damage,
     d6Roller,
-    { rollCriticalHits: false },
+    { rollCriticalHits: false, hitKind: 'physical' },
   );
   let current = emitLocationDamageEvents({
     session,
