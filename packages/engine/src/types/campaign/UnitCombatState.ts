@@ -19,6 +19,8 @@
 
 import type { CarriedCriticalHit } from '@/types/gameplay/CampaignCondition';
 
+import type { CampaignPersonnelRole } from './enums/CampaignPersonnelRole';
+
 /**
  * A single component destroyed by a critical hit during combat.
  *
@@ -190,6 +192,11 @@ export interface IUnitMaxState {
   };
   /** Absent on older saves until a load fills it, and when no price is known. */
   readonly newPrice?: IUnitNewPrice;
+  /**
+   * The trade a person needs to crew the design (`crewTradeOf`). Absent on
+   * older saves until a load fills it, and when no trade is known.
+   */
+  readonly crewRole?: CampaignPersonnelRole;
   /** The design's quirks that the campaign day reads; absent when none. */
   readonly maintenanceQuirks?: readonly string[];
   /**

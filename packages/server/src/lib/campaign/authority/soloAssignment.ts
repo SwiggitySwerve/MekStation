@@ -1,6 +1,6 @@
 /**
  * Seat a deployable pilot in an existing roster unit between operations: a
- * reserve, or the survivor of a destroyed unit. The replaced pilot stays on the roster without a unit and
+ * reserve, or the survivor of a destroyed unit, whose trade is the unit's. The replaced pilot stays on the roster without a unit and
  * keeps every campaign and vault record. Battles, injuries and XP are not
  * touched. The roster, record and any journal checkpoint commit together.
  */
@@ -12,6 +12,7 @@ import {
   hasForeignCareer,
   soloRoster,
 } from '@/lib/campaign/authority/soloRoster';
+import { crewTradeRefusal } from '@/lib/campaign/personnel/crewTrade';
 import { canTakeSeat, seatPilot } from '@/lib/campaign/personnel/pilotSeats';
 import { isRosterPilotDeployable } from '@/lib/campaign/personnel/statusRules';
 import {
@@ -27,8 +28,12 @@ import {
   assertSoloOperationHead,
   soloDatabase,
 } from './soloAuthority';
+import { soloCrewTrade } from './soloCrewTrade';
 import { saveSoloProgress } from './soloProgress';
 import { assertSoloWorkspace } from './soloWorkspace';
+
+/** Its message names the person, their trade and the unit's. */
+export class SoloSeatRefused extends Error {}
 
 export function assignSoloPilot(
   access: ISoloCampaignAccess,
@@ -83,6 +88,12 @@ export function assignSoloPilot(
     if (source.journalState && !source.journalState.rosterUnits[unitId])
       throw new Error('Unit is missing from the authoritative roster');
     if (isDestroyed(unitId)) throw new SoloOperationConflict('destroyed');
+    const refusal = crewTradeRefusal(
+      pilot,
+      unit.unitName,
+      soloCrewTrade(db, campaignId, body, unit),
+    );
+    if (refusal) throw new SoloSeatRefused(refusal);
     const career = getPilotRepository().getById(pilotId);
     if (!career) throw new Error('Pilot vault record is missing');
     if (hasForeignCareer(career, campaignId))

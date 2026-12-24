@@ -4,6 +4,7 @@ import { act, render, renderHook, screen } from '@testing-library/react';
 import { createElement } from 'react';
 
 import { buildMissionReadinessProjection } from '@/lib/campaign/readiness/missionReadinessProjection';
+import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import {
@@ -23,6 +24,7 @@ import type {
   SelectedUnit,
 } from '../CreateCampaignPage.types';
 
+import scorpion from '../../../../../../public/data/units/vehicles/Scorpion Light Tank.json';
 import { useCampaignRosterDraft } from '../CreateCampaignPage.hooks';
 import { RosterStep } from '../CreateCampaignPage.RosterStep';
 import {
@@ -283,6 +285,28 @@ describe('CreateCampaignPage submit roster persistence', () => {
     expect(projection.warnings.map((reason) => reason.code)).not.toContain(
       'pilot_unassigned',
     );
+  });
+
+  it('gives the crew of a tank its trade, and keeps a reserve a Mech pilot', async () => {
+    const design = jest
+      .spyOn(getCanonicalUnitService(), 'getById')
+      .mockResolvedValue(scorpion as never);
+    await submitWizardRoster({
+      selectedUnits: [
+        {
+          id: 'tank',
+          name: 'Scorpion Light Tank',
+          tonnage: 25,
+          unitRef: 'vehicles:scorpion-light-tank',
+        },
+      ],
+      selectedPilots: [pilotOne, { id: 'pilot-two', name: 'MechWarrior 2' }],
+      pilotAssignments: { tank: 'pilot-two' },
+    });
+    design.mockRestore();
+    expect(
+      useCampaignRosterStore.getState().pilots.map((p) => p.primaryRole),
+    ).toEqual(['Pilot', 'Vehicle Driver']);
   });
 
   it('leaves multi-unit assignment explicit and preserves the readiness blocker', async () => {

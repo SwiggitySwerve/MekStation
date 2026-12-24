@@ -1,20 +1,26 @@
 /**
  * The side panel's Assignment tab: the pilot's unit in this campaign, or the
- * campaign's units that have no pilot. The survivor of a destroyed unit sees both.
+ * campaign's units that have no pilot and need their trade. The survivor of a destroyed unit sees both.
  * Reads and writes the campaign roster, which is what readiness and launch
  * check.
  */
 
 import React, { useState } from 'react';
+import { useStore } from 'zustand';
 
 import { CampaignRow } from '@/components/campaign/CampaignRow';
 import { Button, Notice } from '@/components/ui';
+import {
+  hasCrewTrade,
+  otherUnitsNote,
+} from '@/lib/campaign/personnel/crewTrade';
 import { isRosterPilotDeployable } from '@/lib/campaign/personnel/statusRules';
 import {
   assignCampaignPilot,
   unassignCampaignPilot,
 } from '@/stores/campaign/campaignPilotAssignment';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
+import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 
 interface CrewAssignmentPanelProps {
   /** Roster pilot id to render assignment controls for */
@@ -28,6 +34,10 @@ export function CrewAssignmentPanel({
   const getUnitReadiness = useCampaignRosterStore(
     (state) => state.getUnitReadiness,
   );
+  const limits = useStore(
+    useCampaignStore(),
+    (state) => state.campaign?.unitMaxStates,
+  );
   const [error, setError] = useState<string | null>(null);
 
   const pilot = useCampaignRosterStore((state) =>
@@ -39,9 +49,15 @@ export function CrewAssignmentPanel({
     pilot !== undefined &&
     isRosterPilotDeployable(pilot) &&
     getUnitReadiness(current.unitId) === 'Destroyed';
-  const empty = units.filter(
-    (unit) => !unit.pilotId && getUnitReadiness(unit.unitId) !== 'Destroyed',
+  const empty = units
+    .filter(
+      (unit) => !unit.pilotId && getUnitReadiness(unit.unitId) !== 'Destroyed',
+    )
+    .map((unit) => ({ ...unit, trade: limits?.[unit.unitId]?.crewRole }));
+  const fitting = empty.filter(
+    (unit) => !pilot || hasCrewTrade(pilot, unit.trade),
   );
+  const otherUnits = pilot ? otherUnitsNote(pilot, empty) : null;
 
   return (
     <div className="space-y-4 p-4" data-testid="crew-assignment-panel">
@@ -77,15 +93,16 @@ export function CrewAssignmentPanel({
           <h3 className="text-text-theme-primary text-sm font-semibold">
             Units Without a Pilot
           </h3>
-          {empty.length === 0 ? (
+          {empty.length === 0 && (
             <p className="text-text-theme-secondary text-sm">
               {survivor
                 ? 'No working unit is without a pilot.'
                 : 'Every unit in this campaign has a pilot.'}
             </p>
-          ) : (
+          )}
+          {fitting.length > 0 && (
             <ul className="space-y-2" data-testid="available-slots">
-              {empty.map((unit) => (
+              {fitting.map((unit) => (
                 <CampaignRow
                   key={unit.unitId}
                   level={4}
@@ -108,6 +125,9 @@ export function CrewAssignmentPanel({
                 />
               ))}
             </ul>
+          )}
+          {otherUnits && (
+            <p className="text-text-theme-secondary text-sm">{otherUnits}</p>
           )}
         </div>
       )}

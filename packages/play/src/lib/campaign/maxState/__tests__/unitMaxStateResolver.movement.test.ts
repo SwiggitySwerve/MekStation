@@ -28,6 +28,8 @@ describe('design movement in the limits', () => {
   it.each([
     ['cruiseMP', warrior, 'vehicles', 9],
     ['safeThrust', gotha, 'aerospace', 4],
+    ['crewRole', warrior, 'vehicles', 'VTOL Pilot'],
+    ['crewRole', scorpion, 'vehicles', 'Vehicle Driver'],
   ] as const)(
     'fills %s on a load of limits saved without it',
     async (field, data, family, value) => {

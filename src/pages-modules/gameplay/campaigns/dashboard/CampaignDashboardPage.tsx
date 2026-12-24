@@ -85,6 +85,7 @@ import {
   CampaignOperationsCard,
   CampaignRosterCard,
 } from './CampaignDashboardPage.sections';
+import { finishedMissionCount } from './CampaignDashboardPage.utils';
 import { CampaignSaveStatusCard } from './CampaignSaveStatusCard';
 import { DailyBattleAuditFeed } from './DailyBattleAuditFeed';
 import { LegacyCombatStateFlagsBanner } from './LegacyCombatStateFlagsBanner';
@@ -486,7 +487,7 @@ export default function CampaignDashboardPage(): React.ReactElement {
       <CampaignDashboard />
 
       <CampaignOperationsCard
-        missionCount={missionCount}
+        finishedCount={finishedMissionCount(missions, liveCampaign?.missions)}
         missions={missions}
         isGenerating={isGenerating}
         isGenerateDisabled={

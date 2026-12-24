@@ -34,6 +34,7 @@ import {
 import { applySoloBattle } from '@/lib/campaign/battle/soloSettlement';
 import { getPilotRepository } from '@/services/pilots/PilotRepository';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
+import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { soloAssignmentSchema } from '@/types/campaign/SoloAssignment';
 import { GameSide } from '@/types/gameplay';
 
@@ -355,6 +356,44 @@ describe.each(['snapshot', 'journal'] as const)('%s campaign', (mode) => {
     expect(() => assign(access, 'alpha', reserve)).toThrow(/cannot deploy/i);
     expect(soloOperationDesk(access)).toEqual(before);
     expect(readSoloSource(soloDatabase(), access).head).toEqual(before.head);
+  });
+
+  it('refuses a person of another trade, and leaves one already seated alone', async () => {
+    const { access, alphaPilot, reserve } = enroll(mode);
+    expect(soloOperationDesk(access).units.map((u) => u.crewRole)).toEqual([
+      CampaignPersonnelRole.PILOT,
+      CampaignPersonnelRole.PILOT,
+    ]);
+    const db = soloDatabase();
+    db.transaction(() => {
+      const source = readSoloSource(db, access);
+      const { body } = source.record;
+      const roster = body.rosterProjection!;
+      saveSoloProgress(db, access, source, {
+        ...body,
+        rosterProjection: {
+          ...roster,
+          // An older save: a driver sits in the 'Mech already.
+          pilots: roster.pilots.map((p) =>
+            p.pilotId === reserve || p.pilotId === alphaPilot
+              ? { ...p, primaryRole: CampaignPersonnelRole.VEHICLE_DRIVER }
+              : p,
+          ),
+        },
+      });
+    }).immediate();
+    restart();
+    const before = soloOperationDesk(access);
+    expect(() => assign(access, 'alpha', reserve)).toThrow(
+      /'s trade is Vehicle Driver\. Atlas AS7-D needs the trade Pilot\.$/,
+    );
+    expect(soloOperationDesk(access)).toEqual(before);
+    expect(before.units.find((u) => u.unit.unitId === 'alpha')).toMatchObject({
+      unit: { pilotId: alphaPilot },
+    });
+    expect(
+      (await fight(access, 'old-crew')).battle.session.units[0],
+    ).toMatchObject({ pilotRef: alphaPilot });
   });
 
   it('lets the surviving pilot of a destroyed unit take over another one, and no other seated pilot', async () => {
