@@ -50,22 +50,31 @@ export function migrateMatchLogDatabase(
   });
 }
 
+/**
+ * Writes a batch of events, with the outcome publication of a terminal event
+ * in the same transaction, and the matches' last activity in a second one.
+ *
+ * Without such a publication the events need no answer, so their transaction is
+ * committed at once. Left to commit by itself it waits until every answer has
+ * reached the page, and a page that closes before then loses the whole batch.
+ */
 export function persistBatchInTransaction(
   db: IDBDatabase,
   batch: readonly IPendingEventWrite[],
   onFlushTransaction?: (info: IMatchLogFlushInfo) => void,
 ): Promise<void> {
   return new Promise<void>((resolve, reject) => {
+    const terminal = batch.some((write) => write.outcomePublication);
     const transaction = db.transaction(
       [
         MATCH_LOG_STORES.MATCH_EVENTS,
-        MATCH_LOG_STORES.MATCHES,
-        MATCH_LOG_STORES.OUTCOME_PUBLICATIONS,
+        ...(terminal ? [MATCH_LOG_STORES.OUTCOME_PUBLICATIONS] : []),
       ],
       'readwrite',
     );
+    const matches = db.transaction(MATCH_LOG_STORES.MATCHES, 'readwrite');
     const eventStore = transaction.objectStore(MATCH_LOG_STORES.MATCH_EVENTS);
-    const matchStore = transaction.objectStore(MATCH_LOG_STORES.MATCHES);
+    const matchStore = matches.objectStore(MATCH_LOG_STORES.MATCHES);
     const latestSavedAtByMatch = new Map<string, string>();
 
     try {
@@ -120,25 +129,33 @@ export function persistBatchInTransaction(
         recordCount: batch.length,
         matchIds: Array.from(latestSavedAtByMatch.keys()),
       });
+      if (!terminal) transaction.commit();
     } catch (error) {
       transaction.abort();
+      matches.abort();
       reject(toStorageError('Failed to persist match event batch', error));
       return;
     }
 
-    transaction.oncomplete = () => {
-      resolve();
-    };
-    transaction.onerror = () => {
+    Promise.all([stored(transaction), stored(matches)]).then(
+      () => resolve(),
+      reject,
+    );
+  });
+}
+
+/** Resolves when the event transaction is stored, rejects when it is not. */
+function stored(transaction: IDBTransaction): Promise<void> {
+  return new Promise((resolve, reject) => {
+    transaction.oncomplete = () => resolve();
+    transaction.onerror = () =>
       reject(
         toStorageError('Match event transaction failed', transaction.error),
       );
-    };
-    transaction.onabort = () => {
+    transaction.onabort = () =>
       reject(
         toStorageError('Match event transaction aborted', transaction.error),
       );
-    };
   });
 }
 
