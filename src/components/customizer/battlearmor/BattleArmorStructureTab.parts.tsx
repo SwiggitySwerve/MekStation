@@ -11,16 +11,12 @@
 
 import React from 'react';
 
+import { Checkbox } from '@/components/ui/Checkbox';
 import { Select } from '@/components/ui/Input';
 import { useBattleArmorStore } from '@/stores/useBattleArmorStore';
 import { SquadMotionType } from '@/types/unit/BaseUnitInterfaces';
 
-import {
-  CheckField,
-  CountField,
-  EditorCard,
-  FieldGrid,
-} from '../shared/EditorParts';
+import { CountField, EditorCard, FieldGrid } from '../shared/EditorParts';
 
 const MOTION_TYPE_OPTIONS = [
   SquadMotionType.FOOT,
@@ -93,14 +89,15 @@ export function BattleArmorMovementSection({
           min={0}
           max={5}
         />
-        <CheckField
-          id="ba-mechanical-jump-boosters"
-          label="Mechanical Jump Boosters"
-          checked={hasMechanicalJumpBoosters}
-          onChange={(next) => !readOnly && setMechanicalJumpBoosters(next)}
-          disabled={readOnly}
-        />
       </FieldGrid>
+      <Checkbox
+        className="mt-4"
+        id="ba-mechanical-jump-boosters"
+        label="Mechanical Jump Boosters"
+        checked={hasMechanicalJumpBoosters}
+        onChange={(next) => !readOnly && setMechanicalJumpBoosters(next)}
+        disabled={readOnly}
+      />
     </EditorCard>
   );
 }

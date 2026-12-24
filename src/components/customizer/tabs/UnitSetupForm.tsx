@@ -245,7 +245,7 @@ export function UnitSetupForm({
         >
           {description}
         </span>
-        <div className="flex grow gap-2">
+        <div className="flex grow gap-2 max-sm:basis-full">
           {onClose && (
             <Button type="button" variant="ghost" onClick={onClose}>
               Cancel

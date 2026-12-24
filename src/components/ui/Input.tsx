@@ -128,7 +128,7 @@ export function Input({
         >
           <input
             {...ids.control}
-            className={`text-text-theme-primary min-w-0 flex-1 !border-0 !bg-transparent focus:outline-none ${variantClasses[variant]} ${className}`}
+            className={`text-text-theme-primary -my-px min-w-0 flex-1 !border-0 !bg-transparent focus:outline-none ${variantClasses[variant]} ${className}`}
             {...props}
           />
           <span className="text-text-theme-secondary shrink-0 pr-2 text-xs">
