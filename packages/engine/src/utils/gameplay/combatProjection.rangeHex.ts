@@ -158,8 +158,8 @@ function buildCombatRangeHex(
             phase: combatState.phase,
             board: grid,
           },
-          targetState.projectedTargetUnit,
-          attackerUnit,
+          { ...targetState.projectedTargetUnit, position: hex },
+          attackerUnit && { ...attackerUnit, position: attacker.position },
         )
       : 0;
   const mountState = deriveAvailableWeaponState({
