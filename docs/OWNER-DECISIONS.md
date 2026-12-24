@@ -48,9 +48,9 @@ _Source:_ `openspec/planning/2026-09-12-roadmap-completion/roadmap.json`, `OD-mv
 
 ## Gun emplacements are for look-up only
 
-24 December 2026: "yes, look-up only for gun emplacements". This replaces the exclusion of 1 November 2026. The unit list finds them and each has a page. They cannot join a force, battle or campaign, and cannot be edited, compared or imported. The rule is `LOOK_UP_ONLY_FAMILIES` in `packages/engine/src/types/unit/UnitIndex.ts`. Buildings and handheld weapons were not decided and stay out.
+24 December 2026: "yes, look-up only for gun emplacements". This replaces the exclusion of 1 November 2026. The unit list finds them and each has a page. They cannot join a force, battle or campaign, and cannot be edited, compared or imported. The rule is `LOOK_UP_ONLY_FAMILIES` in `packages/engine/src/types/unit/UnitIndex.ts`.
 
-The same holds for handheld weapons and buildings (24 December 2026).
+Later the same day the owner also approved the 106 buildings and 32 handheld weapons as units to look up only, under the same rule.
 
 ## How screens read
 

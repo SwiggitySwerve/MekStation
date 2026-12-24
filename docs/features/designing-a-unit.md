@@ -30,8 +30,8 @@ Battle Armor comparisons show squad size and armor per trooper. Infantry compari
 
 A saved design's page shows **Battle Eligibility** with a **Combat** row and a **Solo Campaign** row. Each says **Eligible** or **Not Eligible**, and a refusal names the next step.
 
-- **Combat** accepts saved biped BattleMechs, vehicles, VTOLs, support vehicles, aerospace fighters and Small Craft. Other BattleMech configurations, Battle Armor, infantry, ProtoMechs and capital ships cannot enter combat as saved designs.
-- **Solo Campaign** enrolls saved BattleMechs only. The Quick Game picker also lists only saved BattleMechs, even when the engine accepts a vehicle or fighter.
+- **Combat** accepts saved BattleMechs on two, three or four legs, LAMs, vehicles, VTOLs, support vehicles, aerospace fighters, Small Craft, Battle Armor and infantry. QuadVees, ProtoMechs and capital ships cannot enter combat as saved designs.
+- **Solo Campaign** enrolls saved BattleMechs, vehicles and aircraft. Battle Armor and infantry cannot join a campaign.
 
 Saved fighters have been tested on the ground map only. The check covers the saved version on the page. Unsaved changes are not checked, so save to recheck. If the library holds a newer version, choose **Reload**. If the check fails, choose **Retry**. Starting a battle or a campaign checks the design again.
 
