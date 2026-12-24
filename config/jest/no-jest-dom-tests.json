@@ -4393,6 +4393,7 @@
   "src/stores/unit/__tests__/frankenStructureTonnageSync.test.ts",
   "src/stores/unit/__tests__/largeEngine.test.ts",
   "src/stores/unit/__tests__/partialWingStoreAddition.test.ts",
+  "src/stores/unit/__tests__/tonnageHeatSinks.test.ts",
   "src/stores/unit/__tests__/unitDraftReloadHistoryFidelity.test.ts",
   "src/stores/unit/__tests__/unitEditHistory.test.ts",
   "src/stores/unit/__tests__/unitSaveFingerprints.ammoIdentity.test.ts",
