@@ -44,7 +44,6 @@ function createMockOptions(): any {
   return {
     healingRateMultiplier: 1.0,
     salaryMultiplier: 1.0,
-    retirementAge: 65,
     healingWaitingPeriod: 7,
     medicalSystem: MedicalSystem.STANDARD,
     maxPatientsPerDoctor: 5,

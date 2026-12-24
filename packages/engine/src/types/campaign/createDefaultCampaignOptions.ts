@@ -7,7 +7,6 @@ export function createDefaultCampaignOptions(): ICampaignOptions {
   return {
     healingRateMultiplier: 1.0,
     salaryMultiplier: 1.0,
-    retirementAge: 65,
     healingWaitingPeriod: 1,
     medicalSystem: MedicalSystem.STANDARD,
     tougherHealing: true,
@@ -62,10 +61,7 @@ export function createDefaultCampaignOptions(): ICampaignOptions {
     useAutoResolve: false,
     autoResolveCasualtyRate: 1.0,
     allowPilotCapture: true,
-    useRandomInjuries: true,
-    pilotDeathChance: 0.1,
     autoEject: true,
-    trackAmmunition: true,
     playWithoutQuirks: false,
     calledShots: false,
     cappedAmmoExplosions: false,

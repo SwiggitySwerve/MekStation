@@ -3,6 +3,7 @@ import { useRouter } from 'next/router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
+import { CampaignStartField } from '@/components/campaign/CampaignStartField';
 import { ModeAvailabilityNotice } from '@/components/multiplayer/ModeAvailabilityNotice';
 import { Button, Dialog, Input, Notice } from '@/components/ui';
 import {
@@ -33,6 +34,11 @@ import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersis
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 import { CampaignPreset } from '@/types/campaign/CampaignPreset';
+import {
+  campaignDateFrom,
+  campaignStartProblem,
+  DEFAULT_CAMPAIGN_START,
+} from '@/types/campaign/campaignStart';
 import { CampaignType } from '@/types/campaign/CampaignType';
 import { createHostCoopSession } from '@/types/campaign/CoopSession';
 
@@ -89,6 +95,7 @@ export function CampaignCoopEntryPanel(): React.ReactElement {
   const router = useRouter();
   const store = useCampaignStore();
 
+  const [startDate, setStartDate] = useState(DEFAULT_CAMPAIGN_START);
   const [joinOpen, setJoinOpen] = useState(false);
   const [joinCode, setJoinCode] = useState('');
   const joinPasswordRef = useRef<HTMLInputElement>(null);
@@ -147,6 +154,7 @@ export function CampaignCoopEntryPanel(): React.ReactElement {
         'Co-op Campaign',
         DEFAULT_COOP_FACTION_ID,
         applyPreset(DEFAULT_COOP_PRESET, DEFAULT_COOP_FACTION_ID),
+        { startDate: campaignDateFrom(startDate) },
       );
       createdCampaignId = campaignId;
       cleanupAttempt = async () => {
@@ -244,7 +252,7 @@ export function CampaignCoopEntryPanel(): React.ReactElement {
     } finally {
       setCreateCoopBusy(false);
     }
-  }, [coopTokenState, router, store]);
+  }, [coopTokenState, router, startDate, store]);
 
   const handleOpenJoinCoop = useCallback(() => {
     setCreateCoopError(null);
@@ -367,6 +375,9 @@ export function CampaignCoopEntryPanel(): React.ReactElement {
     <>
       <CampaignPanel title="Play Together">
         <ModeAvailabilityNotice mode="coop" />
+        <div className="mt-3">
+          <CampaignStartField value={startDate} onChange={setStartDate} />
+        </div>
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <Button
             variant="secondary"
@@ -374,7 +385,11 @@ export function CampaignCoopEntryPanel(): React.ReactElement {
               void handleCreateCoopCampaign();
             }}
             data-testid="create-coop-campaign-btn"
-            disabled={createCoopBusy || retainedCampaignId !== null}
+            disabled={
+              createCoopBusy ||
+              retainedCampaignId !== null ||
+              campaignStartProblem(startDate, DEFAULT_COOP_FACTION_ID) !== null
+            }
           >
             {createCoopBusy
               ? 'Creating Co-op...'

@@ -111,7 +111,7 @@ it('refuses a value out of range, an option that does nothing and a guest', () =
     ['scenarioXP', 1.5],
     ['turnoverCheckFrequency', 'hourly'],
     ['payForSalaries', 'yes'],
-    ['trackAmmunition', false],
+    ['autoEject', false],
     // Taxes only exist with salaries by role.
     ['taxRate', 5],
   ] as const)

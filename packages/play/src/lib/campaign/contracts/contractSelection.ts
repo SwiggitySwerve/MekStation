@@ -112,10 +112,14 @@ export function randomContractType(random: RandomFn = defaultRandom): string {
  * Select a random employer faction.
  *
  * @param random - Random function (default: Math.random)
+ * @param factions - The factions to choose from (`employersOn` a date)
  * @returns Random employer faction name
  */
-export function randomEmployer(random: RandomFn = defaultRandom): string {
-  return pickRandom(EMPLOYER_FACTIONS, random);
+export function randomEmployer(
+  random: RandomFn = defaultRandom,
+  factions: readonly string[] = EMPLOYER_FACTIONS,
+): string {
+  return pickRandom(factions, random);
 }
 
 /**
@@ -126,13 +130,15 @@ export function randomEmployer(random: RandomFn = defaultRandom): string {
  *
  * @param employer - Employer faction to exclude
  * @param random - Random function (default: Math.random)
+ * @param factions - The factions to choose from (`employersOn` a date)
  * @returns Random target faction name (different from employer)
  */
 export function randomTarget(
   employer: string,
   random: RandomFn = defaultRandom,
+  factions: readonly string[] = EMPLOYER_FACTIONS,
 ): string {
-  const targets = EMPLOYER_FACTIONS.filter((f) => f !== employer);
+  const targets = factions.filter((f) => f !== employer);
   return pickRandom(targets, random);
 }
 

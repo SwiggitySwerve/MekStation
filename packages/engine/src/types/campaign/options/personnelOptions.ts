@@ -28,17 +28,6 @@ export const PERSONNEL_OPTIONS: Record<string, ICampaignOptionMeta> = {
     step: 0.1,
     defaultValue: defaults.salaryMultiplier,
   },
-  retirementAge: {
-    key: 'retirementAge',
-    group: OptionGroupId.Personnel,
-    label: 'Retirement Age',
-    description: 'Age at which personnel may retire',
-    type: 'number',
-    min: 1,
-    max: 120,
-    step: 1,
-    defaultValue: defaults.retirementAge,
-  },
   healingWaitingPeriod: {
     key: 'healingWaitingPeriod',
     group: OptionGroupId.Personnel,

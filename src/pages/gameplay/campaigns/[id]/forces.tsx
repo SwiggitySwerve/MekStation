@@ -24,7 +24,7 @@ import { ForceCommand } from '@/pages-modules/gameplay/campaigns/ForceCommand';
 import { ForceRolePicker } from '@/pages-modules/gameplay/campaigns/ForceRolePicker';
 import { useGuestForces } from '@/pages-modules/gameplay/campaigns/useGuestForces';
 import { ForceRole, FormationLevel } from '@/types/campaign/enums';
-import { IForce } from '@/types/campaign/Force';
+import { getAllUnits, type IForce } from '@/types/campaign/Force';
 
 // =============================================================================
 // Force Tree Node Component
@@ -55,6 +55,7 @@ function ForceNode({
   const [isExpanded, setIsExpanded] = useState(true);
   const hasChildren = force.subForceIds.length > 0;
   const indent = level * 24;
+  const unitCount = getAllUnits(force, allForces).length;
 
   return (
     <li>
@@ -94,7 +95,7 @@ function ForceNode({
 
         {/* Unit Count */}
         <span className="text-text-theme-secondary text-sm">
-          {force.unitIds.length} {force.unitIds.length === 1 ? 'unit' : 'units'}
+          {unitCount} {unitCount === 1 ? 'unit' : 'units'}
         </span>
       </div>
 
