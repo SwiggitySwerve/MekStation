@@ -11,6 +11,7 @@ import {
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { entryAt } from '@/utils/indexed';
 
+import { armsHoldTorso } from './armFlip';
 import { getTorsoTwistFromSecondaryFacing } from './firingArc';
 import { createFacingChangedEvent } from './gameEvents';
 import { appendEvent } from './gameSessionEvents';
@@ -28,6 +29,7 @@ type TorsoTwistLegalityReason =
   | 'bracing'
   | 'already-twisted'
   | 'no-twist-quirk'
+  | 'arms-flipped'
   | 'quad-torso'
   | 'invalid-facing';
 
@@ -105,6 +107,8 @@ export function validateTorsoTwist(
   if (isAlreadyTwisted(unit)) {
     return { ok: false, reason: 'already-twisted' };
   }
+  if (armsHoldTorso(session, unitId))
+    return { ok: false, reason: 'arms-flipped' };
 
   const normalized = normalizeFacing(secondaryFacing);
   if (hexsideDistance(unit.facing, normalized) > range) {

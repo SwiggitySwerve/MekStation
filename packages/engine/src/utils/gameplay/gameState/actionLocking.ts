@@ -24,6 +24,7 @@ import {
 import { declaredMovementState } from '@/utils/gameplay/movement/declaredMovementState';
 import { applyJumpUnstick } from '@/utils/gameplay/movement/stuckState';
 
+import { armsAfterTwist } from '../armFlip';
 import { isTagDesignatorWeapon } from '../designatorMarkers';
 import { movingOnAfterOrder } from '../movement/movingOnAfterFall';
 import { withTurretJamCleared } from '../vehicleTurretLifecycle';
@@ -139,6 +140,7 @@ export function applyFacingChanged(
 
   const updatedUnit: IUnitGameState = {
     ...unit,
+    ...armsAfterTwist(unit, payload.secondaryFacing),
     facing,
     ...(secondaryFacing !== undefined ? { secondaryFacing } : {}),
     ...(payload.frontTurretFacing !== undefined

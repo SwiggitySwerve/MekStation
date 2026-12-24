@@ -506,6 +506,9 @@ export class BotPlayer implements IAIPlayer {
         ...(aimed.frontTurretFacing !== arcAttacker.frontTurretFacing
           ? { frontTurretFacing: aimed.frontTurretFacing }
           : {}),
+        ...(aimed.armsFlipped && !arcAttacker.armsFlipped
+          ? { flipArms: true }
+          : {}),
       },
     };
   }

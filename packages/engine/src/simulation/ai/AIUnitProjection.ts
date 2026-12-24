@@ -6,6 +6,7 @@ import {
   selectedAmmoWeaponType,
 } from '@/utils/gameplay/ammoTracking/weapons';
 import { isAMSMount } from '@/utils/gameplay/amsEligibility';
+import { canFlipArms } from '@/utils/gameplay/armFlip';
 import { applyLiveWeaponLegalityToWeapons } from '@/utils/gameplay/attackLegality';
 import { tracksHeat } from '@/utils/gameplay/damage/plasmaCannon';
 import {
@@ -130,6 +131,8 @@ export function projectAIUnit(
       ? { secondaryFacing: unit.secondaryFacing }
       : {}),
     ...(unit.mountFacings ? { mountFacings: unit.mountFacings } : {}),
+    ...(unit.armsFlipped ? { armsFlipped: true } : {}),
+    ...(canFlipArms(unit) ? { armsMayFlip: true } : {}),
     ...(frontTurretFacingOf(unit) !== undefined
       ? {
           frontTurretFacing: frontTurretFacingOf(unit),
