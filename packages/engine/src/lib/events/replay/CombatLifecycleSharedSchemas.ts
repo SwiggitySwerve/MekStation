@@ -527,6 +527,7 @@ const infantryInitSchema = z
     squadSize: finiteNumber,
     armorPerTrooper: finiteNumber,
     // IInfantry
+    beastMount: z.string().optional(),
     damageDivisor: finiteNumber.positive().optional(),
     sealedSuits: z.boolean().optional(),
     hasPheromoneEffuser: z.boolean().optional(),

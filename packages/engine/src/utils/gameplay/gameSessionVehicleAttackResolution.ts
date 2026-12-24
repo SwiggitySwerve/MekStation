@@ -32,6 +32,7 @@ import {
 } from './gameEvents';
 import {
   destroyStruckRotor,
+  explodeDumpingVehicleAmmo,
   resolveVehicleCriticalIfTriggered,
   resolveVehicleCriticalRoll,
 } from './gameSessionVehicleCriticalResolution';
@@ -279,10 +280,27 @@ function pierceWithLance(
 /** Damage, motive damage and criticals of one blow, with their events. */
 function strikeVehicle(
   blow: IVehicleBlow,
-  { vehicle, unit }: IStruckVehicle,
+  before: IStruckVehicle,
   output: INativeHitEventWriter,
 ): IBlowResult {
   const { params, definition, hitLocation, damage, physical, pierce } = blow;
+  const emitDamage = (damaged: IVehicleLocationDamage) =>
+    emitLocationDamage(params, [damaged], output);
+  // Damage that starts at the structure sets nothing off
+  // (TWDamageManager.java:1725).
+  const { vehicle, unit } =
+    pierce || blow.structureOnly || damage <= 0
+      ? before
+      : explodeDumpingVehicleAmmo(
+          {
+            output,
+            targetDefinition: definition,
+            targetId: params.targetId,
+            location: vehicleHitLocationToArmorKey(hitLocation.location),
+            emitDamage,
+          },
+          before,
+        );
   // A blow struck by hand or a lance fires no round.
   const roundBin =
     physical || pierce
@@ -319,7 +337,7 @@ function strikeVehicle(
     damageResult,
     targetState: unit,
     d6Roller: params.d6Roller,
-    emitDamage: (damaged) => emitLocationDamage(params, [damaged], output),
+    emitDamage,
     roundBin,
     rollBonus: pierce
       ? LANCE_PIERCE_CRITICAL_MODIFIER

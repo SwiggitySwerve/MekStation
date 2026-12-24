@@ -354,6 +354,7 @@ export function adaptInfantryConstruction(
     isValid: true,
     validationErrors: [],
     motionType: state.motionType,
+    ...(state.beastMount && { beastMount: state.beastMount }),
     movement: {
       groundMP: movement.walkMP,
       jumpMP: movement.jumpMP,
