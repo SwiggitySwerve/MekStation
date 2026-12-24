@@ -178,6 +178,9 @@
 
 .targets > span {
   padding: 6px 10px;
+  /* The map key stands 6.25rem from the edge (CompactBattle.module.css). */
+  max-width: 96px;
+  overflow-wrap: anywhere;
 }
 .math > span,
 .ledger > span,
