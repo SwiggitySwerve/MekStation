@@ -78,6 +78,8 @@ export interface ICommitRefitParams {
   readonly currentConfiguration: MechBuildConfig;
   /** The desired target configuration. */
   readonly targetConfiguration: MechBuildConfig;
+  /** Weapons, other equipment or armor placement changed as well. */
+  readonly loadoutChanged?: boolean;
   /**
    * Save the complete target design to the library. Called once the order is
    * admitted and its target is valid; a rejection leaves no order behind.
@@ -89,12 +91,13 @@ export interface ICommitRefitParams {
 export function quoteRefit(
   current: MechBuildConfig,
   target: MechBuildConfig,
+  loadoutChanged?: boolean,
 ): { readonly price: number; readonly refusal?: string } | null {
   const campaign = getCampaignStoreForRoster()?.getState().campaign;
   if (!campaign) return null;
   const price = refitPrice(
     campaign.options,
-    estimateRefit(current, target).estimatedCost,
+    estimateRefit(current, target, loadoutChanged).estimatedCost,
   );
   return { price, refusal: orderPriceRefusal(campaign, price) };
 }
@@ -166,6 +169,7 @@ export async function commitRefitOrder(
     unitId: params.unitId,
     currentConfiguration: params.currentConfiguration,
     targetConfiguration: params.targetConfiguration,
+    loadoutChanged: params.loadoutChanged,
     createdAt: campaign.currentDate.toISOString(),
   });
 
