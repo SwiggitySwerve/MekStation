@@ -27,7 +27,6 @@ import type { IArtistStock } from './stockPieces';
 
 import { assembleCustomMount, seatHardware } from '../meshMemory';
 import { fittingGate, keepsOnlyGaps, placedGuns } from './fittingIssues';
-import { MARAUDER_STOCK_IDS, marauderHardware } from './marauderHardware';
 import { rosterStatus, toolCount } from './rosters';
 import { changesCarrier } from './stockHash';
 import { createGalleryVerifier } from './verify';
@@ -75,11 +74,6 @@ interface ICandidate {
 }
 
 const families = [
-  {
-    reference: 'marauder-mad-3r',
-    ids: MARAUDER_STOCK_IDS,
-    resolve: marauderHardware,
-  },
   {
     reference: 'warhammer-whm-6r',
     ids: WARHAMMER_STOCK_IDS,
