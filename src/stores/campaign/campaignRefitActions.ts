@@ -21,14 +21,16 @@ import type { MechBuildConfig } from '@/utils/construction/constructionRules/typ
 import { wreckClaimRefusal } from '@/lib/campaign/contracts/battleLossCompensation';
 import { resolveUnitConstruction } from '@/lib/campaign/maxState/unitMaxStateResolver';
 import { refitDesignParts } from '@/lib/campaign/refit/refitDamagedParts';
-import { estimateRefit } from '@/lib/campaign/refit/refitEstimator';
+import { refitPartsCost } from '@/lib/campaign/refit/refitParts';
 import {
   advanceRefitOrder,
   cancelRefitOrder,
   createRefitOrder,
   getOpenRefitOrders,
   refitPartsRefusal,
+  refitSystemsRefusal,
 } from '@/lib/campaign/refit/refitPipeline';
+import { NO_REFIT_WORK, type IRefitWork } from '@/lib/campaign/refit/refitWork';
 import {
   orderPriceRefusal,
   payForOrder,
@@ -74,12 +76,10 @@ export interface ICommitRefitParams {
   readonly campaignId?: string;
   /** The owned campaign unit being refit. */
   readonly unitId: string;
-  /** The unit's current configuration. */
-  readonly currentConfiguration: MechBuildConfig;
   /** The desired target configuration. */
   readonly targetConfiguration: MechBuildConfig;
-  /** Weapons, other equipment or armor placement changed as well. */
-  readonly loadoutChanged?: boolean;
+  /** What it takes to turn the unit into its target (`refitWork.ts`). */
+  readonly work: IRefitWork;
   /**
    * Save the complete target design to the library. Called once the order is
    * admitted and its target is valid; a rejection leaves no order behind.
@@ -88,18 +88,22 @@ export interface ICommitRefitParams {
 }
 
 /** What the open campaign pays for a refit, and why it cannot if it cannot. */
-export function quoteRefit(
-  current: MechBuildConfig,
-  target: MechBuildConfig,
-  loadoutChanged?: boolean,
-): { readonly price: number; readonly refusal?: string } | null {
+export function quoteRefit(work: IRefitWork): {
+  readonly price: number;
+  readonly refusal?: string;
+} | null {
   const campaign = getCampaignStoreForRoster()?.getState().campaign;
   if (!campaign) return null;
   const price = refitPrice(
     campaign.options,
-    estimateRefit(current, target, loadoutChanged).estimatedCost,
+    refitPartsCost(campaign.options, work),
   );
-  return { price, refusal: orderPriceRefusal(campaign, price) };
+  return {
+    price,
+    refusal:
+      refitSystemsRefusal(campaign, work.systems) ??
+      orderPriceRefusal(campaign, price),
+  };
 }
 
 function hasOpenRefit(campaign: ICampaign, unitId: string): boolean {
@@ -163,13 +167,18 @@ export async function commitRefitOrder(
   const claimed = wreckClaimRefusal(campaign, params.unitId);
   if (claimed) return { applied: false, reason: claimed };
 
-  // Build the proposed order with a fixed estimate.
+  const { refitClass, hours } = params.work;
+  if (!refitClass) return { applied: false, reason: NO_REFIT_WORK };
+  const closed = refitSystemsRefusal(campaign, params.work.systems);
+  if (closed) return { applied: false, reason: closed };
+
   const proposed = createRefitOrder({
     id: `refit-${params.unitId}-${Date.now()}`,
     unitId: params.unitId,
-    currentConfiguration: params.currentConfiguration,
     targetConfiguration: params.targetConfiguration,
-    loadoutChanged: params.loadoutChanged,
+    refitClass,
+    estimatedCost: refitPartsCost(campaign.options, params.work),
+    estimatedHours: hours,
     createdAt: campaign.currentDate.toISOString(),
   });
 

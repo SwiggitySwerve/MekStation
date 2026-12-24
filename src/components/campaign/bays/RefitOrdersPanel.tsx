@@ -5,6 +5,7 @@ import type { IRefitOrder } from '@/types/campaign/Refit';
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { CampaignFact, CampaignRow } from '@/components/campaign/CampaignRow';
 import { Button, Notice } from '@/components/ui';
+import { refitClassLabel } from '@/lib/campaign/refit/refitClass';
 import {
   getConflictingRefitUnitIds,
   getOpenRefitOrders,
@@ -122,6 +123,7 @@ export function RefitOrdersPanel({
                   <span>
                     {order.status === 'proposed' ? 'Proposed' : 'In Progress'}
                   </span>
+                  <span>{refitClassLabel(order.refitClass)}</span>
                   <CampaignFact icon="clock" word="Time">
                     {order.hoursCompleted}/{order.estimatedHours}h
                   </CampaignFact>

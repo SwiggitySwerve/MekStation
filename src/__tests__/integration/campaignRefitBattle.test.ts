@@ -3,6 +3,7 @@
  * campaign is saved. Uses the refit action, the day step, the campaign's own
  * database and the battle builder.
  */
+import type { IRefitWork } from '@/lib/campaign/refit/refitWork';
 import type { IRefitOrder } from '@/types/campaign/Refit';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 import type { IAppliedCombatOutcome } from '@/types/combat/CombatOutcome';
@@ -79,6 +80,15 @@ const current: MechBuildConfig = {
 };
 const target: MechBuildConfig = { ...current, totalArmorPoints: 300 };
 
+const WORK: IRefitWork = {
+  refitClass: RefitClass.C,
+  reasons: [],
+  hours: 20,
+  parts: [{ partId: 'ppc', value: 200_000 }],
+  systems: [],
+  technology: {},
+};
+
 const FUNDS = 1_000_000;
 
 const live = () => campaignStore().getState().campaign!;
@@ -130,7 +140,7 @@ function saveRefitDesign(changes: Partial<typeof atlas> = {}) {
 const orderRefit = (design = saveRefitDesign()) =>
   commitRefitOrder({
     unitId: UNIT,
-    currentConfiguration: current,
+    work: WORK,
     targetConfiguration: target,
     saveDesign: async () => design,
   });
@@ -244,7 +254,7 @@ it('refuses a refit the campaign cannot pay for before saving its design', async
   const saveDesign = jest.fn();
   const result = await commitRefitOrder({
     unitId: UNIT,
-    currentConfiguration: current,
+    work: WORK,
     targetConfiguration: target,
     saveDesign,
   });
@@ -572,19 +582,18 @@ it('fights with the new weapon, and only the kept one is still damaged', async (
   save(0);
   expect(await weaponsInBattle()).not.toContain('medium-pulse-laser');
 
-  const quote = quoteRefit(current, current, true)!;
+  const quote = quoteRefit(WORK)!;
   const { order, reason } = await commitRefitOrder({
     unitId: UNIT,
-    currentConfiguration: current,
+    work: WORK,
     targetConfiguration: current,
-    loadoutChanged: true,
     saveDesign: async () => savePulseLaserDesign(),
   });
   expect(reason).toBeUndefined();
   expect(order).toMatchObject({
     status: 'in-progress',
-    refitClass: 'equipment-swap',
-    estimatedCost: 85_000,
+    refitClass: 'class-c',
+    estimatedCost: 200_000,
     estimatedHours: 20,
     price: quote.price,
   });

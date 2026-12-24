@@ -18,7 +18,10 @@ import {
 } from '@/types/equipment/MiscEquipmentTypes';
 import { generateUUID } from '@/utils/uuid';
 
-import { createConfigurationMountedEquipment } from './configurationMountedEquipment';
+import {
+  createConfigurationMountedEquipment,
+  resizeConfigurationEquipment,
+} from './configurationMountedEquipment';
 import { HEAT_SINK_EQUIPMENT_IDS } from './equipmentConstants';
 
 const HEAT_SINK_FALLBACKS: Record<string, IMiscEquipment> = {
@@ -147,5 +150,20 @@ export function filterOutHeatSinks(
 ): IMountedEquipmentInstance[] {
   return equipment.filter(
     (e) => !HEAT_SINK_EQUIPMENT_IDS.includes(e.equipmentId),
+  );
+}
+
+/** The equipment with this many heat sinks of one type outside the engine. */
+export function resizeHeatSinkEquipment(
+  equipment: readonly IMountedEquipmentInstance[],
+  heatSinkType: HeatSinkType,
+  externalCount: number,
+): IMountedEquipmentInstance[] {
+  return resizeConfigurationEquipment(
+    equipment,
+    getHeatSinkEquipmentId(heatSinkType),
+    HEAT_SINK_EQUIPMENT_IDS,
+    externalCount,
+    (missing) => createHeatSinkEquipmentList(heatSinkType, missing),
   );
 }

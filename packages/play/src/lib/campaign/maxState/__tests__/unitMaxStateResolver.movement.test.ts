@@ -1,0 +1,59 @@
+/** The design movement kept with the limits, and older saves taking it. */
+import type { IUnitMaxState } from '@/types/campaign/UnitCombatState';
+
+import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
+import { formatUnitReference } from '@/types/unit/UnitIndex';
+
+import gotha from '../../../../../../../public/data/units/aerospace/Gotha GTHA-100.json';
+import scorpion from '../../../../../../../public/data/units/vehicles/Scorpion Light Tank.json';
+import warrior from '../../../../../../../public/data/units/vehicles/Warrior Attack Helicopter H-7.json';
+import {
+  reconcileAssignedUnitMaxStates,
+  unitMaxStateFromAdapted,
+} from '../unitMaxStateResolver';
+
+const limitsOf = (data: unknown) =>
+  unitMaxStateFromAdapted('unit-1', adaptUnitFromData(data as never));
+
+describe('design movement in the limits', () => {
+  it('keeps the cruise MP of a VTOL and the safe thrust of a fighter only', () => {
+    expect(limitsOf(warrior)).toMatchObject({ cruiseMP: 9 });
+    expect(limitsOf(warrior).safeThrust).toBeUndefined();
+    expect(limitsOf(gotha)).toMatchObject({ safeThrust: 4 });
+    expect(limitsOf(gotha).cruiseMP).toBeUndefined();
+    expect(limitsOf(scorpion).cruiseMP).toBeUndefined();
+    expect(limitsOf(scorpion).safeThrust).toBeUndefined();
+  });
+
+  it.each([
+    ['cruiseMP', warrior, 'vehicles', 9],
+    ['safeThrust', gotha, 'aerospace', 4],
+  ] as const)(
+    'fills %s on a load of limits saved without it',
+    async (field, data, family, value) => {
+      const unit = {
+        unitId: 'unit-1',
+        unitRef: formatUnitReference(data.id, family),
+        unitSource: 'canonical',
+      };
+      const load = (existing: IUnitMaxState) =>
+        reconcileAssignedUnitMaxStates(
+          [unit],
+          { 'unit-1': existing },
+          async () => ({
+            kind: 'bound',
+            unitSource: 'canonical',
+            digest: 'digest-1',
+            design: data as never,
+          }),
+        );
+      const first = await load(limitsOf(data));
+      // No change is answered when the design has no price to add.
+      const bound = first.get('unit-1') ?? limitsOf(data);
+      const { [field]: _value, ...older } = bound;
+      expect((await load(older)).get('unit-1')?.[field]).toBe(value);
+      // Nothing changed means nothing written.
+      expect((await load(bound)).size).toBe(0);
+    },
+  );
+});
