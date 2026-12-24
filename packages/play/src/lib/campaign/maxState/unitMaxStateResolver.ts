@@ -27,13 +27,18 @@ import type { IUnitMaxState } from '@/types/campaign/UnitCombatState';
 import { adaptAssignedDesign } from '@/engine/adapters/adaptAssignedDesign';
 import { adaptUnit } from '@/engine/adapters/CompendiumAdapter';
 import { refMatchesRecordedSource } from '@/lib/campaign/readiness/rosterDesignReference';
+import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { isCustomCombatReference } from '@/services/units/customCombatDefinition';
 import { customCombatVersionReader } from '@/services/units/customCombatVersionReader';
+import { customUnitApiService } from '@/services/units/CustomUnitApiService';
 import { parseRosterUnitSource } from '@/types/campaign/RosterUnitSource';
 import { ammoCapacityByBin } from '@/types/gameplay/AmmoTypes';
 import { isSavedDesignVersion } from '@/types/unit/UnitDefinition';
+import { parseUnitReference } from '@/types/unit/UnitIndex';
 import { maintenanceQuirksOf } from '@/utils/gameplay/quirkModifiers';
 import { logger } from '@/utils/logger';
+
+import { unitNewPrice } from './unitNewPrice';
 
 /**
  * The roster fields maxima resolution needs. Structurally satisfied by
@@ -106,7 +111,10 @@ export function matchesAssignedMaxima(
 export function unitMaxStateFromAdapted(
   unitId: string,
   adapted: IAdaptedUnit,
-  provenance: Pick<IUnitMaxState, 'designRevision' | 'assignedCopy'> = {},
+  provenance: Pick<
+    IUnitMaxState,
+    'designRevision' | 'assignedCopy' | 'newPrice'
+  > = {},
 ): IUnitMaxState {
   const maxAmmoPerBin = ammoCapacityByBin(adapted.ammoConstruction);
   if (!maxAmmoPerBin) throw new Error('Invalid ammunition bin construction');
@@ -151,13 +159,16 @@ export async function resolveUnitConstruction(
     }
     const adapted = await adaptUnit(unitRef, {}, reader);
     if (!adapted) return null;
+    const newPrice = unitNewPrice(
+      adapted.customUnitDefinition ??
+        (await getCanonicalUnitService().getById(unitRef)),
+    );
     return {
       design: adapted,
-      limits: unitMaxStateFromAdapted(
-        unit.unitId,
-        adapted,
-        pinned ? { designRevision: { unitRef, version } } : {},
-      ),
+      limits: unitMaxStateFromAdapted(unit.unitId, adapted, {
+        ...(pinned && { designRevision: { unitRef, version } }),
+        ...(newPrice && { newPrice }),
+      }),
     };
   } catch (error) {
     logger.warn('Could not resolve campaign repair limits', {
@@ -179,10 +190,44 @@ export async function resolveUnitMaxState(
 }
 
 /**
+ * A verified entry saved without a price, with it; null when none is known.
+ * Only the design is read: the pinned limits are not derived again. A custom
+ * unit with a saved version is read at that version, never from a reader that
+ * only knows the latest.
+ */
+async function withMissingPrice(
+  unit: IMaxStateRosterUnit,
+  limits: IUnitMaxState,
+  readCustom?: CustomUnitDefinitionReader,
+): Promise<IUnitMaxState | null> {
+  const { unitRef, sourceVersion } = unit;
+  if (limits.newPrice || !unitRef) return null;
+  try {
+    let design: unknown;
+    if (!isCustomCombatReference(unitRef)) {
+      design = await getCanonicalUnitService().getById(unitRef);
+    } else {
+      if (sourceVersion !== undefined && readCustom) return null;
+      const read =
+        sourceVersion !== undefined
+          ? customCombatVersionReader(sourceVersion)
+          : (readCustom ?? ((id: string) => customUnitApiService.getById(id)));
+      design = await read(parseUnitReference(unitRef).id);
+    }
+    const newPrice = unitNewPrice(design);
+    return newPrice ? { ...limits, newPrice } : null;
+  } catch (error) {
+    logger.warn('Could not read a campaign unit price', { unitRef, error });
+    return null;
+  }
+}
+
+/**
  * Resolve maxima for every roster unit that has no entry yet.
  *
- * Returns only newly resolved entries. An existing verified snapshot stays
- * pinned. Units that cannot be resolved are absent from the result.
+ * Returns newly resolved entries, and verified entries that only lacked a new
+ * price, with their limits unchanged. Units that cannot be resolved are absent
+ * from the result.
  */
 export async function resolveMissingUnitMaxStates(
   units: readonly IMaxStateRosterUnit[],
@@ -193,8 +238,12 @@ export async function resolveMissingUnitMaxStates(
 
   for (const unit of units) {
     const limits = existing?.[unit.unitId];
-    if (limits && matchesAssignedMaxima(unit, limits)) continue;
     if (resolved[unit.unitId]) continue;
+    if (limits && matchesAssignedMaxima(unit, limits)) {
+      const priced = await withMissingPrice(unit, limits, readCustom);
+      if (priced) resolved[unit.unitId] = priced;
+      continue;
+    }
     const maxState = await resolveUnitMaxState(unit, readCustom);
     if (maxState) resolved[unit.unitId] = maxState;
   }
@@ -224,8 +273,10 @@ async function limitsFromAssignedCopy(
   try {
     const adapted = await adaptAssignedDesign(identity.unitRef, copy);
     if (!adapted) return null;
+    const newPrice = unitNewPrice(copy.design);
     return unitMaxStateFromAdapted(unit.unitId, adapted, {
       assignedCopy: { ...identity, digest: copy.digest },
+      ...(newPrice && { newPrice }),
     });
   } catch (error) {
     logger.warn('Could not read repair limits from the assigned design', {
@@ -279,7 +330,8 @@ async function nextAssignedLimits(
   }
   if (answer.kind === 'unbound') {
     if (limits?.assignedCopy) return null;
-    if (limits && matchesAssignedMaxima(unit, limits)) return KEEP;
+    if (limits && matchesAssignedMaxima(unit, limits))
+      return (await withMissingPrice(unit, limits)) ?? KEEP;
     return resolveUnitMaxState(unit);
   }
   if (answer.kind === 'bound') {
@@ -291,7 +343,8 @@ async function nextAssignedLimits(
       (!limits.assignedCopy ||
         (matchesAssignedMaxima(unit, limits) &&
           limits.assignedCopy.digest === answer.digest)) &&
-      sameMaxima(next, limits)
+      sameMaxima(next, limits) &&
+      next.newPrice?.cBills === limits.newPrice?.cBills
       ? KEEP
       : next;
   }
