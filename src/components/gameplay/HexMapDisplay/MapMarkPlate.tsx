@@ -63,6 +63,12 @@ export function MapMarkPlate({
             data-icon-name={icon}
             transform={`translate(${3 - width / 2} ${-ICON / 2})`}
             color={paint.fill}
+            // As `SvgIcon` draws them: line icons stay lines.
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={2}
+            strokeLinecap="round"
+            strokeLinejoin="round"
           >
             {iconGlyphs[icon]}
           </g>

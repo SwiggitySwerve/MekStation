@@ -48,6 +48,11 @@ it('marks the hex of an own shell with the turn it lands', () => {
     name: 'Artillery lands on hex 1, 0 in turn 5',
   });
   expect(mark).toHaveTextContent('T5');
+  // A line icon, not a black blob.
+  expect(mark.querySelector('[data-icon-name]')).toHaveAttribute(
+    'fill',
+    'none',
+  );
   expect(screen.queryByTestId('incoming-artillery-2,0')).toBeNull();
 });
 
