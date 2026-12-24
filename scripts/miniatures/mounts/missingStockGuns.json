@@ -547,6 +547,10 @@
     ],
     "centurion-cn9-ylw3-yen-lo-wang": ["withheld: Hatchet (Left Arm)"]
   },
+  "charger-cgr-1a1": {
+    "charger-cgr-3kr": ["withheld: Sword (Right Arm)"],
+    "charger-cgr-kmz": ["withheld: Sword (Right Arm)"]
+  },
   "cossack-standing": {
     "cossack-c-1fc": ["blocked: Rocket Launcher 10 (Left Torso)"]
   },

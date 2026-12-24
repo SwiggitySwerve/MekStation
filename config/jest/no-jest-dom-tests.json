@@ -2840,6 +2840,7 @@
   "scripts/miniatures/__tests__/galleryCatapultPrepared.test.ts",
   "scripts/miniatures/__tests__/galleryCenterLens.test.ts",
   "scripts/miniatures/__tests__/galleryCenterRoof.test.ts",
+  "scripts/miniatures/__tests__/galleryChargerGuns.test.ts",
   "scripts/miniatures/__tests__/galleryCheekBank.test.ts",
   "scripts/miniatures/__tests__/galleryChestBanks.test.ts",
   "scripts/miniatures/__tests__/galleryChestCenterSeat.test.ts",

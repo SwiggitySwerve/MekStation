@@ -10492,5 +10492,46 @@
       }
     ],
     "default": "hornet-hnt-171"
+  },
+  {
+    "referenceId": "charger-cgr-1a1",
+    "source": {
+      "listing": "https://www.printables.com/model/779780-dodger-iic-american-mecha",
+      "title": "Dodger IIC - American Mecha",
+      "author": "Ellie_Valkyrie",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "Also published at https://www.thingiverse.com/thing:6429690 under CC BY-NC-SA 4.0. Heavily adapted for MekStation. The legs were cut free at the hips and fitted with knee guards, shin plates, ankle hubs and split toes. A new pelvis, waist ring, chest, engine pack, framed cockpit, shoulders and clenched fists replace the upper print and its weapons. The guns attach separately to closed armor plates."
+    },
+    "treatment": {
+      "waist": 56,
+      "forward": "+y",
+      "arms": [23, 29],
+      "cockpit": [0, 11.3, 94.3, 7.6, -2.1],
+      "panels": [
+        ["frame", 0, 8, -7, 11.5, 87.7, 90],
+        ["trim", 0, 11, 14.1, 16, 82, 86],
+        ["trim", 0, 7, -19, -16.4, 68, 82],
+        ["frame", 0, 7, -16.4, -15.8, 68, 82],
+        ["frame", 13, 23, -15, -12, 68, 85],
+        ["frame", 21, 38, -8, 6, 60.5, 73],
+        ["frame", 38, 40, -6, 6, 75, 86],
+        ["trim", 23, 40, -11, 13, 85.8, 89.2],
+        ["armor", 12, 38, 4, 18, 57, 85.8],
+        ["armor", 33, 40, 2, 16, 35, 41.5],
+        ["frame", 24, 40, 0, 17, 30, 46],
+        ["frame", 6, 22, -16, 2, 42, 48],
+        ["armor", 6, 22, 12, 27, 24.6, 37]
+      ],
+      "pivot": [0, -3.784]
+    },
+    "models": [
+      {
+        "id": "charger-cgr-1a1",
+        "name": "Charger",
+        "original": "Charger-CGR-1A1.stl",
+        "sha256": "740739203133bae8afb8bf26737870df3e0ff42c141a75494213b28995af3964"
+      }
+    ],
+    "default": "charger-cgr-1a1"
   }
 ]

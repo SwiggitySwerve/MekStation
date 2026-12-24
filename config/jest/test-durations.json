@@ -137,6 +137,7 @@
   "scripts/miniatures/__tests__/galleryCatapultK5.test.ts": 710,
   "scripts/miniatures/__tests__/galleryCenterLens.test.ts": 5000,
   "scripts/miniatures/__tests__/galleryCenterRoof.test.ts": 910,
+  "scripts/miniatures/__tests__/galleryChargerGuns.test.ts": 15000,
   "scripts/miniatures/__tests__/galleryCheekBank.test.ts": 1580,
   "scripts/miniatures/__tests__/galleryChestBanks.test.ts": 1090,
   "scripts/miniatures/__tests__/galleryChestSeats.test.ts": 730,

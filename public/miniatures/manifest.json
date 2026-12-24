@@ -1227,6 +1227,13 @@
       "listing": "https://www.thingiverse.com/thing:3967995",
       "license": "https://creativecommons.org/licenses/by/4.0/",
       "note": "Daniel Graham (Dridge) describes this Hornet as a scratch build in Microsoft 3D Builder. Converted from the complete 10 mm print."
+    },
+    "charger-cgr-1a1": {
+      "title": "Dodger IIC - American Mecha",
+      "author": "Ellie_Valkyrie",
+      "listing": "https://www.printables.com/model/779780-dodger-iic-american-mecha",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "Also published at https://www.thingiverse.com/thing:6429690 under CC BY-NC-SA 4.0. Heavily adapted for MekStation. The legs were cut free at the hips and fitted with knee guards, shin plates, ankle hubs and split toes. A new pelvis, waist ring, chest, engine pack, framed cockpit, shoulders and clenched fists replace the upper print and its weapons. The guns attach separately to closed armor plates."
     }
   },
   "bodies": [
@@ -5172,6 +5179,51 @@
           "thumbnail": {
             "sha256": "f375165a7e9e6dffa7cfba20a282697c9dd1d8f6db94b215cf9d9605fce11d4a",
             "bytes": 14622
+          }
+        }
+      ]
+    },
+    {
+      "referenceId": "charger-cgr-1a1",
+      "chassis": "Charger",
+      "tonnage": 80,
+      "variantIds": [
+        "charger-c",
+        "charger-cgr-1a1",
+        "charger-cgr-1a2",
+        "charger-cgr-1a5",
+        "charger-cgr-1a9",
+        "charger-cgr-1l",
+        "charger-cgr-1x1",
+        "charger-cgr-2a2",
+        "charger-cgr-3k",
+        "charger-cgr-3kr",
+        "charger-cgr-c",
+        "charger-cgr-kmz",
+        "charger-cgr-sa5",
+        "charger-cgr-sb-challenger"
+      ],
+      "defaultModel": "charger-cgr-1a1",
+      "models": [
+        {
+          "id": "charger-cgr-1a1",
+          "name": "Charger",
+          "source": "charger-cgr-1a1",
+          "original": "Charger-CGR-1A1.stl",
+          "sourceHash": "740739203133bae8afb8bf26737870df3e0ff42c141a75494213b28995af3964",
+          "board": {
+            "sha256": "f3dbe323c14a98ff95703da1d748df560ac42c816f4ff8ac44f2cf3b5059b00f",
+            "bytes": 688428,
+            "triangles": 16822
+          },
+          "studio": {
+            "sha256": "0cd3c89f33d8d5d09e8d4c62f56caebacf72c751ae013002967b50b6da191b88",
+            "bytes": 1015272,
+            "triangles": 28308
+          },
+          "thumbnail": {
+            "sha256": "66e9d497310ac3d92b78e2b2be55b4779e8b4dcc34daa6d47bb2272fbcee4172",
+            "bytes": 14394
           }
         }
       ]
