@@ -196,7 +196,7 @@ function copyMegaMekBVCache() {
   copyRuntimeFile(megaMekBVCacheRelativePath, 'MegaMek BV cache');
 }
 
-// The custom server loads its source through tsx inside the standalone tree, so
+// The image carries the server's sources and bundles them from that copy, so
 // every file a source root imports from outside them must ship with it (public/
 // is copied whole).
 // #2655's src import of scripts/equipment-catalog/capital-bv.json was missing and
@@ -369,7 +369,6 @@ async function main() {
   assertExists(path.join(root, 'tsconfig.json'), 'TypeScript config');
   assertExists(path.join(root, 'public'), 'public assets');
   assertExists(path.join(root, 'src'), 'source tree');
-  assertExists(path.join(root, 'node_modules', 'tsx'), 'tsx runtime loader');
   assertExists(path.join(root, 'node_modules', 'ws'), 'WebSocket runtime');
   validateHydrationDestinations();
   const sourceClosure = collectSourceClosure();
@@ -518,7 +517,7 @@ async function main() {
   await copyPublicAssets();
   copyMegaMekBVCache();
   await copyNextStaticAssets();
-  // server.js loads these instead of compiling src through tsx at start. They
+  // server.js loads these: the image has no TypeScript loader. They
   // build from the image's own src/ copy, so their source maps name it.
   let serverRuntime;
   try {

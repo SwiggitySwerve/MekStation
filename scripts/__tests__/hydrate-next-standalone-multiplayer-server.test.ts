@@ -113,7 +113,7 @@ function prepareStandaloneFixture(root: string): void {
   writeFile(path.join(root, 'src/index.ts'), 'export {};');
   writeServerRuntimeEntries(root);
 
-  for (const runtimeDir of ['tsx', 'esbuild', 'ws', '@esbuild/win32-x64']) {
+  for (const runtimeDir of ['tsx', 'ws']) {
     writeFile(
       path.join(root, 'node_modules', runtimeDir, 'package.json'),
       '{}',
@@ -425,7 +425,7 @@ describe('hydrate-next-standalone-multiplayer-server', () => {
     };
     expect(sameFile('public/data/units/battlemechs/index.json')).toBe(true);
     expect(sameFile('src/index.ts')).toBe(true);
-    expect(sameFile('node_modules/tsx/index.js')).toBe(false);
+    expect(sameFile('node_modules/ws/index.js')).toBe(false);
     expect(sameFile('scripts/data-migration/megamek-bv-cache.json')).toBe(
       false,
     );
@@ -474,7 +474,6 @@ describe('hydrate-next-standalone-multiplayer-server', () => {
     // runHydrator's skipped native check prints one line before the summary.
     const summary = result.stdout.slice(result.stdout.indexOf('{'));
     expect(JSON.parse(summary).serverRuntime).toEqual(bundles);
-    // The fake tsx in the fixture exports nothing, so loading proves no tsx.
     const probe = spawnSync(
       NODE,
       [
@@ -634,7 +633,7 @@ describe('hydrate-next-standalone-multiplayer-server', () => {
   });
 
   it('copies every file src imports from outside src, transitively, into the standalone tree', () => {
-    // The multiplayer runtime loads src through tsx inside .next/standalone, so
+    // The multiplayer runtime's src has its copy inside .next/standalone, so
     // a src import into scripts/ must exist there too. #2655's catalogLoader
     // import of scripts/equipment-catalog/capital-bv.json was missing and every
     // socket failed with runtime-unavailable (2026-11-04 nightly, 58 E2E failures).
@@ -1042,15 +1041,15 @@ describe('standalone deployment contents', () => {
 
 describe('standalone loader closure', () => {
   it.each([false, true])(
-    'keeps nested loader tools and preserves Next-traced root tools (traced: %s)',
+    'keeps nested packages of a runtime package and preserves the Next-traced root copy (traced: %s)',
     (traced) => {
       const root = makeTempRoot();
       prepareStandaloneFixture(root);
       writePackage(
         root,
-        'node_modules/tsx',
+        'node_modules/ws',
         {
-          name: 'tsx',
+          name: 'ws',
           main: 'index.js',
           dependencies: { esbuild: '1.0.0' },
         },
@@ -1058,7 +1057,7 @@ describe('standalone loader closure', () => {
       );
       writePackage(
         root,
-        'node_modules/tsx/node_modules/esbuild',
+        'node_modules/ws/node_modules/esbuild',
         {
           name: 'esbuild',
           main: 'index.js',
@@ -1068,7 +1067,7 @@ describe('standalone loader closure', () => {
       );
       writePackage(
         root,
-        'node_modules/tsx/node_modules/@esbuild/test-platform',
+        'node_modules/ws/node_modules/@esbuild/test-platform',
         {
           name: '@esbuild/test-platform',
           main: 'index.js',
@@ -1098,7 +1097,7 @@ describe('standalone loader closure', () => {
       );
       expect(
         fs.existsSync(
-          path.join(image, 'node_modules/tsx/node_modules/esbuild/index.js'),
+          path.join(image, 'node_modules/ws/node_modules/esbuild/index.js'),
         ),
       ).toBe(true);
       if (traced)
@@ -1108,7 +1107,7 @@ describe('standalone loader closure', () => {
             'utf8',
           ),
         ).toBe('module.exports = 99;');
-      const probe = spawnSync(NODE, ['-e', "console.log(require('tsx'))"], {
+      const probe = spawnSync(NODE, ['-e', "console.log(require('ws'))"], {
         cwd: image,
         encoding: 'utf8',
       });
@@ -1117,6 +1116,23 @@ describe('standalone loader closure', () => {
       expect(probe.stdout.trim()).toBe('42');
     },
   );
+
+  it('leaves tsx, which server.js loads in a checkout only, out of the image', () => {
+    const root = makeTempRoot();
+    prepareStandaloneFixture(root);
+    fs.appendFileSync(
+      path.join(root, 'server.js'),
+      "\nfunction loadTypeScript() { require('tsx/cjs'); require('tsx/esm/api').register(); }",
+    );
+
+    const result = runHydrator(root);
+
+    expect(result.stderr).toBe('');
+    expect(result.status).toBe(0);
+    const packages = path.join(root, '.next/standalone/node_modules');
+    expect(fs.existsSync(path.join(packages, 'ws'))).toBe(true);
+    expect(fs.existsSync(path.join(packages, 'tsx'))).toBe(false);
+  });
 });
 
 describe('generated desktop outputs', () => {

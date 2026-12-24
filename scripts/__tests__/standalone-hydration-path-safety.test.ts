@@ -62,7 +62,7 @@ function prepareFixture(root: string): void {
     'preserve-before-preflight',
   );
 
-  for (const runtimeDir of ['tsx', 'esbuild', 'ws', '@esbuild/win32-x64']) {
+  for (const runtimeDir of ['ws']) {
     writeFile(
       path.join(root, 'node_modules', runtimeDir, 'package.json'),
       '{}',
@@ -72,7 +72,7 @@ function prepareFixture(root: string): void {
       'module.exports = {};',
     );
   }
-  writeFile(path.join(root, 'node_modules/tsx/sentinel.txt'), 'preserve-me');
+  writeFile(path.join(root, 'node_modules/ws/sentinel.txt'), 'preserve-me');
 }
 
 function makeDirectoryLink(source: string, target: string): void {
@@ -541,7 +541,7 @@ describe('standalone hydration path safety', () => {
       expect(result.stderr).toContain('Unsafe hydration destination');
       expect(result.stderr).toContain('symlink or junction');
       expect(
-        fs.readFileSync(path.join(source, 'tsx/sentinel.txt'), 'utf8'),
+        fs.readFileSync(path.join(source, 'ws/sentinel.txt'), 'utf8'),
       ).toBe('preserve-me');
       expect(
         fs.readFileSync(
@@ -567,13 +567,13 @@ describe('standalone hydration path safety', () => {
       expect(JSON.parse(result.stdout)).toMatchObject({ ok: true });
       expect(
         fs.readFileSync(
-          path.join(tmpRoot, '.next/standalone/node_modules/tsx/sentinel.txt'),
+          path.join(tmpRoot, '.next/standalone/node_modules/ws/sentinel.txt'),
           'utf8',
         ),
       ).toBe('preserve-me');
       expect(
         fs.readFileSync(
-          path.join(tmpRoot, 'node_modules/tsx/sentinel.txt'),
+          path.join(tmpRoot, 'node_modules/ws/sentinel.txt'),
           'utf8',
         ),
       ).toBe('preserve-me');
