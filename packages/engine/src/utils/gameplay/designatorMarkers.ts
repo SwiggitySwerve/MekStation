@@ -12,6 +12,7 @@ import type {
   IUnitGameState,
   IWeaponStatus,
 } from '@/types/gameplay';
+import type { WeaponFireMode } from '@/types/gameplay/IndirectFireInterfaces';
 
 import { findAvailableAmmoBin } from './ammoTracking/state';
 import {
@@ -109,13 +110,58 @@ export function iNarcRoundDamage(
     : weaponDamage;
 }
 
+const INARC_POD_MODES: readonly WeaponFireMode[] = [
+  'Direct',
+  'Haywire',
+  'Explosive',
+  'Nemesis',
+  'ECM',
+];
+
+/**
+ * The ammunition an iNarc launcher's shot takes in this mode, a homing pod as
+ * `Direct`. Undefined for another weapon, or without a mode.
+ */
+export function iNarcAmmunition(
+  weapon: IMarkingWeapon,
+  mode: WeaponFireMode | undefined,
+): string | undefined {
+  if (!mode || !INARC_POD_MODES.includes(mode) || !isINarcBeaconWeapon(weapon))
+    return undefined;
+  const pod = mode === 'Direct' ? 'homing' : mode.toLowerCase();
+  return `inarc-${pod}-pods`;
+}
+
+/**
+ * The pods a player picks from: those aboard with rounds left. None to pick
+ * when only homing pods are; undefined for another weapon.
+ */
+export function iNarcFireModes(
+  weapon: IMarkingWeapon,
+  ammoState: Readonly<Record<string, IAmmoSlotState>> | undefined,
+): readonly WeaponFireMode[] | undefined {
+  if (!isINarcBeaconWeapon(weapon)) return undefined;
+  const aboard = INARC_POD_MODES.filter((mode) =>
+    findAvailableAmmoBin(
+      ammoState ?? {},
+      iNarcAmmunition(weapon, mode)!,
+      weapon.id,
+    ),
+  );
+  return aboard.length === 1 && aboard[0] === 'Direct' ? [] : aboard;
+}
+
 /** The entry of a player's weapon list, with the damage of its next round. */
 export function iNarcLoadedStatus(
   weapon: IWeaponStatus,
   ammoState: Readonly<Record<string, IAmmoSlotState>> | undefined,
 ): IWeaponStatus {
   if (!ammoState || !isINarcBeaconWeapon(weapon)) return weapon;
-  const bin = findAvailableAmmoBin(ammoState, weapon.name, weapon.id);
+  const bin = findAvailableAmmoBin(
+    ammoState,
+    iNarcAmmunition(weapon, weapon.mode) ?? weapon.name,
+    weapon.id,
+  );
   return isINarcExplosiveAmmoWeaponType(bin?.binId)
     ? { ...weapon, damage: INARC_EXPLOSIVE_DAMAGE }
     : weapon;

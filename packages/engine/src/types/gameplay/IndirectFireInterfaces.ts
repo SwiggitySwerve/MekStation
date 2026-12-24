@@ -32,8 +32,9 @@ export type IndirectFireBasis = 'los' | 'narc' | 'inarc' | 'semi-guided-tag';
  * RISC laser pulse module to 'Pulse'. An LB-X autocannon fires a slug as
  * 'Direct' or a cluster round, and an Ultra or Rotary one a burst of that many
  * shots. A multi-missile launcher with both kinds of rounds fires short-range
- * ones as 'Direct' or long-range ones as 'LRM'; all others SHALL remain
- * 'Direct'.
+ * ones as 'Direct' or long-range ones as 'LRM'. An iNarc launcher fires a
+ * homing pod as 'Direct', or one of the other pods by its name; all others
+ * SHALL remain 'Direct'.
  */
 export const WEAPON_FIRE_MODES = [
   'Direct',
@@ -47,6 +48,10 @@ export const WEAPON_FIRE_MODES = [
   'Burst4',
   'Burst5',
   'Burst6',
+  'Haywire',
+  'Explosive',
+  'Nemesis',
+  'ECM',
 ] as const;
 
 export type WeaponFireMode = (typeof WEAPON_FIRE_MODES)[number];

@@ -39,6 +39,7 @@ export { resolveLiveWeaponLegalityRoster } from './criticalWeaponIdentity';
 import { itemAt } from '@/utils/indexed';
 
 import { isFlamer } from './damage/targetHeat';
+import { iNarcFireModes, isINarcBeaconWeapon } from './designatorMarkers';
 import { applyDestroyedArtemisFcsToWeapons } from './fireControlLoss';
 import { workingMachineGunArray } from './machineGunArrays';
 import { loadedWeapon, mmlFireModes } from './mmlRounds';
@@ -73,6 +74,11 @@ export function weaponFireModes(
   if (autocannon) return autocannon;
   const mml = mmlFireModes(weaponId, weaponName, unit?.ammoState);
   if (mml) return mml;
+  const pods = iNarcFireModes(
+    { id: weaponId, name: weaponName },
+    unit?.ammoState,
+  );
+  if (pods) return pods;
   return isIndirectFireCapable(weaponId, weaponName)
     ? ['Direct', 'Indirect']
     : [];
@@ -90,6 +96,11 @@ export function fireModeLabel(
 ): string {
   if (mode === 'Direct' && isFlamer(weaponId, weaponName)) return 'Damage';
   if (mode === 'Direct' && offered?.includes('LRM')) return 'SRM';
+  if (
+    mode === 'Direct' &&
+    isINarcBeaconWeapon({ id: weaponId, name: weaponName })
+  )
+    return 'Homing';
   return autocannonModeLabel(mode, weaponId, weaponName) ?? mode;
 }
 

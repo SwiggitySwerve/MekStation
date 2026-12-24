@@ -27,6 +27,7 @@ import {
 import { lbxAmmunition, shotsOfMode } from './autocannonModes';
 import { missSpendsAmmoAndHeat, roundsPerShot } from './clusterWeapons';
 import { shotMode } from './damage/targetHeat';
+import { iNarcAmmunition } from './designatorMarkers';
 import { d6RollerFromDice, type D6Roller, type DiceRoller } from './diceTypes';
 import { loseChargedPpcOnTwo } from './equipmentSwitch';
 import { calculateFiringArc } from './firingArc';
@@ -203,6 +204,10 @@ function processDeclaration(
         personal?.family ??
           mmlAmmunition(weaponId, weaponName, weaponData.mode, ammoState) ??
           lbxAmmunition(weaponId, weaponName, weaponData.mode) ??
+          iNarcAmmunition(
+            { id: weaponId, name: weaponName },
+            weaponData.mode,
+          ) ??
           weaponName,
         roundsPerShot(weaponId, weaponName) * shotsFired,
         weaponId,
