@@ -350,7 +350,20 @@ export function isRetold(
   if (event.type === GameEventType.AttackDeclared)
     return isResolved(events, index);
   if (FOLDED.has(event.type)) return true;
+  // Letting go: the row of the swarm's end tells it.
+  if (
+    event.type === GameEventType.PhysicalAttackResolved &&
+    payloadOf(event).attackType === 'stop-swarm' &&
+    events[index + 1]?.type === GameEventType.SwarmDismounted
+  )
+    return true;
   if (!previous) return false;
+  if (event.type === GameEventType.SwarmAttached)
+    return (
+      previous.type === GameEventType.PhysicalAttackResolved &&
+      payloadOf(previous).attackType === 'swarm' &&
+      payloadOf(previous).attackerId === payloadOf(event).unitId
+    );
   if (event.type === GameEventType.PSRResolved && event.payload)
     return isMootCheck(event, previous);
   // The bog-down row already says the unit is stuck.

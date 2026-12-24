@@ -217,6 +217,7 @@ function rowParts(
     case GameEventType.PhysicalAttackResolved: {
       const melee = event.payload as IPhysicalAttackResolvedPayload;
       if (typeof melee.attackType !== 'string') return undefined;
+      const swarms = melee.attackType === 'swarm';
       const kind = physicalAttackTypeLabel(melee.attackType).replace(
         /[-_]/g,
         ' ',
@@ -224,12 +225,15 @@ function rowParts(
       return {
         icon: melee.hit ? 'attack' : 'miss',
         actor: unit(melee.attackerId),
-        text: kind.charAt(0).toUpperCase() + kind.slice(1),
+        text: swarms ? 'Swarm' : kind.charAt(0).toUpperCase() + kind.slice(1),
         target: unit(melee.targetId),
         roll: rollComparison(melee.roll, melee.toHitNumber).trim(),
-        result: melee.hit
-          ? (damageAt(melee.damage, melee.location) ?? 'Hit')
-          : 'Miss',
+        // Attaching does no damage of its own.
+        result: !melee.hit
+          ? 'Miss'
+          : swarms
+            ? undefined
+            : (damageAt(melee.damage, melee.location) ?? 'Hit'),
         muted: !melee.hit,
       };
     }

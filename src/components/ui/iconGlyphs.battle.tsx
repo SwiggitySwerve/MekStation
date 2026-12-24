@@ -158,7 +158,7 @@ export const battleGlyphs = {
   fall: (
     <path d="M2 21h20M9 3l6 4-6 10-6-4 6-10ZM16 4c4 2 5 6 5 11m-3-2 3 3 2-4" />
   ),
-  skid: <path d="M8 3c-5 6 5 11 0 18M17 3c-5 6 5 11 0 18" />,
+  skid: <path d="M2 13c5 0 4-7 9-7h10m-4-4 4 4-4 4M2 21c5 0 4-7 9-7h7" />,
   sideslip: <path d="M3 5v14M7 8v8M11 12h11m-5-5 5 5-5 5" />,
   bogged: (
     <path d="M12 2v10m-4-4 4 4 4-4M2 17q2.5-3 5 0t5 0 5 0 5 0M2 22q2.5-3 5 0t5 0 5 0 5 0" />

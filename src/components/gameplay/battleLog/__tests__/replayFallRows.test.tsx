@@ -271,6 +271,37 @@ it.each<[GameEventType, object, string]>([
   expect(line.replace(' Atlas', '')).toBe(expected);
 });
 
+it('tells a swarm and its end in one row each', () => {
+  const melee = (id: number, attackType: string) =>
+    event(id, T.PhysicalAttackResolved, {
+      attackerId: 'p1',
+      targetId: 'e1',
+      attackType,
+      roll: 8,
+      toHitNumber: 6,
+      hit: true,
+      damage: 0,
+    });
+  const swarm = { unitId: 'p1', targetUnitId: 'e1' };
+  const events = [
+    opening,
+    melee(1, 'swarm'),
+    event(2, T.SwarmAttached, { ...swarm, rollTotal: 8, targetNumber: 6 }),
+    melee(3, 'stop-swarm'),
+    event(4, T.SwarmDismounted, {
+      ...swarm,
+      cause: 'let_go',
+      dismountDamage: 0,
+    }),
+  ];
+  const lines = drawn(events);
+  expect(lines).toHaveLength(2);
+  expect(lines[0]).toBe('<swarm> Atlas → Unidentified unit');
+  expect(rows(events)[0].roll).toBe('(rolled 8, needed 6+)');
+  expect(lines[1]).toMatch(/^<swarm> Atlas → .+let go$/);
+  expectCovered(events);
+});
+
 it('names the icon on hover and for a screen reader', () => {
   const [row] = rows([
     opening,
