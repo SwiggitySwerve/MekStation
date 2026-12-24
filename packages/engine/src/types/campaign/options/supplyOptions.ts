@@ -77,6 +77,35 @@ export const SUPPLY_OPTIONS = byKey([
     'Maintain Conventional Infantry',
     'Conventional infantry needs maintenance and costs money for it. Turned off, soldiers look after their own gear. Battle armor always needs it.',
   ),
+  // 117.
+  number(
+    'defaultMaintenanceTime',
+    'Maintenance Time',
+    'Each step above 1 gives a maintenance check another hour of work and makes it 1 easier.',
+    { min: 1, max: 4, step: 1 },
+  ),
+  // 298.
+  toggle(
+    'publishedRefitsOnly',
+    'Published Refits Only',
+    'A refit can only be ordered when the finished unit matches a published design of the same chassis and weight.',
+  ),
+  // 799-803.
+  toggle(
+    'usePlanetaryCostReductions',
+    'Cheaper Planets',
+    'Refits cost half on a planet with a standard or great hiring hall, and three quarters on one with a minor hall. There is no repair fee here to lower.',
+  ),
+  toggle(
+    'planetaryCostReductionsOnContract',
+    'Cheaper Planets On Contract',
+    'Refits are also cheaper while a contract runs.',
+  ),
+  toggle(
+    'planetaryCostReductionsForMaintenance',
+    'Cheaper Maintenance Too',
+    'Maintenance is cheaper on the same planets, but never while a contract runs.',
+  ),
   // 103-111.
   number(
     'maintenanceCheckModifier',

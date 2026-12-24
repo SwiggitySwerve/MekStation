@@ -74,6 +74,7 @@ export function createDefaultCampaignOptions(): ICampaignOptions {
     unrepairablePartsValueMultiplier: 0.1,
     cancelledOrderRefundMultiplier: 0.5,
     allowInnerSpherePurchases: true,
+    publishedRefitsOnly: false,
     clanAcquisitionPenalty: 0,
     innerSphereAcquisitionPenalty: 0,
     maxAcquisitions: 0,
@@ -100,6 +101,7 @@ export function createDefaultCampaignOptions(): ICampaignOptions {
     contractBattleLossMultiplier: 1,
     contractTransportMultiplier: 1,
     contractSalvageMultiplier: 1,
+    repaySalvageOverage: false,
     // MekHQ e7adc2c6f CampaignOption.java, lines in options/supplyOptions.ts
     // and options/payOptions.ts.
     // MekHQ starts at 'Tech' with a hired staff; a company here starts without one.
@@ -112,6 +114,12 @@ export function createDefaultCampaignOptions(): ICampaignOptions {
     reportEveryPlanetSearched: false,
     holdDeliveriesInTransit: false,
     techniciansMaintainInfantry: false,
+    usePlanetaryCostReductions: false,
+    planetaryCostReductionsOnContract: false,
+    planetaryCostReductionsForMaintenance: false,
+    // MekHQ starts at 4 (CampaignOption.java:117); a check here has always
+    // taken the time of 1, which a new campaign keeps until it chooses.
+    defaultMaintenanceTime: 1,
     maintenanceCheckModifier: -1,
     maintenanceByQuality: true,
     gentleMaintenanceDamage: false,
@@ -148,6 +156,7 @@ export function createDefaultCampaignOptions(): ICampaignOptions {
     contractPayBySaleValue: false,
     contractPayDiminishing: false,
     contractPayWithoutInfantry: false,
+    contractPayByUnitType: false,
     battleLossPaysSaleValue: false,
     standingChangesHousing: true,
     standingChangesUnitMarket: true,

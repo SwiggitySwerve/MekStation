@@ -5,8 +5,9 @@
  *
  * A component costs its equipment catalog price, and a round its share of its
  * bin's price. Armor, structure and frame parts are priced from the unit they
- * are for (`systemPartCost.ts`), and a replacement trooper as a recruit. What neither prices, and any such part ordered
- * for no unit, takes a flat stand-in rate, which `isStandInPrice` tells.
+ * are for (`systemPartCost.ts`), and a replacement trooper as a recruit, who
+ * for a squad comes on top of his suit. What neither catalog nor unit prices,
+ * and any such part ordered for no unit, takes a flat stand-in rate, which `isStandInPrice` tells.
  * Prices come from the catalog files built into the app, so the browser and the
  * server agree. Labor is free and parts already in stores cost nothing.
  */
@@ -127,35 +128,30 @@ export function isStandInPrice(part: string, design?: IPartDesign): boolean {
 }
 
 /**
- * What unnamed soldiers for a platoon cost: two months of a soldier's salary
- * each, as MekHQ e7adc2c6f prices a recruit (RecruitmentCosts.java:42), and
- * nothing where the campaign does not pay for hiring. Like a recruit's price it
- * reads the salary table even where the campaign pays everyone alike.
+ * What unnamed recruits of one trade cost: two months of its salary each, as
+ * MekHQ e7adc2c6f prices a recruit (RecruitmentCosts.java:42), and nothing
+ * where the campaign does not pay for hiring. Like a recruit's price it reads
+ * the salary table even where the campaign pays everyone alike.
  */
-function replacementTroopersPrice(
+function recruitsPrice(
   options: ICampaignOptions,
+  role: CampaignPersonnelRole,
   quantity: number,
 ): number {
   if (options.payForRecruitment === false) return 0;
-  const salary = getBaseSalaryForRole(CampaignPersonnelRole.SOLDIER, options);
+  const salary = getBaseSalaryForRole(role, options);
   return Math.round(quantity * RECRUIT_SALARY_MONTHS * salary);
 }
 
-/**
- * Whole C-bills for `quantity` of one part. `design` is the unit the part is
- * for; an order for stores has none, so only the part's own technology raises
- * the price and a part priced by the unit takes its stand-in.
- */
-export function supplyPrice(
+/** `supplyPrice` of a part itself, without anyone who comes with it. */
+function goodsPrice(
   options: ICampaignOptions,
   kind: SupplyKind,
   partId: string,
   quantity: number,
-  design: IPartDesign = {},
+  design: IPartDesign,
   listed?: number,
 ): number {
-  if (partIdFor(partId) === REPLACEMENT_TROOPER)
-    return replacementTroopersPrice(options, quantity);
   const pays =
     kind === 'ammo' ? options.payForAmmunition : options.payForRepairs;
   return pays
@@ -169,8 +165,34 @@ export function supplyPrice(
 }
 
 /**
- * What the campaign pays for `quantity` of a part ordered for stores. Without
- * the `design` of a unit, a part priced by the unit takes its stand-in.
+ * Whole C-bills for `quantity` of one part. `design` is the unit the part is
+ * for; an order for stores has none, so only the part's own technology raises
+ * the price and a part priced by the unit takes its stand-in. A battle suit
+ * also pays for the recruit who wears it, as MekHQ hires one for each dead
+ * trooper (Unit.java:6546-6554).
+ */
+export function supplyPrice(
+  options: ICampaignOptions,
+  kind: SupplyKind,
+  partId: string,
+  quantity: number,
+  design: IPartDesign = {},
+  listed?: number,
+): number {
+  const id = partIdFor(partId);
+  if (id === REPLACEMENT_TROOPER)
+    return recruitsPrice(options, CampaignPersonnelRole.SOLDIER, quantity);
+  const goods = goodsPrice(options, kind, partId, quantity, design, listed);
+  return isSuit(id)
+    ? goods +
+        recruitsPrice(options, CampaignPersonnelRole.BATTLE_ARMOUR, quantity)
+    : goods;
+}
+
+/**
+ * What `quantity` of a part in stores is worth as an order, which a sale pays
+ * from. A suit is sold without the recruit who came with it. Without the
+ * `design` of a unit, a part priced by the unit takes its stand-in.
  */
 export function orderedPartPrice(
   options: ICampaignOptions,
@@ -180,7 +202,9 @@ export function orderedPartPrice(
 ): number {
   const partId = partIdFor(part);
   const kind = supplyKindOf(partId);
-  return supplyPrice(options, kind, partId, quantity, design);
+  return isSuit(partId)
+    ? goodsPrice(options, kind, partId, quantity, design ?? {})
+    : supplyPrice(options, kind, partId, quantity, design);
 }
 
 type Orderer = Pick<ICampaign, 'options'> &
@@ -240,12 +264,17 @@ export function unitPartOrder(
   return priced.toSorted((a, b) => cost(b) - cost(a))[0] ?? {};
 }
 
-/** Whole C-bills for a refit, from the fixed estimate of its order. */
+/**
+ * Whole C-bills for a refit, from the fixed estimate of its order.
+ * `planetShare` is what a planet's cost reduction leaves to pay
+ * (planetaryCostShare); 1 is all.
+ */
 export function refitPrice(
   options: ICampaignOptions,
   estimatedCost: number,
+  planetShare: number,
 ): number {
   return options.payForRepairs
-    ? Math.round(estimatedCost * options.repairCostMultiplier)
+    ? Math.round(estimatedCost * options.repairCostMultiplier * planetShare)
     : 0;
 }

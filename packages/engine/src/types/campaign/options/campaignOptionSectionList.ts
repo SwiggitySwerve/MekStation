@@ -140,12 +140,17 @@ export const CAMPAIGN_OPTION_SECTIONS: readonly IOptionSection[] = [
       {
         key: 'contractPayBasis',
         whenAbsent: 'work',
-        ...on.contractsOffered,
+        ...on.paidByBasis,
         choices: [
           { value: 'work', label: 'Kind Of Work' },
           { value: 'payroll', label: 'Payroll' },
           { value: 'equipment', label: 'Unit Prices' },
         ],
+      },
+      {
+        key: 'contractPayByUnitType',
+        about: ['units'],
+        ...on.contractsOffered,
       },
       {
         key: 'contractEquipmentPercent',
@@ -175,6 +180,7 @@ export const CAMPAIGN_OPTION_SECTIONS: readonly IOptionSection[] = [
       { key: 'battleLossPaysSaleValue', about: ['units'] },
       { key: 'contractTransportMultiplier', ...on.contractsOffered },
       { key: 'contractSalvageMultiplier', ...on.contractsOffered },
+      { key: 'repaySalvageOverage' },
       { key: 'useAtBScenarios' },
       { key: 'difficultyMultiplier', ...on.weeklyBattles },
       { key: 'useContractEvents', ...on.weeklyBattles },

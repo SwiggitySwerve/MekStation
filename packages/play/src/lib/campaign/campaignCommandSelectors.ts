@@ -29,6 +29,7 @@ import type { Transaction } from '@/types/campaign/Transaction';
 import { DEFAULT_DAILY_SALARY } from '@/lib/campaign/dayReportTypes';
 import { normalizeMarketOffers } from '@/lib/campaign/markets/offerLifecycle';
 import { isRosterPilotPaid } from '@/lib/campaign/personnel/statusRules';
+import { planetaryCostShare } from '@/lib/campaign/planetaryCostReductions';
 import { maintenanceToday } from '@/lib/finances/FinanceService';
 import {
   monthlyPeacetimeCosts,
@@ -181,6 +182,7 @@ export function selectDailyCostProjection(
   const maintenance = Math.round(
     maintenanceToday(campaign).costOf(
       rootForce ? getAllUnits(rootForce, campaign.forces) : [],
+      planetaryCostShare(campaign, 'maintenance'),
     ),
   );
 

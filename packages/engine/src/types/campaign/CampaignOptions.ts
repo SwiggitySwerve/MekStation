@@ -134,6 +134,7 @@ export interface ICampaignOptions
   readonly unrepairablePartsValueMultiplier?: number;
   readonly cancelledOrderRefundMultiplier?: number;
   readonly allowInnerSpherePurchases?: boolean;
+  readonly publishedRefitsOnly?: boolean;
   readonly clanAcquisitionPenalty?: number;
   readonly innerSphereAcquisitionPenalty?: number;
   readonly maxAcquisitions?: number;
@@ -162,6 +163,7 @@ export interface ICampaignOptions
   readonly contractBattleLossMultiplier?: number;
   readonly contractTransportMultiplier?: number;
   readonly contractSalvageMultiplier?: number;
+  readonly repaySalvageOverage?: boolean;
   /** Who looks for parts; 'nobody' rolls at fixed odds, as older saves do. */
   readonly partSearchSkill?:
     | 'anyTech'
@@ -177,6 +179,12 @@ export interface ICampaignOptions
   readonly reportEveryPlanetSearched?: boolean;
   readonly holdDeliveriesInTransit?: boolean;
   readonly techniciansMaintainInfantry?: boolean;
+  /** Cheaper refits, and maintenance, on planets with a hiring hall. */
+  readonly usePlanetaryCostReductions?: boolean;
+  readonly planetaryCostReductionsOnContract?: boolean;
+  readonly planetaryCostReductionsForMaintenance?: boolean;
+  /** The extra time of a maintenance check, 1 for none to 4. */
+  readonly defaultMaintenanceTime?: number;
   readonly maintenanceCheckModifier?: number;
   readonly maintenanceByQuality?: boolean;
   readonly gentleMaintenanceDamage?: boolean;
@@ -206,6 +214,7 @@ export interface ICampaignOptions
   readonly contractPayBySaleValue?: boolean;
   readonly contractPayDiminishing?: boolean;
   readonly contractPayWithoutInfantry?: boolean;
+  readonly contractPayByUnitType?: boolean;
   readonly battleLossPaysSaleValue?: boolean;
   readonly standingChangesHousing?: boolean;
   readonly standingChangesUnitMarket?: boolean;
