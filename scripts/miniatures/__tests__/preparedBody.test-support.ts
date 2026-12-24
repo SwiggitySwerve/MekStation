@@ -25,7 +25,7 @@ import { encodeMiniature } from '../encode';
 import { assetId } from '../mounts/bodies';
 import { preparedBodyId } from '../mounts/build';
 import { hash } from '../preview';
-import { readGlbCopyright } from '../verify';
+import { readGlbCopyright } from '../readAsset';
 
 export type IMountManifestAsset = IMiniatureAsset & { mountTrial: IMountTrial };
 
