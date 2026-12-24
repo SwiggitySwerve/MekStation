@@ -1051,9 +1051,12 @@ test.describe('multiplayer live vault-auth flow', () => {
       for (const page of viewers) {
         await expect(page.getByTestId('phase-name')).toHaveText('Shooting');
       }
-      await spectatorPage
-        .getByTestId('unit-token-opponent-1-battlemaster-blr-1g')
-        .click();
+      // The marker over the acting unit never rests, so tap the other one.
+      const idleUnit =
+        first === hostPage
+          ? 'opponent-1-battlemaster-blr-1g'
+          : 'player-1-warhammer-whm-6r';
+      await spectatorPage.getByTestId(`unit-token-${idleUnit}`).click();
       await expect(
         spectatorPage.getByTestId('tabletop-label-target-marker'),
       ).toHaveCount(0);
