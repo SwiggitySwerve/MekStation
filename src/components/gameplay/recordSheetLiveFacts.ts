@@ -28,6 +28,7 @@ import {
   getLocationDisplayName,
   getStandardLocations,
 } from '@/utils/gameplay/hitLocation';
+import { infantryKind } from '@/utils/gameplay/infantry/identity';
 import {
   weaponsWithArrays,
   workingMachineGunArray,
@@ -228,6 +229,25 @@ export function vehicleCrewState(
       : []),
     ...(stunned > 0 ? [`Stunned, ${plural(stunned, 'Turn')}`] : []),
   ];
+}
+
+export type PilotOrCrewState =
+  | { readonly kind: 'pilot'; readonly wounds: number }
+  | { readonly kind: 'crew'; readonly text: string };
+
+/**
+ * Who runs a unit and how they are: a vehicle crew's state in words, or the
+ * wounds of a pilot. Undefined for a platoon or a squad, which has neither.
+ */
+export function pilotOrCrewState(
+  unit: IUnitGameState,
+): PilotOrCrewState | undefined {
+  if (infantryKind({ combatStateKind: unit.combatState?.kind }))
+    return undefined;
+  const crew = vehicleCrewState(unit);
+  return crew
+    ? { kind: 'crew', text: crew.join(' · ') || 'Unhurt' }
+    : { kind: 'pilot', wounds: unit.pilotWounds };
 }
 
 /** The name of the place a vehicle was hit, or undefined for any other place. */

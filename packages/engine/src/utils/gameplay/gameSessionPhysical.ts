@@ -24,6 +24,7 @@ import type {
 } from './gameSessionPhysicalHelpers';
 
 import { dislodgeFromDownedFlyers } from './battlearmor/swarmDislodge';
+import { collapseBuildings } from './buildingCollapse';
 import { resolveBuildingStrikes } from './buildingStrike';
 import { d6RollerFromDice, type DiceRoller } from './diceTypes';
 import {
@@ -86,6 +87,7 @@ import {
   physicalResolutionStarted,
   isEarlyPhysical,
 } from './physicalTiming';
+import { applyChangedSessionTerrain } from './sessionTerrain';
 import { appendImplantReactions } from './suicideImplants';
 
 type PhysicalAttackRestrictionResolver = (
@@ -423,9 +425,17 @@ export function resolveAllPhysicalAttacks(
     resolved,
     d6RollerFromDice(diceRoller),
   );
-  return appendImplantReactions(
+  // A strike, or what a building took for its occupants, may bring it down.
+  const collapsed = collapseBuildings(
     settled,
-    settled.events.slice(session.events.length),
+    session.events.length,
+    d6RollerFromDice(diceRoller),
+    grid,
+  );
+  applyChangedSessionTerrain(grid, session, collapsed);
+  return appendImplantReactions(
+    collapsed,
+    collapsed.events.slice(session.events.length),
     { d6Roller: d6RollerFromDice(diceRoller), grid },
   );
 }

@@ -21,7 +21,7 @@ import type {
   IPhysicalAttackChoice,
   IPhysicalAttackOrder,
 } from './IAIPlayer';
-import type { IBotBehavior, IAIUnitState, IMove } from './types';
+import type { IBotBehavior, IAIUnitState, IMove, IWeapon } from './types';
 
 import { SeededRandom } from '../core/SeededRandom';
 import { chooseAim } from './AIAimedShot';
@@ -36,7 +36,7 @@ import {
   resolveTierParameters,
 } from './AITierRegistry';
 import { collectWeaponModes } from './AIWeaponModeSelector';
-import { AttackAI } from './AttackAI';
+import { applyHeatBudget, AttackAI } from './AttackAI';
 import { turnTorsoToBestVolley } from './AttackAI.twist';
 import { selectCoordinatedTarget } from './BotPlayerAttackDecision';
 import {
@@ -57,6 +57,7 @@ import {
   weighedAgainstShooting,
 } from './BotPlayerPhysical';
 import {
+  computeMovementHeat,
   computeRetreatSignals,
   createVoluntaryGoProneEvent,
   VITAL_COMPONENT_TYPES,
@@ -65,6 +66,7 @@ import {
   expectedVolleyDamage,
   type IVolleyRules,
   planVolley,
+  weaponsAgainst,
 } from './BotPlayerVolley';
 import { MoveAI } from './MoveAI';
 import { withBackwardWalks } from './MoveAI.movement';
@@ -514,6 +516,43 @@ export class BotPlayer implements IAIPlayer {
           : {}),
       },
     };
+  }
+
+  /** What `attack` is expected to do, to compare it with another use of the guns. */
+  volleyWorth(
+    attacker: IAIUnitState,
+    targets: readonly IAIUnitState[],
+    attack: IAttackEvent,
+    grid?: IHexGrid,
+  ): number {
+    const { frontTurretFacing, secondaryFacing, targetId, weapons } =
+      attack.payload;
+    const target = targets.find(({ unitId }) => unitId === targetId);
+    if (!target) return 0;
+    const aimed = {
+      ...attacker,
+      ...(secondaryFacing === undefined ? {} : { secondaryFacing }),
+      ...(frontTurretFacing === undefined ? {} : { frontTurretFacing }),
+    };
+    return expectedVolleyDamage(
+      aimed,
+      target,
+      weaponsAgainst(aimed, target).filter(({ id }) => weapons.includes(id)),
+      grid,
+    );
+  }
+
+  /** The weapons, best first to keep, that this behavior's heat allows. */
+  withinHeat(
+    attacker: IAIUnitState,
+    weapons: readonly IWeapon[],
+  ): readonly IWeapon[] {
+    return applyHeatBudget(
+      weapons,
+      attacker.heat,
+      computeMovementHeat(attacker.movementType, attacker.hexesMoved),
+      heatBudgetBeforeSinks(attacker, this.behavior),
+    );
   }
 
   private get volleyRules(): IVolleyRules {

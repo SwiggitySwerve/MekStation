@@ -137,12 +137,16 @@ export function smallUnitDamageGroups(
 /**
  * What a hit does on average, for previews and the computer player: undefined
  * where `smallUnitDamageGroups` is. Against a platoon it counts the troopers
- * lost in open ground.
+ * lost in open ground, or in a building that takes `absorption` of each hit.
  */
 export function averageSmallUnitDamage(
   shot: Omit<ISmallUnitShot, 'd6Roller'>,
+  absorption = 0,
 ): number | undefined {
-  const groups = smallUnitDamageGroups({ ...shot, d6Roller: () => 3.5 });
+  const groups = smallUnitDamageGroups({
+    ...shot,
+    d6Roller: () => 3.5,
+  })?.map((damage) => Math.max(0, damage - absorption));
   if (!groups) return undefined;
   const { combatState } = shot.target;
   if (combatState?.kind !== 'platoon')
@@ -155,7 +159,7 @@ export function averageSmallUnitDamage(
         sum +
         platoonCasualties({
           points,
-          inOpen: true,
+          inOpen: absorption === 0,
           damageDivisor,
           areaEffect: false,
         }),

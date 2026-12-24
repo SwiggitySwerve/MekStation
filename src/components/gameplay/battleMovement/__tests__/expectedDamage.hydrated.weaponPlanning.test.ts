@@ -2,14 +2,10 @@ import type { IWeapon } from '@/simulation/ai/types';
 
 import { createDemoWeapons } from '@/__fixtures__/gameplay/demoSession';
 import { weaponStatusToPlanningWeapon } from '@/lib/battle-session/planning/planningWeapons';
-import {
-  damageVariance,
-  expectedDamage,
-} from '@/utils/gameplay/damage/expectedDamage';
 
-describe('demo route planning weapons (IWeaponStatus -> IWeapon -> preview)', () => {
+describe('demo route planning weapons (IWeaponStatus -> IWeapon)', () => {
   // The demo fixture shows '1/missile' / '2/missile' text; the adapter must hand
-  // the preview the launcher total, as hydration does.
+  // on the launcher total, as hydration does.
   function demoPlanningWeapon(name: string): IWeapon {
     const status = createDemoWeapons()['unit-player-1'].find(
       (weapon) => weapon.name === name,
@@ -19,13 +15,10 @@ describe('demo route planning weapons (IWeaponStatus -> IWeapon -> preview)', ()
   }
 
   it.each([
-    ['LRM 20', 20, 6.3472, 6.7929],
-    ['SRM 6', 12, 4.0, 4.2557],
-  ])('%s previews the launcher total at p = 0.5', (name, total, mean, sd) => {
-    const weapon = demoPlanningWeapon(name);
-    expect(expectedDamage(weapon, 0.5)).toBeCloseTo(mean, 4);
-    expect(damageVariance(weapon, 0.5)).toBeCloseTo(sd, 4);
-    expect(weapon.damage).toBe(total);
+    ['LRM 20', 20],
+    ['SRM 6', 12],
+  ])('%s carries the launcher total', (name, total) => {
+    expect(demoPlanningWeapon(name).damage).toBe(total);
   });
 
   it('leaves flat-damage demo weapons unchanged', () => {

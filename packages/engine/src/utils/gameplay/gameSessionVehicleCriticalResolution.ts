@@ -241,6 +241,9 @@ function resolveOneVehicleCritical(
         ? 15
         : explosionDamageNow(gun.id, gun.name, unit)
       : 0;
+  // Ammunition wrecks nothing by itself: its blast, in the events that follow,
+  // decides whether the vehicle stands.
+  const cooksOff = critResult.ammoExplosion;
   const critical = emitVehicleCriticalEvents(
     input.output,
     input.targetId,
@@ -251,27 +254,78 @@ function resolveOneVehicleCritical(
     explosion,
   );
 
-  if (critResult.ammoExplosion) {
-    emitAmmoExplosionEvent(
-      input.output,
-      input.targetId,
-      input.location,
-      selectExplosiveAmmoForVehicle(unit.ammoState, input.location),
-      'CritInduced',
-    );
-  }
-
   const after = {
-    vehicle: critResult.state,
+    vehicle: cooksOff ? state : critResult.state,
     unit: critical ? applyCriticalHitToUnit(unit, critical) : unit,
     kinds: [critResult.applied.kind],
     moreRolls: 0,
   };
   return withFragileFuel(
     input,
-    explosion > 0 ? explodeWeapon(input, after, explosion) : after,
+    cooksOff
+      ? explodeVehicleAmmo(input, after)
+      : explosion > 0
+        ? explodeWeapon(input, after, explosion)
+        : after,
     engineType,
   );
+}
+
+/**
+ * An ammunition critical empties every bin, and the explosive ones go off
+ * together at the location of the critical (TWGameManager.java:22343-22372).
+ * The blast is any explosion inside the vehicle: see `explodeWeapon`.
+ */
+function explodeVehicleAmmo(
+  input: IVehicleBlastInput,
+  after: ReturnType<typeof resolveOneVehicleCritical>,
+): ReturnType<typeof resolveOneVehicleCritical> {
+  let { unit } = after;
+  let damage = 0;
+  for (const bin of Object.values(unit.ammoState ?? {})) {
+    if (bin.remainingRounds <= 0) continue;
+    if (bin.isExplosive) damage += computeAmmoExplosionDamage(bin);
+    unit = emptyBin(input, unit, bin, input.location, 'CritInduced');
+  }
+  const blast = explodeWeapon(input, { ...after, unit }, damage);
+  return blast.vehicle.destroyed
+    ? {
+        ...blast,
+        vehicle: { ...blast.vehicle, destructionCause: 'ammo_explosion' },
+      }
+    : blast;
+}
+
+/** Record that a bin has gone up, or been lost, and leave it empty. */
+function emptyBin(
+  { output, targetId }: IVehicleBlastInput,
+  unit: IUnitGameState,
+  bin: IAmmoSlotState,
+  location: VehicleArmorLocation,
+  source: 'CritInduced' | 'DumpingHit',
+): IUnitGameState {
+  if (bin.isExplosive || source === 'DumpingHit')
+    emitAmmoExplosionEvent(output, targetId, location, bin, source);
+  output.emit(
+    createAmmoConsumedEvent(
+      output.gameId,
+      output.nextSequence,
+      output.turn,
+      GamePhase.WeaponAttack,
+      targetId,
+      bin.binId,
+      bin.weaponType,
+      bin.remainingRounds,
+      0,
+    ),
+  );
+  return {
+    ...unit,
+    ammoState: {
+      ...unit.ammoState,
+      [bin.binId]: { ...bin, remainingRounds: 0 },
+    },
+  };
 }
 
 /** What a blast inside a vehicle needs of the hit that set it off. */
@@ -293,36 +347,9 @@ export function explodeDumpingVehicleAmmo(
   struck: IStruckVehicle,
 ): IStruckVehicle {
   let { vehicle, unit } = struck;
-  const { output, targetId } = input;
   for (const bin of dumpingBinsHit(unit, [input.location])) {
     if (vehicle.destroyed) break;
-    emitAmmoExplosionEvent(
-      output,
-      targetId,
-      VehicleLocation.BODY,
-      bin,
-      'DumpingHit',
-    );
-    output.emit(
-      createAmmoConsumedEvent(
-        output.gameId,
-        output.nextSequence,
-        output.turn,
-        GamePhase.WeaponAttack,
-        targetId,
-        bin.binId,
-        bin.weaponType,
-        bin.remainingRounds,
-        0,
-      ),
-    );
-    unit = {
-      ...unit,
-      ammoState: {
-        ...unit.ammoState,
-        [bin.binId]: { ...bin, remainingRounds: 0 },
-      },
-    };
+    unit = emptyBin(input, unit, bin, VehicleLocation.BODY, 'DumpingHit');
     if (!input.targetDefinition?.vehicleInit?.hasCase) {
       vehicle = {
         ...vehicle,
@@ -606,6 +633,7 @@ function emitVehicleCriticalEvents(
       ...critical.payload,
       ...(crit.kind === 'turret_jammed' ? { clearableTurretJam: true } : {}),
       ...(explosion ? { explosionDamage: explosion } : {}),
+      ...(crit.kind === 'ammo_explosion' ? { blastFollows: true } : {}),
     },
   });
 
@@ -673,7 +701,7 @@ function emitAmmoExplosionEvent(
   output: INativeHitEventWriter,
   targetId: string,
   location: VehicleArmorLocation | VehicleLocation,
-  explodedAmmo: IAmmoSlotState | undefined,
+  explodedAmmo: IAmmoSlotState,
   source: 'CritInduced' | 'DumpingHit',
 ): void {
   output.emit(
@@ -686,13 +714,11 @@ function emitAmmoExplosionEvent(
       location,
       computeAmmoExplosionDamage(explodedAmmo),
       source,
-      explodedAmmo
-        ? {
-            binId: explodedAmmo.binId,
-            weaponType: explodedAmmo.weaponType,
-            roundsDestroyed: explodedAmmo.remainingRounds,
-          }
-        : undefined,
+      {
+        binId: explodedAmmo.binId,
+        weaponType: explodedAmmo.weaponType,
+        roundsDestroyed: explodedAmmo.remainingRounds,
+      },
     ),
   );
 }
@@ -761,22 +787,6 @@ function hasExplosiveAmmoForVehicle(
   );
 }
 
-function selectExplosiveAmmoForVehicle(
-  ammoState: Record<string, IAmmoSlotState> | undefined,
-  location: VehicleArmorLocation,
-): IAmmoSlotState | undefined {
-  const bins = Object.values(ammoState ?? {});
-  return (
-    bins.find(
-      (bin) =>
-        bin.location === location && bin.isExplosive && bin.remainingRounds > 0,
-    ) ?? bins.find((bin) => bin.isExplosive && bin.remainingRounds > 0)
-  );
-}
-
-function computeAmmoExplosionDamage(ammo: IAmmoSlotState | undefined): number {
-  if (!ammo) {
-    return 0;
-  }
+function computeAmmoExplosionDamage(ammo: IAmmoSlotState): number {
   return ammo.remainingRounds * (ammo.damagePerRound ?? 1);
 }
