@@ -49,6 +49,7 @@ import {
 } from '@/types/gameplay';
 import { hashState } from '@/utils/events/hashUtils';
 import { assertBattleOpeningMatches } from '@/utils/gameplay/battleOpening';
+import { isStrikeId } from '@/utils/gameplay/buildingStrikeOrder';
 import {
   appendEvent,
   createGameSession,
@@ -251,7 +252,10 @@ export function resolveCampaignAction(
     ].find((unit) => unit.id === action.attackerId);
     if (
       action.weaponIds.some(
-        (id) => !shooter?.weapons.some((weapon) => weapon.id === id),
+        (id) =>
+          // The engine checks a strike at a building itself.
+          !(action.kind === 'HexAttack' && isStrikeId(id)) &&
+          !shooter?.weapons.some((weapon) => weapon.id === id),
       )
     )
       throw new CampaignActionRefused('Unknown campaign weapon');

@@ -545,6 +545,7 @@ const infantryInitSchema = z
     damageDivisor: finiteNumber.positive().optional(),
     sealedSuits: z.boolean().optional(),
     temperatureProtection: z.enum(['heat', 'cold', 'both']).optional(),
+    demolitionCharges: z.literal(true).optional(),
     hasPheromoneEffuser: z.boolean().optional(),
     isArmorEncumbering: z.boolean().optional(),
     isMountainTroops: z.boolean().optional(),
@@ -583,6 +584,7 @@ const infantryInitSchema = z
     augmentationType: z.string().optional(),
     canSwarm: z.boolean(),
     canLegAttack: z.boolean(),
+    cannotSwarm: z.literal(true).optional(),
     damagePerTrooper: finiteNumber.optional(),
     bvBreakdown: infantryBVBreakdownSchema.optional(),
   })
@@ -631,6 +633,7 @@ const battleArmorInitSchema = z
       .strict()
       .optional(),
     jumpsOnBooster: z.literal(true).optional(),
+    flies: z.literal(true).optional(),
     fireResistant: z.literal(true).optional(),
     motion: z.enum(['vtol', 'umu']).optional(),
   })
@@ -805,6 +808,8 @@ export const gameUnitSchema = z
           prostheticToHit: finiteNumber.optional(),
           mountDamage: finiteNumber.optional(),
           mountBurstDice: finiteNumber.optional(),
+          prostheticAntiMek: finiteNumber.optional(),
+          nonPenetrating: z.literal(true).optional(),
           isMissile: z.boolean().optional(),
           rackSize: finiteNumber.optional(),
           damagePerHit: finiteNumber.optional(),

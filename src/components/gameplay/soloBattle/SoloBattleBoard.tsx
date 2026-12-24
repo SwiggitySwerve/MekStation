@@ -11,6 +11,7 @@ import type { CampaignAction } from '@/lib/campaign/battle/campaignAction';
 import type { IGameSession, IHexCoordinate } from '@/types/gameplay';
 
 import { Notice } from '@/components/ui';
+import { hasPhysicalOrders } from '@/lib/battle-session/planning/physicalAttackOptions';
 import { soloPlayerEvents } from '@/lib/battle-session/sealedChoices';
 import { weaponOptions } from '@/lib/battle-session/soloBattleWeaponForecast';
 import { projectSoloRoster } from '@/lib/battle-session/soloRoster';
@@ -283,7 +284,7 @@ function LegacySoloBoard({
       isActive &&
       playerUnitId &&
       !passReason &&
-      phase === GamePhase.PhysicalAttack
+      hasPhysicalOrders(phase, session.currentState.units[playerUnitId])
         ? physicalOptionsByTarget(
             session,
             tonnageByUnit,
@@ -454,6 +455,7 @@ function LegacySoloBoard({
           busy={busy}
           onTarget={aimWeapons}
           onToggleWeapon={toggleWeapon}
+          antiMekOptions={physicalByTarget}
           onAction={onAction}
         />
       );

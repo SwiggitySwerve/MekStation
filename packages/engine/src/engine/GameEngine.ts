@@ -22,10 +22,7 @@ import {
   type IGameState,
 } from '@/types/gameplay/GameSessionInterfaces';
 import { type IHexGrid } from '@/types/gameplay/HexGridInterfaces';
-import {
-  resolveJumpShakeOff,
-  resolveSwarmDamage,
-} from '@/utils/gameplay/battlearmor/swarmSession';
+import { resolveJumpShakeOff } from '@/utils/gameplay/battlearmor/swarmSession';
 import { type D6Roller, diceRollerFromD6 } from '@/utils/gameplay/diceTypes';
 import {
   createGameSession,
@@ -74,6 +71,7 @@ import {
 } from './GameEngine.phases';
 import { InteractiveSession } from './InteractiveSession';
 import { LocalRandomRecorder } from './InteractiveSession.localRandom';
+import { physicalContextByUnit } from './InteractiveSession.resolvers';
 import {
   buildInteractiveSessionGameConfig,
   buildInteractiveSessionUnitMaps,
@@ -268,11 +266,25 @@ export class GameEngine {
         gunneryByUnit,
         grid,
         this.optionalRules,
+        { pilotingByUnit, tonnageByUnit },
       );
+      const declared = session;
       session = breached(
-        resolveWeaponPhaseAttacks(session, diceRoller, weaponsByUnit, grid),
+        resolveWeaponPhaseAttacks(session, {
+          diceRoller,
+          d6Roller,
+          weaponRosters: weaponsByUnit,
+          physicalContexts: () =>
+            physicalContextByUnit(
+              declared,
+              tonnageByUnit,
+              pilotingByUnit,
+              grid,
+              weaponsByUnit,
+            ),
+          grid,
+        }),
       );
-      session = breached(resolveSwarmDamage(session, d6Roller, grid));
       session = advancePhase(session);
       // Per `wire-bot-ai-helpers-and-capstone`: PhysicalAttack phase
       // body — declare melee attacks via the bot, then resolve them.

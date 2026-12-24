@@ -10,7 +10,8 @@ offer identity. The shared store create action initializes enabled local and
 host markets before publishing state or saving. The initializer and daily
 processor use the same campaign-seeded personnel stream. IDs derive from
 campaign identity, resolved seed, UTC date and ordinal without extra attribute
-rolls. Stored identities and explicit empty pools are never regenerated.
+rolls. VTOL pilots are rolled from a stream of their own, as often beside
+ground crews as MekHQ's tables have them, so the other offers do not move. Stored identities and explicit empty pools are never regenerated.
 Disabled markets retain their absence so enabling a local market later can
 still initialize it on first open.
 
@@ -87,11 +88,38 @@ before the Battle of Tukayyid, 21 May 3052 (227-230, `MHQConstants.java:600`).
 The other offers keep their dice. The technology level does not limit the
 market. Offers already made stay.
 
+## Aircraft and civilian vehicles
+
+A seller's aerospace fighters are as common as its 'Mechs and cost by the same
+modifier (AtBMonthlyUnitMarket.java:119-343). No faction table names aircraft,
+so they come from the general list of the company's technology: the Inner Sphere
+fighters for others, the Clan OmniFighters for a Clan company. The civilian
+market sells wheeled, tracked and hover support vehicles to every company: very
+many (ubiquitous), price modifier +2, quality F (115-117,
+UnitMarketType.java:181). No Clan civilian vehicle is listed, so a Clan company
+is offered none.
+
+Both roll from dice of their own, keyed by the day, and follow every other
+offer, so they change no 'Mech or vehicle offer.
+
+Conventional fighters and ships are not listed, though MekHQ offers them.
+MekHQ offers no ProtoMeks, WarShips or space stations.
+
+## Infantry and battle armor
+
+A seller's battle armor is as common as its 'Mechs, and every seller's infantry
+is ubiquitous, each at the seller's price modifier
+(AtBMonthlyUnitMarket.java:119-343). No faction table names troops, so they come
+from the general list of the company's technology, each from its introduction
+year. An offer is one whole platoon or squad. A soldier or a battle armor
+trooper from the personnel market crews it. Both roll from dice of their own,
+keyed by the day, and follow every other offer.
+
 ## The black market
 
-It sells to every company that is not Clan, after every other market has
-rolled, so it changes none of their offers (AtBMonthlyUnitMarket.java:317-344):
-'Mechs very rare, vehicles rare, price modifier -8, quality A on one or two of a
+It sells to every company that is not Clan, after every other market has rolled
+its 'Mechs and vehicles, so it changes none of those offers (AtBMonthlyUnitMarket.java:317-344):
+'Mechs and fighters very rare, vehicles rare, price modifier -8, quality A on one or two of a
 d6 and F otherwise (UnitMarketType.java:180). It draws from the general list, not
 from a faction of the current system.
 

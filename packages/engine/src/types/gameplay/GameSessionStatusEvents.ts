@@ -297,6 +297,8 @@ export interface ILocationDestroyedPayload {
   readonly location: string;
   readonly cascadedTo?: string;
   readonly viaTransfer?: boolean;
+  /** An arm or leg blown off whole, which stays lying in the hex. */
+  readonly blownOff?: true;
 }
 
 /** A hull breach. The roll is absent when bare armor or a lost arm settled it. */

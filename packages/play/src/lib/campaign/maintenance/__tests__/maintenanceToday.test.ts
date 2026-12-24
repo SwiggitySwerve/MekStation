@@ -57,7 +57,9 @@ function charged(campaign: ICampaign): number {
   expect(selectDailyCostProjection(campaign, 0).maintenance).toBe(
     maintenance.amount,
   );
-  expect(maintenanceToday(campaign).costOf(['unit'])).toBe(maintenance.amount);
+  expect(maintenanceToday(campaign).costOf(['unit'], 1)).toBe(
+    maintenance.amount,
+  );
   return maintenance.amount;
 }
 
@@ -113,7 +115,7 @@ describe('maintenance charge', () => {
       useRoleBasedSalaries: true,
       maintenanceOffContract: false,
     });
-    expect(maintenanceToday(campaign).costOf(['unit'])).toBe(0);
+    expect(maintenanceToday(campaign).costOf(['unit'], 1)).toBe(0);
   });
 });
 

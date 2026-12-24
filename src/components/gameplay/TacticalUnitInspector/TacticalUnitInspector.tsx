@@ -25,7 +25,7 @@ import {
   type IInspectorSupplementalData,
   type UseUnitInspectorProjectionOptions,
 } from '@/hooks/gameplay/useUnitInspectorProjection';
-import { swarmStatusLines } from '@/utils/gameplay/battlearmor/swarm';
+import { holdStatusLines } from '@/utils/gameplay/battlearmor/swarm';
 
 import { FoggedContactPanel } from '../FoggedContactPanel';
 import { smallUnitKind, SmallUnitStatus } from '../SmallUnitStatus';
@@ -117,7 +117,7 @@ export function TacticalUnitInspector({
   // intel policy tells no opponent names is told only of its own units.
   const swarmLines =
     state && projection.kind === 'target'
-      ? swarmStatusLines(
+      ? holdStatusLines(
           state,
           session.units.filter(
             (unit) => unit.side === viewerSide || projection.name !== null,

@@ -5,6 +5,7 @@ import type {
   IUnitToken,
   IWeaponStatus,
 } from '@/types/gameplay';
+import type { IPhysicalAttackOption } from '@/utils/gameplay/physicalAttacks/types';
 
 /**
  * The context the composer needs to derive legality, forecasts, and ledger
@@ -38,4 +39,8 @@ export interface IAttackComposerContext {
    * projection frame. Omitted means a full-information view.
    */
   readonly viewerTokens?: readonly IUnitToken[];
+  /** Infantry's leg and swarm orders against each target in its hex. */
+  readonly antiMekOptionsByTargetId?: Readonly<
+    Record<string, readonly IPhysicalAttackOption[]>
+  >;
 }
