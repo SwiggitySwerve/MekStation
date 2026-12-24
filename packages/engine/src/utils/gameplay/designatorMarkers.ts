@@ -10,7 +10,6 @@ import type {
   IINarcPodState,
   IToHitModifierDetail,
   IUnitGameState,
-  IWeaponStatus,
 } from '@/types/gameplay';
 import type { WeaponFireMode } from '@/types/gameplay/IndirectFireInterfaces';
 
