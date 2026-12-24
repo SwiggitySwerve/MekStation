@@ -1003,8 +1003,9 @@ verifier's sum (`TestEntity.getWeightWeapon`, kilogram rounding for the total,
 `smallSupportWeapons.ts` gives the source handler and editor the same equipment
 identity and clip mass rules. On support vehicles under 5 t, the native
 `Machine Gun (Light)` and its converted slug resolve to the infantry registry
-entry (0.007 t, `InfantrySupportMGLightWeapon.java:64–77`). The generic alias
-keeps its battle-armor meaning. Explicit battle-armor IDs remain unresolved in
+entry (0.007 t, `InfantrySupportMGLightWeapon.java:64–77`). Catalog entry lookup
+gives the native name that entry on every unit; the unit loader applies it only
+to small support vehicles. Explicit battle-armor IDs remain unresolved in
 the support handler.
 
 For each infantry weapon the first clip is included. Charge

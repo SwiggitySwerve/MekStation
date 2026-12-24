@@ -5,9 +5,9 @@ import clipAmmo from './supportClipAmmo.json';
 import { roundSupportComponentWeight } from './supportRounding';
 import { getMountSourceSize } from './variableEquipmentMass';
 
-// InfantrySupportMGLightWeapon.java:64–77 (MegaMek 48fcb2f64). The generic
-// native name also matches a battle-armor item. Within a small support
-// vehicle, resolve both the BLK spelling and its converted slug as infantry.
+// InfantrySupportMGLightWeapon.java:64–77 (MegaMek 48fcb2f64). The unit loader
+// still gives the native name to the battle-armor item, which displays it.
+// Within a small support vehicle, resolve both the BLK spelling and its converted slug as infantry.
 // An explicit battle-armor ID must still fail support-vehicle admission.
 const INFANTRY_LIGHT_MG = SOURCE_LOOKUP_ALIASES['machine-gun-light'];
 export function smallSupportEquipmentId(sourceId: string): string {
