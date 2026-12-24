@@ -193,11 +193,14 @@ A body that MekStation models itself lives in `scripts/miniatures/bodies/`: one 
 
 ```
 node --import tsx scripts/miniatures/bodies/build.ts blackjack-bj-1 <dir>/Blackjack-BJ-1.stl <folder with the kit>
+node --import tsx scripts/miniatures/bodies/build.ts spider <dir>/Spider-SDR-5V.stl
 node --import tsx scripts/miniatures/bodies/build.ts shadowhawk <dir>/Shadow-Hawk-SHD-2H.stl
 node --import tsx scripts/miniatures/bodies/build.ts stinger <dir>/Stinger-STG-3R.stl <folder with the print>
 node --import tsx scripts/miniatures/bodies/build.ts cyclops <dir>/Cyclops-CP-10-Z.stl <folder with the print>
 node --import tsx scripts/miniatures/bodies/build.ts trebuchet <dir>/Trebuchet-TBT-5N.stl <folder with the print>
 ```
+
+The Spider and Shadow Hawk build from code alone. [plates.ts](bodies/plates.ts) cuts convex hulls into bevelled plates over a recessed core and aligns parts between joints. [sculpt.ts](bodies/sculpt.ts) builds tapered shells, vents, face plates, domes and fists from those primitives.
 
 Download these prints yourself and pass their folder to the builder. They are never committed:
 

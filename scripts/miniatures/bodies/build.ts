@@ -16,6 +16,7 @@ import { cyclops, CYCLOPS_PRINT } from './cyclops';
 import { bounds, isSolid, shells } from './measure';
 import { weldKey, type IPart, type Mesh } from './mesh';
 import { shadowHawk } from './shadowhawk';
+import { spider } from './spider';
 import { stinger, STINGER_PRINT } from './stinger';
 import { encodeStl, isFiniteMesh, readTriangles } from './stlFile';
 import { trebuchet, TREBUCHET_INPUTS } from './trebuchet';
@@ -62,6 +63,7 @@ export const BODIES: Readonly<Record<string, IBodyEntry>> = {
     ]),
   ),
   shadowhawk: { make: () => shadowHawk() },
+  spider: { make: spider },
   stinger: fromPrint(STINGER_PRINT, stinger),
   cyclops: fromPrint(CYCLOPS_PRINT, cyclops),
   trebuchet: {
