@@ -119,13 +119,13 @@ export const WIND_OPTIONS: readonly IConditionOption<WindCondition>[] = [
   {
     value: 'moderate',
     label: 'Moderate Gale',
-    effect: '+1 to hit with missiles.',
+    effect: '+1 to hit with missiles. Infantry platoons lose 1 MP.',
   },
   {
     value: 'strong',
     label: 'Strong Gale',
     effect:
-      "+2 to hit with missiles, +1 with ballistic weapons and on 'Mech piloting rolls.",
+      "+2 to hit with missiles, +1 with ballistic weapons and on 'Mech piloting rolls. Infantry platoons lose 2 MP and cannot jump, battle armor loses 1 MP.",
   },
 ];
 

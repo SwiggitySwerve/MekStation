@@ -87,6 +87,8 @@ export interface IInfantryCombatState {
   /** Set at the start for a platoon barred from swarming: very large beasts. */
   readonly cannotSwarm?: true;
   readonly mountainTroops?: true;
+  /** Extreme temperatures do not slow it. */
+  readonly xct?: true;
   readonly motion?: 'umu';
   /** The platoon's damage per trooper; without it the platoon cannot swarm. */
   readonly damagePerTrooper?: number;
@@ -199,6 +201,7 @@ export function createInfantryCombatStateFromUnit(
     ...created,
     ...(unit.sealedSuits && { sealedSuits: true }),
     ...(unit.demolitionCharges && { demolitionCharges: true }),
+    ...(unit.isXct && { xct: true }),
   };
 }
 

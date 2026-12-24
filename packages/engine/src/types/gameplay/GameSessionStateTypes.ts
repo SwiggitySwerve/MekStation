@@ -786,7 +786,7 @@ export interface IUnitGameState {
   readonly coreLegDamage?: true;
   /** The battle's gravity, unless it is 1 G. */
   readonly gravity?: number;
-  /** The battle's air and temperature, unless both are ordinary. */
+  /** The battle's air, wind and temperature, unless all are ordinary. */
   readonly airConditions?: Partial<IEnvironmentalConditions>;
   /** The gun Sandblaster was taken for; a pilot may be a specialist in another. */
   readonly designatedClusterWeaponType?: string;

@@ -549,6 +549,7 @@ const infantryInitSchema = z
     hasPheromoneEffuser: z.boolean().optional(),
     isArmorEncumbering: z.boolean().optional(),
     isMountainTroops: z.boolean().optional(),
+    isXct: z.boolean().optional(),
     hasArmorKit: z.boolean().optional(),
     bvArmorFlags: z
       .array(z.enum(['dest', 'sneakcamo', 'sneakir', 'sneakecm']))

@@ -28,6 +28,7 @@ import {
   rollInitiative,
   startGame,
 } from '../gameSession';
+import { createInfantryCombatStateFromUnit } from '../infantry/state';
 
 function platoon(file: string) {
   const path = join(process.cwd(), 'public/data/units/infantry', file);
@@ -52,6 +53,18 @@ describe('a platoon in extreme temperatures', () => {
       gameUnitSchema.shape.infantryInit.unwrap().parse(init)
         .temperatureProtection,
     ).toBe(protection);
+  });
+
+  it.each([
+    ['foot-platoon-rifle.json', undefined],
+    ['foot-platoon-laser-heavy-xct.json', true],
+  ])('%s is trained for hostile planets: %s', (file, xct) => {
+    const init = platoon(file);
+
+    expect(createInfantryCombatStateFromUnit(init).xct).toBe(xct);
+    expect(gameUnitSchema.shape.infantryInit.unwrap().parse(init).isXct).toBe(
+      xct,
+    );
   });
 
   it.each([

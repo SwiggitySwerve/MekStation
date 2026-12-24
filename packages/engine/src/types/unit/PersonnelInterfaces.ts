@@ -269,6 +269,8 @@ export interface IInfantry extends ISquadUnit {
   readonly temperatureProtection?: 'heat' | 'cold' | 'both';
   /** Carries demolition charges to lay in buildings. */
   readonly demolitionCharges?: true;
+  /** Trained for hostile planets: extreme temperatures do not slow it. */
+  readonly isXct?: boolean;
   /** Adds 0.05 defensive structure BV per trooper. */
   readonly hasPheromoneEffuser?: boolean;
   /** A mountain platoon, which climbs a 'Mech more easily. */

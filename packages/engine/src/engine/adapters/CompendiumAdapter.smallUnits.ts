@@ -426,6 +426,8 @@ export function adaptInfantryConstruction(
       specializationBitFor(InfantrySpecialization.MOUNTAIN) && {
       isMountainTroops: true,
     }),
+    ...((source.specializations ?? 0) &
+      specializationBitFor(InfantrySpecialization.XCT) && { isXct: true }),
   };
 
   return {

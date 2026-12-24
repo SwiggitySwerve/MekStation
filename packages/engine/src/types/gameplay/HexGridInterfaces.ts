@@ -369,8 +369,10 @@ export interface IMovementCapability {
   readonly walkOnly?: true;
   /** The battle's gravity, unless it is 1 G. `getMaxMP` applies it. */
   readonly gravity?: number;
-  /** MP lost to thin air or extreme temperature. `getMaxMP` takes it off. */
+  /** MP lost to thin air, wind or extreme temperature. `getMaxMP` takes it off. */
   readonly conditionsMPLost?: number;
+  /** Jumping MP a platoon loses to the wind, after gravity. */
+  readonly windJumpMPLost?: number;
   /** The battle's air, where not standard: a partial wing lifts less. */
   readonly atmosphere?: 'high' | 'thin' | 'trace' | 'vacuum';
   /** Walking MP */
