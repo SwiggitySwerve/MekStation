@@ -84,17 +84,73 @@ export function readPilot(db: Database.Database, id: string): IPilot | null {
   const row = db.prepare('SELECT * FROM pilots WHERE id = ?').get(id) as
     | PilotRow
     | undefined;
-  return row ? rowToPilot(row, db) : null;
+  return row ? hydratePilots([row], db)[0]! : null;
 }
 
-export function rowToPilot(
-  row: PilotRow,
-  db: Database.Database = getSQLiteService().getDatabase(),
-): IPilot {
-  const abilityRows = db
-    .prepare('SELECT * FROM pilot_abilities WHERE pilot_id = ?')
-    .all(row.id) as PilotAbilityRow[];
+/** The rows of one table by pilot, in the order the query gives them. */
+function groupByPilot<Row extends { pilot_id: string }>(
+  rows: readonly Row[],
+): ReadonlyMap<string, readonly Row[]> {
+  const groups = new Map<string, Row[]>();
+  for (const row of rows) {
+    const group = groups.get(row.pilot_id);
+    if (group) group.push(row);
+    else groups.set(row.pilot_id, [row]);
+  }
+  return groups;
+}
 
+/**
+ * Pilots for their rows, in the same order. Abilities, kills and missions are
+ * read once for all rows. Abilities come in the order they were saved; kills
+ * and missions newest first, and those of one date in the order they were saved.
+ */
+export function hydratePilots(
+  rows: readonly PilotRow[],
+  db: Database.Database = getSQLiteService().getDatabase(),
+): IPilot[] {
+  const read = <Row extends { pilot_id: string }>(
+    table: string,
+    order: string,
+    pilots: readonly PilotRow[],
+  ) =>
+    groupByPilot(
+      db
+        .prepare(
+          `SELECT * FROM ${table}
+           WHERE pilot_id IN (SELECT value FROM json_each(?))
+           ORDER BY pilot_id, ${order}`,
+        )
+        .all(JSON.stringify(pilots.map(({ id }) => id))) as Row[],
+    );
+  const persistent = rows.filter((row) => row.type === PilotType.Persistent);
+  const abilities = read<PilotAbilityRow>('pilot_abilities', 'rowid', rows);
+  const kills = read<PilotKillRow>(
+    'pilot_kills',
+    'kill_date DESC, rowid',
+    persistent,
+  );
+  const missions = read<PilotMissionRow>(
+    'pilot_missions',
+    'mission_date DESC, rowid',
+    persistent,
+  );
+  return rows.map((row) =>
+    rowToPilot(
+      row,
+      abilities.get(row.id) ?? [],
+      kills.get(row.id) ?? [],
+      missions.get(row.id) ?? [],
+    ),
+  );
+}
+
+function rowToPilot(
+  row: PilotRow,
+  abilityRows: readonly PilotAbilityRow[],
+  killRows: readonly PilotKillRow[],
+  missionRows: readonly PilotMissionRow[],
+): IPilot {
   const abilities: IPilotAbilityRef[] = abilityRows.map((a) => ({
     abilityId: a.ability_id,
     acquiredDate: a.acquired_date,
@@ -105,18 +161,6 @@ export function rowToPilot(
 
   let career: IPilotCareer | undefined;
   if (row.type === PilotType.Persistent) {
-    const killRows = db
-      .prepare(
-        'SELECT * FROM pilot_kills WHERE pilot_id = ? ORDER BY kill_date DESC',
-      )
-      .all(row.id) as PilotKillRow[];
-
-    const missionRows = db
-      .prepare(
-        'SELECT * FROM pilot_missions WHERE pilot_id = ? ORDER BY mission_date DESC',
-      )
-      .all(row.id) as PilotMissionRow[];
-
     career = {
       missionsCompleted: row.missions_completed,
       victories: row.victories,

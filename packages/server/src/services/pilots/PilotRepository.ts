@@ -36,8 +36,8 @@ import { getSQLiteService } from '../persistence/SQLiteService';
 import * as careerOps from './PilotRepository.career';
 import {
   encodeDesignation,
+  hydratePilots,
   readPilot,
-  rowToPilot,
   type PilotRow,
 } from './PilotRepository.helpers';
 
@@ -275,7 +275,7 @@ export class PilotRepository implements IPilotRepository {
     const rows = db
       .prepare('SELECT * FROM pilots ORDER BY name')
       .all() as PilotRow[];
-    return rows.map((row) => rowToPilot(row));
+    return hydratePilots(rows, db);
   };
 
   listByStatus = (status: PilotStatus): readonly IPilot[] => {
@@ -284,7 +284,7 @@ export class PilotRepository implements IPilotRepository {
     const rows = db
       .prepare('SELECT * FROM pilots WHERE status = ? ORDER BY name')
       .all(status) as PilotRow[];
-    return rows.map((row) => rowToPilot(row));
+    return hydratePilots(rows, db);
   };
 
   /**

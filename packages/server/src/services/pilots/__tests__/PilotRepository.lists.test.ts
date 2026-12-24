@@ -1,0 +1,162 @@
+import * as fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
+
+import {
+  getSQLiteService,
+  resetSQLiteService,
+} from '@/services/persistence/SQLiteService';
+import { PilotStatus, PilotType } from '@/types/pilot';
+
+import { getPilotRepository, resetPilotRepository } from '../PilotRepository';
+
+let dir: string;
+
+beforeEach(() => {
+  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pilot-lists-'));
+  resetSQLiteService();
+  resetPilotRepository();
+  getSQLiteService({ path: path.join(dir, 'test.db') }).initialize();
+});
+
+afterEach(() => {
+  jest.restoreAllMocks();
+  resetPilotRepository();
+  resetSQLiteService();
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+function addPilot(name: string, type = PilotType.Persistent): string {
+  const { id } = getPilotRepository().create({
+    identity: { name },
+    type,
+    skills: { gunnery: 4, piloting: 5 },
+  });
+  return id!;
+}
+
+/** Row ids run against the insertion order, so sorting by them is caught. */
+let rowNumber = 1000;
+const rowId = () => `row-${rowNumber--}`;
+
+function addKill(pilotId: string, target: string, date: string): void {
+  getSQLiteService()
+    .getDatabase()
+    .prepare(`INSERT INTO pilot_kills VALUES (?, ?, ?, ?, 'PPC', ?, 'game')`)
+    .run(rowId(), pilotId, target, target, date);
+}
+
+function addMission(pilotId: string, name: string, date: string): void {
+  getSQLiteService()
+    .getDatabase()
+    .prepare(
+      `INSERT INTO pilot_missions VALUES (?, ?, 'game', ?, ?, 'victory', 5, 1)`,
+    )
+    .run(rowId(), pilotId, name, date);
+}
+
+function addAbility(pilotId: string, ability: string): void {
+  getSQLiteService()
+    .getDatabase()
+    .prepare(
+      `INSERT INTO pilot_abilities (id, pilot_id, ability_id, acquired_date)
+       VALUES (?, ?, ?, '3025')`,
+    )
+    .run(rowId(), pilotId, ability);
+}
+
+/** Counts the statements run on the shared connection from now on. */
+function countReads(): { total: number } {
+  const reads = { total: 0 };
+  const db = getSQLiteService().getDatabase();
+  const prepare = db.prepare.bind(db);
+  jest.spyOn(db, 'prepare').mockImplementation(((sql: string) => {
+    const statement = prepare(sql);
+    for (const method of ['get', 'all', 'iterate'] as const) {
+      const run = statement[method].bind(statement) as (
+        ...args: unknown[]
+      ) => unknown;
+      statement[method] = ((...args: unknown[]) => {
+        reads.total += 1;
+        return run(...args);
+      }) as never;
+    }
+    return statement;
+  }) as typeof db.prepare);
+  return reads;
+}
+
+it('reads a list with the same number of queries for any number of pilots', () => {
+  const repository = getPilotRepository();
+  const add = (count: number) => {
+    for (let i = 0; i < count; i++) {
+      const id = addPilot(`Pilot ${i}`);
+      addAbility(id, 'dodge');
+      addKill(id, 'Locust', '3025-01-01');
+      addMission(id, 'Raid', '3025-01-01');
+    }
+  };
+  add(2);
+  const reads = countReads();
+  const readsOf = (list: () => unknown) => {
+    reads.total = 0;
+    list();
+    return reads.total;
+  };
+  const all = readsOf(() => repository.list());
+  const active = readsOf(() => repository.listByStatus(PilotStatus.Active));
+  add(10);
+
+  expect(repository.list()).toHaveLength(12);
+  expect(readsOf(() => repository.list())).toBe(all);
+  expect(readsOf(() => repository.listByStatus(PilotStatus.Active))).toBe(
+    active,
+  );
+});
+
+it('gives each pilot their own history, newest first and ties as saved', () => {
+  const repository = getPilotRepository();
+  const [ann, bob, statblock] = [
+    addPilot('Ann'),
+    addPilot('Bob'),
+    addPilot('Cid', PilotType.Statblock),
+  ];
+  addPilot('Dee');
+  repository.update(bob, { status: PilotStatus.Retired });
+  for (const [ability, pilots] of [
+    ['weapon-specialist', [bob, ann]],
+    ['dodge', [ann, statblock]],
+    ['marksman', [ann, bob]],
+  ] as const)
+    for (const id of pilots) addAbility(id, ability);
+  for (const add of [addKill, addMission]) {
+    add(ann, 'tie 1', '3025-02-01');
+    add(bob, 'bob old', '3025-01-01');
+    add(ann, 'newest', '3025-03-01');
+    add(ann, 'tie 2', '3025-02-01');
+    add(statblock, 'not shown', '3025-02-01');
+    add(bob, 'bob new', '3025-04-01');
+    add(ann, 'oldest', '3024-12-01');
+    add(ann, 'tie 3', '3025-02-01');
+  }
+
+  const list = repository.list();
+  const shown = list.map((pilot) => [
+    pilot.name,
+    pilot.abilities.map((ability) => ability.abilityId),
+    pilot.career?.killRecords.map((kill) => kill.targetName),
+    pilot.career?.missionHistory.map((mission) => mission.missionName),
+  ]);
+  const annHistory = ['newest', 'tie 1', 'tie 2', 'tie 3', 'oldest'];
+  const bobHistory = ['bob new', 'bob old'];
+  expect(shown).toEqual([
+    ['Ann', ['weapon-specialist', 'dodge', 'marksman'], annHistory, annHistory],
+    ['Bob', ['weapon-specialist', 'marksman'], bobHistory, bobHistory],
+    ['Cid', ['dodge'], undefined, undefined],
+    ['Dee', [], [], []],
+  ]);
+  expect(list).toEqual(list.map(({ id }) => repository.getById(id)));
+  expect(repository.listByStatus(PilotStatus.Active)).toEqual(
+    list.filter(({ name }) => name !== 'Bob'),
+  );
+});
