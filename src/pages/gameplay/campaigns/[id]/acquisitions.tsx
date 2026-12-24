@@ -6,6 +6,7 @@ import { useDayWarningGate } from '@/components/campaign/useDayWarningGate';
 import { useStarMap } from '@/components/campaign/useStarMap';
 import { shownArrival } from '@/lib/campaign/acquisition/heldDeliveries';
 import { orderableParts } from '@/lib/campaign/acquisition/orderableParts';
+import { partAvailability } from '@/lib/campaign/acquisition/partTechnology';
 import { searchOdds } from '@/lib/campaign/acquisition/searchOdds';
 import {
   companyPartPrice,
@@ -33,6 +34,7 @@ import {
   type IAddAcquisitionRequestParams,
 } from '@/stores/campaign/campaignCommandActions';
 import { sellParts } from '@/stores/campaign/partSaleActions';
+import { saveTrade } from '@/stores/campaign/saveTrade';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 
 const ACQUISITIONS_LOADING = {
@@ -75,9 +77,11 @@ export default function AcquisitionsPage(): React.ReactElement {
     currentPage: 'acquisitions',
   } as const;
 
-  const handleAddRequest = (params: IAddAcquisitionRequestParams): void => {
+  const handleAddRequest = async (
+    params: IAddAcquisitionRequestParams,
+  ): Promise<void> => {
     setActionError(null);
-    const result = addAcquisitionRequest(params);
+    const result = await saveTrade(() => addAcquisitionRequest(params));
     if (!result.applied) {
       setActionError(result.reason ?? 'The acquisition request was rejected.');
       return;
@@ -85,9 +89,9 @@ export default function AcquisitionsPage(): React.ReactElement {
     setActionTick((tick) => tick + 1);
   };
 
-  const handleRemoveRequest = (requestId: string): void => {
+  const handleRemoveRequest = async (requestId: string): Promise<void> => {
     setActionError(null);
-    const result = removeAcquisitionRequest(requestId);
+    const result = await saveTrade(() => removeAcquisitionRequest(requestId));
     if (!result.applied) {
       setActionError(
         result.reason ?? 'The acquisition request was not removed.',
@@ -97,8 +101,11 @@ export default function AcquisitionsPage(): React.ReactElement {
     setActionTick((tick) => tick + 1);
   };
 
-  const handleSell = (partId: string, quantity: number): void => {
-    const result = sellParts(partId, quantity);
+  const handleSell = async (
+    partId: string,
+    quantity: number,
+  ): Promise<void> => {
+    const result = await sellParts(partId, quantity);
     setActionError(
       result.applied ? null : (result.reason ?? 'The parts were not sold.'),
     );
@@ -129,6 +136,13 @@ export default function AcquisitionsPage(): React.ReactElement {
       {feedback ?? (
         <AcquisitionsPanel
           parts={parts}
+          availabilityOf={(partId) =>
+            partAvailability(
+              campaign,
+              partId,
+              campaign.currentDate.getUTCFullYear(),
+            )
+          }
           shoppingList={{
             items: shoppingList.items.map((item) =>
               item.status === 'in_transit' && item.deliveryDate
@@ -155,8 +169,8 @@ export default function AcquisitionsPage(): React.ReactElement {
           funds={campaign.finances.balance.amount}
           refundOf={(paid) => orderRefund(campaign, paid)}
           odds={odds}
-          onAddRequest={handleAddRequest}
-          onRemoveRequest={handleRemoveRequest}
+          onAddRequest={(params) => void handleAddRequest(params)}
+          onRemoveRequest={(id) => void handleRemoveRequest(id)}
           onAdvanceDay={() =>
             dayWarnings.guard(1, () => void handleAdvanceDay())
           }
@@ -173,7 +187,7 @@ export default function AcquisitionsPage(): React.ReactElement {
           refusalFor={(partId, quantity) =>
             partSaleRefusal(campaign, partId, quantity, isAdvancing)
           }
-          onSell={handleSell}
+          onSell={(partId, quantity) => void handleSell(partId, quantity)}
         />
       )}
       {dayWarnings.dialog}

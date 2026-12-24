@@ -44,6 +44,7 @@ interface IWireEvent {
   readonly type: string;
   readonly turn: number;
   readonly sequence: number;
+  readonly phase?: unknown;
   readonly actorId?: string;
   readonly payload: unknown;
 }
@@ -112,7 +113,7 @@ export function createSealedChoiceReveal(
     if (declaration === null || !isMatchWireSealedDeclaration(declaration)) {
       return false;
     }
-    const declarationPhase = phaseForDeclaration(declaration.type);
+    const declarationPhase = phaseForDeclaration(declaration);
     if (declarationPhase === null) return false;
     // Replay consults exactly the closes that offered this order live.
     const offeredBy = closesOffering(
@@ -369,7 +370,7 @@ function finalizationKey(turn: number, phase: string): string {
   return `${turn}:${phase}`;
 }
 
-function phaseForDeclaration(type: string): GamePhase | null {
+function phaseForDeclaration({ type, phase }: IWireEvent): GamePhase | null {
   if (
     type === GameEventType.MovementDeclared ||
     type === GameEventType.MovementInterrupted
@@ -381,7 +382,10 @@ function phaseForDeclaration(type: string): GamePhase | null {
   )
     return GamePhase.WeaponAttack;
   if (type === GameEventType.PhysicalAttackDeclared) {
-    return GamePhase.PhysicalAttack;
+    // A leg or swarm attack is an order of the weapon phase.
+    return phase === GamePhase.WeaponAttack
+      ? GamePhase.WeaponAttack
+      : GamePhase.PhysicalAttack;
   }
   return null;
 }
@@ -404,6 +408,7 @@ function readWireEvent(value: unknown): IWireEvent | null {
     type,
     turn,
     sequence,
+    phase: record['phase'],
     ...(typeof actorId === 'string' ? { actorId } : {}),
     payload: record['payload'],
   };

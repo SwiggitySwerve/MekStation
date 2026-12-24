@@ -22,10 +22,7 @@ import {
   type IGameState,
 } from '@/types/gameplay/GameSessionInterfaces';
 import { type IHexGrid } from '@/types/gameplay/HexGridInterfaces';
-import {
-  resolveJumpShakeOff,
-  resolveSwarmDamage,
-} from '@/utils/gameplay/battlearmor/swarmSession';
+import { resolveJumpShakeOff } from '@/utils/gameplay/battlearmor/swarmSession';
 import { type D6Roller, diceRollerFromD6 } from '@/utils/gameplay/diceTypes';
 import {
   createGameSession,
@@ -72,6 +69,7 @@ import {
 } from './GameEngine.phases';
 import { InteractiveSession } from './InteractiveSession';
 import { LocalRandomRecorder } from './InteractiveSession.localRandom';
+import { physicalContextByUnit } from './InteractiveSession.resolvers';
 import {
   buildInteractiveSessionGameConfig,
   buildInteractiveSessionUnitMaps,
@@ -261,14 +259,23 @@ export class GameEngine {
         gunneryByUnit,
         grid,
         this.optionalRules,
+        { pilotingByUnit, tonnageByUnit },
       );
-      session = resolveWeaponPhaseAttacks(
-        session,
+      const declared = session;
+      session = resolveWeaponPhaseAttacks(session, {
         diceRoller,
-        weaponsByUnit,
+        d6Roller,
+        weaponRosters: weaponsByUnit,
+        physicalContexts: () =>
+          physicalContextByUnit(
+            declared,
+            tonnageByUnit,
+            pilotingByUnit,
+            grid,
+            weaponsByUnit,
+          ),
         grid,
-      );
-      session = resolveSwarmDamage(session, d6Roller, grid);
+      });
       session = checkSearchlights(session, diceRoller);
       session = advancePhase(session);
       // Per `wire-bot-ai-helpers-and-capstone`: PhysicalAttack phase

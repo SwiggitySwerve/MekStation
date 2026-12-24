@@ -45,8 +45,12 @@ export interface IMaintenanceDay {
   readonly pace: number;
   /** Whether maintenance is charged today. */
   readonly charged: boolean;
-  /** What these units are charged today, in C-bills; 0 when not charged. */
-  readonly costOf: (unitIds: readonly string[]) => number;
+  /**
+   * What these units are charged today, in C-bills; 0 when not charged.
+   * `planetShare` is what a planet's cost reduction leaves to pay, which the
+   * caller reads from the star map (play's planetaryCostShare); 1 is all.
+   */
+  readonly costOf: (unitIds: readonly string[], planetShare: number) => number;
 }
 
 /**
@@ -95,13 +99,14 @@ export function maintenanceToday(
   // A flat charge is rounded per unit, as it always was; shares of a week are
   // rounded once, on the sum, so small amounts do not drift.
   const flat = (options.maintenanceCostMethod ?? 'flat') === 'flat';
-  const costOf = (unitIds: readonly string[]): number => {
+  const costOf = (unitIds: readonly string[], planetShare: number): number => {
     if (!charged) return 0;
     const sum = unitIds.reduce((total, unitId) => {
       const unit = unitQuietDay(campaign, unitId, DEFAULT_DAILY_MAINTENANCE);
       const cost =
         unit.cBills *
         options.maintenanceCostMultiplier *
+        planetShare *
         fighting *
         (unit.largeCraft ? 1 : travelling);
       return total + (flat ? new Money(cost).amount : cost);

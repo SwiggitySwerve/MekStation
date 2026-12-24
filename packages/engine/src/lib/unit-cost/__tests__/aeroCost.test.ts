@@ -40,6 +40,13 @@ it.each([
   // MG 5000, RL 15 30000 and its shot 1500, fire control 5% of 35000 = 1750,
   // ammo 500, 2 hardpoints 10000 = 157562.5, x (1 + 25 / 50)
   ['fixed-wing support fighter', 'Hurricane Conventional Fighter', 236_343.75],
+  // Clan, XL engine, OmniFighter: cockpit 200000 + life support 50000
+  // + sensors 40000 + SI 13 650000 + flight systems 25200
+  // + XL engine 20000 x (20 x 11) x 20 / 75 = 1173333.33 + fuel 600
+  // + 3.5 t ferro-aluminum 70000 + 11 double sinks 66000
+  // + ER small 11250, Streak SRM 2 15000, 2 ER medium 160000, ammo 54000,
+  // CASE 50000 = 2565383.33, x 1.25 (Omni) x (1 + 20 / 200), rounded up
+  ['Clan OmniFighter', 'Bashkir Prime', 3_527_402.09],
 ])('prices the %s %s', (_kind, name, total) => {
   expect(price(aircraft(name))).toEqual({ total, unpriced: [] });
 });

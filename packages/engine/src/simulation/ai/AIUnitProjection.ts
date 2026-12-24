@@ -8,6 +8,7 @@ import {
 import { isAMSMount } from '@/utils/gameplay/amsEligibility';
 import { canFlipArms } from '@/utils/gameplay/armFlip';
 import { applyLiveWeaponLegalityToWeapons } from '@/utils/gameplay/attackLegality';
+import { chainWhipPartnerId } from '@/utils/gameplay/chainWhipHold';
 import { tracksHeat } from '@/utils/gameplay/damage/plasmaCannon';
 import {
   iNarcHaywireModifier,
@@ -125,8 +126,10 @@ export function projectAIUnit(
   const haywire = iNarcHaywireModifier(unit);
   const turns = mountTurns(unit);
 
+  const gripPartner = chainWhipPartnerId(unit);
   return {
     unitId: unit.id,
+    ...(gripPartner !== undefined && { chainWhipPartnerId: gripPartner }),
     ...(nativeDamageTargetBlockedReason(unit) && {
       nativeDamageUnavailable: true,
     }),

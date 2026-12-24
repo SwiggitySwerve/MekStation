@@ -149,6 +149,7 @@ interface ICreateLocationDestroyedEventInput extends ICombatEventContext {
   readonly location: string;
   readonly cascadedTo?: string;
   readonly viaTransfer?: boolean;
+  readonly blownOff?: true;
   readonly phase?: GamePhase;
 }
 
@@ -196,6 +197,7 @@ export function createLocationDestroyedEvent(
   ...legacy: [] | LocationDestroyedLegacyArgs
 ): IGameEvent {
   const {
+    blownOff,
     cascadedTo,
     gameId,
     location,
@@ -210,6 +212,7 @@ export function createLocationDestroyedEvent(
     location,
     cascadedTo,
     viaTransfer,
+    ...(blownOff ? { blownOff } : {}),
   };
 
   return {

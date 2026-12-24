@@ -246,6 +246,8 @@ export interface IUnitTokenBase {
   readonly mountFacings?: Readonly<Record<string, number>>;
   /** A 'Mech's arms are flipped to the rear. */
   readonly armsFlipped?: boolean;
+  /** In a chain whip grip: its partner is in every arc. */
+  readonly chainWhipGripped?: boolean;
   /** Fog display state for redacted or last-known enemy contacts. */
   readonly fogStatus?: UnitFogStatus;
   /** Sensor range in hexes; HexMapDisplay draws a ring when present. */

@@ -25,7 +25,10 @@ import type { IBattleArmorCombatState } from './BattleArmorCombatInterfaces';
 import type { CombatLocation } from './CombatLocationTypes';
 import type { ICrewFatigueState } from './CrewFatigue';
 import type { IEnvironmentalConditions } from './EnvironmentalConditions';
-import type { IUnitDestroyedPayload } from './GameSessionAttackEvents';
+import type {
+  ImprovisedClubType,
+  IUnitDestroyedPayload,
+} from './GameSessionAttackEvents';
 import type {
   GamePhase,
   GameSide,
@@ -310,6 +313,8 @@ export interface IUnitGameState {
   readonly grappledThisRound?: boolean;
   readonly grappleSide?: 'left' | 'right' | 'both';
   readonly isChainWhipGrappled?: boolean;
+  /** The tree, girder or limb the unit picked up and still holds. */
+  readonly carriedClub?: ImprovisedClubType;
   /**
    * Target id of this unit's active displacement attack. Push legality uses
    * this to prove counter-push ownership when `isPushing` is true.
@@ -819,6 +824,11 @@ export interface IUnitGameState {
     readonly weaponId: string;
     readonly weaponName: string;
   }[];
+  /** A demolition charge the troopers work on, and for how many turns. */
+  readonly layingCharges?: {
+    readonly hex: IHexCoordinate;
+    readonly turns: number;
+  };
   /** The crew clears them this turn and does not attack. */
   readonly clearingJams?: boolean;
   /** Weapons that are jammed (UAC/RAC jam mechanic) */
@@ -1008,6 +1018,15 @@ export interface IRepresentedMinefieldState {
   readonly source?: 'scenario' | 'event' | 'test';
 }
 
+/** Demolition charges set in a building, for their side to set off. */
+export interface IDemolitionCharge {
+  readonly hex: IHexCoordinate;
+  readonly side: GameSide;
+  readonly damage: number;
+  /** The unit that gave the order; it explodes at the end of the turn. */
+  readonly setOffBy?: string;
+}
+
 /**
  * Overall game state derived from events.
  */
@@ -1064,6 +1083,9 @@ export interface IGameState {
   readonly windDirection?: Facing;
   /** Represented battle-wide minefield damage keyed by canonical `"q,r"` hex. */
   readonly minefields?: Readonly<Record<string, IRepresentedMinefieldState>>;
+  readonly demolitionCharges?: readonly IDemolitionCharge[];
+  /** Lost arms and legs lying in each hex, keyed by `"q,r"`. */
+  readonly limbsInHex?: Readonly<Record<string, number>>;
   /** Represented carryable ground objects keyed by object id. */
   readonly groundObjects?: Readonly<
     Record<string, IRepresentedGroundObjectState>

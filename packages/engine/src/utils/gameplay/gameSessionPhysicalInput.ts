@@ -8,6 +8,7 @@ import { MovementType } from '@/types/gameplay';
 
 import type { IPhysicalAttackContext } from './gameSessionPhysicalHelpers';
 
+import { chainWhipInputFields } from './chainWhipHold';
 import { paysForSpotting } from './designatorMarkers';
 import { calculateFiringArc } from './firingArc';
 import { buildDefaultComponentDamageState } from './gameSessionAttackResolutionHelpers';
@@ -22,7 +23,7 @@ import {
   resolveRuntimePhysicalWeaponUsage,
   type IRuntimePhysicalWeaponUsage,
 } from './gameSessionPhysicalWeaponUsage';
-import { hexDistance } from './hexMath';
+import { coordToKey, hexDistance } from './hexMath';
 import { hasNativeHitTable } from './nativeAttackHitEvents';
 import {
   physicalAttackLimbsUsedThisTurn,
@@ -37,6 +38,7 @@ import { frontLegsFired } from './physicalAttacks/kickLeg';
 import { physicalFlightFacts } from './physicalAttacks/targetFlight';
 import { isLit } from './searchlights';
 import { raisedShieldArms } from './shields';
+import { unitMass } from './unitFall';
 import { waterDepthAtPosition } from './waterDepth';
 
 type UnitState = IGameSession['currentState']['units'][string];
@@ -185,6 +187,11 @@ function buildAttackerStateFields(
     attackerProne: attackerState.prone,
     attackerHullDown: attackerState.hullDown,
     attackerStuck: attackerState.isStuck,
+    attackerCarriedClub: attackerState.carriedClub,
+    limbsInAttackerHex:
+      options.session.currentState.limbsInHex?.[
+        coordToKey(attackerState.position)
+      ],
     attackerBoardId: attackerState.boardId,
     attackerOccupiedBuildingId: attackerState.occupiedBuildingId,
   };
@@ -235,7 +242,10 @@ function buildTargetStateFields(
     targetDistance: targetState
       ? hexDistance(attackerState.position, targetState.position)
       : undefined,
-    targetTonnage: context.targetTonnage,
+    // A tenth of it is what a charger takes (ChargeAttackAction.java:544-559).
+    targetTonnage:
+      context.targetTonnage ??
+      (targetState && unitMass(targetState, options.session.units)),
     targetEvading: targetState?.isEvading,
     targetEvasionBonus: targetState?.evasionBonus,
   };
@@ -330,6 +340,7 @@ function buildGrappleFields(
       context.targetIsGrappleAttacker ?? targetState?.isGrappleAttacker,
     attackerChainWhipGrappled:
       context.attackerChainWhipGrappled ?? attackerState.isChainWhipGrappled,
+    ...chainWhipInputFields(attackerState, targetState),
     attackerWeightClass: context.attackerWeightClass,
     targetWeightClass: context.targetWeightClass,
     attackerAlreadyGrappled: context.attackerAlreadyGrappled,

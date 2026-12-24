@@ -47,6 +47,7 @@ import {
   type firingArcToString,
 } from './gameSessionAttackResolutionHelpers';
 import { appendEvent } from './gameSessionCore';
+import { physicalCriticalLocationEvents } from './gameSessionPhysicalCriticals';
 import { isSmallUnit } from './infantry/identity';
 import { isLegLocation } from './pilotingSkillRolls';
 import { criticalSlotsNow } from './weaponExplosion';
@@ -241,6 +242,24 @@ export function emitDamageCriticalEvents(input: {
     };
   };
 
+  // A limb or head the critical took off is gone, whatever armor it had left.
+  const recordLostLocation = (
+    location: CombatLocation,
+    result: ReturnType<typeof resolveCriticalHits>,
+  ): void => {
+    const target = entryAt(currentSession.currentState.units, input.targetId);
+    if (target.destroyedLocations.includes(location)) return;
+    currentSession = physicalCriticalLocationEvents({
+      gameId: currentSession.id,
+      sequence: currentSession.events.length,
+      turn: input.turn,
+      unitId: input.targetId,
+      location,
+      phase: GamePhase.WeaponAttack,
+      result,
+    }).reduce(appendEvent, currentSession);
+  };
+
   for (const locationDamage of input.damageResult.result.locationDamages) {
     if (locationDamage.structureDamage > 0 && !locationDamage.destroyed) {
       const criticalResult = resolveCriticalHits(
@@ -259,6 +278,10 @@ export function emitDamageCriticalEvents(input: {
         criticalResult.events,
         input.turn,
         input.targetId,
+      );
+      recordLostLocation(
+        locationDamage.location as CombatLocation,
+        criticalResult,
       );
       manifest = criticalResult.updatedManifest;
       targetComponentDamage = criticalResult.updatedComponentDamage;
@@ -306,6 +329,7 @@ export function emitDamageCriticalEvents(input: {
       input.turn,
       input.targetId,
     );
+    recordLostLocation(location, result);
     currentSession = appendCritInducedAmmoExplosionEvents({
       session: currentSession,
       criticalEvents: result.events,
