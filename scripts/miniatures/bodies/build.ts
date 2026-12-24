@@ -11,6 +11,7 @@ import { dirname } from 'node:path';
 import { hash } from '../preview';
 import { findSourceFiles, type IPinnedInput } from '../sourceFiles';
 import { attachedGroups } from './attach';
+import { goliath, GOLIATH_PRINT } from './goliath';
 import { bounds, isSolid, shells } from './measure';
 import { weldKey, type IPart, type Mesh } from './mesh';
 import { shadowHawk } from './shadowhawk';
@@ -34,6 +35,7 @@ export const fromPrint = (
 });
 
 export const BODIES: Readonly<Record<string, IBodyEntry>> = {
+  goliath: fromPrint(GOLIATH_PRINT, goliath),
   shadowhawk: { make: () => shadowHawk() },
   stinger: fromPrint(STINGER_PRINT, stinger),
 };
