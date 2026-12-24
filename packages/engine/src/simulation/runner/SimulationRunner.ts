@@ -36,7 +36,7 @@ import {
   runPhysicalAttackPhase,
   runPSRPhase,
 } from './phases';
-import { runFires } from './phases/runnerFires';
+import { runCollapses, runFires } from './phases/runnerFires';
 import { checkRunnerCooling } from './phases/runnerUnitFall';
 import { runInitiativePhase } from './phases/turnOrder';
 import {
@@ -342,12 +342,21 @@ export class SimulationRunner {
       currentState = runWithdrawalPhase(currentState, fallContext, settings);
       checkCooling();
 
+      // Buildings a phase's damage brought down fall when it is over.
+      let phaseStart = events.length;
       currentState = runEarlyPhysicalAttackPhase({
         ...meleeContext,
         state: currentState,
         weaponsByUnit: this.weaponsByUnit,
       });
+      currentState = runCollapses(
+        currentState,
+        fallContext,
+        phaseStart,
+        coolingDice,
+      );
 
+      phaseStart = events.length;
       currentState = runAttackPhase({
         state: currentState,
         botPlayer,
@@ -368,6 +377,12 @@ export class SimulationRunner {
         'weaponFire',
         coolingDice,
       );
+      currentState = runCollapses(
+        currentState,
+        fallContext,
+        phaseStart,
+        coolingDice,
+      );
 
       currentState = runPSRPhase({
         state: currentState,
@@ -380,10 +395,17 @@ export class SimulationRunner {
         break;
       }
 
+      phaseStart = events.length;
       currentState = runPhysicalAttackPhase({
         ...meleeContext,
         state: currentState,
       });
+      currentState = runCollapses(
+        currentState,
+        fallContext,
+        phaseStart,
+        coolingDice,
+      );
 
       currentState = runPSRPhase({
         state: currentState,
@@ -425,10 +447,17 @@ export class SimulationRunner {
         random,
       });
       currentState = runWithdrawalPhase(currentState, fallContext, settings);
+      phaseStart = events.length;
       currentState = runFires(
         currentState,
         fallContext,
         'turnEnd',
+        coolingDice,
+      );
+      currentState = runCollapses(
+        currentState,
+        fallContext,
+        phaseStart,
         coolingDice,
       );
       violations.push(...this.invariantRunner.runAll(currentState));

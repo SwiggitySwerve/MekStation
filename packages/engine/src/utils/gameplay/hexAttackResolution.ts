@@ -16,6 +16,7 @@ import { entryAt } from '@/utils/indexed';
 import { isApolloGuided } from './apolloGuidance';
 import { ammoFeedFault, explodeOnTwo } from './attackRollExplosion';
 import { jamOnAttackRoll, recordWeaponJam } from './autocannonJam';
+import { harmInfantryInBuilding } from './buildingCollapse';
 import {
   clusterRackSize,
   missSpendsAmmoAndHeat,
@@ -278,6 +279,15 @@ function resolveHexShot(
         ),
       )
     : session;
+  // An attack on the building, not one to light it, reaches the infantry inside
+  // (WeaponHandler.java:1897-1922). Infernos burn them by their own rules,
+  // which do not exist here.
+  if (targetKind === 'building' && damage > 0 && !inferno && board)
+    session = harmInfantryInBuilding(
+      session,
+      { hex, attackerId, damage, weaponId, weaponName, board },
+      d6,
+    );
   return ignition?.lit ? lightHex(session, hex, attackerId, grid) : session;
 }
 

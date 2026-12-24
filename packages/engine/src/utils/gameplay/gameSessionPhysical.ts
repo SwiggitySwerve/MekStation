@@ -13,7 +13,8 @@ import { GamePhase, type IGameSession, type IHexGrid } from '@/types/gameplay';
 
 import type { IPhysicalAttackContext } from './gameSessionPhysicalHelpers';
 
-import { type DiceRoller } from './diceTypes';
+import { collapseBuildings } from './buildingCollapse';
+import { d6RollerFromDice, type DiceRoller } from './diceTypes';
 import {
   createPhysicalAttackDeclaredEvent,
   createPhysicalAttackResolvedEvent,
@@ -65,6 +66,7 @@ import {
   isAdjacentEnemy,
   physicalResolutionStarted,
 } from './physicalTiming';
+import { applyChangedSessionTerrain } from './sessionTerrain';
 
 type PhysicalAttackRestrictionResolver = (
   input: IPhysicalAttackInput,
@@ -284,5 +286,13 @@ export function resolveAllPhysicalAttacks(
     });
   }
 
-  return currentSession;
+  // Damage a building shielded its occupants from may have brought it down.
+  const resolved = collapseBuildings(
+    currentSession,
+    session.events.length,
+    d6RollerFromDice(diceRoller),
+    grid,
+  );
+  applyChangedSessionTerrain(grid, session, resolved);
+  return resolved;
 }

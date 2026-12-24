@@ -22,8 +22,10 @@ damage does. MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587`.
 
 With Starting Fires a hex can also be lit: [hexFire.RULES.md](hexFire.RULES.md).
 
+What the building does for the units inside it, and to them:
+[buildingOccupants.RULES.md](buildingOccupants.RULES.md).
+
 Limits. No jungle, ice or
-magma clearing, building armour or damage scaling, damage to units inside a
-building, or fuel tanks. Ultra heavy woods do not exist here. A unit that
+magma clearing, building armour or damage scaling, or fuel tanks. Ultra heavy woods do not exist here. A unit that
 shoots at a hex fires at nothing else that turn, without indirect fire or a
 chosen fire mode. Aircraft cannot shoot at a hex.

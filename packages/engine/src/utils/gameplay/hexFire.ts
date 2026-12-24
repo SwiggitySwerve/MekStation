@@ -28,6 +28,7 @@ import {
 import type { D6Roller } from './diceTypes';
 
 import { isInfernoBin } from './ammoTracking/state';
+import { buildingClass } from './buildingShelter';
 import { missSpendsAmmoAndHeat } from './clusterWeapons';
 import { isPlasmaCannon, isPlasmaRifle } from './damage/plasmaCannon';
 import { isFlamer } from './damage/targetHeat';
@@ -87,17 +88,6 @@ export function isIgnitable(features: Features): boolean {
   );
 }
 
-/**
- * Light, medium, heavy or hardened as 1 to 4, by the construction factor each
- * class starts with (BuildingType.java: 15, 40, 90, 120). The board records no
- * class, so a damaged building counts as the class it has fallen to.
- */
-function buildingClass({ constructionFactor = 0 }: ITerrainFeature): number {
-  if (constructionFactor <= 15) return 1;
-  if (constructionFactor <= 40) return 2;
-  return constructionFactor <= 90 ? 3 : 4;
-}
-
 /** Terrain, building and weather on the ignition roll, or undefined when no
  * fire can burn there (TWGameManager.java:11980-11998, PlanetaryConditions.java:457-490, :540). */
 export function ignitionModifier(
@@ -111,7 +101,7 @@ export function ignitionModifier(
   const has = (type: TerrainType, level = 1) =>
     features.some((each) => each.type === type && each.level >= level);
   return (
-    (building ? buildingClass(building) - 3 : 0) +
+    (building ? buildingClass(building.constructionFactor ?? 0) - 3 : 0) +
     (has(TerrainType.PlantedField) ? -1 : 0) +
     (has(TerrainType.Snow, 2) ? 2 : 0) +
     { none: 0, light_rain: 1, heavy_rain: 2, snow: 2 }[
@@ -526,7 +516,10 @@ function smokeOf(
     .filter((hex) => board.has(hex));
   const heavy = hexes.some((hex) => {
     const building = standingBuilding(board.at(hex));
-    return building !== undefined && buildingClass(building) > 2;
+    return (
+      building !== undefined &&
+      buildingClass(building.constructionFactor ?? 0) > 2
+    );
   });
   return { id, hexes, level: heavy ? 2 : 1 };
 }

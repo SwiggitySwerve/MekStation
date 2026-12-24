@@ -29,6 +29,7 @@ import {
   resolveJumpShakeOff,
   resolveSwarmDamage,
 } from '@/utils/gameplay/battlearmor/swarmSession';
+import { collapseBuildings } from '@/utils/gameplay/buildingCollapse';
 import { checkFlawedCooling } from '@/utils/gameplay/flawedCooling';
 import {
   advancePhase,
@@ -311,9 +312,12 @@ export function advanceInteractiveSessionPhase(
     // committed before the guard runs — matching the pre-extraction
     // behaviour where `this.session` was reassigned in place.
     const board = context.grid?.();
-    const burned = endTurnFires(
-      session,
-      context.d6RollerForResolvers() ?? missingDiceRoller,
+    const d6 = context.d6RollerForResolvers() ?? missingDiceRoller;
+    // A building that burned down falls on whoever is in it.
+    const burned = collapseBuildings(
+      endTurnFires(session, d6, board),
+      session.events.length,
+      d6,
       board,
     );
     applyChangedSessionTerrain(board, session, burned);

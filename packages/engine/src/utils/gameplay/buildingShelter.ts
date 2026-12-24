@@ -1,0 +1,258 @@
+/**
+ * What a building does for the units inside it when they are hit: it takes
+ * part of each blow itself. The one owner for a player's battle and the
+ * simulator. Rules and limits: buildingOccupants.RULES.md. MegaMek
+ * 48fcb2f64a1b.
+ */
+import type {
+  GamePhase,
+  IGameEvent,
+  IHexCoordinate,
+  IHexGrid,
+  ITerrainChangedPayload,
+  ITerrainFeature,
+  IUnitGameState,
+} from '@/types/gameplay';
+import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
+
+import { GameEventType, TerrainType } from '@/types/gameplay';
+
+import { computeBuildingDamageTerrainChange } from './damageableCover';
+import { createTerrainChangedEvent } from './gameEvents';
+import { appendEvent } from './gameSessionEvents';
+import { coordToKey, hexLine } from './hexMath';
+import { isFuelTankFeature } from './lineOfSight.terrain';
+import { SUPPORTED_PHYSICAL_WEAPON_ATTACK_TYPES } from './physicalAttacks/types';
+import { effectiveSessionGrid } from './sessionTerrain';
+import { terrainFeaturesFromString } from './terrainEncoding';
+
+/**
+ * Light, medium, heavy or hardened as 1 to 4, by the construction factor each
+ * class starts with (BuildingType.java: 15, 40, 90, 120).
+ */
+export function buildingClass(constructionFactor: number): number {
+  if (constructionFactor <= 15) return 1;
+  if (constructionFactor <= 40) return 2;
+  return constructionFactor <= 90 ? 3 : 4;
+}
+
+/**
+ * The building of a hex that has a recorded construction factor. A building the
+ * board gives no factor, and a fuel tank, are none of this file's business.
+ */
+export function standingBuildingOf(
+  terrain: string | undefined,
+): (ITerrainFeature & { readonly constructionFactor: number }) | undefined {
+  return terrainFeaturesFromString(terrain ?? '').find(
+    (
+      feature,
+    ): feature is ITerrainFeature & { readonly constructionFactor: number } =>
+      feature.type === TerrainType.Building &&
+      feature.level > 0 &&
+      !isFuelTankFeature(feature) &&
+      (feature.constructionFactor ?? 0) > 0,
+  );
+}
+
+/** The terrain changes of one hex, oldest first. */
+function changesOf(
+  events: readonly IGameEvent[],
+  hex: IHexCoordinate,
+): readonly (IGameEvent & { readonly payload: ITerrainChangedPayload })[] {
+  const key = coordToKey(hex);
+  return events.filter(
+    (event): event is IGameEvent & { payload: ITerrainChangedPayload } =>
+      event.type === GameEventType.TerrainChanged &&
+      coordToKey((event.payload as ITerrainChangedPayload).hex) === key,
+  );
+}
+
+/** When a blow lands, and the log and board it lands on. */
+export interface IShelterScene {
+  readonly events: readonly IGameEvent[];
+  readonly turn: number;
+  readonly phase: GamePhase;
+  readonly units: Readonly<Record<string, IUnitGameState>>;
+  readonly board: IHexGrid | undefined;
+}
+
+/**
+ * The hex as the phase began. A building shields by the construction factor it
+ * had then (IBuilding.java:325, TWGameManager.java:28934), so it still shields
+ * after a shot of this phase brought it down.
+ */
+export function phaseStartTerrain(
+  scene: Omit<IShelterScene, 'units'>,
+  hex: IHexCoordinate,
+): string | undefined {
+  const first = changesOf(scene.events, hex).find(
+    (event) => event.turn === scene.turn && event.phase === scene.phase,
+  );
+  return (
+    first?.payload.previousTerrain ??
+    scene.board?.hexes.get(coordToKey(hex))?.terrain
+  );
+}
+
+/** The class a building was built as: by its factor before any damage. */
+export function builtClass(
+  events: readonly IGameEvent[],
+  hex: IHexCoordinate,
+  now: number,
+): number {
+  const [first] = changesOf(events, hex);
+  return buildingClass(
+    standingBuildingOf(first?.payload.previousTerrain)?.constructionFactor ??
+      now,
+  );
+}
+
+/**
+ * Levels a unit is above the floor of its hex: only a flying vehicle or a
+ * hovering AirMek leaves the ground floor, as battles record no other floors.
+ */
+export function floorOf(unit: IUnitGameState): number {
+  const combat = unit.combatState;
+  return combat?.kind === 'vehicle'
+    ? (combat.state.altitude ?? 0)
+    : (unit.lamAirMekAltitude ?? 0);
+}
+
+/**
+ * Whether the unit is wholly inside a building of `level` floors. One on the
+ * roof or above is not (Compute.java:6489), and one whose head stands out of it
+ * is shielded only by cover (WeaponHandler.java:1798-1807).
+ */
+export function isInside(unit: IUnitGameState, level: number): boolean {
+  if (unit.isAirborne || unit.combatState?.kind === 'aero') return false;
+  // A standing 'Mech fills a level more than a prone one or any other unit.
+  const height = unit.combatState || unit.prone ? 0 : (unit.unitHeight ?? 1);
+  return floorOf(unit) + height < level;
+}
+
+/**
+ * Whether a shot stays inside one building from muzzle to target
+ * (ComputeToHit.java:638, WeaponHandler.java:1164-1168). Hexes without a
+ * building id count as one building.
+ */
+export function firedThroughOneBuilding(
+  scene: Omit<IShelterScene, 'units'>,
+  attacker: IUnitGameState,
+  to: IHexCoordinate,
+): boolean {
+  let id: string | undefined;
+  return hexLine(attacker.position, to).every((hex, index) => {
+    const building = standingBuildingOf(phaseStartTerrain(scene, hex));
+    if (!building) return false;
+    if (index === 0 && !isInside(attacker, building.level)) return false;
+    if (id !== undefined && building.buildingId !== undefined)
+      return building.buildingId === id;
+    id ??= building.buildingId;
+    return true;
+  });
+}
+
+/**
+ * Physical attacks a building takes part of: punch, kick, charge, jump jets
+ * and hand weapons (TWGameManager.java:12514, :12807, :13060, :14547, :16116).
+ * Death from above, thrashing and brushing off are not shielded.
+ */
+const SHIELDED_PHYSICAL_ATTACKS: ReadonlySet<string> = new Set([
+  'punch',
+  'kick',
+  'charge',
+  'jump-jet-attack',
+  ...SUPPORTED_PHYSICAL_WEAPON_ATTACK_TYPES,
+]);
+
+export interface IShelteredBlows {
+  /** What reaches the unit of each blow. */
+  readonly damages: readonly number[];
+  /** The damage the building took for it, when it has any left to lose. */
+  readonly change?: ITerrainChangedPayload;
+}
+
+/**
+ * Each blow on a unit inside a building is lowered by a tenth of the building's
+ * construction factor, rounded up, which the building takes instead
+ * (IBuilding.java:325, WeaponHandler.java:1812-1827). A shooter in the same
+ * building gets past it (WeaponHandler.java:1164-1192); leave `attackerId` out
+ * for a physical attack, which does not (TWGameManager.java:12514-12526), and
+ * name its kind.
+ */
+export function shelterBlows(
+  scene: IShelterScene,
+  blows: {
+    readonly targetId: string;
+    readonly attackerId?: string;
+    /** The kind of a physical attack; absent for a shot. */
+    readonly physicalAttack?: string;
+    readonly damages: readonly number[];
+  },
+): IShelteredBlows {
+  const unchanged = { damages: blows.damages };
+  if (
+    blows.physicalAttack !== undefined &&
+    !SHIELDED_PHYSICAL_ATTACKS.has(blows.physicalAttack)
+  )
+    return unchanged;
+  const target = scene.units[blows.targetId];
+  if (!target || !scene.board) return unchanged;
+  const building = standingBuildingOf(
+    phaseStartTerrain(scene, target.position),
+  );
+  if (!building || !isInside(target, building.level)) return unchanged;
+  const attacker =
+    blows.attackerId === undefined ? undefined : scene.units[blows.attackerId];
+  if (attacker && firedThroughOneBuilding(scene, attacker, target.position))
+    return unchanged;
+
+  const absorption = Math.ceil(building.constructionFactor / 10);
+  const damages = blows.damages.map((damage) =>
+    Math.max(0, damage - absorption),
+  );
+  const taken = blows.damages.reduce(
+    (sum, damage) => sum + Math.max(0, Math.min(absorption, damage)),
+    0,
+  );
+  const change = computeBuildingDamageTerrainChange({
+    grid: scene.board,
+    coord: target.position,
+    damage: taken,
+    attackerId: blows.attackerId ?? blows.targetId,
+  });
+  return { damages, ...(change ? { change } : {}) };
+}
+
+/**
+ * `shelterBlows` on a battle's log: what reaches the unit, on a session that has
+ * recorded the building's loss.
+ */
+export function shelterSessionBlows<Log extends ICombatLog>(
+  log: Log,
+  grid: IHexGrid | undefined,
+  phase: GamePhase,
+  blows: Parameters<typeof shelterBlows>[1],
+): { readonly session: Log; readonly damages: readonly number[] } {
+  const { turn, units } = log.currentState;
+  const board = effectiveSessionGrid(log, grid);
+  const { damages, change } = shelterBlows(
+    { events: log.events, turn, phase, units, board },
+    blows,
+  );
+  return {
+    damages,
+    session: change
+      ? appendEvent(
+          log,
+          createTerrainChangedEvent(
+            log.id,
+            log.events.length,
+            turn,
+            phase,
+            change,
+          ),
+        )
+      : log,
+  };
+}

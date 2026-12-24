@@ -1,5 +1,6 @@
 import type { IGameState } from '@/types/gameplay';
 
+import { GamePhase } from '@/types/gameplay';
 import { applyEvent } from '@/utils/gameplay/gameState';
 import { applyPheromoneImpairment } from '@/utils/gameplay/gameState/physicalAttackResolution';
 import {
@@ -44,6 +45,7 @@ import {
 import { applyLegAttackCheck } from './physicalAttackLegCheck';
 import { queuePendingPSR } from './physicalAttackPsr';
 import { applyGrappleState } from './physicalAttackState';
+import { shelterRunnerBlows } from './weaponAttackDamageableCover';
 
 export function applyPhysicalDamageEffects(
   options: PhysicalAttackResolutionOptions & {
@@ -118,12 +120,23 @@ function applyTargetPhysicalDamage(
   if (!options.result.hit || options.result.targetDamage <= 0) {
     return options.state;
   }
-  const targetClusters =
+  const clusters =
     options.attackType === 'charge' || options.attackType === 'dfa'
       ? splitPhysicalDamageIntoClusters(options.result.targetDamage)
       : [options.result.targetDamage];
+  const sheltered = shelterRunnerBlows({
+    ...options,
+    grid: options.grid,
+    phase: GamePhase.PhysicalAttack,
+    attackerId: options.unitId,
+    targetId: options.target.id,
+    physicalAttack: options.attackType,
+    damages: clusters,
+  });
+  const targetClusters = sheltered.damages.filter((damage) => damage > 0);
+  if (targetClusters.length === 0) return sheltered.state;
   const state = applyPhysicalDamageClusters({
-    state: options.state,
+    state: sheltered.state,
     grid: options.grid,
     events: options.events,
     gameId: options.gameId,
