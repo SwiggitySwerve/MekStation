@@ -21,7 +21,7 @@ test.describe('Campaign wizard force reconciliation', () => {
       await expect(page).toHaveURL(
         new RegExp(`/gameplay/campaigns/${campaign.campaignId}/forces$`),
       );
-      await expect(page.getByText('1 units', { exact: true })).toBeVisible();
+      await expect(page.getByText('1 unit', { exact: true })).toBeVisible();
     } finally {
       await deleteCampaign(page, campaign.campaignId).catch(() => undefined);
     }
