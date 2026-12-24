@@ -1591,10 +1591,6 @@
       "collision: Medium Pulse Laser + Medium Laser (Right Arm)"
     ]
   },
-  "scorpion-scp-1n": {
-    "scorpion-scp-1tb": ["missing: Light PPC (Right Torso)"],
-    "scorpion-scp-2n": ["missing: MML 3 (Right Torso)"]
-  },
   "seraph-c-srp-o-invictus": {
     "seraph-c-srp-ob-infernus": ["missing: Anti-Missile System (Right Torso)"],
     "seraph-c-srp-oc-comminus": [

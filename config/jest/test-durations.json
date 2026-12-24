@@ -223,6 +223,7 @@
   "scripts/miniatures/__tests__/galleryRoofCannon.test.ts": 880,
   "scripts/miniatures/__tests__/galleryRoofLaunchers.test.ts": 2370,
   "scripts/miniatures/__tests__/galleryRosters.test.ts": 1580,
+  "scripts/miniatures/__tests__/galleryScorpionGuns.test.ts": 11000,
   "scripts/miniatures/__tests__/gallerySeamFits.test.ts": 1200,
   "scripts/miniatures/__tests__/gallerySeats.test.ts": 7250,
   "scripts/miniatures/__tests__/gallerySelection.test.ts": 900,
