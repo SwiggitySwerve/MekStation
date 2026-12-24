@@ -119,6 +119,7 @@
   "packages/engine/src/engine/__tests__/catalogRetractableBlade.scenario.test.ts",
   "packages/engine/src/engine/__tests__/catalogRiscPulse.scenario.test.ts",
   "packages/engine/src/engine/__tests__/catalogSemiGuided.scenario.test.ts",
+  "packages/engine/src/engine/__tests__/catalogShields.scenario.test.ts",
   "packages/engine/src/engine/__tests__/catalogSlotGuns.scenario.test.ts",
   "packages/engine/src/engine/__tests__/catalogSpikes.scenario.test.ts",
   "packages/engine/src/engine/__tests__/catalogSplitWeapons.scenario.test.ts",

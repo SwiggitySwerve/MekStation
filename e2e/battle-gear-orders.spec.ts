@@ -225,6 +225,16 @@ test('a Colossus charges a PPC capacitor @game', async ({ page }, info) => {
   await giveOrder(page, info, 'Charge PPC Capacitor (Left Arm)');
 });
 
+test('a Black Knight raises its shield @game', async ({ page }, info) => {
+  await startMovement(page, 'black-knight-blk-nt-2y', 'Black Knight BLK-NT-2Y');
+  await giveOrder(page, info, 'Raise Shield (Right Arm)');
+  await expect(
+    gearOrders(page).and(
+      page.getByRole('button', { name: 'Lower Shield (Right Arm)' }),
+    ),
+  ).toBeInViewport({ ratio: 1 });
+});
+
 test('a Quasimodo switches its Blue Shield on @game', async ({
   page,
 }, info) => {
