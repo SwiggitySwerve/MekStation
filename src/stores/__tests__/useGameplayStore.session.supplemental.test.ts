@@ -23,6 +23,7 @@ import { InteractiveSession } from '@/engine/InteractiveSession';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { InteractivePhase } from '@/stores/useGameplayStore.helpers';
 import {
+  deriveSupplementalDisplayData,
   loadSessionLogic,
   setInteractiveSessionLogic,
   setSpectatorModeLogic,
@@ -164,6 +165,20 @@ describe('setInteractiveSessionLogic supplemental display derivation', () => {
     setInteractiveSessionLogic(session, set);
     expect(session.getUnitWeapons('missing')).toEqual([]);
     expect(applied().unitWeapons).toEqual({ loader: [] });
+  });
+
+  it('names the squad as the place of a battle armor weapon without a location', () => {
+    const [weapon] = adaptedMech('squad', GameSide.Player).weapons ?? [];
+    const session = {
+      units: [gameUnit('squad', GameSide.Player, 'Squad')],
+      events: [],
+      currentState: { units: { squad: { combatState: { kind: 'squad' } } } },
+    };
+    const { unitWeapons } = deriveSupplementalDisplayData({
+      getSession: () => session,
+      getUnitWeapons: () => [{ ...weapon, location: undefined }],
+    } as unknown as InteractiveSession);
+    expect(unitWeapons.squad[0].location).toBe('squad');
   });
 
   it('derives max armor/structure, pilot names, and heat sinks from the session', () => {

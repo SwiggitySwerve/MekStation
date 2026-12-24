@@ -20,7 +20,7 @@ import type { BattleArmorState } from '@/unit-editor/battleArmorState';
 import { exportBattleArmorUnit } from '@/services/conversion/BlkExportBattleArmor';
 
 import { importBLKDefinition } from '../importBLKDefinition';
-import { placementCaveats } from '../unitDesignExportReadBack';
+import { placementCaveats, rewriteCaveats } from '../unitDesignExportReadBack';
 import { mapBattleArmorDefinitionToState } from '../unitLoaderService/smallUnitDefinitionMapper';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
@@ -277,4 +277,16 @@ describe('non-Battle Armor mount read-back', () => {
       'Equipment placed differently when the file is read: lrm-20 in Center Torso.',
     ]);
   });
+});
+
+it('says a line moved when the second write only puts it elsewhere', () => {
+  const rewritten = { content: 'Sink\nLaser\nCASE', errors: [] };
+  expect(
+    rewriteCaveats(
+      'Laser\nSink\nAmmo',
+      rewritten as unknown as Parameters<typeof rewriteCaveats>[1],
+    ),
+  ).toEqual([
+    expect.stringMatching(/ moves "\w+".*loses "Ammo".*gains "CASE"/),
+  ]);
 });

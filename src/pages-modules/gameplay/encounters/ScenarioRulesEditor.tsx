@@ -206,7 +206,7 @@ export function ScenarioRulesEditor({
             <select
               id="victory-condition-select"
               data-testid="victory-condition-select"
-              className="bg-surface-theme text-text-theme-primary border-border-theme w-full rounded border px-2 py-1 text-sm"
+              className="bg-surface-base text-text-theme-primary border-border-theme w-full rounded border px-2 py-1 text-sm"
               value={primaryType}
               disabled={disabled}
               onChange={(event) =>
@@ -240,7 +240,7 @@ export function ScenarioRulesEditor({
               type="number"
               min={0}
               max={99}
-              className="bg-surface-theme text-text-theme-primary border-border-theme w-full rounded border px-2 py-1 text-sm"
+              className="bg-surface-base text-text-theme-primary border-border-theme w-full rounded border px-2 py-1 text-sm"
               value={turnLimit}
               disabled={disabled}
               onChange={(event) =>
@@ -265,7 +265,7 @@ export function ScenarioRulesEditor({
                 type="number"
                 min={1}
                 max={100}
-                className="bg-surface-theme text-text-theme-primary border-border-theme w-full rounded border px-2 py-1 text-sm"
+                className="bg-surface-base text-text-theme-primary border-border-theme w-full rounded border px-2 py-1 text-sm"
                 value={threshold}
                 disabled={disabled}
                 onChange={(event) =>

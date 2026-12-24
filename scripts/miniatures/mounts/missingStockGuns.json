@@ -459,33 +459,6 @@
       "withheld: Vibroblade (Small) (Right Arm)"
     ]
   },
-  "catapult-cplt-c1": {
-    "catapult-cplt-c1-jenny-butterbee": [
-      "shared: SRM 6 + SRM 6 (Left Arm)",
-      "shared: SRM 6 + SRM 6 (Right Arm)"
-    ],
-    "catapult-cplt-h2": [
-      "missing: PPC (Left Arm)",
-      "shared: Rocket Launcher 20 + Rocket Launcher 20 (Right Arm)",
-      "missing: Rocket Launcher 20 (Right Arm)"
-    ]
-  },
-  "catapult-cplt-c3": {
-    "catapult-cplt-c3": ["missing: Medium Laser (Right Torso)"],
-    "catapult-cplt-c5": ["missing: ER Medium Laser (Right Torso)"]
-  },
-  "catapult-cplt-k3": {
-    "catapult-cplt-k2-kasigi": [
-      "missing: ER PPC (Left Arm)",
-      "missing: ER PPC (Right Arm)"
-    ],
-    "catapult-cplt-k3": [
-      "missing: ER PPC (Left Arm)",
-      "missing: Machine Gun (Left Torso)",
-      "missing: ER PPC (Right Arm)",
-      "missing: Machine Gun (Right Torso)"
-    ]
-  },
   "catapult-ii-cplt-l7l": {
     "catapult-ii-cplt-l7": ["missing: ER Medium Laser (Center Torso)"]
   },
@@ -965,25 +938,6 @@
       "collision: Small Pulse Laser + Small Pulse Laser (Right Arm)"
     ]
   },
-  "jagermech-rangefinder": {
-    "jagermech-jm6-a": [
-      "collision: LRM 15 + AC/2 (Left Arm)",
-      "collision: LRM 15 + AC/2 (Right Arm)"
-    ],
-    "jagermech-jm6-b": [
-      "collision: LRM 15 + Large Laser (Left Arm)",
-      "collision: LRM 15 + Large Laser (Right Arm)"
-    ],
-    "jagermech-jm6-dda": ["missing: Medium Laser (Center Torso)"],
-    "jagermech-jm6-dg": ["missing: Medium Laser (Center Torso)"],
-    "jagermech-jm6-dgr": ["missing: ER Medium Laser (Center Torso)"],
-    "jagermech-jm6-h": [
-      "missing: Rocket Launcher 15 (Left Torso)",
-      "missing: Rocket Launcher 15 (Left Torso)",
-      "missing: Rocket Launcher 15 (Right Torso)",
-      "missing: Rocket Launcher 15 (Right Torso)"
-    ]
-  },
   "jaguar-2": {
     "jaguar-2": [
       "collision: Machine Gun (Clan) + Machine Gun (Clan) (Left Torso)",
@@ -1082,43 +1036,6 @@
       "collision: ER Medium Laser + ER Medium Laser (Left Torso)"
     ],
     "lightray-lgh-7w": ["collision: MML 3 + MML 3 (Left Torso)"]
-  },
-  "locust-primitive": {
-    "locust-lct-1e": [
-      "missing: Small Laser (Left Arm)",
-      "missing: Small Laser (Right Arm)"
-    ],
-    "locust-lct-1e2": [
-      "missing: Small Laser (Left Arm)",
-      "missing: Small Laser (Right Arm)"
-    ],
-    "locust-lct-1v2": [
-      "missing: Rocket Launcher 10 (Left Arm)",
-      "missing: Rocket Launcher 10 (Right Arm)"
-    ],
-    "locust-lct-1vb": [
-      "missing: Small Pulse Laser (Left Arm)",
-      "missing: Small Pulse Laser (Right Arm)"
-    ],
-    "locust-lct-3m": [
-      "missing: Anti-Missile System (Left Arm)",
-      "missing: Small Laser (Left Arm)",
-      "missing: Small Laser (Right Arm)"
-    ],
-    "locust-lct-3v": ["missing: Medium Laser (Center Torso)"],
-    "locust-lct-5m": [
-      "missing: ER Small Laser (Left Arm)",
-      "missing: ER Small Laser (Right Arm)"
-    ],
-    "locust-lct-5t": [
-      "missing: Light Machine Gun Array (Left Arm)",
-      "missing: Light Machine Gun (Left Arm)",
-      "missing: Light Machine Gun (Left Arm)",
-      "missing: Light Machine Gun Array (Right Arm)",
-      "missing: Light Machine Gun (Right Arm)",
-      "missing: Light Machine Gun (Right Arm)"
-    ],
-    "locust-lct-5v": ["missing: ER Medium Laser (Center Torso)"]
   },
   "lu-wei-bing-standard": {
     "lu-wei-bing-ln-4b": ["collision: Light PPC + Light PPC (Left Arm)"]
@@ -1546,10 +1463,6 @@
       "collision: ER Medium Laser (Clan) + Medium Pulse Laser (Right Arm)",
       "collision: Medium Pulse Laser + Medium Laser (Right Arm)"
     ]
-  },
-  "scorpion-scp-1n": {
-    "scorpion-scp-1tb": ["missing: Light PPC (Right Torso)"],
-    "scorpion-scp-2n": ["missing: MML 3 (Right Torso)"]
   },
   "seraph-c-srp-o-invictus": {
     "seraph-c-srp-ob-infernus": ["missing: Anti-Missile System (Right Torso)"],

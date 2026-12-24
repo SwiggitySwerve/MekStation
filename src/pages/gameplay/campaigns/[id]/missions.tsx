@@ -198,7 +198,7 @@ export function MissionCard({
               href={`/gameplay/campaigns/${encodeURIComponent(
                 campaignId,
               )}/missions/${encodeURIComponent(mission.id)}/launch`}
-              className="bg-accent hover:bg-accent/90 rounded px-4 py-2 text-sm font-semibold text-white transition-colors"
+              className="bg-accent hover:bg-accent/90 text-on-accent rounded px-4 py-2 text-sm font-semibold transition-colors"
               data-testid={`mission-launch-${mission.id}`}
             >
               Launch
@@ -257,7 +257,7 @@ export default function MissionsPage(): React.ReactElement {
               onClick={() => setFilter('all')}
               className={`rounded px-4 py-2 transition-colors ${
                 filter === 'all'
-                  ? 'bg-accent text-white'
+                  ? 'bg-accent text-on-accent'
                   : 'bg-surface-raised text-text-theme-secondary hover:bg-surface-deep'
               }`}
             >
@@ -267,7 +267,7 @@ export default function MissionsPage(): React.ReactElement {
               onClick={() => setFilter(MissionStatus.PENDING)}
               className={`rounded px-4 py-2 transition-colors ${
                 filter === MissionStatus.PENDING
-                  ? 'bg-accent text-white'
+                  ? 'bg-accent text-on-accent'
                   : 'bg-surface-raised text-text-theme-secondary hover:bg-surface-deep'
               }`}
             >
@@ -282,7 +282,7 @@ export default function MissionsPage(): React.ReactElement {
               onClick={() => setFilter(MissionStatus.ACTIVE)}
               className={`rounded px-4 py-2 transition-colors ${
                 filter === MissionStatus.ACTIVE
-                  ? 'bg-accent text-white'
+                  ? 'bg-accent text-on-accent'
                   : 'bg-surface-raised text-text-theme-secondary hover:bg-surface-deep'
               }`}
             >
@@ -297,7 +297,7 @@ export default function MissionsPage(): React.ReactElement {
               onClick={() => setFilter(MissionStatus.SUCCESS)}
               className={`rounded px-4 py-2 transition-colors ${
                 filter === MissionStatus.SUCCESS
-                  ? 'bg-accent text-white'
+                  ? 'bg-accent text-on-accent'
                   : 'bg-surface-raised text-text-theme-secondary hover:bg-surface-deep'
               }`}
             >

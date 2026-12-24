@@ -223,7 +223,7 @@ function BaseChassisHeatSinkControl({
             className={`border-border-theme min-h-11 rounded border px-3 py-1 text-xs font-medium ${
               baseChassisHeatSinks === -1
                 ? 'bg-accent text-on-accent'
-                : 'bg-surface-deep text-text-theme-muted hover:bg-surface-hover'
+                : 'bg-surface-deep text-text-theme-muted hover:bg-surface-raised'
             }`}
             aria-label="Use automatic base chassis heat sinks"
           >

@@ -2,10 +2,7 @@
 import { join } from 'node:path';
 
 import { assembleCustomMount } from '@/components/gameplay/miniatureAssets/assembleCustomMount';
-import {
-  customMountSeats,
-  seatHardware,
-} from '@/components/gameplay/miniatureAssets/seatHardware';
+import { seatHardware } from '@/components/gameplay/miniatureAssets/seatHardware';
 import {
   surfaceDigest,
   groupBounds,
@@ -255,14 +252,13 @@ describe.each(LEVELS)('carrier alignment at %s detail', (level) => {
     ['LRM 20', 'missile.lrm.s3.r20'],
     ['MRM 30', 'missile.mrm.s3.r30'],
   ] as const)(
-    'puts one full-size %s rack on each rolled Catapult plug and leaves a third off',
+    'keeps three full-size %s racks apart on each side of the Catapult',
     (name, style) => {
       const base = 'catapult-cplt-c1';
       const table = tables.find((t) => t.chassisId === base)!;
       for (const side of ['left', 'right']) {
-        const [upper, lower] = customMountSeats(table).filter((s) =>
-          s.id.startsWith(side + '-torso-'),
-        );
+        const upper = fixture(base, side + '-torso-laser');
+        const bank = side[0] + 't-bank-';
         const fitted = assembleCustomMount({
           tonnage: CATAPULT.tonnage,
           assetId: base,
@@ -277,21 +273,22 @@ describe.each(LEVELS)('carrier alignment at %s detail', (level) => {
           })),
         });
         expect(fitted.placements.map((p) => [p.hardpointId, p.style])).toEqual([
-          [upper.id, style],
-          [lower.id, style],
+          [bank + '1', style],
+          [bank + '2', style],
+          [name === 'Rocket Launcher 20' ? bank + '3' : upper.id, style],
         ]);
-        expect(fitted.leftOff).toEqual(['2']);
-        const racks = [upper, lower].map((s) =>
-          alone(s, style, level, CATAPULT),
+        expect(fitted.leftOff).toEqual([]);
+        const racks = fitted.placements.map(({ hardpointId }) =>
+          alone(fixture(base, hardpointId), style, level, CATAPULT),
         );
         racks.forEach(expectTableSize);
         expect(() =>
           seatHardware(upper, [style, style], level, CATAPULT),
         ).toThrow('One gun per connection point: ' + upper.id);
-        // Full-size racks on adjacent plugs touch. The spec has that contact
-        // reported, not removed by narrowing a rack or moving a plug.
-        const [a, b] = racks.map((r) => meshTree(r.weapon));
-        expect(crosses(a, b)).toBe(true);
+        const [a, b, c] = racks.map((r) => meshTree(r.weapon));
+        expect(crosses(a, b)).toBe(false);
+        expect(crosses(a, c)).toBe(false);
+        expect(crosses(b, c)).toBe(false);
       }
     },
   );
@@ -350,10 +347,8 @@ describe.each(LEVELS)('carrier alignment at %s detail', (level) => {
         );
         expect(actual.hi[2]).toBeCloseTo(source[0].hi[2], 4);
         expect(actual.lo[2]).toBeCloseTo(source[1].lo[2], 4);
-        // At their table sizes the two touch. The spec has that contact
-        // reported, not removed by narrowing a gun or moving a plug.
         const [over, under] = guns.map((g) => meshTree(g.weapon));
-        expect(crosses(over, under)).toBe(true);
+        expect(crosses(over, under)).toBe(false);
         const laser = build(['Medium Laser']);
         expect(surfaceDigest(laser.surfaces)).toBe(
           surfaceDigest(

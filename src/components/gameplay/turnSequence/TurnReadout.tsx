@@ -308,7 +308,7 @@ export function VolleyReview({
               aria-expanded={!collapsed}
               aria-label={toggleLabel}
               title={toggleLabel}
-              className="hover:bg-surface-hover focus-visible:outline-accent flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-md focus-visible:outline-2"
+              className="hover:bg-surface-raised focus-visible:outline-accent flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-md focus-visible:outline-2"
               onClick={() => setHiddenTurn(collapsed ? null : state.turn)}
             >
               <AppIcon name={collapsed ? 'swords' : 'close'} size="inline" />

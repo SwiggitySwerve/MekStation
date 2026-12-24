@@ -76,7 +76,7 @@ export function ContractBattleList({
                 )}
                 <Link
                   href={`${launchHref}?battle=${encodeURIComponent(battle.id)}`}
-                  className="bg-accent hover:bg-accent/90 rounded px-4 py-2 text-sm font-semibold text-white transition-colors"
+                  className="bg-accent hover:bg-accent/90 text-on-accent rounded px-4 py-2 text-sm font-semibold transition-colors"
                   data-testid={
                     index === 0
                       ? `mission-launch-${contract.id}`

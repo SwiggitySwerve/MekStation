@@ -186,7 +186,7 @@ function CatalogControls({
       <select
         value={family}
         aria-label={`Unit family for ${title}`}
-        className="bg-surface-theme border-border-theme text-text-theme-primary min-h-11 rounded border px-2 py-1 text-sm"
+        className="bg-surface-base border-border-theme text-text-theme-primary min-h-11 rounded border px-2 py-1 text-sm"
         onChange={(event) => {
           const value = event.target.value;
           if (isUnitFamily(value) && isSkirmishFamily(value)) setFamily(value);
@@ -206,7 +206,7 @@ function CatalogControls({
         placeholder="Search by chassis or variant"
         value={searchQuery}
         onChange={(event) => setSearchQuery(event.target.value)}
-        className="bg-surface-theme border-border-theme text-text-theme-primary rounded border px-2 py-1 text-sm"
+        className="bg-surface-base border-border-theme text-text-theme-primary rounded border px-2 py-1 text-sm"
         data-testid={`${side}-search-input`}
         aria-label={`Search units for ${title}`}
       />
@@ -217,7 +217,7 @@ function CatalogControls({
           onChange={(event) =>
             setTonnageFilter(event.target.value as TonnageFilter)
           }
-          className="bg-surface-theme border-border-theme text-text-theme-primary rounded border px-2 py-1 text-sm"
+          className="bg-surface-base border-border-theme text-text-theme-primary rounded border px-2 py-1 text-sm"
           data-testid={`${side}-tonnage-filter`}
           aria-label={`Filter by weight class for ${title}`}
         >
@@ -373,7 +373,7 @@ function CatalogUnitRow({
         type="button"
         disabled={disabled}
         onClick={() => onAdd(toSelection(entry))}
-        className="bg-surface-theme border-border-theme-subtle hover:bg-surface-raised flex w-full items-center justify-between rounded border px-3 py-2 text-left text-sm transition-colors"
+        className="bg-surface-base border-border-theme-subtle hover:bg-surface-raised flex w-full items-center justify-between rounded border px-3 py-2 text-left text-sm transition-colors"
         data-testid={`${side}-catalog-${formatUnitReference(entry.id, entry.family)}`}
         aria-label={`Add ${entry.chassis} ${entry.variant}`}
       >

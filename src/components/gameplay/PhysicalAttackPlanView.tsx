@@ -19,10 +19,13 @@ type PhysicalAttackPlanViewProps = React.ComponentProps<
     readonly targetOptions?: React.ReactNode;
     readonly children?: React.ReactNode;
     readonly className?: string;
+    /** The attacker is a battle armor squad, which attacks only legs. */
+    readonly isSquad?: boolean;
   };
 
 export function PhysicalAttackPlanView({
   className = '',
+  isSquad = false,
   meleeTargets,
   selectedTargetId,
   onSelectTarget,
@@ -48,7 +51,9 @@ export function PhysicalAttackPlanView({
         </h3>
         {meleeTargets.length > 0 && (
           <p className="text-text-theme-muted text-xs">
-            Pick an adjacent enemy, then declare an attack from the row list.
+            {isSquad
+              ? "A leg attack needs a 'Mech in this squad's own hex. Move into its hex first."
+              : 'Pick an adjacent enemy, then declare an attack from the row list.'}
           </p>
         )}
       </header>

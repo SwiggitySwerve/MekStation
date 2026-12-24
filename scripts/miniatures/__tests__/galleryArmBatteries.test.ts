@@ -139,7 +139,7 @@ for (const sample of cases) {
           expect(arm.every((r) => r.axis && r.capTriangles > 0)).toBe(true);
           expect(warnings.some((w) => w.includes(location))).toBe(false);
           const ids = table.hardpoints
-            .filter((s) => s.location === location)
+            .filter((s) => s.location === location && !s.extraPoint)
             .map((s) => s.id);
           expect(ids).toHaveLength(2);
           expect(
