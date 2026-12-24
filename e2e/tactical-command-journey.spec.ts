@@ -1768,6 +1768,8 @@ test.describe('battle history drawer @game @command-screen', () => {
     await expect(count).toHaveText(`1 of ${rolls}`);
     await expect(current).toHaveAttribute('data-row-id', firstRoll!);
 
+    await page.setViewportSize({ width: 1920, height: 1080 });
+
     // First Escape clears the search and keeps the drawer open.
     await page.keyboard.press('Escape');
     await expect(search).toHaveValue('');
