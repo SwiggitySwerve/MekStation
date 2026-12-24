@@ -12,7 +12,6 @@ import type {
   IGameSession,
 } from '@/types/gameplay';
 import type { IHexAttackOrder } from '@/utils/gameplay/hexAttack';
-import type { VehicleTurret } from '@/utils/gameplay/vehicleTurretLifecycle';
 
 import {
   INITIAL_ATTACK_INTENT_STATE,
@@ -209,7 +208,10 @@ export function holdFireLogic(get: GetFn, set: SetFn): void {
   );
 }
 
-/** Fire the selected unit's chosen weapons at a hex and release it. */
+/**
+ * Fire the selected unit's chosen weapons at a hex. It is released unless it
+ * keeps firing: then it stays selected and starts a new draft.
+ */
 export function commitHexAttackLogic(
   get: GetFn,
   set: SetFn,
@@ -229,5 +231,12 @@ export function commitHexAttackLogic(
     return;
   }
   interactiveSession.applyHexAttack(order);
-  finishCommit(interactiveSession, set);
+  if (!order.keepsFiring) {
+    finishCommit(interactiveSession, set);
+    return;
+  }
+  set({
+    session: interactiveSession.getSession(),
+    attackIntent: INITIAL_ATTACK_INTENT_STATE,
+  });
 }

@@ -16,6 +16,7 @@ import { Button } from '@/components/ui/Button';
 import { Checkbox } from '@/components/ui/Checkbox';
 import { Dialog } from '@/components/ui/Dialog';
 import { useGameplaySelector } from '@/stores/useGameplayStore';
+import { declaredWeaponIdsForTurn } from '@/utils/gameplay/attackLegality';
 import { previewHexAttack } from '@/utils/gameplay/hexAttack';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 import { hexTargetKinds } from '@/utils/gameplay/hexTarget';
@@ -79,6 +80,22 @@ function HexAttackDialog({
   const weaponIds = preview.weapons
     .filter((weapon) => weapon.shot && !left.has(weapon.weaponId))
     .map((weapon) => weapon.weaponId);
+  // Weapons this order leaves over may still fire at another target.
+  const leavesWeapons = unitWeapons.some(
+    ({ id }) =>
+      !weaponIds.includes(id) &&
+      !declaredWeaponIdsForTurn(session, attackerId).includes(id),
+  );
+  const fire = (keepsFiring?: true) => {
+    commit({
+      attackerId,
+      hex,
+      targetKind: kind,
+      weaponIds,
+      ...(keepsFiring && { keepsFiring }),
+    });
+    onClose();
+  };
   const heat = preview.weapons
     .filter((weapon) => weaponIds.includes(weapon.weaponId))
     .reduce((sum, weapon) => sum + (weapon.shot?.heat ?? 0), 0);
@@ -95,14 +112,16 @@ function HexAttackDialog({
           <Button variant="ghost" onClick={onClose}>
             Cancel
           </Button>
+          {leavesWeapons && weaponIds.length > 0 && (
+            <Button variant="secondary" onClick={() => fire(true)}>
+              Fire and Keep Shooting
+            </Button>
+          )}
           <Button
             variant="primary"
             data-testid="hex-attack-fire"
             disabled={!weaponIds.length}
-            onClick={() => {
-              commit({ attackerId, hex, targetKind: kind, weaponIds });
-              onClose();
-            }}
+            onClick={() => fire()}
           >
             {ORDER_LABEL[kind].fire}
           </Button>
@@ -174,7 +193,9 @@ function HexAttackDialog({
         )}
         <p className="text-text-theme-secondary text-xs">
           {weaponIds.length
-            ? `Heat ${heat}. This unit fires at nothing else this turn.`
+            ? leavesWeapons
+              ? `Heat ${heat}. ${ORDER_LABEL[kind].fire} ends this unit's fire. Keep Shooting lets its other weapons fire at a second target, at +1 or more.`
+              : `Heat ${heat}. This unit fires at nothing else this turn.`
             : 'No weapon chosen.'}
         </p>
       </div>

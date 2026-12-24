@@ -17,7 +17,7 @@ import { createGridFromHexTerrain } from '@/utils/gameplay/sessionTerrain';
 
 import { useHexAttackPick } from '../HexAttackDialog';
 
-function battle(minRange = 0, rules: readonly string[] = []) {
+function battle(minRange = 0, rules: readonly string[] = [], weaponCount = 1) {
   const grid = createGridFromHexTerrain(7, [
     {
       coordinate: adjacent,
@@ -25,7 +25,7 @@ function battle(minRange = 0, rules: readonly string[] = []) {
       features: [{ type: TerrainType.LightWoods, level: 1 }],
     },
   ]);
-  const [shooter, defender] = units(1);
+  const [shooter, defender] = units(weaponCount);
   const attacker = {
     ...shooter,
     weapons: shooter.weapons.map((weapon) => ({ ...weapon, minRange })),
@@ -122,4 +122,21 @@ it('offers to set the hex on fire with Starting Fires', () => {
   expect(screen.getByText(/A hit lights it on 7\+/)).toBeInTheDocument();
   fireEvent.click(screen.getByTestId('hex-attack-fire'));
   expect(declared(live)[0].payload).toMatchObject({ targetKind: 'ignite' });
+});
+
+it('keeps the unit firing when a weapon is left for another target', () => {
+  const { live, grid } = battle(0, [], 2);
+  useGameplayStore.getState().selectUnit('attacker');
+  render(<Screen live={live} grid={grid} hex={adjacent} />);
+  fireEvent.click(screen.getByText('click hex'));
+  expect(
+    screen.queryByRole('button', { name: 'Fire and Keep Shooting' }),
+  ).not.toBeInTheDocument();
+  fireEvent.click(screen.getAllByRole('checkbox')[1]);
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Fire and Keep Shooting' }),
+  );
+  expect(declared(live)).toHaveLength(1);
+  expect(live.getSession().events.at(-1)).toBe(declared(live)[0]);
+  expect(useGameplayStore.getState().ui.selectedUnitId).toBe('attacker');
 });

@@ -20,12 +20,15 @@ damage does. MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587`.
   (`ComputeToHitIsImpossible.java:439-445`). At a building next door every
   trooper hits (`InfantryWeaponHandler.java:112-115`, `WeaponHandler.java:578`).
 
+- The weapons left may shoot at other targets; the first one shot at is the
+  primary target, hex or unit (`Compute.java:2648-2785`). After that shot
+  neither the torso nor a turret turns.
+
 With Starting Fires a hex can also be lit: [hexFire.RULES.md](hexFire.RULES.md).
 
 What the building does for the units inside it, and to them:
 [buildingOccupants.RULES.md](buildingOccupants.RULES.md).
 
 Limits. No jungle, ice or
-magma clearing, building armour or damage scaling, or fuel tanks. Ultra heavy woods do not exist here. A unit that
-shoots at a hex fires at nothing else that turn, without indirect fire or a
-chosen fire mode. Aircraft cannot shoot at a hex.
+magma clearing, building armour or damage scaling, or fuel tanks. Ultra heavy woods do not exist here. A shot at
+a hex is never indirect and has no chosen fire mode. Aircraft cannot shoot at a hex.

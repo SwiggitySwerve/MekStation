@@ -20,7 +20,14 @@ import { consumeShotAmmo } from './ammoTracking';
 import { firesWithoutAmmo } from './ammoTracking';
 import { isInfernoBin } from './ammoTracking/state';
 import { amsAsWeaponBlockedReason } from './amsEligibility';
-import { getLiveWeaponLegality } from './attackLegality';
+import {
+  declaredWeaponIdsForTurn,
+  getLiveWeaponLegality,
+} from './attackLegality';
+import {
+  primaryFireTargetThisTurn,
+  secondaryTargetForPosition,
+} from './attackTargets';
 import { lbxAmmunition } from './autocannonModes';
 import { roundsPerShot } from './clusterWeapons';
 import { airborneTerrainFeaturesFromSession } from './combatAirborneTerrain';
@@ -72,6 +79,8 @@ export interface IHexAttackOrder {
   readonly hex: IHexCoordinate;
   readonly targetKind: HexTargetKind;
   readonly weaponIds: readonly string[];
+  /** The unit's other weapons still get a target of their own. */
+  readonly keepsFiring?: true;
 }
 
 /** One weapon against the hex: a shot with its to-hit, or why it has none. */
@@ -206,6 +215,8 @@ function weaponBlockedReason(
   const { attackerId, grid, hex, session, targetKind, unitWeapons } = context;
   const unit = session.currentState.units[attackerId];
   if (!unit) return 'This unit cannot fire';
+  if (declaredWeaponIdsForTurn(session, attackerId).includes(weapon.weaponId))
+    return 'Already declared this turn';
   const identity = { id: weapon.weaponId, name: weapon.weaponName };
   const ams = amsAsWeaponBlockedReason(weapon.weaponId, weapon.weaponName);
   if (ams) return ams;
@@ -308,11 +319,19 @@ export function previewHexAttack(
   );
   const proneFire = {
     optionalRules: session.config.optionalRules,
-    declaredWeaponIds: context.chosenWeaponIds?.filter(
-      (id) => !reasons.get(id),
-    ),
+    declaredWeaponIds: [
+      ...declaredWeaponIdsForTurn(session, attackerId),
+      ...(context.chosenWeaponIds ?? []).filter((id) => !reasons.get(id)),
+    ],
     roster: unitWeapons,
   };
+  // A second target costs as much when it is a hex (Compute.java:2648-2785).
+  const secondary = secondaryTargetForPosition(
+    attackerArcContextFromUnitState(attackerId, unit),
+    hex,
+    coordToKey(hex),
+    primaryFireTargetThisTurn(session, attackerId),
+  );
   const tile = grid.hexes.get(coordToKey(hex));
   const features = terrainFeaturesFromString(tile?.terrain ?? '');
   const lightingModifier = ignitionModifier(
@@ -354,7 +373,7 @@ export function previewHexAttack(
         location: weapon.location,
       },
       coordToKey(hex),
-      undefined,
+      secondary,
       {
         volley: [weapon],
         terrainFeatures: airborneTerrainFeaturesFromSession(
@@ -404,8 +423,9 @@ export function previewHexAttack(
 }
 
 /**
- * Declare the unit's fire at a hex and lock it: it fires at nothing else this
- * turn. A weapon that cannot make the shot refuses the whole order.
+ * Declare the unit's fire at a hex. It ends the unit's fire unless the order
+ * `keepsFiring`; then the hex is its first target and the weapons left may
+ * shoot at others. A weapon that cannot make the shot refuses the whole order.
  */
 export function declareHexAttack(
   session: IGameSession,
@@ -454,5 +474,5 @@ export function declareHexAttack(
       weaponAttacks: accepted,
     },
   });
-  return lockAttack(declared, attackerId);
+  return order.keepsFiring ? declared : lockAttack(declared, attackerId);
 }
