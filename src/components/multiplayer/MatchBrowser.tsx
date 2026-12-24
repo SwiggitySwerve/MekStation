@@ -23,6 +23,10 @@ import {
   Notice,
   type DataColumn,
 } from '@/components/ui';
+import {
+  rememberRunningMatches,
+  runningMatchName,
+} from '@/lib/multiplayer/client/runningMatches';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
 
 import { teamSize } from './teamSize';
@@ -68,22 +72,39 @@ type LoadState = 'idle' | 'loading' | 'ready' | 'error';
 // Columns
 // =============================================================================
 
-const MATCH_COLUMNS: readonly DataColumn<ISpectatableMatch>[] = [
-  {
-    key: 'host',
-    header: 'Host',
-    className: 'w-full [overflow-wrap:anywhere]',
-    cell: ({ hostDisplayName }) => hostDisplayName,
-  },
-  {
-    key: 'size',
-    header: 'Size',
-    className: 'whitespace-nowrap',
-    cell: ({ layout }) => teamSize(defaultSeats(layout)),
-  },
-];
+const NAMES = 'w-full [overflow-wrap:anywhere]';
 
-const FREE_SEATS: DataColumn<ISpectatableMatch> = {
+const HOST: DataColumn<IJoinableLobby> = {
+  key: 'host',
+  header: 'Host',
+  className: NAMES,
+  cell: ({ hostDisplayName }) => hostDisplayName,
+};
+
+/** Two matches of the same host differ by who plays or by when. */
+const PLAYERS: DataColumn<ISpectatableMatch> = {
+  key: 'players',
+  header: 'Players',
+  className: NAMES,
+  cell: (match) => {
+    const { players, created } = runningMatchName(match);
+    return (
+      <>
+        {players}
+        <span className="text-text-theme-secondary block">{created}</span>
+      </>
+    );
+  },
+};
+
+const SIZE: DataColumn<Pick<IJoinableLobby, 'layout'>> = {
+  key: 'size',
+  header: 'Size',
+  className: 'whitespace-nowrap',
+  cell: ({ layout }) => teamSize(defaultSeats(layout)),
+};
+
+const FREE_SEATS: DataColumn<IJoinableLobby> = {
   key: 'free',
   header: 'Open Seats',
   numeric: true,
@@ -137,6 +158,7 @@ export function MatchBrowser({
       };
       setLobbies(data.lobbies);
       setRunning(data.spectatable);
+      rememberRunningMatches(data.spectatable);
       setState('ready');
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to load lobbies');
@@ -222,7 +244,8 @@ export function MatchBrowser({
             rowKey={({ matchId }) => matchId}
             rowProps={() => ({ 'data-testid': 'match-browser-row' })}
             columns={[
-              ...MATCH_COLUMNS,
+              HOST,
+              SIZE,
               FREE_SEATS,
               {
                 key: 'join',
@@ -255,21 +278,25 @@ export function MatchBrowser({
             rowKey={({ matchId }) => matchId}
             rowProps={() => ({ 'data-testid': 'match-browser-running-row' })}
             columns={[
-              ...MATCH_COLUMNS,
+              PLAYERS,
+              SIZE,
               {
                 key: 'watch',
                 header: 'Action',
                 hideHeader: true,
                 className: '!py-1 text-right',
-                cell: (match) => (
-                  <Link
-                    href={`/multiplayer/spectate/${encodeURIComponent(match.matchId)}`}
-                    aria-label={`Watch ${match.hostDisplayName}'s Match`}
-                    className={buttonClasses('secondary')}
-                  >
-                    Watch
-                  </Link>
-                ),
+                cell: (match) => {
+                  const { players, created } = runningMatchName(match);
+                  return (
+                    <Link
+                      href={`/multiplayer/spectate/${encodeURIComponent(match.matchId)}`}
+                      aria-label={`Watch ${players}, ${created}`}
+                      className={buttonClasses('secondary')}
+                    >
+                      Watch
+                    </Link>
+                  );
+                },
               },
             ]}
           />

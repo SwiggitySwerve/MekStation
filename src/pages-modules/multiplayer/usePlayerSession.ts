@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react';
 
 import type { MultiplayerTokenState } from '@/lib/multiplayer/client/playerToken';
 
-/** The pages that share one sign-in: Multiplayer and Choose 'Mechs. */
-const PAGES = ['/multiplayer', '/multiplayer/create'];
+/** The pages that share one sign-in: Multiplayer, Choose 'Mechs and watching. */
+const PAGES = /^\/multiplayer(\/create|\/spectate\/[^/]+)?$/;
 
 let signedIn: MultiplayerTokenState | null = null;
 
@@ -23,7 +23,7 @@ export function usePlayerSession(): readonly [
   useEffect(
     () => () => {
       // The address is already the next page's when this one goes away.
-      if (!PAGES.includes(window.location.pathname)) signedIn = null;
+      if (!PAGES.test(window.location.pathname)) signedIn = null;
     },
     [],
   );

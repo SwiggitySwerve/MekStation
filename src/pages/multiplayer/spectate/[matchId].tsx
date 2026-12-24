@@ -1,35 +1,51 @@
 import { useRouter } from 'next/router';
 import { useEffect, useMemo, useState } from 'react';
 
-import type { MultiplayerTokenState } from '@/lib/multiplayer/client/playerToken';
-
+import { IdentitySetupLink } from '@/components/multiplayer/IdentitySetupLink';
 import { NetworkedGameSurface } from '@/components/multiplayer/NetworkedGameSurface';
 import { ReplayReloadRequired } from '@/components/multiplayer/ReplayReloadRequired';
 import { Button, Input, LoadingState, Notice } from '@/components/ui';
 import { useMultiplayerSession } from '@/hooks/useMultiplayerSession';
 import { useSpectatorRegistration } from '@/hooks/useSpectatorRegistration';
 import { buildWsUrl, mintToken } from '@/lib/multiplayer/client/playerToken';
+import { recallRunningMatch } from '@/lib/multiplayer/client/runningMatches';
 import {
   LobbyMatchFrame,
   LobbyMatchHeader,
   MatchPageHeader,
   sessionErrorNotice,
 } from '@/pages-modules/multiplayer/LobbyMatchFrame';
+import { usePlayerSession } from '@/pages-modules/multiplayer/usePlayerSession';
 
 function SpectatorAuthPrompt({
+  matchId,
   password,
   authError,
   onPasswordChange,
   onSubmit,
 }: {
+  readonly matchId: string;
   readonly password: string;
   readonly authError: string | null;
   readonly onPasswordChange: (password: string) => void;
   readonly onSubmit: () => void;
 }): React.ReactElement {
+  const match = useMemo(() => recallRunningMatch(matchId), [matchId]);
   return (
     <div className="text-text-theme-primary mx-auto max-w-md px-4 py-8">
-      <MatchPageHeader title="Watch Match" />
+      <MatchPageHeader title="Watch Match">
+        {match && (
+          <p
+            data-testid="watched-match"
+            className="w-full [overflow-wrap:anywhere]"
+          >
+            {match.players}
+            <span className="text-text-theme-secondary block text-sm">
+              {match.created}
+            </span>
+          </p>
+        )}
+      </MatchPageHeader>
       <form
         onSubmit={(event) => {
           event.preventDefault();
@@ -63,6 +79,7 @@ function SpectatorAuthPrompt({
           Watch Match
         </Button>
         <Notice className="mt-2">{authError}</Notice>
+        <IdentitySetupLink className="mt-2" />
       </form>
     </div>
   );
@@ -86,9 +103,7 @@ export default function SpectatePage(): React.ReactElement {
   const matchId =
     typeof router.query.matchId === 'string' ? router.query.matchId : null;
 
-  const [tokenState, setTokenState] = useState<MultiplayerTokenState | null>(
-    null,
-  );
+  const [tokenState, setTokenState] = usePlayerSession();
   const [password, setPassword] = useState<string>('');
   const [authError, setAuthError] = useState<string | null>(null);
   const { registered, registerError, reRegister, markBound } =
@@ -128,6 +143,7 @@ export default function SpectatePage(): React.ReactElement {
   if (!tokenState) {
     return (
       <SpectatorAuthPrompt
+        matchId={matchId}
         password={password}
         authError={authError}
         onPasswordChange={setPassword}

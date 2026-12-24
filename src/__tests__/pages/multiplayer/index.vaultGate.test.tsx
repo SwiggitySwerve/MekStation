@@ -70,6 +70,16 @@ describe('MultiplayerHubPage vault gate', () => {
     return fetchMock;
   };
 
+  it('offers Sign In only once a password is typed', () => {
+    render(<MultiplayerHubPage />);
+    const button = screen.getByRole('button', { name: 'Sign In' });
+    expect(button).toBeDisabled();
+    fireEvent.change(screen.getByLabelText('Vault Password'), {
+      target: { value: 'a password' },
+    });
+    expect(button).toBeEnabled();
+  });
+
   it('takes no space once the player is signed in', async () => {
     jest
       .mocked(decodeTokenFromWire)

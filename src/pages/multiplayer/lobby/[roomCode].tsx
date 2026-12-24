@@ -254,12 +254,21 @@ function LobbyClosedState(): React.ReactElement {
  */
 function LobbyFullState({
   lostSeat,
+  replacedByHost,
   onRetry,
 }: {
   /** The seat this player had, as it is now. */
   readonly lostSeat: IMatchSeat | undefined;
+  /** The host changed the seat while this page was connected. */
+  readonly replacedByHost: boolean;
   readonly onRetry: () => void;
 }): React.ReactElement {
+  let seatNews = 'Every seat is taken.';
+  if (lostSeat?.kind === 'ai')
+    seatNews = replacedByHost
+      ? 'You no longer have a seat. The host gave it to the computer.'
+      : 'You lost your seat. The computer has it now.';
+  else if (lostSeat) seatNews = 'You no longer have a seat.';
   return (
     <div
       data-testid="multiplayer-lobby-full"
@@ -274,25 +283,20 @@ function LobbyFullState({
           </Button>
         }
       >
-        {lostSeat ? (
-          <>
-            You no longer have a seat.
-            {lostSeat.kind === 'ai' && ' The host gave it to the computer.'}
-          </>
-        ) : (
-          'Every seat is taken.'
-        )}{' '}
-        Ask the host to open one, then try again. Once the battle starts, you
-        can watch it from the Multiplayer page.
+        {seatNews} Ask the host to open one, then try again. Once the battle
+        starts, you can watch it from the Multiplayer page.
       </Notice>
     </div>
   );
 }
 
-/** The server's words to a newcomer and to a player the host replaced. */
+/** The server's word when a change by the host leaves a connected player out. */
+const REPLACED_REASON = 'membership revoked';
+
+/** And to anybody who comes, or comes back, without a seat. */
 const NO_SEAT_REASONS: readonly string[] = [
   'not an active member of this match',
-  'membership revoked',
+  REPLACED_REASON,
 ];
 
 /**
@@ -484,6 +488,7 @@ export default function LobbyPage(): React.ReactElement {
         lostSeat={session.lobbyState?.seats.find(
           (seat) => seat.slotId === lastSeat,
         )}
+        replacedByHost={session.closedInfo?.reason === REPLACED_REASON}
         onRetry={() => router.reload()}
       />
     );
@@ -552,7 +557,7 @@ export default function LobbyPage(): React.ReactElement {
     <div
       data-testid="multiplayer-lobby-page"
       data-layout="lobby"
-      className="text-text-theme-primary mx-auto flex min-h-full max-w-4xl flex-col px-4 pt-8 md:min-h-0 md:pb-8"
+      className="text-text-theme-primary mx-auto flex min-h-full max-w-4xl flex-col px-4 pt-4 md:min-h-0 md:py-8"
     >
       {/* Nothing sent now would reach the server, so every control is off. */}
       <fieldset
