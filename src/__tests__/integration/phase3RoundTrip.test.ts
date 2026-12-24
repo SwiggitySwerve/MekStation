@@ -46,6 +46,7 @@ import {
 import { withIdentityManifest } from '@/lib/campaign/__tests__/identityBattleUnitManifest';
 import { _resetDayPipeline } from '@/lib/campaign/dayPipeline';
 import { _resetBuiltinRegistration } from '@/lib/campaign/processors';
+import { loadStarMap } from '@/lib/starmap/starMap';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import {
   resetCampaignStore,
@@ -166,6 +167,8 @@ function resetWorld(): void {
 // ---------------------------------------------------------------------------
 // Tests
 // ---------------------------------------------------------------------------
+
+beforeAll(loadStarMap);
 
 describe('Phase 3 capstone — encounter → outcome → campaign round trip', () => {
   beforeEach(() => {

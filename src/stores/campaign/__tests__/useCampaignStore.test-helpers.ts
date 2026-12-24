@@ -7,6 +7,7 @@
 
 import type { IPostBattleReport } from '@/utils/gameplay/postBattleReport';
 
+import { loadStarMap } from '@/lib/starmap/starMap';
 import { ICampaignOptions } from '@/types/campaign/Campaign';
 import { IMission } from '@/types/campaign/Campaign';
 import {
@@ -152,6 +153,8 @@ Object.defineProperty(window, 'localStorage', {
 // =============================================================================
 // Tests
 // =============================================================================
+
+beforeAll(loadStarMap);
 
 describe('useCampaignStore', () => {
   let store: ReturnType<typeof createCampaignStore>;
