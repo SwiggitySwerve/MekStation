@@ -100,6 +100,25 @@ it('only returns references admitted by the server combat catalog', async () => 
   expect(await listQuickGameSavedDesigns()).toEqual([eligible]);
 });
 
+it('lists a saved vehicle and fighter under the reference that launches them', async () => {
+  const row = { name: 'Saved', tonnage: 60 };
+  list.mockResolvedValue([
+    { ...row, id: 'custom-tank', unitType: 'Vehicle' },
+    { ...row, id: 'custom-fighter', unitType: 'Aerospace' },
+    { ...row, id: 'custom-platoon', unitType: 'Infantry' },
+  ]);
+  catalog.mockResolvedValue(
+    readyCanonicalCatalog(
+      ['atlas-as7-d'],
+      ['vehicles:custom-tank', 'aerospace:custom-fighter'],
+    ),
+  );
+  expect((await listQuickGameSavedDesigns()).map(({ id }) => id)).toEqual([
+    'vehicles:custom-tank',
+    'aerospace:custom-fighter',
+  ]);
+});
+
 it('refuses unavailable custom eligibility even when canonical catalog remains ready', async () => {
   list.mockResolvedValue([]);
   catalog.mockResolvedValue(readyCanonicalCatalog(['atlas-as7-d']));

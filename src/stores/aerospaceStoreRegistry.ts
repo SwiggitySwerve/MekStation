@@ -26,6 +26,7 @@ import {
   FUEL_POINTS_PER_TON,
 } from '@/utils/construction/aerospace/fuelCalculations';
 import { logger } from '@/utils/logger';
+import { carriedQuirkFacts } from '@/utils/serialization/designQuirks';
 
 import {
   createAerospaceStore,
@@ -272,6 +273,7 @@ export function buildDuplicateAerospaceState(
     hasReinforcedCockpit: sourceState.hasReinforcedCockpit,
     hasEjectionSeat: sourceState.hasEjectionSeat,
     equipment: sourceState.equipment.map((mount) => ({ ...mount })),
+    ...carriedQuirkFacts(sourceState),
   };
 }
 

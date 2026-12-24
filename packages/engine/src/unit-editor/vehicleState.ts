@@ -1,4 +1,8 @@
 import type { IUnitTechBaseIdentity } from '@/types/construction/TechBaseConfiguration';
+import type {
+  ICarriedQuirks,
+  IUnitQuirkActions,
+} from '@/types/unit/CarriedQuirks';
 import type { IUnitPublicationSource } from '@/types/unit/UnitPublication';
 import type { StoreEquipmentActions } from '@/unit-editor/equipmentStoreActions';
 /**
@@ -141,7 +145,8 @@ export interface VehicleState
     IVehicleAllowanceSourceContext,
     IUnitSaveMetadata,
     IUnitTechBaseIdentity,
-    IUnitPublicationSource {
+    IUnitPublicationSource,
+    ICarriedQuirks {
   // =========================================================================
   // Identity
   // =========================================================================
@@ -336,6 +341,7 @@ export interface VehicleState
 export interface VehicleActions
   extends
     UnitIdentityActions<VehicleState>,
+    IUnitQuirkActions,
     StoreEquipmentActions<
       VehicleLocation | VTOLLocation,
       [isTurretMounted?: boolean],
