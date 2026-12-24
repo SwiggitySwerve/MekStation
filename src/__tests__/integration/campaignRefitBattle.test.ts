@@ -85,6 +85,7 @@ const WORK: IRefitWork = {
   reasons: [],
   hours: 20,
   parts: [{ partId: 'ppc', value: 200_000 }],
+  systems: [],
   technology: {},
 };
 

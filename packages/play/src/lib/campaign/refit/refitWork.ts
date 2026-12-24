@@ -11,6 +11,8 @@ import type { UnitState } from '@/unit-editor/unitState';
 import { RefitClass } from '@/types/campaign/Refit';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 
+import type { ISystemPart } from '../acquisition/orderableParts';
+
 import { REFIT_CLASS_ORDER } from './refitClass';
 import {
   compareDesigns,
@@ -18,7 +20,7 @@ import {
   isJumpJet,
   type RefitItem,
 } from './refitDiff';
-import { newParts, type IRefitPart } from './refitParts';
+import { newParts, newSystems, type IRefitPart } from './refitParts';
 
 export interface IRefitWork {
   /** Undefined when nothing on the unit needs work. */
@@ -31,6 +33,8 @@ export interface IRefitWork {
   /** Whole hours of tech work. */
   readonly hours: number;
   readonly parts: readonly IRefitPart[];
+  /** Which of those are systems, with what the part limits ask about them. */
+  readonly systems: readonly ISystemPart[];
   readonly technology: IDesignTechnology;
 }
 
@@ -242,5 +246,6 @@ export function refitWork(before: UnitState, after: UnitState): IRefitWork {
     hours: Math.ceil((minutes * multiplier * (prototype ? 2 : 1)) / 60),
     technology: { techBase: after.techBase, techBaseMode: after.techBaseMode },
     parts: refitClass ? newParts(after, diff) : [],
+    systems: refitClass ? newSystems(after, diff) : [],
   };
 }

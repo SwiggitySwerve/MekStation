@@ -62,6 +62,9 @@ keep their old class, price and time.
   is bought only for the points the whole unit gains.
 - Quirks, and other slots inside the same location, need no work. A refit that
   changes nothing else is refused, as MekHQ grades it as no change.
+- A new engine, gyro, cockpit, armor or structure obeys the same limits as a
+  part order: price groups, technology, level and year. The bar says so before
+  the order.
 - Not taken over: parts in stores are not used for a refit, a refit's
   difficulty, and the quality a unit loses in a big refit without a kit.
 

@@ -1,10 +1,13 @@
 /** A refit's class, time and parts, worked out by hand from MekHQ's rules. */
 import type { UnitState } from '@/unit-editor/unitState';
 
+import { CampaignType } from '@/types/campaign/CampaignType';
 import { createDefaultCampaignOptions } from '@/types/campaign/createDefaultCampaignOptions';
 import { RefitClass } from '@/types/campaign/Refit';
+import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { CockpitType } from '@/types/construction/CockpitType';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
+import { EngineType } from '@/types/construction/EngineType';
 import { GyroType } from '@/types/construction/GyroType';
 import { HeatSinkType } from '@/types/construction/HeatSinkType';
 import { InternalStructureType } from '@/types/construction/InternalStructureType';
@@ -15,6 +18,7 @@ import { createDefaultUnitState } from '@/unit-editor/unitState';
 import { createHeatSinkEquipmentList } from '@/utils/equipment/heatSinkEquipmentUtils';
 
 import { refitPartsCost } from '../refitParts';
+import { refitSystemsRefusal } from '../refitPipeline';
 import { refitWork } from '../refitWork';
 
 type Item = UnitState['equipment'][number];
@@ -313,5 +317,60 @@ describe('an Omni unit', () => {
     expect(work.reasons[0].text).toBe(
       'Altering the fixed components of an Omni unit',
     );
+  });
+});
+
+describe('the part limits on new systems', () => {
+  const refusal = (
+    after: Partial<UnitState>,
+    options: Partial<ReturnType<typeof createDefaultCampaignOptions>> = {},
+    year = 3025,
+  ) =>
+    refitSystemsRefusal(
+      {
+        campaignType: CampaignType.MERCENARY,
+        currentDate: new Date(`${year}-01-01T00:00:00.000Z`),
+        options: {
+          ...createDefaultCampaignOptions(),
+          useAcquisitionSystem: true,
+          ...options,
+        },
+      },
+      refitWork(base, { ...base, ...after }).systems,
+    );
+
+  it.each([
+    ['cockpit', { cockpitType: CockpitType.SMALL }, 3060],
+    ['gyro', { gyroType: GyroType.XL }, 3080],
+    ['engine', { engineType: EngineType.LIGHT }, 3070],
+    [
+      'structure',
+      { internalStructureType: InternalStructureType.COMPOSITE },
+      3070,
+    ],
+    [
+      'armor',
+      {
+        armorType: ArmorTypeEnum.LIGHT_FERRO,
+        ...armor({ [MechLocation.CENTER_TORSO]: 20 }),
+      },
+      3075,
+    ],
+  ])('refuses a %s nobody makes yet', (_, after, later) => {
+    expect(refusal(after)).toMatch(/is not made before 30\d\d/);
+    expect(refusal(after, {}, later)).toBeUndefined();
+    expect(refusal(after, { limitByYear: false })).toBeUndefined();
+    expect(refusal(after, { useAcquisitionSystem: false })).toBeUndefined();
+  });
+
+  it('refuses a Clan engine where Clan equipment is closed', () => {
+    const after = { engineType: EngineType.XL_CLAN };
+    expect(refusal(after, { allowClanEquipment: false })).toMatch(/Clan part/);
+    expect(refusal(after)).toBeUndefined();
+  });
+
+  it('asks nothing about systems that stay', () => {
+    const strict = { techLevel: 0, allowClanEquipment: false };
+    expect(refusal({ equipment: [] }, strict, 2500)).toBeUndefined();
   });
 });

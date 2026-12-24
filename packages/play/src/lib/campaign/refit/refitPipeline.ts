@@ -25,7 +25,11 @@ import type { MechBuildConfig } from '@/utils/construction/constructionRules/typ
 import { validateConstruction } from '@/utils/construction/constructionRules/validation';
 import { getEquipmentEntry } from '@/utils/construction/equipmentBV/resolution';
 
-import { partOrderRefusal } from '../acquisition/orderableParts';
+import {
+  partOrderRefusal,
+  systemPartRefusal,
+  type ISystemPart,
+} from '../acquisition/orderableParts';
 import { partIdFor } from '../partIdentity';
 import { countParts } from '../partsInventory';
 
@@ -109,7 +113,7 @@ function mountedParts({
  * Why a refit cannot be ordered: it mounts more of a part than the unit has
  * now, stores do not hold the difference, and the campaign may not order that
  * part. Follows MekHQ e7adc2c6f RefitPurchaseCheck.java:102-113. Only parts in
- * critical slots are seen: not armor, the engine or the heat sinks inside it.
+ * critical slots are seen; `refitSystemsRefusal` asks about the rest.
  */
 export function refitPartsRefusal(
   campaign: Parameters<typeof partOrderRefusal>[0] & {
@@ -125,8 +129,20 @@ export function refitPartsRefusal(
       ? (partOrderRefusal(campaign, partId) ?? [])
       : [],
   );
-  if (refusals.length === 0) return undefined;
-  return `This refit needs parts the campaign cannot buy. ${refusals.join(' ')}`;
+  return cannotBuy(refusals);
+}
+
+/** The same for a new engine, gyro, cockpit, armor or structure. */
+export const refitSystemsRefusal = (
+  campaign: Parameters<typeof systemPartRefusal>[0],
+  systems: readonly ISystemPart[],
+): string | undefined =>
+  cannotBuy(systems.flatMap((part) => systemPartRefusal(campaign, part) ?? []));
+
+function cannotBuy(refusals: readonly string[]): string | undefined {
+  return refusals.length > 0
+    ? `This refit needs parts the campaign cannot buy. ${refusals.join(' ')}`
+    : undefined;
 }
 
 // =============================================================================

@@ -235,6 +235,7 @@ describe('co-op host mutation persistence', () => {
       reasons: [],
       hours: 20,
       parts: [],
+      systems: [],
       technology: {},
     },
     targetConfiguration: { ...DEFAULT_UNIT_CONFIGURATION, totalHeatSinks: 12 },

@@ -6,12 +6,25 @@ import {
   type IDesignTechnology,
 } from '@/lib/finances/equipmentPrice';
 import { catalogPrice } from '@/lib/unit-cost/catalogPrice';
+import { ARMOR_DEFINITIONS } from '@/types/construction/ArmorType';
+import {
+  COCKPIT_DEFINITIONS,
+  getCockpitIntroductionYear,
+} from '@/types/construction/CockpitType';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
-import { getStructurePoints } from '@/types/construction/InternalStructureType';
+import { ENGINE_DEFINITIONS } from '@/types/construction/EngineType';
+import { GYRO_DEFINITIONS } from '@/types/construction/GyroType';
+import {
+  getStructurePoints,
+  INTERNAL_STRUCTURE_DEFINITIONS,
+} from '@/types/construction/InternalStructureType';
+import { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
+import { TechBase } from '@/types/enums/TechBase';
 import { EquipmentCategory } from '@/types/equipment';
 import { getHeatSinkEquipment } from '@/utils/equipment/heatSinkEquipmentUtils';
 import { serializeCustomUnitState } from '@/utils/serialization/CustomUnitSerializer';
 
+import type { ISystemPart } from '../acquisition/orderableParts';
 import type { IRefitDiff } from './refitDiff';
 
 import { listPrice } from '../repair/supplyPrice';
@@ -82,6 +95,62 @@ export function newParts(after: UnitState, fitted: IRefitDiff): IRefitPart[] {
           },
         ]
       : []),
+  ];
+}
+
+/** The new engine, gyro, cockpit, armor and structure, for the part limits. */
+export function newSystems(
+  after: UnitState,
+  fitted: IRefitDiff,
+): ISystemPart[] {
+  const { techBase, techBaseMode } = after;
+  const system = <T>(
+    partId: string,
+    isNew: boolean,
+    definitions: readonly (Omit<ISystemPart, 'partId' | 'technology'> & {
+      readonly type: T;
+      readonly techBase: TechBase;
+    })[],
+    fittedType: T,
+  ): ISystemPart[] => {
+    const part = isNew && definitions.find(({ type }) => type === fittedType);
+    if (!part) return [];
+    const { name, rulesLevel, introductionYear } = part;
+    // A Clan system stays Clan on any unit; the rest follow the unit.
+    const technology =
+      part.techBase === TechBase.CLAN
+        ? { techBase: TechBase.CLAN }
+        : { techBase, techBaseMode };
+    return [{ partId, name, rulesLevel, introductionYear, technology }];
+  };
+  return [
+    ...system('engine', fitted.engine, ENGINE_DEFINITIONS, after.engineType),
+    ...system('gyro', fitted.gyro, GYRO_DEFINITIONS, after.gyroType),
+    ...system(
+      'cockpit',
+      fitted.cockpit,
+      COCKPIT_DEFINITIONS,
+      after.cockpitType,
+    ).map((cockpit) => ({
+      ...cockpit,
+      introductionYear: getCockpitIntroductionYear(
+        after.cockpitType,
+        techBase,
+        techBaseMode === TechBaseMode.MIXED,
+      ),
+    })),
+    ...system(
+      'structure',
+      fitted.frames.length > 0,
+      INTERNAL_STRUCTURE_DEFINITIONS,
+      after.internalStructureType,
+    ),
+    ...system(
+      'armor',
+      fitted.armorBought > 0,
+      ARMOR_DEFINITIONS,
+      after.armorType,
+    ),
   ];
 }
 

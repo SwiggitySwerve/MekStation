@@ -28,6 +28,7 @@ import {
   createRefitOrder,
   getOpenRefitOrders,
   refitPartsRefusal,
+  refitSystemsRefusal,
 } from '@/lib/campaign/refit/refitPipeline';
 import { NO_REFIT_WORK, type IRefitWork } from '@/lib/campaign/refit/refitWork';
 import {
@@ -97,7 +98,12 @@ export function quoteRefit(work: IRefitWork): {
     campaign.options,
     refitPartsCost(campaign.options, work),
   );
-  return { price, refusal: orderPriceRefusal(campaign, price) };
+  return {
+    price,
+    refusal:
+      refitSystemsRefusal(campaign, work.systems) ??
+      orderPriceRefusal(campaign, price),
+  };
 }
 
 function hasOpenRefit(campaign: ICampaign, unitId: string): boolean {
@@ -163,6 +169,8 @@ export async function commitRefitOrder(
 
   const { refitClass, hours } = params.work;
   if (!refitClass) return { applied: false, reason: NO_REFIT_WORK };
+  const closed = refitSystemsRefusal(campaign, params.work.systems);
+  if (closed) return { applied: false, reason: closed };
 
   const proposed = createRefitOrder({
     id: `refit-${params.unitId}-${Date.now()}`,
