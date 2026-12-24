@@ -14,18 +14,13 @@ import {
   directionalCliffBlockedReason,
   wigeSheerCliffAscentCost,
 } from './cliffTerrain';
-import { fallWaterDepth } from './fallDrop';
+import { depthUnderSurface } from './fallDrop';
 import {
   infantryCliffBlockedReason,
   infantryEntryBlockedReason,
   infantryFeatureCost,
 } from './infantryTerrain';
 import { isRunningMovementStep } from './mode';
-import {
-  hasTerrainFeature,
-  terrainAt,
-  terrainFeaturesFromTag,
-} from './terrainFeatureQueries';
 import {
   blocksWaterMovement,
   bridgeClearanceBlockedReason,
@@ -393,11 +388,7 @@ function footing(
   coord: IHexCoordinate,
   elevation: number,
 ): number {
-  const bridged = hasTerrainFeature(
-    terrainFeaturesFromTag(terrainAt(grid, coord)),
-    TerrainType.Bridge,
-  );
-  return elevation - (bridged ? 0 : fallWaterDepth(grid, coord));
+  return elevation - depthUnderSurface(grid, coord);
 }
 
 function movementElevationCost(

@@ -2,6 +2,7 @@ import type {
   Facing,
   IGameSession,
   IHexCoordinate,
+  IHexGrid,
   IMovementCapability,
 } from '@/types/gameplay';
 
@@ -18,6 +19,8 @@ import { canDeclareGroundRoute } from './movement/occupancy';
 export interface IDeclareMovementOptions extends IMovementDeclaredEventOptions {
   /** Server or local engine input for occupancy. Never copied into an event. */
   readonly movementByUnit?: ReadonlyMap<string, IMovementCapability>;
+  /** The board, so occupancy sees how deep each hex is. Never copied either. */
+  readonly grid?: IHexGrid;
 }
 
 type DeclareMovement = (
@@ -57,7 +60,7 @@ export const declareMovement: DeclareMovement = (...args) => {
   }
 
   assertActiveUnit(session, unitId);
-  const { movementByUnit, ...eventOptions } = options ?? {};
+  const { movementByUnit, grid, ...eventOptions } = options ?? {};
   if (
     !canDeclareGroundRoute(
       session.currentState,
@@ -66,6 +69,7 @@ export const declareMovement: DeclareMovement = (...args) => {
       movementType === MovementType.Jump,
       path,
       movementByUnit,
+      grid,
     )
   ) {
     throw new Error('Movement route is occupied');

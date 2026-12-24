@@ -306,6 +306,7 @@ export function applyInteractiveSessionMovement(
     validation.path,
     {
       movementByUnit: input.movementByUnit,
+      grid: input.grid,
       backward: input.backward,
       standUpAttempt,
       standUpSucceeded,

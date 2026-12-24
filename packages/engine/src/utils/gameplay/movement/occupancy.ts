@@ -9,6 +9,7 @@ import type {
 
 import { coordToKey, hexNeighbors } from '../hexMath';
 import { groundedDropShipFootprint } from '../unitFootprint';
+import { depthUnderSurface } from './fallDrop';
 import { leavesMovementOrigin } from './movementAccess';
 import {
   isGroundedDropShipOccupant,
@@ -120,7 +121,10 @@ export function gridForForcedMovement(
   };
 }
 
-/** Coordinates supplied directly by a caller still need the same landing rule as the map. */
+/**
+ * Coordinates supplied directly by a caller still need the same landing rule as
+ * the map. Without `grid` every hex counts as dry, which only refuses more.
+ */
 export function canDeclareGroundRoute(
   state: IGameState,
   mover: IUnitGameState,
@@ -128,6 +132,7 @@ export function canDeclareGroundRoute(
   jumping: boolean,
   path?: readonly IHexCoordinate[],
   capabilities?: CapabilityLookup,
+  grid?: IHexGrid,
 ): boolean {
   if (!state.sequencedTurns || !leavesMovementOrigin(mover.position, to, path))
     return true;
@@ -138,6 +143,7 @@ export function canDeclareGroundRoute(
       actor,
       occupants.get(coordToKey(hex)) ?? [],
       state,
+      grid ? depthUnderSurface(grid, hex) : 0,
     );
   if (!jumping) {
     if (!at(mover.position).canLeaveStart) return false;
@@ -169,7 +175,8 @@ export function gridWithUnitOccupants(
   const actor = travellingActor(mover, capabilities, rules);
   const byHex = new Map<string, IMovementStackingDecision>();
   for (const [key, group] of occupants) {
-    byHex.set(key, movementStackingDecision(actor, group, rules));
+    const depth = depthUnderSurface(grid, hexes.get(key)!.coord);
+    byHex.set(key, movementStackingDecision(actor, group, rules, depth));
   }
   if (isGroundedDropShipOccupant(mover)) {
     // The ship must be able to land in every covered hex. Check the

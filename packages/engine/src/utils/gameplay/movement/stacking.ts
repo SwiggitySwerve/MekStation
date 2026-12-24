@@ -42,6 +42,11 @@ import {
   isExplicitQuadVeeVehicleMode,
   normalizedConversionMode,
 } from './runtimeConversionMode';
+import {
+  GROUND_MOTION_BY_KEY,
+  SURFACE_MOTIONS,
+  TYPE_BUCKET_BY_KEY,
+} from './stackingTables';
 
 export interface IMovementStackingUnit {
   readonly unit: IUnitGameState;
@@ -49,49 +54,6 @@ export interface IMovementStackingUnit {
 }
 
 export type { IMovementStackingDecision } from '@/types/gameplay';
-
-type TypeBucket =
-  | 'infantry'
-  | 'proto'
-  | 'aero'
-  | 'smallcraft'
-  | 'dropship'
-  | 'space'
-  | 'vehicle'
-  | 'vtol'
-  | 'support_vehicle'
-  | 'large_support_tank'
-  | 'superheavy_tank';
-
-const TYPE_BUCKET_BY_KEY: Readonly<Record<string, TypeBucket>> =
-  Object.fromEntries(
-    (
-      [
-        ['infantry', 'infantry|conventionalinfantry|convinfantry|battlearmor'],
-        ['proto', 'protomech|protomek'],
-        [
-          'aero',
-          'aerospace|aerospacefighter|conventionalfighter|convfighter|fixedwingsupport',
-        ],
-        ['smallcraft', 'smallcraft|smallcrafts'],
-        ['dropship', 'dropship|dropships'],
-        ['space', 'jumpship|warship|spacestation'],
-        ['vehicle', 'vehicle|combatvehicle|tank'],
-        ['vtol', 'vtol|supportvtol'],
-        ['support_vehicle', 'supportvehicle|supporttank'],
-        ['large_support_tank', 'largesupporttank|largesupportvehicle'],
-        ['superheavy_tank', 'superheavytank'],
-      ] as const
-    ).flatMap(([bucket, keys]) => keys.split('|').map((key) => [key, bucket])),
-  );
-
-const GROUND_MOTION_BY_KEY: Readonly<Record<string, GroundMotionType>> =
-  Object.fromEntries(
-    Object.values(GroundMotionType).map((motion) => [
-      normalizedKey(motion),
-      motion,
-    ]),
-  );
 
 const MAX_TOTAL_UNITS_PER_HEX = 4;
 const MAX_FRIENDLY_UNITS_PER_HEX = 2;
@@ -204,7 +166,10 @@ const bandsOverlap = (
   bHigh: number,
 ): boolean => aLow <= bHigh && aHigh >= bLow;
 
-function resolveUnit(entry: IMovementStackingUnit): IResolvedUnit {
+function resolveUnit(
+  entry: IMovementStackingUnit,
+  waterDepth: number,
+): IResolvedUnit {
   const { unit } = entry;
   const cap = resolveRuntimeMovementCapability(unit, entry.capability);
   const profile = cap?.unitHeightProfile ?? entry.capability?.unitHeightProfile;
@@ -318,7 +283,17 @@ function resolveUnit(entry: IMovementStackingUnit): IResolvedUnit {
     isQuadVeeVehicle && unit.combatState === undefined
       ? undefined
       : runtimeMovementAltitudeControlContext(unit);
-  const elev = altCtx ? nonNegInt(altCtx.altitudeControlAltitude) : 0;
+  const ridesSurface =
+    (groundMotion !== undefined && SURFACE_MOTIONS.has(groundMotion)) ||
+    isVtol ||
+    lamMode === 'airmek' ||
+    cap?.waterCapability?.fullyAmphibious === true;
+  // Levels are counted from the hex surface, so a submerged unit is below 0.
+  const elev = altCtx
+    ? nonNegInt(altCtx.altitudeControlAltitude)
+    : ridesSurface
+      ? 0
+      : 0 - waterDepth;
   const inBuilding =
     typeof unit.occupiedBuildingId === 'string' &&
     unit.occupiedBuildingId.trim().length > 0;
@@ -392,16 +367,18 @@ function hasStackingViolation(
 /**
  * Evaluate normal ground-board movement and jump-landing stacking/pass-through
  * legality for `mover` against all `occupants` on one candidate hex (including
- * `mover` when present).
+ * `mover` when present). `waterDepth` is the depth of water a unit on the
+ * bottom of that hex stands in (0 on dry ground, ice and bridges).
  */
 export function movementStackingDecision(
   mover: IMovementStackingUnit,
   occupants: readonly IMovementStackingUnit[],
   rules?: Pick<IGameState, 'sequencedTurns'>,
+  waterDepth = 0,
 ): IMovementStackingDecision {
   if (isAirborneAeroOrSpace(mover.unit)) return ALL_ALLOWED;
 
-  const moverResolved = resolveUnit(mover);
+  const moverResolved = resolveUnit(mover, waterDepth);
   const seenIds = new Set<string>([mover.unit.id]);
   const others: IResolvedUnit[] = [];
 
@@ -410,7 +387,7 @@ export function movementStackingDecision(
     seenIds.add(candidate.unit.id);
     if (!isMovementOccupant(candidate.unit)) continue;
     if (!isSameBoard(mover.unit, candidate.unit)) continue;
-    others.push(resolveUnit(candidate));
+    others.push(resolveUnit(candidate, waterDepth));
   }
   if (others.length === 0) return ALL_ALLOWED;
 
@@ -437,11 +414,8 @@ export function movementStackingDecision(
       ) {
         blockedByLargeSupportExit = true;
       }
-      if (
-        moverResolved.isLargeSupportTank &&
-        !other.isInfantry &&
-        enemyOverlap
-      ) {
+      // At any level (MoveStep.java:4142-4146).
+      if (moverResolved.isLargeSupportTank && !other.isInfantry) {
         blockedByLargeSupportExit = true;
       }
     }
