@@ -1,7 +1,6 @@
 /** The campaign's options: what the game charges, awards and checks. */
 import React, { useState } from 'react';
 
-import type { ICampaignOptions } from '@/types/campaign/CampaignOptions';
 import type { CampaignOptionValue } from '@/types/campaign/options/workingOptions';
 
 import { CampaignOptionsPanel } from '@/components/campaign/command/CampaignOptionsPanel';
@@ -33,11 +32,8 @@ export default function CampaignOptionsPage(): React.ReactElement {
   if (pendingPage) return pendingPage;
 
   const campaign = getLoadedCampaign(shell);
-  const handleChange = (
-    key: keyof ICampaignOptions,
-    value: CampaignOptionValue,
-  ): void => {
-    const result = changeCampaignOption(key, value);
+  const handleChange = (fieldId: string, value: CampaignOptionValue): void => {
+    const result = changeCampaignOption(fieldId, value);
     setActionError(
       result.applied ? null : (result.reason ?? 'The option was not changed.'),
     );

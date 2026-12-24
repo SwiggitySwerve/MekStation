@@ -24,7 +24,6 @@ const e2eReadyURL = `${e2eBaseURL}/__playwright_e2e_ready__?runId=${encodeURICom
 const jsonCollection = Boolean(process.env.PLAYWRIGHT_JSON_OUTPUT_FILE);
 const playwrightResults = 'test-results';
 const playwrightHtml = 'playwright-report';
-const playwrightSnapshots = '.sisyphus/evidence/screenshots';
 // Absolute on purpose: the standalone server (server.js) chdirs into
 // .next/standalone, so a relative path would put the databases there while
 // the specs read them from the repo root.
@@ -109,9 +108,6 @@ export default defineConfig({
 
   outputDir: playwrightResults,
 
-  /* Screenshot directory for audit capture suite */
-  snapshotDir: playwrightSnapshots,
-
   /* Shared settings for all the projects below */
   use: {
     /* Base URL to use in actions like `await page.goto('/')` */
@@ -177,7 +173,7 @@ export default defineConfig({
        touch-interaction describes opt in explicitly (`mobile-navigation.spec.ts`
        "Touch Interactions", `tactical-map-visual-smoke.spec.ts`'s isometric
        touch describe); their own `test.use({...})` blocks are untouched, so
-       the tag is pure selection, not behavior. Anchors, deep-play/walkthrough,
+       the tag is pure selection, not behavior. Anchors, walkthrough,
        sweep, and pack parity specs must NEVER carry this tag (spec'd) — a
        tag-scoped project must not re-introduce double-scheduling of
        chromium-contract specs. Viewport width below desktop is now a

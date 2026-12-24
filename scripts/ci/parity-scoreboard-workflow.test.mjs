@@ -7,19 +7,16 @@ import { inducedWorkflowCensus, readWorkflow } from './workflow-graph.mjs';
 
 const file = '.github/workflows/parity-scoreboard.yml';
 
-test('scoreboard runs on main pushes, daily and by dispatch only, read-only, coalesced, and bounded', () => {
+test('scoreboard runs daily and by dispatch only, read-only, one per ref, and bounded', () => {
   const workflow = parse(fs.readFileSync(file, 'utf8'));
   assert.deepEqual(Object.keys(workflow.on).sort(), [
-    'push',
     'schedule',
     'workflow_dispatch',
   ]);
-  assert.deepEqual(workflow.on.push.branches, ['main']);
+  assert.match(workflow.on.schedule[0].cron, /^\d+ \d+ \* \* \*$/);
   assert.equal(workflow.on.workflow_dispatch.inputs.ref.required, true);
   assert.deepEqual(workflow.permissions, { contents: 'read', actions: 'read' });
-  // One run holds the slot and only the newest pending survives, as in PR
-  // Checks: cancelling in progress would let every main push cancel the
-  // running census, so a busy main would never get a complete scoreboard.
+  // A second run of the same ref waits; a running census is never cancelled.
   assert.deepEqual(workflow.concurrency, {
     group: 'parity-scoreboard-${{ inputs.ref || github.ref }}',
     'cancel-in-progress': false,

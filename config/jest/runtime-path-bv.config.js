@@ -34,6 +34,5 @@ module.exports = {
       },
     ],
   },
-  transformIgnorePatterns: ['node_modules/(?!react-window/)'],
   testTimeout: 1800000,
 };

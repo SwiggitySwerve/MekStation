@@ -119,10 +119,10 @@ export function toPosix(filePath) {
   return filePath.replaceAll('\\', '/');
 }
 
-export function isTestOrStoryFile(relPath) {
+export function isTestFile(relPath) {
   return (
     /(^|\/)__tests__\//.test(relPath) ||
-    /\.(test|spec|test-helpers|stories)\.[cm]?[tj]sx?$/.test(relPath)
+    /\.(test|spec|test-helpers)\.[cm]?[tj]sx?$/.test(relPath)
   );
 }
 

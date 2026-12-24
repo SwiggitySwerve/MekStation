@@ -10,7 +10,6 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { createCampaign } from '@/types/campaign/Campaign';
-import { ForceRole, FormationLevel } from '@/types/campaign/enums';
 import { Money } from '@/types/campaign/Money';
 import { TransactionType } from '@/types/campaign/Transaction';
 
@@ -178,68 +177,6 @@ describe('GM ledger corrections chosen by the GM', () => {
       'Write a reason for this correction.',
     );
     expect(screen.queryByTestId('gm-ledger-preview-panel')).toBeNull();
-  });
-
-  it('advances the number of days the GM enters and says so', async () => {
-    const applied: GmCampaignUpdate[] = [];
-    renderLedger(campaignWithEntries(), (updates) => applied.push(updates));
-
-    type('gm-ledger-correction-type', 'time');
-    type('gm-ledger-days', '5');
-    type('gm-ledger-reason', 'Waiting on parts');
-    preview();
-
-    expect(
-      screen.getByTestId('gm-ledger-preview-time-effect'),
-    ).toHaveTextContent('3025-02-02 -> 3025-02-07 (5 days)');
-    expect(
-      screen.getByTestId('gm-ledger-preview-net-effect'),
-    ).toHaveTextContent('1,000,000.00 C-bills ->');
-    await approve();
-
-    expect(applied[0].currentDate?.toISOString()).toBe(
-      '3025-02-07T00:00:00.000Z',
-    );
-    expect(screen.getByTestId('gm-ledger-player-log')).toHaveTextContent(
-      'Campaign time corrected by 5 days.',
-    );
-  });
-
-  it('lists the upkeep a jump charges before it is approved', async () => {
-    const campaign = campaignWithEntries();
-    const root = {
-      id: campaign.rootForceId,
-      name: 'Command',
-      subForceIds: [],
-      unitIds: ['unit-1', 'unit-2'],
-      forceType: ForceRole.STANDARD,
-      formationLevel: FormationLevel.LANCE,
-      createdAt: campaign.createdAt,
-      updatedAt: campaign.updatedAt,
-    };
-    const applied: GmCampaignUpdate[] = [];
-    renderLedger(
-      {
-        ...campaign,
-        forces: new Map([[root.id, root]]),
-      },
-      (updates) => applied.push(updates),
-    );
-
-    type('gm-ledger-correction-type', 'time');
-    type('gm-ledger-days', '3');
-    type('gm-ledger-reason', 'Waiting on parts');
-    preview();
-    const costs = screen.getByTestId('gm-ledger-preview-costs').textContent;
-    const net = screen.getByTestId('gm-ledger-preview-net-effect').textContent;
-    await approve();
-
-    const charged =
-      1_000_000 - (applied[0].finances?.balance.amount ?? Number.NaN);
-    expect(charged).toBeGreaterThan(0);
-    const amount = `-${charged.toLocaleString('en-US', { minimumFractionDigits: 2 })} C-bills`;
-    expect(costs).toContain(amount);
-    expect(net).toContain(`(${amount})`);
   });
 
   it('clears a preview when an input changes', () => {

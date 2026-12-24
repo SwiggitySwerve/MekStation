@@ -32,6 +32,22 @@ async function openMarket(page: Page): Promise<void> {
   });
 }
 
+/** The page shows a trade before the server has it, so wait for its save. */
+async function tradeSaved(
+  page: Page,
+  id: string,
+  click: () => Promise<void>,
+): Promise<void> {
+  const saved = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'PUT' &&
+      response.url().includes(`/api/campaigns/${id}`) &&
+      response.status() === 200,
+  );
+  await click();
+  await saved;
+}
+
 test('a bought unit survives a reload, and so does its sale', async ({
   page,
 }) => {
@@ -51,7 +67,9 @@ test('a bought unit survives a reload, and so does its sale', async ({
   const offer = page.locator('[data-testid^="unit-offer-"]').first();
   const name = await offer.getByRole('heading').innerText();
   const testId = (await offer.getAttribute('data-testid'))!;
-  await offer.getByRole('button', { name: 'Buy' }).click();
+  await tradeSaved(page, id, () =>
+    offer.getByRole('button', { name: 'Buy' }).click(),
+  );
   const owned = page.getByTestId(
     testId.replace('unit-offer-', 'owned-unit-bought-'),
   );
@@ -61,7 +79,9 @@ test('a bought unit survives a reload, and so does its sale', async ({
   await page.reload();
   await expect(owned).toContainText(name);
   await owned.getByRole('button', { name: 'Get Price' }).click();
-  await owned.getByRole('button', { name: /^Sell For/ }).click();
+  await tradeSaved(page, id, () =>
+    owned.getByRole('button', { name: /^Sell For/ }).click(),
+  );
   await expect(page.getByText('No Units')).toBeVisible();
 
   await page.reload();

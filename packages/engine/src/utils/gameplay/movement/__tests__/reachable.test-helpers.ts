@@ -1,4 +1,3 @@
-import { parseMegaMekBoard } from '@/services/conversion/megaMekBoard';
 import { GyroType } from '@/types/construction/GyroType';
 import {
   Facing,
@@ -117,25 +116,6 @@ export function setHex(
   const hexes = new Map(grid.hexes);
   hexes.set(key, { ...hex, terrain, elevation });
   return { ...grid, hexes };
-}
-
-export function gridFromParsedBoard(content: string): IHexGrid {
-  const parsedBoard = parseMegaMekBoard(content);
-  const hexes = new Map<string, IHex>();
-
-  for (const parsedHex of parsedBoard.hexes) {
-    hexes.set(coordToKey(parsedHex.coordinate), {
-      coord: parsedHex.coordinate,
-      occupantId: null,
-      terrain: terrainStringFromFeatures(parsedHex.features),
-      elevation: parsedHex.elevation,
-    });
-  }
-
-  return {
-    config: { radius: Math.max(parsedBoard.width, parsedBoard.height) },
-    hexes,
-  };
 }
 
 export function setOccupant(

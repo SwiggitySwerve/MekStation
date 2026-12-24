@@ -8,12 +8,10 @@ import {
   type IStarmapTravelPreview,
 } from '@/lib/starmap/starmapTravelPreview';
 
-import {
-  campaignDayFor,
-  type CampaignGet,
-  type ICampaignAdvance,
-  type IComputedDay,
-} from './campaignDayCommit';
+import type { ICampaignAdvance, IComputedDay } from './campaignDayCompute';
+import type { CampaignGet } from './useCampaignStore.types';
+
+import { campaignDayFor } from './campaignDayActivity';
 
 /** The advance that takes the company to `systemId` as `preview` plans it. */
 export function journeyAdvance(

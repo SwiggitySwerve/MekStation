@@ -2,8 +2,9 @@
  * A day of care for everyone who is hurt. The day pipeline and the older
  * `advanceDay` both heal through `processHealing`.
  *
- * Each day a patient's doctor works on one injury. When the check fails, or
- * there is no doctor, the day counts as rest. MekHQ heals one hit a day the
+ * A patient's doctor works on one injury every day, or every so many days
+ * with a healing waiting period. When the check fails, or no doctor works on
+ * the patient that day, the day counts as rest. MekHQ heals one hit a day the
  * same way (`MedicalController.java` at
  * e7adc2c6f3b17ec8ad243d30843e22207fe935e4); its fifteen days a hit without a
  * doctor are seven here, the length this game has always used.
@@ -41,6 +42,24 @@ interface ICareDay {
   readonly random: () => number;
 }
 
+/**
+ * Whether the doctor examines this injury today: every `period` days, counted
+ * from the day of the injury, so a saved campaign keeps its schedule. MekHQ
+ * waits `HEAL_WAITING_PERIOD` days between two checks (`CampaignOption.java:418`,
+ * `MedicalController.java:162` and `:248` at
+ * e7adc2c6f3b17ec8ad243d30843e22207fe935e4).
+ */
+function isCheckDay(
+  acquired: Date,
+  date: Date,
+  period: number | undefined,
+): boolean {
+  if (!period || period <= 1) return true;
+  const dayOf = (at: Date) => Math.floor(new Date(at).getTime() / 86_400_000);
+  const since = dayOf(date) - dayOf(acquired);
+  return since > 0 && since % period === 0;
+}
+
 /** One day's change to a patient: what the doctor heals, or a day of rest. */
 function careFor(
   patient: ICampaignRosterEntry,
@@ -51,7 +70,11 @@ function careFor(
   const next = injuries.findIndex((injury) => !injury.permanent);
   let days = recoveryDaysOn(options, date);
   let helped = false;
-  if (next >= 0 && doctor) {
+  if (
+    next >= 0 &&
+    doctor &&
+    isCheckDay(injuries[next].acquired, date, options.healingWaitingPeriod)
+  ) {
     const injury = { ...injuries[next], treated: true };
     injuries[next] = injury;
     const { healingDaysReduced } = performMedicalCheck({

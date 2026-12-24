@@ -13,7 +13,10 @@ import type {
   SerializedCampaignRosterState,
 } from '@/types/campaign/SerializedCampaign';
 import type { SoloSettlementReceipt } from '@/types/campaign/SoloSettlement';
-import type { IUnitMaxState } from '@/types/campaign/UnitCombatState';
+import type {
+  IUnitMaxState,
+  IUnitNewPrice,
+} from '@/types/campaign/UnitCombatState';
 import type { IPilot } from '@/types/pilot';
 
 import { battleCondition } from '@/lib/campaign/battle/battleCondition';
@@ -52,6 +55,7 @@ export function attributeSoloDeployment(
   battle: ICampaignBattle,
   outcome: Pick<ICampaignBattleOutcome, 'campaignId' | 'roster'>,
   designDigests: ReadonlyMap<string, string>,
+  newPrices?: ReadonlyMap<string, IUnitNewPrice>,
 ): ISoloDeployment {
   const roster = body.rosterProjection;
   if (
@@ -113,7 +117,9 @@ export function attributeSoloDeployment(
     const prior = unitMaxStates[id];
     if (prior?.assignedCopy && prior.assignedCopy.digest !== digest)
       throw new Error('Assigned design changed since deployment');
+    const newPrice = newPrices?.get(id) ?? prior?.newPrice;
     unitMaxStates[id] = unitMaxStateFromAdapted(id, design, {
+      ...(newPrice && { newPrice }),
       ...(prior?.designRevision && { designRevision: prior.designRevision }),
       assignedCopy: { ...identity, digest },
     });
@@ -135,6 +141,7 @@ export function planSoloSettlement(
   pilots: readonly IPilot[],
   designDigests: ReadonlyMap<string, string>,
   nowIso: string,
+  newPrices?: ReadonlyMap<string, IUnitNewPrice>,
 ): ISoloSettlementPlan {
   const { combat, encounterId, campaignId } = outcome;
   const { matchId, report } = combat;
@@ -143,6 +150,7 @@ export function planSoloSettlement(
     battle,
     outcome,
     designDigests,
+    newPrices,
   );
   const campaign = deserializeCampaignBody(body);
   const roster = old.pilots.map(deserializeRosterEntry);

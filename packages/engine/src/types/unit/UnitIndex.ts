@@ -55,6 +55,10 @@ export function parseUnitReference(
   if (!id) throw new Error('Unit reference requires an id');
   return { id, family: prefix };
 }
+/** True for a reference that names a combat vehicle. */
+export function isVehicleReference(reference: string | undefined): boolean {
+  return reference?.startsWith('vehicles:') ?? false;
+}
 export function matchesUnitFamily(
   unit: { readonly family?: UnitFamily },
   family: UnitFamily | 'all' = 'battlemechs',

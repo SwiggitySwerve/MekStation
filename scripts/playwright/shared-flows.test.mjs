@@ -232,7 +232,6 @@ test('display details, other movement domains and non-app files skip movement-ru
     'src/components/gameplay/HexMapDisplay/HexMapDisplay.movementOptionRows.tsx',
     'packages/engine/src/utils/gameplay/tacticalMapProjection.movementFormatting.ts',
     'src/components/gameplay/MovementIntentComposer/composer.types.ts',
-    'src/components/gameplay/MovementIntentComposer/CostLedger.stories.tsx',
     'src/components/gameplay/MovementIntentComposer/__tests__/CostLedger.test.tsx',
     'src/components/gameplay/battleMovement/useGameMovementPlanning.test-helpers.ts',
     'packages/engine/src/utils/gameplay/movement/__tests__/commitValidation.turning.test.ts',
@@ -567,7 +566,7 @@ test('unmapped, test-only and docs-only changes select nothing', () => {
     ['src/components/customizer/__tests__/SaveUnitDialog.test.tsx'],
     ['src/utils/construction/engineCalculations.test.ts'],
     ['src/lib/multiplayer/MODE_AVAILABILITY.md'],
-    ['e2e/visual-regression.spec.ts'],
+    ['e2e/ux-walkthrough-audit.spec.ts'],
   ])
     assert.deepEqual(flowSpecsForChanges(map, changed), {
       flows: [],

@@ -35,8 +35,12 @@ export interface IMountBodyFiles {
   readonly baseId: string;
   readonly board: IMountBodyLevel;
   readonly studio: IMountBodyLevel;
-  readonly boardPieces: IAssetDigest;
-  readonly studioPieces: IAssetDigest;
+  /** The guns of prepared mounts. Both or neither. */
+  readonly boardPieces?: IAssetDigest;
+  readonly studioPieces?: IAssetDigest;
+  /** A gallery body: its two files carry its connection points, and the game
+   * draws every gun on them, so it has no pieces. */
+  readonly points?: true;
 }
 /** Prepared variants are local adaptations of a specific gallery model.
  * Each input GLB identifies its assembled surfaces independently of the STL. */
@@ -182,11 +186,13 @@ export function isValidMountBodyFiles(
   ) {
     return false;
   }
+  const pieces = [value.boardPieces, value.studioPieces];
   return (
     isMountBodyLevel(value.board) &&
     isMountBodyLevel(value.studio) &&
-    isAssetDigest(value.boardPieces) &&
-    isAssetDigest(value.studioPieces)
+    (value.points === undefined
+      ? pieces.every(isAssetDigest)
+      : value.points === true && pieces.every((p) => p === undefined))
   );
 }
 
@@ -274,6 +280,13 @@ export function mountPartsErrors(
     const body = validBodies.get(trial.parts.body);
     if (!body) {
       errors.push({ id: model.id, reason: MountPartsErrorReason.UnknownBody });
+      continue;
+    }
+    if (body.points) {
+      errors.push({
+        id: model.id,
+        reason: MountPartsErrorReason.MalformedParts,
+      });
       continue;
     }
     if (body.baseId !== trial.baseId) {

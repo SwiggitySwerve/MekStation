@@ -55,6 +55,9 @@ export enum TransactionType {
 
   /** Turnover payout */
   TurnoverPayout = 'turnover_payout',
+
+  /** The employer's share of the price of a unit lost in battle */
+  BattleLossCompensation = 'battle_loss_compensation',
 }
 
 /**
@@ -78,6 +81,7 @@ export function displayTransactionType(type: TransactionType): string {
     [TransactionType.UnitPurchase]: 'Unit Purchase',
     [TransactionType.PartPurchase]: 'Part Purchase',
     [TransactionType.TurnoverPayout]: 'Turnover Payout',
+    [TransactionType.BattleLossCompensation]: 'Battle Loss Compensation',
   };
   return displayNames[type] ?? type;
 }

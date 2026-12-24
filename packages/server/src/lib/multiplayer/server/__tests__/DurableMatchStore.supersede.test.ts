@@ -21,7 +21,7 @@ import {
 import { DurableMatchStore } from '../DurableMatchStore';
 import {
   EVENTS_SUPERSEDED_TABLE,
-  MATCH_STORE_SUPERSESSION_USER_VERSION,
+  MATCH_STORE_USER_VERSION,
 } from '../DurableMatchStore.supersede';
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
 
@@ -332,7 +332,7 @@ describe('DurableMatchStore supersession migrate', () => {
     const raw = new Database(dbPath);
     try {
       const version = Number(raw.pragma('user_version', { simple: true }));
-      expect(version).toBe(MATCH_STORE_SUPERSESSION_USER_VERSION);
+      expect(version).toBe(MATCH_STORE_USER_VERSION);
       const liveRows = raw
         .prepare(
           `SELECT sequence FROM mp_match_events

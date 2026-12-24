@@ -34,7 +34,7 @@ const CAPTIVE_RANSOM_MULTIPLIER = 10;
 
 /**
  * Our people the enemy takes in this battle. Needs a contract, a defeat and
- * prisoner events on. Whoever is left on the field is searched for, in the
+ * both prisoner options on. Whoever is left on the field is searched for, in the
  * cockpit too (CapturePrisoners.java:449-469); our rule: those not found walk
  * home. Not in co-op, where people belong to several players. The rolls follow
  * the day and the place on the roster: match and pilot ids differ when the
@@ -48,6 +48,7 @@ export function captureOwnPeople(
   const contract = captureContract(campaign, outcome);
   if (
     !contract ||
+    campaign.options.allowPilotCapture === false ||
     campaign.coopSession ||
     outcome.report.winner !== GameSide.Opponent
   )

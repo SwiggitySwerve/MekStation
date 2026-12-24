@@ -81,7 +81,8 @@ export type CampaignCoopRouteId =
   | 'contract-market'
   | 'finances'
   | 'starmap'
-  | 'repair-bay';
+  | 'repair-bay'
+  | 'unit-market';
 
 /**
  * Build the proposal actions for a given campaign sub-route. Each action
@@ -163,6 +164,9 @@ function buildActionsForRoute(
       return [];
     case 'repair-bay':
       // There is no proposal for changing the repair order.
+      return [];
+    case 'unit-market':
+      // Only the host trades; there is no purchase or sale proposal.
       return [];
     default: {
       const exhaustive: never = routeId;

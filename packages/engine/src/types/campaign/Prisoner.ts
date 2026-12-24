@@ -1,3 +1,5 @@
+import type { PrisonerEventType } from './events/randomEventTypes';
+
 /**
  * Prisoners of war the campaign holds, and the ransom offer open on them.
  * MekHQ keeps a prisoner as a Person with a prisoner status; here they are a
@@ -52,4 +54,34 @@ export interface IPrisonerRansomOffer {
   readonly amount: number;
   /** In-game date the offer arrived (ISO date). */
   readonly offeredOn: string;
+}
+
+/**
+ * A prisoner matter waiting for the player's answer: more prisoners than the
+ * company can hold, or an event. It lapses, or answers itself, at the next
+ * fortnightly check.
+ */
+export type IPrisonerDecision =
+  | {
+      readonly kind: 'overflow';
+      /** In-game date it was put to the player (ISO date). */
+      readonly openedOn: string;
+      /** Who goes home if the player frees some, drawn when it opened. */
+      readonly freeIds: readonly string[];
+      /** Who dies if the player executes some, drawn when it opened. */
+      readonly executeIds: readonly string[];
+    }
+  | {
+      readonly kind: 'event';
+      readonly openedOn: string;
+      readonly eventType: PrisonerEventType;
+    };
+
+/** How the company holds its prisoners, beside who they are. */
+export interface IPrisonerCustody {
+  /** Temporary holding capacity in percent; 100 when absent. */
+  readonly capacityPercent?: number;
+  readonly decision?: IPrisonerDecision;
+  /** The last Monday whose capacity recovery or check was done (ISO date). */
+  readonly mondayOn?: string;
 }

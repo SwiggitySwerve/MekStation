@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import React, { useCallback, useEffect, useState } from 'react';
 /**
  * MatchBrowser — the match-discovery surface on the multiplayer hub.
@@ -10,12 +11,19 @@ import React, { useCallback, useEffect, useState } from 'react';
  * shared invite code opens (design D3): the browser is a *discovery*
  * layer over the unchanged room-code join path.
  *
+ * Below the lobbies it lists the running matches, each with a "Watch" link to
+ * the spectator page. A running match has no room code, so the link carries
+ * the match id.
+ *
  * The list is a snapshot at fetch time (design D7): it refreshes on an
  * interval and on an explicit user refresh, so a lobby that fills up or
  * launches drops off the list.
  */
 
-import type { IJoinableLobby } from '@/lib/multiplayer/server/joinableLobbies';
+import type {
+  IJoinableLobby,
+  ISpectatableMatch,
+} from '@/lib/multiplayer/server/joinableLobbies';
 
 import { ModeAvailabilityNotice } from '@/components/multiplayer/ModeAvailabilityNotice';
 
@@ -62,8 +70,7 @@ type LoadState = 'idle' | 'loading' | 'ready' | 'error';
 // =============================================================================
 
 /** Human-readable occupancy label, e.g. "1 / 2 seats · 1 open". */
-function occupancyLabel(lobby: IJoinableLobby): string {
-  const { occupancy } = lobby;
+function occupancyLabel({ occupancy }: ISpectatableMatch): string {
   const parts = [
     `${occupancy.occupiedHumanSeats} / ${occupancy.humanSeats} seats`,
     `${occupancy.openHumanSeats} open`,
@@ -73,6 +80,42 @@ function occupancyLabel(lobby: IJoinableLobby): string {
     parts.push(`${occupancy.spectatorSeats} watching`);
   }
   return parts.join(' · ');
+}
+
+/** One listed match: its layout, host and seats, and what a player can do. */
+function MatchRow({
+  match,
+  testId,
+  children,
+}: {
+  readonly match: ISpectatableMatch;
+  readonly testId: string;
+  readonly children: React.ReactNode;
+}): React.ReactElement {
+  return (
+    <li
+      data-testid={testId}
+      className="border-border-theme bg-surface-deep/50 flex items-center justify-between gap-3 rounded border p-3"
+    >
+      <div className="min-w-0">
+        <p className="text-text-theme-primary flex items-center gap-2 text-sm font-medium">
+          <span className="bg-surface-base rounded px-1.5 py-0.5 font-mono text-xs text-sky-300 uppercase">
+            {match.layout}
+          </span>
+          <span className="truncate">{match.hostDisplayName}</span>
+          {match.fogOfWar && (
+            <span className="rounded bg-indigo-900/50 px-1.5 py-0.5 text-[10px] text-indigo-300 uppercase">
+              fog
+            </span>
+          )}
+        </p>
+        <p className="text-text-theme-secondary mt-0.5 text-xs">
+          {occupancyLabel(match)}
+        </p>
+      </div>
+      {children}
+    </li>
+  );
 }
 
 // =============================================================================
@@ -92,6 +135,7 @@ export function MatchBrowser({
   refreshMs = MATCH_BROWSER_REFRESH_MS,
 }: IMatchBrowserProps): React.ReactElement {
   const [lobbies, setLobbies] = useState<readonly IJoinableLobby[]>([]);
+  const [running, setRunning] = useState<readonly ISpectatableMatch[]>([]);
   const [state, setState] = useState<LoadState>('idle');
   const [error, setError] = useState<string | null>(null);
 
@@ -107,17 +151,20 @@ export function MatchBrowser({
     setState((prev) => (prev === 'ready' ? 'ready' : 'loading'));
     setError(null);
     try {
-      const res = await doFetch('/api/multiplayer/lobbies', {
-        headers: { Authorization: `Bearer ${wireToken}` },
-      });
+      const res = await doFetch(
+        '/api/multiplayer/lobbies?include=spectatable',
+        { headers: { Authorization: `Bearer ${wireToken}` } },
+      );
       if (!res.ok) {
         const data = (await res.json()) as { error?: string };
         throw new Error(data.error ?? `HTTP ${res.status}`);
       }
       const data = (await res.json()) as {
         lobbies: readonly IJoinableLobby[];
+        spectatable: readonly ISpectatableMatch[];
       };
       setLobbies(data.lobbies);
+      setRunning(data.spectatable);
       setState('ready');
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to load lobbies');
@@ -210,27 +257,11 @@ export function MatchBrowser({
       {lobbies.length > 0 && (
         <ul data-testid="match-browser-list" className="flex flex-col gap-2">
           {lobbies.map((lobby) => (
-            <li
+            <MatchRow
               key={lobby.matchId}
-              data-testid="match-browser-row"
-              className="border-border-theme bg-surface-deep/50 flex items-center justify-between gap-3 rounded border p-3"
+              match={lobby}
+              testId="match-browser-row"
             >
-              <div className="min-w-0">
-                <p className="text-text-theme-primary flex items-center gap-2 text-sm font-medium">
-                  <span className="bg-surface-base rounded px-1.5 py-0.5 font-mono text-xs text-sky-300 uppercase">
-                    {lobby.layout}
-                  </span>
-                  <span className="truncate">{lobby.hostDisplayName}</span>
-                  {lobby.fogOfWar && (
-                    <span className="rounded bg-indigo-900/50 px-1.5 py-0.5 text-[10px] text-indigo-300 uppercase">
-                      fog
-                    </span>
-                  )}
-                </p>
-                <p className="text-text-theme-secondary mt-0.5 text-xs">
-                  {occupancyLabel(lobby)}
-                </p>
-              </div>
               <button
                 type="button"
                 data-testid="match-browser-join"
@@ -239,9 +270,34 @@ export function MatchBrowser({
               >
                 Join
               </button>
-            </li>
+            </MatchRow>
           ))}
         </ul>
+      )}
+
+      {running.length > 0 && (
+        <>
+          <h3 className="text-text-theme-primary mt-4 mb-2 text-sm font-semibold">
+            Running Matches
+          </h3>
+          <ul className="flex flex-col gap-2">
+            {running.map((match) => (
+              <MatchRow
+                key={match.matchId}
+                match={match}
+                testId="match-browser-running-row"
+              >
+                <Link
+                  href={`/multiplayer/spectate/${encodeURIComponent(match.matchId)}`}
+                  aria-label={`Watch ${match.hostDisplayName}'s match`}
+                  className="border-border-theme text-text-theme-primary hover:bg-surface-base shrink-0 rounded border px-3 py-1.5 text-sm font-medium"
+                >
+                  Watch
+                </Link>
+              </MatchRow>
+            ))}
+          </ul>
+        </>
       )}
     </section>
   );

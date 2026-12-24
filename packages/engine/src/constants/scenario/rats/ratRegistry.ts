@@ -121,7 +121,8 @@ export function resolveEnemyChoice(choice: {
   return { faction, era };
 }
 
-function selectUnitFromRAT(
+/** One unit of the table, drawn by the entries' weights with one roll. */
+export function selectUnitFromRAT(
   rat: IRandomAssignmentTable,
   unitTypeFilter?: UnitTypeCategory,
   randomFn: () => number = Math.random,

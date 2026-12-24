@@ -14,9 +14,9 @@ import {
 } from '@/utils/gameplay/gameEvents';
 
 import { buildBoard3D } from '../../BattleView3D/battleView3d.model';
-import { traceVertices } from '../../BattleView3D/traceVertices';
 import { visibleMovementTraces } from '../movementTraceModel';
 import { MovementTraces } from '../MovementTraces';
+import { traceVertices } from './traceVertices.test-helpers';
 
 const from = { q: 0, r: 1 },
   bend = { q: 1, r: 0 },

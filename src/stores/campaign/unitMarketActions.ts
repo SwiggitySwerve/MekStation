@@ -13,14 +13,11 @@ import {
   type IUnitSaleValue,
 } from '@/lib/campaign/markets/unitSale';
 import { unseatPilot } from '@/lib/campaign/personnel/pilotSeats';
-import {
-  calculateMechCost,
-  type IMechCostUnit,
-} from '@/lib/unit-cost/mechCost';
 import { createEquipmentPriceLookup } from '@/lib/unit-cost/priceLookup';
+import { calculateUnitCost } from '@/lib/unit-cost/unitCost';
 import { getEquipmentLoader } from '@/services/equipment/EquipmentLoaderService';
 
-import { campaignDayFor } from './campaignDayCommit';
+import { campaignDayFor } from './campaignDayActivity';
 import { ensureCampaignUnitMaxStates } from './campaignUnitMaxStates';
 import { useCampaignRosterStore } from './useCampaignRosterStore';
 import { useCampaignStore as getCampaignStore } from './useCampaignStore';
@@ -113,13 +110,11 @@ export async function quoteUnitSale(unitId: string): Promise<UnitSaleQuote> {
   const assigned = await fetchAssignedDesign(id, unit);
   if (assigned.kind !== 'bound')
     return no('The design of this unit could not be read.');
-  const design = assigned.design as unknown as IMechCostUnit;
-  if (!design.gyro) return no("Only 'Mechs can be sold so far.");
   const loader = getEquipmentLoader();
   if (!loader.getIsLoaded()) await loader.loadOfficialEquipment();
   if (!loader.getIsLoaded()) return no('The price list could not be read.');
-  const { total, unpriced } = calculateMechCost(
-    design,
+  const cost = calculateUnitCost(
+    assigned.design,
     createEquipmentPriceLookup([
       ...loader.getAllWeapons(),
       ...loader.getAllAmmunition(),
@@ -127,13 +122,15 @@ export async function quoteUnitSale(unitId: string): Promise<UnitSaleQuote> {
       ...loader.getAllMiscEquipment(),
     ]),
   );
+  if (!cost) return no("Only 'Mechs and combat vehicles can be sold so far.");
+  const { total, unpriced } = cost;
   const campaign = getCampaignStore().getState().campaign;
   if (campaign?.id !== id) return no('No campaign loaded');
   return {
     kind: 'price',
     newPrice: Math.round(total),
     unpriced,
-    ...unitSaleValue(campaign, unitId, design, total),
+    ...unitSaleValue(campaign, unitId, assigned.design, total),
   };
 }
 

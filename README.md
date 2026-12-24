@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="public/mekstation-logo.png" alt="MekStation" width="500" />
+  <img src="docs/images/mekstation-logo.png" alt="MekStation" width="500" />
 </p>
 
 <h1 align="center">MekStation</h1>
@@ -109,7 +109,6 @@ npm run electron:dist  # Builds the installer for the system you run it on
 ```bash
 npm test           # Run test suite (11,000+ tests)
 npm run lint       # Lint codebase
-npm run storybook  # Component library at http://localhost:6006
 ```
 
 ---

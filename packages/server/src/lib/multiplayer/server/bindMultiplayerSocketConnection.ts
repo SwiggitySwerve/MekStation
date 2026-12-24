@@ -325,6 +325,7 @@ async function dispatchEnvelope({
         envelope.deliveryCursor,
         envelope.replayFidelityReaderMaxVersion,
         envelope.streamGeneration,
+        envelope.rulesFingerprint,
       );
       finishJoin();
       logger.log(

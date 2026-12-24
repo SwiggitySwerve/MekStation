@@ -14,6 +14,7 @@ import {
 
 import type { IPrisonerEventDefinition } from './minorEventDefinitions';
 
+import { EVENT_RESPONSES } from './eventResponses';
 import { MAJOR_EVENT_DEFINITIONS } from './majorEventDefinitions';
 import { MINOR_EVENT_DEFINITIONS } from './minorEventDefinitions';
 
@@ -52,13 +53,18 @@ export function _resetEventCounter(): void {
   eventCounter = 0;
 }
 
+export interface IPrisonerEvent extends IRandomEvent {
+  readonly eventType: PrisonerEventType;
+}
+
 function createPrisonerEvent(
   def: IPrisonerEventDefinition,
   severity: RandomEventSeverity,
   timestamp: string,
-): IRandomEvent {
+): IPrisonerEvent {
   return {
     id: generateEventId(),
+    eventType: def.type,
     category: RandomEventCategory.PRISONER,
     severity,
     title: def.title,
@@ -68,22 +74,27 @@ function createPrisonerEvent(
   };
 }
 
-/** Every other Monday. MekHQ uses even calendar weeks (PrisonerEventManager.java:121). */
-function isEventDay(date: Date): boolean {
+/** Every other Monday. MekHQ uses even calendar weeks (PrisonerEventManager.java:146). */
+export function isPrisonerEventDay(date: Date): boolean {
   return (
     date.getUTCDay() === 1 &&
     Math.floor(date.getTime() / (7 * 86_400_000)) % 2 === 0
   );
 }
 
-/** Only events that change something are drawn; a notice alone is left out. */
+/**
+ * Only events that change something, or ask for an answer, are drawn; a notice
+ * alone is left out.
+ */
 const withEffects = <T extends PrisonerEventType>(
   types: readonly T[],
   definitions: ReadonlyMap<PrisonerEventType, IPrisonerEventDefinition>,
 ): IPrisonerEventDefinition[] =>
   types.flatMap((type) => {
     const def = definitions.get(type);
-    return def?.effects.some(({ type: kind }) => kind !== 'notification')
+    return def &&
+      (EVENT_RESPONSES.has(type) ||
+        def.effects.some(({ type: kind }) => kind !== 'notification'))
       ? [def]
       : [];
   });
@@ -92,16 +103,15 @@ const withEffects = <T extends PrisonerEventType>(
  * The fortnightly check (PrisonerEventManager.java:520-563, e7adc2c): nothing
  * under 25 prisoners and within capacity; otherwise a d50 under the overflow
  * percentage (or a 0) brings an event, and a second such roll with more than
- * 25 makes it a major one. Our rule: capacity is 100 guards' worth, as there
- * are no security forces to count.
+ * 25 makes it a major one. The caller passes the capacity (prisonerCapacity).
  */
 export function processPrisonerEvents(
   prisonerCount: number,
   date: Date,
   random: RandomFn,
   baseCapacity: number = 100,
-): IRandomEvent[] {
-  if (prisonerCount === 0 || !isEventDay(date)) return [];
+): IPrisonerEvent[] {
+  if (prisonerCount === 0 || !isPrisonerEventDay(date)) return [];
   const overflow = Math.round(
     calculatePrisonerCapacity(prisonerCount, baseCapacity).overflowPercentage *
       100,

@@ -35,22 +35,24 @@ function applyGmTimeCascadeProjectedEffect(
   state: IGmTimeCascadeInterventionState,
   effect: IGmTimeCascadeProjectedEffect,
 ): IGmTimeCascadeInterventionState {
-  const storedEffect = sanitizeStoredTimeCascadeEffect(effect);
-
-  return {
-    ...state,
-    ...effect.afterCampaign,
-    timeCascadeEvents: [...(state.timeCascadeEvents ?? []), storedEffect],
-  };
+  return withTimeJumpRecord({ ...state, ...effect.afterCampaign }, effect);
 }
 
-function sanitizeStoredTimeCascadeEffect(
-  effect: IGmTimeCascadeProjectedEffect,
-): IGmTimeCascadeProjectedEffect {
-  const { timeCascadeEvents, ...afterCampaign } = effect.afterCampaign;
-  void timeCascadeEvents;
+/**
+ * `campaign` with the jump in its history. The record names the jump and the
+ * people it changed; the days' events are in the activity log, and the
+ * campaign they left is `campaign` itself, so neither is stored again.
+ */
+export function withTimeJumpRecord<
+  TCampaign extends Pick<IGmTimeCascadeInterventionState, 'timeCascadeEvents'>,
+>(campaign: TCampaign, effect: IGmTimeCascadeProjectedEffect): TCampaign {
+  const { afterCampaign: _afterCampaign, ...record } = effect;
+  void _afterCampaign;
   return {
-    ...effect,
-    afterCampaign,
+    ...campaign,
+    timeCascadeEvents: [
+      ...(campaign.timeCascadeEvents ?? []),
+      { ...record, daySummaries: [], generatedEvents: [] },
+    ],
   };
 }

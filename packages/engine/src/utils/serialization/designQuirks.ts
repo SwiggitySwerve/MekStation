@@ -8,6 +8,10 @@
  */
 import type { IUnitContract } from '@/types/contracts';
 import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
+import type {
+  ICarriedQuirks,
+  IUnitQuirkActions,
+} from '@/types/unit/CarriedQuirks';
 import type { UnitState } from '@/unit-editor/unitState';
 
 import { mapLocation } from '@/services/conversion/LocationMappings';
@@ -32,17 +36,6 @@ type QuirkState = Pick<
   'quirks' | 'namedWeaponQuirks' | 'equipment' | 'bvContext'
 >;
 type UnitQuirkList = Pick<UnitState, 'quirks' | 'bvContext'>;
-
-/** The quirks a vehicle or aircraft editor holds, as its file spells them. */
-export interface ICarriedQuirks {
-  readonly quirks?: readonly string[];
-  readonly weaponQuirks?: Readonly<Record<string, readonly string[]>>;
-}
-
-export interface IUnitQuirkActions {
-  readonly addQuirk: (catalogId: string) => void;
-  readonly removeQuirk: (index: number) => void;
-}
 
 /**
  * Whether `name`, as a unit file spells a weapon, is this mount. The name owns

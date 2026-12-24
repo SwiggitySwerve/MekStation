@@ -1,4 +1,8 @@
 import type { IUnitTechBaseIdentity } from '@/types/construction/TechBaseConfiguration';
+import type {
+  ICarriedQuirks,
+  IUnitQuirkActions,
+} from '@/types/unit/CarriedQuirks';
 import type { IUnitPublicationSource } from '@/types/unit/UnitPublication';
 import type { StoreEquipmentActions } from '@/unit-editor/equipmentStoreActions';
 /**
@@ -8,10 +12,6 @@ import type { StoreEquipmentActions } from '@/unit-editor/equipmentStoreActions'
  * Parallels the UnitState interface for BattleMechs but with vehicle-specific properties.
  */
 import type { UnitIdentityActions } from '@/unit-editor/unitStoreIdentityActions';
-import type {
-  ICarriedQuirks,
-  IUnitQuirkActions,
-} from '@/utils/serialization/designQuirks';
 
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import {

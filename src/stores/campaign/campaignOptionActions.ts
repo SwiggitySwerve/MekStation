@@ -1,9 +1,9 @@
 /** Changing one option of the loaded campaign. */
 import type { ICampaign } from '@/types/campaign/Campaign';
-import type { ICampaignOptions } from '@/types/campaign/CampaignOptions';
 
 import {
   campaignOptionRefusal,
+  campaignOptionsWith,
   type CampaignOptionValue,
 } from '@/types/campaign/options/workingOptions';
 
@@ -21,8 +21,9 @@ export function optionChangeRefusal(campaign: ICampaign): string | undefined {
     : undefined;
 }
 
+/** `id` is a field of the Options page: an option's key, or one of its parts. */
 export function changeCampaignOption(
-  key: keyof ICampaignOptions,
+  id: string,
   value: CampaignOptionValue,
 ): ICommandActionResult {
   const store = getCampaignStore();
@@ -30,11 +31,11 @@ export function changeCampaignOption(
   if (!campaign) return { applied: false, reason: 'No campaign loaded' };
   const reason =
     optionChangeRefusal(campaign) ??
-    campaignOptionRefusal(campaign.options, key, value);
+    campaignOptionRefusal(campaign.options, id, value);
   if (reason) return { applied: false, reason };
-  store
-    .getState()
-    .updateCampaign({ options: { ...campaign.options, [key]: value } });
+  store.getState().updateCampaign({
+    options: campaignOptionsWith(campaign.options, id, value),
+  });
   useCampaignPersistenceStore.getState().markDirty();
   return { applied: true };
 }
