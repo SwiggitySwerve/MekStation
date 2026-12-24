@@ -620,6 +620,10 @@ const EVENT_FORMATTERS: Partial<Record<GameEventType, EventFormatter>> = {
     formatRuntimeMovementStateChanged,
   [GameEventType.AttackDeclared]: formatAttackDeclared,
   [GameEventType.AttackResolved]: formatAttackResolved,
+  [GameEventType.HexAttackResolved]: (event, { unitName }) => ({
+    ...formatCondition(event, unitName)!,
+    icon: (event.payload as { hit: boolean }).hit ? 'attack' : 'miss',
+  }),
   [GameEventType.PhysicalAttackDeclared]: formatPhysicalAttackDeclared,
   [GameEventType.PhysicalAttackResolved]: formatPhysicalAttackResolved,
   [GameEventType.DamageApplied]: formatDamageApplied,
