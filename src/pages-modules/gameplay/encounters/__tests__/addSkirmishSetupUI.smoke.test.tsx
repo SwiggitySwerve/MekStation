@@ -290,6 +290,10 @@ describe('authored scenario rules editor smoke test', () => {
       'Destroy All Enemies',
       'Cripple Enemy Force',
       'Force Enemy Retreat',
+      'Base Assault',
+      'Base Defense',
+      'Breakthrough',
+      'Control Points',
       'Custom Objective',
     ]);
     expect(screen.queryByRole('note')).not.toBeInTheDocument();

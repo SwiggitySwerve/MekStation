@@ -71,6 +71,7 @@ import { passPhaseActivation } from '@/utils/gameplay/gameSessionCore';
 import { getGmCorrectionRefusal } from '@/utils/gameplay/gmCorrectionRules';
 import { withHullBreaches } from '@/utils/gameplay/hullBreach';
 import { battleMissionOpening } from '@/utils/gameplay/objectives/battleMission';
+import { recordedMission } from '@/utils/gameplay/objectives/missionCondition';
 import { cloneRecoveredGameConfig } from '@/utils/gameplay/recoveredGameConfig';
 import { orderStealthArmor } from '@/utils/gameplay/stealthArmorSwitch';
 import { giveUnitOrder } from '@/utils/gameplay/unitOrders';
@@ -326,7 +327,11 @@ export class InteractiveSession
       id: opening?.id,
       sequencedTurns: opening?.sequencedTurns,
       minefields: opening?.minefields,
-      ...battleMissionOpening(opening?.mission, this.grid, gameUnits),
+      ...battleMissionOpening(
+        opening?.mission ?? recordedMission(victoryConditions),
+        this.grid,
+        gameUnits,
+      ),
       encounterMeta: linkage.encounterMeta,
       quickMeta: linkage.quickMeta,
       hexTerrain: seedHexTerrainFromGrid(this.grid),

@@ -1,4 +1,5 @@
 import type { IEnvironmentalConditions } from '@/types/gameplay';
+import type { EncounterMission } from '@/types/scenario/BattleMission';
 import type { IMinefieldSetting } from '@/utils/gameplay/minefields/minefieldSetting';
 
 import {
@@ -24,6 +25,8 @@ export interface ICoopMissionMatchConfig {
   readonly forceRetreat?: true;
   /** The Custom Objective condition's description; absent: none. */
   readonly customObjective?: string;
+  /** The Mission condition; absent: none. */
+  readonly mission?: EncounterMission;
   readonly environmentalConditions?: IEnvironmentalConditions;
   readonly minefields?: IMinefieldSetting;
 }
@@ -45,6 +48,9 @@ export function coopMissionMatchConfig(
   const custom = encounter.victoryConditions.find(
     ({ type }) => type === VictoryConditionType.Custom,
   );
+  const mission = encounter.victoryConditions.find(
+    ({ type }) => type === VictoryConditionType.Mission,
+  )?.mission;
   return {
     mapRadius: encounter.mapConfig.radius,
     turnLimit:
@@ -58,6 +64,7 @@ export function coopMissionMatchConfig(
     ...(encounter.victoryConditions.some(
       ({ type }) => type === VictoryConditionType.Retreat,
     ) && { forceRetreat: true }),
+    ...(mission && { mission }),
     // A description saved longer than the editor takes is cut, not refused.
     ...(custom && {
       customObjective: (custom.description ?? '').slice(

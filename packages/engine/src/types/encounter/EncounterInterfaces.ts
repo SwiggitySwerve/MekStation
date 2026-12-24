@@ -3,6 +3,7 @@
  * Type definitions for encounter configuration and game setup.
  */
 import type { IEnvironmentalConditions } from '@/types/gameplay/EnvironmentalConditions';
+import type { EncounterMission } from '@/types/scenario/BattleMission';
 import type { IMinefieldSetting } from '@/utils/gameplay/minefields/minefieldSetting';
 
 // =============================================================================
@@ -35,6 +36,8 @@ export enum VictoryConditionType {
   Retreat = 'retreat',
   /** Turn limit reached - compare remaining BV */
   TurnLimit = 'turn_limit',
+  /** A base, a breakthrough or control points (`mission`) */
+  Mission = 'mission',
   /** Custom objective-based condition */
   Custom = 'custom',
 }
@@ -101,6 +104,8 @@ export interface IVictoryCondition {
   readonly turnLimit?: number;
   /** For cripple: percentage threshold (default 50) */
   readonly threshold?: number;
+  /** For a mission: what it is and who attacks */
+  readonly mission?: EncounterMission;
 }
 
 /** What decides a battle when nothing else was chosen. */
@@ -425,6 +430,14 @@ export function validateEncounter(
   for (const vc of encounter.victoryConditions) {
     if (vc.type === VictoryConditionType.Custom && !vc.description?.trim()) {
       errors.push('Describe the custom objective');
+    }
+    if (
+      vc.type === VictoryConditionType.Mission &&
+      !encounter.victoryConditions.some(
+        ({ type }) => type === VictoryConditionType.TurnLimit,
+      )
+    ) {
+      errors.push('A mission needs a turn limit');
     }
     if (
       vc.type === VictoryConditionType.TurnLimit &&

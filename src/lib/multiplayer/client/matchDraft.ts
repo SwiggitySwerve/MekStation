@@ -34,6 +34,9 @@ const draftSchema = z.object({
   minefields: z.string().optional(),
   /** The battle conditions chosen; empty or absent is an ordinary day. */
   conditions: environmentalConditionsSchema.partial().optional(),
+  /** An objective select value (`matchObjective.ts`); empty is Destroy All. */
+  objective: z.string().optional(),
+  customObjective: z.string().optional(),
   /** What the player changed, by seat; every other seat has the defaults. */
   seats: z.record(z.string(), seatSchema),
 });
@@ -49,6 +52,8 @@ export interface IMatchDraft {
   readonly optionalRules: readonly string[];
   readonly minefields?: string;
   readonly conditions?: Partial<IEnvironmentalConditions>;
+  readonly objective?: string;
+  readonly customObjective?: string;
   readonly seats: Readonly<Record<string, MatchDraftSeat>>;
 }
 

@@ -356,6 +356,7 @@ function runScenarioGeneration(
         role: team.role,
         enemy: contract.targetId,
         scenarioType: scenarioResult.scenarioType,
+        isAttacker: scenarioResult.isAttacker,
         conditions,
         // `playerBV` is a stand-in, so only its share of the enemy is kept.
         // The launch applies that share to the units the player sends.

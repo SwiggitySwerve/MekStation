@@ -4,6 +4,7 @@ import type {
   IEncounter,
   IEncounterValidationResult,
   IScenarioTemplate,
+  IVictoryCondition,
 } from '@/types/encounter';
 
 import {
@@ -19,12 +20,18 @@ import {
   PageLayout,
 } from '@/components/ui';
 import { describeBattleConditions } from '@/constants/scenario/battleConditions';
+import { battleMissionNamed } from '@/lib/quick-game/quickGameScenarios';
 import { settingLabel } from '@/pages-modules/gameplay/encounters/settingLabel';
 import { victoryDecidedByNote, VictoryConditionType } from '@/types/encounter';
 import { plural } from '@/utils/formatting/plural';
 
-function getVictoryConditionLabel(type: VictoryConditionType): string {
+function getVictoryConditionLabel({
+  type,
+  mission,
+}: IVictoryCondition): string {
   switch (type) {
+    case VictoryConditionType.Mission:
+      return battleMissionNamed(mission)?.label ?? 'Mission';
     case VictoryConditionType.DestroyAll:
       return 'Destroy All Enemies';
     case VictoryConditionType.Cripple:
@@ -317,7 +324,7 @@ export function EncounterBattleSettingsCard({
                 data-testid={`victory-condition-${index}`}
               >
                 <span className="text-accent">•</span>
-                {getVictoryConditionLabel(victoryCondition.type)}
+                {getVictoryConditionLabel(victoryCondition)}
                 {victoryCondition.turnLimit &&
                   ` (${victoryCondition.turnLimit} turns)`}
                 {victoryCondition.threshold &&

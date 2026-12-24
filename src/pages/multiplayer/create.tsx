@@ -14,6 +14,10 @@ import { isAvailableForAssignment } from '@/components/force/PilotSelector';
 import { comparePilotsByGunnery } from '@/components/gameplay/PilotPicker';
 import { MatchActionBar } from '@/components/multiplayer/MatchActionBar';
 import { MatchFacts } from '@/components/multiplayer/MatchFacts';
+import {
+  objectiveConfig,
+  objectiveLabel,
+} from '@/components/multiplayer/matchObjective';
 import { MechPickerDialog } from '@/components/multiplayer/MechPickerDialog';
 import { SeatPilotDialog } from '@/components/multiplayer/SeatPilotDialog';
 import { seatName, SideRoster } from '@/components/multiplayer/SideRoster';
@@ -158,6 +162,7 @@ export default function ChooseMechsPage(): React.ReactElement {
         turnLimit,
         fogOfWar: false,
         ...(optionalRules.length > 0 ? { optionalRules } : {}),
+        ...objectiveConfig(draft),
         ...(minefields ? { minefields } : {}),
         ...(conditions ? { environmentalConditions: conditions } : {}),
       };
@@ -213,6 +218,7 @@ export default function ChooseMechsPage(): React.ReactElement {
             teamSize(defaultSeats(layout)),
             `Map Radius ${mapRadius} Hexes`,
             `${turnLimit} Turns`,
+            objectiveLabel(draft.objective),
             ...changedRuleLabels(optionalRules),
             ...(minefields ? [minefieldSummary(minefields) ?? ''] : []),
             ...(conditions ? [describeBattleConditions(conditions)] : []),

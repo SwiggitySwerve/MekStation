@@ -24,6 +24,7 @@ import {
 } from '@/types/gameplay';
 import { crippleVictoryToken } from '@/utils/gameplay/objectives/crippleCondition';
 import { customVictoryToken } from '@/utils/gameplay/objectives/customVictory';
+import { missionVictoryToken } from '@/utils/gameplay/objectives/missionCondition';
 import { RETREAT_VICTORY_TOKEN } from '@/utils/gameplay/objectives/retreatVictory';
 import { projectAssignedPilotAbilities } from '@/utils/gameplay/pilotAbilityProjection';
 
@@ -42,6 +43,10 @@ function victoryConditionToString(condition: IVictoryCondition): string {
       return 'destroy_all';
     case VictoryConditionType.Retreat:
       return RETREAT_VICTORY_TOKEN;
+    case VictoryConditionType.Mission:
+      return condition.mission
+        ? missionVictoryToken(condition.mission)
+        : 'destroy_all';
     case VictoryConditionType.TurnLimit:
       return `turn_limit:${condition.turnLimit ?? 0}`;
     case VictoryConditionType.Cripple:

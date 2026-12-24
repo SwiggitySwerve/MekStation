@@ -11,6 +11,7 @@ import { RangeBracket } from '@/types/gameplay/HexGridInterfaces';
 import { TeamLayoutSchema } from '@/types/multiplayer/Lobby';
 import { MultiplayerEntityIdSchema } from '@/types/multiplayer/MultiplayerEntityId';
 import { SPA_UNIT_TYPES } from '@/types/pilot/SPADesignation';
+import { ENCOUNTER_MISSION_KINDS } from '@/types/scenario/BattleMission';
 import { minefieldSettingSchema } from '@/utils/gameplay/minefields/minefieldSetting';
 
 const PASSWORD_MAX_LENGTH = 512;
@@ -126,6 +127,13 @@ const MatchConfigSchema = z
     crippleThreshold: z.number().int().min(1).max(100).optional(),
     forceRetreat: z.literal(true).optional(),
     customObjective: z.string().max(CUSTOM_OBJECTIVE_MAX_LENGTH).optional(),
+    mission: z
+      .object({
+        kind: z.enum(ENCOUNTER_MISSION_KINDS),
+        attacker: z.enum(['player', 'opponent']),
+      })
+      .strict()
+      .optional(),
     fogOfWar: z.boolean().optional(),
     optionalRules: z.array(z.string().trim().min(1).max(80)).max(32).optional(),
     environmentalConditions: environmentalConditionsSchema.optional(),

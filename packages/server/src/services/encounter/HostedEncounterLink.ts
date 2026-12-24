@@ -118,6 +118,7 @@ function hostedEncounterConfigError(
     | 'crippleThreshold'
     | 'forceRetreat'
     | 'customObjective'
+    | 'mission'
     | 'environmentalConditions'
     | 'minefields'
   >,
@@ -128,6 +129,8 @@ function hostedEncounterConfigError(
     local.crippleThreshold === match.crippleThreshold &&
     local.forceRetreat === match.forceRetreat &&
     local.customObjective === match.customObjective &&
+    toCanonicalJson(local.mission ?? null) ===
+      toCanonicalJson(match.mission ?? null) &&
     toCanonicalJson(local.optionalRules) ===
       toCanonicalJson(match.optionalRules ?? []) &&
     toCanonicalJson(local.environmentalConditions ?? null) ===
@@ -162,6 +165,7 @@ export function linkHostedEncounter(
       | 'crippleThreshold'
       | 'forceRetreat'
       | 'customObjective'
+      | 'mission'
       | 'environmentalConditions'
       | 'minefields'
     >;

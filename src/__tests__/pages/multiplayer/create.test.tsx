@@ -221,6 +221,26 @@ describe("Choose 'Mechs", () => {
     });
   });
 
+  it.each([
+    [
+      { objective: 'mission:base:opponent' },
+      'Base, Bravo Attacks',
+      { mission: { kind: 'base', attacker: 'opponent' } },
+    ],
+    [
+      { objective: 'custom', customObjective: 'Hold the gate' },
+      'Custom Objective',
+      { customObjective: 'Hold the gate' },
+    ],
+  ])(
+    'sends the objective %j with the match, and says so',
+    async (draft, label, sent) => {
+      await open(draft);
+      expect(screen.getByTestId('match-setup')).toHaveTextContent(label);
+      expect((await create()).config).toMatchObject(sent);
+    },
+  );
+
   it('gives a whole side one Mech of the catalog, and one seat another', async () => {
     await open({ layout: '4v4', optionalRules: ['quirks_off'] });
     pickMech('Every Bravo', 'griffin');

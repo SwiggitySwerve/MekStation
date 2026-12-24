@@ -21,12 +21,18 @@ import {
   type IBattleSetupRule,
 } from '@/constants/scenario/battleSetupRules';
 import { MAX_SPECTATORS_PER_MATCH } from '@/lib/multiplayer/server/lobby/spectatorSeats';
+import { CUSTOM_OBJECTIVE_MAX_LENGTH } from '@/types/encounter';
 import { defaultSeats, HOSTED_LAYOUTS } from '@/types/multiplayer/Lobby';
 import {
   MINEFIELD_HELP,
   MINEFIELD_OPTIONS,
 } from '@/utils/gameplay/minefields/minefieldSetting';
 
+import {
+  CUSTOM_OBJECTIVE,
+  OBJECTIVE_OPTIONS,
+  objectiveSummary,
+} from './matchObjective';
 import { teamSize } from './teamSize';
 
 export interface ICreateMatchFormProps {
@@ -128,6 +134,29 @@ export function CreateMatchForm({
           onChange={(e) => onChange({ turnLimit: Number(e.target.value) })}
         />
       </div>
+      <Select
+        id="cm-objective"
+        label="Objective"
+        description={
+          <span className="text-sm">{objectiveSummary(draft.objective)}</span>
+        }
+        variant="compact"
+        value={draft.objective ?? ''}
+        onChange={(e) => onChange({ objective: e.target.value })}
+        options={OBJECTIVE_OPTIONS}
+      />
+      {draft.objective === CUSTOM_OBJECTIVE && (
+        <Input
+          id="cm-customObjective"
+          label="Objective Description"
+          variant="compact"
+          type="text"
+          required
+          maxLength={CUSTOM_OBJECTIVE_MAX_LENGTH}
+          value={draft.customObjective ?? ''}
+          onChange={(e) => onChange({ customObjective: e.target.value })}
+        />
+      )}
       <Select
         id="cm-minefields"
         label="Minefields"

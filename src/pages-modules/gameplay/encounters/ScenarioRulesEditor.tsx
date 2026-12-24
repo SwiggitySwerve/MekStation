@@ -13,6 +13,10 @@ import {
   type IBattleSetupRule,
 } from '@/constants/scenario/battleSetupRules';
 import {
+  battleMissionNamed,
+  BATTLE_MISSIONS,
+} from '@/lib/quick-game/quickGameScenarios';
+import {
   CUSTOM_OBJECTIVE_MAX_LENGTH,
   victoryDecidedByNote,
   VictoryConditionType,
@@ -20,11 +24,13 @@ import {
 } from '@/types/encounter';
 import { FORCED_WITHDRAWAL } from '@/utils/gameplay/morale/forcedWithdrawal';
 
+/** A primary objective; a mission is chosen by its name. */
 type PrimaryVictoryConditionType =
   | VictoryConditionType.DestroyAll
   | VictoryConditionType.Cripple
   | VictoryConditionType.Retreat
-  | VictoryConditionType.Custom;
+  | VictoryConditionType.Custom
+  | `mission:${string}`;
 
 interface ScenarioRulesEditorProps {
   victoryConditions: readonly IVictoryCondition[];
@@ -73,8 +79,18 @@ const PRIMARY_VICTORY_OPTIONS: readonly {
   { type: VictoryConditionType.DestroyAll, label: 'Destroy All Enemies' },
   { type: VictoryConditionType.Cripple, label: 'Cripple Enemy Force' },
   { type: VictoryConditionType.Retreat, label: 'Force Enemy Retreat' },
+  ...BATTLE_MISSIONS.map(({ label }) => ({
+    type: `mission:${label}` as const,
+    label,
+  })),
   { type: VictoryConditionType.Custom, label: 'Custom Objective' },
 ];
+
+/** Turns a mission starts with where the encounter had no limit. */
+const MISSION_TURNS = 15;
+
+const missionOf = (primaryType: PrimaryVictoryConditionType) =>
+  BATTLE_MISSIONS.find(({ label }) => primaryType === `mission:${label}`);
 
 function clampInteger(value: number, min: number, max: number): number {
   if (!Number.isFinite(value)) return min;
@@ -113,6 +129,15 @@ function buildVictoryConditions({
   readonly customDescription: string;
 }): readonly IVictoryCondition[] {
   const next: IVictoryCondition[] = [];
+  const chosen = missionOf(primaryType);
+  if (chosen)
+    return [
+      { type: VictoryConditionType.Mission, mission: chosen.mission },
+      {
+        type: VictoryConditionType.TurnLimit,
+        turnLimit: clampInteger(turnLimit || MISSION_TURNS, 1, 99),
+      },
+    ];
 
   switch (primaryType) {
     case VictoryConditionType.Cripple:
@@ -149,6 +174,8 @@ function buildVictoryConditions({
 function normalizedPrimaryType(
   condition: IVictoryCondition,
 ): PrimaryVictoryConditionType {
+  const mission = battleMissionNamed(condition.mission);
+  if (mission) return `mission:${mission.label}`;
   if (
     condition.type === VictoryConditionType.Cripple ||
     condition.type === VictoryConditionType.Retreat ||
@@ -170,7 +197,8 @@ export function ScenarioRulesEditor({
   const threshold = primary.threshold ?? 50;
   const turnLimit = turnLimitFrom(victoryConditions);
   const customDescription = primary.description ?? '';
-  const decidedBy = victoryDecidedByNote(primaryType);
+  const mission = missionOf(primaryType);
+  const decidedBy = victoryDecidedByNote(primary.type);
   // Force Enemy Retreat turns Forced Withdrawal on by itself.
   const setByObjective = (ruleId: string) =>
     ruleId === FORCED_WITHDRAWAL &&
@@ -237,7 +265,7 @@ export function ScenarioRulesEditor({
           id="turn-limit-input"
           data-testid="turn-limit-input"
           type="number"
-          min={0}
+          min={mission ? 1 : 0}
           max={99}
           // An empty field reads "No limit".
           placeholder="No limit"
@@ -280,6 +308,14 @@ export function ScenarioRulesEditor({
         <p className="text-text-theme-muted mt-3 text-xs">
           A side loses once all of its units are withdrawing, destroyed or gone.
           Forced Withdrawal is on.
+        </p>
+      )}
+      {mission && (
+        <p
+          className="text-text-theme-muted mt-3 text-xs"
+          data-testid="mission-summary"
+        >
+          {mission.summary} {mission.wipeOut}
         </p>
       )}
       {primaryType === VictoryConditionType.Custom && (

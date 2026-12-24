@@ -9,10 +9,14 @@ import type {
   IQuickGameScenarioConfig,
   IQuickGameUnit,
 } from '@/types/quickgame';
-import type { IBattleMissionSetting } from '@/types/scenario/BattleMission';
+import type {
+  EncounterMission,
+  IBattleMissionSetting,
+} from '@/types/scenario/BattleMission';
 
 import { createQuickGameUnitRecord } from '@/lib/battle-session/quickGameBV';
 import { BiomeType, ScenarioObjectiveType } from '@/types/scenario';
+import { ENCOUNTER_MISSION_KINDS } from '@/types/scenario/BattleMission';
 
 export type QuickGameScenarioType = NonNullable<
   IQuickGameScenarioConfig['scenarioType']
@@ -95,6 +99,30 @@ export const QUICK_GAME_SCENARIOS: Readonly<
     biome: CONVOY_BIOME,
   },
 };
+
+/** The missions other battles offer: every one that brings no trucks. */
+export const BATTLE_MISSIONS: readonly (IQuickGameScenario & {
+  readonly mission: EncounterMission;
+})[] = Object.values(QUICK_GAME_SCENARIOS).flatMap((scenario) => {
+  const kind = ENCOUNTER_MISSION_KINDS.find(
+    (each) => each === scenario.mission?.kind,
+  );
+  return scenario.mission && kind
+    ? [{ ...scenario, mission: { ...scenario.mission, kind } }]
+    : [];
+});
+
+/** How the setups name a mission. */
+export function battleMissionNamed(
+  mission: EncounterMission | undefined,
+): (typeof BATTLE_MISSIONS)[number] | undefined {
+  return BATTLE_MISSIONS.find(
+    (each) =>
+      each.mission.kind === mission?.kind &&
+      (each.mission.kind === 'control_points' ||
+        each.mission.attacker === mission.attacker),
+  );
+}
 
 /** What a setup's choice means; a setup without one is Annihilation. */
 export function quickGameScenario(

@@ -42,6 +42,7 @@ import type { IHexCoordinate } from '@/types/gameplay/HexGridInterfaces';
 import type { RecordedHouseRules } from '@/types/gameplay/HouseRules';
 import type { IMatchSeat, TeamLayout } from '@/types/multiplayer/Lobby';
 import type { MatchStatus } from '@/types/multiplayer/MatchStatus';
+import type { EncounterMission } from '@/types/scenario/BattleMission';
 import type { IMinefieldSetting } from '@/utils/gameplay/minefields/minefieldSetting';
 import type { PilotAbilityProjection } from '@/utils/gameplay/pilotAbilityProjection';
 
@@ -83,6 +84,8 @@ export interface IMatchConfig {
   readonly forceRetreat?: true;
   /** The Custom Objective victory condition's description. */
   readonly customObjective?: string;
+  /** The mission: a base, a breakthrough or control points. */
+  readonly mission?: EncounterMission;
   readonly fogOfWar?: boolean;
   readonly optionalRules?: readonly string[];
   readonly environmentalConditions?: IEnvironmentalConditions;

@@ -14,6 +14,20 @@ export const BATTLE_MISSION_KINDS = [
 
 export type BattleMissionKind = (typeof BATTLE_MISSION_KINDS)[number];
 
+/** The kinds that need nothing besides the two forces. */
+export const ENCOUNTER_MISSION_KINDS = [
+  'base',
+  'breakthrough',
+  'control_points',
+] as const satisfies readonly BattleMissionKind[];
+
+/** A mission an encounter, a contract battle or a match can have. */
+export interface EncounterMission {
+  readonly kind: (typeof ENCOUNTER_MISSION_KINDS)[number];
+  /** Who takes the base or breaks through. */
+  readonly attacker: `${GameSide}`;
+}
+
 /** What a battle setup asks for. */
 export interface IBattleMissionSetting {
   readonly kind: BattleMissionKind;
