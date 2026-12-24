@@ -487,6 +487,7 @@ export function GameplayLayout({
     () =>
       buildTacticalActionContext({
         session,
+        grid: combatGrid,
         selectedUnitId: currentState.sequencedTurns
           ? actingUnitId
           : selectedUnitId,
@@ -506,6 +507,7 @@ export function GameplayLayout({
         selectedMovementCapability,
       }),
     [
+      combatGrid,
       session,
       activeTargetId,
       attackIntent.focusedTargetId,

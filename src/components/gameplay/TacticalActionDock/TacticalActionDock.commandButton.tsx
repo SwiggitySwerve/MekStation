@@ -28,6 +28,10 @@ import {
   RISKY_BUTTON,
 } from './TacticalActionDock.theme';
 
+/** A refusal in view under its button, on the board's own ground. */
+const REFUSAL_LINE =
+  'text-tactical-text-secondary mt-0.5 block max-w-44 text-xs';
+
 export type CommandButtonVariant = 'order' | 'advance' | 'risky';
 
 interface CommandButtonProps {
@@ -36,6 +40,8 @@ interface CommandButtonProps {
   readonly onActivate: (trigger: HTMLButtonElement) => void;
   /** Visual weight. Danger commands always render as `risky`. */
   readonly variant?: CommandButtonVariant;
+  /** Show why the order is refused under the button, not only on hover. */
+  readonly showReason?: boolean;
 }
 
 /** Commands the local movement and battle menu can expose in an icon row. */
@@ -61,6 +67,7 @@ export function CommandButton({
   availability,
   onActivate,
   variant = 'order',
+  showReason = false,
 }: CommandButtonProps): React.ReactElement {
   const [hover, setHover] = useState(false);
   const disabled = !availability.available;
@@ -124,11 +131,14 @@ export function CommandButton({
         remains the visible one for sighted users.
       */}
       {!availability.available && (
-        <span id={`command-disabled-reason-${command.id}`} className="sr-only">
+        <span
+          id={`command-disabled-reason-${command.id}`}
+          className={showReason ? REFUSAL_LINE : 'sr-only'}
+        >
           {availability.reason}
         </span>
       )}
-      {hover && !icon && (
+      {hover && !icon && !(disabled && showReason) && (
         <CommandTooltip command={command} availability={availability} />
       )}
     </div>

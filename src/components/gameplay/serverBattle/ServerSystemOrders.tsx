@@ -1,8 +1,8 @@
 /**
  * The jam orders, Stealth Armor, MASC, Supercharger and spotting beside the unit in a
  * server battle, whose dock leaves out the other commands. Dumping ammunition
- * stands among the unit actions. Each shows only
- * while the unit may do it.
+ * stands among the unit actions. Each shows only while the unit may do it;
+ * spotting also shows, with the reason, when only the chosen enemy rules it out.
  */
 import React from 'react';
 
@@ -25,7 +25,10 @@ import {
   isAmmoDumpCommand,
 } from '../TacticalActionDock/commands/facingCommands';
 import { buildBoosterCommands } from '../TacticalActionDock/commands/movementCommands';
-import { UtilityRequestSpotCommand } from '../TacticalActionDock/commands/utilityCommands';
+import {
+  isSpotTargetRefused,
+  UtilityRequestSpotCommand,
+} from '../TacticalActionDock/commands/utilityCommands';
 import {
   CommandButton,
   resolveAvailability,
@@ -58,6 +61,7 @@ export function ServerSystemOrders({
     onAction,
     onGmPreview: () => {},
   });
+  const spotRefused = isSpotTargetRefused(ctx);
   const commands = [
     ...buildUnitSystemCommands({
       activeUnitCanClearTurretJam: mayOrderTurretJamCleared(session, unitId),
@@ -67,7 +71,7 @@ export function ServerSystemOrders({
       activeUnitOrders: availableUnitOrders(session, unitId),
     }),
     ...buildBoosterCommands(boosterOrdersFor(session, unitId)),
-    ...(UtilityRequestSpotCommand.availability(ctx).available
+    ...(spotRefused || UtilityRequestSpotCommand.availability(ctx).available
       ? [UtilityRequestSpotCommand]
       : []),
   ];
@@ -76,6 +80,7 @@ export function ServerSystemOrders({
       key={command.id}
       command={command}
       availability={resolveAvailability(command, ctx, commandGate)}
+      showReason={spotRefused && command === UtilityRequestSpotCommand}
       onActivate={(trigger) => dispatchCommand(command, trigger)}
     />
   );

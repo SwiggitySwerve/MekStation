@@ -10,6 +10,7 @@ import {
   type IGameEvent,
   type IGameSession,
   type IGameUnit,
+  type IHexGrid,
   type IHexTerrain,
   LockState,
 } from '@/types/gameplay';
@@ -25,6 +26,7 @@ import {
   battleRuleEnabled,
   type IBattleContinuation,
 } from './battleOpening';
+import { sessionAttackLineOfSight } from './combatProjection.los';
 import {
   createAttackLockedEvent,
   createGameCreatedEvent,
@@ -46,6 +48,7 @@ import {
 import { appendAttackRevealIfReady } from './gameSessionAttackReveal';
 import { projectRevealedLocks } from './gameSessionBroadcast';
 import { vehiclesSweepingINarcPods } from './iNarcPodSweep';
+import { effectiveSessionGrid } from './sessionTerrain';
 import {
   mayOrderTurretJamCleared,
   turretJamClearedEvent,
@@ -55,6 +58,7 @@ import {
   mayOrderWeaponJamCleared,
   weaponJamClearedEvent,
 } from './vehicleWeaponJam';
+import { isWithinSensorRange } from './visibility';
 export {
   getActivePhaseUnitId,
   getPhaseActivationOrder,
@@ -488,7 +492,10 @@ export function passPhaseActivation(
 
 /**
  * Why the unit may not spot the target now, in the player's words, or null.
- * With no target yet, only the unit itself is judged. Spotting leaves the
+ * With no target yet, only the unit itself is judged. The spotter must see the
+ * target (FiringDisplay.java:1871-1888), in fog also within its own sensor
+ * range; without `grid` the board is the one the battle recorded, and an older
+ * battle that recorded none is not judged by sight. Spotting leaves the
  * unit free to fire (MegaMek 48fcb2f64a1b, TWGameManager.java:10434-10437);
  * its own attacks then pay +1 (ComputeAttackerToHitMods.java:213-218).
  */
@@ -496,6 +503,7 @@ export function spotRefusal(
   session: IGameSession,
   unitId: string,
   targetId: string | null,
+  grid?: IHexGrid | null,
 ): string | null {
   const { status, phase, units } = session.currentState;
   if (status !== GameStatus.Active) return 'The battle is not running.';
@@ -517,15 +525,25 @@ export function spotRefusal(
   if (!target || target.destroyed || target.hasRetreated || target.hasEjected) {
     return 'That target is out of the battle.';
   }
-  return target.side === unit.side ? 'Cannot spot a friendly target.' : null;
+  if (target.side === unit.side) return 'Cannot spot a friendly target.';
+  if (session.config.fogOfWar && !isWithinSensorRange(unit, target)) {
+    return 'That target is beyond this unit’s sensors.';
+  }
+  const board = effectiveSessionGrid(session, grid ?? undefined);
+  return !board ||
+    sessionAttackLineOfSight(session, board, unitId, targetId, target.position)
+      .hasLOS
+    ? null
+    : 'No line of sight to that target.';
 }
 
 export function requestSpot(
   session: IGameSession,
   unitId: string,
   targetId: string,
+  grid?: IHexGrid | null,
 ): IGameSession {
-  const refusal = spotRefusal(session, unitId, targetId);
+  const refusal = spotRefusal(session, unitId, targetId, grid);
   if (refusal) throw new Error(refusal);
   assertActiveUnit(session, unitId);
 
