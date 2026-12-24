@@ -392,17 +392,11 @@ export class MatchRecordBook {
       return broken('missing', rows.length, 'is missing');
 
     const headerDigest = matchRecordHeaderDigest(header);
-    // The last signature of a signer covers all entries before it, so the
-    // others are read only to name the first one that does not fit.
-    const lastOfSigner = rows.filter(
-      (row, index) => rows[index + 1]?.signer !== row.signer,
-    );
-    if (!lastOfSigner.every((row) => signatureFits(row, headerDigest))) {
-      const { sequence } = rows.find(
-        (row) => !signatureFits(row, headerDigest),
-      )!;
-      return broken('signature', sequence, 'does not fit its signature');
-    }
+    // Every one, though the last covers the events before it: the state
+    // digest of an entry is covered only by the entry's own signature.
+    const forged = rows.find((row) => !signatureFits(row, headerDigest));
+    if (forged)
+      return broken('signature', forged.sequence, 'does not fit its signature');
     return {
       kind: 'intact',
       header,

@@ -84,7 +84,8 @@ function completeLinkedEncounterForMatch(
 
 /**
  * The committed events on the match's effective history, or null when the
- * durable stores disagree about where it ends. Superseded rows are never
+ * durable stores disagree about where it ends or the match's signed record is
+ * damaged: no result is taken from such a battle. Superseded rows are never
  * live (`getEvents`). A rewound stream ends at its effective journal head,
  * even while the old tail still waits for the fold to move it aside; any
  * other stream is bounded the way restart recovery bounds it.
@@ -93,6 +94,13 @@ export async function readEffectiveCommittedEvents(
   store: IMatchStore,
   matchId: string,
 ): Promise<readonly IGameEvent[] | null> {
+  const record = store.checkMatchRecord?.(matchId);
+  if (record?.kind === 'broken') {
+    logger.error(
+      `[matchCompletion] the record of match ${matchId} is damaged: ${record.message}`,
+    );
+    return null;
+  }
   const rewoundRevision = rewoundHeadRevision(matchId);
   if (rewoundRevision !== null)
     return (await store.getEvents(matchId)).filter(

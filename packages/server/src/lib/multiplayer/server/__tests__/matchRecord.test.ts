@@ -14,6 +14,7 @@ import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 import { ReplayQuarantineRegistry } from '@/lib/events/replay/ReplayQuarantineRegistry';
 import { GamePhase } from '@/types/gameplay';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
+import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSession';
 import { logger } from '@/utils/logger';
 
 import type { ServerMatchHost } from '../ServerMatchHost';
@@ -22,6 +23,10 @@ import {
   DurableMatchStore,
   _setFailAtHeadUpdateForTests,
 } from '../DurableMatchStore';
+import {
+  hasCommittedGameEnded,
+  readEffectiveCommittedEvents,
+} from '../matchCompletion';
 import {
   matchEntrySigningBytes,
   matchRecordHeaderDigest,
@@ -43,6 +48,33 @@ interface IProofRow {
   readonly state_digest: string | null;
   readonly signer: string | null;
   readonly signature: string | null;
+}
+
+/** The file as the version before signed records left it. */
+function asOlderVersion(file: string): void {
+  const older = new Database(file);
+  older.exec(`
+    DROP TABLE mp_match_records;
+    DROP TABLE mp_device_signing_key;
+    ${['mp_match_events', 'mp_match_events_superseded']
+      .flatMap((table) =>
+        ['digest', 'state_digest', 'signer', 'signature'].map(
+          (column) => `ALTER TABLE ${table} DROP COLUMN ${column};`,
+        ),
+      )
+      .join('\n')}
+    PRAGMA user_version = 1;
+  `);
+  older.close();
+}
+
+/** What a replay shows: the state after each event, first to last. */
+function replayStates(events: readonly IGameEvent[]) {
+  return events.map(
+    (_, index) =>
+      hydrateGameSessionFromEvents(MATCH, events.slice(0, index + 1))
+        .currentState,
+  );
 }
 
 describe('the signed record of a hosted match', () => {
@@ -153,6 +185,17 @@ describe('the signed record of a hosted match', () => {
     );
   });
 
+  const reopen = (file: string) => {
+    store.close();
+    store = new DurableMatchStore({ path: file });
+  };
+  const concede = (host: ServerMatchHost) =>
+    createHostedTurnDriver(MATCH).submit(host, {
+      intentId: 'the-end',
+      playerId: GUEST,
+      intent: { kind: 'Concede', side: 'opponent' },
+    });
+
   const swap = (left: number, right: number) => {
     const [a, b] = [rows()[left].event_json, rows()[right].event_json];
     const put = 'UPDATE mp_match_events SET event_json = ? WHERE sequence = ?';
@@ -185,6 +228,25 @@ describe('the signed record of a hosted match', () => {
       'missing',
       4,
       'sequence-gap',
+    ],
+    [
+      'a changed state digest',
+      () =>
+        edit(
+          `UPDATE mp_match_events SET state_digest = 'another state'
+            WHERE sequence = 3`,
+        ),
+      'signature',
+      3,
+      'broken-lineage',
+    ],
+    [
+      'a missing signature',
+      () =>
+        edit('UPDATE mp_match_events SET signature = NULL WHERE sequence = 3'),
+      'signature',
+      3,
+      'broken-lineage',
     ],
     ['swapped entries', () => swap(2, 4), 'moved', 2, 'broken-lineage'],
     [
@@ -294,26 +356,9 @@ describe('the signed record of a hosted match', () => {
   it('plays a running match of an older version on and never signs it', async () => {
     const file = path.join(root, 'older.db');
     fs.copyFileSync(played, file);
-    const older = new Database(file);
-    older.exec(`
-      DROP TABLE mp_match_records;
-      DROP TABLE mp_device_signing_key;
-      ${['mp_match_events', 'mp_match_events_superseded']
-        .flatMap((table) =>
-          ['digest', 'state_digest', 'signer', 'signature'].map(
-            (column) => `ALTER TABLE ${table} DROP COLUMN ${column};`,
-          ),
-        )
-        .join('\n')}
-      PRAGMA user_version = 1;
-    `);
-    const stored = older
-      .prepare('SELECT event_json FROM mp_match_events ORDER BY sequence')
-      .pluck()
-      .all();
-    older.close();
-    store.close();
-    store = new DurableMatchStore({ path: file });
+    asOlderVersion(file);
+    reopen(file);
+    const stored = rows().map((row) => row.event_json);
 
     const { hosts: recovered } = await restart();
     await playOn(recovered.get(MATCH)!, 'after');
@@ -326,6 +371,74 @@ describe('the signed record of a hosted match', () => {
         .map((row) => row.event_json),
     ).toEqual(stored);
     expect(rows().every((row) => row.digest === null)).toBe(true);
+  });
+
+  it('leaves the old or the new record when the computer stops during a write', async () => {
+    const file = store.getDatabase().name;
+    const cuts: string[] = [];
+    // What a power cut leaves: the files on disk as each proof is written.
+    store.getDatabase().function('cut_power', () => {
+      const cut = path.join(root, `cut-${cuts.length}.db`);
+      for (const suffix of ['', '-wal'])
+        fs.copyFileSync(file + suffix, cut + suffix);
+      cuts.push(cut);
+      return null;
+    });
+    store.getDatabase().exec(
+      `CREATE TEMP TRIGGER power AFTER UPDATE OF signature ON mp_match_events
+        BEGIN SELECT cut_power(); END`,
+    );
+    const host = (await restart()).hosts.get(MATCH)!;
+    const before = rows();
+    await playOn(host, 'cut');
+    const after = rows();
+
+    expect(cuts.length).toBeGreaterThan(0);
+    for (const cut of cuts) {
+      reopen(cut);
+      expect([before, after]).toContainEqual(rows());
+      expect(store.checkMatchRecord(MATCH)).toMatchObject({ kind: 'intact' });
+    }
+    // The last cut opens and plays on, with one unbroken record.
+    await playOn((await restart()).hosts.get(MATCH)!, 'again');
+    expect(rows().length).toBeGreaterThan(before.length);
+    expect(store.checkMatchRecord(MATCH)).toMatchObject({ kind: 'intact' });
+  });
+
+  it('shows a finished battle the same with a record, without one and from an older version', async () => {
+    await concede((await restart()).hosts.get(MATCH)!);
+    const file = store.getDatabase().name;
+    const events = await store.getEvents(MATCH);
+    const shown = replayStates(events);
+    const bytes = rows().map((row) => row.event_json);
+    expect((await store.getMatchMeta(MATCH)).status).toBe('completed');
+    expect(hasCommittedGameEnded(events)).toBe(true);
+    expect(store.checkMatchRecord(MATCH)).toMatchObject({
+      kind: 'intact',
+      stateDiffersAt: null,
+    });
+    expect(await readEffectiveCommittedEvents(store, MATCH)).toEqual(events);
+
+    store.close();
+    asOlderVersion(file);
+    store = new DurableMatchStore({ path: file });
+    await restart();
+
+    expect(store.checkMatchRecord(MATCH)).toEqual({ kind: 'unsigned' });
+    expect(rows().map((row) => row.event_json)).toEqual(bytes);
+    const old = await readEffectiveCommittedEvents(store, MATCH);
+    expect(old).toEqual(events);
+    expect(replayStates(old!)).toEqual(shown);
+  });
+
+  it('takes no result from a finished battle whose record is damaged', async () => {
+    await concede((await restart()).hosts.get(MATCH)!);
+    edit('DELETE FROM mp_match_events WHERE sequence = 2');
+
+    expect(await readEffectiveCommittedEvents(store, MATCH)).toBeNull();
+    expect(logger.error).toHaveBeenCalledWith(
+      expect.stringContaining('Entry 2 is missing'),
+    );
   });
 
   it('starts the record when the lobby closes, with the players it then has', async () => {
