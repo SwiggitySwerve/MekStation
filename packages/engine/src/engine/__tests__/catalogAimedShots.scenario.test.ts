@@ -280,3 +280,49 @@ it('the computer aims at the center torso of an immobile target', () => {
   expect(new Set(aims(immobile()))).toEqual(new Set(['center_torso']));
   expect(aims(catalogBattle(ATLAS, 3, ATLAS))).toEqual([]);
 });
+
+describe('a shot aimed at a vehicle', () => {
+  const TANK = 'vehicles/Ajax Assault Tank Prime';
+  const VTOL = 'vehicles/Aeron Strike VTOL';
+  const facing = (target = TANK) => catalogBattle(ARGUS, 3, target);
+  const offered = (battle: ICatalogBattle) =>
+    aimableLocations(stateOf(battle), stateOf(battle, 'target'), {
+      id: 'ER Medium Laser',
+      name: 'ER Medium Laser',
+    });
+
+  it("offers the vehicle's own locations", () => {
+    const sides = ['front', 'left_side', 'right_side', 'rear'];
+    expect(offered(facing())).toEqual([...sides, 'turret']);
+    expect(offered(facing(VTOL))).toEqual([...sides, 'rotor']);
+  });
+
+  it('hits the location on an aim roll of 6 to 8', () => {
+    const { damaged, aimedLocation } = fire(facing(), 'ER Medium Laser', {
+      aim: 'turret',
+      dice: [...HIT, 3, 4],
+    });
+    expect(aimedLocation).toBe('turret');
+    expect(damaged).toEqual(['Turret']);
+  });
+
+  it('rolls an ordinary location after any other aim roll', () => {
+    const plain = fire(facing(), 'ER Medium Laser', { dice: [...HIT, 3, 4] });
+    const missed = fire(facing(), 'ER Medium Laser', {
+      aim: 'turret',
+      dice: [...HIT, 2, 3, 3, 4],
+    });
+    expect(missed.damaged).toEqual(plain.damaged);
+    expect(missed.damaged).not.toContain('Turret');
+  });
+
+  it('is offered no location of a Mek, and a Mek none of a vehicle', () => {
+    expect(
+      fire(facing(), 'ER Medium Laser', { aim: 'left_leg' }).aimedLocation,
+    ).toBeUndefined();
+    expect(
+      fire(catalogBattle(ARGUS, 3), 'ER Medium Laser', { aim: 'turret' })
+        .aimedLocation,
+    ).toBeUndefined();
+  });
+});

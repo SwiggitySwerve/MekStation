@@ -8,10 +8,14 @@ import type {
   IDiceRoll,
   IHitLocationResult,
 } from '@/types/gameplay';
-import type { AimedLocation } from '@/types/gameplay/CombatLocationTypes';
 import type { IHitLocationEdgeSpend } from '@/types/gameplay/GameSessionAttackEvents';
 
 import { FiringArc } from '@/types/gameplay';
+import {
+  isMekAimedLocation,
+  type AimedLocation,
+  type MekAimedLocation,
+} from '@/types/gameplay/CombatLocationTypes';
 export { type D6Roller, defaultD6Roller, rollD6, roll2d6 } from './diceTypes';
 import { entryAt } from '@/utils/indexed';
 
@@ -233,9 +237,14 @@ export function determineHitLocationFromRoll(
   return applyHitLocationEdgeReroll(result, options);
 }
 
+/** An aim holds on a first roll of 6 to 8 (TWRulesTarget.java:78-86). */
+export function aimHolds(rollTotal: number): boolean {
+  return rollTotal >= 6 && rollTotal <= 8;
+}
+
 /** From behind, an aimed torso is hit in its rear armor (Mek.java:2787-2795). */
 function aimedHitLocation(
-  location: AimedLocation,
+  location: MekAimedLocation,
   arc: FiringArc,
 ): CombatLocation {
   if (arc !== FiringArc.Rear) return location;
@@ -251,16 +260,20 @@ function aimedHitLocation(
   }
 }
 
-/** A first roll of 6 to 8 hits the location aimed at (TWRulesTarget.java:78-86).
- * An aim that holds makes no location roll, so a roll of 2 has no meaning
- * for it (Mek.java:2787-2795). */
+/** A first roll of 6 to 8 hits the location aimed at. An aim that holds makes
+ * no location roll, so a roll of 2 has no meaning for it (Mek.java:2787-2795).
+ */
 function buildHitLocationResult(
   arc: FiringArc,
   firstRoll: IDiceRoll,
   options: IHitLocationOptions,
 ): IHitLocationResult {
   const { aimed } = options;
-  if (aimed && firstRoll.total >= 6 && firstRoll.total <= 8) {
+  if (
+    aimed &&
+    aimHolds(firstRoll.total) &&
+    isMekAimedLocation(aimed.location)
+  ) {
     const aimedAt = aimedHitLocation(aimed.location, arc);
     return {
       roll: firstRoll,

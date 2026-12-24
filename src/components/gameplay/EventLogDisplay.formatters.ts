@@ -8,6 +8,7 @@ import {
 } from '@/components/gameplay/damageFeedback';
 import { formatCondition } from '@/components/gameplay/EventLogDisplay.conditionText';
 import { formatRuntimeMovementStateChangedEvent } from '@/components/gameplay/EventLogDisplay.runtimeMovement';
+import { recordSheetWeaponLocationLabels } from '@/components/gameplay/recordSheetLiveFacts';
 import {
   GameEventType,
   GameSide,
@@ -256,7 +257,7 @@ function formatAttackDeclared(
       : '';
   return {
     unitId: payload.attackerId,
-    text: `Aimed ${plural(payload.weapons.length, 'weapon')}${target}, needs ${payload.toHitNumber}+${modes}${aimed ? `, aimed at the ${humanLocation(aimed)}` : ''}`,
+    text: `Aimed ${plural(payload.weapons.length, 'weapon')}${target}, needs ${payload.toHitNumber}+${modes}${aimed ? `, aimed at the ${recordSheetWeaponLocationLabels(aimed).full}` : ''}`,
   };
 }
 

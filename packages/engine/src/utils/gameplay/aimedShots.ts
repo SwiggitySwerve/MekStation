@@ -1,8 +1,10 @@
 /**
- * Aimed shots at a 'Mech (Total Warfare p. 143, MegaMek 48fcb2f64a1b). A
- * player aims at one location of an immobile target, or of any target with a
- * targeting computer. One owner for a player's battle, the simulator, the
- * computer player and the previews. `hitLocation.ts` rolls where it lands.
+ * Aimed shots at a 'Mech, vehicle or VTOL (Total Warfare p. 143, MegaMek
+ * 48fcb2f64a1b). A player aims at one location of an immobile target, or of
+ * any target with a targeting computer. One owner for a player's battle, the
+ * simulator, the computer player and the previews. `hitLocation.ts` and
+ * `vehicleHitLocation.ts` roll where it lands (Mek.java:2787-2795,
+ * Tank.java:1367, VTOL.java:223).
  */
 import type {
   IAttackerState,
@@ -13,9 +15,11 @@ import type { WeaponFireMode } from '@/types/gameplay/IndirectFireInterfaces';
 
 import { hasRepresentedActiveEI } from '@/lib/spa/neuralInterface';
 import {
-  AIMED_LOCATIONS,
+  MEK_AIMED_LOCATIONS,
+  VEHICLE_AIMED_LOCATIONS,
   type AimedLocation,
 } from '@/types/gameplay/CombatLocationTypes';
+import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { isBattleMechLikeUnitType } from '@/utils/unit/mekUnitTypeTokens';
 
 import { shotsOfMode } from './autocannonModes';
@@ -23,6 +27,7 @@ import { clusterRackSize } from './clusterWeapons/missileRack';
 import { isRepresentedTargetImmobile } from './combatImmobility';
 import { hasSPA, unitAbilityIds } from './spaModifiers/canonicalize';
 import { targetingComputerAidsShot } from './toHit/equipmentModifiers';
+import { hasAvailableTurret, hasTwoTurrets } from './vehicleFiringArc';
 import { weaponTypeText } from './weaponTypeText';
 
 interface IAimedWeapon {
@@ -70,16 +75,43 @@ function computerAimsWeapon(weapon: IAimedWeapon): boolean {
 }
 
 /**
- * The locations this weapon may aim at now; empty when it may not aim. The
- * head is a choice only on an immobile target.
+ * The locations the target has: a 'Mech's that still stand (the head only
+ * when it is immobile), or a vehicle's sides, turrets and rotor. None for any
+ * other unit.
  */
+function locationsOf(
+  target: IUnitGameState,
+  immobile: boolean,
+): readonly AimedLocation[] {
+  const { combatState } = target;
+  if (combatState?.kind === 'vehicle') {
+    const has = {
+      turret: hasAvailableTurret(target),
+      turret_2: hasTwoTurrets(target),
+      rotor: combatState.state.motionType === GroundMotionType.VTOL,
+    };
+    return VEHICLE_AIMED_LOCATIONS.filter((location) =>
+      location !== 'turret' && location !== 'turret_2' && location !== 'rotor'
+        ? true
+        : has[location],
+    );
+  }
+  if (combatState || !isBattleMechLikeUnitType(target.unitType)) return [];
+  return MEK_AIMED_LOCATIONS.filter(
+    (location) =>
+      (location !== 'head' || immobile) &&
+      (location !== 'center_leg' || target.isTripod === true) &&
+      !target.destroyedLocations?.includes(location),
+  );
+}
+
+/** The locations this weapon may aim at now; empty when it may not aim. */
 export function aimableLocations(
   attacker: IUnitGameState,
   target: IUnitGameState | undefined,
   weapon: IAimedWeapon,
 ): readonly AimedLocation[] {
-  if (!target || target.combatState) return [];
-  if (!isBattleMechLikeUnitType(target.unitType)) return [];
+  if (!target) return [];
   const { kind } = attacker.combatState ?? {};
   if (kind === 'squad' || kind === 'platoon') return [];
 
@@ -91,13 +123,7 @@ export function aimableLocations(
         hasRepresentedActiveEI(abilities, attacker.neuralInterfaceActive) ||
         processorAims(abilities, attacker.neuralInterfaceActive)) &&
       computerAimsWeapon(weapon);
-  if (!mayAim) return [];
-  return AIMED_LOCATIONS.filter(
-    (location) =>
-      (location !== 'head' || immobile) &&
-      (location !== 'center_leg' || target.isTripod === true) &&
-      !target.destroyedLocations?.includes(location),
-  );
+  return mayAim ? locationsOf(target, immobile) : [];
 }
 
 /** The asked-for location, when this weapon may aim at it. */

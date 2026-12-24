@@ -11,6 +11,7 @@ import {
   type VehicleAttackDirection,
   type VehicleCritKind,
 } from '@/types/gameplay';
+import { isMekAimedLocation } from '@/types/gameplay/CombatLocationTypes';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 
 import type { D6Roller, DiceRoller } from './diceTypes';
@@ -85,10 +86,21 @@ export function emitVehicleAttackHit(
   const locationDice = hullDownFixesVehicleHit(attackDirection, hitOptions)
     ? ([0, 0] as const)
     : rollLocationDice(params.diceRoller);
+  const { aimedLocation } = params.weaponData;
   const hitLocation = determineVehicleHitLocationFromRoll(
     attackDirection,
     locationDice,
-    hitOptions,
+    {
+      ...hitOptions,
+      // Only this shot is aimed; what a fall does afterwards is not.
+      ...(aimedLocation &&
+        !isMekAimedLocation(aimedLocation) && {
+          aimed: {
+            location: aimedLocation,
+            roll: () => rollLocationDice(params.diceRoller),
+          },
+        }),
+    },
     params.d6Roller,
   );
 
