@@ -228,7 +228,6 @@ describe('UnitLoaderService Component Mappers', () => {
       expect(mapRulesLevel('Standard')).toBe(RulesLevel.STANDARD);
       expect(mapRulesLevel('Advanced')).toBe(RulesLevel.ADVANCED);
       expect(mapRulesLevel('Experimental')).toBe(RulesLevel.EXPERIMENTAL);
-      expect(mapRulesLevel('UNOFFICIAL')).toBe(RulesLevel.EXPERIMENTAL);
     });
 
     it('should handle variations', () => {

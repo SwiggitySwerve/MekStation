@@ -28,7 +28,7 @@ export interface IBlkExportIdentity {
   readonly year: number;
   readonly techBase: TechBase;
   readonly rulesLevel: RulesLevel;
-  /** MegaMek's level 5, which the editor's `rulesLevel` holds as Experimental. */
+  /** MegaMek's level 5, which the editor's `rulesLevel` holds as Standard. */
   readonly isUnofficial?: boolean;
   readonly role?: string;
   readonly source?: string;
@@ -57,13 +57,13 @@ type IdentityCandidate = Partial<IUnitTechBaseIdentity> & {
 
 /**
  * Whether the design was loaded as Unofficial and its level has not been
- * changed since. An editor opened from a library definition reads Unofficial
- * as Experimental, so any other level is the player's own choice.
+ * changed since. The editors read Unofficial as Standard (`mapRulesLevel` in
+ * componentMappers.ts), so any other level is the player's own choice.
  */
 function isStillUnofficial(unit: IdentityCandidate): boolean {
   const { librarySource, sourcePublication } = unit;
   const [tag, loadedLevel] = librarySource
-    ? [librarySource.rulesLevel, RulesLevel.EXPERIMENTAL]
+    ? [librarySource.rulesLevel, RulesLevel.STANDARD]
     : [sourcePublication?.rulesTag, sourcePublication?.rulesLevel];
   return tag === 'UNOFFICIAL' && unit.rulesLevel === loadedLevel;
 }
