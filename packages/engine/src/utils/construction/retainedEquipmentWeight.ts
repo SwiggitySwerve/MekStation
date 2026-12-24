@@ -162,22 +162,6 @@ export function getRetainedEquipmentWeightBreakdown(
   };
 }
 
-export function getRetainedEquipmentWeight(
-  input: RetainedEquipmentWeightInput,
-  jumpMP: number,
-  jumpJetType: JumpJetType,
-): {
-  readonly retainedEquipmentWeight: number;
-  readonly jets: { readonly count: number; readonly type: JumpJetType };
-} {
-  const { retainedEquipmentWeight, jets } = getRetainedEquipmentWeightBreakdown(
-    input,
-    jumpMP,
-    jumpJetType,
-  );
-  return { retainedEquipmentWeight, jets };
-}
-
 /** Only intact, unchanged source layouts can refine a movement summary.
  * Wing bonuses and underwater MP are not extra mounted jump jets.
  * MiscType.java:867-890,1924-1933 (48fcb2f64). */

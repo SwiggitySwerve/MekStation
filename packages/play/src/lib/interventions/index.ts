@@ -26,7 +26,6 @@ export type {
 export type {
   GmTacticalCommandId,
   ICreateGmTacticalCommandPreviewInput,
-  IGmTacticalCommandIntent,
 } from './GmTacticalCommandPreviewAdapter';
 
 export {
@@ -55,7 +54,6 @@ export {
   evaluateGmInterventionAuthority,
   logGmInterventionAuthorizationFailure,
   previewGmInterventionWithAuthority,
-  projectInterventionRecordForGm,
   projectInterventionRecordForPlayer,
 } from './GmInterventionAuthority';
 

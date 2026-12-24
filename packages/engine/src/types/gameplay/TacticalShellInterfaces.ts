@@ -212,39 +212,3 @@ export function createDefaultShellState(
     electedSpotters: [],
   };
 }
-
-/**
- * Exhaustive list of all shell slot ids in declaration order. Used by
- * tests to assert that no slot was forgotten when iterating, and by
- * downstream specs to enumerate registry coverage.
- */
-export const ALL_SLOT_IDS: readonly SlotId[] = [
-  'top-band',
-  'morale-band',
-  'left-tray',
-  'map-center',
-  'right-tray',
-  'bottom-dock',
-  'feed',
-  'minimap-cluster',
-  'mobile-drawer',
-];
-
-/** Exhaustive list of all shell modes. */
-export const ALL_SHELL_MODES: readonly ShellMode[] = [
-  'combat',
-  'replay',
-  'spectator',
-  'gm',
-];
-
-/** Exhaustive list of all opponent intel tiers, ordered most → least information. */
-export const ALL_OPPONENT_INTEL_TIERS: readonly OpponentIntelTier[] = [
-  'gm',
-  'exact',
-  'rough',
-  'last-known',
-  'silhouette',
-  'hidden',
-  'unknown',
-];

@@ -28,7 +28,6 @@ import {
 import {
   approveGmCascadePreview,
   createGmCascadePreview,
-  projectInterventionRecordForGm,
   projectInterventionRecordForPlayer,
 } from '../index';
 import { InterventionLedger } from '../InterventionLedger';
@@ -370,7 +369,6 @@ describe('GM time cascade intervention implementer', () => {
       actionLedger,
     });
     const playerRecord = projectInterventionRecordForPlayer(approved.record);
-    const gmRecord = projectInterventionRecordForGm(approved.record);
     const playerActions = actionLedger.projectForPlayer();
     const gmActions = actionLedger.projectForGm();
 
@@ -378,9 +376,6 @@ describe('GM time cascade intervention implementer', () => {
       summary: 'Campaign date corrected by one day.',
       days: 1,
       toDate: '3025-02-03T00:00:00.000Z',
-    });
-    expect(gmRecord.privateMetadata).toMatchObject({
-      reason: 'Hidden time correction reason.',
     });
     expect(playerActions).toHaveLength(2);
     expect(playerActions[1]).toMatchObject({

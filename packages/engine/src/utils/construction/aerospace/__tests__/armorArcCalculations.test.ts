@@ -15,7 +15,6 @@ import {
 } from '@/types/unit/AerospaceInterfaces';
 
 import {
-  arcMaxMap,
   ASF_CF_ARCS,
   getArcsForSubType,
   mapAerospaceLocationToArc,
@@ -119,20 +118,22 @@ describe('maxTotalArmorPoints', () => {
   });
 });
 
-describe('arcMaxMap', () => {
+describe('every arc of a sub-type', () => {
   it('exposes no independent ASF/CF arc limits', () => {
     for (const subType of [
       AerospaceSubType.AEROSPACE_FIGHTER,
       AerospaceSubType.CONVENTIONAL_FIGHTER,
     ]) {
-      const map = arcMaxMap(50, subType);
-      for (const arc of ASF_CF_ARCS) expect(map[arc]).toBeNull();
+      for (const arc of ASF_CF_ARCS)
+        expect(maxArcArmorPoints(arc, 50, subType)).toBeNull();
     }
   });
 
   it('exposes no independent small-craft arc limits', () => {
-    const map = arcMaxMap(200, AerospaceSubType.SMALL_CRAFT);
-    for (const arc of SMALL_CRAFT_ARCS) expect(map[arc]).toBeNull();
+    for (const arc of SMALL_CRAFT_ARCS)
+      expect(
+        maxArcArmorPoints(arc, 200, AerospaceSubType.SMALL_CRAFT),
+      ).toBeNull();
   });
 });
 

@@ -2,10 +2,7 @@ import { renderHook } from '@testing-library/react';
 
 import { BREAKPOINTS as LAYOUT_BREAKPOINTS, TOUCH } from '@/constants/layout';
 import { useDeviceType } from '@/hooks/useDeviceType';
-import {
-  BREAKPOINTS as RESPONSIVE_BREAKPOINTS,
-  MIN_TOUCH_TARGET,
-} from '@/utils/responsive';
+import { BREAKPOINTS as RESPONSIVE_BREAKPOINTS } from '@/utils/responsive';
 
 const originalInnerWidth = window.innerWidth;
 const originalMatchMedia = window.matchMedia;
@@ -72,6 +69,5 @@ describe('responsive constants source of truth', () => {
 
   it('keeps minimum touch target defaults resolved to 44 across current sites', () => {
     expect(TOUCH.MIN_TARGET_SIZE).toBe(44);
-    expect(MIN_TOUCH_TARGET).toBe(TOUCH.MIN_TARGET_SIZE);
   });
 });

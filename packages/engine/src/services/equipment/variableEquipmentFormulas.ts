@@ -181,20 +181,6 @@ export const VARIABLE_EQUIPMENT_FORMULAS: Readonly<
 } as const;
 
 /**
- * Get all variable equipment IDs
- */
-export function getVariableEquipmentIds(): string[] {
-  return Object.keys(VARIABLE_EQUIPMENT_FORMULAS);
-}
-
-/**
- * Check if an equipment ID has variable formulas
- */
-export function hasVariableEquipmentFormulas(equipmentId: string): boolean {
-  return equipmentId in VARIABLE_EQUIPMENT_FORMULAS;
-}
-
-/**
  * Get variable formulas for an equipment ID
  */
 export function getVariableEquipmentFormulas(

@@ -10,18 +10,6 @@
  * a typed blocked result while every OTHER scope keeps operating - a
  * healthy control scope is part of every corruption test.
  *
- * `guardedProject` is the enforcement shape: a quarantined scope gets
- * a `blocked` result BEFORE any work; an UNSUPPORTED-HISTORY failure
- * (upcast or provenance - both typed `UnsupportedReplayHistoryError`)
- * quarantines the scope and returns `blocked` with the classified
- * reason - the caller receives NO partial state either way, and
- * Zustand surfaces may render the typed blocked state but cannot
- * bypass it. Programmer-bug throws (e.g. a missing projector decision
- * or a TypeError inside an apply handler) deliberately PROPAGATE
- * instead of quarantining: laundering a code defect into "unsupported
- * history" would make release-and-replay a false recovery. Session
- * integration (PR 18/19A) must fail closed on those throws too.
- *
  * Release is explicit and records the recovery action taken, so the
  * registry doubles as the D7 session record of quarantine reason +
  * recovery action.
@@ -38,10 +26,8 @@
  * meaning for the fixed-root identity checks.
  */
 
-import type { ReplayProjector } from './ReplayProjectorRegistry';
 import type { ReplaySchemaRegistry } from './ReplaySchemaRegistry';
 
-import { assertReplayInputProvenance } from './ReplayInputProvenanceManifest';
 import { UnsupportedReplayHistoryError } from './ReplaySchemaRegistry';
 
 export type ReplayQuarantineReason =
@@ -165,58 +151,5 @@ export class ReplayQuarantineRegistry {
 
   public releaseHistory(): readonly IReplayQuarantineRelease[] {
     return Object.freeze([...this.releases]);
-  }
-}
-
-export type GuardedProjectionResult<TState> =
-  | { readonly kind: 'applied'; readonly state: TState }
-  | { readonly kind: 'blocked'; readonly record: IReplayQuarantineRecord };
-
-/**
- * Projects one event under quarantine enforcement. A quarantined scope
- * is blocked BEFORE any work; a replay failure quarantines the scope
- * and blocks - the caller never receives partial state, and the input
- * state is never mutated (registry/projector purity is pinned by their
- * own contracts).
- */
-export function guardedProject<TState>(
-  quarantine: ReplayQuarantineRegistry,
-  registry: ReplaySchemaRegistry,
-  projector: ReplayProjector<TState>,
-  scope: IReplayAuthorityScope,
-  state: TState,
-  event: {
-    readonly eventType: string;
-    readonly schemaVersion: number;
-    readonly payload: unknown;
-  },
-): GuardedProjectionResult<TState> {
-  const existing = quarantine.recordFor(scope);
-  if (existing) return Object.freeze({ kind: 'blocked', record: existing });
-  try {
-    const current = registry.upcast(
-      event.eventType,
-      event.schemaVersion,
-      event.payload,
-    );
-    // Provenance enforcement rides the same gate: a supported payload
-    // missing a declared resolved input quarantines as
-    // missing-provenance instead of projecting from a repaired guess.
-    assertReplayInputProvenance(current.eventType, current.payload);
-    return Object.freeze({
-      kind: 'applied',
-      state: projector.project(state, current),
-    });
-  } catch (error) {
-    if (error instanceof UnsupportedReplayHistoryError) {
-      const record = quarantine.quarantine({
-        scope,
-        reason: classifyReplayFailure(error),
-        evidence: [event.eventType, `v${event.schemaVersion}`],
-        message: error.message,
-      });
-      return Object.freeze({ kind: 'blocked', record });
-    }
-    throw error;
   }
 }
