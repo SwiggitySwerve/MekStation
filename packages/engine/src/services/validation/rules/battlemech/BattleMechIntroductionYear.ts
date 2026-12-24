@@ -153,7 +153,11 @@ export const BattleMechIntroductionYear: IUnitValidationRuleDefinition = {
     if (limits) {
       return createRuleResult(this, {
         errors: limits.map((limit) =>
-          createRuleError(this, UnitValidationSeverity.ERROR, limit),
+          createRuleError(
+            { ...this, name: 'Campaign Part Limits' },
+            UnitValidationSeverity.ERROR,
+            limit,
+          ),
         ),
       });
     }

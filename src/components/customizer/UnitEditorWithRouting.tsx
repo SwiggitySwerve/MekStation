@@ -299,7 +299,10 @@ export function UnitEditorWithRouting({
         data-testid="customizer-workbench"
         data-preview={activeTabId === 'preview' || undefined}
       >
-        <CampaignRefitCommandBar onTabChange={handleTabChange} />
+        <CampaignRefitCommandBar
+          onTabChange={handleTabChange}
+          issues={validation.result}
+        />
         {!phonePreview && (
           <div className="bg-surface-base border-border-theme shrink-0 border-b">
             <UnitInfoBanner stats={unitStats} compact status={mobileStatus} />

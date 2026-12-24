@@ -3,6 +3,7 @@ import React, { useCallback, useMemo, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 
 import type { CustomizerTabId } from '@/hooks/useCustomizerRouter';
+import type { UnitValidationState } from '@/hooks/useUnitValidation';
 
 import { Badge } from '@/components/ui';
 import { Button } from '@/components/ui/Button';
@@ -30,6 +31,10 @@ import {
 import { useUnitStore, useUnitStoreApi } from '@/stores/useUnitStore';
 import { formatCBills } from '@/types/campaign/Money';
 import { validateConstruction } from '@/utils/construction/constructionRules/validation';
+import {
+  getPrimaryFixTab,
+  TAB_LABELS,
+} from '@/utils/validation/validationNavigation';
 
 import { useCampaignCustomizerSession } from './CampaignCustomizerSessionContext';
 import { refitWorkOf } from './refitWorkOf';
@@ -54,7 +59,10 @@ function validationTabFor(message: string): CustomizerTabId {
 
 export function CampaignRefitCommandBar({
   onTabChange,
+  issues,
 }: {
+  /** What the editor's issue list shows, so the two always agree. */
+  readonly issues: UnitValidationState['result'];
   readonly onTabChange: (tabId: CustomizerTabId) => void;
 }): React.ReactElement | null {
   const session = useCampaignCustomizerSession();
@@ -100,9 +108,27 @@ export function CampaignRefitCommandBar({
   const canOrder = Boolean(work?.refitClass);
   const quote =
     work?.refitClass && pendingOrderId === null ? quoteRefit(work) : null;
-  const isOrderable = isLegal && !quote?.limits.length;
+  // A part limit has its own sentence in the price line.
+  const editorErrors = (issues?.results ?? [])
+    .flatMap(({ errors }) => errors)
+    .filter(({ message }) => !quote?.limits.includes(message));
+  const isOrderable =
+    isLegal && editorErrors.length === 0 && !quote?.limits.length;
+  const toResolve = validation.isValid
+    ? isLegal
+      ? editorErrors.map(({ category, message }) => ({
+          tab: getPrimaryFixTab(category),
+          message,
+        }))
+      : []
+    : validation.errors.map((message) => ({
+        tab: validationTabFor(message),
+        message,
+      }));
   const canSaveRefit =
-    (pendingOrderId !== null || canOrder) && !quote?.refusal && !isSaving;
+    (pendingOrderId !== null || (canOrder && isOrderable)) &&
+    !quote?.refusal &&
+    !isSaving;
 
   // Single muted context string: campaign, plain campaign date (never raw ISO),
   // budget, rules level, and the refit constraint label. Shown truncated with a
@@ -272,27 +298,24 @@ export function CampaignRefitCommandBar({
           {refitContextSummary}
         </p>
 
-        {!validation.isValid ? (
+        {toResolve.length > 0 ? (
           <Notice
             className="mt-2"
             title="Resolve before saving"
             data-testid="campaign-refit-validation"
           >
             <ul className="mt-1 flex flex-wrap gap-2">
-              {validation.errors.slice(0, 4).map((error) => {
-                const tab = validationTabFor(error);
-                return (
-                  <li key={error}>
-                    <button
-                      type="button"
-                      onClick={() => onTabChange(tab)}
-                      className="rounded border border-rose-700/70 px-2 py-1 text-left text-sm text-rose-100 hover:border-rose-400"
-                    >
-                      {tab}: {error}
-                    </button>
-                  </li>
-                );
-              })}
+              {toResolve.slice(0, 4).map(({ tab, message }) => (
+                <li key={message}>
+                  <button
+                    type="button"
+                    onClick={() => onTabChange(tab)}
+                    className="rounded border border-rose-700/70 px-2 py-1 text-left text-sm text-rose-100 hover:border-rose-400"
+                  >
+                    {TAB_LABELS[tab]}: {message}
+                  </button>
+                </li>
+              ))}
             </ul>
           </Notice>
         ) : null}

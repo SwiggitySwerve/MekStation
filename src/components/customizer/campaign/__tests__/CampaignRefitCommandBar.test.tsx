@@ -10,6 +10,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import React from 'react';
 
+import type { IUnitValidationResult } from '@/types/validation/UnitValidationInterfaces';
 import type { UnitState } from '@/unit-editor/unitState';
 import type { MechBuildConfig } from '@/utils/construction/constructionRules/types';
 
@@ -98,6 +99,8 @@ function renderCommandBar(options?: {
   readonly changed?: boolean;
   readonly patch?: Partial<UnitState>;
   readonly currentConfiguration?: MechBuildConfig;
+  /** What the editor's issue list shows. */
+  readonly issues?: IUnitValidationResult;
   /** The design the editor opened; the editor starts from it. */
   readonly opened?: Partial<UnitState>;
 }) {
@@ -149,7 +152,10 @@ function renderCommandBar(options?: {
       }}
     >
       <UnitStoreContext.Provider value={store}>
-        <CampaignRefitCommandBar onTabChange={onTabChange} />
+        <CampaignRefitCommandBar
+          onTabChange={onTabChange}
+          issues={options?.issues ?? null}
+        />
         <IssueList />
       </UnitStoreContext.Provider>
     </CampaignCustomizerSessionProvider>,
@@ -297,6 +303,20 @@ describe('CampaignRefitCommandBar', () => {
     renderCommandBar({ changed: true });
     expect(screen.getByText('Blocked Target')).toBeInTheDocument();
     expect(screen.getByTestId('issue-list')).toHaveTextContent(limit);
+  });
+
+  it('blocks a target while the editor lists an error', () => {
+    const message = 'Heat Sink overlaps a fixed system in Head, slot 4.';
+    const { onTabChange } = renderCommandBar({
+      changed: true,
+      issues: {
+        results: [{ errors: [{ category: 'Slots', message }] }],
+      } as unknown as IUnitValidationResult,
+    });
+    expect(screen.getByText('Blocked Target')).toBeInTheDocument();
+    expect(screen.getByTestId('campaign-refit-save')).toBeDisabled();
+    fireEvent.click(screen.getByText(`Critical Slots: ${message}`));
+    expect(onTabChange).toHaveBeenCalledWith('criticals');
   });
 
   it('names the parts that come from stores', () => {

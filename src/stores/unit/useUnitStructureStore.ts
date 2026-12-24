@@ -27,6 +27,10 @@ import {
   type ArmLocation,
 } from '@/utils/construction/armActuators';
 import {
+  applyDisplacement,
+  getEquipmentDisplacedByCockpitChange,
+} from '@/utils/construction/displacementUtils';
+import {
   addUnitQuirk,
   addWeaponQuirk,
   removeUnitQuirk,
@@ -212,9 +216,13 @@ export function createStructureSlice(
       }),
 
     setCockpitType: (type) =>
-      set(
+      set((state) =>
         modifiedPatch({
           cockpitType: type,
+          equipment: applyDisplacement(
+            state.equipment,
+            getEquipmentDisplacedByCockpitChange(state, type),
+          ),
         }),
       ),
 
