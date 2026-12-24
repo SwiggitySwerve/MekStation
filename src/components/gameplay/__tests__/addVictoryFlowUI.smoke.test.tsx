@@ -353,6 +353,17 @@ describe('add-victory-flow-ui — smoke test', () => {
       );
     });
 
+    it('tells the loser their side has no units left', () => {
+      const session = buildCompletedSession({
+        winner: GameSide.Opponent,
+        reason: 'destruction',
+      });
+      render(<VictoryScreen session={session} playerSide={GameSide.Player} />);
+      expect(screen.getByTestId('victory-reason')).toHaveTextContent(
+        'Your side has no units left',
+      );
+    });
+
     it('renders DEFEAT when the opponent won + uses loser perspective for concede label', () => {
       const session = buildCompletedSession({
         winner: GameSide.Opponent,

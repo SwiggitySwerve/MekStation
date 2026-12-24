@@ -430,6 +430,18 @@ describe('Post-battle review panels', () => {
     },
   );
 
+  it('PostBattleHeader tells the loser their side has no units left', () => {
+    render(
+      <PostBattleHeader
+        outcome={makeOutcome({ endReason: CombatEndReason.Destruction })}
+        playerSide={GameSide.Opponent}
+      />,
+    );
+    expect(screen.getByTestId('post-battle-end-reason')).toHaveTextContent(
+      'Your side has no units left',
+    );
+  });
+
   // Task 3.5: ammo bins remaining are surfaced on each casualty row so the
   // player can spot units that ran dry mid-battle.
   it('CasualtyPanel surfaces ammo bins remaining for damaged units', () => {
