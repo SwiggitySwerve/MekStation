@@ -2125,6 +2125,9 @@
       "missing: Medium Pulse Laser (Right Torso)"
     ]
   },
+  "vulcan-illustrated": {
+    "vulcan-vt-5ml-aladdin": ["withheld: Retractable Blade (Right Arm)"]
+  },
   "vulture-twin-pods": {
     "vulture-a": [
       "missing: SRM 6 (Clan) (Left Torso)",

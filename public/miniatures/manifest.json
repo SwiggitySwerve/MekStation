@@ -1227,6 +1227,13 @@
       "listing": "https://www.thingiverse.com/thing:3967995",
       "license": "https://creativecommons.org/licenses/by/4.0/",
       "note": "Daniel Graham (Dridge) describes this Hornet as a scratch build in Microsoft 3D Builder. Converted from the complete 10 mm print."
+    },
+    "vulcan-illustrated": {
+      "title": "Vulcan - Battletech",
+      "author": "Printed_Snail",
+      "listing": "https://www.thingiverse.com/thing:6109730",
+      "license": "https://creativecommons.org/licenses/by/4.0/",
+      "note": "The artist states the model was created from old BattleTech illustrations. Heavily adapted for MekStation: rebuilt with new armour, joints, head, torso, arms, weapons, legs and feet around the artist's pose and layout; the shoulder yoke is rebuilt to the artist's outline, of the original mesh only the rear fin remains, and the printed hex base is removed."
     }
   },
   "bodies": [
@@ -16598,6 +16605,50 @@
           "thumbnail": {
             "sha256": "53f89ac2181db1de750dbb1046c8e965821fc6a1262164fb2009bc999de92769",
             "bytes": 16474
+          }
+        }
+      ]
+    },
+    {
+      "referenceId": "vulcan-vl-2t",
+      "chassis": "Vulcan",
+      "tonnage": 40,
+      "variantIds": [
+        "vulcan-vl-2t",
+        "vulcan-vl-2t-timms",
+        "vulcan-vl-3t",
+        "vulcan-vl-3t2",
+        "vulcan-vl-4t",
+        "vulcan-vl-5t",
+        "vulcan-vt-5m",
+        "vulcan-vt-5ml-aladdin",
+        "vulcan-vt-5s",
+        "vulcan-vt-5sr",
+        "vulcan-vt-6c",
+        "vulcan-vt-6m",
+        "vulcan-vt-7t"
+      ],
+      "defaultModel": "vulcan-illustrated",
+      "models": [
+        {
+          "id": "vulcan-illustrated",
+          "name": "Illustrated",
+          "source": "vulcan-illustrated",
+          "original": "Vulcan-VL-2T.stl",
+          "sourceHash": "b8b7bb52a525efc998f993b3dad6b3da07a2cb2e912dda85b435c76de1e59ba8",
+          "board": {
+            "sha256": "9cd9492935163bdc8d70b9bd6bd79929c249a9e4519b0ed0d706da23092c3a15",
+            "bytes": 625548,
+            "triangles": 13858
+          },
+          "studio": {
+            "sha256": "9463ade28f45f8f7dda961e7e2702ef4d25c7539298238f8ef63e7c1e27ba34f",
+            "bytes": 937412,
+            "triangles": 26158
+          },
+          "thumbnail": {
+            "sha256": "3a6b8a4285723e401eba16668212d0a68a5b394b56d0f522700a412a6ac926f1",
+            "bytes": 13514
           }
         }
       ]

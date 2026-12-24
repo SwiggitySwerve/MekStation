@@ -10492,5 +10492,37 @@
       }
     ],
     "default": "hornet-hnt-171"
+  },
+  {
+    "referenceId": "vulcan-vl-2t",
+    "source": {
+      "listing": "https://www.thingiverse.com/thing:6109730",
+      "title": "Vulcan - Battletech",
+      "author": "Printed_Snail",
+      "license": "https://creativecommons.org/licenses/by/4.0/",
+      "note": "The artist states the model was created from old BattleTech illustrations. Heavily adapted for MekStation: rebuilt with new armour, joints, head, torso, arms, weapons, legs and feet around the artist's pose and layout; the shoulder yoke is rebuilt to the artist's outline, of the original mesh only the rear fin remains, and the printed hex base is removed."
+    },
+    "treatment": {
+      "waist": 61,
+      "forward": "+y",
+      "cockpit": [0, 11, 87, 6.2, -1.9],
+      "panels": [
+        ["frame", 21.5, 31, -4, 5.6, 63.6, 71],
+        ["armor", 21.5, 31, 0, 15.8, 62, 73],
+        ["frame", 4, 10.2, -3, 5, 50.5, 57.5],
+        ["frame", 16.4, 19.4, -4, 2, 86, 92],
+        ["frame", 0, 5.8, 0.4, 12, 80.15, 81.69]
+      ],
+      "pivot": [0, -8.1]
+    },
+    "models": [
+      {
+        "id": "vulcan-illustrated",
+        "name": "Illustrated",
+        "original": "Vulcan-VL-2T.stl",
+        "sha256": "b8b7bb52a525efc998f993b3dad6b3da07a2cb2e912dda85b435c76de1e59ba8"
+      }
+    ],
+    "default": "vulcan-illustrated"
   }
 ]

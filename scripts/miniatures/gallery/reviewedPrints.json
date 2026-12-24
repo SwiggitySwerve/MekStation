@@ -59,5 +59,10 @@
       "studio:strip-unresolved:Left Arm:front:0/1"
     ],
     "why": "The print names no version. The long right arm barrel comes off leaving a closed face, and of the two printed left arm lenses the upper socket gets a flat cap and the lower one an armor plate."
+  },
+  "vulcan-vl-2t": {
+    "sourceHash": "b8b7bb52a525efc998f993b3dad6b3da07a2cb2e912dda85b435c76de1e59ba8",
+    "notes": ["strip-unlabeled:vulcan-illustrated"],
+    "why": "The artist names no variant. On both meshes the four barrels come off cleanly, leaving the two chest collars and both wrist sockets closed by plugs."
   }
 }

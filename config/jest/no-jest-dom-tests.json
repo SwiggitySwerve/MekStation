@@ -3131,6 +3131,7 @@
   "scripts/miniatures/__tests__/galleryVictorArmFit.test.ts",
   "scripts/miniatures/__tests__/galleryVictorGauss.test.ts",
   "scripts/miniatures/__tests__/galleryViews.test.ts",
+  "scripts/miniatures/__tests__/galleryVulcanGuns.test.ts",
   "scripts/miniatures/__tests__/galleryWaistBarrel.test.ts",
   "scripts/miniatures/__tests__/galleryWaistTips.test.ts",
   "scripts/miniatures/__tests__/galleryWaistTrimCuts.test.ts",
