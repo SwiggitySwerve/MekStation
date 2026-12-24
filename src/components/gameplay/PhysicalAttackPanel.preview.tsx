@@ -20,6 +20,7 @@ import { calculatePhysicalToHit } from '@/utils/gameplay/physicalAttacks/toHit';
 import { getTwoD6HitProbability } from '@/utils/gameplay/toHit/forecast';
 
 import { attackTypeLabel } from './PhysicalAttackPanel.helpers';
+import { RollText } from './RollText';
 
 /** The element id row controls point at with `aria-controls`. */
 export const PHYSICAL_ATTACK_PREVIEW_ID = 'physical-attack-preview';
@@ -131,7 +132,7 @@ export function PhysicalAttackPreview({
                   className="text-text-theme-secondary text-sm"
                   data-testid="physical-forecast-tn"
                 >
-                  TN {toHit.finalToHit}+
+                  <RollText text={`TN ${toHit.finalToHit}+`} />
                 </span>
                 <span className="sr-only">Hit chance</span>
                 <span

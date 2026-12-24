@@ -16,7 +16,7 @@ Keep icon-only buttons at least 44×44 px and give the button an action-specific
 
 Use `add` for adding, `save` for saving to the library, `more` for action menus, `list` for opening the loadout, `panel-right-close` / `panel-right-open` for hiding/restoring its sidebar, `category` for category grouping, and `location` for location grouping. `close` dismisses a view; `trash` removes equipment or other data.
 
-Use `mech`, `pilot`, `force`, and `encounter` consistently for those entities across navigation and content. Preserve different domain meanings such as heat, damage, attack, and timing when choosing a status symbol.
+Use `mech`, `pilot`, `force`, and `encounter` consistently for those entities across navigation and content. `roll` is a die that was rolled and `to-hit` the number it needed; `RollText` puts both into a text from the game. `swords` is an attack, always silver: the one icon that does not take `currentColor`, drawn only in `crossedSwords.tsx`. Preserve different domain meanings such as heat, damage, attack, and timing when choosing a status symbol.
 
 Map artwork, unit/armor diagrams, graphs, print/record sheets, and brand images are not UI icons and keep their own drawing rules. Do not apply the `.ui-icon` class to them.
 

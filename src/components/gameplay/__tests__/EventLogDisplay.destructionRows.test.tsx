@@ -161,8 +161,10 @@ describe('EventLogDisplay destruction rows', () => {
     const icon = within(missRow).getByTestId('event-icon');
 
     expect(icon).toHaveAttribute('data-icon-type', 'miss');
-    expect(icon).toHaveClass('text-text-theme-muted');
-    expect(spokenText(missRow)).toMatch(/MISSED \(rolled 4, needed 8\+\)/);
+    expect(icon).toHaveClass('opacity-50');
+    expect(spokenText(missRow)).toMatch(
+      /MISSED \( ?rolled 4 ?, needed 8\+ ?\)/,
+    );
     expect(iconType(missRow)).not.toBe(iconType(rowFor(unitDestroyed)));
     expect(iconType(missRow)).not.toBe(iconType(rowFor(componentDestroyed)));
   });
@@ -173,9 +175,7 @@ describe('EventLogDisplay destruction rows', () => {
 
     expect(hiddenWreck.type).toBe(GameEventType.UnitDestroyed);
     expect(spokenText(row)).toMatch(/unit destroyed/i);
-    expect(within(row).getByTestId('event-text')).toHaveTextContent(
-      /ATL-7K destroyed$/,
-    );
+    expect(row).toHaveTextContent(/ATL-7K ✕ destroyed$/);
     expect(spokenText(row)).not.toMatch(
       /center torso|ct destroyed|ammo|damage|component/i,
     );

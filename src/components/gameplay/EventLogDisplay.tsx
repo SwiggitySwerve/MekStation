@@ -13,9 +13,14 @@ import React, {
   useRef,
 } from 'react';
 
-import type { IEventLogFilter, IGameEvent } from '@/types/gameplay';
+import type {
+  IEventLogFilter,
+  IGameCreatedPayload,
+  IGameEvent,
+} from '@/types/gameplay';
 
 import { AppIcon } from '@/components/ui/AppIcon';
+import { GameEventType } from '@/types/gameplay';
 import { SR_ONLY_CLASSES } from '@/utils/accessibility';
 
 import {
@@ -152,6 +157,13 @@ export const EventLogDisplay = React.memo(function EventLogDisplay({
     return [...grouped].reverse();
   }, [events, filter, formatRow, weaponLookup, actorLookup]);
 
+  // Reinforcements have no side here; their names stay in the text colour.
+  const sides = useMemo(() => {
+    const opening = events.find((e) => e.type === GameEventType.GameCreated)
+      ?.payload as IGameCreatedPayload | undefined;
+    return new Map(opening?.units?.map((unit) => [unit.id, unit.side]));
+  }, [events]);
+
   const ids = useMemo(
     () => formattedEvents.map((event) => event.id),
     [formattedEvents],
@@ -253,6 +265,7 @@ export const EventLogDisplay = React.memo(function EventLogDisplay({
                     event={event}
                     highlight={floating ? search.needle : undefined}
                     actorLookup={actorLookup}
+                    side={event.unitId ? sides.get(event.unitId) : undefined}
                     onRowFocus={focusRow}
                     located={
                       !locatedUnitIds ||

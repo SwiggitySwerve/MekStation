@@ -1,5 +1,7 @@
 import React from 'react';
 
+import type { GameSide } from '@/types/gameplay';
+
 import { AppIcon, type AppIconName } from '@/components/ui/AppIcon';
 
 import {
@@ -7,11 +9,15 @@ import {
   getPhaseLabel,
   type IFormattedEventWithGrouping,
 } from './EventLogDisplay.helpers';
+import { RollText } from './RollText';
+import { tabletopSideColor } from './tabletop/TabletopLabels.headingTag';
 
 interface EventRowProps {
   readonly event: IFormattedEventWithGrouping;
   readonly actorLookup?: Record<string, string>;
   readonly highlight?: string;
+  /** The acting unit's side: its name takes the colour it has on the map. */
+  readonly side?: GameSide;
   /**
    * Called when the user clicks this row to focus the map on the
    * relevant unit or hex.
@@ -74,17 +80,27 @@ export function rowActor({
     : undefined;
 }
 
+/** The event's text without the unit's own name, which the row already leads with. */
+function textAfterActor(text: string, actor?: string): string {
+  if (!actor) return text;
+  const at = text.indexOf(actor);
+  // Only at the start, or behind the one-character damage mark.
+  if (at !== 0 && at !== 2) return text;
+  return text.slice(0, at) + text.slice(at + actor.length).replace(/^:? /, '');
+}
+
 // Keep the search index in the same reading order as the rendered fields.
 function eventRowFields(
   event: IFormattedEventWithGrouping,
   actorLookup?: Record<string, string>,
 ): readonly string[] {
+  const actor = rowActor({ event, actorLookup });
   return [
     `T${event.turn}`,
     getPhaseLabel(event.phase),
-    rowActor({ event, actorLookup }) ?? '',
+    actor ?? '',
     event.transferPrefix ?? '',
-    event.text,
+    textAfterActor(event.text, actor),
   ];
 }
 
@@ -122,15 +138,17 @@ function markMatches(
       const b = Math.min(field.length, hit + needle.length - start);
       if (b > a) {
         parts.push(
-          field.slice(cursor, a),
-          <mark key={a}>{field.slice(a, b)}</mark>,
+          <RollText key={`${a}-before`} text={field.slice(cursor, a)} />,
+          <mark key={a}>
+            <RollText text={field.slice(a, b)} />
+          </mark>,
         );
         cursor = b;
       }
       if (hit + needle.length > end) break;
       hit = text.indexOf(needle, hit + needle.length);
     }
-    parts.push(field.slice(cursor));
+    parts.push(<RollText key="rest" text={field.slice(cursor)} />);
     return parts;
   });
 }
@@ -157,6 +175,7 @@ function sameRow(prev: EventRowProps, next: EventRowProps): boolean {
     prev.highlight === next.highlight &&
     prev.onRowFocus === next.onRowFocus &&
     prev.located === next.located &&
+    prev.side === next.side &&
     rowActor(prev) === rowActor(next) &&
     sameRowEvent(prev.event, next.event)
   );
@@ -166,6 +185,7 @@ export const EventRow = React.memo(function EventRow({
   event,
   actorLookup,
   highlight,
+  side,
   onRowFocus,
   located = true,
 }: EventRowProps): React.ReactElement {
@@ -213,33 +233,37 @@ export const EventRow = React.memo(function EventRow({
       >
         {phase}
       </span>
-      {actor && (
-        <span
-          className="text-text-theme-primary w-20 truncate text-xs font-medium"
-          data-testid="event-actor"
-          data-unit-id={event.unitId}
-          title={fields[2]}
-        >
-          {actor}
-        </span>
-      )}
-      <span
-        className={
-          event.icon === 'destroyed'
-            ? 'text-tactical-danger flex-1 font-semibold'
-            : 'flex-1'
-        }
-        data-testid="event-text"
-      >
-        {event.transferPrefix && (
+      {/* The drawer runs the name and the text together as one line. */}
+      <span className="contents" data-testid="event-line">
+        {actor && (
           <span
-            className="text-text-theme-muted mr-1"
-            data-testid="event-transfer-prefix"
+            className="text-text-theme-primary w-20 truncate text-xs font-medium"
+            data-testid="event-actor"
+            data-unit-id={event.unitId}
+            title={fields[2]}
+            style={side && { color: tabletopSideColor(side) }}
           >
-            {prefix}
+            {actor}
           </span>
-        )}
-        {summary}
+        )}{' '}
+        <span
+          className={
+            event.icon === 'destroyed'
+              ? 'text-tactical-danger flex-1 font-semibold'
+              : 'flex-1'
+          }
+          data-testid="event-text"
+        >
+          {event.transferPrefix && (
+            <span
+              className="text-text-theme-muted mr-1"
+              data-testid="event-transfer-prefix"
+            >
+              {prefix}
+            </span>
+          )}
+          {typeof summary === 'string' ? <RollText text={summary} /> : summary}
+        </span>
       </span>
     </div>
   );

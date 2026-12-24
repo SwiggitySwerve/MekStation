@@ -9,6 +9,7 @@ import {
 } from '@/utils/gameplay/specialWeaponMechanics';
 
 import { attackTypeLabel, REASON_COPY } from './PhysicalAttackPanel.helpers';
+import { RollText } from './RollText';
 
 export interface MeleeTarget {
   id: string;
@@ -274,7 +275,7 @@ function PhysicalAttackOptionRow({
         {attackLabel}
       </span>
       <span className="text-text-theme-muted">
-        {optionDamageSummary(option)}
+        <RollText text={optionDamageSummary(option)} />
       </span>
       {!isEligible && reasonTooltip && (
         <span className="text-xs text-red-600">{reasonTooltip}</span>

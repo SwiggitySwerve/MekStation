@@ -174,7 +174,7 @@ describe('L0-11 event log names', () => {
     });
   });
 
-  it('resolves unit ids inside event text, not only the actor column', () => {
+  it('leads each row with the unit name, once, and never shows its id', () => {
     const event = (
       id: string,
       type: GameEventType,
@@ -211,9 +211,9 @@ describe('L0-11 event log names', () => {
       }),
     );
 
-    const texts = screen.getAllByTestId('event-text').map((n) => n.textContent);
-    expect(texts.join('\n')).toContain('Shadow Hawk SHD-2H destroyed');
-    expect(texts.join('\n')).toContain('Shadow Hawk SHD-2H took 5 damage');
+    const texts = screen.getAllByTestId('event-line').map((n) => n.textContent);
+    expect(texts.join('\n')).toContain('Shadow Hawk SHD-2H ✕ destroyed');
+    expect(texts.join('\n')).toContain('Shadow Hawk SHD-2H ✓ took 5 damage');
     expect(texts.join('\n')).not.toContain('unit-k8bj4ws');
   });
 });

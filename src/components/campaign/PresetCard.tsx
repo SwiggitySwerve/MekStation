@@ -1,4 +1,5 @@
 import { Card, Badge } from '@/components/ui';
+import { AppIcon } from '@/components/ui/AppIcon';
 import {
   CampaignPreset,
   IPresetDefinition,
@@ -51,7 +52,11 @@ export function PresetCard({
     >
       <div className="mb-3 flex items-start gap-3">
         <span className="text-2xl" role="img" aria-label={preset.name}>
-          {preset.icon}
+          {preset.id === CampaignPreset.STANDARD ? (
+            <AppIcon name="swords" className="size-6" />
+          ) : (
+            preset.icon
+          )}
         </span>
         <div className="min-w-0 flex-1">
           <h3 className="text-text-theme-primary text-lg font-semibold">

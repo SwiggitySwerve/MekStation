@@ -746,7 +746,7 @@ describe('SoloBattleBoard', () => {
       names[playerId],
     );
     expect(within(latest).getByTestId('event-text')).toHaveTextContent(
-      'took 5 damage to Right Torso (3 armor / 8 structure remaining)',
+      'took 5 damage to Right Torso (3 armor / 8 structure left)',
     );
     const search = within(drawer).getByLabelText('Search Event Log');
     fireEvent.change(search, { target: { value: 'Medium Laser hit' } });

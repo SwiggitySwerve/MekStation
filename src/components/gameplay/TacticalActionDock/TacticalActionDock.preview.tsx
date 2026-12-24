@@ -3,6 +3,7 @@ import React from 'react';
 import type { ICommandPreview } from '@/types/gameplay';
 
 import { attackTypeLabel } from '../PhysicalAttackPanel.helpers';
+import { RollText } from '../RollText';
 
 function formatSigned(value: number): string {
   return value > 0 ? `+${value}` : String(value);
@@ -110,8 +111,10 @@ function WeaponAttackCommandPreview({
       </div>
       <div className="text-text-theme-secondary mt-1">
         {preview.targetUnitId} -{' '}
-        {preview.toHit === null ? 'TN -' : `TN${preview.toHit}`} -{' '}
-        {preview.rangeBand}
+        <RollText
+          text={preview.toHit === null ? 'TN -' : `TN${preview.toHit}`}
+        />{' '}
+        - {preview.rangeBand}
       </div>
       <div className="text-text-theme-secondary">
         Heat {formatSigned(preview.heatCost)} - Exp{' '}
@@ -186,7 +189,9 @@ function PhysicalAttackCommandPreview({
       ) : null}
       <div className="text-text-theme-secondary mt-1">
         {attackTypeLabel(preview.attackType, preview.limb ?? undefined)} -{' '}
-        {preview.toHit === null ? 'TN -' : `TN${preview.toHit}`}
+        <RollText
+          text={preview.toHit === null ? 'TN -' : `TN${preview.toHit}`}
+        />
       </div>
     </div>
   );

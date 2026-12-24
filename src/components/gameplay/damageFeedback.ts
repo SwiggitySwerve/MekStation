@@ -63,7 +63,7 @@ export function formatDamageEntry(
   if (payload.armorRemaining === 0 && payload.structureRemaining > 0) {
     return `${base} — armor breached, structure ${payload.structureRemaining} remaining`;
   }
-  return `${base} (${payload.armorRemaining} armor / ${payload.structureRemaining} structure remaining)`;
+  return `${base} (${payload.armorRemaining} armor / ${payload.structureRemaining} structure left)`;
 }
 
 /**

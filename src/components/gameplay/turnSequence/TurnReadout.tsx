@@ -16,6 +16,7 @@ import {
 import { opposingSide } from '@/utils/gameplay/morale/moraleShift';
 
 import { useBattleSurface } from '../compactBattle/BattleSurface';
+import { RollText } from '../RollText';
 import { shotOutcome, type IShotOutcome } from './shotOutcome';
 import { attackSentence, revealedWeaponNames } from './shotSummary';
 import { initiativeRerolls, initiativeScores } from './turnPresentation';
@@ -248,7 +249,7 @@ export function VolleyReview({
             {shot.attackerId && (
               <strong>{names[shot.attackerId] ?? 'Attacker'} </strong>
             )}
-            {attackSentence(shot, names, weapons, outcome)}
+            <RollText text={attackSentence(shot, names, weapons, outcome)} />
             {destroyed && (
               <strong className="text-text-theme-primary">
                 {' '}
