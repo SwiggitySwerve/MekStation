@@ -41,6 +41,7 @@ import {
 import { revealRepresentedMinefield } from './mineState';
 import {
   type IVehicleMineInput,
+  infantryMineInferno,
   mineBlow,
   vehicleMineInferno,
   vehicleMineMotive,
@@ -123,6 +124,12 @@ export function appendMineEffects<Log extends ICombatLog>(
     },
     infernoVehicle: (unitId) => {
       current = vehicleMineInferno(vehicleInput(unitId)).reduce(
+        appendEvent,
+        current,
+      );
+    },
+    infernoInfantry: (unitId, missiles) => {
+      current = infantryMineInferno(vehicleInput(unitId), missiles).reduce(
         appendEvent,
         current,
       );

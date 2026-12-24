@@ -104,6 +104,34 @@ describe('infantry in a minefield', () => {
     ]);
   });
 
+  // TWGameManager.java:8138-8146: half the strength in inferno missiles, each
+  // three troopers of a platoon whatever its ground (:7752-7778).
+  it('loses three troopers of a platoon to each missile of an inferno field', () => {
+    const field = { ...FIELD, type: 'inferno' } as const;
+    const played = minedBattle(FOOT, { field });
+    expect(damageTo(played.walkIn([6, 6]), 'attacker')).toEqual([15]);
+    const { id, events: log } = played.battle.session.getSession();
+    expect(deriveState(id, log).units).toEqual(played.state().units);
+    expect(
+      damageTo(minedBattle(FOOT, { field }).simulateIn([6, 6]), 'attacker'),
+    ).toEqual([15]);
+  });
+
+  // Every third missile of the turn is a trooper of a squad (:7733-7751).
+  it('loses a trooper of a squad to every third missile', () => {
+    const field = { ...FIELD, type: 'inferno', density: 15 } as const;
+    const played = minedBattle(SQUAD, { field });
+    expect(played.walkIn([6, 6, 1, 2]).map(({ type }) => type)).toEqual(
+      expect.arrayContaining([GameEventType.TrooperKilled]),
+    );
+    const { attacker } = played.state().units;
+    expect(attacker.structure).toMatchObject({ trooper_1: 0, trooper_2: 0 });
+    // The seventh missile counts towards the next three this turn.
+    expect(attacker.pendingExternalHeat).toBe(7);
+    const { id, events: log } = played.battle.session.getSession();
+    expect(deriveState(id, log).units).toEqual(played.state().units);
+  });
+
   // TWGameManager.java:8082-8101: 9, +1 for infantry, +1 for a comm implant.
   it('sets it off on 10, or 11 with a comm implant', () => {
     expect(trips(FOOT, [6, 3])).toBe(false);

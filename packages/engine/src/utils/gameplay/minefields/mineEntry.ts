@@ -70,6 +70,8 @@ export interface IMineHost {
   ) => void;
   /** One inferno missile on a vehicle. */
   readonly infernoVehicle: (unitId: string) => void;
+  /** A field's inferno missiles on a platoon or squad. */
+  readonly infernoInfantry: (unitId: string, missiles: number) => void;
   /** The motive roll a mine makes a vehicle take, as from a side hit. */
   readonly shakeVehicleMotive: (unitId: string) => void;
   readonly queuePsr: (unitId: string, psr: IPendingPSR) => void;
@@ -290,8 +292,7 @@ function enterMinedHexByVehicle(
 
 /**
  * Infantry in a mined hex: the blast comes in blows of five on its own table
- * (TWGameManager.java:8082-8101,8152-8166). It does not set off inferno fields
- * yet.
+ * (TWGameManager.java:8082-8101,8152-8166).
  */
 function enterMinedHexByInfantry(
   host: IMineHost,
@@ -299,14 +300,19 @@ function enterMinedHexByInfantry(
   to: IHexCoordinate,
   minefield: RepresentedMinefieldEntry,
 ): void {
-  if (minefield.effect !== 'conventional-damage') return;
+  const inferno = minefield.effect === 'inferno-external-heat';
+  if (!inferno && minefield.effect !== 'conventional-damage') return;
   const triggered = infantrySkims(unit)
     ? roll2d6(host.d6Roller).total >= HOVER_WIGE_DETONATION_TARGET
     : detonates(unit, host.d6Roller, minefield.detonationTarget);
   if (!triggered) return;
   const { stateCoord, stateMinefield } = minefield;
-  const strength = stateMinefield?.density ?? minefield.damagePerLeg ?? 0;
-  blastInfantry(host, unit.id, to, Math.trunc(strength), MINE_CLUSTER);
+  if (inferno) {
+    burnInfantry(host, unit, to, minefield);
+  } else {
+    const strength = stateMinefield?.density ?? minefield.damagePerLeg ?? 0;
+    blastInfantry(host, unit.id, to, Math.trunc(strength), MINE_CLUSTER);
+  }
   if (stateCoord && stateMinefield) {
     changeAfterDetonation(host, unit.id, stateCoord, stateMinefield);
   }
@@ -332,6 +338,10 @@ function blastVehicle(host: IMineHost, unitId: string, strength: number): void {
   }
 }
 
+/** The entry's external heat is two for each missile. */
+const missilesOf = ({ externalHeat = 0 }: RepresentedMinefieldEntry): number =>
+  externalHeat / 2;
+
 /** The field's missiles one by one; a vehicle takes no heat from them. */
 function burnVehicle(
   host: IMineHost,
@@ -339,13 +349,28 @@ function burnVehicle(
   hex: IHexCoordinate,
   minefield: RepresentedMinefieldEntry,
 ): void {
-  // The entry's external heat is two for each missile.
-  for (let left = (minefield.externalHeat ?? 0) / 2; left > 0; left -= 1) {
+  for (let left = missilesOf(minefield); left > 0; left -= 1) {
     if (entryAt(host.state().units, unitId).destroyed) break;
     host.infernoVehicle(unitId);
   }
   // Nothing else records that the field is now known to be there.
   host.infernoHeat(unitId, 0, hex);
+}
+
+/**
+ * The field's missiles together. A squad's count waits on it as heat, towards
+ * the next three of the turn (`infernoTriples`).
+ */
+function burnInfantry(
+  host: IMineHost,
+  { id, combatState }: IUnitGameState,
+  hex: IHexCoordinate,
+  minefield: RepresentedMinefieldEntry,
+): void {
+  const missiles = missilesOf(minefield);
+  if (missiles <= 0) return;
+  host.infernoInfantry(id, missiles);
+  host.infernoHeat(id, combatState?.kind === 'squad' ? missiles : 0, hex);
 }
 
 function detonates(

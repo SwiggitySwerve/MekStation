@@ -10,10 +10,11 @@ import type {
   IUnitGameState,
 } from '@/types/gameplay';
 
-import { FiringArc, type GamePhase } from '@/types/gameplay';
+import { FiringArc, GameEventType, type GamePhase } from '@/types/gameplay';
 
-import type { D6Roller } from '../diceTypes';
-
+import { DAMAGE_PER_INFERNO_MISSILE } from '../damage/targetHeat';
+import { type D6Roller, roll2d6 } from '../diceTypes';
+import { firingArcToString } from '../gameSessionAttackResolutionHelpers';
 import {
   emitMotiveDamage,
   emitVehicleInfernoHit,
@@ -21,6 +22,7 @@ import {
 import { applyMotiveDamageToState } from '../motiveDamage';
 import {
   buildNativeDamageBatch,
+  resolveNativeAttackHitEvents,
   resolveNativeMeleeHitEvents,
 } from '../nativeAttackHitEvents';
 import { motiveRollFor } from '../vehicleDamage';
@@ -58,6 +60,44 @@ export function mineBlow(
       hitArc: FiringArc.Front,
     }) ?? []
   );
+}
+
+/**
+ * All inferno missiles of a mine on a platoon or squad: the hit of an SRM rack
+ * with that many (TWGameManager.java:8146).
+ */
+export function infantryMineInferno(
+  input: IVehicleMineInput,
+  missiles: number,
+): readonly IGameEvent[] {
+  const { unit, phase, history, d6Roller } = input;
+  const weaponId = 'inferno-mine';
+  const hit = resolveNativeAttackHitEvents({
+    ...input,
+    attackerId: unit.id,
+    attackerPosition: unit.position,
+    targetId: unit.id,
+    targetState: unit,
+    weaponId,
+    weaponData: {
+      weaponId,
+      weaponName: `SRM ${missiles}`,
+      damage: missiles * DAMAGE_PER_INFERNO_MISSILE,
+      heat: 0,
+      mode: 'Heat',
+    },
+    attackRollTotal: 0,
+    toHitNumber: 0,
+    attackDirection: firingArcToString(FiringArc.Front),
+    diceRoller: () => roll2d6(d6Roller),
+  });
+  return (hit ?? [])
+    .filter(({ type }) => type !== GameEventType.AttackResolved)
+    .map((event, index) => ({
+      ...event,
+      phase,
+      sequence: history.length + index,
+    }));
 }
 
 /** One inferno missile of a mine. */
