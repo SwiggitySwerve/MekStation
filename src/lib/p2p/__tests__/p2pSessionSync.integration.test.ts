@@ -32,6 +32,7 @@ import {
   type IGameEvent,
   type IGameSession,
   type IGameUnit,
+  type SideRecord,
 } from '@/types/gameplay/GameSessionInterfaces';
 import { Facing, MovementType } from '@/types/gameplay/HexGridInterfaces';
 import {
@@ -93,7 +94,7 @@ function fixtureConfig() {
   };
 }
 
-function fixtureSideOwners(): Readonly<Record<GameSide, string>> {
+function fixtureSideOwners(): Readonly<SideRecord<string>> {
   return {
     [GameSide.Player]: HOST_PEER,
     [GameSide.Opponent]: GUEST_PEER,

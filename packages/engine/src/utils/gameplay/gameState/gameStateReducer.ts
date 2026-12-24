@@ -8,6 +8,7 @@ import {
   LockState,
 } from '@/types/gameplay';
 import { HISTORICAL_RANGED_RULES } from '@/types/gameplay/HouseRules';
+import { lastSideStanding } from '@/utils/gameplay/battleSides';
 import { evaluateObjectiveOutcome } from '@/utils/gameplay/objectives/objectiveEngine';
 import {
   hasReachedTurnLimit,
@@ -210,20 +211,8 @@ export function checkVictoryConditions(
     return objectiveOutcome.winningSide;
   }
 
-  const playerEliminated = isSideEliminated(state, GameSide.Player);
-  const opponentEliminated = isSideEliminated(state, GameSide.Opponent);
-
-  if (playerEliminated && opponentEliminated) {
-    return 'draw';
-  }
-
-  if (playerEliminated) {
-    return GameSide.Opponent;
-  }
-
-  if (opponentEliminated) {
-    return GameSide.Player;
-  }
+  const survivor = lastSideStanding(state);
+  if (survivor !== null) return survivor;
 
   if (hasReachedTurnLimit(state, config.turnLimit, 'after')) {
     return resolveTurnLimitWinner(state);

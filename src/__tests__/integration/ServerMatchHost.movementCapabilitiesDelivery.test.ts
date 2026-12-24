@@ -75,10 +75,10 @@ import {
 const MATCH_ID = 'v4-movement-capabilities-delivery';
 const HOST_PLAYER = 'pid_host';
 const GUEST_PLAYER = 'pid_guest';
-const SEAT_OF: Readonly<Record<GameSide, string>> = {
+const SEAT_OF = {
   [GameSide.Player]: HOST_PLAYER,
   [GameSide.Opponent]: GUEST_PLAYER,
-};
+} as Record<GameSide, string>;
 const ATLAS = 'player-1-atlas-as7-d';
 const MARAUDER = 'opponent-1-marauder-mad-3r';
 /** The viewer's tokens are not needed: the mover is always an occupant. */

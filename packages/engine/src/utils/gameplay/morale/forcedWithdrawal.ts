@@ -16,6 +16,7 @@ import {
   type IGameState,
   type IUnitGameState,
   type MoraleLevel,
+  type SideRecord,
 } from '@/types/gameplay';
 import { isUnitCrippled } from '@/utils/gameplay/crippledUnit';
 import { isRetreatVictory } from '@/utils/gameplay/objectives/retreatVictory';
@@ -63,7 +64,7 @@ type ForcedWithdrawalReason = 'morale-broken' | 'crippled';
  */
 export function forcedWithdrawalReasonFor(
   unit: IUnitGameState,
-  battleMorale: Record<GameSide, MoraleLevel> | undefined,
+  battleMorale: Readonly<SideRecord<MoraleLevel>> | undefined,
 ): ForcedWithdrawalReason | null {
   if (!getUnitOperability(unit).onField) return null;
   // A unit already flagged to withdraw must not be re-triggered.

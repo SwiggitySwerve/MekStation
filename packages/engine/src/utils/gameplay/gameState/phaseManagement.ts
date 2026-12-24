@@ -135,6 +135,7 @@ export function applyTurnStarted(
     ...(state.sequencedTurns
       ? { firstMover: undefined, initiativeWinner: undefined }
       : {}),
+    ...(state.sideOrder ? { sideOrder: undefined } : {}),
     phase: GamePhase.Initiative,
     activationIndex: 0,
     units,
@@ -157,12 +158,13 @@ export function applyInitiativeRolled(
 
 export function applyInitiativeOrderSet(
   state: IGameState,
-  payload: Pick<IInitiativeOrderSetPayload, 'winner' | 'firstMover'>,
+  payload: Pick<IInitiativeOrderSetPayload, 'winner' | 'firstMover' | 'order'>,
 ): IGameState {
   return {
     ...state,
     initiativeWinner: payload.winner,
     firstMover: payload.firstMover,
+    ...(payload.order ? { sideOrder: payload.order } : {}),
     activationIndex: 0,
   };
 }
