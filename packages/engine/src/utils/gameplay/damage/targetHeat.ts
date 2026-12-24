@@ -16,7 +16,7 @@ import type { D6Roller } from '../diceTypes';
 
 import {
   findAvailableAmmoBin,
-  iatmRound,
+  atmRound,
   isInfernoBin,
 } from '../ammoTracking/state';
 import { missileRackSize } from '../clusterWeapons/missileRack';
@@ -64,7 +64,7 @@ export function shotMode(
   chosen: string | undefined,
   bin: Pick<IAmmoSlotState, 'weaponType'> | null | undefined,
 ): WeaponFireMode | undefined {
-  if (bin && (isInfernoBin(bin) || iatmRound(bin) === 'iiw')) return 'Heat';
+  if (bin && (isInfernoBin(bin) || atmRound(bin) === 'iiw')) return 'Heat';
   if (chosen === 'Heat')
     return isFlamer(weapon.id, weapon.name) ? 'Heat' : undefined;
   return chosen === 'Direct' || chosen === 'Indirect' ? chosen : undefined;

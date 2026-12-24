@@ -15,7 +15,7 @@ import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolutio
 import type { ILOSDamageableCoverProvider } from '@/utils/gameplay/lineOfSight';
 
 import { GamePhase } from '@/types/gameplay';
-import { iatmRound } from '@/utils/gameplay/ammoTracking/state';
+import { atmRound } from '@/utils/gameplay/ammoTracking/state';
 import { armorPiercingCriticalModifier } from '@/utils/gameplay/armorPiercing';
 import {
   checkTACTrigger,
@@ -530,7 +530,7 @@ export function resolveWeaponHit(options: {
     targetHeat,
     // A replayed pulse hit is known by the bin its round came from.
     impBinId:
-      options.roundBin && iatmRound(options.roundBin) === 'imp'
+      options.roundBin && atmRound(options.roundBin) === 'imp'
         ? options.roundBin.binId
         : undefined,
     heat: weapon.heat,
