@@ -700,93 +700,96 @@ export function GameplayLayout({
         )
       : null;
 
+  const battleScreen = (
+    <GameplayLayoutView
+      serverBattle={serverBattle}
+      compact={compact}
+      phoneLayout={phoneLayout}
+      className={className}
+      planningPanel={
+        attackPassReason(
+          currentState,
+          phaseQueueProjection.activeUnitId,
+          playerSide,
+        )
+          ? undefined
+          : (serverBattle?.melee?.render(physicalAttackOptionsByTargetId) ??
+            planningPanel)
+      }
+      session={session}
+      interactiveSession={interactiveSession}
+      phaseQueueProjection={phaseQueueProjection}
+      shellMode={shellMode}
+      gmIntervention={gmIntervention}
+      commandGate={commandGate}
+      localFogPlayerId={localFogPlayerId}
+      playerSide={playerSide}
+      selectedUnitId={selectedUnitId}
+      onUnitSelect={onUnitSelect}
+      isNarrow={isNarrow}
+      drawerOpen={drawerOpen}
+      onToggleDrawer={handleToggleDrawer}
+      layout={layout}
+      containerRef={containerRef}
+      onStartDragging={startDragging}
+      tokens={tokens}
+      movementEvents={fogEvents}
+      visibleEvents={visibleEvents}
+      eventActorLookup={eventActorLookup}
+      eventWeaponLookup={eventWeaponLookup}
+      selectedUnitModel={selectedUnitModel}
+      fogContactFor={fogContactFor}
+      isHiddenFromViewer={isHiddenFromViewer}
+      hexTerrain={hexTerrain}
+      tacticalProjectionFrame={tacticalProjectionFrame}
+      movementRange={movementRange}
+      // The tag follows the target under consideration. The lock rings
+      // continue to identify already assigned groups in the volley.
+      activeTargetId={
+        attackComposerActive ? attackIntent.focusedTargetId : activeTargetId
+      }
+      unitWeapons={unitWeapons}
+      selectedWeaponIds={selectedWeaponIds}
+      highlightPath={highlightPath}
+      hoverMpCost={hoverMpCost}
+      hoverUnreachable={hoverUnreachable}
+      mpLegend={mpLegend}
+      onMovementModeSelect={onMovementModeSelect}
+      onHexHover={onHexHover}
+      intentComposer={
+        composerDockContext.active && intentComposer
+          ? { ...intentComposer, previewMode: pendingMode ?? undefined }
+          : undefined
+      }
+      onInteractionReady={setMapInteraction}
+      controls={controls}
+      physicalAttackIntent={
+        physicalAttackPlan.targetUnitId && !physicalTargetId
+          ? null
+          : physicalAttackIntent
+      }
+      interactivePhase={interactivePhase}
+      hitChance={legacyHitChance}
+      maxArmor={maxArmor}
+      maxStructure={maxStructure}
+      pilotNames={pilotNames}
+      heatSinks={heatSinks}
+      unitSpas={unitSpas}
+      actionContext={actionContext}
+      canUndo={canUndo}
+      isPlayerTurn={isPlayerTurn}
+      onAction={onAction}
+      commandPreviewInputs={commandPreviewInputs}
+      composerDockContext={composerDockContext}
+      attackComposerContext={attackComposerContext}
+      phaseAdvanceControl={advance}
+      automaticSteps={automaticSteps}
+      onEventLogCollapsedChange={handleEventLogCollapsedChange}
+    />
+  );
   return (
     <>
-      <GameplayLayoutView
-        serverBattle={serverBattle}
-        compact={compact}
-        phoneLayout={phoneLayout}
-        className={className}
-        planningPanel={
-          attackPassReason(
-            currentState,
-            phaseQueueProjection.activeUnitId,
-            playerSide,
-          )
-            ? undefined
-            : (serverBattle?.melee?.render(physicalAttackOptionsByTargetId) ??
-              planningPanel)
-        }
-        session={session}
-        interactiveSession={interactiveSession}
-        phaseQueueProjection={phaseQueueProjection}
-        shellMode={shellMode}
-        gmIntervention={gmIntervention}
-        commandGate={commandGate}
-        localFogPlayerId={localFogPlayerId}
-        playerSide={playerSide}
-        selectedUnitId={selectedUnitId}
-        onUnitSelect={onUnitSelect}
-        isNarrow={isNarrow}
-        drawerOpen={drawerOpen}
-        onToggleDrawer={handleToggleDrawer}
-        layout={layout}
-        containerRef={containerRef}
-        onStartDragging={startDragging}
-        tokens={tokens}
-        movementEvents={fogEvents}
-        visibleEvents={visibleEvents}
-        eventActorLookup={eventActorLookup}
-        eventWeaponLookup={eventWeaponLookup}
-        selectedUnitModel={selectedUnitModel}
-        fogContactFor={fogContactFor}
-        isHiddenFromViewer={isHiddenFromViewer}
-        hexTerrain={hexTerrain}
-        tacticalProjectionFrame={tacticalProjectionFrame}
-        movementRange={movementRange}
-        // The tag follows the target under consideration. The lock rings
-        // continue to identify already assigned groups in the volley.
-        activeTargetId={
-          attackComposerActive ? attackIntent.focusedTargetId : activeTargetId
-        }
-        unitWeapons={unitWeapons}
-        selectedWeaponIds={selectedWeaponIds}
-        highlightPath={highlightPath}
-        hoverMpCost={hoverMpCost}
-        hoverUnreachable={hoverUnreachable}
-        mpLegend={mpLegend}
-        onMovementModeSelect={onMovementModeSelect}
-        onHexHover={onHexHover}
-        intentComposer={
-          composerDockContext.active && intentComposer
-            ? { ...intentComposer, previewMode: pendingMode ?? undefined }
-            : undefined
-        }
-        onInteractionReady={setMapInteraction}
-        controls={controls}
-        physicalAttackIntent={
-          physicalAttackPlan.targetUnitId && !physicalTargetId
-            ? null
-            : physicalAttackIntent
-        }
-        interactivePhase={interactivePhase}
-        hitChance={legacyHitChance}
-        maxArmor={maxArmor}
-        maxStructure={maxStructure}
-        pilotNames={pilotNames}
-        heatSinks={heatSinks}
-        unitSpas={unitSpas}
-        actionContext={actionContext}
-        canUndo={canUndo}
-        isPlayerTurn={isPlayerTurn}
-        onAction={onAction}
-        commandPreviewInputs={commandPreviewInputs}
-        composerDockContext={composerDockContext}
-        attackComposerContext={attackComposerContext}
-        phaseAdvanceControl={advance}
-        automaticSteps={automaticSteps}
-        onEventLogCollapsedChange={handleEventLogCollapsedChange}
-      />
+      {battleScreen}
       {hexAttack.dialog}
     </>
   );

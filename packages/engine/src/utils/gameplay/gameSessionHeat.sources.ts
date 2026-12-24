@@ -187,7 +187,7 @@ function firingHeatForUnit(
     const shot = event.payload as IHexAttackResolvedPayload;
     if (shot.attackerId === context.unitId && shot.heat > 0)
       heatFromWeapons += weaponAttackHeat(
-        { ...shot, damage: shot.damage },
+        shot,
         context.unitState,
         context.unit,
       );

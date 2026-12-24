@@ -15,7 +15,7 @@ import { entryAt } from '@/utils/indexed';
 
 import { consumeShotAmmo, isEnergyWeapon } from './ammoTracking';
 import { isApolloGuided } from './apolloGuidance';
-import { explodeOnTwo } from './attackRollExplosion';
+import { ammoFeedFault, explodeOnTwo } from './attackRollExplosion';
 import { jamOnAttackRoll, recordWeaponJam } from './autocannonJam';
 import {
   clusterRackSize,
@@ -132,10 +132,11 @@ function resolveHexShot(
   ).total;
   const toHitNumber = shot.toHitNumber ?? 0;
   let hit = roll >= toHitNumber;
+  const d6 = d6RollerFromDice(diceRoller);
   let session = recordWeaponJam(
     start,
     attackerId,
-    jamOnAttackRoll({ id: weaponId, name: weaponName }, 1, roll),
+    jamOnAttackRoll({ id: weaponId, name: weaponName }, 1, roll, attacker, d6),
   );
   session = queueHeavyGaussRecoil(session, attackerId, weaponName);
   session = loseChargedPpcOnTwo(session, attackerId, weaponId, roll);
@@ -149,8 +150,23 @@ function resolveHexShot(
       mode: undefined,
       attackRoll: roll,
     },
-    d6RollerFromDice(diceRoller),
+    d6,
   );
+  const [fed] = drawn ?? [];
+  if (fed) {
+    session = ammoFeedFault(
+      session,
+      {
+        unitId: attackerId,
+        weaponId,
+        weaponName,
+        attackRoll: roll,
+        binId: fed.event.binId,
+        roundsLeft: fed.event.roundsRemaining,
+      },
+      d6,
+    );
+  }
   if (session !== intact) hit = false;
 
   const spends = hit || missSpendsAmmoAndHeat(weaponId, weaponName);

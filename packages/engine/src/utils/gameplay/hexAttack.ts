@@ -23,7 +23,7 @@ import { roundsPerShot } from './clusterWeapons';
 import { airborneTerrainFeaturesFromSession } from './combatAirborneTerrain';
 import { resolveSessionCombatLineOfSightContext } from './combatProjection.los';
 import {
-  boardINarcPodModifiers,
+  boardNarcPodModifiers,
   isTagDesignatorWeapon,
 } from './designatorMarkers';
 import { createEventBase } from './gameEvents/base';
@@ -253,11 +253,12 @@ export function previewHexAttack(
         ),
       },
     );
-    const pods = boardINarcPodModifiers(
+    const pods = boardNarcPodModifiers(
       session.currentState.units,
       attackerId,
       coordToKey(hex),
       { id: weapon.weaponId, name: weapon.weaponName },
+      { isIndirect: false, optionalRules: session.config.optionalRules },
     );
     const toHit = hexTargetToHit({
       kind: targetKind,
