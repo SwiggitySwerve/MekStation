@@ -90,7 +90,7 @@ const CODE = [
   /^(src|packages|public|desktop|scripts|config)\//,
   /^\.github\/(workflows|actions)\//,
   /^(package(-lock)?\.json|tsconfig\.json|server\.js|electron-builder\.yml)$/,
-  /^(next|jest|tailwind|postcss)\.config\.[^/]+$/,
+  /^(next|jest|postcss)\.config\.[^/]+$/,
   /^jest\.setup\.[^/]+$/,
   /^\.babelrc[^/]*$/,
 ];

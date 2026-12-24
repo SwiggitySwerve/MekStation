@@ -79,7 +79,9 @@ export const requiredStaticChecks = {
       // Includes the resolution snapshot, additive-only and category guards
       // of the equipment catalog (#2580).
       name: 'Test equipment catalog generator and resolution guards',
-      run: ['node --test scripts/equipment-catalog/*.test.mjs'],
+      run: [
+        'node --test scripts/equipment-catalog/*.test.mjs scripts/equipment-catalog/availability/*.test.mjs',
+      ],
       gates: ['code', 'equipment'],
     },
     {
