@@ -587,6 +587,20 @@
       "notes": "C4 four-spec PR-tier subset for all shared multiplayer/P2P/session boundaries. Server-only changes also hit the nightly-tier multiplayer-session flow, which asks for a branch Nightly dispatch, not a PR run."
     },
     {
+      "id": "home-door",
+      "owner": "C4",
+      "paths": [
+        "packages/server/src/lib/server/homeDoor*.ts",
+        "src/components/multiplayer/HomeDoorControl.tsx",
+        "src/pages-modules/multiplayer/HomeDoorGate.tsx",
+        "src/pages/api/multiplayer/home-door.ts",
+        "src/pages/multiplayer/lobby/**"
+      ],
+      "specs": ["e2e/home-door.spec.ts"],
+      "tier": "pr",
+      "notes": "A friend on another computer at home joins one battle. It skips itself where the runner has no private network address."
+    },
+    {
       "id": "scenario-pack-consumers",
       "owner": "C4",
       "paths": [

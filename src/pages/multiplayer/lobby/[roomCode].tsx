@@ -7,6 +7,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { MultiplayerTokenState } from '@/lib/multiplayer/client/playerToken';
 import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 
+import { HomeDoorControl } from '@/components/multiplayer/HomeDoorControl';
 import { LobbyMenu } from '@/components/multiplayer/LobbyMenu';
 import { LobbyPanel } from '@/components/multiplayer/LobbyPanel';
 import { NetworkedGameSurface } from '@/components/multiplayer/NetworkedGameSurface';
@@ -520,6 +521,7 @@ export default function LobbyPage(): React.ReactElement {
   if (session.lobbyState.status === 'active') {
     return (
       <LobbyMatchFrame notice={sessionNotice}>
+        <HomeDoorControl room={roomCode} auth={tokenState} session={session} />
         <NetworkedGameSurface
           roomHeader={<LobbyMatchHeader roomCode={roomCode} />}
           compactAvailability
@@ -600,6 +602,7 @@ export default function LobbyPage(): React.ReactElement {
             </Notice>
           </div>
         )}
+        <HomeDoorControl room={roomCode} auth={tokenState} session={session} />
         <LobbyPanel
           lobbyState={session.lobbyState}
           myPlayerId={playerId}
