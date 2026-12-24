@@ -163,11 +163,13 @@ export async function sendReplay(
     }
     const outbound =
       playerId != null
-        ? stampReplayDeliveries(
-            ctx.deliveryCursors,
-            playerId,
-            events,
-            guarded.frames,
+        ? ctx.deliveryCursors.assignTogether(() =>
+            stampReplayDeliveries(
+              ctx.deliveryCursors,
+              playerId,
+              events,
+              guarded.frames,
+            ),
           )
         : guarded.frames;
     const start = outbound.start;
