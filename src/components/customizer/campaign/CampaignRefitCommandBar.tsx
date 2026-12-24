@@ -3,7 +3,7 @@ import React, { useCallback, useMemo, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 
 import type { CustomizerTabId } from '@/hooks/useCustomizerRouter';
-import type { UnitState } from '@/unit-editor/unitState';
+import type { UnitValidationState } from '@/hooks/useUnitValidation';
 
 import { Badge } from '@/components/ui';
 import { Button } from '@/components/ui/Button';
@@ -12,15 +12,10 @@ import { useWeightValidation } from '@/hooks/validation/useWeightValidation';
 import { navigateToCampaignCustomizerReturn } from '@/lib/campaign/customizer/campaignCustomizerNavigation';
 import { buildCampaignCustomizerReturnHref } from '@/lib/campaign/customizer/campaignCustomizerRoute';
 import {
-  campaignRefitWork,
   describeRefitChanges,
   extractMechBuildConfigFromUnitState,
 } from '@/lib/campaign/customizer/campaignCustomizerSession';
-import {
-  refitClassLabel,
-  refitClassMeaning,
-} from '@/lib/campaign/refit/refitClass';
-import { NO_REFIT_WORK, type IRefitWork } from '@/lib/campaign/refit/refitWork';
+import { NO_REFIT_WORK } from '@/lib/campaign/refit/refitWork';
 import {
   commitRefitOrder,
   quoteRefit,
@@ -32,11 +27,14 @@ import {
 import { useUnitStore, useUnitStoreApi } from '@/stores/useUnitStore';
 import { formatCBills } from '@/types/campaign/Money';
 import { validateConstruction } from '@/utils/construction/constructionRules/validation';
-
 import {
-  useCampaignCustomizerSession,
-  type CampaignCustomizerSession,
-} from './CampaignCustomizerSessionContext';
+  getPrimaryFixTab,
+  TAB_LABELS,
+} from '@/utils/validation/validationNavigation';
+
+import { useCampaignCustomizerSession } from './CampaignCustomizerSessionContext';
+import { RefitClassReasons } from './RefitClassReasons';
+import { refitWorkOf } from './refitWorkOf';
 import { saveRefitDesign } from './saveRefitDesign';
 
 function validationTabFor(message: string): CustomizerTabId {
@@ -58,7 +56,10 @@ function validationTabFor(message: string): CustomizerTabId {
 
 export function CampaignRefitCommandBar({
   onTabChange,
+  issues,
 }: {
+  /** What the editor's issue list shows, so the two always agree. */
+  readonly issues: UnitValidationState['result'];
   readonly onTabChange: (tabId: CustomizerTabId) => void;
 }): React.ReactElement | null {
   const session = useCampaignCustomizerSession();
@@ -104,8 +105,27 @@ export function CampaignRefitCommandBar({
   const canOrder = Boolean(work?.refitClass);
   const quote =
     work?.refitClass && pendingOrderId === null ? quoteRefit(work) : null;
+  // A part limit has its own sentence in the price line.
+  const editorErrors = (issues?.results ?? [])
+    .flatMap(({ errors }) => errors)
+    .filter(({ message }) => !quote?.limits.includes(message));
+  const isOrderable =
+    isLegal && editorErrors.length === 0 && !quote?.limits.length;
+  const toResolve = validation.isValid
+    ? isLegal
+      ? editorErrors.map(({ category, message }) => ({
+          tab: getPrimaryFixTab(category),
+          message,
+        }))
+      : []
+    : validation.errors.map((message) => ({
+        tab: validationTabFor(message),
+        message,
+      }));
   const canSaveRefit =
-    (pendingOrderId !== null || canOrder) && !quote?.refusal && !isSaving;
+    (pendingOrderId !== null || (canOrder && isOrderable)) &&
+    !quote?.refusal &&
+    !isSaving;
 
   // Single muted context string: campaign, plain campaign date (never raw ISO),
   // budget, rules level, and the refit constraint label. Shown truncated with a
@@ -213,8 +233,8 @@ export function CampaignRefitCommandBar({
           <h2 className="text-text-theme-primary text-sm font-semibold">
             Campaign Refit: {session.unit.unitName}
           </h2>
-          <Badge variant={isLegal ? 'success' : 'red'} size="sm">
-            {isLegal ? 'Valid Target' : 'Blocked Target'}
+          <Badge variant={isOrderable ? 'success' : 'red'} size="sm">
+            {isOrderable ? 'Valid Target' : 'Blocked Target'}
           </Badge>
           {isModified ? (
             <Badge variant="warning" size="sm">
@@ -244,6 +264,20 @@ export function CampaignRefitCommandBar({
                 : `This refit costs ${formatCBills(quote.price)}, paid when you order it.`)}
           </p>
         ) : null}
+        {quote?.fromStores.length ? (
+          <p
+            className="text-text-theme-primary mt-0.5 text-xs"
+            data-testid="campaign-refit-stores"
+          >
+            From your stores:{' '}
+            {quote.fromStores
+              .map(({ name, quantity }) =>
+                quantity > 1 ? `${quantity} × ${name}` : name,
+              )
+              .join(', ')}
+            .
+          </p>
+        ) : null}
         {work?.refitClass ? <RefitClassReasons work={work} /> : null}
         {work && !work.refitClass ? (
           <p
@@ -261,27 +295,24 @@ export function CampaignRefitCommandBar({
           {refitContextSummary}
         </p>
 
-        {!validation.isValid ? (
+        {toResolve.length > 0 ? (
           <Notice
             className="mt-2"
             title="Resolve before saving"
             data-testid="campaign-refit-validation"
           >
             <ul className="mt-1 flex flex-wrap gap-2">
-              {validation.errors.slice(0, 4).map((error) => {
-                const tab = validationTabFor(error);
-                return (
-                  <li key={error}>
-                    <button
-                      type="button"
-                      onClick={() => onTabChange(tab)}
-                      className="rounded border border-rose-700/70 px-2 py-1 text-left text-sm text-rose-100 hover:border-rose-400"
-                    >
-                      {tab}: {error}
-                    </button>
-                  </li>
-                );
-              })}
+              {toResolve.slice(0, 4).map(({ tab, message }) => (
+                <li key={message}>
+                  <button
+                    type="button"
+                    onClick={() => onTabChange(tab)}
+                    className="rounded border border-rose-700/70 px-2 py-1 text-left text-sm text-rose-100 hover:border-rose-400"
+                  >
+                    {TAB_LABELS[tab]}: {message}
+                  </button>
+                </li>
+              ))}
             </ul>
           </Notice>
         ) : null}
@@ -337,52 +368,6 @@ export function CampaignRefitCommandBar({
         </Button>
       </div>
     </section>
-  );
-}
-
-function refitWorkOf(
-  session: CampaignCustomizerSession,
-  edited: UnitState,
-): IRefitWork {
-  return campaignRefitWork(
-    session.openedDesign,
-    {
-      editorUnitId: session.route.editorUnitId ?? edited.id,
-      unit: session.unit,
-      currentConfiguration: session.currentConfiguration,
-      rulesLevel: session.route.rulesLevel,
-    },
-    edited,
-  );
-}
-
-const SHOWN_REASONS = 3;
-
-/** The refit's class in words, its time and the changes that set the class. */
-function RefitClassReasons({
-  work: { refitClass, reasons, hours },
-}: {
-  readonly work: IRefitWork;
-}): React.ReactElement | null {
-  if (!refitClass) return null;
-  const why = reasons.filter((reason) => reason.refitClass === refitClass);
-  const hidden = why.length - SHOWN_REASONS;
-  return (
-    <div
-      className="text-text-theme-primary mt-0.5 text-xs"
-      data-testid="campaign-refit-class"
-    >
-      <p>
-        {refitClassLabel(refitClass)}: {refitClassMeaning(refitClass)}. It takes{' '}
-        {hours} {hours === 1 ? 'hour' : 'hours'}.
-      </p>
-      <ul className="text-text-theme-secondary list-disc pl-4">
-        {why.slice(0, SHOWN_REASONS).map(({ text }) => (
-          <li key={text}>{text}</li>
-        ))}
-        {hidden > 0 ? <li>And {hidden} more</li> : null}
-      </ul>
-    </div>
   );
 }
 

@@ -17,6 +17,7 @@
 import type { MechBuildConfig } from '@/utils/construction/constructionRules/types';
 import type { ICriticalSlotEntry } from '@/utils/gameplay/criticalHitResolution/types';
 
+import type { IPartsInventoryItem } from './PartsInventory';
 import type { IUnitMaxState } from './UnitCombatState';
 
 // =============================================================================
@@ -129,6 +130,14 @@ export interface IRefitOrder {
 
   /** C-bills paid when work was ordered. Absent on orders that were free. */
   readonly price?: number;
+
+  /**
+   * What the order took from stores instead of buying it. Goes back when the
+   * order is cancelled before work starts. Absent when it took nothing.
+   */
+  readonly storedParts?: readonly IPartsInventoryItem[];
+  /** The finished work costs the unit a quality level. Absent in older orders. */
+  readonly costsQuality?: true;
 
   /** Estimated tech-hours, fixed at commit time. */
   readonly estimatedHours: number;

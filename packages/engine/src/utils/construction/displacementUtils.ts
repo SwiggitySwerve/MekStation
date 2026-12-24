@@ -5,11 +5,14 @@
  * changes require slots currently occupied by equipment.
  */
 
+import type { CockpitType } from '@/types/construction/CockpitType';
 import type { EngineType } from '@/types/construction/EngineType';
 import type { GyroType } from '@/types/construction/GyroType';
 import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
+import type { UnitState } from '@/unit-editor/unitState';
 
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
+import { getSlotParts } from '@/utils/construction/slotOperations/parts';
 import { getFixedSlotNames } from '@/utils/construction/slotOperations/topology';
 
 // =============================================================================
@@ -215,6 +218,52 @@ export function getEquipmentDisplacedByGyroChange(
     oldGyroType,
     newGyroType,
   );
+}
+
+/**
+ * Equipment in slots a new cockpit needs and the old one left free: a small
+ * cockpit takes the fourth head slot, a torso cockpit slots in the torsos.
+ */
+export function getEquipmentDisplacedByCockpitChange(
+  {
+    equipment,
+    engineType,
+    engineRating,
+    gyroType,
+    armActuators,
+    cockpitType,
+    configuration,
+  }: Pick<
+    UnitState,
+    | 'equipment'
+    | 'engineType'
+    | 'engineRating'
+    | 'gyroType'
+    | 'armActuators'
+    | 'cockpitType'
+    | 'configuration'
+  >,
+  newCockpitType: CockpitType,
+): readonly string[] {
+  const fixed = (location: MechLocation, cockpit: CockpitType) =>
+    getFixedSlotNames(
+      location,
+      engineType,
+      engineRating,
+      gyroType,
+      armActuators,
+      cockpit,
+      configuration,
+    );
+  return equipment
+    .filter((item) =>
+      getSlotParts(item).some(({ location, slots }) => {
+        const before = fixed(location, cockpitType);
+        const after = fixed(location, newCockpitType);
+        return slots.some((slot) => after.has(slot) && !before.has(slot));
+      }),
+    )
+    .map(({ instanceId }) => instanceId);
 }
 
 /**

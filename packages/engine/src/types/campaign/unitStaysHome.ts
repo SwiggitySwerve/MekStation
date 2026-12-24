@@ -16,10 +16,10 @@
  * the limits (`IUnitMaxState`):
  * - a VTOL's cruise MP, by 1 for each rotor hit (TWGameManager.java:31603-31632)
  *   and each rotor damage critical (TWGameManager.java:22709-22717);
- * - a fighter's safe thrust, by 2 for each engine hit (Aero.java:477-481).
- * Limits saved without the value are not judged by it. A small craft loses 1
- * per engine hit and takes six (SmallCraft.java:809), but a battle here
- * destroys it at three; its thrust is not kept, so it is not judged by it.
+ * - an aircraft's safe thrust, by 2 for each engine hit, or by 1 on a small
+ *   craft (Aero.java:477-481).
+ * Limits saved without the value are not judged by it. A small craft takes six
+ * engine hits (SmallCraft.java:809), but a battle here destroys it at three.
  * ProtoMechs (torso gone in MekHQ) cannot fight in a campaign, so they have no
  * record.
  *
@@ -115,16 +115,21 @@ function whyVehicleStaysHome(
 function whyAircraftStaysHome(
   { destroyedComponents }: IUnitCombatState,
   lost: ReadonlySet<string>,
-  safeThrust: number | undefined,
+  { safeThrust, thrustPerEngineHit = 2 }: Partial<IUnitMaxState>,
 ): string | undefined {
   if (lost.has(STRUCTURAL_INTEGRITY))
     return 'The structure of this aircraft is gone, so it cannot go out.';
+  // A life boat is built without any (Unit.java:1056-1066).
+  if (safeThrust === 0)
+    return 'This aircraft has no thrust, so it cannot go out.';
   // One record entry holds every hit on the engine.
   const engineHits = destroyedComponents
     .filter((part) => isSystem(part, 'engine', 'Engine'))
     .reduce((total, part) => total + (part.hits?.length ?? 1), 0);
   const thrustGone =
-    safeThrust !== undefined && engineHits > 0 && engineHits * 2 >= safeThrust;
+    safeThrust !== undefined &&
+    engineHits > 0 &&
+    engineHits * thrustPerEngineHit >= safeThrust;
   return engineHits >= MAX_ENGINE_HITS || thrustGone
     ? 'The engine of this aircraft is wrecked. Repair it before it goes out.'
     : undefined;
@@ -159,7 +164,7 @@ export function whyUnitStaysHome(
         maxState?.cruiseMP,
       );
     return places.includes(STRUCTURAL_INTEGRITY)
-      ? whyAircraftStaysHome(state, lost, maxState?.safeThrust)
+      ? whyAircraftStaysHome(state, lost, maxState ?? {})
       : undefined;
   }
   if (Array.from(lost).some(isCenterTorso))

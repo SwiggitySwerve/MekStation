@@ -10,6 +10,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import React from 'react';
 
+import type { IUnitValidationResult } from '@/types/validation/UnitValidationInterfaces';
 import type { UnitState } from '@/unit-editor/unitState';
 import type { MechBuildConfig } from '@/utils/construction/constructionRules/types';
 
@@ -31,6 +32,7 @@ import {
 import { UnitStoreContext, createUnitStore } from '@/stores/useUnitStore';
 import { createDefaultCampaignOptions } from '@/types/campaign/createDefaultCampaignOptions';
 import { RefitClass } from '@/types/campaign/Refit';
+import { CockpitType } from '@/types/construction/CockpitType';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { InternalStructureType } from '@/types/construction/InternalStructureType';
 import { MechConfiguration } from '@/types/construction/MechConfigurationSystem';
@@ -42,6 +44,7 @@ import { createMountedEquipment } from '@/types/equipment/MountedEquipment';
 import atlasDesign from '../../../../../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json';
 import { CampaignCustomizerSessionProvider } from '../CampaignCustomizerSessionContext';
 import { CampaignRefitCommandBar } from '../CampaignRefitCommandBar';
+import { useRefitPartLimits } from '../refitWorkOf';
 
 const mockPush = jest.fn();
 
@@ -87,11 +90,18 @@ const mockNavigateToCampaignCustomizerReturn =
     typeof navigateToCampaignCustomizerReturn
   >;
 
+/** The part limits as the editor's issue list reads them. */
+function IssueList() {
+  return <p data-testid="issue-list">{useRefitPartLimits()?.join(' ')}</p>;
+}
+
 function renderCommandBar(options?: {
   readonly invalid?: boolean;
   readonly changed?: boolean;
   readonly patch?: Partial<UnitState>;
   readonly currentConfiguration?: MechBuildConfig;
+  /** What the editor's issue list shows. */
+  readonly issues?: IUnitValidationResult;
   /** The design the editor opened; the editor starts from it. */
   readonly opened?: Partial<UnitState>;
 }) {
@@ -143,7 +153,11 @@ function renderCommandBar(options?: {
       }}
     >
       <UnitStoreContext.Provider value={store}>
-        <CampaignRefitCommandBar onTabChange={onTabChange} />
+        <CampaignRefitCommandBar
+          onTabChange={onTabChange}
+          issues={options?.issues ?? null}
+        />
+        <IssueList />
       </UnitStoreContext.Provider>
     </CampaignCustomizerSessionProvider>,
   );
@@ -155,7 +169,10 @@ describe('CampaignRefitCommandBar', () => {
     mockPush.mockReset();
     mockNavigateToCampaignCustomizerReturn.mockReset();
     mockSaveCampaign.mockReset().mockResolvedValue({ status: 'saved' });
-    jest.mocked(quoteRefit).mockReset().mockReturnValue({ price: 85_000 });
+    jest
+      .mocked(quoteRefit)
+      .mockReset()
+      .mockReturnValue({ price: 85_000, fromStores: [], limits: [] });
     mockCommitRefitOrder.mockReset().mockResolvedValue({
       applied: true,
       order: {
@@ -265,12 +282,60 @@ describe('CampaignRefitCommandBar', () => {
     );
     cleanup();
     const refusal = 'This costs 85,000 C-bills and the campaign has 10.';
-    jest.mocked(quoteRefit).mockReturnValue({ price: 85_000, refusal });
+    jest
+      .mocked(quoteRefit)
+      .mockReturnValue({ price: 85_000, fromStores: [], limits: [], refusal });
     renderCommandBar({ changed: true });
     expect(screen.getByTestId('campaign-refit-price')).toHaveTextContent(
       refusal,
     );
     expect(screen.getByTestId('campaign-refit-save')).toBeDisabled();
+    expect(screen.getByText('Valid Target')).toBeInTheDocument();
+  });
+
+  it('blocks a target the campaign may not buy, like the issue list', () => {
+    const limit = 'Small Cockpit is not made before 3060.';
+    jest.mocked(quoteRefit).mockReturnValue({
+      price: 85_000,
+      fromStores: [],
+      limits: [limit],
+      refusal: limit,
+    });
+    renderCommandBar({ changed: true });
+    expect(screen.getByText('Blocked Target')).toBeInTheDocument();
+    expect(screen.getByTestId('issue-list')).toHaveTextContent(limit);
+  });
+
+  it('blocks a target while the editor lists an error', () => {
+    const message = 'Heat Sink overlaps a fixed system in Head, slot 4.';
+    const { onTabChange } = renderCommandBar({
+      changed: true,
+      issues: {
+        results: [{ errors: [{ category: 'Slots', message }] }],
+      } as unknown as IUnitValidationResult,
+    });
+    expect(screen.getByText('Blocked Target')).toBeInTheDocument();
+    expect(screen.getByTestId('campaign-refit-save')).toBeDisabled();
+    fireEvent.click(screen.getByText(`Critical Slots: ${message}`));
+    expect(onTabChange).toHaveBeenCalledWith('criticals');
+  });
+
+  it('names the parts that come from stores', () => {
+    renderCommandBar({ changed: true });
+    expect(screen.queryByTestId('campaign-refit-stores')).toBeNull();
+    cleanup();
+    jest.mocked(quoteRefit).mockReturnValue({
+      price: 0,
+      fromStores: [
+        { partId: 'medium-laser', name: 'Medium Laser', quantity: 1 },
+        { partId: 'heat-sink', name: 'Heat Sink', quantity: 2 },
+      ],
+      limits: [],
+    });
+    renderCommandBar({ changed: true });
+    expect(screen.getByTestId('campaign-refit-stores')).toHaveTextContent(
+      'From your stores: Medium Laser, 2 × Heat Sink.',
+    );
   });
 
   it('keeps no-delta refit saves disabled', () => {
@@ -448,6 +513,8 @@ describe('CampaignRefitCommandBar loadout changes', () => {
       .mockReset()
       .mockImplementation((work) => ({
         price: refitPartsCost(createDefaultCampaignOptions(), work),
+        fromStores: [],
+        limits: [],
       }));
     mockCommitRefitOrder
       .mockReset()
@@ -542,6 +609,14 @@ describe('CampaignRefitCommandBar loadout changes', () => {
       'Class A Refit: field work. It takes 3 hours.Removing components',
     );
     expect(save()).toBeEnabled();
+  });
+
+  it('says that bigger work costs a quality level', () => {
+    const { store } = renderCommandBar({ opened });
+    act(() => store.getState().setCockpitType(CockpitType.SMALL));
+    expect(screen.getByTestId('campaign-refit-class')).toHaveTextContent(
+      /^Class E Refit: .* hours\. The unit loses one quality level, because no refit kit is used\./,
+    );
   });
 
   it('refuses a change of quirks alone, and says why', () => {

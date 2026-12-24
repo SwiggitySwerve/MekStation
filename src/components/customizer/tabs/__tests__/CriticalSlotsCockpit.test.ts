@@ -53,6 +53,11 @@ it('updates grid, placement options and warnings when the cockpit changes', () =
   store.getState().setCockpitType(CockpitType.SMALL);
   const id = store.getState().addEquipment(laser);
   store.getState().updateEquipmentLocation(id, L.HEAD, [4]);
+  const other = store.getState().addEquipment(laser);
+  store.getState().updateEquipmentLocation(other, L.LEFT_ARM, [4]);
+  const place = (item: string) =>
+    store.getState().equipment.find(({ instanceId }) => instanceId === item)
+      ?.location;
   const { result } = openGrid(store, id);
   expect(result.current.getLocationData(L.HEAD).slots[3]).toMatchObject({
     type: 'system',
@@ -68,6 +73,9 @@ it('updates grid, placement options and warnings when the cockpit changes', () =
   ).toBe(true);
 
   act(() => store.getState().setCockpitType(CockpitType.COMMAND_CONSOLE));
+  // The console needs the slot, so its item goes back to be placed.
+  expect(place(id)).toBeUndefined();
+  expect(place(other)).toBe(L.LEFT_ARM);
   expect(
     result.current
       .getLocationData(L.HEAD)
@@ -81,7 +89,10 @@ it('updates grid, placement options and warnings when the cockpit changes', () =
       ?.canFit,
   ).toBe(false);
 
-  act(() => store.getState().setCockpitType(CockpitType.TORSO_MOUNTED));
+  act(() => {
+    store.getState().setCockpitType(CockpitType.TORSO_MOUNTED);
+    store.getState().updateEquipmentLocation(id, L.HEAD, [4]);
+  });
   expect(
     result.current
       .getLocationData(L.CENTER_TORSO)

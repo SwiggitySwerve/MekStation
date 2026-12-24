@@ -129,15 +129,14 @@ export function unitMaxStateFromAdapted(
     vehicleInit?.motionType === GroundMotionType.VTOL
       ? vehicleInit.originalCruiseMP
       : undefined;
-  // A small craft loses 1 thrust per engine hit, not 2, so none is kept.
-  const safeThrust =
-    unitType === UnitType.SMALL_CRAFT ? undefined : aerospaceInit?.safeThrust;
+  const safeThrust = aerospaceInit?.safeThrust;
   return {
     unitId,
     ...provenance,
     ...(quirks.length > 0 ? { maintenanceQuirks: quirks } : {}),
     ...(cruiseMP !== undefined ? { cruiseMP } : {}),
     ...(safeThrust !== undefined ? { safeThrust } : {}),
+    ...(unitType === UnitType.SMALL_CRAFT ? { thrustPerEngineHit: 1 } : {}),
     maxArmorPerLocation: { ...adapted.armor },
     maxStructurePerLocation: { ...adapted.structure },
     maxAmmoPerBin,
@@ -214,6 +213,27 @@ export async function resolveUnitMaxState(
 }
 
 /**
+ * The unit file or saved design behind a reference; a saved custom version is
+ * read at that version. Null when a latest-only reader cannot prove it.
+ */
+export async function readUnitDesign(
+  {
+    unitRef,
+    sourceVersion,
+  }: Pick<IMaxStateRosterUnit, 'sourceVersion'> & { readonly unitRef: string },
+  readCustom?: CustomUnitDefinitionReader,
+): Promise<unknown> {
+  if (!isCustomCombatReference(unitRef))
+    return getCanonicalUnitService().getById(unitRef);
+  if (sourceVersion !== undefined && readCustom) return null;
+  const read =
+    sourceVersion !== undefined
+      ? customCombatVersionReader(sourceVersion)
+      : (readCustom ?? ((id: string) => customUnitApiService.getById(id)));
+  return read(parseUnitReference(unitRef).id);
+}
+
+/**
  * A saved entry given the price, 'Mech engine part or crew trade it lacks, else
  * null. Limits and a saved price are kept; a saved custom version is read at
  * that version.
@@ -229,18 +249,9 @@ async function withMissingFacts(
   const priced = saved && (saved.enginePart || !mech);
   if (!unitRef || (priced && limits.crewRole)) return null;
   try {
-    let design: unknown;
-    if (!isCustomCombatReference(unitRef)) {
-      design = await getCanonicalUnitService().getById(unitRef);
-    } else {
-      if (sourceVersion !== undefined && readCustom) return null;
-      const read =
-        sourceVersion !== undefined
-          ? customCombatVersionReader(sourceVersion)
-          : (readCustom ?? ((id: string) => customUnitApiService.getById(id)));
-      design = await read(parseUnitReference(unitRef).id);
-    }
-    const { newPrice, crewRole } = designFacts(design);
+    const { newPrice, crewRole } = designFacts(
+      await readUnitDesign({ unitRef, sourceVersion }, readCustom),
+    );
     const enginePart = newPrice?.enginePart;
     const price = saved
       ? !priced && enginePart && { ...saved, enginePart }

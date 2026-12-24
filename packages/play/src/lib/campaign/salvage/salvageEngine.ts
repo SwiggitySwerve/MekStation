@@ -59,7 +59,7 @@ export interface IUnitValueMetadata extends IDesignTechnology {
   readonly motionType?: string;
   readonly designation: string;
   readonly tonnage: number;
-  readonly battleValue: number;
+  readonly battleValue?: number;
   /** Exact reference and source confirmed by the metadata lookup, if known. */
   readonly unitRef?: string;
   readonly unitSource?: IUnitCombatDelta['unitSource'];

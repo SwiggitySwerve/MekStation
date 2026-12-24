@@ -6,7 +6,11 @@ import {
   type IDesignTechnology,
 } from '@/lib/finances/equipmentPrice';
 import { catalogPrice } from '@/lib/unit-cost/catalogPrice';
-import { ARMOR_DEFINITIONS } from '@/types/construction/ArmorType';
+import { ratedEngineName } from '@/lib/unit-cost/ratedEngine';
+import {
+  ARMOR_DEFINITIONS,
+  ArmorTypeEnum,
+} from '@/types/construction/ArmorType';
 import {
   COCKPIT_DEFINITIONS,
   getCockpitIntroductionYear,
@@ -27,13 +31,27 @@ import { serializeCustomUnitState } from '@/utils/serialization/CustomUnitSerial
 import type { ISystemPart } from '../acquisition/orderableParts';
 import type { IRefitDiff } from './refitDiff';
 
-import { listPrice } from '../repair/supplyPrice';
+import { isStandInPrice, listPrice } from '../repair/supplyPrice';
 
 export interface IRefitPart {
   readonly partId: string;
   /** C-bills for all of it, before the campaign's price settings. */
   readonly value: number;
+  /**
+   * What fills it from stores. Absent when a stored part does not say which
+   * unit it is for: a gyro, cockpit, frame, actuator or armor other than
+   * standard, and whatever is made to the unit's weight.
+   */
+  readonly stock?: {
+    readonly partId: string;
+    readonly name: string;
+    readonly quantity: number;
+  };
 }
+
+const oneOf = (partId: string, name: string) => ({
+  stock: { partId, name, quantity: 1 },
+});
 
 /** The parts a refit fits that the unit did not have, at their list price. */
 export function newParts(after: UnitState, fitted: IRefitDiff): IRefitPart[] {
@@ -48,6 +66,9 @@ export function newParts(after: UnitState, fitted: IRefitDiff): IRefitPart[] {
     value: listPrice('component', partId, design),
   });
   const sink = getHeatSinkEquipment(after.heatSinkType);
+  const engine = ratedEngineName(design);
+  const madeToWeight = (partId: string) =>
+    isStandInPrice(partId) && !isStandInPrice(partId, design);
   return [
     ...fitted.added.map((item) => {
       const { equipmentId: partId, weight } = item;
@@ -57,15 +78,25 @@ export function newParts(after: UnitState, fitted: IRefitDiff): IRefitPart[] {
           : undefined;
       if (perTon) return { partId, value: perTon * weight };
       const { value } = component(partId);
-      // EquipmentPart.java:786: a pod-mounted part costs a quarter more.
-      return { partId, value: item.isOmniPodMounted ? value * 1.25 : value };
+      return {
+        partId,
+        // EquipmentPart.java:786: a pod-mounted part costs a quarter more.
+        value: item.isOmniPodMounted ? value * 1.25 : value,
+        ...(!madeToWeight(partId) && oneOf(partId, item.name)),
+      };
     }),
     ...fitted.newActuators.map(({ name }) => component(name)),
     ...(['engine', 'gyro', 'cockpit'] as const)
       .filter((system) => fitted[system])
-      .map(component),
+      .map((system) => ({
+        ...component(system),
+        ...(system === 'engine' && engine && oneOf(engine, engine)),
+      })),
     ...(sink
-      ? Array.from({ length: fitted.sinksIn }, () => component(sink.id))
+      ? Array.from({ length: fitted.sinksIn }, () => ({
+          ...component(sink.id),
+          ...oneOf(sink.id, sink.name),
+        }))
       : []),
     ...fitted.frames.flatMap((place) => {
       const partId = `internal-structure-${place.toLowerCase().replace(/ /g, '-')}`;
@@ -92,6 +123,13 @@ export function newParts(after: UnitState, fitted: IRefitDiff): IRefitPart[] {
             value:
               fitted.armorBought *
               listPrice('armor', 'standard-armor-pt', design),
+            ...(after.armorType === ArmorTypeEnum.STANDARD && {
+              stock: {
+                partId: 'standard-armor-pt',
+                name: 'Armor Point',
+                quantity: fitted.armorBought,
+              },
+            }),
           },
         ]
       : []),
@@ -146,7 +184,7 @@ export function newSystems(
       after.internalStructureType,
     ),
     ...system(
-      'armor',
+      'standard-armor-pt',
       fitted.armorBought > 0,
       ARMOR_DEFINITIONS,
       after.armorType,

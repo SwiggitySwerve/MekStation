@@ -35,6 +35,13 @@ import { resetSequence } from '@/utils/events/eventFactory';
 import { createGameSession, startGame } from '@/utils/gameplay/gameSession';
 import { endGame } from '@/utils/gameplay/gameSessionCore';
 
+// The enemies here are no catalog designs, so there is nothing to wait for and
+// a day with a battle in the queue still ends at once.
+jest.mock('@/lib/campaign/salvage/wreckDesigns', () => ({
+  ...jest.requireActual<object>('@/lib/campaign/salvage/wreckDesigns'),
+  loadWreckDesigns: () => null,
+}));
+
 jest.mock('@/components/shared/Toast', () => ({ toast: jest.fn() }));
 
 beforeAll(loadStarMap);
