@@ -1,15 +1,14 @@
 import { IGameState } from '@/types/gameplay';
+import { createPushedAsidePSR } from '@/utils/gameplay/pilotingSkillRolls';
 
 import type {
   PhysicalAttackResolutionOptions,
   PhysicalDisplacement,
 } from './physicalAttackResolutionTypes';
 
-import { dominoEffectDisplacedUnitIds } from './physicalAttackHelpers';
 import {
   attackerHitPSRForAttack,
   attackerMissPSRForAttack,
-  dominoEffectPSRForDisplacement,
   queuePendingPSR,
   targetPSRForAttack,
 } from './physicalAttackPsr';
@@ -31,7 +30,7 @@ export function queuePhysicalAttackPSRs(
     ...options,
     state: currentState,
   });
-  return queueDominoPhysicalAttackPSRs({
+  return queuePushedAsidePSRs({
     ...options,
     state: currentState,
   });
@@ -104,20 +103,13 @@ function queueAttackerPhysicalMissPSR(
   );
 }
 
-function queueDominoPhysicalAttackPSRs(
+function queuePushedAsidePSRs(
   options: PhysicalAttackResolutionOptions & {
     readonly displacements: readonly PhysicalDisplacement[];
   },
 ): IGameState {
-  let currentState = options.state;
-  for (const dominoUnitId of dominoEffectDisplacedUnitIds(
-    options.displacements,
-  )) {
-    currentState = queuePendingPSR(
-      currentState,
-      dominoUnitId,
-      dominoEffectPSRForDisplacement(dominoUnitId),
-    );
-  }
-  return currentState;
+  return options.displacements.reduce((state, displacement) => {
+    const psr = createPushedAsidePSR(displacement);
+    return psr ? queuePendingPSR(state, displacement.unitId, psr) : state;
+  }, options.state);
 }

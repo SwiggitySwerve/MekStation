@@ -119,7 +119,7 @@ it('resolves a selected rate-of-fire mode with one attack roll', () => {
   expect(new Set(resolved.map((event) => event.payload.roll)).size).toBe(1);
   expect(
     declared.every(
-      (event) => event.payload.weaponModes?.['uac-5-test'] === 'double',
+      (event) => event.payload.weaponModes?.['uac-5-test'] === 'Burst2',
     ),
   ).toBe(true);
   expect(resolved.every((event) => event.payload.damage === 5)).toBe(true);

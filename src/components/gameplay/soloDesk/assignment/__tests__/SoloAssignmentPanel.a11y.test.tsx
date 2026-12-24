@@ -2,7 +2,8 @@
  * The assignment control passes axe when open and when locked.
  */
 import { render } from '@testing-library/react';
-import { axe } from 'jest-axe';
+
+import { axe } from '@/__tests__/helpers/axe';
 
 import { fullDesk, pilot } from '../../roster/__tests__/soloRosterFixture';
 import { SoloAssignmentPanel } from '../SoloAssignmentPanel';

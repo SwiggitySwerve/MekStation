@@ -1,9 +1,9 @@
 import type {
   CombatLocation,
-  IGameSession,
   IGameEvent,
   ICriticalHitResolvedPayload,
 } from '@/types/gameplay';
+import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
 
 import { GameEventType, GamePhase } from '@/types/gameplay';
 
@@ -13,10 +13,8 @@ import type {
 } from './criticalHitResolution';
 import type { D6Roller } from './diceTypes';
 
-import {
-  buildDefaultCriticalSlotManifest,
-  resolveCriticalHits,
-} from './criticalHitResolution';
+import { resolveCriticalHits } from './criticalHitResolution';
+import { normalizeLocation } from './criticalHitResolution/manifest';
 import {
   createDamageAppliedEvent,
   createLocationDestroyedEvent,
@@ -27,6 +25,7 @@ import {
   emitCriticalEvents,
 } from './gameSessionAttackResolutionHelpers';
 import { appendEvent } from './gameSessionCore';
+import { criticalSlotsNow } from './weaponExplosion';
 
 /** The normal-check adapter retains the critical owner's complete payload. */
 export function retainPhysicalCriticalPayloads(
@@ -42,12 +41,16 @@ export function retainPhysicalCriticalPayloads(
     const index = remaining.findIndex(
       (critical) =>
         critical.payload.unitId === payload.unitId &&
-        critical.payload.location === payload.location &&
+        normalizeLocation(critical.payload.location as CombatLocation) ===
+          normalizeLocation(payload.location as CombatLocation) &&
         critical.payload.slotIndex === payload.slotIndex,
     );
     if (index < 0) return event;
     const [source] = remaining.splice(index, 1);
-    return { ...event, payload: source.payload };
+    return {
+      ...event,
+      payload: { ...source.payload, location: payload.location },
+    };
   });
 }
 
@@ -90,8 +93,8 @@ export function physicalCriticalLocationEvents(input: {
  * Ammunition explodes on a critical whatever caused it (MegaMek 48fcb2f64
  * TWGameManager.java:20947-20955, applyCriticalHit).
  */
-export function appendPhysicalCriticalChecks(
-  session: IGameSession,
+export function appendPhysicalCriticalChecks<Log extends ICombatLog>(
+  session: Log,
   options: {
     readonly unitId: string;
     readonly sourceUnitId: string;
@@ -101,7 +104,7 @@ export function appendPhysicalCriticalChecks(
     /** The physical phase when left out. */
     readonly phase?: GamePhase;
   },
-): IGameSession {
+): Log {
   const phase = options.phase ?? GamePhase.PhysicalAttack;
   let current = session;
   for (const location of options.locations) {
@@ -110,7 +113,7 @@ export function appendPhysicalCriticalChecks(
     const result = resolveCriticalHits(
       options.unitId,
       location,
-      unit.criticalSlotManifest ?? buildDefaultCriticalSlotManifest(),
+      criticalSlotsNow(unit),
       unit.componentDamage ?? buildDefaultComponentDamageState(),
       options.d6Roller,
       undefined,

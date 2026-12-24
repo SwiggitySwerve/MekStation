@@ -1,5 +1,3 @@
-import { v4 as uuidv4 } from 'uuid';
-
 import {
   ForceErrorCode,
   type IForceOperationResult,
@@ -16,6 +14,7 @@ import {
   ForcePosition,
   getDefaultSlotCount,
 } from '@/types/force';
+import { generateUUID } from '@/utils/uuid';
 
 import { getSQLiteService } from '../persistence/SQLiteService';
 import {
@@ -28,7 +27,7 @@ export function createForceOperation(
   slotCount: number = getDefaultSlotCount(request.forceType),
 ): IForceOperationResult {
   const db = getSQLiteService().getDatabase();
-  const id = `force-${uuidv4()}`;
+  const id = `force-${generateUUID()}`;
   const now = new Date().toISOString();
 
   try {
@@ -55,7 +54,7 @@ export function createForceOperation(
     `);
 
     for (let slot = 1; slot <= slotCount; slot++) {
-      const assignmentId = `assign-${uuidv4()}`;
+      const assignmentId = `assign-${generateUUID()}`;
       const position = slot === 1 ? ForcePosition.Lead : ForcePosition.Member;
       insertAssignment.run(assignmentId, id, null, null, position, slot, null);
     }

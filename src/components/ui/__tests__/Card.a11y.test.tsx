@@ -1,5 +1,4 @@
 import { render } from '@testing-library/react';
-import { axe } from 'jest-axe';
 /**
  * Card a11y tests.
  *
@@ -10,6 +9,7 @@ import { axe } from 'jest-axe';
  */
 import React from 'react';
 
+import { axe } from '@/__tests__/helpers/axe';
 import { Card, CardSection } from '@/components/ui/Card';
 
 const VARIANTS = [

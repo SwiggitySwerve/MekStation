@@ -3,6 +3,11 @@
  * simulator and the previews read it. Its numbers are here because the
  * equipment catalog has only the short-range damage of these weapons.
  */
+import {
+  EXTENDED_LRM_MINIMUM,
+  isExtendedLrm,
+} from '../clusterWeapons/missileRack';
+
 interface IRangeDamage {
   readonly short: readonly [hexes: number, damage: number];
   readonly medium: readonly [hexes: number, damage: number];
@@ -35,6 +40,26 @@ const RANGE_DAMAGE: Readonly<Record<string, IRangeDamage>> = {
 };
 
 /**
+ * The two launchers that keep their to-hit penalty and also lose damage at or
+ * inside minimum range. A Thunderbolt does half, rounded down
+ * (TWRulesWeapons.java:206-214). An Extended LRM launcher, whose damage is one
+ * for each missile, keeps half its missiles, rounded up
+ * (LRMHandler.java:362-371, TWRulesWeapons.java:88-94); `missileRack.ts` cuts
+ * its cluster roll to the same number.
+ */
+function damageInsideMinimum(
+  weaponName: string,
+  damage: number,
+  distance: number,
+): number | undefined {
+  if (/^thunderbolt \d+/i.test(weaponName) && distance <= 5)
+    return Math.floor(damage / 2);
+  if (isExtendedLrm(weaponName) && distance <= EXTENDED_LRM_MINIMUM)
+    return Math.ceil(damage / 2);
+  return undefined;
+}
+
+/**
  * What a hit does over `distance` hexes: `damage`, unless the weapon loses
  * power on the way. Without a distance it is the short-range damage.
  */
@@ -43,8 +68,11 @@ export function damageAtRange(
   damage: number,
   distance: number | undefined,
 ): number {
+  if (distance === undefined) return damage;
+  const halved = damageInsideMinimum(weaponName, damage, distance);
+  if (halved !== undefined) return halved;
   const weapon = RANGE_DAMAGE[weaponName.toLowerCase()];
-  if (!weapon || distance === undefined) return damage;
+  if (!weapon) return damage;
   if (distance <= weapon.short[0]) return weapon.short[1];
   return distance <= weapon.medium[0] ? weapon.medium[1] : weapon.farther;
 }

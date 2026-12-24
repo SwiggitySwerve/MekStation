@@ -296,7 +296,12 @@ describe('Simulation AI binding parity (Splices 1-4)', () => {
 
   describe('Splice 2: grid threading into playAttackPhase, BotPlayerAttackDecision, and weaponAttackUnit', () => {
     it('threads grid from runAttackPhase / runWeaponAttackForUnit into BotPlayer so submerged and dry water rules avoid invalid declarations', () => {
-      const laser = makeWeapon({ id: 'ml', damage: 5, heat: 3 });
+      const laser = makeWeapon({
+        id: 'ml',
+        name: 'Medium Laser',
+        damage: 5,
+        heat: 3,
+      });
       const torpedo = makeWeapon({
         id: 'srt-6',
         damage: 12,
@@ -307,6 +312,17 @@ describe('Simulation AI binding parity (Splices 1-4)', () => {
         ...createMinimalUnitState('player-1', GameSide.Player, { q: 0, r: 0 }),
         facing: Facing.South,
         secondaryFacing: Facing.South,
+        // A torpedo launcher is a missile launcher and needs rounds to fire.
+        ammoState: {
+          'srt-6-bin': {
+            binId: 'srt-6-bin',
+            weaponType: 'srt-6',
+            location: 'left_torso',
+            remainingRounds: 15,
+            maxRounds: 15,
+            isExplosive: true,
+          },
+        },
       };
       const target: IUnitGameState = {
         ...createMinimalUnitState('opponent-1', GameSide.Opponent, {

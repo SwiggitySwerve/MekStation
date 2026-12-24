@@ -11,7 +11,7 @@ import {
   type CriticalSlotManifest,
 } from './criticalHitResolution';
 import { type DiceRoller } from './diceTypes';
-import { checkBlueShield } from './equipmentSwitch';
+import { checkBlueShield, checkRadicalHeatSinks } from './equipmentSwitch';
 import { resolveHeatForUnit } from './gameSessionHeat.effects';
 import {
   createD6RollerFromDiceRoller,
@@ -65,6 +65,9 @@ export function resolveHeatPhase(
       continue;
     }
 
+    // Rolled before the heat is sunk; a failure still cools this turn, from
+    // the state read above (HeatResolver.java:164-231).
+    currentSession = checkRadicalHeatSinks(currentSession, unitId, diceRoller);
     currentSession = resolveHeatForUnit(
       currentSession,
       {

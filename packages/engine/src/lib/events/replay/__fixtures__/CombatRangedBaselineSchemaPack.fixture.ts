@@ -164,6 +164,14 @@ export const VALID_COMBAT_RANGED_EVENT_PAYLOADS: Readonly<
     location: 'LT',
     teamId: 'player',
   },
+  weapon_jam_changed: {
+    unitId: 'player-1-atlas-as7-d',
+    weaponId: 'weapon-rac5-1',
+    weaponName: 'Rotary AC/5',
+    jammed: false,
+    roll: 8,
+    targetNumber: 7,
+  },
 });
 
 /**

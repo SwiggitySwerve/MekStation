@@ -12,6 +12,7 @@ import type { ICampaignBattle } from '@/lib/campaign/battle/campaignBattle';
 import { NetworkedGameSurface } from '@/components/multiplayer/NetworkedGameSurface';
 import { playerId } from '@/lib/campaign/battle/__tests__/campaignBattleFixture';
 import {
+  ammunitionBattle,
   boosterBattle,
   enemyStealthBattle,
   jammedGunBattle,
@@ -133,6 +134,31 @@ describe('a campaign battle', () => {
     expect(onAction.mock.calls).toEqual([[boost]]);
     view.rerender(<Campaign battle={resolveCampaignAction(battle, boost)} />);
     expect(screen.queryByRole('button', BOOST)).toBeNull();
+  });
+
+  it('keeps the ammunition of an Atlas off the board, and asks there', async () => {
+    render(<Campaign battle={ammunitionBattle()} />);
+    expect(corner().queryByRole('button', { name: /^Dump/ })).toBeNull();
+    await userEvent.click(screen.getByTestId('compact-orders'));
+    for (const name of ['More movement options', 'Unit actions'])
+      await userEvent.click(screen.getByRole('button', { name }));
+    const label = 'Dump Ammunition (AC/20, Right Torso, 5 rounds)';
+    await userEvent.click(screen.getAllByRole('button', { name: label })[0]);
+    const question = corner().getByRole('group', { name: `${label}?` });
+    await userEvent.hover(screen.getByTestId('hex-1-1'));
+    await userEvent.click(
+      within(question).getByRole('button', { name: `Confirm ${label}` }),
+    );
+    expect(onAction.mock.calls).toEqual([
+      [
+        {
+          kind: 'SwitchEquipment',
+          unitId: playerId,
+          on: true,
+          weaponId: expect.stringMatching(/^dump-ammo:.*ac-20/),
+        },
+      ],
+    ]);
   });
 
   it.each([

@@ -1,0 +1,55 @@
+/**
+ * Armor-piercing autocannon rounds, followed by the bin that holds them
+ * (MegaMek 48fcb2f64a1b). They are one harder to hit with
+ * (TWRulesAmmo.java:77-88), and a hit that stays in the armor still rolls for
+ * a critical (ACAPHandler.java:176, TWDamageManager.java:714-721,3163-3186).
+ * Their ignoring of hardened and Ferro-Lamellor damage reduction is not
+ * modelled (see `specialArmor.ts`).
+ */
+import type { IAmmoSlotState, ILocationDamage } from '@/types/gameplay';
+
+import type { ArmorTypeByLocation } from './damage/specialArmor';
+
+/** What one hit did to the location it struck. */
+type IStruckLocation = Pick<ILocationDamage, 'armorDamage'> &
+  Partial<
+    Pick<ILocationDamage, 'structureDamage' | 'transferredDamage' | 'destroyed'>
+  > & { readonly location: string };
+
+export function isArmorPiercingBin(
+  bin: Pick<IAmmoSlotState, 'munition'> | undefined | null,
+): boolean {
+  return bin?.munition === 'armor-piercing';
+}
+
+/** By the gun's calibre (TWRulesAmmo.java:50-67). */
+const CALIBRE_MODIFIER: Readonly<Record<string, number>> = {
+  '2': -4,
+  '5': -3,
+  '10': -2,
+  '20': -1,
+};
+
+/**
+ * The modifier of the critical roll these rounds add on the location `hit`, or
+ * undefined when they add none: other rounds, a hit that reached the structure
+ * or that armor reduced to nothing, and hardened, Ferro-Lamellor or reactive
+ * armor (TWRulesArmor.java:66-71). Reflective armor adds 2 and impact
+ * resistant armor 1 (TWDamageManager.java:3164-3171).
+ */
+export function armorPiercingCriticalModifier(
+  bin: Pick<IAmmoSlotState, 'weaponType' | 'munition'> | undefined | null,
+  hit: IStruckLocation | undefined,
+  armorTypeByLocation: ArmorTypeByLocation | undefined,
+): number | undefined {
+  if (!bin || !isArmorPiercingBin(bin)) return undefined;
+  if (!hit || hit.destroyed || hit.armorDamage <= 0) return undefined;
+  if (hit.structureDamage || hit.transferredDamage) return undefined;
+  const armor = (armorTypeByLocation?.[hit.location] ?? '')
+    .toLowerCase()
+    .replace(/[^a-z]/g, '');
+  if (/hardened|ferrolamellor|reactive/.test(armor)) return undefined;
+  const modifier = CALIBRE_MODIFIER[/\d+/.exec(bin.weaponType)?.[0] ?? ''] ?? 0;
+  if (armor.includes('reflective')) return modifier + 2;
+  return armor.includes('impactresistant') ? modifier + 1 : modifier;
+}

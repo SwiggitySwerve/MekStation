@@ -1,4 +1,4 @@
-import { validateSavedBattleMechIndex } from '@/services/units/savedDesignIndex';
+import { validateSavedDesignIndex } from '@/services/units/savedDesignIndex';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 const valid = {
@@ -8,17 +8,20 @@ const valid = {
   unitType: UnitType.BATTLEMECH,
 };
 
-describe('validateSavedBattleMechIndex', () => {
+describe('validateSavedDesignIndex', () => {
   it('maps exact identity and excludes invalid rows without inference', () => {
-    const result = validateSavedBattleMechIndex([
-      { ...valid, chassis: 'Ignored' },
-      { ...valid, id: '' },
-      { ...valid, id: 'veh-1', unitType: UnitType.VEHICLE },
-      { ...valid, id: 'nameless', name: '   ' },
-      { ...valid, id: 'zero-t', tonnage: 0 },
-      { ...valid, id: 'inf-t', tonnage: Number.POSITIVE_INFINITY },
-      { ...valid, id: 'str-t', tonnage: '70' },
-    ]);
+    const result = validateSavedDesignIndex(
+      [
+        { ...valid, chassis: 'Ignored' },
+        { ...valid, id: '' },
+        { ...valid, id: 'veh-1', unitType: UnitType.VEHICLE },
+        { ...valid, id: 'nameless', name: '   ' },
+        { ...valid, id: 'zero-t', tonnage: 0 },
+        { ...valid, id: 'inf-t', tonnage: Number.POSITIVE_INFINITY },
+        { ...valid, id: 'str-t', tonnage: '70' },
+      ],
+      true,
+    );
     expect(result.options).toEqual([
       {
         id: valid.id,

@@ -28,6 +28,7 @@ interface ICreateDamageAppliedEventInput
       | 'sourceUnitId'
       | 'phaseDamage'
       | 'cowlDamage'
+      | 'shieldAbsorbed'
     > {
   readonly unitId: string;
   readonly location: string;
@@ -104,6 +105,7 @@ export function createDamageAppliedEvent(
     locationDestroyed,
     phase = GamePhase.WeaponAttack,
     phaseDamage,
+    shieldAbsorbed,
     sequence,
     structureRemaining,
     sourceUnitId,
@@ -118,6 +120,7 @@ export function createDamageAppliedEvent(
     damage,
     ...(phaseDamage !== undefined ? { phaseDamage } : {}),
     ...(cowlDamage !== undefined ? { cowlDamage } : {}),
+    ...(shieldAbsorbed ? { shieldAbsorbed } : {}),
     armorRemaining,
     structureRemaining,
     locationDestroyed,

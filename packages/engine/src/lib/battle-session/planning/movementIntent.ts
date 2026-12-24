@@ -21,7 +21,7 @@
 import { getHeatMovementPenalty } from '@/constants/heat';
 import {
   composedJumpHexes,
-  intentToMovementDeclaration,
+  plannedMovementDeclaration,
   selectLedgerTotalMpForMode,
   selectSameHexTurn,
   withoutSameHexTurn,
@@ -242,6 +242,22 @@ export function setFinalFacingReducer(
   return { ...state, items, lockedMode: null };
 }
 
+/**
+ * Turn walking backwards on or off. A route only fits the direction it was
+ * planned in, so it is dropped; the posture orders stay.
+ */
+export function setBackwardReducer(
+  state: IMovementIntentState,
+  backward: boolean,
+): IMovementIntentState {
+  if (Boolean(state.backward) === backward) return state;
+  return {
+    items: state.items.filter((item) => item.kind !== 'locomotion'),
+    lockedMode: null,
+    ...(backward ? { backward: true } : {}),
+  };
+}
+
 /** Reset the composition to the empty state (used on activation change / commit). */
 export function resetCompositionReducer(): IMovementIntentState {
   return INITIAL_MOVEMENT_INTENT_STATE;
@@ -388,6 +404,7 @@ export function selectBudgetOptions(
 
   const options: IBudgetOption[] = [];
   for (const mode of CANDIDATE_MODES) {
+    if (context.capability.backward && mode !== MovementType.Walk) continue;
     const budgetMp = getEnvironmentalMaxMP(
       effectiveCapability,
       mode,
@@ -455,7 +472,7 @@ export interface IComposedRouteCheckContext {
  * `selectBudgetOptions`, with each budget checked against the composed route
  * as Lock In will commit it. Legs carry no mode, so a route plotted under one
  * mode (a jump over obstacles) can fit another mode's MP and still be
- * rejected; each mode's declaration (`intentToMovementDeclaration`) therefore
+ * rejected; each mode's declaration (`plannedMovementDeclaration`) therefore
  * goes through the engine's own commit check (`validateCommittedMovement`,
  * called as `applyInteractiveSessionMovement` calls it). A budget Lock In
  * rejects is not affordable, and an accepted budget reports Lock In's heat.
@@ -477,7 +494,7 @@ export function selectRouteCheckedBudgetOptions(
 
   return options.map((option) => {
     if (!option.affordable) return option;
-    const declaration = intentToMovementDeclaration(
+    const declaration = plannedMovementDeclaration(
       state,
       option.mode,
       resolvedUnit.position,

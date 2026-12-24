@@ -2,6 +2,7 @@ import fs from 'fs';
 import path from 'path';
 
 import { getMmDataAssetService } from '@/services/assets/MmDataAssetService';
+import { writeImagePdf, type IPixelPage } from '@/services/printing/imagePdf';
 import {
   extractCapitalData,
   selectCapitalTemplate,
@@ -19,20 +20,15 @@ import {
 } from '@/services/printing/svgRecordSheetRenderer/capitalRenderer';
 import { UnitContract } from '@/types/contracts';
 import { PaperSize } from '@/types/printing';
+import { downloadBlob } from '@/utils/downloadTextFile';
 
 import { initializeEquipment } from './catalogRecordSheets.helpers';
 import { recordSheetAssets, serveRecordSheetSVG } from './recordSheetAssets';
 
-const mockAddImage = jest.fn(),
-  mockAddPage = jest.fn(),
-  mockSave = jest.fn();
-jest.mock('jspdf', () => ({
-  jsPDF: jest.fn().mockImplementation(() => ({
-    addImage: mockAddImage,
-    addPage: mockAddPage,
-    save: mockSave,
-  })),
+jest.mock('@/services/printing/imagePdf', () => ({
+  writeImagePdf: jest.fn(),
 }));
+jest.mock('@/utils/downloadTextFile', () => ({ downloadBlob: jest.fn() }));
 beforeAll(initializeEquipment);
 const root = 'public/data/units/capital';
 const index: { id: string; path: string }[] = JSON.parse(
@@ -309,13 +305,22 @@ describe('capital page export integration', () => {
         : createElement(tag),
     ) as unknown as typeof document.createElement;
     jest.spyOn(service, 'getSVGPages').mockResolvedValue([svg, svg]);
+    const written: IPixelPage[] = [];
+    jest.mocked(writeImagePdf).mockImplementation(async (pages) => {
+      for await (const page of pages) written.push(page);
+      return new Blob([], { type: 'application/pdf' });
+    });
     await service.exportPDF(data, {
       paperSize: PaperSize.LETTER,
       includePilotData: false,
     });
-    expect(mockAddImage).toHaveBeenCalledTimes(2);
-    expect(mockAddPage).toHaveBeenCalledTimes(1);
-    expect(mockSave).toHaveBeenCalledTimes(1);
+    expect(canvas.ctx.drawImage).toHaveBeenCalledTimes(2);
+    expect(written).toEqual(
+      canvas.ctx.getImageData.mock.results.map((result) => result.value),
+    );
+    expect(written).toHaveLength(2);
+    expect(writeImagePdf).toHaveBeenCalledTimes(1);
+    expect(downloadBlob).toHaveBeenCalledTimes(1);
   });
   it('prints every capital page with page breaks in one owned popup', async () => {
     const service = new RecordSheetService(),

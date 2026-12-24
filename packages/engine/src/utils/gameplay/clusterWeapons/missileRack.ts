@@ -7,15 +7,16 @@
  * kept local because that module imports this one's facade.
  */
 
+import { TORPEDO_FAMILY } from '../underwaterAttacks';
 import { weaponTypeText } from '../weaponTypeText';
 
 const ROCKETS = String.raw`(?<![a-z])rl|rocket[\s-]*launcher`;
 const MISSILE_FAMILY = new RegExp(
-  String.raw`lrm|srm|mml|mrm|atm|(?:${ROCKETS})[\s-]?\d`,
+  String.raw`lrm|srm|mml|mrm|atm|(?:${TORPEDO_FAMILY}|${ROCKETS})[\s-]?\d`,
   'i',
 );
 const MISSILE_RACK = new RegExp(
-  String.raw`(?:lrm|srm|mrm|atm|mml|${ROCKETS})[\s-]?(\d+)`,
+  String.raw`(?:lrm|srm|mrm|atm|mml|${TORPEDO_FAMILY}|${ROCKETS})[\s-]?(\d+)`,
   'i',
 );
 const HAG_RACK = /(?<![a-z])hag[\s/-]?(20|30|40)(?!\d)/i;
@@ -34,7 +35,7 @@ function rackIn(
   return size > 0 ? size : undefined;
 }
 
-/** True for LRM/SRM/MRM/ATM/MML/rocket mounts. */
+/** True for LRM/SRM/MRM/ATM/MML/rocket and torpedo mounts. */
 export function isMissileClusterWeapon(
   weaponId: string,
   weaponName: string,
@@ -42,12 +43,30 @@ export function isMissileClusterWeapon(
   return MISSILE_FAMILY.test(weaponTypeText(weaponId, weaponName));
 }
 
-/** Rack size of a missile launcher; else undefined. */
+/** Every Extended LRM launcher's minimum range (ISExtendedLRM5.java). */
+export const EXTENDED_LRM_MINIMUM = 10;
+
+export function isExtendedLrm(text: string): boolean {
+  return /extended[ -]?lrm|(?<![a-z])elrm/i.test(text);
+}
+
+/**
+ * Rack size of a missile launcher; else undefined. An Extended LRM launcher
+ * fired at `range` hexes, at or inside its minimum, has half of it, rounded up
+ * (LRMHandler.java:362-371, TWRulesWeapons.java:88-94, 48fcb2f64a1b).
+ */
 export function missileRackSize(
   weaponId: string,
   weaponName: string,
+  range?: number,
 ): number | undefined {
-  return rackIn(MISSILE_RACK, weaponId, weaponName);
+  const rack = rackIn(MISSILE_RACK, weaponId, weaponName);
+  return rack !== undefined &&
+    range !== undefined &&
+    range <= EXTENDED_LRM_MINIMUM &&
+    isExtendedLrm(weaponTypeText(weaponId, weaponName))
+    ? Math.ceil(rack / 2)
+    : rack;
 }
 
 function hyperAssaultGaussRack(
@@ -90,13 +109,14 @@ export function roundsPerShot(weaponId: string, weaponName: string): number {
 export function clusterRackSize(
   weaponId: string,
   weaponName: string,
+  range?: number,
 ): number | undefined {
   const guns = machineGunArraySize(weaponId, weaponName);
   // An array down to one gun hits with it (MGAWeaponHandler.java:140).
   if (guns !== undefined) return guns > 1 ? guns : undefined;
   if (isSilverBulletGauss(weaponId, weaponName)) return SILVER_BULLET_PELLETS;
   return (
-    missileRackSize(weaponId, weaponName) ??
+    missileRackSize(weaponId, weaponName, range) ??
     hyperAssaultGaussRack(weaponId, weaponName)
   );
 }

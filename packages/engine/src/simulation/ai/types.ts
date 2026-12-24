@@ -127,6 +127,9 @@ export interface IMove {
   /** Type of movement (walk, run, jump) */
   readonly movementType: MovementType;
 
+  /** The unit walks there backwards */
+  readonly backward?: true;
+
   /** MP cost for this move */
   readonly mpCost: number;
 

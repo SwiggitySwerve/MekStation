@@ -3,7 +3,6 @@ import type { Preview } from '@storybook/react';
 import '../src/styles/globals.css';
 import {
   ThemeDecorator,
-  DndDecorator,
   NextRouterDecorator,
   ZustandDecorator,
   ElectronDecorator,
@@ -30,7 +29,6 @@ const preview: Preview = {
   },
   decorators: [
     ThemeDecorator,
-    DndDecorator,
     NextRouterDecorator,
     ZustandDecorator,
     ElectronDecorator,

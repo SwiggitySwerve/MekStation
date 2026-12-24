@@ -22,6 +22,10 @@ import {
   stealthArmorHeat,
 } from '@/utils/gameplay/heat';
 import { combatComputerCooling } from '@/utils/gameplay/quirkModifiers';
+import {
+  radicalHeatSinkCooling,
+  radicalHeatSinkDamageHeat,
+} from '@/utils/gameplay/radicalHeatSinks';
 import { getHotDogHeatTargetNumberModifier } from '@/utils/gameplay/spaModifiers';
 
 import type { IWeapon } from '../../ai/types';
@@ -137,6 +141,12 @@ export function computeHeatAccounting(options: {
   const componentDamage = unit.componentDamage ?? DEFAULT_COMPONENT_DAMAGE;
   const engineHeat = engineHitHeat(unit);
   const stealthHeat = stealthArmorHeat(unit);
+  const radicalDamageHeat = radicalHeatSinkDamageHeat(unit, weaponHeat > 0);
+  const radicalCooling = radicalHeatSinkCooling(
+    unit,
+    (unit.heatSinks ?? BASE_HEAT_SINKS) -
+      (componentDamage.heatSinksDestroyed ?? 0),
+  );
   const baseDissipation = workingHeatSinkCapacity(
     unit.heatSinks ?? BASE_HEAT_SINKS,
     unit.heatSinkType,
@@ -166,6 +176,7 @@ export function computeHeatAccounting(options: {
 
   const generated =
     weaponHeat +
+    radicalDamageHeat +
     movementHeat +
     engineHeat +
     stealthHeat +
@@ -180,6 +191,7 @@ export function computeHeatAccounting(options: {
         options.manifest ?? unit.criticalSlotManifest,
         environmentalConditions,
       ) +
+      radicalCooling +
       waterBonus +
       environmentalModifier +
       heatGenerationReduction,

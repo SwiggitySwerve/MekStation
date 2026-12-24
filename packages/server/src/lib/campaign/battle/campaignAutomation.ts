@@ -2,9 +2,13 @@
  * AI and simulation are action producers. Only resolveCampaignAction may
  * advance the authoritative state. No persistence or outcome subscribers.
  */
+import { weaponFireModesOf } from '@/engine/aiAttackDeclaration';
 import { giveGearOrder } from '@/engine/aiGearOrders';
 import { chooseAIMovement } from '@/engine/aiMovementPlanning';
-import { chooseAIPhysicalAttack } from '@/engine/aiPhysicalAttack';
+import {
+  chooseAIPhysicalAttack,
+  shouldAIDodge,
+} from '@/engine/aiPhysicalAttack';
 import {
   buildEnemyAIUnits,
   chooseInteractiveGearOrders,
@@ -16,6 +20,7 @@ import {
   type CampaignAction,
 } from '@/lib/campaign/battle/campaignAction';
 import { deriveBattleSeed } from '@/lib/campaign/fastForward/deriveBattleSeed';
+import { shouldClearRotaryJams } from '@/simulation/ai/AIUnitOrders';
 import { BotPlayer } from '@/simulation/ai/BotPlayer';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { MAX_TURNS } from '@/simulation/runner/SimulationRunnerConstants';
@@ -25,6 +30,7 @@ import { gridWithUnitOccupants } from '@/utils/gameplay/movement/occupancy';
 import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runtimeCapability';
 import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
+import { mayGiveUnitOrder } from '@/utils/gameplay/unitOrders';
 
 import {
   CampaignActionRefused,
@@ -60,6 +66,11 @@ export function chooseCampaignAction(battle: ICampaignBattle): CampaignAction {
   const gunnery = maps.gunneryByUnit.get(unitId);
   if (gunnery === undefined) throw new Error('Missing campaign pilot');
   if (phase === GamePhase.Movement) {
+    if (
+      shouldClearRotaryJams(unit, maps.weaponsByUnit.get(unitId) ?? []) &&
+      mayGiveUnitOrder(session, unitId, 'clear-jam')
+    )
+      return { kind: 'UnitOrder', unitId, order: 'clear-jam' };
     const raw = maps.movementByUnit.get(unitId);
     if (!raw) throw new Error('Missing campaign movement profile');
     const proposal = chooseAIMovement({
@@ -78,13 +89,22 @@ export function chooseCampaignAction(battle: ICampaignBattle): CampaignAction {
       capability: resolveRuntimeMovementCapability(unit, raw) ?? raw,
     });
     if (!proposal) return pass;
-    const { to, facing, movementType } = proposal.payload;
-    return { kind: 'Move', unitId, to, facing, movementType };
+    const { to, facing, movementType, backward } = proposal.payload;
+    return {
+      kind: 'Move',
+      unitId,
+      to,
+      facing,
+      movementType,
+      ...(backward ? { backward } : {}),
+    };
   }
   if (phase === GamePhase.WeaponAttack) {
     // Battles saved before turns were taken one by one refuse a twist.
+    // They also refuse a rate of fire and an aim, so those guns fire plainly.
+    const composed = session.currentState.sequencedTurns === true;
     const proposal = chooseInteractiveWeaponAttack(context, unit, {
-      canTwist: session.currentState.sequencedTurns === true,
+      canTwist: composed,
     });
     // One order to a step; the shots are chosen anew after each.
     const order = chooseInteractiveGearOrders(context, unit, proposal).find(
@@ -93,21 +113,30 @@ export function chooseCampaignAction(battle: ICampaignBattle): CampaignAction {
     if (order) return { ...order, unitId };
     if (!proposal) return pass;
     const { targetId, weapons: weaponIds, secondaryFacing } = proposal.payload;
+    const modesByWeaponId = weaponFireModesOf(proposal.payload);
+    const aimedLocation = proposal.payload.aimedLocations?.[targetId];
     return {
       kind: 'Attack',
       attackerId: unitId,
       targetId,
       weaponIds: [...weaponIds],
+      ...(composed && Object.keys(modesByWeaponId).length > 0
+        ? { modesByWeaponId }
+        : {}),
+      ...(composed && aimedLocation ? { aimedLocation } : {}),
       ...(secondaryFacing !== undefined ? { secondaryFacing } : {}),
     };
   }
   if (unit.isWithdrawing) return pass;
-  const proposal = chooseAIPhysicalAttack({
+  const turn = {
     ...context,
     session,
     unit,
     enemies: buildEnemyAIUnits(context, side),
-  });
+  };
+  const proposal = chooseAIPhysicalAttack(turn);
+  if (shouldAIDodge(turn, proposal))
+    return { kind: 'UnitOrder', unitId, order: 'dodge' };
   if (!proposal) return pass;
   const { targetId, attackType, limb, twoHandedZweihander } = proposal.payload;
   return {

@@ -1,0 +1,156 @@
+import Link from 'next/link';
+import { useEffect, useRef } from 'react';
+
+import { Badge, Button, Input } from '@/components/ui';
+
+import {
+  canRename,
+  type BatchLine,
+  type UnitBatchImport,
+} from './useUnitBatchImport';
+
+const STATUS_BADGES = {
+  unreadable: { label: 'Cannot Read', variant: 'red' },
+  ready: { label: 'Ready', variant: 'slate' },
+  queued: { label: 'Waiting', variant: 'slate' },
+  importing: { label: 'Importing…', variant: 'cyan' },
+  imported: { label: 'Imported', variant: 'emerald' },
+  taken: { label: 'Name Taken', variant: 'orange' },
+  failed: { label: 'Failed', variant: 'red' },
+} as const;
+
+const SUMMARY_PARTS = [
+  ['imported', 'imported'],
+  ['taken', 'name taken'],
+  ['failed', 'failed'],
+  ['unreadable', 'cannot be read'],
+] as const;
+
+function summarize(lines: readonly BatchLine[], started: boolean): string {
+  const total = `${lines.length} ${lines.length === 1 ? 'unit' : 'units'}`;
+  const counts = SUMMARY_PARTS.flatMap(([status, words]) => {
+    const count = lines.filter((line) => line.status === status).length;
+    return count && (started || status === 'unreadable')
+      ? [`${count} ${words}`]
+      : [];
+  });
+  return [total, ...counts].join(', ') + '.';
+}
+
+function BatchLineItem({
+  line,
+  batch,
+}: {
+  readonly line: BatchLine;
+  readonly batch: UnitBatchImport;
+}): React.ReactElement {
+  const badge = STATUS_BADGES[line.status];
+  const issues = line.constructionWarnings?.length ?? 0;
+  const nameId = `unit-batch-line-${line.key}`;
+  const notes = [
+    ...(line.constructionWarnings ?? []),
+    ...(line.warnings ?? []),
+  ];
+  return (
+    <li
+      aria-labelledby={nameId}
+      className="border-border-theme-subtle space-y-2 rounded-lg border p-3"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span id={nameId} className="min-w-0 font-medium break-words">
+          {line.name}
+        </span>
+        <Badge variant={issues ? 'orange' : badge.variant} size="sm">
+          {badge.label}
+          {issues > 0 &&
+            ` · ${issues} Construction ${issues === 1 ? 'Warning' : 'Warnings'}`}
+        </Badge>
+      </div>
+      {line.message && (
+        <p className="text-sm break-words whitespace-pre-wrap">
+          {line.message}
+        </p>
+      )}
+      {notes.length > 0 && (
+        <ul className="text-text-theme-secondary list-disc space-y-1 pl-5 text-sm">
+          {notes.map((note, index) => (
+            <li key={`${index}-${note}`} className="break-words">
+              {note}
+            </li>
+          ))}
+        </ul>
+      )}
+      {issues > 0 && line.id && !batch.running && (
+        <Link
+          href={`/units/${encodeURIComponent(line.id)}`}
+          className="text-accent inline-flex min-h-11 items-center underline"
+        >
+          Review saved unit
+        </Link>
+      )}
+      {line.status === 'taken' && (
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+          <Input
+            label="New variant"
+            aria-label={`New variant for ${line.name}`}
+            value={line.variant ?? ''}
+            disabled={batch.running}
+            onChange={(event) => batch.setVariant(line.key, event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key !== 'Enter') return;
+              event.preventDefault();
+              void batch.renameLine(line.key);
+            }}
+          />
+          <Button
+            type="button"
+            className="shrink-0"
+            disabled={batch.running || !canRename(line)}
+            onClick={() => void batch.renameLine(line.key)}
+          >
+            Import With New Name
+          </Button>
+        </div>
+      )}
+      {line.status === 'failed' && (
+        <Button
+          type="button"
+          disabled={batch.running}
+          onClick={() => void batch.retry(line.key)}
+        >
+          Retry
+        </Button>
+      )}
+    </li>
+  );
+}
+
+/** Every unit of a many-unit import with its outcome so far. */
+export function UnitBatchImportList({
+  batch,
+}: {
+  readonly batch: UnitBatchImport;
+}): React.ReactElement {
+  const { lines, running, started } = batch;
+  const summary = useRef<HTMLParagraphElement>(null);
+  // The button that was pressed disables or disappears; keep focus inside the
+  // dialog so Escape still closes it.
+  useEffect(() => {
+    if (started) summary.current?.focus();
+  }, [running, started]);
+  if (!lines) return <p role="status">Reading files…</p>;
+  if (lines.length === 0) return <p role="alert">No units were found.</p>;
+  return (
+    <>
+      <p role="status" ref={summary} tabIndex={-1}>
+        {running ? 'Importing. ' : ''}
+        {summarize(lines, started)}
+      </p>
+      <ul aria-label="Units to import" className="space-y-2">
+        {lines.map((line) => (
+          <BatchLineItem key={line.key} line={line} batch={batch} />
+        ))}
+      </ul>
+    </>
+  );
+}

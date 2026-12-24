@@ -8,15 +8,6 @@
  * record-sheet kind.
  */
 
-// PreviewTabForType transitively pulls the mech PreviewTab → jspdf (ESM-only).
-// Stub jspdf so jest can resolve the import chain.
-jest.mock('jspdf', () => ({
-  jsPDF: jest.fn().mockImplementation(() => ({
-    addImage: jest.fn(),
-    save: jest.fn(),
-  })),
-}));
-
 import { act, render, renderHook } from '@testing-library/react';
 import React from 'react';
 

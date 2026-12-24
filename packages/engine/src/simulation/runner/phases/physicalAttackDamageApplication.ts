@@ -24,6 +24,7 @@ import {
   applyPhysicalEquipmentCriticalEvents,
   physicalEquipmentLifecycleEventsFromManifest,
 } from '@/utils/gameplay/physicalAttacks/equipmentLifecycle';
+import { criticalSlotsNow } from '@/utils/gameplay/weaponExplosion';
 
 import {
   applyDamageResultToState,
@@ -32,7 +33,10 @@ import {
 import { emitNeuralFeedbackPilotEvent } from './neuralFeedbackEvents';
 import { emitPhysicalCriticalEvents } from './physicalAttackCriticalEvents';
 import { appendUnitDestroyedEvent, createGameEvent } from './utils';
-import { applyCritAmmoExplosions } from './weaponAttackAmmoExplosions';
+import {
+  applyCritAmmoExplosions,
+  applyDumpingAmmoExplosions,
+} from './weaponAttackAmmoExplosions';
 import { applyCriticalPSRTriggers } from './weaponAttackPsrTriggers';
 
 interface IApplyPhysicalDamageOptions {
@@ -46,6 +50,8 @@ interface IApplyPhysicalDamageOptions {
   optionalRules?: readonly string[];
   sourceUnitId?: string;
   manifestsByUnit?: Map<string, CriticalSlotManifest>;
+  /** What the armor takes the hit for; an impact when left out. */
+  hitKind?: 'physical' | null;
   /** Straight to the structure, past the armor. */
   internal?: boolean;
   criticalHitModifier?: number;
@@ -101,6 +107,13 @@ function resolvePhysicalDamageResult(
     options.hitLocation,
     options.damage,
     options.d6Roller,
+    {
+      hitKind:
+        options.hitKind === undefined
+          ? 'physical'
+          : (options.hitKind ?? undefined),
+      shields: true,
+    },
   );
 }
 
@@ -260,10 +273,11 @@ export function applyPhysicalDamage(
   const unitBefore = options.state.units[options.unitId];
   if (!unitBefore || unitBefore.destroyed) return options.state;
 
-  const manifest = getOrSeedPhysicalCriticalManifest(
+  const kept = getOrSeedPhysicalCriticalManifest(
     options.manifestsByUnit,
     options.unitId,
   );
+  const manifest = kept && criticalSlotsNow(unitBefore, kept);
   const damageResult = resolvePhysicalDamageResult({
     ...options,
     unitBefore,
@@ -323,6 +337,16 @@ export function applyPhysicalDamage(
     state: nextState,
     criticalEvents: damageResult.criticalEvents,
   });
+  nextState = applyDumpingAmmoExplosions(
+    {
+      ...options,
+      targetId: options.unitId,
+      unitId: options.sourceUnitId ?? options.unitId,
+      phase: GamePhase.PhysicalAttack,
+    },
+    nextState,
+    damageResult.result.locationDamages.map(({ location }) => location),
+  );
   emitNeuralFeedbackPilotEvent({
     events: options.events,
     gameId: options.gameId,

@@ -50,6 +50,7 @@ const EXTRA_KEYS = [
   'group',
   'anchor',
   'extraPoint',
+  'saddle',
   'existing',
   'origins',
 ] as const;

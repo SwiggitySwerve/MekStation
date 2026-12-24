@@ -2,6 +2,7 @@ import {
   type ParsedRosterUnitSource,
   parseRosterUnitSource,
 } from '@/types/campaign/RosterUnitSource';
+import { parseUnitReference } from '@/types/unit/UnitIndex';
 
 import {
   type AssignedDesignVerdict,
@@ -263,6 +264,16 @@ function isExactCustomCombatRef(id: string | undefined): id is string {
   );
 }
 
+/** A saved design's combat reference: bare for a BattleMech, else `family:id`. */
+function isCustomCombatRef(ref: unknown): ref is string {
+  if (typeof ref !== 'string') return false;
+  try {
+    return isExactCustomCombatRef(parseUnitReference(ref).id);
+  } catch {
+    return false;
+  }
+}
+
 function parseCustomCombatRefsPayload(
   payload: unknown,
 ): ReadonlySet<string> | undefined {
@@ -270,7 +281,7 @@ function parseCustomCombatRefsPayload(
     return undefined;
   }
   const refs = (payload as { customCombatRefs?: unknown }).customCombatRefs;
-  if (!Array.isArray(refs) || !refs.every(isExactCustomCombatRef)) {
+  if (!Array.isArray(refs) || !refs.every(isCustomCombatRef)) {
     return undefined;
   }
   return new Set(refs);

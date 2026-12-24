@@ -4,7 +4,7 @@ import path from 'path';
 
 const repoRoot = path.resolve(__dirname, '..', '..');
 
-// The packages server.js and the raw-TS graph it loads through tsx import at
+// The packages server.js and the TypeScript graph behind it import at
 // runtime, discovered by the same collector the standalone hydrate uses.
 function runtimePackageNames(): string[] {
   const moduleUrl = new URL(
@@ -39,7 +39,9 @@ describe('server runtime dependencies', () => {
       fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf8'),
     ) as { dependencies?: Record<string, string> };
     const names = runtimePackageNames();
-    expect(names).toEqual(expect.arrayContaining(['tsx', 'ws']));
+    expect(names).toContain('ws');
+    // Only a checkout loads TypeScript sources, and it has devDependencies.
+    expect(names).not.toContain('tsx');
     const notInDependencies = names.filter(
       (name) => !Object.hasOwn(manifest.dependencies ?? {}, name),
     );

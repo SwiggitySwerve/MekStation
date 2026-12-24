@@ -12,6 +12,7 @@ import {
 } from '@/types/gameplay/HouseRules';
 import { hasSmallCraftUnitType } from '@/types/unit/AerospaceInterfaces';
 
+import { computerAimModifiers } from '../aimedShots';
 import { calculateStealthArmorModifier } from '../electronicWarfare/stealth';
 import { infantryKind } from '../infantry/identity';
 import { sameHexInfantryModifiers } from '../infantry/ranged';
@@ -36,6 +37,7 @@ import {
   calculateSecondaryTargetModifier,
   calculateSensorDamageModifier,
   calculateActuatorDamageModifier,
+  calculateShieldModifier,
   calculateAttackerProneModifier,
   calculateOutOfControlModifier,
   calculateSpottingAttackerModifier,
@@ -243,7 +245,13 @@ function collectHeatAndTargetDefenseModifiers({
   );
 
   appendModifier(modifiers, calculateProneModifier(target.prone, range));
-  appendModifier(modifiers, calculateImmobileModifier(target.immobile));
+  appendModifier(
+    modifiers,
+    calculateImmobileModifier(
+      target.immobile,
+      attacker.aimedLocation === 'head',
+    ),
+  );
   // MegaMek 48fcb2f64, Compute.java:3329-3331.
   if (target.stuck) {
     modifiers.push({
@@ -337,11 +345,22 @@ function collectAttackerConditionModifiers({
   );
   appendModifier(
     modifiers,
-    calculateTargetingComputerModifier(
-      attacker.targetingComputer === true &&
-        targetingComputerAidsShot(attacker, target.isAirborne),
+    calculateShieldModifier(
+      weaponId ? attacker.shieldToHitByWeapon?.[weaponId] : undefined,
     ),
   );
+  // Aiming at an immobile target needs no computer, whose -1 still counts.
+  if (attacker.aimedLocation && !target.immobile) {
+    modifiers.push(...computerAimModifiers(attacker));
+  } else {
+    appendModifier(
+      modifiers,
+      calculateTargetingComputerModifier(
+        attacker.targetingComputer === true &&
+          targetingComputerAidsShot(attacker, target.isAirborne),
+      ),
+    );
+  }
   appendModifier(
     modifiers,
     calculateAttackerProneModifier(attacker.prone ?? false),

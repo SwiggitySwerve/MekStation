@@ -63,9 +63,7 @@ describe('canonical era labels, search and filters', () => {
     }
     const search = new UnitSearchService();
     await search.initialize();
-    expect(
-      search.search('EraProbe', { family: 'all', limit: 100 }),
-    ).toHaveLength(UNIT_FAMILIES.length * 10);
+    expect(search.getAllUnits('all')).toHaveLength(UNIT_FAMILIES.length * 10);
     expect(search.getUnitById(datedMechRow.id)?.era).toBe(Era.JIHAD);
     expect(search.getUnitById('undated-0', 'vehicles')?.era).toBeUndefined();
   });
