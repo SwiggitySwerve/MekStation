@@ -46,10 +46,40 @@ describe('CampaignSharePanel', () => {
     // The SCOPE is shown, not just the fact of access: "shared" without
     // "shared how widely" is not an answer.
     expect(screen.getByTestId('share-grant-scopes-grant-1')).toHaveTextContent(
-      'campaign, team:alpha',
+      'Whole Campaign, Team alpha',
     );
     fireEvent.click(screen.getByTestId('share-grant-revoke-grant-1'));
     expect(onRevoke).toHaveBeenCalledWith('grant-1');
+  });
+
+  it('names a player in words and tells two apart, oldest first', () => {
+    const { rerender } = render(
+      <CampaignSharePanel
+        authority={{ role: 'source' }}
+        grants={[grant({ scopes: ['gm', 'player:participant-guest'] })]}
+      />,
+    );
+    const panel = screen.getByTestId('campaign-share-panel');
+    expect(screen.getByRole('heading', { name: 'Guest' })).toBeInTheDocument();
+    expect(screen.getByTestId('share-grant-scopes-grant-1')).toHaveTextContent(
+      'GM Only, Private to Guest',
+    );
+    expect(panel).not.toHaveTextContent(/participant-guest|particip/);
+
+    rerender(
+      <CampaignSharePanel
+        authority={{ role: 'source' }}
+        grants={[
+          grant({ grantId: 'grant-2', participantId: 'pid_later' }),
+          grant(),
+        ]}
+      />,
+    );
+    expect(
+      screen
+        .getAllByRole('heading', { name: /^Guest/ })
+        .map((heading) => heading.textContent),
+    ).toEqual(['Guest 2', 'Guest 1']);
   });
 
   it('keeps a revoked grant visible and marked, with no revoke control', () => {
