@@ -131,7 +131,7 @@ export interface ICoverPlate {
   readonly triangles: readonly number[];
 }
 
-/** Bearing block of a side-mounted weapon, in seat coordinates. */
+/** Side bracket or centered backing plate, in seat coordinates. */
 export interface ISeatSaddle {
   readonly center: FrameVec3;
   readonly size: FrameVec3;
