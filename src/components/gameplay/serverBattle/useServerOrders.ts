@@ -53,6 +53,9 @@ export function useServerOrders(
           movementType: move.movementType,
           path: [...move.path],
           ...(move.backward ? { backward: true } : {}),
+          ...(move.backwardHexes
+            ? { backwardHexes: [...move.backwardHexes] }
+            : {}),
         });
       },
       commitComposedVolley: () => {

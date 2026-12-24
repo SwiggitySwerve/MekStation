@@ -186,6 +186,16 @@ describe('combat movement baseline schema pack', () => {
     },
   );
 
+  it('accepts the backward entries of a mixed move', () => {
+    const payload = {
+      ...clone(LEGACY_MOVEMENT_DECLARED_PAYLOAD),
+      backwardHexes: [1],
+    };
+    expect(() =>
+      registry.upcast('movement_declared', 1, payload),
+    ).not.toThrow();
+  });
+
   it('fails closed on unknown discriminants and unknown versions', () => {
     expect(() => registry.upcast('movement_undone', 1, {})).toThrow(
       UnsupportedReplayHistoryError,

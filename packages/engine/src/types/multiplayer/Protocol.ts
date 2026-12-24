@@ -169,6 +169,8 @@ export const MoveIntentSchema = z.object({
   movementType: z.string().min(1),
   /** The unit walks backwards. */
   backward: z.boolean().optional(),
+  /** Path indexes walked backwards in a move that also goes forwards. */
+  backwardHexes: z.array(z.number().int().min(1)).max(100).optional(),
   hullDownEntryAttempt: z.boolean().optional(),
 });
 

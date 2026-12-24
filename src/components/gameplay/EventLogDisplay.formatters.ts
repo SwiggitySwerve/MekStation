@@ -197,10 +197,16 @@ function formatMovementDeclared(event: IGameEvent): IEventFormatParts {
     movementType: string;
     mpUsed: number;
     backward?: true;
+    backwardHexes?: readonly number[];
   };
+  const way = payload.backward
+    ? ' backwards'
+    : payload.backwardHexes
+      ? ' partly backwards'
+      : '';
   return {
     unitId: payload.unitId,
-    text: `${MOVED[payload.movementType] ?? 'Moved'}${payload.backward ? ' backwards' : ''} (${payload.mpUsed} MP)`,
+    text: `${MOVED[payload.movementType] ?? 'Moved'}${way} (${payload.mpUsed} MP)`,
   };
 }
 

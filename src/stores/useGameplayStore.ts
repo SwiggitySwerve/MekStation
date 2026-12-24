@@ -738,6 +738,7 @@ const gameplayStateCreator: StateCreator<GameplayStore> = (set, get) => ({
         movementType: declaration.movementType,
         path: declaration.path,
         backward: declaration.backward,
+        backwardHexes: declaration.backwardHexes,
       },
     });
     if (commitPlannedMovementLogic(get, set)) {

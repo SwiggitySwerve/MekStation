@@ -138,6 +138,7 @@ export function planInteractiveMovementChecks(
     mpUsed: decompositionMpUsed,
     path: declared.path,
     backward: declared.backward,
+    backwardHexes: declared.backwardHexes,
     grid,
     movementCapability: effectiveCapability,
     turnRules,

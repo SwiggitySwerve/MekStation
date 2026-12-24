@@ -46,7 +46,7 @@ const ENGINE_INTENT_HANDLERS: EngineIntentHandlers = {
       );
       return;
     }
-    if (intent.backward) {
+    if (intent.backward || intent.backwardHexes) {
       session.applyMovement(
         intent.unitId,
         intent.to,
@@ -54,7 +54,7 @@ const ENGINE_INTENT_HANDLERS: EngineIntentHandlers = {
         movementType,
         intent.path,
         undefined,
-        { backward: true },
+        { backward: intent.backward, backwardHexes: intent.backwardHexes },
       );
     } else if (intent.path) {
       session.applyMovement(

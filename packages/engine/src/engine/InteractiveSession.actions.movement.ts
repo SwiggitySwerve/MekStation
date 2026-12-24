@@ -46,6 +46,7 @@ import {
 } from '@/utils/gameplay/movement/conversionAccounting';
 import { pendingRuntimeMovementOptions } from '@/utils/gameplay/movement/declaredOptions';
 import { hexesEnteredAlongPath } from '@/utils/gameplay/movement/eventPath';
+import { hexesMovedSinceGearChange } from '@/utils/gameplay/movement/mixedMove';
 import { appendMovementBoosterChecks } from '@/utils/gameplay/movementBoosterCheck';
 import { movementAttemptsStandUp } from '@/utils/gameplay/standUpRules';
 
@@ -67,6 +68,8 @@ export interface IApplyMovementInput {
   readonly path?: readonly IHexCoordinate[];
   /** The unit walks backwards to `to`. */
   readonly backward?: boolean;
+  /** Path indexes entered backwards, for a move that mixes the two. */
+  readonly backwardHexes?: readonly number[];
   /** Optional authoritative roller for stand-up PSR resolution. */
   readonly diceRoller?: DiceRoller;
   /** Normal GET_UP or TacOps CAREFUL_STAND for prone stand-up attempts. */
@@ -115,6 +118,7 @@ export function applyInteractiveSessionMovement(
     capability: movementCapability,
     path: input.path,
     backward: input.backward,
+    backwardHexes: input.backwardHexes,
     standUpMode: input.standUpMode,
     hasJustStood,
     environmentalConditions: input.session.config.environmentalConditions,
@@ -307,7 +311,8 @@ export function applyInteractiveSessionMovement(
     validation.path,
     {
       movementByUnit: input.movementByUnit,
-      backward: input.backward,
+      backward: input.backward || validation.backward,
+      backwardHexes: validation.backwardHexes,
       standUpAttempt,
       standUpSucceeded,
       standUpMode,
@@ -316,7 +321,10 @@ export function applyInteractiveSessionMovement(
         pendingConversion,
         pendingAltitudeControl,
       ),
-      hexesMoved: hexesEnteredAlongPath(validation.path),
+      hexesMoved: hexesMovedSinceGearChange(
+        validation.path,
+        validation.backwardHexes,
+      ),
     },
   );
   session = appendInteractiveMovementTerrainEffects(session, {

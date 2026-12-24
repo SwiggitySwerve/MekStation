@@ -58,6 +58,7 @@ export interface IDeclareMovementPayload {
   readonly facing: number;
   readonly movementType: string;
   readonly backward?: boolean;
+  readonly backwardHexes?: readonly number[];
   readonly hullDownEntryAttempt?: boolean;
 }
 
@@ -395,6 +396,9 @@ function toMoveIntent(payload: unknown): IIntentPayload | null {
     facing: ((Math.trunc(facing) % 6) + 6) % 6,
     movementType,
     ...(payload.backward !== undefined ? { backward: payload.backward } : {}),
+    ...(payload.backwardHexes !== undefined
+      ? { backwardHexes: payload.backwardHexes }
+      : {}),
     ...(hullDownEntryAttempt !== undefined ? { hullDownEntryAttempt } : {}),
   });
   return result.success ? result.data : null;

@@ -39,6 +39,11 @@ export interface IMovementDeclaredPayload {
   readonly path?: readonly IHexCoordinate[];
   /** The unit walked backwards. Absent on every other move. */
   readonly backward?: true;
+  /**
+   * Path indexes entered backwards in a move that also went forwards (see
+   * `movement/mixedMove.ts`). Absent on every other move.
+   */
+  readonly backwardHexes?: readonly number[];
   /** MP spent */
   readonly mpUsed: number;
   /** Heat generated */
@@ -56,7 +61,8 @@ export interface IMovementDeclaredPayload {
   /**
    * Per `enrich-movement-declared-with-chain-and-displacement` (movement-system
    * delta — Movement Decomposition Fields): total hex transitions in the
-   * move (`path.length - 1`). Equals the count of forward + backward +
+   * move (`path.length - 1`; in a mixed move only those since the last change
+   * between forwards and backwards). Equals the count of forward + backward +
    * lateral + jump steps that result in a hex-position change. Optional
    * for legacy event-stream compat.
    */
