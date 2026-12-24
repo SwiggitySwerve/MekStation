@@ -49,6 +49,7 @@ import type {
   IHistoryBranchStoreReadiness,
   IParticipantDeliveryCursorPort,
 } from '@/lib/events/storeCapabilityPorts';
+import type { DoorRecordAnswer } from '@/lib/multiplayer/homeDoorGame';
 import type {
   IMatchCommandBatch,
   IMatchCommandReceipt,
@@ -143,7 +144,10 @@ import {
   MatchRecordBook,
   migrateMatchRecords,
 } from './DurableMatchStore.record';
-import { MatchRecordExchange } from './DurableMatchStore.recordExchange';
+import {
+  MatchRecordExchange,
+  type IAdoptedMatchRecord,
+} from './DurableMatchStore.recordExchange';
 import {
   COMBAT_OUTCOME_COLUMNS,
   EVENTS_SUPERSEDED_TABLE,
@@ -1768,6 +1772,25 @@ export class DurableMatchStore
         return result;
       })
       .immediate();
+
+  /** Begins to keep, or catches up, the record of a match another device leads. */
+  adoptMatchRecord = (input: IAdoptedMatchRecord): MatchRecordCatchUp =>
+    this.db
+      .transaction(() => this.exchange.adopt(input, this.receiveMatchRecord))
+      .immediate();
+
+  /** One page of `copyMatchRecord`, as the home door answers it. */
+  matchRecordPage = (matchId: string, from: number): DoorRecordAnswer =>
+    this.exchange.page(matchId, from);
+
+  /** The public key this computer signs its records with. */
+  recordKey = (): string => this.record.publicKey();
+
+  /** Deletes a kept copy; never a match that is led here. */
+  forgetKeptRecord = (matchId: string): void => this.exchange.forget(matchId);
+
+  /** Where a kept record was taken from; null for a match led here. */
+  keptFrom = (matchId: string): string | null => this.record.keptFrom(matchId);
 
   readMatchRecordState = (matchId: string): IMatchRecordState | null =>
     this.record.lastState(matchId);

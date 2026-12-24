@@ -23,6 +23,7 @@ import type {
   IEventHistoryBranchPort,
   IParticipantDeliveryCursorPort,
 } from '@/lib/events/storeCapabilityPorts';
+import type { DoorRecordAnswer } from '@/lib/multiplayer/homeDoorGame';
 import type {
   IMatchCommandBatch,
   IMatchCommandReceipt,
@@ -735,6 +736,12 @@ export interface IMatchStore
    * store that forgets its matches with the process has nothing to check.
    */
   checkMatchRecord?(matchId: string): MatchRecordCheck;
+
+  /** One page of the record, as the home door gives it to a friend's device. */
+  matchRecordPage?(matchId: string, from: number): DoorRecordAnswer;
+
+  /** The public key this computer signs its records with. */
+  recordKey?(): string;
 
   /** The state digest recorded with the newest entry, if there is one. */
   readMatchRecordState?(matchId: string): IMatchRecordState | null;
