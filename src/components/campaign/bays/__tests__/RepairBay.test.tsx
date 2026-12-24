@@ -199,4 +199,59 @@ describe('RepairBay', () => {
       'repair-unit-group-unit-locust',
     );
   });
+
+  const rowOf = (unitId: string) =>
+    screen.getByTestId(`repair-unit-group-${unitId}`);
+
+  it('closes each unit row when there is more than one unit', () => {
+    render(
+      <RepairBay
+        units={SAMPLE_ROSTER_UNITS}
+        repairBay={SAMPLE_REPAIR_BAY}
+        onReorder={() => {}}
+      />,
+    );
+    expect(rowOf('unit-atlas').tagName).toBe('DETAILS');
+    expect(rowOf('unit-atlas')).not.toHaveAttribute('open');
+    expect(rowOf('unit-locust')).not.toHaveAttribute('open');
+  });
+
+  it('opens the row of the focused unit only', () => {
+    render(
+      <RepairBay
+        units={SAMPLE_ROSTER_UNITS}
+        repairBay={SAMPLE_REPAIR_BAY}
+        onReorder={() => {}}
+        focusUnitId="unit-locust"
+      />,
+    );
+    expect(rowOf('unit-locust')).toHaveAttribute('open');
+    expect(rowOf('unit-atlas')).not.toHaveAttribute('open');
+  });
+
+  it('opens the row when there is only one unit', () => {
+    render(
+      <RepairBay
+        units={SAMPLE_ROSTER_UNITS}
+        repairBay={SAMPLE_REPAIR_BAY.slice(0, 3)}
+        onReorder={() => {}}
+      />,
+    );
+    expect(rowOf('unit-atlas')).toHaveAttribute('open');
+  });
+
+  it('sums up jobs, hours and jobs waiting for parts on the closed row', () => {
+    render(
+      <RepairBay
+        units={SAMPLE_ROSTER_UNITS}
+        repairBay={SAMPLE_REPAIR_BAY}
+        onReorder={() => {}}
+      />,
+    );
+    const summary = rowOf('unit-atlas').querySelector('summary');
+    expect(summary).toHaveTextContent('Atlas');
+    expect(summary).toHaveTextContent('3 tickets');
+    expect(summary).toHaveTextContent('36h');
+    expect(summary).toHaveTextContent('1 waiting for parts');
+  });
 });

@@ -2,7 +2,7 @@
  * Repair Bay
  *
  * The repair-ticket queue (CP2a — `add-campaign-bay-ui`, design D3).
- * Renders `ICampaignInventory.repairBay` grouped by unit; each ticket
+ * Renders `ICampaignInventory.repairBay` as one collapsible row per unit; each ticket
  * shows its kind, location, expected hours, parts-ready flag, and status.
  *
  * The one mutation is priority reorder — the player moves a ticket up or
@@ -25,9 +25,16 @@ import {
   repairStatusDisplayLabel,
   unitLocationDisplayLabel,
 } from '@/components/campaign/campaignStatusLabels';
-import { Badge, buttonClasses, EmptyState, IconButton } from '@/components/ui';
+import {
+  Badge,
+  buttonClasses,
+  Disclosure,
+  EmptyState,
+  IconButton,
+} from '@/components/ui';
 import { groupRepairBayByUnit } from '@/lib/campaign/bays/campaignBaySelectors';
 import { formatTechHours } from '@/lib/campaign/repair/techHours';
+import { plural } from '@/utils/formatting/plural';
 
 const STATUS_VARIANT = {
   done: 'emerald',
@@ -162,6 +169,10 @@ interface RepairUnitGroupProps {
   readonly tickets: readonly IRepairBayItem[];
   /** Ids of the tickets the campaign's stores can fill. */
   readonly inStores?: ReadonlySet<string>;
+  /** Hours still to work, by ticket id, for tickets already started. */
+  readonly hoursLeft?: ReadonlyMap<string, number>;
+  /** True to show the tickets without the player opening the row. */
+  readonly open: boolean;
   /**
    * Reorder callback — receives the full post-move ticket-id order for
    * this unit group.
@@ -170,7 +181,8 @@ interface RepairUnitGroupProps {
 }
 
 /**
- * One unit's repair-ticket group. Reorder swaps adjacent tickets and
+ * One unit's repair tickets under a row that opens and closes. The row sums
+ * up the tickets, their hours and how many lack parts. Reorder swaps adjacent tickets and
  * hands the full new order up to the page, which persists it.
  */
 function RepairUnitGroup({
@@ -178,8 +190,18 @@ function RepairUnitGroup({
   unitName,
   tickets,
   inStores,
+  hoursLeft,
+  open,
   onReorder,
 }: RepairUnitGroupProps): React.ReactElement {
+  const hours = tickets.reduce(
+    (sum, t) => sum + (hoursLeft?.get(t.ticketId) ?? t.expectedHours),
+    0,
+  );
+  const waiting = tickets.filter(
+    (t) => !t.partsReady && !inStores?.has(t.ticketId),
+  ).length;
+
   /** Swap the tickets at `index` and `index + delta`, then persist. */
   const move = (index: number, delta: number): void => {
     const target = index + delta;
@@ -191,13 +213,29 @@ function RepairUnitGroup({
   };
 
   return (
-    <div className="space-y-2" data-testid={`repair-unit-group-${unitId}`}>
-      <h3 className="text-text-theme-primary text-sm font-semibold">
-        {unitName ?? 'Unit no longer on the roster'}
-        <span className="text-text-theme-muted ml-2 text-xs font-normal">
-          {tickets.length} {tickets.length === 1 ? 'ticket' : 'tickets'}
+    <Disclosure
+      // Left unset when closed, so the browser keeps what the player opened.
+      open={open || undefined}
+      data-testid={`repair-unit-group-${unitId}`}
+      title={
+        <span className="flex min-w-0 flex-wrap items-baseline gap-x-3">
+          <h3 className="text-text-theme-primary text-sm font-semibold">
+            {unitName ?? 'Unit no longer on the roster'}
+          </h3>
+          <span className="text-text-theme-muted text-xs font-normal">
+            {plural(tickets.length, 'ticket')}
+          </span>
+          <span className="text-text-theme-muted text-xs font-normal">
+            {formatTechHours(hours)}h left
+          </span>
+          {waiting > 0 && (
+            <span className="text-xs font-normal text-amber-400">
+              {waiting} waiting for parts
+            </span>
+          )}
         </span>
-      </h3>
+      }
+    >
       <ul className="space-y-2">
         {tickets.map((ticket, index) => (
           <RepairTicketRow
@@ -211,7 +249,7 @@ function RepairUnitGroup({
           />
         ))}
       </ul>
-    </div>
+    </Disclosure>
   );
 }
 
@@ -226,6 +264,8 @@ export interface RepairBayProps {
   readonly units: readonly Pick<IRosterUnitProjection, 'unitId' | 'unitName'>[];
   /** Ids of the tickets the campaign's stores can fill. */
   readonly inStores?: ReadonlySet<string>;
+  /** Hours still to work, by ticket id, for tickets already started. */
+  readonly hoursLeft?: ReadonlyMap<string, number>;
   /**
    * Persist a reorder — receives the new ticket-id order for one unit
    * group. The page wires this to `reorderRepairTicketPriority`.
@@ -249,6 +289,7 @@ export function RepairBay({
   repairBay,
   units,
   inStores,
+  hoursLeft,
   onReorder,
   focusUnitId,
   campaignId,
@@ -284,7 +325,7 @@ export function RepairBay({
   });
 
   return (
-    <div className="space-y-6" data-testid="repair-bay-queue">
+    <div className="space-y-2" data-testid="repair-bay-queue">
       {unitIds.map((unitId) => (
         <RepairUnitGroup
           key={unitId}
@@ -292,6 +333,8 @@ export function RepairBay({
           unitName={units.find((unit) => unit.unitId === unitId)?.unitName}
           tickets={grouped.get(unitId) ?? []}
           inStores={inStores}
+          hoursLeft={hoursLeft}
+          open={unitIds.length === 1 || unitId === focusUnitId}
           onReorder={onReorder}
         />
       ))}
