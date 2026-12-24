@@ -116,6 +116,7 @@
   "scripts/miniatures/__tests__/galleryArmPair.test.ts": 680,
   "scripts/miniatures/__tests__/galleryArmPodRows.test.ts": 2420,
   "scripts/miniatures/__tests__/galleryAssassinGuns.test.ts": 11000,
+  "scripts/miniatures/__tests__/galleryAtlasGuns.test.ts": 18000,
   "scripts/miniatures/__tests__/galleryBarrelAxis.test.ts": 1340,
   "scripts/miniatures/__tests__/galleryBarrelFit.test.ts": 2100,
   "scripts/miniatures/__tests__/galleryBarrelLip.test.ts": 730,

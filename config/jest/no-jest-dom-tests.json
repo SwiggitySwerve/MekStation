@@ -2815,6 +2815,7 @@
   "scripts/miniatures/__tests__/galleryAssassinGuns.test.ts",
   "scripts/miniatures/__tests__/galleryAssassinPods.test.ts",
   "scripts/miniatures/__tests__/galleryAtlasDishCuts.test.ts",
+  "scripts/miniatures/__tests__/galleryAtlasGuns.test.ts",
   "scripts/miniatures/__tests__/galleryBarrelAxis.test.ts",
   "scripts/miniatures/__tests__/galleryBarrelFit.test.ts",
   "scripts/miniatures/__tests__/galleryBarrelLip.test.ts",
