@@ -396,6 +396,68 @@ describe.each(['snapshot', 'journal'] as const)('%s campaign', (mode) => {
     ).toMatchObject({ pilotRef: alphaPilot });
   });
 
+  it('lets the tank crew of an older save leave its seat and come back', () => {
+    const access = freshAccess();
+    const input = twoUnitCompany();
+    enrollSoloWorkspace(
+      access,
+      {
+        ...input,
+        selectedUnits: [
+          {
+            id: 'alpha',
+            unitRef: 'vehicles:scorpion-light-tank',
+            name: 'Scorpion Light Tank',
+            tonnage: 25,
+          },
+          input.selectedUnits[1],
+        ],
+      },
+      mode,
+    );
+    const [, crew, relief] = soloOperationDesk(access).pilots.map(
+      (p) => p.pilotId,
+    );
+    const db = soloDatabase();
+    db.transaction(() => {
+      const source = readSoloSource(db, access);
+      const { body } = source.record;
+      const roster = body.rosterProjection!;
+      saveSoloProgress(db, access, source, {
+        ...body,
+        // The older shape: no trade with the limits, and everyone a "Pilot".
+        unitMaxStates: Object.fromEntries(
+          Object.entries(body.unitMaxStates!).map(([id, limits]) => {
+            const { crewRole: _trade, ...older } = limits;
+            return [id, older];
+          }),
+        ),
+        rosterProjection: {
+          ...roster,
+          pilots: roster.pilots.map((p) => ({
+            ...p,
+            primaryRole:
+              p.pilotId === relief
+                ? CampaignPersonnelRole.VEHICLE_DRIVER
+                : CampaignPersonnelRole.PILOT,
+          })),
+        },
+      });
+    }).immediate();
+    restart();
+    const roles = () =>
+      soloOperationDesk(access).pilots.map((p) => p.primaryRole);
+    const updated = ['Pilot', 'Vehicle Driver', 'Vehicle Driver'];
+    expect(roles()).toEqual(updated);
+    assign(access, 'alpha', relief);
+    restart();
+    expect(roles()).toEqual(updated);
+    assign(access, 'alpha', crew);
+    expect(
+      soloOperationDesk(access).units.find((u) => u.unit.unitId === 'alpha'),
+    ).toMatchObject({ unit: { pilotId: crew } });
+  });
+
   it('lets the surviving pilot of a destroyed unit take over another one, and no other seated pilot', async () => {
     const { access, alphaPilot, bravoPilot, reserve } = enroll(mode);
     // Both keep the other's machine while it still runs.

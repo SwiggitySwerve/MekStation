@@ -30,7 +30,7 @@ import { isContract } from '@/types/campaign/Mission';
 import { GameStatus } from '@/types/gameplay';
 
 import { soloDatabase } from '../authority/soloAuthority';
-import { soloCrewTrade } from '../authority/soloCrewTrade';
+import { soloCrewRoster, soloCrewTrade } from '../authority/soloCrewTrade';
 import { soloRecoveryQuotes } from '../authority/soloRecovery';
 import { assertSoloWorkspace } from '../authority/soloWorkspace';
 import { readSoloEncounterSnapshot } from './soloEncounter';
@@ -111,9 +111,10 @@ export function soloOperationDesk(
         journalState,
       } = source;
       const ruleMigration = campaignRuleNotice(db, source.record);
-      const roster = body.rosterProjection;
-      if (!roster || roster.campaignId !== campaignId)
+      const saved = body.rosterProjection;
+      if (!saved || saved.campaignId !== campaignId)
         throw new Error('Missing campaign roster');
+      const roster = soloCrewRoster(db, body, saved);
       const authority = projectReadinessAuthority(
         journalState ? { kind: 'journal' } : { kind: 'snapshot' },
         journalState?.rosterUnits,

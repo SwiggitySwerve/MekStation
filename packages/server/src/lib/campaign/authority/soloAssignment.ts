@@ -28,7 +28,7 @@ import {
   assertSoloOperationHead,
   soloDatabase,
 } from './soloAuthority';
-import { soloCrewTrade } from './soloCrewTrade';
+import { soloCrewRoster, soloCrewTrade } from './soloCrewTrade';
 import { saveSoloProgress } from './soloProgress';
 import { assertSoloWorkspace } from './soloWorkspace';
 
@@ -45,7 +45,7 @@ export function assignSoloPilot(
     assertSoloWorkspace(access);
     const source = readSoloSource(db, access);
     const { body, campaignId } = source.record;
-    const roster = soloRoster(body);
+    const roster = soloCrewRoster(db, body, soloRoster(body));
     const { units, pilots } = roster;
     const unit = units.find((u) => u.unitId === unitId);
     const pilot = pilots.find((p) => p.pilotId === pilotId);

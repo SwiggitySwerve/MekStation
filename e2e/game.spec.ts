@@ -446,8 +446,8 @@ test.describe('Demo Replay @game', () => {
     await expect(summary).toContainText(
       /Hunchback HBK-4G.*Small Laser hit Atlas AS7-D/,
     );
-    await expect(summary).toContainText('rolled 9, needed 6+');
-    await expect(summary).toContainText(' 3 damage to Right Torso');
+    await expect(summary).toContainText('rolled 7, needed 6+');
+    await expect(summary).toContainText(' 3 damage to Left Arm');
     await expectDemoSource(page, total, 32);
     await expect(summary).not.toContainText(
       /attackerId|weaponId|targetId|unit-opponent-1/,

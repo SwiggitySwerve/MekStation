@@ -67,6 +67,7 @@ import {
   isPendingWriteConflict,
   reduceCampaignSaveState,
 } from './campaignSaveState';
+import { updateSeatTrades } from './campaignSeatTrades';
 import {
   getCampaignStoreForRoster,
   installServerCampaign,
@@ -541,6 +542,16 @@ function rosterUnitsOf(
       source: 'server-roster-projection-load',
     },
   );
+}
+
+/**
+ * Brings an older campaign up to date once its roster is restored: the trades
+ * of its crews, then legacy session-keyed combat states (T1). Both are
+ * ordinary edits after the load, so autosave persists them.
+ */
+async function updateLoadedCampaign(): Promise<void> {
+  if (updateSeatTrades()) useCampaignPersistenceStore.getState().markDirty();
+  await ensureCampaignCombatStateMigration();
 }
 
 /** A retained campaign keeps its own roster, even an intentionally empty one. */
@@ -1170,7 +1181,7 @@ async function runLoad(
         if (!current()) return false;
         // The row is now the token's base, so the ordinary save is owed.
         armAutoSaveTimer(set, get);
-        await ensureCampaignCombatStateMigration();
+        await updateLoadedCampaign();
         return true;
       }
       // Task 1.3: the cache is keyed, so "is this copy the same thing?"
@@ -1268,9 +1279,7 @@ async function runLoad(
         campaign: loadedCampaign,
         keepsUnsaved: (refresh && cacheStands) || editedSinceInstall,
       });
-      // T1: migrate legacy session-keyed combat states once the roster is
-      // restored; an ordinary edit after the load, so autosave persists it.
-      if (current()) await ensureCampaignCombatStateMigration();
+      if (current()) await updateLoadedCampaign();
       return true;
     } catch (error) {
       const message = error instanceof Error ? error.message : 'load failed';
