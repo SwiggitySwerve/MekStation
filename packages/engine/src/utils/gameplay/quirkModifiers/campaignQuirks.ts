@@ -17,6 +17,7 @@ import {
   CORE_WATER,
 } from '../coreRules';
 import { ECM_LINE_ENDS_ONLY } from '../electronicWarfare/lineRule';
+import { START_FIRES } from '../hexFireId';
 import {
   TACOPS_SPRINT,
   WALK_BACKWARDS_LEVELS,
@@ -34,6 +35,7 @@ type QuirkOption = Pick<ICampaignOptions, 'playWithoutQuirks'>;
 const RULE_OF_OPTION = {
   playWithoutQuirks: QUIRKS_OFF,
   calledShots: CALLED_SHOTS,
+  startingFires: START_FIRES,
   cappedAmmoExplosions: CAPPED_AMMO_EXPLOSIONS,
   narcImprovesToHit: NARC_TO_HIT,
   atmGroupsOfSix: ATM_GROUPS_OF_SIX,

@@ -296,14 +296,16 @@ export const SlotRow = memo(function SlotRow({
         onKeyDown={(e) => {
           handleSlotKeyDown(e, { canUnassign, onClick, onRemove });
         }}
-        onDragStart={(e) =>
+        onDragStart={(e) => {
+          // A finger held long enough has opened the menu before it moves.
+          setContextMenu(null);
           handleSlotDragStart(e, {
             canDrag,
             equipmentId: slot.equipmentId,
             onDragStart: onDragStartProp,
             setIsDragging,
-          })
-        }
+          });
+        }}
         onDragEnd={() => setIsDragging(false)}
         onDragOver={(e) => {
           e.preventDefault();

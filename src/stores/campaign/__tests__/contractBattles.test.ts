@@ -197,6 +197,21 @@ it('lets a declined battle count as lost, once', () => {
   expect(contract().status).toBe(MissionStatus.FAILED);
 });
 
+it('cannot decline a battle whose result is waiting to be applied', () => {
+  untilBattle();
+  const [battle] = openBattles(contract());
+  state().enqueueOutcome({
+    matchId: 'match-waiting',
+    contractId: CONTRACT,
+    scenarioId: battle.id,
+  } as ICombatOutcome);
+  expect(declineContractBattle(CONTRACT, battle.id)).toEqual({
+    applied: false,
+    reason: 'This battle was fought. Its result is waiting to be applied.',
+  });
+  expect(openBattles(contract())).toEqual([battle]);
+});
+
 it('sends an assigned force only against its own contract', () => {
   const rootId = state().campaign!.rootForceId;
   const second = { ...contract(), id: 'contract-2', name: 'Garrison' };

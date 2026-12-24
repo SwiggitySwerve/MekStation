@@ -269,6 +269,7 @@ export const UNIT_RULES = {
       location: 'identified',
       cascadedTo: 'identified',
       viaTransfer: 'exact',
+      blownOff: 'identified',
     } satisfies Record<keyof ILocationDestroyedPayload, Field>,
     'identified',
   ),

@@ -49,6 +49,8 @@ export function minefieldAfterDetonation(options: {
     reason: 'movement_detonation',
     sourceUnitId: unitId,
   } as const;
+  // An EMP field goes off once (TWGameManager.java:8569-8580).
+  if (minefield.type === 'emp') return { operation: 'remove', ...detonation };
   const reduced = reduceRepresentedMinefieldDensity(minefield, d6Roller);
   if (reduced) {
     return isRepresentedDepletedMinefield(reduced)
@@ -94,7 +96,12 @@ export function minefieldAt(
     coord,
     options.isGroundEntry,
   );
-  if (stateMinefield) return stateMinefield;
+  if (stateMinefield) {
+    // An EMP mine does not work under water (TWGameManager.java:8544-8550).
+    return stateMinefield.effect === 'emp-effect' && isUnderWater(grid, coord)
+      ? undefined
+      : stateMinefield;
+  }
 
   const mineFeature = mineFeatureAt(grid, coord, options.terrainEntered);
   if (!mineFeature) return undefined;
@@ -268,7 +275,6 @@ function isRepresentedDensityReducingMinefieldType(
 ): boolean {
   return (
     isRepresentedConventionalMinefieldType(type) ||
-    type === 'emp' ||
     type === 'inferno' ||
     type === 'active'
   );
@@ -305,6 +311,18 @@ function mineFeatureAt(
   );
   return enteredFeatures.find(
     (feature) => feature.type === TerrainType.Mines && feature.level > 0,
+  );
+}
+
+/** Water with neither pavement nor ice over it. */
+function isUnderWater(grid: IHexGrid, coord: IHexCoordinate): boolean {
+  const types = terrainFeaturesFromTag(terrainAt(grid, coord)).map(
+    ({ type }) => type,
+  );
+  return (
+    types.includes(TerrainType.Water) &&
+    !types.includes(TerrainType.Pavement) &&
+    !types.includes(TerrainType.Ice)
   );
 }
 

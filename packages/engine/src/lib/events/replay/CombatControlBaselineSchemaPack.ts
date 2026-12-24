@@ -65,6 +65,14 @@ const gmCorrectionAppliedSchema = z.discriminatedUnion('family', [
     .strict(),
   z
     .object({
+      family: z.literal('ammo'),
+      unitId: z.string().min(1),
+      binId: z.string().min(1),
+      remainingRounds: z.number().int().nonnegative(),
+    })
+    .strict(),
+  z
+    .object({
       family: z.literal('initiative'),
       winner: z.nativeEnum(GameSide),
       firstMover: z.nativeEnum(GameSide),

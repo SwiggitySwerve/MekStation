@@ -209,10 +209,14 @@ function describePhysicalAttack({
   selectedMeleeTarget,
 }: PhysicalAttackDescriptionArgs): string {
   const target = meleeTargets.find((t) => t.id === selectedMeleeTarget?.id);
-  return `${attackTypeLabel(
+  const label = attackTypeLabel(
     physicalAttackPlan.attackType ?? 'punch',
     physicalAttackPlan.limb ?? undefined,
-  )} vs ${target?.name ?? 'target'}`;
+  );
+  // Picking a club up is aimed at no one.
+  return physicalAttackPlan.attackType === 'find-club'
+    ? label
+    : `${label} vs ${target?.name ?? 'target'}`;
 }
 
 function committedPhysicalAttackSummary(

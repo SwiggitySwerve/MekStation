@@ -33,6 +33,7 @@ import {
   isFirstOfYear,
 } from '../dayPipeline';
 import { housingStandingMultiplier } from '../factionStanding/housingStanding';
+import { planetaryCostShare } from '../planetaryCostReductions';
 
 interface FinancialStepResult {
   readonly events: IDayEvent[];
@@ -219,7 +220,9 @@ function processDailyMaintenance(
     return { events: [], campaign };
   }
 
-  const totalMaintenance = new Money(today.costOf(allUnitIds));
+  const totalMaintenance = new Money(
+    today.costOf(allUnitIds, planetaryCostShare(campaign, 'maintenance', date)),
+  );
 
   return charge(campaign, {
     id: `tx-maintenance-${date.toISOString()}`,

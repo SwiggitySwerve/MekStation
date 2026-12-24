@@ -25,10 +25,12 @@ import { refitPartsCost } from '@/lib/campaign/refit/refitParts';
 import { DEFAULT_UNIT_CONFIGURATION } from '@/lib/campaign/refit/unitConfiguration';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
+import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import {
   commitRefitOrder,
   quoteRefit,
 } from '@/stores/campaign/campaignRefitActions';
+import { registerCampaignStoreAccessor } from '@/stores/campaign/campaignStoreAccessor';
 import { UnitStoreContext, createUnitStore } from '@/stores/useUnitStore';
 import { createDefaultCampaignOptions } from '@/types/campaign/createDefaultCampaignOptions';
 import { RefitClass } from '@/types/campaign/Refit';
@@ -71,6 +73,7 @@ jest.mock('@/lib/campaign/customizer/campaignCustomizerNavigation', () => ({
 jest.mock('@/stores/campaign/campaignRefitActions', () => ({
   commitRefitOrder: jest.fn(),
   quoteRefit: jest.fn(),
+  refitNeedsStarMap: () => false,
 }));
 
 const mockSaveCampaign = jest.fn();
@@ -189,6 +192,28 @@ describe('CampaignRefitCommandBar', () => {
     });
   });
 
+  it('says only published refits may be ordered, and blocks any other', async () => {
+    jest.spyOn(getCanonicalUnitService(), 'getIndex').mockResolvedValue([]);
+    registerCampaignStoreAccessor(
+      () =>
+        ({
+          getState: () => ({
+            campaign: { options: { publishedRefitsOnly: true } },
+          }),
+        }) as never,
+    );
+    renderCommandBar({ changed: true });
+
+    await waitFor(() =>
+      expect(screen.getByTestId('campaign-refit-published')).toHaveTextContent(
+        'there is no published',
+      ),
+    );
+    expect(screen.getByTestId('campaign-refit-unpublished')).toBeVisible();
+    expect(screen.getByTestId('campaign-refit-save')).toBeDisabled();
+    registerCampaignStoreAccessor(() => null as never);
+  });
+
   it('commits a valid campaign-origin edit as a refit order and returns to readiness', async () => {
     renderCommandBar({ changed: true });
 
@@ -273,6 +298,17 @@ describe('CampaignRefitCommandBar', () => {
       'This unit already has an open refit order.',
     );
     expect(mockSaveCampaign).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [10, 'must roll 10 or more on two dice'],
+    [1, 'must roll 3 or more on two dice'],
+    [13, 'it has to be done twice'],
+  ])('says what a roll of %i asks of the technician', (target, words) => {
+    const quote = { price: 0, fromStores: [], limits: [], target };
+    jest.mocked(quoteRefit).mockReturnValue(quote);
+    renderCommandBar({ changed: true });
+    expect(screen.getByTestId('campaign-refit-check')).toHaveTextContent(words);
   });
 
   it('shows the price, and refuses a refit the campaign cannot pay for', () => {

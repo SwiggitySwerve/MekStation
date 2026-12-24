@@ -18,7 +18,11 @@ import { BattleLogRow } from '../battleLog/BattleLogRow';
 import { replayLog } from '../battleLog/replayLogRows';
 import { getPhaseDisplayName } from '../EventLogDisplay.helpers';
 import { cellClass, panelClass, unitNames } from '../soloUnitDisplay';
-import { ReviewTableViewport } from './SoloBattleReview.sections';
+import {
+  NoValue,
+  pilotColumn,
+  ReviewTableViewport,
+} from './SoloBattleReview.sections';
 import { reviewUnitRows, sideLabel } from './soloReviewModel';
 
 export interface ISoloBattleReplayProps {
@@ -92,6 +96,7 @@ function ReplayCursor({
     [session.events],
   );
   const rows = reviewUnitRows(replay.currentState, session.units);
+  const people = pilotColumn(rows.map((row) => row.pilotOrCrew));
   const event = replay.currentEvent;
   const position = `Event ${replay.currentIndex + 1} of ${replay.totalEvents}`;
   // The log row that tells this event.
@@ -219,7 +224,7 @@ function ReplayCursor({
                 Structure
               </th>
               <th scope="col" className={`${cellClass} text-right`}>
-                Pilot Wounds
+                {people.heading}
               </th>
               <th scope="col" className={`${cellClass} text-left`}>
                 Status
@@ -239,10 +244,14 @@ function ReplayCursor({
                 <td className={cellClass}>{sideLabel(row.side)}</td>
                 <td className={cellClass}>{row.hex}</td>
                 <td className={cellClass}>{row.facing}</td>
-                <td className={`${cellClass} text-right`}>{row.heat}</td>
+                <td className={`${cellClass} text-right`}>
+                  {row.heat ?? <NoValue label="No heat scale" />}
+                </td>
                 <td className={`${cellClass} text-right`}>{row.armor}</td>
                 <td className={`${cellClass} text-right`}>{row.structure}</td>
-                <td className={`${cellClass} text-right`}>{row.pilotWounds}</td>
+                <td className={`${cellClass} text-right`}>
+                  {people.cell(row.pilotOrCrew)}
+                </td>
                 <td className={cellClass}>
                   <UnitEndSign
                     code={row.status.toLowerCase()}

@@ -15,6 +15,7 @@ import type {
 } from '@/types/gameplay/FogView';
 
 import { getActivePhaseUnitId } from '@/utils/gameplay/gameSessionActivation';
+import { coordToKey } from '@/utils/gameplay/hexMath';
 
 import type { SideKnowledge } from './knowledge';
 
@@ -51,6 +52,9 @@ const STATE_KEYS = {
   turnEvents: 'cut',
   terrainOverrides: 'cut',
   fogView: 'cut',
+  demolitionCharges: 'cut',
+  limbsInHex: 'cut',
+  windDirection: 'open',
   // Both name every unit of the battle and what it opened with.
   pointsAtOpening: 'never',
   crippleVictory: 'never',
@@ -178,6 +182,27 @@ function knownTerrain(
   );
 }
 
+/**
+ * What lies in the hexes where the audience has a unit, which can pick it up.
+ * Anywhere else a limb would tell of a unit that lost it out of sight.
+ */
+function limbsAtHand(
+  { units, limbsInHex }: IGameState,
+  own: ReadonlySet<string>,
+): IGameState['limbsInHex'] {
+  const at = new Set(
+    Object.values(units)
+      .filter(({ id }) => own.has(id))
+      .map(({ position }) => coordToKey(position)),
+  );
+  return (
+    limbsInHex &&
+    Object.fromEntries(
+      Object.entries(limbsInHex).filter(([hex]) => at.has(hex)),
+    )
+  );
+}
+
 /** Drops keys without a value, as JSON does, so views compare alike. */
 function asJson<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T;
@@ -236,6 +261,10 @@ export function buildFogView(source: IFogViewSource): IFogView {
         ),
       ),
       terrainOverrides: knownTerrain(source, own),
+      limbsInHex: limbsAtHand(state, own),
+      demolitionCharges: state.demolitionCharges?.filter(
+        ({ side }) => side === audience,
+      ),
       fogView: {
         contacts,
         activeSide: active?.side ?? null,

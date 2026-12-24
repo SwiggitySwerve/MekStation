@@ -46,6 +46,21 @@ export function physicalAttackLimbsUsedThisTurn(
   );
 }
 
+/**
+ * Whether the unit's melee is used up for the turn: the declarations are at
+ * its limit, or one of them picked up a club, which is all of its melee
+ * (TWRulesGame.java:73, a unit finding a club acts no more).
+ */
+export function physicalAttacksSpent(
+  declared: readonly { readonly attackType: string }[],
+  limit: number,
+): boolean {
+  return (
+    declared.length >= limit ||
+    declared.some(({ attackType }) => attackType === 'find-club')
+  );
+}
+
 export function physicalAttackLimbForDeclaration(
   attackType: PhysicalAttackType,
   options: {

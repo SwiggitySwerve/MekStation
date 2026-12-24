@@ -188,3 +188,41 @@ describe('a field of an enemy unit', () => {
     expect(viewWith(red, {}, 'watcher')).not.toMatch(/(blue|red)-[12]/);
   });
 });
+
+describe('what lies on the map', () => {
+  const place = ({ q, r }: IUnitGameState['position']) => `${q},${r}`;
+  const mine = session.currentState.units['blue-1'] as IUnitGameState;
+  const limbsInHex = { [place(mine.position)]: 1, [place(red.position)]: 1 };
+  const demolitionCharges = [GameSide.Player, GameSide.Opponent].map(
+    (side) => ({ hex: { q: 1, r: 1 }, side, damage: 10 }),
+  );
+  const state = (audience: GameSide | 'watcher') =>
+    buildFogView({
+      opening,
+      session: {
+        ...session,
+        currentState: {
+          ...session.currentState,
+          limbsInHex,
+          demolitionCharges,
+        },
+      },
+      audience,
+      contacts: {},
+    }).state;
+
+  it('is a limb only where the side has a unit, and only its own charges', () => {
+    expect(place(mine.position)).not.toBe(place(red.position));
+    expect(state(GameSide.Player)).toMatchObject({
+      limbsInHex: { [place(mine.position)]: 1 },
+      demolitionCharges: [demolitionCharges[0]],
+    });
+    expect(state(GameSide.Player).limbsInHex).not.toHaveProperty(
+      place(red.position),
+    );
+    expect(state('watcher')).toMatchObject({
+      limbsInHex: {},
+      demolitionCharges: [],
+    });
+  });
+});

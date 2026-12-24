@@ -21,6 +21,7 @@ import {
   type IHeatPayload,
   type IInitiativeOrderSetPayload,
   type IInitiativeRolledPayload,
+  type ILocationDestroyedPayload,
   type IMinefieldChangedPayload,
   type IMoraleShiftedPayload,
   type IMotiveDamagedPayload,
@@ -66,7 +67,9 @@ import {
   followSwarmHosts,
 } from '../battlearmor/swarmState';
 import { applyC3NetworkChosen } from '../c3Network/order';
+import { withImpHits } from '../damage/improvedMagneticPulse';
 import { withTargetHeat } from '../damage/targetHeat';
+import { chargesAfterBlast } from '../demolitionState';
 import { applyCoolingFlawChecked } from '../flawedCooling';
 import {
   applyAttackDeclared,
@@ -114,6 +117,7 @@ import {
   applyGroundObjectDropped,
   applyGroundObjectPickedUp,
 } from './groundObjects';
+import { applyLimbLeftInHex } from './improvisedClubs';
 import {
   applyGameCreated,
   applyGameEnded,
@@ -205,15 +209,22 @@ function applyShotsFired(
   };
 }
 
-/** A shot at a hex marks its weapon fired and spends a charged capacitor. */
+/**
+ * A shot at a hex marks its weapon fired and spends a charged capacitor; a
+ * demolition charge that went off is gone.
+ */
 function applyHexAttackResolved(
   state: IGameState,
-  { attackerId, weaponId, shotsFired }: IHexAttackResolvedPayload,
+  { attackerId, weaponId, shotsFired, hex }: IHexAttackResolvedPayload,
 ): IGameState {
-  return spendPpcCharge(
-    applyShotsFired(state, { attackerId, weaponId, shotsFired }),
-    attackerId,
+  return chargesAfterBlast(
+    spendPpcCharge(
+      applyShotsFired(state, { attackerId, weaponId, shotsFired }),
+      attackerId,
+      weaponId,
+    ),
     weaponId,
+    hex,
   );
 }
 
@@ -221,7 +232,7 @@ function applyAttackResolved(
   state: IGameState,
   payload: IAttackResolvedPayload,
 ): IGameState {
-  return withTargetHeat(
+  const resolved = withTargetHeat(
     spendPpcCharge(
       applyAttackResolvedEdgeSpend(applyShotsFired(state, payload), payload),
       payload.attackerId,
@@ -229,6 +240,12 @@ function applyAttackResolved(
     ),
     payload.targetId,
     payload.targetHeat,
+  );
+  return withImpHits(
+    resolved,
+    payload.targetId,
+    state.units[payload.attackerId]?.ammoState?.[payload.ammoBinId ?? ''],
+    payload.hit ? (payload.damage ?? 0) : 0,
   );
 }
 
@@ -316,6 +333,8 @@ const EVENT_HANDLERS: Partial<Record<GameEventType, EventHandler>> = {
   [GameEventType.PhysicalAttackDeclared]:
     withPayload<IPhysicalAttackDeclaredPayload>(applyPhysicalAttackDeclared),
   [GameEventType.PhysicalAttackLocked]: applyPhysicalAttackLocked,
+  [GameEventType.LocationDestroyed]:
+    withPayload<ILocationDestroyedPayload>(applyLimbLeftInHex),
   [GameEventType.PhysicalAttackResolved]:
     withPayload<IPhysicalAttackResolvedPayload>(applyPhysicalAttackResolved),
   [GameEventType.GroundObjectPickedUp]:

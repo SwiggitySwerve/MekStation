@@ -22,10 +22,7 @@ import {
   type IGameState,
 } from '@/types/gameplay/GameSessionInterfaces';
 import { type IHexGrid } from '@/types/gameplay/HexGridInterfaces';
-import {
-  resolveJumpShakeOff,
-  resolveSwarmDamage,
-} from '@/utils/gameplay/battlearmor/swarmSession';
+import { resolveJumpShakeOff } from '@/utils/gameplay/battlearmor/swarmSession';
 import { type D6Roller, diceRollerFromD6 } from '@/utils/gameplay/diceTypes';
 import {
   createGameSession,
@@ -39,6 +36,8 @@ import {
 import { rollSessionControlRolls } from '@/utils/gameplay/gameSessionControlRolls';
 import { createLocationIndexRollerFromD6 } from '@/utils/gameplay/gameSessionHeat.helpers';
 import { rollSessionStuckRecovery } from '@/utils/gameplay/gameSessionStuckRecovery';
+import { getGridTerrainHeatEffect } from '@/utils/gameplay/heat';
+import { endTurnFires } from '@/utils/gameplay/hexFire';
 import { resolveBattleSeed } from '@/utils/gameplay/identitySeed';
 import { layMinefields } from '@/utils/gameplay/minefields/minefieldSetting';
 import {
@@ -46,9 +45,13 @@ import {
   runMoraleAndWithdrawalPass,
 } from '@/utils/gameplay/morale';
 import { rollSessionPilotWakeUps } from '@/utils/gameplay/pilotWakeUp';
-import { copySessionGrid } from '@/utils/gameplay/sessionTerrain';
+import {
+  applyChangedSessionTerrain,
+  copySessionGrid,
+} from '@/utils/gameplay/sessionTerrain';
 import { resolveTurnLimitWinner } from '@/utils/gameplay/turnLimitOutcome';
 import { getUnitOperability } from '@/utils/gameplay/unitOperability';
+import { burnUnitsInFire } from '@/utils/gameplay/unitsInFire';
 import { waterDepthAtPosition } from '@/utils/gameplay/waterDepth';
 
 import type { IGameEngineConfig, IAdaptedUnit } from './types';
@@ -64,6 +67,7 @@ import {
 } from './GameEngine.phases';
 import { InteractiveSession } from './InteractiveSession';
 import { LocalRandomRecorder } from './InteractiveSession.localRandom';
+import { physicalContextByUnit } from './InteractiveSession.resolvers';
 import {
   buildInteractiveSessionGameConfig,
   buildInteractiveSessionUnitMaps,
@@ -240,6 +244,7 @@ export class GameEngine {
         d6Roller,
       );
       session = resolveJumpShakeOff(session, { d6Roller, grid });
+      session = burnUnitsInFire(session, d6Roller, grid);
       if (withdraws) session = runMoraleAndWithdrawalPass(session);
       session = advancePhase(session);
 
@@ -250,14 +255,23 @@ export class GameEngine {
         gunneryByUnit,
         grid,
         this.optionalRules,
+        { pilotingByUnit, tonnageByUnit },
       );
-      session = resolveWeaponPhaseAttacks(
-        session,
+      const declared = session;
+      session = resolveWeaponPhaseAttacks(session, {
         diceRoller,
-        weaponsByUnit,
+        d6Roller,
+        weaponRosters: weaponsByUnit,
+        physicalContexts: () =>
+          physicalContextByUnit(
+            declared,
+            tonnageByUnit,
+            pilotingByUnit,
+            grid,
+            weaponsByUnit,
+          ),
         grid,
-      );
-      session = resolveSwarmDamage(session, d6Roller, grid);
+      });
       session = advancePhase(session);
       // Per `wire-bot-ai-helpers-and-capstone`: PhysicalAttack phase
       // body — declare melee attacks via the bot, then resolve them.
@@ -279,6 +293,9 @@ export class GameEngine {
           const unit = session.currentState.units[unitId];
           return waterDepthAtPosition(grid, unit?.position ?? position);
         },
+        getEnvironmentHeatEffect: (_unitId, position) =>
+          getGridTerrainHeatEffect(grid, position),
+        board: grid,
         // Per `add-sp-combat-determinism` design D7: the MaxTech
         // heat-scale critical-location roll defaults to `Math.random`
         // when this option is omitted — derive it from this mode's
@@ -296,6 +313,9 @@ export class GameEngine {
       session = rollSessionControlRolls(session, d6Roller);
       session = rollSessionPilotWakeUps(session, d6Roller);
       if (withdraws) session = runMoraleAndWithdrawalPass(session);
+      const burned = endTurnFires(session, d6Roller, grid);
+      applyChangedSessionTerrain(grid, session, burned);
+      session = burned;
 
       if (isGameEnded(session.currentState, gameConfig)) {
         return this.endSessionFromOutcome(session, gameConfig);

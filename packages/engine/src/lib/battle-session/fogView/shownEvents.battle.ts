@@ -100,6 +100,7 @@ const terrainRule: IRule = {
     sourceEventId: () => undefined,
     sourceUnitId: 'contact',
     optionalRule: 'open',
+    windDirection: 'open',
   } satisfies Record<keyof ITerrainChangedPayload, Field>,
 };
 
@@ -126,6 +127,8 @@ const gmCorrectionRule: IRule = {
     location: 'exact',
     armor: 'exact',
     structure: 'exact',
+    binId: 'exact',
+    remainingRounds: 'exact',
     winner: 'open',
     firstMover: 'open',
     objectiveId: 'open',

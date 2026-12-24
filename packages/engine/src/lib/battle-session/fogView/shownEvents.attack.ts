@@ -274,6 +274,8 @@ export const ATTACK_RULES = {
     damage: WEAPON,
     heat: SHEET,
     shotsFired: WEAPON,
+    ignitionRoll: BY,
+    ignitionNumber: WEAPON,
   } satisfies Record<keyof IHexAttackResolvedPayload, Field>),
   [GameEventType.IndirectFireSpotterSelected]: indirectRule(
     indirectFields,
@@ -331,6 +333,9 @@ export const ATTACK_RULES = {
     automaticHitReason: WORKING,
     selectedINarcPod: ON_SHEET,
     rolls: COMMAND_DICE,
+    chainWhipGrapple: BETWEEN,
+    foundClub: BY,
+    clubLost: BY,
   } satisfies Record<keyof IPhysicalAttackResolvedPayload, Field>),
   [GameEventType.AMSInterception]: interception,
   [GameEventType.DesignatorMarkerApplied]: partyRule(PARTIES, {

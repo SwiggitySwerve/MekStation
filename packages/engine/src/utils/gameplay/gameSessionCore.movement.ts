@@ -9,6 +9,7 @@ import type {
 import { GamePhase, LockState, MovementType } from '@/types/gameplay';
 
 import { swarmHostId } from './battlearmor/swarm';
+import { demolitionBlockedReason } from './demolitionState';
 import {
   createMovementDeclaredEvent,
   createMovementLockedEvent,
@@ -69,6 +70,8 @@ export const declareMovement: DeclareMovement = (...args) => {
   if (swarmHostId(unit) !== undefined) {
     throw new Error('A swarming squad moves only with its host');
   }
+  const working = demolitionBlockedReason(unit);
+  if (working) throw new Error(working);
   const { movementByUnit, grid, ...eventOptions } = options ?? {};
   if (
     !canDeclareGroundRoute(

@@ -66,7 +66,7 @@ export function expectedDamage(
   let totalExpected = 0;
 
   for (const weapon of weaponsInReach(attacker, distance)) {
-    const damage = damageAgainst(weapon, target);
+    const damage = damageAgainst(weapon, target, attacker);
     if (damage <= 0) continue;
 
     const { linearKillProbability } = estimateAIAttackToHit(attacker, target, {
