@@ -3,11 +3,22 @@ import {
   type IRegardChangeEvent,
   FactionStandingLevel,
   REGARD_DELTAS,
+  STANDING_LEVEL_THRESHOLDS,
   getStandingLevel,
 } from '@/types/campaign/factionStanding/IFactionStanding';
 
+const MIN_REGARD = STANDING_LEVEL_THRESHOLDS[FactionStandingLevel.LEVEL_0].min;
 /**
- * Adjusts a faction's regard by a delta amount.
+ * The most regard a faction other than the company's own holds: the top of
+ * Friendly (MekHQ FactionStandings.java:88-93,694-697 at e7adc2c). A campaign
+ * here has no faction of its own, so every faction stops there.
+ */
+const MAX_REGARD = STANDING_LEVEL_THRESHOLDS[FactionStandingLevel.LEVEL_6].max;
+
+/**
+ * Adjusts a faction's regard by a delta amount, kept between Outlawed's floor
+ * and Friendly's ceiling. Saved regard above the ceiling comes down to it at
+ * this next change, whichever way the change goes (FactionStandings.java:697).
  *
  * @param standing The current standing
  * @param delta The regard change amount
@@ -28,9 +39,11 @@ export function adjustRegard(
   const previousRegard = standing.regard;
   const previousLevel = standing.level;
 
-  // Apply multiplier and clamp to [-60, +60]
   const adjustedDelta = delta * regardMultiplier;
-  const newRegard = Math.max(-60, Math.min(60, previousRegard + adjustedDelta));
+  const newRegard = Math.max(
+    MIN_REGARD,
+    Math.min(MAX_REGARD, previousRegard + adjustedDelta),
+  );
   const newLevel = getStandingLevel(newRegard);
 
   // Create change event

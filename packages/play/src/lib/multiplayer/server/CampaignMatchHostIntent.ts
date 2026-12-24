@@ -36,10 +36,7 @@ import {
   freezeCampaignEvent,
   resolveCampaignEventScope,
 } from '@/lib/campaign/sync/campaignEventScope';
-import {
-  CONTRACT_MIN_STANDING,
-  INVALID_CAMPAIGN_INTENT,
-} from '@/types/campaign/CampaignSync';
+import { INVALID_CAMPAIGN_INTENT } from '@/types/campaign/CampaignSync';
 
 /**
  * A campaign event before the host has assigned its `sequence`. The
@@ -300,13 +297,6 @@ export function validateCampaignIntent(
         if (offer.endDate.slice(0, 10) < offer.campaignDate.slice(0, 10)) {
           return reject('offer-expired');
         }
-      }
-      // Faction-standing gate — the campaign analogue of the combat
-      // "unit ownership" validation (design D4 step 3) - judged on the
-      // employer the market stored.
-      const standing = state.factionStanding[offer.employerFactionId] ?? 0;
-      if (standing < CONTRACT_MIN_STANDING) {
-        return reject('insufficient-standing');
       }
       const contract = {
         contractId,

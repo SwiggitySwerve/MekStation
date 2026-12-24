@@ -25,11 +25,6 @@ import type { ICoopBattleConsequences } from '@/types/campaign/CoopBattleConsequ
 import type { CoopParticipationChoice } from '@/types/campaign/CoopCampaign';
 import type { CampaignHouseRules } from '@/types/gameplay/HouseRules';
 
-import {
-  FactionStandingLevel,
-  STANDING_LEVEL_THRESHOLDS,
-} from './factionStanding/IFactionStanding';
-
 // =============================================================================
 // Authoritative campaign state — the ledger projection
 // =============================================================================
@@ -104,9 +99,8 @@ export interface ICampaignAuthoritativeState {
   /** Accepted contracts, keyed by `contractId`. */
   readonly contracts: Readonly<Record<string, ICampaignAcceptedContract>>;
   /**
-   * Faction standing by faction id. A higher value is friendlier; a
-   * contract intent is rejected when the employer's standing is below
-   * `CONTRACT_MIN_STANDING`. Absent factions are treated as neutral (0).
+   * Faction standing by faction id. A higher value is friendlier. Absent
+   * factions are treated as neutral (0). It never refuses a contract.
    */
   readonly factionStanding: Readonly<Record<string, number>>;
   /**
@@ -115,13 +109,6 @@ export interface ICampaignAuthoritativeState {
    */
   readonly salvagePool: number;
 }
-
-/**
- * The least regard at which an employer signs a guest's contract. Only an
- * employer that has outlawed the company refuses; the host has no such limit.
- */
-export const CONTRACT_MIN_STANDING =
-  STANDING_LEVEL_THRESHOLDS[FactionStandingLevel.LEVEL_1].max;
 
 /**
  * Build the empty authoritative state for a fresh shared campaign.
@@ -665,7 +652,6 @@ export const INTENT_IDENTITY_CONFLICT_REASON = 'intent-identity-conflict';
  */
 export type CampaignIntentRejectionReason =
   | 'insufficient-funds'
-  | 'insufficient-standing'
   | 'insufficient-salvage'
   | 'host-only'
   | 'malformed-intent'
