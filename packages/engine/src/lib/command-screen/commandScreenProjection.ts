@@ -7,26 +7,11 @@ import type {
   IPlayerCommandResult,
 } from '@/types/command-screen';
 
-const BLOCKING_REASON_KINDS = new Set<ICommandReason['kind']>([
-  'illegal',
-  'blocked',
-  'stale',
-  'manual-takeover',
-]);
-
 const NON_SUCCESS_COMMIT_STATUSES = new Set<CommandCommitStatus>([
   'rejected',
   'drift',
   'manual-required',
 ]);
-
-export function previewHasBlockingReasons(
-  preview: Pick<ICommandPreview, 'reasons'>,
-): boolean {
-  return preview.reasons.some((reason) =>
-    BLOCKING_REASON_KINDS.has(reason.kind),
-  );
-}
 
 export function projectCommandResultForPlayer<TPublic>(
   result: ICommandCommitResult<TPublic, unknown>,
@@ -43,21 +28,6 @@ export function projectCommandResultForPlayer<TPublic>(
     ledgerRef: result.ledgerRef,
     diagnosticEvent: result.diagnosticEvent,
     committedAt: result.committedAt,
-  };
-}
-
-export function buildPreviewDiagnosticMetadata(
-  preview: ICommandPreview,
-): ICommandDiagnosticMetadata {
-  return {
-    domain: preview.domain,
-    commandId: preview.commandId,
-    previewId: preview.previewId,
-    status: preview.status,
-    authority: preview.authority,
-    subjectRefIds: preview.subjectRefs.map((ref) => ref.id),
-    reasonCodes: preview.reasons.map((reason) => reason.code),
-    userVisibleStateChanged: false,
   };
 }
 

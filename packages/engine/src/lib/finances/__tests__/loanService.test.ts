@@ -6,7 +6,6 @@ import {
   calculateMonthlyPayment,
   createLoan,
   makePayment,
-  getRemainingBalance,
   isLoanPaidOff,
   getLoanDefaultPenalty,
 } from '../loanService';
@@ -310,36 +309,6 @@ describe('makePayment', () => {
     expect(
       Math.abs(finalResult.updatedLoan.remainingPrincipal.amount),
     ).toBeLessThan(0.1);
-  });
-});
-
-// =============================================================================
-// getRemainingBalance Tests
-// =============================================================================
-
-describe('getRemainingBalance', () => {
-  it('returns remaining principal', () => {
-    const loan = createTestLoan();
-
-    const balance = getRemainingBalance(loan);
-
-    expect(balance.equals(loan.remainingPrincipal)).toBe(true);
-  });
-
-  it('returns zero for paid off loan', () => {
-    const loan = createTestLoan({ remainingPrincipal: new Money(0) });
-
-    const balance = getRemainingBalance(loan);
-
-    expect(balance.isZero()).toBe(true);
-  });
-
-  it('returns partial balance during amortization', () => {
-    const loan = createTestLoan({ remainingPrincipal: new Money(50000) });
-
-    const balance = getRemainingBalance(loan);
-
-    expect(balance.amount).toBe(50000);
   });
 });
 

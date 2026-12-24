@@ -6,18 +6,11 @@
  *
  * @example
  * ```typescript
- * import { getTechBaseBadgeVariant, getTechBaseLabel } from '@/utils/techBase';
+ * import { getTechBaseLabel } from '@/utils/techBase';
  *
- * const variant = getTechBaseBadgeVariant('Inner Sphere'); // 'amber'
  * const label = getTechBaseLabel('Inner Sphere'); // 'IS'
  * ```
  */
-
-/**
- * Badge variant type for tech base colors.
- * Matches the Badge component's variant prop.
- */
-export type TechBaseBadgeVariant = 'cyan' | 'amber' | 'slate';
 
 /**
  * Check if a tech base name represents Inner Sphere technology
@@ -39,20 +32,6 @@ export function isClan(techBaseName: string): boolean {
  */
 export function isMixed(techBaseName: string): boolean {
   return techBaseName.toLowerCase().includes('mixed');
-}
-
-/**
- * Get the badge variant color for a tech base
- *
- * @param techBaseName - The tech base name (e.g., "Inner Sphere", "Clan", "Mixed")
- * @returns Badge variant: 'cyan' for Clan, 'amber' for IS, 'slate' for others
- */
-export function getTechBaseBadgeVariant(
-  techBaseName: string,
-): TechBaseBadgeVariant {
-  if (isClan(techBaseName)) return 'cyan';
-  if (isInnerSphere(techBaseName)) return 'amber';
-  return 'slate';
 }
 
 /**

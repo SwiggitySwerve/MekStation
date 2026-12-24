@@ -368,23 +368,6 @@ export function getJavaArmorTechProgression(
 }
 
 /**
- * ArmorType.of(code, clanArmor) introduction date (Entity.addSystemTechAdvancement:1906-1918
- * -> Entity.getEarliestTechDate(), and direct ArmorType queries including Standard 0, Patchwork 7,
- * Industrial Armor 14 = 2425, and Support Vehicle BAR 2..10 codes 43..51).
- */
-export function javaArmorTypeIntroduction(
-  code: number,
-  clanArmor: boolean,
-  clanUnit: boolean,
-  mixed: boolean,
-): JavaArmorIntroductionResult | undefined {
-  const progression = getJavaArmorTechProgression(code, clanArmor);
-  if (!progression) return undefined;
-  const year = resolveTechProgressionIntroDate(progression, clanUnit, mixed);
-  return year === undefined ? undefined : { name: progression.name, year };
-}
-
-/**
  * Patchwork armor introduction date from Entity.getPatchworkArmorAdvancement()
  * (Entity.java:1819-1829,1884-1886; TestEntity.hasIncorrectIntroYear:1517-1525).
  */
@@ -409,8 +392,7 @@ export function javaPatchworkArmorIntroduction(
  *
  * Java resolves `EquipmentType.get(EquipmentType.getArmorTypeName(code, clanArmor))`
  * and skips unregistered names: Standard (0), Patchwork (7; use
- * javaPatchworkArmorIntroduction + per-location lookups), SV BAR 2..10 (43..51;
- * use javaArmorTypeIntroduction), and
+ * javaPatchworkArmorIntroduction + per-location lookups), SV BAR 2..10 (43..51), and
  * unregistered side prefixes (except code 34, which registers "Clan BA Stealth
  * (Prototype)" at ArmorType.java:1544). Code 14 collides with Industrial
  * Structure (MiscType.java:9960-9980, 2300) in EquipmentType.get.

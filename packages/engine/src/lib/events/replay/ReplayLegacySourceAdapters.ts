@@ -74,8 +74,7 @@ export type LegacySourceAttributionCode =
   | 'unknown-format-version'
   | 'binding-mismatch'
   | 'ambiguous-attribution'
-  | 'invalid-source-event'
-  | 'missing-event-version';
+  | 'invalid-source-event';
 
 export class LegacySourceAttributionError extends Error {
   public override readonly name = 'LegacySourceAttributionError';
@@ -322,23 +321,4 @@ function bindObjectRecord(
     bytes.byteLength,
     canonicalSnapshot,
   );
-}
-
-/**
- * Journal envelopes require an explicit event version — this is the typed
- * replacement for any "missing version means v1" fallback, which remains
- * prohibited (only the named adapters above may attribute baseline v1).
- */
-export function requireJournalEventVersion(envelope: {
-  readonly eventVersion?: unknown;
-}): number {
-  const version = envelope.eventVersion;
-  if (!Number.isSafeInteger(version) || (version as number) < 1)
-    attributionFailure(
-      'missing-event-version',
-      'journal-envelope',
-      0,
-      'Journal envelope has no explicit eventVersion; implicit version defaults are prohibited',
-    );
-  return version as number;
 }

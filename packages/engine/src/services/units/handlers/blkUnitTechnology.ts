@@ -24,7 +24,6 @@ import {
   decodeBlkUnitTechnology,
   readBlkUnitTechnology,
   toCompoundTechLevel,
-  type CompoundTechLevel,
   type IUnitTechnologyIdentity,
   type SimpleRulesOrdinal,
 } from '@/utils/construction/unitTechnology';
@@ -191,14 +190,4 @@ export function getUnitSourceTechnology(
     rulesLevel: unit.rulesLevel,
     isMixedTech: false,
   });
-}
-
-/**
- * Raw MegaMek `TechConstants.T_*` compound tech level (`0, 1, 2, 5, 6, 7, 8, 9, 10`)
- * for a BLK handler unit (`TechConstants.java:57-71`; `SimpleTechLevel.java:98-106`).
- */
-export function getUnitSourceCompoundTechLevel(
-  unit: BlkUnitSourceTechnologyInput,
-): CompoundTechLevel {
-  return toCompoundTechLevel(getUnitSourceTechnology(unit));
 }

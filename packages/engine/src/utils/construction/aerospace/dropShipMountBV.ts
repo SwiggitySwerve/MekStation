@@ -349,13 +349,6 @@ export function resolveLargeAerospaceMountBV(
   return { arcs, unresolved };
 }
 
-/** Compatibility entry retains the DropShip-only arc and exclusion contract. */
-export function resolveDropShipMountBV(
-  mounts: NonNullable<IDropShipBVUnit['equipment']>,
-): IDropShipMountBV {
-  return resolveLargeAerospaceMountBV(mounts);
-}
-
 /** Source (B) boundaries retain the first weapon; unknown tokens stay visible. */
 interface ILargeAerospaceSourceBay {
   arc: string;

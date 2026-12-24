@@ -8,8 +8,6 @@ import type {
 
 import {
   buildCommitDiagnosticMetadata,
-  buildPreviewDiagnosticMetadata,
-  previewHasBlockingReasons,
   projectCommandResultForPlayer,
 } from '../commandScreenProjection';
 
@@ -95,32 +93,6 @@ const makeCommit = (
 });
 
 describe('command screen projection helpers', () => {
-  it('reports no blocking reason for a legal ready preview', () => {
-    const preview = makePreview();
-
-    expect(previewHasBlockingReasons(preview)).toBe(false);
-    expect(buildPreviewDiagnosticMetadata(preview)).toMatchObject({
-      domain: 'combat',
-      commandId: 'movement.walk',
-      previewId: 'preview-1',
-      status: 'ready',
-      authority: 'player',
-      subjectRefIds: ['unit-atlas-1'],
-      reasonCodes: ['path-legal'],
-      userVisibleStateChanged: false,
-    });
-  });
-
-  it('reports a blocking reason for an illegal preview', () => {
-    const preview = makePreview({
-      isLegal: false,
-      status: 'blocked',
-      reasons: [reason('destination-occupied', 'blocked')],
-    });
-
-    expect(previewHasBlockingReasons(preview)).toBe(true);
-  });
-
   it('treats stale previews as drift-risk rejections', () => {
     const commit = makeCommit({
       status: 'drift',

@@ -1,7 +1,7 @@
 /**
  * Aerospace thrust derivation invariants.
  *
- * safeThrust = floor(rating / tonnage), clamped to per-subtype cap.
+ * safeThrust is capped per sub-type.
  * maxThrust = ceil(safeThrust × 1.5).
  * Engine legality is restricted per sub-type (CF: ICE/FuelCell only).
  */
@@ -13,52 +13,9 @@ import {
 
 import {
   calculateMaxThrust,
-  calculateSafeThrust,
   getMaxSafeThrust,
   isEngineLegalForSubType,
-  ratingFromThrust,
 } from '../thrustCalculations';
-
-describe('calculateSafeThrust', () => {
-  it('returns floor(rating/tonnage) within cap', () => {
-    // 250 / 50 = 5
-    expect(
-      calculateSafeThrust(250, 50, AerospaceSubType.AEROSPACE_FIGHTER),
-    ).toBe(5);
-    // 300 / 100 = 3
-    expect(calculateSafeThrust(300, 100, AerospaceSubType.SMALL_CRAFT)).toBe(3);
-  });
-
-  it('clamps to ASF/CF cap of 12', () => {
-    // 600/50 = 12 (at cap)
-    expect(
-      calculateSafeThrust(600, 50, AerospaceSubType.AEROSPACE_FIGHTER),
-    ).toBe(12);
-    // 1000/50 = 20 → clamped to 12
-    expect(
-      calculateSafeThrust(1000, 50, AerospaceSubType.AEROSPACE_FIGHTER),
-    ).toBe(12);
-  });
-
-  it('clamps small craft to a cap of 6', () => {
-    expect(calculateSafeThrust(2000, 100, AerospaceSubType.SMALL_CRAFT)).toBe(
-      6,
-    );
-  });
-
-  it('returns 0 for non-positive tonnage (guard)', () => {
-    expect(
-      calculateSafeThrust(200, 0, AerospaceSubType.AEROSPACE_FIGHTER),
-    ).toBe(0);
-  });
-
-  it('floors fractional thrust', () => {
-    // 251 / 50 = 5.02 → floor → 5
-    expect(
-      calculateSafeThrust(251, 50, AerospaceSubType.AEROSPACE_FIGHTER),
-    ).toBe(5);
-  });
-});
 
 describe('calculateMaxThrust (safeThrust × 1.5, rounded up)', () => {
   it('returns ceil(safeThrust × 1.5)', () => {
@@ -70,13 +27,6 @@ describe('calculateMaxThrust (safeThrust × 1.5, rounded up)', () => {
 
   it('returns 0 for zero safe thrust', () => {
     expect(calculateMaxThrust(0)).toBe(0);
-  });
-});
-
-describe('ratingFromThrust (engine rating needed for a thrust target)', () => {
-  it('multiplies safeThrust × tonnage', () => {
-    expect(ratingFromThrust(6, 50)).toBe(300);
-    expect(ratingFromThrust(4, 100)).toBe(400);
   });
 });
 

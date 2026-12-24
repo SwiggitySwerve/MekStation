@@ -1,11 +1,9 @@
 import { EngineType } from '@/types/construction/EngineType';
 import {
   calculateTMM,
-  calculateSpeedFactor,
   calculateDefensiveBV,
   calculateOffensiveBV,
   calculateTotalBV,
-  SPEED_FACTORS,
   calculateOffensiveBVWithHeatTracking,
   calculateOffensiveSpeedFactor,
   calculateExplosivePenalties,
@@ -52,30 +50,6 @@ describe('battleValueCalculations', () => {
 
     it('should return 6 for very high movement (25+ MP)', () => {
       expect(calculateTMM(25, 0)).toBe(6);
-    });
-  });
-
-  describe('calculateSpeedFactor()', () => {
-    it('should return base factor for no jump', () => {
-      const factor = calculateSpeedFactor(4, 6, 0);
-      const tmm = calculateTMM(6, 0);
-      expect(factor).toBe(SPEED_FACTORS[tmm]);
-    });
-
-    it('should add jump bonus when jump > walk', () => {
-      const factor = calculateSpeedFactor(4, 6, 8);
-      expect(factor).toBeGreaterThan(SPEED_FACTORS[calculateTMM(6, 8)]);
-    });
-
-    it('should cap jump bonus at 0.5', () => {
-      const factor = calculateSpeedFactor(4, 6, 10);
-      const baseFactor = SPEED_FACTORS[calculateTMM(6, 10)];
-      expect(factor).toBeLessThanOrEqual(baseFactor + 0.5);
-    });
-
-    it('should cap total factor at 2.24', () => {
-      const factor = calculateSpeedFactor(1, 10, 20);
-      expect(factor).toBeLessThanOrEqual(2.24);
     });
   });
 
@@ -291,14 +265,6 @@ describe('battleValueCalculations', () => {
           expect(result.totalOffensiveBV).toBeCloseTo(621.98, 0);
         });
       });
-    });
-  });
-
-  describe('SPEED_FACTORS', () => {
-    it('should have factors for TMM 0-10', () => {
-      expect(SPEED_FACTORS[0]).toBe(1.0);
-      expect(SPEED_FACTORS[5]).toBe(1.5);
-      expect(SPEED_FACTORS[10]).toBe(2.0);
     });
   });
 

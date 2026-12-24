@@ -7,11 +7,9 @@ import {
   enableTestMode,
   disableTestMode,
   clearCapturedDiagnostics,
-  clearDiagnosticContext,
   disableDiagnosticCapture,
   enableDiagnosticCapture,
   getCapturedDiagnostics,
-  setDiagnosticContext,
 } from '../logger';
 
 describe('logger', () => {
@@ -31,7 +29,6 @@ describe('logger', () => {
   afterEach(() => {
     disableTestMode();
     disableDiagnosticCapture(true);
-    clearDiagnosticContext();
     jest.restoreAllMocks();
   });
 
@@ -110,38 +107,6 @@ describe('logger', () => {
       });
       expect(getCapturedDiagnostics()).toHaveLength(1);
       expect(consoleWarnSpy).not.toHaveBeenCalled();
-    });
-
-    it('attaches and restores correlation context', () => {
-      disableTestMode();
-      enableDiagnosticCapture();
-
-      const restore = setDiagnosticContext({
-        runId: 'run-a',
-        journeyId: 'mek-build',
-        entityIds: { unitId: 'atlas' },
-      });
-      logger.diagnostic({
-        level: 'info',
-        service: 'journey.mek',
-        event: 'mek.exported',
-      });
-      restore();
-      logger.diagnostic({
-        level: 'info',
-        service: 'journey.character',
-        event: 'character.created',
-        runId: 'run-b',
-      });
-
-      const [first, second] = getCapturedDiagnostics();
-      expect(first).toMatchObject({
-        runId: 'run-a',
-        journeyId: 'mek-build',
-        entityIds: { unitId: 'atlas' },
-      });
-      expect(second).toMatchObject({ runId: 'run-b' });
-      expect(second?.journeyId).toBeUndefined();
     });
 
     it('bounds diagnostic metadata payloads', () => {

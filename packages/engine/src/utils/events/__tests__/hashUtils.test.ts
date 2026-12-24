@@ -10,7 +10,6 @@ import {
   toCanonicalJson,
   sha256Sync,
   hashEvent,
-  hashEvents,
   hashState,
 } from '../hashUtils';
 
@@ -116,68 +115,6 @@ describe('hashEvent', () => {
     };
 
     expect(hashEvent(event1)).not.toBe(hashEvent(event2));
-  });
-});
-
-describe('hashEvents', () => {
-  it('should produce consistent hash for same events', () => {
-    const events: IBaseEvent[] = [
-      {
-        id: 'e1',
-        sequence: 1,
-        timestamp: '2026-01-20T00:00:00.000Z',
-        category: EventCategory.Game,
-        type: 'test',
-        payload: {},
-        context: {},
-      },
-      {
-        id: 'e2',
-        sequence: 2,
-        timestamp: '2026-01-20T00:00:01.000Z',
-        category: EventCategory.Game,
-        type: 'test2',
-        payload: {},
-        context: {},
-      },
-    ];
-
-    const hash1 = hashEvents(events);
-    const hash2 = hashEvents(events);
-    expect(hash1).toBe(hash2);
-  });
-
-  it('should produce different hash for different events', () => {
-    const events1: IBaseEvent[] = [
-      {
-        id: 'e1',
-        sequence: 1,
-        timestamp: '2026-01-20T00:00:00.000Z',
-        category: EventCategory.Game,
-        type: 'test',
-        payload: {},
-        context: {},
-      },
-    ];
-
-    const events2: IBaseEvent[] = [
-      {
-        id: 'e2',
-        sequence: 1,
-        timestamp: '2026-01-20T00:00:00.000Z',
-        category: EventCategory.Game,
-        type: 'different',
-        payload: {},
-        context: {},
-      },
-    ];
-
-    expect(hashEvents(events1)).not.toBe(hashEvents(events2));
-  });
-
-  it('should handle empty array', () => {
-    const hash = hashEvents([]);
-    expect(hash).toBeDefined();
   });
 });
 

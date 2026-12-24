@@ -7,7 +7,6 @@ import {
   detectAmmoSubType,
   getAmmoColors,
   getCategoryColors,
-  getCategorySlotClasses,
   getCategoryIndicatorClass,
   getCategoryAccentClass,
   getEquipmentAccentClasses,
@@ -49,15 +48,8 @@ describe('EquipmentColors Utility', () => {
     it('should return colors for a category', () => {
       const colors = getCategoryColors(EquipmentCategory.ENERGY_WEAPON);
       expect(colors.label).toBe('Energy');
-      expect(colors.slotBg).toContain('yellow');
-    });
-  });
-
-  describe('getCategorySlotClasses', () => {
-    it('should return slot classes', () => {
-      const classes = getCategorySlotClasses(EquipmentCategory.ENERGY_WEAPON);
-      expect(classes).toContain('bg-yellow-600');
-      expect(classes).toContain('text-black');
+      expect(colors.slotBg).toContain('bg-yellow-600');
+      expect(colors.slotText).toContain('text-black');
     });
   });
 

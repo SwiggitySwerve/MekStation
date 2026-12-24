@@ -2,13 +2,7 @@
  * Tech Base Utility Tests
  */
 
-import {
-  isInnerSphere,
-  isClan,
-  isMixed,
-  getTechBaseBadgeVariant,
-  getTechBaseLabel,
-} from '../techBase';
+import { isInnerSphere, isClan, isMixed, getTechBaseLabel } from '../techBase';
 
 describe('techBase utilities', () => {
   describe('isInnerSphere', () => {
@@ -74,33 +68,6 @@ describe('techBase utilities', () => {
 
     it('should return false for "Inner Sphere"', () => {
       expect(isMixed('Inner Sphere')).toBe(false);
-    });
-  });
-
-  describe('getTechBaseBadgeVariant', () => {
-    it('should return "cyan" for Clan', () => {
-      expect(getTechBaseBadgeVariant('Clan')).toBe('cyan');
-    });
-
-    it('should return "amber" for Inner Sphere', () => {
-      expect(getTechBaseBadgeVariant('Inner Sphere')).toBe('amber');
-    });
-
-    it('should return "amber" for IS', () => {
-      expect(getTechBaseBadgeVariant('IS')).toBe('amber');
-    });
-
-    it('should return "slate" for Mixed', () => {
-      expect(getTechBaseBadgeVariant('Mixed')).toBe('slate');
-    });
-
-    it('should return "slate" for unknown tech base', () => {
-      expect(getTechBaseBadgeVariant('Unknown')).toBe('slate');
-    });
-
-    it('should be case insensitive', () => {
-      expect(getTechBaseBadgeVariant('CLAN')).toBe('cyan');
-      expect(getTechBaseBadgeVariant('inner sphere')).toBe('amber');
     });
   });
 

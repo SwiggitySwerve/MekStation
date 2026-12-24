@@ -83,23 +83,6 @@ export function hashEvent(event: IBaseEvent): string {
   return sha256Sync(canonical);
 }
 
-/**
- * Hash an array of events (merkle-style).
- * Creates a combined hash of all event hashes.
- */
-export function hashEvents(events: readonly IBaseEvent[]): string {
-  if (events.length === 0) {
-    return sha256Sync('empty');
-  }
-
-  // Hash each event
-  const eventHashes = events.map(hashEvent);
-
-  // Combine all hashes into one
-  const combined = eventHashes.join('');
-  return sha256Sync(combined);
-}
-
 // =============================================================================
 // State Hashing
 // =============================================================================

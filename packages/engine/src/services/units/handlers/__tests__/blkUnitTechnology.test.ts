@@ -35,10 +35,7 @@ import { importBLKDefinition } from '../../importBLKDefinition';
 import { getUnitTypeRegistry } from '../../UnitTypeRegistry';
 import { createAerospaceHandler } from '../AerospaceUnitHandler';
 import { createBattleArmorHandler } from '../BattleArmorUnitHandler';
-import {
-  getUnitSourceCompoundTechLevel,
-  getUnitSourceTechnology,
-} from '../blkUnitTechnology';
+import { getUnitSourceTechnology } from '../blkUnitTechnology';
 import { createConventionalFighterHandler } from '../ConventionalFighterUnitHandler';
 import { createInfantryHandler } from '../InfantryUnitHandler';
 import { initializeUnitTypeHandlers } from '../initializeHandlers';
@@ -129,7 +126,7 @@ describe('P2 native BLK source technology (BLKFile.java:654-742)', () => {
         );
         expect(getUnitSourceTechnology(unit)).toEqual(expected);
         expect(getUnitSourceTechnology(unit).isMixedTech).toBe(true);
-        expect(getUnitSourceCompoundTechLevel(unit)).toBe(
+        expect(toCompoundTechLevel(getUnitSourceTechnology(unit))).toBe(
           toCompoundTechLevel(expected),
         );
       }
@@ -321,10 +318,14 @@ describe('P2 native BLK source technology (BLKFile.java:654-742)', () => {
         expect(unit.rulesLevel).toBe(expectedUnitRulesLevel);
         expect(unit.techBase).toBe(expectedIdentity.chassisTechBase);
         expect(getUnitSourceTechnology(unit)).toEqual(expectedIdentity);
-        expect(getUnitSourceCompoundTechLevel(unit)).toBe(expectedCompound);
-        expect(toSimpleRulesOrdinal(getUnitSourceCompoundTechLevel(unit))).toBe(
-          expectedOrdinal,
+        expect(toCompoundTechLevel(getUnitSourceTechnology(unit))).toBe(
+          expectedCompound,
         );
+        expect(
+          toSimpleRulesOrdinal(
+            toCompoundTechLevel(getUnitSourceTechnology(unit)),
+          ),
+        ).toBe(expectedOrdinal);
       },
     );
   });
@@ -347,7 +348,7 @@ describe('P2 native BLK source technology (BLKFile.java:654-742)', () => {
       };
       expect(getUnitSourceTechnology(spread)).toEqual(expected);
       expect(getUnitSourceTechnology(cloned)).toEqual(expected);
-      expect(getUnitSourceCompoundTechLevel(cloned)).toBe(9);
+      expect(toCompoundTechLevel(getUnitSourceTechnology(cloned))).toBe(9);
     });
 
     it('re-reads nativeAerospaceConstruction and nativePersonnelConstruction live without stale snapshots', () => {
@@ -566,7 +567,9 @@ describe('P2 native BLK source technology (BLKFile.java:654-742)', () => {
         getUnitSourceTechnology({ ...unit, sourceTechnology: override }),
       ).toEqual(override);
       expect(
-        getUnitSourceCompoundTechLevel({ ...unit, sourceTechnology: override }),
+        toCompoundTechLevel(
+          getUnitSourceTechnology({ ...unit, sourceTechnology: override }),
+        ),
       ).toBe(10);
     });
   });
@@ -669,7 +672,9 @@ describe('P2 native BLK source technology (BLKFile.java:654-742)', () => {
       );
       expect(support.success).toBe(true);
       if (support.success) {
-        expect(getUnitSourceCompoundTechLevel(support.data.unit)).toBe(0);
+        expect(
+          toCompoundTechLevel(getUnitSourceTechnology(support.data.unit)),
+        ).toBe(0);
         expect(support.data.unit.unitType).toBe(UnitType.SUPPORT_VEHICLE);
       }
 
@@ -717,7 +722,7 @@ describe('P2 native BLK source technology (BLKFile.java:654-742)', () => {
         rulesLevel: UNOFFICIAL_RULES_LEVEL,
         isMixedTech: false,
       });
-      expect(getUnitSourceCompoundTechLevel(unit)).toBe(9);
+      expect(toCompoundTechLevel(getUnitSourceTechnology(unit))).toBe(9);
 
       const importedLevel5 = await importBLKDefinition(
         replaceTag(baseTank, 'type', 'IS Level 5'),
@@ -749,13 +754,13 @@ describe('P2 native BLK source technology (BLKFile.java:654-742)', () => {
           'IS Level 5',
         ),
       ).unit;
-      expect(getUnitSourceCompoundTechLevel(fixedWing)).toBe(9);
+      expect(toCompoundTechLevel(getUnitSourceTechnology(fixedWing))).toBe(9);
 
       const dropShip = loadNative(
         replaceTag(fixtureSource('M3 Drone CASPAR.blk'), 'type', 'IS Level 4'),
       ).unit;
       expect(dropShip.rulesLevel).toBe(RulesLevel.STANDARD);
-      expect(getUnitSourceCompoundTechLevel(dropShip)).toBe(7);
+      expect(toCompoundTechLevel(getUnitSourceTechnology(dropShip))).toBe(7);
 
       const warShip = loadNative(
         replaceTag(
@@ -769,7 +774,7 @@ describe('P2 native BLK source technology (BLKFile.java:654-742)', () => {
         rulesLevel: RulesLevel.ADVANCED,
         isMixedTech: true,
       });
-      expect(getUnitSourceCompoundTechLevel(warShip)).toBe(6);
+      expect(toCompoundTechLevel(getUnitSourceTechnology(warShip))).toBe(6);
     });
   });
 });

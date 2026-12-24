@@ -60,14 +60,6 @@ export function getCategoryColors(
 }
 
 /**
- * Get Tailwind classes for critical slot display
- */
-export function getCategorySlotClasses(category: EquipmentCategory): string {
-  const colors = EQUIPMENT_CATEGORY_COLORS[category];
-  return `${colors.slotBg} ${colors.slotBorder} ${colors.slotText} ${colors.slotHoverBg}`;
-}
-
-/**
  * Get indicator bar class for list views
  */
 export function getCategoryIndicatorClass(category: EquipmentCategory): string {
