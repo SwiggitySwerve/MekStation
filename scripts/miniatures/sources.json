@@ -10492,5 +10492,113 @@
       }
     ],
     "default": "hornet-hnt-171"
+  },
+  {
+    "referenceId": "blackjack-bj-1",
+    "source": {
+      "listing": "https://www.thingiverse.com/thing:7053742",
+      "title": "BattleTech Blackjack Collection",
+      "author": "MiniHulkMechs",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "The artist states the collection was created from scratch in Blender. Adapted: assembled from the artist kit parts on the static legs; weapons separated from their sockets, collar lips, chest ports, canopy frame, turntable and armour plates added; twin chest slabs, rear pack and louvre banks, wedge pauldrons, thigh plates, shin greaves, calf vents and missile rack frames reshaped; legs split at the hip joint, shoulder ball carried by the arm, head walls narrowed with a neck collar, waist skirts and faceted dome added."
+    },
+    "treatment": {
+      "forward": "+y",
+      "waist": 59.32,
+      "cockpit": [0, 4.38, 93.85, 4.5, -2.43]
+    },
+    "models": [
+      {
+        "id": "blackjack-bj-1",
+        "name": "BJ-1",
+        "original": "Blackjack-BJ-1.stl",
+        "sha256": "91de8336e305f1f400173f87df082fe79314489398fbc00b9fb47a30c627f9a5",
+        "designId": "blackjack-bj-1",
+        "alignment": {
+          "pivot": [0, -9.029]
+        }
+      },
+      {
+        "id": "blackjack-bj-1db",
+        "name": "BJ-1DB",
+        "original": "Blackjack-BJ-1DB.stl",
+        "sha256": "a0e7e7411432dba054f63dd46616359bc0c5fa81e8c071b77a04934a25880ea4",
+        "designId": "blackjack-bj-1db",
+        "alignment": {
+          "pivot": [0, -4.596]
+        }
+      },
+      {
+        "id": "blackjack-bj-1dc",
+        "name": "BJ-1DC",
+        "original": "Blackjack-BJ-1DC.stl",
+        "sha256": "dcb2c43085f1b12d6703c18b607da45ebfa46db7c07135975e3cf4e3e0738c32",
+        "designId": "blackjack-bj-1dc",
+        "alignment": {
+          "pivot": [0, -9.029]
+        }
+      },
+      {
+        "id": "blackjack-bj-1x",
+        "name": "BJ-1X",
+        "original": "Blackjack-BJ-1X.stl",
+        "sha256": "e7cff7f34f07e8a61cd3113676d178642c36be37bd41285c0503417c25397a70",
+        "designId": "blackjack-bj-1x",
+        "alignment": {
+          "pivot": [0, 0.453]
+        }
+      },
+      {
+        "id": "blackjack-bj-2",
+        "name": "BJ-2",
+        "original": "Blackjack-BJ-2.stl",
+        "sha256": "1ed7196e92cee20f3eb16cbd49cb762fb7e030af48417d5085c0b117bb7f7649",
+        "designId": "blackjack-bj-2",
+        "alignment": {
+          "pivot": [0, -4.033]
+        }
+      },
+      {
+        "id": "blackjack-bj-2r",
+        "name": "BJ-2r",
+        "original": "Blackjack-BJ-2r.stl",
+        "sha256": "60e5964e9fe01a8cf05bf48f091754b994441e2c6ee702e419aa1d8f6ebcbd47",
+        "designId": "blackjack-bj-2r",
+        "alignment": {
+          "pivot": [0, -4.033]
+        }
+      },
+      {
+        "id": "blackjack-bj-3",
+        "name": "BJ-3",
+        "original": "Blackjack-BJ-3.stl",
+        "sha256": "d72a03e9e2661aee0d830fc77903bee9c32d8e93834b9fb1fd26dc1e05c08ae9",
+        "designId": "blackjack-bj-3",
+        "alignment": {
+          "pivot": [0, -4.446]
+        }
+      },
+      {
+        "id": "blackjack-bj-4",
+        "name": "BJ-4",
+        "original": "Blackjack-BJ-4.stl",
+        "sha256": "355a1f4f02e6d0577212435920f60336b2c3878eb08bf7554d9c1b2536ec5078",
+        "designId": "blackjack-bj-4",
+        "alignment": {
+          "pivot": [0, -9.158]
+        }
+      },
+      {
+        "id": "blackjack-bj-5",
+        "name": "BJ-5",
+        "original": "Blackjack-BJ-5.stl",
+        "sha256": "4fb8625b65ec65e2b487a3095832c45aa4d924f8758fb177689f355571a5952b",
+        "designId": "blackjack-bj-5",
+        "alignment": {
+          "pivot": [0, -9.158]
+        }
+      }
+    ],
+    "default": "blackjack-bj-1"
   }
 ]

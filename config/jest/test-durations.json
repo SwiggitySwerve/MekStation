@@ -126,6 +126,7 @@
   "scripts/miniatures/__tests__/galleryBarrelLip.test.ts": 730,
   "scripts/miniatures/__tests__/galleryBatch.test.ts": 1150,
   "scripts/miniatures/__tests__/galleryBeltBores.test.ts": 820,
+  "scripts/miniatures/__tests__/galleryBlackjackGuns.test.ts": 35000,
   "scripts/miniatures/__tests__/galleryBoardSocketRelief.test.ts": 1140,
   "scripts/miniatures/__tests__/galleryBracedRack.test.ts": 1130,
   "scripts/miniatures/__tests__/galleryBuriedCollar.test.ts": 700,

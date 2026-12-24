@@ -1227,6 +1227,13 @@
       "listing": "https://www.thingiverse.com/thing:3967995",
       "license": "https://creativecommons.org/licenses/by/4.0/",
       "note": "Daniel Graham (Dridge) describes this Hornet as a scratch build in Microsoft 3D Builder. Converted from the complete 10 mm print."
+    },
+    "blackjack-bj-1": {
+      "title": "BattleTech Blackjack Collection",
+      "author": "MiniHulkMechs",
+      "listing": "https://www.thingiverse.com/thing:7053742",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "The artist states the collection was created from scratch in Blender. Adapted: assembled from the artist kit parts on the static legs; weapons separated from their sockets, collar lips, chest ports, canopy frame, turntable and armour plates added; twin chest slabs, rear pack and louvre banks, wedge pauldrons, thigh plates, shin greaves, calf vents and missile rack frames reshaped; legs split at the hip joint, shoulder ball carried by the arm, head walls narrowed with a neck collar, waist skirts and faceted dome added."
     }
   },
   "bodies": [
@@ -3591,6 +3598,227 @@
           "thumbnail": {
             "sha256": "3f1ddab9d116c9a2a3b5930d81d865ee2062cf35a1e6f8ef58cdb5d394954516",
             "bytes": 15618
+          }
+        }
+      ]
+    },
+    {
+      "referenceId": "blackjack-bj-1",
+      "chassis": "Blackjack",
+      "tonnage": 45,
+      "variantIds": [
+        "blackjack-bj-1",
+        "blackjack-bj-1-arrow",
+        "blackjack-bj-1db",
+        "blackjack-bj-1dc",
+        "blackjack-bj-1x",
+        "blackjack-bj-2",
+        "blackjack-bj-2a",
+        "blackjack-bj-2r",
+        "blackjack-bj-2t",
+        "blackjack-bj-3",
+        "blackjack-bj-4",
+        "blackjack-bj-5",
+        "blackjack-c"
+      ],
+      "defaultModel": "blackjack-bj-1",
+      "models": [
+        {
+          "id": "blackjack-bj-1",
+          "name": "BJ-1",
+          "source": "blackjack-bj-1",
+          "original": "Blackjack-BJ-1.stl",
+          "sourceHash": "91de8336e305f1f400173f87df082fe79314489398fbc00b9fb47a30c627f9a5",
+          "designId": "blackjack-bj-1",
+          "board": {
+            "sha256": "d23a9e04ac4ea50970318b8a35e654e044243cacfb7968f1badc9f88389d7a05",
+            "bytes": 613024,
+            "triangles": 13450
+          },
+          "studio": {
+            "sha256": "54a6124481fcbd531fbd68aee1e3488c29798e7f780efb59d8c8173f7fe36f4b",
+            "bytes": 1442884,
+            "triangles": 44266
+          },
+          "thumbnail": {
+            "sha256": "fc84f2759b85efd4229d26f800af14f3c215157799c3ff368e1148a794c55660",
+            "bytes": 15016
+          }
+        },
+        {
+          "id": "blackjack-bj-1db",
+          "name": "BJ-1DB",
+          "source": "blackjack-bj-1",
+          "original": "Blackjack-BJ-1DB.stl",
+          "sourceHash": "a0e7e7411432dba054f63dd46616359bc0c5fa81e8c071b77a04934a25880ea4",
+          "designId": "blackjack-bj-1db",
+          "board": {
+            "sha256": "0c232caaa4b3c8bac0b097482fd3126c65241e6f6ea735d06bf8e58e939a2bcc",
+            "bytes": 625920,
+            "triangles": 13748
+          },
+          "studio": {
+            "sha256": "9c33c1fe7a953702dd63d068b7290cc88995a8e8f67fc926280da4bdae5322ac",
+            "bytes": 1491384,
+            "triangles": 45782
+          },
+          "thumbnail": {
+            "sha256": "9374b215ad5df849e6e3166bdbfb246d38e65a9ba4094a8051cb9cd392810261",
+            "bytes": 14256
+          }
+        },
+        {
+          "id": "blackjack-bj-1dc",
+          "name": "BJ-1DC",
+          "source": "blackjack-bj-1",
+          "original": "Blackjack-BJ-1DC.stl",
+          "sourceHash": "dcb2c43085f1b12d6703c18b607da45ebfa46db7c07135975e3cf4e3e0738c32",
+          "designId": "blackjack-bj-1dc",
+          "board": {
+            "sha256": "164ff28e58f8ffb7e8141d5a3d2a96b3f56d2dbf31d48077f75b282aa25f4eca",
+            "bytes": 619968,
+            "triangles": 13556
+          },
+          "studio": {
+            "sha256": "29ae75d255a5fb58e18e92e0d56a67df2180f9c6702aae8e97d67b409316842f",
+            "bytes": 1506896,
+            "triangles": 46790
+          },
+          "thumbnail": {
+            "sha256": "b754c8d6045d8a7dcc5e6bdb2566b23c6e7a5bdb106a3a709b6fc2b6d1ef7502",
+            "bytes": 15086
+          }
+        },
+        {
+          "id": "blackjack-bj-1x",
+          "name": "BJ-1X",
+          "source": "blackjack-bj-1",
+          "original": "Blackjack-BJ-1X.stl",
+          "sourceHash": "e7cff7f34f07e8a61cd3113676d178642c36be37bd41285c0503417c25397a70",
+          "designId": "blackjack-bj-1x",
+          "board": {
+            "sha256": "4ec95470b579041a79e538c463bf776eec524963499e38ab89300b5efb6d9f48",
+            "bytes": 629932,
+            "triangles": 13706
+          },
+          "studio": {
+            "sha256": "0f339ab1ec47ef06dec4b09474539d507369fccc6db9b0d85e148751454446c4",
+            "bytes": 1521168,
+            "triangles": 47266
+          },
+          "thumbnail": {
+            "sha256": "26123da5a57004285e39dfa5d1c62e95f4bdc4016f5effe38664dd2bf0b896a1",
+            "bytes": 14686
+          }
+        },
+        {
+          "id": "blackjack-bj-2",
+          "name": "BJ-2",
+          "source": "blackjack-bj-1",
+          "original": "Blackjack-BJ-2.stl",
+          "sourceHash": "1ed7196e92cee20f3eb16cbd49cb762fb7e030af48417d5085c0b117bb7f7649",
+          "designId": "blackjack-bj-2",
+          "board": {
+            "sha256": "a33c7d2a9b04c2a452246a07afadc98291d610917f41a7832505934e531ac356",
+            "bytes": 629820,
+            "triangles": 13847
+          },
+          "studio": {
+            "sha256": "ba4ad63535fed71a30e49833734ac2b36afb793308cdb64101a8417912bb54ea",
+            "bytes": 1493340,
+            "triangles": 45725
+          },
+          "thumbnail": {
+            "sha256": "9ed05179c6dd947a59602b3921ac4348641323041820b0638953c16bdcb9bf52",
+            "bytes": 14326
+          }
+        },
+        {
+          "id": "blackjack-bj-2r",
+          "name": "BJ-2r",
+          "source": "blackjack-bj-1",
+          "original": "Blackjack-BJ-2r.stl",
+          "sourceHash": "60e5964e9fe01a8cf05bf48f091754b994441e2c6ee702e419aa1d8f6ebcbd47",
+          "designId": "blackjack-bj-2r",
+          "board": {
+            "sha256": "1cdd6d6c2f521b81bf64730bc0272c6482c7b11e78624fb5ce9d8dbbeb3010d4",
+            "bytes": 617812,
+            "triangles": 13650
+          },
+          "studio": {
+            "sha256": "399c1ed9e81123ae563e618816d8d6597d2e2240241473815503c64a8e70acc9",
+            "bytes": 1453600,
+            "triangles": 45108
+          },
+          "thumbnail": {
+            "sha256": "67b6e1966f67cd43d91be3fb13d1b33d298ba5c170fd5b1bce6ac9bd0c867a19",
+            "bytes": 14454
+          }
+        },
+        {
+          "id": "blackjack-bj-3",
+          "name": "BJ-3",
+          "source": "blackjack-bj-1",
+          "original": "Blackjack-BJ-3.stl",
+          "sourceHash": "d72a03e9e2661aee0d830fc77903bee9c32d8e93834b9fb1fd26dc1e05c08ae9",
+          "designId": "blackjack-bj-3",
+          "board": {
+            "sha256": "5c30b044f725957d4667d4398386472e1a3af6e9038bac4c809aae696ebe242c",
+            "bytes": 633588,
+            "triangles": 13756
+          },
+          "studio": {
+            "sha256": "c7222f5d02f8d7ff1c8f8afc9e21a66048100d6985f330c33f4c3a2a1e9b8f83",
+            "bytes": 1540868,
+            "triangles": 47846
+          },
+          "thumbnail": {
+            "sha256": "575a7f56d7bcb9136f3469dee135658c51ff1a3f82896b6c2d815a41f2dee7eb",
+            "bytes": 14424
+          }
+        },
+        {
+          "id": "blackjack-bj-4",
+          "name": "BJ-4",
+          "source": "blackjack-bj-1",
+          "original": "Blackjack-BJ-4.stl",
+          "sourceHash": "355a1f4f02e6d0577212435920f60336b2c3878eb08bf7554d9c1b2536ec5078",
+          "designId": "blackjack-bj-4",
+          "board": {
+            "sha256": "9c28817736b67261435c6eef279048d621ca4fe1bcac0b9102b2107dbbcbcbfb",
+            "bytes": 608256,
+            "triangles": 13428
+          },
+          "studio": {
+            "sha256": "a8ff887942f489fcc3274b80afcc187ec16963f328f0186200fcc1a224e971cc",
+            "bytes": 1392860,
+            "triangles": 42202
+          },
+          "thumbnail": {
+            "sha256": "a24ba42ef1c78a6f9701bc5bb275fa42030d9f7579b8bee7f4971a5762dd84dc",
+            "bytes": 14918
+          }
+        },
+        {
+          "id": "blackjack-bj-5",
+          "name": "BJ-5",
+          "source": "blackjack-bj-1",
+          "original": "Blackjack-BJ-5.stl",
+          "sourceHash": "4fb8625b65ec65e2b487a3095832c45aa4d924f8758fb177689f355571a5952b",
+          "designId": "blackjack-bj-5",
+          "board": {
+            "sha256": "3f176a755f432576a8f8a90a673b3a920d2e89e29ad1370eb18a5a480f42825d",
+            "bytes": 616740,
+            "triangles": 13514
+          },
+          "studio": {
+            "sha256": "ed841ad7cbcb4f9afc11896f8d4590ca64e116b6a74fb79381f6f5fe03e70c15",
+            "bytes": 1471888,
+            "triangles": 45092
+          },
+          "thumbnail": {
+            "sha256": "34de351a288e378878b8893aaa868278202a7bbae20f586ee4fe71be02b14780",
+            "bytes": 15062
           }
         }
       ]
