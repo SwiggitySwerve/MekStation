@@ -15,6 +15,7 @@ import type { EquipmentCatalogEntry } from '@/utils/construction/equipmentBV/typ
 
 import { parseRulesLevel } from '@/services/units/EnumParserRegistry';
 import { CampaignType } from '@/types/campaign/CampaignType';
+import { withPartLimits } from '@/types/campaign/options/partLimits';
 import { RULES_LEVEL_ORDER } from '@/types/enums/RulesLevel';
 import {
   getEquipmentDependencyRevision,
@@ -49,9 +50,10 @@ const levelOf = (part: EquipmentCatalogEntry): number =>
 const FIRST_BATTLEMECH_YEAR = 2439;
 
 function entryRefusal(
-  { campaignType, currentDate, options }: Orderer,
+  { campaignType, currentDate, options: saved }: Orderer,
   part: EquipmentCatalogEntry,
 ): string | undefined {
+  const options = withPartLimits(saved);
   if (!options.useAcquisitionSystem) return undefined;
   if (part.techBase === 'CLAN' && !options.allowClanEquipment)
     return `${part.name} is a Clan part, and the campaign's options do not allow Clan equipment.`;

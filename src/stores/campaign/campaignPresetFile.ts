@@ -2,6 +2,7 @@
 import type { ICampaignOptions } from '@/types/campaign/CampaignOptions';
 
 import { importPreset } from '@/lib/campaign/presetService';
+import { withPartLimits } from '@/types/campaign/options/partLimits';
 import {
   campaignOptionRefusal,
   campaignOptionSections,
@@ -32,6 +33,13 @@ export function loadCampaignPresetFile(text: string): ICommandActionResult {
   let preset: Partial<ICampaignOptions>;
   try {
     preset = importPreset(text);
+    // A saved file holds every option; one written by hand means what it says.
+    if (
+      'techLevel' in preset &&
+      'limitByYear' in preset &&
+      'allowClanEquipment' in preset
+    )
+      preset = withPartLimits(preset);
   } catch {
     return { applied: false, reason: NOT_A_PRESET };
   }

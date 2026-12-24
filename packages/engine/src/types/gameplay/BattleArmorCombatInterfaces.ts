@@ -84,6 +84,8 @@ export interface IBattleArmorCombatState {
   readonly hasMyomerBooster?: true;
   /** A squad not of the Clans with a missile launcher on the body. */
   readonly hasBodyLauncher?: true;
+  /** Too heavy, or without the hands, to attack a 'Mech's legs. */
+  readonly cannotClimbLegs?: true;
   /** Its only jump comes from a mechanical jump booster. */
   readonly jumpsOnBooster?: true;
   /** How the squad moves when it does not walk or jump. */

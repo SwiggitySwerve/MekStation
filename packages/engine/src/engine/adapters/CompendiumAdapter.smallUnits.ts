@@ -519,6 +519,7 @@ export function adaptBattleArmorConstruction(
     vibroClawCount,
     ...(load.myomerBooster && { hasMyomerBooster: true }),
     ...(load.bodyLauncher && { hasBodyLauncher: true }),
+    ...(!load.climbsLegs && { cannotClimbLegs: true }),
     ...(load.jumpBooster && load.ownJumpMP === 0 && { jumpsOnBooster: true }),
     ...((load.motion === 'vtol' || load.motion === 'umu') && {
       motion: load.motion,
