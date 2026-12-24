@@ -18,6 +18,7 @@ import { weldKey, type IPart, type Mesh } from './mesh';
 import { shadowHawk } from './shadowhawk';
 import { stinger, STINGER_PRINT } from './stinger';
 import { encodeStl, isFiniteMesh, readTriangles } from './stlFile';
+import { trebuchet, TREBUCHET_INPUTS } from './trebuchet';
 
 export interface IBodyEntry {
   /** Downloaded files the body is built from. */
@@ -26,13 +27,20 @@ export interface IBodyEntry {
   readonly make: (files: ReadonlyMap<string, string>) => IPart[];
 }
 
+function readPrint(
+  files: ReadonlyMap<string, string>,
+  input: IPinnedInput,
+): Mesh {
+  return readTriangles(readFileSync(files.get(input.sha256)!));
+}
+
 /** A body made from one downloaded print, read once it has the pinned bytes. */
 export const fromPrint = (
   input: IPinnedInput,
   body: (print: Mesh) => IPart[],
 ): IBodyEntry => ({
   inputs: [input],
-  make: (files) => body(readTriangles(readFileSync(files.get(input.sha256)!))),
+  make: (files) => body(readPrint(files, input)),
 });
 
 function blackjackKit(kit: Kit): IBodyEntry {
@@ -40,9 +48,7 @@ function blackjackKit(kit: Kit): IBodyEntry {
   return {
     inputs,
     make(files) {
-      const [torso, arm, legs] = inputs.map((input) =>
-        readTriangles(readFileSync(files.get(input.sha256)!)),
-      );
+      const [torso, arm, legs] = inputs.map((input) => readPrint(files, input));
       return blackjack(kit, torso, arm, legs);
     },
   };
@@ -58,6 +64,13 @@ export const BODIES: Readonly<Record<string, IBodyEntry>> = {
   shadowhawk: { make: () => shadowHawk() },
   stinger: fromPrint(STINGER_PRINT, stinger),
   cyclops: fromPrint(CYCLOPS_PRINT, cyclops),
+  trebuchet: {
+    inputs: TREBUCHET_INPUTS,
+    make: (files) => {
+      const [torso, legs] = TREBUCHET_INPUTS;
+      return trebuchet(readPrint(files, torso), readPrint(files, legs));
+    },
+  },
 };
 
 /** Names of parts that are not closed solids facing outward once they are
