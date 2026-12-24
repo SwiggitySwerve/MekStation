@@ -195,7 +195,7 @@ export function turned(c: Vec3, profile: readonly Point2[], segs = 8): Mesh {
   return place(lathe(profile, segs), { at: c, rot: [90, 0, 0] });
 }
 
-export function ball(c: Vec3, r: number): Mesh {
+export function ball(c: Vec3, r: number, segs = 12): Mesh {
   return turned(
     c,
     [
@@ -207,11 +207,11 @@ export function ball(c: Vec3, r: number): Mesh {
       [r * 0.55, r * 0.84],
       [0, r],
     ],
-    12,
+    segs,
   );
 }
 
-/** Raised socket collar on a front face at y, eight-sided so it survives the
+/** Raised socket collar on a front face at y, eight-sided by default for the
  * board mesh. ri must differ from any sleeve that crosses it, and the wall
  * must be wide enough for the bevels on both sides of the rim. */
 export function collar(
@@ -221,6 +221,7 @@ export function collar(
   ro: number,
   ri: number,
   t = 1.2,
+  segs = 8,
 ): Mesh {
   if (!(ri > 0 && ro - ri > 0.7))
     throw Error(`collar: radii ${ri} and ${ro} leave no wall`);
@@ -235,7 +236,7 @@ export function collar(
         [ri, t - 0.25],
         [ri, -0.4],
       ],
-      8,
+      segs,
     ),
     { at: [x, y, z] },
   );
