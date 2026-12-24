@@ -14,7 +14,7 @@ import {
 import { StarSystemSearch } from '@/components/campaign/StarSystemSearch';
 import { useDayWarningGate } from '@/components/campaign/useDayWarningGate';
 import { useStarMap } from '@/components/campaign/useStarMap';
-import { Button } from '@/components/ui';
+import { Button, Notice } from '@/components/ui';
 import { type IStarMap } from '@/lib/starmap/starMap';
 import {
   buildStarmapSystemLens,
@@ -71,13 +71,9 @@ export default function CampaignStarmapPage(): React.ReactElement {
       }}
     >
       {typeof map === 'string' ? (
-        <div className="space-y-3 text-sm" role="alert">
-          <p className="text-text-theme-primary">
-            The star map could not be loaded. Check the connection and try
-            again.
-          </p>
-          <Button onClick={retry}>Retry</Button>
-        </div>
+        <Notice action={<Button onClick={retry}>Retry</Button>}>
+          The star map could not be loaded. Check the connection and try again.
+        </Notice>
       ) : (
         <CampaignStarmap shell={shell} map={map} />
       )}
@@ -166,10 +162,10 @@ function CampaignStarmap({
   const canApproveTravel = travelPreview?.status === 'ready';
   const travelDisabled = !canApproveTravel;
   const travelButtonLabel = canApproveTravel
-    ? 'Approve travel'
+    ? 'Approve Travel'
     : selectedIsCurrentSystem
       ? `Already at ${selectedSystem?.name ?? 'current system'}`
-      : 'Travel unavailable';
+      : 'Travel Unavailable';
   const travelActionReason =
     travelPreview?.status === 'blocked'
       ? formatTravelReason(travelPreview.reasons[0])
@@ -185,7 +181,7 @@ function CampaignStarmap({
           <div className="grid gap-3 sm:grid-cols-3">
             <div className="text-sm">
               <div className="text-text-theme-secondary text-xs font-semibold tracking-wider uppercase">
-                Current location
+                Current Location
               </div>
               <div
                 className="text-text-theme-primary font-mono"
@@ -231,7 +227,7 @@ function CampaignStarmap({
             />
             <Metric
               label={
-                selectedIsBlockedCurrentSystem ? 'Current date' : 'Arrival'
+                selectedIsBlockedCurrentSystem ? 'Current Date' : 'Arrival'
               }
               value={formatTravelTimingMetric(
                 travelPreview,
@@ -249,19 +245,16 @@ function CampaignStarmap({
             lens={selectedLens}
             isCurrentSystem={selectedIsCurrentSystem}
           />
-          <button
-            type="button"
+          <Button
+            variant="primary"
+            fullWidth
             onClick={handleTravel}
             disabled={travelDisabled}
-            className={
-              canApproveTravel
-                ? 'bg-accent text-on-accent mt-4 w-full rounded px-4 py-2 text-sm font-semibold transition-colors hover:opacity-90'
-                : 'border-border-theme-subtle bg-surface-raised text-text-theme-secondary mt-4 w-full cursor-not-allowed rounded border px-4 py-2 text-sm font-semibold'
-            }
+            className="mt-4"
             data-testid="starmap-travel-btn"
           >
             {travelButtonLabel}
-          </button>
+          </Button>
           {travelActionReason ? (
             <p
               className="text-text-theme-secondary mt-2 text-xs"

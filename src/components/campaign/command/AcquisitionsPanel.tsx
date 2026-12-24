@@ -8,7 +8,18 @@ import type {
 } from '@/types/campaign/acquisition/acquisitionTypes';
 import type { IPartsInventoryItem } from '@/types/campaign/PartsInventory';
 
-import { Button, Card, Input, Select, EmptyState } from '@/components/ui';
+import { CampaignPanel } from '@/components/campaign/CampaignPanel';
+import { CampaignFact, CampaignRow } from '@/components/campaign/CampaignRow';
+import {
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  Input,
+  Notice,
+  Select,
+  StatCard,
+} from '@/components/ui';
 import { AvailabilityRating } from '@/types/campaign/acquisition/acquisitionTypes';
 
 import { NameSearch } from '../NameSearch';
@@ -50,21 +61,17 @@ const availabilityOptions = Object.values(AvailabilityRating).map((value) => ({
   label: value,
 }));
 
-const statusToneByStatus: Record<IAcquisitionRequest['status'], string> = {
-  delivered: 'bg-emerald-500/20 text-emerald-300',
-  failed: 'bg-red-500/20 text-red-300',
-  in_transit: 'bg-cyan-500/20 text-cyan-300',
-  pending: 'bg-surface-raised/20 text-text-theme-secondary',
-  rolling: 'bg-amber-500/20 text-amber-300',
-};
+const STATUS_VARIANT = {
+  delivered: 'emerald',
+  failed: 'red',
+  in_transit: 'cyan',
+  pending: 'slate',
+  rolling: 'amber',
+} as const;
 
 function formatDate(value?: string): string {
   if (!value) return 'Not set';
   return new Date(value).toISOString().slice(0, 10);
-}
-
-function statusTone(status: IAcquisitionRequest['status']): string {
-  return statusToneByStatus[status] ?? statusToneByStatus.pending;
 }
 
 /** The price of an order, and whether the campaign can pay it. */
@@ -98,55 +105,55 @@ function AcquisitionRequestRow({
   readonly onRemove: (requestId: string) => void;
 }): React.ReactElement {
   return (
-    <Card className="p-4" data-testid={`acquisition-request-${request.id}`}>
-      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <h3 className="text-text-theme-primary font-semibold">
-              {request.partName}
-            </h3>
-            <span
-              className={`rounded px-2 py-1 text-xs font-semibold uppercase ${statusTone(
-                request.status,
-              )}`}
-              data-testid={`acquisition-status-${request.id}`}
-            >
-              {request.status.replace('_', ' ')}
-            </span>
-          </div>
-          <p className="text-text-theme-secondary mt-1 text-sm">
-            Qty {request.quantity} - Availability {request.availability} -
-            Attempts {request.attempts}
-            {request.price
-              ? ` - Paid ${request.price.toLocaleString('en-US')} C-bills`
-              : ''}
-          </p>
-          <p className="text-text-theme-secondary mt-1 text-xs">
-            Ordered {formatDate(request.orderedDate)} - Delivery{' '}
-            {formatDate(request.deliveryDate)}
-          </p>
-          {rollNeeded !== undefined && request.status === 'pending' ? (
-            <p
-              className="text-text-theme-secondary mt-1 text-xs"
-              data-testid={`acquisition-roll-${request.id}`}
-            >
-              {rollNeeded > 12
-                ? 'This part cannot be found on this planet.'
-                : `Found on a roll of ${Math.max(2, rollNeeded)} or more on two dice.`}
-            </p>
+    <CampaignRow
+      title={request.partName}
+      data-testid={`acquisition-request-${request.id}`}
+      facts={
+        <>
+          <span>Qty {request.quantity}</span>
+          <span>Availability {request.availability}</span>
+          <span>Attempts {request.attempts}</span>
+          {request.price ? (
+            <CampaignFact icon="money" word="Paid">
+              {request.price.toLocaleString('en-US')} C-bills
+            </CampaignFact>
           ) : null}
-        </div>
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          onClick={() => onRemove(request.id)}
-          data-testid={`acquisition-remove-${request.id}`}
+          <span>Ordered: {formatDate(request.orderedDate)}</span>
+          <span>Delivery: {formatDate(request.deliveryDate)}</span>
+        </>
+      }
+      actions={
+        <>
+          <Badge
+            variant={STATUS_VARIANT[request.status] ?? 'slate'}
+            className="uppercase"
+            data-testid={`acquisition-status-${request.id}`}
+          >
+            {request.status.replace('_', ' ')}
+          </Badge>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => onRemove(request.id)}
+            data-testid={`acquisition-remove-${request.id}`}
+          >
+            {request.status === 'delivered' ? 'Remove' : 'Cancel Order'}
+          </Button>
+        </>
+      }
+    >
+      {rollNeeded !== undefined && request.status === 'pending' ? (
+        <p
+          className="text-text-theme-secondary mt-1 text-xs"
+          data-testid={`acquisition-roll-${request.id}`}
         >
-          {request.status === 'delivered' ? 'Remove' : 'Cancel Order'}
-        </Button>
-      </div>
-    </Card>
+          {rollNeeded > 12
+            ? 'This part cannot be found on this planet.'
+            : `Found on a roll of ${Math.max(2, rollNeeded)} or more on two dice.`}
+        </p>
+      ) : null}
+    </CampaignRow>
   );
 }
 
@@ -156,25 +163,26 @@ function InventoryRow({
   readonly item: IPartsInventoryItem;
 }): React.ReactElement {
   return (
-    <Card className="p-3" data-testid={`acquisition-inventory-${item.partId}`}>
-      <div className="flex items-center justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-text-theme-primary truncate text-sm font-semibold">
-            {item.partName}
-          </p>
-          <p className="text-text-theme-secondary text-xs">
-            {item.source} -{' '}
+    <CampaignRow
+      title={item.partName}
+      data-testid={`acquisition-inventory-${item.partId}`}
+      facts={
+        <>
+          <span>{item.source}</span>
+          <CampaignFact icon="calendar" word="Acquired">
             {new Date(item.acquiredAt).toISOString().slice(0, 10)}
-          </p>
-        </div>
+          </CampaignFact>
+        </>
+      }
+      actions={
         <span
           className="text-text-theme-primary font-mono text-sm"
           data-testid={`acquisition-inventory-qty-${item.partId}`}
         >
           x{item.quantity}
         </span>
-      </div>
-    </Card>
+      }
+    />
   );
 }
 
@@ -244,34 +252,16 @@ export function AcquisitionsPanel({
   return (
     <div className="space-y-6" data-testid="acquisitions-panel">
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Card className="p-4" data-testid="acquisitions-total">
-          <p className="text-text-theme-secondary text-xs uppercase">Queue</p>
-          <p className="text-text-theme-primary mt-1 text-2xl font-semibold">
-            {shoppingList.items.length}
-          </p>
-        </Card>
-        <Card className="p-4" data-testid="acquisitions-pending-count">
-          <p className="text-text-theme-secondary text-xs uppercase">Pending</p>
-          <p className="text-text-theme-primary mt-1 text-2xl font-semibold">
-            {pending.length}
-          </p>
-        </Card>
-        <Card className="p-4" data-testid="acquisitions-transit-count">
-          <p className="text-text-theme-secondary text-xs uppercase">
-            In transit
-          </p>
-          <p className="text-text-theme-primary mt-1 text-2xl font-semibold">
-            {inTransit.length}
-          </p>
-        </Card>
-        <Card className="p-4" data-testid="acquisitions-delivered-count">
-          <p className="text-text-theme-secondary text-xs uppercase">
-            Delivered
-          </p>
-          <p className="text-text-theme-primary mt-1 text-2xl font-semibold">
-            {delivered.length}
-          </p>
-        </Card>
+        {[
+          ['total', 'Queue', shoppingList.items.length],
+          ['pending-count', 'Pending', pending.length],
+          ['transit-count', 'In Transit', inTransit.length],
+          ['delivered-count', 'Delivered', delivered.length],
+        ].map(([id, label, count]) => (
+          <div key={id} data-testid={`acquisitions-${id}`}>
+            <StatCard label={String(label)} value={count} />
+          </div>
+        ))}
       </div>
 
       <Card className="p-4" data-testid="acquisition-request-form-card">
@@ -281,7 +271,6 @@ export function AcquisitionsPanel({
         >
           <NameSearch
             label="Part"
-            labelClassName="text-text-theme-secondary block text-sm"
             items={items}
             selected={items.find((one) => one.id === partId)}
             onSelect={setPartId}
@@ -323,7 +312,8 @@ export function AcquisitionsPanel({
             className="text-text-theme-secondary text-sm"
             data-testid="acquisition-funds"
           >
-            Funds: {funds.toLocaleString('en-US')} C-bills
+            Funds:
+            {funds.toLocaleString('en-US')} C-bills
           </p>
           {formPrice !== null ? (
             <OrderPrice
@@ -333,75 +323,73 @@ export function AcquisitionsPanel({
             />
           ) : null}
         </div>
-        {actionError ? (
-          <p
-            className="mt-3 text-sm text-red-400"
-            data-testid="acquisition-error"
-          >
-            {actionError}
-          </p>
-        ) : null}
+        <Notice className="mt-3" data-testid="acquisition-error">
+          {actionError}
+        </Notice>
       </Card>
 
       {repairNeeds.length > 0 ? (
-        <section className="space-y-3" data-testid="acquisition-repair-needs">
-          <h2 className="text-text-theme-primary text-lg font-semibold">
-            Parts Needed for Repairs
-          </h2>
-          {employerShare > 0 && (
-            <p className="text-text-theme-secondary text-sm">
-              Your employer pays {Math.round(employerShare * 100)}% of these
-              parts. The prices show your part.
-            </p>
-          )}
-          {repairNeeds.map((need) => {
-            const price = priceOf(need.partId, need.quantity);
-            return (
-              <Card
-                key={need.partId}
-                className="p-3"
-                data-testid={`acquisition-need-${need.partId}`}
-              >
-                <div className="flex items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="text-text-theme-primary truncate text-sm font-semibold">
+        <CampaignPanel
+          title="Parts Needed for Repairs"
+          note={
+            employerShare > 0
+              ? `Your employer pays ${Math.round(employerShare * 100)}% of these parts. The prices show your part.`
+              : undefined
+          }
+          data-testid="acquisition-repair-needs"
+        >
+          <div className="space-y-2">
+            {repairNeeds.map((need) => {
+              const price = priceOf(need.partId, need.quantity);
+              return (
+                <CampaignRow
+                  key={need.partId}
+                  title={
+                    <>
                       {need.partName}{' '}
                       <span className="font-mono">x{need.quantity}</span>
-                    </p>
-                    <OrderPrice
-                      price={price}
-                      funds={funds}
-                      testId={`acquisition-need-price-${need.partId}`}
-                    />
-                  </div>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    aria-label={`Order ${need.partName}`}
-                    disabled={price > funds}
-                    onClick={() => onAddRequest({ ...need, availability })}
-                    data-testid={`acquisition-order-${need.partId}`}
-                  >
-                    Order
-                  </Button>
-                </div>
-              </Card>
-            );
-          })}
-        </section>
+                    </>
+                  }
+                  data-testid={`acquisition-need-${need.partId}`}
+                  actions={
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      aria-label={`Order ${need.partName}`}
+                      disabled={price > funds}
+                      onClick={() => onAddRequest({ ...need, availability })}
+                      data-testid={`acquisition-order-${need.partId}`}
+                    >
+                      Order
+                    </Button>
+                  }
+                >
+                  <OrderPrice
+                    price={price}
+                    funds={funds}
+                    testId={`acquisition-need-price-${need.partId}`}
+                  />
+                </CampaignRow>
+              );
+            })}
+          </div>
+        </CampaignPanel>
       ) : null}
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-text-theme-secondary text-sm">
-          Current campaign date:{' '}
+        <CampaignFact
+          icon="calendar"
+          word="Current campaign date"
+          className="text-text-theme-secondary text-sm"
+        >
           <span
             className="text-text-theme-primary font-mono"
             data-testid="acquisition-current-date"
           >
             {currentDate.toISOString().slice(0, 10)}
           </span>
-        </p>
+        </CampaignFact>
         <Button
           type="button"
           variant="secondary"
@@ -409,14 +397,14 @@ export function AcquisitionsPanel({
           disabled={isAdvancing}
           data-testid="acquisitions-advance-day"
         >
-          Process next day
+          Process Next Day
         </Button>
       </div>
 
       <section className="space-y-3" data-testid="acquisition-request-list">
         {shoppingList.items.length === 0 ? (
           <EmptyState
-            title="No acquisition requests"
+            title="No Acquisition Requests"
             message="Add parts to the shopping list before the acquisition processor runs."
             data-testid="command-empty"
           />
@@ -432,22 +420,24 @@ export function AcquisitionsPanel({
         )}
       </section>
 
-      <section className="space-y-3" data-testid="acquisition-inventory-list">
-        <h2 className="text-text-theme-primary text-lg font-semibold">
-          Delivered acquisition inventory
-        </h2>
+      <CampaignPanel
+        title="Delivered Acquisition Inventory"
+        data-testid="acquisition-inventory-list"
+      >
         {acquisitionInventory.length === 0 ? (
           <EmptyState
-            title="No acquisition deliveries"
+            title="No Acquisition Deliveries"
             message="Delivered acquisition parts appear here after the day processor materializes them."
             data-testid="command-empty"
           />
         ) : (
-          acquisitionInventory.map((item) => (
-            <InventoryRow key={item.inventoryId} item={item} />
-          ))
+          <div className="space-y-2">
+            {acquisitionInventory.map((item) => (
+              <InventoryRow key={item.inventoryId} item={item} />
+            ))}
+          </div>
         )}
-      </section>
+      </CampaignPanel>
     </div>
   );
 }

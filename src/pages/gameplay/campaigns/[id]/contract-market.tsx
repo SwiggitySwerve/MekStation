@@ -13,6 +13,7 @@ import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExten
 
 import { ContractMarketPanel } from '@/components/campaign/command/ContractMarketPanel';
 import { NegotiateDialog } from '@/components/campaign/command/NegotiateDialog';
+import { Notice } from '@/components/ui';
 import { selectVisibleContractOffers } from '@/lib/campaign/campaignCommandSelectors';
 import { generateAtBContracts } from '@/lib/campaign/contractMarket';
 import {
@@ -166,7 +167,9 @@ export default function ContractMarketPage(): React.ReactElement {
 
   return (
     <CampaignPageFrameFromShell shell={shell} frame={frame}>
-      {blockedReason && <p role="status">{blockedReason}</p>}
+      <Notice tone="info" className="mb-3">
+        {blockedReason}
+      </Notice>
       {feedback ?? (
         <ContractMarketPanel
           offers={offers}

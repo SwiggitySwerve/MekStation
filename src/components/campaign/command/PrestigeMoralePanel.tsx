@@ -21,7 +21,9 @@ import type {
   MoraleState,
 } from '@/types/campaign/Prestige';
 
-import { Badge, Card, EmptyState } from '@/components/ui';
+import { CampaignPanel } from '@/components/campaign/CampaignPanel';
+import { CampaignRow } from '@/components/campaign/CampaignRow';
+import { Badge, EmptyState } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { MORALE_STATE_ORDER, PRESTIGE_MAX } from '@/types/campaign/Prestige';
 
@@ -34,22 +36,8 @@ function moraleLabel(state: MoraleState): string {
   return state.charAt(0).toUpperCase() + state.slice(1);
 }
 
-/** Badge colour for a morale state — worse states read warmer. */
-function moraleClasses(state: MoraleState): string {
-  const rank = MORALE_STATE_ORDER.indexOf(state);
-  switch (rank) {
-    case 0:
-      return 'bg-red-500/20 text-red-400';
-    case 1:
-      return 'bg-amber-500/20 text-amber-400';
-    case 2:
-      return 'bg-surface-raised/20 text-text-theme-secondary';
-    case 3:
-      return 'bg-sky-500/20 text-sky-400';
-    default:
-      return 'bg-emerald-500/20 text-emerald-400';
-  }
-}
+/** Badge colour by rank in `MORALE_STATE_ORDER` — worse states read warmer. */
+const MORALE_VARIANTS = ['red', 'amber', 'slate', 'sky', 'emerald'] as const;
 
 // =============================================================================
 // Morale card
@@ -69,22 +57,23 @@ function MoraleCard({
   const recent = [...transitions].slice(-8).reverse();
 
   return (
-    <Card className="p-5" data-testid="prestige-morale-card">
-      <h3 className="text-text-theme-primary mb-3 text-lg font-semibold">
-        Company Morale
-      </h3>
-      <div className="mb-4 flex items-center gap-3">
+    <CampaignPanel
+      title="Company Morale"
+      level={3}
+      note="Current company morale state"
+      data-testid="prestige-morale-card"
+      actions={
         <Badge
-          className={moraleClasses(moraleState)}
+          variant={
+            MORALE_VARIANTS[MORALE_STATE_ORDER.indexOf(moraleState)] ??
+            'emerald'
+          }
           data-testid="morale-state-badge"
         >
           {moraleLabel(moraleState)}
         </Badge>
-        <span className="text-text-theme-secondary text-xs">
-          Current company morale state
-        </span>
-      </div>
-
+      }
+    >
       <h4 className="text-text-theme-secondary mb-2 text-xs font-semibold tracking-wider uppercase">
         Recent Transitions
       </h4>
@@ -123,7 +112,7 @@ function MoraleCard({
           ))}
         </ul>
       )}
-    </Card>
+    </CampaignPanel>
   );
 }
 
@@ -140,7 +129,7 @@ function PrestigeList({ unitPrestige }: PrestigeListProps): React.ReactElement {
   if (unitPrestige.length === 0) {
     return (
       <EmptyState
-        title="No prestige tracked yet"
+        title="No Prestige Tracked Yet"
         message="Unit prestige is recorded after a unit's first battle."
         data-testid="command-empty"
       />
@@ -153,31 +142,30 @@ function PrestigeList({ unitPrestige }: PrestigeListProps): React.ReactElement {
   return (
     <div className="space-y-2" data-testid="prestige-list">
       {sorted.map((record) => (
-        <Card
+        <CampaignRow
           key={record.unitId}
-          className="flex items-center justify-between p-4"
+          title={record.unitId}
+          level={4}
           data-testid={`prestige-row-${record.unitId}`}
-        >
-          <span className="text-text-theme-primary truncate text-sm font-medium">
-            {record.unitId}
-          </span>
-          <div className="flex items-center gap-3">
-            <div className="bg-surface-raised h-2 w-32 overflow-hidden rounded">
-              <div
-                className="bg-accent h-full"
-                style={{
-                  width: `${(record.score / PRESTIGE_MAX) * 100}%`,
-                }}
-              />
-            </div>
-            <span
-              className="text-text-theme-primary w-10 text-right font-mono text-sm"
-              data-testid={`prestige-score-${record.unitId}`}
-            >
-              {record.score}
-            </span>
-          </div>
-        </Card>
+          actions={
+            <>
+              <div className="bg-surface-raised h-2 w-32 overflow-hidden rounded">
+                <div
+                  className="bg-accent h-full"
+                  style={{
+                    width: `${(record.score / PRESTIGE_MAX) * 100}%`,
+                  }}
+                />
+              </div>
+              <span
+                className="text-text-theme-primary w-10 text-right font-mono text-sm"
+                data-testid={`prestige-score-${record.unitId}`}
+              >
+                {record.score}
+              </span>
+            </>
+          }
+        />
       ))}
     </div>
   );
@@ -208,12 +196,9 @@ export function PrestigeMoralePanel({
   return (
     <div className="space-y-6" data-testid="prestige-morale-panel">
       <MoraleCard moraleState={moraleState} transitions={moraleTransitions} />
-      <div>
-        <h3 className="text-text-theme-primary mb-3 text-lg font-semibold">
-          Unit Prestige
-        </h3>
+      <CampaignPanel title="Unit Prestige" level={3}>
         <PrestigeList unitPrestige={unitPrestige} />
-      </div>
+      </CampaignPanel>
     </div>
   );
 }

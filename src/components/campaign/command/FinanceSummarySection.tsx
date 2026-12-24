@@ -9,7 +9,8 @@ import React, { useState } from 'react';
 
 import type { Transaction } from '@/types/campaign/Transaction';
 
-import { Card, Select } from '@/components/ui';
+import { CampaignPanel } from '@/components/campaign/CampaignPanel';
+import { Select } from '@/components/ui';
 import {
   FinancePeriodChoice,
   financePeriodFor,
@@ -76,11 +77,8 @@ export function FinanceSummarySection({
   );
 
   return (
-    <section data-testid="finance-summary">
-      <h2 className="text-text-theme-primary mb-3 text-lg font-semibold">
-        Finance Summary
-      </h2>
-      <Card className="space-y-4 p-4">
+    <CampaignPanel title="Finance Summary" data-testid="finance-summary">
+      <div className="space-y-4">
         <div className="sm:max-w-xs">
           <Select
             label="Period"
@@ -141,7 +139,7 @@ export function FinanceSummarySection({
             </div>
           </>
         )}
-      </Card>
-    </section>
+      </div>
+    </CampaignPanel>
   );
 }

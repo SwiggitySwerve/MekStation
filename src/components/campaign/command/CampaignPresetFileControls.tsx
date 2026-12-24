@@ -1,7 +1,7 @@
 /** Saving the campaign's options to a file, and loading such a file. */
 import React, { useRef, useState } from 'react';
 
-import { Button } from '@/components/ui';
+import { Button, Notice } from '@/components/ui';
 import { exportPreset } from '@/lib/campaign/presetService';
 import { loadCampaignPresetFile } from '@/stores/campaign/campaignPresetFile';
 import { useCampaignStore as getCampaignStore } from '@/stores/campaign/useCampaignStore';
@@ -75,12 +75,9 @@ export function CampaignPresetFileControls(): React.ReactElement {
         onChange={load}
       />
       {result && (
-        <p
-          role={result.failed ? 'alert' : 'status'}
-          className={`w-full text-sm ${result.failed ? 'text-red-400' : 'text-emerald-400'}`}
-        >
+        <Notice tone={result.failed ? 'error' : 'success'} className="w-full">
           {result.message}
-        </p>
+        </Notice>
       )}
     </div>
   );

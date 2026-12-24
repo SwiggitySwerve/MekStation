@@ -2,7 +2,7 @@
  * Contract Market Panel
  *
  * The Contract Market surface (CP2b — `add-campaign-command-ui`,
- * design D5). Renders the current contract-market offers — one card per
+ * design D5). Renders the current contract-market offers — one row per
  * offer showing employer, pay, salvage share, and duration — with
  * accept / decline actions per offer.
  *
@@ -17,8 +17,8 @@ import React from 'react';
 
 import type { IContract } from '@/types/campaign/Mission';
 
-import { CampaignListCard } from '@/components/campaign/CampaignListCard';
-import { Badge, EmptyState } from '@/components/ui';
+import { CampaignFact, CampaignRow } from '@/components/campaign/CampaignRow';
+import { Badge, Button, EmptyState } from '@/components/ui';
 import {
   contractSalvageShare,
   contractTermFacts,
@@ -46,12 +46,8 @@ function formatDuration(contract: IContract): string {
   return `${days} days`;
 }
 
-// =============================================================================
-// Offer Card
-// =============================================================================
-
 interface OfferCardProps {
-  /** The contract-market offer for this card. */
+  /** The contract-market offer for this row. */
   readonly offer: IContract;
   /** Accept callback — invoked with the offer id. */
   readonly onAccept: (offerId: string) => void;
@@ -64,10 +60,7 @@ interface OfferCardProps {
   readonly blockedReason?: string;
 }
 
-/**
- * One contract-market offer card — employer, pay, salvage share, and
- * duration, with accept / decline buttons.
- */
+/** One contract-market offer — its terms, with accept / decline buttons. */
 export function OfferCard({
   offer,
   onAccept,
@@ -86,98 +79,87 @@ export function OfferCard({
         ? 'This offer uses rules from a newer version of MekStation. Update to accept it.'
         : 'This offer has data this version of MekStation cannot read.');
   return (
-    <CampaignListCard
-      testId={`offer-card-${offer.id}`}
-      align="start"
-      left={
+    <CampaignRow
+      title={offer.name}
+      data-testid={`offer-card-${offer.id}`}
+      facts={
         <>
-          <h3 className="text-text-theme-primary truncate text-base font-semibold">
-            {offer.name}
-          </h3>
-          <p
-            className="text-text-theme-secondary mt-1 text-xs"
+          <CampaignFact
+            icon="players"
+            word="Employer"
             data-testid={`offer-employer-${offer.id}`}
           >
-            Employer: {offer.employerId}
-          </p>
-          <p
-            className="text-text-theme-secondary mt-1 text-xs"
+            {offer.employerId}
+          </CampaignFact>
+          <CampaignFact
+            icon="money"
+            word="Base pay"
             data-testid={`offer-pay-${offer.id}`}
           >
-            Base pay: {offer.paymentTerms.basePayment.format()}
-          </p>
-          <p
-            className="text-text-theme-secondary mt-1 text-xs"
+            {offer.paymentTerms.basePayment.format()}
+          </CampaignFact>
+          <CampaignFact
+            icon="clock"
+            word="Duration"
             data-testid={`offer-duration-${offer.id}`}
           >
-            Duration: {formatDuration(offer)}
-          </p>
-          <p
-            className="text-text-theme-secondary mt-1 text-xs"
-            data-testid={`offer-target-${offer.id}`}
-          >
+            {formatDuration(offer)}
+          </CampaignFact>
+          <span data-testid={`offer-target-${offer.id}`}>
             Against: {offer.targetId}
-          </p>
+          </span>
+          <span data-testid={`offer-salvage-${offer.id}`}>
+            Salvage: {contractSalvageShare(offer)}
+          </span>
           {contractTermFacts(offer).map(({ label, value }) => (
-            <p key={label} className="text-text-theme-secondary mt-1 text-xs">
+            <span key={label}>
               {label}: {value}
-            </p>
+            </span>
           ))}
         </>
       }
-      right={
-        <div className="flex flex-col items-end gap-3">
-          <Badge
-            className="bg-sky-500/20 text-sky-400"
-            data-testid={`offer-salvage-${offer.id}`}
-          >
-            Salvage: {contractSalvageShare(offer)}
-          </Badge>
+      actions={
+        <>
           {inertReason && (
-            <Badge
-              className="bg-amber-500/20 text-amber-400"
-              data-testid={`offer-inert-${offer.id}`}
-            >
+            <Badge variant="amber" data-testid={`offer-inert-${offer.id}`}>
               {inertReason === 'newer-rules'
                 ? 'Needs a Newer MekStation'
                 : 'Unreadable Contract Data'}
             </Badge>
           )}
-
-          <div className="flex flex-wrap justify-end gap-2">
-            {onNegotiate && offer.terms && inertReason === null && (
-              <button
-                type="button"
-                onClick={() => onNegotiate(offer.id)}
-                disabled={isBusy || !!blockedReason}
-                title={blockedReason}
-                className="bg-surface-raised hover:bg-border-theme text-text-theme-primary rounded-lg px-3 py-1.5 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                Negotiate
-              </button>
-            )}
-            <button
+          {onNegotiate && offer.terms && inertReason === null && (
+            <Button
               type="button"
-              onClick={() => onAccept(offer.id)}
-              disabled={isBusy || !!acceptBlockedReason}
-              title={acceptBlockedReason}
-              className="bg-accent text-surface-base hover:bg-accent/90 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50"
-              data-testid={`offer-accept-${offer.id}`}
-            >
-              Accept
-            </button>
-            <button
-              type="button"
-              onClick={() => onDecline(offer.id)}
+              size="sm"
+              onClick={() => onNegotiate(offer.id)}
               disabled={isBusy || !!blockedReason}
               title={blockedReason}
-              className="bg-surface-raised hover:bg-border-theme text-text-theme-primary rounded-lg px-3 py-1.5 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50"
-              data-testid={`offer-decline-${offer.id}`}
             >
-              Decline
-            </button>
-          </div>
-        </div>
+              Negotiate
+            </Button>
+          )}
+          <Button
+            type="button"
+            variant="primary"
+            size="sm"
+            onClick={() => onAccept(offer.id)}
+            disabled={isBusy || !!acceptBlockedReason}
+            title={acceptBlockedReason}
+            data-testid={`offer-accept-${offer.id}`}
+          >
+            Accept
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            onClick={() => onDecline(offer.id)}
+            disabled={isBusy || !!blockedReason}
+            title={blockedReason}
+            data-testid={`offer-decline-${offer.id}`}
+          >
+            Decline
+          </Button>
+        </>
       }
     />
   );
@@ -229,7 +211,7 @@ export function ContractMarketPanel({
   if (offers.length === 0) {
     return (
       <EmptyState
-        title="No contracts on the market"
+        title="No Contracts on the Market"
         message="The contract market has no offers this cycle. Advance to the next month to refresh the market."
         data-testid="command-empty"
       />

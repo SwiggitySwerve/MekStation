@@ -4,6 +4,8 @@ import React from 'react';
 import type { IStarmapSystemLens } from '@/lib/starmap/starmapTravelLenses';
 import type { IStarmapTravelPreview } from '@/lib/starmap/starmapTravelTypes';
 
+import { Notice } from '@/components/ui';
+
 export function Metric({
   label,
   testId,
@@ -45,7 +47,7 @@ export function StarmapPreviewDetails({
     <div className="space-y-3 text-sm" data-testid="starmap-travel-preview">
       <div className="grid gap-3 sm:grid-cols-3">
         <Metric
-          label="Travel fees"
+          label="Travel Fees"
           value={preview.travelFees.format()}
           testId="starmap-travel-fees"
         />
@@ -55,7 +57,7 @@ export function StarmapPreviewDetails({
           testId="starmap-daily-costs"
         />
         <Metric
-          label="Projected funds"
+          label="Projected Funds"
           value={preview.projectedFunds.format()}
           testId="starmap-projected-funds"
         />
@@ -119,13 +121,10 @@ export function StarmapPreviewDetails({
       ) : null}
 
       {preview.deadlineWarnings.length > 0 ? (
-        <div
-          className="border-warning/40 bg-warning/10 rounded border px-3 py-2 text-xs"
-          data-testid="starmap-deadline-warning"
-        >
+        <Notice tone="warning" data-testid="starmap-deadline-warning">
           {preview.deadlineWarnings[0].missionName} is projected{' '}
           {preview.deadlineWarnings[0].daysLate} day(s) late.
-        </div>
+        </Notice>
       ) : null}
 
       <div className="text-text-theme-secondary text-xs">
@@ -160,7 +159,7 @@ export function StarmapLensDetails({
     <div className="space-y-3 text-sm" data-testid="starmap-lens-panel">
       <div>
         <div className="text-text-theme-secondary text-xs font-semibold tracking-wider uppercase">
-          Selected destination
+          Selected Destination
         </div>
         <div
           className="text-text-theme-primary font-mono"

@@ -9,6 +9,7 @@ import {
   UnitMarketPanel,
   type IUnitSaleOffer,
 } from '@/components/campaign/command/UnitMarketPanel';
+import { Notice } from '@/components/ui';
 import { useDayAdvanceInFlight } from '@/lib/campaign/hooks/useDayAdvanceInFlight';
 import { unitTradeRefusal } from '@/lib/campaign/markets/offerLifecycle';
 import {
@@ -78,7 +79,9 @@ export default function UnitMarketPage(): React.ReactElement {
 
   return (
     <CampaignPageFrameFromShell shell={shell} frame={frame}>
-      {blockedReason && <p role="status">{blockedReason}</p>}
+      <Notice tone="info" className="mb-3">
+        {blockedReason}
+      </Notice>
       {feedback ?? (
         <UnitMarketPanel
           offers={offers}

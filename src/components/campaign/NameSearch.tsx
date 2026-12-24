@@ -1,6 +1,8 @@
 /** Finds one of thousands of named things by typing part of the name. */
 import React, { useId, useMemo, useRef, useState } from 'react';
 
+import { Input } from '@/components/ui';
+
 const MAX_MATCHES = 12;
 
 export interface INamedItem {
@@ -16,7 +18,6 @@ export interface INamedItem {
 
 interface NameSearchProps {
   readonly label: string;
-  readonly labelClassName?: string;
   readonly items: readonly INamedItem[];
   readonly selected?: INamedItem;
   readonly onSelect: (id: string) => void;
@@ -58,7 +59,6 @@ function matchesOf(
 
 export function NameSearch({
   label,
-  labelClassName = 'text-text-theme-secondary block text-xs font-semibold tracking-wider uppercase',
   items,
   selected,
   onSelect,
@@ -111,12 +111,10 @@ export function NameSearch({
 
   return (
     <div className="relative text-sm">
-      <label htmlFor={`${id}-input`} className={labelClassName}>
-        {label}
-      </label>
-      <input
+      <Input
         ref={inputRef}
         id={`${id}-input`}
+        label={label}
         type="text"
         role="combobox"
         autoComplete="off"
@@ -133,7 +131,7 @@ export function NameSearch({
         onChange={(event) => type(event.target.value)}
         onKeyDown={handleKeyDown}
         onBlur={() => setQuery(null)}
-        className="border-border-theme bg-surface-deep text-text-theme-primary placeholder-text-theme-secondary mt-1 min-h-11 w-full rounded border px-3 py-2 font-mono text-sm"
+        className="font-mono text-sm"
         data-testid={testId}
       />
       {isOpen ? (

@@ -7,6 +7,7 @@ import React from 'react';
 
 import type { ICampaign } from '@/types/campaign/Campaign';
 
+import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { Card, EmptyState } from '@/components/ui';
 import {
   getContractNegotiationModifier,
@@ -79,15 +80,16 @@ function FactionCard({
   const { factionId, regard, level, history } = standing;
   const recent = history.slice(-SHOWN_CHANGES).reverse();
   return (
-    <Card className="p-5" data-testid={`faction-standing-${factionId}`}>
-      <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
-        <h3 className="text-text-theme-primary text-lg font-semibold">
-          {factionId}
-        </h3>
+    <CampaignPanel
+      title={factionId}
+      level={3}
+      data-testid={`faction-standing-${factionId}`}
+      actions={
         <span className={`font-semibold ${tone(regard)}`}>
           {STANDING_LEVEL_NAMES[level]} ({signed(regard)})
         </span>
-      </div>
+      }
+    >
       <RegardBar regard={regard} />
       <ul className="mt-3 space-y-1 text-sm">
         {effectLines(campaign, factionId).map(({ text, value }) => (
@@ -118,7 +120,7 @@ function FactionCard({
           </ul>
         </>
       )}
-    </Card>
+    </CampaignPanel>
   );
 }
 

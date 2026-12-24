@@ -14,6 +14,7 @@
 import React, { useEffect, useState } from 'react';
 
 import { HiringPanel } from '@/components/campaign/command/HiringPanel';
+import { Notice } from '@/components/ui';
 import { selectPersonnelMarket } from '@/lib/campaign/campaignCommandSelectors';
 import {
   coopHireRefusalMessage,
@@ -136,7 +137,9 @@ export default function HiringPage(): React.ReactElement {
 
   return (
     <CampaignPageFrameFromShell shell={shell} frame={frame}>
-      {blockedReason && <p role="status">{blockedReason}</p>}
+      <Notice tone="info" className="mb-3">
+        {blockedReason}
+      </Notice>
       {feedback ?? (
         <HiringPanel
           candidates={candidates}
