@@ -116,7 +116,7 @@ function cannonArm(part: AddPart, [x, z]: readonly [number, number]): void {
   );
   grille(part, 'vent', [x + 5.6, 5.3, z - 1.6], [1, 0, 0], [3.8, 4.4], 4);
   grille(part, 'port', [x + 4.9, 14, z - 0.4], [1, 0, 0], [2.2, 2.2]);
-  part('hatch', tile([x, 5.2, z + 6.4], [0, 0, 1], 5, 3.6, 0.45, 0.2));
+  part('hatch', tile([x, 13.6, z + 5.25], [0, 0.056, 1], 4.4, 3, 0.45, 0.2));
 }
 
 /** Eight-sided laser arm that narrows to an open round end. */
@@ -171,8 +171,8 @@ function laserArm(part: AddPart, [x, z]: readonly [number, number]): void {
     place(
       lathe(
         [
-          [0, 0],
-          [3.8, 0],
+          [0, 0.6],
+          [3.8, 0.6],
           [3.8, 2.7],
           [3.65, 2.85],
           [0, 2.85],
@@ -183,7 +183,7 @@ function laserArm(part: AddPart, [x, z]: readonly [number, number]): void {
     ),
   );
   grille(part, 'vent', [x - 5.5, 5.2, z], [-1, 0, 0], [3.8, 4.4], 4);
-  grille(part, 'port-top', [x, 5.4, z + 6], [0, 0, 1], [2.2, 2.2]);
+  grille(part, 'port-top', [x, 11, z + 5.8], [0, 0, 1], [2.2, 2.2]);
   for (const e of [-1, 1])
     grille(
       part,

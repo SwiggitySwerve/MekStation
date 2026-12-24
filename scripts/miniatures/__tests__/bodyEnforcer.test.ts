@@ -14,7 +14,7 @@ import { encodeStl, readTriangles } from '../bodies/stlFile';
 const parts = enforcer();
 const mesh = parts.flatMap(({ mesh }) => mesh);
 const pinned =
-  '6a70507a8e3a7c39c7ddd27e95f477f465476d884191b566a3b08acea72f8b39';
+  'a819c7b9ccb188d9aad8955c5d646c3de03924f4a47f588933fc9499903f5353';
 
 const boxOf = (name: string) => {
   const found = parts.filter((p) => p.name === name);

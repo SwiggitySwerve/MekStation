@@ -12,7 +12,17 @@ import { at, loft, Y, Z } from '../sculpt';
 import { ball, type Side, xdrum } from '../shapes';
 import { place } from '../solids';
 import { foot } from './feet';
-import { band, grille, limb, pair, shell, slab, slotted, solid } from './forms';
+import {
+  band,
+  grille,
+  limb,
+  pair,
+  profile,
+  shell,
+  slab,
+  slotted,
+  solid,
+} from './forms';
 
 const LINK = 23;
 /** Width, depth and length factors of the armour. */
@@ -128,6 +138,20 @@ function thigh(part: AddPart, set: Place, s: Side): void {
       [6.6, 6],
     ],
   ];
+  // Dark bed that closes the space between the plates and the leg.
+  part(
+    'frame-thigh-bed',
+    set(
+      profile(-3.5, 3.9, [
+        [1, 27],
+        [5.6, 25.4],
+        [7.1, 21],
+        [7.4, 14.6],
+        [6.6, 9.6],
+        [1, 9],
+      ]),
+    ),
+  );
   strap.forEach((plate, i) =>
     part(
       `strap-${i}`,

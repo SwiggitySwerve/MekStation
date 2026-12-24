@@ -207,10 +207,10 @@ export function grille(
   n = 0,
   up?: Vec3,
 ): void {
-  const slab = (a: number, b: number, t: number, c: number): Mesh =>
-    facePart(p, dir, box(-a / 2, a / 2, -0.7, t, -b / 2, b / 2, c), up);
-  part(name + '-rim', slab(w, h, 0.35, 0.15));
-  part(`frame-${name}-bed`, slab(w - 0.9, h - 0.9, 0.42, 0.05));
+  const plate = (a: number, b: number, back: number, t: number, c: number) =>
+    facePart(p, dir, box(-a / 2, a / 2, back, t, -b / 2, b / 2, c), up);
+  part(name + '-rim', plate(w, h, -0.7, 0.35, 0.15));
+  part(`frame-${name}-bed`, plate(w - 0.9, h - 0.9, -1.3, 0.42, 0.05));
   if (n)
     part(
       name + '-slats',
