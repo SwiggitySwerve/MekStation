@@ -436,7 +436,7 @@ describe('MatchLogStorage', () => {
     }
   });
 
-  it('holds appends made during a running flush for one following transaction', async () => {
+  it('starts writing at once beside a running write, and keeps the order', async () => {
     const flushes: number[] = [];
     const storage = new MatchLogStorage({
       dbName: nextDbName(),
@@ -452,9 +452,41 @@ describe('MatchLogStorage', () => {
       for (let tick = 0; tick < 4; tick += 1) await Promise.resolve();
       writes.push(storage.appendEvent('slow', makeEvent('slow', sequence)));
     }
+    // Rewrites the first event: the later write has to win.
+    const rewrite = { ...makeEvent('slow', 1), turn: 9 };
+    for (let tick = 0; tick < 4; tick += 1) await Promise.resolve();
+    writes.push(storage.appendEvent('slow', rewrite));
+    for (let tick = 0; tick < 4; tick += 1) await Promise.resolve();
+    // All of them are with the database before the first one is stored.
+    expect(flushes).toEqual([1, 1, 1, 1, 1, 1, 1]);
+    const order: number[] = [];
+    writes.forEach((write, index) => void write.then(() => order.push(index)));
     await Promise.all(writes);
 
-    expect(flushes).toEqual([1, 5]);
+    expect(order).toEqual([0, 1, 2, 3, 4, 5, 6]);
+    const events = await storage.getEventsForMatch('slow');
+    expect(events.map((event) => event.sequence)).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(events[0].turn).toBe(9);
+    storage.close();
+  });
+
+  it('writes everything appended while the database opens, in one transaction', async () => {
+    const flushes: number[] = [];
+    const storage = new MatchLogStorage({
+      dbName: nextDbName(),
+      onFlushTransaction: ({ recordCount }) => {
+        flushes.push(recordCount);
+      },
+    });
+    const writes = [storage.appendEvent('early', makeEvent('early', 1))];
+    for (let tick = 0; tick < 4; tick += 1) await Promise.resolve();
+    writes.push(storage.appendEvent('early', makeEvent('early', 2)));
+    await storage.flushPendingWrites();
+    writes.push(storage.appendEvent('early', makeEvent('early', 3)));
+    await Promise.all(writes);
+
+    expect(flushes).toEqual([2, 1]);
+    expect(await storage.getLastSequence('early')).toBe(3);
     storage.close();
   });
 
