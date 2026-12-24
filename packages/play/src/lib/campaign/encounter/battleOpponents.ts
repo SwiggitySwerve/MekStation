@@ -1,11 +1,10 @@
 /** The enemy units of a contract battle, sized to the units the player sends. */
 import type { IContractBattle } from '@/types/campaign/ContractBattle';
 
-import { Faction, getRAT, selectUnitsFromRAT } from '@/constants/scenario/rats';
+import { selectUnitsFromRAT } from '@/constants/scenario/rats';
 import { fieldedUnitTable } from '@/lib/campaign/factionUnitTables';
 import { OPFOR_BV_TOLERANCE } from '@/services/generators/OpForGeneratorService';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
-import { Era } from '@/types/temporal/Era';
 
 import { stableStringHash } from './materializeCampaignMissionEncounter.forceUnits';
 
@@ -21,13 +20,17 @@ export function selectBattleOpponents({
   playerUnits,
   seed,
 }: {
-  readonly battle: Pick<IContractBattle, 'id' | 'enemy' | 'strengthPercent'>;
+  readonly battle: Pick<
+    IContractBattle,
+    'id' | 'enemy' | 'strengthPercent' | 'offeredOn'
+  >;
   readonly playerBV: number;
   readonly playerUnits: number;
   readonly seed: string;
 }): readonly { readonly unitRef: string; readonly bv: number }[] {
   const target = (playerBV * battle.strengthPercent) / 100;
-  const table = fieldedUnitTable(battle.enemy);
+  const year = Number(battle.offeredOn.slice(0, 4));
+  const table = fieldedUnitTable(battle.enemy, year);
   const random = new SeededRandom(stableStringHash(`${seed}:${battle.id}`));
   const draws = Array.from({ length: DRAWS }, () =>
     selectUnitsFromRAT(table, target, {
@@ -43,10 +46,9 @@ export function selectBattleOpponents({
   const force = best.length
     ? best
     : [
-        [
-          ...table.entries,
-          ...getRAT(Faction.PIRATES, Era.CLAN_INVASION).entries,
-        ].reduce((a, b) => (b.bv < a.bv ? b : a)),
+        [...table.entries, ...fieldedUnitTable('', year).entries].reduce(
+          (a, b) => (b.bv < a.bv ? b : a),
+        ),
       ];
   return force.map(({ sourceUnitId, bv }) => ({ unitRef: sourceUnitId, bv }));
 }
