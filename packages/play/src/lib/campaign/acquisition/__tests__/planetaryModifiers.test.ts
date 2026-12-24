@@ -1,6 +1,6 @@
 import type { ICampaign } from '@/types/campaign/Campaign';
 
-import { loadStarMap } from '@/lib/starmap/starMap';
+import { loadStarMap, starMap } from '@/lib/starmap/starMap';
 import { createDefaultCampaignOptions } from '@/types/campaign/Campaign';
 
 import {
@@ -58,10 +58,29 @@ describe('acquisitionModifiers', () => {
   it.each([
     ['terra', 'clan-er-medium-laser', 6],
     [undefined, 'clan-er-medium-laser', 6],
-    ['strana-mechty', 'clan-er-medium-laser', 2],
+    ['strana-mechty', 'clan-er-medium-laser', 1],
     ['terra', 'medium-laser', 2],
   ])('on %s a %s is %i harder to find', (system, part, harder) => {
     expect(total(acquisitionModifiers(at(system), part))).toBe(harder);
+  });
+
+  it('takes the ratings the planet has on that date', () => {
+    const harder = (date: string) =>
+      total(
+        acquisitionModifiers(
+          { ...at('terra'), currentDate: new Date(date) },
+          'medium-laser',
+        ),
+      );
+    expect(harder('3025-01-01')).toBe(2);
+    expect(harder('3026-01-01')).toBe(0);
+    expect(harder('3045-01-01')).toBe(-2);
+  });
+
+  it('takes the default for a planet nobody has rated', () => {
+    const { currentDate } = at('argos');
+    expect(starMap().planetOn('argos', currentDate).ratings).toBeUndefined();
+    expect(total(acquisitionModifiers(at('argos'), 'medium-laser'))).toBe(2);
   });
 
   it('leaves the Clan penalty out when it is off', () => {
