@@ -18,6 +18,7 @@ import {
   type ILegAttackFacts,
 } from '@/utils/gameplay/physicalAttacks/legAttack';
 
+import { prefersLegAttack } from '../aiLegAttack';
 import { catalogBattle, type ICatalogBattle } from './catalogBattle';
 
 const SQUAD = 'battlearmor/Elemental Battle Armor [Laser](Sqd5)';
@@ -219,3 +220,25 @@ it.each([
   ).toBe(false);
   expectReloads(battle);
 });
+
+it.each([
+  [{}, true],
+  [{ isRetreating: true }, false],
+  [{ isWithdrawing: true }, false],
+])(
+  'a computer squad that is %j holds its fire for the legs: %s',
+  (leaving, holds) => {
+    // One that leaves gets no melee order, so holding fire would waste its turn.
+    const { attacker, target } = state(catalogBattle(BOOSTED, 0)).units;
+    expect(
+      prefersLegAttack({
+        unit: { ...attacker, ...leaving },
+        enemies: [target],
+        attack: null,
+        weapons: [],
+        gunnery: 4,
+        piloting: 5,
+      }),
+    ).toBe(holds);
+  },
+);
