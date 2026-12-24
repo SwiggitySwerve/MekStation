@@ -5,7 +5,7 @@
   "unitType": "BattleMech",
   "configuration": "Quad",
   "techBase": "INNER_SPHERE",
-  "rulesLevel": "UNOFFICIAL",
+  "rulesLevel": "EXPERIMENTAL",
   "era": "CLAN_INVASION",
   "year": 3052,
   "tonnage": 15,
