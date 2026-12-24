@@ -6,6 +6,8 @@
  */
 import React from 'react';
 
+import { AppIcon } from '@/components/ui/AppIcon';
+
 export function AmmoDumpShelf({
   children,
 }: {
@@ -14,8 +16,14 @@ export function AmmoDumpShelf({
 }): React.ReactElement {
   return (
     <details>
-      <summary className="bg-tactical-surface/90 text-tactical-text flex min-h-11 cursor-pointer list-none items-center rounded-full px-3 text-[13px]">
-        Dump Ammunition
+      <summary
+        aria-label="Dump Ammunition"
+        title="Dump Ammunition"
+        className="bg-tactical-surface/90 text-tactical-text flex min-h-11 min-w-11 cursor-pointer list-none items-center justify-center gap-1.5 rounded-full px-3 text-[13px]"
+      >
+        <AppIcon name="trash" size="inline" />
+        {/* A phone drops the words (CompactBattle.module.css). */}
+        <span data-order-words>Dump Ammunition</span>
       </summary>
       <div className="mt-1 flex max-h-48 max-w-60 flex-col items-start gap-1 overflow-y-auto [&_button]:text-left [&_button]:!whitespace-normal">
         {children}
