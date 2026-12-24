@@ -20,6 +20,7 @@ import {
   IWeaponStatus,
 } from '@/types/gameplay';
 import { plural } from '@/utils/formatting/plural';
+import { tracksHeat } from '@/utils/gameplay/damage/plasmaCannon';
 import { unitSystemStatus } from '@/utils/gameplay/unitOrders';
 
 import { PendingPilotingChecks } from './PendingPilotingChecks';
@@ -247,7 +248,8 @@ export function RecordSheetDisplay({
       ) : (
         <>
           {/* Live status: pilot and heat share one instrument card,
-            separated by a fine divider instead of two stacked cards. */}
+            separated by a fine divider instead of two stacked cards. A unit
+            without a heat scale has no heat block. */}
           <div
             className={`mt-3 overflow-hidden rounded-md border ${SHEET_TONE.border} ${SHEET_TONE.card}`}
           >
@@ -260,22 +262,24 @@ export function RecordSheetDisplay({
               wounds={state.pilotWounds}
               conscious={state.pilotConscious}
             />
-            <div className={`border-t ${SHEET_TONE.border}`}>
-              <SheetHeading
-                className="px-3 pt-2"
-                aside={
-                  <span data-testid="record-sheet-heat-sinks">
-                    {heatSinks} sinks
-                  </span>
-                }
-              >
-                Heat
-              </SheetHeading>
-              <SimpleHeatDisplay
-                heat={state.heat}
-                heatSinks={heatDissipation}
-              />
-            </div>
+            {tracksHeat(state) && (
+              <div className={`border-t ${SHEET_TONE.border}`}>
+                <SheetHeading
+                  className="px-3 pt-2"
+                  aside={
+                    <span data-testid="record-sheet-heat-sinks">
+                      {heatSinks} sinks
+                    </span>
+                  }
+                >
+                  Heat
+                </SheetHeading>
+                <SimpleHeatDisplay
+                  heat={state.heat}
+                  heatSinks={heatDissipation}
+                />
+              </div>
+            )}
           </div>
 
           <div className="mt-3 empty:hidden [&>section]:mb-0">
