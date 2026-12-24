@@ -52,6 +52,7 @@ import {
 } from './groundToGround';
 import { isRepresentedVehicleAttacker } from './hullDownRestrictions';
 import { losOptionsForEndpoints } from './lineOfSight.occupied';
+import { loadedStatus } from './mmlRounds';
 import { hasGunneryAptitude } from './naturalAptitude';
 import { terrainFeaturesFromString } from './terrainEncoding';
 import { calculateTargetTerrainModifierFromHex } from './toHit';
@@ -434,7 +435,10 @@ export function deriveCombatRangeHexes({
 }: ICombatProjectionInput): readonly ICombatRangeHex[] {
   if (!attacker) return [];
 
-  const operationalWeapons = input.weapons.filter(isOperationalWeaponStatus);
+  const ammoState = input.combatState?.units[attacker.unitId]?.ammoState;
+  const operationalWeapons = input.weapons
+    .filter(isOperationalWeaponStatus)
+    .map((weapon) => loadedStatus(weapon, ammoState));
   const attackingUnitIds =
     input.attackingUnitIds ??
     (input.combatState

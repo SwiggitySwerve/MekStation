@@ -20,6 +20,7 @@ import {
   type IWeaponStatus,
 } from '@/types/gameplay';
 import { loadedStatus } from '@/utils/gameplay/mmlRounds';
+import { mergeLiveAmmoIntoWeaponStatuses } from '@/utils/gameplay/weaponAmmoDisplay';
 
 import {
   catalogBattle,
@@ -109,22 +110,24 @@ it.each([
 ])('the computer and the player see the reach of%s rounds', (...load) => {
   const [round, longRange, points] = load;
   const { battle, launcher, rack } = setUp(HELLHOUND, round, 5);
-  const { ammoState } = battle.session.getSession().currentState.units.attacker;
+  const { attacker } = battle.session.getSession().currentState.units;
+  const { ammoState } = attacker;
+  const status = {
+    id: launcher.id,
+    name: launcher.name,
+    damage: launcher.damage,
+    ranges: { short: 5, medium: 10, long: 15 },
+  } as unknown as IWeaponStatus;
+  const loaded = { damage: points * rack, ranges: { long: longRange } };
 
   expect(
     weaponAsFiredAt({ ammoState } as IAIUnitState, launcher, 5),
   ).toMatchObject({ longRange, damage: points * rack });
-  expect(
-    loadedStatus(
-      {
-        id: launcher.id,
-        name: launcher.name,
-        damage: launcher.damage,
-        ranges: { short: 5, medium: 10, long: 15 },
-      } as unknown as IWeaponStatus,
-      ammoState,
-    ),
-  ).toMatchObject({ damage: points * rack, ranges: { long: longRange } });
+  expect(loadedStatus(status, ammoState)).toMatchObject(loaded);
+  // The rows of the record sheet.
+  expect(mergeLiveAmmoIntoWeaponStatuses([status], attacker)).toMatchObject([
+    loaded,
+  ]);
 });
 
 it.each([
