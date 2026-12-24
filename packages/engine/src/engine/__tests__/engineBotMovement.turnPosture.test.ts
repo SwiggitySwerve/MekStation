@@ -570,9 +570,19 @@ describe('Engine complete & interactive bot tripod leg integrity', () => {
         expect(bot.recorded[0].aiUnit.destroyedLocations).toEqual([
           destroyedLeg,
         ]);
-        // 3 turns + 1 entry = 4 MP > Walk 3 -> bot refuses to propose illegal 2-MP move.
-        expect(bot.recorded[0].decision).toBeNull();
-        expect(movementPayloadsForTurn(next, turn)).toEqual([]);
+        // Turning round costs 3 turns + 1 entry = 4 MP > Walk 3, so the bot
+        // backs into the hex for 1 MP. A 'Mech without a leg cannot run, and
+        // only a walk goes backwards.
+        const backwards = {
+          to: south1,
+          facing: Facing.North,
+          backward: true,
+          mpUsed: 1,
+        };
+        expect(bot.recorded[0].decision?.payload).toMatchObject(backwards);
+        expect(movementPayloadsForTurn(next, turn)).toEqual([
+          expect.objectContaining(backwards),
+        ]);
       }
     },
   );
