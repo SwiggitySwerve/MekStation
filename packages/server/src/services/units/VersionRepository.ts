@@ -141,87 +141,91 @@ export class VersionRepository implements IVersionRepository {
   ): IUnitOperationResult => {
     const db = getSQLiteService().getDatabase();
 
-    // Get the target version
-    const targetVersionRecord = this.getVersion(unitId, targetVersion);
-    if (!targetVersionRecord) {
-      return {
-        success: false,
-        error: {
-          message: `Version ${targetVersion} not found`,
-          errorCode: UnitErrorCode.VERSION_NOT_FOUND,
-        },
-      };
-    }
-
-    // Get current version number
-    const repository = getUnitRepository();
-    const currentUnit = repository.getById(unitId);
-
-    if (!currentUnit) {
-      return {
-        success: false,
-        error: {
-          message: `Unit "${unitId}" not found`,
-          errorCode: UnitErrorCode.NOT_FOUND,
-        },
-      };
-    }
-
-    const newVersion = currentUnit.currentVersion + 1;
-    const now = new Date().toISOString();
-    const revertNotes = notes || `Reverted from version ${targetVersion}`;
-
-    let targetData: unknown;
-    let targetMalformed = false;
     try {
-      targetData = JSON.parse(targetVersionRecord.data);
-    } catch {
-      targetMalformed = true;
-    }
+      // One IMMEDIATE transaction, as in UnitRepository.update: no other writer
+      // can save between reading the current version and writing the next one.
+      const revertTransaction = db.transaction((): IUnitOperationResult => {
+        // Get the target version
+        const targetVersionRecord = this.getVersion(unitId, targetVersion);
+        if (!targetVersionRecord) {
+          return {
+            success: false,
+            error: {
+              message: `Version ${targetVersion} not found`,
+              errorCode: UnitErrorCode.VERSION_NOT_FOUND,
+            },
+          };
+        }
 
-    const access = repository.checkUpdateAllowed(currentUnit, targetData);
-    if (!access.success) return access;
-    if (targetMalformed || !isUnitDataRecord(targetData)) {
-      return malformedStoredUnitDataResult();
-    }
+        // Get current version number
+        const repository = getUnitRepository();
+        const currentUnit = repository.getById(unitId);
 
-    const fallbackMetadata =
-      targetVersion === 1 ||
-      targetVersionRecord.revertSource === 1 ||
-      hasCompleteCustomUnitMetadata(targetData)
-        ? DEFAULT_CUSTOM_UNIT_METADATA
-        : resolveRevertFallbackMetadata(
-            (
-              db
-                .prepare(`
-                  SELECT version, data, revert_source
-                  FROM unit_versions
-                  WHERE unit_id = ? AND version < ?
-                  ORDER BY version ASC
-                `)
-                .all(unitId, targetVersion) as Array<{
-                version: number;
-                data: string;
-                revert_source: number | null;
-              }>
-            ).map((row) => ({
-              version: row.version,
-              data: row.data,
-              revertSource: row.revert_source,
-            })),
-            currentUnit,
-            targetVersionRecord.revertSource,
-          );
+        if (!currentUnit) {
+          return {
+            success: false,
+            error: {
+              message: `Unit "${unitId}" not found`,
+              errorCode: UnitErrorCode.NOT_FOUND,
+            },
+          };
+        }
 
-    const projected = projectCustomUnitMetadata(targetData, fallbackMetadata);
-    if (!projected.success) {
-      return projected;
-    }
-    const { tonnage, techBase, era, rulesLevel, unitType } = projected.data;
+        const newVersion = currentUnit.currentVersion + 1;
+        const now = new Date().toISOString();
+        const revertNotes = notes || `Reverted from version ${targetVersion}`;
 
-    try {
-      // Create revert in a transaction
-      const revertTransaction = db.transaction(() => {
+        let targetData: unknown;
+        let targetMalformed = false;
+        try {
+          targetData = JSON.parse(targetVersionRecord.data);
+        } catch {
+          targetMalformed = true;
+        }
+
+        const access = repository.checkUpdateAllowed(currentUnit, targetData);
+        if (!access.success) return access;
+        if (targetMalformed || !isUnitDataRecord(targetData)) {
+          return malformedStoredUnitDataResult();
+        }
+
+        const fallbackMetadata =
+          targetVersion === 1 ||
+          targetVersionRecord.revertSource === 1 ||
+          hasCompleteCustomUnitMetadata(targetData)
+            ? DEFAULT_CUSTOM_UNIT_METADATA
+            : resolveRevertFallbackMetadata(
+                (
+                  db
+                    .prepare(`
+                      SELECT version, data, revert_source
+                      FROM unit_versions
+                      WHERE unit_id = ? AND version < ?
+                      ORDER BY version ASC
+                    `)
+                    .all(unitId, targetVersion) as Array<{
+                    version: number;
+                    data: string;
+                    revert_source: number | null;
+                  }>
+                ).map((row) => ({
+                  version: row.version,
+                  data: row.data,
+                  revertSource: row.revert_source,
+                })),
+                currentUnit,
+                targetVersionRecord.revertSource,
+              );
+
+        const projected = projectCustomUnitMetadata(
+          targetData,
+          fallbackMetadata,
+        );
+        if (!projected.success) {
+          return projected;
+        }
+        const { tonnage, techBase, era, rulesLevel, unitType } = projected.data;
+
         // Update unit with data and synced metadata columns from target version
         const updateUnit = db.prepare(`
           UPDATE custom_units
@@ -258,17 +262,12 @@ export class VersionRepository implements IVersionRepository {
           revertNotes,
           targetVersion,
         );
+
+        this.pruneVersions(unitId);
+        return { success: true, data: { id: unitId, version: newVersion } };
       });
 
-      revertTransaction();
-
-      // Prune old versions if needed
-      this.pruneVersions(unitId);
-
-      return {
-        success: true,
-        data: { id: unitId, version: newVersion },
-      };
+      return revertTransaction.immediate();
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Unknown error';
       return {
@@ -297,12 +296,13 @@ export class VersionRepository implements IVersionRepository {
   };
 
   /**
-   * Prune old versions beyond the configured limit
+   * Prune old versions beyond the configured limit. A revert always keeps two:
+   * the version it made and the one that was current before it.
    */
   private pruneVersions(unitId: string): void {
     const db = getSQLiteService().getDatabase();
     const config = getSQLiteService().getConfig();
-    const maxVersions = config.maxVersionHistory;
+    const maxVersions = Math.max(config.maxVersionHistory, 2);
 
     const count = this.getVersionCount(unitId);
     if (count <= maxVersions) {
