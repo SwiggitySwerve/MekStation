@@ -226,6 +226,10 @@ const SECTIONS: readonly {
       { key: 'difficultyMultiplier', appliesWhen: weeklyBattles },
       { key: 'useContractEvents', appliesWhen: weeklyBattles },
       { key: 'usePrisonerEvents' },
+      {
+        key: 'allowPilotCapture',
+        appliesWhen: (o) => o.usePrisonerEvents !== false,
+      },
       { key: 'trackFactionStanding' },
       { key: 'regardChangeMultiplier', appliesWhen: tracksStanding },
       {

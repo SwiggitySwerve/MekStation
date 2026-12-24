@@ -25,8 +25,9 @@ export const COMBAT_FORCE_OPTIONS: Record<string, ICampaignOptionMeta> = {
   allowPilotCapture: {
     key: 'allowPilotCapture',
     group: OptionGroupId.Combat,
-    label: 'Allow Pilot Capture',
-    description: 'Whether pilots can be captured',
+    label: 'Enemy Captures Your Pilots',
+    description:
+      'After a lost contract battle the enemy may take pilots who were left on the field. You can buy them back.',
     type: 'boolean',
     defaultValue: defaults.allowPilotCapture,
   },

@@ -68,7 +68,12 @@ const prisoners = () => campaign().prisoners ?? [];
 const balance = () => campaign().finances.balance.amount;
 
 /** A new campaign that signed a contract on Saturday 1 January 3025. */
-function sign({ seed = 7, days = 400, usePrisonerEvents = true } = {}): void {
+function sign({
+  seed = 7,
+  days = 400,
+  usePrisonerEvents = true,
+  allowPilotCapture = true,
+} = {}): void {
   window.localStorage.clear();
   resetCampaignStore();
   useCampaignRosterStore.getState().reset();
@@ -76,6 +81,7 @@ function sign({ seed = 7, days = 400, usePrisonerEvents = true } = {}): void {
   state().createCampaign('Gray Dawn', 'mercenary', {
     ...applyPreset(CampaignPreset.STANDARD, CampaignType.MERCENARY),
     usePrisonerEvents,
+    allowPilotCapture,
     // Nothing but prisoners moves money.
     useRandomEvents: false,
     useAtBScenarios: false,
@@ -419,11 +425,14 @@ it('loses some of our pilots to the enemy in a lost battle, once', () => {
   expect(captives()).toEqual(first);
 });
 
-it('loses nobody in a won battle, or with prisoners of war off', () => {
+it('loses nobody in a won battle, or with the capture switch off', () => {
   fight('match-1', ourLosses());
   expect(captives()).toEqual([]);
   sign({ usePrisonerEvents: false });
   fight('match-2', ourLosses(), GameSide.Opponent);
+  expect(captives()).toEqual([]);
+  sign({ allowPilotCapture: false });
+  fight('match-3', ourLosses(), GameSide.Opponent);
   expect(captives()).toEqual([]);
   expect(missing()).toEqual([]);
 });
