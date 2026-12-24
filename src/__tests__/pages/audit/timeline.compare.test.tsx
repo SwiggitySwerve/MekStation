@@ -84,10 +84,14 @@ it('compares two events, whichever is picked first', async () => {
   render(<AuditTimelinePage />);
   await press(/Last thing/);
   await press('Compare from Here');
+  expect(
+    screen.getByRole('button', { name: 'Cancel Comparison' }),
+  ).toHaveFocus();
   await press(/First thing/);
   await press('Compare to Here');
 
   const card = within(screen.getByTestId('event-comparison'));
+  expect(card.getByRole('heading')).toHaveFocus();
   const value = (label: string) =>
     card.getByText(label).nextElementSibling?.textContent;
   expect(value('Days Between')).toBe('2');

@@ -120,6 +120,10 @@ it('links a battle applied from its review page just as a day step does', () => 
   const entries: IActivityLogEntry[] = [];
   emitBattleActivityEntries((entry) => entries.push(entry), campaign, BATTLE);
   expect(links(entries)).toEqual(links(logDay(BATTLE)));
+  // The log is shared by every campaign: each line says whose it is.
+  expect(new Set(entries.map((entry) => entry.campaignId))).toEqual(
+    new Set([campaign.id]),
+  );
 });
 
 it('links the repairs of a later day to the battle, and names what each is about', () => {

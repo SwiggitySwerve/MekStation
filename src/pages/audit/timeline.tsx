@@ -132,15 +132,14 @@ export default function AuditTimelinePage(): React.ReactElement {
               events={allEvents}
               history={everything}
               eventActions={({ id }) =>
+                // One button all along, so that it keeps the keyboard focus.
                 a && !b ? (
-                  id !== a.id && (
-                    <Button
-                      variant="secondary"
-                      onClick={() => setCompared([a.id, id])}
-                    >
-                      Compare to Here
-                    </Button>
-                  )
+                  <Button
+                    variant="secondary"
+                    onClick={() => setCompared(id === a.id ? [] : [a.id, id])}
+                  >
+                    {id === a.id ? 'Cancel Comparison' : 'Compare to Here'}
+                  </Button>
                 ) : (
                   <Button variant="secondary" onClick={() => setCompared([id])}>
                     Compare from Here

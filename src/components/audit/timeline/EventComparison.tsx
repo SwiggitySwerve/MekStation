@@ -1,4 +1,6 @@
 /** Two moments of the timeline side by side: the money, and what lies between. */
+import { useEffect, useRef } from 'react';
+
 import type { IFinances } from '@/types/campaign/IFinances';
 
 import { formatAuditDay } from '@/components/audit/auditEventFormatters';
@@ -47,6 +49,9 @@ export function EventComparison({
   readonly finances?: Pick<IFinances, 'balance' | 'transactions'>;
   readonly onClose: () => void;
 }): React.ReactElement {
+  // It opens above the list the player picked from: bring them to it.
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => heading.current?.focus(), [a.id, b.id]);
   const { first, last, between } = eventsBetween(a, b, history);
   const [from, to] = [first, last].map((event) => campaignDateOf(event));
   const day = (event: IBaseEvent) =>
@@ -64,7 +69,11 @@ export function EventComparison({
   return (
     <Card className="mb-4" data-testid="event-comparison">
       <div className="mb-3 flex items-center justify-between gap-2">
-        <h2 className="text-text-theme-primary font-semibold">
+        <h2
+          ref={heading}
+          tabIndex={-1}
+          className="text-text-theme-primary font-semibold outline-none"
+        >
           {day(first)} to {day(last)}
         </h2>
         <Button variant="ghost" onClick={onClose}>

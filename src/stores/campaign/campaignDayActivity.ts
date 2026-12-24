@@ -99,10 +99,16 @@ export function emitDailyActivityEntries(
 
 /** The entries of a battle applied outside a day step: review page or Retry. */
 export function emitBattleActivityEntries(
-  append: CampaignStore['appendActivityLogEntry'],
+  write: CampaignStore['appendActivityLogEntry'],
   campaign: ICampaign,
   events: readonly IDayEvent[],
 ): void {
+  const append: typeof write = (entry) =>
+    write({
+      ...entry,
+      campaignId: campaign.id,
+      campaignDate: campaign.currentDate.toISOString().slice(0, 10),
+    });
   const day = {
     campaignId: campaign.id,
     campaignDay: campaignDayFor(campaign),
