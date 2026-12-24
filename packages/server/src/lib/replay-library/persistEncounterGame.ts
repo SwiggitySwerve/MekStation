@@ -70,6 +70,8 @@ export interface IPersistEncounterGameInput {
   readonly templateType: ScenarioTemplateType | null;
   readonly playerForceSummary: string;
   readonly opponentSummary: string;
+  /** When the battle ended; the time of writing when omitted. */
+  readonly createdAt?: string;
   /**
    * Optional override for the working directory. Tests inject a
    * tmpdir; production callers omit and we fall back to
@@ -111,7 +113,7 @@ export interface IPersistEncounterGameResult {
  * Duplicated from `persistQuickGame.ts` — shared helper
  * would couple two source-specific persist paths and is rejected.
  */
-function shouldPersistToDisk(cwdProvided: boolean): boolean {
+export function shouldPersistToDisk(cwdProvided: boolean): boolean {
   const isNode =
     typeof process !== 'undefined' &&
     typeof (process as { versions?: { node?: string } }).versions?.node ===
@@ -183,7 +185,7 @@ export function buildEncounterManifestEntry(
     id: gameId,
     replaySource: ReplaySource.Encounter,
     path: `encounter/${gameId}.jsonl`,
-    createdAt: new Date().toISOString(),
+    createdAt: input.createdAt ?? new Date().toISOString(),
     turns,
     winner: manifestWinner,
     bvTotal,

@@ -20,7 +20,7 @@ import {
 import ReplayLibraryPage from '../ReplayLibraryPage';
 
 jest.mock('next/router', () => ({
-  useRouter: () => ({ push: jest.fn() }),
+  useRouter: () => ({ query: {}, push: jest.fn() }),
 }));
 
 const BLOCKED: IReplayBlockedHistoryInfo = {

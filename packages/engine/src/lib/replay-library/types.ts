@@ -76,13 +76,16 @@ export interface IQuickReplayManifestEntry extends IReplayManifestEntryBase {
 }
 
 /**
- * PvP match record. Reserved for future use — `InMemoryMatchStore` is
- * dev-only today and has no durable persistence. Manifest shape pre-defined
- * so the future PvP write path plugs in without spec churn.
+ * A hosted match between players, saved by the server when it ends. Stored
+ * under `simulation-reports/pvp/`. The library has no viewer, so the entry
+ * names both sides and never says who won from one side's view.
  */
 export interface IPvPReplayManifestEntry extends IReplayManifestEntryBase {
   readonly replaySource: ReplaySource.PvP;
+  /** The players of the `opponent` side; empty when unknown. */
   readonly opponentName: string;
+  /** The players of the `player` side; absent when unknown. */
+  readonly playerName?: string;
   readonly matchId: string;
 }
 
