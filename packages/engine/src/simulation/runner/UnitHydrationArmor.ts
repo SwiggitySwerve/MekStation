@@ -1,5 +1,6 @@
 import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 import type { IUnitGameState } from '@/types/gameplay';
+import type { ISerializedStructure } from '@/types/unit/UnitSerialization';
 
 import {
   isTripodUnitData,
@@ -12,6 +13,10 @@ import {
 } from '@/types/construction/InternalStructureType';
 import { getLocationsForConfig } from '@/types/construction/mechConfigHelpers';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
+import {
+  getBattleMechLocationStructurePoints,
+  type IBattleMechArmorLimitOptions,
+} from '@/utils/construction/armorCalculations/limits';
 import { specialArmorFor } from '@/utils/gameplay/damage/specialArmor';
 
 import {
@@ -118,11 +123,13 @@ export function hasHardenedLegArmor(fullUnit: IFullUnit): boolean {
  * `getStructurePoints` owner (MegaMek `Mek.autoSetInternal`). Every leg takes
  * leg points: quad front legs (QuadMek.java:311-314, on the arm slots) and the
  * tripod center leg (TripodMek.setInternal). A tonnage off the table uses the
- * 50-ton row.
+ * 50-ton row. A FrankenMek's location has the points of the 'Mech it was built
+ * for (Mek.applyFrankenMekInternalStructure, Mek.java:1130-1135).
  */
 export function mechStructureByLocation(
   tonnage: number,
   configuration: unknown,
+  frankenStructure?: IBattleMechArmorLimitOptions['frankenStructure'],
 ): Record<string, number> {
   const row = STRUCTURE_POINTS_TABLE[tonnage] ? tonnage : 50;
   const config =
@@ -131,7 +138,13 @@ export function mechStructureByLocation(
   const structure: Record<string, number> = {};
   for (const location of getLocationsForConfig(config)) {
     const runnerLoc = runnerCriticalLocationFromCatalogLocation(location);
-    if (runnerLoc) structure[runnerLoc] = getStructurePoints(row, location);
+    if (!runnerLoc) continue;
+    structure[runnerLoc] = frankenStructure?.locationTonnage
+      ? getBattleMechLocationStructurePoints(tonnage, location, {
+          configuration: config,
+          frankenStructure,
+        })
+      : getStructurePoints(row, location);
   }
   return structure;
 }
@@ -145,6 +158,7 @@ export function hydrateStructureFromFullUnit(fullUnit: IFullUnit): {
   const structure = mechStructureByLocation(
     tonnage,
     isTripod ? MechConfiguration.TRIPOD : fullUnit.configuration,
+    fullUnit.structure as ISerializedStructure | undefined,
   );
   const totalStructure = Object.values(structure).reduce(
     (sum, points) => sum + points,

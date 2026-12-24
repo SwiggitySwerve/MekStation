@@ -18,6 +18,7 @@ import {
 
 const MECHS = 'battlemechs';
 const ORION = `${MECHS}/1-age-of-war/standard/Orion ON1-H`;
+const PRIMITIVE_AC_10 = 'Primitive Prototype Autocannon/10';
 const HAVOC = `${MECHS}/6-dark-age/advanced/Havoc HVC-P7`;
 
 /** The rounds in every bin, and the weapon that drew on it. */
@@ -41,14 +42,14 @@ function fireOnce(file: string, weaponName: string, distance: number) {
 describe('a gun and its own ammunition', () => {
   it('feeds the Orion ON1-H primitive AC/10 from its two primitive bins', () => {
     // IS Ammo AC/10 Primitive holds 8 shots (AmmoType.java:13622-13636).
-    const { before, after } = fireOnce(ORION, 'AC/10', 6);
+    const { before, after } = fireOnce(ORION, PRIMITIVE_AC_10, 6);
     expect([before, after]).toEqual([16, 15]);
   });
 
   it('does not feed a primitive AC/10 from ordinary AC/10 rounds', () => {
     const { attacker } = catalogBattle(ORION, 6);
-    const gun = attacker.weapons.find(({ name }) => name === 'AC/10');
-    if (!gun) throw new Error('no AC/10');
+    const gun = attacker.weapons.find(({ name }) => name === PRIMITIVE_AC_10);
+    if (!gun) throw new Error(`no ${PRIMITIVE_AC_10}`);
     expect(drawsFromBin(gun, { weaponType: 'ac-10' })).toBe(false);
   });
 

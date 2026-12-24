@@ -422,7 +422,8 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 1 },
       "costCBills": 15000,
       "battleValue": 16,
-      "introductionYear": 2865,
+      "introductionYear": 3060,
+      "clanIntroductionYear": 2865,
       "special": [],
       "allowedUnitTypes": ["Battle Armor"]
     },

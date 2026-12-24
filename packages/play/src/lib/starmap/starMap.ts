@@ -63,7 +63,10 @@ export function isStarMapLoaded(): boolean {
 }
 
 export function starMap(): IStarMap {
-  if (!loaded) throw new Error('The star map is not loaded: loadStarMap first');
+  if (!loaded) {
+    // A game master's preview can show this; in code, loadStarMap comes first.
+    throw new Error('The star map is not loaded yet. Try again in a moment.');
+  }
   return loaded;
 }
 

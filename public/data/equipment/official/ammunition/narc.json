@@ -48,7 +48,8 @@
       "costPerTon": 6000,
       "battleValue": 0,
       "isExplosive": true,
-      "introductionYear": 2587,
+      "introductionYear": 2575,
+      "clanIntroductionYear": 2818,
       "special": [],
       "extinctionYear": 2795,
       "reintroductionYear": 3035
@@ -154,6 +155,7 @@
       "battleValue": 0,
       "isExplosive": false,
       "introductionYear": 3060,
+      "clanIntroductionYear": 2865,
       "special": []
     }
   ],

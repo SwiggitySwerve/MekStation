@@ -157,7 +157,8 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 1 },
       "costCBills": 5000,
       "battleValue": 5,
-      "introductionYear": 1950,
+      "introductionYear": 3050,
+      "clanIntroductionYear": 1950,
       "special": [],
       "allowedUnitTypes": ["Battle Armor"]
     },
@@ -232,7 +233,8 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 1 },
       "costCBills": 7500,
       "battleValue": 6,
-      "introductionYear": 3050,
+      "introductionYear": 3068,
+      "clanIntroductionYear": 3050,
       "special": [],
       "allowedUnitTypes": ["Battle Armor"]
     },
@@ -256,7 +258,7 @@
       "criticalSlots": 1,
       "costCBills": 5000,
       "battleValue": 5,
-      "introductionYear": 3060,
+      "introductionYear": 3068,
       "clanIntroductionYear": 3050,
       "special": [],
       "allowedUnitTypes": ["Battle Armor"]
