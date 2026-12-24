@@ -191,9 +191,12 @@ export function availableUnitOrders(
   );
 }
 
-/** The record of an order, at its place in the log. */
+/**
+ * The record of an order in the phase of `log`, at place `sequence` of the log.
+ */
 function orderEvent(
-  { id, currentState, events }: IOrderLog,
+  { id, currentState }: Pick<IOrderLog, 'id' | 'currentState'>,
+  sequence: number,
   unitId: string,
   order: UnitOrder,
 ): IGameEvent {
@@ -201,7 +204,7 @@ function orderEvent(
   return {
     ...createEventBase(
       id,
-      events.length,
+      sequence,
       GameEventType.UnitOrderGiven,
       turn,
       phase,
@@ -221,7 +224,7 @@ export function ecmOrderEvent(
   order: keyof typeof ECM_ORDER_MODES,
 ): IGameEvent | undefined {
   return mayOrderInActivation(log, unitId, order)
-    ? orderEvent(log, unitId, order)
+    ? orderEvent(log, log.events.length, unitId, order)
     : undefined;
 }
 
@@ -251,7 +254,7 @@ export function giveUnitOrder(
   // The activation passed above; the order keeps the phase it was given in.
   const ordered = appendEvent(
     acted,
-    orderEvent({ ...session, events: acted.events }, unitId, order),
+    orderEvent(session, acted.events.length, unitId, order),
   );
   return flying && dice
     ? shutdownLandingEvents(ordered, unitId, dice).reduce(appendEvent, ordered)

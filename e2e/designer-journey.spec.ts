@@ -382,7 +382,7 @@ test('customize stock, compare one change, download and reimport without overwri
   }
 });
 
-test('a vehicle BLK opens on a phone and remains separate from Solo enrollment @customizer', async ({
+test('a vehicle BLK opens on a phone and can join a Solo campaign @customizer', async ({
   page,
   request,
 }, info) => {
@@ -408,8 +408,7 @@ test('a vehicle BLK opens on a phone and remains separate from Solo enrollment @
         .getByRole('listitem', { name: 'Combat', exact: true })
         .getByText('Eligible', { exact: true }),
     ).toBeVisible();
-    await expect(solo.getByText('Not Eligible', { exact: true })).toBeVisible();
-    await expect(solo.locator('[data-next-step]')).not.toBeEmpty();
+    await expect(solo.getByText('Eligible', { exact: true })).toBeVisible();
     await expect(solo).not.toContainText('Quick Game');
     await expect(
       page.getByRole('listitem', { name: 'Combat', exact: true }),
