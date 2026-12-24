@@ -23,6 +23,7 @@ import {
   armShields,
   shieldToHitByWeapon,
 } from '@/utils/gameplay/shields';
+import { unitSystemStatus } from '@/utils/gameplay/unitOrders';
 
 import { catalogBattle } from './catalogBattle';
 import { closeQuarters, declared } from './meleeBattle';
@@ -270,5 +271,36 @@ describe('damage against a medium shield', () => {
     );
     const simulated = applyDamageResultToState(state, 'target', after, result);
     expect(simulated.units.target.shieldDamage).toEqual({ right_arm: 2 });
+  });
+});
+
+describe("a shield in a unit's details", () => {
+  const lines = (battle: ReturnType<typeof catalogBattle>) =>
+    unitSystemStatus(
+      battle.session.getSession().currentState.units.attacker,
+    ).filter((line) => line.includes('Shield'));
+
+  it('reads how it is held and what it can still take', () => {
+    const battle = catalogBattle(BLACK_KNIGHT, 3);
+    expect(lines(battle)).toEqual([
+      'Medium Shield (Right Arm): Out of the Way, Capacity 18 of 18',
+    ]);
+    battle.session.applyVolley('target', []);
+    battle.session.switchEquipment(
+      'attacker',
+      true,
+      shieldOrderId('right_arm', 'active'),
+    );
+    expect(lines(battle)).toEqual([
+      'Medium Shield (Right Arm): Raised, Capacity 18 of 18',
+    ]);
+  });
+
+  it('counts the hits it has taken off', () => {
+    const unit = catalogBattle(BLACK_KNIGHT, 3).session.getSession()
+      .currentState.units.attacker;
+    expect(
+      unitSystemStatus({ ...unit, shieldDamage: { right_arm: 4 } }),
+    ).toContain('Medium Shield (Right Arm): Out of the Way, Capacity 14 of 18');
   });
 });

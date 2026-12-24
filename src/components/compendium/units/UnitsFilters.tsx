@@ -1,5 +1,5 @@
-import { Button, Card, Input, Select } from '@/components/ui';
-import { AppIcon } from '@/components/ui/AppIcon';
+import { FiltersButton } from '@/components/shared/FiltersButton';
+import { Button, Card, Input, SearchField, Select } from '@/components/ui';
 
 import {
   TECH_BASE_OPTIONS,
@@ -20,6 +20,16 @@ export interface FilterState {
   bvMax: string;
 }
 
+/** The ones behind the Filters button. */
+const ADVANCED_FILTERS = [
+  'yearMin',
+  'yearMax',
+  'tonnageMin',
+  'tonnageMax',
+  'bvMin',
+  'bvMax',
+] as const;
+
 /** Result counts; null while the catalog is still loading. */
 export interface IUnitsResultCounts {
   readonly displayed: number;
@@ -33,8 +43,9 @@ interface UnitsFiltersProps {
   onClearFilters: () => void;
   showAdvancedFilters: boolean;
   onToggleAdvancedFilters: () => void;
-  hasAdvancedFilters: boolean;
   counts: IUnitsResultCounts | null;
+  /** The unit family select, first in the row after the search box. */
+  children: React.ReactNode;
 }
 
 export function UnitsFilters({
@@ -43,21 +54,22 @@ export function UnitsFilters({
   onClearFilters,
   showAdvancedFilters,
   onToggleAdvancedFilters,
-  hasAdvancedFilters,
   counts,
+  children,
 }: UnitsFiltersProps): React.ReactElement {
   return (
     <Card className="mb-6">
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-6">
-        <div className="lg:col-span-2">
-          <Input
-            type="text"
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-[minmax(0,2fr)_repeat(4,minmax(0,1fr))_auto]">
+        <div className="col-span-2 md:col-span-4 xl:col-span-1">
+          <SearchField
+            label="Search units"
             placeholder="Search chassis, model, or variant..."
             value={filters.search}
-            onChange={(e) => onFilterChange('search', e.target.value)}
-            aria-label="Search units"
+            onChange={(value) => onFilterChange('search', value)}
           />
         </div>
+
+        {children}
 
         <Select
           value={filters.techBase}
@@ -80,27 +92,16 @@ export function UnitsFilters({
           aria-label="Filter by rules level"
         />
 
-        <div className="flex gap-2">
-          <Button
-            variant="ghost"
-            onClick={onToggleAdvancedFilters}
-            className={`flex-1 text-xs ${hasAdvancedFilters ? 'text-accent' : ''}`}
-          >
-            {showAdvancedFilters ? (
-              <AppIcon name="chevron-down" size="inline" aria-hidden="true" />
-            ) : (
-              <AppIcon name="chevron-right" size="inline" aria-hidden="true" />
-            )}{' '}
-            Filters
-            {hasAdvancedFilters && ' •'}
-          </Button>
-          <Button
-            variant="secondary"
-            onClick={onClearFilters}
-            className="px-3 text-xs"
-          >
-            Clear
-          </Button>
+        <div className="col-span-2 flex items-center gap-2 md:col-span-4 xl:col-span-1">
+          <FiltersButton
+            open={showAdvancedFilters}
+            count={ADVANCED_FILTERS.filter((key) => filters[key]).length}
+            onToggle={onToggleAdvancedFilters}
+            className="flex-1"
+          />
+          {Object.values(filters).some(Boolean) && (
+            <Button onClick={onClearFilters}>Clear</Button>
+          )}
         </div>
       </div>
 
@@ -108,7 +109,7 @@ export function UnitsFilters({
         <div className="border-border-theme-subtle mt-4 border-t pt-4">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <div>
-              <label className="text-text-theme-secondary mb-1.5 block text-xs tracking-wide uppercase">
+              <label className="text-text-theme-secondary mb-1.5 block text-sm">
                 Design Year
               </label>
               <div className="flex items-center gap-2">
@@ -135,7 +136,7 @@ export function UnitsFilters({
             </div>
 
             <div>
-              <label className="text-text-theme-secondary mb-1.5 block text-xs tracking-wide uppercase">
+              <label className="text-text-theme-secondary mb-1.5 block text-sm">
                 Tonnage
               </label>
               <div className="flex items-center gap-2">
@@ -164,7 +165,7 @@ export function UnitsFilters({
             </div>
 
             <div>
-              <label className="text-text-theme-secondary mb-1.5 block text-xs tracking-wide uppercase">
+              <label className="text-text-theme-secondary mb-1.5 block text-sm">
                 Battle Value
               </label>
               <div className="flex items-center gap-2">
@@ -197,23 +198,17 @@ export function UnitsFilters({
         </div>
       )}
 
-      <div className="text-text-theme-secondary mt-4 flex items-center justify-between text-sm">
-        {counts ? (
-          <div>
-            Showing {counts.displayed} of {counts.filtered} results
-            {counts.filtered !== counts.total && (
-              <span className="text-accent ml-2">
-                (filtered from {counts.total.toLocaleString()} total)
-              </span>
-            )}
-          </div>
-        ) : (
-          <div />
-        )}
-        {hasAdvancedFilters && (
-          <div className="text-accent/70 text-xs">Advanced filters active</div>
-        )}
-      </div>
+      {counts && (
+        <div className="text-text-theme-secondary mt-4 text-sm">
+          Showing {counts.displayed} of {counts.filtered.toLocaleString()}{' '}
+          results
+          {counts.filtered !== counts.total && (
+            <span className="text-accent ml-2">
+              (filtered from {counts.total.toLocaleString()} total)
+            </span>
+          )}
+        </div>
+      )}
     </Card>
   );
 }

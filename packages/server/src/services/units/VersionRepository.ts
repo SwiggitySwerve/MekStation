@@ -12,6 +12,10 @@ import {
   type SingletonFactory,
 } from '@/services/core/createSingleton';
 import {
+  customUnitVersionConflict,
+  validateCustomUnitBaseVersion,
+} from '@/services/units/customUnitCas';
+import {
   DEFAULT_CUSTOM_UNIT_METADATA,
   hasCompleteCustomUnitMetadata,
   isUnitDataRecord,
@@ -56,6 +60,7 @@ export interface IVersionRepository {
     unitId: string,
     targetVersion: number,
     notes?: string,
+    baseVersion?: number,
   ): IUnitOperationResult;
   getVersionCount(unitId: string): number;
 }
@@ -131,13 +136,19 @@ export class VersionRepository implements IVersionRepository {
 
   /**
    * Revert a unit to a previous version
-   * Creates a new version with the data from the target version
+   * Creates a new version with the data from the target version. With
+   * `baseVersion`, as in `UnitRepository.update`, a unit that is no longer at
+   * that version is refused with `VERSION_CONFLICT` and nothing is written.
    */
   revert = (
     unitId: string,
     targetVersion: number,
     notes?: string,
+    baseVersion?: number,
   ): IUnitOperationResult => {
+    const invalidBase = validateCustomUnitBaseVersion(baseVersion);
+    if (invalidBase) return invalidBase;
+
     const db = getSQLiteService().getDatabase();
 
     try {
@@ -186,6 +197,16 @@ export class VersionRepository implements IVersionRepository {
         if (!access.success) return access;
         if (targetMalformed || !isUnitDataRecord(targetData)) {
           return malformedStoredUnitDataResult();
+        }
+        if (
+          baseVersion !== undefined &&
+          baseVersion !== currentUnit.currentVersion
+        ) {
+          return customUnitVersionConflict(
+            unitId,
+            baseVersion,
+            currentUnit.currentVersion,
+          );
         }
 
         const fallbackMetadata =

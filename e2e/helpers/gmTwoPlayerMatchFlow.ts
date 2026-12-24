@@ -22,6 +22,7 @@ import {
   type Page,
 } from '@playwright/test';
 
+import { createMatch } from './createMatch';
 import {
   captureAuthToken,
   captureMatchCreation,
@@ -102,10 +103,10 @@ export async function connectLobby(
   page: Page,
   password: string,
 ): Promise<IMatchToken> {
-  await expect(page.getByRole('heading', { name: 'Unlock vault' })).toBeVisible(
-    { timeout: 20_000 },
-  );
-  await page.getByPlaceholder('Vault password').fill(password);
+  await expect(
+    page.getByRole('button', { name: 'Connect to Lobby' }),
+  ).toBeVisible({ timeout: 20_000 });
+  await page.getByLabel('Vault Password').fill(password);
   const { token } = await captureAuthToken(page, () =>
     page.getByRole('button', { name: 'Connect to lobby' }).click(),
   );
@@ -116,8 +117,10 @@ export async function connectLobby(
 export async function markReady(page: Page, slotId: string): Promise<void> {
   const row = page.locator(`[data-slot-id="${slotId}"]`);
   await expect(row).toBeVisible({ timeout: 20_000 });
-  await row.getByRole('button', { name: 'Ready' }).click();
-  await expect(row).toContainText('Ready', { timeout: 15_000 });
+  await page.getByRole('button', { name: 'Ready', exact: true }).click();
+  await expect(row.getByText('Ready', { exact: true })).toBeVisible({
+    timeout: 15_000,
+  });
 }
 
 /**
@@ -171,12 +174,12 @@ export async function launchOneVersusOne(input: {
       waitUntil: 'domcontentloaded',
       timeout: 60_000,
     });
-    await hostPage.getByPlaceholder('Vault password').fill(input.hostPassword);
+    await hostPage.getByLabel('Vault Password').fill(input.hostPassword);
     await hostPage.getByLabel('Display name').fill(input.hostName);
     await hostPage.getByLabel('Map radius').fill(String(input.mapRadius ?? 4));
     await hostPage.getByLabel('Turn limit').fill(input.turnLimit ?? '5');
     const { hostToken, match } = await captureMatchCreation(hostPage, () =>
-      hostPage.getByRole('button', { name: 'Create match' }).click(),
+      createMatch(hostPage),
     );
     await hostPage.waitForURL(/\/multiplayer\/lobby\/[A-Z0-9]+$/, {
       timeout: 30_000,
@@ -193,9 +196,7 @@ export async function launchOneVersusOne(input: {
       waitUntil: 'domcontentloaded',
       timeout: 60_000,
     });
-    await guestPage
-      .getByPlaceholder('Vault password')
-      .fill(input.guestPassword);
+    await guestPage.getByLabel('Vault Password').fill(input.guestPassword);
     await guestPage.getByLabel('Room code').fill(match.roomCode);
     await Promise.all([
       guestPage.waitForURL(/\/multiplayer\/lobby\/[A-Z0-9]+$/, {

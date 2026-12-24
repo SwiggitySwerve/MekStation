@@ -10,6 +10,10 @@ import { UNIT_DEFINITION_FAMILIES } from '@/services/units/unitLoaderService/def
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { parseUnitReference } from '@/types/unit/UnitIndex';
 
+import {
+  battleArmorSnapshot,
+  infantrySnapshot,
+} from './CustomCombatSnapshot.smallUnits';
 import { UnitContract } from './generated/unit.zod';
 
 const mech = UnitContract.options[0];
@@ -102,7 +106,9 @@ export const customCombatSnapshotSchema = mech
   })
   .extend({
     unitType: z.literal('BattleMech'),
-    configuration: z.literal('Biped'),
+    // Each configuration fights as its catalog units do. A LAM also records
+    // its type (below). QuadVees are not accepted.
+    configuration: z.enum(['Biped', 'Quad', 'Tripod']),
     equipment: mech.shape.equipment.element.extend(recordedFacing).array(),
     // The generated engine enum is shared with vehicles; NONE and STEAM
     // (BLKFile.java:88,90) are vehicle-only and refused on a BattleMech.
@@ -127,6 +133,13 @@ export const customCombatSnapshotSchema = mech
     ),
   })
   .strict();
+
+// A LAM is that record with its type, which sets its Battle Value
+// (MegaMek 48fcb2f64 MekBVCalculator: bimodal LAMs keep ordinary Mek movement).
+const lamSnapshot = customCombatSnapshotSchema.extend({
+  configuration: z.literal('LAM'),
+  lamType: z.string().optional(),
+});
 
 // Keep the Mech object above unchanged: callers pin its exact 22-key shape
 // (original 21 keys plus C4-approved optional riscHeatSinkOverrideKit).
@@ -219,20 +232,38 @@ const aerospaceSnapshot = aerospaceSnapshotBase.refine(
 
 const snapshotSchemas = [
   customCombatSnapshotSchema,
+  lamSnapshot,
   vehicleSnapshot,
   aerospaceSnapshot,
+  infantrySnapshot,
+  battleArmorSnapshot,
 ] as const;
 export const recordedCustomCombatSnapshotSchema = z.union(snapshotSchemas);
 // Saved BattleMechs may carry boolean false for the optional RISC heat sink
 // override kit (the recorded protocol carries the key only when true) and
 // optional uniform armor.paidTonnage (projected away before recorded combat)
 // so legacy recorded bytes stay identical.
-const savedMech = customCombatSnapshotSchema.extend({
+const savedMechFields = {
   riscHeatSinkOverrideKit: z.boolean().optional(),
   armor: customCombatSnapshotSchema.shape.armor
     .extend({ paidTonnage: mechPaidTonnage })
     .strict(),
-});
+};
+/**
+ * A saved three-legged design over 100 tons stays out of combat. Loading a
+ * superheavy catalog 'Mech into the editor can turn a shared ammunition slot
+ * into weapons, so the saved copy of an Ares carries more guns than the Ares.
+ */
+export function isSuperheavyTripodDesign(design: {
+  readonly configuration?: unknown;
+  readonly tonnage?: unknown;
+}): boolean {
+  return design.configuration === 'Tripod' && Number(design.tonnage) > 100;
+}
+const savedMech = customCombatSnapshotSchema
+  .extend(savedMechFields)
+  .refine((design) => !isSuperheavyTripodDesign(design));
+const savedLam = lamSnapshot.extend(savedMechFields);
 // Saved vehicles can state the combat default explicitly. The recorded
 // protocol has no jumpMP key. Only zero is equivalent to omitting it in
 // contractVehicleToBVUnit. Refuse any value that would change movement.
@@ -255,13 +286,14 @@ const savedAerospace = aerospaceSnapshotBase
       (value.subType !== 'FixedWingSupport' || !('paidTonnage' in value.armor)),
     'Aerospace armor.byArc required',
   );
-const librarySchemas = snapshotSchemas.map((schema) =>
-  schema === customCombatSnapshotSchema
-    ? savedMech
-    : schema === vehicleSnapshot
-      ? savedVehicle
-      : savedAerospace,
-);
+const librarySchemas = [
+  savedMech,
+  savedLam,
+  savedVehicle,
+  savedAerospace,
+  infantrySnapshot,
+  battleArmorSnapshot,
+];
 export type CustomCombatSnapshot = z.infer<
   typeof recordedCustomCombatSnapshotSchema
 >;

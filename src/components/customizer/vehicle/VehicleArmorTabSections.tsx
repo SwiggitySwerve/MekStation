@@ -4,6 +4,7 @@
  */
 import React, { type InputHTMLAttributes } from 'react';
 
+import { Select } from '@/components/ui/Input';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 
 import type {
@@ -11,16 +12,17 @@ import type {
   VehicleArmorTabViewModel,
 } from './vehicleSupportArmorPresentation';
 
+import {
+  ArmorFigures,
+  ArmorMassField,
+  unallocatedTone,
+} from '../shared/ArmorParts';
 import { customizerStyles as cs } from '../styles';
 import { SelectOptions } from '../tabs/SelectOptions';
 import { ARMOR_TYPE_OPTIONS } from './VehicleArmorTab.constants';
 import { vehicleArmorExcessHeading } from './vehicleCheckFeedback';
 
 export interface VehicleArmorConfigFieldsProps {
-  readonly armorTypeId: string;
-  readonly barMaterialId: string;
-  readonly barRatingId: string;
-  readonly armorTonnageId: string;
   readonly barNoteId: string;
   readonly unavailableId: string;
   readonly readOnly: boolean;
@@ -38,10 +40,6 @@ export interface VehicleArmorConfigFieldsProps {
 }
 
 export function VehicleArmorConfigFields({
-  armorTypeId,
-  barMaterialId,
-  barRatingId,
-  armorTonnageId,
   barNoteId,
   unavailableId,
   readOnly,
@@ -53,19 +51,15 @@ export function VehicleArmorConfigFields({
   onBarRatingChange,
 }: VehicleArmorConfigFieldsProps): React.ReactElement {
   return (
-    <>
-      {/* Armor Type */}
-      <div className="mb-4">
-        <label htmlFor={armorTypeId} className={cs.text.label}>
-          Armor Type
-        </label>
-        <select
-          id={armorTypeId}
+    <div className="mb-4 space-y-4">
+      <div>
+        <Select
+          variant="compact"
+          label="Armor Type"
           value={view.isUniformBar ? 'BAR' : armorType}
           onChange={onArmorTypeChange}
           disabled={readOnly}
           aria-describedby={view.identityNote ? barNoteId : undefined}
-          className={`${cs.select.full} mt-1`}
           data-testid="vehicle-armor-type-select"
         >
           {view.isUniformBar && <option value="BAR">{view.barLabel}</option>}
@@ -73,7 +67,7 @@ export function VehicleArmorConfigFields({
             <option value={armorType}>{armorType}</option>
           )}
           <SelectOptions options={ARMOR_TYPE_OPTIONS} />
-        </select>
+        </Select>
         {view.identityNote && (
           <p id={barNoteId} className={`${cs.text.secondary} mt-1`}>
             {view.identityNote}
@@ -83,70 +77,43 @@ export function VehicleArmorConfigFields({
 
       {/* Ground Support BAR Material & Protection Rating Controls */}
       {view.isSupport && (
-        <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div>
-            <label htmlFor={barMaterialId} className={cs.text.label}>
-              BAR Material
-            </label>
-            <select
-              id={barMaterialId}
-              value={view.barMaterialSelectValue}
-              onChange={onBarMaterialChange}
-              disabled={readOnly}
-              aria-describedby={view.identityNote ? barNoteId : undefined}
-              className={`${cs.select.full} mt-1`}
-              data-testid="vehicle-bar-material-select"
-            >
-              <SelectOptions options={view.barMaterialOptions} />
-            </select>
-          </div>
-          <div>
-            <label htmlFor={barRatingId} className={cs.text.label}>
-              BAR Protection Rating
-            </label>
-            <select
-              id={barRatingId}
-              value={view.barRatingSelectValue}
-              onChange={onBarRatingChange}
-              disabled={readOnly}
-              className={`${cs.select.full} mt-1`}
-              data-testid="vehicle-bar-rating-select"
-            >
-              <SelectOptions options={view.barRatingOptions} />
-            </select>
-          </div>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <Select
+            variant="compact"
+            label="BAR Material"
+            value={view.barMaterialSelectValue}
+            onChange={onBarMaterialChange}
+            disabled={readOnly}
+            aria-describedby={view.identityNote ? barNoteId : undefined}
+            data-testid="vehicle-bar-material-select"
+          >
+            <SelectOptions options={view.barMaterialOptions} />
+          </Select>
+          <Select
+            variant="compact"
+            label="BAR Protection Rating"
+            value={view.barRatingSelectValue}
+            onChange={onBarRatingChange}
+            disabled={readOnly}
+            data-testid="vehicle-bar-rating-select"
+          >
+            <SelectOptions options={view.barRatingOptions} />
+          </Select>
         </div>
       )}
 
       {/* Armor Tonnage / Small Support Mass (kg) */}
-      <div className="mb-4">
-        <label htmlFor={armorTonnageId} className={cs.text.label}>
-          {view.massLabel}
-        </label>
-        <div className="mt-1 flex items-center gap-2">
-          <input
-            id={armorTonnageId}
-            type="number"
-            {...armorInput}
-            min={0}
-            max={view.inputMax}
-            step={view.inputStep}
-            disabled={readOnly || !view.canEditTonnage}
-            aria-describedby={
-              view.unavailableReason ? unavailableId : undefined
-            }
-            className={`${cs.input.number} w-20`}
-            data-testid="vehicle-armor-tonnage-input"
-          />
-          <span
-            className={cs.text.secondary}
-            data-testid="vehicle-armor-max-tonnage"
-          >
-            / {view.maxMassDisplay} max
-          </span>
-        </div>
-      </div>
-    </>
+      <ArmorMassField
+        label={view.massLabel}
+        testIdPrefix="vehicle-armor"
+        maxDisplay={view.maxMassDisplay}
+        {...armorInput}
+        max={view.inputMax}
+        step={view.inputStep}
+        disabled={readOnly || !view.canEditTonnage}
+        aria-describedby={view.unavailableReason ? unavailableId : undefined}
+      />
+    </div>
   );
 }
 
@@ -174,59 +141,35 @@ export function VehicleArmorSummary({
     (view.hasMaxArmor && overLimitPoints > 0);
 
   return (
-    <div
-      className={`${cs.panel.summary} mb-4`}
+    <ArmorFigures
       data-testid="vehicle-armor-summary"
+      figures={[
+        {
+          label: 'Available Points',
+          value: view.hasPoints ? availablePoints : '—',
+        },
+        {
+          label: 'Allocated',
+          value: allocatedPoints,
+          tone: allocatedIsNegative ? 'error' : undefined,
+        },
+        {
+          label: 'Unallocated',
+          value: view.hasPoints ? unallocatedPoints : '—',
+          tone: unallocatedTone(unallocatedPoints, view.hasPoints),
+        },
+        { label: 'Max Armor', value: view.hasMaxArmor ? maxTotalArmor : '—' },
+        ...(view.isSmallSupport
+          ? [
+              {
+                label: 'kg/Point',
+                value: view.kgPerPoint ?? '—',
+                testId: 'vehicle-armor-kg-per-point',
+              },
+            ]
+          : []),
+      ]}
     >
-      <div className="grid grid-cols-2 gap-2 text-sm">
-        <div>
-          <span className={cs.text.label}>Available Points:</span>
-          <span className={`${cs.text.value} ml-2`}>
-            {view.hasPoints ? availablePoints : '—'}
-          </span>
-        </div>
-        <div>
-          <span className={cs.text.label}>Allocated:</span>
-          <span
-            className={`ml-2 ${
-              allocatedIsNegative ? cs.text.valueNegative : cs.text.value
-            }`}
-          >
-            {allocatedPoints}
-          </span>
-        </div>
-        <div>
-          <span className={cs.text.label}>Unallocated:</span>
-          <span
-            className={`ml-2 ${
-              view.hasPoints && unallocatedPoints < 0
-                ? cs.text.valueNegative
-                : view.hasPoints && unallocatedPoints > 0
-                  ? cs.text.valueWarning
-                  : cs.text.value
-            }`}
-          >
-            {view.hasPoints ? unallocatedPoints : '—'}
-          </span>
-        </div>
-        <div>
-          <span className={cs.text.label}>Max Armor:</span>
-          <span className={`${cs.text.value} ml-2`}>
-            {view.hasMaxArmor ? maxTotalArmor : '—'}
-          </span>
-        </div>
-        {view.isSmallSupport && (
-          <div>
-            <span className={cs.text.label}>kg/Point:</span>
-            <span
-              className={`${cs.text.value} ml-2`}
-              data-testid="vehicle-armor-kg-per-point"
-            >
-              {view.kgPerPoint ?? '—'}
-            </span>
-          </div>
-        )}
-      </div>
       {view.hasMaxArmor && overLimitPoints > 0 && (
         <p className={`${cs.text.valueNegative} mt-2 text-xs`} role="status">
           {vehicleArmorExcessHeading(overLimitPoints)}
@@ -248,6 +191,6 @@ export function VehicleArmorSummary({
           {view.unavailableReason}
         </p>
       )}
-    </div>
+    </ArmorFigures>
   );
 }

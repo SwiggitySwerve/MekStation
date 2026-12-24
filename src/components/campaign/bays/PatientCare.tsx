@@ -8,11 +8,13 @@ import type { IInjury } from '@/types/campaign/Person';
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { CampaignRow } from '@/components/campaign/CampaignRow';
 import { Button, Notice, Select } from '@/components/ui';
+import { advancedOdds } from '@/lib/campaign/medical/advancedMedical';
 import {
   assignDoctors,
   surgeryRefusal,
   workingDoctors,
 } from '@/lib/campaign/medical/doctorCapacity';
+import { MedicalSystem } from '@/lib/campaign/medical/medicalTypes';
 import {
   isRosterPilotDeployable,
   isRosterPilotRecovering,
@@ -27,11 +29,13 @@ import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 import { usePilotSelector } from '@/stores/usePilotStore';
 
-function injuryState(injury: IInjury): string {
+function injuryState(injury: IInjury, advanced: boolean): string {
   if (injury.surgeryOrdered) return 'surgery ordered for the next day';
   if (injury.hasProsthetic) return 'permanent, an implant makes up for it';
   if (injury.permanent) return 'permanent';
-  return `${injury.daysToHeal} ${injury.daysToHeal === 1 ? 'day' : 'days'} of rest`;
+  const days = `${injury.daysToHeal} ${injury.daysToHeal === 1 ? 'day' : 'days'}`;
+  if (!advanced) return `${days} of rest`;
+  return `${days} to heal, ${injury.treated ? 'treated' : 'not yet treated'}`;
 }
 
 const lasting = (entry: ICampaignRosterEntry) =>
@@ -57,6 +61,14 @@ export function PatientCare({
   const treating = assignDoctors(entries, pilots, campaign.options).get(
     pilotId,
   );
+  const advanced = campaign.options.medicalSystem === MedicalSystem.ADVANCED;
+  /** What the doctor brings: odds under Advanced, else the number to roll. */
+  const skill = (doctor: ICampaignRosterEntry) => {
+    if (!advanced)
+      return `Medicine ${medicineTarget(doctor, pilots.get(doctor.pilotId) ?? null)}+`;
+    const { mistake, quicker } = advancedOdds(doctor);
+    return `Mistake ${mistake}%, Quicker ${quicker}%`;
+  };
   const report = ({ reason }: { readonly reason?: string }) => setError(reason);
 
   return (
@@ -72,7 +84,7 @@ export function PatientCare({
               >
                 <span>
                   {injury.type} ({injury.location.toLowerCase()}):{' '}
-                  {injuryState(injury)}
+                  {injuryState(injury, advanced)}
                 </span>
                 {alive && injury.permanent && !injury.hasProsthetic && (
                   <Button
@@ -126,14 +138,15 @@ export function PatientCare({
             <option value="">Automatic</option>
             {doctors.map((doctor) => (
               <option key={doctor.pilotId} value={doctor.pilotId}>
-                {doctor.pilotName} (Medicine{' '}
-                {medicineTarget(doctor, pilots.get(doctor.pilotId) ?? null)}+)
+                {doctor.pilotName} ({skill(doctor)})
               </option>
             ))}
           </Select>
           <p className="text-text-theme-secondary text-xs">
             {doctors.length === 0
-              ? 'No doctor is fit to work, so only rest helps.'
+              ? advanced
+                ? 'No doctor is fit to work, so untreated injuries may stall.'
+                : 'No doctor is fit to work, so only rest helps.'
               : recovering
                 ? treating
                   ? `Treated by ${treating.pilotName}.`

@@ -2,14 +2,14 @@
  * Unit tests for ProtoMechArmorDiagram.
  *
  * Validates:
- *  - 5 standard location inputs always rendered (Head, Torso, LA, RA, Legs)
+ *  - 5 standard location blocks always rendered (Head, Torso, LA, RA, Legs)
  *  - Main Gun location appears only when hasMainGun is true
- *  - ARIA labels for each location input are correct
- *  - Armor inputs reflect armorByLocation values from the store
- *  - setLocationArmor is called when an input changes
+ *  - Blocks reflect armorByLocation values and per-location limits
+ *
+ * The diagram only shows armor; editing is covered by ProtoMechArmorTab.test.
  */
 
-import { fireEvent, render, screen } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import React from 'react';
 
 import { ProtoMechArmorDiagram } from '@/components/customizer/protomech/ProtoMechArmorDiagram';
@@ -22,8 +22,6 @@ jest.mock('@/stores/useProtoMechStore');
 const mockUseProtoMechStore = useProtoMechStore as jest.MockedFunction<
   typeof useProtoMechStore
 >;
-
-const mockSetLocationArmor = jest.fn();
 
 function makeState(overrides: Record<string, unknown> = {}) {
   return {
@@ -39,7 +37,6 @@ function makeState(overrides: Record<string, unknown> = {}) {
       [ProtoMechLocation.LEGS]: 2,
       [ProtoMechLocation.MAIN_GUN]: 0,
     },
-    setLocationArmor: mockSetLocationArmor,
     ...overrides,
   };
 }
@@ -57,79 +54,32 @@ describe('ProtoMechArmorDiagram', () => {
     expect(screen.getByTestId('protomech-armor-diagram')).toBeInTheDocument();
   });
 
-  it('renders all 5 base location inputs', () => {
+  it('renders all 5 base location blocks', () => {
     render(<ProtoMechArmorDiagram />);
-    expect(
-      screen.getByTestId(`proto-armor-input-${ProtoMechLocation.HEAD}`),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByTestId(`proto-armor-input-${ProtoMechLocation.TORSO}`),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByTestId(`proto-armor-input-${ProtoMechLocation.LEFT_ARM}`),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByTestId(`proto-armor-input-${ProtoMechLocation.RIGHT_ARM}`),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByTestId(`proto-armor-input-${ProtoMechLocation.LEGS}`),
-    ).toBeInTheDocument();
+    expect(screen.getByLabelText(/^Head armor:/)).toBeInTheDocument();
+    expect(screen.getByLabelText(/^Torso armor:/)).toBeInTheDocument();
+    expect(screen.getByLabelText(/^LA armor:/)).toBeInTheDocument();
+    expect(screen.getByLabelText(/^RA armor:/)).toBeInTheDocument();
+    expect(screen.getByLabelText(/^Legs armor:/)).toBeInTheDocument();
   });
 
-  it('does not render Main Gun input when hasMainGun is false', () => {
+  it('does not render the Main Gun block when hasMainGun is false', () => {
     render(<ProtoMechArmorDiagram />);
-    expect(
-      screen.queryByTestId(`proto-armor-input-${ProtoMechLocation.MAIN_GUN}`),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/^MG armor:/)).not.toBeInTheDocument();
   });
 
-  it('renders Main Gun input when hasMainGun is true', () => {
+  it('renders the Main Gun block when hasMainGun is true', () => {
     mockUseProtoMechStore.mockImplementation((selector) =>
       selector(makeState({ hasMainGun: true }) as unknown as ProtoMechStore),
     );
     render(<ProtoMechArmorDiagram />);
-    expect(
-      screen.getByTestId(`proto-armor-input-${ProtoMechLocation.MAIN_GUN}`),
-    ).toBeInTheDocument();
+    expect(screen.getByLabelText(/^MG armor:/)).toBeInTheDocument();
   });
 
-  it('location inputs have correct aria-labels', () => {
+  it('blocks reflect armorByLocation values from the store', () => {
     render(<ProtoMechArmorDiagram />);
-    expect(screen.getByLabelText('Head armor value')).toBeInTheDocument();
-    expect(screen.getByLabelText('Torso armor value')).toBeInTheDocument();
-    expect(screen.getByLabelText('LA armor value')).toBeInTheDocument();
-    expect(screen.getByLabelText('RA armor value')).toBeInTheDocument();
-    expect(screen.getByLabelText('Legs armor value')).toBeInTheDocument();
-  });
-
-  it('inputs reflect armorByLocation values from the store', () => {
-    render(<ProtoMechArmorDiagram />);
-    const headInput = screen.getByTestId(
-      `proto-armor-input-${ProtoMechLocation.HEAD}`,
-    ) as HTMLInputElement;
-    expect(headInput.value).toBe('1');
-
-    const torsoInput = screen.getByTestId(
-      `proto-armor-input-${ProtoMechLocation.TORSO}`,
-    ) as HTMLInputElement;
-    expect(torsoInput.value).toBe('3');
-  });
-
-  it('calls setLocationArmor when a location input value changes', () => {
-    render(<ProtoMechArmorDiagram />);
-    const torsoInput = screen.getByTestId(
-      `proto-armor-input-${ProtoMechLocation.TORSO}`,
-    );
-    fireEvent.change(torsoInput, { target: { value: '2' } });
-    expect(mockSetLocationArmor).toHaveBeenCalledWith(
-      ProtoMechLocation.TORSO,
-      2,
-    );
-  });
-
-  it('renders "Armor" heading', () => {
-    render(<ProtoMechArmorDiagram />);
-    expect(screen.getByText('Armor')).toBeInTheDocument();
+    expect(screen.getByLabelText('Head armor: 1 of 4')).toBeInTheDocument();
+    expect(screen.getByLabelText('Torso armor: 3 of 10')).toBeInTheDocument();
   });
 
   it('renders ArmorLocationBlock for Torso location showing pip row', () => {
@@ -139,7 +89,7 @@ describe('ProtoMechArmorDiagram', () => {
     expect(screen.getByLabelText('Torso: 3 of 10')).toBeInTheDocument();
   });
 
-  it('uses current Quad topology and manual original structure for input limits', () => {
+  it('uses current Quad topology and manual original structure for limits', () => {
     mockUseProtoMechStore.mockImplementation((selector) =>
       selector(
         makeState({
@@ -152,17 +102,7 @@ describe('ProtoMechArmorDiagram', () => {
       ),
     );
     render(<ProtoMechArmorDiagram />);
-    expect(screen.getByLabelText('LA armor value')).toHaveAttribute('max', '0');
-    expect(screen.getByLabelText('Torso armor value')).toHaveAttribute(
-      'max',
-      '14',
-    );
-    fireEvent.change(screen.getByLabelText('Torso armor value'), {
-      target: { value: '99' },
-    });
-    expect(mockSetLocationArmor).toHaveBeenCalledWith(
-      ProtoMechLocation.TORSO,
-      14,
-    );
+    expect(screen.getByLabelText('LA armor: 2 of 0')).toBeInTheDocument();
+    expect(screen.getByLabelText('Torso armor: 3 of 14')).toBeInTheDocument();
   });
 });

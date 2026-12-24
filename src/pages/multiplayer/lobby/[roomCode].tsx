@@ -5,17 +5,20 @@ import { useRouter } from 'next/router';
 import { useEffect, useMemo, useState } from 'react';
 
 import type { MultiplayerTokenState } from '@/lib/multiplayer/client/playerToken';
+import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 
+import { LobbyMenu } from '@/components/multiplayer/LobbyMenu';
 import { LobbyPanel } from '@/components/multiplayer/LobbyPanel';
 import { NetworkedGameSurface } from '@/components/multiplayer/NetworkedGameSurface';
 import { ReplayReloadRequired } from '@/components/multiplayer/ReplayReloadRequired';
+import { RoomCode } from '@/components/multiplayer/RoomCode';
 import { Button, Input, LoadingState, Notice } from '@/components/ui';
 import { useMultiplayerSession } from '@/hooks/useMultiplayerSession';
 import { buildWsUrl, mintToken } from '@/lib/multiplayer/client/playerToken';
 import {
-  BackToMultiplayerLink,
   LobbyMatchFrame,
   LobbyMatchHeader,
+  MatchPageHeader,
   sessionErrorNotice,
 } from '@/pages-modules/multiplayer/LobbyMatchFrame';
 import {
@@ -105,16 +108,26 @@ function useAutoOccupySeat(
   }, [session.lobbyState?.seats.length, tokenState?.token.playerId]);
 }
 
+/** Ends the lobby for everybody; only the server's host may. */
+async function endLobby(matchId: string, wireToken: string): Promise<void> {
+  const res = await fetch(
+    `/api/multiplayer/matches/${encodeURIComponent(matchId)}`,
+    { method: 'DELETE', headers: { Authorization: `Bearer ${wireToken}` } },
+  );
+  if (res.ok) return;
+  const data = (await res.json().catch(() => ({}))) as { error?: string };
+  throw new Error(data.error ?? `HTTP ${res.status}`);
+}
+
 function LobbyResolveError({
   error,
 }: {
   readonly error: string;
 }): React.ReactElement {
   return (
-    <div className="text-text-theme-primary mx-auto max-w-2xl px-4 py-8">
-      <BackToMultiplayerLink />
-      <h1 className="mt-2 text-2xl font-bold">Lobby not found</h1>
-      <Notice className="mt-2">{error}</Notice>
+    <div className="text-text-theme-primary mx-auto max-w-2xl px-4 pt-4 pb-8 md:pt-8">
+      <MatchPageHeader title="Lobby Not Found" />
+      <Notice>{error}</Notice>
     </div>
   );
 }
@@ -133,54 +146,58 @@ function LobbyAuthPrompt({
   readonly onSubmit: () => void;
 }): React.ReactElement {
   return (
-    <div className="text-text-theme-primary mx-auto max-w-md px-4 py-8">
-      <BackToMultiplayerLink />
-      <h1 className="mt-2 text-2xl font-bold">Unlock vault</h1>
-      <p className="text-text-theme-secondary mt-2 text-xs">
-        Lobby{' '}
-        <span className="text-text-theme-primary font-mono">{roomCode}</span>{' '}
-        requires a signed identity. Enter your vault password to mint a token.
-      </p>
-      <Input
-        type="password"
-        value={password}
-        onChange={(e) => onPasswordChange(e.target.value)}
-        className="mt-3"
-        placeholder="Vault password"
-      />
-      <Button
-        variant="primary"
-        fullWidth
-        onClick={onSubmit}
-        disabled={password.length === 0}
-        className="mt-2"
+    <div className="text-text-theme-primary mx-auto max-w-md px-4 pt-4 pb-8 md:pt-8">
+      <MatchPageHeader title="Lobby">
+        <RoomCode code={roomCode} />
+      </MatchPageHeader>
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          onSubmit();
+        }}
       >
-        Connect to lobby
-      </Button>
-      <Notice className="mt-2">{authError}</Notice>
+        <Input
+          type="password"
+          required
+          autoComplete="current-password"
+          label="Vault Password"
+          aria-describedby="password-reason"
+          value={password}
+          onChange={(e) => onPasswordChange(e.target.value)}
+        />
+        <p
+          id="password-reason"
+          className="text-text-theme-secondary mt-2 text-sm"
+        >
+          Enter your vault password to connect. It shows the other players that
+          it is you.
+        </p>
+        <Button
+          type="submit"
+          aria-describedby="password-reason"
+          variant="primary"
+          fullWidth
+          className="mt-4"
+          disabled={!password}
+        >
+          Connect to Lobby
+        </Button>
+        <Notice className="mt-2">{authError}</Notice>
+      </form>
     </div>
   );
 }
 
 function LobbyJoiningState({
-  status,
   error,
 }: {
-  readonly status: string;
   readonly error?: ReturnType<typeof useMultiplayerSession>['error'];
 }): React.ReactElement {
   return (
-    <div className="text-text-theme-primary mx-auto max-w-2xl px-4 py-8">
-      <BackToMultiplayerLink />
-      <h1 className="mt-2 text-2xl font-bold">Joining lobby...</h1>
-      <LoadingState
-        message={`Status: ${status}. Waiting for the first lobby snapshot.`}
-      />
-      {error && (
-        <Notice className="mt-2">
-          {error.code ?? 'ERROR'}: {error.reason}
-        </Notice>
-      )}
+    <div className="text-text-theme-primary mx-auto max-w-2xl px-4 pt-4 pb-8 md:pt-8">
+      <MatchPageHeader title="Lobby" />
+      <LoadingState message="Joining lobby..." />
+      {error && <Notice className="mt-2">{error.reason}</Notice>}
     </div>
   );
 }
@@ -193,20 +210,109 @@ function LobbyUnavailableState({
   return (
     <div
       data-testid="multiplayer-unavailable-panel"
-      className="text-text-theme-primary mx-auto max-w-2xl px-4 py-8"
+      className="text-text-theme-primary mx-auto max-w-2xl px-4 pt-4 pb-8 md:pt-8"
     >
-      <BackToMultiplayerLink />
-      <h1 className="mt-2 text-2xl font-bold">Multiplayer unavailable</h1>
+      <MatchPageHeader
+        title={onReconnect ? 'Connection Lost' : 'Multiplayer Unavailable'}
+      />
       <Notice
         tone="warning"
-        className="mt-2"
-        action={onReconnect && <Button onClick={onReconnect}>Reconnect</Button>}
+        action={
+          onReconnect && (
+            <Button variant="primary" onClick={onReconnect}>
+              Reconnect
+            </Button>
+          )
+        }
       >
         {onReconnect
-          ? 'The connection was lost. Reconnect to load the latest match state.'
-          : 'The server could not attach this lobby to the live multiplayer host. Return to the multiplayer hub and try the invite again.'}
+          ? 'The server did not answer.'
+          : 'The server could not open this lobby. Go back and enter the room code again.'}
       </Notice>
     </div>
+  );
+}
+
+/** The host ended the lobby while this player was in it. */
+function LobbyClosedState(): React.ReactElement {
+  return (
+    <div
+      data-testid="multiplayer-lobby-closed"
+      className="text-text-theme-primary mx-auto max-w-2xl px-4 pt-4 pb-8 md:pt-8"
+    >
+      <MatchPageHeader title="Lobby Ended" />
+      <Notice tone="info">
+        The host ended this lobby. Create a match or join another one.
+      </Notice>
+    </div>
+  );
+}
+
+/**
+ * Every seat is taken; one is free again when somebody leaves or the host
+ * opens it. Someone who sat here reads first what happened to the seat.
+ */
+function LobbyFullState({
+  lostSeat,
+  replacedByHost,
+  onRetry,
+}: {
+  /** The seat this player had, as it is now. */
+  readonly lostSeat: IMatchSeat | undefined;
+  /** The host changed the seat while this page was connected. */
+  readonly replacedByHost: boolean;
+  readonly onRetry: () => void;
+}): React.ReactElement {
+  let seatNews = 'Every seat is taken.';
+  if (lostSeat?.kind === 'ai')
+    seatNews = replacedByHost
+      ? 'You no longer have a seat. The host gave it to the computer.'
+      : 'You lost your seat. The computer has it now.';
+  // The last list came before the loss, so it does not show who has the seat.
+  else if (lostSeat) seatNews = 'You lost your seat.';
+  return (
+    <div
+      data-testid="multiplayer-lobby-full"
+      className="text-text-theme-primary mx-auto max-w-2xl px-4 pt-4 pb-8 md:pt-8"
+    >
+      <MatchPageHeader title="Lobby Full" />
+      <Notice
+        tone="info"
+        action={
+          <Button variant="primary" onClick={onRetry}>
+            Try Again
+          </Button>
+        }
+      >
+        {seatNews} Ask the host to open one, then try again. Once the battle
+        starts, you can watch it from the Multiplayer page.
+      </Notice>
+    </div>
+  );
+}
+
+/** The server's word when a change by the host leaves a connected player out. */
+const REPLACED_REASON = 'membership revoked';
+
+/** And to anybody who comes, or comes back, without a seat. */
+const NO_SEAT_REASONS: readonly string[] = [
+  'not an active member of this match',
+  REPLACED_REASON,
+];
+
+/**
+ * True when the server refused a player without a seat: a newcomer, or one the
+ * host replaced. While the match is a lobby it does so only when no seat is open.
+ */
+function isLobbyFull(
+  session: ReturnType<typeof useMultiplayerSession>,
+  resolution: IInviteResolution | null,
+): boolean {
+  return (
+    resolution?.status === 'lobby' &&
+    session.lobbyState?.status !== 'active' &&
+    session.closedInfo?.code === 'AUTH_REJECTED' &&
+    NO_SEAT_REASONS.includes(session.closedInfo.reason ?? '')
   );
 }
 
@@ -286,6 +392,11 @@ export default function LobbyPage(): React.ReactElement {
     { maxReconnectAttempts: 2 },
   );
   useAutoOccupySeat(session, tokenState);
+  const ownSeat = session.lobbyState?.seats.find(
+    (seat) => seat.occupant?.playerId === tokenState?.token.playerId,
+  )?.slotId;
+  const [lastSeat, setLastSeat] = useState(ownSeat);
+  if (ownSeat !== undefined && ownSeat !== lastSeat) setLastSeat(ownSeat);
   const terminalStaleCredentialRejected = isTerminalStaleCredentialRejection(
     session.closedInfo?.code,
     tokenState,
@@ -372,11 +483,35 @@ export default function LobbyPage(): React.ReactElement {
     );
   }
 
+  if (isLobbyFull(session, resolution))
+    return (
+      <LobbyFullState
+        lostSeat={session.lobbyState?.seats.find(
+          (seat) => seat.slotId === lastSeat,
+        )}
+        replacedByHost={session.closedInfo?.reason === REPLACED_REASON}
+        onRetry={() => router.reload()}
+      />
+    );
+
   if (!resolution || !session.lobbyState) {
-    return <LobbyJoiningState status={session.status} error={session.error} />;
+    return <LobbyJoiningState error={session.error} />;
   }
 
+  if (
+    session.status === 'closed' &&
+    session.lobbyState.status !== 'active' &&
+    session.closedInfo?.reason === 'Match closed'
+  )
+    return <LobbyClosedState />;
+
   const sessionNotice = sessionErrorNotice(session);
+  const reconnecting = session.status !== 'ready';
+  const lobbySeats = session.lobbyState.seats;
+  const { playerId } = tokenState.token;
+  const hasOpenSeat = lobbySeats.some(
+    (seat) => seat.kind === 'human' && !seat.occupant,
+  );
 
   // Room navigation lives in the menu while the map fills the viewport. Pregame
   // keeps the narrow lobby column and the application navigation.
@@ -423,21 +558,61 @@ export default function LobbyPage(): React.ReactElement {
     <div
       data-testid="multiplayer-lobby-page"
       data-layout="lobby"
-      className="text-text-theme-primary mx-auto max-w-4xl px-4 py-8"
+      className="text-text-theme-primary mx-auto flex min-h-full max-w-4xl flex-col px-4 pt-4 md:min-h-0 md:py-8"
     >
-      <header className="mb-6 flex items-center justify-between">
-        <BackToMultiplayerLink />
-        <span className="border-border-theme bg-surface-deep text-text-theme-secondary rounded border px-2 py-1 font-mono text-xs">
-          {roomCode}
-        </span>
-      </header>
-      {sessionNotice && <div className="mb-4">{sessionNotice}</div>}
-      <LobbyPanel
-        compactAvailability
-        lobbyState={session.lobbyState}
-        myPlayerId={tokenState.token.playerId}
-        onIntent={session.sendIntent}
-      />
+      {/* Nothing sent now would reach the server, so every control is off. */}
+      <fieldset
+        disabled={reconnecting}
+        aria-describedby={reconnecting ? 'connection-lost' : undefined}
+        className="contents"
+      >
+        <MatchPageHeader
+          title="Lobby"
+          menu={
+            session.lobbyState.hostPlayerId === playerId && (
+              <LobbyMenu
+                onEndLobby={async () => {
+                  await endLobby(resolution.matchId, tokenState.wireToken);
+                  await router.push('/multiplayer');
+                }}
+              />
+            )
+          }
+        >
+          <RoomCode
+            code={roomCode}
+            note={
+              !hasOpenSeat
+                ? undefined
+                : ownSeat === undefined &&
+                    playerId !== session.lobbyState.hostPlayerId
+                  ? 'The host can fill seats with AI.'
+                  : 'Friends join with this code and get an open seat. The host can fill seats with AI.'
+            }
+          />
+        </MatchPageHeader>
+        {reconnecting && (
+          <div id="connection-lost" className="mb-4">
+            <Notice tone="warning">
+              The connection was lost. Connecting again...
+            </Notice>
+          </div>
+        )}
+        <LobbyPanel
+          lobbyState={session.lobbyState}
+          myPlayerId={playerId}
+          offline={reconnecting}
+          onIntent={session.sendIntent}
+          onLeave={() => {
+            const ownSeat = lobbySeats.find(
+              (seat) => seat.occupant?.playerId === playerId,
+            );
+            if (ownSeat)
+              session.sendIntent({ kind: 'LeaveSeat', slotId: ownSeat.slotId });
+            void router.push('/multiplayer');
+          }}
+        />
+      </fieldset>
     </div>
   );
 }

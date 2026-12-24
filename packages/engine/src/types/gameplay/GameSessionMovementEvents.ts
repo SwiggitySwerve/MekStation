@@ -267,6 +267,12 @@ export interface IUnitOrderGivenPayload {
   readonly order: UnitOrder;
 }
 
+/** The unit links with `peerId`'s network, or leaves its own when null. */
+export interface IC3NetworkChosenPayload {
+  readonly unitId: string;
+  readonly peerId: string | null;
+}
+
 export interface IFacingChangedPayload {
   readonly unitId: string;
   /** Chassis facing after a same-hex turn or fall rotation. */

@@ -42,16 +42,16 @@ interface IHistoryProps {
   readonly onOpen: (matchId: string) => void;
 }
 
-type SavedSign = readonly [kind: LogKind | undefined, label: string];
+type SavedSign = readonly [kind: LogKind, label: string];
 
 const FINAL_STATUS: Readonly<
   Record<ISalvageCandidate['finalStatus'], SavedSign>
 > = {
-  intact: [undefined, 'Intact'],
+  intact: ['intact', 'Intact'],
   damaged: ['damaged', 'Damaged'],
-  crippled: [undefined, 'Crippled'],
+  crippled: ['crippled', 'Crippled'],
   destroyed: ['destroyed', 'Destroyed'],
-  ejected: [undefined, 'Ejected'],
+  ejected: ['ejected', 'Ejected'],
 };
 
 const DISPOSITION: Readonly<Record<SalvageDisposition, SavedSign>> = {
@@ -78,7 +78,7 @@ function SavedCode({
 }): ReactElement {
   if (!Object.hasOwn(table, code)) return <>{code}</>;
   const [kind, label] = table[code];
-  return kind ? <KindSign kind={kind} word={label} /> : <>{label}</>;
+  return <KindSign kind={kind} word={label} />;
 }
 
 function SalvageFacts({ item }: { item: ISalvageCandidate }): ReactElement {

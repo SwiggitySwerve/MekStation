@@ -13,6 +13,8 @@ import {
   PermanentInjuries,
 } from '@/components/campaign/bays/PatientCare';
 import { selectMedicalBay } from '@/lib/campaign/bays/campaignBaySelectors';
+import { withInjuryDays } from '@/lib/campaign/medical/healing';
+import { MedicalSystem } from '@/lib/campaign/medical/medicalTypes';
 import * as CampaignShell from '@/pages-modules/gameplay/campaigns/campaignPageShell';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 
@@ -34,7 +36,9 @@ export default function MedicalBayPage(): React.ReactElement {
   if (pendingPage) return pendingPage;
 
   const campaign = CampaignShell.getLoadedCampaign(shell);
-  const medicalBay = selectMedicalBay(campaign, pilots);
+  const advanced = campaign.options.medicalSystem === MedicalSystem.ADVANCED;
+  const rows = selectMedicalBay(campaign, pilots);
+  const medicalBay = advanced ? withInjuryDays(rows, pilots) : rows;
   const frame = {
     title: 'Medical Bay',
     subtitle: medicalBay.length
@@ -54,6 +58,7 @@ export default function MedicalBayPage(): React.ReactElement {
           <MedicalBay
             medicalBay={medicalBay}
             campaignId={campaign.id}
+            advanced={advanced}
             renderCare={(pilotId) => <PatientCare pilotId={pilotId} />}
           />
           <PermanentInjuries />

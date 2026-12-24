@@ -38,6 +38,7 @@ import { parseUnitReference } from '@/types/unit/UnitIndex';
 import { maintenanceQuirksOf } from '@/utils/gameplay/quirkModifiers';
 import { logger } from '@/utils/logger';
 
+import { mountedPartsOf } from '../maintenance/maintenanceParts';
 import { unitNewPrice } from './unitNewPrice';
 
 /**
@@ -119,6 +120,7 @@ export function unitMaxStateFromAdapted(
   const maxAmmoPerBin = ammoCapacityByBin(adapted.ammoConstruction);
   if (!maxAmmoPerBin) throw new Error('Invalid ammunition bin construction');
   const quirks = maintenanceQuirksOf(adapted.unitQuirks ?? []);
+  const mountedParts = mountedPartsOf(adapted);
   return {
     unitId,
     ...provenance,
@@ -126,6 +128,7 @@ export function unitMaxStateFromAdapted(
     maxArmorPerLocation: { ...adapted.armor },
     maxStructurePerLocation: { ...adapted.structure },
     maxAmmoPerBin,
+    ...(mountedParts.length > 0 ? { mountedParts } : {}),
   };
 }
 
@@ -344,6 +347,8 @@ async function nextAssignedLimits(
         (matchesAssignedMaxima(unit, limits) &&
           limits.assignedCopy.digest === answer.digest)) &&
       sameMaxima(next, limits) &&
+      // Limits saved with fewer mounted items, or none, take them on this load.
+      next.mountedParts?.length === limits.mountedParts?.length &&
       next.newPrice?.cBills === limits.newPrice?.cBills
       ? KEEP
       : next;

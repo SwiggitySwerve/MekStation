@@ -1,12 +1,14 @@
 import type { VehicleLocation } from '@/types/construction/UnitLocation';
 import type { IGameUnit, IUnitGameState } from '@/types/gameplay';
 
+import { SquadMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
 import { createAerospaceCombatState } from '@/utils/gameplay/aerospace/state';
 import { createBattleArmorCombatState } from '@/utils/gameplay/battlearmor/state';
 import { createInfantryCombatStateFromUnit } from '@/utils/gameplay/infantry/state';
 import { createProtoMechCombatState } from '@/utils/gameplay/protomech/state';
+import { hasSPA } from '@/utils/gameplay/spaModifiers/canonicalize';
 import { createVehicleCombatState } from '@/utils/gameplay/vehicleDamage';
 import { entryAt } from '@/utils/indexed';
 
@@ -129,9 +131,18 @@ function buildInfantryCombatState(
   unitType: UnitType,
 ): CombatStateEnvelope {
   const init = requireInit(unit, unitType, 'infantryInit');
+  const state = createInfantryCombatStateFromUnit(init);
+  // ComputeTargetToHitMods.java:337 asks for leg infantry, on foot or on a
+  // beast that walks. Added only with the ability, so other battles' states
+  // are as before.
+  const legMasc =
+    hasSPA(unit.abilities ?? [], 'pl_masc') &&
+    (init.motionType === SquadMotionType.FOOT ||
+      (init.motionType === SquadMotionType.BEAST &&
+        unit.movementMode === 'walk'));
   return {
     kind: 'platoon',
-    state: createInfantryCombatStateFromUnit(init),
+    state: legMasc ? { ...state, legMasc } : state,
   };
 }
 

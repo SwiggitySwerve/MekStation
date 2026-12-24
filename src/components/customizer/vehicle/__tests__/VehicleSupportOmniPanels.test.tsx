@@ -89,6 +89,39 @@ function reopen(store: ReturnType<typeof createVehicleStore>) {
   if (!saved) throw Error('Missing saved unit');
   return mapToVehicleState(JSON.parse(saved.data));
 }
+const originalShow = Object.getOwnPropertyDescriptor(
+  HTMLDialogElement.prototype,
+  'showModal',
+);
+const originalClose = Object.getOwnPropertyDescriptor(
+  HTMLDialogElement.prototype,
+  'close',
+);
+// JSDOM has no modal dialog; the confirmation only needs it to open and close.
+beforeAll(() => {
+  Object.defineProperty(HTMLDialogElement.prototype, 'showModal', {
+    configurable: true,
+    value: function (this: HTMLDialogElement) {
+      this.setAttribute('open', '');
+    },
+  });
+  Object.defineProperty(HTMLDialogElement.prototype, 'close', {
+    configurable: true,
+    value: function (this: HTMLDialogElement) {
+      this.removeAttribute('open');
+    },
+  });
+});
+afterAll(() => {
+  for (const [key, descriptor] of [
+    ['showModal', originalShow],
+    ['close', originalClose],
+  ] as const) {
+    if (descriptor)
+      Object.defineProperty(HTMLDialogElement.prototype, key, descriptor);
+    else Reflect.deleteProperty(HTMLDialogElement.prototype, key);
+  }
+});
 beforeAll(async () => {
   await getEquipmentLookupService().initialize();
   await getEquipmentRegistry().initialize();
@@ -144,15 +177,14 @@ describe.each([390, 1440])('support and Omni panels at %ipx', (width) => {
       '15',
     );
     expect(
-      summary.getByText('Available Points:').nextElementSibling,
+      summary.getByText('Available Points').nextElementSibling,
     ).toHaveTextContent('83');
+    expect(summary.getByText('Allocated').nextElementSibling).toHaveTextContent(
+      '83',
+    );
+    expect(screen.getByTestId('vehicle-armor-auto-allocate')).toBeEnabled();
     expect(
-      summary.getByText('Allocated:').nextElementSibling,
-    ).toHaveTextContent('83');
-    const diagram = within(screen.getByTestId('vehicle-armor-diagram'));
-    expect(diagram.getByTestId('vehicle-armor-auto-allocate')).toBeEnabled();
-    expect(
-      diagram.queryByRole('spinbutton', { name: 'Body armor value' }),
+      screen.queryByRole('spinbutton', { name: 'Body armor allocation' }),
     ).not.toBeInTheDocument();
     for (const [label, points] of [
       ['Front', 21],
@@ -162,8 +194,8 @@ describe.each([390, 1440])('support and Omni panels at %ipx', (width) => {
       ['Rear Left', 13],
       ['Rear', 10],
     ] as const) {
-      const input = diagram.getByRole('spinbutton', {
-        name: label + ' armor value',
+      const input = screen.getByRole('spinbutton', {
+        name: label + ' armor allocation',
       });
       expect(input).toHaveValue(points);
       act(() =>
@@ -340,9 +372,15 @@ it('offers four-side auto-allocation within the native BAR budget', () => {
   );
   const summary = within(screen.getByTestId('vehicle-armor-summary'));
   expect(
-    summary.getByText('Available Points:').nextElementSibling,
+    summary.getByText('Available Points').nextElementSibling,
   ).toHaveTextContent('4');
-  fireEvent.click(screen.getAllByRole('button', { name: 'Auto-Allocate' })[0]);
+  fireEvent.click(screen.getByRole('button', { name: 'Auto-Allocate' }));
+  // Its armor is already placed, so it asks before overwriting.
+  fireEvent.click(
+    within(screen.getByRole('dialog')).getByRole('button', {
+      name: 'Auto-Allocate',
+    }),
+  );
   expect(store.getState().armorAllocation).toMatchObject({
     Front: 2,
     Left: 1,
@@ -350,7 +388,7 @@ it('offers four-side auto-allocation within the native BAR budget', () => {
     Rear: 0,
     Body: 0,
   });
-  expect(summary.getByText('Allocated:').nextElementSibling).toHaveTextContent(
+  expect(summary.getByText('Allocated').nextElementSibling).toHaveTextContent(
     '4',
   );
 });

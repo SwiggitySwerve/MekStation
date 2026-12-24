@@ -10,7 +10,10 @@ import type {
   IUnitToken,
 } from '@/types/gameplay';
 
-import { offeredMovementType } from '@/lib/multiplayer/hostedMovementModes';
+import {
+  goesBackward,
+  offeredMovementType,
+} from '@/lib/multiplayer/hostedMovementModes';
 import {
   activeLocalMoverId,
   backwardMoverContext,
@@ -31,7 +34,6 @@ import { MovementType } from '@/types/gameplay';
  * from the mirror, the viewer's tokens and supplied capabilities; the
  * declaration still goes to the server, which decides.
  */
-import { mayMoveBackward } from '@/utils/gameplay/movement/backwardMove';
 import { logger } from '@/utils/logger';
 
 import type { IMoveDraftControl } from './NetworkedMoveOrder';
@@ -104,10 +106,7 @@ export function useNetworkedMovePlanner({
     context?.capability,
   );
   const backward =
-    !!current?.backward &&
-    (context
-      ? mayMoveBackward(context.capability, movementType)
-      : movementType === MovementType.Walk);
+    goesBackward(movementType, context?.capability) && !!current?.backward;
   const optionalRules = session?.config.optionalRules;
   const rangeContext = useMemo(
     () =>

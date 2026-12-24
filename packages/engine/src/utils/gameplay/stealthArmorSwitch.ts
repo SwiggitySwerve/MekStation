@@ -2,10 +2,14 @@
 import {
   GameEventType,
   GameStatus,
+  type IGameEvent,
   type IGameSession,
+  type IGameState,
   type IUnitGameState,
 } from '@/types/gameplay';
 import { entryAt } from '@/utils/indexed';
+
+import type { IOrderLog } from './orderLog';
 
 import {
   hasECMSuiteForStealth,
@@ -26,16 +30,15 @@ export function orderedStealthArmorOn(unit: IUnitGameState): boolean {
 }
 
 /**
- * Whether the unit may be told to switch now: in its own activation, and only
- * with an ECM suite left and not ordered off, without which it is off
+ * Whether the unit may switch in its activation, which the caller establishes:
+ * only with an ECM suite left and not ordered off, without which it is off
  * (ServerHelper.java:468-477).
  */
-export function mayOrderStealthArmorSwitch(
-  session: IGameSession,
-  unitId: string | null | undefined,
+function maySwitchInActivation(
+  { phase, status, units }: IGameState,
+  unitId: string,
 ): boolean {
-  const { phase, status, units } = session.currentState;
-  const unit = unitId ? units[unitId] : undefined;
+  const unit = units[unitId];
   return (
     unit !== undefined &&
     status === GameStatus.Active &&
@@ -43,10 +46,50 @@ export function mayOrderStealthArmorSwitch(
     hasSwitchableStealthArmor(unit) &&
     getUnitOperability(unit).canAct &&
     !isActivationComplete(unit) &&
-    getActivePhaseUnitId(session) === unit.id &&
     unit.pendingECMMode !== 'off' &&
     hasECMSuiteForStealth(unit)
   );
+}
+
+/** Whether the unit may be told to switch now: in its own activation. */
+export function mayOrderStealthArmorSwitch(
+  session: IGameSession,
+  unitId: string | null | undefined,
+): boolean {
+  return (
+    !!unitId &&
+    getActivePhaseUnitId(session) === unitId &&
+    maySwitchInActivation(session.currentState, unitId)
+  );
+}
+
+/**
+ * The event that records the order of a unit that has its activation, or
+ * undefined when it may not be given or changes nothing.
+ */
+export function stealthArmorSwitchedEvent(
+  log: IOrderLog,
+  unitId: string,
+  on: boolean,
+): IGameEvent | undefined {
+  if (
+    !maySwitchInActivation(log.currentState, unitId) ||
+    orderedStealthArmorOn(entryAt(log.currentState.units, unitId)) === on
+  ) {
+    return undefined;
+  }
+  const { turn, phase } = log.currentState;
+  return {
+    ...createEventBase(
+      log.id,
+      log.events.length,
+      GameEventType.StealthArmorSwitched,
+      turn,
+      phase,
+      unitId,
+    ),
+    payload: { unitId, on },
+  };
 }
 
 /** The session with the order recorded, or unchanged if it may not be given. */
@@ -55,23 +98,7 @@ export function orderStealthArmor(
   unitId: string,
   on: boolean,
 ): IGameSession {
-  const { units } = session.currentState;
-  if (
-    !mayOrderStealthArmorSwitch(session, unitId) ||
-    orderedStealthArmorOn(entryAt(units, unitId)) === on
-  ) {
-    return session;
-  }
-  const { turn, phase } = session.currentState;
-  return appendEvent(session, {
-    ...createEventBase(
-      session.id,
-      session.events.length,
-      GameEventType.StealthArmorSwitched,
-      turn,
-      phase,
-      unitId,
-    ),
-    payload: { unitId, on },
-  });
+  if (getActivePhaseUnitId(session) !== unitId) return session;
+  const event = stealthArmorSwitchedEvent(session, unitId, on);
+  return event ? appendEvent(session, event) : session;
 }

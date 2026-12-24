@@ -8,12 +8,16 @@ import type {
   IDiceRoll,
   IHitLocationResult,
 } from '@/types/gameplay';
-import type { AimedLocation } from '@/types/gameplay/CombatLocationTypes';
 import type { IHitLocationEdgeSpend } from '@/types/gameplay/GameSessionAttackEvents';
 
 import { FiringArc } from '@/types/gameplay';
+import {
+  isMekAimedLocation,
+  type AimedLocation,
+  type MekAimedLocation,
+} from '@/types/gameplay/CombatLocationTypes';
 export { type D6Roller, defaultD6Roller, rollD6, roll2d6 } from './diceTypes';
-import { entryAt } from '@/utils/indexed';
+import { entryAt, itemAt } from '@/utils/indexed';
 
 import { type D6Roller, defaultD6Roller, rollD6, roll2d6 } from './diceTypes';
 import {
@@ -233,9 +237,103 @@ export function determineHitLocationFromRoll(
   return applyHitLocationEdgeReroll(result, options);
 }
 
+/** An aim holds on a first roll of 6 to 8 (TWRulesTarget.java:78-86). */
+export function aimHolds(rollTotal: number): boolean {
+  return rollTotal >= 6 && rollTotal <= 8;
+}
+
+type D6Table = readonly [
+  CombatLocation,
+  CombatLocation,
+  CombatLocation,
+  CombatLocation,
+  CombatLocation,
+  CombatLocation,
+];
+
+/** Called High, one die, whatever the side (Mek.java:3060-3090). */
+const ABOVE_TABLE: D6Table = [
+  'left_arm',
+  'left_torso',
+  'center_torso',
+  'right_torso',
+  'right_arm',
+  'head',
+];
+
+/** Called Low, one die (Mek.java:3092-3118). */
+const BELOW_TABLE: D6Table = [
+  'left_leg',
+  'left_leg',
+  'left_torso',
+  'right_torso',
+  'right_leg',
+  'right_leg',
+];
+
+/** A tripod's legs share one more die (TripodMek.java:792-825). */
+function belowLocation(die: number, d6: D6Roller, isTripod?: boolean) {
+  const location = itemAt(BELOW_TABLE, die - 1);
+  if (!isTripod || !isLegLocation(location)) return location;
+  const leg = rollD6(d6);
+  return leg <= 2 ? 'right_leg' : leg <= 4 ? 'center_leg' : 'left_leg';
+}
+
+/**
+ * The location of a shot called High or Low: one die on its own table, with a
+ * rear torso from behind and no through-armor critical. Edge may roll a head
+ * hit again, once.
+ */
+export function determineCalledHitLocation(
+  called: 'high' | 'low',
+  arc: FiringArc,
+  d6: D6Roller,
+  options: Pick<IHitLocationOptions, 'isTripod' | 'edge'> = {},
+): IHitLocationResult {
+  const roll = (): IHitLocationResult => {
+    const die = rollD6(d6);
+    const location = aimedHitLocation(
+      (called === 'high'
+        ? itemAt(ABOVE_TABLE, die - 1)
+        : belowLocation(die, d6, options.isTripod)) as MekAimedLocation,
+      arc,
+    );
+    return {
+      roll: {
+        dice: [die],
+        total: die,
+        isSnakeEyes: false,
+        isBoxcars: false,
+      },
+      arc,
+      location,
+      isCritical: isCriticalLocation(location),
+    };
+  };
+  const first = roll();
+  let again: IHitLocationResult | undefined;
+  const { location, edge } = rerollHeadHitWithEdge(
+    first.location,
+    () => (again = roll()).location,
+    options.edge ?? {},
+  );
+  return again && edge
+    ? {
+        ...again,
+        location,
+        edgeReroll: true,
+        edgeSuperseded: true,
+        edgeTrigger: edge.edgeTrigger,
+        edgePointsRemaining: edge.edgePointsRemaining,
+        supersededRoll: first.roll,
+        supersededLocation: first.location,
+      }
+    : first;
+}
+
 /** From behind, an aimed torso is hit in its rear armor (Mek.java:2787-2795). */
 function aimedHitLocation(
-  location: AimedLocation,
+  location: MekAimedLocation,
   arc: FiringArc,
 ): CombatLocation {
   if (arc !== FiringArc.Rear) return location;
@@ -251,16 +349,20 @@ function aimedHitLocation(
   }
 }
 
-/** A first roll of 6 to 8 hits the location aimed at (TWRulesTarget.java:78-86).
- * An aim that holds makes no location roll, so a roll of 2 has no meaning
- * for it (Mek.java:2787-2795). */
+/** A first roll of 6 to 8 hits the location aimed at. An aim that holds makes
+ * no location roll, so a roll of 2 has no meaning for it (Mek.java:2787-2795).
+ */
 function buildHitLocationResult(
   arc: FiringArc,
   firstRoll: IDiceRoll,
   options: IHitLocationOptions,
 ): IHitLocationResult {
   const { aimed } = options;
-  if (aimed && firstRoll.total >= 6 && firstRoll.total <= 8) {
+  if (
+    aimed &&
+    aimHolds(firstRoll.total) &&
+    isMekAimedLocation(aimed.location)
+  ) {
     const aimedAt = aimedHitLocation(aimed.location, arc);
     return {
       roll: firstRoll,

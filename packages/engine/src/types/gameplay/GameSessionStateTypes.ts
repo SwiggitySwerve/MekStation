@@ -579,6 +579,8 @@ export interface IUnitGameState {
   readonly radicalHeatSinksFailed?: boolean;
   /** The system was damaged when this turn's movement ended. */
   readonly radicalHeatSinksDamagedInMovement?: boolean;
+  /** A Flawed Cooling System has broken: 5 more heat each turn. */
+  readonly coolingFlawActive?: boolean;
   /** A Blue Shield Particle Field Damper is mounted; it starts switched off. */
   readonly hasBlueShield?: boolean;
   readonly blueShieldOn?: boolean;
@@ -918,7 +920,10 @@ export interface IGameTerrainOverride {
   readonly hex: IHexCoordinate;
   readonly terrain: string;
   readonly elevation?: number;
-  readonly reason?: 'battlefield_wreckage' | 'damageable_cover_hit';
+  readonly reason?:
+    | 'battlefield_wreckage'
+    | 'damageable_cover_hit'
+    | 'weapons_fire';
   readonly sourceEventId?: string;
   readonly sourceUnitId?: string;
   readonly optionalRule?: string;
@@ -966,6 +971,8 @@ export interface IGameState {
   readonly sequencedTurns?: true;
   /** Immutable projection of the opening choices, never an editable encounter option. */
   readonly rangedRules?: RangedRules;
+  /** The house rule of the opening. Owner: `electronicWarfare/lineRule.ts`. */
+  readonly ecmLineEndsOnly?: true;
   /**
    * Armor, structure and troopers each unit had at the opening, kept only when
    * damage decides the turn limit. Owner: `turnLimitOutcome.ts`.

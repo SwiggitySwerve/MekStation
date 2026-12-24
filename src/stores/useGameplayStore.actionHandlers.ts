@@ -18,6 +18,7 @@ import {
   type MovementEnhancementActivationKind,
   type UnitOrder,
 } from '@/types/gameplay';
+import { chooseC3Network } from '@/utils/gameplay/c3Network/order';
 import { defaultD6Roller } from '@/utils/gameplay/diceTypes';
 import { orderEquipmentSwitch } from '@/utils/gameplay/equipmentSwitch';
 import { getTwistedFacing } from '@/utils/gameplay/firingArc';
@@ -69,6 +70,7 @@ export interface IGameplayActionPayload {
   readonly weaponId?: string;
   readonly on?: boolean;
   readonly order?: UnitOrder;
+  readonly peerId?: string | null;
 }
 
 interface GameplayActionContext {
@@ -115,6 +117,7 @@ const GAMEPLAY_ACTION_HANDLERS: Readonly<
   'switch-stealth-armor': handleSwitchStealthArmorAction,
   'switch-equipment': handleSwitchEquipmentAction,
   'unit-order': handleUnitOrderAction,
+  'choose-c3-network': handleChooseC3Network,
   'request-spot': handleRequestSpotAction,
   'begin-round': handleBeginRoundAction,
   'choose-order': handleTurnChoice,
@@ -332,6 +335,20 @@ function handleSwitchStealthArmorAction(context: GameplayActionContext): void {
     return;
   }
   context.set({ session: orderStealthArmor(session, unitId, on) });
+}
+
+/** Not an activation: the unit named need not be the one that acts. */
+function handleChooseC3Network(context: GameplayActionContext): void {
+  const { session, interactiveSession: host, payload } = context;
+  const unitId = payload?.unitId;
+  const peerId = payload?.peerId;
+  if (!unitId || peerId === undefined) return;
+  if (!host) {
+    context.set({ session: chooseC3Network(session, unitId, peerId) });
+    return;
+  }
+  host.chooseC3Network(unitId, peerId);
+  setSessionFromInteractive(context);
 }
 
 function handleUnitOrderAction(context: GameplayActionContext): void {

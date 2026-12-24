@@ -16,7 +16,7 @@ import {
   editorStatsClass,
   nonMechPanelProps,
 } from '@/components/customizer/tabs/customizerTabPanel';
-import { PersonnelTabs } from '@/components/customizer/tabs/PersonnelTabs';
+import { FamilySectionBar } from '@/components/customizer/tabs/FamilySectionBar';
 import { useCustomizerTabs } from '@/hooks/useCustomizerTabs';
 import {
   InfantryStoreContext,
@@ -29,6 +29,8 @@ import {
 } from '@/unit-editor/infantryState';
 import { formatTons } from '@/utils/formatting';
 
+import { focusFamilyBuildField } from '../shared/familyBuildGuidance';
+import { FamilyBuildStatus } from '../shared/FamilyBuildStatus';
 import { StatusItem, UnitStatusBar } from '../tabs/StatusItem';
 import { getInfantryBuildGuidance } from './infantryBuildGuidance';
 import { InfantryBVBreakdownDialog } from './InfantryBVBreakdownDialog';
@@ -130,11 +132,7 @@ function InfantryCustomizerInner({
             aria-label="Show Battle Value breakdown"
             data-testid="infantry-bv-status-item"
           >
-            <StatusItem
-              label="BV"
-              value={state.bvBreakdown.final}
-              status="success"
-            />
+            <StatusItem label="BV" value={state.bvBreakdown.final} />
           </button>
         ) : (
           <StatusItem
@@ -152,16 +150,24 @@ function InfantryCustomizerInner({
           onClose={() => setBvDialogOpen(false)}
         />
       )}
-      <PersonnelTabs
-        familyLabel="infantry"
-        unitName={state.chassis}
-        issues={guidance}
+      <FamilySectionBar
         tabs={tabConfigs}
         activeTab={activeTab}
         onTabChange={setActiveTab}
         readOnly={readOnly}
         dirtyTabs={dirtyTabs}
         errorTabs={errorTabs}
+        checks={
+          <FamilyBuildStatus
+            familyLabel="infantry"
+            unitName={state.chassis}
+            issues={guidance}
+            onNavigate={(field) => {
+              setActiveTab(field.tabId);
+              focusFamilyBuildField(field);
+            }}
+          />
+        }
       />
 
       {/* Main Content Area */}

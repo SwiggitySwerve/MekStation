@@ -81,6 +81,7 @@ function projectionKey(
       input.tokens.map(withoutInteractionFlags),
       input.weapons,
       input.primaryTargetId,
+      input.declaredWeaponIds,
       input.firingFactsByUnit?.[input.attacker.unitId],
       input.attackingUnitIds,
       input.optionalRules,

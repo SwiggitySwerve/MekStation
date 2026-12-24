@@ -63,13 +63,28 @@ describe('standingService', () => {
       expect(updated.regard).toBe(5);
     });
 
-    it('should clamp regard to +60 maximum', () => {
+    it('stops at the top of Friendly: the faction is not the own one', () => {
       const standing = createDefaultStanding(factionId);
-      const delta = 100;
 
-      const updated = adjustRegard(standing, delta, 'test', testDate);
+      const updated = adjustRegard(standing, 100, 'test', testDate);
 
-      expect(updated.regard).toBe(60);
+      expect(updated.regard).toBe(40);
+      expect(updated.level).toBe(FactionStandingLevel.LEVEL_6);
+    });
+
+    it('brings saved regard above the cap down at its next change', () => {
+      const saved: IFactionStanding = {
+        ...createDefaultStanding(factionId),
+        regard: 55,
+        level: FactionStandingLevel.LEVEL_8,
+      };
+
+      for (const delta of [1.875, -1.875]) {
+        const updated = adjustRegard(saved, delta, 'test', testDate);
+        expect(updated.regard).toBe(40);
+        expect(updated.level).toBe(FactionStandingLevel.LEVEL_6);
+      }
+      expect(processRegardDecay(saved, testDate).regard).toBe(40);
     });
 
     it('should clamp regard to -60 minimum', () => {

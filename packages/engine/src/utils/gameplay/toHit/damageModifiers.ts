@@ -200,18 +200,20 @@ export function calculateOutOfControlModifier(
   };
 }
 
+/** `value` depends on the unit's legs (`proneFireModifier`). */
 export function calculateAttackerProneModifier(
   attackerProne: boolean,
+  value = 2,
 ): IToHitModifierDetail | null {
-  if (!attackerProne) {
+  if (!attackerProne || value === 0) {
     return null;
   }
 
   return {
     name: 'Attacker Prone',
-    value: 2,
+    value,
     source: 'other',
-    description: 'Attacker is prone: +2',
+    description: `Attacker is prone: +${value}`,
   };
 }
 

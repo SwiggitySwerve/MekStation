@@ -19,6 +19,7 @@
 
 import type { IVolleyGroup } from '@/engine/InteractiveSession.actions.attack';
 import type { IHexCoordinate } from '@/types/gameplay/HexGridInterfaces';
+import type { IHexAttackOrder } from '@/utils/gameplay/hexAttack';
 
 import { PHYSICAL_ATTACK_LIMBS } from '@/types/gameplay/GameSessionAttackEvents';
 import {
@@ -30,9 +31,11 @@ import {
 } from '@/types/gameplay/GameSessionInterfaces';
 import {
   AttackIntentSchema,
+  HexAttackIntentSchema,
   ClearWeaponJamIntentSchema,
   SwitchEquipmentIntentSchema,
   UnitOrderIntentSchema,
+  C3NetworkIntentSchema,
   MoveIntentSchema,
   type IIntentPayload,
 } from '@/types/multiplayer/Protocol';
@@ -105,6 +108,11 @@ export interface IUnitOrderPayload {
   readonly order: UnitOrder;
 }
 
+export interface IChooseC3NetworkPayload {
+  readonly unitId: string;
+  readonly peerId: string | null;
+}
+
 export interface ISwitchStealthArmorPayload {
   readonly unitId: string;
   readonly on: boolean;
@@ -119,6 +127,8 @@ export interface IDeclareAttackPayload {
   readonly weaponIds: readonly string[];
   readonly modesByWeaponId?: IVolleyGroup['modesByWeaponId'];
   readonly aimedLocation?: IVolleyGroup['aimedLocation'];
+  readonly aimedLocationsByWeaponId?: IVolleyGroup['aimedLocationsByWeaponId'];
+  readonly calledShots?: IVolleyGroup['calledShots'];
   readonly secondaryFacing?: number;
   readonly frontTurretFacing?: number;
   readonly secondaryTargets?: readonly IVolleyGroup[];
@@ -135,6 +145,8 @@ export interface IDeclarePhysicalPayload {
   readonly targetId: string;
   readonly attackType: PhysicalAttackType;
   readonly limb?: PhysicalAttackLimb;
+  /** Swung with both hands (Zweihander). */
+  readonly twoHandedZweihander?: boolean;
 }
 
 export interface IRequestSpotPayload {
@@ -241,11 +253,26 @@ export function unitOrderIntent(
   return { type: 'giveUnitOrder', payload, authorPeerId };
 }
 
+export function chooseC3NetworkIntent(
+  authorPeerId: string,
+  payload: IChooseC3NetworkPayload,
+): IGameIntent {
+  return { type: 'chooseC3Network', payload, authorPeerId };
+}
+
 export function declareAttackIntent(
   authorPeerId: string,
   payload: IDeclareAttackPayload,
 ): IGameIntent {
   return { type: 'declareAttack', payload, authorPeerId };
+}
+
+export function declareHexAttackIntent(
+  authorPeerId: string,
+  payload: IHexAttackOrder,
+): IGameIntent {
+  const order = { ...payload, kind: 'HexAttack' as const };
+  return { type: 'declareHexAttack', payload: order, authorPeerId };
 }
 
 export function declarePhysicalIntent(
@@ -347,9 +374,15 @@ const SERVER_INTENT_MAPPERS: Partial<
   clearTurretJam: (payload) => toUnitIntent(payload, 'ClearTurretJam'),
   clearWeaponJam: toClearWeaponJamIntent,
   switchStealthArmor: toSwitchStealthArmorIntent,
-  switchEquipment: toSwitchEquipmentIntent,
-  giveUnitOrder: toUnitOrderIntent,
+  switchEquipment: (payload) =>
+    parsedAs('SwitchEquipment', SwitchEquipmentIntentSchema)(payload),
+  giveUnitOrder: (payload) =>
+    parsedAs('UnitOrder', UnitOrderIntentSchema)(payload),
+  chooseC3Network: (payload) =>
+    parsedAs('ChooseC3Network', C3NetworkIntentSchema)(payload),
   declareAttack: toAttackIntent,
+  declareHexAttack: (payload) =>
+    HexAttackIntentSchema.safeParse(payload).data ?? null,
   declarePhysical: toPhysicalIntent,
   requestSpot: toRequestSpotIntent,
   endPhase: (payload) => {
@@ -447,18 +480,16 @@ function toClearWeaponJamIntent(payload: unknown): IIntentPayload | null {
   return result.success ? result.data : null;
 }
 
-function toSwitchEquipmentIntent(payload: unknown): IIntentPayload | null {
-  const result = SwitchEquipmentIntentSchema.safeParse(
-    isRecord(payload) ? { ...payload, kind: 'SwitchEquipment' } : payload,
-  );
-  return result.success ? result.data : null;
-}
-
-function toUnitOrderIntent(payload: unknown): IIntentPayload | null {
-  const result = UnitOrderIntentSchema.safeParse(
-    isRecord(payload) ? { ...payload, kind: 'UnitOrder' } : payload,
-  );
-  return result.success ? result.data : null;
+/** A payload that needs only its kind added to satisfy its intent schema. */
+function parsedAs(
+  kind: IIntentPayload['kind'],
+  schema: {
+    safeParse(input: unknown): { success: boolean; data?: IIntentPayload };
+  },
+): ServerIntentMapper {
+  return (payload) =>
+    schema.safeParse(isRecord(payload) ? { ...payload, kind } : payload).data ??
+    null;
 }
 
 function toSwitchStealthArmorIntent(payload: unknown): IIntentPayload | null {
@@ -477,7 +508,8 @@ function toAttackIntent(payload: unknown): IIntentPayload | null {
 
 function toPhysicalIntent(payload: unknown): IIntentPayload | null {
   if (!isRecord(payload)) return null;
-  const { attackerId, targetId, attackType, limb } = payload;
+  const { attackerId, targetId, attackType, limb, twoHandedZweihander } =
+    payload;
   if (typeof attackerId !== 'string' || attackerId.length === 0) return null;
   if (typeof targetId !== 'string' || targetId.length === 0) return null;
   if (!isSupportedPhysicalAttackType(attackType)) return null;
@@ -493,6 +525,7 @@ function toPhysicalIntent(payload: unknown): IIntentPayload | null {
     targetId,
     attackType,
     ...(limb !== undefined ? { limb: limb as PhysicalAttackLimb } : {}),
+    ...(twoHandedZweihander === true ? { twoHandedZweihander } : {}),
   };
 }
 

@@ -15,7 +15,9 @@ import { parseUnitReference } from '@/types/unit/UnitIndex';
 
 /**
  * Throws `UnsupportedBattleUnitError` for a vehicle no battle can use and for
- * infantry and gun emplacements, which hosted battles cannot use yet, so the player hears it before the match exists. A reference that names no unit is
+ * a gun emplacement, so the player hears it before the match exists. A co-op
+ * mission also refuses infantry, when its bootstrap is built
+ * (matchUnitBootstrap.ts). A reference that names no unit is
  * left to the host, which reports it when it builds the battle.
  */
 export async function assertMatchVehiclesCanBattle(

@@ -41,9 +41,10 @@ interface ITacticalCommandDispatchSurface {
 }
 
 /**
- * Whether an order asked about in `asked` still stands. An order beside the unit
- * or for its equipment depends only on the unit, the phase and whose turn it is, so the pointer may
- * cross the map on its way to the answer. Any other order may carry the target or
+ * Whether an order asked about in `asked` still stands. An order beside the unit,
+ * for its equipment or that takes it out of the battle depends only on the unit,
+ * the phase and whose turn it is, so the pointer may cross the map on its way to
+ * the answer. Any other order may carry the target or
  * path it was asked about, and stands only while nothing has changed.
  */
 function stillStands(
@@ -101,7 +102,8 @@ export function useTacticalCommandDispatch(
     [inputs, requestConfirmation],
   );
 
-  const inBattleMenu = surface && pending && isDangerCommand(pending.command);
+  const leavesBattle = pending !== null && isDangerCommand(pending.command);
+  const inBattleMenu = surface && leavesBattle;
   // The board hides the dock while a unit shoots, and a dialog inside it. An
   // order given beside the unit is confirmed there too, and so is one from the
   // "Unit actions" of a moving unit, whose panel hides the dock as well.
@@ -113,6 +115,7 @@ export function useTacticalCommandDispatch(
       surface.actions?.contains(pending?.trigger ?? null) === true);
   const unitOnly =
     besideUnit ||
+    leavesBattle ||
     pending?.command.id.startsWith(SWITCH_EQUIPMENT_COMMAND) === true;
   const available =
     pending !== null &&

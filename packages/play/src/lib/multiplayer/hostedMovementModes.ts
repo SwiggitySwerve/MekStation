@@ -53,15 +53,24 @@ export function offeredMoves(
   ];
   return modes.flatMap((movementType) => [
     { movementType, backward: false },
-    ...((
-      capability
-        ? mayMoveBackward(capability, movementType) &&
-          canWalkBackwards(capability)
-        : movementType === MovementType.Walk
-    )
+    ...(goesBackward(movementType, capability)
       ? [{ movementType, backward: true }]
       : []),
   ]);
+}
+
+/**
+ * Whether the mode may be declared backwards: a walk, or the run of a unit
+ * with Power Reverse.
+ */
+export function goesBackward(
+  movementType: MovementType,
+  capability: IMovementCapability | undefined,
+): boolean {
+  if (!capability) return movementType === MovementType.Walk;
+  return (
+    mayMoveBackward(capability, movementType) && canWalkBackwards(capability)
+  );
 }
 
 /** True when a drafted Jump is refused by a known jetless capability. */

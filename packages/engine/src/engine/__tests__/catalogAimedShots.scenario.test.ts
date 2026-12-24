@@ -31,6 +31,8 @@ const MEKS = 'battlemechs';
 const ARGUS = `${MEKS}/4-clan-invasion/advanced/Argus AGS-4D`;
 /** No targeting computer. */
 const ATLAS = `${MEKS}/2-star-league/standard/Atlas AS7-D`;
+/** Armor a medium laser can get through. */
+const LIGHT = '1-age-of-war/standard/Stinger STG-3R';
 
 const stateOf = ({ session }: ICatalogBattle, id = 'attacker') =>
   session.getSession().currentState.units[id];
@@ -265,7 +267,7 @@ it('shows the number of the aimed shot before it is fired', () => {
   );
 });
 
-it('the computer aims at the center torso of an immobile target', () => {
+it('the computer aims at the weakest location of an immobile target', () => {
   const aims = (battle: ICatalogBattle) => {
     battle.session.runAITurn(GameSide.Opponent);
     const from = battle.session.getSession().events.length;
@@ -277,6 +279,191 @@ it('the computer aims at the center torso of an immobile target', () => {
       .flatMap((e) => (e.payload as IAttackDeclaredPayload).weaponAttacks ?? [])
       .flatMap(({ aimedLocation }) => aimedLocation ?? []);
   };
-  expect(new Set(aims(immobile()))).toEqual(new Set(['center_torso']));
+  // An Atlas has its AC/20 in the right torso and thinnest armor in the torsos.
+  expect(new Set(aims(immobile()))).toEqual(new Set(['right_torso']));
   expect(aims(catalogBattle(ATLAS, 3, ATLAS))).toEqual([]);
+});
+
+it('the computer aims by targeting computer at thin armor', () => {
+  const battle = catalogBattle(ARGUS, 3, `${MEKS}/${LIGHT}`, [], {
+    attackerPilot: { gunnery: 2 },
+  });
+  battle.nextWeaponPhase();
+  const from = battle.session.getSession().events.length;
+  battle.session.runAITurn(GameSide.Player);
+  const [declared] = battle.session
+    .getSession()
+    .events.slice(from)
+    .filter(({ type }) => type === GameEventType.AttackDeclared)
+    .map((e) => e.payload as IAttackDeclaredPayload);
+  expect(
+    declared.weaponAttacks!.flatMap(({ aimedLocation }) => aimedLocation ?? []),
+  ).toEqual(['right_leg', 'right_leg']);
+});
+
+it('the computer does not aim through partial cover', () => {
+  const { q, r } = stateOf(immobile(), 'target').position;
+  const behindAHill = immobile(ATLAS, { hills: [{ q, r: r + 1 }] });
+  const from = behindAHill.session.getSession().events.length;
+  behindAHill.session.runAITurn(GameSide.Opponent);
+  behindAHill.session.runAITurn(GameSide.Player);
+  const declared = behindAHill.session
+    .getSession()
+    .events.slice(from)
+    .filter(({ type }) => type === GameEventType.AttackDeclared)
+    .flatMap((e) => (e.payload as IAttackDeclaredPayload).weaponAttacks ?? []);
+  expect(declared.length).toBeGreaterThan(0);
+  expect(declared.filter(({ aimedLocation }) => aimedLocation)).toEqual([]);
+});
+
+describe('a shot aimed at a vehicle', () => {
+  const TANK = 'vehicles/Ajax Assault Tank Prime';
+  const VTOL = 'vehicles/Aeron Strike VTOL';
+  const facing = (target = TANK) => catalogBattle(ARGUS, 3, target);
+  /** `turn` is how far the target faces away from the attacker, clockwise. */
+  const offered = (battle: ICatalogBattle, turn = 0) => {
+    const target = stateOf(battle, 'target');
+    return aimableLocations(
+      stateOf(battle),
+      { ...target, facing: (target.facing + turn) % 6 },
+      { id: 'ER Medium Laser', name: 'ER Medium Laser' },
+    );
+  };
+
+  it("offers the vehicle's own locations", () => {
+    const sides = ['front', 'left_side', 'right_side'];
+    expect(offered(facing())).toEqual([...sides, 'turret']);
+    expect(offered(facing(VTOL))).toEqual([...sides, 'rotor']);
+  });
+
+  it.each([
+    ['front', 0, ['front', 'left_side', 'right_side']],
+    ['left', 2, ['front', 'left_side', 'rear']],
+    ['rear', 3, ['left_side', 'right_side', 'rear']],
+    ['right', 4, ['front', 'right_side', 'rear']],
+  ])(
+    'leaves out the side facing away from a shot from the %s',
+    (_from, turn, sides) => {
+      expect(offered(facing(), turn)).toEqual([...sides, 'turret']);
+      expect(offered(facing(VTOL), turn)).toEqual([...sides, 'rotor']);
+    },
+  );
+
+  it('refuses an order that aims at the far side', () => {
+    expect(
+      fire(facing(), 'ER Medium Laser', { aim: 'rear' }).aimedLocation,
+    ).toBeUndefined();
+  });
+
+  it('hits the location on an aim roll of 6 to 8', () => {
+    const { damaged, aimedLocation } = fire(facing(), 'ER Medium Laser', {
+      aim: 'turret',
+      dice: [...HIT, 3, 4],
+    });
+    expect(aimedLocation).toBe('turret');
+    expect(damaged).toEqual(['Turret']);
+  });
+
+  it('rolls an ordinary location after any other aim roll', () => {
+    const plain = fire(facing(), 'ER Medium Laser', { dice: [...HIT, 3, 4] });
+    const missed = fire(facing(), 'ER Medium Laser', {
+      aim: 'turret',
+      dice: [...HIT, 2, 3, 3, 4],
+    });
+    expect(missed.damaged).toEqual(plain.damaged);
+    expect(missed.damaged).not.toContain('Turret');
+  });
+
+  it('is offered no location of a Mek, and a Mek none of a vehicle', () => {
+    expect(
+      fire(facing(), 'ER Medium Laser', { aim: 'left_leg' }).aimedLocation,
+    ).toBeUndefined();
+    expect(
+      fire(catalogBattle(ARGUS, 3), 'ER Medium Laser', { aim: 'turret' })
+        .aimedLocation,
+    ).toBeUndefined();
+  });
+});
+
+it('lets each weapon at one target have its own aim', () => {
+  const battle = catalogBattle(ARGUS, 3);
+  const [one, two] = battle.attacker.weapons
+    .filter(({ name }) => name === 'ER Medium Laser')
+    .map(({ id }) => id);
+  battle.session.applyVolley('attacker', [
+    {
+      targetId: 'target',
+      weaponIds: [one, two],
+      modesByWeaponId: {},
+      aimedLocation: 'left_arm',
+      aimedLocationsByWeaponId: { [two]: 'right_leg' },
+    },
+  ]);
+  const aims = battle.session
+    .getSession()
+    .events.filter(({ type }) => type === GameEventType.AttackDeclared)
+    .flatMap((e) => (e.payload as IAttackDeclaredPayload).weaponAttacks ?? [])
+    .map(({ weaponId, aimedLocation }) => [weaponId, aimedLocation]);
+  expect(aims).toEqual([
+    [one, 'left_arm'],
+    [two, 'right_leg'],
+  ]);
+});
+
+it('counts each weapon at its own aim, before and after firing', () => {
+  const battle = immobile(ARGUS);
+  const [one, two] = battle.attacker.weapons
+    .filter(({ name }) => name === 'ER Medium Laser')
+    .map(({ id }) => id);
+  const laser = weaponNamed(battle, 'ER Medium Laser');
+  const status = (id: string): IWeaponStatus => ({
+    id,
+    name: laser.name,
+    location: 'left_arm',
+    destroyed: false,
+    firedThisTurn: false,
+    heat: laser.heat,
+    damage: laser.damage,
+    ranges: weaponRangeProfile(laser),
+  });
+  const { forecasts } = projectComposerAssignments(
+    {
+      focusedTargetId: 'target',
+      composedTwist: null,
+      assignments: [
+        { weaponId: one, targetId: 'target' },
+        { weaponId: two, targetId: 'target', aim: 'head' },
+      ],
+      aimedLocations: { target: 'left_leg' },
+    },
+    {
+      active: true,
+      attackerId: 'attacker',
+      unit: stateOf(battle),
+      weapons: [status(one), status(two)],
+      session: battle.session.getSession(),
+      grid: battle.session.getGrid(),
+      gunnery: 4,
+      heatDissipation: 10,
+      movementHeat: 0,
+    },
+  );
+  battle.session.applyVolley('attacker', [
+    {
+      targetId: 'target',
+      weaponIds: [one, two],
+      modesByWeaponId: {},
+      aimedLocationsByWeaponId: { [one]: 'left_leg', [two]: 'head' },
+    },
+  ]);
+  const [torso, head] = battle.session
+    .getSession()
+    .events.filter(({ type }) => type === GameEventType.AttackDeclared)
+    .flatMap((e) => (e.payload as IAttackDeclaredPayload).weaponAttacks ?? [])
+    .map(({ toHitNumber }) => toHitNumber!);
+  expect(head).toBe(torso + 7);
+  expect([one, two].map((id) => forecasts.get(id)?.finalToHit)).toEqual([
+    torso,
+    head,
+  ]);
 });

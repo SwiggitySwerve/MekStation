@@ -31,7 +31,11 @@ import { readinessVariant } from '@/components/campaign/RosterStateCards';
 import { RollText } from '@/components/gameplay/RollText';
 import { Badge, Button, buttonClasses, EmptyState } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
-import { NEW_UNIT_MAINTENANCE } from '@/types/campaign/quality/IUnitQuality';
+import { maintenanceDamageText } from '@/lib/campaign/maintenance/maintenanceDamageText';
+import {
+  maintenanceDamagesOf,
+  NEW_UNIT_MAINTENANCE,
+} from '@/types/campaign/quality/IUnitQuality';
 import { getQualityDisplayName } from '@/types/campaign/quality/PartQuality';
 import { isVehicleReference } from '@/types/unit/UnitIndex';
 
@@ -74,8 +78,9 @@ function maintenanceText(kept: IUnitMaintenance): string {
     kept.quality === check.qualityBefore
       ? 'no change'
       : `was ${check.qualityBefore}`;
-  const damage = check.damage
-    ? `, ${unitLocationDisplayLabel(check.damage.location)} lost ${check.damage.points} ${check.damage.kind}`
+  const damages = maintenanceDamagesOf(check);
+  const damage = damages.length
+    ? `, ${maintenanceDamageText(damages, unitLocationDisplayLabel)}`
     : '';
   return `${quality} Last check ${check.date}: rolled ${check.roll} against ${check.targetNumber}, ${outcome}${damage}${check.maintained ? '' : ', no technician had time'}.${quirks}`;
 }

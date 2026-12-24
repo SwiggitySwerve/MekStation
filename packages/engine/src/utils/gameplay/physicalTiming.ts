@@ -36,6 +36,13 @@ function physicalEntry(state: IGameState) {
   );
 }
 
+/** What an activation order reads of a battle. A session is one. */
+export interface IActivationSource {
+  readonly currentState: IGameState;
+  readonly events: IGameSession['events'];
+  readonly units: readonly Pick<IGameSession['units'][number], 'id' | 'side'>[];
+}
+
 export function physicalWindowStart(state: IGameState): number {
   return state.sequencedTurns && state.phase === GamePhase.PhysicalAttack
     ? (physicalEntry(state)?.sequence ?? 0)
@@ -44,7 +51,9 @@ export function physicalWindowStart(state: IGameState): number {
 
 /** A host resolves a locked window as one command. Displacements during
  * that command cannot admit new attackers, even after rehydration. */
-export function physicalResolutionStarted(session: IGameSession): boolean {
+export function physicalResolutionStarted(
+  session: Pick<IActivationSource, 'currentState' | 'events'>,
+): boolean {
   const start = physicalWindowStart(session.currentState);
   return (
     start > 0 &&
@@ -171,8 +180,22 @@ export function allowedInPhysicalWindow(
   return !early || streetFighter;
 }
 
+/**
+ * A charge, Death From Above or Street Fighter attack with an enemy in reach:
+ * what gets a unit into the window before shooting.
+ */
+export function hasEarlyAttackInReach(
+  state: IGameState,
+  unit: IUnitGameState,
+): boolean {
+  return (
+    hasEarlyAttack(unit) &&
+    Object.values(state.units).some((target) => isAdjacentEnemy(unit, target))
+  );
+}
+
 export function participatesInPhysicalWindow(
-  session: IGameSession,
+  session: Pick<IActivationSource, 'currentState' | 'events'>,
   unit: IUnitGameState,
   early: boolean,
 ): boolean {
@@ -194,20 +217,19 @@ export function participatesInPhysicalWindow(
       )
     );
   }
-  if (!early) {
-    if (unit.isDodging) return false;
-    const start = physicalWindowStart(state);
-    if (
-      session.events.some(
-        (e) =>
-          e.turn === state.turn &&
-          e.sequence < start &&
-          e.type === GameEventType.PhysicalAttackDeclared &&
-          (e.payload as IPhysicalAttackDeclaredPayload).attackerId === unit.id,
-      )
+  if (early) return hasEarlyAttackInReach(state, unit);
+  if (unit.isDodging) return false;
+  const start = physicalWindowStart(state);
+  if (
+    session.events.some(
+      (e) =>
+        e.turn === state.turn &&
+        e.sequence < start &&
+        e.type === GameEventType.PhysicalAttackDeclared &&
+        (e.payload as IPhysicalAttackDeclaredPayload).attackerId === unit.id,
     )
-      return false;
-  }
+  )
+    return false;
   return Object.values(state.units).some((target) =>
     isAdjacentEnemy(unit, target),
   );

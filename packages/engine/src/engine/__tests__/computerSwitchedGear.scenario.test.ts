@@ -1,9 +1,10 @@
 /**
  * The computer switches the gear its unit carries, in its own activation and by
- * the orders a player gives: PPC capacitors, a Blue Shield, stealth armor and
- * an ECM suite.
+ * the orders a player gives: PPC capacitors, a Blue Shield, stealth armor,
+ * an ECM suite and a shield.
  */
 import { GameEventType, GameSide } from '@/types/gameplay';
+import { shieldOrderId } from '@/types/gameplay/GameSessionStatusEvents';
 
 import {
   catalogBattle,
@@ -18,6 +19,8 @@ const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
 const ARCHER = 'battlemechs/4-clan-invasion/advanced/Archer ARC-7L';
 /** Artemis launchers and a Guardian ECM suite. */
 const DEVLIN = 'battlemechs/5-civil-war/standard/Atlas II AS7-D-H (Devlin)';
+const BLACK_KNIGHT =
+  'battlemechs/6-dark-age/experimental/Black Knight BLK-NT-2Y';
 const NIGHTSTAR =
   'battlemechs/4-clan-invasion/standard/Nightstar NSR-9J (Holt)';
 
@@ -130,5 +133,38 @@ describe('a computer-run Atlas II with Artemis and ECM', () => {
   it('stays on ECM against an enemy without ECM, or out of its reach', () => {
     expect(orders(ATLAS, 5)).toEqual([]);
     expect(orders(NIGHTSTAR, 9)).toEqual([]);
+  });
+});
+
+describe('a computer-run Black Knight BLK-NT-2Y with a shield', () => {
+  const raise = shieldOrderId('right_arm', 'active');
+  const lower = shieldOrderId('right_arm', 'none');
+
+  it('raises it when nothing it fires is behind it', () => {
+    // Only the left arm's PPC reaches this far.
+    const battle = catalogBattle(ATLAS, 17, BLACK_KNIGHT);
+    const events = computerTurn(battle);
+    expect(
+      events
+        .filter(({ type }) => type === GameEventType.EquipmentSwitched)
+        .map(({ payload }) => (payload as { weaponId: string }).weaponId),
+    ).toEqual([raise]);
+    expect(
+      events.some(({ type }) => type === GameEventType.AttackDeclared),
+    ).toBe(true);
+  });
+
+  it('lowers a raised one to fire the weapons behind it', () => {
+    const battle = catalogBattle(ATLAS, 3, BLACK_KNIGHT);
+    battle.session.switchEquipment('target', true, raise);
+    expect(switches(battle).map(({ weaponId }) => weaponId)).toEqual([lower]);
+  });
+
+  it('keeps it down while it fires from behind it', () => {
+    expect(switches(catalogBattle(ATLAS, 3, BLACK_KNIGHT))).toEqual([]);
+  });
+
+  it('keeps it down with an enemy beside it, to punch with that arm', () => {
+    expect(switches(catalogBattle(ATLAS, 1, BLACK_KNIGHT))).toEqual([]);
   });
 });

@@ -20,6 +20,8 @@ export interface IInfantryBeastSizeSpec {
   readonly troopsPerCreature: number;
   readonly creaturesPerPlatoon: number;
   readonly supportWeaponsPerCreature: number;
+  /** MP a building hex costs the beast on top (MoveStep.java:3622-3623). */
+  readonly buildingMP: number;
 }
 
 /** InfantryMount.java:49-53 at 48fcb2f64a1b3f2d575707ce5653dad64927b587. */
@@ -30,16 +32,19 @@ export const INFANTRY_BEAST_SIZE_SPECS: Readonly<
     troopsPerCreature: 1,
     creaturesPerPlatoon: 21,
     supportWeaponsPerCreature: 0,
+    buildingMP: 0,
   },
   VERY_LARGE: {
     troopsPerCreature: 2,
     creaturesPerPlatoon: 7,
     supportWeaponsPerCreature: 2,
+    buildingMP: 1,
   },
   MONSTROUS: {
     troopsPerCreature: 4,
     creaturesPerPlatoon: 2,
     supportWeaponsPerCreature: 3,
+    buildingMP: 2,
   },
 };
 
@@ -50,6 +55,12 @@ export interface IInfantryMountDefinition {
   readonly movementPoints: number;
   readonly movementMode: string;
   readonly damageDivisor: number;
+  /** D6 of damage to conventional infantry at range 0. */
+  readonly burstDamage: number;
+  /** Damage to anything else at range 0. */
+  readonly vehicleDamage: number;
+  /** Deepest water the beast enters (InfantryMount.java:178). */
+  readonly maxWaterDepth: number;
   readonly secondaryGroundMP: number;
   readonly custom: boolean;
 }
@@ -63,6 +74,9 @@ export const INFANTRY_SAMPLE_MOUNTS: readonly IInfantryMountDefinition[] = [
     movementPoints: 2,
     movementMode: 'INF_LEG',
     damageDivisor: 1.0,
+    burstDamage: 0,
+    vehicleDamage: 0,
+    maxWaterDepth: 0,
     secondaryGroundMP: 0,
     custom: false,
   },
@@ -73,6 +87,9 @@ export const INFANTRY_SAMPLE_MOUNTS: readonly IInfantryMountDefinition[] = [
     movementPoints: 3,
     movementMode: 'INF_LEG',
     damageDivisor: 1.0,
+    burstDamage: 1,
+    vehicleDamage: 1,
+    maxWaterDepth: 0,
     secondaryGroundMP: 0,
     custom: false,
   },
@@ -83,6 +100,9 @@ export const INFANTRY_SAMPLE_MOUNTS: readonly IInfantryMountDefinition[] = [
     movementPoints: 3,
     movementMode: 'INF_LEG',
     damageDivisor: 1.0,
+    burstDamage: 0,
+    vehicleDamage: 0,
+    maxWaterDepth: 0,
     secondaryGroundMP: 0,
     custom: false,
   },
@@ -93,6 +113,9 @@ export const INFANTRY_SAMPLE_MOUNTS: readonly IInfantryMountDefinition[] = [
     movementPoints: 2,
     movementMode: 'INF_LEG',
     damageDivisor: 1.0,
+    burstDamage: 0,
+    vehicleDamage: 0,
+    maxWaterDepth: 0,
     secondaryGroundMP: 0,
     custom: false,
   },
@@ -103,6 +126,9 @@ export const INFANTRY_SAMPLE_MOUNTS: readonly IInfantryMountDefinition[] = [
     movementPoints: 6,
     movementMode: 'VTOL',
     damageDivisor: 1.0,
+    burstDamage: 2,
+    vehicleDamage: 1,
+    maxWaterDepth: 0,
     secondaryGroundMP: 0,
     custom: false,
   },
@@ -113,6 +139,9 @@ export const INFANTRY_SAMPLE_MOUNTS: readonly IInfantryMountDefinition[] = [
     movementPoints: 2,
     movementMode: 'INF_LEG',
     damageDivisor: 1.0,
+    burstDamage: 1,
+    vehicleDamage: 1,
+    maxWaterDepth: 0,
     secondaryGroundMP: 0,
     custom: false,
   },
@@ -123,6 +152,9 @@ export const INFANTRY_SAMPLE_MOUNTS: readonly IInfantryMountDefinition[] = [
     movementPoints: 2,
     movementMode: 'INF_LEG',
     damageDivisor: 1.0,
+    burstDamage: 1,
+    vehicleDamage: 1,
+    maxWaterDepth: 0,
     secondaryGroundMP: 0,
     custom: false,
   },
@@ -133,6 +165,9 @@ export const INFANTRY_SAMPLE_MOUNTS: readonly IInfantryMountDefinition[] = [
     movementPoints: 5,
     movementMode: 'INF_LEG',
     damageDivisor: 1.0,
+    burstDamage: 0,
+    vehicleDamage: 0,
+    maxWaterDepth: 0,
     secondaryGroundMP: 0,
     custom: false,
   },
@@ -143,6 +178,9 @@ export const INFANTRY_SAMPLE_MOUNTS: readonly IInfantryMountDefinition[] = [
     movementPoints: 2,
     movementMode: 'INF_LEG',
     damageDivisor: 2.0,
+    burstDamage: 1,
+    vehicleDamage: 1,
+    maxWaterDepth: 1,
     secondaryGroundMP: 0,
     custom: false,
   },
@@ -153,6 +191,9 @@ export const INFANTRY_SAMPLE_MOUNTS: readonly IInfantryMountDefinition[] = [
     movementPoints: 5,
     movementMode: 'SUBMARINE',
     damageDivisor: 2.0,
+    burstDamage: 2,
+    vehicleDamage: 1,
+    maxWaterDepth: 2147483647,
     secondaryGroundMP: 0,
     custom: false,
   },
@@ -163,6 +204,9 @@ export const INFANTRY_SAMPLE_MOUNTS: readonly IInfantryMountDefinition[] = [
     movementPoints: 2,
     movementMode: 'SUBMARINE',
     damageDivisor: 4.0,
+    burstDamage: 10,
+    vehicleDamage: 4,
+    maxWaterDepth: 2147483647,
     secondaryGroundMP: 1,
     custom: false,
   },
@@ -231,6 +275,9 @@ export function parseInfantryMount(
       movementPoints,
       movementMode,
       damageDivisor,
+      burstDamage,
+      vehicleDamage,
+      maxWaterDepth,
       secondaryGroundMP,
       custom: true,
     };

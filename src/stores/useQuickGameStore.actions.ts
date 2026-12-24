@@ -1,5 +1,6 @@
 import type { GameEngine } from '@/engine/GameEngine';
 
+import { withBatteredForce } from '@/constants/scenario/modifiers/batteredForce';
 import { createLiveBattleEngine } from '@/engine/createLiveBattleEngine';
 import {
   createGridFromGeneratedMap,
@@ -27,6 +28,7 @@ import {
   QUICK_GAME_FORCE_READINESS_ERROR,
   hasReadyQuickGameForces,
 } from '@/types/quickgame';
+import { resolveBattleSeed } from '@/utils/gameplay/identitySeed';
 
 import type { QuickGameStore } from './useQuickGameStore.types';
 
@@ -38,18 +40,21 @@ import {
 
 // Threads the quick-game page's `?seed=N` debug override (design D5) into
 // the engine's dice seed; `null`/`undefined` (absent/invalid query value)
-// falls back to `Date.now()`, matching pre-change behavior exactly.
+// falls back to `Date.now()`, matching pre-change behavior exactly. The same
+// seed lays the mines and damages a Battered Force, so the units to fight
+// with come back with the engine.
 function createEngineForQuickGame(
   game: IQuickGameInstance,
+  { playerAdapted, gameUnits }: QuickGameBattleSetup,
   seedOverride?: number | null,
-): GameEngine {
+): { engine: GameEngine; gameUnits: readonly IGameUnit[] } {
   const mapRadius = game.scenario?.mapPreset.radius ?? 7;
   const grid = game.scenario?.generatedMap
     ? createGridFromGeneratedMap(mapRadius, game.scenario.generatedMap)
     : undefined;
 
   const seed = seedOverride ?? Date.now();
-  return createLiveBattleEngine({
+  const engine = createLiveBattleEngine({
     seed,
     mapRadius,
     turnLimit: game.scenario?.turnLimit,
@@ -62,6 +67,15 @@ function createEngineForQuickGame(
       seed,
     ),
   });
+  return {
+    engine,
+    gameUnits: withBatteredForce(
+      game.scenario?.modifiers ?? [],
+      gameUnits,
+      playerAdapted,
+      resolveBattleSeed(seed),
+    ),
+  };
 }
 
 type SetFn = (
@@ -220,9 +234,13 @@ export function createBattleActions(
       set({ isLoading: true, error: null });
 
       try {
-        const { playerAdapted, opponentAdapted, gameUnits } =
-          await prepareQuickGameBattle(game);
-        const engine = createEngineForQuickGame(game, seedOverride);
+        const setup = await prepareQuickGameBattle(game);
+        const { playerAdapted, opponentAdapted } = setup;
+        const { engine, gameUnits } = createEngineForQuickGame(
+          game,
+          setup,
+          seedOverride,
+        );
         const session = engine.runToCompletion(
           playerAdapted,
           opponentAdapted,
@@ -268,9 +286,13 @@ export function createBattleActions(
       set({ isLoading: true, error: null });
 
       try {
-        const { playerAdapted, opponentAdapted, gameUnits } =
-          await prepareQuickGameBattle(game);
-        const engine = createEngineForQuickGame(game, seedOverride);
+        const setup = await prepareQuickGameBattle(game);
+        const { playerAdapted, opponentAdapted } = setup;
+        const { engine, gameUnits } = createEngineForQuickGame(
+          game,
+          setup,
+          seedOverride,
+        );
         const interactiveSession = engine.createInteractiveSession(
           playerAdapted,
           opponentAdapted,
@@ -323,9 +345,13 @@ export function createBattleActions(
       set({ isLoading: true, error: null });
 
       try {
-        const { playerAdapted, opponentAdapted, gameUnits } =
-          await prepareQuickGameBattle(game);
-        const engine = createEngineForQuickGame(game, seedOverride);
+        const setup = await prepareQuickGameBattle(game);
+        const { playerAdapted, opponentAdapted } = setup;
+        const { engine, gameUnits } = createEngineForQuickGame(
+          game,
+          setup,
+          seedOverride,
+        );
         const interactiveSession = engine.createInteractiveSession(
           playerAdapted,
           opponentAdapted,

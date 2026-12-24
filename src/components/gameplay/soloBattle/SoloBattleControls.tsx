@@ -21,10 +21,7 @@ import {
 
 import { FacingPicker } from '../FacingPicker';
 import { FACING_LABELS } from '../FacingPicker.model';
-import {
-  RUN_BACKWARDS_LABEL,
-  WALK_BACKWARDS_LABEL,
-} from '../movementTypeLabels';
+import { backwardLabel } from '../movementTypeLabels';
 import { attackTypeLabel } from '../PhysicalAttackPanel.helpers';
 import { RollText } from '../RollText';
 import { ShakeOffSwarmOrder } from '../ShakeOffSwarmOrder';
@@ -104,9 +101,7 @@ export function MovementControls(
               onChange={(event) => props.onBackward(event.target.checked)}
               className="accent-accent h-4 w-4 shrink-0"
             />
-            {props.movementType === MovementType.Run
-              ? RUN_BACKWARDS_LABEL
-              : WALK_BACKWARDS_LABEL}
+            {backwardLabel(props.movementType)}
           </label>
         )}
       <div className={fieldsetClass}>

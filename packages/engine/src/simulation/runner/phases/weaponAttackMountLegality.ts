@@ -32,6 +32,7 @@ import { amsAsWeaponBlockedReason } from '@/utils/gameplay/amsEligibility';
 import {
   canWeaponFireIndirectly,
   findAlreadyDeclaredWeaponIdsForTurn,
+  declaredWeaponIdsForTurn,
   getLiveWeaponLegality,
 } from '@/utils/gameplay/attackLegality';
 import { firingArcProjectionLabel } from '@/utils/gameplay/firingArcs';
@@ -46,6 +47,7 @@ import {
 } from '@/utils/gameplay/lineOfSight.occupied';
 import { loadedWeapon } from '@/utils/gameplay/mmlRounds';
 import { nativeDamageTargetBlockedReason } from '@/utils/gameplay/nativeDamageTarget';
+import { proneFireBlockedReason } from '@/utils/gameplay/proneFire';
 import {
   getWeaponRangeBracket,
   weaponRangeProfile,
@@ -181,6 +183,18 @@ export function evaluateRunnerMountPreShotLegality(options: {
       details: liveWeaponLegality.details,
     };
   }
+
+  const proneBlock = proneFireBlockedReason(attackerNow, baseWeapon, {
+    optionalRules,
+    declaredWeaponIds: [
+      ...declaredWeaponIdsForTurn({ events, currentState }, unitId),
+      ...(attackerNow.weaponsFiredThisTurn ?? []),
+      ...(seenDeclaredWeaponIds ?? []),
+    ],
+    roster: weaponRoster,
+  });
+  if (proneBlock)
+    return { legal: false, reason: 'InvalidTarget', details: proneBlock };
 
   const { distance, targetFootprint } = weaponAttackGeometry(
     attackerNow,

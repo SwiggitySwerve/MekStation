@@ -16,7 +16,6 @@ import {
   GamePhase,
   GameSide as Side,
   MovementType as Move,
-  type IGameSession,
   type IGameState,
   type IUnitGameState,
 } from '@/types/gameplay';
@@ -288,7 +287,7 @@ describe('mutation demonstration', () => {
   it('kills an ordinary window that readmits an early attacker, which the other invariants miss', () => {
     const forgetEarlyDeclarations = (actual: TimingModule) => ({
       participatesInPhysicalWindow: (
-        session: IGameSession,
+        session: Parameters<TimingModule['participatesInPhysicalWindow']>[0],
         unit: IUnitGameState,
         early: boolean,
       ) =>

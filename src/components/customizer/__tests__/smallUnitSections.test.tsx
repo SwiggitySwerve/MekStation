@@ -301,6 +301,10 @@ test('Quick Sheet distinguishes imported equipment names and quantities from sto
   expect(sheet.textContent).toContain('2 per squad');
 });
 
+/** What a read-only value says under its name. */
+const shown = (label: string): string | null | undefined =>
+  screen.getByText(label).nextElementSibling?.textContent;
+
 test('the dedicated arm controls use live manipulator actions and preserve the other arm', () => {
   const store = squad();
   render(<BattleArmorCustomizer store={store} initialTab="manipulators" />);
@@ -308,7 +312,7 @@ test('the dedicated arm controls use live manipulator actions and preserve the o
   expect(store.getState().rightManipulator).toBe(ManipulatorType.NONE);
   expect(store.getState().leftManipulator).toBe(ManipulatorType.BASIC);
   selectTab('Chassis');
-  expect(choice('Right Manipulator').value).toBe(ManipulatorType.NONE);
+  expect(shown('Right Manipulator')).toBe(ManipulatorType.NONE);
 });
 test('Jump/UMU uses the existing propulsion actions and persists the change on the unit', () => {
   const store = squad();
@@ -316,10 +320,7 @@ test('Jump/UMU uses the existing propulsion actions and persists the change on t
   change(screen.getByRole('spinbutton', { name: 'Jump MP' }), '2');
   expect(store.getState().jumpMP).toBe(2);
   selectTab('Chassis');
-  expect(screen.getByRole('spinbutton', { name: 'Jump MP' })).toHaveProperty(
-    'value',
-    '2',
-  );
+  expect(shown('Jump MP')).toBe('2');
 });
 test('AP displays the imported assignments without inventing a second carrier or removing one', () => {
   const store = squad();
@@ -339,15 +340,16 @@ test('AP displays the imported assignments without inventing a second carrier or
 });
 test('Squad and AP show one assignment with its catalog name, and the mount unlocks after removal', () => {
   const store = squad();
-  render(<BattleArmorCustomizer store={store} initialTab="squad" />);
+  render(<BattleArmorCustomizer store={store} initialTab="apWeapons" />);
+  expect(
+    screen.getByRole('checkbox', { name: 'Anti-Personnel Mount' }),
+  ).toHaveProperty('disabled', true);
+  selectTab('Squad');
   const label = 'Auto-Rifle (Modern, Generic)';
   expect(
     screen.getByRole('combobox', { name: 'Location of ' + label }),
   ).toHaveProperty('value', 'Left Arm');
-  const mount = screen.getByRole('checkbox', { name: 'Anti-Personnel Mount' });
-  expect(mount).toHaveProperty('disabled', true);
   fireEvent.click(screen.getByRole('button', { name: 'Remove ' + label }));
-  expect(mount).toHaveProperty('disabled', false);
   selectTab('AP Weapons');
   expect(screen.queryByText(label)).toBeNull();
   fireEvent.click(

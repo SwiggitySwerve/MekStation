@@ -224,7 +224,7 @@ describe('AerospaceArmorTab FWS controls & delegated real figures', () => {
     expect(screen.getByTestId('aerospace-armor-max-tonnage')).toHaveTextContent(
       '/ 104 kg max',
     );
-    expect(screen.getByText('kg/Point:')).toBeInTheDocument();
+    expect(screen.getByText('kg/Point')).toBeInTheDocument();
     expect(
       screen.getByTestId('aerospace-armor-points-per-ton'),
     ).toHaveTextContent('13');
@@ -488,7 +488,9 @@ describe('AerospaceArmorTab FWS controls & delegated real figures', () => {
       /Patchwork/i,
     );
     // Arc inputs remain editable and armorTypeByArc is preserved.
-    const noseInput = screen.getByRole('spinbutton', { name: 'Nose' });
+    const noseInput = screen.getByRole('spinbutton', {
+      name: 'Nose armor allocation',
+    });
     expect(noseInput).toBeEnabled();
     fireEvent.change(noseInput, { target: { value: '18' } });
     expect(
@@ -633,7 +635,9 @@ describe('AerospaceArmorTab FWS controls & delegated real figures', () => {
       expect(screen.getByRole('button', { name: btnName })).toBeDisabled();
     }
     for (const arcName of ['Nose', 'Left Wing', 'Right Wing', 'Aft']) {
-      expect(screen.getByRole('spinbutton', { name: arcName })).toBeDisabled();
+      expect(
+        screen.getByRole('spinbutton', { name: `${arcName} armor allocation` }),
+      ).toBeDisabled();
     }
   });
 
@@ -654,7 +658,7 @@ describe('AerospaceArmorTab FWS controls & delegated real figures', () => {
     ).toBeInTheDocument();
     for (const arcName of ['Nose', 'Left Wing', 'Right Wing', 'Aft']) {
       expect(
-        screen.getByRole('spinbutton', { name: arcName }),
+        screen.getByRole('spinbutton', { name: `${arcName} armor allocation` }),
       ).toBeInTheDocument();
     }
     for (const btnName of ['Auto-Allocate', 'Maximize', 'Clear']) {
@@ -718,7 +722,7 @@ describe('AerospaceArmorTab FWS controls & delegated real figures', () => {
 
 describe('FixedWingSupportFields independent Armor Tech Rating and honest BAR', () => {
   it('renders independent Armor Tech Rating (A-F) without touching Structural or Engine tech ratings', () => {
-    const { store } = renderFwsFields(
+    const { store } = renderFwsArmorTab(
       { id: 'fws-fields-atr', tonnage: 40 },
       {
         usesBarArmor: true,
@@ -753,11 +757,11 @@ describe('FixedWingSupportFields independent Armor Tech Rating and honest BAR', 
     expect(screen.getByRole('combobox', { name: 'BAR' })).toHaveValue('5');
     expect(screen.getByText(/BAR 10 \(rating 5\)/)).toBeInTheDocument();
     expect(
-      screen.getByRole('combobox', { name: 'Armor Tech Rating' }),
-    ).toBeEnabled();
+      screen.getByTestId('fixed-wing-armor-tech-rating'),
+    ).toHaveTextContent('F');
     split.unmount();
 
-    // Non-BAR armor: disables BAR & Armor Tech Rating and notes non-BAR protection
+    // Non-BAR armor: disables BAR and notes non-BAR protection
     const nonBar = renderFwsFields(
       { id: 'fws-fields-nonbar', tonnage: 50 },
       {
@@ -769,13 +773,10 @@ describe('FixedWingSupportFields independent Armor Tech Rating and honest BAR', 
       },
     );
     expect(screen.getByRole('combobox', { name: 'BAR' })).toBeDisabled();
-    expect(
-      screen.getByRole('combobox', { name: 'Armor Tech Rating' }),
-    ).toBeDisabled();
     expect(screen.getByText(/Standard/i)).toBeInTheDocument();
     nonBar.unmount();
 
-    // Patchwork armor: disables BAR & Armor Tech Rating and notes patchwork
+    // Patchwork armor: disables BAR and notes patchwork
     renderFwsFields(
       { id: 'fws-fields-patchwork', tonnage: 50 },
       {
@@ -785,9 +786,6 @@ describe('FixedWingSupportFields independent Armor Tech Rating and honest BAR', 
       },
     );
     expect(screen.getByRole('combobox', { name: 'BAR' })).toBeDisabled();
-    expect(
-      screen.getByRole('combobox', { name: 'Armor Tech Rating' }),
-    ).toBeDisabled();
     expect(screen.getByText(/Patchwork/i)).toBeInTheDocument();
   });
 });

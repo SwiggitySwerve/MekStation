@@ -190,6 +190,8 @@ type AttackChoiceContext = Pick<
 /**
  * An AI proposal only. The caller still owns validation and commitment. A
  * battle that cannot take a torso twist with the attack passes `canTwist`.
+ * The shots are chosen as if its shields were out of the way; the gear orders
+ * then raise one only where it blocks none of them.
  */
 export function chooseInteractiveWeaponAttack(
   context: AttackChoiceContext,
@@ -199,7 +201,7 @@ export function chooseInteractiveWeaponAttack(
   const session = context.getSession();
   const aiUnit = {
     ...toAIUnitState(
-      unit,
+      { ...unit, shieldModes: undefined },
       context.weaponsByUnit.get(unit.id) ?? [],
       context.gunneryByUnit.get(unit.id) ?? 4,
     ),

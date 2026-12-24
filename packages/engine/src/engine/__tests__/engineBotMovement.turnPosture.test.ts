@@ -551,7 +551,7 @@ describe('Engine complete & interactive bot tripod leg integrity', () => {
     ['complete GameEngine.phases', runCompleteMovement],
     ['interactive InteractiveSession.ai', runInteractiveMovement],
   ])(
-    '%s leaves a tripod short a leg only a step back, not a turn',
+    '%s strips tripod consecutive-turn discount when any leg is destroyed',
     (_label, runMode) => {
       for (const destroyedLeg of ['center_leg', 'left_leg', 'right_leg']) {
         const session = createEventSourcedMovementSession({
@@ -570,18 +570,18 @@ describe('Engine complete & interactive bot tripod leg integrity', () => {
         expect(bot.recorded[0].aiUnit.destroyedLocations).toEqual([
           destroyedLeg,
         ]);
-        // One leg gone leaves 1 MP and no run (TripodMek.java:180-182), so it
-        // cannot turn round to walk south: it steps back without turning.
-        const stepBack = {
+        // Turning round costs 3 turns + 1 entry = 4 MP > Walk 3, so the bot
+        // backs into the hex for 1 MP. A 'Mech without a leg cannot run, and
+        // only a walk goes backwards.
+        const backwards = {
           to: south1,
           facing: Facing.North,
-          movementType: MovementType.Walk,
           backward: true,
           mpUsed: 1,
         };
-        expect(bot.recorded[0].decision?.payload).toMatchObject(stepBack);
+        expect(bot.recorded[0].decision?.payload).toMatchObject(backwards);
         expect(movementPayloadsForTurn(next, turn)).toEqual([
-          expect.objectContaining(stepBack),
+          expect.objectContaining(backwards),
         ]);
       }
     },

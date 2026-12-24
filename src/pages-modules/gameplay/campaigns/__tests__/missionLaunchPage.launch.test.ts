@@ -603,7 +603,7 @@ describe('launchMissionFromPage', () => {
     });
     expect(router.push).not.toHaveBeenCalled();
     expect(setLaunchError).toHaveBeenLastCalledWith(
-      'Mission creation refused (409 COOP_MISSION_STALE_HEAD)',
+      'The campaign changed while you were starting the mission. Reload the page and try again.',
     );
     launchCoopMissionMock.mockResolvedValueOnce({
       ok: false,
@@ -625,6 +625,35 @@ describe('launchMissionFromPage', () => {
     expect(setLaunchError).toHaveBeenLastCalledWith(
       'A deploying unit is not ready.',
     );
+    for (const [code, words] of [
+      [
+        'COOP_MISSION_ROSTER_LIMIT',
+        'A co-op battle holds at most 24 units, enemies included. Deploy fewer units and try again.',
+      ],
+      [
+        'COOP_MISSION_PARTICIPATION_REQUIRED',
+        'Every player must choose to deploy or stay at headquarters before the mission starts.',
+      ],
+    ]) {
+      launchCoopMissionMock.mockResolvedValueOnce({
+        ok: false,
+        error: `Mission creation refused (400 ${code})`,
+      });
+      await launchMissionFromPage({
+        campaign,
+        campaignKey: campaign.id,
+        missionKey: 'mission-1',
+        matchId: 'match-1',
+        contributions,
+        localChoice: 'deploy',
+        readinessProjection: readyProjection(),
+        router,
+        store: fakeStore(campaign),
+        setLaunchError,
+        setIsLaunching: jest.fn(),
+      });
+      expect(setLaunchError).toHaveBeenLastCalledWith(words);
+    }
   });
 
   it('surfaces a stale server head refusal as the dashboard typed conflict', async () => {

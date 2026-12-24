@@ -229,6 +229,8 @@ export function readSoloDeployment(
         pilots,
         campaignRoster: selectedUnits,
         readCampaignDesign: designs.readCampaignDesign,
+        optionalRules: ('encounter' in input ? input.encounter : input)
+          .optionalRules,
         adaptUnbound: async (id, options) => {
           const design = opponents.get(id);
           if (!design) throw new Error('Unreviewed opponent construction');

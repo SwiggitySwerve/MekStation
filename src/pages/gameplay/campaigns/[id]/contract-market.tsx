@@ -33,7 +33,6 @@ import {
   useCampaignLoadStatus,
   useCampaignPageShell,
 } from '@/pages-modules/gameplay/campaigns/campaignPageShell';
-import { useGuestMarketRefresh } from '@/pages-modules/gameplay/campaigns/useGuestMarketRefresh';
 import {
   acceptContractOffer,
   declineContractOffer,
@@ -53,7 +52,6 @@ export default function ContractMarketPage(): React.ReactElement {
   const blockedReason = shellCampaign
     ? coopMarketActionRefusal(shellCampaign, dayAdvanceInFlight)
     : undefined;
-  useGuestMarketRefresh(shellCampaign);
   const loadStatus = useCampaignLoadStatus();
   const [, setActionTick] = useState(0);
   const [busyOfferId, setBusyOfferId] = useState<string | null>(null);

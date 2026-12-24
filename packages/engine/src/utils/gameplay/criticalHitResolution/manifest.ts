@@ -331,3 +331,31 @@ export function normalizeLocation(location: CombatLocation): string {
       return location;
   }
 }
+
+/** The manifest with the slot a critical hit destroyed marked so. */
+export function markCriticalSlotManifestEntryDestroyed(
+  manifest: CriticalSlotManifest | undefined,
+  payload: {
+    readonly slotIndex: number;
+    readonly destroyed: boolean;
+  },
+  location: string,
+): CriticalSlotManifest | undefined {
+  if (!manifest || !payload.destroyed) {
+    return manifest;
+  }
+
+  const slots = manifest[location];
+  if (!slots) {
+    return manifest;
+  }
+
+  return {
+    ...manifest,
+    [location]: slots.map((slot) =>
+      slot.slotIndex === payload.slotIndex
+        ? { ...slot, destroyed: true }
+        : slot,
+    ),
+  };
+}

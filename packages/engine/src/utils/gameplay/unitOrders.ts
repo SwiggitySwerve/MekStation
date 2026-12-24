@@ -8,6 +8,7 @@ import {
   GamePhase,
   GameStatus,
   UNIT_ORDERS,
+  type IGameEvent,
   type IGameSession,
   type IHexGrid,
   type IUnitGameState,
@@ -15,6 +16,7 @@ import {
 } from '@/types/gameplay';
 
 import type { D6Roller } from './diceTypes';
+import type { IOrderLog } from './orderLog';
 
 import { clearableRotaryJams } from './autocannonJam';
 import { deriveTargetIsAirborne } from './combatAirborne';
@@ -37,6 +39,7 @@ import { physicalAttackDeclarationsForTurn } from './physicalAttacks';
 import { canDodge } from './physicalTiming';
 import { UNIT_QUIRK_IDS, hasQuirk } from './quirkModifiers/catalog';
 import { type VariableRangeMode } from './quirkModifiers/types';
+import { shieldStatusLines } from './shields';
 import { shutdownLandingEvents } from './shutdownLanding';
 
 const ECM_ORDER_MODES = {
@@ -112,14 +115,26 @@ export function mayGiveUnitOrder(
   unitId: string | null | undefined,
   order: UnitOrder,
 ): boolean {
-  const { phase, status, units } = session.currentState;
-  const unit = unitId ? units[unitId] : undefined;
+  return (
+    !!unitId &&
+    getActivePhaseUnitId(session) === unitId &&
+    mayOrderInActivation(session, unitId, order)
+  );
+}
+
+/** Whether the order is open to a unit in its activation. */
+function mayOrderInActivation(
+  log: IOrderLog,
+  unitId: string,
+  order: UnitOrder,
+): boolean {
+  const { phase, status, units } = log.currentState;
+  const unit = units[unitId];
   if (
     !unit ||
     status !== GameStatus.Active ||
     PHASE_LOCK_EVENTS[phase] === undefined ||
-    isActivationComplete(unit) ||
-    getActivePhaseUnitId(session) !== unit.id
+    isActivationComplete(unit)
   ) {
     return false;
   }
@@ -158,8 +173,8 @@ export function mayGiveUnitOrder(
         phase === GamePhase.PhysicalAttack &&
         canDodge(unit) &&
         physicalAttackDeclarationsForTurn(
-          session.events,
-          session.currentState.turn,
+          log.events,
+          log.currentState.turn,
           unit.id,
         ).length === 0
       );
@@ -174,6 +189,43 @@ export function availableUnitOrders(
   return UNIT_ORDERS.filter((order) =>
     mayGiveUnitOrder(session, unitId, order),
   );
+}
+
+/**
+ * The record of an order in the phase of `log`, at place `sequence` of the log.
+ */
+function orderEvent(
+  { id, currentState }: Pick<IOrderLog, 'id' | 'currentState'>,
+  sequence: number,
+  unitId: string,
+  order: UnitOrder,
+): IGameEvent {
+  const { turn, phase } = currentState;
+  return {
+    ...createEventBase(
+      id,
+      sequence,
+      GameEventType.UnitOrderGiven,
+      turn,
+      phase,
+      unitId,
+    ),
+    payload: { unitId, order },
+  };
+}
+
+/**
+ * The event that records an ECM mode order of a unit that has its activation, or
+ * undefined when it may not be given. The unit stays free to act.
+ */
+export function ecmOrderEvent(
+  log: IOrderLog,
+  unitId: string,
+  order: keyof typeof ECM_ORDER_MODES,
+): IGameEvent | undefined {
+  return mayOrderInActivation(log, unitId, order)
+    ? orderEvent(log, log.events.length, unitId, order)
+    : undefined;
 }
 
 /**
@@ -195,28 +247,24 @@ export function giveUnitOrder(
     unit !== undefined &&
     deriveTargetIsAirborne(unit) === true;
   if (flying && !dice) return session;
-  const { turn, phase } = session.currentState;
   const acted =
     isECMOrder(order) || isRangeOrder(order)
       ? session
       : passPhaseActivation(session, unitId);
-  const ordered = appendEvent(acted, {
-    ...createEventBase(
-      session.id,
-      acted.events.length,
-      GameEventType.UnitOrderGiven,
-      turn,
-      phase,
-      unitId,
-    ),
-    payload: { unitId, order },
-  });
+  // The activation passed above; the order keeps the phase it was given in.
+  const ordered = appendEvent(
+    acted,
+    orderEvent(session, acted.events.length, unitId, order),
+  );
   return flying && dice
     ? shutdownLandingEvents(ordered, unitId, dice).reduce(appendEvent, ordered)
     : ordered;
 }
 
-/** What the unit's ECM suite, range targeting and dodge read as, for a unit's details. */
+/**
+ * What the unit's ECM suite, range targeting, dodge and shields read as, for a
+ * unit's details.
+ */
 export function unitSystemStatus(unit: IUnitGameState): readonly string[] {
   const [suite] = intactECMSuites(unit);
   const lines: string[] = [];
@@ -243,7 +291,7 @@ export function unitSystemStatus(unit: IUnitGameState): readonly string[] {
       `Poor Performance: spent ${unit.movementMpLastTurn ?? 0} MP last turn, and goes faster than a walk only after spending all its walking MP`,
     );
   }
-  return lines;
+  return [...lines, ...shieldStatusLines(unit)];
 }
 
 /** The unit's state after an order, as the order's event records it. */

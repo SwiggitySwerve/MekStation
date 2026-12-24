@@ -69,6 +69,37 @@ it('asks before releasing, and pays an accepted ransom', () => {
   expect(screen.queryByTestId('prisoners-card')).toBeNull();
 });
 
+it('shows who is a bondsman, and offers service only to those who are', () => {
+  const captive = {
+    faction: 'Wolf',
+    capturedOn: '3025-01-01',
+    matchId: 'match-1',
+    contractId: 'contract-1',
+    willingToDefect: false,
+  };
+  const today = useCampaignStore().getState().campaign!.currentDate;
+  useCampaignStore()
+    .getState()
+    .updateCampaign({
+      prisoners: [
+        { ...captive, id: 'a', name: 'Aidan', bondsmanFrom: '2000-01-01' },
+        {
+          ...captive,
+          id: 'b',
+          name: 'Marthe',
+          bondsmanFrom: `${today.getUTCFullYear() + 1}-01-01`,
+        },
+      ],
+    });
+  render(<Connected />);
+  expect(screen.getByText('Bondsman')).toBeInTheDocument();
+  expect(screen.getByText('Becoming Bondsman')).toBeInTheDocument();
+  expect(screen.getByText('Held / Capacity: 0 / 100')).toBeInTheDocument();
+  expect(
+    screen.getAllByRole('button', { name: 'Take Into Service' }),
+  ).toHaveLength(1);
+});
+
 const overcrowd = (count: number) =>
   Array.from({ length: count }, (_, index) => ({
     id: `p${index}`,

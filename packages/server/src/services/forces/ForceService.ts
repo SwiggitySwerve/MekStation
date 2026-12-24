@@ -197,7 +197,7 @@ export class ForceService implements IForceService {
     if (duplicateSlot !== null) {
       return {
         success: false,
-        error: `Pilot is already assigned to slot ${duplicateSlot} in this force`,
+        error: `${pilot.name} is already assigned to slot ${duplicateSlot} in this force`,
       };
     }
 

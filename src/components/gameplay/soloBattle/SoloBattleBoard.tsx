@@ -158,7 +158,6 @@ function LiveCampaignBattle({
       data-testid="solo-battle-board"
       className="relative h-full min-h-0 w-full"
     >
-      <h1 className="sr-only">Campaign battle</h1>
       <ServerBattle
         session={visible}
         playerSide={GameSide.Player}
@@ -298,9 +297,9 @@ function LegacySoloBoard({
   const weapons = useMemo(
     () =>
       weaponPhase && adapted
-        ? weaponOptions(session, grid, adapted, plan.targetId)
+        ? weaponOptions(session, grid, adapted, plan.targetId, plan.weaponIds)
         : [],
-    [weaponPhase, session, grid, adapted, plan.targetId],
+    [weaponPhase, session, grid, adapted, plan.targetId, plan.weaponIds],
   );
 
   const aimWeapons = useCallback(

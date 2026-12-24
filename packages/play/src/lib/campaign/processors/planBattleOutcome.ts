@@ -32,10 +32,12 @@ import type { ISkippedNonFiniteUnitLocation } from './postBattleProcessor.helper
 import { withAppliedOn, withoutStoredLog } from '../appliedOutcomes';
 import { planOutcomeUnitWrites } from '../battleUnitManifest';
 import { payBattleLosses } from '../contracts/battleLossCompensation';
+import { personnelNews } from '../dayPipeline';
 import {
   applyContractStanding,
   standingChangeEvents,
 } from '../factionStanding/contractStanding';
+import { fatigueNewsText } from '../fatigue/fatigue';
 import { applyOutcomePrestige } from '../prestige/applyOutcomePrestige';
 import { captureOwnPeople } from '../prisoners/captives';
 import { capturePrisoners } from '../prisoners/capture';
@@ -343,9 +345,32 @@ export function planBattleOutcome({
       severity: contractClosure!.event.severity,
       data: contractClosure!.event.data,
     });
-    events.push(...standingChangeEvents(campaign, updatedCampaign));
+    events.push(
+      ...standingChangeEvents(
+        campaign,
+        updatedCampaign,
+        contractDelta.contract.id,
+      ),
+    );
   }
   events.push(...losses.events);
+  // `Fatigue.java:189-236` (e7adc2c) reports after every gain, and only for
+  // people still alive.
+  for (const entry of roster) {
+    const patch = pilotPatches.get(entry.pilotId);
+    if (patch?.fatigue === undefined) continue;
+    if (patch.status === CampaignPilotStatus.KIA) continue;
+    const text = fatigueNewsText(
+      { ...entry, ...patch },
+      pilots.find((pilot) => pilot.id === entry.pilotId) ?? null,
+      campaign,
+    );
+    if (text) {
+      events.push(
+        personnelNews(entry.pilotId, text, { matchId: outcome.matchId }),
+      );
+    }
+  }
   return {
     campaign: losses.campaign,
     summary: {

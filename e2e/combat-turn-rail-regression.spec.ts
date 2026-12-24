@@ -42,7 +42,7 @@ async function waitForGame(page: Page): Promise<void> {
     timeout: 20_000,
   });
   await expect(page.locator('[data-battle-root]')).toBeVisible();
-  await expect(battleAdvance(page)).toContainText('Roll initiative');
+  await expect(battleAdvance(page)).toContainText('Roll Initiative');
   await expect(page.getByTestId('tactical-turn-rail')).toBeHidden();
   await expect(page.getByTestId('tactical-action-dock')).toBeHidden();
 }
@@ -956,7 +956,7 @@ test.describe('touch battle header', () => {
       'data-camera-focused',
       'true',
     );
-    await expect(battleAdvance(page)).toContainText('Roll initiative');
+    await expect(battleAdvance(page)).toContainText('Roll Initiative');
     await expectMobileChromeContained(page);
   });
 });

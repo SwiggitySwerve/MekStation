@@ -729,6 +729,62 @@ test.describe('History Navigation', () => {
 // Responsive Layout Tests
 // =============================================================================
 
+// =============================================================================
+// Dialogs Above the Bottom Bar
+// =============================================================================
+
+test('a tall dialog keeps its buttons in view, above the bottom bar', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 480 });
+  await page.goto('/contacts');
+  await waitForHydration(page);
+  await page.getByRole('button', { name: 'Add Contact' }).first().click();
+
+  const dialog = page.getByRole('dialog', { name: 'Add Contact' });
+  await expect(dialog).toBeVisible();
+  // Scrolls whichever part scrolls; taller than the screen, or this proves nothing.
+  const scrollDialog = (top: number) =>
+    dialog.evaluate((el, to) => {
+      const scroller = [el, ...Array.from(el.children)].find(
+        (part) => part.scrollHeight > part.clientHeight + 1,
+      );
+      scroller?.scrollTo(0, to);
+      return Boolean(scroller);
+    }, top);
+  const cancel = dialog.getByRole('button', { name: 'Cancel' });
+  for (const scrollTop of [0, 10_000]) {
+    expect(await scrollDialog(scrollTop)).toBe(true);
+    await expect(cancel).toBeInViewport({ ratio: 1 });
+    // The button itself is on top at its lower edge, not the bottom bar.
+    expect(
+      await cancel.evaluate((el) => {
+        const box = el.getBoundingClientRect();
+        const top = document.elementFromPoint(
+          box.left + box.width / 2,
+          box.bottom - 2,
+        );
+        return el.contains(top);
+      }),
+    ).toBe(true);
+  }
+  // A field that starts below the buttons' edge comes into view when focused.
+  await page.setViewportSize({ width: 390, height: 390 });
+  await scrollDialog(0);
+  const notes = dialog.getByLabel('Notes (Optional)');
+  const firstLineIsOnTop = () =>
+    notes.evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      const x = box.left + box.width / 2;
+      return document.elementFromPoint(x, box.top + 16) === el;
+    });
+  expect(await firstLineIsOnTop()).toBe(false);
+  await dialog.getByLabel('Nickname (Optional)').focus();
+  await page.keyboard.press('Tab');
+  await expect(notes).toBeFocused();
+  await expect.poll(firstLineIsOnTop).toBe(true);
+});
+
 test.describe('Responsive Layout', () => {
   test('should switch between mobile and desktop layouts', async ({ page }) => {
     // Start with mobile

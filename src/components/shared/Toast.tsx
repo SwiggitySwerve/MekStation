@@ -223,18 +223,18 @@ function Toast({
             config.action?.onClick();
             handleDismiss();
           }}
-          className={`col-span-2 col-start-2 row-start-2 mt-1 -mb-2 min-h-11 min-w-0 justify-self-start rounded !px-0 text-left text-sm font-medium underline underline-offset-2 transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-current ${styles.text}`}
+          className={`col-span-2 col-start-2 row-start-2 mt-1 -mb-2 min-h-11 min-w-0 justify-self-start rounded px-0 text-left text-sm font-medium underline underline-offset-2 transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-current ${styles.text}`}
         >
           {config.action.label}
         </button>
       )}
 
       {/* Dismiss button: a 44px target; negative margins keep the toast's
-          own size. Important padding beats the global button rule. */}
+          own size. */}
       <button
         type="button"
         onClick={handleDismiss}
-        className={`col-start-3 row-start-1 -my-2.5 -mr-2.5 flex h-11 w-11 flex-shrink-0 items-center justify-center rounded !p-0 transition-colors hover:bg-white/10 ${styles.text}`}
+        className={`col-start-3 row-start-1 -my-2.5 -mr-2.5 flex h-11 w-11 flex-shrink-0 items-center justify-center rounded p-0 transition-colors hover:bg-white/10 ${styles.text}`}
         aria-label="Dismiss notification"
       >
         <AppIcon name="close" size="inline" />

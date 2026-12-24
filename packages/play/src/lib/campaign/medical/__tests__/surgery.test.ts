@@ -129,6 +129,20 @@ function createMockOptions(): any {
 }
 
 describe('performSurgery', () => {
+  it('rolls the same two dice under Advanced Medical', () => {
+    const result = performSurgery(
+      createMockRosterEntry('patient-1', 'John Doe'),
+      createMockInjury('inj-1', true),
+      createMockRosterEntry('surgeon-1', 'Dr. Smith'),
+      null,
+      { ...createMockOptions(), medicalSystem: MedicalSystem.ADVANCED },
+      () => 0.99,
+    );
+
+    expect(result.system).toBe(MedicalSystem.ADVANCED);
+    expect(result.outcome).toBe('permanent_healed');
+  });
+
   it('should reject surgery on non-permanent injuries', () => {
     const patient = createMockRosterEntry('patient-1', 'John Doe');
     const injury = createMockInjury('inj-1', false);

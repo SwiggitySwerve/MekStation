@@ -22,6 +22,7 @@ import {
 } from '@/simulation/runner/UnitHydrationAmmo';
 import {
   hydrateArmorTypeByLocationFromFullUnit,
+  mechArmorAllocation,
   mechStructureByLocation,
 } from '@/simulation/runner/UnitHydrationArmor';
 import { hydratePilotingCockpitFromFullUnit } from '@/simulation/runner/UnitHydrationCockpit';
@@ -59,7 +60,7 @@ import {
   vehicleOrFighterEquipment,
 } from './CompendiumAdapter.equipment';
 import { recordField, stringField } from './CompendiumAdapter.fields';
-import { mountMekWeapons } from './CompendiumAdapter.mekMounts';
+import { mekWeaponKeys, mountMekWeapons } from './CompendiumAdapter.mekMounts';
 import {
   type AdaptedMovementState,
   calculateMovement,
@@ -108,6 +109,7 @@ function adaptedUnitOptionalState(
     unitHeightProfile,
     waterCapability,
     standUpCapability,
+    infantryTraits,
   } = movement;
 
   return {
@@ -122,6 +124,7 @@ function adaptedUnitOptionalState(
     ...(unitHeightProfile ? { unitHeightProfile } : {}),
     ...(waterCapability ? { waterCapability } : {}),
     ...(standUpCapability ? { standUpCapability } : {}),
+    ...(infantryTraits ? { infantryTraits } : {}),
     ...(gyroType ? { gyroType } : {}),
     ...(initiativeEquipment ? { initiativeEquipment } : {}),
     ...(c3Equipment && c3Equipment.length > 0 ? { c3Equipment } : {}),
@@ -182,7 +185,8 @@ export function adaptUnitFromData(
       : undefined;
   const tonnage = (unitData.tonnage as number) ?? 50;
   const heatSinks = hydrateHeatSinksFromFullUnit(fullUnit);
-  const armor = vehicle?.armor ?? extractArmor(armorAllocation ?? {});
+  const armor =
+    vehicle?.armor ?? extractArmor(mechArmorAllocation(fullUnit) ?? {});
   if (!vehicle) applyInitialDamageToArmor(armor, initialDamage);
   const armorTypes = recordedArmorTypes(
     vehicle?.armorTypeByLocation ??
@@ -275,7 +279,7 @@ export function adaptUnitFromData(
     hasEjected: false,
     lockState: LockState.Pending,
     tonnage,
-    weapons: battleWeapons(weapons),
+    weapons: battleWeapons(chassisIdentity ? mekWeaponKeys(weapons) : weapons),
     walkMP: movement.walkMP,
     runMP: movement.runMP,
     jumpMP: movement.jumpMP,

@@ -157,3 +157,118 @@ describe('the same choices in the orders menu', () => {
     expect(offered()).toContain('Rotary AC/5 1 Shot');
   });
 });
+
+describe('the aim of one weapon', () => {
+  const laser = idOf('ER Medium Laser');
+  const rotary = idOf('Rotary AC/5');
+  const intent = () => useGameplayStore.getState().attackIntent;
+  const rowOf = (weaponId: string) =>
+    buildWeaponPaletteRows(intent(), context).find(
+      (row) => row.weaponId === weaponId,
+    );
+
+  it('replaces the aim of the target for that weapon alone', () => {
+    useGameplayStore.setState({
+      attackIntent: {
+        focusedTargetId: 'target',
+        composedTwist: null,
+        assignments: [laser, rotary].map((weaponId) => ({
+          weaponId,
+          targetId: 'target',
+        })),
+        aimedLocations: { target: 'left_leg' },
+      },
+    });
+    const { setWeaponAim, setAimedLocation } = useGameplayStore.getState();
+
+    setWeaponAim(rotary, 'right_arm');
+    expect(selectVolleyGroups(intent())[0]).toMatchObject({
+      aimedLocationsByWeaponId: { [laser]: 'left_leg', [rotary]: 'right_arm' },
+    });
+    expect(selectVolleyGroups(intent())[0]).not.toHaveProperty('aimedLocation');
+    expect(rowOf(rotary)?.aimedAt).toBe('Right Arm');
+    expect(rowOf(laser)?.aimedAt).toBe('Left Leg');
+
+    setWeaponAim(rotary, null);
+    expect(selectVolleyGroups(intent())[0].aimedLocationsByWeaponId).toEqual({
+      [laser]: 'left_leg',
+    });
+    expect(rowOf(rotary)?.aimedAt).toBeNull();
+
+    setAimedLocation('target', 'center_torso');
+    expect(selectVolleyGroups(intent())[0].aimedLocation).toBe('center_torso');
+    expect(rowOf(rotary)?.aimedAt).toBe('Center Torso');
+  });
+
+  it('is chosen on the weapon itself', () => {
+    useGameplayStore.setState({ attackIntent: assigned('ER Medium Laser') });
+    render(<AttackIntentComposer context={context} />);
+    fireEvent.change(
+      screen.getByRole('combobox', { name: 'ER Medium Laser aim' }),
+      { target: { value: 'left_arm' } },
+    );
+    expect(selectVolleyGroups(intent())[0].aimedLocationsByWeaponId).toEqual({
+      [laser]: 'left_arm',
+    });
+  });
+});
+
+describe('Called Shots', () => {
+  const laser = idOf('ER Medium Laser');
+  const intent = () => useGameplayStore.getState().attackIntent;
+  const withRule = {
+    ...context,
+    session: {
+      ...session,
+      config: {
+        ...session.config,
+        optionalRules: ['tacops_called_shots'],
+      },
+    },
+  } as IAttackComposerContext;
+  const call = { name: 'ER Medium Laser called shot' };
+
+  it('is chosen on the weapon, and is not offered with the rule off', () => {
+    useGameplayStore.setState({
+      attackIntent: assigned('ER Medium Laser'),
+    });
+    const off = render(<AttackIntentComposer context={context} />);
+    expect(screen.queryByRole('combobox', call)).toBeNull();
+    off.unmount();
+
+    render(<AttackIntentComposer context={withRule} />);
+    fireEvent.change(screen.getByRole('combobox', call), {
+      target: { value: 'left' },
+    });
+    expect(selectVolleyGroups(intent())[0].calledShots).toEqual({
+      [laser]: 'left',
+    });
+  });
+
+  it('takes the place of an aim, and an aim takes its place', () => {
+    useGameplayStore.setState({
+      attackIntent: {
+        ...assigned('ER Medium Laser'),
+        aimedLocations: { target: 'left_leg' },
+      },
+    });
+    const id = idOf('ER Medium Laser');
+    const { setWeaponCall, setWeaponAim, setAimedLocation } =
+      useGameplayStore.getState();
+
+    setWeaponCall(id, 'high');
+    expect(selectVolleyGroups(intent())[0]).toMatchObject({
+      calledShots: { [id]: 'high' },
+    });
+    expect(selectVolleyGroups(intent())[0]).not.toHaveProperty(
+      'aimedLocationsByWeaponId',
+    );
+    setAimedLocation('target', null);
+    expect(intent().assignments[0].call).toBe('high');
+    setWeaponAim(id, 'left_arm');
+    expect(selectVolleyGroups(intent())[0]).not.toHaveProperty('calledShots');
+    setWeaponCall(id, 'low');
+    setAimedLocation('target', 'left_leg');
+    expect(selectVolleyGroups(intent())[0]).not.toHaveProperty('calledShots');
+  });
+});

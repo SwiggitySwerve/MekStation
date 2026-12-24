@@ -2,7 +2,7 @@ import type { UnitInfo } from '@/components/force';
 import type { IForce, IForceValidation } from '@/types/force';
 
 import { getFamilyForUnitType } from '@/services/units/unitLoaderService/definitionTypes';
-import { type IPilot, PilotStatus } from '@/types/pilot';
+import { type IPilot } from '@/types/pilot';
 import {
   formatUnitReference,
   isUnitFamily,
@@ -97,6 +97,32 @@ export function buildUnitMap(
   return map;
 }
 
+/** The Battle Value of every catalog unit, as the unit database shows it. */
+export async function fetchBattleValues(): Promise<
+  Readonly<Record<string, number>>
+> {
+  const response = await fetch('/api/catalog?family=all&bvOnly=true');
+  const body = (await response.json()) as {
+    success?: boolean;
+    data?: Record<string, number>;
+  };
+  if (!response.ok || !body.success || !body.data) {
+    throw new Error(`Battle Values request failed (${response.status})`);
+  }
+  return body.data;
+}
+
+/** The units with the Battle Values by reference; a value of their own stays. */
+export function withBattleValues(
+  units: readonly IUnitIndexEntry[],
+  values: Readonly<Record<string, number>>,
+): IUnitIndexEntry[] {
+  return units.map((unit) => {
+    const bv = unit.bv ?? values[resolveUnitReference(unit).reference];
+    return bv === undefined ? unit : { ...unit, bv };
+  });
+}
+
 export function getAssignedPilotIds(force: IForce | null): string[] {
   if (!force) return [];
   return force.assignments
@@ -134,14 +160,10 @@ export function buildAvailableUnits(
       model: unit.variant,
       tonnage: unit.tonnage,
       ...(bv !== undefined ? { bv } : {}),
-      techBase: mapTechBase(unit.techBase),
+      techBase: mapTechBase(unit),
       weightClass: mapWeightClass(unit.weightClass),
     };
   });
-}
-
-export function getActivePilotCount(pilots: readonly IPilot[]): number {
-  return pilots.filter((pilot) => pilot.status === PilotStatus.Active).length;
 }
 
 export async function refreshForceDetail({

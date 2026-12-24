@@ -18,25 +18,24 @@ import {
   getDeclaredAttackLifecycle,
   isExplicitIndirectWeapon,
 } from './attackResolutionLifecycle';
-import { explodeOnTwo } from './attackRollExplosion';
+import { ammoFeedFault, explodeOnTwo } from './attackRollExplosion';
 import {
   jamOnAttackRoll,
   recordWeaponJam,
   rollRotaryJams,
 } from './autocannonJam';
 import { lbxAmmunition, shotsOfMode } from './autocannonModes';
+import { struckArc } from './calledShots';
 import { missSpendsAmmoAndHeat, roundsPerShot } from './clusterWeapons';
 import { shotMode } from './damage/targetHeat';
 import { iNarcAmmunition } from './designatorMarkers';
 import { d6RollerFromDice, type D6Roller, type DiceRoller } from './diceTypes';
 import { loseChargedPpcOnTwo } from './equipmentSwitch';
-import { calculateFiringArc } from './firingArc';
 import {
   createAmmoConsumedEvent,
   createAttackInvalidEvent,
   createAttackResolvedEvent,
   createIndirectFireSpotterLostEvent,
-  createPSRTriggeredEvent,
 } from './gameEvents';
 import { assignPhaseAMS } from './gameSessionAttackResolution.ams';
 import {
@@ -59,7 +58,8 @@ import {
   invalidateSameHexAttack,
 } from './gameSessionAttackResolutionValidation';
 import { appendEvent, canAdvancePhase } from './gameSessionCore';
-import { heavyGaussRecoilPsr } from './heavyGaussRecoil';
+import { queueHeavyGaussRecoil } from './heavyGaussRecoil';
+import { resolveHexAttacks } from './hexAttackResolution';
 import { roll2d6 as rollDice } from './hitLocation';
 import { mmlAmmunition } from './mmlRounds';
 import { nativeDamageTargetBlockedReason } from './nativeDamageTarget';
@@ -181,6 +181,8 @@ function processDeclaration(
 
     let ammoBinIdForResolved: string | null = null;
     let spendRound: (() => void) | undefined;
+    // The bin the shot draws on, for a weapon fed with rounds.
+    let fedFrom: { binId: string; roundsLeft: number } | undefined;
     // Shots of the mode, cut to the rounds left (UltraWeaponHandler.java:78-84).
     let shotsFired = shotsOfMode(weaponData.mode);
     const attackerStateForAmmo = entryAt(
@@ -255,6 +257,10 @@ function processDeclaration(
         }
         ammoBinIdForResolved = firstDrawn.event.binId;
       };
+      fedFrom = {
+        binId: firstDrawn.event.binId,
+        roundsLeft: firstDrawn.event.roundsRemaining,
+      };
     }
     const firesOnMiss = missSpendsAmmoAndHeat(
       weaponId,
@@ -325,6 +331,21 @@ function processDeclaration(
     );
     // A pulse module's laser still fires; an autocannon that blows up does not.
     if (currentSession !== intact && weaponData.mode !== 'Pulse') hit = false;
+    if (fedFrom) {
+      const fed = currentSession;
+      currentSession = ammoFeedFault(
+        currentSession,
+        {
+          unitId: attackerId,
+          weaponId,
+          weaponName,
+          attackRoll: attackRoll.total,
+          ...fedFrom,
+        },
+        d6RollerFromDice(diceRoller),
+      );
+      if (currentSession !== fed) hit = false;
+    }
 
     // Spotter-liveness mid-resolution re-check bound to this specific
     // AttackDeclared event, turn, attacker, and weapon (prevents stale
@@ -366,10 +387,12 @@ function processDeclaration(
     const { units } = sessionCombatState(currentSession);
     const attackerState = entryAt(units, attackerId);
     const targetState = entryAt(units, shotTargetId);
-    const firingArc = calculateFiringArc(
+    // A redirected Nemesis shot is no longer the called one
+    // (ComputeToHit.java:1343-1346 resets a shot that changes target).
+    const firingArc = struckArc(
       attackerState.position,
-      targetState.position,
-      targetState.facing,
+      targetState,
+      nemesis.taken ? undefined : weaponData.calledShotDirection,
     );
     const arcString = firingArcToString(firingArc);
 
@@ -491,32 +514,6 @@ function clearRotaryJams(session: IGameSession, d6: D6Roller): IGameSession {
     );
 }
 
-/** Records the piloting roll a heavy Gauss rifle's recoil asks of its firer. */
-function queueHeavyGaussRecoil(
-  session: IGameSession,
-  attackerId: string,
-  weaponName: string,
-): IGameSession {
-  const attacker = entryAt(session.currentState.units, attackerId);
-  const psr = heavyGaussRecoilPsr(attacker, weaponName);
-  if (!psr) return session;
-  return appendEvent(
-    session,
-    createPSRTriggeredEvent(
-      session.id,
-      session.events.length,
-      session.currentState.turn,
-      GamePhase.WeaponAttack,
-      attackerId,
-      psr.reason,
-      psr.additionalModifier,
-      psr.reasonCode ?? psr.triggerSource,
-      session.units.find((unit) => unit.id === attackerId)?.piloting,
-      psr.reasonCode,
-    ),
-  );
-}
-
 export function resolveAllAttacks(
   session: IGameSession,
   diceRoller: DiceRoller = rollDice,
@@ -553,6 +550,8 @@ export function resolveAllAttacks(
       );
     }
   }
+  // Before the reserved impacts, so ammunition is drawn from the same board.
+  currentSession = resolveHexAttacks(currentSession, diceRoller, grid);
   return volley
     ? volley.reduce((board, commit) => commit(board), currentSession)
     : currentSession;

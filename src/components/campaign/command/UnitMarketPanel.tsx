@@ -157,7 +157,14 @@ export function UnitMarketPanel({
                       </Button>
                     </>
                   }
-                />
+                >
+                  {offer.marketType === UnitMarketType.BLACK_MARKET ? (
+                    <p className="mt-1 text-xs text-amber-400">
+                      Risk: the seller may cheat. One time in three no unit
+                      arrives, and all or half of the price is lost.
+                    </p>
+                  ) : null}
+                </CampaignRow>
               );
             })}
           </ul>

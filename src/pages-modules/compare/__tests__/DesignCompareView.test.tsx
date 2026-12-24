@@ -102,7 +102,7 @@ describe('DesignCompareView', () => {
       />,
     );
     const result = await screen.findByTestId('design-comparison');
-    expect(result).toHaveTextContent('Recorded original');
+    expect(result).toHaveTextContent('Recorded Original');
     expect(result).toHaveTextContent('Atlas AS7-D');
     expect(
       screen.getByRole('table', { name: 'Armor by location' }),
@@ -348,7 +348,7 @@ describe('DesignCompareView', () => {
       ).toHaveAttribute('aria-pressed', 'true');
       expect(screen.getByLabelText('Search Stock Units')).toBeInTheDocument();
       expect(screen.getByTestId('design-comparison')).toHaveTextContent(
-        'Recorded original',
+        'Recorded Original',
       );
     });
   });

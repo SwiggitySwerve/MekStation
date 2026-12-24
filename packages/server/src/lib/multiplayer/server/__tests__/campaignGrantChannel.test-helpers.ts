@@ -184,7 +184,6 @@ export function registryForHost(
     arbiter,
     // The helper hands the binder a host built in memory, and says so.
     eventStoreDurability: 'ephemeral',
-    launch: null,
     getParticipationRecords: () => [],
     advanceRevision: () => undefined,
     setActiveBranch: () => undefined,

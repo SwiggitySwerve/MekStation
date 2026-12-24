@@ -10,6 +10,7 @@ import type {
   IGameState,
   IGameUnit,
   IHexGrid,
+  IUnitGameState,
   RangeBracket,
 } from '@/types/gameplay';
 import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution/types';
@@ -19,6 +20,7 @@ import { narcHelpsToHit } from '@/utils/gameplay/designatorMarkers';
 import { isIndirectFireCapable } from '@/utils/gameplay/indirectFire';
 import { resolveIndirectFireLosContext } from '@/utils/gameplay/indirectFireSpotters';
 import { calculateLOS, type ILOSResult } from '@/utils/gameplay/lineOfSight';
+import { proneWeaponChoice } from '@/utils/gameplay/proneFire';
 import { weaponRangeProfile } from '@/utils/gameplay/range';
 import { recordedFiringFacts } from '@/utils/gameplay/recordedFiringFacts';
 import { c3TargetingForAttack } from '@/utils/gameplay/weaponAttackRange';
@@ -36,8 +38,25 @@ export interface IAIAttackSight {
   readonly indirect: ReadonlyMap<string, IAIIndirectSight>;
 }
 
-export function withAttackSight(
+/** A prone unit plans with the weapons it may fire. */
+function withProneFire(
   attacker: IAIUnitState,
+  unit: IUnitGameState | undefined,
+  optionalRules: readonly string[] | undefined,
+): IAIUnitState {
+  if (!unit?.prone) return attacker;
+  const { weapons, armByWeapon } = proneWeaponChoice(unit, attacker.weapons, {
+    optionalRules,
+  });
+  return {
+    ...attacker,
+    weapons,
+    ...(armByWeapon?.size && { oneArmFires: armByWeapon }),
+  };
+}
+
+export function withAttackSight(
+  unit: IAIUnitState,
   targets: readonly IAIUnitState[],
   grid: IHexGrid | undefined,
   {
@@ -56,6 +75,11 @@ export function withAttackSight(
     readonly environmentalConditions?: IAIUnitState['environmentalConditions'];
   },
 ): IAIUnitState {
+  const attacker = withProneFire(
+    unit,
+    currentState.units[unit.unitId],
+    optionalRules,
+  );
   const firingFacts = recordedFiringFacts(currentState, events, rosterUnits)?.[
     attacker.unitId
   ];

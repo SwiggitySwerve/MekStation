@@ -55,6 +55,8 @@ export interface IMovementCostContext {
   readonly environmentalSpecialty?: string;
   readonly unitHeight?: number;
   readonly waterCapability?: IMovementWaterCapability;
+  /** What a platoon's motion and beast change about terrain. */
+  readonly infantryTraits?: IMovementCapability['infantryTraits'];
   readonly lateralShiftUnit?: ILateralShiftUnitContext;
 }
 
@@ -161,6 +163,9 @@ export function movementCostContextForCapability(
       ? { unitHeight: capability.unitHeight }
       : {}),
     waterCapability: capability.waterCapability,
+    ...(capability.infantryTraits !== undefined
+      ? { infantryTraits: capability.infantryTraits }
+      : {}),
   };
 }
 
@@ -217,6 +222,9 @@ export function resolveMovementCostContextForCapability(
       : {}),
     ...(movementContext.waterCapability !== undefined
       ? { waterCapability: movementContext.waterCapability }
+      : {}),
+    ...(movementContext.infantryTraits !== undefined
+      ? { infantryTraits: movementContext.infantryTraits }
       : {}),
   };
 }

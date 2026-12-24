@@ -4,7 +4,8 @@
  */
 import { useEffect, useRef, useState } from 'react';
 
-import { Button } from '@/components/ui';
+import { Button, Notice } from '@/components/ui';
+import { pressedTint } from '@/components/units/pressedTint';
 
 import {
   addUnitsToFolder,
@@ -37,7 +38,7 @@ const UNFILED = 'unfiled';
 
 type OpenDialog = 'create' | 'rename' | 'delete' | 'add' | null;
 
-interface Notice {
+interface Outcome {
   readonly tone: 'success' | 'error';
   readonly text: string;
 }
@@ -63,11 +64,9 @@ function ViewButton({
 }): React.ReactElement {
   return (
     <Button
-      variant={active ? 'primary' : 'secondary'}
-      size="sm"
       aria-pressed={active}
       onClick={onClick}
-      className="max-w-full"
+      className={`max-w-full ${pressedTint}`}
     >
       <span className="min-w-0 text-left [overflow-wrap:anywhere]">
         {label}
@@ -89,7 +88,7 @@ export function UnitFolderBar({
   const { state, reload } = useUnitFolders();
   const [view, setView] = useState(ALL);
   const [dialog, setDialog] = useState<OpenDialog>(null);
-  const [notice, setNotice] = useState<Notice | null>(null);
+  const [notice, setNotice] = useState<Outcome | null>(null);
   const [removing, setRemoving] = useState(false);
 
   const ready = state.status === 'ready';
@@ -141,7 +140,7 @@ export function UnitFolderBar({
 
   /** Runs one folder change for a dialog, then reloads what the server holds. */
   async function change(
-    request: () => Promise<Notice>,
+    request: () => Promise<Outcome>,
   ): Promise<string | null> {
     try {
       const result = await request();
@@ -239,11 +238,7 @@ export function UnitFolderBar({
                 onClick={() => choose(folder.id)}
               />
             ))}
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => openDialog('create')}
-            >
+            <Button variant="ghost" onClick={() => openDialog('create')}>
               New Folder
             </Button>
           </>
@@ -256,15 +251,15 @@ export function UnitFolderBar({
         </p>
       )}
       {state.status === 'error' && (
-        <div className="flex flex-wrap items-center gap-3">
-          <p role="alert" className="min-w-0 text-sm text-red-400">
-            Folders could not be loaded, so all designs are shown.{' '}
-            {state.message}
-          </p>
-          <Button variant="secondary" size="sm" onClick={() => void reload()}>
-            Retry
-          </Button>
-        </div>
+        <Notice
+          action={
+            <Button variant="secondary" onClick={() => void reload()}>
+              Retry
+            </Button>
+          }
+        >
+          Folders could not be loaded, so all designs are shown. {state.message}
+        </Notice>
       )}
 
       {ready && (open || ticked.length > 0) && (
@@ -272,13 +267,7 @@ export function UnitFolderBar({
           {ticked.length > 0 && (
             <>
               {folders.length > 0 ? (
-                <Button
-                  variant="primary"
-                  size="sm"
-                  onClick={() => openDialog('add')}
-                >
-                  Add To Folder
-                </Button>
+                <Button onClick={() => openDialog('add')}>Add To Folder</Button>
               ) : (
                 <span className="text-text-theme-secondary text-sm">
                   Make a folder to group the selected designs.
@@ -287,7 +276,6 @@ export function UnitFolderBar({
               {open && tickedInOpen.length > 0 && (
                 <Button
                   variant="secondary"
-                  size="sm"
                   isLoading={removing}
                   onClick={() => void removeTicked(open.folder)}
                 >
@@ -298,18 +286,10 @@ export function UnitFolderBar({
           )}
           {open && (
             <>
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => openDialog('rename')}
-              >
+              <Button variant="secondary" onClick={() => openDialog('rename')}>
                 Rename Folder
               </Button>
-              <Button
-                variant="danger"
-                size="sm"
-                onClick={() => openDialog('delete')}
-              >
+              <Button variant="danger" onClick={() => openDialog('delete')}>
                 Delete Folder
               </Button>
             </>
@@ -317,16 +297,7 @@ export function UnitFolderBar({
         </div>
       )}
 
-      {notice && (
-        <p
-          role={notice.tone === 'error' ? 'alert' : 'status'}
-          className={`text-sm [overflow-wrap:anywhere] ${
-            notice.tone === 'error' ? 'text-red-400' : 'text-emerald-400'
-          }`}
-        >
-          {notice.text}
-        </p>
-      )}
+      {notice && <Notice tone={notice.tone}>{notice.text}</Notice>}
 
       {dialog === 'create' && (
         <FolderNameDialog

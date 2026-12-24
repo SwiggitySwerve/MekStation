@@ -6,9 +6,11 @@ import {
   PeerList,
   RoomCodeDialog,
 } from '@/components/sync';
-import { Input } from '@/components/ui';
-import { AppIcon } from '@/components/ui/AppIcon';
-import { isModeDisabled } from '@/lib/multiplayer/modeAvailability';
+import { Button, EmptyState, IconButton, Input, Notice } from '@/components/ui';
+import {
+  getModeNotice,
+  isModeDisabled,
+} from '@/lib/multiplayer/modeAvailability';
 import { ConnectionState } from '@/lib/p2p/types';
 import {
   useSyncRoomSelector,
@@ -17,13 +19,7 @@ import {
   useRoomCode,
 } from '@/lib/p2p/useSyncRoomStore';
 
-import { SettingsSection, SettingsSectionProps } from './SettingsShared';
-
-export function P2PSyncSettings({
-  isExpanded,
-  onToggle,
-  onRef,
-}: SettingsSectionProps): React.ReactElement {
+export function P2PSyncSettings(): React.ReactElement {
   const reasonId = React.useId();
   const sharingDisabled = isModeDisabled('p2p');
   const connectionState = useConnectionState();
@@ -53,19 +49,10 @@ export function P2PSyncSettings({
   };
 
   return (
-    <SettingsSection
-      id="p2p-sync"
-      title={
-        <>
-          <span>P2P Sync</span>{' '}
-          <ModeAvailabilityNotice mode="p2p" purpose="vault-sharing" compact />
-        </>
-      }
-      description="Share vault items with peers"
-      isExpanded={isExpanded}
-      onToggle={onToggle}
-      onRef={onRef}
-    >
+    <>
+      <p className="text-text-theme-secondary text-sm">
+        Share vault items with peers
+      </p>
       <ModeAvailabilityNotice
         mode="p2p"
         purpose="vault-sharing"
@@ -88,65 +75,44 @@ export function P2PSyncSettings({
         </div>
         <div className="flex items-center gap-2">
           {isConnected ? (
-            <button
-              onClick={leaveRoom}
-              className="rounded-md border border-red-500/30 bg-red-600/20 px-3 py-1.5 text-sm font-medium text-red-400 transition-colors hover:bg-red-600/30"
-            >
+            <Button variant="danger" onClick={leaveRoom}>
               Disconnect
-            </button>
+            </Button>
           ) : (
-            <button
+            <Button
+              variant="primary"
               onClick={() => {
                 if (!isModeDisabled('p2p')) setShowRoomDialog(true);
               }}
               aria-describedby={sharingDisabled ? reasonId : undefined}
-              disabled={isConnecting || sharingDisabled}
-              className="bg-accent hover:bg-accent-hover text-on-accent rounded-md px-3 py-1.5 text-sm font-medium transition-colors disabled:opacity-50"
+              disabled={sharingDisabled}
+              isLoading={isConnecting}
             >
               {isConnecting ? 'Connecting...' : 'Connect'}
-            </button>
+            </Button>
           )}
         </div>
       </div>
 
-      {error && (
-        <div className="flex items-center justify-between rounded-lg border border-red-500/30 bg-red-500/10 p-3">
-          <div className="flex items-center gap-2 text-red-400">
-            <AppIcon name="info" />
-            <span className="text-sm">{error}</span>
-          </div>
-          <button
-            onClick={clearError}
-            className="text-red-400 hover:text-red-300"
-          >
-            <AppIcon name="close" size="inline" />
-          </button>
-        </div>
-      )}
+      <Notice
+        action={
+          <IconButton icon="close" label="Dismiss Error" onClick={clearError} />
+        }
+      >
+        {error}
+      </Notice>
 
-      <div>
-        <div className="text-text-theme-primary mb-1 text-sm font-medium">
-          Your Display Name
-        </div>
-        <div className="text-text-theme-secondary mb-2 text-xs">
-          How you appear to other peers in sync rooms
-        </div>
-        <div className="flex gap-2">
-          <Input
-            type="text"
-            value={peerNameInput}
-            onChange={(e) => setPeerNameInput(e.target.value)}
-            placeholder="Enter your name"
-            className="flex-1 text-sm"
-          />
-          <button
-            onClick={handleSavePeerName}
-            disabled={!peerNameInput.trim() || peerNameInput === localPeerName}
-            className="bg-accent hover:bg-accent-hover text-on-accent rounded-lg px-4 py-2 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            Save
-          </button>
-        </div>
+      <div className="flex items-end gap-2">
+        <Input
+          label="Your Display Name"
+          description="How you appear to other peers in sync rooms"
+          value={peerNameInput}
+          onChange={(e) => setPeerNameInput(e.target.value)}
+          placeholder="Enter your name"
+        />
+        {peerNameInput.trim() && peerNameInput !== localPeerName && (
+          <Button onClick={handleSavePeerName}>Save</Button>
+        )}
       </div>
 
       {isConnected && (
@@ -161,51 +127,35 @@ export function P2PSyncSettings({
               localPeerName={localPeerName}
             />
           ) : (
-            <div className="text-text-theme-muted bg-surface-deep/50 border-border-theme-subtle rounded-lg border p-4 text-center text-sm">
-              Waiting for peers to join...
-            </div>
+            <EmptyState title="Waiting for peers to join..." />
           )}
         </div>
       )}
 
-      <div className="border-border-theme-subtle border-t pt-4">
-        <h3 className="font-medium">Peer-to-Peer Matches</h3>
-        <ModeAvailabilityNotice mode="p2p" />
-        <div className="text-text-theme-primary mb-2 text-sm font-medium">
+      <div className="border-border-theme-subtle text-text-theme-secondary border-t pt-4 text-sm">
+        <h2 className="text-text-theme-primary mb-2 text-sm font-medium">
           How Vault Sharing Works
-        </div>
-        <ul className="text-text-theme-secondary space-y-2 text-xs">
-          <li className="flex items-start gap-2">
-            <span className="text-accent">1.</span>
-            Create a room or join with a room code
-          </li>
-          <li className="flex items-start gap-2">
-            <span className="text-accent">2.</span>
-            Share the room code with your gaming group
-          </li>
-          <li className="flex items-start gap-2">
-            <span className="text-accent">3.</span>
-            Enable sync on vault items you want to share
-          </li>
-          <li className="flex items-start gap-2">
-            <span className="text-accent">4.</span>
-            Changes sync automatically in real-time
-          </li>
-        </ul>
-        <div className="mt-3 rounded-lg border border-amber-500/20 bg-amber-500/10 p-3">
-          <div className="flex items-start gap-2">
-            <AppIcon
-              name="warning"
-              size="inline"
-              className="mt-0.5 text-amber-400"
-            />
-            <span className="text-xs text-amber-200">
-              P2P sync uses WebRTC for direct peer connections. All data stays
-              between you and your peers - no server storage.
-            </span>
-          </div>
-        </div>
+        </h2>
+        <ol className="list-decimal space-y-1 pl-5">
+          <li>Create a room or join with a room code</li>
+          <li>Share the room code with your gaming group</li>
+          <li>Enable sync on vault items you want to share</li>
+          <li>Changes sync automatically in real-time</li>
+        </ol>
+        <p className="mt-3">
+          P2P sync uses WebRTC for direct peer connections. All data stays
+          between you and your peers - no server storage.
+        </p>
       </div>
+
+      {getModeNotice('p2p') && (
+        <div>
+          <h2 className="text-text-theme-primary text-sm font-medium">
+            Peer-to-Peer Matches
+          </h2>
+          <ModeAvailabilityNotice mode="p2p" />
+        </div>
+      )}
 
       <RoomCodeDialog
         isOpen={showRoomDialog && !sharingDisabled}
@@ -229,6 +179,6 @@ export function P2PSyncSettings({
         error={error}
         onClearError={clearError}
       />
-    </SettingsSection>
+    </>
   );
 }

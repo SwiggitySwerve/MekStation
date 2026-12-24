@@ -27,7 +27,7 @@ const TONES = {
   bad: {
     label: 'Bad',
     row: 'border-red-400 bg-red-500/15',
-    chip: 'bg-red-500 text-white',
+    chip: 'bg-red-400 text-black',
   },
   unknown: {
     label: 'Unknown',
@@ -73,9 +73,8 @@ function QuirkRows({
             </span>
             {onRemove && (
               <Button
-                size="sm"
                 variant="secondary"
-                className="mt-1 min-h-11 lg:pointer-fine:min-h-[30px]"
+                className="mt-1"
                 aria-label={`Remove ${name}${owner ? ` from ${owner}` : ''}`}
                 onClick={() => onRemove(index)}
               >

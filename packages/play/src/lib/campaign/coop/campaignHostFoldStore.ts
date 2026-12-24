@@ -3,11 +3,10 @@
  * the host counterpart of the guest's campaign mirror store. It holds one
  * lineage per browser graph. A rebind continues it only on the same live
  * transport bound to the same campaign and match, so a remount keeps the
- * fold and launch facts a linked receipt chain builds on. Any other
- * binding (an unbound legacy transport, a replacement after a rejoin,
- * another campaign) starts a fresh cell at EMPTY, which a writer still
- * holding the old cell cannot reach. Cached view state only: never receipt
- * authority, readiness or durable proof.
+ * fold and launch facts later frames build on. Any other binding (an
+ * unbound transport, a replacement after a rejoin, another campaign)
+ * starts a fresh cell at EMPTY, which a writer still holding the old cell
+ * cannot reach. Cached view state only: never readiness or durable proof.
  */
 
 import {
@@ -20,7 +19,7 @@ import {
   type ICampaignAuthoritativeFold,
 } from './campaignAuthoritativeFold';
 
-/** The cell the legacy fold and the receipt consumer both write. */
+/** The cell the GM surface's fold writes. */
 export interface ICampaignHostFoldCell {
   current: ICampaignAuthoritativeFold;
   /**
@@ -45,9 +44,9 @@ interface IHostFoldLineage extends ICampaignHostFoldBinding {
 let held: IHostFoldLineage | null = null;
 
 /**
- * Bound exactly as the receipt consumer requires, still registered, and
+ * Bound to the same campaign and match, still registered, and
  * current (CF-H3): a fold behind the transport cursor missed a frame while
- * nothing was bound. A legacy baseline is adopted at 0 while the cursor
+ * nothing was bound. A framing baseline is adopted at 0 while the cursor
  * stays -1, so "not behind" rather than equal.
  */
 function continues(
@@ -60,7 +59,6 @@ function continues(
     lineage.campaignId === campaignId &&
     lineage.matchId === matchId &&
     transport.campaignId === campaignId &&
-    transport.confirmApplied !== undefined &&
     getActiveCampaignSyncTransport(matchId) === transport &&
     lineage.cell.current.lastSequence >= transport.lastSeq()
   );

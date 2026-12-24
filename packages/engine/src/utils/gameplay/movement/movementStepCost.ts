@@ -248,14 +248,21 @@ function pilotTerrainRelief(
   switch (terrain) {
     case TerrainType.Rough:
     case TerrainType.Rubble:
-      return hasMountaineerMovementRelief(context) ? 1 : 0;
+      return (
+        (hasMountaineerMovementRelief(context) ? 1 : 0) +
+        footCavalryRelief(context)
+      );
     case TerrainType.LightWoods:
     case TerrainType.HeavyWoods: {
       const mimics =
         context.animalMimicGait === true &&
         context.movementTerrainProfile !== 'infantry' &&
         isBattleMechGroundMovement(movementType);
-      return (hasSPA(abilities, 'tm_forest_ranger') ? 1 : 0) + (mimics ? 1 : 0);
+      return (
+        (hasSPA(abilities, 'tm_forest_ranger') ? 1 : 0) +
+        (mimics ? 1 : 0) +
+        footCavalryRelief(context)
+      );
     }
     case TerrainType.Mud:
       return hasSPA(abilities, 'tm_swamp_beast') ? 1 : 0;
@@ -268,6 +275,15 @@ function pilotTerrainRelief(
     default:
       return 0;
   }
+}
+
+/** Foot Cavalry spares leg movers 1 MP in rough, rubble and woods
+ * (Terrain.java:441,464,580). */
+function footCavalryRelief(context: IMovementCostContext): number {
+  return context.infantryTraits?.legs === true &&
+    hasSPA(context.pilotAbilities ?? [], 'foot_cav')
+    ? 1
+    : 0;
 }
 
 interface IMovementElevationStepCostInput {

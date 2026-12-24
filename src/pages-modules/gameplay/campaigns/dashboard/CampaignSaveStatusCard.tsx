@@ -161,6 +161,9 @@ export function CampaignSaveStatusCard({
   const saveCampaign = useCampaignPersistenceStore((s) => s.saveCampaign);
   const saveConflict = useCampaignPersistenceStore((s) => s.saveConflict);
   const saveRefusal = useCampaignPersistenceStore((s) => s.saveRefusal);
+  const retriesFailedSave = useCampaignPersistenceStore(
+    (s) => s.retriesFailedSave,
+  );
   const resolveConflictTakeServer = useCampaignPersistenceStore(
     (s) => s.resolveConflictTakeServer,
   );
@@ -308,6 +311,7 @@ export function CampaignSaveStatusCard({
         {saveState === 'error' && errorMessage && !saveRefusal && (
           <Notice tone="warning">
             {errorMessage} — playing offline; changes are kept locally.
+            {retriesFailedSave && dirty && ' Saving tries again by itself.'}
           </Notice>
         )}
         {rulesRefusal && (

@@ -172,11 +172,11 @@ function DayReportDayBody({
           text={
             <span className="inline-flex flex-wrap gap-x-3">
               <span>
-                <KindSign kind="person" word="Salaries:" />{' '}
+                <KindSign kind="salary" word="Salaries:" />{' '}
                 <LogMoney text={costs.salaries.format()} />
               </span>
               <span>
-                <KindSign kind="repair" word="Maintenance:" />{' '}
+                <KindSign kind="maintenance" word="Maintenance:" />{' '}
                 <LogMoney text={costs.maintenance.format()} />
               </span>
             </span>

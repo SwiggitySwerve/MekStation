@@ -29,7 +29,7 @@ import {
 } from './powerAmplifier';
 import {
   smallSupportClipWeight,
-  smallSupportEquipmentId,
+  infantryLightMGEquipmentId,
 } from './smallSupportWeapons';
 import {
   applyVehicleMountMechanismWeights,
@@ -117,7 +117,7 @@ export function computeSupportPayloadWeights(
     const ammoToken = isAmmunitionEquipmentId(mount.equipmentId);
     const lookupId =
       small && !ammoToken
-        ? smallSupportEquipmentId(mount.equipmentId)
+        ? infantryLightMGEquipmentId(mount.equipmentId)
         : mount.equipmentId;
     const catalogItem = ammoToken
       ? getAmmunitionWeightEntry(mount.equipmentId)

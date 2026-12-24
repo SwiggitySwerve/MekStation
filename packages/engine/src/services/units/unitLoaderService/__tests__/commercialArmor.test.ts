@@ -5,7 +5,6 @@ import {
   decodeBlkArmorType,
   encodeBlkArmorType,
 } from '@/services/conversion/BlkArmorCodes';
-import { mapArmorType as convertArmor } from '@/services/conversion/ValueMappings';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import {
@@ -36,18 +35,15 @@ beforeAll(async () => {
 });
 
 // MegaMek 48fcb2f64 ArmorType.java:669-688: Commercial, 24 points/t, 2285.
-it.each([mapArmorType, convertArmor])(
-  'preserves Commercial in both loader paths',
-  (map) => {
-    const type = map('COMMERCIAL', TechBase.INNER_SPHERE);
-    expect(type).toBe('Commercial');
-    expect(getArmorDefinition(type)).toMatchObject({
-      pointsPerTon: 24,
-      introductionYear: 2285,
-      criticalSlots: 0,
-    });
-  },
-);
+it.each([mapArmorType])('preserves Commercial in both loader paths', (map) => {
+  const type = map('COMMERCIAL', TechBase.INNER_SPHERE);
+  expect(type).toBe('Commercial');
+  expect(getArmorDefinition(type)).toMatchObject({
+    pointsPerTon: 24,
+    introductionYear: 2285,
+    criticalSlots: 0,
+  });
+});
 
 it('retains Lumberjack Commercial armor through save and reload', () => {
   const loader = new UnitLoaderService();

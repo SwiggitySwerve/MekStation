@@ -40,6 +40,7 @@ import {
   replayCommittedIntent,
 } from '@/lib/multiplayer/server/campaignIntentIdentity';
 import { validateCampaignIntent } from '@/lib/multiplayer/server/CampaignMatchHostIntent';
+import { loadStarMap } from '@/lib/starmap/starMap';
 import { INVALID_CAMPAIGN_INTENT } from '@/types/campaign/CampaignSync';
 import { parseCampaignIntent } from '@/types/campaign/campaignSyncSchemas';
 import { nowIso } from '@/types/multiplayer/Protocol';
@@ -146,6 +147,15 @@ export async function openLocked(
   }
 }
 
+/** A journey is judged against the star map, which is a download of its own. */
+async function loadStarMapForJourney(
+  intent: CampaignHostCommand,
+): Promise<void> {
+  if (intent.kind === 'AdvanceDay' && intent.payload.travelToSystemId) {
+    await loadStarMap();
+  }
+}
+
 /** Guest path: closed-check, zod parse, validate, commit, broadcast. */
 export async function handleIntentLocked(
   host: ICampaignMatchHostLockedContext,
@@ -167,6 +177,7 @@ export async function handleIntentLocked(
     intent,
   );
   if (retry) return retry;
+  await loadStarMapForJourney(intent);
 
   // Guest-facing path: derived events are attributed to the guest
   // author. CO1 has one host/guest pair and no player id on the intent,
@@ -207,6 +218,7 @@ export async function applyHostIntentLocked(
     intent,
   );
   if (retry) return answered(retry);
+  await loadStarMapForJourney(intent);
   const validation = validateCampaignIntent(
     intent,
     host.readState(),

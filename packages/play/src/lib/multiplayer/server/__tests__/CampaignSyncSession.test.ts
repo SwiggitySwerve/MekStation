@@ -946,3 +946,76 @@ describe('CampaignSyncSession — a committed removal detaches the live socket',
     seatedDisconnect();
   });
 });
+
+describe('CampaignSyncSession — a checkpoint the viewer may not see', () => {
+  // A migrated campaign's first checkpoint is never sent to a player, and
+  // no checkpoint after it is either, so a player cannot acknowledge them.
+  const checkpoint = (
+    sequence: number,
+    authorPlayerId: string,
+  ): ICampaignEvent<'CampaignSnapshotPublished'> => ({
+    type: 'CampaignSnapshotPublished',
+    sequence,
+    campaignId: CAMPAIGN_ID,
+    ts: '2026-12-24T00:00:00.000Z',
+    authorPlayerId,
+    scope: 'campaign',
+    payload: {
+      state: createEmptyCampaignState(CAMPAIGN_ID),
+      matchId: CAMPAIGN_ID,
+      revision: sequence,
+    },
+  });
+
+  async function migratedSessionWithGuest() {
+    const store = new InMemoryCampaignEventStore();
+    await store.appendEvent(CAMPAIGN_ID, checkpoint(0, 'migration'));
+    const host = new CampaignMatchHost({
+      campaignId: CAMPAIGN_ID,
+      hostPlayerId: HOST_ID,
+      eventStore: store,
+      initialState: createEmptyCampaignState(CAMPAIGN_ID),
+    });
+    const session = new CampaignSyncSession(host);
+    await session.open();
+    const saw: ICampaignEvent[] = [];
+    await session.joinMember((e) => saw.push(e), 'guest');
+    const save = (sequence: number) =>
+      host.adoptSavedCheckpoint(() =>
+        store.appendEvent(CAMPAIGN_ID, checkpoint(sequence, 'system')),
+      );
+    return { host, session, saw, save };
+  }
+
+  it('does not wait for a player to acknowledge a save it was not sent', async () => {
+    const { session, saw, save } = await migratedSessionWithGuest();
+    await save(1);
+
+    expect(saw.map((e) => e.sequence)).toEqual([-1]);
+    expect(await session.evaluateScenarioLaunch()).toEqual({
+      ok: true,
+      requiredRevision: 1,
+    });
+  });
+
+  it('still waits for an earlier event the player was sent', async () => {
+    const { host, session, save } = await migratedSessionWithGuest();
+    await host.handleIntent({
+      kind: 'AdvanceDay',
+      campaignId: CAMPAIGN_ID,
+      intentId: 'day-1',
+      payload: {},
+    });
+    await save(2);
+
+    expect(await session.evaluateScenarioLaunch()).toMatchObject({
+      ok: false,
+      behind: [{ participantId: 'guest', acknowledgedRevision: 0 }],
+    });
+    expect(session.noteParticipantAcknowledged('guest', 1)).toBe('applied');
+    expect(await session.evaluateScenarioLaunch()).toEqual({
+      ok: true,
+      requiredRevision: 2,
+    });
+  });
+});

@@ -67,6 +67,7 @@ import {
 } from './gameSessionAttackResolutionHelpers';
 import { appendEvent } from './gameSessionCore';
 import { physicalCriticalLocationEvents } from './gameSessionPhysicalCriticals';
+import { appendFallMines } from './minefields/sessionMines';
 import { fallWaterDepth } from './movement/fallDrop';
 import { calculatePSRModifiers } from './pilotingSkillRolls';
 import { buildPsrUnitModifierInputs } from './pilotingSkillRolls/unitModifierInputs';
@@ -158,7 +159,7 @@ export function appendUnitFall(
  *
  * Dice, in order: the side (d6), a location (2d6) for each group, then for
  * each group whatever its damage and criticals need, then the pilot (2d6) and
- * any consciousness roll. A destroyed unit stops there.
+ * any consciousness roll, then a mine in the hex. A destroyed unit stops there.
  */
 export function unitFallEvents(
   session: ICombatLog,
@@ -265,6 +266,12 @@ export function unitFallEvents(
       pilotDamage,
     );
   }
+  // TWGameManager.java:25160-25162.
+  current = appendFallMines(current, {
+    unitId,
+    grid: fall.grid,
+    d6Roller,
+  });
 
   // Any swarming squad comes off the fallen unit (TWGameManager.java:25036).
   current = dislodgeByFall(current, unitId, { d6Roller, waterDepth });

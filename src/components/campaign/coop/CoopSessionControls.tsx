@@ -1,6 +1,7 @@
 import React, { useId, useRef, useState } from 'react';
 
 import { Button, Dialog, Input, Notice } from '@/components/ui';
+import { useHostsCoopSession } from '@/lib/campaign/hooks/useHostsCoopSession';
 import {
   endHostedCoopSession,
   hostOpenCampaign,
@@ -15,7 +16,8 @@ import { useDialogFocus } from './useDialogFocus';
 
 /**
  * The dashboard's co-op switch: End Session for the host of a co-op
- * campaign, Host Co-op Session for a single-player one, nothing for a guest.
+ * campaign, Host Co-op Session for a single-player one, nothing for a guest
+ * or for anyone else who opens the host's record.
  */
 export function CoopSessionControls({
   coopSession,
@@ -24,7 +26,8 @@ export function CoopSessionControls({
 }): React.ReactElement | null {
   const [open, setOpen] = useState(false);
   const sectionRef = useRef<HTMLElement>(null);
-  if (coopSession?.mode === 'guest') return null;
+  const hostsSession = useHostsCoopSession(coopSession);
+  if (coopSession && !hostsSession) return null;
   const hosting = coopSession !== undefined;
 
   return (

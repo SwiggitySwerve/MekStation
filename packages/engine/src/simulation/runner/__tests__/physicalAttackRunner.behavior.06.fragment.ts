@@ -37,7 +37,7 @@ it('skips prone charge attackers before injected physical declarations', () => {
   });
 });
 
-it('rejects injected DFA declarations after mechanical jump booster movement before side effects', () => {
+it('declares no DFA after mechanical jump booster movement', () => {
   const mechanicalJumpDfa = runPhase('dfa', {
     attacker: {
       movementThisTurn: MovementType.Jump,
@@ -46,14 +46,7 @@ it('rejects injected DFA declarations after mechanical jump booster movement bef
     },
   });
 
-  expect(resolvedPayload(mechanicalJumpDfa.events)).toMatchObject({
-    attackType: 'dfa',
-    roll: 0,
-    toHitNumber: Infinity,
-    hit: false,
-    damage: 0,
-    location: 'MechanicalJumpBooster',
-  });
+  expect(mechanicalJumpDfa.events).toEqual([]);
   expect(damageEventsFor(mechanicalJumpDfa.events, 'opponent-1')).toHaveLength(
     0,
   );
@@ -66,7 +59,7 @@ it('rejects injected DFA declarations after mechanical jump booster movement bef
   );
 });
 
-it('rejects injected charge declarations after backward movement before side effects', () => {
+it('declares no charge after backward movement', () => {
   const backwardCharge = runPhase('charge', {
     attacker: {
       movementThisTurn: MovementType.Run,
@@ -75,14 +68,7 @@ it('rejects injected charge declarations after backward movement before side eff
     },
   });
 
-  expect(resolvedPayload(backwardCharge.events)).toMatchObject({
-    attackType: 'charge',
-    roll: 0,
-    toHitNumber: Infinity,
-    hit: false,
-    damage: 0,
-    location: 'ChargeBackwardMovement',
-  });
+  expect(backwardCharge.events).toEqual([]);
   expect(damageEventsFor(backwardCharge.events, 'opponent-1')).toHaveLength(0);
   expect(damageEventsFor(backwardCharge.events, 'player-1')).toHaveLength(0);
   expect(backwardCharge.result.units['opponent-1'].pendingPSRs).toHaveLength(0);
@@ -97,7 +83,7 @@ it('rejects injected charge declarations after backward movement before side eff
   });
 });
 
-it('rejects injected charge declarations after jump movement before side effects', () => {
+it('declares no charge after jump movement', () => {
   const jumpCharge = runPhase('charge', {
     attacker: {
       movementThisTurn: MovementType.Jump,
@@ -105,14 +91,7 @@ it('rejects injected charge declarations after jump movement before side effects
     },
   });
 
-  expect(resolvedPayload(jumpCharge.events)).toMatchObject({
-    attackType: 'charge',
-    roll: 0,
-    toHitNumber: Infinity,
-    hit: false,
-    damage: 0,
-    location: 'ChargeJumpMovement',
-  });
+  expect(jumpCharge.events).toEqual([]);
   expect(damageEventsFor(jumpCharge.events, 'opponent-1')).toHaveLength(0);
   expect(damageEventsFor(jumpCharge.events, 'player-1')).toHaveLength(0);
   expect(jumpCharge.result.units['opponent-1'].pendingPSRs).toHaveLength(0);

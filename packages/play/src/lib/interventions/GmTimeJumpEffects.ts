@@ -16,6 +16,7 @@ const PERSON_NUMBERS = [
   ['campaignKills', 'kills'],
   ['campaignMissions', 'missions'],
   ['loyalty', 'loyalty'],
+  ['fatigue', 'fatigue'],
 ] as const;
 
 /** One line for each person `after` differs from `before` in. */

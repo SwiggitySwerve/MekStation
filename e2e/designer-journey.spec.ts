@@ -61,7 +61,7 @@ async function download(page: Page, format: 'MTF' | 'BLK'): Promise<IUnitFile> {
       if (await card.getByRole('alert').isVisible()) {
         await expect(card.getByRole('alert')).toContainText('has differences');
         await expect(card.getByRole('listitem').first()).toBeVisible();
-        await card.getByRole('button', { name: 'Download anyway' }).click();
+        await card.getByRole('button', { name: 'Download Anyway' }).click();
       }
       await expect(card.getByRole('status')).toContainText('Downloaded');
     })(),
@@ -87,7 +87,7 @@ async function importDesign(
   await page.goto('/units');
   await page.getByRole('button', { name: 'Import Unit', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Import Unit', exact: true });
-  await dialog.getByLabel('Unit file', { exact: true }).setInputFiles(file);
+  await dialog.getByLabel('Unit File', { exact: true }).setInputFiles(file);
   const submit = async () => {
     const [response] = await Promise.all([
       page.waitForResponse(
@@ -103,7 +103,7 @@ async function importDesign(
   };
   if (rename) {
     expect(await submit()).toBe(409);
-    const variant = dialog.getByLabel('New variant');
+    const variant = dialog.getByLabel('New Variant');
     await expect(variant).not.toHaveValue('');
     await variant.fill(rename);
   }
@@ -115,7 +115,7 @@ async function importDesign(
 
 async function verifyAtlasComparison(page: Page) {
   const comparison = page.getByTestId('design-comparison');
-  await expect(comparison).toContainText('Recorded original', {
+  await expect(comparison).toContainText('Recorded Original', {
     timeout: 30_000,
   });
   await expect(comparison).toContainText('Atlas AS7-D');
@@ -225,7 +225,7 @@ test('customize stock, compare one change, download and reimport without overwri
   try {
     await page.goto('/compendium/units/atlas-as7-d');
     await expect(
-      page.getByRole('link', { name: 'Compare with saved design' }),
+      page.getByRole('link', { name: 'Compare With Saved Design' }),
     ).toHaveAttribute('href', /base=stock%3Aatlas-as7-d/);
     await page.getByRole('button', { name: 'Customize', exact: true }).click();
     await expect(page).toHaveURL(/\/customizer\/[0-9a-f-]+\//, {
@@ -249,7 +249,7 @@ test('customize stock, compare one change, download and reimport without overwri
     expect(source).toContain('LA armor:' + CUSTOM_LEFT_ARM);
     expect(source).toContain('RA armor:' + STOCK.arm);
     await page
-      .getByRole('link', { name: 'Compare design', exact: true })
+      .getByRole('link', { name: 'Compare Design', exact: true })
       .click();
     await expect(page).toHaveURL(/designVersion=1/);
     await verifyAtlasComparison(page);
@@ -263,13 +263,13 @@ test('customize stock, compare one change, download and reimport without overwri
     const main = page.getByRole('main');
     const result = page.getByTestId('design-comparison');
     const pickers = page.getByTestId('design-compare-pickers');
-    const all = result.getByRole('button', { name: 'Show all' });
+    const all = result.getByRole('button', { name: 'Show All' });
     await expect(all).toBeInViewport({ ratio: 1 });
     await capture(page, info, 'atlas-mobile-comparison');
     await expectContentFits(main);
     await expectNoAxeViolations(page, result);
     await all.click();
-    const changes = result.getByRole('button', { name: 'Changes only' });
+    const changes = result.getByRole('button', { name: 'Changes Only' });
     await expect(result.getByRole('row', { name: /Tonnage/ })).toBeVisible();
     await expect(result.getByRole('row', { name: /Head/ })).toBeVisible();
     for (const width of [390, 360, 320, 412]) {
@@ -315,7 +315,7 @@ test('customize stock, compare one change, download and reimport without overwri
     await expect(
       pickers.getByRole('button', { name: 'Original', exact: true }),
     ).toHaveAttribute('aria-pressed', 'true');
-    await expect(result).toContainText('Recorded original');
+    await expect(result).toContainText('Recorded Original');
     const search = page.waitForResponse(
       (response) =>
         response
@@ -382,7 +382,7 @@ test('customize stock, compare one change, download and reimport without overwri
   }
 });
 
-test('a vehicle BLK opens on a phone and remains separate from Solo enrollment @customizer', async ({
+test('a vehicle BLK opens on a phone and can join a Solo campaign @customizer', async ({
   page,
   request,
 }, info) => {
@@ -408,8 +408,7 @@ test('a vehicle BLK opens on a phone and remains separate from Solo enrollment @
         .getByRole('listitem', { name: 'Combat', exact: true })
         .getByText('Eligible', { exact: true }),
     ).toBeVisible();
-    await expect(solo.getByText('Not Eligible', { exact: true })).toBeVisible();
-    await expect(solo.locator('[data-next-step]')).not.toBeEmpty();
+    await expect(solo.getByText('Eligible', { exact: true })).toBeVisible();
     await expect(solo).not.toContainText('Quick Game');
     await expect(
       page.getByRole('listitem', { name: 'Combat', exact: true }),
