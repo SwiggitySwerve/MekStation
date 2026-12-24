@@ -584,3 +584,24 @@ it('can withdraw an unlaunched order and continue with the same roster', async (
     missions: [],
   });
 });
+it('hires by offer id alone, and tells the owner why an offer is refused', async () => {
+  const credential = await create();
+  const desk: ISoloOperationDesk = (await call(undefined, credential)).body
+    .desk;
+  const [offer] = desk.hiring!;
+  const proposal = { kind: 'Hire', expected: desk.head, offerId: offer.id };
+  expect(await call({ ...proposal, hireCost: 0 }, credential)).toMatchObject({
+    status: 400,
+  });
+  expect(
+    await call({ ...proposal, offerId: 'nobody' }, credential),
+  ).toMatchObject({
+    status: 422,
+    body: { code: 'HIRING_REFUSED', error: 'Offer not found' },
+  });
+  expect((await call(undefined, credential)).body.desk).toEqual(desk);
+  const hired = await call(proposal, credential);
+  expect(hired.body.desk.balance).toBe(desk.balance - offer.hireCost);
+  restart();
+  expect((await call(proposal, credential)).body.desk).toEqual(hired.body.desk);
+});

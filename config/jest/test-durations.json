@@ -1376,6 +1376,7 @@
   "packages/server/src/lib/campaign/authority/__tests__/campaignSourceReplayFence.test.ts": 3660,
   "packages/server/src/lib/campaign/authority/__tests__/soloAssignment.test.ts": 5590,
   "packages/server/src/lib/campaign/authority/__tests__/soloEnrollment.test.ts": 5040,
+  "packages/server/src/lib/campaign/authority/__tests__/soloHiring.test.ts": 1100,
   "packages/server/src/lib/campaign/authority/__tests__/soloHouseRules.test.ts": 2110,
   "packages/server/src/lib/campaign/authority/__tests__/soloJournal.proofCache.test.ts": 15400,
   "packages/server/src/lib/campaign/authority/__tests__/soloJournalProofCache.unit.test.ts": 1180,
