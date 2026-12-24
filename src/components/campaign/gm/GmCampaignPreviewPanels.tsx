@@ -2,7 +2,7 @@ import React from 'react';
 
 import type { Transaction } from '@/types/campaign/Transaction';
 
-import { Badge } from '@/components/ui';
+import { Badge, Notice } from '@/components/ui';
 
 import type { GmLedgerPreview } from './GmCampaignInterventionControlPlane.helpers';
 
@@ -80,14 +80,13 @@ export function GmPreviewPanel({
           )}
         </span>
       </div>
-      {approvalReason ? (
-        <p
-          className="mt-3 text-sm text-amber-300"
-          data-testid="gm-ledger-approval-reason"
-        >
-          {approvalReason}
-        </p>
-      ) : null}
+      <Notice
+        tone="warning"
+        className="mt-3"
+        data-testid="gm-ledger-approval-reason"
+      >
+        {approvalReason}
+      </Notice>
       <p
         className="text-text-theme-primary mt-3 text-sm"
         data-testid="gm-ledger-preview-summary"
@@ -245,18 +244,16 @@ export function ManualTakeoverPanel({
   readonly manualTakeover: ManualTakeoverState;
 }): React.ReactElement {
   return (
-    <div
-      className="border-border-theme bg-surface-base rounded-md border p-4"
+    <Notice
+      tone="warning"
+      title={manualTakeover.reason}
       data-testid="gm-ledger-manual-status"
     >
-      <p className="text-text-theme-primary text-sm font-semibold">
-        {manualTakeover.reason}
-      </p>
-      <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-amber-300">
+      <ul className="mt-1 list-disc space-y-1 pl-5">
         {manualTakeover.conflicts.map((conflict) => (
           <li key={conflict}>{conflict}</li>
         ))}
       </ul>
-    </div>
+    </Notice>
   );
 }

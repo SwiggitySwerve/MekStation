@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 
+import { Button, Input, Select } from '@/components/ui';
 import { getActiveCampaignSyncTransport } from '@/lib/campaign/coop/campaignSyncTransport';
 import {
   forgetCoopCredential,
@@ -16,8 +17,6 @@ import {
   type ILocalSeatPublic,
 } from '@/lib/campaign/coop/localSeatCredentialStore';
 
-const control =
-  'border-border-theme bg-surface-deep rounded border px-3 py-2 disabled:opacity-50';
 const names: Record<CoopCredentialChoice, string> = {
   primary: 'Primary vault identity',
   seat1: 'Local seat 1',
@@ -46,7 +45,6 @@ function CredentialDisclosure(): React.ReactElement {
 
 /** Next-join preference only; opening or changing this control never mints. */
 export function LocalSeatCredentialPanel(): React.ReactElement {
-  const id = useId();
   const [choice, setChoice] = useState<CoopCredentialChoice | null>(null);
   const [seats, setSeats] = useState<ILocalSeatPublic[]>([]);
   const [loaded, setLoaded] = useState(false);
@@ -110,35 +108,29 @@ export function LocalSeatCredentialPanel(): React.ReactElement {
       aria-label="Co-op credential choice"
       className="border-border-theme bg-surface-deep/50 mb-6 rounded-lg border px-4 py-3"
     >
-      <label htmlFor={id} className="mb-2 block">
-        This browser profile joins as
-      </label>
-      <select
-        id={id}
-        className={control}
-        value={choice ?? ''}
-        disabled={busy || choice === null}
-        onChange={(event) => choose(event.target.value)}
-      >
-        {choice === null && (
-          <option value="">Credential choice unavailable</option>
-        )}
-        {Object.entries(names).map(([value, label]) => (
-          <option key={value} value={value}>
-            {label}
-          </option>
-        ))}
-      </select>
-      <button
-        type="button"
-        className={`${control} ml-2`}
-        disabled={busy}
-        onClick={() => void refresh()}
-      >
-        {busy
-          ? 'Loading local seats…'
-          : 'Show / refresh local seat availability'}
-      </button>
+      <div className="flex flex-wrap items-end gap-2">
+        <div className="max-w-xs">
+          <Select
+            label="This Browser Profile Joins As"
+            variant="compact"
+            value={choice ?? ''}
+            disabled={busy || choice === null}
+            onChange={(event) => choose(event.target.value)}
+            placeholder={
+              choice === null ? 'Credential choice unavailable' : undefined
+            }
+            options={Object.entries(names).map(([value, label]) => ({
+              value,
+              label,
+            }))}
+          />
+        </div>
+        <Button size="sm" disabled={busy} onClick={() => void refresh()}>
+          {busy
+            ? 'Loading local seats…'
+            : 'Show / Refresh Local Seat Availability'}
+        </Button>
+      </div>
       {loaded && (
         <ul className="mt-2" aria-label="Public local seat availability">
           {seats.map((seat) => (
@@ -159,11 +151,11 @@ export function LocalSeatCredentialPanel(): React.ReactElement {
         This public preference persists in this browser profile. Passwords are
         entered only when joining or renewing. Use a separate browser profile
         for each player. Forgetting this preference does not sign out a match;
-        use its “Forget choice and match sign-in” control to remove its bearer.
+        use its “Forget Choice and Match Sign-In” control to remove its bearer.
       </p>
-      <button
-        type="button"
-        className={`${control} mt-2`}
+      <Button
+        size="sm"
+        className="mt-2"
         disabled={busy}
         onClick={() => {
           if (working.current) return;
@@ -178,8 +170,8 @@ export function LocalSeatCredentialPanel(): React.ReactElement {
           }
         }}
       >
-        Forget next-join choice
-      </button>
+        Forget Next-Join Choice
+      </Button>
       <CredentialDisclosure />
       <p role="status" aria-live="polite" className="mt-2">
         {message}
@@ -329,27 +321,28 @@ export function CoopCredentialRenewal({
           <p className="mt-2">
             Joined as {names[status.choice]} — {status.playerId}
           </p>
-          <label htmlFor={id} className="mt-2 mb-1 block">
-            Password for {names[status.choice]}
-          </label>
-          <input
-            id={id}
-            ref={password}
-            type="password"
-            autoComplete="current-password"
-            required
-            maxLength={512}
-            disabled={busy}
-            className={control}
-            aria-describedby={`${id}-policy`}
-          />
-          <button type="submit" className={`${control} ml-2`} disabled={busy}>
-            {busy
-              ? 'Renewing…'
-              : expired
-                ? 'Recover and reload'
-                : 'Renew and reload'}
-          </button>
+          <div className="mt-2 flex flex-wrap items-end gap-2">
+            <div className="max-w-xs">
+              <Input
+                label={`Password for ${names[status.choice]}`}
+                variant="compact"
+                ref={password}
+                type="password"
+                autoComplete="current-password"
+                required
+                maxLength={512}
+                disabled={busy}
+                aria-describedby={`${id}-policy`}
+              />
+            </div>
+            <Button type="submit" size="sm" variant="primary" disabled={busy}>
+              {busy
+                ? 'Renewing…'
+                : expired
+                  ? 'Recover and Reload'
+                  : 'Renew and Reload'}
+            </Button>
+          </div>
         </form>
       )}
       <p id={`${id}-policy`} className="mt-2">
@@ -363,14 +356,9 @@ export function CoopCredentialRenewal({
         reclaim with its new password; the GM must admit its new player
         identity. A replacement player is refused here.
       </p>
-      <button
-        type="button"
-        className={`${control} mt-2`}
-        disabled={busy}
-        onClick={forget}
-      >
-        Forget choice and match sign-in; return to co-op entry
-      </button>
+      <Button size="sm" className="mt-2" disabled={busy} onClick={forget}>
+        Forget Choice and Match Sign-In; Return to Co-op Entry
+      </Button>
       <p className="mt-2">
         Forgetting removes this profile’s choice, this match’s public binding
         and saved bearer; it does not revoke server credentials or remove

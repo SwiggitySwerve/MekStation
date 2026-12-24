@@ -24,6 +24,10 @@ import React from 'react';
 import type { ICampaignGrant } from '@/lib/campaign/grants/ICampaignGrantStore';
 import type { CampaignAuthority } from '@/types/campaign/SerializedCampaign';
 
+import { CampaignPanel } from '@/components/campaign/CampaignPanel';
+import { CampaignRow } from '@/components/campaign/CampaignRow';
+import { Badge, Button, Notice } from '@/components/ui';
+
 export interface CampaignSharePanelProps {
   /**
    * Stored D2 authority for the campaign being viewed. Null for a legacy
@@ -50,39 +54,38 @@ function grantRow(
 ): React.ReactElement {
   const revoked = grant.revokedAt != null;
   return (
-    <li
-      key={grant.grantId}
-      data-testid={`share-grant-${grant.grantId}`}
-      className="border-border-theme bg-surface-base/60 flex items-center justify-between gap-3 rounded border px-3 py-2"
-    >
-      <div className="min-w-0">
-        <p className="text-text-theme-primary truncate text-sm">
-          {grant.participantId}
-        </p>
+    <li key={grant.grantId} data-testid={`share-grant-${grant.grantId}`}>
+      <CampaignRow
+        level={4}
+        title={grant.participantId}
+        actions={
+          revoked ? (
+            <Badge
+              data-testid={`share-grant-revoked-${grant.grantId}`}
+              variant="muted"
+              size="sm"
+            >
+              revoked
+            </Badge>
+          ) : (
+            <Button
+              variant="danger"
+              size="sm"
+              data-testid={`share-grant-revoke-${grant.grantId}`}
+              onClick={() => onRevoke(grant.grantId)}
+            >
+              Revoke
+            </Button>
+          )
+        }
+      >
         <p
           data-testid={`share-grant-scopes-${grant.grantId}`}
           className="text-text-theme-secondary truncate font-mono text-xs"
         >
           {grant.scopes.join(', ')}
         </p>
-      </div>
-      {revoked ? (
-        <span
-          data-testid={`share-grant-revoked-${grant.grantId}`}
-          className="bg-surface-raised/60 text-text-theme-secondary rounded px-2 py-0.5 text-xs"
-        >
-          revoked
-        </span>
-      ) : (
-        <button
-          type="button"
-          data-testid={`share-grant-revoke-${grant.grantId}`}
-          onClick={() => onRevoke(grant.grantId)}
-          className="rounded-lg border border-red-700 bg-red-950/40 px-3 py-1 text-xs font-medium text-red-200 hover:bg-red-900/40"
-        >
-          Revoke
-        </button>
-      )}
+      </CampaignRow>
     </li>
   );
 }
@@ -110,13 +113,10 @@ export function CampaignSharePanel(
   if (legacyUnadopted) {
     return (
       <section data-testid="campaign-share-panel" className="mt-4">
-        <p
-          data-testid="campaign-share-legacy-notice"
-          className="rounded-lg border border-amber-700 bg-amber-900/30 p-3 text-xs text-amber-200"
-        >
+        <Notice tone="warning" data-testid="campaign-share-legacy-notice">
           This campaign is a legacy copy stored only in this browser. Adopt it
           onto this server to share it with other players.
-        </p>
+        </Notice>
       </section>
     );
   }
@@ -126,22 +126,21 @@ export function CampaignSharePanel(
   if (authority.role === 'replica') {
     return (
       <section data-testid="campaign-share-panel" className="mt-4">
-        <p
-          data-testid="campaign-share-replica-notice"
-          className="rounded-lg border border-sky-700 bg-sky-900/30 p-3 text-xs text-sky-200"
-        >
+        <Notice tone="info" data-testid="campaign-share-replica-notice">
           This is a shared copy of a campaign hosted elsewhere. Sharing and
           revoking are done by the campaign owner.
-        </p>
+        </Notice>
       </section>
     );
   }
 
   return (
-    <section data-testid="campaign-share-panel" className="mt-4">
-      <h3 className="text-text-theme-secondary mb-2 text-xs font-semibold tracking-wide uppercase">
-        Shared access
-      </h3>
+    <CampaignPanel
+      title="Shared Access"
+      level={3}
+      data-testid="campaign-share-panel"
+      className="mt-4"
+    >
       {grants.length === 0 ? (
         <p
           data-testid="campaign-share-empty"
@@ -154,6 +153,6 @@ export function CampaignSharePanel(
           {grants.map((grant) => grantRow(grant, onRevoke))}
         </ul>
       )}
-    </section>
+    </CampaignPanel>
   );
 }

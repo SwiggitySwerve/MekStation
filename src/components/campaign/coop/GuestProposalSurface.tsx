@@ -27,6 +27,10 @@ import type { ICampaignLifecyclePosture } from '@/lib/campaign/lifecycle/campaig
 import type { ICampaignIntent } from '@/types/campaign/CampaignSync';
 import type { ICommandAuthorityProjection } from '@/types/command-screen';
 
+import { CampaignPanel } from '@/components/campaign/CampaignPanel';
+import { CampaignRow } from '@/components/campaign/CampaignRow';
+import { Badge, Button, Notice } from '@/components/ui';
+
 import type { IGuestProposalsApi } from './useGuestProposals';
 
 import { CampaignSyncStateBanner } from './CampaignSyncStateBanner';
@@ -87,16 +91,18 @@ export interface GuestProposalSurfaceProps {
 // =============================================================================
 
 /**
- * Tailwind classes per resolution status. A vetoed proposal is amber (a
- * GM decision); a mechanically-rejected proposal is red (an impossible
- * action) — the two are deliberately visually distinct (spec).
+ * Badge colour per resolution status. A vetoed proposal is amber (a GM
+ * decision); a mechanically-rejected proposal is red (an impossible action) —
+ * the two are deliberately visually distinct (spec).
  */
-const STATUS_STYLES: Record<string, string> = {
-  pending: 'border-sky-500/40 bg-sky-500/10 text-sky-300',
-  committed: 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300',
-  vetoed: 'border-amber-500/40 bg-amber-500/10 text-amber-300',
-  'mechanically-rejected': 'border-red-500/40 bg-red-500/10 text-red-300',
-  'submission-failed': 'border-red-500/40 bg-red-500/10 text-red-300',
+const STATUS_VARIANTS: Partial<
+  Record<string, 'sky' | 'emerald' | 'amber' | 'red'>
+> = {
+  pending: 'sky',
+  committed: 'emerald',
+  vetoed: 'amber',
+  'mechanically-rejected': 'red',
+  'submission-failed': 'red',
 };
 
 /**
@@ -135,14 +141,12 @@ export function GuestProposalSurface({
     .find((entry) => entry.status !== 'pending');
 
   return (
-    <section
+    <CampaignPanel
+      title="Campaign Actions (Guest)"
+      level={3}
       data-testid="guest-proposal-surface"
-      className={`border-border-theme bg-surface-deep/60 rounded-xl border p-4 ${className}`}
+      className={className}
     >
-      <h3 className="text-text-theme-secondary mb-3 text-sm font-semibold tracking-wide uppercase">
-        Campaign Actions (Guest)
-      </h3>
-
       {/* Always rendered when a replica is behind this surface, including
           while everything is fine: a banner that only appears on trouble
           teaches a player that its absence means nothing. */}
@@ -174,7 +178,23 @@ export function GuestProposalSurface({
           the server answers again - which is what makes it safe to offer
           to an actor whose last command was refused. */}
       {syncPosture?.recovery && (
-        <div className="border-border-theme bg-surface-deep/60 text-text-theme-secondary mb-3 rounded-lg border p-3 text-xs">
+        <Notice
+          tone="info"
+          className="mb-3"
+          action={
+            syncPosture.recovery.actionable && (
+              <Button
+                size="sm"
+                variant="primary"
+                data-testid="guest-lifecycle-recovery"
+                data-recovery-code={syncPosture.recovery.code}
+                onClick={onClearLifecycleRefusal}
+              >
+                {syncPosture.recovery.label}
+              </Button>
+            )
+          }
+        >
           <p data-testid="guest-lifecycle-recovery-description">
             {syncPosture.recovery.description}
           </p>
@@ -192,28 +212,17 @@ export function GuestProposalSurface({
           )}
           {/* A rebuild has nothing to press - see the GM surface's note.
               The recovery is stated either way; only the affordance
-              differs, because only sometimes is the guest the one who
-              can act. */}
-          {syncPosture.recovery.actionable ? (
-            <button
-              type="button"
-              data-testid="guest-lifecycle-recovery"
-              data-recovery-code={syncPosture.recovery.code}
-              onClick={onClearLifecycleRefusal}
-              className="mt-2 rounded-lg border border-sky-500/50 bg-sky-600/20 px-3 py-1.5 text-sm font-medium text-sky-200 hover:bg-sky-600/30"
-            >
-              {syncPosture.recovery.label}
-            </button>
-          ) : (
+              differs. */}
+          {!syncPosture.recovery.actionable && (
             <p
               data-testid="guest-lifecycle-recovery-wait"
               data-recovery-code={syncPosture.recovery.code}
-              className="text-text-theme-primary mt-2 text-sm font-medium"
+              className="mt-2 font-medium"
             >
               {syncPosture.recovery.label}
             </p>
           )}
-        </div>
+        </Notice>
       )}
 
       {authorityProjection && (
@@ -221,25 +230,26 @@ export function GuestProposalSurface({
           data-testid="guest-command-authority-projection"
           className="mb-3 flex flex-wrap gap-2 text-xs"
         >
-          <span
+          <Badge
             data-testid="guest-command-authority-summary"
-            className="rounded border border-sky-700/70 bg-sky-950/50 px-2 py-1 text-sky-200"
+            variant="sky"
+            className="!whitespace-normal"
           >
             {authorityProjection.summary}
-          </span>
-          <span
+          </Badge>
+          <Badge
             data-testid="guest-command-authority-path"
-            className="border-border-theme bg-surface-deep/60 text-text-theme-secondary rounded border px-2 py-1"
+            className="!whitespace-normal"
           >
             {authorityProjection.commandPath}
-          </span>
+          </Badge>
           {authorityProjection.publicResultOnly && (
-            <span
+            <Badge
               data-testid="guest-command-authority-public-only"
-              className="rounded border border-emerald-700/70 bg-emerald-950/40 px-2 py-1 text-emerald-200"
+              variant="emerald"
             >
               Public results
-            </span>
+            </Badge>
           )}
         </div>
       )}
@@ -265,15 +275,13 @@ export function GuestProposalSurface({
             const reasonId = `guest-action-${action.kind}-reason`;
             return (
               <span key={action.kind} className="flex flex-col gap-1">
-                <button
-                  type="button"
+                <Button
                   data-testid={`guest-action-${action.kind}`}
                   disabled
                   aria-describedby={reasonId}
-                  className="border-border-theme bg-surface-base text-text-theme-muted cursor-not-allowed rounded-lg border px-3 py-2 text-sm font-medium"
                 >
                   {action.label}
-                </button>
+                </Button>
                 <span
                   id={reasonId}
                   data-testid={reasonId}
@@ -286,9 +294,10 @@ export function GuestProposalSurface({
           }
           const unavailable = pending || blockedByPosture;
           return (
-            <button
+            <Button
               key={action.kind}
               type="button"
+              variant="primary"
               data-testid={`guest-action-${action.kind}`}
               disabled={unavailable}
               // The half that reaches a screen reader. `data-sync-blocked`
@@ -300,22 +309,17 @@ export function GuestProposalSurface({
               onClick={() => {
                 void api.submit(action.buildIntent());
               }}
-              className={
-                unavailable
-                  ? 'border-border-theme bg-surface-base text-text-theme-muted cursor-not-allowed rounded-lg border px-3 py-2 text-sm font-medium'
-                  : 'rounded-lg border border-sky-500/50 bg-sky-600/20 px-3 py-2 text-sm font-medium text-sky-200 hover:bg-sky-600/30'
-              }
             >
               {action.label}
               {pending && (
                 <span
                   data-testid={`guest-action-${action.kind}-pending`}
-                  className="ml-2 text-xs text-sky-400"
+                  className="text-xs"
                 >
                   Pending GM…
                 </span>
               )}
-            </button>
+            </Button>
           );
         })}
       </div>
@@ -348,22 +352,26 @@ export function GuestProposalSurface({
             <li
               key={tracked.proposal.proposalId}
               data-testid={`guest-proposal-${tracked.status}`}
-              className={`rounded-lg border px-3 py-2 text-xs ${
-                STATUS_STYLES[tracked.status] ?? STATUS_STYLES.pending
-              }`}
             >
-              <span className="font-medium">
-                {tracked.proposal.intent.kind}
-              </span>
-              {tracked.status === 'pending' ? (
-                <span className="ml-2">Awaiting GM decision…</span>
-              ) : (
-                <span className="ml-2">{tracked.outcomeLabel}</span>
-              )}
+              <CampaignRow
+                level={4}
+                title={tracked.proposal.intent.kind}
+                actions={
+                  <Badge
+                    variant={STATUS_VARIANTS[tracked.status] ?? 'sky'}
+                    size="sm"
+                    className="!whitespace-normal"
+                  >
+                    {tracked.status === 'pending'
+                      ? 'Awaiting GM decision…'
+                      : tracked.outcomeLabel}
+                  </Badge>
+                }
+              />
             </li>
           ))}
         </ul>
       )}
-    </section>
+    </CampaignPanel>
   );
 }

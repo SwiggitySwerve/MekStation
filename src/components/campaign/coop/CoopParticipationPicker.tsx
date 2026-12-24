@@ -17,6 +17,9 @@ import React from 'react';
 
 import type { CoopParticipationChoice } from '@/types/campaign/CoopCampaign';
 
+import { CampaignPanel } from '@/components/campaign/CampaignPanel';
+import { Notice } from '@/components/ui';
+
 // =============================================================================
 // Props
 // =============================================================================
@@ -89,14 +92,12 @@ export function CoopParticipationPicker({
     value === 'command-hq' && otherPlayerChoice === 'command-hq';
 
   return (
-    <section
+    <CampaignPanel
+      title={`${playerName} — Mission Participation`}
+      level={3}
       data-testid="coop-participation-picker"
-      className={`border-border-theme bg-surface-deep/60 rounded-xl border p-4 ${className}`}
+      className={className}
     >
-      <h3 className="text-text-theme-secondary mb-3 text-sm font-semibold tracking-wide uppercase">
-        {playerName} — Mission Participation
-      </h3>
-
       <div className="space-y-2">
         {OPTIONS.map((option) => {
           const selected = option.choice === value;
@@ -135,14 +136,15 @@ export function CoopParticipationPicker({
       {children && <div className="mt-3">{children}</div>}
 
       {wouldBlockLaunch && (
-        <p
+        <Notice
+          tone="warning"
           data-testid="participation-block-warning"
-          className="mt-3 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-300"
+          className="mt-3"
         >
           Both commanders are in Command HQ — at least one must deploy or the
           mission cannot launch.
-        </p>
+        </Notice>
       )}
-    </section>
+    </CampaignPanel>
   );
 }

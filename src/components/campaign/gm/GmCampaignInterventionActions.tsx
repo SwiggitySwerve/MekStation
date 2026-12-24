@@ -4,7 +4,7 @@ import type { Transaction } from '@/types/campaign/Transaction';
 import type { IStarSystem } from '@/types/starmap/StarSystem';
 
 import { StarSystemSearch } from '@/components/campaign/StarSystemSearch';
-import { Button, Input, Select } from '@/components/ui';
+import { Button, Input, Notice, Select } from '@/components/ui';
 
 import type {
   GmRecordFixType,
@@ -333,15 +333,9 @@ export function GmCampaignInterventionActions({
           data-testid="gm-ledger-reason"
         />
       </div>
-      {error ? (
-        <p
-          role="alert"
-          className="w-full text-sm text-amber-300"
-          data-testid="gm-ledger-input-error"
-        >
-          {error}
-        </p>
-      ) : null}
+      <Notice className="w-full" data-testid="gm-ledger-input-error">
+        {error}
+      </Notice>
       {/* Exactly ONE filled primary per state (doctrine / re-audit VD-02):
           before a preview exists, generating one is the decisive act; once a
           preview is ready (or requires takeover), the resolution action takes
@@ -360,7 +354,7 @@ export function GmCampaignInterventionActions({
         disabled={!canGenerate}
         data-testid="gm-ledger-preview-btn"
       >
-        Generate correction
+        Generate Correction
       </Button>
       <Button
         type="button"
@@ -370,7 +364,7 @@ export function GmCampaignInterventionActions({
         disabled={!canApprove}
         data-testid="gm-ledger-approve-btn"
       >
-        Approve cascade
+        Approve Cascade
       </Button>
       {/* Destructive takeover is deliberately LOW-salience: outline styling,
           separated to the row's end — never a third filled CTA competing with
@@ -383,7 +377,7 @@ export function GmCampaignInterventionActions({
           onClick={onManualTakeover}
           data-testid="gm-ledger-manual-btn"
         >
-          Take manual control
+          Take Manual Control
         </Button>
       ) : null}
     </div>

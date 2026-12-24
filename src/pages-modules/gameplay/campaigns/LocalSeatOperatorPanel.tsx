@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react';
 
+import { Button, Checkbox, Input, Select } from '@/components/ui';
 import {
   listLocalSeats,
   LocalSeatRequestError,
@@ -7,9 +8,6 @@ import {
   type ILocalSeatPublic,
   type LocalSeatId,
 } from '@/lib/campaign/coop/localSeatCredentialStore';
-
-const control =
-  'border-border-theme bg-surface-deep rounded border px-3 py-2 disabled:opacity-50';
 
 /** Unknown outcomes (network/5xx) and stale or absent seats need fresh state first. */
 function needsRefresh(error: LocalSeatRequestError): boolean {
@@ -129,9 +127,8 @@ export function LocalSeatOperatorPanel(): React.ReactElement {
   }
   return (
     <section className="border-border-theme bg-surface-deep/50 mb-6 rounded-lg border px-4 py-3">
-      <button
-        type="button"
-        className={control}
+      <Button
+        size="sm"
         disabled={busy}
         aria-expanded={open}
         onClick={() => {
@@ -139,8 +136,8 @@ export function LocalSeatOperatorPanel(): React.ReactElement {
           else void load();
         }}
       >
-        Manage local seats
-      </button>
+        Manage Local Seats
+      </Button>
       {open && (
         <div className="mt-3 space-y-3">
           <p>
@@ -163,14 +160,9 @@ export function LocalSeatOperatorPanel(): React.ReactElement {
             ))}
           </ul>
           {message && <p role="alert">{message}</p>}
-          <button
-            type="button"
-            className={control}
-            disabled={busy}
-            onClick={() => void load()}
-          >
-            Retry refresh
-          </button>
+          <Button size="sm" disabled={busy} onClick={() => void load()}>
+            Retry Refresh
+          </Button>
           <form
             onSubmit={(event) => {
               event.preventDefault();
@@ -178,80 +170,67 @@ export function LocalSeatOperatorPanel(): React.ReactElement {
             }}
           >
             <fieldset disabled={busy || !ready} className="space-y-3">
-              <legend>Local seat credentials</legend>
-              <label className="block">
-                Local seat
-                <select
-                  className={control}
-                  value={seatId}
-                  onChange={(event) => {
-                    const selected = seats.find(
-                      (seat) => seat.seatId === event.target.value,
-                    );
-                    if (selected) select(selected);
-                  }}
-                >
-                  {seats.map((seat) => (
-                    <option key={seat.seatId} value={seat.seatId}>
-                      {seat.seatId}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="block">
-                Seat label
-                <input
-                  className={control}
-                  value={label}
-                  required
-                  maxLength={64}
-                  onChange={(event) => setLabel(event.target.value)}
-                />
-              </label>
-              {(
-                [
-                  ['Primary vault password', primary],
-                  ['New seat password', password],
-                ] as const
-              ).map(([title, ref]) => (
-                <label key={title} className="block">
-                  {title}
-                  <input
-                    className={control}
-                    ref={ref}
-                    type="password"
-                    autoComplete={
-                      ref === primary ? 'current-password' : 'new-password'
-                    }
-                    minLength={ref === password ? 8 : undefined}
-                  />
-                </label>
-              ))}
+              <legend>Local Seat Credentials</legend>
+              <Select
+                label="Local Seat"
+                variant="compact"
+                value={seatId}
+                options={seats.map((seat) => ({
+                  value: seat.seatId,
+                  label: seat.seatId,
+                }))}
+                onChange={(event) => {
+                  const selected = seats.find(
+                    (seat) => seat.seatId === event.target.value,
+                  );
+                  if (selected) select(selected);
+                }}
+              />
+              <Input
+                label="Seat Label"
+                variant="compact"
+                value={label}
+                required
+                maxLength={64}
+                onChange={(event) => setLabel(event.target.value)}
+              />
+              <Input
+                label="Primary Vault Password"
+                variant="compact"
+                ref={primary}
+                type="password"
+                autoComplete="current-password"
+              />
+              <Input
+                label="New Seat Password"
+                variant="compact"
+                ref={password}
+                type="password"
+                autoComplete="new-password"
+                minLength={8}
+              />
               {reprovision && (
-                <label className="block">
-                  <input
-                    type="checkbox"
-                    checked={confirmed}
-                    onChange={(event) => setConfirmed(event.target.checked)}
-                  />{' '}
-                  Re-provisioning gives this seat a new identity. The GM must
-                  admit it again and the old player stays a member until
-                  removed.
-                </label>
+                <Checkbox
+                  label="Re-provisioning gives this seat a new identity. The GM must admit it again and the old player stays a member until removed."
+                  checked={confirmed}
+                  onChange={setConfirmed}
+                />
               )}
-              <button className={control} type="submit">
-                {reprovision
-                  ? 'Re-provision seat (new identity)'
-                  : 'Provision seat'}
-              </button>
-              <button
-                className={control}
-                type="button"
-                disabled={!reprovision}
-                onClick={() => void submit('revoke')}
-              >
-                Revoke seat
-              </button>
+              <div className="flex flex-wrap gap-2">
+                <Button type="submit" size="sm" variant="primary">
+                  {reprovision
+                    ? 'Re-provision Seat (New Identity)'
+                    : 'Provision Seat'}
+                </Button>
+                <Button
+                  size="sm"
+                  variant="danger"
+                  disabled={!reprovision}
+                  onClick={() => void submit('revoke')}
+                >
+                  Revoke Seat
+                </Button>
+              </div>
             </fieldset>
           </form>
         </div>

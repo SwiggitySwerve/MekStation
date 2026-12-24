@@ -231,7 +231,7 @@ describe('LocalSeatCredentialPanel chooser (LS12-LS15)', () => {
       name: 'Co-op credential choice',
     });
     const chooser = within(region).getByRole('combobox', {
-      name: 'This browser profile joins as',
+      name: 'This Browser Profile Joins As',
     }) as HTMLSelectElement;
     expect(
       Array.from(chooser.options).map((o) => [o.value, o.textContent]),
@@ -254,7 +254,7 @@ describe('LocalSeatCredentialPanel chooser (LS12-LS15)', () => {
     );
     fireEvent.click(
       within(region).getByRole('button', {
-        name: 'Show / refresh local seat availability',
+        name: 'Show / Refresh Local Seat Availability',
       }),
     );
     expect(await within(region).findByRole('alert')).toHaveTextContent(
@@ -280,7 +280,7 @@ describe('LocalSeatCredentialPanel chooser (LS12-LS15)', () => {
     );
     fireEvent.click(
       within(region).getByRole('button', {
-        name: 'Show / refresh local seat availability',
+        name: 'Show / Refresh Local Seat Availability',
       }),
     );
     expect(await within(region).findByRole('alert')).toHaveTextContent(
@@ -331,7 +331,7 @@ describe('LocalSeatCredentialPanel chooser (LS12-LS15)', () => {
     expect(fetchMock).not.toHaveBeenCalled();
 
     fireEvent.click(
-      screen.getByRole('button', { name: 'Forget next-join choice' }),
+      screen.getByRole('button', { name: 'Forget Next-Join Choice' }),
     );
     expect(screen.getByRole('combobox')).toHaveValue('primary');
     expect(screen.getByRole('combobox')).toBeEnabled();
@@ -346,7 +346,7 @@ describe('LocalSeatCredentialPanel chooser (LS12-LS15)', () => {
     expect(screen.getByRole('combobox')).toHaveValue('seat2');
 
     fireEvent.click(
-      screen.getByRole('button', { name: 'Forget next-join choice' }),
+      screen.getByRole('button', { name: 'Forget Next-Join Choice' }),
     );
     expect(screen.getByRole('combobox')).toHaveValue('primary');
     expect(window.localStorage.getItem(CHOICE_KEY)).toBeNull();
@@ -542,7 +542,7 @@ describe('CoopCredentialRenewal explicit renewal (LS17-LS20)', () => {
 
     fireEvent.click(
       screen.getByRole('button', {
-        name: 'Forget choice and match sign-in; return to co-op entry',
+        name: 'Forget Choice and Match Sign-In; Return to Co-op Entry',
       }),
     );
 

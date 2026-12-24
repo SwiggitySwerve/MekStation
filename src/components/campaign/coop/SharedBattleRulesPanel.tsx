@@ -4,16 +4,17 @@
  * GM. Only the GM, who alone receives an edit head, gets editing controls,
  * and a draft stays in this browser until the GM saves it.
  */
-import { useId, type ReactElement } from 'react';
+import { type ReactElement } from 'react';
 
 import type { SharedRulesView } from '@/types/campaign/SharedBattleRules';
 import type { SetHouseRules } from '@/types/campaign/SoloCampaign';
 
+import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import {
   CampaignRulesChoice,
   STALE_RULES_NOTICE,
 } from '@/components/gameplay/campaignRules/CampaignRulesChoice';
-import { Button } from '@/components/ui';
+import { Button, LoadingState, Notice } from '@/components/ui';
 import {
   reviewHouseRules,
   type IHouseRuleReview,
@@ -55,45 +56,31 @@ export function SharedBattleRulesPanel({
   onSave,
   onAcknowledge,
 }: ISharedBattleRulesPanelProps): ReactElement {
-  const headingId = useId();
   const error = actionError || loadError;
   return (
-    <section
-      aria-labelledby={headingId}
-      className="border-border-theme bg-surface-base space-y-3 rounded-lg border p-4"
+    <CampaignPanel
+      title="Campaign battle rules"
       data-testid="shared-battle-rules"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2
-          id={headingId}
-          className="text-text-theme-primary text-base font-semibold"
-        >
-          Campaign battle rules
-        </h2>
+      actions={
         <Button variant="secondary" size="sm" onClick={onRefresh}>
           Refresh rules
         </Button>
+      }
+    >
+      <div className="space-y-3">
+        <Notice>{error}</Notice>
+        {view ? (
+          <SharedRules
+            view={view}
+            busy={busy}
+            onSave={onSave}
+            onAcknowledge={onAcknowledge}
+          />
+        ) : (
+          !error && <LoadingState message="Loading battle rules…" />
+        )}
       </div>
-      {error && (
-        <p role="alert" className="text-sm text-red-400">
-          {error}
-        </p>
-      )}
-      {view ? (
-        <SharedRules
-          view={view}
-          busy={busy}
-          onSave={onSave}
-          onAcknowledge={onAcknowledge}
-        />
-      ) : (
-        !error && (
-          <p className="text-text-theme-secondary text-sm">
-            Loading battle rules…
-          </p>
-        )
-      )}
-    </section>
+    </CampaignPanel>
   );
 }
 
@@ -109,12 +96,7 @@ function SharedRules({
   readonly onAcknowledge: () => Promise<boolean>;
 }): ReactElement {
   const review = reviewOf(view);
-  if (!review)
-    return (
-      <p role="alert" className="text-sm text-red-400">
-        {UNREADABLE_RULES}
-      </p>
-    );
+  if (!review) return <Notice>{UNREADABLE_RULES}</Notice>;
   return (
     <CampaignRulesChoice
       rules={review}

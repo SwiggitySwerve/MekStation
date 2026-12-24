@@ -3,7 +3,7 @@ import { useRouter } from 'next/router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { ModeAvailabilityNotice } from '@/components/multiplayer/ModeAvailabilityNotice';
-import { Button } from '@/components/ui';
+import { Button, Dialog, Input, Notice } from '@/components/ui';
 import {
   connectCampaignSyncTransport,
   type ICampaignSyncTransport,
@@ -91,6 +91,7 @@ export function CampaignCoopEntryPanel(): React.ReactElement {
   const [joinOpen, setJoinOpen] = useState(false);
   const [joinCode, setJoinCode] = useState('');
   const joinPasswordRef = useRef<HTMLInputElement>(null);
+  const joinCodeRef = useRef<HTMLInputElement>(null);
   const [joinBusy, setJoinBusy] = useState(false);
   const [joinError, setJoinError] = useState<string | null>(null);
   const [joinErrorKind, setJoinErrorKind] = useState<CoopErrorKind | null>(
@@ -262,16 +263,10 @@ export function CampaignCoopEntryPanel(): React.ReactElement {
     setJoinErrorKind(null);
   }, []);
 
+  // After the dialog frame has put focus on its first control.
   useEffect(() => {
-    if (!joinOpen) return () => undefined;
-    const handleKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') {
-        handleCloseJoinCoop();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [handleCloseJoinCoop, joinOpen]);
+    if (joinOpen) joinCodeRef.current?.focus();
+  }, [joinOpen]);
 
   const handleSubmitJoinCoop = useCallback(async () => {
     const password = joinPasswordRef.current?.value ?? '';
@@ -384,7 +379,7 @@ export function CampaignCoopEntryPanel(): React.ReactElement {
             {createCoopBusy
               ? 'Creating Co-op...'
               : cleanupPending
-                ? 'Retry cleanup'
+                ? 'Retry Cleanup'
                 : 'Create Co-op Campaign'}
           </Button>
           <Button
@@ -403,10 +398,10 @@ export function CampaignCoopEntryPanel(): React.ReactElement {
         </p>
 
         {createCoopError && (
-          <div
-            role="status"
+          <Notice
+            tone="warning"
             data-testid="create-coop-unavailable"
-            className="mt-3 rounded-lg border border-amber-600 bg-amber-950/40 px-4 py-3 text-sm text-amber-100"
+            className="mt-3"
           >
             {createCoopError}
             {createCoopErrorKind === 'vault-identity' && (
@@ -420,7 +415,7 @@ export function CampaignCoopEntryPanel(): React.ReactElement {
                 </Link>
               </>
             )}
-          </div>
+          </Notice>
         )}
 
         {retainedCampaignId && (
@@ -433,127 +428,93 @@ export function CampaignCoopEntryPanel(): React.ReactElement {
         )}
 
         {!coopTokenState && (
-          <div className="mt-3">
-            <label
-              htmlFor="create-coop-password"
-              className="text-text-theme-secondary mb-1 block text-xs tracking-wide uppercase"
-            >
-              Co-op host vault password
-            </label>
-            <input
+          <div className="mt-3 max-w-md">
+            <Input
+              label="Co-op Host Vault Password"
               id="create-coop-password"
               data-testid="create-coop-password-input"
               type="password"
               ref={createPasswordRef}
               autoComplete="current-password"
               disabled={createCoopBusy}
-              className="text-text-theme-primary border-border-theme bg-surface-deep w-full max-w-md rounded border px-3 py-2 text-sm focus:border-sky-500 focus:outline-none"
             />
           </div>
         )}
       </section>
 
-      {joinOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="join-coop-dialog-title"
-          data-testid="join-coop-dialog"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
-          onClick={handleCloseJoinCoop}
-        >
-          <div
-            className="bg-surface-raised border-border-theme flex max-h-[calc(100dvh-2rem)] w-full max-w-md flex-col rounded-xl border p-6 shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="min-h-0 overflow-y-auto">
-              <h2
-                id="join-coop-dialog-title"
-                className="text-text-theme-primary mb-2 text-xl font-semibold"
-              >
-                Join Co-op Campaign
-              </h2>
-              <ModeAvailabilityNotice mode="coop" />
-              <p className="text-text-theme-secondary mb-4 text-sm">
-                Enter the 6-character room code your host shared with you.
-              </p>
-              <label
-                htmlFor="join-coop-room-code"
-                className="text-text-theme-secondary mb-1 block text-xs tracking-wide uppercase"
-              >
-                Room code
-              </label>
-              <input
-                id="join-coop-room-code"
-                data-testid="join-coop-room-code-input"
-                type="text"
-                value={joinCode}
-                onChange={(e) => setJoinCode(e.target.value)}
-                placeholder="ABC-DEF"
-                autoFocus
-                disabled={joinBusy}
-                className="text-text-theme-primary border-border-theme bg-surface-deep w-full rounded border px-3 py-2 font-mono text-lg tracking-widest uppercase focus:border-sky-500 focus:outline-none"
-              />
-              <LocalSeatCredentialPanel />
-              <label
-                htmlFor="join-coop-password"
-                className="text-text-theme-secondary mt-4 mb-1 block text-xs tracking-wide uppercase"
-              >
-                Selected co-op credential password
-              </label>
-              <input
-                id="join-coop-password"
-                data-testid="join-coop-password-input"
-                type="password"
-                ref={joinPasswordRef}
-                autoComplete="current-password"
-                disabled={joinBusy}
-                className="text-text-theme-primary border-border-theme bg-surface-deep w-full rounded border px-3 py-2 text-sm focus:border-sky-500 focus:outline-none"
-              />
-              {joinError && (
-                <p
-                  role="alert"
-                  data-testid="join-coop-error"
-                  className="mt-3 rounded border border-rose-700 bg-rose-900/30 px-3 py-2 text-sm text-rose-200"
+      <Dialog
+        isOpen={joinOpen}
+        onClose={handleCloseJoinCoop}
+        title="Join Co-op Campaign"
+        hideCloseButton
+        className="w-full max-w-md"
+        data-testid="join-coop-dialog"
+        footer={
+          <>
+            <Button
+              variant="ghost"
+              onClick={handleCloseJoinCoop}
+              data-testid="join-coop-cancel-btn"
+              disabled={joinBusy}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="primary"
+              onClick={() => {
+                void handleSubmitJoinCoop();
+              }}
+              data-testid="join-coop-submit-btn"
+              disabled={joinBusy || joinCode.length === 0}
+            >
+              {joinBusy ? 'Joining...' : 'Join'}
+            </Button>
+          </>
+        }
+      >
+        <ModeAvailabilityNotice mode="coop" />
+        <p className="text-text-theme-secondary text-sm">
+          Enter the 6-character room code your host shared with you.
+        </p>
+        <Input
+          label="Room code"
+          id="join-coop-room-code"
+          data-testid="join-coop-room-code-input"
+          type="text"
+          ref={joinCodeRef}
+          value={joinCode}
+          onChange={(e) => setJoinCode(e.target.value)}
+          placeholder="ABC-DEF"
+          disabled={joinBusy}
+          className="font-mono text-lg tracking-widest uppercase"
+        />
+        <LocalSeatCredentialPanel />
+        <Input
+          label="Selected Co-op Credential Password"
+          id="join-coop-password"
+          data-testid="join-coop-password-input"
+          type="password"
+          ref={joinPasswordRef}
+          autoComplete="current-password"
+          disabled={joinBusy}
+        />
+        {joinError && (
+          <Notice data-testid="join-coop-error">
+            {joinError}
+            {joinErrorKind === 'vault-identity' && (
+              <>
+                {' '}
+                <Link
+                  href="/settings#vault"
+                  className="font-medium underline underline-offset-2"
                 >
-                  {joinError}
-                  {joinErrorKind === 'vault-identity' && (
-                    <>
-                      {' '}
-                      <Link
-                        href="/settings#vault"
-                        className="font-medium underline underline-offset-2"
-                      >
-                        Set up your vault identity in Settings
-                      </Link>
-                    </>
-                  )}
-                </p>
-              )}
-            </div>
-            <div className="mt-4 flex shrink-0 justify-end gap-2">
-              <Button
-                variant="ghost"
-                onClick={handleCloseJoinCoop}
-                data-testid="join-coop-cancel-btn"
-                disabled={joinBusy}
-              >
-                Cancel
-              </Button>
-              <Button
-                variant="primary"
-                onClick={() => {
-                  void handleSubmitJoinCoop();
-                }}
-                data-testid="join-coop-submit-btn"
-                disabled={joinBusy || joinCode.length === 0}
-              >
-                {joinBusy ? 'Joining...' : 'Join'}
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
+                  Set up your vault identity in Settings
+                </Link>
+              </>
+            )}
+          </Notice>
+        )}
+      </Dialog>
     </>
   );
 }
