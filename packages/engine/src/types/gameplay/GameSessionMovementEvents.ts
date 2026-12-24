@@ -112,6 +112,8 @@ export interface IMovementInterruptedPayload {
   readonly facing: Facing;
   /** Hexes really entered, in a mixed move since its last change of gear. */
   readonly hexesMoved: number;
+  /** MP really spent up to where the move ended. */
+  readonly mpSpent?: number;
   /** Every hex really entered, origin first; `at` may be another one. */
   readonly path: readonly IHexCoordinate[];
   /** Units pushed out of the hex the unit ended in. */

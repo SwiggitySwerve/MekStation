@@ -129,7 +129,7 @@ it('says how a move went, what a slide covered and which roll shook a squad off'
   ];
   expect(rows(events)).toEqual([
     'Walked partly backwards: 3 MP',
-    'Skidded: 5 hexes in all',
+    'Skidded: 5 hexes',
     'Shake off swarm: Failed',
   ]);
 });

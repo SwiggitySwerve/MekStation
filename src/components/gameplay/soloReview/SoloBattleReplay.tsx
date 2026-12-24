@@ -14,8 +14,8 @@ import { UnitEndSign } from '@/components/ui/LogKind';
 import { useSharedReplayPlayer } from '@/hooks/replay';
 import { soloReplaySource } from '@/hooks/replay/soloReplayOpening';
 
-import { BattleLogWords } from '../battleLog/BattleLogWords';
-import { formatEvent } from '../EventLogDisplay.formatters';
+import { BattleLogRow } from '../battleLog/BattleLogRow';
+import { replayLog } from '../battleLog/replayLogRows';
 import { getPhaseDisplayName } from '../EventLogDisplay.helpers';
 import { cellClass, panelClass, unitNames } from '../soloUnitDisplay';
 import { ReviewTableViewport } from './SoloBattleReview.sections';
@@ -83,6 +83,10 @@ function ReplayCursor({
     verifiedOpeningState: openingState,
   });
   const actorNames = useMemo(() => unitNames(session), [session]);
+  const logRows = useMemo(
+    () => replayLog(session.events, actorNames).flatMap(({ rows }) => rows),
+    [session.events, actorNames],
+  );
   const turns = useMemo(
     () => [...new Set(session.events.map((event) => event.turn))],
     [session.events],
@@ -90,7 +94,11 @@ function ReplayCursor({
   const rows = reviewUnitRows(replay.currentState, session.units);
   const event = replay.currentEvent;
   const position = `Event ${replay.currentIndex + 1} of ${replay.totalEvents}`;
-  const description = event ? formatEvent(event, {}, actorNames).text : '';
+  // The log row that tells this event.
+  const logRow = logRows.find(
+    ({ first, last }) =>
+      first <= replay.currentIndex && replay.currentIndex <= last,
+  );
   const context = event
     ? `Turn ${event.turn}, ${getPhaseDisplayName(event.phase)}`
     : '';
@@ -177,9 +185,7 @@ function ReplayCursor({
           {position}
         </p>
         <p className="text-text-theme-muted text-xs">{context}</p>
-        <p className="text-text-theme-primary mt-1 text-sm">
-          <BattleLogWords text={description} />
-        </p>
+        {logRow && <BattleLogRow row={logRow} showRoll />}
       </div>
       <ReviewTableViewport label="Recorded unit state table">
         <table

@@ -1,11 +1,18 @@
 import type {
+  ICriticalHitResolvedPayload,
   IDamageAppliedPayload,
   IGameEvent,
   IHeatPayload,
   IHitGroup,
+  ILocationDestroyedPayload,
+  IMovementInterruptedPayload,
+  IPilotHitPayload,
+  IPSRResolvedPayload,
 } from '@/types/gameplay';
 
-import { GameEventType } from '@/types/gameplay';
+import { criticalOutcome } from '@/components/gameplay/damageFeedback';
+import { damageLocationShortLabel } from '@/components/gameplay/effects/damageEffectHelpers';
+import { GameEventType, GamePhase } from '@/types/gameplay';
 
 /** Steps with nothing to tell on their own: their action or result has a row. */
 const FOLDED: ReadonlySet<GameEventType> = new Set([
@@ -24,6 +31,210 @@ const FOLDED: ReadonlySet<GameEventType> = new Set([
 
 export const finite = (...values: unknown[]): boolean =>
   values.every((value) => Number.isFinite(value));
+
+export const place = (location: unknown): string | undefined =>
+  typeof location === 'string'
+    ? (damageLocationShortLabel(location) ?? undefined)
+    : undefined;
+
+/** "20 RT", or whichever half was recorded. */
+export const damageAt = (
+  damage: unknown,
+  location: unknown,
+): string | undefined =>
+  [finite(damage) ? damage : undefined, place(location)]
+    .filter((part) => part !== undefined)
+    .join(' ') || undefined;
+
+/** Where a shot's groups landed: "4 LA, 2 RT". */
+export function groupsAt(groups: readonly IHitGroup[]): string {
+  const byPlace = new Map<string, number>();
+  for (const { damage, location } of groups) {
+    const at = place(location) ?? 'cover';
+    byPlace.set(at, (byPlace.get(at) ?? 0) + damage);
+  }
+  return [...byPlace].map(([at, damage]) => `${damage} ${at}`).join(', ');
+}
+
+type Payload = Readonly<Record<string, unknown>>;
+
+const payloadOf = (event: IGameEvent | undefined): Payload =>
+  (event?.payload ?? {}) as Payload;
+
+/** Pilot wounds as the log writes them: "2/6", then "unconscious" or "killed". */
+export function woundsAt({
+  totalWounds,
+  consciousnessCheckPassed,
+}: IPilotHitPayload): string {
+  return [
+    `${totalWounds}/6`,
+    totalWounds >= 6
+      ? 'killed'
+      : consciousnessCheckPassed === false && 'unconscious',
+  ]
+    .filter(Boolean)
+    .join(' ');
+}
+
+/** What a fall, a slide or a move's damage did to its own unit. */
+export interface IAftermath {
+  /** The last event told here; `from - 1` when there is none. */
+  readonly last: number;
+  /** The events told here, without the turns a fall causes. */
+  readonly told: readonly number[];
+  /** Damage by place: "5 LT, 3 RA destroyed". */
+  readonly damage?: string;
+  /** Criticals and lost locations, in words the log draws icons for. */
+  readonly notes: readonly string[];
+  readonly wounds?: string;
+}
+
+/**
+ * The run of one unit's own damage, criticals, facing turn and wound that
+ * starts at `from`. Anything else ends the run and keeps a row of its own, as
+ * do ammunition explosions and the unit's destruction.
+ */
+export function aftermath(
+  events: readonly IGameEvent[],
+  from: number,
+  unitId: string,
+): IAftermath {
+  const damage = new Map<string, { sum: number; mark: string }>();
+  const destroyed: string[] = [];
+  const notes: string[] = [];
+  const told: number[] = [];
+  let wounds: string | undefined;
+  let last = from - 1;
+
+  for (let i = from; i < events.length; i++) {
+    if (events[i].turn !== events[from].turn) break;
+    const event = events[i];
+    if (FOLDED.has(event.type)) continue;
+    const payload = payloadOf(event);
+    if (payload.unitId !== unitId) break;
+    if (event.type === GameEventType.DamageApplied) {
+      const hit = event.payload as IDamageAppliedPayload;
+      const at = place(hit.location);
+      if (!at || !finite(hit.damage) || hit.structureRemaining === undefined)
+        break;
+      const before = damage.get(at) ?? { sum: 0, mark: '' };
+      damage.set(at, {
+        sum: before.sum + hit.damage,
+        mark: hit.locationDestroyed
+          ? ' destroyed'
+          : hit.armorRemaining === 0 && !before.mark
+            ? ' armor gone'
+            : before.mark,
+      });
+    } else if (event.type === GameEventType.LocationDestroyed) {
+      const lost = event.payload as ILocationDestroyedPayload;
+      for (const location of [lost.location, lost.cascadedTo]) {
+        const at = place(location);
+        if (at) destroyed.push(at);
+      }
+    } else if (event.type === GameEventType.CriticalHitResolved) {
+      const critical = event.payload as ICriticalHitResolvedPayload;
+      if (!critical.componentName) break;
+      notes.push(`${critical.componentName} ${criticalOutcome(critical)}`);
+    } else if (event.type === GameEventType.ComponentDestroyed) {
+      const name = payload.componentName;
+      if (typeof name !== 'string') break;
+      if (!notes.some((note) => note.startsWith(`${name} `)))
+        notes.push(`${name} destroyed`);
+    } else if (event.type === GameEventType.CriticalHit) {
+      // Only the announcement of the result that follows it.
+      if (events[i + 1]?.type !== GameEventType.CriticalHitResolved) break;
+    } else if (event.type === GameEventType.PilotHit) {
+      const wound = event.payload as IPilotHitPayload;
+      if (!finite(wound.totalWounds)) break;
+      wounds = woundsAt(wound);
+    } else if (
+      event.type !== GameEventType.FacingChanged &&
+      event.type !== GameEventType.TransferDamage
+    ) {
+      break;
+    }
+    if (event.type !== GameEventType.FacingChanged) told.push(i);
+    last = i;
+  }
+
+  for (const at of destroyed) {
+    if (!damage.get(at)?.mark.includes('destroyed'))
+      notes.push(`${at} destroyed`);
+  }
+  return {
+    last,
+    told,
+    damage:
+      [...damage]
+        .map(([at, { sum, mark }]) => `${sum} ${at}${mark}`)
+        .join(', ') || undefined,
+    notes,
+    wounds,
+  };
+}
+
+/** The `UnitFell` that a fall's stopped move leads straight to. */
+export function fallAfter(
+  events: readonly IGameEvent[],
+  index: number,
+): number | undefined {
+  const { cause, unitId } = payloadOf(events[index]);
+  if (cause !== 'fall') return undefined;
+  let next = index + 1;
+  while (events[next] && FOLDED.has(events[next].type)) next++;
+  return events[next]?.type === GameEventType.UnitFell &&
+    events[next].turn === events[index].turn &&
+    payloadOf(events[next]).unitId === unitId
+    ? next
+    : undefined;
+}
+
+/** A move's damage outside a fall or slide: shots and kicks tell their own. */
+export function isMoveDamage(event: IGameEvent): boolean {
+  return (
+    event.type === GameEventType.DamageApplied &&
+    event.phase === GamePhase.Movement
+  );
+}
+
+/** The events with each stopped move's declared MP corrected to the MP it
+ * really spent, where the record says. */
+export function withMpSpent(
+  events: readonly IGameEvent[],
+): readonly IGameEvent[] {
+  const made = [...events];
+  const declared = new Map<string, number>();
+  events.forEach((event, index) => {
+    const { unitId } = payloadOf(event);
+    if (typeof unitId !== 'string') return;
+    if (event.type === GameEventType.MovementDeclared)
+      declared.set(unitId, index);
+    if (event.type !== GameEventType.MovementInterrupted) return;
+    const { mpSpent } = event.payload as IMovementInterruptedPayload;
+    const move = declared.get(unitId);
+    if (move === undefined || !finite(mpSpent)) return;
+    made[move] = {
+      ...events[move],
+      payload: { ...events[move].payload, mpUsed: mpSpent },
+    } as IGameEvent;
+  });
+  return made;
+}
+
+/** A check a failed one made moot: it fails too, or is never rolled. */
+function isMootCheck(now: IGameEvent, previous: IGameEvent): boolean {
+  const check = now.payload as IPSRResolvedPayload;
+  const before = previous.payload as IPSRResolvedPayload;
+  return (
+    previous.type === GameEventType.PSRResolved &&
+    before.passed === false &&
+    before.unitId === check.unitId &&
+    check.passed === false &&
+    (check.automaticFailure === true ||
+      (check.roll === 0 && check.targetNumber === 0))
+  );
+}
 
 /** Damage that only repeats what its own shot, kick or punch already reported.
  * Each reported hit is repeated once: a second equal hit is news. */
@@ -119,6 +330,15 @@ export function isRetold(
     return isResolved(events, index);
   if (FOLDED.has(event.type)) return true;
   if (!previous) return false;
+  if (event.type === GameEventType.PSRResolved && event.payload)
+    return isMootCheck(event, previous);
+  // The bog-down row already says the unit is stuck.
+  if (event.type === GameEventType.UnitStuck)
+    return (
+      previous.type === GameEventType.MovementInterrupted &&
+      payloadOf(previous).cause === 'bog-down' &&
+      payloadOf(previous).unitId === payloadOf(event).unitId
+    );
   if (event.type === GameEventType.DamageApplied) {
     const hit = event.payload as IDamageAppliedPayload | null;
     return (
