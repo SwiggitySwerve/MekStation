@@ -11,12 +11,11 @@
 
 import { type IStarSystem, isStarSystem } from '@/types/starmap/StarSystem';
 
-// Import the JSON at build time. Next.js bundles JSON imports through
-// the standard webpack json-loader — the seed dataset travels with the
-// app bundle (no network fetch at runtime). The file lives under
-// packages/play/src/lib/starmap/seed/ (NOT public/data/) so the broad `data/`
-// gitignore rule for the local SQLite database doesn't accidentally
-// suppress it.
+// Import the JSON at build time. Next.js bundles JSON imports, so the seed
+// dataset travels with the app bundle (no network fetch at runtime). The file
+// lives under packages/play/src/lib/starmap/seed/ (NOT public/data/) so the
+// broad `data/` gitignore rule for the local SQLite database doesn't
+// accidentally suppress it.
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 import seedJson from './seed/inner-sphere-seed.json';
 

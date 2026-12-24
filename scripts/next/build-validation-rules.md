@@ -21,14 +21,3 @@ publication paths that bypass validation of the same release source.
 For local checked validation, run `npx next typegen` followed by `npm run verify`;
 run `npm run electron:typecheck` for desktop types. The root typecheck includes
 the existing test and script coverage; there is no narrower build tsconfig.
-
-The webpack callback remains for `build:analyze`, `dev:e2e` and the packaged-socket validator. Its side-effects policy,
-equipment rule, progress plugin and ESM externals setting do not accelerate the
-default Turbopack build. Preserve their behavior unless a separate webpack
-experiment and runtime proof justify a change.
-
-The synchronous webpack callback loads `webpack-bundle-analyzer` only when
-development client analysis is requested and a plugin list is present. Normal
-config loading avoids that dependency; analyzer options and load failures in
-the active mode retain the existing behavior. Next does not await this callback,
-so keep it synchronous.

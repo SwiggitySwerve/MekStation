@@ -13,7 +13,7 @@
 
 - `--list` prints the flows and checkpoints of `e2e/flows/manifest.ts`, without a browser.
 - `--until <checkpoint>` stops early. `--viewport mobile|tablet|desktop|<W>x<H>` sets the size.
-- `--hold` uses your own running server and leaves the result in place, so you can open it yourself. Start that server with `NEXT_PUBLIC_E2E_MODE=true PLAYWRIGHT_E2E_RUN_ID=mekstation-flow-hold npm run dev` (not `dev:e2e`). It can only stop at a checkpoint marked `holdSafe`: anything else lives in the test browser and is gone when that closes.
+- `--hold` uses your own running server and leaves the result in place, so you can open it yourself. Start that server with `NEXT_PUBLIC_E2E_MODE=true PLAYWRIGHT_E2E_RUN_ID=mekstation-flow-hold npm run dev`. It can only stop at a checkpoint marked `holdSafe`: anything else lives in the test browser and is gone when that closes.
 - The last line printed is `FLOW_AUDIT_SUMMARY=<path>`, a JSON summary for scripts.
 
 ## Quick Start
