@@ -10,7 +10,6 @@ import type {
 } from '@/lib/multiplayer/server/IMatchStore';
 import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 
-import { coopMissionMatchId } from '@/lib/campaign/coop/coopMissionMatchId';
 import { samePinnedCustomVersions } from '@/lib/multiplayer/server/coopMissionCustomRevision';
 import { isMatchNotFound } from '@/lib/multiplayer/server/IMatchStore';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
@@ -29,6 +28,7 @@ import {
   validatePersistedCoopRoster,
 } from './coopMissionAdmission';
 import { sameCoopBoundDesigns } from './coopMissionAssignedDesign';
+import { readCurrentCoopMission } from './coopMissionOutcome';
 import { hidesInformation } from './fogMatchAdmission';
 import { getDefaultMatchStore } from './getDefaultMatchStore';
 import { getMatchHostRegistry } from './MatchHostRegistry';
@@ -131,12 +131,6 @@ async function runCoopMissionCreate(
     throw new CoopMissionRefusal(400, 'COOP_MISSION_FOG_UNSUPPORTED');
   }
   const store = getDefaultMatchStore();
-  const matchId = coopMissionMatchId(
-    mission.campaignId,
-    mission.sessionId,
-    mission.missionId,
-    coopBattlesFought(mission),
-  );
   const config = { ...body.config, fogOfWar: body.config.fogOfWar ?? false };
   const created = await entry.host.runBatchExclusive(async () => {
     requireCoopMissionMember(mission, actorId);
@@ -154,7 +148,12 @@ async function runCoopMissionCreate(
           }),
         )
         .digest('hex');
-    let meta = await readMission(store, matchId);
+    const current = await readCurrentCoopMission(store, {
+      ...mission,
+      battlesFought: coopBattlesFought(mission),
+    });
+    const { matchId } = current;
+    let meta = current.match;
     if (!meta) {
       const admitted = admitCoopMission(body, entry, actorId);
       const fingerprint = fingerprintFor(

@@ -723,6 +723,41 @@ describe('fog containment at the combat host', () => {
       guard.mockRestore();
     }
   });
+  it('closes a viewer whose copy of a live event cannot be made, and only that one', async () => {
+    const { host } = await makeHostWithSpectator(false);
+    const real = MATCH_WIRE_PUBLICATION_BOUNDARY.guardLiveEvent.bind(
+      MATCH_WIRE_PUBLICATION_BOUNDARY,
+    );
+    const guard = jest
+      .spyOn(MATCH_WIRE_PUBLICATION_BOUNDARY, 'guardLiveEvent')
+      .mockImplementation((viewer, message, context) =>
+        guard.mock.calls.length === 1
+          ? ({
+              kind: 'failure',
+              error: { message: 'guard-internal-detail' },
+            } as never)
+          : real(viewer, message, context),
+      );
+    try {
+      const broken = makeSocket();
+      const healthy = makeSocket();
+      host.attachSocket(broken, 'pid_host');
+      host.attachSocket(healthy, 'pid_opp');
+      await broadcast(host, publicPhaseEvent(58));
+      expect(broken.sent.map((s) => s.parsed.kind)).toEqual(['Close']);
+      expect(broken.closes).toEqual([[1011, 'viewer projection unavailable']]);
+      expect(JSON.stringify(broken.sent)).not.toContain(
+        'guard-internal-detail',
+      );
+      await broadcast(host, publicPhaseEvent(59));
+      expect(broken.sent).toHaveLength(1);
+      expect(healthy.closes).toEqual([]);
+      const got = healthy.sent.filter((s) => s.parsed.kind === 'Event');
+      expect(got).toHaveLength(2);
+    } finally {
+      guard.mockRestore();
+    }
+  });
   it.each(['join', 'replay'])(
     'serves fog %s frames to an attached socket',
     async (mode) => {
