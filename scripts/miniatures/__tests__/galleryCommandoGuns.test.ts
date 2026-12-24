@@ -353,7 +353,10 @@ for (const level of LEVELS) {
                 const found = sides.map((side) =>
                   bearing([plate], armor, side),
                 );
-                let held = Math.max(...found.map(({ share }) => share));
+                // Only an arm place may lean on another face than its back.
+                let held = /^[lr]a-/.test(seat.id)
+                  ? Math.max(...found.map(({ share }) => share))
+                  : found[0].share;
                 if (i && seat.podFace) {
                   // A collar is wider than the bay it goes round: it has to
                   // take in the whole end of the bay.
