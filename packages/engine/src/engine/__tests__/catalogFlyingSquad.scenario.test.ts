@@ -339,14 +339,16 @@ function shotModifiers(battle: ICatalogBattle): Record<string, number> {
   );
 }
 
-/** Whether the engine takes the melee order in this turn's melee phase. */
+/** Whether the engine takes the order: a leg attack now, others in melee. */
 function ordersMelee(
   battle: ICatalogBattle,
   attackType: 'punch' | 'kick' | 'leg-attack',
 ): boolean {
-  battle.session.advancePhase();
-  // The other side may have to pass first.
-  battle.session.completePhysicalAttack('target');
+  if (attackType !== 'leg-attack') {
+    battle.session.advancePhase();
+    // The other side may have to pass first.
+    battle.session.completePhysicalAttack('target');
+  }
   return recorded(battle, () =>
     battle.session.applyPhysicalAttack('attacker', 'target', attackType),
   ).some(({ type }) => type === GameEventType.PhysicalAttackDeclared);
