@@ -874,10 +874,10 @@ describe('Phase 2 P2P fallback movement authority', () => {
           GameEventType.PSRTriggered,
           GameEventType.PSRResolved,
           GameEventType.MovementDeclared,
-          GameEventType.MovementLocked,
           GameEventType.UnitFell,
           GameEventType.DamageApplied,
           GameEventType.PilotHit,
+          GameEventType.MovementLocked,
         ]);
         expect(failed.events[1].payload as IPSRResolvedPayload).toMatchObject({
           passed: false,

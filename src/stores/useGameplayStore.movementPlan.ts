@@ -37,9 +37,10 @@ export function clearPlannedMovementLogic(set: SetFn): void {
  * `MovementDeclared` + `MovementLocked` events) and clear the plan.
  * No-op when session / plan / selected unit are missing.
  *
- * Returns true only when this call appended a `MovementDeclared` for the
- * selected unit; a rejection (`MovementInvalid`) or a skipped commit returns
- * false and leaves the plan and selection for the caller to settle.
+ * Returns true only when this call appended a `MovementDeclared` or
+ * `MovementLocked` for the selected unit; a rejection (`MovementInvalid`) or a
+ * skipped commit returns false and leaves the plan and selection for the
+ * caller to settle.
  */
 export function commitPlannedMovementLogic(
   get: GetFn,
@@ -85,7 +86,7 @@ export function commitPlannedMovementLogic(
     },
   );
   const nextSession = interactiveSession.getSession();
-  if (!hasNewMovementDeclaredEvent(nextSession, unitId, beforeEventCount)) {
+  if (!hasNewMovementOrderEvent(nextSession, unitId, beforeEventCount)) {
     set({ session: nextSession });
     return false;
   }
@@ -108,13 +109,19 @@ export function commitPlannedMovementLogic(
   return true;
 }
 
-function hasNewMovementDeclaredEvent(
+/** A unit holding after a fall ends its move with the lock alone. */
+function hasNewMovementOrderEvent(
   session: IGameSession,
   unitId: string,
   startIndex: number,
 ): boolean {
   return session.events.slice(startIndex).some((event) => {
-    if (event.type !== GameEventType.MovementDeclared) return false;
+    if (
+      event.type !== GameEventType.MovementDeclared &&
+      event.type !== GameEventType.MovementLocked
+    ) {
+      return false;
+    }
     const payload = event.payload as IMovementDeclaredPayload;
     return payload.unitId === unitId;
   });

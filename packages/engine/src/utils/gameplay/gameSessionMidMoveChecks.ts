@@ -36,6 +36,7 @@ import { resolvePSRNow } from './gameSessionPSRResolution';
 import { resolveVehicleControl } from './gameSessionVehicleSlide';
 import { coordToKey } from './hexMath';
 import { hexesMovedSinceGearChange } from './movement/mixedMove';
+import { type IMovePricing, mpSpentBy } from './movement/walkedMp';
 import {
   appendDisplacedAftermath,
   appendLandingLosses,
@@ -50,6 +51,8 @@ export interface IMidMove {
   readonly steps: readonly IMovementStep[];
   readonly grid: IHexGrid;
   readonly d6Roller: D6Roller;
+  /** What the order was priced with, to tell how much of it was spent. */
+  readonly pricing: IMovePricing;
   /** Dice of the piloting check itself; `d6Roller` when left out. */
   readonly checkRoller?: D6Roller;
 }
@@ -123,8 +126,8 @@ function fallHex(
 }
 
 /**
- * The hexes entered, those that count as moved and the facing held when the
- * unit reaches `step`.
+ * The hexes entered, those that count as moved, the MP spent and the facing
+ * held when the unit reaches `step`.
  */
 export function walkedTo(
   move: IMidMove,
@@ -132,6 +135,7 @@ export function walkedTo(
 ): {
   readonly path: readonly IHexCoordinate[];
   readonly hexesMoved: number;
+  readonly mpSpent: number;
   readonly facing: Facing;
 } {
   const path: IHexCoordinate[] = [move.declared.from];
@@ -142,11 +146,24 @@ export function walkedTo(
     if (taken.kind === 'forward' || taken.kind === 'lateral')
       path.push(taken.to);
   }
-  const hexesMoved = hexesMovedSinceGearChange(
-    path,
-    move.declared.backwardHexes,
+  const walked = hexesMovedSinceGearChange(path, move.declared.backwardHexes);
+  // An order given after a fall also counts the hexes of the earlier ones.
+  const hexesMoved = move.declared.afterFall
+    ? walked +
+      (move.declared.hexesMoved ?? 0) -
+      hexesMovedSinceGearChange(
+        move.declared.path ?? [],
+        move.declared.backwardHexes,
+      )
+    : walked;
+  const mpSpent = mpSpentBy(
+    move.declared,
+    move.steps,
+    step.index,
+    move.grid,
+    move.pricing,
   );
-  return { path, hexesMoved, facing };
+  return { path, hexesMoved, mpSpent, facing };
 }
 
 /** Roll now; a failure stops the move and the unit falls or bogs down. */
@@ -165,7 +182,7 @@ const rollWhereMet: MidMoveCheckHandler = (session, { psr, step, move }) => {
       d6Roller: move.checkRoller ?? d6Roller,
       grid,
       beforeFailure: (failed) => {
-        const { path, hexesMoved, facing } = walkedTo(move, step);
+        const { path, hexesMoved, mpSpent, facing } = walkedTo(move, step);
         const lands = fallHex(grid, step, psr) ?? declared.to;
         const bogged = psr.reasonCode === PSRTrigger.SwampBogDown;
         const otherHex =
@@ -187,6 +204,7 @@ const rollWhereMet: MidMoveCheckHandler = (session, { psr, step, move }) => {
           at,
           facing,
           hexesMoved,
+          mpSpent,
           path,
           ...(displaced.length > 0 ? { displaced } : {}),
           ...(fallOnUnit ? { fallOnUnit } : {}),

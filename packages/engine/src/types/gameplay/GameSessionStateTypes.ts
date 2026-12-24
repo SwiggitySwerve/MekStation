@@ -423,6 +423,14 @@ export interface IUnitGameState {
   /** Hexes moved this turn */
   readonly hexesMovedThisTurn: number;
   /**
+   * Set while a unit whose move a fall ended may still move: the MP and hexes
+   * used. Cleared when its movement locks or the turn ends.
+   */
+  readonly movingOnAfterFall?: {
+    readonly mpSpent: number;
+    readonly hexesMoved: number;
+  };
+  /**
    * MP the unit's movement spent this turn and the turn before. Kept only for
    * a unit with the Poor Performance quirk.
    */

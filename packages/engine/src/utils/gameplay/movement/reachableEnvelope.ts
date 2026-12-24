@@ -23,6 +23,7 @@ import { pendingConversionMovementCost } from './conversionAccounting';
 import { pilotMovementFacts } from './costContext';
 import { GroundSearchCache } from './groundSearchCache';
 import { movementModeForRange } from './mode';
+import { mpSpentBeforeFall, movingOnRefusal } from './movingOnAfterFall';
 import { compareRangeHexes } from './rangeHexProjection';
 import { projectMovementRangeHexForDestination } from './reachableDestination';
 import { resolveRuntimeMovementCapability } from './runtimeCapability';
@@ -40,7 +41,9 @@ export function deriveReachableHexes(
   const resolvedCapability =
     resolveRuntimeMovementCapability(unit, capability) ?? capability;
 
-  if (mpType === MovementType.Stationary) return [];
+  if (mpType === MovementType.Stationary || movingOnRefusal(unit, mpType)) {
+    return [];
+  }
 
   const mp = getMaxMP(
     resolvedCapability,
@@ -114,7 +117,10 @@ function reachableCandidateRange(input: {
   const pendingConversion = pendingConversionMovementCost(input.unit);
   const pendingAltitudeControl = pendingAltitudeControlMovementCost(input.unit);
   const reservedCost =
-    standingCost + pendingConversion.mpCost + pendingAltitudeControl.mpCost;
+    standingCost +
+    pendingConversion.mpCost +
+    pendingAltitudeControl.mpCost +
+    mpSpentBeforeFall(input.unit);
   const pathBudget = Math.max(0, input.mp - reservedCost);
 
   return input.mpType === MovementType.Jump

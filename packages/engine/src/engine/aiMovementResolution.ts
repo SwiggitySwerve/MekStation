@@ -2,17 +2,12 @@ import type { IMovementEvent } from '@/simulation/ai/AIPlayerEvents';
 import type {
   IGameSession,
   IMovementDeclaredPayload,
-  IUnitGameState,
 } from '@/types/gameplay/GameSessionInterfaces';
-import type {
-  Facing,
-  IMovementCapability,
-} from '@/types/gameplay/HexGridInterfaces';
+import type { Facing } from '@/types/gameplay/HexGridInterfaces';
 import type { D6Roller } from '@/utils/gameplay/diceTypes';
 
 import { getHeatMovementPenalty } from '@/constants/heat';
 import { shouldClearRotaryJams } from '@/simulation/ai/AIUnitOrders';
-import { canAttemptRunnerStandUp } from '@/simulation/runner/phases/movementStandUp';
 import { GameEventType } from '@/types/gameplay/GameSessionInterfaces';
 import { MovementType } from '@/types/gameplay/HexGridInterfaces';
 import { diceRollerFromD6 } from '@/utils/gameplay/diceTypes';
@@ -22,7 +17,9 @@ import {
   attemptStandUp,
   declareMovement,
   lockMovement,
+  lockMovementUnlessMovingOn,
 } from '@/utils/gameplay/gameSession';
+import { isActivationComplete } from '@/utils/gameplay/gameSessionActivation';
 import { appendInteractiveMovementTerrainEffects } from '@/utils/gameplay/gameSessionMovementTerrain';
 import {
   canUnitGoProne,
@@ -30,10 +27,9 @@ import {
 } from '@/utils/gameplay/gameSessionProne';
 import { createD6Roller } from '@/utils/gameplay/gameSessionPSRResolution';
 import { hexEquals } from '@/utils/gameplay/hexMath';
-import { getHeatAdjustedMovementCapability } from '@/utils/gameplay/movement/calculations';
 import { hexesEnteredAlongPath } from '@/utils/gameplay/movement/eventPath';
 import { getHullDownExitCost } from '@/utils/gameplay/movement/hullDownExit';
-import { calculateMovementHeat } from '@/utils/gameplay/movement/modifiers';
+import { standInPlaceAfterFall } from '@/utils/gameplay/movement/movingOnAfterFall';
 import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runtimeCapability';
 import { getStandingCost } from '@/utils/gameplay/movement/validation';
 import { appendMovementBoosterChecks } from '@/utils/gameplay/movementBoosterCheck';
@@ -49,6 +45,11 @@ import {
 } from './aiMovementPlanning';
 import { chooseAIShakeOffOrder, executeAIShakeOff } from './aiShakeOffSwarm';
 import {
+  canAttemptAIStandUp,
+  inPlaceStandUpPlan,
+  standUpHeat,
+} from './aiStandUp';
+import {
   diceRollerForResolvers,
   missingDiceRoller,
 } from './InteractiveSession.resolvers';
@@ -57,64 +58,6 @@ function isGoProneMovementPayload(
   payload: IMovementDeclaredPayload | undefined,
 ): boolean {
   return payload?.steps?.some((step) => step.kind === 'goProne') ?? false;
-}
-
-function canAttemptAIStandUp(
-  session: IGameSession,
-  unitId: string,
-  unit: IUnitGameState,
-  capability: IMovementCapability,
-): boolean {
-  const sessionUnit = session.units.find((entry) => entry.id === unitId);
-  const standUnit: IUnitGameState = {
-    ...unit,
-    ...(unit.piloting === undefined && sessionUnit?.piloting !== undefined
-      ? { piloting: sessionUnit.piloting }
-      : {}),
-    ...(unit.unitType === undefined && sessionUnit?.unitType !== undefined
-      ? { unitType: sessionUnit.unitType }
-      : {}),
-  };
-  return canAttemptRunnerStandUp({
-    unit: standUnit,
-    capability,
-    validationHeat: unit.heat,
-    optionalRules: session.config.optionalRules,
-  });
-}
-
-function inPlaceStandUpPlan(
-  unit: IUnitGameState,
-  capability: IMovementCapability,
-): {
-  readonly movementType: MovementType;
-  readonly standingCost: number;
-} {
-  const runtimeCapability =
-    resolveRuntimeMovementCapability(unit, capability) ?? capability;
-  const effectiveCapability =
-    unit.heat > 0
-      ? getHeatAdjustedMovementCapability(runtimeCapability, unit.heat)
-      : runtimeCapability;
-  const standingCost = getStandingCost(effectiveCapability, 'normal');
-  // MegaMek 48fcb2f64 `MoveStep.java:2680-2685`: 1-MP Mek uses MOVE_RUN for
-  // GET_UP; Walk-1/Run-2 paying 2 MP exceeds Walk MP and also uses Run.
-  const movementType =
-    effectiveCapability.runMP === 1 || effectiveCapability.walkMP < standingCost
-      ? MovementType.Run
-      : MovementType.Walk;
-  return { movementType, standingCost };
-}
-
-function standUpHeat(
-  movementType: MovementType,
-  capability: IMovementCapability,
-): number {
-  return calculateMovementHeat(movementType, 0, {
-    movementMode: capability.movementMode,
-    movementHeatProfile: capability.movementHeatProfile,
-    partialWingJumpBonus: capability.partialWingJumpBonus,
-  });
 }
 
 function executeProneAIMovement(
@@ -138,18 +81,24 @@ function executeProneAIMovement(
     movementType: MovementType,
     mpUsed: number,
     standUpSucceeded: boolean,
-  ): IGameSession =>
-    lockMovement(
+  ): IGameSession => {
+    const recorded = standInPlaceAfterFall(unit, capability.walkMP, {
+      movementType,
+      mpUsed,
+    });
+    return lockMovementUnlessMovingOn(
       declareMovement(
         attempted,
         unitId,
         unit.position,
         unit.position,
         unit.facing,
-        movementType,
-        mpUsed,
+        recorded.movementType,
+        recorded.mpUsed,
         standUpHeat(
-          standUpSucceeded ? movementType : MovementType.Walk,
+          standUpSucceeded || unit.movingOnAfterFall
+            ? recorded.movementType
+            : MovementType.Walk,
           capability,
         ),
         [unit.position],
@@ -162,7 +111,9 @@ function executeProneAIMovement(
         },
       ),
       unitId,
+      capability,
     );
+  };
 
   if (moveEvent) {
     if (moveEvent.payload.movementType === MovementType.Stationary) {
@@ -264,9 +215,22 @@ function executeProneAIMovement(
     .slice(beforeStandEventCount)
     .some((event) => event.type === GameEventType.UnitStood);
 
-  return standUpSucceeded
-    ? commitStandUpInPlace(session, movementType, standingCost, true)
-    : session;
+  if (standUpSucceeded) {
+    return commitStandUpInPlace(session, movementType, standingCost, true);
+  }
+  // A failed stand is a fall: with MP left the computer tries again.
+  session = lockMovementUnlessMovingOn(session, unitId, capability);
+  return orderMovingOn({ ...input, session });
+}
+
+/** Give the computer the next order of a unit that may move on after a fall. */
+function orderMovingOn(
+  input: IExecuteAuthoritativeAIMovementInput,
+): IGameSession {
+  const unit = entryAt(input.session.currentState.units, input.unitId);
+  return isActivationComplete(unit)
+    ? input.session
+    : executeAuthoritativeAIMovement({ ...input, unit });
 }
 
 /**
@@ -340,6 +304,10 @@ export function executeAuthoritativeAIMovement(
         capability: resolveRuntimeMovementCapability(next, raw) ?? raw,
       });
     }
+  }
+  // After a fall the computer only tries to stand, through the same choice.
+  if (unit.movingOnAfterFall && unit.prone) {
+    return executeProneAIMovement({ ...input, moveEvent: null });
   }
   const moveEvent = chooseAIMovement(input);
   let session = input.session;
@@ -443,5 +411,6 @@ export function executeAuthoritativeAIMovement(
     });
   }
 
-  return lockMovement(session, unitId);
+  session = lockMovementUnlessMovingOn(session, unitId, capability);
+  return orderMovingOn({ ...input, session });
 }

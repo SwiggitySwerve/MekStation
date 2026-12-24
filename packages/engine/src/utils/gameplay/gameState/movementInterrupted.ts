@@ -1,4 +1,8 @@
-import type { IGameState, IMovementInterruptedPayload } from '@/types/gameplay';
+import {
+  MovementType,
+  type IGameState,
+  type IMovementInterruptedPayload,
+} from '@/types/gameplay';
 
 import { turretFacingAfterChassisTurn } from '../vehicleFiringArc';
 
@@ -32,6 +36,17 @@ export function applyMovementInterrupted(
         ...(payload.cause === 'skid' ? { skiddedThisTurn: true } : {}),
         // A screen told of the order after the fall would otherwise stand it up.
         ...(payload.cause === 'fall' ? { prone: true } : {}),
+        // A jump ends the turn where it lands (MovePathHandler.java:1882).
+        ...(payload.cause === 'fall' &&
+        payload.mpSpent !== undefined &&
+        unit.movementThisTurn !== MovementType.Jump
+          ? {
+              movingOnAfterFall: {
+                mpSpent: payload.mpSpent,
+                hexesMoved: payload.hexesMoved,
+              },
+            }
+          : {}),
       },
     },
   };
