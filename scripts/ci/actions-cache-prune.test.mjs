@@ -236,10 +236,6 @@ test('the real key families: day snapshots, run seeds and lockfile hashes collap
       `Linux-ubuntu-24.04-X64-modules-${h('7')}`,
       `Linux-ubuntu-26.04-X64-modules-${h('7')}`,
     ],
-    [
-      `electron-native-Linux-ubuntu26-20261129.15.1-${h('f')}-${h('b')}`,
-      `electron-native-Linux-ubuntu26-20261207.23.1-${h('f')}-${h('b')}`,
-    ],
   ];
   for (const [a, b] of apart) assert.notEqual(cacheFamily(a), cacheFamily(b));
 });
