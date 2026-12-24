@@ -28,6 +28,7 @@ import {
   vibrobladeOrderArm,
 } from '@/types/gameplay/GameSessionStatusEvents';
 import { plural } from '@/utils/formatting/plural';
+import { isStrikeId } from '@/utils/gameplay/buildingStrikeOrder';
 import { isMountOrder } from '@/utils/gameplay/directionalTorsoMounts';
 
 import type { IReplayLogRow, IReplayLogUnit } from './replayLogRows';
@@ -160,7 +161,12 @@ function buildRow(
       return {
         icon: 'attack',
         actor: unit(p.attackerId),
-        text: `Aimed ${plural(p.weaponAttacks.length, 'weapon')}`,
+        text: `Aimed ${plural(
+          p.weaponAttacks.length,
+          p.weaponAttacks.some(({ weaponId }) => isStrikeId(weaponId))
+            ? 'attack'
+            : 'weapon',
+        )}`,
         target: ground(p.targetKind, p.hex),
       };
     }

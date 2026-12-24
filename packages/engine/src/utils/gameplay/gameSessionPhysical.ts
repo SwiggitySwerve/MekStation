@@ -19,6 +19,7 @@ import {
 import type { IPhysicalAttackContext } from './gameSessionPhysicalHelpers';
 
 import { dislodgeFromDownedFlyers } from './battlearmor/swarmDislodge';
+import { resolveBuildingStrikes } from './buildingStrike';
 import { d6RollerFromDice, type DiceRoller } from './diceTypes';
 import {
   createPhysicalAttackDeclaredEvent,
@@ -341,7 +342,13 @@ export function resolveAllPhysicalAttacks(
     return session;
   const declarations = physicalAttackDeclarationsForCurrentTurn(session);
 
-  let currentSession = session;
+  // Ordered with the unit's fire, so before what was declared in this phase.
+  let currentSession = resolveBuildingStrikes(
+    session,
+    contextByAttacker,
+    diceRoller,
+    grid,
+  );
   for (const declaration of declarations) {
     currentSession = resolvePhysicalAttackDeclaration({
       session: currentSession,

@@ -15,6 +15,7 @@ import {
 
 import type { PhysicalAttackType } from './physicalAttacks/types';
 
+import { strikesBuildingThisTurn } from './buildingStrikeOrder';
 import { hexDistance } from './hexMath';
 import { isSmallUnit } from './infantry/identity';
 import {
@@ -258,7 +259,7 @@ export function participatesInPhysicalWindow(
     );
   }
   if (early) return hasEarlyAttackInReach(state, unit);
-  if (unit.isDodging) return false;
+  if (unit.isDodging || strikesBuildingThisTurn(state, unit.id)) return false;
   if (isSmallUnit(unit) && !hasMeleePhaseAttack(unit)) return false;
   const start = physicalWindowStart(state);
   if (
@@ -281,6 +282,7 @@ export function physicalAttackLimit(
   unit: IUnitGameState,
   legacyAbilities = unit.abilities,
 ): number {
+  if (strikesBuildingThisTurn(state, unit.id)) return 0;
   if (isEarlyPhysical(state)) return BASE_ALLOWED_PHYSICAL_ATTACKS;
   return getAllowedPhysicalAttackCount(
     state.sequencedTurns ? unitAbilityIds(unit) : legacyAbilities,

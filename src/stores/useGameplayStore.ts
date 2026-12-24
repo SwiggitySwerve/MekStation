@@ -392,6 +392,8 @@ interface GameplayActions {
   ) => void;
   /** The weapons of a unit this screen may order to shoot at a hex. */
   hexAttackWeapons: (unitId: string) => readonly IWeapon[];
+  /** The unit's weight, for the strikes at a building. */
+  hexAttackTonnage: (unitId: string) => number | undefined;
   /** Declare the unit's fire at a hex. */
   commitHexAttack: (order: IHexAttackOrder) => void;
 }
@@ -833,6 +835,8 @@ const gameplayStateCreator: StateCreator<GameplayStore> = (set, get) => ({
     commitAntiMekOrderLogic(get, set, targetId, attackType),
   hexAttackWeapons: (unitId) =>
     get().interactiveSession?.getUnitWeapons(unitId) ?? [],
+  hexAttackTonnage: (unitId) =>
+    get().interactiveSession?.getUnitTonnage(unitId),
   commitHexAttack: (order) => commitHexAttackLogic(get, set, order),
 });
 

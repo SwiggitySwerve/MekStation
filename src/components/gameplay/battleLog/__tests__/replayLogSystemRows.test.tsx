@@ -87,7 +87,12 @@ it.each<[GameEventType, unknown, string]>([
   ],
   [
     T.HexAttackDeclared,
-    { attackerId: 'p1', hex, targetKind: 'building', weaponAttacks: [{}] },
+    {
+      attackerId: 'p1',
+      hex,
+      targetKind: 'building',
+      weaponAttacks: [{ weaponId: 'lrm-15' }],
+    },
     '<swords> Atlas Aimed 1 weapon → Building 4,-1',
   ],
   [
@@ -194,7 +199,10 @@ it.each<[GameEventType, unknown, string]>([
 it('tells a shot at a hex once its result is in, as with a unit', () => {
   const events = [
     opening,
-    event(1, T.HexAttackDeclared, { ...hexShot, weaponAttacks: [{}] }),
+    event(1, T.HexAttackDeclared, {
+      ...hexShot,
+      weaponAttacks: [{ weaponId: 'lrm-15' }],
+    }),
     event(2, T.HexAttackResolved, { ...hexShot, hit: true, damage: 12 }),
   ];
   const { rows } = replayLog(events)[0];

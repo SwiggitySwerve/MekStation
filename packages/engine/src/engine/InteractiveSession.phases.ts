@@ -44,6 +44,7 @@ import { createLocationIndexRollerFromD6 } from '@/utils/gameplay/gameSessionHea
 import { rollSessionStuckRecovery } from '@/utils/gameplay/gameSessionStuckRecovery';
 import { runMoraleAndWithdrawalPass } from '@/utils/gameplay/morale';
 import { rollSessionPilotWakeUps } from '@/utils/gameplay/pilotWakeUp';
+import { applyChangedSessionTerrain } from '@/utils/gameplay/sessionTerrain';
 import { hasReachedTurnLimit } from '@/utils/gameplay/turnLimitOutcome';
 import {
   chooseFirstMover,
@@ -210,12 +211,15 @@ export function advanceInteractiveSessionPhase(
     // PhysicalAttackDeclared events for the current turn before
     // advancing — without this, declarations made by `runAITurn`
     // would silently expire when the phase rolls over.
-    session = resolveAllPhysicalAttacks(
+    const grid = context.grid?.();
+    const struck = resolveAllPhysicalAttacks(
       session,
       context.physicalContextByUnit(),
       context.diceRollerForResolvers(),
-      context.grid?.(),
+      grid,
     );
+    applyChangedSessionTerrain(grid, session, struck);
+    session = struck;
     // Per `wire-piloting-skill-rolls` § 5: physical-attack damage can
     // also breach the 20+ threshold. Queue any new damage PSRs before
     // the phase flips so they resolve in the End phase.
