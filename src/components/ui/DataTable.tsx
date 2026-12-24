@@ -124,7 +124,7 @@ function HeaderCell<Row, Key extends string>({
           type="button"
           onClick={() => onSort(column.key)}
           aria-label={`Sort by ${column.header}`}
-          className={`hover:text-text-theme-primary focus-visible:ring-accent flex min-h-6 w-full items-center gap-1 !p-0 !text-xs focus-visible:ring-2 focus-visible:outline-none pointer-coarse:min-h-11 ${side} ${direction ? 'text-accent' : ''}`}
+          className={`hover:text-text-theme-primary focus-visible:ring-accent flex min-h-6 w-full items-center gap-1 p-0 text-xs focus-visible:ring-2 focus-visible:outline-none pointer-coarse:min-h-11 ${side} ${direction ? 'text-accent' : ''}`}
         >
           {column.header}
           {direction && (

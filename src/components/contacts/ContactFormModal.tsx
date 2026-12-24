@@ -172,7 +172,7 @@ export function AddContactDialog({
               variant="primary"
               disabled={!formData.friendCode.trim() || isSubmitting}
               isLoading={isSubmitting}
-              className="flex-1 !bg-cyan-600 hover:!bg-cyan-500"
+              className="flex-1 enabled:bg-cyan-600 enabled:hover:bg-cyan-500"
             >
               Add Contact
             </Button>
@@ -296,7 +296,7 @@ export function EditContactDialog({
               type="submit"
               variant="primary"
               isLoading={isSaving}
-              className="flex-1 !bg-violet-600 hover:!bg-violet-500"
+              className="flex-1 enabled:bg-violet-600 enabled:hover:bg-violet-500"
             >
               Save Changes
             </Button>

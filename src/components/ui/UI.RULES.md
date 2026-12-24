@@ -39,4 +39,4 @@ One part per job, in this folder. A screen composes parts; it does not draw its 
 - Labels in Title Case, sentences in sentence case. Strong colours stay; colour is never the only sign.
 - Every control has a name and a visible focus ring, and works with the keyboard.
 - A part that needs more than two or three options to serve everyone is two parts.
-- The global `button` rule in `globals.css` stands outside the CSS layers, so it beats Tailwind's padding, radius and text size on a `<button>`. A part that needs others writes them with `!`.
+- A button without classes of its own gets its look from `button` in `globals.css`, in the base layer. Any utility wins over it, so `!` is not needed.

@@ -155,7 +155,7 @@ export default function ContactsPage(): React.ReactElement {
             variant="primary"
             onClick={() => setShowAddDialog(true)}
             leftIcon={<AppIcon name="add-person" />}
-            className="!bg-cyan-600 hover:!bg-cyan-500"
+            className="enabled:bg-cyan-600 enabled:hover:bg-cyan-500"
           >
             Add Contact
           </Button>

@@ -100,7 +100,7 @@ export function SettingsSection({
       {/* Header - always visible, clickable to toggle */}
       <button
         onClick={onToggle}
-        className="hover:bg-surface-raised/30 flex w-full items-center justify-between p-5 text-left transition-colors"
+        className="hover:bg-surface-raised/30 flex w-full items-center justify-between px-5 py-2 text-left transition-colors"
       >
         <div className="flex-1">
           <h3 className="text-text-theme-primary text-lg font-semibold">

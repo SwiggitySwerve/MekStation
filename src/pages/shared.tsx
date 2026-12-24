@@ -130,7 +130,9 @@ export default function SharedPage(): React.ReactElement {
             onClick={() => setViewMode('received')}
             leftIcon={<AppIcon name="inbox" size="inline" />}
             className={
-              viewMode === 'received' ? '!bg-cyan-600 hover:!bg-cyan-500' : ''
+              viewMode === 'received'
+                ? 'enabled:bg-cyan-600 enabled:hover:bg-cyan-500'
+                : ''
             }
           >
             Shared with Me
@@ -145,7 +147,9 @@ export default function SharedPage(): React.ReactElement {
             onClick={() => setViewMode('shared')}
             leftIcon={<AppIcon name="share" size="inline" />}
             className={
-              viewMode === 'shared' ? '!bg-violet-600 hover:!bg-violet-500' : ''
+              viewMode === 'shared'
+                ? 'enabled:bg-violet-600 enabled:hover:bg-violet-500'
+                : ''
             }
           >
             My Shared Items

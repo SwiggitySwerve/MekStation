@@ -26,7 +26,6 @@ export function IconButton({
   type = 'button',
   ...props
 }: IconButtonProps): React.ReactElement {
-  // `!p-0`: the global button rule is outside the layers and would win.
   return (
     <button
       {...props}
@@ -34,7 +33,7 @@ export function IconButton({
       aria-label={label}
       aria-pressed={pressed}
       title={label}
-      className={`focus-visible:ring-accent inline-flex h-9 w-9 shrink-0 items-center justify-center rounded !p-0 transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed pointer-coarse:h-11 pointer-coarse:w-11 ${
+      className={`focus-visible:ring-accent inline-flex h-9 w-9 shrink-0 items-center justify-center rounded p-0 transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed pointer-coarse:h-11 pointer-coarse:w-11 ${
         pressed
           ? 'bg-accent/20 text-accent'
           : 'text-text-theme-secondary hover:bg-surface-raised hover:text-text-theme-primary'

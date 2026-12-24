@@ -150,7 +150,7 @@ export function Select({
     <Field texts={texts} ids={ids}>
       <select
         {...ids.control}
-        className={`${controlClasses} ${variantClasses[variant]} ${accentFocusClasses[accent]} truncate !pr-9 ${error ? 'border-red-500' : ''} ${className}`}
+        className={`${controlClasses} ${variantClasses[variant]} ${accentFocusClasses[accent]} truncate pr-9 ${error ? 'border-red-500' : ''} ${className}`}
         {...props}
       >
         {placeholder && <option value="">{placeholder}</option>}

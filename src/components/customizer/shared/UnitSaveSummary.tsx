@@ -302,7 +302,7 @@ export function UnitSaveAction({
         // From 1024px a compact 36px labelled button with a 16px icon (44px
         // on touch screens); below that a 44px icon-only target whose glyph
         // matches the header's other 24px symbols.
-        className={`group relative !h-11 !min-w-11 shrink-0 !p-0 whitespace-nowrap lg:!px-3 lg:pointer-fine:!h-9 lg:pointer-fine:!min-h-9 ${primary ? ICON_ONLY_OUTLINE_PRIMARY : '!text-text-theme-primary max-lg:!border-transparent max-lg:!bg-transparent'}`}
+        className={`group relative !h-11 !min-w-11 shrink-0 !p-0 whitespace-nowrap lg:!px-3 lg:pointer-fine:!h-9 lg:pointer-fine:!min-h-9 ${primary ? ICON_ONLY_OUTLINE_PRIMARY : 'enabled:!text-text-theme-primary max-lg:!border-transparent max-lg:!bg-transparent'}`}
         onClick={onSave}
       >
         <AppIcon

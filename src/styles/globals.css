@@ -299,20 +299,36 @@ body {
   }
 }
 
-/* Button styling */
-button {
-  cursor: pointer;
-  font-weight: 500;
-  border-radius: 0.375rem;
-  padding: 0.5rem 1rem;
-  font-size: 0.875rem;
-  line-height: 1.25rem;
-  transition: all 0.15s ease-in-out;
-}
+/* What a button looks like when its own classes say nothing. In the base layer,
+   so any utility on the button wins. */
+@layer base {
+  button {
+    cursor: pointer;
+    font-weight: 500;
+    border-radius: 0.375rem;
+    padding: 0.5rem 1rem;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    transition: all 0.15s ease-in-out;
+  }
 
-button:disabled {
-  cursor: not-allowed;
-  opacity: 0.5;
+  button:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+
+  /* A button with little padding still gives a finger 36px. */
+  @media (pointer: coarse) {
+    button:is(
+      [class~='p-1'],
+      [class~='p-1.5'],
+      [class~='py-0.5'],
+      [class~='py-1'],
+      [class~='py-1.5']
+    ) {
+      min-height: 2.25rem;
+    }
+  }
 }
 
 /* Custom Theme Classes */

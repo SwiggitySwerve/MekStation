@@ -31,19 +31,22 @@ it('runs the existing sort action directly without resetting equipment', () => {
     'Critical slot tools',
   ]) {
     expect(screen.getByRole('button', { name })).toHaveClass(
-      '!h-11',
+      'h-11',
       'border',
       'bg-surface-raised',
     );
     // Cream text, so enabled tools never read as disabled grey chips.
     expect(screen.getByRole('button', { name }).className).toMatch(
-      /(^|\s)!?text-text-theme-primary(\s|$)/,
+      /(^|\s)(enabled:)?text-text-theme-primary(\s|$)/,
     );
   }
   // Reset is destructive: a red outline on hover and keyboard focus.
   expect(
     screen.getByRole('button', { name: 'Reset slot assignments' }),
-  ).toHaveClass('hover:!border-red-400', 'focus-visible:!border-red-400');
+  ).toHaveClass(
+    'enabled:hover:border-red-400',
+    'enabled:focus-visible:border-red-400',
+  );
   fireEvent.click(screen.getByRole('button', { name: 'Auto-Arrange' }));
   expect(props.onSort).toHaveBeenCalledTimes(1);
   expect(props.onReset).not.toHaveBeenCalled();

@@ -242,14 +242,14 @@ describe('UnitLoadDialog', () => {
       'border',
       // Shared disabled style: solid default outline (never dashed), no fill,
       // slightly dimmed text.
-      'disabled:!border-solid',
-      'disabled:!border-border-theme',
-      'disabled:!bg-transparent',
-      'disabled:!text-text-theme-secondary/85',
-      'disabled:!opacity-100',
-      'disabled:!cursor-not-allowed',
+      'disabled:border-solid',
+      'disabled:border-border-theme',
+      'disabled:bg-transparent',
+      'disabled:text-text-theme-secondary/85',
+      'disabled:opacity-100',
+      'disabled:cursor-not-allowed',
     );
-    expect(load).not.toHaveClass('disabled:!border-dashed');
+    expect(load).not.toHaveClass('disabled:border-dashed');
     expect(load).toHaveAccessibleDescription('Select a unit to load');
     // The reason sits right beside the disabled button, after Cancel; on
     // phones the stacked footer keeps that order, so it reads directly above

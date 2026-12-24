@@ -45,7 +45,7 @@ const variantClasses: Record<ButtonVariant, string> = {
  * Important modifiers beat variant hovers and the global `button:disabled` fade.
  */
 export const disabledButtonClasses =
-  'disabled:!border disabled:!border-solid disabled:!border-border-theme disabled:!bg-transparent disabled:!text-text-theme-secondary/85 disabled:!opacity-100 disabled:!shadow-none disabled:!cursor-not-allowed';
+  'disabled:border disabled:border-solid disabled:border-border-theme disabled:bg-transparent disabled:text-text-theme-secondary/85 disabled:opacity-100 disabled:shadow-none disabled:cursor-not-allowed';
 
 const sizeClasses: Record<ButtonSize, string> = {
   sm: 'px-3 py-1.5 text-sm min-h-[44px]',

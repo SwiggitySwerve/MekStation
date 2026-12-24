@@ -95,11 +95,11 @@ describe('Button', () => {
       );
       const button = screen.getByRole('button');
       expect(button).toHaveClass(
-        'disabled:!border-solid',
-        'disabled:!border-border-theme',
-        'disabled:!bg-transparent',
-        'disabled:!text-text-theme-secondary/85',
-        'disabled:!cursor-not-allowed',
+        'disabled:border-solid',
+        'disabled:border-border-theme',
+        'disabled:bg-transparent',
+        'disabled:text-text-theme-secondary/85',
+        'disabled:cursor-not-allowed',
       );
       expect(button.className).not.toContain('dashed');
     });

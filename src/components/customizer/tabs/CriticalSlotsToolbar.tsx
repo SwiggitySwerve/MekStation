@@ -33,7 +33,7 @@ export interface CriticalSlotsToolbarProps {
  * text, so enabled tools never read as disabled grey chips.
  */
 const TOOL_BUTTON_CLASS =
-  '!h-11 shrink-0 !px-3 !py-0 !text-text-theme-primary max-sm:!px-1';
+  'h-11 shrink-0 px-3 py-0 enabled:text-text-theme-primary max-sm:px-1';
 
 export function CriticalSlotsToolbar({
   autoFillUnhittables,
@@ -136,7 +136,7 @@ export function CriticalSlotsToolbar({
         aria-controls={id}
         onClick={() => setOpen((value) => !value)}
         title="Critical slot tools"
-        className="bg-surface-raised hover:bg-border-theme border-border-theme text-text-theme-primary focus-visible:ring-accent inline-flex !h-11 !w-11 shrink-0 items-center justify-center rounded-lg border !p-0 focus-visible:ring-2 focus-visible:outline-none"
+        className="bg-surface-raised hover:bg-border-theme border-border-theme text-text-theme-primary focus-visible:ring-accent inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border p-0 focus-visible:ring-2 focus-visible:outline-none"
       >
         <AppIcon name="chevron-down" size="inline" aria-hidden="true" />
       </button>
@@ -151,7 +151,7 @@ export function CriticalSlotsToolbar({
           setResetOpen(true);
         }}
         // Destructive: a red outline on hover and keyboard focus.
-        className={`${TOOL_BUTTON_CLASS} hover:!border-red-400 focus-visible:!border-red-400`}
+        className={`${TOOL_BUTTON_CLASS} enabled:hover:border-red-400 enabled:focus-visible:border-red-400`}
       >
         Reset…
       </Button>
