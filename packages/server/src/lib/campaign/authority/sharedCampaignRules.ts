@@ -17,6 +17,7 @@ import { resolveCampaignAuthorityMode } from '@/lib/campaign/authority/campaignA
 import { readDurableStreamRebuild } from '@/lib/events/journal/EventHistoryDurableRebuild';
 import { ROOT_EVENT_BRANCH_ID } from '@/lib/events/journal/EventJournalContract';
 import { getCampaignHostRegistry } from '@/lib/multiplayer/server/CampaignHostRegistry';
+import { announceRulesReview } from '@/lib/multiplayer/server/campaignRulesNotice';
 import { readCampaignMigrationMarker } from '@/services/campaignPersistence/CampaignMigrationMarkerStore';
 import { readCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';
 import { campaignRuleNotice } from '@/services/campaignPersistence/CampaignRuleMigrationStore';
@@ -249,5 +250,7 @@ export async function sharedCampaignRules(
       .immediate();
   if (command.kind === 'SetHouseRules')
     return entry.host.adoptSavedCheckpoint(async () => process());
-  return entry.host.runBatchExclusive(async () => process());
+  const view = await entry.host.runBatchExclusive(async () => process());
+  if (command.kind === 'AcknowledgeHouseRules') announceRulesReview(entry);
+  return view;
 }

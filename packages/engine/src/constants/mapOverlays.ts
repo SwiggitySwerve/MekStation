@@ -91,6 +91,12 @@ export const MAP_SIGHT_PAINT = {
 
 export const MAP_SENSOR_EDGE = '#38bdf8';
 
+/** Minefields that have gone off. */
+export const MAP_MINE_PAINT = { fill: '#fb923c', edge: '#431407' } as const;
+
+/** A player's own pins, unlike any side, order or objective colour. */
+export const MAP_PIN_PAINT = { fill: '#f0abfc', edge: '#701a75' } as const;
+
 export const MAP_OBJECTIVE_PAINT = {
   neutral: { fill: '#94a3b8', edge: '#475569' },
   friendly: { fill: '#22c55e', edge: '#15803d' },
