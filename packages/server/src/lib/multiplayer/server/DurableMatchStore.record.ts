@@ -23,6 +23,7 @@ import {
 
 import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 import type {
+  IIntactMatchPart,
   IMatchRecordEntry,
   IMatchRecordHeader,
   IMatchRecordState,
@@ -392,6 +393,22 @@ export class MatchRecordBook {
         stateDiffersAt: this.firstOtherState(matchId, entries),
       }
     );
+  };
+
+  /** What comes before the entry `check` names; null when nothing is wrong. */
+  intactPart = (matchId: string): IIntactMatchPart | null => {
+    const damage = this.check(matchId);
+    const record = this.read(matchId);
+    if (damage.kind !== 'broken' || !record) return null;
+    const { sequence, message } = damage;
+    return {
+      header: record.header,
+      sequence,
+      message,
+      events: record.entries
+        .filter((entry) => entry.sequence < sequence)
+        .map(({ event }) => event),
+    };
   };
 
   /** The whole record as it is stored, or null for a match without one. */

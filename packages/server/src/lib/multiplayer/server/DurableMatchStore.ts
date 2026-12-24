@@ -60,6 +60,7 @@ import type {
   IMatchJournalAuthorityStarted,
 } from '@/lib/multiplayer/server/matchJournalAuthority';
 import type {
+  IIntactMatchPart,
   IMatchRecordState,
   IMatchRecordStretch,
   MatchRecordCatchUp,
@@ -1778,6 +1779,9 @@ export class DurableMatchStore
     this.db
       .transaction(() => this.exchange.adopt(input, this.receiveMatchRecord))
       .immediate();
+
+  intactMatchPart = (matchId: string): IIntactMatchPart | null =>
+    this.record.intactPart(matchId);
 
   /** One page of `copyMatchRecord`, as the home door answers it. */
   matchRecordPage = (matchId: string, from: number): DoorRecordAnswer =>

@@ -123,6 +123,7 @@ const PINNED_ROUTE_URLS: readonly string[] = [
   '/api/multiplayer/lobbies',
   '/api/multiplayer/matches',
   '/api/multiplayer/matches/[id]',
+  '/api/multiplayer/matches/[id]/damage',
   '/api/multiplayer/matches/[id]/participants',
   '/api/multiplayer/matches/[id]/spectate',
   '/api/pilots',
@@ -199,7 +200,7 @@ function concreteTarget(url: string): string {
 describe('API route census', () => {
   it('pins every route file so a new route is reviewed against the guard', () => {
     const found = listRouteUrls();
-    expect(found).toHaveLength(104);
+    expect(found).toHaveLength(105);
     expect(found).toEqual([...PINNED_ROUTE_URLS].sort());
   });
 });

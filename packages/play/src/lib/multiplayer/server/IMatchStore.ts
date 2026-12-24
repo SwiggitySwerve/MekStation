@@ -30,6 +30,7 @@ import type {
   MatchBatchAppendResult,
 } from '@/lib/multiplayer/server/matchCommandBatchTypes';
 import type {
+  IIntactMatchPart,
   IMatchRecordState,
   MatchRecordCheck,
 } from '@/lib/multiplayer/server/matchRecordTypes';
@@ -736,6 +737,9 @@ export interface IMatchStore
    * store that forgets its matches with the process has nothing to check.
    */
   checkMatchRecord?(matchId: string): MatchRecordCheck;
+
+  /** The part before the damage; null when the record is not damaged. */
+  intactMatchPart?(matchId: string): IIntactMatchPart | null;
 
   /** One page of the record, as the home door gives it to a friend's device. */
   matchRecordPage?(matchId: string, from: number): DoorRecordAnswer;

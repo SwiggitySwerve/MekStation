@@ -28,6 +28,7 @@ import { seatCookies, sessionOf } from './homeDoorCookies';
 import { answerDesign } from './homeDoorDesignPage';
 import { createDesignShelf } from './homeDoorDesigns';
 import { createDoorGuests, type IDoorGuests } from './homeDoorGuests';
+import { readBody, redirect, writeJson } from './homeDoorHttp';
 import {
   writeEntryPage,
   writeNoGame,
@@ -49,7 +50,6 @@ import { setHomeDoor, type IHomeDoor } from './homeDoorRegistry';
 
 export type { IHomeDoor } from './homeDoorRegistry';
 
-const MAX_BODY_BYTES = 1024;
 const TOO_MANY_TRIES = 'Too many wrong codes were tried.';
 /** Headers Next or a proxy gives meaning to; a guest's are dropped. */
 const INTERNAL_HEADER = /^(x-|rsc$|next-|forwarded$)/;
@@ -94,27 +94,6 @@ interface IOpenDoor {
   readonly playing: Map<Duplex, string>;
 }
 
-/** The body as text, or null when it is too long. */
-async function readBody(req: IncomingMessage): Promise<string | null> {
-  const chunks: Buffer[] = [];
-  let length = 0;
-  for await (const chunk of req) {
-    length += (chunk as Buffer).length;
-    if (length > MAX_BODY_BYTES) return null;
-    chunks.push(chunk as Buffer);
-  }
-  return Buffer.concat(chunks).toString('utf8');
-}
-
-function writeJson(res: ServerResponse, status: number, body: unknown): void {
-  res.writeHead(status, {
-    'Content-Type': 'application/json; charset=utf-8',
-    'Cache-Control': 'no-store',
-    'X-Content-Type-Options': 'nosniff',
-  });
-  res.end(JSON.stringify(body));
-}
-
 /**
  * A campaign guest's token carries no scope: the routes that answer for a
  * campaign's battles refuse a scoped one. The door only takes it for this game.
@@ -123,19 +102,6 @@ function tokenScope(game: IDoorGame) {
   return game.campaignId
     ? undefined
     : ({ kind: 'match', id: game.matchId } as const);
-}
-
-function redirect(
-  res: ServerResponse,
-  location: string,
-  cookies: readonly string[] = [],
-): void {
-  res.writeHead(303, {
-    Location: location,
-    'Cache-Control': 'no-store',
-    ...(cookies.length > 0 ? { 'Set-Cookie': [...cookies] } : {}),
-  });
-  res.end();
 }
 
 /**

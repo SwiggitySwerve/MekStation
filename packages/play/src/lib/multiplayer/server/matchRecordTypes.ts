@@ -65,6 +65,16 @@ export interface IMatchRecordEntry {
   readonly signature: string | null;
 }
 
+/** What is left of a record up to its first damaged entry. */
+export interface IIntactMatchPart {
+  readonly header: IMatchRecordHeader;
+  /** The first damaged entry, and what is wrong with it. */
+  readonly sequence: number;
+  readonly message: string;
+  /** The events before it. */
+  readonly events: readonly IGameEvent[];
+}
+
 /** Entries that follow each other, and the first entry they belong to. */
 export interface IMatchRecordStretch {
   readonly headerDigest: string;
