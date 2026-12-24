@@ -13,6 +13,7 @@ import { GamePhase, GameSide } from '@/types/gameplay';
 import { sumLocationValues } from '@/types/gameplay/CombatLocationHelpers';
 import { plural } from '@/utils/formatting/plural';
 import { swarmStatusLines } from '@/utils/gameplay/battlearmor/swarm';
+import { tracksHeat } from '@/utils/gameplay/damage/plasmaCannon';
 import { battleGoal } from '@/utils/gameplay/objectives/crippleVictory';
 import { unitSystemStatus } from '@/utils/gameplay/unitOrders';
 
@@ -20,6 +21,7 @@ import type { SoloActivationOwner } from './soloBattleBoard.model';
 
 import { InlineOrderConfirmation } from '../compactBattle/InlineOrderConfirmation';
 import { getPhaseDisplayName } from '../EventLogDisplay.helpers';
+import { vehicleCrewState } from '../recordSheetLiveFacts';
 import { panelClass, remainingStructure } from '../soloUnitDisplay';
 import { turnInstruction, turnStage } from '../turnSequence/turnPresentation';
 
@@ -191,7 +193,8 @@ export function UnitInspector({
     ...conditionFlags(unit),
     ...swarmStatusLines(unit, session.units),
   ];
-  const rows: [string, string][] = [
+  const crew = vehicleCrewState(unit);
+  const rows: (readonly [string, string])[] = [
     ['Side', mine ? 'Your force' : 'Enemy'],
     [
       'Position',
@@ -199,8 +202,10 @@ export function UnitInspector({
     ],
     ['Armor', String(sumLocationValues(unit.armor))],
     ['Structure', String(remainingStructure(unit, info))],
-    ['Heat', String(unit.heat)],
-    ['Pilot Wounds', String(unit.pilotWounds)],
+    ...(tracksHeat(unit) ? [['Heat', String(unit.heat)] as const] : []),
+    crew
+      ? ['Crew', crew.join(' · ') || 'Unhurt']
+      : ['Pilot Wounds', String(unit.pilotWounds)],
     [
       'Moved',
       `${unit.movementThisTurn} · ${plural(unit.hexesMovedThisTurn, 'hex', 'hexes')}`,

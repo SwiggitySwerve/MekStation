@@ -638,8 +638,19 @@ section.panel[data-battle-panel='orders'] {
   flex-direction: column;
   align-items: stretch;
 }
-/* The desktop dock's wide flex basis would be 12rem of height in this column,
-   pushing its sentence below the fold of a phone panel. */
+/* The melee rows scroll with the sheet, not in a box of their own, and sit in
+   one frame. */
+.orderBody [data-testid='combat-planning-panel-physical'] {
+  max-height: none;
+  overflow: visible;
+}
+.orderBody
+  [data-testid='combat-planning-panel-physical']
+  [data-testid='physical-attack-panel'] {
+  border: 0;
+  padding: 0;
+}
+/* In a column the hint's preferred width would become its height. */
 .orderBody [data-testid='tactical-action-dock-instruction'] {
   flex: none;
 }

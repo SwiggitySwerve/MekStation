@@ -715,6 +715,7 @@ describe('Shared owner: resolveMovementCostContextForCapability contract', () =>
     expect(fromDefaults).toEqual({
       declaredMovementType: MovementType.Walk,
       isFirstStep: true,
+      firstHexMaxMP: 4,
       movementTerrainProfile: 'infantry',
       pavementRoadBonusProfile: 'tacops_infantry',
       environmentalConditions: dayEnv,
@@ -763,6 +764,7 @@ describe('Shared owner: resolveMovementCostContextForCapability contract', () =>
     expect(overridden).toEqual({
       declaredMovementType: MovementType.Sprint,
       isFirstStep: false,
+      firstHexMaxMP: 4,
       movementTerrainProfile: 'infantry',
       pavementRoadBonusProfile: 'tacops_infantry',
       environmentalConditions: nightEnv,

@@ -24,7 +24,10 @@ import { tracksHeat } from '@/utils/gameplay/damage/plasmaCannon';
 import { unitSystemStatus } from '@/utils/gameplay/unitOrders';
 
 import { PendingPilotingChecks } from './PendingPilotingChecks';
-import { projectRecordSheetLocations } from './recordSheetLiveFacts';
+import {
+  projectRecordSheetLocations,
+  vehicleCrewState,
+} from './recordSheetLiveFacts';
 import { WeaponRow, SimpleHeatDisplay, PilotStatus } from './RecordSheetPanels';
 import { RecordSheetHeader } from './RecordSheetPanels.header';
 import {
@@ -204,6 +207,7 @@ export function RecordSheetDisplay({
 
   // A platoon or squad has no heat, pilot wounds, piloting checks or locations.
   const small = smallUnitKind(state);
+  const crew = vehicleCrewState(state);
 
   const systems = [
     ...(state.shutdown ? ['Shut down'] : []),
@@ -253,7 +257,9 @@ export function RecordSheetDisplay({
           <div
             className={`mt-3 overflow-hidden rounded-md border ${SHEET_TONE.border} ${SHEET_TONE.card}`}
           >
-            <SheetHeading className="px-3 pt-2">Pilot</SheetHeading>
+            <SheetHeading className="px-3 pt-2">
+              {crew ? 'Crew' : 'Pilot'}
+            </SheetHeading>
             <PilotStatus
               name={pilotName}
               gunnery={gunnery}
@@ -261,6 +267,7 @@ export function RecordSheetDisplay({
               pilotHitCount={unitEvents.pilotHitCount}
               wounds={state.pilotWounds}
               conscious={state.pilotConscious}
+              crew={crew}
             />
             {tracksHeat(state) && (
               <div className={`border-t ${SHEET_TONE.border}`}>

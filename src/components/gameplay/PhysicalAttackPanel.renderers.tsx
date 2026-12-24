@@ -10,6 +10,10 @@ import {
 } from '@/utils/gameplay/specialWeaponMechanics';
 
 import {
+  EFFECT_WITHOUT_DAMAGE,
+  PhysicalAttackEffect,
+} from './PhysicalAttackEffect';
+import {
   attackTypeLabel,
   dealsNoDamage,
   needsNoRoll,
@@ -208,13 +212,16 @@ function optionTargetNumberLabel(option: IPhysicalAttackOption): string {
   return Number.isFinite(tn) ? `TN ${tn}+` : 'TN blocked';
 }
 
-/** The option's roll as a screen reader hears it, with its damage if any. */
+/** The option's roll as a screen reader hears it, with what a hit does. */
 function optionSpokenFigures(option: IPhysicalAttackOption): string {
   if (needsNoRoll(option.attackType)) return '';
-  const damage = dealsNoDamage(option.attackType)
-    ? ''
-    : `, ${option.damage.targetDamage} damage`;
-  return ` — ${optionTargetNumberLabel(option)}${damage}`;
+  const roll = ` — ${optionTargetNumberLabel(option)}`;
+  if (dealsNoDamage(option.attackType)) return roll;
+  const { targetDamage } = option.damage;
+  const effect =
+    EFFECT_WITHOUT_DAMAGE[option.attackType]?.words ??
+    (targetDamage > 0 ? `${targetDamage} damage` : 'no damage');
+  return `${roll}, ${effect}`;
 }
 
 function optionAriaLabel(
@@ -228,6 +235,7 @@ function optionAriaLabel(
   }`;
 }
 
+/** The roll, then what a hit does; an attack without damage has only its roll. */
 function optionDamageSummary(option: IPhysicalAttackOption): string {
   if (needsNoRoll(option.attackType)) return '';
   if (dealsNoDamage(option.attackType)) return optionTargetNumberLabel(option);
@@ -240,7 +248,8 @@ function optionDamageSummary(option: IPhysicalAttackOption): string {
   const { targetDamage, damageOnSpikes } = option.damage;
   const spikes =
     damageOnSpikes === undefined ? '' : ` (${damageOnSpikes} on spikes)`;
-  return `${optionTargetNumberLabel(option)} — ${targetDamage} dmg${spikes}${selfDamage}${missFall}`;
+  const damage = targetDamage > 0 ? ` — ${targetDamage} dmg${spikes}` : '';
+  return `${optionTargetNumberLabel(option)}${damage}${selfDamage}${missFall}`;
 }
 
 interface OptionRowProps {
@@ -283,6 +292,10 @@ function PhysicalAttackOptionRow({
       {!needsNoRoll(option.attackType) && (
         <span className="text-text-theme-muted">
           <RollText text={optionDamageSummary(option)} />
+          <PhysicalAttackEffect
+            attackType={option.attackType}
+            separator={' — '}
+          />
         </span>
       )}
       {!isEligible && reasonTooltip && (
@@ -331,7 +344,7 @@ function PhysicalAttackOptionRow({
             aria-expanded={previewOpen}
             aria-controls={previewOpen ? previewId : undefined}
             aria-label={`${previewOpen ? 'Hide' : 'Show'} ${attackLabel} preview`}
-            className="focus-visible:outline-accent flex min-h-11 flex-1 cursor-pointer flex-col justify-center rounded text-left text-xs focus-visible:outline-2"
+            className="focus-visible:outline-accent flex min-h-11 flex-1 cursor-pointer flex-col justify-center rounded !px-0 text-left text-xs focus-visible:outline-2"
             data-testid={physicalAttackPreviewToggleId(option)}
           >
             {rowText}
