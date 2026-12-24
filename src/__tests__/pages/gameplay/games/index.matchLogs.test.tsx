@@ -62,16 +62,23 @@ describe('GamesListPage real match history', () => {
 
     render(<GamesListPage />);
 
-    expect(screen.getByText('Loading games...')).toBeInTheDocument();
+    expect(screen.getByRole('status', { name: 'Loading' })).toBeInTheDocument();
     expect(screen.getByTestId('new-game-btn')).toBeInTheDocument();
     expect(screen.queryByTestId('games-empty-state')).not.toBeInTheDocument();
 
     const card = await screen.findByTestId('game-card-match-real-1');
     expect(mockFetch).toHaveBeenCalledWith('/api/matches');
-    expect(card).toHaveTextContent('Match match-real-1');
-    expect(card).toHaveTextContent('completed');
+    expect(card).toHaveTextContent(/Match of .*2026/);
+    expect(card).not.toHaveTextContent('match-real-1');
+    expect(card).toHaveTextContent('Completed');
+    expect(screen.getByRole('link', { name: /Match of/ })).toHaveAttribute(
+      'href',
+      '/gameplay/games/match-real-1',
+    );
     expect(card).toHaveTextContent('Turn: 4');
-    expect(screen.queryByText('Loading games...')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('status', { name: 'Loading' }),
+    ).not.toBeInTheDocument();
     expect(screen.queryByTestId('game-card-demo')).not.toBeInTheDocument();
   });
 

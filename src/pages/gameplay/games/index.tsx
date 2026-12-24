@@ -1,9 +1,7 @@
 /**
  * Games List Page
- * Browse active and completed game sessions.
+ * Browse completed battles.
  */
-import type { MouseEvent } from 'react';
-
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { useCallback, useId, useState } from 'react';
@@ -14,10 +12,11 @@ import {
   PageLayout,
   Card,
   Button,
+  buttonClasses,
   EmptyState,
   Badge,
   Input,
-  LoadingState,
+  LoadingCards,
   Notice,
 } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
@@ -29,101 +28,78 @@ import {
   type GameSummary,
 } from '@/pages-modules/gameplay/games/useMatchHistory';
 
+const GRID_COLUMNS = 'md:grid-cols-2 lg:grid-cols-3';
+
 // =============================================================================
 // Sub-Components
 // =============================================================================
 
-interface GameCardProps {
-  game: GameSummary;
-  onClick: () => void;
-}
-
-function stopCardNavigation(event: MouseEvent<HTMLElement>): void {
-  event.stopPropagation();
-}
-
-function GameCard({ game, onClick }: GameCardProps): React.ReactElement {
-  const statusVariant = {
-    active: 'success',
-    completed: 'info',
-    abandoned: 'muted',
-  } as const;
-
+/**
+ * One finished match. The title's link covers the whole card; Report and Replay
+ * lie above it, because a link may not hold other links.
+ */
+function GameCard({
+  game,
+}: {
+  readonly game: GameSummary;
+}): React.ReactElement {
+  const id = encodeURIComponent(game.id);
   return (
     <Card
-      className="hover:ring-accent/50 cursor-pointer transition-all hover:ring-2"
-      onClick={onClick}
+      variant="interactive"
+      className="relative flex flex-col"
       data-testid={`game-card-${game.id}`}
     >
-      <div className="mb-3 flex items-start justify-between">
-        <h3 className="text-text-theme-primary text-lg font-bold">
-          {game.name}
+      <div className="mb-3 flex items-start justify-between gap-2">
+        <h2 className="text-text-theme-primary text-lg font-semibold">
+          <Link
+            prefetch={false}
+            href={`/gameplay/games/${id}`}
+            className="after:absolute after:inset-0 after:rounded-xl"
+          >
+            {game.name}
+          </Link>
           {game.id.startsWith('p2p-') && (
             <ModeAvailabilityNotice mode="p2p" compact />
           )}
-        </h3>
-        <Badge variant={statusVariant[game.status]} size="sm">
-          {game.status}
+        </h2>
+        <Badge variant="info" size="sm">
+          Completed
         </Badge>
       </div>
-      <div className="text-text-theme-secondary space-y-1 text-sm">
-        <p>
-          <span className="text-text-theme-primary font-medium">Turn:</span>{' '}
-          {game.turn}
-        </p>
-        {game.resultLabel !== undefined && (
-          <p>
-            <span className="text-text-theme-primary font-medium">Result:</span>{' '}
-            {game.resultLabel}
+      <div className="text-text-theme-secondary mb-4 space-y-1 text-sm">
+        {[
+          ['Turn:', game.turn],
+          ['Result:', game.resultLabel],
+          ['Reason:', game.reasonLabel],
+        ].map(([label, value]) => (
+          <p key={label}>
+            <span className="text-text-theme-primary font-medium">{label}</span>{' '}
+            {value}
           </p>
-        )}
-        {game.reasonLabel !== undefined && (
-          <p>
-            <span className="text-text-theme-primary font-medium">Reason:</span>{' '}
-            {game.reasonLabel}
-          </p>
-        )}
-        {game.playerForce !== undefined && (
-          <p>
-            <span className="text-text-theme-primary font-medium">Player:</span>{' '}
-            {game.playerForce}
-          </p>
-        )}
-        {game.opponentForce !== undefined && (
-          <p>
-            <span className="text-text-theme-primary font-medium">
-              Opponent:
-            </span>{' '}
-            {game.opponentForce}
-          </p>
-        )}
+        ))}
       </div>
-      <div className="border-border-theme-subtle text-text-theme-muted mt-4 border-t pt-3 text-xs">
-        Last played: {new Date(game.updatedAt).toLocaleDateString()}
-      </div>
-      {game.status === 'completed' && (
-        <div
-          className="border-border-theme-subtle mt-4 flex flex-wrap gap-2 border-t pt-3"
-          data-testid={`game-actions-${game.id}`}
+      <div
+        className="border-border-theme-subtle relative z-10 mt-auto flex flex-wrap gap-2 self-start border-t pt-3"
+        data-testid={`game-actions-${game.id}`}
+      >
+        <Link
+          prefetch={false}
+          href={`/gameplay/matches/${id}`}
+          className={buttonClasses()}
+          data-testid={`game-report-${game.id}`}
         >
-          <Link
-            href={`/gameplay/matches/${encodeURIComponent(game.id)}`}
-            onClick={stopCardNavigation}
-            className="border-border-theme text-text-theme-primary hover:border-border-theme hover:bg-surface-base inline-flex min-h-[36px] items-center rounded-md border px-3 text-xs font-medium"
-            data-testid={`game-report-${game.id}`}
-          >
-            Report
-          </Link>
-          <Link
-            href={`/gameplay/games/${encodeURIComponent(game.id)}/replay`}
-            onClick={stopCardNavigation}
-            className="inline-flex min-h-[36px] items-center rounded-md border border-cyan-700 px-3 text-xs font-medium text-cyan-100 hover:border-cyan-500 hover:bg-cyan-950"
-            data-testid={`game-replay-${game.id}`}
-          >
-            Replay
-          </Link>
-        </div>
-      )}
+          Report
+        </Link>
+        <Link
+          prefetch={false}
+          href={`/gameplay/games/${id}/replay`}
+          className={buttonClasses()}
+          data-testid={`game-replay-${game.id}`}
+        >
+          Replay
+        </Link>
+      </div>
     </Card>
   );
 }
@@ -141,14 +117,6 @@ export default function GamesListPage(): React.ReactElement {
   const [networkError, setNetworkError] = useState<string | null>(null);
   const createRoom = useSyncRoomSelector((state) => state.createRoom);
   const joinRoom = useSyncRoomSelector((state) => state.joinRoom);
-
-  // Handle game click
-  const handleGameClick = useCallback(
-    (game: GameSummary) => {
-      router.push(`/gameplay/games/${game.id}`);
-    },
-    [router],
-  );
 
   // Handle new game
   const handleNewGame = useCallback(() => {
@@ -186,7 +154,7 @@ export default function GamesListPage(): React.ReactElement {
   return (
     <PageLayout
       title="Games"
-      subtitle="Active and completed game sessions"
+      subtitle="Completed battles and their replays"
       maxWidth="wide"
       headerContent={
         <div className="flex flex-wrap gap-2">
@@ -198,7 +166,7 @@ export default function GamesListPage(): React.ReactElement {
               key={href}
               href={href}
               prefetch={false}
-              className="border-border-theme text-text-theme-primary hover:border-accent focus-visible:ring-accent inline-flex min-h-11 items-center rounded-lg border px-4 text-sm font-medium focus-visible:ring-2"
+              className={buttonClasses()}
             >
               {label}
             </Link>
@@ -229,7 +197,6 @@ export default function GamesListPage(): React.ReactElement {
           </div>
           <div className="flex flex-col gap-2 sm:flex-row">
             <Button
-              variant="primary"
               onClick={handleCreateNetworked}
               disabled={p2pDisabled}
               aria-describedby={p2pDisabled ? availabilityReasonId : undefined}
@@ -266,55 +233,40 @@ export default function GamesListPage(): React.ReactElement {
 
       {/* Games Grid */}
       {history.status === 'loading' ? (
-        <LoadingState message="Loading games..." />
+        <LoadingCards count={3} className={GRID_COLUMNS} />
       ) : history.status === 'error' ? (
         <Notice>Failed to load games</Notice>
       ) : history.games.length === 0 ? (
         <EmptyState
           data-testid="games-empty-state"
-          icon={
-            <div className="bg-surface-raised/50 mx-auto flex h-16 w-16 items-center justify-center rounded-full">
-              <AppIcon
-                name="play"
-                size="feature"
-                className="text-text-theme-muted"
-              />
-            </div>
-          }
+          icon={<AppIcon name="play" size="feature" />}
           title="No games yet"
           message="Start a new game or complete a match to build your history"
-          action={
-            <Button variant="primary" onClick={handleNewGame}>
-              Start Demo Game
-            </Button>
-          }
         />
       ) : (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+        <div className={`grid grid-cols-1 gap-4 ${GRID_COLUMNS}`}>
           {history.games.map((game) => (
-            <GameCard
-              key={game.id}
-              game={game}
-              onClick={() => handleGameClick(game)}
-            />
+            <GameCard key={game.id} game={game} />
           ))}
         </div>
       )}
 
       {/* Navigation links */}
-      <div className="border-border-theme-subtle mt-8 flex gap-6 border-t pt-6">
+      <div className="border-border-theme-subtle mt-8 flex flex-wrap gap-2 border-t pt-6">
         <Link
+          prefetch={false}
           href="/gameplay/forces"
-          className="text-accent hover:text-accent/80 inline-flex items-center gap-2 transition-colors"
+          className={buttonClasses('ghost')}
         >
           <AppIcon name="force" size="inline" />
           Manage Forces
         </Link>
         <Link
+          prefetch={false}
           href="/gameplay/pilots"
-          className="text-accent hover:text-accent/80 inline-flex items-center gap-2 transition-colors"
+          className={buttonClasses('ghost')}
         >
-          <AppIcon name="force" size="inline" />
+          <AppIcon name="pilot" size="inline" />
           Manage Pilots
         </Link>
       </div>

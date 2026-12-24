@@ -143,6 +143,7 @@ export function GameError({
     >
       <Notice
         title="Failed to Load Game"
+        asPageHeading
         className="max-w-md"
         action={
           <>
