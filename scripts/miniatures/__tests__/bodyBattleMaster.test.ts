@@ -56,7 +56,7 @@ describe('BattleMaster body', () => {
   it('stands about 100 high on two flat feet, the left one ahead', () => {
     const { lo, hi } = bounds(written);
     expect(lo[2]).toBeCloseTo(0, 6);
-    expect(Math.abs(hi[2] - 100)).toBeLessThan(0.1);
+    expect(Math.abs(hi[2] - 100)).toBeLessThan(0.01);
     for (const leg of ['ll', 'rl'])
       for (const end of ['toes', 'heel'])
         expect(
@@ -71,28 +71,38 @@ describe('BattleMaster body', () => {
     const box = bounds(select(/^lt-rack/));
     expect(box.hi[0]).toBeLessThan(0);
     expect(box.hi[2]).toBeGreaterThan(94);
+    // A six rack on its side, two tubes wide and three high.
     const hatch = face(/^lt-hatch-middle/, [0, 1, 0]);
-    expect(hatch.size[0]).toBeGreaterThan(4.76);
-    expect(hatch.size[2]).toBeGreaterThan(3.4);
+    const leaves = bounds(select(/^lt-hatch-(upper|middle|lower)/));
+    expect(leaves.size[0]).toBeGreaterThan(6.5);
+    expect(leaves.size[2]).toBeGreaterThan(9.1);
     // The mouth is sunken: its frame stands in front of the hatch.
     expect(bounds(select(/^lt-rack-rim/)).hi[1]).toBeGreaterThan(
       hatch.hi[1] + 0.5,
     );
   });
 
-  it.each(['rt', 'lt'])('has a clear flat gun wall on the %s bay', (side) => {
-    const wall = face(new RegExp(`^${side}-bay`), [0, 1, 0]);
-    // Two chest lasers, 3.47 by 2.81, one above and outside the other.
-    expect(wall.size[0]).toBeGreaterThan(2 * 3.47);
-    expect(wall.size[2]).toBeGreaterThan(2 * 2.81);
-    const glass = bounds(select(/^hd-glass/));
-    const inner = Math.min(Math.abs(wall.lo[0]), Math.abs(wall.hi[0]));
-    expect(inner).toBeGreaterThan(glass.hi[0]);
+  it.each(['rt', 'lt'])('has flat walls for two lasers on side %s', (side) => {
+    // In percent of the height a chest laser is 6.6 wide and 5.4 high.
+    const walls = ['bay', 'wall'].map((part) =>
+      face(new RegExp(`^${side}-${part}$`), [0, 1, 0]),
+    );
+    for (const { lo, hi, size } of walls) {
+      expect(size[0]).toBeGreaterThan(5);
+      expect(size[2]).toBeGreaterThan(5.4);
+      expect(hi[1]).toBeCloseTo(5.2, 1);
+      const glass = bounds(select(/^hd-glass/));
+      expect(Math.min(Math.abs(lo[0]), Math.abs(hi[0]))).toBeGreaterThan(
+        glass.hi[0],
+      );
+    }
+    const across = walls.flatMap(({ lo, hi }) => [lo[0], hi[0]]);
+    expect(Math.max(...across) - Math.min(...across)).toBeGreaterThan(12);
   });
 
   it('gives the right fist an upright front for a handheld gun', () => {
     const knuckles = face(/^ra-.*finger/, [0, 1, 0]);
-    expect(knuckles.size[0]).toBeGreaterThan(3.87);
-    expect(knuckles.size[2]).toBeGreaterThan(3.68);
+    expect(knuckles.size[0]).toBeGreaterThan(5.5);
+    expect(knuckles.size[2]).toBeGreaterThan(6.6);
   });
 });

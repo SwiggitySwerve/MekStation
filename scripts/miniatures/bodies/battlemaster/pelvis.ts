@@ -1,6 +1,6 @@
 import type { AddPart, Vec3 } from '../mesh';
 
-import { at, neg, plates, sym, tile, X, Z } from '../sculpt';
+import { at, neg, plates, sym, tile, Z } from '../sculpt';
 import { both, framed, oct, panel } from './trim';
 
 const crisp = { gap: 0.3, bevel: 0.35 };
@@ -22,7 +22,7 @@ export function pelvis(part: AddPart): void {
         [6, 3, 45],
         [6, -5, 45],
       ]),
-      { cuts: [X(6), X(-6)], ...crisp },
+      { bevel: 0.35 },
     ),
   );
   part(

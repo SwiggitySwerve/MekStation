@@ -117,6 +117,6 @@ export function head(part: AddPart): void {
   for (const s of [1, -1])
     part(
       s > 0 ? 'hd-frame-aerial-right' : 'hd-frame-aerial-left',
-      beam([s * 3, -8, 85], [s * 4.3, -10.5, 100], [1, 1], [0.8, 0.8], 0.25),
+      beam([s * 3, -8, 85], [s * 4.3, -10.5, 99.97], [1, 1], [0.8, 0.8], 0.25),
     );
 }
