@@ -15,12 +15,12 @@ const pending = [
 ];
 
 describe('buildPauseSnapshot', () => {
-  it('lists a mission player past their reconnect time without a countdown', () => {
+  it('lists a seat past its reconnect time without a countdown', () => {
     expect(
       buildPauseSnapshot({
         matchId: 'm',
         pending: [],
-        unattended: ['pid_guest'],
+        unattended: ['coop:pid_guest'],
         gmAbsent: false,
         opponentFaulted: false,
       }),

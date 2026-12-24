@@ -360,6 +360,15 @@ const MarkSeatAiIntentSchema = z.object({
 });
 
 /**
+ * TakeOver: host only. The host commands the unit of an awaited teammate now
+ * instead of after the reconnect time, until that player returns.
+ */
+const TakeOverIntentSchema = z.object({
+  kind: z.literal('TakeOver'),
+  slotId: z.string().min(1),
+});
+
+/**
  * ForfeitMatch — host-only escape hatch. Concedes the match on behalf
  * of the side that has the timed-out seat so the other humans get
  * credit for a clean win instead of a hung lobby. Server resolves which
@@ -411,6 +420,7 @@ export const IntentPayloadSchema = z.discriminatedUnion('kind', [
   SetReadyIntentSchema,
   LaunchMatchIntentSchema,
   MarkSeatAiIntentSchema,
+  TakeOverIntentSchema,
   ForfeitMatchIntentSchema,
   RewindRequestIntentSchema,
 ]);

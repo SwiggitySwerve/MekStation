@@ -12,7 +12,10 @@ import {
 } from '@/lib/multiplayer/server/IMatchStore';
 import { intentRefusalMessage as errorMessage } from '@/lib/multiplayer/server/intentRefusal';
 import { isLivePathBranchId } from '@/lib/multiplayer/server/matchAuthorityBaseline';
-import { battleSidesOfSeats } from '@/lib/multiplayer/server/sideAssignments';
+import {
+  battleSidesOfSeats,
+  unitsOfSeats,
+} from '@/lib/multiplayer/server/sideAssignments';
 import {
   GamePhase,
   GameSide,
@@ -22,7 +25,6 @@ import {
 import { isPlayingSeat } from '@/types/multiplayer/Lobby';
 import { getActivePhaseUnitId } from '@/utils/gameplay/gameSessionCore';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
-import { itemAt } from '@/utils/indexed';
 import { logger } from '@/utils/logger';
 
 import type { IServerMatchHostIntentContext } from './ServerMatchHostIntent';
@@ -41,9 +43,7 @@ interface IServerPlayedForces {
 
 /**
  * A co-op mission gives the server the whole opponent side. A hosted lobby
- * gives it the units of the computer seats: a side's units belong to its
- * seats in seat order, repeating when there are more units than seats (the
- * default setup creates one unit per seat in that order).
+ * gives it the units of the computer seats.
  */
 function serverPlayedForces(
   meta: IMatchMeta,
@@ -61,7 +61,14 @@ function serverPlayedForces(
   const seats = (meta.seats ?? []).filter(isPlayingSeat);
   if (!seats.some((seat) => seat.kind === 'ai')) return null;
   const battleSides = battleSidesOfSeats(seats);
-  const units = new Set<string>();
+  const owned = unitsOfSeats(seats, session.units);
+  const units = new Set(
+    seats.flatMap((seat) =>
+      seat.kind === 'ai'
+        ? (owned.get(seat.slotId) ?? []).map((unit) => unit.id)
+        : [],
+    ),
+  );
   const sides = new Set<GameSide>();
   for (const side of [GameSide.Player, GameSide.Opponent]) {
     const sideSeats = seats.filter(
@@ -71,12 +78,6 @@ function serverPlayedForces(
     );
     if (sideSeats.length === 0) continue;
     if (sideSeats.every((seat) => seat.kind === 'ai')) sides.add(side);
-    session.units
-      .filter((unit) => unit.side === side)
-      .forEach((unit, index) => {
-        if (itemAt(sideSeats, index % sideSeats.length).kind === 'ai')
-          units.add(unit.id);
-      });
   }
   return {
     participants: seats.flatMap((seat) =>
