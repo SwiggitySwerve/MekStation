@@ -87,11 +87,13 @@ function BackwardButton({
   );
 }
 
-function PostureButton({
+export function PostureButton({
   entry,
   onAddPosture,
   onDrop,
+  testId = `posture-action-${entry.action}`,
 }: {
+  readonly testId?: string;
   readonly entry: IPosturePaletteEntry;
   /** Set while this order is drafted and can be taken back here. */
   readonly onDrop?: () => void;
@@ -117,7 +119,7 @@ function PostureButton({
           if (onDrop) onDrop();
           else if (!disabled) onAddPosture(entry.action, entry.mpCost);
         }}
-        data-testid={`posture-action-${entry.action}`}
+        data-testid={testId}
         data-posture-action={entry.action}
         data-posture-mp={entry.mpCost}
         data-posture-disabled={disabled ? 'true' : undefined}

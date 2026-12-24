@@ -286,7 +286,10 @@ export function EncounterBattleSettingsCard({
           className="text-text-theme-muted text-sm"
           data-testid="map-terrain"
         >
-          Terrain: {settingLabel(encounter.mapConfig.terrain)}
+          Terrain:{' '}
+          {encounter.mapConfig.board
+            ? `MegaMek board ${encounter.mapConfig.board.name}`
+            : settingLabel(encounter.mapConfig.terrain)}
         </div>
         <div
           className="text-text-theme-muted text-sm"

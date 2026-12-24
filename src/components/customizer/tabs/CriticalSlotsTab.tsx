@@ -6,7 +6,7 @@
  * Equipment selection is managed via the global loadout tray.
  */
 
-import React, { useContext } from 'react';
+import React, { useContext, useEffect } from 'react';
 
 import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
 
@@ -22,6 +22,7 @@ import { PhoneLocationNavigation } from '../critical-slots/PhoneLocationNavigati
 import { useCriticalSlotOverflow } from '../critical-slots/useCriticalSlotOverflow';
 import { CustomizerToolbarContext } from '../CustomizerToolbarContext';
 import styles from '../CustomizerWorkbench.module.css';
+import { listenForTouchDrag } from '../touchDrag';
 import { CriticalSlotsPlaceBanner } from './CriticalSlotsPlaceBanner';
 import { useCriticalSlotsTabLogic } from './CriticalSlotsTab.logic';
 import { CriticalSlotsToolbar } from './CriticalSlotsToolbar';
@@ -59,6 +60,8 @@ export function CriticalSlotsTab({
   className = '',
 }: CriticalSlotsTabProps): React.ReactElement {
   const workbench = useContext(CustomizerToolbarContext);
+  // On the page, since the loadout tray is not part of this tab.
+  useEffect(listenForTouchDrag, []);
   const {
     locations,
     isBiped,

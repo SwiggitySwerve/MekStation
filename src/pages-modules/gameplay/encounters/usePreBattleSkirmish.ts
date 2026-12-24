@@ -12,7 +12,6 @@ import type {
 
 import { adaptUnit } from '@/engine/adapters/CompendiumAdapter';
 import { createLiveBattleEngine } from '@/engine/createLiveBattleEngine';
-import { createGridFromTerrainPreset } from '@/engine/GameEngine.helpers';
 import { persistInteractiveLaunchRecoveryLog } from '@/engine/InteractiveSession.persistence';
 import { linkEncounterSession } from '@/services/encounter/encounterLifecycleClient';
 import { buildGameConfigFromEncounter } from '@/services/encounter/encounterToGameSession';
@@ -27,6 +26,7 @@ import {
   buildFromSkirmishConfig,
   resolveSkirmishLaunchSeed,
 } from '@/utils/gameplay/preBattleSessionBuilder';
+import { createEncounterGrid } from '@/utils/gameplay/sessionTerrain';
 import { logger } from '@/utils/logger';
 
 interface UsePreBattleSkirmishOptions {
@@ -189,10 +189,11 @@ async function createInteractiveSkirmishSession(
     ...(victoryConditions.length > 0 ? { victoryConditions } : {}),
     optionalRules: config.optionalRules ?? encounter.optionalRules,
   };
-  const grid = createGridFromTerrainPreset(
-    launchConfig.mapRadius,
-    launchConfig.terrainPreset,
-  );
+  const grid = createEncounterGrid({
+    radius: launchConfig.mapRadius,
+    terrain: launchConfig.terrainPreset,
+    board: encounter.mapConfig.board,
+  });
   const seed = resolveSkirmishLaunchSeed(seedOverride);
   const session = buildFromSkirmishConfig(launchConfig, { seed, grid });
   const [playerAdapted, opponentAdapted] = await Promise.all([

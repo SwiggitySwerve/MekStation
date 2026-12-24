@@ -138,6 +138,70 @@ export function pivotPrice(
   };
 }
 
+const PRICE_GAP = 3;
+const NO_SHIFT: IOverlayPoint = { x: 0, y: 0 };
+
+function moved(rect: ILabelRect, by: IOverlayPoint): ILabelRect {
+  return { ...rect, x: rect.x + by.x, y: rect.y + by.y };
+}
+
+/**
+ * The shortest move that takes a price off the prices placed before it,
+ * landing on neither a price nor a marker. No move when no price is under it.
+ */
+function clearShift(
+  box: ILabelRect,
+  prices: readonly ILabelRect[],
+  markers: readonly ILabelRect[],
+): IOverlayPoint {
+  const free = (at: ILabelRect, taken: readonly ILabelRect[]) =>
+    !taken.some((other) => rectsOverlap(at, other));
+  if (free(box, prices)) return NO_SHIFT;
+  const taken = [...prices, ...markers];
+  const length = ({ x, y }: IOverlayPoint) => Math.abs(x) + Math.abs(y);
+  return taken
+    .flatMap((other) => [
+      { x: 0, y: other.y + other.height + PRICE_GAP - box.y },
+      { x: 0, y: other.y - PRICE_GAP - box.y - box.height },
+      { x: other.x + other.width + PRICE_GAP - box.x, y: 0 },
+      { x: other.x - PRICE_GAP - box.x - box.width, y: 0 },
+    ])
+    .filter((shift) => free(moved(box, shift), taken))
+    .sort((a, b) => length(a) - length(b))[0];
+}
+
+/**
+ * How far each leg's turn price and cost chip move from their usual spots so
+ * that no two prices of the route lie on each other. Legs are placed in route
+ * order, so adding a leg moves no earlier price.
+ */
+export function routePriceShifts(
+  path: IWaypointPath,
+  screen: ITabletopOverlayProjection['screen'],
+): { readonly pivot: IOverlayPoint; readonly chip: IOverlayPoint }[] {
+  const mode = path.routeTotal?.mode;
+  const prices: ILabelRect[] = [];
+  const markers: ILabelRect[] = [];
+  const place = (at: IOverlayPoint, rect: ILabelRect) => {
+    const box = moved(rect, at);
+    const shift = clearShift(box, prices, markers);
+    prices.push(moved(box, shift));
+    return shift;
+  };
+  return path.legs.map((leg) => {
+    const at = screen(leg.to.hex);
+    const size = 2 * LAST_WAYPOINT_RADIUS;
+    markers.push(
+      moved({ x: -size / 2, y: -size / 2, width: size, height: size }, at),
+    );
+    const turn = pivotPrice(leg, mode);
+    const pivot = turn ? place(at, turn.rect) : NO_SHIFT;
+    if (!showLegPrices(path)) return { pivot, chip: NO_SHIFT };
+    const cost = legPriceChip(leg, screen, mode);
+    return { pivot, chip: place(cost.anchor, cost.rect) };
+  });
+}
+
 /**
  * Follow the same routed hexes and outline as GroundArrow. Subdivide only
  * oblique segments so a diagonal doesn't reserve the rest of its hex.
@@ -189,7 +253,8 @@ export function waypointKeepouts(
       height: rect.height * scale,
     });
   };
-  for (const leg of path.legs) {
+  const shifts = routePriceShifts(path, projection.screen);
+  for (const [index, leg] of path.legs.entries()) {
     const at = projection.screen(leg.to.hex);
     const radius = LAST_WAYPOINT_RADIUS * scale + 2;
     boxes.push({
@@ -199,10 +264,10 @@ export function waypointKeepouts(
       height: 2 * radius,
     });
     const pivot = pivotPrice(leg, path.routeTotal?.mode);
-    if (pivot) reserve(at, pivot.rect);
+    if (pivot) reserve(at, moved(pivot.rect, shifts[index].pivot));
     if (showLegPrices(path)) {
       const chip = legPriceChip(leg, projection.screen, path.routeTotal?.mode);
-      reserve(chip.anchor, chip.rect);
+      reserve(chip.anchor, moved(chip.rect, shifts[index].chip));
     }
   }
   return boxes;
