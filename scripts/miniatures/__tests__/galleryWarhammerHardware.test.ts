@@ -49,15 +49,6 @@ jest.mock('@/services/equipment/EquipmentFileReader', () =>
 const donor = 'warhammer-whm-6r';
 const ids = ['11t', '7cs', '7k', '7s', '8m'].map((s) => 'warhammer-whm-' + s);
 const [mml, trio, , split, light] = ids;
-/** What the table sizes leave open on today's seats, until the survey adds
- * points: the 11T's second arm gun. */
-const KNOWN_ISSUES: Readonly<Record<string, readonly string[]>> = {
-  [mml]: [
-    'missing:mount:Left Arm:light-ppc:0',
-    'missing:mount:Right Arm:light-ppc:0',
-  ],
-};
-
 async function read() {
   const {
     jobs: [job],
@@ -214,7 +205,7 @@ for (const level of LEVELS) {
               expect(next[1]).toBeCloseTo(prior[1], 5);
               const [a, b] = mouths;
               expect(Math.abs(a.origin[2] - b.origin[2])).toBeCloseTo(
-                3.28215,
+                3.197394,
                 4,
               );
             }
@@ -229,7 +220,7 @@ for (const level of LEVELS) {
           TONNAGE,
           resolve,
         ).checkLoadout(loadout);
-        expect([id, found]).toEqual([id, KNOWN_ISSUES[id] ?? []]);
+        expect([id, found]).toEqual([id, []]);
         const omittedSections = sectionSubtree(S.RIGHT_TORSO, C.BIPED);
         const lost = { ...data, omittedSections };
         const damaged = assembleCustomMount(lost, resolve);

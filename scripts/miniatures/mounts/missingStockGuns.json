@@ -2229,26 +2229,6 @@
       "collision: ER Medium Laser (Clan) + Medium Pulse Laser (Clan) (Right Arm)"
     ]
   },
-  "warhammer-primitive": {
-    "warhammer-whd-10ct": [
-      "missing: ER Medium Laser (Left Arm)",
-      "missing: ER Medium Laser (Right Arm)"
-    ],
-    "warhammer-whm-11t": [
-      "missing: Light PPC (Left Arm)",
-      "missing: Light PPC (Right Arm)"
-    ],
-    "warhammer-whm-4l": [
-      "missing: Medium Pulse Laser (Left Arm)",
-      "missing: Medium Pulse Laser (Right Arm)"
-    ],
-    "warhammer-whm-7a": ["missing: Medium Laser (Center Torso)"],
-    "warhammer-whm-9s": ["missing: ER Medium Laser (Center Torso)"],
-    "warhammer-whm-x7-the-lich": [
-      "missing: ER Medium Laser (Left Arm)",
-      "missing: ER Medium Laser (Right Arm)"
-    ]
-  },
   "wendigo-a": {
     "wendigo-b": [
       "missing: ER Small Laser (Clan) (Head)",

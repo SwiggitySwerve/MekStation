@@ -55,6 +55,7 @@ const forward: FrameVec3 = [0, 1, 0];
 const up: FrameVec3 = [0, 0, 1];
 
 export interface IChestCollars {
+  readonly innerShoulder?: FrameVec3;
   readonly roots: readonly IRemoval[];
   readonly cuts: readonly ISectionCut[];
 }
@@ -314,6 +315,13 @@ export function pairedChestCollars(
         ],
       },
       chestCollars: {
+        // The 7CS needs the higher patch between the right collar and the
+        // bay. Find that same patch even in a review without the 7CS so
+        // the measured points apply to the same seats in every roster.
+        innerShoulder:
+          input.stockId === 'warhammer-whm-6r'
+            ? [6.22, 4.98, 40.64]
+            : undefined,
         roots: result.roots.map((r, i) => ({
           ...r,
           center: roots[i].center,
@@ -332,6 +340,7 @@ function lateral(
   scene: ISeatScene,
   seats: Brackets['seats'],
   added: readonly ISeatHardpoint[],
+  innerShoulder?: FrameVec3,
 ) {
   const view = scene.view(false);
   const left = seats.filter(
@@ -349,7 +358,8 @@ function lateral(
   for (const [i, seat] of replace.entries()) {
     const peer = left[i + 1];
     const [x, y, z] = seatContact(peer);
-    const target: FrameVec3 = [-x, y, z];
+    const target: FrameVec3 =
+      i === 0 && innerShoulder ? innerShoulder : [-x, y, z];
     const scale = peer.anchor.rest.scale;
     const [best] = Array.from(patches(view, scene, L.RIGHT_TORSO, [], placed))
       .filter(
@@ -407,5 +417,11 @@ export function fitChestCollars(
     );
     added.push(...fitBarrels([root], [seat]));
   }
-  return [...fitChestCenterSeat(input, lateral(scene, seats, added)), ...added];
+  return [
+    ...fitChestCenterSeat(
+      input,
+      lateral(scene, seats, added, collars.innerShoulder),
+    ),
+    ...added,
+  ];
 }
