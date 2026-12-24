@@ -79,7 +79,7 @@ import { plural } from '@/utils/formatting/plural';
 import {
   ammoFeedOrderText,
   isAmmoFeedOrder,
-} from '@/utils/gameplay/ammoFeedChoice';
+} from '@/utils/gameplay/ammoFeedOrder';
 import { ARM_FLIP_ORDER_ID, armFlipOrderText } from '@/utils/gameplay/armFlip';
 import { stalkedBy } from '@/utils/gameplay/bloodStalker';
 import {

@@ -22,7 +22,7 @@ import { itemAt } from '@/utils/indexed';
 
 import type { ICriticalSlotEntry } from '../criticalHitResolution/types';
 
-import { isAmmoFeedOrder, withAmmoFeed } from '../ammoFeedChoice';
+import { isAmmoFeedOrder, withAmmoFeed } from '../ammoFeedOrder';
 import { ARM_FLIP_ORDER_ID, withArmsFlipped } from '../armFlip';
 import { stalkedBy } from '../bloodStalker';
 import { isMountOrder, mountFacingsAfter } from '../directionalTorsoMounts';

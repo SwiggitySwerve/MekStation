@@ -30,7 +30,7 @@ import {
   vibrobladeOrderArm,
 } from '@/types/gameplay/GameSessionStatusEvents';
 import { plural } from '@/utils/formatting/plural';
-import { isAmmoFeedOrder } from '@/utils/gameplay/ammoFeedChoice';
+import { isAmmoFeedOrder } from '@/utils/gameplay/ammoFeedOrder';
 import { ARM_FLIP_ORDER_ID } from '@/utils/gameplay/armFlip';
 import { stalkedBy } from '@/utils/gameplay/bloodStalker';
 import { isMountOrder } from '@/utils/gameplay/directionalTorsoMounts';
