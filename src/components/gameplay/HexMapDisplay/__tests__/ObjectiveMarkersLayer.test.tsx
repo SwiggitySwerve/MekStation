@@ -193,7 +193,6 @@ describe('a battle mission on the board', () => {
         mission={{
           kind: 'breakthrough',
           attacker: 'player',
-          crippledAtStart: [],
           exit: { edge, percent: 66, unitIds: ['unit'] },
         }}
       />,

@@ -17,6 +17,7 @@ import type {
   IDamageAppliedPayload,
   IGameCreatedPayload,
   IGameEvent,
+  IGameState,
   IGameUnit,
   IHeatPayload,
   IHexTerrain,
@@ -67,6 +68,9 @@ export interface ReplayHexMapState {
   readonly tokens: readonly IUnitToken[];
   readonly hexTerrain: readonly IHexTerrain[];
   readonly mapRadius: number;
+  /** What the battle was fought over, as it stood at this event. */
+  readonly objectives?: IGameState['objectives'];
+  readonly mission?: IGameCreatedPayload['mission'];
 }
 
 interface ReplayProjectionContext {
@@ -455,6 +459,32 @@ function applyVehicleTurrets(
   }
 }
 
+const OBJECTIVE_EVENTS: ReadonlySet<GameEventType> = new Set([
+  GameEventType.GameCreated,
+  GameEventType.ObjectiveCaptured,
+  GameEventType.ObjectiveProgress,
+  GameEventType.ObjectiveLost,
+]);
+
+/** The mission of the opening, and who holds its points, from the engine's fold. */
+function replayedMission(
+  events: readonly IGameEvent[],
+  currentSequence: number,
+): Pick<ReplayHexMapState, 'mission' | 'objectives'> {
+  const opening = events[0];
+  if (opening?.type !== GameEventType.GameCreated) return {};
+  const { mission, objectives } = opening.payload as IGameCreatedPayload;
+  if (!objectives) return mission ? { mission } : {};
+  const told = events.filter(
+    ({ sequence, type }) =>
+      sequence <= currentSequence && OBJECTIVE_EVENTS.has(type),
+  );
+  return {
+    mission,
+    objectives: deriveState(opening.gameId, told).objectives,
+  };
+}
+
 export function deriveHexMapStateFromEvents(
   events: readonly IGameEvent[],
   currentSequence: number,
@@ -473,6 +503,7 @@ export function deriveHexMapStateFromEvents(
     tokens: Array.from(context.accumulators.values()).map(accumulatorToToken),
     hexTerrain: Array.from(context.terrainByHex.values()),
     mapRadius: context.mapRadius,
+    ...replayedMission(events, currentSequence),
   };
 }
 

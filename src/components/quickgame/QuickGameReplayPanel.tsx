@@ -127,6 +127,8 @@ export function QuickGameReplayPanel({
               radius={hexMapState.mapRadius > 0 ? hexMapState.mapRadius : 9}
               tokens={hexMapState.tokens}
               hexTerrain={hexMapState.hexTerrain}
+              objectives={hexMapState.objectives}
+              mission={hexMapState.mission}
               selectedHex={null}
               events={visibleEvents}
             />

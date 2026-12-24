@@ -17,6 +17,7 @@ import type {
   MapMovementKind,
   MapMovementPointLegendState,
 } from '@/types/gameplay/MapMovementLegend';
+import type { IBattleMission } from '@/types/scenario/BattleMission';
 import type { IObjectiveMarker } from '@/types/scenario/ScenarioInterfaces';
 import type { ITacticalMapProjectionFrame } from '@/utils/gameplay/tacticalMapProjection';
 
@@ -68,7 +69,7 @@ export interface HexMapDisplayProps {
   spectator?: boolean;
   objectives?: Readonly<Record<string, IObjectiveMarker>>;
   /** The battle's mission: its exit edge is marked on the board. */
-  mission?: IGameState['mission'];
+  mission?: IBattleMission;
   highlightPath?: readonly IHexCoordinate[];
   hoverMpCost?: number;
   hoverUnreachable?: boolean;

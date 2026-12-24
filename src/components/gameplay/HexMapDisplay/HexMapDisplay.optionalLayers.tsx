@@ -15,6 +15,7 @@ import type {
   IMapLayerStateById,
   IUnitToken,
 } from '@/types/gameplay';
+import type { IBattleMission } from '@/types/scenario/BattleMission';
 import type { IObjectiveMarker } from '@/types/scenario/ScenarioInterfaces';
 
 import {
@@ -42,7 +43,7 @@ function hasObjectiveMarkers(
 export function overlayLayerAvailability(
   objectives: ObjectiveMarkers | undefined,
   tokens: readonly IUnitToken[],
-  mission?: IGameState['mission'],
+  mission?: IBattleMission,
 ): IOverlayLayerAvailability {
   return {
     objectives: hasObjectiveMarkers(objectives) || !!mission?.exit,
@@ -53,7 +54,7 @@ export function overlayLayerAvailability(
 export function useLayerAvailability(
   objectives: ObjectiveMarkers | undefined,
   tokens: readonly IUnitToken[],
-  mission?: IGameState['mission'],
+  mission?: IBattleMission,
 ): IOverlayLayerAvailability {
   return React.useMemo(
     () => overlayLayerAvailability(objectives, tokens, mission),
@@ -79,7 +80,7 @@ export function OptionalLayers({
   readonly orderedTokens: readonly IUnitToken[];
   readonly friendlySide: GameSide;
   readonly minefields: IGameState['minefields'];
-  readonly mission: IGameState['mission'];
+  readonly mission: IBattleMission | undefined;
   readonly radius: number;
   readonly spectator?: boolean;
 }): React.ReactElement {

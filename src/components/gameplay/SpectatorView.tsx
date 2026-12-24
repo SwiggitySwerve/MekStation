@@ -24,6 +24,7 @@ import {
   ResultsOverlay,
 } from './SpectatorViewPanels';
 import { ShellSlot, TacticalCommandShell } from './TacticalCommandShell';
+import { shownBattleGoal } from './turnSequence/shownBattleGoal';
 import { useSpectatorPlayback } from './useSpectatorPlayback';
 
 export function SpectatorView(): React.ReactElement {
@@ -66,6 +67,11 @@ export function SpectatorView(): React.ReactElement {
     return <LoadingState fullPage message="Preparing spectator mode..." />;
   }
 
+  const goal = shownBattleGoal(
+    session.currentState,
+    session.config.turnLimit,
+    null,
+  );
   return (
     <>
       <Head>
@@ -91,7 +97,7 @@ export function SpectatorView(): React.ReactElement {
         >
           {/* Header bar — top-band slot. */}
           <ShellSlot id="top-band" ownerId="SpectatorHeader">
-            <div className="border-border-theme bg-surface-base/90 flex items-center justify-between border-b px-4 py-2 backdrop-blur-sm">
+            <div className="border-border-theme bg-surface-base/90 flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2 backdrop-blur-sm">
               <div className="flex items-center gap-3">
                 <Link
                   href="/gameplay/games"
@@ -118,12 +124,25 @@ export function SpectatorView(): React.ReactElement {
                 onStepForward={handleStepForward}
               />
 
-              <div className="w-32" />
+              <div
+                className="text-text-theme-secondary flex min-w-32 flex-col text-right text-xs"
+                title={goal.detail}
+              >
+                <span data-testid="battle-goal">{goal.label}</span>
+                {goal.standing && (
+                  <span
+                    className="font-semibold text-white"
+                    data-testid="battle-standing"
+                  >
+                    {goal.standing}
+                  </span>
+                )}
+              </div>
             </div>
           </ShellSlot>
 
           {/* Main content: map + sidebar */}
-          <div className="flex flex-1 overflow-hidden">
+          <div className="flex flex-1 flex-col overflow-hidden md:flex-row">
             {/* Map area — map-center slot. */}
             <ShellSlot id="map-center" ownerId="SpectatorHexMap">
               <div className="relative flex-1" data-testid="spectator-map">
@@ -154,7 +173,7 @@ export function SpectatorView(): React.ReactElement {
 
             {/* Side panel — right-tray slot. */}
             <ShellSlot id="right-tray" ownerId="SpectatorUnitRoster">
-              <div className="border-border-theme bg-surface-base/50 w-60 overflow-y-auto border-l">
+              <div className="border-border-theme bg-surface-base/50 max-h-40 overflow-y-auto border-t md:max-h-none md:w-60 md:border-t-0 md:border-l">
                 <UnitRoster session={session} />
               </div>
             </ShellSlot>
