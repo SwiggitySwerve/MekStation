@@ -13,8 +13,8 @@ import { plural } from '@/utils/formatting/plural';
 
 import type { IAutomaticSteps } from './useAutomaticSteps';
 
-import { EVENT_ICON_NAMES } from '../BattleLogRow';
-import { BattleLogWords } from '../BattleLogWords';
+import { EVENT_ICON_NAMES } from '../battleLog/BattleLogRow';
+import { BattleLogWords } from '../battleLog/BattleLogWords';
 import { formatEvent } from '../EventLogDisplay.formatters';
 import { getIconColor, getPhaseDisplayName } from '../EventLogDisplay.helpers';
 

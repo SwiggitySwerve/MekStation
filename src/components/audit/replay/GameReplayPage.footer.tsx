@@ -1,13 +1,13 @@
 import { useMemo } from 'react';
 
 import type { ReplayControlsProps } from '@/components/audit/replay';
+import type { IReplayEventLine } from '@/components/gameplay/battleLog/replayEventLines';
 import type { IGameEvent } from '@/types/gameplay';
 
 import { ReplayControls, ReplayTimeline } from '@/components/audit/replay';
 import { formatSpeed } from '@/hooks/replay';
 
 import type { ReplayTransport } from './GameReplayPage.types';
-import type { IReplayEventLine } from './replayEventLines';
 
 import {
   formatReplayCurrentStage,

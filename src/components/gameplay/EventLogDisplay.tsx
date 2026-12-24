@@ -13,10 +13,13 @@ import React, {
   useRef,
 } from 'react';
 
-import type { IReplayLogRow } from '@/components/audit/replay/replayLogRows';
+import type { IReplayLogRow } from '@/components/gameplay/battleLog/replayLogRows';
 import type { IGameEvent } from '@/types/gameplay';
 
-import { replayLog, turnLabel } from '@/components/audit/replay/replayLogRows';
+import {
+  replayLog,
+  turnLabel,
+} from '@/components/gameplay/battleLog/replayLogRows';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { LogHeading } from '@/components/ui/Log';
 import { SR_ONLY_CLASSES } from '@/utils/accessibility';

@@ -3,9 +3,9 @@ import React from 'react';
 import {
   type IReplayLogRow,
   turnLabel,
-} from '@/components/audit/replay/replayLogRows';
+} from '@/components/gameplay/battleLog/replayLogRows';
 
-import { BattleLogRow } from './BattleLogRow';
+import { BattleLogRow } from './battleLog/BattleLogRow';
 
 interface EventRowProps {
   readonly row: IReplayLogRow;

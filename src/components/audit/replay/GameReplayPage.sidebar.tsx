@@ -1,5 +1,6 @@
 import { useId } from 'react';
 
+import type { IReplayEventLine } from '@/components/gameplay/battleLog/replayEventLines';
 import type { IGameEvent } from '@/types/gameplay';
 
 import { JsonlFileLoader } from '@/components/audit/replay';
@@ -8,7 +9,6 @@ import { AppIcon } from '@/components/ui/AppIcon';
 
 import type { ReplayViewTab, ReplayProjection } from './GameReplayPage.types';
 import type { IReplayBattleRules } from './replayBattleRules';
-import type { IReplayEventLine } from './replayEventLines';
 
 import { ReplayBattleRules } from './GameReplayPage.header';
 import styles from './GameReplayPage.module.css';

@@ -2,7 +2,7 @@
 import '@testing-library/jest-dom';
 import { render, screen } from '@testing-library/react';
 
-import { replayLog } from '@/components/audit/replay/replayLogRows';
+import { replayLog } from '@/components/gameplay/battleLog/replayLogRows';
 import { BattleLosses } from '@/components/gameplay/post-battle/BattleLosses';
 import { unitStatusKind } from '@/components/gameplay/soloReview/unitStatusWording';
 import { deriveHexMapStateFromEvents } from '@/hooks/replay/useHexMapStateFromEvents';
