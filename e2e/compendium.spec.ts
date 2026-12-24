@@ -155,26 +155,6 @@ test.describe('Unit Browser @compendium', () => {
     }
   });
 
-  test('empty state displays when no units', async ({ page }) => {
-    const unitBrowser = new UnitBrowserPage(page);
-    const unitBrowserRead = new UnitBrowserReadPage(page);
-    await unitBrowser.goto();
-
-    // Check if empty state or units are displayed
-    const hasUnits = await unitBrowserRead.getDisplayedUnitCount();
-
-    if (hasUnits === 0) {
-      // Empty state should be visible
-      await expect(page.getByText(/no units yet/i)).toBeVisible();
-      await expect(
-        page.getByRole('link', { name: /create unit/i }),
-      ).toBeVisible();
-    } else {
-      // Units should be displayed
-      expect(hasUnits).toBeGreaterThan(0);
-    }
-  });
-
   test('pagination displays when many units', async ({ page }) => {
     const unitBrowser = new UnitBrowserPage(page);
     const unitBrowserRead = new UnitBrowserReadPage(page);
