@@ -13,7 +13,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import type { UnitDesignExportResult } from '@/services/units/unitDesignExport';
 
-import { Button, Disclosure } from '@/components/ui';
+import { Button, Disclosure, Notice } from '@/components/ui';
 import {
   getUnitDesignExportFormat,
   getUnitDesignExportUnavailableReason,
@@ -138,7 +138,8 @@ export function UnitDesignDownloads({
         type="button"
         variant="secondary"
         size="sm"
-        disabled={preparing || state.kind === 'review'}
+        disabled={state.kind === 'review'}
+        isLoading={preparing}
         aria-busy={preparing}
         onClick={download}
       >
@@ -147,9 +148,16 @@ export function UnitDesignDownloads({
 
       {(state.kind === 'saved' || state.kind === 'review') && (
         <>
-          <div
-            role={state.kind === 'review' ? 'alert' : 'status'}
-            className={`flex w-full flex-col gap-1 ${state.result.readBackMatches ? 'text-text-theme-secondary' : 'text-warning'}`}
+          <Notice
+            // Only the error tone is announced as an alert.
+            tone={
+              state.kind === 'review'
+                ? 'error'
+                : state.result.readBackMatches
+                  ? 'success'
+                  : 'warning'
+            }
+            className="w-full"
           >
             <p>
               {state.kind === 'review'
@@ -166,7 +174,7 @@ export function UnitDesignDownloads({
               </ul>
             )}
             {state.kind === 'review' && (
-              <div className="flex flex-wrap gap-2">
+              <div className="mt-2 flex flex-wrap gap-2">
                 <Button
                   type="button"
                   variant="secondary"
@@ -185,7 +193,7 @@ export function UnitDesignDownloads({
                 </Button>
               </div>
             )}
-          </div>
+          </Notice>
           <Disclosure
             title="Read-back checks"
             className="text-text-theme-secondary w-full"
@@ -201,10 +209,7 @@ export function UnitDesignDownloads({
       )}
 
       {state.kind === 'refused' && (
-        <div
-          role="alert"
-          className="text-warning flex w-full flex-col gap-1 [overflow-wrap:anywhere]"
-        >
+        <Notice className="w-full [overflow-wrap:anywhere]">
           <p>{state.message}</p>
           {state.details.length > 0 && (
             <ul className="list-disc space-y-1 pl-5">
@@ -213,7 +218,7 @@ export function UnitDesignDownloads({
               ))}
             </ul>
           )}
-        </div>
+        </Notice>
       )}
     </div>
   );

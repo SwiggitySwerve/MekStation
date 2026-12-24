@@ -1,5 +1,5 @@
-import { Button, Card, Input, Select } from '@/components/ui';
-import { AppIcon } from '@/components/ui/AppIcon';
+import { FiltersButton } from '@/components/shared/FiltersButton';
+import { Button, Card, Input, SearchField, Select } from '@/components/ui';
 
 import {
   TECH_BASE_OPTIONS,
@@ -20,6 +20,16 @@ export interface FilterState {
   bvMax: string;
 }
 
+/** The ones behind the Filters button. */
+const ADVANCED_FILTERS = [
+  'yearMin',
+  'yearMax',
+  'tonnageMin',
+  'tonnageMax',
+  'bvMin',
+  'bvMax',
+] as const;
+
 /** Result counts; null while the catalog is still loading. */
 export interface IUnitsResultCounts {
   readonly displayed: number;
@@ -33,7 +43,6 @@ interface UnitsFiltersProps {
   onClearFilters: () => void;
   showAdvancedFilters: boolean;
   onToggleAdvancedFilters: () => void;
-  hasAdvancedFilters: boolean;
   counts: IUnitsResultCounts | null;
 }
 
@@ -43,19 +52,17 @@ export function UnitsFilters({
   onClearFilters,
   showAdvancedFilters,
   onToggleAdvancedFilters,
-  hasAdvancedFilters,
   counts,
 }: UnitsFiltersProps): React.ReactElement {
   return (
     <Card className="mb-6">
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-6">
         <div className="lg:col-span-2">
-          <Input
-            type="text"
+          <SearchField
+            label="Search units"
             placeholder="Search chassis, model, or variant..."
             value={filters.search}
-            onChange={(e) => onFilterChange('search', e.target.value)}
-            aria-label="Search units"
+            onChange={(value) => onFilterChange('search', value)}
           />
         </div>
 
@@ -81,24 +88,13 @@ export function UnitsFilters({
         />
 
         <div className="flex gap-2">
-          <Button
-            variant="ghost"
-            onClick={onToggleAdvancedFilters}
-            className={`flex-1 text-xs ${hasAdvancedFilters ? 'text-accent' : ''}`}
-          >
-            {showAdvancedFilters ? (
-              <AppIcon name="chevron-down" size="inline" aria-hidden="true" />
-            ) : (
-              <AppIcon name="chevron-right" size="inline" aria-hidden="true" />
-            )}{' '}
-            Filters
-            {hasAdvancedFilters && ' •'}
-          </Button>
-          <Button
-            variant="secondary"
-            onClick={onClearFilters}
-            className="px-3 text-xs"
-          >
+          <FiltersButton
+            open={showAdvancedFilters}
+            count={ADVANCED_FILTERS.filter((key) => filters[key]).length}
+            onToggle={onToggleAdvancedFilters}
+            className="flex-1"
+          />
+          <Button variant="secondary" onClick={onClearFilters} className="px-3">
             Clear
           </Button>
         </div>
@@ -209,9 +205,6 @@ export function UnitsFilters({
           </div>
         ) : (
           <div />
-        )}
-        {hasAdvancedFilters && (
-          <div className="text-accent/70 text-xs">Advanced filters active</div>
         )}
       </div>
     </Card>

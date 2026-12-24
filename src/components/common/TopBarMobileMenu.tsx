@@ -3,6 +3,7 @@ import { useRouter } from 'next/router';
 import React, { ReactElement, useEffect, useRef } from 'react';
 
 import { AppIcon } from '@/components/ui/AppIcon';
+import { IconButton } from '@/components/ui/IconButton';
 import { APP_VERSION_LABEL } from '@/constants/appVersion';
 import { PROJECT_REPOSITORY_URL } from '@/constants/projectLinks';
 import { trapFocus } from '@/utils/accessibility';
@@ -125,14 +126,13 @@ export function MobileMenu({
           <div data-testid="mobile-menu-brand">
             <MekStationBrand />
           </div>
-          <button
+          <IconButton
             ref={closeButtonRef}
+            icon="close"
+            label="Close menu"
             onClick={onClose}
-            className="text-text-theme-secondary hover:text-text-theme-primary hover:bg-surface-raised/50 grid min-h-[44px] min-w-[44px] place-items-center rounded-lg p-2 transition-colors"
-            aria-label="Close menu"
-          >
-            <AppIcon name="close" />
-          </button>
+            className="h-11 w-11"
+          />
         </div>
 
         <nav className="flex-1 overflow-y-auto py-2">

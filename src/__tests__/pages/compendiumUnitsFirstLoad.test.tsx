@@ -149,7 +149,12 @@ it('keeps the page shell usable with one loading status while the catalog loads'
 
   await pending[0].resolve([atlas, locust]);
 
-  expect(screen.queryByRole('status')).toBeNull();
+  expect(
+    screen.queryByRole('status', { name: /loading unit database/i }),
+  ).toBeNull();
+  expect(screen.getByRole('status')).toHaveTextContent(
+    'Battle Value is still loading.',
+  );
   expect(screen.getByRole('textbox', { name: 'Search units' })).toHaveValue(
     'loc',
   );

@@ -6,8 +6,7 @@ import {
   PeerList,
   RoomCodeDialog,
 } from '@/components/sync';
-import { Input } from '@/components/ui';
-import { AppIcon } from '@/components/ui/AppIcon';
+import { Button, EmptyState, IconButton, Input, Notice } from '@/components/ui';
 import { isModeDisabled } from '@/lib/multiplayer/modeAvailability';
 import { ConnectionState } from '@/lib/p2p/types';
 import {
@@ -88,65 +87,49 @@ export function P2PSyncSettings({
         </div>
         <div className="flex items-center gap-2">
           {isConnected ? (
-            <button
-              onClick={leaveRoom}
-              className="rounded-md border border-red-500/30 bg-red-600/20 px-3 py-1.5 text-sm font-medium text-red-400 transition-colors hover:bg-red-600/30"
-            >
+            <Button variant="danger" size="sm" onClick={leaveRoom}>
               Disconnect
-            </button>
+            </Button>
           ) : (
-            <button
+            <Button
+              variant="primary"
+              size="sm"
               onClick={() => {
                 if (!isModeDisabled('p2p')) setShowRoomDialog(true);
               }}
               aria-describedby={sharingDisabled ? reasonId : undefined}
-              disabled={isConnecting || sharingDisabled}
-              className="bg-accent hover:bg-accent-hover text-on-accent rounded-md px-3 py-1.5 text-sm font-medium transition-colors disabled:opacity-50"
+              disabled={sharingDisabled}
+              isLoading={isConnecting}
             >
               {isConnecting ? 'Connecting...' : 'Connect'}
-            </button>
+            </Button>
           )}
         </div>
       </div>
 
-      {error && (
-        <div className="flex items-center justify-between rounded-lg border border-red-500/30 bg-red-500/10 p-3">
-          <div className="flex items-center gap-2 text-red-400">
-            <AppIcon name="info" />
-            <span className="text-sm">{error}</span>
-          </div>
-          <button
-            onClick={clearError}
-            className="text-red-400 hover:text-red-300"
-          >
-            <AppIcon name="close" size="inline" />
-          </button>
-        </div>
-      )}
+      <Notice
+        action={
+          <IconButton icon="close" label="Dismiss Error" onClick={clearError} />
+        }
+      >
+        {error}
+      </Notice>
 
-      <div>
-        <div className="text-text-theme-primary mb-1 text-sm font-medium">
-          Your Display Name
-        </div>
-        <div className="text-text-theme-secondary mb-2 text-xs">
-          How you appear to other peers in sync rooms
-        </div>
-        <div className="flex gap-2">
-          <Input
-            type="text"
-            value={peerNameInput}
-            onChange={(e) => setPeerNameInput(e.target.value)}
-            placeholder="Enter your name"
-            className="flex-1 text-sm"
-          />
-          <button
-            onClick={handleSavePeerName}
-            disabled={!peerNameInput.trim() || peerNameInput === localPeerName}
-            className="bg-accent hover:bg-accent-hover text-on-accent rounded-lg px-4 py-2 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            Save
-          </button>
-        </div>
+      <div className="flex items-end gap-2">
+        <Input
+          label="Your Display Name"
+          description="How you appear to other peers in sync rooms"
+          value={peerNameInput}
+          onChange={(e) => setPeerNameInput(e.target.value)}
+          placeholder="Enter your name"
+        />
+        <Button
+          variant="primary"
+          onClick={handleSavePeerName}
+          disabled={!peerNameInput.trim() || peerNameInput === localPeerName}
+        >
+          Save
+        </Button>
       </div>
 
       {isConnected && (
@@ -161,9 +144,7 @@ export function P2PSyncSettings({
               localPeerName={localPeerName}
             />
           ) : (
-            <div className="text-text-theme-muted bg-surface-deep/50 border-border-theme-subtle rounded-lg border p-4 text-center text-sm">
-              Waiting for peers to join...
-            </div>
+            <EmptyState title="Waiting for peers to join..." />
           )}
         </div>
       )}
@@ -192,19 +173,10 @@ export function P2PSyncSettings({
             Changes sync automatically in real-time
           </li>
         </ul>
-        <div className="mt-3 rounded-lg border border-amber-500/20 bg-amber-500/10 p-3">
-          <div className="flex items-start gap-2">
-            <AppIcon
-              name="warning"
-              size="inline"
-              className="mt-0.5 text-amber-400"
-            />
-            <span className="text-xs text-amber-200">
-              P2P sync uses WebRTC for direct peer connections. All data stays
-              between you and your peers - no server storage.
-            </span>
-          </div>
-        </div>
+        <Notice tone="warning" className="mt-3">
+          P2P sync uses WebRTC for direct peer connections. All data stays
+          between you and your peers - no server storage.
+        </Notice>
       </div>
 
       <RoomCodeDialog

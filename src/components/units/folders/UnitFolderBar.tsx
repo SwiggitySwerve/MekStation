@@ -4,7 +4,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 
-import { Button } from '@/components/ui';
+import { Button, Notice } from '@/components/ui';
 
 import {
   addUnitsToFolder,
@@ -37,7 +37,7 @@ const UNFILED = 'unfiled';
 
 type OpenDialog = 'create' | 'rename' | 'delete' | 'add' | null;
 
-interface Notice {
+interface Outcome {
   readonly tone: 'success' | 'error';
   readonly text: string;
 }
@@ -89,7 +89,7 @@ export function UnitFolderBar({
   const { state, reload } = useUnitFolders();
   const [view, setView] = useState(ALL);
   const [dialog, setDialog] = useState<OpenDialog>(null);
-  const [notice, setNotice] = useState<Notice | null>(null);
+  const [notice, setNotice] = useState<Outcome | null>(null);
   const [removing, setRemoving] = useState(false);
 
   const ready = state.status === 'ready';
@@ -141,7 +141,7 @@ export function UnitFolderBar({
 
   /** Runs one folder change for a dialog, then reloads what the server holds. */
   async function change(
-    request: () => Promise<Notice>,
+    request: () => Promise<Outcome>,
   ): Promise<string | null> {
     try {
       const result = await request();
@@ -256,15 +256,15 @@ export function UnitFolderBar({
         </p>
       )}
       {state.status === 'error' && (
-        <div className="flex flex-wrap items-center gap-3">
-          <p role="alert" className="min-w-0 text-sm text-red-400">
-            Folders could not be loaded, so all designs are shown.{' '}
-            {state.message}
-          </p>
-          <Button variant="secondary" size="sm" onClick={() => void reload()}>
-            Retry
-          </Button>
-        </div>
+        <Notice
+          action={
+            <Button variant="secondary" size="sm" onClick={() => void reload()}>
+              Retry
+            </Button>
+          }
+        >
+          Folders could not be loaded, so all designs are shown. {state.message}
+        </Notice>
       )}
 
       {ready && (open || ticked.length > 0) && (
@@ -317,16 +317,7 @@ export function UnitFolderBar({
         </div>
       )}
 
-      {notice && (
-        <p
-          role={notice.tone === 'error' ? 'alert' : 'status'}
-          className={`text-sm [overflow-wrap:anywhere] ${
-            notice.tone === 'error' ? 'text-red-400' : 'text-emerald-400'
-          }`}
-        >
-          {notice.text}
-        </p>
-      )}
+      {notice && <Notice tone={notice.tone}>{notice.text}</Notice>}
 
       {dialog === 'create' && (
         <FolderNameDialog

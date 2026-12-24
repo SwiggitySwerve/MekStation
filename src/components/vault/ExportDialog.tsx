@@ -14,8 +14,7 @@ import type {
   IExportResult,
 } from '@/types/vault';
 
-import { Notice } from '@/components/ui';
-import { Dialog } from '@/components/ui/Dialog';
+import { Button, Dialog, Input, Notice, Textarea } from '@/components/ui';
 import { useVaultExport, type ExportOptions } from '@/hooks/useVaultExport';
 import { useIdentitySelector } from '@/stores/useIdentityStore';
 
@@ -215,19 +214,12 @@ export function ExportDialog({
         isOpen={isOpen}
         onClose={handleClose}
         title={`Export ${contentLabel}`}
-        className="mx-4 w-full max-w-md"
-        footer={
-          <button
-            onClick={handleClose}
-            className="bg-surface-raised text-text-theme-primary hover:bg-surface-raised rounded px-4 py-2"
-          >
-            Close
-          </button>
-        }
+        className="max-w-md"
+        footer={<Button onClick={handleClose}>Close</Button>}
       >
-        <p className="text-text-theme-secondary">
+        <Notice tone="info">
           You need to unlock your vault identity to export content.
-        </p>
+        </Notice>
       </Dialog>
     );
   }
@@ -239,33 +231,20 @@ export function ExportDialog({
         isOpen={isOpen}
         onClose={handleClose}
         title="Export Complete"
-        className="mx-4 w-full max-w-md"
-        footer={
-          <button
-            onClick={handleClose}
-            className="bg-surface-raised text-text-theme-primary hover:bg-surface-raised rounded px-4 py-2"
-          >
-            Close
-          </button>
-        }
+        className="max-w-md"
+        footer={<Button onClick={handleClose}>Close</Button>}
       >
         <p className="text-text-theme-secondary mb-4">
           Successfully exported {itemCount}{' '}
           {itemCount === 1 ? contentLabel : `${contentLabel}s`}.
         </p>
         <div className="flex flex-col gap-3">
-          <button
-            onClick={handleDownload}
-            className="bg-accent text-on-accent hover:bg-accent-hover w-full rounded px-4 py-2"
-          >
+          <Button variant="primary" onClick={handleDownload} fullWidth>
             Download File
-          </button>
-          <button
-            onClick={handleCopy}
-            className="bg-surface-raised text-text-theme-primary hover:bg-surface-raised w-full rounded px-4 py-2"
-          >
+          </Button>
+          <Button onClick={handleCopy} fullWidth>
             {copied ? 'Copied!' : 'Copy to Clipboard'}
-          </button>
+          </Button>
         </div>
       </Dialog>
     );
@@ -277,55 +256,42 @@ export function ExportDialog({
       isOpen={isOpen}
       onClose={handleClose}
       title={`Export ${itemCount} ${itemCount === 1 ? contentLabel : `${contentLabel}s`}`}
-      className="mx-4 w-full max-w-md"
+      className="max-w-md"
       preventClose={exporting}
       footer={
         <>
-          <button
-            onClick={handleClose}
-            disabled={exporting}
-            className="bg-surface-raised text-text-theme-primary hover:bg-surface-raised rounded px-4 py-2 disabled:opacity-50"
-          >
+          <Button onClick={handleClose} disabled={exporting}>
             Cancel
-          </button>
-          <button
+          </Button>
+          <Button
+            variant="primary"
             onClick={handleExport}
-            disabled={exporting || !password}
-            className="bg-accent text-on-accent hover:bg-accent-hover rounded px-4 py-2 disabled:opacity-50"
+            disabled={!password}
+            isLoading={exporting}
           >
             {exporting ? 'Exporting...' : 'Export'}
-          </button>
+          </Button>
         </>
       }
     >
       <Notice className="mb-4">{error}</Notice>
 
       <div className="space-y-4">
-        <div>
-          <label className="text-text-theme-secondary mb-1 block text-sm">
-            Description (Optional)
-          </label>
-          <textarea
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            placeholder="Add a description for this export..."
-            className="border-border-theme-strong bg-surface-raised text-text-theme-primary w-full resize-none rounded border px-3 py-2"
-            rows={3}
-          />
-        </div>
+        <Textarea
+          label="Description (Optional)"
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
+          placeholder="Add a description for this export..."
+          rows={3}
+        />
 
-        <div>
-          <label className="text-text-theme-secondary mb-1 block text-sm">
-            Password (Required to Sign)
-          </label>
-          <input
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder="Enter your vault password"
-            className="border-border-theme-strong bg-surface-raised text-text-theme-primary w-full rounded border px-3 py-2"
-          />
-        </div>
+        <Input
+          type="password"
+          label="Password (Required to Sign)"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          placeholder="Enter your vault password"
+        />
 
         <div className="text-text-theme-secondary text-sm">
           Signed by:{' '}

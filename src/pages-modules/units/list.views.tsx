@@ -7,7 +7,7 @@ import type {
   UnitSelection,
 } from '@/pages-modules/units/list.types';
 
-import { Badge, Card, TechBaseBadge } from '@/components/ui';
+import { Badge, Card, Checkbox, TechBaseBadge } from '@/components/ui';
 import {
   getUnitTypeDisplay,
   getWeightClassDisplay,
@@ -33,7 +33,7 @@ interface CardListViewProps extends ViewProps {
 }
 
 /**
- * One unit's checkbox. The click stops at the label, so a clickable card or
+ * One unit's checkbox. The click stops at the wrapper, so a clickable card or
  * row around it does not open the unit.
  */
 function SelectUnitCheckbox({
@@ -44,14 +44,14 @@ function SelectUnitCheckbox({
   readonly selection: UnitSelection;
 }): React.ReactElement {
   return (
-    <label
-      className="flex min-h-11 min-w-11 flex-shrink-0 cursor-pointer items-center justify-center"
-      onClick={(event) => event.stopPropagation()}
-    >
-      <input
-        type="checkbox"
-        className="accent-accent h-5 w-5 cursor-pointer"
-        aria-label={`Select ${unit.chassis} ${unit.variant}`}
+    <div className="flex-shrink-0" onClick={(event) => event.stopPropagation()}>
+      <Checkbox
+        className="[&>label]:min-h-11 [&>label]:min-w-11 [&>label]:justify-center"
+        label={
+          <span className="sr-only">
+            Select {unit.chassis} {unit.variant}
+          </span>
+        }
         checked={selection.selectedIds.has(unit.id)}
         onChange={() => {
           const next = new Set(selection.selectedIds);
@@ -59,7 +59,7 @@ function SelectUnitCheckbox({
           selection.onChange(next);
         }}
       />
-    </label>
+    </div>
   );
 }
 

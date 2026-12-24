@@ -33,7 +33,7 @@ export function Dialog({
   children,
   footer,
   topLayer = false,
-  className = topLayer ? 'max-w-lg' : 'w-full max-w-lg mx-4',
+  className = 'max-w-lg',
   preventClose = false,
   hideCloseButton = false,
   ariaLabelledBy,

@@ -8,7 +8,13 @@
 import { useState, useCallback } from 'react';
 
 import { EventTimeline, TimelineFilters } from '@/components/audit/timeline';
-import { Card } from '@/components/ui';
+import {
+  Card,
+  EmptyState,
+  IconButton,
+  LoadingState,
+  Notice,
+} from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { usePilotTimeline } from '@/hooks/audit';
 import { IBaseEvent, EventCategory } from '@/types/events';
@@ -82,17 +88,13 @@ export function PilotCareerTab({
             Event timeline for {pilotName}
           </p>
         </div>
-        <button
+        <IconButton
+          icon="refresh"
+          label="Refresh timeline"
           onClick={refresh}
           disabled={isLoading}
-          className="bg-surface-raised border-border-theme-subtle hover:border-border-theme rounded-lg border p-2 transition-colors disabled:opacity-50"
-          aria-label="Refresh timeline"
-        >
-          <AppIcon
-            name="refresh"
-            className={`text-text-theme-secondary h-5 w-5 ${isLoading ? 'animate-spin' : ''}`}
-          />
-        </button>
+          className={isLoading ? '[&>svg]:animate-spin' : ''}
+        />
       </div>
 
       {/* Filters */}
@@ -110,50 +112,27 @@ export function PilotCareerTab({
       </Card>
 
       {/* Error State */}
-      {error && (
-        <Card className="border-red-500/50 bg-red-500/10">
-          <div className="flex items-center gap-3 p-4 text-red-400">
-            <AppIcon name="info" />
-            <span>{error.message}</span>
-          </div>
-        </Card>
-      )}
+      <Notice>{error?.message}</Notice>
 
       {/* Results Count */}
-      <div className="text-text-theme-secondary text-sm">
-        {isLoading ? (
-          <span className="flex items-center gap-2">
-            <AppIcon name="loader" size="inline" className="animate-spin" />
-            Loading...
-          </span>
-        ) : (
-          <span>
-            <span className="text-text-theme-primary font-medium">
-              {pagination.total}
-            </span>{' '}
-            events
-          </span>
-        )}
-      </div>
+      {isLoading && allEvents.length === 0 ? (
+        <LoadingState />
+      ) : (
+        <div className="text-text-theme-secondary text-sm">
+          <span className="text-text-theme-primary font-medium">
+            {pagination.total}
+          </span>{' '}
+          events
+        </div>
+      )}
 
       {/* Empty State */}
       {!isLoading && allEvents.length === 0 && (
-        <Card className="p-8 text-center">
-          <div className="bg-surface-raised/50 mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full">
-            <AppIcon
-              name="clock"
-              size="feature"
-              className="text-text-theme-muted"
-            />
-          </div>
-          <h3 className="text-text-theme-primary mb-2 text-lg font-semibold">
-            No Events Yet
-          </h3>
-          <p className="text-text-theme-secondary mx-auto max-w-md text-sm">
-            This pilot has no recorded events. Events will appear here as they
-            participate in missions and games.
-          </p>
-        </Card>
+        <EmptyState
+          icon={<AppIcon name="clock" size="feature" />}
+          title="No Events Yet"
+          message="This pilot has no recorded events. Events will appear here as they participate in missions and games."
+        />
       )}
 
       {/* Timeline */}

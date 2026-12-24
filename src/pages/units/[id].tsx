@@ -7,6 +7,7 @@ import {
   Badge,
   Card,
   CardSection,
+  DataTable,
   PageError,
   PageLayout,
   LoadingState,
@@ -36,6 +37,7 @@ import { getUnitTypeDisplay } from '@/pages-modules/units/detail.constants';
 import {
   parseUnitFields,
   resolveWeightClass,
+  type IDetailEquipmentRow,
   type IParsedUnitFields,
 } from '@/pages-modules/units/detail.parse';
 import { OpenDesignButton } from '@/pages-modules/units/OpenDesignButton';
@@ -210,6 +212,20 @@ function HeatManagementCard({
   );
 }
 
+const EQUIPMENT_COLUMNS = [
+  {
+    key: 'name',
+    header: 'Equipment',
+    cell: (row: IDetailEquipmentRow) => row.name,
+  },
+  {
+    key: 'location',
+    header: 'Location',
+    className: 'text-text-theme-secondary',
+    cell: (row: IDetailEquipmentRow) => row.location?.replace(/_/g, ' '),
+  },
+];
+
 function EquipmentCard({
   equipment,
 }: {
@@ -220,30 +236,14 @@ function EquipmentCard({
   return (
     <Card variant="dark" className="mb-6">
       <CardSection title="Mounted Equipment" />
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="border-border-theme-subtle/50 border-b">
-              <th className="text-text-theme-secondary px-3 py-2 text-left text-xs font-semibold uppercase">
-                Equipment
-              </th>
-              <th className="text-text-theme-secondary px-3 py-2 text-left text-xs font-semibold uppercase">
-                Location
-              </th>
-            </tr>
-          </thead>
-          <tbody className="divide-border-theme-subtle/30 divide-y">
-            {equipment.map((eq, index) => (
-              <tr key={index} className="hover:bg-surface-raised/10">
-                <td className="text-text-theme-primary px-3 py-2">{eq.name}</td>
-                <td className="text-text-theme-secondary px-3 py-2">
-                  {eq.location?.replace(/_/g, ' ')}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <DataTable
+        label="Mounted Equipment"
+        columns={EQUIPMENT_COLUMNS}
+        // The same item can be mounted twice in one place, so rows are keyed by
+        // their position.
+        rows={equipment.map((item, index) => ({ ...item, index }))}
+        rowKey={(row) => String(row.index)}
+      />
     </Card>
   );
 }

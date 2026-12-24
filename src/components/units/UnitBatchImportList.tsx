@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { useEffect, useRef } from 'react';
 
-import { Badge, Button, Input } from '@/components/ui';
+import { Badge, Button, Input, Notice } from '@/components/ui';
 
 import {
   canRename,
@@ -139,7 +139,7 @@ export function UnitBatchImportList({
     if (started) summary.current?.focus();
   }, [running, started]);
   if (!lines) return <p role="status">Reading files…</p>;
-  if (lines.length === 0) return <p role="alert">No units were found.</p>;
+  if (lines.length === 0) return <Notice>No units were found.</Notice>;
   return (
     <>
       <p role="status" ref={summary} tabIndex={-1}>

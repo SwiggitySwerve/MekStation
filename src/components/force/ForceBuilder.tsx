@@ -8,7 +8,7 @@
 
 import React, { useState, useCallback, useMemo } from 'react';
 
-import { Card, Badge, Button } from '@/components/ui';
+import { Card, Badge, Button, IconButton, Notice } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 import {
   IForce,
@@ -177,13 +177,12 @@ export function ForceBuilder({
                 {force.name}
               </h2>
               {onEditName && (
-                <button
+                <IconButton
+                  icon="edit"
+                  iconSize="inline"
+                  label="Edit name"
                   onClick={onEditName}
-                  className="hover:bg-surface-raised text-text-theme-muted hover:text-text-theme-secondary rounded p-1"
-                  title="Edit name"
-                >
-                  <AppIcon name="edit" size="inline" />
-                </button>
+                />
               )}
             </div>
             <div className="flex items-center gap-3">
@@ -232,42 +231,24 @@ export function ForceBuilder({
 
       {/* Validation Warnings */}
       {validation && validation.warnings.length > 0 && (
-        <div className="rounded-lg border border-amber-600/30 bg-amber-900/20 p-4">
-          <div className="mb-2 flex items-center gap-2">
-            <AppIcon name="warning" className="text-amber-400" />
-            <span className="font-medium text-amber-400">Warnings</span>
-          </div>
+        <Notice tone="warning" title="Warnings">
           <ul className="space-y-1">
             {validation.warnings.map((warning, index) => (
-              <li
-                key={`${warning.code}-${index}`}
-                className="text-sm text-amber-200"
-              >
-                {warning.message}
-              </li>
+              <li key={`${warning.code}-${index}`}>{warning.message}</li>
             ))}
           </ul>
-        </div>
+        </Notice>
       )}
 
       {/* Validation Errors */}
       {validation && validation.errors.length > 0 && (
-        <div className="rounded-lg border border-red-600/30 bg-red-900/20 p-4">
-          <div className="mb-2 flex items-center gap-2">
-            <AppIcon name="info" className="text-red-400" />
-            <span className="font-medium text-red-400">Errors</span>
-          </div>
+        <Notice title="Errors">
           <ul className="space-y-1">
             {validation.errors.map((error, index) => (
-              <li
-                key={`${error.code}-${index}`}
-                className="text-sm text-red-200"
-              >
-                {error.message}
-              </li>
+              <li key={`${error.code}-${index}`}>{error.message}</li>
             ))}
           </ul>
-        </div>
+        </Notice>
       )}
 
       {/* Actions */}

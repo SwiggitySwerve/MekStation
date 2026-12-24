@@ -5,6 +5,7 @@ import type { ViewMode } from '@/pages-modules/shared/pageHelpers';
 import type { ISharedItem } from '@/services/vault/sharedItems';
 
 import { runFinishLoadingOperation } from '@/components/common/runUiOperation';
+import { CountChip } from '@/components/shared/CountChip';
 import {
   Button,
   EmptyState,
@@ -23,6 +24,13 @@ import {
 } from '@/pages-modules/shared/pageHelpers';
 import { SharedItemCard } from '@/pages-modules/shared/SharedItemCard';
 import { logger } from '@/utils/logger';
+
+/** Sync states counted above the list, each with its dot colour. */
+const SYNC_COUNTS = [
+  { status: 'synced', word: 'synced', dot: 'bg-emerald-500' },
+  { status: 'pending', word: 'pending', dot: 'bg-amber-500' },
+  { status: 'conflict', word: 'conflicts', dot: 'bg-red-500' },
+] as const;
 
 export default function SharedPage(): React.ReactElement {
   const [sharedWithMe, setSharedWithMe] = useState<ISharedItem[]>([]);
@@ -166,19 +174,11 @@ export default function SharedPage(): React.ReactElement {
         {currentItems.length === 0 ? (
           <EmptyState
             icon={
-              viewMode === 'received' ? (
-                <AppIcon
-                  name="inbox"
-                  className="text-text-theme-muted mx-auto"
-                  size="hero"
-                />
-              ) : (
-                <AppIcon
-                  name="share"
-                  className="text-text-theme-muted mx-auto"
-                  size="hero"
-                />
-              )
+              <AppIcon
+                name={viewMode === 'received' ? 'inbox' : 'share'}
+                className="text-text-theme-muted"
+                size="hero"
+              />
             }
             title={
               viewMode === 'received'
@@ -194,45 +194,21 @@ export default function SharedPage(): React.ReactElement {
         ) : (
           <>
             <div className="mb-6 flex flex-wrap gap-4">
-              <div className="bg-surface-base/30 border-border-theme-subtle flex items-center gap-2 rounded-lg border px-4 py-2">
-                <div className="h-2 w-2 rounded-full bg-emerald-500" />
-                <span className="text-text-theme-secondary text-sm">
-                  <span className="text-text-theme-primary font-medium">
-                    {
-                      currentItems.filter((i) => i.syncStatus === 'synced')
-                        .length
-                    }
-                  </span>{' '}
-                  synced
-                </span>
-              </div>
-              <div className="bg-surface-base/30 border-border-theme-subtle flex items-center gap-2 rounded-lg border px-4 py-2">
-                <div className="h-2 w-2 rounded-full bg-amber-500" />
-                <span className="text-text-theme-secondary text-sm">
-                  <span className="text-text-theme-primary font-medium">
-                    {
-                      currentItems.filter((i) => i.syncStatus === 'pending')
-                        .length
-                    }
-                  </span>{' '}
-                  pending
-                </span>
-              </div>
-              {currentItems.filter((i) => i.syncStatus === 'conflict').length >
-                0 && (
-                <div className="bg-surface-base/30 border-border-theme-subtle flex items-center gap-2 rounded-lg border px-4 py-2">
-                  <div className="h-2 w-2 rounded-full bg-red-500" />
-                  <span className="text-text-theme-secondary text-sm">
-                    <span className="text-text-theme-primary font-medium">
-                      {
-                        currentItems.filter((i) => i.syncStatus === 'conflict')
-                          .length
-                      }
-                    </span>{' '}
-                    conflicts
-                  </span>
-                </div>
-              )}
+              {SYNC_COUNTS.map(({ status, word, dot }) => {
+                const count = currentItems.filter(
+                  (item) => item.syncStatus === status,
+                ).length;
+                // Conflicts show only when there are some.
+                if (status === 'conflict' && count === 0) return null;
+                return (
+                  <CountChip
+                    key={status}
+                    mark={<div className={`h-2 w-2 rounded-full ${dot}`} />}
+                    count={count}
+                    word={word}
+                  />
+                );
+              })}
             </div>
 
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">

@@ -407,7 +407,7 @@ describe('ForceDetailPage — live production search + detail integration', () =
     const dialogHeading = await screen.findByRole('heading', {
       name: 'Assign Unit',
     });
-    const dialogRoot = dialogHeading.parentElement!;
+    const dialogRoot = dialogHeading.closest<HTMLElement>('[role="dialog"]')!;
 
     // Unassigned canonical BattleMech (Atlas AS7-D) and unassigned custom Aerospace (Stuka Custom-A2) are both selectable
     expect(
@@ -436,7 +436,8 @@ describe('ForceDetailPage — live production search + detail integration', () =
     const reopenedHeading = await screen.findByRole('heading', {
       name: 'Assign Unit',
     });
-    const reopenedRoot = reopenedHeading.parentElement!;
+    const reopenedRoot =
+      reopenedHeading.closest<HTMLElement>('[role="dialog"]')!;
     fireEvent.click(within(reopenedRoot).getByLabelText('Show assigned'));
     expect(
       within(reopenedRoot).getByText('Showing 5 of 5 units'),
@@ -515,7 +516,7 @@ describe('ForceDetailPage — live production search + detail integration', () =
     const dialogHeading = await screen.findByRole('heading', {
       name: 'Assign Unit',
     });
-    const dialogRoot = dialogHeading.parentElement!;
+    const dialogRoot = dialogHeading.closest<HTMLElement>('[role="dialog"]')!;
 
     // Zero-BV infantry displays literal "0", while Atlas (absent BV) displays unavailable marker "—"
     expect(within(dialogRoot).getByText('0')).toBeInTheDocument();

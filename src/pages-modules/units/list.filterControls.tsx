@@ -4,8 +4,8 @@ import Link from 'next/link';
 import type { ViewMode } from '@/components/ui';
 import type { FilterState } from '@/pages-modules/units/list.types';
 
-import { Button, Input, Select, ViewModeToggle } from '@/components/ui';
-import { AppIcon } from '@/components/ui/AppIcon';
+import { FiltersButton } from '@/components/shared/FiltersButton';
+import { Button, SearchField, Select, ViewModeToggle } from '@/components/ui';
 import {
   UNIT_TYPE_CONFIG,
   WEIGHT_CLASS_CONFIG,
@@ -69,7 +69,6 @@ export function FilterToolbar({
   viewMode,
   filters,
   showFilters,
-  hasActiveFilters,
   activeFilterCount,
   onViewModeChange,
   onFilterChange,
@@ -82,33 +81,19 @@ export function FilterToolbar({
         <ViewModeToggle mode={viewMode} onChange={onViewModeChange} />
 
         <div className="w-64 max-w-full">
-          <Input
-            type="text"
+          <SearchField
+            label="Search units"
             placeholder="Search units..."
             value={filters.search}
-            onChange={(e) => onFilterChange('search', e.target.value)}
-            accent="emerald"
-            aria-label="Search units"
-            className="!py-1.5 text-sm"
+            onChange={(value) => onFilterChange('search', value)}
           />
         </div>
 
-        <button
-          onClick={onToggleFilters}
-          className={`flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
-            showFilters || hasActiveFilters
-              ? 'bg-accent text-on-accent'
-              : 'bg-surface-raised/50 text-text-theme-primary/80 hover:bg-surface-raised'
-          }`}
-        >
-          <AppIcon name="filter" size="inline" />
-          Filters
-          {activeFilterCount > 0 && (
-            <span className="rounded-full bg-white/20 px-1.5 py-0.5 text-xs">
-              {activeFilterCount}
-            </span>
-          )}
-        </button>
+        <FiltersButton
+          open={showFilters}
+          count={activeFilterCount}
+          onToggle={onToggleFilters}
+        />
       </div>
 
       <div className="flex shrink-0 flex-wrap gap-2">
@@ -137,7 +122,6 @@ export function FilterPanel({
           onChange={(e) => onFilterChange('unitType', e.target.value)}
           options={unitTypeOptions}
           placeholder="Unit Type"
-          accent="emerald"
           aria-label="Filter by unit type"
           className="w-40"
         />
@@ -148,7 +132,6 @@ export function FilterPanel({
           }
           options={techBaseOptions}
           placeholder="Tech Base"
-          accent="emerald"
           aria-label="Filter by tech base"
           className="w-36"
         />
@@ -157,7 +140,6 @@ export function FilterPanel({
           onChange={(e) => onFilterChange('rulesLevel', e.target.value)}
           options={rulesLevelOptions}
           placeholder="Rules Level"
-          accent="emerald"
           aria-label="Filter by rules level"
           className="w-36"
         />
@@ -168,17 +150,11 @@ export function FilterPanel({
           }
           options={weightClassOptions}
           placeholder="Weight Class"
-          accent="emerald"
           aria-label="Filter by weight class"
           className="w-36"
         />
         {hasActiveFilters && (
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={onClearFilters}
-            className="text-text-theme-secondary hover:text-text-theme-primary"
-          >
+          <Button variant="ghost" size="sm" onClick={onClearFilters}>
             Clear All
           </Button>
         )}

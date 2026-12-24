@@ -9,10 +9,13 @@ import {
   Badge,
   Button,
   Card,
+  DataTable,
   EmptyState,
+  IconButton,
   PageError,
   PageLayout,
   LoadingState,
+  type DataColumn,
 } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { DesignHandOverNote } from '@/components/vault/DesignHandOverNote';
@@ -95,6 +98,130 @@ export default function ManageShareLinksPage(): React.ReactElement {
     );
   }
 
+  const columns: DataColumn<IShareLink>[] = [
+    {
+      key: 'label',
+      header: 'Label',
+      cell: (link) => (
+        <div className="flex flex-col">
+          <span className="text-text-theme-primary font-medium">
+            {link.label || 'Untitled'}
+          </span>
+          <span className="text-text-theme-muted font-mono text-xs">
+            {link.token.slice(0, 12)}...
+          </span>
+        </div>
+      ),
+    },
+    { key: 'scope', header: 'Scope', cell: getScopeDisplay },
+    {
+      key: 'level',
+      header: 'Level',
+      cell: (link) => (
+        <Badge variant={getLevelVariant(link.level)} size="sm">
+          {link.level.charAt(0).toUpperCase() + link.level.slice(1)}
+        </Badge>
+      ),
+    },
+    {
+      key: 'uses',
+      header: 'Uses',
+      numeric: true,
+      cell: (link) => (
+        <span className="font-mono">
+          {link.useCount}
+          {link.maxUses !== null && (
+            <span className="text-text-theme-muted">/{link.maxUses}</span>
+          )}
+        </span>
+      ),
+    },
+    {
+      key: 'expires',
+      header: 'Expires',
+      cell: (link) => {
+        const expiry = formatExpiry(link.expiresAt);
+        return (
+          <span className={expiry.isExpired ? 'text-red-400' : ''}>
+            {expiry.text}
+          </span>
+        );
+      },
+    },
+    {
+      key: 'status',
+      header: 'Status',
+      cell: (link) => {
+        const status = getLinkStatus(link);
+        return (
+          <Badge variant={status.variant} size="sm">
+            {status.label}
+          </Badge>
+        );
+      },
+    },
+    {
+      key: 'actions',
+      header: 'Actions',
+      className: 'text-right',
+      cell: (link) => {
+        const isProcessing = actionState.linkId === link.id;
+        const isToggling = isProcessing && actionState.type === 'toggle';
+        return (
+          <div className="flex items-center justify-end gap-1">
+            {deleteConfirmId === link.id ? (
+              <>
+                <Button
+                  variant="danger"
+                  size="sm"
+                  onClick={() => handleDelete(link)}
+                  disabled={isProcessing}
+                  isLoading={isProcessing && actionState.type === 'delete'}
+                >
+                  Confirm
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setDeleteConfirmId(null)}
+                  disabled={isProcessing}
+                >
+                  Cancel
+                </Button>
+              </>
+            ) : (
+              <>
+                <IconButton
+                  icon={isToggling ? 'loader' : 'power'}
+                  label={link.isActive ? 'Deactivate link' : 'Activate link'}
+                  onClick={() => handleToggleActive(link)}
+                  disabled={isProcessing}
+                  className={`${link.isActive ? '[&>svg]:text-amber-400' : ''} ${isToggling ? '[&>svg]:animate-spin' : ''}`}
+                />
+                <IconButton
+                  icon="trash"
+                  label="Delete link"
+                  onClick={() => setDeleteConfirmId(link.id)}
+                  disabled={isProcessing}
+                  className="[&>svg]:text-red-400"
+                />
+              </>
+            )}
+          </div>
+        );
+      },
+    },
+  ];
+  // An inactive link reads dimmed across its whole row.
+  const rowColumns = columns.map((column) => ({
+    ...column,
+    cell: (link: IShareLink) => (
+      <div className={link.isActive ? '' : 'opacity-60'}>
+        {column.cell(link)}
+      </div>
+    ),
+  }));
+
   return (
     <>
       <Head>
@@ -122,161 +249,13 @@ export default function ManageShareLinksPage(): React.ReactElement {
           />
         ) : (
           <Card variant="dark" className="overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[900px]">
-                <thead className="bg-surface-base">
-                  <tr className="text-text-theme-secondary text-left text-xs tracking-wide uppercase">
-                    <th className="px-4 py-3 font-medium">Label</th>
-                    <th className="px-4 py-3 font-medium">Scope</th>
-                    <th className="px-4 py-3 font-medium">Level</th>
-                    <th className="px-4 py-3 text-center font-medium">Uses</th>
-                    <th className="px-4 py-3 font-medium">Expires</th>
-                    <th className="px-4 py-3 font-medium">Status</th>
-                    <th className="px-4 py-3 text-right font-medium">
-                      Actions
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-border-theme-subtle/50 divide-y">
-                  {links.map((link) => {
-                    const status = getLinkStatus(link);
-                    const expiry = formatExpiry(link.expiresAt);
-                    const isProcessing = actionState.linkId === link.id;
-                    const showDeleteConfirm = deleteConfirmId === link.id;
-
-                    return (
-                      <tr
-                        key={link.id}
-                        className={`transition-colors ${!link.isActive ? 'opacity-60' : 'hover:bg-surface-raised/30'} `}
-                      >
-                        <td className="px-4 py-3">
-                          <div className="flex flex-col">
-                            <span className="text-text-theme-primary text-sm font-medium">
-                              {link.label || 'Untitled'}
-                            </span>
-                            <span className="text-text-theme-muted mt-0.5 font-mono text-xs">
-                              {link.token.slice(0, 12)}...
-                            </span>
-                          </div>
-                        </td>
-
-                        <td className="px-4 py-3">
-                          <span className="text-text-theme-secondary text-sm">
-                            {getScopeDisplay(link)}
-                          </span>
-                        </td>
-
-                        <td className="px-4 py-3">
-                          <Badge
-                            variant={getLevelVariant(link.level)}
-                            size="sm"
-                          >
-                            {link.level.charAt(0).toUpperCase() +
-                              link.level.slice(1)}
-                          </Badge>
-                        </td>
-
-                        <td className="px-4 py-3 text-center">
-                          <span className="text-text-theme-secondary font-mono text-sm">
-                            {link.useCount}
-                            {link.maxUses !== null && (
-                              <span className="text-text-theme-muted">
-                                /{link.maxUses}
-                              </span>
-                            )}
-                          </span>
-                        </td>
-
-                        <td className="px-4 py-3">
-                          <span
-                            className={`text-sm ${
-                              expiry.isExpired
-                                ? 'text-red-400'
-                                : 'text-text-theme-secondary'
-                            }`}
-                          >
-                            {expiry.text}
-                          </span>
-                        </td>
-
-                        <td className="px-4 py-3">
-                          <Badge variant={status.variant} size="sm">
-                            {status.label}
-                          </Badge>
-                        </td>
-
-                        <td className="px-4 py-3">
-                          <div className="flex items-center justify-end gap-1">
-                            {showDeleteConfirm ? (
-                              <>
-                                <Button
-                                  variant="danger"
-                                  size="sm"
-                                  onClick={() => handleDelete(link)}
-                                  disabled={isProcessing}
-                                  isLoading={
-                                    isProcessing &&
-                                    actionState.type === 'delete'
-                                  }
-                                  className="text-xs"
-                                >
-                                  Confirm
-                                </Button>
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  onClick={() => setDeleteConfirmId(null)}
-                                  disabled={isProcessing}
-                                  className="text-xs"
-                                >
-                                  Cancel
-                                </Button>
-                              </>
-                            ) : (
-                              <>
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  onClick={() => handleToggleActive(link)}
-                                  disabled={isProcessing}
-                                  isLoading={
-                                    isProcessing &&
-                                    actionState.type === 'toggle'
-                                  }
-                                  title={
-                                    link.isActive
-                                      ? 'Deactivate link'
-                                      : 'Activate link'
-                                  }
-                                  className={
-                                    link.isActive
-                                      ? 'text-amber-400'
-                                      : 'text-text-theme-muted'
-                                  }
-                                >
-                                  <AppIcon name="power" size="inline" />
-                                </Button>
-
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  onClick={() => setDeleteConfirmId(link.id)}
-                                  disabled={isProcessing}
-                                  title="Delete link"
-                                  className="text-red-400/70 hover:text-red-400"
-                                >
-                                  <AppIcon name="trash" size="inline" />
-                                </Button>
-                              </>
-                            )}
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+            <DataTable
+              label="Share Links"
+              columns={rowColumns}
+              rows={links}
+              rowKey={(link) => link.id}
+              className="min-w-[900px]"
+            />
 
             <div className="bg-surface-base/50 border-border-theme-subtle/50 border-t px-4 py-3">
               <div className="text-text-theme-muted flex items-center justify-between text-xs">

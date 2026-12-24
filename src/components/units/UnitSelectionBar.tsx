@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 
-import { Button } from '@/components/ui';
+import { Button, Notice } from '@/components/ui';
 
 import { useUnitBatchExport, type ExportTarget } from './useUnitBatchExport';
 
@@ -89,10 +89,15 @@ export function UnitSelectionBar({
         </p>
       )}
       {state.status === 'failed' && (
-        <div role="alert" className="mt-2 space-y-2 text-sm">
-          <p className="font-medium text-red-400">
-            Nothing was exported. These designs could not be read:
-          </p>
+        <Notice
+          className="mt-2"
+          title="Nothing was exported. These designs could not be read:"
+          action={
+            <Button size="sm" onClick={exportSelected}>
+              Try Again
+            </Button>
+          }
+        >
           <ul className="list-disc pl-5">
             {state.failed.map((name, index) => (
               <li key={`${index}-${name}`} className="break-words">
@@ -100,10 +105,7 @@ export function UnitSelectionBar({
               </li>
             ))}
           </ul>
-          <Button size="sm" onClick={exportSelected}>
-            Try Again
-          </Button>
-        </div>
+        </Notice>
       )}
     </div>
   );

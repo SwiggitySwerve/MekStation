@@ -3,6 +3,7 @@ import React, { useState } from 'react';
 
 import { CompendiumLayout } from '@/components/compendium';
 import { RULE_SECTIONS } from '@/components/compendium/compendium.constants';
+import { Button, EmptyState, SearchField } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 
 export default function CompendiumPage(): React.ReactElement {
@@ -14,18 +15,13 @@ export default function CompendiumPage(): React.ReactElement {
 
   // Header actions with search
   const headerActions = (
-    <div className="relative w-full sm:w-auto">
-      <AppIcon
-        name="search"
-        className="text-text-theme-secondary absolute top-1/2 left-3 -translate-y-1/2"
-      />
-      <input
-        type="search"
+    <div className="w-full sm:w-60">
+      <SearchField
+        label="Filter rule sections"
+        role="searchbox"
         placeholder="Filter rule sections…"
-        aria-label="Filter rule sections"
         value={searchQuery}
-        onChange={(e) => setSearchQuery(e.target.value)}
-        className="bg-surface-base/50 border-border-theme-subtle text-text-theme-primary placeholder-text-theme-secondary focus:border-accent w-full min-w-0 rounded-lg border py-2 pr-4 pl-9 text-sm transition-colors focus:outline-none sm:w-48"
+        onChange={setSearchQuery}
         data-testid="compendium-search"
       />
     </div>
@@ -244,17 +240,14 @@ export default function CompendiumPage(): React.ReactElement {
 
             {/* Empty state when search yields no results */}
             {filteredSections.length === 0 && (
-              <div className="py-8 text-center">
-                <p className="text-text-theme-secondary text-sm">
-                  No sections match your search.
-                </p>
-                <button
-                  onClick={() => setSearchQuery('')}
-                  className="text-accent hover:text-accent/80 mt-3 text-sm transition-colors"
-                >
-                  Clear search
-                </button>
-              </div>
+              <EmptyState
+                title="No sections match your search."
+                action={
+                  <Button size="sm" onClick={() => setSearchQuery('')}>
+                    Clear search
+                  </Button>
+                }
+              />
             )}
           </div>
         </div>

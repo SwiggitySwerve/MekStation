@@ -5,7 +5,13 @@
  */
 import React, { useState } from 'react';
 
-import { Button } from '@/components/ui';
+import {
+  Button,
+  DataTable,
+  LoadingState,
+  Notice,
+  type DataColumn,
+} from '@/components/ui';
 
 import type {
   IDataCounts,
@@ -44,6 +50,25 @@ const ROWS: readonly (readonly [keyof ICounted, string])[] = [
   ['matches', 'Matches'],
   ['windowRecords', 'Window Storage Records'],
 ];
+
+type Side = 'incoming' | 'current';
+
+/** One row per kind of record: its count in the file and in storage. */
+function countColumns(
+  counts: Record<Side, ICounted>,
+): DataColumn<(typeof ROWS)[number]>[] {
+  const side = (key: Side, header: string) => ({
+    key,
+    header,
+    numeric: true,
+    cell: ([kind]: (typeof ROWS)[number]) => counts[key][kind],
+  });
+  return [
+    { key: 'kind', header: 'Kind', cell: ([, label]) => label },
+    side('incoming', 'In the File'),
+    side('current', 'Stored Now'),
+  ];
+}
 
 function message(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -132,15 +157,11 @@ export function ImportData({
       </Button>
 
       {state.step === 'failed' && (
-        <p role="alert" className="text-text-theme-primary text-sm break-words">
-          Nothing was imported. {state.error}
-        </p>
+        <Notice>Nothing was imported. {state.error}</Notice>
       )}
 
       {state.step === 'starting' && (
-        <p role="status" className="text-text-theme-primary text-sm">
-          Saving a backup, then MekStation restarts.
-        </p>
+        <LoadingState message="Saving a backup, then MekStation restarts." />
       )}
 
       {state.step === 'review' && (
@@ -153,24 +174,12 @@ export function ImportData({
             {state.fileName}, exported{' '}
             {new Date(state.exportedAt).toLocaleString()}
           </p>
-          <table className="w-full">
-            <thead>
-              <tr className="text-text-theme-secondary text-left">
-                <th className="py-1 font-medium">Kind</th>
-                <th className="py-1 text-right font-medium">In the File</th>
-                <th className="py-1 text-right font-medium">Stored Now</th>
-              </tr>
-            </thead>
-            <tbody>
-              {ROWS.map(([key, label]) => (
-                <tr key={key}>
-                  <th className="py-1 text-left font-normal">{label}</th>
-                  <td className="py-1 text-right">{state.incoming[key]}</td>
-                  <td className="py-1 text-right">{state.current[key]}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <DataTable
+            label="File and Stored Counts"
+            columns={countColumns(state)}
+            rows={ROWS}
+            rowKey={([kind]) => kind}
+          />
           <p>
             Importing replaces everything stored in MekStation with what the
             file holds. The two are not merged. Your current data is saved to an

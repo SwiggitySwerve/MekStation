@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { useEffect, useId, useRef, useState } from 'react';
 
 import { useToast } from '@/components/shared/Toast';
-import { Button, Input } from '@/components/ui';
+import { Button, Input, Notice } from '@/components/ui';
 import { Dialog } from '@/components/ui/Dialog';
 
 import { UnitBatchImportList } from './UnitBatchImportList';
@@ -192,9 +192,7 @@ export function UnitImportDialog({
         {'filename' in state && <p className="break-all">{state.filename}</p>}
         {state.status === 'error' && (
           <>
-            <p role="alert" className="break-words whitespace-pre-wrap">
-              {state.message}
-            </p>
+            <Notice className="whitespace-pre-wrap">{state.message}</Notice>
             <Button type="button" onClick={restart}>
               Choose another file
             </Button>
@@ -202,7 +200,7 @@ export function UnitImportDialog({
         )}
         {state.status === 'conflict' && (
           <>
-            <p role="alert">{state.message}</p>
+            <Notice>{state.message}</Notice>
             <Input
               label="New variant"
               value={variant ?? state.suggestion}

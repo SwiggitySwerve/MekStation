@@ -14,7 +14,7 @@ import type {
   IStatDiffRow,
 } from '@/pages-modules/compare/designDiff';
 
-import { Card } from '@/components/ui';
+import { Card, Notice } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 
 import styles from './DesignDiffView.module.css';
@@ -260,9 +260,9 @@ function EquipmentSection({ result }: { result: Ready }) {
           <EquipmentList entries={removed} added={false} />
         </>
       ) : (
-        <p className="text-text-theme-secondary">
+        <Notice tone="warning">
           Equipment list missing. Cannot compare mounts.
-        </p>
+        </Notice>
       )}
     </section>
   );
@@ -303,13 +303,12 @@ export function DesignDiffView({
         />
       </div>
       {diff.warnings.length > 0 && (
-        <div
-          role="status"
-          className="bg-amber-500/10 p-2 text-sm text-amber-200"
-        >
-          {diff.warnings.map((warning) => (
-            <p key={warning}>{warning}</p>
-          ))}
+        <div className="p-2">
+          <Notice tone="warning">
+            {diff.warnings.map((warning) => (
+              <p key={warning}>{warning}</p>
+            ))}
+          </Notice>
         </div>
       )}
       {(recorded || hasUnchanged) && (
@@ -321,7 +320,7 @@ export function DesignDiffView({
             <button
               type="button"
               aria-expanded={showAll}
-              className="text-accent hover:bg-surface-raised ml-auto flex min-h-[44px] items-center justify-center gap-1 px-1! py-1! text-sm!"
+              className="text-accent hover:bg-surface-raised ml-auto flex min-h-[44px] items-center justify-center gap-1 px-1 py-1 text-sm"
               onClick={() => setShowAll(!showAll)}
             >
               {showAll ? 'Changes only' : 'Show all'}

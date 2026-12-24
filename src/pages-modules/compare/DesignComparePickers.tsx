@@ -12,7 +12,14 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { ComparisonUnit } from '@/pages-modules/compare/compareFetch';
 
 import { UNIT_FAMILY_LABELS } from '@/components/compendium/units/units.constants';
-import { Button, Input, Select } from '@/components/ui';
+import {
+  Button,
+  EmptyState,
+  Input,
+  LoadingState,
+  Notice,
+  Select,
+} from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { NoStockMatches } from '@/pages-modules/compare/DesignCompareNotice';
 import {
@@ -127,14 +134,8 @@ function StockSearch({
           onChange={(event) => setTerm(event.target.value)}
         />
       </div>
-      {state?.status === 'loading' && (
-        <p className="text-text-theme-secondary text-sm">Searching...</p>
-      )}
-      {state?.status === 'error' && (
-        <p role="alert" className="text-sm text-red-300">
-          {state.message}
-        </p>
-      )}
+      {state?.status === 'loading' && <LoadingState message="Searching..." />}
+      {state?.status === 'error' && <Notice>{state.message}</Notice>}
       {state?.status === 'ready' &&
         (state.items.length === 0 ? (
           <NoStockMatches />
@@ -241,13 +242,12 @@ export function DesignComparePickers({
       </summary>
       <div className="border-border-theme-subtle grid gap-3 border-t p-3 lg:grid-cols-2">
         {savedDesigns.status === 'error' ? (
-          <p role="alert" className="text-sm text-red-300">
-            {savedDesigns.message}
-          </p>
+          <Notice>{savedDesigns.message}</Notice>
         ) : savedDesigns.status === 'ready' && designs.length === 0 ? (
-          <p className="text-text-theme-secondary text-sm">
-            No saved designs yet. Save one in the customizer.
-          </p>
+          <EmptyState
+            title="No saved designs yet."
+            message="Save one in the customizer."
+          />
         ) : (
           <div className="grid min-w-0 gap-3 sm:grid-cols-2">
             <Select
@@ -309,7 +309,7 @@ export function DesignComparePickers({
                     key={kind}
                     size="sm"
                     fullWidth
-                    className="min-w-0 px-1! [overflow-wrap:anywhere] whitespace-normal!"
+                    className="min-w-0 px-1! [overflow-wrap:anywhere] whitespace-normal"
                     variant={applied ? 'primary' : 'secondary'}
                     aria-pressed={applied}
                     aria-expanded={chooser ? editing === kind : undefined}

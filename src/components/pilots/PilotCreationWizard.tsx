@@ -10,8 +10,7 @@
 
 import React from 'react';
 
-import { StepIndicator } from '@/components/ui';
-import { AppIcon } from '@/components/ui/AppIcon';
+import { IconButton, Notice, StepIndicator } from '@/components/ui';
 import { ModalOverlay } from '@/components/ui/ModalOverlay';
 
 import { PilotCreationWizardContent } from './wizard/PilotCreationWizardContent';
@@ -58,14 +57,12 @@ export function PilotCreationWizard({
               MechWarrior personnel record
             </p>
           </div>
-          <button
+          <IconButton
+            icon="close"
+            label="Close"
             onClick={onClose}
             disabled={wizard.isLoading}
-            className="text-text-theme-secondary hover:text-text-theme-primary hover:bg-surface-raised rounded-lg p-2 transition-colors"
-            aria-label="Close"
-          >
-            <AppIcon name="close" />
-          </button>
+          />
         </div>
 
         <div className="bg-surface-base px-6 pt-4 pb-4">
@@ -90,14 +87,7 @@ export function PilotCreationWizard({
             onTemplateLevelChange={wizard.handleTemplateLevelChange}
           />
 
-          {wizard.error && (
-            <div
-              role="alert"
-              className="mt-4 rounded-lg border border-red-600/30 bg-red-900/20 p-3"
-            >
-              <p className="text-sm text-red-400">{wizard.error}</p>
-            </div>
-          )}
+          <Notice className="mt-4">{wizard.error}</Notice>
         </div>
 
         <PilotCreationWizardFooter

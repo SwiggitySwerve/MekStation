@@ -11,7 +11,7 @@ import type {
  * component only presents them. It renders nothing for an id that is not a
  * plain saved-design id, so a catalog unit page can mount it unconditionally.
  */
-import { Badge, Button } from '@/components/ui';
+import { Badge, Button, Notice } from '@/components/ui';
 import {
   useSavedDesignEligibility,
   type SavedDesignEligibilityLoader,
@@ -85,19 +85,19 @@ function StaleNotice({
   const checked = eligibility.currentVersion;
   if (version === undefined || version === checked) return null;
   return (
-    <div
+    <Notice
+      tone="warning"
       data-testid="saved-design-eligibility-stale"
-      className="text-warning flex flex-wrap items-center gap-2 text-xs"
+      action={
+        onReload ? (
+          <Button variant="secondary" size="sm" onClick={onReload}>
+            Reload
+          </Button>
+        ) : null
+      }
     >
-      <p className="min-w-0 flex-1">
-        Results are for version {checked}. This page shows version {version}.
-      </p>
-      {onReload ? (
-        <Button variant="secondary" size="sm" onClick={onReload}>
-          Reload
-        </Button>
-      ) : null}
-    </div>
+      Results are for version {checked}. This page shows version {version}.
+    </Notice>
   );
 }
 
@@ -124,22 +124,20 @@ export function SavedDesignEligibility({
         Battle Eligibility
       </h3>
       {state.status === 'error' ? (
-        <div className="flex flex-wrap items-center gap-2">
-          <p
-            role="alert"
-            className="min-w-0 flex-1 text-xs [overflow-wrap:anywhere] text-red-400"
-          >
-            {`Check failed: ${state.message}`}
-          </p>
-          <Button
-            variant="secondary"
-            size="sm"
-            aria-label="Retry Eligibility Check"
-            onClick={retry}
-          >
-            Retry
-          </Button>
-        </div>
+        <Notice
+          action={
+            <Button
+              variant="secondary"
+              size="sm"
+              aria-label="Retry Eligibility Check"
+              onClick={retry}
+            >
+              Retry
+            </Button>
+          }
+        >
+          {`Check failed: ${state.message}`}
+        </Notice>
       ) : (
         <p role="status" className="text-text-theme-muted text-xs">
           {state.status === 'loading'

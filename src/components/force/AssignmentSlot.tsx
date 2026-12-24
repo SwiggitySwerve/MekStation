@@ -10,8 +10,7 @@
 
 import React from 'react';
 
-import { Card, Badge } from '@/components/ui';
-import { AppIcon } from '@/components/ui/AppIcon';
+import { Card, Badge, Button, IconButton } from '@/components/ui';
 import { IAssignment, ForcePosition } from '@/types/force';
 import { IPilot, IPilotSkills } from '@/types/pilot';
 import { toKnownNonNegativeStat } from '@/types/unit/UnitReference';
@@ -161,13 +160,13 @@ export function AssignmentSlot({
 
           {/* Clear button */}
           {!isEmpty && onClear && (
-            <button
+            <IconButton
+              icon="close"
+              iconSize="inline"
+              label="Clear assignment"
               onClick={handleClear}
-              className="hover:bg-surface-raised text-text-theme-muted hover:text-text-theme-secondary rounded p-1 opacity-0 transition-opacity group-hover:opacity-100"
-              title="Clear assignment"
-            >
-              <AppIcon name="close" size="inline" />
-            </button>
+              className="-my-1.5 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
+            />
           )}
         </div>
 
@@ -247,13 +246,15 @@ export function AssignmentSlot({
         {!isEmpty &&
           assignment.position !== ForcePosition.Lead &&
           onMakeLead && (
-            <button
+            <Button
               type="button"
+              size="sm"
+              fullWidth
               onClick={handleMakeLead}
-              className="border-border-theme-subtle hover:border-accent text-text-theme-secondary hover:text-accent mt-2 min-h-11 w-full rounded border px-3 text-sm transition-colors"
+              className="mt-2"
             >
               Make Lead
-            </button>
+            </Button>
           )}
 
         {/* Notes */}

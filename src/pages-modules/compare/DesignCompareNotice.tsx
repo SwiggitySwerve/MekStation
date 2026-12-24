@@ -13,7 +13,7 @@ import type {
 } from '@/pages-modules/compare/designCompareLoader';
 
 import { UNIT_FAMILY_LABELS } from '@/components/compendium/units/units.constants';
-import { Card } from '@/components/ui';
+import { Card, LoadingState, Notice } from '@/components/ui';
 
 type NeedsBase = Extract<DesignComparisonResult, { status: 'needs-base' }>;
 type LoadError = Extract<DesignComparisonResult, { status: 'error' }>;
@@ -60,14 +60,10 @@ export function StockBaseNotice({
         <span className="text-text-theme-secondary"> · {family}</span>
       </p>
       {preview === 'loading' && (
-        <p role="status" className="text-text-theme-secondary mt-1 text-sm">
-          Loading stock unit...
-        </p>
+        <LoadingState message="Loading stock unit..." />
       )}
       {preview !== 'loading' && preview.status === 'error' && (
-        <p role="alert" className="mt-1 text-sm text-red-300">
-          {preview.message}
-        </p>
+        <Notice className="mt-2">{preview.message}</Notice>
       )}
     </Card>
   );
@@ -109,16 +105,12 @@ export function LoadErrorNotice({
   result: LoadError;
 }): React.ReactElement {
   return (
-    <Card variant="dark" className={NOTICE} data-testid="design-compare-error">
-      <div role="alert">
-        <h3 className="text-sm font-semibold text-red-300">
-          {`${ERROR_TITLES[result.kind]}: ${result.side === 'design' ? 'Saved Design' : 'Base'}`}
-        </h3>
-        <p className="text-text-theme-secondary mt-1 text-sm break-words">
-          {result.message}
-        </p>
-      </div>
-    </Card>
+    <Notice
+      title={`${ERROR_TITLES[result.kind]}: ${result.side === 'design' ? 'Saved Design' : 'Base'}`}
+      data-testid="design-compare-error"
+    >
+      {result.message}
+    </Notice>
   );
 }
 
@@ -129,17 +121,8 @@ export function InvalidLinkNotice({
   message: string;
 }): React.ReactElement {
   return (
-    <Card
-      variant="dark"
-      className={NOTICE}
-      data-testid="design-compare-invalid"
-    >
-      <div role="alert">
-        <h3 className="text-sm font-semibold text-red-300">Invalid Link</h3>
-        <p className="text-text-theme-secondary mt-1 text-sm break-words">
-          {message}
-        </p>
-      </div>
-    </Card>
+    <Notice title="Invalid Link" data-testid="design-compare-invalid">
+      {message}
+    </Notice>
   );
 }

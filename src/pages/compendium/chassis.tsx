@@ -8,7 +8,7 @@ import type { IChassisIndex } from '@/types/unit/ChassisIndex';
 import { ChassisBrowser } from '@/components/compendium/chassis/ChassisBrowser';
 import { ChassisDetail } from '@/components/compendium/chassis/ChassisDetail';
 import { CompendiumLayout } from '@/components/compendium/CompendiumLayout';
-import { Button } from '@/components/ui/Button';
+import { Button, LoadingState, Notice } from '@/components/ui';
 
 export default function ChassisPage(): React.ReactElement {
   const router = useRouter();
@@ -54,14 +54,17 @@ export default function ChassisPage(): React.ReactElement {
         <title>{`${selected ? `${selected.name} · ` : ''}Chassis index | MekStation`}</title>
       </Head>
       {error ? (
-        <div role="alert">
-          <p className="mb-4">The chassis catalog could not be loaded.</p>
-          <Button onClick={() => setAttempt((value) => value + 1)}>
-            Try again
-          </Button>
-        </div>
+        <Notice
+          action={
+            <Button onClick={() => setAttempt((value) => value + 1)}>
+              Try again
+            </Button>
+          }
+        >
+          The chassis catalog could not be loaded.
+        </Notice>
       ) : !index || !router.isReady ? (
-        <p role="status">Loading chassis index…</p>
+        <LoadingState message="Loading chassis index…" />
       ) : requestedId !== undefined ? (
         <>
           <Link
@@ -74,7 +77,7 @@ export default function ChassisPage(): React.ReactElement {
           {selected ? (
             <ChassisDetail chassis={selected} />
           ) : (
-            <p role="alert">This chassis is not in the catalog.</p>
+            <Notice>This chassis is not in the catalog.</Notice>
           )}
         </>
       ) : (

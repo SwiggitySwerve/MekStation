@@ -1,6 +1,6 @@
 import { useId, useState } from 'react';
 
-import { Button, Input, Select } from '@/components/ui';
+import { Button, Input, Notice, Select } from '@/components/ui';
 import { Dialog } from '@/components/ui/Dialog';
 
 /**
@@ -62,11 +62,7 @@ function FolderDialog({
     >
       <form id={formId} onSubmit={(event) => void submit(event)}>
         {children}
-        {problem && (
-          <p role="alert" className="mt-2 text-sm text-red-400">
-            {problem}
-          </p>
-        )}
+        <Notice className="mt-2">{problem}</Notice>
       </form>
     </Dialog>
   );

@@ -2,6 +2,7 @@ import React from 'react';
 
 import type { IContact, ContactStatus } from '@/types/vault';
 
+import { CountChip } from '@/components/shared/CountChip';
 import { AppIcon } from '@/components/ui/AppIcon';
 
 // =============================================================================
@@ -129,24 +130,16 @@ export function ContactFilterStats({
 }: ContactFilterStatsProps): React.ReactElement {
   return (
     <div className="mb-6 flex flex-wrap gap-4">
-      <div className="bg-surface-base/30 border-border-theme-subtle flex items-center gap-2 rounded-lg border px-4 py-2">
-        <div className="h-2 w-2 rounded-full bg-emerald-500" />
-        <span className="text-text-theme-secondary text-sm">
-          <span className="text-text-theme-primary font-medium">
-            {onlineCount}
-          </span>{' '}
-          online
-        </span>
-      </div>
-      <div className="bg-surface-base/30 border-border-theme-subtle flex items-center gap-2 rounded-lg border px-4 py-2">
-        <AppIcon name="shield-check" className="text-emerald-400" />
-        <span className="text-text-theme-secondary text-sm">
-          <span className="text-text-theme-primary font-medium">
-            {trustedCount}
-          </span>{' '}
-          trusted
-        </span>
-      </div>
+      <CountChip
+        mark={<div className="h-2 w-2 rounded-full bg-emerald-500" />}
+        count={onlineCount}
+        word="online"
+      />
+      <CountChip
+        mark={<AppIcon name="shield-check" className="text-emerald-400" />}
+        count={trustedCount}
+        word="trusted"
+      />
     </div>
   );
 }

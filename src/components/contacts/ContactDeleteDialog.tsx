@@ -1,6 +1,6 @@
 import React from 'react';
 
-import { Button } from '@/components/ui';
+import { Button, IconButton } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 
 export interface ContactDeleteConfirmProps {
@@ -72,41 +72,28 @@ export function ContactCardActions({
         />
       ) : (
         <>
-          <Button
-            variant="ghost"
-            size="sm"
+          <IconButton
+            icon="edit"
+            label="Edit nickname & notes"
             onClick={onEdit}
             disabled={isProcessing}
-            title="Edit nickname & notes"
-          >
-            <AppIcon name="edit" />
-          </Button>
+          />
 
-          <Button
-            variant="ghost"
-            size="sm"
+          <IconButton
+            icon={isTrusted ? 'shield-check' : 'shield-alert'}
+            label={isTrusted ? 'Remove trust' : 'Mark as trusted'}
             onClick={onToggleTrust}
             disabled={isProcessing}
-            title={isTrusted ? 'Remove trust' : 'Mark as trusted'}
-            className={isTrusted ? 'text-emerald-400' : 'text-text-theme-muted'}
-          >
-            {isTrusted ? (
-              <AppIcon name="shield-check" />
-            ) : (
-              <AppIcon name="shield-alert" />
-            )}
-          </Button>
+            className={isTrusted ? 'enabled:text-emerald-400' : ''}
+          />
 
-          <Button
-            variant="ghost"
-            size="sm"
+          <IconButton
+            icon="trash"
+            label="Delete contact"
             onClick={onDelete}
             disabled={isProcessing}
-            title="Delete contact"
-            className="text-red-400/70 hover:text-red-400"
-          >
-            <AppIcon name="trash" />
-          </Button>
+            className="enabled:text-red-400/70 enabled:hover:text-red-400"
+          />
         </>
       )}
     </div>

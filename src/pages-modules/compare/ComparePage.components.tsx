@@ -1,6 +1,12 @@
 import type { ComparisonUnit } from '@/pages-modules/compare/compareFetch';
 
-import { Card, EmptyState } from '@/components/ui';
+import {
+  Card,
+  EmptyState,
+  IconButton,
+  LoadingState,
+  Notice,
+} from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { NoStockMatches } from '@/pages-modules/compare/DesignCompareNotice';
 import { IUnitDetails, calculateTotalArmor } from '@/types/pages';
@@ -23,16 +29,13 @@ export function CompareSearchResults({
   searchTerm,
   selectedUnits,
 }: ICompareSearchResultsProps): React.ReactElement | null {
-  if (catalogStatus !== 'ready') {
-    const failed = catalogStatus === 'error';
+  if (catalogStatus === 'error') {
     return (
-      <p
-        role={failed ? 'alert' : 'status'}
-        className="text-text-theme-secondary mt-1 text-sm"
-      >
-        {failed ? 'Could not load units. Refresh to retry.' : 'Loading units…'}
-      </p>
+      <Notice className="mt-1">Could not load units. Refresh to retry.</Notice>
     );
+  }
+  if (catalogStatus === 'loading') {
+    return <LoadingState message="Loading units…" />;
   }
   if (!searchTerm) {
     return null;
@@ -67,7 +70,7 @@ export function CompareSearchResults({
                     </div>
                   </div>
                   {isLoading ? (
-                    <div className="loading-spinner loading-spinner-sm" />
+                    <AppIcon name="loader" className="animate-spin" />
                   ) : isAdded ? (
                     <span className="shrink-0 text-sm text-emerald-400">
                       Added
@@ -322,13 +325,12 @@ function RemoveUnitButton({
   unit,
 }: RemoveUnitButtonProps): React.ReactElement {
   return (
-    <button
+    <IconButton
+      icon="close"
+      label={`Remove ${unit.name || unit.chassis} from comparison`}
       onClick={() => onRemoveUnit(unit.id)}
-      className="text-text-theme-muted -mt-2 -mr-2 flex size-[44px] shrink-0 items-center justify-center p-0! transition-colors hover:text-red-400 active:text-red-500"
-      aria-label={`Remove ${unit.name || unit.chassis} from comparison`}
-    >
-      <AppIcon name="close" size="control" />
-    </button>
+      className="-mt-2 -mr-2 h-11 w-11"
+    />
   );
 }
 

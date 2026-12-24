@@ -20,7 +20,7 @@ import React from 'react';
 
 import type { ISPADefinition, SPASource } from '@/types/spa/SPADefinition';
 
-import { AppIcon } from '@/components/ui/AppIcon';
+import { IconButton } from '@/components/ui';
 import { ModalOverlay } from '@/components/ui/ModalOverlay';
 
 import type { SPADesignation, SPAPickerMode } from './SPAPicker/types';
@@ -90,14 +90,7 @@ export function SPAPickerModal({
                 : 'Browse the unified SPA catalog'}
             </p>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="text-text-theme-secondary hover:text-text-theme-primary hover:bg-surface-raised rounded-lg p-2 transition-colors"
-            aria-label="Close"
-          >
-            <AppIcon name="close" size="control" />
-          </button>
+          <IconButton icon="close" label="Close" onClick={onClose} />
         </div>
 
         {/* Picker body — keep the modal scrollable but avoid double-scrolling. */}

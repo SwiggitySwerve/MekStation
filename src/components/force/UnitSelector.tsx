@@ -9,8 +9,16 @@ import React, { useState, useMemo } from 'react';
 
 import type { UnitFamily } from '@/types/unit/UnitIndex';
 
-import { Card, Badge, Button, Input } from '@/components/ui';
-import { ModalOverlay } from '@/components/ui/ModalOverlay';
+import {
+  Card,
+  Badge,
+  Button,
+  Checkbox,
+  Dialog,
+  EmptyState,
+  SearchField,
+  Select,
+} from '@/components/ui';
 import {
   buildNormalizedUnitReferenceSet,
   isUnitReferenceAssigned,
@@ -51,6 +59,25 @@ export interface UnitSelectorProps {
   /** Title for the dialog */
   title?: string;
 }
+
+// =============================================================================
+// Filter Choices
+// =============================================================================
+
+const WEIGHT_CLASS_OPTIONS = [
+  { value: 'all', label: 'All' },
+  { value: 'light', label: 'Light' },
+  { value: 'medium', label: 'Medium' },
+  { value: 'heavy', label: 'Heavy' },
+  { value: 'assault', label: 'Assault' },
+];
+
+const TECH_BASE_OPTIONS = [
+  { value: 'all', label: 'All' },
+  { value: 'is', label: 'Inner Sphere' },
+  { value: 'clan', label: 'Clan' },
+  { value: 'mixed', label: 'Mixed' },
+];
 
 // =============================================================================
 // Helper Functions
@@ -183,72 +210,56 @@ export function UnitSelector({
   }
 
   return (
-    <ModalOverlay isOpen={isOpen} onClose={onClose} className="max-w-2xl">
-      <div className="flex max-h-[70vh] flex-col space-y-4 p-6">
-        {/* Title */}
-        <h2 className="text-text-theme-primary text-xl font-semibold">
-          {title}
-        </h2>
-
+    // No close button in the header: the search box takes the first focus.
+    <Dialog
+      isOpen={isOpen}
+      onClose={onClose}
+      title={title}
+      className="max-w-2xl"
+      hideCloseButton
+      footer={
+        <Button variant="ghost" onClick={onClose}>
+          Cancel
+        </Button>
+      }
+    >
+      {/* Bounded so that only the list scrolls and Cancel stays above the phone bar. */}
+      <div className="flex max-h-[calc(90vh-11rem)] flex-col gap-4 max-md:max-h-[calc(90vh-16rem)]">
         {/* Search */}
-        <Input
+        <SearchField
+          label="Search by name, chassis, or model..."
           value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          placeholder="Search by name, chassis, or model..."
-          className="w-full"
+          onChange={setSearchQuery}
         />
 
         {/* Filters */}
-        <div className="flex flex-wrap items-center gap-4">
-          {/* Weight class filter */}
-          <div className="flex items-center gap-2">
-            <span className="text-text-theme-muted text-sm">Weight:</span>
-            <select
-              value={weightClassFilter}
-              onChange={(e) => setWeightClassFilter(e.target.value)}
-              className="bg-surface-raised border-border-theme-subtle text-text-theme-primary rounded border px-2 py-1 text-sm"
-            >
-              <option value="all">All</option>
-              <option value="light">Light</option>
-              <option value="medium">Medium</option>
-              <option value="heavy">Heavy</option>
-              <option value="assault">Assault</option>
-            </select>
-          </div>
-
-          {/* Tech base filter */}
-          <div className="flex items-center gap-2">
-            <span className="text-text-theme-muted text-sm">Tech:</span>
-            <select
-              value={techBaseFilter}
-              onChange={(e) => setTechBaseFilter(e.target.value)}
-              className="bg-surface-raised border-border-theme-subtle text-text-theme-primary rounded border px-2 py-1 text-sm"
-            >
-              <option value="all">All</option>
-              <option value="is">Inner Sphere</option>
-              <option value="clan">Clan</option>
-              <option value="mixed">Mixed</option>
-            </select>
-          </div>
-
-          {/* Show assigned toggle */}
-          <label className="text-text-theme-secondary flex cursor-pointer items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={showAssigned}
-              onChange={(e) => setShowAssigned(e.target.checked)}
-              className="border-border-theme-subtle rounded"
-            />
-            Show assigned
-          </label>
+        <div className="grid grid-cols-2 items-end gap-3 sm:grid-cols-[1fr_1fr_auto]">
+          <Select
+            label="Weight"
+            variant="compact"
+            value={weightClassFilter}
+            onChange={(e) => setWeightClassFilter(e.target.value)}
+            options={WEIGHT_CLASS_OPTIONS}
+          />
+          <Select
+            label="Tech"
+            variant="compact"
+            value={techBaseFilter}
+            onChange={(e) => setTechBaseFilter(e.target.value)}
+            options={TECH_BASE_OPTIONS}
+          />
+          <Checkbox
+            label="Show assigned"
+            checked={showAssigned}
+            onChange={setShowAssigned}
+            className="col-span-2 sm:col-span-1"
+          />
         </div>
 
         {/* Unit list */}
         <div className="flex-1 space-y-2 overflow-y-auto pr-2">
           {filteredUnits.length === 0 ? (
-            <div className="text-text-theme-muted py-8 text-center">
-              No units found
-            </div>
+            <EmptyState title="No units found" />
           ) : (
             filteredUnits.map((unit) => {
               const isAssigned = isUnitReferenceAssigned(
@@ -343,14 +354,7 @@ export function UnitSelector({
         <div className="text-text-theme-muted text-sm">
           Showing {filteredUnits.length} of {units.length} units
         </div>
-
-        {/* Footer */}
-        <div className="border-border-theme-subtle flex justify-end border-t pt-4">
-          <Button variant="ghost" onClick={onClose}>
-            Cancel
-          </Button>
-        </div>
       </div>
-    </ModalOverlay>
+    </Dialog>
   );
 }

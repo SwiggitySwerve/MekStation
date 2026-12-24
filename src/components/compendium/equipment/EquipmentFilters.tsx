@@ -45,7 +45,6 @@ export function EquipmentFilters({
           }
           options={CATEGORY_OPTIONS}
           placeholder="Category"
-          accent="amber"
           aria-label="Filter by category"
           className="w-36"
         />
@@ -56,7 +55,6 @@ export function EquipmentFilters({
           }
           options={TECH_BASE_OPTIONS}
           placeholder="Tech Base"
-          accent="amber"
           aria-label="Filter by tech base"
           className="w-36"
         />
@@ -67,17 +65,11 @@ export function EquipmentFilters({
           }
           options={RULES_LEVEL_OPTIONS}
           placeholder="Rules Level"
-          accent="amber"
           aria-label="Filter by rules level"
           className="w-36"
         />
         {hasActiveFilters && (
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={onClearFilters}
-            className="text-text-theme-secondary hover:text-text-theme-primary"
-          >
+          <Button variant="ghost" size="sm" onClick={onClearFilters}>
             Clear All
           </Button>
         )}

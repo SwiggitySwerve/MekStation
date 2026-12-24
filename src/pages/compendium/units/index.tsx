@@ -20,7 +20,14 @@ import {
   type FilterState,
 } from '@/components/compendium/units/UnitsFilters';
 import { UnitsTable } from '@/components/compendium/units/UnitsTable';
-import { PageError, PaginationButtons } from '@/components/ui';
+import {
+  EmptyState,
+  Notice,
+  PageError,
+  PaginationButtons,
+  Select,
+} from '@/components/ui';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { IUnitEntry } from '@/types/pages';
 import { isUnitFamily, UNIT_FAMILIES } from '@/types/unit/UnitIndex';
 import { battleValueInRange } from '@/utils/battleValueList';
@@ -103,17 +110,6 @@ function filterUnits(
   );
 }
 
-function hasAdvancedFilterValues(filters: FilterState): boolean {
-  return Boolean(
-    filters.yearMin ||
-    filters.yearMax ||
-    filters.tonnageMin ||
-    filters.tonnageMax ||
-    filters.bvMin ||
-    filters.bvMax,
-  );
-}
-
 function nextSortState(
   sort: SortState,
   column: SortState['column'],
@@ -135,15 +131,10 @@ function UnitsLoadingStatus(): React.ReactElement {
     <div
       role="status"
       aria-label="Loading unit database"
-      className="flex flex-col items-center justify-center py-16"
+      className="text-text-theme-secondary flex items-center justify-center gap-3 py-8 text-sm"
     >
-      <div
-        aria-hidden="true"
-        className="border-accent mb-4 h-10 w-10 animate-spin rounded-full border-4 border-t-transparent"
-      />
-      <p className="text-text-theme-secondary text-sm">
-        Loading unit database...
-      </p>
+      <AppIcon name="loader" className="text-accent animate-spin" />
+      <p>Loading unit database...</p>
     </div>
   );
 }
@@ -262,9 +253,6 @@ export default function CanonicalUnitsListPage(): React.ReactElement {
     setFilters(EMPTY_FILTERS);
   };
 
-  // Check if any advanced filters are active
-  const hasAdvancedFilters = hasAdvancedFilterValues(filters);
-
   if (error) {
     return (
       <PageError
@@ -287,23 +275,19 @@ export default function CanonicalUnitsListPage(): React.ReactElement {
       breadcrumbs={[{ label: 'Units' }]}
       maxWidth="full"
     >
-      <label className="mb-4 block text-sm">
-        Unit Family
-        <select
-          aria-label="Unit Family"
+      <div className="mb-4 w-full sm:w-64">
+        <Select
+          label="Unit Family"
           value={typeof family === 'string' ? family : ''}
           onChange={(event) =>
             void router.push(`/compendium/units?family=${event.target.value}`)
           }
-          className="bg-surface-base border-border-theme ml-3 rounded border p-2"
-        >
-          {UNIT_FAMILIES.map((value) => (
-            <option key={value} value={value}>
-              {UNIT_FAMILY_LABELS[value]}
-            </option>
-          ))}
-        </select>
-      </label>
+          options={UNIT_FAMILIES.map((value) => ({
+            value,
+            label: UNIT_FAMILY_LABELS[value],
+          }))}
+        />
+      </div>
       <UnitsFilters
         filters={filters}
         onFilterChange={handleFilterChange}
@@ -312,7 +296,6 @@ export default function CanonicalUnitsListPage(): React.ReactElement {
         onToggleAdvancedFilters={() =>
           setShowAdvancedFilters(!showAdvancedFilters)
         }
-        hasAdvancedFilters={hasAdvancedFilters}
         counts={
           loading
             ? null
@@ -325,19 +308,20 @@ export default function CanonicalUnitsListPage(): React.ReactElement {
       />
 
       {!loading && bvStatus !== 'ready' && (
-        <p aria-live="polite" className="mb-3 text-sm text-amber-400">
+        <Notice
+          tone={bvStatus === 'pending' ? 'info' : 'warning'}
+          className="mb-3"
+        >
           {bvStatus === 'pending'
             ? 'Battle Value is still loading. A Battle Value filter leaves out units until their value arrives.'
             : 'Battle Value could not be loaded. A Battle Value filter leaves these units out. Reload the page to try again.'}
-        </p>
+        </Notice>
       )}
 
       {loading ? (
         <UnitsLoadingStatus />
       ) : units.length === 0 ? (
-        <p className="text-text-theme-secondary text-sm">
-          No units are available in this family yet.
-        </p>
+        <EmptyState title="No units are available in this family yet." />
       ) : (
         <UnitsTable
           units={displayedUnits}

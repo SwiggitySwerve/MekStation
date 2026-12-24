@@ -7,8 +7,16 @@
 
 import React, { useState, useMemo } from 'react';
 
-import { Card, Badge, Button, Input } from '@/components/ui';
-import { ModalOverlay } from '@/components/ui/ModalOverlay';
+import { PilotStatusBadge } from '@/components/pilots/PilotStatusBadge';
+import {
+  Card,
+  Badge,
+  Button,
+  Checkbox,
+  Dialog,
+  EmptyState,
+  SearchField,
+} from '@/components/ui';
 import { IPilot, PilotStatus, getSkillLabel } from '@/types/pilot';
 
 // =============================================================================
@@ -33,42 +41,6 @@ export interface PilotSelectorProps {
 // =============================================================================
 // Helper Functions
 // =============================================================================
-
-function getStatusBadgeVariant(
-  status: PilotStatus,
-): 'emerald' | 'amber' | 'cyan' | 'red' | 'muted' {
-  switch (status) {
-    case PilotStatus.Active:
-      return 'emerald';
-    case PilotStatus.Injured:
-      return 'amber';
-    case PilotStatus.MIA:
-      return 'cyan';
-    case PilotStatus.KIA:
-      return 'red';
-    case PilotStatus.Retired:
-      return 'muted';
-    default:
-      return 'muted';
-  }
-}
-
-function getStatusLabel(status: PilotStatus): string {
-  switch (status) {
-    case PilotStatus.Active:
-      return 'Active';
-    case PilotStatus.Injured:
-      return 'Injured';
-    case PilotStatus.MIA:
-      return 'MIA';
-    case PilotStatus.KIA:
-      return 'KIA';
-    case PilotStatus.Retired:
-      return 'Retired';
-    default:
-      return 'Unknown';
-  }
-}
 
 export function isAvailableForAssignment(pilot: IPilot): boolean {
   return (
@@ -147,22 +119,17 @@ function PilotSelectorFilters({
   return (
     <div className="flex items-center gap-4">
       <div className="flex-1">
-        <Input
+        <SearchField
+          label="Search pilots..."
           value={searchQuery}
-          onChange={(e) => onSearchQueryChange(e.target.value)}
-          placeholder="Search pilots..."
-          className="w-full"
+          onChange={onSearchQueryChange}
         />
       </div>
-      <label className="text-text-theme-secondary flex cursor-pointer items-center gap-2 text-sm">
-        <input
-          type="checkbox"
-          checked={showUnavailable}
-          onChange={(e) => onShowUnavailableChange(e.target.checked)}
-          className="border-border-theme-subtle rounded"
-        />
-        Show unavailable
-      </label>
+      <Checkbox
+        label="Show unavailable"
+        checked={showUnavailable}
+        onChange={onShowUnavailableChange}
+      />
     </div>
   );
 }
@@ -198,9 +165,7 @@ function PilotCard({
                 ({pilot.name})
               </span>
             )}
-            <Badge variant={getStatusBadgeVariant(pilot.status)} size="sm">
-              {getStatusLabel(pilot.status)}
-            </Badge>
+            <PilotStatusBadge status={pilot.status} size="sm" />
             {isAssigned && (
               <Badge variant="muted" size="sm">
                 Assigned
@@ -241,9 +206,7 @@ function PilotList({
   return (
     <div className="flex-1 space-y-2 overflow-y-auto pr-2">
       {pilots.length === 0 ? (
-        <div className="text-text-theme-muted py-8 text-center">
-          No pilots found
-        </div>
+        <EmptyState title="No pilots found" />
       ) : (
         pilots.map((pilot) => (
           <PilotCard
@@ -289,13 +252,20 @@ export function PilotSelector({
   }
 
   return (
-    <ModalOverlay isOpen={isOpen} onClose={onClose}>
-      <div className="flex max-h-[60vh] flex-col space-y-4 p-6">
-        {/* Title */}
-        <h2 className="text-text-theme-primary text-xl font-semibold">
-          {title}
-        </h2>
-
+    // No close button in the header: the search box takes the first focus.
+    <Dialog
+      isOpen={isOpen}
+      onClose={onClose}
+      title={title}
+      hideCloseButton
+      footer={
+        <Button variant="ghost" onClick={onClose}>
+          Cancel
+        </Button>
+      }
+    >
+      {/* Bounded so that only the list scrolls and Cancel stays above the phone bar. */}
+      <div className="flex max-h-[calc(90vh-11rem)] flex-col gap-4 max-md:max-h-[calc(90vh-16rem)]">
         <PilotSelectorFilters
           searchQuery={searchQuery}
           showUnavailable={showUnavailable}
@@ -308,14 +278,7 @@ export function PilotSelector({
           assignedPilotIds={assignedPilotIds}
           onSelect={handleSelect}
         />
-
-        {/* Footer */}
-        <div className="border-border-theme-subtle flex justify-end border-t pt-4">
-          <Button variant="ghost" onClick={onClose}>
-            Cancel
-          </Button>
-        </div>
       </div>
-    </ModalOverlay>
+    </Dialog>
   );
 }

@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 
-import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { Button, ConfirmDialog } from '@/components/ui';
 import { useAccessibilityStore } from '@/stores/useAccessibilityStore';
 import { useAppearanceStore } from '@/stores/useAppearanceStore';
 import { useCustomizerSettingsStore } from '@/stores/useCustomizerSettingsStore';
@@ -63,16 +63,16 @@ export function ResetSettings({
             Restore all settings to their default values
           </div>
         </div>
-        <button
+        <Button
+          variant="danger"
           onClick={() => {
             if (!isExpanded) return;
             pending.current = true;
             setIsConfirming(true);
           }}
-          className="rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-red-500"
         >
           Reset
-        </button>
+        </Button>
       </div>
       <ConfirmDialog
         topLayer

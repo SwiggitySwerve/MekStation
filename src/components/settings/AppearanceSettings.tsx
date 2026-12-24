@@ -1,6 +1,6 @@
 import React from 'react';
 
-import { Select } from '@/components/ui';
+import { Button, Notice, Select } from '@/components/ui';
 import {
   useAppearanceStore,
   FontSize,
@@ -75,20 +75,19 @@ export function AppearanceSettings({
         onChange={(color) => saveColor(() => setAccentColor(color))}
       />
       {colorSaveFailed ? (
-        <div
-          role="alert"
-          className="rounded-lg border border-red-500/50 bg-red-500/10 p-3 text-sm text-red-300"
+        <Notice
+          action={
+            <Button
+              size="sm"
+              onClick={() => saveColor(() => setUITheme(effectiveUITheme))}
+            >
+              Retry saving colors
+            </Button>
+          }
         >
           Couldn’t save colors on this device. Your changes apply for this
           session.
-          <button
-            type="button"
-            className="ml-2 underline"
-            onClick={() => saveColor(() => setUITheme(effectiveUITheme))}
-          >
-            Retry saving colors
-          </button>
-        </div>
+        </Notice>
       ) : (
         <p role="status" className="text-text-theme-secondary text-sm">
           Colors save automatically on this device.
@@ -131,17 +130,13 @@ export function AppearanceSettings({
               ? 'You have unsaved appearance changes'
               : 'Appearance settings saved'}
           </div>
-          <button
+          <Button
+            variant="primary"
             onClick={saveOtherAppearance}
             disabled={!hasUnsavedOtherAppearance}
-            className={`rounded-lg px-4 py-2 text-sm font-medium transition-colors ${
-              hasUnsavedOtherAppearance
-                ? 'bg-accent hover:bg-accent-hover text-on-accent'
-                : 'bg-surface-raised text-text-theme-muted cursor-not-allowed'
-            }`}
           >
             Save Appearance
-          </button>
+          </Button>
         </div>
       </div>
     </SettingsSection>

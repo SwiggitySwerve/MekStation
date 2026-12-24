@@ -75,11 +75,9 @@ function UnitResults({
         title="No custom units yet"
         message="Create custom units using the unit builder or import existing units."
         action={
-          <div className="flex gap-3">
-            <Link href="/customizer">
-              <Button variant="primary">Create Unit</Button>
-            </Link>
-          </div>
+          <Link href="/customizer">
+            <Button variant="primary">Create Unit</Button>
+          </Link>
         }
       />
     );
@@ -265,10 +263,7 @@ export default function CustomUnitsListPage(): React.ReactElement {
       />
 
       {totalPages > 1 && (
-        <div className="mt-4 flex items-center justify-between">
-          <span className="text-text-theme-muted text-xs">
-            Page {currentPage} of {totalPages}
-          </span>
+        <div className="mt-4">
           <PaginationButtons
             currentPage={currentPage}
             totalPages={totalPages}
