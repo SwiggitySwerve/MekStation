@@ -52,6 +52,7 @@ import {
   varyByLifecycleRules,
 } from '@/api-routes/campaignLifecycleGate';
 import { removesUnitInBattle } from '@/api-routes/campaignUnitsInBattle';
+import { recordFor } from '@/api-routes/doorGuest';
 import {
   initializeApiDatabase as initCampaignDb,
   rejectMissingQueryString as readCampaignId,
@@ -360,7 +361,7 @@ export default async function handler(
       // Readable stored rows are 200, including replica authority.
       // Replica is not not-found: this server does replicate that id.
       // `authority.role` tells the client it is a shared copy.
-      res.status(200).json(result.record);
+      res.status(200).json(recordFor(req, result.record));
       return;
     }
 

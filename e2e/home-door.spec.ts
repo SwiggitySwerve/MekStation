@@ -74,11 +74,11 @@ test('a friend joins the battle over the home network with the code', async ({
     await friend.goto(url);
     await friend.getByLabel('Code').fill('AAAA AAAA');
     await friend.getByLabel('Your Name').fill('Robin');
-    await friend.getByRole('button', { name: 'Join Battle' }).click();
+    await friend.getByRole('button', { name: 'Join Game' }).click();
     await expect(friend.getByRole('alert')).toBeVisible();
     await friend.getByLabel('Code').fill(code);
     await friend.getByLabel('Your Name').fill('Robin');
-    await friend.getByRole('button', { name: 'Join Battle' }).click();
+    await friend.getByRole('button', { name: 'Join Game' }).click();
 
     await expect(friend.getByText('Robin').first()).toBeVisible({
       timeout: 20_000,

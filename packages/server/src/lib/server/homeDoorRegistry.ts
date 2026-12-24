@@ -6,14 +6,14 @@
 
 import type { IHomeDoorStatus } from '@/lib/multiplayer/homeDoorStatus';
 
+import type { IDoorGame } from './homeDoorPolicy';
+
 export interface IHomeDoor {
   addresses(): readonly { readonly name: string; readonly address: string }[];
   status(): IHomeDoorStatus;
-  open(input: {
-    readonly address: string;
-    readonly matchId: string;
-    readonly roomCode: string;
-  }): Promise<{ ok: true } | { ok: false; error: string }>;
+  open(
+    input: IDoorGame & { readonly address: string },
+  ): Promise<{ ok: true } | { ok: false; error: string }>;
   close(): Promise<void>;
 }
 

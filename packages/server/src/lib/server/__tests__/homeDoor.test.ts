@@ -11,7 +11,9 @@ import { request } from 'node:http';
 import { connect } from 'node:net';
 import { WebSocket, WebSocketServer } from 'ws';
 
+import { warmReconnectMeta } from '@/lib/multiplayer/server/__tests__/warmReconnectMatch.test-helpers';
 import { verifyPlayerToken } from '@/lib/multiplayer/server/auth';
+import { getDefaultMatchStore } from '@/lib/multiplayer/server/getDefaultMatchStore';
 import { getDefaultPlayerStore } from '@/lib/multiplayer/server/InMemoryPlayerStore';
 import { credentialProtocols } from '@/lib/multiplayer/socketCredentialProtocol';
 import { decodeTokenFromWire } from '@/types/multiplayer/Player';
@@ -60,8 +62,14 @@ function makeDoor(): IHomeDoor {
   });
 }
 
-async function open(): Promise<{ port: number; code: string }> {
-  const result = await door.open({ address: LOOPBACK.address, ...BATTLE });
+async function open(
+  campaignId?: string,
+): Promise<{ port: number; code: string }> {
+  const result = await door.open({
+    address: LOOPBACK.address,
+    ...BATTLE,
+    campaignId,
+  });
   if (!result.ok) throw new Error(result.error);
   const status = door.status();
   if (!status.open) throw new Error('not open');
@@ -421,13 +429,20 @@ describe('home door session', () => {
       'x-middleware-subrequest': 'a',
       'x-forwarded-for': '127.0.0.1',
       'x-invoke-path': '/settings',
+      'x-mekstation-door-guest': 'camp-9',
+      'x-mekstation-lifecycle-rules': '2',
     };
     expect(
       (await send(port, 'GET', '/multiplayer/lobby/ABC234', headers)).status,
     ).toBe(200);
-    expect(Object.keys(seenHeaders).filter((k) => k.startsWith('x-'))).toEqual(
-      [],
-    );
+    // Only the page's campaign rules and the door's own mark are left, and the
+    // app is asked by this computer.
+    expect(Object.keys(seenHeaders).filter((k) => k.startsWith('x-'))).toEqual([
+      'x-mekstation-lifecycle-rules',
+      'x-mekstation-door-guest',
+    ]);
+    expect(seenHeaders['x-mekstation-door-guest']).toBe('');
+    expect(seenHeaders.host).toBe('127.0.0.1');
     for (const path of [
       '/api/vault/identity',
       '/api/campaigns',
@@ -475,6 +490,43 @@ describe('home door session', () => {
       { displayName: 'Robin', connected: true },
       { displayName: 'Sam', connected: false },
     ]);
+  });
+
+  it('takes a campaign guest’s socket for the session and its battles', async () => {
+    const store = getDefaultMatchStore();
+    for (const [matchId, sessionId] of [
+      ['coop-ours', 'match-1'],
+      ['coop-theirs', 'match-9'],
+    ] as const)
+      await store.createMatch({
+        ...warmReconnectMeta,
+        matchId,
+        coopMission: { sessionId } as never,
+      });
+    const { port, code } = await open('camp-1');
+    const cookie = await session(port, code);
+    const mine = await identity(port, cookie);
+    expect(mine).toMatchObject({ campaignId: 'camp-1', roomCode: 'ABC234' });
+    const at = (query: string) =>
+      socket(
+        port,
+        `/api/multiplayer/socket?${query}&playerId=${mine.playerId}`,
+        cookie,
+        mine.token,
+      );
+    for (const refused of [
+      'matchId=match-1',
+      'matchId=coop-theirs',
+      'matchId=coop-none',
+      'matchId=coop-ours&channel=campaign',
+      'matchId=match-1&channel=campaign&seed=7',
+      'matchId=match-1&matchId=coop-ours',
+    ])
+      expect(await at(refused)).toBe(403);
+    expect(accepted).toEqual([]);
+    expect(await at('matchId=match-1&channel=campaign')).toBe('open');
+    expect(await at('matchId=coop-ours&matchId=coop-ours')).toBe('open');
+    expect(accepted).toEqual(['match-1', 'coop-ours']);
   });
 
   it('holds at most 8 sessions', async () => {

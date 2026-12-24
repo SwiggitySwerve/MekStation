@@ -13,6 +13,8 @@ import type { NetworkInterfaceInfo } from 'node:os';
 
 import { isApiRequestTarget, routedPath } from '@/lib/api/sameHostGuard';
 
+import { isCampaignPage, isCampaignRequest } from './homeDoorCampaign';
+
 export interface IHomeAddress {
   /** The interface, so the host can tell a home network from a VPN. */
   readonly name: string;
@@ -130,37 +132,66 @@ const PUBLIC_FILE =
   /^\/(_next\/static\/.+|data\/(units|equipment)\/.+\.json|icons\/[\w.-]+|manifest\.json|favicon\.ico)$/;
 
 export type DoorRoute =
-  /** Handed to the app unchanged. */
+  /** Handed to the app. */
   | 'app'
   /** Answered by the door: the guest's own player token. */
   | 'identity'
-  /** A page the guest is sent on from, to the battle. */
+  /** A page the guest is sent on from, to the game. */
   | 'home';
 
+/** The game the door is open for: a battle, or a co-op campaign. */
+export interface IDoorGame {
+  readonly matchId: string;
+  readonly roomCode: string;
+  /** Set for a co-op campaign, whose session `matchId` then is. */
+  readonly campaignId?: string;
+}
+
+/** The page the guests of this game belong on. */
+export function doorGamePage({ roomCode, campaignId }: IDoorGame): string {
+  return campaignId
+    ? `/gameplay/campaigns/${encodeURIComponent(campaignId)}`
+    : `/multiplayer/lobby/${roomCode}`;
+}
+
 /**
- * What a guest with a session may send for the battle with this code. The API
- * list is the code lookup alone; the battle itself runs over the socket.
+ * What a guest with a session may send for this game. For a battle the API
+ * list is the code lookup alone; the battle itself runs over the socket. A
+ * co-op campaign adds what homeDoorCampaign.ts lists.
  */
 export function allowedDoorRoute(
   method: string | undefined,
   target: string | undefined,
-  battle: { readonly roomCode: string },
+  game: IDoorGame,
+  playerId: string,
 ): DoorRoute | null {
   const plain = plainTarget(target);
   if (!plain) return null;
   const { raw, path, query } = plain;
   const get = method === 'GET';
   const read = get || method === 'HEAD';
+  const campaign = game.campaignId
+    ? { ...game, campaignId: game.campaignId }
+    : null;
   if (isApiRequestTarget(target)) {
-    if (query !== '' || raw !== path) return null;
-    if (get && path === `/api/multiplayer/invites/${battle.roomCode}`)
-      return 'app';
-    return method === 'POST' && path === '/api/door/identity'
-      ? 'identity'
+    if (raw !== path) return null;
+    if (method === 'POST' && query === '' && path === '/api/door/identity')
+      return 'identity';
+    if (campaign)
+      return isCampaignRequest(method, path, query, campaign, playerId)
+        ? 'app'
+        : null;
+    return get &&
+      query === '' &&
+      path === `/api/multiplayer/invites/${game.roomCode}`
+      ? 'app'
       : null;
   }
   if (read && PUBLIC_FILE.test(path)) return 'app';
-  if (query !== '' || raw !== path || !read) return null;
+  if (raw !== path || !read) return null;
+  if (campaign && isCampaignPage(path, query, campaign)) return 'app';
+  if (query !== '') return null;
   if (path === '/' || path === '/multiplayer') return 'home';
-  return path === `/multiplayer/lobby/${battle.roomCode}` ? 'app' : null;
+  if (campaign) return path === '/gameplay/campaigns' ? 'home' : null;
+  return path === doorGamePage(game) ? 'app' : null;
 }

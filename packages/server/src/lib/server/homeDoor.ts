@@ -1,6 +1,6 @@
 /**
  * The home door: a second listener, closed until the host opens it for one
- * battle, that lets a friend on the same home network play that battle. The
+ * battle or co-op campaign, that lets a friend on the same home network play it. The
  * app's own loopback listener and its same-host rule are not changed by it.
  *
  * It binds one private IPv4 address of this computer. Without a session it
@@ -19,17 +19,21 @@ import { verifyPlayerToken } from '@/lib/multiplayer/server/auth';
 import { getDefaultMatchStore } from '@/lib/multiplayer/server/getDefaultMatchStore';
 import { InMemoryHomeGuestBook } from '@/lib/multiplayer/server/homeGuestBook';
 import { readCredentialProtocol } from '@/lib/multiplayer/socketCredentialProtocol';
+import { LIFECYCLE_RULES_REQUEST_HEADER } from '@/types/campaign/ContractLifecycleRules';
 import { decodeTokenFromWire } from '@/types/multiplayer/Player';
 import { logger } from '@/utils/logger';
 
+import { DOOR_GUEST_HEADER } from './homeDoorCampaign';
 import { createDoorGuests, type IDoorGuests } from './homeDoorGuests';
 import { writeEntryPage, writeRefusal } from './homeDoorPages';
 import {
   allowedDoorRoute,
+  doorGamePage,
   doorHeadersOk,
   listHomeAddresses,
   plainTarget,
   sameSubnet,
+  type IDoorGame,
   type IHomeAddress,
 } from './homeDoorPolicy';
 import { setHomeDoor, type IHomeDoor } from './homeDoorRegistry';
@@ -46,6 +50,8 @@ const MAX_BODY_BYTES = 1024;
 const TOO_MANY_TRIES = 'Too many wrong codes were tried.';
 /** Headers Next or a proxy gives meaning to; a guest's are dropped. */
 const INTERNAL_HEADER = /^(x-|rsc$|next-|forwarded$)/;
+/** The one `x-` header a page sends: which campaign rules it can read. */
+const RULES_HEADER = LIFECYCLE_RULES_REQUEST_HEADER.toLowerCase();
 
 export interface IHomeDoorOptions {
   /** The door's port. */
@@ -73,8 +79,7 @@ interface IOpenDoor {
   readonly server: Server;
   readonly bound: IHomeAddress;
   readonly port: number;
-  readonly matchId: string;
-  readonly roomCode: string;
+  readonly game: IDoorGame;
   readonly guests: IDoorGuests;
   readonly sockets: Set<Socket>;
   /** Player ids with a live match socket, one entry for each socket. */
@@ -117,6 +122,16 @@ function writeJson(res: ServerResponse, status: number, body: unknown): void {
   res.end(JSON.stringify(body));
 }
 
+/**
+ * A campaign guest's token carries no scope: the routes that answer for a
+ * campaign's battles refuse a scoped one. The door only takes it for this game.
+ */
+function tokenScope(game: IDoorGame) {
+  return game.campaignId
+    ? undefined
+    : ({ kind: 'match', id: game.matchId } as const);
+}
+
 function redirect(
   res: ServerResponse,
   location: string,
@@ -131,25 +146,44 @@ function redirect(
 }
 
 /**
- * The match socket, for this battle and this guest. The only names taken are
- * `matchId` and `playerId`, spelled plainly with these values, so there is no
- * campaign channel, dice seed or other match.
+ * The match a socket asks for, or null. The only names taken are `matchId`
+ * (the client repeats it) and `playerId`, spelled plainly with this guest's
+ * id, and `channel=campaign` for a campaign's session. So there is no dice
+ * seed, and no match but the battle, the session, or a battle of the session.
  */
-function isBattleSocket(
+async function socketMatch(
   target: string | undefined,
-  battle: { readonly matchId: string },
+  game: IDoorGame,
   guest: { readonly playerId: string },
-): boolean {
+): Promise<string | null> {
   const [path, query, ...rest] = (target ?? '').split('?');
-  const match = `matchId=${encodeURIComponent(battle.matchId)}`;
-  const player = `playerId=${encodeURIComponent(guest.playerId)}`;
-  const pairs = (query ?? '').split('&');
-  return (
-    path === '/api/multiplayer/socket' &&
-    rest.length === 0 &&
-    pairs.includes(match) &&
-    pairs.every((pair) => pair === match || pair === player)
-  );
+  if (path !== '/api/multiplayer/socket' || rest.length > 0) return null;
+  const pairs = new Set((query ?? '').split('&'));
+  pairs.delete(`playerId=${encodeURIComponent(guest.playerId)}`);
+  const onChannel = pairs.delete('channel=campaign');
+  const [match, ...others] = Array.from(pairs);
+  if (others.length > 0) return null;
+  if (match === `matchId=${encodeURIComponent(game.matchId)}`)
+    return onChannel === Boolean(game.campaignId) ? game.matchId : null;
+  const id = /^matchId=([\w-]+)$/.exec(match ?? '')?.[1];
+  if (!game.campaignId || onChannel || !id) return null;
+  const meta = await getDefaultMatchStore()
+    .getMatchMeta(id)
+    .catch(() => null);
+  return meta?.coopMission?.sessionId === game.matchId ? id : null;
+}
+
+/**
+ * The door has judged Host and Origin by its own rule, which the app's
+ * same-host rule would refuse. The app is asked as this computer asks it.
+ */
+function askAsThisComputer(req: IncomingMessage, game: IDoorGame): void {
+  for (const header of Object.keys(req.headers))
+    if (INTERNAL_HEADER.test(header) && header !== RULES_HEADER)
+      delete req.headers[header];
+  req.headers.host = '127.0.0.1';
+  if (req.headers.origin) req.headers.origin = 'http://127.0.0.1';
+  req.headers[DOOR_GUEST_HEADER] = encodeURIComponent(game.campaignId ?? '');
 }
 
 function refuseUpgrade(socket: Duplex, status: string): void {
@@ -209,10 +243,10 @@ export function createHomeDoor(options: IHomeDoorOptions): IHomeDoor {
       return writeEntryPage(res, 429, 'Too many wrong codes from here.');
     if (verdict === 'wrong')
       return writeEntryPage(res, 401, 'That code is not right.');
-    const admitted = await at.guests.admit(name.data, sessionOf(req, at));
+    const admitted = await at.guests.admit(name.data, sessionOf(req, at.game));
     if (!admitted) return writeEntryPage(res, 429, 'No more players can join.');
-    redirect(res, `/multiplayer/lobby/${at.roomCode}`, [
-      `${sessionCookie(at.matchId)}=${admitted.session}; Path=/; ${COOKIE_AGE}; HttpOnly; SameSite=Strict`,
+    redirect(res, doorGamePage(at.game), [
+      `${sessionCookie(at.game.matchId)}=${admitted.session}; Path=/; ${COOKIE_AGE}; HttpOnly; SameSite=Strict`,
       `${MARKER_COOKIE}=1; Path=/; ${COOKIE_AGE}; SameSite=Strict`,
     ]);
   }
@@ -223,7 +257,7 @@ export function createHomeDoor(options: IHomeDoorOptions): IHomeDoor {
     res: ServerResponse,
   ): Promise<void> {
     if (!fromHome(at, req)) return writeRefusal(res);
-    const guest = at.guests.guestOf(sessionOf(req, at));
+    const guest = at.guests.guestOf(sessionOf(req, at.game));
     const target = plainTarget(req.url);
     if (target?.path === '/door' && req.method === 'POST')
       return join(at, req, res);
@@ -232,29 +266,29 @@ export function createHomeDoor(options: IHomeDoorOptions): IHomeDoor {
         ? writeEntryPage(res, 200)
         : writeRefusal(res);
     }
-    const route = allowedDoorRoute(req.method, req.url, at);
-    if (route === 'home')
-      return redirect(res, `/multiplayer/lobby/${at.roomCode}`);
+    const route = allowedDoorRoute(
+      req.method,
+      req.url,
+      at.game,
+      guest.playerId,
+    );
+    if (route === 'home') return redirect(res, doorGamePage(at.game));
     if (route === 'identity') {
-      const { token, expiresAt } = at.guests.token(guest, {
-        kind: 'match',
-        id: at.matchId,
-      });
+      const { token, expiresAt } = at.guests.token(guest, tokenScope(at.game));
       return writeJson(res, 200, {
         token,
         expiresAt,
         playerId: guest.playerId,
         displayName: guest.displayName,
         publicKey: guest.publicKey,
-        matchId: at.matchId,
+        ...at.game,
       });
     }
     if (route !== 'app') {
       logger.warn(`[home-door] refused ${req.method} ${req.url}`);
       return writeRefusal(res);
     }
-    for (const header of Object.keys(req.headers))
-      if (INTERNAL_HEADER.test(header)) delete req.headers[header];
+    askAsThisComputer(req, at.game);
     await options.handleRequest(req, res);
   }
 
@@ -265,16 +299,16 @@ export function createHomeDoor(options: IHomeDoorOptions): IHomeDoor {
     head: Buffer,
   ): Promise<void> {
     socket.on('error', () => socket.destroy());
-    const guest = at.guests.guestOf(sessionOf(req, at));
-    if (!fromHome(at, req) || !guest || !isBattleSocket(req.url, at, guest))
-      return refuseUpgrade(socket, '403 Forbidden');
+    const guest = at.guests.guestOf(sessionOf(req, at.game));
+    const matchId =
+      fromHome(at, req) && guest
+        ? await socketMatch(req.url, at.game, guest)
+        : null;
+    if (!guest || !matchId) return refuseUpgrade(socket, '403 Forbidden');
     const wire = readCredentialProtocol(req.headers['sec-websocket-protocol']);
     const token = wire ? decodeTokenFromWire(wire) : null;
     const verdict = token
-      ? await verifyPlayerToken(token, Date.now(), {
-          kind: 'match',
-          id: at.matchId,
-        })
+      ? await verifyPlayerToken(token, Date.now(), tokenScope(at.game))
       : null;
     // A valid token of anyone else, the host included, is not this session's.
     if (!wire || !verdict?.ok || verdict.playerId !== guest.playerId)
@@ -282,7 +316,7 @@ export function createHomeDoor(options: IHomeDoorOptions): IHomeDoor {
     if (door !== at) return void socket.destroy();
     at.playing.set(socket, guest.playerId);
     socket.on('close', () => at.playing.delete(socket));
-    options.acceptSocket(req, socket, head, at.matchId, wire);
+    options.acceptSocket(req, socket, head, matchId, wire);
   }
 
   function listen(at: IOpenDoor): Promise<number> {
@@ -339,8 +373,8 @@ export function createHomeDoor(options: IHomeDoorOptions): IHomeDoor {
         port: door.port,
         url: `http://${door.bound.address}:${door.port}`,
         code: door.guests.code,
-        matchId: door.matchId,
-        roomCode: door.roomCode,
+        matchId: door.game.matchId,
+        roomCode: door.game.roomCode,
         guests: door.guests.all().map(({ displayName, playerId }) => ({
           displayName,
           connected: playing.has(playerId),
@@ -348,7 +382,7 @@ export function createHomeDoor(options: IHomeDoorOptions): IHomeDoor {
       };
     },
 
-    async open({ address, matchId, roomCode }) {
+    async open({ address, ...game }) {
       const bound = listAddresses().find((entry) => entry.address === address);
       if (!bound)
         return { ok: false, error: 'That is not a home network address.' };
@@ -363,10 +397,9 @@ export function createHomeDoor(options: IHomeDoorOptions): IHomeDoor {
           }),
           bound,
           port: options.port,
-          matchId,
-          roomCode,
+          game,
           guests: createDoorGuests({
-            matchId,
+            matchId: game.matchId,
             book:
               getDefaultMatchStore().homeGuests ?? new InMemoryHomeGuestBook(),
           }),

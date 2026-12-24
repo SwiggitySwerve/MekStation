@@ -1,6 +1,6 @@
 /**
  * The host's control for letting a friend on another computer at home join
- * this battle: the address and code to read out, who is connected, and Turn
+ * this battle or co-op campaign: the address and code to read out, who is connected, and Turn
  * Off. It talks to `/api/multiplayer/home-door`, which only answers this
  * computer.
  */
@@ -63,14 +63,15 @@ function useHomeDoor() {
   return { state, error, ask };
 }
 
-function HomeDoorPanel({
+export function HomeDoorPanel({
   room,
   auth,
-  inBattle,
+  inBattle = false,
 }: {
   readonly room: string;
-  readonly auth: IHomeDoorControlProps['auth'];
-  readonly inBattle: boolean;
+  readonly auth: Pick<IHomeDoorControlProps['auth'], 'wireToken'>;
+  /** One row, and nothing while the door is shut. */
+  readonly inBattle?: boolean;
 }): React.ReactElement | null {
   const { state, error, ask } = useHomeDoor();
   const [picked, setPicked] = useState('');
@@ -106,7 +107,7 @@ function HomeDoorPanel({
       )}
       {status.open ? (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-          {status.roomCode !== room && <span>Open for another battle.</span>}
+          {status.roomCode !== room && <span>Open for another game.</span>}
           <span>
             Address{' '}
             <span className="text-text-theme-primary font-mono select-all">

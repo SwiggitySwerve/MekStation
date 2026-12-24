@@ -592,13 +592,15 @@
       "paths": [
         "packages/server/src/lib/server/homeDoor*.ts",
         "src/components/multiplayer/HomeDoorControl.tsx",
-        "src/pages-modules/multiplayer/HomeDoorGate.tsx",
+        "src/components/campaign/coop/CampaignHomeDoor.tsx",
+        "src/pages-modules/gameplay/campaigns/joinCoopCampaign.ts",
+        "src/pages-modules/multiplayer/HomeDoor*.tsx",
         "src/pages/api/multiplayer/home-door.ts",
         "src/pages/multiplayer/lobby/**"
       ],
-      "specs": ["e2e/home-door.spec.ts"],
+      "specs": ["e2e/home-door.spec.ts", "e2e/home-door-campaign.spec.ts"],
       "tier": "pr",
-      "notes": "A friend on another computer at home joins one battle. It skips itself where the runner has no private network address."
+      "notes": "A friend on another computer at home joins one battle, or a co-op campaign. Both skip themselves where the runner has no private network address."
     },
     {
       "id": "scenario-pack-consumers",
