@@ -9,7 +9,6 @@ import { catalogBattle } from './catalogBattle';
 /** The leg attack a platoon's player orders, or undefined when refused. */
 function legOrder(platoon: string) {
   const battle = catalogBattle(`infantry/${platoon}`, 0);
-  battle.session.advancePhase();
   battle.session.applyPhysicalAttack('attacker', 'target', 'leg-attack');
   return battle.session
     .getSession()
@@ -31,18 +30,17 @@ it.each([
   });
 });
 
-// ConvInfantry.java:287-290 and InfantryMount.java:50-52.
+// ConvInfantry.java:287-290. Beasts of every catalog size may attack legs but
+// monstrous ones (InfantryMount.java:49-53): see swarmRest.test.ts.
 it.each([
   'bridge-builder-engineers-take-the-time-iii-chi;-forty-eighth-division',
   'ceremonial-guard-caesars-royal-guard;-marion-hegemony',
-  'beast-infantry-elephant-auto-rifle-mg',
 ])('%s may not attack legs', (platoon) => {
   expect(legOrder(platoon)).toBeUndefined();
 });
 
 it('does 4 points to a leg whatever the platoon (LegAttackHandler.java:105)', () => {
   const battle = catalogBattle('infantry/clan-foot-point-anti-mech-flamer', 0);
-  battle.session.advancePhase();
   battle.session.applyPhysicalAttack('attacker', 'target', 'leg-attack');
   battle.load([6, 6, 1].flatMap((die) => [die, 3]));
   battle.session.advancePhase();

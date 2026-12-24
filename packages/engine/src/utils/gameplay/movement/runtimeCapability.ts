@@ -33,9 +33,9 @@ import {
   withPartialWing,
   withWorkingJumpJets,
 } from './runtimeEquipment';
-import { withInfantryAbilityMP } from './runtimeInfantryMP';
+import { withInfantryAbilities } from './runtimeInfantryMP';
 import { withLegDamage, withLegDamageRunLimits } from './runtimeLegDamage';
-import { withMotiveDamage } from './runtimeMotiveDamage';
+import { withImpPulse, withMotiveDamage } from './runtimeMotiveDamage';
 
 function normalizedHeight(value: number | undefined): number | undefined {
   return value === undefined ? undefined : Math.max(0, Math.floor(value));
@@ -405,10 +405,10 @@ export function resolveRuntimeMovementCapability(
   const converted = movesInOtherMode(unit, profile);
   const driven = withMotiveDamage(
     unit,
-    withInfantryAbilityMP(unit, capability),
+    withInfantryAbilities(unit, capability),
   );
   const jetted = withWorkingJumpJets(unit, driven);
-  const damaged = withLegDamage(unit, jetted, converted);
+  const damaged = withImpPulse(unit, withLegDamage(unit, jetted, converted));
   const adjustments = runtimeMovementCapabilityAdjustments(
     unit,
     damaged,

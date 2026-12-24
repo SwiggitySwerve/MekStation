@@ -65,9 +65,10 @@ export function applyEmpMinefieldEffectApplied(
   }));
 }
 
+/** Sets the rounds left in one bin, after a shot or a GM correction. */
 export function applyAmmoConsumed(
   state: IGameState,
-  payload: IAmmoConsumedPayload,
+  payload: Pick<IAmmoConsumedPayload, 'unitId' | 'binId' | 'roundsRemaining'>,
 ): IGameState {
   return updateUnitState(state, payload.unitId, (unit) => {
     const ammoState = unit.ammoState ?? {};

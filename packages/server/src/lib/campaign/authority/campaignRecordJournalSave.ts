@@ -122,6 +122,8 @@ export async function saveCampaignRecordThroughJournal(
     readonly hostInstanceId: string;
     readonly occurredAt: string;
     readonly origin?: 'ordinary-put';
+    /** Writes that stand or fall with the row; it throws to undo both. */
+    readonly alongside?: () => void;
   },
 ): Promise<CampaignRecordJournalSaveResult> {
   const campaignId = input.envelope.campaignId;
@@ -180,6 +182,7 @@ export async function saveCampaignRecordThroughJournal(
     },
     (db, { record, pin }, append) => {
       if (!pin) campaignRecordRow.write(db, record);
+      input.alongside?.();
       const appended = append();
       if (appended.kind === 'committed') {
         if (genesis) {

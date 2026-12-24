@@ -1,3 +1,9 @@
+import { UNOFFICIAL_RULES_LEVEL } from '@/utils/construction/unitTechnologyDecoder';
+import {
+  isStillUnofficial,
+  type IRulesLevelSource,
+} from '@/utils/serialization/unofficialRulesLevel';
+
 export interface RecordSheetUnitIdentityInput {
   id: string;
   name: string;
@@ -26,7 +32,11 @@ function buildRecordSheetNameParts(
 }
 
 export function buildRecordSheetUnitIdentity(
-  input: RecordSheetUnitIdentityWithTonnageInput,
+  input: RecordSheetUnitIdentityWithTonnageInput &
+    Omit<IRulesLevelSource, 'rulesLevel'> & {
+      /** The editor state, where a builder gets it whole. */
+      readonly source?: object;
+    },
 ): {
   id: string;
   name: string;
@@ -38,6 +48,7 @@ export function buildRecordSheetUnitIdentity(
   era: string;
 } {
   const { chassis, model } = buildRecordSheetNameParts(input);
+  const stored = (input.source ?? input) as IRulesLevelSource;
   return {
     id: input.id,
     name: input.name,
@@ -45,7 +56,9 @@ export function buildRecordSheetUnitIdentity(
     model,
     tonnage: input.tonnage,
     techBase: String(input.techBase),
-    rulesLevel: String(input.rulesLevel),
+    rulesLevel: isStillUnofficial(stored)
+      ? UNOFFICIAL_RULES_LEVEL
+      : String(input.rulesLevel),
     era: `Year ${input.year}`,
   };
 }

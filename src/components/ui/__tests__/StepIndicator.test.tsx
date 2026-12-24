@@ -56,4 +56,16 @@ describe('StepIndicator', () => {
       inline: 'center',
     });
   });
+
+  it('counts the steps in a line for a phone', () => {
+    render(<StepIndicator steps={STEPS} current={2} />);
+
+    expect(screen.getByText('Step 3 of 5')).toHaveClass('sm:hidden');
+  });
+
+  it('counts nothing when no step is current', () => {
+    render(<StepIndicator steps={STEPS} current={-1} />);
+
+    expect(screen.queryByText(/^Step \d/)).not.toBeInTheDocument();
+  });
 });

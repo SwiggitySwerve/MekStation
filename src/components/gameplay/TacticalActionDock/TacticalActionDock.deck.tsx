@@ -18,6 +18,7 @@ import type {
 
 import { BattleOutlet, useBattleSurface } from '../compactBattle/BattleSurface';
 import { commandMenuItems, MapMenuOrders } from '../compactBattle/MapMenu';
+import { AmmoDumpShelf } from './AmmoDumpShelf';
 import {
   CLEAR_WEAPON_JAM_COMMAND,
   isAmmoDumpCommand,
@@ -77,7 +78,12 @@ export function CommandDeck({
   readonly spotTargetRefused?: boolean;
   readonly onDispatch: Dispatch;
 }): React.ReactElement {
-  const onBoard = useBattleSurface() !== null;
+  const surface = useBattleSurface();
+  const onBoard = surface !== null;
+  // While shots are chosen there is no Orders panel to hold the dumps.
+  const dumps = surface?.shooting
+    ? plan.orders.filter(({ command }) => isAmmoDumpCommand(command))
+    : [];
   const refusedSpot =
     onBoard && spotTargetRefused
       ? plan.locked.filter(({ command }) => command.id === REQUEST_SPOT)
@@ -92,7 +98,9 @@ export function CommandDeck({
         command.id.startsWith(UNIT_ORDER_COMMAND)),
   );
   const groups = entryGroups(
-    plan.orders.filter((entry) => !systems.includes(entry)),
+    plan.orders.filter(
+      (entry) => !systems.includes(entry) && !dumps.includes(entry),
+    ),
   );
   const unitOrders = filterCommandsForFriendlyToken(
     plan.orders
@@ -104,7 +112,7 @@ export function CommandDeck({
   return (
     <>
       <MapMenuOrders items={commandMenuItems(unitOrders, onDispatch)} />
-      {systems.length + refusedSpot.length > 0 && (
+      {systems.length + refusedSpot.length + dumps.length > 0 && (
         <BattleOutlet into="systems">
           {[...systems, ...refusedSpot].map((entry) => (
             <CommandButton
@@ -115,6 +123,18 @@ export function CommandDeck({
               onActivate={(trigger) => onDispatch(entry.command, trigger)}
             />
           ))}
+          {dumps.length > 0 && (
+            <AmmoDumpShelf>
+              {dumps.map(({ command, availability }) => (
+                <CommandButton
+                  key={command.id}
+                  command={command}
+                  availability={availability}
+                  onActivate={(trigger) => onDispatch(command, trigger)}
+                />
+              ))}
+            </AmmoDumpShelf>
+          )}
         </BattleOutlet>
       )}
       {groups.length > 0 && (

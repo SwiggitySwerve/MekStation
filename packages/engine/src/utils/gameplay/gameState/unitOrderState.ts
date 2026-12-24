@@ -5,6 +5,10 @@ import type {
 } from '@/types/gameplay';
 
 import { withWeaponJam } from '../autocannonJam';
+import {
+  isDemolitionOrder,
+  stateAfterDemolitionOrder,
+} from '../demolitionState';
 import { unitAfterOrder } from '../unitOrders';
 import { updateUnitState } from './unitStatePatch';
 
@@ -12,7 +16,9 @@ export function applyUnitOrderGiven(
   state: IGameState,
   { unitId, order }: IUnitOrderGivenPayload,
 ): IGameState {
-  return updateUnitState(state, unitId, (unit) => unitAfterOrder(unit, order));
+  return isDemolitionOrder(order)
+    ? stateAfterDemolitionOrder(state, unitId, order)
+    : updateUnitState(state, unitId, (unit) => unitAfterOrder(unit, order));
 }
 
 export function applyWeaponJamChanged(

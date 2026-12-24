@@ -11,6 +11,7 @@ const session = {
 } as unknown as IGameSession;
 const send = jest.fn();
 const weaponsOf = () => [];
+const tonnageOf = () => undefined;
 
 describe('the draft store behind a server-owned activation', () => {
   it('keeps one draft per order key and never renders the previous one', () => {
@@ -23,6 +24,7 @@ describe('the draft store behind a server-owned activation', () => {
           orderKey,
           send,
           weaponsOf,
+          tonnageOf,
         );
         rendered.push({ key: orderKey, store });
         return store;

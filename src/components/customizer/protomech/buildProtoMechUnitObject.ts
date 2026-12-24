@@ -16,6 +16,7 @@ import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
 import { calculateBattleValueForUnit } from '@/utils/construction/battleValueCalculations';
 import { summarizeProtoJumpEquipment } from '@/utils/construction/protomech';
 import { mountedSourceQuirks } from '@/utils/serialization/designQuirks';
+import { smallUnitQuirks } from '@/utils/serialization/smallUnitQuirks';
 
 import {
   buildRecordSheetUnitIdentity,
@@ -97,7 +98,10 @@ export function buildProtoMechUnitObject(
 
   return {
     ...buildRecordSheetUnitIdentity(input),
-    ...mountedSourceQuirks(source?.librarySource, source?.equipment ?? []),
+    ...mountedSourceQuirks(
+      source && smallUnitQuirks(source),
+      source?.equipment ?? [],
+    ),
     battleValue: bv?.breakdown.final,
     isQuad: source?.chassisType === ProtoChassis.QUAD,
     hasMainGun: source?.hasMainGun,

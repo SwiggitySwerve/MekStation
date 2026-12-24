@@ -13,6 +13,8 @@ export function coopMissionMatchId(
   missionId: string,
   /** Battles the contract already counts: each one is a match of its own. */
   battlesFought = 0,
+  /** Matches of this battle that were closed without a result. */
+  closedMatches = 0,
 ): string {
   return (
     prefix +
@@ -21,11 +23,51 @@ export function coopMissionMatchId(
         campaignId,
         sessionId,
         missionId,
-        ...(battlesFought > 0 ? [battlesFought] : []),
+        ...(battlesFought > 0 || closedMatches > 0 ? [battlesFought] : []),
+        ...(closedMatches > 0 ? [closedMatches] : []),
       ]),
     )
   );
 }
+
+/** One battle of one mission in one session. */
+export interface ICoopMissionBattle {
+  readonly campaignId: string;
+  readonly sessionId: string;
+  readonly missionId: string;
+  readonly battlesFought?: number;
+}
+
+/**
+ * The match in which a mission's battle is fought: the one started for it, or
+ * the id its next one gets (`match` is null). A match closed without a result
+ * decided nothing, so the battle moves on to the next id; `closed` names those.
+ */
+export async function currentCoopMissionMatch<T>(
+  battle: ICoopMissionBattle,
+  read: (matchId: string) => Promise<T | null>,
+  closedWithoutResult: (match: T) => boolean | Promise<boolean>,
+): Promise<{
+  readonly matchId: string;
+  readonly match: T | null;
+  readonly closed: readonly string[];
+}> {
+  const closed: string[] = [];
+  for (;;) {
+    const matchId = coopMissionMatchId(
+      battle.campaignId,
+      battle.sessionId,
+      battle.missionId,
+      battle.battlesFought,
+      closed.length,
+    );
+    const match = await read(matchId);
+    if (!match || !(await closedWithoutResult(match)))
+      return { matchId, match, closed };
+    closed.push(matchId);
+  }
+}
+
 export function isCoopMissionMatchId(value: unknown): value is string {
   return (
     typeof value === 'string' &&

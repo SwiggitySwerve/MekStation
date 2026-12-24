@@ -32,6 +32,7 @@ type NativeTankWeightUnit = Pick<
   | 'armorType'
   | 'armorTechLevel'
   | 'armorLayoutError'
+  | 'armorTypeByLocation'
   | 'totalArmorPoints'
   | 'internalStructureType'
   | 'equipment'
@@ -42,6 +43,8 @@ type NativeTankWeightUnit = Pick<
 >;
 
 type NativeCombatVehicleWeightUnit = NativeTankWeightUnit & {
+  // Tank and VTOL key this by different location sets.
+  readonly armorByLocation?: Readonly<Record<string, number>>;
   readonly unitType: UnitType.VEHICLE | UnitType.VTOL;
   readonly hasNoControlSystems: boolean;
 };
@@ -54,6 +57,7 @@ type NativeVTOLWeightUnit = Pick<
   | 'motionType'
   | 'armorType'
   | 'armorLayoutError'
+  | 'armorTypeByLocation'
   | 'totalArmorPoints'
   | 'internalStructureType'
   | 'equipment'
@@ -100,7 +104,8 @@ export function nativeVehicleTechnology(
 /** Native-input transport into the shared construction owner. */
 export function computeNativeTankWeight(
   source: IBlkDocument,
-  unit: NativeTankWeightUnit,
+  unit: NativeTankWeightUnit &
+    Pick<NativeCombatVehicleWeightUnit, 'armorByLocation'>,
 ): VehicleWeightBreakdown | undefined {
   return computeNativeCombatVehicleWeight(source, {
     ...unit,
@@ -118,7 +123,8 @@ export function computeNativeTankWeight(
  */
 export function computeNativeVTOLWeight(
   source: IBlkDocument,
-  unit: NativeVTOLWeightUnit,
+  unit: NativeVTOLWeightUnit &
+    Pick<NativeCombatVehicleWeightUnit, 'armorByLocation'>,
 ): VehicleWeightBreakdown | undefined {
   return computeNativeCombatVehicleWeight(source, {
     ...unit,
@@ -156,6 +162,8 @@ function computeNativeCombatVehicleWeight(
     armorType: unit.armorType,
     armorTechLevel: unit.armorTechLevel,
     armorLayoutError: unit.armorLayoutError,
+    armorTypeByLocation: unit.armorTypeByLocation,
+    armorByLocation: unit.armorByLocation,
     totalArmorPoints: unit.totalArmorPoints,
     turret: unit.turret,
     secondaryTurret: unit.secondaryTurret,

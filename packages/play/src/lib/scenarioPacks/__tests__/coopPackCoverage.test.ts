@@ -25,19 +25,6 @@
  * review surface on the campaign dashboard, `guest` mounts the proposal
  * surface on the mutation sub-routes and the sync banner with it. One
  * campaign cannot be both, so one pack cannot cover both surfaces.
- *
- * THE TWO CO-OP PACKS ARE HAND-AUTHORED, and that is a deliberate
- * exception worth stating where someone will find it. Neither sanctioned
- * minter can produce them: the flow-checkpoint minter captures a live GET
- * against a registered flow and `e2e/flows/manifest.ts` registers no
- * co-op flow, while the fast-forward minter dumps a headless
- * `fastForwardCampaign()` day-advance run, which never opens a co-op
- * session. Their STRUCTURE is derived from the sanctioned
- * navigation-briefing payload; their identity and co-op fields are
- * authored; their provenance is written fresh in the manifest and names
- * this change rather than borrowing another pack's genesis. The rows
- * below check the authored fields specifically, because a hand-authored
- * fixture has no minter to have already validated it.
  */
 
 import { readdirSync, readFileSync } from 'node:fs';
@@ -56,12 +43,12 @@ const COOP_ENTRIES = [
 
 interface PackPayload {
   readonly campaignId?: string;
-  readonly originDeviceId?: string;
   readonly body?: {
     readonly id?: string;
     readonly coopSession?: {
       readonly mode?: string;
       readonly matchId?: string;
+      readonly hostMatchId?: string;
     };
   };
 }
@@ -121,21 +108,17 @@ describe('co-op scenario pack coverage', () => {
   it.each(['host', 'guest'] as const)(
     'gives the %s pack the identity fields a mint would have stamped',
     (mode) => {
-      // Hand-authored, so nothing upstream has already validated these. A
-      // pack that inherited the base fixture's campaign id would collide
-      // with navigation-briefing the moment both are loaded.
+      // The loader stamps its own id over the canonical one.
       const [name] = packsSeeding(mode);
       const entry = readCampaignPacks().find(([file]) => file === name);
       const payload = entry?.[1];
 
       expect(payload?.campaignId).toContain('coop');
       expect(payload?.body?.id).toBe(payload?.campaignId);
-      expect(payload?.body?.coopSession?.matchId).toBeTruthy();
-      // Never the base fixture's origin device - that field is a claim
-      // about where the payload came from.
-      expect(payload?.originDeviceId).not.toBe(
-        '2c7a9cf3-78fc-416e-953e-3d2b2c8f3128',
-      );
+      const session = payload?.body?.coopSession;
+      expect(
+        mode === 'host' ? session?.matchId : session?.hostMatchId,
+      ).toBeTruthy();
     },
   );
 });
