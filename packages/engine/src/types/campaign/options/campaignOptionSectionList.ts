@@ -189,6 +189,7 @@ export const CAMPAIGN_OPTION_SECTIONS: readonly IOptionSection[] = [
         ...on.standing,
       },
       { key: 'standingChangesContractPay', ...on.standing },
+      { key: 'standingClosesSystems', ...on.standing },
     ],
   },
   {

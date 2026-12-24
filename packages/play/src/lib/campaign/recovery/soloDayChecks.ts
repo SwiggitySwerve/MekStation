@@ -23,7 +23,7 @@ import {
   createTurnoverProcessor,
   shouldRunTurnover,
 } from '@/lib/campaign/processors/turnoverProcessor';
-import { recoverPilotOverTime } from '@/lib/campaign/recovery/soloPilotRecovery';
+import { restPilot } from '@/lib/campaign/recovery/soloPilotRecovery';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { formatCBills } from '@/types/campaign/Money';
 import { deriveRosterReadiness } from '@/types/campaign/RosterUnitProjection';
@@ -113,7 +113,7 @@ function restedEntry(
 ) {
   return entry.pilotId === orderedPilotId
     ? entry
-    : recoverPilotOverTime(entry, days, campaign.options.medicalSystem);
+    : restPilot(entry, campaign, days);
 }
 
 /** What will be rolled or happen over the next `days` days, without doing it. */

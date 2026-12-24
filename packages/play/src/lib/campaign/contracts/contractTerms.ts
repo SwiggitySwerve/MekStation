@@ -5,7 +5,7 @@
  * Each term stands on a step from 1 to 17 that sets its worth. From MekHQ at
  * e7adc2c: the steps are ChaosContractStepsTable, the first offer is
  * ChaosContractDeterminationTerms, bargaining and haggling are
- * ContractNegotiationDialog.java:927-1000 and :1238-1331. A non-negotiable
+ * ContractNegotiationDialog.java:927-1000 and :1238-1361. A non-negotiable
  * term is AbstractContractGeneration.java:671-682 and
  * NonNegotiableTermsData.java.
  */
@@ -371,20 +371,85 @@ function marginSteps(margin: number): number {
   return Math.sign(margin) * Math.min(4, Math.ceil(Math.abs(margin) / 2));
 }
 
+/** Why the company cannot ask for an exception to a lock, if it cannot. */
+export const exceptionRefusal = (
+  terms: IContractTerms,
+  negotiator: ICampaignRosterEntry | undefined,
+): string | undefined =>
+  !terms.haggle && !terms.locked?.length
+    ? 'No term of this offer is non-negotiable.'
+    : attemptRefusal(terms, negotiator);
+
 /** Why the company cannot haggle over this offer, if it cannot. */
-export function haggleRefusal(
+export const haggleRefusal = (
+  terms: IContractTerms,
+  negotiator: ICampaignRosterEntry | undefined,
+): string | undefined =>
+  !terms.haggle && CONTRACT_TERMS.every((term) => isTermLocked(terms, term))
+    ? 'Every term of this offer is non-negotiable.'
+    : attemptRefusal(terms, negotiator);
+
+/** Haggling and asking for an exception share the one attempt. */
+function attemptRefusal(
   terms: IContractTerms,
   negotiator: ICampaignRosterEntry | undefined,
 ): string | undefined {
   if (terms.haggle) return 'You have haggled over this offer already.';
-  if (CONTRACT_TERMS.every((term) => isTermLocked(terms, term)))
-    return 'Every term of this offer is non-negotiable.';
   if (!negotiator) return 'Haggling takes an administrator on duty.';
   return CONTRACT_TERMS.some(
     (term) => terms.agreed[term] !== terms.offered[term],
   )
     ? 'Put every term back to the offer before you haggle.'
     : undefined;
+}
+
+/** The company's margin in one opposed Negotiation check with the employer. */
+function opposedMargin(
+  employer: string,
+  negotiator: ICampaignRosterEntry,
+  random: RandomFn,
+): number {
+  const check = (level: number) =>
+    marginSteps(roll2d6(random) - (NEGOTIATION_BASE - level));
+  return (
+    check(administrationSkill(negotiator)) - check(employerLevel(employer))
+  );
+}
+
+/**
+ * The same check with the locks at stake: each step won frees a random locked
+ * term, each step lost locks a random free one
+ * (ContractNegotiationDialog.java:1251-1319).
+ */
+export function askForException(
+  terms: IContractTerms,
+  employer: string,
+  negotiator: ICampaignRosterEntry,
+  random: RandomFn,
+): IContractTerms {
+  const margin = opposedMargin(employer, negotiator, random);
+  const locked = new Set(terms.locked);
+  const moved: ContractTerm[] = [];
+  for (let left = Math.abs(margin); left > 0; left--) {
+    const open = CONTRACT_TERMS.filter(
+      (term) => locked.has(term) === margin > 0,
+    );
+    if (!open.length) break;
+    const term = pickRandom(open, random);
+    if (margin > 0) locked.delete(term);
+    else locked.add(term);
+    moved.push(term);
+  }
+  return {
+    ...terms,
+    locked: CONTRACT_TERMS.filter((term) => locked.has(term)),
+    haggle: {
+      negotiator: negotiator.pilotName,
+      kind: 'exception',
+      margin,
+      moved,
+    },
+  };
 }
 
 /**
@@ -398,10 +463,7 @@ export function haggle(
   negotiator: ICampaignRosterEntry,
   random: RandomFn,
 ): IContractTerms {
-  const check = (level: number) =>
-    marginSteps(roll2d6(random) - (NEGOTIATION_BASE - level));
-  const margin =
-    check(administrationSkill(negotiator)) - check(employerLevel(employer));
+  const margin = opposedMargin(employer, negotiator, random);
   const direction = margin > 0 ? 1 : -1;
   const steps: Record<ContractTerm, number> = { ...terms.offered };
   const moved: ContractTerm[] = [];

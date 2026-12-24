@@ -91,7 +91,7 @@ export function resolveRecoveredRandomSeed(
 }
 
 /**
- * Default units for a layout's playing seats: what Choose 'Mechs
+ * Default units for a layout's playing seats: what Choose Units
  * offers first, one unit per seat, never per occupant. A spectator-seated GM
  * owns no units; the two 1v1 players still spawn.
  */

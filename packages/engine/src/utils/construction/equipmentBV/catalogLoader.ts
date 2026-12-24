@@ -161,13 +161,17 @@ function toCatalogEntry(
         ? item.damage
         : undefined,
     ...catalogRanges(item.ranges),
+    ...(typeof item.kgPerShot === 'number'
+      ? { kgPerShot: item.kgPerShot }
+      : {}),
     ...(typeof item.rulesLevel === 'string'
       ? { rulesLevel: item.rulesLevel }
       : {}),
     ...(typeof item.introductionYear === 'number'
       ? { introductionYear: item.introductionYear }
       : {}),
-    ...(typeof item.clanIntroductionYear === 'number'
+    ...(typeof item.clanIntroductionYear === 'number' ||
+    item.clanIntroductionYear === null
       ? { clanIntroductionYear: item.clanIntroductionYear }
       : {}),
     ...(Array.isArray(item.allowedUnitTypes)

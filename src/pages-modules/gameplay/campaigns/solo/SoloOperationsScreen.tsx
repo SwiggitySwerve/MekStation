@@ -14,6 +14,7 @@ import { SoloHiringPanel } from '@/components/gameplay/soloDesk/hiring/SoloHirin
 import { SoloRecoveryPanel } from '@/components/gameplay/soloDesk/recovery/SoloRecoveryPanel';
 import { SoloRosterPanel } from '@/components/gameplay/soloDesk/roster/SoloRosterPanel';
 import { SoloCampaignHistory } from '@/components/gameplay/soloDesk/SoloCampaignHistory';
+import { SoloOptionsPanel } from '@/components/gameplay/soloDesk/SoloOptionsPanel';
 import { SoloRulesPanel } from '@/components/gameplay/soloDesk/SoloRulesPanel';
 import { SoloBattleReview } from '@/components/gameplay/soloReview/SoloBattleReview';
 import { Button, LoadingState, Notice, PageLayout } from '@/components/ui';
@@ -261,6 +262,7 @@ export function SoloOperationsScreen(props: ISoloScreenProps): ReactElement {
         </div>
         <div className="min-w-0 space-y-5">
           <SoloRulesPanel desk={desk} busy={busy} onSave={submit} />
+          <SoloOptionsPanel desk={desk} busy={busy} onSave={submit} />
           <SoloCampaignHistory desk={desk} busy={busy} onOpen={onOpen} />
         </div>
       </div>

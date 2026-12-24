@@ -32,6 +32,7 @@ import { loanInstalment } from '@/types/campaign/CampaignLoan';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { getAllUnits } from '@/types/campaign/Force';
 import { Money } from '@/types/campaign/Money';
+import { plural } from '@/utils/formatting/plural';
 
 import {
   type DailyCostBreakdown,
@@ -155,7 +156,7 @@ export function processDailyCosts(
       type: TransactionType.Maintenance,
       amount: maintenance,
       date: campaign.currentDate,
-      description: `Daily maintenance for ${unitCount} units`,
+      description: `Daily maintenance for ${plural(unitCount, 'unit')}`,
     });
   }
 

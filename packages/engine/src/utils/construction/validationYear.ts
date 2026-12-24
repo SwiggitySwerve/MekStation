@@ -45,7 +45,7 @@ export interface IValidationYearOptions {
 
 /** True iff `year` is a positive finite explicit year (`TestEntity.java:1613`: `gameYear > 0`). */
 export function isExplicitValidationYear(
-  year: number | undefined,
+  year: number | null | undefined,
 ): year is number {
   return typeof year === 'number' && Number.isFinite(year) && year > 0;
 }

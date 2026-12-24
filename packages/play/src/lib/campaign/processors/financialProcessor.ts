@@ -19,6 +19,7 @@ import {
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { getAllUnits } from '@/types/campaign/Force';
 import { Money } from '@/types/campaign/Money';
+import { plural } from '@/utils/formatting/plural';
 
 import type { ICampaignDayStores } from '../campaignDayStores';
 
@@ -225,7 +226,7 @@ function processDailyMaintenance(
     type: TransactionType.Maintenance,
     amount: totalMaintenance,
     date,
-    description: `Daily maintenance for ${unitCount} units`,
+    description: `Daily maintenance for ${plural(unitCount, 'unit')}`,
   });
 }
 

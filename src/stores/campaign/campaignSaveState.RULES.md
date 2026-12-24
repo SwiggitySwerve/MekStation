@@ -36,7 +36,7 @@ starting states to hold the line.
 | legacy-adopted                                     | clear legacy eligibility after the acknowledged record                               |
 | flush-skipped                                      | keep status and pending edits; retain the measured diagnostic                        |
 | flush-acknowledgement-owed                         | set dirty after proven flush row adoption; `saved` becomes `idle`                    |
-| pending-write-adopted                              | idle and dirty; install the row read at load, continue editSeq, mark recovered       |
+| pending-write-adopted                              | idle and dirty; install the row (load or own refusal), continue editSeq, recovered   |
 | pending-write-conflicted                           | conflict and dirty; keep the server record; adopt NO token (writes stay blocked)     |
 | edited                                             | advance editSeq and mark dirty; `saved` becomes `idle`; infer campaign id if absent  |
 | error-cleared                                      | idle with cleared error/refusal, only from error                                     |
@@ -92,9 +92,14 @@ version, journal revision, or replay fence.
   an empty one for its ID. A roster belonging to another campaign must
   never appear on the loaded campaign, even on a cache hit.
   A later local edit stays dirty until the ordinary save is acknowledged.
-- **Reload before a save is answered.** The marker names the last ordinary save
-  and the last discard-time flush. When the server's row is either of them, it
-  is this browser's own write and never a conflict.
+- **A write whose answer never arrives.** The marker names the last ordinary
+  save, the last discard-time flush, and in `earlier` the writes against the
+  same base that those replaced (the first 16 and last 16). A server row one
+  version past the base with the digest of any of them is this browser's own
+  write and never a conflict: `runLoad` keeps the local copy at that row, and
+  a save refused by it adopts the row the same way (`pending-write-adopted`)
+  and writes once more. The evidence is dropped when the base moves. A write
+  made while the copy was clean leaves no evidence.
 - **Several windows of one browser.** They share the stored copy, and each
   writes it whole. [Each write names its writer](campaignWindowCopies.ts). A
   window about to replace a copy with unsaved edits it does not hold puts that

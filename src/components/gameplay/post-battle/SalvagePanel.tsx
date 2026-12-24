@@ -3,7 +3,7 @@
  *
  * Renders the Wave 3a `ISalvageReport` as a two-column UI: per-side
  * totals on top, candidate list below. When `report` is null/empty
- * says why there is nothing to list.
+ * says that there is nothing to list.
  *
  * Pure presentational — caller is responsible for fetching the
  * `ISalvageReport` from the salvage engine before render.
@@ -23,7 +23,7 @@ import {
 } from '@/types/campaign/Salvage';
 
 export interface SalvagePanelProps {
-  /** The salvage report; null while the campaign has not worked it out. */
+  /** The salvage report, recorded or previewed; null when there is none. */
   readonly report: ISalvageReport | null;
 }
 
@@ -110,7 +110,7 @@ export function SalvagePanel({
           >
             {report
               ? 'No salvage recovered from this battle.'
-              : 'Salvage is worked out when the campaign day advances.'}
+              : 'No salvage figures are available for this battle.'}
           </p>
         </CardSection>
       </Card>
