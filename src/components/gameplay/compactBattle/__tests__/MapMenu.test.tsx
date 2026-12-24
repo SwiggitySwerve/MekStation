@@ -225,7 +225,7 @@ describe.each(MODES)('%s movement', (mode) => {
   });
 
   it("walks backwards from the menu as the dock's button does", () => {
-    // A drafted route first, which a change of direction drops.
+    // A drafted route first, which a change of direction keeps: one move may mix steps.
     const draft = () => {
       const board = mount(mode, GamePhase.Movement);
       fireEvent.click(cell(board.ahead));
@@ -245,7 +245,7 @@ describe.each(MODES)('%s movement', (mode) => {
     fireEvent.click(screen.getByTestId('walk-backwards'));
     const byDock = state(docked.ahead);
     expect(byDock.pressed).toBe('true');
-    expect(byDock.onHex).not.toContain('remove-waypoint');
+    expect(byDock.onHex).toContain('remove-waypoint');
     docked.view.unmount();
 
     const menued = draft();
