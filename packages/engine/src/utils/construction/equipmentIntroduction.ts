@@ -56,8 +56,12 @@ export interface IIntroYearEquipmentRecord {
   readonly introductionYear?: number;
   /** Optional explicit IS-side date when a source owns distinct side dates. */
   readonly isIntroductionYear?: number;
-  /** Clan-side date of an item whose sides differ; `introductionYear` is then the Inner Sphere's. */
-  readonly clanIntroductionYear?: number;
+  /**
+   * Clan-side date of an item whose sides differ; `introductionYear` is then
+   * the Inner Sphere's. Null: MegaMek gives the Clans no date, so no year
+   * check refuses the item in a Clan design.
+   */
+  readonly clanIntroductionYear?: number | null;
 }
 
 export interface IEquipmentIntroViolation {
