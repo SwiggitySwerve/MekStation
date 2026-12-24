@@ -131,4 +131,11 @@ describe('NonMechIdentityPanel', () => {
     expect(screen.getByLabelText('Tech Level')).toBeDisabled();
     expect(screen.getByText(/read-only mode/i)).toBeInTheDocument();
   });
+
+  it('starts at the same edge as the cards of the other tabs', () => {
+    render(<NonMechIdentityPanel {...makeProps({ tonnage: 40 })} />);
+    expect(screen.getByTestId('non-mech-identity-panel').className).not.toMatch(
+      /(^|\s)p[xl]?-/,
+    );
+  });
 });

@@ -41,6 +41,13 @@ async function initializeBrowserServices(): Promise<void> {
   await registry.initialize();
 }
 
+/** Lets the host's other windows get the co-op sign-in this one holds. */
+async function shareHostSession(): Promise<void> {
+  const { answerHostSessionRequests } =
+    await import('../lib/campaign/coop/hostSessionHandover');
+  answerHostSessionRequests();
+}
+
 function useProductionRouteTransitionRecovery(): void {
   const router = useRouter();
 
@@ -138,6 +145,9 @@ export default function App({
       .catch((error) => {
         logger.error('Browser service initialization failed', error);
       });
+    shareHostSession().catch((error) => {
+      logger.error('Host session sharing failed', error);
+    });
   }, [bare]);
 
   // Expose stores for E2E testing (only when NEXT_PUBLIC_E2E_MODE=true)

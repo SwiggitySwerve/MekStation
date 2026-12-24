@@ -31,6 +31,7 @@ const technicians = (count: number) =>
           status: CampaignPilotStatus.Active,
           primaryRole: CampaignPersonnelRole.TECH,
         })) as ICampaignRosterEntry[],
+        units: [],
         applyPilotPatches: () => undefined,
       }),
     },

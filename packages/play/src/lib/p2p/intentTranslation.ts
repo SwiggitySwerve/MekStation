@@ -162,6 +162,7 @@ export type IntentTranslationCommand =
       readonly movementType: MovementType;
       readonly path?: readonly IHexCoordinate[];
       readonly backward?: boolean;
+      readonly backwardHexes?: readonly number[];
     };
 
 export interface IIntentCommandTranslation {

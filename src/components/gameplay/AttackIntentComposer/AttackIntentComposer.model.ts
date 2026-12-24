@@ -52,6 +52,7 @@ import { aimableLocations, aimedLocationOf } from '@/utils/gameplay/aimedShots';
 import { isAMSMount } from '@/utils/gameplay/amsEligibility';
 import { fireModeHeat, shotsOfMode } from '@/utils/gameplay/autocannonModes';
 import { callableShots, calledShotCover } from '@/utils/gameplay/calledShots';
+import { tracksHeat } from '@/utils/gameplay/damage/plasmaCannon';
 import { getTwistedFacing } from '@/utils/gameplay/firingArc';
 import { standingHeat } from '@/utils/gameplay/heat';
 import {
@@ -451,16 +452,20 @@ export function buildAimControl(
 /** Ledger view-model: totals + projected heat + always-visible chips. */
 export interface ILedgerModel {
   readonly totals: IVolleyLedgerTotals;
-  /** Projected end-of-turn heat after dissipation (never below 0). */
-  readonly projectedHeat: number;
-  /** Always-visible threshold chips (D10) — state changes, never absence. */
+  /**
+   * Projected end-of-turn heat after dissipation (never below 0). Undefined
+   * for a unit without a heat scale, such as a vehicle.
+   */
+  readonly projectedHeat: number | undefined;
+  /** Threshold chips of a unit with a heat scale — state changes, never absence. */
   readonly chips: readonly IThresholdChip[];
 }
 
 /**
  * Total the composed volley and derive the D10 threshold chips from the
- * heat SSOT. Chips are ALWAYS present — a safe chip renders as safe, not
- * hidden — so threshold visibility never depends on crossing state.
+ * heat SSOT. A unit with a heat scale always has its chips — a safe chip
+ * renders as safe, not hidden — so threshold visibility never depends on
+ * crossing state. A unit without one has neither chips nor projected heat.
  */
 export function buildLedgerModel(
   intent: IAttackIntentState,
@@ -486,6 +491,9 @@ export function buildLedgerModel(
     movementHeat: context.movementHeat + standing,
     heatDissipation: context.heatDissipation,
   });
+  if (context.unit && !tracksHeat(context.unit)) {
+    return { totals, projectedHeat: undefined, chips: [] };
+  }
   const projectedHeat = Math.max(
     0,
     // Movement heat is already included in the runtime unit heat.

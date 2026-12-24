@@ -6,7 +6,9 @@ import {
   artemisLinksInEquipment,
   withArtemisGuidance,
 } from '@/simulation/runner/UnitHydrationArtemis';
+import { isDefensivePodCriticalSlot } from '@/simulation/runner/UnitHydrationCriticalSlotSupport';
 import {
+  SuperHeavyVehicleLocation,
   VehicleLocation,
   VTOLLocation,
 } from '@/types/construction/UnitLocation';
@@ -18,6 +20,8 @@ import { isAerospaceUnitType } from '@/utils/construction/aerospace/aerospaceBVU
 import { resolveAerospaceContractArc } from '@/utils/construction/contractBVUnitAdapter';
 import { isOneShotMissileBVWeapon } from '@/utils/construction/equipmentBV/weaponHeat';
 export { ammoFromWeapons } from '@/utils/gameplay/ammoTracking/weapons';
+import type { VehicleArmorLocation } from '@/types/gameplay';
+
 import { explosionDamagePerRound } from '@/utils/gameplay/ammoTracking/roundDamage';
 import { mountAmmoWeaponType } from '@/utils/gameplay/ammoTracking/state';
 import { isEnergyWeapon } from '@/utils/gameplay/ammoTracking/weapons';
@@ -29,7 +33,7 @@ import {
 import { getVehicleWeaponArcs } from '@/utils/gameplay/vehicleFiringArc';
 import { logger } from '@/utils/logger';
 
-import type { IWeaponData } from '../types';
+import type { IVehiclePod, IWeaponData } from '../types';
 
 import {
   normalizedKey,
@@ -91,7 +95,13 @@ export function extractWeapons(
 
     // Custom/saved units list ammo bins and heat sinks in the same equipment
     // array as weapons; they are not weapons, so skip them without warning.
-    if (isNonWeaponMount(sourceWeaponId)) continue;
+    // Some ammunition has its weapon's id (`rotaryac2`): a save marks it.
+    if (
+      item.isAmmo === true ||
+      isNonWeaponMount(sourceWeaponId) ||
+      podName(sourceWeaponId)
+    )
+      continue;
     // The Long Tom artillery piece resolves to the Long Tom Cannon, another
     // gun (LongTom.java, not LongTomCannon.java). MegaMek fires the piece
     // directly only at 7 to 17 hexes, with its own to-hit and area damage
@@ -148,6 +158,34 @@ export function extractWeapons(
         ),
       )
     : weapons;
+}
+
+const podName = (equipmentId: string): IVehiclePod['name'] | undefined => {
+  const key = normalizedKey(equipmentId);
+  if (isDefensivePodCriticalSlot(key, 'b')) return 'B-Pod';
+  return isDefensivePodCriticalSlot(key, 'm') ? 'M-Pod' : undefined;
+};
+
+/** The B- and M-Pods of a vehicle, each at its location. */
+export function vehiclePods(
+  equipment: readonly AdaptableEquipmentItem[],
+  unitId: string,
+): readonly IVehiclePod[] {
+  return equipment.flatMap((item, index) => {
+    const name = podName(stringField(item, 'equipmentId', 'id') ?? '');
+    const vehicleMountLocation = vehicleMountLocationFromEquipment(item);
+    return name && vehicleMountLocation
+      ? [
+          {
+            id: `${unitId}-${name.toLowerCase()}-${index + 1}`,
+            name,
+            heat: 0,
+            destroyed: false,
+            vehicleMountLocation,
+          },
+        ]
+      : [];
+  });
 }
 
 /**
@@ -272,9 +310,16 @@ function isVehicleLikeUnitData(unitData: Record<string, unknown>): boolean {
   );
 }
 
+const SIX_SIDE_CORNERS = [
+  SuperHeavyVehicleLocation.FRONT_RIGHT,
+  SuperHeavyVehicleLocation.FRONT_LEFT,
+  SuperHeavyVehicleLocation.REAR_RIGHT,
+  SuperHeavyVehicleLocation.REAR_LEFT,
+] as const;
+
 function vehicleMountLocationFromEquipment(
   item: AdaptableEquipmentItem,
-): VehicleLocation | VTOLLocation | undefined {
+): VehicleArmorLocation | undefined {
   const normalized = normalizedKey(
     stringField(item, 'location', 'mountLocation', 'locationKey'),
   );
@@ -286,6 +331,10 @@ function vehicleMountLocationFromEquipment(
   if (normalized.includes('turret') || normalized.includes('chin')) {
     return VehicleLocation.TURRET;
   }
+  const corner = SIX_SIDE_CORNERS.find((location) =>
+    normalized.includes(normalizedKey(location)),
+  );
+  if (corner) return corner;
   if (normalized.includes('front')) return VehicleLocation.FRONT;
   if (normalized.includes('left')) return VehicleLocation.LEFT;
   if (normalized.includes('right')) return VehicleLocation.RIGHT;

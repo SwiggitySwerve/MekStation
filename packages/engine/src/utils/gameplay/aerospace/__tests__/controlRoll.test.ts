@@ -3,6 +3,8 @@
  * TWGameManager.java:18622 resolveControl, Aero.java:1490 addEntityBonuses).
  */
 
+import type { ICrewFatigueState } from '@/types/gameplay/CrewFatigue';
+
 import { GameSide } from '@/types/gameplay';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
@@ -42,6 +44,7 @@ function controlRollInBattle(
   piloting: number,
   controlDice: readonly [number, number],
   airborneState: 'airborne' | 'grounded' = 'airborne',
+  crewFatigue?: ICrewFatigueState,
 ): IAerospaceControlCheck | undefined {
   const crew = { unitRef: 'x', pilotRef: 'p', gunnery: 4 };
   const session = createGameSession(
@@ -102,7 +105,7 @@ function controlRollInBattle(
   );
   let controlDie = 0;
   return aerospaceControlChecks(
-    resolved.currentState.units.fighter,
+    { ...resolved.currentState.units.fighter, crewFatigue },
     resolved.events,
     () => controlDice[controlDie++] ?? 4,
   )[0];
@@ -125,6 +128,13 @@ describe('control roll in a battle', () => {
   it('the better pilot holds on where the worse pilot fails', () => {
     expect(controlRollInBattle(3, [2, 3])?.passed).toBe(true);
     expect(controlRollInBattle(7, [2, 3])?.passed).toBe(false);
+  });
+
+  it('needs 1 more once the crew is fatigued', () => {
+    const inRound = (round: number) =>
+      controlRollInBattle(5, [1, 1], 'airborne', { points: 1, round });
+    expect(inRound(13)?.targetNumber).toBe(6);
+    expect(inRound(14)?.targetNumber).toBe(7);
   });
 
   it('asks none of an aircraft on the ground', () => {

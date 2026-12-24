@@ -34,6 +34,9 @@ const OPENING_SIGNS: Readonly<Record<string, ISign>> = {
   Spotting: { icon: 'spotter', className: 'text-tactical-primary' },
   'Command changed': { icon: 'swap', className: 'text-tactical-primary' },
   'Ammo explosion': { icon: 'ammo-explosion', className: 'text-red-400' },
+  'Minefield exploded': { icon: 'mine', className: 'text-orange-400' },
+  Minefield: { icon: 'mine', className: 'text-orange-400' },
+  Jam: { icon: 'jam', className: 'text-amber-400' },
   'Pilot ejected': LOG_KINDS.ejected,
   Withdrawing: LOG_KINDS.withdrawal,
 };
@@ -42,6 +45,7 @@ const OPENING_SIGNS: Readonly<Record<string, ISign>> = {
 const SIGNS: Readonly<Record<string, ISign>> = {
   'Player first': { icon: 'first', className: 'text-tactical-allied' },
   'Opponent first': { icon: 'first', className: 'text-tactical-opposing' },
+  Damage: { icon: 'impact', className: 'text-red-400' },
   Miss: { icon: 'close' },
   Passed: { icon: 'check', className: 'text-tactical-success' },
   Failed: { icon: 'close', className: 'text-tactical-danger' },
@@ -49,6 +53,7 @@ const SIGNS: Readonly<Record<string, ISign>> = {
   killed: { icon: 'destroyed', className: 'text-tactical-danger' },
   'armor gone': { icon: 'breach', className: 'text-tactical-danger' },
   'Hit cover': { icon: 'cover' },
+  jammed: { icon: 'jam', className: 'text-amber-400' },
   unconscious: { icon: 'unconscious', className: 'text-amber-400' },
   'ammo explosion': { icon: 'ammo-explosion', className: 'text-red-400' },
   'Player wins': { icon: 'trophy', className: 'text-tactical-allied' },
@@ -67,12 +72,14 @@ const SIGN_WORDS = new RegExp(`(${Object.keys(SIGNS).join('|')})(?![\\w-])`);
 export function openingSign(
   text: string,
 ): (ISign & { readonly word: string; readonly rest: string }) | undefined {
-  // Alone, before a colon, a number or "toward": "Heat Sink destroyed" keeps
+  // Alone, before a colon, a number, "toward" or "backwards": "Heat Sink destroyed" keeps
   // its words.
   const word = Object.keys(OPENING_SIGNS).find(
     (start) =>
       text.startsWith(start) &&
-      /^(?:$|:| \d| toward )/.test(text.slice(start.length)),
+      /^(?:$|:| \d| toward | (?:partly )?backwards$)/.test(
+        text.slice(start.length),
+      ),
   );
   if (!word) return undefined;
   const rest = text.slice(word.length).replace(/^:? /, '');

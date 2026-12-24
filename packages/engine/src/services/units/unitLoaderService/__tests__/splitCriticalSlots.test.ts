@@ -33,6 +33,7 @@ const issuesFor = (state: ReturnType<typeof load>) =>
     state.equipment,
     state.configuration,
     state.engineType,
+    state.engineRating,
     state.gyroType,
     state.armActuators,
     state.cockpitType,
@@ -97,6 +98,7 @@ it('treats the second location as occupied', () => {
     getAvailableSlotIndices(
       MechLocation.LEFT_ARM,
       state.engineType,
+      state.engineRating,
       state.gyroType,
       state.equipment,
       state.armActuators,

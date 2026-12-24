@@ -263,6 +263,8 @@ export interface IInfantry extends ISquadUnit {
 
   /** Effective incoming-damage divisor, including armor, implants and mount. */
   readonly damageDivisor?: number;
+  /** Space suits, which keep gas out. */
+  readonly sealedSuits?: boolean;
   /** Adds 0.05 defensive structure BV per trooper. */
   readonly hasPheromoneEffuser?: boolean;
   /** A mountain platoon, which climbs a 'Mech more easily. */

@@ -37,13 +37,11 @@ import {
 import { CANONICAL_LIBRARY_SOURCE_VERSION } from '@/lib/game-plugin/mekstationGamePlugin';
 import { resolveAssignedConstruction } from '@/services/campaignPersistence/resolveAssignedConstruction';
 import { getPilotRepository } from '@/services/pilots/PilotRepository';
-import { customCombatBattleRefusal } from '@/services/units/serverCustomCombatDefinition';
 import { createCampaign } from '@/types/campaign/Campaign';
 import {
   campaignDateFrom,
   DEFAULT_CAMPAIGN_START,
 } from '@/types/campaign/campaignStart';
-import { PersonnelMarketStyle } from '@/types/campaign/markets/marketTypes';
 import { soloRequestIdSchema } from '@/types/campaign/SoloCampaign';
 import {
   type SoloEnrollment,
@@ -117,9 +115,7 @@ function enrollDesign(
     const snapshot = adapted.customUnitDefinition;
     if (
       unitSource === 'custom' &&
-      (!snapshot ||
-        !campaignFieldsFamily(customCombatSnapshotFamily(snapshot)) ||
-        customCombatBattleRefusal(snapshot))
+      (!snapshot || !campaignFieldsFamily(customCombatSnapshotFamily(snapshot)))
     )
       throw unavailable();
     const newPrice = unitNewPrice(design);
@@ -235,10 +231,10 @@ export function buildSoloEnrollment(
     enrollment.campaignType,
     {
       ...applyPreset(enrollment.selectedPreset, enrollment.campaignType),
-      // The Solo desk has no hiring and no unit market.
-      personnelMarketStyle: PersonnelMarketStyle.DISABLED,
+      // The Solo desk has no unit market.
       unitMarketMethod: 'none',
       soloDailyCosts: true,
+      soloDayChecks: true,
     },
     enrollment.campaignType,
     campaignDateFrom(enrollment.startDate ?? DEFAULT_CAMPAIGN_START),

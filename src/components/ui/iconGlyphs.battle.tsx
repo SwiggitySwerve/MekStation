@@ -87,6 +87,14 @@ export const battleGlyphs = {
       <path d="m16 8 3-3m0 0V2m0 3h3" />
     </>
   ),
+  mine: (
+    <g fill="currentColor" stroke="none">
+      <rect x="1" y="14" width="22" height="7" rx="3" />
+      <rect x="5.5" y="9" width="13" height="3.5" rx="1" />
+      <rect x="10" y="5" width="4" height="3" />
+    </g>
+  ),
+  jam: <path d="M2 7h11v5H8l-1.5 6H3l1.2-6H2V7ZM16 6.5l6 6m0-6-6 6" />,
   hand: (
     <path d="M7 11.5V14m0-2.5v-6a1.5 1.5 0 113 0m-3 6a1.5 1.5 0 00-3 0v2a7.5 7.5 0 0015 0v-5a1.5 1.5 0 00-3 0m-6-3V11m0-5.5v-1a1.5 1.5 0 013 0v1m0 0V11m0-5.5a1.5 1.5 0 013 0v3m0 0V11" />
   ),

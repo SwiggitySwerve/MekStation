@@ -1,11 +1,22 @@
 import { createMinimalUnitState } from '@/simulation/runner/SimulationRunnerSupport';
 import { GamePhase, GameSide, type IUnitGameState } from '@/types/gameplay';
+import { createGameSession } from '@/utils/gameplay/gameSession';
 
 import { buildTacticalActionContext } from '../GameplayLayout.actionContext';
 import { buildCommandRegistry } from '../TacticalActionDock/useCommandRegistry';
 
 function contextFor(patch: Partial<IUnitGameState>) {
   return buildTacticalActionContext({
+    session: createGameSession(
+      {
+        mapRadius: 5,
+        turnLimit: 10,
+        victoryConditions: [],
+        optionalRules: [],
+      },
+      [],
+    ),
+    grid: null,
     selectedUnitId: 'p1',
     selectedUnit: {
       ...createMinimalUnitState('p1', GameSide.Player, { q: 0, r: 0 }),
@@ -14,6 +25,7 @@ function contextFor(patch: Partial<IUnitGameState>) {
     canAct: true,
     phase: GamePhase.Movement,
     activeTargetId: null,
+    focusedTargetId: null,
     commandPreviewInputs: {},
     movementProjectionByHex: {},
     physicalAttackTargetId: null,

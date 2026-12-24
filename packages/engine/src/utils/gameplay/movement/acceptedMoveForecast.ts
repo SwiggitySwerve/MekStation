@@ -40,8 +40,8 @@ import { buildWeaponAttackTargetToHitState } from '../toHit/stateHydration';
 import { pendingAltitudeControlMovementCost } from './altitudeControlAccounting';
 import { pendingConversionMovementCost } from './conversionAccounting';
 import { pendingRuntimeMovementOptions } from './declaredOptions';
-import { hexesEnteredAlongPath } from './eventPath';
 import { getHullDownExitCost } from './hullDownExit';
+import { hexesMovedSinceGearChange } from './mixedMove';
 import { standingMover } from './sprint';
 import { terrainAt, terrainFeaturesFromTag } from './terrainFeatureQueries';
 
@@ -70,7 +70,7 @@ interface IAcceptedMoveInput {
   readonly standUpMode?: StandUpMode;
   readonly validated: Pick<
     Extract<CommittedMovementValidationResult, { valid: true }>,
-    'path' | 'mpCost' | 'heatGenerated'
+    'path' | 'mpCost' | 'heatGenerated' | 'backward' | 'backwardHexes'
   >;
 }
 
@@ -119,7 +119,12 @@ export function forecastAcceptedMove({
         pendingConversionMovementCost(unit),
         pendingAltitudeControlMovementCost(unit),
       ),
-      hexesMoved: hexesEnteredAlongPath(validated.path),
+      hexesMoved: hexesMovedSinceGearChange(
+        validated.path,
+        validated.backwardHexes,
+      ),
+      backward: validated.backward,
+      backwardHexes: validated.backwardHexes,
       standUpAttempt,
       standUpSucceeded: standUpAttempt,
       standUpMode: standUpMode ?? 'normal',

@@ -60,12 +60,14 @@ function leaveDay(
   };
 }
 
-// Ten years of service, 30 years old, Regular: no reason of their own.
+// Ten years of service, 30 years old, Regular, from a great house: no reason
+// of their own.
 const person = (overrides: Partial<ICampaignRosterEntry> = {}) =>
   makeRosterPilot('p1', {
     hireDate: new Date('3020-01-01T00:00:00Z'),
     birthDate: '3000-01-01',
     agedTo: 30,
+    originFaction: 'Davion',
     experienceLevel: MarketExperienceLevel.REGULAR,
     ...overrides,
   });
@@ -87,7 +89,7 @@ it.each<[string, Partial<ICampaignRosterEntry>, Record<string, number>]>([
   [
     'elite',
     { experienceLevel: MarketExperienceLevel.ELITE },
-    { 'Skill Desirability': 2 },
+    { 'Skill Desirability': 2, 'Unit Rating': -1 },
   ],
   [
     'green',
@@ -101,7 +103,7 @@ it.each<[string, Partial<ICampaignRosterEntry>, Record<string, number>]>([
       agedTo: 55,
       experienceLevel: MarketExperienceLevel.ELITE,
     },
-    { Age: 3 },
+    { Age: 3, 'Unit Rating': -1 },
   ],
   ['very old', { birthDate: '2955-01-01', agedTo: 75 }, { Age: 5 }],
   [
@@ -155,7 +157,7 @@ it('counts big profit shares and life in a pirate band', () => {
     leaveDay([person()], { useShareSystem: true, sharesPercent: 20 }).reasons,
   ).toEqual({});
   expect(
-    leaveDay([person()], {}, { campaignType: CampaignType.PIRATE }).reasons,
+    leaveDay([person()], {}, { factionId: CampaignType.PIRATE }).reasons,
   ).toEqual({ 'Pirate Band': 1 });
 });
 

@@ -57,7 +57,14 @@ function day(
     roster: {
       getState: () => ({
         pilots: [],
-        units: [{ unitId: 'unit', unitName: 'Atlas AS7-D' }],
+        units: [
+          {
+            unitId: 'unit',
+            unitName: 'Atlas AS7-D',
+            chassisVariant: 'AS7-D',
+            readiness: 'Ready',
+          },
+        ],
         applyPilotPatches: () => undefined,
       }),
     },

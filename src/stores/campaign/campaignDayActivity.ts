@@ -97,6 +97,38 @@ export function emitDailyActivityEntries(
   );
 }
 
+/** The entries of a battle applied outside a day step: review page or Retry. */
+export function emitBattleActivityEntries(
+  write: CampaignStore['appendActivityLogEntry'],
+  campaign: ICampaign,
+  events: readonly IDayEvent[],
+): void {
+  const append: typeof write = (entry) =>
+    write({
+      ...entry,
+      campaignId: campaign.id,
+      campaignDate: campaign.currentDate.toISOString().slice(0, 10),
+    });
+  const day = {
+    campaignId: campaign.id,
+    campaignDay: campaignDayFor(campaign),
+    dayId: campaign.currentDate.toISOString().slice(0, 10),
+    timestamp: new Date().toISOString(),
+  };
+  const causeOf = dayEventCauses(events, day.campaignId, day.dayId);
+  appendContractPaymentActivityEntries(append, campaign, events, {
+    ...day,
+    causeOf,
+  });
+  appendDayEventActivityEntries(
+    append,
+    events,
+    day,
+    useCampaignRosterStore.getState().units,
+    causeOf,
+  );
+}
+
 function emitDailyCostEntry(
   append: CampaignStore['appendActivityLogEntry'],
   report: DayReport,

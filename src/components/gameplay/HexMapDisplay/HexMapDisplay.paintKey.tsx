@@ -43,6 +43,15 @@ function Swatch({
 }: {
   readonly entry: IMapKeyEntry;
 }): React.ReactElement {
+  if (entry.icon)
+    return (
+      <AppIcon
+        name={entry.icon}
+        size="inline"
+        data-swatch
+        style={{ color: entry.fill }}
+      />
+    );
   const { shape = 'hex' } = entry;
   const outline = hexPath(0, 0, 8, shape === 'partial' ? 0 : undefined);
   return (

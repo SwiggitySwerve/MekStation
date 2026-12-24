@@ -77,6 +77,7 @@ export const MATCH_WIRE_V2_DECISIONS = {
   [GameEventType.InitiativeOrderSet]: PUBLIC,
   [GameEventType.MovementDeclared]: SEALED_TO_ACTOR_UNTIL_REVEALED,
   [GameEventType.MovementInvalid]: PUBLIC,
+  [GameEventType.MovementInterrupted]: SEALED_TO_ACTOR_UNTIL_REVEALED,
   [GameEventType.MovementLocked]: PUBLIC,
   [GameEventType.RuntimeMovementStateChanged]: PUBLIC,
   [GameEventType.MovementEnhancementActivated]: PUBLIC,

@@ -12,7 +12,7 @@
  *   eight invented 0/0 BattleMech rows.
  */
 import '@testing-library/jest-dom';
-import { render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 
 import type { IGameUnit, IUnitGameState } from '@/types/gameplay';
 
@@ -24,7 +24,9 @@ import {
   createDemoWeapons,
 } from '@/__fixtures__/gameplay';
 import { RecordSheetBody } from '@/components/gameplay/GameplayLayout.sections';
+import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { createDefaultComponentDamage } from '@/utils/gameplay/gameSessionPSRResolution';
+import { createVehicleCombatState } from '@/utils/gameplay/vehicleDamage';
 
 import {
   GamePhase,
@@ -203,9 +205,9 @@ describe('record sheet lists the unit family real locations', () => {
     expect(row).toHaveTextContent('11/21');
   });
 
-  it('shows an explicit unavailable state for a non-mech family', () => {
+  it('shows an explicit unavailable state for a family without rows', () => {
     renderSheet(
-      sessionWith({}, { combatState: { kind: 'vehicle', state: {} } as never }),
+      sessionWith({}, { combatState: { kind: 'aero', state: {} } as never }),
       { [OWN]: 20 },
     );
     const section = screen.getByTestId('armor-structure-section');
@@ -222,5 +224,127 @@ describe('record sheet lists the unit family real locations', () => {
       within(section).getByTestId('armor-structure-unavailable'),
     ).toHaveAttribute('data-reason', 'missing-facts');
     expect(within(section).queryAllByTestId(/^location-row-/)).toHaveLength(0);
+  });
+});
+
+/** Renders a vehicle built with `max`, whose live numbers are `live`. */
+function renderVehicle(
+  max: Record<string, number>,
+  live: Record<string, number> = max,
+  destroyed: readonly string[] = [],
+) {
+  const structure = Object.fromEntries(
+    Object.keys(max).map((location) => [location, 5]),
+  );
+  const state = createVehicleCombatState({
+    unitId: OWN,
+    motionType: GroundMotionType.TRACKED,
+    originalCruiseMP: 4,
+    armor: live,
+    structure,
+  });
+  renderSheet(
+    sessionWith(
+      {},
+      {
+        combatState: {
+          kind: 'vehicle',
+          state: { ...state, destroyedLocations: destroyed as never },
+        },
+      },
+    ),
+    {},
+    { [OWN]: max },
+    { [OWN]: structure },
+  );
+  return screen
+    .queryAllByTestId(/^location-row-/)
+    .map((row) => within(row).getByRole('rowheader').textContent);
+}
+
+describe('record sheet lists a vehicle armor and structure', () => {
+  const tank = { Front: 30, Left: 20, Right: 20, Rear: 15, Turret: 25 };
+
+  it('shows the live numbers of each location a four-sided tank has', () => {
+    expect(renderVehicle(tank, { ...tank, Front: 4 }, ['Left'])).toEqual([
+      'Front',
+      'Left SideDESTROYED',
+      'Right Side',
+      'Rear',
+      'Turret',
+    ]);
+    expect(screen.getByTestId('location-armor-Front')).toHaveTextContent(
+      '4/30',
+    );
+    expect(screen.getByTestId('location-structure-Front')).toHaveTextContent(
+      '5/5',
+    );
+    // No vehicle has rear armor apart from its Rear location.
+    expect(screen.queryByRole('columnheader', { name: 'Rear' })).toBeNull();
+  });
+
+  it('shows a VTOL rotor and no turret it lacks', () => {
+    expect(
+      renderVehicle({ Front: 8, Left: 6, Right: 6, Rear: 5, Rotor: 2 }),
+    ).toEqual(['Front', 'Left Side', 'Right Side', 'Rear', 'Rotor']);
+  });
+
+  it('shows the corners and both turrets of a large vehicle', () => {
+    expect(
+      renderVehicle({
+        Front: 9,
+        'Front Left': 8,
+        'Front Right': 8,
+        'Rear Left': 7,
+        'Rear Right': 7,
+        Rear: 6,
+        Turret: 9,
+        'Turret 2': 9,
+      }),
+    ).toEqual([
+      'Front',
+      'Front Left',
+      'Front Right',
+      'Rear Left',
+      'Rear Right',
+      'Rear',
+      'Turret',
+      'Front Turret',
+    ]);
+  });
+
+  it('leaves out the heat block, which a BattleMech keeps', () => {
+    renderVehicle(tank);
+    expect(screen.queryByTestId('record-sheet-heat-sinks')).toBeNull();
+    expect(screen.queryByTestId('heat-dissipation')).toBeNull();
+    cleanup();
+
+    renderSheet(sessionWith({}, {}), { [OWN]: 20 });
+    expect(screen.getByTestId('record-sheet-heat-sinks')).toHaveTextContent(
+      '20 sinks',
+    );
+    expect(screen.getByTestId('heat-dissipation')).toBeInTheDocument();
+  });
+
+  it('keeps a fogged vehicle to the contact panel', () => {
+    const session = sessionWith({}, {});
+    render(
+      <RecordSheetBody
+        selectedUnitId={OWN}
+        selectedUnit={null}
+        selectedUnitInfo={{ name: 'Contact', side: session.units[0].side }}
+        selectedUnitFromSession={session.units[0]}
+        selectedUnitFogContact={{ status: 'unknown' } as never}
+        maxArmor={{ [OWN]: tank }}
+        maxStructure={{ [OWN]: tank }}
+        unitWeapons={{}}
+        pilotNames={{}}
+        heatSinks={{}}
+        unitSpas={{}}
+        visibleEvents={[]}
+      />,
+    );
+    expect(screen.queryByTestId('record-sheet')).toBeNull();
+    expect(screen.queryAllByTestId(/^location-/)).toHaveLength(0);
   });
 });

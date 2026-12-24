@@ -1,15 +1,22 @@
 import {
+  calculateChargeDamageToTarget,
+  calculateDFADamageToTarget,
   calculatePhysicalDamage,
+  type IPhysicalAttackInput,
   isZweihanderPhysicalAttackType,
   type PhysicalAttackLimb,
   type PhysicalAttackType,
   SUPPORTED_PHYSICAL_WEAPON_ATTACK_TYPES,
 } from '@/utils/gameplay/physicalAttacks';
+import { isMovementAttack } from '@/utils/gameplay/physicalAttacks/chargeAndFire';
 import { hasSPA } from '@/utils/gameplay/spaModifiers/canonicalize';
+import { getProbability } from '@/utils/gameplay/toHit';
 import { itemAt } from '@/utils/indexed';
 
 import type { IPhysicalAttackChoice, IPhysicalAttackOrder } from './IAIPlayer';
 import type { IAIUnitState } from './types';
+
+import { expectedDamage } from './AIFireCoordinator';
 
 /** The limbs each attack can use, in the order they are tried. */
 const LIMBS: Partial<
@@ -55,7 +62,7 @@ export function openAttacks(
   ];
   if (attackTypes) return attackTypes.flatMap(swings);
 
-  const bare = [
+  const bare: PhysicalAttackType[] = [
     best,
     ...(['kick', 'punch'] as const).filter((attackType) => attackType !== best),
   ];
@@ -92,6 +99,39 @@ export function openAttacks(
   return [...weapons, ...bare]
     .flatMap(swings)
     .sort((a, b) => damage(b) - damage(a));
+}
+
+/**
+ * `choice.toHitFor`, refusing a charge or a jump attack that is expected to do
+ * no more damage than the volley the attacker would give up for it: the best
+ * volley it has against one of `targets`.
+ */
+export function weighedAgainstShooting(
+  attacker: IAIUnitState,
+  targets: readonly IAIUnitState[],
+  { shootingStillAhead, toHitFor }: IPhysicalAttackChoice,
+  attackerTonnage: number,
+): IPhysicalAttackChoice['toHitFor'] {
+  if (!shootingStillAhead || !toHitFor) return toHitFor;
+  const shooter = { ...attacker, weapons: shootingStillAhead };
+  const volley = Math.max(
+    0,
+    ...targets.map((target) => expectedDamage(shooter, target)),
+  );
+  return (targetId, order) => {
+    const toHit = toHitFor(targetId, order);
+    if (toHit === null || !isMovementAttack(order.attackType)) return toHit;
+    // The two damage rules read only the weight and the distance run.
+    const input = {
+      attackerTonnage,
+      hexesMoved: attacker.hexesMoved,
+    } as IPhysicalAttackInput;
+    const damage =
+      order.attackType === 'dfa'
+        ? calculateDFADamageToTarget(input)
+        : calculateChargeDamageToTarget(input);
+    return damage * getProbability(toHit) > volley ? toHit : null;
+  };
 }
 
 /**

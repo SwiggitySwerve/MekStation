@@ -5,14 +5,11 @@
  * per location, can be cleared this way.
  */
 import type {
-  VehicleLocation,
-  VTOLLocation,
-} from '@/types/construction/UnitLocation';
-import type {
   IGameEvent,
   IGameSession,
   IGameUnit,
   IUnitGameState,
+  VehicleArmorLocation,
 } from '@/types/gameplay';
 
 import { createAttackLockedEvent } from './gameEvents/combat';
@@ -26,7 +23,7 @@ import { mayGiveUpFire } from './vehicleTurretLifecycle';
  */
 export function jammableVehicleGuns(
   definition: IGameUnit | undefined,
-  location: VehicleLocation | VTOLLocation,
+  location: VehicleArmorLocation,
   unit: IUnitGameState,
 ): readonly { readonly id: string; readonly name: string }[] | undefined {
   const byLocation =

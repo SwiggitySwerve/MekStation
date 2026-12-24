@@ -130,9 +130,9 @@ async function makeOneCampaignRefitChange(page: Page): Promise<void> {
   await expect(page.getByTestId('campaign-refit-no-delta')).toContainText(
     'No refit order will be created',
   );
-  await page.getByTestId('structure-heat-sink-increment').click();
+  await page.getByTestId('structure-heat-sink-decrement').click();
   await expect(page.getByTestId('campaign-refit-change-count')).toContainText(
-    '1 build field changed',
+    '1 change to this unit',
   );
   await expect(page.getByTestId('campaign-refit-save')).toBeEnabled();
 }
@@ -681,8 +681,41 @@ test.describe('campaign customizer handoff @campaign @customizer', () => {
 
     await page.goto(`/gameplay/campaigns/${campaignId}/mech-bay`);
     await page.locator('[data-testid^="mech-bay-refit-"]').first().click();
-    // One more heat sink than the stock Locust's 10.
-    await makeOneCampaignRefitChange(page);
+    // The stock Locust is full: its laser makes room for an 11th heat sink.
+    const laser = (action: string) =>
+      page.getByRole('button', {
+        name: new RegExp(`${action}.*Medium Laser`),
+      });
+    await laser('Show actions for').click();
+    await laser('Remove').click();
+    await laser('Confirm').click();
+    await expect(page.getByTestId('campaign-refit-change-count')).toContainText(
+      '1 change to this unit',
+    );
+    await expect(page.getByTestId('campaign-refit-save')).toBeEnabled();
+    await page.getByTestId('structure-heat-sink-increment').click();
+    await expect(page.getByTestId('campaign-refit-change-count')).toContainText(
+      '2 changes to this unit',
+    );
+    // The engine holds six sinks, so this one waits for a place first.
+    await expect(page.getByTestId('campaign-refit-unplaced')).toContainText(
+      'Heat Sink',
+    );
+    await expect(page.getByTestId('campaign-refit-save')).toBeDisabled();
+    await page.getByRole('tab', { name: /^Critical Slots/ }).click();
+    await page
+      .getByRole('region', { name: 'Equipment to place' })
+      .getByRole('button', { name: 'Select Heat Sink' })
+      .click();
+    await page
+      .getByRole('group', { name: 'Left Torso critical slots', exact: true })
+      .getByRole('gridcell', { name: /empty/i })
+      .first()
+      .click();
+    await expect(page.getByTestId('campaign-refit-unplaced')).toHaveCount(0);
+    await expect(page.getByTestId('campaign-refit-class')).toContainText(
+      'Refit',
+    );
     await page.getByTestId('campaign-refit-save').click();
     await expect(page).toHaveURL(/\/mech-bay\?.*customizerResult=saved/);
     await waitForCampaignStores(page);

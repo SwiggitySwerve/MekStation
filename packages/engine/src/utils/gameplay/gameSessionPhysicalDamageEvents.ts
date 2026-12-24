@@ -87,6 +87,7 @@ function appendNativeMeleeDamage(
       d6Roller: options.d6Roller,
       grid: options.grid,
       lance: options.payload.attackType === 'lance',
+      gas: options.payload.attackType === 'toxin-gas',
       destroysRotor:
         unitId === options.payload.targetId &&
         destroysVtolRotor(options.payload.attackType),

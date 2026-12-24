@@ -6,6 +6,7 @@
 
 import type { BattleArmorState } from '@/unit-editor/battleArmorState';
 
+import { BattleArmorLocation } from '@/types/construction/UnitLocation';
 import { ValidationCategory } from '@/types/validation/rules/ValidationRuleInterfaces';
 import { validateArmor } from '@/utils/construction/battlearmor/armor';
 import { validateTrooperMass } from '@/utils/construction/battlearmor/mass';
@@ -14,6 +15,7 @@ import {
   validateJumpMP,
   validateUmuMP,
 } from '@/utils/construction/battlearmor/movement';
+import { battleArmorWeaponLimits } from '@/utils/construction/battlearmor/sourceCritical';
 import { validateSquadSize } from '@/utils/construction/battlearmor/squad';
 import { toBAWeightClass } from '@/utils/construction/battlearmor/weightClass';
 
@@ -33,7 +35,15 @@ export type BattleArmorGuidanceInput = Pick<
   | 'jumpMP'
   | 'umuMP'
   | 'weightPerTrooper'
->;
+  | 'chassisType'
+  | 'techBaseMode'
+  | 'equipment'
+  | 'hasTurretMount'
+  | 'turretSize'
+> & {
+  /** False until the catalog can tell which mounts are weapons. */
+  readonly catalogReady: boolean;
+};
 
 /** Controls in the Battle Armor tabs (`BATTLE_ARMOR_TABS`). */
 const BA_FIELDS = {
@@ -48,6 +58,12 @@ const BA_FIELDS = {
     tabLabel: 'Squad',
     fieldLabel: 'Armor/Trooper',
     selector: '#ba-armor-per-trooper',
+  },
+  weaponLocation: {
+    tabId: 'squad',
+    tabLabel: 'Squad',
+    fieldLabel: 'Weapon Location',
+    selector: '#tabpanel-squad select[aria-label^="Location of "]',
   },
   trooperMass: {
     tabId: 'chassis',
@@ -93,6 +109,36 @@ function issues(
   }));
 }
 
+/**
+ * One sentence for each suit place over a limit. The body's counts take in the
+ * turret, which shares its limit, so the turret has no sentence of its own.
+ */
+function weaponLimitMessages(state: BattleArmorGuidanceInput): string[] {
+  const rows = battleArmorWeaponLimits(state);
+  const hasTurret = rows.some(
+    (row) => row.location === BattleArmorLocation.TURRET,
+  );
+  return rows
+    .filter((row) => row.location !== BattleArmorLocation.TURRET)
+    .flatMap(({ location, antiMek, antiPersonnel }) => {
+      const place =
+        hasTurret && location === BattleArmorLocation.BODY
+          ? 'Body and Turret have'
+          : `${location} has`;
+      return (
+        [
+          ["anti-'Mech", antiMek],
+          ['anti-personnel', antiPersonnel],
+        ] as const
+      )
+        .filter(([, count]) => count.used > count.max)
+        .map(
+          ([kind, { used, max }]) =>
+            `${place} ${used} ${kind} weapons, but only ${max} ${max === 1 ? 'is' : 'are'} allowed`,
+        );
+    });
+}
+
 export function getBattleArmorBuildGuidance(
   state: BattleArmorGuidanceInput,
 ): IFamilyBuildIssue[] {
@@ -121,6 +167,14 @@ export function getBattleArmorBuildGuidance(
       ValidationCategory.WEIGHT,
       BA_FIELDS.trooperMass,
       'Lower the trooper mass or choose a heavier weight class.',
+    ),
+    ...issues(
+      state.catalogReady ? weaponLimitMessages(state) : [],
+      'error',
+      'VAL-BA-WEAPONS',
+      ValidationCategory.CONSTRUCTION,
+      BA_FIELDS.weaponLocation,
+      'Move a weapon to another location or remove it.',
     ),
   ];
   const weightClass = toBAWeightClass(state.weightClass);

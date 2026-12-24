@@ -31,6 +31,7 @@ import {
   type IPSRTriggeredPayload,
 } from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
+import { diceRollerFromD6 } from '@/utils/gameplay/diceTypes';
 import {
   advancePhase,
   appendEvent,
@@ -124,6 +125,8 @@ function move(
     facing: Facing.Southeast,
     movementType,
     path,
+    // Every check on the way passes.
+    diceRoller: diceRollerFromD6(() => 6),
   });
 }
 
@@ -248,7 +251,7 @@ describe('interactive running-with-damage PSR wiring', () => {
     }
   });
 
-  it('R-4 the damage roll comes before the terrain roll, as in the runner', () => {
+  it('R-4 the terrain roll on the way comes before the damage roll after the move, as in MegaMek', () => {
     const session = sessionAtMovement(GYRO);
     const moved = move(
       session,
@@ -258,8 +261,8 @@ describe('interactive running-with-damage PSR wiring', () => {
     );
 
     expect(psrTuples(appended(session, moved))).toEqual([
-      [PSRTrigger.RunningDamagedGyro, 0, 'movement-step:0'],
       [PSRTrigger.EnteringWater, -1, 'movement-step:0'],
+      [PSRTrigger.RunningDamagedGyro, 0, 'movement-step:0'],
     ]);
   });
 

@@ -45,6 +45,7 @@ const SOURCE = {
   initiativeHQBonus: 'nothing yet',
   initiativeCommandBonus: 'nothing yet',
   neuralInterfaceMode: 'scenario',
+  crewFatigue: 'scenario',
 
   gunnery: 'pilot',
   piloting: 'pilot',
@@ -146,6 +147,7 @@ const SOURCE = {
     unit: `${MEKS}/6-dark-age/experimental/Lament LMT-2R`,
   },
   radicalHeatSinksOn: 'battle',
+  madeMovementAttackThisTurn: 'battle',
   radicalHeatSinkUses: 'battle',
   radicalHeatSinkUsed: 'battle',
   radicalHeatSinkWentUp: 'battle',
@@ -188,6 +190,7 @@ const SOURCE = {
   spotTargetId: 'battle',
   evasionBonus: 'battle',
   sprintedThisTurn: 'battle',
+  skiddedThisTurn: 'battle',
   isLoadingOrUnloadingCargo: 'battle',
   torsoTwist: 'battle',
   frontTurretOffset: 'battle',

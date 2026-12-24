@@ -1,7 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 
 import { AppIcon } from '@/components/ui/AppIcon';
+import { TechBaseBadge } from '@/components/ui/Badge';
 import { getEquipmentAccentClasses } from '@/utils/colors/equipmentColors';
+import { equipmentRowName } from '@/utils/equipment/equipmentTechSide';
 import { formatTons } from '@/utils/formatting';
 import { getLocationShorthand } from '@/utils/mech/locationUtils';
 
@@ -121,14 +123,15 @@ export function buildEquipmentItemView({
 
   const displayName = getDisplayName(item, isOmni);
   const accessibleLocation = getAccessibleLocation(item);
+  const spokenName = equipmentRowName(displayName, item.techTwin);
 
   return {
     canDrag,
     displayName,
-    selectAccessibleName: `Select ${displayName} in ${accessibleLocation}`,
-    actionsAccessibleName: `${displayName} in ${accessibleLocation}`,
-    removeAccessibleName: `Remove ${displayName} from ${accessibleLocation}`,
-    confirmRemoveAccessibleName: `Confirm removal of ${displayName} from ${accessibleLocation}`,
+    selectAccessibleName: `Select ${spokenName} in ${accessibleLocation}`,
+    actionsAccessibleName: `${spokenName} in ${accessibleLocation}`,
+    removeAccessibleName: `Remove ${spokenName} from ${accessibleLocation}`,
+    confirmRemoveAccessibleName: `Confirm removal of ${spokenName} from ${accessibleLocation}`,
     tooltip: getTooltip(isFixedOnOmni, canDrag),
     rowClassName: buildRowClassName({
       categoryClassName: getEquipmentAccentClasses(item.category, item.name),
@@ -211,10 +214,13 @@ export function EquipmentItemSummary({
 }): React.ReactElement {
   return (
     <div className="flex min-w-0 flex-1 flex-col justify-center py-1">
-      <span
-        className={`w-full truncate leading-tight font-medium text-inherit ${trayStyles.text.primary}`}
-      >
-        {displayName}
+      <span className="flex w-full min-w-0 flex-wrap items-center gap-x-1.5">
+        <span
+          className={`min-w-0 truncate leading-tight font-medium text-inherit ${trayStyles.text.primary}`}
+        >
+          {displayName}
+        </span>
+        {item.techTwin && <TechBaseBadge {...item.techTwin} />}
       </span>
       <span
         className={`text-text-theme-secondary mt-0.5 w-full truncate leading-tight tabular-nums ${trayStyles.text.secondary}`}

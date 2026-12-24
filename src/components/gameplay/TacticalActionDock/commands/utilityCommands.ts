@@ -6,7 +6,11 @@
  * the dock's overflow group and the token context menu.
  */
 
-import { GamePhase, type ITacticalCommand } from '@/types/gameplay';
+import {
+  GamePhase,
+  type ITacticalCommand,
+  type ITacticalCommandContext,
+} from '@/types/gameplay';
 
 import {
   activeUnitTurnAvailability,
@@ -64,7 +68,15 @@ const UtilityConcedeCommand: ITacticalCommand = {
   commit: commitStaticAction('concede'),
 };
 
-const UtilityRequestSpotCommand: ITacticalCommand = {
+const spotTarget = (ctx: ITacticalCommandContext): string | null =>
+  ctx.targetUnitId ?? ctx.focusedTargetUnitId ?? null;
+
+/** The active unit could spot, but not the enemy chosen: say why at the unit. */
+export const isSpotTargetRefused = (ctx: ITacticalCommandContext): boolean =>
+  ctx.activeUnitSpotTargetRefused === true &&
+  activeUnitTurnAvailability(ctx).available;
+
+export const UtilityRequestSpotCommand: ITacticalCommand = {
   id: 'utility.request-spot',
   category: 'utility',
   label: 'Request Spot',
@@ -75,7 +87,10 @@ const UtilityRequestSpotCommand: ITacticalCommand = {
   availability(ctx) {
     const unavailable = activeUnitTurnAvailability(ctx);
     if (!unavailable.available) return unavailable;
-    if (!ctx.targetUnitId) {
+    if (ctx.activeUnitSpotRefusal) {
+      return { available: false, reason: ctx.activeUnitSpotRefusal };
+    }
+    if (!spotTarget(ctx)) {
       return { available: false, reason: 'Select a target to spot.' };
     }
     return { available: true };
@@ -85,7 +100,7 @@ const UtilityRequestSpotCommand: ITacticalCommand = {
       actionId: 'request-spot',
       payload: {
         unitId: ctx.activeUnitId,
-        targetUnitId: ctx.targetUnitId,
+        targetUnitId: spotTarget(ctx),
       },
     };
   },

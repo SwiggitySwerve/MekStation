@@ -67,6 +67,7 @@ export function buildCriticalSlotsFromEquipment(
   equipment: readonly IMountedEquipmentInstance[],
   configuration: MechConfiguration,
   engineType: EngineType,
+  engineRating: number,
   gyroType: GyroType,
   armActuators?: ArmActuatorConfig,
   cockpitType?: string,
@@ -80,6 +81,7 @@ export function buildCriticalSlotsFromEquipment(
     getFixedSlotNames(
       location,
       engineType,
+      engineRating,
       gyroType,
       armActuators,
       cockpitType,
@@ -177,6 +179,7 @@ export function buildPreviewUnitConfig(
       state.equipment,
       state.configuration,
       state.engineType,
+      state.engineRating,
       state.gyroType,
       state.armActuators,
       state.cockpitType,

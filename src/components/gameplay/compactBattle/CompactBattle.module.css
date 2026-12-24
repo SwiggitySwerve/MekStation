@@ -42,19 +42,23 @@
 }
 /* The target list and the map key start above the unit's own system orders. */
 .battle:has(.systems:not([hidden]) button) {
-  --systems-space: 48px;
+  --systems-space: calc(48px + var(--refusal-space, 0px));
 }
 .battle:has(.systems:not([hidden]) > :nth-child(2)) {
-  --systems-space: 96px;
+  --systems-space: calc(96px + var(--refusal-space, 0px));
 }
 .battle:has(.systems:not([hidden]) > :nth-child(3)) {
-  --systems-space: 144px;
+  --systems-space: calc(144px + var(--refusal-space, 0px));
 }
 .battle:has(.systems:not([hidden]) > :nth-child(4)) {
-  --systems-space: 192px;
+  --systems-space: calc(192px + var(--refusal-space, 0px));
 }
 .battle:has(.systems:not([hidden]) > :nth-child(5)) {
-  --systems-space: 240px;
+  --systems-space: calc(240px + var(--refusal-space, 0px));
+}
+/* An order that is refused has its reason on a line of its own. */
+.battle:has(.systems:not([hidden]) [data-refusal]) {
+  --refusal-space: 24px;
 }
 /* So does the key above the chips of what the unit's movement did. */
 @container battle (orientation: landscape) {
@@ -150,16 +154,32 @@
       var(--effects-space, 0px)
   );
   left: calc(
-    max(var(--edge), env(safe-area-inset-left)) + var(--targets-space, 0px)
+    max(var(--edge), env(safe-area-inset-left)) + var(--targets-space, 0px) +
+      max(var(--chips-space, 0px), var(--forces-space, 0px))
   );
 }
 .battle:has([data-testid='compact-targets']) {
   --targets-space: 6.25rem;
 }
+/* The open forces list unfolds over that corner: the key stands beside it. */
+.battle[data-panel='team'] .field [data-testid='map-paint-key'] {
+  --forces-space: calc(var(--unit-name-width) + 4px);
+}
+@container battle (orientation: landscape) {
+  .battle[data-panel='team'] .field [data-testid='map-paint-key'] {
+    --forces-space: calc(var(--unit-name-width) + 50px);
+  }
+}
 @container battle (orientation: portrait) {
   .field [data-testid='map-paint-key'] {
     --key-rows: 2;
     max-width: 7.25rem;
+  }
+  /* The chips of the unit's movement are a column up the left edge. */
+  .battle:has(.effectsRow:not([hidden]) [data-effect])
+    .field
+    [data-testid='map-paint-key'] {
+    --chips-space: 48px;
   }
   /* A column of orders would lift the key onto the units: it goes on top. */
   .battle:has(.systems:not([hidden]) button)

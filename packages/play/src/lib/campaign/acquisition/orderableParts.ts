@@ -12,9 +12,13 @@
  */
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { SerializedCampaignBody } from '@/types/campaign/SerializedCampaign';
+import type { RulesLevel } from '@/types/enums/RulesLevel';
 import type { EquipmentCatalogEntry } from '@/utils/construction/equipmentBV/types';
 
-import { partPriceTech } from '@/lib/finances/equipmentPrice';
+import {
+  partPriceTech,
+  type IDesignTechnology,
+} from '@/lib/finances/equipmentPrice';
 import { partPriceGroup } from '@/lib/finances/partPriceGroup';
 import { groupMayBuy } from '@/lib/finances/priceSettings';
 import { parseRulesLevel } from '@/services/units/EnumParserRegistry';
@@ -44,6 +48,26 @@ type Orderer = Pick<ICampaign, 'campaignType' | 'options'> & {
   readonly currentDate: Date | string;
 };
 
+/**
+ * An engine, gyro, cockpit, armor or structure. The equipment catalog has no
+ * entry for these, so whoever asks says what the limits need to know.
+ */
+export interface ISystemPart {
+  /** The id its price goes by, for example `engine`. */
+  readonly partId: string;
+  readonly name: string;
+  readonly rulesLevel: RulesLevel;
+  readonly introductionYear?: number;
+  readonly technology: IDesignTechnology;
+}
+
+interface ILimitedPart {
+  readonly id: string;
+  readonly name: string;
+  readonly level: number;
+  readonly introduced?: number;
+}
+
 const TECH_SIDES: Readonly<Record<string, IOrderablePart['techSide']>> = {
   INNER_SPHERE: 'Inner Sphere',
   CLAN: 'Clan',
@@ -68,8 +92,12 @@ const TECH_WORDS: Readonly<Record<PriceTech, string>> = {
  * What the price groups and the two technology switches say about a part.
  * `group` names the group whose own setting decided, if one did.
  */
-function buyingRule({ options }: Orderer, partId: string) {
-  const tech = partPriceTech(partId);
+function buyingRule(
+  { options }: Pick<Orderer, 'options'>,
+  partId: string,
+  technology?: IDesignTechnology,
+) {
+  const tech = partPriceTech(partId, technology);
   const { value, from } = groupMayBuy(options, partPriceGroup(partId), tech);
   const decided = priceGroup(from);
   return {
@@ -82,26 +110,21 @@ function buyingRule({ options }: Orderer, partId: string) {
 const closedGroup = (tech: string, group: string): string =>
   `The campaign's price settings do not allow buying ${tech} ${group}.`;
 
-function entryRefusal(
-  { campaignType, currentDate, options: saved }: Orderer,
-  part: EquipmentCatalogEntry,
+function limitRefusal(
+  { currentDate, options: saved }: Orderer,
+  part: ILimitedPart,
+  technology?: IDesignTechnology,
 ): string | undefined {
   const options = withPartLimits(saved);
-  const rule = buyingRule(
-    { campaignType, currentDate, options: saved },
-    part.id,
-  );
+  const rule = buyingRule({ options: saved }, part.id, technology);
   if (rule.group && !rule.mayBuy)
     return `${part.name}: ${closedGroup(rule.tech, rule.group)}`;
   if (!options.useAcquisitionSystem) return undefined;
   if (!rule.group && !rule.mayBuy)
     return `${part.name} is ${rule.tech === 'Clan' ? 'a' : 'an'} ${rule.tech} part, and the campaign's options do not allow ${rule.tech} equipment.`;
-  if (levelOf(part) > options.techLevel)
+  if (part.level > options.techLevel)
     return `${part.name} is above the technology level in the campaign's options.`;
-  const introduced =
-    campaignType === CampaignType.CLAN
-      ? (part.clanIntroductionYear ?? part.introductionYear)
-      : part.introductionYear;
+  const { introduced } = part;
   const year = new Date(currentDate).getUTCFullYear();
   if (
     options.limitByYear &&
@@ -112,6 +135,36 @@ function entryRefusal(
     return `${part.name} is not made before ${introduced}, and the campaign's options limit parts by year.`;
   return undefined;
 }
+
+const entryRefusal = (
+  campaign: Orderer,
+  part: EquipmentCatalogEntry,
+): string | undefined =>
+  limitRefusal(campaign, {
+    id: part.id,
+    name: part.name,
+    level: levelOf(part),
+    introduced:
+      campaign.campaignType === CampaignType.CLAN
+        ? (part.clanIntroductionYear ?? part.introductionYear)
+        : part.introductionYear,
+  });
+
+/** The same limits for a part the equipment catalog does not hold. */
+export const systemPartRefusal = (
+  campaign: Orderer,
+  part: ISystemPart,
+): string | undefined =>
+  limitRefusal(
+    campaign,
+    {
+      id: part.partId,
+      name: part.name,
+      level: RULES_LEVEL_ORDER[part.rulesLevel],
+      introduced: part.introductionYear,
+    },
+    part.technology,
+  );
 
 /** Why the campaign's options do not let it order this part, if they do not. */
 export function partOrderRefusal(

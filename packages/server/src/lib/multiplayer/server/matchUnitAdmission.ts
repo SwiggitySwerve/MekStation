@@ -14,7 +14,6 @@ import { isCustomCombatReference } from '@/types/contracts/CustomCombatSnapshot'
 import {
   assertCombatFamily,
   assertFamilyCanBattle,
-  assertVehicleCanBattle,
   UnsupportedBattleUnitError,
 } from '@/types/unit/CombatUnitFamily';
 import { parseUnitReference } from '@/types/unit/UnitIndex';
@@ -67,18 +66,12 @@ async function refusal(unitRef: string): Promise<string | undefined> {
     assertFamilyCanBattle(name, 'hosted', family);
     assertCombatFamily(family);
     if (isCustomCombatReference(unitRef)) {
-      const adapted = await adaptUnit(
-        unitRef,
-        {},
-        readServerCustomCombatDefinition,
-      );
-      assertVehicleCanBattle(name, adapted?.vehicleInit?.armor);
+      await adaptUnit(unitRef, {}, readServerCustomCombatDefinition);
       return undefined;
     }
     const unit = getNodeCanonicalUnitService().getByIdSync(unitRef);
     if (!unit) return NOT_IN_CATALOG;
-    const { vehicleInit } = adaptUnitFromData(unit, family ? { family } : {});
-    assertVehicleCanBattle(name, vehicleInit?.armor);
+    adaptUnitFromData(unit, family ? { family } : {});
     return undefined;
   } catch (error) {
     if (error instanceof UnsupportedBattleUnitError) return error.message;

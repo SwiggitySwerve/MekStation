@@ -33,7 +33,10 @@ import {
   selectRouteCheckedBudgetOptions,
   type IBudgetProjectionContext,
 } from '@/lib/battle-session/planning/movementIntent';
-import { movementLegPath } from '@/lib/battle-session/planning/movementIntent.composition';
+import {
+  isGearedDraft,
+  movementLegPath,
+} from '@/lib/battle-session/planning/movementIntent.composition';
 import { withSameHexMovementOptions } from '@/lib/battle-session/planning/movementRangeOptions';
 import {
   type Facing,
@@ -49,11 +52,15 @@ import {
   type IUnitGameState,
 } from '@/types/gameplay';
 import { coordToKey, hexEquals } from '@/utils/gameplay/hexMath';
+import { oppositeFacing } from '@/utils/gameplay/movement/backwardMove';
 import {
   calculateGroundPathTurningMpCost,
   facingForPathEnd,
 } from '@/utils/gameplay/movement/eventPath';
-import { facingForHexTransition } from '@/utils/gameplay/movement/groundTurnPricing';
+import {
+  facingForHexTransition,
+  groundTurnMpCost,
+} from '@/utils/gameplay/movement/groundTurnPricing';
 import { groundTurnRulesForUnit } from '@/utils/gameplay/movement/groundTurnRules';
 import {
   remainingMpForMode,
@@ -124,8 +131,26 @@ export function currentPathAnchor(
   }
   return {
     hex: lastLeg.to.hex,
-    facing: facingForPathEnd(composedPath(intent, unit), unit.facing),
+    facing: inPlanningFrame(
+      intent,
+      lastLeg,
+      facingForPathEnd(composedPath(intent, unit), unit.facing),
+    ),
   };
+}
+
+/**
+ * A leg's travel facing as the direction now being planned holds it: turned
+ * round when the leg goes the other way (`draftFacing`).
+ */
+function inPlanningFrame(
+  intent: IMovementIntentState,
+  leg: ILocomotionLeg,
+  facing: Facing,
+): Facing {
+  return Boolean(leg.backward) === Boolean(intent.backward)
+    ? facing
+    : oppositeFacing(facing);
 }
 
 /** The full composed hex path, prefixed with the unit's start hex. */
@@ -164,6 +189,14 @@ export function finalFacingTurningMpCost(
   if (intent.lockedMode === MovementType.Jump) return 0;
   const mode = intent.lockedMode ?? MovementType.Walk;
   const resolvedCapability = resolveIntentCapability(unit, capability);
+  // Legs that mix directions already hold their turns: only the last one is new.
+  if (isGearedDraft(intent)) {
+    return groundTurnMpCost(
+      currentPathAnchor(intent, unit).facing,
+      finalFacing,
+      groundTurnRulesForUnit(unit, resolvedCapability),
+    );
+  }
   const path = composedPath(intent, unit);
   const turnRules = groundTurnRulesForUnit(unit, resolvedCapability);
   const startsAfterStanding = intentStartsAfterStanding(
@@ -266,7 +299,7 @@ export function restoredFacingAfterPop(
 ): Facing {
   const legs = composedLegs(intent);
   if (legs.length <= 1) return unit.facing;
-  return legArrivalFacing(legs, legs.length - 2, unit);
+  return framedArrivalFacing(intent, legs.length - 2, unit);
 }
 
 /**
@@ -296,6 +329,20 @@ function legArrivalFacing(
   return facingFromLegPath(leg, unit.facing);
 }
 
+/** `legArrivalFacing` in the direction now being planned. */
+function framedArrivalFacing(
+  intent: IMovementIntentState,
+  index: number,
+  unit: IUnitGameState,
+): Facing {
+  const legs = composedLegs(intent);
+  return inPlanningFrame(
+    intent,
+    itemAt(legs, index),
+    legArrivalFacing(legs, index, unit),
+  );
+}
+
 /**
  * The draft as the next waypoint click leaves it before adding its leg: a
  * drafted same-hex turn is replaced, and a final facing picked at the last
@@ -318,8 +365,8 @@ export function selectIntentForNextWaypoint(
   if (locomotion?.kind !== 'locomotion' || locomotion.legs.length === 0) {
     return withoutSameHexTurn;
   }
-  const arrivalFacing = legArrivalFacing(
-    locomotion.legs,
+  const arrivalFacing = framedArrivalFacing(
+    withoutSameHexTurn,
     locomotion.legs.length - 1,
     unit,
   );

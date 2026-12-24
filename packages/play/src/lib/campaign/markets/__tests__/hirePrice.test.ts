@@ -62,10 +62,16 @@ describe('offerHireCost', () => {
     },
   );
 
-  it('charges two months of the flat salary while pay is not by role', () => {
-    // A new campaign pays everyone 50 C-bills a day, thirty days a month.
+  it('goes by the salary table even where the campaign pays everyone alike', () => {
+    const { GREEN, ELITE } = MarketExperienceLevel;
+    const byRole = { ...newOptions, useRoleBasedSalaries: true };
     for (const level of LEVELS)
-      expect(price(newOptions, DOCTOR, level)).toBe(3_000);
+      expect(price(newOptions, DOCTOR, level)).toBe(
+        price(byRole, DOCTOR, level),
+      );
+    expect(price(newOptions, DOCTOR, ELITE)).toBeGreaterThan(
+      price(newOptions, DOCTOR, GREEN),
+    );
   });
 
   it('charges the training a recruit arrives with, times the multiplier', () => {

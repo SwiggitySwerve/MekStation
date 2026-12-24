@@ -126,7 +126,7 @@ function structuralBaseFromFullUnit(
   isSuperheavy: boolean | undefined,
 ): CriticalSlotManifest | undefined {
   const raw = fullUnit as {
-    engine?: { type?: unknown };
+    engine?: { type?: unknown; rating?: unknown };
     gyro?: { type?: unknown };
     techBase?: unknown;
     componentTechBases?: Readonly<Record<string, unknown>>;
@@ -148,6 +148,9 @@ function structuralBaseFromFullUnit(
       mapEngineType(engine, techBase),
       engineTechBase,
     ),
+    // A sheet without a rating gets the slots of an engine up to 400.
+    engineRating:
+      typeof raw.engine?.rating === 'number' ? raw.engine.rating : 0,
     isSuperheavy,
     ...(typeof gyro === 'string' ? { gyroType: mapGyroType(gyro) } : {}),
   });

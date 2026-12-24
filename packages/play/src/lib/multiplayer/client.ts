@@ -36,7 +36,6 @@ import {
   ClientMessageSchema,
   ServerMessageSchema,
   HEARTBEAT_INTERVAL_MS,
-  HEARTBEAT_TIMEOUT_MS,
   RETRY_COMMITTED_ORDER,
   RETRY_PENDING_ADMISSION,
   type IClientMessage,
@@ -48,6 +47,7 @@ import {
 import { readClientBattleOpening } from '@/utils/gameplay/battleOpening';
 
 import { reconnectDelayMs } from './reconnectDelay';
+import { startSilenceDeadline } from './silenceDeadline';
 import { credentialProtocols } from './socketCredentialProtocol';
 
 // =============================================================================
@@ -191,7 +191,7 @@ interface IClientState {
   // The other half: the deadline by which the SERVER must have said
   // something. Re-armed by valid inbound traffic, never by our own
   // sends - a keepalive we wrote proves nothing about the peer.
-  livenessTimer: ReturnType<typeof setTimeout> | null;
+  cancelLiveness: (() => void) | null;
   /**
    * Last per-viewer delivery sequence seen on this connection, or null
    * before the first numbered frame. Reset per socket: a reconnect is a
@@ -794,7 +794,7 @@ export function connect(
     reconnectAttempt: 0,
     reconnectTimer: null,
     heartbeatTimer: null,
-    livenessTimer: null,
+    cancelLiveness: null,
     lastDeliverySequence: null,
     deliveryResumeCursor: null,
     deliveryHoleRevealSeq: null,
@@ -873,8 +873,11 @@ function openSocket(runtime: IClientRuntime): void {
     credentialProtocols(runtime.wireToken),
   );
   runtime.state.socket = socket;
+  // From its creation on, so a socket that never opens is given up too.
+  armLiveness(runtime, socket);
 
   socket.onopen = () => {
+    if (runtime.state.socket !== socket) return;
     // Gap DETECTION restarts here; the quotable CURSOR deliberately
     // does not.
     //
@@ -901,7 +904,9 @@ function openSocket(runtime: IClientRuntime): void {
     if (runtime.state.socket !== socket) return;
     handleSocketMessage(runtime, ev);
   };
-  socket.onerror = (e: unknown) => emitClientEvent(runtime, 'error', e);
+  socket.onerror = (e: unknown) => {
+    if (runtime.state.socket === socket) emitClientEvent(runtime, 'error', e);
+  };
   socket.onclose = () => {
     if (runtime.state.socket !== socket) return;
     handleSocketClose(runtime);
@@ -920,10 +925,10 @@ function terminateForReplayReload(
   state.pendingLiveEvents = [];
   if (state.reconnectTimer !== null) clearTimeout(state.reconnectTimer);
   if (state.heartbeatTimer !== null) clearInterval(state.heartbeatTimer);
-  if (state.livenessTimer !== null) clearTimeout(state.livenessTimer);
+  state.cancelLiveness?.();
   state.reconnectTimer = null;
   state.heartbeatTimer = null;
-  state.livenessTimer = null;
+  state.cancelLiveness = null;
   emit('error', {
     code:
       failure.code === 'reload-required'
@@ -1532,9 +1537,9 @@ function startHeartbeat(
  * indistinguishable from a healthy idle one, and the client waited in a
  * dead connection instead of reconnecting into a live one.
  *
- * Closing is the whole action: `onclose` already reports the drop and
- * schedules the reconnect, so this only has to make the silence visible
- * to machinery that is already there.
+ * The drop is handled here and now: closing a socket whose peer is gone can
+ * take a minute to fire `onclose`, and that late event is then ignored,
+ * because the socket is no longer the one in use.
  *
  * Held to the SERVER's own timeout rather than a number of our own, so
  * the two halves cannot drift apart and start disagreeing about when a
@@ -1542,23 +1547,23 @@ function startHeartbeat(
  */
 function armLiveness(runtime: IClientRuntime, socket: IClientWebSocket): void {
   stopLiveness(runtime);
-  runtime.state.livenessTimer = setTimeout(() => {
+  runtime.state.cancelLiveness = startSilenceDeadline(() => {
     // A reconnect swaps the socket out; closing the old one would drop
     // a connection that is already healthy.
     if (runtime.state.socket !== socket) return;
     try {
       socket.close();
     } catch {
-      // Already dying. `onclose` reports it properly either way.
+      // Already dying.
     }
-  }, HEARTBEAT_TIMEOUT_MS);
+    if (runtime.state.socket === socket) handleSocketClose(runtime);
+  });
 }
 
 /** Idempotent, and called from every path that ends a connection. */
 function stopLiveness(runtime: IClientRuntime): void {
-  if (runtime.state.livenessTimer === null) return;
-  clearTimeout(runtime.state.livenessTimer);
-  runtime.state.livenessTimer = null;
+  runtime.state.cancelLiveness?.();
+  runtime.state.cancelLiveness = null;
 }
 
 /** Idempotent, and called from every path that ends a connection. */

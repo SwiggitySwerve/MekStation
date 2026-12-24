@@ -3,13 +3,9 @@
  * share (re-exported from `packages/engine/src/simulation/ai/types`).
  */
 
-import type {
-  VehicleLocation,
-  VTOLLocation,
-} from '@/types/construction/UnitLocation';
-
 import type { FiringArc } from './HexGridInterfaces';
 import type { ISmallUnitWeaponFacts } from './SmallUnitWeaponTypes';
+import type { VehicleArmorLocation } from './VehicleCombatInterfaces';
 
 /**
  * Simplified weapon interface for AI decision-making.
@@ -109,7 +105,7 @@ export interface IWeapon {
   readonly amsMultiUse?: boolean;
 
   /** Vehicle mount location, when this weapon belongs to a vehicle. */
-  readonly vehicleMountLocation?: VehicleLocation | VTOLLocation;
+  readonly vehicleMountLocation?: VehicleArmorLocation;
 
   /** True when the weapon is mounted in the vehicle primary turret. */
   readonly vehicleIsTurretMounted?: boolean;

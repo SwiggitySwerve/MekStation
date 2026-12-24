@@ -53,6 +53,9 @@ export function buildPhysicalTerrainContext(
   return {
     attackerWaterDepth: waterDepthAtPosition(grid, attacker.position),
     targetWaterDepth: waterDepthAtPosition(grid, target.position),
+    attackerTerrainFeatures: terrainFeaturesFromString(
+      grid.hexes.get(coordToKey(attacker.position))?.terrain ?? '',
+    ),
     attackerInBuilding: attackerBuilding !== undefined,
     targetInBuilding: targetBuilding !== undefined,
     attackerBuildingId: attackerBuilding?.buildingId,

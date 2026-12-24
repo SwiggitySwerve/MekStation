@@ -9,6 +9,7 @@ import type {
 import { DEFAULT_HOUSE_RULES } from '@/types/gameplay/HouseRules';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 
+import { gunneryFatigueModifier } from '../crewFatigue';
 import {
   sensorDamage,
   SENSORS_DESTROYED,
@@ -22,6 +23,24 @@ import { getSharpshooterBonus } from '../spaModifiers';
  * capital fighter scale (Entity.java:14290-14309) is not represented here.
  */
 export function rangedCrewHitModifiers(
+  unit: Parameters<typeof gunneryFatigueModifier>[0] &
+    Pick<IUnitGameState, 'pilotWounds'>,
+): readonly IToHitModifierDetail[] {
+  const hits = crewHitModifiers(unit);
+  if (!gunneryFatigueModifier(unit)) return hits;
+  return [
+    ...hits,
+    {
+      name: 'Pilot Fatigue',
+      value: 1,
+      source: 'other',
+      description: 'The crew is fatigued: +1',
+    },
+  ];
+}
+
+/** The penalty for the crew's own hits, on units that take one. */
+function crewHitModifiers(
   unit: Pick<IUnitGameState, 'combatState' | 'pilotWounds'>,
 ): readonly IToHitModifierDetail[] {
   const combat = unit.combatState;

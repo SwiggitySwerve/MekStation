@@ -129,7 +129,7 @@ function aim() {
   expect(screen.getByTestId('volley-fire-button')).toBeEnabled();
   return id;
 }
-function openSeatDetails(label: 'Campaign' | 'Match details') {
+function openSeatDetails(label: 'Campaign' | 'Match Details') {
   fireEvent.click(screen.getByTestId('compact-menu'));
   fireEvent.click(screen.getByRole('button', { name: label }));
   const details = screen.getByTestId('compact-panel');
@@ -175,7 +175,7 @@ it('reviews hosted Eject and Concede beside the sender, never over the map', () 
   size(1440, 900);
   const props = hosted(reach(GamePhase.Movement));
   render(<NetworkedGameSurface {...props} />);
-  const details = openSeatDetails('Match details');
+  const details = openSeatDetails('Match Details');
   const concede = details.getByTestId('concede-button');
   fireEvent.click(concede);
   const review = details.getByRole('group', { name: 'Concede match?' });
@@ -369,7 +369,7 @@ it('keeps match delivery feedback visible without blocking editing or sending on
 });
 
 it.each(['syncing', 'blocked'] as const)(
-  'keeps one accessible reason for a %s seat with Match details closed or open',
+  'keeps one accessible reason for a %s seat with Match Details closed or open',
   (state) => {
     const props = hosted(reach(GamePhase.Movement));
     const lifecycle = {
@@ -394,7 +394,7 @@ it.each(['syncing', 'blocked'] as const)(
     expect(descriptions()[0]).toHaveTextContent(reason);
     if (state === 'syncing') {
       fireEvent.click(screen.getByTestId('compact-menu'));
-      fireEvent.click(screen.getByRole('button', { name: 'Match details' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Match Details' }));
       expect(descriptions()).toHaveLength(1);
       const concede = screen.getByTestId('concede-button');
       expect(concede).toBeDisabled();
@@ -565,7 +565,7 @@ it.each([
       'unit',
     );
     expect(screen.getByTestId('tactical-unit-inspector')).toBeVisible();
-    openSeatDetails('Match details');
+    openSeatDetails('Match Details');
     expect(screen.queryByTestId('concede-button')).toBeNull();
     expect(peer.onSendGameIntent).not.toHaveBeenCalled();
   },

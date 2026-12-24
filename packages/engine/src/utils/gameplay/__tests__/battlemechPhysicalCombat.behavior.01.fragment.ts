@@ -96,7 +96,7 @@ describe('BattleMech physical combat behavior validation lane', () => {
     expect(byType.get('wrecking-ball')?.damage.targetDamage).toBe(8);
   });
 
-  it('applies attacker spotting to every physical to-hit family', () => {
+  it('makes a spotter worse in melee, and refuses its charge and jump attack', () => {
     const attacker = unitState(
       'attacker',
       GameSide.Player,
@@ -123,14 +123,7 @@ describe('BattleMech physical combat behavior validation lane', () => {
       options.map((option) => [option.attackType, option]),
     );
 
-    for (const attackType of [
-      'punch',
-      'kick',
-      'charge',
-      'dfa',
-      'push',
-      'sword',
-    ] as const) {
+    for (const attackType of ['punch', 'kick', 'push', 'sword'] as const) {
       expect(byType.get(attackType)?.toHit.modifiers).toEqual(
         expect.arrayContaining([
           expect.objectContaining({
@@ -142,7 +135,10 @@ describe('BattleMech physical combat behavior validation lane', () => {
       );
     }
     expect(byType.get('punch')?.toHit.finalToHit).toBe(8);
-    expect(byType.get('charge')?.toHit.finalToHit).toBe(8);
+    for (const attackType of ['charge', 'dfa'] as const)
+      expect(byType.get(attackType)?.restrictionsFailed).toEqual([
+        'AttackerFiredThisTurn',
+      ]);
   });
 
   it('projects break-grapple only for the current grappled target', () => {

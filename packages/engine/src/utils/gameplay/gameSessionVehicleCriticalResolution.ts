@@ -14,6 +14,7 @@ import {
   type IVehicleHitLocationResult,
   type IVehicleLocationDamage,
   type IVehicleResolveDamageResult,
+  type VehicleArmorLocation,
   type VehicleCritKind,
 } from '@/types/gameplay';
 import { itemAt } from '@/utils/indexed';
@@ -57,7 +58,7 @@ interface IVehicleCriticalDispatchInput {
   readonly output: INativeHitEventWriter;
   readonly targetDefinition?: IGameUnit;
   readonly targetId: string;
-  readonly location: VehicleLocation | VTOLLocation;
+  readonly location: VehicleArmorLocation;
   readonly hitLocation: IVehicleHitLocationResult;
   readonly damageResult: IVehicleResolveDamageResult;
   readonly targetState: IUnitGameState;
@@ -457,7 +458,7 @@ function jammedGun(
 
 function turretIsLocked(
   state: IVehicleCombatState,
-  location: VehicleLocation | VTOLLocation,
+  location: VehicleArmorLocation,
 ): boolean {
   if (location === VehicleLocation.TURRET) return isPrimaryTurretLocked(state);
   return (
@@ -468,7 +469,7 @@ function turretIsLocked(
 function emitVehicleCriticalEvents(
   output: INativeHitEventWriter,
   targetId: string,
-  location: VehicleLocation | VTOLLocation,
+  location: VehicleArmorLocation,
   crit: IVehicleCritRollResult,
   destroyed: boolean,
   gun?: { readonly id: string; readonly name: string },
@@ -566,7 +567,7 @@ function emitVehicleCriticalEvents(
 function emitAmmoExplosionEvent(
   output: INativeHitEventWriter,
   targetId: string,
-  location: VehicleLocation | VTOLLocation,
+  location: VehicleArmorLocation,
   explodedAmmo: IAmmoSlotState | undefined,
 ): void {
   output.emit(
@@ -656,7 +657,7 @@ function hasExplosiveAmmoForVehicle(
 
 function selectExplosiveAmmoForVehicle(
   ammoState: Record<string, IAmmoSlotState> | undefined,
-  location: VehicleLocation | VTOLLocation,
+  location: VehicleArmorLocation,
 ): IAmmoSlotState | undefined {
   const bins = Object.values(ammoState ?? {});
   return (

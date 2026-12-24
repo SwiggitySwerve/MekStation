@@ -186,7 +186,7 @@ describe('co-op unit control on the battle screen', () => {
   ])('shows %s the concede control: %s', (playerId, shown) => {
     renderFor(playerId, battle);
     fireEvent.click(screen.getByTestId('compact-menu'));
-    fireEvent.click(screen.getByRole('button', { name: 'Match details' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Match Details' }));
     expect(screen.queryByTestId('concede-button') !== null).toBe(shown);
   });
 
@@ -365,7 +365,7 @@ describe('two players on one side of a hosted match', () => {
 
   const openDetails = () => {
     fireEvent.click(screen.getByTestId('compact-menu'));
-    fireEvent.click(screen.getByRole('button', { name: 'Match details' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Match Details' }));
   };
 
   it("keeps a teammate's active unit out of the details panel", () => {

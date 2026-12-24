@@ -8,7 +8,10 @@ import {
   mechTemplateFor,
   type IMechTemplate,
 } from '@/unit-editor/unitTemplates';
-import { getWalkMPRange } from '@/utils/construction/mechWalkRange';
+import {
+  getWalkMPRange,
+  STARTER_MAX_ENGINE_RATING,
+} from '@/utils/construction/mechWalkRange';
 import { calculateRunMP } from '@/utils/construction/movementCalculations';
 
 const { min, max, step } = BATTLEMECH_TONNAGE;
@@ -34,7 +37,7 @@ export function MechStarterFields({
   yearRef,
 }: IMechStarterFieldsProps): React.ReactElement {
   const { tonnage, walkMP, techBase } = template;
-  const range = getWalkMPRange(tonnage);
+  const range = getWalkMPRange(tonnage, '', STARTER_MAX_ENGINE_RATING);
   const noteId = useId();
   return (
     <>

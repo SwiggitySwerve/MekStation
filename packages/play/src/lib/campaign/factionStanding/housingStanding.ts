@@ -11,11 +11,19 @@ import { getStandingLevel } from '@/types/campaign/factionStanding/IFactionStand
 
 import { getBarracksCostMultiplier } from './standingEffects';
 
-/** Whether the cost of housing depends on where the company is. */
+/**
+ * Whether the company has a food and housing bill, which comes with pay by
+ * role, and what it costs depends on where the company is.
+ */
 export function standingChangesHousingCost({
   options,
 }: Pick<ICampaign, 'options'>): boolean {
-  return !!options.standingChangesHousing && !!options.trackFactionStanding;
+  return (
+    !!options.standingChangesHousing &&
+    !!options.trackFactionStanding &&
+    options.useRoleBasedSalaries &&
+    options.useFoodAndHousing
+  );
 }
 
 /**

@@ -284,3 +284,24 @@ it('keeps both heat risks readable and compact across safe, roll and automatic s
   expect(power).toHaveAccessibleName(/Automatic shutdown/);
   expect(power).toHaveTextContent('!');
 });
+
+it('shows a unit without a heat scale its targets and no heat', () => {
+  const ledger = { totals: { weaponHeat: 17 }, chips: [] };
+  const props = {
+    ledger,
+    names,
+    groups: [],
+  } as unknown as React.ComponentProps<typeof CompactVolleyLedger>;
+  const { rerender } = render(<CompactVolleyLedger {...props} />);
+  expect(screen.queryByTestId('attack-heat-ledger')).toBeNull();
+  rerender(
+    <CompactVolleyLedger
+      {...props}
+      groups={[{ targetId: 'b', weaponCount: 2 } as never]}
+    />,
+  );
+  expect(screen.getByTestId('attack-heat-ledger')).toHaveTextContent(
+    '2 → BattleMaster',
+  );
+  expect(screen.queryByTestId('volley-commit-heat')).toBeNull();
+});

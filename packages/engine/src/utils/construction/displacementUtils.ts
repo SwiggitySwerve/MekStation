@@ -37,9 +37,12 @@ export interface DisplacementResult {
 function getSystemSlotIndices(
   location: MechLocation,
   engineType: EngineType,
+  engineRating: number,
   gyroType: GyroType,
 ): Set<number> {
-  return new Set(getFixedSlotNames(location, engineType, gyroType).keys());
+  return new Set(
+    getFixedSlotNames(location, engineType, engineRating, gyroType).keys(),
+  );
 }
 
 /**
@@ -49,12 +52,24 @@ function getSystemSlotIndices(
 function getNewlyRequiredSlots(
   location: MechLocation,
   oldEngineType: EngineType,
+  oldEngineRating: number,
   newEngineType: EngineType,
+  newEngineRating: number,
   oldGyroType: GyroType,
   newGyroType: GyroType,
 ): Set<number> {
-  const oldSlots = getSystemSlotIndices(location, oldEngineType, oldGyroType);
-  const newSlots = getSystemSlotIndices(location, newEngineType, newGyroType);
+  const oldSlots = getSystemSlotIndices(
+    location,
+    oldEngineType,
+    oldEngineRating,
+    oldGyroType,
+  );
+  const newSlots = getSystemSlotIndices(
+    location,
+    newEngineType,
+    newEngineRating,
+    newGyroType,
+  );
 
   // Find slots in new config that weren't in old config
   const newlyRequired = new Set<number>();
@@ -72,14 +87,17 @@ function getNewlyRequiredSlots(
 // =============================================================================
 
 /**
- * Find equipment that will be displaced when changing engine and/or gyro types.
+ * Find equipment that will be displaced when changing the engine type or rating
+ * and/or the gyro type.
  *
  * Equipment is displaced if it occupies slots that the new configuration requires
  * for system components (engine, gyro) that weren't required by the old configuration.
  *
  * @param equipment - Current equipment list
  * @param oldEngineType - Current engine type
+ * @param oldEngineRating - Current engine rating
  * @param newEngineType - New engine type to switch to
+ * @param newEngineRating - New engine rating
  * @param oldGyroType - Current gyro type
  * @param newGyroType - New gyro type to switch to
  * @returns Displacement result with affected equipment IDs and locations
@@ -87,7 +105,9 @@ function getNewlyRequiredSlots(
 export function getDisplacedEquipment(
   equipment: readonly IMountedEquipmentInstance[],
   oldEngineType: EngineType,
+  oldEngineRating: number,
   newEngineType: EngineType,
+  newEngineRating: number,
   oldGyroType: GyroType,
   newGyroType: GyroType,
 ): DisplacementResult {
@@ -105,7 +125,9 @@ export function getDisplacedEquipment(
     const newlyRequired = getNewlyRequiredSlots(
       location,
       oldEngineType,
+      oldEngineRating,
       newEngineType,
+      newEngineRating,
       oldGyroType,
       newGyroType,
     );
@@ -138,24 +160,30 @@ export function getDisplacedEquipment(
 }
 
 /**
- * Find equipment displaced specifically by an engine type change.
+ * Find equipment displaced by a change of engine type or rating.
  *
  * @param equipment - Current equipment list
  * @param oldEngineType - Current engine type
+ * @param oldEngineRating - Current engine rating
  * @param newEngineType - New engine type to switch to
+ * @param newEngineRating - New engine rating
  * @param gyroType - Current gyro type (unchanged)
  * @returns Displacement result
  */
 export function getEquipmentDisplacedByEngineChange(
   equipment: readonly IMountedEquipmentInstance[],
   oldEngineType: EngineType,
+  oldEngineRating: number,
   newEngineType: EngineType,
+  newEngineRating: number,
   gyroType: GyroType,
 ): DisplacementResult {
   return getDisplacedEquipment(
     equipment,
     oldEngineType,
+    oldEngineRating,
     newEngineType,
+    newEngineRating,
     gyroType,
     gyroType,
   );
@@ -166,6 +194,7 @@ export function getEquipmentDisplacedByEngineChange(
  *
  * @param equipment - Current equipment list
  * @param engineType - Current engine type (unchanged)
+ * @param engineRating - Current engine rating (unchanged)
  * @param oldGyroType - Current gyro type
  * @param newGyroType - New gyro type to switch to
  * @returns Displacement result
@@ -173,13 +202,16 @@ export function getEquipmentDisplacedByEngineChange(
 export function getEquipmentDisplacedByGyroChange(
   equipment: readonly IMountedEquipmentInstance[],
   engineType: EngineType,
+  engineRating: number,
   oldGyroType: GyroType,
   newGyroType: GyroType,
 ): DisplacementResult {
   return getDisplacedEquipment(
     equipment,
     engineType,
+    engineRating,
     engineType,
+    engineRating,
     oldGyroType,
     newGyroType,
   );

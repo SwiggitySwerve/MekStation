@@ -122,6 +122,7 @@ test('superheavy occupied slots are not offered as unwired pairing targets', () 
     const slots = buildLocationSlots(
       location,
       state.engineType,
+      state.engineRating,
       state.gyroType,
       state.equipment,
     );
@@ -172,6 +173,7 @@ test('projection exposes missing slots, fixed-system collisions and both overlap
       state.equipment,
       state.configuration,
       state.engineType,
+      state.engineRating,
       state.gyroType,
     ),
   ).toHaveLength(2);
@@ -182,6 +184,7 @@ test('projection exposes missing slots, fixed-system collisions and both overlap
     state.equipment,
     state.configuration,
     state.engineType,
+    state.engineRating,
     state.gyroType,
   );
   expect(
@@ -200,6 +203,7 @@ test('projection exposes missing slots, fixed-system collisions and both overlap
       state.equipment,
       state.configuration,
       state.engineType,
+      state.engineRating,
       state.gyroType,
     ),
   ).toEqual([]);
@@ -212,6 +216,7 @@ test('projection exposes missing slots, fixed-system collisions and both overlap
       state.equipment,
       state.configuration,
       state.engineType,
+      state.engineRating,
       state.gyroType,
     )[0].message,
   ).toContain('needs a location');
@@ -258,12 +263,19 @@ test('equipment needing placement matches what the tab banner lists', () => {
   const placed = store.getState().addEquipment(laser);
   const loose = store.getState().addEquipment({ ...laser, name: 'Loose' });
   store.getState().updateEquipmentLocation(placed, MechLocation.LEFT_ARM, [4]);
-  const { equipment, configuration, engineType, gyroType, armActuators } =
-    store.getState();
+  const {
+    equipment,
+    configuration,
+    engineType,
+    engineRating,
+    gyroType,
+    armActuators,
+  } = store.getState();
   const needing = getEquipmentNeedingPlacement(
     equipment,
     configuration,
     engineType,
+    engineRating,
     gyroType,
     armActuators,
   );

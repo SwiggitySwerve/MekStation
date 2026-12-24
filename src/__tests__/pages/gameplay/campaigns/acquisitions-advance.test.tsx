@@ -320,12 +320,14 @@ describe('the roll an order needs', () => {
     planetAffectsParts: boolean,
     availability: string,
     currentSystemId: string,
+    partSearchJumps = 0,
   ) => {
     useCampaignStore().setState({
       campaign: {
         ...createCampaign('Orders', 'mercenary', {
           useAcquisitionSystem: true,
           planetAffectsParts,
+          partSearchJumps,
         }),
         currentDate: new Date('3025-06-15T00:00:00.000Z'),
         currentSystemId,
@@ -364,4 +366,10 @@ describe('the roll an order needs', () => {
       expect(await order(planet, rating, system)).toBe(text);
     },
   );
+
+  it('names the planet in reach where the part is easiest to find', async () => {
+    expect(await order(true, 'D', 'tamar', 1)).toMatch(
+      /^Best chance: on [A-Z].*, on a roll of \d+ or more on two dice\.$/,
+    );
+  });
 });

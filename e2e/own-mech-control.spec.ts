@@ -159,7 +159,7 @@ test('each player commands their own unit and the host can take over', async ({
     await expect(dana.getByText('Bea commands this unit.')).toBeVisible();
     await picture(dana, info, 'look-at-teammate');
     await closeBattlePanel(dana);
-    await openBattleDetails(dana, 'Match details');
+    await openBattleDetails(dana, 'Match Details');
     await expect(dana.getByTestId('concede-button')).toBeDisabled();
     await picture(dana, info, 'match-details');
     await closeBattlePanel(dana);

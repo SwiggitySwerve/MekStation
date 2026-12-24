@@ -10,6 +10,7 @@ import {
   type IGameEvent,
   type IGameSession,
   type IGameUnit,
+  type IHexGrid,
   type IHexTerrain,
   LockState,
 } from '@/types/gameplay';
@@ -46,6 +47,7 @@ import {
 import { appendAttackRevealIfReady } from './gameSessionAttackReveal';
 import { projectRevealedLocks } from './gameSessionBroadcast';
 import { vehiclesSweepingINarcPods } from './iNarcPodSweep';
+import { spotRefusal } from './spotRefusal';
 import {
   mayOrderTurretJamCleared,
   turretJamClearedEvent,
@@ -486,53 +488,14 @@ export function passPhaseActivation(
   }
 }
 
-function assertCanRequestSpot(
-  session: IGameSession,
-  unitId: string,
-  targetId: string,
-): void {
-  if (session.currentState.status !== GameStatus.Active) {
-    throw new Error('Game is not active');
-  }
-  if (session.currentState.phase !== GamePhase.WeaponAttack) {
-    throw new Error('Not in weapon attack phase');
-  }
-
-  const unit = session.currentState.units[unitId];
-  if (!unit) {
-    throw new Error(`Unit ${unitId} not found`);
-  }
-  if (unit.destroyed || unit.hasRetreated || unit.hasEjected) {
-    throw new Error(`Unit ${unitId} is not active`);
-  }
-  if (unit.shutdown || !unit.pilotConscious) {
-    throw new Error(`Unit ${unitId} cannot spot`);
-  }
-  if (unit.sprintedThisTurn || unit.isEvading) {
-    throw new Error(`Unit ${unitId} cannot spot after sprinting or evading`);
-  }
-  if (unit.isSpotting) {
-    throw new Error(`Unit ${unitId} is already spotting`);
-  }
-
-  const target = session.currentState.units[targetId];
-  if (!target) {
-    throw new Error(`Target unit ${targetId} not found`);
-  }
-  if (target.destroyed || target.hasRetreated || target.hasEjected) {
-    throw new Error(`Target unit ${targetId} is not targetable`);
-  }
-  if (target.side === unit.side) {
-    throw new Error('Cannot spot a friendly target');
-  }
-}
-
 export function requestSpot(
   session: IGameSession,
   unitId: string,
   targetId: string,
+  grid?: IHexGrid | null,
 ): IGameSession {
-  assertCanRequestSpot(session, unitId, targetId);
+  const refusal = spotRefusal(session, unitId, targetId, grid);
+  if (refusal) throw new Error(refusal);
   assertActiveUnit(session, unitId);
 
   const sequence = session.events.length;

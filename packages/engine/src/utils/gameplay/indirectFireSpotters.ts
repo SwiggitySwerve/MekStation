@@ -178,6 +178,7 @@ function buildSpotterCandidateFromUnit(
     position: unit.position,
     movementType: unit.movementThisTurn ?? MovementType.Stationary,
     sprintedThisTurn: unit.sprintedThisTurn,
+    madeMovementAttackThisTurn: unit.madeMovementAttackThisTurn,
     isEvading: unit.isEvading,
     isInfantry: isInfantrySpotterUnit(unit),
     isOperational: isRepresentedSpotterOperational(unit),

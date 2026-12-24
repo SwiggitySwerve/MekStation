@@ -11,6 +11,7 @@ import {
   type IHexGrid,
   type IUnitGameState,
 } from '@/types/gameplay';
+import { tracksHeat } from '@/utils/gameplay/damage/plasmaCannon';
 import { externalHeatTaken } from '@/utils/gameplay/damage/targetHeat';
 import { calculateEnvironmentalHeatModifier } from '@/utils/gameplay/environmentalModifiers';
 import { flawedCoolingHeat } from '@/utils/gameplay/flawedCooling';
@@ -191,7 +192,8 @@ export function computeHeatAccounting(options: {
   const externalHeatThisTurn =
     Math.max(0, unit.externalHeatThisTurn ?? 0) + externalHeat;
 
-  const generated =
+  // Only 'Mechs and aerospace fighters keep heat (Entity.java:6046-6047).
+  const made =
     weaponHeat +
     gearHeat +
     radicalDamageHeat +
@@ -201,6 +203,7 @@ export function computeHeatAccounting(options: {
     coolingFlawHeat +
     environmentHeat +
     externalHeat;
+  const generated = tracksHeat(unit) ? made : 0;
   const heatGenerationReduction = combatComputerCooling(unit, generated);
   const dissipation = Math.max(
     0,
@@ -257,6 +260,8 @@ export function emitHeatAccountingEvents(options: {
 }): void {
   const { accounting, emission, state, unitId } = options;
   if (!emission) return;
+  const unit = state.units[unitId];
+  if (unit && !tracksHeat(unit) && accounting.previousHeat === 0) return;
 
   emission.events.push(
     createGameEvent(

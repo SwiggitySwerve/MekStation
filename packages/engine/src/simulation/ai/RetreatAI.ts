@@ -116,6 +116,7 @@ export function heatBudgetBeforeSinks(
   unit: IAIUnitState,
   behavior: IBotBehavior,
 ): number {
+  if (unit.tracksHeat === false) return Infinity;
   const accepted = Math.min(
     behavior.safeHeatThreshold,
     HEAT_THRESHOLDS.SHUTDOWN_CHECK - 1,

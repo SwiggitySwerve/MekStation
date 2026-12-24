@@ -313,7 +313,11 @@ it('takes a bondsman into service once their weeks are over', () => {
   expect(recruitPrisoner('bound')).toEqual({ applied: true });
   expect(prisoners().map(({ id }) => id)).toEqual(['waiting']);
   expect(useCampaignRosterStore.getState().pilots).toEqual([
-    expect.objectContaining({ pilotId: 'hired-bound', isBondsman: true }),
+    expect.objectContaining({
+      pilotId: 'hired-bound',
+      isBondsman: true,
+      originFaction: 'Wolf',
+    }),
   ]);
 });
 
@@ -586,7 +590,8 @@ function enlist(
       status,
     });
 }
-const capacity = () => prisonerCapacity(campaign(), pilots()).total;
+const capacity = () =>
+  prisonerCapacity(campaign(), useCampaignRosterStore.getState()).total;
 const custody = () => campaign().prisonerCustody;
 const decision = () => custody()?.decision;
 const overflow = () => {
@@ -834,7 +839,7 @@ it('loads an old save without the fields and keeps them through both saves', () 
   };
   for (const loaded of load()) {
     expect(loaded.prisonerCustody).toBeUndefined();
-    expect(prisonerCapacity(loaded, []).total).toBe(100);
+    expect(prisonerCapacity(loaded, { pilots: [], units: [] }).total).toBe(100);
   }
   state().switchCampaign(load()[0]);
   hold(held(20));

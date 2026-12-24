@@ -104,6 +104,7 @@ it.each([compactEquipmentSlots, sortEquipmentBySize])(
     const result = organize(
       before.equipment,
       before.engineType,
+      before.engineRating,
       before.gyroType,
       before.configuration,
     );
@@ -132,6 +133,7 @@ it('keeps the original layout when one portion cannot be organized', () => {
   const result = compactEquipmentSlots(
     before.equipment,
     before.engineType,
+    before.engineRating,
     before.gyroType,
     before.configuration,
   );

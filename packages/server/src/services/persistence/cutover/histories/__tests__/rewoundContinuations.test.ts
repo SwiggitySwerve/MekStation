@@ -309,7 +309,7 @@ describe('rewound hosted continuations', () => {
       name: 'a live event that differs from the effective path',
       mutate: {
         matches: `UPDATE mp_match_events
-            SET event_json = json_set(event_json, '$.payload.playerRoll', 12)
+            SET event_json = json_set(event_json, '$.payload.playerRoll', 1)
           WHERE match_id = '${HOSTED_REWOUND}' AND sequence = 2`,
       },
       issue: unresolved('disagrees with the effective branch path'),

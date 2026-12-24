@@ -84,6 +84,11 @@ it('says what a liked company saves on food and housing and finds on offer', () 
   const base = campaign();
   const liked = {
     ...base,
+    options: {
+      ...base.options,
+      useRoleBasedSalaries: true,
+      useFoodAndHousing: true,
+    },
     factionStandings: {
       Davion: {
         ...base.factionStandings!.Davion!,

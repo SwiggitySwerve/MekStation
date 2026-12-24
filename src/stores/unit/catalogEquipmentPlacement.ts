@@ -21,6 +21,7 @@ export type CatalogPlacementState = Pick<
   | 'equipment'
   | 'tonnage'
   | 'engineType'
+  | 'engineRating'
   | 'gyroType'
   | 'cockpitType'
   | 'configuration'

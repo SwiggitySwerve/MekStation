@@ -3,16 +3,24 @@ import React, { useCallback, useMemo, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 
 import type { CustomizerTabId } from '@/hooks/useCustomizerRouter';
+import type { UnitState } from '@/unit-editor/unitState';
 
 import { Badge } from '@/components/ui';
 import { Button } from '@/components/ui/Button';
 import { Notice } from '@/components/ui/Notice';
+import { useWeightValidation } from '@/hooks/validation/useWeightValidation';
 import { navigateToCampaignCustomizerReturn } from '@/lib/campaign/customizer/campaignCustomizerNavigation';
 import { buildCampaignCustomizerReturnHref } from '@/lib/campaign/customizer/campaignCustomizerRoute';
 import {
-  countRefitConfigurationChanges,
+  campaignRefitWork,
+  describeRefitChanges,
   extractMechBuildConfigFromUnitState,
 } from '@/lib/campaign/customizer/campaignCustomizerSession';
+import {
+  refitClassLabel,
+  refitClassMeaning,
+} from '@/lib/campaign/refit/refitClass';
+import { NO_REFIT_WORK, type IRefitWork } from '@/lib/campaign/refit/refitWork';
 import {
   commitRefitOrder,
   quoteRefit,
@@ -25,7 +33,10 @@ import { useUnitStore, useUnitStoreApi } from '@/stores/useUnitStore';
 import { formatCBills } from '@/types/campaign/Money';
 import { validateConstruction } from '@/utils/construction/constructionRules/validation';
 
-import { useCampaignCustomizerSession } from './CampaignCustomizerSessionContext';
+import {
+  useCampaignCustomizerSession,
+  type CampaignCustomizerSession,
+} from './CampaignCustomizerSessionContext';
 import { saveRefitDesign } from './saveRefitDesign';
 
 function validationTabFor(message: string): CustomizerTabId {
@@ -65,24 +76,36 @@ export function CampaignRefitCommandBar({
     () => validateConstruction(targetConfiguration),
     [targetConfiguration],
   );
-  const changeCount = useMemo(
+  const edited = useUnitStore((state) => state);
+  const changes = useMemo(
     () =>
       session
-        ? countRefitConfigurationChanges(
+        ? describeRefitChanges(
             session.currentConfiguration,
             targetConfiguration,
+            session.openedDesign,
+            edited,
           )
-        : 0,
-    [session, targetConfiguration],
+        : null,
+    [session, targetConfiguration, edited],
   );
+  const changeCount = changes?.count ?? 0;
+  const unplaced = changes?.unplaced ?? [];
+  // The build configuration holds no weapons, so its validation misses theirs.
+  const weight = useWeightValidation();
+  const isLegal = validation.isValid && weight.isValid && unplaced.length === 0;
+  const work = useMemo(
+    () =>
+      session && isLegal && changeCount > 0
+        ? refitWorkOf(session, edited)
+        : null,
+    [session, isLegal, changeCount, edited],
+  );
+  const canOrder = Boolean(work?.refitClass);
   const quote =
-    session && validation.isValid && changeCount > 0 && pendingOrderId === null
-      ? quoteRefit(session.currentConfiguration, targetConfiguration)
-      : null;
+    work?.refitClass && pendingOrderId === null ? quoteRefit(work) : null;
   const canSaveRefit =
-    (pendingOrderId !== null || (validation.isValid && changeCount > 0)) &&
-    !quote?.refusal &&
-    !isSaving;
+    (pendingOrderId !== null || canOrder) && !quote?.refusal && !isSaving;
 
   // Single muted context string: campaign, plain campaign date (never raw ISO),
   // budget, rules level, and the refit constraint label. Shown truncated with a
@@ -122,21 +145,25 @@ export function CampaignRefitCommandBar({
           );
           return;
         }
-        const latestChangeCount = countRefitConfigurationChanges(
+        const latest = describeRefitChanges(
           session.currentConfiguration,
           latestTarget,
+          session.openedDesign,
+          store.getState(),
         );
-        if (latestChangeCount === 0) {
-          setSaveError(
-            'Make at least one refit change before saving an order.',
-          );
+        if (latest.count === 0) {
+          setSaveError('Change something on this unit before saving an order.');
+          return;
+        }
+        if (latest.unplaced.length > 0) {
+          setSaveError(unplacedMessage(latest.unplaced));
           return;
         }
         const result = await commitRefitOrder({
           campaignId: session.route.campaignId,
           unitId: session.route.unitId,
-          currentConfiguration: session.currentConfiguration,
           targetConfiguration: latestTarget,
+          work: refitWorkOf(session, store.getState()),
           saveDesign: () => saveRefitDesign(store.getState().id),
         });
         if (!result.applied || !result.order) {
@@ -186,8 +213,8 @@ export function CampaignRefitCommandBar({
           <h2 className="text-text-theme-primary text-sm font-semibold">
             Campaign Refit: {session.unit.unitName}
           </h2>
-          <Badge variant={validation.isValid ? 'success' : 'red'} size="sm">
-            {validation.isValid ? 'Valid Target' : 'Blocked Target'}
+          <Badge variant={isLegal ? 'success' : 'red'} size="sm">
+            {isLegal ? 'Valid Target' : 'Blocked Target'}
           </Badge>
           {isModified ? (
             <Badge variant="warning" size="sm">
@@ -204,7 +231,7 @@ export function CampaignRefitCommandBar({
           className="text-text-theme-primary mt-1 text-xs font-medium"
           data-testid="campaign-refit-change-count"
         >
-          {changeCount} build field{changeCount === 1 ? '' : 's'} changed
+          {changeCount} change{changeCount === 1 ? '' : 's'} to this unit
         </p>
         {quote ? (
           <p
@@ -215,6 +242,15 @@ export function CampaignRefitCommandBar({
               (quote.price === 0
                 ? 'This refit is free.'
                 : `This refit costs ${formatCBills(quote.price)}, paid when you order it.`)}
+          </p>
+        ) : null}
+        {work?.refitClass ? <RefitClassReasons work={work} /> : null}
+        {work && !work.refitClass ? (
+          <p
+            className="mt-0.5 text-xs text-rose-200"
+            data-testid="campaign-refit-no-work"
+          >
+            {NO_REFIT_WORK}
           </p>
         ) : null}
         <p
@@ -258,8 +294,26 @@ export function CampaignRefitCommandBar({
             className="text-text-theme-secondary mt-2 text-xs"
             data-testid="campaign-refit-no-delta"
           >
-            No refit order will be created until at least one build field
-            changes.
+            No refit order will be created until you change something on this
+            unit.
+          </p>
+        ) : null}
+        {validation.isValid && !weight.isValid ? (
+          <p
+            className="mt-2 text-xs text-rose-200"
+            data-testid="campaign-refit-overweight"
+          >
+            This design is {-weight.remainingWeight}{' '}
+            {weight.remainingWeight === -1 ? 'ton' : 'tons'} too heavy. Remove
+            something before ordering.
+          </p>
+        ) : null}
+        {unplaced.length > 0 ? (
+          <p
+            className="mt-2 text-xs text-rose-200"
+            data-testid="campaign-refit-unplaced"
+          >
+            {unplacedMessage(unplaced)}
           </p>
         ) : null}
       </div>
@@ -284,6 +338,60 @@ export function CampaignRefitCommandBar({
       </div>
     </section>
   );
+}
+
+function refitWorkOf(
+  session: CampaignCustomizerSession,
+  edited: UnitState,
+): IRefitWork {
+  return campaignRefitWork(
+    session.openedDesign,
+    {
+      editorUnitId: session.route.editorUnitId ?? edited.id,
+      unit: session.unit,
+      currentConfiguration: session.currentConfiguration,
+      rulesLevel: session.route.rulesLevel,
+    },
+    edited,
+  );
+}
+
+const SHOWN_REASONS = 3;
+
+/** The refit's class in words, its time and the changes that set the class. */
+function RefitClassReasons({
+  work: { refitClass, reasons, hours },
+}: {
+  readonly work: IRefitWork;
+}): React.ReactElement | null {
+  if (!refitClass) return null;
+  const why = reasons.filter((reason) => reason.refitClass === refitClass);
+  const hidden = why.length - SHOWN_REASONS;
+  return (
+    <div
+      className="text-text-theme-primary mt-0.5 text-xs"
+      data-testid="campaign-refit-class"
+    >
+      <p>
+        {refitClassLabel(refitClass)}: {refitClassMeaning(refitClass)}. It takes{' '}
+        {hours} {hours === 1 ? 'hour' : 'hours'}.
+      </p>
+      <ul className="text-text-theme-secondary list-disc pl-4">
+        {why.slice(0, SHOWN_REASONS).map(({ text }) => (
+          <li key={text}>{text}</li>
+        ))}
+        {hidden > 0 ? <li>And {hidden} more</li> : null}
+      </ul>
+    </div>
+  );
+}
+
+function unplacedMessage(names: readonly string[]): string {
+  const items = Array.from(new Set(names)).map((name) => {
+    const many = names.filter((other) => other === name).length;
+    return many > 1 ? `${many} × ${name}` : name;
+  });
+  return `Place these items on the unit before ordering: ${items.join(', ')}.`;
 }
 
 function refitSaveFailureMessage(

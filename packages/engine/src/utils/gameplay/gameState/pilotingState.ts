@@ -12,6 +12,7 @@ import {
 } from '@/types/gameplay';
 import { applyFallPosture } from '@/utils/gameplay/movement/fallPosture';
 import { clearStuck } from '@/utils/gameplay/movement/stuckState';
+import { withDeclaredMovementAttack } from '@/utils/gameplay/physicalAttacks/chargeAndFire';
 import { projectPsrTriggerTarget } from '@/utils/gameplay/pilotingSkillRolls/eventTargets';
 
 import { lockStateAfter } from './actionLocking';
@@ -162,7 +163,7 @@ export function applyPhysicalAttackDeclared(
   payload: IPhysicalAttackDeclaredPayload,
 ): IGameState {
   return updateUnitState(state, payload.attackerId, (unit) => ({
-    ...unit,
+    ...withDeclaredMovementAttack(unit, payload.attackType),
     lockState: lockStateAfter(state, unit, LockState.Planning),
   }));
 }

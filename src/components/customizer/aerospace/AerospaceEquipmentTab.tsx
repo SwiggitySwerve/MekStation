@@ -112,6 +112,7 @@ export function AerospaceEquipmentTab({
           <MountedEquipmentRow
             key={item.id}
             name={item.name}
+            catalog={{ unitType, equipmentId: item.equipmentId }}
             location={item.location}
             locations={
               unitType === UnitType.SMALL_CRAFT

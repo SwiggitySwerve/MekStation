@@ -286,7 +286,7 @@ test('read-only infantry sections cannot change the loaded unit', () => {
     expect(choice(label)).toHaveProperty('disabled', true);
   }
   expect(
-    screen.getByRole('checkbox', { name: 'Anti-Mech Training' }),
+    screen.getByRole('checkbox', { name: "Anti-'Mech Training" }),
   ).toHaveProperty('disabled', true);
 });
 

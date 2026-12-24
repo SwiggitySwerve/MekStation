@@ -3,7 +3,10 @@ import type { IUnitGameState } from '@/types/gameplay';
 import type { IWeaponFirepower } from '@/types/gameplay/GameSessionUnitTypes';
 
 import { CockpitType } from '@/types/construction/CockpitType';
-import { VehicleLocation } from '@/types/construction/UnitLocation';
+import {
+  SuperHeavyVehicleLocation,
+  VehicleLocation,
+} from '@/types/construction/UnitLocation';
 /**
  * Whether a unit is crippled. The Cripple victory condition and Forced
  * Withdrawal both read this one rule.
@@ -194,14 +197,19 @@ function isMechCrippled(unit: IUnitGameState): boolean {
   );
 }
 
+// A vehicle has four sides or six (SuperHeavyTank.java:423-455).
 const VEHICLE_ARMORED_LOCATIONS = [
+  SuperHeavyVehicleLocation.FRONT_RIGHT,
+  SuperHeavyVehicleLocation.FRONT_LEFT,
+  SuperHeavyVehicleLocation.REAR_RIGHT,
+  SuperHeavyVehicleLocation.REAR_LEFT,
   VehicleLocation.FRONT,
   VehicleLocation.LEFT,
   VehicleLocation.RIGHT,
   VehicleLocation.REAR,
   VehicleLocation.TURRET,
   VehicleLocation.TURRET_2,
-];
+] as const;
 
 /**
  * A location that has lost all its armor. One built without armor has none to

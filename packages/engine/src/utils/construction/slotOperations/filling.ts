@@ -43,6 +43,7 @@ export function getUnallocatedUnhittables(
 function createAvailableSlotsByLocation(
   equipment: readonly IMountedEquipmentInstance[],
   engineType: EngineType,
+  engineRating: number,
   gyroType: GyroType,
   configuration: MechConfiguration,
   armActuators?: ArmActuatorConfig,
@@ -56,6 +57,7 @@ function createAvailableSlotsByLocation(
       getAvailableSlotIndices(
         location,
         engineType,
+        engineRating,
         gyroType,
         equipment,
         armActuators,
@@ -168,6 +170,7 @@ function collectUnassigned(
 export function fillUnhittableSlots(
   equipment: readonly IMountedEquipmentInstance[],
   engineType: EngineType,
+  engineRating: number,
   gyroType: GyroType,
   configuration: MechConfiguration = MechConfiguration.BIPED,
   armActuators?: ArmActuatorConfig,
@@ -183,6 +186,7 @@ export function fillUnhittableSlots(
   const availableByLocation = createAvailableSlotsByLocation(
     equipment,
     engineType,
+    engineRating,
     gyroType,
     configuration,
     armActuators,

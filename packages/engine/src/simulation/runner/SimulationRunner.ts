@@ -338,6 +338,7 @@ export class SimulationRunner {
       currentState = runEarlyPhysicalAttackPhase({
         ...meleeContext,
         state: currentState,
+        weaponsByUnit: this.weaponsByUnit,
       });
 
       currentState = runAttackPhase({

@@ -13,6 +13,7 @@ import {
   declarePhysicalIntent,
   endPhaseIntent,
   passActivationIntent,
+  requestSpotIntent,
   switchStealthArmorIntent,
   switchEquipmentIntent,
   unitOrderIntent,
@@ -32,6 +33,10 @@ export function hostedBattleIntent(
       return concedeIntent(peer, {
         side: order.side === 'player' ? GameSide.Player : GameSide.Opponent,
       });
+    case 'RequestSpot': {
+      const { unitId, targetId } = order;
+      return requestSpotIntent(peer, { unitId, targetId });
+    }
     case 'ClearTurretJam':
       return clearTurretJamIntent(peer, { unitId: order.unitId });
     case 'ClearWeaponJam':

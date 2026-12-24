@@ -49,6 +49,7 @@ export function sourceOnlyCriticalSlotsOf(
       fixed = getFixedSlotNames(
         location,
         systems.engineType,
+        systems.engineRating,
         systems.gyroType,
         systems.armActuators,
         systems.cockpitType,
@@ -136,6 +137,7 @@ export function recognizeResolvedCriticalSlotEntries(
       ? getFixedSlotNames(
           location,
           systems.engineType,
+          systems.engineRating,
           systems.gyroType,
           systems.armActuators,
           systems.cockpitType,

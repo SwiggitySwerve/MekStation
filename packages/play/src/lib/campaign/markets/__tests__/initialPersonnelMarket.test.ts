@@ -73,7 +73,7 @@ describe('personnel offer identity and rolls', () => {
       experienceLevel: 'green',
       skills: { gunnery: 5, piloting: 5 },
       // A new campaign: two months of the flat salary.
-      hireCost: 3000,
+      hireCost: 1800,
       expirationDate: '3025-07-15',
     });
   });

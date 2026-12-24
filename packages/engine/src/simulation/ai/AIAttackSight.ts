@@ -23,10 +23,13 @@ import { calculateLOS, type ILOSResult } from '@/utils/gameplay/lineOfSight';
 import { proneWeaponChoice } from '@/utils/gameplay/proneFire';
 import { weaponRangeProfile } from '@/utils/gameplay/range';
 import { recordedFiringFacts } from '@/utils/gameplay/recordedFiringFacts';
+import { weaponAttackDistance } from '@/utils/gameplay/weaponAttackDistance';
 import { c3TargetingForAttack } from '@/utils/gameplay/weaponAttackRange';
 import { prepareWeaponSight } from '@/utils/gameplay/weaponSight';
 
 import type { IAIUnitState, IWeapon } from './types';
+
+import { weaponAsFiredAt } from './AILoadedWeapon';
 
 interface IAIIndirectSight {
   readonly penalty: number;
@@ -129,8 +132,11 @@ export function withAttackSight(
         targetId: target.unitId,
       });
       const brackets = new Map<string, RangeBracket>();
+      const distance = weaponAttackDistance(attacker, target);
       for (const weapon of attacker.weapons) {
-        const result = benefit(weaponRangeProfile(weapon));
+        const result = benefit(
+          weaponRangeProfile(weaponAsFiredAt(attacker, weapon, distance)),
+        );
         if (result.benefitApplied) brackets.set(weapon.id, result.bestBracket);
       }
       if (brackets.size) c3BracketsByTarget.set(target.unitId, brackets);

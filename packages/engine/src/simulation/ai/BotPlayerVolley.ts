@@ -1,11 +1,13 @@
 import type { IHexGrid } from '@/types/gameplay';
 
 import { BASE_HEAT_SINKS } from '@/constants/heat';
+import { weaponAttackDistance } from '@/utils/gameplay/weaponAttackDistance';
 
 import type { IAITierResourceParameters } from './AITierRegistry';
 import type { IBotBehavior, IAIUnitState, IWeapon } from './types';
 
 import { planEffectiveThreshold } from './AIHeatPlanner';
+import { weaponAsFiredAt } from './AILoadedWeapon';
 import { estimateAIAttackToHit } from './AITargetToHitEstimate';
 import { damageAgainst } from './AIWeaponDamage';
 import {
@@ -80,13 +82,14 @@ export function planVolley(
   readonly planned: readonly IFireListEntry[];
   readonly weapons: readonly IWeapon[];
 } {
+  const distance = weaponAttackDistance(unit, target);
   const attacker = withBestArm(
     {
       ...unit,
-      weapons: unit.weapons.map((weapon) => ({
-        ...weapon,
-        damage: damageAgainst(weapon, target),
-      })),
+      weapons: unit.weapons.map((weapon) => {
+        const shot = weaponAsFiredAt(unit, weapon, distance);
+        return { ...shot, damage: damageAgainst(shot, target) };
+      }),
     },
     target,
     grid,
@@ -130,7 +133,8 @@ export function planVolley(
     attacker.heatDissipation ?? BASE_HEAT_SINKS,
     perTurnHeatGenerated,
     movementHeat,
-    resource.heatLookaheadTurns,
+    // A unit without a heat scale never shuts down from heat.
+    attacker.tracksHeat === false ? 0 : resource.heatLookaheadTurns,
   );
 
   // Per `improve-bot-basic-combat-competence` task 5: the single-turn

@@ -420,9 +420,9 @@ async function captureMissionReadinessScreens(
       routeKind: 'product',
     });
 
-    await page.getByTestId('structure-heat-sink-increment').click();
+    await page.getByTestId('structure-heat-sink-decrement').click();
     await expect(page.getByTestId('campaign-refit-change-count')).toContainText(
-      '1 build field changed',
+      '1 change to this unit',
     );
     await expect(page.getByTestId('campaign-refit-save')).toBeEnabled();
     await page.getByTestId('campaign-refit-save').click();
@@ -671,7 +671,7 @@ async function captureNetworkedCommandScreens(
   await assertNoMekStationLoading(page);
   await page.getByTestId('network-proof-reset').click();
   await expectBattleRoot(page);
-  await openBattleDetails(page, 'Match details');
+  await openBattleDetails(page, 'Match Details');
   await expect(page.getByTestId('networked-game-surface')).toBeVisible();
   await page.getByTestId('networked-gm-preview-btn').click();
   await expect(page.getByTestId('network-proof-preview-status')).toContainText(
@@ -689,7 +689,7 @@ async function captureNetworkedCommandScreens(
   });
 
   await page.getByTestId('network-proof-role-guest').click();
-  await openBattleDetails(page, 'Match details');
+  await openBattleDetails(page, 'Match Details');
   await expect(
     page.getByTestId('network-command-authority-summary'),
   ).toContainText('Guest public mirror');

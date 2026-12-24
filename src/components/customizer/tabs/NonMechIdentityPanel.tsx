@@ -95,7 +95,7 @@ export function NonMechIdentityPanel({
 }: NonMechIdentityPanelProps): React.ReactElement {
   return (
     <div
-      className={`space-y-6 p-4 ${className}`}
+      className={`space-y-6 ${className}`}
       data-testid="non-mech-identity-panel"
     >
       <EditorCard title="Basic Information">

@@ -4,6 +4,7 @@ import type {
   IHitLocationEdgeSpend,
   PHYSICAL_ATTACK_LIMBS,
 } from '@/types/gameplay/GameSessionAttackEvents';
+import type { ITerrainFeature } from '@/types/gameplay/TerrainTypes';
 
 export const CORE_PHYSICAL_ATTACK_TYPES = [
   'punch',
@@ -19,6 +20,9 @@ export const CORE_PHYSICAL_ATTACK_TYPES = [
   'break-grapple',
   // A squad's attack on the 'Mech in its hex.
   'leg-attack',
+  // A platoon's gas effusers, on a platoon in its hex.
+  'toxin-gas',
+  'pheromone-gas',
   // A squad attaching to the 'Mech in its hex, and letting go of it.
   'swarm',
   'stop-swarm',
@@ -79,6 +83,8 @@ const PHYSICAL_WEAPON_LABELS: Readonly<
 /** A hand weapon's name, or the attack type itself for most other attacks. */
 export function physicalAttackTypeLabel(attackType: string): string {
   if (attackType === 'leg-attack') return 'Leg Attack';
+  if (attackType === 'toxin-gas') return 'Toxin Gas';
+  if (attackType === 'pheromone-gas') return 'Pheromone Gas';
   if (attackType === 'swarm') return 'Swarm Attack';
   if (attackType === 'stop-swarm') return 'Stop Swarming';
   return (
@@ -181,6 +187,7 @@ export type PhysicalAttackINarcPodSelection = Pick<
  */
 export type PhysicalAttackInvalidReason =
   | 'WeaponFiredThisTurn'
+  | 'AttackerFiredThisTurn'
   | 'MissingActuator'
   | 'HipDestroyed'
   | 'ShoulderDestroyed'
@@ -278,7 +285,11 @@ export type PhysicalAttackInvalidReason =
   | 'SquadJumpedOnBooster'
   | 'SquadSwarming'
   | 'SquadNotSwarming'
-  | 'TargetNotInWater';
+  | 'TargetNotInWater'
+  | 'AttackerHasNoEffuser'
+  | 'TargetNotPlatoon'
+  | 'TargetProtectedFromGas'
+  | 'TargetAlreadyImpaired';
 
 export interface IPhysicalAttackElevationContext {
   readonly attackerBaseElevation: number;
@@ -293,6 +304,8 @@ export interface IPhysicalAttackTerrainContext {
   readonly targetWaterDepth?: number;
   readonly attackerInBuilding: boolean;
   readonly targetInBuilding: boolean;
+  /** The attacker's hex, for whether it stands on a roof or bridge. */
+  readonly attackerTerrainFeatures?: readonly ITerrainFeature[];
   readonly attackerBuildingId?: string;
   readonly targetBuildingId?: string;
   /** What the target's hex adds: woods, smoke, or a shared building. */

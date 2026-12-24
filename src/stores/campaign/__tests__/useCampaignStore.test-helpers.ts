@@ -223,13 +223,13 @@ describe('useCampaignStore', () => {
       store.getState().createCampaign('Custom Campaign', 'steiner', {
         salaryMultiplier: 1.5,
         startingFunds: 10000000,
-        useAutoResolve: true,
+        autoEject: false,
       });
 
       const campaign = store.getState().getCampaign();
       expect(campaign?.options.salaryMultiplier).toBe(1.5);
       expect(campaign?.options.startingFunds).toBe(10000000);
-      expect(campaign?.options.useAutoResolve).toBe(true);
+      expect(campaign?.options.autoEject).toBe(false);
       // Default values preserved
       expect(campaign?.options.healingRateMultiplier).toBe(1.0);
     });

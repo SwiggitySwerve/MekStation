@@ -421,6 +421,7 @@ it('reserves all six interface head cells', () => {
   const head = getFixedSlotNames(
     MechLocation.HEAD,
     state.engineType,
+    state.engineRating,
     state.gyroType,
     undefined,
     state.cockpitType,
@@ -434,6 +435,7 @@ it('restores the no-gyro engine positions and frees native center-torso mounts',
   const ct = getFixedSlotNames(
     MechLocation.CENTER_TORSO,
     state.engineType,
+    state.engineRating,
     state.gyroType,
   );
   expect([...ct.entries()]).toEqual(
@@ -444,6 +446,7 @@ it('restores the no-gyro engine positions and frees native center-torso mounts',
       state.equipment,
       state.configuration,
       state.engineType,
+      state.engineRating,
       state.gyroType,
       state.armActuators,
       state.cockpitType,

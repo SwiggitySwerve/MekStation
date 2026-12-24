@@ -186,9 +186,9 @@ describe('buildSoloEnrollment', () => {
       expect(body.campaignType).toBe(CampaignType.HOUSE_COMMAND);
       const options = {
         ...applyPreset(CampaignPreset.STANDARD, CampaignType.HOUSE_COMMAND),
-        personnelMarketStyle: 'disabled',
         unitMarketMethod: 'none',
         soloDailyCosts: true,
+        soloDayChecks: true,
       };
       expect(body.options).toEqual(options);
       expect(body.finances.balance).toBe(options.startingFunds);

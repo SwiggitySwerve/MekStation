@@ -13,6 +13,7 @@ import {
   MovementType,
   type StandUpMode,
 } from '@/types/gameplay';
+import { movementAsMade } from '@/utils/gameplay/movement/movementAsMade';
 
 import type { GetFn, SetFn } from './useGameplayStore.combatFlowTypes';
 
@@ -40,7 +41,11 @@ export function clearPlannedMovementLogic(set: SetFn): void {
  * selected unit; a rejection (`MovementInvalid`) or a skipped commit returns
  * false and leaves the plan and selection for the caller to settle.
  */
-export function commitPlannedMovementLogic(get: GetFn, set: SetFn): boolean {
+export function commitPlannedMovementLogic(
+  get: GetFn,
+  set: SetFn,
+  order?: { readonly shakeOffSwarm: true },
+): boolean {
   const { interactiveSession, plannedMovement, session, ui } = get();
   if (!interactiveSession || !plannedMovement || !ui.selectedUnitId) {
     return false;
@@ -73,7 +78,11 @@ export function commitPlannedMovementLogic(get: GetFn, set: SetFn): boolean {
     plannedMovement.movementType,
     plannedMovement.path,
     undefined,
-    { backward: plannedMovement.backward },
+    {
+      backward: plannedMovement.backward,
+      backwardHexes: plannedMovement.backwardHexes,
+      ...order,
+    },
   );
   const nextSession = interactiveSession.getSession();
   if (!hasNewMovementDeclaredEvent(nextSession, unitId, beforeEventCount)) {
@@ -341,7 +350,7 @@ function enqueueCommittedMovementAnimation(args: {
   );
   if (!movementEvent) return;
 
-  const payload = movementEvent.payload as IMovementDeclaredPayload;
+  const payload = movementAsMade(args.session.events, movementEvent);
   const path = payload.path ?? args.fallbackPath;
   const mode = payload.mode ?? movementAnimationModeForType(args.fallbackMode);
   if (!mode || path.length <= 1) return;

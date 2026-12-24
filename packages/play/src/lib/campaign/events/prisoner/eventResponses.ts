@@ -6,39 +6,17 @@
  */
 import { PrisonerEventType } from '@/types/campaign/events/randomEventTypes';
 
-import type { PrisonerEffect } from '../../prisoners/effects';
+import {
+  capacity,
+  deaths,
+  escapes,
+  money,
+  MORALE_FALLS,
+  type IPrisonerEventResponse,
+} from './eventResponseParts';
+import { QUIET_EVENT_RESPONSES } from './quietEventResponses';
 
-export interface IPrisonerEventResponse {
-  readonly id: string;
-  readonly label: string;
-  /** The cost and the risk, as the player reads them. */
-  readonly terms: string;
-  readonly effects: readonly PrisonerEffect[];
-  /** Further effects on a roll of `inSix` or less on a d6. */
-  readonly risk?: {
-    readonly inSix: number;
-    readonly effects: readonly PrisonerEffect[];
-  };
-}
-
-const capacity = (value: number): PrisonerEffect => ({
-  type: 'capacity_change',
-  value,
-});
-const money = (amount: number, description: string): PrisonerEffect => ({
-  type: 'financial',
-  amount,
-  description,
-});
-const deaths = (count: number): PrisonerEffect => ({
-  type: 'prisoner_casualty',
-  count,
-});
-const escapes = (percentage: number): PrisonerEffect => ({
-  type: 'prisoner_escape',
-  percentage,
-});
-const MORALE_FALLS: PrisonerEffect = { type: 'morale_change', value: -1 };
+export type { IPrisonerEventResponse } from './eventResponseParts';
 
 export const EVENT_RESPONSES: ReadonlyMap<
   PrisonerEventType,
@@ -201,4 +179,5 @@ export const EVENT_RESPONSES: ReadonlyMap<
       },
     ],
   ],
+  ...QUIET_EVENT_RESPONSES,
 ]);

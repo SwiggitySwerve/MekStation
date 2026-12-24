@@ -67,6 +67,8 @@ export function applyPhysicalDamageClusters(options: {
   grid?: IHexGrid;
   /** A lance blow, which may pierce the armor it leaves. */
   lance?: boolean;
+  /** A toxin cloud, which open ground does not double. */
+  gas?: boolean;
   /** Set when spikes on the struck unit answer the unit on the other side. */
   spikes?: ISpikedCluster;
   /** The blow takes off the rotor of a VTOL it hits. */
@@ -210,6 +212,7 @@ function applyNativeMeleeDamage(
     d6Roller: options.d6Roller,
     grid: options.grid,
     lance: options.lance,
+    gas: options.gas,
     destroysRotor: options.destroysRotor,
   });
   return resolved

@@ -55,6 +55,7 @@ export function VehicleEquipmentTab({
   className = '',
 }: VehicleEquipmentTabProps): React.ReactElement {
   // Get state from store
+  const unitType = useVehicleStore((state) => state.unitType);
   const unitId = useVehicleStore((s) => s.id);
   const motionType = useVehicleStore((s) => s.motionType);
   const turret = useVehicleStore((s) => s.turret);
@@ -140,7 +141,7 @@ export function VehicleEquipmentTab({
         data-testid="vehicle-equipment-browser"
       >
         <EquipmentBrowser
-          unitType={useVehicleStore((state) => state.unitType)}
+          unitType={unitType}
           key={unitId}
           readOnly={readOnly}
           addHint="Added to Body. Choose a mounting location in the loadout."
@@ -158,6 +159,7 @@ export function VehicleEquipmentTab({
           <MountedEquipmentRow
             key={item.id}
             name={item.name}
+            catalog={{ unitType, equipmentId: item.equipmentId }}
             tags={
               <>
                 {item.isTurretMounted && hasTurret && (

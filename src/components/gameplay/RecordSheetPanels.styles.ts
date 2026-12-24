@@ -37,4 +37,8 @@ export const SHEET_DAMAGE_CHIP =
  * and structure columns so every number lines up down the table.
  */
 export const LOCATION_GRID =
-  'grid grid-cols-[minmax(0,1fr)_3.25rem_3.25rem_3.75rem] items-baseline gap-x-2';
+  'grid grid-cols-[minmax(0,1fr)_3.25rem_3.25rem_4.75rem] items-baseline gap-x-2';
+
+/** The same row for a unit with no rear armor column. */
+export const LOCATION_GRID_NO_REAR =
+  'grid grid-cols-[minmax(0,1fr)_3.25rem_4.75rem] items-baseline gap-x-2';

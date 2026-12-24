@@ -70,16 +70,10 @@ it.each(['gunemplacements:x', 'buildings:x', 'handheld:x'])(
 
 it.each([
   'infantry:foot-platoon-rifle',
+  'vehicles:devastator-ii-superheavy-tank',
   'battlearmor:elemental-battle-armor-fire-[flamer]sqd5',
 ])('takes %s', async (unitRef) => {
   expect(await refusals(unit('a', unitRef))).toEqual({});
-});
-
-it('refuses a vehicle with six armor sides by its catalog name', async () => {
-  const refused = await refusals(
-    unit('a', 'vehicles:devastator-ii-superheavy-tank', { name: 'My Tank' }),
-  );
-  expect(refused.a).toMatch(/^Devastator II.* has six armor sides/);
 });
 
 it('refuses a capital ship', async () => {

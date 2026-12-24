@@ -68,6 +68,7 @@ import type {
   IUnitOrderGivenPayload,
   IAttackLockedPayload,
   IMovementDeclaredPayload,
+  IMovementInterruptedPayload,
   IMovementInvalidPayload,
   IMovementLockedPayload,
   IRuntimeMovementStateChangedPayload,
@@ -269,6 +270,11 @@ export interface ISpottingDeclaredPayload {
   readonly unitId: string;
   readonly targetId: string;
   readonly turn: number;
+  /**
+   * The spotter may still fire this phase. Absent from older records, where
+   * spotting ended the unit's fire.
+   */
+  readonly mayFire?: true;
 }
 
 /**
@@ -777,6 +783,7 @@ export type GameEventPayload =
   | IInitiativeRolledPayload
   | IInitiativeOrderSetPayload
   | IMovementDeclaredPayload
+  | IMovementInterruptedPayload
   | IMovementInvalidPayload
   | IMovementLockedPayload
   | IRuntimeMovementStateChangedPayload

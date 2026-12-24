@@ -19,12 +19,12 @@ import {
 /** How long a bound view waits for its first campaign frame. */
 export const QUIET_WINDOW_MS = HEARTBEAT_TIMEOUT_MS;
 
-export interface ICampaignApplicationBinding {
+export interface ICampaignQuietWatchBinding {
   readonly transport: ICampaignSyncTransport;
   readonly campaignId: string;
 }
 
-export interface ICampaignApplicationConsumer {
+export interface ICampaignQuietWatch {
   /** Hears one frame off the stream; a campaign event ends the window. */
   readonly consume: (message: IServerMessage) => void;
   /** Ends the binding: it rejoins no more. */
@@ -45,11 +45,11 @@ const QUIET_RETRIES = 2;
 const SYNC_EXHAUSTED =
   'Campaign sync could not connect. Reload this campaign to try again.';
 
-function bindCampaignApplicationConsumer(
-  { transport, campaignId }: ICampaignApplicationBinding,
+function bindCampaignQuietWatch(
+  { transport, campaignId }: ICampaignQuietWatchBinding,
   /** A quiet window elapsed and the transport is closed. */
   onQuiet: () => void,
-): ICampaignApplicationConsumer {
+): ICampaignQuietWatch {
   const active = transport.campaignId === campaignId;
   const quiet =
     active && heardAt.get(transport) !== transport.lastSeq()
@@ -76,24 +76,22 @@ function bindCampaignApplicationConsumer(
  * replacement transports. It is hook-local: a remount, reloading the
  * campaign, is the explicit retry and starts a fresh episode.
  */
-export function useCampaignApplicationConsumer(): {
+export function useCampaignQuietWatch(): {
   readonly rejoins: number;
   readonly recoveryError: string | null;
-  readonly bind: (
-    binding: ICampaignApplicationBinding,
-  ) => ICampaignApplicationConsumer;
+  readonly bind: (binding: ICampaignQuietWatchBinding) => ICampaignQuietWatch;
 } {
   const [rejoins, setRejoins] = useState(0);
   const [recoveryError, setRecoveryError] = useState<string | null>(null);
   const episode = useRef({ key: '', retries: 0 });
-  const bind = useCallback((binding: ICampaignApplicationBinding) => {
+  const bind = useCallback((binding: ICampaignQuietWatchBinding) => {
     const { matchId, playerId } = binding.transport;
     const key = JSON.stringify([binding.campaignId, matchId, playerId]);
     if (episode.current.key !== key) {
       episode.current = { key, retries: 0 };
       setRecoveryError(null);
     }
-    return bindCampaignApplicationConsumer(binding, () => {
+    return bindCampaignQuietWatch(binding, () => {
       // An exhausted episode closes the unproductive socket and stops here.
       if (episode.current.key !== key) return;
       if (episode.current.retries >= QUIET_RETRIES) {

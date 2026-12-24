@@ -486,10 +486,13 @@ export function GameplayLayout({
   const actionContext = useMemo(
     () =>
       buildTacticalActionContext({
+        session,
+        grid: combatGrid,
         selectedUnitId: currentState.sequencedTurns
           ? actingUnitId
           : selectedUnitId,
         activeTargetId,
+        focusedTargetId: attackIntent.focusedTargetId,
         commandPreviewInputs,
         movementProjectionByHex,
         physicalAttackTargetId: physicalTargetId,
@@ -504,7 +507,10 @@ export function GameplayLayout({
         selectedMovementCapability,
       }),
     [
+      combatGrid,
+      session,
       activeTargetId,
+      attackIntent.focusedTargetId,
       actingUnitId,
       currentState.sequencedTurns,
       commandPreviewInputs,
@@ -519,7 +525,6 @@ export function GameplayLayout({
       selectedUnitId,
       selectedUnitModel.selectedUnit,
       selectedUnitModel.selectedUnitMapHex,
-      session.config.optionalRules,
     ],
   );
   const phaseAdvanceControl = useMemo(() => {

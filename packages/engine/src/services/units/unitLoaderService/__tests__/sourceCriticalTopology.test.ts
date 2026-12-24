@@ -83,6 +83,7 @@ it.each([
   const fixed = getFixedSlotNames(
     MechLocation.HEAD,
     EngineType.STANDARD,
+    250,
     GyroType.STANDARD,
     undefined,
     cockpit,
@@ -109,6 +110,7 @@ it('places torso cockpit systems and derives its slot counts', () => {
   const ct = getFixedSlotNames(
     MechLocation.CENTER_TORSO,
     EngineType.COMPACT,
+    250,
     GyroType.COMPACT,
     undefined,
     CockpitType.TORSO_MOUNTED,
@@ -117,6 +119,7 @@ it('places torso cockpit systems and derives its slot counts', () => {
   const side = getFixedSlotNames(
     MechLocation.LEFT_TORSO,
     EngineType.LIGHT,
+    250,
     GyroType.STANDARD,
     undefined,
     CockpitType.TORSO_MOUNTED,

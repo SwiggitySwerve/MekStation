@@ -180,6 +180,38 @@ function drown<Log extends ICombatLog>(session: Log, squadId: string): Log {
   });
 }
 
+interface IDislodge {
+  /** What each living trooper of a squad takes; a platoon takes 3D6. */
+  readonly trooperDamage: number;
+  readonly intoWater: boolean;
+  /** Infantry that can fly clear take nothing. */
+  readonly unharmed?: boolean;
+  readonly d6Roller: D6Roller;
+}
+
+/** The squad comes off its host and takes the damage, or drowns in water. */
+function dislodge<Log extends ICombatLog>(
+  session: Log,
+  squadId: string,
+  cause: ISwarmDismountedPayload['cause'],
+  input: IDislodge,
+): Log {
+  const platoon = isPlatoon(session, squadId);
+  const damage =
+    input.intoWater || input.unharmed
+      ? 0
+      : platoon
+        ? rollDice(3, input.d6Roller)
+        : input.trooperDamage;
+  let current = appendSwarmEnd(session, squadId, cause, damage);
+  if (input.intoWater) return drown(current, squadId);
+  if (platoon) return hitPlatoon(current, squadId, damage);
+  for (const location of livingTroopers(current, squadId)) {
+    current = hitTrooper(current, squadId, location, damage);
+  }
+  return current;
+}
+
 /**
  * The squad comes off a host that jumped hard: each living trooper takes one
  * point per jump MP used, a platoon takes 3D6, or all drown in water.
@@ -193,19 +225,19 @@ export function dislodgeByJump<Log extends ICombatLog>(
     readonly d6Roller: D6Roller;
   },
 ): Log {
-  const platoon = isPlatoon(session, squadId);
-  const damage = input.intoWater
-    ? 0
-    : platoon
-      ? rollDice(3, input.d6Roller)
-      : input.jumpMpUsed;
-  let current = appendSwarmEnd(session, squadId, 'host_jumped', damage);
-  if (input.intoWater) return drown(current, squadId);
-  if (platoon) return hitPlatoon(current, squadId, damage);
-  for (const location of livingTroopers(current, squadId)) {
-    current = hitTrooper(current, squadId, location, damage);
-  }
-  return current;
+  return dislodge(session, squadId, 'host_jumped', {
+    ...input,
+    trooperDamage: input.jumpMpUsed,
+  });
+}
+
+/** A vehicle's driving shakes the squad off (`swarmShakeOff.ts`). */
+export function dislodgeByShakeOff<Log extends ICombatLog>(
+  session: Log,
+  squadId: string,
+  input: IDislodge,
+): Log {
+  return dislodge(session, squadId, 'dismount_roll', input);
 }
 
 /**

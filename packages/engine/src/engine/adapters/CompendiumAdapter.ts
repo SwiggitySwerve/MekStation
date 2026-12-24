@@ -40,6 +40,7 @@ import {
   formatUnitReference,
   parseUnitReference,
 } from '@/types/unit/UnitIndex';
+import { mekCrewSlots } from '@/utils/gameplay/crewFatigue';
 
 import type {
   CustomUnitDefinitionReader,
@@ -57,6 +58,7 @@ import { explicitQuadVeeConversionModeFromUnitData } from './CompendiumAdapter.c
 import {
   mekEquipment,
   unitEquipment,
+  squadEquipment,
   vehicleOrFighterEquipment,
 } from './CompendiumAdapter.equipment';
 import { recordField, stringField } from './CompendiumAdapter.fields';
@@ -83,6 +85,7 @@ import {
   battleWeapons,
   type AdaptableEquipmentItem,
   extractWeapons,
+  vehiclePods,
 } from './CompendiumAdapter.weapons';
 import { mekWeaponTechnology } from './CompendiumAdapter.weaponTechnology';
 
@@ -185,6 +188,7 @@ export function adaptUnitFromData(
       : undefined;
   const tonnage = (unitData.tonnage as number) ?? 50;
   const heatSinks = hydrateHeatSinksFromFullUnit(fullUnit);
+  const crewSlots = mekCrewSlots(chassisIdentity, tonnage, unitData.cockpit);
   const armor =
     vehicle?.armor ?? extractArmor(mechArmorAllocation(fullUnit) ?? {});
   if (!vehicle) applyInitialDamageToArmor(armor, initialDamage);
@@ -220,6 +224,7 @@ export function adaptUnitFromData(
         fullUnit.id,
         vehicle ? { ...unitData, ...vehicle } : unitData,
       );
+  const pods = vehicle ? vehiclePods(vehicle.equipment, fullUnit.id) : [];
   const initiativeEquipment = hydrateInitiativeEquipmentFromFullUnit(fullUnit);
   const c3Equipment = hydrateC3EquipmentFromFullUnit(fullUnit);
   const movement = {
@@ -227,6 +232,7 @@ export function adaptUnitFromData(
     ...(vehicle
       ? { walkMP: vehicle.walkMP, runMP: vehicle.runMP, jumpMP: vehicle.jumpMP }
       : {}),
+    ...(vehicle?.unitHeight ? { unitHeight: vehicle.unitHeight } : {}),
   };
   const gyroType = gyroTypeFromUnitData(unitData);
   const ammoState = {
@@ -248,6 +254,7 @@ export function adaptUnitFromData(
     ...(isQuad ? { isQuad: true } : {}),
     ...(isTripod ? { isTripod: true } : {}),
     ...(cockpitType ? { cockpitType } : {}),
+    ...(crewSlots > 1 ? { crewSlots } : {}),
     ...unitEquipment(fullUnit),
     ...(chassisIdentity ? mekEquipment(fullUnit, criticalSlotManifest) : {}),
     ...(vehicle ? vehicleOrFighterEquipment(fullUnit, weapons) : {}),
@@ -255,6 +262,7 @@ export function adaptUnitFromData(
       ? { conversionMode: explicitConversionMode }
       : {}),
     ...(vehicle ? { vehicleInit: vehicle.vehicleInit, bv: vehicle.bv } : {}),
+    ...(pods.length > 0 ? { vehiclePods: pods } : {}),
     side,
     position,
     facing,
@@ -315,6 +323,7 @@ function adaptSmallUnit(
     ...placement,
     id: fullUnit.id,
     ...unitEquipment(fullUnit),
+    ...('battleArmorInit' in facts ? squadEquipment(fullUnit, weapons) : {}),
     heat: 0,
     movementThisTurn: MovementType.Stationary,
     hexesMovedThisTurn: 0,

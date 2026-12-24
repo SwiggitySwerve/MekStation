@@ -62,7 +62,11 @@ function run(
   const base = createCampaign('Search Co.', 'davion');
   const result = createAcquisitionProcessor({
     roster: {
-      getState: () => ({ pilots: roster, applyPilotPatches: () => undefined }),
+      getState: () => ({
+        pilots: roster,
+        units: [],
+        applyPilotPatches: () => undefined,
+      }),
     },
   }).process(
     {

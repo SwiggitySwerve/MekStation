@@ -221,8 +221,6 @@ describe('ICampaignOptions Interface', () => {
     it('should have all combat options', () => {
       const options = createDefaultCampaignOptions();
 
-      expect(options.useAutoResolve).toBe(false);
-      expect(options.autoResolveCasualtyRate).toBe(1.0);
       expect(options.allowPilotCapture).toBe(true);
       expect(options.autoEject).toBe(true);
       expect(options.playWithoutQuirks).toBe(false);

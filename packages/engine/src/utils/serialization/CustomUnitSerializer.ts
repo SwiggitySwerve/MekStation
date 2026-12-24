@@ -306,6 +306,7 @@ function serializeCriticalSlots(
     const fixed = getFixedSlotNames(
       location,
       state.engineType,
+      state.engineRating,
       state.gyroType,
       state.armActuators,
       state.cockpitType,

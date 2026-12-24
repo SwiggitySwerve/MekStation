@@ -94,6 +94,7 @@ export function BottomSheetTray({
     return equipment.map((item) => ({
       instanceId: item.instanceId,
       name: item.name,
+      techTwin: item.techTwin,
       category: item.category,
       weight: item.weight,
       criticalSlots: item.criticalSlots,

@@ -27,6 +27,8 @@ import {
   type IGameEvent,
   type IInitiativeOrderSetPayload,
   type IInitiativeRolledPayload,
+  type IMovementDeclaredPayload,
+  type IMovementInterruptedPayload,
   type IPhaseChangedPayload,
   type IAttackDeclaredPayload,
   type IPhysicalAttackDeclaredPayload,
@@ -114,6 +116,7 @@ const EVENT_ICON_BY_TYPE: Partial<
   [GameEventType.MovementDeclared]: 'movement',
   [GameEventType.MovementInvalid]: 'movement',
   [GameEventType.MovementLocked]: 'movement',
+  [GameEventType.MovementInterrupted]: 'movement',
   [GameEventType.FacingChanged]: 'movement',
   [GameEventType.RuntimeMovementStateChanged]: 'movement',
   [GameEventType.AttackDeclared]: 'attack',
@@ -190,7 +193,7 @@ function formatInitiativeRolled(event: IGameEvent): IEventFormatParts {
 }
 
 /** What each kind of move reads as. */
-export const MOVED: Partial<Record<string, string>> = {
+const MOVED: Partial<Record<string, string>> = {
   [MovementType.Stationary]: 'Stood still',
   [MovementType.Walk]: 'Walked',
   [MovementType.Run]: 'Ran',
@@ -199,16 +202,55 @@ export const MOVED: Partial<Record<string, string>> = {
   [MovementType.Jump]: 'Jumped',
 };
 
+/** How a declared move went, such as "Walked partly backwards". */
+export function movedText({
+  movementType,
+  backward,
+  backwardHexes,
+}: Pick<
+  IMovementDeclaredPayload,
+  'movementType' | 'backward' | 'backwardHexes'
+>): string {
+  const way = backward
+    ? ' backwards'
+    : backwardHexes
+      ? ' partly backwards'
+      : '';
+  return `${MOVED[movementType] ?? 'Moved'}${way}`;
+}
+
 function formatMovementDeclared(event: IGameEvent): IEventFormatParts {
-  const payload = event.payload as {
-    unitId: string;
-    movementType: string;
-    mpUsed: number;
-    backward?: true;
-  };
+  const payload = event.payload as IMovementDeclaredPayload;
   return {
     unitId: payload.unitId,
-    text: `${MOVED[payload.movementType] ?? 'Moved'}${payload.backward ? ' backwards' : ''} (${payload.mpUsed} MP)`,
+    text: `${movedText(payload)} (${payload.mpUsed} MP)`,
+  };
+}
+
+/** Why a declared move ended early, and after how many hexes. */
+export const STOPPED: Record<IMovementInterruptedPayload['cause'], string> = {
+  fall: 'Fell while moving',
+  skid: 'Skidded',
+  sideslip: 'Sideslipped',
+  'bog-down': 'Bogged down while moving',
+};
+
+/** The hexes of a move that ended early; a slide counts those driven too. */
+export function stoppedAfter({
+  cause,
+  hexesMoved,
+}: Pick<IMovementInterruptedPayload, 'cause' | 'hexesMoved'>): string {
+  const slid = cause === 'skid' || cause === 'sideslip';
+  return `${plural(hexesMoved, 'hex', 'hexes')}${slid ? ' in all' : ''}`;
+}
+
+function formatMovementInterrupted(event: IGameEvent): IEventFormatParts {
+  const stop = event.payload as IMovementInterruptedPayload;
+  const { unitId, cause, hexesMoved } = stop;
+  const how = STOPPED[cause] ?? 'Stopped while moving';
+  return {
+    unitId,
+    text: hexesMoved === undefined ? how : `${how} (${stoppedAfter(stop)})`,
   };
 }
 
@@ -623,6 +665,7 @@ const EVENT_FORMATTERS: Partial<Record<GameEventType, EventFormatter>> = {
   [GameEventType.InitiativeOrderSet]: formatInitiativeOrder,
   [GameEventType.MovementDeclared]: formatMovementDeclared,
   [GameEventType.MovementLocked]: orderLock('Movement locked'),
+  [GameEventType.MovementInterrupted]: formatMovementInterrupted,
   [GameEventType.AttackLocked]: formatAttackLocked,
   [GameEventType.PhysicalAttackLocked]: orderLock('Melee locked'),
   [GameEventType.MovementInvalid]: formatMovementInvalid,

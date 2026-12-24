@@ -24,6 +24,7 @@ import { z } from 'zod';
 
 import { ammoCapacityByBin } from '@/types/gameplay/AmmoTypes';
 import { campaignConditionSchema } from '@/types/gameplay/CampaignCondition';
+import { crewFatigueSchema } from '@/types/gameplay/CrewFatigue';
 import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
 import {
   LIVE_TURN_RELEASE,
@@ -157,6 +158,7 @@ const COMBAT_LIFECYCLE_PAYLOAD_SCHEMAS = {
 const recordedGameUnitSchema = gameUnitSchema
   .safeExtend({
     campaignCondition: campaignConditionSchema.optional(),
+    crewFatigue: crewFatigueSchema.optional(),
   })
   .superRefine((unit, ctx) => {
     const ammo = ammoCapacityByBin(unit.ammoConstruction);

@@ -44,10 +44,7 @@ function unitNameOf(
   stores: Pick<ICampaignDayStores, 'roster'>,
   unitId: string,
 ): string {
-  const units = (stores.roster.getState().units ?? []) as readonly {
-    readonly unitId: string;
-    readonly unitName: string;
-  }[];
+  const { units } = stores.roster.getState();
   return units.find((unit) => unit.unitId === unitId)?.unitName ?? unitId;
 }
 
