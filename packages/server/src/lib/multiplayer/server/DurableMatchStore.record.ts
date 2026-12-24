@@ -16,15 +16,14 @@ import type Database from 'better-sqlite3';
 
 import {
   createPrivateKey,
-  createPublicKey,
   generateKeyPairSync,
   sign,
-  verify,
   type KeyObject,
 } from 'node:crypto';
 
 import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 import type {
+  IMatchRecordEntry,
   IMatchRecordHeader,
   IMatchRecordState,
   MatchRecordCheck,
@@ -42,6 +41,7 @@ import { logger } from '@/utils/logger';
 import {
   describeMatchRecord,
   digestRecordedState,
+  findBrokenEntry,
   matchEntrySigningBytes,
   matchRecordHeaderDigest,
 } from './matchRecord';
@@ -120,6 +120,17 @@ interface IEntryRow {
   readonly signature: string | null;
 }
 
+export interface IStoredMatchRecord {
+  readonly header: IMatchRecordHeader;
+  readonly lastSequence: number;
+  readonly entries: readonly IMatchRecordEntry[];
+}
+
+export interface IProvenEntryRow extends IMatchRecordEntry {
+  /** What the row holds for `event`. */
+  readonly eventJson: string;
+}
+
 interface IHeldState {
   /** Digest of the entry this state follows; it stands for the whole log. */
   readonly digest: string;
@@ -128,6 +139,15 @@ interface IHeldState {
 
 const parseEvent = (row: Pick<IEntryRow, 'event_json'>): IGameEvent =>
   JSON.parse(row.event_json) as IGameEvent;
+
+const entryOf = (row: IEntryRow): IMatchRecordEntry => ({
+  sequence: row.sequence,
+  event: parseEvent(row),
+  digest: row.digest,
+  stateDigest: row.state_digest,
+  signer: row.signer,
+  signature: row.signature,
+});
 
 function stateAfter(
   matchId: string,
@@ -267,7 +287,7 @@ export class MatchRecordBook {
    * the log cannot be played here. Folds the log only after a restart, a
    * rewind or a write by the other server module graph.
    */
-  private stateAt(
+  stateAt(
     matchId: string,
     sequence: number,
     digest: string | null,
@@ -285,7 +305,7 @@ export class MatchRecordBook {
   }
 
   /** An event that cannot be played is still recorded, without a state. */
-  private tryStateAfter(
+  tryStateAfter(
     matchId: string,
     before: IGameState | null,
     event: IGameEvent,
@@ -355,62 +375,64 @@ export class MatchRecordBook {
    * played, to find the first entry this build understands differently.
    */
   check = (matchId: string): MatchRecordCheck => {
+    const record = this.read(matchId);
+    if (record === null) return { kind: 'unsigned' };
+    const { header, lastSequence, entries } = record;
+    return (
+      findBrokenEntry(entries, {
+        headerDigest: matchRecordHeaderDigest(header),
+        after: null,
+        lastSequence,
+      }) ?? {
+        kind: 'intact',
+        header,
+        stateDiffersAt: this.firstOtherState(matchId, entries),
+      }
+    );
+  };
+
+  /** The whole record as it is stored, or null for a match without one. */
+  read = (matchId: string): IStoredMatchRecord | null => {
     const record = this.recordRow(matchId);
-    if (!record?.header_json) return { kind: 'unsigned' };
-    const header = JSON.parse(record.header_json) as IMatchRecordHeader;
-    const rows = this.entries(matchId, 0);
-    const events = rows.map(parseEvent);
-    const broken = (
-      problem: Extract<MatchRecordCheck, { kind: 'broken' }>['problem'],
-      sequence: number,
-      detail: string,
-    ): MatchRecordCheck => ({
-      kind: 'broken',
-      problem,
-      sequence,
-      message: `Entry ${sequence} ${detail}.`,
-    });
-
-    let previous: string | null = null;
-    for (let index = 0; index < rows.length; index += 1) {
-      const row = rows[index];
-      if (row.sequence !== index) return broken('missing', index, 'is missing');
-      if (events[index].sequence !== index)
-        return broken(
-          'moved',
-          index,
-          `holds what was written as entry ${events[index].sequence}`,
-        );
-      if (index > record.last_sequence || row.digest === null)
-        return broken('changed', index, 'was added outside the game');
-      const digest = matchEventChainDigest(previous, events[index]);
-      if (digest !== row.digest)
-        return broken('changed', index, 'was changed after it was written');
-      previous = digest;
-    }
-    if (rows.length <= record.last_sequence)
-      return broken('missing', rows.length, 'is missing');
-
-    const headerDigest = matchRecordHeaderDigest(header);
-    // Every one, though the last covers the events before it: the state
-    // digest of an entry is covered only by the entry's own signature.
-    const forged = rows.find((row) => !signatureFits(row, headerDigest));
-    if (forged)
-      return broken('signature', forged.sequence, 'does not fit its signature');
+    if (!record?.header_json) return null;
     return {
-      kind: 'intact',
-      header,
-      stateDiffersAt: this.firstOtherState(matchId, rows, events),
+      header: JSON.parse(record.header_json) as IMatchRecordHeader,
+      lastSequence: record.last_sequence,
+      entries: this.entries(matchId, 0).map(entryOf),
     };
+  };
+
+  /** Writes entries that already carry their proof behind the newest one. */
+  add = (matchId: string, entries: readonly IProvenEntryRow[]): void => {
+    const insert = this.db.prepare(
+      `INSERT INTO mp_match_events
+         (match_id, sequence, event_json, ${ENTRY_PROOF_COLUMNS})
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    );
+    for (const entry of entries)
+      insert.run(
+        matchId,
+        entry.sequence,
+        entry.eventJson,
+        entry.digest,
+        entry.stateDigest,
+        entry.signer,
+        entry.signature,
+      );
+    this.db
+      .prepare(
+        `UPDATE mp_match_records SET last_sequence = last_sequence + ?
+          WHERE match_id = ?`,
+      )
+      .run(entries.length, matchId);
   };
 
   private firstOtherState(
     matchId: string,
-    rows: readonly IEntryRow[],
-    events: readonly IGameEvent[],
+    entries: readonly IMatchRecordEntry[],
   ): number | null {
     const states: IGameState[] = [];
-    for (const event of events) {
+    for (const { event } of entries) {
       const state = this.tryStateAfter(
         matchId,
         states[states.length - 1] ?? null,
@@ -420,45 +442,21 @@ export class MatchRecordBook {
       states.push(state);
     }
     const differs = (index: number): boolean => {
-      const recorded = rows[index].state_digest;
+      const recorded = entries[index].stateDigest;
       return (
         recorded !== null &&
         (states[index] === undefined ||
           digestRecordedState(states[index]) !== recorded)
       );
     };
-    const last = rows.length - 1;
+    const last = entries.length - 1;
     if (last < 0) return null;
     if (!differs(last)) {
-      const digest = rows[last].digest;
+      const { digest } = entries[last];
       if (digest !== null && states[last] !== undefined)
         this.held.set(matchId, { digest, state: states[last] });
       return null;
     }
-    return rows.findIndex((_, index) => differs(index));
-  }
-}
-
-function signatureFits(row: IEntryRow, headerDigest: string): boolean {
-  if (!row.signer || !row.signature || !row.digest) return false;
-  try {
-    return verify(
-      null,
-      matchEntrySigningBytes({
-        headerDigest,
-        sequence: row.sequence,
-        digest: row.digest,
-        stateDigest: row.state_digest,
-      }),
-      createPublicKey({
-        key: Buffer.from(row.signer, 'base64'),
-        format: 'der',
-        type: 'spki',
-      }),
-      Buffer.from(row.signature, 'base64'),
-    );
-  } catch {
-    // A signer or signature that is not even one.
-    return false;
+    return entries.findIndex((_, index) => differs(index));
   }
 }
