@@ -134,9 +134,14 @@ export const customCombatSnapshotSchema = mech
   })
   .strict();
 
+// A 'Mech with weapon quirks records them; records made before had no key.
+const mechSnapshot = customCombatSnapshotSchema.extend({
+  weaponQuirks: mech.shape.weaponQuirks,
+});
+
 // A LAM is that record with its type, which sets its Battle Value
 // (MegaMek 48fcb2f64 MekBVCalculator: bimodal LAMs keep ordinary Mek movement).
-const lamSnapshot = customCombatSnapshotSchema.extend({
+const lamSnapshot = mechSnapshot.extend({
   configuration: z.literal('LAM'),
   lamType: z.string().optional(),
 });
@@ -173,7 +178,6 @@ const nativeSnapshot = native
     mulId: true,
     role: true,
     sourceDefinition: true,
-    weaponQuirks: true,
     componentTechBases: true,
     crewSeats: true,
     // Same R2 OmniMek facts as the BattleMech snapshot above: not part of recorded vehicle or aerospace construction.
@@ -231,7 +235,7 @@ const aerospaceSnapshot = aerospaceSnapshotBase.refine(
 );
 
 const snapshotSchemas = [
-  customCombatSnapshotSchema,
+  mechSnapshot,
   lamSnapshot,
   vehicleSnapshot,
   aerospaceSnapshot,
@@ -249,20 +253,7 @@ const savedMechFields = {
     .extend({ paidTonnage: mechPaidTonnage })
     .strict(),
 };
-/**
- * A saved three-legged design over 100 tons stays out of combat. Loading a
- * superheavy catalog 'Mech into the editor can turn a shared ammunition slot
- * into weapons, so the saved copy of an Ares carries more guns than the Ares.
- */
-export function isSuperheavyTripodDesign(design: {
-  readonly configuration?: unknown;
-  readonly tonnage?: unknown;
-}): boolean {
-  return design.configuration === 'Tripod' && Number(design.tonnage) > 100;
-}
-const savedMech = customCombatSnapshotSchema
-  .extend(savedMechFields)
-  .refine((design) => !isSuperheavyTripodDesign(design));
+const savedMech = mechSnapshot.extend(savedMechFields);
 const savedLam = lamSnapshot.extend(savedMechFields);
 // Saved vehicles can state the combat default explicitly. The recorded
 // protocol has no jumpMP key. Only zero is equivalent to omitting it in
@@ -319,9 +310,15 @@ export function snapshotRefError(
     : 'family';
 }
 
-function stripLibrarySnapshotFields(
-  data: Record<string, unknown>,
-): Record<string, unknown> {
+function stripLibrarySnapshotFields({
+  weaponQuirks,
+  ...rest
+}: Record<string, unknown>): Record<string, unknown> {
+  // An empty list is no quirk: the record has no key for it.
+  const data =
+    weaponQuirks && Object.keys(weaponQuirks).length > 0
+      ? { ...rest, weaponQuirks }
+      : rest;
   const withoutRiscFalse =
     'riscHeatSinkOverrideKit' in data && data.riscHeatSinkOverrideKit !== true
       ? (({ riscHeatSinkOverrideKit: _absent, ...rest }) => rest)(data)
