@@ -14,7 +14,7 @@ import { encodeStl, readTriangles } from '../bodies/stlFile';
 const parts = hunchback();
 const mesh = parts.flatMap((part) => part.mesh);
 const pinned =
-  '83b28eb777af86364f232daf99b15e5288edea783c0f745aa8117418e05c777d';
+  'c2dfeb8e297ecb29e6b83df501f9710d7361e28cca7e7c3da98b293abf071ed8';
 
 const meshOf = (name: string): Mesh => {
   const found = parts.filter((part) => part.name === name);

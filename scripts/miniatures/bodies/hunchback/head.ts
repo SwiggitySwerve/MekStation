@@ -33,7 +33,7 @@ function across(outline: readonly Point2[], z: number): Point2 {
 /** Three-sided cab: a front pane that leans back between two swept ones. */
 export function head(part: AddPart): void {
   part(
-    'hd-frame-neck',
+    'ct-frame-neck',
     shell([
       [83, -5.8, 6.2, -6, 10.6, 2],
       [87.4, -5.8, 5.6, -6, 11, 2],
@@ -93,10 +93,10 @@ export function head(part: AddPart): void {
       );
     }
   }
-  part('hd-chin', box(-3.9, 3.9, 10, 15, 83.4, 85.5, 0.35));
+  part('ct-cab-sill', box(-3.9, 3.9, 10, 15, 83.4, 85.5, 0.35));
   // Roof: escape hatch with its boss, and two rails toward the rear.
   part('hd-hatch', panel([0, 1.6, 95.5], [0, 0, 1], [5.4, 8.4], 0.6, 1.5));
-  part('hd-hatch-boss', zdrum([0, 2.4, 96.2], 1.7, 1.1, 14));
+  part('hd-hatch-boss', zdrum([0, 2.2, 96.2], 1.7, 1.1, 14));
   part('hd-frame-hatch', box(-1.5, 1.5, -2, -1.1, 95.6, 96.35, 0.15));
   for (const [i, x] of [4.6, -4.9].entries())
     part('hd-rail-' + i, box(x - 0.65, x + 0.65, -7.4, 3.6, 93.4, 96, 0.35));
@@ -107,14 +107,14 @@ export function head(part: AddPart): void {
     shell(
       [
         [89.8, -8.4, -4.6, -5.6, 1, 1],
-        [94, -10.5, -4.8, -6.4, 4.4, 1.2],
-        [98.4, -10.5, -4.9, -6.4, 4.4, 1.2],
-        [99.4, -9.7, -5.7, -5.6, 3.6, 1.2],
+        [93.6, -10.6, -4.6, -6.4, 4.4, 0.6],
+        [98.9, -10.6, -4.6, -6.4, 4.4, 0.6],
+        [99.7, -9.9, -5.3, -5.6, 3.7, 0.6],
       ],
       { bevel: 0.32 },
     ),
   );
-  const eye: Vec3 = [-7.65, 4.4, 96.7];
+  const eye: Vec3 = [-7.6, 4.4, 96.4];
   part(
     'hd-scope-rim',
     facePart(eye, [0, 1, 0], ring(1.25, 1.95, 0.75, 0.18, 16)),
@@ -127,9 +127,9 @@ export function head(part: AddPart): void {
     'hd-scope-band',
     shell(
       [
-        [93.2, -10.9, -4.9, -3.4, -1.2, 0.5],
-        [98.9, -10.9, -5, -3.4, -1.2, 0.5],
-        [99.75, -10, -5.6, -3.1, -1.5, 0.5],
+        [93.2, -10.9, -4.4, -3.4, -1.2, 0.5],
+        [99.2, -10.9, -4.4, -3.4, -1.2, 0.5],
+        [99.95, -10.1, -5.1, -3.1, -1.5, 0.5],
       ],
       { bevel: 0.22 },
     ),

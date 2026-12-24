@@ -211,7 +211,7 @@ function shin(put: AddPart): void {
   );
   put(
     'frame-band-pin',
-    facePart([4.3, 5.5, 4.6], [0.3, 1, 0], drum(0.65, 0.7, 10)),
+    facePart([4.3, 5.6, 6.5], [0.3, 1, 0], drum(0.65, 0.7, 10)),
   );
   // Long knee shield: bends over the joint and lies on the calf.
   put(
