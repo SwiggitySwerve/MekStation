@@ -122,14 +122,14 @@ function LamModeSelector({
 }: LamModeSelectorProps): React.ReactElement {
   return (
     <div className="mb-4 flex justify-center">
-      <div className="bg-surface-subtle inline-flex rounded-lg p-1">
+      <div className="bg-surface-raised inline-flex rounded-lg p-1">
         {LAM_MODES.map((mode) => (
           <button
             key={mode}
             onClick={() => onModeChange(mode)}
             className={`rounded px-3 py-1.5 text-sm font-medium transition-colors ${
               currentMode === mode
-                ? 'bg-accent text-white'
+                ? 'bg-accent text-on-accent'
                 : 'text-text-theme-secondary hover:text-white'
             }`}
           >

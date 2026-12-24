@@ -117,10 +117,11 @@
   overflow: auto;
   pointer-events: auto;
 }
+/* Below the camera buttons, so it covers none of them. */
 .automaticSteps {
   position: absolute;
   top: calc(
-    max(var(--edge), env(safe-area-inset-top)) + var(--tool-step) + 6px
+    max(var(--edge), env(safe-area-inset-top)) + var(--camera-space) + 6px
   );
   left: max(var(--edge), env(safe-area-inset-left));
   z-index: 21;
@@ -190,13 +191,8 @@
       max(var(--edge), env(safe-area-inset-left)) + var(--tool-step) + 4px
     );
   }
-  /* Below the camera buttons, which stand in a column here. Folded, the
-     strip continues that column, so it covers no unit the map has framed. */
-  .automaticSteps {
-    top: calc(
-      max(var(--edge), env(safe-area-inset-top)) + var(--camera-space) + 6px
-    );
-  }
+  /* Folded, the strip continues the camera column, so it covers no unit the
+     map has framed. */
   .automaticSteps [data-folded] {
     border-radius: 22px;
   }

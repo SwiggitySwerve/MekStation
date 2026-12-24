@@ -38,7 +38,7 @@ export function QuickGameModels({
       <input
         type="search"
         aria-label="Search 3D units"
-        className="bg-surface-theme text-text-theme-primary border-border-theme min-h-11 w-full rounded border px-3 text-sm"
+        className="bg-surface-base text-text-theme-primary border-border-theme min-h-11 w-full rounded border px-3 text-sm"
         placeholder="Search chassis or variant"
         value={query}
         onChange={(event) => {

@@ -28,7 +28,14 @@ export interface IParsedUnitFields extends Readonly<
   Pick<IUnitContract, 'quirks' | 'weaponQuirks'>
 > {
   readonly engine?: { type?: string; rating?: number };
-  readonly movement?: { walkMP?: number; runMP?: number; jumpMP?: number };
+  readonly movement?: {
+    walkMP?: number;
+    runMP?: number;
+    jumpMP?: number;
+    /** A vehicle cruises and flanks where a 'Mech walks and runs. */
+    cruiseMP?: number;
+    flankMP?: number;
+  };
   readonly armor?: Record<string, number>;
   readonly totalArmor?: number;
   readonly equipment?: IDetailEquipmentRow[];
@@ -84,7 +91,15 @@ function parseMovement(
           typeof armorType === 'string' ? armorType : undefined,
         )
       : undefined);
-  return { walkMP, runMP, jumpMP };
+  const cruiseMP = asNumber(movement.cruiseMP);
+  const flankMP = asNumber(movement.flankMP);
+  return {
+    walkMP,
+    runMP,
+    jumpMP,
+    ...(cruiseMP !== undefined && { cruiseMP }),
+    ...(flankMP !== undefined && { flankMP }),
+  };
 }
 
 function armorPoints(value: unknown): number {
@@ -98,7 +113,9 @@ function parseArmor(
   parsed: Dict,
 ): Pick<IParsedUnitFields, 'armor' | 'totalArmor'> {
   const allocation =
-    asDict(asDict(parsed.armor)?.allocation) ?? asDict(parsed.armorAllocation);
+    asDict(asDict(parsed.armor)?.allocation) ??
+    asDict(asDict(parsed.armor)?.byLocation) ??
+    asDict(parsed.armorAllocation);
   if (!allocation) {
     return { totalArmor: asNumber(parsed.totalArmorPoints) };
   }

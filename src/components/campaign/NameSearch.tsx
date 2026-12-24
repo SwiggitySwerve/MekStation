@@ -133,7 +133,7 @@ export function NameSearch({
         onChange={(event) => type(event.target.value)}
         onKeyDown={handleKeyDown}
         onBlur={() => setQuery(null)}
-        className="border-border-theme bg-background-theme text-text-theme-primary placeholder-text-theme-secondary mt-1 min-h-11 w-full rounded border px-3 py-2 font-mono text-sm"
+        className="border-border-theme bg-surface-deep text-text-theme-primary placeholder-text-theme-secondary mt-1 min-h-11 w-full rounded border px-3 py-2 font-mono text-sm"
         data-testid={testId}
       />
       {isOpen ? (

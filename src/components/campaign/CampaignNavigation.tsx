@@ -218,7 +218,7 @@ export function CampaignNavigation({
     const menuClassName = `block rounded px-3 py-2 text-sm transition-colors ${
       isActive
         ? 'bg-accent/10 text-accent font-semibold'
-        : 'text-text-theme-secondary hover:bg-surface-hover hover:text-text-theme-primary font-medium'
+        : 'text-text-theme-secondary hover:bg-surface-raised hover:text-text-theme-primary font-medium'
     }`;
 
     return (
@@ -268,7 +268,7 @@ export function CampaignNavigation({
           className={`flex cursor-pointer list-none items-center gap-2 rounded px-3 py-2 text-sm transition-colors marker:content-none [&::-webkit-details-marker]:hidden ${
             isActive
               ? 'bg-accent/10 text-accent font-semibold'
-              : 'text-text-theme-secondary hover:bg-surface-hover hover:text-text-theme-primary font-medium'
+              : 'text-text-theme-secondary hover:bg-surface-raised hover:text-text-theme-primary font-medium'
           }`}
           data-testid={testId}
         >
@@ -285,7 +285,7 @@ export function CampaignNavigation({
             v
           </span>
         </summary>
-        <div className="border-border-theme bg-surface-primary absolute top-full left-0 z-30 mt-2 hidden min-w-56 flex-col gap-1 rounded-md border p-2 shadow-lg group-open:flex">
+        <div className="border-border-theme bg-surface-base absolute top-full left-0 z-30 mt-2 hidden min-w-56 flex-col gap-1 rounded-md border p-2 shadow-lg group-open:flex">
           {groupTabs.map((tab) => renderTab(tab, 'menu'))}
         </div>
       </details>

@@ -362,7 +362,11 @@ function hasStackingViolation(
     }
     // Sequenced matches deliberately disallow the mixed-unit stops permitted
     // by Compute.java:686-727 (48fcb2f64). Overflight and transit are separate.
-    if (rules?.sequencedTurns) return true;
+    // Infantry may still stop with an enemy, or no squad could reach the legs
+    // it attacks (Compute.java:6126-6218); the limits below then apply.
+    const infantryMeetsEnemy =
+      mover.isInfantry && other.unit.side !== mover.unit.side;
+    if (rules?.sequencedTurns && !infantryMeetsEnemy) return true;
     if (mover.isStackingMek && other.isStackingMek) {
       const grappledExempt =
         mover.isMek &&
