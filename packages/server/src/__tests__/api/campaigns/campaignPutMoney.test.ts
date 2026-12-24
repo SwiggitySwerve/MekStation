@@ -1,0 +1,295 @@
+/**
+ * The item PUT prices every trade of a save again from the record it stores.
+ * Each row alters what an honest page would send, through the real route.
+ */
+import type { NextApiRequest, NextApiResponse } from 'next';
+
+import { createMocks, type Body } from 'node-mocks-http';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+
+import type { ICampaign } from '@/types/campaign/Campaign';
+import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
+import type { IPartsInventoryItem } from '@/types/campaign/PartsInventory';
+import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
+
+import { companyPartPrice } from '@/lib/campaign/contracts/employerSupport';
+import {
+  partSalePrice,
+  sellPartsFromCampaign,
+} from '@/lib/campaign/markets/partSale';
+import { purchaseUnit } from '@/lib/campaign/markets/unitMarket';
+import { sellUnitFromCampaign } from '@/lib/campaign/markets/unitSale';
+import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
+import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
+import { payForOrder, refundOrder } from '@/lib/campaign/repair/orderPayment';
+import { recordTransaction } from '@/lib/finances/FinanceService';
+import idHandler from '@/pages/api/campaigns/[id]';
+import { storedSalePrice } from '@/services/campaignPersistence/storedSalePrice';
+import {
+  getSQLiteService,
+  resetSQLiteService,
+} from '@/services/persistence/SQLiteService';
+import { AvailabilityRating } from '@/types/campaign/acquisition/acquisitionTypes';
+import { TransactionType } from '@/types/campaign/enums/TransactionType';
+import {
+  UnitMarketRarity,
+  UnitMarketType,
+} from '@/types/campaign/markets/marketTypes';
+import { Money } from '@/types/campaign/Money';
+
+import { useCampaignE2eEnvironment } from './campaignE2eEnvironment';
+
+type Roster = NonNullable<Parameters<typeof buildSerializedCampaign>[3]>;
+
+const LOCUST = {
+  unitId: 'unit-a',
+  unitRef: 'locust-lct-1v',
+  unitSource: 'canonical',
+  unitName: 'Locust LCT-1V',
+  chassisVariant: 'LCT-1V',
+  readiness: 'Ready',
+} as const;
+
+const OFFER = {
+  id: 'umo-1',
+  unitId: 'locust-lct-1v',
+  unitName: 'Locust LCT-1V',
+  rarity: UnitMarketRarity.UNCOMMON,
+  marketType: UnitMarketType.OPEN,
+  quality: 'C',
+  pricePercent: 100,
+  baseCost: 1_512_400,
+  expirationDate: '3025-07-31',
+} as const;
+
+const LASERS: IPartsInventoryItem = {
+  inventoryId: 'lot-1',
+  partId: 'Medium Laser',
+  partName: 'Medium Laser',
+  quantity: 4,
+  source: 'acquisition',
+  acquiredAt: '3025-01-01T00:00:00.000Z',
+};
+
+const base = (): ICampaignWithCommand => {
+  const campaign = buildPopulatedCampaign();
+  const root = campaign.forces.get(campaign.rootForceId)!;
+  return {
+    ...campaign,
+    id: 'money',
+    forces: new Map([[root.id, { ...root, unitIds: ['unit-a'] }]]),
+    finances: { ...campaign.finances, balance: new Money(5_000_000) },
+    unitMarket: [OFFER],
+    partsInventory: [LASERS],
+  };
+};
+
+const roster = (units: readonly object[]): Roster =>
+  ({
+    campaignId: 'money',
+    pilots: [],
+    units,
+    missions: [],
+  }) as unknown as Roster;
+
+const envelope = (
+  campaign: ICampaign,
+  units: readonly object[] = [LOCUST],
+): SerializedCampaign =>
+  buildSerializedCampaign(campaign, 'device', 1, roster(units));
+
+async function put(
+  record: SerializedCampaign,
+  baseVersion: number,
+): Promise<{ status: number; body: { code?: string; error?: string } }> {
+  const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
+    method: 'PUT',
+    query: { id: 'money' },
+    body: { envelope: record, baseVersion } as unknown as Body,
+  });
+  await idHandler(req, res);
+  return {
+    status: res._getStatusCode(),
+    body: res._getJSONData() as { code?: string; error?: string },
+  };
+}
+
+useCampaignE2eEnvironment();
+
+let folder: string;
+beforeEach(async () => {
+  folder = await mkdtemp(path.join(tmpdir(), 'put-money-'));
+  resetSQLiteService();
+  getSQLiteService({ path: path.join(folder, 'campaigns.db') }).initialize();
+});
+afterEach(async () => {
+  resetSQLiteService();
+  await rm(folder, { recursive: true, force: true });
+});
+
+const sold = (price: number) => (campaign: ICampaign) => ({
+  ...campaign,
+  ...sellUnitFromCampaign(campaign, LOCUST, price),
+});
+const order = (id: string) => ({
+  id,
+  partId: 'medium-laser',
+  partName: 'Medium Laser',
+  quantity: 2,
+  availability: AvailabilityRating.C,
+  isConsumable: false,
+  status: 'pending' as const,
+  attempts: 0,
+});
+const ordered = (price: number) => (campaign: ICampaign) => ({
+  ...campaign,
+  finances: payForOrder(campaign, {
+    orderId: 'o-1',
+    price,
+    type: TransactionType.PartPurchase,
+    description: 'Ordered 2 Medium Laser',
+  }),
+  shoppingList: { items: [order('o-1')] },
+});
+const refunded = (price: number) => (campaign: ICampaign) => ({
+  ...campaign,
+  finances: refundOrder(campaign, {
+    orderId: 'o-1',
+    price,
+    description: 'Cancelled',
+  }),
+  shoppingList: { items: [] },
+});
+const income = (campaign: ICampaign) => ({
+  ...campaign,
+  finances: recordTransaction(campaign.finances, {
+    id: 'tx-day',
+    type: TransactionType.Income,
+    amount: new Money(1_000),
+    date: campaign.currentDate,
+    description: 'Contract pay',
+  }),
+});
+
+/** An honest change, and the same change altered in the company's favour. */
+it('takes honest money changes and refuses altered ones, saving nothing', async () => {
+  const start = base();
+  expect((await put(envelope(start), 0)).status).toBe(200);
+
+  const price = storedSalePrice(start, LOCUST)!;
+  expect(price).toBeGreaterThan(0);
+  const lasers = partSalePrice(start, 'medium-laser', 2);
+  expect(lasers).toBeGreaterThan(0);
+  const two = companyPartPrice(start, 'medium-laser', 2);
+  const bought = purchaseUnit(start, 'umo-1', []).campaign!;
+  const gained = { ...LOCUST, unitId: 'bought-umo-1' };
+  const richer = (campaign: ICampaign, by: number): ICampaign => ({
+    ...campaign,
+    finances: {
+      ...campaign.finances,
+      balance: campaign.finances.balance.add(new Money(by)),
+    },
+  });
+  const cheaper = (campaign: ICampaign, id: string): ICampaign => {
+    const entry = campaign.finances.transactions.find((tx) => tx.id === id)!;
+    return richer(
+      {
+        ...campaign,
+        finances: {
+          ...campaign.finances,
+          transactions: campaign.finances.transactions.map((tx) =>
+            tx === entry ? { ...tx, amount: new Money(1) } : tx,
+          ),
+        },
+      },
+      entry.amount.amount - 1,
+    );
+  };
+  const sale = {
+    ...start,
+    ...sellPartsFromCampaign(start, 'medium-laser', 2),
+  };
+
+  const altered: [string, SerializedCampaign, RegExp][] = [
+    ['a balance nothing explains', envelope(richer(start, 1_000)), /balance/],
+    ['an old entry made cheaper', envelope(cheaper(start, 'txn-2')), /Earlier/],
+    [
+      'an old entry dropped',
+      envelope({ ...start, finances: { ...start.finances, transactions: [] } }),
+      /Earlier/,
+    ],
+    [
+      'a unit bought for less',
+      envelope(cheaper(bought, 'tx-purchase-umo-1'), [LOCUST, gained]),
+      /paid for/,
+    ],
+    ['a unit nobody paid for', envelope(start, [LOCUST, gained]), /paid for/],
+    [
+      'a unit nobody offered',
+      envelope(start, [LOCUST, { ...LOCUST, unitId: 'bought-umo-9' }]),
+      /Offer not found/,
+    ],
+    ['a unit sold too dear', envelope(sold(price + 1)(start), []), /sells for/],
+    ['a sold unit that stays', envelope(sold(price)(start)), /still here/],
+    [
+      'parts that stay in stores',
+      envelope({ ...sale, partsInventory: [LASERS] }),
+      /worth/,
+    ],
+    ['an order at half price', envelope(ordered(two / 2)(start)), /order/],
+    ['a refund without an order', envelope(refunded(500)(start)), /refund/],
+  ];
+  for (const [what, record, reason] of altered) {
+    const { status, body } = await put(record, 1);
+    expect([what, status, body.code]).toEqual([what, 403, 'MONEY_MISMATCH']);
+    expect(body.error).toMatch(reason);
+  }
+
+  const honest: [string, SerializedCampaign][] = [
+    ['pay of a day', envelope(income(start))],
+    ['a purchase', envelope(bought, [LOCUST, gained])],
+    ['a unit sale', envelope(sold(price)(start), [])],
+    ['a part sale', envelope(sale)],
+    ['an order', envelope(ordered(two)(start))],
+    [
+      'an order cancelled before the save',
+      envelope(refunded(two)(ordered(two)(start))),
+    ],
+  ];
+  // Each is judged against the same stored record, on a database of its own.
+  for (const [what, record] of honest) {
+    resetSQLiteService();
+    const file = `${what.replaceAll(' ', '-')}.db`;
+    getSQLiteService({ path: path.join(folder, file) }).initialize();
+    expect((await put(envelope(start), 0)).status).toBe(200);
+    expect([what, (await put(record, 1)).status]).toEqual([what, 200]);
+  }
+});
+
+it('answers a stale save with the stored record, not with a money refusal', async () => {
+  const start = base();
+  await put(envelope(start), 0);
+  expect((await put(envelope(income(start)), 1)).status).toBe(200);
+  expect((await put(envelope(start), 1)).status).toBe(409);
+});
+
+it('refunds an order of an earlier save once', async () => {
+  const start = base();
+  const two = companyPartPrice(start, 'medium-laser', 2);
+  await put(envelope(start), 0);
+  const waiting = ordered(two)(start);
+  expect((await put(envelope(waiting), 1)).status).toBe(200);
+  const kept = {
+    ...refunded(two)(waiting),
+    shoppingList: waiting.shoppingList,
+  };
+  expect((await put(envelope(kept), 2)).body.error).toMatch(
+    /refunded and kept/,
+  );
+  const cancelled = refunded(two)(waiting);
+  expect((await put(envelope(cancelled), 2)).status).toBe(200);
+  const twice = refunded(two)(cancelled);
+  expect((await put(envelope(twice), 3)).status).toBe(403);
+});

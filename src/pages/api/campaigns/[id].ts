@@ -29,7 +29,9 @@
  *          takes a unit fighting in this session's battle off the roster is
  *          refused `403` with code `UNIT_IN_BATTLE`. A save with a new order
  *          for a part the campaign's options rule out is refused `403` with
- *          code `PART_NOT_ALLOWED` (`orderableParts`). Every refusal writes
+ *          code `PART_NOT_ALLOWED` (`orderableParts`), and one whose money
+ *          does not follow from the stored record with `MONEY_MISMATCH`
+ *          (`savedMoneyRefusal`). Every refusal writes
  *          nothing and tells the live host nothing.
  * DELETE — removes the server record; `204`. Idempotent. While a live
  *          co-op host holds the campaign, everyone is refused: no usable
@@ -66,6 +68,7 @@ import { getOrCreateHostInstanceId } from '@/lib/campaign/authority/campaignHost
 import { saveCampaignRecordThroughJournal } from '@/lib/campaign/authority/campaignRecordJournalSave';
 import { saveOrdinaryCampaign } from '@/lib/campaign/authority/newCampaignRules';
 import { resolveCampaignAuthorityFromStores } from '@/lib/campaign/authority/resolveCampaignAuthorityFromStores';
+import { savedMoneyRefusal } from '@/lib/campaign/finances/savedMoneyRefusal';
 import { isCampaignJournalAuthorityEnabled } from '@/lib/campaign/sync/campaignJournalAuthorityEnabled';
 import { EXPECTED_HEAD_RESYNC_ACTION } from '@/lib/events/journal/EventHistoryExpectedHead';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
@@ -84,6 +87,7 @@ import {
 } from '@/services/campaignPersistence/CampaignPersistenceService';
 import { CampaignAssignmentError } from '@/services/campaignPersistence/captureAssignedConstructions';
 import { findSoloWorkspace } from '@/services/campaignPersistence/SoloWorkspaceStore';
+import { storedSalePrice } from '@/services/campaignPersistence/storedSalePrice';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 
 /**
@@ -177,12 +181,16 @@ const UNIT_IN_BATTLE = 'UNIT_IN_BATTLE';
 /** Why a save with an order the campaign's options rule out is refused. */
 const PART_NOT_ALLOWED = 'PART_NOT_ALLOWED';
 
-type PartOrderRefusal = {
+/** Why a save whose money does not follow from the stored record is refused. */
+const MONEY_MISMATCH = 'MONEY_MISMATCH';
+
+type TradeRefusal = {
   error: string;
   kind: 'refused';
-  code: typeof PART_NOT_ALLOWED;
-  reason: 'part-not-allowed';
-};
+} & (
+  | { code: typeof PART_NOT_ALLOWED; reason: 'part-not-allowed' }
+  | { code: typeof MONEY_MISMATCH; reason: 'money-mismatch' }
+);
 
 /** The typed body of a `401`/`403` live-write refusal. */
 type LiveWriteRefusal = {
@@ -308,7 +316,7 @@ export default async function handler(
     | ConflictResponse
     | ErrorResponse
     | LiveWriteRefusal
-    | PartOrderRefusal
+    | TradeRefusal
   >,
 ): Promise<void> {
   if (req.method === 'GET') varyByLifecycleRules(res);
@@ -456,6 +464,25 @@ export default async function handler(
           kind: 'refused',
           code: PART_NOT_ALLOWED,
           reason: 'part-not-allowed',
+        });
+        return;
+      }
+
+      // A stale save is answered below with the stored record instead.
+      const moneyRefusal =
+        stored.kind === 'ok' &&
+        stored.record.version === body.baseVersion &&
+        savedMoneyRefusal(
+          stored.record.body,
+          body.envelope.body,
+          storedSalePrice,
+        );
+      if (moneyRefusal) {
+        res.status(403).json({
+          error: moneyRefusal,
+          kind: 'refused',
+          code: MONEY_MISMATCH,
+          reason: 'money-mismatch',
         });
         return;
       }

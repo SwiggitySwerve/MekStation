@@ -97,8 +97,11 @@ export default function AcquisitionsPage(): React.ReactElement {
     setActionTick((tick) => tick + 1);
   };
 
-  const handleSell = (partId: string, quantity: number): void => {
-    const result = sellParts(partId, quantity);
+  const handleSell = async (
+    partId: string,
+    quantity: number,
+  ): Promise<void> => {
+    const result = await sellParts(partId, quantity);
     setActionError(
       result.applied ? null : (result.reason ?? 'The parts were not sold.'),
     );
@@ -173,7 +176,7 @@ export default function AcquisitionsPage(): React.ReactElement {
           refusalFor={(partId, quantity) =>
             partSaleRefusal(campaign, partId, quantity, isAdvancing)
           }
-          onSell={handleSell}
+          onSell={(partId, quantity) => void handleSell(partId, quantity)}
         />
       )}
       {dayWarnings.dialog}
