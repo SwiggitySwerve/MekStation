@@ -160,7 +160,7 @@ export default function GamesListPage(): React.ReactElement {
         <div className="flex flex-wrap gap-2">
           {[
             guidedBattleLink,
-            { href: '/gameplay/games/demo/replay', label: 'Watch demo replay' },
+            { href: '/gameplay/games/demo/replay', label: 'Watch Demo Replay' },
           ].map(({ href, label }) => (
             <Link
               key={href}
@@ -195,7 +195,7 @@ export default function GamesListPage(): React.ReactElement {
               Create or join a peer-to-peer lobby.
             </p>
           </div>
-          <div className="flex flex-col gap-2 sm:flex-row">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
             <Button
               onClick={handleCreateNetworked}
               disabled={p2pDisabled}
@@ -203,7 +203,7 @@ export default function GamesListPage(): React.ReactElement {
             >
               Create Lobby
             </Button>
-            <div className="flex gap-2">
+            <div className="flex items-center gap-2">
               <div className="w-48 min-w-0">
                 <Input
                   aria-label="Networked 1v1 room code"

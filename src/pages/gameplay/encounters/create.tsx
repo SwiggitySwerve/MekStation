@@ -121,7 +121,7 @@ export default function CreateEncounterPage(): React.ReactElement {
         </Card>
 
         {/* Template Selection */}
-        <Card className="mb-6">
+        <section className="mb-6">
           <CardSection title="Scenario Template" className="mb-4" />
           <p className="text-text-theme-secondary mb-4 text-sm">
             Choose a template to pre-configure map size, victory conditions, and
@@ -161,7 +161,7 @@ export default function CreateEncounterPage(): React.ReactElement {
               Clear Template Selection
             </Button>
           )}
-        </Card>
+        </section>
 
         <Notice className="mb-6">{error}</Notice>
 

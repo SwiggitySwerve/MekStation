@@ -94,7 +94,7 @@ describe('GamesListPage real match history', () => {
     );
     expect(screen.queryByTestId('game-card-demo')).not.toBeInTheDocument();
     expect(
-      screen.getByRole('link', { name: 'Watch demo replay' }),
+      screen.getByRole('link', { name: 'Watch Demo Replay' }),
     ).toHaveAttribute('href', '/gameplay/games/demo/replay');
     fireEvent.click(screen.getByTestId('new-game-btn'));
     expect(mockRouterPush).toHaveBeenCalledWith('/gameplay/games/demo');

@@ -13,6 +13,7 @@ import {
 import {
   Card,
   buttonClasses,
+  CardSection,
   Notice,
   PageError,
   PageLayout,
@@ -143,9 +144,7 @@ export function EncounterForcesCard({
 }: EncounterForcesCardProps): React.ReactElement {
   return (
     <Card data-testid="forces-card">
-      <h2 className="text-text-theme-primary mb-4 text-lg font-medium">
-        Forces
-      </h2>
+      <CardSection title="Forces" className="mb-4" />
 
       <div className="mb-4" data-testid="player-force-section">
         <h3 className="text-text-theme-secondary mb-2 text-sm font-medium">
@@ -261,9 +260,7 @@ export function EncounterBattleSettingsCard({
 }: EncounterBattleSettingsCardProps): React.ReactElement {
   return (
     <Card data-testid="battle-settings-card">
-      <h2 className="text-text-theme-primary mb-4 text-lg font-medium">
-        Battle Settings
-      </h2>
+      <CardSection title="Battle Settings" className="mb-4" />
 
       {template && (
         <div

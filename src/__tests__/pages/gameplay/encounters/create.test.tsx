@@ -82,7 +82,7 @@ describe('CreateEncounterPage navigation', () => {
     const duel = screen.getByRole('button', { name: 'Duel' });
     duel.focus();
     await user.keyboard('{Enter}');
-    expect(duel).toHaveAttribute('aria-pressed', 'true');
+    expect(duel.getAttribute('aria-pressed')).toBe('true');
 
     await user.click(screen.getByTestId('submit-encounter-btn'));
     await waitFor(() =>
