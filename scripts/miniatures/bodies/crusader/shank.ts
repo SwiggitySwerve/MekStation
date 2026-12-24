@@ -111,13 +111,19 @@ export function shank(put: AddPart): void {
     'frame-calf-window-upper',
     tile([7.3, 5.05, 18.6], [0.25, 1, 0.22], 1.6, 3.6, 0.12, 0.05),
   );
-  put(
-    'calf-inner-panel-upper',
-    tile([-7.65, -2.4, 17], [-1, 0, 0], 5.4, 3.6, 0.35, 0.5),
+  grille(
+    put,
+    'calf-inner-vent-upper',
+    [-7.65, -2.2, 17.2],
+    [-1, 0, 0],
+    [6.2, 4],
   );
-  put(
-    'calf-inner-panel',
-    tile([-7.65, -3.6, 8.6], [-1, 0, 0], 6.4, 3.6, 0.35, 0.5),
+  grille(
+    put,
+    'calf-inner-vent-lower',
+    [-7.65, -3.2, 8.6],
+    [-1, 0, 0],
+    [6.6, 3.9],
   );
   put(
     'frame-calf-core',

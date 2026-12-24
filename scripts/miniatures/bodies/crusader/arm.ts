@@ -118,14 +118,14 @@ export function arm(add: AddPart, s: Side): void {
     );
   const fore: AddPart = (tag, m) => part(tag, place(m, { at: elbow }));
   gauntlet(fore);
-  const wrist: Vec3 = [elbow[0] - 2.9, elbow[1] + 22, elbow[2] - 5.9];
+  const wrist: Vec3 = [elbow[0] - 3.9, elbow[1] + 22, elbow[2] - 8.2];
   fist(part, 'hand-', wrist, [wrist[0], elbow[1], wrist[2]], 1, 1.1);
   fore(
     'frame-cuff',
     shell([
-      [-9.6, -6.6, 1, 13, 22.8, 0.8],
-      [-2.4, -6.6, 1, 13, 22.8, 0.8],
+      [-11.8, -7, 0.2, 13, 22.8, 0.8],
+      [-2.4, -7, 0.2, 13, 22.8, 0.8],
     ]),
   );
-  fore('cuff-tab', tile([-6.75, 14.6, 1.8], [-1, 0, 0.1], 5.2, 2.4, 0.4, 0.25));
+  fore('cuff-tab', tile([-7.1, 14.6, 1.8], [-1, 0, 0.1], 5.2, 2.4, 0.4, 0.25));
 }
