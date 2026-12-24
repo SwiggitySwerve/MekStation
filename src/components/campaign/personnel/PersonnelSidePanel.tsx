@@ -27,6 +27,7 @@ import { usePilotById } from '@/stores/usePilotStore';
 
 import { CrewAssignmentPanel } from './CrewAssignmentPanel';
 import { ImplantShop } from './ImplantShop';
+import { LeadershipSkill } from './LeadershipSkill';
 import { ServicePanel } from './ServicePanel';
 
 // =============================================================================
@@ -95,7 +96,10 @@ export function PersonnelSidePanel({
       );
     }
     return (
-      <PilotProgressionPanel pilot={pilot} campaignTerms={campaignTerms} />
+      <>
+        <PilotProgressionPanel pilot={pilot} campaignTerms={campaignTerms} />
+        <LeadershipSkill pilotId={pilotId} />
+      </>
     );
   };
 

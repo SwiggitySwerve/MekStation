@@ -13,6 +13,10 @@ import {
 } from '@/lib/campaign/personnel/statusRules';
 import { secondJobsFor } from '@/lib/campaign/personnel/supportSkills';
 import { staffTraining } from '@/lib/campaign/progression/serviceExperience';
+import {
+  leadershipRefusal,
+  leadershipTraining,
+} from '@/lib/campaign/turnover/leadership';
 import { buildPilotLookup } from '@/lib/campaign/utils/pilotLookup';
 import { usePilotStore } from '@/stores/usePilotStore';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
@@ -152,4 +156,73 @@ export function trainStaff(pilotId: string): ICommandActionResult {
       return `They need ${next.cost} experience and have ${entry.xp}.`;
     return { experienceLevel: next.level, xp: entry.xp - next.cost };
   });
+}
+
+/** People whose Leadership price is on its way to their pilot record. */
+const payingForLeadership = new Set<string>();
+
+/**
+ * Spend experience on the next Leadership level. Someone with a pilot record
+ * pays from it, by its server route; anyone else pays from their roster entry.
+ * The level itself is kept on the roster entry.
+ */
+export async function trainLeadership(
+  pilotId: string,
+): Promise<ICommandActionResult> {
+  let record: { level: number; terms: object } | undefined;
+  const result = changePerson(pilotId, (entry, { campaign, pilots }) => {
+    const refusal = leadershipRefusal(entry);
+    if (refusal) return refusal;
+    const next = leadershipTraining(entry, campaign.options);
+    if (!next) return 'Their Leadership is as high as it goes.';
+    if (pilots.has(pilotId)) {
+      record = {
+        level: entry.leadership ?? 0,
+        terms: {
+          xpCostMultiplier: campaign.options.xpCostMultiplier,
+          traits: entry.traits,
+        },
+      };
+      return 'Paying from the pilot record.';
+    }
+    if (entry.xp < next.cost)
+      return `They need ${next.cost} experience and have ${entry.xp}.`;
+    return { leadership: next.level, xp: entry.xp - next.cost };
+  });
+  return record ? payFromRecord(pilotId, record) : result;
+}
+
+/** Have the server take the price, then give the roster entry the level. */
+async function payFromRecord(
+  pilotId: string,
+  { level, terms }: { level: number; terms: object },
+): Promise<ICommandActionResult> {
+  if (payingForLeadership.has(pilotId))
+    return { applied: false, reason: 'Already being paid for.' };
+  payingForLeadership.add(pilotId);
+  const { campaignId } = useCampaignRosterStore.getState();
+  try {
+    const response = await fetch(`/api/pilots/${pilotId}/train-leadership`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ level, campaign: terms }),
+    });
+    const answer = (await response.json()) as { error?: string };
+    if (!response.ok)
+      return {
+        applied: false,
+        reason: answer.error ?? 'Leadership was not raised.',
+      };
+    const roster = useCampaignRosterStore.getState();
+    if (roster.campaignId === campaignId) {
+      roster.applyPilotPatches(new Map([[pilotId, { leadership: level + 1 }]]));
+      useCampaignPersistenceStore.getState().markDirty();
+    }
+    await usePilotStore.getState().loadPilots();
+    return { applied: true };
+  } catch {
+    return { applied: false, reason: 'The pilot record could not be reached.' };
+  } finally {
+    payingForLeadership.delete(pilotId);
+  }
 }
