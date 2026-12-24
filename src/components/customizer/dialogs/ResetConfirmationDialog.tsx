@@ -196,7 +196,11 @@ export function ResetConfirmationDialog({
               <Button type="button" variant="ghost" onClick={handleBack}>
                 Back
               </Button>
-              <Button type="button" variant="danger" onClick={handleConfirm}>
+              <Button
+                type="button"
+                variant="danger-confirm"
+                onClick={handleConfirm}
+              >
                 Confirm Reset
               </Button>
             </>
@@ -221,6 +225,7 @@ export function ResetConfirmationDialog({
             <button
               key={option.id}
               type="button"
+              aria-pressed={selectedOption.id === option.id}
               onClick={() => setSelectedOption(option)}
               className={`w-full rounded-lg border p-4 text-left transition-colors ${
                 selectedOption.id === option.id

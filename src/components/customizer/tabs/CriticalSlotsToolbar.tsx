@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { Button } from '@/components/ui/Button';
 import { Disclosure } from '@/components/ui/Disclosure';
+import { IconButton } from '@/components/ui/IconButton';
 
 import { ResetConfirmationDialog } from '../dialogs/ResetConfirmationDialog';
 import { ColorLegend } from '../shared/ColorLegend';
@@ -28,13 +29,6 @@ export interface CriticalSlotsToolbarProps {
   /** Small muted note about the grid's arrangement, shown in the toolbar row. */
   readonly caption?: string;
 }
-
-/**
- * The toolbar's secondary buttons: the standard secondary border with cream
- * text, so enabled tools never read as disabled grey chips.
- */
-const TOOL_BUTTON_CLASS =
-  '!h-11 shrink-0 !px-3 !py-0 !text-text-theme-primary max-sm:!px-1';
 
 export function CriticalSlotsToolbar({
   autoFillUnhittables,
@@ -124,24 +118,21 @@ export function CriticalSlotsToolbar({
         disabled={readOnly}
         onClick={onSort}
         title="Sort equipment by size and compact slots within each location"
-        className={TOOL_BUTTON_CLASS}
+        className="shrink-0"
       >
         Auto-Arrange
       </Button>
-      <button
+      <IconButton
         ref={trigger}
-        type="button"
-        aria-label="Critical slot tools"
+        icon="chevron-down"
+        iconSize="inline"
+        label="Critical slot tools"
         aria-expanded={open}
         aria-controls={id}
         onClick={() => setOpen((value) => !value)}
-        title="Critical slot tools"
-        className="bg-surface-raised hover:bg-border-theme border-border-theme text-text-theme-primary focus-visible:ring-accent inline-flex !h-11 !w-11 shrink-0 items-center justify-center rounded-lg border !p-0 focus-visible:ring-2 focus-visible:outline-none"
-      >
-        <AppIcon name="chevron-down" size="inline" aria-hidden="true" />
-      </button>
+      />
       <Button
-        variant="secondary"
+        variant="danger"
         type="button"
         aria-label="Reset slot assignments"
         disabled={readOnly}
@@ -149,8 +140,7 @@ export function CriticalSlotsToolbar({
           setOpen(false);
           setResetOpen(true);
         }}
-        // Destructive: a red outline on hover and keyboard focus.
-        className={`${TOOL_BUTTON_CLASS} hover:!border-red-400 focus-visible:!border-red-400`}
+        className="shrink-0"
       >
         Reset…
       </Button>

@@ -137,7 +137,6 @@ export function MountedEquipmentRow<Location extends string>({
         label={removeLabel}
         onClick={onRemove}
         disabled={readOnly}
-        className="!text-red-400 hover:!text-red-300"
         data-testid={testIds?.remove}
       />
     </li>

@@ -1,17 +1,16 @@
 import React from 'react';
 
+import { Button } from '@/components/ui/Button';
+
+/** Opens the equipment catalog from a loadout tray. */
 export function BrowseEquipmentButton({
   onClick,
 }: {
   onClick: () => void;
 }): React.ReactElement {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="bg-surface-base text-accent border-accent/50 hover:bg-accent/10 focus-visible:outline-accent h-[45px] shrink-0 border-t border-l !px-2 text-sm font-medium focus-visible:outline-2 focus-visible:-outline-offset-2 md:rounded-md md:border md:!px-3"
-    >
+    <Button type="button" onClick={onClick} className="mx-2 shrink-0">
       Browse Equipment
-    </button>
+    </Button>
   );
 }

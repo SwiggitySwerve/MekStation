@@ -363,7 +363,7 @@ function ArmorContent({
                   </Button>
                   <Button
                     type="button"
-                    variant={pointsDelta !== 0 ? 'primary' : 'secondary'}
+                    variant="secondary"
                     onClick={handleAutoAllocate}
                     disabled={autoAllocateDisabled}
                     aria-describedby={

@@ -190,7 +190,6 @@ export function ValidationPanelHeader({
         label="Close validation issues"
         data-validation-close
         onClick={onClose}
-        className="!h-11 !w-11"
       />
     </div>
   );

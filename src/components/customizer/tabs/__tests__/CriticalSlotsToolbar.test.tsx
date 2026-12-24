@@ -7,6 +7,7 @@ import {
 } from '@testing-library/react';
 
 import { CriticalSlotsToolbar } from '@/components/customizer/tabs/CriticalSlotsToolbar';
+import { buttonClasses } from '@/components/ui/Button';
 
 const makeProps = () => ({
   autoFillUnhittables: false,
@@ -25,26 +26,27 @@ const makeProps = () => ({
 it('runs the existing sort action directly without resetting equipment', () => {
   const props = makeProps();
   render(<CriticalSlotsToolbar {...props} />);
-  // The shared Button is an outline; the menu's icon button has a fill.
-  for (const [name, look] of [
-    ['Auto-Arrange', 'border-border-theme-strong/60'],
-    ['Reset slot assignments', 'border-border-theme-strong/60'],
-    ['Critical slot tools', 'bg-surface-raised'],
-  ]) {
+  // Each button wears its shared role, at the shared touch height. Cream or
+  // red text, so enabled tools never read as disabled grey chips.
+  for (const [name, role] of [
+    ['Auto-Arrange', 'secondary'],
+    // Destructive: the danger role is red before it is hovered.
+    ['Reset slot assignments', 'danger'],
+  ] as const) {
     expect(screen.getByRole('button', { name })).toHaveClass(
-      '!h-11',
-      'border',
-      look,
-    );
-    // Cream text, so enabled tools never read as disabled grey chips.
-    expect(screen.getByRole('button', { name }).className).toMatch(
-      /(^|\s)!?text-text-theme-primary(\s|$)/,
+      ...buttonClasses(role).split(' '),
     );
   }
-  // Reset is destructive: a red outline on hover and keyboard focus.
+  expect(screen.getByRole('button', { name: 'Auto-Arrange' })).toHaveClass(
+    'text-text-theme-primary',
+  );
   expect(
     screen.getByRole('button', { name: 'Reset slot assignments' }),
-  ).toHaveClass('hover:!border-red-400', 'focus-visible:!border-red-400');
+  ).toHaveClass('border-red-500/60', 'text-red-400');
+  // The menu opener is the shared icon button, 44 px for touch.
+  expect(
+    screen.getByRole('button', { name: 'Critical slot tools' }),
+  ).toHaveClass('pointer-coarse:h-11', 'pointer-coarse:w-11');
   fireEvent.click(screen.getByRole('button', { name: 'Auto-Arrange' }));
   expect(props.onSort).toHaveBeenCalledTimes(1);
   expect(props.onReset).not.toHaveBeenCalled();

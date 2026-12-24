@@ -305,7 +305,12 @@
   gap: 4px;
   width: 100%;
   min-width: 0;
+  padding-inline: 0;
   font-size: 0.75rem;
+}
+
+.catalogSortButton[data-catalog-column='name'] {
+  padding-left: 24px;
 }
 
 .catalogHeader .catalogSortButton {
@@ -724,6 +729,84 @@
   opacity: 0.92;
 }
 
+/* The strip of the other unit types: the same labels, numbers and bars as
+   the BattleMech strip. Phones and tablets put the label over the value. */
+.unitStats {
+  padding: 4px 0;
+  row-gap: 4px;
+}
+
+.unitStat {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  column-gap: 4px;
+  padding-inline: 4px;
+  text-align: center;
+}
+
+.unitStat > :first-child,
+.unitStatBar {
+  flex-basis: 100%;
+}
+
+.unitStatBar {
+  max-width: 96px;
+}
+
+.budgetSpacer {
+  display: none;
+}
+
+@media (min-width: 768px) {
+  .unitStats {
+    overflow: hidden;
+    padding: 4px 0;
+  }
+
+  .unitStats > * {
+    flex: 1 1 auto;
+    /* The first rule of each line lies on the strip's edge, out of sight. */
+    margin-left: -1px;
+    border-left: 1px solid var(--border-default);
+  }
+}
+
+@media (min-width: 1024px) {
+  .unitStats {
+    min-height: 38px;
+    align-items: center;
+    padding-block: 2px;
+  }
+
+  .unitStats > * {
+    flex: none;
+  }
+
+  .unitStat {
+    display: grid;
+    grid-template-columns: auto auto auto;
+    justify-content: start;
+    column-gap: 4px;
+    padding-inline: 16px;
+    text-align: left;
+    white-space: nowrap;
+  }
+
+  .unitStat > :first-child {
+    margin-right: 4px;
+  }
+
+  .unitStatBar,
+  .budgetSpacer {
+    display: block;
+    max-width: none;
+    height: 3px;
+    grid-column: 2 / -1;
+  }
+}
+
 /* One status control: rule result first, then the save line. */
 .statusControl {
   display: flex;
@@ -850,8 +933,7 @@
     margin-left: auto;
   }
 
-  /* Keep the history portal mounted so MultiUnitTabs does not add a fallback
-     row. In Preview the section switch and a single status action share it. */
+  /* In Preview the section switch and a single status action share the bar. */
   .workbench[data-preview] .sectionBar .editStatusSlot {
     display: none;
   }

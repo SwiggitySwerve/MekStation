@@ -6,13 +6,6 @@ import { Button } from '@/components/ui/Button';
 
 import { SeverityIcon } from '../shared/BuildStatusLabel';
 
-/**
- * The banner's one action, outlined in its red status tone (not a pale grey
- * chip), so it reads as the way to resolve the error.
- */
-const PLACE_ACTION_CLASS =
-  'shrink-0 !border-red-400/70 !bg-red-400/10 !text-red-300 hover:!bg-red-400/20 aria-pressed:!bg-red-400/25';
-
 interface CriticalSlotsPlaceBannerProps {
   readonly unassignedEquipment: readonly IMountedEquipmentInstance[];
   readonly selectedEquipmentId?: string | null;
@@ -70,7 +63,7 @@ export function CriticalSlotsPlaceBanner({
           variant="secondary"
           aria-pressed={selectedEquipmentId === firstUnassigned.instanceId}
           onClick={() => onSelectEquipment(firstUnassigned.instanceId)}
-          className={PLACE_ACTION_CLASS}
+          className="shrink-0"
         >
           Select {firstUnassigned.name}
         </Button>

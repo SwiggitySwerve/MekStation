@@ -144,12 +144,7 @@ export function LocationArmorEditor({
         <h4 className="text-text-theme-primary text-base font-semibold">
           {getLocationName(location)}
         </h4>
-        <IconButton
-          icon="close"
-          label="Close editor"
-          onClick={onClose}
-          className={embedded ? 'hover:!bg-border-theme' : ''}
-        />
+        <IconButton icon="close" label="Close editor" onClick={onClose} />
       </div>
 
       {/* Front Armor Control */}

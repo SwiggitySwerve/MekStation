@@ -112,7 +112,7 @@ function EquipmentBrowserContent({
       aria-label={`Sort by ${column === 'weight' ? 'weight' : label.toLowerCase()}${sortColumn === column ? `, ${sortDirection === 'asc' ? 'ascending' : 'descending'}` : ''}`}
       onClick={() => browser.setSort(column)}
       {...(catalogColumn ? { 'data-catalog-column': catalogColumn } : {})}
-      className={`${catalogColumn === 'name' ? '!pr-0 !pl-6' : '!px-0'} ${workbenchStyles.catalogSortButton}`}
+      className={workbenchStyles.catalogSortButton}
     >
       <span className={workbenchStyles.catalogSortLabel}>{label}</span>
       <span aria-hidden="true" className={workbenchStyles.catalogSortArrow}>

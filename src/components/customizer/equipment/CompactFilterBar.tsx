@@ -220,9 +220,8 @@ export function CompactFilterBar({
                 variant="ghost"
                 aria-pressed={active}
                 onClick={toggle}
-                className="!justify-between !text-xs"
               >
-                {label}
+                <span className="flex-1 text-left">{label}</span>
                 <span
                   aria-hidden="true"
                   className={active ? 'text-accent' : 'text-text-theme-muted'}
@@ -334,15 +333,7 @@ export function CompactFilterBar({
                   ? 'More equipment categories'
                   : 'Previous equipment categories'
             }
-            // A full 44px bordered button, like the edit-history buttons,
-            // with 2px above and below so it clears the row's divider. The
-            // chevron's glyph sits inside its box with blank space on its
-            // outer side, so the padding is uneven to centre what shows.
-            className={`my-0.5 mr-1 !h-11 !min-w-11 shrink-0 !gap-0.5 tabular-nums ${
-              categoryOverflow === 'forward'
-                ? '!pr-[5px] !pl-[11px]'
-                : '!pr-[11px] !pl-[5px]'
-            }`}
+            className="my-0.5 mr-1 shrink-0 tabular-nums"
             onClick={() => {
               const element = categoriesRef.current;
               if (!element) return;

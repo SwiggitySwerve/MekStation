@@ -73,7 +73,6 @@ export function EquipmentControlPopover({
           trigger.current = event.currentTarget;
           setOpen((value) => !value);
         }}
-        className="!px-2 !text-xs"
       >
         {label}
         <AppIcon name="chevron-down" size="inline" aria-hidden="true" />
