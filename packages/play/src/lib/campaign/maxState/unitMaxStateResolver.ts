@@ -32,6 +32,7 @@ import { isCustomCombatReference } from '@/services/units/customCombatDefinition
 import { customCombatVersionReader } from '@/services/units/customCombatVersionReader';
 import { customUnitApiService } from '@/services/units/CustomUnitApiService';
 import { parseRosterUnitSource } from '@/types/campaign/RosterUnitSource';
+import { VTOLLocation } from '@/types/construction/UnitLocation';
 import { ammoCapacityByBin } from '@/types/gameplay/AmmoTypes';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
@@ -233,10 +234,35 @@ export async function readUnitDesign(
   return read(parseUnitReference(unitRef).id);
 }
 
+/** Whether a VTOL or aircraft was saved without the movement of its design. */
+const lacksMovement = ({
+  maxStructurePerLocation,
+  cruiseMP,
+  safeThrust,
+}: IUnitMaxState): boolean =>
+  (VTOLLocation.ROTOR in maxStructurePerLocation && cruiseMP === undefined) ||
+  ('si' in maxStructurePerLocation && safeThrust === undefined);
+
+/** The design's movement, when the saved maxima are still the design's. */
+async function movementOf(
+  unit: IMaxStateRosterUnit,
+  limits: IUnitMaxState,
+  readCustom?: CustomUnitDefinitionReader,
+): Promise<Partial<IUnitMaxState> | undefined> {
+  const design = await resolveUnitMaxState(unit, readCustom);
+  if (!design || !samePoints(design, limits)) return;
+  const { cruiseMP, safeThrust, thrustPerEngineHit } = design;
+  return {
+    ...(cruiseMP !== undefined && { cruiseMP }),
+    ...(safeThrust !== undefined && { safeThrust }),
+    ...(thrustPerEngineHit !== undefined && { thrustPerEngineHit }),
+  };
+}
+
 /**
  * A saved entry given the price, upkeep facts, 'Mech engine part, suit part
- * (with the part prices that go with it) or crew trade it lacks, else null.
- * Limits and a saved price are kept; a saved custom version is read at that
+ * (with the part prices that go with it), crew trade or design movement it
+ * lacks, else null. Limits and a saved price are kept; a saved custom version is read at that
  * version.
  */
 async function withMissingFacts(
@@ -250,7 +276,8 @@ async function withMissingFacts(
   const squad = saved?.priceGroup === 'battleArmor';
   const priced =
     saved?.upkeep && (saved.enginePart || !mech) && (saved.suitPart || !squad);
-  if (!unitRef || (priced && limits.crewRole)) return null;
+  const still = lacksMovement(limits);
+  if (!unitRef || (priced && limits.crewRole && !still)) return null;
   try {
     const { newPrice, crewRole } = designFacts(
       await readUnitDesign({ unitRef, sourceVersion }, readCustom),
@@ -275,9 +302,13 @@ async function withMissingFacts(
             }),
           };
     const trade = limits.crewRole ? undefined : crewRole;
-    return price || trade
+    const movement = still
+      ? await movementOf(unit, limits, readCustom)
+      : undefined;
+    return price || trade || movement
       ? {
           ...limits,
+          ...movement,
           ...(price && { newPrice: price }),
           ...(trade && { crewRole: trade }),
         }
@@ -295,8 +326,8 @@ async function withMissingFacts(
  * Resolve maxima for every roster unit that has no entry yet.
  *
  * Returns newly resolved entries, and verified entries that lacked a new price,
- * a 'Mech engine part, a suit part or a crew trade, with their limits
- * unchanged. Units that cannot be resolved are absent from the result.
+ * a 'Mech engine part, a suit part, a crew trade or the design's movement,
+ * with their maxima unchanged. Units that cannot be resolved are absent from the result.
  */
 export async function resolveMissingUnitMaxStates(
   units: readonly IMaxStateRosterUnit[],
@@ -367,11 +398,18 @@ function sameValues(
   );
 }
 
-export function sameMaxima(a: IUnitMaxState, b: IUnitMaxState): boolean {
+/** Whether two entries hold the same armor, structure and ammunition. */
+function samePoints(a: IUnitMaxState, b: IUnitMaxState): boolean {
   return (
     sameValues(a.maxArmorPerLocation, b.maxArmorPerLocation) &&
     sameValues(a.maxStructurePerLocation, b.maxStructurePerLocation) &&
-    sameValues(a.maxAmmoPerBin, b.maxAmmoPerBin) &&
+    sameValues(a.maxAmmoPerBin, b.maxAmmoPerBin)
+  );
+}
+
+export function sameMaxima(a: IUnitMaxState, b: IUnitMaxState): boolean {
+  return (
+    samePoints(a, b) &&
     // Limits saved before quirks were kept take them on the next load.
     String(a.maintenanceQuirks ?? '') === String(b.maintenanceQuirks ?? '')
   );

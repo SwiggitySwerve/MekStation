@@ -60,7 +60,7 @@ const isSystem = (
 const STRUCTURAL_INTEGRITY = 'si';
 
 /** A vehicle can lose these and still be functional (VehicleLocations.java). */
-const TURRETS_AND_ROTOR: ReadonlySet<string> = new Set([
+export const TURRETS_AND_ROTOR: ReadonlySet<string> = new Set([
   VehicleLocation.TURRET,
   VehicleLocation.TURRET_2,
   VTOLLocation.ROTOR,

@@ -34,8 +34,11 @@ export function unitUpkeepFacts(design: object): IUnitUpkeepFacts | undefined {
   const kind = String(unit.unitType ?? unit.type ?? '')
     .toLowerCase()
     .replace(/[^a-z]/g, '');
+  const suits = kind === 'battlearmor' ? count(unit.squadSize) : undefined;
+  // A squad whose file states no tons weighs a ton a suit
+  // (BattleArmor.java:1392-1399).
   const tons =
-    kind === 'infantry' ? platoonTons(design) : (unit.tonnage as unknown);
+    kind === 'infantry' ? platoonTons(design) : (unit.tonnage ?? suits);
   if (typeof tons !== 'number') return undefined;
   // A 'Mech file does not say "Omni"; a pod-mounted item does (mechCost.ts).
   const omni =
@@ -45,7 +48,6 @@ export function unitUpkeepFacts(design: object): IUnitUpkeepFacts | undefined {
   // MegaMek Infantry.getSquadCount and BattleArmor.getSquadSize.
   const squads =
     kind === 'infantry' ? count(unit.platoon?.squadCount) : undefined;
-  const suits = kind === 'battlearmor' ? count(unit.squadSize) : undefined;
   return {
     tons,
     ...(omni && { omni: true as const }),
