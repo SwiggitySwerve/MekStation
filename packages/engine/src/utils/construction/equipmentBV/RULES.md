@@ -18,9 +18,12 @@ The equipment-BV owner supplies the Artemis IV/V launcher multipliers (1.2/1.3)
 to Mech, vehicle and large-craft callers, preserving each caller's modifier
 ordering. `getLargeAerospaceAmmoEntry` alone accepts the native IS LRM/SRM
 Artemis-capability suffix as the represented standard bin. It delegates identity
-lookup to `getAmmunitionEntry`; general ammo resolution remains unchanged.
-Pinned `AmmoType.java` Artemis mutators preserve bin BV and shots. Missing Clan,
-MML and capital ammo records remain unresolved; no technology fallback is added.
+lookup to `getAmmunitionEntry`. General resolution does the same only for the
+Artemis-capable names listed in `sourceLookupAliases.ts`, those a gun
+emplacement, building or handheld weapon file writes; each names the bin of its
+own tech base and rack. Pinned `AmmoType.java` Artemis mutators preserve bin BV
+and shots. Capital ammo records and unlisted Clan and MML names remain
+unresolved; no technology fallback is added.
 
 ## Lookup order
 
@@ -230,7 +233,8 @@ the original input to select it. A bare overlapping ID retains weapon priority.
 Consumers must retain ammunition context when storing such identities.
 
 Ammunition patterns preserve rack size, tech base and munition variant. Do not
-strip Artemis/Narc, prototype or other variant markers to force a match. Clan
+strip Artemis/Narc, prototype or other variant markers to force a match (the
+listed Artemis-capable names above are aliases, not a pattern). Clan
 LRM/SRM and Ultra ammunition cannot use IS entries: their BV can differ. Only
 explicit shared identities (such as Gauss ammunition) cross tech prefixes.
 An absent catalog item stays unresolved with zero BV; the catalog owner must

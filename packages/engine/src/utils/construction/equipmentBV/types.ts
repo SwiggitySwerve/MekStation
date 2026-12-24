@@ -50,6 +50,8 @@ export interface EquipmentCatalogEntry {
     readonly long: number;
   };
   shotsPerTon?: number;
+  /** Ammunition only: the mass of one shot, where the catalog states it. */
+  kgPerShot?: number;
 }
 
 /**

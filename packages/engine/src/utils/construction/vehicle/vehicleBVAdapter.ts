@@ -22,11 +22,6 @@ import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { isVehicleUnitShape, TurretType } from '@/types/unit/VehicleInterfaces';
 
-import {
-  getDefensiveEquipmentKind,
-  getOffensiveBVRole,
-} from '../battleValueEquipment';
-import { isAmmunitionEquipmentId as isAmmo } from '../equipmentBV/catalogLoader';
 import { techRoute } from '../equipmentBVCatalogData';
 import { getInstalledArmorAllocation } from './armor';
 import { computeFlankMP } from './engine';
@@ -42,8 +37,8 @@ import {
   type VehicleBVInput,
   type VehicleBVTurret,
   type VehicleTurretKind,
-  type VehicleWeaponMount,
 } from './vehicleBV';
+import { partitionVehicleBVMounts } from './vehicleBVMounts';
 import { hasVehicleStealth } from './vehicleBVMovement';
 import { projectNativeVehiclePatchwork } from './vehiclePatchworkProjection';
 
@@ -78,30 +73,6 @@ function toTurretConfig(
       return undefined;
   }
   return { kind };
-}
-
-// -----------------------------------------------------------------------------
-// Equipment → weapon / ammo / equipment partitioning
-// -----------------------------------------------------------------------------
-
-/** Shared mount classification for editor-state and domain-unit BV paths. */
-function isAmmoMount(item: IVehicleMountedEquipment): boolean {
-  return item.isAmmo ?? isAmmo(item.equipmentId);
-}
-
-/**
- * Heuristic: decide whether an item is a weapon.
- * Anything that is not ammo and not a known "system" item counts as a weapon.
- */
-function isLikelyWeapon(equipmentId: string): boolean {
-  const n = equipmentId.toLowerCase();
-  if (isAmmo(n)) return false;
-  if (n.includes('heat-sink') || n.includes('heatsink')) return false;
-  if (n.includes('jump-jet')) return false;
-  if (n.includes('case')) return false;
-  if (n.includes('cargo')) return false;
-  if (n.includes('infantry-bay')) return false;
-  return true;
 }
 
 // -----------------------------------------------------------------------------
@@ -537,36 +508,8 @@ export function toVehicleBVInputFromUnit(
         : source.sourceId;
     return { ...item, equipmentId, isAmmo: undefined };
   });
-  const weapons: VehicleWeaponMount[] = [];
-  const ammo: VehicleBVInput['ammo'] = [];
-  const defensiveEquipment: VehicleBVInput['defensiveEquipment'] = [];
-  const offensiveEquipment: VehicleBVInput['offensiveEquipment'] = [];
-  for (const item of rawEquipment) {
-    if (getDefensiveEquipmentKind(item.equipmentId)) {
-      defensiveEquipment.push({
-        id: item.equipmentId,
-        location: String(item.location),
-      });
-    } else if (isAmmoMount(item)) {
-      ammo.push({
-        id: item.equipmentId,
-        location: String(item.location),
-      });
-    } else if (getOffensiveBVRole(item.equipmentId) === 'equipment') {
-      offensiveEquipment.push({
-        id: item.equipmentId,
-        location: String(item.location),
-      });
-    } else if (isLikelyWeapon(item.equipmentId)) {
-      weapons.push({
-        id: item.equipmentId,
-        location: String(item.location),
-        isRearMounted: item.isRearMounted,
-        isTurretMounted: item.isTurretMounted,
-        isSponsonMounted: item.isSponsonMounted,
-      });
-    }
-  }
+  const { weapons, ammo, defensiveEquipment, offensiveEquipment } =
+    partitionVehicleBVMounts(rawEquipment);
 
   // Turret kind comes from `IVehicle.turret` — VTOLs use `chinTurret`,
   // support vehicles have no turret. We map all of these to the BV-side

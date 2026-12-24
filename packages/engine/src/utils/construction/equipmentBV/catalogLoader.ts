@@ -161,6 +161,9 @@ function toCatalogEntry(
         ? item.damage
         : undefined,
     ...catalogRanges(item.ranges),
+    ...(typeof item.kgPerShot === 'number'
+      ? { kgPerShot: item.kgPerShot }
+      : {}),
     ...(typeof item.rulesLevel === 'string'
       ? { rulesLevel: item.rulesLevel }
       : {}),
