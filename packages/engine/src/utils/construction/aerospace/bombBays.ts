@@ -48,6 +48,15 @@ export interface IBombBay {
   readonly capacityBombs: number;
 }
 
+/**
+ * True when an equipment line of a BLK file is a bomb bay. MiscType.java:12413-12419
+ * registers only "Bomb Bay" (EquipmentTypeLookup.java:371), and the lookup ignores
+ * case (EquipmentType.java:880). "Bombast Laser" and bomb weapons are not bays.
+ */
+export function isBombBayName(name: string): boolean {
+  return name.toLowerCase() === 'bomb bay';
+}
+
 /** Cost overhead for the bay structure itself, in tons. */
 export const BAY_STRUCTURE_TONS = 1;
 

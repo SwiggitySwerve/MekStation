@@ -6,6 +6,7 @@ import {
   AerospaceCockpitType,
   IAerospaceMountedEquipment,
 } from '@/types/unit/AerospaceInterfaces';
+import { isBombBayName } from '@/utils/construction/aerospace/bombBays';
 import { calculateMaxThrust } from '@/utils/construction/aerospace/thrustCalculations';
 
 import { resolveAerospaceStructuralIntegrity } from '../../conversion/BlkParserService.helpers';
@@ -145,7 +146,7 @@ export function parseAerospaceEquipment(
 
 export function hasBombEquipment(document: IBlkDocument): boolean {
   return Object.values(document.equipmentByLocation).some((items) =>
-    items.some((item) => item.toLowerCase().includes('bomb')),
+    items.some(isBombBayName),
   );
 }
 
