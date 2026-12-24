@@ -26,7 +26,6 @@
  * calling anything, and the rows call both directly.
  */
 
-import type { EventHistoryArtifactKind } from '@/lib/events/journal/EventHistoryArtifactTypes';
 import type {
   GmCombatRewindCommitRefusal,
   GmCombatRewindCommitResult,
@@ -143,8 +142,6 @@ export function describePreviewUnavailable(): string {
 export interface IRewindBlastRadius {
   /** One sentence covering both halves of the radius. */
   readonly summary: string;
-  /** One line per affected artifact kind; empty when nothing is affected. */
-  readonly artifactLines: readonly string[];
 }
 
 function pluralize(count: number, noun: string): string {
@@ -181,31 +178,7 @@ export function describeRewindBlastRadius(
     summary:
       `The battle goes back to ${place}, and every later order is taken ` +
       `back. ${viewerClause} ${artifactClause}`,
-    artifactLines: Object.freeze(describeArtifactLines(preview.entries)),
   });
-}
-
-/**
- * One line per kind rather than per artifact: a GM approving a rewind
- * needs the shape of the loss, and an id list of forty checkpoints is a
- * wall rather than a fact. The earliest source revision is kept because it
- * says how far back the staleness reaches.
- */
-function describeArtifactLines(
-  entries: PreviewOk['entries'],
-): readonly string[] {
-  const byKind = new Map<EventHistoryArtifactKind, number[]>();
-  for (const entry of entries) {
-    const revisions = byKind.get(entry.artifactKind) ?? [];
-    revisions.push(entry.sourceRevision);
-    byKind.set(entry.artifactKind, revisions);
-  }
-  return Array.from(byKind.entries())
-    .sort(([left], [right]) => left.localeCompare(right))
-    .map(
-      ([kind, revisions]) =>
-        `${pluralize(revisions.length, kind)}, from revision ${Math.min(...revisions)}`,
-    );
 }
 
 export interface IGmRewindArm {

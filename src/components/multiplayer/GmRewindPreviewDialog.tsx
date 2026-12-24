@@ -155,8 +155,8 @@ export function GmRewindPreviewDialog({
     outcome,
     onConfirmRewind !== undefined,
   );
-  const confirmLocked =
-    committing || commitResult?.kind === 'committed' || commitUnavailable;
+  const committed = commitResult?.kind === 'committed';
+  const confirmLocked = committing || committed || commitUnavailable;
   const confirmEnabled = confirmArm.enabled && !confirmLocked;
   const commitRefused = commitResult?.kind === 'refused';
   const refused =
@@ -250,7 +250,7 @@ export function GmRewindPreviewDialog({
     ? { enabled: true, disabledReason: null }
     : {
         enabled: false,
-        disabledReason: confirmArm.disabledReason ?? 'Commit already sent.',
+        disabledReason: confirmArm.disabledReason ?? 'Taking the battle back.',
       };
 
   const overlay = (
@@ -298,7 +298,7 @@ export function GmRewindPreviewDialog({
           Rewind This Battle?
         </h4>
 
-        {target !== undefined && commitResult?.kind !== 'committed' && (
+        {target !== undefined && !committed && (
           <div className="mt-3">
             <Select
               label="Go Back To"
@@ -371,7 +371,7 @@ export function GmRewindPreviewDialog({
           </p>
         )}
 
-        {armedForClick.disabledReason !== null && !refused && (
+        {armedForClick.disabledReason !== null && !refused && !committed && (
           <p
             id={confirmReasonId}
             data-testid="gm-rewind-confirm-reason"
@@ -381,7 +381,7 @@ export function GmRewindPreviewDialog({
           </p>
         )}
 
-        {target !== undefined && commitResult?.kind !== 'committed' && (
+        {target !== undefined && !committed && (
           <div className="mt-3">
             <Input
               label="Private Reason (GM Only)"
@@ -405,7 +405,7 @@ export function GmRewindPreviewDialog({
             data-testid="gm-rewind-cancel"
             onClick={onCancel}
           >
-            {refused || commitResult?.kind === 'committed' ? 'Close' : 'Cancel'}
+            {refused || committed ? 'Close' : 'Cancel'}
           </Button>
 
           {refused ? (
@@ -420,7 +420,7 @@ export function GmRewindPreviewDialog({
             >
               Try Again
             </Button>
-          ) : (
+          ) : committed ? null : (
             <Button
               ref={confirmRef}
               type="button"

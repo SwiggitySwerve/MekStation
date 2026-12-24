@@ -550,7 +550,9 @@ describe('GmRewindPreviewDialog — the confirm arm', () => {
       /1 saved record of it is now out of date/i,
     );
     expect(screen.getByRole('dialog')).toBeInTheDocument();
-    expect(screen.getByTestId('gm-rewind-confirm')).toBeDisabled();
+    // Nothing is left to confirm: the answer and a way out remain.
+    expect(screen.queryByTestId('gm-rewind-confirm')).not.toBeInTheDocument();
+    expect(screen.getByTestId('gm-rewind-cancel')).toHaveTextContent('Close');
   });
 
   it('hands over the private reason and shows it nowhere', async () => {

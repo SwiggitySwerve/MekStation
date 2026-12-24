@@ -94,7 +94,7 @@ describe('rewind blast radius', () => {
     );
   });
 
-  it('counts the records that go out of date, one line per kind', () => {
+  it('counts the records that go out of date', () => {
     const radius = describeRewindBlastRadius(
       preview({
         entries: [
@@ -109,10 +109,6 @@ describe('rewind blast radius', () => {
       PLACE,
     );
     expect(radius.summary).toContain('2 saved records');
-    expect(radius.artifactLines).toEqual([
-      '1 checkpoint, from revision 6',
-      '1 replay, from revision 4',
-    ]);
   });
 
   it.each([

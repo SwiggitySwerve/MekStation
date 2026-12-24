@@ -28,13 +28,6 @@ export function RewindPreviewBody({
       className="text-text-theme-secondary mt-2 text-xs"
     >
       <p>{radius.summary}</p>
-      {radius.artifactLines.length > 0 && (
-        <ul className="mt-2 list-disc pl-5">
-          {radius.artifactLines.map((line) => (
-            <li key={line}>{line}</li>
-          ))}
-        </ul>
-      )}
       <p className="text-text-theme-muted mt-2">
         Nothing has been changed yet.
       </p>
