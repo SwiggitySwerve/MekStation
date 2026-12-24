@@ -120,6 +120,7 @@ export function attributeSoloDeployment(
     const newPrice = newPrices?.get(id) ?? prior?.newPrice;
     unitMaxStates[id] = unitMaxStateFromAdapted(id, design, {
       ...(newPrice && { newPrice }),
+      ...(prior?.crewRole && { crewRole: prior.crewRole }),
       ...(prior?.designRevision && { designRevision: prior.designRevision }),
       assignedCopy: { ...identity, digest },
     });

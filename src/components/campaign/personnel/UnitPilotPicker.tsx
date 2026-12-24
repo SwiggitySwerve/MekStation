@@ -1,13 +1,19 @@
 /** Where "Assign pilot" on a blocked unit leads: pick a free pilot for it. */
 import React, { useState } from 'react';
+import { useStore } from 'zustand';
 
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { CampaignFact, CampaignRow } from '@/components/campaign/CampaignRow';
 import { Button, Notice } from '@/components/ui';
+import {
+  hasCrewTrade,
+  otherTradesNote,
+} from '@/lib/campaign/personnel/crewTrade';
 import { canTakeSeat } from '@/lib/campaign/personnel/pilotSeats';
 import { isRosterPilotDeployable } from '@/lib/campaign/personnel/statusRules';
 import { assignCampaignPilot } from '@/stores/campaign/campaignPilotAssignment';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
+import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 
 export function UnitPilotPicker({
   unitId,
@@ -15,17 +21,23 @@ export function UnitPilotPicker({
   readonly unitId: string;
 }): React.ReactElement | null {
   const { units, pilots, getUnitReadiness } = useCampaignRosterStore();
+  const trade = useStore(
+    useCampaignStore(),
+    (state) => state.campaign?.unitMaxStates?.[unitId]?.crewRole,
+  );
   const [error, setError] = useState<string | null>(null);
   const unit = units.find((entry) => entry.unitId === unitId);
   if (!unit) return null;
 
   const seated = pilots.find((pilot) => pilot.pilotId === unit.pilotId);
   const isDestroyed = (id: string) => getUnitReadiness(id) === 'Destroyed';
-  const free = pilots.filter(
+  const reserves = pilots.filter(
     (pilot) =>
       isRosterPilotDeployable(pilot) &&
       canTakeSeat({ units, pilots }, pilot.pilotId, isDestroyed),
   );
+  const free = reserves.filter((pilot) => hasCrewTrade(pilot, trade));
+  const otherTrades = otherTradesNote(reserves, unit.unitName, trade);
   const wreckOf = (pilotId: string) =>
     units.find((entry) => entry.pilotId === pilotId)?.unitName;
 
@@ -74,6 +86,9 @@ export function UnitPilotPicker({
                   />
                 ))}
               </ul>
+            )}
+            {otherTrades && (
+              <p className="text-text-theme-secondary text-sm">{otherTrades}</p>
             )}
             <Notice>{error}</Notice>
           </div>

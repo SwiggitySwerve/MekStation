@@ -13,6 +13,7 @@ import {
 } from '@/types/gameplay/BattleLimits';
 import { minefieldSettingSchema } from '@/utils/gameplay/minefields/minefieldSetting';
 
+import type { CampaignPersonnelRole } from './enums/CampaignPersonnelRole';
 import type { IPersonnelMarketOffer } from './markets/marketTypes';
 import type { IRepairTicket } from './RepairTicket';
 import type { ISalvageReport } from './Salvage';
@@ -79,6 +80,8 @@ export type SoloOperationStatus =
 export interface ISoloRosterUnit extends IUnitReadiness {
   readonly condition?: IUnitCombatState;
   readonly limits?: IUnitMaxState;
+  /** The trade its crew needs; absent when not known. */
+  readonly crewRole?: CampaignPersonnelRole;
 }
 export interface ISoloOperationDesk {
   readonly campaignId: string;

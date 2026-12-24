@@ -7,6 +7,8 @@ import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom';
 import type { ISoloOperationDesk } from '@/types/campaign/SoloOperations';
 
+import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
+
 import {
   atlasLimits,
   combatState,
@@ -65,6 +67,45 @@ describe('SoloAssignmentPanel', () => {
     expect(
       screen.getByText('The replaced pilot stays on the roster as a reserve.'),
     ).toBeInTheDocument();
+  });
+
+  it('offers only who has the trade of the chosen unit, and names the others', async () => {
+    const user = userEvent.setup();
+    setup({
+      units: desk.units.map((unit) => ({
+        ...unit,
+        crewRole:
+          unit.unit.unitId === 'u-locust'
+            ? CampaignPersonnelRole.VEHICLE_DRIVER
+            : CampaignPersonnelRole.PILOT,
+      })),
+      pilots: [
+        ...desk.pilots,
+        pilot('p-tom', 'Tom Reyes', {
+          primaryRole: CampaignPersonnelRole.VEHICLE_DRIVER,
+        }),
+        pilot('p-doc', 'Dr. Ohm', {
+          primaryRole: CampaignPersonnelRole.DOCTOR,
+        }),
+      ],
+    });
+    await user.selectOptions(unitSelect(), 'u-atlas');
+    expect(optionLabels(pilotSelect())).toEqual([
+      'Choose an available pilot',
+      'Rio Tan',
+    ]);
+    expect(
+      screen.getByText(
+        'Atlas needs the trade Pilot. Free, but of another trade: Tom Reyes (Vehicle Driver).',
+      ),
+    ).toBeInTheDocument();
+    await user.selectOptions(pilotSelect(), 'p-rio');
+    await user.selectOptions(unitSelect(), 'u-locust');
+    expect(optionLabels(pilotSelect())).toEqual([
+      'Choose an available pilot',
+      'Tom Reyes',
+    ]);
+    expect(pilotSelect()).toHaveValue('');
   });
 
   it('locks every control while a send is running', () => {

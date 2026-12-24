@@ -30,6 +30,7 @@ import { isContract } from '@/types/campaign/Mission';
 import { GameStatus } from '@/types/gameplay';
 
 import { soloDatabase } from '../authority/soloAuthority';
+import { soloCrewTrade } from '../authority/soloCrewTrade';
 import { soloRecoveryQuotes } from '../authority/soloRecovery';
 import { assertSoloWorkspace } from '../authority/soloWorkspace';
 import { readSoloEncounterSnapshot } from './soloEncounter';
@@ -151,6 +152,7 @@ export function soloOperationDesk(
           }),
           condition: body.unitCombatStates[unit.unitId],
           limits: body.unitMaxStates?.[unit.unitId],
+          crewRole: soloCrewTrade(db, campaignId, body, unit),
         })),
         repairs: body.repairQueue?.filter(isActiveRepairTicket) ?? [],
         ...(rules &&

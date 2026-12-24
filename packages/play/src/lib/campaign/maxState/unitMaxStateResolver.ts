@@ -41,6 +41,7 @@ import { maintenanceQuirksOf } from '@/utils/gameplay/quirkModifiers';
 import { logger } from '@/utils/logger';
 
 import { mountedPartsOf } from '../maintenance/maintenanceParts';
+import { crewTradeOf } from '../personnel/crewTrade';
 import { unitNewPrice } from './unitNewPrice';
 
 /**
@@ -116,7 +117,7 @@ export function unitMaxStateFromAdapted(
   adapted: IAdaptedUnit,
   provenance: Pick<
     IUnitMaxState,
-    'designRevision' | 'assignedCopy' | 'newPrice'
+    'designRevision' | 'assignedCopy' | 'newPrice' | 'crewRole'
   > = {},
 ): IUnitMaxState {
   const maxAmmoPerBin = ammoCapacityByBin(adapted.ammoConstruction);
@@ -142,6 +143,15 @@ export function unitMaxStateFromAdapted(
     maxAmmoPerBin,
     ...(mountedParts.length > 0 ? { mountedParts } : {}),
   };
+}
+
+/** What the campaign reads from the raw design next to its limits. */
+export function designFacts(
+  design: unknown,
+): Pick<IUnitMaxState, 'newPrice' | 'crewRole'> {
+  const newPrice = unitNewPrice(design);
+  const crewRole = crewTradeOf(design);
+  return { ...(newPrice && { newPrice }), ...(crewRole && { crewRole }) };
 }
 
 /**
@@ -174,15 +184,14 @@ export async function resolveUnitConstruction(
     }
     const adapted = await adaptUnit(unitRef, {}, reader);
     if (!adapted) return null;
-    const newPrice = unitNewPrice(
+    const design =
       adapted.customUnitDefinition ??
-        (await getCanonicalUnitService().getById(unitRef)),
-    );
+      (await getCanonicalUnitService().getById(unitRef));
     return {
       design: adapted,
       limits: unitMaxStateFromAdapted(unit.unitId, adapted, {
         ...(pinned && { designRevision: { unitRef, version } }),
-        ...(newPrice && { newPrice }),
+        ...designFacts(design),
       }),
     };
   } catch (error) {
@@ -205,10 +214,11 @@ export async function resolveUnitMaxState(
 }
 
 /**
- * A saved entry given the price or 'Mech engine part it lacks, else null. Limits
- * and a saved price are kept; a saved custom version is read at that version.
+ * A saved entry given the price, 'Mech engine part or crew trade it lacks, else
+ * null. Limits and a saved price are kept; a saved custom version is read at
+ * that version.
  */
-async function withMissingPrice(
+async function withMissingFacts(
   unit: IMaxStateRosterUnit,
   limits: IUnitMaxState,
   readCustom?: CustomUnitDefinitionReader,
@@ -216,7 +226,8 @@ async function withMissingPrice(
   const { unitRef, sourceVersion } = unit;
   const saved = limits.newPrice;
   const mech = saved?.priceGroup?.startsWith('mech');
-  if (!unitRef || (saved && (saved.enginePart || !mech))) return null;
+  const priced = saved && (saved.enginePart || !mech);
+  if (!unitRef || (priced && limits.crewRole)) return null;
   try {
     let design: unknown;
     if (!isCustomCombatReference(unitRef)) {
@@ -229,12 +240,24 @@ async function withMissingPrice(
           : (readCustom ?? ((id: string) => customUnitApiService.getById(id)));
       design = await read(parseUnitReference(unitRef).id);
     }
-    const newPrice = unitNewPrice(design);
+    const { newPrice, crewRole } = designFacts(design);
     const enginePart = newPrice?.enginePart;
-    const price = saved ? enginePart && { ...saved, enginePart } : newPrice;
-    return price ? { ...limits, newPrice: price } : null;
+    const price = saved
+      ? !priced && enginePart && { ...saved, enginePart }
+      : newPrice;
+    const trade = limits.crewRole ? undefined : crewRole;
+    return price || trade
+      ? {
+          ...limits,
+          ...(price && { newPrice: price }),
+          ...(trade && { crewRole: trade }),
+        }
+      : null;
   } catch (error) {
-    logger.warn('Could not read a campaign unit price', { unitRef, error });
+    logger.warn('Could not read the price and trade of a campaign unit', {
+      unitRef,
+      error,
+    });
     return null;
   }
 }
@@ -242,8 +265,8 @@ async function withMissingPrice(
 /**
  * Resolve maxima for every roster unit that has no entry yet.
  *
- * Returns newly resolved entries, and verified entries that lacked a new price
- * or a 'Mech engine part, with their limits unchanged. Units that cannot be
+ * Returns newly resolved entries, and verified entries that lacked a new price,
+ * a 'Mech engine part or a crew trade, with their limits unchanged. Units that cannot be
  * resolved are absent from the result.
  */
 export async function resolveMissingUnitMaxStates(
@@ -257,8 +280,8 @@ export async function resolveMissingUnitMaxStates(
     const limits = existing?.[unit.unitId];
     if (resolved[unit.unitId]) continue;
     if (limits && matchesAssignedMaxima(unit, limits)) {
-      const priced = await withMissingPrice(unit, limits, readCustom);
-      if (priced) resolved[unit.unitId] = priced;
+      const filled = await withMissingFacts(unit, limits, readCustom);
+      if (filled) resolved[unit.unitId] = filled;
       continue;
     }
     const maxState = await resolveUnitMaxState(unit, readCustom);
@@ -290,10 +313,9 @@ async function limitsFromAssignedCopy(
   try {
     const adapted = await adaptAssignedDesign(identity.unitRef, copy);
     if (!adapted) return null;
-    const newPrice = unitNewPrice(copy.design);
     return unitMaxStateFromAdapted(unit.unitId, adapted, {
       assignedCopy: { ...identity, digest: copy.digest },
-      ...(newPrice && { newPrice }),
+      ...designFacts(copy.design),
     });
   } catch (error) {
     logger.warn('Could not read repair limits from the assigned design', {
@@ -348,7 +370,7 @@ async function nextAssignedLimits(
   if (answer.kind === 'unbound') {
     if (limits?.assignedCopy) return null;
     if (limits && matchesAssignedMaxima(unit, limits))
-      return (await withMissingPrice(unit, limits)) ?? KEEP;
+      return (await withMissingFacts(unit, limits)) ?? KEEP;
     return resolveUnitMaxState(unit);
   }
   if (answer.kind === 'bound') {
@@ -364,6 +386,7 @@ async function nextAssignedLimits(
       // Limits saved without the design's movement take it on this load.
       next.cruiseMP === limits.cruiseMP &&
       next.safeThrust === limits.safeThrust &&
+      next.crewRole === limits.crewRole &&
       // Limits saved with fewer mounted items, or none, take them on this load.
       next.mountedParts?.length === limits.mountedParts?.length &&
       next.newPrice?.cBills === limits.newPrice?.cBills &&

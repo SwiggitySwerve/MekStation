@@ -2,6 +2,7 @@ import type { NextRouter } from 'next/router';
 import type { StoreApi } from 'zustand';
 
 import type { CampaignStore } from '@/stores/campaign/useCampaignStore.types';
+import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 
@@ -72,6 +73,8 @@ interface AddSelectedUnitInput {
 interface AddSelectedPilotInput {
   /** The campaign date the pilot joined on. */
   hireDate: Date;
+  /** The units' limits, which name the trade each one needs. */
+  limits: ICampaign['unitMaxStates'];
   pilot: RegisteredSelectedPilot;
   pilotAssignments: PilotAssignments;
 }
@@ -224,15 +227,22 @@ function addSelectedUnitToRoster(input: AddSelectedUnitInput): void {
 
 function createPilotState({
   hireDate,
+  limits,
   pilot,
   pilotAssignments,
 }: AddSelectedPilotInput): ICampaignRosterEntry {
+  const assignedUnitId = getAssignedUnitIdForPilot(
+    pilotAssignments,
+    pilot.vaultPilotId,
+  );
   return {
-    ...initialRosterPilotEntry(pilot.vaultPilotId, pilot.name, hireDate),
-    assignedUnitId: getAssignedUnitIdForPilot(
-      pilotAssignments,
+    ...initialRosterPilotEntry(
       pilot.vaultPilotId,
+      pilot.name,
+      hireDate,
+      assignedUnitId ? limits?.[assignedUnitId]?.crewRole : undefined,
     ),
+    assignedUnitId,
   };
 }
 
@@ -338,6 +348,7 @@ export async function submitCampaignCreation({
       for (const pilot of registeredPilots) {
         addSelectedPilotToRoster({
           hireDate,
+          limits: store.getState().campaign?.unitMaxStates,
           pilot,
           pilotAssignments: resolvedPilotAssignments,
         });

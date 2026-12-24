@@ -9,6 +9,7 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 import { z } from 'zod';
 
 import { rejectUnlessSameHost } from '@/lib/api/sameHostGuard';
+import { SoloSeatRefused } from '@/lib/campaign/authority/soloAssignment';
 import { soloDatabase } from '@/lib/campaign/authority/soloAuthority';
 import { StaleHouseRulesError } from '@/lib/campaign/authority/soloCampaign';
 import { SoloEnrollmentError } from '@/lib/campaign/authority/soloEnrollment';
@@ -67,6 +68,8 @@ function reportFailure(res: NextApiResponse, error: unknown) {
     return res
       .status(422)
       .json({ code: 'RECOVERY_REFUSED', error: error.message });
+  if (error instanceof SoloSeatRefused)
+    return res.status(422).json({ code: 'SEAT_REFUSED', error: error.message });
   if (error instanceof SoloHiringRefused)
     return res
       .status(422)

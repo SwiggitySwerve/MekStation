@@ -24,6 +24,7 @@ import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/cam
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
 import { customUnitApiService } from '@/services/units/CustomUnitApiService';
 import { CampaignType } from '@/types/campaign/CampaignType';
+import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 
 import atlas from '../../../../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json';
 
@@ -952,9 +953,12 @@ describe('campaign unit max-state population', () => {
         revertSource: null,
         data: savedCustom as unknown as IFullUnit,
       });
-      // Priced already, so nothing about it has to be read again.
+      // Its price and trade are known, so nothing has to be read again.
       const existing = {
-        'unit-1': limits('unit-1', 99, { newPrice: { cBills: 1 } }),
+        'unit-1': limits('unit-1', 99, {
+          newPrice: { cBills: 1 },
+          crewRole: CampaignPersonnelRole.PILOT,
+        }),
       };
 
       const next = await prepareCampaignUnitMaxStates(
@@ -977,6 +981,16 @@ describe('campaign unit max-state population', () => {
       expect(
         await prepareCampaignUnitMaxStates([canonicalRow], existing, 'camp-1'),
       ).toBe(existing);
+
+      // A save from before the trade was kept takes it, and nothing else.
+      const { crewRole: _trade, ...older } = existing['unit-1'];
+      expect(
+        await prepareCampaignUnitMaxStates(
+          [canonicalRow],
+          { 'unit-1': older },
+          'camp-1',
+        ),
+      ).toEqual(existing);
     });
 
     it('keeps the exact-version path before the wizard has a server row', async () => {
