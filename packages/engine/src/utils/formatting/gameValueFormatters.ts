@@ -47,46 +47,6 @@ export function formatWeight(tons: number, precision = 1): string {
 }
 
 /**
- * Format cost in C-Bills with appropriate suffix (K, M, B)
- *
- * @param cbills - Cost in C-Bills
- * @returns Formatted cost string (e.g., "1.5M C-Bills")
- *
- * @example
- * formatCost(1500000)   // "1.5M C-Bills"
- * formatCost(750000)    // "750K C-Bills"
- * formatCost(500)       // "500 C-Bills"
- */
-export function formatCost(cbills: number): string {
-  if (cbills >= 1_000_000_000) {
-    const value = cbills / 1_000_000_000;
-    return `${value.toFixed(value < 10 ? 1 : 0).replace(/\.0$/, '')}B C-Bills`;
-  }
-  if (cbills >= 1_000_000) {
-    const value = cbills / 1_000_000;
-    return `${value.toFixed(value < 10 ? 1 : 0).replace(/\.0$/, '')}M C-Bills`;
-  }
-  if (cbills >= 1_000) {
-    const value = cbills / 1_000;
-    return `${value.toFixed(value < 10 ? 1 : 0).replace(/\.0$/, '')}K C-Bills`;
-  }
-  return `${wholeCBills(cbills)} C-Bills`;
-}
-
-/**
- * Format cost in C-Bills with full number (no abbreviation)
- *
- * @param cbills - Cost in C-Bills
- * @returns Formatted cost string (e.g., "1,500,000 C-Bills")
- *
- * @example
- * formatCostFull(1500000) // "1,500,000 C-Bills"
- */
-export function formatCostFull(cbills: number): string {
-  return `${wholeCBills(cbills)} C-Bills`;
-}
-
-/**
  * Format armor points
  *
  * @param points - Number of armor points

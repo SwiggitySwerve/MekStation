@@ -103,7 +103,7 @@ describe('RefitOrdersPanel', () => {
     expect(screen.getByRole('button', { name: 'Retry Save' })).toBeEnabled();
   });
 
-  it('has an empty state and wraps long IDs', () => {
+  it('has an empty state, names the unit, wraps a long name and shows no ids', () => {
     const { rerender } = render(
       <RefitOrdersPanel orders={[]} onCancel={jest.fn()} />,
     );
@@ -111,9 +111,13 @@ describe('RefitOrdersPanel', () => {
     rerender(
       <RefitOrdersPanel
         orders={[{ ...order, id: 'x'.repeat(300), unitId: 'y'.repeat(300) }]}
+        unitNames={new Map([['y'.repeat(300), 'n'.repeat(300)]])}
         onCancel={jest.fn()}
       />,
     );
-    expect(screen.getByText('x'.repeat(300))).toHaveClass('break-all');
+    expect(screen.getByRole('heading', { name: 'n'.repeat(300) })).toHaveClass(
+      '[overflow-wrap:anywhere]',
+    );
+    expect(screen.queryByText('x'.repeat(300))).not.toBeInTheDocument();
   });
 });

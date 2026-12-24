@@ -13,9 +13,12 @@
  * shows whether the current selection would block the launch.
  */
 
-import React from 'react';
+import React, { useId } from 'react';
 
 import type { CoopParticipationChoice } from '@/types/campaign/CoopCampaign';
+
+import { CampaignPanel } from '@/components/campaign/CampaignPanel';
+import { Notice } from '@/components/ui';
 
 // =============================================================================
 // Props
@@ -83,20 +86,19 @@ export function CoopParticipationPicker({
   children,
   className = '',
 }: CoopParticipationPickerProps): React.ReactElement {
+  const noForceId = useId();
   // A launch is blocked when BOTH players chose `command-hq` — there is
   // no one to fight the mission (design D2).
   const wouldBlockLaunch =
     value === 'command-hq' && otherPlayerChoice === 'command-hq';
 
   return (
-    <section
+    <CampaignPanel
+      title={`${playerName} — Mission Participation`}
+      level={3}
       data-testid="coop-participation-picker"
-      className={`border-border-theme bg-surface-deep/60 rounded-xl border p-4 ${className}`}
+      className={className}
     >
-      <h3 className="text-text-theme-secondary mb-3 text-sm font-semibold tracking-wide uppercase">
-        {playerName} — Mission Participation
-      </h3>
-
       <div className="space-y-2">
         {OPTIONS.map((option) => {
           const selected = option.choice === value;
@@ -108,6 +110,7 @@ export function CoopParticipationPicker({
               data-testid={`participation-${option.choice}`}
               aria-pressed={selected}
               disabled={disabled}
+              aria-describedby={disabled ? noForceId : undefined}
               onClick={() => onChange(option.choice)}
               className={
                 selected
@@ -132,17 +135,24 @@ export function CoopParticipationPicker({
         })}
       </div>
 
+      {!canDeploy && (
+        <p id={noForceId} className="text-text-theme-secondary mt-2 text-xs">
+          You have no force to deploy with.
+        </p>
+      )}
+
       {children && <div className="mt-3">{children}</div>}
 
       {wouldBlockLaunch && (
-        <p
+        <Notice
+          tone="warning"
           data-testid="participation-block-warning"
-          className="mt-3 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-300"
+          className="mt-3"
         >
           Both commanders are in Command HQ — at least one must deploy or the
           mission cannot launch.
-        </p>
+        </Notice>
       )}
-    </section>
+    </CampaignPanel>
   );
 }

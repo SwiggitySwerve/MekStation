@@ -1,6 +1,6 @@
 /**
- * K13 PR3: on the real dashboard and the real campaign store, one click on
- * Advance One Day starts one advance; while it is in flight both Day Advance
+ * K13 PR3: in the page header with the real campaign store, one click on
+ * Advance Day starts one advance; while it is in flight the day and week
  * buttons are disabled, so a second click starts nothing; they come back when
  * it settles.
  */
@@ -11,7 +11,6 @@ import React from 'react';
 
 import type { DayReport } from '@/lib/campaign/dayAdvancement';
 
-import { CampaignDashboard } from '@/components/campaign/dashboard/CampaignDashboard';
 import {
   resetCampaignStore,
   useCampaignStore,
@@ -19,17 +18,9 @@ import {
 import { clientSafeStorage } from '@/stores/utils/clientSafeStorage';
 import { createCampaign } from '@/types/campaign/Campaign';
 
-jest.mock('@/lib/campaign/hooks/useCampaignActivityFeed', () => ({
-  ...jest.requireActual('@/lib/campaign/hooks/useCampaignActivityFeed'),
-  useCampaignActivityFeed: () => ({
-    source: 'authoritative',
-    status: 'ready',
-    entries: [],
-    viewerSeat: 'gm',
-  }),
-}));
+import { DayHeader } from './CampaignDayHeader.test-support';
 
-describe('CampaignDashboard advance buttons', () => {
+describe('campaign day header', () => {
   afterEach(() => {
     resetCampaignStore();
     clientSafeStorage.removeItem('campaign-store');
@@ -55,9 +46,9 @@ describe('CampaignDashboard advance buttons', () => {
         advanceDay,
       });
     });
-    render(<CampaignDashboard />);
-    const oneDay = screen.getByTestId('day-advance-one-day');
-    const oneWeek = screen.getByTestId('day-advance-one-week');
+    render(<DayHeader />);
+    const oneDay = screen.getByTestId('advance-day-btn');
+    const oneWeek = screen.getByTestId('advance-week-btn');
     expect(oneDay).toBeEnabled();
     expect(oneWeek).toBeEnabled();
 

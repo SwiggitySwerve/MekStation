@@ -2,8 +2,9 @@ import React, { useState } from 'react';
 
 import type { CoopParticipant } from '@/lib/campaign/coop/coopParticipants';
 
-import { Button } from '@/components/ui';
-import { Dialog } from '@/components/ui/Dialog';
+import { CampaignPanel } from '@/components/campaign/CampaignPanel';
+import { CampaignRow } from '@/components/campaign/CampaignRow';
+import { Badge, Button, Dialog, Notice } from '@/components/ui';
 import { getActiveCampaignSyncTransport } from '@/lib/campaign/coop/campaignSyncTransport';
 import {
   getCoopMatchId,
@@ -96,38 +97,34 @@ function HostPlayers({
   };
 
   return (
-    <section
-      aria-labelledby="coop-players-heading"
+    <CampaignPanel
+      title="Players"
       data-testid="coop-players"
       className="mb-6 w-full max-w-md"
     >
-      <h2
-        id="coop-players-heading"
-        className="text-text-theme-primary mb-2 text-lg font-medium"
-      >
-        Players
-      </h2>
-      <ul className="border-border-theme divide-border-theme divide-y rounded-lg border">
+      <ul className="space-y-2">
         {list.participants.map((member) => (
-          <li
+          <CampaignRow
             key={member.participantId}
-            className="flex flex-wrap items-center justify-between gap-2 px-3 py-2"
-          >
-            <div className="min-w-0">
-              <p className="text-text-theme-primary text-sm break-words">
-                {coopMemberName(member)}
-              </p>
-              <p className="text-text-theme-secondary text-xs">
-                {member.isGameMaster && <span>Game Master · </span>}
+            title={coopMemberName(member)}
+            facts={
+              <>
+                {member.isGameMaster && (
+                  <Badge variant="amber" size="sm">
+                    Game Master
+                  </Badge>
+                )}
                 <span>{member.connected ? 'Connected' : 'Not Connected'}</span>
-              </p>
-            </div>
-            {!member.isGameMaster && (
-              <Button variant="secondary" onClick={() => setLeaving(member)}>
-                Remove Player
-              </Button>
-            )}
-          </li>
+              </>
+            }
+            actions={
+              !member.isGameMaster && (
+                <Button variant="danger" onClick={() => setLeaving(member)}>
+                  Remove Player
+                </Button>
+              )
+            }
+          />
         ))}
       </ul>
       {leaving && (
@@ -138,7 +135,7 @@ function HostPlayers({
           title="Remove Player?"
           footer={
             <div className="flex flex-wrap justify-end gap-3">
-              <Button variant="secondary" onClick={close} disabled={busy}>
+              <Button variant="ghost" onClick={close} disabled={busy}>
                 Keep Player
               </Button>
               <Button
@@ -157,17 +154,12 @@ function HostPlayers({
             session, even with the room code. To let them back in, end the
             session, host it again and send them the new room code.
           </p>
-          {failed && (
-            <p
-              role="alert"
-              className="mt-3 rounded border border-rose-700 bg-rose-900/30 px-3 py-2 text-sm text-rose-200"
-            >
-              The player could not be removed. Check the session connection and
-              try again.
-            </p>
-          )}
+          <Notice className="mt-3">
+            {failed &&
+              'The player could not be removed. Check the session connection and try again.'}
+          </Notice>
         </Dialog>
       )}
-    </section>
+    </CampaignPanel>
   );
 }

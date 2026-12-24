@@ -12,8 +12,18 @@ import type {
 } from '@/lib/campaign/persistence';
 import type { ICampaignSummary } from '@/types/campaign/SerializedCampaign';
 
+import { CampaignFact } from '@/components/campaign/CampaignRow';
+import { factionName } from '@/components/campaign/factionName';
 import { plural } from '@/components/gameplay/soloDesk/roster/soloRosterModel';
-import { PageLayout, Card, Button, EmptyState } from '@/components/ui';
+import {
+  Badge,
+  PageLayout,
+  Card,
+  Button,
+  EmptyState,
+  LoadingCards,
+  Notice,
+} from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import { readCampaignListOmissionsFromResponse } from '@/lib/campaign/persistence';
@@ -54,61 +64,67 @@ function CampaignCard({
 }: CampaignCardProps): React.ReactElement {
   // Per PR4 of `wire-iperson-hard-cutover`: roster store is the canonical
   // personnel source - no legacy `campaign.personnel.size` fallback.
+  // The roster store holds only the open campaign; no other count is known.
   const personnelCount = useCampaignRosterStore(
-    (s) => campaign.solo?.personnel ?? s.pilots.length,
+    (s) =>
+      campaign.solo?.personnel ??
+      (s.campaignId === campaign.id ? s.pilots.length : undefined),
   );
   return (
     <Card
-      className="hover:border-accent/50 group cursor-pointer transition-all"
+      className="hover:border-accent/50 group h-full cursor-pointer transition-all"
       onClick={onClick}
       data-testid={`campaign-card-${campaign.id}`}
     >
-      <h3 className="text-text-theme-primary group-hover:text-accent mb-2 text-lg font-semibold transition-colors">
-        {campaign.name}
-      </h3>
-      {campaign.solo && (
-        <span className="text-accent mb-3 inline-block text-sm font-medium">
-          Solo campaign battles
-        </span>
-      )}
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-text-theme-primary group-hover:text-accent text-base font-semibold transition-colors">
+          {campaign.name}
+        </h2>
+        {campaign.solo && <Badge variant="amber">Solo Campaign Battles</Badge>}
+      </div>
 
       {campaign.legacyUnadopted && (
-        <div
-          className="mb-3 rounded border border-amber-700 bg-amber-900/20 p-2 text-xs text-amber-200"
+        <Notice
+          tone="warning"
+          className="mb-3"
           data-testid={`campaign-legacy-${campaign.id}`}
+          action={
+            <Button
+              variant="secondary"
+              data-testid={`campaign-adopt-${campaign.id}`}
+              onClick={(event) => {
+                // The card itself navigates; adopting is a different intent.
+                event.stopPropagation();
+                onAdopt?.();
+              }}
+            >
+              Adopt
+            </Button>
+          }
         >
-          <p className="mb-2">
-            Stored only in this browser. Adopt it onto this server to share it
-            with other players.
-          </p>
-          <Button
-            variant="secondary"
-            data-testid={`campaign-adopt-${campaign.id}`}
-            onClick={(event) => {
-              // The card itself navigates; adopting is a different intent.
-              event.stopPropagation();
-              onAdopt?.();
-            }}
-          >
-            Adopt
-          </Button>
-        </div>
+          Stored only in this browser. Adopt it onto this server to share it
+          with other players.
+        </Notice>
       )}
 
-      <p className="text-text-theme-secondary mb-3 text-sm">
-        Faction: {campaign.factionId}
-      </p>
-
-      <p className="text-text-theme-secondary mb-4 text-sm">
-        Date: {formatCampaignDate(campaign.currentDate)}
-      </p>
-
-      <div className="text-text-theme-secondary flex flex-wrap gap-4 text-sm">
-        <span>{personnelCount} Personnel</span>
-        <span>{plural(campaign.forcesCount ?? 0, 'Force')}</span>
-        <span>{plural(campaign.missionsCount ?? 0, 'Mission')}</span>
+      <div className="text-text-theme-secondary flex flex-wrap gap-x-4 gap-y-1 text-sm">
+        <CampaignFact icon="calendar" word="Date">
+          {formatCampaignDate(campaign.currentDate)}
+        </CampaignFact>
+        <span>Faction: {factionName(campaign.factionId)}</span>
         {typeof campaign.balance === 'number' && (
-          <span>{formatCBills(campaign.balance)}</span>
+          <CampaignFact icon="c-bills" word="Balance">
+            {formatCBills(campaign.balance)}
+          </CampaignFact>
+        )}
+        {personnelCount !== undefined && (
+          <span>{personnelCount} Personnel</span>
+        )}
+        {campaign.forcesCount !== undefined && (
+          <span>{plural(campaign.forcesCount, 'Force')}</span>
+        )}
+        {campaign.missionsCount !== undefined && (
+          <span>{plural(campaign.missionsCount, 'Mission')}</span>
         )}
       </div>
     </Card>
@@ -176,15 +192,16 @@ function CampaignListOmissionsNotice({
     .map((entry) => `${entry.id} (${omissionReasonLabel(entry.reason)})`)
     .join(', ');
   return (
-    <p
-      className="mb-4 rounded-lg border border-amber-700 bg-amber-900/20 p-3 text-sm text-amber-200"
+    <Notice
+      tone="warning"
+      className="mb-4"
       data-testid="campaigns-list-omissions"
     >
       {omitted.length} stored campaign{omitted.length === 1 ? '' : 's'} could
       not be read and {omitted.length === 1 ? 'needs' : 'need'} repair:{' '}
       {details}. {omitted.length === 1 ? 'It still exists' : 'They still exist'}{' '}
       on the server.
-    </p>
+    </Notice>
   );
 }
 
@@ -285,109 +302,103 @@ export default function CampaignsListPage(): React.ReactElement {
     return (
       <PageLayout
         title="Campaigns"
-        subtitle="Multi-mission operations with persistent roster and resources"
+        subtitle="Go on with a campaign, or start a new one."
         maxWidth="wide"
       >
-        <div className="animate-pulse">
-          <Card className="mb-6 h-20">
-            <div className="h-full" />
-          </Card>
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {[1, 2, 3].map((i) => (
-              <Card key={i} className="h-64">
-                <div className="h-full" />
-              </Card>
-            ))}
-          </div>
-        </div>
+        <LoadingCards count={3} className="md:grid-cols-2 lg:grid-cols-3" />
       </PageLayout>
     );
   }
 
+  const isEmpty =
+    campaigns.length === 0 &&
+    campaignListOmissions.length === 0 &&
+    !campaignListError;
+  const newCampaign = (
+    <Button
+      variant="primary"
+      onClick={handleCreateCampaign}
+      data-testid="create-campaign-btn"
+      leftIcon={<AppIcon name="add" size="inline" />}
+    >
+      New Campaign
+    </Button>
+  );
+
   return (
     <PageLayout
       title="Campaigns"
-      subtitle="Multi-mission operations with persistent roster and resources"
+      subtitle="Go on with a campaign, or start a new one."
       maxWidth="wide"
-      headerContent={
-        <Button
-          variant="primary"
-          onClick={handleCreateCampaign}
-          data-testid="create-campaign-btn"
-          leftIcon={<AppIcon name="add" size="inline" />}
-        >
-          New Campaign
-        </Button>
-      }
+      headerContent={isEmpty ? undefined : newCampaign}
     >
-      <CampaignCoopEntryPanel />
+      {/* Beside the list where there is room: a long list never hides it. */}
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+        <div className="min-w-0">
+          {campaignListError && campaigns.length > 0 && (
+            <Notice tone="warning" className="mb-4">
+              Stored campaign list could not refresh: {campaignListError}
+            </Notice>
+          )}
 
-      {campaignListError && campaigns.length > 0 && (
-        <p className="mb-4 rounded-lg border border-amber-700 bg-amber-900/20 p-3 text-sm text-amber-200">
-          Stored campaign list could not refresh: {campaignListError}
-        </p>
-      )}
+          <CampaignListOmissionsNotice omitted={campaignListOmissions} />
 
-      <CampaignListOmissionsNotice omitted={campaignListOmissions} />
-
-      {campaignListError && campaigns.length === 0 ? (
-        // Per campaign-authority, "no campaigns" is a server-list claim the
-        // client cannot make when the list request failed - a failed fetch
-        // with an empty store must surface the failure, never the empty state.
-        <EmptyState
-          title="Campaign list unavailable"
-          message={`The server campaign list could not be loaded: ${campaignListError}`}
-          action={
-            <Button
-              variant="primary"
-              onClick={() => setListRetryToken((token) => token + 1)}
+          {campaignListError && campaigns.length === 0 ? (
+            // Per campaign-authority, "no campaigns" is a server-list claim the
+            // client cannot make when the list request failed - a failed fetch
+            // with an empty store must surface the failure, never the empty state.
+            <Notice
+              title="Campaign List Unavailable"
+              action={
+                <Button onClick={() => setListRetryToken((token) => token + 1)}>
+                  Retry
+                </Button>
+              }
+              data-testid="campaigns-list-error"
             >
-              Retry
-            </Button>
-          }
-          data-testid="campaigns-list-error"
-        />
-      ) : campaigns.length === 0 && campaignListOmissions.length === 0 ? (
-        <EmptyState
-          icon={
-            <div className="bg-surface-raised/50 mx-auto flex h-16 w-16 items-center justify-center rounded-full">
-              <AppIcon
-                name="campaign"
-                size="feature"
-                className="text-text-theme-muted"
-              />
-            </div>
-          }
-          title="No campaigns yet"
-          message="Start a new campaign to lead your mercenary company through multi-mission operations"
-          action={
-            <Button variant="primary" onClick={handleCreateCampaign}>
-              Create First Campaign
-            </Button>
-          }
-          data-testid="campaigns-empty-state"
-        />
-      ) : (
-        <div className="grid grid-cols-1 gap-4 pb-20 md:grid-cols-2 lg:grid-cols-3">
-          {campaigns.map((campaign) => (
-            <CampaignCard
-              key={campaign.id}
-              campaign={campaign}
-              onClick={() => handleCampaignClick(campaign)}
-              onAdopt={() => {
-                void (async () => {
-                  // Re-read the list afterwards: the server is what says
-                  // whether the campaign is now held, not this click.
-                  await useCampaignPersistenceStore
-                    .getState()
-                    .adoptLegacyCampaign();
-                  setListRetryToken((token) => token + 1);
-                })();
-              }}
+              The server campaign list could not be loaded: {campaignListError}
+            </Notice>
+          ) : isEmpty ? (
+            <EmptyState
+              icon={
+                <div className="bg-surface-raised/50 mx-auto flex h-16 w-16 items-center justify-center rounded-full">
+                  <AppIcon
+                    name="campaign"
+                    size="feature"
+                    className="text-text-theme-muted"
+                  />
+                </div>
+              }
+              title="No Campaigns Yet"
+              message="Start a new campaign to lead your mercenary company through multi-mission operations"
+              action={newCampaign}
+              data-testid="campaigns-empty-state"
             />
-          ))}
+          ) : (
+            <ul className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              {campaigns.map((campaign) => (
+                <li key={campaign.id}>
+                  <CampaignCard
+                    campaign={campaign}
+                    onClick={() => handleCampaignClick(campaign)}
+                    onAdopt={() => {
+                      void (async () => {
+                        // Re-read the list afterwards: the server is what says
+                        // whether the campaign is now held, not this click.
+                        await useCampaignPersistenceStore
+                          .getState()
+                          .adoptLegacyCampaign();
+                        setListRetryToken((token) => token + 1);
+                      })();
+                    }}
+                  />
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
-      )}
+        <CampaignCoopEntryPanel />
+      </div>
     </PageLayout>
   );
 }

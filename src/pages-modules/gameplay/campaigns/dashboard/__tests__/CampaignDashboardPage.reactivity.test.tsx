@@ -67,6 +67,7 @@ jest.mock('@/lib/campaign/readiness/missionReadinessProjection', () => ({
 }));
 
 jest.mock('@/components/ui', () => ({
+  Notice: jest.requireActual('@/components/ui/Notice').Notice,
   PageLayout: ({
     title,
     subtitle,
@@ -129,14 +130,6 @@ jest.mock(
   '@/pages-modules/gameplay/campaigns/dashboard/PendingOutcomesBanner',
   () => ({
     PendingOutcomesBanner: () => <div data-testid="pending-outcomes" />,
-  }),
-);
-jest.mock(
-  '@/pages-modules/gameplay/campaigns/dashboard/CampaignDashboardPage.cards',
-  () => ({
-    CampaignInformationCard: () => <div data-testid="info-card" />,
-    CampaignMissionHistoryCard: () => <div data-testid="mission-card" />,
-    CampaignQuickActionsCard: () => <div data-testid="actions-card" />,
   }),
 );
 jest.mock(

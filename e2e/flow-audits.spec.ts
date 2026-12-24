@@ -261,12 +261,9 @@ function maybeHold(env: FlowRunEnv, name: string): void {
   }
 }
 
-/** Advance the campaign one day from the dashboard (either advance control). */
+/** Advance the campaign one day from the dashboard. */
 async function advanceOneDay(page: Page): Promise<void> {
-  const oneDay = page.getByTestId('day-advance-one-day');
-  const advance = (await isVisible(oneDay))
-    ? oneDay
-    : page.getByTestId('advance-day-btn');
+  const advance = page.getByTestId('advance-day-btn');
   await expect(advance).toBeVisible({ timeout: 20_000 });
   await advance.click();
   await page.waitForTimeout(1_500);

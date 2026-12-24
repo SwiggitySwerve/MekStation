@@ -113,7 +113,7 @@ describe('SoloRulesPanel', () => {
     );
     expect(prompt).not.toHaveTextContent(/earlier battles added \+2/i);
     expect(
-      screen.getByRole('region', { name: 'Proposed rules for future battles' }),
+      screen.getByRole('region', { name: 'Proposed Rules for Future Battles' }),
     ).toHaveTextContent('Using defaults');
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
@@ -132,16 +132,16 @@ describe('SoloRulesPanel', () => {
   it('cancels, then confirms unchanged v1 with one command id across a failed save, and keeps the confirmation after the refresh', async () => {
     const { commands, show } = mount(pending(), [false, true]);
 
-    await userEvent.click(button('Confirm proposed rules'));
-    await userEvent.click(button('Keep reviewing'));
+    await userEvent.click(button('Confirm Proposed Rules'));
+    await userEvent.click(button('Keep Reviewing'));
     expect(commands).toHaveLength(0);
-    noButton('Confirm battle rules');
+    noButton('Confirm Battle Rules');
 
-    await userEvent.click(button('Confirm proposed rules'));
-    await userEvent.click(button('Confirm battle rules'));
+    await userEvent.click(button('Confirm Proposed Rules'));
+    await userEvent.click(button('Confirm Battle Rules'));
     expect(commands).toHaveLength(1);
     // A refused save keeps the confirmation open for a retry.
-    await userEvent.click(button('Confirm battle rules'));
+    await userEvent.click(button('Confirm Battle Rules'));
     expect(commands).toHaveLength(2);
     expect(commands[1]).toEqual(commands[0]);
     expect(commands[0]).toEqual({
@@ -156,28 +156,28 @@ describe('SoloRulesPanel', () => {
       screen.getByText('Battle rules confirmed for future battles.'),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole('region', { name: 'Saved rules for future battles' }),
+      screen.getByRole('region', { name: 'Saved Rules for Future Battles' }),
     ).toBeInTheDocument();
     expect(
       screen.queryByRole('region', {
         name: 'Earlier battles used different rules',
       }),
     ).not.toBeInTheDocument();
-    expect(button('Edit battle rules')).toBeEnabled();
+    expect(button('Edit Battle Rules')).toBeEnabled();
   });
 
   it('requires a new confirmation when the head moves, then confirms against the fresh head', async () => {
     const moved: SoloHead = { kind: 'snapshot', version: 3 };
     const { commands, show } = mount(pending());
-    await userEvent.click(button('Confirm proposed rules'));
+    await userEvent.click(button('Confirm Proposed Rules'));
     show(pending('different', moved));
 
-    noButton('Confirm battle rules');
+    noButton('Confirm Battle Rules');
     expect(screen.getByRole('status')).toHaveTextContent(
       /rules changed while you were reviewing/i,
     );
-    await userEvent.click(button('Confirm proposed rules'));
-    await userEvent.click(button('Confirm battle rules'));
+    await userEvent.click(button('Confirm Proposed Rules'));
+    await userEvent.click(button('Confirm Battle Rules'));
     expect(commands).toEqual([
       expect.objectContaining({ expected: moved, selection: V1 }),
     ]);
@@ -187,26 +187,26 @@ describe('SoloRulesPanel', () => {
     const moved: SoloHead = { kind: 'snapshot', version: 3 };
     const { commands, show } = mount(pending('unknown'));
 
-    await userEvent.click(button('Edit proposed rules'));
+    await userEvent.click(button('Edit Proposed Rules'));
     const wounds = screen.getByRole('radiogroup', {
       name: 'Ranged penalty per pilot wound',
     });
     await userEvent.click(within(wounds).getByRole('radio', { name: '0' }));
-    await userEvent.click(button('Review rule changes'));
+    await userEvent.click(button('Review Rule Changes'));
     expect(
       screen.getByRole('heading', { name: 'Changes from the proposed rules' }),
     ).toBeInTheDocument();
 
     show(pending('unknown', moved));
-    noButton('Confirm battle rules');
+    noButton('Confirm Battle Rules');
     expect(
       screen.getByText(/rules changed while you were reviewing/i),
     ).toBeInTheDocument();
     expect(within(wounds).getByRole('radio', { name: '0' })).toBeChecked();
     expect(commands).toHaveLength(0);
 
-    await userEvent.click(button('Review rule changes'));
-    await userEvent.click(button('Confirm battle rules'));
+    await userEvent.click(button('Review Rule Changes'));
+    await userEvent.click(button('Confirm Battle Rules'));
     expect(commands).toEqual([
       {
         kind: 'SetHouseRules',
@@ -221,19 +221,19 @@ describe('SoloRulesPanel', () => {
   // held command must survive it so the retry reuses its command id.
   it('retries a confirmation lost in flight with the same command after a refresh re-reads the same head', async () => {
     const { commands, show } = mount(pending(), [false, true]);
-    await userEvent.click(button('Confirm proposed rules'));
-    await userEvent.click(button('Confirm battle rules'));
+    await userEvent.click(button('Confirm Proposed Rules'));
+    await userEvent.click(button('Confirm Battle Rules'));
     show(pending('different', reread(HEAD)));
 
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
-    await userEvent.click(button('Confirm battle rules'));
+    await userEvent.click(button('Confirm Battle Rules'));
     expect(commands).toHaveLength(2);
     expect(commands[1]).toEqual(commands[0]);
   });
 
   it('retries an edited selection lost in flight with the same command after a refresh re-reads the same head', async () => {
     const { commands, show } = mount(pending('unknown'), [false, true]);
-    await userEvent.click(button('Edit proposed rules'));
+    await userEvent.click(button('Edit Proposed Rules'));
     await userEvent.click(
       within(
         screen.getByRole('radiogroup', {
@@ -241,14 +241,14 @@ describe('SoloRulesPanel', () => {
         }),
       ).getByRole('radio', { name: '0' }),
     );
-    await userEvent.click(button('Review rule changes'));
-    await userEvent.click(button('Confirm battle rules'));
+    await userEvent.click(button('Review Rule Changes'));
+    await userEvent.click(button('Confirm Battle Rules'));
     show(pending('unknown', reread(HEAD)));
 
     expect(
       screen.queryByText(/rules changed while you were reviewing/i),
     ).not.toBeInTheDocument();
-    await userEvent.click(button('Confirm battle rules'));
+    await userEvent.click(button('Confirm Battle Rules'));
     expect(commands).toHaveLength(2);
     expect(commands[1]).toEqual(commands[0]);
     expect(commands[0].selection).toEqual({
@@ -284,10 +284,10 @@ describe('SoloRulesPanel', () => {
     'never carries a held confirmation or edit across %s',
     async (_label, first, next, status) => {
       const held = mount(pending('different', first), [false]);
-      await userEvent.click(button('Confirm proposed rules'));
-      await userEvent.click(button('Confirm battle rules'));
+      await userEvent.click(button('Confirm Proposed Rules'));
+      await userEvent.click(button('Confirm Battle Rules'));
       held.show(pending(status, next));
-      noButton('Confirm battle rules');
+      noButton('Confirm Battle Rules');
       expect(screen.getByRole('status')).toHaveTextContent(
         /rules changed while you were reviewing/i,
       );
@@ -295,11 +295,11 @@ describe('SoloRulesPanel', () => {
       held.unmount();
 
       const edited = mount(pending('different', first), [false]);
-      await userEvent.click(button('Edit proposed rules'));
-      await userEvent.click(button('Review rule changes'));
-      await userEvent.click(button('Confirm battle rules'));
+      await userEvent.click(button('Edit Proposed Rules'));
+      await userEvent.click(button('Review Rule Changes'));
+      await userEvent.click(button('Confirm Battle Rules'));
       edited.show(pending(status, next));
-      noButton('Confirm battle rules');
+      noButton('Confirm Battle Rules');
       expect(
         screen.getByText(/rules changed while you were reviewing/i),
       ).toBeInTheDocument();
@@ -309,21 +309,21 @@ describe('SoloRulesPanel', () => {
 
   it('cancels an edit of the proposed rules without saving', async () => {
     const { commands } = mount(pending());
-    await userEvent.click(button('Edit proposed rules'));
-    await userEvent.click(button('Cancel rule changes'));
+    await userEvent.click(button('Edit Proposed Rules'));
+    await userEvent.click(button('Cancel Rule Changes'));
     expect(screen.queryByTestId('battle-rules-editor')).not.toBeInTheDocument();
-    expect(button('Confirm proposed rules')).toBeEnabled();
+    expect(button('Confirm Proposed Rules')).toBeEnabled();
     expect(commands).toHaveLength(0);
   });
 
   it('starts over after a restart: an open confirmation is not carried into a new session', async () => {
     const first = mount(pending());
-    await userEvent.click(button('Confirm proposed rules'));
+    await userEvent.click(button('Confirm Proposed Rules'));
     first.unmount();
 
     const { commands } = mount(pending());
-    noButton('Confirm battle rules');
-    expect(button('Confirm proposed rules')).toBeEnabled();
+    noButton('Confirm Battle Rules');
+    expect(button('Confirm Proposed Rules')).toBeEnabled();
     expect(
       screen.getByRole('region', {
         name: 'Earlier battles used different rules',
@@ -334,8 +334,8 @@ describe('SoloRulesPanel', () => {
 
   it('disables the choice while busy', () => {
     render(<SoloRulesPanel desk={pending()} busy onSave={jest.fn()} />);
-    expect(button('Confirm proposed rules')).toBeDisabled();
-    expect(button('Edit proposed rules')).toBeDisabled();
+    expect(button('Confirm Proposed Rules')).toBeDisabled();
+    expect(button('Edit Proposed Rules')).toBeDisabled();
   });
 
   it('notices an automatic v1 pin and keeps the saved-rules controls', () => {
@@ -344,10 +344,10 @@ describe('SoloRulesPanel', () => {
       /matched MekStation v1.*pinned automatically/i,
     );
     expect(
-      screen.getByRole('region', { name: 'Saved rules for future battles' }),
+      screen.getByRole('region', { name: 'Saved Rules for Future Battles' }),
     ).toBeInTheDocument();
-    expect(button('Edit battle rules')).toBeEnabled();
-    noButton('Confirm proposed rules');
+    expect(button('Edit Battle Rules')).toBeEnabled();
+    noButton('Confirm Proposed Rules');
   });
 
   it('shows saved rules without a migration notice', () => {
@@ -356,6 +356,6 @@ describe('SoloRulesPanel', () => {
     expect(
       screen.queryByRole('region', { name: /earlier/i }),
     ).not.toBeInTheDocument();
-    expect(button('Edit battle rules')).toBeEnabled();
+    expect(button('Edit Battle Rules')).toBeEnabled();
   });
 });

@@ -2,7 +2,7 @@ import type { ReactElement } from 'react';
 
 import { useRouter } from 'next/router';
 
-import { PageLayout } from '@/components/ui';
+import { Notice, PageLayout } from '@/components/ui';
 import { soloOperationsPath } from '@/lib/campaign/soloRoutes';
 import { SoloOperationsScreen } from '@/pages-modules/gameplay/campaigns/solo/SoloOperationsScreen';
 import { soloRequestIdSchema } from '@/types/campaign/SoloCampaign';
@@ -15,11 +15,11 @@ export default function SoloOperationsPage(): ReactElement | null {
   if (!id.success || !match.success)
     return (
       <PageLayout
-        title="Campaign operations unavailable"
+        title="Campaign Operations Unavailable"
         backLink="/gameplay/campaigns"
         backLabel="Campaigns"
       >
-        <p role="alert">Select a local solo campaign.</p>
+        <Notice>Select a local solo campaign.</Notice>
       </PageLayout>
     );
   return (

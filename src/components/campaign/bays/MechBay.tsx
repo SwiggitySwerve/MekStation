@@ -21,37 +21,19 @@ import type { IRepairBayItem } from '@/types/campaign/CampaignInventory';
 import type { IUnitMaintenance } from '@/types/campaign/quality/IUnitQuality';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 
-import { CampaignListCard } from '@/components/campaign/CampaignListCard';
+import { CampaignFact, CampaignRow } from '@/components/campaign/CampaignRow';
 import { unitLocationDisplayLabel } from '@/components/campaign/campaignStatusLabels';
-import { UnitReadinessReasons } from '@/components/campaign/missionLaunchReadinessPanel';
+import {
+  readinessStatusVariant,
+  UnitReadinessReasons,
+} from '@/components/campaign/missionLaunchReadinessPanel';
+import { readinessVariant } from '@/components/campaign/RosterStateCards';
 import { RollText } from '@/components/gameplay/RollText';
-import { Badge, EmptyState } from '@/components/ui';
+import { Badge, Button, buttonClasses, EmptyState } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { NEW_UNIT_MAINTENANCE } from '@/types/campaign/quality/IUnitQuality';
 import { getQualityDisplayName } from '@/types/campaign/quality/PartQuality';
 import { isVehicleReference } from '@/types/unit/UnitIndex';
-
-// =============================================================================
-// Readiness Badge
-// =============================================================================
-
-/**
- * Map a roster-unit readiness label onto a `Badge` colour. Mirrors the
- * dashboard's readiness palette so the bay reads consistently.
- */
-function readinessClasses(
-  readiness: IRosterUnitProjection['readiness'],
-): string {
-  switch (readiness) {
-    case 'Ready':
-      return 'bg-emerald-500/20 text-emerald-400';
-    case 'Damaged':
-      return 'bg-amber-500/20 text-amber-400';
-    case 'Destroyed':
-    default:
-      return 'bg-red-500/20 text-red-400';
-  }
-}
 
 // =============================================================================
 // Row
@@ -82,12 +64,12 @@ interface MechBayRowProps {
 
 function maintenanceText(kept: IUnitMaintenance): string {
   const rugged = kept.cycleLength
-    ? ` | Rugged: checked every ${kept.cycleLength} days`
+    ? ` Rugged: checked every ${kept.cycleLength} days.`
     : '';
-  const quality = `Quality: ${getQualityDisplayName(kept.quality)}${rugged}`;
+  const quality = `Quality: ${getQualityDisplayName(kept.quality)}.${rugged}`;
   const check = kept.lastCheck;
-  if (!check) return `${quality} | Not checked yet`;
-  const quirks = check.quirks ? ` | Quirks: ${check.quirks.join(', ')}` : '';
+  if (!check) return `${quality} Not checked yet.`;
+  const quirks = check.quirks ? ` Quirks: ${check.quirks.join(', ')}.` : '';
   const outcome =
     kept.quality === check.qualityBefore
       ? 'no change'
@@ -95,7 +77,7 @@ function maintenanceText(kept: IUnitMaintenance): string {
   const damage = check.damage
     ? `, ${unitLocationDisplayLabel(check.damage.location)} lost ${check.damage.points} ${check.damage.kind}`
     : '';
-  return `${quality} | Last Check: ${check.date}, rolled ${check.roll} against ${check.targetNumber}, ${outcome}${damage}${check.maintained ? '' : ', no technician had time'}${quirks}`;
+  return `${quality} Last check ${check.date}: rolled ${check.roll} against ${check.targetNumber}, ${outcome}${damage}${check.maintained ? '' : ', no technician had time'}.${quirks}`;
 }
 
 /**
@@ -125,130 +107,131 @@ function MechBayRow({
     : unitBattleValue
       ? unitBattleValue.toLocaleString()
       : 'not cataloged';
+  // One badge when the roster state and the mission check agree on "fine".
+  const fine = readiness?.status === 'eligible' && unit.readiness === 'Ready';
+  const blocking = readiness?.blockingRepairTicketCount ?? 0;
   return (
-    <CampaignListCard
-      testId={`mech-bay-row-${unit.unitId}`}
-      left={
+    <CampaignRow
+      data-testid={`mech-bay-row-${unit.unitId}`}
+      title={
+        <span
+          data-unit-ref={unit.unitRef}
+          data-unit-source={String(unit.unitSource ?? 'canonical')}
+        >
+          {unit.unitName}
+        </span>
+      }
+      facts={
         <>
-          <h3
-            className="text-text-theme-primary truncate text-base font-semibold"
-            data-unit-ref={unit.unitRef}
-            data-unit-source={String(unit.unitSource ?? 'canonical')}
-          >
-            {unit.unitName}
-          </h3>
-          <p className="text-text-theme-secondary mt-1 font-mono text-xs">
-            {unit.chassisVariant}
-          </p>
-          <p
-            className="text-text-theme-secondary mt-2 text-xs"
+          {unit.chassisVariant !== unit.unitName && (
+            <span className="font-mono">{unit.chassisVariant}</span>
+          )}
+          <CampaignFact
+            icon="pilot"
+            word="Pilot"
             data-testid={`mech-bay-pilot-${unit.unitId}`}
           >
-            Pilot: {readiness?.pilotName ?? unit.pilotId ?? 'Unassigned'}
-          </p>
-          <p
-            className="text-text-theme-secondary mt-1 text-xs"
+            {readiness?.pilotName ?? unit.pilotId ?? 'Unassigned'}
+          </CampaignFact>
+          <span
+            className="flex flex-wrap items-center gap-x-4"
             data-testid={`mech-bay-loadout-${unit.unitId}`}
           >
-            Weight: {unitTonnage ? `${unitTonnage} tons` : 'not cataloged'} |
-            BV: {bvLabel} | Supply:{' '}
-            {ammoTicketCount > 0
-              ? `${ammoTicketCount} ammo ticket${
-                  ammoTicketCount === 1 ? '' : 's'
-                }`
-              : 'no open ammo tickets'}
-          </p>
-          {maintenance ? (
-            <p
-              className="text-text-theme-secondary mt-1 text-xs"
-              data-testid={`mech-bay-maintenance-${unit.unitId}`}
+            <CampaignFact icon="weight" word="Weight">
+              {unitTonnage ? `${unitTonnage} tons` : 'not cataloged'}
+            </CampaignFact>
+            <span>BV: {bvLabel}</span>
+            {ammoTicketCount > 0 && (
+              <CampaignFact icon="bomb" word="Supply">
+                {ammoTicketCount} ammo ticket{ammoTicketCount === 1 ? '' : 's'}
+              </CampaignFact>
+            )}
+          </span>
+          {ticketCount > 0 && (
+            <CampaignFact
+              icon="equipment"
+              word="Repairs"
+              data-testid={`mech-bay-ticket-count-${unit.unitId}`}
             >
-              <RollText text={maintenanceText(maintenance)} />
-            </p>
-          ) : null}
-          {unresolvedSource ? (
-            <p
-              className="mt-2 text-xs text-rose-300"
-              data-testid={`mech-bay-unresolved-${unit.unitId}`}
-            >
-              Unresolved source
-            </p>
-          ) : null}
-          {readiness ? (
-            <div
-              className="mt-2 space-y-1"
-              data-testid={`mech-bay-eligibility-${unit.unitId}`}
-            >
-              <p className="text-text-theme-secondary text-xs">
-                Eligibility: {readiness.status}
-                {readiness.blockingRepairTicketCount > 0
-                  ? ` (${readiness.blockingRepairTicketCount} blocking repair)`
-                  : ''}
-              </p>
-              <UnitReadinessReasons
-                unitId={unit.unitId}
-                reasons={readiness.reasons}
-                actionTestId={(reason) =>
-                  reason === fixAction
-                    ? `mech-bay-fix-${unit.unitId}`
-                    : `mech-bay-fix-${unit.unitId}-${reason.code}`
-                }
-              />
-            </div>
-          ) : null}
+              {ticketCount} {ticketCount === 1 ? 'ticket' : 'tickets'}
+            </CampaignFact>
+          )}
         </>
       }
-      right={
-        <div className="flex flex-wrap items-center justify-end gap-3">
-          <Badge className={readinessClasses(unit.readiness)}>
+      actions={
+        <>
+          {unresolvedSource ? (
+            <Badge
+              variant="rose"
+              data-testid={`mech-bay-unresolved-${unit.unitId}`}
+            >
+              Unresolved Source
+            </Badge>
+          ) : null}
+          <Badge variant={readinessVariant(unit.readiness)}>
             {unit.readiness}
           </Badge>
-
-          {readiness ? (
+          {readiness && !fine ? (
             <Badge
-              variant={
-                readiness.status === 'eligible'
-                  ? 'success'
-                  : readiness.status === 'risky'
-                    ? 'warning'
-                    : 'red'
-              }
+              variant={readinessStatusVariant(readiness.status)}
               size="sm"
+              className="capitalize"
               data-testid={`mech-bay-readiness-status-${unit.unitId}`}
             >
               {readiness.status}
             </Badge>
           ) : null}
-
-          <span
-            className="text-text-theme-secondary text-sm"
-            data-testid={`mech-bay-ticket-count-${unit.unitId}`}
-          >
-            {ticketCount} {ticketCount === 1 ? 'ticket' : 'tickets'}
-          </span>
-
           {/* The refit editor opens BattleMechs only. */}
           {onLaunchRefit && !isVehicleReference(unit.unitRef) ? (
-            <button
-              type="button"
+            <Button
+              variant="secondary"
               onClick={() => onLaunchRefit(unit.unitId)}
-              className="text-accent hover:text-accent/80 text-sm font-medium transition-colors"
               data-testid={`mech-bay-refit-${unit.unitId}`}
             >
               Refit
-            </button>
+            </Button>
           ) : null}
-
           <Link
+            prefetch={false}
             href={`/gameplay/campaigns/${campaignId}/repair-bay?unit=${encodeURIComponent(unit.unitId)}`}
-            className="text-accent hover:text-accent/80 text-sm font-medium transition-colors"
+            className={buttonClasses('secondary')}
             data-testid={`mech-bay-drilldown-${unit.unitId}`}
           >
             Repair Detail <AppIcon name="arrow-right" size="inline" />
           </Link>
-        </div>
+        </>
       }
-    />
+    >
+      {maintenance ? (
+        <p
+          className="text-text-theme-secondary mt-1 text-xs"
+          data-testid={`mech-bay-maintenance-${unit.unitId}`}
+        >
+          <RollText text={maintenanceText(maintenance)} />
+        </p>
+      ) : null}
+      {readiness && (readiness.reasons.length > 0 || blocking > 0) ? (
+        <div
+          className="mt-1"
+          data-testid={`mech-bay-eligibility-${unit.unitId}`}
+        >
+          {blocking > 0 && (
+            <p className="text-text-theme-secondary text-xs">
+              {blocking} blocking {blocking === 1 ? 'repair' : 'repairs'}
+            </p>
+          )}
+          <UnitReadinessReasons
+            unitId={unit.unitId}
+            reasons={readiness.reasons}
+            actionTestId={(reason) =>
+              reason === fixAction
+                ? `mech-bay-fix-${unit.unitId}`
+                : `mech-bay-fix-${unit.unitId}-${reason.code}`
+            }
+          />
+        </div>
+      ) : null}
+    </CampaignRow>
   );
 }
 
@@ -300,8 +283,17 @@ export function MechBay({
   if (units.length === 0) {
     return (
       <EmptyState
-        title="No units in the bay"
-        message="Add units to this campaign's roster to see their post-battle status here."
+        title="No Units in the Bay"
+        message="The units of this campaign stand here, with what each needs before it can fight."
+        action={
+          <Link
+            prefetch={false}
+            href={`/gameplay/campaigns/${campaignId}/unit-market`}
+            className={buttonClasses('primary')}
+          >
+            Go to Unit Market
+          </Link>
+        }
         data-testid="bay-empty"
       />
     );
@@ -324,7 +316,7 @@ export function MechBay({
   }
 
   return (
-    <div className="space-y-3" data-testid="mech-bay-grid">
+    <ul className="space-y-2" data-testid="mech-bay-grid">
       {units.map((unit) => (
         <MechBayRow
           key={unit.unitId}
@@ -344,6 +336,6 @@ export function MechBay({
           onLaunchRefit={onLaunchRefit}
         />
       ))}
-    </div>
+    </ul>
   );
 }

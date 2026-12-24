@@ -49,6 +49,7 @@ import {
   DayPhase,
   isMonday,
 } from '@/lib/campaign/dayPipeline';
+import { formatScenarioType } from '@/lib/campaign/encounter/buildEncounterFromScenario';
 import {
   BASE_BATTLE_CHANCE,
   checkForBattle,
@@ -366,7 +367,7 @@ function runScenarioGeneration(
       // Emit event
       events.push({
         type: 'scenario_generated',
-        description: `Scenario generated for ${contract.name}: ${scenarioResult.scenarioType}`,
+        description: `Scenario generated for ${contract.name}: ${formatScenarioType(scenarioResult.scenarioType)}`,
         severity: 'info',
         data: eventData,
       });
