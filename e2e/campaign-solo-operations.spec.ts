@@ -146,7 +146,7 @@ async function checkFrozenRules(page: Page, expected: string) {
   await expect(summary(page, 'Rules Frozen for This Battle')).toContainText(
     expected,
   );
-  await expect(button(page, 'Return to campaign')).toBeEnabled();
+  await expect(button(page, 'Return to Campaign')).toBeEnabled();
   await expect(button(page, 'Finish with AI')).toBeEnabled();
   await closeBattlePanel(page);
   await expect(battleMenu(page)).toBeFocused();
@@ -264,9 +264,9 @@ async function journey(page: Page, desk: IDesk) {
   await expect(reopened.getByTestId('solo-review-turns')).toHaveText(
     String(final.session.currentState.turn),
   );
-  await expect(button(reopened, 'Apply battle result')).toBeEnabled();
+  await expect(button(reopened, 'Apply Battle Result')).toBeEnabled();
   const receipt = await settleOnce(reopened, desk, final);
-  const returned = await command(reopened, 'Desk', 'Return to campaign');
+  const returned = await command(reopened, 'Desk', 'Return to Campaign');
   await reopened.close();
   const next = await context.newPage();
   const settled = await openCompany(next, desk.campaignId);
@@ -319,7 +319,7 @@ async function journey(page: Page, desk: IDesk) {
   );
   expect(replay.battle).toEqual({ ...final, receipt });
   await reviewReplay(next, replay.battle);
-  await command(next, 'Desk', 'Return to campaign');
+  await command(next, 'Desk', 'Return to Campaign');
   // The dice decide whether the first unit comes home fit for another mission.
   const ready = updated.units.find(({ status }) => status !== 'blocked')!;
   await stage(next, updated, ready.unit.unitId);
@@ -332,8 +332,8 @@ async function journey(page: Page, desk: IDesk) {
   });
   await checkFrozenRules(next, 'Using defaults');
   const checkSecond = await recordedCondition(next, await finish(next));
-  const applied = await command(next, 'Apply', 'Apply battle result');
-  const saved = await command(next, 'Desk', 'Return to campaign');
+  const applied = await command(next, 'Apply', 'Apply Battle Result');
+  const saved = await command(next, 'Desk', 'Return to Campaign');
   checkSecond(saved.desk, applied.receipt);
   await checkSettledDesk(next, updated, saved.desk, applied.receipt);
   expect(designs(saved.desk)).toBe(original);

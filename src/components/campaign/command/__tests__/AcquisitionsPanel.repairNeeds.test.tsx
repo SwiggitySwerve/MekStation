@@ -130,7 +130,7 @@ it('says before the click what a cancelled order gives back', () => {
       shoppingList={{
         items: [
           { ...order, id: 'paid', status: 'in_transit', price: 80_000 },
-          { ...order, id: 'free', status: 'pending' },
+          { ...order, id: 'free', status: 'pending', orderedDate: undefined },
           { ...order, id: 'here', status: 'delivered', price: 80_000 },
         ],
       }}
@@ -144,6 +144,9 @@ it('says before the click what a cancelled order gives back', () => {
       funds={0}
     />,
   );
+  // An order nobody has found yet has no date to show.
+  expect(screen.getAllByText('Ordered: 3025-01-01')).toHaveLength(2);
+  expect(screen.queryByText(/Not set/)).toBeNull();
   expect(
     screen.getByTestId('acquisition-remove-paid'),
   ).toHaveAccessibleDescription('Refund: 40,000 C-bills');

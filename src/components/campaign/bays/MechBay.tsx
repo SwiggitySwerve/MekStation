@@ -23,11 +23,8 @@ import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjectio
 
 import { CampaignFact, CampaignRow } from '@/components/campaign/CampaignRow';
 import { unitLocationDisplayLabel } from '@/components/campaign/campaignStatusLabels';
-import {
-  readinessStatusVariant,
-  UnitReadinessReasons,
-} from '@/components/campaign/missionLaunchReadinessPanel';
-import { readinessVariant } from '@/components/campaign/RosterStateCards';
+import { UnitReadinessReasons } from '@/components/campaign/missionLaunchReadinessPanel';
+import { UnitStateBadges } from '@/components/campaign/RosterStateCards';
 import { RollText } from '@/components/gameplay/RollText';
 import { Badge, Button, buttonClasses, EmptyState } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
@@ -118,8 +115,6 @@ function MechBayRow({
     : unitBattleValue
       ? unitBattleValue.toLocaleString()
       : 'not cataloged';
-  // One badge when the roster state and the mission check agree on "fine".
-  const fine = readiness?.status === 'eligible' && unit.readiness === 'Ready';
   const blocking = readiness?.blockingRepairTicketCount ?? 0;
   return (
     <CampaignRow
@@ -179,19 +174,11 @@ function MechBayRow({
               Unresolved Source
             </Badge>
           ) : null}
-          <Badge variant={readinessVariant(unit.readiness)}>
-            {unit.readiness}
-          </Badge>
-          {readiness && !fine ? (
-            <Badge
-              variant={readinessStatusVariant(readiness.status)}
-              size="sm"
-              className="capitalize"
-              data-testid={`mech-bay-readiness-status-${unit.unitId}`}
-            >
-              {readiness.status}
-            </Badge>
-          ) : null}
+          <UnitStateBadges
+            readiness={unit.readiness}
+            status={readiness?.status}
+            statusTestId={`mech-bay-readiness-status-${unit.unitId}`}
+          />
           {/* The refit editor opens BattleMechs only. */}
           {onLaunchRefit && !isVehicleReference(unit.unitRef) ? (
             <Button

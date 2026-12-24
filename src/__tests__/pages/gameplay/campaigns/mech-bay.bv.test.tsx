@@ -5,13 +5,19 @@ import type { IRefitOrder } from '@/types/campaign/Refit';
 import type { IUnitIndexEntry } from '@/types/unit/UnitIndex';
 
 import { DEFAULT_UNIT_CONFIGURATION } from '@/lib/campaign/refit/unitConfiguration';
+import { parseCustomCombatDefinition } from '@/services/units/customCombatDefinition';
 import { RefitClass } from '@/types/campaign/Refit';
+import { calculateUnitBV } from '@/utils/construction/bvAdapter';
+
+import atlas from '../../../../../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json';
 
 const mockLoadCampaign = jest.fn();
 const mockRawCanonicalGetIndex = jest.fn();
 const mockCancelRefitOrder = jest.fn();
 const mockSaveCampaign = jest.fn();
 const mockBaySaveError = jest.fn<React.ReactElement | null, []>(() => null);
+const mockFetchAssignedDesign = jest.fn();
+const mockGetCustomVersion = jest.fn();
 const mockCampaign = {
   id: 'campaign-1',
   name: 'BV Smoke Campaign',
@@ -53,6 +59,18 @@ jest.mock('@/stores/campaign/useCampaignPersistenceStore', () => ({
 
 jest.mock('@/lib/campaign/readiness/useReadinessAuthority', () => ({
   useReadinessAuthority: () => ({ kind: 'snapshot' }),
+}));
+
+jest.mock('@/lib/campaign/fetchAssignedDesign', () => ({
+  fetchAssignedDesign: (...args: unknown[]) => mockFetchAssignedDesign(...args),
+}));
+
+jest.mock('@/services/units/CustomUnitApiService', () => ({
+  customUnitApiService: {
+    list: async () => [],
+    getById: jest.fn(),
+    getVersion: (...args: unknown[]) => mockGetCustomVersion(...args),
+  },
 }));
 
 jest.mock('@/services/units/CanonicalUnitService', () => ({
@@ -273,5 +291,43 @@ describe('MechBayPage BV loading', () => {
       Reflect.deleteProperty(mockCampaign, 'coopSession');
     }
     await waitFor(() => expect(global.fetch).toHaveBeenCalled());
+  });
+
+  // After a refit, or an Add of a saved design, the library list has no BV:
+  // the number comes from the construction the unit is bound to.
+  it.each([
+    ['the copy the campaign pinned', 'bound'],
+    ['its saved version when nothing is pinned', 'unbound'],
+  ])('reads a custom unit BV from %s', async (_name, kind) => {
+    const design = { ...atlas, id: 'custom-refit', variant: 'Refit' };
+    const expected = calculateUnitBV(
+      parseCustomCombatDefinition(design, 'custom-refit'),
+    );
+    mockFetchAssignedDesign.mockResolvedValue(
+      kind === 'bound' ? { kind, unitSource: 'custom', design } : { kind },
+    );
+    mockGetCustomVersion.mockResolvedValue({ version: 2, data: design });
+    const mechsOnly = mockRosterState.units;
+    mockRosterState.units = [
+      {
+        ...mechsOnly[0],
+        unitId: 'refitted',
+        unitRef: 'custom-refit',
+        ...{ unitSource: 'custom', sourceVersion: 2 },
+      },
+    ];
+    try {
+      render(<MechBayPage />);
+      const row = await screen.findByTestId('mech-bay-loadout-refitted');
+      await waitFor(() =>
+        expect(row).toHaveTextContent(
+          `BV: ${expected.toLocaleString()} (available)`,
+        ),
+      );
+      if (kind === 'unbound')
+        expect(mockGetCustomVersion).toHaveBeenCalledWith('custom-refit', 2);
+    } finally {
+      mockRosterState.units = mechsOnly;
+    }
   });
 });

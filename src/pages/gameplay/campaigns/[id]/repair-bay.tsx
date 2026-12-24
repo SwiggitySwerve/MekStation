@@ -70,6 +70,14 @@ export default function RepairBayPage(): React.ReactElement {
             campaign.partsInventory,
             campaign.options.compatibleAmmunition,
           )}
+          hoursLeft={
+            new Map(
+              campaign.repairQueue?.map((ticket) => [
+                ticket.ticketId,
+                ticket.remainingHours ?? ticket.expectedHours,
+              ]),
+            )
+          }
           onReorder={handleReorder}
           campaignId={campaign.id}
           focusUnitId={focusUnitId}

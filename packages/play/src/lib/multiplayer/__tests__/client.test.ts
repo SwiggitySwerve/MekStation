@@ -382,7 +382,7 @@ describe('multiplayer client', () => {
       matchId: 'm1',
       ts: nowIsoForTest(),
       code: 'INVALID_INTENT',
-      reason: 'Intent could not be applied.',
+      reason: 'That order is not possible now.',
       intentId,
     });
     expect(client.lifecycle().pendingIntentCount).toBe(0);
@@ -390,7 +390,7 @@ describe('multiplayer client', () => {
     expect(errors).toEqual([
       expect.objectContaining({
         code: 'INVALID_INTENT',
-        reason: 'Intent could not be applied.',
+        reason: 'That order is not possible now.',
       }),
     ]);
     client.close();

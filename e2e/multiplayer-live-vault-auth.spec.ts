@@ -526,26 +526,6 @@ async function openContextPage(browser: Browser): Promise<Page> {
   return context.newPage();
 }
 
-async function connectLobby(page: Page, password: string): Promise<void> {
-  await expect(
-    page.getByRole('button', { name: 'Connect to Lobby' }),
-  ).toBeVisible({ timeout: 20_000 });
-  await page.getByLabel('Vault Password').fill(password);
-  await Promise.all([
-    page.waitForResponse(
-      (response) =>
-        response.url().includes('/api/multiplayer/auth/token') &&
-        response.request().method() === 'POST' &&
-        response.status() === 200,
-      { timeout: 30_000 },
-    ),
-    page.getByRole('button', { name: 'Connect to lobby' }).click(),
-  ]);
-  await expect(page.locator('[data-slot-id="alpha-1"]')).toBeVisible({
-    timeout: 30_000,
-  });
-}
-
 function seat(page: Page, slotId: string) {
   return page.locator(`[data-slot-id="${slotId}"]`);
 }
@@ -685,7 +665,6 @@ test.describe('multiplayer live vault-auth flow', () => {
         ]),
       );
 
-      await connectLobby(hostPage, HOST_PASSWORD);
       await expectSeatOccupied(hostPage, 'alpha-1');
 
       const guestIdentity = await seedIdentity(
@@ -705,7 +684,6 @@ test.describe('multiplayer live vault-auth flow', () => {
         }),
         guestPage.getByRole('button', { name: 'Join match' }).click(),
       ]);
-      await connectLobby(guestPage, GUEST_PASSWORD);
 
       await expectSeatOccupied(hostPage, 'bravo-1');
       await expectSeatOccupied(guestPage, 'alpha-1');
@@ -1045,7 +1023,7 @@ test.describe('multiplayer live vault-auth flow', () => {
         winner === hostPage ? 'warhammer' : 'battlemaster',
       );
       await pass(winner).click();
-      await expect(advance).toHaveText('Lock movement');
+      await expect(advance).toHaveText('Lock Movement');
       await advancePhase(hostPage);
 
       for (const page of viewers) {
@@ -1117,7 +1095,7 @@ test.describe('multiplayer live vault-auth flow', () => {
         .poll(() => sentIntents.get(winner) ?? 0)
         .toBe(beforeUndo + 1);
       for (const page of [hostPage, guestPage]) {
-        await expect(battleAdvance(page)).toHaveText('Lock shooting');
+        await expect(battleAdvance(page)).toHaveText('Lock Shooting');
         await expect(
           page.getByLabel('Shooting results', { exact: true }),
         ).toHaveCount(0);

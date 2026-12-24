@@ -278,6 +278,11 @@ it('checks the authenticated seat before accepting an order or passing a unit', 
     );
   const choice = { kind: 'AdvancePhase', firstMover: GameSide.Player } as const;
   const before = read().events.length;
+  // Both players pressed Roll Initiative; the second press changes nothing.
+  expect(
+    (await submit('pB', { kind: 'AdvancePhase' })).map((m) => m.kind),
+  ).toEqual(['IntentAck']);
+  expect(read().events).toHaveLength(before);
   const playerWon = winner === GameSide.Player;
   expect(
     (await submit(playerWon ? 'pB' : 'pA', choice)).some(
@@ -319,8 +324,16 @@ it('checks the authenticated seat before accepting an order or passing a unit', 
       (m) => m.kind === 'Error',
     ),
   ).toBe(false);
-  await submit('pA', { kind: 'AdvancePhase' });
+  const { turn, phase } = read().currentState;
+  const endMovement = { kind: 'AdvancePhase', from: { turn, phase } } as const;
+  await submit('pA', endMovement);
   expect(read().currentState.phase).toBe(GamePhase.WeaponAttack);
+  // The other player's press for the same phase does not end this one.
+  const afterMovement = read().events.length;
+  expect((await submit('pB', endMovement)).map((m) => m.kind)).toEqual([
+    'IntentAck',
+  ]);
+  expect(read().events).toHaveLength(afterMovement);
   const all: IIntent['intent'] = {
     kind: 'Attack',
     attackerId: 'unit-A',

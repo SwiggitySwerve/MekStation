@@ -171,6 +171,19 @@ export function negotiationTarget(entry: ICampaignRosterEntry): number {
   return NEGOTIATION_BASE - administrationSkill(entry);
 }
 
+/** What a hired applicant of a support job brings, for example "Medicine 8+". */
+export function supportSkillText(
+  recruit: ICampaignRosterEntry,
+): string | undefined {
+  if (treatsPatients(recruit.primaryRole))
+    return `Medicine ${medicineTarget(recruit, null)}+`;
+  if (doesOfficeWork(recruit.primaryRole))
+    return `Administration ${administrationTarget(recruit)}+`;
+  return isTechnician(recruit)
+    ? `Technician ${technicianTarget(recruit)}+`
+    : undefined;
+}
+
 /** What this doctor needs on two dice to heal an injury. */
 export function medicineTarget(
   entry: ICampaignRosterEntry,

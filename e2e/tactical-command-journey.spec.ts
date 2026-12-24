@@ -170,7 +170,7 @@ for (const viewport of [
     await expect(panel).toBeHidden();
     const endPhase = page.getByTestId('sp-advance-phase-button');
     await expect(
-      page.getByRole('button', { name: /^Resolve melee/i }),
+      page.getByRole('button', { name: /^Resolve Melee/i }),
     ).toHaveCount(1);
     await expect(endPhase).toBeEnabled();
     const before = await readPhysicalLayoutProof(page);
@@ -1125,7 +1125,7 @@ test.describe('tactical command journey @game @command-screen', () => {
     // The turn order records the move and nothing blocks the phase: once the
     // opponent has answered, the corner offers the movement lock.
     const advance = page.getByTestId('sp-advance-phase-button');
-    await expect(advance).toContainText('Lock movement');
+    await expect(advance).toContainText('Lock Movement');
     await expect(advance).toBeEnabled();
     const status = page.getByTestId('compact-status');
     await status.click();
@@ -1596,7 +1596,7 @@ async function readHistoryTurn(page: Page) {
 async function playPassedTurn(page: Page): Promise<void> {
   await beginPlayerMovement(page);
   const { players } = await readHistoryTurn(page);
-  for (const lock of ['Lock movement', 'Lock shooting']) {
+  for (const lock of ['Lock Movement', 'Lock Shooting']) {
     for (let seat = 0; seat < players; seat++) {
       const actor = (await readHistoryTurn(page)).activeUnitId;
       await expect(passActivation(page)).toBeEnabled();
@@ -1609,10 +1609,10 @@ async function playPassedTurn(page: Page): Promise<void> {
     await completePhase(page, lock);
   }
   await expect(page.getByTestId('phase-name')).toHaveText('Melee');
-  await completePhase(page, 'Resolve melee');
-  await expect(phaseAdvance(page)).toContainText('Resolve heat');
+  await completePhase(page, 'Resolve Melee');
+  await expect(phaseAdvance(page)).toContainText('Resolve Heat');
   await phaseAdvance(page).click();
-  await expect(phaseAdvance(page)).toContainText('End turn');
+  await expect(phaseAdvance(page)).toContainText('End Turn');
   await phaseAdvance(page).click();
   await expect(phaseAdvance(page)).toContainText('Roll Initiative');
 }

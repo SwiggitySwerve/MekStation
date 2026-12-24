@@ -129,6 +129,32 @@ describe('loan repayment via the daily-cost pipeline', () => {
     expect(extra.finances.balance.amount).toBeCloseTo(balanceAfterRepayment);
   });
 
+  it.each([
+    ['a new loan', {}, 7],
+    // Saved before instalments were whole: 14,285.71 a day.
+    ['an older loan', { dailyRepayment: 100_000 / 7 }, 7],
+  ])('repays %s in whole C-bills, exactly what is owed', (_, saved, days) => {
+    const loan = createCampaignLoan({
+      id: 'loan-7',
+      principal: 100_000,
+      interestRate: 0,
+      termDays: 7,
+      takenOnDate: '3025-01-01T00:00:00.000Z',
+    });
+    let campaign: ICampaignWithCommand = {
+      ...loanOnlyCampaign(),
+      loans: [{ ...loan, ...saved }],
+    };
+    for (let day = 0; day < days + 1; day++) {
+      const { finances, loans } = processDailyCosts(campaign, []);
+      campaign = { ...campaign, finances, loans };
+    }
+    const paid = campaign.finances.transactions.map((tx) => tx.amount.amount);
+    expect(paid.every(Number.isInteger)).toBe(true);
+    expect(paid.reduce((sum, one) => sum + one, 0)).toBe(100_000);
+    expect(campaign.loans?.[0].status).toBe('repaid');
+  });
+
   it('never overpays past the loan principal-plus-interest', () => {
     // A loan whose dailyRepayment does not divide the total evenly: the
     // final instalment repays only the residual.

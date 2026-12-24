@@ -27,7 +27,6 @@ import {
   advancePhase,
   armScopedFault,
   captureMatchCreation,
-  connectLobby,
   deleteIdentities,
   markReady,
   openContextPage,
@@ -77,7 +76,6 @@ test('E2E-13 a one-shot append failure is truthful end to end @E2E-13', async ({
     await hostPage.waitForURL(/\/multiplayer\/lobby\/[A-Z0-9]+$/, {
       timeout: 30_000,
     });
-    await connectLobby(hostPage, HOST_PASSWORD);
 
     const guest = await seedIdentity(request, 'Fault Guest', GUEST_PASSWORD);
     identities.push(guest.id);
@@ -90,7 +88,6 @@ test('E2E-13 a one-shot append failure is truthful end to end @E2E-13', async ({
       }),
       guestPage.getByRole('button', { name: 'Join match' }).click(),
     ]);
-    await connectLobby(guestPage, GUEST_PASSWORD);
     await markReady(hostPage, 'alpha-1');
     await markReady(guestPage, 'bravo-1');
     await hostPage.getByRole('button', { name: 'Launch match' }).click();

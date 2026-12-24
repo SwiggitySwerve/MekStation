@@ -22,6 +22,7 @@ import {
   countParts,
   coverNeeds,
 } from '../partsInventory';
+import { displayPartNames } from '../repair/partDisplayName';
 import { partsNeeded } from '../repair/partsNeeded';
 import { orderedPartPrice } from '../repair/supplyPrice';
 import { localMarketRefusal } from './offerLifecycle';
@@ -53,7 +54,7 @@ export function storedParts(campaign: ICampaign): readonly IStoredPart[] {
     .filter(([, inStores]) => inStores > 0)
     .map(([partId, inStores]) => ({
       partId,
-      partName: names.get(partId) ?? partId,
+      partName: displayPartNames(names.get(partId) ?? partId),
       inStores,
       // A conversion can leave more rounds under a part than stores hold.
       forSale: Math.min(inStores, left.get(partId) ?? 0),

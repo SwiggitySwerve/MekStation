@@ -14,6 +14,8 @@ export const RUN_HEAT = 2;
 export const EVADE_HEAT_BONUS = 2;
 export const SPRINT_HEAT = 3;
 export const JUMP_HEAT = 3;
+/** For each try to stand up, on top of the move: TWRulesHeat.java:52. */
+export const STAND_UP_HEAT = 1;
 
 /** Legacy session default when the unit has no recorded sink count. */
 export const BASE_HEAT_SINKS = 10;

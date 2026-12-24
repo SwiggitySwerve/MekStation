@@ -406,7 +406,7 @@ describe('ServerMatchHost spectator connection — design D5', () => {
     expect(err.kind).toBe('Error');
     if (err.kind === 'Error') {
       expect(err.code).toBe('INVALID_INTENT');
-      expect(err.reason).toBe('Intent could not be applied.');
+      expect(err.reason).toBe('That order is not possible now.');
     }
     // No event appended.
     expect((await store.getEvents(matchId, 0)).length).toBe(before);

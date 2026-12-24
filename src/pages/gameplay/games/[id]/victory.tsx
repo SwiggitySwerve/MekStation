@@ -28,7 +28,11 @@ import {
   PostBattleResultLinks,
   useIsActiveQuickGameMatch,
 } from '@/components/gameplay/post-battle/PostBattleResultLinks';
-import { UNIT_RESULT_COLUMNS } from '@/components/gameplay/post-battle/unitResultColumns';
+import {
+  UNIT_RESULT_COLUMNS,
+  UNIT_RESULT_TABLE_CLASS,
+} from '@/components/gameplay/post-battle/unitResultColumns';
+import { useNamedReport } from '@/components/gameplay/post-battle/useNamedReport';
 import {
   unitStatusKind,
   UNIT_STATUS_LABEL,
@@ -91,7 +95,9 @@ export function VictoryScreen({
   reviewHref = null,
   showQuickGameResults = false,
 }: VictoryScreenProps): React.ReactElement {
-  const report = useMemo(() => derivePostBattleReport(session), [session]);
+  const report = useNamedReport(
+    useMemo(() => derivePostBattleReport(session), [session]),
+  );
 
   const {
     result: outcome,
@@ -121,7 +127,7 @@ export function VictoryScreen({
 
   return (
     <div
-      className="bg-surface-deep min-h-screen px-6 py-10"
+      className="bg-surface-deep min-h-screen px-4 py-10 sm:px-6"
       data-testid="victory-screen"
     >
       <div className="mx-auto max-w-5xl">
@@ -163,6 +169,7 @@ export function VictoryScreen({
         >
           <DataTable
             label="Unit results"
+            className={UNIT_RESULT_TABLE_CLASS}
             columns={unitColumns}
             rows={report.units}
             rowKey={(unit) => unit.unitId}

@@ -108,7 +108,7 @@ export interface IDockInstructionInputs {
   readonly pendingUnitCount?: number;
   /**
    * The rail's phase-advance label in live sequenced play (`advanceLabel`
-   * from turnPresentation, e.g. `Lock movement`). Omitted when unsequenced;
+   * from turnPresentation, e.g. `Lock Movement`). Omitted when unsequenced;
    * the dock then names End Phase.
    */
   readonly phaseAdvanceLabel?: string;

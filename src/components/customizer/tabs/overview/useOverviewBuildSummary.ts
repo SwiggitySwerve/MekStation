@@ -19,7 +19,6 @@ import {
   type UnitValidationState,
 } from '@/hooks/useUnitValidation';
 import { useUnitStore } from '@/stores/useUnitStore';
-import { hasAssignedCriticalSlots } from '@/utils/construction/slotOperations/placement';
 
 import { useUnitEditorRoutingStats } from '../../UnitEditorWithRoutingStats';
 
@@ -66,6 +65,7 @@ export function useEditorBuildSummary(): IEditorBuildSummary {
   const armorTonnage = useUnitStore((s) => s.armorTonnage);
   const armorAllocation = useUnitStore((s) => s.armorAllocation);
   const equipment = useUnitStore((s) => s.equipment);
+  const armActuators = useUnitStore((s) => s.armActuators);
   const bvContext = useUnitStore((s) => s.bvContext);
   const jumpMP = useUnitStore((s) => s.jumpMP);
   const jumpJetType = useUnitStore((s) => s.jumpJetType);
@@ -74,39 +74,41 @@ export function useEditorBuildSummary(): IEditorBuildSummary {
   const campaignPartLimits = useRefitPartLimits();
   const validation = useUnitValidation({ debounceMs: 0, campaignPartLimits });
 
-  const { unitStats, calculations, equipmentWeight, mobileLoadoutStats } =
-    useUnitEditorRoutingStats({
-      bvContext,
-      unitName,
-      chassis,
-      model,
-      tonnage,
-      configuration,
-      lamType,
-      techBase,
-      techBaseMode,
-      componentTechBases,
-      engineType,
-      engineRating,
-      gyroType,
-      internalStructureType,
-      frankenStructure,
-      cockpitType,
-      heatSinkType,
-      heatSinkCount,
-      armorType,
-      armorTonnage,
-      armorAllocation,
-      equipment,
-      jumpMP,
-      jumpJetType,
-      validation,
-    });
+  const {
+    unitStats,
+    calculations,
+    equipmentWeight,
+    mobileLoadoutStats,
+    unplaced,
+  } = useUnitEditorRoutingStats({
+    bvContext,
+    unitName,
+    chassis,
+    model,
+    tonnage,
+    configuration,
+    lamType,
+    techBase,
+    techBaseMode,
+    componentTechBases,
+    engineType,
+    engineRating,
+    gyroType,
+    internalStructureType,
+    frankenStructure,
+    cockpitType,
+    heatSinkType,
+    heatSinkCount,
+    armorType,
+    armorTonnage,
+    armorAllocation,
+    equipment,
+    armActuators,
+    jumpMP,
+    jumpJetType,
+    validation,
+  });
 
-  const unplaced = useMemo(
-    () => equipment.filter((item) => !hasAssignedCriticalSlots(item)),
-    [equipment],
-  );
   const unplacedInstanceIds = useMemo(
     () => unplaced.map((item) => item.instanceId),
     [unplaced],

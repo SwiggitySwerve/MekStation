@@ -98,13 +98,14 @@ describe('the list of options', () => {
   });
 
   it('says what to do first for every option that needs another', () => {
-    for (const { options } of CAMPAIGN_OPTION_SECTIONS)
-      for (const { key, appliesWhen, needs } of options)
-        if (appliesWhen)
-          expect([key, needs]).toEqual([
-            key,
-            expect.stringMatching(/^(Turn on|Set) .+\.$/),
-          ]);
+    const waiting = fields().filter((field) => field.unavailable);
+    expect(waiting.length).toBeGreaterThan(50);
+    for (const { id, unavailable, waitsFor } of waiting)
+      expect([id, unavailable, waitsFor.length > 0]).toEqual([
+        id,
+        expect.stringMatching(/^(Turn on|Turn off|Set) .+ first\.$/),
+        true,
+      ]);
   });
 
   it('marks as unavailable exactly what the short list leaves out', () => {
@@ -127,7 +128,7 @@ describe('resetting through the store', () => {
   it('refuses an unavailable option with its sentence, and a guest', () => {
     const refused = {
       applied: false,
-      reason: 'Turn on Salaries By Role and Taxes first.',
+      reason: 'Turn on Salaries By Role first.',
     };
     expect(changeCampaignOption('taxRate', 5)).toEqual(refused);
     expect(resetCampaignOptions(['taxRate'])).toEqual(refused);

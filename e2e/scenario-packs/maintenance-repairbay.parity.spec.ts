@@ -50,9 +50,11 @@ test.describe(
     test('after the post-load advance-day, repair tickets are queued, the damaged unit is listed, and real progress has posted (design D8)', async ({
       page,
     }, testInfo) => {
-      await loadCampaignPack(page, 'maintenance-repairbay', {
-        workerIndex: testInfo.workerIndex,
-      });
+      const { campaignId } = await loadCampaignPack(
+        page,
+        'maintenance-repairbay',
+        { workerIndex: testInfo.workerIndex },
+      );
 
       await expect(page.getByTestId('page-title')).toBeVisible({
         timeout: 20_000,
@@ -61,17 +63,37 @@ test.describe(
         timeout: 20_000,
       });
 
-      // Every unit the pack's battles damaged is listed, by its roster id.
+      // The day finishes some tickets. The bay lists a damaged unit, by its
+      // roster id, while it has open work, and drops it with its last ticket.
+      type Ticket = { unitId: string; status: string };
+      let savedQueue: readonly Ticket[] = [];
+      await expect(async () => {
+        const record = await page.request.get(
+          `/api/campaigns/${encodeURIComponent(campaignId)}`,
+        );
+        expect(record.ok()).toBe(true);
+        savedQueue = (
+          (await record.json()) as { body: { repairQueue: Ticket[] } }
+        ).body.repairQueue;
+        // The day's save has reached the server.
+        expect(savedQueue.map(({ status }) => status)).toContain('completed');
+      }).toPass({ timeout: 20_000 });
       const damaged = new Set(
         (readPack().body.repairQueue as { unitId: string }[]).map(
           ({ unitId }) => unitId,
         ),
       );
-      expect(damaged.size).toBeGreaterThan(0);
-      for (const unitId of damaged)
+      const waiting = new Set(
+        savedQueue
+          .filter(({ status }) => status !== 'completed')
+          .map(({ unitId }) => unitId),
+      );
+      expect(new Set(savedQueue.map((t) => t.unitId))).toEqual(damaged);
+      expect(waiting.size).toBeGreaterThan(0);
+      for (const unitId of Array.from(damaged))
         await expect(
           page.getByTestId(`repair-unit-group-${unitId}`),
-        ).toBeVisible();
+        ).toHaveCount(waiting.has(unitId) ? 1 : 0);
 
       const ticketRows = page.locator(
         `[data-testid^="${REPAIR_TICKET_ROW_PREFIX}"]`,

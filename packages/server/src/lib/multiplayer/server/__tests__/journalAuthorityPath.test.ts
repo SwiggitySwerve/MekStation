@@ -370,7 +370,7 @@ describe('combat journal-authority path', () => {
         expect.objectContaining({
           kind: 'Error',
           code: 'INVALID_INTENT',
-          reason: 'Intent could not be applied.',
+          reason: 'That order is not possible now.',
           intentId: 'fresh-duplicate',
         }),
       ]);

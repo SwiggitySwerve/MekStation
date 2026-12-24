@@ -198,7 +198,7 @@ describe('ServerMatchHost — Wave 3a roll arbitration', () => {
     expect(broadcasts[0].kind).toBe('Error');
     if (broadcasts[0].kind === 'Error') {
       expect(broadcasts[0].code).toBe('INVALID_INTENT');
-      expect(broadcasts[0].reason).toBe('Intent could not be applied.');
+      expect(broadcasts[0].reason).toBe('That order is not possible now.');
     }
     expect(socket.sent.map((frame) => frame.parsed)).toEqual(broadcasts);
     expect(otherSocket.sent).toEqual([]);

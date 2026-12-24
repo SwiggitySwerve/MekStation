@@ -28,9 +28,11 @@ export interface IStarmapRouteContract {
 }
 
 export interface IStarmapProgressSummary {
-  readonly repairProgressEvents: number;
+  /** Units some repair work was done on. */
+  readonly repairProgressUnits: number;
   readonly repairCompletedEvents: number;
-  readonly repairBlockedEvents: number;
+  /** Units with a repair that waits for parts. */
+  readonly repairBlockedUnits: number;
   readonly medicalProjection: 'external-roster';
   readonly medicalSummary: string;
 }

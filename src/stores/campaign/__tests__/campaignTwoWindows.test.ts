@@ -373,6 +373,21 @@ describe('saves announced between windows', () => {
     expect(a.campaign.getState().campaign?.name).toBe('From A');
   });
 
+  it('reads the save once its own day is done, without a warning', async () => {
+    const { a, b } = await twoWindows();
+    b.toast.mockClear();
+    b.campaign.setState({ dayAdvanceInFlight: true });
+    a.rename('From A');
+    await a.save();
+    await settle();
+    expect(b.campaign.getState().campaign?.name).toBe('X');
+
+    b.campaign.setState({ dayAdvanceInFlight: false });
+    await settle();
+    expect(b.campaign.getState().campaign?.name).toBe('From A');
+    expect(b.toast).not.toHaveBeenCalled();
+  });
+
   it('leaves a window with unsaved edits alone and tells it', async () => {
     const { a, b } = await twoWindows();
     b.rename('Typed in B');

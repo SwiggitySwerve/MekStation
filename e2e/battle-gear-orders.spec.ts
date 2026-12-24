@@ -220,6 +220,21 @@ test('a Raven can fire its TAG @game', async ({ page }, info) => {
   });
 });
 
+test('the words for a weapon without targets leave the map key free @game', async ({
+  page,
+}, info) => {
+  await startMovement(page, 'atlas-as7-d', 'Atlas AS7-D');
+  await holdUntilShooting(page);
+  await openWeaponWheel(page);
+  await page.getByRole('button', { name: /^AC\/20/ }).click();
+  await onBothScreens(page, info, 'no-targets', async () => {
+    const words = page.getByText('No targets for AC/20');
+    const box = (await words.boundingBox())!;
+    const key = (await page.getByTestId('map-paint-key').boundingBox())!;
+    expect(box.x + box.width).toBeLessThanOrEqual(key.x);
+  });
+});
+
 test('a Colossus charges a PPC capacitor @game', async ({ page }, info) => {
   await startMovement(page, 'colossus-cls-5s', 'Colossus CLS-5S');
   await giveOrder(page, info, 'Charge PPC Capacitor (Left Arm)');

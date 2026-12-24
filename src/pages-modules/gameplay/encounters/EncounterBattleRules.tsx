@@ -73,7 +73,7 @@ export function EncounterBattleRules({
         className="mb-4"
         action={
           <Button type="button" size="sm" onClick={refresh}>
-            Refresh battle rules
+            Refresh Battle Rules
           </Button>
         }
       >
@@ -97,7 +97,7 @@ export function EncounterBattleRules({
           className="mt-2 text-sm underline"
           onClick={refresh}
         >
-          Refresh battle rules
+          Refresh Battle Rules
         </button>
       )}
     </div>

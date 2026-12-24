@@ -12,6 +12,7 @@ import {
   coverNeeds,
   hasRequiredParts,
 } from '../partsInventory';
+import { displayPartNames } from './partDisplayName';
 import { inWorkOrder, isActiveRepairTicket } from './repairTicketLifecycle';
 
 export interface IPartNeed {
@@ -27,9 +28,11 @@ function partName(ticket: IRepairTicket, fallback: string): string {
     case 'armor':
       return 'Armor Points';
     case 'structure':
-      return `Internal Structure (${ticket.location ?? 'Any'})`;
+      return displayPartNames(
+        `Internal Structure (${ticket.location ?? 'Any'})`,
+      );
     case 'ammo':
-      return `Ammo Rounds (${ticket.ammoBinId ?? 'Any'})`;
+      return displayPartNames(`Ammo Rounds (${ticket.ammoBinId ?? 'Any'})`);
     case 'component':
       // A rated engine is ordered and stored under the name that says which.
       return ratedEngine(fallback)

@@ -21,9 +21,9 @@ describe('ConfirmedOrder top-layer confirmation', () => {
           enabled
           describedBy={undefined}
           authorityKey="pid_guest"
-          title="Concede match?"
+          title="Concede Match?"
           body="This ends the match for your side."
-          confirmLabel="Concede match"
+          confirmLabel="Concede Match"
           onConfirm={onConfirm}
         />
       </div>,
@@ -35,7 +35,7 @@ describe('ConfirmedOrder top-layer confirmation', () => {
     const { onConfirm } = renderOrder();
     fireEvent.click(screen.getByTestId('concede-button'));
 
-    const dialog = screen.getByRole('dialog', { name: 'Concede match?' });
+    const dialog = screen.getByRole('dialog', { name: 'Concede Match?' });
     expect(dialog.tagName).toBe('DIALOG');
     expect(dialog).toHaveAttribute('open');
     expect(dialog).toHaveAttribute('aria-modal', 'true');
@@ -55,7 +55,7 @@ describe('ConfirmedOrder top-layer confirmation', () => {
     trigger.focus();
     fireEvent.click(trigger);
     expect(
-      screen.getByRole('dialog', { name: 'Concede match?' }),
+      screen.getByRole('dialog', { name: 'Concede Match?' }),
     ).toContainElement(document.activeElement as HTMLElement);
 
     fireEvent.click(screen.getByTestId('concede-button-cancel'));

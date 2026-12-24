@@ -204,8 +204,7 @@ describe('buildMissionReadinessProjection', () => {
       repairBay: [
         makeRepairTicket({
           unitId: 'unit-ready',
-          status: 'parts-needed',
-          partsReady: false,
+          status: 'in-progress',
         }),
       ],
       selectedRosterUnitIds: ['unit-destroyed', 'unit-ready'],

@@ -118,9 +118,12 @@ export function maintenanceToday(
 /**
  * Records a transaction in the campaign finances.
  *
- * Adds the transaction to the transactions array and updates the balance.
- * Only Income, Salvage and BattleLossCompensation add money here. LoanDisbursement and ContractPayment
- * would be subtracted, so credit those to the balance directly. The full sign
+ * The one way into the ledger. The amount is rounded to whole C-bills, the
+ * smallest amount a player sees, so that the entries add up to the balance.
+ * MekHQ keeps the fractions (e7adc2c6f finances/Finances.java:258-262). A
+ * balance saved with a fraction loses it with its next entry.
+ *
+ * Money received adds to the balance, all other types subtract. The full sign
  * table is TRANSACTION_TYPE_SIGN in fastForward/invariants/ledger.ts.
  *
  * @param finances - Current finances state
@@ -140,20 +143,22 @@ export function recordTransaction(
   finances: IFinances,
   transaction: Transaction,
 ): IFinances {
-  const updatedTransactions = [...finances.transactions, transaction];
-
-  // Income adds to balance, all other types subtract
-  const isIncome =
-    transaction.type === TransactionType.Income ||
-    transaction.type === TransactionType.Salvage ||
-    transaction.type === TransactionType.BattleLossCompensation;
-
-  const updatedBalance = isIncome
-    ? finances.balance.add(transaction.amount)
-    : finances.balance.subtract(transaction.amount);
-
+  const amount = transaction.amount.rounded();
+  const { balance } = finances;
   return {
-    transactions: updatedTransactions,
-    balance: updatedBalance,
+    ...finances,
+    transactions: [...finances.transactions, { ...transaction, amount }],
+    balance: (RECEIVED.has(transaction.type)
+      ? balance.add(amount)
+      : balance.subtract(amount)
+    ).rounded(),
   };
 }
+
+const RECEIVED: ReadonlySet<TransactionType> = new Set([
+  TransactionType.Income,
+  TransactionType.Salvage,
+  TransactionType.BattleLossCompensation,
+  TransactionType.ContractPayment,
+  TransactionType.LoanDisbursement,
+]);

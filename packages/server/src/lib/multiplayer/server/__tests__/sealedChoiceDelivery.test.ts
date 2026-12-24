@@ -800,7 +800,7 @@ describe('mission match membership after spectating', () => {
     );
     expect(result).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ reason: 'Intent could not be applied.' }),
+        expect.objectContaining({ reason: 'That order is not possible now.' }),
       ]),
     );
     expect(

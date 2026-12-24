@@ -20,6 +20,7 @@ import {
   Notice,
   Select,
 } from '@/components/ui';
+import { displayPartNames } from '@/lib/campaign/repair/partDisplayName';
 import { AvailabilityRating } from '@/types/campaign/acquisition/acquisitionTypes';
 import { formatCBills } from '@/types/campaign/Money';
 
@@ -75,8 +76,7 @@ const STATUS_VARIANT = {
   rolling: 'amber',
 } as const;
 
-function formatDate(value?: string): string {
-  if (!value) return 'Not set';
+function formatDate(value: string): string {
   return new Date(value).toISOString().slice(0, 10);
 }
 
@@ -125,7 +125,7 @@ function AcquisitionRequestRow({
 }): React.ReactElement {
   return (
     <CampaignRow
-      title={request.partName}
+      title={displayPartNames(request.partName)}
       data-testid={`acquisition-request-${request.id}`}
       facts={
         <>
@@ -137,7 +137,9 @@ function AcquisitionRequestRow({
               {formatCBills(request.price)}
             </CampaignFact>
           ) : null}
-          <span>Ordered: {formatDate(request.orderedDate)}</span>
+          {request.orderedDate ? (
+            <span>Ordered: {formatDate(request.orderedDate)}</span>
+          ) : null}
           {request.deliveryDate ? (
             <span className="text-text-theme-primary font-semibold">
               Arrives: {formatDate(request.deliveryDate)}
@@ -197,7 +199,7 @@ function InventoryRow({
 }): React.ReactElement {
   return (
     <CampaignRow
-      title={item.partName}
+      title={displayPartNames(item.partName)}
       data-testid={`acquisition-inventory-${item.partId}`}
       facts={
         <>

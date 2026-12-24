@@ -9,6 +9,7 @@ import {
   type LogKind,
   LogMoney,
 } from '@/components/ui/LogKind';
+import { displayPartNames } from '@/lib/campaign/repair/partDisplayName';
 import { withWholeCBills } from '@/types/campaign/Money';
 
 import { campaignLogLine, type ICampaignLogPart } from './campaignLogLine';
@@ -72,7 +73,7 @@ export function CampaignLogRow({
   React.ComponentProps<typeof KindLogRow>,
   'kind' | 'word' | 'text' | 'title'
 >): React.ReactElement {
-  const message = withWholeCBills(entry.message);
+  const message = displayPartNames(withWholeCBills(entry.message));
   const { kind, parts, outcome } = campaignLogLine(entry.category, message);
   return (
     <KindLogRow

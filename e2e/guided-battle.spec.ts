@@ -225,7 +225,7 @@ test.describe('Guided battle @game', () => {
     );
     await expect(kick.getByText('Kick', { exact: true })).toBeVisible();
     await freeze(page, 'PPC · Center torso destroyed', 0.45);
-    await phases.getByRole('button', { name: 'Go to Lock shooting' }).click();
+    await phases.getByRole('button', { name: 'Go to Lock Shooting' }).click();
     await page.getByRole('tab', { name: 'Units' }).click();
     const roster = page.getByRole('tabpanel', { name: 'Units' });
     await seek(0.49);
@@ -288,7 +288,7 @@ test.describe('Guided battle @game', () => {
     expect(shared.length).toBeGreaterThanOrEqual(2);
     await frame(page, info, 'volley-replayed');
     // Restore the settled lock so the existing review sequence is unchanged.
-    await phases.getByRole('button', { name: 'Go to Lock shooting' }).click();
+    await phases.getByRole('button', { name: 'Go to Lock Shooting' }).click();
     await seek(0.53);
     await expect(roster).toContainText('Destroyed');
     await phases.getByRole('button', { name: 'Go to Shot review' }).click();
@@ -404,7 +404,7 @@ test.describe('Guided battle @game', () => {
     ).toBe(true);
     await page
       .getByRole('group', { name: 'Turn 1', exact: true })
-      .getByRole('button', { name: /Lock movement/ })
+      .getByRole('button', { name: /Lock Movement/ })
       .click();
     await seek(0.24);
     await expect(board.getByTestId('movement-arrow')).toHaveCount(8);
@@ -926,7 +926,7 @@ test.describe('Guided battle on a touchscreen @game', () => {
     await page.getByRole('button', { name: '4 vs 4' }).tap();
     await page
       .getByRole('tabpanel', { name: 'Timeline' })
-      .getByRole('button', { name: /Lock shooting/ })
+      .getByRole('button', { name: /Lock Shooting/ })
       .last()
       .tap();
     await page.setViewportSize({ width: 320, height: 460 });
@@ -1102,9 +1102,9 @@ test.describe('Guided battle on a touchscreen @game', () => {
     await expectContentFits(dialog);
     await expectTouchTargets(dialog);
     await frame(page, info, 'touch-stages');
-    await dialog.getByRole('button', { name: 'Go to Lock movement' }).tap();
+    await dialog.getByRole('button', { name: 'Go to Lock Movement' }).tap();
     await expect(dialog).toHaveCount(0);
-    await expect(phases).toContainText('Lock movement');
+    await expect(phases).toContainText('Lock Movement');
     await page.getByRole('button', { name: 'Units', exact: true }).tap();
     await expect(page.getByRole('tab', { name: 'Units' })).toHaveAttribute(
       'aria-selected',

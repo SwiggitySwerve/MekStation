@@ -27,6 +27,7 @@ const LEDGER = [
   tx(TransactionType.Income, 500, '3025-03-01T00:00:00.000Z'),
   tx(TransactionType.Income, 40, '3025-03-10T00:00:00.000Z'),
   tx(TransactionType.LoanPayment, 100, '3025-03-10T00:00:00.000Z'),
+  // An older entry with a fraction counts as the list shows it.
   tx(TransactionType.Maintenance, 200.5, '3025-03-15T12:00:00.000Z'),
 ];
 const FINANCES = { balance: new Money(5000), transactions: LEDGER };
@@ -41,12 +42,12 @@ describe('summarizeFinancePeriod', () => {
     expect(summary.transactionCount).toBe(4);
     // 40 is a refund, which the ledger records as income.
     expect(summary.income.amount).toBe(540);
-    expect(summary.costs.amount).toBe(200.5);
+    expect(summary.costs.amount).toBe(201);
     expect(summary.loansReceived.amount).toBe(0);
     expect(summary.loanPayments.amount).toBe(100);
-    expect(summary.net.amount).toBe(239.5);
+    expect(summary.net.amount).toBe(239);
     expect(summary.closingBalance.amount).toBe(5000);
-    expect(summary.openingBalance.amount).toBe(4760.5);
+    expect(summary.openingBalance.amount).toBe(4761);
   });
 
   it('includes the first and last day of last month by UTC date', () => {
@@ -56,8 +57,8 @@ describe('summarizeFinancePeriod', () => {
     expect(summary.loansReceived.amount).toBe(1000);
     expect(summary.costs.amount).toBe(300);
     expect(summary.net.amount).toBe(700);
-    expect(summary.closingBalance.amount).toBe(4760.5);
-    expect(summary.openingBalance.amount).toBe(4060.5);
+    expect(summary.closingBalance.amount).toBe(4761);
+    expect(summary.openingBalance.amount).toBe(4061);
   });
 
   it.each(Object.values(FinancePeriodChoice))(
@@ -78,7 +79,7 @@ describe('summarizeFinancePeriod', () => {
       const summary = summarize(choice);
       expect(summary.transactionCount).toBe(LEDGER.length);
       // Starting funds are the opening balance, not income.
-      expect(summary.openingBalance.amount).toBe(3160.5);
+      expect(summary.openingBalance.amount).toBe(3161);
     }
   });
 
@@ -86,7 +87,7 @@ describe('summarizeFinancePeriod', () => {
     const { categories } = summarize(FinancePeriodChoice.ThisMonth);
     expect(categories.map(({ type, total }) => [type, total.amount])).toEqual([
       [TransactionType.Income, 540],
-      [TransactionType.Maintenance, -200.5],
+      [TransactionType.Maintenance, -201],
       [TransactionType.LoanPayment, -100],
     ]);
   });

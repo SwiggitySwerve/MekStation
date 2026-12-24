@@ -42,7 +42,7 @@ import { clearingJamMoveRefusal } from './jamClearingMove';
 import { lateralShiftUnitContextForUnit } from './lateralShift';
 import { moveGears } from './mixedMove';
 import { validateMixedMovement } from './mixedMoveValidation';
-import { deriveMovementRangeHexForDestination } from './reachable';
+import { projectMovementRangeHexForDestination } from './reachableDestination';
 import { resolveRuntimeMovementCapability } from './runtimeCapability';
 import { sprintBlockedReason } from './sprint';
 import { jumpPostureBlockedReason } from './standaloneStandUp';
@@ -166,7 +166,7 @@ export function validateCommittedMovement(
     );
     if (details) return { valid: false, reason: 'InvalidDestination', details };
   }
-  const projection = deriveMovementRangeHexForDestination(
+  const projection = projectMovementRangeHexForDestination([
     input.unit,
     input.movementType,
     input.grid,
@@ -178,7 +178,7 @@ export function validateCommittedMovement(
       optionalRules: input.optionalRules,
       hasJustStood: input.hasJustStood,
     },
-  );
+  ]);
   // The range overlay omits the origin. An in-place jump still has to
   // satisfy the posture check after the lock, immobility and jet checks.
   if (
@@ -311,7 +311,7 @@ function resolveValidatorAcceptedMovement(input: {
   readonly input: ICommittedMovementValidationInput;
   readonly from: IHexCoordinate;
   readonly context: ICommittedMovementContext;
-  readonly projection: ReturnType<typeof deriveMovementRangeHexForDestination>;
+  readonly projection: ReturnType<typeof projectMovementRangeHexForDestination>;
   readonly validation: IPlannedMovement;
   readonly lateralShiftQualifies: boolean;
 }): CommittedMovementValidationResult {
@@ -387,7 +387,7 @@ function resolveAcceptedCommittedPath(input: {
   readonly input: ICommittedMovementValidationInput;
   readonly from: IHexCoordinate;
   readonly context: ICommittedMovementContext;
-  readonly projection: ReturnType<typeof deriveMovementRangeHexForDestination>;
+  readonly projection: ReturnType<typeof projectMovementRangeHexForDestination>;
   readonly validation: IPlannedMovement;
   readonly heatGenerated: number;
   readonly lateralShiftQualifies: boolean;
@@ -498,7 +498,7 @@ function pathsMatch(
  */
 function committedPathToValidate(
   input: ICommittedMovementValidationInput,
-  projection: ReturnType<typeof deriveMovementRangeHexForDestination>,
+  projection: ReturnType<typeof projectMovementRangeHexForDestination>,
 ): readonly IHexCoordinate[] | undefined {
   if (input.path !== undefined) return input.path;
   return projection?.reachable ? projection.path : undefined;
@@ -587,7 +587,7 @@ function resolveValidatorRejection(input: {
   readonly input: ICommittedMovementValidationInput;
   readonly from: IHexCoordinate;
   readonly context: ICommittedMovementContext;
-  readonly projection: ReturnType<typeof deriveMovementRangeHexForDestination>;
+  readonly projection: ReturnType<typeof projectMovementRangeHexForDestination>;
   readonly validation: IPlannedMovement;
 }): CommittedMovementValidationResult {
   const { context, from, projection, validation } = input;
@@ -641,7 +641,7 @@ function commitProjectionAcceptedResult(input: {
   readonly input: ICommittedMovementValidationInput;
   readonly from: IHexCoordinate;
   readonly context: ICommittedMovementContext;
-  readonly projection: ReturnType<typeof deriveMovementRangeHexForDestination>;
+  readonly projection: ReturnType<typeof projectMovementRangeHexForDestination>;
   readonly validationHeat: number;
   readonly validatorDisagreement: string;
 }): CommittedMovementValidationResult | null {

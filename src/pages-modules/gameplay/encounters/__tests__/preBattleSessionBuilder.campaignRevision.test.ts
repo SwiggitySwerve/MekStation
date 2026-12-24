@@ -277,7 +277,10 @@ describe('campaign launch revision binding', () => {
         seed: 42,
       });
       expect(recovered.getMovementCapability(player)?.walkMP).toBe(5);
-      expect(fetchAssignedDesign).toHaveBeenCalledWith(campaignId, binding);
+      expect(fetchAssignedDesign).toHaveBeenCalledWith(campaignId, {
+        ...binding,
+        digest: stored.digest,
+      });
       jest
         .mocked(fetchAssignedDesign)
         .mockResolvedValue({ ...stored, digest: 'f'.repeat(64) });

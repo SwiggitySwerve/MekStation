@@ -154,6 +154,27 @@ describe('derived readiness', () => {
     ).toMatchObject({ readiness: 'Destroyed', status: 'blocked' });
   });
 
+  it.each([
+    [{ CT: 0, HD: 3 }, 'Destroyed', 'blocked'],
+    [{ CT: 20, HD: 1 }, 'Damaged', 'risky'],
+  ] as const)(
+    'shows battle damage %j the journal has not heard of',
+    (currentStructurePerLocation, readiness, status) => {
+      expect(
+        selectUnitReadiness({
+          unit: assigned,
+          pilot,
+          combatState: { ...state, currentStructurePerLocation },
+          maxState,
+          authority: {
+            kind: 'journal',
+            units: { [unit.unitId]: 'operational' },
+          },
+        }),
+      ).toMatchObject({ readiness, status, unit: { readiness } });
+    },
+  );
+
   it('blocks a missing required pilot', () => {
     expect(selectUnitReadiness({ unit }).status).toBe('blocked');
   });
@@ -200,7 +221,8 @@ describe('derived readiness', () => {
       },
     });
     expect(result.status).toBe(
-      status === 'queued'
+      // Only work a tech is doing keeps the unit home; missing parts do not.
+      status === 'queued' || status === 'parts-needed'
         ? 'risky'
         : status === 'completed' || status === 'cancelled'
           ? 'eligible'
@@ -217,7 +239,7 @@ describe('derived readiness', () => {
         unit: assigned,
         pilot,
         campaign: { repairQueue: [] },
-        repairTickets: [{ ...ticket, status: 'parts-needed' }],
+        repairTickets: [{ ...ticket, status: 'in-progress' }],
       }).status,
     ).toBe('eligible');
   });

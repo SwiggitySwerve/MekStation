@@ -819,8 +819,8 @@ describe('pending-write schedules over the real persistence store', () => {
         schedule: ['pagehide-lands', 'edit', 'pageshow-read'],
         expected: 'saved',
       },
-      // The write landed but its answer was lost: no evidence, so a conflict.
-      { schedule: ['debounce', 'put-late'], expected: 'held' },
+      // The write landed but its answer was lost: the marker proves it is ours.
+      { schedule: ['debounce', 'put-late'], expected: 'saved' },
       // A flush raced the in-flight save and landed first.
       {
         schedule: ['debounce', 'pagehide-lands', 'put-ack'],
@@ -870,7 +870,7 @@ describe('pending-write schedules over the real persistence store', () => {
       expect(result.failures).toEqual([]);
       // 11 steps, every length 0..3: 1 + 11 + 121 + 1331.
       expect(result.runs).toBe(1464);
-      expect(result.outcomes).toEqual({ saved: 1441, held: 23, stuck: 0 });
+      expect(result.outcomes).toEqual({ saved: 1461, held: 3, stuck: 0 });
       expect(
         unseen(result.witness, [
           'answer-behind-later-edit',

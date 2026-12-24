@@ -436,7 +436,7 @@ export async function playManually(
         ),
       ).toHaveCount(1);
     }
-    if (label === 'Lock movement')
+    if (label === 'Lock Movement')
       await expect(board.getByTestId('movement-arrow')).toHaveCount(0);
     if (shot) {
       const added = battle.session.events

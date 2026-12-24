@@ -134,6 +134,29 @@ function resolveAssignedUnitStats(
   return stats;
 }
 
+/**
+ * Battle Value of units sent to a battle: a campaign unit as it is built, any
+ * other by its design. A unit without a value adds nothing.
+ */
+export function fieldedBattleValue(
+  campaignId: string,
+  units: readonly {
+    readonly unitRef: string;
+    readonly rosterUnitId?: string;
+  }[],
+): number {
+  return units.reduce((sum, { rosterUnitId, unitRef }) => {
+    const stats =
+      (rosterUnitId === undefined
+        ? null
+        : resolveNodeCanonicalUnitStats(unitRef, {
+            campaignId,
+            rosterUnitId,
+          })) ?? resolveNodeCanonicalUnitStats(unitRef);
+    return sum + (stats?.bv ?? 0);
+  }, 0);
+}
+
 export const resolveNodeCanonicalUnitStats: CanonicalUnitStatsResolver = (
   unitId: string,
   link,

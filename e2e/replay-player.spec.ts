@@ -142,6 +142,28 @@ function buildReplayFixtureEvents(
   ];
 }
 
+/** The same battle as a campaign records it, with the pilot for a name. */
+function asCampaignBattle(
+  events: readonly Record<string, unknown>[],
+): readonly Record<string, unknown>[] {
+  const [opening, ...rest] = events;
+  const { config, units, ...payload } = opening.payload as {
+    config: object;
+    units: readonly object[];
+  };
+  return [
+    {
+      ...opening,
+      payload: {
+        ...payload,
+        config: { ...config, contractId: 'contract-e2e' },
+        units: units.map((unit) => ({ ...unit, name: 'MechWarrior 1' })),
+      },
+    },
+    ...rest,
+  ];
+}
+
 function buildReplayUploadFixture(events: readonly unknown[]): string {
   return events.map((event) => JSON.stringify(event)).join('\n');
 }
@@ -518,7 +540,9 @@ test.describe('Replay Library Browser Round-Trip', () => {
   }) => {
     const campaignGameId = 'campaign-library-e2e';
     const encounterGameId = 'encounter-library-e2e';
-    const campaignEvents = buildReplayFixtureEvents(campaignGameId);
+    const campaignEvents = asCampaignBattle(
+      buildReplayFixtureEvents(campaignGameId),
+    );
     const encounterEvents = buildReplayFixtureEvents(encounterGameId);
 
     await context.route('**/api/replay-library**', async (route) => {
@@ -598,6 +622,10 @@ test.describe('Replay Library Browser Round-Trip', () => {
     await expect(page.getByTestId('back-to-library')).toBeVisible();
     await expect(page.getByTestId('quickgame-replay-panel')).toBeVisible();
     await expect(page.getByText('Seq #0')).toBeVisible();
+    const panel = page.getByTestId('quickgame-replay-panel');
+    await expect(
+      panel.getByRole('group', { name: /^Unit Atlas AS7-D \(MechWarrior 1\)/ }),
+    ).toBeVisible();
 
     await page.getByTestId('back-to-library').click();
     await page.getByTestId('source-filter-encounter').click();
@@ -813,6 +841,24 @@ test.describe('Replay Keyboard Shortcuts', () => {
     await expect(details.getByText('#90', { exact: true })).toBeVisible();
     await slider.press('ArrowLeft');
     await expectCursor(page, slider, 8, 50);
+  });
+
+  test("a campaign battle shows its 'Mechs by name on the map and in the log", async ({
+    page,
+  }, info) => {
+    await openUploadedReplay(
+      page,
+      asCampaignBattle(buildReplayFixtureEvents('upload-e2e')),
+    );
+    const replay = page.getByTestId('replay-page');
+    await page.getByRole('button', { name: 'Battle Log' }).click();
+    await expect(
+      replay.getByRole('button', { name: /^Atlas Walked/ }),
+    ).toBeVisible();
+    await expect(
+      replay.getByText('MechWarrior 1', { exact: true }),
+    ).toHaveCount(0);
+    await page.screenshot({ path: info.outputPath('campaign-replay.png') });
   });
 
   test('uploaded replay exposes controls and responds to keyboard shortcuts', async ({

@@ -327,6 +327,9 @@ describe('CampaignDashboardPage reactivity', () => {
     expect(
       screen.getAllByText('No pilot assigned. Assign one before launch.'),
     ).toHaveLength(1);
+    // Undamaged, but it cannot go out: never a green "Ready".
+    expect(screen.queryByText('Ready')).not.toBeInTheDocument();
+    expect(screen.getByText('blocked')).toBeInTheDocument();
     const link = screen.getByRole('link', { name: 'Assign pilot' });
     expect(link).toHaveAttribute(
       'href',

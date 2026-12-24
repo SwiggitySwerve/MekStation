@@ -16,6 +16,7 @@ import type { ISupplyPlanet } from './supplyPlanets';
 
 import { addCampaignDays } from '../campaignCalendar';
 import { type IDayEvent } from '../dayPipeline';
+import { displayPartNames } from '../repair/partDisplayName';
 import {
   performAcquisitionRoll,
   type IAcquisitionModifier,
@@ -37,7 +38,7 @@ export function createAcquisitionEvent(
   deliveryDate?: string,
   detail?: string,
 ): IDayEvent {
-  const what = `${request.partName} (${request.quantity}x)`;
+  const what = `${displayPartNames(request.partName)} (${request.quantity}x)`;
   const headline = {
     acquisition_success: `Acquisition successful: ${what}`,
     acquisition_failure: `Acquisition failed: ${what}`,

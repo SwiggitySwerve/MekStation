@@ -38,6 +38,15 @@ function handleSavedElsewhere(saved: ICampaignSaveAnnouncement): void {
   ) {
     return;
   }
+  if (getCampaignStoreForRoster()?.getState().dayAdvanceInFlight) {
+    // A day reads the record itself; look again once it is done.
+    const stop = getCampaignStoreForRoster()?.subscribe((next) => {
+      if (next.dayAdvanceInFlight) return;
+      stop?.();
+      handleSavedElsewhere(saved);
+    });
+    return;
+  }
   if (canReadAgain()) {
     // An edit made while the row is being read stops the read.
     void state.refreshAfterCommittedCommand(

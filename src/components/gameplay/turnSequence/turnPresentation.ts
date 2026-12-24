@@ -213,14 +213,14 @@ export function advanceLabel(state: IGameState): string {
     case GamePhase.Initiative:
       return state.firstMover ? 'Start movement' : 'Roll Initiative';
     case GamePhase.Movement:
-      return 'Lock movement';
+      return 'Lock Movement';
     case GamePhase.WeaponAttack:
-      return 'Lock shooting';
+      return 'Lock Shooting';
     case GamePhase.PhysicalAttack:
-      return isEarlyPhysical(state) ? 'Resolve early melee' : 'Resolve melee';
+      return isEarlyPhysical(state) ? 'Resolve Early Melee' : 'Resolve Melee';
     case GamePhase.Heat:
-      return 'Resolve heat';
+      return 'Resolve Heat';
     case GamePhase.End:
-      return 'End turn';
+      return 'End Turn';
   }
 }

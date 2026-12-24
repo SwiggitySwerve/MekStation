@@ -18,7 +18,7 @@
  * `movementIntent.composition` and are re-exported here.
  */
 
-import { getHeatMovementPenalty } from '@/constants/heat';
+import { getHeatMovementPenalty, STAND_UP_HEAT } from '@/constants/heat';
 import {
   composedJumpHexes,
   draftFacing,
@@ -66,6 +66,7 @@ import {
   resolveStandingPostureAccounting,
 } from '@/utils/gameplay/movement/standaloneStandUp';
 import { getEnvironmentalMaxMP } from '@/utils/gameplay/movement/validation';
+import { movementAttemptsStandUp } from '@/utils/gameplay/standUpRules';
 
 export {
   intentToMovementDeclaration,
@@ -376,6 +377,7 @@ function buildBudgetOption(input: {
   readonly budgetMp: number;
   readonly ledgerMp: number;
   readonly jumpHexes: number;
+  readonly standsUp: boolean;
   readonly movementHeatProfile: MovementHeatProfile | undefined;
   readonly partialWingJumpBonus: number | undefined;
   readonly atmosphere: IEnvironmentalConditions['atmosphere'] | undefined;
@@ -386,15 +388,12 @@ function buildBudgetOption(input: {
     budgetMp,
     ledgerMp,
     affordable: ledgerMp <= budgetMp,
-    heatGenerated: calculateMovementHeat(
-      mode,
-      mode === MovementType.Jump ? jumpHexes : 0,
-      {
+    heatGenerated:
+      calculateMovementHeat(mode, mode === MovementType.Jump ? jumpHexes : 0, {
         movementHeatProfile,
         partialWingJumpBonus: input.partialWingJumpBonus,
         atmosphere: input.atmosphere,
-      },
-    ),
+      }) + (input.standsUp ? STAND_UP_HEAT : 0),
     attackerToHitModifier: calculateAttackerMovementModifier(mode),
   };
 }
@@ -480,6 +479,9 @@ export function selectBudgetOptions(
           implicitStandingCost +
           (resolvedUnit ? mpSpentBeforeFall(resolvedUnit) : 0),
         jumpHexes,
+        standsUp:
+          (standUpInLedger || hasLocomotion) &&
+          movementAttemptsStandUp(accountingUnit, mode),
         movementHeatProfile: context.movementHeatProfile,
         partialWingJumpBonus: effectiveCapability.partialWingJumpBonus,
         atmosphere: environmentalConditions?.atmosphere,

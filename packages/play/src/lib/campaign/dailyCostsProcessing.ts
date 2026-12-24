@@ -22,9 +22,13 @@ import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry'
 import type { Transaction } from '@/types/campaign/Transaction';
 
 import { isRosterPilotPaid } from '@/lib/campaign/personnel/statusRules';
-import { maintenanceToday } from '@/lib/finances/FinanceService';
+import {
+  maintenanceToday,
+  recordTransaction,
+} from '@/lib/finances/FinanceService';
 import { isSelfMaintained } from '@/lib/finances/maintenanceCost';
 import { peacetimeCharges } from '@/lib/finances/peacetimeCost';
+import { loanInstalment } from '@/types/campaign/CampaignLoan';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { getAllUnits } from '@/types/campaign/Force';
 import { Money } from '@/types/campaign/Money';
@@ -57,16 +61,9 @@ function applyLoanRepayments(loans: readonly ICampaignLoan[] | undefined): {
   const nextLoans = loans.map((loan): ICampaignLoan => {
     if (loan.status !== 'active') return loan;
 
-    // The last instalment repays only what is left so a loan never
-    // overpays past its remaining balance. A loan whose remaining
-    // balance is within one C-bill cent of the daily instalment is
-    // settled in full this pass — `Money` rounds to cents, so leaving a
-    // sub-cent residual would strand the loan permanently `active`.
-    const isFinalInstalment =
-      loan.remainingBalance <= loan.dailyRepayment + 0.01;
-    const payment = isFinalInstalment
-      ? loan.remainingBalance
-      : loan.dailyRepayment;
+    // The last instalment repays only what is left, so a loan never overpays.
+    const payment = loanInstalment(loan);
+    const isFinalInstalment = payment === loan.remainingBalance;
     repaid += payment;
 
     const remainingBalance = isFinalInstalment
@@ -111,8 +108,7 @@ export function processDailyCosts(
   peacetime: readonly Transaction[];
 } {
   const { options } = campaign;
-  const newTransactions: Transaction[] = [...campaign.finances.transactions];
-  let currentBalance = campaign.finances.balance;
+  let finances = campaign.finances;
 
   // Count billable personnel for salary — from the roster
   // (canonical source per PR4 of `wire-iperson-hard-cutover`).
@@ -130,17 +126,15 @@ export function processDailyCosts(
     const dailySalaryPerPerson = new Money(
       DEFAULT_DAILY_SALARY * options.salaryMultiplier,
     );
-    salaries = dailySalaryPerPerson.multiply(personnelCount);
+    salaries = dailySalaryPerPerson.multiply(personnelCount).rounded();
 
-    newTransactions.push({
+    finances = recordTransaction(finances, {
       id: `tx-salary-${campaign.currentDate.toISOString()}`,
       type: TransactionType.Expense,
       amount: salaries,
       date: campaign.currentDate,
       description: `Daily salaries for ${personnelCount} personnel`,
     });
-
-    currentBalance = currentBalance.subtract(salaries);
   }
 
   // Count units for maintenance
@@ -154,17 +148,15 @@ export function processDailyCosts(
   let maintenance = Money.ZERO;
   const today = maintenanceToday(campaign);
   if (!options.useRoleBasedSalaries && today.charged && unitCount > 0) {
-    maintenance = new Money(today.costOf(unitIds));
+    maintenance = new Money(today.costOf(unitIds)).rounded();
 
-    newTransactions.push({
+    finances = recordTransaction(finances, {
       id: `tx-maintenance-${campaign.currentDate.toISOString()}`,
       type: TransactionType.Maintenance,
       amount: maintenance,
       date: campaign.currentDate,
       description: `Daily maintenance for ${unitCount} units`,
     });
-
-    currentBalance = currentBalance.subtract(maintenance);
   }
 
   // Service campaign loans — sum and debit each active loan's daily
@@ -175,34 +167,27 @@ export function processDailyCosts(
   const { repaid, nextLoans } = applyLoanRepayments(campaignLoans);
   let loanRepayment = Money.ZERO;
   if (repaid > 0) {
-    loanRepayment = new Money(repaid);
+    loanRepayment = new Money(repaid).rounded();
 
-    newTransactions.push({
+    finances = recordTransaction(finances, {
       id: `tx-loan-repayment-${campaign.currentDate.toISOString()}`,
       type: TransactionType.LoanPayment,
       amount: loanRepayment,
       date: campaign.currentDate,
       description: 'Loan repayment',
     });
-
-    currentBalance = currentBalance.subtract(loanRepayment);
   }
 
   // Peacetime running costs fall due on the first, in either salary mode.
   const peacetime = peacetimeCharges(campaign, campaign.currentDate);
   for (const tx of peacetime) {
-    newTransactions.push(tx);
-    currentBalance = currentBalance.subtract(tx.amount);
+    finances = recordTransaction(finances, tx);
   }
 
   const total = salaries.add(maintenance).add(loanRepayment);
 
   return {
-    finances: {
-      ...campaign.finances,
-      transactions: newTransactions,
-      balance: currentBalance,
-    },
+    finances,
     loans: nextLoans,
     peacetime,
     costs: {

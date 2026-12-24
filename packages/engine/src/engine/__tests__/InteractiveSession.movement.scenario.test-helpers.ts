@@ -2520,7 +2520,7 @@ it('keeps prone stand-up movement preview, commit cost, and unit state aligned',
   expect(preview).toMatchObject({
     reachable: true,
     mpCost: 4,
-    heatGenerated: 1,
+    heatGenerated: 2, // walking 1, the try to stand 1
     movementType: MovementType.Walk,
     standUpRequired: true,
     standUpCost: 2,
@@ -2556,7 +2556,7 @@ it('keeps prone stand-up movement preview, commit cost, and unit state aligned',
     to: { q: 0, r: 2 },
     movementType: MovementType.Walk,
     mpUsed: preview!.mpCost,
-    heatGenerated: preview!.heatGenerated,
+    heatGenerated: 1, // the try to stand has its own heat
     standUpAttempt: true,
     standUpSucceeded: true,
   });
