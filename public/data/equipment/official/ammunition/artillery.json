@@ -33,7 +33,7 @@
       "costPerTon": 10000,
       "battleValue": 46,
       "isExplosive": true,
-      "introductionYear": 2500,
+      "introductionYear": 2445,
       "special": []
     },
     {
@@ -84,7 +84,8 @@
       "costPerTon": 20000,
       "battleValue": 41,
       "isExplosive": true,
-      "introductionYear": 3079,
+      "introductionYear": 3012,
+      "clanIntroductionYear": 3032,
       "special": []
     },
     {
@@ -101,7 +102,8 @@
       "costPerTon": 15000,
       "battleValue": 10,
       "isExplosive": true,
-      "introductionYear": 3079,
+      "introductionYear": 3012,
+      "clanIntroductionYear": 3032,
       "special": []
     },
     {
@@ -118,7 +120,8 @@
       "costPerTon": 10000,
       "battleValue": 5,
       "isExplosive": true,
-      "introductionYear": 3079,
+      "introductionYear": 3012,
+      "clanIntroductionYear": 3032,
       "special": []
     },
     {

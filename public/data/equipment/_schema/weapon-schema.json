@@ -180,7 +180,7 @@
       "type": "integer",
       "minimum": 1000,
       "maximum": 9999,
-      "description": "Year the Clans introduced a shared item, when it is earlier than introductionYear"
+      "description": "Year the Clans introduced a shared item, when it differs from introductionYear"
     },
     "extinctionYear": {
       "type": "integer",
