@@ -60,7 +60,7 @@ export function projectMovementCheckForecast(
  * PSR's fixed number) plus `calculatePSRModifiers` with the unit inputs
  * `resolveBatchedPsr` also reads (`buildPsrUnitModifierInputs`).
  */
-function forecastPsrTargetNumber(
+export function forecastPsrTargetNumber(
   psr: IPendingPSR,
   { state, unit }: IMovementCheckForecastUnit,
 ): number | undefined {

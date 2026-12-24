@@ -181,6 +181,7 @@ export function emitVehicleForcedLanding(
   params: INativeAttackHit,
   vehicle: IVehicleCombatState,
   output: INativeHitEventWriter,
+  bringDown = forceLanding,
 ): ReturnType<typeof mapVehicleDestructionCause> | undefined {
   const definition = params.roster?.find((unit) => unit.id === params.targetId);
   const struck = { vehicle, unit: params.targetState };
@@ -188,7 +189,7 @@ export function emitVehicleForcedLanding(
     params.targetState,
     vehicle.motionType,
   );
-  const landed = forceLanding(
+  const landed = bringDown(
     {
       before: vehicle,
       after: struck,

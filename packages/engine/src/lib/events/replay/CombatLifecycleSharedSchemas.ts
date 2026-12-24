@@ -828,6 +828,7 @@ export const gameUnitSchema = z
     isEvading: z.boolean().optional(),
     evasionBonus: finiteNumber.optional(),
     sprintedThisTurn: z.boolean().optional(),
+    skiddedThisTurn: z.boolean().optional(),
     isLoadingOrUnloadingCargo: z.boolean().optional(),
     leftArmCarryingCargo: z.boolean().optional(),
     rightArmCarryingCargo: z.boolean().optional(),

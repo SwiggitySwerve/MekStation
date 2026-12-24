@@ -29,6 +29,7 @@ export function applyMovementInterrupted(
         facing: payload.facing,
         secondaryFacing: turretFacingAfterChassisTurn(unit, payload.facing),
         hexesMovedThisTurn: payload.hexesMoved,
+        ...(payload.cause === 'skid' ? { skiddedThisTurn: true } : {}),
         // A screen told of the order after the fall would otherwise stand it up.
         ...(payload.cause === 'fall' ? { prone: true } : {}),
       },

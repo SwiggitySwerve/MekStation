@@ -41,10 +41,13 @@ import {
   hasPendingStandaloneStandUp,
   resolveStandingPostureAccounting,
 } from './standaloneStandUp';
+import { planMovementTerrainEffectSteps } from './terrainPsrTriggers';
 import {
-  planMovementTerrainEffectSteps,
-  type IPlannedMovementTerrainEffect,
-} from './terrainPsrTriggers';
+  withVehicleControlChecks,
+  type IPlannedMovementCheck,
+} from './vehicleControlChecks';
+
+export type { IPlannedMovementCheck } from './vehicleControlChecks';
 
 /** One committed interactive movement, as declared. */
 export interface IInteractiveMovementTerrainInput {
@@ -96,7 +99,7 @@ export function planInteractiveMovementChecks(
   session: IGameSession,
   input: IInteractiveMovementTerrainInput,
   startSequence: number,
-): readonly IPlannedMovementTerrainEffect[] {
+): readonly IPlannedMovementCheck[] {
   const plan = planInteractiveMovement(session, input, startSequence);
   return [...plan.endChecks, ...plan.terrainChecks];
 }
@@ -105,9 +108,9 @@ export function planInteractiveMovementChecks(
 export interface IInteractiveMovementPlan {
   readonly steps: readonly IMovementStep[];
   /** Rolled after the whole move: gravity, running damage, sprint boosters. */
-  readonly endChecks: readonly IPlannedMovementTerrainEffect[];
+  readonly endChecks: readonly IPlannedMovementCheck[];
   /** Met on the way, in step order. */
-  readonly terrainChecks: readonly IPlannedMovementTerrainEffect[];
+  readonly terrainChecks: readonly IPlannedMovementCheck[];
 }
 
 export function planInteractiveMovement(
@@ -185,7 +188,7 @@ export function planInteractiveMovement(
   });
   const lastStep = steps[steps.length - 1];
   const gravity = planDeclaredExtremeGravity(session, input);
-  const endChecks: readonly IPlannedMovementTerrainEffect[] = [
+  const endChecks: readonly IPlannedMovementCheck[] = [
     ...(gravity && lastStep
       ? [{ effect: { kind: 'psr' as const, psr: gravity.psr }, step: lastStep }]
       : []),
@@ -214,25 +217,41 @@ export function planInteractiveMovement(
         }))
       : []),
   ];
-  const terrainChecks = planMovementTerrainEffectSteps({
-    grid,
-    unitId: declared.unitId,
-    unit: effectiveMover,
-    movementType: declared.movementType,
-    movementMode: effectiveCapability?.movementMode,
-    unitHeightProfile: effectiveCapability?.unitHeightProfile,
-    optionalRules: session.config.optionalRules,
-    ...(declaredConvertingNow ? { convertingNow: true } : {}),
-    ...(session.currentState.sequencedTurns === true
-      ? {
-          sequencedTurnSkids: true,
-          ...(standingAccounting.startsAfterStanding
-            ? { startsAfterStanding: true }
-            : {}),
-        }
-      : {}),
-    steps,
-  });
+  const terrainChecks = withVehicleControlChecks(
+    {
+      grid,
+      unitId: declared.unitId,
+      unit: effectiveMover,
+      movementType: declared.movementType,
+      steps,
+      powerReverse:
+        declared.backward === true &&
+        declared.movementType === MovementType.Run &&
+        effectiveCapability?.powerReverse === true,
+      amphibious:
+        effectiveCapability?.waterCapability?.fullyAmphibious === true ||
+        effectiveCapability?.waterCapability?.flotationHull === true,
+    },
+    planMovementTerrainEffectSteps({
+      grid,
+      unitId: declared.unitId,
+      unit: effectiveMover,
+      movementType: declared.movementType,
+      movementMode: effectiveCapability?.movementMode,
+      unitHeightProfile: effectiveCapability?.unitHeightProfile,
+      optionalRules: session.config.optionalRules,
+      ...(declaredConvertingNow ? { convertingNow: true } : {}),
+      ...(session.currentState.sequencedTurns === true
+        ? {
+            sequencedTurnSkids: true,
+            ...(standingAccounting.startsAfterStanding
+              ? { startsAfterStanding: true }
+              : {}),
+          }
+        : {}),
+      steps,
+    }),
+  );
   return { steps, endChecks, terrainChecks };
 }
 

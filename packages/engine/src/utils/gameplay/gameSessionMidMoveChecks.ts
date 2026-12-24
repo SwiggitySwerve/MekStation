@@ -25,12 +25,15 @@ import type {
   IPlannedMovementTerrainEffect,
   TerrainBearingMovementStep,
 } from './movement/terrainPsrTriggers';
+import type { IPlannedMovementCheck } from './movement/vehicleControlChecks';
 
 import { fallOnUnitEvents } from './fallOnUnit';
 import { createPSRTriggeredEvent } from './gameEvents';
 import { createMovementInterruptedEvent } from './gameEvents/movementInterrupted';
 import { appendEvent } from './gameSessionEvents';
+import { slidingAfter } from './gameSessionMekSkid';
 import { resolvePSRNow } from './gameSessionPSRResolution';
+import { resolveVehicleControl } from './gameSessionVehicleSlide';
 import { coordToKey } from './hexMath';
 import {
   appendDisplacedAftermath,
@@ -228,6 +231,7 @@ export const MID_MOVE_CHECK_HANDLERS: Partial<
   [PSRTrigger.MovingOnIce]: rollWhereMet,
   [PSRTrigger.SwampBogDown]: rollWhereMet,
   [PSRTrigger.BuildingCollapse]: rollWhereMet,
+  [PSRTrigger.Skidding]: slidingAfter(rollWhereMet),
 };
 
 /**
@@ -237,7 +241,7 @@ export const MID_MOVE_CHECK_HANDLERS: Partial<
 export function walkMovementChecks(
   session: IGameSession,
   move: IMidMove,
-  terrainChecks: readonly IPlannedMovementTerrainEffect[],
+  terrainChecks: readonly IPlannedMovementCheck[],
 ): IMidMoveCheckResult & {
   readonly queued: readonly IPlannedMovementTerrainEffect[];
 } {
@@ -245,7 +249,17 @@ export function walkMovementChecks(
   const queued: IPlannedMovementTerrainEffect[] = [];
   let current = session;
   for (const planned of terrainChecks) {
-    const { effect, step } = planned;
+    const { effect, step, control } = planned;
+    if (control && !jumped) {
+      const slid = resolveVehicleControl(current, {
+        control,
+        move,
+        walked: walkedTo(move, control.step),
+      });
+      current = slid.session;
+      if (slid.ended) return { session: current, ended: slid.ended, queued };
+      continue;
+    }
     const handler =
       effect.kind === 'psr' && !jumped && effect.psr.reasonCode !== undefined
         ? MID_MOVE_CHECK_HANDLERS[effect.psr.reasonCode]

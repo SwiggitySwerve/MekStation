@@ -124,20 +124,30 @@ function canRollToLand(
 }
 
 /**
- * Driving skill, worse by steering damage, 1 with the commander or copilot hit,
- * 2 with the driver hit (Tank.java:1484-1493) and 3 without the flight
- * stabilizer.
+ * What hits have added to a vehicle's driving rolls: steering damage, 1 with
+ * the commander or copilot hit, 2 with the driver hit (Tank.java:1484-1493) and
+ * 3 without the flight stabilizer.
  */
-export function drivingTarget({ unit, vehicle }: IStruckVehicle): number {
+export function vehicleDamageDrivingModifier({
+  unit,
+  vehicle,
+}: IStruckVehicle): number {
   const rotor =
     unit.componentDamage?.vehicleCriticalsByLocation?.[VTOLLocation.ROTOR];
   return (
-    (unit.piloting ?? 5) +
     steeringPenalty(vehicle.motive) +
     (vehicle.motive.commanderHits > 0 ? 1 : 0) +
     (vehicle.motive.driverHits > 0 ? 2 : 0) +
     (rotor?.flightStabilizerHit === true ? 3 : 0)
   );
+}
+
+/**
+ * Driving skill and damage, for the rolls that take nothing from
+ * `calculatePSRModifiers`.
+ */
+export function drivingTarget(struck: IStruckVehicle): number {
+  return (struck.unit.piloting ?? 5) + vehicleDamageDrivingModifier(struck);
 }
 
 function atAltitude(
@@ -343,4 +353,40 @@ export function sinkStoppedHovercraft(
     level(features, TerrainType.Ice) === 0
     ? destroyed(struck, 'sinking')
     : struck;
+}
+
+/**
+ * A VTOL or WiGE that sideslips into terrain comes down where it is with a
+ * tenth of its weight for every hex moved (TW p.68,
+ * AirborneVehicleCrashHandler.java:107-109, 725-760). It is lost on ground it
+ * cannot land on, and a VTOL without a fusion engine that loses hull
+ * structure.
+ */
+export function sideslipCrash(
+  flight: IFlight,
+  struck: IStruckVehicle,
+  hexesMoved: number,
+  side: VehicleAttackDirection,
+): IStruckVehicle {
+  const { unit, vehicle } = struck;
+  const isWiGE = vehicle.motionType === GroundMotionType.WIGE;
+  const features = terrainFeaturesAt(flight.grid, unit.position);
+  const damage = Math.ceil((hexesMoved * flight.tonnage) / 10);
+  flight.report({
+    unitId: unit.id,
+    altitude: vehicle.altitude ?? 0,
+    fallDamage: damage,
+    result: 'crashed',
+    altitudeAfter: 0,
+  });
+  const hull = hullStructure(vehicle);
+  let fallen = atAltitude(struck, 0);
+  for (let left = damage; left > 0 && !fallen.vehicle.destroyed; left -= 5) {
+    fallen = flight.strike(fallen, side, Math.min(5, left), false);
+  }
+  const lost = isWiGE
+    ? !canLandIn(features)
+    : !canRollToLand(features, false) ||
+      (!flight.fusionEngine && hullStructure(fallen.vehicle) < hull);
+  return lost ? destroyed(fallen, 'crash') : fallen;
 }

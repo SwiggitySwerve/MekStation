@@ -215,6 +215,7 @@ export function buildWeaponAttackTargetToHitState(
     isEvading: unit.isEvading,
     evasionBonus: unit.evasionBonus,
     sprintedThisTurn: unit.sprintedThisTurn,
+    ...(unit.skiddedThisTurn ? { skiddedThisTurn: true } : {}),
     terrainFeatures,
   };
 }

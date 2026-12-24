@@ -24,6 +24,7 @@ import {
   planInteractiveMovement,
   planInteractiveMovementChecks,
   type IInteractiveMovementTerrainInput,
+  type IPlannedMovementCheck,
 } from './movement/interactiveMovementCheckPlan';
 import {
   projectMovementCheckForecast,
@@ -34,10 +35,15 @@ import { type IPlannedMovementTerrainEffect } from './movement/terrainPsrTrigger
 export type { IInteractiveMovementTerrainInput } from './movement/interactiveMovementCheckPlan';
 export type { IMovementCheckForecast } from './movement/movementCheckForecast';
 
-/** The gravity check is rolled at once, with its own trigger event. */
-function isQueuedCheck({ effect }: IPlannedMovementTerrainEffect): boolean {
+/**
+ * The gravity check is rolled at once, with its own trigger event, and a
+ * vehicle's skid or sideslip is never a queued piloting roll.
+ */
+function isQueuedCheck({ effect, control }: IPlannedMovementCheck): boolean {
   return (
-    effect.kind !== 'psr' || effect.psr.reasonCode !== PSRTrigger.ExtremeGravity
+    !control &&
+    (effect.kind !== 'psr' ||
+      effect.psr.reasonCode !== PSRTrigger.ExtremeGravity)
   );
 }
 
