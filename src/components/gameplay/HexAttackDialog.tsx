@@ -15,6 +15,10 @@ import { useGameplaySelector } from '@/stores/useGameplayStore';
 import { artilleryWeapon } from '@/utils/gameplay/artillery/artilleryWeapons';
 import { unitsInBlast } from '@/utils/gameplay/artillery/blastDamage';
 import {
+  hasHomingRounds,
+  HOMING_RADIUS,
+} from '@/utils/gameplay/artillery/homing';
+import {
   ARTILLERY_ONLY_AT_HEX,
   NOT_ARTILLERY,
   previewHexAttack,
@@ -69,8 +73,13 @@ export function HexAttackDialog({
   const kinds = targetKinds(unitWeapons, grid, hex);
   const [chosenKind, setChosenKind] = useState<HexTargetKind | null>(null);
   const [left, setLeft] = useState<ReadonlySet<string>>(new Set());
+  const [wantsHoming, setWantsHoming] = useState(false);
   const kind = chosenKind ?? kinds[0];
   if (!kind) return null;
+  const choosesRounds =
+    kind === 'artillery' &&
+    hasHomingRounds(session.currentState.units[attackerId]?.ammoState);
+  const homing = choosesRounds && wantsHoming;
 
   const preview = previewHexAttack({
     session,
@@ -78,6 +87,7 @@ export function HexAttackDialog({
     attackerId,
     hex,
     targetKind: kind,
+    ...(homing && { homing }),
     unitWeapons,
     chosenWeaponIds: unitWeapons
       .map(({ id }) => id)
@@ -90,7 +100,7 @@ export function HexAttackDialog({
     .filter((weapon) => weapon.shot && !left.has(weapon.weaponId))
     .map((weapon) => weapon.weaponId);
   const struck =
-    kind === 'artillery'
+    kind === 'artillery' && !homing
       ? unitsStruck(session, grid, hex, preview, weaponIds)
       : [];
   const indirect = preview.weapons.some(
@@ -118,7 +128,13 @@ export function HexAttackDialog({
             data-testid="hex-attack-fire"
             disabled={!weaponIds.length}
             onClick={() => {
-              commit({ attackerId, hex, targetKind: kind, weaponIds });
+              commit({
+                attackerId,
+                hex,
+                targetKind: kind,
+                weaponIds,
+                ...(homing && { homing }),
+              });
               onClose();
             }}
           >
@@ -138,6 +154,20 @@ export function HexAttackDialog({
                 onClick={() => setChosenKind(each)}
               >
                 {KIND_LABEL[each]}
+              </Button>
+            ))}
+          </div>
+        )}
+        {choosesRounds && (
+          <div role="group" aria-label="Rounds" className="flex gap-2">
+            {[false, true].map((each) => (
+              <Button
+                key={String(each)}
+                aria-pressed={each === homing}
+                variant={each === homing ? 'primary' : 'secondary'}
+                onClick={() => setWantsHoming(each)}
+              >
+                {each ? 'Homing' : 'Standard'}
               </Button>
             ))}
           </div>
@@ -211,13 +241,17 @@ export function HexAttackDialog({
         <p className="text-text-theme-secondary text-xs">
           {weaponIds.length
             ? kind === 'artillery'
-              ? `Heat ${heat}. ${indirect ? 'The shell lands after everyone has moved and hits whoever is there then.' : 'A miss lands nearby.'} The other weapons may still fire.`
+              ? `Heat ${heat}. ${homing ? homingHint(indirect) : indirect ? 'The shell lands after everyone has moved and hits whoever is there then.' : 'A miss lands nearby.'} The other weapons may still fire.`
               : `Heat ${heat}. This unit fires at nothing else this turn.`
             : 'No weapon chosen.'}
         </p>
       </div>
     </Dialog>
   );
+}
+
+function homingHint(indirect: boolean): string {
+  return `The round hits an enemy unit marked by TAG ${indirect ? 'in the turn it lands' : 'this turn'}, up to ${HOMING_RADIUS} hexes from this hex. Without a mark it does nothing.`;
 }
 
 /** Artillery lists artillery and the other targets list the other guns. */

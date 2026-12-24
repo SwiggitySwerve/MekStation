@@ -94,6 +94,7 @@ const weaponAttackDataSchema = z
     rangeBracket: z.enum(['short', 'medium', 'long', 'extreme']).optional(),
     toHitNumber: finiteNumber.nullable().optional(),
     landsTurn: finiteNumber.optional(),
+    homing: z.literal(true).optional(),
     modifiers: z.array(toHitModifierSchema).optional(),
     nemesisShots: z
       .array(
@@ -317,6 +318,7 @@ const COMBAT_RANGED_PAYLOAD_SCHEMAS = {
       shotsFired: finiteNumber,
       landed: hexCoordinateSchema.optional(),
       firedTurn: finiteNumber.optional(),
+      homing: z.object({ targetId: z.string().optional() }).strict().optional(),
       spotter: z
         .object({
           forwardObserver: z.literal(true).optional(),

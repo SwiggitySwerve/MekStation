@@ -42,6 +42,8 @@ export interface IHexAttackResolvedPayload {
   readonly landed?: IHexCoordinate;
   /** The turn an indirect shell was fired; absent when it lands at once. */
   readonly firedTurn?: number;
+  /** A homing round, with the unit marked by TAG that it followed, if any. */
+  readonly homing?: { readonly targetId?: string };
   /** A friend watched the indirect shell land, so the next one is corrected. */
   readonly spotter?: {
     readonly forwardObserver?: true;

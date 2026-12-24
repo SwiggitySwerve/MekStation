@@ -123,6 +123,8 @@ const HEX_TARGET: Record<IHexAttackResolvedPayload['targetKind'], string> = {
 
 /** What a shot at a hex did; an artillery shell that misses lands elsewhere. */
 function hexShotEffect(p: IHexAttackResolvedPayload): string {
+  if (p.homing && !p.homing.targetId) return ': no unit marked by TAG nearby';
+  if (p.homing && !p.hit) return '';
   if (p.hit) return ` for ${p.damage}`;
   if (p.landed) return ` and landed at ${p.landed.q},${p.landed.r}`;
   return p.targetKind === 'artillery' ? ' and landed off the map' : '';

@@ -22,6 +22,7 @@ import {
   directFireBlockedReason,
 } from './artillery/artilleryToHit';
 import { artilleryWeapon } from './artillery/artilleryWeapons';
+import { binsForShot, HOMING_TO_HIT } from './artillery/homing';
 import {
   adjustedFire,
   artilleryIndirectToHit,
@@ -89,6 +90,8 @@ export interface IHexAttackOrder {
   readonly hex: IHexCoordinate;
   readonly targetKind: HexTargetKind;
   readonly weaponIds: readonly string[];
+  /** Fire rounds that follow a TAG mark, from the bins that hold them. */
+  readonly homing?: true;
 }
 
 /** One weapon against the hex: a shot with its to-hit, or why it has none. */
@@ -112,6 +115,7 @@ interface IHexAttackContext {
   readonly attackerId: string;
   readonly hex: IHexCoordinate;
   readonly targetKind: HexTargetKind;
+  readonly homing?: true;
   /** The attacker's weapons. */
   readonly unitWeapons: readonly IWeapon[];
   /** The weapons ticked so far, in order (`proneFire`). */
@@ -183,7 +187,7 @@ function weaponBlockedReason(
   if (!unit) return 'This unit cannot fire';
   const identity = { id: weapon.weaponId, name: weapon.weaponName };
   const artillery = artilleryWeapon(weapon.weaponId, weapon.weaponName);
-  if (context.targetKind === 'artillery') {
+  if (context.targetKind === 'artillery' || context.homing) {
     if (!artillery) return NOT_ARTILLERY;
   } else if (artillery) return ARTILLERY_ONLY_AT_HEX;
   if (declaredWeaponIdsForTurn(session, attackerId).includes(weapon.weaponId))
@@ -241,14 +245,14 @@ function weaponBlockedReason(
   if (
     !firesWithoutAmmo(ammoState, weapon.weaponName, weapon.weaponId) &&
     !consumeShotAmmo(
-      ammoState,
+      binsForShot(ammoState, context.homing),
       attackerId,
       hexShotAmmoFamily(weapon.weaponId, weapon.weaponName, ammoState),
       roundsPerShot(weapon.weaponId, weapon.weaponName),
       weapon.weaponId,
     ).length
   )
-    return 'Out of ammunition';
+    return context.homing ? 'No homing rounds' : 'Out of ammunition';
   return undefined;
 }
 
@@ -256,7 +260,8 @@ function weaponBlockedReason(
 export function previewHexAttack(
   context: IHexAttackContext,
 ): IHexAttackPreview {
-  const { session, grid, attackerId, hex, targetKind, unitWeapons } = context;
+  const { session, grid, attackerId, hex, targetKind, unitWeapons, homing } =
+    context;
   const unit = session.currentState.units[attackerId];
   const distance = unit ? hexDistance(unit.position, hex) : 0;
   const refused = (blocked: string): IHexAttackPreview => ({
@@ -364,6 +369,7 @@ export function previewHexAttack(
     let toHit;
     if (targetKind !== 'artillery')
       toHit = hexTargetToHit({ ...aim, kind: targetKind });
+    else if (homing) toHit = HOMING_TO_HIT;
     else if (indirect)
       toHit = artilleryIndirectToHit({
         attacker: base,
@@ -388,6 +394,7 @@ export function previewHexAttack(
             session.currentState.turn + 1 + flightTurns(artillery, distance),
         }),
         modifiers: toHit.modifiers,
+        ...(homing && { homing }),
       },
     };
   });
@@ -421,13 +428,14 @@ export function appendHexAttack<Log extends IHexFireLog>(
   unitWeapons: readonly IWeapon[],
   grid: IHexGrid,
 ): Log {
-  const { attackerId, hex, targetKind, weaponIds } = order;
+  const { attackerId, hex, targetKind, weaponIds, homing } = order;
   const preview = previewHexAttack({
     session,
     grid,
     attackerId,
     hex,
     targetKind,
+    homing,
     unitWeapons,
     chosenWeaponIds: weaponIds,
   });

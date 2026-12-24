@@ -12,11 +12,12 @@ import { InteractiveSession } from '@/engine/GameEngine';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import { GameEventType, TerrainType } from '@/types/gameplay';
+import { previewHexAttack } from '@/utils/gameplay/hexAttack';
 import { createGridFromHexTerrain } from '@/utils/gameplay/sessionTerrain';
 
 import { useHexAttackPick } from '../HexAttackDialog';
 
-function battle(minRange = 0, name?: string) {
+function battle(minRange = 0, name?: string, binId = 'bin') {
   const grid = createGridFromHexTerrain(7, [
     {
       coordinate: adjacent,
@@ -35,7 +36,7 @@ function battle(minRange = 0, name?: string) {
     ...(name && {
       ammoConstruction: [
         {
-          binId: 'bin',
+          binId,
           weaponType: name,
           location: 'left_torso',
           maxRounds: 5,
@@ -123,6 +124,37 @@ it('states the chance to hit in percent', () => {
   render(<Screen live={live} grid={grid} hex={adjacent} />);
   fireEvent.click(screen.getByText('click hex'));
   expect(screen.getByText(/To hit 4\+ \(92%\)/)).toBeInTheDocument();
+});
+
+it('fires homing rounds when the player picks them', () => {
+  const { live, grid } = battle(0, 'Arrow IV', 'arrowivhomingammo');
+  const weapons = useGameplayStore.getState().hexAttackWeapons('attacker');
+  const hex = [...grid.hexes.values()]
+    .map(({ coord }) => coord)
+    .find((coord) =>
+      previewHexAttack({
+        session: live.getSession(),
+        grid,
+        attackerId: 'attacker',
+        hex: coord,
+        targetKind: 'artillery',
+        homing: true,
+        unitWeapons: weapons,
+      }).weapons.some(({ shot }) => shot),
+    )!;
+  render(<Screen live={live} grid={grid} hex={hex} />);
+  fireEvent.click(screen.getByText('click hex'));
+
+  // The only bin holds homing rounds.
+  expect(screen.getByText('Out of ammunition')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Homing' }));
+  expect(screen.getByText(/To hit 4\+/)).toBeInTheDocument();
+  expect(screen.getByText(/marked by TAG this turn/)).toBeInTheDocument();
+  expect(screen.queryByTestId('artillery-blast')).toBeNull();
+  fireEvent.click(screen.getByTestId('hex-attack-fire'));
+  expect(declared(live)[0]?.payload).toMatchObject({
+    weaponAttacks: [{ homing: true, toHitNumber: 4 }],
+  });
 });
 
 it('offers artillery any hex and names everyone in the blast', () => {

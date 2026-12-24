@@ -4,7 +4,8 @@ MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587`, Total Warfare rules
 (`TWRulesArtillery.java`). `artilleryWeapons.ts` owns what is artillery and what
 a shell does, `artilleryToHit.ts` the target numbers, `blast.ts` the shape of a
 blast and where a miss lands, `blastDamage.ts` what it does to the board,
-`indirectFire.ts` reach, flight and adjusted fire. The order is `hexAttack.ts`,
+`indirectFire.ts` reach, flight and adjusted fire, `homing.ts` the rounds that
+follow TAG. The order is `hexAttack.ts`,
 the shot `hexAttackResolution.ts`, the shells in the air `artilleryFlight.ts`. The player's battle,
 a hosted battle, the computer and the simulator use these same functions.
 
@@ -62,6 +63,25 @@ a hosted battle, the computer and the simulator use these same functions.
 - The computer gives an indirect shot a third of its worth unless the target
   cannot move. That weight is ours, not MegaMek's.
 
-Limits. Aircraft and battle armor do not fire artillery, and a cannon needs line
+## Homing rounds
+
+- An Arrow IV fires homing rounds from their own bins; the order says which
+  rounds it takes. The number is always 4
+  (`ArtilleryWeaponDistantHomingHandler.java`, `ComputeToHit.java`).
+- The round follows an enemy unit that TAG marked this turn within 8 hexes of
+  the aimed hex (`Compute.java:147`). Of several, MegaMek asks the player; here
+  it is the nearest to the aimed hex. Without a mark the round does nothing, but
+  it is spent.
+- TAG has no phase of its own here and resolves first in the weapon phase, so
+  homing rounds resolve in the weapon phase too, after TAG: the direct shot in
+  the phase it is fired, the indirect one in the turn it lands.
+- A hit does the full damage in one group, on the side that faces the gun.
+  Everyone else in the aimed hex takes 5, a missed target there too, and woods 10.
+- Homing rounds do not count for adjusted fire.
+- Cluster rounds of the Arrow IV have the damage and the blast of the standard
+  round (`AreaEffectHelper.java:553-600, 885-900`) and are fired as such.
+
+Limits. The computer fires no homing rounds, because it does not fire TAG. The
+catalog has no Copperhead round. Aircraft and battle armor do not fire artillery, and a cannon needs line
 of sight. Minefields are not cleared by a blast. Advanced scatter, flak and
 special rounds other than the standard one do not exist here.

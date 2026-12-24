@@ -270,6 +270,8 @@ export const HexAttackIntentSchema = z.object({
   hex: orderHex.strict(),
   targetKind: z.enum(['woods', 'building', 'artillery']),
   weaponIds: z.array(z.string().min(1)).min(1),
+  /** Artillery fires rounds that follow a TAG mark. */
+  homing: z.literal(true).optional(),
 });
 
 export const PhysicalIntentSchema = z.object({

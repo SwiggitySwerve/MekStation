@@ -46,6 +46,8 @@ export interface IBlast {
   readonly center: IHexCoordinate;
   /** The unit that fired. */
   readonly sourceId: string;
+  /** A unit the blast leaves alone. */
+  readonly spares?: string;
 }
 
 /** Levels a unit fills: its feet and its top, water below 0 of the hex. */
@@ -133,14 +135,14 @@ export function artilleryBlastEvents(
   blast: IBlast,
   { d6Roller, grid }: { readonly d6Roller: D6Roller; readonly grid?: IHexGrid },
 ): readonly IGameEvent[] {
-  const { shell, center, sourceId } = blast;
+  const { shell, center, sourceId, spares } = blast;
   const board = effectiveSessionGrid(log, grid);
   const impact = board?.hexes.get(coordToKey(center));
   if (!impact) return [];
   const enclosed = terrainFeaturesFromString(impact.terrain).some(
     ({ type }) => type === TerrainType.Building || type === TerrainType.Water,
   );
-  const struck = new Set<string>();
+  const struck = new Set<string>(spares ? [spares] : []);
   let current = log;
   for (const cell of blastCells(shell, center, impact.elevation, enclosed)) {
     const now = effectiveSessionGrid(current, grid);

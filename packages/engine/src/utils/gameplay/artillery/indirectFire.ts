@@ -94,6 +94,7 @@ export function adjustedFire(
     } else if (type === GameEventType.HexAttackResolved) {
       const shot = payload as IHexAttackResolvedPayload;
       if (shot.attackerId !== unitId || shot.firedTurn === undefined) continue;
+      if (shot.homing) continue;
       if (!shot.hit && shot.spotter) {
         forwardObserver ||= !!shot.spotter.forwardObserver;
         commImplant ||= !!shot.spotter.commImplant;

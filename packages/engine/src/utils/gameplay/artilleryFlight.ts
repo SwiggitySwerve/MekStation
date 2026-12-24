@@ -19,6 +19,7 @@ import type { IHexFireLog } from './hexAttack';
 
 import { artilleryWeapon } from './artillery/artilleryWeapons';
 import { landingHex } from './artillery/blast';
+import { HOMING_TO_HIT, homingTarget } from './artillery/homing';
 import {
   adjustedFire,
   numberOnLanding,
@@ -266,7 +267,79 @@ function landShell<Log extends IHexFireLog>(
   });
 }
 
-/** Roll for the shells that come down this turn; without any, nothing rolls. */
+/**
+ * A homing round comes down: the roll, and the marked unit it follows. Without
+ * a mark near the aimed hex it does nothing at all. The dice are rolled anyway
+ * (ArtilleryWeaponDistantHomingHandler.java:90-420).
+ */
+export function strikeWithHomingRound<Log extends IHexFireLog>(
+  log: Log,
+  {
+    attackerId,
+    hex,
+    shot,
+  }: Pick<IIncomingShell, 'attackerId' | 'hex' | 'shot'>,
+  diceRoller: DiceRoller,
+  /** The turn it was fired, when that was an earlier one. */
+  firedTurn?: number,
+): Log {
+  const { units, turn, phase } = log.currentState;
+  const roll = rollSkillCheck(
+    diceRoller,
+    hasGunneryAptitude(units[attackerId]?.abilities),
+  ).total;
+  const { toHitNumber } = HOMING_TO_HIT;
+  const target = homingTarget(units, attackerId, hex);
+  const payload: IHexAttackResolvedPayload = {
+    attackerId,
+    hex,
+    targetKind: 'artillery',
+    weaponId: shot.weaponId,
+    weaponName: shot.weaponName,
+    roll,
+    toHitNumber,
+    hit: !!target && roll >= toHitNumber,
+    damage: shot.damage,
+    heat: firedTurn === undefined ? shot.heat : 0,
+    shotsFired: firedTurn === undefined ? 1 : 0,
+    ...(firedTurn !== undefined && { firedTurn }),
+    homing: target ? { targetId: target.id } : {},
+    ...(target && { landed: hex }),
+  };
+  return appendEvent(log, {
+    ...createEventBase(
+      log.id,
+      log.events.length,
+      GameEventType.HexAttackResolved,
+      turn,
+      phase,
+      attackerId,
+    ),
+    payload,
+  });
+}
+
+/** The homing rounds of earlier turns arrive once TAG has marked. */
+export function landHomingRounds<Log extends IHexFireLog>(
+  log: Log,
+  diceRoller: DiceRoller,
+): Log {
+  return incomingShells(log.events)
+    .filter(
+      ({ shot, landsTurn }) =>
+        shot.homing && landsTurn <= log.currentState.turn,
+    )
+    .reduce(
+      (board, shell) =>
+        strikeWithHomingRound(board, shell, diceRoller, shell.firedTurn),
+      log,
+    );
+}
+
+/**
+ * Roll for the shells that come down after this turn's movement; without any,
+ * nothing rolls. Homing rounds wait for TAG in the weapon phase.
+ */
 export function landArtillery<Log extends IHexFireLog>(
   log: Log,
   diceRoller: () => DiceRoller,
@@ -275,6 +348,6 @@ export function landArtillery<Log extends IHexFireLog>(
   if (!grid) return log;
   const { turn } = log.currentState;
   return incomingShells(log.events)
-    .filter(({ landsTurn }) => landsTurn <= turn)
+    .filter(({ shot, landsTurn }) => !shot.homing && landsTurn <= turn)
     .reduce((board, shell) => landShell(board, shell, diceRoller(), grid), log);
 }

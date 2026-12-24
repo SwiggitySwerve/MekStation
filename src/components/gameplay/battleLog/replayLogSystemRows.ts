@@ -78,7 +78,12 @@ const ground = (kind: keyof typeof GROUND, hex: IHexCoordinate) => ({
 });
 
 /** An artillery shell that misses still lands somewhere. */
-function missText({ targetKind, landed }: IHexAttackResolvedPayload): string {
+function missText({
+  targetKind,
+  landed,
+  homing,
+}: IHexAttackResolvedPayload): string {
+  if (homing) return homing.targetId ? 'Miss' : 'No TAG';
   if (landed) return `Landed ${landed.q},${landed.r}`;
   return targetKind === 'artillery' ? 'Off the Map' : 'Miss';
 }
@@ -187,7 +192,7 @@ function buildRow(
         icon: p.hit ? 'attack' : 'miss',
         actor: unit(p.attackerId),
         text: p.weaponName,
-        target: ground(p.targetKind, p.hex),
+        target: unit(p.homing?.targetId) ?? ground(p.targetKind, p.hex),
         roll: rolled(p.roll, p.toHitNumber),
         result: p.hit ? `Damage ${p.damage}` : missText(p),
         muted: !p.hit,
