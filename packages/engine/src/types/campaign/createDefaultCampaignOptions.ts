@@ -81,6 +81,7 @@ export function createDefaultCampaignOptions(): ICampaignOptions {
     techLevel: 3,
     limitByYear: true,
     allowClanEquipment: true,
+    partLimitsCount: true,
     useRandomEvents: false,
     usePrisonerEvents: true,
     useLifeEvents: true,
