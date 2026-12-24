@@ -256,6 +256,7 @@
   "scripts/miniatures/__tests__/galleryViews.test.ts": 6540,
   "scripts/miniatures/__tests__/galleryWaistBarrel.test.ts": 760,
   "scripts/miniatures/__tests__/galleryWeldedSocket.test.ts": 1020,
+  "scripts/miniatures/__tests__/galleryWhitworthGuns.test.ts": 9600,
   "scripts/miniatures/__tests__/galleryWingDamage.test.ts": 590,
   "scripts/miniatures/__tests__/galleryWorkers.test.ts": 12710,
   "scripts/miniatures/__tests__/galleryWristOffsets.test.ts": 1160,
