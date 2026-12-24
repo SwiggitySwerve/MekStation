@@ -91,7 +91,7 @@ describe('WarShipUnitHandler', () => {
 
     it('should warn for no gravity decks', () => {
       const doc = createMockBlkDocument({
-        rawTags: { gravdecks: '0' },
+        rawTags: { grav_deck: '0' },
       });
       const parseResult = handler.parse(doc);
       expect(parseResult.success).toBe(true);

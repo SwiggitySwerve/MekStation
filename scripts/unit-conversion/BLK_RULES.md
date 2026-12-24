@@ -128,8 +128,9 @@ The unit schema owns enum facts through local definitions. The generator
 resolves those references and emits one shared declaration per enum.
 Definitions are limited to string enums; unsupported references fail closed.
 
-`families/capital.ts` owns family spellings, source locations, required-tag policy
-and capital source facts.
+`packages/engine/src/services/units/capitalSourceRules.ts` owns source locations,
+required blocks and capital source facts, for `families/capital.ts` and for the BLK
+importer; `families/capital.ts` owns family spellings and how a block is read.
 The three Jumpship-derived loaders require passengers, force AERODYNE motion,
 and load six armor entries: nose, front left, front right, aft, aft left, aft right.
 WarShip broadside equipment has distinct locations but no armor (Java ARMOR_NA).

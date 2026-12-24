@@ -22,6 +22,7 @@ import { BlkParserService } from '@/services/conversion/BlkParserService';
 import { isClanSourceChassis } from '@/services/conversion/ValueMappings';
 import { RULES_LEVEL_TAGS } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
+import { blkComponentTechBases } from '@/types/formats/ArmorTechSide';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { battleArmorArmManipulators } from '@/utils/construction/battlearmor/manipulators';
 
@@ -29,15 +30,25 @@ import type { importMTFDefinition } from './importMTFDefinition';
 
 import { createAerospaceHandler } from './handlers/AerospaceUnitHandler';
 import { createBattleArmorHandler } from './handlers/BattleArmorUnitHandler';
+import { getUnitSourceTechnology } from './handlers/blkUnitTechnology';
 import { createConventionalFighterHandler } from './handlers/ConventionalFighterUnitHandler';
+import { createDropShipHandler } from './handlers/DropShipUnitHandler';
 import { FixedWingSupportUnitHandler } from './handlers/FixedWingSupportUnitHandler';
 import { createInfantryHandler } from './handlers/InfantryUnitHandler';
+import { createJumpShipHandler } from './handlers/JumpShipUnitHandler';
 import { createProtoMechHandler } from './handlers/ProtoMechUnitHandler';
 import { createSmallCraftHandler } from './handlers/SmallCraftUnitHandler';
+import { createSpaceStationHandler } from './handlers/SpaceStationUnitHandler';
 import { createSupportVehicleHandler } from './handlers/SupportVehicleUnitHandler';
 import { createVehicleHandler } from './handlers/VehicleUnitHandler';
 import { createVTOLHandler } from './handlers/VTOLUnitHandler';
+import { createWarShipHandler } from './handlers/WarShipUnitHandler';
 import { projectAerospaceBlkDefinition } from './importBLKDefinition.aerospace';
+import {
+  projectCapitalBlkDefinition,
+  type CapitalBlkUnit,
+  statedArmorSide,
+} from './importBLKDefinition.capital';
 import { BlkProjectionError } from './importBLKDefinition.helpers';
 import {
   projectInfantryBlkDefinition,
@@ -56,7 +67,8 @@ type SupportedBlkUnit =
   | ISupportVehicle
   | IAerospace
   | IConventionalFighter
-  | ISmallCraft;
+  | ISmallCraft
+  | CapitalBlkUnit;
 
 function projectSupportedBlkUnit(
   document: IBlkDocument,
@@ -106,6 +118,14 @@ function projectSupportedBlkUnit(
         family: 'vehicles',
         fields: projectVehicleBlkDefinition(document, unit),
       };
+    case UnitType.DROPSHIP:
+    case UnitType.JUMPSHIP:
+    case UnitType.WARSHIP:
+    case UnitType.SPACE_STATION:
+      return {
+        family: 'capital',
+        fields: projectCapitalBlkDefinition(document, unit),
+      };
   }
 }
 
@@ -152,6 +172,14 @@ function parseSupportedDocument(document: IBlkDocument) {
     }
     case UnitType.SMALL_CRAFT:
       return parseWithDiagnostics(document, createSmallCraftHandler());
+    case UnitType.DROPSHIP:
+      return parseWithDiagnostics(document, createDropShipHandler());
+    case UnitType.JUMPSHIP:
+      return parseWithDiagnostics(document, createJumpShipHandler());
+    case UnitType.WARSHIP:
+      return parseWithDiagnostics(document, createWarShipHandler());
+    case UnitType.SPACE_STATION:
+      return parseWithDiagnostics(document, createSpaceStationHandler());
     default:
       return undefined;
   }
@@ -161,17 +189,43 @@ function parseSupportedDocument(document: IBlkDocument) {
 function unsupportedBlkTypeMessage(document: IBlkDocument): string {
   const refused = `Unsupported BLK unit type ${document.unitType}.`;
   switch (document.mappedUnitType) {
-    case UnitType.DROPSHIP:
-    case UnitType.JUMPSHIP:
-    case UnitType.WARSHIP:
-    case UnitType.SPACE_STATION:
-      return `${refused} DropShips, JumpShips, WarShips and Space Stations cannot be imported; capital ships open read-only from the catalog.`;
     case UnitType.BATTLEMECH:
     case UnitType.INDUSTRIALMECH:
       return `${refused} Mek designs use MTF files; choose the unit's .mtf file.`;
     default:
-      return `${refused} BLK import accepts ProtoMechs, combat and support vehicles, VTOLs, aerospace and conventional fighters, small craft, Battle Armor and infantry.`;
+      return `${refused} BLK import accepts ProtoMechs, combat and support vehicles, VTOLs, aerospace and conventional fighters, small craft, DropShips, JumpShips, WarShips, Space Stations, Battle Armor and infantry.`;
   }
+}
+
+/**
+ * A Mixed design keeps that label, its chassis side and, for a vehicle or
+ * fighter, one armor side (BLKFile.java:1950-1990), as the catalog has them.
+ * Capital ships state theirs with their own fields.
+ */
+function mixedTechnologyFields(
+  document: IBlkDocument,
+  unit: Parameters<typeof getUnitSourceTechnology>[0],
+  family: UnitFamily,
+  fields: Record<string, unknown>,
+): Record<string, unknown> {
+  const { isMixedTech, chassisTechBase } = getUnitSourceTechnology(unit);
+  if (!isMixedTech || family === 'capital') return {};
+  // Battle armor says it with `clanChassis`, infantry with the chassis alone.
+  if (family !== 'vehicles' && family !== 'aerospace')
+    return { techBase: 'MIXED' };
+  const chassis = chassisTechBase === TechBase.CLAN ? 'CLAN' : 'INNER_SPHERE';
+  const armor = fields.armor as { readonly type?: string } | undefined;
+  return {
+    techBase: 'MIXED',
+    ...blkComponentTechBases(
+      chassis,
+      true,
+      // Patchwork armor has one side per location, so the unit has no single one.
+      armor?.type === 'PATCHWORK'
+        ? undefined
+        : { stated: statedArmorSide(document), loadedCode: () => undefined },
+    ),
+  };
 }
 
 /** Source/handler snapshots retain facts absent from the shared definition shape. */
@@ -248,6 +302,7 @@ export async function importBLKDefinition(
     isValid: unit.isValid,
     validationErrors: unit.validationErrors,
     ...familyFields,
+    ...mixedTechnologyFields(document, unit, family, familyFields),
     ...(document.quirks === undefined ? {} : { quirks: document.quirks }),
     ...(document.weaponQuirks === undefined
       ? {}

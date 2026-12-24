@@ -579,12 +579,10 @@ describe('aerospace numeric source -> editor -> save/reopen/export round-trip', 
       const dropshipImport = await importBLKDefinition(
         PINNED_BLKS.dropshipCaspar.content,
       );
-      expect(dropshipImport.success).toBe(false);
-      if (!dropshipImport.success) {
-        expect(dropshipImport.error.message).toMatch(
-          /unsupported BLK unit type/i,
-        );
-      }
+      expect(dropshipImport).toMatchObject({
+        success: true,
+        data: { definition: { family: 'capital', unitType: 'DropShip' } },
+      });
     });
   });
 

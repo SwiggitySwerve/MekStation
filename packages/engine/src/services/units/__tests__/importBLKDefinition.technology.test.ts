@@ -35,7 +35,8 @@ describe('native Mixed BLK binary technology import', () => {
         success: true,
         data: {
           definition: {
-            techBase: source.techBase,
+            // The file states Mixed; the handler's unit keeps the chassis side.
+            techBase: 'MIXED',
             rulesLevel: source.rulesLevel,
             blkSource: {
               text: source.blk,
