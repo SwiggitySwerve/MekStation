@@ -37,6 +37,11 @@ import {
   contractLengthToDays,
 } from './contracts/contractLength';
 import {
+  contractEmployer,
+  contractSystem,
+  contractTarget,
+} from './contracts/contractLocation';
+import {
   ATB_BASE_PAY_PER_MONTH_BY_TYPE,
   ATB_MIN_CONTRACT_BASE_PAY,
   CBILLS_PER_BV,
@@ -57,8 +62,6 @@ import {
   generateRandomDuration,
   generateRandomSalvagePercent,
   randomContractType,
-  randomEmployer,
-  randomSystem,
   randomTarget,
   selectAtBContractType,
   selectFollowupContractType,
@@ -88,7 +91,6 @@ export {
   PLACEHOLDER_BV_PER_UNIT,
   SALVAGE_MAX_PERCENT,
   SALVAGE_MIN_PERCENT,
-  SYSTEMS,
 } from './contracts/contractMarketConstants';
 export type { RandomFn } from './contracts/contractRandomHelpers';
 export {
@@ -96,8 +98,6 @@ export {
   generateRandomDuration,
   generateRandomSalvagePercent,
   randomContractType,
-  randomEmployer,
-  randomSystem,
   randomTarget,
   selectAtBContractType,
 } from './contracts/contractSelection';
@@ -143,8 +143,9 @@ export function calculateAtBBasePayment(
 /**
  * Generate random contracts for a campaign.
  *
- * Creates contracts with random types, employers, targets, systems,
- * and payment terms scaled to the campaign's force BV.
+ * Creates contracts with random types, sides near the company, a system on
+ * their border and payment terms scaled to the campaign's force BV. Needs the
+ * star map (loadStarMap).
  *
  * @param campaign - Campaign to generate contracts for
  * @param count - Number of contracts to generate (default 5)
@@ -165,14 +166,17 @@ export function generateContracts(
   random: RandomFn = defaultRandom,
 ): IContract[] {
   const contracts: IContract[] = [];
-  const factions = employersOn(campaign.currentDate);
   const forceBV = calculateForceBV(campaign);
 
   for (let i = 0; i < count; i++) {
     const type = randomContractType(random);
-    const employer = randomEmployer(random, factions);
-    const target = randomTarget(employer, random, factions);
-    const system = randomSystem(random);
+    const employer = contractEmployer(campaign, random());
+    const target = contractTarget(campaign, employer, random());
+    const system = contractSystem(
+      campaign,
+      { employer, target, typeName: type },
+      random(),
+    );
     const duration = generateRandomDuration(random);
     const salvagePercent = generateRandomSalvagePercent(random);
 
@@ -200,6 +204,7 @@ export function generateContracts(
  * Generate AtB contracts with 19 contract types, variable lengths, and negotiated clauses.
  *
  * This is the expanded version that uses AtB contract types instead of the 5 legacy types.
+ * Needs the star map (loadStarMap).
  *
  * @param campaign - Campaign to generate contracts for
  * @param count - Number of contracts to generate (default 5)
@@ -218,14 +223,17 @@ export function generateAtBContracts(
   idForOffer: (index: number) => string = generateContractId,
 ): IContract[] {
   const contracts: IContract[] = [];
-  const factions = employersOn(campaign.currentDate);
 
   for (let i = 0; i < count; i++) {
     const atbType = selectAtBContractType(random);
     const typeDef = CONTRACT_TYPE_DEFINITIONS[atbType];
-    const employer = randomEmployer(random, factions);
-    const target = randomTarget(employer, random, factions);
-    const system = randomSystem(random);
+    const employer = contractEmployer(campaign, random());
+    const target = contractTarget(campaign, employer, random());
+    const system = contractSystem(
+      campaign,
+      { employer, target, type: atbType },
+      random(),
+    );
 
     // Variable contract length
     const lengthMonths = calculateContractLength(atbType, random);

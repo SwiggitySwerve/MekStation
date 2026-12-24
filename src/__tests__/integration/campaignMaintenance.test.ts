@@ -39,6 +39,7 @@ import { Money } from '@/types/campaign/Money';
 import { maintenanceDamagesOf } from '@/types/campaign/quality/IUnitQuality';
 import { PartQuality } from '@/types/campaign/quality/PartQuality';
 import { createInitialCombatState } from '@/types/campaign/UnitCombatState';
+import { whyUnitStaysHome } from '@/types/campaign/unitStaysHome';
 import { campaignConditionSchema } from '@/types/gameplay/CampaignCondition';
 
 import galahad from '../../../public/data/units/battlemechs/1-age-of-war/advanced/Galahad GLH-1D.json';
@@ -424,17 +425,17 @@ describe('regular maintenance', () => {
       expect(names.filter((name) => name === 'ISDoubleHeatSink')).toHaveLength(
         7,
       );
-      // Four systems slot by slot, never the cockpit, and the actuators but no shoulder or hip.
+      // Five systems slot by slot, and the actuators but no shoulder or hip.
       const count = (type: string) =>
         (limits.mountedParts ?? []).filter(
           ({ componentType }) => componentType === type,
         ).length;
       expect(
         ['engine', 'gyro', 'sensor', 'life_support', 'cockpit'].map(count),
-      ).toEqual([6, 4, 2, 2, 0]);
+      ).toEqual([6, 4, 2, 2, 1]);
       // The Galahad has no hand actuators.
       expect(count('actuator')).toBe(10);
-      expect(names).toHaveLength(11 + 14 + 10);
+      expect(names).toHaveLength(11 + 15 + 10);
     });
 
     it('is added to limits saved without it when the assigned copy loads', async () => {
@@ -495,13 +496,24 @@ describe('regular maintenance', () => {
       expect(
         broken.some(({ componentType }) => componentType === 'weapon'),
       ).toBe(true);
-      // Nothing breaks twice: 11 items, 4 systems and 10 actuators.
-      expect(broken).toHaveLength(25);
+      // Nothing breaks twice: 11 items, 5 systems and 10 actuators.
+      expect(broken).toHaveLength(26);
 
-      const condition = battleCondition(design, {
-        name: 'Galahad',
-        state,
-        pilotWounds: 0,
+      // The broken cockpit and engine keep it home; a battle starts with the rest.
+      const fight = (from: IUnitCombatState) =>
+        battleCondition(design, {
+          name: 'Galahad',
+          state: from,
+          pilotWounds: 0,
+        });
+      expect(() => fight(state)).toThrow('cannot deploy.');
+      expect(isBeyondRepair(state, limits)).toBe(false);
+      const condition = fight({
+        ...state,
+        destroyedComponents: broken.filter(
+          ({ componentType }) =>
+            componentType !== 'cockpit' && componentType !== 'engine',
+        ),
       });
       expect(campaignConditionSchema.parse(condition)).toBeTruthy();
       const hits = condition.criticalHits ?? [];
@@ -522,13 +534,20 @@ describe('regular maintenance', () => {
         repaired = done.state!;
       }
       expect(repaired.destroyedComponents).toEqual([]);
+      expect(whyUnitStaysHome(repaired, limits)).toBeUndefined();
     });
 
-    it('gives each system one order, and the engine never a third hit', () => {
+    it('gives each system one order, the engine at most three hits', () => {
       for (const quality of [PartQuality.A, PartQuality.B]) {
         const { last } = neglect(60, quality);
         const state = last.unitCombatStates['unit-1'];
-        for (const type of ['engine', 'gyro', 'sensor', 'life_support']) {
+        for (const type of [
+          'engine',
+          'gyro',
+          'sensor',
+          'life_support',
+          'cockpit',
+        ]) {
           const entries = state.destroyedComponents.filter(
             ({ componentType }) => componentType === type,
           );
@@ -540,14 +559,34 @@ describe('regular maintenance', () => {
               ({ componentName }) => componentName === entries[0].name,
             ),
           ).toHaveLength(1);
-          if (type === 'engine') expect(entries[0].hits).toHaveLength(2);
+          if (type === 'engine') expect(entries[0].hits).toHaveLength(3);
         }
         expect(state.combatReady).toBe(true);
         expect(isBeyondRepair(state, limits)).toBe(false);
       }
     });
 
-    it('never takes a side torso that holds a part of the engine', () => {
+    it('takes a side torso only when losing it keeps the unit home', () => {
+      const xl: IUnitMaxState = {
+        ...limits,
+        mountedParts: [
+          ...limits.mountedParts!,
+          ...[0, 1, 2].map((slotIndex) => ({
+            location: 'left_torso',
+            slotIndex,
+            slotCount: 1,
+            componentType: 'engine' as const,
+            componentName: 'Engine',
+          })),
+        ],
+      };
+      const { state } = breakParts(xl, undefined, () => 4, '3025-01-02')!;
+      expect(state.destroyedLocations).toContain('left_torso');
+      expect(whyUnitStaysHome(state, xl)).toBeDefined();
+      expect(isBeyondRepair(state, xl)).toBe(false);
+    });
+
+    it('never takes a side torso with fewer than three engine slots', () => {
       const light: IUnitMaxState = {
         ...limits,
         mountedParts: [
@@ -563,6 +602,7 @@ describe('regular maintenance', () => {
       };
       const { state } = breakParts(light, undefined, () => 4, '3025-01-02')!;
       expect([...state.destroyedLocations].sort()).toEqual([
+        'head',
         'left_arm',
         'left_leg',
         'right_arm',
@@ -570,15 +610,14 @@ describe('regular maintenance', () => {
       ]);
     });
 
-    it('takes a whole limb, never the center torso, and a repair restores it', () => {
+    it('takes a limb or the head, never the center torso, and repairs restore it', () => {
       const { last } = neglect(60, PartQuality.A);
       const state = last.unitCombatStates['unit-1'];
       expect(state.destroyedLocations.length).toBeGreaterThan(0);
-      // A 'Mech without its head, center torso or engine could not deploy.
-      for (const kept of ['center_torso', 'head']) {
-        expect(state.destroyedLocations).not.toContain(kept);
-        expect(state.currentStructurePerLocation[kept]).toBe(1);
-      }
+      // Without its center torso a 'Mech could never be repaired.
+      expect(state.destroyedLocations).not.toContain('center_torso');
+      expect(state.currentStructurePerLocation.center_torso).toBe(1);
+      expect(state.destroyedLocations).toContain('head');
       expect(state.combatReady).toBe(true);
       let repaired = state;
       for (const order of last.repairQueue!.filter(

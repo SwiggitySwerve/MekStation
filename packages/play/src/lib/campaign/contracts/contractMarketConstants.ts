@@ -1,7 +1,7 @@
 /**
  * Contract Market Constants - Static data for contract generation
  *
- * Holds the frozen lookup tables (contract types, employers, systems) and the
+ * Holds the frozen lookup tables (contract types, employers) and the
  * numeric tuning constants (payment rates, duration/salvage ranges, group
  * weights) used across the contract market. Extracted from contractMarket.ts
  * so the generation logic stays small and these magic numbers live in one place.
@@ -80,28 +80,6 @@ export function employersOn(date: Date): readonly string[] {
     return year >= from && year <= to;
   });
 }
-
-/**
- * Available star systems for random selection.
- */
-export const SYSTEMS: readonly string[] = Object.freeze([
-  'Hesperus II',
-  'Solaris VII',
-  'Tukayyid',
-  'New Avalon',
-  'Tharkad',
-  'Sian',
-  'Atreus',
-  'Luthien',
-  'Terra',
-  'Outreach',
-  'Galatea',
-  'Arc-Royal',
-  'Coventry',
-  'Tikonov',
-  // Not Strana Mechty: it is 74 jumps from Terra.
-  'Tamar',
-]);
 
 /**
  * Placeholder BV per unit (until real BV calculator is integrated).

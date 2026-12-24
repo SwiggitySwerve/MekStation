@@ -49,6 +49,8 @@ const MESSAGE_KINDS: readonly (readonly [
     /^(?:Received [\d,.]+ C-|Final payment for contract|Contract ".*" final payment)/,
     'moneyIn',
   ],
+  [/^Kept the wreck of /, 'salvage'],
+  [/ was lost in battle\. The employer offers /, 'destroyed'],
   [/^Sold /, 'sold'],
   [/^(?:Bought|Purchased) /, 'bought'],
   [/^Hired /, 'hired'],

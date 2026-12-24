@@ -23,6 +23,7 @@ import { _resetDayPipeline } from '@/lib/campaign/dayPipeline';
 import { _resetBuiltinRegistration } from '@/lib/campaign/processors';
 import { pruneTerminalRepairTickets } from '@/lib/campaign/repair/repairTicketLifecycle';
 import { resetEventStore } from '@/lib/events/EventStoreService';
+import { loadStarMap } from '@/lib/starmap/starMap';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { createCampaignStore } from '@/stores/campaign/useCampaignStore';
 import { Money } from '@/types/campaign/Money';
@@ -37,6 +38,8 @@ import { createGameSession, startGame } from '@/utils/gameplay/gameSession';
 import { endGame } from '@/utils/gameplay/gameSessionCore';
 
 jest.mock('@/components/shared/Toast', () => ({ toast: jest.fn() }));
+
+beforeAll(loadStarMap);
 
 const localStorageMock = (() => {
   let store: Record<string, string> = {};

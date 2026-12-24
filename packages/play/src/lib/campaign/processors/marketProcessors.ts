@@ -153,6 +153,18 @@ export const personnelMarketProcessor: IDayProcessor = {
 // =============================================================================
 
 /**
+ * Whether processing `date` draws new offers, which needs the star map
+ * (loadStarMap).
+ */
+export function refreshesContractMarket(
+  campaign: ICampaign,
+  date: Date,
+): boolean {
+  const method = campaign.options.contractMarketMethod;
+  return isFirstOfMonth(date) && !!method && method !== 'none';
+}
+
+/**
  * Refreshes the contract market on the first of each month.
  *
  * Checks `campaign.options.contractMarketMethod`: undefined skips, and 'none'
@@ -173,7 +185,7 @@ export const contractMarketProcessor: IDayProcessor = {
     if (!isFirstOfMonth(date)) {
       return { events: [], campaign };
     }
-    if (!method || method === 'none') {
+    if (!refreshesContractMarket(campaign, date)) {
       const { contractMarket } = campaign as ICampaignWithCommand;
       if (method !== 'none' || !contractMarket?.offers.length)
         return { events: [], campaign };
