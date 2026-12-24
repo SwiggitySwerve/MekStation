@@ -18,25 +18,6 @@ import type { ICampaignOptionMeta } from './campaignOptionMeta';
 import { defaults, OptionGroupId } from './campaignOptionMeta';
 
 export const COMBAT_FORCE_OPTIONS: Record<string, ICampaignOptionMeta> = {
-  useAutoResolve: {
-    key: 'useAutoResolve',
-    group: OptionGroupId.Combat,
-    label: 'Use Auto-Resolve',
-    description: 'Whether to use auto-resolve for battles',
-    type: 'boolean',
-    defaultValue: defaults.useAutoResolve,
-  },
-  autoResolveCasualtyRate: {
-    key: 'autoResolveCasualtyRate',
-    group: OptionGroupId.Combat,
-    label: 'Auto-Resolve Casualty Rate',
-    description: 'Casualty rate multiplier for auto-resolve (1.0 = normal)',
-    type: 'number',
-    min: 0,
-    max: 10,
-    step: 0.1,
-    defaultValue: defaults.autoResolveCasualtyRate,
-  },
   allowPilotCapture: {
     key: 'allowPilotCapture',
     group: OptionGroupId.Combat,

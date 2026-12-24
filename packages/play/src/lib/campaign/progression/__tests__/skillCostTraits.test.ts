@@ -95,8 +95,6 @@ function makeOptions(
     mixedTechPriceMultiplier: 1.5,
     usedEquipmentMultiplier: 0.5,
     damagedEquipmentMultiplier: 0.33,
-    useAutoResolve: false,
-    autoResolveCasualtyRate: 1.0,
     allowPilotCapture: true,
     autoEject: true,
     maxUnitsPerLance: 4,

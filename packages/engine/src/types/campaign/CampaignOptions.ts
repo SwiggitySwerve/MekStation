@@ -72,8 +72,6 @@ export interface ICampaignOptions {
   readonly usedEquipmentMultiplier: number;
   readonly damagedEquipmentMultiplier: number;
 
-  readonly useAutoResolve: boolean;
-  readonly autoResolveCasualtyRate: number;
   readonly allowPilotCapture: boolean;
   readonly autoEject: boolean;
   /** Set to turn unit quirks off in this campaign; they apply otherwise. */
