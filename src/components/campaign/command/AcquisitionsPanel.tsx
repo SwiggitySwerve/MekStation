@@ -108,9 +108,7 @@ function oddsText({ needed, who, where }: ISearchOdds): string {
       ? 'This part cannot be found on any planet in reach.'
       : 'This part cannot be found on this planet.';
   const roll = `on a roll of ${Math.max(2, needed)} or more on two dice`;
-  const best = [who && `by ${who}`, where && `on ${where}`]
-    .filter(Boolean)
-    .join(' ');
+  const best = [who, where].filter(Boolean).join(' on ');
   return best ? `Best chance: ${best}, ${roll}.` : `Found ${roll}.`;
 }
 

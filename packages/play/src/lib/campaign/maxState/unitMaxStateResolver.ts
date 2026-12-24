@@ -379,7 +379,9 @@ async function nextAssignedLimits(
       // Limits saved with fewer mounted items, or none, take them on this load.
       next.mountedParts?.length === limits.mountedParts?.length &&
       next.newPrice?.cBills === limits.newPrice?.cBills &&
-      next.newPrice?.enginePart === limits.newPrice?.enginePart
+      next.newPrice?.enginePart === limits.newPrice?.enginePart &&
+      // A price saved without the facts of upkeep takes them on this load.
+      !next.newPrice?.upkeep === !limits.newPrice?.upkeep
       ? KEEP
       : next;
   }

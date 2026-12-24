@@ -369,7 +369,7 @@ describe('the roll an order needs', () => {
 
   it('names the planet in reach where the part is easiest to find', async () => {
     expect(await order(true, 'D', 'tamar', 1)).toMatch(
-      /^Best chance: on [A-Z].*, on a roll of \d+ or more on two dice\.$/,
+      /^Best chance: [A-Z].*, on a roll of \d+ or more on two dice\.$/,
     );
   });
 });
