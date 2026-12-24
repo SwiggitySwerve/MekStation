@@ -28,17 +28,43 @@ function locationWords(location: string): string {
 
 /**
  * "AC/20 Ammo, Left Torso" for the bin `left_torso-0-ac-20-ammo`; a second bin
- * of one slot ends in `-2`. Any other id is "Ammo Rounds (id)" as it came.
+ * of one slot ends in `-2`. Undefined for an id that names no catalog
+ * ammunition.
  */
-function ammoBinName(binId: string): string {
-  if (binId === 'Any') return 'Ammo Rounds';
+export function ammoBinTitle(binId: string): string | undefined {
   const [, location, ammoId] = /^([a-z_]+)-\d+-(.+)$/i.exec(binId) ?? [];
-  if (!location || !ammoId) return `Ammo Rounds (${binId})`;
+  if (!location || !ammoId) return undefined;
   const ammo =
     getEquipmentEntry(ammoId) ?? getEquipmentEntry(ammoId.replace(/-\d$/, ''));
-  return ammo
-    ? `${ammo.name}, ${locationWords(location)}`
-    : `Ammo Rounds (${binId})`;
+  return ammo && `${ammo.name}, ${locationWords(location)}`;
+}
+
+/**
+ * The name of a bin of a battle. A bin whose id names no catalog ammunition
+ * goes by the weapon it feeds; a one-shot round sits in no location.
+ */
+export function ammoBinLabel({
+  binId,
+  weaponType,
+  location,
+}: {
+  readonly binId: string;
+  readonly weaponType: string;
+  readonly location: string;
+}): string {
+  const fed = getEquipmentEntry(weaponType)?.name ?? weaponType;
+  return (
+    ammoBinTitle(binId) ??
+    (location === 'none'
+      ? `${fed} Ammo`
+      : `${fed} Ammo, ${locationWords(location)}`)
+  );
+}
+
+/** "Ammo Rounds (id)" as it came for an id with no name. */
+function ammoBinName(binId: string): string {
+  if (binId === 'Any') return 'Ammo Rounds';
+  return ammoBinTitle(binId) ?? `Ammo Rounds (${binId})`;
 }
 
 const structureName = (location: string): string =>
