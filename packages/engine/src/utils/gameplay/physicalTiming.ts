@@ -72,7 +72,8 @@ export function isEarlyPhysical(state: IGameState): boolean {
 
 /**
  * An enemy a physical attack can reach: one hex away, or a platoon or squad in
- * the unit's own hex, which a 'Mech can stomp (KickAttackAction.java:309-313).
+ * the unit's own hex, which a 'Mech can stomp (KickAttackAction.java:309-313),
+ * or any enemy in the hex of a squad, which can attack its legs.
  */
 export function isAdjacentEnemy(
   unit: IUnitGameState,
@@ -83,7 +84,7 @@ export function isAdjacentEnemy(
     target.side !== unit.side &&
     getUnitOperability(target).onField &&
     (hexDistance(unit.position, target.position) === 1 ||
-      (isSmallUnit(target) &&
+      ((isSmallUnit(target) || unit.combatState?.kind === 'squad') &&
         hexDistance(unit.position, target.position) === 0))
   );
 }

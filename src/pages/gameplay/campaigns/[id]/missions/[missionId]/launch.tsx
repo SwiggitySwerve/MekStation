@@ -55,6 +55,7 @@ import {
   CoopMissionLaunchSurface,
   SinglePlayerMissionLaunchSurface,
 } from '@/pages-modules/gameplay/campaigns/missionLaunchPage.surfaces';
+import { useGuestForces } from '@/pages-modules/gameplay/campaigns/useGuestForces';
 import { useMissionForces } from '@/pages-modules/gameplay/campaigns/useMissionForces';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 
@@ -78,8 +79,10 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
     records,
     refusal,
     unconfirmed,
+    rulesPrompts,
     choose,
   } = useMissionForces(campaign, missionKey);
+  useGuestForces(campaign);
   const isGameMaster = campaign?.coopSession?.mode === 'host';
   const { list: members } = useCoopParticipants(
     isGameMaster && matchId ? matchId : undefined,
@@ -256,6 +259,7 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
       waitingFor={others.find((player) => !player.record)?.name}
       participationRefusal={refusal}
       participationUnconfirmed={unconfirmed}
+      rulesPrompts={rulesPrompts}
     >
       <MissionForcesPanel
         campaignId={loadedCampaign.id}

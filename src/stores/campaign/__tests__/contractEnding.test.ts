@@ -9,6 +9,7 @@ import type { IContract } from '@/types/campaign/Mission';
 import { openBattles } from '@/lib/campaign/contracts/contractBattles';
 import { applyPreset } from '@/lib/campaign/presetService';
 import { registerBuiltinProcessors } from '@/lib/campaign/processors';
+import { loadStarMap } from '@/lib/starmap/starMap';
 import { CampaignPreset } from '@/types/campaign/CampaignPreset';
 import { CampaignType } from '@/types/campaign/CampaignType';
 import { MissionStatus } from '@/types/campaign/enums';
@@ -25,6 +26,8 @@ import {
   resetCampaignStore,
   useCampaignStore as campaignStore,
 } from '../useCampaignStore';
+
+beforeAll(loadStarMap);
 
 const CONTRACT = 'contract-1';
 const state = () => campaignStore().getState();

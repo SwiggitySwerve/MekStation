@@ -203,10 +203,10 @@ describe.each(MODES)('%s movement', (mode) => {
     rightClick(ahead);
     choose(/^Move Here/);
     rightClick(ahead);
-    expect(offered()).toEqual(['remove-waypoint', 'center']);
+    expect(offered()).toEqual(['remove-waypoint', 'center', 'pin']);
     choose(/^Remove Last Waypoint/);
     rightClick(ahead);
-    expect(offered()).toEqual(['move', 'center']);
+    expect(offered()).toEqual(['move', 'center', 'pin']);
     expect(sent()).toEqual([]);
   });
 
@@ -220,6 +220,7 @@ describe.each(MODES)('%s movement', (mode) => {
       'facing.order.shut-down',
       'inspect',
       'center',
+      'pin',
     ]);
   });
 
@@ -280,14 +281,74 @@ describe.each(MODES)('%s movement', (mode) => {
   it("never offers the acting unit's orders on an enemy", () => {
     const { foe } = mount(mode, GamePhase.Movement);
     rightClick(foe);
-    expect(offered()).toEqual(['inspect', 'center']);
+    expect(offered()).toEqual(['inspect', 'center', 'pin']);
   });
 
   it('never offers orders on a friend that is not acting', () => {
     const { me } = mount(mode, GamePhase.Movement, opponentId);
     rightClick(me);
-    expect(offered()).toEqual(['inspect', 'center']);
+    expect(offered()).toEqual(['inspect', 'center', 'pin']);
   });
+});
+
+describe.each(MODES)('%s pins', (mode) => {
+  afterEach(() => localStorage.clear());
+  const place = (name: string) => {
+    fireEvent.change(screen.getByLabelText(/^Pin Name/), {
+      target: { value: name },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /^(Place|Save) Pin$/ }));
+  };
+  const pinAt = ({ q, r }: { q: number; r: number }) =>
+    screen.queryByTestId(`map-pin-${q},${r}`);
+
+  it('pins, renames and removes a hex, and keeps the pin over a reload', () => {
+    const first = mount(mode, GamePhase.Movement);
+    const { ahead } = first;
+    rightClick(ahead);
+    choose(/^Pin This Hex$/);
+    place('  Ambush ');
+    expect(screen.queryByTestId('map-menu')).toBeNull();
+    expect(pinAt(ahead)).toHaveTextContent(/^Ambush$/);
+    expect(first.sent()).toEqual([]);
+    first.view.unmount();
+
+    const again = mount(mode, GamePhase.Movement);
+    expect(pinAt(ahead)).toHaveTextContent(/^Ambush$/);
+    rightClick(ahead);
+    choose(/^Rename Pin$/);
+    place('');
+    expect(pinAt(ahead)).toBeInTheDocument();
+    expect(pinAt(ahead)).toHaveTextContent(/^$/);
+    rightClick(ahead);
+    choose(/^Remove Pin/);
+    expect(pinAt(ahead)).toBeNull();
+    expect(again.sent()).toEqual([]);
+  });
+
+  it('places nothing when the name is cancelled', () => {
+    const { ahead } = mount(mode, GamePhase.Movement);
+    rightClick(ahead);
+    choose(/^Pin This Hex$/);
+    fireEvent.keyDown(screen.getByLabelText(/^Pin Name/), { key: 'Escape' });
+    expect(screen.queryByTestId('map-menu')).toBeNull();
+    expect(pinAt(ahead)).toBeNull();
+  });
+});
+
+it('shows a pin only to the player who set it, in the same browser', () => {
+  const { battle, peer, view, ahead } = mount('hosted', GamePhase.Movement);
+  rightClick(ahead);
+  choose(/^Pin This Hex$/);
+  fireEvent.click(screen.getByRole('button', { name: 'Place Pin' }));
+  const pin = `map-pin-${ahead.q},${ahead.r}`;
+  expect(screen.getByTestId(pin)).toBeInTheDocument();
+  // A crew mate on the same side of the same battle.
+  view.rerender(<NetworkedGameSurface {...peer} playerId="crew mate" />);
+  expect(screen.queryByTestId(pin)).toBeNull();
+  expect(peer.onSendGameIntent).not.toHaveBeenCalled();
+  expect(JSON.stringify(battle.session)).not.toContain('map-pin');
+  localStorage.clear();
 });
 
 describe.each(MODES)('%s attacks', (mode) => {
@@ -300,7 +361,7 @@ describe.each(MODES)('%s attacks', (mode) => {
     expect(screen.queryByTestId('compact-targets')).toBeNull();
     // Already focused, so there is nothing left to choose.
     rightClick(foe);
-    expect(offered()).toEqual(['inspect', 'center']);
+    expect(offered()).toEqual(['inspect', 'center', 'pin']);
     expect(sent()).toEqual([]);
   });
 

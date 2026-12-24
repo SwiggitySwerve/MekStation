@@ -5,7 +5,14 @@
  * roll-budget-backed rather than a cherry-picked seed (design D8).
  */
 
-import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+} from '@jest/globals';
 
 import { processContracts } from '@/lib/campaign/contractProcessing';
 import { _resetDayPipeline, getDayPipeline } from '@/lib/campaign/dayPipeline';
@@ -14,6 +21,7 @@ import {
   registerBuiltinProcessors,
 } from '@/lib/campaign/processors';
 import { BASE_BATTLE_CHANCE } from '@/lib/campaign/scenario/battleChance';
+import { loadStarMap } from '@/lib/starmap/starMap';
 import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
@@ -36,6 +44,9 @@ function resetWorld(): void {
 }
 
 describe('buildFastForwardFixture', () => {
+  beforeAll(async () => {
+    await loadStarMap();
+  });
   beforeEach(resetWorld);
   afterEach(resetWorld);
 

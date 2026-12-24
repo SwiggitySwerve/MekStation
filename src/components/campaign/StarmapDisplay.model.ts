@@ -28,10 +28,12 @@ export interface IStarmapDisplaySystem {
   readonly faction: string;
   /** The owner's colour. */
   readonly color: string;
+  /** Every owner's colour; a disputed system shows them all. */
+  readonly ownerColors?: readonly string[];
   readonly population?: number;
   /** Named before every other system. */
   readonly isCapital?: boolean;
-  /** Drawn without the glow that joins a realm's systems. */
+  /** Belongs to no realm, so no realm's land reaches it. */
   readonly isAbandoned?: boolean;
 }
 
@@ -53,7 +55,10 @@ export interface StarmapDisplayProps {
   readonly currentSystem?: string;
   /** Map positions of the planned journey, from departure to arrival. */
   readonly route?: readonly IPoint[];
-  /** Radius of one jump, drawn around the current system. */
+  /**
+   * Radius of one jump: a circle around the current system, and lines from the
+   * selected one to every system it reaches.
+   */
   readonly jumpRangeLy?: number;
   readonly systemAnnotations?: Readonly<
     Record<string, IStarmapSystemAnnotation>
@@ -194,6 +199,21 @@ export function systemAt(
     }
   }
   return nearest;
+}
+
+/** The systems one jump of `rangeLy` from the system with this id. */
+export function systemsInJump(
+  systems: readonly IStarmapDisplaySystem[],
+  fromId: string | undefined,
+  rangeLy: number | undefined,
+): readonly IStarmapDisplaySystem[] {
+  const from = systems.find(({ id }) => id === fromId);
+  if (!from || !rangeLy) return [];
+  return systems.filter(
+    ({ id, position: { x, y } }) =>
+      id !== fromId &&
+      Math.hypot(x - from.position.x, y - from.position.y) <= rangeLy,
+  );
 }
 
 /** The systems on the screen, or within `margin` pixels of its edge. */

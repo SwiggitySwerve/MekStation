@@ -661,6 +661,7 @@ export function NetworkedGameSurface({
               onSendGameIntent(hostedBattleIntent(peer, order));
             }}
             mode="hosted"
+            viewerId={playerId}
             paused={paused}
             details={
               <aside

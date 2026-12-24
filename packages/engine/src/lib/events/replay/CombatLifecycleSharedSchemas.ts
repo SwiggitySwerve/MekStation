@@ -602,6 +602,11 @@ const battleArmorInitSchema = z
     hasMagneticClamp: z.boolean().optional(),
     hasVibroClaws: z.boolean().optional(),
     vibroClawCount: finiteNumber.optional(),
+    hasMyomerBooster: z.literal(true).optional(),
+    hasBodyLauncher: z.literal(true).optional(),
+    cannotClimbLegs: z.literal(true).optional(),
+    jumpsOnBooster: z.literal(true).optional(),
+    motion: z.enum(['vtol', 'umu']).optional(),
   })
   .strict();
 

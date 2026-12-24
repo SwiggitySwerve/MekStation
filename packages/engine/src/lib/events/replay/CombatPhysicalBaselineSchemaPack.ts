@@ -61,6 +61,7 @@ const physicalAttackTypeSchema = z.enum([
   'brush-off',
   'grapple',
   'break-grapple',
+  'leg-attack',
   'hatchet',
   'sword',
   'mace',

@@ -22,9 +22,8 @@ export const GENERAL_EVENT_OPTIONS: Record<string, ICampaignOptionMeta> = {
   techLevel: {
     key: 'techLevel',
     group: OptionGroupId.General,
-    label: 'Tech Level',
-    description:
-      'Tech level limit (0=Intro, 1=Standard, 2=Advanced, 3=Experimental)',
+    label: 'Highest Technology Level',
+    description: 'Parts above this level cannot be ordered.',
     type: 'number',
     min: 0,
     max: 3,
@@ -91,8 +90,8 @@ export const GENERAL_EVENT_OPTIONS: Record<string, ICampaignOptionMeta> = {
   limitByYear: {
     key: 'limitByYear',
     group: OptionGroupId.General,
-    label: 'Limit By Year',
-    description: 'Whether to limit equipment by year',
+    label: 'Limit Parts By Year',
+    description: 'Parts nobody makes yet cannot be ordered.',
     type: 'boolean',
     defaultValue: defaults.limitByYear,
   },
@@ -100,7 +99,7 @@ export const GENERAL_EVENT_OPTIONS: Record<string, ICampaignOptionMeta> = {
     key: 'allowClanEquipment',
     group: OptionGroupId.General,
     label: 'Allow Clan Equipment',
-    description: 'Whether to allow Clan equipment for IS factions',
+    description: 'Clan parts can be ordered.',
     type: 'boolean',
     defaultValue: defaults.allowClanEquipment,
   },

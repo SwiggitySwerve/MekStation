@@ -35,6 +35,7 @@ import {
 import { logger } from '@/utils/logger';
 
 import { calculateMovement } from './CompendiumAdapter.movement';
+import { squadLoad } from './CompendiumAdapter.movementInfantry';
 import { getWeaponData } from './CompendiumAdapter.weaponData';
 import {
   extractWeapons,
@@ -505,19 +506,24 @@ export function adaptBattleArmorConstruction(
     2,
     items.filter((item) => /battleclawvibro/i.test(item.id)).length,
   );
+  const load = squadLoad(fullUnit);
   const battleArmorInit: BattleArmorInit = {
     squadSize: source.squadSize,
     armorPointsPerTrooper: source.armorPerTrooper,
-    stealthKind: stealthKind(
-      source.armor.type,
-      items.some((item) => /myomer-?booster/i.test(item.id)),
-    ),
+    stealthKind: stealthKind(source.armor.type, load.myomerBooster),
     ...(items.some((item) => item.id === 'camo-system') && {
       hasCamoSystem: true,
     }),
     hasMagneticClamp: items.some((item) => isMagneticClamp(item.id)),
     hasVibroClaws: vibroClawCount > 0,
     vibroClawCount,
+    ...(load.myomerBooster && { hasMyomerBooster: true }),
+    ...(load.bodyLauncher && { hasBodyLauncher: true }),
+    ...(!load.climbsLegs && { cannotClimbLegs: true }),
+    ...(load.jumpBooster && load.ownJumpMP === 0 && { jumpsOnBooster: true }),
+    ...((load.motion === 'vtol' || load.motion === 'umu') && {
+      motion: load.motion,
+    }),
   };
   const perTrooper = (points: number) =>
     Object.fromEntries(

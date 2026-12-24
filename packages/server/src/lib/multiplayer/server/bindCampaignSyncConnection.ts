@@ -1791,7 +1791,7 @@ function broadcast(matchId: string, message: IServerMessage): void {
 
 /**
  * Send this admitted socket a bare `CampaignRulesChanged` whenever the
- * public battle rules move, while its seat stays active. Its rules panel
+ * public battle rules move or a member reviews them, while its seat stays active. Its rules panel
  * re-reads over the authenticated route; the frame itself carries nothing.
  */
 function admitRulesNotice(

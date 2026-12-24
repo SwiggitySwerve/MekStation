@@ -19,6 +19,8 @@ import { carriesFieldArtillery } from './CompendiumAdapter.turnRules';
 
 export interface IInfantryMovementPoints {
   readonly walkMP: number;
+  /** Ground MP of a squad whose `walkMP` is its UMU MP. */
+  readonly landMP?: number;
   readonly jumpMP: number;
   readonly movementMode: MovementMotiveMode;
 }
@@ -122,13 +124,41 @@ function beastMovement(motive: string): IInfantryMovementPoints | undefined {
 }
 
 /**
- * A squad's MP with its boosters, detachable weapon pack and body missile
- * launcher (MegaMek 48fcb2f64, BattleArmor.java:446-580 and 954-980).
+ * Whether the suits are light enough and have the hands to climb a 'Mech's
+ * legs (MegaMek 48fcb2f64, MekFileParser.java:708-800).
  */
-function squadMovement(
+function canClimbLegs(
   unitData: Record<string, unknown>,
-): IInfantryMovementPoints {
-  const movement = recordField(unitData.movement);
+  equipment: readonly (Record<string, unknown> | undefined)[],
+): boolean {
+  const weight = normalizedKey(unitData.weightClass);
+  if (
+    weight === 'heavy' ||
+    weight === 'assault' ||
+    normalizedKey(unitData.chassisType) === 'quad'
+  )
+    return false;
+  const arms = recordField(unitData.manipulators);
+  const mounted = equipment.map((item) =>
+    normalizedKey(stringField(item, 'id')),
+  );
+  const held = [arms?.leftArm, arms?.rightArm].map(normalizedKey);
+  // A catalog squad states its hands both ways, a design sometimes only one.
+  const hands = (kind: string): number =>
+    Math.max(
+      ...[mounted, held].map(
+        (ids) => ids.filter((id) => id.includes(kind)).length,
+      ),
+    );
+  return (
+    hands('battleclaw') > 0 ||
+    hands('basicmanipulator') > 1 ||
+    (weight !== 'medium' && hands('armoredglove') > 1)
+  );
+}
+
+/** What a squad carries and how it moves, for its MP and its leg attacks. */
+export function squadLoad(unitData: Record<string, unknown>) {
   const equipment = Array.isArray(unitData.equipment)
     ? unitData.equipment.map(recordField)
     : [];
@@ -136,20 +166,66 @@ function squadMovement(
     equipment.some((item) =>
       normalizedKey(stringField(item, 'id')).includes(fragment),
     );
-  const weight = normalizedKey(unitData.weightClass);
-  const heavy = weight === 'heavy' || weight === 'assault';
+  // Clan squads are never burdened.
+  const clan =
+    unitData.clanChassis === true ||
+    normalizedKey(unitData.techBase) === 'clan';
+  const movement = recordField(unitData.movement);
   const motion = normalizedKey(
     stringField(unitData, 'motionType', 'motiveType'),
   );
+  return {
+    equipment,
+    mounts,
+    motion,
+    climbsLegs: canClimbLegs(unitData, equipment),
+    /** MP of its own jump jets; swimming squads have none. */
+    ownJumpMP:
+      motion === 'umu'
+        ? 0
+        : (numberField(movement, 'jumpMP', 'jump') ??
+          numberField(unitData, 'jumpMP') ??
+          0),
+    jumpBooster: mounts('mechanicaljumpbooster'),
+    myomerBooster: mounts('myomerbooster'),
+    bodyLauncher:
+      !clan &&
+      equipment.some(
+        (item) =>
+          item?.location === 'BODY' &&
+          getEquipmentEntry(stringField(item, 'id') ?? '')?.category ===
+            'Missile',
+      ),
+  };
+}
+
+/**
+ * A squad's MP with its boosters, detachable weapon pack and body missile
+ * launcher (MegaMek 48fcb2f64, BattleArmor.java:446-580 and 954-980).
+ */
+function squadMovement(
+  unitData: Record<string, unknown>,
+): IInfantryMovementPoints {
+  const movement = recordField(unitData.movement);
+  const {
+    equipment,
+    mounts,
+    motion,
+    ownJumpMP,
+    jumpBooster,
+    myomerBooster,
+    bodyLauncher: burdened,
+  } = squadLoad(unitData);
+  const weight = normalizedKey(unitData.weightClass);
+  const heavy = weight === 'heavy' || weight === 'assault';
   const detachablePack = equipment.some((item) => item?.isDWPMounted === true);
-  const jumpBooster = mounts('mechanicaljumpbooster');
 
   // A few catalog squads state their MP beside the movement block.
   let walk =
     numberField(movement, 'groundMP', 'walk', 'walkMP') ??
     numberField(unitData, 'groundMP', 'walkMP') ??
     0;
-  if (mounts('myomerbooster')) walk += heavy ? 1 : 2;
+  if (myomerBooster) walk += heavy ? 1 : 2;
   else if (jumpBooster) walk += 1;
   if (detachablePack) {
     if (weight === 'medium') walk -= 3;
@@ -157,24 +233,7 @@ function squadMovement(
     walk = walk === 0 ? 1 : Math.max(walk, 0);
   }
 
-  // Clan squads are never burdened.
-  const clan =
-    unitData.clanChassis === true ||
-    normalizedKey(unitData.techBase) === 'clan';
-  const burdened =
-    !clan &&
-    equipment.some(
-      (item) =>
-        item?.location === 'BODY' &&
-        getEquipmentEntry(stringField(item, 'id') ?? '')?.category ===
-          'Missile',
-    );
-  let jumpMP =
-    motion === 'umu'
-      ? 0
-      : (numberField(movement, 'jumpMP', 'jump') ??
-        numberField(unitData, 'jumpMP') ??
-        0);
+  let jumpMP = ownJumpMP;
   if (jumpMP === 0 && jumpBooster) jumpMP = 1;
   if (jumpMP > 0 && mounts('partialwing')) jumpMP += 1;
   if (jumpMP > 0 && mounts('bajumpbooster')) jumpMP += 1;
@@ -184,6 +243,12 @@ function squadMovement(
     // It flies on its jump MP; without any it has only its ground MP
     // (MoveStep.java:2419-2423).
     return { walkMP: jumpMP || walk, jumpMP: 0, movementMode: 'vtol' };
+  }
+  // It swims on its UMU MP (MoveStep.java:2404-2408) and walks on the ground
+  // MP, whichever is lower on land.
+  const umuMP = motion === 'umu' ? (numberField(movement, 'umuMP') ?? 0) : 0;
+  if (umuMP > walk) {
+    return { walkMP: umuMP, landMP: walk, jumpMP, movementMode: 'umu' };
   }
   return {
     walkMP: walk,

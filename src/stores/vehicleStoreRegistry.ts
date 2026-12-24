@@ -149,6 +149,9 @@ export function duplicateVehicle(
     ...(sourceState.fuelTonnage === undefined
       ? {}
       : { fuelTonnage: sourceState.fuelTonnage }),
+    ...(sourceState.fuelType === undefined
+      ? {}
+      : { fuelType: sourceState.fuelType }),
     powerAmpWeight: sourceState.powerAmpWeight,
     equipment: sourceState.equipment.map((mount) => ({
       ...mount,

@@ -60,6 +60,34 @@
   outline-offset: -2px;
   background: var(--tactical-surface-hover);
 }
+.naming {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 0 10px 8px;
+}
+.naming label {
+  grid-column: 1 / -1;
+  color: var(--tactical-text-secondary);
+  font-size: 0.75rem;
+}
+/* 16 px: a phone zooms the page in on a smaller field. */
+.naming input {
+  display: block;
+  width: 100%;
+  min-height: 40px;
+  margin-top: 4px;
+  padding: 6px 8px;
+  border: 1px solid var(--tactical-border-strong);
+  border-radius: 6px;
+  background: var(--tactical-surface-hover);
+  color: var(--tactical-text-strong);
+  font-size: 1rem;
+}
+.naming button {
+  justify-content: center;
+  border: 1px solid var(--tactical-border-strong);
+}
 .menu small {
   color: var(--tactical-text-secondary);
   font-size: 0.75rem;

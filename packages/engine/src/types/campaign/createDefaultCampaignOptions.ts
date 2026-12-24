@@ -77,9 +77,11 @@ export function createDefaultCampaignOptions(): ICampaignOptions {
 
     dateFormat: 'yyyy-MM-dd',
     useFactionRules: false,
-    techLevel: 1,
+    // MekHQ e7adc2c6f CampaignOption.java:288-301.
+    techLevel: 3,
     limitByYear: true,
-    allowClanEquipment: false,
+    allowClanEquipment: true,
+    partLimitsCount: true,
     useRandomEvents: false,
     usePrisonerEvents: true,
     useLifeEvents: true,

@@ -2,6 +2,7 @@ export { formatEngineType, formatArmorType } from './MTFVocabulary';
 
 import type {
   ISerializedFluff,
+  ISerializedStructure,
   ISerializedUnit,
 } from '@/types/unit/UnitSerialization';
 
@@ -11,9 +12,10 @@ import {
   getCockpitDefinition,
 } from '@/types/construction/CockpitType';
 import vocabulary from '@/types/formats/mtf-component-vocabulary.json';
+import { defaultFrankenTonnage } from '@/utils/construction/structureCalculations';
 import { parseNativeWeaponQuirkKey } from '@/utils/serialization/weaponQuirkParsing';
 
-import { normalizeLocation } from './MTFParser.mapping';
+import { MTF_LOCATION_CODES, normalizeLocation } from './MTFParser.mapping';
 import { formatPatchworkArmor } from './MTFVocabulary';
 
 const BIPED_LOCATION_ORDER = [
@@ -102,7 +104,11 @@ export function writeLicenseHeader(lines: string[]): void {
   lines.push('');
 }
 
-export function formatConfig(config: string, isOmni?: boolean): string {
+export function formatConfig(
+  config: string,
+  isOmni?: boolean,
+  isFrankenMek?: boolean,
+): string {
   const configMap: Record<string, string> = {
     BIPED: 'Biped',
     QUAD: 'Quad',
@@ -114,6 +120,7 @@ export function formatConfig(config: string, isOmni?: boolean): string {
   if (isOmni) {
     return `${baseConfig} Omnimech`;
   }
+  if (isFrankenMek) return `${baseConfig} FrankenMek`;
   return baseConfig;
 }
 
@@ -206,6 +213,46 @@ export function formatStructureType(structureType: string): string {
     INDUSTRIAL: 'Industrial',
   };
   return typeMap[structureType] || 'IS Standard';
+}
+
+/** Whether the locations come from different 'Mechs (a FrankenMek). */
+export function isFrankenStructure(structure: ISerializedStructure): boolean {
+  return (
+    structure.locationTonnage !== undefined ||
+    structure.typeByLocation !== undefined
+  );
+}
+
+/**
+ * The structure lines (Mek.java:5262-5287). A FrankenMek also states the
+ * tonnage each location was built for, and its type when they differ, which
+ * makes the whole structure `Hybrid`.
+ */
+export function formatStructureLines(
+  { structure, tonnage }: Pick<ISerializedUnit, 'structure' | 'tonnage'>,
+  locationOrder: readonly string[],
+): string[] {
+  if (!isFrankenStructure(structure)) {
+    return [`structure:${formatStructureType(structure.type)}`];
+  }
+  const locations = locationOrder.map((location) => ({
+    code: Object.entries(MTF_LOCATION_CODES).find(
+      ([, name]) => name === location,
+    )?.[0],
+    type: formatStructureType(
+      structure.typeByLocation?.[location] ?? structure.type,
+    ),
+    tonnage:
+      structure.locationTonnage?.[location] ?? defaultFrankenTonnage(tonnage),
+  }));
+  const hybrid = locations.some(({ type }) => type !== locations[0].type);
+  return [
+    `structure:${hybrid ? 'Hybrid' : locations[0].type}`,
+    ...locations.map(
+      (entry) =>
+        `${entry.code} structure:${hybrid ? `${entry.type}:` : ''}${entry.tonnage}`,
+    ),
+  ];
 }
 
 /** The heat sink name Mek.java:5337-5362 writes. A Clan unit's plain DOUBLE is

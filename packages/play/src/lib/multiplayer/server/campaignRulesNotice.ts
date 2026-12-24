@@ -1,5 +1,6 @@
 /**
- * Live notice that a campaign's public battle rules changed.
+ * Live notice that a campaign's public battle rules changed, or that a
+ * member reviewed them (`announceRulesReview`).
  *
  * SetHouseRules commits a whole-state `CampaignSnapshotPublished`, and the
  * wire gate withholds that snapshot from a player who was withheld an
@@ -48,6 +49,8 @@ export interface ICampaignRulesNoticeHub {
     key: object,
     recipient: ICampaignRulesNoticeRecipient,
   ) => () => void;
+  /** Calls every admitted recipient now. */
+  readonly announce: () => void;
 }
 
 // Public means admitted to the unproven viewer: campaign scope only.
@@ -147,6 +150,7 @@ export function campaignRulesNoticeHub(
     });
   };
   const hub: ICampaignRulesNoticeHub = {
+    announce: notifyAll,
     admit: (key, recipient) => {
       recipients.set(key, recipient);
       if (stop === null) start();
@@ -161,4 +165,12 @@ export function campaignRulesNoticeHub(
   };
   hubs.set(owner, hub);
   return hub;
+}
+
+/**
+ * A member of `owner`'s campaign reviewed the rules: the count of members
+ * still to review them, which every member may read, has changed.
+ */
+export function announceRulesReview(owner: object): void {
+  hubs.get(owner)?.announce();
 }

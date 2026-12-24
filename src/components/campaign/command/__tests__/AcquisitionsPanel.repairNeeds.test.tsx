@@ -6,6 +6,19 @@ import { AvailabilityRating } from '@/types/campaign/acquisition/acquisitionType
 
 import { AcquisitionsPanel } from '../AcquisitionsPanel';
 
+const PARTS = [
+  {
+    partId: 'medium-laser',
+    partName: 'Medium Laser',
+    techSide: 'Inner Sphere',
+  },
+  {
+    partId: 'clan-er-ppc',
+    partName: 'ER PPC (Clan)',
+    techSide: 'Clan',
+  },
+] as const;
+
 it('orders exactly what a waiting repair needs', async () => {
   const onAddRequest = jest.fn();
   const need = {
@@ -16,6 +29,7 @@ it('orders exactly what a waiting repair needs', async () => {
   };
   render(
     <AcquisitionsPanel
+      parts={PARTS}
       shoppingList={{ items: [] }}
       partsInventory={[]}
       repairNeeds={[need]}
@@ -42,6 +56,7 @@ it('orders exactly what a waiting repair needs', async () => {
 it('says an order costs too much before it is placed', () => {
   render(
     <AcquisitionsPanel
+      parts={PARTS}
       shoppingList={{ items: [] }}
       partsInventory={[]}
       repairNeeds={[
@@ -65,4 +80,33 @@ it('says an order costs too much before it is placed', () => {
     screen.getByRole('button', { name: 'Order Armor Points' }),
   ).toBeDisabled();
   expect(screen.getByTestId('acquisition-add-request')).toBeDisabled();
+});
+
+it('orders a part picked from the list, never typed text', async () => {
+  const onAddRequest = jest.fn();
+  render(
+    <AcquisitionsPanel
+      parts={PARTS}
+      shoppingList={{ items: [] }}
+      partsInventory={[]}
+      currentDate={new Date('3025-01-01T00:00:00.000Z')}
+      onAddRequest={onAddRequest}
+      onRemoveRequest={jest.fn()}
+      onAdvanceDay={jest.fn()}
+      priceOf={() => 10}
+      funds={600}
+    />,
+  );
+  const box = screen.getByRole('combobox', { name: 'Part' });
+  await userEvent.clear(box);
+  await userEvent.type(box, 'ppc');
+  await userEvent.click(screen.getByRole('option', { name: /ER PPC/ }));
+  await userEvent.click(screen.getByTestId('acquisition-add-request'));
+  expect(onAddRequest).toHaveBeenCalledWith({
+    partId: 'clan-er-ppc',
+    partName: 'ER PPC (Clan)',
+    quantity: 1,
+    availability: AvailabilityRating.D,
+    isConsumable: false,
+  });
 });

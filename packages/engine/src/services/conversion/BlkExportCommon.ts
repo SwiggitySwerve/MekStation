@@ -28,6 +28,8 @@ export interface IBlkExportIdentity {
   readonly year: number;
   readonly techBase: TechBase;
   readonly rulesLevel: RulesLevel;
+  /** MegaMek's level 5, which the editor's `rulesLevel` holds as Standard. */
+  readonly isUnofficial?: boolean;
   readonly role?: string;
   readonly source?: string;
   readonly techBaseMode?: TechBaseMode;
@@ -44,10 +46,27 @@ type IdentityCandidate = Partial<IUnitTechBaseIdentity> & {
   readonly role?: string;
   readonly metadata?: IUnitMetadata;
   /** The definition an infantry, battle armor or ProtoMech editor was opened from. */
-  readonly librarySource?: { readonly role?: string; readonly source?: string };
+  readonly librarySource?: {
+    readonly rulesLevel?: string;
+    readonly role?: string;
+    readonly source?: string;
+  };
   /** The same facts in a vehicle or aircraft editor. */
   readonly sourcePublication?: IUnitPublication;
 };
+
+/**
+ * Whether the design was loaded as Unofficial and its level has not been
+ * changed since. The editors read Unofficial as Standard (`mapRulesLevel` in
+ * componentMappers.ts), so any other level is the player's own choice.
+ */
+function isStillUnofficial(unit: IdentityCandidate): boolean {
+  const { librarySource, sourcePublication } = unit;
+  const [tag, loadedLevel] = librarySource
+    ? [librarySource.rulesLevel, RulesLevel.STANDARD]
+    : [sourcePublication?.rulesTag, sourcePublication?.rulesLevel];
+  return tag === 'UNOFFICIAL' && unit.rulesLevel === loadedLevel;
+}
 
 /**
  * Extract common BLK header identity from either an editor store state or a
@@ -74,6 +93,7 @@ export function extractBlkIdentity(
     year,
     techBase: unit.techBase,
     rulesLevel: unit.rulesLevel,
+    isUnofficial: isStillUnofficial(unit),
     role: unit.role ?? unit.metadata?.role ?? loaded?.role,
     source: unit.metadata?.source ?? loaded?.source,
     techBaseMode: unit.techBaseMode,
@@ -92,6 +112,7 @@ export function formatBlkTypeHeader(identity: IBlkExportIdentity): string {
       chassisSide === TechBase.CLAN
         ? 'Mixed (Clan Chassis)'
         : 'Mixed (IS Chassis)';
+    if (identity.isUnofficial) return `${base} Unofficial`;
     if (identity.rulesLevel === RulesLevel.ADVANCED) {
       return `${base} Advanced`;
     }
@@ -99,6 +120,9 @@ export function formatBlkTypeHeader(identity: IBlkExportIdentity): string {
       return `${base} Experimental`;
     }
     return base;
+  }
+  if (identity.isUnofficial) {
+    return identity.techBase === TechBase.CLAN ? 'Clan Level 5' : 'IS Level 5';
   }
   return formatTechType(identity.techBase, identity.rulesLevel);
 }
