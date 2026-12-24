@@ -40,13 +40,15 @@ export function LogSign({
   readonly marked?: boolean;
 }): React.ReactElement {
   const Sign = marked ? 'mark' : 'span';
+  // `relative` keeps the hidden word inside a scrolling table around it;
+  // without it the word widens the whole page.
   return (
     <Sign
-      className={
+      className={`relative ${
         marked
           ? 'bg-tactical-primary text-tactical-surface rounded-sm'
           : className
-      }
+      }`}
     >
       <span className="sr-only">{word}</span>
       <AppIcon
