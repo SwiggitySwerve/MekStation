@@ -33,6 +33,8 @@ export interface IUnitConfig extends IBaseRecordSheetUnitConfig {
   crew?: IRecordSheetMechCrew;
   role?: string;
   configuration: string;
+  /** Decides who sits in it; a missing one seats a single pilot. */
+  cockpitType?: string;
   engine: {
     type: string;
     rating: number;

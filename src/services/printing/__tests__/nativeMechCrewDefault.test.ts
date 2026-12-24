@@ -115,6 +115,22 @@ describe('one native default for Tripod and QuadVee', () => {
       });
   });
 
+  it('gives a command console its two seats, except on a LAM', () => {
+    const crew = (configuration: string) =>
+      service.extractData({
+        ...unit,
+        configuration,
+        cockpitType: 'Command Console',
+      });
+    expect(crew('Biped')).toMatchObject({
+      crew: {
+        crewType: 'COMMAND_CONSOLE',
+        slots: [{ role: 'Pilot' }, { role: 'Commander' }],
+      },
+    });
+    expect(crew('LAM')).not.toHaveProperty('crew');
+  });
+
   it.each(['Biped', 'Quad', 'LAM'])(
     'infers no roster for %s',
     (configuration) => {

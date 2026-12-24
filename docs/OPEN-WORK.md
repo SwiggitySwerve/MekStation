@@ -147,7 +147,7 @@ Smaller known limits are written beside the code in its `*.RULES.md` files: heat
   - The Lucifer III LCR-3 and the Seydlitz SYD-45X have a bomb bay when imported and none in the catalog.
   - The Orion ON1-H's primitive AC/10 uses the ordinary gun's record.
   - Weight rules still missing: support vehicles under 1 ton and five heat rows on fixed-wing support craft. Vehicle armor rounding and trailer engines are not compared with MegaMekLab.
-  - A crew of several people can be printed but not edited or saved.
+  - A crew of several people (Tripod, QuadVee, command console, dual cockpit) can be edited, saved and printed, but a battle still has one pilot per 'Mech.
   - Whether a design may mix technologies is not checked against MegaMek.
 
   _Where:_ `packages/engine/src/services/conversion/`, `packages/engine/src/services/units/`.

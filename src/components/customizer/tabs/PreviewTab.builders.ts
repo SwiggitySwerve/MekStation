@@ -125,6 +125,7 @@ export function buildPreviewUnitConfig(
     state.configuration,
     state.tonnage,
     state.crewSeats,
+    state.cockpitType,
   );
   return {
     ...buildRecordSheetUnitIdentity({ ...state, id: 'preview' }),
@@ -132,6 +133,7 @@ export function buildPreviewUnitConfig(
     ...designQuirkFacts(state),
     role: state.role,
     configuration: state.configuration,
+    cockpitType: state.cockpitType,
     engine: {
       type: state.engineType,
       rating: state.engineRating,

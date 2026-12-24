@@ -15,8 +15,8 @@ export interface UnitCrewActions {
 }
 
 /**
- * Actions for the authored Tripod/QuadVee crew seats on a unit draft. A seat is
- * accepted only if the unit's native roster has it (CrewType.java:51-53); seats
+ * Actions for the authored crew seats on a unit draft. A seat is
+ * accepted only if the unit's native roster has it (CrewType.java:51-55); seats
  * already stored stay put when tonnage later removes the Tech Officer.
  */
 export function createCrewSlice(
@@ -26,8 +26,8 @@ export function createCrewSlice(
   return {
     setCrewSeat: (seat) => {
       assertMechCrewSeat(seat);
-      const { configuration, tonnage } = get();
-      const crewType = getMechCrewType(configuration, tonnage);
+      const { configuration, tonnage, cockpitType } = get();
+      const crewType = getMechCrewType(configuration, tonnage, cockpitType);
       if (!crewType)
         throw new RangeError(`${configuration} units have no crew seats`);
       if (seat.slotIndex >= getMechCrewRoles(crewType).length)
