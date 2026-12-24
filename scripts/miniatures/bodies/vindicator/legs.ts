@@ -125,7 +125,7 @@ function thigh(put: AddPart): void {
 }
 
 /** Made upright on the ankle, +X outboard. */
-function shin(put: AddPart): void {
+function shin(put: AddPart, shield: number): void {
   put(
     'frame-shin',
     shell([
@@ -228,11 +228,11 @@ function shin(put: AddPart): void {
       { cuts: [X(-1.9), X(1.9), Y(-0.4)], gap: 0.34, bevel: 0.3 },
     ),
   );
-  knee(put);
+  knee(put, shield);
 }
 
 /** Tall shield, widest near the top, that lies close on the shin. */
-function knee(put: AddPart): void {
+function knee(put: AddPart, z: number): void {
   const outline: Point2[] = [
     [-4.2, 6.6],
     [4.2, 6.6],
@@ -241,8 +241,8 @@ function knee(put: AddPart): void {
     [-3.5, -6.4],
     [-5.8, 3.8],
   ];
-  const lay = (m: Mesh): Mesh => facePart([0, 5.5, 28.4], [0, 1, 0.02], m);
-  put('frame-knee-mount', box(-2.4, 2.4, 1, 5.2, 22.6, 32, 0.4));
+  const lay = (m: Mesh): Mesh => facePart([0, 5.5, z], [0, 1, 0.02], m);
+  put('frame-knee-mount', box(-2.4, 2.4, 1, 5.2, z - 5.8, z + 3.6, 0.4));
   put('knee', lay(extrude(outline, -1, 1.7, 0.85)));
   for (const [i, x] of [-2, 0, 2].entries())
     put(
@@ -267,7 +267,8 @@ export function leg(add: AddPart, s: Side): void {
   const up = limb(k, joint.hip, s);
   const down = limb(ankle, k, s);
   thigh((name, m) => part(name, up(m)));
-  shin((name, m) => part(name, down(m)));
+  // The straight leg carries its shield higher.
+  shin((name, m) => part(name, down(m)), s > 0 ? 29.7 : 27.2);
   part('frame-knee', xdrum(k, 4.3, 11, s, 18));
   for (const [i, e] of [1, -1].entries())
     part(
