@@ -136,3 +136,15 @@ describe('maintenance step options', () => {
     ).toContain('quality rose from C to B.');
   });
 });
+
+describe('maintenance time', () => {
+  it('takes that many hours and lowers the number by one for each step', () => {
+    const usual = checked({ defaultMaintenanceTime: undefined })?.lastCheck;
+    const longer = checked({ defaultMaintenanceTime: 4 })?.lastCheck;
+    expect([usual?.shiftHours, usual?.targetNumber]).toEqual([1, 6]);
+    expect([longer?.shiftHours, longer?.targetNumber]).toEqual([4, 3]);
+    // Nobody can give it nine of the workshop's eight hours.
+    const never = checked({ defaultMaintenanceTime: 9 })?.lastCheck;
+    expect([never?.maintained, never?.targetNumber]).toEqual([false, 9]);
+  });
+});

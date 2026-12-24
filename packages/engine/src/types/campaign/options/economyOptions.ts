@@ -249,6 +249,12 @@ const ECONOMY: readonly ICampaignOptionMeta[] = [
     'Multiplies the share of the salvage the company keeps. 1 is normal.',
     SHARE,
   ),
+  // 941.
+  toggle(
+    'repaySalvageOverage',
+    'Repay Excess Salvage',
+    'At the end of a contract, salvage you have not declined beyond your share is taken out of your funds.',
+  ),
 ];
 
 export const ECONOMY_OPTIONS = byKey(ECONOMY);

@@ -166,6 +166,7 @@ function processOutcome(
   try {
     allocation = computeSalvage(outcome, contract, {
       priceOptions: campaign.options,
+      campaign,
       ...designs,
     });
   } catch (err) {

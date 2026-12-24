@@ -151,6 +151,12 @@ export interface IUnitUpkeepFacts {
   readonly squads?: number;
   /** Troopers in a battle armor squad. */
   readonly suits?: number;
+  /** A LAM. Absent in older saves. */
+  readonly lam?: true;
+  /** A 'Mech of industrial structure. Absent in older saves. */
+  readonly industrial?: true;
+  /** How a conventional platoon moves; a beast as its mount does. */
+  readonly infantryMotion?: string;
   /** C-bills a month in peacetime, before the campaign's options. */
   readonly runningCosts?: IUnitRunningCosts;
 }

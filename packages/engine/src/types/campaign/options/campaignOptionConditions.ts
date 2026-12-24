@@ -74,6 +74,12 @@ export const paysParts = when(
   'payForAmmunition',
 );
 export const paysRefits = turnedOn((o) => o.payForRepairs, 'payForRepairs');
+const cheaperPlanets = turnedOn(
+  (o) => o.usePlanetaryCostReductions === true,
+  'usePlanetaryCostReductions',
+);
+export const cheaperRefits = inOrder(paysRefits, cheaperPlanets);
+export const cheaperUpkeep = inOrder(maintained, cheaperPlanets);
 export const restocks = turnedOn((o) => !!o.restockParts, 'restockParts');
 export const searches = turnedOn(
   (o) => o.useAcquisitionSystem === true,
@@ -129,11 +135,24 @@ export const contractsOffered = turnedOn(
   (o) => o.contractMarketMethod === 'atb_monthly',
   'contractMarketMethod',
 );
-/** Unit prices count: chosen, or as a part of the running costs' base. */
+/** Pay by unit type takes the place of the basis. */
+export const paidByBasis = inOrder(
+  contractsOffered,
+  when(
+    (o) => o.contractPayByUnitType !== true,
+    `Turn off ${label('contractPayByUnitType')} first.`,
+    'contractPayByUnitType',
+  ),
+);
+/**
+ * Unit values count: set ones by type, unit prices chosen, or unit prices as a
+ * part of the running costs' base.
+ */
 export const paidByEquipment = inOrder(
   contractsOffered,
   when(
     (o) =>
+      o.contractPayByUnitType === true ||
       o.contractPayBasis === 'equipment' ||
       (o.contractPayBasis === 'payroll' && o.peacetimeCosts === true),
     `Set ${label('contractPayBasis')} to unit prices first.`,
@@ -144,7 +163,9 @@ export const contractPayBySomething = inOrder(
   contractsOffered,
   when(
     (o) =>
-      o.contractPayBasis === 'equipment' || o.contractPayBasis === 'payroll',
+      o.contractPayByUnitType === true ||
+      o.contractPayBasis === 'equipment' ||
+      o.contractPayBasis === 'payroll',
     `Set ${label('contractPayBasis')} to unit prices or payroll first.`,
     'contractPayBasis',
   ),

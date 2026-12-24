@@ -25,7 +25,10 @@ const MAINTENANCE_BONUS = -1;
 /** The campaign options a check reads. */
 export type MaintenanceCheckOptions = Pick<
   ICampaignOptions,
-  'maintenanceCheckModifier' | 'maintenanceByQuality' | 'qualityNamesReversed'
+  | 'maintenanceCheckModifier'
+  | 'maintenanceByQuality'
+  | 'qualityNamesReversed'
+  | 'defaultMaintenanceTime'
 >;
 
 /**
@@ -164,6 +167,14 @@ export function maintenanceModifiers({
           : QUALITY_TN_MODIFIER[quality],
     },
     { name: 'Maintenance not paid', modifier: unpaid ? 1 : 0 },
+    {
+      // Maintenance.java:755-759: only somebody working on it takes longer.
+      name: 'Extra time',
+      modifier:
+        techSkill === undefined
+          ? 0
+          : 1 - (options?.defaultMaintenanceTime ?? 1),
+    },
   ];
   return [skill, ...others.filter(({ modifier }) => modifier !== 0)];
 }
