@@ -308,7 +308,9 @@ export function EdgeMapControls({
                 ? `View: ${views} and reset`
                 : `View: ${views}, camera turns and reset (heading ${headingDegrees} deg)`
             }
-            aria-label="View"
+            aria-label={
+              headingDegrees === undefined ? 'View' : `View ${headingDegrees}°`
+            }
             aria-expanded={viewOpen}
             aria-controls={viewPanelId}
             data-testid="map-view-toggle"
