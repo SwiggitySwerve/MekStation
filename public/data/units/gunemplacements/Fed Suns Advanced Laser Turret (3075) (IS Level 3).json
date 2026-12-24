@@ -1,0 +1,85 @@
+{
+  "id": "fed-suns-advanced-laser-turret-3075-is-level-3",
+  "chassis": "Fed Suns Advanced Laser Turret",
+  "model": "(3075)",
+  "unitType": "Gun Emplacement",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "ADVANCED",
+  "era": "CIVIL_WAR",
+  "year": 3075,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "islargexpulselaser",
+      "name": "ISLargeXPulseLaser",
+      "location": "GUNS"
+    },
+    {
+      "id": "islargexpulselaser",
+      "name": "ISLargeXPulseLaser",
+      "location": "GUNS"
+    },
+    {
+      "id": "islargexpulselaser",
+      "name": "ISLargeXPulseLaser",
+      "location": "GUNS"
+    },
+    {
+      "id": "islargexpulselaser",
+      "name": "ISLargeXPulseLaser",
+      "location": "GUNS"
+    },
+    {
+      "id": "ismediumxpulselaser",
+      "name": "ISMediumXPulseLaser",
+      "location": "GUNS"
+    },
+    {
+      "id": "ismediumxpulselaser",
+      "name": "ISMediumXPulseLaser",
+      "location": "GUNS"
+    },
+    {
+      "id": "ismediumxpulselaser",
+      "name": "ISMediumXPulseLaser",
+      "location": "GUNS"
+    },
+    {
+      "id": "ismediumxpulselaser",
+      "name": "ISMediumXPulseLaser",
+      "location": "GUNS"
+    },
+    {
+      "id": "light-machine-gun",
+      "name": "Light Machine Gun",
+      "location": "GUNS"
+    },
+    {
+      "id": "light-machine-gun",
+      "name": "Light Machine Gun",
+      "location": "GUNS"
+    },
+    {
+      "id": "light-machine-gun",
+      "name": "Light Machine Gun",
+      "location": "GUNS"
+    },
+    {
+      "id": "light-machine-gun",
+      "name": "Light Machine Gun",
+      "location": "GUNS"
+    },
+    {
+      "id": "searchlight",
+      "name": "Searchlight",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-light-machine-gun-ammo-full",
+      "name": "IS Light Machine Gun Ammo - Full",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "IS Level 3"
+}

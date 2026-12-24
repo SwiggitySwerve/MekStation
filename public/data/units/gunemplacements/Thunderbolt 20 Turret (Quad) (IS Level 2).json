@@ -1,0 +1,115 @@
+{
+  "id": "thunderbolt-20-turret-quad-is-level-2",
+  "chassis": "Thunderbolt 20 Turret",
+  "model": "(Quad)",
+  "unitType": "Gun Emplacement",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "STANDARD",
+  "era": "CIVIL_WAR",
+  "year": 3072,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "thunderbolt-20",
+      "name": "Thunderbolt 20",
+      "location": "GUNS"
+    },
+    {
+      "id": "thunderbolt-20",
+      "name": "Thunderbolt 20",
+      "location": "GUNS"
+    },
+    {
+      "id": "thunderbolt-20",
+      "name": "Thunderbolt 20",
+      "location": "GUNS"
+    },
+    {
+      "id": "thunderbolt-20",
+      "name": "Thunderbolt 20",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-thunderbolt-20",
+      "name": "IS Ammo Thunderbolt-20",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-thunderbolt-20",
+      "name": "IS Ammo Thunderbolt-20",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-thunderbolt-20",
+      "name": "IS Ammo Thunderbolt-20",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-thunderbolt-20",
+      "name": "IS Ammo Thunderbolt-20",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-thunderbolt-20",
+      "name": "IS Ammo Thunderbolt-20",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-thunderbolt-20",
+      "name": "IS Ammo Thunderbolt-20",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-thunderbolt-20",
+      "name": "IS Ammo Thunderbolt-20",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-thunderbolt-20",
+      "name": "IS Ammo Thunderbolt-20",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-thunderbolt-20",
+      "name": "IS Ammo Thunderbolt-20",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-thunderbolt-20",
+      "name": "IS Ammo Thunderbolt-20",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-thunderbolt-20",
+      "name": "IS Ammo Thunderbolt-20",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-thunderbolt-20",
+      "name": "IS Ammo Thunderbolt-20",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-thunderbolt-20",
+      "name": "IS Ammo Thunderbolt-20",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-thunderbolt-20",
+      "name": "IS Ammo Thunderbolt-20",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-thunderbolt-20",
+      "name": "IS Ammo Thunderbolt-20",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-thunderbolt-20",
+      "name": "IS Ammo Thunderbolt-20",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "IS Level 2"
+}

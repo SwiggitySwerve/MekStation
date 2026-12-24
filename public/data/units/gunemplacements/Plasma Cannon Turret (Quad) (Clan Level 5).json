@@ -1,0 +1,85 @@
+{
+  "id": "plasma-cannon-turret-quad-clan-level-5",
+  "chassis": "Plasma Cannon Turret",
+  "model": "(Quad)",
+  "unitType": "Gun Emplacement",
+  "techBase": "CLAN",
+  "rulesLevel": "UNOFFICIAL",
+  "era": "CIVIL_WAR",
+  "year": 3070,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "clplasmacannon",
+      "name": "CLPlasmaCannon",
+      "location": "GUNS"
+    },
+    {
+      "id": "clplasmacannon",
+      "name": "CLPlasmaCannon",
+      "location": "GUNS"
+    },
+    {
+      "id": "clplasmacannon",
+      "name": "CLPlasmaCannon",
+      "location": "GUNS"
+    },
+    {
+      "id": "clplasmacannon",
+      "name": "CLPlasmaCannon",
+      "location": "GUNS"
+    },
+    {
+      "id": "clplasmacannonammo",
+      "name": "CLPlasmaCannonAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clplasmacannonammo",
+      "name": "CLPlasmaCannonAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clplasmacannonammo",
+      "name": "CLPlasmaCannonAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clplasmacannonammo",
+      "name": "CLPlasmaCannonAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clplasmacannonammo",
+      "name": "CLPlasmaCannonAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clplasmacannonammo",
+      "name": "CLPlasmaCannonAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clplasmacannonammo",
+      "name": "CLPlasmaCannonAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clplasmacannonammo",
+      "name": "CLPlasmaCannonAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clplasmacannonammo",
+      "name": "CLPlasmaCannonAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clplasmacannonammo",
+      "name": "CLPlasmaCannonAmmo",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "Clan Level 5"
+}

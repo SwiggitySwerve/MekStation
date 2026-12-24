@@ -1,0 +1,30 @@
+{
+  "id": "heavy-small-laser-turret-triple-clan-level-2",
+  "chassis": "Heavy Small Laser Turret",
+  "model": "(Triple)",
+  "unitType": "Gun Emplacement",
+  "techBase": "CLAN",
+  "rulesLevel": "STANDARD",
+  "era": "CLAN_INVASION",
+  "year": 3064,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "clheavysmalllaser",
+      "name": "CLHeavySmallLaser",
+      "location": "GUNS"
+    },
+    {
+      "id": "clheavysmalllaser",
+      "name": "CLHeavySmallLaser",
+      "location": "GUNS"
+    },
+    {
+      "id": "clheavysmalllaser",
+      "name": "CLHeavySmallLaser",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "Clan Level 2"
+}

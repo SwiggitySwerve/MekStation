@@ -1,0 +1,60 @@
+{
+  "id": "thunderbolt-5-turret-triple-is-level-2",
+  "chassis": "Thunderbolt 5 Turret",
+  "model": "(Triple)",
+  "unitType": "Gun Emplacement",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "STANDARD",
+  "era": "CIVIL_WAR",
+  "year": 3072,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "thunderbolt-5",
+      "name": "Thunderbolt 5",
+      "location": "GUNS"
+    },
+    {
+      "id": "thunderbolt-5",
+      "name": "Thunderbolt 5",
+      "location": "GUNS"
+    },
+    {
+      "id": "thunderbolt-5",
+      "name": "Thunderbolt 5",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-thunderbolt-5",
+      "name": "IS Ammo Thunderbolt-5",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-thunderbolt-5",
+      "name": "IS Ammo Thunderbolt-5",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-thunderbolt-5",
+      "name": "IS Ammo Thunderbolt-5",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-thunderbolt-5",
+      "name": "IS Ammo Thunderbolt-5",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-thunderbolt-5",
+      "name": "IS Ammo Thunderbolt-5",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-thunderbolt-5",
+      "name": "IS Ammo Thunderbolt-5",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "IS Level 2"
+}

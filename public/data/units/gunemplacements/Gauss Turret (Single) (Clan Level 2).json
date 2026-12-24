@@ -1,0 +1,50 @@
+{
+  "id": "gauss-turret-single-clan-level-2",
+  "chassis": "Gauss Turret",
+  "model": "(Single)",
+  "unitType": "Gun Emplacement",
+  "techBase": "CLAN",
+  "rulesLevel": "STANDARD",
+  "era": "SUCCESSION_WARS",
+  "year": 2830,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "clgaussrifle",
+      "name": "CLGaussRifle",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-gauss-ammo",
+      "name": "Clan Gauss Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-gauss-ammo",
+      "name": "Clan Gauss Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-gauss-ammo",
+      "name": "Clan Gauss Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-gauss-ammo",
+      "name": "Clan Gauss Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-gauss-ammo",
+      "name": "Clan Gauss Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-gauss-ammo",
+      "name": "Clan Gauss Ammo",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "Clan Level 2"
+}

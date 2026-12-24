@@ -1,0 +1,45 @@
+{
+  "id": "er-ppc-w-capacitor-turret-triple-is-level-2",
+  "chassis": "ER PPC w Capacitor Turret",
+  "model": "(Triple)",
+  "unitType": "Gun Emplacement",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "STANDARD",
+  "era": "DARK_AGE",
+  "year": 3081,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "iserppc",
+      "name": "ISERPPC",
+      "location": "GUNS"
+    },
+    {
+      "id": "ppc-capacitor",
+      "name": "PPC Capacitor",
+      "location": "GUNS"
+    },
+    {
+      "id": "iserppc",
+      "name": "ISERPPC",
+      "location": "GUNS"
+    },
+    {
+      "id": "ppc-capacitor",
+      "name": "PPC Capacitor",
+      "location": "GUNS"
+    },
+    {
+      "id": "iserppc",
+      "name": "ISERPPC",
+      "location": "GUNS"
+    },
+    {
+      "id": "ppc-capacitor",
+      "name": "PPC Capacitor",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "IS Level 2"
+}

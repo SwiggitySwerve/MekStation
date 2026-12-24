@@ -1,0 +1,55 @@
+{
+  "id": "streak-lrm-10-turret-triple-clan-level-2",
+  "chassis": "Streak LRM/10 Turret",
+  "model": "(Triple)",
+  "unitType": "Gun Emplacement",
+  "techBase": "CLAN",
+  "rulesLevel": "STANDARD",
+  "era": "DARK_AGE",
+  "year": 3088,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "clstreaklrm10",
+      "name": "CLStreakLRM10",
+      "location": "GUNS"
+    },
+    {
+      "id": "clstreaklrm10",
+      "name": "CLStreakLRM10",
+      "location": "GUNS"
+    },
+    {
+      "id": "clstreaklrm10",
+      "name": "CLStreakLRM10",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-streak-lrm-10-ammo",
+      "name": "Clan Streak LRM 10 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-streak-lrm-10-ammo",
+      "name": "Clan Streak LRM 10 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-streak-lrm-10-ammo",
+      "name": "Clan Streak LRM 10 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-streak-lrm-10-ammo",
+      "name": "Clan Streak LRM 10 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-streak-lrm-10-ammo",
+      "name": "Clan Streak LRM 10 Ammo",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "Clan Level 2"
+}

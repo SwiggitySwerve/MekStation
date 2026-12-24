@@ -1,0 +1,25 @@
+{
+  "id": "heavy-medium-laser-turret-dual-clan-level-2",
+  "chassis": "Heavy Medium Laser Turret",
+  "model": "(Dual)",
+  "unitType": "Gun Emplacement",
+  "techBase": "CLAN",
+  "rulesLevel": "STANDARD",
+  "era": "CLAN_INVASION",
+  "year": 3064,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "clheavymediumlaser",
+      "name": "CLHeavyMediumLaser",
+      "location": "GUNS"
+    },
+    {
+      "id": "clheavymediumlaser",
+      "name": "CLHeavyMediumLaser",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "Clan Level 2"
+}

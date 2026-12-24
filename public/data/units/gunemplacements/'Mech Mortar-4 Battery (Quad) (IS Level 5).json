@@ -1,0 +1,95 @@
+{
+  "id": "mech-mortar-4-battery-quad-is-level-5",
+  "chassis": "'Mech Mortar/4 Battery",
+  "model": "(Quad)",
+  "unitType": "Gun Emplacement",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "UNOFFICIAL",
+  "era": "AGE_OF_WAR",
+  "year": 2531,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "is-mech-mortar-4",
+      "name": "IS Mech Mortar-4",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-mech-mortar-4",
+      "name": "IS Mech Mortar-4",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-mech-mortar-4",
+      "name": "IS Mech Mortar-4",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-mech-mortar-4",
+      "name": "IS Mech Mortar-4",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-sc-mortar-4",
+      "name": "IS Ammo SC Mortar-4",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-sc-mortar-4",
+      "name": "IS Ammo SC Mortar-4",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-sc-mortar-4",
+      "name": "IS Ammo SC Mortar-4",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-sc-mortar-4",
+      "name": "IS Ammo SC Mortar-4",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-sc-mortar-4",
+      "name": "IS Ammo SC Mortar-4",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-sc-mortar-4",
+      "name": "IS Ammo SC Mortar-4",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-sc-mortar-4",
+      "name": "IS Ammo SC Mortar-4",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-sc-mortar-4",
+      "name": "IS Ammo SC Mortar-4",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-sc-mortar-4",
+      "name": "IS Ammo SC Mortar-4",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-sc-mortar-4",
+      "name": "IS Ammo SC Mortar-4",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-sc-mortar-4",
+      "name": "IS Ammo SC Mortar-4",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-sc-mortar-4",
+      "name": "IS Ammo SC Mortar-4",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "IS Level 5"
+}

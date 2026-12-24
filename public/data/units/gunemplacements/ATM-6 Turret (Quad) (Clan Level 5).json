@@ -1,0 +1,185 @@
+{
+  "id": "atm-6-turret-quad-clan-level-5",
+  "chassis": "ATM/6 Turret",
+  "model": "(Quad)",
+  "unitType": "Gun Emplacement",
+  "techBase": "CLAN",
+  "rulesLevel": "UNOFFICIAL",
+  "era": "SUCCESSION_WARS",
+  "year": 3049,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "clatm6",
+      "name": "CLATM6",
+      "location": "GUNS"
+    },
+    {
+      "id": "clatm6",
+      "name": "CLATM6",
+      "location": "GUNS"
+    },
+    {
+      "id": "clatm6",
+      "name": "CLATM6",
+      "location": "GUNS"
+    },
+    {
+      "id": "clatm6",
+      "name": "CLATM6",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-atm-6-er",
+      "name": "Clan Ammo ATM-6 ER",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-atm-6",
+      "name": "Clan Ammo ATM-6",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-atm-6-he",
+      "name": "Clan Ammo ATM-6 HE",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-atm-6-er",
+      "name": "Clan Ammo ATM-6 ER",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-atm-6",
+      "name": "Clan Ammo ATM-6",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-atm-6-he",
+      "name": "Clan Ammo ATM-6 HE",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-atm-6-er",
+      "name": "Clan Ammo ATM-6 ER",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-atm-6",
+      "name": "Clan Ammo ATM-6",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-atm-6-he",
+      "name": "Clan Ammo ATM-6 HE",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-atm-6-er",
+      "name": "Clan Ammo ATM-6 ER",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-atm-6",
+      "name": "Clan Ammo ATM-6",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-atm-6-he",
+      "name": "Clan Ammo ATM-6 HE",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-atm-6-er",
+      "name": "Clan Ammo ATM-6 ER",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-atm-6",
+      "name": "Clan Ammo ATM-6",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-atm-6-he",
+      "name": "Clan Ammo ATM-6 HE",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-atm-6-er",
+      "name": "Clan Ammo ATM-6 ER",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-atm-6",
+      "name": "Clan Ammo ATM-6",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-atm-6-he",
+      "name": "Clan Ammo ATM-6 HE",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-atm-6-er",
+      "name": "Clan Ammo ATM-6 ER",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-atm-6",
+      "name": "Clan Ammo ATM-6",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-atm-6-he",
+      "name": "Clan Ammo ATM-6 HE",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-atm-6-er",
+      "name": "Clan Ammo ATM-6 ER",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-atm-6",
+      "name": "Clan Ammo ATM-6",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-atm-6-he",
+      "name": "Clan Ammo ATM-6 HE",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-atm-6-er",
+      "name": "Clan Ammo ATM-6 ER",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-atm-6",
+      "name": "Clan Ammo ATM-6",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-atm-6-he",
+      "name": "Clan Ammo ATM-6 HE",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-atm-6-er",
+      "name": "Clan Ammo ATM-6 ER",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-atm-6",
+      "name": "Clan Ammo ATM-6",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-atm-6-he",
+      "name": "Clan Ammo ATM-6 HE",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "Clan Level 5"
+}

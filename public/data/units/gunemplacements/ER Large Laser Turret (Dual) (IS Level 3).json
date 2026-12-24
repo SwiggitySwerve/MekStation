@@ -1,0 +1,25 @@
+{
+  "id": "er-large-laser-turret-dual-is-level-3",
+  "chassis": "ER Large Laser Turret",
+  "model": "(Dual)",
+  "unitType": "Gun Emplacement",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "ADVANCED",
+  "era": "STAR_LEAGUE",
+  "year": 2620,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "iserlargelaser",
+      "name": "ISERLargeLaser",
+      "location": "GUNS"
+    },
+    {
+      "id": "iserlargelaser",
+      "name": "ISERLargeLaser",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "IS Level 3"
+}

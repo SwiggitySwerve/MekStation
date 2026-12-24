@@ -1,0 +1,25 @@
+{
+  "id": "improved-heavy-large-laser-turret-dual-clan-level-2",
+  "chassis": "Improved Heavy Large Laser Turret",
+  "model": "(Dual)",
+  "unitType": "Gun Emplacement",
+  "techBase": "CLAN",
+  "rulesLevel": "STANDARD",
+  "era": "DARK_AGE",
+  "year": 3085,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "climprovedheavylargelaser",
+      "name": "CLImprovedHeavyLargeLaser",
+      "location": "GUNS"
+    },
+    {
+      "id": "climprovedheavylargelaser",
+      "name": "CLImprovedHeavyLargeLaser",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "Clan Level 2"
+}

@@ -1,0 +1,30 @@
+{
+  "id": "er-large-laser-turret-w-targeting-dual-clan-level-3",
+  "chassis": "ER Large Laser Turret (w/ Targeting)",
+  "model": "(Dual)",
+  "unitType": "Gun Emplacement",
+  "techBase": "CLAN",
+  "rulesLevel": "ADVANCED",
+  "era": "SUCCESSION_WARS",
+  "year": 2860,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "clerlargelaser",
+      "name": "CLERLargeLaser",
+      "location": "GUNS"
+    },
+    {
+      "id": "clerlargelaser",
+      "name": "CLERLargeLaser",
+      "location": "GUNS"
+    },
+    {
+      "id": "cltargeting-computer",
+      "name": "CLTargeting Computer",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "Clan Level 3"
+}

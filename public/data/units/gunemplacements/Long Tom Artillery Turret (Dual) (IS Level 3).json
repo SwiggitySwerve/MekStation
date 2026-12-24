@@ -1,0 +1,75 @@
+{
+  "id": "long-tom-artillery-turret-dual-is-level-3",
+  "chassis": "Long Tom Artillery Turret",
+  "model": "(Dual)",
+  "unitType": "Gun Emplacement",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "ADVANCED",
+  "era": "AGE_OF_WAR",
+  "year": 2500,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "islongtom",
+      "name": "ISLongTom",
+      "location": "GUNS"
+    },
+    {
+      "id": "islongtom",
+      "name": "ISLongTom",
+      "location": "GUNS"
+    },
+    {
+      "id": "islongtomammo",
+      "name": "ISLongTomAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "islongtomammo",
+      "name": "ISLongTomAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "islongtomammo",
+      "name": "ISLongTomAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "islongtomammo",
+      "name": "ISLongTomAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "islongtomammo",
+      "name": "ISLongTomAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "islongtomammo",
+      "name": "ISLongTomAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "islongtomammo",
+      "name": "ISLongTomAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "islongtomammo",
+      "name": "ISLongTomAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "islongtomammo",
+      "name": "ISLongTomAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "islongtomammo",
+      "name": "ISLongTomAmmo",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "IS Level 3"
+}

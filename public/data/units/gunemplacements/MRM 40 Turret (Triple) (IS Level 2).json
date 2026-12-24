@@ -1,0 +1,60 @@
+{
+  "id": "mrm-40-turret-triple-is-level-2",
+  "chassis": "MRM 40 Turret",
+  "model": "(Triple)",
+  "unitType": "Gun Emplacement",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "STANDARD",
+  "era": "CLAN_INVASION",
+  "year": 3058,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "mrm-40",
+      "name": "MRM 40",
+      "location": "GUNS"
+    },
+    {
+      "id": "mrm-40",
+      "name": "MRM 40",
+      "location": "GUNS"
+    },
+    {
+      "id": "mrm-40",
+      "name": "MRM 40",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-mrm-40-ammo",
+      "name": "IS MRM 40 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-mrm-40-ammo",
+      "name": "IS MRM 40 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-mrm-40-ammo",
+      "name": "IS MRM 40 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-mrm-40-ammo",
+      "name": "IS MRM 40 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-mrm-40-ammo",
+      "name": "IS MRM 40 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-mrm-40-ammo",
+      "name": "IS MRM 40 Ammo",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "IS Level 2"
+}

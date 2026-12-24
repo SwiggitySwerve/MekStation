@@ -1,0 +1,75 @@
+{
+  "id": "streak-srm-6-turret-quad-clan-level-2",
+  "chassis": "Streak SRM/6 Turret",
+  "model": "(Quad)",
+  "unitType": "Gun Emplacement",
+  "techBase": "CLAN",
+  "rulesLevel": "STANDARD",
+  "era": "SUCCESSION_WARS",
+  "year": 2830,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "clstreaksrm6",
+      "name": "CLStreakSRM6",
+      "location": "GUNS"
+    },
+    {
+      "id": "clstreaksrm6",
+      "name": "CLStreakSRM6",
+      "location": "GUNS"
+    },
+    {
+      "id": "clstreaksrm6",
+      "name": "CLStreakSRM6",
+      "location": "GUNS"
+    },
+    {
+      "id": "clstreaksrm6",
+      "name": "CLStreakSRM6",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-streak-srm-6-ammo",
+      "name": "Clan Streak SRM 6 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-streak-srm-6-ammo",
+      "name": "Clan Streak SRM 6 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-streak-srm-6-ammo",
+      "name": "Clan Streak SRM 6 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-streak-srm-6-ammo",
+      "name": "Clan Streak SRM 6 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-streak-srm-6-ammo",
+      "name": "Clan Streak SRM 6 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-streak-srm-6-ammo",
+      "name": "Clan Streak SRM 6 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-streak-srm-6-ammo",
+      "name": "Clan Streak SRM 6 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-streak-srm-6-ammo",
+      "name": "Clan Streak SRM 6 Ammo",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "Clan Level 2"
+}

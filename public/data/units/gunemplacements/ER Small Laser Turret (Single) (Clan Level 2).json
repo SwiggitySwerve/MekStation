@@ -1,0 +1,20 @@
+{
+  "id": "er-small-laser-turret-single-clan-level-2",
+  "chassis": "ER Small Laser Turret",
+  "model": "(Single)",
+  "unitType": "Gun Emplacement",
+  "techBase": "CLAN",
+  "rulesLevel": "STANDARD",
+  "era": "SUCCESSION_WARS",
+  "year": 2830,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "clersmalllaser",
+      "name": "CLERSmallLaser",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "Clan Level 2"
+}

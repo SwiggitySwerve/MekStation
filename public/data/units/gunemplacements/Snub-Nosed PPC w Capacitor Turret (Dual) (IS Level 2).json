@@ -1,0 +1,35 @@
+{
+  "id": "snub-nosed-ppc-w-capacitor-turret-dual-is-level-2",
+  "chassis": "Snub-Nosed PPC w Capacitor Turret",
+  "model": "(Dual)",
+  "unitType": "Gun Emplacement",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "STANDARD",
+  "era": "DARK_AGE",
+  "year": 3081,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "issnppc",
+      "name": "ISSNPPC",
+      "location": "GUNS"
+    },
+    {
+      "id": "ppc-capacitor",
+      "name": "PPC Capacitor",
+      "location": "GUNS"
+    },
+    {
+      "id": "issnppc",
+      "name": "ISSNPPC",
+      "location": "GUNS"
+    },
+    {
+      "id": "ppc-capacitor",
+      "name": "PPC Capacitor",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "IS Level 2"
+}

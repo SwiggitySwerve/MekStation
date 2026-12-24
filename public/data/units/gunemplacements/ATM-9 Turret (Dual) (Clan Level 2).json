@@ -1,0 +1,85 @@
+{
+  "id": "atm-9-turret-dual-clan-level-2",
+  "chassis": "ATM/9 Turret",
+  "model": "(Dual)",
+  "unitType": "Gun Emplacement",
+  "techBase": "CLAN",
+  "rulesLevel": "STANDARD",
+  "era": "SUCCESSION_WARS",
+  "year": 3049,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "clatm9",
+      "name": "CLATM9",
+      "location": "GUNS"
+    },
+    {
+      "id": "clatm9",
+      "name": "CLATM9",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-atm-9-er",
+      "name": "Clan Ammo ATM-9 ER",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-atm-9",
+      "name": "Clan Ammo ATM-9",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-atm-9-he",
+      "name": "Clan Ammo ATM-9 HE",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-atm-9-er",
+      "name": "Clan Ammo ATM-9 ER",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-atm-9",
+      "name": "Clan Ammo ATM-9",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-atm-9-he",
+      "name": "Clan Ammo ATM-9 HE",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-atm-9-er",
+      "name": "Clan Ammo ATM-9 ER",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-atm-9",
+      "name": "Clan Ammo ATM-9",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-atm-9-he",
+      "name": "Clan Ammo ATM-9 HE",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-atm-9-er",
+      "name": "Clan Ammo ATM-9 ER",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-atm-9",
+      "name": "Clan Ammo ATM-9",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-atm-9-he",
+      "name": "Clan Ammo ATM-9 HE",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "Clan Level 2"
+}

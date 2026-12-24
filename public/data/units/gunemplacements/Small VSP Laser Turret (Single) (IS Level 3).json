@@ -1,0 +1,20 @@
+{
+  "id": "small-vsp-laser-turret-single-is-level-3",
+  "chassis": "Small VSP Laser Turret",
+  "model": "(Single)",
+  "unitType": "Gun Emplacement",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "ADVANCED",
+  "era": "CIVIL_WAR",
+  "year": 3072,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "issmallvsplaser",
+      "name": "ISSmallVSPLaser",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "IS Level 3"
+}

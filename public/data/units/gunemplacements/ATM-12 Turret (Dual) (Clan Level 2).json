@@ -1,0 +1,85 @@
+{
+  "id": "atm-12-turret-dual-clan-level-2",
+  "chassis": "ATM/12 Turret",
+  "model": "(Dual)",
+  "unitType": "Gun Emplacement",
+  "techBase": "CLAN",
+  "rulesLevel": "STANDARD",
+  "era": "SUCCESSION_WARS",
+  "year": 3049,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "clatm12",
+      "name": "CLATM12",
+      "location": "GUNS"
+    },
+    {
+      "id": "clatm12",
+      "name": "CLATM12",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-atm-12-er",
+      "name": "Clan Ammo ATM-12 ER",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-atm-12",
+      "name": "Clan Ammo ATM-12",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-atm-12-he",
+      "name": "Clan Ammo ATM-12 HE",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-atm-12-er",
+      "name": "Clan Ammo ATM-12 ER",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-atm-12",
+      "name": "Clan Ammo ATM-12",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-atm-12-he",
+      "name": "Clan Ammo ATM-12 HE",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-atm-12-er",
+      "name": "Clan Ammo ATM-12 ER",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-atm-12",
+      "name": "Clan Ammo ATM-12",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-atm-12-he",
+      "name": "Clan Ammo ATM-12 HE",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-atm-12-er",
+      "name": "Clan Ammo ATM-12 ER",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-atm-12",
+      "name": "Clan Ammo ATM-12",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-atm-12-he",
+      "name": "Clan Ammo ATM-12 HE",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "Clan Level 2"
+}

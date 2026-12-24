@@ -1,0 +1,40 @@
+{
+  "id": "ac-10-turret-dual-is-level-2",
+  "chassis": "AC/10 Turret",
+  "model": "(Dual)",
+  "unitType": "Gun Emplacement",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "STANDARD",
+  "era": "AGE_OF_WAR",
+  "year": 2460,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "autocannon-10",
+      "name": "Autocannon/10",
+      "location": "GUNS"
+    },
+    {
+      "id": "autocannon-10",
+      "name": "Autocannon/10",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-ac-10",
+      "name": "IS Ammo AC/10",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-ac-10",
+      "name": "IS Ammo AC/10",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-ac-10",
+      "name": "IS Ammo AC/10",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "IS Level 2"
+}

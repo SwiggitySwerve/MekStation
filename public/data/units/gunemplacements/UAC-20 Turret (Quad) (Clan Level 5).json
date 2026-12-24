@@ -1,0 +1,75 @@
+{
+  "id": "uac-20-turret-quad-clan-level-5",
+  "chassis": "UAC/20 Turret",
+  "model": "(Quad)",
+  "unitType": "Gun Emplacement",
+  "techBase": "CLAN",
+  "rulesLevel": "UNOFFICIAL",
+  "era": "CLAN_INVASION",
+  "year": 3060,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "clultraac20",
+      "name": "CLUltraAC20",
+      "location": "GUNS"
+    },
+    {
+      "id": "clultraac20",
+      "name": "CLUltraAC20",
+      "location": "GUNS"
+    },
+    {
+      "id": "clultraac20",
+      "name": "CLUltraAC20",
+      "location": "GUNS"
+    },
+    {
+      "id": "clultraac20",
+      "name": "CLUltraAC20",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ultra-ac-20-ammo",
+      "name": "Clan Ultra AC/20 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ultra-ac-20-ammo",
+      "name": "Clan Ultra AC/20 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ultra-ac-20-ammo",
+      "name": "Clan Ultra AC/20 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ultra-ac-20-ammo",
+      "name": "Clan Ultra AC/20 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ultra-ac-20-ammo",
+      "name": "Clan Ultra AC/20 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ultra-ac-20-ammo",
+      "name": "Clan Ultra AC/20 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ultra-ac-20-ammo",
+      "name": "Clan Ultra AC/20 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ultra-ac-20-ammo",
+      "name": "Clan Ultra AC/20 Ammo",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "Clan Level 5"
+}

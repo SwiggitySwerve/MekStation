@@ -1,0 +1,50 @@
+{
+  "id": "ac-5-turret-triple-is-level-2",
+  "chassis": "AC/5 Turret",
+  "model": "(Triple)",
+  "unitType": "Gun Emplacement",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "STANDARD",
+  "era": "AGE_OF_WAR",
+  "year": 2250,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "autocannon-5",
+      "name": "Autocannon/5",
+      "location": "GUNS"
+    },
+    {
+      "id": "autocannon-5",
+      "name": "Autocannon/5",
+      "location": "GUNS"
+    },
+    {
+      "id": "autocannon-5",
+      "name": "Autocannon/5",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-ac-5",
+      "name": "IS Ammo AC/5",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-ac-5",
+      "name": "IS Ammo AC/5",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-ac-5",
+      "name": "IS Ammo AC/5",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-ac-5",
+      "name": "IS Ammo AC/5",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "IS Level 2"
+}

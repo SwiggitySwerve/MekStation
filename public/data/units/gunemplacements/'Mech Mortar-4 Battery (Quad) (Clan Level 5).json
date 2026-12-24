@@ -1,0 +1,95 @@
+{
+  "id": "mech-mortar-4-battery-quad-clan-level-5",
+  "chassis": "'Mech Mortar/4 Battery",
+  "model": "(Quad)",
+  "unitType": "Gun Emplacement",
+  "techBase": "CLAN",
+  "rulesLevel": "UNOFFICIAL",
+  "era": "SUCCESSION_WARS",
+  "year": 2840,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "clan-mech-mortar-4",
+      "name": "Clan Mech Mortar-4",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-mech-mortar-4",
+      "name": "Clan Mech Mortar-4",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-mech-mortar-4",
+      "name": "Clan Mech Mortar-4",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-mech-mortar-4",
+      "name": "Clan Mech Mortar-4",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-sc-mortar-4",
+      "name": "Clan Ammo SC Mortar-4",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-sc-mortar-4",
+      "name": "Clan Ammo SC Mortar-4",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-sc-mortar-4",
+      "name": "Clan Ammo SC Mortar-4",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-sc-mortar-4",
+      "name": "Clan Ammo SC Mortar-4",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-sc-mortar-4",
+      "name": "Clan Ammo SC Mortar-4",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-sc-mortar-4",
+      "name": "Clan Ammo SC Mortar-4",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-sc-mortar-4",
+      "name": "Clan Ammo SC Mortar-4",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-sc-mortar-4",
+      "name": "Clan Ammo SC Mortar-4",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-sc-mortar-4",
+      "name": "Clan Ammo SC Mortar-4",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-sc-mortar-4",
+      "name": "Clan Ammo SC Mortar-4",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-sc-mortar-4",
+      "name": "Clan Ammo SC Mortar-4",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-sc-mortar-4",
+      "name": "Clan Ammo SC Mortar-4",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "Clan Level 5"
+}

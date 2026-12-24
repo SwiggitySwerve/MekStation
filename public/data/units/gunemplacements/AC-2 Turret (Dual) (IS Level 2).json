@@ -1,0 +1,40 @@
+{
+  "id": "ac-2-turret-dual-is-level-2",
+  "chassis": "AC/2 Turret",
+  "model": "(Dual)",
+  "unitType": "Gun Emplacement",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "STANDARD",
+  "era": "AGE_OF_WAR",
+  "year": 2300,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "autocannon-2",
+      "name": "Autocannon/2",
+      "location": "GUNS"
+    },
+    {
+      "id": "autocannon-2",
+      "name": "Autocannon/2",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-ac-2",
+      "name": "IS Ammo AC/2",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-ac-2",
+      "name": "IS Ammo AC/2",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-ac-2",
+      "name": "IS Ammo AC/2",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "IS Level 2"
+}

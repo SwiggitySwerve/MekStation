@@ -1,0 +1,35 @@
+{
+  "id": "improved-narc-turret-dual-is-level-3",
+  "chassis": "Improved Narc Turret",
+  "model": "(Dual)",
+  "unitType": "Gun Emplacement",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "ADVANCED",
+  "era": "CLAN_INVASION",
+  "year": 3062,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "isimprovednarc",
+      "name": "ISImprovedNarc",
+      "location": "GUNS"
+    },
+    {
+      "id": "isinarc-pods",
+      "name": "ISiNarc Pods",
+      "location": "GUNS"
+    },
+    {
+      "id": "isimprovednarc",
+      "name": "ISImprovedNarc",
+      "location": "GUNS"
+    },
+    {
+      "id": "isinarc-pods",
+      "name": "ISiNarc Pods",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "IS Level 3"
+}

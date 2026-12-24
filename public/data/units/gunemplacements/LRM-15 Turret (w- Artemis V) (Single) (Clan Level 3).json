@@ -1,0 +1,45 @@
+{
+  "id": "lrm-15-turret-w-artemis-v-single-clan-level-3",
+  "chassis": "LRM/15 Turret (w/ Artemis V)",
+  "model": "(Single)",
+  "unitType": "Gun Emplacement",
+  "techBase": "CLAN",
+  "rulesLevel": "ADVANCED",
+  "era": "DARK_AGE",
+  "year": 3093,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "cllrm15",
+      "name": "CLLRM15",
+      "location": "GUNS"
+    },
+    {
+      "id": "clartemisv",
+      "name": "CLArtemisV",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-lrm-15-clan-artemis-v-capable",
+      "name": "Clan Ammo LRM-15 (Clan) Artemis V-capable",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-lrm-15-clan-artemis-v-capable",
+      "name": "Clan Ammo LRM-15 (Clan) Artemis V-capable",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-lrm-15-clan-artemis-v-capable",
+      "name": "Clan Ammo LRM-15 (Clan) Artemis V-capable",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-lrm-15-clan-artemis-v-capable",
+      "name": "Clan Ammo LRM-15 (Clan) Artemis V-capable",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "Clan Level 3"
+}

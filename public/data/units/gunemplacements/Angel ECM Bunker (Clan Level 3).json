@@ -1,0 +1,20 @@
+{
+  "id": "angel-ecm-bunker-clan-level-3",
+  "chassis": "Angel ECM Bunker",
+  "model": "",
+  "unitType": "Gun Emplacement",
+  "techBase": "CLAN",
+  "rulesLevel": "ADVANCED",
+  "era": "CIVIL_WAR",
+  "year": 3075,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "isangelecmsuite",
+      "name": "ISAngelECMSuite",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "Clan Level 3"
+}

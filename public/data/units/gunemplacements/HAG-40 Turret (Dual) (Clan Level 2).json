@@ -1,0 +1,55 @@
+{
+  "id": "hag-40-turret-dual-clan-level-2",
+  "chassis": "HAG/40 Turret",
+  "model": "(Dual)",
+  "unitType": "Gun Emplacement",
+  "techBase": "CLAN",
+  "rulesLevel": "STANDARD",
+  "era": "CIVIL_WAR",
+  "year": 3072,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "clhag40",
+      "name": "CLHAG40",
+      "location": "GUNS"
+    },
+    {
+      "id": "clhag40",
+      "name": "CLHAG40",
+      "location": "GUNS"
+    },
+    {
+      "id": "hyper-assault-gauss-rifle-40-ammo",
+      "name": "Hyper-Assault Gauss Rifle/40 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "hyper-assault-gauss-rifle-40-ammo",
+      "name": "Hyper-Assault Gauss Rifle/40 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "hyper-assault-gauss-rifle-40-ammo",
+      "name": "Hyper-Assault Gauss Rifle/40 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "hyper-assault-gauss-rifle-40-ammo",
+      "name": "Hyper-Assault Gauss Rifle/40 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "hyper-assault-gauss-rifle-40-ammo",
+      "name": "Hyper-Assault Gauss Rifle/40 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "hyper-assault-gauss-rifle-40-ammo",
+      "name": "Hyper-Assault Gauss Rifle/40 Ammo",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "Clan Level 2"
+}
