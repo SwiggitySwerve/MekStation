@@ -120,6 +120,23 @@ export interface IUnitNewPrice {
   readonly techBaseMode?: string;
 }
 
+/** One mounted item that a failed maintenance check can break. */
+export interface IUnitMountedPart {
+  readonly location: string;
+  /**
+   * Its first critical slot, and how many slots in a row are this item. A
+   * weapon records one: its `weaponId` names all of them.
+   */
+  readonly slotIndex: number;
+  readonly slotCount: number;
+  readonly componentType: 'weapon' | 'equipment' | 'heat_sink' | 'jump_jet';
+  readonly componentName: string;
+  readonly weaponId?: string;
+  /** The weapon a fire control system or pulse module serves. */
+  readonly linkedCriticalWeaponId?: string;
+  readonly linkedCriticalWeaponName?: string;
+}
+
 /**
  * Per Wave 3b (`add-repair-queue-integration`): the "full health"
  * reference state for a unit, used by the repair queue builder to
@@ -158,6 +175,11 @@ export interface IUnitMaxState {
   readonly maxStructurePerLocation: Readonly<Record<string, number>>;
   /** Max rounds per ammo bin id. */
   readonly maxAmmoPerBin: Readonly<Record<string, number>>;
+  /**
+   * The design's mounted items. Only 'Mechs have them; absent on older saves
+   * until a load of the assigned copy fills it.
+   */
+  readonly mountedParts?: readonly IUnitMountedPart[];
 }
 
 /**
