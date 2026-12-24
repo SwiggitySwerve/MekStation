@@ -74,6 +74,7 @@
     "electron:dist": "npm run electron:build && cd desktop && npm run dist",
     "electron:test:build": "cd desktop && npm run test:build",
     "electron:icons": "cd desktop && node scripts/generate-icons.js",
+    "setup": "node scripts/maintenance/install-packages.mjs",
     "prepare": "husky",
     "postinstall": "node scripts/mm-data/check-assets.mjs || true",
     "validate:assets": "npx tsx scripts/mm-data/validate-assets.ts",
