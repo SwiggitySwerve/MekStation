@@ -33,8 +33,9 @@ use it.
 
 ## The side-check
 
-`scripts/qc/tsrs-side-check.mjs` is one step at the end of the Ubuntu
-`Simulation Checks and Linux Pack` job in `pr-checks.yml`. It runs on main
+`scripts/qc/tsrs-side-check.mjs` runs beside Linux packaging in the Ubuntu
+`Simulation Checks and Linux Pack` job in `pr-checks.yml`, and the job's last
+step reports it. It runs on main
 pushes, on the nightly schedule, and on pull requests that change
 `package.json`, `package-lock.json`, a `tsconfig*.json` or the script itself (the
 `compilers` gate in `scripts/ci/ci-changes.mjs`). Draft pull requests run it once they are marked

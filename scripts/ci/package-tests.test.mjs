@@ -152,6 +152,25 @@ test('the suites job runs the corpus, combat and model suites, each behind its g
       name,
     );
   }
+  // The corpus tests run in the background: the step that reports them is
+  // behind the same gate, and runs before their results and the pack arrive.
+  assert.match(
+    steps[at('Run corpus tests')].run,
+    /^node scripts\/ci\/background-step\.mjs start corpus -- "/,
+  );
+  const finish = steps[at('Finish corpus tests')];
+  assert.equal(finish.run, 'node scripts/ci/background-step.mjs wait corpus');
+  assert.equal(
+    finish.if,
+    "${{ !cancelled() && needs.detect-changes.outputs.corpus == 'true' }}",
+  );
+  assert.equal(finish['continue-on-error'], undefined);
+  assert.ok(at('Finish corpus tests') > at('Run corpus tests'));
+  for (const later of [
+    'Save corpus Jest result cache',
+    'Fetch the miniature model pack',
+  ])
+    assert.ok(at(later) > at('Finish corpus tests'), later);
   // Full batch counts: nothing lowers them on this step.
   assert.equal(steps[at('Run full-size combat proofs')].env, undefined);
   assert.ok(
