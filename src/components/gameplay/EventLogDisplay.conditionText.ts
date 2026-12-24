@@ -62,10 +62,12 @@ import {
   type IVTOLCrashCheckPayload,
   type IWithdrawalDeclaredPayload,
 } from '@/types/gameplay';
-import { vibrobladeOrderArm } from '@/types/gameplay/GameSessionStatusEvents';
+import {
+  ammoDumpOrderBin,
+  RADICAL_HEAT_SINKS_ORDER_ID,
+  vibrobladeOrderArm,
+} from '@/types/gameplay/GameSessionStatusEvents';
 import { plural } from '@/utils/formatting/plural';
-import { ammoDumpOrderBin } from '@/utils/gameplay/gameState/ammoDump';
-import { RADICAL_HEAT_SINKS_ORDER_ID } from '@/utils/gameplay/gameState/radicalHeatSinks';
 
 import { humanLocation } from './damageFeedback';
 import { rollComparison } from './rollReadout';

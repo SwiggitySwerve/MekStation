@@ -14,7 +14,7 @@ import {
   type IWeaponJamOrder,
   type UnitOrder,
 } from '@/types/gameplay';
-import { ammoDumpOrderId } from '@/utils/gameplay/gameState/ammoDump';
+import { ammoDumpOrderId } from '@/types/gameplay/GameSessionStatusEvents';
 
 import {
   CLEAR_TURRET_JAM_ORDER,

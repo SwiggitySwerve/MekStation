@@ -14,10 +14,6 @@ import {
 import { externalHeatTaken } from '@/utils/gameplay/damage/targetHeat';
 import { calculateEnvironmentalHeatModifier } from '@/utils/gameplay/environmentalModifiers';
 import {
-  radicalHeatSinkCooling,
-  radicalHeatSinkDamageHeat,
-} from '@/utils/gameplay/gameState/radicalHeatSinks';
-import {
   getGridTerrainHeatEffect,
   legHeatSinkCapacity,
   workingHeatSinkCapacity,
@@ -25,6 +21,10 @@ import {
   engineHitHeat,
   stealthArmorHeat,
 } from '@/utils/gameplay/heat';
+import {
+  radicalHeatSinkCooling,
+  radicalHeatSinkDamageHeat,
+} from '@/utils/gameplay/radicalHeatSinks';
 import { getHotDogHeatTargetNumberModifier } from '@/utils/gameplay/spaModifiers';
 
 import type { IWeapon } from '../../ai/types';

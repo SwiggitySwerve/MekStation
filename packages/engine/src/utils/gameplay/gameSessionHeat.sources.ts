@@ -28,10 +28,6 @@ import {
 } from './gameEvents';
 import { appendEvent } from './gameSessionCore';
 import {
-  radicalHeatSinkCooling,
-  radicalHeatSinkDamageHeat,
-} from './gameState/radicalHeatSinks';
-import {
   ppcCapacitorHeat,
   vibrobladeHeat,
 } from './gameState/switchedEquipmentState';
@@ -48,6 +44,10 @@ import {
   getWeaponCoolingHeatModifier,
   getWeaponQuirks,
 } from './quirkModifiers';
+import {
+  radicalHeatSinkCooling,
+  radicalHeatSinkDamageHeat,
+} from './radicalHeatSinks';
 
 interface HeatSourceTotals {
   readonly heatFromMovement: number;

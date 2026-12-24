@@ -23,12 +23,12 @@ import type { CriticalSlotManifest } from './criticalHitResolution';
 import { aircraftEngineHeat } from './aerospace/state';
 import { tracksHeat } from './damage/plasmaCannon';
 import { isStealthArmorSwitchedOn } from './electronicWarfare';
-import { radicalHeatSinkDamageHeat } from './gameState/radicalHeatSinks';
 import {
   ppcCapacitorHeat,
   vibrobladeHeat,
 } from './gameState/switchedEquipmentState';
 import { isLegLocation } from './hitLocation';
+import { radicalHeatSinkDamageHeat } from './radicalHeatSinks';
 import { parseWaterDepth } from './waterDepth';
 
 /** Capacity before terrain or environmental modifiers. */

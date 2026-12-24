@@ -615,6 +615,25 @@ export function vibrobladeOrderArm(
     : undefined;
 }
 
+/** A dump names its bin in the order's `weaponId`. */
+const DUMP_ORDER_PREFIX = 'dump-ammo:';
+
+export function ammoDumpOrderId(binId: string): string {
+  return `${DUMP_ORDER_PREFIX}${binId}`;
+}
+
+/** The bin an order's `weaponId` names, if it orders a dump. */
+export function ammoDumpOrderBin(
+  weaponId: string | undefined,
+): string | undefined {
+  return weaponId?.startsWith(DUMP_ORDER_PREFIX)
+    ? weaponId.slice(DUMP_ORDER_PREFIX.length)
+    : undefined;
+}
+
+/** The order's `weaponId` that switches a Radical Heat Sink System. */
+export const RADICAL_HEAT_SINKS_ORDER_ID = 'radical-heat-sinks';
+
 /** A turn of an active Blue Shield, with the roll it made from the sixth on. */
 export interface IBlueShieldCheckedPayload {
   readonly unitId: string;

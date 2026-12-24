@@ -12,7 +12,11 @@ import type {
   IEquipmentSwitchedPayload,
 } from '@/types/gameplay/GameSessionStatusEvents';
 
-import { vibrobladeOrderArm } from '@/types/gameplay/GameSessionStatusEvents';
+import {
+  ammoDumpOrderBin,
+  RADICAL_HEAT_SINKS_ORDER_ID,
+  vibrobladeOrderArm,
+} from '@/types/gameplay/GameSessionStatusEvents';
 
 import type { ICriticalSlotEntry } from '../criticalHitResolution/types';
 
@@ -20,15 +24,8 @@ import {
   vibrobladeIn,
   withVibrobladeSwitched,
 } from '../physicalAttacks/carriedWeapons';
-import {
-  ammoDumpOrderBin,
-  nextTurnAmmoDump,
-  withAmmoDumpOrdered,
-} from './ammoDump';
-import {
-  nextTurnRadicalHeatSinks,
-  RADICAL_HEAT_SINKS_ORDER_ID,
-} from './radicalHeatSinks';
+import { nextTurnAmmoDump, withAmmoDumpOrdered } from './ammoDump';
+import { nextTurnRadicalHeatSinks } from './radicalHeatSinks';
 
 type Gear = Pick<
   IUnitGameState,

@@ -10,7 +10,11 @@ import {
   type IGameSession,
   type IUnitGameState,
 } from '@/types/gameplay';
-import { vibrobladeOrderId } from '@/types/gameplay/GameSessionStatusEvents';
+import {
+  ammoDumpOrderId,
+  RADICAL_HEAT_SINKS_ORDER_ID,
+  vibrobladeOrderId,
+} from '@/types/gameplay/GameSessionStatusEvents';
 
 import type { DiceRoller } from './diceTypes';
 
@@ -23,13 +27,7 @@ import {
   PHASE_LOCK_EVENTS,
 } from './gameSessionActivation';
 import { appendEvent } from './gameSessionEvents';
-import { ammoDumpOrderId } from './gameState/ammoDump';
-import {
-  RADICAL_HEAT_SINKS_ORDER_ID,
-  radicalHeatSinksDamaged,
-  radicalHeatSinkTarget,
-  rollRadicalHeatSinks,
-} from './gameState/radicalHeatSinks';
+import { rollRadicalHeatSinks } from './gameState/radicalHeatSinks';
 import {
   blueShieldActive,
   blueShieldIntact,
@@ -38,6 +36,10 @@ import {
   VIBROBLADE_ARMS,
   workingVibroblade,
 } from './gameState/switchedEquipmentState';
+import {
+  radicalHeatSinksDamaged,
+  radicalHeatSinkTarget,
+} from './radicalHeatSinks';
 import { getUnitOperability } from './unitOperability';
 
 const LOCATION_LABEL: Readonly<Record<string, string>> = {

@@ -18,7 +18,6 @@ import type {
 
 import { BASE_HEAT_SINKS } from '@/constants/heat';
 import { getLiveWeaponLegality } from '@/utils/gameplay/attackLegality';
-import { radicalHeatSinkCooling } from '@/utils/gameplay/gameState/radicalHeatSinks';
 import { workingHeatSinkCapacity } from '@/utils/gameplay/heat';
 import {
   getAllLocations,
@@ -29,6 +28,7 @@ import {
   weaponsWithArrays,
   workingMachineGunArray,
 } from '@/utils/gameplay/machineGunArrays';
+import { radicalHeatSinkCooling } from '@/utils/gameplay/radicalHeatSinks';
 import { mergeLiveAmmoIntoWeaponStatuses } from '@/utils/gameplay/weaponAmmoDisplay';
 
 import {

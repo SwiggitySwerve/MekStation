@@ -10,22 +10,6 @@ import type {
   IUnitGameState,
 } from '@/types/gameplay';
 
-/** An order names its bin in the order's `weaponId`. */
-const DUMP_ORDER_PREFIX = 'dump-ammo:';
-
-export function ammoDumpOrderId(binId: string): string {
-  return `${DUMP_ORDER_PREFIX}${binId}`;
-}
-
-/** The bin an order's `weaponId` names, if it orders a dump. */
-export function ammoDumpOrderBin(
-  weaponId: string | undefined,
-): string | undefined {
-  return weaponId?.startsWith(DUMP_ORDER_PREFIX)
-    ? weaponId.slice(DUMP_ORDER_PREFIX.length)
-    : undefined;
-}
-
 type Bins = Pick<IUnitGameState, 'ammoState'>;
 
 /** The unit with a dump of the bin ordered, or with that order taken back. */
