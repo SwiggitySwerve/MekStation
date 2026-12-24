@@ -2,6 +2,7 @@ import type { FiringArc, IComponentDamageState } from '@/types/gameplay';
 import type { LightCondition } from '@/types/gameplay/EnvironmentalConditions';
 
 import type { CriticalSlotManifest } from '../criticalHitResolution';
+import type { IGasAttackFacts } from './gasAttack';
 import type { GrappleAttackSide } from './grappleEligibility';
 import type { JumpJetAttackSelectedLeg } from './jumpJetAttackEligibility';
 import type { ILegAttackFacts } from './legAttack';
@@ -54,6 +55,7 @@ export interface IPhysicalAttackInput {
   readonly muleKick?: boolean;
   /** Present when the attacker is a battle armor squad. */
   readonly legAttack?: ILegAttackFacts;
+  readonly gasAttack?: IGasAttackFacts;
   readonly targetIsQuad?: boolean;
   readonly weaponsFiredFromArm?: readonly string[];
   /**
@@ -105,6 +107,8 @@ export interface IPhysicalAttackInput {
    * target spotting applies +1 to its own weapon and physical attacks.
    */
   readonly attackerSpotting?: boolean;
+  /** The attacker fired a weapon of its own this turn; AMS does not count. */
+  readonly attackerFiredThisTurn?: boolean;
   /**
    * Source-backed shared physical legality: an attacker that is loading or
    * unloading cargo cannot make physical attacks.
@@ -122,6 +126,8 @@ export interface IPhysicalAttackInput {
    */
   readonly attackerStuck?: boolean;
   readonly attackerHasModularArmor?: boolean;
+  /** The target is a large support vehicle. */
+  readonly targetIsLargeSupport?: boolean;
   /**
    * Source-backed retractable blade legality: MegaMek rejects the attack
    * when the blade is not extended. Undefined preserves legacy runtime

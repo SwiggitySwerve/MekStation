@@ -11,9 +11,12 @@ import type {
   IVehicleHitLocationResult,
   VehicleAttackDirection,
   VehicleHitLocation,
+  VehicleSixSide,
+  VehicleSixSideClass,
 } from '@/types/gameplay';
 
 import { type D6Roller, defaultD6Roller, dicePair, roll2d6 } from './diceTypes';
+import { vehicleSixSideHit } from './vehicleSixSides';
 
 /** The side facing the attacker. */
 const STRUCK_SIDE: Readonly<
@@ -48,6 +51,8 @@ export interface IVehicleHitLocationOptions {
   readonly hasTurret?: boolean;
   /** Two turrets: another die picks the one that is hit. */
   readonly hasSecondTurret?: boolean;
+  /** Six armor sides, and whose table they use (`vehicleSixSides.ts`). */
+  readonly sixSides?: VehicleSixSideClass;
   /** Fixed-location rules for hull-down vehicles and vehicle-mode QuadVees. */
   readonly hullDown?: {
     /** True when the target is currently hull-down. */
@@ -59,7 +64,7 @@ export interface IVehicleHitLocationOptions {
 
 /** Which of two turrets is hit (`Tank.java:1427-1440`); one die, if there are two. */
 function rollTurret(
-  direction: VehicleAttackDirection,
+  direction: VehicleAttackDirection | VehicleSixSide,
   { hasSecondTurret }: IVehicleHitLocationOptions,
   d6: D6Roller,
 ): VehicleHitLocation {
@@ -90,6 +95,20 @@ function vtolLocation(
     default:
       return STRUCK_SIDE[direction];
   }
+}
+
+/** A four-sided vehicle is struck on one of four sides. */
+function fourSided(
+  direction: VehicleAttackDirection | VehicleSixSide,
+): VehicleAttackDirection {
+  if (
+    direction === 'front_right' ||
+    direction === 'front_left' ||
+    direction === 'rear_right' ||
+    direction === 'rear_left'
+  )
+    throw new Error(`A vehicle with four sides has no ${direction}`);
+  return direction;
 }
 
 function tableLocation(
@@ -143,19 +162,20 @@ const HULL_DOWN_FIXED_DICE: readonly [number, number] = [0, 0];
 
 /**
  * True when hull-down cover decides the location without a roll
- * (`Tank.java:1322-1361`): the side it moved in by, and both flanks.
+ * (`Tank.java:1322-1361`): the side it moved in by, and both flanks. The
+ * six-side tables roll as usual.
  */
 export function hullDownFixesVehicleHit(
-  direction: VehicleAttackDirection,
-  { hullDown }: IVehicleHitLocationOptions,
+  direction: VehicleAttackDirection | VehicleSixSide,
+  { hullDown, sixSides }: IVehicleHitLocationOptions,
 ): boolean {
-  if (hullDown?.active !== true) return false;
+  if (hullDown?.active !== true || sixSides) return false;
   const exposed = hullDown.backedIntoHullDown === true ? 'front' : 'rear';
   return direction !== exposed;
 }
 
 function createHullDownFixedResult(
-  direction: VehicleAttackDirection,
+  direction: VehicleAttackDirection | VehicleSixSide,
   options: IVehicleHitLocationOptions,
   dice: readonly [number, number],
   d6: D6Roller,
@@ -168,7 +188,7 @@ function createHullDownFixedResult(
     // Two turrets always take 2 off the die here (`Tank.java:1340`).
     location: options.hasTurret
       ? rollTurret('front', options, d6)
-      : STRUCK_SIDE[direction],
+      : STRUCK_SIDE[fourSided(direction)],
     isTAC: false,
     hullDownFixedLocation: true,
     hullDownReason: 'vehicle-hull-down-fixed-location',
@@ -179,7 +199,7 @@ function createHullDownFixedResult(
  * Roll 2d6 and resolve a vehicle hit location.
  */
 export function determineVehicleHitLocation(
-  direction: VehicleAttackDirection,
+  direction: VehicleAttackDirection | VehicleSixSide,
   diceRoller: D6Roller = defaultD6Roller,
   options: IVehicleHitLocationOptions = {},
 ): IVehicleHitLocationResult {
@@ -206,7 +226,7 @@ export function determineVehicleHitLocation(
  * Used in tests and deterministic replays.
  */
 export function determineVehicleHitLocationFromRoll(
-  direction: VehicleAttackDirection,
+  direction: VehicleAttackDirection | VehicleSixSide,
   dice: readonly [number, number],
   options: IVehicleHitLocationOptions = {},
   d6: D6Roller = defaultD6Roller,
@@ -217,13 +237,30 @@ export function determineVehicleHitLocationFromRoll(
 
   const [d1, d2] = dice;
   const roll = d1 + d2;
-  const location = tableLocation(roll, direction, options, d6);
+  const dice_ = [d1, d2] as const;
+  if (options.sixSides) {
+    const hit = vehicleSixSideHit(roll, direction, {
+      sixSides: options.sixSides,
+      hasTurret: options.hasTurret,
+    });
+    // Only a superheavy tank can hit its front turret
+    // (`LargeSupportTank.java:207-218`).
+    const turret =
+      hit.location === 'turret' &&
+      options.sixSides === 'superheavy' &&
+      roll >= 10
+        ? rollTurret(direction, options, d6)
+        : hit.location;
+    return { ...hit, dice: dice_, roll, direction, location: turret };
+  }
+  const side = fourSided(direction);
+  const location = tableLocation(roll, side, options, d6);
   return {
-    dice: [d1, d2],
+    dice: dice_,
     roll,
     direction,
     location,
-    isTAC: isThroughArmor(roll, direction),
-    ...motiveModifier(roll, direction, location, options),
+    isTAC: isThroughArmor(roll, side),
+    ...motiveModifier(roll, side, location, options),
   };
 }

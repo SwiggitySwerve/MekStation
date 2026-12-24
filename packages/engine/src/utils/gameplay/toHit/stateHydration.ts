@@ -21,7 +21,8 @@ import { isRepresentedTargetImmobile } from '../combatImmobility';
 import { isStealthArmorActive } from '../electronicWarfare/fromUnits';
 import { unitSensorHits } from '../sensorDamage';
 import { shieldToHitByWeapon } from '../shields';
-import { hasSPA, unitAbilityIds } from '../spaModifiers/canonicalize';
+import { unitAbilityIds } from '../spaModifiers/canonicalize';
+import { vehicleSixSideClass } from '../vehicleSixSides';
 import {
   deriveVehicleToHitContext,
   type VehicleWeaponToHitContext,
@@ -94,6 +95,10 @@ export function buildWeaponAttackAttackerToHitState(
     gunnery,
     unitType: unit.unitType,
     combatStateKind: unit.combatState?.kind,
+    ...(unit.combatState?.kind === 'platoon' &&
+      unit.combatState.state.pheromoneImpaired && {
+        pheromoneImpaired: true,
+      }),
     ...deriveVehicleToHitContext(
       unit,
       calledShotOptions.volley ?? (weapon ? [weapon] : []),
@@ -197,6 +202,10 @@ export function buildWeaponAttackTargetToHitState(
     hullDown: unit.hullDown ?? false,
     ...(unit.isStuck && { stuck: true }),
     ...(isStealthArmorActive(unit) && { stealthArmorActive: true }),
+    ...(unit.combatState?.kind === 'vehicle' &&
+      vehicleSixSideClass(unit.combatState.state.armor, unit.unitType) && {
+        largeTarget: true,
+      }),
     ...(unit.combatState?.kind === 'squad' && {
       squadConcealment: {
         stealthKind: unit.combatState.state.stealthKind,

@@ -14,7 +14,9 @@ import {
   calculateTMM,
 } from '../toHit/movementModifiers';
 import { buildWeaponAttackTargetToHitState } from '../toHit/stateHydration';
+import { vehicleSixSideClass } from '../vehicleSixSides';
 import { attackerTorsoArcTo } from '../weaponMountFiringArc';
+import { gasAttackFacts } from './gasAttack';
 import { legAttackFacts } from './legAttack';
 
 /**
@@ -34,10 +36,12 @@ export function physicalAttackCircumstances(
   | 'targetDodgeModifier'
   | 'targetIsAirborne'
   | 'attackerHasModularArmor'
+  | 'targetIsLargeSupport'
   | 'attackerCriticalSlots'
   | 'targetArcFromTorso'
   | 'muleKick'
   | 'legAttack'
+  | 'gasAttack'
 > {
   const attackerMovementModifier =
     calculateAttackerMovementModifier(attacker.movementThisTurn, {
@@ -58,9 +62,14 @@ export function physicalAttackCircumstances(
 
   const facts = buildWeaponAttackTargetToHitState(target, false);
   const legAttack = legAttackFacts(attacker, target);
+  const gasAttack = gasAttackFacts(attacker, target);
   return {
     ...own,
     ...(legAttack && { legAttack }),
+    ...(gasAttack && { gasAttack }),
+    ...(target.combatState?.kind === 'vehicle' &&
+      vehicleSixSideClass(target.combatState.state.armor, target.unitType) ===
+        'large_support' && { targetIsLargeSupport: true }),
     targetArcFromTorso: attackerTorsoArcTo(attacker, target.position),
     // The legs' facing, not the torso's (KickAttackAction.java:269-273).
     muleKick:

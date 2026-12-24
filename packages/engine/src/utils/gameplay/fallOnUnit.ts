@@ -146,6 +146,7 @@ export function fallOnUnitEvents(
         targetState: target,
         damage,
         hitArc: FiringArc.Front,
+        fromFront: true,
         d6Roller,
         grid,
       });

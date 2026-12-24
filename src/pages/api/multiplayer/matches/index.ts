@@ -46,8 +46,8 @@ import { getDefaultMatchStore } from '@/lib/multiplayer/server/getDefaultMatchSt
 import { getDefaultPlayerStore } from '@/lib/multiplayer/server/InMemoryPlayerStore';
 import { setAiSlot } from '@/lib/multiplayer/server/lobby/lobbyStateMachine';
 import { createMatchWithRoomCodeRetry } from '@/lib/multiplayer/server/matchRoomCodes';
+import { assertMatchUnitsCanBattle } from '@/lib/multiplayer/server/matchUnitAdmission';
 import { buildDefaultMatchUnitBootstrap } from '@/lib/multiplayer/server/matchUnitBootstrap';
-import { assertMatchVehiclesCanBattle } from '@/lib/multiplayer/server/matchVehicleAdmission';
 import { generateRoomCode } from '@/lib/p2p/roomCodes';
 import { STANDALONE_HOUSE_RULES } from '@/types/gameplay/HouseRules';
 import {
@@ -350,7 +350,7 @@ async function handler(
     return;
   }
   try {
-    await assertMatchVehiclesCanBattle(body.unitBootstrap ?? []);
+    assertMatchUnitsCanBattle(body.unitBootstrap ?? []);
   } catch (error) {
     if (!(error instanceof UnsupportedBattleUnitError)) throw error;
     res

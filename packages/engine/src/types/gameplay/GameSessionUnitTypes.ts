@@ -9,10 +9,6 @@ import type { IC3EquipmentMountState } from '@/utils/gameplay/c3Network';
 import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution';
 
 import type { EngineType } from '../construction/EngineType';
-import type {
-  VehicleLocation,
-  VTOLLocation,
-} from '../construction/UnitLocation';
 import type { SPAUnitType } from '../pilot/SPADesignation';
 import type { GroundMotionType } from '../unit/BaseUnitInterfaces';
 import type { TurretType } from '../unit/VehicleInterfaces';
@@ -23,6 +19,7 @@ import type { IUnitGameState } from './GameSessionStateTypes';
 import type { MovementMotiveMode, RangeBracket } from './HexGridInterfaces';
 import type { RecordedHouseRules } from './HouseRules';
 import type { ISmallUnitWeaponFacts } from './SmallUnitWeaponTypes';
+import type { VehicleArmorLocation } from './VehicleCombatInterfaces';
 
 // Game Configuration
 // =============================================================================
@@ -97,21 +94,15 @@ export interface IVehicleCriticalAvailabilityProfile {
    * that are already unavailable for weapon-jam/destroyed critical entries.
    * Stabilizer criticals use this as mount-presence evidence.
    */
-  readonly weaponLocations?: readonly (VehicleLocation | VTOLLocation)[];
+  readonly weaponLocations?: readonly VehicleArmorLocation[];
   /** Count of represented target weapon mounts by vehicle location. */
   readonly weaponLocationCounts?: Partial<Record<string, number>>;
   /** Vehicle locations with represented weapons that can jam. */
-  readonly jammableWeaponLocations?: readonly (
-    | VehicleLocation
-    | VTOLLocation
-  )[];
+  readonly jammableWeaponLocations?: readonly VehicleArmorLocation[];
   /** Count of represented target weapons that can jam by vehicle location. */
   readonly jammableWeaponLocationCounts?: Partial<Record<string, number>>;
   /** Vehicle locations with represented weapons that can be destroyed. */
-  readonly destroyableWeaponLocations?: readonly (
-    | VehicleLocation
-    | VTOLLocation
-  )[];
+  readonly destroyableWeaponLocations?: readonly VehicleArmorLocation[];
   /** Count of represented target weapons that can be destroyed by location. */
   readonly destroyableWeaponLocationCounts?: Partial<Record<string, number>>;
   /** The guns at each location, the highest Battle Value first. */
@@ -121,7 +112,7 @@ export interface IVehicleCriticalAvailabilityProfile {
   /** True/false only when scenario construction can prove loaded cargo state. */
   readonly cargoLoaded?: boolean;
   /** Locations whose weapon stabilizer critical has already been represented. */
-  readonly stabilizerHitLocations?: readonly (VehicleLocation | VTOLLocation)[];
+  readonly stabilizerHitLocations?: readonly VehicleArmorLocation[];
 }
 
 export interface IInitiativeEquipmentProfile {
@@ -548,8 +539,8 @@ export interface IGameUnit {
     readonly turretType?: TurretType;
     readonly engineType?: EngineType | string | number;
     readonly originalCruiseMP: number;
-    readonly armor: Partial<Record<VehicleLocation | VTOLLocation, number>>;
-    readonly structure: Partial<Record<VehicleLocation | VTOLLocation, number>>;
+    readonly armor: Partial<Record<VehicleArmorLocation, number>>;
+    readonly structure: Partial<Record<VehicleArmorLocation, number>>;
     readonly altitude?: number;
     /** Carries an armored motive system. */
     readonly armoredMotiveSystem?: true;
