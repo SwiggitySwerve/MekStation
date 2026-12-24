@@ -32,6 +32,7 @@ import {
   type IObjectiveCapturedPayload,
   type IObjectiveLostPayload,
   type IObjectiveProgressPayload,
+  type IVictoryPointsScoredPayload,
   type IPhaseChangedPayload,
   type IPhysicalAttackDeclaredPayload,
   type IPhysicalAttackResolvedPayload,
@@ -124,6 +125,7 @@ import {
   applyObjectiveCaptured,
   applyObjectiveLost,
   applyObjectiveProgress,
+  applyVictoryPointsScored,
 } from './objectiveReducer';
 import {
   applyInitiativeOrderSet,
@@ -362,6 +364,9 @@ const EVENT_HANDLERS: Partial<Record<GameEventType, EventHandler>> = {
     withPayload<IObjectiveLostPayload>(applyObjectiveLost),
   [GameEventType.ObjectiveProgress]: withPayload<IObjectiveProgressPayload>(
     applyObjectiveProgress,
+  ),
+  [GameEventType.VictoryPointsScored]: withPayload<IVictoryPointsScoredPayload>(
+    applyVictoryPointsScored,
   ),
   [GameEventType.TerrainChanged]:
     withPayload<ITerrainChangedPayload>(applyTerrainChanged),

@@ -344,6 +344,8 @@ export enum GameEventType {
    * scenarios advance toward `holdTurnsRequired`).
    */
   ObjectiveProgress = 'objective_progress',
+  /** A side was paid for the control points it held in an End Phase. */
+  VictoryPointsScored = 'victory_points_scored',
 
   // Combat morale and withdrawal events
   /**

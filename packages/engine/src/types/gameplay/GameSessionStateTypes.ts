@@ -4,6 +4,7 @@
  */
 
 import type { ActuatorType } from '@/types/construction/MechConfigurationSystem';
+import type { IBattleMission } from '@/types/scenario/BattleMission';
 import type { IObjectiveMarker } from '@/types/scenario/ScenarioInterfaces';
 import type { IAerospaceCombatState } from '@/utils/gameplay/aerospace/state';
 import type {
@@ -1009,6 +1010,15 @@ export interface IGameState {
    * `objectives/retreatVictory.ts`.
    */
   readonly retreatVictory?: true;
+  /**
+   * What the battle is fought over, from the opening. Absent: the enemy force.
+   * Owner: `objectives/battleMission.ts`.
+   */
+  readonly mission?: IBattleMission & {
+    readonly crippledAtStart: readonly string[];
+  };
+  /** Victory points so far, in a battle for control points. */
+  readonly victoryPoints?: Readonly<Record<`${GameSide}`, number>>;
   /** Game ID */
   readonly gameId: string;
   /** Current status */

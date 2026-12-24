@@ -43,6 +43,7 @@ import { RangeBracket } from '@/types/gameplay/HexGridInterfaces';
 import { recordedHouseRulesSchema } from '@/types/gameplay/HouseRules';
 import { TerrainType } from '@/types/gameplay/TerrainTypeDefinitions';
 import { SPA_UNIT_TYPES } from '@/types/pilot/SPADesignation';
+import { BATTLE_MISSION_KINDS } from '@/types/scenario/BattleMission';
 import { Era } from '@/types/temporal/Era';
 import {
   GroundMotionType,
@@ -213,11 +214,24 @@ export const objectiveMarkerSchema = z
     objectiveType: z.enum(['capture', 'defend', 'breakthrough']),
     owningSide: z.enum(['player', 'opponent', 'neutral']),
     controlSide: z.enum(['player', 'opponent', 'neutral']),
-    controlRule: z.enum(['sole-occupancy']),
+    controlRule: z.enum(['sole-occupancy', 'majority']),
     holdTurnsRequired: finiteInt,
     holdProgress: finiteInt,
   })
   .strict();
+
+/** `IBattleMission`, what the battle is fought over. */
+export const battleMissionSchema = z.strictObject({
+  kind: z.enum(BATTLE_MISSION_KINDS),
+  attacker: z.enum(['player', 'opponent']),
+  exit: z
+    .strictObject({
+      edge: z.enum(['north', 'south']),
+      percent: finiteNumber.min(1).max(100),
+      unitIds: z.array(z.string()).min(1),
+    })
+    .optional(),
+});
 
 // =============================================================================
 // Ground objects and minefields

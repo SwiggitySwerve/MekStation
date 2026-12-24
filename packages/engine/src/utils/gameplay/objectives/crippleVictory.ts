@@ -10,19 +10,29 @@ import { GameSide } from '@/types/gameplay';
 
 import { isUnitCrippled } from '../crippledUnit';
 import { getUnitOperability } from '../unitOperability';
+import { missionGoal } from './battleMissionText';
 import { crippleThreshold } from './crippleCondition';
 
 /** What decides a battle, for its screen: a short label and the full rule. */
 export function battleGoal(
   state: Pick<
     IGameState,
-    'crippleVictory' | 'objectives' | 'pointsAtOpening' | 'retreatVictory'
+    | 'crippleVictory'
+    | 'mission'
+    | 'objectives'
+    | 'pointsAtOpening'
+    | 'retreatVictory'
+    | 'units'
+    | 'victoryPoints'
   >,
   turnLimit: number,
+  viewer?: `${GameSide}`,
 ): { readonly label: string; readonly detail: string } {
+  const mission = state.mission && missionGoal(state, state.mission, viewer);
   const share = state.crippleVictory?.threshold;
-  const [label, detail] =
-    Object.keys(state.objectives ?? {}).length > 0
+  const [label, detail] = mission
+    ? [mission.label, mission.detail]
+    : Object.keys(state.objectives ?? {}).length > 0
       ? ['Objective', 'The scenario objective decides the battle.']
       : share !== undefined
         ? [
@@ -40,9 +50,11 @@ export function battleGoal(
     // A no-break space: a narrow screen must not leave "Turns" on its own.
     label: `${label} · ${turnLimit}\u00a0Turns`,
     detail: `${detail} After turn ${turnLimit} ${
-      state.pointsAtOpening
-        ? 'the side that dealt more damage wins; equal damage is a draw'
-        : 'the battle is a draw'
+      mission
+        ? mission.atLimit
+        : state.pointsAtOpening
+          ? 'the side that dealt more damage wins; equal damage is a draw'
+          : 'the battle is a draw'
     }.`,
   };
 }

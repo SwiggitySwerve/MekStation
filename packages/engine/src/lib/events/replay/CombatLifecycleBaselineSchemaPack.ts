@@ -43,6 +43,7 @@ import {
   gameSideSchema,
   gameUnitSchema,
   hexTerrainSchema,
+  battleMissionSchema,
   objectiveMarkerSchema,
   representedGroundObjectStateSchema,
   representedMinefieldStateSchema,
@@ -90,6 +91,7 @@ const COMBAT_LIFECYCLE_PAYLOAD_SCHEMAS = {
         .strict()
         .optional(),
       objectives: z.record(z.string(), objectiveMarkerSchema).optional(),
+      mission: battleMissionSchema.optional(),
       groundObjects: z
         .record(z.string(), representedGroundObjectStateSchema)
         .optional(),

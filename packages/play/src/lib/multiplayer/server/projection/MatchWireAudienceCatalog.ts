@@ -157,6 +157,7 @@ export const MATCH_WIRE_V2_DECISIONS = {
   [GameEventType.ObjectiveCaptured]: PUBLIC,
   [GameEventType.ObjectiveLost]: PUBLIC,
   [GameEventType.ObjectiveProgress]: PUBLIC,
+  [GameEventType.VictoryPointsScored]: PUBLIC,
   [GameEventType.MoraleShifted]: PUBLIC,
   [GameEventType.WithdrawalDeclared]: PUBLIC,
   [GameEventType.ForcedWithdrawalTriggered]: PUBLIC,

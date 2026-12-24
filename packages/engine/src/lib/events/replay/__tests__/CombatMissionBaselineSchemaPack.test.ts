@@ -37,6 +37,7 @@ const INVENTORY_MISSION_DISCRIMINANTS = [
   'objective_captured',
   'objective_lost',
   'objective_progress',
+  'victory_points_scored',
   'morale_shifted',
   'withdrawal_declared',
   'forced_withdrawal_triggered',
@@ -103,6 +104,11 @@ const MUTATIONS: Readonly<
     (p) => delete p['holdProgress'],
     (p) => (p['unexpected'] = true),
     (p) => (p['holdTurnsRequired'] = 'two'),
+  ],
+  victory_points_scored: [
+    (p) => delete p['points'],
+    (p) => (p['total'] = 3),
+    (p) => (p['side'] = 'neutral'),
   ],
   morale_shifted: [
     (p) => delete p['cause'],

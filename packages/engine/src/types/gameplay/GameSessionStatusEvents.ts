@@ -77,6 +77,7 @@ import type {
   IObjectiveCapturedPayload,
   IObjectiveLostPayload,
   IObjectiveProgressPayload,
+  IVictoryPointsScoredPayload,
 } from './GameSessionObjectiveEvents';
 import type { IRepresentedMinefieldState } from './GameSessionStateTypes';
 import type { Facing } from './HexGridInterfaces';
@@ -860,6 +861,7 @@ export type GameEventPayload =
   | IObjectiveCapturedPayload
   | IObjectiveLostPayload
   | IObjectiveProgressPayload
+  | IVictoryPointsScoredPayload
   | IMoraleShiftedPayload
   | IWithdrawalDeclaredPayload
   | IForcedWithdrawalTriggeredPayload

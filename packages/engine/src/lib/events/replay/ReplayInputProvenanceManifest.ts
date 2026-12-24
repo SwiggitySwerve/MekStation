@@ -238,6 +238,7 @@ export const REPLAY_INPUT_PROVENANCE_MANIFEST = {
   [GameEventType.ObjectiveCaptured]: provenance({ time: ['turn'] }),
   [GameEventType.ObjectiveLost]: provenance({ time: ['turn'] }),
   [GameEventType.ObjectiveProgress]: provenance({ time: ['turn'] }),
+  [GameEventType.VictoryPointsScored]: provenance({ time: ['turn'] }),
   [GameEventType.MoraleShifted]: provenance({ time: ['turn'] }),
   [GameEventType.WithdrawalDeclared]: provenance({ time: ['turn'] }),
   [GameEventType.ForcedWithdrawalTriggered]: provenance({ time: ['turn'] }),

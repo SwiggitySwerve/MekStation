@@ -49,6 +49,7 @@ export type CombatMissionEventType =
   | GameEventType.ObjectiveCaptured
   | GameEventType.ObjectiveLost
   | GameEventType.ObjectiveProgress
+  | GameEventType.VictoryPointsScored
   | GameEventType.MoraleShifted
   | GameEventType.WithdrawalDeclared
   | GameEventType.ForcedWithdrawalTriggered;
@@ -269,6 +270,13 @@ const COMBAT_MISSION_PAYLOAD_SCHEMAS = {
       controlSide: objectiveSideSchema,
       holdProgress: finiteNumber,
       holdTurnsRequired: finiteNumber,
+      turn: finiteNumber,
+    })
+    .strict(),
+  [GameEventType.VictoryPointsScored]: z
+    .object({
+      side: z.nativeEnum(GameSide),
+      points: finiteNumber,
       turn: finiteNumber,
     })
     .strict(),

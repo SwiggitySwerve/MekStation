@@ -46,6 +46,8 @@ import { canAdvancePhase } from '@/utils/gameplay/gameSessionCore';
 import { createLocationIndexRollerFromD6 } from '@/utils/gameplay/gameSessionHeat.helpers';
 import { rollSessionStuckRecovery } from '@/utils/gameplay/gameSessionStuckRecovery';
 import { runMoraleAndWithdrawalPass } from '@/utils/gameplay/morale';
+import { applyMissionExits } from '@/utils/gameplay/morale/withdrawalProcessing';
+import { runSessionObjectivePass } from '@/utils/gameplay/objectives/objectiveSession';
 import { rollSessionPilotWakeUps } from '@/utils/gameplay/pilotWakeUp';
 import { hasReachedTurnLimit } from '@/utils/gameplay/turnLimitOutcome';
 import {
@@ -178,6 +180,7 @@ export function advanceInteractiveSessionPhase(
     // moved onto its target edge exits here via `UnitRetreated`.
     session = checkCoolingAtPhaseEnd(context, session);
     session = runMoraleAndWithdrawalPass(session);
+    session = applyMissionExits(session);
     session = advancePhase(session);
     context.setSession(session);
     return;
@@ -296,6 +299,7 @@ export function advanceInteractiveSessionPhase(
     // victory check this same advance.
     session = checkCoolingAtPhaseEnd(context, session);
     session = runMoraleAndWithdrawalPass(session);
+    session = runSessionObjectivePass(session);
     // The End-phase advance is gated on `isGameOver`, which inspects
     // the coordinator's live session. The PSR drain above can itself
     // trip the win condition, so the post-drain session MUST be

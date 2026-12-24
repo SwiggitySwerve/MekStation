@@ -40,6 +40,7 @@ import {
   type IObjectiveCapturedPayload,
   type IObjectiveLostPayload,
   type IObjectiveProgressPayload,
+  type IVictoryPointsScoredPayload,
   type IRetreatTriggeredPayload,
   type IShutdownCheckPayload,
   type ISpottingDeclaredPayload,
@@ -527,7 +528,16 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
   [GameEventType.ObjectiveProgress]: condition<IObjectiveProgressPayload>(
     'Objective held',
     (p) =>
-      `${objectiveSide(p.controlSide)} held an objective (${p.holdProgress} of ${plural(p.holdTurnsRequired, 'turn')})`,
+      p.controlSide === 'neutral'
+        ? 'Nobody holds an objective'
+        : p.holdTurnsRequired > 0
+          ? `${objectiveSide(p.controlSide)} held an objective (${p.holdProgress} of ${plural(p.holdTurnsRequired, 'turn')})`
+          : `${objectiveSide(p.controlSide)} holds an objective`,
+  ),
+  [GameEventType.VictoryPointsScored]: condition<IVictoryPointsScoredPayload>(
+    'Victory points',
+    (p) =>
+      `${objectiveSide(p.side)} scored ${plural(p.points, 'victory point')}`,
   ),
 };
 

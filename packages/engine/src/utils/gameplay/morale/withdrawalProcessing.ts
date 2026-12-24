@@ -32,6 +32,7 @@ import {
 import { appendEvent } from '@/utils/gameplay/gameSession';
 import { getUnitOperability } from '@/utils/gameplay/unitOperability';
 
+import { missionExitEdge } from '../objectives/battleMission';
 import {
   collectForcedWithdrawals,
   forcedWithdrawalApplies,
@@ -176,6 +177,41 @@ export function applyWithdrawalEdgeExits<Log extends ICombatLog>(
 }
 
 /**
+ * A unit that a mission sends over an edge leaves when its move ends there.
+ * One that is withdrawing goes by its own edge instead.
+ */
+export function applyMissionExits<Log extends ICombatLog>(session: Log): Log {
+  let updated = session;
+  for (const unitId of session.currentState.mission?.exit?.unitIds ?? []) {
+    const unit = updated.currentState.units[unitId];
+    const edge = missionExitEdge(updated.currentState, unitId);
+    if (
+      !unit ||
+      !edge ||
+      !getUnitOperability(unit).onField ||
+      unit.isWithdrawing ||
+      unit.isRetreating ||
+      !hasReachedEdge(unit.position, edge, updated.config.mapRadius)
+    )
+      continue;
+    const { turn, phase } = updated.currentState;
+    updated = appendEvent(
+      updated,
+      createWithdrawalDeclaredEvent(
+        updated.id,
+        updated.events.length,
+        turn,
+        phase,
+        unitId,
+        edge,
+        'player',
+      ),
+    );
+  }
+  return applyWithdrawalEdgeExits(updated);
+}
+
+/**
  * Per `add-combat-morale-and-withdrawal`: run the in-battle morale pass
  * and the withdrawal-processing chain at the end of a phase. Order
  * matters:
@@ -200,10 +236,13 @@ export function runMoraleAndWithdrawalPass<Log extends ICombatLog>(
   next = applyForcedWithdrawalCheck(next, (unitId) => {
     const unit = next.currentState.units[unitId];
     if (!unit) return null;
-    return resolveEdge(
-      { retreatEdge: 'nearest' } as Parameters<typeof resolveEdge>[0],
-      unit.position,
-      next.config.mapRadius,
+    return (
+      missionExitEdge(next.currentState, unitId) ??
+      resolveEdge(
+        { retreatEdge: 'nearest' } as Parameters<typeof resolveEdge>[0],
+        unit.position,
+        next.config.mapRadius,
+      )
     );
   });
   next = applyWithdrawalEdgeExits(next);

@@ -12,6 +12,7 @@ import type {
   IObjectiveCapturedPayload,
   IObjectiveLostPayload,
   IObjectiveProgressPayload,
+  IVictoryPointsScoredPayload,
 } from '@/types/gameplay';
 import type { IObjectiveMarker } from '@/types/scenario/ScenarioInterfaces';
 
@@ -98,5 +99,17 @@ export function applyObjectiveProgress(
         holdProgress: payload.holdProgress,
       },
     },
+  };
+}
+
+/** Adds what a side's control points paid to its victory points. */
+export function applyVictoryPointsScored(
+  state: IGameState,
+  { side, points }: IVictoryPointsScoredPayload,
+): IGameState {
+  const tally = state.victoryPoints ?? { player: 0, opponent: 0 };
+  return {
+    ...state,
+    victoryPoints: { ...tally, [side]: tally[side] + points },
   };
 }

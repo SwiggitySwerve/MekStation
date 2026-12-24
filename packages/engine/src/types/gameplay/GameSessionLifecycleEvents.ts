@@ -3,6 +3,7 @@
  * Extracted from GameSessionInterfaces.ts to keep focused type modules under the lint line cap.
  */
 
+import type { IBattleMission } from '@/types/scenario/BattleMission';
 import type { IObjectiveMarker } from '@/types/scenario/ScenarioInterfaces';
 import type { IC3NetworkState } from '@/utils/gameplay/c3Network';
 
@@ -101,6 +102,8 @@ export interface IGameCreatedPayload {
    * only scenarios — an absent map behaves identically to today.
    */
   readonly objectives?: Record<string, IObjectiveMarker>;
+  /** What the battle is fought over; absent when it is only the enemy force. */
+  readonly mission?: IBattleMission;
   /**
    * Represented carryable ground objects present at scenario/session start.
    * Omitted for scenarios without object-carry state.

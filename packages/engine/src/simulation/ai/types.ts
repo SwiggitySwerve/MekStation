@@ -149,6 +149,9 @@ export interface IAIUnitState {
   /** Unit ID */
   readonly unitId: string;
 
+  /** Where the battle's mission wants it; absent, it simply fights. */
+  readonly missionGoal?: import('./AIMissionGoal').MissionGoal;
+
   /** Its side, the bins it fires from, and the teams with a homing pod on it. */
   readonly side?: import('@/types/gameplay').GameSide;
   readonly ammoState?: Readonly<

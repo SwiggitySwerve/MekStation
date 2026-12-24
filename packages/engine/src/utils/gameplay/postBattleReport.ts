@@ -19,6 +19,7 @@ import type {
 import type { BattleResult } from '@/types/gameplay/BattleResult';
 
 import { GameEventType } from '@/types/gameplay';
+import { missionResult } from '@/utils/gameplay/objectives/battleMissionText';
 import { crippleThreshold } from '@/utils/gameplay/objectives/crippleCondition';
 import { isRetreatVictory } from '@/utils/gameplay/objectives/retreatVictory';
 
@@ -179,6 +180,16 @@ export function crippleEndLabel(
 ): string | null {
   const opening = report.log.find((e) => e.type === GameEventType.GameCreated)
     ?.payload as IGameCreatedPayload | undefined;
+  if (report.reason === 'objective' && opening?.mission)
+    return missionResult(
+      opening.mission,
+      report.winner,
+      // The reader's own result says which side they were on.
+      report.winner === 'draw' ||
+        (`${report.winner}` === 'player') === (result === 'victory')
+        ? 'player'
+        : 'opponent',
+    ).label;
   if (
     report.reason !== 'objective' ||
     Object.keys(opening?.objectives ?? {}).length > 0

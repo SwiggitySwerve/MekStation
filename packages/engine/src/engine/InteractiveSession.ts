@@ -25,6 +25,7 @@ import type {
   IIndirectFireResolution,
   WeaponFireMode,
 } from '@/types/gameplay/IndirectFireInterfaces';
+import type { IBattleMissionSetting } from '@/types/scenario/BattleMission';
 import type { D6Roller } from '@/utils/gameplay/diceTypes';
 import type { IHexAttackOrder } from '@/utils/gameplay/hexAttack';
 import type {
@@ -68,6 +69,7 @@ import {
 } from '@/utils/gameplay/gameSessionActivation';
 import { passPhaseActivation } from '@/utils/gameplay/gameSessionCore';
 import { getGmCorrectionRefusal } from '@/utils/gameplay/gmCorrectionRules';
+import { battleMissionOpening } from '@/utils/gameplay/objectives/battleMission';
 import { cloneRecoveredGameConfig } from '@/utils/gameplay/recoveredGameConfig';
 import { orderStealthArmor } from '@/utils/gameplay/stealthArmorSwitch';
 import { giveUnitOrder } from '@/utils/gameplay/unitOrders';
@@ -178,6 +180,7 @@ type InteractiveSessionConstructorArgs = [
     readonly suppressOutcomePublication?: boolean;
     readonly houseRules?: IGameConfig['houseRules'];
     readonly minefields?: IGameCreatedPayload['minefields'];
+    readonly mission?: IBattleMissionSetting | null;
   },
   // Local GameEngine battles only: stamps the random each batch consumed.
   localRandom?: LocalRandomRecorder,
@@ -320,6 +323,7 @@ export class InteractiveSession
       id: opening?.id,
       sequencedTurns: opening?.sequencedTurns,
       minefields: opening?.minefields,
+      ...battleMissionOpening(opening?.mission, this.grid, gameUnits),
       encounterMeta: linkage.encounterMeta,
       quickMeta: linkage.quickMeta,
       hexTerrain: seedHexTerrainFromGrid(this.grid),

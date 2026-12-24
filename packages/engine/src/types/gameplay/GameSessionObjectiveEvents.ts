@@ -9,6 +9,8 @@
 
 import type { ObjectiveSide } from '@/types/scenario/ScenarioInterfaces';
 
+import type { GameSide } from './GameSessionCoreTypes';
+
 /**
  * `ObjectiveCaptured` payload — a marker's `controlSide` changed to a
  * concrete side this turn.
@@ -55,5 +57,12 @@ export interface IObjectiveProgressPayload {
   /** Consecutive turns required for a Capture win. */
   readonly holdTurnsRequired: number;
   /** Turn on which the progress changed. */
+  readonly turn: number;
+}
+
+/** `VictoryPointsScored` payload: what one side's points paid this turn. */
+export interface IVictoryPointsScoredPayload {
+  readonly side: GameSide;
+  readonly points: number;
   readonly turn: number;
 }

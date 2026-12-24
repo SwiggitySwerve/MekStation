@@ -104,6 +104,11 @@ export const VALID_COMBAT_MISSION_EVENT_PAYLOADS: Readonly<
     holdTurnsRequired: 2,
     turn: 4,
   },
+  victory_points_scored: {
+    side: 'player',
+    points: 1,
+    turn: 4,
+  },
   morale_shifted: {
     side: 'opponent',
     from: 'STEADY',
