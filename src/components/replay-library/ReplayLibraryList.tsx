@@ -1,9 +1,17 @@
 import React from 'react';
 
+import type { TabItem } from '@/components/ui/Tabs';
 import type { IReplayManifestEntry } from '@/lib/replay-library/types';
 
-import { Badge, Button, Card } from '@/components/ui';
-import { ReplaySource } from '@/types/gameplay';
+import {
+  formatAuditEventType,
+  formatAuditTimestamp,
+} from '@/components/audit/auditEventFormatters';
+import { AppIcon } from '@/components/ui/AppIcon';
+import { Button } from '@/components/ui/Button';
+import { KindSign, LOG_KINDS, type LogKind } from '@/components/ui/LogKind';
+import { GameSide, ReplaySource } from '@/types/gameplay';
+import { plural } from '@/utils/formatting/plural';
 
 export type SourceFilter = 'all' | ReplaySource;
 
@@ -12,16 +20,13 @@ export interface IReplayLibraryListResponse {
   readonly total: number;
 }
 
-export const SOURCE_FILTERS: ReadonlyArray<{
-  readonly key: SourceFilter;
-  readonly label: string;
-}> = [
-  { key: 'all', label: 'All' },
-  { key: ReplaySource.Swarm, label: 'Swarm' },
-  { key: ReplaySource.Quick, label: 'Quick' },
-  { key: ReplaySource.Campaign, label: 'Campaign' },
-  { key: ReplaySource.Encounter, label: 'Encounter' },
-];
+const SOURCE_LABELS: Readonly<Record<ReplaySource, string>> = {
+  [ReplaySource.Swarm]: 'Swarm',
+  [ReplaySource.Quick]: 'Quick',
+  [ReplaySource.PvP]: 'PvP',
+  [ReplaySource.Campaign]: 'Campaign',
+  [ReplaySource.Encounter]: 'Encounter',
+};
 
 /**
  * The one tab, besides All, that lists an entry. A campaign battle is filed as
@@ -33,185 +38,177 @@ export function libraryTab(entry: IReplayManifestEntry): ReplaySource {
     : entry.replaySource;
 }
 
-interface ReplayRowProps {
-  readonly entry: IReplayManifestEntry;
-  readonly onWatch: (entry: IReplayManifestEntry) => void;
+/** The tabs over the list, each with how many battles it holds. */
+export function sourceTabs(
+  entries: readonly IReplayManifestEntry[],
+): TabItem<SourceFilter>[] {
+  const tab = (id: SourceFilter, label: string, count: number) => ({
+    id,
+    label,
+    count,
+    'data-testid': `source-filter-${id}`,
+  });
+  return [
+    tab('all', 'All', entries.length),
+    ...[
+      ReplaySource.Swarm,
+      ReplaySource.Quick,
+      ReplaySource.Campaign,
+      ReplaySource.Encounter,
+    ].map((source) =>
+      tab(
+        source,
+        SOURCE_LABELS[source],
+        entries.filter((entry) => libraryTab(entry) === source).length,
+      ),
+    ),
+  ];
 }
 
-export function ReplayRow({
-  entry,
-  onWatch,
-}: ReplayRowProps): React.ReactElement {
-  const winnerLabel = entry.winner ?? 'draw / none';
-
-  return (
-    <Card data-testid={`replay-row-${entry.id}`}>
-      <div className="mb-3 flex items-start justify-between gap-3">
-        <h3
-          className="text-text-theme-primary truncate font-medium"
-          data-testid="replay-id"
-        >
-          {entry.id}
-        </h3>
-        <Badge variant="slate" size="md" data-testid="replay-source">
-          {libraryTab(entry)}
-        </Badge>
-      </div>
-
-      <SourceMetadata entry={entry} />
-
-      <div className="text-text-theme-secondary mt-3 grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
-        <div>
-          <span className="text-text-theme-muted block">Created</span>
-          <span data-testid="replay-created-at">{entry.createdAt}</span>
-        </div>
-        <div>
-          <span className="text-text-theme-muted block">Turns</span>
-          <span data-testid="replay-turns">{entry.turns}</span>
-        </div>
-        <div>
-          <span className="text-text-theme-muted block">Winner</span>
-          <span data-testid="replay-winner">{winnerLabel}</span>
-        </div>
-        <div>
-          <span className="text-text-theme-muted block">BV total</span>
-          <span data-testid="replay-bv-total">
-            {entry.bvTotal === null ? 'not recorded' : entry.bvTotal}
-          </span>
-        </div>
-      </div>
-
-      <div className="mt-4 flex justify-end">
-        <Button
-          variant="primary"
-          size="sm"
-          onClick={() => onWatch(entry)}
-          data-testid={`replay-watch-${entry.id}`}
-        >
-          Watch
-        </Button>
-      </div>
-    </Card>
-  );
+/** What a player calls this battle. Its id is for the file system. */
+export function replayTitle(entry: IReplayManifestEntry): string {
+  switch (entry.replaySource) {
+    case ReplaySource.Encounter:
+      return entry.encounterName || 'Unnamed Encounter';
+    case ReplaySource.Swarm:
+      return entry.configName || 'Swarm Run';
+    case ReplaySource.PvP:
+      return entry.opponentName ? `Against ${entry.opponentName}` : 'PvP Match';
+    case ReplaySource.Campaign:
+      return 'Campaign Battle';
+    case ReplaySource.Quick:
+      return 'Quick Game';
+  }
 }
 
-function SourceMetadata({
+/** The result as the player saw it; a swarm run has no player. */
+function resultOf({ replaySource, winner }: IReplayManifestEntry): {
+  readonly kind: LogKind;
+  readonly word?: string;
+} {
+  if (!winner) return { kind: 'draw', word: 'No winner' };
+  const won = winner === GameSide.Player;
+  return {
+    kind: won ? 'victory' : 'defeat',
+    word:
+      replaySource === ReplaySource.Swarm
+        ? `${won ? 'Player' : 'Opponent'} side wins`
+        : undefined,
+  };
+}
+
+function ReplayDetails({
   entry,
 }: {
   readonly entry: IReplayManifestEntry;
-}): React.ReactElement {
+}): React.ReactElement | null {
   switch (entry.replaySource) {
+    case ReplaySource.Encounter:
+      return (
+        <span data-testid="replay-meta-encounter">
+          <span data-testid="replay-player-force-summary">
+            {entry.playerForceSummary || 'Unknown force'}
+          </span>{' '}
+          vs{' '}
+          <span data-testid="replay-opponent-summary">
+            {entry.opponentSummary || 'unknown opponent'}
+          </span>{' '}
+          ·{' '}
+          <span data-testid="replay-template-type">
+            {formatAuditEventType(entry.templateType ?? 'custom')}
+          </span>
+        </span>
+      );
     case ReplaySource.Swarm:
       return (
-        <div
-          className="text-text-theme-secondary text-xs"
-          data-testid="replay-meta-swarm"
-        >
-          <div>
-            Config:{' '}
-            <span data-testid="replay-config-name">
-              {entry.configName || '(unknown)'}
-            </span>
-          </div>
-          <div>
-            Seed: <span data-testid="replay-seed">{entry.seed}</span>
-          </div>
-          <div>
-            Batch:{' '}
-            <span data-testid="replay-batch-timestamp">
-              {entry.batchTimestamp}
-            </span>
-          </div>
-        </div>
+        <span data-testid="replay-meta-swarm">
+          Seed <span data-testid="replay-seed">{entry.seed}</span>
+        </span>
       );
     case ReplaySource.Quick:
       return (
-        <div
-          className="text-text-theme-secondary text-xs"
-          data-testid="replay-meta-quick"
-        >
-          <div>
-            AI variant:{' '}
-            <span data-testid="replay-ai-variant">{entry.aiVariant}</span>
-          </div>
-          <div>
-            Player side:{' '}
-            <span data-testid="replay-player-side">{entry.playerSide}</span>
-          </div>
-        </div>
-      );
-    case ReplaySource.PvP:
-      return (
-        <div
-          className="text-text-theme-secondary text-xs"
-          data-testid="replay-meta-pvp"
-        >
-          <div>
-            Opponent:{' '}
-            <span data-testid="replay-opponent-name">
-              {entry.opponentName || '(unknown)'}
-            </span>
-          </div>
-          <div>
-            Match: <span data-testid="replay-match-id">{entry.matchId}</span>
-          </div>
-        </div>
+        <span data-testid="replay-meta-quick">
+          vs{' '}
+          <span data-testid="replay-ai-variant">
+            {entry.aiVariant === 'unknown'
+              ? 'unknown opponent'
+              : entry.aiVariant}
+          </span>
+        </span>
       );
     case ReplaySource.Campaign:
       return (
-        <div
-          className="text-text-theme-secondary text-xs"
-          data-testid="replay-meta-campaign"
-        >
-          <div>
-            Campaign:{' '}
-            <span data-testid="replay-campaign-id">{entry.campaignId}</span>
-          </div>
-          <div>
-            Mission:{' '}
-            <span data-testid="replay-mission-id">{entry.missionId}</span>
-          </div>
-          <div>
-            Difficulty:{' '}
-            <span data-testid="replay-difficulty">{entry.difficulty}</span>
-          </div>
-        </div>
+        <span data-testid="replay-meta-campaign">
+          Difficulty{' '}
+          <span data-testid="replay-difficulty">
+            {formatAuditEventType(entry.difficulty)}
+          </span>
+        </span>
       );
-    case ReplaySource.Encounter:
-      return (
-        <div
-          className="text-text-theme-secondary text-xs"
-          data-testid="replay-meta-encounter"
-        >
-          <div>
-            Encounter:{' '}
-            <span data-testid="replay-encounter-name">
-              {entry.encounterName || '(unnamed)'}
-            </span>
-          </div>
-          <div>
-            Template:{' '}
-            <span data-testid="replay-template-type">
-              {entry.templateType ?? 'Custom'}
-            </span>
-          </div>
-          <div>
-            Player:{' '}
-            <span data-testid="replay-player-force-summary">
-              {entry.playerForceSummary || '(unknown)'}
-            </span>
-          </div>
-          <div>
-            Opponent:{' '}
-            <span data-testid="replay-opponent-summary">
-              {entry.opponentSummary || '(unknown)'}
-            </span>
-          </div>
-        </div>
-      );
-    default: {
-      const _exhaustive: never = entry;
-      return <></>;
-    }
+    case ReplaySource.PvP:
+      return null;
   }
+}
+
+/** One battle: how it ended, its name, who fought, when, and Watch. */
+export function ReplayRow({
+  entry,
+  onWatch,
+}: {
+  readonly entry: IReplayManifestEntry;
+  readonly onWatch: (entry: IReplayManifestEntry) => void;
+}): React.ReactElement {
+  const { kind, word = LOG_KINDS[kind].word } = resultOf(entry);
+  const title = replayTitle(entry);
+  const source = SOURCE_LABELS[libraryTab(entry)];
+  return (
+    <li
+      className="border-border-theme-subtle flex items-center gap-3 border-b py-2"
+      data-testid={`replay-row-${entry.id}`}
+    >
+      <span data-testid="replay-winner">
+        <KindSign kind={kind} word={word} />
+      </span>
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-baseline gap-x-2">
+          <h2
+            className="text-text-theme-primary text-sm font-semibold break-words"
+            data-testid="replay-title"
+          >
+            {title}
+          </h2>
+          {!title.startsWith(source) && (
+            <span
+              className="text-text-theme-secondary text-xs"
+              data-testid="replay-source"
+            >
+              {source}
+            </span>
+          )}
+        </div>
+        <p className="text-text-theme-secondary text-xs break-words">
+          <ReplayDetails entry={entry} />
+        </p>
+        <p className="text-text-theme-secondary text-xs tabular-nums">
+          <span data-testid="replay-created-at">
+            {formatAuditTimestamp(entry.createdAt)}
+          </span>{' '}
+          ·{' '}
+          <span data-testid="replay-turns">{plural(entry.turns, 'turn')}</span>{' '}
+          · BV{' '}
+          <span data-testid="replay-bv-total">
+            {entry.bvTotal?.toLocaleString('en-US') ?? 'not recorded'}
+          </span>
+        </p>
+      </div>
+      <Button
+        onClick={() => onWatch(entry)}
+        leftIcon={<AppIcon name="play" size="inline" />}
+        aria-label={`Watch ${title}`}
+        data-testid={`replay-watch-${entry.id}`}
+      >
+        Watch
+      </Button>
+    </li>
+  );
 }

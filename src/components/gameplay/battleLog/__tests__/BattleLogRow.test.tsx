@@ -66,12 +66,31 @@ it.each<[Partial<IReplayLogRow>, string]>([
     { icon: 'critical', actor: { name: 'Atlas' }, text: 'Heat Sink destroyed' },
     '<warning> Atlas Heat Sink <destroyed>',
   ],
+  [
+    {
+      icon: 'critical',
+      actor: { name: 'Atlas' },
+      text: 'Ammo explosion: LRM 20',
+      result: '40 LT',
+    },
+    '<ammo-explosion> Atlas LRM 20 40 LT',
+  ],
+  [
+    { text: 'Pilot hit', result: '2/6 unconscious' },
+    '<wound> 2/6 <unconscious>',
+  ],
+  [
+    { text: 'Game ended · Player wins', result: 'turn limit' },
+    '<info> Game ended · <trophy> <time-up>',
+  ],
 ])('says it with icons: %#', (fields, expected) => {
   const { container } = render(<BattleLogRow row={row(fields)} />);
   expect(seen(container)).toBe(expected);
   // Every word is still there for a screen reader.
-  for (const words of [fields.text, fields.result ?? ''])
-    expect(container.textContent!.replace(/\s+/g, ' ')).toContain(words);
+  for (const words of [fields.text ?? '', fields.result ?? ''])
+    expect(container.textContent!.replace(/\s+/g, ' ')).toContain(
+      words.replace(':', ''),
+    );
   expect(container.firstElementChild).toHaveAttribute(
     'title',
     'The whole sentence',

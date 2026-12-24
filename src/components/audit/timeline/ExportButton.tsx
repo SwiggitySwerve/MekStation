@@ -6,6 +6,7 @@
 import React, { useState, useRef, useCallback, useEffect } from 'react';
 
 import { AppIcon } from '@/components/ui/AppIcon';
+import { Button } from '@/components/ui/Button';
 import { type IBaseEvent } from '@/types/events';
 import { logger } from '@/utils/logger';
 
@@ -20,7 +21,7 @@ const COPY_FEEDBACK_DURATION_MS = 2000;
 // =============================================================================
 
 export interface ExportButtonProps {
-  /** How many events an export holds */
+  /** How many events an export holds; without any there is no button. */
   count: number;
   /** Reads the events when the player exports them */
   readEvents: () => readonly IBaseEvent[];
@@ -119,13 +120,11 @@ export function ExportButton({
   readEvents,
   filename = 'events-export',
   className = '',
-}: ExportButtonProps): React.ReactElement {
+}: ExportButtonProps): React.ReactElement | null {
   const [isOpen, setIsOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
-
-  const isDisabled = count === 0;
 
   // Close dropdown when clicking outside
   useEffect(() => {
@@ -161,13 +160,6 @@ export function ExportButton({
     return undefined;
   }, [copied]);
 
-  // Toggle dropdown
-  const handleToggle = useCallback(() => {
-    if (!isDisabled) {
-      setIsOpen((prev) => !prev);
-    }
-  }, [isDisabled]);
-
   // Export as JSON
   const handleExportJson = useCallback(() => {
     const json = eventsToJson(readEvents());
@@ -194,19 +186,20 @@ export function ExportButton({
     }
   }, [readEvents]);
 
+  if (count === 0) return null;
+
   return (
     <div className={`relative inline-block ${className}`}>
       {/* Trigger Button */}
-      <button
+      <Button
         ref={buttonRef}
-        onClick={handleToggle}
-        disabled={isDisabled}
-        className={`bg-surface-raised hover:bg-border-theme border-border-theme inline-flex items-center justify-center gap-2 rounded-lg border px-3 py-1.5 text-sm font-medium text-slate-300 transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${isOpen ? 'ring-accent/30 ring-2' : ''} `}
+        onClick={() => setIsOpen((open) => !open)}
+        aria-expanded={isOpen}
+        leftIcon={<AppIcon name="download" size="inline" />}
+        rightIcon={<AppIcon name="chevron-down" size="inline" />}
       >
-        <AppIcon name="download" size="inline" />
-        Export ({count})
-        <AppIcon name="chevron-down" size="inline" />
-      </button>
+        Export
+      </Button>
 
       {/* Dropdown Menu */}
       {isOpen && (

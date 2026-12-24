@@ -1,42 +1,42 @@
-interface TimestampFormatOptions {
-  readonly compact?: boolean;
-  readonly fallbackToInput?: boolean;
-  readonly includeSeconds?: boolean;
-}
+const NAMES: Readonly<Record<string, string>> = {
+  PendingOutcomeAdded: 'Battle Result Waiting',
+};
+const INITIALS = /\b(?:xp|psr|ams|emp|vtol)\b/gi;
 
+/**
+ * What kind of event it is, in words: "initiative_order_set" and
+ * "InitiativeOrderSet" both read "Initiative Order Set".
+ */
 export function formatAuditEventType(type: string): string {
-  const shortType = type.includes('.')
-    ? type.split('.').slice(1).join('.')
-    : type;
-
-  return shortType
-    .replace(/[_-]/g, ' ')
-    .replace(/\b\w/g, (c) => c.toUpperCase());
+  return (
+    NAMES[type] ??
+    type
+      .replace(/^(?:campaign|game|meta)\./, '')
+      .replace(/([a-z])(?=[A-Z])/g, '$1 ')
+      .replace(/[._-]+/g, ' ')
+      .replace(/\b\w/g, (letter) => letter.toUpperCase())
+      .replace(INITIALS, (word) => word.toUpperCase())
+  );
 }
 
-export function formatAuditTimestamp(
-  timestamp: string,
-  {
-    compact = false,
-    fallbackToInput = false,
-    includeSeconds = false,
-  }: TimestampFormatOptions = {},
-): string {
-  const date = new Date(timestamp);
-  if (fallbackToInput && isNaN(date.getTime())) return timestamp;
+const WHEN = { hour: '2-digit', minute: '2-digit' } as const;
+const DAY = { month: 'short', day: 'numeric', year: 'numeric' } as const;
 
-  if (compact) {
-    return date.toLocaleTimeString('en-US', {
-      hour: '2-digit',
-      minute: '2-digit',
-    });
-  }
+/** The clock on the wall when something was written. */
+export function formatAuditTime(timestamp: string): string {
+  return new Date(timestamp).toLocaleTimeString('en-US', WHEN);
+}
 
-  return date.toLocaleString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    ...(includeSeconds ? { second: '2-digit' as const } : {}),
+/** The same with its day. */
+export function formatAuditTimestamp(timestamp: string): string {
+  return new Date(timestamp).toLocaleString('en-US', { ...DAY, ...WHEN });
+}
+
+/** A campaign day ("3025-01-25") or the day of a timestamp: "Jan 25, 3025". */
+export function formatAuditDay(date: string): string {
+  return new Date(date).toLocaleDateString('en-US', {
+    ...DAY,
+    // A campaign day has no hour, so no time zone may move it.
+    ...(date.includes('T') ? {} : { timeZone: 'UTC' }),
   });
 }

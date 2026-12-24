@@ -165,19 +165,16 @@ try {
   process.exit(1);
 }
 
-// Step 3: Prepare an Electron-only Next.js standalone copy and rebuild native modules
-// there. Root `.next/standalone` must stay plain-Node compatible for `npm run start`.
-console.log(
-  '🧩 Step 3: Preparing Electron standalone native modules (isolated ABI copy)...',
-);
+// Step 3: Copy the Next.js standalone output for packing and check it under Electron
+console.log('🧩 Step 3: Preparing the standalone copy for Electron...');
 try {
   execSync('npm run rebuild:next-standalone', {
     cwd: desktopDir,
     stdio: 'inherit',
   });
-  console.log('✅ Electron standalone native rebuild complete\n');
+  console.log('✅ Electron standalone copy ready\n');
 } catch (error) {
-  console.error('❌ Electron standalone native rebuild failed');
+  console.error('❌ Electron standalone copy failed');
   process.exit(1);
 }
 
