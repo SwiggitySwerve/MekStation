@@ -33,6 +33,7 @@ import {
   ClearWeaponJamIntentSchema,
   SwitchEquipmentIntentSchema,
   UnitOrderIntentSchema,
+  C3NetworkIntentSchema,
   MoveIntentSchema,
   type IIntentPayload,
 } from '@/types/multiplayer/Protocol';
@@ -101,6 +102,11 @@ export interface ISwitchEquipmentPayload {
 export interface IUnitOrderPayload {
   readonly unitId: string;
   readonly order: UnitOrder;
+}
+
+export interface IChooseC3NetworkPayload {
+  readonly unitId: string;
+  readonly peerId: string | null;
 }
 
 export interface ISwitchStealthArmorPayload {
@@ -239,6 +245,13 @@ export function unitOrderIntent(
   return { type: 'giveUnitOrder', payload, authorPeerId };
 }
 
+export function chooseC3NetworkIntent(
+  authorPeerId: string,
+  payload: IChooseC3NetworkPayload,
+): IGameIntent {
+  return { type: 'chooseC3Network', payload, authorPeerId };
+}
+
 export function declareAttackIntent(
   authorPeerId: string,
   payload: IDeclareAttackPayload,
@@ -345,8 +358,12 @@ const SERVER_INTENT_MAPPERS: Partial<
   clearTurretJam: (payload) => toUnitIntent(payload, 'ClearTurretJam'),
   clearWeaponJam: toClearWeaponJamIntent,
   switchStealthArmor: toSwitchStealthArmorIntent,
-  switchEquipment: toSwitchEquipmentIntent,
-  giveUnitOrder: toUnitOrderIntent,
+  switchEquipment: (payload) =>
+    parsedAs('SwitchEquipment', SwitchEquipmentIntentSchema)(payload),
+  giveUnitOrder: (payload) =>
+    parsedAs('UnitOrder', UnitOrderIntentSchema)(payload),
+  chooseC3Network: (payload) =>
+    parsedAs('ChooseC3Network', C3NetworkIntentSchema)(payload),
   declareAttack: toAttackIntent,
   declarePhysical: toPhysicalIntent,
   requestSpot: toRequestSpotIntent,
@@ -439,18 +456,16 @@ function toClearWeaponJamIntent(payload: unknown): IIntentPayload | null {
   return result.success ? result.data : null;
 }
 
-function toSwitchEquipmentIntent(payload: unknown): IIntentPayload | null {
-  const result = SwitchEquipmentIntentSchema.safeParse(
-    isRecord(payload) ? { ...payload, kind: 'SwitchEquipment' } : payload,
-  );
-  return result.success ? result.data : null;
-}
-
-function toUnitOrderIntent(payload: unknown): IIntentPayload | null {
-  const result = UnitOrderIntentSchema.safeParse(
-    isRecord(payload) ? { ...payload, kind: 'UnitOrder' } : payload,
-  );
-  return result.success ? result.data : null;
+/** A payload that needs only its kind added to satisfy its intent schema. */
+function parsedAs(
+  kind: IIntentPayload['kind'],
+  schema: {
+    safeParse(input: unknown): { success: boolean; data?: IIntentPayload };
+  },
+): ServerIntentMapper {
+  return (payload) =>
+    schema.safeParse(isRecord(payload) ? { ...payload, kind } : payload).data ??
+    null;
 }
 
 function toSwitchStealthArmorIntent(payload: unknown): IIntentPayload | null {

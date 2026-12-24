@@ -58,6 +58,7 @@ import type {
 import type {
   IFacingChangedPayload,
   IStealthArmorSwitchedPayload,
+  IC3NetworkChosenPayload,
   IUnitOrderGivenPayload,
   IAttackLockedPayload,
   IMovementDeclaredPayload,
@@ -734,6 +735,7 @@ export type GameEventPayload =
   | IRadicalHeatSinksCheckedPayload
   | ICoolingFlawCheckedPayload
   | IUnitOrderGivenPayload
+  | IC3NetworkChosenPayload
   | IAttackDeclaredPayload
   | IAttackLockedPayload
   | IAttacksRevealedPayload

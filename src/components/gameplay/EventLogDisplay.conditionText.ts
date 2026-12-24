@@ -23,6 +23,7 @@ import {
   type IWeaponJamChangedPayload,
   type UnitOrder,
   type IEquipmentSwitchedPayload,
+  type IC3NetworkChosenPayload,
   type IBlueShieldCheckedPayload,
   type IRadicalHeatSinksCheckedPayload,
   type ICoolingFlawCheckedPayload,
@@ -234,6 +235,13 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
       p.on
         ? 'Stealth armor on from next turn'
         : 'Stealth armor off from next turn',
+  ),
+  [GameEventType.C3NetworkChosen]: condition<IC3NetworkChosenPayload>(
+    'C3 network',
+    (p, name) =>
+      p.peerId === null
+        ? `${name(p.unitId)} leaves its C3 network`
+        : `${name(p.unitId)} links with ${name(p.peerId)}`,
   ),
   [GameEventType.UnitOrderGiven]: condition<IUnitOrderGivenPayload>(
     'Unit order',

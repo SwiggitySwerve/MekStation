@@ -43,6 +43,7 @@ export type CombatMovementEventType =
   | GameEventType.FacingChanged
   | GameEventType.StealthArmorSwitched
   | GameEventType.UnitOrderGiven
+  | GameEventType.C3NetworkChosen
   | GameEventType.EquipmentSwitched
   | GameEventType.BlueShieldChecked
   | GameEventType.RadicalHeatSinksChecked
@@ -310,6 +311,9 @@ const COMBAT_MOVEMENT_PAYLOAD_SCHEMAS = {
     .strict(),
   [GameEventType.UnitOrderGiven]: z
     .object({ unitId: z.string(), order: z.enum(UNIT_ORDERS) })
+    .strict(),
+  [GameEventType.C3NetworkChosen]: z
+    .object({ unitId: z.string(), peerId: z.string().nullable() })
     .strict(),
   [GameEventType.EquipmentSwitched]: z
     .object({

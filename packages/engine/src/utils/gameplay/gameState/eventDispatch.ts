@@ -52,11 +52,13 @@ import {
   type IUnitStuckPayload,
   type IStealthArmorSwitchedPayload,
   type IUnitOrderGivenPayload,
+  type IC3NetworkChosenPayload,
   type IWeaponJamChangedPayload,
   type IWithdrawalDeclaredPayload,
 } from '@/types/gameplay';
 
 import { removeSquadSwarmState } from '../attackLinks';
+import { applyC3NetworkChosen } from '../c3Network/order';
 import { withTargetHeat } from '../damage/targetHeat';
 import { applyCoolingFlawChecked } from '../flawedCooling';
 import {
@@ -272,6 +274,8 @@ const EVENT_HANDLERS: Partial<Record<GameEventType, EventHandler>> = {
   ),
   [GameEventType.StealthArmorSwitched]:
     withPayload<IStealthArmorSwitchedPayload>(applyStealthArmorSwitched),
+  [GameEventType.C3NetworkChosen]:
+    withPayload<IC3NetworkChosenPayload>(applyC3NetworkChosen),
   [GameEventType.UnitOrderGiven]:
     withPayload<IUnitOrderGivenPayload>(applyUnitOrderGiven),
   [GameEventType.FacingChanged]:

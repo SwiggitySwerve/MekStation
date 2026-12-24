@@ -98,6 +98,7 @@ export enum GameEventType {
   RadicalHeatSinksChecked = 'radical_heat_sinks_checked',
   CoolingFlawChecked = 'cooling_flaw_checked',
   UnitOrderGiven = 'unit_order_given',
+  C3NetworkChosen = 'c3_network_chosen',
 
   // Combat events
   AttackDeclared = 'attack_declared',
@@ -429,6 +430,7 @@ export const GAME_INTENT_TYPES = [
   'switchStealthArmor',
   'switchEquipment',
   'giveUnitOrder',
+  'chooseC3Network',
   'declareAttack',
   'declarePhysical',
   'requestSpot',

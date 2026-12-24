@@ -52,6 +52,7 @@ import {
   type VibroClawDispatchResult,
 } from '@/utils/gameplay/battlearmor/vibroClawDispatch';
 import { assertBattleOpeningMatches } from '@/utils/gameplay/battleOpening';
+import { chooseC3Network } from '@/utils/gameplay/c3Network/order';
 import { orderEquipmentSwitch } from '@/utils/gameplay/equipmentSwitch';
 import {
   createGameSession,
@@ -797,6 +798,12 @@ export class InteractiveSession
     assertActiveUnit(this.session, unitId);
     this.assertActiveForAction();
     this.session = giveUnitOrder(this.session, unitId, order);
+  };
+
+  /** Who the unit links with, before its side first moves (`c3Network/order`). */
+  chooseC3Network = (unitId: string, peerId: string | null): void => {
+    this.assertActiveForAction();
+    this.session = chooseC3Network(this.session, unitId, peerId);
   };
 
   /** Takes effect next turn; the unit's activation goes on. */

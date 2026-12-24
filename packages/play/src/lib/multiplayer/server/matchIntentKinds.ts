@@ -22,6 +22,7 @@ export const MATCH_INTENT_KINDS = {
   SwitchStealthArmor: { route: 'engine' },
   SwitchEquipment: { route: 'engine' },
   UnitOrder: { route: 'engine' },
+  ChooseC3Network: { route: 'engine' },
   Attack: { route: 'engine' },
   Physical: { route: 'engine' },
   RequestSpot: { route: 'engine' },

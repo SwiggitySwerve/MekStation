@@ -116,6 +116,11 @@ const UNIT_ORDERS: {
     on: true,
   }),
   SwitchEquipment: (unitId) => ({ kind: 'SwitchEquipment', unitId, on: true }),
+  ChooseC3Network: (unitId) => ({
+    kind: 'ChooseC3Network',
+    unitId,
+    peerId: null,
+  }),
   UnitOrder: (unitId) => ({
     kind: 'UnitOrder',
     unitId,

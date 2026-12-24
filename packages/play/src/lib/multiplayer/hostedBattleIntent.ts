@@ -5,6 +5,7 @@ import {
   activateMovementEnhancementIntent,
   clearTurretJamIntent,
   clearWeaponJamIntent,
+  chooseC3NetworkIntent,
   concedeIntent,
   declareAttackIntent,
   declareMovementIntent,
@@ -44,6 +45,10 @@ export function hostedBattleIntent(
     case 'SwitchEquipment': {
       const { unitId, on, weaponId } = order;
       return switchEquipmentIntent(peer, { unitId, on, weaponId });
+    }
+    case 'ChooseC3Network': {
+      const { unitId, peerId } = order;
+      return chooseC3NetworkIntent(peer, { unitId, peerId });
     }
     case 'UnitOrder': {
       const { unitId, order: given } = order;

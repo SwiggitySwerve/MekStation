@@ -111,6 +111,7 @@ export const REPLAY_INPUT_PROVENANCE_MANIFEST = {
   [GameEventType.MovementEnhancementActivated]: NONE,
   [GameEventType.StealthArmorSwitched]: NONE,
   [GameEventType.UnitOrderGiven]: NONE,
+  [GameEventType.C3NetworkChosen]: NONE,
   [GameEventType.EquipmentSwitched]: NONE,
   [GameEventType.BlueShieldChecked]: NONE,
   [GameEventType.RadicalHeatSinksChecked]: NONE,

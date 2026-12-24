@@ -217,6 +217,12 @@ export const UnitOrderIntentSchema = z.object({
   order: z.enum(UNIT_ORDERS),
 });
 
+export const C3NetworkIntentSchema = z.object({
+  kind: z.literal('ChooseC3Network'),
+  unitId: z.string().min(1),
+  peerId: z.string().min(1).nullable(),
+});
+
 export const SwitchEquipmentIntentSchema = z.object({
   kind: z.literal('SwitchEquipment'),
   unitId: z.string().min(1),
@@ -404,6 +410,7 @@ export const IntentPayloadSchema = z.discriminatedUnion('kind', [
   SwitchStealthArmorIntentSchema,
   SwitchEquipmentIntentSchema,
   UnitOrderIntentSchema,
+  C3NetworkIntentSchema,
   AttackIntentSchema,
   PhysicalIntentSchema,
   RequestSpotIntentSchema,

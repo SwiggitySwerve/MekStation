@@ -50,7 +50,7 @@ const EMPTY_EVALUATION: SideEvaluation = {
   denials: [],
 };
 
-function c3RolesForUnit(unit: IUnitGameState): readonly C3UnitRole[] {
+export function c3RolesForUnit(unit: IUnitGameState): readonly C3UnitRole[] {
   const roles = new Set(unit.c3Equipment?.map((equipment) => equipment.role));
   if (hasBoostedCommImplantC3iAccess(unit)) {
     roles.add('c3i');
@@ -62,7 +62,7 @@ function hasBoostedCommImplantC3iAccess(unit: IUnitGameState): boolean {
   return hasSPA(unitAbilityIds(unit), 'boost_comm_implant');
 }
 
-function buildC3Member(
+export function buildC3Member(
   unitId: string,
   unit: IUnitGameState,
   role: C3UnitRole,

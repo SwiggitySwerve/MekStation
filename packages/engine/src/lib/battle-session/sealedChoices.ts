@@ -29,9 +29,12 @@ export const MATCH_WIRE_SEALED_DECLARATION_TYPES = new Set<GameEventType>([
   GameEventType.MovementDeclared,
   GameEventType.AttackDeclared,
   GameEventType.PhysicalAttackDeclared,
+  // Never revealed: no phase close offers it (`phaseForDeclaration`).
+  GameEventType.C3NetworkChosen,
 ]);
 
 type SealedDeclarationType =
+  | GameEventType.C3NetworkChosen
   | GameEventType.MovementDeclared
   | GameEventType.AttackDeclared
   | GameEventType.PhysicalAttackDeclared;
@@ -93,6 +96,11 @@ export function createSealedChoiceReveal(
 ) {
   const closesAt = finalizationEvents(events, visibleThroughSequence);
   const lockFor = movementLockLookup(events, visibleThroughSequence);
+  const ended = events.some(
+    (event) =>
+      event.type === GameEventType.GameEnded &&
+      event.sequence <= visibleThroughSequence,
+  );
   /**
    * `canSeeLock` is absent when the audience is unknown: no early reveal.
    * `canSeeFinalized` is absent when the phase close is public to everyone;
@@ -107,6 +115,10 @@ export function createSealedChoiceReveal(
     if (declaration === null || !isMatchWireSealedDeclaration(declaration)) {
       return false;
     }
+    // A C3 choice stays with its side until the battle is over. Under fog
+    // (`canSeeFinalized` given) it is never opened.
+    if (declaration.type === GameEventType.C3NetworkChosen)
+      return canSeeFinalized === undefined && ended;
     const declarationPhase = phaseForDeclaration(declaration.type);
     if (declarationPhase === null) return false;
     // Replay consults exactly the closes that offered this order live.
@@ -166,7 +178,8 @@ export function sealedDeclarationsRevealedBy(
       event.sequence < revealEvent.sequence &&
       event.turn === revealEvent.turn &&
       event.phase === finalizedPhase &&
-      isMatchWireSealedDeclaration(event),
+      // No phase close offers a C3 choice, which is not a phase's order.
+      phaseForDeclaration(event.type) === finalizedPhase,
   );
 }
 

@@ -94,6 +94,9 @@ const ENGINE_INTENT_HANDLERS: EngineIntentHandlers = {
   SwitchEquipment: (session, intent) => {
     session.switchEquipment(intent.unitId, intent.on, intent.weaponId);
   },
+  ChooseC3Network: (session, intent) => {
+    session.chooseC3Network(intent.unitId, intent.peerId);
+  },
   UnitOrder: (session, intent) => {
     session.giveUnitOrder(intent.unitId, intent.order);
   },

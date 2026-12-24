@@ -83,6 +83,7 @@ export const MATCH_WIRE_V2_DECISIONS = {
   [GameEventType.FacingChanged]: PUBLIC,
   [GameEventType.StealthArmorSwitched]: PUBLIC,
   [GameEventType.UnitOrderGiven]: PUBLIC,
+  [GameEventType.C3NetworkChosen]: SEALED_TO_ACTOR_UNTIL_REVEALED,
   [GameEventType.EquipmentSwitched]: PUBLIC,
   [GameEventType.BlueShieldChecked]: PUBLIC,
   [GameEventType.RadicalHeatSinksChecked]: PUBLIC,
