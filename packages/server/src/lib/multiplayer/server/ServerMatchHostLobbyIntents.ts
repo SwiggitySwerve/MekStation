@@ -71,6 +71,14 @@ export interface IServerMatchHostLobbyContext extends IServerMatchHostCaptureCon
   readonly unattendedSlots: readonly string[];
   /** Whether the player has an open connection to this match. */
   readonly isConnected: (playerId: string) => boolean;
+  /**
+   * End the game through the journal: `side` loses, or nobody when it is
+   * null. Resolves to null when this match does not use the journal.
+   */
+  readonly commitConcession: (
+    envelope: Pick<IIntent, 'playerId' | 'intentId'>,
+    side: GameSide | null,
+  ) => Promise<readonly IServerMessage[] | null>;
 }
 
 /** A launch refused because a seated player has no connection. */
@@ -251,7 +259,7 @@ export async function handleLobbyIntent(
         ),
       );
     }
-    return handleMissingSideForfeit(ctx, meta, envelope.intentId);
+    return handleMissingSideForfeit(ctx, meta, envelope);
   }
 
   // A take-over changes who commands a unit, never who sits in the seat, so
@@ -423,8 +431,9 @@ function losingSide(
 async function handleMissingSideForfeit(
   ctx: IServerMatchHostLobbyContext,
   meta: ForfeitMeta,
-  intentId?: string,
+  envelope: Pick<IIntent, 'playerId' | 'intentId'>,
 ): Promise<readonly IServerMessage[]> {
+  const { intentId } = envelope;
   const out: IServerMessage[] = [];
   const forfeit = losingSide(ctx, meta);
   if ('refusal' in forfeit) {
@@ -436,6 +445,13 @@ async function handleMissingSideForfeit(
     );
     ctx.sendRefusal(err);
     return [err];
+  }
+
+  const committed = await ctx.commitConcession(envelope, forfeit.side);
+  if (committed !== null) {
+    if (!committed.some((message) => message.kind === 'Error'))
+      ctx.pendingPeers.clearAll();
+    return committed;
   }
 
   ctx.pendingPeers.clearAll();

@@ -604,6 +604,27 @@ const cases: Case[] = [
     code: 'INVALID_INTENT',
     prepare: (_, i) => {
       i.intent = { kind: 'ForfeitMatch' };
+      forfeitDue();
+      jest.mocked(decisions.decideCommandBatch).mockImplementation(() => {
+        throw new Error(RAW);
+      });
+    },
+  },
+  {
+    name: 'forfeit persistence exception',
+    code: 'STORE_FAILURE',
+    prepare: ({ store }, i) => {
+      i.intent = { kind: 'ForfeitMatch' };
+      forfeitDue();
+      jest.spyOn(store, 'appendCommandBatch').mockRejectedValue(new Error(RAW));
+    },
+  },
+  {
+    name: 'unjournaled forfeit engine exception',
+    code: 'INVALID_INTENT',
+    unjournaled: true,
+    prepare: (_, i) => {
+      i.intent = { kind: 'ForfeitMatch' };
       forfeitDue((session) => {
         jest.spyOn(session, 'concede').mockImplementation(() => {
           throw new Error(RAW);
@@ -612,8 +633,9 @@ const cases: Case[] = [
     },
   },
   {
-    name: 'forfeit persistence exception',
+    name: 'unjournaled forfeit persistence exception',
     code: 'STORE_FAILURE',
+    unjournaled: true,
     prepare: ({ store }, i) => {
       i.intent = { kind: 'ForfeitMatch' };
       forfeitDue();
@@ -697,7 +719,7 @@ describe('hosted refusal privacy with two players and a spectator', () => {
         if (key !== sender) expect(socket.frames).toEqual([]);
         expect(JSON.stringify(socket.frames)).not.toContain(RAW);
       }
-      if (name !== 'forfeit persistence exception')
+      if (name !== 'unjournaled forfeit persistence exception')
         expect(f.host.getSessionForTests().events.length).toBe(before);
       expect(logs).toHaveBeenCalledWith(
         '[multiplayer] intent refused',

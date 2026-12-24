@@ -17,6 +17,8 @@ import { missionSlotId } from '@/lib/multiplayer/unitCommand';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import { nowIso } from '@/types/multiplayer/Protocol';
 
+import type { IServerMatchHostLobbyContext } from './ServerMatchHostLobbyIntents';
+
 import { intentRefusalMessage } from './intentRefusal';
 
 export interface IServerMatchHostReconnectContext extends IServerMatchHostCaptureContext {
@@ -38,6 +40,10 @@ export interface IServerMatchHostReconnectContext extends IServerMatchHostCaptur
    * False when nobody is left on their side to do so.
    */
   readonly takeOverUnits?: (playerId: string) => boolean;
+  readonly commitConcession: IServerMatchHostLobbyContext['commitConcession'];
+  readonly isConnected: IServerMatchHostLobbyContext['isConnected'];
+  /** Run after the orders already accepted, on the current game. */
+  readonly queueTimeout: (run: () => Promise<void>) => void;
 }
 
 export interface IPauseCauses {
@@ -142,7 +148,7 @@ export function handleGraceTimeout(
     playerId: entry.playerId,
   };
   ctx.broadcast(msg);
-  void completeExpiredPendingMatch(ctx, entry.playerId);
+  ctx.queueTimeout(() => completeExpiredPendingMatch(ctx, entry.playerId));
 }
 
 /**
@@ -206,7 +212,6 @@ async function completeExpiredPendingMatch(
   if (ctx.closed) return;
   ctx.pendingPeers.clearAll();
   ctx.setPaused(false);
-  ctx.installFreshCapture();
 
   // Resolve which game side to concede so the surviving players win.
   let concededSide: GameSide | null = null;
@@ -220,6 +225,20 @@ async function completeExpiredPendingMatch(
     concededSide = null;
   }
 
+  const committed = await ctx.commitConcession(
+    { playerId: 'server:reconnect-timeout' },
+    concededSide,
+  );
+  if (committed !== null) {
+    if (!committed.some((message) => message.kind === 'Error'))
+      await ctx.closeMatch();
+    // The end was not stored: wait for the player once more, then try again.
+    else if (!ctx.isConnected(timedOutPlayerId))
+      await maybeMarkPlayerPending(ctx, timedOutPlayerId);
+    return;
+  }
+
+  ctx.installFreshCapture();
   try {
     if (concededSide != null) {
       // Normal outcome path — concede the timed-out player's side.

@@ -315,7 +315,15 @@ describe('POST /api/encounters/:id/hosted-link', () => {
     expect(encounter(encounterId).status).toBe(EncounterStatus.Launched);
 
     // The durable log ended, but completion ran before this link existed.
-    await fixture.store.appendEvent(matchId, ended);
+    expect(
+      await fixture.store.appendCommandBatch(matchId, {
+        commandId: 'forfeit',
+        actorId: fixture.host.playerId,
+        expectedRevision: ended.sequence,
+        events: [ended],
+        journalAuthorityCommand: true,
+      }),
+    ).toMatchObject({ kind: 'committed' });
     const repaired = await link(encounterId, bodyFor(matchId));
     expect(repaired.body).toMatchObject({
       status: 'completed',
