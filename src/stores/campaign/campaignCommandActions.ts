@@ -34,6 +34,7 @@ import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExten
 import type { ICampaignLoan } from '@/types/campaign/CampaignLoan';
 import type { IContract, IMission } from '@/types/campaign/Mission';
 
+import { partOrderRefusal } from '@/lib/campaign/acquisition/orderableParts';
 import {
   addRequest,
   removeRequest,
@@ -200,7 +201,9 @@ export function addAcquisitionRequest(
     const partId = partIdFor(params.partId?.trim() || partName);
     const price = companyPartPrice(campaign, partId, params.quantity);
     const refusal =
-      orderChangeRefusal(campaign) ?? orderPriceRefusal(campaign, price);
+      orderChangeRefusal(campaign) ??
+      partOrderRefusal(campaign, partId) ??
+      orderPriceRefusal(campaign, price);
     if (refusal) {
       result = { applied: false, reason: refusal };
       return null;

@@ -32,6 +32,7 @@ import {
   getSQLiteService,
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
+import { AvailabilityRating } from '@/types/campaign/acquisition/acquisitionTypes';
 
 import { useCampaignE2eEnvironment } from './campaignE2eEnvironment';
 
@@ -226,6 +227,59 @@ describe.each([
       expect(receipt?.head).toEqual({ kind: 'snapshot', version: 1 });
       expect(readCampaignMigrationMarker(id).kind).toBe('not_found');
     }
+  });
+
+  it("refuses a new order the campaign's options rule out", async () => {
+    const id = `orders-${mode}`;
+    const base = envelopeFor(id);
+    const order = (orderId: string, partId: string) => ({
+      id: orderId,
+      partId,
+      partName: partId,
+      quantity: 1,
+      availability: AvailabilityRating.D,
+      isConsumable: false,
+      status: 'pending' as const,
+      attempts: 0,
+    });
+    const withOrders = (
+      items: ReturnType<typeof order>[],
+      allowClanEquipment = false,
+    ): SerializedCampaign => ({
+      ...base,
+      body: {
+        ...base.body,
+        options: {
+          ...base.body.options,
+          useAcquisitionSystem: true,
+          limitByYear: false,
+          techLevel: 3,
+          allowClanEquipment,
+        },
+        shoppingList: { items },
+      },
+    });
+    const old = order('old', 'clan-er-ppc');
+    const typed = order('typed', 'Gizmo');
+    const added = order('added', 'clan-er-ppc');
+    expect((await put(id, withOrders([old]), 0)).res._getStatusCode()).toBe(
+      200,
+    );
+    const refused = await put(id, withOrders([old, added]), 1);
+    expect(refused.res._getStatusCode()).toBe(403);
+    expect(refused.res._getJSONData()).toMatchObject({
+      kind: 'refused',
+      code: 'PART_NOT_ALLOWED',
+    });
+    // The older order and a name the catalog does not know stay valid.
+    expect(
+      (await put(id, withOrders([old, typed]), 1)).res._getStatusCode(),
+    ).toBe(200);
+    expect(
+      (
+        await put(id, withOrders([old, typed, added], true), 2)
+      ).res._getStatusCode(),
+    ).toBe(200);
   });
 
   it('rolls the whole create back when the rules transition fails', async () => {

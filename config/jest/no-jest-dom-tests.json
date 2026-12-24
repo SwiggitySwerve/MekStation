@@ -1787,6 +1787,7 @@
   "packages/play/src/lib/campaign/__tests__/refitPrestigeIntegration.test.ts",
   "packages/play/src/lib/campaign/acquisition/__tests__/acquisitionRoll.test.ts",
   "packages/play/src/lib/campaign/acquisition/__tests__/deliveryTime.test.ts",
+  "packages/play/src/lib/campaign/acquisition/__tests__/orderableParts.test.ts",
   "packages/play/src/lib/campaign/acquisition/__tests__/planetaryModifiers.test.ts",
   "packages/play/src/lib/campaign/acquisition/__tests__/shoppingList.test.ts",
   "packages/play/src/lib/campaign/activity/__tests__/campaignActivityProjection.test.ts",

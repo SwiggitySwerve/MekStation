@@ -1,10 +1,11 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 
 import { AcquisitionsPanel } from '@/components/campaign/command/AcquisitionsPanel';
 import { PartsStoresPanel } from '@/components/campaign/command/PartsStoresPanel';
 import { useDayWarningGate } from '@/components/campaign/useDayWarningGate';
 import { useStarMap } from '@/components/campaign/useStarMap';
 import { calculateAcquisitionTN } from '@/lib/campaign/acquisition/acquisitionRoll';
+import { orderableParts } from '@/lib/campaign/acquisition/orderableParts';
 import { acquisitionModifiers } from '@/lib/campaign/acquisition/planetaryModifiers';
 import {
   companyPartPrice,
@@ -48,6 +49,9 @@ export default function AcquisitionsPage(): React.ReactElement {
   const needsStarMap = shell.campaign?.options.planetAffectsParts === true;
   const { map } = useStarMap(needsStarMap);
   const canRate = !needsStarMap || typeof map !== 'string';
+
+  const loaded = shell.campaign;
+  const parts = useMemo(() => (loaded ? orderableParts(loaded) : []), [loaded]);
 
   const pendingPage = renderPendingCampaignPage(shell, ACQUISITIONS_LOADING);
   if (pendingPage) return pendingPage;
@@ -114,6 +118,7 @@ export default function AcquisitionsPage(): React.ReactElement {
     <CampaignPageFrameFromShell shell={shell} frame={frame}>
       {feedback ?? (
         <AcquisitionsPanel
+          parts={parts}
           shoppingList={shoppingList}
           partsInventory={partsInventory}
           repairNeeds={partsNeeded(

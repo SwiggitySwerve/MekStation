@@ -39,16 +39,18 @@ Take an item off when it is built. Add one when you leave something undone.
 
 ## Campaign
 
-- **Campaign options not on the Options page.** Twenty-two saved options have no control, because what they steer is missing or incomplete. Add each to the page with the system it needs. _Where:_ `packages/engine/src/types/campaign/options/workingOptions.ts`, `packages/engine/src/types/campaign/CampaignOptions.ts`.
+- **Campaign options not on the Options page.** Nineteen saved options have no control, because what they steer is missing or incomplete. Add each to the page with the system it needs. _Where:_ `packages/engine/src/types/campaign/options/workingOptions.ts`, `packages/engine/src/types/campaign/CampaignOptions.ts`.
   - Injuries, doctors and pilot death: `medicalSystem`, `useRandomInjuries`, `pilotDeathChance`, `autoEject`.
   - Birth dates, service time and secondary roles: `retirementAge`, `trackTimeInService`.
   - Edge: `useEdge`. A battle does not read the option.
   - Force commanders: `requireForceCommanders`. A campaign commander can be named, a force has none.
   - Contract battles: `useCombatTeams`.
   - Companies: `maxLancesPerCompany`. A campaign can only make lances.
-  - A parts list to order from, in place of a typed name: `techLevel`, `limitByYear`, `allowClanEquipment`, `useFactionRules`.
+  - Introduction dates of each faction: `useFactionRules` (MekHQ's `factionIntroDate`). The equipment catalog has one date, and a Clan date for 19 items.
   - Campaign rules inside a battle: `trackAmmunition`, `useAutoResolve`, `autoResolveCasualtyRate`.
   - Nothing to build: `xpPerMission` and `xpPerKill` are older names of two options that are on the page (`scenarioXP`, `killXPAward`), `startingFunds` is spent when the campaign starts, `maxLoanPercent` has no rule in MekHQ, and dates already follow the reader's own format (`dateFormat`).
+- **Ordering parts, the rest.** The player still picks a part's availability, because the catalog has none. 499 catalog items are marked unofficial and count as experimental, CASE and Artemis IV among them. The list has no ammunition: a repair takes rounds of one unit's own bin, never a catalog round from stores. Refits and the unit market do not follow Highest Technology Level and Allow Clan Equipment, as they do in MekHQ (`RefitPurchaseCheck.java`, `AbstractUnitMarket.java:200`). _Where:_ `packages/play/src/lib/campaign/acquisition/orderableParts.ts`.
+- **The first day of a campaign.** A new campaign starts on the real date, so in 2026, and the general unit market has nothing that old to sell. MekHQ lets the player choose. _Where:_ `campaignStartDateToday` in `packages/engine/src/types/campaign/Campaign.ts`.
 - **The other medical systems.** Only the standard medical rules can be used. The advanced and alternate ones are unfinished (every doctor counts as Medicine 70, nobody has a Body score), so the Options page does not offer them. _Where:_ `advancedMedical.ts` and `alternateMedical.ts` in `packages/play/src/lib/campaign/medical/`.
 - **Turnover without five of MekHQ's reasons.** Fatigue, management skill, unit rating, origin and family do not count, because no such systems exist here. _Where:_ `packages/play/src/lib/campaign/turnover/modifierRegistry.ts`.
 - **Look closer at the timeline.** Nothing shows why an event happened, compares two moments or saves a search. _Where:_ `src/components/audit/timeline/`.
