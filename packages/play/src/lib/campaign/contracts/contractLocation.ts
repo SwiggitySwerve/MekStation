@@ -1,52 +1,48 @@
+import type { CampaignType } from '@/types/campaign/CampaignType';
 /**
- * Who a market offer is between and where it is fought, after MekHQ: sides
- * that hold systems near the company (RandomFactionGenerator.java:343-400,
- * 602-679) and a system on their border (MissionTargetFinder.java:96-215,
- * MissionLocationProfile.java, RandomFactionGenerator.java:887-1000). Needs
- * the star map (loadStarMap).
+ * Where a market offer is fought, after MekHQ (e7adc2c6f): a system on the
+ * border of its two sides (MissionTargetFinder.java:96-215,
+ * MissionLocationProfile.java, RandomFactionGenerator.java:887-1000). Who the
+ * sides are is in contractSides.ts. Needs the star map (loadStarMap).
  */
 import type { IStarSystem } from '@/types/starmap/StarSystem';
 
+import { factionCodesOf, isClanFaction } from '@/lib/starmap/factionNames';
 import { starMap } from '@/lib/starmap/starMap';
-import { FACTION_CODES } from '@/lib/starmap/starmapTravelLenses';
 import { AtBContractType } from '@/types/campaign/contracts/contractTypes';
 
 import {
-  CLAN_EMPLOYERS,
-  employersOn,
+  HOUSE_EMPLOYERS,
   MERCENARY_EMPLOYERS,
 } from './contractMarketConstants';
 
 /** How far from the company MekHQ looks (CampaignOption.java:1025-1026). */
-const SEARCH_RADIUS_LY = 800;
+export const SEARCH_RADIUS_LY = 800;
 /** MHQConstants.java:56-57; the larger of the two sides counts. */
 const BORDER_LY = 60;
 const CLAN_BORDER_LY = 90;
-
-/** MegaMek's codes for the sides a contract names that hold systems. */
-const SIDE_CODES: Readonly<Record<string, readonly string[]>> = {
-  ...FACTION_CODES,
-  wolf: ['CW', 'CWE'],
-  'jade falcon': ['CJF'],
-  'ghost bear': ['CGB', 'RD'],
-};
-/** A mercenary that defends does so for any house that hires it. */
-const HOUSES = ['davion', 'steiner', 'liao', 'marik', 'kurita'];
+/** MissionLocationProfile.java:166. */
+export const CONQUEST_YEARS = 10;
 /** Owners that leave a system lawless, where pirates hide. */
 const NOBODY = ['ABN', 'PIR'];
 
 /** What of a campaign the rules here read. */
-interface ICompany {
+export interface ICompany {
   readonly currentSystemId?: string;
   readonly currentDate: Date;
+  /** Absent counts as a mercenary company. */
+  readonly campaignType?: CampaignType;
 }
 
-export interface IContractSides {
+export interface IContractWork {
   readonly employer: string;
-  readonly target: string;
   /** The AtB type; absent on an old-style contract, named by `typeName`. */
   readonly type?: AtBContractType;
   readonly typeName?: string;
+}
+
+export interface IContractSides extends IContractWork {
+  readonly target: string;
 }
 
 /**
@@ -54,7 +50,7 @@ export interface IContractSides {
  * (ChaosObjectiveType.java GARRISON and CADRE_DUTY, ContractObjectiveType.java
  * 48-119); the company attacks on every other type.
  */
-function isDefensive({ type, typeName }: IContractSides): boolean {
+function isDefensive({ type, typeName }: IContractWork): boolean {
   switch (type) {
     case AtBContractType.GARRISON_DUTY:
     case AtBContractType.CADRE_DUTY:
@@ -65,6 +61,32 @@ function isDefensive({ type, typeName }: IContractSides): boolean {
     default:
       return typeName === 'Garrison Duty';
   }
+}
+
+/** Light years squared: `Math.hypot` is too slow for every pair of systems. */
+export function apart(a: IStarSystem, b: IStarSystem): number {
+  const x = a.position.x - b.position.x;
+  const y = a.position.y - b.position.y;
+  return x * x + y * y;
+}
+
+export const heldBy = (
+  systems: readonly IStarSystem[],
+  codes: readonly string[],
+): IStarSystem[] =>
+  systems.filter((system) =>
+    system.factionCodes.some((code) => codes.includes(code)),
+  );
+
+/** Where the company is; Terra for a campaign that has not moved. */
+export function homeOf(campaign: ICompany): IStarSystem {
+  const map = starMap();
+  const date = campaign.currentDate;
+  const home =
+    map.findSystem(campaign.currentSystemId ?? 'terra', date) ??
+    map.findSystem('terra', date);
+  if (!home) throw new Error('The star map has no Terra.');
+  return home;
 }
 
 type Profile =
@@ -94,21 +116,6 @@ const PROFILES: Partial<Record<AtBContractType, Profile>> = {
   [AtBContractType.TERRORISM]: 'valuable',
   [AtBContractType.PLANETARY_ASSAULT]: 'invasion',
 };
-
-/** Light years squared: `Math.hypot` is too slow for every pair of systems. */
-function apart(a: IStarSystem, b: IStarSystem): number {
-  const x = a.position.x - b.position.x;
-  const y = a.position.y - b.position.y;
-  return x * x + y * y;
-}
-
-const heldBy = (
-  systems: readonly IStarSystem[],
-  codes: readonly string[],
-): IStarSystem[] =>
-  systems.filter((system) =>
-    system.factionCodes.some((code) => codes.includes(code)),
-  );
 
 /** The systems of `theirs` within `reach` light years of one of `ours`. */
 function near(
@@ -151,7 +158,7 @@ function candidates(
   const defensive = isDefensive(sides);
   const [attacker, defender] = (
     defensive ? [sides.target, sides.employer] : [sides.employer, sides.target]
-  ).map((side) => side.toLowerCase()) as [string, string];
+  ) as [string, string];
   const local = known.filter(
     (system) => apart(system, home) <= SEARCH_RADIUS_LY ** 2,
   );
@@ -163,26 +170,41 @@ function candidates(
     profile,
   });
   const isLandless = (side: string): boolean =>
-    MERCENARY_EMPLOYERS.some((name) => name.toLowerCase() === side);
-  const attackerCodes = SIDE_CODES[attacker] ?? [];
+    MERCENARY_EMPLOYERS.includes(side);
+  const is = (side: string, code: string): boolean =>
+    factionCodesOf(side).includes(code);
+  const isPirates = (side: string): boolean =>
+    is(side, 'PIR') || is(side, 'BAN');
+  // A guest without a world of its own acts from its host's
+  // (MissionTargetFinder.java:105-110).
+  const territory = (side: string): readonly string[] => {
+    const own = factionCodesOf(side);
+    if (heldBy(known, own).length > 0) return own;
+    return own.flatMap((code) => starMap().diplomacy.hostsOf(code, date));
+  };
+  const attackerCodes = territory(attacker);
   // A world both sides hold, such as the Federated Commonwealth's, is no
-  // enemy's: the stand-in for MekHQ's alliances, which we have no data for.
+  // enemy's, except in a civil war.
   const defenderCodes = (
     isLandless(defender)
-      ? HOUSES.filter((house) => house !== attacker).flatMap(
-          (house) => SIDE_CODES[house] ?? [],
+      ? HOUSE_EMPLOYERS.filter((house) => house !== attacker).flatMap(
+          factionCodesOf,
         )
-      : (SIDE_CODES[defender] ?? [])
-  ).filter((code) => !attackerCodes.includes(code));
+      : territory(defender)
+  ).filter(
+    (code) =>
+      sides.employer === sides.target ||
+      !factionCodesOf(attacker).includes(code),
+  );
 
   // Pirates (PirateMissionTargetFinder.java:81-120): lawless space, else the
-  // other side's border with anybody. No offer of ours names them today.
-  if (defender === 'pirates' || attacker === 'pirates') {
-    const other = defender === 'pirates' ? attackerCodes : defenderCodes;
+  // other side's border with anybody.
+  if (isPirates(defender) || isPirates(attacker)) {
+    const other = isPirates(defender) ? attackerCodes : defenderCodes;
     const lawless = local.filter((system) =>
       system.factionCodes.every((code) => NOBODY.includes(code)),
     );
-    if (defender === 'pirates' && lawless.length > 0) return pick(lawless);
+    if (isPirates(defender) && lawless.length > 0) return pick(lawless);
     const theirs = heldBy(local, other);
     const neighbours = local.filter(
       (system) =>
@@ -195,14 +217,12 @@ function candidates(
 
   const held = heldBy(local, defenderCodes);
   // A rising is inside the attacker's own territory (MissionTargetFinder.java:167-174).
-  if (defender === 'rebels') return pick(heldBy(local, attackerCodes));
+  if (is(defender, 'REB')) return pick(heldBy(local, attackerCodes));
   // A landless attacker strikes anywhere the defender holds (:161-165).
   if (isLandless(attacker)) return pick(held);
 
   const attackers = heldBy(local, attackerCodes);
-  const reach = [sides.employer, sides.target].some((side) =>
-    CLAN_EMPLOYERS.includes(side),
-  )
+  const reach = [sides.employer, sides.target].some(isClanFaction)
     ? CLAN_BORDER_LY
     : BORDER_LY;
   const border = near(held, attackers, reach);
@@ -214,7 +234,7 @@ function candidates(
   else if (profile === 'invasion') preferred = border;
   else if (profile === 'occupied') {
     const before = new Date(date);
-    before.setUTCFullYear(before.getUTCFullYear() - 10);
+    before.setUTCFullYear(before.getUTCFullYear() - CONQUEST_YEARS);
     preferred = held.filter((system) =>
       starMap()
         .findSystem(system.id, before)
@@ -247,109 +267,6 @@ function weightOf(system: IStarSystem, profile: Profile, date: Date): number {
     }
   }
   return weight;
-}
-
-/** Where the company is; Terra for a campaign that has not moved. */
-function homeOf(campaign: ICompany): IStarSystem {
-  const map = starMap();
-  const date = campaign.currentDate;
-  const home =
-    map.findSystem(campaign.currentSystemId ?? 'terra', date) ??
-    map.findSystem('terra', date);
-  if (!home) throw new Error('The star map has no Terra.');
-  return home;
-}
-
-interface IWeightedSide {
-  readonly name: string;
-  readonly weight: number;
-}
-
-/**
- * The sides with systems within the search radius, each weighted by how many.
- * When none has any, the one side whose system is closest to the company, so
- * that there is still an offer (MekHQ falls back to rebels, whom we cannot
- * field as a side).
- */
-function sidesInReach(
-  campaign: ICompany,
-  sides: readonly { name: string; codes: readonly string[] }[],
-): IWeightedSide[] {
-  const home = homeOf(campaign);
-  const known = starMap().systemsOn(campaign.currentDate);
-  const inReach: IWeightedSide[] = [];
-  let nearest = '';
-  let shortest = Infinity;
-  for (const { name, codes } of sides) {
-    let count = 0;
-    for (const system of heldBy(known, codes)) {
-      const ly = apart(system, home);
-      if (ly <= SEARCH_RADIUS_LY ** 2) count += 1;
-      if (ly < shortest) [nearest, shortest] = [name, ly];
-    }
-    if (count > 0) inReach.push({ name, weight: count });
-  }
-  return inReach.length > 0 ? inReach : [{ name: nearest, weight: 1 }];
-}
-
-/** The side `roll` in [0, 1) falls on. */
-function sideAt(sides: readonly IWeightedSide[], roll: number): string {
-  let left = roll * sides.reduce((sum, side) => sum + side.weight, 0);
-  const found = sides.find((side) => (left -= side.weight) < 0);
-  return found?.name ?? sides[sides.length - 1]?.name ?? '';
-}
-
-/**
- * The sides of `date` that hold systems, with the codes they have against
- * `other`.
- */
-function landedSides(
-  date: Date,
-  other = '',
-): { name: string; codes: string[] }[] {
-  const theirs = SIDE_CODES[other.toLowerCase()] ?? [];
-  return employersOn(date)
-    .filter((name) => name !== other && !MERCENARY_EMPLOYERS.includes(name))
-    .map((name) => ({
-      name,
-      codes: (SIDE_CODES[name.toLowerCase()] ?? []).filter(
-        (code) => !theirs.includes(code),
-      ),
-    }));
-}
-
-/**
- * Who hires the company, from one random number. Mercenary employers hold no
- * systems: they keep their share of that date's employers where a
- * Great House, which hires them, is within reach.
- */
-export function contractEmployer(campaign: ICompany, roll: number): string {
-  const sides = sidesInReach(campaign, landedSides(campaign.currentDate));
-  if (!sides.some(({ name }) => HOUSES.includes(name.toLowerCase()))) {
-    return sideAt(sides, roll);
-  }
-  const employers = employersOn(campaign.currentDate);
-  const mercenaries = employers.filter((name) =>
-    MERCENARY_EMPLOYERS.includes(name),
-  );
-  const share = mercenaries.length / employers.length;
-  if (roll >= share) return sideAt(sides, (roll - share) / (1 - share));
-  return sideAt(
-    mercenaries.map((name) => ({ name, weight: 1 })),
-    roll / share,
-  );
-}
-
-/** Whom the contract is against, from one random number; never a mercenary. */
-export function contractTarget(
-  campaign: ICompany,
-  employer: string,
-  roll: number,
-): string {
-  return sideAt(
-    sidesInReach(campaign, landedSides(campaign.currentDate, employer)),
-    roll,
-  );
 }
 
 /**

@@ -20,15 +20,10 @@ import { MarketExperienceLevel } from '@/types/campaign/markets/marketTypes';
 import { GameSide } from '@/types/gameplay';
 import { itemAt } from '@/utils/indexed';
 
+import { isClanFaction } from '../../starmap/factionNames';
 import { createDailyRandom, type RandomFn } from '../utils/campaignRng';
 import { captureContract, isFound, leftOnField } from './capture';
-import {
-  capturingForce,
-  defectionChance,
-  factionKind,
-  isClanFaction,
-  rollFate,
-} from './fate';
+import { capturingForce, defectionChance, factionKind, rollFate } from './fate';
 import {
   hasActiveContract,
   isMonthlyOfferMade,
