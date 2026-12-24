@@ -55,7 +55,7 @@ const sharedTransform = {
 
 const sharedTransformIgnorePatterns = [
   // ESM-only deps that Jest can't parse without transform
-  'node_modules/(?!(react-dnd|dnd-core|@react-dnd|react-dnd-html5-backend|react-window)/)',
+  'node_modules/(?!(react-dnd|dnd-core|@react-dnd|react-dnd-html5-backend)/)',
 ];
 
 const sharedTestPathIgnorePatterns = [
