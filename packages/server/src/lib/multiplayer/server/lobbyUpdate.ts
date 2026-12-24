@@ -2,10 +2,7 @@ import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 import type { IGameSession } from '@/types/gameplay/GameSessionInterfaces';
 import type { ILobbyUpdated } from '@/types/multiplayer/Protocol';
 
-import {
-  isSetupRuleOn,
-  USE_DESIGN_QUIRKS,
-} from '@/constants/scenario/battleSetupRules';
+import { changedRuleLabels } from '@/constants/scenario/battleSetupRules';
 import { unitsOfSeats } from '@/lib/multiplayer/server/sideAssignments';
 import { nowIso } from '@/types/multiplayer/Protocol';
 import { battleGoal } from '@/utils/gameplay/objectives/crippleVictory';
@@ -24,7 +21,7 @@ function matchSetup(
   return {
     mapRadius: config.mapRadius,
     goal: battleGoal(currentState, config.turnLimit).label,
-    quirks: isSetupRuleOn(USE_DESIGN_QUIRKS, config.optionalRules),
+    rules: [...changedRuleLabels(config.optionalRules)],
     units: config.fogOfWar
       ? {}
       : Object.fromEntries(

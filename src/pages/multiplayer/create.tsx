@@ -18,10 +18,7 @@ import { SeatPilotDialog } from '@/components/multiplayer/SeatPilotDialog';
 import { seatName, SideRoster } from '@/components/multiplayer/SideRoster';
 import { teamSize } from '@/components/multiplayer/teamSize';
 import { Button, LoadingState, Notice } from '@/components/ui';
-import {
-  isSetupRuleOn,
-  USE_DESIGN_QUIRKS,
-} from '@/constants/scenario/battleSetupRules';
+import { changedRuleLabels } from '@/constants/scenario/battleSetupRules';
 import {
   updateMatchDraft,
   useMatchDraft,
@@ -155,7 +152,7 @@ export default function ChooseMechsPage(): React.ReactElement {
             teamSize(defaultSeats(layout)),
             `Map Radius ${mapRadius} Hexes`,
             `${turnLimit} Turns`,
-            `Quirks ${isSetupRuleOn(USE_DESIGN_QUIRKS, optionalRules) ? 'On' : 'Off'}`,
+            ...changedRuleLabels(optionalRules),
           ]}
         />
         <div className="grid gap-4 md:grid-cols-2">

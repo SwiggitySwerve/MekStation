@@ -1002,7 +1002,8 @@ export const LobbyUpdatedSchema = z.object({
       mapRadius: z.number(),
       /** What decides the battle, in the words the battle uses. */
       goal: z.string(),
-      quirks: z.boolean(),
+      /** The battle rules the host changed, by name. */
+      rules: z.array(z.string()),
       /** Names of the units each seat starts with, by slot id. */
       units: z.record(z.string(), z.array(z.string())),
     })

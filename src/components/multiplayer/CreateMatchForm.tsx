@@ -9,11 +9,13 @@ import type { IMatchDraft } from '@/lib/multiplayer/client/matchDraft';
 import type { TeamLayout } from '@/types/multiplayer/Lobby';
 
 import { Button, Checkbox, Input, Notice, Select } from '@/components/ui';
+import { Disclosure } from '@/components/ui/Disclosure';
 import {
   CORE_RULES,
   CORE_RULES_HEADING,
   HOSTED_BATTLE_RULES,
   isSetupRuleOn,
+  ruleGroupTitle,
   withSetupRule,
   type IBattleSetupRule,
 } from '@/constants/scenario/battleSetupRules';
@@ -121,11 +123,21 @@ export function CreateMatchForm({
           onChange={(e) => onChange({ turnLimit: Number(e.target.value) })}
         />
       </div>
-      {HOSTED_BATTLE_RULES.map(ruleBox)}
-      <h3 className="text-text-theme-primary text-sm font-semibold">
-        {CORE_RULES_HEADING}
-      </h3>
-      {CORE_RULES.map(ruleBox)}
+      <Disclosure
+        title={ruleGroupTitle(
+          'Battle Rules',
+          [...HOSTED_BATTLE_RULES, ...CORE_RULES],
+          optionalRules,
+        )}
+      >
+        <div className="space-y-4">
+          {HOSTED_BATTLE_RULES.map(ruleBox)}
+          <h3 className="text-text-theme-primary text-sm font-semibold">
+            {CORE_RULES_HEADING}
+          </h3>
+          {CORE_RULES.map(ruleBox)}
+        </div>
+      </Disclosure>
       <Notice>{error}</Notice>
       <Button
         type="submit"

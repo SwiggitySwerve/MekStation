@@ -7,11 +7,13 @@ import type {
 
 import { BattleConditionsControls } from '@/components/gameplay/BattleConditionsControls';
 import { Button, Card, Select } from '@/components/ui';
+import { Disclosure } from '@/components/ui/Disclosure';
 import {
   BATTLE_SETUP_RULES,
   CORE_RULES,
   CORE_RULES_HEADING,
   isSetupRuleOn,
+  ruleGroupTitle,
   withSetupRule,
   type IBattleSetupRule,
 } from '@/constants/scenario/battleSetupRules';
@@ -303,10 +305,11 @@ function BattleRulesControl({
   return (
     <>
       {BATTLE_SETUP_RULES.map(ruleSwitch)}
-      <h3 className="text-text-theme-primary border-border-theme-subtle border-t pt-4 text-sm font-semibold">
-        {CORE_RULES_HEADING}
-      </h3>
-      {CORE_RULES.map(ruleSwitch)}
+      <Disclosure
+        title={ruleGroupTitle(CORE_RULES_HEADING, CORE_RULES, chosen)}
+      >
+        <div className="space-y-6">{CORE_RULES.map(ruleSwitch)}</div>
+      </Disclosure>
     </>
   );
 }

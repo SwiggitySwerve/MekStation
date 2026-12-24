@@ -180,3 +180,24 @@ export function withSetupRule(
   const others = stored.filter((rule) => rule !== id);
   return on !== (listedWhenOff ?? false) ? [...others, id] : others;
 }
+
+/** The rules a battle changes, as its summaries name them. */
+export function changedRuleLabels(
+  stored: readonly string[] | undefined,
+): readonly string[] {
+  return [...BATTLE_SETUP_RULES, ...CORE_RULES]
+    .filter(({ id }) => stored?.includes(id))
+    .map(({ label, listedWhenOff }) =>
+      listedWhenOff ? `${label}: Off` : label,
+    );
+}
+
+/** The title of a folded group of rules, with how many of them are changed. */
+export function ruleGroupTitle(
+  name: string,
+  rules: readonly IBattleSetupRule[],
+  stored: readonly string[] | undefined,
+): string {
+  const changed = rules.filter(({ id }) => stored?.includes(id)).length;
+  return changed > 0 ? `${name} (${changed} Changed)` : name;
+}
