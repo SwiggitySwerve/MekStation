@@ -98,7 +98,7 @@ export async function openContextPage(browser: Browser): Promise<Page> {
   return (await browser.newContext()).newPage();
 }
 
-/** Unlock the vault on the lobby page and wait for the token exchange. */
+/** Someone who opens the lobby's address: sign in there and wait for the token exchange. */
 export async function connectLobby(
   page: Page,
   password: string,
@@ -184,7 +184,6 @@ export async function launchOneVersusOne(input: {
     await hostPage.waitForURL(/\/multiplayer\/lobby\/[A-Z0-9]+$/, {
       timeout: 30_000,
     });
-    await connectLobby(hostPage, input.hostPassword);
 
     const guest = await seedIdentity(
       request,
@@ -198,13 +197,13 @@ export async function launchOneVersusOne(input: {
     });
     await guestPage.getByLabel('Vault Password').fill(input.guestPassword);
     await guestPage.getByLabel('Room code').fill(match.roomCode);
-    await Promise.all([
-      guestPage.waitForURL(/\/multiplayer\/lobby\/[A-Z0-9]+$/, {
-        timeout: 30_000,
-      }),
+    // Joining signs the guest in; the lobby does not ask again.
+    const { token: guestToken } = await captureAuthToken(guestPage, () =>
       guestPage.getByRole('button', { name: 'Join match' }).click(),
-    ]);
-    const guestToken = await connectLobby(guestPage, input.guestPassword);
+    );
+    await guestPage.waitForURL(/\/multiplayer\/lobby\/[A-Z0-9]+$/, {
+      timeout: 30_000,
+    });
     await markReady(hostPage, 'alpha-1');
     await markReady(guestPage, 'bravo-1');
     await hostPage.getByRole('button', { name: 'Launch match' }).click();

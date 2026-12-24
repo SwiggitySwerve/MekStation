@@ -68,22 +68,6 @@ type MatchAuthority = {
   readonly seats?: readonly Seat[];
 };
 
-async function connectLobby(page: Page, password: string): Promise<Token> {
-  await expect(
-    page.getByRole('button', { name: 'Connect to Lobby' }),
-  ).toBeVisible({ timeout: 20_000 });
-  await page.getByLabel('Vault Password').fill(password);
-  const tokenResponse = page.waitForResponse(
-    (response) =>
-      response.url().includes('/api/multiplayer/auth/token') &&
-      response.request().method() === 'POST' &&
-      response.status() === 200,
-    { timeout: 30_000 },
-  );
-  await page.getByRole('button', { name: 'Connect to lobby' }).click();
-  return readToken(tokenResponse);
-}
-
 async function readToken(
   response: Promise<import('@playwright/test').Response>,
 ): Promise<Token> {
@@ -169,7 +153,6 @@ test('E2E-16 expired participant reauthenticates without a URL bearer @E2E-16', 
     ]);
     hostToken = await readToken(createTokenResponse);
     match = await readMatch(createdResponse);
-    await connectLobby(hostPage, HOST_PASSWORD);
 
     const guestIdentity = await seedIdentity(
       request,
@@ -180,19 +163,26 @@ test('E2E-16 expired participant reauthenticates without a URL bearer @E2E-16', 
     await guestPage.goto('/multiplayer');
     await guestPage.getByLabel('Vault Password').fill(GUEST_PASSWORD);
     await guestPage.getByLabel('Room code').fill(match.roomCode);
-    await Promise.all([
-      guestPage.waitForURL(/\/multiplayer\/lobby\/[A-Z0-9]+$/, {
-        timeout: 30_000,
-      }),
-      guestPage.getByRole('button', { name: 'Join match' }).click(),
-    ]);
 
     const armed = await request.post('/api/e2e/token-ttl', {
       headers: { [RUN_ID_HEADER]: e2eRunId() },
       data: { ttlMs: SHORT_TOKEN_TTL_MS },
     });
     expect(armed.status(), await armed.text()).toBe(200);
-    const shortToken = await connectLobby(guestPage, GUEST_PASSWORD);
+    const shortTokenResponse = guestPage.waitForResponse(
+      (response) =>
+        response.url().includes('/api/multiplayer/auth/token') &&
+        response.request().method() === 'POST' &&
+        response.status() === 200,
+      { timeout: 30_000 },
+    );
+    await Promise.all([
+      guestPage.waitForURL(/\/multiplayer\/lobby\/[A-Z0-9]+$/, {
+        timeout: 30_000,
+      }),
+      guestPage.getByRole('button', { name: 'Join match' }).click(),
+    ]);
+    const shortToken = await readToken(shortTokenResponse);
     // Mutant: ignore the guarded override and emit the normal one-hour
     // credential. The expiry would not occur in this live test window.
     expect(Date.parse(shortToken.expiresAt) - Date.now()).toBeLessThanOrEqual(
