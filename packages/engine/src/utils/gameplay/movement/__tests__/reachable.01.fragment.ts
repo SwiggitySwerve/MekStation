@@ -88,7 +88,8 @@ it('subtracts normal stand-up MP before projecting prone ground reach', () => {
   );
   expect(maxStandingWalk).toMatchObject({
     mpCost: 4,
-    heatGenerated: 1,
+    // The walk and the try to stand.
+    heatGenerated: 2,
     reachable: true,
     movementType: MovementType.Walk,
     standUpRequired: true,

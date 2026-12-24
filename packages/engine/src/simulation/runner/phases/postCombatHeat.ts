@@ -6,7 +6,10 @@ import {
   type IGameState,
   type IHexGrid,
 } from '@/types/gameplay';
-import { declaredMovementHeatForUnit } from '@/utils/gameplay/movement/declaredHeat';
+import {
+  declaredMovementHeatForUnit,
+  standUpTryHeat,
+} from '@/utils/gameplay/movement/declaredHeat';
 import { getHeatStartupShutdownAction } from '@/utils/gameplay/shutdownStartup';
 import { entryAt } from '@/utils/indexed';
 
@@ -75,6 +78,7 @@ export function runHeatPhase(options: {
       unit,
       unitId,
       declaredMovementHeat: declaredMovementHeatForUnit(turnEvents, unitId),
+      standUpHeat: standUpTryHeat(turnEvents, unitId),
       pulsedWeaponIds: pulsedWeaponIds(turnEvents, unitId),
       weaponsByUnit,
       grid,
