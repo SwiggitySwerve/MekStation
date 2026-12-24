@@ -38,6 +38,15 @@ export function isRotaryAutocannon(id: string, name?: string): boolean {
   return ROTARY.test(weaponTypeText(id, name));
 }
 
+/**
+ * A Clan prototype Ultra (CLPrototypeUACWeapon.java, sizes 2, 10 and 20),
+ * such as the Enfield END-6J-EC's. A battle names its mount like any Ultra, so
+ * the catalog id in the mount id tells them apart.
+ */
+export function isClanPrototypeUltra(id: string): boolean {
+  return /(?:^|-)prototype-ultra-autocannon-(?:2|10|20)(?:-\d+)?$/.test(id);
+}
+
 /** The size of an LB-X autocannon; undefined for another weapon. */
 export function lbxRack(id: string, name?: string): number | undefined {
   const match = LBX.exec(weaponTypeText(id, name));
@@ -114,7 +123,9 @@ export function autocannonModeLabel(
  * The attack roll that jams the gun, or anything lower; 0 when it cannot jam.
  * A single shot never jams. A Rotary jams more easily the faster it fires
  * (RACHandler.java:122-129), an Ultra only on a 2 (UltraWeaponHandler.java:
- * 164-168). The attack that jams the gun still resolves.
+ * 164-168). The attack that jams the gun still resolves. A Clan prototype
+ * Ultra is lost on a 3 (PrototypeCLUltraWeaponHandler.java:77-84), and that
+ * attack misses.
  */
 export function autocannonJamThreshold(
   id: string,
@@ -122,7 +133,7 @@ export function autocannonJamThreshold(
   shotsFired: number,
 ): number {
   if (shotsFired <= 1) return 0;
-  if (isUltraAutocannon(id, name)) return 2;
+  if (isUltraAutocannon(id, name)) return isClanPrototypeUltra(id) ? 3 : 2;
   if (!isRotaryAutocannon(id, name)) return 0;
   if (shotsFired <= 3) return 2;
   return shotsFired >= 6 ? 4 : 3;

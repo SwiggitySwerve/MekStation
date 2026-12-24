@@ -15,7 +15,11 @@ import {
 import type { D6Roller } from './diceTypes';
 
 import { isWeaponLocationDestroyed } from './attackLegality';
-import { autocannonJamThreshold, isRotaryAutocannon } from './autocannonModes';
+import {
+  autocannonJamThreshold,
+  isClanPrototypeUltra,
+  isRotaryAutocannon,
+} from './autocannonModes';
 import { createEventBase } from './gameEvents/base';
 import { appendEvent } from './gameSessionEvents';
 import { rerollAttackCheck } from './spaModifiers/edgeTriggers';
@@ -39,15 +43,19 @@ export function jamOnAttackRoll(
 ): WeaponJam | undefined {
   const threshold = autocannonJamThreshold(weapon.id, weapon.name, shotsFired);
   if (roll > threshold) return undefined;
-  const edge = rerollAttackCheck(
-    unit,
-    'edge_when_uac_jams_or_malfunctions',
-    d6,
-  );
+  // A prototype Ultra's handler offers no Edge.
+  const edge = isClanPrototypeUltra(weapon.id)
+    ? undefined
+    : rerollAttackCheck(unit, 'edge_when_uac_jams_or_malfunctions', d6);
   const gun = { weaponId: weapon.id, weaponName: weapon.name };
   return edge
     ? { ...gun, ...edge, jammed: edge.roll <= threshold }
     : { ...gun, jammed: true, roll };
+}
+
+/** Whether this jam also takes the shot with it: a prototype Ultra's. */
+export function jamSpoilsShot(jam: WeaponJam | undefined): boolean {
+  return jam !== undefined && isClanPrototypeUltra(jam.weaponId);
 }
 
 /**

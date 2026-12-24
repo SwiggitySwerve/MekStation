@@ -7,8 +7,9 @@ import type { WeaponFireMode } from '@/types/gameplay/IndirectFireInterfaces';
 
 import { GamePhase } from '@/types/gameplay';
 /**
- * Weapons that blow up as they fire, on an attack roll of 2: a laser's RISC
- * pulse module and a Hyper-Velocity autocannon (MegaMek 48fcb2f64a1b).
+ * Weapons lost as they fire: a laser's RISC pulse module and a Hyper-Velocity
+ * autocannon blow up on an attack roll of 2, and a Clan prototype Ultra firing
+ * twice is destroyed on a 3 or less (MegaMek 48fcb2f64a1b).
  */
 import { entryAt } from '@/utils/indexed';
 
@@ -16,6 +17,7 @@ import type { ICriticalSlotEntry } from './criticalHitResolution/types';
 import type { D6Roller } from './diceTypes';
 
 import { recordWeaponJam } from './autocannonJam';
+import { isClanPrototypeUltra } from './autocannonModes';
 import { resolveCriticalHits } from './criticalHitResolution';
 import { appendCritInducedAmmoExplosionEvents } from './gameSessionAttackResolution.ammoExplosions';
 import { emitCriticalEvents } from './gameSessionAttackResolutionHelpers';
@@ -36,11 +38,17 @@ function explodingSlot(
   unit: IUnitGameState,
   shot: IShotRoll,
 ): { location: string; entry: ICriticalSlotEntry } | undefined {
-  if (shot.attackRoll !== 2) return undefined;
+  // PrototypeCLUltraWeaponHandler.java:77-84.
+  const prototype =
+    shot.mode === 'Burst2' &&
+    shot.attackRoll <= 3 &&
+    isClanPrototypeUltra(shot.weaponId);
+  if (shot.attackRoll !== 2 && !prototype) return undefined;
   // PulseLaserWeaponHandler.java:72-79.
   if (shot.mode === 'Pulse') return workingRiscPulseModule(unit, shot.weaponId);
   // HVACWeaponHandler.java:102-125, whatever rounds are left.
-  if (!isHyperVelocityAutocannon(shot.weaponName)) return undefined;
+  if (!prototype && !isHyperVelocityAutocannon(shot.weaponName))
+    return undefined;
   const [mount] = Object.entries(unit.criticalSlotManifest ?? {}).flatMap(
     ([location, slots]) =>
       slots

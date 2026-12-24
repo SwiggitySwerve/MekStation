@@ -11,7 +11,7 @@ import {
   type RangeBracket,
 } from '@/types/gameplay';
 import { findAvailableAmmoBin } from '@/utils/gameplay/ammoTracking';
-import { jamOnAttackRoll } from '@/utils/gameplay/autocannonJam';
+import { jamOnAttackRoll, jamSpoilsShot } from '@/utils/gameplay/autocannonJam';
 import { autocannonDamageGroups } from '@/utils/gameplay/clusterWeapons/autocannonFire';
 import { plasmaDamageGroups } from '@/utils/gameplay/damage/plasmaCannon';
 import { damageAtRange } from '@/utils/gameplay/damage/rangeDamage';
@@ -305,7 +305,12 @@ function resolveShotOnBoard(
   // explodes by the rounds left once this shot's is spent.
   const gunBlows =
     attackRoll === 2 && isHyperVelocityAutocannon(baseWeapon.name);
-  if (gunBlows || spotterLost || attackRoll < declaredAttack.toHitNumber) {
+  if (
+    gunBlows ||
+    spotterLost ||
+    jamSpoilsShot(jam) ||
+    attackRoll < declaredAttack.toHitNumber
+  ) {
     currentState = miss();
     if (!gunBlows) return currentState;
     return explodeShooterOnTwo({
