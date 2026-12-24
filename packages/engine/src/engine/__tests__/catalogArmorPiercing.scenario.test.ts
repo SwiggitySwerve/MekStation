@@ -152,6 +152,26 @@ describe('an armor-piercing round against armor that reduces damage', () => {
   });
 });
 
+describe('armor-piercing rounds against an aircraft', () => {
+  it('take their full damage from Ferro-Lamellor armor', () => {
+    const lost = (unit: CatalogUnitFile) => {
+      // Ten hexes is where the two deploy, so neither has to walk.
+      const battle = catalogBattle(unit, 10, 'aerospace/Slayer SL-CX1');
+      const gun = battle.attacker.weapons.find(({ name }) => name === 'AC/5')!;
+      const [first] = battle
+        .fire([gun.id], [6, 6, 3, 4])
+        .events.filter(({ type }) => type === GameEventType.DamageApplied)
+        .map(({ payload }) => payload as IDamageAppliedPayload);
+      const arc =
+        first.location.charAt(0).toLowerCase() +
+        first.location.slice(1).replace(/ /g, '');
+      return battle.target.armor[arc] - first.armorRemaining;
+    };
+    expect(lost(readCatalogUnit(EMPEROR))).toBe(4);
+    expect(lost(ARMOR_PIERCING)).toBe(5);
+  });
+});
+
 describe('the critical roll of an armor-piercing round', () => {
   const bin = { weaponType: 'ac-20', munition: 'armor-piercing' } as const;
   const hit = {
