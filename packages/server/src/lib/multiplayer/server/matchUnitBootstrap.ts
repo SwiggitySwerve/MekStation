@@ -181,6 +181,7 @@ async function adaptBootstrapUnit(
   pinnedVersion: number | undefined,
   assigned: BoundAssignedDesign | undefined,
   record: CoopUnitRecord | undefined,
+  battle: 'campaign' | 'hosted',
 ): Promise<{ readonly adapted: IAdaptedUnit; readonly gameUnit: IGameUnit }> {
   const side = gameSideFromBootstrap(entry.side);
   const readCustom: ReadCustomCombatDefinition =
@@ -202,7 +203,7 @@ async function adaptBootstrapUnit(
   }
   assertFamilyCanBattle(
     entry.name ?? entry.unitRef,
-    'hosted',
+    battle,
     parseUnitReference(entry.unitRef).family,
   );
   assertVehicleCanBattle(
@@ -311,6 +312,8 @@ export async function buildMatchHostBootstrapFromMeta(
         options.pinnedCustomVersions?.get(entry.unitId),
         options.assignedDesigns?.get(entry.unitId),
         options.unitRecords?.get(entry.unitId),
+        // A co-op mission is a campaign battle played on a match host.
+        meta.coopMission ? 'campaign' : 'hosted',
       ),
     ),
   );
