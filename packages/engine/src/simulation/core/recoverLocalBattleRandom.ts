@@ -72,6 +72,14 @@ function readEventStamp(event: IGameEvent): ILocalRandomStamp | undefined {
   return stamp;
 }
 
+/** The dice a check kept as its own; undefined for any other event. */
+function keptDice(event: IGameEvent): readonly number[] | undefined {
+  return event.type === GameEventType.PSRResolved &&
+    repeatsBatchDice(event, false)
+    ? (event.payload as { rolls?: readonly number[] }).rolls
+    : undefined;
+}
+
 /**
  * Resume a local battle's dice and AI streams where its log stops. Refuses
  * networked or server-stamped logs, malformed or backwards stamps, initiative
@@ -88,6 +96,9 @@ export function recoverLocalBattleRandom(
   let aiDraws = 0;
   let diceDraws = 0;
   let nextBatch = 2;
+  // Before 24 December 2026 a check that opened its batch and kept its own
+  // dice left the batch without a stamp. The next stamp holds those dice.
+  let kept: number[] | undefined;
   if (
     session.events[0]?.type !== GameEventType.GameCreated ||
     session.events[1]?.type !== GameEventType.GameStarted
@@ -99,7 +110,19 @@ export function recoverLocalBattleRandom(
       if (stamp) throw new LocalBattleRandomError('Overlapping local batches');
       continue;
     }
-    if (!stamp) throw new LocalBattleRandomError('Missing local batch');
+    if (!stamp) {
+      const dice = keptDice(event);
+      if (!kept && !dice)
+        throw new LocalBattleRandomError('Missing local batch');
+      kept = [...(kept ?? []), ...(dice ?? [])];
+      nextBatch = index + 1;
+      continue;
+    }
+    if (kept?.some((die, at) => die !== stamp.rolls?.[at]))
+      throw new LocalBattleRandomError(
+        'Kept dice disagree with the next local batch',
+      );
+    kept = undefined;
     if (stamp.localBatchSize > session.events.length - index)
       throw new LocalBattleRandomError('Incomplete local batch');
     nextBatch = index + stamp.localBatchSize;
@@ -112,6 +135,7 @@ export function recoverLocalBattleRandom(
         'Local dice count disagrees with its recorded batch',
       );
   }
+  if (kept) throw new LocalBattleRandomError('Missing local batch');
   const dice = exactly(() => recoverBattleDice(session));
   if (exactly(() => dice.drawCount()) !== diceDraws)
     throw new LocalBattleRandomError('Local dice count disagrees');

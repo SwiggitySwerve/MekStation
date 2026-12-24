@@ -9,14 +9,14 @@
  * cannot verify ends in a refusal that names the way back in.
  */
 import Link from 'next/link';
-import { useMemo, type ReactElement } from 'react';
+import { useMemo, type ComponentProps, type ReactElement } from 'react';
 
 import type { CoopMissionRefusalReason } from '@/lib/campaign/coop/coopMissionEntry';
 
 import { BattleRulesSummary } from '@/components/gameplay/campaignRules/BattleRulesSummary';
 import { readSoloReviewRules } from '@/components/gameplay/soloReview/soloReviewRules';
 import { ModeAvailabilityNotice } from '@/components/multiplayer/ModeAvailabilityNotice';
-import { NetworkedGameSurface } from '@/components/multiplayer/NetworkedGameSurface';
+import { NetworkedGameSurface } from '@/components/multiplayer/NetworkedGameSurfaceLoader';
 import { ReplayReloadRequired } from '@/components/multiplayer/ReplayReloadRequired';
 import { Button, LoadingState, Notice } from '@/components/ui';
 import { useMultiplayerSession } from '@/hooks/useMultiplayerSession';
@@ -32,6 +32,8 @@ import {
   type ICoopMissionCredential,
 } from './useCoopMissionEntry';
 import { useRecordCoopMissionOutcome } from './useRecordCoopMissionOutcome';
+
+type SurfaceProps = ComponentProps<typeof NetworkedGameSurface>;
 
 const REFUSAL_MESSAGES: Readonly<Record<CoopMissionRefusalReason, string>> = {
   'credential-required':
@@ -127,10 +129,8 @@ function CoopMissionTacticalSession({
   readonly matchId: string;
   readonly credential: ICoopMissionCredential;
   readonly hostPlayerId: string;
-  readonly localSide: Parameters<
-    typeof NetworkedGameSurface
-  >[0]['verifiedLocalSide'];
-  readonly unitOwners: Parameters<typeof NetworkedGameSurface>[0]['unitOwners'];
+  readonly localSide: SurfaceProps['verifiedLocalSide'];
+  readonly unitOwners: SurfaceProps['unitOwners'];
   readonly onRetry: () => void;
   readonly fetchImpl: typeof fetch;
 }): ReactElement {

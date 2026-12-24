@@ -125,7 +125,7 @@ export function SpectatorView(): React.ReactElement {
               />
 
               <div
-                className="text-text-theme-secondary flex min-w-32 flex-col text-right text-xs"
+                className="text-text-theme-secondary flex min-w-32 flex-col text-xs md:text-right"
                 title={goal.detail}
               >
                 <span data-testid="battle-goal">{goal.label}</span>

@@ -263,7 +263,8 @@
     "java": ["RL10"],
     "from": "INNER_SPHERE",
     "to": "BOTH",
-    "introductionYear": 3064
+    "introductionYear": 3064,
+    "clanIntroductionYear": null
   },
   {
     "file": "weapons/missile-other.json",
@@ -272,7 +273,8 @@
     "java": ["RL15"],
     "from": "INNER_SPHERE",
     "to": "BOTH",
-    "introductionYear": 3064
+    "introductionYear": 3064,
+    "clanIntroductionYear": null
   },
   {
     "file": "weapons/missile-other.json",
@@ -281,7 +283,8 @@
     "java": ["RL20"],
     "from": "INNER_SPHERE",
     "to": "BOTH",
-    "introductionYear": 3064
+    "introductionYear": 3064,
+    "clanIntroductionYear": null
   },
   {
     "file": "weapons/missile-srm.json",

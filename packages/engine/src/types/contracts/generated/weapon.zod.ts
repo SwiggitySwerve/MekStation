@@ -196,12 +196,23 @@ export const WeaponContract = z
       .lte(9999)
       .describe('Year the weapon was introduced'),
     clanIntroductionYear: z
-      .number()
-      .int()
-      .gte(1000)
-      .lte(9999)
+      .union([
+        z
+          .number()
+          .int()
+          .gte(1000)
+          .lte(9999)
+          .describe(
+            'Year the Clans introduced a shared item, when it differs from introductionYear; null when they have no date for it',
+          ),
+        z
+          .null()
+          .describe(
+            'Year the Clans introduced a shared item, when it differs from introductionYear; null when they have no date for it',
+          ),
+      ])
       .describe(
-        'Year the Clans introduced a shared item, when it differs from introductionYear',
+        'Year the Clans introduced a shared item, when it differs from introductionYear; null when they have no date for it',
       )
       .optional(),
     extinctionYear: z

@@ -36,7 +36,7 @@ import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 
 import { deriveTargetIsAirborne } from '../combatAirborne';
 import { isUnitCrippled } from '../crippledUnit';
-import { OPPONENT_DEPLOY_ROW, PLAYER_DEPLOY_ROW } from '../deployPlacement';
+import { OPPONENT_DEPLOY_ROW, PLAYER_DEPLOY_ROW } from '../deployRows';
 import { coordToKey, hexDistance, hexesInRange, keyToCoord } from '../hexMath';
 import { hasReachedTurnLimit } from '../turnLimitOutcome';
 import { isRepresentedUnitImmobile } from '../unitImmobility';

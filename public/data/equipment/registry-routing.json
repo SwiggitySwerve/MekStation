@@ -707,7 +707,10 @@
       "clstreaksrm4-ios-registry": "streaksrm4-ios",
       "clstreaksrm4-os-registry": "streaksrm4-os",
       "clstreaksrm6-ios-registry": "streaksrm6-ios",
-      "clstreaksrm6-os-registry": "streaksrm6-os"
+      "clstreaksrm6-os-registry": "streaksrm6-os",
+      "clbalrm5-os-registry": "balrm5-os",
+      "clbasrm2-os-registry": "basrm2-os",
+      "clbasrm3-os-registry": "basrm3-os"
     },
     "ammunition": {
       "clapgaussrifle-ammo-registry": "apgaussrifle",
