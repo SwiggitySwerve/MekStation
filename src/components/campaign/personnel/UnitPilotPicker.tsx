@@ -111,26 +111,26 @@ export function UnitPilotPicker({
                       inline
                       title={member.pilotName}
                       facts={
-                        <span>
-                          {member.pilotId === unit.pilotId ? driver : 'Crew'}
-                        </span>
+                        <>
+                          <span>
+                            {member.pilotId === unit.pilotId ? driver : 'Crew'}
+                          </span>
+                          {badgeOf?.(member)}
+                        </>
                       }
                       actions={
-                        <>
-                          {badgeOf?.(member)}
-                          <Button
-                            variant="secondary"
-                            aria-label={`Unassign ${member.pilotName}`}
-                            onClick={() =>
-                              setError(
-                                unassignCampaignPilot(member.pilotId).reason ??
-                                  null,
-                              )
-                            }
-                          >
-                            Unassign
-                          </Button>
-                        </>
+                        <Button
+                          variant="secondary"
+                          aria-label={`Unassign ${member.pilotName}`}
+                          onClick={() =>
+                            setError(
+                              unassignCampaignPilot(member.pilotId).reason ??
+                                null,
+                            )
+                          }
+                        >
+                          Unassign
+                        </Button>
                       }
                     />
                   ))}
@@ -143,7 +143,7 @@ export function UnitPilotPicker({
             {crew.length >= seats ? null : free.length === 0 ? (
               <p className="text-text-theme-secondary text-sm">
                 {seats > 1
-                  ? `Nobody else of the trade ${trade} is free. Hire someone, or unassign one from another unit.`
+                  ? `No other ${trade} is free. Hire one, or unassign one from another unit.`
                   : 'No fit pilot is free. Select a pilot below and unassign them from their unit first.'}
               </p>
             ) : (
