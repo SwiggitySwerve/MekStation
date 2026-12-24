@@ -7,12 +7,12 @@ import type {
   PhysicalTargetObjectType,
 } from './types';
 
-export function blocked(
-  reason: string,
-  reasonCode: PhysicalAttackInvalidReason,
-): IPhysicalAttackRestriction {
-  return { allowed: false, reason, reasonCode };
-}
+import {
+  attackerPhysicalStateRestriction,
+  blocked,
+} from './restrictionAttackerState';
+
+export { blocked };
 
 const INVALID_PHYSICAL_TARGET_OBJECT_TYPES = new Set([
   'buildingIgnite',
@@ -158,37 +158,6 @@ function targetLifecycleRestriction(
   return undefined;
 }
 
-function attackerPhysicalStateRestriction(
-  input: IPhysicalAttackInput,
-): IPhysicalAttackRestriction | undefined {
-  if (
-    input.attackerBoardId !== undefined &&
-    input.targetBoardId !== undefined &&
-    input.attackerBoardId !== input.targetBoardId
-  ) {
-    return blocked(
-      'Physical attacks require attacker and target on the same board',
-      'DifferentBoard',
-    );
-  }
-
-  if (input.attackerEvading) {
-    return blocked(
-      'Physical attacks cannot be made while evading',
-      'AttackerEvading',
-    );
-  }
-
-  if (input.attackerLoadingOrUnloadingCargo) {
-    return blocked(
-      'Physical attacks cannot be made while loading or unloading cargo',
-      'AttackerCargoInteraction',
-    );
-  }
-
-  return undefined;
-}
-
 function targetPhysicalStateRestriction(
   input: IPhysicalAttackInput,
 ): IPhysicalAttackRestriction | undefined {
@@ -284,13 +253,13 @@ function targetDistanceRestriction(
 ): IPhysicalAttackRestriction {
   if (
     input.targetDistance !== undefined &&
-    (input.attackType === 'thrash' || input.attackType === 'leg-attack')
+    ['thrash', 'leg-attack', 'swarm'].includes(input.attackType)
   ) {
     if (input.targetDistance !== 0) {
       return blocked(
         input.attackType === 'thrash'
           ? 'Thrash attacks require a target in the same hex'
-          : 'Leg attacks require a target in the same hex',
+          : "Anti-'Mech attacks require a target in the same hex",
         'TargetNotSameHex',
       );
     }

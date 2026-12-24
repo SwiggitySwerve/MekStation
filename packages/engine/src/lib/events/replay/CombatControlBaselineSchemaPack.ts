@@ -1,14 +1,21 @@
 /**
- * Baseline v1 replay schema for `UnitControlChanged`, the event that says
- * which player commands a unit of a shared battle.
+ * Baseline v1 replay schemas for the control events: `UnitControlChanged`
+ * says which player commands a unit of a shared battle, and
+ * `GmCorrectionApplied` holds the values a game master set. A reader that
+ * does not register an event type refuses the whole history.
  */
 import { z } from 'zod';
 
-import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
+import { GameEventType, GameSide } from '@/types/gameplay/GameSessionCoreTypes';
+import { Facing } from '@/types/gameplay/HexGridInterfaces';
 
 import type { IReplayEventSchemaRegistration } from './ReplaySchemaRegistry';
 
-export type CombatControlEventType = GameEventType.UnitControlChanged;
+import { hexCoordinateSchema } from './CombatLifecycleSharedSchemas';
+
+export type CombatControlEventType =
+  | GameEventType.UnitControlChanged
+  | GameEventType.GmCorrectionApplied;
 
 const unitControlChangedSchema = z
   .object({
@@ -23,6 +30,50 @@ const unitControlChangedSchema = z
   })
   .strict();
 
+const gmCorrectionAppliedSchema = z.discriminatedUnion('family', [
+  z
+    .object({
+      family: z.literal('heat'),
+      unitId: z.string().min(1),
+      heat: z.number().int().nonnegative(),
+    })
+    .strict(),
+  z
+    .object({
+      family: z.literal('position-facing'),
+      unitId: z.string().min(1),
+      position: hexCoordinateSchema,
+      facing: z.nativeEnum(Facing),
+      secondaryFacing: z.nativeEnum(Facing),
+    })
+    .strict(),
+  z
+    .object({
+      family: z.literal('damage'),
+      unitId: z.string().min(1),
+      location: z.string().min(1),
+      armor: z.number().int().nonnegative(),
+      structure: z.number().int().positive(),
+    })
+    .strict(),
+  z
+    .object({
+      family: z.literal('initiative'),
+      winner: z.nativeEnum(GameSide),
+      firstMover: z.nativeEnum(GameSide),
+    })
+    .strict(),
+  z.object({ family: z.literal('rescue'), unitId: z.string().min(1) }).strict(),
+  z
+    .object({
+      family: z.literal('objective'),
+      objectiveId: z.string().min(1),
+      controlSide: z.enum(['player', 'opponent', 'neutral']),
+      holdProgress: z.number().int().nonnegative(),
+    })
+    .strict(),
+]);
+
 export const COMBAT_CONTROL_BASELINE_SCHEMA_PACK: readonly IReplayEventSchemaRegistration[] =
   Object.freeze([
     Object.freeze({
@@ -33,6 +84,18 @@ export const COMBAT_CONTROL_BASELINE_SCHEMA_PACK: readonly IReplayEventSchemaReg
           schemaVersion: 1,
           schemaId: `combat.${GameEventType.UnitControlChanged}.v1`,
           parse: (payload: unknown) => unitControlChangedSchema.parse(payload),
+        },
+      ],
+      transitions: [],
+    }),
+    Object.freeze({
+      eventType: GameEventType.GmCorrectionApplied,
+      targetSchemaVersion: 1,
+      schemas: [
+        {
+          schemaVersion: 1,
+          schemaId: `combat.${GameEventType.GmCorrectionApplied}.v1`,
+          parse: (payload: unknown) => gmCorrectionAppliedSchema.parse(payload),
         },
       ],
       transitions: [],

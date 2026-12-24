@@ -223,13 +223,14 @@ describe('PhysicalAttackPanel fog of war', () => {
         ...usePhysicalAttackPlanStore.getState().physicalAttackPlan,
         targetUnitId: VISIBLE,
         attackType: 'punch',
-        limb: 'leftArm',
+        // The visible enemy stands on the right, past the left arm's arc.
+        limb: 'rightArm',
       },
     });
     render(<PhysicalAttackPanel />);
 
     expect(
-      screen.getByTestId('physical-attack-option-punch-leftArm'),
+      screen.getByTestId('physical-attack-option-punch-rightArm'),
     ).toBeInTheDocument();
     expect(screen.getByTestId('physical-attack-preview')).toHaveTextContent(
       'Visible Atlas',
@@ -301,7 +302,8 @@ describe('PhysicalAttackPanel rejected-order notices', () => {
         ...usePhysicalAttackPlanStore.getState().physicalAttackPlan,
         targetUnitId: VISIBLE,
         attackType: 'punch',
-        limb: 'leftArm',
+        // The visible enemy stands on the right, past the left arm's arc.
+        limb: 'rightArm',
       },
     });
     render(<PhysicalAttackPanel />);
@@ -341,7 +343,8 @@ describe('PhysicalAttackPanel rejected-order notices', () => {
         ...usePhysicalAttackPlanStore.getState().physicalAttackPlan,
         targetUnitId: VISIBLE,
         attackType: 'punch',
-        limb: 'leftArm',
+        // The visible enemy stands on the right, past the left arm's arc.
+        limb: 'rightArm',
       },
     });
     render(<PhysicalAttackPanel />);

@@ -80,6 +80,12 @@ describe('MobileEquipmentRow', () => {
       expect(screen.getByText('5d')).toBeInTheDocument();
     });
 
+    it('leaves damage in words as it is', () => {
+      const item = createItem({ damage: '2/missile' });
+      render(<MobileEquipmentRow {...defaultProps} item={item} />);
+      expect(screen.getByText('2/missile')).toBeInTheDocument();
+    });
+
     it('should display range brackets in S/M/L format', () => {
       const item = createItem({
         ranges: { minimum: 0, short: 3, medium: 6, long: 9 },

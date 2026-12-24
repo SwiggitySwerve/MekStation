@@ -43,6 +43,7 @@ export {
   createShutdownPSR,
   createStandingUpPSR,
   createRubblePSR,
+  createBackwardLevelPSR,
   createRunningRoughTerrainPSR,
   createIcePSR,
   createEnteringWaterPSR,
@@ -56,6 +57,7 @@ export {
 
 export {
   createRunningDamagedHipPSR,
+  createSprintingWithBoosterPSR,
   createRunningDamagedGyroPSR,
   createControlledSideslipPSR,
   createFlankingAndTurningPSR,

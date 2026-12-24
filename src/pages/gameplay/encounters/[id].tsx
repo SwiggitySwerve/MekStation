@@ -56,6 +56,9 @@ export default function EncounterDetailPage(): React.ReactElement {
   const deleteEncounter = useEncounterSelector(
     (state) => state.deleteEncounter,
   );
+  const updateEncounter = useEncounterSelector(
+    (state) => state.updateEncounter,
+  );
   const cloneEncounter = useEncounterSelector((state) => state.cloneEncounter);
   const validateEncounter = useEncounterSelector(
     (state) => state.validateEncounter,
@@ -185,7 +188,8 @@ export default function EncounterDetailPage(): React.ReactElement {
     onInvalidate: clearQuickResolveResult,
   });
 
-  if (!isInitialized || isLoading) {
+  // Saving a rule reloads the encounter; the open page stays as it is.
+  if (!isInitialized || (isLoading && !encounter)) {
     return <EncounterDetailLoadingState />;
   }
 
@@ -261,6 +265,11 @@ export default function EncounterDetailPage(): React.ReactElement {
           onCloseGenerateModal={() => setShowGenerateModal(false)}
           onGenerateScenario={handleGenerateScenario}
           onDeleteRequest={() => setShowDeleteConfirm(true)}
+          onSaveRules={async (patch) => {
+            clearError();
+            await updateEncounter(encounterId, patch);
+            await validateEncounter(encounterId);
+          }}
           onQuickResolveComplete={(result) => {
             handleQuickResolveComplete(
               result,

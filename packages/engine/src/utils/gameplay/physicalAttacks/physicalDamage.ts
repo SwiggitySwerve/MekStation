@@ -111,6 +111,8 @@ const PHYSICAL_DAMAGE_RESOLVERS = {
     }),
   grapple: noDamageResult,
   'break-grapple': noDamageResult,
+  swarm: noDamageResult,
+  'stop-swarm': noDamageResult,
   'leg-attack': (input) =>
     noDamageResult(input, {
       targetDamage: calculateLegAttackHitDamage(input),

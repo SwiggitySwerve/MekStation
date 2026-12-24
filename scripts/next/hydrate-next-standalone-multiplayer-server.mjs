@@ -152,8 +152,7 @@ async function copyRuntimeLoaders(runtimePackages) {
 
 // public/ and the source roots are hard-linked: about 14,000 checkout files whose copying
 // was most of this step. Nothing writes into the image, deleting it only drops
-// links, and Docker COPY, artifact uploads and the Electron image copy read the
-// bytes into independent files. Git replaces files, so a checkout leaves the
+// links, and Docker COPY, artifact uploads and electron-builder only read them. Git replaces files, so a checkout leaves the
 // image alone; an in-place edit after the build shows until the next build.
 const linkCheckoutFiles = { link: true };
 

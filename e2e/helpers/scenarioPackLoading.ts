@@ -26,11 +26,13 @@ import {
   expect,
   request as playwrightRequest,
   test,
+  type BrowserContext,
   type Page,
 } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
 
+import { HOSTED_COOP_MATCH_KEY_PREFIX } from '../../packages/play/src/lib/campaign/coop/coopCampaignAuthTokenStore';
 import { MATCH_LOG_DB_VERSION } from '../../packages/play/src/lib/p2p/matchLogStorageSchema';
 import {
   campaignPackSchema,
@@ -277,6 +279,37 @@ async function runPostLoadActions(
   }
 }
 
+/**
+ * A pack whose campaign hosts a co-op session is opened as its host: host
+ * controls are drawn only for a browser that started or was confirmed as
+ * hosting that match, and a pack's match exists on no server.
+ */
+async function openAsPackHost(
+  page: Page,
+  payload: CampaignPackPayload,
+): Promise<void> {
+  const session = (
+    payload as {
+      body?: { coopSession?: { mode?: string; matchId?: string } };
+    }
+  ).body?.coopSession;
+  if (session?.mode !== 'host' || !session.matchId) return;
+  await page.addInitScript(
+    (key) => window.localStorage.setItem(key, 'pid_pack_host'),
+    `${HOSTED_COOP_MATCH_KEY_PREFIX}${session.matchId}`,
+  );
+}
+
+/** What a browser that loaded a hosting pack remembers of being its host. */
+export async function hostedCoopEntries(
+  context: BrowserContext,
+): Promise<{ name: string; value: string }[]> {
+  const { origins } = await context.storageState();
+  return origins
+    .flatMap((origin) => origin.localStorage)
+    .filter(({ name }) => name.startsWith(HOSTED_COOP_MATCH_KEY_PREFIX));
+}
+
 // =============================================================================
 // loadCampaignPack
 // =============================================================================
@@ -382,6 +415,7 @@ export async function loadCampaignPack(
   }
 
   const pilotId = await createStandalonePilotIfDeclared(page, payload, packId);
+  await openAsPackHost(page, stamped);
 
   const targetRoute = entry.targetRoute
     .replace('{id}', ids.campaignId)

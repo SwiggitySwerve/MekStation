@@ -5,6 +5,7 @@ import type { IContractBattle } from '@/types/campaign/ContractBattle';
 import { Faction, getRAT } from '@/constants/scenario/rats';
 import { coopMissionMatchConfig } from '@/lib/campaign/coop/coopMissionMatchConfig';
 import { materializeCampaignMissionEncounter } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter';
+import { UNIT_MARKET_DESIGNS } from '@/lib/campaign/markets/unitMarketDesigns';
 import { readyCanonicalCatalog } from '@/lib/campaign/readiness/canonicalCatalogAdmission';
 import { buildGameConfigFromEncounter } from '@/services/encounter/encounterToGameSession';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
@@ -54,6 +55,36 @@ it.each([
   expect(bvOf(units) / (playerBV * 1.1)).toBeGreaterThan(0.85);
   expect(bvOf(units) / (playerBV * 1.1)).toBeLessThan(1.15);
   expect(selectBattleOpponents(request)).toEqual(units);
+});
+
+it.each(['Steiner', 'Davion', 'Kurita', 'Marik'])(
+  'fields no %s unit that is not built yet in the year of the battle',
+  (enemy) => {
+    const built = new Map(
+      UNIT_MARKET_DESIGNS.map(({ id, year }) => [id, year] as const),
+    );
+    for (let game = 0; game < 25; game += 1) {
+      const units = selectBattleOpponents({
+        battle: { ...BATTLE, enemy },
+        playerBV: 5200,
+        playerUnits: 4,
+        seed: `game-${game}`,
+      });
+      for (const { unitRef } of units)
+        expect(built.get(unitRef)).toBeLessThanOrEqual(3025);
+    }
+  },
+);
+
+it('still fields the enemy of a campaign on a date before any unit was built', () => {
+  expect(
+    selectBattleOpponents({
+      battle: { ...BATTLE, offeredOn: '2026-12-24' },
+      playerBV: 5200,
+      playerUnits: 4,
+      seed: 'c',
+    }).length,
+  ).toBeGreaterThan(1);
 });
 
 it('still fields one unit against a force lighter than any table entry', () => {

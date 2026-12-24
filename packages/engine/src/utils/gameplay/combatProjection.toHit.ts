@@ -25,7 +25,7 @@ import {
   buildEnvironmentalAttackModifiers,
 } from './combatProjection.conditions';
 import {
-  boardINarcPodModifiers,
+  boardNarcPodModifiers,
   isTagDesignatorWeapon,
 } from './designatorMarkers';
 import { loadedSemiGuided } from './indirectFireSemiGuided';
@@ -218,6 +218,7 @@ function buildProjectionSemiGuidedTagContext(
     targetTagDesignated: targetUnit.tagDesignated,
     isIndirectFire: indirectFire?.available === true,
     indirectFirePenalty: indirectFire?.toHitPenalty ?? 0,
+    spotterAttacked: indirectFire?.spotterAttackedThisTurn,
   };
 }
 
@@ -240,11 +241,15 @@ function calculateProjectionToHit(
     ...input,
     contextModifiers: [
       ...input.contextModifiers,
-      ...boardINarcPodModifiers(
+      ...boardNarcPodModifiers(
         combatState.units,
         attacker.unitId,
         targetUnitId,
         primaryWeapon,
+        {
+          isIndirect: indirectFire?.available === true,
+          optionalRules: input.optionalRules,
+        },
       ),
     ],
     // TAG fires in a phase of its own, so it is no secondary target.

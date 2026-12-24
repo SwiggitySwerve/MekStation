@@ -110,3 +110,29 @@ it('has no filter while everybody has the same status', () => {
   expect(row('Bo')).toBeInTheDocument();
   expect(filters()).not.toBeInTheDocument();
 });
+
+it('shows who is tired, only while the campaign has fatigue on', () => {
+  addPerson('Ann', { fatigue: 9 });
+  addPerson('Bo', { fatigue: 2 });
+  const { unmount } = render(<PersonnelPage />);
+  expect(row('Ann')).not.toHaveTextContent('Fatigued');
+  unmount();
+
+  const campaign = campaignStore().getState().campaign!;
+  campaignStore()
+    .getState()
+    .updateCampaign({
+      options: { ...campaign.options, ...{ useFatigue: true } },
+    });
+  render(<PersonnelPage />);
+  expect(row('Ann')).toHaveTextContent('Fatigued');
+  expect(row('Bo')).not.toHaveTextContent(/Tired|Fatigue/);
+});
+
+it('marks a bondsman', () => {
+  addPerson('ann');
+  addPerson('bondsman-ben', { isBondsman: true });
+  render(<PersonnelPage />);
+  expect(row('bondsman-ben')).toHaveTextContent('Bondsman');
+  expect(row('ann')).not.toHaveTextContent('Bondsman');
+});

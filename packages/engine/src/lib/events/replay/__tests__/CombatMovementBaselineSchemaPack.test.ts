@@ -39,9 +39,11 @@ const INVENTORY_MOVEMENT_DISCRIMINANTS = [
   'facing_changed',
   'stealth_armor_switched',
   'unit_order_given',
+  'c3_network_chosen',
   'equipment_switched',
   'blue_shield_checked',
   'radical_heat_sinks_checked',
+  'cooling_flaw_checked',
 ] as const;
 
 type MutablePayload = Record<string, unknown>;
@@ -106,9 +108,19 @@ const MUTATIONS: Readonly<
     (p) => (p['order'] = 'jump'),
     (p) => (p['pending'] = true),
   ],
+  c3_network_chosen: [
+    (p) => delete p['peerId'],
+    (p) => (p['peerId'] = 3),
+    (p) => (p['master'] = true),
+  ],
   equipment_switched: [
     (p) => delete p['on'],
     (p) => (p['on'] = 'off'),
+    (p) => (p['pending'] = true),
+  ],
+  cooling_flaw_checked: [
+    (p) => delete p['reason'],
+    (p) => (p['roll'] = 'low'),
     (p) => (p['pending'] = true),
   ],
   radical_heat_sinks_checked: [

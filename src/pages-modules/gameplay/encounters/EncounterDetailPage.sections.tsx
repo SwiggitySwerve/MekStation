@@ -10,8 +10,16 @@ import {
   SkeletonFormSection,
   SkeletonText,
 } from '@/components/common/SkeletonLoader';
-import { Card, PageLayout } from '@/components/ui';
+import {
+  Card,
+  buttonClasses,
+  CardSection,
+  Notice,
+  PageError,
+  PageLayout,
+} from '@/components/ui';
 import { describeBattleConditions } from '@/constants/scenario/battleConditions';
+import { settingLabel } from '@/pages-modules/gameplay/encounters/settingLabel';
 import { unjudgedVictoryNote, VictoryConditionType } from '@/types/encounter';
 
 function getVictoryConditionLabel(type: VictoryConditionType): string {
@@ -76,19 +84,26 @@ export function EncounterDetailLoadingState(): React.ReactElement {
 
 export function EncounterDetailNotFoundState(): React.ReactElement {
   return (
-    <PageLayout title="Encounter Not Found" backLink="/gameplay/encounters">
-      <Card>
-        <p className="text-text-theme-secondary">
-          The requested encounter could not be found.
-        </p>
-        <Link
-          href="/gameplay/encounters"
-          className="text-accent mt-4 inline-block hover:underline"
-        >
-          Return to Encounters
-        </Link>
-      </Card>
-    </PageLayout>
+    <PageError
+      title="Encounter Not Found"
+      message="The requested encounter could not be found."
+      backLink="/gameplay/encounters"
+      backLabel="Back to Encounters"
+    />
+  );
+}
+
+function MessageList({
+  messages,
+}: {
+  readonly messages: readonly string[];
+}): React.ReactElement {
+  return (
+    <ul className="list-disc space-y-1 pl-4">
+      {messages.map((message) => (
+        <li key={message}>{message}</li>
+      ))}
+    </ul>
   );
 }
 
@@ -99,47 +114,20 @@ interface EncounterValidationCardProps {
 export function EncounterValidationCard({
   validation,
 }: EncounterValidationCardProps): React.ReactElement | null {
-  if (!validation || (validation.valid && validation.warnings.length === 0)) {
-    return null;
-  }
-
+  if (!validation) return null;
   return (
-    <Card className="mb-6 border-yellow-600/30 bg-yellow-900/10">
+    <>
       {validation.errors.length > 0 && (
-        <div className="mb-4">
-          <h3 className="mb-2 text-sm font-medium text-red-400">
-            Configuration Required
-          </h3>
-          <ul className="space-y-1">
-            {validation.errors.map((errorText, index) => (
-              <li
-                key={index}
-                className="flex items-start gap-2 text-sm text-red-300"
-              >
-                <span className="mt-0.5 text-red-400">•</span>
-                {errorText}
-              </li>
-            ))}
-          </ul>
-        </div>
+        <Notice title="Configuration Required" className="mb-4">
+          <MessageList messages={validation.errors} />
+        </Notice>
       )}
       {validation.warnings.length > 0 && (
-        <div>
-          <h3 className="mb-2 text-sm font-medium text-yellow-400">Warnings</h3>
-          <ul className="space-y-1">
-            {validation.warnings.map((warningText, index) => (
-              <li
-                key={index}
-                className="flex items-start gap-2 text-sm text-yellow-300"
-              >
-                <span className="mt-0.5 text-yellow-400">•</span>
-                {warningText}
-              </li>
-            ))}
-          </ul>
-        </div>
+        <Notice tone="warning" title="Warnings" className="mb-4">
+          <MessageList messages={validation.warnings} />
+        </Notice>
       )}
-    </Card>
+    </>
   );
 }
 
@@ -156,9 +144,7 @@ export function EncounterForcesCard({
 }: EncounterForcesCardProps): React.ReactElement {
   return (
     <Card data-testid="forces-card">
-      <h2 className="text-text-theme-primary mb-4 text-lg font-medium">
-        Forces
-      </h2>
+      <CardSection title="Forces" className="mb-4" />
 
       <div className="mb-4" data-testid="player-force-section">
         <h3 className="text-text-theme-secondary mb-2 text-sm font-medium">
@@ -192,8 +178,9 @@ export function EncounterForcesCard({
               No player force selected
             </p>
             <Link
+              prefetch={false}
               href={playerSelectionHref}
-              className="text-accent mt-2 inline-block text-sm hover:underline"
+              className={`${buttonClasses()} mt-2`}
               data-testid="select-player-force-link"
             >
               Select Player Force
@@ -248,8 +235,9 @@ export function EncounterForcesCard({
               No opponent configured
             </p>
             <Link
+              prefetch={false}
               href={opponentSelectionHref}
-              className="text-accent mt-2 inline-block text-sm hover:underline"
+              className={`${buttonClasses()} mt-2`}
               data-testid="select-opponent-force-link"
             >
               Select Opponent Force
@@ -272,9 +260,7 @@ export function EncounterBattleSettingsCard({
 }: EncounterBattleSettingsCardProps): React.ReactElement {
   return (
     <Card data-testid="battle-settings-card">
-      <h2 className="text-text-theme-primary mb-4 text-lg font-medium">
-        Battle Settings
-      </h2>
+      <CardSection title="Battle Settings" className="mb-4" />
 
       {template && (
         <div
@@ -299,7 +285,7 @@ export function EncounterBattleSettingsCard({
           className="text-text-theme-muted text-sm"
           data-testid="map-terrain"
         >
-          Terrain: {encounter.mapConfig.terrain}
+          Terrain: {settingLabel(encounter.mapConfig.terrain)}
         </div>
         <div
           className="text-text-theme-muted text-sm"
@@ -311,8 +297,9 @@ export function EncounterBattleSettingsCard({
           className="text-text-theme-muted text-sm"
           data-testid="deployment-zones"
         >
-          Player deploys: {encounter.mapConfig.playerDeploymentZone} | Opponent:{' '}
-          {encounter.mapConfig.opponentDeploymentZone}
+          Player deploys:{' '}
+          {settingLabel(encounter.mapConfig.playerDeploymentZone)} • Opponent:{' '}
+          {settingLabel(encounter.mapConfig.opponentDeploymentZone)}
         </div>
       </div>
 

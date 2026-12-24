@@ -87,6 +87,7 @@ export function GameplayMapPanel({
   miniatureRoster,
   selectedWeaponIds,
   playerSide,
+  watching = false,
   highlightPath,
   hoverMpCost,
   hoverUnreachable,
@@ -114,6 +115,7 @@ export function GameplayMapPanel({
   readonly activeTargetId: string | null;
   readonly selectedWeaponIds?: readonly string[];
   readonly playerSide: GameSide;
+  readonly watching?: boolean;
   readonly highlightPath: readonly { readonly q: number; readonly r: number }[];
   readonly hoverMpCost: number | undefined;
   readonly hoverUnreachable: boolean;
@@ -143,6 +145,7 @@ export function GameplayMapPanel({
         if (
           session.currentState.phase === GamePhase.WeaponAttack &&
           target &&
+          !watching &&
           target.side !== playerSide &&
           surface.activeId
         ) {
@@ -318,6 +321,7 @@ export function GameplayMapPanel({
           optionalRules={session.config.optionalRules}
           environmentalConditions={session.config.environmentalConditions}
           friendlySide={playerSide}
+          spectator={watching}
           highlightPath={highlightPath}
           hoverMpCost={hoverMpCost}
           hoverUnreachable={hoverUnreachable}
@@ -434,7 +438,7 @@ export function GameplayMapPanel({
           phase={session.currentState.phase}
           turn={session.currentState.turn}
           firstMover={session.currentState.firstMover}
-          playerSide={playerSide}
+          playerSide={watching ? null : playerSide}
         />
         <BattleEventAnnouncer
           sessionId={session.id}

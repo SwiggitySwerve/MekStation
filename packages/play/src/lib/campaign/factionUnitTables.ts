@@ -26,12 +26,26 @@ const LAST_TABLE_YEAR = ERA_DEFINITIONS.find(
   ({ era }) => era === Era.CLAN_INVASION,
 )!.endYear;
 
-/** The table a faction fields in battle; an unlisted faction fields the general one. */
-export function fieldedUnitTable(faction: string): IRandomAssignmentTable {
-  return getRAT(
+/**
+ * The table a faction fields in battle in a year: its own, or the general one
+ * when it has none, without the designs not built yet. A year in which nothing
+ * of either table is built keeps the faction's table whole.
+ */
+export function fieldedUnitTable(
+  faction: string,
+  year: number,
+): IRandomAssignmentTable {
+  const whole = getRAT(
     OWN_TABLES[faction] ?? BORROWED_TABLES[faction] ?? Faction.PIRATES,
     Era.CLAN_INVASION,
   );
+  for (const table of [whole, getRAT(Faction.PIRATES, Era.CLAN_INVASION)]) {
+    const entries = table.entries.filter(
+      ({ introductionYear }) => (introductionYear ?? 0) <= year,
+    );
+    if (entries.length > 0) return { ...table, entries };
+  }
+  return whole;
 }
 
 /**

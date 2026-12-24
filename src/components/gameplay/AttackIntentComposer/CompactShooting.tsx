@@ -32,7 +32,7 @@ import type { TwistControlProps } from './TwistControl';
 import { useBattleSurface } from '../compactBattle/BattleSurface';
 import { MapMenuOrders, type IMapMenuItem } from '../compactBattle/MapMenu';
 import { shortUnitLabels } from '../TacticalTurnRail/TacticalTurnRail.labels';
-import { AimControl } from './AimControl';
+import { AimControl, WeaponAimControl, WeaponCallControl } from './AimControl';
 import styles from './CompactShooting.module.css';
 import { nextMount, weaponStamp } from './compactShotFlow';
 import { CompactShotStats, CompactVolleyLedger } from './CompactShotStats';
@@ -166,7 +166,7 @@ function fireModeItems(
         .map((other) => ({
           id: `fire-mode.${weaponId}.${other}`,
           label: weaponName,
-          detail: fireModeLabel(other, weaponId, weaponName),
+          detail: fireModeLabel(other, weaponId, weaponName, fireModes),
           run: () => onMode(weaponId, other),
         })),
     );
@@ -241,7 +241,7 @@ export function CompactShooting(
     selected && modes[(modes.indexOf(selected.mode) + 1) % modes.length];
   const modeLabel =
     selected &&
-    fireModeLabel(selected.mode, selected.weaponId, selected.weaponName);
+    fireModeLabel(selected.mode, selected.weaponId, selected.weaponName, modes);
 
   const status = context.weapons.find((w) => w.id === selected?.weaponId);
   const quad = unit.isQuad ?? false;
@@ -327,6 +327,8 @@ export function CompactShooting(
       )}
       <div className={styles.queue} data-map-fit-inset>
         {aimControl && <AimControl aim={aimControl} />}
+        {selected && <WeaponAimControl row={selected} prefix="This Shot" />}
+        {selected && <WeaponCallControl row={selected} />}
         {selected && nextMode && selected.assignedTargetId && (
           <button
             type="button"

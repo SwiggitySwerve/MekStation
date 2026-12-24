@@ -47,6 +47,7 @@ interface IPreparedEncounterBattle {
   readonly engineConfig: Partial<EncounterBattleConfig> & {
     readonly mapRadius: number;
     readonly houseRules?: RecordedHouseRules;
+    readonly minefieldSetting?: IMapConfiguration['minefields'];
     readonly grid: ReturnType<typeof createGridFromTerrainPreset>;
   };
 }
@@ -83,6 +84,7 @@ export async function prepareEncounterBattle({
     readCampaignDesign: campaignId
       ? (unit) => fetchAssignedDesign(campaignId, unit)
       : undefined,
+    optionalRules: gameConfig?.optionalRules,
   });
   if (!prepared.playerAdapted.length || !prepared.opponentAdapted.length)
     throw new Error('Failed to load unit data for one or both forces');
@@ -102,6 +104,9 @@ export async function prepareEncounterBattle({
     prepared: { ...prepared, gameUnits },
     engineConfig: {
       ...(houseRules ? { houseRules } : {}),
+      ...(mapConfig?.minefields
+        ? { minefieldSetting: mapConfig.minefields }
+        : {}),
       mapRadius,
       turnLimit: gameConfig?.turnLimit,
       victoryConditions:

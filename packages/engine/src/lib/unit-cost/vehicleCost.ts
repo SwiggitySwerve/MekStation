@@ -65,6 +65,7 @@ export interface IVehicleCostUnit extends Pick<
   readonly hasNoControlSystems?: boolean;
   readonly transporters?: readonly string[];
   readonly baseChassisSponsonPintleWeight?: number;
+  readonly extraCrewSeats?: number;
   readonly equipment?: readonly {
     readonly name: string;
     readonly location: string;
@@ -256,7 +257,9 @@ export function calculateVehicleCost(
       ceilToHalfTon,
       unpriced,
     ) +
-    vehicleEquipmentCost(unit, context);
+    vehicleEquipmentCost(unit, context) +
+    // CVC:189.
+    100 * (unit.extraCrewSeats ?? 0);
   const has = (item: RegExp) => mounts.some(({ key }) => item.test(key));
   const exact =
     parts *

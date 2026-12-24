@@ -11,7 +11,6 @@ import type { CommandAvailability, ITacticalCommand } from '@/types/gameplay';
 
 import {
   buildGmTacticalCommandIntent,
-  getGmTacticalCorrectionBlockReason,
   GM_TACTICAL_PREVIEW_ACTION_ID,
   type GmTacticalCommandId,
 } from '@/lib/interventions';
@@ -30,19 +29,7 @@ export function buildGmReferralCommands(): readonly ITacticalCommand[] {
     GmSetObjectiveCommand,
     GmReloadUnitCommand,
     GmGrantResourceCommand,
-  ].map((command): ITacticalCommand => {
-    const reason = getGmTacticalCorrectionBlockReason(command.id);
-    if (!reason) return command;
-    return {
-      ...command,
-      availability: (ctx) => {
-        const availability = command.availability(ctx);
-        return availability.available
-          ? { available: false, reason }
-          : availability;
-      },
-    };
-  });
+  ];
 }
 
 const GmAdvancePhaseCommand: ITacticalCommand = {
@@ -81,7 +68,7 @@ const GmSetDamageCommand: ITacticalCommand = {
 const GmSetHeatAmmoCommand: ITacticalCommand = {
   id: 'gm.set-heat-ammo',
   category: 'gm',
-  label: 'Set Heat/Ammo (GM)',
+  label: 'Set Heat (GM)',
   phaseConstraints: ALL_GAME_PHASES,
   requiresConfirmation: true,
   undoable: true,

@@ -11,6 +11,7 @@ import React, { useContext } from 'react';
 import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
 
 import { Button } from '@/components/ui/Button';
+import { Disclosure } from '@/components/ui/Disclosure';
 import { MechLocation } from '@/types/construction';
 import { getEquipmentSurfaceClasses } from '@/utils/colors/equipmentColors';
 import { canChangeEquipmentMount } from '@/utils/construction/equipmentMutationPolicy';
@@ -122,7 +123,6 @@ export function CriticalSlotsTab({
       <Button
         key={item.instanceId}
         variant={isSelected ? 'primary' : 'secondary'}
-        size="sm"
         aria-pressed={isSelected}
         onClick={() => onSelectEquipment?.(isSelected ? null : item.instanceId)}
       >
@@ -194,11 +194,15 @@ export function CriticalSlotsTab({
         </p>
       )}
       {placementIssues.length > 0 && !workbench && (
-        <details className="border-border-theme border-b bg-amber-500/5 px-4 py-2 text-sm">
-          <summary className="focus-visible:ring-accent cursor-pointer font-medium text-amber-400 focus-visible:ring-2 focus-visible:outline-none">
-            {placementIssues.length} placement issues
-          </summary>
-          <ul className="mt-2 space-y-1">
+        <Disclosure
+          title={
+            <span className="text-amber-400">
+              {placementIssues.length} placement issues
+            </span>
+          }
+          className="border-border-theme border-b bg-amber-500/5 px-1 text-sm"
+        >
+          <ul className="space-y-1">
             {placementIssues.map((issue, index) => (
               <li key={index}>
                 <button
@@ -211,7 +215,7 @@ export function CriticalSlotsTab({
               </li>
             ))}
           </ul>
-        </details>
+        </Disclosure>
       )}
       {selectedEquipment && !workbench && (
         <section
@@ -225,7 +229,6 @@ export function CriticalSlotsTab({
             </span>
             {selectedEquipment.location && (
               <Button
-                size="sm"
                 variant="secondary"
                 disabled={
                   readOnly ||
@@ -241,11 +244,7 @@ export function CriticalSlotsTab({
                 Unassign {selectedEquipment.name}
               </Button>
             )}
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => onSelectEquipment?.(null)}
-            >
+            <Button variant="ghost" onClick={() => onSelectEquipment?.(null)}>
               Cancel Selection
             </Button>
           </div>
@@ -253,7 +252,6 @@ export function CriticalSlotsTab({
             {placementOptions.map((option) => (
               <Button
                 key={option.location}
-                size="sm"
                 variant="secondary"
                 disabled={readOnly || !option.canFit}
                 title={option.reason}

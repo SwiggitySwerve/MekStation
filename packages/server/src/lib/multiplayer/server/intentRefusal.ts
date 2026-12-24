@@ -107,6 +107,8 @@ export function rejectAuditedIntent(
   viewer: IAuthorizedViewer,
   code: Extract<IServerMessage, { kind: 'Error' }>['code'],
   reason: string,
+  /** Words the sender may read in place of the general ones. */
+  shown?: string,
 ): readonly IServerMessage[] {
   ctx.commandRejectionAudit?.recordCommandRejection({
     viewer,
@@ -115,12 +117,10 @@ export function rejectAuditedIntent(
     intent: envelope.intent,
     occurredAt: nowIso(),
   });
-  const err = intentRefusalMessage(
-    ctx.matchId,
-    code,
-    reason,
-    envelope.intentId,
-  );
+  const err = {
+    ...intentRefusalMessage(ctx.matchId, code, reason, envelope.intentId),
+    ...(shown === undefined ? {} : { reason: shown }),
+  };
   ctx.sendRefusal(err);
   return [err];
 }

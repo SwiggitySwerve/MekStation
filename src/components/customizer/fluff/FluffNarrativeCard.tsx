@@ -86,7 +86,6 @@ export function FluffNarrativeCard({
                 htmlFor={fieldId(field)}
                 label={label}
                 variant="section"
-                showOptional={!disabled && value === ''}
               />
               <AutoSizeTextarea
                 id={fieldId(field)}

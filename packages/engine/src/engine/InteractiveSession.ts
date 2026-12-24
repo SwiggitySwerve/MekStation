@@ -14,6 +14,7 @@ import type {
   IGameplaySessionPort,
 } from '@/types/gameplay/GameplaySessionPort';
 import type { IRuntimeMovementStateChangedPayload } from '@/types/gameplay/GameSessionMovementEvents';
+import type { IGmCorrectionAppliedPayload } from '@/types/gameplay/GameSessionStatusEvents';
 import type {
   Facing,
   IHexCoordinate,
@@ -25,6 +26,7 @@ import type {
   WeaponFireMode,
 } from '@/types/gameplay/IndirectFireInterfaces';
 import type { D6Roller } from '@/utils/gameplay/diceTypes';
+import type { IHexAttackOrder } from '@/utils/gameplay/hexAttack';
 import type {
   PhysicalAttackLimb,
   PhysicalAttackType,
@@ -52,7 +54,9 @@ import {
   type VibroClawDispatchResult,
 } from '@/utils/gameplay/battlearmor/vibroClawDispatch';
 import { assertBattleOpeningMatches } from '@/utils/gameplay/battleOpening';
+import { chooseC3Network } from '@/utils/gameplay/c3Network/order';
 import { orderEquipmentSwitch } from '@/utils/gameplay/equipmentSwitch';
+import { createGmCorrectionAppliedEvent } from '@/utils/gameplay/gameEvents/gmCorrection';
 import {
   createGameSession,
   lockAttack,
@@ -63,6 +67,7 @@ import {
   getActivePhaseUnitId,
 } from '@/utils/gameplay/gameSessionActivation';
 import { passPhaseActivation } from '@/utils/gameplay/gameSessionCore';
+import { getGmCorrectionRefusal } from '@/utils/gameplay/gmCorrectionRules';
 import { cloneRecoveredGameConfig } from '@/utils/gameplay/recoveredGameConfig';
 import { orderStealthArmor } from '@/utils/gameplay/stealthArmorSwitch';
 import { giveUnitOrder } from '@/utils/gameplay/unitOrders';
@@ -102,6 +107,7 @@ import {
   type ApplyMovementArgs,
   type IInteractiveSessionPhysicalAttackOptions,
 } from './InteractiveSession.commands';
+import { applyInteractiveSessionHexAttackCommand } from './InteractiveSession.hexAttack';
 import {
   getInteractiveSessionHost,
   requireHostMatchLog,
@@ -307,6 +313,7 @@ export class InteractiveSession
       gameUnits,
       playerUnits,
       opponentUnits,
+      config.environmentalConditions?.temperature,
     );
 
     this.session = createGameSession(config, gameUnitsWithCombatSeeds, {
@@ -796,7 +803,16 @@ export class InteractiveSession
   giveUnitOrder = (unitId: string, order: UnitOrder): void => {
     assertActiveUnit(this.session, unitId);
     this.assertActiveForAction();
-    this.session = giveUnitOrder(this.session, unitId, order);
+    this.session = giveUnitOrder(this.session, unitId, order, {
+      d6Roller: this.d6Roller ?? (() => this.random.nextInt(6) + 1),
+      grid: this.grid,
+    });
+  };
+
+  /** Who the unit links with, before its side first moves (`c3Network/order`). */
+  chooseC3Network = (unitId: string, peerId: string | null): void => {
+    this.assertActiveForAction();
+    this.session = chooseC3Network(this.session, unitId, peerId);
   };
 
   /** Takes effect next turn; the unit's activation goes on. */
@@ -863,6 +879,12 @@ export class InteractiveSession
       attackerId,
       groups,
     );
+  };
+
+  /** Declare the unit's fire at a hex (hexAttack.ts); refusals throw. */
+  applyHexAttack = (order: IHexAttackOrder): void => {
+    this.assertActiveForAction();
+    applyInteractiveSessionHexAttackCommand(this.runtimeContext, order);
   };
 
   applyPhysicalAttack = (
@@ -948,6 +970,25 @@ export class InteractiveSession
     this.assertActiveForAction();
     this.runtimeContext.setSession(passPhaseActivation(this.session, unitId));
   };
+
+  /**
+   * Records a GM's exact new values as a battle event. Refuses, and records
+   * nothing, when the values do not fit the battle. A rescue that takes a
+   * side's last unit ends the battle.
+   */
+  applyGmCorrection = (correction: IGmCorrectionAppliedPayload): void => {
+    const refusal = this.getGmCorrectionRefusal(correction);
+    if (refusal) throw new Error(refusal);
+    this.appendEvent(createGmCorrectionAppliedEvent(this.session, correction));
+    if (correction.family === 'rescue')
+      tryFinalizeAndPublishInteractiveSession(this.runtimeContext);
+  };
+
+  /** Why applyGmCorrection would refuse these values, or undefined. */
+  getGmCorrectionRefusal = (
+    correction: IGmCorrectionAppliedPayload,
+  ): string | undefined =>
+    getGmCorrectionRefusal(this.session, this.grid, correction);
 
   advancePhase = (firstMover?: GameSide): void => {
     advanceInteractiveSession(this.runtimeContext, firstMover);

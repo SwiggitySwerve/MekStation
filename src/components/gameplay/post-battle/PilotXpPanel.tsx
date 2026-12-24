@@ -1,8 +1,7 @@
 /**
  * PilotXpPanel
  *
- * Per-pilot summary card. Shows pilot id (until Wave 5 wires real
- * pilot lookup), wound state, KIA/MIA flags, and a heuristic XP gain
+ * Per-pilot summary card. Shows the pilot's name, wound state, KIA/MIA flags, and a heuristic XP gain
  * derived from the outcome (scenario base + kill count delta).
  *
  * The processor is the source of truth for actual XP / wound mutation;
@@ -44,19 +43,19 @@ function pilotStatusBadge(status: PilotFinalStatus): {
 } {
   switch (status) {
     case PilotFinalStatus.Active:
-      return { variant: 'emerald', label: 'ACTIVE' };
+      return { variant: 'emerald', label: 'Active' };
     case PilotFinalStatus.Wounded:
-      return { variant: 'amber', label: 'WOUNDED' };
+      return { variant: 'amber', label: 'Wounded' };
     case PilotFinalStatus.Unconscious:
-      return { variant: 'orange', label: 'UNCONSCIOUS' };
+      return { variant: 'orange', label: 'Unconscious' };
     case PilotFinalStatus.KIA:
       return { variant: 'red', label: 'KIA' };
     case PilotFinalStatus.MIA:
       return { variant: 'slate', label: 'MIA' };
     case PilotFinalStatus.Captured:
-      return { variant: 'slate', label: 'CAPTURED' };
+      return { variant: 'slate', label: 'Captured' };
     default:
-      return { variant: 'slate', label: String(status).toUpperCase() };
+      return { variant: 'slate', label: status };
   }
 }
 
@@ -84,6 +83,11 @@ function estimateXpGain(
   return total;
 }
 
+function unnamedPilot(outcome: ICombatOutcome, delta: IUnitCombatDelta) {
+  const unit = outcome.report.units.find((u) => u.unitId === delta.unitId);
+  return unit ? `Pilot of ${unit.designation}` : 'Unnamed Pilot';
+}
+
 function PilotRow({
   outcome,
   delta,
@@ -98,7 +102,7 @@ function PilotRow({
   readonly killXpPerKill: number;
 }): React.ReactElement {
   const { variant, label } = pilotStatusBadge(delta.pilotState.finalStatus);
-  const displayName = pilotNames[delta.unitId] ?? delta.unitId;
+  const displayName = pilotNames[delta.unitId] ?? unnamedPilot(outcome, delta);
   const xp = estimateXpGain(outcome, delta, scenarioXpBase, killXpPerKill);
   // KIA pilots do not receive posthumous XP per campaign rules — the
   // panel hides the XP estimate row for them and shows only the wound
@@ -145,7 +149,7 @@ function PilotRow({
           </div>
         ) : (
           <div className="text-text-theme-secondary mt-1 text-xs">
-            XP gain: <span className="text-emerald-400">+{xp}</span>
+            XP Gain: <span className="text-emerald-400">+{xp}</span>
           </div>
         )}
       </div>

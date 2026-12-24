@@ -1,0 +1,86 @@
+import {
+  type IGameEvent,
+  type IGmCorrectionAppliedPayload,
+  TokenUnitType,
+} from '@/types/gameplay';
+
+import type { UnitAccumulator } from './useHexMapStateFromEvents.tokens';
+
+import {
+  applyDamageAppliedToPips,
+  applyLocationDestroyedToPips,
+} from './useHexMapStateFromEvents.pips';
+
+/**
+ * Sets the pip of a corrected location, which may improve it. The token holds
+ * no full armor values, so a location with its structure whole and armor left
+ * shows as partly damaged.
+ */
+function setCorrectedPip(
+  acc: UnitAccumulator,
+  {
+    location,
+    armor,
+    structure,
+  }: Extract<IGmCorrectionAppliedPayload, { family: 'damage' }>,
+): void {
+  // An otherwise empty pip state holding only this location names its pip.
+  const marked = applyLocationDestroyedToPips(
+    undefined,
+    acc.mechArchetype,
+    location,
+  );
+  const pip = Object.entries(marked?.locations ?? {}).find(
+    ([, state]) => state === 'destroyed',
+  )?.[0];
+  if (!pip) return;
+  const corrected = applyDamageAppliedToPips(
+    undefined,
+    acc.mechArchetype,
+    {
+      unitId: acc.unitId,
+      location,
+      damage: 1,
+      armorRemaining: armor,
+      structureRemaining: structure,
+      locationDestroyed: false,
+    },
+    acc.initialStructureByCode,
+  );
+  if (!corrected) return;
+  const value = Object.entries(corrected.locations).find(
+    ([name]) => name === pip,
+  )?.[1];
+  const held = acc.armorPipState ?? corrected;
+  acc.armorPipState = {
+    ...held,
+    locations: { ...held.locations, [pip]: value },
+  } as UnitAccumulator['armorPipState'];
+}
+
+/**
+ * Puts the values of a GM correction on the replayed unit's token. A token
+ * shows nothing of initiative or objectives, and a rescued unit's is removed.
+ */
+export function applyGmCorrectionToToken(
+  event: IGameEvent,
+  { accumulators }: { readonly accumulators: Map<string, UnitAccumulator> },
+): void {
+  const payload = event.payload as IGmCorrectionAppliedPayload;
+  if (!('unitId' in payload)) return;
+  const acc = accumulators.get(payload.unitId);
+  if (!acc) return;
+  if (payload.family === 'rescue') {
+    accumulators.delete(payload.unitId);
+  } else if (payload.family === 'heat') {
+    acc.currentHeat = payload.heat;
+  } else if (payload.family === 'position-facing') {
+    acc.position = payload.position;
+    acc.facing = payload.facing;
+  } else if (
+    payload.family === 'damage' &&
+    acc.unitType === TokenUnitType.Mech
+  ) {
+    setCorrectedPip(acc, payload);
+  }
+}

@@ -1,0 +1,105 @@
+/**
+ * Which units a new hosted match takes, and what it calls them. Both are the
+ * server's own reading of its catalog; a request only says which unit it wants.
+ */
+import type { IMatchUnitBootstrapEntry } from '@/lib/multiplayer/server/IMatchStore';
+
+import {
+  adaptUnit,
+  adaptUnitFromData,
+} from '@/engine/adapters/CompendiumAdapter';
+import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
+import { readServerCustomCombatDefinition } from '@/services/units/serverCustomCombatDefinition';
+import { isCustomCombatReference } from '@/types/contracts/CustomCombatSnapshot';
+import {
+  assertCombatFamily,
+  assertFamilyCanBattle,
+  assertVehicleCanBattle,
+  UnsupportedBattleUnitError,
+} from '@/types/unit/CombatUnitFamily';
+import { parseUnitReference } from '@/types/unit/UnitIndex';
+import { logger } from '@/utils/logger';
+
+const NOT_IN_CATALOG = 'This unit is not in the catalog. Choose another one.';
+
+/** One unit a match cannot take, and the sentence its player reads. */
+export interface IMatchUnitRefusal {
+  readonly unitId: string;
+  readonly error: string;
+}
+
+export class MatchUnitsRefusedError extends Error {
+  constructor(readonly units: readonly IMatchUnitRefusal[]) {
+    super(Array.from(new Set(units.map(({ error }) => error))).join(' '));
+    this.name = 'MatchUnitsRefusedError';
+  }
+}
+
+function catalogName(unitRef: string): string | undefined {
+  return getNodeCanonicalUnitService().getIndexEntrySync(unitRef)?.name.trim();
+}
+
+/**
+ * Names units by the catalog; a number follows only when a side has that
+ * design more than once. A unit outside the catalog keeps its name.
+ */
+export function nameMatchUnits(
+  entries: readonly IMatchUnitBootstrapEntry[],
+): readonly IMatchUnitBootstrapEntry[] {
+  return entries.map((entry, index) => {
+    const name = catalogName(entry.unitRef);
+    if (name === undefined) return entry;
+    const alike = (other: IMatchUnitBootstrapEntry): boolean =>
+      other.side === entry.side && other.unitRef === entry.unitRef;
+    const number = entries.slice(0, index + 1).filter(alike).length;
+    return {
+      ...entry,
+      name: entries.filter(alike).length > 1 ? `${name} ${number}` : name,
+    };
+  });
+}
+
+/** Why a hosted battle cannot take this unit, or undefined. */
+async function refusal(unitRef: string): Promise<string | undefined> {
+  const { family } = parseUnitReference(unitRef);
+  const name = catalogName(unitRef) ?? 'This unit';
+  try {
+    assertFamilyCanBattle(name, 'hosted', family);
+    assertCombatFamily(family);
+    if (isCustomCombatReference(unitRef)) {
+      const adapted = await adaptUnit(
+        unitRef,
+        {},
+        readServerCustomCombatDefinition,
+      );
+      assertVehicleCanBattle(name, adapted?.vehicleInit?.armor);
+      return undefined;
+    }
+    const unit = getNodeCanonicalUnitService().getByIdSync(unitRef);
+    if (!unit) return NOT_IN_CATALOG;
+    const { vehicleInit } = adaptUnitFromData(unit, family ? { family } : {});
+    assertVehicleCanBattle(name, vehicleInit?.armor);
+    return undefined;
+  } catch (error) {
+    if (error instanceof UnsupportedBattleUnitError) return error.message;
+    logger.warn(`[matchUnitAdmission] '${unitRef}' cannot battle`, error);
+    return `${name} cannot be used in a hosted battle yet. Choose another one.`;
+  }
+}
+
+/**
+ * The units of a new match, named by the catalog. Throws
+ * `MatchUnitsRefusedError` with every unit that does not exist or cannot be
+ * used, so the player hears it before the match exists.
+ */
+export async function admitMatchUnits(
+  entries: readonly IMatchUnitBootstrapEntry[],
+): Promise<readonly IMatchUnitBootstrapEntry[]> {
+  const refused: IMatchUnitRefusal[] = [];
+  for (const { unitId, unitRef } of entries) {
+    const error = await refusal(unitRef);
+    if (error) refused.push({ unitId, error });
+  }
+  if (refused.length > 0) throw new MatchUnitsRefusedError(refused);
+  return nameMatchUnits(entries);
+}

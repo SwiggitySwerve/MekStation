@@ -167,13 +167,21 @@ export const contractProcessor: IDayProcessor = {
 
     // Contracts that ended today, by date, by settlement or from the queue.
     let ended = updatedExtended;
+    const endedIds: string[] = [];
     for (const [id, mission] of Array.from(workingMissions)) {
       if (!isContract(mission)) continue;
       const before = campaign.missions.get(id)?.status;
       if (mission.status === before && !closedThisRun.includes(id)) continue;
       ended = applyContractStanding(ended, mission, campaign.currentDate);
+      endedIds.push(id);
     }
-    events.push(...standingChangeEvents(campaign, ended));
+    events.push(
+      ...standingChangeEvents(
+        campaign,
+        ended,
+        endedIds.length === 1 ? endedIds[0] : undefined,
+      ),
+    );
 
     return { events, campaign: ended };
   },

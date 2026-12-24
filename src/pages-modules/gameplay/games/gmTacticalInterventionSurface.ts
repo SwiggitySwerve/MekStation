@@ -25,20 +25,28 @@ import {
   ActionLedger,
   cancelGmCascadePreview,
   createGmTacticalCommandPreview,
-  getGmTacticalCorrectionBlockReason,
   InterventionLedger,
   prepareGmCascadeApproval,
   projectInterventionRecordForPlayer,
   recordGmCascadeApproval,
   registerGmCombatInterventionImplementer,
+  toGmCorrectionPayload,
 } from '@/lib/interventions';
 import { logger } from '@/utils/logger';
+
+import {
+  correctionEventRefusal,
+  currentValueCorrection,
+  type IPreviewedCommand,
+} from './gmTacticalValueCorrections';
 
 interface UseGmTacticalInterventionSurfaceParams {
   readonly enabled: boolean;
   readonly session: IGameSession | null;
   readonly interactiveSession: InteractiveSession | null;
   readonly campaignId?: string;
+  /** A battle shared with a peer: corrections are not sent across yet. */
+  readonly networked?: boolean;
   readonly setSession: (session: IGameSession) => void;
 }
 
@@ -59,6 +67,7 @@ export function useGmTacticalInterventionSurface({
   session,
   interactiveSession,
   campaignId,
+  networked = false,
   setSession,
 }: UseGmTacticalInterventionSurfaceParams):
   | IGmTacticalInterventionSurface
@@ -71,7 +80,7 @@ export function useGmTacticalInterventionSurface({
   const [playerLog, setPlayerLog] = useState<
     readonly IPlayerVisibleInterventionRecord<IGmPublicEffect>[]
   >([]);
-  const commandByPreviewId = useRef(new Map<string, GmTacticalCommandId>());
+  const commandByPreviewId = useRef(new Map<string, IPreviewedCommand>());
 
   useEffect(() => {
     setPlayerLog([]);
@@ -84,7 +93,11 @@ export function useGmTacticalInterventionSurface({
         return buildUnavailablePreview(request);
       }
 
+      const correction =
+        request.correction ??
+        currentValueCorrection(session, request.commandId, request.ctx);
       const previewResult = createGmTacticalCommandPreview({
+        combatCorrection: correction,
         ledger: ledgers.interventionLedger,
         session,
         state: session.currentState as IGmCombatInterventionState,
@@ -93,12 +106,15 @@ export function useGmTacticalInterventionSurface({
         ctx: request.ctx,
         visibleToPlayerIds: visiblePlayerIdsForSession(session),
       });
-      commandByPreviewId.current.set(
-        previewResult.interventionId,
+      commandByPreviewId.current.set(previewResult.interventionId, {
+        commandId: request.commandId,
+        correction,
+      });
+      const correctionBlockReason = correctionEventRefusal(
         request.commandId,
-      );
-      const correctionBlockReason = getGmTacticalCorrectionBlockReason(
-        request.commandId,
+        correction,
+        interactiveSession,
+        networked,
       );
       return correctionBlockReason && previewResult.status !== 'rejected'
         ? {
@@ -110,7 +126,13 @@ export function useGmTacticalInterventionSurface({
           }
         : previewResult;
     },
-    [campaignId, ledgers.interventionLedger, session],
+    [
+      campaignId,
+      interactiveSession,
+      ledgers.interventionLedger,
+      networked,
+      session,
+    ],
   );
 
   const approve = useCallback(
@@ -123,17 +145,22 @@ export function useGmTacticalInterventionSurface({
         );
       }
 
-      const commandId = commandByPreviewId.current.get(
+      const previewed = commandByPreviewId.current.get(
         previewResult.interventionId,
       );
-      if (!commandId) {
+      if (!previewed) {
         return blockedApprovalResult(
           'Cannot approve an unrecognized GM intervention preview.',
         );
       }
+      const { commandId, correction } = previewed;
       // Recheck even a formerly ready preview before preparation or ledger writes.
-      const correctionBlockReason =
-        getGmTacticalCorrectionBlockReason(commandId);
+      const correctionBlockReason = correctionEventRefusal(
+        commandId,
+        correction,
+        interactiveSession,
+        networked,
+      );
       if (correctionBlockReason)
         return blockedApprovalResult(correctionBlockReason);
 
@@ -157,7 +184,8 @@ export function useGmTacticalInterventionSurface({
         };
       }
 
-      if (commandId !== 'gm.advance-phase') {
+      const payload = correction && toGmCorrectionPayload(correction);
+      if (commandId !== 'gm.advance-phase' && !payload) {
         return blockedApprovalResult(
           'This GM command has no event-backed live-session commit path.',
         );
@@ -189,8 +217,9 @@ export function useGmTacticalInterventionSurface({
       // The engine applies first; the ledgers hear of the correction only
       // once it took (S14).
       try {
-        // Only Advance Phase has an event-backed live-session commit path.
-        interactiveSession.advancePhase();
+        // Every change the engine takes here is a battle event.
+        if (commandId === 'gm.advance-phase') interactiveSession.advancePhase();
+        else if (payload) interactiveSession.applyGmCorrection(payload);
       } catch (error) {
         return logBlocked(
           `The live engine did not apply the GM intervention: ${error instanceof Error ? error.message : String(error)}`,
@@ -215,6 +244,7 @@ export function useGmTacticalInterventionSurface({
       interactiveSession,
       ledgers.actionLedger,
       ledgers.interventionLedger,
+      networked,
       session,
       setSession,
     ],

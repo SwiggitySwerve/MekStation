@@ -3,7 +3,6 @@ import { join } from 'node:path';
 
 import type { UnitState } from '@/unit-editor/unitState';
 
-import { mapCockpitType as convertCockpit } from '@/services/conversion/ValueMappings';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { getCockpitDefinition } from '@/types/construction/CockpitType';
@@ -39,7 +38,7 @@ beforeAll(async () => {
 
 // MegaMek 48fcb2f64 Mek.java:3785-3793; TestMek.java:238-242.
 // Native identity, earliest date, mass and slots.
-it.each([mapCockpitType, convertCockpit])(
+it.each([mapCockpitType])(
   'preserves the Primitive Industrial definition',
   (map) => {
     const type = map('PRIMITIVE_INDUSTRIAL');

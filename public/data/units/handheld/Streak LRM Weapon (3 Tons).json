@@ -1,0 +1,27 @@
+{
+  "id": "streak-lrm-weapon-3-tons",
+  "chassis": "Streak LRM Weapon",
+  "model": "(3 Tons)",
+  "unitType": "Handheld Weapon",
+  "techBase": "CLAN",
+  "rulesLevel": "EXPERIMENTAL",
+  "era": "DARK_AGE",
+  "year": 3085,
+  "tonnage": 3,
+  "armorPoints": 8,
+  "equipment": [
+    {
+      "id": "clstreaklrm5",
+      "name": "CLStreakLRM5",
+      "location": "GUN"
+    },
+    {
+      "id": "clan-streak-lrm-5-ammo",
+      "name": "Clan Streak LRM 5 Ammo:Shots12#",
+      "location": "GUN",
+      "shots": 12
+    }
+  ],
+  "source": "RS:Proto",
+  "sourceTechType": "Clan Level 4"
+}

@@ -5,7 +5,6 @@
  */
 import { BotPlayer } from '@/simulation/ai/BotPlayer';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
-import { runPhysicalAttackForUnit } from '@/simulation/runner/phases/physicalAttackTurn';
 import {
   GameEventType,
   MovementType,
@@ -16,6 +15,7 @@ import {
 import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
 
 import { closeQuarters, type MeleeBattle } from './meleeBattle';
+import { runPhysicalAttackForUnit } from './runPhysicalAttackForUnit';
 import { hasMoved } from './unitCircumstances';
 
 /** 30 tons, lance in the right arm. */

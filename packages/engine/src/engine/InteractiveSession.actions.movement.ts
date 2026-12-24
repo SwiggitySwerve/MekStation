@@ -286,6 +286,7 @@ export function applyInteractiveSessionMovement(
           pendingConversion,
           pendingAltitudeControl,
         }),
+      input.movementType,
     );
     standUpSucceeded = session.events
       .slice(beforeStandEventCount)

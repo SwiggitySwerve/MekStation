@@ -33,7 +33,7 @@ import {
   encounterExists,
   encounterFieldsCurrentDesigns,
   encounterWasFought,
-  syncEncounterQuirkRule,
+  syncEncounterCampaignRules,
   type FetchImpl,
   validateExistingEncounter,
 } from './materializeCampaignMissionEncounter.api';
@@ -272,7 +272,11 @@ export async function materializeCampaignMissionEncounter({
         ) {
           continue;
         }
-        await syncEncounterQuirkRule(scenarioId, campaign.options, fetchImpl);
+        await syncEncounterCampaignRules(
+          scenarioId,
+          campaign.options,
+          fetchImpl,
+        );
         logger.diagnostic({
           level: 'info',
           service: MATERIALIZER_LOG_SERVICE,

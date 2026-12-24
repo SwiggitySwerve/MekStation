@@ -24,6 +24,7 @@ const OPENING_SIGNS: Readonly<Record<string, ISign>> = {
   Jumped: { icon: 'jump', className: MOVE },
   'Stood still': { icon: 'pause', className: MOVE },
   Heat: { icon: 'flame', className: 'text-orange-400' },
+  Placed: { icon: 'pin', className: MOVE },
   Damaged: { icon: 'impact', className: 'text-red-400' },
   'Pilot hit': { icon: 'wound', className: 'text-red-400' },
   'Indirect fire': {

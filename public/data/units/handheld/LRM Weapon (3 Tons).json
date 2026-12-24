@@ -1,0 +1,32 @@
+{
+  "id": "lrm-weapon-3-tons",
+  "chassis": "LRM Weapon",
+  "model": "(3 Tons)",
+  "unitType": "Handheld Weapon",
+  "techBase": "CLAN",
+  "rulesLevel": "EXPERIMENTAL",
+  "era": "DARK_AGE",
+  "year": 3085,
+  "tonnage": 3,
+  "armorPoints": 8,
+  "equipment": [
+    {
+      "id": "cllrm5",
+      "name": "CLLRM5",
+      "location": "GUN"
+    },
+    {
+      "id": "cllrm5",
+      "name": "CLLRM5",
+      "location": "GUN"
+    },
+    {
+      "id": "clan-ammo-lrm-5",
+      "name": "Clan Ammo LRM-5:Shots12#",
+      "location": "GUN",
+      "shots": 12
+    }
+  ],
+  "source": "RS:Proto",
+  "sourceTechType": "Clan Level 4"
+}

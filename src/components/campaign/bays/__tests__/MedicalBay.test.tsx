@@ -42,6 +42,13 @@ describe('MedicalBay', () => {
     expect(note).toHaveTextContent(/advance the day/i);
   });
 
+  it('explains Advanced Medical instead of the week a wound', () => {
+    render(<MedicalBay medicalBay={SAMPLE_MEDICAL_BAY} advanced />);
+    const note = screen.getByTestId('medical-bay-recovery-note');
+    expect(note).toHaveTextContent(/side by side/i);
+    expect(note).not.toHaveTextContent(/a week each/i);
+  });
+
   it('shows an empty state — not an error — when no pilots are injured', () => {
     render(<MedicalBay medicalBay={[]} />);
     expect(screen.getByTestId('bay-empty')).toBeInTheDocument();

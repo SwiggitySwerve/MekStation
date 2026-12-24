@@ -221,7 +221,7 @@ it.each(['vehicles', 'aerospace'] as const)(
     });
     if (family === 'vehicles') {
       expect(saved.movement).toHaveProperty('jumpMP', 0);
-      expect(snapshot?.movement).not.toHaveProperty('jumpMP');
+      expect(snapshot).not.toHaveProperty('movement.jumpMP');
     }
     expect(snapshot).not.toHaveProperty(
       family === 'vehicles' ? 'vehicleEditor' : 'aerospaceEditor',
@@ -237,7 +237,13 @@ it.each(['vehicles', 'aerospace'] as const)(
     ).toThrow(/invalid/i);
     expect(() =>
       requireRecordedCustomCombatSnapshot(
-        { ...snapshot, movement: { ...snapshot?.movement, injected: true } },
+        {
+          ...snapshot,
+          movement: {
+            ...Object(snapshot && 'movement' in snapshot && snapshot.movement),
+            injected: true,
+          },
+        },
         reference,
       ),
     ).toThrow(/invalid/i);

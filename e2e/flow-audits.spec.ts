@@ -833,7 +833,7 @@ const FLOW_STAGES: Record<string, Record<string, FlowStageRunner>> = {
       await env.fr.checkpoint('pilot-detail-viewed', async (page) => {
         await page.goto(`/gameplay/pilots/${env.ctx.pilotId}`);
         await expect(
-          page.getByRole('button', { name: 'Career History' }),
+          page.getByRole('tab', { name: 'Career History' }),
         ).toBeVisible({ timeout: 20_000 });
       });
       maybeHold(env, 'pilot-detail-viewed');
@@ -844,11 +844,11 @@ const FLOW_STAGES: Record<string, Record<string, FlowStageRunner>> = {
         async (page) => {
           await page.goto(`/gameplay/pilots/${env.ctx.pilotId}?tab=career`);
           await expect(
-            page.getByRole('heading', { name: 'Career History' }),
+            page.getByRole('tab', { name: 'Career History', selected: true }),
           ).toBeVisible({ timeout: 20_000 });
-          await expect(page.getByText(/Event timeline for/i)).toBeVisible({
-            timeout: 20_000,
-          });
+          await expect(
+            page.getByRole('button', { name: 'Refresh timeline' }),
+          ).toBeVisible({ timeout: 20_000 });
         },
       );
       env.fr.finding({

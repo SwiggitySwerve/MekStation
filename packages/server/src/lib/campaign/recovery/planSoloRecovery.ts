@@ -23,6 +23,7 @@ import {
   addCampaignDays,
   nextCampaignDay,
 } from '@/lib/campaign/campaignCalendar';
+import { fatigueAfterDays } from '@/lib/campaign/fatigue/fatigue';
 import { deserializeRosterEntry } from '@/lib/campaign/persistence/rosterEntry';
 import {
   deserializeCampaignBody,
@@ -156,6 +157,7 @@ function notWritten(): never {
 
 function projectElapsedDays(
   source: ISoloAuthority,
+  campaign: ICampaign,
   roster: SerializedCampaignRosterState,
   work: ISoloRecoveryWork,
   endsOn: string,
@@ -163,16 +165,25 @@ function projectElapsedDays(
   const { body } = source.record;
   const { pilot, workshop } = work;
   const details = [...work.details];
+  // The ordered pilot gets the order's result, everyone else the days' rest.
+  // Fatigue drops for both.
   const pilots = roster.pilots.map((entry) => {
-    if (entry.pilotId === pilot?.pilotId) return pilot;
-    const next = recoverPilotOverTime(entry, work.days);
-    if (next !== entry)
+    const ordered = entry.pilotId === pilot?.pilotId;
+    const healed = ordered
+      ? pilot
+      : recoverPilotOverTime(entry, work.days, body.options.medicalSystem);
+    if (!ordered && healed !== entry)
       details.push(
-        next.recoveryTime === 0
+        healed.recoveryTime === 0
           ? `${entry.pilotName} returns to duty.`
-          : `${entry.pilotName} has ${next.recoveryTime} days of rest left.`,
+          : `${entry.pilotName} has ${healed.recoveryTime} days of rest left.`,
       );
-    return next;
+    const rested = fatigueAfterDays(healed, campaign, work.days);
+    if (rested !== healed)
+      details.push(
+        `${entry.pilotName}'s fatigue drops from ${healed.fatigue} to ${rested.fatigue}.`,
+      );
+    return rested;
   });
   const states = { ...(workshop ?? body).unitCombatStates };
   const units = roster.units.map((unit) => {
@@ -278,6 +289,7 @@ function projectOrder(
   const endsOn = date.toISOString();
   const { updated, details, readiness } = projectElapsedDays(
     source,
+    campaign,
     roster,
     work,
     endsOn,

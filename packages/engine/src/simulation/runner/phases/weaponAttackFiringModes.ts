@@ -135,6 +135,9 @@ export function markWeaponFiredForHeat(
   };
 }
 
-export function shouldSpendAmmoAndHeatOnMiss(weapon: IWeapon): boolean {
-  return missSpendsAmmoAndHeat(weapon.id, weapon.name);
+export function shouldSpendAmmoAndHeatOnMiss(
+  weapon: IWeapon,
+  mode?: string,
+): boolean {
+  return missSpendsAmmoAndHeat(weapon.id, weapon.name, mode);
 }

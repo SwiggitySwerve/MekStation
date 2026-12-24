@@ -1,15 +1,21 @@
 import { act, renderHook } from '@testing-library/react';
 
 import type { InteractiveSession } from '@/engine/InteractiveSession';
+import type { IAdaptedUnit } from '@/engine/types';
 import type {
   ITacticalCommand,
   ITacticalCommandContext,
 } from '@/types/gameplay';
 
 import { createDemoSession } from '@/__fixtures__/gameplay';
-import { ActionLedger } from '@/lib/interventions/ActionLedger';
-import { InterventionLedger } from '@/lib/interventions/InterventionLedger';
-import { GamePhase } from '@/types/gameplay';
+import { GameEngine } from '@/engine/GameEngine';
+import {
+  Facing,
+  GameEventType,
+  GamePhase,
+  GameSide,
+  MovementType,
+} from '@/types/gameplay';
 
 import {
   resolveGameSessionShellMode,
@@ -195,70 +201,139 @@ describe('gmTacticalInterventionSurface', () => {
     );
   });
 
-  it.each([
-    'gm.set-position-facing',
-    'gm.set-damage',
-    'gm.set-heat-ammo',
-    'gm.set-initiative',
-    'gm.set-lifecycle',
-    'gm.set-objective',
-  ] as const)(
-    'blocks %s, including stale ready previews, without mutation or records',
-    (commandId) => {
-      const session = createDemoSession();
-      const before = JSON.parse(JSON.stringify(session.currentState));
-      const interventionAppend = jest.spyOn(
-        InterventionLedger.prototype,
-        'appendApprovedRecord',
+  describe('heat and position corrections', () => {
+    function liveBattle() {
+      const unit = (id: string, side: GameSide, r: number) =>
+        ({
+          id,
+          side,
+          position: { q: 0, r },
+          facing: Facing.North,
+          heat: 0,
+          movementThisTurn: MovementType.Stationary,
+          hexesMovedThisTurn: 0,
+          armor: {},
+          structure: {},
+          destroyedLocations: [],
+          destroyedEquipment: [],
+          ammo: {},
+          pilotWounds: 0,
+          pilotConscious: true,
+          destroyed: false,
+          lockState: 'pending',
+          weapons: [],
+          walkMP: 4,
+          runMP: 6,
+          jumpMP: 0,
+        }) as unknown as IAdaptedUnit;
+      return new GameEngine({
+        seed: 3,
+        mapRadius: 5,
+      }).createInteractiveSession(
+        [unit('a', GameSide.Player, 3)],
+        [unit('b', GameSide.Opponent, -3)],
+        [
+          { id: 'a', side: GameSide.Player },
+          { id: 'b', side: GameSide.Opponent },
+        ].map((entry) => ({
+          ...entry,
+          name: entry.id,
+          unitRef: entry.id,
+          pilotRef: 'default',
+          gunnery: 4,
+          piloting: 5,
+        })),
       );
-      const actionAppend = jest.spyOn(
-        ActionLedger.prototype,
-        'appendGmInterventionRecord',
-      );
+    }
+    const ctx = { ...makeCtx(), activeUnitId: 'a', selectedUnitId: 'a' };
+    const mount = (networked = false) => {
+      const engine = liveBattle();
       const setSession = jest.fn();
-      const { interactiveSession, outsideEventLog } = eventBackedEngine({
-        advancePhase: jest.fn(),
-        getSession: () => session,
-      });
-      const { result } = renderHook(() =>
+      const hook = renderHook(() =>
         useGmTacticalInterventionSurface({
           enabled: true,
-          session,
-          interactiveSession,
+          session: engine.getSession(),
+          interactiveSession: engine,
+          networked,
           setSession,
         }),
       );
-      const preview = result.current!.preview({
-        commandId,
-        command: makeCommand(commandId),
-        ctx: { ...makeCtx(), hoveredHex: { q: 2, r: 2 } },
+      return { engine, setSession, ...hook };
+    };
+
+    it('writes the entered heat as an event, without the private reason', () => {
+      const { engine, result, setSession } = mount();
+      const command = makeCommand('gm.set-heat-ammo');
+      const request = { commandId: 'gm.set-heat-ammo' as const, command, ctx };
+      // The present value changes nothing, so it cannot be approved.
+      expect(result.current!.preview(request)).toMatchObject({
+        status: 'blocked',
+        reason: 'Enter a value that differs from the current one.',
       });
-      const reason =
-        'Corrections are temporarily unavailable: the next game action would discard them until correction events are implemented.';
-      expect(preview).toMatchObject({ status: 'blocked', reason });
-      for (const candidate of [
-        preview,
-        { ...preview, status: 'ready' as const },
-      ]) {
-        act(() => {
-          expect(result.current!.approve?.(candidate)).toEqual({
-            status: 'blocked',
-            appended: false,
-            reason,
-          });
+      const preview = result.current!.preview({
+        ...request,
+        correction: { family: 'heat-ammo', unitId: 'a', heat: 9 },
+      });
+      expect(preview.status).toBe('ready');
+      act(() => {
+        expect(result.current!.approve?.(preview)).toMatchObject({
+          status: 'approved',
+          appended: true,
         });
-      }
-      expect(session.currentState).toEqual(before);
-      expect(interventionAppend).not.toHaveBeenCalled();
-      expect(actionAppend).not.toHaveBeenCalled();
-      interventionAppend.mockRestore();
-      actionAppend.mockRestore();
-      expect(outsideEventLog).toEqual([]);
-      expect(interactiveSession.advancePhase).not.toHaveBeenCalled();
-      expect(setSession).not.toHaveBeenCalled();
-      expect(result.current?.playerLog).toEqual([]);
-    },
-  );
+      });
+      const last = engine.getSession().events.at(-1)!;
+      expect(last.type).toBe(GameEventType.GmCorrectionApplied);
+      expect(JSON.stringify(last)).not.toContain(
+        preview.privateMetadata!.reason,
+      );
+      expect(engine.getState().units.a.heat).toBe(9);
+      expect(setSession).toHaveBeenCalledWith(engine.getSession());
+    });
+
+    it('moves the unit to the entered hex and facing', () => {
+      const { engine, result } = mount();
+      const preview = result.current!.preview({
+        commandId: 'gm.set-position-facing',
+        command: makeCommand('gm.set-position-facing'),
+        ctx,
+        correction: {
+          family: 'reposition-facing',
+          unitId: 'a',
+          position: { q: 1, r: 1 },
+          facing: Facing.South,
+        },
+      });
+      act(() => {
+        expect(result.current!.approve?.(preview).status).toBe('approved');
+      });
+      expect(engine.getState().units.a).toMatchObject({
+        position: { q: 1, r: 1 },
+        facing: Facing.South,
+        secondaryFacing: Facing.South,
+      });
+    });
+
+    it('refuses a correction in a battle shared with a peer', () => {
+      const { engine, result } = mount(true);
+      const before = engine.getSession().events.length;
+      const preview = result.current!.preview({
+        commandId: 'gm.set-heat-ammo',
+        command: makeCommand('gm.set-heat-ammo'),
+        ctx,
+        correction: { family: 'heat-ammo', unitId: 'a', heat: 9 },
+      });
+      expect(preview).toMatchObject({
+        status: 'blocked',
+        reason: 'Corrections work only in a battle played on this device.',
+      });
+      act(() => {
+        expect(
+          result.current!.approve?.({ ...preview, status: 'ready' }).status,
+        ).toBe('blocked');
+      });
+      expect(engine.getSession().events).toHaveLength(before);
+    });
+  });
 
   it('blocks an unrecognized ready preview instead of falling back to the correction setter', () => {
     const session = createDemoSession();

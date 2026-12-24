@@ -411,7 +411,7 @@ async function checkDesktopBoardFits(page: Page) {
     }
   }
   await expect(
-    page.getByRole('heading', { name: 'Campaign Battle', level: 1 }),
+    page.getByRole('heading', { name: /Round \d+/, level: 1 }),
   ).toBeAttached();
   await expect(page.getByTestId('battle-rules-summary')).toHaveCount(0);
   await page.setViewportSize(originalSize);

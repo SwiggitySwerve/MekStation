@@ -99,6 +99,8 @@ export async function seedCoopCampaign(
     readonly counts?: readonly [number, number];
     readonly firstUnitId?: string;
     readonly firstUnitRef?: string;
+    /** A third force of one unit, for a third player. */
+    readonly ally?: boolean;
   } = {},
 ): Promise<ReturnType<typeof authoritativeStateFromSerializedCampaign>> {
   const base = buildPopulatedCampaign();
@@ -111,6 +113,8 @@ export async function seedCoopCampaign(
   const guestIds = Array.from({ length: counts[1] }, (_, i) =>
     i === 0 ? 'unit-guest' : `unit-guest-${i}`,
   );
+  const allyIds = options.ally ? ['unit-ally'] : [];
+  const unitIds = [...hostIds, ...guestIds, ...allyIds];
   const campaign = {
     ...base,
     id: campaignId,
@@ -118,11 +122,19 @@ export async function seedCoopCampaign(
     forces: new Map([
       ['force-host', { ...template, id: 'force-host', unitIds: hostIds }],
       ['force-guest', { ...template, id: 'force-guest', unitIds: guestIds }],
+      ...(options.ally
+        ? [
+            [
+              'force-ally',
+              { ...template, id: 'force-ally', unitIds: allyIds },
+            ] as const,
+          ]
+        : []),
     ]),
   };
   const envelope = buildSerializedCampaign(campaign, 'p1a-fixture', 0, {
     campaignId,
-    units: [...hostIds, ...guestIds].map((unitId, index) => ({
+    units: unitIds.map((unitId, index) => ({
       unitId,
       unitRef:
         index < hostIds.length
@@ -134,7 +146,7 @@ export async function seedCoopCampaign(
       chassisVariant: 'Fixture',
       readiness: 'Ready',
     })),
-    pilots: [...hostIds, ...guestIds].map((unitId) => ({
+    pilots: unitIds.map((unitId) => ({
       pilotId: `pilot-${unitId}`,
       pilotName: unitId,
       status: CampaignPilotStatus.Active,
@@ -248,6 +260,7 @@ export function missionRequest(
   const state = entry.host.getState();
   const hostIds = state.forceUnits?.['force-host'] ?? [];
   const guestIds = state.forceUnits?.['force-guest'] ?? [];
+  const allyIds = state.forceUnits?.['force-ally'] ?? [];
   return {
     config: { mapRadius: 8, turnLimit: 20, fogOfWar: false },
     layout: '1v1' as const,
@@ -263,9 +276,18 @@ export function missionRequest(
       contributions: [
         { forceId: 'force-host', choice: 'deploy', unitIds: [...hostIds] },
         { forceId: 'force-guest', choice: 'deploy', unitIds: [...guestIds] },
+        ...(allyIds.length > 0
+          ? [
+              {
+                forceId: 'force-ally',
+                choice: 'deploy' as const,
+                unitIds: [...allyIds],
+              },
+            ]
+          : []),
       ],
     },
-    unitBootstrap: [...hostIds, ...guestIds].map((unitId) => {
+    unitBootstrap: [...hostIds, ...guestIds, ...allyIds].map((unitId) => {
       const unitRef = state.rosterUnits[unitId]?.unitRef;
       assert.ok(unitRef);
       return { unitId, unitRef, side: 'player' as const };

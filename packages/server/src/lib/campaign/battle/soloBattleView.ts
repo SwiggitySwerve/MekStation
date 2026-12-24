@@ -6,6 +6,7 @@
 import type { ISoloBattleView } from '@/lib/campaign/battle/soloBattleContract';
 import type { ISoloCampaignAccess } from '@/types/campaign/SoloCampaign';
 
+import { withoutHiddenMinefields } from '@/lib/battle-session/hiddenMinefields';
 import { soloPlayerView } from '@/lib/campaign/battle/soloPlayerView';
 import { isBattleOutcomeApplied } from '@/lib/campaign/processors/planBattleOutcome';
 import { readSoloSettlement } from '@/services/campaignPersistence/SoloSettlementStore';
@@ -66,7 +67,10 @@ export function soloBattleView(
   return {
     ...view,
     report,
-    openingState: deriveState(session.id, session.events.slice(0, 1)),
+    openingState: deriveState(
+      session.id,
+      session.events.slice(0, 1).map(withoutHiddenMinefields),
+    ),
     receipt,
   };
 }

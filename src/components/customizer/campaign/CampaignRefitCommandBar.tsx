@@ -5,6 +5,8 @@ import { useShallow } from 'zustand/react/shallow';
 import type { CustomizerTabId } from '@/hooks/useCustomizerRouter';
 
 import { Badge } from '@/components/ui';
+import { Button } from '@/components/ui/Button';
+import { Notice } from '@/components/ui/Notice';
 import { navigateToCampaignCustomizerReturn } from '@/lib/campaign/customizer/campaignCustomizerNavigation';
 import { buildCampaignCustomizerReturnHref } from '@/lib/campaign/customizer/campaignCustomizerRoute';
 import {
@@ -224,10 +226,11 @@ export function CampaignRefitCommandBar({
         </p>
 
         {!validation.isValid ? (
-          <div className="mt-2" data-testid="campaign-refit-validation">
-            <p className="text-xs font-semibold text-rose-200">
-              Resolve before saving
-            </p>
+          <Notice
+            className="mt-2"
+            title="Resolve before saving"
+            data-testid="campaign-refit-validation"
+          >
             <ul className="mt-1 flex flex-wrap gap-2">
               {validation.errors.slice(0, 4).map((error) => {
                 const tab = validationTabFor(error);
@@ -236,7 +239,7 @@ export function CampaignRefitCommandBar({
                     <button
                       type="button"
                       onClick={() => onTabChange(tab)}
-                      className="rounded border border-rose-700/70 px-2 py-1 text-left text-xs text-rose-100 hover:border-rose-400"
+                      className="rounded border border-rose-700/70 px-2 py-1 text-left text-sm text-rose-100 hover:border-rose-400"
                     >
                       {tab}: {error}
                     </button>
@@ -244,18 +247,12 @@ export function CampaignRefitCommandBar({
                 );
               })}
             </ul>
-          </div>
+          </Notice>
         ) : null}
 
-        {saveError ? (
-          <p
-            role="alert"
-            className="mt-2 text-xs text-rose-200"
-            data-testid="campaign-refit-save-error"
-          >
-            {saveError}
-          </p>
-        ) : null}
+        <Notice className="mt-2" data-testid="campaign-refit-save-error">
+          {saveError}
+        </Notice>
         {validation.isValid && changeCount === 0 ? (
           <p
             className="text-text-theme-secondary mt-2 text-xs"
@@ -268,27 +265,22 @@ export function CampaignRefitCommandBar({
       </div>
 
       <div className="flex flex-wrap justify-end gap-2">
-        <button
+        <Button
           type="button"
           onClick={handleCancel}
-          className="border-border-theme-subtle text-text-theme-secondary hover:text-text-theme-primary rounded border px-3 py-2 text-sm"
           data-testid="campaign-refit-cancel"
         >
           Cancel
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
+          variant="primary"
           onClick={handleSave}
           disabled={!canSaveRefit}
-          className={
-            canSaveRefit
-              ? 'rounded border border-sky-500/60 bg-sky-600/20 px-3 py-2 text-sm font-semibold text-sky-100'
-              : 'border-border-theme bg-surface-deep/40 text-text-theme-muted cursor-not-allowed rounded border px-3 py-2 text-sm font-semibold'
-          }
           data-testid="campaign-refit-save"
         >
           {pendingOrderId ? 'Retry Save' : 'Save Refit Order'}
-        </button>
+        </Button>
       </div>
     </section>
   );

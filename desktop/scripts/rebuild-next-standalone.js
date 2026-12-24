@@ -1,40 +1,19 @@
 #!/usr/bin/env node
 /**
- * Prepare the Next.js standalone copy that electron-builder packs.
+ * Prepare the Next.js standalone server that electron-builder packs.
  *
  * The packed app runs the server with Electron's own Node
  * (ELECTRON_RUN_AS_NODE). better-sqlite3 ships one binary that plain Node and
  * Electron both load, so nothing is compiled here: hydrate the root
- * `.next/standalone`, which leaves only this platform's binary, copy it to
- * `desktop/.tmp/next-standalone-electron`, and prove that Electron opens a
- * database with it.
+ * `.next/standalone`, which leaves only this platform's binary, and prove that
+ * Electron opens a database with it. electron-builder packs that directory.
  */
 
 const path = require('path');
 const fs = require('fs');
 const { execFileSync } = require('child_process');
 
-function resolveElectronStandaloneDir(desktopDir) {
-  const override = process.env.MEKSTATION_ELECTRON_STANDALONE_DIR;
-  if (override && override.trim().length > 0) {
-    return path.isAbsolute(override)
-      ? override
-      : path.resolve(desktopDir, override);
-  }
-
-  return path.join(desktopDir, '.tmp', 'next-standalone-electron');
-}
-
-async function copyStandaloneForElectron(sourceDir, targetDir) {
-  // The shared copier is ESM; this packaging entry remains CommonJS.
-  const { copyDirectory } =
-    await import('../../scripts/next/copy-directory.mjs');
-  fs.rmSync(targetDir, { recursive: true, force: true });
-  fs.mkdirSync(path.dirname(targetDir), { recursive: true });
-  await copyDirectory(sourceDir, targetDir);
-}
-
-/** Open an in-memory database with the copy's own better-sqlite3 under Electron. */
+/** Open an in-memory database with the server's own better-sqlite3 under Electron. */
 function verifyElectronNativeRuntime(electronBinaryPath, directory) {
   execFileSync(
     electronBinaryPath,
@@ -57,11 +36,9 @@ function verifyElectronNativeRuntime(electronBinaryPath, directory) {
   );
 }
 
-async function main() {
-  const desktopDir = path.join(__dirname, '..');
+function main() {
   const rootDir = path.join(__dirname, '..', '..');
   const nextStandaloneDir = path.join(rootDir, '.next', 'standalone');
-  const electronStandaloneDir = resolveElectronStandaloneDir(desktopDir);
 
   if (!fs.existsSync(nextStandaloneDir)) {
     console.error(
@@ -91,24 +68,15 @@ async function main() {
     `[rebuild-next-standalone] Standalone hydration: ${Date.now() - hydrateStarted} ms`,
   );
 
-  console.log(
-    `[rebuild-next-standalone] Copying the standalone output for Electron\n` +
-      `  source=${nextStandaloneDir}\n` +
-      `  target=${electronStandaloneDir}`,
-  );
-  const copyStarted = Date.now();
-  await copyStandaloneForElectron(nextStandaloneDir, electronStandaloneDir);
-  console.log(
-    `[rebuild-next-standalone] Electron image copy: ${Date.now() - copyStarted} ms`,
-  );
-
-  verifyElectronNativeRuntime(require('electron'), electronStandaloneDir);
+  verifyElectronNativeRuntime(require('electron'), nextStandaloneDir);
 
   console.log('[rebuild-next-standalone] Done');
 }
 
-main().catch((err) => {
+try {
+  main();
+} catch (err) {
   const message = err && err.message ? err.message : String(err);
   console.error(`[rebuild-next-standalone] Failed: ${message}`);
   process.exit(1);
-});
+}

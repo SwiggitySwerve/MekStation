@@ -1,0 +1,24 @@
+# Shooting at a hex
+
+`hexTarget.ts` owns what of a hex can be targeted, its to-hit and what the
+damage does. MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587`.
+
+- A hex with woods or with a building can be targeted (`Targetable.java:48-50`).
+- The target is immobile, -4 (`HexTarget.java:147-150`). Its own woods and
+  smoke add nothing (`Compute.java:3184-3260`); woods and smoke in between do.
+- A building next to the attacker is hit without a roll
+  (`ComputeToHit.java:1100-1110`).
+- Woods clearing, or an adjacent building: every missile and pellet lands, with
+  no cluster roll (`WeaponHandler.java:1933-1939`).
+- Woods: damage adds up in the terrain factor, light 50 and heavy 90
+  (`Terrains.java:591-598`). Heavy becomes light at 50 or less; at 0 the hex is
+  rough (`TWGameManager.java:12079-12115`).
+- Building: the construction factor drops and the building is gone at 0, by the
+  rule of [damageable cover](damageableCover.RULES.md).
+
+Limits. No fire or ignition (`WeaponHandler.java:1887-1891`). No jungle, ice or
+magma clearing, building armour or damage scaling, damage to units inside a
+building, or fuel tanks. Ultra heavy woods do not exist here. A unit that
+shoots at a hex fires at nothing else that turn, without indirect fire or a
+chosen fire mode. Infantry, battle armour and aircraft cannot shoot at a hex;
+MegaMek refuses infantry only for woods (`ComputeToHitIsImpossible.java:440`).

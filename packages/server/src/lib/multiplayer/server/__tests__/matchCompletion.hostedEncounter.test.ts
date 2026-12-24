@@ -75,6 +75,7 @@ import {
 import { ServerMatchHost } from '../ServerMatchHost';
 import { buildHostSession } from '../ServerMatchHostBootstrap';
 import { createPersistedHost } from './matchHostPersistence.test-helpers';
+import { loseRival } from './missingRival.test-helpers';
 
 const AT = '2026-12-14T00:00:00.000Z';
 let dir: string;
@@ -303,6 +304,7 @@ describe('real host paths', () => {
     const matchHost = await host(store, 'coop-forfeit');
     const encounterId = linkedEncounter('coop-forfeit');
     try {
+      await loseRival(store, matchHost, 'coop-forfeit', 'p1');
       const frames = await matchHost.handleIntent({
         kind: 'Intent',
         matchId: 'coop-forfeit',
@@ -387,6 +389,7 @@ describe('real host paths', () => {
       const close = jest
         .spyOn(store, 'closeMatch')
         .mockRejectedValueOnce(new Error('process died'));
+      await loseRival(store, matchHost, 'coop-boot-ended', 'p1', 'p2');
       await matchHost
         .handleIntent({
           kind: 'Intent',

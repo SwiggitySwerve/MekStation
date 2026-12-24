@@ -12,6 +12,12 @@ import {
 } from '@/constants/scenario/battleConditions';
 import { TerrainPreset } from '@/types/encounter';
 import { normalizeUnitReferenceSafe } from '@/types/unit/UnitReference';
+import {
+  MINEFIELD_HELP,
+  MINEFIELD_OPTIONS,
+  minefieldChoiceId,
+  minefieldSettingOf,
+} from '@/utils/gameplay/minefields/minefieldSetting';
 
 function resolveAssignedUnitName(
   unitNameByRef: ReadonlyMap<string, string>,
@@ -352,6 +358,23 @@ export function MapConfigEditor({
                 .replace('_', ' ')
                 .replace(/\b\w/g, (c) => c.toUpperCase()),
             }))}
+          />
+        </div>
+        <div className="mt-4">
+          <Select
+            label="Minefields"
+            id="minefields-select"
+            data-testid="minefields-select"
+            description={MINEFIELD_HELP}
+            value={minefieldChoiceId(mapConfig.minefields)}
+            disabled={disabled}
+            // `null`, not absent: an update keeps every key it does not name.
+            onChange={(e) =>
+              onChange({
+                minefields: minefieldSettingOf(e.target.value) ?? null,
+              })
+            }
+            options={[...MINEFIELD_OPTIONS]}
           />
         </div>
         <div className="mt-4">

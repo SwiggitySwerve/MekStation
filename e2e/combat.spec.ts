@@ -67,7 +67,7 @@ async function openDemo(page: Page): Promise<GameSessionPage> {
   await waitForStoreReady(page);
   await sessionPage.waitForGameLoaded();
   await expect(page.getByTestId('desktop-battle')).toBeVisible();
-  await expect(battleAdvance(page)).toContainText('Roll initiative');
+  await expect(battleAdvance(page)).toContainText('Roll Initiative');
   return sessionPage;
 }
 

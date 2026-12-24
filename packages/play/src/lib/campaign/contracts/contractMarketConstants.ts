@@ -1,7 +1,7 @@
 /**
  * Contract Market Constants - Static data for contract generation
  *
- * Holds the frozen lookup tables (contract types, employers, systems) and the
+ * Holds the frozen lookup tables (contract types, employers) and the
  * numeric tuning constants (payment rates, duration/salvage ranges, group
  * weights) used across the contract market. Extracted from contractMarket.ts
  * so the generation logic stays small and these magic numbers live in one place.
@@ -9,6 +9,7 @@
  * @module lib/campaign/contracts/contractMarketConstants
  */
 
+import { EARLIEST_CAMPAIGN_START } from '@/types/campaign/campaignStart';
 import {
   AtBContractType,
   type ContractGroup,
@@ -50,27 +51,35 @@ export const EMPLOYER_FACTIONS: readonly string[] = Object.freeze([
   ...MERCENARY_EMPLOYERS,
 ]);
 
+const EARLIEST_YEAR = Number(EARLIEST_CAMPAIGN_START.slice(0, 4));
+
 /**
- * Available star systems for random selection.
+ * The years a faction offers and suffers contracts, where they are not all of
+ * them (`yearsActive` in mm-data 0.51.01.1: CW.yml, CGB.yml, MERC.KH.yml,
+ * MERC.WD.yml). A Clan is met here only from the invasion on.
  */
-export const SYSTEMS: readonly string[] = Object.freeze([
-  'Hesperus II',
-  'Solaris VII',
-  'Tukayyid',
-  'New Avalon',
-  'Tharkad',
-  'Sian',
-  'Atreus',
-  'Luthien',
-  'Terra',
-  'Outreach',
-  'Galatea',
-  'Arc-Royal',
-  'Coventry',
-  'Tikonov',
-  // Not Strana Mechty: it is 74 jumps from Terra.
-  'Tamar',
-]);
+const EMPLOYER_YEARS: Readonly<
+  Record<string, { readonly from: number; readonly to?: number }>
+> = {
+  Wolf: { from: 3050, to: 3142 },
+  'Jade Falcon': { from: 3050 },
+  'Ghost Bear': { from: 3050, to: 3103 },
+  'Kell Hounds': { from: 3010 },
+  "Wolf's Dragoons": { from: 3005 },
+};
+
+/**
+ * The factions with contracts on a date. Campaigns from before a start date
+ * could be chosen run on the real calendar, where no year fits, and keep all.
+ */
+export function employersOn(date: Date): readonly string[] {
+  const year = date.getUTCFullYear();
+  if (year < EARLIEST_YEAR) return EMPLOYER_FACTIONS;
+  return EMPLOYER_FACTIONS.filter((faction) => {
+    const { from = 0, to = Infinity } = EMPLOYER_YEARS[faction] ?? {};
+    return year >= from && year <= to;
+  });
+}
 
 /**
  * Placeholder BV per unit (until real BV calculator is integrated).

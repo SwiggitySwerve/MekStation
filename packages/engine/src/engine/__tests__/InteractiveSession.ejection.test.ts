@@ -203,9 +203,9 @@ describe('InteractiveSession.ejectUnit', () => {
       outcomes.push(event.outcome);
     });
 
-    // The player unit starts on the north edge (r = MAP_RADIUS); the
+    // The player unit starts on the south edge (r = MAP_RADIUS); the
     // edge exit runs at the end of the movement phase.
-    session.declareWithdrawal('unit-player', 'north');
+    session.declareWithdrawal('unit-player', 'south');
     session.advancePhase(); // initiative -> movement
     session.advancePhase(); // movement ends: edge exit
 

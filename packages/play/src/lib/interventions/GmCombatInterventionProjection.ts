@@ -57,7 +57,7 @@ function applyGmCombatProjectedEffect(
       );
     case 'damage-critical':
       return appendGmCombatEvent(
-        patchUnit(state, effect.unitId, definedUnitPatch(effect.after)),
+        patchUnit(state, effect.unitId, damagePatch(state, effect)),
         effect,
       );
     case 'heat-ammo':
@@ -69,16 +69,7 @@ function applyGmCombatProjectedEffect(
       return appendGmCombatEvent(applyTurnOrderEffect(state, effect), effect);
     case 'lifecycle':
       return appendGmCombatEvent(
-        patchUnit(state, effect.unitId, {
-          destroyed: effect.after.destroyed,
-          destructionCause: effect.after.destructionCause,
-          hasEjected: effect.after.hasEjected,
-          isWithdrawing: effect.after.isWithdrawing,
-          hasRetreated: effect.after.hasRetreated,
-          shutdown: effect.after.shutdown,
-          rescued: effect.after.rescued,
-          retreatTargetEdge: effect.after.retreatTargetEdge,
-        }),
+        patchUnit(state, effect.unitId, effect.after),
         effect,
       );
     case 'attack-resolution':
@@ -92,6 +83,30 @@ function applyGmCombatProjectedEffect(
         effect,
       );
   }
+}
+
+/** A vehicle keeps its armor and structure on its combat state too. */
+function damagePatch(
+  state: IGmCombatInterventionState,
+  effect: Extract<
+    IGmCombatProjectedEffect,
+    { readonly family: 'damage-critical' }
+  >,
+): Partial<IGmCombatInterventionUnitState> {
+  const patch = definedUnitPatch(effect.after);
+  const combat = state.units[effect.unitId]?.combatState;
+  if (combat?.kind !== 'vehicle') return patch;
+  return {
+    ...patch,
+    combatState: {
+      kind: 'vehicle',
+      state: {
+        ...combat.state,
+        armor: { ...combat.state.armor, ...patch.armor },
+        structure: { ...combat.state.structure, ...patch.structure },
+      },
+    },
+  };
 }
 
 function applyTurnOrderEffect(

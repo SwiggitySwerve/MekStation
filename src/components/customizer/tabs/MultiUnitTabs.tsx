@@ -29,7 +29,7 @@ import { UnitStoreContext } from '@/stores/useUnitStore';
 import { CustomizerCommandBar } from '../CustomizerCommandBar';
 import { UnitEditControls } from '../shared/UnitEditControls';
 import { UnitEditStatusSlotContext } from '../shared/UnitEditStatusSlot';
-import { UnitSaveAction, UnitSaveSummary } from '../shared/UnitSaveSummary';
+import { UnitSaveAction } from '../shared/UnitSaveSummary';
 import { getEquipmentDataUnavailableDetail } from '../shared/unitStatStatus';
 import { DismissUnitLoadConfirmation } from '../shared/useUnitLoadFeedback';
 
@@ -312,6 +312,10 @@ export function MultiUnitTabs({
 
   return (
     <div className={`flex h-full flex-col ${className}`}>
+      {/* The unit tab is the visible title; screen readers get a heading. */}
+      <h1 className="sr-only">
+        Customize {tabs.find((tab) => tab.id === activeTabId)?.name ?? 'Unit'}
+      </h1>
       <CustomizerCommandBar>
         <TabBar
           className="min-w-0 flex-1"
@@ -340,19 +344,10 @@ export function MultiUnitTabs({
         />
       </CustomizerCommandBar>
 
+      {/* Only editors with an edit history hold a place for it. */}
       {activeTabId &&
-        (editStatusHost ? (
-          // The hosting editor shows save state beside its validation status.
-          createPortal(
-            <UnitEditControls unitId={activeTabId} compact />,
-            editStatusHost,
-          )
-        ) : (
-          <div className="border-border-theme-subtle bg-surface-base flex min-h-11 min-w-0 flex-wrap items-center gap-x-3 gap-y-1 border-b px-2 py-1 max-sm:min-h-7">
-            <UnitEditControls unitId={activeTabId} />
-            <UnitSaveSummary unitId={activeTabId} unitType={activeUnitType} />
-          </div>
-        ))}
+        editStatusHost &&
+        createPortal(<UnitEditControls unitId={activeTabId} />, editStatusHost)}
 
       <UnitEditStatusSlotContext.Provider value={setEditStatusHost}>
         <DismissUnitLoadConfirmation.Provider value={dismissLoadConfirmation}>

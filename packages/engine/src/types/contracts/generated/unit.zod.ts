@@ -120,6 +120,8 @@ const SchemaDef_capitalUnitType = z.enum([
 const SchemaDef_infantryUnitType = z.literal('Infantry');
 const SchemaDef_protoMechUnitType = z.literal('ProtoMech');
 const SchemaDef_gunEmplacementUnitType = z.literal('Gun Emplacement');
+const SchemaDef_buildingUnitType = z.literal('Building');
+const SchemaDef_handheldUnitType = z.literal('Handheld Weapon');
 const once = <T>(make: () => T): (() => T) => {
   let value: T | undefined;
   return () => (value ??= make());
@@ -949,6 +951,14 @@ export const UnitContract = z
           .optional(),
         fuelType: z.string().min(1).optional(),
         isTrailer: z.boolean().optional(),
+        extraCrewSeats: z
+          .number()
+          .int()
+          .gte(0)
+          .describe(
+            'Combat vehicle crew seats beyond the required crew (BLK extra_seats).',
+          )
+          .optional(),
         hasNoControlSystems: z.boolean().optional(),
         clanEngine: z.boolean().optional(),
         structuralTechRating: z.number().int().gte(0).lte(5).optional(),
@@ -1020,6 +1030,8 @@ export const UnitContract = z
             'SmallCraft',
             'BATTLEARMOR',
             'Gun Emplacement',
+            'Building',
+            'Handheld Weapon',
           ])
           .describe('Type of unit'),
         configuration: z
@@ -1548,6 +1560,14 @@ export const UnitContract = z
           .optional(),
         fuelType: z.string().min(1).optional(),
         isTrailer: z.boolean().optional(),
+        extraCrewSeats: z
+          .number()
+          .int()
+          .gte(0)
+          .describe(
+            'Combat vehicle crew seats beyond the required crew (BLK extra_seats).',
+          )
+          .optional(),
         hasNoControlSystems: z.boolean().optional(),
         clanEngine: z.boolean().optional(),
         structuralTechRating: z.number().int().gte(0).lte(5).optional(),
@@ -1589,24 +1609,26 @@ export const UnitContract = z
                           .success,
                       'Invalid input: Should NOT be valid against schema',
                     ),
-                  z
-                    .unknown()
-                    .refine(
-                      (value) =>
-                        !safeParseIssues(SchemaDef_battleArmorUnitType, value)
-                          .success,
-                      'Invalid input: Should NOT be valid against schema',
-                    ),
+                  z.intersection(
+                    z
+                      .unknown()
+                      .refine(
+                        (value) =>
+                          !safeParseIssues(SchemaDef_battleArmorUnitType, value)
+                            .success,
+                        'Invalid input: Should NOT be valid against schema',
+                      ),
+                    z
+                      .unknown()
+                      .refine(
+                        (value) =>
+                          !safeParseIssues(SchemaDef_infantryUnitType, value)
+                            .success,
+                        'Invalid input: Should NOT be valid against schema',
+                      ),
+                  ),
                 ),
                 z.intersection(
-                  z
-                    .unknown()
-                    .refine(
-                      (value) =>
-                        !safeParseIssues(SchemaDef_infantryUnitType, value)
-                          .success,
-                      'Invalid input: Should NOT be valid against schema',
-                    ),
                   z.intersection(
                     z
                       .unknown()
@@ -1624,6 +1646,24 @@ export const UnitContract = z
                             SchemaDef_gunEmplacementUnitType,
                             value,
                           ).success,
+                        'Invalid input: Should NOT be valid against schema',
+                      ),
+                  ),
+                  z.intersection(
+                    z
+                      .unknown()
+                      .refine(
+                        (value) =>
+                          !safeParseIssues(SchemaDef_buildingUnitType, value)
+                            .success,
+                        'Invalid input: Should NOT be valid against schema',
+                      ),
+                    z
+                      .unknown()
+                      .refine(
+                        (value) =>
+                          !safeParseIssues(SchemaDef_handheldUnitType, value)
+                            .success,
                         'Invalid input: Should NOT be valid against schema',
                       ),
                   ),
@@ -1845,6 +1885,48 @@ export const UnitContract = z
               .optional(),
             isTurret: z.boolean().optional(),
             tonnage: z.number().lte(0).optional(),
+          }),
+          z.object({
+            unitType: SchemaDef_buildingUnitType,
+            armor: z.never().optional(),
+            movement: z.never().optional(),
+            equipment: z
+              .array(
+                z.object({
+                  unitLocation: z.never().optional(),
+                  isDWPMounted: z.never().optional(),
+                  isSquadSupportWeapon: z.never().optional(),
+                  isAPMMounted: z.never().optional(),
+                }),
+              )
+              .optional(),
+            buildingType: z
+              .enum(['Light', 'Medium', 'Heavy', 'Hardened', 'Wall'])
+              .optional(),
+            buildingClass: z
+              .enum(['Building', 'Hangar', 'Fortress', 'Gun Emplacement'])
+              .optional(),
+            height: z.number().int().gte(0).optional(),
+            constructionFactor: z.number().int().gte(0).optional(),
+            armorPoints: z.number().int().gte(0).optional(),
+            tonnage: z.number().lte(0).optional(),
+          }),
+          z.object({
+            unitType: SchemaDef_handheldUnitType,
+            armor: z.never().optional(),
+            movement: z.never().optional(),
+            equipment: z
+              .array(
+                z.object({
+                  unitLocation: z.never().optional(),
+                  isDWPMounted: z.never().optional(),
+                  isSquadSupportWeapon: z.never().optional(),
+                  isAPMMounted: z.never().optional(),
+                }),
+              )
+              .optional(),
+            armorPoints: z.number().int().gte(0).optional(),
+            tonnage: z.number().lte(250).optional(),
           }),
         ]),
       )

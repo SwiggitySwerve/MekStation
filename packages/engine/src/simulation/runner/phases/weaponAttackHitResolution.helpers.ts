@@ -6,7 +6,10 @@ import {
   type IGameEvent,
   type IGameState,
 } from '@/types/gameplay';
-import { consumeShotAmmo, isEnergyWeapon } from '@/utils/gameplay/ammoTracking';
+import {
+  consumeShotAmmo,
+  firesWithoutAmmo,
+} from '@/utils/gameplay/ammoTracking';
 import { platoonAmmunition } from '@/utils/gameplay/ammoTracking/weapons';
 import { roundsPerShot } from '@/utils/gameplay/clusterWeapons';
 import { phaseDamageField, type resolveDamage } from '@/utils/gameplay/damage';
@@ -97,7 +100,7 @@ export function emitCoveredLegMiss(options: {
  * Per `add-combat-fidelity-suite` Phase 4 (`combat-resolution` delta —
  * Ammo Consumption and Explosion Events): when a non-energy weapon fires,
  * decrement its ammo bin and emit `AmmoConsumed`. Energy weapons (laser /
- * PPC / flamer) are skipped via `isEnergyWeapon`; source-backed plasma
+ * PPC / flamer with no bin) are skipped via `firesWithoutAmmo`; source-backed plasma
  * AmmoWeapon families remain ammo-fed despite their energy flag. When the unit
  * has no `ammoState` populated (synthetic test fixtures, legacy session)
  * the consumption is silently skipped — pre-P4 behaviour preserved.
@@ -127,7 +130,7 @@ export function consumeWeaponAmmo(options: {
   if (
     ammoStateBefore !== undefined &&
     Object.keys(ammoStateBefore).length > 0 &&
-    (personal || !isEnergyWeapon(weapon.name))
+    (personal || !firesWithoutAmmo(ammoStateBefore, weapon.name, weapon.id))
   ) {
     const baseWeaponType =
       personal?.family ?? ammoWeaponType ?? weaponTypeFromMountId(weapon.id);

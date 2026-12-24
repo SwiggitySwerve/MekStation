@@ -6,7 +6,6 @@
 
 import type { IToHitModifierDetail } from '@/types/gameplay/CombatInterfaces';
 import type {
-  AtmosphereCondition,
   FogCondition,
   IEnvironmentalConditions,
   LightCondition,
@@ -32,12 +31,6 @@ export type {
 // =============================================================================
 // Constants
 // =============================================================================
-
-/** Heat dissipation penalty in thin atmosphere */
-const THIN_ATMOSPHERE_HEAT_PENALTY = -2;
-
-/** Heat dissipation penalty in trace/vacuum atmosphere */
-const TRACE_VACUUM_HEAT_PENALTY = -4;
 
 /** Heat dissipation bonus in extreme cold */
 const EXTREME_COLD_HEAT_BONUS = 2;
@@ -285,37 +278,13 @@ export function scaleFallDamage(baseDamage: number, gravity: number): number {
 }
 
 // =============================================================================
-// Atmosphere Effects
-// =============================================================================
-
-/**
- * Get heat dissipation modifier from atmosphere conditions.
- * Standard: no change, Thin: -2 dissipation, Trace/Vacuum: -4 dissipation.
- *
- * @param atmosphere - Atmosphere condition
- * @returns Heat dissipation modifier (negative = less cooling)
- */
-export function getAtmosphereHeatModifier(
-  atmosphere: AtmosphereCondition,
-): number {
-  switch (atmosphere) {
-    case 'standard':
-      return 0;
-    case 'thin':
-      return THIN_ATMOSPHERE_HEAT_PENALTY;
-    case 'trace':
-      return TRACE_VACUUM_HEAT_PENALTY;
-    case 'vacuum':
-      return TRACE_VACUUM_HEAT_PENALTY;
-  }
-}
-
-// =============================================================================
 // Temperature Effects
 // =============================================================================
 
 /**
- * Get heat dissipation modifier from temperature extremes.
+ * Get heat dissipation modifier from temperature extremes. MegaMek changes
+ * heat by 1 for each 10 degrees C above 50 or below -30 (HeatResolver.java
+ * :1365-1396), so these two steps stand for 70 and -50 degrees.
  * Extreme cold: +2 effective heat sinks.
  * Extreme heat: -2 effective heat sinks.
  *
@@ -672,17 +641,14 @@ export function calculateEnvironmentalModifiers(
 }
 
 /**
- * Calculate total heat dissipation adjustment from environmental conditions.
- * Combines atmosphere and temperature effects.
- *
- * @param conditions - Current environmental conditions
- * @returns Net heat dissipation modifier (positive = more cooling, negative = less)
+ * The change to heat dissipation from the battle's conditions (positive = more
+ * cooling). Only temperature counts: MegaMek's heat phase reads no atmosphere
+ * (48fcb2f64 HeatResolver.java:1365-1396).
  */
 export function calculateEnvironmentalHeatModifier(
-  conditions: IEnvironmentalConditions,
+  conditions:
+    | Partial<Pick<IEnvironmentalConditions, 'temperature'>>
+    | undefined,
 ): number {
-  return (
-    getAtmosphereHeatModifier(conditions.atmosphere) +
-    getTemperatureHeatModifier(conditions.temperature)
-  );
+  return getTemperatureHeatModifier(conditions?.temperature ?? 'normal');
 }

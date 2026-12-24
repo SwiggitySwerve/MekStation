@@ -32,6 +32,7 @@ import {
 } from '@/types/campaign/SoloEncounter';
 import { VictoryConditionType, type TerrainPreset } from '@/types/encounter';
 import { PilotType } from '@/types/pilot';
+import { type IMinefieldSetting } from '@/utils/gameplay/minefields/minefieldSetting';
 
 import { createSoloScenarioEncounter } from './soloScenario';
 
@@ -44,6 +45,7 @@ export interface ISoloDeploymentRequest {
   readonly radius: number;
   readonly turnLimit: number;
   readonly opponentRef?: string;
+  readonly minefields?: IMinefieldSetting;
 }
 
 function created(result: { success: boolean; id?: string; error?: string }) {
@@ -159,6 +161,7 @@ export function materializeSoloDeployment(
       terrain: input.terrain,
       playerDeploymentZone: 'south',
       opponentDeploymentZone: 'north',
+      minefields: input.minefields,
     },
     victoryConditions: [
       { type: VictoryConditionType.DestroyAll },

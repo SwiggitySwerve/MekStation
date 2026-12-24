@@ -12,6 +12,9 @@ import { isGyroDestroyedForType } from '@/utils/gameplay/gyroRules';
 
 import { withAmmoDumpLimits } from '../gameState/ammoDump';
 import { withShields } from '../shields';
+import { withPowerReverse } from './backwardMove';
+import { withBattleMovement } from './conditionsMovement';
+import { withJamClearingLimits } from './jamClearingMove';
 import { withPoorPerformance } from './poorPerformance';
 import {
   applyRuntimeCapabilityAdjustments,
@@ -30,6 +33,7 @@ import {
   withPartialWing,
   withWorkingJumpJets,
 } from './runtimeEquipment';
+import { withInfantryAbilityMP } from './runtimeInfantryMP';
 import { withLegDamage, withLegDamageRunLimits } from './runtimeLegDamage';
 import { withMotiveDamage } from './runtimeMotiveDamage';
 
@@ -392,16 +396,17 @@ export function resolveRuntimeMovementCapability(
   capability: IMovementCapability | undefined,
 ): IMovementCapability | undefined {
   if (!capability) return undefined;
-  if (unit.gravity !== undefined && capability.gravity !== unit.gravity) {
-    return resolveRuntimeMovementCapability(unit, {
-      ...capability,
-      gravity: unit.gravity,
-    });
+  const placed = withBattleMovement(unit, capability);
+  if (placed !== capability) {
+    return resolveRuntimeMovementCapability(unit, placed);
   }
 
   const profile = capability.unitHeightProfile;
   const converted = movesInOtherMode(unit, profile);
-  const driven = withMotiveDamage(unit, capability);
+  const driven = withMotiveDamage(
+    unit,
+    withInfantryAbilityMP(unit, capability),
+  );
   const jetted = withWorkingJumpJets(unit, driven);
   const damaged = withLegDamage(unit, jetted, converted);
   const adjustments = runtimeMovementCapabilityAdjustments(
@@ -417,7 +422,13 @@ export function resolveRuntimeMovementCapability(
   // mode's MP, which no equipment here raises. A LAM's comes from its thrust,
   // so leg damage does not count there.
   const limited = (after: typeof adjusted) =>
-    withPoorPerformance(unit, withAmmoDumpLimits(unit, after));
+    withJamClearingLimits(
+      unit,
+      withPowerReverse(
+        unit,
+        withPoorPerformance(unit, withAmmoDumpLimits(unit, after)),
+      ),
+    );
   if (converted) return limited(adjusted);
   return limited(
     withLegDamageRunLimits(

@@ -1,3 +1,5 @@
+import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
+
 /**
  * Ultra and Rotary autocannons that jam as they fire, and the crew that clears
  * a Rotary (MegaMek 48fcb2f64a1b). An Ultra stays jammed for the battle:
@@ -7,7 +9,6 @@ import {
   GameEventType,
   GamePhase,
   type IGameEvent,
-  type IGameSession,
   type IUnitGameState,
   type IWeaponJamChangedPayload,
 } from '@/types/gameplay';
@@ -15,24 +16,47 @@ import {
 import type { D6Roller } from './diceTypes';
 
 import { isWeaponLocationDestroyed } from './attackLegality';
-import { autocannonJamThreshold, isRotaryAutocannon } from './autocannonModes';
+import {
+  autocannonJamThreshold,
+  isClanPrototypeUltra,
+  isRotaryAutocannon,
+} from './autocannonModes';
 import { createEventBase } from './gameEvents/base';
 import { appendEvent } from './gameSessionEvents';
+import { rerollAttackCheck } from './spaModifiers/edgeTriggers';
 import { getUnitOperability } from './unitOperability';
 
 const DEFAULT_GUNNERY = 4;
 
 export type WeaponJam = Omit<IWeaponJamChangedPayload, 'unitId'>;
 
-/** The jam an attack roll causes, if any. */
+/**
+ * The jam an attack roll causes, if any. Edge may buy a new roll, which jams
+ * only inside the same range (UltraWeaponHandler.java:164-260,
+ * RACHandler.java:83-86); the result then says so, jam or not.
+ */
 export function jamOnAttackRoll(
   weapon: { readonly id: string; readonly name: string },
   shotsFired: number,
   roll: number,
+  unit: Parameters<typeof rerollAttackCheck>[0],
+  d6: D6Roller,
 ): WeaponJam | undefined {
-  return roll <= autocannonJamThreshold(weapon.id, weapon.name, shotsFired)
-    ? { weaponId: weapon.id, weaponName: weapon.name, jammed: true, roll }
-    : undefined;
+  const threshold = autocannonJamThreshold(weapon.id, weapon.name, shotsFired);
+  if (roll > threshold) return undefined;
+  // A prototype Ultra's handler offers no Edge.
+  const edge = isClanPrototypeUltra(weapon.id)
+    ? undefined
+    : rerollAttackCheck(unit, 'edge_when_uac_jams_or_malfunctions', d6);
+  const gun = { weaponId: weapon.id, weaponName: weapon.name };
+  return edge
+    ? { ...gun, ...edge, jammed: edge.roll <= threshold }
+    : { ...gun, jammed: true, roll };
+}
+
+/** Whether this jam also takes the shot with it: a prototype Ultra's. */
+export function jamSpoilsShot(jam: WeaponJam | undefined): boolean {
+  return jam !== undefined && isClanPrototypeUltra(jam.weaponId);
 }
 
 /**
@@ -68,8 +92,10 @@ export function rollRotaryJams(
 
 export function withWeaponJam(
   unit: IUnitGameState,
-  { weaponId, weaponName, jammed }: WeaponJam,
+  { weaponId, weaponName, jammed, edgePointsRemaining }: WeaponJam,
 ): IUnitGameState {
+  if (edgePointsRemaining !== undefined)
+    unit = { ...unit, edgePointsRemaining };
   const jammedWeapons = (unit.jammedWeapons ?? []).filter(
     (id) => id !== weaponId,
   );
@@ -106,11 +132,11 @@ export function weaponJamChangedEvent(
   };
 }
 
-export function recordWeaponJam(
-  session: IGameSession,
+export function recordWeaponJam<Log extends ICombatLog>(
+  session: Log,
   unitId: string,
   jam: WeaponJam | undefined,
-): IGameSession {
+): Log {
   return jam
     ? appendEvent(
         session,

@@ -1,7 +1,9 @@
 /**
  * Unit Revert API - Revert to Previous Version
  *
- * POST /api/units/custom/:id/revert/:version - Revert a unit to a previous version
+ * POST /api/units/custom/:id/revert/:version - Revert a unit to a previous
+ *   version; an optional `baseVersion`, the current version the caller was
+ *   showing, makes it answer 409 when the unit moved on, as a save does
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';
@@ -11,6 +13,7 @@ import {
   rejectUnexpectedMethod,
   type ApiErrorResponse,
 } from '@/api-routes/routeHelpers';
+import { customUnitConflictBody } from '@/services/units/customUnitCas';
 import { getVersionRepository } from '@/services/units/VersionRepository';
 import { IUnitOperationResult } from '@/types/persistence/UnitPersistence';
 
@@ -19,6 +22,7 @@ import { IUnitOperationResult } from '@/types/persistence/UnitPersistence';
  */
 interface RevertRequestBody {
   notes?: string;
+  baseVersion?: number;
 }
 
 /**
@@ -53,11 +57,18 @@ export default async function handler(
   const versionRepository = getVersionRepository();
 
   try {
-    const result = versionRepository.revert(id, versionNum, body?.notes);
+    const result = versionRepository.revert(
+      id,
+      versionNum,
+      body?.notes,
+      body?.baseVersion,
+    );
 
     if (result.success) {
       return res.status(200).json(result);
     } else {
+      const conflict = customUnitConflictBody(result);
+      if (conflict) return res.status(409).json(conflict);
       const statusCode =
         result.error.errorCode === 'READ_ONLY'
           ? 403

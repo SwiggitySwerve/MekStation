@@ -21,6 +21,8 @@ import type {
   ISpectatableMatch,
 } from '@/lib/multiplayer/server/joinableLobbies';
 
+import { recallRunningMatch } from '@/lib/multiplayer/client/runningMatches';
+
 import { MatchBrowser } from '../MatchBrowser';
 
 function lobby(overrides: Partial<IJoinableLobby> = {}): IJoinableLobby {
@@ -47,7 +49,14 @@ function runningMatch(
   overrides: Partial<ISpectatableMatch> = {},
 ): ISpectatableMatch {
   const { roomCode: _roomCode, ...match } = lobby();
-  return { ...match, ...overrides };
+  return {
+    ...match,
+    sides: [
+      { players: ['Host One'], hasAi: false },
+      { players: [], hasAi: true },
+    ],
+    ...overrides,
+  };
 }
 
 /** A fetch stub that returns the given lists as the JSON body. */
@@ -92,6 +101,10 @@ describe('MatchBrowser', () => {
     expect(rows).toHaveLength(2);
     expect(screen.getByText('Alice')).toBeInTheDocument();
     expect(screen.getByText('Bob')).toBeInTheDocument();
+    expect(rows[0]).toHaveTextContent(/^Alice1 vs 11Join$/);
+    expect(
+      screen.getByRole('button', { name: "Join Alice's Lobby" }),
+    ).toBeVisible();
   });
 
   it('one-click join navigates to the lobby room code', async () => {
@@ -133,7 +146,21 @@ describe('MatchBrowser', () => {
   it('offers a Watch link to the spectator page for each running match', async () => {
     const fetchImpl = fetchReturning(
       [],
-      [runningMatch({ matchId: 'match 7', hostDisplayName: 'Carol' })],
+      [
+        runningMatch({
+          matchId: 'match 7',
+          sides: [
+            { players: ['Carol'], hasAi: false },
+            { players: ['Gil'], hasAi: true },
+          ],
+        }),
+        // The same host and side, so only the time tells this one apart.
+        runningMatch({ matchId: 'match 8' }),
+        runningMatch({
+          matchId: 'match 9',
+          createdAt: '2026-05-10T00:30:00.000Z',
+        }),
+      ],
     );
     render(
       <MatchBrowser
@@ -144,9 +171,16 @@ describe('MatchBrowser', () => {
       />,
     );
     const watch = await screen.findByRole('link', {
-      name: "Watch Carol's match",
+      name: /^Watch Carol vs Gil, AI, Created May \d+, 2026/,
     });
     expect(watch).toHaveAttribute('href', '/multiplayer/spectate/match%207');
+    const names = screen
+      .getAllByRole('link', { name: /^Watch / })
+      .map((link) => link.getAttribute('aria-label'));
+    expect(new Set(names).size).toBe(3);
+    // The page behind the link can name its match before it may ask the server.
+    expect(recallRunningMatch('match 7')?.players).toBe('Carol vs Gil, AI');
+    expect(recallRunningMatch('another')).toBeNull();
     // The server lists running matches only when asked.
     expect(fetchImpl).toHaveBeenCalledWith(
       '/api/multiplayer/lobbies?include=spectatable',

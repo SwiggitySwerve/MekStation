@@ -172,7 +172,13 @@ it.each(['protomechs', 'battlearmor'] as const)(
           expect(state.equipment).toHaveLength(
             definition.equipment?.length ?? 0,
           );
-          expectFigure('Tonnage', `${state.tonnage.toFixed(1)} t`);
+          // Design weight, under the used weight: "/ 5,000 kg".
+          const weight = [...status()].find(
+            (el) => el.textContent === 'Weight',
+          );
+          expect(
+            weight?.nextElementSibling?.nextElementSibling?.textContent,
+          ).toBe(`/ ${(state.tonnage * 1000).toLocaleString('en-US')} kg`);
           expectFigure(
             'Movement',
             `${state.walkMP}/${state.flankMP}${state.jumpMP > 0 ? `/${state.jumpMP}J` : ''}`,

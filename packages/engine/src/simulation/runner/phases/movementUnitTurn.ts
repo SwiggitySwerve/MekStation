@@ -13,6 +13,8 @@ import {
   type IMovementDeclaredPayload,
   MovementType,
 } from '@/types/gameplay';
+import { swarmHostId } from '@/utils/gameplay/battlearmor/swarm';
+import { releaseSwarm } from '@/utils/gameplay/battlearmor/swarmState';
 import { createSwarmDismountedEvent } from '@/utils/gameplay/gameEvents/battleArmor';
 import { createMovementInvalidEvent } from '@/utils/gameplay/gameEvents/movement';
 import {
@@ -77,7 +79,6 @@ export function runMovementUnitTurn(
   options: MovementUnitTurnOptions,
 ): IGameState {
   const {
-    currentState,
     unitId,
     botPlayer,
     events,
@@ -88,10 +89,14 @@ export function runMovementUnitTurn(
     optionalRules,
     d6Roller,
   } = options;
-  const unit = currentState.units[unitId];
+  let { currentState } = options;
+  let unit = currentState.units[unitId];
   if (!unit || shouldSkipMovementUnit(unit)) return currentState;
-  if (shouldClearRotaryJams(unit, weaponsByUnit?.get(unitId) ?? []))
-    return orderJamCleared(currentState, events, gameId, unitId);
+  // A unit that clears a jam still moves, at a walk at most.
+  if (shouldClearRotaryJams(unit, weaponsByUnit?.get(unitId) ?? [])) {
+    currentState = orderJamCleared(currentState, events, gameId, unitId);
+    unit = entryAt(currentState.units, unitId);
+  }
 
   // Prior activations can change both the origin and the occupants of a route.
   const grid = gridWithUnitOccupants(
@@ -363,27 +368,11 @@ function clearGoProneSwarmers(options: {
   let changed = false;
 
   for (const [swarmerId, swarmer] of Object.entries(currentState.units)) {
-    if (
-      swarmer.combatState?.kind !== 'squad' ||
-      swarmer.combatState.state.swarmingUnitId !== hostId
-    ) {
+    if (swarmHostId(swarmer) !== hostId) {
       continue;
     }
 
-    const { swarmingUnitId: _swarmingUnitId, ...squadState } =
-      swarmer.combatState.state;
-
-    units = {
-      ...units,
-      [swarmerId]: {
-        ...swarmer,
-        isSwarming: false,
-        combatState: {
-          ...swarmer.combatState,
-          state: squadState,
-        },
-      },
-    };
+    units = releaseSwarm(units, swarmerId);
     changed = true;
 
     events.push(

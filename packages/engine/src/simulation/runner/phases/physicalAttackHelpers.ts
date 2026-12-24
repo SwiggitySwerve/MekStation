@@ -1,12 +1,7 @@
-import type {
-  CombatLocation,
-  IGameState,
-  IHexCoordinate,
-  IHexGrid,
-  IPendingPSR,
-} from '@/types/gameplay';
+import type { CombatLocation, IGameState, IHexGrid } from '@/types/gameplay';
 
-import { planDisplacementTerrainPSRs } from '@/utils/gameplay/movement/terrainPsrTriggers';
+import { swarmHostId } from '@/utils/gameplay/battlearmor/swarm';
+import { releaseSwarm } from '@/utils/gameplay/battlearmor/swarmState';
 import {
   type IPhysicalAttackInput,
   type PhysicalAttackINarcPodSelection,
@@ -32,32 +27,6 @@ export function dfaMissDropsAttacker(
     (displacement) =>
       displacement.unitId === attackerId && displacement.reason === 'dfa_miss',
   );
-}
-
-/**
- * Domino displacement terrain PSRs come from the shared displacement producer
- * (`planDisplacementTerrainPSRs`), which follows MegaMek 48fcb2f64
- * `TWGameManager.doEntityDisplacement` (TWGameManager.java:9771-9866). The
- * runner applies them to units pushed aside only; the pin runs the same
- * checks for every displacement (push, charge, DFA).
- */
-export function representedDominoTerrainPSRsForDisplacement(options: {
-  readonly state: IGameState;
-  readonly grid: IHexGrid;
-  readonly unitId: string;
-  readonly from: IHexCoordinate;
-  readonly to: IHexCoordinate;
-  readonly reason: string;
-}): readonly IPendingPSR[] {
-  if (options.reason !== 'domino' && options.reason !== 'fallen_on') return [];
-
-  return planDisplacementTerrainPSRs({
-    grid: options.grid,
-    unitId: options.unitId,
-    unit: options.state.units[options.unitId],
-    from: options.from,
-    to: options.to,
-  });
 }
 
 export function zweihanderSelfCriticalLocations(
@@ -148,18 +117,6 @@ export function defaultPhysicalAttackLimb(
   return undefined;
 }
 
-export function friendlyUnitIdsForDisplacement(
-  state: IGameState,
-  displacedUnit: IGameState['units'][string],
-): readonly string[] {
-  return Object.values(state.units)
-    .filter(
-      (unit) =>
-        unit.id !== displacedUnit.id && unit.side === displacedUnit.side,
-    )
-    .map((unit) => unit.id);
-}
-
 export function terrainAtPosition(
   grid: IHexGrid | undefined,
   position: IGameState['units'][string]['position'],
@@ -187,13 +144,6 @@ export function canonicalBrushOffTargetUnitType(
   return unit.unitType?.toLowerCase().replace(/[^a-z0-9]/g, '');
 }
 
-export function swarmingHostId(
-  unit: IGameState['units'][string],
-): string | undefined {
-  if (unit.combatState?.kind !== 'squad') return undefined;
-  return unit.combatState.state.swarmingUnitId;
-}
-
 export function targetIsSwarmingInfantryOnAttacker(
   attackerId: string,
   target: IGameState['units'][string],
@@ -203,7 +153,7 @@ export function targetIsSwarmingInfantryOnAttacker(
   const canonical = canonicalBrushOffTargetUnitType(target);
   if (canonical !== 'infantry' && canonical !== 'battlearmor') return false;
 
-  const hostId = swarmingHostId(target);
+  const hostId = swarmHostId(target);
   return hostId === undefined || hostId === attackerId;
 }
 
@@ -217,32 +167,8 @@ export function clearBrushOffSwarmingState(
   state: IGameState,
   unitId: string,
 ): IGameState {
-  const unit = state.units[unitId];
-  if (!unit) return state;
-
-  const combatState =
-    unit.combatState?.kind === 'squad'
-      ? (() => {
-          const { swarmingUnitId: _swarmingUnitId, ...squadState } =
-            unit.combatState.state;
-          return {
-            ...unit.combatState,
-            state: squadState,
-          };
-        })()
-      : unit.combatState;
-
-  return {
-    ...state,
-    units: {
-      ...state.units,
-      [unitId]: {
-        ...unit,
-        isSwarming: false,
-        ...(combatState ? { combatState } : {}),
-      },
-    },
-  };
+  const units = releaseSwarm(state.units, unitId);
+  return units === state.units ? state : { ...state, units };
 }
 
 export function removeOneBrushOffINarcPod(

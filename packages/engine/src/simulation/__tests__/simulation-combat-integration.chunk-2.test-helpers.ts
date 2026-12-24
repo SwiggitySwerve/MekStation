@@ -162,7 +162,8 @@ describe('Turn Loop Phase Sequence', () => {
       }
     }
 
-    // Each turn should have movement before weapon_attack before physical_attack
+    // Movement comes first. Melee has two windows: an early one for charges,
+    // Death From Above and Street Fighter, and the ordinary one after shooting.
     turnPhases.forEach((phases) => {
       const movIdx = phases.indexOf('movement');
       const weaponIdx = phases.indexOf('weapon_attack');
@@ -171,8 +172,8 @@ describe('Turn Loop Phase Sequence', () => {
       if (movIdx >= 0 && weaponIdx >= 0) {
         expect(movIdx).toBeLessThan(weaponIdx);
       }
-      if (weaponIdx >= 0 && physicalIdx >= 0) {
-        expect(weaponIdx).toBeLessThan(physicalIdx);
+      if (movIdx >= 0 && physicalIdx >= 0) {
+        expect(movIdx).toBeLessThan(physicalIdx);
       }
     });
   });

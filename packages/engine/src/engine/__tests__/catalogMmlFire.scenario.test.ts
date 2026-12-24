@@ -24,6 +24,10 @@ import {
 import { legalDeclaredTargetIdsForPrimarySelection } from '@/simulation/runner/phases/weaponAttackMountLegality';
 import { GameEventType } from '@/types/gameplay';
 import { mmlOutOfIndirectRounds } from '@/utils/gameplay/mmlRounds';
+import {
+  fireModeLabel,
+  weaponFireModes,
+} from '@/utils/gameplay/weaponAttackBuilder';
 
 import {
   catalogBattle,
@@ -73,6 +77,17 @@ function outOfIndirectRounds(unit: CatalogUnitFile) {
   const { id, name } = launcherOf(battle);
   const { units } = battle.session.getSession().currentState;
   return mmlOutOfIndirectRounds(id, name, units[battle.attacker.id].ammoState);
+}
+
+function offered(unit: CatalogUnitFile) {
+  const battle = catalogBattle(unit, 8);
+  const { id, name } = launcherOf(battle);
+  const state = battle.session.getSession().currentState.units;
+  const modes = weaponFireModes(id, name, state[battle.attacker.id]);
+  return {
+    modes,
+    labels: modes.map((mode) => fireModeLabel(mode, id, name, modes)),
+  };
 }
 
 function launcherOf({ attacker }: ICatalogBattle) {
@@ -162,6 +177,24 @@ describe.each([
     expect(playerFires(unit, 8)).toEqual({ damage: rack * 2, missiles: 'srm' });
   });
 
+  it('fires long-range missiles in the open when told to', () => {
+    expect(playerFires(unit, 8, { mode: 'LRM' })).toEqual(longRange);
+    expect(playerFires(unit, 12, { mode: 'LRM' })).toEqual(longRange);
+  });
+
+  // The choice is offered only while there are rounds of both kinds.
+  it('offers each load only while the launcher has its rounds', () => {
+    expect(offered(unit)).toEqual({
+      modes: ['Direct', 'LRM', 'Indirect'],
+      labels: ['SRM', 'LRM', 'Indirect'],
+    });
+    expect(offered(withoutShortRange(unit))).toEqual({
+      modes: ['Direct', 'Indirect'],
+      labels: ['Direct', 'Indirect'],
+    });
+    expect(offered(withoutLongRange(unit)).modes).not.toContain('LRM');
+  });
+
   it('turns to long-range missiles when it has no short-range ones', () => {
     expect(playerFires(withoutShortRange(unit), 12)).toEqual(longRange);
   });
@@ -177,7 +210,12 @@ describe.each([
         return (
           attack && {
             ...attack,
-            payload: { ...attack.payload, indirectWeaponIds: [launcher.id] },
+            payload: {
+              ...attack.payload,
+              indirectWeaponIds: [launcher.id],
+              // The computer names the missiles too.
+              weaponModes: { [launcher.id]: 'LRM' },
+            },
           }
         );
       }
@@ -190,6 +228,39 @@ describe.each([
       }),
       grid: makeBlockedGrid(),
       botPlayer: new Lobbing(launcher.id),
+      random: new SequenceRandom([6, 6, 6, 6]),
+    });
+
+    expect(outcome(events, battle)).toEqual(longRange);
+  });
+
+  it('fires the load the computer player chose in the simulator', () => {
+    const battle = catalogBattle(unit, 8);
+    const { ammoState } =
+      battle.session.getSession().currentState.units.attacker;
+    const launcher = launcherOf(battle);
+    class Choosing extends ScriptedAttackAI {
+      override playAttackPhase(attacker: IAIUnitState) {
+        const attack = super.playAttackPhase(attacker);
+        return (
+          attack && {
+            ...attack,
+            payload: {
+              ...attack.payload,
+              weaponModes: { [launcher.id]: 'LRM' },
+            },
+          }
+        );
+      }
+    }
+    const events = runPhase({
+      ...buildScenario({
+        includeSpotter: false,
+        attackerWeapon: launcher,
+        attackerOverrides: { gunnery: 0, ammoState: { ...ammoState } },
+      }),
+      grid: makeClearGrid(),
+      botPlayer: new Choosing(launcher.id),
       random: new SequenceRandom([6, 6, 6, 6]),
     });
 

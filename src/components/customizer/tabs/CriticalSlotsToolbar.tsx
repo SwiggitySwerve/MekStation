@@ -3,6 +3,8 @@ import { createPortal } from 'react-dom';
 
 import { AppIcon } from '@/components/ui/AppIcon';
 import { Button } from '@/components/ui/Button';
+import { Disclosure } from '@/components/ui/Disclosure';
+import { IconButton } from '@/components/ui/IconButton';
 
 import { ResetConfirmationDialog } from '../dialogs/ResetConfirmationDialog';
 import { ColorLegend } from '../shared/ColorLegend';
@@ -27,13 +29,6 @@ export interface CriticalSlotsToolbarProps {
   /** Small muted note about the grid's arrangement, shown in the toolbar row. */
   readonly caption?: string;
 }
-
-/**
- * The toolbar's secondary buttons: the standard secondary border with cream
- * text, so enabled tools never read as disabled grey chips.
- */
-const TOOL_BUTTON_CLASS =
-  '!h-11 shrink-0 !px-3 !py-0 !text-text-theme-primary max-sm:!px-1';
 
 export function CriticalSlotsToolbar({
   autoFillUnhittables,
@@ -119,29 +114,25 @@ export function CriticalSlotsToolbar({
   return (
     <div className="border-border-theme-subtle bg-surface-base @container flex shrink-0 items-center gap-1 border-b px-1 sm:gap-2 sm:px-3">
       <Button
-        size="sm"
         variant="secondary"
         disabled={readOnly}
         onClick={onSort}
         title="Sort equipment by size and compact slots within each location"
-        className={TOOL_BUTTON_CLASS}
+        className="shrink-0"
       >
         Auto-Arrange
       </Button>
-      <button
+      <IconButton
         ref={trigger}
-        type="button"
-        aria-label="Critical slot tools"
+        icon="chevron-down"
+        iconSize="inline"
+        label="Critical slot tools"
         aria-expanded={open}
         aria-controls={id}
         onClick={() => setOpen((value) => !value)}
-        title="Critical slot tools"
-        className="bg-surface-raised hover:bg-border-theme border-border-theme text-text-theme-primary focus-visible:ring-accent inline-flex !h-11 !w-11 shrink-0 items-center justify-center rounded-lg border !p-0 focus-visible:ring-2 focus-visible:outline-none"
-      >
-        <AppIcon name="chevron-down" size="inline" aria-hidden="true" />
-      </button>
+        className="border-border-theme border"
+      />
       <Button
-        size="sm"
         variant="secondary"
         type="button"
         aria-label="Reset slot assignments"
@@ -151,7 +142,7 @@ export function CriticalSlotsToolbar({
           setResetOpen(true);
         }}
         // Destructive: a red outline on hover and keyboard focus.
-        className={`${TOOL_BUTTON_CLASS} hover:!border-red-400 focus-visible:!border-red-400`}
+        className="shrink-0 hover:border-red-400 focus-visible:border-red-400"
       >
         Reset…
       </Button>
@@ -215,7 +206,7 @@ export function CriticalSlotsToolbar({
                 disabled={readOnly}
                 aria-pressed={active}
                 onClick={toggle}
-                className="text-text-theme-primary hover:bg-surface-raised focus-visible:outline-accent flex min-h-11 w-full items-center justify-between gap-2 rounded px-3 text-left text-xs focus-visible:outline-2 disabled:opacity-40"
+                className="text-text-theme-primary hover:bg-surface-raised focus-visible:outline-accent flex min-h-11 w-full items-center justify-between gap-2 rounded px-3 text-left text-sm focus-visible:outline-2 disabled:opacity-40"
               >
                 {label}
                 <span
@@ -244,16 +235,20 @@ export function CriticalSlotsToolbar({
                   setOpen(false);
                   trigger.current?.focus();
                 }}
-                className="text-text-theme-primary hover:bg-surface-raised focus-visible:outline-accent min-h-11 w-full rounded px-3 text-left text-xs focus-visible:outline-2 disabled:opacity-40"
+                className="text-text-theme-primary hover:bg-surface-raised focus-visible:outline-accent min-h-11 w-full rounded px-3 text-left text-sm focus-visible:outline-2 disabled:opacity-40"
               >
                 {label}
               </button>
             ))}
             {placementIssues.length > 0 && (
-              <details className="border-border-theme border-t px-2">
-                <summary className="flex min-h-11 cursor-pointer items-center text-xs text-yellow-400">
-                  {placementIssues.length} placement issues
-                </summary>
+              <Disclosure
+                title={
+                  <span className="text-xs text-yellow-400">
+                    {placementIssues.length} placement issues
+                  </span>
+                }
+                className="border-border-theme border-t"
+              >
                 {placementIssues.map((issue, index) => (
                   <button
                     key={`${issue.instanceId}-${index}`}
@@ -262,12 +257,12 @@ export function CriticalSlotsToolbar({
                       onSelectIssue?.(issue.instanceId);
                       setOpen(false);
                     }}
-                    className="text-text-theme-secondary hover:bg-surface-raised focus-visible:outline-accent min-h-11 w-full rounded px-1 py-2 text-left text-xs focus-visible:outline-2"
+                    className="text-text-theme-secondary hover:bg-surface-raised focus-visible:outline-accent min-h-11 w-full rounded px-1 py-2 text-left text-sm focus-visible:outline-2"
                   >
                     {issue.message}
                   </button>
                 ))}
-              </details>
+              </Disclosure>
             )}
             {notice && (
               <p className="text-text-theme-secondary border-border-theme border-t px-3 py-2 text-xs">

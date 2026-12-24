@@ -88,10 +88,10 @@ describe('RecordSheetCanvasPreview zoom', () => {
 
     expect(zoomOutput()).toHaveTextContent(/123%$/);
     expect(
-      screen.getByRole('button', { name: 'Zoom options' }),
+      screen.getByRole('button', { name: /^Zoom options/ }),
     ).toHaveTextContent('Fit Width');
     expect(
-      screen.getByRole('button', { name: 'Zoom options' }),
+      screen.getByRole('button', { name: /^Zoom options/ }),
     ).not.toHaveTextContent('Fit Page');
   });
 
@@ -113,16 +113,16 @@ describe('RecordSheetCanvasPreview zoom', () => {
       // The whole page fits the phone's width: (390 - 48) / 612 = 56%.
       expect(zoomOutput()).toHaveTextContent(/^56%$/);
       expect(
-        screen.getByRole('button', { name: 'Zoom options' }),
+        screen.getByRole('button', { name: /^Zoom options/ }),
       ).toHaveAccessibleDescription('Fit Width, 56%');
       fireResize(390, 320);
       expect(zoomOutput()).toHaveTextContent(/56%$/);
-      await user.click(screen.getByRole('button', { name: 'Zoom options' }));
+      await user.click(screen.getByRole('button', { name: /^Zoom options/ }));
       await user.click(screen.getByRole('menuitemradio', { name: 'Fit Page' }));
       fireResize(390, 400);
       expect(zoomOutput()).toHaveTextContent(/44%$/);
       expect(
-        screen.getByRole('button', { name: 'Zoom options' }),
+        screen.getByRole('button', { name: /^Zoom options/ }),
       ).toHaveTextContent('Fit Page');
     } finally {
       window.matchMedia = originalMatchMedia;
@@ -157,10 +157,10 @@ describe('RecordSheetCanvasPreview zoom', () => {
     const user = userEvent.setup();
     render(<ZoomHarness />);
 
-    await user.click(screen.getByRole('button', { name: 'Zoom options' }));
+    await user.click(screen.getByRole('button', { name: /^Zoom options/ }));
     await user.click(screen.getByRole('menuitemradio', { name: '100%' }));
     expect(
-      screen.getByRole('button', { name: 'Zoom options' }),
+      screen.getByRole('button', { name: /^Zoom options/ }),
     ).toHaveTextContent('100%');
     expect(zoomOutput()).toHaveTextContent(/100%$/);
 
@@ -177,7 +177,7 @@ describe('RecordSheetCanvasPreview zoom', () => {
     await user.click(screen.getByRole('button', { name: 'Zoom in' }));
     expect(zoomOutput()).toHaveTextContent('138%');
     expect(
-      screen.getByRole('button', { name: 'Zoom options' }),
+      screen.getByRole('button', { name: /^Zoom options/ }),
     ).not.toHaveTextContent('Fit Width');
 
     fireResize(1290, 912);
@@ -193,21 +193,21 @@ describe('RecordSheetCanvasPreview zoom', () => {
     fireResize(1600, 400);
     expect(zoomOutput()).toHaveTextContent(/150%$/);
 
-    await user.click(screen.getByRole('button', { name: 'Zoom options' }));
+    await user.click(screen.getByRole('button', { name: /^Zoom options/ }));
     await user.click(screen.getByRole('menuitemradio', { name: 'Fit Page' }));
     expect(zoomOutput()).toHaveTextContent(/44%$/);
 
-    await user.click(screen.getByRole('button', { name: 'Zoom options' }));
+    await user.click(screen.getByRole('button', { name: /^Zoom options/ }));
     await user.click(screen.getByRole('menuitemradio', { name: 'Fit Width' }));
     expect(zoomOutput()).toHaveTextContent(/150%$/);
     expect(
-      screen.getByRole('button', { name: 'Zoom options' }),
+      screen.getByRole('button', { name: /^Zoom options/ }),
     ).toHaveTextContent('Fit Width');
 
     fireResize(800, 400);
     expect(zoomOutput()).toHaveTextContent(/123%$/);
 
-    await user.click(screen.getByRole('button', { name: 'Zoom options' }));
+    await user.click(screen.getByRole('button', { name: /^Zoom options/ }));
     await user.click(screen.getByRole('menuitemradio', { name: 'Fit Page' }));
     expect(zoomOutput()).toHaveTextContent(/44%$/);
 

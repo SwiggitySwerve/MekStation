@@ -22,7 +22,7 @@ import {
 import { hydrateC3NetworkStateFromGameState } from './c3Network';
 import { airborneTerrainFeaturesFromSession } from './combatAirborneTerrain';
 import { buildC3TargetingOptions } from './combatProjection.conditions';
-import { boardINarcPodModifiers } from './designatorMarkers';
+import { boardNarcPodModifiers, paysForSpotting } from './designatorMarkers';
 import { isTagShot } from './gameSessionAttackResolution.designators';
 import { isGroundToGroundGameAttack } from './groundToGround';
 import { loadedSemiGuided } from './indirectFireSemiGuided';
@@ -136,23 +136,32 @@ function buildBaseToHit(
   const shotModifiers = [
     ...(groundToAirAltitudeModifier ? [groundToAirAltitudeModifier] : []),
     ...(primaryWeapon
-      ? boardINarcPodModifiers(
+      ? boardNarcPodModifiers(
           context.session.currentState.units,
           context.attackerId,
           context.targetId,
           { id: primaryWeapon.weaponId, name: primaryWeapon.weaponName },
+          {
+            isIndirect:
+              indirectFireResolution?.permitted === true &&
+              indirectFireResolution.isIndirect,
+            optionalRules: context.session.config.optionalRules,
+          },
         )
       : []),
   ];
-  const attackerToHitState = shotModifiers.length
-    ? {
-        ...baseAttackerToHitState,
-        damageModifiers: combineAttackModifiers(
-          baseAttackerToHitState.damageModifiers,
-          shotModifiers,
-        ),
-      }
-    : baseAttackerToHitState;
+  const attackerToHitState = {
+    ...baseAttackerToHitState,
+    // A TAG anywhere in the volley, not only as its first weapon.
+    isSpotting: paysForSpotting(
+      participants.attackerUnit,
+      context.weapons.map((w) => ({ id: w.weaponId, name: w.weaponName })),
+    ),
+    damageModifiers: combineAttackModifiers(
+      baseAttackerToHitState.damageModifiers,
+      shotModifiers,
+    ),
+  };
   const targetTerrainFeatures = airborneTerrainFeaturesFromSession(
     context.session,
     context.targetHex ?? participants.targetUnit.position,
@@ -214,20 +223,28 @@ function buildBaseToHit(
   ).toHitCalc;
 }
 
+/** To-hit modifiers of the woods, smoke and water between the two hexes. */
+export function interveningTerrainModifiers(
+  effects: IDeclareAttackContext['interveningTerrainEffects'],
+): IToHitModifier[] {
+  return effects
+    .filter(({ modifier }) => modifier !== 0)
+    .map(({ modifier, terrain, coord }) => ({
+      name: 'Intervening terrain',
+      value: modifier,
+      source: 'terrain',
+      description: `${terrain} at (${coord.q}, ${coord.r})`,
+    }));
+}
+
 function addTerrainModifiers(
   modifiers: IToHitModifier[],
   context: IDeclareAttackContext,
   { attackerUnit, targetUnit }: IAttackParticipants,
 ): void {
-  for (const terrainEffect of context.interveningTerrainEffects) {
-    if (terrainEffect.modifier === 0) continue;
-    modifiers.push({
-      name: 'Intervening terrain',
-      value: terrainEffect.modifier,
-      source: 'terrain',
-      description: `${terrainEffect.terrain} at (${terrainEffect.coord.q}, ${terrainEffect.coord.r})`,
-    });
-  }
+  modifiers.push(
+    ...interveningTerrainModifiers(context.interveningTerrainEffects),
+  );
 
   const effectiveTargetTerrainModifier = filterTargetTerrainModifierForTarget(
     context.targetTerrainModifier,

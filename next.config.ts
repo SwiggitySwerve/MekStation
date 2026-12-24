@@ -81,6 +81,13 @@ const nextConfig = (phase: string): NextConfig => ({
   // Turbopack config — resolve Node.js-only modules for browser builds
   // (equipmentBVResolver.ts uses fs/path for catalog loading at runtime)
   turbopack: {
+    // Browser bundles keep only zod's English messages (the loader says why).
+    rules: {
+      '**/zod/v4/locales/index.js': {
+        condition: 'browser',
+        loaders: ['./scripts/next/zod-english-locales-loader.cjs'],
+      },
+    },
     resolveAlias: {
       fs: {
         browser: './packages/engine/src/utils/construction/emptyModule.ts',

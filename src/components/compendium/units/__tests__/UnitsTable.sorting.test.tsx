@@ -98,3 +98,17 @@ describe('UnitsTable sortable headers', () => {
     expect(onSort).not.toHaveBeenCalled();
   });
 });
+
+it('leaves out the columns the page names as empty for the whole list', () => {
+  render(
+    <UnitsTable
+      units={units}
+      sort={{ column: 'chassis', direction: 'asc' }}
+      onSort={() => undefined}
+      hiddenColumns={['tonnage', 'weightClass', 'bv']}
+    />,
+  );
+  expect(
+    screen.getAllByRole('columnheader').map((cell) => cell.textContent),
+  ).toEqual(['Chassis', 'Model', 'Year', 'Tech', 'Type', 'Level']);
+});

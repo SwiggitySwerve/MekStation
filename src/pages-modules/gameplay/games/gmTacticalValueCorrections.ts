@@ -1,0 +1,107 @@
+import type { InteractiveSession } from '@/engine/InteractiveSession';
+import type { GmTacticalCommandId } from '@/lib/interventions';
+import type { IGameSession, ITacticalCommandContext } from '@/types/gameplay';
+import type { GmCombatInterventionCorrection } from '@/types/interventions';
+
+import {
+  heldDamageValues,
+  structureLocationOf,
+  toGmCorrectionPayload,
+} from '@/lib/interventions';
+
+export interface IPreviewedCommand {
+  readonly commandId: GmTacticalCommandId;
+  readonly correction?: GmCombatInterventionCorrection;
+}
+
+/** The commands that write a battle event, and what each lacks without one. */
+const NOTHING_TO_SET: Partial<Record<GmTacticalCommandId, string>> = {
+  'gm.set-heat-ammo': 'Select a unit first.',
+  'gm.set-position-facing': 'Select a unit first.',
+  'gm.set-damage': 'Damage can be corrected only on BattleMechs and vehicles.',
+  'gm.set-lifecycle': 'Select a unit first.',
+  'gm.set-initiative': 'Initiative has not been rolled for this turn.',
+  'gm.set-objective': 'This battle has no objectives.',
+};
+
+/**
+ * The present values, which a preview holds until the GM edits one. A rescue
+ * has no value: it names the unit.
+ */
+export function currentValueCorrection(
+  session: IGameSession,
+  commandId: GmTacticalCommandId,
+  ctx: ITacticalCommandContext,
+): GmCombatInterventionCorrection | undefined {
+  const state = session.currentState;
+  if (commandId === 'gm.set-initiative') {
+    return {
+      family: 'turn-order',
+      initiativeWinner: state.initiativeWinner,
+      firstMover: state.firstMover,
+    };
+  }
+  if (commandId === 'gm.set-objective') {
+    const marker = Object.values(state.objectives ?? {})[0];
+    return marker
+      ? {
+          family: 'objective-state',
+          objectiveId: marker.id,
+          patch: {
+            controlSide: marker.controlSide,
+            holdProgress: marker.holdProgress,
+          },
+        }
+      : undefined;
+  }
+  const unitId = ctx.selectedUnitId ?? ctx.activeUnitId;
+  const unit = unitId ? state.units[unitId] : undefined;
+  if (!unit) return undefined;
+  switch (commandId) {
+    case 'gm.set-heat-ammo':
+      return { family: 'heat-ammo', unitId: unit.id, heat: unit.heat };
+    case 'gm.set-position-facing':
+      return {
+        family: 'reposition-facing',
+        unitId: unit.id,
+        position: unit.position,
+        facing: unit.facing,
+        secondaryFacing: unit.secondaryFacing ?? unit.facing,
+      };
+    case 'gm.set-damage': {
+      const held = heldDamageValues(unit);
+      const location = Object.keys(held?.armor ?? {})[0];
+      if (!held || !location) return undefined;
+      const inside = structureLocationOf(location);
+      return {
+        family: 'damage-critical',
+        unitId: unit.id,
+        armor: { [location]: held.armor[location] },
+        structure: { [inside]: held.structure[inside] ?? 0 },
+      };
+    }
+    case 'gm.set-lifecycle':
+      return { family: 'lifecycle', unitId: unit.id, lifecycle: 'rescued' };
+    default:
+      return undefined;
+  }
+}
+
+/** Why the live battle cannot record this value, or undefined. */
+export function correctionEventRefusal(
+  commandId: GmTacticalCommandId,
+  correction: GmCombatInterventionCorrection | undefined,
+  interactiveSession: InteractiveSession | null,
+  networked: boolean,
+): string | undefined {
+  const nothingToSet = NOTHING_TO_SET[commandId];
+  if (!nothingToSet) return undefined;
+  if (networked)
+    return 'Corrections work only in a battle played on this device.';
+  if (!interactiveSession)
+    return 'Cannot correct a battle without a live engine session.';
+  const payload = correction && toGmCorrectionPayload(correction);
+  return payload
+    ? interactiveSession.getGmCorrectionRefusal(payload)
+    : nothingToSet;
+}

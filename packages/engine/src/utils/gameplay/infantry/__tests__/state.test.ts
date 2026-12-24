@@ -23,7 +23,6 @@ describe('createInfantryCombatState', () => {
     expect(s.morale).toBe(InfantryMorale.NORMAL);
     expect(s.pinned).toBe(false);
     expect(s.routed).toBe(false);
-    expect(s.antiMechCommitted).toBe(false);
     expect(s.fieldGunOperational).toBe(false);
   });
 

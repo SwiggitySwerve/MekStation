@@ -58,7 +58,7 @@ export interface ICampaignViewerWireGate {
 export function createCampaignViewerWireGate(
   viewer: ICampaignWireViewer,
   sink: (event: ICampaignEvent) => void,
-  settled: (event: ICampaignEvent) => void,
+  settled: (event: ICampaignEvent, sent: boolean) => void,
 ): ICampaignViewerWireGate {
   const admits = (scope: CampaignEventScope): boolean =>
     campaignScopeAdmits(scope, viewer);
@@ -74,21 +74,17 @@ export function createCampaignViewerWireGate(
   };
 
   const decide = (event: ICampaignEvent): void => {
-    if (!admits(event.scope)) {
-      withheldHere = true;
-    } else if (
-      event.type === 'CampaignSnapshotPublished' &&
-      !campaignBaselineReachesViewer(
-        event,
-        admits,
-        withheldBefore(event.sequence),
-      )
-    ) {
-      withheldHere = true;
-    } else {
-      sink(event);
-    }
-    settled(event);
+    const sent =
+      admits(event.scope) &&
+      (event.type !== 'CampaignSnapshotPublished' ||
+        campaignBaselineReachesViewer(
+          event,
+          admits,
+          withheldBefore(event.sequence),
+        ));
+    if (sent) sink(event);
+    else withheldHere = true;
+    settled(event, sent);
   };
 
   return {

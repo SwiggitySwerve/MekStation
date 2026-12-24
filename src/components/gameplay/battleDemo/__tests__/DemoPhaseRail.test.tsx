@@ -113,7 +113,7 @@ describe('the guided battle phase rail', () => {
       <DemoPhaseRail steps={turn(early())} playback={play} onOpen={open} />,
     );
     const button = within(rail()).getByRole('button', {
-      name: /Turn 1.*Lock movement/,
+      name: /^T1 Lock movement, turn 1$/,
     });
     expect(within(rail()).getAllByRole('button')).toHaveLength(1);
     expect(button).toHaveAttribute('aria-haspopup', 'dialog');

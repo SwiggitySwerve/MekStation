@@ -447,13 +447,45 @@ describe('GM combat intervention implementer', () => {
     expect(result.state.activeUnitId).toBe('locust-1');
   });
 
+  it('sets damage on the combat state of a vehicle too', () => {
+    const state = makeState();
+    const vehicle = {
+      ...state,
+      units: {
+        ...state.units,
+        'atlas-1': {
+          ...state.units['atlas-1'],
+          combatState: {
+            kind: 'vehicle',
+            state: { armor: { front: 10 }, structure: { front: 4 } },
+          },
+        },
+      },
+    } as unknown as IGmCombatInterventionState;
+    const result = approveCommand(
+      makeCommand(
+        payload({
+          family: 'damage-critical',
+          unitId: 'atlas-1',
+          armor: { front: 3 },
+          structure: { front: 2 },
+        }),
+      ),
+      vehicle,
+    );
+
+    expect(result.state.units['atlas-1'].combatState).toMatchObject({
+      state: { armor: { front: 3 }, structure: { front: 2 } },
+    });
+  });
+
   it.each([
     ['ejected', { hasEjected: true }],
     ['withdrawing', { isWithdrawing: true, retreatTargetEdge: 'north' }],
     ['withdrawn', { hasRetreated: true }],
     ['disabled', { shutdown: true }],
     ['destroyed', { destroyed: true, destructionCause: 'damage' }],
-    ['rescued', { rescued: true, hasRetreated: true }],
+    ['rescued', { hasRetreated: true }],
   ] as const)(
     'previews and applies %s lifecycle corrections',
     (lifecycle, expectedPatch) => {

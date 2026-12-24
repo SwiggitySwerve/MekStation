@@ -1,7 +1,7 @@
 import { EngineType } from '@/types/construction/EngineType';
 import {
   VehicleLocation,
-  type VTOLLocation,
+  VTOLLocation,
 } from '@/types/construction/UnitLocation';
 import {
   GamePhase,
@@ -20,6 +20,7 @@ import { itemAt } from '@/utils/indexed';
 
 import type { D6Roller } from './diceTypes';
 import type { INativeHitEventWriter } from './nativeAttackHitEvents';
+import type { IStruckVehicle } from './vehicleAirborneCrash';
 
 import { armorPiercingCriticalModifier } from './armorPiercing';
 import { selectSlotFromLocation } from './criticalHitResolution/selection';
@@ -37,12 +38,13 @@ import {
 } from './gameEvents';
 import { applyCriticalHitToUnit } from './gameState/damageResolution';
 import { holdsCharge } from './gameState/switchedEquipmentState';
+import { hasQuirk, UNIT_QUIRK_IDS } from './quirkModifiers/catalog';
 import { vehicleCriticalAvailabilityContext } from './vehicleCriticalAvailability';
 import {
   applyVehicleCritEffect,
   rollVehicleCrit,
 } from './vehicleCriticalHitResolution';
-import { hasEngine } from './vehicleCriticalTables';
+import { engineHasFuelTank, hasEngine } from './vehicleCriticalTables';
 import { applyVehicleDamageToLocation } from './vehicleDamage';
 import {
   isPrimaryTurretLocked,
@@ -215,7 +217,108 @@ function resolveOneVehicleCritical(
     kinds: [critResult.applied.kind],
     moreRolls: 0,
   };
-  return explosion > 0 ? explodeWeapon(input, after, explosion) : after;
+  return withFragileFuel(
+    input,
+    explosion > 0 ? explodeWeapon(input, after, explosion) : after,
+    engineType,
+  );
+}
+
+/**
+ * A gun that blows up as it fires: it is destroyed, and its blast does what a
+ * critical's does, with one more critical for the structure it takes.
+ */
+export function explodeVehicleGun(
+  input: Omit<IVehicleCriticalDispatchInput, 'hitLocation' | 'damageResult'>,
+  state: IVehicleCombatState,
+  gun: { readonly id: string; readonly name: string },
+  damage: number,
+): IVehicleCombatState {
+  const critical = emitVehicleCriticalEvents(
+    input.output,
+    input.targetId,
+    input.location,
+    { dice: [0, 0], roll: 0, kind: 'weapon_destroyed' },
+    false,
+    gun,
+    damage,
+  );
+  const unit = critical
+    ? applyCriticalHitToUnit(input.targetState, critical)
+    : input.targetState;
+  if (damage <= 0) return state;
+  const hitLocation: IVehicleHitLocationResult = {
+    dice: [0, 0],
+    roll: 0,
+    direction: 'front',
+    location: 'front',
+    isTAC: false,
+    motiveModifier: 0,
+  };
+  const struck: IVehicleLocationDamage[] = [];
+  const blast = explodeWeapon(
+    {
+      ...input,
+      hitLocation,
+      damageResult: { state, locationDamages: [], unitDestroyed: false },
+      emitDamage: (damaged) => {
+        struck.push(damaged);
+        input.emitDamage(damaged);
+      },
+    },
+    { vehicle: state, unit, kinds: ['weapon_destroyed'], moreRolls: 0 },
+    damage,
+  );
+  const [structure] = struck;
+  if (!blast.moreRolls || !structure) return blast.vehicle;
+  return resolveVehicleCriticalIfTriggered({
+    ...input,
+    targetState: blast.unit,
+    hitLocation,
+    damageResult: {
+      state: blast.vehicle,
+      locationDamages: [{ ...structure, structureExposed: true }],
+      unitDestroyed: false,
+    },
+  }).vehicle;
+}
+
+/**
+ * Fragile Fuel Tank: after a critical that takes something, a vehicle with a
+ * fuel engine blows its tank on 10 or more (TWGameManager.java:22933-22939).
+ * Only such a vehicle rolls.
+ */
+function withFragileFuel(
+  input: IVehicleCriticalDispatchInput,
+  after: ReturnType<typeof resolveOneVehicleCritical>,
+  engineType: IVehicleCombatState['engineType'] & {},
+): ReturnType<typeof resolveOneVehicleCritical> {
+  if (
+    after.vehicle.destroyed ||
+    after.kinds.every((kind) => kind === 'none') ||
+    !engineHasFuelTank(engineType) ||
+    !hasQuirk(after.unit.unitQuirks ?? [], UNIT_QUIRK_IDS.FRAGILE_FUEL) ||
+    input.d6Roller() + input.d6Roller() < 10
+  )
+    return after;
+  const blast = applyVehicleCritEffect(
+    after.vehicle,
+    { dice: [0, 0], roll: 0, kind: 'fuel_tank' },
+    { engineType, hasAmmoInSlot: false },
+  );
+  const critical = emitVehicleCriticalEvents(
+    input.output,
+    input.targetId,
+    input.location,
+    blast.applied,
+    blast.state.destroyed,
+  );
+  return {
+    ...after,
+    vehicle: blast.state,
+    unit: critical ? applyCriticalHitToUnit(after.unit, critical) : after.unit,
+    kinds: [...after.kinds, 'fuel_tank'],
+  };
 }
 
 /**
@@ -261,6 +364,37 @@ function explodeWeapon(
       ...(destroyed ? { destroyed, destructionCause: 'damage' as const } : {}),
     },
     moreRolls: destroyed ? 0 : 1,
+  };
+}
+
+/**
+ * The rotor a melee blow takes off a VTOL whatever its armor did. A vehicle
+ * already brought to a stop, or wrecked, is left as it is.
+ */
+export function destroyStruckRotor(
+  output: INativeHitEventWriter,
+  targetId: string,
+  { vehicle, unit }: IStruckVehicle,
+): IStruckVehicle & { readonly criticals: readonly VehicleCritKind[] } {
+  if (vehicle.destroyed || vehicle.motive.immobilized) {
+    return { vehicle, unit, criticals: [] };
+  }
+  const struck = applyVehicleCritEffect(
+    vehicle,
+    { dice: [0, 0], roll: 0, kind: 'rotor_destroyed' },
+    { engineType: EngineType.STANDARD, hasAmmoInSlot: false },
+  );
+  const critical = emitVehicleCriticalEvents(
+    output,
+    targetId,
+    VTOLLocation.ROTOR,
+    struck.applied,
+    struck.state.destroyed,
+  );
+  return {
+    vehicle: struck.state,
+    unit: critical ? applyCriticalHitToUnit(unit, critical) : unit,
+    criticals: ['rotor_destroyed'],
   };
 }
 

@@ -28,9 +28,8 @@
  *   - `getEvents(matchId, fromSeq?)` returns events with
  *     `sequence >= fromSeq`, ordered ascending, with no gaps.
  *   - `closeMatch` is idempotent.
- *   - Completed-match logs are retained for a 7-day window (design
- *     Open-Question resolution) so server-side post-match inspection
- *     works; `pruneExpiredMatches()` reaps anything older.
+ *   - Finished matches and their replays stay until the player deletes
+ *     them; `removeStaleLobbies()` removes only lobbies that never started.
  *
  * Why a separate DB file from `mekstation.db`: the multiplayer match
  * store has a very different write profile (hot `appendEvent` path) and
@@ -67,7 +66,6 @@ import type {
   MatchRecordCopy,
 } from '@/lib/multiplayer/server/matchRecordTypes';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
-import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 
 import { readDurableStreamRebuild } from '@/lib/events/journal/EventHistoryDurableRebuild';
 import { readEffectiveStreamHead } from '@/lib/events/journal/EventHistoryEffectiveStreamHead';
@@ -111,6 +109,10 @@ import {
   sqliteConstraintMessage,
 } from '@/services/persistence/sqliteConstraintErrors';
 import { MATCH_ROOM_CODES_MIGRATION } from '@/services/persistence/SQLiteService.matchRoomCodes.migration';
+import {
+  GameEventType,
+  type IGameEvent,
+} from '@/types/gameplay/GameSessionInterfaces';
 import { assertMatchCreateStatus } from '@/types/multiplayer/MatchStatus';
 import {
   prepareEventForSerialization,
@@ -197,13 +199,11 @@ import { digestCommandPostState } from './ServerMatchHostDecision';
 // =============================================================================
 
 /**
- * Completed-match retention window. Per the design Open-Question
- * resolution, the durable store honors the same 7-day retention the
- * `multiplayer-sync` spec describes for client-side IndexedDB so
- * server-side post-match inspection works. `pruneExpiredMatches` reaps
- * `completed` matches whose `updatedAt` is older than this.
+ * How long a lobby that never started stays after its last change before
+ * `removeStaleLobbies` removes it. Finished and running matches have no age
+ * limit.
  */
-export const COMPLETED_MATCH_RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
+export const STALE_LOBBY_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
 /**
  * Default on-disk location for the multiplayer match database.
@@ -283,6 +283,29 @@ const SCHEMA_SQL = `
     ON mp_match_outbox(match_id, published_at, sequence);
   CREATE INDEX IF NOT EXISTS idx_mp_combat_outcome_outbox_pending
     ON mp_combat_outcome_outbox(match_id, published_at);
+`;
+
+/** The lobbies `removeStaleLobbies` may remove; `?` is the age cutoff. */
+const STALE_LOBBY_SQL = `
+  SELECT match_id FROM mp_matches AS m
+  WHERE status = 'lobby' AND updated_at < ?
+    AND json_extract(meta_json, '$.coopCampaign') IS NULL
+    AND json_extract(meta_json, '$.coopMission') IS NULL
+    AND json_extract(meta_json, '$.config.encounterId') IS NULL
+    AND json_extract(meta_json, '$.config.contractId') IS NULL
+    AND json_extract(meta_json, '$.config.scenarioId') IS NULL
+    AND NOT EXISTS (
+      SELECT 1 FROM mp_match_events AS e
+      WHERE e.match_id = m.match_id
+        AND COALESCE(json_extract(e.event_json, '$.type'), '')
+          NOT IN ('${GameEventType.GameCreated}', '${GameEventType.GameStarted}')
+    )
+    AND NOT EXISTS (
+      SELECT 1 FROM ${EVENTS_SUPERSEDED_TABLE} AS s WHERE s.match_id = m.match_id
+    )
+    AND NOT EXISTS (
+      SELECT 1 FROM mp_combat_outcome_outbox AS o WHERE o.match_id = m.match_id
+    )
 `;
 
 // =============================================================================
@@ -1943,32 +1966,32 @@ export class DurableMatchStore
   };
 
   /**
-   * Reap `completed` matches whose `updatedAt` is older than the
-   * 7-day retention window. Returns the number of matches pruned. The
-   * `ON DELETE CASCADE` foreign key drops their live event rows;
-   * sibling superseded tables are cleared first so prune cannot fail
-   * on a leftover FK or leave orphan marks.
+   * Remove the lobbies that never started and whose last change is more than
+   * `STALE_LOBBY_AGE_MS` old, with their rows. Returns how many. Kept: every
+   * other status; a co-op campaign session or mission; a lobby that names an
+   * encounter, contract or scenario; and one holding any event besides the
+   * opening, a rewound event or a battle result. The immediate transaction
+   * reads status and age under the write lock, so a lobby launched meanwhile
+   * stays.
    */
-  pruneExpiredMatches = (now: number = Date.now()): number => {
-    const cutoff = new Date(now - COMPLETED_MATCH_RETENTION_MS).toISOString();
-    return this.db.transaction(() => {
-      const expired = this.db
-        .prepare(
-          `SELECT match_id FROM mp_matches
-           WHERE status = 'completed' AND updated_at < ?`,
-        )
-        .all(cutoff) as Array<{ match_id: string }>;
-      deleteSupersededRowsForMatches(
-        this.db,
-        expired.map((row) => row.match_id),
-      );
-      return this.db
-        .prepare(
-          `DELETE FROM mp_matches
-           WHERE status = 'completed' AND updated_at < ?`,
-        )
-        .run(cutoff).changes;
-    })();
+  removeStaleLobbies = (now: number = Date.now()): number => {
+    const cutoff = new Date(now - STALE_LOBBY_AGE_MS).toISOString();
+    return this.db
+      .transaction(() => {
+        const stale = (
+          this.db.prepare(STALE_LOBBY_SQL).all(cutoff) as Array<{
+            match_id: string;
+          }>
+        ).map((row) => row.match_id);
+        deleteSupersededRowsForMatches(this.db, stale);
+        // The foreign keys cascade to the match's other rows.
+        const remove = this.db.prepare(
+          'DELETE FROM mp_matches WHERE match_id = ?',
+        );
+        for (const matchId of stale) remove.run(matchId);
+        return stale.length;
+      })
+      .immediate();
   };
 
   /** Number of matches currently tracked. Test/observability only. */

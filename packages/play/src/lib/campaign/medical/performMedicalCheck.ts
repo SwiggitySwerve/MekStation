@@ -59,14 +59,7 @@ export function performMedicalCheck({
         random,
       );
     case MedicalSystem.ADVANCED:
-      return advancedMedicalCheck(
-        patientEntry,
-        injury,
-        doctorEntry,
-        doctorPilot,
-        options,
-        random,
-      );
+      return advancedMedicalCheck(patientEntry, injury, doctorEntry, random);
     case MedicalSystem.ALTERNATE:
       return alternateMedicalCheck(
         patientEntry,

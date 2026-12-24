@@ -38,6 +38,8 @@ export interface IMovementCostContext {
   readonly landBudget?: number;
   /** The planned move goes backwards (see `backwardMove.ts`). */
   readonly backward?: true;
+  /** That backward move may go up or down one level. */
+  readonly backwardLevels?: true;
   /** A 0 MP platoon, whose one hex of walking costs 1 MP whatever is there. */
   readonly minimalGroundMover?: true;
   readonly declaredMovementType?: MovementType;
@@ -53,6 +55,8 @@ export interface IMovementCostContext {
   readonly environmentalSpecialty?: string;
   readonly unitHeight?: number;
   readonly waterCapability?: IMovementWaterCapability;
+  /** What a platoon's motion and beast change about terrain. */
+  readonly infantryTraits?: IMovementCapability['infantryTraits'];
   readonly lateralShiftUnit?: ILateralShiftUnitContext;
 }
 
@@ -125,6 +129,7 @@ export function movementCostContextForCapability(
   return {
     declaredMovementType: movementType,
     ...(capability.backward ? { backward: true } : {}),
+    ...(capability.backwardLevels ? { backwardLevels: true } : {}),
     ...(isMinimalGroundMover(capability) ? { minimalGroundMover: true } : {}),
     ...landBudgetFor(movementType, capability),
     ...(stepContext.isFirstStep !== undefined
@@ -158,6 +163,9 @@ export function movementCostContextForCapability(
       ? { unitHeight: capability.unitHeight }
       : {}),
     waterCapability: capability.waterCapability,
+    ...(capability.infantryTraits !== undefined
+      ? { infantryTraits: capability.infantryTraits }
+      : {}),
   };
 }
 
@@ -214,6 +222,9 @@ export function resolveMovementCostContextForCapability(
       : {}),
     ...(movementContext.waterCapability !== undefined
       ? { waterCapability: movementContext.waterCapability }
+      : {}),
+    ...(movementContext.infantryTraits !== undefined
+      ? { infantryTraits: movementContext.infantryTraits }
       : {}),
   };
 }

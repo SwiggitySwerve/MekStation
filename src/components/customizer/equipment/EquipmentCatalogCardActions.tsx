@@ -81,7 +81,6 @@ export function CatalogAddAction({
       className={workbenchStyles.catalogActions}
     >
       <Button
-        size="sm"
         variant="secondary"
         disabled={readOnly}
         onClick={onAdd}
@@ -97,7 +96,6 @@ export function CatalogAddAction({
       </Button>
       {onAddAndPlace && (
         <Button
-          size="sm"
           variant="ghost"
           disabled={readOnly}
           aria-label={`Add options for ${name}`}

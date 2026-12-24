@@ -4,6 +4,7 @@ import type { ICampaignOptions } from '@/types/campaign/CampaignOptions';
  * When an option changes something, each with the sentence that says what to
  * do first while it does not.
  */
+import { MedicalSystem } from '@/lib/campaign/medical/medicalTypes';
 import { activeAutoAwardConfig } from '@/types/campaign/awards/autoAwardTypes';
 import { entryAt } from '@/utils/indexed';
 
@@ -99,6 +100,11 @@ export const trains = aboveZero((o) => o.vocationalXP !== 0, 'vocationalXP');
 export const worksForXP = aboveZero((o) => o.taskXP !== 0, 'taskXP');
 export const officeXP = aboveZero((o) => !!o.adminXP, 'adminXP');
 export const leaving = turnedOn((o) => o.useTurnover, 'useTurnover');
+export const tires = turnedOn((o) => o.useFatigue === true, 'useFatigue');
+export const standardMedicine = when(
+  (o) => o.medicalSystem !== MedicalSystem.ADVANCED,
+  `Set ${label('medicalSystem')} to Standard first.`,
+);
 export const weeklyBattles = turnedOn(
   (o) => o.useAtBScenarios === true,
   'useAtBScenarios',

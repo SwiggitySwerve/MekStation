@@ -8,6 +8,7 @@
 import { z } from 'zod';
 
 import { CampaignPreset } from '@/types/campaign/CampaignPreset';
+import { campaignStartProblem } from '@/types/campaign/campaignStart';
 import { CampaignType } from '@/types/campaign/CampaignType';
 import { soloRequestIdSchema } from '@/types/campaign/SoloCampaign';
 import { houseRulesDraftSchema } from '@/types/gameplay/HouseRules';
@@ -38,12 +39,14 @@ const soloEnrollmentPilotSchema = z.strictObject({
   name: label(120),
 });
 
-export const soloEnrollmentSchema = z.strictObject({
+const soloEnrollmentFields = z.strictObject({
   name: z
     .string()
     .max(120)
     .refine((value) => value.trim().length > 0, 'Name the campaign'),
   description: z.string().max(2000),
+  /** `YYYY-MM-DD`; 1 January 3025 when absent. */
+  startDate: z.string().optional(),
   campaignType: z.enum(CampaignType),
   selectedPreset: z.enum(CampaignPreset),
   selectedUnits: z.array(soloEnrollmentUnitSchema).min(1).max(64),
@@ -51,6 +54,21 @@ export const soloEnrollmentSchema = z.strictObject({
   pilotAssignments: z.record(enrollmentIdSchema, enrollmentIdSchema),
   selection: houseRulesDraftSchema,
 });
+
+export const soloEnrollmentSchema = soloEnrollmentFields.superRefine(
+  ({ startDate, campaignType }, context) => {
+    const problem =
+      startDate === undefined
+        ? null
+        : campaignStartProblem(startDate, campaignType);
+    if (problem)
+      context.addIssue({
+        code: 'custom',
+        path: ['startDate'],
+        message: problem,
+      });
+  },
+);
 
 export type SoloEnrollmentUnit = z.infer<typeof soloEnrollmentUnitSchema>;
 

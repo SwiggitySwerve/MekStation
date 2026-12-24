@@ -242,3 +242,21 @@ export function acceptReplayStoredImage(
       : bindLegacyObjectEvent(format.formatId, format.formatVersion, image);
   return acceptAttributedReplayEvent(attributed, formatId);
 }
+
+/**
+ * A host-run battle's event as the replay library stores it: the host's stamps
+ * are left off where the library's schema has no field for them. Throws when
+ * the event is unreadable for any other reason.
+ */
+export function replayLibraryImage(event: IGameEvent): IGameEvent {
+  const format = 'simulation-report-jsonl';
+  try {
+    acceptReplayStoredImage(event, format);
+    return event;
+  } catch {
+    const { canonical } = splitHostStamps('match-broadcast', event.payload);
+    const image = { ...event, payload: canonical as IGameEvent['payload'] };
+    acceptReplayStoredImage(image, format);
+    return image;
+  }
+}

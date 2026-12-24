@@ -1,5 +1,7 @@
 import { test, expect } from '@playwright/test';
 
+import { startLoopbackRelay } from './helpers/loopbackRelay';
+
 test.describe('PWA Functionality', () => {
   test('should load the homepage', async ({ page }) => {
     await page.goto('/');
@@ -84,6 +86,33 @@ test.describe('Offline Support', () => {
     expect(response.ok()).toBeTruthy();
 
     const content = await response.text();
-    expect(content.toLowerCase()).toContain('offline');
+    expect(content).toContain('MekStation Is Not Running');
+  });
+
+  test('should show the offline page when a navigation cannot reach the server', async ({
+    page,
+    baseURL,
+  }) => {
+    const relay = await startLoopbackRelay(baseURL ?? '');
+    try {
+      await page.goto(relay.origin);
+      // A controlling worker has finished installing, so its files are cached.
+      await page.waitForFunction(
+        () => navigator.serviceWorker.controller !== null,
+      );
+
+      relay.setOffline(true);
+      await page.goto(`${relay.origin}/compendium`);
+      await expect(
+        page.getByRole('heading', { name: 'MekStation Is Not Running' }),
+      ).toBeVisible();
+
+      relay.setOffline(false);
+      await page.getByRole('button', { name: 'Try Again' }).click();
+      await expect(page).toHaveTitle(/Compendium/i);
+      await expect(page).toHaveURL(`${relay.origin}/compendium`);
+    } finally {
+      await relay.close();
+    }
   });
 });

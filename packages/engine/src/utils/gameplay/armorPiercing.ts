@@ -3,8 +3,9 @@
  * (MegaMek 48fcb2f64a1b). They are one harder to hit with
  * (TWRulesAmmo.java:77-88), and a hit that stays in the armor still rolls for
  * a critical (ACAPHandler.java:176, TWDamageManager.java:714-721,3163-3186).
- * Their ignoring of hardened and Ferro-Lamellor damage reduction is not
- * modelled (see `specialArmor.ts`).
+ * Hardened and Ferro-Lamellor armor take their full damage (`specialArmor.ts`).
+ * Aircraft get the +1 but no critical: MegaMek's aircraft damage never deals
+ * one (`damageAero`, TWDamageManager.java:1364-1660).
  */
 import type { IAmmoSlotState, ILocationDamage } from '@/types/gameplay';
 

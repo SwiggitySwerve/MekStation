@@ -1,0 +1,44 @@
+/** The log rows of fire at a hex: what was shot at, and a visible miss. */
+import { formatEvent } from '@/components/gameplay/EventLogDisplay.formatters';
+import {
+  GameEventType,
+  GamePhase,
+  type IGameEvent,
+  type IHexAttackResolvedPayload,
+} from '@/types/gameplay';
+
+function row(hit: boolean) {
+  const payload: IHexAttackResolvedPayload = {
+    attackerId: 'attacker',
+    hex: { q: 0, r: 3 },
+    targetKind: 'woods',
+    weaponId: 'ml',
+    weaponName: 'Medium Laser',
+    roll: hit ? 9 : 3,
+    toHitNumber: 6,
+    hit,
+    damage: hit ? 5 : 0,
+    heat: 3,
+    shotsFired: 1,
+  };
+  const event: IGameEvent = {
+    id: 'event-1',
+    gameId: 'game-1',
+    sequence: 1,
+    timestamp: '2026-12-17T00:00:00.000Z',
+    type: GameEventType.HexAttackResolved,
+    turn: 2,
+    phase: GamePhase.WeaponAttack,
+    payload,
+  };
+  return formatEvent(event, {}, { attacker: 'Atlas' });
+}
+
+it('says what was hit and marks a miss with its own icon', () => {
+  expect(row(true).text).toContain(
+    'Atlas: Medium Laser hit the woods at 0,3 for 5',
+  );
+  expect(row(true).icon).toBe('attack');
+  expect(row(false).text).toContain('missed the woods at 0,3');
+  expect(row(false).icon).toBe('miss');
+});

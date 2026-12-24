@@ -95,16 +95,16 @@ describe('heat environment runner/interactive parity boundaries', () => {
     expect(runnerState.units['player-1'].heat).toBe(19);
   });
 
-  it('applies atmosphere and temperature heat modifiers in the interactive resolver and quick-sim runHeatPhase', () => {
+  it('applies only the temperature heat modifier in the interactive resolver and quick-sim runHeatPhase', () => {
     const scenarios = [
       {
         conditions: createEnvironmentalConditions({
           atmosphere: 'thin',
           temperature: 'extreme_heat',
         }),
-        expectedDissipation: 6,
-        expectedHeat: 4,
-        expectedModifier: -4,
+        expectedDissipation: 8,
+        expectedHeat: 2,
+        expectedModifier: -2,
       },
       {
         conditions: createEnvironmentalConditions({

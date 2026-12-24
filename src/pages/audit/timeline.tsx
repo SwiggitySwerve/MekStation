@@ -91,6 +91,7 @@ export default function AuditTimelinePage(): React.ReactElement {
             onChange={setFilters}
             events={everything}
             campaignToday={campaignToday}
+            keepSearches
           />
           <p className="text-text-theme-secondary mb-2 text-sm" role="status">
             {pagination.total} {pagination.total === 1 ? 'event' : 'events'}
@@ -99,6 +100,7 @@ export default function AuditTimelinePage(): React.ReactElement {
           {pagination.total > 0 && (
             <EventTimeline
               events={allEvents}
+              history={everything}
               onEventClick={handleEventClick}
               onLoadMore={loadMore}
               hasMore={pagination.hasMore}

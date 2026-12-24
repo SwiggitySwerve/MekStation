@@ -13,6 +13,11 @@ import {
 } from '@/types/gameplay';
 import { externalHeatTaken } from '@/utils/gameplay/damage/targetHeat';
 import { calculateEnvironmentalHeatModifier } from '@/utils/gameplay/environmentalModifiers';
+import { flawedCoolingHeat } from '@/utils/gameplay/flawedCooling';
+import {
+  ppcCapacitorHeat,
+  vibrobladeHeat,
+} from '@/utils/gameplay/gameState/switchedEquipmentState';
 import {
   getGridTerrainHeatEffect,
   legHeatSinkCapacity,
@@ -66,6 +71,7 @@ interface IHeatAccounting {
     | 'external'
     | 'engine_hit'
     | 'stealth_armor'
+    | 'flawed_cooling'
     | 'environment'
     | 'firing'
     | 'movement';
@@ -94,11 +100,13 @@ function selectGeneratedHeatSource(options: {
   readonly externalHeat: number;
   readonly engineHeat: number;
   readonly stealthHeat: number;
+  readonly coolingFlawHeat: number;
   readonly environmentHeat: number;
   readonly weaponHeat: number;
   readonly movementHeat: number;
 }): IHeatAccounting['source'] {
   const {
+    coolingFlawHeat,
     engineHeat,
     environmentHeat,
     externalHeat,
@@ -109,6 +117,7 @@ function selectGeneratedHeatSource(options: {
   if (externalHeat > 0) return 'external';
   if (engineHeat > 0) return 'engine_hit';
   if (stealthHeat > 0) return 'stealth_armor';
+  if (coolingFlawHeat > 0) return 'flawed_cooling';
   if (environmentHeat > weaponHeat && environmentHeat > movementHeat) {
     return 'environment';
   }
@@ -121,6 +130,8 @@ export function computeHeatAccounting(options: {
   readonly unit: IUnitGameState;
   readonly unitId: string;
   readonly declaredMovementHeat?: number;
+  /** Weapons declared in Pulse mode this turn. */
+  readonly pulsedWeaponIds?: ReadonlySet<string>;
   readonly weaponsByUnit?: ReadonlyMap<string, readonly IWeapon[]>;
   readonly grid?: IHexGrid;
   readonly environmentalConditions?: IEnvironmentalConditions;
@@ -132,7 +143,11 @@ export function computeHeatAccounting(options: {
     weaponsFired,
     weaponsByUnit?.get(unitId),
     unit.weaponQuirks,
+    options.pulsedWeaponIds,
   );
+  // Capacitors and switched on vibroblades count with the fire, as in a
+  // player's battle (HeatResolver.java:429-448).
+  const gearHeat = ppcCapacitorHeat(unit) + vibrobladeHeat(unit);
   // HeatResolver.java:87-109 and QuadVee.java:311-343 (MegaMek 48fcb2f64).
   // The move was priced with its actual mode, before clearing conversion state.
   const movementHeat =
@@ -141,6 +156,8 @@ export function computeHeatAccounting(options: {
   const componentDamage = unit.componentDamage ?? DEFAULT_COMPONENT_DAMAGE;
   const engineHeat = engineHitHeat(unit);
   const stealthHeat = stealthArmorHeat(unit);
+  // HeatResolver.java:488-495.
+  const coolingFlawHeat = flawedCoolingHeat(unit);
   const radicalDamageHeat = radicalHeatSinkDamageHeat(unit, weaponHeat > 0);
   const radicalCooling = radicalHeatSinkCooling(
     unit,
@@ -176,10 +193,12 @@ export function computeHeatAccounting(options: {
 
   const generated =
     weaponHeat +
+    gearHeat +
     radicalDamageHeat +
     movementHeat +
     engineHeat +
     stealthHeat +
+    coolingFlawHeat +
     environmentHeat +
     externalHeat;
   const heatGenerationReduction = combatComputerCooling(unit, generated);
@@ -217,8 +236,9 @@ export function computeHeatAccounting(options: {
       externalHeat,
       engineHeat,
       stealthHeat,
+      coolingFlawHeat,
       environmentHeat,
-      weaponHeat,
+      weaponHeat: weaponHeat + gearHeat,
       movementHeat,
     }),
     unitAfterHeatAccounting: {

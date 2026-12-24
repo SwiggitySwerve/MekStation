@@ -18,16 +18,16 @@ import {
   EquipmentTableView,
   type EquipmentEntry,
 } from '@/components/compendium/equipment/EquipmentViews';
+import { FiltersButton } from '@/components/shared/FiltersButton';
 import {
   LoadingState,
   PageError,
   Button,
   PaginationButtons,
-  Input,
+  SearchField,
   EmptyState,
   ViewModeToggle,
 } from '@/components/ui';
-import { AppIcon } from '@/components/ui/AppIcon';
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
 import { EquipmentCategory } from '@/types/equipment';
@@ -104,40 +104,24 @@ function EquipmentHeaderActions({
   readonly onToggleFilters: () => void;
   readonly activeFilterCount: number;
 }): React.ReactElement {
-  const filtersAreHighlighted = showFilters || activeFilterCount > 0;
-
   return (
-    <div className="flex items-center gap-3">
+    <div className="flex flex-wrap items-center gap-2">
       <ViewModeToggle mode={viewMode} onChange={onViewModeChange} />
 
-      <div className="w-64">
-        <Input
-          type="text"
-          placeholder="Search..."
+      {/* On a phone the search box takes its own line under the buttons. */}
+      <div className="order-last w-full sm:order-none sm:w-64">
+        <SearchField
+          label="Search equipment"
           value={filters.search}
-          onChange={(e) => onFilterChange('search', e.target.value)}
-          accent="amber"
-          aria-label="Search equipment"
-          className="!py-1.5 text-sm"
+          onChange={(value) => onFilterChange('search', value)}
         />
       </div>
 
-      <button
-        onClick={onToggleFilters}
-        className={`flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
-          filtersAreHighlighted
-            ? 'bg-accent text-on-accent'
-            : 'bg-surface-raised/50 text-text-theme-primary/80 hover:bg-surface-raised'
-        }`}
-      >
-        <AppIcon name="filter" size="inline" />
-        Filters
-        {activeFilterCount > 0 && (
-          <span className="rounded-full bg-white/20 px-1.5 py-0.5 text-xs">
-            {activeFilterCount}
-          </span>
-        )}
-      </button>
+      <FiltersButton
+        open={showFilters}
+        count={activeFilterCount}
+        onToggle={onToggleFilters}
+      />
     </div>
   );
 }
@@ -299,10 +283,7 @@ export default function EquipmentListPage(): React.ReactElement {
 
       {/* Pagination - Compact */}
       {totalPages > 1 && (
-        <div className="mt-4 flex items-center justify-between">
-          <span className="text-text-theme-muted text-xs">
-            Page {currentPage} of {totalPages}
-          </span>
+        <div className="mt-4">
           <PaginationButtons
             currentPage={currentPage}
             totalPages={totalPages}

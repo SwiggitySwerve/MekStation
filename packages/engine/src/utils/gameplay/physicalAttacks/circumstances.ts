@@ -1,4 +1,4 @@
-import { FiringArc, type IUnitGameState } from '@/types/gameplay';
+import type { IUnitGameState } from '@/types/gameplay';
 
 import type { IPhysicalAttackInput } from './types';
 
@@ -15,7 +15,9 @@ import {
 } from '../toHit/movementModifiers';
 import { buildWeaponAttackTargetToHitState } from '../toHit/stateHydration';
 import { attackerTorsoArcTo } from '../weaponMountFiringArc';
+import { isMuleKick } from './kickLeg';
 import { legAttackFacts } from './legAttack';
+import { swarmFacts } from './swarmAttack';
 
 /**
  * How both units moved this turn and how the target stands, for every number a
@@ -28,6 +30,7 @@ export function physicalAttackCircumstances(
 ): Pick<
   IPhysicalAttackInput,
   | 'attackerMovementModifier'
+  | 'attackerSprinted'
   | 'targetMovementModifier'
   | 'targetProne'
   | 'targetImmobile'
@@ -35,9 +38,13 @@ export function physicalAttackCircumstances(
   | 'targetIsAirborne'
   | 'attackerHasModularArmor'
   | 'attackerCriticalSlots'
+  | 'targetCriticalSlots'
   | 'targetArcFromTorso'
+  | 'targetArcFromFeet'
+  | 'attackerIsTripod'
   | 'muleKick'
   | 'legAttack'
+  | 'swarm'
 > {
   const attackerMovementModifier =
     calculateAttackerMovementModifier(attacker.movementThisTurn, {
@@ -51,6 +58,7 @@ export function physicalAttackCircumstances(
   const attackerHasModularArmor = hasWorkingModularArmor(attacker);
   const own = {
     attackerMovementModifier,
+    attackerSprinted: attacker.sprintedThisTurn,
     attackerHasModularArmor,
     attackerCriticalSlots: attacker.criticalSlotManifest,
   };
@@ -58,22 +66,28 @@ export function physicalAttackCircumstances(
 
   const facts = buildWeaponAttackTargetToHitState(target, false);
   const legAttack = legAttackFacts(attacker, target);
+  const targetArcFromTorso = attackerTorsoArcTo(attacker, target.position);
+  // The legs' facing, not the torso's (KickAttackAction.java:256-273).
+  const legsArc = determineArc(
+    {
+      unitId: attacker.id,
+      coord: attacker.position,
+      facing: attacker.facing,
+      prone: false,
+    },
+    target.position,
+  ).arc;
+  const swarm = swarmFacts(attacker, target);
   return {
     ...own,
+    targetCriticalSlots: target.criticalSlotManifest,
     ...(legAttack && { legAttack }),
-    targetArcFromTorso: attackerTorsoArcTo(attacker, target.position),
-    // The legs' facing, not the torso's (KickAttackAction.java:269-273).
-    muleKick:
-      attacker.isQuad === true &&
-      determineArc(
-        {
-          unitId: attacker.id,
-          coord: attacker.position,
-          facing: attacker.facing,
-          prone: false,
-        },
-        target.position,
-      ).arc === FiringArc.Rear,
+    ...(swarm && { swarm }),
+    targetArcFromTorso,
+    // A tripod kicks where its torso faces (KickAttackAction.java:256).
+    targetArcFromFeet: attacker.isTripod ? targetArcFromTorso : legsArc,
+    attackerIsTripod: attacker.isTripod,
+    muleKick: isMuleKick(attacker, target),
     targetMovementModifier:
       calculateTMM(facts.movementType, facts.hexesMoved, facts).value +
       (calculateTargetSprintedModifier(facts.sprintedThisTurn)?.value ?? 0),

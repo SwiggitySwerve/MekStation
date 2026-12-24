@@ -548,6 +548,7 @@ export async function runFastForwardBattle(
     campaignRoster: launchRoster,
     campaignDefinitionReader,
     readCampaignDesign,
+    optionalRules: materializedEncounter.optionalRules,
   });
 
   // Design D4: deterministic per-battle seed, keyed on the scenario's
@@ -564,6 +565,7 @@ export async function runFastForwardBattle(
     houseRules,
     optionalRules,
     environmentalConditions: mapConfig.conditions,
+    minefieldSetting: mapConfig.minefields,
   });
 
   const linkage: IBattleLaunchLinkage = {

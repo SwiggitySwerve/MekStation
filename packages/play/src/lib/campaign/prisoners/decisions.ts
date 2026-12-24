@@ -27,6 +27,7 @@ import {
   withCapacityChange,
   type IPrisonerChange,
 } from './effects';
+import { guardedPrisoners } from './fate';
 import { withoutPrisoners } from './ransom';
 
 type OverflowDecision = Extract<IPrisonerDecision, { kind: 'overflow' }>;
@@ -45,7 +46,7 @@ export function openPrisonerDecision(
   roster: readonly ICampaignRosterEntry[],
 ): IPrisonerDecision | undefined {
   const decision = campaign.prisonerCustody?.decision;
-  const held = campaign.prisoners ?? [];
+  const held = guardedPrisoners(campaign);
   if (!decision || !held.length || campaign.options.usePrisonerEvents === false)
     return undefined;
   if (decision.kind === 'event') return decision;
@@ -69,7 +70,7 @@ export function overflowDecision(
   capacity: number,
   openedOn: string,
 ): OverflowDecision {
-  const ids = (campaign.prisoners ?? []).map(({ id }) => id);
+  const ids = guardedPrisoners(campaign).map(({ id }) => id);
   const order = drawIds(
     ids,
     ids.length,

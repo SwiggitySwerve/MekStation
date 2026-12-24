@@ -2,7 +2,7 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IForce } from '@/types/campaign/Force';
 import type { IContract } from '@/types/campaign/Mission';
 
-import { calculateDailyCosts } from '@/lib/finances/FinanceService';
+import { maintenanceToday } from '@/lib/finances/FinanceService';
 import { createCampaign } from '@/types/campaign/Campaign';
 import { CampaignType } from '@/types/campaign/CampaignType';
 import { AtBContractType } from '@/types/campaign/contracts/contractTypes';
@@ -57,9 +57,7 @@ function charged(campaign: ICampaign): number {
   expect(selectDailyCostProjection(campaign, 0).maintenance).toBe(
     maintenance.amount,
   );
-  expect(calculateDailyCosts(campaign, []).maintenance.amount).toBe(
-    maintenance.amount,
-  );
+  expect(maintenanceToday(campaign).costOf(['unit'])).toBe(maintenance.amount);
   return maintenance.amount;
 }
 
@@ -115,7 +113,7 @@ describe('maintenance charge', () => {
       useRoleBasedSalaries: true,
       maintenanceOffContract: false,
     });
-    expect(calculateDailyCosts(campaign, []).maintenance.amount).toBe(0);
+    expect(maintenanceToday(campaign).costOf(['unit'])).toBe(0);
   });
 });
 

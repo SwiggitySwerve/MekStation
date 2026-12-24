@@ -9,6 +9,7 @@ import type {
 } from './types';
 
 import { calculatePhysicalDamage } from './damage';
+import { withDamageOnSpikes } from './spikes';
 import { calculatePhysicalToHit } from './toHit';
 
 function restrictionFailedCodes(
@@ -101,7 +102,7 @@ export function buildOption(
   limb?: PhysicalAttackLimb,
 ): IPhysicalAttackOption {
   const toHit = calculatePhysicalToHit(input);
-  const damage = calculatePhysicalDamage(input);
+  const damage = withDamageOnSpikes(input, calculatePhysicalDamage(input));
   const selfRisk = buildSelfRisk(attackType, input);
 
   return {

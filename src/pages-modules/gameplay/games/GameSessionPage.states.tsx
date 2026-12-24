@@ -5,13 +5,17 @@ import { useCallback } from 'react';
 import type { IGameSession } from '@/types/gameplay/GameSessionInterfaces';
 
 import { CompletedVolley } from '@/components/gameplay/turnSequence/LocalTurnBar';
-import { Button, LoadingState, Notice } from '@/components/ui';
+import { Button, buttonClasses, LoadingState, Notice } from '@/components/ui';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { GameSide } from '@/types/gameplay';
 import {
   battleResultForSide,
   BATTLE_RESULT_LABEL,
 } from '@/types/gameplay/BattleResult';
+import {
+  type IPostBattleReport,
+  victoryReasonLabel,
+} from '@/utils/gameplay/postBattleReport';
 
 export function GameLoading(): React.ReactElement {
   return (
@@ -68,16 +72,19 @@ export function CompletedGame({
       className="bg-surface-deep flex h-screen items-center justify-center"
       data-testid="game-completed"
     >
-      <div className="max-w-lg text-center">
+      <div className="max-w-lg px-4 text-center">
         <div className={`mb-4 text-6xl font-bold ${winnerColor}`}>
           {winnerText}
         </div>
-        <p className="text-text-theme-secondary mb-8 text-lg capitalize">
-          {reason.replace('_', ' ')}
+        <p className="text-text-theme-secondary mb-8 text-lg">
+          {victoryReasonLabel(
+            reason as IPostBattleReport['reason'],
+            result === 'defeat' ? 'loser' : 'winner',
+          )}
         </p>
 
         {session?.currentState.sequencedTurns && (
-          <div className="mb-4">
+          <div className="mb-4 text-left">
             <CompletedVolley session={session} />
           </div>
         )}
@@ -94,29 +101,28 @@ export function CompletedGame({
           )}
 
           <div className="flex items-center justify-center gap-4">
-            <Link href={`/gameplay/games/${gameId}/replay`}>
-              <Button
-                variant={campaignId ? 'secondary' : 'primary'}
-                size="lg"
-                data-testid="replay-game-btn"
-              >
-                Replay Game
-              </Button>
+            <Link
+              prefetch={false}
+              href={`/gameplay/games/${gameId}/replay`}
+              className={buttonClasses(campaignId ? 'secondary' : 'primary')}
+              data-testid="replay-game-btn"
+            >
+              Replay Game
             </Link>
-            <Link href="/gameplay/games">
-              <Button
-                variant="secondary"
-                size="lg"
-                data-testid="back-to-games-btn"
-              >
-                Back to Games
-              </Button>
+            <Link
+              prefetch={false}
+              href="/gameplay/games"
+              className={buttonClasses()}
+              data-testid="back-to-games-btn"
+            >
+              Back to Games
             </Link>
           </div>
         </div>
 
         <div className="border-border-theme mt-8 border-t pt-8">
           <Link
+            prefetch={false}
             href={`/audit/timeline?gameId=${gameId}`}
             className="flex items-center justify-center gap-2 text-sm text-cyan-400 transition-colors hover:text-cyan-300"
           >
@@ -144,6 +150,7 @@ export function GameError({
     >
       <Notice
         title="Failed to Load Game"
+        asPageHeading
         className="max-w-md"
         action={
           <>
@@ -154,10 +161,13 @@ export function GameError({
             >
               Try Again
             </Button>
-            <Link href="/gameplay/games">
-              <Button variant="secondary" data-testid="back-to-games-btn">
-                Back to Games
-              </Button>
+            <Link
+              prefetch={false}
+              href="/gameplay/games"
+              className={buttonClasses()}
+              data-testid="back-to-games-btn"
+            >
+              Back to Games
             </Link>
           </>
         }

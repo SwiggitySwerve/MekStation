@@ -15,8 +15,15 @@ export interface ICampaignAuthority {
   readonly canViewPlayerLedger: boolean;
 }
 
+/**
+ * What the viewer may do with a campaign. `hostsSession` says whether this
+ * browser really hosts a host-mode session: the saved record says 'host' to
+ * every profile that opens it, so screens pass `useHostsCoopSession`. It is
+ * ignored for a solo campaign and for a guest.
+ */
 export function resolveCampaignAuthorityFromSession(
   coopSession?: ICoopSession,
+  hostsSession = true,
 ): ICampaignAuthority {
   if (!coopSession) {
     return {
@@ -28,7 +35,7 @@ export function resolveCampaignAuthorityFromSession(
     };
   }
 
-  if (coopSession.mode === 'host') {
+  if (coopSession.mode === 'host' && hostsSession) {
     return {
       role: 'gm',
       reason: 'coop-host',
@@ -47,6 +54,11 @@ export function resolveCampaignAuthorityFromSession(
   };
 }
 
-export function canUseCampaignGmControls(coopSession?: ICoopSession): boolean {
-  return resolveCampaignAuthorityFromSession(coopSession).canUseGmControls;
+/** Whether the viewer is offered the campaign's GM controls. */
+export function canUseCampaignGmControls(
+  coopSession?: ICoopSession,
+  hostsSession = true,
+): boolean {
+  return resolveCampaignAuthorityFromSession(coopSession, hostsSession)
+    .canUseGmControls;
 }

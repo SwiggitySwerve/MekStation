@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { gunRows } from '@/pages-modules/units/GunEmplacementPage';
+import { gunRows } from '@/pages-modules/units/LookUpUnitPage';
 import DetailPage from '@/pages/compendium/units/[id]';
 
 const mockRouter = { query: {} as Record<string, string>, isReady: true };
@@ -74,10 +74,10 @@ const cases = [
       ['Max Thrust', '12'],
     ],
     armor: [
-      ['NOSE', '72'],
-      ['LEFT WING', '52'],
-      ['RIGHT WING', '52'],
-      ['AFT', '35'],
+      ['Nose', '72'],
+      ['Left Wing', '52'],
+      ['Right Wing', '52'],
+      ['Aft', '35'],
     ],
   },
   {
@@ -91,11 +91,11 @@ const cases = [
       ['Jump MP', '0'],
     ],
     armor: [
-      ['FRONT', '60'],
-      ['RIGHT', '50'],
-      ['LEFT', '50'],
-      ['REAR', '40'],
-      ['TURRET', '59'],
+      ['Front', '60'],
+      ['Right', '50'],
+      ['Left', '50'],
+      ['Rear', '40'],
+      ['Turret', '59'],
     ],
   },
   {
@@ -108,10 +108,10 @@ const cases = [
       ['Max Thrust', '5'],
     ],
     armor: [
-      ['NOSE', '180'],
-      ['RIGHT SIDE', '180'],
-      ['LEFT SIDE', '180'],
-      ['AFT', '120'],
+      ['Nose', '180'],
+      ['Right Side', '180'],
+      ['Left Side', '180'],
+      ['Aft', '120'],
     ],
   },
 ];
@@ -149,31 +149,32 @@ it.each([
   // Ruling item 3; pinned Tomahawk C.mtf:38 specifies Clan Double sinks.
   [
     'tomahawk-c',
-    '9bbed54baa4692f812bd95a6d0064265ad44c2621a3996330d3e8feecab6242c',
+    '98d8177dc402dfe88282eb2bf7786739eb3d26f06531a3e7c989dae218a79bf0',
   ],
   // Ruling item 3; pinned Battle Tripod R_H3L-2X.mtf:48 specifies Ferro-Lamellor armor.
+  // Exposed Actuators now states its -1 to-hit for leg and swarm attacks.
   [
     'battle-tripod-r-h3l-2x',
-    '8d4e4e6ab1fe8f1a42d02eb6929b8b813520a17935999ea3ce36349f44ca5ff5',
+    'a2cb2a039adb7d667c42b6a078904eb2d7f2825f9a11ddeeb849153af1f1f3e4',
   ],
   // Ruling item 3; pinned Archer ARC-6W.mtf:32-36 fixes the quirk order.
   [
     'archer-arc-6w',
-    'a6b9d691a3cc1c0f9311725064903508bdeffacfa5e3e9b3bd89ad37c05844f8',
+    '0648801040551d0fdfe2d373ff1e8b459da38a4bc8358cbd94721e60e02858e4',
   ],
   [
     'dervish-dv-1s',
-    '5bc97db3ad614a8ca5dbc1bbb36ed3e67e6a2c7873e3b3cef032a1796a73f987',
+    '17d6ebf4ff4e67147423a4278fdd921169d5c071480f30b4594296000d2363d1',
   ],
   // Ruling item 3; pinned Kintaro KTO-21.mtf:56-61 lists five weapons; C3i remains in slots :130-131.
   [
     'kintaro-kto-21',
-    'b752fbd40f37850e571cf354a2021f6f3604026df6eb61fa37d0349c6201a47a',
+    '97d4abda6705cc095c69da414701007f64a3a7d5c5516685916a12e6a1cfbca1',
   ],
   // Ruling item 3; pinned Zeus X ZEU-X4.mtf:32-33,59-63 fixes quirk and mount order.
   [
     'zeus-x-zeu-x4',
-    '89272e636bc56c4fc0b0456d6c76b62879b0eea0bb3cf8a8bd1d6f568ee072e8',
+    '0a2db1dbc30bc050cc03dc4c6035c89974e49a66e20e993ab07b5cb9f5ef5d65',
   ],
 ])('shows every shipped detail of %s in order', async (id, hash) => {
   const rows = JSON.parse(
@@ -290,4 +291,78 @@ it('names every mount of all emplacements without a source code', () => {
   expect(
     Array.from(names.keys()).filter((name) => /^(IS|CL)[A-Z]|:/.test(name)),
   ).toEqual([]);
+});
+
+/** The page of one committed look-up unit. */
+async function renderLookUp(family: string, file: string, badge: string) {
+  mockRouter.query = { family, id: 'x' };
+  const unit = JSON.parse(
+    fs.readFileSync(`public/data/units/${family}/${file}.json`, 'utf8'),
+  );
+  global.fetch = jest
+    .fn()
+    .mockResolvedValue({ json: async () => ({ success: true, data: unit }) });
+  render(<DetailPage />);
+  expect((await screen.findAllByText(badge))[0]).toBeVisible();
+}
+
+it('shows what a building file states and nothing it does not', async () => {
+  await renderLookUp(
+    'buildings',
+    'Assault Air Defense Missile Emplacement (3075) (External)',
+    'Building',
+  );
+  expect(cardRows('Building')).toEqual([
+    'Building Type Hardened',
+    'Building Class Gun Emplacement',
+    'Height 1',
+    'Construction Factor 150',
+    'Armor Points 150',
+    'Year 3075',
+    'Era Jihad',
+    'Rules Level Advanced',
+  ]);
+  expect(cardRows('Weapons')).toEqual([
+    'Arrow IV Launcher ×2',
+    'ER Large Laser ×1',
+  ]);
+  expect(cardRows('Ammunition')).toEqual([
+    'Arrow IV Air-Defense Arrow (ADA) Missiles Ammo ×10',
+  ]);
+  expect(cardRows('Power Generator')).toEqual([
+    'External Power Generator (16 t) ×1',
+  ]);
+  expect(cardRows('Other Equipment')).toEqual(['Searchlight (Mounted) ×1']);
+  for (const absent of [/customiz/i, /compare/i, /movement/i, /battle value/i])
+    expect(screen.queryByText(absent)).not.toBeInTheDocument();
+});
+
+it('shows what a handheld weapon file states and nothing it does not', async () => {
+  await renderLookUp('handheld', 'MML Weapon', 'Handheld Weapon');
+  expect(cardRows('Handheld Weapon')).toEqual([
+    'Tonnage 6.5 t',
+    'Armor Points 16',
+    'Year 3067',
+    'Era Civil War',
+    'Rules Level Experimental',
+    'Source TR:Proto',
+  ]);
+  expect(cardRows('Weapons')).toEqual(['MML 7 ×1']);
+  expect(cardRows('Ammunition')).toEqual(['MML 7 LRM Ammo (17 shots) ×1']);
+  for (const absent of [/customiz/i, /compare/i, /movement/i, /battle value/i])
+    expect(screen.queryByText(absent)).not.toBeInTheDocument();
+});
+
+it('shows the era of the year, not the label stored in the file', async () => {
+  const file = 'public/data/units/battlearmor/elemental-standard-sqd5.json';
+  const unit = JSON.parse(fs.readFileSync(file, 'utf8'));
+  mockRouter.query = { family: 'battlearmor', id: unit.id };
+  global.fetch = jest.fn().mockResolvedValue({
+    json: async () => ({
+      success: true,
+      data: { ...unit, year: 3075, era: 'CIVIL_WAR' },
+    }),
+  });
+  render(<DetailPage />);
+  expect(await screen.findByText('Era: Jihad')).toBeInTheDocument();
 });

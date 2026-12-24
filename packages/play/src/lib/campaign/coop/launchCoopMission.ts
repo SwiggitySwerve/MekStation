@@ -16,6 +16,7 @@ import type { IEncounter } from '@/types/encounter';
 import { composeCoopEncounter } from '@/lib/campaign/coop/composeCoopEncounter';
 import { readCoopCampaignToken } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import { coopMissionMatchConfig } from '@/lib/campaign/coop/coopMissionMatchConfig';
+import { coopMissionMatchId } from '@/lib/campaign/coop/coopMissionMatchId';
 import {
   createHostedEncounterApiLauncher,
   type IHostedEncounterLaunchTarget,
@@ -77,6 +78,8 @@ export interface LaunchCoopMissionAdmission {
     readonly sessionId: string;
     readonly missionId: string;
     readonly expectedHead: IExpectedBranchHead;
+    /** Battles the contract already counts; each one is a match of its own. */
+    readonly battlesFought?: number;
     readonly fetchImpl?: typeof fetch;
   };
 }
@@ -209,6 +212,7 @@ export async function launchCoopMission(
         crippleThreshold: matchConfig.crippleThreshold,
         forceRetreat: matchConfig.forceRetreat,
         environmentalConditions: matchConfig.environmentalConditions,
+        minefields: matchConfig.minefields,
         contractId: baseEncounter.campaignMeta?.contractId,
         scenarioId: baseEncounter.campaignMeta?.scenarioId,
         encounterId: baseEncounter.id,
@@ -227,9 +231,8 @@ export async function launchCoopMission(
         })),
       },
     };
-    let response: Response;
-    try {
-      response = await (mission.fetchImpl ?? fetch)(
+    const create = async (sent: CreateCoopMissionMatchBody) => {
+      const response = await (mission.fetchImpl ?? fetch)(
         '/api/multiplayer/matches',
         {
           method: 'POST',
@@ -238,9 +241,32 @@ export async function launchCoopMission(
             Authorization: `Bearer ${token.wireToken}`,
             'Content-Type': 'application/json',
           },
-          body: JSON.stringify(body),
+          body: JSON.stringify(sent),
         },
       );
+      const reply = (await response.json().catch(() => ({}))) as {
+        readonly missionMatchId?: unknown;
+        readonly code?: unknown;
+        readonly error?: unknown;
+      };
+      return { response, reply };
+    };
+    let created: Awaited<ReturnType<typeof create>>;
+    try {
+      created = await create(body);
+      // A mission started earlier, whose local step failed, is known to the
+      // server by the campaign head it was accepted at. Ask again with it.
+      if (created.reply.code === 'COOP_MISSION_IDENTITY_CONFLICT') {
+        const expectedHead = await readStartedMissionHead(
+          mission,
+          token.wireToken,
+        );
+        if (expectedHead)
+          created = await create({
+            ...body,
+            coopCampaign: { ...body.coopCampaign, expectedHead },
+          });
+      }
     } catch (error) {
       return {
         ok: false,
@@ -249,11 +275,7 @@ export async function launchCoopMission(
           error instanceof Error ? error.message : 'Mission creation failed',
       };
     }
-    const reply = (await response.json().catch(() => ({}))) as {
-      readonly missionMatchId?: unknown;
-      readonly code?: unknown;
-      readonly error?: unknown;
-    };
+    const { response, reply } = created;
     if (!response.ok) {
       const reason =
         typeof reply.code === 'string'
@@ -328,6 +350,33 @@ export async function launchCoopMission(
     encounterId: launched.encounterId,
     composition: composed.composition,
   };
+}
+
+/** The campaign head an existing match of this mission was accepted at. */
+async function readStartedMissionHead(
+  mission: NonNullable<LaunchCoopMissionAdmission['mission']>,
+  wireToken: string,
+): Promise<IExpectedBranchHead | undefined> {
+  const matchId = coopMissionMatchId(
+    mission.campaignId,
+    mission.sessionId,
+    mission.missionId,
+    mission.battlesFought,
+  );
+  const response = await (mission.fetchImpl ?? fetch)(
+    `/api/multiplayer/matches/${matchId}`,
+    {
+      signal: AbortSignal.timeout(15_000),
+      headers: { Authorization: `Bearer ${wireToken}` },
+    },
+  );
+  if (!response.ok) return undefined;
+  const payload = (await response.json()) as {
+    readonly meta?: {
+      readonly coopMission?: { readonly acceptedHead?: IExpectedBranchHead };
+    };
+  };
+  return payload.meta?.coopMission?.acceptedHead;
 }
 
 /** The browser default links to the accepted match with the current GM bearer. */
@@ -485,6 +534,9 @@ export async function prepareCoopMissionLaunch({
   }
 
   const revision = launchHead.kind === 'head' ? launchHead.revision : undefined;
+  const battlesFought = contractBattleIds(
+    campaign.missions.get(missionKey),
+  ).length;
   return () => {
     beforeLaunch();
     return launch(
@@ -514,6 +566,7 @@ export async function prepareCoopMissionLaunch({
                   revision: launchHead.revision,
                   effectiveGeneration: launchHead.effectiveGeneration,
                 },
+                ...(battlesFought > 0 ? { battlesFought } : {}),
               },
             }
           : {}),

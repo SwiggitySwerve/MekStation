@@ -8,6 +8,7 @@ import type {
 
 import { withAttackSight } from '@/simulation/ai/AIAttackSight';
 import { hasReachedEdge } from '@/simulation/ai/RetreatAI';
+import { swarmHostId } from '@/utils/gameplay/battlearmor/swarm';
 import {
   type D6Roller,
   defaultD6Roller,
@@ -59,7 +60,7 @@ export function runMovementPhase(
       updatedSession = lockMovement(updatedSession, unitId);
       continue;
     }
-    if (!canUnitAct(unit)) continue;
+    if (!canUnitAct(unit) || swarmHostId(unit) !== undefined) continue;
 
     const rawCap = movementByUnit.get(unitId) ?? {
       walkMP: 4,
@@ -157,7 +158,7 @@ export function runAttackPhase(
 
   for (const unitId of Object.keys(updatedSession.currentState.units)) {
     const unit = entryAt(updatedSession.currentState.units, unitId);
-    if (isActivationComplete(unit)) continue;
+    if (isActivationComplete(unit) || swarmHostId(unit) !== undefined) continue;
     if (unit.destroyed) {
       updatedSession = lockAttack(updatedSession, unitId);
       continue;

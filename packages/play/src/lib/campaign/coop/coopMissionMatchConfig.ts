@@ -1,7 +1,11 @@
 import type { IEnvironmentalConditions } from '@/types/gameplay';
+import type { IMinefieldSetting } from '@/utils/gameplay/minefields/minefieldSetting';
 
 import { VictoryConditionType, type IEncounter } from '@/types/encounter';
 import { DEFAULT_CRIPPLE_THRESHOLD } from '@/utils/gameplay/objectives/crippleCondition';
+
+/** Most units one co-op mission match holds, the enemy included. */
+export const COOP_MISSION_UNIT_LIMIT = 24;
 
 /** Turn limit a co-op mission match uses when no victory condition names one. */
 const COOP_MISSION_DEFAULT_TURN_LIMIT = 20;
@@ -15,6 +19,7 @@ export interface ICoopMissionMatchConfig {
   /** Set when the encounter uses the Force Enemy Retreat condition. */
   readonly forceRetreat?: true;
   readonly environmentalConditions?: IEnvironmentalConditions;
+  readonly minefields?: IMinefieldSetting;
 }
 
 /**
@@ -46,6 +51,9 @@ export function coopMissionMatchConfig(
     ) && { forceRetreat: true }),
     ...(encounter.mapConfig.conditions && {
       environmentalConditions: encounter.mapConfig.conditions,
+    }),
+    ...(encounter.mapConfig.minefields && {
+      minefields: encounter.mapConfig.minefields,
     }),
   };
 }

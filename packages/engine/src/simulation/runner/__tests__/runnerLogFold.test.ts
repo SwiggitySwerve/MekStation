@@ -105,7 +105,8 @@ const BATTLES: readonly {
     seed: 4,
     units: [ATLAS, ATLAS],
   },
-  ...[1, 2, 3].map((seed) => ({
+  // Seed 3 ends in the first turn, before any heat, so seed 4 stands in.
+  ...[1, 2, 4].map((seed) => ({
     name: `melee pilots, seed ${seed}: Hatchetman against Hatchetman`,
     seed,
     units: [HATCHETMAN, HATCHETMAN] as const,

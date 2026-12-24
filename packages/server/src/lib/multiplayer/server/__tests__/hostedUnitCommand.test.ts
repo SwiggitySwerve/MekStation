@@ -116,6 +116,11 @@ const UNIT_ORDERS: {
     on: true,
   }),
   SwitchEquipment: (unitId) => ({ kind: 'SwitchEquipment', unitId, on: true }),
+  ChooseC3Network: (unitId) => ({
+    kind: 'ChooseC3Network',
+    unitId,
+    peerId: null,
+  }),
   UnitOrder: (unitId) => ({
     kind: 'UnitOrder',
     unitId,
@@ -126,6 +131,13 @@ const UNIT_ORDERS: {
     attackerId,
     targetId: 'unit-guest',
     weaponIds: ['all-weapons'],
+  }),
+  HexAttack: (attackerId) => ({
+    kind: 'HexAttack',
+    attackerId,
+    hex: { q: 0, r: 0 },
+    targetKind: 'woods',
+    weaponIds: ['weapon'],
   }),
   Physical: (attackerId) => ({
     kind: 'Physical',
@@ -450,9 +462,8 @@ describe('matches stored before the rule', () => {
     await battle.restart();
     await battle.join('guest');
     await battle.join('rival');
-    // Nobody on the other side is here, so their time does not run out.
-    await battle.graceExpires();
-    expect(await battle.ended()).toBe(false);
+    // The other side is awaited, as after a lost connection.
+    expect(battle.host.isPausedForReconnect()).toBe(true);
     await battle.join('host');
     await battle.join('ally');
     expect(battle.host.isPausedForReconnect()).toBe(false);
@@ -464,7 +475,8 @@ describe('matches stored before the rule', () => {
     await open();
     await battle.untilActive('unit-ally');
     await battle.restart();
-    await battle.join('host');
+    for (const playerId of ['host', 'guest', 'rival'])
+      await battle.join(playerId);
     expect(battle.host.isPausedForReconnect()).toBe(true);
     await battle.graceExpires();
     expect(await changes()).toEqual([ALLY_TO_HOST]);

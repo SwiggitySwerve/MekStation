@@ -3,6 +3,7 @@ import {
   GameEventType,
   GamePhase,
   type IAMSInterceptionPayload,
+  type IHexAttackResolvedPayload,
   type IAttackDeclaredPayload,
   type IEnvironmentalConditions,
   type IGameEvent,
@@ -19,10 +20,8 @@ import type {
 
 import { analyzeTurnAttackLifecycle } from './attackResolutionLifecycle';
 import { externalHeatTaken } from './damage/targetHeat';
-import {
-  calculateEnvironmentalHeatModifier,
-  getTemperatureHeatModifier,
-} from './environmentalModifiers';
+import { calculateEnvironmentalHeatModifier } from './environmentalModifiers';
+import { flawedCoolingHeat } from './flawedCooling';
 import {
   createHeatDissipatedEvent,
   createHeatGeneratedEvent,
@@ -56,6 +55,7 @@ interface HeatSourceTotals {
   readonly heatFromWeapons: number;
   readonly heatFromEngine: number;
   readonly heatFromStealthArmor: number;
+  readonly heatFromFlawedCooling: number;
   readonly heatFromEnvironment: number;
   readonly heatFromOutside: number;
 }
@@ -174,6 +174,22 @@ function firingHeatForUnit(
     }
   }
 
+  // A shot at a hex carries its heat, 0 when the weapon held its fire.
+  for (const event of turnEvents) {
+    if (
+      event.turn !== context.turn ||
+      event.type !== GameEventType.HexAttackResolved
+    )
+      continue;
+    const shot = event.payload as IHexAttackResolvedPayload;
+    if (shot.attackerId === context.unitId && shot.heat > 0)
+      heatFromWeapons += weaponAttackHeat(
+        shot,
+        context.unitState,
+        context.unit,
+      );
+  }
+
   // Anti-missile fire has no declaration; its event carries the heat.
   for (const event of turnEvents) {
     if (
@@ -210,6 +226,7 @@ function collectHeatSourceTotals(
     heatFromWeapons: firingHeatForUnit(turnEvents, context),
     heatFromEngine: engineHitHeat(context.unitState),
     heatFromStealthArmor: stealthArmorHeat(context.unitState),
+    heatFromFlawedCooling: flawedCoolingHeat(context.unitState),
     heatFromEnvironment,
     heatFromOutside: externalHeatTaken(context.unitState, heatFromEnvironment),
   };
@@ -239,6 +256,11 @@ function appendPositiveHeatGeneratedEvents(
     {
       amount: totals.heatFromStealthArmor,
       source: 'stealth_armor' as const,
+      addsToRunningHeat: true,
+    },
+    {
+      amount: totals.heatFromFlawedCooling,
+      source: 'flawed_cooling' as const,
       addsToRunningHeat: true,
     },
     {
@@ -321,14 +343,9 @@ function calculateHeatDissipation(
       context.options?.criticalManifestsByUnit?.get(context.unitId),
     ),
   );
-  // A caller's explicit conditions apply in full; a battle's own recorded
-  // conditions contribute temperature only.
-  const environmentalModifier =
-    context.options?.environmentalConditions !== undefined
-      ? calculateEnvironmentalHeatModifier(
-          context.options.environmentalConditions,
-        )
-      : getTemperatureHeatModifier(battleConditions?.temperature ?? 'normal');
+  const environmentalModifier = calculateEnvironmentalHeatModifier(
+    context.options?.environmentalConditions ?? battleConditions,
+  );
   const heatGenerationReduction = combatComputerCooling(
     context.unitState,
     heatMade,

@@ -5,13 +5,13 @@ import type { IGameEvent } from '@/types/gameplay';
 import { BotPlayer } from '@/simulation/ai/BotPlayer';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { runWeaponAttackForUnit } from '@/simulation/runner/__tests__/unitWeaponFire';
-import { runPhysicalAttackForUnit } from '@/simulation/runner/phases/physicalAttackTurn';
 import { createWeaponAttackManifestResolver } from '@/simulation/runner/phases/weaponAttackManifest';
 import { GameEventType, GamePhase } from '@/types/gameplay';
 import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
 
 import { toAIUnitState } from '../GameEngine.helpers';
 import { catalogBattle } from './catalogBattle';
+import { runPhysicalAttackForUnit } from './runPhysicalAttackForUnit';
 
 /** One Streak SRM 2 in each arm. */
 const ARCHER = 'battlemechs/4-clan-invasion/advanced/Archer ARC-6S';

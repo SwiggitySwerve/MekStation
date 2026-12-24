@@ -27,6 +27,7 @@ import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersis
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 
 import { campaignRouteIdFromRouter } from './campaignRouteIdentity';
+import { useGuestRecordRefresh } from './useGuestRecordRefresh';
 
 type CampaignPageId = string | string[] | undefined;
 type CampaignQuery = NextRouter['query'];
@@ -249,6 +250,7 @@ export function useCampaignPageShell(pageLabel: string): CampaignPageShell {
     router,
     rehydratedCampaignId,
   });
+  useGuestRecordRefresh(routeLoader.campaign);
 
   useEffect(() => {
     setIsClient(true);

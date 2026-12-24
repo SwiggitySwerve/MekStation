@@ -165,16 +165,16 @@ try {
   process.exit(1);
 }
 
-// Step 3: Copy the Next.js standalone output for packing and check it under Electron
-console.log('🧩 Step 3: Preparing the standalone copy for Electron...');
+// Step 3: Hydrate the Next.js standalone output for packing and check it under Electron
+console.log('🧩 Step 3: Preparing the standalone server for Electron...');
 try {
   execSync('npm run rebuild:next-standalone', {
     cwd: desktopDir,
     stdio: 'inherit',
   });
-  console.log('✅ Electron standalone copy ready\n');
+  console.log('✅ Electron standalone server ready\n');
 } catch (error) {
-  console.error('❌ Electron standalone copy failed');
+  console.error('❌ Electron standalone server failed');
   process.exit(1);
 }
 

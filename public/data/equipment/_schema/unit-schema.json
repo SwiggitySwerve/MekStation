@@ -55,7 +55,9 @@
         "ConventionalFighter",
         "SmallCraft",
         "BATTLEARMOR",
-        "Gun Emplacement"
+        "Gun Emplacement",
+        "Building",
+        "Handheld Weapon"
       ],
       "description": "Type of unit"
     },
@@ -1166,6 +1168,11 @@
     },
     "fuelType": { "type": "string", "minLength": 1 },
     "isTrailer": { "type": "boolean" },
+    "extraCrewSeats": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Combat vehicle crew seats beyond the required crew (BLK extra_seats)."
+    },
     "hasNoControlSystems": { "type": "boolean" },
     "clanEngine": { "type": "boolean" },
     "structuralTechRating": { "type": "integer", "minimum": 0, "maximum": 5 },
@@ -1228,6 +1235,16 @@
             {
               "not": {
                 "$ref": "#/$defs/gunEmplacementUnitType"
+              }
+            },
+            {
+              "not": {
+                "$ref": "#/$defs/buildingUnitType"
+              }
+            },
+            {
+              "not": {
+                "$ref": "#/$defs/handheldUnitType"
               }
             }
           ]
@@ -1517,6 +1534,58 @@
         "isTurret": { "type": "boolean" },
         "tonnage": { "type": "number", "maximum": 0 }
       }
+    },
+    {
+      "required": ["unitType"],
+      "properties": {
+        "unitType": { "$ref": "#/$defs/buildingUnitType" },
+        "armor": false,
+        "movement": false,
+        "equipment": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "unitLocation": false,
+              "isDWPMounted": false,
+              "isSquadSupportWeapon": false,
+              "isAPMMounted": false
+            }
+          }
+        },
+        "buildingType": {
+          "enum": ["Light", "Medium", "Heavy", "Hardened", "Wall"]
+        },
+        "buildingClass": {
+          "enum": ["Building", "Hangar", "Fortress", "Gun Emplacement"]
+        },
+        "height": { "type": "integer", "minimum": 0 },
+        "constructionFactor": { "type": "integer", "minimum": 0 },
+        "armorPoints": { "type": "integer", "minimum": 0 },
+        "tonnage": { "type": "number", "maximum": 0 }
+      }
+    },
+    {
+      "required": ["unitType"],
+      "properties": {
+        "unitType": { "$ref": "#/$defs/handheldUnitType" },
+        "armor": false,
+        "movement": false,
+        "equipment": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "unitLocation": false,
+              "isDWPMounted": false,
+              "isSquadSupportWeapon": false,
+              "isAPMMounted": false
+            }
+          }
+        },
+        "armorPoints": { "type": "integer", "minimum": 0 },
+        "tonnage": { "type": "number", "maximum": 250 }
+      }
     }
   ],
   "$defs": {
@@ -1617,7 +1686,9 @@
     },
     "infantryUnitType": { "enum": ["Infantry"] },
     "protoMechUnitType": { "enum": ["ProtoMech"] },
-    "gunEmplacementUnitType": { "enum": ["Gun Emplacement"] }
+    "gunEmplacementUnitType": { "enum": ["Gun Emplacement"] },
+    "buildingUnitType": { "enum": ["Building"] },
+    "handheldUnitType": { "enum": ["Handheld Weapon"] }
   },
   "allOf": [
     {

@@ -102,7 +102,13 @@ function adjacentPhysicalSession(battle: ICampaignBattle): IGameSession {
       ...session.currentState,
       units: {
         ...units,
-        [playerId]: { ...units[playerId], position, facing: 3 },
+        // The torso follows the feet, as a move records it: punches use its arc.
+        [playerId]: {
+          ...units[playerId],
+          position,
+          facing: 3,
+          secondaryFacing: 3,
+        },
       },
     },
   };

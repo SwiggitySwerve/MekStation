@@ -1,8 +1,8 @@
 import type { ILocationDamage } from '@/types/gameplay';
-
 /**
  * Hardened, Ferro-Lamellor, Impact-Resistant and Reflective armor: the one
- * owner of what they do to a hit, for BattleMechs and vehicles. MegaMek
+ * owner of what they do to a hit, for BattleMechs, vehicles and aircraft.
+ * ProtoMechs get none of it (:3228-3249). MegaMek
  * 48fcb2f64 TWDamageManager.java:3482-3745 (applyEntityArmorDamage). The heat
  * that reflective armor keeps out is in targetHeat.ts.
  *
@@ -10,21 +10,24 @@ import type { ILocationDamage } from '@/types/gameplay';
  * half as a flag beside a rounded-up total; here the armor value itself is
  * fractional (7.5 is MegaMek's 8 with the flag set).
  *
- * Armor-piercing ammunition is not modelled as a damage type, so hardened and
- * Ferro-Lamellor armor reduce every hit.
+ * Armor-piercing autocannon rounds are not reduced by hardened or
+ * Ferro-Lamellor armor (:3485-3490,3615-3619).
  */
+import type { IAmmoSlotState } from '@/types/gameplay';
+
 import { isEnergyWeapon } from '../ammoTracking/weapons';
+import { isArmorPiercingBin } from '../armorPiercing';
 import { weaponTypeText } from '../weaponTypeText';
 import { isPlasmaCannon, isPlasmaRifle } from './plasmaCannon';
 
 type SpecialArmor = 'hardened' | 'ferrolamellor';
 
 /**
- * What a hit is, where armor cares: a hit of an energy or heat weapon, or an
- * impact such as a punch, a kick, a charge or a fall (HitData.java:231-233).
- * Every other hit has no kind.
+ * What a hit is, where armor cares: a hit of an energy or heat weapon, an
+ * impact such as a punch, a kick, a charge or a fall (HitData.java:231-233), or
+ * an armor-piercing round (ACAPHandler.java:66). Every other hit has no kind.
  */
-export type ArmorHitKind = 'energy' | 'physical';
+export type ArmorHitKind = 'energy' | 'physical' | 'armor-piercing';
 
 /** Armor type names per location, in catalog or display spelling. */
 export type ArmorTypeByLocation = Readonly<Record<string, string>>;
@@ -59,14 +62,17 @@ export function hitKindArmorFor(
 }
 
 /**
- * The kind of a weapon's hit: energy for weapons that fire without ammunition
- * and for plasma weapons. A re-engineered laser ignores armor reductions
+ * The kind of a weapon's hit: armor-piercing by the bin its round came from,
+ * energy for weapons that fire without ammunition and for plasma weapons. A
+ * re-engineered laser ignores armor reductions
  * (ReengineeredLaserWeaponHandler.java:54), so it has no kind.
  */
 export function weaponHitKind(
   weaponId: string,
   weaponName: string | undefined,
+  bin?: Pick<IAmmoSlotState, 'munition'> | null,
 ): ArmorHitKind | undefined {
+  if (isArmorPiercingBin(bin)) return 'armor-piercing';
   const text = weaponTypeText(weaponId, weaponName);
   if (/re-?engineered/i.test(text)) return undefined;
   return isEnergyWeapon(text) ||
@@ -86,6 +92,17 @@ export function absorbWithArmor(
   if (armor <= 0) return { armorDamage: 0, remainingDamage: damage };
 
   const special = specialArmorFor(armorType);
+  if (special !== undefined && hitKind === 'armor-piercing') {
+    // Point for point; a half point of hardened armor stops a whole one
+    // (:3692-3694).
+    const absorbed = Math.min(Math.ceil(armor), damage);
+    const armorDamage = Math.min(armor, absorbed);
+    return {
+      armorDamage,
+      remainingDamage: damage - absorbed,
+      ...(absorbed === armorDamage ? {} : { armorPhaseDamage: absorbed }),
+    };
+  }
   if (special === 'hardened') {
     // Each point stops two; a full absorption counts half, rounded down.
     const absorbed = Math.min(armor * 2, damage);

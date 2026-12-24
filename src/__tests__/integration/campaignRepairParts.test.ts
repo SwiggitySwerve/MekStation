@@ -17,6 +17,7 @@ import {
   useCampaignStore as campaignStore,
 } from '@/stores/campaign/useCampaignStore';
 import { AvailabilityRating } from '@/types/campaign/acquisition/acquisitionTypes';
+import { campaignDateFrom } from '@/types/campaign/campaignStart';
 import { Money } from '@/types/campaign/Money';
 
 const UNIT = 'roster-1';
@@ -61,7 +62,10 @@ function componentTicket(name: string): IRepairTicket {
 
 function seed(updates: Partial<ICampaign> = {}): ICampaign {
   const store = campaignStore();
-  store.getState().createCampaign('Parts', 'mercenary');
+  // A year in which every part ordered here is on sale.
+  store.getState().createCampaign('Parts', 'mercenary', undefined, {
+    startDate: campaignDateFrom('3062-01-01'),
+  });
   const base = store.getState().campaign!;
   store.getState().updateCampaign({
     options: { ...base.options, useAcquisitionSystem: true },

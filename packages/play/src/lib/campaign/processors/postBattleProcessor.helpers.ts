@@ -11,6 +11,7 @@ import type { CarriedCriticalHit } from '@/types/gameplay/CampaignCondition';
 import type { IPilot } from '@/types/pilot/PilotInterfaces';
 
 import { readDeltaExitReason } from '@/lib/battle-session/outcome/deltaExitReason';
+import { MedicalSystem } from '@/lib/campaign/medical/medicalTypes';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
 import {
   hasContractLifecycleRule,
@@ -36,7 +37,12 @@ import { logger } from '@/utils/logger';
 
 import { settleBattle } from '../contracts/contractBattles';
 import { recordContractResult } from '../contracts/contractCompletion';
-import { battleInjuries, DAYS_PER_WOUND } from '../medical/healing';
+import { fatigueAfterBattle, fatigueOptions } from '../fatigue/fatigue';
+import {
+  battleInjuries,
+  DAYS_PER_WOUND,
+  healInjuries,
+} from '../medical/healing';
 import { transitionMissionStatus } from '../missionStatusMachine';
 import { awardKillXP, awardScenarioXP } from '../progression/xpAwards';
 import { recoverWreck } from '../repair/beyondRepair';
@@ -168,12 +174,23 @@ export function applyPilotDelta(context: {
   );
   const newStatus = mappedStatus ?? entry.status;
 
-  // 4. Each new wound is an injury, and every wound takes a week of rest.
+  // 4. Each new wound is an injury. Every wound takes a week of rest, or
+  // under Advanced Medical the time of the longest injury.
   const isWounded =
     delta.pilotState.finalStatus === PilotFinalStatus.Wounded ||
     delta.pilotState.finalStatus === PilotFinalStatus.Unconscious;
 
+  const { useFatigue, fatigueRate } = fatigueOptions(campaign);
+
   const patch: Partial<ICampaignRosterEntry> = {
+    ...(useFatigue && {
+      fatigue: fatigueAfterBattle(
+        entry,
+        fatigueRate,
+        Math.max(0, newWounds - entry.wounds),
+        newStatus === CampaignPilotStatus.KIA,
+      ),
+    }),
     wounds: newWounds,
     status: newStatus,
     xp: entry.xp + xpDelta,
@@ -204,13 +221,29 @@ export function applyPilotDelta(context: {
                 campaign.currentDate,
                 `injury:${matchId}:${pilotId}`,
               ),
+              medicalSystem: campaign.options.medicalSystem,
+              abilities: pilot?.abilities?.map(({ abilityId }) => abilityId),
             }),
           ],
         }
       : {}),
   };
 
-  return { patch, xpAwarded: xpDelta };
+  if (
+    campaign.options.medicalSystem !== MedicalSystem.ADVANCED ||
+    !patch.injuries
+  )
+    return { patch, xpAwarded: xpDelta };
+  const { recoveryTime } = healInjuries(
+    {
+      injuries: patch.injuries,
+      recoveryTime: entry.recoveryTime,
+      wounds: newWounds,
+    },
+    0,
+    true,
+  );
+  return { patch: { ...patch, recoveryTime }, xpAwarded: xpDelta };
 }
 
 // =============================================================================

@@ -22,6 +22,7 @@ import type { IDailyBattleAuditExtensions } from '@/types/campaign/IDailyBattleA
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
+import { canUseCampaignGmControls } from '@/lib/campaign/campaignAuthority';
 import {
   selectActiveContract,
   selectBillablePilotCount,
@@ -29,6 +30,7 @@ import {
 } from '@/lib/campaign/campaignCommandSelectors';
 import { campaignDay } from '@/lib/campaign/contracts/contractBattles';
 import { battlesAwaitingAnswer } from '@/lib/campaign/dayWarnings';
+import { useHostsCoopSession } from '@/lib/campaign/hooks/useHostsCoopSession';
 import { isRosterPilotRecovering } from '@/lib/campaign/personnel/statusRules';
 import { isActiveRepairTicket } from '@/lib/campaign/repair/repairTicketLifecycle';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
@@ -95,8 +97,9 @@ export interface ICampaignOperationItem {
   readonly id: string;
   readonly title: string;
   readonly detail: string;
-  readonly href: string;
-  readonly ctaLabel: string;
+  /** Absent, with `ctaLabel`, when this browser has nothing to do about it. */
+  readonly href?: string;
+  readonly ctaLabel?: string;
   readonly priority: CampaignOperationPriority;
 }
 
@@ -303,6 +306,7 @@ function buildCampaignOperationsSummary(
   activeContract: IActiveContractSummary,
   finances: IFinancesSummary,
   queuedOutcomes: readonly ICombatOutcome[],
+  canUseGmControls: boolean,
 ): ICampaignOperationsSummary {
   const pendingBattleCount = queuedOutcomes.length;
   const campaignHref = `/gameplay/campaigns/${campaign.id}`;
@@ -314,11 +318,20 @@ function buildCampaignOperationsSummary(
     items.push({
       id: 'pending-battle-outcomes',
       title: 'Battle Outcome Waiting',
-      detail: `${pendingBattleCount} result${
-        pendingBattleCount === 1 ? '' : 's'
-      } need campaign application before the next clean day advance.`,
-      href: `${campaignHref}/gm-ledger`,
-      ctaLabel: 'Open GM Ledger',
+      ...(canUseGmControls
+        ? {
+            detail: `${pendingBattleCount} result${
+              pendingBattleCount === 1 ? '' : 's'
+            } need campaign application before the next clean day advance.`,
+            href: `${campaignHref}/gm-ledger`,
+            ctaLabel: 'Open GM Ledger',
+          }
+        : {
+            detail:
+              pendingBattleCount === 1
+                ? '1 result waits for the host to apply it.'
+                : `${pendingBattleCount} results wait for the host to apply them.`,
+          }),
       priority: 'critical',
     });
   }
@@ -456,6 +469,7 @@ export function useCampaignDashboardSummary(): IDashboardSummary | null {
   );
   const rosterUnits = useCampaignRosterStore((state) => state.units);
   const rosterPilots = useCampaignRosterStore((state) => state.pilots);
+  const hostsSession = useHostsCoopSession(campaign?.coopSession);
 
   return useMemo<IDashboardSummary | null>(() => {
     if (!campaign) return null;
@@ -482,9 +496,16 @@ export function useCampaignDashboardSummary(): IDashboardSummary | null {
         activeContract,
         finances,
         pendingBattleOutcomes,
+        canUseCampaignGmControls(campaign.coopSession, hostsSession),
       ),
     };
     // Campaign identity plus the slices the other cards read. Activity
     // is no longer a summary dependency — the feed hook owns that slice.
-  }, [campaign, pendingBattleOutcomes, rosterPilots, rosterUnits]);
+  }, [
+    campaign,
+    hostsSession,
+    pendingBattleOutcomes,
+    rosterPilots,
+    rosterUnits,
+  ]);
 }

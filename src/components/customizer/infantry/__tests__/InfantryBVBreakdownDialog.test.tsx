@@ -105,7 +105,9 @@ describe('InfantryCustomizer Battle Value breakdown', () => {
     expect(shown(dialog, "Anti-'Mech Attacks")).toBeGreaterThan(0);
     expect(within(dialog).queryByText(/Field Gun/)).not.toBeInTheDocument();
 
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Close dialog' }),
+    );
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 

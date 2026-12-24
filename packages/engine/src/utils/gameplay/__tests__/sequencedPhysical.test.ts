@@ -405,7 +405,11 @@ describe('unequal physical sides', () => {
     return cold(advancePhase(s));
   }
   function punch(s: IGameSession, attacker: string, target: string) {
-    const next = declarePhysicalAttack(s, attacker, target, 'punch', ctx);
+    // Each of these targets stands on the attacker's left.
+    const next = declarePhysicalAttack(s, attacker, target, 'punch', {
+      ...ctx,
+      limb: 'leftArm',
+    });
     expect(next.events.at(-1)?.type).toBe(Event.PhysicalAttackDeclared);
     return next;
   }

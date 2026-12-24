@@ -136,3 +136,21 @@ it.each([
 ])('%s loads %s as the BV owner’s record (%s)', (file, source, expected) => {
   expect([...(mounts(file).get(source) ?? [])]).toEqual([expected]);
 });
+
+// "Machine Gun (Light)" is the internal name of the infantry support gun
+// (InfantrySupportMGLightWeapon.java:64-66, MegaMek 48fcb2f64); the battle-armor
+// gun only displays it (CLBAMGLight.java:56-57). The name means the infantry gun
+// on every vehicle, not only on a small support vehicle.
+it.each([
+  ['Machine Gun (Light)', 'machine-gun-light-registry'],
+  ['machine-gun-light', 'machine-gun-light-registry'],
+  ['CLBALightMG', 'balightmg'],
+])('a combat vehicle reads %s as %s', (id, equipmentId) => {
+  const [mount] = mapVehicleEquipment(
+    [{ id, location: 'FRONT' }],
+    mapTechBase('INNER_SPHERE'),
+    mapTechBaseMode('INNER_SPHERE'),
+    false,
+  );
+  expect(mount?.equipmentId).toBe(equipmentId);
+});

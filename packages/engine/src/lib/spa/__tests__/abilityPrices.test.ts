@@ -28,8 +28,9 @@ it('keeps an ability without an experience price for pilot creation', () => {
 it('prices every offered implant MekHQ sells on its own, and nothing else', () => {
   const offered = getAllSPAs()
     .filter((spa) => spa.category === 'bioware' && isOfferedSPA(spa))
-    // MekHQ sells it only together with a buffered VDNI.
-    .filter((spa) => spa.id !== 'triple_core_processor')
+    // MekHQ sells the first only together with a buffered VDNI, and its MASC
+    // leg grants no ability.
+    .filter((spa) => !['triple_core_processor', 'pl_masc'].includes(spa.id))
     .map((spa) => spa.id);
   expect(Object.keys(IMPLANT_PRICES).sort()).toEqual(offered.sort());
 });

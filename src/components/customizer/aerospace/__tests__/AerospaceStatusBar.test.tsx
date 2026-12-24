@@ -1,4 +1,4 @@
-import { act, render } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import fs from 'node:fs';
 import path from 'node:path';
 import React from 'react';
@@ -47,129 +47,118 @@ function createUnratedSupportStore() {
   });
 }
 
+/** The strip's one Weight cell: used weight over design weight. */
+function weightCell() {
+  const root = screen.getByText('Weight').parentElement as HTMLElement;
+  return {
+    value: root.children[1] as HTMLElement,
+    used: root.children[1].textContent,
+    design: root.children[2].textContent,
+  };
+}
+
 describe('AerospaceStatusBar live native mass', () => {
-  it.each([false, true])(
-    'displays exact 0.0 t free on Ahab AHB-443 (never legacy 33.5 t) and updates immediately on edits, compact=%s',
-    (compact) => {
-      const store = loadCatalogStore('Ahab AHB-443.json');
-      const view = render(
-        <AerospaceStoreContext.Provider value={store}>
-          <AerospaceStatusBar compact={compact} />
-        </AerospaceStoreContext.Provider>,
+  it('displays exactly 90.0 of 90.0 t used on Ahab AHB-443 (never legacy 33.5 t free) and updates immediately on edits', () => {
+    const store = loadCatalogStore('Ahab AHB-443.json');
+    const view = render(
+      <AerospaceStoreContext.Provider value={store}>
+        <AerospaceStatusBar />
+      </AerospaceStoreContext.Provider>,
+    );
+
+    expect(view.container.textContent).not.toContain('33.5 t');
+    expect(weightCell()).toMatchObject({ used: '90.0', design: '/ 90.0 t' });
+    expect(weightCell().value.className).not.toContain('text-red-400');
+
+    // Add 1t Medium Laser -> 91.0 t used (overweight)
+    act(() => {
+      store.getState().addEquipment(
+        {
+          id: 'medium-laser',
+          name: 'Medium Laser',
+          category: EquipmentCategory.ENERGY_WEAPON,
+          techBase: TechBase.INNER_SPHERE,
+          rulesLevel: RulesLevel.STANDARD,
+          weight: 1,
+          criticalSlots: 1,
+          costCBills: 40000,
+          battleValue: 46,
+          heat: 3,
+          introductionYear: 2470,
+        },
+        AerospaceLocation.NOSE,
       );
+    });
+    expect(weightCell()).toMatchObject({ used: '91.0', design: '/ 90.0 t' });
+    expect(weightCell().value.className).toContain('text-red-400');
 
-      expect(view.container.textContent).not.toContain('33.5 t');
-      expect(view.container.textContent).toContain('0.0 t');
-      if (!compact) {
-        expect(view.container.textContent).toContain('90.0 t used');
-      }
+    // Switch to XL engine (-7.0 t) -> 84.0 t used
+    act(() => {
+      store.getState().setAerospaceEngineType(AerospaceEngineType.XL);
+    });
+    expect(weightCell()).toMatchObject({ used: '84.0', design: '/ 90.0 t' });
+    expect(weightCell().value.className).not.toContain('text-red-400');
+  });
 
-      // Add 1t Medium Laser -> -1.0 t free (overweight)
-      act(() => {
-        store.getState().addEquipment(
-          {
-            id: 'medium-laser',
-            name: 'Medium Laser',
-            category: EquipmentCategory.ENERGY_WEAPON,
-            techBase: TechBase.INNER_SPHERE,
-            rulesLevel: RulesLevel.STANDARD,
-            weight: 1,
-            criticalSlots: 1,
-            costCBills: 40000,
-            battleValue: 46,
-            heat: 3,
-            introductionYear: 2470,
-          },
-          AerospaceLocation.NOSE,
-        );
+  it('displays incomplete state instead of a fabricated total for FWS missing ratings and SmallCraft missing quarters', () => {
+    const fwsStore = createUnratedSupportStore();
+    const fwsView = render(
+      <AerospaceStoreContext.Provider value={fwsStore}>
+        <AerospaceStatusBar />
+      </AerospaceStoreContext.Provider>,
+    );
+    expect(weightCell().used).toBe('Incomplete');
+    expect(weightCell().value.className).toContain('text-warning');
+    fwsView.unmount();
+
+    const scStore = createAerospaceStore({
+      ...loadCatalogState("'Astrolux' Staryacht LC-100.json"),
+      transporters: undefined,
+    });
+    render(
+      <AerospaceStoreContext.Provider value={scStore}>
+        <AerospaceStatusBar />
+      </AerospaceStoreContext.Provider>,
+    );
+    expect(weightCell().used).toBe('Incomplete');
+    expect(weightCell().value.className).toContain('text-warning');
+  });
+
+  it('displays exactly 200.0 of 200.0 t used on fully loaded Astrolux Staryacht and reacts immediately to crew/heat-sink edits', () => {
+    const store = loadCatalogStore("'Astrolux' Staryacht LC-100.json");
+    render(
+      <AerospaceStoreContext.Provider value={store}>
+        <AerospaceStatusBar />
+      </AerospaceStoreContext.Provider>,
+    );
+
+    expect(weightCell()).toMatchObject({
+      used: '200.0',
+      design: '/ 200.0 t',
+    });
+
+    // Real edit: adding heat sinks increases mass immediately while quarters stay intact
+    act(() => {
+      store.getState().setHeatSinks(3);
+    });
+    expect(weightCell()).toMatchObject({
+      used: '202.0',
+      design: '/ 200.0 t',
+    });
+    expect(weightCell().value.className).toContain('text-red-400');
+
+    // Real edit: changing crew strips source quarters lines and flips to Incomplete
+    act(() => {
+      store.getState().setCrew({
+        crew: 5,
+        passengers: 2,
+        marines: 0,
+        quartersTons: 31,
       });
-      expect(view.container.textContent).toContain('-1.0 t');
-      if (!compact) {
-        expect(view.container.textContent).toContain('91.0 t used');
-      }
-
-      // Switch to XL engine (-7.0 t) -> +6.0 t free
-      act(() => {
-        store.getState().setAerospaceEngineType(AerospaceEngineType.XL);
-      });
-      expect(view.container.textContent).toContain('6.0 t');
-      if (!compact) {
-        expect(view.container.textContent).toContain('84.0 t used');
-      }
-    },
-  );
-
-  it.each([false, true])(
-    'displays incomplete state instead of a fabricated total for FWS missing ratings and SmallCraft missing quarters, compact=%s',
-    (compact) => {
-      const fwsStore = createUnratedSupportStore();
-      const fwsView = render(
-        <AerospaceStoreContext.Provider value={fwsStore}>
-          <AerospaceStatusBar compact={compact} />
-        </AerospaceStoreContext.Provider>,
-      );
-      expect(fwsView.container.textContent).toContain(
-        compact ? 'Mass incomplete' : 'Incomplete',
-      );
-      fwsView.unmount();
-
-      const scStore = createAerospaceStore({
-        ...loadCatalogState("'Astrolux' Staryacht LC-100.json"),
-        transporters: undefined,
-      });
-      const scView = render(
-        <AerospaceStoreContext.Provider value={scStore}>
-          <AerospaceStatusBar compact={compact} />
-        </AerospaceStoreContext.Provider>,
-      );
-      expect(scView.container.textContent).toContain(
-        compact ? 'Mass incomplete' : 'Incomplete',
-      );
-    },
-  );
-
-  it.each([false, true])(
-    'displays exact 0.0 t free on fully loaded Astrolux Staryacht and reacts immediately to crew/heat-sink edits, compact=%s',
-    (compact) => {
-      const store = loadCatalogStore("'Astrolux' Staryacht LC-100.json");
-      const view = render(
-        <AerospaceStoreContext.Provider value={store}>
-          <AerospaceStatusBar compact={compact} />
-        </AerospaceStoreContext.Provider>,
-      );
-
-      if (compact) {
-        expect(view.container.textContent).toContain('0.0 t free');
-      } else {
-        expect(view.container.textContent).toContain('Weight Free0.0 t');
-        expect(view.container.textContent).toContain('200.0 t used');
-      }
-
-      // Real edit: adding heat sinks increases mass immediately while quarters stay intact
-      act(() => {
-        store.getState().setHeatSinks(3);
-      });
-      if (compact) {
-        expect(view.container.textContent).toContain('-2.0 t free');
-      } else {
-        expect(view.container.textContent).toContain('Weight Free-2.0 t');
-        expect(view.container.textContent).toContain('202.0 t used');
-      }
-
-      // Real edit: changing crew strips source quarters lines and flips to Incomplete
-      act(() => {
-        store.getState().setCrew({
-          crew: 5,
-          passengers: 2,
-          marines: 0,
-          quartersTons: 31,
-        });
-      });
-      expect(view.container.textContent).toContain(
-        compact ? 'Mass incomplete' : 'Incomplete',
-      );
-    },
-  );
+    });
+    expect(weightCell().used).toBe('Incomplete');
+    expect(weightCell().value.className).toContain('text-warning');
+  });
 
   it('reacts to FWS armorTechRating and Omni baseChassisFireConWeight edits and passes ConvFighter vstol', () => {
     const kcStore = createUnratedSupportStore();
@@ -190,8 +179,7 @@ describe('AerospaceStatusBar live native mass', () => {
     act(() => {
       kcStore.getState().setSupportRating('armorTechRating', 3);
     });
-    expect(kcView.container.textContent).toContain('Weight Free0.0 t');
-    expect(kcView.container.textContent).toContain('200.0 t used');
+    expect(weightCell()).toMatchObject({ used: '200.0', design: '/ 200.0 t' });
     kcView.unmount();
 
     // Omni FWS reacts to setBaseChassisFireConWeight
@@ -242,15 +230,13 @@ describe('AerospaceStatusBar live native mass', () => {
     act(() => {
       omniFwsStore.getState().setBaseChassisFireConWeight(1);
     });
-    // 17.0 t base + 1.0 t baseChassisFireConWeight = 18.0 t used, 32.0 t free
-    expect(omniView.container.textContent).toContain('Weight Free32.0 t');
-    expect(omniView.container.textContent).toContain('18.0 t used');
+    // 17.0 t base + 1.0 t baseChassisFireConWeight = 18.0 t used of 50.0 t
+    expect(weightCell()).toMatchObject({ used: '18.0', design: '/ 50.0 t' });
 
     act(() => {
       omniFwsStore.getState().setBaseChassisFireConWeight(2.5);
     });
-    expect(omniView.container.textContent).toContain('Weight Free30.5 t');
-    expect(omniView.container.textContent).toContain('19.5 t used');
+    expect(weightCell()).toMatchObject({ used: '19.5', design: '/ 50.0 t' });
     omniView.unmount();
 
     // ConvFighter with live vstol=true includes ceilHalf(0.05 * 50) = 2.5 t VSTOL mass
@@ -258,13 +244,13 @@ describe('AerospaceStatusBar live native mass', () => {
       ...loadCatalogState('Bluehawk Combat Support Fighter MSF-42.json'),
       vstol: true,
     });
-    const vstolView = render(
+    render(
       <AerospaceStoreContext.Provider value={vstolStore}>
         <AerospaceStatusBar />
       </AerospaceStoreContext.Provider>,
     );
-    expect(vstolView.container.textContent).toContain('-2.5 t');
-    expect(vstolView.container.textContent).toContain('52.5 t used');
+    expect(weightCell()).toMatchObject({ used: '52.5', design: '/ 50.0 t' });
+    expect(weightCell().value.className).toContain('text-red-400');
   });
 
   it('displays live computed mass for an FWS once required typed ratings are set', () => {
@@ -295,47 +281,42 @@ describe('AerospaceStatusBar live native mass', () => {
       store.getState().setFuelPoints(100);
     });
 
-    // 50t - 17t used = 33.0 t free
-    expect(view.container.textContent).toContain('33.0 t');
-    expect(view.container.textContent).toContain('17.0 t used');
+    // 17.0 t used of 50.0 t
+    expect(weightCell()).toMatchObject({ used: '17.0', design: '/ 50.0 t' });
   });
 
-  it.each([false, true])(
-    'displays Unavailable for unresolved equipment without inventing 1t per item, compact=%s',
-    (compact) => {
-      const store = createAerospaceStore(
-        createDefaultAerospaceState({
-          name: 'Unknown Gear Fighter',
-          tonnage: 50,
+  it('displays Unavailable for unresolved equipment without inventing 1t per item', () => {
+    const store = createAerospaceStore(
+      createDefaultAerospaceState({
+        name: 'Unknown Gear Fighter',
+        tonnage: 50,
+        techBase: TechBase.INNER_SPHERE,
+      }),
+    );
+    act(() => {
+      store.getState().addEquipment(
+        {
+          id: 'nonexistent-plasma-cannon-999',
+          name: 'Unknown Gun',
+          category: EquipmentCategory.ENERGY_WEAPON,
           techBase: TechBase.INNER_SPHERE,
-        }),
+          rulesLevel: RulesLevel.STANDARD,
+          weight: 99,
+          criticalSlots: 1,
+          costCBills: 1000,
+          battleValue: 1,
+          heat: 1,
+          introductionYear: 3050,
+        },
+        AerospaceLocation.NOSE,
       );
-      act(() => {
-        store.getState().addEquipment(
-          {
-            id: 'nonexistent-plasma-cannon-999',
-            name: 'Unknown Gun',
-            category: EquipmentCategory.ENERGY_WEAPON,
-            techBase: TechBase.INNER_SPHERE,
-            rulesLevel: RulesLevel.STANDARD,
-            weight: 99,
-            criticalSlots: 1,
-            costCBills: 1000,
-            battleValue: 1,
-            heat: 1,
-            introductionYear: 3050,
-          },
-          AerospaceLocation.NOSE,
-        );
-      });
-      const view = render(
-        <AerospaceStoreContext.Provider value={store}>
-          <AerospaceStatusBar compact={compact} />
-        </AerospaceStoreContext.Provider>,
-      );
-      expect(view.container.textContent).toContain(
-        compact ? 'Mass unavailable' : 'Unavailable',
-      );
-    },
-  );
+    });
+    render(
+      <AerospaceStoreContext.Provider value={store}>
+        <AerospaceStatusBar />
+      </AerospaceStoreContext.Provider>,
+    );
+    expect(weightCell().used).toBe('Unavailable');
+    expect(weightCell().value.className).toContain('text-warning');
+  });
 });

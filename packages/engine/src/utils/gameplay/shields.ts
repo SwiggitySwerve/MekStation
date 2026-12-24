@@ -108,6 +108,27 @@ function actuatorPenalty(unit: ShieldedUnit, arm: ShieldArm): number {
   );
 }
 
+const HOLD_NAMES: Readonly<Record<ShieldMode, string>> = {
+  none: 'Out of the Way',
+  active: 'Raised',
+  passive: 'At Side',
+};
+
+/**
+ * One line for each shield, for a unit's details: how it is held and what it
+ * can still take, of what a whole one takes.
+ */
+export function shieldStatusLines(unit: HoldingUnit): readonly string[] {
+  return armShields(unit).map((shield) => {
+    const size = `${shield.size.charAt(0).toUpperCase()}${shield.size.slice(1)}`;
+    const arm = shield.arm === 'left_arm' ? 'Left Arm' : 'Right Arm';
+    return (
+      `${size} Shield (${arm}): ${HOLD_NAMES[shieldModeOf(unit, shield.arm)]}, ` +
+      `Capacity ${shieldCapacity(unit, shield)} of ${SHIELD_VALUES[shield.size].capacity}`
+    );
+  });
+}
+
 /**
  * Walking and jumping MP with the shields carried: each medium or large one
  * costs 1 walking MP, each medium one 1 jumping MP, and a large one stops all

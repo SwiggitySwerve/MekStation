@@ -1,173 +1,153 @@
-/**
- * SeatRow — single seat row in the lobby grid.
- *
- * Pure presentational component. Renders one `IMatchSeat` with a
- * compact label, an occupant pill, an AI badge when relevant, and a
- * column of action buttons. Action availability is computed by the
- * parent (`LobbyPanel`) and threaded through props so this component
- * never has to know about host-vs-self vs joiner authorization.
- *
- * Wave 5 of Phase 4 (capstone integration).
- */
+import { useState } from 'react';
 
+import type { ActionMenuItem } from '@/components/ui';
 import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 
-import { Badge, Button } from '@/components/ui';
-
-// =============================================================================
-// Props
-// =============================================================================
+import { ActionMenu, Badge, Button, ConfirmDialog } from '@/components/ui';
+import { AppIcon } from '@/components/ui/AppIcon';
 
 export interface ISeatRowProps {
   readonly seat: IMatchSeat;
-  /** Show the "occupy" button when the seat is empty + caller can sit. */
+  /** Names of the units this seat starts with; none when not told. */
+  readonly units: readonly string[];
+  /** The side has other seats, so the number tells them apart. */
+  readonly numbered: boolean;
+  /** The caller sits here. */
+  readonly isOwn: boolean;
+  /** The player here lost the connection; the seat stays theirs. */
+  readonly disconnected?: boolean;
+  /** The match host sits here. */
+  readonly isHostSeat: boolean;
+  /** The caller has no seat yet, so an open one can be taken. */
   readonly canOccupy: boolean;
-  /** Show "leave" when the caller is the current occupant. */
-  readonly canLeave: boolean;
-  /** Show ready toggle (caller is the occupant). */
-  readonly canToggleReady: boolean;
-  /** Host-only: show "set AI" / "set human" buttons. */
+  /** The caller hosts the match. */
   readonly canHostManage: boolean;
   readonly onOccupy: () => void;
-  readonly onLeave: () => void;
-  readonly onToggleReady: (ready: boolean) => void;
   readonly onSetAi: () => void;
   readonly onSetHuman: () => void;
-  /** Host-only: the seats this player can be moved to. */
+  /** Host only: the seats this player can be moved to. */
   readonly moveTargets: readonly IMatchSeat[];
   readonly onMove: (target: IMatchSeat) => void;
 }
 
-interface ISeatStatus {
-  readonly label: string;
-  readonly variant: 'amber' | 'slate' | 'emerald' | 'sky';
-}
-
-/** The badge wording and colour for a seat: AI, empty, ready or not ready. */
-function getSeatStatus(seat: IMatchSeat, isAi: boolean): ISeatStatus {
-  if (isAi) {
-    return { label: `AI (${seat.aiProfile ?? 'basic'})`, variant: 'amber' };
-  }
-  if (!seat.occupant) {
-    return { label: 'Empty', variant: 'slate' };
-  }
-  if (seat.ready) {
-    return { label: 'Ready', variant: 'emerald' };
-  }
-  return { label: 'Not ready', variant: 'sky' };
+/** The host's changes to a taken seat; an open one shows its action. */
+function seatChanges(
+  props: ISeatRowProps,
+  onReplace: () => void,
+): ActionMenuItem[] {
+  if (!props.canHostManage) return [];
+  if (props.seat.kind === 'ai')
+    return [{ label: 'Remove AI', onSelect: props.onSetHuman }];
+  if (!props.seat.occupant) return [];
+  return [
+    ...props.moveTargets.map((target) => ({
+      label: props.numbered
+        ? `Move To ${target.side} Seat ${target.seatNumber}`
+        : `Move To ${target.side}`,
+      onSelect: () => props.onMove(target),
+    })),
+    { label: 'Replace With AI', onSelect: onReplace, danger: true },
+  ];
 }
 
 /**
- * The host's "Move To…" menu: a disclosure of seat buttons, so nothing
- * moves until one is activated. Renders nothing without a target seat.
- */
-function MoveMenu({
-  props,
-}: {
-  readonly props: ISeatRowProps;
-}): React.ReactElement | null {
-  if (props.moveTargets.length === 0) return null;
-  return (
-    <details aria-label={`Move ${props.seat.occupant?.displayName}`}>
-      <summary className="border-border-theme bg-surface-raised text-text-theme-primary hover:border-border-theme-strong flex min-h-[44px] cursor-pointer list-none items-center justify-center rounded-lg border px-3 text-sm font-medium [&::-webkit-details-marker]:hidden">
-        Move To…
-      </summary>
-      <div className="mt-1 flex flex-col gap-1">
-        {props.moveTargets.map((target) => (
-          <Button
-            key={target.slotId}
-            size="sm"
-            onClick={() => props.onMove(target)}
-          >
-            {target.side} Seat {target.seatNumber}
-          </Button>
-        ))}
-      </div>
-    </details>
-  );
-}
-
-function SeatActions({
-  props,
-  isAi,
-  isEmpty,
-}: {
-  readonly props: ISeatRowProps;
-  readonly isAi: boolean;
-  readonly isEmpty: boolean;
-}): React.ReactElement {
-  const { seat } = props;
-
-  return (
-    <div className="flex flex-wrap items-start justify-end gap-1">
-      {props.canOccupy && isEmpty && (
-        <Button size="sm" onClick={props.onOccupy}>
-          Sit here
-        </Button>
-      )}
-      {props.canLeave && (
-        <Button size="sm" variant="danger" onClick={props.onLeave}>
-          Leave
-        </Button>
-      )}
-      {props.canToggleReady && (
-        <Button
-          size="sm"
-          variant={seat.ready ? 'secondary' : 'primary'}
-          onClick={() => props.onToggleReady(!seat.ready)}
-        >
-          {seat.ready ? 'Unready' : 'Ready'}
-        </Button>
-      )}
-      {props.canHostManage && !isAi && (
-        <Button size="sm" onClick={props.onSetAi}>
-          Set AI
-        </Button>
-      )}
-      {props.canHostManage && isAi && (
-        <Button size="sm" onClick={props.onSetHuman}>
-          Set human
-        </Button>
-      )}
-      <MoveMenu props={props} />
-    </div>
-  );
-}
-
-// =============================================================================
-// Component
-// =============================================================================
-
-/**
- * Render one lobby seat row. Layout: side+seat label on the left,
- * occupant info in the middle, action buttons on the right. The buttons
- * wrap on a narrow screen; only "Move To…" opens a list of seats.
+ * One seat: who sits there on the left, whether they are ready and the way to
+ * change the seat on the right. Every seat has this shape, for every reader.
  */
 export function SeatRow(props: ISeatRowProps): React.ReactElement {
   const { seat } = props;
+  const [replacing, setReplacing] = useState(false);
   const isAi = seat.kind === 'ai';
-  const isEmpty = !isAi && !seat.occupant;
-  const status = getSeatStatus(seat, isAi);
+  const isOpen = !isAi && !seat.occupant;
+  const place = props.numbered
+    ? `${seat.side} Seat ${seat.seatNumber}`
+    : `${seat.side} Seat`;
+  const signs = [props.isHostSeat && 'Host', props.isOwn && 'You'].filter(
+    Boolean,
+  );
 
   return (
-    <div
+    <li
       data-slot-id={seat.slotId}
-      className="border-border-theme bg-surface-base/50 flex flex-wrap items-center justify-between gap-3 rounded-md border px-3 py-2"
+      className="flex min-h-[60px] items-center justify-between gap-2 px-4 py-2"
     >
-      <div className="flex flex-col">
-        <span className="text-text-theme-secondary text-xs tracking-wide uppercase">
-          {seat.side} #{seat.seatNumber}
-        </span>
-        <span className="text-text-theme-primary text-sm font-medium">
-          {seat.occupant?.displayName ?? (isAi ? 'AI bot' : '—')}
-        </span>
+      <div className="flex min-w-0 items-baseline gap-3">
+        {props.numbered && (
+          <span className="text-text-theme-secondary text-sm tabular-nums">
+            {seat.seatNumber}
+          </span>
+        )}
+        <div className="min-w-0">
+          <p
+            className={`flex min-w-0 flex-wrap items-baseline gap-x-2 text-base font-medium ${isOpen ? 'text-text-theme-secondary' : 'text-text-theme-primary'}`}
+          >
+            <span className="min-w-0 [overflow-wrap:anywhere]">
+              {seat.occupant?.displayName ?? (isAi ? 'AI' : 'Open Seat')}
+            </span>
+            {signs.length > 0 && (
+              <span className="text-text-theme-secondary text-sm font-normal whitespace-nowrap">
+                {props.isHostSeat && (
+                  <AppIcon
+                    name="star"
+                    size="inline"
+                    aria-hidden="true"
+                    className="mr-1 inline align-[-0.125em]"
+                  />
+                )}
+                {signs.join(' · ')}
+              </span>
+            )}
+          </p>
+          {props.units.length > 0 && (
+            <p className="text-text-theme-secondary text-sm">
+              {props.units.join(', ')}
+            </p>
+          )}
+        </div>
       </div>
-      <div className="flex flex-wrap items-center justify-end gap-2">
-        <Badge variant={status.variant} size="sm">
-          {status.label}
-        </Badge>
-        <SeatActions props={props} isAi={isAi} isEmpty={isEmpty} />
+      <div className="flex shrink-0 items-center gap-2">
+        {!isOpen && (
+          <Badge
+            variant={seat.ready && !props.disconnected ? 'emerald' : 'amber'}
+            size="sm"
+          >
+            {props.disconnected
+              ? 'Disconnected'
+              : seat.ready
+                ? 'Ready'
+                : 'Not Ready'}
+          </Badge>
+        )}
+        {isOpen && props.canOccupy && (
+          <Button onClick={props.onOccupy} aria-label={`Take Seat: ${place}`}>
+            Take Seat
+          </Button>
+        )}
+        {isOpen && props.canHostManage && (
+          <Button onClick={props.onSetAi} aria-label={`Set AI: ${place}`}>
+            Set AI
+          </Button>
+        )}
+        <ActionMenu
+          label={`Manage ${place}`}
+          items={seatChanges(props, () => setReplacing(true))}
+        />
       </div>
-    </div>
+      {seat.occupant && (
+        <ConfirmDialog
+          isOpen={replacing}
+          title={`Replace ${seat.occupant.displayName} With AI?`}
+          confirmLabel="Replace With AI"
+          onConfirm={() => {
+            setReplacing(false);
+            props.onSetAi();
+          }}
+          onCancel={() => setReplacing(false)}
+        >
+          {props.isOwn ? 'You lose' : `${seat.occupant.displayName} loses`} the
+          seat to the computer.
+        </ConfirmDialog>
+      )}
+    </li>
   );
 }

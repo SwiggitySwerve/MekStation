@@ -25,14 +25,29 @@ export interface IStarmapSystemLens {
   readonly riskLevel: StarmapRiskLevel;
 }
 
-/** MegaMek's codes for the faction names campaigns and contracts use. */
-const FACTION_CODES: Readonly<Record<string, readonly string[]>> = {
-  davion: ['FS', 'FC'],
-  steiner: ['LA', 'FC'],
-  lyran: ['LA', 'FC'],
-  liao: ['CC'],
-  marik: ['FWL'],
-  kurita: ['DC'],
+/**
+ * MegaMek's code of the realm behind each faction name contracts use, in
+ * lower case. Kell Hounds and Wolf's Dragoons hold no realm and are not here.
+ */
+export const CONTRACT_FACTION_CODES = {
+  davion: 'FS',
+  steiner: 'LA',
+  liao: 'CC',
+  marik: 'FWL',
+  kurita: 'DC',
+  wolf: 'CW',
+  'jade falcon': 'CJF',
+  'ghost bear': 'CGB',
+} as const;
+
+/** The codes whose space a company of each faction is at home in. */
+export const FACTION_CODES: Readonly<Record<string, readonly string[]>> = {
+  davion: [CONTRACT_FACTION_CODES.davion, 'FC'],
+  steiner: [CONTRACT_FACTION_CODES.steiner, 'FC'],
+  lyran: [CONTRACT_FACTION_CODES.steiner, 'FC'],
+  liao: [CONTRACT_FACTION_CODES.liao],
+  marik: [CONTRACT_FACTION_CODES.marik],
+  kurita: [CONTRACT_FACTION_CODES.kurita],
   comstar: ['CS'],
 };
 

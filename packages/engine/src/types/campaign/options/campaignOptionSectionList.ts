@@ -2,6 +2,8 @@
  * Every campaign option the Options page offers, by section, in the order the
  * page shows them: money first, then people, forces, contracts and the rest.
  */
+import { CORE_RULES_HEADING } from '@/constants/scenario/battleSetupRules';
+import { MedicalSystem } from '@/lib/campaign/medical/medicalTypes';
 import {
   RANK_SYSTEM_CLAN,
   RANK_SYSTEM_COMSTAR,
@@ -10,9 +12,11 @@ import {
   RANK_SYSTEM_SLDF,
 } from '@/lib/campaign/ranks/rankSystems';
 import { PersonnelMarketStyle } from '@/types/campaign/markets/marketTypes';
+import { entryAt } from '@/utils/indexed';
 
 import type { IOptionSection } from './workingOption';
 
+import { OPTION_META } from '../CampaignOptionGroup';
 import { awardSwitches } from './awardSwitches';
 import * as on from './campaignOptionConditions';
 import { MONEY_SECTIONS } from './campaignOptionMoneySections';
@@ -43,11 +47,18 @@ export const CAMPAIGN_OPTION_SECTIONS: readonly IOptionSection[] = [
   {
     title: 'Healing',
     options: [
+      {
+        key: 'medicalSystem',
+        choices: [
+          { value: MedicalSystem.ADVANCED, label: 'Advanced' },
+          { value: MedicalSystem.STANDARD, label: 'Standard' },
+        ],
+      },
       { key: 'healingRateMultiplier' },
       { key: 'healingWaitingPeriod' },
       { key: 'maxPatientsPerDoctor' },
       { key: 'doctorsUseAdministration' },
-      { key: 'tougherHealing' },
+      { key: 'tougherHealing', ...on.standardMedicine },
       { key: 'permanentInjuries', whenAbsent: false },
     ],
   },
@@ -88,6 +99,9 @@ export const CAMPAIGN_OPTION_SECTIONS: readonly IOptionSection[] = [
       { key: 'turnoverPayoutMultiplier', ...on.leaving },
       { key: 'turnoverCommanderImmune', whenAbsent: false, ...on.leaving },
       { key: 'useHRStrain', whenAbsent: false, ...on.leaving },
+      { key: 'useFatigue', whenAbsent: false },
+      { key: 'fatigueRate', ...on.tires },
+      { key: 'trackTimeInService' },
     ],
   },
   {
@@ -102,7 +116,9 @@ export const CAMPAIGN_OPTION_SECTIONS: readonly IOptionSection[] = [
     options: [
       { key: 'maxUnitsPerLance', about: ['units'] },
       { key: 'allowMixedFormations', about: ['mixed', 'units'] },
+      { key: 'maxLancesPerCompany', about: ['units'] },
       { key: 'enforceFormationRules', about: ['units'] },
+      { key: 'requireForceCommanders' },
     ],
   },
   {
@@ -127,7 +143,40 @@ export const CAMPAIGN_OPTION_SECTIONS: readonly IOptionSection[] = [
   },
   {
     title: 'Rules Of Battle',
-    options: [{ key: 'playWithoutQuirks', about: ['units'] }],
+    options: [
+      {
+        key: 'playWithoutQuirks',
+        whenAbsent: true,
+        about: ['units'],
+        // Saved the other way round: the player turns quirks on.
+        part: {
+          id: 'playWithoutQuirks',
+          label: entryAt(OPTION_META, 'playWithoutQuirks').label,
+          description: entryAt(OPTION_META, 'playWithoutQuirks').description,
+          read: ({ playWithoutQuirks }) =>
+            playWithoutQuirks === undefined ? undefined : !playWithoutQuirks,
+          write: (options, on) => ({ ...options, playWithoutQuirks: !on }),
+        },
+      },
+      { key: 'useEdge' },
+      { key: 'tacopsSprint' },
+      { key: 'calledShots' },
+    ],
+  },
+  {
+    title: CORE_RULES_HEADING,
+    options: [
+      { key: 'cappedAmmoExplosions' },
+      { key: 'narcImprovesToHit' },
+      { key: 'atmGroupsOfSix' },
+      { key: 'coreLegDamage' },
+      { key: 'coreImmobileCharge' },
+      { key: 'coreSeatbelt' },
+      { key: 'coreWater' },
+      { key: 'walkBackwardsLevels' },
+      { key: 'proneFireWithOneArm' },
+      { key: 'ecmLineEndsOnly' },
+    ],
   },
   {
     title: 'Events',

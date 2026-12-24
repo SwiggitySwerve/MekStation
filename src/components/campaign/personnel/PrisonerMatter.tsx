@@ -11,6 +11,7 @@ import { Button, ConfirmDialog } from '@/components/ui';
 import { EVENT_RESPONSES } from '@/lib/campaign/events/prisoner/eventResponses';
 import { MAJOR_EVENT_DEFINITIONS } from '@/lib/campaign/events/prisoner/majorEventDefinitions';
 import { MINOR_EVENT_DEFINITIONS } from '@/lib/campaign/events/prisoner/minorEventDefinitions';
+import { guardedPrisoners } from '@/lib/campaign/prisoners/fate';
 
 interface IAnswer {
   readonly id: string;
@@ -54,7 +55,7 @@ function matterOf(
     : 'nothing more follows';
   return {
     title: 'Too Many Prisoners',
-    description: `You hold ${campaign.prisoners?.length ?? 0} and can guard ${capacity}. This choice lapses at the next check.`,
+    description: `You hold ${guardedPrisoners(campaign).length} and can guard ${capacity}. This choice lapses at the next check.`,
     answers: [
       {
         id: 'free',

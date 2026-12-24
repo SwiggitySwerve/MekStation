@@ -35,6 +35,7 @@ export function queueMovementTerrainPSRs(options: {
   movementMode?: MovementMotiveMode;
   unitHeightProfile?: MovementUnitHeightProfile;
   convertingNow?: boolean;
+  optionalRules?: readonly string[];
   steps: readonly TerrainBearingMovementStep[];
 }): IGameState {
   const {
@@ -57,6 +58,7 @@ export function queueMovementTerrainPSRs(options: {
     movementMode,
     unitHeightProfile,
     convertingNow,
+    optionalRules: options.optionalRules,
     steps,
   });
 

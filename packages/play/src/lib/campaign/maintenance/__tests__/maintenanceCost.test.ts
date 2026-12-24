@@ -7,7 +7,6 @@ import type { IForce } from '@/types/campaign/Force';
 import type { IUnitMaxState } from '@/types/campaign/UnitCombatState';
 
 import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
-import { calculateDailyCosts } from '@/lib/finances/FinanceService';
 import { maintenanceToday } from '@/lib/finances/FinanceService';
 import { createCampaign } from '@/types/campaign/Campaign';
 import { CampaignType } from '@/types/campaign/CampaignType';
@@ -66,9 +65,7 @@ function charged(campaign: ICampaign): number {
   expect(selectDailyCostProjection(campaign, 0).maintenance).toBe(
     maintenance.amount,
   );
-  expect(calculateDailyCosts(campaign, []).maintenance.amount).toBe(
-    maintenance.amount,
-  );
+  expect(maintenanceToday(campaign).costOf(['unit'])).toBe(maintenance.amount);
   return maintenance.amount;
 }
 

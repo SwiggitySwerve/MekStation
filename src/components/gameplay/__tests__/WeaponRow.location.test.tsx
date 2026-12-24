@@ -62,7 +62,14 @@ describe('recordSheetWeaponLocationLabels', () => {
     });
   });
 
-  it.each(['Turret 2', 'front', 'Rear Left Sponson Turret', 'RT'])(
+  it('names a vehicle location an attack can aim at', () => {
+    expect(recordSheetWeaponLocationLabels('left_side', false)).toEqual({
+      short: 'Left Side',
+      full: 'Left Side',
+    });
+  });
+
+  it.each(['Turret 2', 'Rear Left Sponson Turret', 'RT'])(
     'shows the unknown location %s as its source string',
     (location) => {
       expect(recordSheetWeaponLocationLabels(location, false)).toEqual({

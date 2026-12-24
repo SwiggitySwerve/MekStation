@@ -132,6 +132,10 @@ export const VALID_COMBAT_MOVEMENT_EVENT_PAYLOADS: Readonly<
     unitId: 'player-1-atlas-as7-d',
     order: 'shut-down',
   },
+  c3_network_chosen: {
+    unitId: 'player-1-atlas-as7-d',
+    peerId: null,
+  },
   equipment_switched: {
     unitId: 'player-1-atlas-as7-d',
     on: true,
@@ -150,6 +154,12 @@ export const VALID_COMBAT_MOVEMENT_EVENT_PAYLOADS: Readonly<
     targetNumber: 5,
     roll: 4,
     failed: true,
+  },
+  cooling_flaw_checked: {
+    unitId: 'player-1-atlas-as7-d',
+    reason: 'damage',
+    roll: 10,
+    active: true,
   },
 });
 

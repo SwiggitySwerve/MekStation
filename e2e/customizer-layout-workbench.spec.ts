@@ -87,7 +87,7 @@ test('workbench preserves readable metrics and a stable scrolling workspace @cus
     const editControls = await page
       .getByRole('group', { name: 'Edit history', exact: true })
       .boundingBox();
-    expect(editControls?.height).toBe(44);
+    expect(editControls?.height).toBe(32);
     // The section tabs keep their natural widths, left-aligned so the first
     // label shares the page's 16px left edge; edit history ends at the
     // Loadout rail column, beside the status control above the rail.

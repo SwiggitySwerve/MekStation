@@ -3,6 +3,7 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 
 import {
+  CHECKED_ENV,
   isHosted,
   runsEveryFile,
   spawnInSlot,
@@ -147,6 +148,8 @@ function runJest(args, env) {
     env: {
       ...process.env,
       ...env,
+      // wholeRunRefusal already ran; jest.config.js must not ask again.
+      [CHECKED_ENV]: '1',
     },
     shell: process.platform === 'win32',
     stdio: 'inherit',

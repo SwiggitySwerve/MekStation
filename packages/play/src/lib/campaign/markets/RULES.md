@@ -142,7 +142,8 @@ live campaign. Declined, ended, consumed and unaffordable offers are refused.
   of the session off the roster (`UNIT_IN_BATTLE`): the host's browser does not
   mark those units. Refit and a waiting battle result refuse as in solo.
 - A guest reads the offers and the units from the saved record, re-read when
-  the host's state changes (`useGuestMarketRefresh`). Hire, Accept, Buy and
+  the host's state changes, on every campaign page (`useGuestRecordRefresh`), so
+  the GM's repair, salvage and parts corrections arrive too. Hire, Accept, Buy and
   Sell are disabled with the reason, and the server takes no guest save.
 - The co-op host's Decline of a contract is a save of its own, made at once so
   that the campaign host refuses the offer from then on (`offer-declined`).

@@ -1,7 +1,17 @@
-import type { ReactElement } from 'react';
+import { type ReactElement } from 'react';
 
-import { Card, Checkbox, Input, Select } from '@/components/ui';
-import { BATTLE_SETUP_RULES } from '@/constants/scenario/battleSetupRules';
+import { Input, Select } from '@/components/ui';
+import { Disclosure } from '@/components/ui/Disclosure';
+import { Switch } from '@/components/ui/Switch';
+import {
+  BATTLE_SETUP_RULES,
+  CORE_RULES,
+  CORE_RULES_HEADING,
+  isSetupRuleOn,
+  ruleGroupTitle,
+  withSetupRule,
+  type IBattleSetupRule,
+} from '@/constants/scenario/battleSetupRules';
 import {
   unjudgedVictoryNote,
   VictoryConditionType,
@@ -25,13 +35,7 @@ interface ScenarioRulesEditorProps {
   disabled?: boolean;
 }
 
-interface ScenarioRuleOption {
-  readonly id: string;
-  readonly label: string;
-  readonly description: string;
-}
-
-export const SCENARIO_OPTIONAL_RULES: readonly ScenarioRuleOption[] = [
+export const SCENARIO_OPTIONAL_RULES: readonly IBattleSetupRule[] = [
   ...BATTLE_SETUP_RULES,
   {
     id: 'tacops_los1',
@@ -182,121 +186,112 @@ export function ScenarioRulesEditor({
     });
   };
 
-  const toggleOptionalRule = (ruleId: string, checked: boolean) => {
-    const next = checked
-      ? Array.from(new Set([...optionalRules, ruleId]))
-      : optionalRules.filter((rule) => rule !== ruleId);
-    onChange({ optionalRules: next });
-  };
+  const ruleRow = (rule: IBattleSetupRule) => (
+    <Switch
+      key={rule.id}
+      label={rule.label}
+      description={rule.description}
+      data-testid={`optional-rule-${rule.id}`}
+      checked={setByObjective(rule.id) || isSetupRuleOn(rule, optionalRules)}
+      disabled={disabled || setByObjective(rule.id)}
+      onChange={(checked) =>
+        onChange({
+          optionalRules: withSetupRule(rule, checked, optionalRules),
+        })
+      }
+    />
+  );
 
   return (
-    <Card className="mb-6" data-testid="scenario-rules-editor">
-      <div className="p-4">
-        <h3 className="text-text-theme-secondary mb-3 text-sm font-medium">
-          Scenario Rules
-        </h3>
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-          <Select
-            label="Primary Objective"
-            variant="compact"
-            id="victory-condition-select"
-            data-testid="victory-condition-select"
-            value={primaryType}
-            disabled={disabled}
-            onChange={(event) =>
-              emitVictoryConditions({
-                primaryType: event.target.value as PrimaryVictoryConditionType,
-              })
-            }
-            options={PRIMARY_VICTORY_OPTIONS.filter(
-              ({ type }) =>
-                type === primaryType || unjudgedVictoryNote(type) === null,
-            ).map(({ type, label }) => ({ value: type, label }))}
-          />
+    <div data-testid="scenario-rules-editor">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+        <Select
+          label="Primary Objective"
+          variant="compact"
+          id="victory-condition-select"
+          data-testid="victory-condition-select"
+          value={primaryType}
+          disabled={disabled}
+          onChange={(event) =>
+            emitVictoryConditions({
+              primaryType: event.target.value as PrimaryVictoryConditionType,
+            })
+          }
+          options={PRIMARY_VICTORY_OPTIONS.filter(
+            ({ type }) =>
+              type === primaryType || unjudgedVictoryNote(type) === null,
+          ).map(({ type, label }) => ({ value: type, label }))}
+        />
 
+        <Input
+          label="Max Turns"
+          variant="compact"
+          id="turn-limit-input"
+          data-testid="turn-limit-input"
+          type="number"
+          min={0}
+          max={99}
+          // An empty field reads "No limit".
+          placeholder="No limit"
+          value={turnLimit || ''}
+          disabled={disabled}
+          onChange={(event) =>
+            emitVictoryConditions({
+              turnLimit: clampInteger(Number(event.target.value), 0, 99),
+            })
+          }
+        />
+
+        {primaryType === VictoryConditionType.Cripple ? (
           <Input
-            label="Max Turns"
+            label="Cripple Threshold %"
             variant="compact"
-            id="turn-limit-input"
-            data-testid="turn-limit-input"
+            id="cripple-threshold-input"
+            data-testid="cripple-threshold-input"
             type="number"
-            min={0}
-            max={99}
-            value={turnLimit}
+            min={1}
+            max={100}
+            value={threshold}
             disabled={disabled}
             onChange={(event) =>
               emitVictoryConditions({
-                turnLimit: clampInteger(Number(event.target.value), 0, 99),
+                threshold: clampInteger(Number(event.target.value), 1, 100),
               })
             }
           />
-
-          {primaryType === VictoryConditionType.Cripple ? (
-            <Input
-              label="Cripple Threshold %"
-              variant="compact"
-              id="cripple-threshold-input"
-              data-testid="cripple-threshold-input"
-              type="number"
-              min={1}
-              max={100}
-              value={threshold}
-              disabled={disabled}
-              onChange={(event) =>
-                emitVictoryConditions({
-                  threshold: clampInteger(Number(event.target.value), 1, 100),
-                })
-              }
-            />
-          ) : null}
-        </div>
-
-        {primaryType === VictoryConditionType.Cripple && (
-          <p className="text-text-theme-muted mt-3 text-xs">
-            A side loses once {threshold}% of its units are crippled, destroyed
-            or gone.
-          </p>
-        )}
-        {primaryType === VictoryConditionType.Retreat && (
-          <p className="text-text-theme-muted mt-3 text-xs">
-            A side loses once all of its units are withdrawing, destroyed or
-            gone. Forced Withdrawal is on.
-          </p>
-        )}
-        {unjudged && (
-          <p
-            role="note"
-            className="mt-3 text-sm text-amber-300"
-            data-testid="unjudged-victory-note"
-          >
-            {unjudged}
-          </p>
-        )}
-
-        <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
-          {SCENARIO_OPTIONAL_RULES.map((rule) => (
-            <Checkbox
-              key={rule.id}
-              className="border-border-theme-subtle bg-surface-raised/40 rounded border p-3"
-              data-testid={`optional-rule-${rule.id}`}
-              checked={
-                setByObjective(rule.id) || optionalRules.includes(rule.id)
-              }
-              disabled={disabled || setByObjective(rule.id)}
-              onChange={(checked) => toggleOptionalRule(rule.id, checked)}
-              // Both lines are the name, so both are part of the label.
-              label={
-                <span>
-                  <span className="block font-medium">{rule.label}</span>
-                  <span className="text-text-theme-muted block text-xs">
-                    {rule.description}
-                  </span>
-                </span>
-              }
-            />
-          ))}
-        </div>
+        ) : null}
       </div>
-    </Card>
+
+      {primaryType === VictoryConditionType.Cripple && (
+        <p className="text-text-theme-muted mt-3 text-xs">
+          A side loses once {threshold}% of its units are crippled, destroyed or
+          gone.
+        </p>
+      )}
+      {primaryType === VictoryConditionType.Retreat && (
+        <p className="text-text-theme-muted mt-3 text-xs">
+          A side loses once all of its units are withdrawing, destroyed or gone.
+          Forced Withdrawal is on.
+        </p>
+      )}
+      {unjudged && (
+        <p
+          role="note"
+          className="mt-3 text-sm text-amber-300"
+          data-testid="unjudged-victory-note"
+        >
+          {unjudged}
+        </p>
+      )}
+
+      <div className="mt-6 max-w-2xl space-y-6">
+        {SCENARIO_OPTIONAL_RULES.map(ruleRow)}
+        <Disclosure
+          title={ruleGroupTitle(CORE_RULES_HEADING, CORE_RULES, optionalRules)}
+        >
+          <div className="space-y-6">{CORE_RULES.map(ruleRow)}</div>
+        </Disclosure>
+      </div>
+    </div>
   );
 }

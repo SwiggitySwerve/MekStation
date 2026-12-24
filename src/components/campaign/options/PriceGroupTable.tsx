@@ -172,7 +172,7 @@ export function PriceGroupTable({
       {sections.length ? (
         <p className="text-text-theme-secondary text-sm">
           A number set on a group replaces the number of the wider group; the
-          two are not multiplied. Tick Buy where a group May Be Bought.
+          two are not multiplied. Tick Buy where a group may be bought.
         </p>
       ) : null}
       {sections.map((section) => (
