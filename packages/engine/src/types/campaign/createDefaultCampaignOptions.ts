@@ -158,6 +158,7 @@ export function createDefaultCampaignOptions(): ICampaignOptions {
     autoEject: true,
     playWithoutQuirks: false,
     calledShots: false,
+    startingFires: false,
     cappedAmmoExplosions: false,
     coreLegDamage: false,
     coreImmobileCharge: false,
