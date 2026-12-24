@@ -469,8 +469,3 @@ export function getEquipmentLookupService(): EquipmentLookupService {
 export function resetEquipmentLookupService(): void {
   equipmentLookupServiceFactory.reset();
 }
-
-/** @internal Legacy alias */
-export function _resetEquipmentLookupService(): void {
-  equipmentLookupServiceFactory.reset();
-}

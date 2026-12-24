@@ -445,22 +445,6 @@ export function isHexCoordinate(obj: unknown): obj is IHexCoordinate {
   );
 }
 
-/**
- * Type guard to check if an object is an IUnitPosition.
- */
-export function isUnitPosition(obj: unknown): obj is IUnitPosition {
-  if (typeof obj !== 'object' || obj === null) return false;
-  const pos = obj as IUnitPosition;
-  return (
-    typeof pos.unitId === 'string' &&
-    isHexCoordinate(pos.coord) &&
-    typeof pos.facing === 'number' &&
-    pos.facing >= 0 &&
-    pos.facing <= 5 &&
-    typeof pos.prone === 'boolean'
-  );
-}
-
 // =============================================================================
 // Utility Types
 // =============================================================================

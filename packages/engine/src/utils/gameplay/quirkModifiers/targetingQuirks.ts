@@ -190,13 +190,3 @@ export function resolveLowProfileGlancingHit(options: {
     criticalHitModifier: GLANCING_CRITICAL_HIT_MODIFIER,
   };
 }
-
-export function getLowProfileGlancingCriticalHitModifier(
-  targetQuirks: readonly string[] | undefined,
-  attackRoll: number,
-  toHitNumber: number,
-): number {
-  return isLowProfileGlancingBlow(targetQuirks, attackRoll, toHitNumber)
-    ? GLANCING_CRITICAL_HIT_MODIFIER
-    : 0;
-}

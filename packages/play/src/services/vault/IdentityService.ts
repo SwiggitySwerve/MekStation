@@ -465,14 +465,6 @@ export function getPublicIdentity(identity: IVaultIdentity): IPublicIdentity {
   };
 }
 
-/**
- * Verify that a public identity matches a friend code
- */
-export function verifyIdentityFriendCode(identity: IPublicIdentity): boolean {
-  const publicKeyBytes = fromBase64(identity.publicKey);
-  return friendCodeMatchesPublicKey(identity.friendCode, publicKeyBytes);
-}
-
 // =============================================================================
 // Signing Utilities
 // =============================================================================

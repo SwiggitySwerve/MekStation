@@ -86,12 +86,5 @@ export const QUALITY_REPAIR_COST_MULTIPLIER: Record<PartQuality, number> = {
   [PartQuality.F]: 0.8,
 };
 
-export function getQualityRepairCostMultiplier(quality: PartQuality): number {
-  return QUALITY_REPAIR_COST_MULTIPLIER[quality];
-}
-
 /** Default quality for new units */
 export const DEFAULT_UNIT_QUALITY = PartQuality.D;
-
-/** Default quality for salvaged equipment */
-export const SALVAGE_STARTING_QUALITY = PartQuality.C;

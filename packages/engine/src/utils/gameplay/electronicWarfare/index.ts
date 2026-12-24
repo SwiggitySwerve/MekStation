@@ -24,7 +24,6 @@ export {
   createEWState,
 } from './state';
 export {
-  areElectronicsNullified,
   getECMProtectedFlag,
   isAttackECMProtected,
   isLineUnderAngelECM,

@@ -200,10 +200,6 @@ export function getCalculationService(): CalculationService {
   return calculationServiceFactory.get();
 }
 
-export function resetCalculationService(): void {
-  calculationServiceFactory.reset();
-}
-
 /** @internal Legacy alias */
 export function _resetCalculationService(): void {
   calculationServiceFactory.reset();

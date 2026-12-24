@@ -53,13 +53,6 @@ import {} from './UnitHydration';
  */
 export type UnitHydrationMap = ReadonlyMap<string, IRunnerHydratedUnitData>;
 
-export function buildObjectivesForConfig(
-  config: ISimulationConfig,
-): ReturnType<typeof simulationDeployment>['objectives'] {
-  return simulationDeployment(config, synthesizeGameUnits(config, undefined))
-    .objectives;
-}
-
 export function createInitialState(
   config: ISimulationConfig,
   hydration?: UnitHydrationMap,

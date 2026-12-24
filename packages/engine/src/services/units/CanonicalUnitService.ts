@@ -383,8 +383,3 @@ export function getCanonicalUnitService(): CanonicalUnitService {
 export function resetCanonicalUnitService(): void {
   canonicalUnitServiceFactory.reset();
 }
-
-/** @internal Legacy alias */
-export function _resetCanonicalUnitService(): void {
-  canonicalUnitServiceFactory.reset();
-}

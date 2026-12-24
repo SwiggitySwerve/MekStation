@@ -149,13 +149,6 @@ export const PILOT_TEMPLATES: Record<PilotExperienceLevel, IPilotTemplate> = {
   },
 };
 
-/**
- * Get template by experience level.
- */
-export function getPilotTemplate(level: PilotExperienceLevel): IPilotTemplate {
-  return PILOT_TEMPLATES[level];
-}
-
 // =============================================================================
 // Skill Rating Helpers
 // =============================================================================
@@ -179,13 +172,6 @@ export function getSkillLabel(skillValue: number): string {
  */
 export function getPilotRating(skills: IPilotSkills): string {
   return `${skills.gunnery}/${skills.piloting}`;
-}
-
-/**
- * Calculate effective skill after wound penalties.
- */
-export function getEffectiveSkill(baseSkill: number, wounds: number): number {
-  return Math.min(MAX_SKILL_VALUE, baseSkill + wounds * WOUND_SKILL_PENALTY);
 }
 
 // =============================================================================

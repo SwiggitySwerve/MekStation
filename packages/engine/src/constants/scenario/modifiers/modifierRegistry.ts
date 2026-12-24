@@ -1,10 +1,6 @@
 import type { IEnvironmentalConditions } from '@/types/gameplay';
 import type { IBattleModifier } from '@/types/scenario';
-import type {
-  BiomeType,
-  ModifierEffect,
-  ScenarioObjectiveType,
-} from '@/types/scenario';
+import type { BiomeType, ScenarioObjectiveType } from '@/types/scenario';
 
 import { createEnvironmentalConditions } from '@/utils/gameplay/environmentalModifiers';
 
@@ -53,16 +49,6 @@ export const BATTLE_MODIFIERS: readonly IBattleModifier[] = [
 
 export function getModifierById(id: string): IBattleModifier | undefined {
   return BATTLE_MODIFIERS.find((m) => m.id === id);
-}
-
-export function getModifiersByEffect(
-  effect: ModifierEffect,
-): readonly IBattleModifier[] {
-  return BATTLE_MODIFIERS.filter((m) => m.effect === effect);
-}
-
-export function getModifiersByTag(tag: string): readonly IBattleModifier[] {
-  return BATTLE_MODIFIERS.filter((m) => m.tags.includes(tag));
 }
 
 export function getModifiersForScenarioType(

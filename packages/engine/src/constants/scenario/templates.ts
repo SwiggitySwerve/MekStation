@@ -428,12 +428,3 @@ export function getScenarioTemplatesByObjective(
 ): readonly IScenarioTemplate[] {
   return SCENARIO_TEMPLATES.filter((t) => t.objectiveType === objectiveType);
 }
-
-/**
- * Get scenario templates by tag.
- */
-export function getScenarioTemplatesByTag(
-  tag: string,
-): readonly IScenarioTemplate[] {
-  return SCENARIO_TEMPLATES.filter((t) => t.tags.includes(tag));
-}

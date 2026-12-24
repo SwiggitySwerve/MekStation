@@ -39,22 +39,6 @@ export function resolveECMStatus(
   };
 }
 
-export function areElectronicsNullified(
-  targetPosition: IHexCoordinate,
-  attackerTeamId: string,
-  targetEntityId: string,
-  ewState: IElectronicWarfareState,
-): boolean {
-  const status = resolveECMStatus(
-    targetPosition,
-    attackerTeamId,
-    targetEntityId,
-    ewState,
-  );
-
-  return status.ecmProtected;
-}
-
 type AttackECMProtectionArgs = readonly [
   attackerPosition: IHexCoordinate,
   attackerTeamId: string,
