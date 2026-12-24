@@ -14,6 +14,7 @@ import {
   type IWeaponJamOrder,
   type UnitOrder,
 } from '@/types/gameplay';
+import { ammoDumpOrderId } from '@/utils/gameplay/gameState/ammoDump';
 
 import {
   CLEAR_TURRET_JAM_ORDER,
@@ -91,6 +92,12 @@ function unitOrderCommand(order: UnitOrder): ITacticalCommand {
 
 /** Each capacitor or damper order has this id followed by what it switches. */
 export const SWITCH_EQUIPMENT_COMMAND = 'facing.switch-equipment';
+
+const AMMO_DUMP_COMMAND = `${SWITCH_EQUIPMENT_COMMAND}.${ammoDumpOrderId('')}`;
+
+/** One order for each ammunition bin: too many to stand on the board. */
+export const isAmmoDumpCommand = ({ id }: ITacticalCommand): boolean =>
+  id.startsWith(AMMO_DUMP_COMMAND);
 
 /** Each gun's order has this id followed by the gun's. */
 export const CLEAR_WEAPON_JAM_COMMAND = 'facing.clear-weapon-jam';

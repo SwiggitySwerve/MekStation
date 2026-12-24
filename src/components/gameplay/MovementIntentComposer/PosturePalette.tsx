@@ -174,6 +174,9 @@ export function PosturePalette({
         className="flex max-h-[5.875rem] flex-wrap content-start items-center gap-1.5 overflow-y-auto pointer-fine:max-h-[4.5rem]"
         data-testid="movement-posture-palette-list"
       >
+        {onBackward && (
+          <BackwardButton backward={backward} onBackward={onBackward} />
+        )}
         {entries.length === 0 && !onBackward && (
           <span
             className="text-tactical-text-muted text-xs"
@@ -189,9 +192,6 @@ export function PosturePalette({
             onAddPosture={onAddPosture}
           />
         ))}
-        {onBackward && (
-          <BackwardButton backward={backward} onBackward={onBackward} />
-        )}
       </div>
     </div>
   );

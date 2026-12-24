@@ -1,5 +1,6 @@
 /** The orders that charge a PPC capacitor or switch a Blue Shield or vibroblade. */
 
+import { getWeaponData } from '@/engine/adapters/CompendiumAdapter.weaponData';
 import {
   GameEventType,
   GamePhase,
@@ -149,7 +150,8 @@ function ammoDumpOrders(unit: IUnitGameState): readonly IEquipmentOrder[] {
         return [];
       const on = bin.dump === undefined;
       const location = LOCATION_LABEL[bin.location.toLowerCase()];
-      const name = `${bin.weaponType}, ${location ?? bin.location}, ${bin.remainingRounds} rounds`;
+      const type = getWeaponData(bin.weaponType)?.name ?? bin.weaponType;
+      const name = `${type}, ${location ?? bin.location}, ${bin.remainingRounds} rounds`;
       return [
         {
           weaponId: ammoDumpOrderId(bin.binId),
