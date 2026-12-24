@@ -6,7 +6,7 @@ the runner rejects an invocation that changes any of those policies.
 
 Every invocation collects the live Chromium census. First-attempt passing
 durations in `ci-durations.json` are scheduling weights, never cached test
-results. A new test without a weight still runs and gets the largest recorded
+results. A new test without a weight still runs and gets the average recorded
 weight; a test the census lists as skipped (`test.skip`/`test.fixme`) never
 runs, so when it has no recorded weight it weighs nothing instead (a skipped
 test that still has a recorded weight keeps it until the weights are

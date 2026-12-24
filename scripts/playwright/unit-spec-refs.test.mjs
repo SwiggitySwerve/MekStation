@@ -282,7 +282,7 @@ test('each PR shard uploads distinct artifacts and scans every suite for retry-p
   );
 });
 
-test('data files are allocated by measured file weight; unmeasured tests retain the maximum fallback', () => {
+test('data files are allocated by measured file weight; unmeasured tests take the average', () => {
   const fixed = CI_SUITES.flatMap(({ files }) =>
     files.map((file) => ({ file, project: 'chromium', key: file })),
   );
