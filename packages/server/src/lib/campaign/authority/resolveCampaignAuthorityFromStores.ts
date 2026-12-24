@@ -18,7 +18,9 @@ import {
 
 import type { ICampaignJournalEnvelope } from '../sync/JournalCampaignEventStore';
 
-import { JournalCampaignEventStore } from '../sync/JournalCampaignEventStore';
+import { SQLiteEventJournal } from '../../events/journal/SQLiteEventJournal';
+import { openCampaignJournalMark } from '../sync/campaignJournalMarks';
+import { readCampaignJournalHead } from '../sync/campaignJournalReads';
 
 /** The marker store's read result, narrowed to what authority needs. */
 export type CampaignMarkerRead =
@@ -29,6 +31,31 @@ export type CampaignMarkerRead =
 export interface IResolveCampaignAuthorityDeps {
   readonly readMarker: (campaignId: string) => CampaignMarkerRead;
   readonly journal: () => IEventJournal<ICampaignJournalEnvelope>;
+}
+
+/**
+ * Whether the campaign has a stream; throws when an event in it is damaged.
+ * On SQLite every event is checked once per connection and later calls check
+ * only the events after those (`campaignJournalMarks`); any other journal is
+ * read whole.
+ */
+async function hasReadableStream(
+  journal: IEventJournal<ICampaignJournalEnvelope>,
+  campaignId: string,
+): Promise<boolean> {
+  const mark =
+    journal instanceof SQLiteEventJournal
+      ? journal.withConnection((db) =>
+          openCampaignJournalMark(db, campaignId, 'verified'),
+        )
+      : null;
+  // A campaign event's sequence is its revision less one.
+  const from = mark?.revision
+    ? { revision: mark.revision, sequence: mark.revision - 1 }
+    : null;
+  const head = await readCampaignJournalHead(journal, campaignId, from);
+  if (head !== null && head !== from) mark?.moveTo(head.revision);
+  return head !== null && head.sequence >= 0;
 }
 
 /**
@@ -66,8 +93,7 @@ export async function resolveCampaignAuthorityFromStores(
 
   let journalHasStream = false;
   try {
-    const store = new JournalCampaignEventStore(deps.journal());
-    journalHasStream = (await store.highestSequence(campaignId)) >= 0;
+    journalHasStream = await hasReadableStream(deps.journal(), campaignId);
   } catch {
     // An unreadable journal for a journal-authority campaign is the same
     // situation as a missing one: what must NOT happen is quietly serving
