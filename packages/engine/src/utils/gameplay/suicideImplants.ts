@@ -32,6 +32,7 @@ import {
 } from './gameSessionPhysicalLocationDamage';
 import { coordToKey } from './hexMath';
 import { determineHitLocation } from './hitLocation';
+import { carriesSuicideImplants } from './infantry/identity';
 import {
   PLATOON_LOCATION,
   trooperIndexOf,
@@ -41,7 +42,6 @@ import {
   resolveNativeMeleeHitEvents,
 } from './nativeAttackHitEvents';
 import { effectiveSessionGrid } from './sessionTerrain';
-import { hasSPA } from './spaModifiers/canonicalize';
 
 interface IImplantDice {
   readonly d6Roller: D6Roller;
@@ -50,17 +50,6 @@ interface IImplantDice {
 
 /** SuicideImplantsAttackAction.java:65,99-101. */
 const implantDamage = (troopers: number): number => Math.round(troopers * 0.57);
-
-/** Whether this is a platoon or squad whose troopers carry the implants. */
-export function carriesSuicideImplants(
-  unit: Pick<IUnitGameState, 'combatState' | 'abilities'>,
-): boolean {
-  const kind = unit.combatState?.kind;
-  return (
-    (kind === 'platoon' || kind === 'squad') &&
-    hasSPA(unit.abilities ?? [], 'suicide_implants')
-  );
-}
 
 /** Every other unit in the hex of `sourceId`, friend or foe. */
 function sharingHex(log: ICombatLog, sourceId: string): IUnitGameState[] {

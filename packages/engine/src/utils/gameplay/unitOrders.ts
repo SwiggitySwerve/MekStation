@@ -34,7 +34,7 @@ import {
   PHASE_LOCK_EVENTS,
 } from './gameSessionActivation';
 import { appendEvent, passPhaseActivation } from './gameSessionCore';
-import { infantryKind } from './infantry/identity';
+import { carriesSuicideImplants, infantryKind } from './infantry/identity';
 import { hasPoorPerformance } from './movement/poorPerformance';
 import { physicalAttackDeclarationsForTurn } from './physicalAttacks';
 import { canDodge } from './physicalTiming';
@@ -42,7 +42,6 @@ import { UNIT_QUIRK_IDS, hasQuirk } from './quirkModifiers/catalog';
 import { type VariableRangeMode } from './quirkModifiers/types';
 import { shieldStatusLines } from './shields';
 import { shutdownLandingEvents } from './shutdownLanding';
-import { carriesSuicideImplants } from './suicideImplants';
 
 const ECM_ORDER_MODES = {
   ecm: 'ecm',
