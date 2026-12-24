@@ -27,7 +27,10 @@ import { logger } from '@/utils/logger';
 jest.mock('@/services/units/CustomUnitApiService', () => ({
   customUnitApiService: { list: async () => [], getById: jest.fn() },
 }));
-jest.mock('uuid', () => ({ v4: () => 'ul-10-fixed-editor' }));
+jest.mock('@/utils/uuid', () => ({
+  ...jest.requireActual<typeof import('@/utils/uuid')>('@/utils/uuid'),
+  generateUUID: () => 'ul-10-fixed-editor',
+}));
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
   readJsonFile: async (file: string) =>
     JSON.parse(
