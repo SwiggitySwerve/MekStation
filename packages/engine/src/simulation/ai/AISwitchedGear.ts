@@ -68,6 +68,7 @@ interface IGearSituation {
 
 /** Heat left when the turn ends, with the chosen shots and what is switched on. */
 function heatAtTurnEnd({ attack, shooter }: IGearSituation): number {
+  if (shooter.tracksHeat === false) return 0;
   const { weapons = [], weaponModes } = attack?.payload ?? {};
   const fired = shooter.weapons
     .filter(({ id }) => weapons.includes(id))

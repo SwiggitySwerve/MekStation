@@ -116,33 +116,43 @@ export function HeatEffectLedger({
     >
       <span className={SECTION_LABEL}>Heat &amp; Effect</span>
       <div className="text-tactical-text grid grid-cols-3 gap-x-3 gap-y-1">
-        <Stat
-          testId="ledger-projected-heat"
-          label="projected"
-          emphasis
-          data-heat-state={heatState}
-          className={CONSEQUENCE_TEXT[heatState]}
-        >
-          {projectedHeat}
-        </Stat>
-        <Stat testId="ledger-net-heat" label="net" emphasis>
-          <span className={totals.netHeat > 0 ? 'text-tactical-primary' : ''}>
-            {totals.netHeat > 0 ? `+${totals.netHeat}` : totals.netHeat}
-          </span>
-        </Stat>
+        {projectedHeat !== undefined && (
+          <>
+            <Stat
+              testId="ledger-projected-heat"
+              label="projected"
+              emphasis
+              data-heat-state={heatState}
+              className={CONSEQUENCE_TEXT[heatState]}
+            >
+              {projectedHeat}
+            </Stat>
+            <Stat testId="ledger-net-heat" label="net" emphasis>
+              <span
+                className={totals.netHeat > 0 ? 'text-tactical-primary' : ''}
+              >
+                {totals.netHeat > 0 ? `+${totals.netHeat}` : totals.netHeat}
+              </span>
+            </Stat>
+          </>
+        )}
         <Stat testId="ledger-volley-probability" label="volley" emphasis>
           {Math.round(totals.volleyHitProbability)}%
         </Stat>
-        <Stat testId="ledger-weapon-heat" label="Volley heat">
-          {totals.weaponHeat}
-        </Stat>
-        <Stat
-          testId="ledger-total-heat"
-          label="Generated"
-          title="Total generated heat"
-        >
-          {totals.totalHeat}
-        </Stat>
+        {projectedHeat !== undefined && (
+          <>
+            <Stat testId="ledger-weapon-heat" label="Volley heat">
+              {totals.weaponHeat}
+            </Stat>
+            <Stat
+              testId="ledger-total-heat"
+              label="Generated"
+              title="Total generated heat"
+            >
+              {totals.totalHeat}
+            </Stat>
+          </>
+        )}
         <Stat testId="ledger-expected-damage" label="exp. dmg">
           {totals.expectedDamage.toFixed(1)}
         </Stat>

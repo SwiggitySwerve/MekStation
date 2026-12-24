@@ -253,6 +253,9 @@ export interface IAIUnitState {
    */
   readonly combatStateKind?: string;
 
+  /** False for a unit without a heat scale (`tracksHeat`); omitted = it has one. */
+  readonly tracksHeat?: boolean;
+
   /** True when an aerospace/DropShip unit is airborne (excludes grounded LOS blocking). */
   readonly isAirborne?: boolean;
 
