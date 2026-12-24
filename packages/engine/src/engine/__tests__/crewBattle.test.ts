@@ -18,6 +18,11 @@ import {
   withCrewSeats,
 } from '@/utils/gameplay/crewSeats';
 import { calculateSideInitiativeModifier } from '@/utils/gameplay/initiativeModifiers';
+import {
+  createDamagePSR,
+  resolvePSR,
+} from '@/utils/gameplay/pilotingSkillRolls';
+import { buildPsrUnitModifierInputs } from '@/utils/gameplay/pilotingSkillRolls/unitModifierInputs';
 
 import { catalogBattle, type ICatalogBattle } from './catalogBattle';
 
@@ -100,6 +105,21 @@ it.each([
     expect(primaryTargetLimit(without(Gunner))).toBe(1);
   },
 );
+
+it('rolls piloting with the seat of its pilot counted', () => {
+  const whole = unit(catalogBattle(QUADVEE, 3), 'attacker');
+  const seat = (state: typeof whole) =>
+    resolvePSR({
+      ...buildPsrUnitModifierInputs(state),
+      psr: createDamagePSR('attacker'),
+      componentDamage: state.componentDamage!,
+      pilotWounds: 0,
+      pilotingSkill: 5,
+      diceRoller: () => 6,
+    }).modifiers.find(({ source }) => source === 'cockpit')?.value;
+  expect(seat(whole)).toBeUndefined();
+  expect(seat(withCrewSeats(whole, [Pilot], 'unconscious'))).toBe(2);
+});
 
 it('adds 2 to the shots of a tripod whose gunner is out', () => {
   const battle = catalogBattle(TRIPOD, 3);

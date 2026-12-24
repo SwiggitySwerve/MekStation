@@ -4,7 +4,11 @@ import type { IPSRResolutionOptions } from './modifierResolution';
 
 import { pilotingFatigueModifier } from '../crewFatigue';
 import { pilotSeatModifier } from '../crewSeats';
-import { isDrivingQuadVee, isQuadVee } from '../movement/quadVee';
+import {
+  isDrivingQuadVee,
+  isQuadVee,
+  lostQuadVeeDrives,
+} from '../movement/quadVee';
 import { isRuntimeConversionInProgress } from '../movement/runtimeConversionMode';
 import { destroyedSensorSlots } from '../sensorDamage';
 import { weatherPilotingModifiers } from './weatherModifiers';
@@ -19,6 +23,7 @@ type IPsrUnitModifierInputs = Required<
     | 'neuralInterfaceMode'
     | 'hasDNICockpitMod'
     | 'isTripodMek'
+    | 'motiveDamage'
     | 'destroyedLocations'
     | 'unitType'
     | 'pilotConscious'
@@ -52,6 +57,9 @@ export function buildPsrUnitModifierInputs(
       (state.isQuad ?? unit?.isQuad ?? false) &&
       !isDrivingQuadVee(state) &&
       !(isQuadVee(state) && isRuntimeConversionInProgress(state)),
+    ...(isDrivingQuadVee(state)
+      ? { motiveDamage: lostQuadVeeDrives(state) > 0 }
+      : {}),
     isTripodMek: state.isTripod ?? unit?.isTripod,
     destroyedLocations: state.destroyedLocations,
     pilotConscious: state.pilotConscious,

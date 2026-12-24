@@ -8,6 +8,10 @@ import {
 } from '@/types/gameplay';
 import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runtimeCapability';
 import { getEligiblePhysicalAttacks } from '@/utils/gameplay/physicalAttacks';
+import {
+  calculatePSRModifiers,
+  createDamagePSR,
+} from '@/utils/gameplay/pilotingSkillRolls';
 import { buildPsrUnitModifierInputs } from '@/utils/gameplay/pilotingSkillRolls/unitModifierInputs';
 import { torsoTwistRange } from '@/utils/gameplay/weaponMountFiringArc';
 
@@ -198,4 +202,23 @@ it('has the piloting bonus of four legs on its legs only', () => {
   expect(fourLegged()).toBe(false);
   standStill(battle);
   expect(fourLegged()).toBe(false);
+});
+
+it('counts any lost track or wheel once on a drive roll, and no gyro', () => {
+  const battle = driving(catalogBattle(HARPAGOS, 4));
+  const lines = (unit: IUnitGameState) =>
+    calculatePSRModifiers({
+      psr: createDamagePSR('attacker'),
+      componentDamage: { ...unit.componentDamage!, gyroHits: 1 },
+      pilotWounds: 0,
+      ...buildPsrUnitModifierInputs(unit),
+    }).map(({ name, value }) => [name, value]);
+  const whole = quadVee(battle);
+  const damage = lines(whole);
+  expect(damage).not.toContainEqual(['Motive damage', 3]);
+  for (const legs of [['left_leg'], ['left_leg', 'right_arm']])
+    expect(lines(withHitSlots(whole, 5, legs))).toEqual([
+      ['Motive damage', 3],
+      ...damage,
+    ]);
 });
