@@ -94,8 +94,11 @@ ammunition and its skills do not count. The number of shells is ours.
 - Homing rounds do not count for adjusted fire.
 - Cluster rounds of the Arrow IV have the damage and the blast of the standard
   round (`AreaEffectHelper.java:553-600, 885-900`) and are fired as such.
+- The computer fires TAG beside its guns while a friend has homing rounds, or one
+  comes down this turn. Units with homing rounds choose last, and count a round
+  by the odds of the mark, half of that when it lands later (`AITagMarks.ts`).
+  These weights are ours.
 
-Limits. The computer fires no homing rounds, because it does not fire TAG. The
-catalog has no Copperhead round. Aircraft do not fire artillery, and a cannon needs line
+Limits. The catalog has no Copperhead round. Aircraft do not fire artillery, and a cannon needs line
 of sight. Minefields are not cleared by a blast. Advanced scatter, flak and
 special rounds other than the standard one do not exist here.

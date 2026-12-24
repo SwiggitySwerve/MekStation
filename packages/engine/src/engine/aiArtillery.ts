@@ -14,6 +14,7 @@ export function withArtilleryOrder(input: {
   readonly session: IGameSession;
   readonly unitId: string;
   readonly weapons: readonly IWeapon[];
+  readonly weaponsByUnit: ReadonlyMap<string, readonly IWeapon[]>;
   readonly grid: IHexGrid;
   /** The units this side knows of. */
   readonly known: IGameState['units'];
@@ -30,6 +31,7 @@ export function withArtilleryOrder(input: {
     grid,
     unitId,
     weapons,
+    weaponsByUnit: input.weaponsByUnit,
     known,
   });
   return order ? declareHexAttack(session, order, weapons, grid) : session;

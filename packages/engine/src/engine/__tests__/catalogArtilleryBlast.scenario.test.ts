@@ -139,6 +139,7 @@ describe('the computer', () => {
       session,
       unitId: 'attacker',
       weapons: battle.attacker.weapons,
+      weaponsByUnit: new Map(),
       grid: createMinimalGrid(20),
       known: session.currentState.units,
     });

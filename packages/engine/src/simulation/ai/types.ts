@@ -179,6 +179,10 @@ export interface IAIUnitState {
 
   /** Available weapons */
   readonly weapons: readonly IWeapon[];
+  /** Its working TAG, kept apart: it does no damage (`AITagMarks.ts`). */
+  readonly tagWeapons?: readonly IWeapon[];
+  /** The targets a friend's homing round would follow a mark to. */
+  readonly targetsToMark?: ReadonlySet<string>;
 
   /** Ammo counts by weapon ID (-1 = unlimited for energy weapons) */
   readonly ammo: Readonly<Record<string, number>>;

@@ -7,6 +7,7 @@ import type {
 } from '@/types/gameplay/HexGridInterfaces';
 
 import { withAttackSight } from '@/simulation/ai/AIAttackSight';
+import { homingGunsLast } from '@/simulation/ai/AITagMarks';
 import { hasReachedEdge } from '@/simulation/ai/RetreatAI';
 import { swarmHostId } from '@/utils/gameplay/battlearmor/swarm';
 import {
@@ -157,7 +158,10 @@ export function runAttackPhase(
     },
   );
 
-  for (const unitId of Object.keys(updatedSession.currentState.units)) {
+  for (const unitId of homingGunsLast(
+    Object.keys(updatedSession.currentState.units),
+    (id) => updatedSession.currentState.units[id],
+  )) {
     const unit = entryAt(updatedSession.currentState.units, unitId);
     if (isActivationComplete(unit) || swarmHostId(unit) !== undefined) continue;
     if (unit.destroyed) {
@@ -201,6 +205,7 @@ export function runAttackPhase(
           session: updatedSession,
           unitId,
           weapons,
+          weaponsByUnit,
           grid,
           known: updatedSession.currentState.units,
         })

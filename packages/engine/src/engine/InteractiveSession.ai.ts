@@ -11,6 +11,7 @@ import {
   chooseGearOrders,
   type GearOrder,
 } from '@/simulation/ai/AISwitchedGear';
+import { homingGunsLast } from '@/simulation/ai/AITagMarks';
 import { hasReachedEdge } from '@/simulation/ai/RetreatAI';
 import {
   GamePhase,
@@ -261,7 +262,10 @@ function runInteractiveSessionWeaponAI(
     context.setSession(next);
   };
 
-  for (const [unitId, unit, unitSide] of sortedEntries) {
+  for (const [unitId, unit, unitSide] of homingGunsLast(
+    sortedEntries,
+    ([, entry]) => entry,
+  )) {
     if (
       unitSide !== context.side ||
       !canUnitAct(unit) ||
@@ -319,6 +323,7 @@ function runInteractiveSessionWeaponAI(
       session,
       unitId,
       weapons,
+      weaponsByUnit: context.weaponsByUnit,
       grid: context.grid,
       known: viewerKnownSessionUnits(session, context.grid, context.side),
     });

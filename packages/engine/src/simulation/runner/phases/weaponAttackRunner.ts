@@ -14,6 +14,7 @@ import type { SeededRandom } from '../../core/SeededRandom';
 import type { InvariantRunner } from '../../invariants/InvariantRunner';
 import type { IViolation } from '../../invariants/types';
 
+import { homingGunsLast } from '../../ai/AITagMarks';
 import { toAIUnitState } from '../SimulationRunnerSupport';
 import { createD6Roller, resetPhaseDamage } from './utils';
 import { assignRunnerAMS } from './weaponAttackAMS';
@@ -99,7 +100,10 @@ export function runAttackPhase(options: {
   // Every unit declares on the undamaged board, then all the fire resolves in
   // the order declared, as in a player's battle (TWPhaseEndManager.java:193-199).
   const shots: IDeclaredWeaponShot[] = [];
-  for (const unitId of Object.keys(currentState.units)) {
+  for (const unitId of homingGunsLast(
+    Object.keys(currentState.units),
+    (id) => currentState.units[id],
+  )) {
     const allAIUnits = Object.values(currentState.units).map((unit) =>
       toAIUnitState(unit, weaponsByUnit?.get(unit.id)),
     );

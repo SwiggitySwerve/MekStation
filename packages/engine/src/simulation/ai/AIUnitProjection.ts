@@ -119,6 +119,11 @@ export function projectAIUnit(
   const targetState = buildWeaponAttackTargetToHitState(unit, false);
   const projectedAirborne = targetState.isAirborne ?? unit.isAirborne;
   const haywire = iNarcHaywireModifier(unit);
+  const liveWeapons = applyLiveWeaponLegalityToWeapons(unit, locatedWeapons);
+  const tagWeapons = applyLiveVehicleMountArcsToWeapons(
+    unit,
+    liveWeapons.filter(isTagDesignatorWeapon),
+  );
 
   return {
     unitId: unit.id,
@@ -156,12 +161,12 @@ export function projectAIUnit(
       unit,
       applyDestroyedArtemisFcsToWeapons(
         unit,
-        applyLiveWeaponLegalityToWeapons(unit, locatedWeapons)
+        liveWeapons
           // An anti-missile system only shoots down missiles.
           .filter((weapon) => !isAMSMount(weapon.id, weapon.name))
           // Artillery fires at hexes: `artilleryOrders.ts`.
           .filter((weapon) => !artilleryWeapon(weapon.id, weapon.name))
-          // It does no damage, and the computer does not plan around a mark.
+          // It does no damage: `tagWeapons`.
           .filter((weapon) => !isTagDesignatorWeapon(weapon))
           .map((weapon) => workingMachineGunArray(weapon, locatedWeapons, unit))
           .map((weapon) => iNarcLoadedStatus(weapon, unit.ammoState))
@@ -175,6 +180,7 @@ export function projectAIUnit(
           ),
       ),
     ),
+    ...(tagWeapons.length && { tagWeapons }),
     ammo:
       unit.ammoState && Object.keys(unit.ammoState).length > 0
         ? ammoFromWeapons(

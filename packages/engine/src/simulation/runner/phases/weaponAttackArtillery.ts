@@ -63,6 +63,7 @@ export function declareRunnerArtillery(
     grid,
     unitId,
     weapons,
+    weaponsByUnit: context.weaponsByUnit,
     known,
   });
   return order

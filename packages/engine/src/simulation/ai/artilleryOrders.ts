@@ -3,7 +3,7 @@
  * worth most, less what they would do to its own side. The player's battle and
  * the simulator both ask here; the order goes through the engine's own check.
  */
-import type { IGameState, IHexGrid } from '@/types/gameplay';
+import type { IGameState, IHexGrid, IUnitGameState } from '@/types/gameplay';
 
 import { mayOrderArtillery } from '@/utils/gameplay/artillery/artillerySupport';
 import {
@@ -11,6 +11,7 @@ import {
   shellOfShot,
 } from '@/utils/gameplay/artillery/artilleryWeapons';
 import { unitsInBlast } from '@/utils/gameplay/artillery/blastDamage';
+import { hasHomingRounds } from '@/utils/gameplay/artillery/homing';
 import { declaredFireForTurn } from '@/utils/gameplay/attackLegality';
 import { tracksHeat } from '@/utils/gameplay/damage/plasmaCannon';
 import {
@@ -18,12 +19,12 @@ import {
   type IHexAttackOrder,
   type IHexFireLog,
 } from '@/utils/gameplay/hexAttack';
-import { coordToKey } from '@/utils/gameplay/hexMath';
 import { getTwoD6HitProbability } from '@/utils/gameplay/toHit/forecast';
 import { isRepresentedUnitImmobile } from '@/utils/gameplay/unitImmobility';
 
 import type { IWeapon } from './types';
 
+import { markChances } from './AITagMarks';
 import { heatDissipationForAI } from './AIUnitProjection';
 
 /** A point of damage to its own side costs the computer twice as much. */
@@ -39,9 +40,14 @@ interface IArtilleryChoice {
   readonly grid: IHexGrid;
   readonly unitId: string;
   readonly weapons: readonly IWeapon[];
+  /** Every unit's weapons, to tell the TAG shots its side has declared. */
+  readonly weaponsByUnit?: ReadonlyMap<string, readonly IWeapon[]>;
   /** The units this side knows of. */
   readonly known: IGameState['units'];
 }
+
+/** What a mark of this turn says about one when a round lands later. */
+const LATER_MARK_WEIGHT = 1 / 2;
 
 /** Heat the unit can still take this turn after the fire it has declared. */
 function heatRoom({ log, unitId }: IArtilleryChoice): number {
@@ -53,68 +59,89 @@ function heatRoom({ log, unitId }: IArtilleryChoice): number {
   return heatDissipationForAI(unit) + SPARE_HEAT - unit.heat - declared;
 }
 
+/** What the unit's shells are worth on this enemy's hex, and the order. */
+function weighOrder(
+  { log, grid, unitId, weapons, known }: IArtilleryChoice,
+  enemy: IUnitGameState,
+  room: number,
+  /** The odds of a mark on this enemy, for homing rounds. */
+  mark?: number,
+): { readonly order: IHexAttackOrder; readonly worth: number } | undefined {
+  const side = log.currentState.units[unitId]?.side;
+  const homing = mark !== undefined && { homing: true as const };
+  const target = {
+    attackerId: unitId,
+    hex: enemy.position,
+    targetKind: 'artillery' as const,
+    ...homing,
+  };
+  const { weapons: options } = previewHexAttack({
+    session: log,
+    grid,
+    ...target,
+    unitWeapons: weapons,
+  });
+  let heat = 0;
+  let worth = 0;
+  const weaponIds: string[] = [];
+  for (const { shot } of options) {
+    const shell = shot && artilleryWeapon(shot.weaponId, shot.weaponName);
+    if (!shell || heat + shot.heat > room) continue;
+    const later = shot.landsTurn !== undefined;
+    const damage = homing
+      ? shot.damage
+      : unitsInBlast(
+          known,
+          shellOfShot(shell, shot.damage),
+          enemy.position,
+          grid,
+        ).reduce(
+          (sum, struck) =>
+            known[struck.unitId]?.side === side
+              ? sum - struck.damage * OWN_DAMAGE_WEIGHT
+              : sum + struck.damage,
+          0,
+        );
+    const there = homing
+      ? mark * (later ? LATER_MARK_WEIGHT : 1)
+      : // A target that can move is seldom still there when the shell lands.
+        later && !isRepresentedUnitImmobile(enemy)
+        ? MOVING_TARGET_WEIGHT
+        : 1;
+    const chance =
+      there * getTwoD6HitProbability(shot.toHitNumber ?? 13, false);
+    if (damage <= 0 || chance <= 0) continue;
+    heat += shot.heat;
+    worth += damage * chance;
+    weaponIds.push(shot.weaponId);
+  }
+  return weaponIds.length
+    ? { worth, order: { ...target, weaponIds } }
+    : undefined;
+}
+
 /** The best artillery order of the unit now, or undefined for none. */
 export function chooseArtilleryOrder(
   choice: IArtilleryChoice,
 ): IHexAttackOrder | undefined {
-  const { log, grid, unitId, weapons, known } = choice;
-  const side = log.currentState.units[unitId]?.side;
-  if (!mayOrderArtillery(log, unitId, weapons)) return undefined;
+  const { log, unitId, weapons, known } = choice;
+  const unit = log.currentState.units[unitId];
+  if (!unit || !mayOrderArtillery(log, unitId, weapons)) return undefined;
   const room = heatRoom(choice);
-  let best: { order: IHexAttackOrder; worth: number } | undefined;
-  const seen = new Set<string>();
-  for (const enemy of Object.values(known)) {
-    const key = coordToKey(enemy.position);
-    if (enemy.side === side || seen.has(key)) continue;
-    seen.add(key);
-    const { weapons: options } = previewHexAttack({
-      session: log,
-      grid,
-      attackerId: unitId,
-      hex: enemy.position,
-      targetKind: 'artillery',
-      unitWeapons: weapons,
-    });
-    let heat = 0;
-    let worth = 0;
-    const weaponIds: string[] = [];
-    for (const { shot } of options) {
-      const shell = shot && artilleryWeapon(shot.weaponId, shot.weaponName);
-      if (!shell || heat + shot.heat > room) continue;
-      const damage = unitsInBlast(
-        known,
-        shellOfShot(shell, shot.damage),
-        enemy.position,
-        grid,
-      ).reduce(
-        (sum, struck) =>
-          known[struck.unitId]?.side === side
-            ? sum - struck.damage * OWN_DAMAGE_WEIGHT
-            : sum + struck.damage,
-        0,
-      );
-      // A target that can move is seldom still there when the shell lands.
-      const waits =
-        shot.landsTurn === undefined || isRepresentedUnitImmobile(enemy)
-          ? 1
-          : MOVING_TARGET_WEIGHT;
-      const chance =
-        waits * getTwoD6HitProbability(shot.toHitNumber ?? 13, false);
-      if (damage <= 0 || chance <= 0) continue;
-      heat += shot.heat;
-      worth += damage * chance;
-      weaponIds.push(shot.weaponId);
-    }
-    if (weaponIds.length && worth > (best?.worth ?? 0))
-      best = {
-        worth,
-        order: {
-          attackerId: unitId,
-          hex: enemy.position,
-          targetKind: 'artillery',
-          weaponIds,
-        },
-      };
-  }
-  return best?.order;
+  const marks = hasHomingRounds(unit.ammoState)
+    ? markChances(log, unit.side, choice.weaponsByUnit)
+    : undefined;
+  return Object.values(known)
+    .filter(({ side }) => side !== unit.side)
+    .flatMap((enemy) => {
+      const mark = marks?.get(enemy.id);
+      return [
+        weighOrder(choice, enemy, room),
+        ...(mark ? [weighOrder(choice, enemy, room, mark)] : []),
+      ];
+    })
+    .reduce<ReturnType<typeof weighOrder>>(
+      (best, next) => (next && next.worth > (best?.worth ?? 0) ? next : best),
+      undefined,
+    )?.order;
 }
