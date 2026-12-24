@@ -89,6 +89,8 @@ export const SessionJoinSchema = z.object({
   streamGeneration: streamGenerationSchema.optional(),
   /** Absent old tabs support only historical producer-rules version 1. */
   replayFidelityReaderMaxVersion: z.number().int().positive().optional(),
+  /** The rules this client was built with; absent in builds before them. */
+  rulesFingerprint: z.string().min(1).optional(),
   lastSeq: z.number().int().nonnegative().optional(),
   /**
    * The client's own delivery cursor - the last `deliverySequence` it

@@ -2471,6 +2471,7 @@
   "packages/server/src/lib/multiplayer/server/__tests__/matchPauseSnapshot.test.ts",
   "packages/server/src/lib/multiplayer/server/__tests__/matchPublicationOutbox.test.ts",
   "packages/server/src/lib/multiplayer/server/__tests__/matchQuarantineIsolation.test.ts",
+  "packages/server/src/lib/multiplayer/server/__tests__/matchRecord.test.ts",
   "packages/server/src/lib/multiplayer/server/__tests__/matchRecoveryBlockedVerdict.test.ts",
   "packages/server/src/lib/multiplayer/server/__tests__/matchRecoveryCheckpointDoor.test.ts",
   "packages/server/src/lib/multiplayer/server/__tests__/matchRecoveryJournalArmDoor.sqlite.test.ts",
