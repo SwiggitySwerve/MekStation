@@ -22,3 +22,4 @@ building, or fuel tanks. Ultra heavy woods do not exist here. A unit that
 shoots at a hex fires at nothing else that turn, without indirect fire or a
 chosen fire mode. Infantry, battle armour and aircraft cannot shoot at a hex;
 MegaMek refuses infantry only for woods (`ComputeToHitIsImpossible.java:440`).
+Artillery at a hex has its own rules: [artillery](artillery/RULES.md).

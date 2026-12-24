@@ -62,6 +62,8 @@ export interface INativeAttackHit {
   readonly physical?: boolean;
   /** A gas cloud, which open ground does not double on a platoon. */
   readonly gas?: boolean;
+  /** An artillery blast: a platoon takes double, every trooper of a squad all. */
+  readonly areaEffect?: boolean;
   /** A lance blow, which may pierce the armor it leaves. */
   readonly lance?: boolean;
   /** A melee blow that takes off the rotor of a VTOL it hits. */
@@ -246,6 +248,7 @@ export function resolveNativeMeleeHitEvents(input: {
   readonly grid?: IHexGrid;
   readonly lance?: boolean;
   readonly gas?: boolean;
+  readonly areaEffect?: boolean;
   readonly fromFront?: boolean;
   readonly destroysRotor?: boolean;
   /** The physical phase when left out. */

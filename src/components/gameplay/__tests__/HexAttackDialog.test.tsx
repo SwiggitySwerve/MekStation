@@ -16,7 +16,7 @@ import { createGridFromHexTerrain } from '@/utils/gameplay/sessionTerrain';
 
 import { useHexAttackPick } from '../HexAttackDialog';
 
-function battle(minRange = 0) {
+function battle(minRange = 0, name?: string) {
   const grid = createGridFromHexTerrain(7, [
     {
       coordinate: adjacent,
@@ -27,7 +27,23 @@ function battle(minRange = 0) {
   const [shooter, defender] = units(1);
   const attacker = {
     ...shooter,
-    weapons: shooter.weapons.map((weapon) => ({ ...weapon, minRange })),
+    weapons: shooter.weapons.map((weapon) => ({
+      ...weapon,
+      minRange,
+      ...(name && { name }),
+    })),
+    ...(name && {
+      ammoConstruction: [
+        {
+          binId: 'bin',
+          weaponType: name,
+          location: 'left_torso',
+          maxRounds: 5,
+          damagePerRound: 5,
+          isExplosive: true,
+        },
+      ],
+    }),
   };
   const live = new InteractiveSession(
     7,
@@ -107,4 +123,26 @@ it('states the chance to hit in percent', () => {
   render(<Screen live={live} grid={grid} hex={adjacent} />);
   fireEvent.click(screen.getByText('click hex'));
   expect(screen.getByText(/To hit 4\+ \(92%\)/)).toBeInTheDocument();
+});
+
+it('offers artillery any hex and names everyone in the blast', () => {
+  const { live, grid } = battle(0, 'Thumper Cannon');
+  const { attacker, target } = live.getSession().currentState.units;
+  render(<Screen live={live} grid={grid} hex={target.position} />);
+  fireEvent.click(screen.getByText('click hex'));
+
+  expect(screen.getByText('Shoot at Hex')).toBeInTheDocument();
+  expect(screen.getByTestId('artillery-blast')).toHaveTextContent(/Damage 5/);
+  expect(screen.getByTestId('artillery-blast')).not.toHaveTextContent(
+    /Your Side/,
+  );
+  fireEvent.click(screen.getByTestId('hex-attack-fire'));
+  expect(declared(live)[0]?.payload).toMatchObject({
+    targetKind: 'artillery',
+    hex: target.position,
+  });
+  // The rest of the unit's guns may still fire.
+  expect(live.getSession().currentState.units.attacker.lockState).toBe(
+    attacker.lockState,
+  );
 });

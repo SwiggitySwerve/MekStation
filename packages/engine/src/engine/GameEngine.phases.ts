@@ -27,6 +27,7 @@ import { gridWithUnitOccupants } from '@/utils/gameplay/movement/occupancy';
 import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runtimeCapability';
 import { entryAt } from '@/utils/indexed';
 
+import { withArtilleryOrder } from './aiArtillery';
 import { declareAuthoritativeAIAttack } from './aiAttackDeclaration';
 import { executeAuthoritativeAIMovement } from './aiMovementResolution';
 import { declareAIPhysicalAttack } from './aiPhysicalAttack';
@@ -195,10 +196,17 @@ export function runAttackPhase(
         compactRedundantEnrichment: true,
       });
     }
-    updatedSession = (atkEvt ? lockAttack : lockHeldFire)(
-      updatedSession,
-      unitId,
-    );
+    const shelled = grid
+      ? withArtilleryOrder({
+          session: updatedSession,
+          unitId,
+          weapons,
+          grid,
+          known: updatedSession.currentState.units,
+        })
+      : updatedSession;
+    const fires = atkEvt || shelled !== updatedSession;
+    updatedSession = (fires ? lockAttack : lockHeldFire)(shelled, unitId);
   }
 
   return updatedSession;

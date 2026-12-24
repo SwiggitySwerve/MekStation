@@ -11,13 +11,25 @@ import type {
   IWeaponAttack,
   IWeaponAttackData,
 } from '@/types/gameplay';
+import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
 
 import { GameEventType, GamePhase, RangeBracket } from '@/types/gameplay';
 
-import { consumeShotAmmo } from './ammoTracking';
-import { firesWithoutAmmo } from './ammoTracking';
+import { consumeShotAmmo, firesWithoutAmmo } from './ammoTracking';
 import { amsAsWeaponBlockedReason } from './amsEligibility';
-import { getLiveWeaponLegality } from './attackLegality';
+import {
+  artilleryDirectToHit,
+  directFireBlockedReason,
+} from './artillery/artilleryToHit';
+import { artilleryWeapon } from './artillery/artilleryWeapons';
+import {
+  declaredWeaponIdsForTurn,
+  getLiveWeaponLegality,
+} from './attackLegality';
+import {
+  primaryFireTargetThisTurn,
+  secondaryTargetForPosition,
+} from './attackTargets';
 import { lbxAmmunition } from './autocannonModes';
 import { roundsPerShot } from './clusterWeapons';
 import { airborneTerrainFeaturesFromSession } from './combatAirborneTerrain';
@@ -60,6 +72,9 @@ import {
   filterWeaponsInMountArc,
 } from './weaponMountFiringArc';
 
+/** The log hex fire reads: a player's battle or the simulator's copy. */
+export type IHexFireLog = ICombatLog & Partial<Pick<IGameSession, 'units'>>;
+
 export interface IHexAttackOrder {
   readonly attackerId: string;
   readonly hex: IHexCoordinate;
@@ -83,7 +98,7 @@ export interface IHexAttackPreview {
 }
 
 interface IHexAttackContext {
-  readonly session: IGameSession;
+  readonly session: IHexFireLog;
   readonly grid: IHexGrid;
   readonly attackerId: string;
   readonly hex: IHexCoordinate;
@@ -94,12 +109,20 @@ interface IHexAttackContext {
   readonly chosenWeaponIds?: readonly string[];
 }
 
+/** Why a gun is no part of an artillery order, and the reverse. */
+export const NOT_ARTILLERY = 'Not artillery';
+export const ARTILLERY_ONLY_AT_HEX = 'Artillery fires at the whole hex';
+
 /** The ammunition family a shot draws from, as the resolver does. */
 export function hexShotAmmoFamily(
   weaponId: string,
   weaponName: string,
   ammoState: Parameters<typeof mmlAmmunition>[3],
 ): string {
+  // By its bare name the Long Tom would draw the Long Tom Cannon's rounds.
+  const artillery = artilleryWeapon(weaponId, weaponName);
+  if (artillery?.kind === 'piece' && /^long tom$/i.test(weaponName))
+    return 'Long Tom Artillery';
   return (
     mmlAmmunition(weaponId, weaponName, undefined, ammoState) ??
     lbxAmmunition(weaponId, weaponName, undefined) ??
@@ -125,9 +148,15 @@ function unitBlockedReason(context: IHexAttackContext): string | undefined {
   if (unit.isEvading) return 'An evading unit cannot fire';
   if (unit.sprintedThisTurn) return 'A sprinting unit cannot fire';
   const kind = unit.combatState?.kind;
-  if (kind === 'aero' || kind === 'platoon' || kind === 'squad')
-    return 'Infantry and aircraft cannot shoot at a hex';
-  if (!hexTargetKinds(grid.hexes.get(coordToKey(hex))).includes(targetKind))
+  if (kind === 'aero' || kind === 'squad')
+    return 'Battle armor and aircraft cannot shoot at a hex';
+  if (targetKind === 'artillery') {
+    if (!grid.hexes.has(coordToKey(hex))) return 'That hex is off the map';
+  } else if (kind === 'platoon')
+    return 'Infantry only fires field artillery at a hex';
+  else if (
+    !hexTargetKinds(grid.hexes.get(coordToKey(hex))).includes(targetKind)
+  )
     return `No ${targetKind} in that hex`;
   if (hexDistance(unit.position, hex) === 0)
     return 'A unit cannot shoot at its own hex';
@@ -138,22 +167,34 @@ function weaponBlockedReason(
   context: IHexAttackContext,
   weapon: IWeaponAttack,
   distance: number,
+  hasSight: boolean,
 ): string | undefined {
   const { attackerId, grid, hex, session, unitWeapons } = context;
   const unit = session.currentState.units[attackerId];
   if (!unit) return 'This unit cannot fire';
   const identity = { id: weapon.weaponId, name: weapon.weaponName };
+  const artillery = artilleryWeapon(weapon.weaponId, weapon.weaponName);
+  if (context.targetKind === 'artillery') {
+    if (!artillery) return NOT_ARTILLERY;
+  } else if (artillery) return ARTILLERY_ONLY_AT_HEX;
+  if (declaredWeaponIdsForTurn(session, attackerId).includes(weapon.weaponId))
+    return 'Already fired this turn';
   const ams = amsAsWeaponBlockedReason(weapon.weaponId, weapon.weaponName);
   if (ams) return ams;
   const live = getLiveWeaponLegality(weapon, unit, { roster: unitWeapons });
   if (!live.legal) return live.details;
   if (!(weapon.damage > 0) || isTagDesignatorWeapon(identity))
     return 'Does no damage to terrain';
-  if (
-    getWeaponRangeBracket(distance, weaponRangeProfile(weapon)) ===
-    RangeBracket.OutOfRange
-  )
-    return 'Out of range';
+  const bracket = getWeaponRangeBracket(distance, weaponRangeProfile(weapon));
+  if (artillery) {
+    const refused = directFireBlockedReason(
+      artillery,
+      distance,
+      bracket,
+      hasSight,
+    );
+    if (refused) return refused;
+  } else if (bracket === RangeBracket.OutOfRange) return 'Out of range';
   if (
     !filterWeaponsInMountArc(
       attackerArcContextFromUnitState(attackerId, unit),
@@ -163,12 +204,15 @@ function weaponBlockedReason(
     ).length
   )
     return 'Out of arc';
-  const water = representedWaterAttackInvalidStateForWeapon({
-    grid,
-    attackerPosition: unit.position,
-    targetPosition: hex,
-    weapon,
-  });
+  // A blast reaches under water.
+  const water =
+    !artillery &&
+    representedWaterAttackInvalidStateForWeapon({
+      grid,
+      attackerPosition: unit.position,
+      targetPosition: hex,
+      weapon,
+    });
   if (water) return water.details;
   const hullDown =
     hullDownLegWeaponBlockedReason(unit.hullDown, weapon) ??
@@ -210,7 +254,8 @@ export function previewHexAttack(
   });
   const blocked = unitBlockedReason(context);
   if (blocked || !unit) return refused(blocked ?? 'This unit cannot fire');
-  const gunnery = session.units.find((u) => u.id === attackerId)?.gunnery;
+  const gunnery =
+    session.units?.find((u) => u.id === attackerId)?.gunnery ?? unit.gunnery;
   if (gunnery === undefined) return refused('This unit cannot fire');
   const sight = calculateOccupiedLOS(
     resolveSessionCombatLineOfSightContext(session, grid),
@@ -220,9 +265,19 @@ export function previewHexAttack(
     coordToKey(hex),
     session.currentState.units,
   );
-  if (!sight.hasLOS) return refused('No line of sight to that hex');
+  if (!sight.hasLOS && targetKind !== 'artillery')
+    return refused('No line of sight to that hex');
 
-  const terrain = interveningTerrainModifiers(sight.interveningTerrainEffects);
+  // Artillery needs no sight and is only hindered by what it sees through.
+  const terrain = sight.hasLOS
+    ? interveningTerrainModifiers(sight.interveningTerrainEffects)
+    : [];
+  const secondaryTarget = secondaryTargetForPosition(
+    attackerArcContextFromUnitState(attackerId, unit),
+    hex,
+    coordToKey(hex),
+    primaryFireTargetThisTurn(session, attackerId),
+  );
   const attacks = buildWeaponAttacks(
     unitWeapons.map((weapon) => weapon.id),
     unitWeapons,
@@ -233,7 +288,7 @@ export function previewHexAttack(
   const reasons = new Map(
     attacks.map((weapon) => [
       weapon.weaponId,
-      weaponBlockedReason(context, weapon, distance),
+      weaponBlockedReason(context, weapon, distance, sight.hasLOS),
     ]),
   );
   const proneFire = {
@@ -262,7 +317,7 @@ export function previewHexAttack(
         location: weapon.location,
       },
       coordToKey(hex),
-      undefined,
+      secondaryTarget,
       {
         volley: [weapon],
         terrainFeatures: airborneTerrainFeaturesFromSession(
@@ -278,8 +333,7 @@ export function previewHexAttack(
       { id: weapon.weaponId, name: weapon.weaponName },
       { isIndirect: false, optionalRules: session.config.optionalRules },
     );
-    const toHit = hexTargetToHit({
-      kind: targetKind,
+    const aim = {
       rules: session.currentState.rangedRules,
       attacker: pods.length
         ? {
@@ -292,12 +346,19 @@ export function previewHexAttack(
       minRange: weapon.minRange,
       weaponId: weapon.weaponId,
       interveningTerrain: terrain,
-    });
+    };
+    const artillery = artilleryWeapon(weapon.weaponId, weapon.weaponName);
+    let toHit;
+    if (targetKind !== 'artillery')
+      toHit = hexTargetToHit({ ...aim, kind: targetKind });
+    else if (artillery)
+      toHit = artilleryDirectToHit({ ...aim, kind: artillery.kind });
+    else return { ...named, blocked: NOT_ARTILLERY };
     return {
       ...named,
       shot: {
         ...named,
-        damage: weapon.damage,
+        damage: artillery?.damage ?? weapon.damage,
         heat: weapon.heat,
         ...(weapon.guidance ? { guidance: weapon.guidance } : {}),
         toHitNumber: toHit.toHitNumber,
@@ -310,7 +371,7 @@ export function previewHexAttack(
 
 /**
  * Declare the unit's fire at a hex and lock it: it fires at nothing else this
- * turn. A weapon that cannot make the shot refuses the whole order.
+ * turn. After artillery the unit may still fire its other weapons.
  */
 export function declareHexAttack(
   session: IGameSession,
@@ -318,8 +379,24 @@ export function declareHexAttack(
   unitWeapons: readonly IWeapon[],
   grid: IHexGrid,
 ): IGameSession {
+  assertActiveUnit(session, order.attackerId);
+  const declared = appendHexAttack(session, order, unitWeapons, grid);
+  return order.targetKind === 'artillery'
+    ? declared
+    : lockAttack(declared, order.attackerId);
+}
+
+/**
+ * Add a checked order to a log. A weapon that cannot make the shot refuses the
+ * whole order.
+ */
+export function appendHexAttack<Log extends IHexFireLog>(
+  session: Log,
+  order: IHexAttackOrder,
+  unitWeapons: readonly IWeapon[],
+  grid: IHexGrid,
+): Log {
   const { attackerId, hex, targetKind, weaponIds } = order;
-  assertActiveUnit(session, attackerId);
   const preview = previewHexAttack({
     session,
     grid,
@@ -342,7 +419,7 @@ export function declareHexAttack(
     throw new GameplayActionRefused(
       preview.blocked ?? 'Invalid weapon selection for that hex',
     );
-  const declared = appendEvent(session, {
+  return appendEvent(session, {
     ...createEventBase(
       session.id,
       session.events.length,
@@ -359,5 +436,4 @@ export function declareHexAttack(
       weaponAttacks: accepted,
     },
   });
-  return lockAttack(declared, attackerId);
 }

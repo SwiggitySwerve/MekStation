@@ -184,6 +184,8 @@ export interface IVehicleResolveDamageOptions {
   readonly armoredMotiveSystem?: boolean;
   /** Physical attacks and falls do their full damage to a rotor. */
   readonly physical?: boolean;
+  /** An artillery blast. */
+  readonly areaEffect?: boolean;
   /** An energy weapon's hit, which reflective armor halves. */
   readonly energy?: boolean;
   /** An armor-piercing round, which hardened armor does not reduce. */
@@ -231,9 +233,11 @@ export function motiveRollFor(
 /** What the hit is to the armor it strikes. */
 function vehicleHitKind({
   physical,
+  areaEffect,
   energy,
   armorPiercing,
 }: IVehicleResolveDamageOptions): ArmorHitKind | undefined {
+  if (areaEffect) return 'area-effect';
   if (physical) return 'physical';
   if (armorPiercing) return 'armor-piercing';
   return energy ? 'energy' : undefined;

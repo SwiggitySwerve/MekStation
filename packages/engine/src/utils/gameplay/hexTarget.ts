@@ -30,7 +30,10 @@ import { rangedTargetNumber } from './toHit/aggregation';
 import { calculateToHit } from './toHit/calculate';
 
 /** MegaMek's TYPE_HEX_CLEAR and TYPE_BUILDING targets (Targetable.java:48-50). */
-export type HexTargetKind = 'woods' | 'building';
+export type TerrainTargetKind = 'woods' | 'building';
+
+/** Artillery is aimed at any hex and hits all of it (artillery/RULES.md). */
+export type HexTargetKind = TerrainTargetKind | 'artillery';
 
 /** Terrain factor of untouched woods (Terrains.java:591-598). */
 const LIGHT_WOODS_FACTOR = 50;
@@ -55,7 +58,7 @@ function isTargetableBuilding(feature: ITerrainFeature): boolean {
 /** What of this hex a weapon can be aimed at; empty for open ground. */
 export function hexTargetKinds(
   hex: IHex | undefined,
-): readonly HexTargetKind[] {
+): readonly TerrainTargetKind[] {
   if (!hex) return [];
   const features = terrainFeaturesFromString(hex.terrain);
   return [
@@ -107,7 +110,7 @@ export function damagedWoodsTerrain(
 export function computeHexTargetTerrainChange(options: {
   readonly grid: IHexGrid;
   readonly hex: IHexCoordinate;
-  readonly kind: HexTargetKind;
+  readonly kind: TerrainTargetKind;
   readonly damage: number;
   readonly attackerId: string;
 }): ITerrainChangedPayload | undefined {
@@ -137,7 +140,7 @@ export function computeHexTargetTerrainChange(options: {
 
 /** Every projectile lands: clearing woods, or a building next door (WeaponHandler.java:1933-1939). */
 export function hexTargetAllShotsHit(
-  kind: HexTargetKind,
+  kind: TerrainTargetKind,
   distance: number,
 ): boolean {
   return kind === 'woods' || distance <= 1;
@@ -150,7 +153,7 @@ export function hexTargetAllShotsHit(
  * target number 2, which every roll meets.
  */
 export function hexTargetToHit(input: {
-  readonly kind: HexTargetKind;
+  readonly kind: TerrainTargetKind;
   readonly attacker: IAttackerState;
   readonly rules?: RangedRules;
   readonly range: number;

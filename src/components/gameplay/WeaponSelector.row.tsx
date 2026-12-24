@@ -26,10 +26,10 @@ import type { WeaponFireMode } from '@/types/gameplay';
 import type { IWeapon } from '@/types/gameplay/CombatWeaponTypes';
 
 import { Badge } from '@/components/ui/Badge';
-import { isAMSMount } from '@/utils/gameplay/amsEligibility';
 import { type IAttackPreview } from '@/utils/gameplay/toHit/preview';
 
 import { HeatSign } from './HeatSign';
+import { unaimedMount } from './unaimedMount';
 import { WeaponModeControl } from './WeaponModeControl';
 import { PreviewColumns } from './WeaponSelector.preview';
 import {
@@ -89,8 +89,8 @@ function WeaponRow({
   const insideMinimumRange = minimumRangePenalty > 0;
 
   // Listed with its ammunition, but it chooses its own targets.
-  const automatic = isAMSMount(weapon.id, weapon.name);
-  const disabled = automatic || destroyed || noAmmo || outOfRange;
+  const automatic = unaimedMount(weapon.id, weapon.name);
+  const disabled = automatic !== undefined || destroyed || noAmmo || outOfRange;
 
   return (
     <li
@@ -185,7 +185,7 @@ function WeaponRow({
             variant="muted"
             data-testid={`weapon-automatic-${weapon.id}`}
           >
-            Fires Automatically
+            {automatic.label}
           </Badge>
         )}
         {!destroyed && !outOfRange && insideMinimumRange && (

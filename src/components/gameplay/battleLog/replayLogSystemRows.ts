@@ -71,9 +71,16 @@ const rolled = (roll: number, target?: number): string =>
   rollComparison(roll, target).trim();
 
 /** The ground a shot was aimed at, with its hex. */
-const ground = (kind: 'woods' | 'building', hex: IHexCoordinate) => ({
-  name: `${kind === 'woods' ? 'Woods' : 'Building'} ${hex.q},${hex.r}`,
+const GROUND = { woods: 'Woods', building: 'Building', artillery: 'Hex' };
+const ground = (kind: keyof typeof GROUND, hex: IHexCoordinate) => ({
+  name: `${GROUND[kind]} ${hex.q},${hex.r}`,
 });
+
+/** An artillery shell that misses still lands somewhere. */
+function missText({ targetKind, landed }: IHexAttackResolvedPayload): string {
+  if (landed) return `Landed ${landed.q},${landed.r}`;
+  return targetKind === 'artillery' ? 'Off the Map' : 'Miss';
+}
 
 /** An order that switches one device; the other equipment orders keep their sentence. */
 function switchedRow(
@@ -171,7 +178,7 @@ function buildRow(
         text: p.weaponName,
         target: ground(p.targetKind, p.hex),
         roll: rolled(p.roll, p.toHitNumber),
-        result: p.hit ? `Damage ${p.damage}` : 'Miss',
+        result: p.hit ? `Damage ${p.damage}` : missText(p),
         muted: !p.hit,
       };
     }

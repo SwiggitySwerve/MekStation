@@ -18,7 +18,9 @@ import type { CombatLocation } from '@/types/gameplay/CombatLocationTypes';
 import type {
   IAttackDeclaredPayload,
   IAttackInvalidPayload,
+  IWeaponAttackData,
 } from '@/types/gameplay/GameSessionAttackEvents';
+import type { IHexAttackDeclaredPayload } from '@/types/gameplay/GameSessionHexAttackEvents';
 import type {
   IGameSession,
   IUnitGameState,
@@ -45,6 +47,7 @@ import {
 } from './criticalWeaponIdentity';
 import { tagTargetBlockedReason } from './designatorMarkers';
 import { stealthSecondaryTargetBlockedReason } from './electronicWarfare/fromUnits';
+import { coordToKey } from './hexMath';
 import { normalizeWeaponMountLocation } from './hullDownRestrictions';
 import {
   indirectWithDirectLosBlockedReason,
@@ -526,12 +529,39 @@ export function* declaredAttacksForTurn(
   }
 }
 
+/** The turn's fire at units and hexes in order; a hex goes by its key. */
+export function* declaredFireForTurn(
+  session: Pick<IGameSession, 'events' | 'currentState'>,
+  attackerId: string,
+): Generator<{
+  readonly targetId: string;
+  readonly weapons: readonly string[];
+  readonly weaponAttacks?: readonly IWeaponAttackData[];
+}> {
+  for (const event of session.events) {
+    if (event.turn !== session.currentState.turn) continue;
+    if (event.type === GameEventType.AttackDeclared) {
+      const payload = event.payload as IAttackDeclaredPayload;
+      if (payload.attackerId === attackerId) yield payload;
+    } else if (event.type === GameEventType.HexAttackDeclared) {
+      const { hex, weaponAttacks, ...shot } =
+        event.payload as IHexAttackDeclaredPayload;
+      if (shot.attackerId === attackerId)
+        yield {
+          targetId: coordToKey(hex),
+          weapons: weaponAttacks.map(({ weaponId }) => weaponId),
+          weaponAttacks,
+        };
+    }
+  }
+}
+
 /** Every weapon the unit has declared this turn, in order. */
 export function declaredWeaponIdsForTurn(
   session: Pick<IGameSession, 'events' | 'currentState'>,
   attackerId: string,
 ): readonly string[] {
-  return [...declaredAttacksForTurn(session, attackerId)].flatMap(
+  return [...declaredFireForTurn(session, attackerId)].flatMap(
     ({ weapons }) => weapons,
   );
 }
@@ -583,7 +613,7 @@ export function evaluateAttackDeclaration(input: {
   if (!targetOnField.onField) {
     return invalidTargetFailure(targetOnField.details!, input.weaponIds[0]);
   }
-  const [first] = declaredAttacksForTurn(input.session, input.attackerId);
+  const [first] = declaredFireForTurn(input.session, input.attackerId);
   const unavailable =
     nativeDamageTargetBlockedReason(input.targetUnit) ??
     stealthSecondaryTargetBlockedReason(

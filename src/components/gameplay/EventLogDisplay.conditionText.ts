@@ -114,6 +114,19 @@ function condition<TPayload>(
   };
 }
 
+const HEX_TARGET: Record<IHexAttackResolvedPayload['targetKind'], string> = {
+  woods: 'woods at',
+  building: 'building at',
+  artillery: 'hex',
+};
+
+/** What a shot at a hex did; an artillery shell that misses lands elsewhere. */
+function hexShotEffect(p: IHexAttackResolvedPayload): string {
+  if (p.hit) return ` for ${p.damage}`;
+  if (p.landed) return ` and landed at ${p.landed.q},${p.landed.r}`;
+  return p.targetKind === 'artillery' ? ' and landed off the map' : '';
+}
+
 const words = (value: string): string => value.replace(/[_-]/g, ' ');
 
 const objectiveSide = (side: ObjectiveSide): string => {
@@ -291,13 +304,13 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
   [GameEventType.HexAttackDeclared]: condition<IHexAttackDeclaredPayload>(
     'Shooting at a hex',
     (p, name) =>
-      `${name(p.attackerId)} shoots at the ${p.targetKind} at ${p.hex.q},${p.hex.r}`,
+      `${name(p.attackerId)} shoots at the ${HEX_TARGET[p.targetKind]} ${p.hex.q},${p.hex.r}`,
     'attackerId',
   ),
   [GameEventType.HexAttackResolved]: condition<IHexAttackResolvedPayload>(
     'Shot at a hex',
     (p, name) =>
-      `${name(p.attackerId)}: ${p.weaponName} ${p.hit ? `hit the ${p.targetKind} at ${p.hex.q},${p.hex.r} for ${p.damage}` : `missed the ${p.targetKind} at ${p.hex.q},${p.hex.r}`}${rollComparison(p.roll, p.toHitNumber)}`,
+      `${name(p.attackerId)}: ${p.weaponName} ${p.hit ? 'hit' : 'missed'} the ${HEX_TARGET[p.targetKind]} ${p.hex.q},${p.hex.r}${hexShotEffect(p)}${rollComparison(p.roll, p.toHitNumber)}`,
     'attackerId',
   ),
   [GameEventType.SpottingDeclared]: condition<ISpottingDeclaredPayload>(

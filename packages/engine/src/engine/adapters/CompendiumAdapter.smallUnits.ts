@@ -318,7 +318,7 @@ export function adaptInfantryConstruction(
     if (item.location !== 'FIELD_GUNS' || isAmmunition(item)) continue;
     const data = getWeaponData(item.id);
     const gun = { id: item.id, location: PLATOON_LOCATION };
-    // `extractWeapons` also refuses a known weapon it cannot fire (Long Tom).
+    // `extractWeapons` also refuses a known weapon it cannot fire.
     if (!data || extractWeapons([gun], definition.id, {}).length === 0)
       unresolvedWeapons.push(item.id);
     else

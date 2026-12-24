@@ -41,6 +41,7 @@ import { physicalAttackLimit } from '@/utils/gameplay/physicalTiming';
 import { viewerKnownSessionUnits } from '@/utils/gameplay/viewerVisibility';
 import { entryAt } from '@/utils/indexed';
 
+import { withArtilleryOrder } from './aiArtillery';
 import { declareAuthoritativeAIAttack } from './aiAttackDeclaration';
 import { giveGearOrder } from './aiGearOrders';
 import { prefersLegAttack } from './aiLegAttack';
@@ -314,7 +315,16 @@ function runInteractiveSessionWeaponAI(
         }),
       );
     }
-    setSession((atkEvt ? lockAttack : lockHeldFire)(session, unitId));
+    const shelled = withArtilleryOrder({
+      session,
+      unitId,
+      weapons,
+      grid: context.grid,
+      known: viewerKnownSessionUnits(session, context.grid, context.side),
+    });
+    const fires = atkEvt || shelled !== session;
+    if (shelled !== session) setSession(shelled);
+    setSession((fires ? lockAttack : lockHeldFire)(session, unitId));
   }
 }
 

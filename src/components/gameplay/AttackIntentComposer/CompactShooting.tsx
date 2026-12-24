@@ -29,6 +29,7 @@ import type {
 } from './composer.types';
 import type { TwistControlProps } from './TwistControl';
 
+import { ArtilleryOrderButton } from '../ArtilleryOrderButton';
 import { useBattleSurface } from '../compactBattle/BattleSurface';
 import { MapMenuOrders, type IMapMenuItem } from '../compactBattle/MapMenu';
 import { shortUnitLabels } from '../TacticalTurnRail/TacticalTurnRail.labels';
@@ -326,6 +327,7 @@ export function CompactShooting(
         />
       )}
       <div className={styles.queue} data-map-fit-inset>
+        <ArtilleryOrderButton context={context} targetId={target} />
         {aimControl && <AimControl aim={aimControl} />}
         {selected && <WeaponAimControl row={selected} prefix="This Shot" />}
         {selected && <WeaponCallControl row={selected} />}

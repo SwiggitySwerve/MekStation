@@ -25,7 +25,6 @@ import React, { useMemo, useState } from 'react';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { Notice } from '@/components/ui/Notice';
 import { RangeBracket } from '@/types/gameplay';
-import { isAMSMount } from '@/utils/gameplay/amsEligibility';
 import { weaponRangeProfile } from '@/utils/gameplay/range';
 import { forecastWeaponRange } from '@/utils/gameplay/toHit/forecast';
 import {
@@ -35,6 +34,7 @@ import {
 
 import type { WeaponSelectorProps } from './WeaponSelector.types';
 
+import { unaimedMount } from './unaimedMount';
 import { bracketLabelForProjection } from './WeaponSelector.range';
 import { WeaponRow } from './WeaponSelector.row';
 import { PreviewToggle } from './WeaponSelectorPreviewToggle';
@@ -174,7 +174,8 @@ export function WeaponSelector({
             data-testid="weapon-selector-count"
           >
             ({selectedCount}/
-            {weapons.filter((w) => !isAMSMount(w.id, w.name)).length} selected)
+            {weapons.filter((w) => !unaimedMount(w.id, w.name)).length}{' '}
+            selected)
           </span>
         </button>
         {onTogglePreview && (

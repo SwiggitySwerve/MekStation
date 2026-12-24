@@ -6,6 +6,7 @@ import {
   selectedAmmoWeaponType,
 } from '@/utils/gameplay/ammoTracking/weapons';
 import { isAMSMount } from '@/utils/gameplay/amsEligibility';
+import { artilleryWeapon } from '@/utils/gameplay/artillery/artilleryWeapons';
 import { applyLiveWeaponLegalityToWeapons } from '@/utils/gameplay/attackLegality';
 import { tracksHeat } from '@/utils/gameplay/damage/plasmaCannon';
 import {
@@ -75,7 +76,7 @@ function applyUnitWeaponLocationsToWeapons(
  * Heat the working sinks remove each turn, less what engine damage and stealth
  * armor add. Below zero the unit heats up even when it holds its fire.
  */
-function heatDissipationForAI(unit: IUnitGameState): number {
+export function heatDissipationForAI(unit: IUnitGameState): number {
   return (
     workingHeatSinkCapacity(
       unit.heatSinks ?? BASE_HEAT_SINKS,
@@ -158,6 +159,8 @@ export function projectAIUnit(
         applyLiveWeaponLegalityToWeapons(unit, locatedWeapons)
           // An anti-missile system only shoots down missiles.
           .filter((weapon) => !isAMSMount(weapon.id, weapon.name))
+          // Artillery fires at hexes: `artilleryOrders.ts`.
+          .filter((weapon) => !artilleryWeapon(weapon.id, weapon.name))
           // It does no damage, and the computer does not plan around a mark.
           .filter((weapon) => !isTagDesignatorWeapon(weapon))
           .map((weapon) => workingMachineGunArray(weapon, locatedWeapons, unit))

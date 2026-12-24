@@ -25,9 +25,14 @@ type SpecialArmor = 'hardened' | 'ferrolamellor';
 /**
  * What a hit is, where armor cares: a hit of an energy or heat weapon, an
  * impact such as a punch, a kick, a charge or a fall (HitData.java:231-233), or
- * an armor-piercing round (ACAPHandler.java:66). Every other hit has no kind.
+ * an armor-piercing round (ACAPHandler.java:66), or an artillery blast. Every
+ * other hit has no kind.
  */
-export type ArmorHitKind = 'energy' | 'physical' | 'armor-piercing';
+export type ArmorHitKind =
+  | 'energy'
+  | 'physical'
+  | 'armor-piercing'
+  | 'area-effect';
 
 /** Armor type names per location, in catalog or display spelling. */
 export type ArmorTypeByLocation = Readonly<Record<string, string>>;
@@ -124,8 +129,12 @@ export function absorbWithArmor(
       armorPhaseDamage: armorDamage,
     };
   }
-  if (hitKind === 'physical' && resistance === 'reflective') {
-    // An impact hurts more, by up to half the armor left (:3520-3534).
+  if (
+    (hitKind === 'physical' || hitKind === 'area-effect') &&
+    resistance === 'reflective'
+  ) {
+    // An impact or a blast hurts more, by up to half the armor left
+    // (:3520-3547).
     const raised = damage + Math.min(damage, Math.floor(armor / 2));
     if (armor >= raised) {
       return {

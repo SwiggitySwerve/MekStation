@@ -10,7 +10,7 @@ import type {
   ISecondaryTarget,
 } from '@/types/gameplay';
 
-import { declaredAttacksForTurn } from './attackLegality';
+import { declaredAttacksForTurn, declaredFireForTurn } from './attackLegality';
 import { isTagDesignatorWeapon } from './designatorMarkers';
 import {
   attackerArcContextFromUnitState,
@@ -33,10 +33,10 @@ export function primaryTargetThisTurn(
  * (gameSessionAttackResolution.designators.ts), so a TAG shot fixes none.
  */
 export function primaryFireTargetThisTurn(
-  session: IGameSession,
+  session: Pick<IGameSession, 'events' | 'currentState'>,
   attackerId: string,
 ): string | undefined {
-  for (const { targetId, weaponAttacks } of declaredAttacksForTurn(
+  for (const { targetId, weaponAttacks } of declaredFireForTurn(
     session,
     attackerId,
   )) {

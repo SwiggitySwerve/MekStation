@@ -102,14 +102,6 @@ export function extractWeapons(
       podName(sourceWeaponId)
     )
       continue;
-    // The Long Tom artillery piece resolves to the Long Tom Cannon, another
-    // gun (LongTom.java, not LongTomCannon.java). MegaMek fires the piece
-    // directly only at 7 to 17 hexes, with its own to-hit and area damage
-    // (ComputeToHitIsImpossible.java:1190-1201), which no battle here
-    // resolves. Its ammunition stays aboard.
-    if (/^is(?:primitive)?longtom(?:-registry)?(?::|$)/i.test(sourceWeaponId))
-      continue;
-
     const canonicalId = canonicalizeWeaponId(sourceWeaponId);
     const catalogData = getWeaponData(sourceWeaponId);
     if (!catalogData) {

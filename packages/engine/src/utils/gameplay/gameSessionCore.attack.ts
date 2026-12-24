@@ -4,6 +4,7 @@ import { GamePhase } from '@/types/gameplay';
 import { itemAt } from '@/utils/indexed';
 
 import { amsAsWeaponBlockedReason } from './amsEligibility';
+import { artilleryAsGunBlockedReason } from './artillery/artilleryWeapons';
 import {
   evaluateAttackDeclaration,
   declaredWeaponIdsForTurn,
@@ -141,10 +142,9 @@ function getAttackParticipants(
     roster: context.attackerRoster ?? context.weapons,
   };
   for (const weapon of context.weapons) {
-    const amsReason = amsAsWeaponBlockedReason(
-      weapon.weaponId,
-      weapon.weaponName,
-    );
+    const amsReason =
+      amsAsWeaponBlockedReason(weapon.weaponId, weapon.weaponName) ??
+      artilleryAsGunBlockedReason(weapon.weaponId, weapon.weaponName);
     if (amsReason)
       return appendAttackInvalid(
         session,

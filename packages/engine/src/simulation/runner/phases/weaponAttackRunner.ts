@@ -17,6 +17,10 @@ import type { IViolation } from '../../invariants/types';
 import { toAIUnitState } from '../SimulationRunnerSupport';
 import { createD6Roller, resetPhaseDamage } from './utils';
 import { assignRunnerAMS } from './weaponAttackAMS';
+import {
+  declareRunnerArtillery,
+  resolveRunnerArtillery,
+} from './weaponAttackArtillery';
 import { clearRunnerJams } from './weaponAttackJams';
 import { createWeaponAttackManifestResolver } from './weaponAttackManifest';
 import {
@@ -114,7 +118,7 @@ export function runAttackPhase(options: {
       environmentalConditions,
       optionalRules,
     });
-    currentState = declared.state;
+    currentState = declareRunnerArtillery(declared.state, options, unitId);
     shots.push(...declared.shots);
   }
   currentState = clearRunnerJams(currentState, events, gameId, d6Roller);
@@ -122,6 +126,7 @@ export function runAttackPhase(options: {
     resolveDeclaredWeaponShot,
     currentState,
   );
+  currentState = resolveRunnerArtillery(currentState, options, d6Roller);
 
   violations.push(...invariantRunner.runAll(currentState));
   return currentState;

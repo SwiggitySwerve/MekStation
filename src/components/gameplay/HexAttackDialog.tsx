@@ -1,6 +1,6 @@
 /**
- * Pick the woods or the building of a clicked hex as the selected unit's
- * target. Every weapon, its target number and why it cannot fire come from
+ * Pick the woods or the building of a clicked hex, or the hex itself for
+ * artillery, as the selected unit's target. Every weapon, its target number and why it cannot fire come from
  * the engine's `previewHexAttack`, the same check the order goes through.
  */
 import React, { useCallback, useState } from 'react';
@@ -12,16 +12,41 @@ import { Button } from '@/components/ui/Button';
 import { Checkbox } from '@/components/ui/Checkbox';
 import { Dialog } from '@/components/ui/Dialog';
 import { useGameplaySelector } from '@/stores/useGameplayStore';
-import { previewHexAttack } from '@/utils/gameplay/hexAttack';
+import { artilleryWeapon } from '@/utils/gameplay/artillery/artilleryWeapons';
+import { unitsInBlast } from '@/utils/gameplay/artillery/blastDamage';
+import {
+  ARTILLERY_ONLY_AT_HEX,
+  NOT_ARTILLERY,
+  previewHexAttack,
+  type IHexAttackPreview,
+  type IHexWeaponOption,
+} from '@/utils/gameplay/hexAttack';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 import { hexTargetKinds } from '@/utils/gameplay/hexTarget';
 import { hasGunneryAptitude } from '@/utils/gameplay/naturalAptitude';
 import { getTwoD6HitProbability } from '@/utils/gameplay/toHit/forecast';
+import { viewerKnownSessionUnits } from '@/utils/gameplay/viewerVisibility';
 
 const KIND_LABEL: Record<HexTargetKind, string> = {
   woods: 'Woods',
   building: 'Building',
+  artillery: 'Hex',
 };
+
+/** What of the hex this unit may aim at; artillery comes first. */
+function targetKinds(
+  weapons: readonly { readonly id: string; readonly name: string }[],
+  grid: IHexGrid | undefined,
+  hex: IHexCoordinate,
+): readonly HexTargetKind[] {
+  const tile = grid?.hexes.get(coordToKey(hex));
+  if (!tile) return [];
+  const artillery = weapons.some(({ id, name }) => artilleryWeapon(id, name));
+  return [
+    ...(artillery ? ['artillery' as const] : []),
+    ...hexTargetKinds(tile),
+  ];
+}
 
 interface IHexAttackDialogProps {
   readonly session: IGameSession;
@@ -31,7 +56,7 @@ interface IHexAttackDialogProps {
   readonly onClose: () => void;
 }
 
-function HexAttackDialog({
+export function HexAttackDialog({
   session,
   grid,
   attackerId,
@@ -40,13 +65,13 @@ function HexAttackDialog({
 }: IHexAttackDialogProps): React.ReactElement | null {
   const weaponsOf = useGameplaySelector((state) => state.hexAttackWeapons);
   const commit = useGameplaySelector((state) => state.commitHexAttack);
-  const kinds = hexTargetKinds(grid.hexes.get(coordToKey(hex)));
+  const unitWeapons = weaponsOf(attackerId);
+  const kinds = targetKinds(unitWeapons, grid, hex);
   const [chosenKind, setChosenKind] = useState<HexTargetKind | null>(null);
   const [left, setLeft] = useState<ReadonlySet<string>>(new Set());
   const kind = chosenKind ?? kinds[0];
   if (!kind) return null;
 
-  const unitWeapons = weaponsOf(attackerId);
   const preview = previewHexAttack({
     session,
     grid,
@@ -64,6 +89,11 @@ function HexAttackDialog({
   const weaponIds = preview.weapons
     .filter((weapon) => weapon.shot && !left.has(weapon.weaponId))
     .map((weapon) => weapon.weaponId);
+  const struck =
+    kind === 'artillery'
+      ? unitsStruck(session, grid, hex, preview, weaponIds)
+      : [];
+  const side = session.currentState.units[attackerId]?.side;
   const heat = preview.weapons
     .filter((weapon) => weaponIds.includes(weapon.weaponId))
     .reduce((sum, weapon) => sum + (weapon.shot?.heat ?? 0), 0);
@@ -114,43 +144,66 @@ function HexAttackDialog({
             {preview.blocked}
           </p>
         ) : (
-          preview.weapons.map(({ weaponId, weaponName, shot, blocked }) => {
-            const number = shot?.toHitNumber ?? 0;
-            return (
-              <Checkbox
-                key={weaponId}
-                label={weaponName}
-                disabled={!shot}
-                checked={weaponIds.includes(weaponId)}
-                onChange={(checked) => {
-                  const next = new Set(left);
-                  if (checked) next.delete(weaponId);
-                  else next.add(weaponId);
-                  setLeft(next);
-                }}
-                description={
-                  shot
-                    ? [
-                        number <= 2
-                          ? 'Always hits'
-                          : `To hit ${number}+ (${getTwoD6HitProbability(number, aptitude)}%)`,
-                        `Heat ${shot.heat}`,
-                        ...(shot.modifiers ?? [])
-                          .filter((modifier) => modifier.value !== 0)
-                          .map(
-                            ({ name, value }) =>
-                              `${name} ${value > 0 ? '+' : ''}${value}`,
-                          ),
-                      ].join(' · ')
-                    : blocked
-                }
-              />
-            );
-          })
+          preview.weapons
+            .filter(offered)
+            .map(({ weaponId, weaponName, shot, blocked }) => {
+              const number = shot?.toHitNumber ?? 0;
+              return (
+                <Checkbox
+                  key={weaponId}
+                  label={weaponName}
+                  disabled={!shot}
+                  checked={weaponIds.includes(weaponId)}
+                  onChange={(checked) => {
+                    const next = new Set(left);
+                    if (checked) next.delete(weaponId);
+                    else next.add(weaponId);
+                    setLeft(next);
+                  }}
+                  description={
+                    shot
+                      ? [
+                          number <= 2
+                            ? 'Always hits'
+                            : `To hit ${number}+ (${getTwoD6HitProbability(number, aptitude)}%)`,
+                          `Heat ${shot.heat}`,
+                          ...(shot.modifiers ?? [])
+                            .filter((modifier) => modifier.value !== 0)
+                            .map(
+                              ({ name, value }) =>
+                                `${name} ${value > 0 ? '+' : ''}${value}`,
+                            ),
+                        ].join(' · ')
+                      : blocked
+                  }
+                />
+              );
+            })
+        )}
+        {struck.length > 0 && (
+          <ul
+            aria-label="Units in the Blast"
+            data-testid="artillery-blast"
+            className="text-text-theme-primary flex flex-col gap-1 text-sm"
+          >
+            {struck.map(({ unitId, damage }) => (
+              <li key={unitId} className="flex justify-between gap-3">
+                <span>
+                  {session.units.find(({ id }) => id === unitId)?.name ??
+                    unitId}
+                  {session.currentState.units[unitId]?.side === side &&
+                    ' (Your Side)'}
+                </span>
+                <span>Damage {damage}</span>
+              </li>
+            ))}
+          </ul>
         )}
         <p className="text-text-theme-secondary text-xs">
           {weaponIds.length
-            ? `Heat ${heat}. This unit fires at nothing else this turn.`
+            ? kind === 'artillery'
+              ? `Heat ${heat}. A miss lands nearby. The other weapons may still fire.`
+              : `Heat ${heat}. This unit fires at nothing else this turn.`
             : 'No weapon chosen.'}
         </p>
       </div>
@@ -158,9 +211,33 @@ function HexAttackDialog({
   );
 }
 
+/** Artillery lists artillery and the other targets list the other guns. */
+function offered({ blocked }: IHexWeaponOption): boolean {
+  return blocked !== NOT_ARTILLERY && blocked !== ARTILLERY_ONLY_AT_HEX;
+}
+
+/** What the chosen shells do to the units the player sees, if they hit. */
+function unitsStruck(
+  session: IGameSession,
+  grid: IHexGrid,
+  hex: IHexCoordinate,
+  preview: IHexAttackPreview,
+  weaponIds: readonly string[],
+): readonly { readonly unitId: string; readonly damage: number }[] {
+  const units = viewerKnownSessionUnits(session, grid);
+  const total = new Map<string, number>();
+  for (const { weaponId, weaponName } of preview.weapons) {
+    const shell = artilleryWeapon(weaponId, weaponName);
+    if (!shell || !weaponIds.includes(weaponId)) continue;
+    for (const { unitId, damage } of unitsInBlast(units, shell, hex, grid))
+      total.set(unitId, (total.get(unitId) ?? 0) + damage);
+  }
+  return [...total].map(([unitId, damage]) => ({ unitId, damage }));
+}
+
 /**
  * Open the dialog when the player, ordering `attackerId`, clicks a hex with
- * woods or a building. The screen's own hex click still runs.
+ * woods or a building, or any hex with a unit that carries artillery. The screen's own hex click still runs.
  */
 export function useHexAttackPick(input: {
   readonly session: IGameSession;
@@ -178,13 +255,14 @@ export function useHexAttackPick(input: {
     readonly scope: string;
     readonly hex: IHexCoordinate;
   } | null>(null);
+  const weaponsOf = useGameplaySelector((state) => state.hexAttackWeapons);
   const click = useCallback(
     (hex: IHexCoordinate) => {
       onHexClick?.(hex);
-      if (attackerId && hexTargetKinds(grid?.hexes.get(coordToKey(hex))).length)
+      if (attackerId && targetKinds(weaponsOf(attackerId), grid, hex).length)
         setPicked({ scope, hex });
     },
-    [onHexClick, attackerId, grid, scope],
+    [onHexClick, attackerId, grid, scope, weaponsOf],
   );
   return {
     onHexClick: onHexClick && click,

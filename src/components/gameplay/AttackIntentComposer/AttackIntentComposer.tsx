@@ -36,6 +36,7 @@ import {
   type IAttackInvalidPayload,
 } from '@/types/gameplay';
 
+import { ArtilleryOrderButton } from '../ArtilleryOrderButton';
 import { useBattleSurface } from '../compactBattle/BattleSurface';
 import { AimControl } from './AimControl';
 import {
@@ -233,6 +234,11 @@ export function AttackIntentComposer({
                 className={`border-tactical-border bg-tactical-surface text-tactical-text min-h-11 rounded border px-1 text-xs lg:pointer-fine:min-h-7 ${FOCUS_RING}`}
               />
             )}
+            <ArtilleryOrderButton
+              context={context}
+              targetId={attackIntent.focusedTargetId}
+              className={`border-tactical-border bg-tactical-surface-raised text-tactical-text min-h-11 rounded border px-2 text-xs font-semibold disabled:opacity-60 lg:pointer-fine:min-h-7 ${FOCUS_RING}`}
+            />
             <div className="ml-auto max-w-full min-w-0">
               {turrets ? (
                 turrets.map((turret) => (
