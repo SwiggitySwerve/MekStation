@@ -132,6 +132,9 @@ const DISMOUNTED_BY: Record<ISwarmDismountedPayload['cause'], string> = {
   go_prone_dislodgement: 'knocked loose',
   squad_destroyed: 'squad destroyed',
   target_destroyed: 'target destroyed',
+  let_go: 'let go',
+  host_jumped: 'thrown off by the jump',
+  host_fell: 'thrown off by the fall',
 };
 
 const COMMAND_CHANGED_BY: Record<IUnitControlChangedPayload['reason'], string> =

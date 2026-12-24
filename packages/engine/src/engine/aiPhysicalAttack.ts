@@ -25,6 +25,7 @@ import {
 } from '@/utils/gameplay/physicalTiming';
 import { mayGiveUnitOrder, giveUnitOrder } from '@/utils/gameplay/unitOrders';
 
+import { rankAntiMekAttacks, smallUnitMeleeTypes } from './aiLegAttack';
 import { toAIUnitState } from './GameEngine.helpers';
 import { canUnitAct } from './GameEngine.phaseGuards';
 import { buildEnginePhysicalContext } from './InteractiveSession.physicalAttackContext';
@@ -88,27 +89,46 @@ export function chooseAIPhysicalAttack(
   const early = isEarlyPhysical(session.currentState)
     ? movementAttack(unit)
     : null;
-  return input.botPlayer.playPhysicalAttackPhase(
-    toAIUnitState(
-      unit,
-      input.weaponsByUnit.get(unit.id) ?? [],
-      input.gunneryByUnit.get(unit.id) ?? 4,
-    ),
-    input.enemies,
-    {
-      // Leg attacks are the one melee attack of a squad.
-      attackTypes:
-        unit.combatState?.kind === 'squad'
-          ? ['leg-attack']
-          : (input.attackTypes ?? (early ? [early] : undefined)),
-      weapons: carriedPhysicalWeapons(unit.criticalSlotManifest).map(
-        ({ attackType }) => attackType,
+  const choose = (
+    attackTypes: readonly PhysicalAttackType[] | undefined,
+  ): IPhysicalAttackEvent | null =>
+    input.botPlayer.playPhysicalAttackPhase(
+      toAIUnitState(
+        unit,
+        input.weaponsByUnit.get(unit.id) ?? [],
+        input.gunneryByUnit.get(unit.id) ?? 4,
       ),
-      criticalSlots: unit.criticalSlotManifest,
-      attackerTonnage: input.tonnageByUnit?.get(unit.id),
-      pilotingSkill: input.pilotingByUnit.get(unit.id),
-      toHitFor: (targetId, order) => toHitOf(input, targetId, order),
-    },
+      input.enemies,
+      {
+        attackTypes,
+        weapons: carriedPhysicalWeapons(unit.criticalSlotManifest).map(
+          ({ attackType }) => attackType,
+        ),
+        criticalSlots: unit.criticalSlotManifest,
+        attackerTonnage: input.tonnageByUnit?.get(unit.id),
+        pilotingSkill: input.pilotingByUnit.get(unit.id),
+        toHitFor: (targetId, order) => toHitOf(input, targetId, order),
+      },
+    );
+  // A swarmed 'Mech brushes the squad off before anything else.
+  const brushOff =
+    unit.swarmedByUnitId === undefined ? null : choose(['brush-off']);
+  if (brushOff) return brushOff;
+  // A squad's melee attacks are on the 'Mech in its hex.
+  return choose(
+    unit.combatState?.kind === 'squad'
+      ? rankAntiMekAttacks({
+          unit,
+          enemies: input.enemies.flatMap(
+            ({ unitId }) => session.currentState.units[unitId] ?? [],
+          ),
+          piloting: input.pilotingByUnit.get(unit.id),
+          tonnageByUnit: input.tonnageByUnit,
+          grid: input.grid,
+        })
+      : (smallUnitMeleeTypes(unit) ??
+          input.attackTypes ??
+          (early ? [early] : undefined)),
   );
 }
 

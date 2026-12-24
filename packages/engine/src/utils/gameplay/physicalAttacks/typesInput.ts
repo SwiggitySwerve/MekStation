@@ -5,6 +5,7 @@ import type { CriticalSlotManifest } from '../criticalHitResolution';
 import type { GrappleAttackSide } from './grappleEligibility';
 import type { JumpJetAttackSelectedLeg } from './jumpJetAttackEligibility';
 import type { ILegAttackFacts } from './legAttack';
+import type { ISwarmFacts } from './swarmAttack';
 import type { ThrashAttackBlockingTerrain } from './thrashEligibility';
 import type {
   IPhysicalAttackElevationContext,
@@ -52,8 +53,15 @@ export interface IPhysicalAttackInput {
   readonly targetArcFromTorso?: FiringArc;
   /** A quad whose target is behind its legs: its kick is a mule kick. */
   readonly muleKick?: boolean;
+  /** The arc a kick reaches from: the legs' facing, a tripod's torso. */
+  readonly targetArcFromFeet?: FiringArc;
+  readonly attackerIsTripod?: boolean;
+  /** A weapon in a quad's front leg, its arm location, fired this turn. */
+  readonly leftFrontLegWeaponFiredThisTurn?: boolean;
+  readonly rightFrontLegWeaponFiredThisTurn?: boolean;
   /** Present when the attacker is a battle armor squad. */
   readonly legAttack?: ILegAttackFacts;
+  readonly swarm?: ISwarmFacts;
   readonly targetIsQuad?: boolean;
   readonly weaponsFiredFromArm?: readonly string[];
   /**

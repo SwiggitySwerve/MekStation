@@ -19,6 +19,9 @@ export const CORE_PHYSICAL_ATTACK_TYPES = [
   'break-grapple',
   // A squad's attack on the 'Mech in its hex.
   'leg-attack',
+  // A squad attaching to the 'Mech in its hex, and letting go of it.
+  'swarm',
+  'stop-swarm',
 ] as const;
 
 export const SUPPORTED_PHYSICAL_WEAPON_ATTACK_TYPES = [
@@ -76,6 +79,8 @@ const PHYSICAL_WEAPON_LABELS: Readonly<
 /** A hand weapon's name, or the attack type itself for most other attacks. */
 export function physicalAttackTypeLabel(attackType: string): string {
   if (attackType === 'leg-attack') return 'Leg Attack';
+  if (attackType === 'swarm') return 'Swarm Attack';
+  if (attackType === 'stop-swarm') return 'Stop Swarming';
   return (
     (PHYSICAL_WEAPON_LABELS as Readonly<Partial<Record<string, string>>>)[
       attackType
@@ -271,6 +276,7 @@ export type PhysicalAttackInvalidReason =
   | 'SquadCannotClimb'
   | 'SquadJumpedOnBooster'
   | 'SquadSwarming'
+  | 'SquadNotSwarming'
   | 'TargetNotInWater';
 
 export interface IPhysicalAttackElevationContext {

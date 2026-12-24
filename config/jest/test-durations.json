@@ -1268,7 +1268,6 @@
   "packages/engine/src/engine/__tests__/InteractiveSession.setup.test.ts": 680,
   "packages/engine/src/engine/__tests__/InteractiveSession.stableRoster.test.ts": 700,
   "packages/engine/src/engine/__tests__/InteractiveSession.standingOccupancy.test.ts": 900,
-  "packages/engine/src/engine/__tests__/InteractiveSession.swarmFire.scenario.test.ts": 760,
   "packages/engine/src/engine/__tests__/InteractiveSession.torsoTwist.test.ts": 560,
   "packages/engine/src/engine/__tests__/InteractiveSession.vehiclePivotLifecycle.test.ts": 890,
   "packages/engine/src/engine/__tests__/InteractiveSession.volley.scenario.test.ts": 520,

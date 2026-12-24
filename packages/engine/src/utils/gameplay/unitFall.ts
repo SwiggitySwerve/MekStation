@@ -24,6 +24,7 @@ import { entryAt, itemAt } from '@/utils/indexed';
 
 import type { D6Roller } from './diceTypes';
 
+import { dislodgeByFall } from './battlearmor/swarmDislodge';
 import {
   checkTACTrigger,
   processTAC,
@@ -261,6 +262,9 @@ export function unitFallEvents(
       pilotDamage,
     );
   }
+
+  // Any swarming squad comes off the fallen unit (TWGameManager.java:25036).
+  current = dislodgeByFall(current, unitId, { d6Roller, waterDepth });
 
   return current.events
     .slice(session.events.length)

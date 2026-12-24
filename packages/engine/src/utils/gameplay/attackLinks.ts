@@ -89,6 +89,13 @@ function releaseUnitLinks(
     next = { ...next, isSwarming: false };
   }
 
+  if (
+    unit.swarmedByUnitId !== undefined &&
+    (isExiting || unit.swarmedByUnitId === exited.id)
+  ) {
+    next = { ...next, swarmedByUnitId: undefined };
+  }
+
   const releaseOutgoing =
     isExiting ||
     unit.displacementAttackTargetId === exited.id ||

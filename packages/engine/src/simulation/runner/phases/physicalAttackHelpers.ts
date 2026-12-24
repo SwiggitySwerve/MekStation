@@ -6,6 +6,7 @@ import type {
   IPendingPSR,
 } from '@/types/gameplay';
 
+import { releaseSwarm } from '@/utils/gameplay/battlearmor/swarmState';
 import { planDisplacementTerrainPSRs } from '@/utils/gameplay/movement/terrainPsrTriggers';
 import {
   type IPhysicalAttackInput,
@@ -217,32 +218,8 @@ export function clearBrushOffSwarmingState(
   state: IGameState,
   unitId: string,
 ): IGameState {
-  const unit = state.units[unitId];
-  if (!unit) return state;
-
-  const combatState =
-    unit.combatState?.kind === 'squad'
-      ? (() => {
-          const { swarmingUnitId: _swarmingUnitId, ...squadState } =
-            unit.combatState.state;
-          return {
-            ...unit.combatState,
-            state: squadState,
-          };
-        })()
-      : unit.combatState;
-
-  return {
-    ...state,
-    units: {
-      ...state.units,
-      [unitId]: {
-        ...unit,
-        isSwarming: false,
-        ...(combatState ? { combatState } : {}),
-      },
-    },
-  };
+  const units = releaseSwarm(state.units, unitId);
+  return units === state.units ? state : { ...state, units };
 }
 
 export function removeOneBrushOffINarcPod(

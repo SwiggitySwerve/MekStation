@@ -1,5 +1,6 @@
 import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution/types';
 
+import { prefersLegAttack } from '@/engine/aiLegAttack';
 import {
   GameEventType,
   GamePhase,
@@ -11,6 +12,7 @@ import {
 import { torsoTwistPayload } from '@/utils/gameplay/gameSessionTorsoTwist';
 import { turretTurnPayload } from '@/utils/gameplay/gameSessionVehiclePivot';
 import { applyFacingChanged } from '@/utils/gameplay/gameState/actionLocking';
+import { isSmallUnit } from '@/utils/gameplay/infantry/identity';
 import { sensorsDestroyedReason } from '@/utils/gameplay/sensorDamage';
 import {
   canClearTurretJam,
@@ -32,6 +34,7 @@ import type { WeaponAttackManifestResolver } from './weaponAttackManifest';
 import type { IDeclaredWeaponShot } from './weaponAttackShots';
 
 import { withAttackSight } from '../../ai/AIAttackSight';
+import { DEFAULT_GUNNERY } from '../SimulationRunnerConstants';
 import { toAIUnitState } from '../SimulationRunnerSupport';
 import { createGameEvent } from './utils';
 import {
@@ -170,6 +173,9 @@ export function declareWeaponAttacksForUnit(options: {
   if (!hasDeclaredWeaponAttackEvent(attackEvent)) {
     return { state: clearJamInstead(options, unit), shots: [] };
   }
+  if (holdsFireForLegs(options, unit, attackEvent)) {
+    return { state: options.currentState, shots: [] };
+  }
 
   const plannedState = applyPlannedTorsoTwist(options, attackEvent);
   const declaredWeaponIds = attackEvent.payload.weapons;
@@ -217,4 +223,36 @@ export function declareWeaponAttacksForUnit(options: {
     if (shot) shots.push(shot);
   }
   return { state: plannedState, shots };
+}
+
+/**
+ * Whether infantry or battle armor keeps its fire to attack a 'Mech's legs in
+ * the melee phase, on the computer's rule for a player's battle.
+ */
+function holdsFireForLegs(
+  options: Parameters<typeof declareWeaponAttacksForUnit>[0],
+  unit: IGameState['units'][string],
+  attack: IAttackEvent,
+): boolean {
+  if (!isSmallUnit(unit)) return false;
+  const units = Object.values(options.currentState.units);
+  return prefersLegAttack({
+    // The simulator's melee phase orders no swarm attack.
+    attacks: ['leg-attack'],
+    unit,
+    enemies: units.filter(
+      (enemy) =>
+        enemy.side !== unit.side && !enemy.destroyed && !enemy.hasRetreated,
+    ),
+    attack,
+    weapons: options.weaponsByUnit?.get(unit.id) ?? [],
+    gunnery: unit.gunnery ?? DEFAULT_GUNNERY,
+    piloting: unit.piloting,
+    tonnageByUnit: new Map(
+      units.flatMap(({ id, tonnage }) =>
+        tonnage === undefined ? [] : [[id, tonnage] as const],
+      ),
+    ),
+    grid: options.grid,
+  });
 }

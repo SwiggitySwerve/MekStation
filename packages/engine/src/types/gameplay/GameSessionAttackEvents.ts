@@ -374,7 +374,7 @@ export interface IHeatPayload {
    * re-reading terrain state. `baseDissipation` is the heat-sink
    * contribution (count × rating − destroyed × rating), `waterBonus`
    * is the water bonus for the unit's depth, working sinks and posture.
-   * `environmentalModifier` is the net atmosphere/temperature adjustment.
+   * `environmentalModifier` is the temperature adjustment.
    * `heatGenerationReduction` is the per-turn generated-heat reduction
    * from abilities such as Cool Under Fire, capped by generated heat.
    */
@@ -722,6 +722,8 @@ export type PhysicalAttackEventType =
   | 'grapple'
   | 'break-grapple'
   | 'leg-attack'
+  | 'swarm'
+  | 'stop-swarm'
   | 'hatchet'
   | 'sword'
   | 'mace'

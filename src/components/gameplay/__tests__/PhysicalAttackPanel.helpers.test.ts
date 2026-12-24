@@ -112,6 +112,7 @@ const ALL_REASON_CODES = [
   'SquadCannotClimb',
   'SquadJumpedOnBooster',
   'SquadSwarming',
+  'SquadNotSwarming',
   'TargetNotInWater',
 ] as const satisfies readonly PhysicalAttackInvalidReason[];
 

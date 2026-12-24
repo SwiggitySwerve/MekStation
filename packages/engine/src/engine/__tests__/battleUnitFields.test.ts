@@ -60,6 +60,7 @@ const SOURCE = {
   designatedEnvironment: 'pilot',
   pilotingWeather: 'scenario',
   gravity: 'scenario',
+  airConditions: 'scenario',
   designatedClusterWeaponType: 'pilot',
   designatedUnitType: 'pilot',
 
@@ -167,6 +168,7 @@ const SOURCE = {
   infantryMountHeight: 'nothing yet',
 
   isSwarming: 'battle',
+  swarmedByUnitId: 'battle',
   isMakingDFA: 'battle',
   isMakingDisplacementAttack: 'battle',
   isPushing: 'battle',

@@ -1,6 +1,7 @@
 import type { IUnitGameState } from '@/types/gameplay';
 
 import { groundedDropshipTarget } from './aerospace/groundedDropshipTarget';
+import { swarmHostId } from './battlearmor/swarm';
 import { isRepresentedAerospaceAirborne } from './combatAirborne';
 import { isDropShipUnit } from './lineOfSight.terrain';
 import { isSupportedProtoMechDamageState } from './protomech/structure';
@@ -13,6 +14,10 @@ export function nativeDamageTargetBlockedReason(
   unit: IUnitGameState | undefined,
 ): string | undefined {
   if (!unit) return undefined;
+  // ComputeToHitIsImpossible.java:489.
+  if (swarmHostId(unit) !== undefined) {
+    return 'A swarming squad cannot be targeted';
+  }
   const combat = unit.combatState;
   if (
     combat?.kind === 'proto' &&

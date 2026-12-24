@@ -29,6 +29,7 @@ import { getFrontCombatLocation } from '@/types/gameplay/CombatLocationHelpers';
 import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
 
 import { groundToAirIndirectWeaponBlockedReason } from './aerospace/groundToAir';
+import { swarmHostId } from './battlearmor/swarm';
 import {
   analyzeLegacyNameOnlyWeaponEntries,
   buildEffectiveRosterForWeapon,
@@ -560,6 +561,12 @@ export function evaluateAttackDeclaration(input: {
   );
   if (!operability.canAttack) {
     return invalidTargetFailure(operability.details!, input.weaponIds[0]);
+  }
+  if (swarmHostId(input.attackerUnit) !== undefined) {
+    return invalidTargetFailure(
+      'A swarming squad attacks only the unit it is swarming',
+      input.weaponIds[0],
+    );
   }
   const blind = sensorsDestroyedReason(input.attackerUnit);
   if (blind) return invalidTargetFailure(blind, input.weaponIds[0]);

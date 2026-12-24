@@ -36,7 +36,7 @@ export enum InfantryMorale {
  * Infantry platoon combat state.
  *
  * Spec requires: `survivingTroopers`, `morale`, `pinned`, `routed`,
- * `fieldGunOperational`, `antiMechCommitted`.
+ * `fieldGunOperational`.
  *
  * We extend that minimum with fields the damage / morale / field-gun resolvers
  * need: `startingTroopers` (reference for the 25% morale threshold),
@@ -71,9 +71,12 @@ export interface IInfantryCombatState {
   /** Remaining field-gun ammo rounds. */
   fieldGunAmmo: number;
   /** True if the platoon has declared an anti-mech leg attack this turn. */
-  antiMechCommitted: boolean;
   /** Preserved anti-mech training flag from construction. */
   readonly hasAntiMechTraining: boolean;
+  /** Set at the start for a platoon that may never attack legs. */
+  readonly cannotLegAttack?: true;
+  readonly mountainTroops?: true;
+  readonly motion?: 'umu';
   /** True when `survivingTroopers === 0` OR the platoon has routed. */
   destroyed: boolean;
 }
@@ -104,6 +107,9 @@ interface ICreateInfantryCombatStateParams {
   readonly hasAntiMechTraining: boolean;
   readonly fieldGunCrew?: number;
   readonly fieldGunAmmo?: number;
+  readonly cannotLegAttack?: true;
+  readonly mountainTroops?: true;
+  readonly motion?: 'umu';
 }
 
 /**
@@ -129,8 +135,10 @@ export function createInfantryCombatState(
     fieldGunOperational,
     fieldGunCrew,
     fieldGunAmmo,
-    antiMechCommitted: false,
     hasAntiMechTraining: params.hasAntiMechTraining,
+    ...(params.cannotLegAttack && { cannotLegAttack: true }),
+    ...(params.mountainTroops && { mountainTroops: true }),
+    ...(params.motion && { motion: params.motion }),
     destroyed: false,
   };
 }
@@ -158,6 +166,9 @@ export function createInfantryCombatStateFromUnit(
     damageDivisor: unit.damageDivisor,
     armorKit: unit.armorKit,
     hasAntiMechTraining: unit.hasAntiMechTraining,
+    cannotLegAttack: unit.canLegAttack ? undefined : true,
+    mountainTroops: unit.isMountainTroops ? true : undefined,
+    motion: unit.motionType === SquadMotionType.UMU ? 'umu' : undefined,
     fieldGunCrew: crew,
     fieldGunAmmo: ammo,
   });

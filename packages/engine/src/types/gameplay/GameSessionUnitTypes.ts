@@ -540,6 +540,11 @@ export interface IGameUnit {
     readonly hasMyomerBooster?: true;
     readonly hasBodyLauncher?: true;
     readonly cannotClimbLegs?: true;
+    readonly hasMagneticClaws?: true;
+    readonly swarmDamage?: {
+      readonly perTrooper: number;
+      readonly flat: number;
+    };
     readonly jumpsOnBooster?: true;
     readonly motion?: 'vtol' | 'umu';
   };

@@ -265,6 +265,8 @@ export interface IInfantry extends ISquadUnit {
   readonly damageDivisor?: number;
   /** Adds 0.05 defensive structure BV per trooper. */
   readonly hasPheromoneEffuser?: boolean;
+  /** A mountain platoon, which climbs a 'Mech more easily. */
+  readonly isMountainTroops?: boolean;
   readonly isArmorEncumbering?: boolean;
   readonly hasArmorKit?: boolean;
   readonly bvArmorFlags?: readonly string[];

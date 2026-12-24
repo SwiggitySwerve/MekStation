@@ -284,13 +284,13 @@ function targetDistanceRestriction(
 ): IPhysicalAttackRestriction {
   if (
     input.targetDistance !== undefined &&
-    (input.attackType === 'thrash' || input.attackType === 'leg-attack')
+    ['thrash', 'leg-attack', 'swarm'].includes(input.attackType)
   ) {
     if (input.targetDistance !== 0) {
       return blocked(
         input.attackType === 'thrash'
           ? 'Thrash attacks require a target in the same hex'
-          : 'Leg attacks require a target in the same hex',
+          : "Anti-'Mech attacks require a target in the same hex",
         'TargetNotSameHex',
       );
     }

@@ -13,6 +13,7 @@ import {
   type IMovementDeclaredPayload,
   MovementType,
 } from '@/types/gameplay';
+import { releaseSwarm } from '@/utils/gameplay/battlearmor/swarmState';
 import { createSwarmDismountedEvent } from '@/utils/gameplay/gameEvents/battleArmor';
 import { createMovementInvalidEvent } from '@/utils/gameplay/gameEvents/movement';
 import {
@@ -370,20 +371,7 @@ function clearGoProneSwarmers(options: {
       continue;
     }
 
-    const { swarmingUnitId: _swarmingUnitId, ...squadState } =
-      swarmer.combatState.state;
-
-    units = {
-      ...units,
-      [swarmerId]: {
-        ...swarmer,
-        isSwarming: false,
-        combatState: {
-          ...swarmer.combatState,
-          state: squadState,
-        },
-      },
-    };
+    units = releaseSwarm(units, swarmerId);
     changed = true;
 
     events.push(

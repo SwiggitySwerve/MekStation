@@ -48,7 +48,13 @@ export function buildPhysicalAttackCommands(
     PhysicalFlailCommand,
     PhysicalWreckingBallCommand,
     ...carriedToolCommands(ctx),
-    ...(ctx?.activeUnitSmallKind === 'squad' ? [PhysicalLegAttackCommand] : []),
+    ...(ctx?.activeUnitSmallKind === 'squad'
+      ? [
+          PhysicalLegAttackCommand,
+          squadCommand('swarm', 'Swarm Attack'),
+          squadCommand('stop-swarm', 'Stop Swarming'),
+        ]
+      : []),
     ...(showVibroClaw ? [PhysicalVibroClawCommand] : []),
   ];
 }
@@ -72,6 +78,24 @@ const PhysicalLegAttackCommand: ITacticalCommand = {
     };
   },
 };
+
+/** A swarm order of a battle armor squad. */
+function squadCommand(
+  attackType: 'swarm' | 'stop-swarm',
+  label: string,
+): ITacticalCommand {
+  return {
+    ...PhysicalLegAttackCommand,
+    id: `physical.${attackType}`,
+    label,
+    availability(ctx) {
+      return requireProjectedPhysicalAttack(ctx, [attackType]);
+    },
+    commit() {
+      return { actionId: 'physical-attack', payload: { attackType } };
+    },
+  };
+}
 
 const PhysicalVibroClawCommand: ITacticalCommand = {
   id: 'physical.vibro-claw',

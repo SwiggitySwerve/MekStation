@@ -279,6 +279,8 @@ export interface IUnitGameState {
    * undefined preserves legacy fixtures without swarm lifecycle state.
    */
   readonly isSwarming?: boolean;
+  /** The battle armor squad attached to this unit by a swarm attack. */
+  readonly swarmedByUnitId?: string;
   /**
    * Whether this unit is currently making a death-from-above attack. Explicit
    * true blocks source-backed physical targetability; undefined preserves
@@ -743,6 +745,8 @@ export interface IUnitGameState {
   >;
   /** The battle's gravity, unless it is 1 G. */
   readonly gravity?: number;
+  /** The battle's air and temperature, unless both are ordinary. */
+  readonly airConditions?: Partial<IEnvironmentalConditions>;
   /** The gun Sandblaster was taken for; a pilot may be a specialist in another. */
   readonly designatedClusterWeaponType?: string;
   /** The kind of unit Human TRO was taken for. */
