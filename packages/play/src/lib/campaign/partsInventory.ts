@@ -4,7 +4,69 @@ import type {
 } from '@/types/campaign/PartsInventory';
 import type { IRepairPartRequirement } from '@/types/campaign/RepairTicket';
 
+import { ratedEngine } from '@/lib/unit-cost/ratedEngine';
+
 import { partIdFor } from './partIdentity';
+
+/** An engine stored without a rating, by any of the names saves have used. */
+const UNRATED_ENGINE = /(?:^|-)engine$/;
+
+/**
+ * The stock ids that fill a need for `partId`, the one to use first ahead: the
+ * part itself and, for a rated engine, then the engines of unknown rating,
+ * which fit any unit.
+ */
+function fittingIds(
+  partId: string,
+  stocked: Iterable<string>,
+): readonly string[] {
+  if (!ratedEngine(partId)) return [partId];
+  return [
+    partId,
+    ...Array.from(stocked).filter((id) => UNRATED_ENGINE.test(id)),
+  ];
+}
+
+/** How many in `counts` could fill a need for `partId`. */
+export function countFitting(
+  counts: ReadonlyMap<string, number>,
+  partId: string,
+): number {
+  return fittingIds(partId, counts.keys()).reduce(
+    (sum, id) => sum + (counts.get(id) ?? 0),
+    0,
+  );
+}
+
+/**
+ * Takes what fills `quantity` of `partId` out of `counts` and returns how many
+ * are still short.
+ */
+export function takeFromCounts(
+  counts: Map<string, number>,
+  partId: string,
+  quantity: number,
+): number {
+  let short = quantity;
+  for (const id of fittingIds(partId, counts.keys())) {
+    const taken = Math.min(short, counts.get(id) ?? 0);
+    if (taken <= 0) continue;
+    counts.set(id, (counts.get(id) ?? 0) - taken);
+    short -= taken;
+  }
+  return short;
+}
+
+/**
+ * Needs in the order stock is promised to them: exact parts before rated
+ * engines, so an engine of unknown rating goes to a need that names no rating.
+ */
+export function exactNeedsFirst<T extends { readonly partId: string }>(
+  needs: readonly T[],
+): readonly T[] {
+  const rated = (need: T) => Number(ratedEngine(need.partId) !== undefined);
+  return needs.toSorted((a, b) => rated(a) - rated(b));
+}
 
 export function addInventoryItem(
   inventory: IPartsInventory | undefined,
@@ -34,13 +96,16 @@ export function hasRequiredParts(
   inventory: IPartsInventory | undefined,
   requirements: readonly IRepairPartRequirement[],
 ): boolean {
-  const counts = countParts(inventory);
-  return requirements.every((requirement) => {
-    if (requirement.matched) return true;
-    return (
-      (counts.get(partIdFor(requirement.partId)) ?? 0) >= requirement.quantity
-    );
-  });
+  const counts = new Map(countParts(inventory));
+  return requirements.every(
+    (requirement) =>
+      requirement.matched ||
+      takeFromCounts(
+        counts,
+        partIdFor(requirement.partId),
+        requirement.quantity,
+      ) === 0,
+  );
 }
 
 export function consumeRequiredParts(
@@ -50,11 +115,12 @@ export function consumeRequiredParts(
   let next: IPartsInventory = [...(inventory ?? [])];
   for (const requirement of requirements) {
     if (requirement.matched || requirement.quantity <= 0) continue;
-    next = consumePart(
-      next,
-      partIdFor(requirement.partId),
-      requirement.quantity,
-    );
+    const counts = countParts(next);
+    let remaining = requirement.quantity;
+    for (const id of fittingIds(partIdFor(requirement.partId), counts.keys())) {
+      next = consumePart(next, id, remaining);
+      remaining -= Math.min(remaining, counts.get(id) ?? 0);
+    }
   }
   return next;
 }

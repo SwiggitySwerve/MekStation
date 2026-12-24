@@ -6,6 +6,7 @@
 import type { IUnitNewPrice } from '@/types/campaign/UnitCombatState';
 
 import { catalogPrice } from '@/lib/unit-cost/catalogPrice';
+import { ratedEngineName } from '@/lib/unit-cost/ratedEngine';
 import { calculateUnitCost } from '@/lib/unit-cost/unitCost';
 import { unitPriceGroup } from '@/types/campaign/options/priceGroups';
 import { logger } from '@/utils/logger';
@@ -73,10 +74,15 @@ export function unitNewPrice(design: unknown): IUnitNewPrice | undefined {
     const total = calculateUnitCost(design, catalogPrice)?.total;
     if (!total || !Number.isFinite(total) || total < 0) return;
     const partPrices = unitPartPrices(design);
+    const priceGroup = unitPriceGroup(design);
+    const enginePart = priceGroup.startsWith('mech')
+      ? ratedEngineName(design)
+      : undefined;
     return {
       cBills: total,
+      ...(enginePart && { enginePart }),
       ...(Object.keys(partPrices).length > 0 && { partPrices }),
-      priceGroup: unitPriceGroup(design),
+      priceGroup,
       ...(typeof techBase === 'string' && { techBase }),
       ...(typeof techBaseMode === 'string' && { techBaseMode }),
     };

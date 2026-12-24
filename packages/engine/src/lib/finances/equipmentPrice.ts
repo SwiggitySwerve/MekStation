@@ -11,6 +11,7 @@ import {
 } from '@/types/campaign/options/priceGroups';
 import { getEquipmentEntry } from '@/utils/construction/equipmentBV/resolution';
 
+import { ratedEngine } from '../unit-cost/ratedEngine';
 import { partPriceGroup } from './partPriceGroup';
 import { groupMultiplier, type PriceOptions } from './priceSettings';
 
@@ -41,8 +42,10 @@ export function partPriceTech(
   partName: string,
   unit: IDesignTechnology = {},
 ): PriceTech {
+  const engine = ratedEngine(partName);
   const techBase =
     getEquipmentEntry(partName)?.techBase ??
+    (engine && (engine.clan ? 'CLAN' : 'INNER_SPHERE')) ??
     (isMixed(unit) ? undefined : unit.techBase);
   if (says(techBase, 'clan')) return 'clan';
   return says(techBase, 'inner') ? 'innerSphere' : 'shared';

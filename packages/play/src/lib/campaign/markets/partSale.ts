@@ -17,7 +17,12 @@ import {
 } from '@/types/campaign/quality/PartQuality';
 
 import { partIdFor } from '../partIdentity';
-import { consumeRequiredParts, countParts } from '../partsInventory';
+import {
+  consumeRequiredParts,
+  countParts,
+  exactNeedsFirst,
+  takeFromCounts,
+} from '../partsInventory';
 import { partsNeeded } from '../repair/partsNeeded';
 import { orderedPartPrice } from '../repair/supplyPrice';
 import { localMarketRefusal } from './offerLifecycle';
@@ -32,11 +37,12 @@ export interface IStoredPart {
 
 /** Everything in stores, by name, with what may be sold of it. */
 export function storedParts(campaign: ICampaign): readonly IStoredPart[] {
-  const reserved = new Map(
-    partsNeeded(campaign.repairQueue, [], undefined).map(
-      ({ partId, quantity }) => [partId, quantity],
-    ),
-  );
+  // What is left of each part once the open repairs have taken theirs.
+  const left = new Map(countParts(campaign.partsInventory));
+  for (const { partId, quantity } of exactNeedsFirst(
+    partsNeeded(campaign.repairQueue, [], undefined),
+  ))
+    takeFromCounts(left, partId, quantity);
   const names = new Map(
     (campaign.partsInventory ?? []).map((lot) => [
       partIdFor(lot.partId),
@@ -49,7 +55,7 @@ export function storedParts(campaign: ICampaign): readonly IStoredPart[] {
       partId,
       partName: names.get(partId) ?? partId,
       inStores,
-      forSale: Math.max(0, inStores - (reserved.get(partId) ?? 0)),
+      forSale: left.get(partId) ?? 0,
     }))
     .sort((a, b) => a.partName.localeCompare(b.partName));
 }

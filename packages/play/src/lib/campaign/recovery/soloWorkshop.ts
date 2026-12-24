@@ -14,7 +14,12 @@ import type { ISoloRecoveryStock } from '@/types/campaign/SoloRecovery';
 
 import { addCampaignDays } from '@/lib/campaign/campaignCalendar';
 import { partIdFor } from '@/lib/campaign/partIdentity';
-import { countParts } from '@/lib/campaign/partsInventory';
+import {
+  countFitting,
+  countParts,
+  exactNeedsFirst,
+  takeFromCounts,
+} from '@/lib/campaign/partsInventory';
 import { repairProgressProcessor } from '@/lib/campaign/processors/repairProgressProcessor';
 import { isBeyondRepair } from '@/lib/campaign/repair/beyondRepair';
 import { isActiveRepairTicket } from '@/lib/campaign/repair/repairTicketLifecycle';
@@ -202,13 +207,13 @@ function stockFor(
     }
   }
   const onHand = new Map(countParts(campaign.partsInventory));
-  return [...needed].map(([partId, { kind, quantity }]) => {
-    const stocked = partIdFor(partId);
-    const available = onHand.get(stocked) ?? 0;
-    const use = Math.min(available, quantity);
+  const needs = [...needed].map(([partId, need]) => ({ partId, ...need }));
+  return exactNeedsFirst(needs).map(({ partId, kind, quantity }) => {
     // Two ticket names can mean one part; its stock is used once.
-    onHand.set(stocked, available - use);
-    const buy = quantity - use;
+    const stocked = partIdFor(partId);
+    const available = countFitting(onHand, stocked);
+    const buy = takeFromCounts(onHand, stocked, quantity);
+    const use = quantity - buy;
     const cost = supplyPrice(campaign.options, kind, partId, buy, design);
     return { partId, available, use, buy, cost };
   });

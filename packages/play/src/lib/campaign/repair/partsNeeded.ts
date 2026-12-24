@@ -3,11 +3,15 @@ import type { IShoppingList } from '@/types/campaign/acquisition/acquisitionType
 import type { IPartsInventory } from '@/types/campaign/PartsInventory';
 import type { IRepairTicket } from '@/types/campaign/RepairTicket';
 
+import { ratedEngine } from '@/lib/unit-cost/ratedEngine';
+
 import { partIdFor } from '../partIdentity';
 import {
   consumeRequiredParts,
   countParts,
+  exactNeedsFirst,
   hasRequiredParts,
+  takeFromCounts,
 } from '../partsInventory';
 import { inWorkOrder, isActiveRepairTicket } from './repairTicketLifecycle';
 
@@ -28,7 +32,10 @@ function partName(ticket: IRepairTicket, fallback: string): string {
     case 'ammo':
       return `Ammo Rounds (${ticket.ammoBinId ?? 'Any'})`;
     case 'component':
-      return ticket.componentName ?? fallback;
+      // A rated engine is ordered and stored under the name that says which.
+      return ratedEngine(fallback)
+        ? fallback
+        : (ticket.componentName ?? fallback);
     case 'heat-recovery':
       return fallback;
   }
@@ -65,11 +72,14 @@ export function partsNeeded(
     const partId = partIdFor(order.partId);
     covered.set(partId, (covered.get(partId) ?? 0) + order.quantity);
   }
+  const short = new Map(
+    exactNeedsFirst(Array.from(needs.values())).map((need) => [
+      need.partId,
+      takeFromCounts(covered, need.partId, need.quantity),
+    ]),
+  );
   return Array.from(needs.values())
-    .map((need) => ({
-      ...need,
-      quantity: need.quantity - (covered.get(need.partId) ?? 0),
-    }))
+    .map((need) => ({ ...need, quantity: short.get(need.partId) ?? 0 }))
     .filter((need) => need.quantity > 0);
 }
 
