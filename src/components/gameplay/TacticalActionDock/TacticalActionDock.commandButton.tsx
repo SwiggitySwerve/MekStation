@@ -30,7 +30,7 @@ import {
 
 /** A refusal in view under its button, on the board's own ground. */
 const REFUSAL_LINE =
-  'text-tactical-text-secondary mt-0.5 block max-w-44 text-xs';
+  'bg-tactical-surface/90 text-tactical-text mt-1 block w-max max-w-60 rounded-md px-2 py-0.5 text-xs';
 
 export type CommandButtonVariant = 'order' | 'advance' | 'risky';
 
@@ -134,6 +134,7 @@ export function CommandButton({
         <span
           id={`command-disabled-reason-${command.id}`}
           className={showReason ? REFUSAL_LINE : 'sr-only'}
+          data-refusal={showReason || undefined}
         >
           {availability.reason}
         </span>
