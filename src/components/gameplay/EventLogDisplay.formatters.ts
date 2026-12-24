@@ -423,7 +423,7 @@ function fallOnUnitNote(
     : `. ${faller} falls past ${below}${comparison}`;
 }
 
-/** A chain whip's grapple of an arm, or the roll that keeps the grip. */
+/** A chain whip's grapple of a limb, or the roll that keeps the grip. */
 function chainWhipGripText(
   {
     chainWhipGrapple,
@@ -444,7 +444,7 @@ function chainWhipGripText(
       ? `Chain whip keeps its grip on ${held}${comparison}`
       : `Chain whip loses its grip: ${held} is free${comparison}`;
   return hit
-    ? `Chain whip grapple: ${chainWhipGrapple?.attackerArm} arm holds ${held}'s ${chainWhipGrapple?.targetArm} arm${comparison}`
+    ? `Chain whip grapple: ${chainWhipGrapple?.attackerArm} arm holds ${held}'s ${chainWhipGrapple?.targetArm ? `${chainWhipGrapple.targetArm} arm` : 'legs'}${comparison}`
     : `Chain whip grapple MISSED${comparison}`;
 }
 

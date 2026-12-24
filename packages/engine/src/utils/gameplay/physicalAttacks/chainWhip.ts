@@ -1,18 +1,22 @@
 /**
  * A chain whip that hits a 'Mech's leg may snare it: on a second 2d6 that
  * meets the attack number, 2 easier with active TSM, the target rolls to stay
- * up at +3 (TWGameManager.java:14642-14697). A hit on a biped's arm may grapple
- * it instead (14663-14723), with no optional rule asked; the grip is rolled
+ * up at +3 (TWGameManager.java:14642-14697). A hit on a biped's arm or a limb of
+ * a ProtoMech may grapple it instead (14663-14723), with no optional rule asked; the grip is rolled
  * for again at the end of each later physical attack phase (17773-17831).
  */
 import type {
   CombatLocation,
+  IDamageAppliedPayload,
+  IGameEvent,
   IGameState,
   IPhysicalAttackResolvedPayload,
   IUnitGameState,
 } from '@/types/gameplay';
 
 import { getWeightClass, MECH_WEIGHT_CLASSES } from '@/types/enums/WeightClass';
+import { GameEventType } from '@/types/gameplay';
+import { ProtoLocation } from '@/types/unit/ProtoMechInterfaces';
 
 import type { D6Roller } from '../diceTypes';
 import type { IPhysicalAttackInput, IPhysicalAttackResult } from './types';
@@ -63,32 +67,69 @@ export function rollChainWhipSnare(
   return d6Roller() + d6Roller() >= result.toHitNumber - bonus;
 }
 
+const PROTO_LIMBS: Partial<Record<string, ICaughtLimb>> = {
+  [ProtoLocation.LEFT_ARM]: { targetArm: 'left' },
+  [ProtoLocation.RIGHT_ARM]: { targetArm: 'right' },
+  [ProtoLocation.LEGS]: {},
+  [ProtoLocation.FRONT_LEGS]: {},
+  [ProtoLocation.REAR_LEGS]: {},
+};
+
+interface ICaughtLimb {
+  readonly targetArm?: ChainWhipArm;
+}
+
+/** The limb of the target the whip can hold: struck, and still on. */
+function caughtLimb(
+  location: CombatLocation | undefined,
+  target: IUnitGameState,
+  blow: readonly IGameEvent[],
+): ICaughtLimb | undefined {
+  if (target.combatState?.kind === 'proto') {
+    // Only its own hit table knows where a ProtoMech was struck.
+    const struck = blow.find(
+      ({ type, payload }) =>
+        type === GameEventType.DamageApplied &&
+        (payload as IDamageAppliedPayload).unitId === target.id,
+    )?.payload as IDamageAppliedPayload | undefined;
+    return struck && !struck.locationDestroyed
+      ? PROTO_LIMBS[struck.location]
+      : undefined;
+  }
+  if (
+    (location !== 'left_arm' && location !== 'right_arm') ||
+    target.isQuad ||
+    target.combatState !== undefined ||
+    target.destroyedLocations.includes(location) ||
+    armShields(target).some(
+      (shield) => shield.arm === location && shieldCapacity(target, shield) > 0,
+    )
+  )
+    return undefined;
+  return { targetArm: location === 'left_arm' ? 'left' : 'right' };
+}
+
 /**
- * The grapple a hit on an arm rolls for, or nothing: the arm must be left
+ * The grapple a hit on a limb rolls for, or nothing: an arm must be left
  * standing without a working shield, and neither unit already grappled
  * (TWGameManager.java:14663-14680, 15063). `target` is the unit as the hit's
- * damage left it.
+ * damage left it, `blow` the events of the hit.
  */
 export function rollChainWhipGrapple(
   attack: IPhysicalAttackInput,
   result: Pick<IPhysicalAttackResult, 'hit' | 'hitLocation'>,
   attacker: IUnitGameState,
   target: IUnitGameState,
+  blow: readonly IGameEvent[],
   d6Roller: D6Roller,
 ): IPhysicalAttackResolvedPayload | undefined {
-  const location = result.hitLocation;
+  const limb = caughtLimb(result.hitLocation, target, blow);
   if (
     attack.attackType !== 'chain-whip' ||
     !result.hit ||
-    (location !== 'left_arm' && location !== 'right_arm') ||
-    target.isQuad ||
-    target.combatState !== undefined ||
+    !limb ||
     !getUnitOperability(target).onField ||
     !getUnitOperability(attacker).onField ||
-    target.destroyedLocations.includes(location) ||
-    armShields(target).some(
-      (shield) => shield.arm === location && shieldCapacity(target, shield) > 0,
-    ) ||
     attacker.grappledUnitId !== undefined ||
     target.grappledUnitId !== undefined
   )
@@ -99,7 +140,7 @@ export function rollChainWhipGrapple(
     {
       attackerArm:
         attack.limb === 'leftArm' || attack.arm === 'left' ? 'left' : 'right',
-      targetArm: location === 'left_arm' ? 'left' : 'right',
+      ...limb,
     },
     d6Roller,
   );
@@ -132,7 +173,9 @@ export function rollChainWhipHold(
     attack,
     {
       attackerArm: holder.grappleSide === 'left' ? 'left' : 'right',
-      targetArm: held.grappleSide === 'left' ? 'left' : 'right',
+      ...((held.grappleSide === 'left' || held.grappleSide === 'right') && {
+        targetArm: held.grappleSide,
+      }),
       check: 'hold',
     },
     d6Roller,
@@ -150,7 +193,7 @@ function grappleRoll(
   attack: IPhysicalAttackInput,
   grip: {
     readonly attackerArm: ChainWhipArm;
-    readonly targetArm: ChainWhipArm;
+    readonly targetArm?: ChainWhipArm;
     readonly check?: 'hold';
   },
   d6Roller: D6Roller,

@@ -181,7 +181,7 @@ const physicalAttackResolvedBase = z
     chainWhipGrapple: z
       .object({
         attackerArm: z.enum(['left', 'right']),
-        targetArm: z.enum(['left', 'right']),
+        targetArm: z.enum(['left', 'right']).optional(),
         check: z.literal('hold').optional(),
       })
       .strict()

@@ -927,12 +927,13 @@ export interface IPhysicalAttackResolvedPayload {
   readonly automaticHitReason?: string;
   readonly selectedINarcPod?: PhysicalAttackINarcPodSelection;
   /**
-   * Set on a chain whip's grapple of an arm, and with `check: 'hold'` on the
-   * later roll that keeps it. The arms are each unit's own.
+   * Set on a chain whip's grapple of a limb, and with `check: 'hold'` on the
+   * later roll that keeps it. The arms are each unit's own; no `targetArm` is
+   * a ProtoMech held by its legs.
    */
   readonly chainWhipGrapple?: {
     readonly attackerArm: 'left' | 'right';
-    readonly targetArm: 'left' | 'right';
+    readonly targetArm?: 'left' | 'right';
     readonly check?: 'hold';
   };
   /** The club a find-club order picked up. */
