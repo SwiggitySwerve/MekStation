@@ -19,6 +19,7 @@ import {
   createDailyRandom,
   resolveCampaignSeed,
 } from '@/lib/campaign/utils/campaignRng';
+import { RECRUIT_SALARY_MONTHS } from '@/lib/finances/salaryRoles';
 import { monthlySalary } from '@/lib/finances/salaryService';
 import {
   CampaignPersonnelRole,
@@ -113,9 +114,6 @@ const SKILL_BY_EXPERIENCE: Record<MarketExperienceLevel, number> = {
   [MarketExperienceLevel.ELITE]: 2,
 };
 
-/** Months of salary a recruit costs (MekHQ RecruitmentCosts.java). */
-const SALARY_MONTHS = 2;
-
 /** Base hire cost by role category. */
 const BASE_COST: Record<RoleCategory, number> = {
   combat: 50000,
@@ -206,7 +204,7 @@ export function offerHireCost(
   if (options.hirePriceRule === 'salary') {
     const hired = recruitRosterEntry(offer, hireDate);
     return Math.round(
-      SALARY_MONTHS *
+      RECRUIT_SALARY_MONTHS *
         monthlySalary(hired, null, {
           ...options,
           useRoleBasedSalaries: true,

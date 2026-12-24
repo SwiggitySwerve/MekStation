@@ -20,7 +20,10 @@ import { mechWeightClass } from '@/lib/battle-session/unitStateToToken';
 import { Facing, TokenUnitType } from '@/types/gameplay';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
-import { PLATOON_LOCATION } from '@/utils/gameplay/infantry/smallUnitLocations';
+import {
+  openingTroopers,
+  PLATOON_LOCATION,
+} from '@/utils/gameplay/infantry/smallUnitLocations';
 
 import type { CanonicalMechLocationCode } from './useHexMapStateFromEvents.pips';
 
@@ -122,12 +125,12 @@ export function seedAccumulator(unit: IGameUnit): UnitAccumulator {
       break;
     case TokenUnitType.BattleArmor:
       acc.perType = {
-        trooperCount: unit.battleArmorInit?.squadSize ?? 1,
+        trooperCount: openingTroopers(unit) ?? 1,
       };
       break;
     case TokenUnitType.Infantry:
       acc.perType = {
-        infantryCount: unit.infantryInit?.platoonStrength ?? 1,
+        infantryCount: openingTroopers(unit) ?? 1,
         platoonCount: 1,
       };
       break;

@@ -199,7 +199,8 @@ function createRosterUnitProjection({
     sourceVersion: pinSourceVersion(unit.sourceVersion),
     chassisVariant: unit.name,
     readiness: 'Ready',
-    ...(Number.isFinite(unit.tonnage) ? { tonnage: unit.tonnage } : {}),
+    // A platoon's design states no tons.
+    ...(unit.tonnage > 0 ? { tonnage: unit.tonnage } : {}),
   };
 }
 

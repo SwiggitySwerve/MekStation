@@ -40,6 +40,7 @@ import {
 import { isAerospaceHitArc } from '@/types/unit/AerospaceArcTypes';
 import { AerospaceEventType } from '@/utils/gameplay/aerospace/events';
 import { arcArmorKey } from '@/utils/gameplay/aerospace/state';
+import { isUnitCrippled } from '@/utils/gameplay/crippledUnit';
 import { PILOT_DEATH_WOUND_THRESHOLD } from '@/utils/gameplay/damage/constants';
 import { derivePostBattleReport } from '@/utils/gameplay/postBattleReport';
 import { getUnitExitReason } from '@/utils/gameplay/unitOperability';
@@ -101,6 +102,19 @@ function toCombatEndReason(
  */
 function computeUnitFinalStatus(state: IUnitGameState): UnitFinalStatus {
   if (state.destroyed) return UnitFinalStatus.Destroyed;
+
+  // Troopers are counted against the full strength, so one dead trooper of a
+  // squad is damage and not a crippled unit.
+  const { combatState } = state;
+  if (combatState?.kind === 'platoon' || combatState?.kind === 'squad') {
+    if (isUnitCrippled(state)) return UnitFinalStatus.Crippled;
+    const missing =
+      combatState.kind === 'platoon'
+        ? combatState.state.survivingTroopers <
+          combatState.state.startingTroopers
+        : combatState.state.troopers.some(({ alive }) => !alive);
+    return missing ? UnitFinalStatus.Damaged : UnitFinalStatus.Intact;
+  }
 
   // Any non-CT destroyed location bumps to CRIPPLED.
   const nonCtDestroyed = state.destroyedLocations.some(
