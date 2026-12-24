@@ -1,6 +1,15 @@
+import dynamic from 'next/dynamic';
+
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { CampaignFact, CampaignRow } from '@/components/campaign/CampaignRow';
-import { Badge, Button, IconButton, Notice, Select } from '@/components/ui';
+import {
+  Badge,
+  Button,
+  IconButton,
+  LoadingState,
+  Notice,
+  Select,
+} from '@/components/ui';
 import { SavedDesignPicker } from '@/components/units/SavedDesignPicker';
 import { WIZARD_REPRESENTATIVE_UNITS } from '@/lib/campaign/wizard/representativeUnits';
 import { CANONICAL_LIBRARY_SOURCE_VERSION } from '@/lib/game-plugin/mekstationGamePlugin';
@@ -8,8 +17,16 @@ import { listCampaignRosterDesigns } from '@/services/units/listCampaignRosterDe
 
 import type { RosterStepProps } from './CreateCampaignPage.types';
 
-import { CatalogSection } from './CreateCampaignPage.CatalogSection';
 import { getAssignedUnitIdForPilot } from './CreateCampaignPage.utils';
+
+/** Apart from the page: its pictures need the list of every miniature. */
+const CatalogSection = dynamic(
+  () =>
+    import('./CreateCampaignPage.CatalogSection').then(
+      (section) => section.CatalogSection,
+    ),
+  { loading: () => <LoadingState message="Loading catalog…" /> },
+);
 
 /** Test id kept stable for e2e helpers: `add-unit-light-mech`, etc. */
 function stockTemplateTestId(weightClass: string): string {

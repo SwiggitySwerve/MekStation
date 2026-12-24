@@ -20,11 +20,14 @@ import { findAvailableAmmoBin, iatmRound } from '../ammoTracking/state';
 import { missileRackSize } from '../clusterWeapons/missileRack';
 import { isImprovedATM } from '../clusterWeapons/streak';
 import { isDropShipUnit } from '../unitFootprint';
+import {
+  activeWarheads,
+  pulseSteps,
+  type PulsedUnit,
+  WARHEADS_PER_STEP,
+} from './impWarheads';
 import { tracksHeat } from './plasmaCannon';
 import { withTargetHeat } from './targetHeat';
-
-/** To-hit, MP, heat and interference step once for this many warheads. */
-const WARHEADS_PER_STEP = 3;
 
 /** High-explosive ranges (WeaponType.java:974-981). */
 const IMP_RANGES = {
@@ -33,11 +36,6 @@ const IMP_RANGES = {
   mediumRange: 6,
   longRange: 9,
 } as const;
-
-type PulsedUnit = Pick<
-  IUnitGameState,
-  'impHits' | 'impHitsLastTurn' | 'combatState' | 'nonFusionEngine'
->;
 
 /**
  * Ranges and damage, one point a missile, of an improved ATM whose next bin
@@ -54,27 +52,6 @@ export function impLoad(
   return bin && iatmRound(bin) === 'imp' && rack !== undefined
     ? { ...IMP_RANGES, damage: rack }
     : undefined;
-}
-
-/**
- * Warheads affecting a unit: this turn's and last turn's. A battle armor squad
- * counts the troopers disabled, the larger of the two (BattleArmor.java:927-937).
- */
-function activeWarheads(unit: PulsedUnit): number {
-  const now = unit.impHits ?? 0;
-  const before = unit.impHitsLastTurn ?? 0;
-  return unit.combatState?.kind === 'squad'
-    ? Math.max(now, before)
-    : now + before;
-}
-
-/** One step for every three warheads, at most 2, or 3 on a ProtoMech. */
-function pulseSteps(unit: PulsedUnit): number {
-  if (unit.combatState?.kind === 'squad') return 0;
-  return Math.min(
-    unit.combatState?.kind === 'proto' ? 3 : 2,
-    Math.floor(activeWarheads(unit) / WARHEADS_PER_STEP),
-  );
 }
 
 /** Troopers of a squad whose weapons the warheads have disabled. */
@@ -97,11 +74,6 @@ export function impToHitModifiers(
           description: `Improved magnetic pulse warheads: +${value}`,
         },
       ];
-}
-
-/** Walking and jumping MP lost; a unit without fusion power loses none. */
-export function impMPLoss(unit: PulsedUnit): number {
-  return unit.nonFusionEngine ? 0 : pulseSteps(unit);
 }
 
 /** Whether the unit's own hex is under hostile ECM (ComputeECM.java:508-514). */

@@ -2,7 +2,7 @@ import type { IMovementCapability, IUnitGameState } from '@/types/gameplay';
 
 import { computeFlankMP } from '@/utils/construction/vehicle/engine';
 import { thrustAfterEngineHits } from '@/utils/gameplay/aerospace/state';
-import { impMPLoss } from '@/utils/gameplay/damage/improvedMagneticPulse';
+import { impMPLoss } from '@/utils/gameplay/damage/impWarheads';
 
 import { withWalkMP } from './movementCapability';
 
