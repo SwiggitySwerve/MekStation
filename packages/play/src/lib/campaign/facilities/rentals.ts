@@ -45,7 +45,7 @@ export const RENTALS: readonly IRental[] = [
   },
   {
     kind: 'holdingCells',
-    label: 'Prison Guards',
+    label: 'Guard Detail',
     adds: 35,
     unit: 'prisoner places',
     priceOption: 'rentedGuardPrice',

@@ -72,7 +72,7 @@ export const FINANCIAL_OPTIONS: Record<string, ICampaignOptionMeta> = {
   rentedGuardPrice: {
     key: 'rentedGuardPrice',
     group: OptionGroupId.Financial,
-    label: 'Rented Prison Guards A Month',
+    label: 'Rented Guard Detail A Month',
     description:
       'What a contract pays for guards for 35 more prisoners. Rent them on the Missions page. 0 offers none.',
     type: 'number',

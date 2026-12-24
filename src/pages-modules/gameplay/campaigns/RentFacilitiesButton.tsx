@@ -131,7 +131,7 @@ export function RentFacilitiesButton({
           })}
         </ul>
         <p className="text-text-theme-secondary mt-3 text-sm">
-          Rent a month for this contract:{' '}
+          New rent a month:{' '}
           <strong className="text-text-theme-primary">
             {formatCBills(monthly)}
           </strong>

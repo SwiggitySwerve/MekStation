@@ -1,4 +1,5 @@
 /** One patient's injuries, their doctor and surgery. */
+import Link from 'next/link';
 import React, { useState } from 'react';
 import { useStore } from 'zustand';
 
@@ -96,9 +97,8 @@ export function PatientCare({
   );
   let noBed = 'Every doctor has as many patients as they can treat.';
   if (beds !== undefined && treated.size >= beds)
-    noBed = beds
-      ? `All ${beds} MASH beds are taken.`
-      : `Doctors need a working MASH theater on this contract. Put one in a force${rentsBeds ? ' or rent one on the Missions page' : ''}.`;
+    noBed = `All ${beds} MASH beds are taken.`;
+  const noTheater = beds === 0 && doctors.length > 0 && recovering;
 
   return (
     <div className="mt-3 space-y-3" data-testid={`patient-care-${pilotId}`}>
@@ -165,6 +165,7 @@ export function PatientCare({
             variant="compact"
             label="Doctor"
             value={patient.assignedDoctorId ?? ''}
+            disabled={noTheater}
             onChange={({ target }) =>
               report(chooseDoctor(pilotId, target.value || undefined))
             }
@@ -176,15 +177,37 @@ export function PatientCare({
               </option>
             ))}
           </Select>
-          <p className="text-text-theme-secondary text-xs">
-            {doctors.length === 0
-              ? noDoctor
-              : recovering
-                ? treating
-                  ? `Treated by ${treating.pilotName}.`
-                  : noBed
-                : 'Surgery removes the injury, helps with an implant, or fails.'}
-          </p>
+          {noTheater ? (
+            <Notice tone="warning">
+              Doctors need a working MASH theater on this contract. Put one in a
+              force
+              {rentsBeds && (
+                <>
+                  {' '}
+                  or rent one on the{' '}
+                  <Link
+                    href={`/gameplay/campaigns/${campaign.id}/missions`}
+                    prefetch={false}
+                    className="underline"
+                  >
+                    Missions
+                  </Link>{' '}
+                  page
+                </>
+              )}
+              .
+            </Notice>
+          ) : (
+            <p className="text-text-theme-secondary text-xs">
+              {doctors.length === 0
+                ? noDoctor
+                : recovering
+                  ? treating
+                    ? `Treated by ${treating.pilotName}.`
+                    : noBed
+                  : 'Surgery removes the injury, helps with an implant, or fails.'}
+            </p>
+          )}
         </div>
       )}
       <Notice>{error}</Notice>

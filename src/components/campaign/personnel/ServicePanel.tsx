@@ -168,9 +168,6 @@ export function ServicePanel({
             ))}
           </Select>
         </div>
-        {pilot && !guest && serving && (
-          <LearnTrade key={pilotId} entry={entry} pilot={pilot} />
-        )}
         <StatList className="space-y-1">
           <StatRow mono={false} label="Role" value={entry.primaryRole} />
           <StatRow
@@ -191,6 +188,9 @@ export function ServicePanel({
             }
           />
         </StatList>
+        {pilot && !guest && serving && (
+          <LearnTrade key={pilotId} entry={entry} pilot={pilot} />
+        )}
       </Group>
       <Group title="Service and Pay">
         <StatList className="space-y-1">
