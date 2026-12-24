@@ -7,6 +7,7 @@ import type {
   IMatchMeta,
   IMatchStore,
 } from '@/lib/multiplayer/server/IMatchStore';
+import type { IGameCreatedPayload } from '@/types/gameplay';
 
 import { hiddenInformation } from '@/lib/multiplayer/server/matchRecordOpenness';
 import { hasCommittedGameEnded } from '@/lib/multiplayer/server/matchTerminalEvent';
@@ -18,6 +19,7 @@ import {
 } from '@/services/encounter/hostedEncounterCompletion';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { deriveState } from '@/utils/gameplay/gameState';
+import { itemAt } from '@/utils/indexed';
 import { logger } from '@/utils/logger';
 
 /**
@@ -50,7 +52,12 @@ export async function publishCoopReplay(
       logger.warn(`[coop-replay] match ${matchId} has no linked encounter`);
       return;
     }
-    await publishServerReplay(events, state, buildEncounterMeta(encounter));
+    const { units } = itemAt(events, 0).payload as IGameCreatedPayload;
+    await publishServerReplay(
+      events,
+      state,
+      buildEncounterMeta(encounter, units),
+    );
   } catch (error) {
     logger.error(`[coop-replay] match ${matchId} was not saved`, error);
   }

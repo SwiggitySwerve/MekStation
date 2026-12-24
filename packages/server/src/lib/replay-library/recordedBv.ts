@@ -32,20 +32,29 @@ async function* recordedEvents(
   }
 }
 
+/** The opening of a recording; none when it is missing or damaged. */
+export async function readRecordedOpening(
+  reportsRoot: string,
+  recordingPath: string,
+): Promise<IGameEvent | null> {
+  try {
+    for await (const event of recordedEvents(reportsRoot, recordingPath)) {
+      if (event.type === 'game_created') return event;
+    }
+  } catch {
+    // A damaged/unavailable recording cannot establish a historical value.
+  }
+  return null;
+}
+
 /** Read only: missing, unreadable, or unrecorded BV is unknown. */
 export async function readRecordedBv(
   reportsRoot: string,
   recordingPath: string,
 ): Promise<number | null> {
-  try {
-    for await (const event of recordedEvents(reportsRoot, recordingPath)) {
-      if (event.type === 'game_created') return replayBvTotal(event) ?? null;
-    }
-    return null;
-  } catch {
-    // A damaged/unavailable recording cannot establish a historical value.
-    return null;
-  }
+  return (
+    replayBvTotal(await readRecordedOpening(reportsRoot, recordingPath)) ?? null
+  );
 }
 
 /** The turns a recording shows; 0 when it cannot be read to its end. */

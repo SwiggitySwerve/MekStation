@@ -7,6 +7,7 @@ import type {
 import type { ScenarioTemplateType } from '@/types/encounter/EncounterInterfaces';
 
 import { replayCampaignLink } from '@/lib/replay-library/eventMetadata';
+import { recordedForceSummaries } from '@/lib/replay-library/forceSummary';
 import { GameSide, ReplaySource } from '@/types/gameplay';
 import { logger } from '@/utils/logger';
 
@@ -97,8 +98,7 @@ export function buildEncounterEntry(
     encounterId: meta?.encounterId ?? '',
     encounterName: meta?.encounterName ?? '',
     templateType: meta?.templateType === undefined ? null : meta.templateType,
-    playerForceSummary: meta?.playerForceSummary ?? '',
-    opponentSummary: meta?.opponentSummary ?? '',
+    ...recordedForceSummaries(created, meta),
     ...(campaign ? { campaign } : {}),
   };
 }
