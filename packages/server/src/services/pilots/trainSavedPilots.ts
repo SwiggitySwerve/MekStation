@@ -18,9 +18,14 @@ export class SavedTrainingError extends Error {}
 export function trainSavedPilots(
   stored: SerializedCampaignBody,
   incoming: SerializedCampaignBody,
+  hosted: boolean,
 ): void {
   const service = getPilotService();
-  for (const { pilotId, skill, rating } of savedTrainings(stored, incoming)) {
+  for (const { pilotId, skill, rating } of savedTrainings(
+    stored,
+    incoming,
+    hosted,
+  )) {
     const pilot = service.getPilot(pilotId);
     if (
       !pilot ||

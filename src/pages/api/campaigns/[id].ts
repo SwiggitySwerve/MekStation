@@ -481,6 +481,7 @@ export default async function handler(
           stored.record.body,
           body.envelope.body,
           storedSalePrice,
+          live !== null,
         );
       const refuseMoney = (error: string): void =>
         res.status(403).json({
@@ -507,7 +508,11 @@ export default async function handler(
         // Paid training takes its experience with the save or not at all.
         const train = () => {
           if (stored.kind === 'ok')
-            trainSavedPilots(stored.record.body, body.envelope.body);
+            trainSavedPilots(
+              stored.record.body,
+              body.envelope.body,
+              live !== null,
+            );
         };
         const saveWithTraining = getSQLiteService()
           .getDatabase()

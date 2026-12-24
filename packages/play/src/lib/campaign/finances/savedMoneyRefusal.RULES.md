@@ -13,6 +13,6 @@ A campaign is one record that the page saves whole. Days, repairs and trades are
 
 A purchase, a sale and paid training first save what is unsaved (`saveBeforeTrade`), then save the trade on its own. So the stored record is the one whose price the player saw, and a refused trade is taken back.
 
-In a co-op campaign the host's commands also move the money, and the stored row can lag behind them. There the trades are checked, but not the sum of the ledger.
+In a co-op campaign, and in any campaign a live host holds, the host's commands also move the money, and the stored row can lag behind them. There the trades are checked, but not the sum of the ledger.
 
 Not checked: what a campaign day earns and costs, contract payments, loans, the price of a refit, and orders placed on a day that passed before the save. The page works these out, and the server sees only that they add up.

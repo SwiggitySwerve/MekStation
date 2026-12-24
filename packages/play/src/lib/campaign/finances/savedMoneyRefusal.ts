@@ -56,17 +56,23 @@ const sameEntry = (
 const signed = ({ type, amount }: SerializedTransaction): number =>
   signFor(type as TransactionType) * amount;
 
+const isShared = (
+  stored: SerializedCampaignBody,
+  incoming: SerializedCampaignBody,
+  hosted: boolean,
+): boolean => hosted || !!(stored.coopSession ?? incoming.coopSession);
+
 /**
  * The entries this save adds. The co-op ledger also moves by commands of the
  * campaign host, so its order says nothing there.
  */
 function addedEntries(
-  { finances: { transactions: before }, coopSession }: SerializedCampaignBody,
+  { finances: { transactions: before } }: SerializedCampaignBody,
   incoming: SerializedCampaignBody,
+  shared: boolean,
 ): readonly SerializedTransaction[] {
   const { transactions } = incoming.finances;
-  if (!(coopSession ?? incoming.coopSession))
-    return transactions.slice(before.length);
+  if (!shared) return transactions.slice(before.length);
   const known = new Set(before.map(({ id }) => id));
   return transactions.filter(({ id }) => !known.has(id));
 }
@@ -75,22 +81,28 @@ function addedEntries(
 export const savedTrainings = (
   stored: SerializedCampaignBody,
   incoming: SerializedCampaignBody,
+  hosted: boolean,
 ): readonly ISkillTraining[] =>
-  addedEntries(stored, incoming).flatMap(
+  addedEntries(stored, incoming, isShared(stored, incoming, hosted)).flatMap(
     ({ id }) => trainingOfTransaction(id) ?? [],
   );
 
-/** Why the save's money does not follow from what is stored, if it does not. */
+/**
+ * Why the save's money does not follow from what is stored, if it does not.
+ * `hosted` says that a live co-op host holds the campaign, whatever the records
+ * say of a session.
+ */
 export function savedMoneyRefusal(
   stored: SerializedCampaignBody,
   incoming: SerializedCampaignBody,
   salePriceOf: StoredUnitSalePrice,
+  hosted: boolean,
 ): string | undefined {
   const before = stored.finances.transactions;
   // The co-op ledger also moves by commands of the campaign host, which the
   // stored row can lag behind; there only the trades are checked.
-  const shared = !!(stored.coopSession ?? incoming.coopSession);
-  const added = addedEntries(stored, incoming);
+  const shared = isShared(stored, incoming, hosted);
+  const added = addedEntries(stored, incoming, shared);
   if (added.some(({ amount }) => !Number.isFinite(amount)))
     return 'An entry of the finances has no valid amount.';
   const net = added.reduce((sum, entry) => sum + signed(entry), 0);
