@@ -5,7 +5,10 @@ import userEvent from '@testing-library/user-event';
 import React, { useState } from 'react';
 
 import type { IEnvironmentalConditions } from '@/types/gameplay';
-import type { IQuickGameScenarioConfig } from '@/types/quickgame';
+import type {
+  IQuickGameScenarioConfig,
+  IQuickGameUnit,
+} from '@/types/quickgame';
 
 import { getModifierConditions } from '@/constants/scenario/modifiers';
 import { coopMissionMatchConfig } from '@/lib/campaign/coop/coopMissionMatchConfig';
@@ -88,6 +91,31 @@ it('draws no battle modifier that would set a chosen condition', () => {
     }).filter((light) => light && light !== 'daylight');
   expect(drawnLight()).not.toHaveLength(0);
   expect(drawnLight({ light: 'dusk' })).toHaveLength(0);
+});
+
+it('draws no extreme temperature for an infantry platoon', () => {
+  const drawn = (sourceUnitId: string) =>
+    Array.from({ length: 60 }, (_, seed) => {
+      const game = createQuickGameInstance();
+      const unit = { sourceUnitId } as IQuickGameUnit;
+      const request = quickGameScenarioRequest(
+        {
+          ...game,
+          playerForce: { ...game.playerForce, units: [unit], totalBV: 4000 },
+          scenarioConfig: {
+            ...game.scenarioConfig,
+            biome: 'arctic',
+            modifierCount: 5,
+            allowNegativeModifiers: true,
+          },
+        },
+        seed + 1,
+      );
+      const scenario = scenarioGenerator.generate(request);
+      return getModifierConditions(scenario.modifiers)?.temperature;
+    }).filter((temperature) => temperature && temperature !== 'normal');
+  expect(drawn('atlas-as7-d')).not.toHaveLength(0);
+  expect(drawn('infantry:foot-platoon-rifle')).toHaveLength(0);
 });
 
 it('sends what an encounter chose to its hosted battle', async () => {
