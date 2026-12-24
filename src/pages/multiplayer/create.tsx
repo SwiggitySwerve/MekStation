@@ -4,7 +4,7 @@
  * also after a reload, it goes back there; the settings are kept.
  */
 import { useRouter } from 'next/router';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 import type { MatchDraftSeat } from '@/lib/multiplayer/client/matchDraft';
 import type { IMatchRosterSeatRow } from '@/lib/multiplayer/matchRoster';
@@ -12,8 +12,10 @@ import type { IMatchConfig } from '@/lib/multiplayer/server/IMatchStore';
 
 import { isAvailableForAssignment } from '@/components/force/PilotSelector';
 import { comparePilotsByGunnery } from '@/components/gameplay/PilotPicker';
+import { useCanonicalUnitCatalog } from '@/components/gameplay/UnitPicker.parts';
 import { MatchActionBar } from '@/components/multiplayer/MatchActionBar';
 import { MatchFacts } from '@/components/multiplayer/MatchFacts';
+import { MechPickerDialog } from '@/components/multiplayer/MechPickerDialog';
 import { SeatPilotDialog } from '@/components/multiplayer/SeatPilotDialog';
 import { seatName, SideRoster } from '@/components/multiplayer/SideRoster';
 import { teamSize } from '@/components/multiplayer/teamSize';
@@ -41,6 +43,15 @@ interface ICreateMatchResponse {
   readonly meta: { readonly roomCode?: string; readonly matchId: string };
 }
 
+/** Why the server will not start this match, and at which units. */
+interface IRefusedMatch {
+  readonly error?: string;
+  readonly units?: readonly {
+    readonly unitId: string;
+    readonly error: string;
+  }[];
+}
+
 /** The seats side by side, each side in seat order. */
 function bySide(
   rows: readonly IMatchRosterSeatRow[],
@@ -63,6 +74,22 @@ export default function ChooseMechsPage(): React.ReactElement {
   const draft = useMatchDraft();
   const { layout, mapRadius, turnLimit, optionalRules, seats } = draft;
   const [editing, setEditing] = useState<string | null>(null);
+  const [picking, setPicking] = useState<{
+    readonly slotIds: readonly string[];
+    readonly title: string;
+    readonly side: 'player' | 'opponent';
+  } | null>(null);
+  const [refusals, setRefusals] = useState<Readonly<Record<string, string>>>(
+    {},
+  );
+  const mechs = useCanonicalUnitCatalog();
+  const mechById = useMemo(
+    () => new Map(mechs.catalog.map((mech) => [mech.id, mech])),
+    [mechs.catalog],
+  );
+  const mechName = (unitRef: string): string =>
+    mechById.get(unitRef)?.name ??
+    (mechs.isLoading ? 'Loading…' : "Unknown 'Mech");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -111,7 +138,9 @@ export default function ChooseMechsPage(): React.ReactElement {
   /** Creates the match and opens its lobby; a refusal stays on this page. */
   const create = async (): Promise<void> => {
     setError(null);
+    setRefusals({});
     setBusy(true);
+    const units = buildMatchRoster(layout, inputs, mapRadius);
     try {
       const config: IMatchConfig = {
         mapRadius,
@@ -129,11 +158,27 @@ export default function ChooseMechsPage(): React.ReactElement {
           config,
           layout,
           displayName: draft.displayName ?? session.displayName,
-          unitBootstrap: buildMatchRoster(layout, inputs, mapRadius),
+          unitBootstrap: units,
         }),
       });
       if (!res.ok) {
-        const data = (await res.json()) as { error?: string };
+        const data = (await res.json()) as IRefusedMatch;
+        if (data.units) {
+          // One unit per seat, in seat order.
+          const seatOf = new Map(
+            units.map(({ unitId }, index) => [unitId, rows[index]?.slotId]),
+          );
+          setRefusals(
+            Object.fromEntries(
+              data.units.map((unit) => [
+                seatOf.get(unit.unitId) ?? unit.unitId,
+                unit.error,
+              ]),
+            ),
+          );
+          setBusy(false);
+          return;
+        }
         throw new Error(data.error ?? `HTTP ${res.status}`);
       }
       const data = (await res.json()) as ICreateMatchResponse;
@@ -163,7 +208,12 @@ export default function ChooseMechsPage(): React.ReactElement {
             <SideRoster
               key={side[0].sideLabel}
               rows={side}
-              onUnits={(slotIds, unitRef) => changeSeats(slotIds, { unitRef })}
+              mechOf={(unitRef) => mechById.get(unitRef)}
+              mechName={mechName}
+              refusals={refusals}
+              onPickMech={(slotIds, title) =>
+                setPicking({ slotIds, title, side: side[0].side })
+              }
               onEditPilot={setEditing}
             />
           ))}
@@ -180,6 +230,25 @@ export default function ChooseMechsPage(): React.ReactElement {
           </Button>
         </MatchActionBar>
       </div>
+      {picking && (
+        <MechPickerDialog
+          title={picking.title}
+          side={picking.side}
+          mechs={mechs}
+          onPick={(unitRef) => {
+            changeSeats(picking.slotIds, { unitRef });
+            setRefusals((now) =>
+              Object.fromEntries(
+                Object.entries(now).filter(
+                  ([slotId]) => !picking.slotIds.includes(slotId),
+                ),
+              ),
+            );
+            setPicking(null);
+          }}
+          onClose={() => setPicking(null)}
+        />
+      )}
       {edited && (
         <SeatPilotDialog
           key={edited.slotId}

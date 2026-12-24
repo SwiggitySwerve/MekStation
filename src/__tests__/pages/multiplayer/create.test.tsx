@@ -32,6 +32,24 @@ jest.mock('@/pages-modules/multiplayer/usePlayerSession', () => ({
   usePlayerSession: () => [session, jest.fn()],
 }));
 
+/** Three 'Mechs of the catalog, one without a known Battle Value. */
+const CATALOG = [
+  ['atlas-as7-d', 'Atlas', 'AS7-D', 100, 1897],
+  ['marauder-mad-3r', 'Marauder', 'MAD-3R', 75, 1363],
+  ['griffin-grf-1n', 'Griffin', 'GRF-1N', 55, 1272],
+  ['wolverine-wvr-6r', 'Wolverine', 'WVR-6R', 55, undefined],
+].map(([id, chassis, variant, tonnage, bv]) => ({
+  id,
+  chassis,
+  variant,
+  name: `${chassis} ${variant}`,
+  tonnage,
+  bv,
+}));
+jest.mock('@/services/units/CanonicalUnitService', () => ({
+  getCanonicalUnitService: () => ({ getIndex: async () => CATALOG }),
+}));
+
 const pilot = (
   id: string,
   name: string,
@@ -69,7 +87,7 @@ const GONE = pilot('pilot-gone', 'Gone Gus', 1, {
 
 const fetchMock = jest.fn();
 
-function open(
+async function open(
   draft: Partial<typeof NEW_MATCH_DRAFT> = {},
   pilots: readonly IPilot[] = [],
   error: string | null = null,
@@ -81,10 +99,23 @@ function open(
     isLoading: false,
     error,
   });
-  return render(<ChooseMechsPage />);
+  const view = render(<ChooseMechsPage />);
+  await act(async () => undefined);
+  return view;
 }
 
-const mech = (name: string) => screen.getByLabelText(name) as HTMLSelectElement;
+const select = (name: string) =>
+  screen.getByLabelText(name) as HTMLSelectElement;
+const mech = (seat: string) =>
+  screen.getByRole('button', { name: new RegExp(`^${seat} 'Mech: `) });
+/** Opens the picker of a seat or side, searches and takes the one match. */
+const pickMech = (seat: string, query: string) => {
+  fireEvent.click(mech(seat));
+  fireEvent.change(screen.getByLabelText(/^Search units/), {
+    target: { value: query },
+  });
+  fireEvent.click(screen.getByRole('button', { name: /^Choose / }));
+};
 const pick = (name: string, value: string) =>
   fireEvent.change(screen.getByLabelText(name), { target: { value } });
 const editPilot = (seat: string) =>
@@ -129,7 +160,7 @@ afterEach(() => {
 
 describe("Choose 'Mechs", () => {
   it('creates the match with the offered units and opens its lobby', async () => {
-    open({ mapRadius: 6 });
+    await open({ mapRadius: 6 });
     expect(screen.getByTestId('match-setup')).toHaveTextContent(
       '1 vs 1 · Map Radius 6 Hexes · 20 Turns · Quirks On',
     );
@@ -142,13 +173,13 @@ describe("Choose 'Mechs", () => {
       unitBootstrap: [
         {
           unitId: 'player-1-atlas-as7-d',
-          name: 'Atlas AS7-D',
+          unitRef: 'atlas-as7-d',
           side: 'player',
           pilotRef: 'Alpha 1 Pilot',
         },
         {
           unitId: 'opponent-1-marauder-mad-3r',
-          name: 'Marauder MAD-3R',
+          unitRef: 'marauder-mad-3r',
           side: 'opponent',
           pilotRef: 'Bravo 1 Pilot',
         },
@@ -158,39 +189,77 @@ describe("Choose 'Mechs", () => {
     expect(router.push).toHaveBeenCalledWith('/multiplayer/lobby/ROOM01');
   });
 
-  it('gives a whole side one Mech, and one seat another', async () => {
-    open({ layout: '4v4', optionalRules: ['quirks_off'] });
-    pick("Every Bravo 'Mech", 'locust-lct-1v');
-    expect(mech("Bravo 4 'Mech").value).toBe('locust-lct-1v');
-    expect(mech("Alpha 4 'Mech").value).toBe('atlas-as7-d');
+  it('gives a whole side one Mech of the catalog, and one seat another', async () => {
+    await open({ layout: '4v4', optionalRules: ['quirks_off'] });
+    pickMech('Every Bravo', 'griffin');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(mech('Every Bravo')).toHaveTextContent('All Griffin GRF-1N');
+    expect(mech('Bravo 4')).toHaveTextContent('Griffin GRF-1N');
+    expect(mech('Alpha 4')).toHaveTextContent('Atlas AS7-D');
 
-    pick("Bravo 2 'Mech", 'awesome-aws-8q');
-    expect(mech("Every Bravo 'Mech").selectedOptions[0]).toHaveTextContent(
-      "Different 'Mechs",
-    );
+    pickMech('Bravo 2', 'marauder');
+    expect(mech('Every Bravo')).toHaveTextContent("Different 'Mechs");
 
     const body = await create();
     expect(body.config.optionalRules).toEqual(['quirks_off']);
-    expect(body.unitBootstrap?.map((unit) => unit.name)).toEqual([
-      'Atlas AS7-D 1',
-      'Atlas AS7-D 2',
-      'Atlas AS7-D 3',
-      'Atlas AS7-D 4',
-      'Locust LCT-1V 1',
-      'Awesome AWS-8Q',
-      'Locust LCT-1V 2',
-      'Locust LCT-1V 3',
+    expect(body.unitBootstrap?.map((unit) => unit.unitRef)).toEqual([
+      ...Array(4).fill('atlas-as7-d'),
+      'griffin-grf-1n',
+      'marauder-mad-3r',
+      'griffin-grf-1n',
+      'griffin-grf-1n',
     ]);
+    // The server names units from its own catalog.
+    expect(body.unitBootstrap?.some((unit) => 'name' in unit)).toBe(false);
   });
 
-  it('offers no whole-side control for a single seat', () => {
-    open();
-    expect(screen.queryByLabelText("Every Alpha 'Mech")).toBeNull();
+  it('adds up tonnage and Battle Value, but only values it knows', async () => {
+    await open({ layout: '2v2' });
+    const alpha = screen.getByRole('region', { name: 'Alpha' });
+    expect(alpha).toHaveTextContent('200 Tons · 3,794 BV');
+    pickMech('Alpha 2', 'wolverine');
+    expect(alpha).toHaveTextContent('155 Tons');
+    expect(alpha).not.toHaveTextContent('BV');
   });
 
-  it('goes back to Multiplayer without a sign-in and keeps the settings', () => {
+  it('shows a refused unit at its seat until another is chosen', async () => {
+    fetchMock.mockResolvedValue({
+      ok: false,
+      status: 400,
+      json: async () => ({
+        error: 'This unit is not in the catalog. Choose another one.',
+        units: [
+          {
+            unitId: 'opponent-1-gone',
+            error: 'This unit is not in the catalog. Choose another one.',
+          },
+        ],
+      }),
+    });
+    await open({ seats: { 'bravo-1': { unitRef: 'gone' } } });
+    expect(mech('Bravo 1')).toHaveTextContent("Unknown 'Mech");
+    await create();
+    const refusal = screen.getByRole('alert');
+    expect(refusal).toHaveTextContent(
+      'This unit is not in the catalog. Choose another one.',
+    );
+    expect(screen.getByRole('region', { name: 'Bravo' })).toContainElement(
+      refusal,
+    );
+    expect(screen.getByRole('button', { name: 'Create Match' })).toBeEnabled();
+
+    pickMech('Bravo 1', 'griffin');
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('offers no whole-side control for a single seat', async () => {
+    await open();
+    expect(screen.queryByRole('button', { name: /^Every Alpha/ })).toBeNull();
+  });
+
+  it('goes back to Multiplayer without a sign-in and keeps the settings', async () => {
     session = null;
-    open({ layout: '3v3' });
+    await open({ layout: '3v3' });
     expect(router.replace).toHaveBeenCalledWith('/multiplayer');
     expect(screen.queryByRole('button', { name: 'Create Match' })).toBeNull();
     expect(
@@ -204,7 +273,7 @@ describe("Choose 'Mechs", () => {
       status: 429,
       json: async () => ({ error: 'Too many lobbies' }),
     });
-    open();
+    await open();
     await create();
     expect(await screen.findByText('Too many lobbies')).toBeVisible();
     expect(screen.getByRole('button', { name: 'Create Match' })).toBeEnabled();
@@ -214,7 +283,7 @@ describe("Choose 'Mechs", () => {
 
 describe('the pilot of a seat', () => {
   it('takes a typed pilot, and Cancel changes nothing', async () => {
-    open();
+    await open();
     editPilot('Alpha 1');
     pick('Name', 'Morgan Kell');
     pick('Gunnery', '3');
@@ -240,8 +309,8 @@ describe('the pilot of a seat', () => {
     expect(first).not.toHaveProperty('abilities');
   });
 
-  it('gives a seat its own name again when the name is empty', () => {
-    open();
+  it('gives a seat its own name again when the name is empty', async () => {
+    await open();
     editPilot('Bravo 1');
     pick('Name', ' ');
     save();
@@ -250,10 +319,10 @@ describe('the pilot of a seat', () => {
     ).toBeVisible();
   });
 
-  it('offers fit saved pilots, best gunnery first, each for one seat', () => {
-    open({ layout: '2v2' }, [ROOKIE, DEAD, ACE, GONE]);
+  it('offers fit saved pilots, best gunnery first, each for one seat', async () => {
+    await open({ layout: '2v2' }, [ROOKIE, DEAD, ACE, GONE]);
     const names = () =>
-      Array.from(mech('Saved Pilot').options, (option) => option.textContent);
+      Array.from(select('Saved Pilot').options, (option) => option.textContent);
     editPilot('Alpha 1');
     expect(names()).toEqual([
       'Typed Pilot',
@@ -273,7 +342,7 @@ describe('the pilot of a seat', () => {
   });
 
   it('sends a saved pilot with abilities through the request to the battle', async () => {
-    open({}, [ACE]);
+    await open({}, [ACE]);
     editPilot('Alpha 1');
     pick('Saved Pilot', ACE.id);
     save();
@@ -299,8 +368,8 @@ describe('the pilot of a seat', () => {
     });
   });
 
-  it('brings the typed pilot back when Typed Pilot is chosen again', () => {
-    open({ seats: { 'alpha-1': { pilotName: 'Morgan Kell' } } }, [ACE]);
+  it('brings the typed pilot back when Typed Pilot is chosen again', async () => {
+    await open({ seats: { 'alpha-1': { pilotName: 'Morgan Kell' } } }, [ACE]);
     editPilot('Alpha 1');
     pick('Saved Pilot', ACE.id);
     save();
@@ -315,14 +384,14 @@ describe('the pilot of a seat', () => {
   });
 
   it('cuts a saved name to the length the request allows', async () => {
-    open({ seats: { 'alpha-1': { savedPilotId: 'long' } } }, [
+    await open({ seats: { 'alpha-1': { savedPilotId: 'long' } } }, [
       pilot('long', 'x'.repeat(200), 3),
     ]);
     expect((await create()).unitBootstrap?.[0]?.pilotRef).toBe('x'.repeat(128));
   });
 
-  it('says when the saved pilots could not be loaded', () => {
-    open({}, [], 'boom');
+  it('says when the saved pilots could not be loaded', async () => {
+    await open({}, [], 'boom');
     editPilot('Alpha 1');
     expect(
       screen.getByText(
@@ -334,7 +403,7 @@ describe('the pilot of a seat', () => {
 });
 
 it('has no axe violations, with the dialog closed and open', async () => {
-  const { container } = open({ layout: '4v4' }, [ACE]);
+  const { container } = await open({ layout: '4v4' }, [ACE]);
   expect(await axe(container)).toHaveNoViolations();
   editPilot('Alpha 1');
   await waitFor(() => expect(screen.getByRole('dialog')).toBeVisible());

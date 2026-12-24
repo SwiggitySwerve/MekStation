@@ -62,6 +62,7 @@ import type { BoundAssignedDesign } from './coopMissionAssignedDesign';
 import type { IMatchHostBootstrap } from './ServerMatchHostBootstrap';
 
 import { readRecordedCatalogDesigns } from './coopMissionAssignedDesign';
+import { nameMatchUnits } from './matchUnitAdmission';
 
 export const DEFAULT_SERVER_RANDOM_SEED = 0xc0ffee;
 
@@ -95,7 +96,7 @@ export function buildDefaultMatchUnitBootstrap(
   layout: TeamLayout | undefined,
   mapRadius: number,
 ): readonly IMatchUnitBootstrapEntry[] {
-  return buildMatchRoster(layout ?? '1v1', {}, mapRadius);
+  return nameMatchUnits(buildMatchRoster(layout ?? '1v1', {}, mapRadius));
 }
 
 function gameSideFromBootstrap(
