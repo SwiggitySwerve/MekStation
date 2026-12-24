@@ -138,6 +138,32 @@ describe('/api/units', () => {
       expect(data.count).toBe(2);
     });
 
+    it.each([
+      [TechBase.INNER_SPHERE, ['atlas-as7-d']],
+      ['Mixed', ['mixed-atlas']],
+    ])('keeps mixed designs apart for techBase=%s', async (techBase, ids) => {
+      mockGetIndexWithBV.mockResolvedValue([
+        { id: 'atlas-as7-d', techBase: TechBase.INNER_SPHERE },
+        {
+          id: 'mixed-atlas',
+          techBase: TechBase.INNER_SPHERE,
+          isMixedTech: true,
+        },
+      ]);
+      const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
+        method: 'GET',
+        query: { includeBV: 'true', techBase },
+      });
+
+      await handler(req, res);
+
+      const data = parseSuccessResponse(res);
+      expect(data.data).toEqual(
+        ids.map((id) => expect.objectContaining({ id })),
+      );
+      expect(data.count).toBe(ids.length);
+    });
+
     it('should return BV-enriched units from the Node catalog when requested', async () => {
       const mockUnitsWithBV = [
         {
