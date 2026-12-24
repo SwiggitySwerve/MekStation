@@ -174,7 +174,9 @@ function layoutFor(session: IGameSession): React.ReactElement {
 }
 
 const eventRows = (): string[] =>
-  screen.getAllByTestId('event-row').map((row) => row.textContent ?? '');
+  screen
+    .getAllByTestId('event-row')
+    .map((row) => `${row.textContent} ${row.title}`);
 
 function renderLog(session: IGameSession): string[] {
   render(layoutFor(session));
@@ -193,7 +195,7 @@ describe('live battle event log under fog of war', () => {
     expect(rows).not.toMatch(/Heat \+7/);
     expect(rows).not.toMatch(/total: 17/);
     expect(rows).not.toMatch(/took 9 damage/);
-    expect(rows).toMatch(/Hunchback HBK-4G ✕ destroyed/);
+    expect(rows).toMatch(/Hunchback HBK-4G destroyed/);
     expect(rows).not.toMatch(/cumulative damage|undefined/);
 
     // The count badge counts only what the viewer may see.
@@ -219,7 +221,7 @@ describe('live battle event log under fog of war', () => {
     expect(rows).toMatch(/Walked \(3 MP\)/);
     expect(rows).toMatch(/Heat \+7 from \w+ \(total: 17\)/);
     expect(rows).toMatch(/took 9 damage/);
-    expect(rows).toMatch(/Hunchback HBK-4G ✕ destroyed \(cumulative damage\)/);
+    expect(rows).toMatch(/Hunchback HBK-4G destroyed \(cumulative damage\)/);
     expect(screen.getByTestId('event-log-count')).toHaveTextContent(
       `(${session.events.length})`,
     );
@@ -306,6 +308,7 @@ describe('live battle event log as appendEvent grows the session', () => {
     const rowsAfter = eventRows().join('\n');
     expect(rowsAfter).toMatch(/Heat \+4 from \w+ \(total: 11\)/);
     expect(rowsAfter).not.toMatch(/Heat \+7|total: 17/);
-    expect(eventRows()).toHaveLength(rowsBefore.length + 1);
+    // The turn's opening steps had a row of their own until its first action.
+    expect(eventRows()).toHaveLength(rowsBefore.length);
   });
 });

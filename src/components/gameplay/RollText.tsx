@@ -4,7 +4,7 @@ import { AppIcon, type AppIconName } from '@/components/ui/AppIcon';
 
 /** "(rolled 8, needed 6+)", "rolled 5 against 9", "needs 6+", "TN 6+" and "[front arc]", as the game's texts write them. */
 const ROLL_WORDS =
-  /(\()?\brolled (\d+)(?:(,? (?:needed|against|vs) )(\d+\+?))?(\))?|\b(needs )(\d+\+)|\b(TN ?)(\d+\+?)|\[(\w+) arc\]/g;
+  /(\()?\brolled (\d+)(?:(,? (?:needed|against|vs) )(\d+\+?))?(\))?|\b(needs )(\d+\+)|\b(TN ?)(\+?\d+\+?)|\[(\w+) arc\]/g;
 
 function Reading({
   icon,

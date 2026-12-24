@@ -1,0 +1,92 @@
+import React from 'react';
+
+import type {
+  IReplayLogRow,
+  IReplayLogUnit,
+} from '@/components/audit/replay/replayLogRows';
+import type { AppIconName } from '@/components/ui/AppIcon';
+import type { IFormattedEvent } from '@/types/gameplay';
+
+import { type ILogParty, LogRow, LogSign } from '@/components/ui/Log';
+
+import { BattleLogWords, MARKED, openingSign } from './BattleLogWords';
+import { getIconColor } from './EventLogDisplay.formatters';
+import { tabletopSideColor } from './tabletop/TabletopLabels.headingTag';
+
+export const EVENT_ICON_NAMES: Readonly<
+  Record<IFormattedEvent['icon'], AppIconName>
+> = {
+  movement: 'arrow-right',
+  attack: 'swords',
+  miss: 'swords',
+  destroyed: 'close',
+  damage: 'impact',
+  heat: 'flame',
+  critical: 'warning',
+  phase: 'encounter',
+  status: 'info',
+};
+
+type LogText = (text: string) => React.ReactNode;
+
+/** A unit in the side colour it has on the map. */
+function party(
+  unit: IReplayLogUnit | undefined,
+  show: LogText,
+): ILogParty | undefined {
+  return (
+    unit && {
+      name: show(unit.name),
+      color: unit.side && tabletopSideColor(unit.side),
+    }
+  );
+}
+
+/** One action of a battle, live or replayed. */
+export function BattleLogRow({
+  row,
+  showRoll = false,
+  highlight,
+  ...rest
+}: {
+  readonly row: IReplayLogRow;
+  /** Puts the dice of a shot in the line. */
+  readonly showRoll?: boolean;
+  /** Lower-case search text to mark. */
+  readonly highlight?: string;
+} & Omit<
+  React.ComponentProps<typeof LogRow>,
+  'text' | 'icon' | 'actor' | 'target' | 'detail' | 'result' | 'muted'
+>): React.ReactElement {
+  const show: LogText = (text) => (
+    <BattleLogWords text={text} highlight={highlight} />
+  );
+  const sign = openingSign(row.text);
+  const found = highlight && sign?.word.toLowerCase().includes(highlight);
+  const Word = found ? 'mark' : 'span';
+  return (
+    <LogRow
+      icon={sign?.icon ?? EVENT_ICON_NAMES[row.icon]}
+      iconClassName={
+        found ? MARKED : (sign?.className ?? getIconColor(row.icon))
+      }
+      actor={party(row.actor, show)}
+      text={
+        sign ? (
+          <>
+            <Word className="sr-only">{sign.word}</Word> {show(sign.rest)}
+          </>
+        ) : (
+          show(row.text)
+        )
+      }
+      target={party(row.target, show)}
+      targetSign={row.spotted && <LogSign icon="spotter" word="spotted by" />}
+      detail={showRoll && row.roll && show(row.roll)}
+      result={row.result && show(row.result)}
+      muted={row.muted}
+      title={row.sentence}
+      {...rest}
+    />
+  );
+}

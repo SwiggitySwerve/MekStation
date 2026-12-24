@@ -1,23 +1,20 @@
 /**
  * Fixtures for the windowed event log tests (perf P3): a long, varied log
- * (movement, attacks with nested damage, heat, phase and turn changes,
- * three actors) and today's unwindowed render of the same events.
+ * (initiative, movement, attacks, damage, heat and turn changes, three
+ * actors; every event has its own row) and today's unwindowed render of the same events.
  */
 import { fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 
-import type { IEventLogFilter, IGameEvent } from '@/types/gameplay';
+import type { IGameEvent } from '@/types/gameplay';
 
-import {
-  annotateGroupedEvents,
-  filterEvents,
-  formatEvent,
-} from '@/components/gameplay/EventLogDisplay.helpers';
+import { replayLog } from '@/components/audit/replay/replayLogRows';
 import { EventRow } from '@/components/gameplay/EventLogDisplayRow';
 import {
   Facing,
   GameEventType,
   GamePhase,
+  GameSide,
   MovementType,
 } from '@/types/gameplay';
 
@@ -44,11 +41,13 @@ function patternEvent(k: number): IGameEvent {
     case 0:
       return {
         ...base,
-        type: GameEventType.PhaseChanged,
-        phase: GamePhase.Movement,
+        type: GameEventType.InitiativeRolled,
+        phase: GamePhase.Initiative,
         payload: {
-          fromPhase: GamePhase.Initiative,
-          toPhase: GamePhase.Movement,
+          playerRoll: 9,
+          opponentRoll: 4,
+          winner: GameSide.Player,
+          movesFirst: GameSide.Opponent,
         },
       };
     case 1:
@@ -137,21 +136,20 @@ export function rowsHtml(root: ParentNode = document): Map<string, string> {
 }
 
 /**
- * Today's unwindowed log body (main before perf P3): every formatted row,
+ * Today's unwindowed log body (main before perf P3): every row,
  * newest first, rendered as an `EventRow`. Returns each row's HTML in order.
  */
 export function fullRenderRows(
   events: readonly IGameEvent[],
   actorLookup?: Record<string, string>,
-  filter: IEventLogFilter = {},
 ): Array<[string, string]> {
-  const filtered = filterEvents(events, filter);
-  const formatted = filtered.map((e) => formatEvent(e, undefined, actorLookup));
-  const rows = [...annotateGroupedEvents(filtered, formatted)].reverse();
+  const rows = replayLog(events, actorLookup)
+    .flatMap((turn) => turn.rows)
+    .reverse();
   const { container, unmount } = render(
     <div>
-      {rows.map((event) => (
-        <EventRow key={event.id} event={event} actorLookup={actorLookup} />
+      {rows.map((row) => (
+        <EventRow key={row.id} row={row} />
       ))}
     </div>,
   );

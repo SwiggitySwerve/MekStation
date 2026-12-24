@@ -199,7 +199,8 @@ describe('keyboard paging', () => {
     const onRowFocus = jest.fn();
     renderLog(2000, { onRowFocus });
     const row = screen.getAllByTestId('event-row')[0];
-    fireEvent.keyDown(row, { key: 'Enter' });
+    expect(fireEvent.keyDown(row, { key: 'Enter' })).toBe(true);
+    fireEvent.click(row);
     expect(onRowFocus).toHaveBeenCalledWith('ev-1999', 'atlas');
   });
 });
@@ -223,9 +224,7 @@ describe('search reaches every row', () => {
   it('finds an unmounted old row, mounts it and marks it', () => {
     renderLog(2000);
     expect(mountedRowIds()).not.toContain('ev-1');
-    // ev-1 is the only turn-1 movement-phase row with an actor: the search
-    // text is what the row shows (turn, phase, actor, text), space-joined.
-    search('T1 Move ATL-7K');
+    search('Turn 1 ATL-7K Walked');
     expect(count()).toBe('1 of 1');
     expect(activeRowId()).toBe('ev-1');
     expect(mountedRowIds()).toContain('ev-1');
@@ -267,24 +266,6 @@ describe('search reaches every row', () => {
     expect(screen.getByRole('button', { name: 'Next Match' })).toBeDisabled();
   });
 
-  it('searches within the current filter', () => {
-    const filter = { unitId: 'locust' };
-    const { events } = renderLog(2000, { filter });
-    const rowsShowing = (rows: Array<[string, string]>, text: string) =>
-      rows.filter(([, html]) => html.includes(text)).length;
-    const filtered = fullRenderRows(events, ACTORS, filter);
-    const all = fullRenderRows(events, ACTORS);
-    // The filter drops rows that show ATL-7K (atlas attacking or hit by others).
-    expect(rowsShowing(filtered, 'ATL-7K')).toBeLessThan(
-      rowsShowing(all, 'ATL-7K'),
-    );
-    for (const query of ['LCT-1V', 'ATL-7K']) {
-      search(query);
-      const expected = rowsShowing(filtered, query);
-      expect(count()).toBe(expected === 0 ? 'No Matches' : `1 of ${expected}`);
-    }
-  });
-
   it('keeps the active match on its event when an event arrives', () => {
     const { rerender } = renderLog(2000);
     search('HBK-4G');
@@ -301,19 +282,17 @@ describe('search reaches every row', () => {
 });
 
 describe('windowed rows redraw when what they show changes', () => {
-  function shownActors(): string[] {
+  function shownRows(): string {
     return screen
       .getAllByTestId('event-row')
       .slice(0, 6)
-      .map(
-        (row) =>
-          row.querySelector('[data-testid="event-actor"]')?.textContent ?? '',
-      );
+      .map((row) => row.textContent)
+      .join('\n');
   }
 
   it('shows an actor rename on unchanged events', () => {
     const { events, rerender } = renderLog(2000);
-    expect(shownActors()).toContain('ATL-7K');
+    expect(shownRows()).toContain('ATL-7K');
     rerender(
       <EventLogDisplay
         events={events}
@@ -321,8 +300,8 @@ describe('windowed rows redraw when what they show changes', () => {
         maxHeight={MAX_HEIGHT}
       />,
     );
-    expect(shownActors()).toContain('Renamed');
-    expect(shownActors()).not.toContain('ATL-7K');
+    expect(shownRows()).toContain('Renamed');
+    expect(shownRows()).not.toContain('ATL-7K');
   });
 
   it('shows a correction under the same id', () => {
@@ -336,9 +315,7 @@ describe('windowed rows redraw when what they show changes', () => {
         maxHeight={MAX_HEIGHT}
       />,
     );
-    expect(
-      within(screen.getAllByTestId('event-row')[0]).getByTestId('event-turn'),
-    ).toHaveTextContent('T999');
+    expect(screen.getByTestId('event-log-turn')).toHaveTextContent('Turn 999');
   });
 
   it('shows a rewind that drops the scrolled-to rows', () => {

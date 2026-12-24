@@ -32,7 +32,6 @@ export function GameplayEventLogSlot({
   collapsed,
   onCollapsedChange,
   actorLookup,
-  weaponLookup,
   floating,
   locatedUnitIds,
   onCenterUnit,
@@ -42,7 +41,6 @@ export function GameplayEventLogSlot({
   readonly collapsed: boolean;
   readonly onCollapsedChange?: (collapsed: boolean) => void;
   readonly actorLookup: Record<string, string>;
-  readonly weaponLookup: Record<string, string>;
   readonly locatedUnitIds: ReadonlySet<string>;
   readonly onCenterUnit: (unitId: string) => void;
 }): React.ReactElement {
@@ -61,7 +59,6 @@ export function GameplayEventLogSlot({
         floating={floating}
         maxHeight={floating ? 240 : 150}
         actorLookup={actorLookup}
-        weaponLookup={weaponLookup}
         locatedUnitIds={locatedUnitIds}
         onRowFocus={centerRow}
       />

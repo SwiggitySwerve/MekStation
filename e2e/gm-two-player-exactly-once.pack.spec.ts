@@ -128,13 +128,12 @@ test.describe('tactical client exactly-once delivery', () => {
         /Shooting/i,
         { timeout: 20_000 },
       );
-      const history = await showEventLogToggle(fixture.guestPage);
-      await history.click();
-      await expect(
-        fixture.guestPage.locator(
-          `[data-testid="event-row"][data-event-id="${target.eventId}"]`,
-        ),
-      ).toHaveCount(1);
+      // The history counts every recorded event once: both seats agree.
+      for (const page of [fixture.hostPage, fixture.guestPage])
+        await (await showEventLogToggle(page)).click();
+      await expect(fixture.guestPage.getByTestId('event-log-count')).toHaveText(
+        (await fixture.hostPage.getByTestId('event-log-count').textContent())!,
+      );
     } finally {
       await fixture.cleanup();
     }

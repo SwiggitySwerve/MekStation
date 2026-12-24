@@ -397,14 +397,17 @@ async function reviewHostedHistory(page: Page, info: TestInfo) {
   await battleMenu(page).click();
   await toggle.click();
   await expect(search).toBeFocused();
-  const shots = list
-    .getByTestId('event-text')
-    .filter({ hasText: / (HIT|MISSED) \(/ });
+  const shots = list.locator(
+    '[data-testid="event-row"]:is([data-event-icon="attack"], [data-event-icon="miss"])',
+  );
   await expect(shots.first()).toBeVisible();
-  const firstResult = (await shots.first().textContent())!;
-  const weapon = firstResult.split(/ (?:HIT|MISSED) \(/)[0];
+  // The full sentence: who fires, the weapon, the outcome.
+  const sentence = (await shots.first().getAttribute('title'))!;
+  expect(sentence).toMatch(/ (hit|missed)\b.* \(rolled \d+/);
+  const weapon = (await shots.first().getAttribute('data-event-text'))!;
+  expect(sentence).toContain(`${weapon} `);
   expect(weapon).not.toMatch(/^(atlas-|marauder-|Attack$)/i);
-  expect(firstResult).not.toContain('_');
+  expect(sentence).not.toContain('_');
   await page.screenshot({
     animations: 'disabled',
     path: info.outputPath('hosted-history-after-volley.png'),
@@ -426,10 +429,10 @@ async function reviewHostedHistory(page: Page, info: TestInfo) {
   await expect
     .poll(() => drawer.evaluate((el) => el.scrollWidth - el.clientWidth))
     .toBe(0);
-  const actors = list.getByTestId('event-actor');
-  await expect(actors.first()).toBeVisible();
+  const rows = list.getByTestId('event-row');
+  await expect(rows.first()).toBeVisible();
   expect(
-    await actors.evaluateAll((nodes) =>
+    await rows.evaluateAll((nodes) =>
       nodes.every((el) => el.scrollWidth <= el.clientWidth),
     ),
   ).toBe(true);
@@ -479,22 +482,12 @@ async function reviewHostedHistory(page: Page, info: TestInfo) {
   await page.keyboard.press('Escape');
   await expect(search).toHaveValue('');
   await expect(search).toBeFocused();
-  await list.evaluate((el) => {
-    el.scrollTop = el.scrollHeight;
-  });
-  const latest = drawer.getByRole('button', { name: 'Jump to latest' });
-  await expect(latest).toBeVisible();
-  await expect(latest).toHaveText('Latest');
-  await expect(latest).toBeInViewport({ ratio: 1 });
   await expect(list.locator('mark')).toHaveCount(0);
-  await page.screenshot({
-    animations: 'disabled',
-    path: info.outputPath('hosted-history-scrolled-320.png'),
-  });
-  await latest.click();
-  await expect(page.getByTestId('event-log-list')).toBeFocused();
-  await expect.poll(() => list.evaluate((el) => el.scrollTop)).toBe(0);
-  await expect(latest).toHaveCount(0);
+  // Two shots, a move and the initiative fit one phone screen without
+  // scrolling. The desktop history journey covers Jump to latest.
+  expect(
+    await list.evaluate((el) => el.scrollHeight - el.clientHeight),
+  ).toBeLessThanOrEqual(0);
   await page.screenshot({
     animations: 'disabled',
     path: info.outputPath('hosted-history-320.png'),

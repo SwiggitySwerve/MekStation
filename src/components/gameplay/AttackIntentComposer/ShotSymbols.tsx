@@ -29,6 +29,10 @@ export function ShotIcon({
       return <AppIcon name="impact" size="inline" />;
     case '@lock':
       return <AppIcon name="lock" size="inline" />;
+    case '@indirect-fire':
+      return <AppIcon name="indirect-fire" size="inline" />;
+    case '@spotter':
+      return <AppIcon name="spotter" size="inline" />;
     case '@cover':
       return <AppIcon name="cover" size="inline" />;
     case '@terrain':
