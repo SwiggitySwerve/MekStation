@@ -735,6 +735,7 @@ export type PhysicalAttackEventType =
   | 'pheromone-gas'
   | 'swarm'
   | 'stop-swarm'
+  | 'frenzy'
   | 'hatchet'
   | 'sword'
   | 'mace'

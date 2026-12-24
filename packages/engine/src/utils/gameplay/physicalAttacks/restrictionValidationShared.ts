@@ -267,6 +267,7 @@ const SAME_HEX_ATTACKS: Readonly<Partial<Record<string, string>>> = {
   thrash: 'Thrash',
   'leg-attack': "Anti-'Mech",
   swarm: "Anti-'Mech",
+  frenzy: 'Frenzy',
   'toxin-gas': 'Gas',
   'pheromone-gas': 'Gas',
 };

@@ -18,6 +18,7 @@ import {
 import { buildWeaponAttackTargetToHitState } from '../toHit/stateHydration';
 import { vehicleSixSideClass } from '../vehicleSixSides';
 import { attackerTorsoArcTo } from '../weaponMountFiringArc';
+import { frenzyFacts } from './frenzy';
 import { gasAttackFacts } from './gasAttack';
 import { isMuleKick } from './kickLeg';
 import { legAttackFacts } from './legAttack';
@@ -52,6 +53,7 @@ export function physicalAttackCircumstances(
   | 'legAttack'
   | 'gasAttack'
   | 'swarm'
+  | 'frenzy'
 > {
   const attackerMovementModifier =
     calculateAttackerMovementModifier(attacker.movementThisTurn, {
@@ -89,6 +91,7 @@ export function physicalAttackCircumstances(
     target.position,
   ).arc;
   const swarm = swarmFacts(attacker, target);
+  const frenzy = frenzyFacts(attacker);
   return {
     ...own,
     targetCriticalSlots: target.criticalSlotManifest,
@@ -98,6 +101,7 @@ export function physicalAttackCircumstances(
       vehicleSixSideClass(target.combatState.state.armor, target.unitType) ===
         'large_support' && { targetIsLargeSupport: true }),
     ...(swarm && { swarm }),
+    ...(frenzy && { frenzy }),
     targetArcFromTorso,
     // A tripod kicks where its torso faces (KickAttackAction.java:256).
     targetArcFromFeet: attacker.isTripod ? targetArcFromTorso : legsArc,

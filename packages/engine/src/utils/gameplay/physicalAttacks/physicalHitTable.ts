@@ -36,6 +36,11 @@ export function selectPhysicalHitTable(
   if (input.hitTableOverride) return input.hitTableOverride;
   if (input.attackType === 'kick' || input.attackType === 'leg-attack')
     return 'kick';
+  // ProtoMekPhysicalAttackAction.java:245-248.
+  if (input.attackType === 'frenzy')
+    return !input.targetProne && representedMekTarget(input.targetUnitType)
+      ? 'kick'
+      : 'normal';
   // ChargeAttackAction.java:364-381 and DfaAttackAction.java:398-406 (48fcb2f64).
   if (input.attackType === 'charge') {
     if (

@@ -26,6 +26,8 @@ export const CORE_PHYSICAL_ATTACK_TYPES = [
   // A squad attaching to the 'Mech in its hex, and letting go of it.
   'swarm',
   'stop-swarm',
+  // A ProtoMech's only melee attack, on a unit in its hex.
+  'frenzy',
 ] as const;
 
 export const SUPPORTED_PHYSICAL_WEAPON_ATTACK_TYPES = [
@@ -87,6 +89,7 @@ export function physicalAttackTypeLabel(attackType: string): string {
   if (attackType === 'pheromone-gas') return 'Pheromone Gas';
   if (attackType === 'swarm') return 'Swarm Attack';
   if (attackType === 'stop-swarm') return 'Stop Swarming';
+  if (attackType === 'frenzy') return 'Frenzy';
   return (
     (PHYSICAL_WEAPON_LABELS as Readonly<Partial<Record<string, string>>>)[
       attackType
@@ -261,6 +264,7 @@ export type PhysicalAttackInvalidReason =
   | 'RequiredSpaMissing'
   | 'DestinationBlocked'
   | 'AttackerNotSquad'
+  | 'AttackerNotProto'
   | 'SquadFiredThisTurn'
   | 'SquadFlying'
   | 'SquadBurdened'

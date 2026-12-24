@@ -51,11 +51,14 @@ export function buildPhysicalAttackCommands(
     PhysicalFlailCommand,
     PhysicalWreckingBallCommand,
     ...carriedToolCommands(ctx),
-    ...(ctx?.activeUnitSmallKind
+    ...(ctx?.activeUnitSmallKind === 'proto'
+      ? [ownHexCommand('frenzy', 'Frenzy')]
+      : []),
+    ...(ctx?.activeUnitSmallKind && ctx.activeUnitSmallKind !== 'proto'
       ? [
           PhysicalLegAttackCommand,
-          squadCommand('swarm', 'Swarm Attack'),
-          squadCommand('stop-swarm', 'Stop Swarming'),
+          ownHexCommand('swarm', 'Swarm Attack'),
+          ownHexCommand('stop-swarm', 'Stop Swarming'),
         ]
       : []),
     ...(ctx?.activeUnitSmallKind === 'platoon' ? gasCommands(ctx) : []),
@@ -113,9 +116,9 @@ const PhysicalLegAttackCommand: ITacticalCommand = {
   },
 };
 
-/** A swarm order of a platoon or squad. */
-function squadCommand(
-  attackType: 'swarm' | 'stop-swarm',
+/** Another attack on the unit in the attacker's own hex. */
+function ownHexCommand(
+  attackType: 'swarm' | 'stop-swarm' | 'frenzy',
   label: string,
 ): ITacticalCommand {
   return {

@@ -2,6 +2,7 @@ import type { FiringArc, IComponentDamageState } from '@/types/gameplay';
 import type { LightCondition } from '@/types/gameplay/EnvironmentalConditions';
 
 import type { CriticalSlotManifest } from '../criticalHitResolution';
+import type { IFrenzyFacts } from './frenzy';
 import type { IGasAttackFacts } from './gasAttack';
 import type { GrappleAttackSide } from './grappleEligibility';
 import type { JumpJetAttackSelectedLeg } from './jumpJetAttackEligibility';
@@ -65,6 +66,8 @@ export interface IPhysicalAttackInput {
   readonly legAttack?: ILegAttackFacts;
   readonly gasAttack?: IGasAttackFacts;
   readonly swarm?: ISwarmFacts;
+  /** Present when the attacker is a ProtoMech. */
+  readonly frenzy?: IFrenzyFacts;
   readonly targetIsQuad?: boolean;
   readonly weaponsFiredFromArm?: readonly string[];
   /**

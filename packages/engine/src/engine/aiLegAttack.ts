@@ -18,12 +18,14 @@ import { buildEnginePhysicalContext } from './InteractiveSession.physicalAttackC
 const CRITICAL_ROLL_WORTH = 4;
 
 /**
- * The melee attacks the simulator gives infantry and battle armor; undefined
+ * The melee attacks of a ProtoMech, and those the simulator gives infantry and
+ * battle armor; undefined
  * for any other unit, which may choose among its own.
  */
 export function smallUnitMeleeTypes(
   unit: IUnitGameState,
 ): readonly PhysicalAttackType[] | undefined {
+  if (unit.combatState?.kind === 'proto') return ['frenzy'];
   return isSmallUnit(unit)
     ? [...gasAttackTypes(unit.abilities), 'leg-attack']
     : undefined;

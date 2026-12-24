@@ -4,6 +4,7 @@ import type {
   PhysicalAttackType,
 } from './types';
 
+import { calculateFrenzyToHit } from './frenzy';
 import { calculateGasAttackToHit } from './gasAttack';
 import { calculateLegAttackToHit } from './legAttack';
 import {
@@ -49,6 +50,7 @@ const PHYSICAL_TO_HIT_RESOLVERS = {
   'toxin-gas': calculateGasAttackToHit,
   'pheromone-gas': calculateGasAttackToHit,
   swarm: calculateSwarmAttackToHit,
+  frenzy: calculateFrenzyToHit,
   'stop-swarm': calculateStopSwarmToHit,
   hatchet: calculateMeleeWeaponToHit,
   sword: calculateMeleeWeaponToHit,

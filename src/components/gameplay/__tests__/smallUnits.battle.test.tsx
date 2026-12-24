@@ -111,7 +111,7 @@ describe('unit inspector', () => {
 });
 
 describe('order commands', () => {
-  const ids = (activeUnitSmallKind?: 'platoon' | 'squad') =>
+  const ids = (activeUnitSmallKind?: 'platoon' | 'squad' | 'proto') =>
     [
       GamePhase.Movement,
       GamePhase.WeaponAttack,
@@ -130,6 +130,16 @@ describe('order commands', () => {
         'combat',
       ).map((command) => command.id),
     );
+
+  it('offers a ProtoMech its twist and its frenzy, no posture or other melee', () => {
+    const offered = ids('proto');
+    expect(offered).toContain('facing.torso-twist');
+    expect(offered).not.toContain('movement.goProne');
+    expect(offered.filter((id) => id.startsWith('physical.'))).toEqual([
+      'physical.frenzy',
+    ]);
+    expect(ids('squad')).not.toContain('physical.frenzy');
+  });
 
   it.each(['platoon', 'squad'] as const)(
     'offers a %s no posture, twist, punch or kick',

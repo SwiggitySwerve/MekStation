@@ -41,6 +41,7 @@ import {
   canGrapplePhysical,
   canJumpJetAttackPhysical,
   canKick,
+  canFrenzy,
   canLegAttack,
   canMeleeWeapon,
   canPunch,
@@ -88,6 +89,7 @@ const STANDARD_PHYSICAL_RESTRICTION_RESOLVERS: Partial<
   'toxin-gas': canGasAttack,
   'pheromone-gas': canGasAttack,
   swarm: canSwarmAttack,
+  frenzy: canFrenzy,
   'stop-swarm': canStopSwarm,
 };
 
