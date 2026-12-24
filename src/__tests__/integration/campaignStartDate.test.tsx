@@ -17,6 +17,7 @@ import {
 import { generateUnitOffers } from '@/lib/campaign/markets/unitMarket';
 import { UNIT_MARKET_DESIGNS } from '@/lib/campaign/markets/unitMarketDesigns';
 import { createKeyedRandom } from '@/lib/campaign/utils/campaignRng';
+import { loadStarMap } from '@/lib/starmap/starMap';
 import CreateCampaignPage from '@/pages-modules/gameplay/campaigns/create/CreateCampaignPage';
 import { resetCampaignCreationSubmitState } from '@/pages-modules/gameplay/campaigns/create/CreateCampaignPage.submit';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
@@ -100,17 +101,23 @@ it.each([
   ['3025-01-01', ['Wolf', 'Jade Falcon', 'Ghost Bear']],
   ['3110-01-01', ['Ghost Bear']],
   ['3150-01-01', ['Ghost Bear', 'Wolf']],
-])('has no contracts in %s with factions of another time', (day, missing) => {
-  const campaign = startOn(day);
-  const known = employersOn(campaign.currentDate);
-  for (const faction of missing) expect(known).not.toContain(faction);
-  expect(known).toContain('Davion');
-  const random = createKeyedRandom({ ...campaign, rngSeed: 7 }, 'contracts');
-  for (const one of generateAtBContracts(campaign, 60, 0, 0, random)) {
-    expect(known).toContain(one.employerId);
-    expect(known).toContain(one.targetId);
-  }
-});
+])(
+  'has no contracts in %s with factions of another time',
+  async (day, missing) => {
+    await loadStarMap();
+    const campaign = startOn(day);
+    const known = employersOn(campaign.currentDate);
+    for (const faction of missing) expect(known).not.toContain(faction);
+    expect(known).toContain('Davion');
+    const random = createKeyedRandom({ ...campaign, rngSeed: 7 }, 'contracts');
+    const contracts = generateAtBContracts(campaign, 60, 0, 0, random);
+    expect(contracts.length).toBeGreaterThan(0);
+    for (const one of contracts) {
+      expect(known).toContain(one.employerId);
+      expect(known).toContain(one.targetId);
+    }
+  },
+);
 
 it('keeps every faction for the Clan Invasion and for a campaign on the real calendar', () => {
   expect(employersOn(campaignDateFrom('3050-01-01'))).toEqual(

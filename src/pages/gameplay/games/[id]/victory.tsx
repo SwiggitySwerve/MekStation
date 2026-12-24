@@ -156,8 +156,7 @@ export function VictoryScreen({
           {/* A Quick Game has no pilot roster: name the MVP by its unit. */}
           <MvpDisplay
             report={report}
-            pilotNames={pilotNames}
-            designationOnly={showQuickGameResults}
+            pilotNames={showQuickGameResults ? undefined : pilotNames}
           />
         </div>
 

@@ -13,7 +13,7 @@ import type { IUseMultiplayerSessionResult } from '@/hooks/useMultiplayerSession
 
 import { useBattleViewport } from '@/components/common/BattleViewport';
 import { ModeAvailabilityNotice } from '@/components/multiplayer/ModeAvailabilityNotice';
-import { Badge, Notice } from '@/components/ui';
+import { Notice } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { getModeNotice } from '@/lib/multiplayer/modeAvailability';
 
@@ -75,9 +75,12 @@ export function sessionErrorNotice(
  * warning stays one tap away in a disclosure and is the summary's accessible
  * description, so screen readers hear it without opening it.
  */
-export function LobbyMatchHeader(
-  identity: { readonly roomCode: string } | { readonly spectator: true },
-): React.ReactElement {
+export function LobbyMatchHeader({
+  roomCode,
+}: {
+  /** Absent for a watcher, who has no room to share. */
+  readonly roomCode?: string;
+}): React.ReactElement {
   const warningId = useId();
   const notice = getModeNotice('hosted');
   return (
@@ -109,17 +112,13 @@ export function LobbyMatchHeader(
           </p>
         </details>
       )}
-      {'roomCode' in identity ? (
+      {roomCode && (
         <span
-          aria-label={`Room code ${identity.roomCode}`}
+          aria-label={`Room code ${roomCode}`}
           className="border-border-theme bg-surface-deep text-text-theme-secondary ml-auto shrink-0 rounded border px-2 py-1 font-mono"
         >
-          {identity.roomCode}
+          {roomCode}
         </span>
-      ) : (
-        <Badge variant="sky" className="ml-auto shrink-0">
-          Spectator
-        </Badge>
       )}
     </header>
   );

@@ -85,6 +85,7 @@ export function useHexMapDisplayState({
   optionalRules,
   environmentalConditions,
   friendlySide = GameSide.Player,
+  spectator = false,
   highlightPath = EMPTY_HIGHLIGHT_PATH,
   hoverMpCost,
   hoverUnreachable = false,
@@ -119,6 +120,7 @@ export function useHexMapDisplayState({
   const compact = useBattleSurface();
   const focusId = compact?.focusedId ?? null;
   const movingId = compact?.movementActor ?? null;
+  const focusSide = spectator ? null : friendlySide;
   const focusHexes = useMemo(
     () =>
       unitFocusHexes(
@@ -126,9 +128,9 @@ export function useHexMapDisplayState({
         focusId,
         movingId,
         movementRange,
-        friendlySide,
+        focusSide,
       ),
-    [suppliedTokens, focusId, movingId, movementRange, friendlySide],
+    [suppliedTokens, focusId, movingId, movementRange, focusSide],
   );
   const interaction = useMapInteraction(
     radius,

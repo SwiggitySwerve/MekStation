@@ -24,6 +24,8 @@ interface ModeSelectionProps {
    */
   networked1v1DisabledReason?: string | null;
   isResolving: boolean;
+  /** A setting is still being saved: a battle would start with the old one. */
+  isSaving?: boolean;
 }
 
 export function ModeSelection({
@@ -33,12 +35,14 @@ export function ModeSelection({
   onNetworked1v1,
   networked1v1DisabledReason,
   isResolving,
+  isSaving = false,
 }: ModeSelectionProps): React.ReactElement {
   const reasonId = React.useId();
   const modeDisabled = isModeDisabled('p2p');
   const networkedDisabled =
     modeDisabled ||
     isResolving ||
+    isSaving ||
     !onNetworked1v1 ||
     (networked1v1DisabledReason !== undefined &&
       networked1v1DisabledReason !== null &&
@@ -61,7 +65,7 @@ export function ModeSelection({
         <div className={`grid ${gridCols}`}>
           <button
             onClick={onAutoResolve}
-            disabled={isResolving}
+            disabled={isResolving || isSaving}
             className="group border-border-theme-subtle hover:border-accent rounded-lg border-2 p-6 text-left transition-all hover:bg-cyan-500/5 disabled:cursor-wait disabled:opacity-60"
             data-testid="auto-resolve-btn"
           >
@@ -83,7 +87,7 @@ export function ModeSelection({
 
           <button
             onClick={onInteractive}
-            disabled={isResolving}
+            disabled={isResolving || isSaving}
             className="group border-border-theme-subtle rounded-lg border-2 p-6 text-left transition-all hover:border-amber-500/50 hover:bg-amber-500/5 disabled:cursor-wait disabled:opacity-60"
             data-testid="play-manually-btn"
           >
@@ -101,7 +105,7 @@ export function ModeSelection({
 
           <button
             onClick={onSpectate}
-            disabled={isResolving}
+            disabled={isResolving || isSaving}
             className="group border-border-theme-subtle rounded-lg border-2 p-6 text-left transition-all hover:border-emerald-500/50 hover:bg-emerald-500/5 disabled:cursor-wait disabled:opacity-60"
             data-testid="simulate-battle-btn"
           >

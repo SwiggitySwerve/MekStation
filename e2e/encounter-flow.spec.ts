@@ -489,6 +489,13 @@ test(
     await expect(page.getByTestId('launch-encounter-btn')).toBeEnabled({
       timeout: 15000,
     });
+
+    // The pre-battle page edits the same rules, and typing survives its saves.
+    await page.goto(`/gameplay/encounters/${encounterId}/pre-battle`);
+    await page.getByLabel('Max Turns').selectText();
+    await page.getByLabel('Max Turns').pressSequentially('24');
+    await expect(page.getByTestId('auto-resolve-btn')).toBeEnabled();
+    await expect(page.getByLabel('Max Turns')).toHaveValue('24');
   },
 );
 

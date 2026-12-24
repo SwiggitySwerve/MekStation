@@ -52,6 +52,7 @@ export function GameplayMainContentArea({
   unitWeapons,
   selectedWeaponIds,
   playerSide,
+  watching,
   highlightPath,
   hoverMpCost,
   hoverUnreachable,
@@ -92,6 +93,8 @@ export function GameplayMainContentArea({
   readonly unitWeapons: Record<string, readonly IWeaponStatus[]>;
   readonly selectedWeaponIds?: readonly string[];
   readonly playerSide: GameSide;
+  /** Nobody at this screen has a side in the battle. */
+  readonly watching?: boolean;
   readonly highlightPath: readonly { readonly q: number; readonly r: number }[];
   readonly hoverMpCost: number | undefined;
   readonly hoverUnreachable: boolean;
@@ -153,6 +156,7 @@ export function GameplayMainContentArea({
         tacticalProjectionFrame={tacticalProjectionFrame}
         movementRange={movementRange}
         playerSide={playerSide}
+        watching={watching}
         activeTargetId={activeTargetId}
         selectedWeaponIds={selectedWeaponIds}
         {...equipment}

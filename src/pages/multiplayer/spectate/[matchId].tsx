@@ -172,9 +172,8 @@ export default function SpectatePage(): React.ReactElement {
 
   return (
     <LobbyMatchFrame notice={sessionErrorNotice(session)}>
-      <h1 className="sr-only">Watch Match</h1>
       <NetworkedGameSurface
-        roomHeader={<LobbyMatchHeader spectator />}
+        roomHeader={<LobbyMatchHeader />}
         fitViewport
         compactAvailability
         mirrorSession={session.mirrorSession}
