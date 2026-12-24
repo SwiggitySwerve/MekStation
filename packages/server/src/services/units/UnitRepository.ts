@@ -383,6 +383,7 @@ export class UnitRepository implements IUnitRepository {
       SELECT id, chassis, variant, tonnage, tech_base, era, rules_level, 
              unit_type, current_version, created_at, updated_at,
              json_extract(data, '$.family') AS family,
+             json_extract(data, '$.year') AS year,
              json_extract(data, '$.motionType') AS motion_type,
              json_extract(data, '$.weightClass') AS weight_class,
              json_extract(data, '$.smallUnitEditor.weightClass') AS editor_weight_class,

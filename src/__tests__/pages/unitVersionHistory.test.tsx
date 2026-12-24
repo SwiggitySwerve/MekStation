@@ -402,3 +402,14 @@ it.each(['99', 'abc', '0'])(
     ).toBeNull();
   },
 );
+
+it('shows the era of each version by its year', async () => {
+  const id = seed(1);
+  const saved = getUnitRepository().update(id, {
+    data: { ...design(4), year: 3075, era: 'CIVIL_WAR' },
+  });
+  if (!saved.success) throw new Error(saved.error.message);
+  await open(id);
+  const era = () => screen.getByText('Era').nextSibling?.textContent;
+  expect(era()).toBe('Jihad');
+});

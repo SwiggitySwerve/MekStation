@@ -26,6 +26,7 @@ import {
 } from '@/pages-modules/units/compendiumDetail.presentation';
 import { OpenDesignButton } from '@/pages-modules/units/OpenDesignButton';
 import { UnitComparisonLink } from '@/pages-modules/units/UnitComparisonLink';
+import { getUnitEra } from '@/types/enums/Era';
 import { IUnitDetails, calculateTotalArmor } from '@/types/pages';
 import { isLookUpOnlyFamily, isUnitFamily } from '@/types/unit/UnitIndex';
 import { calculateRunMP } from '@/utils/construction/movementCalculations';
@@ -50,6 +51,7 @@ function UnitHeaderCard({
   readonly unit: IUnitDetails;
   readonly displayName: string;
 }): React.ReactElement {
+  const era = getUnitEra(unit.year, unit.era);
   return (
     <Card className="mb-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
@@ -69,7 +71,7 @@ function UnitHeaderCard({
           </div>
         </div>
         <div className="text-text-theme-secondary text-right text-sm">
-          {unit.era && <div>Era: {unit.era.replace(/_/g, ' ')}</div>}
+          {era && <div>Era: {era.replace(/_/g, ' ')}</div>}
           {unit.year && <div>Year: {unit.year}</div>}
           {unit.rulesLevel && (
             <div>Rules: {unit.rulesLevel.replace(/_/g, ' ')}</div>

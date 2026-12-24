@@ -41,6 +41,7 @@ import {
 import { OpenDesignButton } from '@/pages-modules/units/OpenDesignButton';
 import { UnitComparisonLink } from '@/pages-modules/units/UnitComparisonLink';
 import { isReadOnlyUnitDefinition } from '@/services/units/unitLoaderService/definitionTypes';
+import { getUnitEra } from '@/types/enums/Era';
 import { unitTechFields, unitTechLabel } from '@/utils/unit/unitTechLabel';
 
 type BadgeVariant = React.ComponentProps<typeof Badge>['variant'];
@@ -253,7 +254,10 @@ function UnitInformationCard({ unit }: { readonly unit: UnitData }) {
     <Card variant="dark">
       <CardSection title="Unit Information" />
       <StatList>
-        <StatRow label="Era" value={unit.era} />
+        <StatRow
+          label="Era"
+          value={getUnitEra(unit.parsedData.year, unit.era)}
+        />
         <StatRow label="Version" value={`v${unit.currentVersion}`} />
         <StatRow
           label="Created"
