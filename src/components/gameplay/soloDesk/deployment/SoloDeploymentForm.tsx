@@ -1,3 +1,7 @@
+/**
+ * Proposal form for a new solo operation. It collects identifiers and map
+ * settings within the shared battle limits; the server decides the rest.
+ */
 import { useId, useState, type FormEvent, type ReactElement } from 'react';
 
 import type {
@@ -8,10 +12,6 @@ import type {
 import { Button, Checkbox, Input, Select } from '@/components/ui';
 import { WIZARD_REPRESENTATIVE_UNITS } from '@/lib/campaign/wizard/representativeUnits';
 import { TerrainPreset } from '@/types/encounter';
-/**
- * Proposal form for a new solo operation. It collects identifiers and map
- * settings within the shared battle limits; the server decides the rest.
- */
 import {
   MINEFIELD_HELP,
   MINEFIELD_OPTIONS,

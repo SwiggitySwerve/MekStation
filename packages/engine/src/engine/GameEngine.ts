@@ -120,7 +120,7 @@ export class GameEngine {
   private readonly random: SeededRandom;
   private readonly grid: IHexGrid;
   private readonly optionalRules: readonly string[];
-  private opening: Pick<
+  private readonly opening: Pick<
     IGameEngineConfig,
     'houseRules' | 'minefields' | 'sequencedTurns'
   >;
@@ -130,15 +130,12 @@ export class GameEngine {
     this.mapRadius = config.mapRadius ?? config.grid?.config.radius ?? 7;
     this.turnLimit = config.turnLimit ?? 30;
     this.victoryConditions = [...(config.victoryConditions ?? ['elimination'])];
-    this.opening = {
-      sequencedTurns: config.sequencedTurns,
-      houseRules: config.houseRules,
-    };
     this.seed = resolveBattleSeed(config.seed);
     this.random = new SeededRandom(this.seed);
     this.grid = config.grid ?? createMinimalGrid(this.mapRadius);
     this.opening = {
-      ...this.opening,
+      sequencedTurns: config.sequencedTurns,
+      houseRules: config.houseRules,
       minefields:
         config.minefields ??
         layMinefields(this.grid, this.seed, config.minefieldSetting),

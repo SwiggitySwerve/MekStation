@@ -1,13 +1,13 @@
+/**
+ * Authoritative campaign combat. A command is evaluated on the
+ * host's scratch session. Only its accepted event batch advances the dice.
+ */
 import type { IAdaptedUnit } from '@/engine/types';
 import type { BattleUnitManifest } from '@/types/campaign/BattleUnitManifest';
 import type {
   ICombatOutcome,
   IUnitCombatDelta,
 } from '@/types/combat/CombatOutcome';
-/**
- * Authoritative campaign combat. A command is evaluated on the
- * host's scratch session. Only its accepted event batch advances the dice.
- */
 import type { IGameCreatedPayload } from '@/types/gameplay';
 import type {
   IEncounterMeta,

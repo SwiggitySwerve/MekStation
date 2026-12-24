@@ -1,3 +1,7 @@
+/**
+ * Display helpers for the solo deployment panel. They label server-supplied
+ * facts and shape the proposal; every decision and guard stays on the server.
+ */
 import type { MissionReadinessUnitStatus } from '@/lib/campaign/readiness/selectUnitReadiness';
 import type {
   ISoloOperationDesk,
@@ -12,10 +16,6 @@ import {
   battleRadiusSchema,
   battleTurnLimitSchema,
 } from '@/types/gameplay/BattleLimits';
-/**
- * Display helpers for the solo deployment panel. They label server-supplied
- * facts and shape the proposal; every decision and guard stays on the server.
- */
 import { minefieldSettingOf } from '@/utils/gameplay/minefields/minefieldSetting';
 
 export type SoloPrepareInput = Omit<SoloOperation, 'expected' | 'commandId'>;
