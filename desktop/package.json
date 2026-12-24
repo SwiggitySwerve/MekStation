@@ -68,9 +68,6 @@
     "typescript": "^7.1.2",
     "wait-on": "^8.0.1"
   },
-  "overrides": {
-    "brace-expansion": "5.0.8"
-  },
   "engines": {
     "node": ">=24"
   },
