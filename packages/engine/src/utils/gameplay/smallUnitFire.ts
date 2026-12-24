@@ -14,6 +14,7 @@ import type { D6Roller } from './diceTypes';
 import { resolveSquadWeaponHits } from './battlearmor/squadFire';
 import { getSurvivingTroopers } from './battlearmor/state';
 import { machineGunArraySize } from './clusterWeapons/missileRack';
+import { damageAtRange } from './damage/rangeDamage';
 import { sameHexFire } from './infantry/closeCombat';
 import {
   platoonCasualties,
@@ -98,7 +99,12 @@ export function smallUnitDamageGroups(
       carriedBy: facts.carriedBy,
       isMissile: facts.isMissile ?? false,
       rackSize: facts.rackSize,
-      damagePerHit: facts.damagePerHit,
+      // VariableSpeedPulseLaserWeaponHandler.java:68: the range counts here too.
+      damagePerHit: damageAtRange(
+        shot.weapon.name,
+        facts.damagePerHit,
+        shot.distance,
+      ),
       targetIsPlatoon: platoon !== undefined,
       d6Roller,
     });
