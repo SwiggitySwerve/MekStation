@@ -36,7 +36,6 @@ import type { buildWeaponAttackModifierPayload } from './weaponAttackModifierPay
 import { applyRunnerCombatLog } from './runnerUnitFall';
 import { type createD6Roller, createGameEvent } from './utils';
 import { applyAMSInterceptionResult } from './weaponAttackAMSResolution';
-import { explodeShooterOnTwo } from './weaponAttackAttackerBlast';
 import {
   appendWeaponAttackInvalidEvent,
   isUnavailableWeaponAttackTarget,
@@ -274,11 +273,11 @@ function resolveShotOnBoard(
   );
   if (jam)
     currentState = recordRunnerJam(currentState, events, gameId, unitId, jam);
-  // A pulse module blows up by the same rule as in a player's battle.
-  if (selectedMode?.id === 'Pulse')
-    currentState = applyRunnerCombatLog(
-      currentState,
-      { events, gameId, manifestsByUnit },
+  // Weapons blow up by the same rule as in a player's battle.
+  const explode = (before: IGameState): IGameState =>
+    applyRunnerCombatLog(
+      before,
+      { events, gameId, manifestsByUnit, optionalRules },
       unitId,
       (log) =>
         explodeOnTwo(
@@ -287,12 +286,13 @@ function resolveShotOnBoard(
             unitId,
             weaponId,
             weaponName: baseWeapon.name,
-            mode: 'Pulse',
+            mode: selectedMode?.id === 'Pulse' ? 'Pulse' : undefined,
             attackRoll,
           },
           d6Roller,
         ).events.slice(log.events.length),
     );
+  if (selectedMode?.id === 'Pulse') currentState = explode(currentState);
   const modeShots = selectedShotCount(baseWeapon, selectedMode);
 
   currentState = applyHeavyGaussRecoilPSR({
@@ -333,20 +333,7 @@ function resolveShotOnBoard(
     attackRoll < declaredAttack.toHitNumber
   ) {
     currentState = miss();
-    if (!gunBlows) return currentState;
-    return explodeShooterOnTwo({
-      state: currentState,
-      unitId,
-      weapon: baseWeapon,
-      attackRoll,
-      manifest: getOrSeedManifest(unitId),
-      events,
-      gameId,
-      d6Roller,
-      weaponsByUnit,
-      manifestsByUnit,
-      optionalRules,
-    });
+    return gunBlows ? explode(currentState) : currentState;
   }
 
   currentState = markWeaponFiredForHeat(

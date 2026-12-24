@@ -424,15 +424,6 @@ export const INDIRECT_ELIGIBLE_WEAPON_FAMILIES: readonly IndirectEligibleWeaponF
   ['LRM', 'LRM_IMP', 'MML_LRM', 'MEK_MORTAR', 'NLRM'];
 
 /**
- * Check if a weapon is capable of indirect fire.
- *
- * Uses substring matching against the weapon's own type as a pragmatic bridge
- * until the per-weapon `family` field lands in the catalog. The matched
- * substrings map 1:1 with the families enumerated in
- * `INDIRECT_ELIGIBLE_WEAPON_FAMILIES`. Streak variants are explicitly
- * excluded (lock-on requires LOS).
- */
-/**
  * Launchers with an indirect shot only when switched to it: an MML, which
  * unasked has short-range missiles loaded (mmlRounds.ts), and an improved
  * ATM, which unasked locks on (Compute.java:1319).
@@ -447,6 +438,15 @@ export function needsIndirectAskedFor(
   );
 }
 
+/**
+ * Check if a weapon is capable of indirect fire.
+ *
+ * Uses substring matching against the weapon's own type as a pragmatic bridge
+ * until the per-weapon `family` field lands in the catalog. The matched
+ * substrings map 1:1 with the families enumerated in
+ * `INDIRECT_ELIGIBLE_WEAPON_FAMILIES`. Streak variants are explicitly
+ * excluded (lock-on requires LOS).
+ */
 function indirectWeaponKind(
   weaponId: string,
   weaponName: string | undefined,

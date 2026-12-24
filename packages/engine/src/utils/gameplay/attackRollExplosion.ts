@@ -99,9 +99,9 @@ export function explodeOnTwo<Log extends ICombatLog>(
 
 /**
  * The critical hit the blast is on the unit's own slots, or undefined when
- * nothing goes off. The player's battle and the simulator both apply it.
+ * nothing goes off.
  */
-export function criticalsOnTwo(
+function criticalsOnTwo(
   unit: IUnitGameState,
   shot: IShotRoll,
 ): ReturnType<typeof resolveCriticalHits> | undefined {
