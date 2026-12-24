@@ -135,7 +135,7 @@ export default function EncounterForceSelectionPage(): React.ReactElement {
   return (
     <PageLayout
       title={`Select ${sideLabel} Force`}
-      subtitle={`Choose a saved force for ${encounter.name}. Readiness is revalidated after selection.`}
+      subtitle={`Choose a saved force for ${encounter.name}.`}
       backLink={encounterHref}
       backLabel="Back to Encounter"
       data-testid="encounter-force-selection-page"

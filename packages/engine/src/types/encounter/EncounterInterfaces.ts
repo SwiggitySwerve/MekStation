@@ -102,6 +102,11 @@ export interface IVictoryCondition {
   readonly threshold?: number;
 }
 
+/** What decides a battle when nothing else was chosen. */
+export const DEFAULT_VICTORY_CONDITIONS: readonly IVictoryCondition[] = [
+  { type: VictoryConditionType.DestroyAll },
+];
+
 /**
  * No battle can judge a custom objective, so new encounters do not offer it.
  * An encounter saved with one still opens and shows this.
