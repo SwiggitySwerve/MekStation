@@ -12,6 +12,7 @@ import { bounds, check } from '../bodies/measure';
 import { shadowHawk } from '../bodies/shadowhawk';
 import { separateWeapons } from './bodyShapes.test-support';
 
+// A Node or Three.js upgrade can change the last digits of sin/cos and require a new pin.
 const PINNED =
   '15ab5b13623860f4dab6a3762069aa7ae24ba4c15625c56754fc6cc7cb2bdae7';
 const parts = shadowHawk();

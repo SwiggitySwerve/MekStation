@@ -45,6 +45,7 @@ import { fitArmRail } from './armRail';
 import { fitAssassinPods, type IAssassinPod } from './assassinPods';
 import { fitBarrels } from './barrels';
 import { fitBaySideRails } from './baySideRails';
+import { pinBlackjackTorsos, pinBlackjackShoulders } from './blackjack';
 import { fitBladeArm } from './bladeArm';
 import { fitBlankShoulders } from './blankShoulders';
 import { fitCabLasers } from './cabLasers';
@@ -113,6 +114,7 @@ import { fitToolSaddles } from './toolSaddles';
 import { fitTreadSeats } from './treadSeats';
 import { fitTripodSeats } from './tripodSeats';
 import { createGalleryVerifier } from './verify';
+import { createSectionGeometryCheck } from './verifySections';
 import { fitVictorSeats, type IVictorSeats } from './victorSeats';
 import { frameGalleryViews, renderGalleryViews } from './views';
 import { fitWristGuns } from './wristGuns';
@@ -262,12 +264,10 @@ export async function measureLevel(
     stock,
   );
   const panels = registerGrilleWalls(surfaces, racks, paired, configuration);
-  const handCuts = registerHandCollars(
-    surfaces,
-    panels,
-    paired,
-    configuration,
-    reference,
+  const handCuts = pinBlackjackTorsos(
+    asset.id,
+    registerHandCollars(surfaces, panels, paired, configuration, reference),
+    (cut) => !createSectionGeometryCheck(surfaces)(cut).length,
   );
   const fittingWarnings: string[] = [];
   // Keep the original gun regions below the towers while assigning the
@@ -406,9 +406,10 @@ export async function measureLevel(
     ...(cutPlan?.damageCuts ?? []),
   ];
   const fittedCuts = applyScorpionThighs(flankCuts, cutPlan);
-  const bodyCuts = damageCuts.length
-    ? [...fittedCuts, ...damageCuts]
-    : fittedCuts;
+  const bodyCuts = pinBlackjackShoulders(
+    asset.id,
+    damageCuts.length ? [...fittedCuts, ...damageCuts] : fittedCuts,
+  );
   // Remove each entire collar before a broader torso plane can bisect it.
   const sectionCuts = chestCollars
     ? [...chestCollars.cuts, ...bodyCuts]

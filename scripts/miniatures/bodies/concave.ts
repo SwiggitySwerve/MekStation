@@ -16,7 +16,7 @@ import {
 } from './mesh';
 
 /** Add a triangle wound so its normal agrees with `want`. */
-function facing(out: Mesh, a: Vec3, b: Vec3, c: Vec3, want: Vec3): void {
+export function facing(out: Mesh, a: Vec3, b: Vec3, c: Vec3, want: Vec3): void {
   const n = cross(sub(b, a), sub(c, a));
   out.push(dot(n, want) >= 0 ? [a, b, c] : [a, c, b]);
 }

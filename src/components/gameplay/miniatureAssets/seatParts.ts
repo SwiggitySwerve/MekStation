@@ -91,8 +91,7 @@ export function cover(
 }
 
 /** Extend a side saddle to the bore axis for a narrower replacement.
- * Keep both edges of a backing plate that already spans the axis, as the
- * plate of a centered bore always does. */
+ * Keep both edges of a backing plate that already spans the axis. */
 export function saddle(f: Sculpt, { center, size }: ISeatSaddle): void {
   const [x, y, z] = center;
   const [w, d, h] = size;
