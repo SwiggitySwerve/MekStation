@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 /**
  * CreateMatchForm — render the create-match form on the multiplayer hub.
  *
@@ -21,7 +21,11 @@ import {
 } from '@/components/multiplayer/CustomRosterFields';
 import { ModeAvailabilityNotice } from '@/components/multiplayer/ModeAvailabilityNotice';
 import { Button, Checkbox, Input, Select } from '@/components/ui';
-import { HOSTED_BATTLE_RULES } from '@/constants/scenario/battleSetupRules';
+import {
+  CORE_BATTLE_RULES,
+  CORE_RULES_HEADING,
+  HOSTED_BATTLE_RULES,
+} from '@/constants/scenario/battleSetupRules';
 import {
   buildMatchUnitBootstrapForCustomRoster,
   buildMatchUnitBootstrapForPreset,
@@ -219,17 +223,21 @@ export function CreateMatchForm(
         />
       </div>
       {HOSTED_BATTLE_RULES.map(({ id, label, description }) => (
-        <Checkbox
-          key={id}
-          label={label}
-          description={description}
-          checked={battleRules.includes(id)}
-          onChange={(checked) =>
-            setBattleRules((held) =>
-              checked ? [...held, id] : held.filter((rule) => rule !== id),
-            )
-          }
-        />
+        <Fragment key={id}>
+          {id === CORE_BATTLE_RULES[0].id && (
+            <h3 className="text-sm font-semibold">{CORE_RULES_HEADING}</h3>
+          )}
+          <Checkbox
+            label={label}
+            description={description}
+            checked={battleRules.includes(id)}
+            onChange={(checked) =>
+              setBattleRules((held) =>
+                checked ? [...held, id] : held.filter((rule) => rule !== id),
+              )
+            }
+          />
+        </Fragment>
       ))}
       <Checkbox
         label="Double-blind (fog of war)"

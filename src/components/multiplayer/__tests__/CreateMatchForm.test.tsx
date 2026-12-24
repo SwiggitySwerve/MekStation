@@ -40,6 +40,7 @@ describe('CreateMatchForm', () => {
   it.each([
     ['Play Without Quirks', 'quirks_off'],
     ['Capped Ammo Explosions', 'capped_ammo_explosions'],
+    ['Lighter Leg Damage', 'core_leg_damage'],
   ])('hosts a match with %s when the player says so', async (name, rule) => {
     const onSubmit = jest.fn();
     render(<CreateMatchForm onSubmit={onSubmit} />);

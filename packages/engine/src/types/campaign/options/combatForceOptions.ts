@@ -1,6 +1,40 @@
+import { CORE_BATTLE_RULES } from '@/constants/scenario/battleSetupRules';
+import { CAPPED_AMMO_EXPLOSIONS } from '@/utils/gameplay/ammoTracking/cappedExplosions';
+import {
+  CORE_IMMOBILE_CHARGE,
+  CORE_LEG_DAMAGE,
+  CORE_SEATBELT,
+  CORE_WATER,
+} from '@/utils/gameplay/coreRules';
+import { WALK_BACKWARDS_LEVELS } from '@/utils/gameplay/movement/backwardMove';
+
 import type { ICampaignOptionMeta } from './campaignOptionMeta';
 
 import { defaults, OptionGroupId } from './campaignOptionMeta';
+
+/** The campaign switch for a Core rule, worded as the battle setup words it. */
+function coreRuleOption(
+  key:
+    | 'cappedAmmoExplosions'
+    | 'coreLegDamage'
+    | 'coreImmobileCharge'
+    | 'coreSeatbelt'
+    | 'coreWater'
+    | 'walkBackwardsLevels',
+  id: (typeof CORE_BATTLE_RULES)[number]['id'],
+): ICampaignOptionMeta {
+  const rules: readonly { id: string; label: string; description: string }[] =
+    CORE_BATTLE_RULES;
+  const rule = rules.find((candidate) => candidate.id === id);
+  return {
+    key,
+    group: OptionGroupId.Combat,
+    label: rule?.label ?? key,
+    description: rule?.description ?? '',
+    type: 'boolean',
+    defaultValue: defaults[key] ?? false,
+  };
+}
 
 export const COMBAT_FORCE_OPTIONS: Record<string, ICampaignOptionMeta> = {
   useAutoResolve: {
@@ -75,15 +109,21 @@ export const COMBAT_FORCE_OPTIONS: Record<string, ICampaignOptionMeta> = {
     type: 'boolean',
     defaultValue: defaults.playWithoutQuirks ?? false,
   },
-  cappedAmmoExplosions: {
-    key: 'cappedAmmoExplosions',
-    group: OptionGroupId.Combat,
-    label: 'Capped Ammo Explosions',
-    description:
-      "An explosion inside a 'Mech does at most 20 damage to its structure, 10 with CASE and 1 with CASE II, and wounds the pilot once.",
-    type: 'boolean',
-    defaultValue: defaults.cappedAmmoExplosions ?? false,
-  },
+  cappedAmmoExplosions: coreRuleOption(
+    'cappedAmmoExplosions',
+    CAPPED_AMMO_EXPLOSIONS,
+  ),
+  coreLegDamage: coreRuleOption('coreLegDamage', CORE_LEG_DAMAGE),
+  coreImmobileCharge: coreRuleOption(
+    'coreImmobileCharge',
+    CORE_IMMOBILE_CHARGE,
+  ),
+  coreSeatbelt: coreRuleOption('coreSeatbelt', CORE_SEATBELT),
+  coreWater: coreRuleOption('coreWater', CORE_WATER),
+  walkBackwardsLevels: coreRuleOption(
+    'walkBackwardsLevels',
+    WALK_BACKWARDS_LEVELS,
+  ),
   useAtBScenarios: {
     key: 'useAtBScenarios',
     group: OptionGroupId.Combat,

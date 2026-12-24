@@ -1,3 +1,5 @@
+import type { ICampaignOptions } from '@/types/campaign/CampaignOptions';
+
 /**
  * The campaign options a player can change: those the game reads. An option
  * that does nothing yet is left out until the system behind it exists, and one
@@ -5,8 +7,7 @@
  *
  * `startingFunds` is spent when the campaign is made, so it is not here.
  */
-import type { ICampaignOptions } from '@/types/campaign/CampaignOptions';
-
+import { CORE_RULES_HEADING } from '@/constants/scenario/battleSetupRules';
 import {
   RANK_SYSTEM_CLAN,
   RANK_SYSTEM_COMSTAR,
@@ -230,7 +231,18 @@ const SECTIONS: readonly {
   },
   {
     title: 'Rules Of Battle',
-    options: [{ key: 'playWithoutQuirks' }, { key: 'cappedAmmoExplosions' }],
+    options: [{ key: 'playWithoutQuirks' }],
+  },
+  {
+    title: CORE_RULES_HEADING,
+    options: [
+      { key: 'cappedAmmoExplosions' },
+      { key: 'coreLegDamage' },
+      { key: 'coreImmobileCharge' },
+      { key: 'coreSeatbelt' },
+      { key: 'coreWater' },
+      { key: 'walkBackwardsLevels' },
+    ],
   },
   {
     title: 'Contracts',

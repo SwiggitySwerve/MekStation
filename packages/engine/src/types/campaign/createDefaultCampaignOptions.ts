@@ -68,6 +68,11 @@ export function createDefaultCampaignOptions(): ICampaignOptions {
     trackAmmunition: true,
     playWithoutQuirks: false,
     cappedAmmoExplosions: false,
+    coreLegDamage: false,
+    coreImmobileCharge: false,
+    coreSeatbelt: false,
+    coreWater: false,
+    walkBackwardsLevels: false,
 
     maxUnitsPerLance: 4,
     maxLancesPerCompany: 3,

@@ -80,6 +80,12 @@ export interface ICampaignOptions {
   readonly playWithoutQuirks?: boolean;
   /** Set to cap what an ammunition explosion does inside a 'Mech. */
   readonly cappedAmmoExplosions?: boolean;
+  /** The other Core house rules (`CORE_BATTLE_RULES`), each off unless set. */
+  readonly coreLegDamage?: boolean;
+  readonly coreImmobileCharge?: boolean;
+  readonly coreSeatbelt?: boolean;
+  readonly coreWater?: boolean;
+  readonly walkBackwardsLevels?: boolean;
   readonly useAtBScenarios?: boolean;
   readonly difficultyMultiplier?: number;
 

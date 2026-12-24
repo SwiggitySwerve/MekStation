@@ -8,28 +8,43 @@ import type { ICampaignOptions } from '@/types/campaign/CampaignOptions';
 import { itemAt } from '@/utils/indexed';
 
 import { CAPPED_AMMO_EXPLOSIONS } from '../ammoTracking/cappedExplosions';
+import {
+  CORE_IMMOBILE_CHARGE,
+  CORE_LEG_DAMAGE,
+  CORE_SEATBELT,
+  CORE_WATER,
+} from '../coreRules';
+import { WALK_BACKWARDS_LEVELS } from '../movement/backwardMove';
 import { QUIRKS_OFF } from './battleQuirks';
 import { findQuirk, hasQuirk } from './catalog';
 import { getRuggedMaintenanceMultiplier } from './defensiveQuirks';
 
 type QuirkOption = Pick<ICampaignOptions, 'playWithoutQuirks'>;
 
+/** Each campaign option that switches a battle rule, with the rule's id. */
+const CAMPAIGN_RULE_OPTIONS = [
+  ['playWithoutQuirks', QUIRKS_OFF],
+  ['cappedAmmoExplosions', CAPPED_AMMO_EXPLOSIONS],
+  ['coreLegDamage', CORE_LEG_DAMAGE],
+  ['coreImmobileCharge', CORE_IMMOBILE_CHARGE],
+  ['coreSeatbelt', CORE_SEATBELT],
+  ['coreWater', CORE_WATER],
+  ['walkBackwardsLevels', WALK_BACKWARDS_LEVELS],
+] as const;
+
 /** The rules a campaign decides for its battles, whatever an encounter holds. */
-export const CAMPAIGN_BATTLE_RULES: readonly string[] = [
-  QUIRKS_OFF,
-  CAPPED_AMMO_EXPLOSIONS,
-];
+export const CAMPAIGN_BATTLE_RULES: readonly string[] =
+  CAMPAIGN_RULE_OPTIONS.map(([, rule]) => rule);
 
 /** The optional rules every battle the campaign starts takes from it. */
 export function campaignOptionalRules(
   options:
-    | Pick<ICampaignOptions, 'playWithoutQuirks' | 'cappedAmmoExplosions'>
+    | Pick<ICampaignOptions, (typeof CAMPAIGN_RULE_OPTIONS)[number][0]>
     | undefined,
 ): readonly string[] {
-  return [
-    ...(options?.playWithoutQuirks ? [QUIRKS_OFF] : []),
-    ...(options?.cappedAmmoExplosions ? [CAPPED_AMMO_EXPLOSIONS] : []),
-  ];
+  return CAMPAIGN_RULE_OPTIONS.filter(([option]) => options?.[option]).map(
+    ([, rule]) => rule,
+  );
 }
 
 /** A unit's quirks as this campaign's own rules see them. */

@@ -1,7 +1,11 @@
-import type { ReactElement } from 'react';
+import { Fragment, type ReactElement } from 'react';
 
 import { Card, Checkbox, Input, Select } from '@/components/ui';
-import { BATTLE_SETUP_RULES } from '@/constants/scenario/battleSetupRules';
+import {
+  BATTLE_SETUP_RULES,
+  CORE_BATTLE_RULES,
+  CORE_RULES_HEADING,
+} from '@/constants/scenario/battleSetupRules';
 import {
   unjudgedVictoryNote,
   VictoryConditionType,
@@ -31,8 +35,13 @@ interface ScenarioRuleOption {
   readonly description: string;
 }
 
+function isCoreRule(ruleId: string): boolean {
+  return CORE_BATTLE_RULES.some(({ id }) => id === ruleId);
+}
+
 export const SCENARIO_OPTIONAL_RULES: readonly ScenarioRuleOption[] = [
-  ...BATTLE_SETUP_RULES,
+  // The Core rules come last, together under their heading.
+  ...BATTLE_SETUP_RULES.filter(({ id }) => !isCoreRule(id)),
   {
     id: 'tacops_los1',
     label: 'TacOps LOS diagram',
@@ -53,6 +62,7 @@ export const SCENARIO_OPTIONAL_RULES: readonly ScenarioRuleOption[] = [
     label: 'TacOps grappling',
     description: 'Allow represented grappling attack eligibility checks.',
   },
+  ...CORE_BATTLE_RULES,
 ];
 
 const PRIMARY_VICTORY_OPTIONS: readonly {
@@ -275,25 +285,31 @@ export function ScenarioRulesEditor({
 
         <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
           {SCENARIO_OPTIONAL_RULES.map((rule) => (
-            <Checkbox
-              key={rule.id}
-              className="border-border-theme-subtle bg-surface-raised/40 rounded border p-3"
-              data-testid={`optional-rule-${rule.id}`}
-              checked={
-                setByObjective(rule.id) || optionalRules.includes(rule.id)
-              }
-              disabled={disabled || setByObjective(rule.id)}
-              onChange={(checked) => toggleOptionalRule(rule.id, checked)}
-              // Both lines are the name, so both are part of the label.
-              label={
-                <span>
-                  <span className="block font-medium">{rule.label}</span>
-                  <span className="text-text-theme-muted block text-xs">
-                    {rule.description}
+            <Fragment key={rule.id}>
+              {rule.id === CORE_BATTLE_RULES[0].id && (
+                <h4 className="col-span-full text-sm font-semibold">
+                  {CORE_RULES_HEADING}
+                </h4>
+              )}
+              <Checkbox
+                className="border-border-theme-subtle bg-surface-raised/40 rounded border p-3"
+                data-testid={`optional-rule-${rule.id}`}
+                checked={
+                  setByObjective(rule.id) || optionalRules.includes(rule.id)
+                }
+                disabled={disabled || setByObjective(rule.id)}
+                onChange={(checked) => toggleOptionalRule(rule.id, checked)}
+                // Both lines are the name, so both are part of the label.
+                label={
+                  <span>
+                    <span className="block font-medium">{rule.label}</span>
+                    <span className="text-text-theme-muted block text-xs">
+                      {rule.description}
+                    </span>
                   </span>
-                </span>
-              }
-            />
+                }
+              />
+            </Fragment>
           ))}
         </div>
       </div>
