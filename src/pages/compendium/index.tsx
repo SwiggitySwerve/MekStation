@@ -56,7 +56,7 @@ export default function CompendiumPage(): React.ReactElement {
       data-testid="compendium-hub"
     >
       <section
-        className="mb-6 grid gap-4 sm:grid-cols-3"
+        className="mb-6 grid gap-3 sm:grid-cols-3 sm:gap-4"
         data-testid="compendium-units-section"
       >
         {CATALOGS.map((catalog) => (
@@ -65,15 +65,20 @@ export default function CompendiumPage(): React.ReactElement {
             key={catalog.href}
             href={catalog.href}
             data-testid={catalog.testId}
-            className="group bg-surface-base/40 border-border-theme-subtle hover:border-accent focus-visible:ring-accent block rounded-xl border p-5 transition-colors focus-visible:ring-2 focus-visible:outline-none"
+            className="group bg-surface-base/40 border-border-theme-subtle hover:border-accent focus-visible:ring-accent flex items-center gap-3 rounded-xl border px-4 py-3 transition-colors focus-visible:ring-2 focus-visible:outline-none sm:block sm:p-5"
           >
-            <AppIcon name={catalog.icon} className="text-accent mb-3" />
-            <h2 className="text-text-theme-primary group-hover:text-accent text-lg font-semibold">
-              {catalog.title}
-            </h2>
-            <p className="text-text-theme-secondary mt-1 text-sm">
-              {catalog.description}
-            </p>
+            <AppIcon
+              name={catalog.icon}
+              className="text-accent shrink-0 sm:mb-3"
+            />
+            <div className="min-w-0">
+              <h2 className="text-text-theme-primary group-hover:text-accent text-lg font-semibold">
+                {catalog.title}
+              </h2>
+              <p className="text-text-theme-secondary text-sm sm:mt-1">
+                {catalog.description}
+              </p>
+            </div>
           </Link>
         ))}
       </section>
