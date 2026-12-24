@@ -1,6 +1,13 @@
-import type { IMatchUnitBootstrapEntry } from '@/lib/multiplayer/server/IMatchStore';
+import type {
+  IMatchMeta,
+  IMatchUnitBootstrapEntry,
+} from '@/lib/multiplayer/server/IMatchStore';
+
+import { resetCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 
 import { admitMatchUnits, MatchUnitsRefusedError } from '../matchUnitAdmission';
+import { buildMatchHostBootstrapFromMeta } from '../matchUnitBootstrap';
+import { publicCatalogFetch } from './publicCatalogFetch.test-helpers';
 
 const unit = (
   unitId: string,
@@ -78,4 +85,34 @@ it('refuses a capital ship', async () => {
   expect((await refusals(unit('a', 'capital:any'))).a).toMatch(
     /^This unit cannot be used in a hosted battle yet/,
   );
+});
+
+/** Launches with the catalog the running server reads. */
+async function launch(meta: IMatchMeta) {
+  const realFetch = global.fetch;
+  global.fetch = publicCatalogFetch();
+  resetCanonicalUnitService();
+  try {
+    return await buildMatchHostBootstrapFromMeta(meta);
+  } finally {
+    global.fetch = realFetch;
+    resetCanonicalUnitService();
+  }
+}
+
+it('starts a lobby stored before names came from the catalog as it was', async () => {
+  const meta = {
+    matchId: 'stored-lobby',
+    config: { mapRadius: 8, turnLimit: 20 },
+    unitBootstrap: [
+      unit('player-1', 'atlas-as7-d', { name: 'Atlas AS7-D 1', gunnery: 3 }),
+      // Never checked at its creation, and stored without a name.
+      unit('opponent-1', 'warhammer-whm-6r', { side: 'opponent' }),
+    ],
+  } as unknown as IMatchMeta;
+  const { gameUnits } = await launch(meta);
+  expect(gameUnits).toEqual([
+    expect.objectContaining({ id: 'player-1', name: 'Atlas AS7-D 1' }),
+    expect.objectContaining({ id: 'opponent-1', unitRef: 'warhammer-whm-6r' }),
+  ]);
 });
