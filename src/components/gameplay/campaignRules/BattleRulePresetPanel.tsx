@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, type ReactElement } from 'react';
 
 import type { HouseRulesDraft } from '@/types/gameplay/HouseRules';
 
+import { Button, Input, Notice, Select } from '@/components/ui';
 import {
   BATTLE_RULE_PRESET_NAME_MAX_LENGTH,
   deleteBattleRulePreset,
@@ -11,7 +12,7 @@ import {
   type IBattleRulePresetCollection,
 } from '@/lib/campaign/battleRulePresets';
 
-import { ConfirmStrip, actionButtonClass, fieldClass } from './ConfirmStrip';
+import { ConfirmStrip } from './ConfirmStrip';
 import { draftOf, reviewDraft, ruleDefinition, ruleKeys } from './ruleDisplay';
 import { ValueChange } from './ValueChange';
 
@@ -147,30 +148,23 @@ export function BattleRulePresetPanel({
         that used it are not affected by later edits.
       </p>
       {problems.length > 0 && (
-        <div role="alert" className="mt-2 space-y-1 text-sm text-red-400">
+        <Notice className="mt-2">
           {problems.map((problem) => (
             <p key={problem}>{problem}</p>
           ))}
-        </div>
+        </Notice>
       )}
 
-      <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-end">
+      <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-start">
         <div className="min-w-0 flex-1">
-          <label
-            htmlFor={`${id}-name`}
-            className="text-text-theme-muted mb-1 block text-xs"
-          >
-            Preset name
-          </label>
-          <input
+          <Input
             ref={nameRef}
-            id={`${id}-name`}
+            label="Preset Name"
             type="text"
             value={name}
             maxLength={BATTLE_RULE_PRESET_NAME_MAX_LENGTH}
             disabled={disabled || !writable}
-            aria-invalid={nameError ? true : undefined}
-            aria-describedby={nameError ? `${id}-name-error` : undefined}
+            error={nameError}
             onChange={(event) => {
               setName(event.target.value);
               setNameError(undefined);
@@ -181,27 +175,17 @@ export function BattleRulePresetPanel({
               event.preventDefault();
               if (!disabled && writable && draftValid) save();
             }}
-            className={fieldClass}
           />
         </div>
-        <button
+        <Button
           type="button"
+          className="sm:mt-6"
           disabled={disabled || !writable || !draftValid}
           onClick={save}
-          className={actionButtonClass}
         >
-          Save as preset
-        </button>
+          Save as Preset
+        </Button>
       </div>
-      {nameError && (
-        <p
-          id={`${id}-name-error`}
-          role="alert"
-          className="mt-1 text-xs text-red-400"
-        >
-          {nameError}
-        </p>
-      )}
 
       {presets.length === 0 ? (
         <p className="text-text-theme-muted mt-3 text-sm">
@@ -210,53 +194,42 @@ export function BattleRulePresetPanel({
       ) : (
         <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-end">
           <div className="min-w-0 flex-1">
-            <label
-              htmlFor={`${id}-select`}
-              className="text-text-theme-muted mb-1 block text-xs"
-            >
-              Saved presets
-            </label>
-            <select
+            <Select
               ref={selectRef}
-              id={`${id}-select`}
+              label="Saved Presets"
               value={selected?.name}
               disabled={disabled}
               onChange={(event) => {
                 setSelectedName(event.target.value);
                 setPending(undefined);
               }}
-              className={fieldClass}
-            >
-              {presets.map((preset) => (
-                <option key={preset.name} value={preset.name}>
-                  {preset.name}
-                </option>
-              ))}
-            </select>
+              options={presets.map((preset) => ({
+                value: preset.name,
+                label: preset.name,
+              }))}
+            />
           </div>
           <div className="flex gap-2">
-            <button
+            <Button
               ref={applyRef}
               type="button"
               disabled={disabled || !selected}
               onClick={() =>
                 selected && setPending({ kind: 'apply', preset: selected })
               }
-              className={actionButtonClass}
             >
-              Apply preset
-            </button>
-            <button
+              Apply Preset
+            </Button>
+            <Button
               ref={deleteRef}
               type="button"
               disabled={disabled || !selected || !writable}
               onClick={() =>
                 selected && setPending({ kind: 'delete', preset: selected })
               }
-              className={actionButtonClass}
             >
-              Delete preset
-            </button>
+              Delete Preset
+            </Button>
           </div>
         </div>
       )}
@@ -264,7 +237,7 @@ export function BattleRulePresetPanel({
       {pending?.kind === 'apply' && (
         <ConfirmStrip
           title={`Apply “${pending.preset.name}”?`}
-          confirmLabel="Apply to draft"
+          confirmLabel="Apply to Draft"
           disabled={disabled}
           onConfirm={() => confirmApply(pending.preset)}
           onCancel={() => closePending(applyRef.current)}

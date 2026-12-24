@@ -1,0 +1,30 @@
+{
+  "id": "er-medium-laser-turret-triple-clan-level-2",
+  "chassis": "ER Medium Laser Turret",
+  "model": "(Triple)",
+  "unitType": "Gun Emplacement",
+  "techBase": "CLAN",
+  "rulesLevel": "STANDARD",
+  "era": "SUCCESSION_WARS",
+  "year": 2830,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "clermediumlaser",
+      "name": "CLERMediumLaser",
+      "location": "GUNS"
+    },
+    {
+      "id": "clermediumlaser",
+      "name": "CLERMediumLaser",
+      "location": "GUNS"
+    },
+    {
+      "id": "clermediumlaser",
+      "name": "CLERMediumLaser",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "Clan Level 2"
+}

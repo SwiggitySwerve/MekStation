@@ -1,0 +1,30 @@
+{
+  "id": "heavy-large-laser-turretw-targeting-dual-clan-level-2",
+  "chassis": "Heavy Large Laser Turret(w/ Targeting)",
+  "model": "(Dual)",
+  "unitType": "Gun Emplacement",
+  "techBase": "CLAN",
+  "rulesLevel": "STANDARD",
+  "era": "CLAN_INVASION",
+  "year": 3064,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "clheavylargelaser",
+      "name": "CLHeavyLargeLaser",
+      "location": "GUNS"
+    },
+    {
+      "id": "clheavylargelaser",
+      "name": "CLHeavyLargeLaser",
+      "location": "GUNS"
+    },
+    {
+      "id": "cltargeting-computer",
+      "name": "CLTargeting Computer",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "Clan Level 2"
+}

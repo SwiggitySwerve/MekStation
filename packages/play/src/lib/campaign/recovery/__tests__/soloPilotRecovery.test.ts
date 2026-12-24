@@ -207,7 +207,7 @@ describe('soloPilotOrders: care', () => {
     expect(care.blocked).toBeUndefined();
     expect(care.skills).toBeUndefined();
     expect(care.title).toContain('Mara Voss');
-    expect(care.details.join('\n')).toMatch(/1,000 C-Bills/);
+    expect(care.details.join('\n')).toMatch(/1,000 C-bills/);
     expect(care.details).toContain('Tracked injury unchanged (1)');
     expect(care.pilot).toEqual({
       ...patient,

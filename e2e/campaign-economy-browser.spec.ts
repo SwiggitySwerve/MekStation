@@ -427,15 +427,13 @@ test.describe('Campaign economy browser proof', () => {
         await page.goto(`/gameplay/campaigns/${seeded.campaignId}`);
         await waitForLoadedCampaign(page, seeded.campaignId);
         await expect(page.getByTestId('dashboard-card-finances')).toBeVisible();
-        await expect(
-          page.getByTestId('dashboard-card-day-advance'),
-        ).toBeVisible();
+        await expect(page.getByTestId('advance-day-btn')).toBeVisible();
         await expect(page.getByTestId('finances-balance')).toContainText(
           '2,500,000 C-bills',
         );
         const dateBefore = await page
           .getByTestId('day-advance-current-date')
-          .textContent();
+          .getAttribute('datetime');
         expect(dateBefore).toBe('3025-01-01');
 
         await page.goto(`/gameplay/campaigns/${seeded.campaignId}/repair-bay`);
@@ -594,13 +592,13 @@ test.describe('Campaign economy browser proof', () => {
 
         await page.goto(`/gameplay/campaigns/${seeded.campaignId}`);
         await waitForLoadedCampaign(page, seeded.campaignId);
-        await page.getByTestId('day-advance-one-day').click();
+        await page.getByTestId('advance-day-btn').click();
         await expect(
           page.getByTestId('day-advance-current-date'),
-        ).not.toHaveText('3025-01-01');
-        await expect(page.getByTestId('day-advance-current-date')).toHaveText(
-          '3025-01-02',
-        );
+        ).not.toHaveAttribute('datetime', '3025-01-01');
+        await expect(
+          page.getByTestId('day-advance-current-date'),
+        ).toHaveAttribute('datetime', '3025-01-02');
         const advancedSnapshot = await readCampaignEconomySnapshot(page);
         expect(advancedSnapshot.currentDate).toBe('3025-01-02');
         expect(advancedSnapshot.balance).toBeLessThan(financeSnapshot.balance);
@@ -608,9 +606,9 @@ test.describe('Campaign economy browser proof', () => {
         await saveCampaignInContext(page);
         await page.reload({ waitUntil: 'networkidle' });
         await waitForLoadedCampaign(page, seeded.campaignId);
-        await expect(page.getByTestId('day-advance-current-date')).toHaveText(
-          '3025-01-02',
-        );
+        await expect(
+          page.getByTestId('day-advance-current-date'),
+        ).toHaveAttribute('datetime', '3025-01-02');
         await expect(readCampaignEconomySnapshot(page)).resolves.toMatchObject({
           acceptedSalvageValue: 625_000,
           balance: advancedSnapshot.balance,

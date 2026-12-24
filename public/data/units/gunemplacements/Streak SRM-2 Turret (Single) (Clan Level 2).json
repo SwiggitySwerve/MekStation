@@ -1,0 +1,25 @@
+{
+  "id": "streak-srm-2-turret-single-clan-level-2",
+  "chassis": "Streak SRM/2 Turret",
+  "model": "(Single)",
+  "unitType": "Gun Emplacement",
+  "techBase": "CLAN",
+  "rulesLevel": "STANDARD",
+  "era": "SUCCESSION_WARS",
+  "year": 2830,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "clstreaksrm2",
+      "name": "CLStreakSRM2",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-streak-srm-2-ammo",
+      "name": "Clan Streak SRM 2 Ammo",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "Clan Level 2"
+}

@@ -1,0 +1,45 @@
+{
+  "id": "srm-2-turret-quad-is-level-2",
+  "chassis": "SRM/2 Turret",
+  "model": "(Quad)",
+  "unitType": "Gun Emplacement",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "STANDARD",
+  "era": "AGE_OF_WAR",
+  "year": 2370,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "srm-2",
+      "name": "SRM 2",
+      "location": "GUNS"
+    },
+    {
+      "id": "srm-2",
+      "name": "SRM 2",
+      "location": "GUNS"
+    },
+    {
+      "id": "srm-2",
+      "name": "SRM 2",
+      "location": "GUNS"
+    },
+    {
+      "id": "srm-2",
+      "name": "SRM 2",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-srm-2",
+      "name": "IS Ammo SRM-2",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-srm-2",
+      "name": "IS Ammo SRM-2",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "IS Level 2"
+}

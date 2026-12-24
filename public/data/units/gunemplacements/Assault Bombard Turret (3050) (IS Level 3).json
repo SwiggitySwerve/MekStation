@@ -1,0 +1,140 @@
+{
+  "id": "assault-bombard-turret-3050-is-level-3",
+  "chassis": "Assault Bombard Turret",
+  "model": "(3050)",
+  "unitType": "Gun Emplacement",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "ADVANCED",
+  "era": "CLAN_INVASION",
+  "year": 3050,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "isthumper",
+      "name": "ISThumper",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-mech-mortar-8",
+      "name": "IS Mech Mortar-8",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-mech-mortar-8",
+      "name": "IS Mech Mortar-8",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-mech-mortar-8",
+      "name": "IS Mech Mortar-8",
+      "location": "GUNS"
+    },
+    {
+      "id": "isthumperammo",
+      "name": "ISThumperAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "isthumperammo",
+      "name": "ISThumperAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "isthumperammo",
+      "name": "ISThumperAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "isthumperammo",
+      "name": "ISThumperAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "isthumperammo",
+      "name": "ISThumperAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-sc-mortar-8",
+      "name": "IS Ammo SC Mortar-8",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-sc-mortar-8",
+      "name": "IS Ammo SC Mortar-8",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-sc-mortar-8",
+      "name": "IS Ammo SC Mortar-8",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-sc-mortar-8",
+      "name": "IS Ammo SC Mortar-8",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-sc-mortar-8",
+      "name": "IS Ammo SC Mortar-8",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-sc-mortar-8",
+      "name": "IS Ammo SC Mortar-8",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-sc-mortar-8",
+      "name": "IS Ammo SC Mortar-8",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-sc-mortar-8",
+      "name": "IS Ammo SC Mortar-8",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-sc-mortar-8",
+      "name": "IS Ammo SC Mortar-8",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-sc-mortar-8",
+      "name": "IS Ammo SC Mortar-8",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-sc-mortar-8",
+      "name": "IS Ammo SC Mortar-8",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-sc-mortar-8",
+      "name": "IS Ammo SC Mortar-8",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-sc-mortar-8",
+      "name": "IS Ammo SC Mortar-8",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-sc-mortar-8",
+      "name": "IS Ammo SC Mortar-8",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-sc-mortar-8",
+      "name": "IS Ammo SC Mortar-8",
+      "location": "GUNS"
+    },
+    {
+      "id": "searchlight",
+      "name": "Searchlight",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "IS Level 3"
+}

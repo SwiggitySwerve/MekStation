@@ -1,0 +1,75 @@
+{
+  "id": "hag-30-turret-triple-clan-level-2",
+  "chassis": "HAG/30 Turret",
+  "model": "(Triple)",
+  "unitType": "Gun Emplacement",
+  "techBase": "CLAN",
+  "rulesLevel": "STANDARD",
+  "era": "CIVIL_WAR",
+  "year": 3072,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "clhag30",
+      "name": "CLHAG30",
+      "location": "GUNS"
+    },
+    {
+      "id": "clhag30",
+      "name": "CLHAG30",
+      "location": "GUNS"
+    },
+    {
+      "id": "clhag30",
+      "name": "CLHAG30",
+      "location": "GUNS"
+    },
+    {
+      "id": "hyper-assault-gauss-rifle-30-ammo",
+      "name": "Hyper-Assault Gauss Rifle/30 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "hyper-assault-gauss-rifle-30-ammo",
+      "name": "Hyper-Assault Gauss Rifle/30 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "hyper-assault-gauss-rifle-30-ammo",
+      "name": "Hyper-Assault Gauss Rifle/30 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "hyper-assault-gauss-rifle-30-ammo",
+      "name": "Hyper-Assault Gauss Rifle/30 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "hyper-assault-gauss-rifle-30-ammo",
+      "name": "Hyper-Assault Gauss Rifle/30 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "hyper-assault-gauss-rifle-30-ammo",
+      "name": "Hyper-Assault Gauss Rifle/30 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "hyper-assault-gauss-rifle-30-ammo",
+      "name": "Hyper-Assault Gauss Rifle/30 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "hyper-assault-gauss-rifle-30-ammo",
+      "name": "Hyper-Assault Gauss Rifle/30 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "hyper-assault-gauss-rifle-30-ammo",
+      "name": "Hyper-Assault Gauss Rifle/30 Ammo",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "Clan Level 2"
+}

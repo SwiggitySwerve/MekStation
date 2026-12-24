@@ -1,0 +1,50 @@
+{
+  "id": "light-rifle-turret-triple-is-level-2",
+  "chassis": "Light Rifle Turret",
+  "model": "(Triple)",
+  "unitType": "Gun Emplacement",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "STANDARD",
+  "era": "EARLY_SPACEFLIGHT",
+  "year": 1950,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "light-rifle",
+      "name": "Rifle (Cannon, Light)",
+      "location": "GUNS"
+    },
+    {
+      "id": "light-rifle",
+      "name": "Rifle (Cannon, Light)",
+      "location": "GUNS"
+    },
+    {
+      "id": "light-rifle",
+      "name": "Rifle (Cannon, Light)",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-light-rifle",
+      "name": "IS Ammo Light Rifle",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-light-rifle",
+      "name": "IS Ammo Light Rifle",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-light-rifle",
+      "name": "IS Ammo Light Rifle",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-light-rifle",
+      "name": "IS Ammo Light Rifle",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "IS Level 2"
+}

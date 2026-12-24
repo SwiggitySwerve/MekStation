@@ -1,0 +1,60 @@
+{
+  "id": "small-chemical-laser-turret-triple-clan-level-5",
+  "chassis": "Small Chemical Laser Turret",
+  "model": "(Triple)",
+  "unitType": "Gun Emplacement",
+  "techBase": "CLAN",
+  "rulesLevel": "UNOFFICIAL",
+  "era": "DARK_AGE",
+  "year": 3083,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "clsmallchemicallaser",
+      "name": "CLSmallChemicalLaser",
+      "location": "GUNS"
+    },
+    {
+      "id": "clsmallchemicallaser",
+      "name": "CLSmallChemicalLaser",
+      "location": "GUNS"
+    },
+    {
+      "id": "clsmallchemicallaser",
+      "name": "CLSmallChemicalLaser",
+      "location": "GUNS"
+    },
+    {
+      "id": "clsmallchemlaserammo",
+      "name": "CLSmallChemLaserAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clsmallchemlaserammo",
+      "name": "CLSmallChemLaserAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clsmallchemlaserammo",
+      "name": "CLSmallChemLaserAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clsmallchemlaserammo",
+      "name": "CLSmallChemLaserAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clsmallchemlaserammo",
+      "name": "CLSmallChemLaserAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clsmallchemlaserammo",
+      "name": "CLSmallChemLaserAmmo",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "Clan Level 5"
+}

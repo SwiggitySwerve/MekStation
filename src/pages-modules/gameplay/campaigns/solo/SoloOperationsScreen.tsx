@@ -15,30 +15,27 @@ import { SoloRosterPanel } from '@/components/gameplay/soloDesk/roster/SoloRoste
 import { SoloCampaignHistory } from '@/components/gameplay/soloDesk/SoloCampaignHistory';
 import { SoloRulesPanel } from '@/components/gameplay/soloDesk/SoloRulesPanel';
 import { SoloBattleReview } from '@/components/gameplay/soloReview/SoloBattleReview';
-import { Button, PageLayout } from '@/components/ui';
+import { Button, LoadingState, Notice, PageLayout } from '@/components/ui';
 import { GameStatus } from '@/types/gameplay';
 
 import { usePrepareCommandId } from './usePrepareCommandId';
 import { useSoloOperations, type ISoloScreenProps } from './useSoloOperations';
 
 type Controller = ReturnType<typeof useSoloOperations>;
-function ErrorNotice({
-  controller,
-}: {
-  controller: Controller;
-}): ReactElement | null {
+function ErrorNotice({ controller }: { controller: Controller }): ReactElement {
   const { error, busy, reload } = controller;
-  return error ? (
-    <div
-      role="alert"
-      className="border-border-theme bg-surface-raised text-text-theme-primary mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border p-4"
+  return (
+    <Notice
+      className="mb-4"
+      action={
+        <Button variant="secondary" disabled={busy} onClick={reload}>
+          Reload Saved State
+        </Button>
+      }
     >
-      <p>{error}</p>
-      <Button variant="secondary" disabled={busy} onClick={reload}>
-        Reload saved state
-      </Button>
-    </div>
-  ) : null;
+      {error}
+    </Notice>
+  );
 }
 
 function BattleScreen({
@@ -78,10 +75,11 @@ function BattleScreen({
               onReturn={onReturn}
             />
           ) : (
-            <div role="alert">
-              Battle review unavailable.{' '}
-              <Button onClick={onReturn}>Return to campaign</Button>
-            </div>
+            <Notice
+              action={<Button onClick={onReturn}>Return to campaign</Button>}
+            >
+              Battle review unavailable.
+            </Notice>
           )}
         </div>
       </div>
@@ -95,7 +93,7 @@ function BattleScreen({
   const rules = (
     <BattleRulesSummary
       heading="h2"
-      title="Rules frozen for this battle"
+      title="Rules Frozen for This Battle"
       rules={session.config.houseRules}
     />
   );
@@ -125,7 +123,7 @@ function BattleScreen({
   if (live) return board;
   return (
     <PageLayout
-      title="Campaign battle"
+      title="Campaign Battle"
       maxWidth="wide"
       headerContent={returnButton}
     >
@@ -148,12 +146,12 @@ export function SoloOperationsScreen(props: ISoloScreenProps): ReactElement {
   if (!screen)
     return (
       <PageLayout
-        title="Campaign operations"
+        title="Campaign Operations"
         backLink="/gameplay/campaigns"
         backLabel="Campaigns"
       >
         <ErrorNotice controller={controller} />
-        {busy && <p role="status">Loading saved campaign…</p>}
+        {busy && <LoadingState message="Loading saved campaign…" />}
         {props.matchId && !busy && (
           <Button onClick={() => onOpen()}>Return to campaign</Button>
         )}
@@ -176,13 +174,13 @@ export function SoloOperationsScreen(props: ISoloScreenProps): ReactElement {
   return (
     <PageLayout
       title={desk.name}
-      subtitle={'Solo operations · ' + desk.currentDate.slice(0, 10)}
+      subtitle={'Solo Operations · ' + desk.currentDate.slice(0, 10)}
       backLink="/gameplay/campaigns"
       backLabel="Campaigns"
       maxWidth="wide"
       headerContent={
-        <Button variant="secondary" disabled={busy} onClick={reload}>
-          Refresh campaign
+        <Button variant="ghost" disabled={busy} onClick={reload}>
+          Refresh Campaign
         </Button>
       }
     >
@@ -190,13 +188,10 @@ export function SoloOperationsScreen(props: ISoloScreenProps): ReactElement {
       <div className="grid min-w-0 gap-5 xl:grid-cols-[minmax(0,1.6fr)_minmax(20rem,1fr)]">
         <div className="min-w-0 space-y-5">
           {earlierReview && (
-            <p
-              role="status"
-              className="border-border-theme bg-surface-raised text-text-theme-primary rounded-lg border p-4"
-            >
+            <Notice tone="info">
               This is the review saved from your earlier request. Cancel it
               before changing units.
-            </p>
+            </Notice>
           )}
           {(desk.rules || desk.operation) && (
             <SoloDeploymentPanel

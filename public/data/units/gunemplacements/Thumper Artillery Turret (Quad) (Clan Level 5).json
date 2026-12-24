@@ -1,0 +1,95 @@
+{
+  "id": "thumper-artillery-turret-quad-clan-level-5",
+  "chassis": "Thumper Artillery Turret",
+  "model": "(Quad)",
+  "unitType": "Gun Emplacement",
+  "techBase": "CLAN",
+  "rulesLevel": "UNOFFICIAL",
+  "era": "SUCCESSION_WARS",
+  "year": 2820,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "isthumper",
+      "name": "ISThumper",
+      "location": "GUNS"
+    },
+    {
+      "id": "isthumper",
+      "name": "ISThumper",
+      "location": "GUNS"
+    },
+    {
+      "id": "isthumper",
+      "name": "ISThumper",
+      "location": "GUNS"
+    },
+    {
+      "id": "isthumper",
+      "name": "ISThumper",
+      "location": "GUNS"
+    },
+    {
+      "id": "isthumperammo",
+      "name": "ISThumperAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "isthumperammo",
+      "name": "ISThumperAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "isthumperammo",
+      "name": "ISThumperAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "isthumperammo",
+      "name": "ISThumperAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "isthumperammo",
+      "name": "ISThumperAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "isthumperammo",
+      "name": "ISThumperAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "isthumperammo",
+      "name": "ISThumperAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "isthumperammo",
+      "name": "ISThumperAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "isthumperammo",
+      "name": "ISThumperAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "isthumperammo",
+      "name": "ISThumperAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "isthumperammo",
+      "name": "ISThumperAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "isthumperammo",
+      "name": "ISThumperAmmo",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "Clan Level 5"
+}

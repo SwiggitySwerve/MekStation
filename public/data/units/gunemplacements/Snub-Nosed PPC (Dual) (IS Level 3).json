@@ -1,0 +1,25 @@
+{
+  "id": "snub-nosed-ppc-dual-is-level-3",
+  "chassis": "Snub-Nosed PPC",
+  "model": "(Dual)",
+  "unitType": "Gun Emplacement",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "ADVANCED",
+  "era": "SUCCESSION_WARS",
+  "year": 2784,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "issnppc",
+      "name": "ISSNPPC",
+      "location": "GUNS"
+    },
+    {
+      "id": "issnppc",
+      "name": "ISSNPPC",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "IS Level 3"
+}

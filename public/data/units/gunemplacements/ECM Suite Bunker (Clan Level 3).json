@@ -1,0 +1,20 @@
+{
+  "id": "ecm-suite-bunker-clan-level-3",
+  "chassis": "ECM Suite Bunker",
+  "model": "",
+  "unitType": "Gun Emplacement",
+  "techBase": "CLAN",
+  "rulesLevel": "ADVANCED",
+  "era": "SUCCESSION_WARS",
+  "year": 2832,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "clecmsuite",
+      "name": "CLECMSuite",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "Clan Level 3"
+}

@@ -1,0 +1,60 @@
+{
+  "id": "silver-bullet-gauss-turret-triple-is-level-2",
+  "chassis": "Silver Bullet Gauss Turret",
+  "model": "(Triple)",
+  "unitType": "Gun Emplacement",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "STANDARD",
+  "era": "CIVIL_WAR",
+  "year": 3080,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "issbgr",
+      "name": "ISSBGR",
+      "location": "GUNS"
+    },
+    {
+      "id": "issbgr",
+      "name": "ISSBGR",
+      "location": "GUNS"
+    },
+    {
+      "id": "issbgr",
+      "name": "ISSBGR",
+      "location": "GUNS"
+    },
+    {
+      "id": "silver-bullet-gauss-ammo",
+      "name": "Silver Bullet Gauss Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "silver-bullet-gauss-ammo",
+      "name": "Silver Bullet Gauss Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "silver-bullet-gauss-ammo",
+      "name": "Silver Bullet Gauss Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "silver-bullet-gauss-ammo",
+      "name": "Silver Bullet Gauss Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "silver-bullet-gauss-ammo",
+      "name": "Silver Bullet Gauss Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "silver-bullet-gauss-ammo",
+      "name": "Silver Bullet Gauss Ammo",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "IS Level 2"
+}

@@ -53,6 +53,7 @@ import {
 import { pendingProposalFromWire } from './pendingProposalFromWire';
 import { SharedBattleRulesPanelConnected } from './SharedBattleRulesPanelConnected';
 import { useCampaignApplicationConsumer } from './useCampaignApplicationConsumer';
+import { coopMemberName, useCoopParticipants } from './useCoopParticipants';
 import { promptsRulesRead } from './useSharedBattleRules';
 
 export interface CampaignCoopRouteSurfaceConnectedProps {
@@ -389,6 +390,21 @@ export function CampaignCoopRouteSurfaceConnected({
     [coopMode, matchId],
   );
 
+  // Read only while the host has a proposal to put a name to.
+  const { list: participants } = useCoopParticipants(
+    coopMode === 'host' && pending.length > 0 ? matchId : undefined,
+  );
+  const playerNames = useMemo(
+    () =>
+      new Map(
+        participants?.participants.map((member) => [
+          member.participantId,
+          coopMemberName(member),
+        ]),
+      ),
+    [participants],
+  );
+
   const proposingPlayerId = useMemo(() => {
     const storedToken = readCoopCampaignToken(matchId);
     if (campaign?.coopSession?.mode === 'guest' && storedToken) {
@@ -426,6 +442,7 @@ export function CampaignCoopRouteSurfaceConnected({
       onDecide={onDecide}
       proposalTransport={proposalTransport}
       proposingPlayerId={proposingPlayerId}
+      playerNames={playerNames}
       lastRefusalCode={lastRefusalCode}
       lastRefusalAction={lastRefusalAction}
       onClearRefusal={() => {

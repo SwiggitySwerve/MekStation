@@ -1,0 +1,60 @@
+{
+  "id": "medium-shredder-turret-2300-is-level-2",
+  "chassis": "Medium Shredder Turret",
+  "model": "(2300)",
+  "unitType": "Gun Emplacement",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "STANDARD",
+  "era": "AGE_OF_WAR",
+  "year": 2300,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "srm-4",
+      "name": "SRM 4",
+      "location": "GUNS"
+    },
+    {
+      "id": "srm-4",
+      "name": "SRM 4",
+      "location": "GUNS"
+    },
+    {
+      "id": "srm-4",
+      "name": "SRM 4",
+      "location": "GUNS"
+    },
+    {
+      "id": "searchlight",
+      "name": "Searchlight",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-srm-4",
+      "name": "IS Ammo SRM-4",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-srm-4",
+      "name": "IS Ammo SRM-4",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-srm-4",
+      "name": "IS Ammo SRM-4",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-srm-4",
+      "name": "IS Ammo SRM-4",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-srm-4",
+      "name": "IS Ammo SRM-4",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "IS Level 2"
+}

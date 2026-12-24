@@ -1,0 +1,70 @@
+{
+  "id": "extended-lrm-20-turret-triple-is-level-2",
+  "chassis": "Extended LRM/20 Turret",
+  "model": "(Triple)",
+  "unitType": "Gun Emplacement",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "STANDARD",
+  "era": "CIVIL_WAR",
+  "year": 3078,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "extended-lrm-20",
+      "name": "Extended LRM 20",
+      "location": "GUNS"
+    },
+    {
+      "id": "extended-lrm-20",
+      "name": "Extended LRM 20",
+      "location": "GUNS"
+    },
+    {
+      "id": "extended-lrm-20",
+      "name": "Extended LRM 20",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-extended-lrm-20",
+      "name": "IS Ammo Extended LRM-20",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-extended-lrm-20",
+      "name": "IS Ammo Extended LRM-20",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-extended-lrm-20",
+      "name": "IS Ammo Extended LRM-20",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-extended-lrm-20",
+      "name": "IS Ammo Extended LRM-20",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-extended-lrm-20",
+      "name": "IS Ammo Extended LRM-20",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-extended-lrm-20",
+      "name": "IS Ammo Extended LRM-20",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-extended-lrm-20",
+      "name": "IS Ammo Extended LRM-20",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-extended-lrm-20",
+      "name": "IS Ammo Extended LRM-20",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "IS Level 2"
+}

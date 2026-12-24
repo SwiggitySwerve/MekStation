@@ -1,0 +1,75 @@
+{
+  "id": "mml-5-turret-quad-is-level-5",
+  "chassis": "MML/5 Turret",
+  "model": "(Quad)",
+  "unitType": "Gun Emplacement",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "UNOFFICIAL",
+  "era": "CLAN_INVASION",
+  "year": 3058,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "ismml5",
+      "name": "ISMML5",
+      "location": "GUNS"
+    },
+    {
+      "id": "ismml5",
+      "name": "ISMML5",
+      "location": "GUNS"
+    },
+    {
+      "id": "ismml5",
+      "name": "ISMML5",
+      "location": "GUNS"
+    },
+    {
+      "id": "ismml5",
+      "name": "ISMML5",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-mml-5-lrm",
+      "name": "IS Ammo MML-5 LRM",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-mml-5-srm",
+      "name": "IS Ammo MML-5 SRM",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-mml-5-lrm",
+      "name": "IS Ammo MML-5 LRM",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-mml-5-srm",
+      "name": "IS Ammo MML-5 SRM",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-mml-5-lrm",
+      "name": "IS Ammo MML-5 LRM",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-mml-5-srm",
+      "name": "IS Ammo MML-5 SRM",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-mml-5-lrm",
+      "name": "IS Ammo MML-5 LRM",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-mml-5-srm",
+      "name": "IS Ammo MML-5 SRM",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "IS Level 5"
+}

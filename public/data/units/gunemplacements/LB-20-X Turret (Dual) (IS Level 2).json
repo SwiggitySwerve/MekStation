@@ -1,0 +1,55 @@
+{
+  "id": "lb-20-x-turret-dual-is-level-2",
+  "chassis": "LB-20-X Turret",
+  "model": "(Dual)",
+  "unitType": "Gun Emplacement",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "STANDARD",
+  "era": "CLAN_INVASION",
+  "year": 3058,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "islbxac20",
+      "name": "ISLBXAC20",
+      "location": "GUNS"
+    },
+    {
+      "id": "islbxac20",
+      "name": "ISLBXAC20",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-lb-20-x-ac-ammo",
+      "name": "IS LB 20-X AC Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-lb-20-x-ac-ammo",
+      "name": "IS LB 20-X AC Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-lb-20-x-ac-ammo",
+      "name": "IS LB 20-X AC Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-lb-20-x-cluster-ammo",
+      "name": "IS LB 20-X Cluster Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-lb-20-x-cluster-ammo",
+      "name": "IS LB 20-X Cluster Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-lb-20-x-cluster-ammo",
+      "name": "IS LB 20-X Cluster Ammo",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "IS Level 2"
+}

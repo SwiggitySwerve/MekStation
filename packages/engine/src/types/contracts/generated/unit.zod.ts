@@ -119,6 +119,7 @@ const SchemaDef_capitalUnitType = z.enum([
 ]);
 const SchemaDef_infantryUnitType = z.literal('Infantry');
 const SchemaDef_protoMechUnitType = z.literal('ProtoMech');
+const SchemaDef_gunEmplacementUnitType = z.literal('Gun Emplacement');
 const once = <T>(make: () => T): (() => T) => {
   let value: T | undefined;
   return () => (value ??= make());
@@ -1012,6 +1013,7 @@ export const UnitContract = z
             'ConventionalFighter',
             'SmallCraft',
             'BATTLEARMOR',
+            'Gun Emplacement',
           ])
           .describe('Type of unit'),
         configuration: z
@@ -1593,14 +1595,26 @@ export const UnitContract = z
                           .success,
                       'Invalid input: Should NOT be valid against schema',
                     ),
-                  z
-                    .unknown()
-                    .refine(
-                      (value) =>
-                        !safeParseIssues(SchemaDef_protoMechUnitType, value)
-                          .success,
-                      'Invalid input: Should NOT be valid against schema',
-                    ),
+                  z.intersection(
+                    z
+                      .unknown()
+                      .refine(
+                        (value) =>
+                          !safeParseIssues(SchemaDef_protoMechUnitType, value)
+                            .success,
+                        'Invalid input: Should NOT be valid against schema',
+                      ),
+                    z
+                      .unknown()
+                      .refine(
+                        (value) =>
+                          !safeParseIssues(
+                            SchemaDef_gunEmplacementUnitType,
+                            value,
+                          ).success,
+                        'Invalid input: Should NOT be valid against schema',
+                      ),
+                  ),
                 ),
               )
               .optional(),
@@ -1800,6 +1814,25 @@ export const UnitContract = z
               )
               .optional(),
             tonnage: z.number().lte(250).optional(),
+          }),
+          z.object({
+            unitType: SchemaDef_gunEmplacementUnitType,
+            armor: z.never().optional(),
+            movement: z.never().optional(),
+            equipment: z
+              .array(
+                z.object({
+                  unitLocation: z.never().optional(),
+                  isDWPMounted: z.never().optional(),
+                  isSquadSupportWeapon: z.never().optional(),
+                  isAPMMounted: z.never().optional(),
+                  shots: z.never().optional(),
+                  size: z.never().optional(),
+                }),
+              )
+              .optional(),
+            isTurret: z.boolean().optional(),
+            tonnage: z.number().lte(0).optional(),
           }),
         ]),
       )

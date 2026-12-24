@@ -1,0 +1,75 @@
+{
+  "id": "srm-6-turret-quad-is-level-2",
+  "chassis": "SRM/6 Turret",
+  "model": "(Quad)",
+  "unitType": "Gun Emplacement",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "STANDARD",
+  "era": "AGE_OF_WAR",
+  "year": 2370,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "srm-6",
+      "name": "SRM 6",
+      "location": "GUNS"
+    },
+    {
+      "id": "srm-6",
+      "name": "SRM 6",
+      "location": "GUNS"
+    },
+    {
+      "id": "srm-6",
+      "name": "SRM 6",
+      "location": "GUNS"
+    },
+    {
+      "id": "srm-6",
+      "name": "SRM 6",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-srm-6",
+      "name": "IS Ammo SRM-6",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-srm-6",
+      "name": "IS Ammo SRM-6",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-srm-6",
+      "name": "IS Ammo SRM-6",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-srm-6",
+      "name": "IS Ammo SRM-6",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-srm-6",
+      "name": "IS Ammo SRM-6",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-srm-6",
+      "name": "IS Ammo SRM-6",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-srm-6",
+      "name": "IS Ammo SRM-6",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-srm-6",
+      "name": "IS Ammo SRM-6",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "IS Level 2"
+}

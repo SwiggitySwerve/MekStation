@@ -1,0 +1,140 @@
+{
+  "id": "fed-suns-advanced-shredder-turret-3075-is-level-3",
+  "chassis": "Fed Suns Advanced Shredder Turret",
+  "model": "(3075)",
+  "unitType": "Gun Emplacement",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "ADVANCED",
+  "era": "CIVIL_WAR",
+  "year": 3075,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "isrotaryac5",
+      "name": "ISRotaryAC5",
+      "location": "GUNS"
+    },
+    {
+      "id": "isrotaryac5",
+      "name": "ISRotaryAC5",
+      "location": "GUNS"
+    },
+    {
+      "id": "isrotaryac2",
+      "name": "ISRotaryAC2",
+      "location": "GUNS"
+    },
+    {
+      "id": "isrotaryac2",
+      "name": "ISRotaryAC2",
+      "location": "GUNS"
+    },
+    {
+      "id": "srm-4",
+      "name": "SRM 4",
+      "location": "GUNS"
+    },
+    {
+      "id": "srm-4",
+      "name": "SRM 4",
+      "location": "GUNS"
+    },
+    {
+      "id": "searchlight",
+      "name": "Searchlight",
+      "location": "GUNS"
+    },
+    {
+      "id": "isrotaryac5-ammo",
+      "name": "ISRotaryAC5 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "isrotaryac5-ammo",
+      "name": "ISRotaryAC5 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "isrotaryac5-ammo",
+      "name": "ISRotaryAC5 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "isrotaryac5-ammo",
+      "name": "ISRotaryAC5 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "isrotaryac5-ammo",
+      "name": "ISRotaryAC5 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "isrotaryac5-ammo",
+      "name": "ISRotaryAC5 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "isrotaryac5-ammo",
+      "name": "ISRotaryAC5 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "isrotaryac5-ammo",
+      "name": "ISRotaryAC5 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "isrotaryac5-ammo",
+      "name": "ISRotaryAC5 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "isrotaryac5-ammo",
+      "name": "ISRotaryAC5 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "isrotaryac2-ammo",
+      "name": "ISRotaryAC2 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "isrotaryac2-ammo",
+      "name": "ISRotaryAC2 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "isrotaryac2-ammo",
+      "name": "ISRotaryAC2 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "isrotaryac2-ammo",
+      "name": "ISRotaryAC2 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "isrotaryac2-ammo",
+      "name": "ISRotaryAC2 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "isrotaryac2-ammo",
+      "name": "ISRotaryAC2 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-srm-4",
+      "name": "IS Ammo SRM-4",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-srm-4",
+      "name": "IS Ammo SRM-4",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "IS Level 3"
+}

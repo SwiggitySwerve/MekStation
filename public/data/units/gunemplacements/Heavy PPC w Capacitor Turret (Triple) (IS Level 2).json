@@ -1,0 +1,45 @@
+{
+  "id": "heavy-ppc-w-capacitor-turret-triple-is-level-2",
+  "chassis": "Heavy PPC w Capacitor Turret",
+  "model": "(Triple)",
+  "unitType": "Gun Emplacement",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "STANDARD",
+  "era": "DARK_AGE",
+  "year": 3081,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "heavy-ppc",
+      "name": "Heavy PPC",
+      "location": "GUNS"
+    },
+    {
+      "id": "ppc-capacitor",
+      "name": "PPC Capacitor",
+      "location": "GUNS"
+    },
+    {
+      "id": "heavy-ppc",
+      "name": "Heavy PPC",
+      "location": "GUNS"
+    },
+    {
+      "id": "ppc-capacitor",
+      "name": "PPC Capacitor",
+      "location": "GUNS"
+    },
+    {
+      "id": "heavy-ppc",
+      "name": "Heavy PPC",
+      "location": "GUNS"
+    },
+    {
+      "id": "ppc-capacitor",
+      "name": "PPC Capacitor",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "IS Level 2"
+}

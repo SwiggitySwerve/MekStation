@@ -1,0 +1,40 @@
+{
+  "id": "heavy-rifle-turret-dual-is-level-2",
+  "chassis": "Heavy Rifle Turret",
+  "model": "(Dual)",
+  "unitType": "Gun Emplacement",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "STANDARD",
+  "era": "EARLY_SPACEFLIGHT",
+  "year": 1950,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "heavy-rifle",
+      "name": "Rifle (Cannon, Heavy)",
+      "location": "GUNS"
+    },
+    {
+      "id": "heavy-rifle",
+      "name": "Rifle (Cannon, Heavy)",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-heavy-rifle",
+      "name": "IS Ammo Heavy Rifle",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-heavy-rifle",
+      "name": "IS Ammo Heavy Rifle",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-heavy-rifle",
+      "name": "IS Ammo Heavy Rifle",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "IS Level 2"
+}

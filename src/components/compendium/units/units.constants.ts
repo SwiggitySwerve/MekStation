@@ -16,6 +16,7 @@ export const UNIT_FAMILY_LABELS: Record<UnitFamily, string> = {
   battlearmor: 'Battle Armor',
   infantry: 'Infantry',
   protomechs: 'ProtoMechs',
+  gunemplacements: 'Gun Emplacements',
 };
 
 export const ITEMS_PER_PAGE = 50;

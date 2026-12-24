@@ -392,6 +392,9 @@ export default function LobbyPage(): React.ReactElement {
           seats={session.lobbyState.seats}
           playerId={tokenState.token.playerId}
           hostPlayerId={session.lobbyState.hostPlayerId}
+          onTakeOver={(slotId) =>
+            session.sendIntent({ kind: 'TakeOver', slotId })
+          }
           onMarkSeatAi={(slotId) =>
             session.sendIntent({ kind: 'MarkSeatAi', slotId })
           }

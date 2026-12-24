@@ -38,6 +38,10 @@ _Source:_ `openspec/planning/2026-09-12-roadmap-completion/roadmap.json`, `OD-mv
 
 - **Shared games run between equal devices, led by a game master.** 23 December 2026: "we would have a way to spin up a game on any device and have people able to join that game", "we have each of the independent devices keep track of their own stuff. Everybody synchronizes and agrees and has a consensus about what happened", "You should probably get your information source from the original where the game is happening, but it shouldn't be only dependent on that". And: "we do need somebody to lead the game in general, and it can't be one of the players because they won't have the ability to see all of the information". Players' devices may hold hidden information, but "it should be unavailable to them until it's shown". Encryption was named as one possible way. The proposal is in [Shared games between devices](SHARED-GAMES-DESIGN.md).
 
+## Gun emplacements are for look-up only
+
+24 December 2026: "yes, look-up only for gun emplacements". This replaces the exclusion of 1 November 2026. The unit list finds them and each has a page. They cannot join a force, battle or campaign, and cannot be edited, compared or imported. The rule is `LOOK_UP_ONLY_FAMILIES` in `packages/engine/src/types/unit/UnitIndex.ts`. Buildings and handheld weapons were not decided and stay out.
+
 ## How screens read
 
 - **Labels use Title Case:** buttons, tabs, headings, field labels and chips. Sentences stay in sentence case.
@@ -52,6 +56,8 @@ _Source:_ `openspec/planning/2026-09-12-roadmap-completion/roadmap.json`, `OD-mv
 - **How weapons sit on a body.** The owner's orientation rules are in the [connection plan](miniature-weapon-mounts.md#orientation-rules-the-owner-set), with their exact words in the [19 December record](audits/2026-12-19-miniatures-ship.md#the-owners-decisions).
 - **No simple fallback pieces.** 19 December 2026: "Kill all the old fallbacks, they will never be used." _Source:_ `openspec/changes/artist-model-hotswap-no-procedural-fallback`.
 - **Model files leave this repository.** 19 December 2026: "Yeah we need to package the models elsewhere and then get a manifest and pull all the resources down to keep the install light enough to go fast". _Source:_ `docs/audits/2026-12-19-miniatures-ship.md`.
+- **In a hosted match each player commands only their own 'Mech.** 24 December 2026, about two people on one side: "each player controls only their own, host can take over". The server refuses an order for a teammate's unit. When a player drops out, a teammate stands in until they return; the host may do so at once. The rule is in [`unitCommand.ts`](../packages/play/src/lib/multiplayer/unitCommand.ts). _Chosen by an agent:_ the host cannot take over a unit of the other side, because they would then see both hands; the owner commands again from the next phase; and one player cannot concede while a teammate still fights.
+
 - **Which artist prints to use.** Four choices of 20 December and those of 21 December are in the [classic miniatures record](audits/2026-12-20-classic-miniatures.md).
 
 ## Splitting the repository

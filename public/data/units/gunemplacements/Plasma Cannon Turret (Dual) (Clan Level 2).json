@@ -1,0 +1,55 @@
+{
+  "id": "plasma-cannon-turret-dual-clan-level-2",
+  "chassis": "Plasma Cannon Turret",
+  "model": "(Dual)",
+  "unitType": "Gun Emplacement",
+  "techBase": "CLAN",
+  "rulesLevel": "STANDARD",
+  "era": "CIVIL_WAR",
+  "year": 3070,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "clplasmacannon",
+      "name": "CLPlasmaCannon",
+      "location": "GUNS"
+    },
+    {
+      "id": "clplasmacannon",
+      "name": "CLPlasmaCannon",
+      "location": "GUNS"
+    },
+    {
+      "id": "clplasmacannonammo",
+      "name": "CLPlasmaCannonAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clplasmacannonammo",
+      "name": "CLPlasmaCannonAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clplasmacannonammo",
+      "name": "CLPlasmaCannonAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clplasmacannonammo",
+      "name": "CLPlasmaCannonAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clplasmacannonammo",
+      "name": "CLPlasmaCannonAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clplasmacannonammo",
+      "name": "CLPlasmaCannonAmmo",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "Clan Level 2"
+}

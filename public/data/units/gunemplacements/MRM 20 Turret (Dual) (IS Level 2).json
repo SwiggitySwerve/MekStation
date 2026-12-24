@@ -1,0 +1,45 @@
+{
+  "id": "mrm-20-turret-dual-is-level-2",
+  "chassis": "MRM 20 Turret",
+  "model": "(Dual)",
+  "unitType": "Gun Emplacement",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "STANDARD",
+  "era": "CLAN_INVASION",
+  "year": 3058,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "mrm-20",
+      "name": "MRM 20",
+      "location": "GUNS"
+    },
+    {
+      "id": "mrm-20",
+      "name": "MRM 20",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-mrm-20-ammo",
+      "name": "IS MRM 20 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-mrm-20-ammo",
+      "name": "IS MRM 20 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-mrm-20-ammo",
+      "name": "IS MRM 20 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-mrm-20-ammo",
+      "name": "IS MRM 20 Ammo",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "IS Level 2"
+}

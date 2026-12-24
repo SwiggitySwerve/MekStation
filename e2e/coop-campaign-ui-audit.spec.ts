@@ -628,6 +628,10 @@ test.describe('co-op campaign UI audit', () => {
         mobileEntryErrors = attachErrorCapture(mobileEntryPage);
         await mobileEntryPage.goto('/gameplay/campaigns');
         await mobileEntryPage.waitForLoadState('domcontentloaded');
+        // On a phone the player's campaigns come first; co-op is below them.
+        await mobileEntryPage
+          .getByTestId('create-coop-campaign-btn')
+          .scrollIntoViewIfNeeded();
         await expectClickable(
           mobileEntryPage.getByTestId('create-coop-campaign-btn'),
           `${mobileViewport.name} create co-op`,

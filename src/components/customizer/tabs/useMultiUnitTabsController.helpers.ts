@@ -111,7 +111,7 @@ function loadFailureMessage(
     case 'invalid-definition':
       return 'This library entry contains invalid unit data. Choose another entry or correct the saved definition.';
     case 'unsupported-store-family':
-      return 'This unit family cannot be opened in the editor yet.';
+      return 'This unit is for look-up only and cannot be opened in the editor.';
     case 'unknown-family':
       return 'This library entry uses an unknown unit family. Choose another entry or correct the saved definition.';
     case 'family-not-found':

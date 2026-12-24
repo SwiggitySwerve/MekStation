@@ -1,0 +1,56 @@
+{
+  "id": "medium-air-defense-missile-emplacement-3075-is-level-3",
+  "chassis": "Medium Air Defense Missile Emplacement",
+  "model": "(3075)",
+  "unitType": "Gun Emplacement",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "ADVANCED",
+  "era": "CIVIL_WAR",
+  "year": 3075,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "isarrowiv",
+      "name": "ISArrowIV",
+      "location": "GUNS"
+    },
+    {
+      "id": "iserlargelaser",
+      "name": "ISERLargeLaser",
+      "location": "GUNS"
+    },
+    {
+      "id": "searchlight",
+      "name": "Searchlight",
+      "location": "GUNS"
+    },
+    {
+      "id": "isarrowivair-defense-arrow-ada-missilesammo",
+      "name": "ISArrowIVAir-Defense Arrow (ADA) MissilesAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "isarrowivair-defense-arrow-ada-missilesammo",
+      "name": "ISArrowIVAir-Defense Arrow (ADA) MissilesAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "isarrowivair-defense-arrow-ada-missilesammo",
+      "name": "ISArrowIVAir-Defense Arrow (ADA) MissilesAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "isarrowivair-defense-arrow-ada-missilesammo",
+      "name": "ISArrowIVAir-Defense Arrow (ADA) MissilesAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "isarrowivair-defense-arrow-ada-missilesammo",
+      "name": "ISArrowIVAir-Defense Arrow (ADA) MissilesAmmo",
+      "location": "GUNS"
+    }
+  ],
+  "quirks": ["anti_air"],
+  "sourceTechType": "IS Level 3"
+}

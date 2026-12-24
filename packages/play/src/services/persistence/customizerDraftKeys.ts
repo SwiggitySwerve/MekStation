@@ -18,6 +18,7 @@ function getDraftStoragePrefix(unitType: UnitType): string {
     case UnitType.VEHICLE:
     case UnitType.VTOL:
     case UnitType.SUPPORT_VEHICLE:
+    case UnitType.GUN_EMPLACEMENT:
       return 'megamek-vehicle';
     case UnitType.AEROSPACE:
     case UnitType.CONVENTIONAL_FIGHTER:

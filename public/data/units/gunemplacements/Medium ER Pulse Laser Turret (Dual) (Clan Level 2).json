@@ -1,0 +1,25 @@
+{
+  "id": "medium-er-pulse-laser-turret-dual-clan-level-2",
+  "chassis": "Medium ER Pulse Laser Turret",
+  "model": "(Dual)",
+  "unitType": "Gun Emplacement",
+  "techBase": "CLAN",
+  "rulesLevel": "STANDARD",
+  "era": "DARK_AGE",
+  "year": 3095,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "clermediumpulselaser",
+      "name": "CLERMediumPulseLaser",
+      "location": "GUNS"
+    },
+    {
+      "id": "clermediumpulselaser",
+      "name": "CLERMediumPulseLaser",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "Clan Level 2"
+}

@@ -13,6 +13,7 @@ import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExten
 
 import { ContractMarketPanel } from '@/components/campaign/command/ContractMarketPanel';
 import { NegotiateDialog } from '@/components/campaign/command/NegotiateDialog';
+import { Notice } from '@/components/ui';
 import { selectVisibleContractOffers } from '@/lib/campaign/campaignCommandSelectors';
 import { generateAtBContracts } from '@/lib/campaign/contractMarket';
 import {
@@ -38,6 +39,7 @@ import {
   declineContractOffer,
 } from '@/stores/campaign/campaignCommandActions';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
+import { plural } from '@/utils/formatting/plural';
 
 const CONTRACT_MARKET_LOADING = {
   title: 'Contract Market',
@@ -86,7 +88,7 @@ export default function ContractMarketPage(): React.ReactElement {
   const negotiating = offers.find(({ id }) => id === negotiatingId);
   const frame = {
     title: 'Contract Market',
-    subtitle: `${campaign.name} - ${offers.length} contracts on offer`,
+    subtitle: `${plural(offers.length, 'contract')} on offer`,
     currentPage: 'contract-market',
     coopRouteId: 'contract-market',
   } as const;
@@ -166,7 +168,11 @@ export default function ContractMarketPage(): React.ReactElement {
 
   return (
     <CampaignPageFrameFromShell shell={shell} frame={frame}>
-      {blockedReason && <p role="status">{blockedReason}</p>}
+      <div id="market-blocked-reason">
+        <Notice tone="info" className="mb-3">
+          {blockedReason}
+        </Notice>
+      </div>
       {feedback ?? (
         <ContractMarketPanel
           offers={offers}
@@ -180,6 +186,7 @@ export default function ContractMarketPage(): React.ReactElement {
           busyOfferId={busyOfferId}
           blockedReason={blockedReason}
           marketOff={campaign.options.contractMarketMethod === 'none'}
+          campaignHref={`/gameplay/campaigns/${campaign.id}`}
         />
       )}
       {negotiating?.terms && (

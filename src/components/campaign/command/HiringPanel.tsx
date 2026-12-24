@@ -3,7 +3,7 @@
  *
  * The Personnel & Hiring surface (CP2b — `add-campaign-command-ui`,
  * design D2). Renders the current personnel-market candidate pool — one
- * card per candidate showing role, skills, hire cost (salary), and the
+ * row per candidate showing role, skills, hire cost (salary), and the
  * experience-level trait — with a hire action per candidate.
  *
  * The panel owns NO mutation: the hire action is a callback the page
@@ -13,39 +13,28 @@
  * @module components/campaign/command/HiringPanel
  */
 
+import Link from 'next/link';
 import React from 'react';
 
 import type { IPersonnelMarketOffer } from '@/types/campaign/markets/marketTypes';
 
-import { CampaignListCard } from '@/components/campaign/CampaignListCard';
-import { Badge, EmptyState } from '@/components/ui';
+import { CampaignRow } from '@/components/campaign/CampaignRow';
+import { Badge, Button, buttonClasses, EmptyState } from '@/components/ui';
+import {
+  CampaignPersonnelRole,
+  getRoleCategory,
+} from '@/types/campaign/enums/CampaignPersonnelRole';
 import { Money } from '@/types/campaign/Money';
 
-// =============================================================================
-// Experience Badge
-// =============================================================================
-
-/**
- * Map a candidate experience level onto a `Badge` colour. Better-trained
- * recruits read greener; green recruits read amber.
- */
-function experienceClasses(level: string): string {
-  switch (level) {
-    case 'elite':
-      return 'bg-emerald-500/20 text-emerald-400';
-    case 'veteran':
-      return 'bg-sky-500/20 text-sky-400';
-    case 'regular':
-      return 'bg-surface-raised/20 text-text-theme-secondary';
-    case 'green':
-    default:
-      return 'bg-amber-500/20 text-amber-400';
-  }
-}
-
-// =============================================================================
-// Candidate Card
-// =============================================================================
+/** Better-trained recruits read greener; green and unknown levels amber. */
+const EXPERIENCE_VARIANT: Readonly<
+  Record<string, 'emerald' | 'sky' | 'slate' | 'amber'>
+> = {
+  elite: 'emerald',
+  veteran: 'sky',
+  regular: 'slate',
+  green: 'amber',
+};
 
 interface CandidateCardProps {
   /** The personnel-market offer for this candidate. */
@@ -57,9 +46,45 @@ interface CandidateCardProps {
   readonly blockedReason?: string;
 }
 
+/** "battle_armor" or "gunnery" as words with capitals. */
+function titleCase(word: string): string {
+  return word
+    .split(/[\s_-]+/)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(' ');
+}
+
+/** The headings the market is read under, in the order shown. */
+const ROLE_GROUPS = [
+  'MechWarriors',
+  'Other Combat Crew',
+  'Technicians',
+  'Medical',
+  'Administrators',
+  'Civilians',
+] as const;
+
+/** The heading one role stands under. */
+function roleGroup(role: CampaignPersonnelRole): (typeof ROLE_GROUPS)[number] {
+  if (
+    role === CampaignPersonnelRole.PILOT ||
+    role === CampaignPersonnelRole.LAM_PILOT
+  )
+    return 'MechWarriors';
+  const category = getRoleCategory(role);
+  if (category === 'combat') return 'Other Combat Crew';
+  if (category === 'civilian') return 'Civilians';
+  if (
+    role === CampaignPersonnelRole.DOCTOR ||
+    role === CampaignPersonnelRole.MEDIC
+  )
+    return 'Medical';
+  return role.startsWith('Admin') ? 'Administrators' : 'Technicians';
+}
+
 /**
- * One personnel-market candidate card — role, skills, salary, and the
- * experience trait, with a hire button.
+ * One personnel-market candidate: role and skills, then hire cost, experience
+ * and the hire button in the same columns in every row.
  */
 function CandidateCard({
   offer,
@@ -68,55 +93,54 @@ function CandidateCard({
   blockedReason,
 }: CandidateCardProps): React.ReactElement {
   // The candidate skill set is a `{ skill: level }` record — flatten it
-  // into "gunnery 3 / piloting 4" for display.
+  // into "Gunnery 3 / Piloting 4" for display.
   const skillSummary = Object.entries(offer.skills)
-    .map(([skill, level]) => `${skill} ${level}`)
+    .map(([skill, level]) => `${titleCase(skill)} ${level}`)
     .join(' / ');
 
   return (
-    <CampaignListCard
-      testId={`candidate-card-${offer.id}`}
-      align="start"
-      left={
+    <CampaignRow
+      title={offer.name}
+      data-testid={`candidate-card-${offer.id}`}
+      facts={
         <>
-          <h3 className="text-text-theme-primary truncate text-base font-semibold">
-            {offer.name}
-          </h3>
-          <p className="text-text-theme-secondary mt-1 text-xs">{offer.role}</p>
-          <p
-            className="text-text-theme-secondary mt-2 font-mono text-xs"
-            data-testid={`candidate-skills-${offer.id}`}
-          >
+          <span>{offer.role}</span>
+          <span data-testid={`candidate-skills-${offer.id}`}>
             {skillSummary || 'No skills listed'}
-          </p>
-          <p
-            className="text-text-theme-secondary mt-1 text-xs"
-            data-testid={`candidate-salary-${offer.id}`}
-          >
-            Hire cost: {new Money(offer.hireCost).format()}
-          </p>
+          </span>
         </>
       }
-      right={
-        <div className="flex flex-col items-end gap-3">
-          <Badge
-            className={experienceClasses(offer.experienceLevel)}
-            data-testid={`candidate-traits-${offer.id}`}
+      actions={
+        <>
+          <span className="flex w-20 justify-start sm:justify-center">
+            <Badge
+              variant={EXPERIENCE_VARIANT[offer.experienceLevel] ?? 'amber'}
+              data-testid={`candidate-traits-${offer.id}`}
+            >
+              {titleCase(offer.experienceLevel)}
+            </Badge>
+          </span>
+          <span
+            className="text-text-theme-primary w-32 text-right text-sm font-semibold tabular-nums"
+            title="Hire cost"
+            data-testid={`candidate-salary-${offer.id}`}
           >
-            {offer.experienceLevel}
-          </Badge>
-
-          <button
+            <span className="sr-only">Hire cost: </span>
+            {new Money(offer.hireCost).format()}
+          </span>
+          <Button
             type="button"
             onClick={() => onHire(offer.id)}
             disabled={isHiring || !!blockedReason}
             title={blockedReason}
-            className="bg-accent text-surface-base hover:bg-accent/90 rounded-lg px-4 py-2 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+            aria-describedby={
+              blockedReason ? 'market-blocked-reason' : undefined
+            }
             data-testid={`candidate-hire-${offer.id}`}
           >
             {isHiring ? 'Hiring…' : 'Hire'}
-          </button>
-        </div>
+          </Button>
+        </>
       }
     />
   );
@@ -134,40 +158,71 @@ export interface HiringPanelProps {
   /** Offer id of a hire currently in flight, if any. */
   readonly hiringOfferId?: string | null;
   readonly blockedReason?: string;
+  /** Where days are advanced; without it the empty market has no link. */
+  readonly campaignHref?: string;
 }
 
 /**
- * The Personnel & Hiring panel — a candidate grid over the personnel
- * market. Renders an empty state when the market has no candidates this
- * cycle (design D7 — empty, not error).
+ * The Personnel & Hiring panel: the personnel market under one heading per
+ * kind of work, alike roles together. Renders an empty state when the market
+ * has no candidates this cycle (design D7 — empty, not error).
  */
 export function HiringPanel({
   candidates,
   onHire,
   hiringOfferId,
   blockedReason,
+  campaignHref,
 }: HiringPanelProps): React.ReactElement {
   if (candidates.length === 0) {
     return (
       <EmptyState
-        title="No candidates on the market"
-        message="The personnel market has no recruits this cycle. Advance the day to refresh the hiring pool."
+        title="No Candidates on the Market"
+        message="New recruits arrive as days pass. Advance the campaign to find them."
+        action={
+          campaignHref && (
+            <Link
+              prefetch={false}
+              href={campaignHref}
+              className={buttonClasses('primary')}
+            >
+              Go to the Dashboard
+            </Link>
+          )
+        }
         data-testid="command-empty"
       />
     );
   }
 
   return (
-    <div className="space-y-3" data-testid="hiring-panel-grid">
-      {candidates.map((offer) => (
-        <CandidateCard
-          key={offer.id}
-          offer={offer}
-          onHire={onHire}
-          isHiring={hiringOfferId === offer.id}
-          blockedReason={blockedReason}
-        />
-      ))}
+    <div className="space-y-4" data-testid="hiring-panel-grid">
+      {ROLE_GROUPS.map((group) => {
+        const members = candidates
+          .filter((offer) => roleGroup(offer.role) === group)
+          .sort(
+            (a, b) => a.role.localeCompare(b.role) || b.hireCost - a.hireCost,
+          );
+        if (members.length === 0) return null;
+        return (
+          <section key={group} className="space-y-2">
+            <h2 className="text-text-theme-primary text-base font-semibold">
+              {group} ({members.length})
+            </h2>
+            <ul className="space-y-2">
+              {members.map((offer) => (
+                <CandidateCard
+                  key={offer.id}
+                  offer={offer}
+                  onHire={onHire}
+                  isHiring={hiringOfferId === offer.id}
+                  blockedReason={blockedReason}
+                />
+              ))}
+            </ul>
+          </section>
+        );
+      })}
     </div>
   );
 }

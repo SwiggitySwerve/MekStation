@@ -605,7 +605,7 @@ test.describe('Gameplay Navigation', () => {
       await waitForHydration(page);
 
       const createButton = page.getByRole('button', {
-        name: 'Create First Campaign',
+        name: 'New Campaign',
       });
       const bottomNav = page.getByRole('navigation', {
         name: /mobile navigation/i,

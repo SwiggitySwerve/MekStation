@@ -1,0 +1,45 @@
+{
+  "id": "enhanced-lrm-10-turret-dual-is-level-2",
+  "chassis": "Enhanced LRM/10 Turret",
+  "model": "(Dual)",
+  "unitType": "Gun Emplacement",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "STANDARD",
+  "era": "DARK_AGE",
+  "year": 3082,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "enhanced-lrm-10",
+      "name": "Enhanced LRM 10",
+      "location": "GUNS"
+    },
+    {
+      "id": "enhanced-lrm-10",
+      "name": "Enhanced LRM 10",
+      "location": "GUNS"
+    },
+    {
+      "id": "isenhancedlrm10-ammo",
+      "name": "ISEnhancedLRM10 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "isenhancedlrm10-ammo",
+      "name": "ISEnhancedLRM10 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "isenhancedlrm10-ammo",
+      "name": "ISEnhancedLRM10 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "isenhancedlrm10-ammo",
+      "name": "ISEnhancedLRM10 Ammo",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "IS Level 2"
+}

@@ -32,7 +32,6 @@ import {
   type IAddAcquisitionRequestParams,
 } from '@/stores/campaign/campaignCommandActions';
 import { sellParts } from '@/stores/campaign/partSaleActions';
-import { plural } from '@/utils/formatting/plural';
 
 const ACQUISITIONS_LOADING = {
   title: 'Acquisitions',
@@ -62,7 +61,7 @@ export default function AcquisitionsPage(): React.ReactElement {
   const partsInventory = campaign.partsInventory ?? [];
   const frame = {
     title: 'Acquisitions',
-    subtitle: `${campaign.name} - ${plural(shoppingList.items.length, 'request')}`,
+    subtitle: 'Order parts and see when they arrive.',
     currentPage: 'acquisitions',
   } as const;
 

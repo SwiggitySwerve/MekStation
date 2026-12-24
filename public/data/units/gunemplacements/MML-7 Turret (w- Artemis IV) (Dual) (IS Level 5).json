@@ -1,0 +1,55 @@
+{
+  "id": "mml-7-turret-w-artemis-iv-dual-is-level-5",
+  "chassis": "MML/7 Turret (w/ Artemis IV)",
+  "model": "(Dual)",
+  "unitType": "Gun Emplacement",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "UNOFFICIAL",
+  "era": "CLAN_INVASION",
+  "year": 3058,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "ismml7",
+      "name": "ISMML7",
+      "location": "GUNS"
+    },
+    {
+      "id": "isartemisiv",
+      "name": "ISArtemisIV",
+      "location": "GUNS"
+    },
+    {
+      "id": "ismml7",
+      "name": "ISMML7",
+      "location": "GUNS"
+    },
+    {
+      "id": "isartemisiv",
+      "name": "ISArtemisIV",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-mml-7-lrm-artemis-capable",
+      "name": "IS Ammo MML-7 LRM Artemis-capable",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-mml-7-srm-artemis-capable",
+      "name": "IS Ammo MML-7 SRM Artemis-capable",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-mml-7-lrm-artemis-capable",
+      "name": "IS Ammo MML-7 LRM Artemis-capable",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-mml-7-srm-artemis-capable",
+      "name": "IS Ammo MML-7 SRM Artemis-capable",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "IS Level 5"
+}

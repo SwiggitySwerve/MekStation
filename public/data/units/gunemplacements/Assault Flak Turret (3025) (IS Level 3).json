@@ -1,0 +1,76 @@
+{
+  "id": "assault-flak-turret-3025-is-level-3",
+  "chassis": "Assault Flak Turret",
+  "model": "(3025)",
+  "unitType": "Gun Emplacement",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "ADVANCED",
+  "era": "SUCCESSION_WARS",
+  "year": 3025,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "islongtomcannon",
+      "name": "ISLongTomCannon",
+      "location": "GUNS"
+    },
+    {
+      "id": "searchlight",
+      "name": "Searchlight",
+      "location": "GUNS"
+    },
+    {
+      "id": "islongtomcannonammo",
+      "name": "ISLongTomCannonAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "islongtomcannonammo",
+      "name": "ISLongTomCannonAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "islongtomcannonammo",
+      "name": "ISLongTomCannonAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "islongtomcannonammo",
+      "name": "ISLongTomCannonAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "islongtomcannonammo",
+      "name": "ISLongTomCannonAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "islongtomcannonammo",
+      "name": "ISLongTomCannonAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "islongtomcannonammo",
+      "name": "ISLongTomCannonAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "islongtomcannonammo",
+      "name": "ISLongTomCannonAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "islongtomcannonammo",
+      "name": "ISLongTomCannonAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "islongtomcannonammo",
+      "name": "ISLongTomCannonAmmo",
+      "location": "GUNS"
+    }
+  ],
+  "quirks": ["anti_air"],
+  "sourceTechType": "IS Level 3"
+}

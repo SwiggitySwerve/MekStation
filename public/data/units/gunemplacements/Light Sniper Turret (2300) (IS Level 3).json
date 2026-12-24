@@ -1,0 +1,60 @@
+{
+  "id": "light-sniper-turret-2300-is-level-3",
+  "chassis": "Light Sniper Turret",
+  "model": "(2300)",
+  "unitType": "Gun Emplacement",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "ADVANCED",
+  "era": "AGE_OF_WAR",
+  "year": 2300,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "autocannon-2",
+      "name": "Autocannon/2",
+      "location": "GUNS"
+    },
+    {
+      "id": "autocannon-2",
+      "name": "Autocannon/2",
+      "location": "GUNS"
+    },
+    {
+      "id": "machine-gun",
+      "name": "Machine Gun",
+      "location": "GUNS"
+    },
+    {
+      "id": "machine-gun",
+      "name": "Machine Gun",
+      "location": "GUNS"
+    },
+    {
+      "id": "searchlight",
+      "name": "Searchlight",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-mg-full",
+      "name": "IS Ammo MG - Full",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-ac-2",
+      "name": "IS Ammo AC/2",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-ac-2",
+      "name": "IS Ammo AC/2",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-ac-2",
+      "name": "IS Ammo AC/2",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "IS Level 3"
+}

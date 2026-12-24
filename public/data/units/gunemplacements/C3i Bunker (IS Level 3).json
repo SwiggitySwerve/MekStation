@@ -1,0 +1,20 @@
+{
+  "id": "c3i-bunker-is-level-3",
+  "chassis": "C3i Bunker",
+  "model": "",
+  "unitType": "Gun Emplacement",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "ADVANCED",
+  "era": "CLAN_INVASION",
+  "year": 3062,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "isc3iunit",
+      "name": "ISC3iUnit",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "IS Level 3"
+}

@@ -19,6 +19,8 @@ import type {
   IActivityLogEntry,
 } from '@/types/campaign/ActivityLog';
 
+import { formatScenarioType } from '@/lib/campaign/encounter/buildEncounterFromScenario';
+
 export interface ICampaignActivityDisplayRow {
   readonly id: string;
   readonly campaignDay: number;
@@ -41,6 +43,16 @@ export const SHARED_ACTIVITY_LOG_EMPTY_MESSAGE =
 const SHARED_ACTIVITY_LOG_ERROR_FALLBACK =
   'The shared campaign log could not be loaded.';
 
+/** The message without the ids and code words older entries were saved with. */
+function plainMessage(message: string): string {
+  return message
+    .replace(/^Launchable encounter created for .*$/, 'Battle ready to launch')
+    .replace(
+      /^(Scenario generated for .*: )([a-z_]+)$/,
+      (_, start: string, type: string) => start + formatScenarioType(type),
+    );
+}
+
 /** Authoritative journal row → the four fields the surfaces render. */
 export function toCampaignActivityDisplayRow(
   entry: ICampaignActivityEntry,
@@ -49,7 +61,7 @@ export function toCampaignActivityDisplayRow(
     id: String(entry.ordinal),
     campaignDay: entry.campaignDay,
     category: entry.category,
-    message: entry.message,
+    message: plainMessage(entry.message),
   };
 }
 
@@ -61,7 +73,7 @@ function toLocalActivityDisplayRow(
     id: entry.id,
     campaignDay: entry.campaignDay,
     category: entry.category,
-    message: entry.message,
+    message: plainMessage(entry.message),
   };
 }
 

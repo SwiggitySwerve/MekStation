@@ -1,0 +1,30 @@
+{
+  "id": "improved-heavy-small-laser-turret-triple-clan-level-2",
+  "chassis": "Improved Heavy Small Laser Turret",
+  "model": "(Triple)",
+  "unitType": "Gun Emplacement",
+  "techBase": "CLAN",
+  "rulesLevel": "STANDARD",
+  "era": "DARK_AGE",
+  "year": 3085,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "climprovedsmallheavylaser",
+      "name": "CLImprovedSmallHeavyLaser",
+      "location": "GUNS"
+    },
+    {
+      "id": "climprovedsmallheavylaser",
+      "name": "CLImprovedSmallHeavyLaser",
+      "location": "GUNS"
+    },
+    {
+      "id": "climprovedsmallheavylaser",
+      "name": "CLImprovedSmallHeavyLaser",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "Clan Level 2"
+}

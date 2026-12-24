@@ -9,6 +9,7 @@ import {
   UnitMarketPanel,
   type IUnitSaleOffer,
 } from '@/components/campaign/command/UnitMarketPanel';
+import { Notice } from '@/components/ui';
 import { useDayAdvanceInFlight } from '@/lib/campaign/hooks/useDayAdvanceInFlight';
 import { unitTradeRefusal } from '@/lib/campaign/markets/offerLifecycle';
 import {
@@ -50,7 +51,7 @@ export default function UnitMarketPage(): React.ReactElement {
   const blockedReason = unitTradeRefusal(campaign, dayAdvanceInFlight);
   const frame = {
     title: 'Unit Market',
-    subtitle: `${campaign.name} — ${campaign.finances.balance.format()} available`,
+    subtitle: `${campaign.finances.balance.format()} available`,
     currentPage: 'unit-market',
     coopRouteId: 'unit-market',
   } as const;
@@ -78,7 +79,11 @@ export default function UnitMarketPage(): React.ReactElement {
 
   return (
     <CampaignPageFrameFromShell shell={shell} frame={frame}>
-      {blockedReason && <p role="status">{blockedReason}</p>}
+      <div id="market-blocked-reason">
+        <Notice tone="info" className="mb-3">
+          {blockedReason}
+        </Notice>
+      </div>
       {feedback ?? (
         <UnitMarketPanel
           offers={offers}
@@ -110,6 +115,7 @@ export default function UnitMarketPage(): React.ReactElement {
             })
           }
           onKeep={() => setSale(null)}
+          campaignHref={`/gameplay/campaigns/${campaign.id}`}
         />
       )}
     </CampaignPageFrameFromShell>

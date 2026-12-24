@@ -1,0 +1,30 @@
+{
+  "id": "large-laser-turret-triple-is-level-2",
+  "chassis": "Large Laser Turret",
+  "model": "(Triple)",
+  "unitType": "Gun Emplacement",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "STANDARD",
+  "era": "AGE_OF_WAR",
+  "year": 2316,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "large-laser",
+      "name": "Large Laser",
+      "location": "GUNS"
+    },
+    {
+      "id": "large-laser",
+      "name": "Large Laser",
+      "location": "GUNS"
+    },
+    {
+      "id": "large-laser",
+      "name": "Large Laser",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "IS Level 2"
+}

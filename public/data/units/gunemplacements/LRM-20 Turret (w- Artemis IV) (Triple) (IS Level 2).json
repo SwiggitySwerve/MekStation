@@ -1,0 +1,85 @@
+{
+  "id": "lrm-20-turret-w-artemis-iv-triple-is-level-2",
+  "chassis": "LRM/20 Turret (w/ Artemis IV)",
+  "model": "(Triple)",
+  "unitType": "Gun Emplacement",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "STANDARD",
+  "era": "STAR_LEAGUE",
+  "year": 2598,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "lrm-20",
+      "name": "LRM 20",
+      "location": "GUNS"
+    },
+    {
+      "id": "isartemisiv",
+      "name": "ISArtemisIV",
+      "location": "GUNS"
+    },
+    {
+      "id": "lrm-20",
+      "name": "LRM 20",
+      "location": "GUNS"
+    },
+    {
+      "id": "isartemisiv",
+      "name": "ISArtemisIV",
+      "location": "GUNS"
+    },
+    {
+      "id": "lrm-20",
+      "name": "LRM 20",
+      "location": "GUNS"
+    },
+    {
+      "id": "isartemisiv",
+      "name": "ISArtemisIV",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-lrm-20-artemis-capable",
+      "name": "IS Ammo LRM-20 Artemis-capable",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-lrm-20-artemis-capable",
+      "name": "IS Ammo LRM-20 Artemis-capable",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-lrm-20-artemis-capable",
+      "name": "IS Ammo LRM-20 Artemis-capable",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-lrm-20-artemis-capable",
+      "name": "IS Ammo LRM-20 Artemis-capable",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-lrm-20-artemis-capable",
+      "name": "IS Ammo LRM-20 Artemis-capable",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-lrm-20-artemis-capable",
+      "name": "IS Ammo LRM-20 Artemis-capable",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-lrm-20-artemis-capable",
+      "name": "IS Ammo LRM-20 Artemis-capable",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-lrm-20-artemis-capable",
+      "name": "IS Ammo LRM-20 Artemis-capable",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "IS Level 2"
+}

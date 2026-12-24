@@ -1,0 +1,30 @@
+{
+  "id": "er-small-laser-turret-triple-is-level-2",
+  "chassis": "ER Small Laser Turret",
+  "model": "(Triple)",
+  "unitType": "Gun Emplacement",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "STANDARD",
+  "era": "CLAN_INVASION",
+  "year": 3058,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "isersmalllaser",
+      "name": "ISERSmallLaser",
+      "location": "GUNS"
+    },
+    {
+      "id": "isersmalllaser",
+      "name": "ISERSmallLaser",
+      "location": "GUNS"
+    },
+    {
+      "id": "isersmalllaser",
+      "name": "ISERSmallLaser",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "IS Level 2"
+}

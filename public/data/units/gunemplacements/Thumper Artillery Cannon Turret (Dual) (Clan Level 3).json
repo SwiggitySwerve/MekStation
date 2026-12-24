@@ -1,0 +1,75 @@
+{
+  "id": "thumper-artillery-cannon-turret-dual-clan-level-3",
+  "chassis": "Thumper Artillery Cannon Turret",
+  "model": "(Dual)",
+  "unitType": "Gun Emplacement",
+  "techBase": "CLAN",
+  "rulesLevel": "ADVANCED",
+  "era": "CIVIL_WAR",
+  "year": 3079,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "isthumpercannon",
+      "name": "ISThumperCannon",
+      "location": "GUNS"
+    },
+    {
+      "id": "isthumpercannon",
+      "name": "ISThumperCannon",
+      "location": "GUNS"
+    },
+    {
+      "id": "isthumpercannonammo",
+      "name": "ISThumperCannonAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "isthumpercannonammo",
+      "name": "ISThumperCannonAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "isthumpercannonammo",
+      "name": "ISThumperCannonAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "isthumpercannonammo",
+      "name": "ISThumperCannonAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "isthumpercannonammo",
+      "name": "ISThumperCannonAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "isthumpercannonammo",
+      "name": "ISThumperCannonAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "isthumpercannonammo",
+      "name": "ISThumperCannonAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "isthumpercannonammo",
+      "name": "ISThumperCannonAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "isthumpercannonammo",
+      "name": "ISThumperCannonAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "isthumpercannonammo",
+      "name": "ISThumperCannonAmmo",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "Clan Level 3"
+}

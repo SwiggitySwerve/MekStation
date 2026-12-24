@@ -1,0 +1,30 @@
+{
+  "id": "bombast-laser-turret-triple-is-level-5",
+  "chassis": "Bombast Laser Turret",
+  "model": "(Triple)",
+  "unitType": "Gun Emplacement",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "UNOFFICIAL",
+  "era": "DARK_AGE",
+  "year": 3085,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "bombast-laser",
+      "name": "Bombast Laser",
+      "location": "GUNS"
+    },
+    {
+      "id": "bombast-laser",
+      "name": "Bombast Laser",
+      "location": "GUNS"
+    },
+    {
+      "id": "bombast-laser",
+      "name": "Bombast Laser",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "IS Level 5"
+}

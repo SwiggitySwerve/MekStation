@@ -324,7 +324,7 @@ async function captureStarmapScreens(
     );
     await expect(page.getByTestId('starmap-travel-btn')).toBeDisabled();
     await expect(page.getByTestId('starmap-travel-btn')).toContainText(
-      'Already at Luthien',
+      'Approve Travel',
     );
     await expect(
       page.getByTestId('starmap-travel-action-reason'),

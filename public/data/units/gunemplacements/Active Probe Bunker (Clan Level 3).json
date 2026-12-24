@@ -1,0 +1,20 @@
+{
+  "id": "active-probe-bunker-clan-level-3",
+  "chassis": "Active Probe Bunker",
+  "model": "",
+  "unitType": "Gun Emplacement",
+  "techBase": "CLAN",
+  "rulesLevel": "ADVANCED",
+  "era": "SUCCESSION_WARS",
+  "year": 2832,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "clactiveprobe",
+      "name": "CLActiveProbe",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "Clan Level 3"
+}

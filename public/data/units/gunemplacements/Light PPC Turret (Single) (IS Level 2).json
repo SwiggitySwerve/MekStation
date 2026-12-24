@@ -1,0 +1,20 @@
+{
+  "id": "light-ppc-turret-single-is-level-2",
+  "chassis": "Light PPC Turret",
+  "model": "(Single)",
+  "unitType": "Gun Emplacement",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "STANDARD",
+  "era": "CLAN_INVASION",
+  "year": 3067,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "light-ppc",
+      "name": "Light PPC",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "IS Level 2"
+}

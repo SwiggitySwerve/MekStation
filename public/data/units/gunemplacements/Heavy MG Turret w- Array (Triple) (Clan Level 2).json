@@ -1,0 +1,40 @@
+{
+  "id": "heavy-mg-turret-w-array-triple-clan-level-2",
+  "chassis": "Heavy MG Turret w/ Array",
+  "model": "(Triple)",
+  "unitType": "Gun Emplacement",
+  "techBase": "CLAN",
+  "rulesLevel": "STANDARD",
+  "era": "CIVIL_WAR",
+  "year": 3070,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "clheavymg",
+      "name": "CLHeavyMG",
+      "location": "GUNS"
+    },
+    {
+      "id": "clheavymg",
+      "name": "CLHeavyMG",
+      "location": "GUNS"
+    },
+    {
+      "id": "clheavymg",
+      "name": "CLHeavyMG",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-heavy-machine-gun-array",
+      "name": "Clan Heavy Machine Gun Array",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-heavy-machine-gun-ammo-proto",
+      "name": "Clan Heavy Machine Gun Ammo - Proto",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "Clan Level 2"
+}

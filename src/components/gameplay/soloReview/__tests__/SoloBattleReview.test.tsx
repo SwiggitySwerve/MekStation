@@ -240,8 +240,8 @@ describe('SoloBattleReview', () => {
       ]);
     expect(terms).toEqual([
       ['Result', 'Victory'],
-      ['Payment', '1,250,000 C-Bills'],
-      ['Salvage Value', '340,000 C-Bills'],
+      ['Payment', '1,250,000 C-bills'],
+      ['Salvage Value', '340,000 C-bills'],
       ['Repair Tickets', '3'],
       ['Pilots Updated', '1'],
       ['Units Updated', '1'],

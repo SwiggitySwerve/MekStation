@@ -1,0 +1,35 @@
+{
+  "id": "improved-heavy-medium-laser-turret-quad-clan-level-2",
+  "chassis": "Improved Heavy Medium Laser Turret",
+  "model": "(Quad)",
+  "unitType": "Gun Emplacement",
+  "techBase": "CLAN",
+  "rulesLevel": "STANDARD",
+  "era": "DARK_AGE",
+  "year": 3085,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "climprovedmediumheavylaser",
+      "name": "CLImprovedMediumHeavyLaser",
+      "location": "GUNS"
+    },
+    {
+      "id": "climprovedmediumheavylaser",
+      "name": "CLImprovedMediumHeavyLaser",
+      "location": "GUNS"
+    },
+    {
+      "id": "climprovedmediumheavylaser",
+      "name": "CLImprovedMediumHeavyLaser",
+      "location": "GUNS"
+    },
+    {
+      "id": "climprovedmediumheavylaser",
+      "name": "CLImprovedMediumHeavyLaser",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "Clan Level 2"
+}

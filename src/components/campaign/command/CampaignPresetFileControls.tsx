@@ -1,7 +1,8 @@
 /** Saving the campaign's options to a file, and loading such a file. */
 import React, { useRef, useState } from 'react';
 
-import { Button } from '@/components/ui';
+import { CampaignPanel } from '@/components/campaign/CampaignPanel';
+import { Button, Notice } from '@/components/ui';
 import { exportPreset } from '@/lib/campaign/presetService';
 import { loadCampaignPresetFile } from '@/stores/campaign/campaignPresetFile';
 import { useCampaignStore as getCampaignStore } from '@/stores/campaign/useCampaignStore';
@@ -55,33 +56,36 @@ export function CampaignPresetFileControls(): React.ReactElement {
   };
 
   return (
-    <div className="mt-6 flex flex-wrap items-center gap-3">
-      <Button type="button" variant="secondary" onClick={save}>
-        Save Preset To File
-      </Button>
-      <Button
-        type="button"
-        variant="secondary"
-        onClick={() => input.current?.click()}
-      >
-        Load Preset From File
-      </Button>
-      <input
-        ref={input}
-        type="file"
-        accept=".json,application/json"
-        className="hidden"
-        data-testid="preset-file-input"
-        onChange={load}
-      />
-      {result && (
-        <p
-          role={result.failed ? 'alert' : 'status'}
-          className={`w-full text-sm ${result.failed ? 'text-red-400' : 'text-emerald-400'}`}
+    <CampaignPanel
+      title="Presets"
+      note="Save these options to a file, or load a saved set."
+      className="mt-4 max-w-3xl"
+    >
+      <div className="flex flex-wrap items-center gap-2">
+        <Button type="button" variant="secondary" onClick={save}>
+          Save Preset To File
+        </Button>
+        <Button
+          type="button"
+          variant="secondary"
+          onClick={() => input.current?.click()}
         >
-          {result.message}
-        </p>
-      )}
-    </div>
+          Load Preset From File
+        </Button>
+        <input
+          ref={input}
+          type="file"
+          accept=".json,application/json"
+          className="hidden"
+          data-testid="preset-file-input"
+          onChange={load}
+        />
+        {result && (
+          <Notice tone={result.failed ? 'error' : 'success'} className="w-full">
+            {result.message}
+          </Notice>
+        )}
+      </div>
+    </CampaignPanel>
   );
 }

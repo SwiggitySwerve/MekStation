@@ -1,0 +1,75 @@
+{
+  "id": "mech-mortar-2-battery-dual-is-level-3",
+  "chassis": "'Mech Mortar/2 Battery",
+  "model": "(Dual)",
+  "unitType": "Gun Emplacement",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "ADVANCED",
+  "era": "AGE_OF_WAR",
+  "year": 2531,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "is-mech-mortar-2",
+      "name": "IS Mech Mortar-2",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-mech-mortar-2",
+      "name": "IS Mech Mortar-2",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-sc-mortar-2",
+      "name": "IS Ammo SC Mortar-2",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-sc-mortar-2",
+      "name": "IS Ammo SC Mortar-2",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-sc-mortar-2",
+      "name": "IS Ammo SC Mortar-2",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-sc-mortar-2",
+      "name": "IS Ammo SC Mortar-2",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-sc-mortar-2",
+      "name": "IS Ammo SC Mortar-2",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-sc-mortar-2",
+      "name": "IS Ammo SC Mortar-2",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-sc-mortar-2",
+      "name": "IS Ammo SC Mortar-2",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-sc-mortar-2",
+      "name": "IS Ammo SC Mortar-2",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-sc-mortar-2",
+      "name": "IS Ammo SC Mortar-2",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-sc-mortar-2",
+      "name": "IS Ammo SC Mortar-2",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "IS Level 3"
+}

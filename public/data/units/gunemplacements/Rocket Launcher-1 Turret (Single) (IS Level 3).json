@@ -1,0 +1,20 @@
+{
+  "id": "rocket-launcher-1-turret-single-is-level-3",
+  "chassis": "Rocket Launcher/1 Turret",
+  "model": "(Single)",
+  "unitType": "Gun Emplacement",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "ADVANCED",
+  "era": "AGE_OF_WAR",
+  "year": 2005,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "isbarl1",
+      "name": "ISBARL1",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "IS Level 3"
+}

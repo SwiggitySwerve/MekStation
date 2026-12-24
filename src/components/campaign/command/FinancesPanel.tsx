@@ -18,7 +18,9 @@ import type { IDailyCostProjection } from '@/lib/campaign/campaignCommandSelecto
 import type { ICampaignLoan } from '@/types/campaign/CampaignLoan';
 import type { Transaction } from '@/types/campaign/Transaction';
 
-import { Badge, Card, EmptyState } from '@/components/ui';
+import { CampaignPanel } from '@/components/campaign/CampaignPanel';
+import { CampaignFact, CampaignRow } from '@/components/campaign/CampaignRow';
+import { Badge, Button, Disclosure, EmptyState, Input } from '@/components/ui';
 import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import { computeDailyRepayment } from '@/types/campaign/CampaignLoan';
 import { displayTransactionType } from '@/types/campaign/enums/TransactionType';
@@ -47,24 +49,21 @@ function BalanceSummary({
 }: BalanceSummaryProps): React.ReactElement {
   return (
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-      <Card className="p-4" data-testid="finances-balance">
-        <p className="text-text-theme-secondary text-xs uppercase">
-          Current balance
-        </p>
+      <CampaignPanel title="Current Balance" data-testid="finances-balance">
         <p
-          className={`mt-1 text-2xl font-semibold ${
+          className={`text-2xl font-semibold ${
             balance.isNegative() ? 'text-red-400' : 'text-text-theme-primary'
           }`}
         >
           {balance.format()}
         </p>
-      </Card>
+      </CampaignPanel>
 
-      <Card className="p-4" data-testid="finances-daily-cost">
-        <p className="text-text-theme-secondary text-xs uppercase">
-          Daily cost projection
-        </p>
-        <p className="text-text-theme-primary mt-1 text-2xl font-semibold">
+      <CampaignPanel
+        title="Daily Cost Projection"
+        data-testid="finances-daily-cost"
+      >
+        <p className="text-text-theme-primary text-2xl font-semibold">
           {new Money(dailyCost.total).format()}
         </p>
         <p className="text-text-theme-secondary mt-1 text-xs">
@@ -74,7 +73,7 @@ function BalanceSummary({
             {new Money(dailyCost.loanRepayment).format()}
           </span>
         </p>
-      </Card>
+      </CampaignPanel>
     </div>
   );
 }
@@ -88,16 +87,105 @@ interface LedgerProps {
   readonly transactions: readonly Transaction[];
 }
 
+/** "February 2027", by the campaign's own calendar. */
+function monthOf(date: Date): string {
+  return date.toLocaleDateString('en-US', {
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
+}
+
 /**
- * The `campaign-finances` transaction ledger. Renders an empty state when
- * the campaign has no recorded transactions (design D7).
+ * The transactions month by month, and in a month the ones that say the same
+ * with the same amount together. Order is kept: newest first.
+ */
+function groupLedger(
+  transactions: readonly Transaction[],
+): [string, Transaction[][]][] {
+  const months = new Map<string, Map<string, Transaction[]>>();
+  for (const tx of transactions) {
+    const month = monthOf(new Date(tx.date));
+    const groups = months.get(month) ?? new Map<string, Transaction[]>();
+    months.set(month, groups);
+    const key = `${tx.type}|${purpose(tx)}|${tx.amount.format()}`;
+    const group = groups.get(key);
+    if (group) group.push(tx);
+    else groups.set(key, [tx]);
+  }
+  return [...months].map(([month, groups]) => [month, [...groups.values()]]);
+}
+
+/** What was paid for: older entries repeat their own amount at the end. */
+function purpose({ description, amount }: Transaction): string {
+  const text = withWholeCBills(description);
+  const repeated = `: ${amount.format()}`;
+  return text.endsWith(repeated) ? text.slice(0, -repeated.length) : text;
+}
+
+const day = (tx: Transaction): string => formatCampaignDate(new Date(tx.date));
+
+/** One transaction, or all of a month's alike ones with their sum. */
+function LedgerLine({
+  group,
+}: {
+  readonly group: readonly Transaction[];
+}): React.ReactElement {
+  const [latest] = group;
+  const total = group.reduce((sum, tx) => sum.add(tx.amount), new Money(0));
+  const single = group.length === 1;
+  return (
+    <li
+      data-testid={single ? `ledger-row-${latest.id}` : undefined}
+      className="py-2"
+    >
+      <div className="flex items-baseline justify-between gap-3">
+        <span className="text-text-theme-primary min-w-0 text-sm [overflow-wrap:anywhere]">
+          {purpose(latest)}
+        </span>
+        <span className="text-text-theme-primary shrink-0 text-sm tabular-nums">
+          {total.format()}
+        </span>
+      </div>
+      <p className="text-text-theme-secondary text-xs">
+        {single ? day(latest) : `${group.length} times`} ·{' '}
+        {displayTransactionType(latest.type)}
+        {single ? '' : ` · ${latest.amount.format()} each`}
+      </p>
+      {single ? null : (
+        <details className="text-xs">
+          <summary className="text-text-theme-secondary hover:text-text-theme-primary focus-visible:ring-accent flex min-h-8 cursor-pointer items-center rounded underline focus-visible:ring-2 focus-visible:outline-none pointer-coarse:min-h-11">
+            Show Each Entry
+          </summary>
+          <ul className="text-text-theme-secondary space-y-1 text-xs">
+            {group.map((tx) => (
+              <li
+                key={tx.id}
+                data-testid={`ledger-row-${tx.id}`}
+                className="flex justify-between gap-3 tabular-nums"
+              >
+                <span>{day(tx)}</span>
+                <span>{tx.amount.format()}</span>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </li>
+  );
+}
+
+/**
+ * The `campaign-finances` transaction ledger, one fold per month with the
+ * newest open. Renders an empty state when the campaign has no recorded
+ * transactions (design D7).
  */
 function Ledger({ transactions }: LedgerProps): React.ReactElement {
   if (transactions.length === 0) {
     return (
       <EmptyState
-        title="No transactions yet"
-        message="The campaign ledger is empty. Daily costs, contract payouts, and loans will appear here."
+        title="No Transactions Yet"
+        message="Daily costs, contract payouts and loans appear here as they happen."
         data-testid="command-empty"
       />
     );
@@ -105,27 +193,34 @@ function Ledger({ transactions }: LedgerProps): React.ReactElement {
 
   return (
     <div className="space-y-2" data-testid="finances-ledger">
-      {transactions.map((tx) => (
-        <Card
-          key={tx.id}
-          className="flex items-center justify-between p-3"
-          data-testid={`ledger-row-${tx.id}`}
-        >
-          <div className="min-w-0">
-            <p className="text-text-theme-primary truncate text-sm">
-              {withWholeCBills(tx.description)}
-            </p>
-            <p className="text-text-theme-secondary mt-0.5 text-xs">
-              {formatCampaignDate(new Date(tx.date))} ·{' '}
-              {displayTransactionType(tx.type)}
-            </p>
-          </div>
-          <span className="text-text-theme-primary font-mono text-sm">
-            {tx.amount.format()}
-          </span>
-        </Card>
+      {groupLedger(transactions).map(([month, groups], index) => (
+        <MonthFold key={month} month={month} newest={index === 0}>
+          <ul className="divide-border-theme-subtle divide-y">
+            {groups.map((group) => (
+              <LedgerLine key={group[0].id} group={group} />
+            ))}
+          </ul>
+        </MonthFold>
       ))}
     </div>
+  );
+}
+
+/** A month of the ledger; the newest starts open. */
+function MonthFold({
+  month,
+  newest,
+  children,
+}: {
+  readonly month: string;
+  readonly newest: boolean;
+  readonly children: React.ReactNode;
+}): React.ReactElement {
+  const [open, setOpen] = useState(newest);
+  return (
+    <Disclosure title={month} open={open} onOpenChange={setOpen}>
+      {children}
+    </Disclosure>
   );
 }
 
@@ -136,6 +231,8 @@ function Ledger({ transactions }: LedgerProps): React.ReactElement {
 interface OutstandingLoansProps {
   /** The campaign's active loans. */
   readonly loans: readonly ICampaignLoan[];
+  /** False when the campaign's options turned loans off. */
+  readonly canBorrow: boolean;
 }
 
 /**
@@ -145,37 +242,51 @@ interface OutstandingLoansProps {
  */
 function OutstandingLoans({
   loans,
+  canBorrow,
 }: OutstandingLoansProps): React.ReactElement {
   if (loans.length === 0) {
     return (
       <EmptyState
-        title="No outstanding loans"
-        message="The campaign carries no debt. Take a loan below to raise capital."
+        title="No Outstanding Loans"
+        message={
+          canBorrow
+            ? 'The campaign has no debt. Take a loan below to raise money.'
+            : 'The campaign has no debt. Loans are off in Options.'
+        }
         data-testid="command-empty"
       />
     );
   }
 
   return (
-    <div className="space-y-2" data-testid="finances-loan-list">
+    <ul className="space-y-2" data-testid="finances-loan-list">
       {loans.map((loan) => (
-        <Card key={loan.id} className="p-3" data-testid={`loan-row-${loan.id}`}>
-          <div className="flex items-center justify-between">
-            <p className="text-text-theme-primary text-sm font-semibold">
-              {new Money(loan.principal).format()} principal
-            </p>
-            <Badge className="bg-amber-500/20 text-amber-400">
+        <CampaignRow
+          key={loan.id}
+          title={`${new Money(loan.principal).format()} Loan`}
+          data-testid={`loan-row-${loan.id}`}
+          facts={
+            <>
+              <CampaignFact icon="c-bills" word="Remaining">
+                {new Money(loan.remainingBalance).format()} left
+              </CampaignFact>
+              <span>
+                Repays {new Money(loan.dailyRepayment).format()} / day
+              </span>
+              <CampaignFact icon="clock" word="Term">
+                {loan.termDays} days
+              </CampaignFact>
+              <span>Rate {(loan.interestRate * 100).toFixed(1)}%</span>
+            </>
+          }
+          actions={
+            <Badge variant="amber" className="capitalize">
               {loan.status}
             </Badge>
-          </div>
-          <p className="text-text-theme-secondary mt-1 text-xs">
-            Remaining {new Money(loan.remainingBalance).format()} · Repays{' '}
-            {new Money(loan.dailyRepayment).format()} / day · Term{' '}
-            {loan.termDays} days · Rate {(loan.interestRate * 100).toFixed(1)}%
-          </p>
-        </Card>
+          }
+        />
       ))}
-    </div>
+    </ul>
   );
 }
 
@@ -233,52 +344,34 @@ function TakeLoanForm({
   };
 
   return (
-    <Card className="p-4" data-testid="take-loan-form">
-      <h3 className="text-text-theme-primary mb-3 text-sm font-semibold">
-        Take a loan
-      </h3>
+    <CampaignPanel title="Take a Loan" data-testid="take-loan-form">
       <form onSubmit={handleSubmit} className="space-y-3">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <label className="block">
-            <span className="text-text-theme-secondary text-xs">
-              Principal (C-bills)
-            </span>
-            <input
-              type="number"
-              min="1"
-              value={principal}
-              onChange={(e) => setPrincipal(e.target.value)}
-              className="border-border-theme bg-surface-base text-text-theme-primary mt-1 w-full rounded-lg border px-3 py-2 text-sm"
-              data-testid="loan-input-principal"
-            />
-          </label>
-          <label className="block">
-            <span className="text-text-theme-secondary text-xs">
-              Interest rate (%)
-            </span>
-            <input
-              type="number"
-              min="0"
-              step="0.1"
-              value={interestPercent}
-              onChange={(e) => setInterestPercent(e.target.value)}
-              className="border-border-theme bg-surface-base text-text-theme-primary mt-1 w-full rounded-lg border px-3 py-2 text-sm"
-              data-testid="loan-input-rate"
-            />
-          </label>
-          <label className="block">
-            <span className="text-text-theme-secondary text-xs">
-              Term (days)
-            </span>
-            <input
-              type="number"
-              min="1"
-              value={termDays}
-              onChange={(e) => setTermDays(e.target.value)}
-              className="border-border-theme bg-surface-base text-text-theme-primary mt-1 w-full rounded-lg border px-3 py-2 text-sm"
-              data-testid="loan-input-term"
-            />
-          </label>
+          <Input
+            label="Principal (C-bills)"
+            type="number"
+            min="1"
+            value={principal}
+            onChange={(e) => setPrincipal(e.target.value)}
+            data-testid="loan-input-principal"
+          />
+          <Input
+            label="Interest Rate (%)"
+            type="number"
+            min="0"
+            step="0.1"
+            value={interestPercent}
+            onChange={(e) => setInterestPercent(e.target.value)}
+            data-testid="loan-input-rate"
+          />
+          <Input
+            label="Term (Days)"
+            type="number"
+            min="1"
+            value={termDays}
+            onChange={(e) => setTermDays(e.target.value)}
+            data-testid="loan-input-term"
+          />
         </div>
 
         <p
@@ -288,16 +381,22 @@ function TakeLoanForm({
           Daily repayment: {new Money(previewDaily).format()}
         </p>
 
-        <button
+        {isValid ? null : (
+          <p id="loan-why" className="text-text-theme-secondary text-xs">
+            Enter a principal and a term above zero.
+          </p>
+        )}
+        <Button
           type="submit"
+          variant="primary"
+          aria-describedby={isValid ? undefined : 'loan-why'}
           disabled={!isValid || isSubmitting}
-          className="bg-accent text-surface-base hover:bg-accent/90 rounded-lg px-4 py-2 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50"
           data-testid="loan-submit"
         >
-          {isSubmitting ? 'Processing…' : 'Take loan'}
-        </button>
+          {isSubmitting ? 'Processing…' : 'Take Loan'}
+        </Button>
       </form>
-    </Card>
+    </CampaignPanel>
   );
 }
 
@@ -343,8 +442,23 @@ export function FinancesPanel({
   isTakingLoan = false,
 }: FinancesPanelProps): React.ReactElement {
   return (
-    <div className="space-y-6" data-testid="finances-panel">
+    <div className="space-y-4" data-testid="finances-panel">
       <BalanceSummary balance={balance} dailyCost={dailyCost} />
+
+      <section className="space-y-2">
+        <h2 className="text-text-theme-primary text-base font-semibold">
+          Outstanding Loans
+        </h2>
+        <OutstandingLoans loans={activeLoans} canBorrow={loanRate !== null} />
+      </section>
+
+      {loanRate === null ? null : (
+        <TakeLoanForm
+          defaultRate={loanRate}
+          onTakeLoan={onTakeLoan}
+          isSubmitting={isTakingLoan}
+        />
+      )}
 
       <FinanceSummarySection
         balance={balance}
@@ -352,29 +466,9 @@ export function FinancesPanel({
         currentDate={currentDate}
       />
 
-      <section>
-        <h2 className="text-text-theme-primary mb-3 text-lg font-semibold">
-          Transaction ledger
-        </h2>
+      <CampaignPanel title="Transaction Ledger">
         <Ledger transactions={transactions} />
-      </section>
-
-      <section>
-        <h2 className="text-text-theme-primary mb-3 text-lg font-semibold">
-          Outstanding loans
-        </h2>
-        <OutstandingLoans loans={activeLoans} />
-      </section>
-
-      {loanRate === null ? null : (
-        <section>
-          <TakeLoanForm
-            defaultRate={loanRate}
-            onTakeLoan={onTakeLoan}
-            isSubmitting={isTakingLoan}
-          />
-        </section>
-      )}
+      </CampaignPanel>
     </div>
   );
 }

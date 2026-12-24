@@ -1,0 +1,50 @@
+{
+  "id": "light-gauss-turret-single-is-level-2",
+  "chassis": "Light Gauss Turret",
+  "model": "(Single)",
+  "unitType": "Gun Emplacement",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "STANDARD",
+  "era": "CLAN_INVASION",
+  "year": 3056,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "islightgaussrifle",
+      "name": "ISLightGaussRifle",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-light-gauss-ammo",
+      "name": "IS Light Gauss Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-light-gauss-ammo",
+      "name": "IS Light Gauss Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-light-gauss-ammo",
+      "name": "IS Light Gauss Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-light-gauss-ammo",
+      "name": "IS Light Gauss Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-light-gauss-ammo",
+      "name": "IS Light Gauss Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-light-gauss-ammo",
+      "name": "IS Light Gauss Ammo",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "IS Level 2"
+}

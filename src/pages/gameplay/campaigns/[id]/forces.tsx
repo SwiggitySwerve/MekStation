@@ -6,7 +6,14 @@ import { useState } from 'react';
 
 import type { ICampaign } from '@/types/campaign/Campaign';
 
-import { PageLayout, Card, EmptyState, Badge } from '@/components/ui';
+import { CampaignPanel } from '@/components/campaign/CampaignPanel';
+import {
+  Badge,
+  EmptyState,
+  LoadingState,
+  PageError,
+  PageLayout,
+} from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 import {
   CampaignPageFrame,
@@ -15,7 +22,7 @@ import {
 import { ForceAssignments } from '@/pages-modules/gameplay/campaigns/ForceAssignments';
 import { ForceRolePicker } from '@/pages-modules/gameplay/campaigns/ForceRolePicker';
 import { useGuestForces } from '@/pages-modules/gameplay/campaigns/useGuestForces';
-import { FormationLevel } from '@/types/campaign/enums';
+import { ForceRole, FormationLevel } from '@/types/campaign/enums';
 import { IForce } from '@/types/campaign/Force';
 
 // =============================================================================
@@ -29,6 +36,15 @@ interface ForceNodeProps {
   level: number;
 }
 
+const FORMATION_VARIANT: Partial<
+  Record<FormationLevel, 'blue' | 'emerald' | 'yellow' | 'violet'>
+> = {
+  [FormationLevel.LANCE]: 'blue',
+  [FormationLevel.COMPANY]: 'emerald',
+  [FormationLevel.BATTALION]: 'yellow',
+  [FormationLevel.REGIMENT]: 'violet',
+};
+
 function ForceNode({
   campaign,
   force,
@@ -39,23 +55,8 @@ function ForceNode({
   const hasChildren = force.subForceIds.length > 0;
   const indent = level * 24;
 
-  const getFormationColor = (formationLevel: FormationLevel): string => {
-    switch (formationLevel) {
-      case FormationLevel.LANCE:
-        return 'bg-blue-500/20 text-blue-400';
-      case FormationLevel.COMPANY:
-        return 'bg-green-500/20 text-green-400';
-      case FormationLevel.BATTALION:
-        return 'bg-yellow-500/20 text-yellow-400';
-      case FormationLevel.REGIMENT:
-        return 'bg-red-500/20 text-red-400';
-      default:
-        return 'bg-surface-raised/20 text-text-theme-secondary';
-    }
-  };
-
   return (
-    <div>
+    <li>
       <div
         className="hover:bg-surface-raised/50 flex cursor-pointer flex-wrap items-center gap-3 rounded p-3 transition-colors"
         style={{ paddingLeft: `${indent + 12}px` }}
@@ -80,14 +81,15 @@ function ForceNode({
         </span>
 
         {/* Formation Level Badge */}
-        <Badge className={getFormationColor(force.formationLevel)}>
+        <Badge variant={FORMATION_VARIANT[force.formationLevel] ?? 'slate'}>
           {force.formationLevel}
         </Badge>
 
-        {/* Force Type */}
-        <span className="text-text-theme-secondary text-sm">
-          {force.forceType}
-        </span>
+        {force.forceType !== ForceRole.STANDARD && (
+          <span className="text-text-theme-secondary text-sm">
+            {force.forceType}
+          </span>
+        )}
 
         {/* Unit Count */}
         <span className="text-text-theme-secondary text-sm">
@@ -99,7 +101,7 @@ function ForceNode({
 
       {/* Child Forces */}
       {hasChildren && isExpanded && (
-        <div>
+        <ul>
           {force.subForceIds.map((subForceId) => {
             const subForce = allForces.get(subForceId);
             if (!subForce) return null;
@@ -113,9 +115,9 @@ function ForceNode({
               />
             );
           })}
-        </div>
+        </ul>
       )}
-    </div>
+    </li>
   );
 }
 
@@ -124,50 +126,27 @@ function ForceNode({
 // =============================================================================
 
 export default function ForcesPage(): React.ReactElement {
-  const { campaign, isClient, breadcrumbs } =
-    useCampaignPageShell('Forces (TO&E)');
+  const { campaign, isClient, breadcrumbs } = useCampaignPageShell('Forces');
   useGuestForces(campaign);
 
   // Hydration fix — see PT-102 (`src/pages/gameplay/campaigns/index.tsx`).
   // Show loading state during SSR/hydration
   if (!isClient) {
     return (
-      <PageLayout
-        title="Forces (TO&E)"
-        subtitle="Loading forces..."
-        maxWidth="wide"
-      >
-        <div className="animate-pulse">
-          <Card className="h-96">
-            <div className="h-full" />
-          </Card>
-        </div>
+      <PageLayout title="Forces" subtitle="Loading forces..." maxWidth="wide">
+        <LoadingState />
       </PageLayout>
     );
   }
 
-  // Handle campaign not found
   if (!campaign) {
     return (
-      <PageLayout
-        title="Forces (TO&E)"
-        subtitle="Campaign not found"
-        maxWidth="wide"
-      >
-        <EmptyState
-          icon={
-            <div className="bg-surface-raised/50 mx-auto flex h-16 w-16 items-center justify-center rounded-full">
-              <AppIcon
-                name="warning"
-                size="feature"
-                className="text-text-theme-muted"
-              />
-            </div>
-          }
-          title="Campaign not found"
-          message="Return to campaigns list to select a campaign."
-        />
-      </PageLayout>
+      <PageError
+        title="Campaign Not Found"
+        message="Return to campaigns list to select a campaign."
+        backLink="/gameplay/campaigns"
+        backLabel="Back to Campaigns"
+      />
     );
   }
 
@@ -177,8 +156,8 @@ export default function ForcesPage(): React.ReactElement {
   return (
     <CampaignPageFrame
       campaign={campaign}
-      title="Forces (TO&E)"
-      subtitle={`${campaign.name} - Table of Organization and Equipment`}
+      title="Forces"
+      subtitle={campaign.name}
       currentPage="forces"
       breadcrumbs={breadcrumbs}
     >
@@ -193,29 +172,20 @@ export default function ForcesPage(): React.ReactElement {
               />
             </div>
           }
-          title="No force structure"
+          title="No Force Structure"
           message="This campaign has no force organization defined."
         />
       ) : (
-        <Card>
-          <div className="border-border-theme mb-4 border-b pb-4">
-            <h2 className="text-text-theme-primary text-lg font-semibold">
-              Force Hierarchy
-            </h2>
-            <p className="text-text-theme-secondary mt-1 text-sm">
-              {campaign.forces.size} total forces
-            </p>
-          </div>
-
-          <div className="space-y-1">
+        <CampaignPanel title="Force Hierarchy">
+          <ul className="space-y-1">
             <ForceNode
               campaign={campaign}
               force={rootForce}
               allForces={campaign.forces}
               level={0}
             />
-          </div>
-        </Card>
+          </ul>
+        </CampaignPanel>
       )}
       {rootForce && <ForceAssignments campaign={campaign} />}
     </CampaignPageFrame>
