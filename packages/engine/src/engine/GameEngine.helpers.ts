@@ -1,14 +1,10 @@
 import type { IWeapon, IAIUnitState } from '@/simulation/ai/types';
 import type { IUnitGameState } from '@/types/gameplay/GameSessionInterfaces';
 import type { IHexGrid } from '@/types/gameplay/HexGridInterfaces';
+import type { IGeneratedMap } from '@/types/gameplay/TerrainTypes';
 
 import { projectAIUnit } from '@/simulation/ai/AIUnitProjection';
 import { withFireModes } from '@/simulation/ai/AIWeaponFireModes';
-import { TerrainPreset } from '@/types/encounter';
-import {
-  TerrainType as GameplayTerrainType,
-  type IGeneratedMap,
-} from '@/types/gameplay/TerrainTypes';
 import { centeredScenarioTiles } from '@/utils/gameplay/scenarioTerrain';
 import {
   createGridFromHexTerrain,
@@ -17,6 +13,7 @@ import {
 
 export { createGridFromHexTerrain, createMinimalGrid };
 export {
+  createGridFromTerrainPreset,
   hexTerrainFromGrid,
   seedHexTerrainFromGrid,
 } from '@/utils/gameplay/sessionTerrain';
@@ -30,65 +27,6 @@ export function createGridFromGeneratedMap(
     radius,
     centeredScenarioTiles(radius, generatedMap),
   );
-}
-
-export function createGridFromTerrainPreset(
-  radius: number,
-  preset: string | TerrainPreset | undefined,
-): IHexGrid {
-  const grid = createMinimalGrid(radius);
-  const hexes = new Map(grid.hexes);
-
-  for (const [key, hex] of Array.from(hexes.entries())) {
-    const { q, r } = hex.coord;
-    const ring = Math.max(Math.abs(q), Math.abs(r), Math.abs(q + r));
-    const stripe = Math.abs(q - r);
-    let terrain = GameplayTerrainType.Clear;
-    let elevation = 0;
-
-    switch (preset) {
-      case TerrainPreset.LightWoods:
-        terrain =
-          (q * 17 + r * 31 + radius) % 5 === 0
-            ? GameplayTerrainType.LightWoods
-            : GameplayTerrainType.Clear;
-        elevation = ring % 4 === 0 ? 1 : 0;
-        break;
-      case TerrainPreset.HeavyWoods:
-        terrain =
-          (q * 13 + r * 19 + radius) % 3 === 0
-            ? GameplayTerrainType.HeavyWoods
-            : (q + r) % 4 === 0
-              ? GameplayTerrainType.LightWoods
-              : GameplayTerrainType.Clear;
-        elevation = ring % 3 === 0 ? 1 : 0;
-        break;
-      case TerrainPreset.Urban:
-        terrain =
-          q === 0 || r === 0 || q + r === 0
-            ? GameplayTerrainType.Road
-            : stripe % 4 === 0
-              ? GameplayTerrainType.Building
-              : GameplayTerrainType.Pavement;
-        elevation = terrain === GameplayTerrainType.Building ? 1 : 0;
-        break;
-      case TerrainPreset.Rough:
-        terrain =
-          ring % 2 === 0 || stripe % 5 === 0
-            ? GameplayTerrainType.Rough
-            : GameplayTerrainType.Clear;
-        elevation = Math.min(3, Math.floor(ring / 3));
-        break;
-      case TerrainPreset.Clear:
-      default:
-        terrain = GameplayTerrainType.Clear;
-        elevation = 0;
-    }
-
-    hexes.set(key, { ...hex, terrain, elevation });
-  }
-
-  return { config: { radius }, hexes };
 }
 
 interface IToAIUnitStateOptions {

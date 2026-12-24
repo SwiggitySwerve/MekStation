@@ -17,9 +17,9 @@ import { useMemo, useState } from 'react';
 import { Card } from '@/components/ui';
 import { hexToPixel as layoutHexToPixel } from '@/constants/hexMap';
 import { TERRAIN_COLORS } from '@/constants/terrain';
-import { createGridFromTerrainPreset } from '@/engine/GameEngine.helpers';
 import { TerrainPreset } from '@/types/encounter';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
+import { createGridFromTerrainPreset } from '@/utils/gameplay/sessionTerrain';
 
 // =============================================================================
 // Public Props

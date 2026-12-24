@@ -6,6 +6,7 @@ import type {
 } from '@/types/gameplay';
 import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
 
+import { TerrainPreset } from '@/types/encounter';
 import { GameEventType } from '@/types/gameplay';
 import {
   TerrainType,
@@ -25,6 +26,66 @@ import { applyTerrainOverridesToGrid } from './terrainState';
 /** Rebuild the same board for a restored match and for detached projections. */
 export function createMinimalGrid(radius: number): IHexGrid {
   return createHexGrid({ radius });
+}
+
+/** The board of a preset, the same for each radius: it takes no seed. */
+export function createGridFromTerrainPreset(
+  radius: number,
+  preset: string | TerrainPreset | undefined,
+): IHexGrid {
+  const grid = createMinimalGrid(radius);
+  const hexes = new Map(grid.hexes);
+
+  for (const [key, hex] of Array.from(hexes.entries())) {
+    const { q, r } = hex.coord;
+    const ring = Math.max(Math.abs(q), Math.abs(r), Math.abs(q + r));
+    const stripe = Math.abs(q - r);
+    let terrain = TerrainType.Clear;
+    let elevation = 0;
+
+    switch (preset) {
+      case TerrainPreset.LightWoods:
+        terrain =
+          (q * 17 + r * 31 + radius) % 5 === 0
+            ? TerrainType.LightWoods
+            : TerrainType.Clear;
+        elevation = ring % 4 === 0 ? 1 : 0;
+        break;
+      case TerrainPreset.HeavyWoods:
+        terrain =
+          (q * 13 + r * 19 + radius) % 3 === 0
+            ? TerrainType.HeavyWoods
+            : (q + r) % 4 === 0
+              ? TerrainType.LightWoods
+              : TerrainType.Clear;
+        elevation = ring % 3 === 0 ? 1 : 0;
+        break;
+      case TerrainPreset.Urban:
+        terrain =
+          q === 0 || r === 0 || q + r === 0
+            ? TerrainType.Road
+            : stripe % 4 === 0
+              ? TerrainType.Building
+              : TerrainType.Pavement;
+        elevation = terrain === TerrainType.Building ? 1 : 0;
+        break;
+      case TerrainPreset.Rough:
+        terrain =
+          ring % 2 === 0 || stripe % 5 === 0
+            ? TerrainType.Rough
+            : TerrainType.Clear;
+        elevation = Math.min(3, Math.floor(ring / 3));
+        break;
+      case TerrainPreset.Clear:
+      default:
+        terrain = TerrainType.Clear;
+        elevation = 0;
+    }
+
+    hexes.set(key, { ...hex, terrain, elevation });
+  }
+
+  return { config: { radius }, hexes };
 }
 
 export function createGridFromHexTerrain(
