@@ -110,7 +110,11 @@ export function weaponsFiredFromPhysicalAttackArm(options: {
   ) {
     return weaponsFiredFromEitherArm;
   }
-  if (attackType === 'thrash' || attackType === 'grapple') {
+  if (
+    attackType === 'thrash' ||
+    attackType === 'grapple' ||
+    attackType === 'leg-attack'
+  ) {
     return weaponsFiredThisTurn;
   }
   if (attackType === 'push') {

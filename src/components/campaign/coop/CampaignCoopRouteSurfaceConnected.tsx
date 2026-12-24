@@ -53,6 +53,7 @@ import {
 import { pendingProposalFromWire } from './pendingProposalFromWire';
 import { SharedBattleRulesPanelConnected } from './SharedBattleRulesPanelConnected';
 import { useCampaignApplicationConsumer } from './useCampaignApplicationConsumer';
+import { promptsRulesRead } from './useSharedBattleRules';
 
 export interface CampaignCoopRouteSurfaceConnectedProps {
   readonly campaign: ICampaign | null;
@@ -100,17 +101,10 @@ export function CampaignCoopRouteSurfaceConnected({
     null,
   );
   const [runtimeReady, setRuntimeReady] = useState(false);
-  // Counts saved campaign frames and this match's rules-change notices so
-  // the shared battle rules re-read. A notice is only a prompt to re-read:
-  // it is never applied, acknowledged or trusted for the rules themselves.
   const [savedFrames, setSavedFrames] = useState(0);
   const countSavedFrame = useCallback(
     (message: IServerMessage): void => {
-      if (
-        campaignEventFromMessage(message) ||
-        (message.kind === 'CampaignRulesChanged' && message.matchId === matchId)
-      )
-        setSavedFrames((n) => n + 1);
+      if (promptsRulesRead(message, matchId)) setSavedFrames((n) => n + 1);
     },
     [matchId],
   );

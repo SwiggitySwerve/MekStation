@@ -11,6 +11,7 @@ import {
   canDFA,
   canGrapplePhysical,
   canKick,
+  canLegAttack,
   canJumpJetAttackPhysical,
   canMeleeWeapon,
   canPunch,
@@ -220,6 +221,18 @@ export function buildEligibilityAttackOptions(options: {
     targetId,
   } = options;
   const attackOptions: IPhysicalAttackOption[] = [];
+
+  if (baseInput.legAttack) {
+    const legAttackInput: IPhysicalAttackInput = {
+      ...baseInput,
+      attackType: 'leg-attack',
+      weaponsFiredFromArm: context.weaponsFiredThisTurn,
+    };
+    // The one melee attack of a squad.
+    return [
+      buildOption('leg-attack', legAttackInput, canLegAttack(legAttackInput)),
+    ];
+  }
 
   // Per spec scenario "Fully-intact mech returns punch + kick options":
   // emit one punch row per arm.

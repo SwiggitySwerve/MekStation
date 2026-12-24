@@ -1,9 +1,8 @@
 /**
  * How the planet a campaign is on changes the roll to find a part. Follows
  * MekHQ e7adc2c6f Planet.java:878-958 and the bonuses in
- * CampaignOptions.java:120-136. The star map has each planet's ratings
- * (`planetOn`), but the roll does not read them yet: every system takes the
- * ones MekHQ gives a planet nobody has rated.
+ * CampaignOptions.java:120-136. The ratings are the planet's own on the
+ * campaign's date; one nobody has rated takes MekHQ's default.
  */
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type {
@@ -35,7 +34,10 @@ const OUTPUT_MODIFIER: Readonly<Record<PlanetaryRating, number>> = {
   F: 8,
 };
 
-/** SocioIndustrialData.java:77-84, from Campaign Operations p. 126. */
+/**
+ * For a planet nobody has rated. SocioIndustrialData.java:77-84, from Campaign
+ * Operations p. 126.
+ */
 export const DEFAULT_RATINGS: IPlanetaryRatings = {
   tech: 'C',
   industry: 'D',
@@ -78,15 +80,15 @@ export function acquisitionModifiers(
   partId: string,
 ): readonly IAcquisitionModifier[] {
   if (!options.planetAffectsParts) return [];
-  const planet = getPlanetaryModifiers(DEFAULT_RATINGS);
+  const systemId = currentSystemId ?? 'terra';
+  const planet = getPlanetaryModifiers(
+    starMap().planetOn(systemId, currentDate).ratings ?? DEFAULT_RATINGS,
+  );
   const isClanPart = getEquipmentEntry(partId)
     ?.techBase?.toLowerCase()
     .includes('clan');
   if (!options.clanPartsPenalty || !isClanPart) return planet;
-  const onClanPlanet = starMap().findSystem(
-    currentSystemId ?? 'terra',
-    currentDate,
-  )?.isClan;
+  const onClanPlanet = starMap().findSystem(systemId, currentDate)?.isClan;
   return onClanPlanet
     ? planet
     : [...planet, { name: 'Clan Part', value: CLAN_PART_PENALTY }];

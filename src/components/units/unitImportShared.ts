@@ -33,7 +33,9 @@ export async function readUnitFile(
 
 /**
  * The payload under a new variant name. Source payloads carry the name beside
- * the source text; JSON payloads carry it in the unit, bare or enveloped.
+ * the source text; JSON payloads carry it in the unit, bare or enveloped. An
+ * infantry, battle armor or ProtoMech design carries it again in the editor
+ * state it reopens from.
  */
 export function renameImportPayload(
   payload: ImportPayload,
@@ -41,10 +43,21 @@ export function renameImportPayload(
 ): ImportPayload {
   const name = variant.trim();
   if ('sourceFormat' in payload) return { ...payload, variant: name };
-  const renamed = { variant: name, model: name };
+  const rename = (unit: ImportPayload): ImportPayload => ({
+    ...unit,
+    variant: name,
+    model: name,
+    ...(isRecord(unit.smallUnitEditor) && {
+      smallUnitEditor: {
+        ...unit.smallUnitEditor,
+        model: name,
+        name: [unit.smallUnitEditor.chassis, name].filter(Boolean).join(' '),
+      },
+    }),
+  });
   return isRecord(payload.unit)
-    ? { ...payload, unit: { ...payload.unit, ...renamed } }
-    : { ...payload, ...renamed };
+    ? { ...payload, unit: rename(payload.unit) }
+    : rename(payload);
 }
 
 /**

@@ -17,6 +17,16 @@ export interface IStarmapDeadlineWarning {
   readonly daysLate: number;
 }
 
+/** An unfinished mission at a system the journey stops at. */
+export interface IStarmapRouteContract {
+  readonly missionId: string;
+  readonly missionName: string;
+  readonly systemName: string;
+  /** The jump that ends there. */
+  readonly jump: number;
+  readonly isAtDestination: boolean;
+}
+
 export interface IStarmapProgressSummary {
   readonly repairProgressEvents: number;
   readonly repairCompletedEvents: number;
@@ -35,6 +45,8 @@ export interface IStarmapTravelPreview {
   /** From departure to arrival, both included; empty without a route. */
   readonly route: readonly IRouteStop[];
   readonly routeLegs: readonly IStarmapRouteLeg[];
+  /** In the order the journey reaches them. */
+  readonly routeContracts: readonly IStarmapRouteContract[];
   readonly distanceLy: number;
   readonly jumpCount: number;
   readonly elapsedDays: number;

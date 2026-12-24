@@ -121,6 +121,13 @@ export const REASON_COPY: Record<PhysicalAttackInvalidReason, string> = {
   TargetNotInArc: 'Target is not in the arm arc',
   RequiredSpaMissing: 'Required pilot ability is missing',
   DestinationBlocked: 'Push destination is blocked',
+  AttackerNotSquad: 'Only battle armor can attack legs',
+  SquadFiredThisTurn: 'The squad fired weapons this turn',
+  SquadFlying: 'The squad is above the target',
+  SquadBurdened: 'The squad still carries a loaded body launcher',
+  SquadJumpedOnBooster: 'The squad jumped on its mechanical booster',
+  SquadSwarming: 'The squad is swarming a unit',
+  TargetNotInWater: 'Swimming squads attack legs only in water',
 };
 
 export function attackTypeLabel(

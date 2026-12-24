@@ -9,6 +9,7 @@ import { toast } from '@/components/shared/Toast';
 import { openBattles } from '@/lib/campaign/contracts/contractBattles';
 import { applyPreset } from '@/lib/campaign/presetService';
 import { registerBuiltinProcessors } from '@/lib/campaign/processors';
+import { loadStarMap } from '@/lib/starmap/starMap';
 import { CampaignPreset } from '@/types/campaign/CampaignPreset';
 import { CampaignType } from '@/types/campaign/CampaignType';
 import { MissionStatus } from '@/types/campaign/enums';
@@ -41,6 +42,8 @@ import {
 } from '../useCampaignStore';
 
 jest.mock('@/components/shared/Toast', () => ({ toast: jest.fn() }));
+
+beforeAll(loadStarMap);
 
 const CONTRACT = 'contract-1';
 const state = () => campaignStore().getState();

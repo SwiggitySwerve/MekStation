@@ -88,7 +88,12 @@ it.each(Object.entries(EXPECTED_BATCH_IDENTITIES))(
   },
 );
 
-const items = new Map<string, { id: string; introductionYear?: number }[]>();
+interface CatalogDates {
+  readonly id: string;
+  readonly introductionYear?: number;
+  readonly clanIntroductionYear?: number;
+}
+const items = new Map<string, CatalogDates[]>();
 const itemsOf = (file: string) => {
   if (!items.has(file))
     items.set(
@@ -100,10 +105,14 @@ const itemsOf = (file: string) => {
 
 it.each(
   rows.map((row) => [row.id, row.year, row.java, row.citation, row.file]),
-)('%s is introduced in %s (%s, %s)', (id, year, _java, _citation, file) => {
+)('%s is introduced in %s (%s, %s)', (id, year, _java, citation, file) => {
   const copies = itemsOf(file as string).filter((item) => item.id === id);
   expect(copies.length).toBeGreaterThan(0);
-  expect(copies.map((item) => item.introductionYear)).toEqual(
-    copies.map(() => year),
-  );
+  // A row of a Clan class holds the Clans' date, which a shared item states apart.
+  const clan = String(citation).includes('/clan/');
+  expect(
+    copies.map(
+      (item) => (clan && item.clanIntroductionYear) || item.introductionYear,
+    ),
+  ).toEqual(copies.map(() => year));
 });

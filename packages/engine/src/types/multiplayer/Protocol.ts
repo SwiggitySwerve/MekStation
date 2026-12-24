@@ -1135,7 +1135,7 @@ const CampaignParticipationMessageSchema = z.object({
 
 /**
  * CampaignRulesChanged: the campaign's public battle rules changed in a
- * committed save. It carries no rules, sequence or revision, so it applies
+ * committed save, or a member reviewed them. It carries no rules, sequence or revision, so it applies
  * and acknowledges nothing; a client only re-reads the rules over its
  * authenticated route. Players can be withheld the save's snapshot.
  */

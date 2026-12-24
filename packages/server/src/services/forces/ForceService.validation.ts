@@ -47,6 +47,22 @@ export function validatePilotAvailability(status: PilotStatus): {
   }
 }
 
+/**
+ * True when one unit outweighs all the others in Battle Value. Our own rule:
+ * MegaMek and MekHQ have none. It needs three units, because of two that
+ * differ one is always worth more, and every unit's value.
+ */
+function hasUnevenBattleValue({
+  assignedUnits,
+  complete,
+  highestBV = 0,
+  totalBV,
+}: IForce['stats']): boolean {
+  return (
+    complete !== false && assignedUnits >= 3 && highestBV > totalBV - highestBV
+  );
+}
+
 export function validateForce(force: IForce): IForceValidation {
   const errors: IForceValidationError[] = [];
   const warnings: IForceValidationWarning[] = [];
@@ -75,6 +91,14 @@ export function validateForce(force: IForce): IForceValidation {
     warnings.push({
       code: 'MIXED_TECH',
       message: 'Force mixes Inner Sphere and Clan technology.',
+    });
+  }
+
+  if (hasUnevenBattleValue(force.stats)) {
+    warnings.push({
+      code: 'UNEVEN_BV',
+      message:
+        'One unit has more Battle Value than the rest of the force together.',
     });
   }
 

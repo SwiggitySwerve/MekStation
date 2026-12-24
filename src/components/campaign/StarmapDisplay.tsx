@@ -29,9 +29,11 @@ import {
   panBy,
   routeView,
   systemAt,
+  systemsInJump,
   ZOOM_STEP,
   zoomAt,
 } from './StarmapDisplay.model';
+import { realmsOf } from './starmapRealms';
 import { MOUSE_REACH, useStarmapPointer } from './useStarmapPointer';
 
 interface IStageSize {
@@ -101,6 +103,8 @@ export function StarmapDisplay({
       ),
       currentSystem,
       hoveredSystem: null,
+      realms: realmsOf(systems),
+      inJump: systemsInJump(systems, selectedSystem, jumpRangeLy),
       jumpRangeLy,
       route,
       selectedSystem,

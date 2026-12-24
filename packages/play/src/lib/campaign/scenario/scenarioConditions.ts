@@ -7,6 +7,12 @@
  * @module campaign/scenario/scenarioConditions
  */
 
+import type { ICampaign } from '@/types/campaign/Campaign';
+import type { IContract } from '@/types/campaign/Mission';
+
+import { GRAVITY_RANGE } from '@/constants/scenario/battleConditions';
+import { selectActiveContracts } from '@/lib/campaign/campaignCommandSelectors';
+import { starMap } from '@/lib/starmap/starMap';
 import { type IScenarioConditions } from '@/types/campaign/scenario/scenarioTypes';
 
 import { type RandomFn } from './battleChance';
@@ -103,32 +109,54 @@ const ATMOSPHERE_TYPES = [
 ] as const;
 
 /**
+ * Whether a day of this campaign may offer a contract battle, which is fought
+ * in the planet's gravity and so needs the star map (loadStarMap).
+ */
+export function mayOfferContractBattle(campaign: ICampaign): boolean {
+  return (
+    campaign.options.useAtBScenarios === true &&
+    selectActiveContracts(campaign).length > 0
+  );
+}
+
+/**
+ * Gravity of the planet a contract is fought on, as MekHQ e7adc2c6f sets it
+ * (AtBDynamicScenarioFactory.java:2135): 1 G where nobody recorded it, and
+ * within what a battle can be set up with. Needs the star map (loadStarMap).
+ */
+export function contractGravity(
+  { systemId }: Pick<IContract, 'systemId'>,
+  date: Date,
+): number {
+  const id = starMap().resolveId(systemId);
+  const gravity = (id && starMap().planetOn(id, date).gravity) || 1;
+  return Math.min(GRAVITY_RANGE.max, Math.max(GRAVITY_RANGE.min, gravity));
+}
+
+/**
  * Generate random scenario conditions.
  *
  * Creates a complete set of environmental conditions for a scenario.
  *
  * - Light, weather and wind: by MekHQ's odds (above)
- * - Gravity: random value between 0.2 and 1.5 G
+ * - Gravity: the planet's (`contractGravity`)
  * - Temperature: random value between -30 and +50 Celsius
  * - Atmosphere: randomly selected from 5 types
  *
  * @param random - Random number generator function (0 to 1)
+ * @param gravity - Gravity of the planet the battle is on, in G
  * @returns Complete scenario conditions with all fields populated
  *
  * @example
- * const conditions = generateRandomConditions(Math.random);
- * logger.debug(conditions.gravity); // 0.8
+ * const conditions = generateRandomConditions(Math.random, 0.8);
  * logger.debug(conditions.atmosphere); // 'toxic'
  */
 export function generateRandomConditions(
   random: RandomFn,
+  gravity: number,
 ): IScenarioConditions {
   const light = drawFrom(LIGHT_ODDS, random);
   const weather = drawFrom(WEATHER_ODDS, random);
-
-  // Generate gravity (0.2 - 1.5 range)
-  const gravityRange = 1.5 - 0.2;
-  const gravity = random() * gravityRange + 0.2;
 
   // Generate temperature (-30 to +50 range)
   const tempRange = 50 - -30;

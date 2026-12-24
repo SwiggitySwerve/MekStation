@@ -96,6 +96,7 @@ export function calculateStats(
   ).length;
 
   let totalBV = 0;
+  let highestBV = 0;
   let totalTonnage = 0;
   const missingUnits: NonNullable<IForceStats['missingUnits']>[number][] = [];
   for (const assignment of assignments) {
@@ -115,6 +116,7 @@ export function calculateStats(
       }
       const validated = validateCalculatedStats(unitId, unitStats);
       totalBV += validated.bv;
+      highestBV = Math.max(highestBV, validated.bv);
       totalTonnage += validated.tonnage;
     }
   }
@@ -123,6 +125,7 @@ export function calculateStats(
     complete: missingUnits.length === 0,
     missingUnits,
     totalBV,
+    highestBV,
     totalTonnage,
     assignedPilots,
     assignedUnits,

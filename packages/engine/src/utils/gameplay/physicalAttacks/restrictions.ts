@@ -1,5 +1,6 @@
 export { physicalTargetObjectInvalidReason } from './restrictionValidationShared';
 export { canPunch, canKick, canMeleeWeapon } from './restrictionBasic';
+export { canLegAttack } from './legAttack';
 export { canDFA, canCharge, canPush } from './restrictionChargePush';
 export {
   canBrushOffPhysical,
