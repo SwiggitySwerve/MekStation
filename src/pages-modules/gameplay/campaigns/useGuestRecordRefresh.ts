@@ -1,7 +1,7 @@
 /**
- * A co-op guest's market pages read the offers and the units from the host's
- * saved record. The live stream carries the balance and the ledger, not the
- * market, so each change on it re-reads the record.
+ * A co-op guest's campaign pages read what the live stream does not carry from
+ * the host's saved record: offers, units, repairs, salvage, parts and the GM's
+ * corrections to them. Each change on the stream re-reads the record.
  */
 import { useEffect } from 'react';
 
@@ -11,7 +11,7 @@ import { useCampaignMirrorStore } from '@/lib/p2p/campaignMirrorStore';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 
 /** Re-read a guest's campaign record whenever the host's state changes. */
-export function useGuestMarketRefresh(campaign: ICampaign | null): void {
+export function useGuestRecordRefresh(campaign: ICampaign | null): void {
   const hostState = useCampaignMirrorStore((state) => state.campaign);
   const guestCampaignId =
     campaign?.coopSession?.mode === 'guest' ? campaign.id : undefined;
