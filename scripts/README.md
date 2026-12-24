@@ -12,7 +12,7 @@ Run a script from the repository root. Most have a command in [`package.json`](.
 | `unit-sources/`      | Records where each unit came from                                                                           | `units:provenance`, `units:inventory`, `units:reference-policy` |
 | `equipment-catalog/` | Builds the equipment files from MegaMek and checks them against it                                          | `node scripts/equipment-catalog/generate.mjs`                   |
 | `schema/`            | Generates the types in `packages/engine/src/types/contracts/generated` and the unit examples in `docs/data` | `schema:gen`, `schema:gen-check`                                |
-| `mm-data/`           | Fetches and checks MegaMek's record sheets and other files                                                  | `fetch:assets`, `validate:assets`, `audit:megamek-boards`       |
+| `mm-data/`           | Fetches and checks MegaMek's record sheets and other files                                                  | `fetch:assets`, `validate:assets`                               |
 | `validate-units/`    | Compares 'Mech Battle Value with MegaMek's published numbers                                                | `validate:bv`                                                   |
 | `unit-parity/`       | Compares our construction and Battle Value with MegaMek's, unit by unit                                     | [`unit-bv-parity.md`](./unit-parity/unit-bv-parity.md)          |
 | `runtime-parity/`    | The same comparison on the units the app has loaded, saved and opened again                                 | [`shared/README.md`](./runtime-parity/shared/README.md)         |

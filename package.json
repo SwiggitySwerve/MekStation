@@ -69,7 +69,6 @@
     "validate:combat": "node scripts/qc/validate-combat-suite.mjs",
     "validate:multiplayer:dev-socket": "node scripts/server/validate-multiplayer-dev-socket.mjs",
     "validate:multiplayer:packaged-socket": "node scripts/server/validate-multiplayer-packaged-socket.mjs",
-    "audit:megamek-boards": "npx tsx scripts/mm-data/audit-megamek-board-import.ts",
     "docker:build": "docker build -t mekstation .",
     "docker:run": "docker run -p 127.0.0.1:3600:3600 -v mekstation-data:/app/data mekstation",
     "electron:install": "cd desktop && npm install",
