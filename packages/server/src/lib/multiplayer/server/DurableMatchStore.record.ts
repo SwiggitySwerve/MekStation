@@ -36,6 +36,7 @@ import type {
 import { matchEventChainDigest } from '@/lib/multiplayer/server/history/matchStoreBranchSegmentReader';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSession';
 import { applyEvent } from '@/utils/gameplay/gameState';
+import { itemAt } from '@/utils/indexed';
 import { logger } from '@/utils/logger';
 
 import {
@@ -442,7 +443,7 @@ export class MatchRecordBook {
       states.push(state);
     }
     const differs = (index: number): boolean => {
-      const recorded = entries[index].stateDigest;
+      const recorded = itemAt(entries, index).stateDigest;
       return (
         recorded !== null &&
         (states[index] === undefined ||
@@ -452,7 +453,7 @@ export class MatchRecordBook {
     const last = entries.length - 1;
     if (last < 0) return null;
     if (!differs(last)) {
-      const { digest } = entries[last];
+      const { digest } = itemAt(entries, last);
       if (digest !== null && states[last] !== undefined)
         this.held.set(matchId, { digest, state: states[last] });
       return null;

@@ -19,6 +19,7 @@ import {
   ForcePosition,
   canHaveSubForces,
 } from '@/types/force';
+import { itemAt } from '@/utils/indexed';
 
 import { getPilotRepository } from '../pilots/PilotRepository';
 import {
@@ -362,9 +363,8 @@ export class ForceService implements IForceService {
 
     const newForce = this.repository.getForceById(result.id);
     if (newForce) {
-      for (let i = 0; i < force.assignments.length; i++) {
-        const sourceAssignment = force.assignments[i];
-        const targetAssignment = newForce.assignments[i];
+      for (const [i, sourceAssignment] of force.assignments.entries()) {
+        const targetAssignment = itemAt(newForce.assignments, i);
 
         // Empty slots too: their positions say which slot leads.
         this.repository.updateAssignment(targetAssignment.id, {

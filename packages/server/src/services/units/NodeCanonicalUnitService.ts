@@ -43,6 +43,7 @@ import {
   type UnitIndexOptions,
   type UnitLookupOptions,
 } from '@/types/unit/UnitIndex';
+import { itemAt } from '@/utils/indexed';
 import { logger } from '@/utils/logger';
 
 import { NodeCatalogBVEnricher, type UnitBVCalculator } from './nodeCatalogBV';
@@ -250,7 +251,7 @@ export class NodeCanonicalUnitService implements ICanonicalUnitService {
     const indexes = indexFamilies(options).map((family) =>
       this.loadRawIndexForOptions(family, options.strict),
     );
-    return indexes.length === 1 ? indexes[0] : indexes.flat();
+    return indexes.length === 1 ? itemAt(indexes, 0) : indexes.flat();
   };
 
   getIndexEntrySync = (
@@ -289,7 +290,7 @@ export class NodeCanonicalUnitService implements ICanonicalUnitService {
             this.lookupUnitForBV,
           );
     });
-    return results.length === 1 ? results[0] : results.flat();
+    return results.length === 1 ? itemAt(results, 0) : results.flat();
   };
 
   getIndexWithBV = async (
@@ -305,7 +306,7 @@ export class NodeCanonicalUnitService implements ICanonicalUnitService {
       const results = rawByFamily.map(({ family, raw }) =>
         this.bvEnricher.enrichFamilyWithReport(family, raw, reportPath),
       );
-      return results.length === 1 ? results[0] : results.flat();
+      return results.length === 1 ? itemAt(results, 0) : results.flat();
     }
     const results: Array<readonly IUnitIndexEntry[]> = [];
     for (const { family, raw } of rawByFamily) {
@@ -317,7 +318,7 @@ export class NodeCanonicalUnitService implements ICanonicalUnitService {
         ),
       );
     }
-    return results.length === 1 ? results[0] : results.flat();
+    return results.length === 1 ? itemAt(results, 0) : results.flat();
   };
 
   /**

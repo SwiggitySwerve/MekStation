@@ -84,10 +84,10 @@ export function stampIntentIdOnNewEvents(
   intentId: string | undefined,
   events: readonly IGameEvent[],
 ): readonly IGameEvent[] {
-  if (!intentId || events.length === 0) {
+  const [first, ...rest] = events;
+  if (!intentId || !first) {
     return events;
   }
-  const [first, ...rest] = events;
   const newPayload = {
     ...(first.payload as Record<string, unknown>),
     intentId,

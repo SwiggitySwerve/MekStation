@@ -5,6 +5,7 @@ import {
   type IBrowserInventoryItem,
   type IBrowserStoreSnapshot,
 } from '@/services/persistence/cutover/browser';
+import { itemAt } from '@/utils/indexed';
 
 /**
  * Shared state for one reconciliation run: the verified inputs, the
@@ -108,7 +109,7 @@ export function readItemValue(
         ? JSON.parse(text)
         : decodeStructuredValue(text);
     const steps = `${item.source.path}${suffix}`.split('=>');
-    value = walk(value, steps[0]);
+    value = walk(value, itemAt(steps, 0));
     for (const step of steps.slice(1)) {
       if (typeof value !== 'string') return undefined;
       value = walk(JSON.parse(value), step);

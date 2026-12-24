@@ -6,6 +6,7 @@ import type { IGameCreatedPayload, IGameEvent } from '@/types/gameplay';
 
 import { GameStatus } from '@/types/gameplay';
 import { battleContinuationRules } from '@/utils/gameplay/battleOpening';
+import { itemAt } from '@/utils/indexed';
 
 import {
   SqliteHistoryProvenance,
@@ -21,7 +22,7 @@ export function openingProvenance(
   events: readonly IGameEvent[],
 ): SqliteHistoryProvenance {
   try {
-    battleContinuationRules(events[0].payload as IGameCreatedPayload);
+    battleContinuationRules(itemAt(events, 0).payload as IGameCreatedPayload);
     return SqliteHistoryProvenance.Recorded;
   } catch {
     return SqliteHistoryProvenance.Missing;

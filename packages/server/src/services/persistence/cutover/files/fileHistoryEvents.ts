@@ -33,6 +33,7 @@ import {
   assertReadableBattleHistory,
   invalidBattleEventIndex,
 } from '@/utils/gameplay/battleOpening';
+import { itemAt } from '@/utils/indexed';
 
 import { canonicalJson, sha256Hex } from '../sqlite/sqliteCanonical';
 
@@ -99,17 +100,18 @@ function orderIssues(
   events: readonly IGameEvent[],
 ): IFileHistoryIssue[] {
   const issues: IFileHistoryIssue[] = [];
-  if (events[0].type !== GameEventType.GameCreated) {
+  const first = itemAt(events, 0);
+  if (first.type !== GameEventType.GameCreated) {
     issues.push(
       historyIssue(FileHistoryStatus.Gap, 'missing-opening', {
-        sequence: events[0].sequence,
-        eventType: events[0].type,
+        sequence: first.sequence,
+        eventType: first.type,
       }),
     );
   }
   const bad = invalidBattleEventIndex(matchId, events, false);
   if (bad >= 0) {
-    const event = events[bad];
+    const event = itemAt(events, bad);
     const at = {
       line: bad + 1,
       sequence: event.sequence,
@@ -139,7 +141,7 @@ function outcomeOf(events: readonly IGameEvent[]): {
   const endings = events.flatMap((event, index) =>
     event.type === GameEventType.GameEnded ? [index] : [],
   );
-  const last = events[events.length - 1];
+  const last = itemAt(events, events.length - 1);
   const turns = replayTurnCount(events);
   const issues: IFileHistoryIssue[] = [];
   if (endings.length > 1) {
@@ -147,7 +149,7 @@ function outcomeOf(events: readonly IGameEvent[]): {
   } else if (endings.length === 1 && endings[0] !== events.length - 1) {
     issues.push(
       historyIssue(FileHistoryStatus.Ambiguous, 'events-after-end', {
-        sequence: events[endings[0]].sequence,
+        sequence: itemAt(events, itemAt(endings, 0)).sequence,
       }),
     );
   }
@@ -191,12 +193,12 @@ export function analyzeEventHistory(
     return { issues: admitted.issues, stream: null, outcome: null };
   }
   const { events, report } = admitted.loaded;
-  const matchId = input.expectedMatchId ?? events[0].gameId;
+  const matchId = input.expectedMatchId ?? itemAt(events, 0).gameId;
   const terminal = outcomeOf(events);
-  const opening = events[0].payload as Partial<IGameCreatedPayload>;
+  const opening = itemAt(events, 0).payload as Partial<IGameCreatedPayload>;
   const recordedSeed =
     claimsRecordedRules &&
-    events[0].type === GameEventType.GameCreated &&
+    itemAt(events, 0).type === GameEventType.GameCreated &&
     typeof opening.config?.seed === 'number'
       ? opening.config.seed
       : null;

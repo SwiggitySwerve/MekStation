@@ -47,6 +47,7 @@ import {
   type IHouseRuleReview,
 } from '@/utils/gameplay/houseRules';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
+import { entryAt } from '@/utils/indexed';
 
 import {
   playCampaignBattle,
@@ -336,7 +337,8 @@ export function stepSoloOpponent(
     const active = campaignActivation(battle.session);
     if (
       !active ||
-      battle.session.currentState.units[active].side !== GameSide.Opponent
+      entryAt(battle.session.currentState.units, active).side !==
+        GameSide.Opponent
     )
       throw new Error('No opponent activation');
     return stepCampaignAutomation(battle);
