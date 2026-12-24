@@ -94,6 +94,18 @@ describe('what is still missing', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Gil is not ready');
   });
 
+  it('names several players in one sentence and counts the empty seats', () => {
+    const layout = defaultSeats('2v2');
+    const taken = [guest, { playerId: 'mika', displayName: 'Mika' }];
+    renderLobby(
+      'host',
+      layout.map((seat, i) => ({ ...seat, occupant: taken[i] ?? null })),
+    );
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Gil and Mika are not ready · 2 seats are empty',
+    );
+  });
+
   it('launches once everybody is ready', () => {
     const { onIntent } = renderLobby(
       'host',

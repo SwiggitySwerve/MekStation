@@ -148,23 +148,26 @@ function LobbyAuthPrompt({
       <MatchPageHeader title="Lobby">
         <RoomCode code={roomCode} />
       </MatchPageHeader>
-      <Input
-        type="password"
-        label="Vault Password"
-        description="Shows the other players that it is you."
-        value={password}
-        onChange={(e) => onPasswordChange(e.target.value)}
-      />
-      <Button
-        variant="primary"
-        fullWidth
-        onClick={onSubmit}
-        disabled={password.length === 0}
-        className="mt-4"
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          onSubmit();
+        }}
       >
-        Connect to Lobby
-      </Button>
-      <Notice className="mt-2">{authError}</Notice>
+        <Input
+          type="password"
+          required
+          autoComplete="current-password"
+          label="Vault Password"
+          description="Shows the other players that it is you."
+          value={password}
+          onChange={(e) => onPasswordChange(e.target.value)}
+        />
+        <Button type="submit" variant="primary" fullWidth className="mt-4">
+          Connect to Lobby
+        </Button>
+        <Notice className="mt-2">{authError}</Notice>
+      </form>
     </div>
   );
 }
@@ -193,14 +196,22 @@ function LobbyUnavailableState({
       data-testid="multiplayer-unavailable-panel"
       className="text-text-theme-primary mx-auto max-w-2xl px-4 py-8"
     >
-      <MatchPageHeader title="Multiplayer Unavailable" />
+      <MatchPageHeader
+        title={onReconnect ? 'Connection Lost' : 'Multiplayer Unavailable'}
+      />
       <Notice
         tone="warning"
-        action={onReconnect && <Button onClick={onReconnect}>Reconnect</Button>}
+        action={
+          onReconnect && (
+            <Button variant="primary" onClick={onReconnect}>
+              Reconnect
+            </Button>
+          )
+        }
       >
         {onReconnect
-          ? 'The connection was lost. Reconnect to load the latest match state.'
-          : 'The server could not attach this lobby to the live multiplayer host. Return to the multiplayer hub and try the invite again.'}
+          ? 'The server did not answer.'
+          : 'The server could not open this lobby. Go back and enter the room code again.'}
       </Notice>
     </div>
   );
@@ -395,6 +406,7 @@ export default function LobbyPage(): React.ReactElement {
     return <LobbyClosedState />;
 
   const sessionNotice = sessionErrorNotice(session);
+  const reconnecting = session.status !== 'ready';
   const lobbySeats = session.lobbyState.seats;
   const { playerId } = tokenState.token;
 
@@ -445,24 +457,31 @@ export default function LobbyPage(): React.ReactElement {
       <MatchPageHeader title="Lobby">
         <RoomCode code={roomCode} />
       </MatchPageHeader>
-      {sessionNotice && <div className="mb-4">{sessionNotice}</div>}
-      <LobbyPanel
-        lobbyState={session.lobbyState}
-        myPlayerId={playerId}
-        onIntent={session.sendIntent}
-        onLeave={() => {
-          const ownSeat = lobbySeats.find(
-            (seat) => seat.occupant?.playerId === playerId,
-          );
-          if (ownSeat)
-            session.sendIntent({ kind: 'LeaveSeat', slotId: ownSeat.slotId });
-          void router.push('/multiplayer');
-        }}
-        onCloseLobby={async () => {
-          await closeLobby(resolution.matchId, tokenState.wireToken);
-          await router.push('/multiplayer');
-        }}
-      />
+      {reconnecting && (
+        <Notice tone="warning" className="mb-4">
+          The connection was lost. Connecting again...
+        </Notice>
+      )}
+      {/* Nothing sent now would reach the server, so every control is off. */}
+      <fieldset disabled={reconnecting} className="contents">
+        <LobbyPanel
+          lobbyState={session.lobbyState}
+          myPlayerId={playerId}
+          onIntent={session.sendIntent}
+          onLeave={() => {
+            const ownSeat = lobbySeats.find(
+              (seat) => seat.occupant?.playerId === playerId,
+            );
+            if (ownSeat)
+              session.sendIntent({ kind: 'LeaveSeat', slotId: ownSeat.slotId });
+            void router.push('/multiplayer');
+          }}
+          onCloseLobby={async () => {
+            await closeLobby(resolution.matchId, tokenState.wireToken);
+            await router.push('/multiplayer');
+          }}
+        />
+      </fieldset>
     </div>
   );
 }

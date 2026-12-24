@@ -73,33 +73,38 @@ function moveTargetsFor(
   });
 }
 
-/** One sentence for each thing that still keeps the match from starting. */
+const NAMES = new Intl.ListFormat('en', { type: 'conjunction' });
+
+/** What still keeps the match from starting: the caller first, then others. */
 function missingFor(
   sides: ReadonlyMap<string, readonly IMatchSeat[]>,
   myPlayerId: string,
-): string[] {
+): string {
+  const people = Array.from(sides.values())
+    .flat()
+    .filter((seat) => seat.kind === 'human');
+  if (people.length === 0) return 'At least one player must take a seat';
+
   const missing: string[] = [];
-  let players = 0;
-  sides.forEach((seats, side) => {
-    for (const seat of seats) {
-      if (seat.kind !== 'human') continue;
-      players += 1;
-      if (!seat.occupant)
-        missing.push(
-          seats.length > 1
-            ? `${side} seat ${seat.seatNumber} is empty`
-            : `${side} is empty`,
-        );
-      else if (!seat.ready)
-        missing.push(
-          seat.occupant.playerId === myPlayerId
-            ? 'You are not ready'
-            : `${seat.occupant.displayName} is not ready`,
-        );
-    }
-  });
-  if (players === 0) missing.push('At least one player must take a seat');
-  return missing;
+  const unready = people.flatMap(({ occupant, ready }) =>
+    occupant && !ready ? [occupant] : [],
+  );
+  const others = unready.filter((who) => who.playerId !== myPlayerId);
+  if (others.length < unready.length) missing.push('You are not ready');
+  if (others.length > 0)
+    missing.push(
+      `${NAMES.format(others.map((who) => who.displayName))} ${others.length > 1 ? 'are' : 'is'} not ready`,
+    );
+  const [empty, ...moreEmpty] = people.filter((seat) => !seat.occupant);
+  if (moreEmpty.length > 0)
+    missing.push(`${moreEmpty.length + 1} seats are empty`);
+  else if (empty)
+    missing.push(
+      (sides.get(empty.side)?.length ?? 0) > 1
+        ? `${empty.side} seat ${empty.seatNumber} is empty`
+        : `${empty.side} is empty`,
+    );
+  return missing.join(' · ');
 }
 
 /** Asks the host before the lobby closes for everybody. */
@@ -123,7 +128,11 @@ function CloseLobby({
 
   return (
     <>
-      <Button variant="danger" onClick={() => setAsking(true)}>
+      <Button
+        variant="danger"
+        className="shrink-0"
+        onClick={() => setAsking(true)}
+      >
         Close Lobby
       </Button>
       <ConfirmDialog
@@ -157,7 +166,7 @@ export function LobbyPanel(props: ILobbyPanelProps): React.ReactElement {
           <section
             key={side}
             aria-label={side}
-            className="border-border-theme bg-surface-base rounded-lg border"
+            className="border-border-theme bg-surface-base min-w-0 rounded-lg border"
           >
             <h2 className="border-border-theme-subtle text-text-theme-primary border-b px-4 py-2 text-sm font-semibold">
               {side}
@@ -167,9 +176,7 @@ export function LobbyPanel(props: ILobbyPanelProps): React.ReactElement {
                 <SeatRow
                   key={seat.slotId}
                   seat={seat}
-                  seatLabel={
-                    sideSeats.length > 1 ? `Seat ${seat.seatNumber}` : undefined
-                  }
+                  numbered={sideSeats.length > 1}
                   isOwn={seat.occupant?.playerId === myPlayerId}
                   isHostSeat={seat.occupant?.playerId === hostPlayerId}
                   canOccupy={!hasSeat}
@@ -219,16 +226,16 @@ export function LobbyPanel(props: ILobbyPanelProps): React.ReactElement {
             role="status"
             className="text-text-theme-secondary text-sm"
           >
-            {missing.length > 0
-              ? missing.join(' · ')
-              : isHost
+            {missing ||
+              (isHost
                 ? 'Everybody is ready'
-                : 'Waiting for the host to launch'}
+                : 'Waiting for the host to launch')}
           </p>
           {isHost && (
             <Button
               variant="primary"
               disabled={!launchReady}
+              className="shrink-0"
               aria-describedby="lobby-missing"
               onClick={() => onIntent({ kind: 'LaunchMatch' })}
             >

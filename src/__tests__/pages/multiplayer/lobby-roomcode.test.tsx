@@ -59,8 +59,13 @@ jest.mock('next/link', () => ({
 
 const mockReload = jest.fn();
 
+const mockPush = jest.fn(async () => true);
 jest.mock('next/router', () => ({
-  useRouter: () => ({ query: { roomCode: 'ROOM01' }, reload: mockReload }),
+  useRouter: () => ({
+    query: { roomCode: 'ROOM01' },
+    reload: mockReload,
+    push: mockPush,
+  }),
 }));
 
 // The networked game surface needs only the hook's contract — the hook
@@ -719,6 +724,71 @@ describe('Multiplayer lobby page — surface swap on status', () => {
     );
     expect(src).not.toContain('dedicated multiplayer game UI');
     expect(src).toContain('NetworkedGameSurface');
+  });
+});
+
+describe('Multiplayer lobby page — going away', () => {
+  beforeEach(() => {
+    mockFetch();
+    mockPush.mockClear();
+    window.sessionStorage.clear();
+  });
+
+  const openLobby = async (
+    change: Partial<IUseMultiplayerSessionResult>,
+  ): Promise<void> => {
+    mockSession = { ...baseSession('lobby'), status: 'ready', ...change };
+    render(<LobbyPage />);
+    await unlockVault();
+  };
+
+  it('closes the lobby on the server and shows a refusal', async () => {
+    await openLobby({});
+    fireEvent.click(await screen.findByRole('button', { name: 'Close Lobby' }));
+    const dialog = await screen.findByRole('dialog');
+    await act(async () => {
+      fireEvent.click(
+        within(dialog).getByRole('button', { name: 'Close Lobby' }),
+      );
+    });
+    expect(global.fetch).toHaveBeenCalledWith(
+      '/api/multiplayer/matches/match-1',
+      { method: 'DELETE', headers: { Authorization: `Bearer ${wireToken()}` } },
+    );
+    // The fake server answers 404: the reason shows and nobody is moved.
+    expect(dialog).toHaveTextContent('HTTP 404');
+    expect(mockPush).not.toHaveBeenCalled();
+  });
+
+  it('gives up the seat when a guest leaves', async () => {
+    const lobby = lobbyState('lobby');
+    await openLobby({ lobbyState: { ...lobby, hostPlayerId: 'someone-else' } });
+    fireEvent.click(await screen.findByRole('button', { name: 'Leave' }));
+    const own = lobby.seats.find(
+      (seat) => seat.occupant?.playerId === PLAYER_ID,
+    );
+    expect(mockSession.sendIntent).toHaveBeenCalledWith({
+      kind: 'LeaveSeat',
+      slotId: own?.slotId,
+    });
+    expect(mockPush).toHaveBeenCalledWith('/multiplayer');
+  });
+
+  it('says so when the host closed the lobby', async () => {
+    await openLobby({
+      status: 'closed',
+      closedInfo: { reason: 'Match closed' },
+    });
+    expect(
+      await screen.findByTestId('multiplayer-lobby-closed'),
+    ).toHaveTextContent('The host closed this lobby');
+  });
+
+  it('switches every control off while the connection is down', async () => {
+    await openLobby({ status: 'connecting' });
+    expect(await screen.findByText(/Connecting again/)).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Ready' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Close Lobby' })).toBeDisabled();
   });
 });
 

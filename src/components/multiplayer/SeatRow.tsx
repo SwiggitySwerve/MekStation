@@ -6,8 +6,8 @@ import { AppIcon } from '@/components/ui/AppIcon';
 
 export interface ISeatRowProps {
   readonly seat: IMatchSeat;
-  /** Shown only when the side has more than one seat. */
-  readonly seatLabel?: string;
+  /** The side has other seats, so the number tells them apart. */
+  readonly numbered: boolean;
   /** The caller sits here. */
   readonly isOwn: boolean;
   /** The match host sits here. */
@@ -81,7 +81,7 @@ function rareActions(props: ISeatRowProps): ActionMenuItem[] {
   if (seat.kind === 'ai' || !seat.occupant) return [];
   return [
     ...props.moveTargets.map((target) => ({
-      label: props.seatLabel
+      label: props.numbered
         ? `Move To ${target.side} Seat ${target.seatNumber}`
         : `Move To ${target.side}`,
       onSelect: () => props.onMove(target),
@@ -111,12 +111,14 @@ export function SeatRow(props: ISeatRowProps): React.ReactElement {
       className="flex min-h-[60px] items-center justify-between gap-2 px-4 py-2"
     >
       <div className="min-w-0">
-        {props.seatLabel && (
-          <p className="text-text-theme-secondary text-xs">{props.seatLabel}</p>
-        )}
         <p
-          className={`truncate text-base font-medium ${isEmpty ? 'text-text-theme-secondary' : 'text-text-theme-primary'}`}
+          className={`text-base font-medium [overflow-wrap:anywhere] ${isEmpty ? 'text-text-theme-secondary' : 'text-text-theme-primary'}`}
         >
+          {props.numbered && (
+            <span className="text-text-theme-secondary mr-3 text-sm font-normal tabular-nums">
+              {seat.seatNumber}
+            </span>
+          )}
           {name}
           {props.isHostSeat && (
             <span className="text-text-theme-secondary ml-2 inline-flex items-center gap-1 align-middle text-xs font-normal">

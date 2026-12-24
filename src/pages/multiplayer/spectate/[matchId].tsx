@@ -30,23 +30,26 @@ function SpectatorAuthPrompt({
   return (
     <div className="text-text-theme-primary mx-auto max-w-md px-4 py-8">
       <MatchPageHeader title="Watch Match" />
-      <Input
-        type="password"
-        label="Vault Password"
-        description="Shows the players that it is you."
-        value={password}
-        onChange={(e) => onPasswordChange(e.target.value)}
-      />
-      <Button
-        variant="primary"
-        fullWidth
-        onClick={onSubmit}
-        disabled={password.length === 0}
-        className="mt-4"
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          onSubmit();
+        }}
       >
-        Watch Match
-      </Button>
-      <Notice className="mt-2">{authError}</Notice>
+        <Input
+          type="password"
+          required
+          autoComplete="current-password"
+          label="Vault Password"
+          description="Shows the players that it is you."
+          value={password}
+          onChange={(e) => onPasswordChange(e.target.value)}
+        />
+        <Button type="submit" variant="primary" fullWidth className="mt-4">
+          Watch Match
+        </Button>
+        <Notice className="mt-2">{authError}</Notice>
+      </form>
     </div>
   );
 }

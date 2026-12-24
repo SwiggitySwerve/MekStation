@@ -92,6 +92,7 @@ export function measurePage(): IUiFault[] {
       const fill = rgba(style.backgroundColor);
       const [r, g, b, a] = fill;
       const filled = a > 0.8 && Math.max(r, g, b) - Math.min(r, g, b) > 90;
+      const ink = rgba(style.color);
       const off =
         (el as HTMLButtonElement).disabled === true ||
         el.getAttribute('aria-disabled') === 'true';
@@ -104,6 +105,10 @@ export function measurePage(): IUiFault[] {
         off,
         box: el.getBoundingClientRect(),
         framed: a > 0.05 || bordered,
+        // A strong text colour, such as the red of a danger button.
+        tinted:
+          Math.max(ink[0], ink[1], ink[2]) - Math.min(ink[0], ink[1], ink[2]) >
+          90,
         yellow: filled && r > 180 && g > 120 && b < 120,
         red: filled && r > 150 && g < 100 && b < 110,
         look: [
@@ -131,7 +136,13 @@ export function measurePage(): IUiFault[] {
   const alike = buttons.filter((b) => !b.off && offLooks.has(b.look));
   if (alike.length) add('enabled looks disabled', 'Controls', names(alike));
   const faint = buttons.filter(
-    (b) => !b.off && b.framed && !b.yellow && !b.red && contrast(b.el) < 9,
+    (b) =>
+      !b.off &&
+      b.framed &&
+      !b.yellow &&
+      !b.red &&
+      !b.tinted &&
+      contrast(b.el) < 9,
   );
   if (faint.length)
     add('enabled button in dimmed text', 'Controls', names(faint));
