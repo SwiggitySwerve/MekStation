@@ -6,27 +6,53 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import React from 'react';
 
 import type { UnitState } from '@/unit-editor/unitState';
 import type { MechBuildConfig } from '@/utils/construction/constructionRules/types';
 
 import { navigateToCampaignCustomizerReturn } from '@/lib/campaign/customizer/campaignCustomizerNavigation';
-import { buildCampaignEditorUnitState } from '@/lib/campaign/customizer/campaignCustomizerSession';
+import {
+  buildCampaignEditorUnitState,
+  describeRefitChanges,
+  extractMechBuildConfigFromUnitState,
+} from '@/lib/campaign/customizer/campaignCustomizerSession';
+import { loadCampaignRefitDesign } from '@/lib/campaign/customizer/campaignRefitAssignedDesign';
+import { estimateRefit } from '@/lib/campaign/refit/refitEstimator';
 import { DEFAULT_UNIT_CONFIGURATION } from '@/lib/campaign/refit/unitConfiguration';
+import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
+import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import {
   commitRefitOrder,
   quoteRefit,
 } from '@/stores/campaign/campaignRefitActions';
 import { UnitStoreContext, createUnitStore } from '@/stores/useUnitStore';
 import { RefitClass } from '@/types/campaign/Refit';
+import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
+import { InternalStructureType } from '@/types/construction/InternalStructureType';
 import { MechConfiguration } from '@/types/construction/MechConfigurationSystem';
 import { RulesLevel } from '@/types/enums/RulesLevel';
+import { TechBase } from '@/types/enums/TechBase';
+import { EquipmentCategory, type IEquipmentItem } from '@/types/equipment';
+import { createMountedEquipment } from '@/types/equipment/MountedEquipment';
 
+import atlasDesign from '../../../../../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json';
 import { CampaignCustomizerSessionProvider } from '../CampaignCustomizerSessionContext';
 import { CampaignRefitCommandBar } from '../CampaignRefitCommandBar';
 
 const mockPush = jest.fn();
+
+jest.mock('@/services/equipment/EquipmentFileReader', () => ({
+  readJsonFile: async (file: string) =>
+    JSON.parse(
+      readFileSync(
+        join(process.cwd(), 'public/data/equipment/official', file),
+        'utf8',
+      ),
+    ),
+}));
 
 jest.mock('next/router', () => ({
   useRouter: () => ({
@@ -65,6 +91,8 @@ function renderCommandBar(options?: {
   readonly changed?: boolean;
   readonly patch?: Partial<UnitState>;
   readonly currentConfiguration?: MechBuildConfig;
+  /** The design the editor opened; the editor starts from it. */
+  readonly opened?: Partial<UnitState>;
 }) {
   const unit = {
     unitId: 'campaign-unit-atlas',
@@ -84,13 +112,14 @@ function renderCommandBar(options?: {
     refitConstraints: 'campaign-owned-refit',
     editorUnitId: '11111111-1111-4111-8111-111111111111',
   };
-  const state = buildCampaignEditorUnitState({
+  const built = buildCampaignEditorUnitState({
     editorUnitId: route.editorUnitId,
     unit,
     currentConfiguration:
       options?.currentConfiguration ?? DEFAULT_UNIT_CONFIGURATION,
     rulesLevel: RulesLevel.STANDARD,
   });
+  const state = { ...built, ...options?.opened };
   const store = createUnitStore({
     ...state,
     engineRating: options?.invalid ? 9999 : state.engineRating,
@@ -108,6 +137,7 @@ function renderCommandBar(options?: {
         campaignName: 'Gray Death Legion',
         currentConfiguration:
           options?.currentConfiguration ?? DEFAULT_UNIT_CONFIGURATION,
+        openedDesign: options?.opened ? state : null,
         returnHref: '/gameplay/campaigns/campaign-1/missions/mission-1/launch',
       }}
     >
@@ -150,7 +180,7 @@ describe('CampaignRefitCommandBar', () => {
     // Build-count moved to its own prominent element (declutter wave) —
     // the context line now carries only the campaign metadata.
     expect(screen.getByTestId('campaign-refit-change-count')).toHaveTextContent(
-      '1 build field changed',
+      '1 change to this unit',
     );
     expect(screen.getByTestId('campaign-refit-context')).toHaveTextContent(
       '3025-01-03',
@@ -246,7 +276,7 @@ describe('CampaignRefitCommandBar', () => {
     renderCommandBar();
 
     expect(screen.getByTestId('campaign-refit-change-count')).toHaveTextContent(
-      '0 build fields changed',
+      '0 changes to this unit',
     );
     expect(screen.getByTestId('campaign-refit-no-delta')).toHaveTextContent(
       'No refit order will be created',
@@ -268,7 +298,7 @@ describe('CampaignRefitCommandBar', () => {
     };
     renderCommandBar({ patch: { frankenStructure: donor } });
     expect(screen.getByTestId('campaign-refit-change-count')).toHaveTextContent(
-      '1 build field changed',
+      '1 change to this unit',
     );
     expect(screen.getByTestId('campaign-refit-save')).toBeEnabled();
     fireEvent.click(screen.getByTestId('campaign-refit-save'));
@@ -307,7 +337,7 @@ describe('CampaignRefitCommandBar', () => {
       }),
     );
     expect(screen.getByTestId('campaign-refit-change-count')).toHaveTextContent(
-      '0 build fields changed',
+      '0 changes to this unit',
     );
     expect(screen.getByTestId('campaign-refit-save')).toBeDisabled();
     fireEvent.click(screen.getByTestId('campaign-refit-save'));
@@ -382,5 +412,250 @@ describe('CampaignRefitCommandBar', () => {
     fireEvent.click(resolutionButton!);
     expect(onTabChange).toHaveBeenCalledWith(expect.any(String));
     expect(mockCommitRefitOrder).not.toHaveBeenCalled();
+  });
+});
+
+const laser = {
+  id: 'medium-laser',
+  name: 'Medium Laser',
+  category: EquipmentCategory.ENERGY_WEAPON,
+  weight: 1,
+  criticalSlots: 1,
+  heat: 3,
+  techBase: TechBase.INNER_SPHERE,
+} as IEquipmentItem;
+
+const mounted = (instanceId: string, location: MechLocation, slot: number) => ({
+  ...createMountedEquipment(laser, instanceId),
+  location,
+  slots: [slot],
+});
+
+describe('CampaignRefitCommandBar loadout changes', () => {
+  const opened = {
+    equipment: [
+      mounted('left', MechLocation.LEFT_ARM, 4),
+      mounted('right', MechLocation.RIGHT_ARM, 4),
+    ],
+  };
+  const count = () => screen.getByTestId('campaign-refit-change-count');
+  const save = () => screen.getByTestId('campaign-refit-save');
+
+  beforeEach(() => {
+    jest
+      .mocked(quoteRefit)
+      .mockReset()
+      .mockImplementation((current, target, loadoutChanged) => ({
+        price: estimateRefit(current, target, loadoutChanged).estimatedCost,
+      }));
+    mockCommitRefitOrder
+      .mockReset()
+      .mockResolvedValue({ applied: false, reason: 'Stop here.' });
+  });
+
+  it('saves a weapon-only change and prices it as changed equipment', async () => {
+    const { store } = renderCommandBar({ opened });
+    act(() => {
+      store.getState().removeEquipment('left');
+      const id = store.getState().addEquipment({ ...laser, id: 'ppc' });
+      store.getState().updateEquipmentLocation(id, MechLocation.LEFT_ARM, [4]);
+    });
+    expect(count()).toHaveTextContent('1 change to this unit');
+    expect(screen.getByTestId('campaign-refit-price')).toHaveTextContent(
+      'This refit costs 85,000 C-bills',
+    );
+    expect(save()).toBeEnabled();
+    fireEvent.click(save());
+    await waitFor(() =>
+      expect(mockCommitRefitOrder).toHaveBeenCalledWith(
+        expect.objectContaining({ loadoutChanged: true }),
+      ),
+    );
+  });
+
+  it('shows no change for the design as it was opened', () => {
+    renderCommandBar({ opened });
+    expect(count()).toHaveTextContent('0 changes to this unit');
+    expect(save()).toBeDisabled();
+    expect(screen.queryByTestId('campaign-refit-price')).toBeNull();
+    expect(screen.getByTestId('campaign-refit-no-delta')).toHaveTextContent(
+      'No refit order will be created until you change something on this unit.',
+    );
+  });
+
+  it('shows no change after a weapon is added and removed again', () => {
+    const { store } = renderCommandBar({ opened });
+    let id = '';
+    act(() => {
+      id = store.getState().addEquipment(laser);
+    });
+    expect(count()).toHaveTextContent('1 change to this unit');
+    act(() => store.getState().removeEquipment(id));
+    expect(count()).toHaveTextContent('0 changes to this unit');
+    expect(save()).toBeDisabled();
+  });
+
+  it('counts a weapon turned to face the rear', () => {
+    const { store } = renderCommandBar({ opened });
+    act(() => store.getState().setEquipmentRearMounted('left', true));
+    expect(count()).toHaveTextContent('1 change to this unit');
+    expect(save()).toBeEnabled();
+  });
+
+  it('saves armor moved between two locations with the same total', () => {
+    const { store } = renderCommandBar({ opened });
+    const armor = store.getState().armorAllocation;
+    act(() =>
+      store.setState({
+        armorAllocation: {
+          ...armor,
+          [MechLocation.LEFT_ARM]: armor[MechLocation.LEFT_ARM] - 2,
+          [MechLocation.RIGHT_ARM]: armor[MechLocation.RIGHT_ARM] + 2,
+        },
+      }),
+    );
+    expect(count()).toHaveTextContent('1 change to this unit');
+    expect(screen.getByTestId('campaign-refit-price')).toHaveTextContent(
+      'This refit costs 85,000 C-bills',
+    );
+    expect(save()).toBeEnabled();
+  });
+
+  it('keeps the price of a frame-only change, heat sinks and all', () => {
+    const { store } = renderCommandBar({ opened });
+    act(() => store.getState().setHeatSinkCount(12));
+    expect(count()).toHaveTextContent('1 change to this unit');
+    // (25,000 + one field at 60,000) x 3 for a variant upgrade.
+    expect(screen.getByTestId('campaign-refit-price')).toHaveTextContent(
+      'This refit costs 255,000 C-bills',
+    );
+    expect(save()).toBeEnabled();
+  });
+
+  it('refuses a design made too heavy by its weapons', () => {
+    const { store } = renderCommandBar({ opened: {} });
+    act(() => {
+      const id = store.getState().addEquipment({ ...laser, weight: 40 });
+      store
+        .getState()
+        .updateEquipmentLocation(id, MechLocation.RIGHT_TORSO, [0]);
+    });
+    expect(screen.getByTestId('campaign-refit-overweight')).toHaveTextContent(
+      /^This design is [\d.]+ tons too heavy\. Remove something before ordering\.$/,
+    );
+    expect(screen.getByText('Blocked Target')).toBeInTheDocument();
+    expect(screen.getByTestId('campaign-refit-save')).toBeDisabled();
+    expect(screen.queryByTestId('campaign-refit-price')).toBeNull();
+  });
+
+  it('names each kind of unplaced item once, with its number', () => {
+    const { store } = renderCommandBar({ opened });
+    act(() => {
+      store.getState().addEquipment(laser);
+      store.getState().addEquipment(laser);
+    });
+    expect(screen.getByTestId('campaign-refit-unplaced')).toHaveTextContent(
+      `Place these items on the unit before ordering: 2 × ${laser.name}.`,
+    );
+    expect(screen.getByText('Blocked Target')).toBeInTheDocument();
+  });
+
+  it('asks for a new weapon to be placed before the refit is ordered', () => {
+    const { store } = renderCommandBar({ opened });
+    act(() => {
+      store.getState().addEquipment(laser);
+    });
+    expect(screen.getByTestId('campaign-refit-unplaced')).toHaveTextContent(
+      'Place these items on the unit before ordering: Medium Laser.',
+    );
+    expect(screen.queryByTestId('campaign-refit-price')).toBeNull();
+    expect(save()).toBeDisabled();
+  });
+});
+
+/** The real design, opened and edited through the editor's own store. */
+async function openAtlas() {
+  await getEquipmentRegistry().initialize();
+  await getEquipmentLookupService().initialize();
+  const loaded = await loadCampaignRefitDesign({
+    campaignId: 'campaign-1',
+    unit: {
+      unitId: 'unit-atlas',
+      unitName: 'Atlas',
+      chassisVariant: 'AS7-D',
+      readiness: 'Ready',
+      unitRef: 'atlas-as7-d',
+      unitSource: 'canonical',
+    },
+    editorUnitId: '3f8b2c1e-4d5a-4b6c-9e7f-0a1b2c3d4e5f',
+    rulesLevel: RulesLevel.STANDARD,
+    read: async () => ({
+      kind: 'bound',
+      unitSource: 'canonical',
+      design: atlasDesign as never,
+      digest: 'a'.repeat(64),
+    }),
+  });
+  if (loaded.kind !== 'assigned') throw new Error(JSON.stringify(loaded));
+  const opened = loaded.state;
+  const store = createUnitStore(opened);
+  const changes = () =>
+    describeRefitChanges(
+      extractMechBuildConfigFromUnitState(opened),
+      extractMechBuildConfigFromUnitState(store.getState()),
+      opened,
+      store.getState(),
+    );
+  return { opened, store, changes };
+}
+
+const NOTHING = { count: 0, loadoutChanged: false, unplaced: [] };
+
+describe('describeRefitChanges on an opened design', () => {
+  it('finds nothing whatever the ids and order of the items', async () => {
+    const { store, changes } = await openAtlas();
+    expect(changes()).toEqual(NOTHING);
+    store.setState({
+      equipment: [...store.getState().equipment]
+        .reverse()
+        .map((item, index) => ({ ...item, instanceId: `new-${index}` })),
+    });
+    expect(changes()).toEqual(NOTHING);
+  });
+
+  it('counts one removed weapon as one loadout change', async () => {
+    const { store, changes } = await openAtlas();
+    const laser = store
+      .getState()
+      .equipment.find((item) => item.equipmentId === 'medium-laser')!;
+    store.getState().removeEquipment(laser.instanceId);
+    expect(changes()).toEqual({
+      count: 1,
+      loadoutChanged: true,
+      unplaced: [],
+    });
+  });
+
+  it.each([
+    [
+      'heat sinks',
+      (store: ReturnType<typeof createUnitStore>) =>
+        store.getState().setHeatSinkCount(21),
+    ],
+    [
+      'internal structure',
+      (store: ReturnType<typeof createUnitStore>) =>
+        store
+          .getState()
+          .setInternalStructureType(InternalStructureType.ENDO_STEEL_IS),
+    ],
+  ])('leaves a change of %s to its build field', async (_name, edit) => {
+    const { store, changes } = await openAtlas();
+    edit(store);
+    expect(changes()).toEqual({
+      count: 1,
+      loadoutChanged: false,
+      unplaced: [],
+    });
   });
 });

@@ -1,0 +1,399 @@
+/**
+ * A vehicle, VTOL or aircraft MekHQ calls non-functional (Unit.java:1036-1062)
+ * stays home, taken from catalog units through a settled battle.
+ */
+import type { IAdaptedUnit } from '@/engine/types';
+import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
+import type { IUnitCombatState } from '@/types/campaign/UnitCombatState';
+import type { IGameEvent, IGameSession, IGameUnit } from '@/types/gameplay';
+
+import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
+import { deriveUnitCombatDeltas } from '@/lib/battle-session/outcome/combatOutcome';
+import { battleCondition } from '@/lib/campaign/battle/battleCondition';
+import { breakParts } from '@/lib/campaign/maintenance/maintenanceDamage';
+import { unitMaxStateFromAdapted } from '@/lib/campaign/maxState/unitMaxStateResolver';
+import { applyUnitDelta } from '@/lib/campaign/processors/postBattleProcessor.helpers';
+import { buildTicketsFromUnitState } from '@/lib/campaign/repair/repairQueueBuilder';
+import { applyCompletedRepair } from '@/lib/campaign/repair/repairTicketLifecycle';
+import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
+import { whyUnitStaysHome } from '@/types/campaign/unitStaysHome';
+import {
+  VehicleLocation,
+  VTOLLocation,
+} from '@/types/construction/UnitLocation';
+import { GameEventType, GamePhase, GameSide } from '@/types/gameplay';
+import { AerospaceArc } from '@/types/unit/AerospaceArcTypes';
+import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { AerospaceEventType } from '@/utils/gameplay/aerospace/events';
+import {
+  appendEvent,
+  createGameSession,
+} from '@/utils/gameplay/gameSessionCore';
+import { baseGameUnit } from '@/utils/gameplay/gameState/__tests__/initialization.combatState.fixtures';
+import { motiveRollFor } from '@/utils/gameplay/vehicleDamage';
+
+import drake from '../../../../../../../public/data/units/aerospace/Drake Medium Stealth Fighter.json';
+import stingray from '../../../../../../../public/data/units/aerospace/Stingray F-90.json';
+import minotaur from '../../../../../../../public/data/units/protomechs/Minotaur.json';
+import scorpion from '../../../../../../../public/data/units/vehicles/Scorpion Light Tank.json';
+import warrior from '../../../../../../../public/data/units/vehicles/Warrior Attack Helicopter H-7.json';
+import { selectUnitReadiness } from '../selectUnitReadiness';
+
+const NOW = '3025-01-05T00:00:00.000Z';
+type Event = Pick<IGameEvent, 'type' | 'payload'>;
+
+/** A catalog unit with the game unit a battle opens it as. */
+function catalogUnit(data: unknown) {
+  const design = adaptUnitFromData(data as never);
+  const unit: IGameUnit = baseGameUnit({
+    unitType: design.unitType as UnitType,
+    vehicleInit: design.vehicleInit,
+    aerospaceInit: design.aerospaceInit,
+  });
+  return {
+    design,
+    unit,
+    limits: unitMaxStateFromAdapted(unit.id, design),
+  };
+}
+type Subject = ReturnType<typeof catalogUnit>;
+
+const tank = catalogUnit(scorpion);
+const vtol = catalogUnit(warrior);
+const fighter = catalogUnit(stingray);
+const conventional = catalogUnit(drake);
+
+function open({ unit }: Subject): IGameSession {
+  return createGameSession(
+    {
+      mapRadius: 8,
+      turnLimit: 20,
+      victoryConditions: ['destroy_all'],
+      optionalRules: [],
+      seed: 5,
+    },
+    [unit],
+  );
+}
+
+/** The campaign record after a battle of these events. */
+function fought(
+  subject: Subject,
+  events: readonly { type: GameEventType; payload: object }[],
+): IUnitCombatState {
+  const session = events.reduce(
+    (next: IGameSession, event) =>
+      appendEvent(next, {
+        ...(event as Event),
+        id: `event-${next.events.length}`,
+        gameId: next.id,
+        sequence: next.events.length,
+        timestamp: NOW,
+        turn: 1,
+        phase: GamePhase.WeaponAttack,
+      }),
+    open(subject),
+  );
+  const [delta] = deriveUnitCombatDeltas(session);
+  return applyUnitDelta(
+    undefined,
+    { ...delta!, side: GameSide.Player },
+    'match-1',
+    NOW,
+    false,
+    undefined,
+    subject.limits,
+  );
+}
+
+const struck = (
+  { unit, limits }: Subject,
+  location: string,
+  structureRemaining = limits.maxStructurePerLocation[location],
+) => ({
+  type: GameEventType.DamageApplied,
+  payload: {
+    unitId: unit.id,
+    location,
+    damage: 5,
+    armorRemaining: 0,
+    structureRemaining,
+    locationDestroyed: structureRemaining === 0,
+  },
+});
+const destroyed = ({ unit }: Subject) => ({
+  type: GameEventType.UnitDestroyed,
+  payload: { unitId: unit.id, cause: 'damage' },
+});
+const engineCritical = ({ unit }: Subject) => ({
+  type: GameEventType.CriticalHitResolved,
+  payload: {
+    unitId: unit.id,
+    location: VehicleLocation.REAR,
+    slotIndex: 0,
+    componentType: 'engine',
+    componentName: 'Engine',
+    effect: 'engine_hit',
+    destroyed: false,
+  },
+});
+
+/** Hits on the rotor, each rolled by the engine's own rotor rule. */
+function rotorHits(count: number) {
+  const session = open(vtol);
+  const { combatState } = session.currentState.units[vtol.unit.id]!;
+  if (combatState?.kind !== 'vehicle') throw new Error('not a VTOL');
+  let { motive } = combatState.state;
+  return Array.from({ length: count }, () => {
+    const roll = motiveRollFor(
+      { ...combatState.state, motive },
+      { motiveModifier: 0 },
+      {},
+    )!;
+    motive = { ...motive, penaltyMP: motive.penaltyMP + roll.mpPenalty };
+    return [
+      struck(vtol, VTOLLocation.ROTOR),
+      {
+        type: GameEventType.MotiveDamaged,
+        payload: {
+          unitId: vtol.unit.id,
+          severity: roll.severity,
+          mpPenalty: roll.mpPenalty,
+          rolls: [0, 0],
+        },
+      },
+    ];
+  }).flat();
+}
+
+/** Engine hits on an aircraft, as its damage events record them. */
+function aircraftHits(subject: Subject, engineHits: number, si?: number) {
+  const { combatState } = open(subject).currentState.units[subject.unit.id]!;
+  if (combatState?.kind !== 'aero') throw new Error('not an aircraft');
+  const currentSI = si ?? combatState.state.currentSI;
+  return [
+    {
+      type: GameEventType.DamageApplied,
+      payload: {
+        unitId: subject.unit.id,
+        location: AerospaceArc.NOSE,
+        damage: 5,
+        armorRemaining: 0,
+        structureRemaining: currentSI,
+        locationDestroyed: false,
+        aerospaceState: {
+          ...combatState.state,
+          currentSI,
+          engineHits,
+          destroyed: engineHits >= 3 || currentSI <= 0,
+        },
+        aerospaceEvents: Array.from({ length: engineHits }, () => ({
+          type: AerospaceEventType.COMPONENT_DESTROYED,
+          unitId: subject.unit.id,
+          component: 'engine',
+          arc: AerospaceArc.NOSE,
+        })),
+      },
+    },
+  ];
+}
+
+const roster: IRosterUnitProjection = {
+  unitId: tank.unit.id,
+  unitName: 'Unit',
+  chassisVariant: 'Unit',
+  pilotId: 'pilot-1',
+  readiness: 'Damaged',
+};
+const reasons = (subject: Subject, state: IUnitCombatState) =>
+  selectUnitReadiness({
+    unit: { ...roster, unitId: subject.unit.id },
+    pilot: {
+      pilotId: 'pilot-1',
+      pilotName: 'Ari',
+      status: CampaignPilotStatus.Active,
+    },
+    combatState: state,
+    maxState: subject.limits,
+  }).reasons.map(({ code, message }) => [code, message]);
+
+const launch = (design: IAdaptedUnit, state: IUnitCombatState) => () =>
+  battleCondition(design, { name: 'Unit', state, pilotWounds: 0 });
+
+/** Every repair the record asks for, done. */
+function repaired(subject: Subject, state: IUnitCombatState) {
+  return buildTicketsFromUnitState({
+    state,
+    maxState: subject.limits,
+    matchId: 'match-1',
+    createdAt: NOW,
+  }).reduce(
+    (next, ticket) => applyCompletedRepair(next, ticket, subject.limits, NOW),
+    state,
+  );
+}
+
+/** Stays home with this sentence, and the repairs it asks for end that. */
+function expectHomeUntilRepaired(
+  subject: Subject,
+  state: IUnitCombatState,
+  sentence: string,
+) {
+  expect(whyUnitStaysHome(state, subject.limits)).toBe(sentence);
+  expect(launch(subject.design, state)).toThrow();
+  const after = repaired(subject, state);
+  expect(whyUnitStaysHome(after, subject.limits)).toBeUndefined();
+  expect(launch(subject.design, after)).not.toThrow();
+}
+
+describe('a tracked tank', () => {
+  it('goes out with a hit engine and a motive system that cannot move it', () => {
+    const state = fought(tank, [
+      struck(tank, VehicleLocation.LEFT),
+      {
+        type: GameEventType.MotiveDamaged,
+        payload: {
+          unitId: tank.unit.id,
+          severity: 'immobilized',
+          mpPenalty: 0,
+          rolls: [6, 6],
+        },
+      },
+      engineCritical(tank),
+    ]);
+    expect(state.destroyedComponents.length).toBeGreaterThan(0);
+    expect(whyUnitStaysHome(state, tank.limits)).toBeUndefined();
+  });
+
+  it('stays destroyed without its front, and is not told to repair it', () => {
+    const state = fought(tank, [
+      struck(tank, VehicleLocation.FRONT, 0),
+      destroyed(tank),
+    ]);
+    const sentence = 'The front of this vehicle is gone, so it cannot go out.';
+    expect(whyUnitStaysHome(state, tank.limits)).toBe(sentence);
+    expect(reasons(tank, state)).toEqual([
+      ['unit_destroyed', 'Unit is destroyed and cannot deploy.'],
+    ]);
+    // An older record that still calls such a vehicle able to fight.
+    expect(
+      reasons(tank, { ...state, combatReady: true }).map(([code]) => code),
+    ).toEqual(['unit_stays_home']);
+  });
+
+  it('goes out without its turret', () => {
+    const state = fought(tank, [
+      struck(tank, VehicleLocation.TURRET, 0),
+      destroyed(tank),
+    ]);
+    expect(state.destroyedLocations).toEqual(['Turret']);
+    expect(whyUnitStaysHome(state, tank.limits)).toBeUndefined();
+  });
+});
+
+describe('a VTOL', () => {
+  const ENGINE =
+    'The engine of this VTOL is hit. Repair it before it goes out.';
+  const ROTOR_GONE =
+    'The rotor of this VTOL is gone. Repair it before it goes out.';
+  const CANNOT_FLY =
+    'The rotor of this VTOL can no longer lift it. Repair it before it goes out.';
+
+  it('stays home with a hit engine until it is replaced', () => {
+    const state = fought(vtol, [
+      struck(vtol, VTOLLocation.REAR),
+      engineCritical(vtol),
+    ]);
+    expect(reasons(vtol, state)).toEqual([['unit_stays_home', ENGINE]]);
+    expectHomeUntilRepaired(vtol, state, ENGINE);
+  });
+
+  it('stays home once rotor hits leave it no movement', () => {
+    const cruise = vtol.design.vehicleInit!.originalCruiseMP;
+    expect(
+      whyUnitStaysHome(fought(vtol, rotorHits(cruise - 1)), vtol.limits),
+    ).toBeUndefined();
+    expectHomeUntilRepaired(vtol, fought(vtol, rotorHits(cruise)), CANNOT_FLY);
+  });
+
+  it('stays home after its rotor is destroyed by a critical hit', () => {
+    const state = fought(vtol, [
+      {
+        type: GameEventType.CriticalHitResolved,
+        payload: {
+          unitId: vtol.unit.id,
+          location: VTOLLocation.ROTOR,
+          slotIndex: 0,
+          componentType: 'rotor',
+          componentName: 'Rotor destroyed',
+          effect: 'rotor_destroyed',
+          destroyed: false,
+        },
+      },
+    ]);
+    expectHomeUntilRepaired(vtol, state, CANNOT_FLY);
+  });
+
+  it('keeps the destroyed answer without its rotor until rebuilt', () => {
+    const state = fought(vtol, [
+      struck(vtol, VTOLLocation.ROTOR, 0),
+      destroyed(vtol),
+    ]);
+    expect(reasons(vtol, state).map(([code]) => code)).toEqual([
+      'unit_destroyed',
+    ]);
+    expectHomeUntilRepaired(vtol, state, ROTOR_GONE);
+  });
+
+  it('can lose its rotor to a failed maintenance check, and have it rebuilt', () => {
+    const broken = breakParts(vtol.limits, undefined, () => 4, '3025-01-05')!;
+    expect(broken.state.destroyedLocations).toEqual(['Rotor']);
+    expect(whyUnitStaysHome(broken.state, vtol.limits)).toBe(ROTOR_GONE);
+    expect(
+      whyUnitStaysHome(repaired(vtol, broken.state), vtol.limits),
+    ).toBeUndefined();
+    // A tank's turret does not keep it home, so no check takes it.
+    expect(
+      breakParts(tank.limits, undefined, () => 4, '3025-01-05')!.state
+        .destroyedLocations,
+    ).toEqual([]);
+  });
+});
+
+describe.each([
+  ['an aerospace fighter', fighter],
+  ['a conventional fighter', conventional],
+])('%s', (_kind, aircraft) => {
+  const ENGINE =
+    'The engine of this aircraft is wrecked. Repair it before it goes out.';
+
+  it('goes out with two engine hits', () => {
+    const state = fought(aircraft, aircraftHits(aircraft, 2));
+    expect(state.destroyedComponents[0]?.hits).toHaveLength(2);
+    expect(whyUnitStaysHome(state, aircraft.limits)).toBeUndefined();
+  });
+
+  it('has no movement after three engine hits, until the engine is replaced', () => {
+    const state = fought(aircraft, aircraftHits(aircraft, 3));
+    expect(reasons(aircraft, state).map(([code]) => code)).toEqual([
+      'unit_destroyed',
+    ]);
+    expectHomeUntilRepaired(aircraft, state, ENGINE);
+  });
+
+  it('cannot go out with no structural integrity', () => {
+    const state = fought(aircraft, aircraftHits(aircraft, 0, 0));
+    expect(state.currentStructurePerLocation).toEqual({ si: 0 });
+    expect(whyUnitStaysHome(state, aircraft.limits)).toBe(
+      'The structure of this aircraft is gone, so it cannot go out.',
+    );
+  });
+});
+
+describe('a ProtoMech', () => {
+  it('cannot be fielded, so a campaign keeps no damage to judge', () => {
+    expect(() => adaptUnitFromData(minotaur as never)).toThrow(
+      'Unsupported combat unit family: protomechs',
+    );
+  });
+});

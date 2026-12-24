@@ -130,9 +130,9 @@ async function makeOneCampaignRefitChange(page: Page): Promise<void> {
   await expect(page.getByTestId('campaign-refit-no-delta')).toContainText(
     'No refit order will be created',
   );
-  await page.getByTestId('structure-heat-sink-increment').click();
+  await page.getByTestId('structure-heat-sink-decrement').click();
   await expect(page.getByTestId('campaign-refit-change-count')).toContainText(
-    '1 build field changed',
+    '1 change to this unit',
   );
   await expect(page.getByTestId('campaign-refit-save')).toBeEnabled();
 }
@@ -681,8 +681,22 @@ test.describe('campaign customizer handoff @campaign @customizer', () => {
 
     await page.goto(`/gameplay/campaigns/${campaignId}/mech-bay`);
     await page.locator('[data-testid^="mech-bay-refit-"]').first().click();
-    // One more heat sink than the stock Locust's 10.
-    await makeOneCampaignRefitChange(page);
+    // The stock Locust is full: its laser makes room for an 11th heat sink.
+    const laser = (action: string) =>
+      page.getByRole('button', {
+        name: new RegExp(`${action}.*Medium Laser`),
+      });
+    await laser('Show actions for').click();
+    await laser('Remove').click();
+    await laser('Confirm').click();
+    await expect(page.getByTestId('campaign-refit-change-count')).toContainText(
+      '1 change to this unit',
+    );
+    await expect(page.getByTestId('campaign-refit-save')).toBeEnabled();
+    await page.getByTestId('structure-heat-sink-increment').click();
+    await expect(page.getByTestId('campaign-refit-change-count')).toContainText(
+      '2 changes to this unit',
+    );
     await page.getByTestId('campaign-refit-save').click();
     await expect(page).toHaveURL(/\/mech-bay\?.*customizerResult=saved/);
     await waitForCampaignStores(page);

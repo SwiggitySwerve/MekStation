@@ -1,5 +1,6 @@
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 import type { RulesLevel } from '@/types/enums/RulesLevel';
+import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
 import type { UnitState } from '@/unit-editor/unitState';
 import type { MechBuildConfig } from '@/utils/construction/constructionRules/types';
 
@@ -16,6 +17,11 @@ import {
   calculateOptimalArmorAllocation,
 } from '@/utils/construction/armorCalculations';
 import { calculateWalkMP } from '@/utils/construction/engineCalculations';
+import { filterOutArmorSlots } from '@/utils/equipment/armorSlotUtils';
+import { filterOutEnhancementEquipment } from '@/utils/equipment/enhancementEquipmentUtils';
+import { filterOutHeatSinks } from '@/utils/equipment/heatSinkEquipmentUtils';
+import { filterOutInternalStructure } from '@/utils/equipment/internalStructureSlotUtils';
+import { filterOutJumpJets } from '@/utils/equipment/jumpJetUtils';
 import { projectMechBuildConfig } from '@/utils/validation/mechValidationProjection';
 
 export interface BuildCampaignEditorUnitStateParams {
@@ -113,6 +119,141 @@ export function countRefitConfigurationChanges(
   return keys.filter(
     (key) => !campaignJsonEquals(valueFor(current, key), valueFor(target, key)),
   ).length;
+}
+
+/** The parts of a design that the build configuration does not hold. */
+export type RefitLoadout = Pick<
+  UnitState,
+  'equipment' | 'armorAllocation' | 'enhancement'
+>;
+
+export interface IRefitChanges {
+  /**
+   * Build fields that differ, plus items added, removed or moved, plus one
+   * when armor moved between locations.
+   */
+  readonly count: number;
+  /** Something the build configuration does not hold differs. */
+  readonly loadoutChanged: boolean;
+  /** Items the edit left without a place, named once for each item. */
+  readonly unplaced: readonly string[];
+}
+
+/**
+ * Items a build choice installs, and reinstalls under new ids with no place
+ * when it changes (`useUnitStructureStore.helpers.ts`).
+ */
+function isBuildItem(item: IMountedEquipmentInstance): boolean {
+  return [
+    filterOutHeatSinks,
+    filterOutJumpJets,
+    filterOutInternalStructure,
+    filterOutArmorSlots,
+    filterOutEnhancementEquipment,
+  ].some((filterOut) => filterOut([item]).length === 0);
+}
+
+/** What an item is and where it sits; never its editor id or list position. */
+function mountSignature(
+  item: IMountedEquipmentInstance,
+  all: readonly IMountedEquipmentInstance[],
+): string {
+  const cells = (location?: string, slots: readonly number[] = []) => [
+    location ?? null,
+    [...slots].sort((a, b) => a - b),
+  ];
+  const ammo = all.find((other) => other.instanceId === item.linkedAmmoId);
+  return JSON.stringify([
+    item.equipmentId,
+    cells(item.location, item.slots),
+    item.splitSlots && cells(item.splitSlots.location, item.splitSlots.slots),
+    (item.spreadSlots ?? [])
+      .map((part) => JSON.stringify(cells(part.location, part.slots)))
+      .sort(),
+    item.isRearMounted,
+    ammo && [ammo.equipmentId, ammo.location ?? null],
+  ]);
+}
+
+/** The entries of one list that have no partner left in the other. */
+function withoutPartner<T>(
+  items: readonly T[],
+  others: readonly T[],
+  keyOf: (item: T) => string,
+): readonly T[] {
+  const spare = new Map<string, number>();
+  for (const other of others)
+    spare.set(keyOf(other), (spare.get(keyOf(other)) ?? 0) + 1);
+  return items.filter((item) => {
+    const left = spare.get(keyOf(item)) ?? 0;
+    spare.set(keyOf(item), left - 1);
+    return left <= 0;
+  });
+}
+
+/**
+ * What a refit changed: the one answer for the shown count, the Save button,
+ * the check on save and the price.
+ *
+ * While a build field differs, the items that field installs are left out:
+ * the store reinstalls them, and the field already counts that work. Armor
+ * per location counts only while the armor total is unchanged, for the same
+ * reason. `opened` is the design the editor started from; a unit with no
+ * design has none, so only its build fields are compared.
+ */
+export function describeRefitChanges(
+  current: MechBuildConfig,
+  target: MechBuildConfig,
+  opened: RefitLoadout | null,
+  edited: RefitLoadout,
+): IRefitChanges {
+  const fields = countRefitConfigurationChanges(current, target);
+  if (!opened) return { count: fields, loadoutChanged: false, unplaced: [] };
+
+  const compared = ({ equipment }: RefitLoadout) =>
+    fields === 0 ? equipment : equipment.filter((item) => !isBuildItem(item));
+  const before = compared(opened);
+  const after = compared(edited);
+  const gone = withoutPartner(before, after, (item) =>
+    mountSignature(item, opened.equipment),
+  );
+  const fitted = withoutPartner(after, before, (item) =>
+    mountSignature(item, edited.equipment),
+  );
+  // A swap or a move is one item gone and one fitted: count it once.
+  const items = Math.max(gone.length, fitted.length);
+  // The enhancement is a choice the build configuration leaves out. Its items
+  // count it already, unless they were left out above.
+  const enhancement = opened.enhancement === edited.enhancement ? 0 : 1;
+  const places = new Set([
+    ...Object.keys(opened.armorAllocation),
+    ...Object.keys(edited.armorAllocation),
+  ]) as Set<keyof RefitLoadout['armorAllocation']>;
+  const armorMoved =
+    current.totalArmorPoints === target.totalArmorPoints &&
+    Array.from(places).some(
+      (place) =>
+        (opened.armorAllocation[place] ?? 0) !==
+        (edited.armorAllocation[place] ?? 0),
+    );
+  const loadout =
+    (fields === 0 ? Math.max(items, enhancement) : items + enhancement) +
+    (armorMoved ? 1 : 0);
+
+  // MegaMek TestMek.java:537-543: a unit with equipment left unplaced is illegal.
+  const unplacedIn = (equipment: typeof after) =>
+    equipment.filter((item) => !item.location);
+  const unplaced = withoutPartner(
+    unplacedIn(after),
+    unplacedIn(before),
+    (item) => item.equipmentId,
+  ).map((item) => item.name);
+
+  return {
+    count: fields + loadout,
+    loadoutChanged: loadout > 0,
+    unplaced,
+  };
 }
 
 export function campaignEditorSessionKey(

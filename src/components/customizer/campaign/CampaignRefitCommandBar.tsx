@@ -7,10 +7,11 @@ import type { CustomizerTabId } from '@/hooks/useCustomizerRouter';
 import { Badge } from '@/components/ui';
 import { Button } from '@/components/ui/Button';
 import { Notice } from '@/components/ui/Notice';
+import { useWeightValidation } from '@/hooks/validation/useWeightValidation';
 import { navigateToCampaignCustomizerReturn } from '@/lib/campaign/customizer/campaignCustomizerNavigation';
 import { buildCampaignCustomizerReturnHref } from '@/lib/campaign/customizer/campaignCustomizerRoute';
 import {
-  countRefitConfigurationChanges,
+  describeRefitChanges,
   extractMechBuildConfigFromUnitState,
 } from '@/lib/campaign/customizer/campaignCustomizerSession';
 import {
@@ -65,24 +66,41 @@ export function CampaignRefitCommandBar({
     () => validateConstruction(targetConfiguration),
     [targetConfiguration],
   );
-  const changeCount = useMemo(
+  const loadout = useUnitStore(
+    useShallow(({ equipment, armorAllocation, enhancement }) => ({
+      equipment,
+      armorAllocation,
+      enhancement,
+    })),
+  );
+  const changes = useMemo(
     () =>
       session
-        ? countRefitConfigurationChanges(
+        ? describeRefitChanges(
             session.currentConfiguration,
             targetConfiguration,
+            session.openedDesign,
+            loadout,
           )
-        : 0,
-    [session, targetConfiguration],
+        : null,
+    [session, targetConfiguration, loadout],
   );
+  const changeCount = changes?.count ?? 0;
+  const unplaced = changes?.unplaced ?? [];
+  // The build configuration holds no weapons, so its validation misses theirs.
+  const weight = useWeightValidation();
+  const isLegal = validation.isValid && weight.isValid && unplaced.length === 0;
+  const canOrder = isLegal && changeCount > 0;
   const quote =
-    session && validation.isValid && changeCount > 0 && pendingOrderId === null
-      ? quoteRefit(session.currentConfiguration, targetConfiguration)
+    session && canOrder && pendingOrderId === null
+      ? quoteRefit(
+          session.currentConfiguration,
+          targetConfiguration,
+          changes?.loadoutChanged,
+        )
       : null;
   const canSaveRefit =
-    (pendingOrderId !== null || (validation.isValid && changeCount > 0)) &&
-    !quote?.refusal &&
-    !isSaving;
+    (pendingOrderId !== null || canOrder) && !quote?.refusal && !isSaving;
 
   // Single muted context string: campaign, plain campaign date (never raw ISO),
   // budget, rules level, and the refit constraint label. Shown truncated with a
@@ -122,14 +140,18 @@ export function CampaignRefitCommandBar({
           );
           return;
         }
-        const latestChangeCount = countRefitConfigurationChanges(
+        const latest = describeRefitChanges(
           session.currentConfiguration,
           latestTarget,
+          session.openedDesign,
+          store.getState(),
         );
-        if (latestChangeCount === 0) {
-          setSaveError(
-            'Make at least one refit change before saving an order.',
-          );
+        if (latest.count === 0) {
+          setSaveError('Change something on this unit before saving an order.');
+          return;
+        }
+        if (latest.unplaced.length > 0) {
+          setSaveError(unplacedMessage(latest.unplaced));
           return;
         }
         const result = await commitRefitOrder({
@@ -137,6 +159,7 @@ export function CampaignRefitCommandBar({
           unitId: session.route.unitId,
           currentConfiguration: session.currentConfiguration,
           targetConfiguration: latestTarget,
+          loadoutChanged: latest.loadoutChanged,
           saveDesign: () => saveRefitDesign(store.getState().id),
         });
         if (!result.applied || !result.order) {
@@ -186,8 +209,8 @@ export function CampaignRefitCommandBar({
           <h2 className="text-text-theme-primary text-sm font-semibold">
             Campaign Refit: {session.unit.unitName}
           </h2>
-          <Badge variant={validation.isValid ? 'success' : 'red'} size="sm">
-            {validation.isValid ? 'Valid Target' : 'Blocked Target'}
+          <Badge variant={isLegal ? 'success' : 'red'} size="sm">
+            {isLegal ? 'Valid Target' : 'Blocked Target'}
           </Badge>
           {isModified ? (
             <Badge variant="warning" size="sm">
@@ -204,7 +227,7 @@ export function CampaignRefitCommandBar({
           className="text-text-theme-primary mt-1 text-xs font-medium"
           data-testid="campaign-refit-change-count"
         >
-          {changeCount} build field{changeCount === 1 ? '' : 's'} changed
+          {changeCount} change{changeCount === 1 ? '' : 's'} to this unit
         </p>
         {quote ? (
           <p
@@ -258,8 +281,26 @@ export function CampaignRefitCommandBar({
             className="text-text-theme-secondary mt-2 text-xs"
             data-testid="campaign-refit-no-delta"
           >
-            No refit order will be created until at least one build field
-            changes.
+            No refit order will be created until you change something on this
+            unit.
+          </p>
+        ) : null}
+        {validation.isValid && !weight.isValid ? (
+          <p
+            className="mt-2 text-xs text-rose-200"
+            data-testid="campaign-refit-overweight"
+          >
+            This design is {-weight.remainingWeight}{' '}
+            {weight.remainingWeight === -1 ? 'ton' : 'tons'} too heavy. Remove
+            something before ordering.
+          </p>
+        ) : null}
+        {unplaced.length > 0 ? (
+          <p
+            className="mt-2 text-xs text-rose-200"
+            data-testid="campaign-refit-unplaced"
+          >
+            {unplacedMessage(unplaced)}
           </p>
         ) : null}
       </div>
@@ -284,6 +325,14 @@ export function CampaignRefitCommandBar({
       </div>
     </section>
   );
+}
+
+function unplacedMessage(names: readonly string[]): string {
+  const items = Array.from(new Set(names)).map((name) => {
+    const many = names.filter((other) => other === name).length;
+    return many > 1 ? `${many} × ${name}` : name;
+  });
+  return `Place these items on the unit before ordering: ${items.join(', ')}.`;
 }
 
 function refitSaveFailureMessage(

@@ -229,6 +229,7 @@ export function useCampaignCustomizerRouting({
       unit: campaignUnit,
       campaignName: campaign.name,
       currentConfiguration: editorSource.currentConfiguration,
+      openedDesign: editorSource.assignedState,
       returnHref: buildCampaignCustomizerReturnHref(campaignRoute),
     };
   }, [campaign, campaignRoute, campaignUnit, editorSource]);
