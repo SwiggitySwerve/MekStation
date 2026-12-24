@@ -138,11 +138,10 @@ Smaller known limits are written beside the code in its `*.RULES.md` files: heat
   - Directional Torso Mount works, but a hit never jams the mount in place, and the computer never turns one.
   - Overhead Arms work, but the computer does not count the extra height when it looks for a target.
   - Oversized works, but the +1 to its piloting roll when it enters a building is missing.
-- **Edit quirks on units other than 'Mechs.** The customizer adds and removes them only on a 'Mech, and does not offer weapon quirks for a TAG. Obsolete and the all-round torso mount need a year or a location, so it can only remove those. _Where:_ `designQuirks.ts` and `designQuirkRules.ts` in `packages/engine/src/utils/serialization/`.
-- **Share a design with a link.** A link cannot reach another computer, because the server answers only its own, so none is offered; the Share page points to the design's file. The dialog that made links is unused: build it with shared games between devices, or delete it. _Where:_ `ShareDialog.tsx`, `ShareDialogViews.tsx` and `vaultDialogApi.ts` in `src/components/vault/`.
+- **Quirks the customizer cannot add.** Obsolete and the all-round torso mount need a year or a location, so it can only remove those. On a vehicle or aircraft it adds unit quirks but only shows and keeps weapon quirks; removing or moving the weapon does not move its quirk. Battle armor, infantry and ProtoMechs keep their quirks unseen, because saved ones cannot fight. _Where:_ `designQuirks.ts` and `designQuirkRules.ts` in `packages/engine/src/utils/serialization/`.
+- **Share a design with a link.** A link cannot reach another computer, because the server answers only its own, so none is offered; the Share page points to the design's file. Build it with shared games between devices.
 - **Capital ship record sheets.** Auxiliary rule sheets and exact PDF appearance are also unchecked. _Where:_ `packages/engine/src/services/printing/recordsheet/RULES.md`.
-- **Export or import many units at once.** The file service can; the screens offer one at a time. _Where:_ `src/services/persistence/FileService.ts`.
-- **Older versions and folders for saved items.** The server keeps both; no screen shows them. _Where:_ `src/pages/api/vault/versions/`, `src/pages/api/vault/folders/`.
+- **Folders inside folders, and folders for pilots and forces.** The server keeps both; the Custom Units page makes one level of folders, for designs only. _Where:_ `src/components/units/folders/`, `src/pages/api/vault/folders/`.
 - **Show how an infantry platoon's Battle Value is made up.** Other unit types have a breakdown. _Where:_ `src/components/customizer/infantry/InfantryCustomizer.tsx`.
 - **Drag equipment by touch.** Dragging needs a mouse; tapping to place works. Low value.
 - **Import every published unit correctly.** Most units match MegaMek. Known gaps, last measured on 10 November 2026, so measure each again first:
@@ -161,7 +160,11 @@ Smaller known limits are written beside the code in its `*.RULES.md` files: heat
 
   _Where:_ `packages/engine/src/services/conversion/`, `packages/engine/src/services/units/`, `src/services/printing/`.
 
-- **More custom designs in combat.** Custom two-legged BattleMechs can fight. Other families cannot. No test proves that a custom design reaches a co-op battle, that a battle rewinds to it, or that three people can play one through a campaign. _Where:_ `packages/engine/src/engine/InteractiveSession.recovery.ts`.
+- **More custom designs in combat.** Saved two-legged BattleMechs, vehicles and aircraft can fight in Quick Game and in an encounter. Still missing:
+  - Vehicles with six armor sides, battle armor, infantry, ProtoMechs and four-legged, three-legged or LAM 'Mechs cannot fight.
+  - A campaign takes only saved BattleMechs. Allowing the others starts at the family check in `soloEnrollmentDesignRefusal` (`packages/server/src/lib/campaign/authority/`) and at `SavedDesignPicker` on the roster step.
+  - The unit list for a direct skirmish shows catalog units only, so a saved design has to join through a force.
+  - No test proves that a custom design reaches a co-op battle, that a battle rewinds to it, or that three people can play one through a campaign. _Where:_ `packages/engine/src/engine/InteractiveSession.recovery.ts`.
 
 ## Desktop app and data
 

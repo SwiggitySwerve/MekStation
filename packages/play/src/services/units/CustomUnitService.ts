@@ -4,8 +4,6 @@
  * CRUD operations for user-created unit variants stored in IndexedDB.
  */
 
-import { v4 as uuidv4 } from 'uuid';
-
 import {
   createSingleton,
   type SingletonFactory,
@@ -21,6 +19,7 @@ import { getSavedUnitWeightClassFromData } from '@/services/units/customUnitMeta
 import { mapRowsSkippingFailures } from '@/services/units/unitIndexMapper';
 import { Era } from '@/types/enums/Era';
 import { TechBase } from '@/types/enums/TechBase';
+import { generateUUID } from '@/utils/uuid';
 
 /**
  * Unit name entry for quick lookups
@@ -72,7 +71,7 @@ export class CustomUnitService implements ICustomUnitService {
     await this.ensureInitialized();
 
     // If overwriting, use the existing ID; otherwise generate a new one
-    const id = overwriteId || `custom-${uuidv4()}`;
+    const id = overwriteId || `custom-${generateUUID()}`;
     const unitWithId = { ...unit, id };
 
     await getIndexedDBService().put(STORES.CUSTOM_UNITS, id, unitWithId);

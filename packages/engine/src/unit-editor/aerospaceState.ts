@@ -1,3 +1,7 @@
+import type {
+  ICarriedQuirks,
+  IUnitQuirkActions,
+} from '@/types/unit/CarriedQuirks';
 import type { IUnitPublicationSource } from '@/types/unit/UnitPublication';
 import type { StoreEquipmentCollectionActions } from '@/unit-editor/equipmentStoreActions';
 /**
@@ -117,7 +121,11 @@ export function createAerospaceMountedEquipment(
  * Complete state for a single aerospace fighter
  */
 export interface AerospaceState
-  extends IUnitSaveMetadata, IUnitTechBaseIdentity, IUnitPublicationSource {
+  extends
+    IUnitSaveMetadata,
+    IUnitTechBaseIdentity,
+    IUnitPublicationSource,
+    ICarriedQuirks {
   // =========================================================================
   // Identity
   // =========================================================================
@@ -347,6 +355,7 @@ export interface AerospaceState
 export interface AerospaceActions
   extends
     UnitIdentityActions<AerospaceState>,
+    IUnitQuirkActions,
     StoreEquipmentCollectionActions<AerospaceLocation> {
   // Chassis & sub-type
   setTonnage: (tonnage: number) => void;

@@ -5,7 +5,6 @@
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { v4 as uuidv4 } from 'uuid';
 
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
@@ -18,6 +17,7 @@ import {
   unregisterStore,
 } from '@/stores/unitStoreRegistry';
 import { TechBase } from '@/types/enums/TechBase';
+import { generateUUID } from '@/utils/uuid';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
   readJsonFile: async (file: string) =>
@@ -73,7 +73,7 @@ describe('two copies of one catalog unit in the editor store registry', () => {
 describe('persisted drafts keep the mount ids they were saved with', () => {
   it('reloads a draft carrying random-UUID mount ids with those ids unchanged', () => {
     const state = loadState();
-    const oldIds = state.equipment.map(() => uuidv4());
+    const oldIds = state.equipment.map(() => generateUUID());
     const store = createUnitFromFullState({
       ...state,
       equipment: state.equipment.map((mount, i) => ({

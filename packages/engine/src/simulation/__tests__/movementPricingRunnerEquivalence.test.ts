@@ -1,4 +1,4 @@
-import { v4 as uuid } from 'uuid';
+import { generateUUID } from '@/utils/uuid';
 
 import type { ISimulationRunResult } from '../runner/types';
 
@@ -8,13 +8,16 @@ import { referenceMoveCandidates } from './movementPricingReference.test-helpers
 
 // Control only the unseeded envelope UUID source. Resetting its call count
 // before each run keeps IDs comparable and still detects extra/reordered IDs.
-jest.mock('uuid', () => {
-  const v4 = jest.fn<string, []>();
-  v4.mockImplementation(
+jest.mock('@/utils/uuid', () => {
+  const generate = jest.fn<string, []>();
+  generate.mockImplementation(
     () =>
-      `00000000-0000-4000-8000-${v4.mock.calls.length.toString(16).padStart(12, '0')}`,
+      `00000000-0000-4000-8000-${generate.mock.calls.length.toString(16).padStart(12, '0')}`,
   );
-  return { v4 };
+  return {
+    ...jest.requireActual<typeof import('@/utils/uuid')>('@/utils/uuid'),
+    generateUUID: generate,
+  };
 });
 
 /**
@@ -71,7 +74,7 @@ describe('runner events and outcomes match the old candidate implementation', ()
       unitCount: { player: 1, opponent: 1 },
     },
   ])('seed $seed', (config) => {
-    jest.mocked(uuid).mockClear();
+    jest.mocked(generateUUID).mockClear();
     const current = new SimulationRunner(config.seed, undefined, {
       longGameTurns: 1,
     }).run(config);
@@ -79,7 +82,7 @@ describe('runner events and outcomes match the old candidate implementation', ()
       .spyOn(MoveAI.prototype, 'getValidMoves')
       .mockImplementation(referenceMoveCandidates);
     try {
-      jest.mocked(uuid).mockClear();
+      jest.mocked(generateUUID).mockClear();
       const reference = new SimulationRunner(config.seed, undefined, {
         longGameTurns: 1,
       }).run(config);

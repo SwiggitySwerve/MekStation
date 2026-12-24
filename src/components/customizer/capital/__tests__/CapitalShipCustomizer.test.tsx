@@ -1,27 +1,19 @@
-import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
-import { getRecordSheetService } from '@/services/printing/RecordSheetService';
-import { PaperSize } from '@/types/printing';
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import * as fs from 'fs';
 /**
  * UL-14: capital ships open read-only. Real catalog definitions open through
  * the library path, then the customizer router mounts the read-only capital
  * shell (never the mech shell), with BV labelled by its calculation scope.
  */
-jest.mock('jspdf', () => ({
-  jsPDF: jest.fn().mockImplementation(() => ({
-    addImage: jest.fn(),
-    save: jest.fn(),
-  })),
-}));
-
-import { render, screen, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
-import * as fs from 'fs';
 import * as path from 'path';
 import React from 'react';
 
 import { getLibrarySaveDisabledReason } from '@/components/customizer/tabs/MultiUnitTabsUnitState';
 import { loadUnitIntoTab } from '@/components/customizer/tabs/useMultiUnitTabsController.helpers';
 import { UnitTypeRouter } from '@/components/customizer/UnitTypeRouter';
+import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
+import { getRecordSheetService } from '@/services/printing/RecordSheetService';
 import {
   getCanonicalUnitService,
   resetCanonicalUnitService,
@@ -35,6 +27,7 @@ import { UnsupportedUnitConfigurationError } from '@/services/units/unitLoaderSe
 import { getAerospaceStore } from '@/stores/aerospaceStoreRegistry';
 import { getUnitStore } from '@/stores/unitStoreRegistry';
 import { useTabManagerStore, type TabInfo } from '@/stores/useTabManagerStore';
+import { PaperSize } from '@/types/printing';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 jest.mock('@/stores/UnitStoreProvider', () => ({

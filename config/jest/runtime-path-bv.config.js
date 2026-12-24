@@ -18,7 +18,8 @@ module.exports = {
   testEnvironment: 'jsdom',
   moduleNameMapper: {
     '^@/(.*)$': SOURCE_ROOTS.map((root) => `<rootDir>/${root}/$1`),
-    '^.+\\.module\\.(css|sass|scss)$': 'identity-obj-proxy',
+    '^.+\\.module\\.(css|sass|scss)$':
+      '<rootDir>/config/jest/css-module-proxy.js',
   },
   transform: {
     '^.+\\.(ts|tsx|js|jsx)$': [
@@ -33,8 +34,6 @@ module.exports = {
       },
     ],
   },
-  transformIgnorePatterns: [
-    'node_modules/(?!(react-dnd|dnd-core|@react-dnd|react-dnd-html5-backend|react-window)/)',
-  ],
+  transformIgnorePatterns: ['node_modules/(?!react-window/)'],
   testTimeout: 1800000,
 };

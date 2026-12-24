@@ -1,8 +1,13 @@
-import { cleanup, render, screen, within } from '@testing-library/react';
+import {
+  cleanup,
+  prettyDOM,
+  render,
+  screen,
+  within,
+} from '@testing-library/react';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { format, plugins } from 'pretty-format';
 
 import DetailPage from '@/pages/compendium/units/[id]';
 
@@ -158,9 +163,12 @@ it.each([
   );
   // Compare the complete DOM; the pinned-source changes above were isolated
   // against the old inputs under this same renderer before updating hashes.
-  const dom = format(view.container, {
-    plugins: [plugins.DOMElement, plugins.DOMCollection],
-  });
+  const dom = String(
+    prettyDOM(view.container, Infinity, {
+      highlight: false,
+      filterNode: () => true,
+    }),
+  );
   expect(createHash('sha256').update(dom).digest('hex')).toBe(hash);
 });
 

@@ -12,11 +12,11 @@
  */
 
 import { fireEvent, render, screen } from '@testing-library/react';
-import { axe } from 'jest-axe';
 import React from 'react';
 
 import type { IPendingProposal } from '@/lib/multiplayer/server/CampaignGmArbiter';
 
+import { axe } from '@/__tests__/helpers/axe';
 import { HostGmReviewSurface } from '@/components/campaign/coop/HostGmReviewSurface';
 import { deriveGmLifecyclePosture } from '@/lib/campaign/lifecycle/campaignLifecycleState';
 
