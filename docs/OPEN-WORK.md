@@ -174,7 +174,7 @@ Take an item off when it is built. Add one when you leave something undone.
   - The unit list for a direct skirmish shows catalog units only, so a saved design has to join through a force.
   - No test proves that three people can play a custom design through a campaign.
 
-- **97 groups of equipment still look the same in a list.** 64 groups are two catalog records of one item, which mostly differ in rules level or year; one record of each should go, its id kept as another name. 33 groups are a battle armor weapon beside the 'Mech or infantry weapon of the same name; they need a badge for the unit type. _Where:_ all named in `STILL_ALIKE` in `src/components/customizer/equipment/__tests__/EquipmentLookalikes.test.tsx`.
+- **Three battle armor launchers still have two catalog records.** Clan LRM 5 (OS), SRM 2 (OS) and SRM 3 (OS): `balrm5-os` and `clbalrm5-os-registry`, `basrm2-os` and `clbasrm2-os-registry`, `basrm3-os` and `clbasrm3-os-registry`. Retire one of each as the other 64 were; the steps are in `packages/engine/src/services/equipment/RULES.md`. _Where:_ `STILL_ALIKE` in `src/components/customizer/equipment/__tests__/EquipmentLookalikes.test.tsx`.
 - **Large engines have no introduction year of their own.** MegaMek gives an engine above rating 400 its own dates (`Engine.java:815-931`); the year check uses those of the normal engine. _Where:_ `BattleMechIntroductionYear.ts`.
 - **The engine rating rule never sees the rating.** It looks for a number in the engine's name, which has none. The editor cannot set a wrong rating; an imported file can. _Where:_ `VAL-BM-002` in `packages/engine/src/services/validation/rules/battlemech/BattleMechRules.ts`.
 - **The record sheet shows no armor rows for aircraft, battle armor, ProtoMechs or platoons.**
