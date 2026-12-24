@@ -1,6 +1,6 @@
 /**
  * coop-guest-proposal parity spec (umbrella 19.4) — loads the
- * hand-authored co-op GUEST pack via `loadCampaignPack` and hard-asserts
+ * co-op GUEST pack via `loadCampaignPack` and hard-asserts
  * the invariant the pack exists to create: on a campaign carrying a guest
  * `coopSession`, the guest proposal surface and the sync posture banner it
  * carries actually mount at the target route. Blocking `expect`s only — no
@@ -9,9 +9,6 @@
  * A SECOND pack is required rather than a mode flag on the host one:
  * `coopSession.mode` is single-valued per campaign, and the two surfaces
  * split on it. One campaign cannot be both.
- *
- * Hand-authored for the same reason as its host sibling — see that spec's
- * header for why neither sanctioned minter can produce these.
  */
 
 import { expect, test } from '@playwright/test';
