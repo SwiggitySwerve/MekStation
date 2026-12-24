@@ -24,6 +24,7 @@ import {
   PLATOON_LOCATION,
   trooperIndexOf,
 } from '../infantry/smallUnitLocations';
+import { hasSPA } from '../spaModifiers/canonicalize';
 import { swarmHostId } from './swarm';
 
 function livingTroopers(log: ICombatLog, squadId: string): string[] {
@@ -253,7 +254,9 @@ export function swarmerFlies(unit: IGameUnit | undefined): boolean {
     unit?.battleArmorInit?.flies === true ||
     unit?.battleArmorInit?.motion === 'vtol' ||
     unit?.infantryInit?.motionType === SquadMotionType.VTOL ||
-    (unit?.infantryInit?.movement.jumpMP ?? 0) > 0
+    (unit?.infantryInit !== undefined &&
+      (unit.infantryInit.movement.jumpMP > 0 ||
+        hasSPA(unit.abilities ?? [], 'pl_flight')))
   );
 }
 
