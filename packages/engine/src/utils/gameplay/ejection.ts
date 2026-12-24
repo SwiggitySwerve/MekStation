@@ -1,4 +1,6 @@
 import type {
+  IGameCreatedPayload,
+  IGameState,
   Facing,
   IEnvironmentalConditions,
   IGameEvent,
@@ -10,9 +12,11 @@ import type {
 import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
 
 import { CockpitType } from '@/types/construction/CockpitType';
+import { GameEventType } from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
+import { AUTO_EJECT_OFF } from './autoEjectOff';
 import { isRepresentedAerospaceAirborne } from './combatAirborne';
 import {
   PILOT_DEATH_WOUND_THRESHOLD,
@@ -23,7 +27,8 @@ import { createPilotHitEvent, createUnitEjectedEvent } from './gameEvents';
 import { hexNeighbor } from './hexMath';
 import { maximumBuildingHeight } from './lineOfSight.terrain';
 import { UNIT_QUIRK_IDS, hasQuirk } from './quirkModifiers/catalog';
-import { effectiveSessionGrid, terrainFeaturesAt } from './sessionTerrain';
+import { createGridFromHexTerrain, terrainFeaturesAt } from './sessionTerrain';
+import { applyTerrainOverridesToGrid } from './terrainState';
 import { getUnitOperability } from './unitOperability';
 
 /**
@@ -206,21 +211,55 @@ export function resolveEjection(
   };
 }
 
+/**
+ * Whether an explosion inside this unit fires the seat: a 'Mech without CASE
+ * whose pilot is still aboard (Game.java:1541-1549,
+ * TWDamageManager.java:780-787).
+ */
+export function ejectsWhenExploding(
+  unit: IUnitGameState,
+  optionalRules: readonly string[] | undefined,
+): boolean {
+  return (
+    unit.autoEject === true &&
+    !optionalRules?.includes(AUTO_EJECT_OFF) &&
+    getUnitOperability(unit).onField &&
+    hasEjectionSystem(unit)
+  );
+}
+
+/** The ground and the weather the battle recorded, as they are now. */
+export function recordedBattlefield(
+  events: readonly IGameEvent[],
+  state: IGameState,
+): Pick<IEjectionInput, 'conditions' | 'grid'> {
+  const [opening] = events;
+  if (opening?.type !== GameEventType.GameCreated) return {};
+  const { config, hexTerrain } = opening.payload as IGameCreatedPayload;
+  return {
+    conditions: config.environmentalConditions,
+    grid: applyTerrainOverridesToGrid(
+      createGridFromHexTerrain(config.mapRadius, hexTerrain ?? []),
+      state.terrainOverrides,
+    ),
+  };
+}
+
 /** The events of a unit's ejection in a session; none when it cannot. */
 export function ejectionEvents(
   session: ICombatLog,
   unitId: string,
-  input: Pick<IEjectionInput, 'd6Roller' | 'grid' | 'reason'>,
+  input: Pick<IEjectionInput, 'd6Roller' | 'reason'>,
 ): readonly IGameEvent[] {
   const { phase, turn, units } = session.currentState;
   const unit = units[unitId];
+  const recorded = recordedBattlefield(session.events, session.currentState);
   const ejection =
     unit &&
     resolveEjection(unit, {
+      ...recorded,
       ...input,
       turn,
-      grid: effectiveSessionGrid(session, input.grid),
-      conditions: session.config.environmentalConditions,
     });
   if (!ejection) return [];
   const { ejected, pilotHit } = ejection;

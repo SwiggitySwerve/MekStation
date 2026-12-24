@@ -794,6 +794,7 @@ export const gameUnitSchema = z
       )
       .optional(),
     partialWingJumpBonus: finiteNumber.optional(),
+    autoEject: z.boolean().optional(),
     leftLegHasTalons: z.boolean().optional(),
     rightLegHasTalons: z.boolean().optional(),
     leftArmHasTalons: z.boolean().optional(),

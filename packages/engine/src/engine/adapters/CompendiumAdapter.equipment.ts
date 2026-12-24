@@ -135,8 +135,14 @@ export function mekEquipment(
   fullUnit: IFullUnit,
   manifest: CriticalSlotManifest | undefined,
 ): ConstructionFacts {
+  const caseProtection = hydrateCASEProtectionFromFullUnit(fullUnit);
   return stated({
-    caseProtection: hydrateCASEProtectionFromFullUnit(fullUnit),
+    caseProtection,
+    // Set to fire only without CASE of any kind (Game.java:1548). An
+    // IndustrialMech has a seat only when it mounts one (Mek.java:4695-4703).
+    autoEject:
+      caseProtection === undefined &&
+      (!hasIndustrialStructure(fullUnit) || mounts(fullUnit, 'ejectionseat')),
     hasMASC: hydrateHasMASCFromFullUnit(fullUnit),
     hasStealthArmor: hydrateHasStealthArmorFromFullUnit(fullUnit),
     hasSupercharger: hydrateHasSuperchargerFromFullUnit(fullUnit),

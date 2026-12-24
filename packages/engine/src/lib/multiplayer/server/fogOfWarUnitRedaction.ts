@@ -67,6 +67,7 @@ const UNIT_FIELDS = {
   armorTypeByLocation: 'owner',
   c3Equipment: 'owner',
   caseProtection: 'owner',
+  autoEject: 'owner',
   cockpitType: 'owner',
   criticalSlotManifest: 'owner',
   crewFatigue: 'owner',

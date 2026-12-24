@@ -69,7 +69,7 @@ export function runHeatPhase(options: {
 
   for (const unitId of Object.keys(currentState.units)) {
     const unit = entryAt(currentState.units, unitId);
-    if (unit.destroyed) {
+    if (unit.destroyed || unit.hasEjected) {
       continue;
     }
 

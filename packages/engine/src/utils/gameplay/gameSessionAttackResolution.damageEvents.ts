@@ -415,8 +415,10 @@ export function emitPilotAndDestructionEvents<Log extends ICombatLog>(input: {
 }): Log {
   let currentSession = input.session;
   const pilotDamage = input.damageResult.result.pilotDamage;
+  const crewLeft =
+    currentSession.currentState.units[input.targetId]?.hasEjected === true;
 
-  if (pilotDamage) {
+  if (pilotDamage && !crewLeft) {
     currentSession = appendEvent(
       currentSession,
       createPilotHitEvent(

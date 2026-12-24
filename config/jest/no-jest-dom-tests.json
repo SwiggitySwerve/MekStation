@@ -62,6 +62,7 @@
   "packages/engine/src/engine/__tests__/aiMovement.opponents.test.ts",
   "packages/engine/src/engine/__tests__/aiMovementPlanning.pendingReserves.test.ts",
   "packages/engine/src/engine/__tests__/attackContext.test.ts",
+  "packages/engine/src/engine/__tests__/automaticEjection.scenario.test.ts",
   "packages/engine/src/engine/__tests__/battleUnitFields.test.ts",
   "packages/engine/src/engine/__tests__/catalogAimDamage.scenario.test.ts",
   "packages/engine/src/engine/__tests__/catalogAimedShots.scenario.test.ts",

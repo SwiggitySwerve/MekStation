@@ -426,7 +426,6 @@ function translateEject(
     ok: true,
     events: ejectionEvents(session, payload.unitId, {
       reason: 'player_declared',
-      grid: authority.grid ?? authority.movementGrid,
       d6Roller: d6RollerFromDice(authority.diceRoller),
     }),
   };

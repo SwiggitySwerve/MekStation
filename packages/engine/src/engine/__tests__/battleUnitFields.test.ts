@@ -122,6 +122,7 @@ const SOURCE = {
     unit: `${MEKS}/3-succession-wars/standard/Titan TI-1Ak 'Highshooter'`,
   },
   caseProtection: { unit: `${MEKS}/1-age-of-war/advanced/Guillotine GLT-3N` },
+  autoEject: { unit: ATLAS },
   weaponFirepowerById: { unit: ATLAS },
   weaponLocationById: { unit: ATLAS },
   capacitorWeaponIds: { unit: 'vehicles/Goblin Medium Tank X' },

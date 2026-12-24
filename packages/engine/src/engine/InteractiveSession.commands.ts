@@ -417,7 +417,6 @@ export function ejectInteractiveSessionUnit(
 
   const events = ejectionEvents(session, unitId, {
     reason: 'player_declared',
-    grid: context.grid,
     d6Roller: d6RollerForInteractiveSessionResolvers(context),
   });
   if (events.length === 0) return;

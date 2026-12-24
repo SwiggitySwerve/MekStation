@@ -24,6 +24,7 @@ import {
   PILOT_DEATH_WOUND_THRESHOLD,
   resolvePilotConsciousnessCheck,
 } from './damage';
+import { ejectionEvents, ejectsWhenExploding } from './ejection';
 import {
   createAmmoConsumedEvent,
   createAmmoExplosionEvent,
@@ -234,7 +235,8 @@ function appendExplosionPilotDamage<Log extends ICombatLog>(
   d6Roller: D6Roller,
 ): { readonly session: Log; readonly pilotDestroyed: boolean } {
   const unit = session.currentState.units[unitId];
-  if (!unit) {
+  // A crew that has left takes no more hits (TWGameManager.java:19004).
+  if (!unit || unit.hasEjected) {
     return { session, pilotDestroyed: false };
   }
 
@@ -394,7 +396,11 @@ export function appendDumpingAmmoExplosions<Log extends ICombatLog>(input: {
   );
 }
 
-/** What an explosion does from inside: damage, criticals, then pilot hits. */
+/**
+ * What an explosion does from inside: damage, criticals, then pilot hits. With
+ * an automatic seat the pilot is hit first and leaves before the damage
+ * (TWGameManager.java:24690-24712, TWDamageManager.java:780-787).
+ */
 function appendInternalExplosion<Log extends ICombatLog>(
   session: Log,
   unitId: string,
@@ -406,8 +412,27 @@ function appendInternalExplosion<Log extends ICombatLog>(
   rollCriticals = true,
 ): Log {
   const turn = session.currentState.turn;
+  const hurt = (log: Log) =>
+    appendExplosionPilotDamage(
+      log,
+      unitId,
+      totalDamage,
+      caseProtection,
+      phase,
+      d6Roller,
+    );
+  const seatFires = ejectsWhenExploding(
+    entryAt(session.currentState.units, unitId),
+    session.config.optionalRules,
+  );
+  const first = seatFires ? hurt(session) : { session, pilotDestroyed: false };
   const cascade = appendExplosionDamageCascade(
-    session,
+    seatFires
+      ? ejectionEvents(first.session, unitId, {
+          reason: 'automatic',
+          d6Roller,
+        }).reduce(appendEvent<Log>, first.session)
+      : session,
     unitId,
     location,
     totalDamage,
@@ -415,14 +440,9 @@ function appendInternalExplosion<Log extends ICombatLog>(
     d6Roller,
     rollCriticals,
   );
-  const pilot = appendExplosionPilotDamage(
-    cascade.session,
-    unitId,
-    totalDamage,
-    caseProtection,
-    phase,
-    d6Roller,
-  );
+  const pilot = seatFires
+    ? { session: cascade.session, pilotDestroyed: first.pilotDestroyed }
+    : hurt(cascade.session);
   if (!cascade.unitDestroyed && !pilot.pilotDestroyed) return pilot.session;
 
   return appendUnitDestroyedEvent(pilot.session, {
