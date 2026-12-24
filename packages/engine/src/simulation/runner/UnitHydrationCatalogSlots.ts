@@ -1,5 +1,6 @@
-/** Critical slot counts the weapon catalog gives, read by slot text or mount. */
 import { WEAPON_CATALOG_FILES } from '@/utils/construction/equipmentBVCatalogData';
+/** Critical slot counts the weapon catalog gives, read by slot text or mount. */
+import { TRAILING_SLOT_TAG_REGEX } from '@/utils/gameplay/criticalSlotMarkers';
 
 import type { IWeapon } from '../ai/types';
 
@@ -9,8 +10,6 @@ import {
   runtimeWeaponCatalogId,
   stripCriticalSlotRearMarker,
 } from './UnitHydrationText';
-
-export const TRAILING_SLOT_TAG_REGEX = /\s*\((?:omnipod|armored|split)\)\s*$/i;
 
 interface ICatalogWeaponSlotIndex {
   readonly exactId: ReadonlyMap<string, number>;

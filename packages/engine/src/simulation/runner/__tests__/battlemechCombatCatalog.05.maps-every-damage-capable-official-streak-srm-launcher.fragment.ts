@@ -71,31 +71,25 @@ it('keeps any zero-damage Streak variant visible as a catalog data gap', () => {
   );
 });
 
-it('maps official ordinary AC, UAC, RAC, LB-X, and MML catalog weapons into AI firing modes', () => {
+it('maps official UAC, RAC, LB-X, and MML catalog weapons into AI firing modes', () => {
   const multiModeFamilies = [
-    {
-      ids: ['ac-2', 'ac-5', 'ac-10', 'ac-20'],
-      kind: 'rate-of-fire',
-      defaultModeId: 'single',
-      modeIds: ['single', 'rapid-fire'],
-    },
     {
       ids: EXPECTED_MULTI_MODE_SPECIAL_WEAPON_FAMILY_IDS['ultra-ac'],
       kind: 'rate-of-fire',
-      defaultModeId: 'single',
-      modeIds: ['single', 'double'],
+      defaultModeId: 'Direct',
+      modeIds: ['Direct', 'Burst2'],
     },
     {
       ids: EXPECTED_MULTI_MODE_SPECIAL_WEAPON_FAMILY_IDS['rotary-ac'],
       kind: 'rate-of-fire',
-      defaultModeId: 'rof-1',
-      modeIds: ['rof-1', 'rof-2', 'rof-3', 'rof-4', 'rof-5', 'rof-6'],
+      defaultModeId: 'Direct',
+      modeIds: ['Direct', 'Burst2', 'Burst3', 'Burst4', 'Burst5', 'Burst6'],
     },
     {
       ids: EXPECTED_MULTI_MODE_SPECIAL_WEAPON_FAMILY_IDS['lb-x-ac'],
       kind: 'cluster-slug',
-      defaultModeId: 'slug',
-      modeIds: ['slug', 'cluster'],
+      defaultModeId: 'Direct',
+      modeIds: ['Direct', 'Cluster'],
     },
     {
       ids: EXPECTED_MULTI_MODE_SPECIAL_WEAPON_FAMILY_IDS.mml,
@@ -121,31 +115,12 @@ it('maps official ordinary AC, UAC, RAC, LB-X, and MML catalog weapons into AI f
   }
 });
 
-it('authors ordinary AC catalog rows with represented TacOps rapid-fire modes', () => {
+it('gives an ordinary autocannon one way to fire', () => {
+  // Rapid fire is a Tactical Operations option, off by default
+  // (GameOptions.java:222).
   for (const weaponId of ['ac-2', 'ac-5', 'ac-10', 'ac-20']) {
-    const catalogWeapon = weaponLookup(weaponId);
-    expect(catalogWeapon).not.toBeNull();
-    if (!catalogWeapon) continue;
-
-    const aiWeapon = toAIWeapon(catalogWeapon, 0);
-    expect(aiWeapon.firingModes).toMatchObject({
-      kind: 'rate-of-fire',
-      defaultModeId: 'single',
-      modes: [
-        {
-          id: 'single',
-          damage: aiWeapon.damage,
-          heat: aiWeapon.heat,
-          shotsPerTurn: 1,
-        },
-        {
-          id: 'rapid-fire',
-          damage: aiWeapon.damage * 2,
-          heat: aiWeapon.heat * 2,
-          shotsPerTurn: 2,
-        },
-      ],
-    });
+    const catalogWeapon = weaponLookup(weaponId) as ICatalogWeaponStats;
+    expect(toAIWeapon(catalogWeapon, 0).firingModes).toBeUndefined();
   }
 });
 
@@ -166,7 +141,7 @@ it('lets hydrated special-mode weapons participate in AI mode selection', () => 
       true,
     ),
   ).toMatchObject({
-    modeId: 'double',
+    modeId: 'Burst2',
     // Two 5-point shots land 51/36 hits on average.
     effectiveDamage: expect.closeTo((5 * 51) / 36, 10),
     effectiveHeat: 2,
@@ -184,7 +159,7 @@ it('lets hydrated special-mode weapons participate in AI mode selection', () => 
       true,
     ),
   ).toMatchObject({
-    modeId: 'rof-6',
+    modeId: 'Burst6',
     // Six 5-point shots land 4 hits on average.
     effectiveDamage: expect.closeTo(20, 10),
     effectiveHeat: 6,
@@ -202,7 +177,7 @@ it('lets hydrated special-mode weapons participate in AI mode selection', () => 
       },
       true,
     ).modeId,
-  ).toBe('cluster');
+  ).toBe('Cluster');
 
   expect(
     selectWeaponMode(

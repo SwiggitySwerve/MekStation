@@ -1,7 +1,10 @@
 import type { IUnitGameState } from '@/types/gameplay/GameSessionInterfaces';
 
 import { CATALOG_TO_RUNNER_LOC } from '@/simulation/runner/UnitHydrationLocations';
-import { specialArmorFor } from '@/utils/gameplay/damage/specialArmor';
+import {
+  hitKindArmorFor,
+  specialArmorFor,
+} from '@/utils/gameplay/damage/specialArmor';
 import { heatArmorFor } from '@/utils/gameplay/damage/targetHeat';
 
 function toLowerLocation(upperKey: string): string {
@@ -42,7 +45,8 @@ export function recordedArmorTypes(
 ): Pick<IUnitGameState, 'armorTypeByLocation'> {
   return types &&
     Object.values(types).some(
-      (type) => specialArmorFor(type) || heatArmorFor(type),
+      (type) =>
+        specialArmorFor(type) || hitKindArmorFor(type) || heatArmorFor(type),
     )
     ? { armorTypeByLocation: types }
     : {};

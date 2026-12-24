@@ -151,14 +151,17 @@ describe('AITierRegistry', () => {
   });
 
   describe('resource block — lower tiers disable resource planning', () => {
-    it.each(['Green', 'Regular'] as const)(
-      'tier %s is fully inert (zeroed weights, no lookahead, no modes)',
-      (tier) => {
+    it.each([
+      ['Green', false],
+      ['Regular', true],
+    ] as const)(
+      'tier %s has zeroed weights and no lookahead; picks fire modes: %s',
+      (tier, picksModes) => {
         const r = resolveResourceParameters(getTierParameters(tier));
         expect(r.heatLookaheadTurns).toBe(0);
         expect(r.ammoConservationWeight).toBe(0);
         expect(r.critSeekingWeight).toBe(0);
-        expect(r.weaponModeSelection).toBe(false);
+        expect(r.weaponModeSelection).toBe(picksModes);
       },
     );
   });

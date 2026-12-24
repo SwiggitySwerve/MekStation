@@ -20,6 +20,20 @@ export type BipedCombatLocation =
  */
 export type CombatLocation = BipedCombatLocation | 'center_leg';
 
+/** What a player may aim at on a 'Mech, in the order a player reads them. */
+export const AIMED_LOCATIONS = [
+  'head',
+  'center_torso',
+  'left_torso',
+  'right_torso',
+  'left_arm',
+  'right_arm',
+  'left_leg',
+  'right_leg',
+  'center_leg',
+] as const;
+export type AimedLocation = (typeof AIMED_LOCATIONS)[number];
+
 /**
  * Per-location numeric values (armor or internal structure) for a BattleMech.
  * Standard locations are required; Tripod `'center_leg'` is optional so bipeds

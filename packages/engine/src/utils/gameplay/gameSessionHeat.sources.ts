@@ -45,6 +45,10 @@ import {
   combatComputerCooling,
   getWeaponQuirks,
 } from './quirkModifiers';
+import {
+  radicalHeatSinkCooling,
+  radicalHeatSinkDamageHeat,
+} from './radicalHeatSinks';
 
 interface HeatSourceTotals {
   readonly heatFromMovement: number;
@@ -182,6 +186,7 @@ function firingHeatForUnit(
 
   return (
     heatFromWeapons +
+    radicalHeatSinkDamageHeat(context.unitState, heatFromWeapons > 0) +
     ppcCapacitorHeat(context.unitState) +
     vibrobladeHeat(context.unitState)
   );
@@ -293,6 +298,11 @@ function calculateHeatDissipation(
       context.options?.criticalManifestsByUnit?.get(context.unitId) ??
         context.unitState.criticalSlotManifest,
       context.options?.environmentalConditions ?? battleConditions,
+    ) +
+    radicalHeatSinkCooling(
+      context.unitState,
+      (context.unit.heatSinks ?? BASE_HEAT_SINKS) -
+        (context.unitState.componentDamage?.heatSinksDestroyed ?? 0),
     );
   const waterDepth =
     context.options?.getWaterDepth !== undefined

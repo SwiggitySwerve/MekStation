@@ -26,6 +26,7 @@ import {
 } from 'zustand';
 
 import type { InteractiveSession } from '@/engine/GameEngine';
+import type { AimedLocation } from '@/types/gameplay/CombatLocationTypes';
 import type { IRuntimeMovementStateChangedPayload } from '@/types/gameplay/GameSessionMovementEvents';
 import type { VehicleTurret } from '@/utils/gameplay/vehicleTurretLifecycle';
 
@@ -35,6 +36,7 @@ import {
   clearAttackIntentReducer,
   focusTargetReducer,
   INITIAL_ATTACK_INTENT_STATE,
+  setAimedLocationReducer,
   setAssignmentModeReducer,
   setComposedTwistReducer,
   toggleWeaponAssignmentReducer,
@@ -49,6 +51,7 @@ import {
   popWaypointReducer,
   removeIntentItemReducer,
   resetCompositionReducer,
+  setBackwardReducer,
   setFinalFacingReducer,
 } from '@/lib/battle-session/planning/movementIntent';
 import {
@@ -333,6 +336,8 @@ interface GameplayActions {
     finalFacingMpCost: number,
     startFacing?: Facing,
   ) => void;
+  /** Compose a backward walk, or go back to moving forwards. */
+  setBackward: (backward: boolean) => void;
   resetComposition: () => void;
   /** Record the explicit player Lock-In choice (never auto-picked). */
   lockIn: (mode: MovementType) => void;
@@ -356,6 +361,8 @@ interface GameplayActions {
   undoLastWeapon: () => void;
   setAssignmentMode: (weaponId: string, mode: WeaponFireMode) => void;
   setComposedTwist: (twist: Facing | null, turret?: VehicleTurret) => void;
+  /** Aim at one location of a target; null stops aiming. */
+  setAimedLocation: (targetId: string, location: AimedLocation | null) => void;
   clearAttackIntent: () => void;
   /** Fire: commit the composed twist + volley atomically, then reset. */
   commitComposedVolley: () => void;
@@ -687,6 +694,10 @@ const gameplayStateCreator: StateCreator<GameplayStore> = (set, get) => ({
         startFacing,
       ),
     })),
+  setBackward: (backward) =>
+    set((state) => ({
+      movementIntent: setBackwardReducer(state.movementIntent, backward),
+    })),
   resetComposition: () => set({ movementIntent: resetCompositionReducer() }),
   lockIn: (mode) =>
     set((state) => ({
@@ -726,6 +737,7 @@ const gameplayStateCreator: StateCreator<GameplayStore> = (set, get) => ({
         facing: declaration.facing,
         movementType: declaration.movementType,
         path: declaration.path,
+        backward: declaration.backward,
       },
     });
     if (commitPlannedMovementLogic(get, set)) {
@@ -767,6 +779,14 @@ const gameplayStateCreator: StateCreator<GameplayStore> = (set, get) => ({
   setComposedTwist: (twist, turret) =>
     set((state) => ({
       attackIntent: setComposedTwistReducer(state.attackIntent, twist, turret),
+    })),
+  setAimedLocation: (targetId, location) =>
+    set((state) => ({
+      attackIntent: setAimedLocationReducer(
+        state.attackIntent,
+        targetId,
+        location,
+      ),
     })),
   clearAttackIntent: () => set({ attackIntent: clearAttackIntentReducer() }),
   commitComposedVolley: () => commitComposedVolleyLogic(get, set),

@@ -46,6 +46,12 @@ export function selectedPunchArmDestroyed(
   return attackerLocationDestroyed(input, selectedArmLocation(input));
 }
 
+/** A raised shield on the punching arm (PunchAttackAction.java:206). */
+export function selectedArmShieldRaised(input: IPhysicalAttackInput): boolean {
+  const arm = selectedArmLocation(input);
+  return input.raisedShieldArms?.some((raised) => raised === arm) === true;
+}
+
 /** Cargo carried on the arm selected for the attack. */
 export function selectedArmCarryingCargo(input: IPhysicalAttackInput): boolean {
   if (input.limb === 'leftArm' || input.arm === 'left') {
@@ -208,6 +214,14 @@ export function anyKickLegDestroyed(input: IPhysicalAttackInput): boolean {
   return (
     attackerLocationDestroyed(input, 'left_leg') ||
     attackerLocationDestroyed(input, 'right_leg')
+  );
+}
+
+/** A quad's front legs, which are in its arm locations. */
+export function anyFrontLegDestroyed(input: IPhysicalAttackInput): boolean {
+  return (
+    attackerLocationDestroyed(input, 'left_arm') ||
+    attackerLocationDestroyed(input, 'right_arm')
   );
 }
 

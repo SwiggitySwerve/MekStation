@@ -20,6 +20,7 @@ import {
   applyHeatAmmoExplosions,
   applyHeatCriticalDamage,
   applyHeatPilotDamage,
+  applyHeatRadicalSinks,
   applyHeatShutdownCheck,
   applyHeatStartup,
   commitHeatPhaseUnit,
@@ -81,7 +82,11 @@ export function runHeatPhase(options: {
       accounting,
     });
 
-    let heatPhaseUnit = accounting.unitAfterHeatAccounting;
+    let heatPhaseUnit = applyHeatRadicalSinks({
+      unit: accounting.unitAfterHeatAccounting,
+      turn: currentState.turn,
+      emission,
+    });
     const action = getHeatStartupShutdownAction(
       heatPhaseUnit,
       accounting.newHeat,

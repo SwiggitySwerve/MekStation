@@ -560,6 +560,8 @@ describe('AttackAI shot-planning parity (Phase 2 Seam 3)', () => {
         position: { q: 0, r: 0 },
         facing: Facing.South,
         weapons: [laser, torpedo],
+        // A torpedo launcher is a missile launcher and needs rounds to fire.
+        ammo: { 'srt-6': 15 },
       });
       const target = makeUnit({
         unitId: 't-water',

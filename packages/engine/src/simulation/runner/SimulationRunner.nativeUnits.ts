@@ -24,6 +24,7 @@ import {
 } from '@/types/gameplay';
 import { formatUnitReference } from '@/types/unit/UnitIndex';
 import { isAerospaceUnitType } from '@/utils/construction/aerospace/aerospaceBVUnitAdapter';
+import { isArmorPiercingBin } from '@/utils/gameplay/armorPiercing';
 import { roll2d6 } from '@/utils/gameplay/diceTypes';
 import { applyEvent, createInitialUnitState } from '@/utils/gameplay/gameState';
 import { applyHeatChange } from '@/utils/gameplay/gameState/damageResolution';
@@ -175,6 +176,10 @@ export function tryResolveNativeRunnerHit(
     targetId: options.targetId,
     weaponId: options.weaponId,
     weaponData,
+    // An armor-piercing round rolls its own critical, so the hit must know it.
+    ...(isArmorPiercingBin(options.roundBin) && {
+      ammoBinId: options.roundBin?.binId,
+    }),
     targetState,
     attackerState: currentState.units[options.unitId],
     attackRollTotal: options.attackRoll,

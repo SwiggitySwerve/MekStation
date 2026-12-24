@@ -29,6 +29,7 @@ import { appendMovementBoosterChecks } from '@/utils/gameplay/movementBoosterChe
 import type { IMovementEvent } from '../../ai/AIPlayerEvents';
 import type { IWeapon } from '../../ai/types';
 
+import { shouldClearRotaryJams } from '../../ai/AIUnitOrders';
 import { requestAIMovement, type IAIPlayer } from '../../ai/IAIPlayer';
 import { applyMovementEvent } from '../SimulationRunnerState';
 import {
@@ -45,6 +46,7 @@ import {
 } from './movementStandUp';
 import { applyRunnerCombatLog } from './runnerUnitFall';
 import { createGameEvent } from './utils';
+import { orderJamCleared } from './weaponAttackJams';
 
 type MovementUnit = IGameState['units'][string];
 type MovementCommandPayload = IMovementEvent['payload'];
@@ -87,6 +89,8 @@ export function runMovementUnitTurn(
   } = options;
   const unit = currentState.units[unitId];
   if (!unit || shouldSkipMovementUnit(unit)) return currentState;
+  if (shouldClearRotaryJams(unit, weaponsByUnit?.get(unitId) ?? []))
+    return orderJamCleared(currentState, events, gameId, unitId);
 
   // Prior activations can change both the origin and the occupants of a route.
   const grid = gridWithUnitOccupants(

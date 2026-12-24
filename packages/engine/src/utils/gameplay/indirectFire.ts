@@ -435,8 +435,10 @@ function indirectWeaponKind(
   if (type.includes('streak')) return undefined;
   // ThunderboltWeapon.java and CLIATMWeapon.java set F_INDIRECT_FIRE; the
   // iATM is left out until a shot's trajectory can switch its lock-on off.
+  // The LRT sets it too and the SRT does not (LRTWeapon.java:62).
   if (
     type.includes('lrm') ||
+    /lrt[\s-]?\d/.test(type) ||
     type.includes('thunderbolt') ||
     isMultiMissileLauncher(weaponId, weaponName)
   ) {

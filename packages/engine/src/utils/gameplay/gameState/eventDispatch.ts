@@ -52,6 +52,7 @@ import {
   type IUnitStuckPayload,
   type IStealthArmorSwitchedPayload,
   type IUnitOrderGivenPayload,
+  type IWeaponJamChangedPayload,
   type IWithdrawalDeclaredPayload,
 } from '@/types/gameplay';
 
@@ -119,6 +120,7 @@ import {
   applyStampedPhase,
   applyTurnStarted,
 } from './phaseManagement';
+import { applyRadicalHeatSinksChecked } from './radicalHeatSinks';
 import { applyStealthArmorSwitched } from './stealthArmorState';
 import {
   applyBlueShieldChecked,
@@ -127,7 +129,7 @@ import {
 } from './switchedEquipmentState';
 import { applyMinefieldChanged, applyTerrainChanged } from './terrainReducer';
 import { applyUnitControlChanged } from './unitControlState';
-import { applyUnitOrderGiven } from './unitOrderState';
+import { applyUnitOrderGiven, applyWeaponJamChanged } from './unitOrderState';
 import {
   applyVehicleMotiveDamaged,
   applyVTOLCrashCheck,
@@ -263,6 +265,9 @@ const EVENT_HANDLERS: Partial<Record<GameEventType, EventHandler>> = {
     ),
   [GameEventType.EquipmentSwitched]: withPayload(applyEquipmentSwitched),
   [GameEventType.BlueShieldChecked]: withPayload(applyBlueShieldChecked),
+  [GameEventType.RadicalHeatSinksChecked]: withPayload(
+    applyRadicalHeatSinksChecked,
+  ),
   [GameEventType.StealthArmorSwitched]:
     withPayload<IStealthArmorSwitchedPayload>(applyStealthArmorSwitched),
   [GameEventType.UnitOrderGiven]:
@@ -319,6 +324,9 @@ const EVENT_HANDLERS: Partial<Record<GameEventType, EventHandler>> = {
     withPayload<IAMSInterceptionPayload>(applyAMSInterception),
   [GameEventType.DesignatorMarkerApplied]:
     withPayload<IDesignatorMarkerAppliedPayload>(applyDesignatorMarkerApplied),
+  [GameEventType.WeaponJamChanged]: withPayload<IWeaponJamChangedPayload>(
+    applyWeaponJamChanged,
+  ),
   [GameEventType.SpottingDeclared]: withPayload<ISpottingDeclaredPayload>(
     applySpottingDeclared,
   ),

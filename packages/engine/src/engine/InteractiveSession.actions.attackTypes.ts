@@ -1,4 +1,5 @@
 import type { IWeapon } from '@/simulation/ai/types';
+import type { AimedLocation } from '@/types/gameplay/CombatLocationTypes';
 import type { IAttackDeclaredPayload } from '@/types/gameplay/GameSessionAttackEvents';
 import type { IGameSession } from '@/types/gameplay/GameSessionInterfaces';
 import type {
@@ -27,6 +28,8 @@ export interface IApplyAttackInput {
   readonly weaponIds: readonly string[];
   /** Optional requested per-weapon fire modes; invalid Indirect modes resolve to Direct. */
   readonly weaponModesByWeaponId?: Readonly<Record<string, WeaponFireMode>>;
+  /** The location aimed at; weapons that may not aim at it ignore it. */
+  readonly aimedLocation?: AimedLocation;
   /** Optional defender-selected AMS mount id keyed by incoming weapon id. */
   readonly selectedAMSWeaponIds?: IAttackDeclaredPayload['selectedAMSWeaponIds'];
   /** Optional called-shot intent keyed by weapon id. */

@@ -1,0 +1,43 @@
+/**
+ * The piloting roll of a 'Mech that moved and fires a heavy or improved heavy
+ * Gauss rifle, hit or miss (MegaMek 48fcb2f64a1b HGRHandler.java:76-99,
+ * ISHGaussRifle.java:127, ISImpHGaussRifle.java:105). A unit that is prone or
+ * stood still makes none (TWRulesWeapons.java:195-200).
+ */
+import type { IPendingPSR, IUnitGameState } from '@/types/gameplay';
+
+import { MovementType } from '@/types/gameplay';
+import { PSRTrigger } from '@/types/gameplay/PSRTriggerCodes';
+
+import { isBattleMechLikeUnitType } from './minefields/mineEntry';
+
+/**
+ * The roll's modifier by weight class: +2 up to 35 tons, +1 up to 55, 0 up to
+ * 75 and -1 up to 100 (HGRHandler.java:88-98). Heavier units make no roll.
+ */
+function recoilModifier(tonnage: number): number | undefined {
+  if (tonnage <= 35) return 2;
+  if (tonnage <= 55) return 1;
+  if (tonnage <= 75) return 0;
+  return tonnage <= 100 ? -1 : undefined;
+}
+
+/** The roll `unit` owes for firing this weapon, if any. */
+export function heavyGaussRecoilPsr(
+  unit: IUnitGameState,
+  weaponName: string,
+): IPendingPSR | null {
+  if (!/^(improved )?heavy gauss rifle$/i.test(weaponName)) return null;
+  if (!isBattleMechLikeUnitType(unit.unitType) || unit.prone) return null;
+  if (unit.movementThisTurn === MovementType.Stationary) return null;
+  const modifier =
+    unit.tonnage === undefined ? undefined : recoilModifier(unit.tonnage);
+  if (modifier === undefined) return null;
+  return {
+    entityId: unit.id,
+    reason: 'Fired a heavy Gauss rifle after moving',
+    reasonCode: PSRTrigger.HeavyGaussRecoil,
+    additionalModifier: modifier,
+    triggerSource: PSRTrigger.HeavyGaussRecoil,
+  };
+}

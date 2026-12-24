@@ -235,6 +235,19 @@ export interface IDesignatorMarkerAppliedPayload {
   readonly fromNextTurn?: boolean;
 }
 
+/** An autocannon jammed as it fired, or its crew rolled to clear it. */
+export interface IWeaponJamChangedPayload {
+  readonly unitId: string;
+  readonly weaponId: string;
+  readonly weaponName: string;
+  /** Whether the gun is jammed now. */
+  readonly jammed: boolean;
+  /** The attack roll that jammed it, or the crew's roll. */
+  readonly roll: number;
+  /** What the crew needed; absent for the jam itself. */
+  readonly targetNumber?: number;
+}
+
 /**
  * A unit declared source-backed target spotting for indirect fire. Mirrors
  * MegaMek SpotAction's entity id + target id pair while keeping the state
@@ -602,6 +615,37 @@ export interface IEquipmentSwitchedPayload {
 /** A vibroblade is ordered by its arm, in the order's `weaponId`. */
 const VIBROBLADE_ORDER_PREFIX = 'vibroblade:';
 
+/**
+ * How a shield is held: out of the way, up to stop fire, or ready at the side
+ * (MiscType.java:4169-4235, MegaMek 48fcb2f64a1b).
+ */
+export type ShieldMode = 'none' | 'active' | 'passive';
+
+/** The order id that puts an arm's shield in a mode. */
+export function shieldOrderId(
+  arm: 'left_arm' | 'right_arm',
+  mode: ShieldMode,
+): string {
+  return `shield:${arm}:${mode}`;
+}
+
+/** The arm and mode an order id asks for, if it is a shield order. */
+export function shieldOrder(
+  orderId: string | undefined,
+):
+  | { readonly arm: 'left_arm' | 'right_arm'; readonly mode: ShieldMode }
+  | undefined {
+  const match = /^shield:(left_arm|right_arm):(none|active|passive)$/.exec(
+    orderId ?? '',
+  );
+  return match
+    ? {
+        arm: match[1] as 'left_arm' | 'right_arm',
+        mode: match[2] as ShieldMode,
+      }
+    : undefined;
+}
+
 export function vibrobladeOrderId(location: string): string {
   return `${VIBROBLADE_ORDER_PREFIX}${location}`;
 }
@@ -615,6 +659,25 @@ export function vibrobladeOrderArm(
     : undefined;
 }
 
+/** A dump names its bin in the order's `weaponId`. */
+const DUMP_ORDER_PREFIX = 'dump-ammo:';
+
+export function ammoDumpOrderId(binId: string): string {
+  return `${DUMP_ORDER_PREFIX}${binId}`;
+}
+
+/** The bin an order's `weaponId` names, if it orders a dump. */
+export function ammoDumpOrderBin(
+  weaponId: string | undefined,
+): string | undefined {
+  return weaponId?.startsWith(DUMP_ORDER_PREFIX)
+    ? weaponId.slice(DUMP_ORDER_PREFIX.length)
+    : undefined;
+}
+
+/** The order's `weaponId` that switches a Radical Heat Sink System. */
+export const RADICAL_HEAT_SINKS_ORDER_ID = 'radical-heat-sinks';
+
 /** A turn of an active Blue Shield, with the roll it made from the sixth on. */
 export interface IBlueShieldCheckedPayload {
   readonly unitId: string;
@@ -622,6 +685,16 @@ export interface IBlueShieldCheckedPayload {
   readonly targetNumber?: number;
   readonly roll?: number;
   readonly burnedOut: boolean;
+}
+
+/** The failure roll of a turn with the Radical Heat Sink System on. */
+export interface IRadicalHeatSinksCheckedPayload {
+  readonly unitId: string;
+  /** Turns of use in a row, this one included. */
+  readonly uses: number;
+  readonly targetNumber: number;
+  readonly roll: number;
+  readonly failed: boolean;
 }
 
 /**
@@ -644,6 +717,7 @@ export type GameEventPayload =
   | IStealthArmorSwitchedPayload
   | IEquipmentSwitchedPayload
   | IBlueShieldCheckedPayload
+  | IRadicalHeatSinksCheckedPayload
   | IUnitOrderGivenPayload
   | IAttackDeclaredPayload
   | IAttackLockedPayload
@@ -678,6 +752,7 @@ export type GameEventPayload =
   | IAMSInterceptionPayload
   | IRedactedAMSInterceptionPayload
   | IDesignatorMarkerAppliedPayload
+  | IWeaponJamChangedPayload
   | ISpottingDeclaredPayload
   | IAttackInvalidPayload
   | ILocationDestroyedPayload

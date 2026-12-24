@@ -213,6 +213,7 @@ function buildCombatRangeHex(
   const baseWeaponRangeOptions = deriveCombatWeaponRangeOptions({
     weapons: input.weapons,
     target: targetState.projectedTargetUnit,
+    shooter: attackerUnit,
     sensorCheck,
     ...geometry,
     attacker: attackerArcContextFromToken(attacker),

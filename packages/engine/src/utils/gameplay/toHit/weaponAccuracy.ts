@@ -103,7 +103,11 @@ export function weaponToHitModifier(
 export function calculateWeaponAccuracyModifiers(
   attacker: Pick<
     IAttackerState,
-    'weaponType' | 'firesClusterRound' | 'apolloGuided' | 'riscPulseShot'
+    | 'weaponType'
+    | 'firesClusterRound'
+    | 'firesArmorPiercingRound'
+    | 'apolloGuided'
+    | 'riscPulseShot'
   >,
   rangeBracket: RangeBracket,
 ): readonly IToHitModifierDetail[] {
@@ -136,6 +140,15 @@ export function calculateWeaponAccuracyModifiers(
       value: -1,
       source: 'equipment',
       description: 'LB-X cluster round: -1',
+    });
+  }
+  // ComputeToHit.java:862-866 with TWRulesAmmo.java:77-88.
+  if (attacker.firesArmorPiercingRound) {
+    modifiers.push({
+      name: 'Armor-Piercing Ammunition',
+      value: 1,
+      source: 'equipment',
+      description: 'Armor-piercing round: +1',
     });
   }
   // ComputeToHit.java:895-899 with TWRulesWeapons.java:126.

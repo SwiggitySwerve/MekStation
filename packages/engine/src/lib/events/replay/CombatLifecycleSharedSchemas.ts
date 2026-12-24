@@ -317,6 +317,7 @@ const ammoConstructionInitSchema = z
     weaponId: z.string().optional(),
     munition: z
       .enum([
+        'armor-piercing',
         'artemis-capable',
         'artemis-v-capable',
         'narc-capable',
@@ -757,6 +758,7 @@ export const gameUnitSchema = z
     rightArmHasClaw: z.boolean().optional(),
     hasStealthArmor: z.boolean().optional(),
     hasBlueShield: z.boolean().optional(),
+    hasRadicalHeatSinks: z.boolean().optional(),
     capacitorWeaponIds: z.array(z.string()).optional(),
     ecmSuites: z.array(ecmSuiteMountSchema).optional(),
     activeProbes: z.array(activeProbeMountSchema).optional(),

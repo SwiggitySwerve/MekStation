@@ -28,14 +28,6 @@ import { stampPackIds } from '../../packages/play/src/lib/scenarioPacks/packStam
 import { loadCampaignPack } from '../helpers/scenarioPackLoading';
 import { getManifestEntry } from './manifest';
 
-/**
- * The damaged Hunchback (`hunchback-hbk-4g`, team 3's battle) whose repair
- * tickets span the post-load 8-hour production day (design D8): its left torso
- * armor ticket is left partly worked and its other tickets stay queued. The
- * repair bay groups by ROSTER unit id.
- */
-const DAMAGED_UNIT_SESSION_ID = 'ff-roster-unit-3';
-
 /** Every repair-ticket ROW testid — `repair-ticket-${ticketId}` where `ticketId` itself starts with the literal `ticket-` prefix, distinguishing the row from its `repair-ticket-hours-*`/`repair-ticket-parts-*`/`repair-ticket-up-*`/`repair-ticket-down-*` sibling testids (all of which ALSO start with `repair-ticket-` but never `repair-ticket-ticket-`). */
 const REPAIR_TICKET_ROW_PREFIX = 'repair-ticket-ticket-';
 
@@ -44,6 +36,12 @@ const REPAIR_TICKET_ROW_PREFIX = 'repair-ticket-ticket-';
  * Needed, or Queued while the stores hold its parts.
  */
 const WORKED_ON = /In Progress|Completed/;
+
+function readPack(): CampaignPackPayload {
+  const { payloadPath } = getManifestEntry('maintenance-repairbay');
+  const file = path.join(process.cwd(), 'e2e/scenario-packs', payloadPath);
+  return campaignPackSchema.parse(JSON.parse(fs.readFileSync(file, 'utf8')));
+}
 
 test.describe(
   'scenario pack parity: maintenance-repairbay',
@@ -63,10 +61,17 @@ test.describe(
         timeout: 20_000,
       });
 
-      // Damaged units listed — the fixture's `hunchback-hbk-4g` unit group spanning the 8h day.
-      await expect(
-        page.getByTestId(`repair-unit-group-${DAMAGED_UNIT_SESSION_ID}`),
-      ).toBeVisible();
+      // Every unit the pack's battles damaged is listed, by its roster id.
+      const damaged = new Set(
+        (readPack().body.repairQueue as { unitId: string }[]).map(
+          ({ unitId }) => unitId,
+        ),
+      );
+      expect(damaged.size).toBeGreaterThan(0);
+      for (const unitId of damaged)
+        await expect(
+          page.getByTestId(`repair-unit-group-${unitId}`),
+        ).toBeVisible();
 
       const ticketRows = page.locator(
         `[data-testid^="${REPAIR_TICKET_ROW_PREFIX}"]`,
@@ -98,16 +103,7 @@ test.describe(
       // never imported from `scenarioPackLoading.ts` (this file is the
       // negative control FOR that function's post-load-action behavior, so
       // it must not delegate the very step under test).
-      const entry = getManifestEntry('maintenance-repairbay');
-      const absolutePath = path.join(
-        process.cwd(),
-        'e2e',
-        'scenario-packs',
-        entry.payloadPath,
-      );
-      const raw: unknown = JSON.parse(fs.readFileSync(absolutePath, 'utf8'));
-      const payload: CampaignPackPayload = campaignPackSchema.parse(raw);
-      const { payload: stamped, ids } = stampPackIds(payload, {
+      const { payload: stamped, ids } = stampPackIds(readPack(), {
         packId: 'maintenance-repairbay-noaction',
         workerIndex: testInfo.workerIndex,
       });
