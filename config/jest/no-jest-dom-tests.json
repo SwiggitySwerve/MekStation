@@ -181,6 +181,7 @@
   "packages/engine/src/engine/__tests__/catalogVehicleGauss.scenario.test.ts",
   "packages/engine/src/engine/__tests__/catalogVehicleHits.scenario.test.ts",
   "packages/engine/src/engine/__tests__/catalogVehiclePods.scenario.test.ts",
+  "packages/engine/src/engine/__tests__/catalogVehicleTerrain.scenario.test.ts",
   "packages/engine/src/engine/__tests__/catalogVehicleWeaponLoss.scenario.test.ts",
   "packages/engine/src/engine/__tests__/catalogVibroblade.scenario.test.ts",
   "packages/engine/src/engine/__tests__/catalogVtolHits.scenario.test.ts",
