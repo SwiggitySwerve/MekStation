@@ -357,6 +357,8 @@ export interface IUnitGameState {
    * sprinting-attacker ranged attack invalidation.
    */
   readonly sprintedThisTurn?: boolean;
+  /** It skidded this turn: attacks on it take +2 (Compute.java:3074). */
+  readonly skiddedThisTurn?: boolean;
   /**
    * Whether this unit is loading or unloading cargo this turn. Explicit true
    * blocks source-backed physical attack declarations by this attacker;

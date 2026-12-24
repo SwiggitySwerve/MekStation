@@ -94,6 +94,7 @@ export function emitVehicleAttackHit(
     locationDice,
     {
       ...hitOptions,
+      ...params.swarm,
       // Only this shot is aimed; what a fall does afterwards is not.
       ...(aimedLocation &&
         !isMekAimedLocation(aimedLocation) && {
@@ -180,6 +181,7 @@ export function emitVehicleForcedLanding(
   params: INativeAttackHit,
   vehicle: IVehicleCombatState,
   output: INativeHitEventWriter,
+  bringDown = forceLanding,
 ): ReturnType<typeof mapVehicleDestructionCause> | undefined {
   const definition = params.roster?.find((unit) => unit.id === params.targetId);
   const struck = { vehicle, unit: params.targetState };
@@ -187,7 +189,7 @@ export function emitVehicleForcedLanding(
     params.targetState,
     vehicle.motionType,
   );
-  const landed = forceLanding(
+  const landed = bringDown(
     {
       before: vehicle,
       after: struck,

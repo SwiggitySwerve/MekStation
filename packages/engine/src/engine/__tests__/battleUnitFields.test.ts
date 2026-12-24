@@ -188,6 +188,7 @@ const SOURCE = {
   spotTargetId: 'battle',
   evasionBonus: 'battle',
   sprintedThisTurn: 'battle',
+  skiddedThisTurn: 'battle',
   isLoadingOrUnloadingCargo: 'battle',
   torsoTwist: 'battle',
   frontTurretOffset: 'battle',

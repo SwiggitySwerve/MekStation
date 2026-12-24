@@ -15,6 +15,7 @@ import { shouldClearRotaryJams } from '@/simulation/ai/AIUnitOrders';
 import { canAttemptRunnerStandUp } from '@/simulation/runner/phases/movementStandUp';
 import { GameEventType } from '@/types/gameplay/GameSessionInterfaces';
 import { MovementType } from '@/types/gameplay/HexGridInterfaces';
+import { diceRollerFromD6 } from '@/utils/gameplay/diceTypes';
 import { createGoProneMovementDeclaredEvent } from '@/utils/gameplay/gameEvents';
 import {
   appendEvent,
@@ -27,6 +28,7 @@ import {
   canUnitGoProne,
   getGoProneMpCost,
 } from '@/utils/gameplay/gameSessionProne';
+import { createD6Roller } from '@/utils/gameplay/gameSessionPSRResolution';
 import { hexEquals } from '@/utils/gameplay/hexMath';
 import { getHeatAdjustedMovementCapability } from '@/utils/gameplay/movement/calculations';
 import { hexesEnteredAlongPath } from '@/utils/gameplay/movement/eventPath';
@@ -45,6 +47,7 @@ import {
   planAuthoritativeAIMovement,
   type IAIMovementTurn,
 } from './aiMovementPlanning';
+import { chooseAIShakeOffOrder, executeAIShakeOff } from './aiShakeOffSwarm';
 import {
   diceRollerForResolvers,
   missingDiceRoller,
@@ -236,6 +239,9 @@ function executeProneAIMovement(
       fromFacing: unit.facing,
       capability,
       d6Roller: input.d6Roller ?? missingDiceRoller,
+      checkRoller: createD6Roller(
+        diceRollerFromD6(input.d6Roller ?? missingDiceRoller),
+      ),
     });
     return lockMovement(session, unitId);
   }
@@ -364,6 +370,14 @@ export function executeAuthoritativeAIMovement(
     return executeProneAIMovement({ ...input, moveEvent });
   }
 
+  const shakeOff = chooseAIShakeOffOrder(input, moveEvent);
+  if (shakeOff)
+    return executeAIShakeOff(
+      input,
+      shakeOff,
+      diceRollerForResolvers(input.d6Roller),
+    );
+
   if (moveEvent) {
     const validation = planAuthoritativeAIMovement({
       session,
@@ -423,6 +437,9 @@ export function executeAuthoritativeAIMovement(
       fromFacing: unit.facing,
       capability,
       d6Roller: input.d6Roller ?? missingDiceRoller,
+      checkRoller: createD6Roller(
+        diceRollerFromD6(input.d6Roller ?? missingDiceRoller),
+      ),
     });
   }
 

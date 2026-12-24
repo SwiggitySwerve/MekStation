@@ -4,6 +4,7 @@ import type {
   IHitLocationEdgeSpend,
   PHYSICAL_ATTACK_LIMBS,
 } from '@/types/gameplay/GameSessionAttackEvents';
+import type { ITerrainFeature } from '@/types/gameplay/TerrainTypes';
 
 export const CORE_PHYSICAL_ATTACK_TYPES = [
   'punch',
@@ -293,6 +294,8 @@ export interface IPhysicalAttackTerrainContext {
   readonly targetWaterDepth?: number;
   readonly attackerInBuilding: boolean;
   readonly targetInBuilding: boolean;
+  /** The attacker's hex, for whether it stands on a roof or bridge. */
+  readonly attackerTerrainFeatures?: readonly ITerrainFeature[];
   readonly attackerBuildingId?: string;
   readonly targetBuildingId?: string;
   /** What the target's hex adds: woods, smoke, or a shared building. */

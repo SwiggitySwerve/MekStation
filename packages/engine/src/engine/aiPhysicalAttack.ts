@@ -114,7 +114,7 @@ export function chooseAIPhysicalAttack(
   const brushOff =
     unit.swarmedByUnitId === undefined ? null : choose(['brush-off']);
   if (brushOff) return brushOff;
-  // Infantry's melee attacks are on the 'Mech in its hex.
+  // Infantry's melee attacks are on the unit in its hex.
   return choose(
     unit.combatState?.kind === 'squad' || unit.combatState?.kind === 'platoon'
       ? rankAntiMekAttacks({

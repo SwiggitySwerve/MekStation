@@ -260,6 +260,7 @@ export interface ITargetState extends IRangedUnitIdentity {
    * to-hit resolution.
    */
   readonly sprintedThisTurn?: boolean;
+  readonly skiddedThisTurn?: boolean;
   readonly terrainFeatures?: readonly ITerrainFeature[];
 }
 

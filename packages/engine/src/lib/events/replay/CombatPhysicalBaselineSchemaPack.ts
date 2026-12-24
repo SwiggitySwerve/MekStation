@@ -118,7 +118,7 @@ const dominoStepOutDecisionSchema = z
   })
   .strict();
 
-const physicalDisplacementSchema = z
+export const physicalDisplacementSchema = z
   .object({
     unitId: z.string(),
     from: hexCoordinateSchema,
@@ -137,7 +137,7 @@ const physicalDisplacementSchema = z
   })
   .strict();
 
-const fallOnUnitSchema = z
+export const fallOnUnitSchema = z
   .object({
     unitId: z.string(),
     targetId: z.string(),

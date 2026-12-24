@@ -60,6 +60,11 @@ export interface INativeAttackHit {
   readonly lance?: boolean;
   /** A melee blow that takes off the rotor of a VTOL it hits. */
   readonly destroysRotor?: boolean;
+  /**
+   * One turn's hit of an attached squad on its vehicle; `critical` for battle
+   * armor, whose hit always rolls for a critical.
+   */
+  readonly swarm?: { readonly critical: boolean };
   /** The board, for what the target stands on or falls into. */
   readonly grid?: IHexGrid;
 }

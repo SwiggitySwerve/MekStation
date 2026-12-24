@@ -58,6 +58,7 @@ import {
   calculateAttackerMovementModifier,
   calculateTMM,
   calculateTargetEvasionModifier,
+  calculateTargetSkiddedModifier,
   calculateTargetSprintedModifier,
   usesAerospaceMovement,
 } from './movementModifiers';
@@ -231,6 +232,10 @@ function collectMovementModifiers({
       target.prone,
       target.evasionBonus,
     ),
+  );
+  appendModifier(
+    modifiers,
+    calculateTargetSkiddedModifier(target.skiddedThisTurn),
   );
   if (!usesAerospaceMovement(target)) {
     appendModifier(

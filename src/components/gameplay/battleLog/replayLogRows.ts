@@ -11,6 +11,7 @@ import type {
   IInitiativeOrderSetPayload,
   IInitiativeRolledPayload,
   IMovementDeclaredPayload,
+  IMovementInterruptedPayload,
   IPhysicalAttackResolvedPayload,
   IPilotHitPayload,
   IPSRResolvedPayload,
@@ -21,7 +22,11 @@ import type {
 import { criticalOutcome } from '@/components/gameplay/damageFeedback';
 import { damageLocationShortLabel } from '@/components/gameplay/effects/damageEffectHelpers';
 import { isCompleteSentence } from '@/components/gameplay/EventLogDisplay.conditionText';
-import { MOVED } from '@/components/gameplay/EventLogDisplay.formatters';
+import {
+  movedText,
+  STOPPED,
+  stoppedAfter,
+} from '@/components/gameplay/EventLogDisplay.formatters';
 import { checkName } from '@/components/gameplay/pilotingReadout';
 import { rollComparison } from '@/components/gameplay/rollReadout';
 import { deriveLabelNames } from '@/components/gameplay/tabletop/labelNames';
@@ -194,8 +199,17 @@ function rowParts(
       return {
         icon: 'movement',
         actor: unit(move.unitId),
-        text: MOVED[move.movementType] ?? 'Moved',
+        text: movedText(move),
         result: move.mpUsed > 0 ? `${move.mpUsed} MP` : undefined,
+      };
+    }
+    case GameEventType.MovementInterrupted: {
+      const stop = event.payload as IMovementInterruptedPayload;
+      return {
+        icon: 'movement',
+        actor: unit(stop.unitId),
+        text: STOPPED[stop.cause],
+        result: stoppedAfter(stop),
       };
     }
     case GameEventType.AttackResolved: {
@@ -355,7 +369,7 @@ function rowParts(
       return {
         icon: 'status',
         actor: unit(check.unitId),
-        text: checkName(check.reasonCode),
+        text: checkName(check.reasonCode, check.reason),
         result: check.passed ? 'Passed' : 'Failed',
         muted: check.passed,
       };

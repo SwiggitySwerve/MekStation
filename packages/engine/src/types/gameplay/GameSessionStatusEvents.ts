@@ -68,6 +68,7 @@ import type {
   IUnitOrderGivenPayload,
   IAttackLockedPayload,
   IMovementDeclaredPayload,
+  IMovementInterruptedPayload,
   IMovementInvalidPayload,
   IMovementLockedPayload,
   IRuntimeMovementStateChangedPayload,
@@ -782,6 +783,7 @@ export type GameEventPayload =
   | IInitiativeRolledPayload
   | IInitiativeOrderSetPayload
   | IMovementDeclaredPayload
+  | IMovementInterruptedPayload
   | IMovementInvalidPayload
   | IMovementLockedPayload
   | IRuntimeMovementStateChangedPayload

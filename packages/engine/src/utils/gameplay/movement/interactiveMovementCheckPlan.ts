@@ -4,6 +4,7 @@ import type {
   IHexGrid,
   IMovementCapability,
   IMovementDeclaredPayload,
+  IMovementStep,
   IUnitGameState,
 } from '@/types/gameplay';
 
@@ -40,10 +41,14 @@ import {
   hasPendingStandaloneStandUp,
   resolveStandingPostureAccounting,
 } from './standaloneStandUp';
+import { planMovementTerrainEffectSteps } from './terrainPsrTriggers';
 import {
-  planMovementTerrainEffectSteps,
-  type IPlannedMovementTerrainEffect,
-} from './terrainPsrTriggers';
+  vehicleControlGear,
+  withVehicleControlChecks,
+  type IPlannedMovementCheck,
+} from './vehicleControlChecks';
+
+export type { IPlannedMovementCheck } from './vehicleControlChecks';
 
 /** One committed interactive movement, as declared. */
 export interface IInteractiveMovementTerrainInput {
@@ -85,8 +90,9 @@ export function planDeclaredExtremeGravity(
  * The single movement-check planner for interactive movement: the
  * running-with-damage roll (`planRunningWithDamagePSR`, on the last step)
  * first, then the sprint booster rolls (`planSprintBoosterPSRs`), then the
- * terrain effects (`planMovementTerrainEffectSteps`), the order the runner
- * queues them in. Steps come from the canonical
+ * terrain effects (`planMovementTerrainEffectSteps`). Commit rolls terrain
+ * checks where they are met (`walkMovementChecks`) and the others after the
+ * move. Steps come from the canonical
  * decomposition of the declared path. Sequenced-turn battles (producer 4)
  * use the producer-4 skid rules (`planSkiddingPSRs`).
  */
@@ -94,7 +100,25 @@ export function planInteractiveMovementChecks(
   session: IGameSession,
   input: IInteractiveMovementTerrainInput,
   startSequence: number,
-): readonly IPlannedMovementTerrainEffect[] {
+): readonly IPlannedMovementCheck[] {
+  const plan = planInteractiveMovement(session, input, startSequence);
+  return [...plan.endChecks, ...plan.terrainChecks];
+}
+
+/** A declared move's steps and its checks, split by when they are rolled. */
+export interface IInteractiveMovementPlan {
+  readonly steps: readonly IMovementStep[];
+  /** Rolled after the whole move: gravity, running damage, sprint boosters. */
+  readonly endChecks: readonly IPlannedMovementCheck[];
+  /** Met on the way, in step order. */
+  readonly terrainChecks: readonly IPlannedMovementCheck[];
+}
+
+export function planInteractiveMovement(
+  session: IGameSession,
+  input: IInteractiveMovementTerrainInput,
+  startSequence: number,
+): IInteractiveMovementPlan {
   const { capability, declared, fromFacing, grid, mover } = input;
   const sessionUnit = session.units.find((unit) => unit.id === declared.unitId);
   const effectiveMover = resolveTerrainMover(mover, sessionUnit);
@@ -138,6 +162,7 @@ export function planInteractiveMovementChecks(
     mpUsed: decompositionMpUsed,
     path: declared.path,
     backward: declared.backward,
+    backwardHexes: declared.backwardHexes,
     grid,
     movementCapability: effectiveCapability,
     turnRules,
@@ -164,7 +189,7 @@ export function planInteractiveMovementChecks(
   });
   const lastStep = steps[steps.length - 1];
   const gravity = planDeclaredExtremeGravity(session, input);
-  return [
+  const endChecks: readonly IPlannedMovementCheck[] = [
     ...(gravity && lastStep
       ? [{ effect: { kind: 'psr' as const, psr: gravity.psr }, step: lastStep }]
       : []),
@@ -192,7 +217,17 @@ export function planInteractiveMovementChecks(
           step: lastStep,
         }))
       : []),
-    ...planMovementTerrainEffectSteps({
+  ];
+  const terrainChecks = withVehicleControlChecks(
+    {
+      grid,
+      unitId: declared.unitId,
+      unit: effectiveMover,
+      movementType: declared.movementType,
+      steps,
+      ...vehicleControlGear(declared, effectiveCapability),
+    },
+    planMovementTerrainEffectSteps({
       grid,
       unitId: declared.unitId,
       unit: effectiveMover,
@@ -211,7 +246,8 @@ export function planInteractiveMovementChecks(
         : {}),
       steps,
     }),
-  ];
+  );
+  return { steps, endChecks, terrainChecks };
 }
 
 function resolveTerrainMover(

@@ -14,6 +14,7 @@ import {
   type IUnitPosition,
 } from '@/types/gameplay';
 import { hexEquals } from '@/utils/gameplay/hexMath';
+import { groundEntries } from '@/utils/gameplay/minefields/sessionMines';
 import {
   clearPendingAltitudeControlMovementCost,
   hasPendingAltitudeControlMovementCost,
@@ -57,12 +58,14 @@ import {
   planMovement,
   type IPlannedMovement,
 } from '@/utils/gameplay/movement/validation';
+import { entryAt } from '@/utils/indexed';
 
 import type { IMovementEvent } from '../../ai/AIPlayerEvents';
 
 import { applyMovementEvent } from '../SimulationRunnerState';
 import { queueMovementDamagePSRs } from './movementDamagePsr';
 import { applyRunnerExtremeGravity } from './movementExtremeGravity';
+import { walkRunnerMovementChecks } from './movementMidMove';
 import { applyMovementMinefieldEffects } from './movementMines';
 import { queueMovementTerrainPSRs } from './movementTerrainPsr';
 import { createGameEvent } from './utils';
@@ -399,49 +402,84 @@ export function commitValidatedMovement(
     ),
   );
 
-  nextState = queueMovementDamagePSRs({
+  const walked = walkRunnerMovementChecks({
     currentState: nextState,
     events,
     gameId,
-    unitId,
-    movementType: committedPayload.movementType,
-    movementMode: legContext.capability.movementMode,
-    unitHeightProfile: legContext.capability.unitHeightProfile,
-    mekLegProfile: legContext.capability.mekLegProfile,
-    standUpLegProfile:
-      legContext.capability.standUpCapability?.standUpLegProfile,
-    ...(convertingNow ? { convertingNow: true } : {}),
+    grid,
+    declared: {
+      unitId,
+      from: unit.position,
+      to: committedPayload.to,
+      facing: committedPayload.facing as Facing,
+      movementType: committedPayload.movementType,
+      mpUsed: committedPayload.mpUsed,
+      heatGenerated: committedPayload.heatGenerated,
+      path,
+      ...(payload.backward ? { backward: true } : {}),
+    },
+    fromFacing: unit.facing as Facing,
     steps: decomposition.steps,
-  });
-  nextState = applyRunnerExtremeGravity(nextState, options, {
-    movementType: committedPayload.movementType,
-    mpUsed: committedPayload.mpUsed,
-    path,
     capability: legContext.capability,
+    ...(convertingNow ? { convertingNow: true } : {}),
+    environmentalConditions,
+    optionalRules,
+    d6Roller,
+    manifestsByUnit: options.manifestsByUnit,
   });
+  nextState = walked.state;
+  // A unit that fell on the way rolls nothing more.
+  const moved = entryAt(nextState.units, unitId);
+  const fell = walked.ended !== undefined && (moved.prone || moved.destroyed);
+
+  if (!fell) {
+    nextState = queueMovementDamagePSRs({
+      currentState: nextState,
+      events,
+      gameId,
+      unitId,
+      movementType: committedPayload.movementType,
+      movementMode: legContext.capability.movementMode,
+      unitHeightProfile: legContext.capability.unitHeightProfile,
+      mekLegProfile: legContext.capability.mekLegProfile,
+      standUpLegProfile:
+        legContext.capability.standUpCapability?.standUpLegProfile,
+      ...(convertingNow ? { convertingNow: true } : {}),
+      steps: decomposition.steps,
+    });
+  }
+  if (!walked.ended) {
+    nextState = applyRunnerExtremeGravity(nextState, options, {
+      movementType: committedPayload.movementType,
+      mpUsed: committedPayload.mpUsed,
+      path,
+      capability: legContext.capability,
+    });
+  }
   nextState = applyMovementMinefieldEffects({
     currentState: nextState,
     events,
     gameId,
     grid,
     unitId,
-    steps: decomposition.steps,
+    steps: walked.ended
+      ? groundEntries(walked.ended.path)
+      : decomposition.steps,
     d6Roller,
     manifestsByUnit: options.manifestsByUnit,
   });
-  nextState = queueMovementTerrainPSRs({
-    currentState: nextState,
-    events,
-    gameId,
-    grid,
-    unitId,
-    movementType: committedPayload.movementType,
-    movementMode: legContext.capability.movementMode,
-    unitHeightProfile: legContext.capability.unitHeightProfile,
-    ...(convertingNow ? { convertingNow: true } : {}),
-    optionalRules: options.optionalRules,
-    steps: decomposition.steps,
-  });
+  if (!fell) {
+    nextState = queueMovementTerrainPSRs({
+      currentState: nextState,
+      events,
+      gameId,
+      grid,
+      unitId,
+      movementType: committedPayload.movementType,
+      steps: decomposition.steps,
+      planned: walked.queued,
+    });
+  }
   if (hasPendingReserves) {
     const movedUnit = nextState.units[unitId];
     if (movedUnit) {
