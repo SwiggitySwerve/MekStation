@@ -323,6 +323,8 @@ export interface IPhysicalDamageResult {
   readonly attackerPSRModifier: number;
   readonly hitTable: PhysicalHitTable;
   readonly targetDisplaced: boolean;
+  /** What reaches a location with working spikes; only previews carry it. */
+  readonly damageOnSpikes?: number;
 }
 
 export interface IPhysicalAttackResult {

@@ -35,6 +35,7 @@ export function physicalAttackCircumstances(
   | 'targetIsAirborne'
   | 'attackerHasModularArmor'
   | 'attackerCriticalSlots'
+  | 'targetCriticalSlots'
   | 'targetArcFromTorso'
   | 'muleKick'
   | 'legAttack'
@@ -60,6 +61,7 @@ export function physicalAttackCircumstances(
   const legAttack = legAttackFacts(attacker, target);
   return {
     ...own,
+    targetCriticalSlots: target.criticalSlotManifest,
     ...(legAttack && { legAttack }),
     targetArcFromTorso: attackerTorsoArcTo(attacker, target.position),
     // The legs' facing, not the torso's (KickAttackAction.java:269-273).

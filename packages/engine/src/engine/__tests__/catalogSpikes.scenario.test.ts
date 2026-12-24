@@ -139,6 +139,21 @@ describe('spikes', () => {
     expect(charge(units.attacker.criticalSlotManifest) - charge({})).toBe(4);
   });
 
+  it('show in the preview what reaches a spiked location', () => {
+    const { session, attacker } = ready();
+    const { units } = session.getSession().currentState;
+    const options = getEligiblePhysicalAttacks(units.attacker, units.target, {
+      attackerTonnage: attacker.tonnage ?? 0,
+      attackerPilotingSkill: 5,
+    });
+    const onSpikes = (type: string) =>
+      options.find((row) => row.attackType === type)?.damage.damageOnSpikes;
+    expect(onSpikes('punch')).toBe(6);
+    // No spikes on the legs, and a charge is reduced a cluster at a time.
+    expect(onSpikes('kick')).toBeUndefined();
+    expect(onSpikes('charge')).toBeUndefined();
+  });
+
   it('work the same in the simulator', () => {
     const { session } = ready();
     const live = session.getSession();
