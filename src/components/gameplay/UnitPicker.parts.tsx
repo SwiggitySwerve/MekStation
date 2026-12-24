@@ -12,15 +12,15 @@ import {
 } from '@/components/ui';
 import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import {
+  isSkirmishFamily,
+  SKIRMISH_UNIT_FAMILIES,
+} from '@/types/unit/CombatUnitFamily';
+import {
   formatUnitReference,
   isUnitFamily,
   type UnitFamily,
 } from '@/types/unit/UnitIndex';
 import { infantryKind } from '@/utils/gameplay/infantry/identity';
-import {
-  isSkirmishFamily,
-  SKIRMISH_UNIT_FAMILIES,
-} from '@/utils/gameplay/preBattleSessionBuilder';
 
 import { stockModel } from './miniatureAssets/catalog';
 import {

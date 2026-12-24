@@ -1,14 +1,12 @@
 /** Stock picker identity, tonnage, search and pagination.
  */
 import type { IUnitIndexEntry } from '@/services/core/types';
+import type { ISkirmishUnitSelection } from '@/utils/gameplay/preBattleSessionBuilder';
 
+import { isSkirmishFamily } from '@/types/unit/CombatUnitFamily';
 import { formatUnitReference } from '@/types/unit/UnitIndex';
 import { isVehicleUnitType } from '@/utils/construction/vehicle/weightClass';
 import { infantryKind } from '@/utils/gameplay/infantry/identity';
-import {
-  isSkirmishFamily,
-  type ISkirmishUnitSelection,
-} from '@/utils/gameplay/preBattleSessionBuilder';
 import { mapWeightClass } from '@/utils/unit/unitClassNames';
 
 import { modelBody } from './miniatureAssets/catalog';

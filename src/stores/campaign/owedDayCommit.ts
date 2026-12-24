@@ -68,12 +68,12 @@ function owedAdvance(get: CampaignGet, campaign: ICampaign): ICampaignAdvance {
     journey.systemId,
     campaignDayStores,
   );
-  // The host's clock moved by the days it was asked for, whatever a changed
-  // travel rule would plan now.
-  return {
-    ...journeyAdvance(get, journey.systemId, preview),
-    days: journey.days,
-  };
+  // The host's clock moved by the days it was asked for, so the journey takes
+  // those and arrives then, whatever a changed travel rule would plan now.
+  return journeyAdvance(get, journey.systemId, {
+    ...preview,
+    elapsedDays: journey.days,
+  });
 }
 
 /**

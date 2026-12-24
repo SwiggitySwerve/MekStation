@@ -68,10 +68,6 @@ const PROTO_SYSTEM_NAME: Readonly<Partial<Record<ProtoLocation, string>>> = {
   [ProtoLocation.LEGS]: 'Leg',
 };
 
-export function isProtoLocation(value: string): value is ProtoLocation {
-  return (Object.values(ProtoLocation) as readonly string[]).includes(value);
-}
-
 /**
  * The criticals a ProtoMech's location has taken (`ProtoMek.getCritsHit`). A
  * destroyed location counts as every slot hit (`Entity.destroyLocation`).

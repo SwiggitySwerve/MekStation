@@ -3,10 +3,8 @@ import type {
   IUnitGameState,
 } from '@/types/gameplay';
 
-import {
-  isProtoLocation,
-  PROTO_WING_HIT_EFFECT,
-} from '../protomech/criticalHits';
+import { PROTO_WING_HIT_EFFECT } from '../protomech/criticalHits';
+import { isProtoLocation } from '../protomech/liveProtection';
 
 type ProtoMechEnvelope = Extract<
   NonNullable<IUnitGameState['combatState']>,

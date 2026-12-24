@@ -48,7 +48,6 @@ import {
 } from './gameEvents';
 import {
   applyProtoCriticalHits,
-  isProtoLocation,
   PROTO_CRITICAL_SLOTS,
   PROTO_POSSIBLE_PILOT_DAMAGE,
   PROTO_WING_HIT_EFFECT,
@@ -58,6 +57,10 @@ import {
 } from './protomech/criticalHits';
 import { applyProtoLocationDamage } from './protomech/damage';
 import { determineProtoHitLocationFromRoll } from './protomech/hitLocation';
+import {
+  type IProtoMechLiveProtection,
+  protoMechLiveProtection,
+} from './protomech/liveProtection';
 import { isSupportedProtoMechDamageState } from './protomech/structure';
 import { isMissileWeapon } from './specialWeaponMechanics/missileMechanics';
 
@@ -66,13 +69,8 @@ const PROTO_SYSTEM_CRITICAL_COMPONENT = 'proto_system';
 /** `componentType` of Head criticals; also folded into `sensorHits`. */
 const PROTO_HEAD_CRITICAL_COMPONENT = 'sensor';
 
-const PROTO_LOCATIONS: readonly ProtoLocation[] = Object.values(ProtoLocation);
-
 /** Live view of a ProtoMech assembled from authoritative state. */
-interface IProtoMechLiveState {
-  readonly armor: Partial<Record<ProtoLocation, number>>;
-  readonly structure: Partial<Record<ProtoLocation, number>>;
-  readonly destroyed: ReadonlySet<ProtoLocation>;
+interface IProtoMechLiveState extends IProtoMechLiveProtection {
   readonly critsHit: Partial<Record<ProtoLocation, number>>;
   readonly pilotWounds: number;
 }
@@ -86,41 +84,20 @@ export function buildProtoMechLiveState(
   targetState: IUnitGameState,
   protoState: IProtoMechCombatState,
 ): IProtoMechLiveState {
-  const armor: Partial<Record<ProtoLocation, number>> = {};
-  const structure: Partial<Record<ProtoLocation, number>> = {};
-  for (const location of PROTO_LOCATIONS) {
-    const liveArmor = targetState.armor[location];
-    const liveStructure = targetState.structure[location];
-    const seedArmor = protoState.armorByLocation[location];
-    const seedStructure = protoState.structureByLocation[location];
-    if (liveArmor !== undefined || seedArmor !== undefined) {
-      armor[location] = liveArmor ?? seedArmor;
-    }
-    if (liveStructure !== undefined || seedStructure !== undefined) {
-      structure[location] = liveStructure ?? seedStructure;
-    }
-  }
-
-  const destroyed = new Set<ProtoLocation>(protoState.destroyedLocations);
-  for (const location of targetState.destroyedLocations) {
-    if (isProtoLocation(location)) destroyed.add(location);
-  }
-
+  const protection = protoMechLiveProtection(targetState, protoState);
   const unit = {
     combatState: { kind: 'proto', state: protoState } as const,
-    destroyedLocations: [...destroyed],
+    destroyedLocations: [...protection.destroyed],
   };
   const critsHit = Object.fromEntries(
-    PROTO_LOCATIONS.map((location) => [
+    Object.values(ProtoLocation).map((location) => [
       location,
       protoCriticals(unit, location),
     ]),
   );
 
   return {
-    armor,
-    structure,
-    destroyed,
+    ...protection,
     critsHit,
     pilotWounds: targetState.pilotWounds,
   };
