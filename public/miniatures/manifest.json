@@ -1227,6 +1227,13 @@
       "listing": "https://www.thingiverse.com/thing:3967995",
       "license": "https://creativecommons.org/licenses/by/4.0/",
       "note": "Daniel Graham (Dridge) describes this Hornet as a scratch build in Microsoft 3D Builder. Converted from the complete 10 mm print."
+    },
+    "shadow-hawk-original": {
+      "title": "Shadow Hawk (original design)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "Original model made for MekStation; no outside model was used."
     }
   },
   "bodies": [
@@ -13432,6 +13439,63 @@
           "thumbnail": {
             "sha256": "adb48cd4f1d5dff2c9e7ef14ad39415e9e392419c694df7cb91084fb6722d7f8",
             "bytes": 18206
+          }
+        }
+      ]
+    },
+    {
+      "referenceId": "shadow-hawk-shd-2h",
+      "chassis": "Shadow Hawk",
+      "tonnage": 55,
+      "variantIds": [
+        "shadow-hawk-c",
+        "shadow-hawk-shd-11cs",
+        "shadow-hawk-shd-11cs2",
+        "shadow-hawk-shd-12c",
+        "shadow-hawk-shd-2d",
+        "shadow-hawk-shd-2d2",
+        "shadow-hawk-shd-2h",
+        "shadow-hawk-shd-2h-berkowitz",
+        "shadow-hawk-shd-2hb",
+        "shadow-hawk-shd-2ht",
+        "shadow-hawk-shd-2k",
+        "shadow-hawk-shd-3h",
+        "shadow-hawk-shd-3h2",
+        "shadow-hawk-shd-3k",
+        "shadow-hawk-shd-4h",
+        "shadow-hawk-shd-5d",
+        "shadow-hawk-shd-5d-sandy",
+        "shadow-hawk-shd-5m",
+        "shadow-hawk-shd-5r",
+        "shadow-hawk-shd-5s",
+        "shadow-hawk-shd-6d",
+        "shadow-hawk-shd-7cs",
+        "shadow-hawk-shd-7h",
+        "shadow-hawk-shd-7m",
+        "shadow-hawk-shd-8l",
+        "shadow-hawk-shd-9d"
+      ],
+      "defaultModel": "shadow-hawk-original",
+      "models": [
+        {
+          "id": "shadow-hawk-original",
+          "name": "Original",
+          "source": "shadow-hawk-original",
+          "original": "Shadow-Hawk-SHD-2H.stl",
+          "sourceHash": "15ab5b13623860f4dab6a3762069aa7ae24ba4c15625c56754fc6cc7cb2bdae7",
+          "board": {
+            "sha256": "d39295e14f1446cebab9db3b465cc379584c4458fdd22c2fbe5c3176493daaee",
+            "bytes": 628776,
+            "triangles": 14169
+          },
+          "studio": {
+            "sha256": "206bfa3257e5e02bba7a1557fa6c6d0396872ad520528f0ce456058a0cf779fa",
+            "bytes": 808648,
+            "triangles": 19079
+          },
+          "thumbnail": {
+            "sha256": "0578f5d7c92603dda9879f02e65573fa6835371d849e3bf9c6d517cf4d82b9b1",
+            "bytes": 13900
           }
         }
       ]

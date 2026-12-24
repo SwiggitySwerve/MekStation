@@ -226,6 +226,7 @@
   "scripts/miniatures/__tests__/gallerySeamFits.test.ts": 1200,
   "scripts/miniatures/__tests__/gallerySeats.test.ts": 7250,
   "scripts/miniatures/__tests__/gallerySelection.test.ts": 900,
+  "scripts/miniatures/__tests__/galleryShadowHawkGuns.test.ts": 24202,
   "scripts/miniatures/__tests__/galleryShaftTwin.test.ts": 1230,
   "scripts/miniatures/__tests__/galleryShards.test.ts": 1030,
   "scripts/miniatures/__tests__/gallerySharedOwners.test.ts": 950,

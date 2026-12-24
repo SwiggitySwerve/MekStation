@@ -10492,5 +10492,46 @@
       }
     ],
     "default": "hornet-hnt-171"
+  },
+  {
+    "referenceId": "shadow-hawk-shd-2h",
+    "source": {
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "title": "Shadow Hawk (original design)",
+      "author": "MekStation",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "Original model made for MekStation; no outside model was used."
+    },
+    "treatment": {
+      "waist": 60,
+      "forward": "+y",
+      "pivot": [0, -6.884],
+      "arms": [17.5, 38],
+      "cockpit": [0, 8.5, 90.9, 8.3, -1.3],
+      "panels": [
+        ["eye", 0, 6, 8.5, 12, 88.7, 89.65],
+        ["weapon", 9.9, 18.2, 6.2, 30, 89, 98.4],
+        ["armor", 7.9, 9.95, -5.3, 14, 74.8, 81.2],
+        ["armor", 7.9, 18.2, -20, -6, 74.5, 81.5],
+        ["armor", 4.5, 20, 7, 20, 24.6, 38.6],
+        ["armor", 0, 18, -20, 20, 36.4, 55.5],
+        ["frame", 10.1, 17.6, 9.3, 12, 71.4, 80],
+        ["frame", 4.3, 7.7, 7.6, 8.25, 86.3, 93.1],
+        ["frame", 0, 6, 5.4, 8.45, 87.9, 93.05],
+        ["armor", 0, 14.4, -11, 12, 56.45, 57.9],
+        ["frame", 20, 31, -7, 12, 45, 54.6],
+        ["armor", 17, 31, -10, 11.2, 54.6, 92],
+        ["weapon", 23, 29, 11.2, 20, 57, 63.5]
+      ]
+    },
+    "models": [
+      {
+        "id": "shadow-hawk-original",
+        "name": "Original",
+        "original": "Shadow-Hawk-SHD-2H.stl",
+        "sha256": "15ab5b13623860f4dab6a3762069aa7ae24ba4c15625c56754fc6cc7cb2bdae7"
+      }
+    ],
+    "default": "shadow-hawk-original"
   }
 ]

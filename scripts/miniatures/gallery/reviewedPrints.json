@@ -30,5 +30,15 @@
     "sourceHash": "2fded9a0098aa691e1628579e06f5ab937e29ea4e9403847f19d76408cc05232",
     "notes": ["strip-unlabeled:ostscout-mid-jump"],
     "why": "The print names no version, and its one gun comes off leaving a short collar in the lower chest which is capped flat."
+  },
+  "shadow-hawk-shd-2h": {
+    "sourceHash": "15ab5b13623860f4dab6a3762069aa7ae24ba4c15625c56754fc6cc7cb2bdae7",
+    "notes": [
+      "strip-unlabeled:shadow-hawk-original",
+      "strip-paired:3/4",
+      "board:strip-unresolved:Right Arm:front:0/1",
+      "studio:strip-unresolved:Right Arm:front:0/1"
+    ],
+    "why": "The original body names no variant. The shoulder cannon and both launchers come off cleanly. Both wrists have closed sockets, so there is no right arm laser to remove."
   }
 }

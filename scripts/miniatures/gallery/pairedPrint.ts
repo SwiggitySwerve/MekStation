@@ -3,9 +3,12 @@
  * Never transfer triangle indices, cuts or a muzzle from another appearance.
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
+import { applyFrame } from '@/components/gameplay/miniatureHierarchy/frames';
+import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
+
 import type { measureLevel } from './measure';
 import type { IGalleryRoster, rosterStatus } from './rosters';
-import type { IGalleryGeometry, IStripResult } from './types';
+import type { IGalleryGeometry, IRemoval, IStripResult } from './types';
 
 import { pairedArcherArmLasers } from './archerArmLasers';
 import { pairedArmBatteries } from './armBatteries';
@@ -93,6 +96,40 @@ import { pairedVictorGauss } from './victorGauss';
 import { pairedWristMachineGuns } from './wristMachineGuns';
 import { pairedWristOptics } from './wristOptics';
 import { pairedWristRacks } from './wristRacks';
+
+/**
+ * Simplification rounds off the Shadow Hawk's two-tube cheek insert. The
+ * detached box stays the same size. Use its full rim only if both bores
+ * still line up in body coordinates, even when read in opposite order.
+ */
+function sameCheekInsert(board: IRemoval, studio: IRemoval): boolean {
+  const low = board.face,
+    high = studio.face;
+  if (
+    studio.location !== MechLocation.HEAD ||
+    studio.rear ||
+    studio.kind !== 'shell' ||
+    board.kind !== 'shell' ||
+    studio.openings !== 2 ||
+    low?.wells?.length !== 2 ||
+    high?.wells?.length !== 2 ||
+    studio.width !== board.width ||
+    studio.height !== board.height ||
+    studio.center.some((v, i) => v !== board.center[i]) ||
+    low.frame.forward.some((v, i) => v !== high.frame.forward[i])
+  )
+    return false;
+  return high.wells.every(({ x, z, radius }) => {
+    const at = applyFrame(high.frame, [x, 0, z]);
+    return low.wells!.some((w) => {
+      const other = applyFrame(low.frame, [w.x, 0, w.z]);
+      return (
+        Math.abs(w.radius - radius) < radius / 4 &&
+        Math.hypot(...at.map((v, i) => v - other[i])) < radius / 10
+      );
+    });
+  });
+}
 
 type Status = ReturnType<typeof rosterStatus>;
 
@@ -427,7 +464,12 @@ export function pairPrint(input: IPrintInput): IPairedPrint {
       battery?.fitted.get(boardRoot) ??
       stacked?.get(boardRoot);
     if (column) return column;
-    if (inserts?.confirmed.has(boardRoot) || measuredFaces?.has(boardRoot)) {
+    if (
+      inserts?.confirmed.has(boardRoot) ||
+      measuredFaces?.has(boardRoot) ||
+      (input.stockId === 'shadow-hawk-shd-2h' &&
+        sameCheekInsert(boardRoot, studioRoot))
+    ) {
       const roof = clearRoofRow(
         studioRoot,
         boardRoot,
