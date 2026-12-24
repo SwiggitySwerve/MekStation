@@ -177,6 +177,7 @@ export function planBattleOutcome({
   const unapplied = unappliedDeltaEffects(campaign, outcome.matchId, plan);
 
   const {
+    crewDeltas,
     pilotPatches: battlePatches,
     battleRecords,
     pilotsUpdated,
@@ -201,7 +202,7 @@ export function planBattleOutcome({
   if (errors.length > 0) {
     throw new Error(errors.join('; '));
   }
-  const captured = captureOwnPeople(campaign, outcome, roster);
+  const captured = captureOwnPeople(campaign, outcome, roster, crewDeltas);
   const pilotPatches = new Map(battlePatches);
   for (const { pilotId } of captured.held) {
     pilotPatches.set(pilotId, {

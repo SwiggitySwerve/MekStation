@@ -8,7 +8,10 @@ import type {
   ICapturedPerson,
   ICapturedRansomOffer,
 } from '@/types/campaign/Prisoner';
-import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
+import type {
+  ICombatOutcome,
+  IUnitCombatDelta,
+} from '@/types/combat/CombatOutcome';
 
 import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces';
 import { CampaignType } from '@/types/campaign/CampaignType';
@@ -119,12 +122,14 @@ function lostForGood(
  * home. Not in co-op, where people belong to several players. The rolls follow
  * the day and the place on the roster: match and pilot ids differ when the
  * same campaign is played again. Someone taken is held, or lost for good on
- * dice of their own, so that who is taken rolls as before.
+ * dice of their own, so that who is taken rolls as before. `crewDeltas` says
+ * how each of a vehicle's crew besides the driver came out.
  */
 export function captureOwnPeople(
   campaign: ICampaign,
   outcome: ICombatOutcome,
   roster: readonly ICampaignRosterEntry[],
+  crewDeltas: readonly IUnitCombatDelta[] = [],
 ): {
   readonly held: readonly ICapturedPerson[];
   readonly lost: readonly ILostPerson[];
@@ -139,42 +144,44 @@ export function captureOwnPeople(
     return { held: [], lost: [] };
   const already = campaign.capturedPeople ?? [];
   const lost: ILostPerson[] = [];
-  const held = outcome.unitDeltas.flatMap((delta): ICapturedPerson[] => {
-    const pilotId = delta.pilotRef ?? delta.unitId;
-    const place = roster.findIndex((entry) => entry.pilotId === pilotId);
-    if (
-      delta.side !== GameSide.Player ||
-      place < 0 ||
-      already.some((one) => one.pilotId === pilotId) ||
-      !leftOnField(outcome, delta) ||
-      !isFound(
-        createDailyRandom(campaign, campaign.currentDate, `captive:${place}`),
+  const held = [...outcome.unitDeltas, ...crewDeltas].flatMap(
+    (delta): ICapturedPerson[] => {
+      const pilotId = delta.pilotRef ?? delta.unitId;
+      const place = roster.findIndex((entry) => entry.pilotId === pilotId);
+      if (
+        delta.side !== GameSide.Player ||
+        place < 0 ||
+        already.some((one) => one.pilotId === pilotId) ||
+        !leftOnField(outcome, delta) ||
+        !isFound(
+          createDailyRandom(campaign, campaign.currentDate, `captive:${place}`),
+        )
       )
-    )
-      return [];
-    const gone = lostForGood(
-      campaign,
-      itemAt(roster, place),
-      contract.targetId,
-      createDailyRandom(
+        return [];
+      const gone = lostForGood(
         campaign,
-        campaign.currentDate,
-        `captive:${place}:fate`,
-      ),
-    );
-    if (gone) {
-      lost.push(gone);
-      return [];
-    }
-    return [
-      {
-        pilotId,
-        faction: contract.targetId,
-        capturedOn: campaign.currentDate.toISOString().slice(0, 10),
-        contractId: contract.id,
-      },
-    ];
-  });
+        itemAt(roster, place),
+        contract.targetId,
+        createDailyRandom(
+          campaign,
+          campaign.currentDate,
+          `captive:${place}:fate`,
+        ),
+      );
+      if (gone) {
+        lost.push(gone);
+        return [];
+      }
+      return [
+        {
+          pilotId,
+          faction: contract.targetId,
+          capturedOn: campaign.currentDate.toISOString().slice(0, 10),
+          contractId: contract.id,
+        },
+      ];
+    },
+  );
   return { held, lost };
 }
 

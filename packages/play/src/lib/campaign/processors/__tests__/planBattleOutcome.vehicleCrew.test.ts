@@ -7,6 +7,8 @@ import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjectio
 import { settledRoster } from '@/lib/campaign/battle/settledRoster';
 import { serializeRosterEntry } from '@/lib/campaign/persistence/rosterEntry';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
+import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
+import { createContract } from '@/types/campaign/Mission';
 import { PilotFinalStatus } from '@/types/combat/CombatOutcome';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 
@@ -91,6 +93,37 @@ it('wounds or kills each of a destroyed vehicle, the same way every time', () =>
   expect(planBattleOutcome(input(true)).pilotPatches).toEqual(
     plan.pilotPatches,
   );
+});
+
+it('lets the enemy capture the living crew of a wreck after a defeat', () => {
+  const base = input(true);
+  const contract = {
+    ...createContract({
+      id: 'job',
+      name: 'Raid',
+      employerId: 'Davion',
+      targetId: 'Liao',
+    }),
+    status: MissionStatus.ACTIVE,
+  };
+  const plan = planBattleOutcome({
+    ...base,
+    campaign: campaignFixture({ missions: new Map([['job', contract]]) }),
+    outcome: {
+      ...base.outcome,
+      contractId: 'job',
+      report: { ...base.outcome.report, winner: GameSide.Opponent },
+    },
+  });
+  const taken = (plan.campaign.capturedPeople ?? []).map(
+    ({ pilotId }) => pilotId,
+  );
+  expect(taken.some((id) => crewIds.includes(id))).toBe(true);
+  for (const id of taken)
+    expect(plan.pilotPatches.get(id)?.status).toBe(CampaignPilotStatus.MIA);
+  const dead = crewIds.filter((id) => plan.pilotPatches.get(id)?.wounds === 6);
+  expect(dead.length).toBeGreaterThan(0);
+  expect(taken.filter((id) => dead.includes(id))).toEqual([]);
 });
 
 it("moves the next of the crew up when the vehicle's driver dies", () => {

@@ -140,6 +140,8 @@ export interface IOutcomeDeltaApplicationContext {
 
 export interface IOutcomeDeltaApplicationResult {
   readonly pilotPatches: Map<string, Partial<ICampaignRosterEntry>>;
+  /** The unit deltas again for the crew besides the driver, a person each. */
+  readonly crewDeltas: readonly IUnitCombatDelta[];
   readonly battleRecords: Map<string, IPilotBattleRecord>;
   readonly pilotsUpdated: string[];
   readonly unitsUpdated: string[];
@@ -167,6 +169,7 @@ export function applyOutcomeDeltas({
     outcome.report.units.map((u) => [u.unitId, u]),
   );
   const pilotPatches = new Map<string, Partial<ICampaignRosterEntry>>();
+  const crewDeltas: IUnitCombatDelta[] = [];
   const battleRecords = new Map<string, IPilotBattleRecord>();
   const pilotsUpdated: string[] = [];
   const unitsUpdated: string[] = [];
@@ -263,6 +266,7 @@ export function applyOutcomeDeltas({
       const memberId = member.pilotId;
       if (trackedIds.has(memberId)) continue;
       const state = crewState(campaign, outcome.matchId, memberId, delta);
+      crewDeltas.push({ ...delta, pilotRef: memberId, pilotState: state });
       const record = pilotsByPilotId.get(memberId) ?? null;
       const result = applyPilotDelta({
         campaign,
@@ -323,6 +327,7 @@ export function applyOutcomeDeltas({
 
   return {
     pilotPatches,
+    crewDeltas,
     battleRecords,
     pilotsUpdated,
     unitsUpdated,
