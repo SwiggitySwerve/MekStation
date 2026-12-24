@@ -3286,6 +3286,7 @@
   "scripts/validate-units/__tests__/validate-bv-vrrp.test.ts",
   "src/__tests__/architecture/gameSessionLiteralOwnership.test.ts",
   "src/__tests__/architecture/mojibakeGuard.test.ts",
+  "src/__tests__/architecture/surfaceColourClasses.test.ts",
   "src/__tests__/architecture/unownedAppendAllowList.test.ts",
   "src/__tests__/browser-tests/packSeededSweepCoverage.test.ts",
   "src/__tests__/browser-tests/sqliteEvidenceReader.test.ts",
