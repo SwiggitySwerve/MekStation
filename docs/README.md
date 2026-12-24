@@ -16,6 +16,11 @@ Work that is wanted but not built is in [Open Work](./OPEN-WORK.md).
 
 ## Documentation Index
 
+### For players
+
+- [Designing a Unit](./features/designing-a-unit.md) - Build, save and share a design
+- [Playing a Battle](./features/playing-a-battle.md) - Set up and play a battle
+
 ### Direction
 
 - [Open Work](./OPEN-WORK.md) - What is not built yet and still wanted
@@ -27,21 +32,18 @@ Work that is wanted but not built is in [Open Work](./OPEN-WORK.md).
 ### Development
 
 - [Getting Started](./development/getting-started.md) - Project setup and running locally
-- [Coding Standards](./development/coding-standards.md) - TypeScript, React, and code style guidelines
-- [Troubleshooting](./development/troubleshooting.md) - Common issues and solutions
-- [Overview & Deep Dive](./overview.md) - Features, APIs, rules, roadmap
-- [GM Two-Player Campaign Contributing](./development/gm-two-player-campaign-contributing.md) - Store ports, rewind modules, and live-pack conventions
+- [Coding Standards](./development/coding-standards.md) - TypeScript and code style
+- [Git Hooks](./development/git-hooks.md) - What runs before a commit
+- [Tests](./ci/tests.md) - Running tests, and what CI runs
 
 ### Architecture
 
 - [Packages](../packages/README.md) - What the engine, play, server and web app hold and may import
 - [Scripts](../scripts/README.md) - What each folder of tools is for and how to run it
-- [Campaign Combat Loop](./architecture/campaign-combat-loop.md) - End-to-end round trip from contract to campaign state (Wave 5 closure)
-- [Aerospace Combat 2D](./architecture/aerospace-combat-2d.md) - Aerospace-specific combat layer
 
 ### Features
 
-- [GM Two-Player Campaign](./features/gm-two-player-campaign.md) - Operator view of authority, delivery, rewind, evidence, and performance
+- [GM Two-Player Campaign](./features/gm-two-player-campaign.md) - Authority, delivery, rewind, performance and how to test a change
 
 ### Contributing
 

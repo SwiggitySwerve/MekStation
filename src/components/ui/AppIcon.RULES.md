@@ -1,4 +1,4 @@
-# Application icon style
+# Application icons
 
 Use `AppIcon` from `@/components/ui/AppIcon` for recurring actions. Use `SvgIcon` from `@/components/ui/SvgIcon` for a domain-specific symbol that has no named equivalent. Reuse a named drawing when the action has the same meaning; do not substitute a Unicode character or emoji for a control icon.
 
@@ -20,4 +20,4 @@ Use `mech`, `pilot`, `force`, and `encounter` consistently for those entities ac
 
 Map artwork, unit/armor diagrams, graphs, print/record sheets, and brand images are not UI icons and keep their own drawing rules. Do not apply the `.ui-icon` class to them.
 
-The AppIcon Storybook gallery shows the complete named set and the size scale. Browser checks measure the rendered header/panel symbols and exercise their controls, including the loadout menu at narrow widths.
+`APP_ICON_NAMES` lists the named set and `ICON_SIZES` in `SvgIcon.tsx` the sizes. The browser test `e2e/application-icons.spec.ts` measures the size and stroke of the icons on the main screens at a wide and a narrow width.

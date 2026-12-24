@@ -2,6 +2,13 @@
 
 [planBattleOutcome](planBattleOutcome.ts) owns the calculation for one match. It takes the campaign, outcome, roster, vault pilots, time and vault-write permission as data. It reads no browser store. An applied match produces no effects. A failed calculation throws before any caller commits. The launch manifest maps session units back to campaign instances. The resulting plan contains the campaign, roster patches, career records, events and proposed effects.
 
+## Phase order, linkage and retries
+
+- The day pipeline runs processors in ascending phase order. A battle's effects run in this order: post-battle (350, `MISSIONS - 50`), salvage (375), repair queue (390), contract (400). They hand results on through campaign fields such as `recentlyAppliedOutcomes`; none calls another.
+- A launch that names a contract must also name its campaign and scenario ([validateContractLaunchLinkage](../../../services/encounter/EncounterLifecycle.ts)). The session config always carries `encounterId`; `contractId` and `scenarioId` pass from it to the outcome. A generated scenario's ID is `scn-<contractId>-<date>-<teamId>`.
+- A retry cannot apply a battle twice. The session publishes its outcome once, and tries again if nothing received it. The store does not queue a match that is already queued or in `processedBattleIds`, and the planner returns no effects for one in `processedBattleIds`. Salvage keeps its own `salvageReportedBattleIds`, and contract payment `processedFulfilledContractIds`.
+- An outcome that fails to apply stays queued and out of `processedBattleIds`. The day reports `post_battle_apply_failed` and the store keeps the message in `outcomeApplyErrors`. The review page offers **Retry application**, and the next day advance tries again by itself.
+
 ## Pilot tallies
 
 - The roster entry holds campaign kills and missions. Each resolved participating pilot can gain a campaign tally, including a roster-only pilot. Award checks read these tallies.
