@@ -115,6 +115,11 @@ export interface IAuthoritativeContractOffer {
 export type AuthoritativeOfferLookup<T> = T | null | 'source-unavailable';
 
 export interface ICampaignIntentContext {
+  /**
+   * Whether the company may not enter the system (systemAccess). An authority
+   * that supplies none judges no journey. Needs the star map (loadStarMap).
+   */
+  readonly journeyClosed?: (systemId: string) => boolean;
   readonly personnelOffer?: (
     offerId: string,
   ) => AuthoritativeOfferLookup<IAuthoritativePersonnelOffer>;
@@ -364,6 +369,10 @@ export function validateCampaignIntent(
     }
 
     case 'AdvanceDay': {
+      const { travelToSystemId } = intent.payload;
+      if (travelToSystemId && context?.journeyClosed?.(travelToSystemId)) {
+        return reject('system-closed');
+      }
       const days = intent.payload.days ?? 1;
       return {
         ok: true,
