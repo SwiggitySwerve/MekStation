@@ -83,6 +83,6 @@ export const soloBattleSettingsSchema = z.object({
     .refine(
       (conditions) =>
         new Set(conditions.map((item) => item.type)).size === conditions.length,
-      'Duplicate victory condition',
+      'Duplicate elimination, cripple, retreat, turn limit or mission condition',
     ),
 });
