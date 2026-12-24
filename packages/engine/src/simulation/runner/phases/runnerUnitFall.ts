@@ -19,6 +19,7 @@ import {
   hasQuirk,
   UNIT_QUIRK_IDS,
 } from '@/utils/gameplay/quirkModifiers/catalog';
+import { checkSearchlights } from '@/utils/gameplay/searchlights';
 import { type IUnitFall, unitFallEvents } from '@/utils/gameplay/unitFall';
 import { entryAt } from '@/utils/indexed';
 
@@ -145,6 +146,23 @@ export function checkRunnerCooling(
     .map((unit) => unit.id);
   return applyRunnerCombatLog(state, context, quirked, (log) =>
     checkFlawedCooling(log, () => roll2d6(d6Roller)).events.slice(
+      log.events.length,
+    ),
+  );
+}
+
+/**
+ * The rolls a phase's end calls for on the lights its hits reached, by the rule
+ * of a player's battle. `since` is where the hits not yet rolled for start.
+ */
+export function checkRunnerSearchlights(
+  state: IGameState,
+  context: IRunnerFallContext,
+  d6Roller: D6Roller,
+  since: number,
+): IGameState {
+  return applyRunnerCombatLog(state, context, Object.keys(state.units), (log) =>
+    checkSearchlights(log, () => roll2d6(d6Roller), since).events.slice(
       log.events.length,
     ),
   );

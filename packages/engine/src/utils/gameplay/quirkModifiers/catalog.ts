@@ -116,7 +116,6 @@ const WITHOUT_EFFECT: readonly (readonly [
   ['nimble_jumper', 'Nimble Jumper', true],
   ['rumble_seat', 'Rumble Seat', true],
   ['scout_bike', 'Scout Bike', true],
-  ['searchlight', 'Searchlight', true],
   ['trailer_hitch', 'Trailer Hitch', true],
   ['ubiquitous_is', 'Ubiquitous (Inner Sphere)', true, 'campaign'],
   ['ubiquitous_clan', 'Ubiquitous (Clans)', true, 'campaign'],
@@ -167,6 +166,15 @@ export const QUIRK_CATALOG: Record<string, IQuirkCatalogEntry> = {
       },
     ]),
   ),
+  searchlight: {
+    id: 'searchlight',
+    name: 'Searchlight',
+    category: 'combat',
+    pipelines: ['to-hit', 'movement'],
+    combatEffect:
+      "Carries a searchlight for night battles; 'Mechs and vehicles have one anyway",
+    isPositive: true,
+  },
   hyper_actuator: {
     id: 'hyper_actuator',
     name: 'Hyper-Extending Actuators',

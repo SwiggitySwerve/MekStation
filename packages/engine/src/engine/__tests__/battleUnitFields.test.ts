@@ -42,7 +42,11 @@ const SOURCE = {
   movementMpLastTurn: 'battle',
   boardId: 'nothing yet',
   controllerPlayerId: 'battle',
-  isIlluminated: 'nothing yet',
+  isIlluminated: 'battle',
+  searchlight: 'scenario',
+  hasSearchlight: {
+    unit: 'battlearmor/Constable Pacification Suit [Sensor] (Sqd5)',
+  },
   initiativeHQBonus: 'nothing yet',
   initiativeCommandBonus: 'nothing yet',
   neuralInterfaceMode: 'scenario',

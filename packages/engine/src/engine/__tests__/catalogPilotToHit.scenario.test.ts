@@ -402,7 +402,8 @@ describe('Implants', () => {
 
   // AbstractAttackAction.java:137.
   it('Enhanced Imaging sees in the dark', () => {
-    expect(change(ei, { ...far, setting: night })).toBe(-4);
+    // The target's searchlight leaves 1 of pitch black's 4 to take off.
+    expect(change(ei, { ...far, setting: night })).toBe(-1);
     expect(change(ei, far)).toBe(0);
   });
 

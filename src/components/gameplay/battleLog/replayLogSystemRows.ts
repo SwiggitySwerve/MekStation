@@ -12,6 +12,7 @@ import type {
   IHexCoordinate,
   IMinefieldChangedPayload,
   IRadicalHeatSinksCheckedPayload,
+  ISearchlightCheckedPayload,
   IStealthArmorSwitchedPayload,
   IUnitOrderGivenPayload,
   IWeaponJamChangedPayload,
@@ -32,6 +33,10 @@ import { isAmmoFeedOrder } from '@/utils/gameplay/ammoFeedChoice';
 import { ARM_FLIP_ORDER_ID } from '@/utils/gameplay/armFlip';
 import { stalkedBy } from '@/utils/gameplay/bloodStalker';
 import { isMountOrder } from '@/utils/gameplay/directionalTorsoMounts';
+import {
+  lightUpTargetOf,
+  SEARCHLIGHT_ORDER_ID,
+} from '@/utils/gameplay/searchlights';
 
 import type { IReplayLogRow, IReplayLogUnit } from './replayLogRows';
 
@@ -81,6 +86,7 @@ const ground = (kind: 'woods' | 'building', hex: IHexCoordinate) => ({
 /** An order that switches one device; the other equipment orders keep their sentence. */
 function switchedRow(
   { weaponId, on }: IEquipmentSwitchedPayload,
+  unit: (id: unknown) => IReplayLogUnit | undefined,
   actor?: IReplayLogUnit,
 ): SystemRow | undefined {
   const row = (device: string, result?: string): SystemRow => ({
@@ -91,6 +97,16 @@ function switchedRow(
     result,
   });
   if (weaponId === undefined) return row('Blue Shield', NEXT_TURN);
+  if (weaponId === SEARCHLIGHT_ORDER_ID) return row('Searchlight');
+  const litId = lightUpTargetOf(weaponId);
+  if (litId !== undefined)
+    return {
+      icon: 'status',
+      sign: 'eye',
+      actor,
+      text: 'Searchlight',
+      target: unit(litId),
+    };
   if (weaponId === RADICAL_HEAT_SINKS_ORDER_ID)
     return row('Radical heat sinks');
   return vibrobladeOrderArm(weaponId) ? row('Vibroblade') : undefined;
@@ -210,7 +226,7 @@ function buildRow(
     case GameEventType.EquipmentSwitched: {
       const order = event.payload as IEquipmentSwitchedPayload;
       return typeof order.on === 'boolean'
-        ? switchedRow(order, actor)
+        ? switchedRow(order, unit, actor)
         : undefined;
     }
     case GameEventType.DesignatorMarkerApplied: {
@@ -245,6 +261,18 @@ function buildRow(
         text: 'Radical heat sinks',
         roll: rolled(p.roll, p.targetNumber),
         ...passed(!p.failed),
+      };
+    }
+    case GameEventType.SearchlightChecked: {
+      const p = event.payload as ISearchlightCheckedPayload;
+      if (typeof p.destroyed !== 'boolean') return undefined;
+      return {
+        icon: 'status',
+        sign: 'eye',
+        actor,
+        text: 'Searchlight',
+        roll: rolled(p.roll),
+        ...passed(!p.destroyed),
       };
     }
     case GameEventType.BlueShieldChecked: {

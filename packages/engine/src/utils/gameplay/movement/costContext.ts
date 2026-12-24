@@ -53,6 +53,8 @@ export interface IMovementCostContext {
   readonly animalMimicGait?: boolean;
   /** What the mover's Environmental Specialist was taken for. */
   readonly environmentalSpecialty?: string;
+  /** The mover's searchlight is on. */
+  readonly searchlightOn?: true;
   readonly unitHeight?: number;
   readonly waterCapability?: IMovementWaterCapability;
   /** What a platoon's motion and beast change about terrain. */
@@ -165,6 +167,7 @@ export function movementCostContextForCapability(
     declaredMovementType: movementType,
     ...(capability.backward ? { backward: true } : {}),
     ...(capability.backwardLevels ? { backwardLevels: true } : {}),
+    ...(capability.searchlightOn ? { searchlightOn: true } : {}),
     ...firstHexMaxMP(movementType, capability),
     ...landBudgetFor(movementType, capability),
     ...(stepContext.isFirstStep !== undefined

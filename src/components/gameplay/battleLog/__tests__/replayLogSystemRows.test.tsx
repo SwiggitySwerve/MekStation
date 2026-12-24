@@ -59,6 +59,21 @@ const unit = { unitId: 'p1' };
 
 it.each<[GameEventType, unknown, string]>([
   [
+    T.EquipmentSwitched,
+    { ...unit, weaponId: 'searchlight', on: false },
+    '<power> Atlas Searchlight off',
+  ],
+  [
+    T.EquipmentSwitched,
+    { ...unit, weaponId: 'light:o1', on: true, litUnitIds: ['o1'] },
+    '<eye> Atlas Searchlight → Locust',
+  ],
+  [
+    T.SearchlightChecked,
+    { ...unit, location: 'left_torso', roll: 8, destroyed: true },
+    '<eye> Atlas Searchlight <roll>8 <close>',
+  ],
+  [
     T.MinefieldChanged,
     { operation: 'detonate', hex, sourceUnitId: 'o1' },
     '<mine> 4,-1',

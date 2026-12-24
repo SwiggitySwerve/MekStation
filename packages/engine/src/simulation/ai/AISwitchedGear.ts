@@ -2,6 +2,7 @@ import type { IGameState, IUnitGameState } from '@/types/gameplay';
 import type { PhysicalAttackType } from '@/utils/gameplay/physicalAttacks';
 
 import { HEAT_THRESHOLDS, STEALTH_ARMOR_HEAT } from '@/constants/heat';
+import { hasRepresentedActiveEI } from '@/lib/spa/neuralInterface';
 import {
   shieldOrderId,
   vibrobladeOrderId,
@@ -31,6 +32,7 @@ import {
   missileShotContext,
 } from '@/utils/gameplay/missileGuidance';
 import { calculatePhysicalDamage } from '@/utils/gameplay/physicalAttacks';
+import { lightUpOrderId } from '@/utils/gameplay/searchlights';
 import { armShields } from '@/utils/gameplay/shields';
 import { orderedStealthArmorOn } from '@/utils/gameplay/stealthArmorSwitch';
 import { weaponAttackDistance } from '@/utils/gameplay/weaponAttackDistance';
@@ -318,11 +320,27 @@ function armOrders({ attack }: IGearSituation): readonly GearOrder[] {
     : [];
 }
 
+/**
+ * A light on the chosen target takes darkness off the shot; the order is
+ * refused when it would change nothing. Enhanced imaging needs none.
+ */
+function lightUpOrders({ attack, unit }: IGearSituation): readonly GearOrder[] {
+  if (
+    !attack ||
+    unit.searchlight !== 'on' ||
+    hasRepresentedActiveEI(unit.abilities ?? [], unit.neuralInterfaceActive)
+  )
+    return [];
+  const weaponId = lightUpOrderId(attack.payload.targetId);
+  return [{ kind: 'SwitchEquipment', on: true, weaponId }];
+}
+
 /** The orders to give, in this order; none for a unit without such gear. */
 export function chooseGearOrders(
   situation: IGearSituation,
 ): readonly GearOrder[] {
   return [
+    ...lightUpOrders(situation),
     ...capacitorOrders(situation),
     ...blueShieldOrders(situation),
     ...stealthOrders(situation),

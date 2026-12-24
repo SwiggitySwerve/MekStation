@@ -32,6 +32,7 @@ import { isEquipmentLocationCode } from '@/utils/equipment/equipmentLocations';
 import { isPpcWeapon } from '@/utils/gameplay/gameState/switchedEquipmentState';
 import { WEAPON_QUIRK_IDS } from '@/utils/gameplay/quirkModifiers/catalog';
 import { getWeaponCoolingHeatModifier } from '@/utils/gameplay/quirkModifiers/weaponQuirks';
+import { lightsByItself } from '@/utils/gameplay/searchlights';
 import { mountedWeaponQuirks } from '@/utils/serialization/designQuirks';
 import { parseNativeWeaponQuirkKey } from '@/utils/serialization/weaponQuirkParsing';
 
@@ -93,6 +94,8 @@ export function unitEquipment(fullUnit: IFullUnit): ConstructionFacts {
     activeProbes: hydrateActiveProbesFromFullUnit(fullUnit),
     hasBlueShield: mounts(fullUnit, 'blueshield'),
     hasRadicalHeatSinks: mounts(fullUnit, 'radicalheatsink'),
+    hasSearchlight:
+      !lightsByItself(fullUnit.unitType) && mounts(fullUnit, 'searchlight'),
     ecmSuites: hydrateECMSuitesFromFullUnit(fullUnit),
     targetingComputerEquipment:
       hydrateTargetingComputerEquipmentFromFullUnit(fullUnit),

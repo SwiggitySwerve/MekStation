@@ -31,6 +31,8 @@ const UNIT_FIELDS = {
   conversionMode: 'public',
   isQuad: 'public',
   isTripod: 'public',
+  // A lit light shows on the field, and it changes the number to hit.
+  hasSearchlight: 'public',
   armorByLocation: 'public',
   structureByLocation: 'public',
   armsFlipped: 'public',

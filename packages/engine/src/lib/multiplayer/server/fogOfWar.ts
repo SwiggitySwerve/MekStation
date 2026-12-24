@@ -24,6 +24,7 @@ import {
   withoutEventActor,
   withoutHiddenShooter,
   withoutHiddenSource,
+  withoutHiddenLitUnits,
   withoutHiddenSpotter,
   withoutHiddenSweptUnits,
 } from './fogOfWarCreditRedaction';
@@ -261,7 +262,10 @@ function filterObserverVisibleEvent(
   if (!isUnitKnown(context, unitId)) return null;
 
   const isKnown = (id: string) => isUnitKnown(context, id);
-  const shown = withoutHiddenShooter(event, isKnown);
+  const shown = withoutHiddenShooter(
+    withoutHiddenLitUnits(event, isKnown),
+    isKnown,
+  );
   return (
     shown && withoutHiddenSpotter(withoutHiddenSource(shown, isKnown), isKnown)
   );

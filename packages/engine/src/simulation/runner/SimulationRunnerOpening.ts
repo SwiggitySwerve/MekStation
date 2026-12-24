@@ -16,6 +16,10 @@ import { withBattleCoreLegDamage } from '@/utils/gameplay/movement/runtimeLegDam
 import { seedCrippleVictory } from '@/utils/gameplay/objectives/crippleVictory';
 import { seedRetreatVictory } from '@/utils/gameplay/objectives/retreatVictory';
 import { withBattleConditions } from '@/utils/gameplay/pilotingSkillRolls/weatherModifiers';
+import {
+  searchlightOpening,
+  withSearchlights,
+} from '@/utils/gameplay/searchlights';
 import { seedTurnLimitByDamage } from '@/utils/gameplay/turnLimitOutcome';
 
 import type { ISimulationConfig } from '../core/types';
@@ -45,6 +49,7 @@ export function createRunnerOpening({
   const opening = readBattleOpening({
     config: simulationBattleConfig(config, producerSeed),
     units,
+    ...searchlightOpening(config),
     replayFidelityVersion: RECORDED_BATTLE_RELEASE.writer,
     // This log has no PhaseChanged or lock events; the fold must be told.
     directResolution: true,
@@ -66,7 +71,7 @@ export function createRunnerOpening({
     ...initialState,
     units: withBattleCoreLegDamage(
       withBattleConditions(
-        initialState.units,
+        withSearchlights(initialState.units, opening),
         opening.config.environmentalConditions,
       ),
       opening.config.optionalRules,

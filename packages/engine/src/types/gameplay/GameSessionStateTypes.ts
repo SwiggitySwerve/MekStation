@@ -833,11 +833,17 @@ export interface IUnitGameState {
   /** Target is TAG-designated this turn */
   readonly tagDesignated?: boolean;
   /**
-   * Explicit represented illumination state for this target. Undefined means
-   * no searchlight/flare/fire illumination state has been hydrated into
-   * combat, so Light Specialist ranged relief must fail closed.
+   * Lit for this phase by another unit's searchlight. A unit with its own
+   * light on is lit too: read both through `isLit`.
    */
   readonly isIlluminated?: boolean;
+  /** A light mounted on a unit that is no 'Mech or vehicle; those carry one. */
+  readonly hasSearchlight?: boolean;
+  /**
+   * The unit's searchlight, in a battle that opened with searchlights; absent
+   * in any other battle and on a unit that carries none.
+   */
+  readonly searchlight?: 'on' | 'off' | 'destroyed';
   /**
    * Per `wire-bot-ai-helpers-and-capstone`: bot-controlled unit has
    * committed to retreat. Set true by `RetreatTriggered` reducer; never

@@ -51,6 +51,7 @@ import {
   radicalHeatSinksDamaged,
   radicalHeatSinkTarget,
 } from './radicalHeatSinks';
+import { litByOrder, searchlightOrders } from './searchlights';
 import { armShields, shieldCapacity } from './shields';
 import { getUnitOperability } from './unitOperability';
 
@@ -262,6 +263,7 @@ function activationOrders(
         ]
       : [];
   return [
+    ...searchlightOrders(log, unit),
     ...shield,
     ...radicalHeatSinkOrders(unit),
     ...ammoDumpOrders(unit),
@@ -308,6 +310,7 @@ export function equipmentSwitchedEvent(
   );
   if (!allowed) return undefined;
   const { turn, phase } = log.currentState;
+  const litUnitIds = litByOrder(log, unitId, weaponId);
   return {
     ...createEventBase(
       log.id,
@@ -317,7 +320,12 @@ export function equipmentSwitchedEvent(
       phase,
       unitId,
     ),
-    payload: { unitId, on, ...(weaponId ? { weaponId } : {}) },
+    payload: {
+      unitId,
+      on,
+      ...(weaponId ? { weaponId } : {}),
+      ...(litUnitIds ? { litUnitIds } : {}),
+    },
   };
 }
 

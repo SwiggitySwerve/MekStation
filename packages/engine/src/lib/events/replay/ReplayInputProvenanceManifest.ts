@@ -115,6 +115,7 @@ export const REPLAY_INPUT_PROVENANCE_MANIFEST = {
   [GameEventType.C3NetworkChosen]: NONE,
   [GameEventType.EquipmentSwitched]: NONE,
   [GameEventType.BlueShieldChecked]: NONE,
+  [GameEventType.SearchlightChecked]: NONE,
   [GameEventType.RadicalHeatSinksChecked]: NONE,
   [GameEventType.CoolingFlawChecked]: NONE,
   [GameEventType.FacingChanged]: NONE,

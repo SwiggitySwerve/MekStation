@@ -807,6 +807,7 @@ export const gameUnitSchema = z
     hasStealthArmor: z.boolean().optional(),
     hasBlueShield: z.boolean().optional(),
     hasRadicalHeatSinks: z.boolean().optional(),
+    hasSearchlight: z.boolean().optional(),
     capacitorWeaponIds: z.array(z.string()).optional(),
     ecmSuites: z.array(ecmSuiteMountSchema).optional(),
     activeProbes: z.array(activeProbeMountSchema).optional(),

@@ -364,6 +364,8 @@ export interface IMovementCapability {
   readonly gravity?: number;
   /** MP lost to thin air or extreme temperature. `getMaxMP` takes it off. */
   readonly conditionsMPLost?: number;
+  /** The unit's searchlight is on: no darkness MP but in pitch black. */
+  readonly searchlightOn?: true;
   /** The battle's air, where not standard: a partial wing lifts less. */
   readonly atmosphere?: 'thin' | 'trace' | 'vacuum';
   /** Walking MP */

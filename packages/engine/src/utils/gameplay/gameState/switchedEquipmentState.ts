@@ -30,6 +30,7 @@ import {
   vibrobladeIn,
   withVibrobladeSwitched,
 } from '../physicalAttacks/carriedWeapons';
+import { applySearchlightOrder, isSearchlightOrder } from '../searchlights';
 import { nextTurnAmmoDump, withAmmoDumpOrdered } from './ammoDump';
 import { nextTurnRadicalHeatSinks } from './radicalHeatSinks';
 
@@ -293,8 +294,12 @@ const changeUnit = (
  */
 export function applyEquipmentSwitched(
   state: IGameState,
-  { unitId, weaponId, on }: IEquipmentSwitchedPayload,
+  payload: IEquipmentSwitchedPayload,
 ): IGameState {
+  const { unitId, weaponId, on } = payload;
+  // A light-up changes other units than the one ordered.
+  if (isSearchlightOrder(weaponId))
+    return applySearchlightOrder(state, payload);
   return changeUnit(state, unitId, (unit) => {
     const dumpBin = ammoDumpOrderBin(weaponId);
     if (dumpBin !== undefined) return withAmmoDumpOrdered(unit, dumpBin, on);

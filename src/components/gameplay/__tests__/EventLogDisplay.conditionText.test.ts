@@ -29,6 +29,26 @@ it.each<[GameEventType, Record<string, unknown>, string]>([
     'Atlas hunts Raven',
   ],
   [
+    GameEventType.EquipmentSwitched,
+    { unitId: 'a', weaponId: 'searchlight', on: false },
+    'Atlas switches its searchlight off',
+  ],
+  [
+    GameEventType.EquipmentSwitched,
+    { unitId: 'a', weaponId: 'light:b', on: true, litUnitIds: ['b'] },
+    'Atlas lights up Raven',
+  ],
+  [
+    GameEventType.SearchlightChecked,
+    { unitId: 'a', location: 'left_torso', roll: 8, destroyed: true },
+    'Atlas: searchlight hit, rolled 8, and was destroyed',
+  ],
+  [
+    GameEventType.SearchlightChecked,
+    { unitId: 'a', location: 'left_torso', roll: 4, destroyed: false },
+    'Atlas: searchlight hit, rolled 4, and held',
+  ],
+  [
     GameEventType.GmCorrectionApplied,
     { family: 'heat', unitId: 'a', heat: 12 },
     'Heat: 12 (GM)',

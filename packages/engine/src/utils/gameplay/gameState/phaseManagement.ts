@@ -15,6 +15,7 @@ import {
 } from '@/utils/gameplay/movement/perTurnMovementState';
 import { resetPerTurnUnitFields } from '@/utils/gameplay/perTurnUnitFields';
 import { afterMovementRadicalHeatSinks } from '@/utils/gameplay/radicalHeatSinks';
+import { withoutSearchlightGlare } from '@/utils/gameplay/searchlights';
 import { advanceVehicleCrewStun } from '@/utils/gameplay/vehicleCrewStun';
 
 export function applyPhaseChanged(
@@ -33,7 +34,9 @@ export function applyPhaseChanged(
   for (const [unitId, held] of Object.entries(units)) {
     // A dodge lasts for the turn's physical attacks (TWGameManager.java:1578),
     // which shooting may split in two.
-    const { isDodging, ...rest } = withoutLostQuarry(held, phaseState.units);
+    const { isDodging, ...rest } = withoutSearchlightGlare(
+      withoutLostQuarry(held, phaseState.units),
+    );
     const unit =
       isDodging &&
       (payload.toPhase === GamePhase.WeaponAttack ||
@@ -91,10 +94,11 @@ export function applyStampedPhase(
     return { ...state, phase };
   const units = { ...state.units };
   for (const [unitId, held] of Object.entries(units)) {
+    const dark = withoutSearchlightGlare(held);
     const unit =
       phase === GamePhase.WeaponAttack
-        ? afterMovementRadicalHeatSinks(held)
-        : held;
+        ? afterMovementRadicalHeatSinks(dark)
+        : dark;
     units[unitId] = unit.damageThisPhase
       ? { ...unit, damageThisPhase: 0 }
       : unit;

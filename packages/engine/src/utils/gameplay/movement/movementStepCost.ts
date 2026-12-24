@@ -187,9 +187,16 @@ export function poorVisibilityMovementCost(
   }
   const specialty = context.environmentalSpecialty;
   const fog = FOG_MOVEMENT_PENALTIES[conditions.fog];
-  const dark = hasNightwalkerMovementRelief(context)
-    ? 0
-    : representedLowLightMovementPenalty(context);
+  // A lit way costs nothing extra under a full moon or on a moonless night;
+  // pitch black still does (MoveStep.java:3330-3365).
+  const lightsTheWay =
+    context.searchlightOn === true && conditions.light !== 'pitch_black';
+  const dark =
+    hasNightwalkerMovementRelief(context) ||
+    (lightsTheWay &&
+      ['night', 'full_moon', 'moonless'].includes(conditions.light))
+      ? 0
+      : representedLowLightMovementPenalty(context);
   return (
     (specialty === 'fog' ? Math.max(0, fog - 1) : fog) +
     (specialty === 'light' ? Math.min(1, Math.max(0, dark - 1)) : dark)

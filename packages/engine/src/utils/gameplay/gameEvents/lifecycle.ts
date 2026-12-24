@@ -22,6 +22,7 @@ import {
 } from '@/types/gameplay/ReplayFidelityVersion';
 
 import { readBattleOpening, battleConfigForRecording } from '../battleOpening';
+import { searchlightOpening } from '../searchlights';
 import { createEventBase } from './base';
 
 type GameCreatedEventArgs = [
@@ -86,6 +87,7 @@ export function createGameCreatedEvent(
     ...(input.sequencedTurns ? { turnSequence: 'alternating' as const } : {}),
     config: battleConfigForRecording(input.config, input.gameId),
     units: input.units,
+    ...searchlightOpening(input.config),
     ...(input.encounterMeta !== undefined
       ? { encounterMeta: input.encounterMeta }
       : {}),

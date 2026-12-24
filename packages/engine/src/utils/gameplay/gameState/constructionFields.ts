@@ -26,6 +26,7 @@ export const CONSTRUCTION_FIELDS = [
   'hasIndustrialTSM',
   'hasMASC',
   'hasRadicalHeatSinks',
+  'hasSearchlight',
   'hasStealthArmor',
   'hasSupercharger',
   'hasTSM',

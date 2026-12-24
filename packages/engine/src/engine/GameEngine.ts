@@ -46,6 +46,7 @@ import {
   runMoraleAndWithdrawalPass,
 } from '@/utils/gameplay/morale';
 import { rollSessionPilotWakeUps } from '@/utils/gameplay/pilotWakeUp';
+import { checkSearchlights } from '@/utils/gameplay/searchlights';
 import { copySessionGrid } from '@/utils/gameplay/sessionTerrain';
 import { resolveTurnLimitWinner } from '@/utils/gameplay/turnLimitOutcome';
 import { getUnitOperability } from '@/utils/gameplay/unitOperability';
@@ -240,6 +241,7 @@ export class GameEngine {
         d6Roller,
       );
       session = resolveJumpShakeOff(session, { d6Roller, grid });
+      session = checkSearchlights(session, diceRoller);
       if (withdraws) session = runMoraleAndWithdrawalPass(session);
       session = advancePhase(session);
 
@@ -258,6 +260,7 @@ export class GameEngine {
         grid,
       );
       session = resolveSwarmDamage(session, d6Roller, grid);
+      session = checkSearchlights(session, diceRoller);
       session = advancePhase(session);
       // Per `wire-bot-ai-helpers-and-capstone`: PhysicalAttack phase
       // body — declare melee attacks via the bot, then resolve them.
@@ -272,6 +275,7 @@ export class GameEngine {
         grid,
         movementByUnit,
       });
+      session = checkSearchlights(session, diceRoller);
       session = advancePhase(session);
       // The heat phase combines water depth with posture and working sinks.
       session = resolveHeatPhase(session, diceRoller, {
@@ -295,6 +299,7 @@ export class GameEngine {
       session = resolvePendingPSRs(session, diceRoller, grid);
       session = rollSessionControlRolls(session, d6Roller);
       session = rollSessionPilotWakeUps(session, d6Roller);
+      session = checkSearchlights(session, diceRoller);
       if (withdraws) session = runMoraleAndWithdrawalPass(session);
 
       if (isGameEnded(session.currentState, gameConfig)) {

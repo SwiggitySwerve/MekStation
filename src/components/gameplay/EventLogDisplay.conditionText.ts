@@ -26,6 +26,7 @@ import {
   type IC3NetworkChosenPayload,
   type IBlueShieldCheckedPayload,
   type IRadicalHeatSinksCheckedPayload,
+  type ISearchlightCheckedPayload,
   type ICoolingFlawCheckedPayload,
   type IForcedWithdrawalTriggeredPayload,
   type IGameEvent,
@@ -84,6 +85,10 @@ import {
   isMountOrder,
   mountOrderText,
 } from '@/utils/gameplay/directionalTorsoMounts';
+import {
+  isSearchlightOrder,
+  searchlightOrderText,
+} from '@/utils/gameplay/searchlights';
 
 import { humanLocation } from './damageFeedback';
 import { FACING_LABELS } from './FacingPicker.model';
@@ -212,6 +217,8 @@ function equipmentOrderText(
   p: IEquipmentSwitchedPayload,
   name: (unitId: string) => string,
 ): string {
+  if (p.weaponId && isSearchlightOrder(p.weaponId))
+    return `${name(p.unitId)} ${searchlightOrderText(p.weaponId, p.on, name)}`;
   if (p.weaponId === ARM_FLIP_ORDER_ID)
     return `${name(p.unitId)} ${armFlipOrderText(p.on)}`;
   if (p.weaponId && isAmmoFeedOrder(p.weaponId))
@@ -263,6 +270,11 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
       p.roll === undefined
         ? `${name(p.unitId)}: Blue Shield running, turn ${p.turnsUsed}`
         : `${name(p.unitId)}: Blue Shield rolled ${p.roll} vs ${p.targetNumber}, ${p.burnedOut ? 'and burned out' : 'and held'}`,
+  ),
+  [GameEventType.SearchlightChecked]: condition<ISearchlightCheckedPayload>(
+    'Searchlight',
+    (p, name) =>
+      `${name(p.unitId)}: searchlight hit, rolled ${p.roll}, ${p.destroyed ? 'and was destroyed' : 'and held'}`,
   ),
   [GameEventType.RadicalHeatSinksChecked]:
     condition<IRadicalHeatSinksCheckedPayload>(

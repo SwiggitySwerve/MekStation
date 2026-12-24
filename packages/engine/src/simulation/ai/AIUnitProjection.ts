@@ -29,6 +29,7 @@ import {
 import { pilotMovementFacts } from '@/utils/gameplay/movement/costContext';
 import { nativeDamageTargetBlockedReason } from '@/utils/gameplay/nativeDamageTarget';
 import { combatComputerCooling } from '@/utils/gameplay/quirkModifiers';
+import { isLit } from '@/utils/gameplay/searchlights';
 import {
   buildWeaponAttackAttackerToHitState,
   buildWeaponAttackTargetToHitState,
@@ -213,7 +214,7 @@ export function projectAIUnit(
       terrainUnit: {
         combatState: unit.combatState,
         pilotSpas: unit.pilotSpas,
-        isIlluminated: unit.isIlluminated,
+        isIlluminated: isLit(unit) || undefined,
         destroyed: unit.destroyed,
         tonnage: unit.tonnage,
         motionType: unit.motionType,

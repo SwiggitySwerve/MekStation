@@ -47,6 +47,7 @@ import { createLocationIndexRollerFromD6 } from '@/utils/gameplay/gameSessionHea
 import { rollSessionStuckRecovery } from '@/utils/gameplay/gameSessionStuckRecovery';
 import { runMoraleAndWithdrawalPass } from '@/utils/gameplay/morale';
 import { rollSessionPilotWakeUps } from '@/utils/gameplay/pilotWakeUp';
+import { checkSearchlights } from '@/utils/gameplay/searchlights';
 import { hasReachedTurnLimit } from '@/utils/gameplay/turnLimitOutcome';
 import {
   chooseFirstMover,
@@ -109,15 +110,16 @@ function lockStragglers(
   return next;
 }
 
-/** The rolls the ending phase calls for on a flawed cooling system. */
+/**
+ * The rolls the ending phase calls for: on a searchlight a hit reached, then on
+ * a flawed cooling system.
+ */
 function checkCoolingAtPhaseEnd(
   context: IInteractiveSessionPhaseContext,
   session: IGameSession,
 ): IGameSession {
-  return checkFlawedCooling(
-    session,
-    context.diceRollerForResolvers() ?? missingDiceRoller,
-  );
+  const dice = context.diceRollerForResolvers() ?? missingDiceRoller;
+  return checkFlawedCooling(checkSearchlights(session, dice), dice);
 }
 
 /**
@@ -259,6 +261,10 @@ export function advanceInteractiveSessionPhase(
         ? createLocationIndexRollerFromD6(heatD6Roller)
         : undefined,
     });
+    session = checkSearchlights(
+      session,
+      context.diceRollerForResolvers() ?? missingDiceRoller,
+    );
     session = runMoraleAndWithdrawalPass(session);
     session = advancePhase(session);
     context.setSession(session);
