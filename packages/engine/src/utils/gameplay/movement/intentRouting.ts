@@ -377,6 +377,7 @@ function movementCostContextKey(context: IMovementCostContext): string {
     context.declaredMovementType ?? null,
     context.isFirstStep ?? null,
     Boolean(context.backward),
+    context.firstHexMaxMP ?? null,
     context.movementTerrainProfile ?? null,
     context.pavementRoadBonusProfile ?? null,
     context.unitHeight ?? null,
