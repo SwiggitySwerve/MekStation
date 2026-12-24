@@ -13,11 +13,17 @@ import type { IPhysicalAttackOption } from '@/utils/gameplay/physicalAttacks/typ
 import { Button, Select } from '@/components/ui';
 import { Facing, GamePhase, MovementType } from '@/types/gameplay';
 import { plural } from '@/utils/formatting/plural';
-import { canWalkBackwards } from '@/utils/gameplay/movement/backwardMove';
+import {
+  canWalkBackwards,
+  mayMoveBackward,
+} from '@/utils/gameplay/movement/backwardMove';
 
 import { FacingPicker } from '../FacingPicker';
 import { FACING_LABELS } from '../FacingPicker.model';
-import { WALK_BACKWARDS_LABEL } from '../movementTypeLabels';
+import {
+  RUN_BACKWARDS_LABEL,
+  WALK_BACKWARDS_LABEL,
+} from '../movementTypeLabels';
 import { attackTypeLabel } from '../PhysicalAttackPanel.helpers';
 import { RollText } from '../RollText';
 import { SHOTS_LOCK_GUIDANCE } from '../turnSequence/turnPresentation';
@@ -85,7 +91,7 @@ export function MovementControls(
           ),
         }))}
       />
-      {props.movementType === MovementType.Walk &&
+      {mayMoveBackward(movement, props.movementType) &&
         canWalkBackwards(movement) && (
           <label className={optionClass}>
             <input
@@ -94,7 +100,9 @@ export function MovementControls(
               onChange={(event) => props.onBackward(event.target.checked)}
               className="accent-accent h-4 w-4 shrink-0"
             />
-            {WALK_BACKWARDS_LABEL}
+            {props.movementType === MovementType.Run
+              ? RUN_BACKWARDS_LABEL
+              : WALK_BACKWARDS_LABEL}
           </label>
         )}
       <div className={fieldsetClass}>

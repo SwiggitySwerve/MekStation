@@ -141,7 +141,7 @@ export function MovementIntentComposer({
     if (!capability || !unit) return [];
     return selectBudgetOptions(movementIntent, {
       capability: movementIntent.backward
-        ? backwardCapability(capability)
+        ? backwardCapability(capability, session?.config.optionalRules)
         : capability,
       currentHeat: unit.heat,
       movementHeatProfile,

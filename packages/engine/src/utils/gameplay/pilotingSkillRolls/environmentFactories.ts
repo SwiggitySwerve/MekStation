@@ -157,6 +157,24 @@ export function createRubblePSR(
 }
 
 /**
+ * The +0 roll for walking backwards up or down a level, which only happens
+ * under the optional rule (MegaMek 48fcb2f64 MovePathHandler.java:4629-4652).
+ */
+export function createBackwardLevelPSR(
+  entityId: string,
+  stepIndex?: number,
+): IPendingPSR {
+  return {
+    entityId,
+    reason: 'Moving backwards over a level change',
+    reasonCode: PSRTrigger.BackwardLevelChange,
+    additionalModifier: 0,
+    triggerSource:
+      movementStepTriggerSource(stepIndex) ?? PSRTrigger.BackwardLevelChange,
+  };
+}
+
+/**
  * Create a pending PSR for running through rough terrain.
  */
 export function createRunningRoughTerrainPSR(

@@ -43,6 +43,7 @@ export {
   createShutdownPSR,
   createStandingUpPSR,
   createRubblePSR,
+  createBackwardLevelPSR,
   createRunningRoughTerrainPSR,
   createIcePSR,
   createEnteringWaterPSR,

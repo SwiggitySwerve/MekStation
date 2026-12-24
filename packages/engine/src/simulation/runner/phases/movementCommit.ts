@@ -62,6 +62,7 @@ import type { IMovementEvent } from '../../ai/AIPlayerEvents';
 
 import { applyMovementEvent } from '../SimulationRunnerState';
 import { queueMovementDamagePSRs } from './movementDamagePsr';
+import { applyRunnerExtremeGravity } from './movementExtremeGravity';
 import { applyMovementMinefieldEffects } from './movementMines';
 import { queueMovementTerrainPSRs } from './movementTerrainPsr';
 import { createGameEvent } from './utils';
@@ -186,6 +187,7 @@ function plannedLeg<
     readonly unit: IGameState['units'][string];
     readonly payload: IMovementEvent['payload'];
     readonly validationCapability: IMovementCapability;
+    readonly optionalRules?: readonly string[];
   },
 >(leg: T): T {
   const { payload, unit, validationCapability } = leg;
@@ -195,7 +197,10 @@ function plannedLeg<
     ...leg,
     unit: backwardMover(unit),
     payload: { ...planned, facing: oppositeFacing(planned.facing as Facing) },
-    validationCapability: backwardCapability(validationCapability),
+    validationCapability: backwardCapability(
+      validationCapability,
+      leg.optionalRules,
+    ),
   };
 }
 
@@ -407,6 +412,12 @@ export function commitValidatedMovement(
       legContext.capability.standUpCapability?.standUpLegProfile,
     ...(convertingNow ? { convertingNow: true } : {}),
     steps: decomposition.steps,
+  });
+  nextState = applyRunnerExtremeGravity(nextState, options, {
+    movementType: committedPayload.movementType,
+    mpUsed: committedPayload.mpUsed,
+    path,
+    capability: legContext.capability,
   });
   nextState = applyMovementMinefieldEffects({
     currentState: nextState,

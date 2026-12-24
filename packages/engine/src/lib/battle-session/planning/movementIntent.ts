@@ -41,6 +41,7 @@ import {
   type PostureActionType,
 } from '@/types/gameplay';
 import { forecastAcceptedMove } from '@/utils/gameplay/movement/acceptedMoveForecast';
+import { mayMoveBackward } from '@/utils/gameplay/movement/backwardMove';
 import { validateCommittedMovement } from '@/utils/gameplay/movement/commitValidation';
 import { resolveMovementCapabilityWithUnitLegProfile } from '@/utils/gameplay/movement/lateralShift';
 import {
@@ -404,7 +405,8 @@ export function selectBudgetOptions(
 
   const options: IBudgetOption[] = [];
   for (const mode of CANDIDATE_MODES) {
-    if (context.capability.backward && mode !== MovementType.Walk) continue;
+    const { capability } = context;
+    if (capability.backward && !mayMoveBackward(capability, mode)) continue;
     const budgetMp = getEnvironmentalMaxMP(
       effectiveCapability,
       mode,

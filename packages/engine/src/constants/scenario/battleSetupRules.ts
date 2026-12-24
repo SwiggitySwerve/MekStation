@@ -3,6 +3,7 @@
  * `config.optionalRules`. Quick Game and encounters offer the same ones.
  */
 import { FORCED_WITHDRAWAL } from '@/utils/gameplay/morale/forcedWithdrawalId';
+import { WALK_BACKWARDS_LEVELS } from '@/utils/gameplay/movement/backwardMove';
 import { QUIRKS_OFF } from '@/utils/gameplay/quirkModifiers/battleQuirks';
 import { TURN_LIMIT_BY_DAMAGE } from '@/utils/gameplay/turnLimitOutcome';
 
@@ -26,6 +27,12 @@ export const BATTLE_SETUP_RULES = [
     label: 'Decide Turn Limit by Damage',
     description:
       'At the turn limit the side that dealt more damage wins. Without this the battle is a draw.',
+  },
+  {
+    id: WALK_BACKWARDS_LEVELS,
+    label: 'Walk Backwards Between Levels',
+    description:
+      "A 'Mech may walk backwards up or down one level, with a piloting roll for each such step. Without this a backward move stays on one level.",
   },
   PLAY_WITHOUT_QUIRKS,
 ] as const;

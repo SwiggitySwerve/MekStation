@@ -12,7 +12,9 @@ import {
   TerrainType,
   type ITerrainFeature,
 } from '@/types/gameplay/TerrainTypes';
+import { coordToKey } from '@/utils/gameplay/hexMath';
 import {
+  createBackwardLevelPSR,
   createBuildingCollapsePSR,
   createEnteringWaterPSR,
   createIcePSR,
@@ -25,7 +27,7 @@ import {
   normalizedKey,
 } from '@/utils/unit/mekUnitTypeTokens';
 
-import { fallDropBetween } from './fallDrop';
+import { fallDropBetween, footing } from './fallDrop';
 import {
   isQuadVeeVehicleFallBlocked,
   normalizedConversionMode,
@@ -48,6 +50,8 @@ export type TerrainBearingMovementStep = {
   readonly from?: IHexCoordinate;
   readonly to?: IHexCoordinate;
   readonly terrainEntered?: string;
+  /** 'backward' or '…-backwards' for a step taken backwards. */
+  readonly direction?: string;
 };
 
 /** The unit facts the terrain triggers read, captured before the move. */
@@ -230,6 +234,7 @@ function terrainPSRsForStep(
   const context = terrainPsrContext(options);
   return [
     ...waterEntryPSRs(context),
+    ...backwardLevelPSRs(context),
     ...rubblePSRs(context),
     ...recklessIcePSRs(context),
     ...swampBogDownPSRs(context),
@@ -319,6 +324,28 @@ function waterEntryPSRs(context: TerrainPsrContext): readonly IPendingPSR[] {
       }),
     ),
   ];
+}
+
+/**
+ * A backward step to another level rolls (only the optional rule lets one be
+ * taken). MegaMek drops a failed roll in the lower hex with no height
+ * (MovePathHandler.java:4642-4652), so no fall drop is attached.
+ */
+function backwardLevelPSRs(context: TerrainPsrContext): readonly IPendingPSR[] {
+  const { grid, step } = context;
+  if (
+    !context.canFall ||
+    !step.direction?.includes('backward') ||
+    !step.from ||
+    !step.to
+  ) {
+    return [];
+  }
+  const level = (at: IHexCoordinate): number =>
+    footing(grid, at, grid.hexes.get(coordToKey(at))?.elevation ?? 0);
+  return level(step.from) === level(step.to)
+    ? []
+    : [createBackwardLevelPSR(context.unitId, context.stepIndex)];
 }
 
 /**

@@ -256,6 +256,8 @@ export interface IHexGrid {
   readonly hexes: Map<string, IHex>;
   /** Live projected blockers for forced movement. Never stored in a battle log. */
   readonly displacementOccupants?: ReadonlyMap<string, readonly string[]>;
+  /** Live hexes under landed DropShips, for forced movement. Never stored. */
+  readonly groundedDropShipHexes?: ReadonlySet<string>;
   /** Derived for one mover. Never stored in terrain, events or saved sessions. */
   readonly movementOccupancy?: {
     readonly unitId: string;
@@ -326,8 +328,16 @@ export interface IMovementValidation {
 export interface IMovementCapability {
   /** Set while a backward move is planned (see `backwardMove.ts`). */
   readonly backward?: true;
+  /** That backward move may go up or down one level (an optional rule). */
+  readonly backwardLevels?: true;
+  /** The unit may back away at a run (the Power Reverse quirk). */
+  readonly powerReverse?: true;
   /** The battle's gravity, unless it is 1 G. `getMaxMP` applies it. */
   readonly gravity?: number;
+  /** MP lost to thin air or extreme temperature. `getMaxMP` takes it off. */
+  readonly conditionsMPLost?: number;
+  /** The battle's air, where not standard: a partial wing lifts less. */
+  readonly atmosphere?: 'thin' | 'trace' | 'vacuum';
   /** Walking MP */
   readonly walkMP: number;
   /**

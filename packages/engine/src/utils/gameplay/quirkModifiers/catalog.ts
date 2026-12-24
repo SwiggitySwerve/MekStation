@@ -105,7 +105,6 @@ const WITHOUT_EFFECT: readonly (readonly [
   ['imp_sensors', 'Improved Sensors', true],
   ['internal_bomb', 'Internal Bomb Bay', true],
   ['nimble_jumper', 'Nimble Jumper', true],
-  ['power_reverse', 'Power Reverse', true],
   ['rumble_seat', 'Rumble Seat', true],
   ['scout_bike', 'Scout Bike', true],
   ['searchlight', 'Searchlight', true],
@@ -166,6 +165,14 @@ export const QUIRK_CATALOG: Record<string, IQuirkCatalogEntry> = {
       },
     ]),
   ),
+  power_reverse: {
+    id: 'power_reverse',
+    name: 'Power Reverse',
+    category: 'combat',
+    pipelines: ['movement'],
+    combatEffect: 'A tracked or wheeled vehicle may back away at flank speed',
+    isPositive: true,
+  },
   easy_maintain: {
     id: 'easy_maintain',
     name: 'Easy to Maintain',

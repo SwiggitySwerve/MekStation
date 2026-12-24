@@ -6,7 +6,10 @@
  * With no known capability every mode stays offered and the server decides.
  */
 import { MovementType, type IMovementCapability } from '@/types/gameplay';
-import { canWalkBackwards } from '@/utils/gameplay/movement/backwardMove';
+import {
+  canWalkBackwards,
+  mayMoveBackward,
+} from '@/utils/gameplay/movement/backwardMove';
 
 const GROUND_MODES: readonly MovementType[] = [
   MovementType.Walk,
@@ -27,14 +30,18 @@ export interface IOfferedMove {
   readonly backward: boolean;
 }
 
-/** The offered modes, with the walk also backwards. */
+/** The offered modes, with the walk (and a Power Reverse run) also backwards. */
 export function offeredMoves(
   capability: IMovementCapability | undefined,
 ): readonly IOfferedMove[] {
   return offeredMovementModes(capability).flatMap((movementType) => [
     { movementType, backward: false },
-    ...(movementType === MovementType.Walk &&
-    (!capability || canWalkBackwards(capability))
+    ...((
+      capability
+        ? mayMoveBackward(capability, movementType) &&
+          canWalkBackwards(capability)
+        : movementType === MovementType.Walk
+    )
       ? [{ movementType, backward: true }]
       : []),
   ]);

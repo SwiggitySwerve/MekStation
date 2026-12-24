@@ -11,21 +11,17 @@ import type { UnitMovementType } from './types';
 import { getHex } from '../hexGrid';
 import { BACKWARD_LEVEL_BLOCKED } from './backwardMove';
 import {
+  hasDirectionalCliffTopTowards,
   directionalCliffBlockedReason,
   wigeSheerCliffAscentCost,
 } from './cliffTerrain';
-import { fallWaterDepth } from './fallDrop';
+import { footing } from './fallDrop';
 import {
   infantryCliffBlockedReason,
   infantryEntryBlockedReason,
   infantryFeatureCost,
 } from './infantryTerrain';
 import { isRunningMovementStep } from './mode';
-import {
-  hasTerrainFeature,
-  terrainAt,
-  terrainFeaturesFromTag,
-} from './terrainFeatureQueries';
 import {
   blocksWaterMovement,
   bridgeClearanceBlockedReason,
@@ -339,14 +335,26 @@ export function movementElevationStepCost(
     return;
   }
 
-  if (
-    context.backward &&
-    movementType !== 'vtol' &&
-    footing(grid, fromCoord, fromHex.elevation) !==
-      footing(grid, toCoord, toElevation)
-  ) {
-    result.blockedReason = BACKWARD_LEVEL_BLOCKED;
-    return;
+  if (context.backward && movementType !== 'vtol') {
+    const levels = Math.abs(
+      footing(grid, fromCoord, fromHex.elevation) -
+        footing(grid, toCoord, toElevation),
+    );
+    // With the optional rule one level is allowed, never across a cliff
+    // either way (MoveStep.java:4064-4081).
+    const allowed =
+      context.backwardLevels === true &&
+      levels === 1 &&
+      !hasDirectionalCliffTopTowards(terrainFeatures, toCoord, fromCoord) &&
+      !hasDirectionalCliffTopTowards(
+        terrainFeaturesFromString(fromHex.terrain),
+        fromCoord,
+        toCoord,
+      );
+    if (levels !== 0 && !allowed) {
+      result.blockedReason = BACKWARD_LEVEL_BLOCKED;
+      return;
+    }
   }
 
   movementElevationCost(movementType, context, elevationDelta, result);
@@ -369,19 +377,6 @@ export function movementElevationStepCost(
       toTerrainFeatures: terrainFeatures,
       movementType,
     });
-}
-
-/** The level a unit stands on: the bottom of the water, or a bridge over it. */
-function footing(
-  grid: IHexGrid,
-  coord: IHexCoordinate,
-  elevation: number,
-): number {
-  const bridged = hasTerrainFeature(
-    terrainFeaturesFromTag(terrainAt(grid, coord)),
-    TerrainType.Bridge,
-  );
-  return elevation - (bridged ? 0 : fallWaterDepth(grid, coord));
 }
 
 function movementElevationCost(

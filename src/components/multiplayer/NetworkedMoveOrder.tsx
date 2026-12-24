@@ -6,6 +6,7 @@ import {
 } from '@/components/gameplay/FacingPicker.dial';
 import {
   MOVEMENT_TYPE_LABEL,
+  RUN_BACKWARDS_LABEL,
   WALK_BACKWARDS_LABEL,
 } from '@/components/gameplay/movementTypeLabels';
 import { Button } from '@/components/ui/Button';
@@ -29,6 +30,8 @@ import type { IActionControlContext } from './NetworkedGameSurface.actionContext
 import { OrderSelect } from './NetworkedOrderSelect';
 
 const BACKWARD_OPTION = 'walk-backwards';
+const backwardValue = (movementType: MovementType): string =>
+  movementType === MovementType.Walk ? BACKWARD_OPTION : 'run-backwards';
 
 /** Mode and facing owned by the surface, which forecasts the chosen move. */
 export interface IMoveDraftControl {
@@ -106,7 +109,7 @@ export function MoveOrder({
   }, [jumpRefused, setMode]);
   const movementType = jumpRefused ? MovementType.Walk : mode;
   const backward =
-    movementType === MovementType.Walk &&
+    moves.some((m) => m.backward && m.movementType === movementType) &&
     ((draft ? draft.backward : ownBackward) ?? false);
   // Hold is a stationary declaration at the unit's own hex and facing; the
   // shared commit readiness check refuses a locked, immobile or stuck unit.
@@ -127,7 +130,7 @@ export function MoveOrder({
           aria-label="Movement mode"
           aria-describedby={describedBy}
           disabled={!enabled}
-          value={backward ? BACKWARD_OPTION : movementType}
+          value={backward ? backwardValue(movementType) : movementType}
           onChange={(e) => {
             const next = moves[e.currentTarget.selectedIndex];
             setMode(next.movementType, next.backward);
@@ -135,8 +138,13 @@ export function MoveOrder({
         >
           {moves.map((move) =>
             move.backward ? (
-              <option key={BACKWARD_OPTION} value={BACKWARD_OPTION}>
-                {WALK_BACKWARDS_LABEL}
+              <option
+                key={backwardValue(move.movementType)}
+                value={backwardValue(move.movementType)}
+              >
+                {move.movementType === MovementType.Walk
+                  ? WALK_BACKWARDS_LABEL
+                  : RUN_BACKWARDS_LABEL}
               </option>
             ) : (
               <option key={move.movementType} value={move.movementType}>

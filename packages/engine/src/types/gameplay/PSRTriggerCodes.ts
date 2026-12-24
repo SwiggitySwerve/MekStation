@@ -52,8 +52,10 @@ export enum PSRTrigger {
   EnteringWater = 'entering_water',
   ExitingWater = 'exiting_water',
   Skidding = 'skidding',
+  ExtremeGravity = 'extreme_gravity',
   SwampBogDown = 'swamp_bog_down',
   SwampUnstuck = 'swamp_unstuck',
+  BackwardLevelChange = 'backward_level_change',
   AirMekLanding = 'airmek_landing',
 
   // Movement with damage triggers
