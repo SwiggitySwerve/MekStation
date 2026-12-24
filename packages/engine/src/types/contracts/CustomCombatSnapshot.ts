@@ -338,6 +338,9 @@ function stripLibrarySnapshotFields({
   return withoutRiscFalse;
 }
 
+// Built once: Zod compiles every new schema again on its first use.
+const strippedLibrarySchemas = librarySchemas.map((schema) => schema.strip());
+
 /** Strip unknown/library keys, then accept only the strict recorded snapshot. */
 export function projectCustomCombatSnapshot(
   payload: unknown,
@@ -349,8 +352,8 @@ export function projectCustomCombatSnapshot(
     !mech.shape.schemaVersion.safeParse(payload.schemaVersion).success
   )
     return null;
-  for (const schema of librarySchemas) {
-    const projected = schema.strip().safeParse(payload);
+  for (const schema of strippedLibrarySchemas) {
+    const projected = schema.safeParse(payload);
     if (!projected.success) continue;
     const candidate = stripLibrarySnapshotFields(
       projected.data as Record<string, unknown>,
