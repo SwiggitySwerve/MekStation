@@ -106,14 +106,18 @@ function ReplayDetails({
     case ReplaySource.Encounter:
       return (
         <span data-testid="replay-meta-encounter">
-          <span data-testid="replay-player-force-summary">
-            {entry.playerForceSummary || 'Unknown force'}
-          </span>{' '}
-          vs{' '}
-          <span data-testid="replay-opponent-summary">
-            {entry.opponentSummary || 'unknown opponent'}
-          </span>{' '}
-          ·{' '}
+          {(entry.playerForceSummary || entry.opponentSummary) && (
+            <>
+              <span data-testid="replay-player-force-summary">
+                {entry.playerForceSummary || 'Unknown force'}
+              </span>{' '}
+              vs{' '}
+              <span data-testid="replay-opponent-summary">
+                {entry.opponentSummary || 'unknown opponent'}
+              </span>{' '}
+              ·{' '}
+            </>
+          )}
           <span data-testid="replay-template-type">
             {formatAuditEventType(entry.templateType ?? 'custom')}
           </span>

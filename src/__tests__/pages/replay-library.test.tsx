@@ -568,6 +568,22 @@ describe('ReplayLibraryPage', () => {
     );
   });
 
+  it('leaves the forces out when nobody knows them', async () => {
+    const entries = [
+      makeEncounterEntry({
+        id: 'enc-unknown',
+        playerForceSummary: '',
+        opponentSummary: '',
+      }),
+    ];
+    setupFetchMock({ entries, total: entries.length });
+
+    await renderLibrary();
+
+    const details = await screen.findByTestId('replay-meta-encounter');
+    expect(details).not.toHaveTextContent(/vs|unknown/i);
+  });
+
   it('falls back to "Custom" when templateType is null', async () => {
     const entries = [
       makeEncounterEntry({

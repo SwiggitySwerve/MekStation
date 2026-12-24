@@ -22,7 +22,7 @@ import type { IReplayManifestEntry } from '@/lib/replay-library/types';
 import { ReplaySource } from '@/types/gameplay';
 import { logger } from '@/utils/logger';
 
-import { lacksTurns, repairStoredManifest } from './index-writer';
+import { lacksForces, lacksTurns, repairStoredManifest } from './index-writer';
 
 /**
  * Backfill scan invoked when `replay-index.json` is missing. PR 3 wires the
@@ -168,6 +168,7 @@ export async function readReplayIndex(
     recognized.some(
       (entry) =>
         lacksTurns(entry) ||
+        lacksForces(entry) ||
         (entry.bvTotal === 0 && entry.bvTotalRecorded !== true),
     )
   ) {

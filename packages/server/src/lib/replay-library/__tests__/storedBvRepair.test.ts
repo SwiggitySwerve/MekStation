@@ -154,3 +154,52 @@ it('counts the turns of a campaign battle, and of one listed with 0', async () =
     await fs.rm(cwd, { recursive: true, force: true });
   }
 });
+
+it('names the units of a battle listed without its forces', async () => {
+  const cwd = await fs.mkdtemp(path.join(os.tmpdir(), 'stored-forces-'));
+  try {
+    const opening = {
+      type: 'game_created',
+      turn: 0,
+      payload: {
+        units: [
+          { name: 'Locust LCT-1V', side: 'player' },
+          { name: 'Marauder MAD-3R', side: 'opponent' },
+          { name: 'Atlas AS7-D', side: 'opponent' },
+        ],
+      },
+    };
+    const reports = path.join(cwd, 'simulation-reports');
+    await fs.mkdir(path.join(reports, 'encounter'), { recursive: true });
+    await fs.writeFile(
+      path.join(reports, 'encounter/kept.jsonl'),
+      JSON.stringify(opening),
+    );
+    for (const gameId of ['kept', 'lost'])
+      await appendManifestEntry(
+        buildEncounterManifestEntry({
+          gameId,
+          events: [{ ...opening, turn: 2 }] as unknown as readonly IGameEvent[],
+          winner: 'player',
+          encounterId: 'e',
+          encounterName: 'Raid',
+          templateType: null,
+          playerForceSummary: 'force-1 (missing force)',
+          opponentSummary: '(no opponent)',
+        }),
+        { cwd },
+      );
+    await readReplayIndex({ cwd, repairStored: true });
+    // The repair is stored, so a plain read shows it too.
+    expect(await readReplayIndex({ cwd })).toMatchObject([
+      {
+        id: 'kept',
+        playerForceSummary: 'Locust LCT-1V (1 unit)',
+        opponentSummary: 'Marauder MAD-3R, Atlas AS7-D (2 units)',
+      },
+      { id: 'lost', playerForceSummary: '', opponentSummary: '' },
+    ]);
+  } finally {
+    await fs.rm(cwd, { recursive: true, force: true });
+  }
+});

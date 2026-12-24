@@ -116,8 +116,8 @@ export interface IEncounterReplayManifestEntry extends IReplayManifestEntryBase 
   readonly templateType: ScenarioTemplateType | null;
   /**
    * Snapshot string describing the player force at launch
-   * (e.g. `"Wolf's Dragoons (4500 BV, 4 units)"` or
-   * `"<forceId> (missing force)"` for broken-encounter Change A territory).
+   * (e.g. `"Wolf's Dragoons (4500 BV, 4 units)"`), or its units when no force
+   * was stored; empty when unknown. Built by `forceSummary.ts`.
    */
   readonly playerForceSummary: string;
   /**

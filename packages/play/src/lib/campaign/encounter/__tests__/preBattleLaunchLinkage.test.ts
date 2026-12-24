@@ -99,7 +99,7 @@ describe('buildPreBattleLaunchLinkage', () => {
       scenarioId: null,
       missionId: null,
       encounterMeta: {
-        opponentSummary: '(missing force)',
+        opponentSummary: '',
       },
     });
   });
