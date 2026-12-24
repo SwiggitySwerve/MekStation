@@ -3,7 +3,10 @@ import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
 
 import { CombatLocation, FiringArc, IGameSession } from '@/types/gameplay';
 
+import { LEG_ATTACK_HARDENED_CRIT_MODIFIER } from './battlearmor/legAttackResolver';
+import { humanTroCriticalModifier } from './criticalHitResolution/humanTro';
 import { resolveInternalDamage } from './damage';
+import { specialArmorFor } from './damage/specialArmor';
 import { buildDamageStateFromUnit } from './gameSessionAttackResolutionHelpers';
 import { appendEvent } from './gameSessionCore';
 import { appendPhysicalCriticalChecks } from './gameSessionPhysicalCriticals';
@@ -322,6 +325,10 @@ export function appendPhysicalAttackDamageEvents(
     ...options,
     session: currentSession,
   });
+  currentSession = appendLegAttackCheck({
+    ...options,
+    session: currentSession,
+  });
   currentSession = appendWeakLegsChecks(
     { ...options, session: currentSession },
     'target',
@@ -341,6 +348,33 @@ export function appendPhysicalAttackDamageEvents(
   return appendChargeAttackerDamageEvents({
     ...options,
     session: currentSession,
+  });
+}
+
+/**
+ * A leg attack that hits rolls for criticals in the leg whatever its armor did
+ * (LegAttackHandler.java:146-153). A leg the damage took off has none left.
+ */
+function appendLegAttackCheck(
+  options: IAppendPhysicalAttackDamageEventsOptions,
+): IGameSession {
+  const { payload, result, session } = options;
+  const { hitLocation } = result;
+  if (payload.attackType !== 'leg-attack' || !result.hit || !hitLocation) {
+    return session;
+  }
+  const { [payload.targetId]: target, [payload.attackerId]: attacker } =
+    session.currentState.units;
+  if (target.destroyedLocations.includes(hitLocation)) return session;
+  return appendPhysicalCriticalChecks(session, {
+    unitId: payload.targetId,
+    sourceUnitId: payload.attackerId,
+    d6Roller: options.d6Roller,
+    locations: [hitLocation],
+    criticalHitModifier:
+      (specialArmorFor(target.armorTypeByLocation?.[hitLocation]) === 'hardened'
+        ? LEG_ATTACK_HARDENED_CRIT_MODIFIER
+        : 0) + humanTroCriticalModifier(attacker, target),
   });
 }
 

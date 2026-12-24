@@ -10,6 +10,7 @@ import type { IMovementCapability } from '@/types/gameplay/HexGridInterfaces';
 export type IAdaptedMovementFacts = Pick<
   IMovementCapability,
   | 'walkMP'
+  | 'landMP'
   | 'runMP'
   | 'jumpMP'
   | 'hardenedLegArmor'
@@ -45,6 +46,7 @@ export function toMovementCapability(
   };
   return {
     ...capability,
+    ...(adapted.landMP !== undefined ? { landMP: adapted.landMP } : {}),
     ...(adapted.hardenedLegArmor ? { hardenedLegArmor: true } : {}),
     ...(adapted.movementMode ? { movementMode: adapted.movementMode } : {}),
     ...(adapted.movementHeatProfile

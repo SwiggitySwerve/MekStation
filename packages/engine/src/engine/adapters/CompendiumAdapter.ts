@@ -97,6 +97,7 @@ function adaptedUnitOptionalState(
   c3Equipment: IAdaptedUnit['c3Equipment'],
 ): Partial<IAdaptedUnit> {
   const {
+    landMP,
     hardenedLegArmor,
     movementMode,
     movementHeatProfile,
@@ -110,6 +111,7 @@ function adaptedUnitOptionalState(
   } = movement;
 
   return {
+    ...(landMP !== undefined ? { landMP } : {}),
     ...(hardenedLegArmor ? { hardenedLegArmor } : {}),
     ...(movementMode ? { movementMode } : {}),
     ...(movementHeatProfile ? { movementHeatProfile } : {}),

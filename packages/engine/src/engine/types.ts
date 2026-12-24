@@ -83,6 +83,7 @@ export interface IAdaptedUnit extends IUnitGameState {
   readonly weapons: readonly IWeapon[];
   /** Walking movement points */
   readonly walkMP: number;
+  readonly landMP?: IMovementCapability['landMP'];
   /** Running movement points (ceil(walkMP * 1.5), less 1 for hardened legs) */
   readonly runMP: number;
   readonly hardenedLegArmor?: IMovementCapability['hardenedLegArmor'];

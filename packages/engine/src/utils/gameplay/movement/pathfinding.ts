@@ -9,6 +9,7 @@ import type { UnitMovementType } from './types';
 
 import { isInBounds, isOccupied } from '../hexGrid';
 import { hexDistance, hexEquals, hexNeighbors, coordToKey } from '../hexMath';
+import { waterDepthAtPosition } from '../waterDepth';
 import {
   effectiveStepIsFirst,
   getHexMovementCost,
@@ -85,6 +86,8 @@ class SearchHex {
  */
 class PathSearchSpace {
   readonly startHex: SearchHex;
+  /** `IMovementCostContext.landBudget`, or no limit. */
+  private readonly landBudget: number;
   /** How many A* searches ran here; `SearchHex.search` names one of them. */
   searches = 0;
   private readonly hexes = new Map<string, SearchHex>();
@@ -97,6 +100,17 @@ class PathSearchSpace {
     private readonly startsMove: boolean,
   ) {
     this.startHex = this.hexAt(start);
+    this.landBudget = context.landBudget ?? Infinity;
+  }
+
+  /** Whether a step to or from land takes a swimmer to more than its land MP. */
+  overLandBudget(hex: SearchHex, direction: number, spent: number): boolean {
+    return (
+      spent > this.landBudget &&
+      [hex, this.neighboursOf(hex)[direction]].some(
+        ({ coord }) => waterDepthAtPosition(this.grid, coord) === 0,
+      )
+    );
   }
 
   /** The space's hex at `coord`, on the grid or not. */
@@ -265,7 +279,8 @@ function enteredCost(
   const moveCost = space.stepCost(from, direction, from === space.startHex);
   if (!Number.isFinite(moveCost)) return NaN;
   const tentativeG = g + moveCost;
-  return tentativeG > maxCost ? NaN : tentativeG;
+  if (tentativeG > maxCost) return NaN;
+  return space.overLandBudget(from, direction, tentativeG) ? NaN : tentativeG;
 }
 
 /** The path of `findRouteInSearchSpace`, or null if no path exists. */

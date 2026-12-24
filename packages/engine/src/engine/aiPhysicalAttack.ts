@@ -96,7 +96,11 @@ export function chooseAIPhysicalAttack(
     ),
     input.enemies,
     {
-      attackTypes: input.attackTypes ?? (early ? [early] : undefined),
+      // Leg attacks are the one melee attack of a squad.
+      attackTypes:
+        unit.combatState?.kind === 'squad'
+          ? ['leg-attack']
+          : (input.attackTypes ?? (early ? [early] : undefined)),
       weapons: carriedPhysicalWeapons(unit.criticalSlotManifest).map(
         ({ attackType }) => attackType,
       ),
