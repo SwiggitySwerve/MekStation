@@ -34,13 +34,13 @@ import type {
 } from '@/types/gameplay';
 
 import { vehicleTurretFacings } from '@/lib/battle-session/unitStateToToken';
+import { readBattleOpening } from '@/lib/events/replay/RecordedBattleOpening';
 import {
   GameEventType,
   GameSide,
   MovementType,
   TokenUnitType,
 } from '@/types/gameplay';
-import { readBattleOpening } from '@/utils/gameplay/battleOpening';
 import { readBattleDeployment } from '@/utils/gameplay/deployPlacement';
 import { deriveState } from '@/utils/gameplay/gameState';
 import { coordToKey } from '@/utils/gameplay/hexMath';
