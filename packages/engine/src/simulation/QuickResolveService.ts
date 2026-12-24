@@ -67,12 +67,31 @@ export interface IQuickResolveRunOptions {
    * round-tripped on the result so the batch can be replayed.
    */
   readonly baseSeed?: number;
-  /** Cancellation source — when aborted, the batch finishes the current
-   *  run and aggregates the partial outcomes. */
+  /** Cancellation source — when aborted, the batch aggregates the runs
+   *  completed so far. */
   readonly signal?: AbortSignal;
+  /** Plays the battles somewhere else than on this thread. */
+  readonly playRuns?: QuickResolveRunPlayer;
   /** Progress callback invoked after each run (sync, may schedule UI updates). */
   readonly onProgress?: (progress: IQuickResolveProgress) => void;
 }
+
+export interface IQuickResolveRunRequest {
+  readonly battle: IQuickResolveBattleConfig;
+  readonly baseSeed: number;
+  /** Runs in the whole batch. */
+  readonly runs: number;
+  readonly signal?: AbortSignal;
+}
+
+/**
+ * Yields the outcome of every run in run order and ends early once the
+ * signal is aborted. Progress, the systemic-failure check and the aggregate
+ * depend on that order, not on where or when a battle was played.
+ */
+export type QuickResolveRunPlayer = (
+  request: IQuickResolveRunRequest,
+) => AsyncIterable<IBatchOutcome>;
 
 export interface IQuickResolveProgress {
   readonly runsCompleted: number;
@@ -147,6 +166,55 @@ function cloneForEngine<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T;
 }
 
+/** Play one run of a batch. An engine error becomes the run's outcome. */
+export function playRun(
+  battle: IQuickResolveBattleConfig,
+  baseSeed: number,
+  runIndex: number,
+): IBatchOutcome {
+  const seed = baseSeed + runIndex;
+  const startedAt = performance.now();
+  try {
+    // CRITICAL determinism contract: fresh engine per run, fresh
+    // SeededRandom per engine. Never reuse PRNG state across runs.
+    // The forecast plays by the rules of the battle it predicts.
+    const engine = createLiveBattleEngine({ ...battle.engineConfig, seed });
+    const session = engine.runToCompletion(
+      cloneForEngine(battle.playerUnits),
+      cloneForEngine(battle.opponentUnits),
+      cloneForEngine(battle.gameUnits),
+    );
+    const report = derivePostBattleReport(session);
+    return {
+      runIndex,
+      seed,
+      durationMs: performance.now() - startedAt,
+      report,
+    };
+  } catch (err) {
+    return {
+      runIndex,
+      seed,
+      durationMs: performance.now() - startedAt,
+      error: err instanceof Error ? err.message : String(err),
+    };
+  }
+}
+
+/** Play the runs from `firstRun` on, one after another on this thread. */
+export async function* playRunsHere(
+  { battle, baseSeed, runs, signal }: IQuickResolveRunRequest,
+  firstRun = 0,
+): AsyncGenerator<IBatchOutcome> {
+  for (let i = firstRun; i < runs; i++) {
+    // One battle can take seconds, and the page is frozen for as long as
+    // this loop holds the thread. The first turn draws the Cancel button.
+    await yieldToEventLoop();
+    if (isAborted(signal)) return;
+    yield playRun(battle, baseSeed, i);
+  }
+}
+
 // =============================================================================
 // Public API
 // =============================================================================
@@ -172,47 +240,12 @@ export async function runBatch(
 
   // ---- 3. Pre-cancellation guard -----------------------------------------
   // Spec: an already-aborted signal means zero engines created.
-  if (isAborted(options.signal)) {
-    return aggregateBatchOutcomes([], baseSeed);
-  }
+  const { signal, playRuns = playRunsHere } = options;
+  if (isAborted(signal)) return aggregateBatchOutcomes([], baseSeed);
 
-  // ---- 4. Run loop --------------------------------------------------------
+  // ---- 4. Collect the runs in order ---------------------------------------
   const outcomes: IBatchOutcome[] = [];
-  const baseEngineConfig = battle.engineConfig ?? {};
-
-  for (let i = 0; i < runs; i++) {
-    // Cancellation observed at the top of each iteration so callers
-    // see partial aggregation up to the last completed run.
-    if (isAborted(options.signal)) break;
-
-    const seed = baseSeed + i;
-    const startedAt = performance.now();
-    let outcome: IBatchOutcome;
-    try {
-      // CRITICAL determinism contract: fresh engine per run, fresh
-      // SeededRandom per engine. Never reuse PRNG state across runs.
-      // The forecast plays by the rules of the battle it predicts.
-      const engine = createLiveBattleEngine({ ...baseEngineConfig, seed });
-      const session = engine.runToCompletion(
-        cloneForEngine(battle.playerUnits),
-        cloneForEngine(battle.opponentUnits),
-        cloneForEngine(battle.gameUnits),
-      );
-      const report = derivePostBattleReport(session);
-      outcome = {
-        runIndex: i,
-        seed,
-        durationMs: performance.now() - startedAt,
-        report,
-      };
-    } catch (err) {
-      outcome = {
-        runIndex: i,
-        seed,
-        durationMs: performance.now() - startedAt,
-        error: err instanceof Error ? err.message : String(err),
-      };
-    }
+  for await (const outcome of playRuns({ battle, baseSeed, runs, signal })) {
     outcomes.push(outcome);
     options.onProgress?.({
       runsCompleted: outcomes.length,
@@ -229,11 +262,6 @@ export async function runBatch(
         throw new QuickResolveSystemicFailure(outcomes, partialResult);
       }
     }
-
-    // ---- 4b. Yield to the event loop -------------------------------------
-    // After every run: one battle can take seconds, and the page is frozen
-    // for as long as this loop holds the thread.
-    if (i + 1 < runs) await yieldToEventLoop();
   }
 
   // ---- 5. Aggregate -------------------------------------------------------

@@ -22,7 +22,9 @@ import type {
   IQuickResolveProgress,
 } from '@/simulation/QuickResolveService';
 
+import { playRunsInWorkers } from '@/lib/encounters/quickResolveWorkers';
 import {
+  DEFAULT_RUN_COUNT,
   QuickResolveSystemicFailure,
   runBatch,
 } from '@/simulation/QuickResolveService';
@@ -46,7 +48,7 @@ export interface IUseQuickResolveState {
   readonly progress: IQuickResolveProgress | null;
   /** `progress.runsCompleted` flat-shortcut for the UI. */
   readonly runsCompleted: number;
-  /** `progress.totalRuns` flat-shortcut for the UI. */
+  /** Runs asked for in the current batch. */
   readonly totalRuns: number;
   /** Aggregated result from a successful, uncancelled batch. */
   readonly result: IBatchResult | null;
@@ -128,6 +130,8 @@ export function useQuickResolve(
       setState({
         ...INITIAL_STATE,
         isRunning: true,
+        // The first battle can take seconds; until then this reads "0 / 25".
+        totalRuns: args?.runs ?? DEFAULT_RUN_COUNT,
       });
 
       try {
@@ -135,6 +139,7 @@ export function useQuickResolve(
           runs: args?.runs,
           baseSeed: args?.baseSeed,
           signal: controller.signal,
+          playRuns: playRunsInWorkers,
           onProgress: (progress) => {
             if (
               !mountedRef.current ||
