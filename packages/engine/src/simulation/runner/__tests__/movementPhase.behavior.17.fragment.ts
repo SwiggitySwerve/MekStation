@@ -10,7 +10,8 @@ import {
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { UnitType } from '@/types/unit';
 
-import { runMovementPhase } from '../phases/movement';
+import type { runMovementPhase } from '../phases/movement';
+
 import { applyMovementMinefieldEffects } from '../phases/movementMines';
 import {
   createMinimalGrid,

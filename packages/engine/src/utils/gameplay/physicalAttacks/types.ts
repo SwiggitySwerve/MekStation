@@ -1,10 +1,9 @@
+import type { FiringArc, IINarcPodState } from '@/types/gameplay';
+import type { CombatLocation } from '@/types/gameplay';
 import type {
   IHitLocationEdgeSpend,
   PHYSICAL_ATTACK_LIMBS,
 } from '@/types/gameplay/GameSessionAttackEvents';
-
-import { type FiringArc, type IINarcPodState } from '@/types/gameplay';
-import { CombatLocation } from '@/types/gameplay';
 
 export const CORE_PHYSICAL_ATTACK_TYPES = [
   'punch',

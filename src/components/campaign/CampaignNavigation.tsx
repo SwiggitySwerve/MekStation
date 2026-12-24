@@ -224,6 +224,7 @@ export function CampaignNavigation({
 
     return (
       <Link
+        prefetch={false}
         key={tab.id}
         href={tab.href}
         onClick={(event) => {

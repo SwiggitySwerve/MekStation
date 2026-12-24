@@ -4,13 +4,14 @@
  * Produces `IProtoMechRecordSheetData` from a ProtoMech point unit configuration.
  */
 
-import { readBlkProtoEquipmentEntry } from '@/services/conversion/BlkProtoEquipmentEntry';
-import {
+import type {
   IProtoMechRecordSheetData,
   IProtoMechUnit,
   IRecordSheetPilot,
   IRecordSheetSPAEntry,
 } from '@/types/printing';
+
+import { readBlkProtoEquipmentEntry } from '@/services/conversion/BlkProtoEquipmentEntry';
 import { computeRunMP } from '@/utils/construction/protomech';
 import { getNativeProtoLocation } from '@/utils/construction/protomech/nativeLocation';
 import { getProtoAmmo } from '@/utils/construction/protomech/protoMechAmmo';
@@ -19,7 +20,7 @@ import type { IBaseRecordSheetUnitConfig } from './types';
 
 import { extractHeader } from './dataExtractors';
 import {
-  ISimpleEquipmentInput,
+  type ISimpleEquipmentInput,
   mapSimpleRecordSheetEquipment,
 } from './simpleEquipmentMapper';
 

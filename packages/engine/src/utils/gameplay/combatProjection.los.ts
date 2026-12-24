@@ -9,6 +9,8 @@ import type {
 } from '@/types/gameplay';
 import type { classifyLOS } from '@/utils/overlays/losClassifier';
 
+import { entryAt } from '@/utils/indexed';
+
 import { lineOfSightBlockedDetails } from './combatProjection.targeting';
 import {
   calculateOccupiedLOS,
@@ -68,7 +70,7 @@ export function sessionAttackLineOfSight(
   const { units } = session.currentState;
   return calculateOccupiedLOS(
     resolveSessionCombatLineOfSightContext(session, grid),
-    units[attackerId].position,
+    entryAt(units, attackerId).position,
     targetPosition,
     attackerId,
     targetId,

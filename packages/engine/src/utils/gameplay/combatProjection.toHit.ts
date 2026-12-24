@@ -13,6 +13,7 @@ import type { IRecordedFiringFacts } from '@/utils/gameplay/recordedFiringFacts'
 
 import { DEFAULT_GUNNERY } from '@/constants/PilotConstants';
 import { RangeBracket } from '@/types/gameplay';
+import { itemAt } from '@/utils/indexed';
 
 import type { IIndirectFireProjection } from './combatProjection.indirectFire';
 import type { ICombatLineOfSightContext } from './combatProjection.los';
@@ -234,7 +235,7 @@ function calculateProjectionToHit(
     targetUnitId,
     indirectFire,
   } = input;
-  const primaryWeapon = weapons[0];
+  const primaryWeapon = itemAt(weapons, 0);
   const attackerState = buildProjectionAttackerState({
     ...input,
     contextModifiers: [

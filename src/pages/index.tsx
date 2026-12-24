@@ -167,7 +167,7 @@ export default function HomePage(): React.ReactElement {
             {/* Navigation Cards */}
             <div className="mx-auto grid max-w-6xl grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
               {navigationCards.map((card) => (
-                <Link key={card.href} href={card.href}>
+                <Link prefetch={false} key={card.href} href={card.href}>
                   <div className="group bg-surface-base/40 border-border-theme-subtle/50 hover:border-border-theme hover:bg-surface-base/60 hover:shadow-accent/10 relative h-full cursor-pointer rounded-2xl border p-6 backdrop-blur transition-all duration-300 hover:shadow-xl">
                     {/* Gradient accent bar */}
                     <div

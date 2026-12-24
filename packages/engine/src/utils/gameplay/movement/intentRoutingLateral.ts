@@ -12,6 +12,7 @@ import {
   type StandUpMode,
 } from '@/types/gameplay';
 import { representedUnitImmobileReason } from '@/utils/gameplay/unitImmobility';
+import { itemAt } from '@/utils/indexed';
 
 import type { IMovementProjectionRuleOptions } from './reachableProjectionTypes';
 import type { UnitMovementType } from './types';
@@ -210,7 +211,7 @@ export function withSingleStepForwardLateralEnvelopeHexes(
   let updated: IMovementRangeHex[] | null = null;
 
   for (const offset of [1, 5] as const) {
-    const delta = AXIAL_DIRECTION_DELTAS[(unit.facing + offset) % 6];
+    const delta = itemAt(AXIAL_DIRECTION_DELTAS, (unit.facing + offset) % 6);
     const neighbor: IHexCoordinate = {
       q: unit.position.q + delta.q,
       r: unit.position.r + delta.r,

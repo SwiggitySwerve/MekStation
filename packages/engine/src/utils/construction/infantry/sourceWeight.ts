@@ -374,13 +374,13 @@ export function computeInfantrySourceConstruction(
   }
 
   let weightExact = activeTroopers * multiplier;
-  for (let i = 0; i < fieldWeaponWeights.length; i++) {
-    weightExact += fieldWeaponWeights[i];
-    terms[`fieldWeapon.${i}`] = fieldWeaponWeights[i];
+  for (const [i, weight] of fieldWeaponWeights.entries()) {
+    weightExact += weight;
+    terms[`fieldWeapon.${i}`] = weight;
   }
-  for (let i = 0; i < ammoWeights.length; i++) {
-    weightExact += ammoWeights[i];
-    terms[`ammo.${i}`] = ammoWeights[i];
+  for (const [i, weight] of ammoWeights.entries()) {
+    weightExact += weight;
+    terms[`ammo.${i}`] = weight;
   }
 
   return finalizeInfantryResult(weightExact, terms);

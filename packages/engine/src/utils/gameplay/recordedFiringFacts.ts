@@ -7,6 +7,7 @@ import {
   type IGameState,
   type IGameUnit,
 } from '@/types/gameplay';
+import { itemAt } from '@/utils/indexed';
 
 import { resolveEventsForState } from './attackResolutionLifecycle';
 import { getGameCreatedPayload } from './eventPayloads';
@@ -43,7 +44,7 @@ export function recordedFiringFacts(
   // chassis and old turns are irrelevant, including if the unit stands still.
   if (!state) return facts;
   for (let index = events.length - 1; index >= 0; index--) {
-    const event = events[index];
+    const event = itemAt(events, index);
     if (event.turn < state.turn) break;
     if (
       event.turn !== state.turn ||

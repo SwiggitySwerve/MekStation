@@ -21,8 +21,8 @@
 
 import {
   GameSide,
-  IAttackResolvedPayload,
-  IGameEvent,
+  type IAttackResolvedPayload,
+  type IGameEvent,
   GameEventType,
 } from '@/types/gameplay';
 

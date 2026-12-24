@@ -26,7 +26,7 @@
 
 import {
   AuthorizedViewerError,
-  AuthorizedViewerResolver,
+  type AuthorizedViewerResolver,
   isAuthorizedViewer,
   mintVerifiedPrincipal,
   type IAuthorizedViewer,

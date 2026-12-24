@@ -12,8 +12,8 @@
 import { MissionStatus } from '../enums/MissionStatus';
 import { ScenarioStatus } from '../enums/ScenarioStatus';
 import {
-  IMission,
-  IContract,
+  type IMission,
+  type IContract,
   SalvageRights,
   CommandRights,
   isMissionComplete,
@@ -30,7 +30,7 @@ import {
 } from '../Mission';
 import { Money } from '../Money';
 import { createPaymentTerms } from '../PaymentTerms';
-import { IScenario, createScenario } from '../Scenario';
+import { type IScenario, createScenario } from '../Scenario';
 
 // =============================================================================
 // Test Fixtures

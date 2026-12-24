@@ -10,7 +10,7 @@ import {
   createArmorLocationEntry,
   FRONT_ARMOR_RATIO,
   REAR_ARMOR_RATIO,
-  IArmorAllocationInput,
+  type IArmorAllocationInput,
 } from '@/utils/validation/armorValidationUtils';
 
 /**

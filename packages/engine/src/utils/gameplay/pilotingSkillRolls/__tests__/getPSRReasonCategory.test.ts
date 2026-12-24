@@ -3,7 +3,11 @@
  * the 37-code `PSRTrigger` taxonomy into the four `PSRReasonCategory`
  * buckets (movement / damage / heat / recovery).
  */
-import { PSRTrigger, PSRReasonCategory, getPSRReasonCategory } from '../types';
+import {
+  PSRTrigger,
+  type PSRReasonCategory,
+  getPSRReasonCategory,
+} from '../types';
 
 describe('getPSRReasonCategory', () => {
   describe('spot checks (one per bucket)', () => {

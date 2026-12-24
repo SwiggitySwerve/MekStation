@@ -1,5 +1,6 @@
 import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
 
+import { entryAt } from '@/utils/indexed';
 import { ceilComponentTons } from '@/utils/physical/weightUtils';
 
 import { roundSupportComponentWeight } from './vehicle/supportRounding';
@@ -56,7 +57,7 @@ export function resolveRoboticControlWeight(
   context: RoboticControlWeightContext,
 ): number | undefined {
   if (!Object.hasOwn(ROBOTIC_CONTROL_SPECS, equipmentId)) return undefined;
-  const spec = ROBOTIC_CONTROL_SPECS[equipmentId];
+  const spec = entryAt(ROBOTIC_CONTROL_SPECS, equipmentId);
   const { tonnage, entityKind = 'standard', jumpDriveWeight } = context;
   if (!Number.isFinite(tonnage) || tonnage < 0) return undefined;
 

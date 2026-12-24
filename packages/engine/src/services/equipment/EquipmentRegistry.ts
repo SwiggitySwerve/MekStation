@@ -7,17 +7,24 @@
  * @module services/equipment/EquipmentRegistry
  */
 
-import { EquipmentType } from '@/types/enums/EquipmentType';
-import { IAmmunition, AmmoCategory } from '@/types/equipment/AmmunitionTypes';
-import {
+import type {
+  IAmmunition,
+  AmmoCategory,
+} from '@/types/equipment/AmmunitionTypes';
+import type {
   IElectronics,
   ElectronicsCategory,
 } from '@/types/equipment/ElectronicsTypes';
-import {
+import type {
   IMiscEquipment,
   MiscEquipmentCategory,
 } from '@/types/equipment/MiscEquipmentTypes';
-import { IWeapon, WeaponCategory } from '@/types/equipment/weapons/interfaces';
+import type {
+  IWeapon,
+  WeaponCategory,
+} from '@/types/equipment/weapons/interfaces';
+
+import { EquipmentType } from '@/types/enums/EquipmentType';
 import { nativeIdentityId } from '@/utils/construction/equipmentBV/sourceLookupAliases';
 import {
   isLegacyEquipmentId,
@@ -39,7 +46,7 @@ import {
 } from './aliases';
 import { createEquipmentLoadAbort } from './equipmentLoadAbort';
 import {
-  EquipmentLoaderService,
+  type EquipmentLoaderService,
   getEquipmentLoader,
 } from './EquipmentLoaderService';
 

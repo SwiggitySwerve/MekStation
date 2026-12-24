@@ -8,7 +8,7 @@
 import {
   FactionStandingLevel,
   REGARD_DELTAS,
-  IFactionStanding,
+  type IFactionStanding,
 } from '@/types/campaign/factionStanding/IFactionStanding';
 
 import {

@@ -8,12 +8,12 @@
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { ValidationCategory } from '@/types/validation/rules/ValidationRuleInterfaces';
 import {
-  IUnitValidationRuleDefinition,
-  IUnitValidationContext,
-  IUnitValidationRuleResult,
+  type IUnitValidationRuleDefinition,
+  type IUnitValidationContext,
+  type IUnitValidationRuleResult,
   UnitValidationSeverity,
-  IUnitValidationError,
-  IValidatableUnit,
+  type IUnitValidationError,
+  type IValidatableUnit,
 } from '@/types/validation/UnitValidationInterfaces';
 
 import { createRuleResult, addRuleDiagnostic } from '../ruleResults';

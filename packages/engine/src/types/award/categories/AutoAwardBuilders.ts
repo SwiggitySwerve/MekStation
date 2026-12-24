@@ -1,7 +1,7 @@
-import { AutoAwardCategory } from '../../campaign/awards/autoAwardTypes';
-import {
-  type IAward,
-  type IAwardCriteria,
+import type { AutoAwardCategory } from '../../campaign/awards/autoAwardTypes';
+import type {
+  IAward,
+  IAwardCriteria,
   AwardRarity,
   AwardCategory,
   CriteriaType,

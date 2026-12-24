@@ -18,6 +18,7 @@ import {
 } from '@/types/gameplay';
 import { oppositeFacing } from '@/utils/gameplay/movement/backwardMove';
 import { jumpLegMpCost } from '@/utils/gameplay/movement/intentRouting';
+import { itemAt } from '@/utils/indexed';
 
 export type LocomotionItem = Extract<IIntentItem, { kind: 'locomotion' }>;
 
@@ -251,7 +252,7 @@ export function plannedMovementDeclaration(
   }
 
   const path = movementLegPath(startHex, locomotion.legs);
-  const destination = path[path.length - 1];
+  const destination = itemAt(path, path.length - 1);
 
   return {
     destination,
@@ -265,8 +266,8 @@ export function plannedMovementDeclaration(
 export function movementLegPath(
   startHex: IHexCoordinate,
   legs: LocomotionItem['legs'],
-): readonly IHexCoordinate[] {
-  const path: IHexCoordinate[] = [startHex];
+): readonly [IHexCoordinate, ...IHexCoordinate[]] {
+  const path: [IHexCoordinate, ...IHexCoordinate[]] = [startHex];
   for (const leg of legs) path.push(...leg.path);
   return path;
 }

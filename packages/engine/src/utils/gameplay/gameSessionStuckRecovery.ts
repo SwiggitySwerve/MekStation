@@ -1,6 +1,7 @@
 import type { IGameSession, IHexGrid } from '@/types/gameplay';
 
 import { GamePhase } from '@/types/gameplay';
+import { entryAt } from '@/utils/indexed';
 
 import { type D6Roller, defaultD6Roller } from './diceTypes';
 import { createPSRResolvedEvent, createPSRTriggeredEvent } from './gameEvents';
@@ -30,7 +31,7 @@ export function rollSessionStuckRecovery(
   for (const unitId of stuckUnitIdsForRecovery(session.currentState.units)) {
     const gameUnit = next.units.find((entry) => entry.id === unitId);
     if (!gameUnit) continue;
-    const unit = next.currentState.units[unitId];
+    const unit = entryAt(next.currentState.units, unitId);
     const { turn } = next.currentState;
     const psr = createStuckRecoveryPSR(grid, unitId, unit);
 

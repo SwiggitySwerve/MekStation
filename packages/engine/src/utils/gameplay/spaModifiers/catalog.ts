@@ -3,8 +3,9 @@
  * Complete catalog with all BattleTech special pilot abilities.
  */
 
+import type { ISPACatalogEntry, SPACategory, SPAPipeline } from './types';
+
 import { hasSPA as hasCanonicalSPA } from './canonicalize';
-import { ISPACatalogEntry, SPACategory, SPAPipeline } from './types';
 
 /**
  * Complete SPA catalog with ~35 official BattleTech SPAs.

@@ -23,6 +23,7 @@ import {
   AerospaceSubType,
 } from '@/types/unit/AerospaceInterfaces';
 import { BayType } from '@/types/unit/CapitalShipInterfaces';
+import { itemAt } from '@/utils/indexed';
 
 import type {
   AerospaceEditorMassGap,
@@ -86,7 +87,7 @@ const SMALL_CRAFT_BAY_RULES: readonly ITransportBayTypeRule[] = [
 
 /** True when a raw BLK `<transporters>` line declares crew/passenger quarters. */
 export function isQuartersTransporterLine(line: string): boolean {
-  return line.split(':')[0].trim().toLowerCase().includes('quarters');
+  return itemAt(line.split(':'), 0).trim().toLowerCase().includes('quarters');
 }
 
 /**
@@ -116,7 +117,7 @@ export function baysMatchRawTransporters(
   const expected = mapAerospaceTransporterBays(rawBayLines);
   if (bays.length !== expected.length) return false;
   return bays.every((bay, index) => {
-    const ref = expected[index];
+    const ref = itemAt(expected, index);
     const doorsMatch =
       Number.isNaN(bay.doors) && Number.isNaN(ref.doors)
         ? true

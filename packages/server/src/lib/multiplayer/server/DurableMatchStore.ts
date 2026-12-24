@@ -116,6 +116,7 @@ import {
   prepareEventForSerialization,
   serializeEvent,
 } from '@/utils/gameplay/gameEvents/serialization';
+import { itemAt } from '@/utils/indexed';
 
 import type { ICapabilityDatabaseHandle } from './durableCapabilityPorts';
 
@@ -1008,7 +1009,7 @@ export class DurableMatchStore
       // rejects iterating an array iterator without `downlevelIteration`.
       const middleIndex = Math.floor(batch.events.length / 2);
       for (let index = 0; index < batch.events.length; index += 1) {
-        const event = batch.events[index];
+        const event = itemAt(batch.events, index);
         const eventJson = serializeEvent(event, 'match-broadcast');
         if (
           index === middleIndex &&
@@ -1035,8 +1036,8 @@ export class DurableMatchStore
         );
       }
       this.record.seal(matchId);
-      const first = batch.events[0].sequence;
-      const last = batch.events[batch.events.length - 1].sequence;
+      const first = itemAt(batch.events, 0).sequence;
+      const last = itemAt(batch.events, batch.events.length - 1).sequence;
       this.db
         .prepare(
           `INSERT INTO mp_command_receipts
@@ -1349,8 +1350,8 @@ export class DurableMatchStore
           matchId,
           batch.commandId,
           batch.actorId,
-          batch.events[0].sequence,
-          batch.events[batch.events.length - 1].sequence,
+          itemAt(batch.events, 0).sequence,
+          itemAt(batch.events, batch.events.length - 1).sequence,
           batch.events.length,
           matchCommandFingerprint(batch),
           batch.expectedPostStateDigest,

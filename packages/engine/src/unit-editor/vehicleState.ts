@@ -1,9 +1,16 @@
 import type { IUnitTechBaseIdentity } from '@/types/construction/TechBaseConfiguration';
+import type { TechBase } from '@/types/enums/TechBase';
 import type {
   ICarriedQuirks,
   IUnitQuirkActions,
 } from '@/types/unit/CarriedQuirks';
 import type { IUnitPublicationSource } from '@/types/unit/UnitPublication';
+import type {
+  TurretType,
+  ITurretConfiguration,
+  IVehicleMountedEquipment,
+  IVehicleAllowanceSourceContext,
+} from '@/types/unit/VehicleInterfaces';
 import type { StoreEquipmentActions } from '@/unit-editor/equipmentStoreActions';
 /**
  * Vehicle State Interface
@@ -21,19 +28,12 @@ import {
 import {
   VehicleLocation,
   VTOLLocation,
-  SuperHeavyVehicleLocation,
+  type SuperHeavyVehicleLocation,
 } from '@/types/construction/UnitLocation';
 import { RulesLevel } from '@/types/enums/RulesLevel';
-import { TechBase } from '@/types/enums/TechBase';
-import { EquipmentCategory, IEquipmentItem } from '@/types/equipment';
+import { EquipmentCategory, type IEquipmentItem } from '@/types/equipment';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
-import {
-  TurretType,
-  ITurretConfiguration,
-  IVehicleMountedEquipment,
-  IVehicleAllowanceSourceContext,
-} from '@/types/unit/VehicleInterfaces';
 import { getVehicleArmorProfile } from '@/utils/construction/vehicle/armorLimits';
 import {
   computeFlankMP,

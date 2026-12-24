@@ -9,16 +9,16 @@ import type {
 
 import {
   Facing,
-  FiringArc,
+  type FiringArc,
   GameSide,
-  TokenUnitType,
-  VehicleMotionType,
+  type TokenUnitType,
+  type VehicleMotionType,
 } from '@/types/gameplay';
 import { deriveCombatRangeHexes } from '@/utils/gameplay/combatProjection';
 
 import {
   requireCombatProjection,
-  tacticalMapCombatGrid,
+  type tacticalMapCombatGrid,
   tacticalMapCombatSession,
 } from './tactical-map.combat-scenarios';
 import {
@@ -114,7 +114,9 @@ export function tacticalMapWeapon(params: {
 
 export function tacticalMapUnitWeapons(
   ...weapons: readonly IWeaponStatus[]
-): Record<string, readonly IWeaponStatus[]> {
+): Record<string, readonly IWeaponStatus[]> & {
+  readonly attacker: readonly IWeaponStatus[];
+} {
   return { attacker: weapons };
 }
 

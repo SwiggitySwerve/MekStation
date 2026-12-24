@@ -1,4 +1,4 @@
-import { IActiveProbe, IECMSuite, IElectronicWarfareState } from './types';
+import type { IActiveProbe, IECMSuite, IElectronicWarfareState } from './types';
 
 export function createEmptyEWState(): IElectronicWarfareState {
   return {

@@ -27,6 +27,7 @@ import {
 } from '@/utils/construction/vehicle/installedVehicleArmor';
 import { resolveVehicleTechSide } from '@/utils/construction/vehicle/introYear';
 import { projectNativeVehiclePatchwork } from '@/utils/construction/vehicle/vehiclePatchworkProjection';
+import { entryAt } from '@/utils/indexed';
 
 import {
   BlkProjectionError,
@@ -131,7 +132,7 @@ function formatInstalledArmorProjectionError(
       return `Invalid armor points at ${failure.location}: ${String(failure.points)}`;
     case 'conflicting-location':
     case 'invalid-locations':
-      return failure.reason[0].toUpperCase() + failure.reason.slice(1);
+      return failure.reason.charAt(0).toUpperCase() + failure.reason.slice(1);
   }
 }
 
@@ -147,7 +148,10 @@ function projectInstalledVehicleArmor(
   }
   const byLocation: Record<string, number> = {};
   for (const loc of resolved.installedLocations) {
-    byLocation[vehicleContractLocation(loc)] = resolved.armorByLocation[loc];
+    byLocation[vehicleContractLocation(loc)] = entryAt(
+      resolved.armorByLocation,
+      loc,
+    );
   }
   return { installedLocations: resolved.installedLocations, byLocation };
 }

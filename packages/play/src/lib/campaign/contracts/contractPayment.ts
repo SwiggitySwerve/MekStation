@@ -11,11 +11,12 @@
  * @module lib/campaign/contracts/contractPayment
  */
 
+import type { Money } from '@/types/campaign/Money';
+
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
-import { IContract, createContract } from '@/types/campaign/Mission';
-import { Money } from '@/types/campaign/Money';
+import { type IContract, createContract } from '@/types/campaign/Mission';
 import {
-  IPaymentTerms,
+  type IPaymentTerms,
   createPaymentTerms,
 } from '@/types/campaign/PaymentTerms';
 

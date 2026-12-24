@@ -307,7 +307,8 @@ function withNewHits(
     const index = next.findIndex(
       ({ hits: taken }) => taken?.[0] && damagedPart(taken[0]) === part,
     );
-    if (index < 0)
+    const held = next[index];
+    if (!held)
       next.push({
         location: hit.location,
         slot: hit.slotIndex,
@@ -316,11 +317,7 @@ function withNewHits(
         destroyedAt: matchId,
         hits: [hit],
       });
-    else
-      next[index] = {
-        ...next[index],
-        hits: [...(next[index].hits ?? []), hit],
-      };
+    else next[index] = { ...held, hits: [...(held.hits ?? []), hit] };
   }
   return next;
 }
@@ -342,7 +339,7 @@ function lessBattleLoss(
     const now = recorded[place];
     next[place] = Math.max(
       0,
-      start === undefined || !Number.isFinite(now)
+      start === undefined || now === undefined || !Number.isFinite(now)
         ? end
         : now - Math.max(0, start - end),
     );

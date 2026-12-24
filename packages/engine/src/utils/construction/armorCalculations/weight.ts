@@ -1,5 +1,5 @@
 import {
-  ArmorTypeEnum,
+  type ArmorTypeEnum,
   getArmorDefinition,
 } from '@/types/construction/ArmorType';
 

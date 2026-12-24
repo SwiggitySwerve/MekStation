@@ -4,8 +4,8 @@
  * Shared type definitions for weapon equipment flags, fire modes, and target status.
  */
 
-import { CombatLocation } from '@/types/gameplay';
-import { IWeaponAttack, IDiceRoll } from '@/types/gameplay';
+import type { CombatLocation } from '@/types/gameplay';
+import type { IWeaponAttack, IDiceRoll } from '@/types/gameplay';
 
 // =============================================================================
 // Fire Modes

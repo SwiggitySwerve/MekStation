@@ -13,11 +13,11 @@ import {
   VTOLLocation,
 } from '@/types/construction/UnitLocation';
 import {
-  Facing,
+  type Facing,
   FiringArc,
-  IHexCoordinate,
+  type IHexCoordinate,
   type IUnitGameState,
-  IVehicleCombatState,
+  type IVehicleCombatState,
 } from '@/types/gameplay';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { TurretType } from '@/types/unit/VehicleInterfaces';

@@ -10,11 +10,11 @@ import { join } from 'node:path';
 import handler from '@/pages/api/units/import';
 import {
   getSQLiteService,
-  SQLiteService,
+  type SQLiteService,
 } from '@/services/persistence/SQLiteService';
 import {
   getUnitRepository,
-  UnitRepository,
+  type UnitRepository,
 } from '@/services/units/UnitRepository';
 
 import {

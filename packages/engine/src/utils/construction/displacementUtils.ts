@@ -5,10 +5,11 @@
  * changes require slots currently occupied by equipment.
  */
 
+import type { EngineType } from '@/types/construction/EngineType';
+import type { GyroType } from '@/types/construction/GyroType';
+import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
+
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
-import { EngineType } from '@/types/construction/EngineType';
-import { GyroType } from '@/types/construction/GyroType';
-import { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
 import { getFixedSlotNames } from '@/utils/construction/slotOperations/topology';
 
 // =============================================================================

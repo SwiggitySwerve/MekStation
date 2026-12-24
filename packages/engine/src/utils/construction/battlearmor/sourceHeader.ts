@@ -245,11 +245,13 @@ export function parseBattleArmorBlkHeader(
       ? rawWeightClass
       : undefined;
 
+  const [firstArmor] = document.armor;
   const armorPerTrooper =
     document.armor.length === 1 &&
-    Number.isSafeInteger(document.armor[0]) &&
-    document.armor[0] >= 0
-      ? document.armor[0]
+    firstArmor !== undefined &&
+    Number.isSafeInteger(firstArmor) &&
+    firstArmor >= 0
+      ? firstArmor
       : undefined;
   const armorArrayGap =
     armorPerTrooper === undefined

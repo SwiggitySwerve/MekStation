@@ -14,7 +14,8 @@
  *     `armorTonnage` and recompute patchwork `armorTonnage` from points.
  */
 
-import { ArmorTypeEnum } from '@/types/construction/ArmorType';
+import type { ArmorTypeEnum } from '@/types/construction/ArmorType';
+
 import { atTonnageBoundary } from '@/utils/physical/tonnage';
 import { isValidWeight } from '@/utils/physical/weightUtils';
 import { resolveEffectiveBattleMechArmorType } from '@/utils/validation/mechArmorValidation';

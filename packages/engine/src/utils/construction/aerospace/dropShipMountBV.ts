@@ -1,5 +1,6 @@
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { CapitalArc } from '@/types/unit/CapitalShipInterfaces';
+import { itemAt } from '@/utils/indexed';
 
 import type { BVWeaponLinkType } from '../equipmentBV/resolution';
 import type { CapitalShipBVType } from './aerospaceBVTypes';
@@ -392,11 +393,14 @@ export function largeAerospaceHeatByArc(
   capitalType?: CapitalShipBVType,
 ): readonly { arc: CapitalArc; heat: number | undefined }[] {
   const unresolved = resolution.unresolved.map((u) =>
-    largeAerospaceMountArc(mounts[u.mountIndex], capitalType),
+    largeAerospaceMountArc(itemAt(mounts, u.mountIndex), capitalType),
   );
   const defensive = new Map<CapitalArc, number>();
   for (const mount of mounts) {
-    const id = largeAerospaceMountToken(mount.equipmentId).split(':')[0];
+    const id = itemAt(
+      largeAerospaceMountToken(mount.equipmentId).split(':'),
+      0,
+    );
     const kind = getAerospaceDefensiveEquipmentKind(id);
     const arc = largeAerospaceMountArc(mount, capitalType);
     if (kind && !['amsAmmo', 'screenAmmo'].includes(kind) && arc)

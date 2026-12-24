@@ -10,7 +10,7 @@
  */
 
 import {
-  GameSide,
+  type GameSide,
   MORALE_LEVELS,
   type IGameConfig,
   type IGameState,
@@ -21,8 +21,9 @@ import { isUnitCrippled } from '@/utils/gameplay/crippledUnit';
 import { isRetreatVictory } from '@/utils/gameplay/objectives/retreatVictory';
 import { getUnitOperability } from '@/utils/gameplay/unitOperability';
 
-/** The `config.optionalRules` id. */
-export const FORCED_WITHDRAWAL = 'forced_withdrawal';
+import { FORCED_WITHDRAWAL } from './forcedWithdrawalId';
+
+export { FORCED_WITHDRAWAL };
 
 /** Whether a battle makes crippled units and broken sides withdraw. */
 export function forcedWithdrawalApplies(

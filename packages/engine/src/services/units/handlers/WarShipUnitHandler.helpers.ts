@@ -2,13 +2,14 @@
  * WarShip Unit Handler - Helper Functions
  */
 
-import { IBlkDocument } from '@/types/formats/BlkFormat';
+import type { IBlkDocument } from '@/types/formats/BlkFormat';
+
 import {
   BayType,
-  ICapitalCrewConfiguration,
-  ICrewQuarters,
-  IGravityDeck,
-  ITransportBay,
+  type ICapitalCrewConfiguration,
+  type ICrewQuarters,
+  type IGravityDeck,
+  type ITransportBay,
   KFDriveType,
   QuartersType,
 } from '@/types/unit/CapitalShipInterfaces';

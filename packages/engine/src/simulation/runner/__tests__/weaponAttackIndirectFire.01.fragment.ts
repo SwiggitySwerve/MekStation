@@ -21,7 +21,7 @@
 
 import type { IIndirectFireSpotterSelectedPayload } from '@/types/gameplay/IndirectFireInterfaces';
 
-import { IAttackDeclaredPayload, GameEventType } from '@/types/gameplay';
+import { type IAttackDeclaredPayload, GameEventType } from '@/types/gameplay';
 
 import {
   makeBlockedGrid,

@@ -3,8 +3,8 @@
  */
 
 import {
-  IGameState,
-  IUnitGameState,
+  type IGameState,
+  type IUnitGameState,
   GamePhase,
   GameStatus,
   GameSide,

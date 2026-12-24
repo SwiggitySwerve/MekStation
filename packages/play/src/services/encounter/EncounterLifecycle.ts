@@ -7,6 +7,7 @@ import {
   type IGameEvent,
   type IGameConfig,
 } from '@/types/gameplay/GameSessionInterfaces';
+import { itemAt } from '@/utils/indexed';
 
 /** A definitive refusal permits a fresh review. A missing reply does not. */
 export class EncounterSessionRefused extends Error {}
@@ -136,12 +137,12 @@ export function encounterSessionEvidenceError(
     history.some(
       (event, index) =>
         event.gameId !== gameId ||
-        (index > 0 && event.sequence <= history[index - 1].sequence),
+        (index > 0 && event.sequence <= itemAt(history, index - 1).sequence),
     )
   ) {
     return 'Game session events do not match the game or sequence';
   }
-  const created = history[0];
+  const created = itemAt(history, 0);
   if (created.type !== GameEventType.GameCreated || created.sequence !== 0)
     return 'GameCreated must start the history';
   const payload: unknown = created.payload;

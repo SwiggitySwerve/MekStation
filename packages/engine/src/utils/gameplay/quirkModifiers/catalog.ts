@@ -2,7 +2,9 @@
  * Quirk catalog and ID constants.
  */
 
-import { IQuirkCatalogEntry } from './types';
+import { itemAt } from '@/utils/indexed';
+
+import type { IQuirkCatalogEntry } from './types';
 
 // =============================================================================
 // Quirk ID Constants
@@ -710,7 +712,7 @@ const NATIVE_QUIRK_IDS: Readonly<Record<string, string>> = {
 
 /** The quirk by a unit file's id; some name a location, "id:RT". */
 export function findQuirk(id: string): IQuirkCatalogEntry | undefined {
-  const [bare] = id.split(':');
+  const bare = itemAt(id.split(':'), 0);
   return QUIRK_CATALOG[NATIVE_QUIRK_IDS[bare] ?? bare];
 }
 

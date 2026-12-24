@@ -28,10 +28,10 @@ import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelR
 import type { ICampaignDayStores } from '../campaignDayStores';
 
 import {
-  IDayProcessor,
-  IDayProcessorResult,
+  type IDayProcessor,
+  type IDayProcessorResult,
   DayPhase,
-  IDayEvent,
+  type IDayEvent,
   getDayPipeline,
 } from '../dayPipeline';
 

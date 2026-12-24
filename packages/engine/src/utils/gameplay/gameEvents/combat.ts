@@ -1,13 +1,13 @@
 import {
   GameEventType,
   GamePhase,
-  IAttackDeclaredPayload,
-  IAttackInvalidPayload,
-  IAttackLockedPayload,
-  IAttackResolvedPayload,
-  IGameEvent,
-  IToHitModifier,
-  IWeaponAttackData,
+  type IAttackDeclaredPayload,
+  type IAttackInvalidPayload,
+  type IAttackLockedPayload,
+  type IAttackResolvedPayload,
+  type IGameEvent,
+  type IToHitModifier,
+  type IWeaponAttackData,
   RangeBracket,
 } from '@/types/gameplay';
 

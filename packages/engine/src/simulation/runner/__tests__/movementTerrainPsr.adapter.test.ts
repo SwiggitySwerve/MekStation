@@ -1,5 +1,5 @@
 import {
-  Facing,
+  type Facing,
   GameEventType,
   GamePhase,
   GameSide,

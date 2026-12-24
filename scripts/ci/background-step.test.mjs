@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
+import { makeTempFolder } from '../../packages/engine/src/test-utils/tempFolders.ts';
 import { start, wait } from './background-step.mjs';
 
 const hasBash = (() => {
@@ -19,7 +19,7 @@ const hasBash = (() => {
 const bashTest = hasBash ? test : test.skip;
 const script = fileURLToPath(new URL('./background-step.mjs', import.meta.url));
 
-const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'bg-step-'));
+const tmp = () => makeTempFolder('bg-step-');
 const sink = () => {
   let text = '';
   return { write: (chunk) => (text += chunk), text: () => text };

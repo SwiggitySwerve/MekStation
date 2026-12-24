@@ -1,6 +1,6 @@
 import {
-  IFactionStanding,
-  IRegardChangeEvent,
+  type IFactionStanding,
+  type IRegardChangeEvent,
   FactionStandingLevel,
   REGARD_DELTAS,
   getStandingLevel,

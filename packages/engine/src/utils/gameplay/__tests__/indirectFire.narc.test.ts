@@ -12,14 +12,15 @@
  *   - Neither flag set (undefined) → backward-compat: no override, rejected
  */
 
+import type { IHex, IHexGrid } from '@/types/gameplay/HexGridInterfaces';
+
 import { MovementType } from '@/types/gameplay';
-import { IHex, IHexGrid } from '@/types/gameplay/HexGridInterfaces';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 
 import {
   resolveIndirectFire,
-  IIndirectFireRequest,
-  ISpotterCandidate,
+  type IIndirectFireRequest,
+  type ISpotterCandidate,
 } from '../indirectFire';
 
 // =============================================================================

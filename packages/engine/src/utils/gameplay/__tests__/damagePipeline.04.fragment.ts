@@ -17,15 +17,15 @@ import {
   MovementType,
   RangeBracket,
   FiringArc,
-  IGameConfig,
-  IGameUnit,
+  type IGameConfig,
+  type IGameUnit,
   IGameSession,
   IGameState,
   IUnitGameState,
   IAttackDeclaredPayload,
-  IAttackResolvedPayload,
+  type IAttackResolvedPayload,
   ICriticalHitResolvedPayload,
-  IDamageAppliedPayload,
+  type IDamageAppliedPayload,
   IWeaponAttack,
 } from '@/types/gameplay';
 
@@ -34,7 +34,7 @@ import {
   applyDamageWithTransfer,
   applyDamageToLocation,
   createDamageState,
-  IUnitDamageState,
+  type IUnitDamageState,
 } from '../damage';
 import { createDamageAppliedEvent } from '../gameEvents';
 import {
@@ -44,7 +44,7 @@ import {
   lockAttack,
   resolveAttack,
   resolveAllAttacks,
-  DiceRoller,
+  type DiceRoller,
 } from '../gameSession';
 import { rollInitiative, advancePhase } from '../gameSession';
 import { emitCriticalEvents } from '../gameSessionAttackResolutionHelpers';

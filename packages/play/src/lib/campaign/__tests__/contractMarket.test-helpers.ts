@@ -8,9 +8,12 @@
  * - Helper functions: name generation, random ranges, random selection
  */
 
+import type { IForce } from '@/types/campaign/Force';
+import type { IFinances } from '@/types/campaign/IFinances';
+
 import { isInvalidatedCampaignArtifactRefusal } from '@/lib/interventions/GmCampaignArtifactUseGuard';
 import {
-  ICampaign,
+  type ICampaign,
   createDefaultCampaignOptions,
 } from '@/types/campaign/Campaign';
 import { CampaignType } from '@/types/campaign/CampaignType';
@@ -23,9 +26,11 @@ import {
   ForceRole,
   FormationLevel,
 } from '@/types/campaign/enums';
-import { IForce } from '@/types/campaign/Force';
-import { IFinances } from '@/types/campaign/IFinances';
-import { IContract, IMission, isContract } from '@/types/campaign/Mission';
+import {
+  type IContract,
+  type IMission,
+  isContract,
+} from '@/types/campaign/Mission';
 import { Money } from '@/types/campaign/Money';
 
 import {
@@ -52,7 +57,7 @@ import {
   SALVAGE_MIN_PERCENT,
   SALVAGE_MAX_PERCENT,
   CONTRACT_GROUP_WEIGHTS,
-  RandomFn,
+  type RandomFn,
 } from '../contractMarket';
 
 // =============================================================================

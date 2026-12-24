@@ -14,6 +14,7 @@ import {
   type IPhysicalDisplacement,
   type IUnitGameState,
 } from '@/types/gameplay';
+import { entryAt, itemAt } from '@/utils/indexed';
 
 import { type D6Roller, roll2d6 } from './diceTypes';
 import { appendEvent } from './gameSessionCore';
@@ -67,8 +68,8 @@ export function settleFallsOnUnits(
   if (!grid) return { displacements, fallsOnUnits };
 
   for (let index = 0; index + 1 < displacements.length; index++) {
-    const shove = displacements[index];
-    const below = displacements[index + 1];
+    const shove = itemAt(displacements, index);
+    const below = itemAt(displacements, index + 1);
     if (
       below.reason !== 'domino' ||
       coordToKey(below.from) !== coordToKey(shove.to)
@@ -79,7 +80,7 @@ export function settleFallsOnUnits(
     if (!drop || !target) continue;
 
     const collision = rollCollision(target, grid, d6Roller);
-    const mass = unitMass(units[shove.unitId], roster);
+    const mass = unitMass(entryAt(units, shove.unitId), roster);
     fallsOnUnits.push({
       unitId: shove.unitId,
       targetId: below.unitId,

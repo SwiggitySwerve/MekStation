@@ -1,7 +1,7 @@
 import { EquipmentCategory } from '@/types/equipment';
 import { ValidationCategory } from '@/types/validation/rules/ValidationRuleInterfaces';
 import {
-  IUnitValidationRuleDefinition,
+  type IUnitValidationRuleDefinition,
   UnitValidationSeverity,
 } from '@/types/validation/UnitValidationInterfaces';
 import {

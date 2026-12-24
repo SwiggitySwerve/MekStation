@@ -1,6 +1,7 @@
 import type { IUnitGameState } from '@/types/gameplay';
 
 import { ActuatorType } from '@/types/construction/MechConfigurationSystem';
+import { itemAt } from '@/utils/indexed';
 
 import type { IPSRModifier } from './types';
 
@@ -70,7 +71,7 @@ export function legsCannotHold(input: ILegPilotingInput): boolean {
 }
 
 function legName(location: string, fourLegged: boolean): string {
-  const side = location.split('_')[0];
+  const side = itemAt(location.split('_'), 0);
   const end = !fourLegged ? '' : location.endsWith('_arm') ? 'front ' : 'rear ';
-  return `${side[0].toUpperCase()}${side.slice(1)} ${end}leg`;
+  return `${side.charAt(0).toUpperCase()}${side.slice(1)} ${end}leg`;
 }

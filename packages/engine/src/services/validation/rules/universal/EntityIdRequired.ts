@@ -4,11 +4,11 @@
 
 import { ValidationCategory } from '@/types/validation/rules/ValidationRuleInterfaces';
 import {
-  IUnitValidationRuleDefinition,
-  IUnitValidationContext,
-  IUnitValidationRuleResult,
+  type IUnitValidationRuleDefinition,
+  type IUnitValidationContext,
+  type IUnitValidationRuleResult,
   UnitValidationSeverity,
-  IUnitValidationError,
+  type IUnitValidationError,
 } from '@/types/validation/UnitValidationInterfaces';
 
 import { createRuleResult, addRuleDiagnostic } from '../ruleResults';

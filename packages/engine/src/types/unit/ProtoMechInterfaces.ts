@@ -5,10 +5,9 @@
  * Covers chassis type, weight class, armor-by-location, movement, and main gun.
  */
 
+import type { TechBase } from '@/types/enums/TechBase';
 import type { IBlkProtoEquipmentSource } from '@/types/formats/BlkProtoEquipmentSource';
-
-import { TechBase } from '@/types/enums/TechBase';
-import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import type { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 import type { IProtoMechBVBreakdown } from './BVBreakdownTypes';
 

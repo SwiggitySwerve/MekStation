@@ -3,6 +3,8 @@
  * where, and whether they still work: its critical slots, which battle state
  * keeps current. A unit without a slot manifest holds nothing.
  */
+import { entryAt } from '@/utils/indexed';
+
 import type {
   CriticalSlotManifest,
   ICriticalSlotEntry,
@@ -126,10 +128,11 @@ export function vibrobladeIn(
   const slots = (manifest?.[location ?? ''] ?? []).filter(
     (slot) => VIBROBLADES[slotKey(slot.componentName)],
   );
-  if (slots.length === 0 || slots.some(slotBroken)) return undefined;
+  const [first] = slots;
+  if (!first || slots.some(slotBroken)) return undefined;
   return {
-    ...VIBROBLADES[slotKey(slots[0].componentName)],
-    active: slots[0].vibrobladeActive === true,
+    ...entryAt(VIBROBLADES, slotKey(first.componentName)),
+    active: first.vibrobladeActive === true,
   };
 }
 

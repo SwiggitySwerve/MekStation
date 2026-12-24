@@ -5,7 +5,7 @@
 
 import {
   GameEventType,
-  IPhysicalAttackDeclaredPayload,
+  type IPhysicalAttackDeclaredPayload,
   MovementType,
 } from '@/types/gameplay';
 import {

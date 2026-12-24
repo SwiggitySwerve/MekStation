@@ -21,6 +21,7 @@ import {
   getLargeAerospaceAmmoEntry,
 } from '@/utils/construction/equipmentBVResolver';
 import { calculateHeatDissipation } from '@/utils/construction/heatSinkCalculations';
+import { itemAt } from '@/utils/indexed';
 
 const ARMOR_CODES: Readonly<Record<string, string>> = {
   NOSE: 'NOS',
@@ -48,9 +49,10 @@ export function selectCapitalTemplate(data: {
     [UnitType.WARSHIP]: 'warship_default',
     [UnitType.SPACE_STATION]: 'spacestation_default',
   };
-  if (!key[data.shipType])
+  const template = key[data.shipType];
+  if (!template)
     throw new UnsupportedUnitTypeError(`capital hull ${data.shipType}`);
-  return key[data.shipType];
+  return template;
 }
 
 /** Keep the source arc and bay number intact. Rear DropShip arcs are distinct. */
@@ -113,13 +115,14 @@ function projectCapitalData(source: IUnitContract) {
     (b) => ({
       arc: b.arc,
       number: b.number,
-      items: b.indices.map((i) =>
-        capitalItem(
+      items: b.indices.map((i) => {
+        const { equipmentId } = itemAt(mounts, i);
+        return capitalItem(
           i,
-          mounts[i].equipmentId,
-          source.equipment![i].name ?? mounts[i].equipmentId,
-        ),
-      ),
+          equipmentId,
+          itemAt(source.equipment!, i).name ?? equipmentId,
+        );
+      }),
     }),
   );
   const heatByArc = largeAerospaceHeatByArc(resolution, mounts, capitalType);

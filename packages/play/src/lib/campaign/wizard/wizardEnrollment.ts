@@ -12,6 +12,7 @@ import {
   type ICreatePilotOptions,
   PilotType,
 } from '@/types/pilot';
+import { itemAt } from '@/utils/indexed';
 
 /** Unit id -> pilot id. */
 export type WizardPilotAssignments = Record<string, string>;
@@ -98,7 +99,7 @@ export function resolvePilotAssignmentsForSubmit({
     selectedPilots.length === 1
   ) {
     return {
-      [selectedUnits[0].id]: selectedPilots[0].id,
+      [itemAt(selectedUnits, 0).id]: itemAt(selectedPilots, 0).id,
     };
   }
 

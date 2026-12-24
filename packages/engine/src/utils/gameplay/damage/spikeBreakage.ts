@@ -1,5 +1,7 @@
-/** Damage from any source can break the spikes of the location it reaches. */
 import type { CombatLocation } from '@/types/gameplay';
+
+/** Damage from any source can break the spikes of the location it reaches. */
+import { entryAt } from '@/utils/indexed';
 
 import type {
   CriticalHitEvent,
@@ -37,7 +39,7 @@ export function breakSpikes(
     if (d6Roller() + d6Roller() < 9) continue;
     next = {
       ...next,
-      [location]: next[location].map((slot) =>
+      [location]: entryAt(next, location).map((slot) =>
         slots.includes(slot) ? { ...slot, destroyed: true } : slot,
       ),
     };

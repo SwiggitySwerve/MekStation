@@ -16,6 +16,7 @@ import type { CampaignHouseRules } from '@/types/gameplay/HouseRules';
 
 import { canonicalizeJsonV1 } from '@/lib/events/journal/EventJournalCanonicalizer';
 import { campaignHouseRulesSchema } from '@/types/gameplay/HouseRules';
+import { itemAt } from '@/utils/indexed';
 
 /**
  * The committed rules in `events` for this viewer, or `undefined` when the
@@ -30,7 +31,7 @@ export function campaignCommittedHouseRules(
   before?: CampaignHouseRules,
 ): CampaignHouseRules | undefined {
   for (let index = events.length - 1; index >= 0; index -= 1) {
-    const event = events[index];
+    const event = itemAt(events, index);
     if (event.type !== 'CampaignSnapshotPublished' || !admits(event.scope))
       continue;
     const parsed = campaignHouseRulesSchema.safeParse(

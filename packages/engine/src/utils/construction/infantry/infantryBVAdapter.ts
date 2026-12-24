@@ -18,23 +18,27 @@
  *     catalog as they expand coverage.
  */
 
+import type {
+  IInfantry,
+  InfantryArmorKit,
+} from '@/types/unit/PersonnelInterfaces';
+
 import { SquadMotionType } from '@/types/unit/BaseUnitInterfaces';
 import {
   INFANTRY_ARMOR_FLAG_TAGS,
-  IInfantryFieldGun,
+  type IInfantryFieldGun,
 } from '@/types/unit/InfantryInterfaces';
 import {
   InfantryMotive,
-  IPlatoonComposition,
+  type IPlatoonComposition,
 } from '@/types/unit/InfantryInterfaces';
-import { IInfantry, InfantryArmorKit } from '@/types/unit/PersonnelInterfaces';
 
 import {
   calculateInfantryBV,
-  IInfantryBVBreakdown,
-  InfantryBVInput,
-  InfantryFieldGunMount,
-  InfantryWeaponRef,
+  type IInfantryBVBreakdown,
+  type InfantryBVInput,
+  type InfantryFieldGunMount,
+  type InfantryWeaponRef,
 } from './infantryBV';
 import { infantryBVArmorFlags } from './infantryBVFactors';
 import { assertValidInfantryStateBVInputs } from './infantryBVInputGuard';

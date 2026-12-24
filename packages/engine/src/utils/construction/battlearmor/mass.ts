@@ -8,14 +8,14 @@
  */
 
 import {
-  BAArmorType,
-  BAChassisType,
-  BAManipulator,
-  BAWeightClass,
+  type BAArmorType,
+  type BAChassisType,
+  type BAManipulator,
+  type BAWeightClass,
   BA_VALIDATION_RULES,
   BA_WEIGHT_CLASS_LIMITS,
-  IBAEquipmentMount,
-  IBAWeaponMount,
+  type IBAEquipmentMount,
+  type IBAWeaponMount,
 } from '@/types/unit/BattleArmorInterfaces';
 import {
   assessWeightCap,

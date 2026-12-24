@@ -70,12 +70,13 @@ function careFor(
   const next = injuries.findIndex((injury) => !injury.permanent);
   let days = recoveryDaysOn(options, date);
   let helped = false;
+  const open = injuries[next];
   if (
-    next >= 0 &&
+    open &&
     doctor &&
-    isCheckDay(injuries[next].acquired, date, options.healingWaitingPeriod)
+    isCheckDay(open.acquired, date, options.healingWaitingPeriod)
   ) {
-    const injury = { ...injuries[next], treated: true };
+    const injury = { ...open, treated: true };
     injuries[next] = injury;
     const { healingDaysReduced } = performMedicalCheck({
       system: options.medicalSystem ?? MedicalSystem.STANDARD,

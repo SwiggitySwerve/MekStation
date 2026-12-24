@@ -14,12 +14,13 @@
 
 import { describe, expect, it } from '@jest/globals';
 
+import type { IUnitDestroyedPayload } from '@/types/gameplay/GameSessionInterfaces';
+
 import {
   PilotFinalStatus,
   type ICombatOutcome,
   type IUnitCombatDelta,
 } from '@/types/combat/CombatOutcome';
-import { type IUnitDestroyedPayload } from '@/types/gameplay/GameSessionInterfaces';
 import {
   createPilotHitEvent,
   createUnitDestroyedEvent,
@@ -33,7 +34,7 @@ import {
   eject,
   retreat,
   outcomeAfter,
-  Step,
+  type Step,
   PLAYER,
   at,
 } from './combatOutcomeExits.test-helpers';

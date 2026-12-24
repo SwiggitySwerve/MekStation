@@ -15,8 +15,7 @@ export function alternatingOrder<T>(
 ): T[] {
   const order: T[] = [];
   for (let i = 0; i < Math.max(leading.length, replying.length); i++) {
-    if (i < leading.length) order.push(leading[i]);
-    if (i < replying.length) order.push(replying[i]);
+    order.push(...leading.slice(i, i + 1), ...replying.slice(i, i + 1));
   }
   return order;
 }

@@ -5,11 +5,12 @@ import {
   GameStatus,
   GameSide,
   IUnitGameState,
-  IGameUnit,
+  type IGameUnit,
 } from '@/types/gameplay';
 
+import type { ISimulationConfig } from '../core/types';
+
 import { SeededRandom } from '../core/SeededRandom';
-import { ISimulationConfig } from '../core/types';
 import {
   ScenarioGenerator,
   UNIT_TEMPLATES,

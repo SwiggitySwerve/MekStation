@@ -1,5 +1,6 @@
 import { isMTFCriticalSlotSystemName } from '@/services/conversion/MTFVocabulary';
 import { parseEquipmentSizeNumber } from '@/utils/equipment/equipmentSize';
+import { itemAt } from '@/utils/indexed';
 
 import type { UnitData } from './validate-bv-types';
 
@@ -66,7 +67,7 @@ export function scanCrits(unit: UnitData, unitId?: string): CritScan {
             clean,
           );
         if (booster && r.mechanicalJumpBoosterMP === undefined) {
-          const size = parseEquipmentSizeNumber(booster[1].trim());
+          const size = parseEquipmentSizeNumber(itemAt(booster, 1).trim());
           if (size === undefined)
             throw new Error(`Invalid mechanical jump booster size: ${clean}`);
           r.mechanicalJumpBoosterMP = Math.max(0, Math.round(size));

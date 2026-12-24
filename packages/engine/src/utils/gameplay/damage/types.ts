@@ -1,13 +1,12 @@
-import type { IComponentDamageState } from '@/types/gameplay/GameSessionInterfaces';
-import type { UnitDestroyedCause } from '@/types/gameplay/UnitDestroyedCause';
-
-import {
+import type {
   CombatLocation,
-  type CombatLocationValues,
+  CombatLocationValues,
   IDamageResult,
   ILocationDamage,
   IPilotDamageResult,
 } from '@/types/gameplay';
+import type { IComponentDamageState } from '@/types/gameplay/GameSessionInterfaces';
+import type { UnitDestroyedCause } from '@/types/gameplay/UnitDestroyedCause';
 
 import type {
   CriticalHitEvent,

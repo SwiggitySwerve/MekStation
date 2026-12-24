@@ -8,7 +8,7 @@ import type { D6Roller, DiceRoller } from '@/utils/gameplay/diceTypes';
 import { getHeatMovementPenalty } from '@/constants/heat';
 import { GameEventType } from '@/types/gameplay';
 import {
-  Facing,
+  type Facing,
   MovementType,
   type IHexCoordinate,
   type IHexGrid,

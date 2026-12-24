@@ -3,6 +3,8 @@ import type {
   ISerializedStructure,
 } from '@/types/unit/UnitSerialization';
 
+import { entryAt, itemAt } from '@/utils/indexed';
+
 import {
   MTF_LOCATION_CODES,
   mapArmorType,
@@ -45,11 +47,8 @@ export function parseHeatSinks(lines: string[]): {
     raw.length < 2 ? '' : javaTrim(raw.slice(0, 2)),
     'heat sink count must be a whole number in the two characters after the colon',
   );
-  const type =
-    raw
-      .trim()
-      .match(/^\d+\s+(.+)$/)?.[1]
-      .trim() ?? 'Single';
+  const typed = raw.trim().match(/^\d+\s+(.+)$/);
+  const type = typed ? itemAt(typed, 1).trim() : 'Single';
   return { count, type };
 }
 
@@ -194,7 +193,7 @@ export function parseArmor(
 
   for (const [location, front] of Object.entries(frontValues)) {
     if (['LEFT_TORSO', 'RIGHT_TORSO', 'CENTER_TORSO'].includes(location)) {
-      allocation[location] = { front, rear: rearValues[location] };
+      allocation[location] = { front, rear: entryAt(rearValues, location) };
     } else {
       allocation[location] = front;
     }

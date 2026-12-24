@@ -3,6 +3,7 @@
  * Orchestrates complete scenario generation including templates, OpFor, and modifiers.
  */
 
+import { itemAt } from '@/utils/indexed';
 import { generateUUID } from '@/utils/uuid';
 
 import type { IGeneratedMap } from '../../utils/gameplay/terrainGenerator';
@@ -81,7 +82,7 @@ export class ScenarioGeneratorService {
    * Pick a random element from an array.
    */
   private pickRandom<T>(array: readonly T[]): T {
-    return array[Math.floor(this.random() * array.length)];
+    return itemAt(array, Math.floor(this.random() * array.length));
   }
 
   /**

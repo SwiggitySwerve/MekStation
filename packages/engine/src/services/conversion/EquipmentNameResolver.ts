@@ -1,5 +1,6 @@
+import type { IEquipmentItem } from '@/types/equipment';
+
 import { TechBase } from '@/types/enums/TechBase';
-import { IEquipmentItem } from '@/types/equipment';
 import { nativeIdentityId } from '@/utils/construction/equipmentBV/sourceLookupAliases';
 import {
   isLegacyEquipmentId,

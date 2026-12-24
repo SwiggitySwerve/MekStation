@@ -3,8 +3,9 @@
  * Gunnery-focused SPA modifiers for weapon specialization and range mastery.
  */
 
+import type { IToHitModifierDetail } from '@/types/gameplay';
+
 import { RangeBracket } from '@/types/gameplay';
-import { IToHitModifierDetail } from '@/types/gameplay';
 
 import { hasSPA } from './canonicalize';
 
@@ -87,7 +88,7 @@ export function calculateGunneryClassModifier(
   if (!ability || !hasSPA(abilities, ability)) return null;
 
   return {
-    name: `Gunnery: ${category[0].toUpperCase()}${category.slice(1)}`,
+    name: `Gunnery: ${category.charAt(0).toUpperCase()}${category.slice(1)}`,
     value: -1,
     source: 'spa',
     description: `${category} specialization: -1`,

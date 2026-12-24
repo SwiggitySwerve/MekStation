@@ -10,6 +10,7 @@ import {
   type IGameSession,
 } from '@/types/gameplay/GameSessionInterfaces';
 import { ReplayFidelityVersionError } from '@/types/gameplay/ReplayFidelityVersion';
+import { getBrowserPage, hasIndexedDB } from '@/utils/browserPage';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSession';
 import { logger } from '@/utils/logger';
 
@@ -33,8 +34,7 @@ export type OutcomePublicationStorage = IOutcomePublicationStorage;
 function isHostLogWithoutBrowser(storage: OutcomePublicationStorage): boolean {
   return (
     storage === getInteractiveSessionHost()?.matchLog &&
-    (typeof window === 'undefined' ||
-      typeof globalThis.indexedDB === 'undefined')
+    (getBrowserPage() === undefined || !hasIndexedDB())
   );
 }
 
@@ -259,10 +259,8 @@ async function reportTailDivergenceIfNeeded(
   }
 
   const diskTailSequence = await storage.getLastSequence(matchId);
-  const memoryTailSequence =
-    session.events.length === 0
-      ? null
-      : session.events[session.events.length - 1].sequence;
+  const lastEvent = session.events[session.events.length - 1];
+  const memoryTailSequence = lastEvent ? lastEvent.sequence : null;
   if (diskTailSequence !== memoryTailSequence) {
     showMatchLogDivergenceToast();
   }

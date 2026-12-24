@@ -1,4 +1,4 @@
-import { IHexCoordinate } from '@/types/gameplay';
+import type { IHexCoordinate } from '@/types/gameplay';
 
 import {
   isInECMBubble,
@@ -17,8 +17,8 @@ import {
   ECM_RADIUS,
   STEALTH_ARMOR_MODIFIERS,
   resolveC3ECMDisruption,
-  IECMSuite,
-  IActiveProbe,
+  type IECMSuite,
+  type IActiveProbe,
   IElectronicWarfareState,
 } from '../electronicWarfare';
 

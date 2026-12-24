@@ -17,9 +17,8 @@ import type {
   IFallDrop,
   IPSRTriggerTarget,
 } from './GameSessionStateTypes';
-
-import { Facing, FiringArc, IHexCoordinate } from './HexGridInterfaces';
-import { PSRTrigger } from './PSRTriggerCodes';
+import type { Facing, FiringArc, IHexCoordinate } from './HexGridInterfaces';
+import type { PSRTrigger } from './PSRTriggerCodes';
 
 /**
  * Attack declared event payload.

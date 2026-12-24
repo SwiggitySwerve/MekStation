@@ -10,6 +10,8 @@ const fs = require('fs');
 const path = require('path');
 const asar = require('@electron/asar');
 
+const { nativeModules } = require('./electron-native-modules');
+
 const desktopDir = path.resolve(__dirname, '..');
 
 function parseArgs(argv) {
@@ -418,12 +420,10 @@ function validateAsarArtifact(appAsarPath) {
     path.join(
       nextStandaloneDir,
       'node_modules',
-      'better-sqlite3',
-      'build',
-      'Release',
-      'better_sqlite3.node',
+      nativeModules[0].name,
+      nativeModules[0].runtimeBinding,
     ),
-    'Packaged standalone payload includes the Electron-ABI better-sqlite3 native module.',
+    'Packaged standalone payload includes the better-sqlite3 binary of this platform.',
   );
 
   return results;

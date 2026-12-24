@@ -87,7 +87,7 @@ export function MobileMenu({
         <Link
           key={item.href}
           href={item.href}
-          prefetch={item.prefetch}
+          prefetch={false}
           className={`flex items-center gap-3 px-4 py-3 text-sm transition-colors duration-150 ${
             isPathActive(item.href)
               ? 'text-accent bg-accent/10'
@@ -137,6 +137,7 @@ export function MobileMenu({
 
         <nav className="flex-1 overflow-y-auto py-2">
           <Link
+            prefetch={false}
             href="/"
             className={`flex items-center gap-3 px-4 py-3 text-sm transition-colors duration-150 ${
               isPathActive('/')
@@ -169,6 +170,7 @@ export function MobileMenu({
           <div className="border-border-theme-subtle mx-4 my-2 border-t" />
 
           <Link
+            prefetch={false}
             href="/settings"
             className={`flex items-center gap-3 px-4 py-3 text-sm transition-colors duration-150 ${
               isPathActive('/settings')

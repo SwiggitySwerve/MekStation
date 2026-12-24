@@ -14,7 +14,8 @@ import { Facing, GameSide, LockState, MovementType } from '@/types/gameplay';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
 import { nowIso } from '@/types/multiplayer/Protocol';
 
-import { InMemoryMatchStore } from '../InMemoryMatchStore';
+import type { InMemoryMatchStore } from '../InMemoryMatchStore';
+
 import { ServerMatchHost } from '../ServerMatchHost';
 
 /**

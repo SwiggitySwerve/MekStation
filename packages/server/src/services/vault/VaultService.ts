@@ -12,9 +12,12 @@ import * as accessOps from '@/services/vault/VaultService.access';
 import * as folderOps from '@/services/vault/VaultService.folders';
 import * as publicOps from '@/services/vault/VaultService.public';
 
-import { PermissionService, getPermissionService } from './PermissionService';
 import {
-  VaultFolderRepository,
+  type PermissionService,
+  getPermissionService,
+} from './PermissionService';
+import {
+  type VaultFolderRepository,
   getVaultFolderRepository,
 } from './VaultFolderRepository';
 import * as bulkOps from './VaultService.bulk';

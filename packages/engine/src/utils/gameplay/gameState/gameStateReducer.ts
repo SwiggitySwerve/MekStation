@@ -14,6 +14,7 @@ import {
   resolveTurnLimitWinner,
 } from '@/utils/gameplay/turnLimitOutcome';
 import { getUnitOperability } from '@/utils/gameplay/unitOperability';
+import { itemAt } from '@/utils/indexed';
 
 import { applyEvent } from './eventDispatch';
 import {
@@ -76,7 +77,7 @@ function foldFromHeld(
   }
   let state = currentState;
   for (let index = prefix.length; index < events.length; index++) {
-    state = applyEvent(state, events[index]);
+    state = applyEvent(state, itemAt(events, index));
   }
   // The held state keeps its own stamp.
   return state === currentState ? { ...state } : state;

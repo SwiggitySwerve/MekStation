@@ -1,7 +1,6 @@
 import { CriticalEffectType } from '@/types/gameplay';
 
-import { normalizeLocation } from './manifest';
-import {
+import type {
   CombatLocation,
   CriticalHitEvent,
   CriticalSlotManifest,
@@ -11,6 +10,8 @@ import {
   ICriticalResolutionResult,
   ICriticalSlotEntry,
 } from './types';
+
+import { normalizeLocation } from './manifest';
 
 type DestructionCause = 'engine_destroyed' | 'pilot_death';
 

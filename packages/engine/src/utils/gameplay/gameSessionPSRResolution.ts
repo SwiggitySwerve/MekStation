@@ -9,6 +9,8 @@ import type {
   IUnitGameState,
 } from '@/types/gameplay';
 
+import { entryAt, itemAt } from '@/utils/indexed';
+
 import { type D6Roller, type DiceRoller } from './diceTypes';
 import { createPSRResolvedEvent, createUnitStuckEvent } from './gameEvents';
 import { appendEvent } from './gameSessionCore';
@@ -91,7 +93,7 @@ function createPsrUnitResolutionContext(
   phase: IGameSession['currentState']['phase'],
   grid: IHexGrid | undefined,
 ): IPsrUnitResolutionContext | undefined {
-  const unitState = session.currentState.units[unitId];
+  const unitState = entryAt(session.currentState.units, unitId);
   if (unitState.destroyed) return undefined;
 
   const pendingPSRs = unitState.pendingPSRs ?? [];
@@ -135,7 +137,7 @@ export function createDefaultComponentDamage(): IComponentDamageState {
 function createD6Roller(diceRoller: DiceRoller): D6Roller {
   return () => {
     const roll = diceRoller();
-    return roll.dice[0];
+    return itemAt(roll.dice, 0);
   };
 }
 

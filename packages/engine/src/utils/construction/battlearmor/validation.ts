@@ -10,7 +10,7 @@
 
 import {
   BA_VALIDATION_RULES,
-  IBattleArmorUnit,
+  type IBattleArmorUnit,
 } from '@/types/unit/BattleArmorInterfaces';
 
 import { validateAntiMechEquipment } from './antiMech';

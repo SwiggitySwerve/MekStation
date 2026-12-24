@@ -11,6 +11,10 @@ import type {
   IHexGrid,
   IMovementCapability,
 } from '@/types/gameplay';
+import type {
+  TerrainType,
+  ITerrainFeature,
+} from '@/types/gameplay/TerrainTypes';
 
 import {
   Facing,
@@ -19,16 +23,13 @@ import {
   GameSide,
   GameStatus,
   MovementType,
-  PSRTrigger,
+  type PSRTrigger,
   type IMovementInvalidPayload,
   type IPSRTriggeredPayload,
 } from '@/types/gameplay';
-import {
-  TerrainType,
-  type ITerrainFeature,
-} from '@/types/gameplay/TerrainTypes';
 
-import { SeededRandom } from '../../core/SeededRandom';
+import type { SeededRandom } from '../../core/SeededRandom';
+
 import { InvariantRunner } from '../../invariants/InvariantRunner';
 import { runMovementPhase } from '../phases/movement';
 import { createMinimalUnitState } from '../SimulationRunnerSupport';

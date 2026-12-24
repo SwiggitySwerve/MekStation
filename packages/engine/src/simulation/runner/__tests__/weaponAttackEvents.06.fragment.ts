@@ -16,8 +16,8 @@
 
 import {
   GamePhase,
-  IAttackResolvedPayload,
-  IGameEvent,
+  type IAttackResolvedPayload,
+  type IGameEvent,
   GameEventType,
 } from '@/types/gameplay';
 

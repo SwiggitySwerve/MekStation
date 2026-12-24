@@ -19,13 +19,14 @@
  */
 
 import type { IBlkDocument } from '@/types/formats/BlkFormat';
+import type { AerospaceEngineType } from '@/types/unit/AerospaceInterfaces';
 
 import {
   blkEngineName,
   encodeBlkEngine,
 } from '@/services/conversion/blkEngineIdentity';
 import { TechBase } from '@/types/enums/TechBase';
-import { AerospaceEngineType } from '@/types/unit/AerospaceInterfaces';
+import { itemAt } from '@/utils/indexed';
 
 import type { AerospaceEditorMassState } from './editorMassTypes';
 import type { AerospaceValidationError } from './validationRules.types';
@@ -62,7 +63,11 @@ export const FWS_FUEL_REQUIRED_ERROR =
  * Mass in kg per fuel point by support size class (Small / Medium / Large)
  * and engine tech rating index A = 0 .. F = 5 (`FixedWingSupport.java:157-161`).
  */
-const FWS_KG_PER_FUEL_POINT: readonly (readonly number[])[] = [
+const FWS_KG_PER_FUEL_POINT: readonly [
+  readonly number[],
+  readonly number[],
+  readonly number[],
+] = [
   [50, 30, 23, 15, 13, 10], // small (< 5 t)
   [63, 38, 25, 20, 18, 15], // medium (<= 100 t FWS, <= 300 t Airship)
   [83, 50, 35, 28, 23, 20], // large (> 100 t FWS, > 300 t Airship)
@@ -217,7 +222,7 @@ export function computeFixedWingSupportKgPerFuelPoint(
         : 1
     : getSupportVehicleSizeIndex(tonnage, FIXED_WING_SUPPORT_MOTION);
 
-  let kg = FWS_KG_PER_FUEL_POINT[sizeIndex][engineTechRating];
+  let kg = itemAt(FWS_KG_PER_FUEL_POINT[sizeIndex], engineTechRating);
   if (hasPropChassisMod || isAirship) {
     kg = Math.ceil(kg * 0.75);
   }

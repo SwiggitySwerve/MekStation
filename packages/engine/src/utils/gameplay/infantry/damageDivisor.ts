@@ -130,17 +130,3 @@ export function classifyInfantryWeaponCategory(
 // ============================================================================
 // Effective damage computation
 // ============================================================================
-
-/**
- * Apply the anti-infantry multiplier to a raw damage value.
- *
- * Returns `raw × multiplier(category)` — the caller may then divide by trooper
- * resilience / apply flak reduction to turn the result into casualties.
- */
-export function computeEffectiveInfantryDamage(
-  rawDamage: number,
-  category: InfantryWeaponCategory,
-): number {
-  if (rawDamage <= 0) return 0;
-  return rawDamage * infantryDamageMultiplier(category);
-}

@@ -1,8 +1,9 @@
 import {
-  CombatLocation,
+  type CombatLocation,
   FiringArc,
   type IUnitGameState,
 } from '@/types/gameplay';
+import { entryAt } from '@/utils/indexed';
 
 import type {
   IPhysicalAttackInput,
@@ -12,7 +13,7 @@ import type {
 
 import { calculateFiringArc } from '../firingArc';
 import {
-  D6Roller,
+  type D6Roller,
   type IPhysicalHitLocationOptions,
   resolveKickHitFromRoll,
   determineHitLocation,
@@ -50,7 +51,7 @@ export function determinePhysicalHitLocation(
 
   if (hitTable === 'kick') return resolveKickHitFromRoll(clamped, options);
 
-  return PUNCH_HIT_TABLE[clamped];
+  return entryAt(PUNCH_HIT_TABLE, clamped);
 }
 
 /** A unit struck in melee, as the location roll and its Edge read it. */

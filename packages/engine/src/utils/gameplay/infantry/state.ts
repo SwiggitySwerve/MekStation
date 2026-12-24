@@ -8,9 +8,9 @@
  */
 
 import type { IInfantry } from '../../../types/unit/PersonnelInterfaces';
+import type { InfantryArmorKit } from '../../../types/unit/PersonnelInterfaces';
 
 import { SquadMotionType } from '../../../types/unit/BaseUnitInterfaces';
-import { InfantryArmorKit } from '../../../types/unit/PersonnelInterfaces';
 
 // ============================================================================
 // Morale enum

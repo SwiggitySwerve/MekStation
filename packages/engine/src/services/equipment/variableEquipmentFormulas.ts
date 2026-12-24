@@ -8,7 +8,7 @@
 import { TechBase } from '@/types/enums/TechBase';
 import physicalWeaponFormulas from '@/types/equipment/physicalWeaponFormulas.json';
 import {
-  IVariableFormulas,
+  type IVariableFormulas,
   fixed,
   max,
   ceilDivide,

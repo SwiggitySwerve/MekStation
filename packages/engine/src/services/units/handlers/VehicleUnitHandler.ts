@@ -1,3 +1,11 @@
+import type { IBlkDocument } from '@/types/formats/BlkFormat';
+import type { ISerializedUnit } from '@/types/unit/UnitSerialization';
+import type { IUnitParseResult } from '@/types/unit/UnitTypeHandler';
+import type {
+  IVehicle,
+  IVehicleMountedEquipment,
+} from '@/types/unit/VehicleInterfaces';
+
 /**
  * Vehicle Unit Handler
  *
@@ -20,18 +28,11 @@ import {
   SuperHeavyVehicleLocation,
   VehicleLocation,
 } from '@/types/construction/UnitLocation';
-import { IBlkDocument } from '@/types/formats/BlkFormat';
 import {
   GroundMotionType,
-  IGroundMovement,
+  type IGroundMovement,
 } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
-import { ISerializedUnit } from '@/types/unit/UnitSerialization';
-import { IUnitParseResult } from '@/types/unit/UnitTypeHandler';
-import {
-  IVehicle,
-  IVehicleMountedEquipment,
-} from '@/types/unit/VehicleInterfaces';
 import { getTankMaxTotalArmor } from '@/utils/construction/vehicle/armor';
 import {
   computeEngineRating,
@@ -50,8 +51,8 @@ import {
   createFailureResult,
 } from './AbstractUnitTypeHandler';
 import {
-  UnitFieldParseMessages,
-  UnitValidationMessages,
+  type UnitFieldParseMessages,
+  type UnitValidationMessages,
   combineCommonUnitFields,
   createParseMessages,
   getRawTagString,

@@ -1,4 +1,4 @@
-import { TechBaseComponent } from '@/types/construction/TechBaseConfiguration';
+import type { TechBaseComponent } from '@/types/construction/TechBaseConfiguration';
 
 import type { ComponentSelections } from './techBaseValidation.types';
 

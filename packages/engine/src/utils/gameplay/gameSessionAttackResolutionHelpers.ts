@@ -2,23 +2,23 @@ import type { IUnitDestroyedPayload } from '@/types/gameplay/GameSessionInterfac
 import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
 
 import {
-  CombatLocation,
+  type CombatLocation,
   type CombatLocationValues,
   FiringArc,
   GameEventType,
   GamePhase,
   type IGameEvent,
-  IGameSession,
+  type IGameSession,
   type IHexCoordinate,
-  IUnitGameState,
+  type IUnitGameState,
 } from '@/types/gameplay';
 
+import type { CriticalHitEvent } from './criticalHitResolution';
+import type { IUnitDamageState } from './damage';
 import type { ICreateUnitDestroyedEventInput } from './gameEvents/status';
 
 import { buildDefaultComponentDamageState } from './componentDamage';
-import { type CriticalHitEvent } from './criticalHitResolution';
 import { normalizeLocation } from './criticalHitResolution/manifest';
-import { type IUnitDamageState } from './damage';
 import { cowlArmorAgainst } from './damage/cowl';
 import {
   createComponentDestroyedEvent,

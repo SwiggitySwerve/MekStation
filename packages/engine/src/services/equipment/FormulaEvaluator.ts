@@ -5,10 +5,11 @@
  * Supports arithmetic operations and MIN/MAX combinators.
  */
 
-import {
+import type {
   IFormula,
-  type FormulaType,
+  FormulaType,
 } from '@/types/equipment/VariableEquipment';
+
 import { ceilComponentTons } from '@/utils/physical/weightUtils';
 
 import { ValidationError } from '../core/errors';

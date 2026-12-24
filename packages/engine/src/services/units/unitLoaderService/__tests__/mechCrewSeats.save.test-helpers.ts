@@ -1,6 +1,7 @@
+import type { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
+
 import { TechBase } from '@/types/enums/TechBase';
 import { Era } from '@/types/temporal/Era';
-import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 import {
   createDefaultUnitState,
   type UnitState,

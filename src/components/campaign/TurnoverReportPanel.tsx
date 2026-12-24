@@ -5,7 +5,7 @@ import type { TurnoverDepartureEvent } from '@/lib/campaign/dayAdvancement';
 import { RollText } from '@/components/gameplay/RollText';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { LogHeading, LogRow } from '@/components/ui/Log';
-import { KindLogRow, KindSign } from '@/components/ui/LogKind';
+import { KindLogRow, KindSign, LogMoney } from '@/components/ui/LogKind';
 import { Money } from '@/types/campaign/Money';
 
 interface TurnoverReportPanelProps {
@@ -22,25 +22,12 @@ function Departure({
   return (
     <>
       <KindLogRow
-        kind="left"
-        word=""
+        kind={departure.departureType === 'deserted' ? 'deserted' : 'left'}
+        word={departure.departureType === 'deserted' ? 'Deserted' : 'Retired'}
         onSelect={() => setExpanded((open) => !open)}
         aria-expanded={expanded}
-        title="Show What Counted"
-        text={
-          <>
-            <span className="font-semibold">{departure.personName}</span>{' '}
-            <span
-              className={
-                departure.departureType === 'deserted'
-                  ? 'text-red-400'
-                  : 'text-amber-400'
-              }
-            >
-              {departure.departureType === 'deserted' ? 'Deserted' : 'Retired'}
-            </span>
-          </>
-        }
+        title={`${departure.departureType === 'deserted' ? 'Deserted' : 'Retired'}: Show What Counted`}
+        text={<span className="font-semibold">{departure.personName}</span>}
         detail={
           <RollText
             text={`(rolled ${departure.roll}, needed ${departure.targetNumber})`}
@@ -51,7 +38,7 @@ function Departure({
             {departure.payoutAmount > 0 && (
               <span>
                 <KindSign kind="moneyOut" word="Payout" />{' '}
-                {new Money(departure.payoutAmount).format()}
+                <LogMoney text={new Money(departure.payoutAmount).format()} />
               </span>
             )}
             <AppIcon

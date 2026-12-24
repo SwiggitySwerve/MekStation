@@ -1,10 +1,10 @@
 import {
   GamePhase,
-  IGameEvent,
-  IGameState,
-  IInitiativeOrderSetPayload,
-  IInitiativeRolledPayload,
-  IPhaseChangedPayload,
+  type IGameEvent,
+  type IGameState,
+  type IInitiativeOrderSetPayload,
+  type IInitiativeRolledPayload,
+  type IPhaseChangedPayload,
   LockState,
 } from '@/types/gameplay';
 import { sweepINarcPods } from '@/utils/gameplay/iNarcPodSweep';
@@ -28,10 +28,10 @@ export function applyPhaseChanged(
     : state;
   const entersMovement = payload.toPhase === GamePhase.Movement;
   const units = { ...phaseState.units };
-  for (const unitId of Object.keys(units)) {
+  for (const [unitId, held] of Object.entries(units)) {
     // A dodge lasts for the turn's physical attacks (TWGameManager.java:1578),
     // which shooting may split in two.
-    const { isDodging, ...rest } = units[unitId];
+    const { isDodging, ...rest } = held;
     const unit =
       isDodging &&
       (payload.toPhase === GamePhase.WeaponAttack ||
@@ -100,7 +100,7 @@ export function applyTurnStarted(
 
   const { sweptINarcPods } = event.payload as { sweptINarcPods?: string[] };
   const units = { ...sweepINarcPods(state, sweptINarcPods).units };
-  for (const unitId of Object.keys(units)) {
+  for (const [unitId, held] of Object.entries(units)) {
     // Per `wire-piloting-skill-rolls` task 1.3: clear any PSRs that
     // survived the prior turn's End phase (a defensive reset — the
     // End phase's `resolvePendingPSRs` should have drained them, but
@@ -110,7 +110,7 @@ export function applyTurnStarted(
     // advanceVehicleCrewStun (C14) is its own once-per-round step, not part of
     // the shared per-turn unit fields.
     units[unitId] = advanceVehicleCrewStun(
-      resetPerTurnUnitFields(units[unitId], { presence: 'explicit' }),
+      resetPerTurnUnitFields(held, { presence: 'explicit' }),
     );
   }
 

@@ -1,10 +1,10 @@
 import {
-  CombatLocation,
+  type CombatLocation,
   getFrontCombatLocation,
   isRearCombatLocation,
 } from '@/types/gameplay';
 
-import { IUnitDamageState, RearArmorLocation } from './types';
+import type { IUnitDamageState, RearArmorLocation } from './types';
 
 export function isLocationDestroyed(
   state: IUnitDamageState,

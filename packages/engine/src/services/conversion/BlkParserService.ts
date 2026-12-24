@@ -11,16 +11,17 @@
  * - Tags are case-sensitive
  */
 
-import {
+import type {
   IBlkDocument,
   IBlkParseResult,
-  type BlkDispatchParseResult,
-  type IVehicleBlkResult,
-  type IAerospaceBlkResult,
-  type IBattleArmorBlkResult,
-  type IInfantryBlkResult,
-  type IProtoMechBlkResult,
+  BlkDispatchParseResult,
+  IVehicleBlkResult,
+  IAerospaceBlkResult,
+  IBattleArmorBlkResult,
+  IInfantryBlkResult,
+  IProtoMechBlkResult,
 } from '../../types/formats/BlkFormat';
+
 import { UnitType } from '../../types/unit/BattleMechInterfaces';
 import {
   createSingleton,
@@ -250,13 +251,14 @@ export class BlkParserService {
       Dropship: 'dropship',
       SpaceStation: 'spacestation',
     };
-    if (ut in unsupportedReasonMap) {
+    const unsupportedReason = unsupportedReasonMap[ut];
+    if (unsupportedReason !== undefined) {
       return {
         success: true,
         result: {
           kind: 'unsupported',
           data: {
-            reason: unsupportedReasonMap[ut],
+            reason: unsupportedReason,
             name: doc.name,
             blkUnitType: ut,
           },

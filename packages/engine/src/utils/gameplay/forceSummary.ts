@@ -13,7 +13,7 @@
  * common call sites.
  */
 
-import { GameSide } from '@/types/gameplay';
+import type { GameSide } from '@/types/gameplay';
 
 // =============================================================================
 // Public Types

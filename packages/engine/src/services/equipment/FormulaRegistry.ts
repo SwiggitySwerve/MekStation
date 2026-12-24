@@ -8,8 +8,8 @@
  */
 
 import {
-  IVariableFormulas,
-  IStoredFormula,
+  type IVariableFormulas,
+  type IStoredFormula,
   validateVariableFormulas,
 } from '@/types/equipment/VariableEquipment';
 import { logger } from '@/utils/logger';

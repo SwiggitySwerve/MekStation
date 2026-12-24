@@ -6,7 +6,7 @@
  */
 
 import {
-  IAcquisitionRequest,
+  type IAcquisitionRequest,
   AvailabilityRating,
 } from '@/types/campaign/acquisition/acquisitionTypes';
 

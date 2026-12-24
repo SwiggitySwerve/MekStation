@@ -27,6 +27,7 @@ import { projectEventForViewerClass } from '@/lib/multiplayer/server/projection/
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { sha256Sync } from '@/utils/events/hashUtils';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSession';
+import { itemAt } from '@/utils/indexed';
 import { logger } from '@/utils/logger';
 
 import {
@@ -71,8 +72,9 @@ export function _setShadowAudienceStateForTests(
 function rollsFromStampedEvents(
   events: readonly IGameEvent[],
 ): readonly number[] {
-  if (events.length === 0) return [];
-  const payload = events[0].payload as { rolls?: unknown } | undefined;
+  const [first] = events;
+  if (!first) return [];
+  const payload = first.payload as { rolls?: unknown } | undefined;
   if (payload == null || !Array.isArray(payload.rolls)) return [];
   return payload.rolls.filter(
     (value): value is number => typeof value === 'number',
@@ -85,7 +87,7 @@ function createReplayD6Roller(rolls: readonly number[]): D6Roller {
     if (index >= rolls.length) {
       throw new ShadowRollExhaustedError();
     }
-    const value = rolls[index];
+    const value = itemAt(rolls, index);
     index += 1;
     return value;
   };
@@ -113,8 +115,8 @@ function eventsCanonicallyEqual(
   if (liveEvents.length !== shadowEvents.length) return false;
   for (let i = 0; i < liveEvents.length; i += 1) {
     if (
-      canonicalEventContent(liveEvents[i]) !==
-      canonicalEventContent(shadowEvents[i])
+      canonicalEventContent(itemAt(liveEvents, i)) !==
+      canonicalEventContent(itemAt(shadowEvents, i))
     ) {
       return false;
     }

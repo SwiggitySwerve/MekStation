@@ -119,8 +119,9 @@ function joinMatch(
     );
     return result(MatchJoinStatus.Ambiguous);
   }
-  if (files.length === 0) return result(MatchJoinStatus.BrowserOnly);
-  const stream = files[0].stream!;
+  const [file] = files;
+  if (!file) return result(MatchJoinStatus.BrowserOnly);
+  const stream = file.stream!;
   const differing = STREAM_FIELDS.filter(
     (field) => stream[field] !== analysis.stream[field],
   );

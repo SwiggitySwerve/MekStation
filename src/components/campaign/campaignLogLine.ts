@@ -21,66 +21,105 @@ export const CATEGORY_LABELS: Readonly<Record<ActivityLogCategory, string>> = {
   travel: 'Travel',
 };
 
+/** A piece of a message; with a kind, words that an icon says. */
+export interface ICampaignLogPart {
+  readonly text: string;
+  readonly kind?: LogKind;
+}
+
 interface ICampaignLogLine {
+  /** What the whole message is about: the icon at the start of the row. */
   readonly kind: LogKind;
-  /** The message around the words the icon says; `said` stays for readers. */
-  readonly before: string;
-  readonly said: string;
-  readonly after: string;
+  /** Joined, the parts are the message, word for word. */
+  readonly parts: readonly ICampaignLogPart[];
   readonly outcome?: 'done' | 'failed';
 }
 
-/**
- * How campaign messages begin or end, and the kind that says it. The matched
- * words are what the icon replaces; a lookahead keeps them in the text.
- */
+/** Which messages are about what. The words themselves are in `WORD_KINDS`. */
 const MESSAGE_KINDS: readonly (readonly [
   RegExp,
   LogKind,
   ICampaignLogLine['outcome']?,
 ])[] = [
-  [/^Spent (?=[\d,.]+ C-bills)/, 'moneyOut'],
-  [/^Received (?=[\d,.]+ C-bills)/, 'moneyIn'],
-  [/^Sold /, 'moneyIn'],
-  [/^(?=(?:Daily costs|Travel fees|Loan payment|Monthly|Taxes)\b)/, 'moneyOut'],
   [
-    /^(?=(?:Final payment for contract|Contract ".*" final payment)\b)/,
+    /^(?:Spent [\d,.]+ C-|Daily (?:costs|salaries|maintenance)|Travel fees|Loan (?:re)?payment|Monthly|Taxes)/,
+    'moneyOut',
+  ],
+  [
+    /^(?:Received [\d,.]+ C-|Final payment for contract|Contract ".*" final payment)/,
     'moneyIn',
   ],
+  [/^Sold /, 'sold'],
   [/^(?:Bought|Purchased) /, 'bought'],
   [/^Hired /, 'hired'],
   [/^Removed participant /, 'left'],
-  [/^Accepted contract /, 'contract'],
-  [/^Contract (?=")/, 'contract'],
+  [/^(?:Accepted contract|Contract) /, 'contract'],
   [/^Repair completed for /, 'repair', 'done'],
   [/^Repair blocked for /, 'repair', 'failed'],
-  [/^(?=Allocated .* of salvage)/, 'salvage'],
-  [/^(?=Everyone earned .* experience)/, 'experience'],
+  [/^Refit to .* completed\b/, 'refit', 'done'],
+  [/^Refit to /, 'refit'],
+  [/^Allocated .* of salvage/, 'salvage'],
+  [/^Everyone earned .* experience/, 'experience'],
   [/^Jumped to /, 'travel'],
+  [/ promoted\b/, 'promoted'],
   [/ recovered$/, 'healed'],
   [/ destroyed$/, 'destroyed'],
 ];
+
+/**
+ * Standard words of the messages and the kind whose icon says them. Each stands
+ * at a fixed place of its message, so a name or a reason never loses a word.
+ */
+const WORD_KINDS: readonly (readonly [RegExp, LogKind])[] = [
+  [/^Spent (?=[\d,.]+ C-)/, 'moneyOut'],
+  [/^Received (?=[\d,.]+ C-)/, 'moneyIn'],
+  [/^Daily costs: /, 'date'],
+  [/^Travel fees: /, 'travel'],
+  [/^Loan (?:re)?payment:? /, 'loan'],
+  [/^Sold /, 'sold'],
+  [/^(?:Bought|Purchased) /, 'bought'],
+  [/^Hired /, 'hired'],
+  [/^Removed participant /, 'left'],
+  [/^(?:Final payment for contract|Accepted contract|Contract) /, 'contract'],
+  [/(?<=^Contract ".*") final payment:/, 'moneyIn'],
+  [/(?<=^Contract ".*") expired$/, 'timeUp'],
+  [/^Repair (?:completed|blocked) for /, 'repair'],
+  [/^Refit to /, 'refit'],
+  [/(?<=^Refit to .*) completed(?= \(|$)/, 'refit'],
+  [/^Jumped to /, 'travel'],
+  [/(?<=\()balance (?=-?[\d,.]+ C-)/, 'balance'],
+  [/(?<=^Battle recorded: .*, )contract paid /, 'moneyIn'],
+  [/ recovered$/, 'healed'],
+  [/ destroyed$/, 'destroyed'],
+];
+const WORDS = new RegExp(
+  WORD_KINDS.map(([words]) => `(${words.source})`).join('|'),
+  'g',
+);
+
+function messageParts(message: string): ICampaignLogPart[] {
+  const parts: ICampaignLogPart[] = [];
+  let cursor = 0;
+  for (const match of message.matchAll(WORDS)) {
+    if (match.index > cursor)
+      parts.push({ text: message.slice(cursor, match.index) });
+    const which = match.slice(1).findIndex((words) => words !== undefined);
+    parts.push({ text: match[0], kind: WORD_KINDS[which][1] });
+    cursor = match.index + match[0].length;
+  }
+  if (cursor < message.length) parts.push({ text: message.slice(cursor) });
+  return parts;
+}
 
 /** One campaign message as a log line: its icon, and what is left to say. */
 export function campaignLogLine(
   category: ActivityLogCategory,
   message: string,
 ): ICampaignLogLine {
-  for (const [words, kind, outcome] of MESSAGE_KINDS) {
-    const match = words.exec(message);
-    if (!match) continue;
-    return {
-      kind,
-      before: message.slice(0, match.index),
-      said: match[0],
-      after: message.slice(match.index + match[0].length),
-      outcome,
-    };
-  }
+  const known = MESSAGE_KINDS.find(([words]) => words.test(message));
   return {
-    kind: CATEGORY_KIND[category],
-    before: '',
-    said: '',
-    after: message,
+    kind: known?.[1] ?? CATEGORY_KIND[category],
+    parts: messageParts(message),
+    outcome: known?.[2],
   };
 }

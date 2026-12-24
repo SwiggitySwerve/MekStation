@@ -1,10 +1,10 @@
 import { ValidationCategory } from '@/types/validation/rules/ValidationRuleInterfaces';
 import {
   UnitValidationSeverity,
-  IUnitValidationRuleDefinition,
-  IUnitValidationContext,
-  IUnitValidationRuleResult,
-  IUnitValidationError,
+  type IUnitValidationRuleDefinition,
+  type IUnitValidationContext,
+  type IUnitValidationRuleResult,
+  type IUnitValidationError,
 } from '@/types/validation/UnitValidationInterfaces';
 
 import { addRuleDiagnostic, createRuleResult } from '../ruleResults';

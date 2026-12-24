@@ -1,3 +1,5 @@
+import { itemAt } from '@/utils/indexed';
+
 import type { CritScan } from './validate-bv-crit-scan';
 import type { UnitData } from './validate-bv-types';
 
@@ -53,7 +55,7 @@ export function applyWeaponPostScanModifiers(
         w.name.includes('lrt') ||
         w.name.includes('srt');
       if (!isMsl) continue;
-      const wLoc = toMechLoc(w.location.split(',')[0]);
+      const wLoc = toMechLoc(itemAt(w.location.split(','), 0));
       if (!wLoc) continue;
       const vIdx = vLocs.indexOf(wLoc);
       if (vIdx >= 0) {
@@ -97,7 +99,7 @@ export function applyWeaponPostScanModifiers(
       );
       if (ppcIdx < 0) continue;
       capConsumed.add(ppcIdx);
-      const ppcInLoc = weapons[ppcIdx];
+      const ppcInLoc = itemAt(weapons, ppcIdx);
       const wlo = ppcInLoc.name.replace(/^\d+-/, '');
       // Check if the PPC in this location is Clan by examining crit slot names
       const locSlots = unit.criticalSlots?.[capLoc] || [];

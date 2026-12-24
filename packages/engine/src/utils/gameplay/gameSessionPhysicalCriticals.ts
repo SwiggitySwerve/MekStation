@@ -6,6 +6,7 @@ import type {
 import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
 
 import { GameEventType, GamePhase } from '@/types/gameplay';
+import { itemAt } from '@/utils/indexed';
 
 import type {
   CriticalHitEvent,
@@ -46,7 +47,7 @@ export function retainPhysicalCriticalPayloads(
         critical.payload.slotIndex === payload.slotIndex,
     );
     if (index < 0) return event;
-    const [source] = remaining.splice(index, 1);
+    const source = itemAt(remaining.splice(index, 1), 0);
     return {
       ...event,
       payload: { ...source.payload, location: payload.location },

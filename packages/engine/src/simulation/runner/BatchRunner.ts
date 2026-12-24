@@ -1,7 +1,12 @@
-import { ISimulationConfig } from '../core/types';
-import { InvariantRunner } from '../invariants/InvariantRunner';
+import type { ISimulationConfig } from '../core/types';
+import type { InvariantRunner } from '../invariants/InvariantRunner';
+import type {
+  IParticipant,
+  ISimulationRunResult,
+  ProgressCallback,
+} from './types';
+
 import { SimulationRunner } from './SimulationRunner';
-import { IParticipant, ISimulationRunResult, ProgressCallback } from './types';
 
 export class BatchRunner {
   /**

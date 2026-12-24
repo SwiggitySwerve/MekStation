@@ -99,6 +99,6 @@ function buildCatalogFiringModes(
 }
 
 function missileCountFromWeaponId(weaponId: string): number {
-  const match = weaponId.match(/(\d+)(?!.*\d)/);
-  return match ? parseInt(match[1], 10) : 1;
+  const digits = weaponId.match(/(\d+)(?!.*\d)/)?.[1];
+  return digits ? parseInt(digits, 10) : 1;
 }

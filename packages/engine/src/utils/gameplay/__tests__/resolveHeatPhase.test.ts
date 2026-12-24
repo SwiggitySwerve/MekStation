@@ -19,18 +19,19 @@ import {
   Facing,
   MovementType,
   GameEventType,
-  IGameConfig,
-  IGameUnit,
-  IGameSession,
-  IHexCoordinate,
-  IHeatPayload,
+  type IGameConfig,
+  type IGameUnit,
+  type IGameSession,
+  type IHexCoordinate,
+  type IHeatPayload,
   RangeBracket,
-  IWeaponAttack,
+  type IWeaponAttack,
   WeaponCategory,
 } from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 
-import { type DiceRoller } from '../diceTypes';
+import type { DiceRoller } from '../diceTypes';
+
 import {
   createGameSession,
   startGame,

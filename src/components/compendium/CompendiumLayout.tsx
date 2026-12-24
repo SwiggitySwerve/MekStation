@@ -68,6 +68,7 @@ export function CompendiumLayout({
                   )}
                   {crumb.href && !isLast ? (
                     <Link
+                      prefetch={false}
                       href={crumb.href}
                       className="text-text-theme-secondary hover:text-accent transition-colors"
                     >

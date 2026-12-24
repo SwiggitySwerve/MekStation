@@ -2,6 +2,7 @@ import type { IBlkDocument } from '@/types/formats/BlkFormat';
 import type { IVehicleTurretSourceContext } from '@/types/unit/VehicleInterfaces';
 
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { itemAt } from '@/utils/indexed';
 
 import { mapBlkUnitType, trimBlkWhitespace } from './BlkParserService.helpers';
 import {
@@ -50,7 +51,7 @@ export function projectCombatVehicleTurretSource(
       );
       return undefined;
     }
-    const raw = matches[0].value;
+    const raw = itemAt(matches, 0).value;
     const lines = (Array.isArray(raw) ? raw : raw.split(/\r\n|\r|\n/)).map(
       trimBlkWhitespace,
     );

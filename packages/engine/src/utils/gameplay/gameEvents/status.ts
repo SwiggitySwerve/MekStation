@@ -1,11 +1,11 @@
 import {
   GameEventType,
   GamePhase,
-  IEmpMinefieldEffectAppliedPayload,
-  IGameEvent,
-  IMinefieldChangedPayload,
-  ISpottingDeclaredPayload,
-  ITerrainChangedPayload,
+  type IEmpMinefieldEffectAppliedPayload,
+  type IGameEvent,
+  type IMinefieldChangedPayload,
+  type ISpottingDeclaredPayload,
+  type ITerrainChangedPayload,
 } from '@/types/gameplay';
 
 import { createEventBase } from './base';

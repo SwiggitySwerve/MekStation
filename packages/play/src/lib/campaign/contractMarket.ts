@@ -20,16 +20,16 @@ import type {
   CampaignArtifactUseConsult,
   InvalidatedCampaignArtifactRefusal,
 } from '@/lib/interventions/GmCampaignArtifactUseGuard';
+import type { ICampaign } from '@/types/campaign/Campaign';
+import type { IContract } from '@/types/campaign/Mission';
 
-import { ICampaign } from '@/types/campaign/Campaign';
 import { isContractInert } from '@/types/campaign/ContractLifecycleRules';
 import {
-  AtBContractType,
+  type AtBContractType,
   CONTRACT_TYPE_DEFINITIONS,
 } from '@/types/campaign/contracts/contractTypes';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { getAllUnits } from '@/types/campaign/Force';
-import { IContract } from '@/types/campaign/Mission';
 import { Money } from '@/types/campaign/Money';
 
 import {
@@ -46,7 +46,10 @@ import {
   buildContractRecord,
   buildOutcomePaymentTerms,
 } from './contracts/contractPayment';
-import { defaultRandom, RandomFn } from './contracts/contractRandomHelpers';
+import {
+  defaultRandom,
+  type RandomFn,
+} from './contracts/contractRandomHelpers';
 import {
   generateContractId,
   generateContractName,

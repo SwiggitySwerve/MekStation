@@ -43,7 +43,7 @@ import {
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import {
   GameEventType,
-  GamePhase,
+  type GamePhase,
   GameSide,
 } from '@/types/gameplay/GameSessionInterfaces';
 import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';

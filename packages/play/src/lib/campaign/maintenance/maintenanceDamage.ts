@@ -16,6 +16,7 @@ import {
   type IUnitCombatState,
   type IUnitMaxState,
 } from '@/types/campaign/UnitCombatState';
+import { entryAt } from '@/utils/indexed';
 
 import { buildTicketsFromUnitState } from '../repair/repairQueueBuilder';
 
@@ -71,7 +72,8 @@ export function breakPart(
       damage.kind === 'armor'
         ? 'currentArmorPerLocation'
         : 'currentStructurePerLocation';
-    const left = from[field][damage.location] ?? whole[field][damage.location];
+    const left =
+      from[field][damage.location] ?? entryAt(whole[field], damage.location);
     return {
       ...from,
       [field]: { ...from[field], [damage.location]: left - damage.points },

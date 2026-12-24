@@ -2,7 +2,7 @@ import { initializeUnitValidationRules } from '@/services/validation/initializeU
 import { validateUnit } from '@/services/validation/UnitValidationOrchestrator';
 import { AmmunitionContract } from '@/types/contracts/generated/ammunition.zod';
 import { TechBase, RulesLevel } from '@/types/enums';
-import { EquipmentCategory, IEquipmentItem } from '@/types/equipment';
+import { EquipmentCategory, type IEquipmentItem } from '@/types/equipment';
 import { ValidationCategory } from '@/types/validation/rules/ValidationRuleInterfaces';
 import { getAmmunitionEntry } from '@/utils/construction/equipmentBV';
 import { AMMUNITION_CATALOG_FILES } from '@/utils/construction/equipmentBVCatalogData';

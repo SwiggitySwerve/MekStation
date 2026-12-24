@@ -15,8 +15,8 @@
  */
 
 import {
-  IAttackDeclaredPayload,
-  IGameEvent,
+  type IAttackDeclaredPayload,
+  type IGameEvent,
   MovementType,
   GameEventType,
 } from '@/types/gameplay';

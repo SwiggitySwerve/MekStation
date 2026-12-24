@@ -13,7 +13,7 @@
 
 import { Money } from '../Money';
 import {
-  IPaymentTerms,
+  type IPaymentTerms,
   calculateTotalPayout,
   calculateSalvageShare,
   calculateMaxPayout,

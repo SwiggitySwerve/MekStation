@@ -280,9 +280,10 @@ function resolveMatchDatabase(
   matchDatabase ??= prepareMatchStorage(userDataPath, installedDataDir).then(
     ({ databasePath, olderMatches }) => {
       // Not awaited: the app keeps starting behind the message.
-      if (olderMatches.length > 0) {
+      const [newest, ...others] = olderMatches;
+      if (newest) {
         void reportOlderMatches(
-          olderMatches,
+          [newest, ...others],
           path.join(userDataPath, MATCHES_DIR),
         );
       }
@@ -297,7 +298,7 @@ function resolveMatchDatabase(
 }
 
 async function reportOlderMatches(
-  folders: readonly string[],
+  folders: readonly [string, ...string[]],
   matchesDir: string,
 ): Promise<void> {
   const { response } = await dialog.showMessageBox({

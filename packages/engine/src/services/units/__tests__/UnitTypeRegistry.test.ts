@@ -4,7 +4,8 @@
  * Tests for unit type handler registration and lookup
  */
 
-import { IBlkDocument } from '@/types/formats/BlkFormat';
+import type { IBlkDocument } from '@/types/formats/BlkFormat';
+
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { UnitCategory } from '@/types/validation/UnitValidationInterfaces';
 
@@ -17,7 +18,7 @@ import {
 } from '../handlers/initializeHandlers';
 import { createVehicleHandler } from '../handlers/VehicleUnitHandler';
 import {
-  UnitTypeRegistry,
+  type UnitTypeRegistry,
   getUnitTypeRegistry,
   registerUnitTypeHandler,
   getUnitTypeHandler,

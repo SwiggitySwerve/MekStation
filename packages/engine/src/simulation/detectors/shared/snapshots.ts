@@ -37,8 +37,8 @@ function armorEqual(
 
   if (keys1.length !== keys2.length) return false;
 
-  for (let i = 0; i < keys1.length; i++) {
-    if (keys1[i] !== keys2[i] || armor1[keys1[i]] !== armor2[keys2[i]]) {
+  for (const [i, key] of keys1.entries()) {
+    if (key !== keys2[i] || armor1[key] !== armor2[key]) {
       return false;
     }
   }
@@ -58,11 +58,8 @@ function structureEqual(
 
   if (keys1.length !== keys2.length) return false;
 
-  for (let i = 0; i < keys1.length; i++) {
-    if (
-      keys1[i] !== keys2[i] ||
-      structure1[keys1[i]] !== structure2[keys2[i]]
-    ) {
+  for (const [i, key] of keys1.entries()) {
+    if (key !== keys2[i] || structure1[key] !== structure2[key]) {
       return false;
     }
   }

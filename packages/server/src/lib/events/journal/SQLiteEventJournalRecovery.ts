@@ -289,8 +289,8 @@ class VerifyingSQLiteEventJournal<
       if (typeof row.commandId !== 'string') corrupt('Command ID is invalid');
       const receipt = this.readCommittedBatch(row.commandId)?.receipt;
       const events = byCommand.get(row.commandId);
-      if (!receipt || !events?.length) corrupt('Command batch is incomplete');
-      const first = events[0];
+      const first = events?.[0];
+      if (!receipt || !events || !first) corrupt('Command batch is incomplete');
       if (
         events.some(
           (event) =>

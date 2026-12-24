@@ -78,6 +78,11 @@ function findPackage(root, name, importer, preflightSource, optional = false) {
   throw new Error(`Missing runtime package ${name} required by ${importer}`);
 }
 
+/** Whether every way to import a package reaches the same one file. */
+function isPlainEntry(exports) {
+  return !exports || typeof (exports['.'] ?? exports) === 'string';
+}
+
 /** Next preserves absolute checkout links and relative standalone links. */
 export function collectTurbopackExternals(
   root,
@@ -143,7 +148,7 @@ export function collectTurbopackExternals(
           canForwardNativeEntry:
             fs.existsSync(path.join(source, 'binding.gyp')) &&
             manifest.type !== 'module' &&
-            !manifest.exports &&
+            isPlainEntry(manifest.exports) &&
             path.extname(manifest.main ?? 'index.js') !== '.mjs',
         });
       } else if (entry.isDirectory()) {

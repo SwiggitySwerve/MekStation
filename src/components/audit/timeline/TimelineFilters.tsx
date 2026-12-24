@@ -1,227 +1,155 @@
-/**
- * TimelineFilters Component
- * Filter controls for event category, types, and root-events-only toggle.
- */
+/** The one row above a timeline: search, category, dates. */
+import React, { useMemo, useState } from 'react';
 
-import React, { useCallback } from 'react';
+import type { ITimelineFilters } from '@/hooks/audit';
+import type { IBaseEvent } from '@/types/events';
 
-import { AppIcon } from '@/components/ui/AppIcon';
-import { Button } from '@/components/ui/Button';
-import { LOG_KINDS } from '@/components/ui/LogKind';
-import { ITimelineFilters } from '@/hooks/audit';
-import { EventCategory } from '@/types/events';
+import { Button, Checkbox, Input, SearchField, Select } from '@/components/ui';
 
-import { EVENT_CATEGORY_KIND } from './EventTimelineItem';
+import { eventTypeLabel } from './EventTimelineItem';
 
-// =============================================================================
-// Types
-// =============================================================================
-
-export interface TimelineFiltersProps {
-  /** Current filter state */
-  filters: ITimelineFilters;
-  /** Callback when filters change */
-  onChange: (filters: ITimelineFilters) => void;
-  /** Categories with events to filter; every category when omitted. */
-  categories?: ReadonlySet<EventCategory>;
-  /** Whether any event has a cause, so "root events only" can hide one. */
-  hasCausedEvents?: boolean;
-  /** Custom class name */
-  className?: string;
+interface TimelineFiltersProps {
+  readonly filters: ITimelineFilters;
+  readonly onChange: (filters: ITimelineFilters) => void;
+  /** Every event there is, so that only filters that apply are offered. */
+  readonly events: readonly IBaseEvent[];
+  /** Today in the campaign, as an ISO day; without it no dates are offered. */
+  readonly campaignToday?: string;
 }
 
-// =============================================================================
-// Category Configuration
-// =============================================================================
-
-type CategoryOption = {
-  value: EventCategory | undefined;
-  label: string;
-  shortLabel: string;
-};
-
-const CATEGORY_OPTIONS: CategoryOption[] = [
-  { value: undefined, label: 'All Categories', shortLabel: 'All' },
-  { value: EventCategory.Game, label: 'Game Events', shortLabel: 'Game' },
-  {
-    value: EventCategory.Campaign,
-    label: 'Campaign Events',
-    shortLabel: 'Campaign',
-  },
-  { value: EventCategory.Pilot, label: 'Pilot Events', shortLabel: 'Pilot' },
-  { value: EventCategory.Repair, label: 'Repair Events', shortLabel: 'Repair' },
-  { value: EventCategory.Award, label: 'Award Events', shortLabel: 'Award' },
-  { value: EventCategory.Meta, label: 'Meta Events', shortLabel: 'Meta' },
+const DAY_MS = 86_400_000;
+const DATES = [
+  { value: '', label: 'All Dates' },
+  { value: '7', label: 'Last 7 Days' },
+  { value: '30', label: 'Last 30 Days' },
+  { value: '365', label: 'Last Year' },
+  { value: 'custom', label: 'Custom Range' },
 ];
 
-// Category color mapping for button styling
-const CATEGORY_COLORS: Record<string, string> = {
-  [EventCategory.Game]:
-    'hover:border-amber-500/50 data-[active=true]:border-amber-500 data-[active=true]:bg-amber-500/10 data-[active=true]:text-amber-400',
-  [EventCategory.Campaign]:
-    'hover:border-cyan-500/50 data-[active=true]:border-cyan-500 data-[active=true]:bg-cyan-500/10 data-[active=true]:text-cyan-400',
-  [EventCategory.Pilot]:
-    'hover:border-emerald-500/50 data-[active=true]:border-emerald-500 data-[active=true]:bg-emerald-500/10 data-[active=true]:text-emerald-400',
-  [EventCategory.Repair]:
-    'hover:border-violet-500/50 data-[active=true]:border-violet-500 data-[active=true]:bg-violet-500/10 data-[active=true]:text-violet-400',
-  [EventCategory.Award]:
-    'hover:border-rose-500/50 data-[active=true]:border-rose-500 data-[active=true]:bg-rose-500/10 data-[active=true]:text-rose-400',
-  [EventCategory.Meta]:
-    'hover:border-slate-500/50 data-[active=true]:border-slate-500 data-[active=true]:bg-slate-500/10 data-[active=true]:text-slate-400',
-};
+const daysBefore = (today: string, days: number): string =>
+  new Date(Date.parse(today) - days * DAY_MS).toISOString().slice(0, 10);
 
-// =============================================================================
-// Component
-// =============================================================================
+function CampaignDates({
+  dates,
+  today,
+  onChange,
+}: {
+  readonly dates: ITimelineFilters['campaignDates'];
+  readonly today: string;
+  readonly onChange: (dates: ITimelineFilters['campaignDates']) => void;
+}): React.ReactElement {
+  const [isCustom, setIsCustom] = useState(false);
+  const recent = DATES.find(
+    ({ value }) =>
+      Number(value) &&
+      !dates?.to &&
+      dates?.from === daysBefore(today, Number(value)),
+  );
+  const value = isCustom || (dates && !recent) ? 'custom' : recent?.value;
+  return (
+    <>
+      <div className="min-w-36 flex-1 sm:max-w-44">
+        <Select
+          aria-label="Dates"
+          options={DATES}
+          value={value ?? ''}
+          onChange={({ target }) => {
+            setIsCustom(target.value === 'custom');
+            if (target.value !== 'custom')
+              onChange(
+                target.value
+                  ? { from: daysBefore(today, Number(target.value)) }
+                  : undefined,
+              );
+          }}
+        />
+      </div>
+      {value === 'custom' &&
+        (['from', 'to'] as const).map((end) => (
+          <div key={end} className="min-w-36 flex-1 sm:max-w-44">
+            <Input
+              type="date"
+              aria-label={end === 'from' ? 'From' : 'To'}
+              value={dates?.[end] ?? ''}
+              min={end === 'to' ? dates?.from : undefined}
+              max={end === 'from' ? dates?.to : undefined}
+              onChange={({ target }) => {
+                const next = { ...dates, [end]: target.value || undefined };
+                onChange(next.from || next.to ? next : undefined);
+              }}
+            />
+          </div>
+        ))}
+    </>
+  );
+}
 
 export function TimelineFilters({
   filters,
   onChange,
-  categories,
-  hasCausedEvents = true,
-  className = '',
+  events,
+  campaignToday,
 }: TimelineFiltersProps): React.ReactElement {
-  // Handle category selection
-  const handleCategoryChange = useCallback(
-    (category: EventCategory | undefined) => {
-      onChange({
-        ...filters,
-        category,
-      });
-    },
-    [filters, onChange],
+  const categories = useMemo(
+    () => [
+      { value: '', label: 'All Categories' },
+      ...[...new Set(events.map(({ type }) => type))]
+        .map((type) => ({ value: type, label: eventTypeLabel(type) }))
+        .sort((a, b) => a.label.localeCompare(b.label)),
+    ],
+    [events],
   );
-
-  // Handle root events toggle
-  const handleRootEventsToggle = useCallback(() => {
-    onChange({
-      ...filters,
-      rootEventsOnly: !filters.rootEventsOnly,
-    });
-  }, [filters, onChange]);
-
+  const { types, searchQuery, campaignDates, rootEventsOnly } = filters;
   return (
-    <div className={`space-y-4 ${className}`} data-testid="timeline-filters">
-      {/* Category Filter - Button Group */}
-      <div className="space-y-2">
-        <label className="text-text-theme-secondary block text-sm font-medium">
-          Category
-        </label>
-        <div className="flex flex-wrap gap-1.5">
-          {CATEGORY_OPTIONS.filter(
-            (option) =>
-              !categories || !option.value || categories.has(option.value),
-          ).map((option) => {
-            const isActive = filters.category === option.value;
-            const colorClass = option.value
-              ? CATEGORY_COLORS[option.value]
-              : '';
-
-            return (
-              <button
-                key={option.value ?? 'all'}
-                type="button"
-                data-active={isActive}
-                onClick={() => handleCategoryChange(option.value)}
-                className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm font-medium transition-all duration-200 ${
-                  isActive && !option.value
-                    ? 'border-accent bg-accent/10 text-accent'
-                    : 'border-border-theme-subtle text-text-theme-secondary hover:text-text-theme-primary'
-                } ${colorClass} `}
-              >
-                {option.value && (
-                  <AppIcon
-                    name={LOG_KINDS[EVENT_CATEGORY_KIND[option.value]].icon}
-                    size="inline"
-                  />
-                )}
-                {option.shortLabel}
-              </button>
-            );
-          })}
-        </div>
+    <div
+      className="mb-4 flex flex-wrap items-center gap-2"
+      data-testid="timeline-filters"
+    >
+      <div className="basis-full sm:max-w-sm sm:flex-1 sm:basis-64">
+        <SearchField
+          label="Search events"
+          value={searchQuery ?? ''}
+          onChange={(text) =>
+            onChange({ ...filters, searchQuery: text || undefined })
+          }
+        />
       </div>
-
-      {/* Root Events Toggle */}
-      {hasCausedEvents && (
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            role="checkbox"
-            aria-checked={filters.rootEventsOnly ?? false}
-            onClick={handleRootEventsToggle}
-            className={`relative h-5 w-10 rounded-full transition-colors duration-200 ${
-              filters.rootEventsOnly
-                ? 'bg-accent'
-                : 'bg-surface-raised border-border-theme border'
-            } `}
-          >
-            <span
-              className={`absolute top-0.5 h-4 w-4 rounded-full transition-transform duration-200 ${
-                filters.rootEventsOnly
-                  ? 'bg-surface-deep translate-x-5'
-                  : 'bg-text-theme-muted translate-x-0.5'
-              } `}
-            />
-          </button>
-          <label
-            className="text-text-theme-secondary cursor-pointer text-sm select-none"
-            onClick={handleRootEventsToggle}
-          >
-            Root events only
-            <span className="text-text-theme-muted block text-xs">
-              Hide events triggered by other events
-            </span>
-          </label>
-        </div>
+      <div className="min-w-36 flex-1 sm:max-w-52">
+        <Select
+          aria-label="Category"
+          options={categories}
+          value={types?.[0] ?? ''}
+          onChange={({ target }) =>
+            onChange({
+              ...filters,
+              types: target.value ? [target.value] : undefined,
+            })
+          }
+        />
+      </div>
+      {campaignToday && (
+        <CampaignDates
+          dates={campaignDates}
+          today={campaignToday}
+          onChange={(dates) => onChange({ ...filters, campaignDates: dates })}
+        />
       )}
-
-      {/* Active Filters Summary */}
-      {(filters.category || filters.rootEventsOnly) && (
-        <div className="border-border-theme-subtle/30 flex items-center gap-2 border-t pt-2">
-          <span className="text-text-theme-muted text-xs">Active:</span>
-          {filters.category && (
-            <span className="bg-surface-raised/50 text-text-theme-secondary inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs">
-              {
-                CATEGORY_OPTIONS.find((o) => o.value === filters.category)
-                  ?.label
-              }
-              <button
-                type="button"
-                onClick={() => handleCategoryChange(undefined)}
-                className="hover:text-text-theme-primary"
-              >
-                <AppIcon name="close" size="inline" />
-              </button>
-            </span>
-          )}
-          {filters.rootEventsOnly && (
-            <span className="bg-surface-raised/50 text-text-theme-secondary inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs">
-              Root only
-              <button
-                type="button"
-                onClick={handleRootEventsToggle}
-                className="hover:text-text-theme-primary"
-              >
-                <AppIcon name="close" size="inline" />
-              </button>
-            </span>
-          )}
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() =>
-              onChange({
-                ...filters,
-                category: undefined,
-                rootEventsOnly: false,
-              })
-            }
-            className="ml-auto text-xs"
-          >
-            Clear all
-          </Button>
-        </div>
+      {events.some((event) => event.causedBy) && (
+        <Checkbox
+          label="Hide Follow-Up Events"
+          checked={rootEventsOnly ?? false}
+          onChange={(only) =>
+            onChange({ ...filters, rootEventsOnly: only || undefined })
+          }
+        />
+      )}
+      {(searchQuery || types || campaignDates || rootEventsOnly) && (
+        <Button
+          variant="ghost"
+          onClick={() => onChange({ context: filters.context })}
+        >
+          Clear Filters
+        </Button>
       )}
     </div>
   );

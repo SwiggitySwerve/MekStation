@@ -1,5 +1,6 @@
+import type { IECMSuite } from './types';
+
 import { reaches } from './ecmSources';
-import { IECMSuite } from './types';
 
 /** Only an Angel ECCM meets an Angel ECM. */
 function counters(eccm: IECMSuite, ecm: IECMSuite): boolean {

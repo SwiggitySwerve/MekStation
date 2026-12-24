@@ -14,6 +14,7 @@ import {
   type IUnitGameState,
   type StandUpMode,
 } from '@/types/gameplay';
+import { entryAt } from '@/utils/indexed';
 
 import type { CommittedMovementValidationResult } from './commitValidation';
 
@@ -125,9 +126,10 @@ export function forecastAcceptedMove({
         getHullDownExitCost(unit, capability, movementType) > 0,
     },
   });
-  const mover = applyMovementDeclared(session.currentState, declared).units[
-    unit.id
-  ];
+  const mover = entryAt(
+    applyMovementDeclared(session.currentState, declared).units,
+    unit.id,
+  );
   const target = buildWeaponAttackTargetToHitState(
     mover,
     false,

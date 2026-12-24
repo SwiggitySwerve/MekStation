@@ -16,9 +16,9 @@ import type { IResolveDamageResult } from '@/utils/gameplay/damage';
 import {
   GameEventType,
   GameSide,
-  IAmmoConsumedPayload,
-  IGameEvent,
-  IPilotHitPayload,
+  type IAmmoConsumedPayload,
+  type IGameEvent,
+  type IPilotHitPayload,
 } from '@/types/gameplay';
 
 import { applyRunnerStartupAttempt } from '../phases/heatStartup';

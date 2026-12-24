@@ -14,6 +14,7 @@ import { EquipmentCategory } from '@/types/equipment/EquipmentCategory';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { TurretType } from '@/types/unit/VehicleInterfaces';
 import { isFireWeaponCategory } from '@/utils/equipment/ammunitionCompatibility';
+import { entryAt, itemAt } from '@/utils/indexed';
 import { atTonnageBoundary } from '@/utils/physical/tonnage';
 import { isValidWeight } from '@/utils/physical/weightUtils';
 
@@ -387,7 +388,8 @@ export function computeVehicleMountedWeightFigures(
       ? state.baseChassisFireConWeight
       : undefined;
   const hasUnresolvedFireControlBasisMount = mounted.some(
-    (m) => m.item === undefined && state.equipment[m.order].isAmmo !== true,
+    (m) =>
+      m.item === undefined && itemAt(state.equipment, m.order).isAmmo !== true,
   );
   // MiscType.java:714-722: AMS and non-support infantry weapons are not basis.
   const weaponWeight = hasUnresolvedFireControlBasisMount
@@ -461,7 +463,8 @@ export function computeVehicleMountedWeightFigures(
           directFireWeaponTonnage === null
             ? null
             : formulaEvaluator.evaluate(
-                VARIABLE_EQUIPMENT_FORMULAS[mount.computerFormula].weight,
+                entryAt(VARIABLE_EQUIPMENT_FORMULAS, mount.computerFormula)
+                  .weight,
                 { directFireWeaponTonnage },
               );
   }
@@ -594,7 +597,7 @@ export function computeVehicleMountedWeightFigures(
     : computeTestTankMountedTerms(
         mounted.map((mount) => ({
           item: mount.item,
-          isExplicitAmmo: state.equipment[mount.order].isAmmo === true,
+          isExplicitAmmo: itemAt(state.equipment, mount.order).isAmmo === true,
           weight: mount.weight,
         })),
         issues,

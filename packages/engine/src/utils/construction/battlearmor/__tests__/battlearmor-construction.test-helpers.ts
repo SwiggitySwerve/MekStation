@@ -18,9 +18,9 @@ import {
   defaultSquadSize,
   BA_SQUAD_SIZE_MIN,
   BA_SQUAD_SIZE_MAX,
-  IBattleArmorUnit,
-  IBAWeaponMount,
-  IBAEquipmentMount,
+  type IBattleArmorUnit,
+  type IBAWeaponMount,
+  type IBAEquipmentMount,
 } from '@/types/unit/BattleArmorInterfaces';
 import {
   validateArmor,

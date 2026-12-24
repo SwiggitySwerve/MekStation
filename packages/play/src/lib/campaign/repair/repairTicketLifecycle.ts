@@ -142,7 +142,8 @@ function repairStructure(
       state.combatReady ||
       (location !== undefined &&
         isCenterTorso(location) &&
-        repaired.currentStructurePerLocation[location] > 0),
+        // A location with no record converts to NaN, which is not above zero.
+        Number(repaired.currentStructurePerLocation[location]) > 0),
   };
 }
 

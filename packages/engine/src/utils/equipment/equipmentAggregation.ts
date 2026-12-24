@@ -1,3 +1,6 @@
+import type { IEquipmentItem } from '@/types/equipment/EquipmentItem';
+import type { IWeapon } from '@/types/equipment/weapons';
+
 /**
  * Equipment Aggregation Utilities
  *
@@ -8,27 +11,28 @@
  * reverse dependency (these functions import from categoryRegistry).
  */
 import { convertWeapon } from '@/services/equipment/EquipmentConverters';
-import { ALL_AMMUNITION, IAmmunition } from '@/types/equipment/AmmunitionTypes';
+import {
+  ALL_AMMUNITION,
+  type IAmmunition,
+} from '@/types/equipment/AmmunitionTypes';
 import {
   ARTILLERY_WEAPONS,
   CAPITAL_WEAPONS,
 } from '@/types/equipment/ArtilleryTypes';
 import {
   ALL_ELECTRONICS,
-  IElectronics,
+  type IElectronics,
 } from '@/types/equipment/ElectronicsTypes';
 import { EquipmentCategory } from '@/types/equipment/EquipmentCategory';
-import { IEquipmentItem } from '@/types/equipment/EquipmentItem';
 import {
   ALL_MISC_EQUIPMENT,
-  IMiscEquipment,
+  type IMiscEquipment,
   MiscEquipmentCategory,
 } from '@/types/equipment/MiscEquipmentTypes';
 import {
   PHYSICAL_WEAPON_DEFINITIONS,
-  IPhysicalWeapon,
+  type IPhysicalWeapon,
 } from '@/types/equipment/PhysicalWeaponTypes';
-import { IWeapon } from '@/types/equipment/weapons';
 import { ALL_STANDARD_WEAPONS } from '@/utils/equipment/weapons/utilities';
 
 import ballisticOther from '../../../../../public/data/equipment/official/weapons/ballistic-other.json';

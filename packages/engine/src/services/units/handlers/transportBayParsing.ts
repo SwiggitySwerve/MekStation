@@ -1,4 +1,8 @@
-import { BayType, ITransportBay } from '@/types/unit/CapitalShipInterfaces';
+import {
+  BayType,
+  type ITransportBay,
+} from '@/types/unit/CapitalShipInterfaces';
+import { itemAt } from '@/utils/indexed';
 
 export interface ITransportBayTypeRule {
   readonly tokens: readonly string[];
@@ -22,7 +26,9 @@ export function parseCapitalTransporterString(
   const parts = transporter.toLowerCase().split(':');
   if (parts.length < 2) return null;
 
-  const [typeStr, rawCapacity, rawDoors] = parts;
+  const typeStr = itemAt(parts, 0);
+  const rawCapacity = itemAt(parts, 1);
+  const rawDoors = parts[2];
   const type =
     rules.find((rule) => rule.tokens.some((token) => typeStr.includes(token)))
       ?.type ?? BayType.CARGO;

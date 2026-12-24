@@ -27,6 +27,7 @@ import { modifiedPatch } from '@/unit-editor/unitStoreIdentityActions';
 import { mountedCriticalName } from '@/utils/construction/equipmentBVCatalogData';
 import { getSlotParts } from '@/utils/construction/slotOperations/parts';
 import { nativeQuirkId } from '@/utils/gameplay/quirkModifiers/catalog';
+import { itemAt } from '@/utils/indexed';
 
 import { parseNativeWeaponQuirkKey } from './weaponQuirkParsing';
 
@@ -127,7 +128,7 @@ export function withDesignQuirks<T extends QuirkState>(
     );
     // An entry that names no mounted weapon is dropped, as MegaMek drops it.
     if (at < 0) continue;
-    const mount = equipment[at];
+    const mount = itemAt(equipment, at);
     equipment[at] = {
       ...mount,
       weaponQuirks: {
@@ -154,8 +155,7 @@ export function mountedWeaponQuirks(
   mounts: readonly { readonly equipmentId: string; readonly name: string }[],
 ): ICarriedQuirks['weaponQuirks'] {
   const plain = (name: string) =>
-    name
-      .split(':', 1)[0]
+    itemAt(name.split(':', 1), 0)
       .replace(/^(IS|CL|Clan )/, '')
       .replace(/[^a-z0-9]/gi, '')
       .toLowerCase();

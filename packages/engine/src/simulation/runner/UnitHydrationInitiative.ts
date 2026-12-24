@@ -109,11 +109,12 @@ function communicationsTonnageFromEquipmentDescriptor(
   const parentheticalTonnageMatch = normalized.match(
     /\bcommunications-equipment\s*\((\d+(?:\.\d+)?)\s*tons?\)/,
   );
-  const match =
-    explicitSizeMatch ?? tonSuffixMatch ?? parentheticalTonnageMatch;
-  if (!match) return undefined;
+  const sizeText = (explicitSizeMatch ??
+    tonSuffixMatch ??
+    parentheticalTonnageMatch)?.[1];
+  if (!sizeText) return undefined;
 
-  const tonnage = Number.parseFloat(match[1]);
+  const tonnage = Number.parseFloat(sizeText);
   return Number.isFinite(tonnage) && tonnage > 0 ? tonnage : undefined;
 }
 

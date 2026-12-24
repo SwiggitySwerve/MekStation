@@ -5,15 +5,16 @@
  * All created items are configuration-based (isRemovable: false).
  */
 
+import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
+
 import { getEquipmentLoader } from '@/services/equipment/EquipmentLoaderService';
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
 import { EquipmentCategory } from '@/types/equipment';
 import {
   MiscEquipmentCategory,
-  IMiscEquipment,
+  type IMiscEquipment,
 } from '@/types/equipment/MiscEquipmentTypes';
-import { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
 import { JumpJetType } from '@/utils/construction/movementCalculations';
 import { generateUUID } from '@/utils/uuid';
 

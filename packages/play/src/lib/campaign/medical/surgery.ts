@@ -7,15 +7,15 @@
  * @module campaign/medical/surgery
  */
 
+import type { ISurgeryResult } from '@/lib/campaign/medical/medicalTypes';
+import type { ICampaignOptions } from '@/types/campaign/Campaign';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
+import type { IInjury } from '@/types/campaign/Person';
 import type { IPilot } from '@/types/pilot/PilotInterfaces';
 
-import { ISurgeryResult } from '@/lib/campaign/medical/medicalTypes';
 import { medicineTarget } from '@/lib/campaign/personnel/supportSkills';
-import { ICampaignOptions } from '@/types/campaign/Campaign';
-import { IInjury } from '@/types/campaign/Person';
 
-import { roll2d6, RandomFn } from './standardMedical';
+import { roll2d6, type RandomFn } from './standardMedical';
 
 /**
  * Perform surgery on a permanent injury.

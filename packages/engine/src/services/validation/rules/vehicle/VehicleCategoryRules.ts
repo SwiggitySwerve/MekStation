@@ -13,12 +13,12 @@ import {
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { ValidationCategory } from '@/types/validation/rules/ValidationRuleInterfaces';
 import {
-  IUnitValidationRuleResult,
+  type IUnitValidationRuleResult,
   UnitValidationSeverity,
-  IUnitValidationRuleDefinition,
-  IUnitValidationContext,
-  IValidatableUnit,
-  IUnitValidationError,
+  type IUnitValidationRuleDefinition,
+  type IUnitValidationContext,
+  type IValidatableUnit,
+  type IUnitValidationError,
 } from '@/types/validation/UnitValidationInterfaces';
 import { isVehicleType } from '@/utils/validation/UnitCategoryMapper';
 

@@ -11,6 +11,8 @@ import type {
   IUnitMaxState,
 } from '@/types/campaign/UnitCombatState';
 
+import { itemAt } from '@/utils/indexed';
+
 import {
   buildTicketsFromUnitState,
   estimateRepairHours,
@@ -52,13 +54,12 @@ function label(ticket: IRepairTicket, kind: WorkKind): string {
 function validWork(ticket: IRepairTicket, reference: IRepairTicket): boolean {
   const points = ticket.kind === 'component' ? 1 : ticket.pointsToRestore;
   if (!points || !Number.isSafeInteger(points) || points < 1) return false;
-  const [expected] = reference.partsRequired;
   const hours = ticket.remainingHours ?? ticket.expectedHours;
   return (
     ticket.partsRequired.length === reference.partsRequired.length &&
     ticket.partsRequired.every(
       (part) =>
-        part.partId === expected.partId &&
+        part.partId === itemAt(reference.partsRequired, 0).partId &&
         part.quantity === points &&
         typeof part.matched === 'boolean' &&
         (!part.matched || !!part.matchedFromInventoryId),

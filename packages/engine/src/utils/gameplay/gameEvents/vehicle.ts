@@ -4,14 +4,14 @@
 
 import {
   GameEventType,
-  GamePhase,
-  IGameEvent,
-  IMotiveDamagedPayload,
-  IMotivePenaltyAppliedPayload,
-  ITurretLockedPayload,
-  IVehicleCrewStunnedPayload,
-  IVehicleImmobilizedPayload,
-  IVTOLCrashCheckPayload,
+  type GamePhase,
+  type IGameEvent,
+  type IMotiveDamagedPayload,
+  type IMotivePenaltyAppliedPayload,
+  type ITurretLockedPayload,
+  type IVehicleCrewStunnedPayload,
+  type IVehicleImmobilizedPayload,
+  type IVTOLCrashCheckPayload,
 } from '@/types/gameplay';
 
 import type { IGameplayEventContext } from './eventContext';

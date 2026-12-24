@@ -94,11 +94,6 @@ export const DEFAULT_LOBBY_MAP_CONFIG: IMapConfig = {
   turnLimit: 20,
 };
 
-export const EMPTY_LOBBY_LOADOUT: ILoadout = {
-  units: [],
-  pilots: [],
-};
-
 export function createInitialLobbyState(hostPeerId: string): ILobbyState {
   return {
     mode: LOBBY_MODE_1V1,

@@ -3,8 +3,8 @@
  * Cluster hit rolling, location determination, attack resolution, grouping, and formatting.
  */
 
-import { FiringArc } from '@/types/gameplay';
-import {
+import type { FiringArc } from '@/types/gameplay';
+import type {
   CombatLocation,
   IClusterResult,
   IClusterHitLocation,

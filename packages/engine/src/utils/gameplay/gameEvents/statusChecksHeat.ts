@@ -1,8 +1,8 @@
 import {
   GameEventType,
-  IGameEvent,
-  IShutdownCheckPayload,
-  IStartupAttemptPayload,
+  type IGameEvent,
+  type IShutdownCheckPayload,
+  type IStartupAttemptPayload,
 } from '@/types/gameplay';
 
 import type { GameplayEventContextArgs } from './eventContext';

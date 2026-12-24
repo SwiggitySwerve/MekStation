@@ -3,10 +3,10 @@ import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolutio
 import {
   GameEventType,
   type IEnvironmentalConditions,
-  IGameEvent,
-  IGameState,
-  IHexGrid,
-  IMovementCapability,
+  type IGameEvent,
+  type IGameState,
+  type IHexGrid,
+  type IMovementCapability,
   type IPhysicalAttackDeclaredPayload,
 } from '@/types/gameplay';
 import {
@@ -22,10 +22,11 @@ import {
   isAdjacentEnemy,
   movementAttack,
 } from '@/utils/gameplay/physicalTiming';
+import { entryAt } from '@/utils/indexed';
 
 import type { IAIPlayer } from '../../ai/IAIPlayer';
+import type { SeededRandom } from '../../core/SeededRandom';
 
-import { SeededRandom } from '../../core/SeededRandom';
 import { buildPhysicalAttackInput } from './physicalAttackInput';
 import { applyPhysicalAttackResolution } from './physicalAttackResolution';
 import {
@@ -72,7 +73,7 @@ export function runPhysicalAttackForUnit(options: {
   /** The only types this blow may be; any when absent. */
   readonly attackTypes?: readonly PhysicalAttackType[];
 }): { readonly state: IGameState; readonly grid?: IHexGrid } {
-  const stored = options.currentState.units[options.unitId];
+  const stored = entryAt(options.currentState.units, options.unitId);
   // The slots as this run has damaged them, which say what the arms still hold.
   const manifest = options.manifestsByUnit?.get(options.unitId);
   const unit = manifest

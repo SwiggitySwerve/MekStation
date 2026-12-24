@@ -1,4 +1,5 @@
-import { IEncounterOperationResult } from '@/services/encounter/encounterOperationResult';
+import type { IEncounterOperationResult } from '@/services/encounter/encounterOperationResult';
+
 import { parseCustomCombatDefinition } from '@/services/units/customCombatDefinition';
 /**
  * Encounter Service Tests
@@ -6,10 +7,10 @@ import { parseCustomCombatDefinition } from '@/services/units/customCombatDefini
  * Tests for encounter management and launch operations.
  */
 import {
-  IEncounter,
-  ICreateEncounterInput,
-  IUpdateEncounterInput,
-  IMapConfiguration,
+  type IEncounter,
+  type ICreateEncounterInput,
+  type IUpdateEncounterInput,
+  type IMapConfiguration,
   IVictoryCondition,
   EncounterStatus,
   VictoryConditionType,
@@ -18,7 +19,12 @@ import {
   PilotSkillTemplate,
   SCENARIO_TEMPLATES,
 } from '@/types/encounter';
-import { IForce, ForceType, ForcePosition, ForceStatus } from '@/types/force';
+import {
+  type IForce,
+  ForceType,
+  ForcePosition,
+  ForceStatus,
+} from '@/types/force';
 import { GameEventType, GamePhase, type IGameEvent } from '@/types/gameplay';
 import { createGameSession } from '@/utils/gameplay/gameSessionCore';
 

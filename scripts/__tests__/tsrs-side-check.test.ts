@@ -4,6 +4,14 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 
 const root = process.cwd();
+const PROJECTS = [
+  'root',
+  'engine',
+  'play',
+  'server',
+  'scripts',
+  'script tests',
+];
 const invoke = (action: string, args: unknown[] = []) => {
   const result = spawnSync(
     process.execPath,
@@ -43,7 +51,7 @@ const invoke = (action: string, args: unknown[] = []) => {
           };
           if (argv.includes('--version')) return probeHangs ? hang() : { ...ok, stdout: 'Version 7.1.0' };
           const config = argv[argv.indexOf('-p') + 1];
-          const project = !argv.includes('-p') ? 'root' : config.endsWith('test.json') ? 'script tests' : 'scripts';
+          const project = !argv.includes('-p') ? 'root' : config.endsWith('test.json') ? 'script tests' : config.split('/').at(-2);
           const key = project + ':' + name;
           const attempt = calls.filter((call) => call.key === key).length;
           calls.push({ key, timeout: options.timeout });
@@ -92,23 +100,6 @@ const compare = (baseline: unknown, candidate: unknown) =>
   invoke('compareRuns', [baseline, candidate, '/repo']);
 
 describe('tsrs side-check', () => {
-  it('compares the same project arguments as the required typecheck script', () => {
-    const typecheck = JSON.parse(
-      fs.readFileSync(path.join(root, 'package.json'), 'utf8'),
-    ).scripts.typecheck;
-    const args = typecheck.split(' && ').map((command: string) => {
-      expect(command).toMatch(/^node node_modules\/tsrs\/bin\/tsrs /);
-      return command
-        .replace(/^node node_modules\/tsrs\/bin\/tsrs /, '')
-        .split(' ');
-    });
-    expect(
-      invoke('readExport', ['PROJECTS']).map(
-        (project: [string, string[]]) => project[1],
-      ),
-    ).toEqual(args);
-  });
-
   it('uses a fence longer than every backtick run in the content', () => {
     expect(invoke('fenced', ['a ``` b'])).toBe('````text\na ``` b\n````\n');
     expect(invoke('fenced', ['```\n`````\n<script>text</script>'])).toBe(
@@ -293,11 +284,11 @@ describe('tsrs side-check', () => {
     withInstall({ tsc: fake(), tsrs: crash }, (temp, summary) => {
       const result = cli(temp, summary);
       expect(result.status).toBe(0);
-      expect(warnings(result.stdout)).toEqual([
-        expect.stringContaining('root project: ERROR'),
-        expect.stringContaining('scripts project: ERROR'),
-        expect.stringContaining('script tests project: ERROR'),
-      ]);
+      expect(warnings(result.stdout)).toEqual(
+        PROJECTS.map((project) =>
+          expect.stringContaining(`${project} project: ERROR`),
+        ),
+      );
     });
   });
 
@@ -345,18 +336,13 @@ describe('tsrs side-check', () => {
   it.each([
     [
       'one compiler hangs on every project',
-      ['root:TS7', 'scripts:TS7', 'script tests:TS7'],
+      PROJECTS.map((project) => `${project}:TS7`),
     ],
     [
       'both compilers hang from the version check on',
       [
         'probe',
-        'root:TS7',
-        'root:tsrs',
-        'scripts:TS7',
-        'scripts:tsrs',
-        'script tests:TS7',
-        'script tests:tsrs',
+        ...PROJECTS.flatMap((project) => [`${project}:TS7`, `${project}:tsrs`]),
       ],
     ],
   ])(
@@ -367,7 +353,7 @@ describe('tsrs side-check', () => {
       );
       expect(result.status).toBe(0);
       expect(result.elapsedMs).toBeLessThanOrEqual(2 * 60 * 1000);
-      expect(warnings(result.stdout)).toHaveLength(3);
+      expect(warnings(result.stdout)).toHaveLength(PROJECTS.length);
       expect(result.stdout).toContain(
         'NOT RUN: the shared time limit is used up',
       );

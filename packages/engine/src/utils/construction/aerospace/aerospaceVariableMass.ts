@@ -1,4 +1,5 @@
 import { TechBase, parseTechBase } from '@/types/enums/TechBase';
+import { entryAt } from '@/utils/indexed';
 import {
   ceilToHalfTon,
   isValidWeight,
@@ -100,7 +101,7 @@ function resolveCasparMass(
   family: AerospaceChassisFamily,
   tonnage: number,
 ): number {
-  const spec = CASPAR_SPECS[id];
+  const spec = entryAt(CASPAR_SPECS, id);
   let pct: number;
   if (!spec.mkII) {
     pct =

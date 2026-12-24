@@ -31,6 +31,7 @@ import { AerospaceLocation } from '@/types/construction/UnitLocation';
 import { TechBase } from '@/types/enums/TechBase';
 import { AerospaceArc } from '@/types/unit/AerospaceInterfaces';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
+import { itemAt } from '@/utils/indexed';
 
 import type { VehicleSourceTechnologySlice } from '../vehicle/introYear';
 import type {
@@ -314,11 +315,13 @@ function resolveFwsEquipmentForArmorRules(
       Array.isArray(value) ? value : value.split(/\r?\n/),
     )
     .map((line) =>
-      line
-        .trim()
-        .replace(/:OMNI$/i, '')
-        .split(':')[0]
-        .trim(),
+      itemAt(
+        line
+          .trim()
+          .replace(/:OMNI$/i, '')
+          .split(':'),
+        0,
+      ).trim(),
     )
     .filter((id) => id.length > 0)
     .map((equipmentId) => ({ equipmentId }));

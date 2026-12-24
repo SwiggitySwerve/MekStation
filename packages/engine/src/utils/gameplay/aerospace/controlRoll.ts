@@ -14,7 +14,7 @@ import { GameEventType } from '@/types/gameplay';
 import type { IAerospaceCombatState } from './state';
 
 import { isRepresentedAerospaceAirborne } from '../combatAirborne';
-import { roll2d6, type D6Roller } from '../diceTypes';
+import { dicePair, roll2d6, type D6Roller } from '../diceTypes';
 import { calculateControlRollQuirkModifier } from '../quirkModifiers/pilotingQuirks';
 import { getHotDogHeatTargetNumberModifier } from '../spaModifiers';
 import { effectiveSafeThrust } from './state';
@@ -136,7 +136,8 @@ export function aerospaceControlChecks(
     targetNumber: number,
     after: (passed: boolean) => boolean,
   ) => {
-    const { total, dice } = roll2d6(d6Roller);
+    const rolled = roll2d6(d6Roller);
+    const { total } = rolled;
     // An unconscious pilot fails every control roll.
     const passed = conscious && total >= targetNumber;
     outOfControl = after(passed);
@@ -145,7 +146,7 @@ export function aerospaceControlChecks(
       targetNumber,
       roll: total,
       modifiers: targetNumber - piloting,
-      dice: [dice[0], dice[1]],
+      dice: dicePair(rolled),
       passed,
       outOfControl,
     });

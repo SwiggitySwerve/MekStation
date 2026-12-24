@@ -13,6 +13,7 @@ import type { IContractBattle } from './ContractBattle';
 import type { IContractLifecycleState } from './ContractLifecycleRules';
 import type { IContractTerms } from './contracts/contractTerms';
 import type { AtBContractType } from './contracts/contractTypes';
+import type { Money } from './Money';
 import type { IScenario } from './Scenario';
 import type { AtBMoraleLevel } from './scenario/scenarioTypes';
 
@@ -22,9 +23,8 @@ import {
   missionPayoutOutcome,
 } from './enums/MissionStatus';
 import { ScenarioStatus } from './enums/ScenarioStatus';
-import { Money } from './Money';
 import {
-  IPaymentTerms,
+  type IPaymentTerms,
   calculateTotalPayout,
   createDefaultPaymentTerms,
 } from './PaymentTerms';

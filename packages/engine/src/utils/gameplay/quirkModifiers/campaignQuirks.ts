@@ -5,6 +5,8 @@
  */
 import type { ICampaignOptions } from '@/types/campaign/CampaignOptions';
 
+import { itemAt } from '@/utils/indexed';
+
 import { QUIRKS_OFF } from './battleQuirks';
 import { findQuirk, hasQuirk } from './catalog';
 import { getRuggedMaintenanceMultiplier } from './defensiveQuirks';
@@ -39,7 +41,7 @@ export function maintenanceQuirksOf(
   quirks: readonly string[],
 ): readonly string[] {
   return quirks.filter((quirk) =>
-    MAINTENANCE_QUIRKS.includes(quirk.split(':')[0]),
+    MAINTENANCE_QUIRKS.includes(itemAt(quirk.split(':'), 0)),
   );
 }
 
@@ -59,7 +61,8 @@ function yearsObsolete(
     .map(Number)
     .filter(Number.isInteger);
   const passed = (listed ?? []).filter((one) => year >= one).length;
-  return passed % 2 === 1 ? year - listed![passed - 1] : undefined;
+  const since = listed?.[passed - 1];
+  return passed % 2 === 1 && since !== undefined ? year - since : undefined;
 }
 
 const nameOf = (id: string): string => findQuirk(id)!.name;

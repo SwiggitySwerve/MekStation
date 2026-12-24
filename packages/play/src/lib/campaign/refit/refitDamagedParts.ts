@@ -8,6 +8,8 @@ import type { RefitDesignPart } from '@/types/campaign/Refit';
 import type { IDestroyedComponent } from '@/types/campaign/UnitCombatState';
 import type { CarriedCriticalHit } from '@/types/gameplay/CampaignCondition';
 
+import { itemAt } from '@/utils/indexed';
+
 type SlottedDesign = Pick<IAdaptedUnit, 'criticalSlotManifest'>;
 
 /**
@@ -125,6 +127,6 @@ export function damagedPartsAfterRefit(
     );
     if (!moved) return [];
     claimed.add(mountOf(moved));
-    return [{ ...component, hits: [hitOn(component.hits[0], moved)] }];
+    return [{ ...component, hits: [hitOn(itemAt(component.hits, 0), moved)] }];
   });
 }

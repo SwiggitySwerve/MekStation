@@ -20,7 +20,7 @@
  * same `FiringArc`. See `firingArcs.ts: determineArc` for the boundary math.
  */
 
-import { IHexCoordinate, Facing, FiringArc } from '@/types/gameplay';
+import type { IHexCoordinate, Facing, FiringArc } from '@/types/gameplay';
 
 import { determineArc } from './firingArcs';
 

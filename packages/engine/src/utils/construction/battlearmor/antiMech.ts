@@ -8,8 +8,8 @@
  */
 
 import {
-  BAAntiMechEquipment,
-  BAWeightClass,
+  type BAAntiMechEquipment,
+  type BAWeightClass,
   BA_ANTI_MECH_EQUIPMENT,
   BA_VALIDATION_RULES,
 } from '@/types/unit/BattleArmorInterfaces';

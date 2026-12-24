@@ -4,7 +4,8 @@
  * Helper functions for determining mech configuration types.
  */
 
-import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
+import type { MechLocation } from '@/types/construction/CriticalSlotAllocation';
+
 import { getLocationsForMechType } from '@/utils/mech/mechLocationRegistry';
 
 /**

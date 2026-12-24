@@ -4,8 +4,8 @@ import { getShutdownTN } from '@/constants/heat';
 import {
   GameEventType,
   GamePhase,
-  IGameEvent,
-  IUnitGameState,
+  type IGameEvent,
+  type IUnitGameState,
 } from '@/types/gameplay';
 import {
   hasPilotingAptitude,

@@ -1,6 +1,6 @@
 import {
   Profession,
-  IRank,
+  type IRank,
   RANK_TIERS,
   getRankTier,
   isValidRankIndex,

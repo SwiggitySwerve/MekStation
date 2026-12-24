@@ -10,7 +10,7 @@ import {
   MovementType,
   RangeBracket,
   FiringArc,
-  CombatLocation,
+  type CombatLocation,
   type CombatLocationValues,
 } from '@/types/gameplay';
 // Cluster Weapons
@@ -29,7 +29,7 @@ import {
   applyPilotDamage,
   checkUnitDestruction,
   createDamageState,
-  IUnitDamageState,
+  type IUnitDamageState,
 } from '@/utils/gameplay/damage';
 // Hit Location
 import {

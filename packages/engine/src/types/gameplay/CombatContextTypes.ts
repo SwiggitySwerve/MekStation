@@ -4,6 +4,12 @@
 
 import type { VariableRangeMode } from '@/utils/gameplay/quirkModifiers/types';
 
+import type { MechLocation } from '../construction/CriticalSlotAllocation';
+import type {
+  VehicleLocation,
+  VTOLLocation,
+} from '../construction/UnitLocation';
+import type { TurretType } from '../unit/VehicleInterfaces';
 import type {
   IDiceRoll,
   IToHitModifierDetail,
@@ -12,12 +18,12 @@ import type {
 import type { AimedLocation, CombatLocation } from './CombatLocationTypes';
 import type { IToHitModifier } from './GameSessionAttackEvents';
 import type { IUnitGameState } from './GameSessionStateTypes';
+import type {
+  FiringArc,
+  RangeBracket,
+  MovementType,
+} from './HexGridInterfaces';
 import type { ITerrainFeature } from './TerrainTypes';
-
-import { MechLocation } from '../construction/CriticalSlotAllocation';
-import { VehicleLocation, VTOLLocation } from '../construction/UnitLocation';
-import { TurretType } from '../unit/VehicleInterfaces';
-import { FiringArc, RangeBracket, MovementType } from './HexGridInterfaces';
 
 export type PilotMatchTerminalState =
   | 'unhurt'

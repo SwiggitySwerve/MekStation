@@ -12,8 +12,8 @@ import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolutio
 import {
   GameEventType,
   GamePhase,
-  IGameEvent,
-  IPilotHitPayload,
+  type IGameEvent,
+  type IPilotHitPayload,
 } from '@/types/gameplay';
 import { resolveHeatPhase } from '@/utils/gameplay/gameSession';
 

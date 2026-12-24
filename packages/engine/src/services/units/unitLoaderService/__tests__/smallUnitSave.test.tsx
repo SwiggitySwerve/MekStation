@@ -23,7 +23,7 @@ import {
 } from '../smallUnitDefinitionMapper';
 import {
   families,
-  SmallState,
+  type SmallState,
   semantic,
   identity,
   rows,

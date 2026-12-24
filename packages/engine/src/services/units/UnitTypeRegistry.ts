@@ -7,12 +7,13 @@
 
 import { logger } from '@/utils/logger';
 
-import { IBlkDocument } from '../../types/formats/BlkFormat';
-import { IBaseUnit } from '../../types/unit/BaseUnitInterfaces';
+import type { IBlkDocument } from '../../types/formats/BlkFormat';
+import type { IBaseUnit } from '../../types/unit/BaseUnitInterfaces';
+
 import { UnitType } from '../../types/unit/BattleMechInterfaces';
 import {
-  IUnitTypeHandler,
-  IUnitTypeRegistry,
+  type IUnitTypeHandler,
+  type IUnitTypeRegistry,
   UnitCategory,
   getUnitCategory,
 } from '../../types/unit/UnitTypeHandler';

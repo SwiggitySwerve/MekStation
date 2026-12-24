@@ -1,12 +1,14 @@
 import { EngineType } from '@/types/construction/EngineType';
 
 import {
+  aerospaceEngineTons,
+  type AerospaceEngineTonsInput,
+} from '../engineTons';
+import {
   cockpitTons,
   heatSinkExtraTons,
-  aerospaceEngineTons,
   aerospaceSourceWeight,
   measureAerospaceSourceWeight,
-  type AerospaceEngineTonsInput,
   type Source,
 } from '../sourceWeight';
 

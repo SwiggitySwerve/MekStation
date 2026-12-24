@@ -4,10 +4,9 @@
  * Defines interfaces for DropShips, JumpShips, WarShips, and Space Stations.
  */
 
+import type { IAerospaceUnit, AerospaceMotionType } from './BaseUnitInterfaces';
+import type { UnitType } from './BattleMechInterfaces';
 import type { IUnitMountedEquipmentIdentity } from './MountedEquipmentInterfaces';
-
-import { IAerospaceUnit, AerospaceMotionType } from './BaseUnitInterfaces';
-import { UnitType } from './BattleMechInterfaces';
 
 // ============================================================================
 // Transporter/Bay Definitions

@@ -2,6 +2,7 @@ import React from 'react';
 
 import { type AppIconName } from '@/components/ui/AppIcon';
 import { LogSign } from '@/components/ui/Log';
+import { LOG_KINDS } from '@/components/ui/LogKind';
 
 import { RollText } from '../RollText';
 
@@ -30,6 +31,7 @@ const OPENING_SIGNS: Readonly<Record<string, ISign>> = {
     className: 'text-tactical-primary',
   },
   Spotting: { icon: 'spotter', className: 'text-tactical-primary' },
+  'Ammo explosion': { icon: 'ammo-explosion', className: 'text-red-400' },
 };
 
 /** Words anywhere in a row that have an icon. */
@@ -43,6 +45,15 @@ const SIGNS: Readonly<Record<string, ISign>> = {
   killed: { icon: 'destroyed', className: 'text-tactical-danger' },
   'armor gone': { icon: 'breach', className: 'text-tactical-danger' },
   'Hit cover': { icon: 'cover' },
+  unconscious: { icon: 'unconscious', className: 'text-amber-400' },
+  'ammo explosion': { icon: 'ammo-explosion', className: 'text-red-400' },
+  'Player wins': { icon: 'trophy', className: 'text-tactical-allied' },
+  'Opponent wins': { icon: 'trophy', className: 'text-tactical-opposing' },
+  Draw: LOG_KINDS.draw,
+  destruction: LOG_KINDS.destroyed,
+  'turn limit': LOG_KINDS.timeUp,
+  objective: LOG_KINDS.objective,
+  concede: LOG_KINDS.concede,
 };
 export const MARKED = 'bg-tactical-primary text-tactical-surface rounded-sm';
 const SIGN_WORDS = new RegExp(`(${Object.keys(SIGNS).join('|')})(?![\\w-])`);

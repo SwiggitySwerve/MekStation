@@ -6,7 +6,10 @@
 
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
-import { WeaponCategory, IWeapon } from '@/types/equipment/weapons/interfaces';
+import {
+  WeaponCategory,
+  type IWeapon,
+} from '@/types/equipment/weapons/interfaces';
 
 // Mock weapon data
 const mockWeapons: IWeapon[] = [

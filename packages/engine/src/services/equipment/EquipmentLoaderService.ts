@@ -9,21 +9,22 @@
  * @module services/equipment/EquipmentLoaderService
  */
 
-import { IAmmunition } from '@/types/equipment/AmmunitionTypes';
-import { IElectronics } from '@/types/equipment/ElectronicsTypes';
-import { IMiscEquipment } from '@/types/equipment/MiscEquipmentTypes';
-import { IWeapon } from '@/types/equipment/weapons/interfaces';
-import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import type { IAmmunition } from '@/types/equipment/AmmunitionTypes';
+import type { IElectronics } from '@/types/equipment/ElectronicsTypes';
+import type { IMiscEquipment } from '@/types/equipment/MiscEquipmentTypes';
+import type { IWeapon } from '@/types/equipment/weapons/interfaces';
+import type { UnitType } from '@/types/unit/BattleMechInterfaces';
+
+import type {
+  IEquipmentFilter,
+  IEquipmentLoadResult,
+} from './EquipmentLoaderTypes';
 
 import {
   createSingleton,
   type SingletonFactory,
 } from '../core/createSingleton';
 import { loadCustomEquipmentSource } from './EquipmentCustomLoader';
-import {
-  type IEquipmentFilter,
-  type IEquipmentLoadResult,
-} from './EquipmentLoaderTypes';
 import { loadOfficialEquipmentSource } from './EquipmentOfficialLoader';
 import { filterEquipmentByCriteria } from './EquipmentSearch';
 

@@ -1,6 +1,5 @@
+import type { IGameEvent, IGameState } from '@/types/gameplay';
 import type { IAnomaly } from '@/types/simulation-viewer/IAnomaly';
-
-import { IGameEvent, IGameState } from '@/types/gameplay';
 
 import type { BattleState as AnomalyBattleState } from '../detectors/HeatSuicideDetector';
 import type { BattleState as KeyMomentBattleState } from '../detectors/KeyMomentDetector';

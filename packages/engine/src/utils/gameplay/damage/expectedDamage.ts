@@ -1,5 +1,7 @@
 import type { IWeapon } from '@/simulation/ai/types';
 import type { WeaponFireMode } from '@/types/gameplay/IndirectFireInterfaces';
+
+import { hasAmmoForDamagePreview } from '@/utils/gameplay/ammoTracking/weapons';
 /**
  * Expected Damage + Damage Variance helpers.
  *
@@ -14,8 +16,7 @@ import type { WeaponFireMode } from '@/types/gameplay/IndirectFireInterfaces';
  * same output. The helpers are designed to be called O(N_weapons) per
  * UI render and never block on async work.
  */
-
-import { hasAmmoForDamagePreview } from '@/utils/gameplay/ammoTracking/weapons';
+import { entryAt } from '@/utils/indexed';
 
 import { lbxRack, shotsOfMode } from '../autocannonModes';
 import { pilotClusterModifier } from '../clusterWeapons/autocannonFire';
@@ -289,7 +290,7 @@ function expectedClusterHitsForSize(
     (sum, column) =>
       sum +
       (modifier === 0
-        ? EXPECTED_CLUSTER_HITS_INTERNAL[column]
+        ? entryAt(EXPECTED_CLUSTER_HITS_INTERNAL, column)
         : computeExpectedClusterHits(column, modifier)),
     0,
   );
@@ -306,7 +307,7 @@ function clusterHitsVarianceForSize(
     (sum, column) =>
       sum +
       (modifier === 0
-        ? CLUSTER_HITS_VARIANCE_INTERNAL[column]
+        ? entryAt(CLUSTER_HITS_VARIANCE_INTERNAL, column)
         : computeClusterHitsVariance(column, modifier)),
     0,
   );

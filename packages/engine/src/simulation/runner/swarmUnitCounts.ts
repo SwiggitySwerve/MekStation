@@ -18,7 +18,7 @@
  * count+1 path is unit-testable without spawning the CLI.
  */
 
-import { IForce } from '@/types/force/ForceInterfaces';
+import type { IForce } from '@/types/force/ForceInterfaces';
 
 /** Per-side unit counts in the shape `ISimulationConfig.unitCount` expects. */
 interface ISwarmUnitCounts {

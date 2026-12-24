@@ -264,8 +264,12 @@ it.each(['encounter', 'mission'] as const)(
         const row = entries.find((entry) => entry.id === session.id)!;
         expect(row.replaySource).toBe('encounter');
         render(<ReplayRow entry={row} onWatch={() => undefined} />);
-        expect(screen.getByTestId('replay-bv-total')).toHaveTextContent('1197');
-        expect(screen.getByTestId('replay-source')).toHaveTextContent(listed);
+        expect(screen.getByTestId('replay-bv-total')).toHaveTextContent(
+          '1,197',
+        );
+        expect(screen.getByTestId('replay-source')).toHaveTextContent(
+          new RegExp(`^${listed}$`, 'i'),
+        );
         cleanup();
         const scanned = await scanReplayDirectory({ cwd });
         expect(scanned.find((entry) => entry.id === session.id)).toMatchObject({
@@ -296,7 +300,10 @@ it.each(['encounter', 'mission'] as const)(
         ).toBeInTheDocument();
         fireEvent.click(screen.getByTestId(`replay-watch-${session.id}`));
         expect(
-          await screen.findByText(`Watching ${session.id} (encounter)`),
+          await screen.findByRole('heading', {
+            level: 1,
+            name: (row as { encounterName: string }).encounterName,
+          }),
         ).toBeInTheDocument();
         cleanup();
       }

@@ -106,6 +106,8 @@ export function generate(input) {
     .join(' ');
   return `// Generated independently from MegaMek ${revision}; do not edit.
 // Reproduce with scripts/equipment-catalog/infantry-clip-facts.mjs --check.
+import { itemAt } from '@/utils/indexed';
+
 export interface INativeInfantryClipFacts {
   readonly infantryWeapon: true;
   readonly ammoType: string;
@@ -124,18 +126,19 @@ const native = new Map(${JSON.stringify(packedAliases)}.split(' ').map(item => {
   const [name, owner] = item.split(':');
   return [name, owner] as const;
 }));
-function state(value: string): boolean | null { return value === '?' ? null : value === '1'; }
+function state(value: string | undefined): boolean | null { return value === '?' ? null : value === '1'; }
 function unpack(data: string): ReadonlyMap<string, IStoredClipFacts> {
   return new Map(data.split(' ').map(item => {
-    const [name, ammoType, rack, shots, oneShot, admitted, timeline] = item.split('|');
+    const fields = item.split('|');
+    const [, , rack, shots, oneShot, admitted] = fields;
     const facts: IStoredClipFacts = {
-      infantryWeapon: true, ammoType, rackSize: Number(rack), clipShots: Number(shots),
+      infantryWeapon: true, ammoType: itemAt(fields, 1), rackSize: Number(rack), clipShots: Number(shots),
       oneShot: oneShot === '1', oneShotAmmoAdmitted: state(admitted),
-      admissionByYear: timeline.split(',').map(item => {
+      admissionByYear: itemAt(fields, 6).split(',').map(item => {
         const [year, value] = item.split('~'); return [Number(year), state(value)] as const;
       }),
     };
-    return [name, facts] as const;
+    return [itemAt(fields, 0), facts] as const;
   }));
 }
 /** Callers resolve catalog identity first; ambiguous native aliases stay absent. */

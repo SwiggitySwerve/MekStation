@@ -15,7 +15,7 @@ import {
 } from '@/types/unit/CapitalShipInterfaces';
 
 import {
-  DropShipUnitHandler,
+  type DropShipUnitHandler,
   createDropShipHandler,
 } from '../DropShipUnitHandler';
 // ============================================================================

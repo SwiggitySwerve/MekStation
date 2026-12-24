@@ -8,10 +8,10 @@
 
 import { GameEventType } from '@/types/gameplay';
 
+import type { ISimulationConfig } from '../core/types';
 import type { ISimulationRunResult } from '../runner/types';
 
 import { SeededRandom } from '../core/SeededRandom';
-import { ISimulationConfig } from '../core/types';
 import { STANDARD_LANCE, LIGHT_SKIRMISH } from '../generator/presets';
 import {
   ScenarioGenerator,

@@ -3,7 +3,7 @@
  * Components with introduction dates SHALL implement ITemporalEntity.
  */
 
-import { Era } from '../enums/Era';
+import type { Era } from '../enums/Era';
 
 /**
  * Interface for entities that have temporal availability.

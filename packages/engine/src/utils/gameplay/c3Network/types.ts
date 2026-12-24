@@ -1,6 +1,6 @@
-import {
+import type {
   IHexCoordinate,
-  type IUnitGameState,
+  IUnitGameState,
   RangeBracket,
 } from '@/types/gameplay';
 

@@ -25,6 +25,7 @@ import {
 } from '@/services/campaignPersistence/SoloCampaignStore';
 import { DEFAULT_HOUSE_RULES_DRAFT } from '@/types/gameplay/HouseRules';
 import { hashState } from '@/utils/events/hashUtils';
+import { itemAt } from '@/utils/indexed';
 
 import type { IConvertedCampaign } from '../campaign/convertCampaignRules';
 import type { ITableDiff, ITableRow } from './tableDiff';
@@ -154,7 +155,7 @@ function verifyReceipt(
       hashState({ ...DEFAULT_HOUSE_RULES_DRAFT, revision: 1 })
   )
     throw new Error('Auto-pin receipt does not match');
-  ctx.explain(ctx.tables.receipts, keys[0]);
+  ctx.explain(ctx.tables.receipts, itemAt(keys, 0));
   return { before, after, selection: receipt.selection };
 }
 
@@ -211,7 +212,7 @@ function verifyDecision(
     campaignRuleNotice(ctx.after, afterRecord) !== row.status
   )
     throw new Error('Rule decision does not match');
-  ctx.explain(ctx.tables.decisions, keys[0]);
+  ctx.explain(ctx.tables.decisions, itemAt(keys, 0));
 }
 
 function verifyOne(

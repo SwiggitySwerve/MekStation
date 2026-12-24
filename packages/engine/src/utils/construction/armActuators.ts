@@ -1,6 +1,5 @@
+import type { MechLocation } from '@/types/construction';
 import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
-
-import { MechLocation } from '@/types/construction';
 
 import { canChangeEquipmentMount } from './equipmentMutationPolicy';
 import { getSlotParts } from './slotOperations/parts';

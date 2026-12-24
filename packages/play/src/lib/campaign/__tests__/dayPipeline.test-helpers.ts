@@ -1,12 +1,13 @@
+import type { IForce } from '@/types/campaign/Force';
+import type { IMission } from '@/types/campaign/Mission';
+
 import {
-  ICampaign,
+  type ICampaign,
   createDefaultCampaignOptions,
 } from '@/types/campaign/Campaign';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
 import { CampaignType } from '@/types/campaign/CampaignType';
 import { CampaignPersonnelRole } from '@/types/campaign/enums';
-import { IForce } from '@/types/campaign/Force';
-import { IMission } from '@/types/campaign/Mission';
 import { Money } from '@/types/campaign/Money';
 import { logger } from '@/utils/logger';
 
@@ -28,9 +29,9 @@ jest.mock('@/utils/logger', () => ({
 import {
   DayPhase,
   DayPipelineRegistry,
-  IDayProcessor,
-  IDayProcessorResult,
-  IDayEvent,
+  type IDayProcessor,
+  type IDayProcessorResult,
+  type IDayEvent,
   getDayPipeline,
   _resetDayPipeline,
   isFirstOfMonth,

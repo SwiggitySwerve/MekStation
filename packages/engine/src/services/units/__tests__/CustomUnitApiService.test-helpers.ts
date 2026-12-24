@@ -1,5 +1,6 @@
+import type { IFullUnit } from '@/services/units/CanonicalUnitService';
+
 import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
-import { IFullUnit } from '@/services/units/CanonicalUnitService';
 import { CustomUnitApiService } from '@/services/units/CustomUnitApiService';
 
 // Mock dependencies

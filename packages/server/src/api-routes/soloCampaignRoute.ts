@@ -140,7 +140,7 @@ export default async function handler(
   }
   if (
     req.method === 'POST' &&
-    req.headers['content-type']?.split(';')[0].trim().toLowerCase() !==
+    req.headers['content-type']?.split(';')[0]?.trim().toLowerCase() !==
       'application/json'
   ) {
     res.status(415).json({ error: 'Use a JSON request.' });

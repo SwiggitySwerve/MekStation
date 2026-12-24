@@ -9,6 +9,7 @@ import {
   type IGameSession,
   type IGameState,
 } from '@/types/gameplay';
+import { itemAt } from '@/utils/indexed';
 
 import { phaseLockedActors } from './gameSessionActivation';
 import { applyEvent } from './gameState';
@@ -37,7 +38,7 @@ export function projectRevealedLocks(session: IGameSession): IGameState {
   const declarations = new Map<string, IGameEvent>();
   let reveal: IGameEvent | undefined;
   for (let index = start + 1; index < events.length; index++) {
-    const event = events[index];
+    const event = itemAt(events, index);
     if (event.turn !== state.turn) continue;
     if (event.type === GameEventType.AttacksRevealed) reveal = event;
     else if (isMatchWireSealedDeclaration(event)) {

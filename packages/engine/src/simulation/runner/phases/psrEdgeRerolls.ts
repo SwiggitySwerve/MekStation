@@ -47,8 +47,7 @@ export function resolveRunnerPSRs(options: {
     criticalSlotManifest: options.manifest ?? options.unit.criticalSlotManifest,
   });
 
-  for (let i = 0; i < options.pendingPSRs.length; i++) {
-    const psr = options.pendingPSRs[i];
+  for (const [i, psr] of options.pendingPSRs.entries()) {
     const result: IPSRResult = resolvePSR(
       options.pilotingSkill,
       psr,
@@ -63,9 +62,7 @@ export function resolveRunnerPSRs(options: {
       continue;
     }
 
-    for (let j = i + 1; j < options.pendingPSRs.length; j++) {
-      clearedPSRs.push(options.pendingPSRs[j]);
-    }
+    clearedPSRs.push(...options.pendingPSRs.slice(i + 1));
     if (isStuckFailurePSR(psr)) {
       return {
         results,

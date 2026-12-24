@@ -20,10 +20,12 @@ interface IMountGroup {
 
 function suitNumbers(suits: number[], separator: string): string {
   const groups: string[] = [];
-  for (let i = 0; i < suits.length; i++) {
-    const start = suits[i];
-    while (suits[i + 1] === suits[i] + 1) i++;
-    groups.push(start === suits[i] ? String(start) : `${start}–${suits[i]}`);
+  let start: number | undefined;
+  for (const [i, suit] of suits.entries()) {
+    start ??= suit;
+    if (suits[i + 1] === suit + 1) continue;
+    groups.push(start === suit ? String(start) : `${start}–${suit}`);
+    start = undefined;
   }
   return groups.join(separator);
 }

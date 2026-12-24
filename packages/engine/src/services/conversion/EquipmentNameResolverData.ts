@@ -1,5 +1,5 @@
 import { getEquipmentLoader } from '@/services/equipment/EquipmentLoaderService';
-import { IEquipmentItem, EquipmentCategory } from '@/types/equipment';
+import { type IEquipmentItem, EquipmentCategory } from '@/types/equipment';
 import { weaponCategoryToEquipmentCategory } from '@/utils/equipment/categoryRegistry';
 
 export function getAllEquipmentItemsForResolver(): IEquipmentItem[] {

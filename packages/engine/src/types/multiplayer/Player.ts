@@ -122,18 +122,6 @@ export interface IPlayerProfile {
   readonly matchHistory: readonly string[];
 }
 
-export const PlayerProfileSchema = z.object({
-  playerId: z.string().refine(isPlayerIdShape, {
-    message: 'playerId must match pid_<base58> shape',
-  }),
-  publicKey: z.string().min(1),
-  displayName: z.string().min(1).max(64),
-  createdAt: z.string().min(1),
-  lastSeenAt: z.string().min(1),
-  avatarUrl: z.string().url().optional(),
-  matchHistory: z.array(z.string().min(1)).readonly(),
-});
-
 // =============================================================================
 // Wire helpers — base64-encoded JSON for headers + query strings
 // =============================================================================
@@ -150,8 +138,8 @@ export function encodeTokenForWire(token: IPlayerToken): string {
   // Browser fallback — utf8-safe via TextEncoder + binary string round-trip.
   const bytes = new TextEncoder().encode(json);
   let binary = '';
-  for (let i = 0; i < bytes.length; i += 1) {
-    binary += String.fromCharCode(bytes[i]);
+  for (const byte of bytes) {
+    binary += String.fromCharCode(byte);
   }
   return btoa(binary);
 }

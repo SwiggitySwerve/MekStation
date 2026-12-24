@@ -70,9 +70,10 @@ export function hasOrdinarySnapshotOrigin(
   const ids = storedRuleCommandIds(db, record.campaignId).filter((id) =>
     id.startsWith(CREATION_COMMAND_PREFIX),
   );
-  if (!ids.length) return false;
-  if (ids.length !== 1) throw new Error('Ambiguous ordinary creation receipts');
-  const command = creationCommand(ids[0]);
+  const [id, ...otherIds] = ids;
+  if (id === undefined) return false;
+  if (otherIds.length) throw new Error('Ambiguous ordinary creation receipts');
+  const command = creationCommand(id);
   const receipt = readRuleReceipt(
     db,
     record.campaignId,

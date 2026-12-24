@@ -4,15 +4,15 @@
  * Defines interfaces for combat vehicles, VTOLs, and support vehicles.
  */
 
-import type { IUnitMountedEquipmentIdentity } from './MountedEquipmentInterfaces';
-import type { VehicleSourceIdentity } from './VehicleSerialization';
-
-import {
+import type {
   SuperHeavyVehicleLocation,
   VehicleLocation,
   VTOLLocation,
 } from '../construction/UnitLocation';
-import { IGroundUnit, GroundMotionType } from './BaseUnitInterfaces';
+import type { IGroundUnit, GroundMotionType } from './BaseUnitInterfaces';
+import type { IUnitMountedEquipmentIdentity } from './MountedEquipmentInterfaces';
+import type { VehicleSourceIdentity } from './VehicleSerialization';
+
 import { UnitType } from './BattleMechInterfaces';
 
 // ============================================================================

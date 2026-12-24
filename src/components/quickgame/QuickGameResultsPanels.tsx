@@ -1,9 +1,12 @@
-import { useMemo } from 'react';
+import React, { useMemo } from 'react';
 
 import type { IGameEvent } from '@/types/gameplay';
 import type { IKeyMoment } from '@/types/simulation-viewer/IKeyMoment';
 
+import { BattleLogRow } from '@/components/gameplay/battleLog/BattleLogRow';
+import { replayLog } from '@/components/gameplay/battleLog/replayLogRows';
 import { TabPanel } from '@/components/ui';
+import { LogHeading } from '@/components/ui/Log';
 
 import type {
   IQuickGameUnitCondition,
@@ -15,11 +18,7 @@ import type { ResultsTab } from './quickGameResults.helpers';
 import { BattleLosses } from '../gameplay/post-battle/BattleLosses';
 import { DamageMatrix } from './DamageMatrix';
 import { QuickGameReplayPanel } from './QuickGameReplayPanel';
-import {
-  BattleSummary,
-  TimelineEventRow,
-  UnitStatusRow,
-} from './QuickGameResultsSections';
+import { BattleSummary, UnitStatusRow } from './QuickGameResultsSections';
 
 /** Joins the results tabs to the panel below them. */
 export const RESULTS_TABS_ID = 'quick-game-results';
@@ -183,6 +182,7 @@ function DamagePanel({
   );
 }
 
+/** The battle's own log: one line per action, grouped by turn. */
 function TimelinePanel({
   events,
   units,
@@ -190,25 +190,30 @@ function TimelinePanel({
   readonly events: readonly IGameEvent[];
   readonly units: QuickGameResultsViewModel['damageUnits'];
 }): React.ReactElement {
-  const names = new Map(units.map((unit) => [unit.instanceId, unit.name]));
+  const turns = useMemo(
+    () =>
+      replayLog(
+        events,
+        Object.fromEntries(units.map((unit) => [unit.instanceId, unit.name])),
+      ),
+    [events, units],
+  );
+  if (!events.length)
+    return (
+      <p className="text-text-theme-secondary p-4 text-center">
+        No events recorded.
+      </p>
+    );
   return (
-    <div>
-      {events.length === 0 ? (
-        <p className="text-text-theme-muted p-4 text-center">
-          No events recorded.
-        </p>
-      ) : (
-        <div className="divide-border-theme/30 max-h-96 divide-y overflow-y-auto">
-          {events.map((event, index) => (
-            <TimelineEventRow
-              key={event.id}
-              event={event}
-              index={index}
-              actorName={event.actorId && names.get(event.actorId)}
-            />
+    <div className="max-h-96 overflow-y-auto p-2">
+      {turns.map(({ label, rows }) => (
+        <React.Fragment key={rows[0].id}>
+          <LogHeading>{label}</LogHeading>
+          {rows.map((row) => (
+            <BattleLogRow key={row.id} row={row} showRoll />
           ))}
-        </div>
-      )}
+        </React.Fragment>
+      ))}
     </div>
   );
 }
