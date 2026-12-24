@@ -653,11 +653,13 @@ describe('source ammo identity round trips', () => {
       // Rows 2.1.3/2.1.5 (#3448) add only Archer C's stated Clan engine side
       // (componentTechBases.engine, MtfFile.java:387-392); with that side reset
       // to Inner Sphere the S2 hash (211bfe03…) reproduces and BV stays.
+      // #3871 corrects only the rules level of both; with the old levels the
+      // hashes before it (151815cf…, b82fe09c…) reproduce.
       const writerFingerprints = {
         'sentinel-stn-3l':
-          '151815cfc94b4fa65adfd616383c5206b87da80b6f0ca5aae9f16529a9fa18b9',
+          '5a6d892517872fa43963ab6c9528e9d80695c88a3f735d308a044a9921bbe28f',
         'archer-c':
-          'b82fe09cfb74fa35265fddc4ca9993bebee8f042f5863daf70c3e97ce382f409',
+          '45616a5a7f80d0d9d82fa0e70e9d16a007776dcebc76b28268c6eb92760bdaa5',
       };
       // The old schema defaulted omitted facing to false even when the
       // source cells said (R). Prove the two flags are the *only* change

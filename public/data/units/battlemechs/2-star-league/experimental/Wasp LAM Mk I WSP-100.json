@@ -5,7 +5,7 @@
   "unitType": "BattleMech",
   "configuration": "LAM",
   "techBase": "INNER_SPHERE",
-  "rulesLevel": "EXPERIMENTAL",
+  "rulesLevel": "ADVANCED",
   "era": "STAR_LEAGUE",
   "year": 2690,
   "tonnage": 30,

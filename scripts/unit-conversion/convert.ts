@@ -12,7 +12,8 @@
  * --generated-at  the time in index.json, an ISO 8601 date or date-time;
  *                 default now, with --check the committed one
  * --reports       the folder for the parity report and run log
- * --preserve-ids-from  a folder like --out; BattleMechs that it holds keep their ids
+ * --preserve-ids-from  a folder like --out; BattleMechs that it holds keep their
+ *                 ids and files; default the catalog in --out, if there is one
  */
 import {
   existsSync,

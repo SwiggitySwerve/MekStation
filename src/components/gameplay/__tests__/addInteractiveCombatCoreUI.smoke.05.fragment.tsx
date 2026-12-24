@@ -40,9 +40,11 @@ describe('12.3 Damage event adds an entry to the event log', () => {
 
     fireEvent.click(screen.getByTestId('event-log-toggle'));
 
-    // Baseline: two demo events (TurnStarted + PhaseChanged).
-    const baselineCount = screen.getAllByTestId('event-row').length;
-    expect(baselineCount).toBe(session.events.length);
+    // The turn has no action yet, so it stands as a row of its own.
+    expect(screen.getAllByTestId('event-row')[0]).toHaveAttribute(
+      'data-event-id',
+      'evt-2',
+    );
 
     const damagePayload: IDamageAppliedPayload = {
       unitId: 'unit-opponent-1',
@@ -87,9 +89,9 @@ describe('12.3 Damage event adds an entry to the event log', () => {
     );
 
     const rows = screen.getAllByTestId('event-row');
-    expect(rows.length).toBe(baselineCount + 1);
-    // Newest-first ordering — the first row must be our damage row.
+    // The newest is on top, and it takes over the empty turn's row.
     expect(rows[0]).toHaveAttribute('data-event-id', 'evt-damage-1');
+    expect(rows).toHaveLength(3);
     // Event-count badge on the header updates too.
     expect(screen.getByTestId('event-log-count')).toHaveTextContent(
       `(${updatedSession.events.length})`,

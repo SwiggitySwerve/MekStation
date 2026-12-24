@@ -50,7 +50,7 @@ test.describe(
         timeout: 20_000,
       });
       await expect(page.getByTestId('finances-balance')).toContainText(
-        `${balance.toLocaleString('en-US', { minimumFractionDigits: 2 })} C-bills`,
+        `${balance.toLocaleString('en-US')} C-bills`,
       );
 
       // Its ledger: salaries paid and the contract's payment received.

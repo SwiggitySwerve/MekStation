@@ -190,15 +190,6 @@ describe('infantry weapon data has one source', () => {
     // No name -> BV copy may come back for any weapon (AGENTS.md invariant 1).
     const weapons = catalogInfantryWeapons();
     expect(weapons.length).toBeGreaterThan(100);
-    // "Machine Gun (Light)" also names the Battle Armor light MG (balightmg);
-    // no pinned BLK uses that name, so only its id reaches the infantry one.
-    const shadowed = weapons.filter(
-      ({ entry, weapon }) =>
-        findCatalogInfantryWeapon(weapon.name)?.id !== entry.id,
-    );
-    expect(shadowed.map(({ entry }) => entry.id)).toEqual([
-      'machine-gun-light-registry',
-    ]);
     for (const { entry, weapon } of weapons) {
       const pinned = {
         bv: entry.battleValue,
@@ -208,11 +199,10 @@ describe('infantry weapon data has one source', () => {
         entry.id,
         pinned,
       ]);
-      if (!shadowed.some((row) => row.entry === entry))
-        expect([entry.id, getInfantryBVWeapon(weapon.name)]).toEqual([
-          entry.id,
-          pinned,
-        ]);
+      expect([entry.id, getInfantryBVWeapon(weapon.name)]).toEqual([
+        entry.id,
+        pinned,
+      ]);
     }
   });
 

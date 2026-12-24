@@ -156,7 +156,9 @@ describe('PageLayout Components', () => {
 
     it('should render custom error title', () => {
       render(<PageError title="Not Found" message="Page not found" />);
-      expect(screen.getByText('Not Found')).toBeInTheDocument();
+      expect(
+        screen.getByRole('heading', { level: 1, name: 'Not Found' }),
+      ).toBeInTheDocument();
     });
 
     it('should render error message', () => {

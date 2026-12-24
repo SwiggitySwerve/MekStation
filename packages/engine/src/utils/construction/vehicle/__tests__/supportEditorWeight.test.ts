@@ -36,7 +36,7 @@ import {
 } from '../weightComposition';
 
 describe('Small support vehicle (< 5 t) live editor turret, power amp, fuel and controls', () => {
-  it('rounds both primary and secondary small support turrets to the kg without IEEE-754 overshoot', () => {
+  it('rounds a small support turret to the kg without IEEE-754 overshoot, and its second turret to the half ton', () => {
     const state: VehicleWeightState = {
       ...createDefaultVehicleState({
         name: 'Dual Small SV',
@@ -84,8 +84,9 @@ describe('Small support vehicle (< 5 t) live editor turret, power amp, fuel and 
       makeCatalogResolver([SMALL_LASER_A, SMALL_LASER_B, SUPPORT_LASER]),
     );
     // 0.1 + 0.2 = 0.30000000000000004 -> 10% = 0.030 t (NOT 0.031 t, NOT 0.5 t).
+    // The second turret is charged in half tons (TestTank.java:210-226).
     expect(figures.turret).toBe(0.03);
-    expect(figures.secondaryTurret).toBe(0.002);
+    expect(figures.secondaryTurret).toBe(0.5);
     expect(figures.powerAmplifiers).toBe(0);
   });
 });

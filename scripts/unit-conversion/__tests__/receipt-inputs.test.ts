@@ -13,6 +13,7 @@ it('names every converter file but no test and no other command', () => {
     .filter((name) => !name.startsWith('__tests__/'))
     .map((name) => `scripts/unit-conversion/${name}`);
   expect(own.filter((name) => !inputs.includes(name))).toStrictEqual([
+    'scripts/unit-conversion/splice-field.ts',
     'scripts/unit-conversion/validate-catalog.ts',
   ]);
   expect(inputs.filter((name) => name.includes('__tests__'))).toStrictEqual([]);
