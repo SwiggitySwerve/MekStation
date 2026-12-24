@@ -23,6 +23,7 @@ interface PageLayoutProps {
   backLabel?: string;
   /** Callback for custom back navigation (e.g., state change instead of route) */
   onBack?: () => void;
+  backTestId?: string;
   headerContent?: React.ReactNode;
   gradient?: boolean;
   'data-testid'?: string;
@@ -44,6 +45,7 @@ export function PageLayout({
   backLink,
   backLabel = 'Back',
   onBack,
+  backTestId,
   headerContent,
   gradient = false,
   'data-testid': testId,
@@ -77,6 +79,7 @@ export function PageLayout({
           (onBack ? (
             <button
               onClick={onBack}
+              data-testid={backTestId}
               className="text-text-theme-secondary hover:text-accent mb-6 inline-flex items-center transition-colors"
             >
               <BackIcon />

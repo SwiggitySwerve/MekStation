@@ -46,16 +46,16 @@ export function CampaignLogWords({
   );
 }
 
-/** One entry of the campaign log, on the dashboard and on its own page. */
+/** One entry of the campaign log, wherever it is listed. */
 export function CampaignLogRow({
   entry,
-  result,
   ...rest
 }: {
-  readonly entry: ICampaignActivityDisplayRow;
-  readonly result?: React.ReactNode;
-  readonly 'data-testid': string;
-}): React.ReactElement {
+  readonly entry: Pick<ICampaignActivityDisplayRow, 'category' | 'message'>;
+} & Omit<
+  React.ComponentProps<typeof KindLogRow>,
+  'kind' | 'word' | 'text' | 'title'
+>): React.ReactElement {
   const message = withWholeCBills(entry.message);
   const { kind, parts, outcome } = campaignLogLine(entry.category, message);
   return (
@@ -79,7 +79,6 @@ export function CampaignLogRow({
           )}
         </>
       }
-      result={result}
       title={message}
       {...rest}
     />
