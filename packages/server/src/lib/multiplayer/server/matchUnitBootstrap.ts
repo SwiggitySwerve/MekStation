@@ -165,8 +165,9 @@ function gameUnitFromAdapted(
   entry: IMatchUnitBootstrapEntry,
   side: GameSide,
   adapted: IAdaptedUnit,
+  optionalRules: readonly string[],
 ): IGameUnit {
-  return buildHostGameUnitFromAdapted(entry, side, adapted);
+  return buildHostGameUnitFromAdapted(entry, side, adapted, optionalRules);
 }
 
 export class MatchUnitReferenceError extends Error {
@@ -181,6 +182,7 @@ async function adaptBootstrapUnit(
   pinnedVersion: number | undefined,
   assigned: BoundAssignedDesign | undefined,
   record: CoopUnitRecord | undefined,
+  optionalRules: readonly string[],
 ): Promise<{ readonly adapted: IAdaptedUnit; readonly gameUnit: IGameUnit }> {
   const side = gameSideFromBootstrap(entry.side);
   const readCustom: ReadCustomCombatDefinition =
@@ -216,7 +218,12 @@ async function adaptBootstrapUnit(
     position: entry.startHex ?? adapted.position,
     facing: side === GameSide.Player ? Facing.North : Facing.South,
   };
-  const gameUnit = gameUnitFromAdapted(entry, side, adaptedWithRuntimeId);
+  const gameUnit = gameUnitFromAdapted(
+    entry,
+    side,
+    adaptedWithRuntimeId,
+    optionalRules,
+  );
   return {
     adapted: adaptedWithRuntimeId,
     gameUnit: record
@@ -311,6 +318,7 @@ export async function buildMatchHostBootstrapFromMeta(
         options.pinnedCustomVersions?.get(entry.unitId),
         options.assignedDesigns?.get(entry.unitId),
         options.unitRecords?.get(entry.unitId),
+        optionalRules,
       ),
     ),
   );

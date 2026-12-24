@@ -225,11 +225,13 @@ describe('materializeCampaignMissionEncounter', () => {
   });
 
   it.each([
-    ['turns quirks off in', true, [], ['quirks_off']],
-    ['turns quirks back on in', false, ['quirks_off'], []],
+    ['turns quirks off in', { playWithoutQuirks: true }, [], ['quirks_off']],
+    ['turns quirks back on in', {}, ['quirks_off'], []],
+    ['turns Edge off in', { useEdge: false }, [], ['edge_off']],
+    ['turns Edge back on in', { useEdge: true }, ['edge_off'], []],
   ])(
     '%s an encounter the mission already has',
-    async (_, playWithoutQuirks, held, wanted) => {
+    async (_, options, held, wanted) => {
       const calls: FetchCall[] = [];
       const fetchImpl = jest.fn(async (input, init) => {
         calls.push({ url: requestUrl(input), init });
@@ -245,7 +247,7 @@ describe('materializeCampaignMissionEncounter', () => {
       const result = await materializeCampaignMissionEncounter({
         campaign: {
           ...makeCampaign(['enc-1']),
-          options: { playWithoutQuirks } as ICampaign['options'],
+          options: options as ICampaign['options'],
         },
         missionId: 'contract-1',
         rosterUnits: makeRoster(),

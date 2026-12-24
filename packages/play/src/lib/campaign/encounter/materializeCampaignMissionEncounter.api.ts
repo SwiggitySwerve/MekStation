@@ -6,7 +6,7 @@ import type { IForce } from '@/types/force';
 import { encounterPath } from '@/services/encounter/encounterApiPath';
 import {
   campaignOptionalRules,
-  QUIRKS_OFF,
+  CAMPAIGN_RULE_IDS,
 } from '@/utils/gameplay/quirkModifiers';
 
 export type FetchImpl = typeof fetch;
@@ -142,9 +142,10 @@ export async function encounterFieldsCurrentDesigns(
 
 /**
  * An encounter made earlier keeps the rules of that day: give it the
- * campaign's current quirk setting. A battle already begun keeps its own.
+ * campaign's current quirk and Edge settings. A battle already begun keeps its
+ * own.
  */
-export async function syncEncounterQuirkRule(
+export async function syncEncounterCampaignRules(
   encounterId: string,
   options: ICampaign['options'] | undefined,
   fetchImpl: FetchImpl,
@@ -158,8 +159,12 @@ export async function syncEncounterQuirkRule(
   if (!encounter || encounter.gameSessionId) return;
   const held = encounter.optionalRules ?? [];
   const rules = campaignOptionalRules(options);
-  if (held.includes(QUIRKS_OFF) === rules.includes(QUIRKS_OFF)) return;
-  const wanted = [...held.filter((rule) => rule !== QUIRKS_OFF), ...rules];
+  if (CAMPAIGN_RULE_IDS.every((id) => held.includes(id) === rules.includes(id)))
+    return;
+  const wanted = [
+    ...held.filter((rule) => !CAMPAIGN_RULE_IDS.includes(rule)),
+    ...rules,
+  ];
   assertOperationSuccess(
     await readApiJson<ApiFailurePayload>(
       await fetchImpl(encounterPath(encounterId), {
