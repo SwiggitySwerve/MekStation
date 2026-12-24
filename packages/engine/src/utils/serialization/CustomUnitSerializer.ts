@@ -107,7 +107,7 @@ import {
 } from './CustomUnitSerializer.sourceCells';
 import { sourceOnlyFacts } from './CustomUnitSerializer.sourceFacts';
 import { ARMOR_TYPE, ENGINE_TYPE } from './CustomUnitSerializer.tags';
-import { designQuirkFacts, sourceQuirkFields } from './designQuirks';
+import { carriedQuirkFacts, designQuirkFacts } from './designQuirks';
 import { cloneSerializedStructure } from './structureMetadata';
 
 const GYRO_TYPE = {
@@ -515,7 +515,6 @@ export function serializeCustomVehicleState(
     year: state.year,
     tonnage: state.tonnage,
     mulId: state.mulId,
-    ...sourceQuirkFields(state),
     ...savedSourceDefinition(state.sourceDefinition),
     techBase: state.techBase === TechBase.CLAN ? 'CLAN' : 'INNER_SPHERE',
     rulesLevel: savedRulesTag(state),
@@ -587,6 +586,7 @@ export function serializeCustomVehicleState(
       };
     }),
     ...editorArmorComponentFields(state),
+    ...carriedQuirkFacts(state),
     vehicleEditor,
   });
   return {
@@ -647,7 +647,6 @@ export function serializeCustomAerospaceState(
     year: state.year,
     tonnage: state.tonnage,
     mulId: state.mulId,
-    ...sourceQuirkFields(state),
     ...savedSourceDefinition(state.sourceDefinition),
     techBase: state.techBase === TechBase.CLAN ? 'CLAN' : 'INNER_SPHERE',
     rulesLevel: savedRulesTag(state),
@@ -683,6 +682,7 @@ export function serializeCustomAerospaceState(
       location: arc(mount.location),
       isRearMounted: mount.isRearMounted,
     })),
+    ...carriedQuirkFacts(state),
     aerospaceEditor,
   });
   return {

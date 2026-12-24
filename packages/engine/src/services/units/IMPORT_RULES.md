@@ -18,8 +18,8 @@ manipulators, mount flags and ordered equipment retain the current handler facts
 original native qualifiers and entity locations remain in the source snapshots.
 Projection does not decode additional native mount effects or replace handler
 movement/manipulator interpretation with converter semantics.
-Infantry uses `InfantryUnitHandler` and `projectInfantryDefinition`, extracted
-from the infantry editor-save branch without changing its output. Platoon
+Infantry uses `InfantryUnitHandler` and `projectInfantryDefinition`, shared
+with the infantry editor-save branch. Platoon
 composition, primary/secondary weapon declarations and per-squad secondary counts
 use that shared projection. `mapInfantryDefinition` remains the existing reverse
 projection into editor state. Native motive declarations, augmentations,
@@ -43,8 +43,8 @@ does not load are refused. The handler's construction diagnostics are retained
 and reported; they do not refuse the import.
 Other BLK families are unsupported.
 
-Capital custom records have a read-only lifecycle under O2 and the capital
-owner ruling: creation assigns a new identity at version 1, and subsequent
+Capital custom records have a read-only lifecycle: creation assigns a new
+identity at version 1, and subsequent
 construction updates, overwrites and history reverts are rejected by the shared
 repository write-access boundary. Both update and revert APIs return 403 with
 `READ_ONLY`. The check covers the persisted type, saved definition and proposed
@@ -114,7 +114,8 @@ file is chosen; when diagnostics exist it labels them construction issues and
 links to the saved unit for review.
 
 The mounted unit-library import entry reaches this API through `useUnitImport`
-and `CustomUnitApiService.importUnit`; source parsing remains owned by the API.
+(one unit) or `useUnitBatchImport` (several), and
+`CustomUnitApiService.importUnit`; source parsing remains owned by the API.
 Accepted definitions retain source text and parser metadata through repository
 persistence; the repository allocates a distinct custom identity. Existing name
 conflicts return 409 without overwriting saved units. The suggested name is the
@@ -125,32 +126,15 @@ The API does not authenticate caller-declared provenance as a pinned source.
 The source text is provenance of this import, not proof of upstream equivalence.
 `importMTF.test.ts` verifies pinned original bytes separately and exercises real
 SQLite persistence and shared definition reload. It does not establish complete
-MTF semantic or numerical parity. `importBLK.test.ts` verifies eight pinned
-original-byte vehicle fixtures and eight aerospace sources through real SQLite,
-the saved-unit API/client and shared definition reload, including pinned invalid
-designs with retained construction diagnostics. Aerospace covers fighters,
-conventional fighters, aerodyne/spheroid small craft and small/large FixedWingSupport.
-Eight original-byte battle armor sources cover IS/Clan, squad sizes 1/3/4/5/6,
-all five weight classes, biped/quad, jump/ground/UMU/VTOL, manipulators and AP
-mounts. The Water Elemental Mining Suit remains loadable with its armor-date
-diagnostic. A separately labelled **synthetic** modular-mount source supplements
-these fixtures: none of the 1,188 pinned sources encodes a modular mount in its
-equipment blocks. This synthetic case makes no claim of pinned modular coverage.
+MTF semantic or numerical parity. `importBLK.test.ts` does the same for pinned
+vehicle, aerospace, battle armor and infantry sources; it proves
+import/persistence preservation, not full native semantics or BV parity. No
+pinned battle armor source encodes a modular mount in its equipment blocks, so
+the modular-mount source there is synthetic. Construction-invalid sources (the
+Water Elemental Mining Suit, the Clan Mechanized Tracked Point (Laser)) remain
+loadable with their diagnostics.
 `importBLK.capital.test.ts` saves original sources of the four capital classes
 (one of them Mixed) and reopens them read-only as the catalog ship.
 
-Fourteen original-byte infantry fixtures cover Clan/IS, foot, jump, motorized,
-tracked, wheeled, hover, native Microcopter, Motorized SCUBA and Submarine,
-primary/secondary weapons, field guns/artillery, anti-Mek equipment, paratroops,
-marines, armor kits and augmentations. Every fixture persists through real SQLite
-and reloads through the saved-unit API/client and shared loader, retaining exact
-source snapshots and platoon composition. The Clan Mechanized Tracked Point
-(Laser) remains loadable with its `Maximum squad count is 4` diagnostic. This
-proves import/persistence preservation, not full native semantics or BV parity.
-
-The legacy `IMTFImporter` runtime-object interface and `MTFImportService` are
-retired under owner ruling O2. Their exports, singleton factories and
-`services.conversion.importer` registry entry are removed. No live caller used
-the service or its JSON helpers. MTF source import uses `importMTFDefinition`
-through `POST /api/units/import`; retirement changes no saved format or native
-import rule.
+MTF source import uses `importMTFDefinition` through `POST /api/units/import`.
+There is no `IMTFImporter` runtime-object interface or `MTFImportService`.

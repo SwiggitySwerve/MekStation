@@ -42,6 +42,11 @@ export interface ITimelineFilters {
     from: string;
     to: string;
   };
+  /** Filter by campaign date, as ISO days, both included */
+  campaignDates?: {
+    from?: string;
+    to?: string;
+  };
   /** Full-text search query */
   searchQuery?: string;
   /** Show only root events (no causedBy) */
@@ -103,6 +108,8 @@ export interface ITimelineActions {
   reset: () => void;
   /** Set page size */
   setPageSize: (size: number) => void;
+  /** Every event the filters match, loaded or not, most recent first */
+  readMatches: () => readonly IBaseEvent[];
 }
 
 /**
@@ -195,6 +202,38 @@ function applySearchFilter(
   });
 }
 
+/** The campaign day an event carries, if it belongs to one. */
+export function campaignDateOf(event: IBaseEvent): string | undefined {
+  const { campaignDate } = event.payload as { campaignDate?: unknown };
+  return typeof campaignDate === 'string' ? campaignDate : undefined;
+}
+
+/** Filters the event store does not know; a page is cut after them. */
+const filtersAfterQuery = ({
+  searchQuery,
+  campaignDates,
+}: ITimelineFilters): boolean =>
+  !!searchQuery || !!campaignDates?.from || !!campaignDates?.to;
+
+/** Every event these filters match, most recent first. */
+function readAllMatches(
+  eventStore: EventStoreService,
+  filters: ITimelineFilters,
+): readonly IBaseEvent[] {
+  const { events } = eventStore.query({
+    filters: toQueryFilters(filters),
+    sort: { field: 'sequence', direction: 'desc' },
+  });
+  const { from, to } = filters.campaignDates ?? {};
+  return applySearchFilter(events, filters.searchQuery ?? '').filter(
+    (event) => {
+      if (!from && !to) return true;
+      const date = campaignDateOf(event);
+      return !!date && (!from || date >= from) && (!to || date <= to);
+    },
+  );
+}
+
 // =============================================================================
 // Hook Implementation
 // =============================================================================
@@ -268,35 +307,30 @@ export function useEventTimeline(
         // Build query options
         const queryOptions: IEventQueryOptions = {
           filters: toQueryFilters(currentFilters),
-          // A search reads every match, not only the current page's.
-          pagination: currentFilters.searchQuery
-            ? undefined
-            : {
-                offset: currentPage * currentPageSize,
-                limit: currentPageSize,
-              },
+          pagination: {
+            offset: currentPage * currentPageSize,
+            limit: currentPageSize,
+          },
           sort: {
             field: 'sequence',
             direction: 'desc', // Most recent first
           },
         };
 
-        // Query the event store
-        let result: IEventQueryResult<IBaseEvent> =
-          eventStore.query(queryOptions);
+        let result: IEventQueryResult<IBaseEvent>;
 
-        // Apply full-text search if present (post-filter)
-        if (currentFilters.searchQuery) {
-          const filteredEvents = applySearchFilter(
-            result.events,
-            currentFilters.searchQuery,
-          );
+        if (filtersAfterQuery(currentFilters)) {
+          const matches = readAllMatches(eventStore, currentFilters);
+          const offset = currentPage * currentPageSize;
           result = {
-            ...result,
-            events: filteredEvents,
-            total: filteredEvents.length,
-            hasMore: false, // Search disables server-side pagination
+            events: matches.slice(offset, offset + currentPageSize),
+            total: matches.length,
+            hasMore: offset + currentPageSize < matches.length,
+            offset,
+            limit: currentPageSize,
           };
+        } else {
+          result = eventStore.query(queryOptions);
         }
 
         // Update state
@@ -388,6 +422,11 @@ export function useEventTimeline(
     setAllEvents([]);
   }, []);
 
+  const readMatches = useCallback(
+    () => readAllMatches(eventStore, filters),
+    [eventStore, filters],
+  );
+
   return {
     events,
     allEvents: infiniteScroll ? allEvents : events,
@@ -401,6 +440,7 @@ export function useEventTimeline(
     refresh,
     reset,
     setPageSize,
+    readMatches,
   };
 }
 

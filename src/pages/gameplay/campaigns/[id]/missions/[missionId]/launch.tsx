@@ -14,34 +14,17 @@ import { useRouter } from 'next/router';
  * preserved - spec scenario "non-co-op mission skips the picker and
  * launches directly").
  *
- * The picker publishes the local participation choice into the co-op
- * runtime session and subscribes to the other player's choice before
- * allowing the composed co-op encounter launch.
+ * `useMissionForces` holds who brings which force; the launch waits until
+ * every player has picked.
  */
-import React, {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 
-import type { CoopParticipationChoice } from '@/types/campaign/CoopCampaign';
-
+import {
+  coopMemberName,
+  useCoopParticipants,
+} from '@/components/campaign/coop/useCoopParticipants';
 import { selectRepairBay } from '@/lib/campaign/bays/campaignBaySelectors';
 import { battleToFight } from '@/lib/campaign/contracts/contractBattles';
-import { connectStoredCampaignSyncTransport } from '@/lib/campaign/coop/campaignSyncTransport';
-import {
-  boundCampaignSyncTransport,
-  followCampaignSyncSeat,
-  type ICampaignSyncSeat,
-} from '@/lib/campaign/coop/campaignSyncTransportSeat';
-import { readCoopCampaignToken } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
-import {
-  type ICoopParticipationRecord,
-  publishCoopParticipation,
-  subscribeCoopParticipation,
-} from '@/lib/campaign/coop/coopRuntimeSession';
 import { useDayAdvanceInFlight } from '@/lib/campaign/hooks/useDayAdvanceInFlight';
 import { buildMissionReadinessProjection } from '@/lib/campaign/readiness/missionReadinessProjection';
 import { useAssignedDesignAdmissions } from '@/lib/campaign/readiness/useAssignedDesignAdmissions';
@@ -53,37 +36,27 @@ import {
   useCampaignPageShell,
 } from '@/pages-modules/gameplay/campaigns/campaignPageShell';
 import {
+  type IMissionPlayer,
+  MissionForcesPanel,
+} from '@/pages-modules/gameplay/campaigns/MissionForcesPanel';
+import {
   battleKeyFromRouter,
   customizerResultFromRouter,
   missionKeyFromRouter,
-  rootForceForCampaign,
 } from '@/pages-modules/gameplay/campaigns/missionLaunchPage.helpers';
 import {
-  coopIdentity,
-  defaultParticipationChoice,
+  coopLaunchReadiness,
   hasCoopSession,
   launchMissionFromPage,
   missionForCampaign,
   nextRosterUnitSelection,
 } from '@/pages-modules/gameplay/campaigns/missionLaunchPage.launch';
 import {
-  participationRefusalMessage,
-  participationRefusalReason,
-} from '@/pages-modules/gameplay/campaigns/missionLaunchPage.participationRefusal';
-import {
   CoopMissionLaunchSurface,
   SinglePlayerMissionLaunchSurface,
 } from '@/pages-modules/gameplay/campaigns/missionLaunchPage.surfaces';
+import { useMissionForces } from '@/pages-modules/gameplay/campaigns/useMissionForces';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
-
-function launchSeat(
-  campaignId: string,
-  matchId: string,
-  role: 'host' | 'guest',
-): ICampaignSyncSeat | null {
-  const playerId = readCoopCampaignToken(matchId)?.playerId;
-  return playerId ? { matchId, campaignId, playerId, role } : null;
-}
 
 export default function CoopMissionLaunchPage(): React.ReactElement {
   const router = useRouter();
@@ -98,10 +71,18 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
   const dayAdvanceInFlight = useDayAdvanceInFlight();
   const campaign = shell.campaign;
   const readinessAuthority = useReadinessAuthority(campaign?.id, campaign);
-  const { localPlayerId, matchId, otherPlayerId } = coopIdentity(campaign);
-  const localForce = useMemo(
-    () => (campaign ? rootForceForCampaign(campaign) : null),
-    [campaign],
+  const {
+    matchId,
+    localPlayerId,
+    localPick,
+    records,
+    refusal,
+    unconfirmed,
+    choose,
+  } = useMissionForces(campaign, missionKey);
+  const isGameMaster = campaign?.coopSession?.mode === 'host';
+  const { list: members } = useCoopParticipants(
+    isGameMaster && matchId ? matchId : undefined,
   );
   const rosterUnits = useCampaignRosterStore((state) => state.units);
   const rosterPilots = useCampaignRosterStore((state) => state.pilots);
@@ -145,47 +126,12 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
     ],
   );
 
-  const [participationRecords, setParticipationRecords] = useState<
-    readonly ICoopParticipationRecord[]
-  >([]);
   const [launchError, setLaunchError] = useState<string | null>(null);
   const [isLaunching, setIsLaunching] = useState(false);
-
-  // Local player's pick: `deploy` is the canonical default so a host who
-  // never opens the picker still launches. Guests start at `command-hq` so
-  // the gating rule visibly fires until they pick.
-  const localDefault = defaultParticipationChoice(campaign);
-  const [localChoice, setLocalChoice] =
-    useState<CoopParticipationChoice>(localDefault);
-  // A replacement transport re-sends the choice current when it is seated.
-  const localChoiceRef = useRef(localChoice);
-  localChoiceRef.current = localChoice;
-  // The pick the server last accepted for this seat's verified player id.
-  // Null until an acceptance arrives, so a refusal never guesses a pick.
-  const [confirmedChoice, setConfirmedChoice] =
-    useState<CoopParticipationChoice | null>(null);
-  const confirmedChoiceRef = useRef(confirmedChoice);
-  confirmedChoiceRef.current = confirmedChoice;
-  const [participationRefusal, setParticipationRefusal] = useState<
-    string | null
-  >(null);
-  const handleLocalChoiceChange = useCallback(
-    (choice: CoopParticipationChoice) => {
-      setParticipationRefusal(null);
-      setLocalChoice(choice);
-    },
-    [],
-  );
 
   useEffect(() => {
     setSelectedRosterUnitIds(null);
   }, [campaignKey, missionKey]);
-
-  useEffect(() => {
-    confirmedChoiceRef.current = null;
-    setConfirmedChoice(null);
-    setParticipationRefusal(null);
-  }, [matchId, missionKey]);
 
   const handleToggleRosterUnit = useCallback(
     (unitId: string) => {
@@ -196,142 +142,60 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
     [readinessProjection.selectedRosterUnitIds],
   );
 
-  useEffect(() => {
-    if (!campaign?.coopSession || !matchId || !missionKey || !localForce) {
-      return;
-    }
-    const record: ICoopParticipationRecord = {
-      matchId,
-      missionId: missionKey,
-      playerId: localPlayerId,
-      role: campaign.coopSession.mode,
-      choice: localChoice,
-      force: localForce,
-    };
-    publishCoopParticipation(record);
-    connectStoredCampaignSyncTransport({
-      expectedCampaignId: campaign.id,
-      matchId,
-      role: campaign.coopSession.mode,
-      roomCode: campaign.coopSession.roomCode,
-    });
-    const seat = launchSeat(campaign.id, matchId, campaign.coopSession.mode);
-    (seat && boundCampaignSyncTransport(seat))?.sendParticipation({
-      missionId: missionKey,
-      forceId: localForce.id,
-      choice: localChoice,
-    });
-  }, [
-    campaign?.coopSession,
-    campaign?.id,
-    localChoice,
-    localForce,
-    localPlayerId,
-    matchId,
-    missionKey,
-  ]);
-
-  useEffect(() => {
-    if (!campaign?.coopSession || !matchId || !missionKey) {
-      setParticipationRecords([]);
-      return () => undefined;
-    }
-    const unsubscribeLocal = subscribeCoopParticipation(
-      matchId,
-      missionKey,
-      setParticipationRecords,
+  const others = useMemo<readonly IMissionPlayer[]>(() => {
+    const names = new Map(
+      (members?.participants ?? [])
+        .filter((member) => !member.isGameMaster)
+        .map((member) => [member.participantId, coopMemberName(member)]),
     );
-    connectStoredCampaignSyncTransport({
-      expectedCampaignId: campaign.id,
-      matchId,
-      role: campaign.coopSession.mode,
-      roomCode: campaign.coopSession.roomCode,
-    });
-    const seat = launchSeat(campaign.id, matchId, campaign.coopSession.mode);
-    // G2-RESEAT-1: A's listener is detached before B's is attached, so a
-    // late A frame publishes nothing; B is told the current choice once.
-    const stopFollowing = seat
-      ? followCampaignSyncSeat(seat, (transport, replaced) => {
-          const force = rootForceForCampaign(campaign);
-          if (replaced && force) {
-            transport.sendParticipation({
-              missionId: missionKey,
-              forceId: force.id,
-              choice: localChoiceRef.current,
-            });
-          }
-          return transport.onFrame((message) => {
-            const refused =
-              message.kind === 'Error'
-                ? participationRefusalReason(message, matchId)
-                : null;
-            if (refused) {
-              // Only a pick the server accepted for this seat is restored.
-              const confirmed = confirmedChoiceRef.current;
-              setParticipationRefusal(
-                participationRefusalMessage(refused, confirmed),
-              );
-              if (confirmed && confirmed !== localChoiceRef.current) {
-                localChoiceRef.current = confirmed;
-                setLocalChoice(confirmed);
-              }
-              return;
-            }
-            if (
-              message.kind === 'CampaignParticipation' &&
-              message.matchId === matchId &&
-              message.playerId === seat.playerId &&
-              message.participation.missionId === missionKey
-            ) {
-              confirmedChoiceRef.current = message.participation.choice;
-              setConfirmedChoice(message.participation.choice);
-            }
-            if (
-              message.kind !== 'CampaignParticipation' ||
-              message.matchId !== matchId ||
-              message.participation.missionId !== missionKey
-            ) {
-              return;
-            }
-            const force = campaign.forces.get(message.participation.forceId);
-            if (!force) {
-              return;
-            }
-            publishCoopParticipation({
-              matchId: message.matchId,
-              missionId: message.participation.missionId,
-              playerId: message.playerId,
-              role: message.role,
-              choice: message.participation.choice,
-              force,
-            });
-          });
-        })
-      : () => undefined;
-    return () => {
-      unsubscribeLocal();
-      stopFollowing();
-    };
-  }, [campaign, matchId, missionKey]);
-
-  const otherRecord = useMemo(
+    const picked = records.filter(
+      (record) => record.playerId !== localPlayerId,
+    );
+    for (const record of picked)
+      if (!names.has(record.playerId))
+        names.set(
+          record.playerId,
+          record.role === 'host' ? 'The Game Master' : 'The Other Player',
+        );
+    return Array.from(names, ([playerId, name]) => ({
+      playerId,
+      name,
+      record: picked.find((record) => record.playerId === playerId),
+    }));
+  }, [localPlayerId, members, records]);
+  const readiness = coopLaunchReadiness([
+    localPick.choice,
+    ...others.map((player) => player.record?.choice),
+  ]);
+  const contributions = useMemo(
     () =>
-      participationRecords.find((entry) => entry.playerId === otherPlayerId),
-    [otherPlayerId, participationRecords],
+      campaign && readiness.allChosen
+        ? [
+            {
+              playerId: localPlayerId,
+              role: campaign.coopSession?.mode ?? 'host',
+              ...localPick,
+            },
+            ...others.flatMap((player) => player.record ?? []),
+          ].flatMap(({ playerId, role, choice, forceId }) => {
+            const force = forceId ? campaign.forces.get(forceId) : undefined;
+            return force
+              ? [{ playerId, role, participation: choice, force }]
+              : [];
+          })
+        : undefined,
+    [campaign, localPick, localPlayerId, others, readiness.allChosen],
   );
-  const otherChoice = otherRecord?.choice;
 
   const handleLaunch = useCallback(async () => {
     await launchMissionFromPage({
       campaign,
       campaignKey,
-      localChoice,
-      localForce,
-      localPlayerId,
+      contributions,
+      localChoice: localPick.choice,
       matchId,
       missionKey,
       battleKey,
-      otherRecord,
       readinessProjection,
       router,
       setIsLaunching,
@@ -341,13 +205,11 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
   }, [
     campaign,
     campaignKey,
-    localChoice,
-    localForce,
-    localPlayerId,
+    contributions,
+    localPick.choice,
     matchId,
     missionKey,
     battleKey,
-    otherRecord,
     readinessProjection,
     router,
     store,
@@ -388,16 +250,27 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
       dayAdvanceInFlight={dayAdvanceInFlight}
       launchError={launchError}
       loadedCampaign={loadedCampaign}
-      localChoice={localChoice}
       missionDisplayName={missionDisplayName}
-      onClearLaunchError={() => setLaunchError(null)}
       onLaunch={handleLaunch}
-      onLocalChoiceChange={handleLocalChoiceChange}
-      otherChoice={otherChoice}
-      participationRefusal={participationRefusal}
-      participationUnconfirmed={
-        participationRefusal !== null && confirmedChoice !== localChoice
-      }
-    />
+      readiness={readiness}
+      waitingFor={others.find((player) => !player.record)?.name}
+      participationRefusal={refusal}
+      participationUnconfirmed={unconfirmed}
+    >
+      <MissionForcesPanel
+        campaignId={loadedCampaign.id}
+        forces={Array.from(loadedCampaign.forces.values()).filter(
+          (force) => force.unitIds.length > 0,
+        )}
+        localPlayerId={localPlayerId}
+        localPick={localPick}
+        others={others}
+        isGameMaster={isGameMaster}
+        onChoose={(playerId, pick) => {
+          setLaunchError(null);
+          choose(playerId, pick);
+        }}
+      />
+    </CoopMissionLaunchSurface>
   );
 }

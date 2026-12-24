@@ -1,8 +1,6 @@
 /**
  * Coordinate-seeded random stream for decorative tabletop scenery. Visual
  * only: no game rule, simulation or replay ever reads these values.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 
 export interface ISceneryRandom {

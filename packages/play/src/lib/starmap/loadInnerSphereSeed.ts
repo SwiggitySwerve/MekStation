@@ -11,12 +11,11 @@
 
 import { type IStarSystem, isStarSystem } from '@/types/starmap/StarSystem';
 
-// Import the JSON at build time. Next.js bundles JSON imports through
-// the standard webpack json-loader — the seed dataset travels with the
-// app bundle (no network fetch at runtime). The file lives under
-// packages/play/src/lib/starmap/seed/ (NOT public/data/) so the broad `data/`
-// gitignore rule for the local SQLite database doesn't accidentally
-// suppress it.
+// Import the JSON at build time. Next.js bundles JSON imports, so the seed
+// dataset travels with the app bundle (no network fetch at runtime). The file
+// lives under packages/play/src/lib/starmap/seed/ (NOT public/data/) so the
+// broad `data/` gitignore rule for the local SQLite database doesn't
+// accidentally suppress it.
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 import seedJson from './seed/inner-sphere-seed.json';
 
@@ -78,6 +77,26 @@ export function loadInnerSphereSeed(): {
   }
 
   return { systems: validated, meta: raw._meta };
+}
+
+let idByIdOrName: ReadonlyMap<string, string> | undefined;
+
+function seedIdByIdOrName(): ReadonlyMap<string, string> {
+  idByIdOrName ??= new Map(
+    loadInnerSphereSeed().systems.flatMap(({ id, name }) => [
+      [name, id],
+      [id, id],
+    ]),
+  );
+  return idByIdOrName;
+}
+
+/**
+ * The map id of a system named by its id or its display name; contracts are
+ * saved with the name. Undefined when the map does not have it.
+ */
+export function resolveSystemId(idOrName: string): string | undefined {
+  return seedIdByIdOrName().get(idOrName);
 }
 
 /**

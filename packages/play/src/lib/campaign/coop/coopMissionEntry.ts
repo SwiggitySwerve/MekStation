@@ -5,6 +5,8 @@
  * learns its seat and side only from the server's metadata for that id,
  * read with the player's own co-op bearer; the route's campaign and
  * mission are expectations checked against it, never a source of role.
+ * A player who did not deploy is at command HQ; the host, who is the game
+ * master, gets the battle itself to watch.
  */
 import { z } from 'zod';
 
@@ -40,7 +42,8 @@ export type CoopMissionEntry =
       readonly matchId: string;
       readonly playerId: string;
       readonly hostPlayerId: string;
-      readonly localSide: GameSide;
+      /** Absent for a game master who deployed nothing and only watches. */
+      readonly localSide?: GameSide;
       /** Who deployed each unit, for the units the server names an owner. */
       readonly unitOwners?: UnitOwners;
     }
@@ -107,7 +110,13 @@ export function resolveCoopMissionEntry(
   if (meta.status === 'completed') return { kind: 'completed' };
   if (meta.status !== 'active') return refused('unavailable');
   if (!mission.deployingPlayerIds.includes(expected.playerId)) {
-    return { kind: 'command-hq' };
+    if (meta.hostPlayerId !== expected.playerId) return { kind: 'command-hq' };
+    return {
+      kind: 'tactical',
+      matchId: meta.matchId,
+      playerId: expected.playerId,
+      hostPlayerId: meta.hostPlayerId,
+    };
   }
   const assigned = meta.sideAssignments.find(
     (assignment) => assignment.playerId === expected.playerId,

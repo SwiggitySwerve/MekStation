@@ -8,6 +8,10 @@ import type { StoreEquipmentActions } from '@/unit-editor/equipmentStoreActions'
  * Parallels the UnitState interface for BattleMechs but with vehicle-specific properties.
  */
 import type { UnitIdentityActions } from '@/unit-editor/unitStoreIdentityActions';
+import type {
+  ICarriedQuirks,
+  IUnitQuirkActions,
+} from '@/utils/serialization/designQuirks';
 
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import {
@@ -141,7 +145,8 @@ export interface VehicleState
     IVehicleAllowanceSourceContext,
     IUnitSaveMetadata,
     IUnitTechBaseIdentity,
-    IUnitPublicationSource {
+    IUnitPublicationSource,
+    ICarriedQuirks {
   // =========================================================================
   // Identity
   // =========================================================================
@@ -316,10 +321,6 @@ export interface VehicleState
   // Metadata
   // =========================================================================
 
-  /** The library design's quirks, for the record sheet; no editor changes them. */
-  quirks?: string[];
-  weaponQuirks?: Record<string, string[]>;
-
   /** Has unsaved changes */
   isModified: boolean;
 
@@ -340,6 +341,7 @@ export interface VehicleState
 export interface VehicleActions
   extends
     UnitIdentityActions<VehicleState>,
+    IUnitQuirkActions,
     StoreEquipmentActions<
       VehicleLocation | VTOLLocation,
       [isTurretMounted?: boolean],

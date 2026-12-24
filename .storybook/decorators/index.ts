@@ -1,4 +1,3 @@
-export { DndDecorator } from './DndDecorator';
 export { ThemeDecorator } from './ThemeDecorator';
 export { NextRouterDecorator, MockRouterProvider } from './NextRouterDecorator';
 export {

@@ -1,4 +1,8 @@
-import type { IHexCoordinate, IHexGrid } from '@/types/gameplay';
+import type {
+  IHexCoordinate,
+  IHexGrid,
+  IPhysicalDisplacement,
+} from '@/types/gameplay';
 import type { IFallDrop } from '@/types/gameplay/GameSessionStateTypes';
 
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
@@ -67,4 +71,16 @@ export function displacementFallDrop(
   return standing - destination.elevation > 1
     ? fallDropBetween(grid, from, to)
     : undefined;
+}
+
+/** The drop of a shove that ends in a fall, two levels or more. */
+export function shoveDrop(
+  { from, reason, to, unitId }: IPhysicalDisplacement,
+  attackerId: string,
+  grid: IHexGrid,
+): IFallDrop | undefined {
+  const shoved = unitId !== attackerId || reason === 'charge_miss';
+  if (!shoved || reason === 'break-grapple' || reason === 'domino_step_out')
+    return undefined;
+  return displacementFallDrop(grid, from, to);
 }

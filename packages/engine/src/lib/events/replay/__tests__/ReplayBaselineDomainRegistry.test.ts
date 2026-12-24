@@ -24,8 +24,8 @@ import { UnsupportedReplayHistoryError } from '../ReplaySchemaRegistry';
 
 // Pinned to the CURRENT union heads - a new discriminant rewrites a
 // number here, not a title (the migration-head retitle law).
-const CAMPAIGN_COUNT = 9;
-const COMBAT_COUNT = 87;
+const CAMPAIGN_COUNT = 11;
+const COMBAT_COUNT = 89;
 
 describe('complete replay baseline domain registry', () => {
   const registry = createReplayBaselineDomainRegistry();

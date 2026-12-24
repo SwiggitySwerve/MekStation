@@ -14,6 +14,7 @@ import type {
 import { MovementType } from '@/types/gameplay';
 import { coordToKey, hexDistance, hexEquals } from '@/utils/gameplay/hexMath';
 
+import { backwardStep, oppositeFacing } from './backwardMove';
 import {
   movementCostContextForStep,
   resolveMovementCostContextForCapability,
@@ -52,6 +53,8 @@ interface IDecomposeMovementInput {
   readonly movementType: MovementType;
   readonly mpUsed: number;
   readonly path?: readonly IHexCoordinate[];
+  /** The whole move goes backwards (see `backwardMove.ts`). */
+  readonly backward?: boolean;
   readonly grid?: IHexGrid;
   readonly movementCapability?: IMovementCapability;
   readonly startedProne?: boolean;
@@ -71,9 +74,30 @@ interface IGroundDecompositionState {
   turnsAreFreeBeforeFirstHex: boolean;
 }
 
+/** A backward move as it is planned: forwards, with the facings reversed. */
+function travelInput<
+  T extends Pick<
+    IDecomposeMovementInput,
+    'backward' | 'fromFacing' | 'toFacing'
+  >,
+>(input: T): T {
+  return input.backward
+    ? {
+        ...input,
+        backward: false,
+        fromFacing: oppositeFacing(input.fromFacing),
+        toFacing: oppositeFacing(input.toFacing),
+      }
+    : input;
+}
+
 export function decomposeMovementSteps(
   input: IDecomposeMovementInput,
 ): IMovementDecomposition {
+  if (input.backward) {
+    const planned = decomposeMovementSteps(travelInput(input));
+    return { ...planned, steps: planned.steps.map(backwardStep) };
+  }
   const netDisplacement = hexDistance(input.from, input.to);
 
   if (
@@ -214,7 +238,7 @@ export function resolveDecompositionMpUsedForLateralShift(
   ) {
     return input.mpUsed;
   }
-  return canDecomposeLateralStep(input)
+  return canDecomposeLateralStep(travelInput(input))
     ? Math.max(0, input.mpUsed - reservedCost)
     : input.mpUsed;
 }

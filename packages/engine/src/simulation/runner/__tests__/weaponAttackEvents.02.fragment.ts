@@ -71,7 +71,7 @@ it('LB-X slug mode resolves as a single projectile hit', () => {
   const result = runPhaseWithResult({
     state,
     weaponsByUnit,
-    botPlayer: new ScriptedAttackAI(weapon.id, 'slug'),
+    botPlayer: new ScriptedAttackAI(weapon.id, 'Direct'),
   });
 
   const resolved = result.events.find(
@@ -96,7 +96,7 @@ it('LB-X cluster mode rolls cluster hits and exposes projectile count', () => {
   const result = runPhaseWithResult({
     state,
     weaponsByUnit,
-    botPlayer: new ScriptedAttackAI(weapon.id, 'cluster'),
+    botPlayer: new ScriptedAttackAI(weapon.id, 'Cluster'),
   });
 
   const resolved = result.events.find(

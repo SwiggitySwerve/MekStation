@@ -83,6 +83,8 @@ export const REPLAY_INPUT_PROVENANCE_MANIFEST = {
   // no randomness, catalog, or clock feeds it.
   ParticipantRemoved: NONE,
   CampaignMissionLaunched: NONE,
+  MissionForceChosen: NONE,
+  BattleResultRecorded: NONE,
   CampaignSnapshotPublished: provenance({ catalogRules: ['state'] }),
 
   // Combat lifecycle / initiative.
@@ -111,6 +113,7 @@ export const REPLAY_INPUT_PROVENANCE_MANIFEST = {
   [GameEventType.UnitOrderGiven]: NONE,
   [GameEventType.EquipmentSwitched]: NONE,
   [GameEventType.BlueShieldChecked]: NONE,
+  [GameEventType.RadicalHeatSinksChecked]: NONE,
   [GameEventType.FacingChanged]: NONE,
 
   // Combat ranged / indirect.
@@ -134,6 +137,9 @@ export const REPLAY_INPUT_PROVENANCE_MANIFEST = {
     randomness: ['roll', 'projectilesIntercepted'],
   }),
   [GameEventType.DesignatorMarkerApplied]: provenance({ time: ['turn'] }),
+  [GameEventType.WeaponJamChanged]: provenance({
+    randomness: ['roll', 'jammed'],
+  }),
 
   // Combat damage / heat / critical.
   [GameEventType.DamageApplied]: provenance({ randomness: ['location'] }),

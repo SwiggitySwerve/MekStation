@@ -178,10 +178,11 @@ export default function EncounterDetailPage(): React.ReactElement {
   }
 
   const canLaunch = validation?.valid === true;
-  // A hosted co-op mission is fought on the server; this page never
-  // starts a local battle for it, whatever its local status says.
+  // A hosted co-op mission is fought on the server; this page never sets up
+  // or starts a local battle for it, whatever its local status says.
+  const isHostedMission = isCoopMissionMatchId(encounter.gameSessionId);
   const isBattleLocked =
-    isCoopMissionMatchId(encounter.gameSessionId) ||
+    isHostedMission ||
     encounter.status === EncounterStatus.Launched ||
     encounter.status === EncounterStatus.Completed;
   const rawForceIds = getEncounterRawForceIds(encounterId);
@@ -212,45 +213,47 @@ export default function EncounterDetailPage(): React.ReactElement {
         routeCampaignId={campaignId}
         routeMissionId={missionId}
       />
-      <EncounterDetailBody
-        encounter={encounter}
-        encounterId={encounterId}
-        playerSelectionHref={buildEncounterForceSelectionHref(
-          encounterId,
-          'player',
-          routeIdentity,
-        )}
-        opponentSelectionHref={buildEncounterForceSelectionHref(
-          encounterId,
-          'opponent',
-          routeIdentity,
-        )}
-        quickSimHref={buildEncounterQuickSimHref(encounterId, routeIdentity)}
-        validation={validation}
-        template={template}
-        error={error}
-        canLaunch={canLaunch}
-        isBattleLocked={isBattleLocked}
-        rawForceIds={rawForceIds}
-        quickResolve={quickResolve}
-        quickResolveResult={quickResolveResult}
-        showDeleteConfirm={showDeleteConfirm}
-        showGenerateModal={showGenerateModal}
-        onCancelDelete={() => setShowDeleteConfirm(false)}
-        onConfirmDelete={handleDelete}
-        onOpenGenerateModal={() => setShowGenerateModal(true)}
-        onCloseGenerateModal={() => setShowGenerateModal(false)}
-        onGenerateScenario={handleGenerateScenario}
-        onDeleteRequest={() => setShowDeleteConfirm(true)}
-        onQuickResolveComplete={(result) => {
-          handleQuickResolveComplete(
-            result,
+      {!isHostedMission && (
+        <EncounterDetailBody
+          encounter={encounter}
+          encounterId={encounterId}
+          playerSelectionHref={buildEncounterForceSelectionHref(
             encounterId,
-            setQuickResolveResult,
-            showToast,
-          );
-        }}
-      />
+            'player',
+            routeIdentity,
+          )}
+          opponentSelectionHref={buildEncounterForceSelectionHref(
+            encounterId,
+            'opponent',
+            routeIdentity,
+          )}
+          quickSimHref={buildEncounterQuickSimHref(encounterId, routeIdentity)}
+          validation={validation}
+          template={template}
+          error={error}
+          canLaunch={canLaunch}
+          isBattleLocked={isBattleLocked}
+          rawForceIds={rawForceIds}
+          quickResolve={quickResolve}
+          quickResolveResult={quickResolveResult}
+          showDeleteConfirm={showDeleteConfirm}
+          showGenerateModal={showGenerateModal}
+          onCancelDelete={() => setShowDeleteConfirm(false)}
+          onConfirmDelete={handleDelete}
+          onOpenGenerateModal={() => setShowGenerateModal(true)}
+          onCloseGenerateModal={() => setShowGenerateModal(false)}
+          onGenerateScenario={handleGenerateScenario}
+          onDeleteRequest={() => setShowDeleteConfirm(true)}
+          onQuickResolveComplete={(result) => {
+            handleQuickResolveComplete(
+              result,
+              encounterId,
+              setQuickResolveResult,
+              showToast,
+            );
+          }}
+        />
+      )}
     </PageLayout>
   );
 }

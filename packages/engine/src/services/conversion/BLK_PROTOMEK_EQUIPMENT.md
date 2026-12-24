@@ -47,7 +47,7 @@ MegaMek at `48fcb2f64a1b3f2d575707ce5653dad64927b587` supplies the contract:
   Main Gun is skipped without a mount. It strips size, uppercase `(R)` and
   shot-count syntax in that order. Unknown equipment does not enable the effect.
 - The source loader never reads the separate `myomerbooster` tag. MekStation
-  now follows that rule for every accepted spelling. Direct typed/store flags
+  follows that rule for every accepted spelling. Direct typed/store flags
   remain explicit and are not silently migrated.
 
 The alias `Supercharger (Clan)` collides with the loader's shot-count syntax
@@ -83,11 +83,10 @@ Case-variant equipment blocks use the first retained block, including an empty
 one. Identically spelled duplicate tags are already overwritten by the shared
 parser; their original order is unavailable here and remains a source gap.
 
-This change does not resolve canonical equipment IDs, rewrite source names,
+The adapter does not resolve canonical equipment IDs, rewrite source names,
 remap Body into a faithful persisted mount, calculate equipment mass or cost,
-validate legality or model damaged/disabled mounts. The existing handler's cost
-and BV consumers observe the corrected flag; full numerical parity is open.
-The 86 pinned source exports retain their existing bytes and effects.
+validate legality or model damaged/disabled mounts. The handler's cost
+and BV consumers observe the flag; full numerical parity is open.
 The export boundary rejects a booster flag that disagrees with the emitted
 equipment. This preserves the input and returns diagnostics with no content;
 it does not add or remove equipment or modify a saved design. Both enabling a
@@ -109,9 +108,9 @@ escaping for embedded lines or tags, which could change the effect on reload.
 Unknown omitted locations cannot enable the exported booster. The vehicle
 turret and aerospace arc projections have different rules and remain separate.
 
-Successful exports keep their existing bytes. This guard does not resolve
+The export guard does not resolve
 equipment IDs, prove full mount preservation, or complete production import,
 editing or persistence. Later mount editing must produce consistent equipment
 and flags; rejection alone is not a complete user workflow. Native BLK derives
 Run from Walk and equipment, so it cannot preserve arbitrary legacy stored
-flank values. That save-migration/export policy remains separate and unproven.
+flank values. That save-migration/export policy is separate and unproven.

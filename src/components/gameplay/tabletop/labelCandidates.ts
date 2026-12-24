@@ -2,8 +2,6 @@
  * Tag candidates for one unit, in fallback order (full name on a normal
  * plate, full on a compact plate, abbreviation, bare chip), and the keep-out
  * pass that prefers named slots clear of the movement cost chips.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 import {
   LABEL_PLATE_COMPACT,

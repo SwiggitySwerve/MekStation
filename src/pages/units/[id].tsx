@@ -1,5 +1,5 @@
 import { useRouter } from 'next/router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import type { UnitData } from '@/pages-modules/units/detail.types';
 
@@ -20,6 +20,18 @@ import {
 import { SavedDesignEligibility } from '@/components/units/SavedDesignEligibility';
 import { UnitDesignDownloads } from '@/components/units/UnitDesignDownloads';
 import { UnitQuirkSummary } from '@/components/units/UnitQuirkSummary';
+import {
+  useRestoreVersion,
+  useVersionHistory,
+  useViewedVersion,
+} from '@/components/units/useVersionHistory';
+import { VersionHistory } from '@/components/units/VersionHistory';
+import { VersionHistoryRestoreDialog } from '@/components/units/VersionHistoryRestoreDialog';
+import {
+  VersionHistoryOutcome,
+  VersionHistoryViewNotice,
+} from '@/components/units/VersionHistoryViewNotice';
+import { buildDesignCompareHref } from '@/pages-modules/compare/designCompareRoute';
 import { getUnitTypeDisplay } from '@/pages-modules/units/detail.constants';
 import {
   CubeIcon,
@@ -34,11 +46,18 @@ import {
 } from '@/pages-modules/units/detail.parse';
 import { OpenDesignButton } from '@/pages-modules/units/OpenDesignButton';
 import { UnitComparisonLink } from '@/pages-modules/units/UnitComparisonLink';
+import { isReadOnlyUnitDefinition } from '@/services/units/unitLoaderService/definitionTypes';
 import { unitTechFields, unitTechLabel } from '@/utils/unit/unitTechLabel';
 
 type BadgeVariant = React.ComponentProps<typeof Badge>['variant'];
 
-function UnitHeaderActions({ unit }: { readonly unit: UnitData }) {
+function UnitHeaderActions({
+  unit,
+  isOldVersion,
+}: {
+  readonly unit: UnitData;
+  readonly isOldVersion: boolean;
+}) {
   const typeDisplay = getUnitTypeDisplay(unit.unitType);
 
   return (
@@ -52,12 +71,15 @@ function UnitHeaderActions({ unit }: { readonly unit: UnitData }) {
         <Badge variant="muted">{unit.rulesLevel.replace(/_/g, ' ')}</Badge>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <OpenDesignButton
-          source="custom"
-          id={unit.id}
-          family={unit.parsedData.family}
-          unitType={unit.unitType}
-        />
+        {/* The editor opens the current version, so an old one has no button. */}
+        {!isOldVersion && (
+          <OpenDesignButton
+            source="custom"
+            id={unit.id}
+            family={unit.parsedData.family}
+            unitType={unit.unitType}
+          />
+        )}
         <UnitComparisonLink
           source="custom"
           id={unit.id}
@@ -234,42 +256,66 @@ export default function CustomUnitDetailPage(): React.ReactElement {
   return <SavedUnitDetail key={id} id={id} />;
 }
 
+/** The library's current record for `id`, or the reason the page shows. */
+async function loadSavedUnit(
+  id: string,
+  signal?: AbortSignal,
+): Promise<UnitData | string> {
+  const response = await fetch(`/api/units/custom/${encodeURIComponent(id)}`, {
+    signal,
+  });
+  const data = (await response.json()) as UnitData & { error?: string };
+  if (!response.ok || !data.chassis || data.id !== id) {
+    return data.error || 'Unit not found';
+  }
+  // A saved support vehicle without a known motion type has no class
+  // (the owner throws, 3.2.9): the caller shows the error state.
+  resolveWeightClass(data);
+  return data;
+}
+
 function SavedUnitDetail({ id }: { readonly id: string }): React.ReactElement {
   const router = useRouter();
   const [unit, setUnit] = useState<UnitData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const mounted = useRef(true);
 
   useEffect(() => {
+    mounted.current = true;
     const controller = new AbortController();
 
-    async function fetchUnit() {
-      try {
-        const response = await fetch(
-          `/api/units/custom/${encodeURIComponent(id)}`,
-          { signal: controller.signal },
-        );
-        const data = (await response.json()) as UnitData & { error?: string };
-
+    loadSavedUnit(id, controller.signal)
+      .then((result) => {
         if (controller.signal.aborted) return;
-        if (response.ok && data.chassis && data.id === id) {
-          // A saved support vehicle without a known motion type has no class
-          // (the owner throws, 3.2.9): the catch below shows the error state.
-          resolveWeightClass(data);
-          setUnit(data);
-        } else {
-          setError(data.error || 'Unit not found');
-        }
-      } catch {
+        if (typeof result === 'string') setError(result);
+        else setUnit(result);
+      })
+      .catch(() => {
         if (!controller.signal.aborted) setError('Failed to load unit');
-      } finally {
+      })
+      .finally(() => {
         if (!controller.signal.aborted) setLoading(false);
-      }
-    }
-
-    void fetchUnit();
-    return () => controller.abort();
+      });
+    return () => {
+      mounted.current = false;
+      controller.abort();
+    };
   }, [id]);
+
+  const currentHref = `/units/${encodeURIComponent(id)}`;
+  /** Shows the version a restore just made, on the page's plain address. */
+  const reloadAfterRestore = async () => {
+    const result = await loadSavedUnit(id);
+    if (typeof result === 'string') throw new Error(result);
+    if (!mounted.current) return;
+    setUnit(result);
+    if (router.query.version !== undefined) void router.replace(currentHref);
+  };
+
+  const viewed = useViewedVersion(id, unit, router.query.version);
+  const history = useVersionHistory(id, unit?.currentVersion);
+  const restore = useRestoreVersion(id, reloadAfterRestore);
 
   if (loading) {
     return <PageLoading message="Loading unit data..." />;
@@ -286,19 +332,13 @@ function SavedUnitDetail({ id }: { readonly id: string }): React.ReactElement {
     );
   }
 
+  const { isOldVersion, oldVersion, shown } = viewed;
+  const canRestore = !(
+    isReadOnlyUnitDefinition(unit) || isReadOnlyUnitDefinition(unit.parsedData)
+  );
+
   const unitName = `${unit.chassis} ${unit.variant}`;
-  const {
-    engine,
-    movement,
-    armor,
-    totalArmor,
-    equipment,
-    heatSinks,
-    structure,
-    quirks,
-    weaponQuirks,
-    role,
-  } = parseUnitFields(unit);
+  const fields = shown ? parseUnitFields(shown) : undefined;
 
   const breadcrumbs = [
     { label: 'Home', href: '/' },
@@ -310,48 +350,85 @@ function SavedUnitDetail({ id }: { readonly id: string }): React.ReactElement {
     <PageLayout
       title={unitName}
       subtitle={
-        role
-          ? `Role: ${role}`
-          : `${unit.tonnage} tons • ${unitTechLabel(unitTechFields(unit.techBase))}`
+        fields?.role
+          ? `Role: ${fields.role}`
+          : shown
+            ? `${shown.tonnage} tons • ${unitTechLabel(unitTechFields(shown.techBase))}`
+            : undefined
       }
       backLink="/units"
       backLabel="Back to Custom Units"
       breadcrumbs={breadcrumbs}
     >
-      <UnitHeaderActions unit={unit} />
-      <div className="mb-6 grid gap-4 md:grid-cols-2">
-        <SavedDesignEligibility
-          designId={unit.id}
-          version={unit.currentVersion}
-          onReload={() => router.reload()}
+      <VersionHistoryOutcome message={restore.outcome} />
+      {isOldVersion && (
+        <VersionHistoryViewNotice
+          requested={String(router.query.version)}
+          viewed={viewed}
+          currentVersion={unit.currentVersion}
+          currentHref={currentHref}
+          onRestore={canRestore ? restore.ask : undefined}
         />
-        <Card variant="dark">
-          <CardSection title="Design file" />
-          <UnitDesignDownloads unit={unit} />
-        </Card>
-      </div>
+      )}
+      {shown && fields && (
+        <>
+          <UnitHeaderActions unit={shown} isOldVersion={isOldVersion} />
+          {!isOldVersion && (
+            <div className="mb-6 grid gap-4 md:grid-cols-2">
+              <SavedDesignEligibility
+                designId={unit.id}
+                version={unit.currentVersion}
+                onReload={() => router.reload()}
+              />
+              <Card variant="dark">
+                <CardSection title="Design file" />
+                <UnitDesignDownloads unit={unit} />
+              </Card>
+            </div>
+          )}
 
-      <StatGrid cols={2} className="mb-6">
-        <PhysicalPropertiesCard
-          unit={unit}
-          structure={structure}
-          engine={engine}
-        />
-        <MovementCard movement={movement} />
-      </StatGrid>
+          <StatGrid cols={2} className="mb-6">
+            <PhysicalPropertiesCard
+              unit={shown}
+              structure={fields.structure}
+              engine={fields.engine}
+            />
+            <MovementCard movement={fields.movement} />
+          </StatGrid>
 
-      <StatGrid cols={2} className="mb-6">
-        <ArmorCard armor={armor} totalArmor={totalArmor} />
-        <HeatManagementCard heatSinks={heatSinks} />
-      </StatGrid>
+          <StatGrid cols={2} className="mb-6">
+            <ArmorCard armor={fields.armor} totalArmor={fields.totalArmor} />
+            <HeatManagementCard heatSinks={fields.heatSinks} />
+          </StatGrid>
 
-      <EquipmentCard equipment={equipment} />
-      <UnitQuirkSummary
-        quirks={quirks}
-        weaponQuirks={weaponQuirks}
-        className="mb-6"
+          <EquipmentCard equipment={fields.equipment} />
+          <UnitQuirkSummary
+            quirks={fields.quirks}
+            weaponQuirks={fields.weaponQuirks}
+            className="mb-6"
+          />
+          <UnitInformationCard unit={shown} />
+        </>
+      )}
+      <VersionHistory
+        history={history.state}
+        onRetry={history.retry}
+        currentVersion={unit.currentVersion}
+        viewingVersion={oldVersion}
+        viewHref={(version) => `${currentHref}?version=${version}`}
+        compareHref={(version) =>
+          buildDesignCompareHref(
+            { id: unit.id, version: unit.currentVersion },
+            { kind: 'custom', id: unit.id, version },
+          )
+        }
+        canRestore={canRestore}
+        onRestore={restore.ask}
       />
-      <UnitInformationCard unit={unit} />
+      <VersionHistoryRestoreDialog
+        restore={restore}
+        currentVersion={unit.currentVersion}
+      />
     </PageLayout>
   );
 }

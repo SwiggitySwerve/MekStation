@@ -1,8 +1,6 @@
 /**
  * Anchor-slot geometry for tabletop tags: the slot order, each slot's rect
  * around a model box, viewport containment and the leader back to the model.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 import {
   DEFAULT_LABEL_MODEL_BOUNDS,

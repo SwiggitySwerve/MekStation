@@ -3,14 +3,18 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IContractBattle } from '@/types/campaign/ContractBattle';
 
 import { Faction, getRAT } from '@/constants/scenario/rats';
+import { coopMissionMatchConfig } from '@/lib/campaign/coop/coopMissionMatchConfig';
 import { materializeCampaignMissionEncounter } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter';
 import { readyCanonicalCatalog } from '@/lib/campaign/readiness/canonicalCatalogAdmission';
+import { buildGameConfigFromEncounter } from '@/services/encounter/encounterToGameSession';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { createContract } from '@/types/campaign/Mission';
 import { CombatRole } from '@/types/campaign/scenario/scenarioTypes';
+import { EncounterStatus, type IEncounter } from '@/types/encounter';
 import { Era } from '@/types/temporal/Era';
 
 import { selectBattleOpponents } from '../battleOpponents';
+import { battleSetup } from '../buildEncounterFromScenario';
 
 const BATTLE: IContractBattle = {
   id: 'scn-1',
@@ -18,7 +22,14 @@ const BATTLE: IContractBattle = {
   role: CombatRole.FRONTLINE,
   enemy: 'Kurita',
   scenarioType: 'probe',
-  conditions: { weather: 'fog' },
+  conditions: {
+    light: 'dusk',
+    weather: 'fog',
+    wind: 'strong',
+    gravity: 0.8,
+    temperature: 11,
+    atmosphere: 'thin',
+  },
   strengthPercent: 110,
   offeredOn: '3025-01-03',
   dueOn: '3025-01-09',
@@ -128,10 +139,34 @@ it('opens a new encounter with the battle’s map, goal and enemy', async () => 
   expect(
     calls.find(({ url }) => url === '/api/encounters/enc-battle')?.body,
   ).toMatchObject({
-    mapConfig: { radius: 8, terrain: 'light_woods' },
+    mapConfig: {
+      radius: 8,
+      terrain: 'light_woods',
+      conditions: FELT,
+    },
     victoryConditions: [
       { type: 'cripple', threshold: 40 },
       { type: 'turn_limit', turnLimit: 10 },
     ],
   });
+});
+
+const FELT = { light: 'dusk', fog: 'heavy_fog', wind: 'strong', gravity: 0.8 };
+
+it('is fought in the light, weather, wind and gravity it was offered with', () => {
+  const encounter: IEncounter = {
+    id: 'enc-battle',
+    name: 'Probe',
+    status: EncounterStatus.Ready,
+    optionalRules: [],
+    createdAt: '',
+    updatedAt: '',
+    ...battleSetup(BATTLE),
+  };
+  expect(
+    buildGameConfigFromEncounter(encounter).environmentalConditions,
+  ).toMatchObject(FELT);
+  expect(
+    coopMissionMatchConfig(encounter).environmentalConditions,
+  ).toMatchObject(FELT);
 });

@@ -99,6 +99,7 @@ export function weaponStatusForAttack(
       weapon.mode === 'Indirect' || requestedMode !== undefined
         ? weapon.mode
         : undefined,
+    ...(weapon.aimedLocation && { aimedLocation: weapon.aimedLocation }),
     location:
       effectiveWeaponLocation(unit, {
         id: weapon.weaponId,

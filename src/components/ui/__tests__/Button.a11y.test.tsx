@@ -1,5 +1,4 @@
 import { render } from '@testing-library/react';
-import { axe } from 'jest-axe';
 /**
  * Button a11y tests.
  *
@@ -9,6 +8,7 @@ import { axe } from 'jest-axe';
  */
 import React from 'react';
 
+import { axe } from '@/__tests__/helpers/axe';
 import { Button, PaginationButtons } from '@/components/ui/Button';
 
 const VARIANTS = [

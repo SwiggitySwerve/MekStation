@@ -10,6 +10,10 @@ import type { StoreEquipmentCollectionActions } from '@/unit-editor/equipmentSto
  * heat sink pool, sub-type discriminant, and crew fields.
  */
 import type { UnitIdentityActions } from '@/unit-editor/unitStoreIdentityActions';
+import type {
+  ICarriedQuirks,
+  IUnitQuirkActions,
+} from '@/utils/serialization/designQuirks';
 
 import { aerospaceStructuralIntegrity } from '@/services/conversion/BlkParserService.helpers';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
@@ -117,7 +121,11 @@ export function createAerospaceMountedEquipment(
  * Complete state for a single aerospace fighter
  */
 export interface AerospaceState
-  extends IUnitSaveMetadata, IUnitTechBaseIdentity, IUnitPublicationSource {
+  extends
+    IUnitSaveMetadata,
+    IUnitTechBaseIdentity,
+    IUnitPublicationSource,
+    ICarriedQuirks {
   // =========================================================================
   // Identity
   // =========================================================================
@@ -327,10 +335,6 @@ export interface AerospaceState
   // Metadata
   // =========================================================================
 
-  /** The library design's quirks, for the record sheet; no editor changes them. */
-  quirks?: string[];
-  weaponQuirks?: Record<string, string[]>;
-
   /** Has unsaved changes */
   isModified: boolean;
 
@@ -351,6 +355,7 @@ export interface AerospaceState
 export interface AerospaceActions
   extends
     UnitIdentityActions<AerospaceState>,
+    IUnitQuirkActions,
     StoreEquipmentCollectionActions<AerospaceLocation> {
   // Chassis & sub-type
   setTonnage: (tonnage: number) => void;

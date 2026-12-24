@@ -1,5 +1,3 @@
-import { v4 as uuidv4 } from 'uuid';
-
 /**
  * Unit Loader Service - Main Service Class
  *
@@ -23,6 +21,7 @@ import {
 import { mapInfantryDefinition } from '@/utils/construction/infantry/libraryMapping';
 import { resolveMechOriginalBuildYear } from '@/utils/construction/validationYear';
 import { withDesignQuirks } from '@/utils/serialization/designQuirks';
+import { generateUUID } from '@/utils/uuid';
 
 import type { IUnitDefinitionReference } from './definitionTypes';
 
@@ -81,7 +80,7 @@ export function mapFamilyState(
   if (store === 'capital') {
     return {
       store,
-      state: mapCapitalDefinitionToView(definition, uuidv4(), reference),
+      state: mapCapitalDefinitionToView(definition, generateUUID(), reference),
     };
   }
   if (store === 'vehicle') {
@@ -95,7 +94,7 @@ export function mapFamilyState(
   return {
     store,
     state: mapAerospaceDefinitionToState(definition, {
-      id: uuidv4(),
+      id: generateUUID(),
       createdAt: Date.now(),
     }),
   };
@@ -319,7 +318,7 @@ export class UnitLoaderService {
               }
             : undefined,
         },
-        { id: uuidv4(), createdAt: Date.now() },
+        { id: generateUUID(), createdAt: Date.now() },
         sourceDefinition ?? serialized.sourceDefinition,
       ),
       // Only cells a save will lose.

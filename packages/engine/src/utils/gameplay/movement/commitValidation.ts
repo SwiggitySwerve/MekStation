@@ -13,6 +13,12 @@ import { MovementType } from '@/types/gameplay';
 
 import { hexEquals } from '../hexMath';
 import {
+  BACKWARD_LEVEL_BLOCKED,
+  backwardCapability,
+  backwardMover,
+  oppositeFacing,
+} from './backwardMove';
+import {
   buildCommittedMovementContext,
   committedMovementPlanReservedCost,
   validateCommitReadiness,
@@ -43,6 +49,8 @@ export interface ICommittedMovementValidationInput {
   readonly movementType: MovementType;
   readonly capability?: IMovementCapability | null;
   readonly path?: readonly IHexCoordinate[];
+  /** The unit walks backwards; a turn in its own hex is never backwards. */
+  readonly backward?: boolean;
   readonly standUpMode?: StandUpMode;
   /**
    * True when the unit already completed a standalone successful stand-up
@@ -86,6 +94,22 @@ export function validateCommittedMovement(
   input: ICommittedMovementValidationInput,
 ): CommittedMovementValidationResult {
   const from = input.unit.position;
+  if (input.backward && !hexEquals(from, input.to)) {
+    if (input.movementType !== MovementType.Walk) {
+      return {
+        valid: false,
+        reason: 'InvalidDestination',
+        details: 'A unit moves backwards at walking speed only',
+      };
+    }
+    return validateCommittedMovement({
+      ...input,
+      backward: false,
+      unit: backwardMover(input.unit),
+      facing: oppositeFacing(input.facing),
+      capability: input.capability && backwardCapability(input.capability),
+    });
+  }
   const readinessFailure = validateCommitReadiness(input);
   if (readinessFailure) return readinessFailure;
 
@@ -624,6 +648,7 @@ export function movementInvalidReasonFromValidation(
   }
   if (error.includes('No valid')) return 'NoLegalPath';
   if (
+    error.includes(BACKWARD_LEVEL_BLOCKED) ||
     error.includes('Water blocks') ||
     error.includes('requires water terrain') ||
     error.includes('requires open water terrain') ||

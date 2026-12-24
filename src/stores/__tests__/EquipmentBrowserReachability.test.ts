@@ -44,17 +44,14 @@ function files(dir: string): string[] {
         : [],
   );
 }
-const manifest: { entries: { id: string; source: unknown[] }[] } = JSON.parse(
-  readFileSync(
-    'scripts/equipment-catalog/allowed-unit-types-source.json',
-    'utf8',
-  ),
-);
-const cited = new Set(
-  manifest.entries
-    .filter((entry) => entry.source.length > 0)
-    .map((entry) => entry.id),
-);
+const manifest: { entries: Record<string, Record<string, number>> } =
+  JSON.parse(
+    readFileSync(
+      'scripts/equipment-catalog/allowed-unit-types-source.json',
+      'utf8',
+    ),
+  );
+const cited = new Set(Object.values(manifest.entries).flatMap(Object.keys));
 
 beforeAll(async () => {
   getEquipmentLoader().clear();

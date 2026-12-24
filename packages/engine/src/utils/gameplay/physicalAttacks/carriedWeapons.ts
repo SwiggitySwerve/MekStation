@@ -93,7 +93,8 @@ export interface ICarriedPhysicalWeapon {
   readonly rear: boolean;
 }
 
-function slotKey(name: string): string {
+/** A slot name without tech base, spacing, punctuation or pod marker. */
+export function slotKey(name: string): string {
   return name
     .toLowerCase()
     .replace(/\([^)]*\)/g, '')

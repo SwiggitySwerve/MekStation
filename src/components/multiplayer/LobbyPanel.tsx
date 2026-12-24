@@ -19,7 +19,10 @@ import type { ILobbyUpdated } from '@/types/multiplayer/Protocol';
 import type { IIntentPayload } from '@/types/multiplayer/Protocol';
 
 import { ModeAvailabilityNotice } from '@/components/multiplayer/ModeAvailabilityNotice';
-import { canLaunch } from '@/lib/multiplayer/server/lobby/lobbyStateMachine';
+import {
+  canLaunch,
+  reassignSeat,
+} from '@/lib/multiplayer/server/lobby/lobbyStateMachine';
 
 import { SeatRow } from './SeatRow';
 
@@ -81,6 +84,25 @@ function findOwnSeat(
   );
 }
 
+/**
+ * The other seats the lobby state machine would move this seat's player
+ * into; none when the seat holds no player.
+ */
+function moveTargetsFor(
+  seats: readonly IMatchSeat[],
+  from: IMatchSeat,
+): IMatchSeat[] {
+  return seats.filter((to) => {
+    if (to.slotId === from.slotId) return false;
+    try {
+      reassignSeat(seats, from.slotId, to.side, to.seatNumber);
+      return true;
+    } catch {
+      return false;
+    }
+  });
+}
+
 // =============================================================================
 // Component
 // =============================================================================
@@ -137,6 +159,15 @@ export function LobbyPanel(props: ILobbyPanelProps): React.ReactElement {
                   canLeave={Boolean(isOwn)}
                   canToggleReady={Boolean(isOwn)}
                   canHostManage={isHost}
+                  moveTargets={isHost ? moveTargetsFor(seats, seat) : []}
+                  onMove={(target) =>
+                    onIntent({
+                      kind: 'ReassignSeat',
+                      slotId: seat.slotId,
+                      toSide: target.side,
+                      toSeat: target.seatNumber,
+                    })
+                  }
                   onOccupy={() =>
                     onIntent({ kind: 'OccupySeat', slotId: seat.slotId })
                   }

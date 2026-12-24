@@ -57,10 +57,12 @@ import {
   IPDFExportOptions,
 } from '@/types/printing';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
+import { downloadBlob } from '@/utils/downloadTextFile';
 import { composeUnitName } from '@/utils/unit/composeUnitName';
 
 import type { BipedPipMode } from './svgRecordSheetRenderer/bipedPips';
 
+import { writeImagePdf, type IPixelPage } from './imagePdf';
 import { recordSheetQuirkLines } from './recordSheetQuirks';
 import { SVG_TEMPLATES, SVG_TEMPLATES_A4 } from './recordSheetTemplates';
 import { SVGRecordSheetRenderer } from './svgRecordSheetRenderer';
@@ -84,18 +86,11 @@ const NATIVE_CREW_CONFIGURATION: Readonly<
 export type { IUnitConfig };
 export type { RecordSheetPrintableData } from '@/services/printing/recordsheet/dispatchTarget';
 
-/**
- * Lazily import the `jsPDF` constructor.
- *
- * jsPDF is a heavyweight client bundle (~280 KB minified). Loading it eagerly
- * pulls it into the main app chunk even for users who never export a PDF.
- * Resolving it via `await import('jspdf')` lets Webpack split it into its own
- * async chunk that's only fetched on first PDF export.
- */
-async function getJsPDFConstructor(): Promise<typeof import('jspdf').jsPDF> {
-  const { jsPDF } = await import('jspdf');
-  return jsPDF;
-}
+/** The PDF page in points. A4 is 210 x 297 mm, not the whole 595 x 842. */
+const PDF_PAGE_BOXES = {
+  [PaperSize.LETTER]: PAPER_DIMENSIONS[PaperSize.LETTER],
+  [PaperSize.A4]: { width: 595.28, height: 841.89 },
+};
 
 async function waitForPrintWindowReady(windowDoc: Document): Promise<void> {
   const fonts = (
@@ -411,7 +406,7 @@ export class RecordSheetService {
   /**
    * Export to PDF and trigger a browser download.
    *
-   * Rasterizes the shared SVG at bounded 4x and embeds a lossless PNG.
+   * Rasterizes the shared SVG at bounded 4x and stores the pixels losslessly.
    */
   exportPDF = async (
     data: RecordSheetPrintableData,
@@ -421,29 +416,18 @@ export class RecordSheetService {
     },
   ): Promise<void> => {
     const { paperSize, filename } = options;
-    const { width, height } = PAPER_DIMENSIONS[paperSize];
     const canvas = document.createElement('canvas');
     const pages = await this.getSVGPages(data, paperSize);
-    const PDF = await getJsPDFConstructor();
-    const pdf = new PDF({
-      orientation: 'portrait',
-      unit: 'pt',
-      format: paperSize === PaperSize.A4 ? 'a4' : 'letter',
-    });
-    for (const [index, svg] of pages.entries()) {
-      await renderToCanvasHighDPI(svg, canvas, PDF_DPI_MULTIPLIER, paperSize);
-      if (index) pdf.addPage();
-      pdf.addImage(
-        canvas.toDataURL('image/png'),
-        'PNG',
-        0,
-        0,
-        width,
-        height,
-        undefined,
-        'FAST',
-      );
+    // One canvas for every page, drawn as the writer asks for it.
+    async function* rasters(): AsyncGenerator<IPixelPage> {
+      for (const svg of pages) {
+        await renderToCanvasHighDPI(svg, canvas, PDF_DPI_MULTIPLIER, paperSize);
+        const ctx = canvas.getContext('2d');
+        if (!ctx) throw new Error('Could not get canvas context');
+        yield ctx.getImageData(0, 0, canvas.width, canvas.height);
+      }
     }
+    const pdf = await writeImagePdf(rasters(), PDF_PAGE_BOXES[paperSize]);
 
     const pdfFilename =
       filename ||
@@ -451,7 +435,7 @@ export class RecordSheetService {
         /\s+/g,
         '-',
       );
-    pdf.save(pdfFilename);
+    downloadBlob(pdf, pdfFilename);
   };
 
   // ── Internal SVG builders ────────────────────────────────────────────────

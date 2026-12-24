@@ -104,6 +104,7 @@ const ALL_REASON_CODES = [
   'TargetNotInArc',
   'RequiredSpaMissing',
   'DestinationBlocked',
+  'ShieldRaised',
 ] as const satisfies readonly PhysicalAttackInvalidReason[];
 
 // Compile-time exhaustiveness: if the validator union gains a code missing

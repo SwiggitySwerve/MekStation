@@ -35,7 +35,6 @@ import {
 import { pinCoopCustomRevisions } from '@/lib/multiplayer/server/coopMissionCustomRevision';
 import { readCampaignMigrationMarker } from '@/services/campaignPersistence/CampaignMigrationMarkerStore';
 import { readCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';
-import { listCampaignSessionForceClaims } from '@/services/campaignPersistence/CampaignSessionForceClaimStore';
 import {
   activeCampaignSessionMembership,
   listActiveCampaignSessionParticipants,
@@ -46,6 +45,11 @@ import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { getPilotRepository } from '@/services/pilots';
 import { contractBattleIds } from '@/types/campaign/Mission';
 import { battlePatchError } from '@/utils/gameplay/houseRules';
+import {
+  projectAssignedPilotAbilities,
+  projectSkirmishPilotAbilities,
+  type PilotAbilityProjection,
+} from '@/utils/gameplay/pilotAbilityProjection';
 
 import type { ICampaignHostRegistryEntry } from './CampaignHostRegistry';
 import type { CoopBoundDesigns } from './coopMissionAssignedDesign';
@@ -61,6 +65,7 @@ export type CoopUnitRecord = ICampaignUnitRecord & {
   readonly pilotId?: string;
   /** Absent for a unit without a known pilot, who fights as Regular. */
   readonly skills?: IPilotSkills;
+  readonly pilotAbilities?: PilotAbilityProjection;
 };
 /** Keyed by roster unit id. */
 export type CoopUnitRecords = ReadonlyMap<string, CoopUnitRecord>;
@@ -98,6 +103,17 @@ function pilotSkills({
 }: SerializedCampaignRosterEntry): IPilotSkills | undefined {
   const skills = getPilotRepository().getById(pilotId)?.skills ?? statblockData;
   return skills && { gunnery: skills.gunnery, piloting: skills.piloting };
+}
+
+/** From the pilot's own record, or a recruit's offer when there is none yet. */
+function pilotAbilities({
+  pilotId,
+  statblockData,
+}: SerializedCampaignRosterEntry): PilotAbilityProjection {
+  const record = getPilotRepository().getById(pilotId);
+  return record
+    ? projectAssignedPilotAbilities(record)
+    : projectSkirmishPilotAbilities({ abilities: statblockData?.abilityIds });
 }
 
 /** How many battles the saved contract already counts. */
@@ -165,18 +181,13 @@ export function admitCoopMission(
     throw new CoopMissionRefusal(409, 'COOP_MISSION_RULES_REVIEW_REQUIRED');
   }
   const records = entry.getParticipationRecords(mission.missionId);
-  const claims = listCampaignSessionForceClaims(
-    mission.campaignId,
-    mission.sessionId,
-  ).filter((claim) => claim.missionId === mission.missionId);
   const members = listActiveCampaignSessionParticipants(
     mission.campaignId,
     mission.sessionId,
   );
   const contributions = mission.contributions;
   if (
-    records.length !== contributions.length ||
-    claims.length !== contributions.length ||
+    records.filter((record) => record.force).length !== contributions.length ||
     members.some(
       (member) =>
         member.seat === 'player' &&
@@ -189,31 +200,32 @@ export function admitCoopMission(
   const owners = new Map<string, string>();
   const players = new Set<string>();
   for (const contribution of contributions) {
-    const claim = claims.find((row) => row.forceId === contribution.forceId);
-    const record = records.find((row) => row.force.id === contribution.forceId);
+    const record = records.find(
+      (row) => row.force?.id === contribution.forceId,
+    );
+    const force = record?.force;
     const roster = state.forceUnits?.[contribution.forceId];
     if (
-      !claim ||
       !record ||
+      !force ||
       !roster ||
-      record.playerId !== claim.participantId ||
       record.choice !== contribution.choice ||
-      players.has(claim.participantId) ||
-      !members.some((member) => member.participantId === claim.participantId) ||
-      contribution.unitIds.length !== record.force.unitIds.length ||
+      players.has(record.playerId) ||
+      !members.some((member) => member.participantId === record.playerId) ||
+      contribution.unitIds.length !== force.unitIds.length ||
       contribution.unitIds.some(
-        (id) => !roster.includes(id) || !record.force.unitIds.includes(id),
+        (id) => !roster.includes(id) || !force.unitIds.includes(id),
       ) ||
       new Set(contribution.unitIds).size !== contribution.unitIds.length
     ) {
       throw new CoopMissionRefusal(400, 'COOP_MISSION_INVALID_CONTRIBUTION');
     }
-    players.add(claim.participantId);
+    players.add(record.playerId);
     if (contribution.choice === 'deploy') {
       for (const unitId of contribution.unitIds) {
         if (owners.has(unitId))
           throw new CoopMissionRefusal(400, 'COOP_MISSION_DUPLICATE_UNIT');
-        owners.set(unitId, claim.participantId);
+        owners.set(unitId, record.playerId);
       }
     }
   }
@@ -273,6 +285,7 @@ export function admitCoopMission(
       pilotWounds: pilotBattleWounds(pilot && deserializeRosterEntry(pilot)),
       pilotId: pilot?.pilotId,
       skills: pilot && pilotSkills(pilot),
+      pilotAbilities: pilot && pilotAbilities(pilot),
     });
   }
   const playerUnits = body.unitBootstrap

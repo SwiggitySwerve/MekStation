@@ -237,9 +237,6 @@ function prepareMultiplayerRuntime(runtimeModule) {
     // socket, and those tests have no database (umbrella 6.2).
     campaignSessionMembership:
       runtimeModule.createCampaignSessionMembershipPort(),
-    // Same reasoning as the membership port above: supplied here so a
-    // socket test never reaches for SQLite just by binding.
-    campaignForceClaims: runtimeModule.createCampaignForceClaimPort(),
   };
 }
 
@@ -478,7 +475,6 @@ async function startMultiplayerHttpServer({
             verifiedPlayerId,
             logger: console,
             membership: runtime.campaignSessionMembership,
-            forceClaims: runtime.campaignForceClaims,
           })
         : runtime.bindMultiplayerSocketConnection({
             socket: ws,

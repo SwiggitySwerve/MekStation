@@ -17,7 +17,13 @@ import {
 
 type Move = Pick<
   IMovementDeclaredPayload,
-  'to' | 'facing' | 'movementType' | 'mpUsed' | 'hexesMoved' | 'steps'
+  | 'to'
+  | 'facing'
+  | 'movementType'
+  | 'mpUsed'
+  | 'hexesMoved'
+  | 'steps'
+  | 'backward'
 >;
 
 type DeclaredMovementState = Pick<
@@ -48,7 +54,9 @@ export function declaredMovementState(
     torsoTwist: undefined,
     movementThisTurn: payload.movementType,
     hexesMovedThisTurn: payload.hexesMoved ?? payload.mpUsed,
-    movedBackwardThisTurn: movementStepsUseBackwardMovement(payload.steps),
+    movedBackwardThisTurn:
+      payload.backward === true ||
+      movementStepsUseBackwardMovement(payload.steps),
     usedMechanicalJumpBoosterThisTurn: movementStepsUseMechanicalJumpBooster(
       payload.steps,
     ),

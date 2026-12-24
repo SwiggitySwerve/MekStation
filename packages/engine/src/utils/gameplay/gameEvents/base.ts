@@ -1,12 +1,11 @@
-import { v4 as uuidv4 } from 'uuid';
-
 import type { IGameEventBase } from '@/types/gameplay';
 
 import { GameEventType, GamePhase, GameSide } from '@/types/gameplay';
 import { classifyGameEventVisibility } from '@/utils/gameplay/gameEventVisibility';
+import { generateUUID } from '@/utils/uuid';
 
 export function generateEventId(): string {
-  return uuidv4();
+  return generateUUID();
 }
 
 /**

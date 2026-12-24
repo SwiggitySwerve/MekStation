@@ -69,8 +69,7 @@ library.
 evidence for each check holds the status, outcome state, counts, producer,
 seed, digests, proof kind and recovered unit ids. A verified log with
 assignments also holds `assignedConstructions` (session slot to recorded
-digest). Logs without assignments keep their earlier evidence shape, so
-their hashes are unchanged.
+digest). Logs without assignments omit that field.
 
 ### Limitations
 
@@ -82,5 +81,5 @@ their hashes are unchanged.
   installed catalog and the copy's assigned records before calling the
   same local continuation owner.
 - The copy verifier does not issue another command. Separate [continuation
-  tests](../../../../../../engine/src/engine/__tests__/InteractiveSession.localRandomResume.test.ts)
+  tests](../../../../../../play/src/lib/p2p/__tests__/InteractiveSession.localRandomResume.test.ts)
   compare the next actions with uninterrupted play.

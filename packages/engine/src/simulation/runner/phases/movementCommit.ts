@@ -19,6 +19,11 @@ import {
   hasPendingAltitudeControlMovementCost,
 } from '@/utils/gameplay/movement/altitudeControlAccounting';
 import {
+  backwardCapability,
+  backwardMover,
+  oppositeFacing,
+} from '@/utils/gameplay/movement/backwardMove';
+import {
   buildCommittedMovementContext,
   committedMovementDeclaredReserveOptions,
   committedMovementPlanReservedCost,
@@ -175,6 +180,25 @@ function resolveRunnerLegContext(options: {
   };
 }
 
+/** A leg's mover, order and capability as planned (see `backwardMove.ts`). */
+function plannedLeg<
+  T extends {
+    readonly unit: IGameState['units'][string];
+    readonly payload: IMovementEvent['payload'];
+    readonly validationCapability: IMovementCapability;
+  },
+>(leg: T): T {
+  const { payload, unit, validationCapability } = leg;
+  if (!payload.backward) return leg;
+  const { backward: _, ...planned } = payload;
+  return {
+    ...leg,
+    unit: backwardMover(unit),
+    payload: { ...planned, facing: oppositeFacing(planned.facing as Facing) },
+    validationCapability: backwardCapability(validationCapability),
+  };
+}
+
 export function planRunnerMovementLeg(options: {
   readonly grid: IHexGrid;
   readonly unitId: string;
@@ -194,7 +218,7 @@ export function planRunnerMovementLeg(options: {
     validationHeat,
     environmentalConditions,
     optionalRules,
-  } = options;
+  } = plannedLeg(options);
   const legContext = resolveRunnerLegContext({
     unit,
     to: payload.to,
@@ -295,7 +319,7 @@ export function commitValidatedMovement(
     hullDownExitAttempt: options.hullDownExitAttempt,
     movementContext: options.movementContext,
   });
-  const path = resolveCommittedMovementPath(options, legContext);
+  const path = resolveCommittedMovementPath(plannedLeg(options), legContext);
   const baseDecompositionInput = {
     from: unit.position,
     to: committedPayload.to,
@@ -303,6 +327,7 @@ export function commitValidatedMovement(
     toFacing: committedPayload.facing as Facing,
     movementType: committedPayload.movementType,
     path,
+    backward: payload.backward,
     movementCapability: legContext.capability,
     turnRules: legContext.turnRules,
     startsAfterStanding: legContext.startsAfterStanding,
@@ -352,6 +377,7 @@ export function commitValidatedMovement(
         movementType: committedPayload.movementType,
         ...(mode ? { mode } : {}),
         path,
+        ...(payload.backward ? { backward: true } : {}),
         mpUsed: committedPayload.mpUsed,
         heatGenerated: committedPayload.heatGenerated,
         ...reserveOptions,

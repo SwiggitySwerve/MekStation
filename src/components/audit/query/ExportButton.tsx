@@ -20,8 +20,10 @@ const COPY_FEEDBACK_DURATION_MS = 2000;
 // =============================================================================
 
 export interface ExportButtonProps {
-  /** Events to export */
-  events: readonly IBaseEvent[];
+  /** How many events an export holds */
+  count: number;
+  /** Reads the events when the player exports them */
+  readEvents: () => readonly IBaseEvent[];
   /** Optional filename prefix */
   filename?: string;
   /** Optional additional class names */
@@ -210,7 +212,8 @@ function eventsToCsv(events: readonly IBaseEvent[]): string {
 // =============================================================================
 
 export function ExportButton({
-  events,
+  count,
+  readEvents,
   filename = 'events-export',
   className = '',
 }: ExportButtonProps): React.ReactElement {
@@ -219,8 +222,7 @@ export function ExportButton({
   const dropdownRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
 
-  const eventCount = events.length;
-  const isDisabled = eventCount === 0;
+  const isDisabled = count === 0;
 
   // Close dropdown when clicking outside
   useEffect(() => {
@@ -265,29 +267,29 @@ export function ExportButton({
 
   // Export as JSON
   const handleExportJson = useCallback(() => {
-    const json = eventsToJson(events);
+    const json = eventsToJson(readEvents());
     downloadFile(json, generateFilename(filename, 'json'), 'application/json');
     setIsOpen(false);
-  }, [events, filename]);
+  }, [readEvents, filename]);
 
   // Export as CSV
   const handleExportCsv = useCallback(() => {
-    const csv = eventsToCsv(events);
+    const csv = eventsToCsv(readEvents());
     downloadFile(csv, generateFilename(filename, 'csv'), 'text/csv');
     setIsOpen(false);
-  }, [events, filename]);
+  }, [readEvents, filename]);
 
   // Copy to clipboard
   const handleCopyToClipboard = useCallback(async () => {
     try {
-      const json = eventsToJson(events);
+      const json = eventsToJson(readEvents());
       await navigator.clipboard.writeText(json);
       setCopied(true);
       setIsOpen(false);
     } catch (err) {
       logger.error('Failed to copy to clipboard:', err);
     }
-  }, [events]);
+  }, [readEvents]);
 
   return (
     <div className={`relative inline-block ${className}`}>
@@ -299,7 +301,7 @@ export function ExportButton({
         className={`bg-surface-raised hover:bg-border-theme border-border-theme inline-flex items-center justify-center gap-2 rounded-lg border px-3 py-1.5 text-sm font-medium text-slate-300 transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${isOpen ? 'ring-accent/30 ring-2' : ''} `}
       >
         <ExportIcon />
-        Export ({eventCount})
+        Export ({count})
         <ChevronDownIcon />
       </button>
 

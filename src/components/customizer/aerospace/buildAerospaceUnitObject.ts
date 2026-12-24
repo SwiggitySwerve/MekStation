@@ -46,8 +46,8 @@ export interface AerospaceUnitObjectInput extends RecordSheetUnitIdentityWithTon
   barRating?: number;
   motionType?: AerospaceMotionType;
   structuralIntegrity: number;
-  quirks?: string[];
-  weaponQuirks?: Record<string, string[]>;
+  quirks?: readonly string[];
+  weaponQuirks?: Readonly<Record<string, readonly string[]>>;
   engineType?: AerospaceState['engineType'];
   aerospaceEngineType?: AerospaceState['aerospaceEngineType'];
   engineRating?: number;

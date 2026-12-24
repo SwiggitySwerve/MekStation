@@ -12,6 +12,7 @@ import type {
   PhysicalAttackType,
   PhysicalTargetObjectType,
 } from './types';
+import type { IPhysicalAttackInput } from './typesInput';
 
 export interface IChooseBestPhysicalAttackOptions {
   attackerId?: string;
@@ -54,6 +55,7 @@ export interface IChooseBestPhysicalAttackOptions {
   rightFootActuatorPresent?: boolean;
   leftArmFootActuatorPresent?: boolean;
   rightArmFootActuatorPresent?: boolean;
+  raisedShieldArms?: IPhysicalAttackInput['raisedShieldArms'];
   leftArmHasClaw?: boolean;
   rightArmHasClaw?: boolean;
   attackerEvading?: boolean;

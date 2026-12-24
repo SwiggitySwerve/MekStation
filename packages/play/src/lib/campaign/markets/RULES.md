@@ -36,13 +36,12 @@ still initialize it on first open.
   not infer it from another campaign's currently mounted roster. They use the
   same persisted force/payment evidence. Recovery never creates a transaction,
   changes money or fabricates enrollment. It is idempotent.
-- Co-op source record recovery is left to K14b; local loaders do not rewrite its
-  market state. No saved formats, events or replay fixtures change.
+- Local loaders do not rewrite the market state of a co-op source record.
 
 ## Pinned MekHQ parity
 
-Read with `git -C E:/Projects/Personal/mekhq show e7adc2c:<path>` (paths
-below are relative to `MekHQ/src/mekhq/`):
+Read with `git show e7adc2c:<path>` in a MekHQ clone (paths below are relative
+to `MekHQ/src/mekhq/`):
 
 - `campaign/mission/contract/utilities/ContractAcceptance.java:98-105` removes
   the market offer before setting ACTIVE and registering its mission.
@@ -76,7 +75,7 @@ the server's. The entry keeps the offer's name and skills as its statblock until
 the pilot records are updated; a battle then reads the record. A mission sends
 nobody out while that update fails.
 
-## Co-op authority (K14b)
+## Co-op authority
 
 Every authority derives a hire or an acceptance from the market it holds, via
 `authoritativeOffers.ts`: a `HireOffer` names only the offer id, and an

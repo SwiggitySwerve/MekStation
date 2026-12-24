@@ -29,7 +29,7 @@ import { authenticateRequest } from '@/lib/multiplayer/server/auth';
 import { usesRosterMembership } from '@/lib/multiplayer/server/authorization/MatchSeatMembershipSource';
 import { getDefaultMatchStore } from '@/lib/multiplayer/server/getDefaultMatchStore';
 import {
-  MatchNotFoundError,
+  isMatchNotFound,
   type IMatchMeta,
 } from '@/lib/multiplayer/server/IMatchStore';
 import { getDefaultPlayerStore } from '@/lib/multiplayer/server/InMemoryPlayerStore';
@@ -101,7 +101,7 @@ async function handler(
   try {
     meta = await store.getMatchMeta(id);
   } catch (e) {
-    if (e instanceof MatchNotFoundError) {
+    if (isMatchNotFound(e)) {
       res.status(404).json({ error: e.message });
       return;
     }

@@ -57,3 +57,32 @@ it('names a laser fired in Pulse mode', () => {
     'Aimed 2 weapons, needs 8+, Large Laser in Pulse mode',
   );
 });
+
+it.each([
+  [{ mode: 'Burst2' }, ', Ultra AC/10 fires 2 shots'],
+  [{ mode: 'Cluster' }, ', Ultra AC/10 with a cluster round'],
+  [{ mode: 'Direct' }, ''],
+  [{ aimedLocation: 'left_leg' }, ', aimed at the Left Leg'],
+])('says how the gun was fired: %j', (choice, text) => {
+  const event = attackDeclared(['w1']);
+  const payload = {
+    ...(event.payload as object),
+    weaponAttacks: [{ weaponId: 'w1', weaponName: 'Ultra AC/10', ...choice }],
+  } as unknown as IGameEvent['payload'];
+
+  expect(formatEvent({ ...event, payload }).text).toBe(
+    `Aimed 1 weapon, needs 8+${text}`,
+  );
+});
+
+it('names the location a simulated shot was aimed at', () => {
+  const event = attackDeclared(['w1']);
+  const payload = {
+    ...(event.payload as object),
+    aimedLocation: 'center_torso',
+  } as unknown as IGameEvent['payload'];
+
+  expect(formatEvent({ ...event, payload }).text).toBe(
+    'Aimed 1 weapon, needs 8+, aimed at the Center Torso',
+  );
+});

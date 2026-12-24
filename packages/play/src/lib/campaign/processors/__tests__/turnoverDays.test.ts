@@ -10,8 +10,8 @@ import {
   resetCampaignDays,
 } from './campaignDays.test-helpers';
 
-// A target number no 2d6 roll reaches: every checked pilot leaves.
-const EVERYONE_LEAVES = { turnoverFixedTargetNumber: 15 };
+// No 2d6 roll reaches this, even after a pilot's bonuses: everybody checked leaves.
+const EVERYONE_LEAVES = { turnoverFixedTargetNumber: 30 };
 
 describe('turnover on the first of the month', () => {
   beforeEach(() =>

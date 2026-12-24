@@ -775,17 +775,26 @@ describe('Engine complete & interactive bot hull-down, prone, and runtime capabi
         }),
       ]);
 
-      // SE(1): 2 turns + 1 entry = 3 MP > Walk 2 because tanks get no GET_UP free turns.
-      const tankTurnBlocked = runMode(
+      // SE(1) forwards: 2 turns + 1 entry = 3 MP > Walk 2 because tanks get no
+      // GET_UP free turns. Backwards the rear needs 1 turn: 2 MP.
+      const tankBacksOut = runMode(
         tankSession,
         openOnlyGrid(tankSession, [se1]),
         tankWalk2,
         3,
       );
-      expect(tankTurnBlocked.bot.recorded[0].decision).toBeNull();
-      expect(movementPayloadsForTurn(tankTurnBlocked.session, turn)).toEqual(
-        [],
+      const backedOut = {
+        to: se1,
+        facing: Facing.Northwest,
+        backward: true,
+        mpUsed: 2,
+      };
+      expect(tankBacksOut.bot.recorded[0].decision?.payload).toMatchObject(
+        backedOut,
       );
+      expect(movementPayloadsForTurn(tankBacksOut.session, turn)).toEqual([
+        expect.objectContaining(backedOut),
+      ]);
 
       // Converted QuadVee in tracked vehicle mode: resolveRuntimeMovementCapability
       // flips movementMode from 'walk' to 'tracked' so BotPlayer drives out at 1 MP.

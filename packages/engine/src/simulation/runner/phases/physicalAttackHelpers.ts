@@ -33,22 +33,11 @@ export function dfaMissDropsAttacker(
   );
 }
 
-export function dominoEffectDisplacedUnitIds(
-  displacements: readonly {
-    readonly unitId: string;
-    readonly reason: string;
-  }[],
-): readonly string[] {
-  return displacements
-    .filter((displacement) => displacement.reason === 'domino')
-    .map((displacement) => displacement.unitId);
-}
-
 /**
  * Domino displacement terrain PSRs come from the shared displacement producer
  * (`planDisplacementTerrainPSRs`), which follows MegaMek 48fcb2f64
  * `TWGameManager.doEntityDisplacement` (TWGameManager.java:9771-9866). The
- * runner applies them for domino displacement only; the pin runs the same
+ * runner applies them to units pushed aside only; the pin runs the same
  * checks for every displacement (push, charge, DFA).
  */
 export function representedDominoTerrainPSRsForDisplacement(options: {
@@ -59,7 +48,7 @@ export function representedDominoTerrainPSRsForDisplacement(options: {
   readonly to: IHexCoordinate;
   readonly reason: string;
 }): readonly IPendingPSR[] {
-  if (options.reason !== 'domino') return [];
+  if (options.reason !== 'domino' && options.reason !== 'fallen_on') return [];
 
   return planDisplacementTerrainPSRs({
     grid: options.grid,

@@ -44,7 +44,7 @@ See `WeaponHandler.java:1607–1641,1716`.
 ## Local limits
 
 - **No invented hull shape / no default RNG:** `isSpheroid` (`boolean`) and `d6Roller` (`D6Roller`) are required. `resolveDropshipIsSpheroid` returns `undefined` for missing or non-hull motion strings (such as landed `'Wheeled'`); callers must resolve unit shape explicitly before calling `rollGroundedDropshipHit`.
-- **Local SI and critical handling retained:** `aerospaceResolveDamage` retains MekStation's local `Math.floor(excess / 10)` SI conversion (`damage.ts:123`) and local `isTAC || siWasExposed` critical pipeline (`damage.ts:188-201`, `criticalHits.ts`). `rollGroundedDropshipHit` reports `isTAC: roll.total === 2 || roll.total === 12` (matching `damage.ts:66`). MegaMek's `potCrit` / `getThresh(loc)` / `rolledBoxCars` critical system and `Math.round(damage / 2.0)` SI formula are intentionally out of scope for this slice.
+- **Local SI and critical handling retained:** `aerospaceResolveDamage` retains MekStation's local `Math.floor(excess / 10)` SI conversion and local `isTAC || siWasExposed` critical pipeline (`damage.ts`, `criticalHits.ts`). `rollGroundedDropshipHit` reports `isTAC: roll.total === 2 || roll.total === 12` (matching `damage.ts`). MegaMek's `potCrit` / `getThresh(loc)` / `rolledBoxCars` critical system and `Math.round(damage / 2.0)` SI formula are intentionally out of scope.
 - The local aerospace critical table has no equivalent of the glancing
   −2 on the absorbing ship's critical check. See `WeaponHandler.java:1758–1764`
   and `TWGameManager.java:23015–23145`.

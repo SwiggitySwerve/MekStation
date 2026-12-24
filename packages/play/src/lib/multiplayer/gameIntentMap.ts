@@ -57,6 +57,7 @@ export interface IDeclareMovementPayload {
   readonly path?: readonly IHexCoordinate[];
   readonly facing: number;
   readonly movementType: string;
+  readonly backward?: boolean;
   readonly hullDownEntryAttempt?: boolean;
 }
 
@@ -115,6 +116,7 @@ export interface IDeclareAttackPayload {
   readonly targetId: string;
   readonly weaponIds: readonly string[];
   readonly modesByWeaponId?: IVolleyGroup['modesByWeaponId'];
+  readonly aimedLocation?: IVolleyGroup['aimedLocation'];
   readonly secondaryFacing?: number;
   readonly frontTurretFacing?: number;
   readonly secondaryTargets?: readonly IVolleyGroup[];
@@ -392,6 +394,7 @@ function toMoveIntent(payload: unknown): IIntentPayload | null {
     // range so a wrapped value (e.g. 6) still sends a valid envelope.
     facing: ((Math.trunc(facing) % 6) + 6) % 6,
     movementType,
+    ...(payload.backward !== undefined ? { backward: payload.backward } : {}),
     ...(hullDownEntryAttempt !== undefined ? { hullDownEntryAttempt } : {}),
   });
   return result.success ? result.data : null;

@@ -23,6 +23,7 @@ import { AppIcon, type AppIconName } from '@/components/ui/AppIcon';
 import type { IPosturePaletteEntry } from './composer.types';
 
 import { useBattleSurface } from '../compactBattle/BattleSurface';
+import { WALK_BACKWARDS_LABEL } from '../movementTypeLabels';
 
 const POSTURE_ICONS: Record<PostureActionType, AppIconName> = {
   STAND_UP: 'arrow-up',
@@ -35,6 +36,48 @@ const POSTURE_ICONS: Record<PostureActionType, AppIconName> = {
 export interface PosturePaletteProps {
   readonly entries: readonly IPosturePaletteEntry[];
   readonly onAddPosture: (action: PostureActionType, mpCost: number) => void;
+  /** The move being composed goes backwards. */
+  readonly backward?: boolean;
+  /** Left out for a unit that cannot walk backwards. */
+  readonly onBackward?: (backward: boolean) => void;
+}
+
+/**
+ * Pointer users get a compact 32px chip: the dock row budgets ~120-155px in
+ * total. Coarse pointers keep the 44px touch target.
+ */
+const CHIP =
+  'focus-visible:ring-tactical-primary flex min-h-11 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:outline-none pointer-fine:min-h-8';
+const CHIP_READY =
+  'border-tactical-border bg-tactical-surface-raised text-tactical-text hover:border-tactical-primary/60 hover:bg-tactical-surface-hover cursor-pointer';
+
+function BackwardButton({
+  backward,
+  onBackward,
+}: {
+  readonly backward: boolean;
+  readonly onBackward: (backward: boolean) => void;
+}): React.ReactElement {
+  return (
+    <button
+      type="button"
+      aria-pressed={backward}
+      onClick={() => onBackward(!backward)}
+      data-testid="walk-backwards"
+      className={`${CHIP} ${
+        backward
+          ? 'border-tactical-primary bg-tactical-primary/10 text-tactical-text-strong cursor-pointer'
+          : CHIP_READY
+      }`}
+    >
+      {backward && (
+        <span aria-hidden="true" className="text-tactical-primary">
+          {'✓'}
+        </span>
+      )}
+      {WALK_BACKWARDS_LABEL}
+    </button>
+  );
 }
 
 function PostureButton({
@@ -72,12 +115,10 @@ function PostureButton({
         aria-label={`${entry.label}, ${entry.mpCost} MP${
           disabled ? ` (unavailable: ${entry.disabledReason ?? ''})` : ''
         }`}
-        // Compact 32px chip for fine pointers: the dock row budgets ~120-155px
-        // in total. Coarse pointers keep the 44px touch target.
-        className={`focus-visible:ring-tactical-primary flex min-h-11 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:outline-none pointer-fine:min-h-8 ${
+        className={`${CHIP} ${
           disabled
             ? 'border-tactical-border/60 text-tactical-text-muted decoration-tactical-text-muted/50 cursor-not-allowed bg-transparent line-through'
-            : 'border-tactical-border bg-tactical-surface-raised text-tactical-text hover:border-tactical-primary/60 hover:bg-tactical-surface-hover cursor-pointer'
+            : CHIP_READY
         }`}
       >
         {disabled && (
@@ -114,6 +155,8 @@ function PostureButton({
 export function PosturePalette({
   entries,
   onAddPosture,
+  backward = false,
+  onBackward,
 }: PosturePaletteProps): React.ReactElement {
   return (
     <div
@@ -131,7 +174,10 @@ export function PosturePalette({
         className="flex max-h-[5.875rem] flex-wrap content-start items-center gap-1.5 overflow-y-auto pointer-fine:max-h-[4.5rem]"
         data-testid="movement-posture-palette-list"
       >
-        {entries.length === 0 && (
+        {onBackward && (
+          <BackwardButton backward={backward} onBackward={onBackward} />
+        )}
+        {entries.length === 0 && !onBackward && (
           <span
             className="text-tactical-text-muted text-xs"
             data-testid="movement-posture-palette-empty"

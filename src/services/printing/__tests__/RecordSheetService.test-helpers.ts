@@ -2,22 +2,24 @@
  * Tests for RecordSheetService
  */
 
-import { jsPDF } from 'jspdf';
-
+import { writeImagePdf } from '@/services/printing/imagePdf';
 import {
   RecordSheetService,
   getRecordSheetService,
 } from '@/services/printing/RecordSheetService';
 import { renderToCanvasHighDPI } from '@/services/printing/svgRecordSheetRenderer/canvas';
 import { type IPDFExportOptions, PaperSize } from '@/types/printing';
+import { downloadBlob } from '@/utils/downloadTextFile';
 
-// Mock jsPDF
-jest.mock('jspdf', () => ({
-  jsPDF: jest.fn().mockImplementation(() => ({
-    addImage: jest.fn(),
-    save: jest.fn(),
-  })),
+// The writer reads every page it is given, as the real one does.
+jest.mock('@/services/printing/imagePdf', () => ({
+  writeImagePdf: jest.fn(async (pages: AsyncIterable<object>) => {
+    const read: object[] = [];
+    for await (const page of pages) read.push(page);
+    return new Blob();
+  }),
 }));
+jest.mock('@/utils/downloadTextFile', () => ({ downloadBlob: jest.fn() }));
 
 jest.mock('@/services/printing/svgRecordSheetRenderer/canvas', () => ({
   renderToCanvasHighDPI: jest.fn().mockResolvedValue(undefined),
@@ -43,6 +45,11 @@ const mockCanvas = {
     drawImage: jest.fn(),
     fillText: jest.fn(),
     clearRect: jest.fn(),
+    getImageData: jest.fn().mockReturnValue({
+      width: 1,
+      height: 1,
+      data: new Uint8ClampedArray(4),
+    }),
   }),
   toDataURL: jest.fn().mockReturnValue('data:image/png;base64,test'),
 } as unknown as HTMLCanvasElement;
@@ -263,7 +270,7 @@ describe('RecordSheetService', () => {
   });
 
   describe('exportPDF', () => {
-    // Exports the default unit and returns what reached jsPDF.
+    // Exports the default unit; returns the page box and the file name used.
     const exported = async (options?: IPDFExportOptions) => {
       const createElement = document.createElement.bind(document);
       const spy = jest
@@ -271,37 +278,50 @@ describe('RecordSheetService', () => {
         .mockImplementation((tag: string) =>
           tag === 'canvas' ? mockCanvas : createElement(tag),
         );
-      const constructor = jest.mocked(jsPDF);
-      constructor.mockClear();
-      await service.exportPDF(service.extractData(createMockUnit()), options);
-      spy.mockRestore();
+      const writer = jest.mocked(writeImagePdf);
+      const download = jest.mocked(downloadBlob);
+      writer.mockClear();
+      download.mockClear();
+      try {
+        await service.exportPDF(service.extractData(createMockUnit()), options);
+      } finally {
+        spy.mockRestore();
+      }
       return {
-        format: constructor.mock.calls[0][0],
-        save: constructor.mock.results[0].value.save,
+        box: writer.mock.calls[0][1],
+        filename: download.mock.calls[0][1],
       };
     };
 
     it('should export a letter PDF named after the unit by default', async () => {
-      const { format, save } = await exported();
-      expect(format).toMatchObject({ format: 'letter' });
-      expect(save).toHaveBeenCalledWith('Atlas-AS7-D.pdf');
+      const { box, filename } = await exported();
+      expect(box).toEqual({ width: 612, height: 792 });
+      expect(filename).toBe('Atlas-AS7-D.pdf');
     });
 
     it('should use custom filename when provided', async () => {
-      const { save } = await exported({
+      const { filename } = await exported({
         paperSize: PaperSize.LETTER,
         filename: 'custom-filename.pdf',
         includePilotData: false,
       });
-      expect(save).toHaveBeenCalledWith('custom-filename.pdf');
+      expect(filename).toBe('custom-filename.pdf');
     });
 
     it('should support A4 paper size', async () => {
-      const { format } = await exported({
+      const { box } = await exported({
         paperSize: PaperSize.A4,
         includePilotData: false,
       });
-      expect(format).toMatchObject({ format: 'a4' });
+      expect(box).toEqual({ width: 595.28, height: 841.89 });
+    });
+
+    it('should fail and download nothing when the canvas has no 2d context', async () => {
+      jest.mocked(downloadBlob).mockClear();
+      jest.mocked(mockCanvas.getContext).mockReturnValueOnce(null);
+
+      await expect(exported()).rejects.toThrow('Could not get canvas context');
+      expect(downloadBlob).not.toHaveBeenCalled();
     });
   });
 

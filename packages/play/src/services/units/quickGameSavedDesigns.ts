@@ -5,6 +5,7 @@ import { resolveQuickGameDefinitionBV } from '@/lib/battle-session/quickGameBV';
 import { fetchCanonicalCatalogSnapshot } from '@/lib/campaign/readiness/canonicalCatalogAdmission';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
+import { parseUnitReference } from '@/types/unit/UnitIndex';
 
 import {
   listCampaignSavedDesigns,
@@ -13,7 +14,11 @@ import {
 
 export class SavedQuickGameDesignError extends Error {}
 
-/** Reuse the same server eligibility boundary as campaign launch. */
+/**
+ * The saved designs the server admits to combat, of every family that can
+ * fight. Each `id` is the design's combat reference, for example
+ * `vehicles:custom-…`, which loads and launches it.
+ */
 export async function listQuickGameSavedDesigns(): Promise<
   readonly ICampaignSavedDesign[]
 > {
@@ -26,7 +31,16 @@ export async function listQuickGameSavedDesigns(): Promise<
       'Saved combat designs are unavailable. Retry the catalog.',
     );
   }
-  return designs.filter((design) => catalog.customCombatRefs?.has(design.id));
+  const refsById = new Map(
+    Array.from(catalog.customCombatRefs, (ref) => [
+      parseUnitReference(ref).id,
+      ref,
+    ]),
+  );
+  return designs.flatMap((design) => {
+    const ref = refsById.get(design.id);
+    return ref ? [{ ...design, id: ref }] : [];
+  });
 }
 
 /** Build display/force values from the exact saved construction; launch still revalidates it. */
@@ -64,7 +78,8 @@ export async function loadQuickGameSavedDesign(
   }
 
   const chassis = definition.chassis;
-  const variant = definition.model ?? '';
+  // The library names a design by its variant; `model` may be the stock one.
+  const variant = definition.variant || definition.model || '';
   const name = variant ? `${chassis} ${variant}` : chassis;
 
   return {

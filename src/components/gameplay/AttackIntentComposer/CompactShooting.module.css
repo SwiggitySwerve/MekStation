@@ -17,7 +17,7 @@
   max-width: 100%;
   align-items: center;
 }
-.shooting button,
+.shooting :is(button, select),
 .math > span,
 .targets > span,
 .ledger > span,
@@ -38,7 +38,7 @@
   margin: 0;
   line-height: 1.15;
 }
-.shooting button {
+.shooting :is(button, select) {
   min-height: 44px;
   min-width: 44px;
   padding: 0 7px;
@@ -51,7 +51,7 @@
   position: absolute;
   inset: 0;
 }
-.shooting button:focus-visible {
+.shooting :is(button, select):focus-visible {
   outline: 2px solid var(--tactical-primary);
   outline-offset: -3px;
 }
@@ -278,10 +278,15 @@
   right: 0;
   bottom: calc(144px + var(--turret-rise, 0px));
 }
+/* The list a browser opens does not take the glass behind the control. */
+.queue select option {
+  color: var(--tactical-text-strong);
+  background: var(--tactical-surface);
+}
 .queue:empty {
   display: none;
 }
-.shooting .queue button {
+.shooting .queue :is(button, select) {
   font-size: 12px;
   max-width: 125px;
   padding: 0 9px;
@@ -529,7 +534,7 @@
 .shooting:has(> [data-desktop]):has(.turret) .ledger {
   right: calc(var(--shot-group-width) + var(--turret-width));
 }
-.shooting:has(> [data-desktop]) .queue button {
+.shooting:has(> [data-desktop]) .queue :is(button, select) {
   max-width: 180px;
   font-size: 13px;
 }

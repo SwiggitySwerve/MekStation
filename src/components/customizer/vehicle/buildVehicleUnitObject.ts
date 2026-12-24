@@ -66,8 +66,8 @@ export interface VehicleUnitObjectInput extends RecordSheetUnitIdentityWithTonna
   equipment: readonly IVehicleMountedEquipment[];
   turret: ITurretConfiguration | null;
   secondaryTurret: ITurretConfiguration | null;
-  quirks?: string[];
-  weaponQuirks?: Record<string, string[]>;
+  quirks?: readonly string[];
+  weaponQuirks?: Readonly<Record<string, readonly string[]>>;
 }
 
 const TURRET_LABEL: Record<

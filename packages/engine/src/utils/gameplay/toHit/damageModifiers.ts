@@ -70,11 +70,21 @@ export function calculateProneModifier(
   };
 }
 
+/** -4, or +3 for a shot aimed at the head (Compute.java:1272-1290). */
 export function calculateImmobileModifier(
   immobile: boolean,
+  aimedAtHead = false,
 ): IToHitModifierDetail | null {
   if (!immobile) {
     return null;
+  }
+  if (aimedAtHead) {
+    return {
+      name: 'Aimed at Head',
+      value: 3,
+      source: 'other',
+      description: 'Aimed at the head of an immobile target: +3',
+    };
   }
 
   return {
@@ -160,6 +170,19 @@ export function calculateActuatorDamageModifier(
     description: `Arm actuator damage (${parts
       .map((part) => `${part.name} +${part.value}`)
       .join(', ')}): +${value}`,
+  };
+}
+
+/** A shield on the firing arm (ComputeAttackerToHitMods.java:304-307). */
+export function calculateShieldModifier(
+  value: number | undefined,
+): IToHitModifierDetail | null {
+  if (!value) return null;
+  return {
+    name: 'Shield',
+    value,
+    source: 'equipment',
+    description: `Shield on the firing arm: +${value}`,
   };
 }
 

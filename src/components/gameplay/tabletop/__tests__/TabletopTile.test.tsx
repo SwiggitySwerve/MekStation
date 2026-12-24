@@ -3,8 +3,6 @@
  * lower ground at every heading, the real board edge gets a dark-and-gold
  * rim, water gets a shore, roads connect, all art except walls ignores
  * the pointer, and the shared defs mount once.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 
 import { render } from '@testing-library/react';

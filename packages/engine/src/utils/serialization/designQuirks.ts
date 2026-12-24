@@ -1,9 +1,10 @@
 /**
- * The one owner of a BattleMech design's quirks. Unit quirks are the file's
+ * The one owner of a design's quirks. A BattleMech's unit quirks are the file's
  * until the player edits them. A weapon's quirks sit on its mount, so they
  * follow the weapon when it moves, and a save re-keys them from where the
  * mount then is, as MegaMekLab does (MegaMek Mek.java:5241-5247,
- * Entity.java:19096-19110).
+ * Entity.java:19096-19110). A vehicle or aircraft editor holds its file's
+ * lists: unit quirks are edited, weapon quirks are only carried to the save.
  */
 import type { IUnitContract } from '@/types/contracts';
 import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
@@ -18,9 +19,10 @@ import {
 import { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
 import { TechBase } from '@/types/enums/TechBase';
 import { EquipmentCategory } from '@/types/equipment';
+import { modifiedPatch } from '@/unit-editor/unitStoreIdentityActions';
 import { mountedCriticalName } from '@/utils/construction/equipmentBVCatalogData';
 import { getSlotParts } from '@/utils/construction/slotOperations/parts';
-import { nativeQuirkId } from '@/utils/gameplay/quirkModifiers';
+import { nativeQuirkId } from '@/utils/gameplay/quirkModifiers/catalog';
 
 import { parseNativeWeaponQuirkKey } from './weaponQuirkParsing';
 
@@ -29,6 +31,18 @@ type QuirkState = Pick<
   UnitState,
   'quirks' | 'namedWeaponQuirks' | 'equipment' | 'bvContext'
 >;
+type UnitQuirkList = Pick<UnitState, 'quirks' | 'bvContext'>;
+
+/** The quirks a vehicle or aircraft editor holds, as its file spells them. */
+export interface ICarriedQuirks {
+  readonly quirks?: readonly string[];
+  readonly weaponQuirks?: Readonly<Record<string, readonly string[]>>;
+}
+
+export interface IUnitQuirkActions {
+  readonly addQuirk: (catalogId: string) => void;
+  readonly removeQuirk: (index: number) => void;
+}
 
 /**
  * Whether `name`, as a unit file spells a weapon, is this mount. The name owns
@@ -62,8 +76,30 @@ function holdsCell(
   );
 }
 
+/**
+ * Copies of the lists a vehicle or aircraft design has, for loading, copying
+ * and saving it. An empty list has no key, so a design without quirks saves
+ * and fingerprints as it did before editors held them.
+ */
+export function carriedQuirkFacts({
+  quirks,
+  weaponQuirks,
+}: ICarriedQuirks): ISourceQuirks {
+  const weapons = Object.entries(weaponQuirks ?? {});
+  return {
+    ...(quirks?.length ? { quirks: [...quirks] } : {}),
+    ...(weapons.length > 0
+      ? {
+          weaponQuirks: Object.fromEntries(
+            weapons.map(([key, ids]) => [key, [...ids]]),
+          ),
+        }
+      : {}),
+  };
+}
+
 /** The unit's quirks: the player's list, or else the loaded file's. */
-export function unitQuirkIds(state: QuirkState): readonly string[] {
+export function unitQuirkIds(state: UnitQuirkList): readonly string[] {
   const source = state.bvContext?.source as ISourceQuirks | undefined;
   return state.quirks ?? source?.quirks ?? [];
 }
@@ -118,9 +154,9 @@ export function withDesignQuirks<T extends QuirkState>(
  * weapon, by resolved catalog id or by name; its location is not checked.
  */
 export function mountedWeaponQuirks(
-  weaponQuirks: ISourceQuirks['weaponQuirks'],
+  weaponQuirks: ICarriedQuirks['weaponQuirks'],
   mounts: readonly { readonly equipmentId: string; readonly name: string }[],
-): ISourceQuirks['weaponQuirks'] {
+): ICarriedQuirks['weaponQuirks'] {
   const plain = (name: string) =>
     name
       .replace(/^(IS|CL|Clan )/, '')
@@ -145,25 +181,12 @@ export function mountedWeaponQuirks(
   return kept.length > 0 ? Object.fromEntries(kept) : undefined;
 }
 
-/**
- * A file's quirks as editor-state fields, absent when the file has none, so
- * states without quirks keep their shape.
- */
-export function sourceQuirkFields(source: ISourceQuirks): ISourceQuirks {
-  return {
-    ...(source.quirks?.length ? { quirks: [...source.quirks] } : {}),
-    ...(source.weaponQuirks && Object.keys(source.weaponQuirks).length
-      ? { weaponQuirks: source.weaponQuirks }
-      : {}),
-  };
-}
-
 /** The file's quirk fields, keeping only weapons the unit still mounts. */
 export function mountedSourceQuirks(
-  source: ISourceQuirks | undefined,
+  source: ICarriedQuirks | undefined,
   mounts: Parameters<typeof mountedWeaponQuirks>[1],
 ): ISourceQuirks {
-  return sourceQuirkFields({
+  return carriedQuirkFacts({
     quirks: source?.quirks,
     weaponQuirks: mountedWeaponQuirks(source?.weaponQuirks, mounts),
   });
@@ -219,20 +242,38 @@ export function designQuirkFacts(state: QuirkState): ISourceQuirks {
 }
 
 export function addUnitQuirk(
-  state: QuirkState,
+  state: UnitQuirkList,
   catalogId: string,
 ): Pick<UnitState, 'quirks'> {
   return { quirks: [...unitQuirkIds(state), nativeQuirkId(catalogId)] };
 }
 
 export function removeUnitQuirk(
-  state: QuirkState,
+  state: UnitQuirkList,
   index: number,
 ): Pick<UnitState, 'quirks'> {
   const left = unitQuirkIds(state).filter((_, at) => at !== index);
   const source = state.bvContext?.source as ISourceQuirks | undefined;
   // An emptied list must still overrule a file that has quirks.
   return { quirks: left.length > 0 || source?.quirks ? left : undefined };
+}
+
+/** The unit quirk edits of the vehicle and aircraft stores. */
+export function createUnitQuirkActions<TState extends UnitQuirkList>(
+  set: (partial: (state: TState) => Partial<TState>) => void,
+): IUnitQuirkActions {
+  return {
+    addQuirk: (catalogId) =>
+      set(
+        (state) =>
+          modifiedPatch(addUnitQuirk(state, catalogId)) as Partial<TState>,
+      ),
+    removeQuirk: (index) =>
+      set(
+        (state) =>
+          modifiedPatch(removeUnitQuirk(state, index)) as Partial<TState>,
+      ),
+  };
 }
 
 export function addWeaponQuirk(

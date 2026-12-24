@@ -2,7 +2,10 @@ import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { useEffect, useState } from 'react';
 
-import type { UnitEntry } from '@/pages-modules/units/list.types';
+import type {
+  UnitEntry,
+  UnitSelection,
+} from '@/pages-modules/units/list.types';
 
 import { Badge, Card, TechBaseBadge } from '@/components/ui';
 import {
@@ -18,6 +21,8 @@ import { getTechBaseDisplay } from '@/utils/techBase';
 
 interface ViewProps {
   units: UnitEntry[];
+  /** Without it the view offers no checkboxes. */
+  readonly selection?: UnitSelection;
 }
 
 interface CardListViewProps extends ViewProps {
@@ -27,61 +32,110 @@ interface CardListViewProps extends ViewProps {
   readonly loadUnitDesign?: (id: string) => Promise<unknown>;
 }
 
-export function UnitGridView({ units }: ViewProps): React.ReactElement {
+/**
+ * One unit's checkbox. The click stops at the label, so a clickable card or
+ * row around it does not open the unit.
+ */
+function SelectUnitCheckbox({
+  unit,
+  selection,
+}: {
+  readonly unit: UnitEntry;
+  readonly selection: UnitSelection;
+}): React.ReactElement {
+  return (
+    <label
+      className="flex min-h-11 min-w-11 flex-shrink-0 cursor-pointer items-center justify-center"
+      onClick={(event) => event.stopPropagation()}
+    >
+      <input
+        type="checkbox"
+        className="accent-accent h-5 w-5 cursor-pointer"
+        aria-label={`Select ${unit.chassis} ${unit.variant}`}
+        checked={selection.selectedIds.has(unit.id)}
+        onChange={() => {
+          const next = new Set(selection.selectedIds);
+          if (!next.delete(unit.id)) next.add(unit.id);
+          selection.onChange(next);
+        }}
+      />
+    </label>
+  );
+}
+
+export function UnitGridView({
+  units,
+  selection,
+}: ViewProps): React.ReactElement {
   return (
     <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
       {units.map((unit) => {
         const typeDisplay = getUnitTypeDisplay(unit.unitType);
         const weightDisplay = getWeightClassDisplay(unit.weightClass);
 
+        const selected = selection?.selectedIds.has(unit.id);
+
         return (
-          <Link key={unit.id} href={`/units/${encodeURIComponent(unit.id)}`}>
-            <div className="group bg-surface-base/40 border-border-theme-subtle/50 hover:bg-surface-base/60 hover:border-accent/50 cursor-pointer rounded-lg border p-3 transition-all">
-              <div className="mb-2 flex items-start justify-between gap-2">
-                <div className="min-w-0 flex-1">
-                  <h3 className="text-text-theme-primary group-hover:text-accent/90 line-clamp-1 text-sm leading-tight font-medium">
-                    {unit.chassis}
-                  </h3>
-                  <p className="text-text-theme-secondary truncate text-xs">
-                    {unit.variant}
-                  </p>
-                </div>
-                <TechBaseBadge
-                  techBase={unit.techBase}
-                  isMixedTech={unit.isMixedTech}
-                />
-              </div>
-
-              <div className="text-text-theme-secondary mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-                <span className={`font-medium ${weightDisplay.color}`}>
-                  {unit.tonnage}t
-                </span>
-                <span className={weightDisplay.color}>
-                  {weightDisplay.label}
-                </span>
-              </div>
-
-              <Badge
-                variant={
-                  typeDisplay.badgeVariant as
-                    | 'emerald'
-                    | 'teal'
-                    | 'slate'
-                    | 'violet'
-                    | 'amber'
-                    | 'sky'
-                    | 'cyan'
-                    | 'fuchsia'
-                    | 'rose'
-                    | 'lime'
-                    | 'yellow'
-                }
-                size="sm"
+          // The checkbox sits beside the link, never inside it.
+          <div key={unit.id} className="flex min-w-0 items-start gap-1">
+            {selection && (
+              <SelectUnitCheckbox unit={unit} selection={selection} />
+            )}
+            <Link
+              href={`/units/${encodeURIComponent(unit.id)}`}
+              className="min-w-0 flex-1"
+            >
+              <div
+                className={`group bg-surface-base/40 hover:bg-surface-base/60 hover:border-accent/50 cursor-pointer rounded-lg border p-3 transition-all ${
+                  selected ? 'border-accent' : 'border-border-theme-subtle/50'
+                }`}
               >
-                {typeDisplay.label}
-              </Badge>
-            </div>
-          </Link>
+                <div className="mb-2 flex items-start justify-between gap-2">
+                  <div className="min-w-0 flex-1">
+                    <h3 className="text-text-theme-primary group-hover:text-accent/90 line-clamp-1 text-sm leading-tight font-medium">
+                      {unit.chassis}
+                    </h3>
+                    <p className="text-text-theme-secondary truncate text-xs">
+                      {unit.variant}
+                    </p>
+                  </div>
+                  <TechBaseBadge
+                    techBase={unit.techBase}
+                    isMixedTech={unit.isMixedTech}
+                  />
+                </div>
+
+                <div className="text-text-theme-secondary mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+                  <span className={`font-medium ${weightDisplay.color}`}>
+                    {unit.tonnage}t
+                  </span>
+                  <span className={weightDisplay.color}>
+                    {weightDisplay.label}
+                  </span>
+                </div>
+
+                <Badge
+                  variant={
+                    typeDisplay.badgeVariant as
+                      | 'emerald'
+                      | 'teal'
+                      | 'slate'
+                      | 'violet'
+                      | 'amber'
+                      | 'sky'
+                      | 'cyan'
+                      | 'fuchsia'
+                      | 'rose'
+                      | 'lime'
+                      | 'yellow'
+                  }
+                  size="sm"
+                >
+                  {typeDisplay.label}
+                </Badge>
+              </div>
+            </Link>
+          </div>
         );
       })}
     </div>
@@ -99,6 +153,7 @@ export function UnitGridView({ units }: ViewProps): React.ReactElement {
  */
 export function UnitCardListView({
   units,
+  selection,
   designsById,
   loadUnitDesign,
 }: CardListViewProps): React.ReactElement {
@@ -166,11 +221,16 @@ export function UnitCardListView({
             key={unit.id}
             variant="interactive"
             onClick={() => router.push(`/units/${encodeURIComponent(unit.id)}`)}
-            className="group"
+            className={`group ${
+              selection?.selectedIds.has(unit.id) ? '!border-accent' : ''
+            }`}
           >
-            <div className="flex items-center justify-between gap-4">
+            <div className="flex items-center justify-between gap-2 sm:gap-4">
+              {selection && (
+                <SelectUnitCheckbox unit={unit} selection={selection} />
+              )}
               <div className="min-w-0 flex-1">
-                <div className="mb-1 flex items-center gap-2">
+                <div className="mb-1 flex flex-wrap items-center gap-x-2">
                   <h3 className="text-text-theme-primary truncate font-semibold">
                     {`${unit.chassis} ${unit.variant}`}
                   </h3>
@@ -196,7 +256,7 @@ export function UnitCardListView({
                 </div>
               </div>
 
-              <div className="flex flex-shrink-0 items-center gap-3">
+              <div className="flex flex-shrink-0 flex-col items-end gap-1 sm:flex-row sm:items-center sm:gap-3">
                 <Badge variant="muted" size="sm">
                   {unit.rulesLevel}
                 </Badge>
@@ -256,6 +316,7 @@ function assignLocation(href: string): void {
 
 export function UnitTableView({
   units,
+  selection,
   navigate = assignLocation,
 }: TableViewProps): React.ReactElement {
   return (
@@ -264,6 +325,11 @@ export function UnitTableView({
         <table className="w-full text-sm">
           <thead>
             <tr className="bg-surface-base/60 border-border-theme-subtle/50 border-b">
+              {selection && (
+                <th className="w-11 px-1 py-2">
+                  <span className="sr-only">Select</span>
+                </th>
+              )}
               <th className="text-text-theme-secondary px-3 py-2 text-left text-xs font-semibold tracking-wider uppercase">
                 Unit
               </th>
@@ -293,7 +359,9 @@ export function UnitTableView({
               return (
                 <tr
                   key={unit.id}
-                  className="hover:bg-surface-raised/20 cursor-pointer transition-colors"
+                  className={`hover:bg-surface-raised/20 cursor-pointer transition-colors ${
+                    selection?.selectedIds.has(unit.id) ? 'bg-accent/10' : ''
+                  }`}
                   onClick={(event) => {
                     if (!isPlainPrimaryClick(event)) return;
                     const target = event.target as Element;
@@ -301,6 +369,15 @@ export function UnitTableView({
                     navigate(href);
                   }}
                 >
+                  {selection && (
+                    // A near miss beside the checkbox must not open the unit.
+                    <td
+                      className="px-1"
+                      onClick={(event) => event.stopPropagation()}
+                    >
+                      <SelectUnitCheckbox unit={unit} selection={selection} />
+                    </td>
+                  )}
                   <td className="px-3 py-2">
                     <Link
                       href={href}

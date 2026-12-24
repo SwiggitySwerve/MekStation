@@ -24,7 +24,7 @@ import type { D6Roller } from '@/utils/gameplay/diceTypes';
 
 import { CombatLocation, FiringArc } from '@/types/gameplay';
 
-import { resolveDamage } from '../damage';
+import { phaseDamageField, resolveDamage } from '../damage';
 import { createDamageAppliedEvent } from '../gameEvents';
 import { createVibroClawAttackResolvedEvent } from '../gameEvents/battleArmorVibroClaw';
 import {
@@ -149,7 +149,7 @@ export function dispatchVibroClawAttack(
       clusterDamage,
       input.d6Roller,
       // No rolled critical is recorded below, so none may be rolled for.
-      { rollCriticalHits: false },
+      { rollCriticalHits: false, shields: true },
     );
 
     for (const locationDamage of damageResult.result.locationDamages) {
@@ -162,7 +162,7 @@ export function dispatchVibroClawAttack(
           unitId: input.targetUnitId,
           location: locationDamage.location,
           damage: locationDamage.damage,
-          phaseDamage: locationDamage.phaseDamage,
+          ...phaseDamageField(locationDamage),
           armorRemaining: locationDamage.armorRemaining,
           structureRemaining: locationDamage.structureRemaining,
           locationDestroyed: locationDamage.destroyed,

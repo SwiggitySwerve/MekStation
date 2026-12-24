@@ -7,8 +7,7 @@ import { before, test } from 'node:test';
 
 import source from './allowed-unit-types-source.json' with { type: 'json' };
 import {
-  appendUnitTypeField,
-  planUnitTypeUpdates,
+  appendCatalogField,
   updateBaselineText,
 } from './allowed-unit-types.mjs';
 
@@ -28,49 +27,28 @@ const root = resolve('public/data/equipment/official');
 const baseline = read(new URL('./baseline.json', import.meta.url));
 const loader = new EquipmentLoaderService();
 const unitTypes = Object.values(UnitType);
+const { goalPins } = read(
+  new URL('../../config/reference-policy/derivation.json', import.meta.url),
+);
+const entries = Object.entries(source.entries).flatMap(([file, ids]) =>
+  Object.entries(ids).map(([id, array]) => ({
+    id,
+    file,
+    ...source.arrays[array],
+  })),
+);
 
 before(async () => {
   const result = await loader.loadOfficialEquipment();
   assert.equal(result.success, true, JSON.stringify(result));
 });
 
-function example() {
-  const entry = structuredClone(source.entries[0]);
-  const item = {
-    id: entry.id,
-    weight: 0,
-    battleValue: -1,
-    special: ['preserve'],
-  };
-  const other = { id: 'untouched', rulesLevel: 'INTRODUCTORY' };
-  const documents = new Map([[entry.file, { items: [item, other] }]]);
-  const freeze = (value, index) => ({
-    id: value.id,
-    file: entry.file,
-    index,
-    item: structuredClone(value),
-    sha256: hash('sha256', JSON.stringify(value)),
-  });
-  return {
-    manifest: { ...source, entries: [entry] },
-    facts: Object.fromEntries(
-      entry.javaNames.map((name) => [
-        name,
-        { kind: 'weapons', allowedUnitTypes: entry.allowedUnitTypes },
-      ]),
-    ),
-    documents,
-    baseline: [freeze(item, 0), freeze(other, 1)],
-  };
-}
-
-const plan = ({ manifest, facts, documents, baseline }) =>
-  planUnitTypeUpdates(manifest, facts, documents, baseline);
-
 test('field insertion preserves inline quantities and rejects ambiguous records', () => {
   const original =
     '{\n  "items": [\n    {\n      "id": "x",\n      "ranges": { "short": 3 },\n      "weight": 1\n    }\n  ]\n}\n';
-  const result = appendUnitTypeField(original, 'x', ['Infantry']);
+  const append = (text, id) =>
+    appendCatalogField(text, id, 'allowedUnitTypes', ['Infantry']);
+  const result = append(original, 'x');
   assert.equal(
     result,
     original.replace(
@@ -78,14 +56,8 @@ test('field insertion preserves inline quantities and rejects ambiguous records'
       '"weight": 1,\n      "allowedUnitTypes": ["Infantry"]',
     ),
   );
-  assert.throws(
-    () => appendUnitTypeField(original, 'unknown', ['Infantry']),
-    /Ambiguous item/,
-  );
-  assert.throws(
-    () => appendUnitTypeField(original + original, 'x', ['Infantry']),
-    /Ambiguous item/,
-  );
+  assert.throws(() => append(original, 'unknown'), /Ambiguous item/);
+  assert.throws(() => append(original + original, 'x'), /Ambiguous item/);
 });
 
 test('baseline rendering distinguishes weapon and ammunition records sharing an id', () => {
@@ -120,123 +92,24 @@ test('baseline rendering distinguishes weapon and ammunition records sharing an 
   );
 });
 
-test('the field update preserves other records and values, and reruns are no-ops', () => {
-  const input = example();
-  const before = structuredClone(input);
-  const result = plan(input);
-  assert.deepEqual(input, before, 'Planning must not mutate its inputs');
-  const entry = input.manifest.entries[0];
-  const changed = result.documents.get(entry.file).items[0];
-  const { allowedUnitTypes, ...unchanged } = changed;
-  assert.deepEqual(unchanged, input.documents.get(entry.file).items[0]);
-  assert.deepEqual(allowedUnitTypes, entry.allowedUnitTypes);
-  assert.deepEqual(result.baseline[1], input.baseline[1]);
-  assert.deepEqual(result.baseline[0].item, changed);
-  assert.equal(
-    result.baseline[0].sha256,
-    hash('sha256', JSON.stringify(changed)),
-  );
-  const again = plan({ ...input, ...result });
-  assert.deepEqual(again.changed, []);
-  assert.deepEqual(again.documents, result.documents);
-  assert.deepEqual(again.baseline, result.baseline);
-});
-
-for (const [label, mutate, error] of [
-  [
-    'wrong revision',
-    (x) => {
-      x.manifest.revision = 'wrong';
-    },
-    /Wrong Java revision/,
-  ],
-  [
-    'unknown id',
-    (x) => {
-      x.manifest.entries[0].id = 'absent';
-    },
-    /catalog id/,
-  ],
-  [
-    'duplicate id',
-    (x) => {
-      x.manifest.entries.push(x.manifest.entries[0]);
-    },
-    /Duplicate approved id/,
-  ],
-  [
-    'held empty list',
-    (x) => {
-      x.manifest.entries[0].allowedUnitTypes = [];
-    },
-    /Held empty list/,
-  ],
-  [
-    'missing identity',
-    (x) => {
-      x.manifest.entries[0].javaNames = [];
-    },
-    /Missing Java identity/,
-  ],
-  [
-    'non-weapon',
-    (x) => {
-      Object.values(x.facts)[0].kind = 'ammunition';
-    },
-    /Not a pinned WeaponType/,
-  ],
-  [
-    'conflicting flags',
-    (x) => {
-      Object.values(x.facts)[0].allowedUnitTypes = ['Infantry'];
-    },
-    /Conflicting pinned flags/,
-  ],
-  [
-    'stale baseline',
-    (x) => {
-      x.baseline[0].item.weight = 10;
-    },
-    /Stale baseline/,
-  ],
-  [
-    'invalid baseline hash',
-    (x) => {
-      x.baseline[0].sha256 = 'bad';
-    },
-    /Invalid baseline hash/,
-  ],
-  [
-    'escaped catalog path',
-    (x) => {
-      x.manifest.entries[0].file = '../outside.json';
-    },
-    /Unapproved catalog path/,
-  ],
-]) {
-  test(`reject ${label} before mutating inputs`, () => {
-    const input = example();
-    mutate(input);
-    const before = structuredClone(input);
-    assert.throws(() => plan(input), error);
-    assert.deepEqual(input, before);
-  });
-}
-
 test('the pinned applicability manifest has unique nonempty weapon lists', () => {
-  assert(source.entries.length > 0);
+  assert.equal(source.revision, goalPins.megamek, 'Wrong Java revision');
+  assert(entries.length > 0);
   const ids = new Set();
-  for (const entry of source.entries) {
+  for (const entry of entries) {
     assert(!ids.has(entry.id), `Duplicate ${entry.id}`);
     ids.add(entry.id);
-    assert(entry.allowedUnitTypes.length > 0, `Held empty list: ${entry.id}`);
+    assert(
+      /^(weapons|electronics)\/[a-z0-9-]+\.json$/.test(entry.file),
+      `Unapproved catalog path: ${entry.file}`,
+    );
+    assert(entry.allowedUnitTypes?.length > 0, `Held empty list: ${entry.id}`);
     assert(entry.allowedUnitTypes.every((type) => unitTypes.includes(type)));
-    assert(entry.javaNames.length > 0 && entry.source.length > 0);
-    assert(entry.source.every((citation) => citation.lines.length > 0));
+    assert(entry.source.length > 0, `Missing citation: ${entry.id}`);
   }
 });
 
-for (const entry of source.entries) {
+for (const entry of entries) {
   test(`${entry.id} retains pinned applicability in catalog, baseline and runtime`, () => {
     const item = read(resolve(root, entry.file)).items.find(
       (candidate) => candidate.id === entry.id,
@@ -245,7 +118,7 @@ for (const entry of source.entries) {
     assert.deepEqual(
       item?.allowedUnitTypes,
       flags,
-      `${entry.javaNames.join(', ')} at ${source.revision}: ${JSON.stringify(entry.source)}`,
+      `${entry.id} at ${source.revision}: ${entry.source.join(' ')}`,
     );
     const frozen = baseline.find(
       (row) => row.file === entry.file && row.id === entry.id,

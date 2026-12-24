@@ -12,6 +12,7 @@ export {
 } from './restrictionChargeValidationHelpers';
 export {
   actuatorDestroyedAt,
+  anyFrontLegDestroyed,
   anyKickLegDestroyed,
   anyPunchArmDestroyed,
   attackerHasWorkingThrashArmOrLeg,
@@ -23,6 +24,7 @@ export {
   grappleSelectsRight,
   selectedArmActuatorDestroyed,
   selectedArmCarryingCargo,
+  selectedArmShieldRaised,
   selectedArmLocation,
   selectedBrushOffArm,
   selectedBrushOffArmMissing,

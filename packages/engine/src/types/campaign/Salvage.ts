@@ -83,7 +83,7 @@ export type SalvageCandidateSource = 'unit' | 'part';
  */
 export type SalvageSplitMethod =
   | 'contract'
-  | 'auction'
+  | 'exchange'
   | 'hostile_withdrawal'
   | 'standalone';
 
@@ -231,6 +231,8 @@ export interface ISalvageAllocation {
   readonly employerAward: ISalvageAward;
   readonly mercenaryAward: ISalvageAward;
   readonly splitMethod: SalvageSplitMethod;
+  /** C-bills paid for the company's share when the employer keeps the wrecks. */
+  readonly exchangePaid?: number;
   /** True after the day processor has converted this allocation into inventory. */
   readonly processed: boolean;
 }
@@ -252,6 +254,6 @@ export interface ISalvageReport {
   readonly totalValueMercenary: number;
   /** Multiplier applied to mercenary award by hostile-territory rules (0..1). */
   readonly hostileTerritoryPenalty: number;
-  /** True when the contract clause routes through the auction branch. */
-  readonly auctionRequired: boolean;
+  /** C-bills paid for the company's share when the employer keeps the wrecks. */
+  readonly exchangePaid?: number;
 }

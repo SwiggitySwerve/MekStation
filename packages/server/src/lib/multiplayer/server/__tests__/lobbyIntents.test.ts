@@ -11,6 +11,7 @@
 import type { IGameUnit } from '@/types/gameplay/GameSessionInterfaces';
 
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
+import { getDefaultPlayerStore } from '@/lib/multiplayer/server/InMemoryPlayerStore';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { defaultSeats, type IMatchSeat } from '@/types/multiplayer/Lobby';
 import { InvalidMatchStatusTransitionError } from '@/types/multiplayer/MatchStatus';
@@ -431,6 +432,31 @@ describe('ServerMatchHost lobby intents', () => {
     // The watching socket got the LobbyUpdated too.
     const kinds = sock.sent.map((s) => s.parsed.kind);
     expect(kinds).toContain('LobbyUpdated');
+  });
+
+  it('names the seat after the name its player signed in with', async () => {
+    const { host, matchId } = await makeLobbyHost();
+    await getDefaultPlayerStore().getOrCreatePlayer({
+      playerId: 'pid_join',
+      publicKey: 'key',
+      displayName: 'Sam',
+    });
+    expect(
+      await host.admitSocket(makeMockSocket(), 'pid_join', 'sam'),
+    ).not.toBeNull();
+    const seats = lastLobbyUpdate(
+      await host.handleIntent(
+        intent(matchId, 'pid_join', {
+          kind: 'OccupySeat',
+          slotId: 'bravo-1',
+        }),
+        'sam',
+      ),
+    );
+    expect(seats.find((seat) => seat.slotId === 'bravo-1')?.occupant).toEqual({
+      playerId: 'pid_join',
+      displayName: 'Sam',
+    });
   });
 
   it('rejects host-only SetAiSlot from a non-host player', async () => {

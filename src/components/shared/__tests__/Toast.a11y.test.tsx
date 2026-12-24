@@ -1,5 +1,4 @@
 import { render } from '@testing-library/react';
-import { axe } from 'jest-axe';
 /**
  * Toast a11y tests.
  *
@@ -8,6 +7,7 @@ import { axe } from 'jest-axe';
  */
 import React from 'react';
 
+import { axe } from '@/__tests__/helpers/axe';
 import { ToastProvider, useToast } from '@/components/shared/Toast';
 
 // Helper that mounts a toast inside the provider then immediately schedules

@@ -28,9 +28,11 @@ import {
   rosterUnitSchema,
 } from '@/types/campaign/campaignSyncSchemas';
 import { sharedRulesIntentSchema } from '@/types/campaign/SharedBattleRules';
+import { AIMED_LOCATIONS } from '@/types/gameplay/CombatLocationTypes';
 import { PHYSICAL_ATTACK_LIMBS } from '@/types/gameplay/GameSessionAttackEvents';
 import { GameSide } from '@/types/gameplay/GameSessionCoreTypes';
 import { UNIT_ORDERS } from '@/types/gameplay/GameSessionMovementEvents';
+import { WEAPON_FIRE_MODES } from '@/types/gameplay/IndirectFireInterfaces';
 import { SUPPORTED_PHYSICAL_ATTACK_TYPES } from '@/utils/gameplay/physicalAttacks/types';
 
 import {
@@ -162,6 +164,8 @@ export const MoveIntentSchema = z.object({
   path: z.array(orderHex.strict()).min(1).optional(),
   facing: z.number().int().min(0).max(5),
   movementType: z.string().min(1),
+  /** The unit walks backwards. */
+  backward: z.boolean().optional(),
   hullDownEntryAttempt: z.boolean().optional(),
 });
 
@@ -223,8 +227,9 @@ const attackGroup = z.object({
   targetId: z.string().min(1),
   weaponIds: z.array(z.string().min(1)).min(1),
   modesByWeaponId: z
-    .record(z.string().min(1), z.enum(['Direct', 'Indirect', 'Heat', 'Pulse']))
+    .record(z.string().min(1), z.enum(WEAPON_FIRE_MODES))
     .optional(),
+  aimedLocation: z.enum(AIMED_LOCATIONS).optional(),
 });
 export const AttackIntentSchema = attackGroup.extend({
   kind: z.literal('Attack'),
@@ -566,7 +571,8 @@ export const CampaignHostIntentSchema = z.object({
 const CampaignParticipationPayloadSchema = z
   .object({
     missionId: z.string().min(1),
-    forceId: z.string().min(1),
+    /** Only a player who stays in Command HQ may bring no force. */
+    forceId: z.string().min(1).optional(),
     choice: CampaignParticipationChoiceSchema,
   })
   .strict();
@@ -579,6 +585,10 @@ export const CampaignParticipationSchema = z.object({
   matchId: matchIdSchema,
   ts: tsSchema,
   playerId: z.string().min(1),
+  /** The player the pick is for, when the game master makes it for them. */
+  forPlayerId: z.string().min(1).optional(),
+  /** Sent on opening the page: keeps the pick that already stands. */
+  asDefault: z.boolean().optional(),
   participation: CampaignParticipationPayloadSchema,
 });
 

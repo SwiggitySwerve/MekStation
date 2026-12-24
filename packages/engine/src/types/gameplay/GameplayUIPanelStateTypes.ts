@@ -8,6 +8,7 @@ import type {
 } from '@/types/construction/UnitLocation';
 import type { WeaponCategory } from '@/types/equipment/weapons/interfaces';
 
+import type { AimedLocation } from './CombatLocationTypes';
 import type { ILayoutConfig } from './GameplayUIMapTokenTypes';
 import type { IToHitModifier } from './GameSessionInterfaces';
 import type { IMovementInvalidPayload } from './GameSessionMovementEvents';
@@ -291,6 +292,8 @@ export interface IWeaponStatus {
   readonly category?: WeaponCategory;
   /** Current per-weapon combat fire mode. Defaults to Direct when absent. */
   readonly mode?: WeaponFireMode;
+  /** The location of the target this shot is aimed at. */
+  readonly aimedLocation?: AimedLocation;
   /** Location mounted */
   readonly location: string;
   /** Mounted firing arc, when known. Missing means legacy omnidirectional. */

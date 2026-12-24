@@ -49,28 +49,47 @@ export interface IConditionEffect {
 // =============================================================================
 
 /**
- * Light level options for scenario generation.
+ * How often each condition comes up, in thousandths: MekHQ's odds on plains
+ * (mm-data 50f7efe TerrainConditionsOddsManifest.yaml, "standard" light,
+ * weather, fog and sand, "high" wind). What a battle here does not tell apart
+ * is added up: light snow, light fog and light wind count as nothing, every
+ * rain above light is heavy, and a storm or tornado is the gale MekHQ tones
+ * tornadoes down to (AtBScenario.java:423-427, e7adc2c). MekHQ rolls fog and
+ * sand beside the rain; here one of them comes at a time.
  */
-const LIGHT_LEVELS = [
-  'daylight',
-  'dusk',
-  'full_moon',
-  'moonless',
-  'pitch_black',
-] as const;
+type Odds<T> = readonly (readonly [T, number])[];
 
-/**
- * Weather options for scenario generation.
- */
-const WEATHER_TYPES = [
-  'clear',
-  'light_rain',
-  'heavy_rain',
-  'sleet',
-  'snow',
-  'fog',
-  'sandstorm',
-] as const;
+const LIGHT_ODDS: Odds<NonNullable<IScenarioConditions['light']>> = [
+  ['daylight', 680],
+  ['dusk', 180],
+  ['full_moon', 60],
+  ['glare', 10],
+  ['moonless', 60],
+  ['solar_flare', 9],
+  ['pitch_black', 1],
+];
+
+const WEATHER_ODDS: Odds<NonNullable<IScenarioConditions['weather']>> = [
+  ['clear', 580],
+  ['light_rain', 70],
+  ['heavy_rain', 125],
+  ['sleet', 30],
+  ['snow', 45],
+  ['fog', 50],
+  ['sandstorm', 100],
+];
+
+const WIND_ODDS: Odds<NonNullable<IScenarioConditions['wind']>> = [
+  ['none', 700],
+  ['moderate', 187],
+  ['strong', 113],
+];
+
+function drawFrom<T>(odds: Odds<T>, random: RandomFn): T {
+  let left = random() * odds.reduce((sum, [, weight]) => sum + weight, 0);
+  const drawn = odds.find(([, weight]) => (left -= weight) < 0);
+  return (drawn ?? odds[odds.length - 1])[0];
+}
 
 /**
  * Atmosphere options for scenario generation.
@@ -86,11 +105,9 @@ const ATMOSPHERE_TYPES = [
 /**
  * Generate random scenario conditions.
  *
- * Creates a complete set of environmental conditions for a scenario by
- * randomly selecting from valid ranges and enumerations.
+ * Creates a complete set of environmental conditions for a scenario.
  *
- * - Light: randomly selected from 5 levels
- * - Weather: randomly selected from 7 types
+ * - Light, weather and wind: by MekHQ's odds (above)
  * - Gravity: random value between 0.2 and 1.5 G
  * - Temperature: random value between -30 and +50 Celsius
  * - Atmosphere: randomly selected from 5 types
@@ -106,13 +123,8 @@ const ATMOSPHERE_TYPES = [
 export function generateRandomConditions(
   random: RandomFn,
 ): IScenarioConditions {
-  // Select light level (5 options)
-  const lightIndex = Math.floor(random() * LIGHT_LEVELS.length);
-  const light = LIGHT_LEVELS[lightIndex];
-
-  // Select weather (7 options)
-  const weatherIndex = Math.floor(random() * WEATHER_TYPES.length);
-  const weather = WEATHER_TYPES[weatherIndex];
+  const light = drawFrom(LIGHT_ODDS, random);
+  const weather = drawFrom(WEATHER_ODDS, random);
 
   // Generate gravity (0.2 - 1.5 range)
   const gravityRange = 1.5 - 0.2;
@@ -129,6 +141,7 @@ export function generateRandomConditions(
   return {
     light,
     weather,
+    wind: drawFrom(WIND_ODDS, random),
     gravity,
     temperature,
     atmosphere,

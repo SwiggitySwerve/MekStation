@@ -6,6 +6,7 @@
  * With no known capability every mode stays offered and the server decides.
  */
 import { MovementType, type IMovementCapability } from '@/types/gameplay';
+import { canWalkBackwards } from '@/utils/gameplay/movement/backwardMove';
 
 const GROUND_MODES: readonly MovementType[] = [
   MovementType.Walk,
@@ -18,6 +19,25 @@ export function offeredMovementModes(
   capability: IMovementCapability | undefined,
 ): readonly MovementType[] {
   return capability && capability.jumpMP <= 0 ? GROUND_MODES : ALL_MODES;
+}
+
+/** One choice in the order's mode list. */
+export interface IOfferedMove {
+  readonly movementType: MovementType;
+  readonly backward: boolean;
+}
+
+/** The offered modes, with the walk also backwards. */
+export function offeredMoves(
+  capability: IMovementCapability | undefined,
+): readonly IOfferedMove[] {
+  return offeredMovementModes(capability).flatMap((movementType) => [
+    { movementType, backward: false },
+    ...(movementType === MovementType.Walk &&
+    (!capability || canWalkBackwards(capability))
+      ? [{ movementType, backward: true }]
+      : []),
+  ]);
 }
 
 /** True when a drafted Jump is refused by a known jetless capability. */

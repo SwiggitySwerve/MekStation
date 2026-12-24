@@ -167,7 +167,11 @@ function resolve(
         refused(`roster unit ${asked.unitId} is recorded more than once`),
       );
     const [unit] = matches;
-    if (!sameAssignedDesignIdentity(unit, asked))
+    // A built-in's roster version is a placeholder, so a caller may omit it.
+    const sourceVersion =
+      asked.sourceVersion ??
+      (asked.unitSource === 'custom' ? undefined : unit.sourceVersion);
+    if (!sameAssignedDesignIdentity(unit, { ...asked, sourceVersion }))
       return respond(
         409,
         refused(`roster unit ${asked.unitId} names a different design`),

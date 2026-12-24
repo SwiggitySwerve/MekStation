@@ -18,8 +18,9 @@ import { migratePortableUnitDocument } from '@/utils/serialization/portableUnitD
 import baseline from './fixtures/portable-battlemechs-before-ammo-identity.expected.json';
 
 let mockIdentity = 0;
-jest.mock('uuid', () => ({
-  v4: () =>
+jest.mock('@/utils/uuid', () => ({
+  ...jest.requireActual<typeof import('@/utils/uuid')>('@/utils/uuid'),
+  generateUUID: () =>
     `00000000-0000-4000-8000-${String(++mockIdentity).padStart(12, '0')}`,
 }));
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({

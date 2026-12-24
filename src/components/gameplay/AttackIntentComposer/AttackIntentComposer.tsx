@@ -37,8 +37,10 @@ import {
 } from '@/types/gameplay';
 
 import { useBattleSurface } from '../compactBattle/BattleSurface';
+import { AimControl } from './AimControl';
 import {
   anyLegalAssignment,
+  buildAimControl,
   buildLedgerModel,
   buildFocusedTargetReadout,
   buildResolverGroupLines,
@@ -48,7 +50,7 @@ import {
   type IFocusedTargetReadout,
 } from './AttackIntentComposer.model';
 import { CompactShooting } from './CompactShooting';
-import { SECTION_LABEL, worstChipState } from './composer.theme';
+import { FOCUS_RING, SECTION_LABEL, worstChipState } from './composer.theme';
 import { HeatEffectLedger } from './HeatEffectLedger';
 import { TwistControl } from './TwistControl';
 import { VolleyResolver } from './VolleyResolver';
@@ -107,6 +109,10 @@ export function AttackIntentComposer({
   );
   const focusedTarget = useMemo(
     () => buildFocusedTargetReadout(attackIntent, context),
+    [attackIntent, context],
+  );
+  const aimControl = useMemo(
+    () => buildAimControl(attackIntent, context),
     [attackIntent, context],
   );
   const fireEnabled =
@@ -180,6 +186,7 @@ export function AttackIntentComposer({
         context={context}
         unit={unit}
         intent={attackIntent}
+        aim={aimControl}
         rows={paletteRows}
         ledger={ledgerModel}
         groups={resolverGroups}
@@ -220,6 +227,12 @@ export function AttackIntentComposer({
           <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 xl:flex-nowrap">
             <span className={SECTION_LABEL}>Weapons</span>
             <FocusedTarget readout={focusedTarget} />
+            {aimControl && (
+              <AimControl
+                aim={aimControl}
+                className={`border-tactical-border bg-tactical-surface text-tactical-text min-h-11 rounded border px-1 text-xs lg:pointer-fine:min-h-7 ${FOCUS_RING}`}
+              />
+            )}
             <div className="ml-auto max-w-full min-w-0">
               {turrets ? (
                 turrets.map((turret) => (

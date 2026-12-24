@@ -170,14 +170,21 @@ describe('canonical catalog admission with custom combat refs', () => {
         '/api/units': { ok: true, body: canonicalBody },
         '/api/units/custom/combat-catalog': {
           ok: true,
-          body: { customCombatRefs: [CUSTOM_ID] },
+          body: {
+            customCombatRefs: [
+              CUSTOM_ID,
+              'vehicles:custom-tank',
+              'aerospace:custom-fighter',
+            ],
+          },
         },
       }),
     );
+    // A saved vehicle or fighter in the list must not cost the 'Mechs.
     expect(
       readyCustom.status === 'ready' &&
-        readyCustom.customCombatRefs?.has(CUSTOM_ID),
-    ).toBe(true);
+        Array.from(readyCustom.customCombatRefs ?? []),
+    ).toEqual([CUSTOM_ID, 'vehicles:custom-tank', 'aerospace:custom-fighter']);
 
     expect(
       snapshotFromUnitsApiPayload({

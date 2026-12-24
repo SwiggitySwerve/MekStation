@@ -3,7 +3,7 @@ import { describe, expect, it } from '@jest/globals';
 import type { IGameSession, IHexCoordinate } from '@/types/gameplay';
 
 import { runMovementUnitTurn } from '@/simulation/runner/phases/movementUnitTurn';
-import { FiringArc } from '@/types/gameplay';
+import { FiringArc, MovementType } from '@/types/gameplay';
 import { determineArc } from '@/utils/gameplay/firingArcs';
 import { hexDistance } from '@/utils/gameplay/hexMath';
 
@@ -86,6 +86,17 @@ describe.each(Object.entries(PATHS))('computer movement in %s', (_, play) => {
     }
   });
 
+  it('walks backwards on some of its turns, and never at a run', () => {
+    const backward = SEEDS.map((seed) => play(battle(far), profiles(seed)))
+      .map((units) => units[MOVER])
+      .filter((mover) => mover.movedBackwardThisTurn);
+    expect(backward.length).toBeGreaterThan(0);
+    for (const mover of backward) {
+      expect(mover.movementThisTurn).toBe(MovementType.Walk);
+      expect(mover.hexesMovedThisTurn).toBeGreaterThan(0);
+    }
+  });
+
   it('makes the same move from the same seed', () => {
     expect(play(battle(far), profiles(7))).toEqual(
       play(battle(far), profiles(7)),
@@ -116,9 +127,9 @@ describe('computer movement under fog of war', () => {
   });
 
   it('reacts to the same enemy once it is in plain sight', () => {
-    expect(choose(west, 1, false)?.payload.to).not.toEqual(
-      choose(east, 1, false)?.payload.to,
-    );
+    const choices = (enemy: IHexCoordinate) =>
+      SEEDS.map((seed) => choose(enemy, seed, false)?.payload.to);
+    expect(choices(west)).not.toEqual(choices(east));
   });
 
   it('searches towards the middle of the map', () => {

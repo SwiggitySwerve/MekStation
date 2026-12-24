@@ -65,6 +65,8 @@ export interface IApplyMovementInput {
   readonly movementType: MovementType;
   /** Optional pre-computed path; built from the grid when omitted. */
   readonly path?: readonly IHexCoordinate[];
+  /** The unit walks backwards to `to`. */
+  readonly backward?: boolean;
   /** Optional authoritative roller for stand-up PSR resolution. */
   readonly diceRoller?: DiceRoller;
   /** Normal GET_UP or TacOps CAREFUL_STAND for prone stand-up attempts. */
@@ -112,6 +114,7 @@ export function applyInteractiveSessionMovement(
     movementType: input.movementType,
     capability: movementCapability,
     path: input.path,
+    backward: input.backward,
     standUpMode: input.standUpMode,
     hasJustStood,
     environmentalConditions: input.session.config.environmentalConditions,
@@ -303,6 +306,7 @@ export function applyInteractiveSessionMovement(
     validation.path,
     {
       movementByUnit: input.movementByUnit,
+      backward: input.backward,
       standUpAttempt,
       standUpSucceeded,
       standUpMode,

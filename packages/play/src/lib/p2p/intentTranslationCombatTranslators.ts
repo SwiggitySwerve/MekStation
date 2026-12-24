@@ -91,6 +91,7 @@ function validateMovementOnGrid(ctx: IMovementContext, grid: IHexGrid) {
     movementType: payload.movementType,
     capability,
     ...(payload.path !== undefined ? { path: payload.path } : {}),
+    backward: payload.backward,
     hasJustStood,
     environmentalConditions: session.config.environmentalConditions,
     optionalRules: session.config.optionalRules,
@@ -241,6 +242,7 @@ export function translateDeclareMovement(
           facing: payload.facing,
           movementType: payload.movementType,
           ...(payload.path !== undefined ? { path: payload.path } : {}),
+          ...(payload.backward ? { backward: true } : {}),
         },
       };
     }
@@ -256,6 +258,7 @@ export function translateDeclareMovement(
     facing: payload.facing,
     movementType: payload.movementType,
     ...(payload.path !== undefined ? { path: payload.path } : {}),
+    backward: payload.backward,
     diceRoller: authority.diceRoller ?? FORBID_UNCONTROLLED_DICE_ROLL,
   });
   const emittedEvents = updatedSession.events.slice(eventCountBefore);

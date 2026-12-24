@@ -30,7 +30,6 @@ import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
 import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 
 import { readGalleryJobs } from '../gallery/inputs';
-import { marauderHardware } from '../gallery/marauderHardware';
 import { measureLevel } from '../gallery/measure';
 import { prepareBody } from '../gallery/prepare';
 import { verifyGalleryResult } from '../gallery/results';
@@ -51,14 +50,15 @@ import {
 } from '../gallery/variantBackRack';
 import { createGalleryVerifier } from '../gallery/verify';
 import { attached } from '../gallery/verifyFragments';
+import { warhammerHardware } from '../gallery/warhammerHardware';
 import { meshTree } from '../mounts/checks';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
-jest.mock('../gallery/marauderHardware', () => {
-  const actual = jest.requireActual('../gallery/marauderHardware');
-  return { ...actual, marauderHardware: jest.fn(actual.marauderHardware) };
+jest.mock('../gallery/warhammerHardware', () => {
+  const actual = jest.requireActual('../gallery/warhammerHardware');
+  return { ...actual, warhammerHardware: jest.fn(actual.warhammerHardware) };
 });
 
 const id = (v: string) => 'jenner-jr7-' + v;
@@ -432,26 +432,26 @@ itWithModels(
     };
     expect(verifiedStockAdjustment(record, moved)).toBe(false);
     // On a registered family the identified guards stop the fit before
-    // any resolver runs. Without them the Marauder resolver is consulted.
-    const resolve = marauderHardware as jest.Mock;
+    // any resolver runs. Without them the Warhammer resolver is consulted.
+    const resolve = warhammerHardware as jest.Mock;
     const roster = rosters.get(id('d'))!;
     const item = {
       ...print.stock.find((s) => s.id === id('d'))!,
-      id: 'marauder-mad-9m',
+      id: 'warhammer-whm-11t',
       roster,
       status: rosterStatus(roster, false),
     };
     const body = {
       ...job.body,
-      referenceId: 'marauder-mad-3r',
-      variantIds: ['marauder-mad-3r', 'marauder-mad-9m'],
+      referenceId: 'warhammer-whm-6r',
+      variantIds: ['warhammer-whm-6r', 'warhammer-whm-11t'],
     };
     const attempt = (score: boolean, designId: string | undefined) =>
       fitStockAdjustment(
         body,
         {
           ...print,
-          stockId: 'marauder-mad-3r',
+          stockId: 'warhammer-whm-6r',
           score: { ...print.score, identified: score },
           asset: { ...print.asset, designId },
         },
@@ -469,9 +469,9 @@ itWithModels(
     expect(resolve).toHaveBeenCalled();
     const replay = {
       ...record,
-      referenceId: 'marauder-mad-3r',
-      stockId: 'marauder-mad-3r',
-      modelId: 'marauder-mad-3r',
+      referenceId: 'warhammer-whm-6r',
+      stockId: 'warhammer-whm-6r',
+      modelId: 'warhammer-whm-6r',
     };
     const proofs = Object.fromEntries(
       LEVELS.map((level) => [
@@ -484,7 +484,7 @@ itWithModels(
         },
       ]),
     );
-    const row = { ...d, stockId: 'marauder-mad-9m', stockAdjustment: proofs };
+    const row = { ...d, stockId: 'warhammer-whm-11t', stockAdjustment: proofs };
     resolve.mockClear();
     expect(verifiedStockAdjustment(replay, row as never)).toBe(false);
     expect(resolve).not.toHaveBeenCalled();

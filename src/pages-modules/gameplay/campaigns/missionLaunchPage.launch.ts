@@ -1,11 +1,10 @@
 import type { NextRouter } from 'next/router';
 
-import type { ICoopParticipationRecord } from '@/lib/campaign/coop/coopRuntimeSession';
+import type { ICoopForceContribution } from '@/lib/campaign/coop/composeCoopEncounter';
 import type { IMissionReadinessProjection } from '@/lib/campaign/readiness/missionReadinessProjection';
 import type { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { CoopParticipationChoice } from '@/types/campaign/CoopCampaign';
-import type { IForce } from '@/types/campaign/Force';
 
 import {
   battleToFight,
@@ -58,8 +57,6 @@ import {
 export type CampaignPageStore = ReturnType<typeof useCampaignStore>;
 export {
   hasCoopSession,
-  coopIdentity,
-  defaultParticipationChoice,
   coopLaunchReadiness,
 } from '@/lib/campaign/coop/coopMissionLaunchAttempt';
 export type { CoopCampaign } from '@/lib/campaign/coop/coopMissionLaunchAttempt';
@@ -70,9 +67,8 @@ export interface ILaunchMissionInput {
   /** The contract battle picked on the Missions page. */
   readonly battleKey?: string | null;
   readonly matchId: string | null;
-  readonly localForce: IForce | null;
-  readonly otherRecord?: ICoopParticipationRecord;
-  readonly localPlayerId: string;
+  /** Every player who brings a force, when all players have picked. */
+  readonly contributions?: readonly ICoopForceContribution[];
   readonly localChoice: CoopParticipationChoice;
   readonly readinessProjection: IMissionReadinessProjection;
   readonly router: Pick<NextRouter, 'push'>;
@@ -85,8 +81,7 @@ export interface ICoopLaunchMissionInput extends ILaunchMissionInput {
   readonly campaign: CoopCampaign;
   readonly missionKey: string;
   readonly matchId: string;
-  readonly localForce: IForce;
-  readonly otherRecord: ICoopParticipationRecord;
+  readonly contributions: readonly ICoopForceContribution[];
 }
 
 interface ISinglePlayerLaunchMissionInput extends ILaunchMissionInput {
@@ -109,7 +104,7 @@ export async function launchMissionFromPage(
       );
       return;
     }
-    if (!input.matchId || !input.localForce || !input.otherRecord) {
+    if (!input.matchId || !input.contributions) {
       return;
     }
     await launchCoopMissionFromPage({
@@ -117,8 +112,7 @@ export async function launchMissionFromPage(
       campaign: input.campaign,
       matchId: input.matchId,
       missionKey: input.missionKey,
-      localForce: input.localForce,
-      otherRecord: input.otherRecord,
+      contributions: input.contributions,
     });
     return;
   }
@@ -199,7 +193,6 @@ async function launchCoopMissionFromPage(
     setLaunchError,
     setIsLaunching,
     router,
-    localChoice,
   } = input;
   if (store.getState().dayAdvanceInFlight) {
     setLaunchError('The campaign clock is advancing. Try again in a moment.');
@@ -284,7 +277,8 @@ async function launchCoopMissionFromPage(
     },
     navigate: (receipt) =>
       router.push(
-        coopDestination(campaign.id, missionKey, localChoice, receipt),
+        // The host is the game master: from command HQ they watch the battle.
+        coopDestination(campaign.id, missionKey, true, receipt),
       ),
   });
   if (outcome.kind === 'failed') {

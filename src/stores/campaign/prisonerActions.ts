@@ -4,6 +4,12 @@ import type { IPrisoner } from '@/types/campaign/Prisoner';
 
 import { recruitRosterEntry } from '@/lib/campaign/markets/hiredRecruit';
 import {
+  captiveValue,
+  homecoming,
+  isContractOver,
+  withoutCaptives,
+} from '@/lib/campaign/prisoners/captives';
+import {
   prisonerExperience,
   prisonerSkills,
   withoutPrisoners,
@@ -64,6 +70,45 @@ export function ransomPrisoner(): ICommandActionResult {
       },
     };
   });
+}
+
+/**
+ * Buys back captured people: those in the enemy's open offer at its price, or
+ * one whose contract is over at their plain value. The company must have it.
+ */
+export function ransomCaptives(pilotId?: string): ICommandActionResult {
+  const { pilots, applyPilotPatches } = useCampaignRosterStore.getState();
+  let home: readonly string[] = [];
+  const result = applyHostChoice((campaign) => {
+    const captive = campaign.capturedPeople?.find(
+      (one) => one.pilotId === pilotId && isContractOver(campaign, one),
+    );
+    const terms = captive
+      ? {
+          pilotIds: [captive.pilotId],
+          amount: captiveValue([captive.pilotId], pilots),
+        }
+      : pilotId === undefined && campaign.capturedRansomOffer;
+    if (!terms) return 'The enemy makes no such offer.';
+    if (terms.amount > campaign.finances.balance.amount)
+      return 'You do not have the money for this ransom.';
+    home = terms.pilotIds;
+    return {
+      ...withoutCaptives(campaign, home),
+      finances: {
+        ...campaign.finances,
+        ...recordTransaction(campaign.finances, {
+          id: `captive-ransom-${campaign.currentDate.toISOString().slice(0, 10)}-${home[0]}`,
+          type: TransactionType.Expense,
+          amount: new Money(terms.amount),
+          date: campaign.currentDate,
+          description: `Ransom paid for ${home.length} of your people`,
+        }),
+      },
+    };
+  });
+  if (result.applied) applyPilotPatches(homecoming(home, pilots));
+  return result;
 }
 
 /**

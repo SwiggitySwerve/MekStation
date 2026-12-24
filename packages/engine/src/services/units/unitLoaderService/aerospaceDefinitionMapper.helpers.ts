@@ -17,7 +17,7 @@ import type { AerospaceState } from '@/unit-editor/aerospaceState';
 
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { TechBase } from '@/types/enums/TechBase';
-import { sourceQuirkFields } from '@/utils/serialization/designQuirks';
+import { carriedQuirkFacts } from '@/utils/serialization/designQuirks';
 
 import type { UnitDefinitionForFamily } from './definitionTypes';
 
@@ -221,7 +221,7 @@ export function mapAerospaceSourceFacts(
   },
 ): AerospaceOptionalSourceFacts {
   const facts: Partial<AerospaceOptionalSourceFacts> =
-    sourceQuirkFields(definition);
+    carriedQuirkFacts(definition);
 
   if (context.isFixedWingSupport) {
     const structuralTechRating = readTechRating(

@@ -67,6 +67,7 @@ import {
   withCrewDerivedOnSet,
   withDerivedVehicleCrew,
 } from '@/unit-editor/vehicleCrewDerivation';
+import { createUnitQuirkActions } from '@/utils/serialization/designQuirks';
 
 // =============================================================================
 // Store Factory
@@ -94,6 +95,7 @@ export function createVehicleStore(
         // =================================================================
 
         ...createUnitIdentityActions<VehicleStore>(set),
+        ...createUnitQuirkActions<VehicleStore>(set),
 
         // =================================================================
         // Chassis Actions

@@ -1,5 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
-import { axe } from 'jest-axe';
+import { render, screen, waitFor, within } from '@testing-library/react';
 /**
  * Campaign Navigation — Bays group tests
  *
@@ -9,6 +8,8 @@ import { axe } from 'jest-axe';
  */
 import React from 'react';
 
+import { axe } from '@/__tests__/helpers/axe';
+import { storeCoopCampaignToken } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import { modeAvailability } from '@/lib/multiplayer/modeAvailability';
 import {
   createGuestCoopSession,
@@ -17,6 +18,21 @@ import {
 
 import { CampaignAvailabilityFooter } from '../CampaignAvailabilityFooter';
 import { CampaignNavigation } from '../CampaignNavigation';
+
+// The badge says "Host" only when the server match names this browser's
+// signed-in player as its host.
+beforeEach(() => {
+  storeCoopCampaignToken({
+    matchId: 'match-host',
+    playerId: 'pid_host',
+    wireToken: 'wire-host',
+    displayName: 'Host',
+  });
+  global.fetch = jest.fn(async () => ({
+    ok: true,
+    json: async () => ({ meta: { hostPlayerId: 'pid_host' } }),
+  })) as unknown as typeof fetch;
+});
 
 describe('CampaignNavigation — Bays group', () => {
   it('renders a "Bays" navigation group', () => {
@@ -121,7 +137,7 @@ describe('CampaignNavigation — Command group', () => {
     );
   });
 
-  it('shows GM Ledger for co-op hosts', () => {
+  it('shows GM Ledger for co-op hosts', async () => {
     render(
       <CampaignNavigation
         campaignId="campaign-1"
@@ -134,8 +150,10 @@ describe('CampaignNavigation — Command group', () => {
       'href',
       '/gameplay/campaigns/campaign-1/gm-ledger',
     );
-    expect(screen.getByTestId('coop-session-badge')).toHaveTextContent(
-      'Co-op session: Host',
+    await waitFor(() =>
+      expect(screen.getByTestId('coop-session-badge')).toHaveTextContent(
+        'Co-op session: Host',
+      ),
     );
   });
 
@@ -190,7 +208,7 @@ describe('co-op navigation availability', () => {
   afterEach(() => jest.restoreAllMocks());
   it.each(['preview', 'available'] as const)(
     'discloses a %s co-op campaign',
-    (status) => {
+    async (status) => {
       jest.replaceProperty(modeAvailability.coop, 'status', status);
       render(
         <CampaignNavigation
@@ -205,8 +223,10 @@ describe('co-op navigation availability', () => {
         ).not.toBeInTheDocument();
       else
         expect(screen.getByText(modeAvailability.coop.sentence)).toBeVisible();
-      expect(screen.getByTestId('coop-session-badge')).toHaveTextContent(
-        'Host',
+      await waitFor(() =>
+        expect(screen.getByTestId('coop-session-badge')).toHaveTextContent(
+          'Host',
+        ),
       );
     },
   );

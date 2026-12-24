@@ -5,8 +5,6 @@
  * expose a command that commits movement outside Lock In. Outside the
  * composer, an in-place turn ends the unit's movement, so it asks first.
  * Hotkey chips appear only for keys that a handler actually dispatches.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 
 import { within } from '@testing-library/react';

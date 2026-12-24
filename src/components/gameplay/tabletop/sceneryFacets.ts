@@ -2,8 +2,6 @@
  * Facet primitives for convex scenery solids: outward orientation, view
  * culling, one directional light per facet and projection through the
  * shared tabletop projector into screen-aligned local points.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 import { projectTabletopVertex } from '@/components/gameplay/HexMapDisplay/tabletopProjection';
 

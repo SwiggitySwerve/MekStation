@@ -1,5 +1,6 @@
 import { pickUnitTechBaseIdentity } from '@/types/construction/TechBaseConfiguration';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { carriedQuirkFacts } from '@/utils/serialization/designQuirks';
 
 /** Existing persisted projections, shared with save-state fingerprints. No field defaults are added here. */
 import type { AerospaceState } from './aerospaceState';
@@ -21,24 +22,12 @@ function pickStoreFields<TState, const TKey extends keyof TState>(
   >;
 }
 
-/** The design quirks a draft keeps, absent when it has none. */
-function pickDesignQuirks(state: {
-  quirks?: string[];
-  weaponQuirks?: Record<string, string[]>;
-}): Pick<VehicleState, 'quirks' | 'weaponQuirks'> {
-  return {
-    ...(state.quirks ? { quirks: state.quirks } : {}),
-    ...(state.weaponQuirks ? { weaponQuirks: state.weaponQuirks } : {}),
-  };
-}
-
 export function pickPersistedVehicleState(
   state: VehicleState,
 ): Partial<VehicleState> {
   return {
     ...pickPersistedUnitIdentity(state),
     ...pickUnitTechBaseIdentity(state),
-    ...pickDesignQuirks(state),
     tonnage: state.tonnage,
     techBase: state.techBase,
     unitType: state.unitType,
@@ -82,6 +71,7 @@ export function pickPersistedVehicleState(
     barRating: state.barRating,
     powerAmpWeight: state.powerAmpWeight,
     equipment: state.equipment,
+    ...carriedQuirkFacts(state),
     isModified: state.isModified,
     createdAt: state.createdAt,
     lastModifiedAt: state.lastModifiedAt,
@@ -231,7 +221,7 @@ export function pickPersistedAerospaceState(
     ...pickPersistedUnitIdentity(state),
     ...pickUnitTechBaseIdentity(state),
     ...pickStoreFields(state, AEROSPACE_PERSIST_KEYS),
-    ...pickDesignQuirks(state),
+    ...carriedQuirkFacts(state),
     ...(state.isFixedWingSupport === true && state.fuelPoints !== undefined
       ? { fuelPoints: state.fuelPoints }
       : {}),

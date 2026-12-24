@@ -231,6 +231,7 @@ section.details[data-battle-panel='orders'] {
 .secondary [data-command-id] {
   padding: 0;
   justify-content: center;
+  white-space: normal;
 }
 .details [aria-label='Pass activation'] {
   background: var(--hud-surface);

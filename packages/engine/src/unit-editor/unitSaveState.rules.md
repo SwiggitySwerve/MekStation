@@ -68,14 +68,14 @@ aggregate over those facts, not a new persisted field.
 
 Any change that makes the loader or the library writer recover or keep more
 facts moves library fingerprints for units the user never edited. Such a
-change bumps `LIBRARY_WRITER_VERSION` in the same PR, so those receipts read
-as saved-older-writer, not changed. Version 1 (S1) keeps the loaded BattleMech
-quirks, weapon quirks and publication source. Version 2 (PR-D1) keeps the
-crit-only CASE and electronics mounts the loader now recovers. Version 3 (S2)
+change bumps `LIBRARY_WRITER_VERSION` with it, so those receipts read
+as saved-older-writer, not changed. Version 1 keeps the loaded BattleMech
+quirks, weapon quirks and publication source. Version 2 keeps the
+crit-only CASE and electronics mounts the loader recovers. Version 3
 writes every current fixed-system cell in source-backed BattleMech saves.
-Version 4 (W2.2-ruleowner) writes the primitive-cockpit walk MP (MegaMek
+Version 4 writes the primitive-cockpit walk MP (MegaMek
 48fcb2f64 Mek.java:1720-1734) where earlier writers wrote rating / tonnage.
-Version 5 (row 2.2.35) keeps the loaded BattleMech's stored era while its year
+Version 5 keeps the loaded BattleMech's stored era while its year
 is unedited, and its rules level, armor type and Patchwork armor types while
 each is unedited. Version 6 writes the same fixed systems on a new design's
 first save and on reopen. It preserves distributed myomer placements and
@@ -107,26 +107,20 @@ receipt bytes.
 
 `unitSaveFingerprints.ts` owns canonical JSON and temporary equipment-ID
 normalization. Its field-extension instructions are part of the persisted
-fingerprint contract. The literal `7c8579e19` draft fixture was captured from
-the old implementation before extraction and must not be regenerated to make
+fingerprint contract. The literal draft fixture was captured from the
+implementation before extraction and must not be regenerated to make
 a changed fingerprint pass.
 
-## Rollout
+## Adapters for the editable families
 
-The first PR delegates existing mech receipt construction and baseline
-comparisons to the owner. Mech action/history APIs, persisted projections,
-registry/reset seams, and fingerprint bytes remain unchanged. Non-mech factory
-integration, family-aware UI consumers, and async save-completion changes are
-separate PRs. The initial owner does not claim that every existing writer has
-already been routed through it.
-
-PR2 adds `unitSaveStateAdapters.ts` for the six editable store families. Mech
-fingerprints still delegate to the original facade. Non-mech draft fingerprints
+Mech fingerprints delegate to the original facade. Non-mech draft fingerprints
+(`unitSaveStateAdapters.ts`, six editable store families)
 reuse the existing field projections in `unitDraftPersistence.ts`, excluding
 runtime identity, timestamps, modification/receipt metadata and cached BV. Mount
 IDs and ammunition links use the same normalization owner as mech equipment.
 Library comparisons use the existing family serializers. Their transport IDs
-are validated before being removed from the comparison.
+are validated before being removed from the comparison. Not every existing
+writer is claimed to be routed through this owner.
 
 All six factories use the additive receipt wrapper. An absent receipt adds no
 field to a legacy draft. New persisted editable fields join their family's
@@ -135,13 +129,13 @@ projection once, following the undefined/absence rule in
 stays undefined in the projection; the adapter supplies no Standard armor
 default. Existing registry hydration/default behavior is retained.
 
-### Reviewed loader shim: the legacy ProtoMech `Ultraheavy` chassis (4.1-b3d)
+### Reviewed loader shim: the legacy ProtoMech `Ultraheavy` chassis
 
 Ultraheavy is a mass above 9 t, not a chassis (MegaMekLab 62bf193
 `PMChassisView.java:205-207`), so the editor no longer stores
 `chassisType: "Ultraheavy"`; a biped of any tonnage is `Biped`. Drafts and
-library records saved before then still say `Ultraheavy`. The compatibility
-rule is, by C3's ruling for 4.1-b3d (D-b3d-1):
+library records saved earlier still say `Ultraheavy`. The compatibility
+rule is:
 
 - **Reading** maps the legacy value to `Biped` with the tonnage as saved
   (`readSavedProtoChassis`, used by draft hydration in
@@ -152,12 +146,12 @@ rule is, by C3's ruling for 4.1-b3d (D-b3d-1):
   ProtoMech case), so every stored draft and library fingerprint stays
   byte-identical. Quads and gliders were never relabelled.
 - Stored fingerprints are never rewritten. The literals in
-  `__tests__/fixtures/protomech-ultraheavy-legacy.json` were captured from the
-  code at `901bbf314`, before the change, and must not be regenerated. A
+  `__tests__/fixtures/protomech-ultraheavy-legacy.json` were captured before
+  the relabelling and must not be regenerated. A
   `Biped` above 9 t created by the old editor was impossible (its tonnage clamp
   was 2–9 t), so the projection cannot misread an old unit.
 
 The library loader attaches receipts only after validated, versioned custom
 loads. Canonical designs and read-only capital views acquire no receipt. UI
-status readers and save-dialog completion writers adopt these adapters in PR3;
-PR2 does not change editor mutation or undo behavior.
+status readers and save-dialog completion writers adopt these adapters; the
+adapters do not change editor mutation or undo behavior.

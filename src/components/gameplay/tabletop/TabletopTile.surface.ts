@@ -1,4 +1,4 @@
-/** Ground materials and relief tints. @spec openspec/specs/tactical-map-interface/spec.md */
+/** Ground materials and relief tints. */
 import type {
   IHexCoordinate,
   IHexTerrain,

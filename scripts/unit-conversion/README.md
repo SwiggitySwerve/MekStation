@@ -42,9 +42,8 @@ strict export names every file that `convert.ts` imports, directly or not
 
 `schema.ts` evaluates the JSON Schema files themselves. No direct dependency can:
 `ajv` is present only below other packages, and the Zod contracts accept unknown
-fields that the schemas reject (640 of 8,400 changed units got another verdict).
-A schema keyword that `schema.ts` does not know is an error. Against Python's
-`jsonschema` library, 18,900 changed documents gave the same verdicts and messages.
+fields that the schemas reject.
+A schema keyword that `schema.ts` does not know is an error.
 
 ### Where the app gives another answer
 
@@ -56,7 +55,7 @@ The converters keep their own answer, because the committed files hold it.
 | Unit id             | `unitId` in `tables.ts`                                      | `generateUnitId` in the same file                                                                                               |
 | Equipment id        | `catalogEquipmentId` in the engine, `equipmentId` here       | `normalizeEquipmentId` in the same file                                                                                         |
 | Weapon quirks       | `appendWeaponQuirk`: an invalid line is an error             | `packages/engine/src/utils/serialization/weaponQuirkParsing.ts` drops it                                                        |
-| BLK blocks          | `parseBlkTags`: text                                         | `extractBlkTags` makes lists and loses blank lines; 5,536 of 5,552 files differ                                                 |
+| BLK blocks          | `parseBlkTags`: text                                         | `extractBlkTags` makes lists and loses blank lines; most files differ                                                           |
 | MTF names           | `battlemech/names.ts`: unknown is an error                   | `packages/engine/src/services/conversion/MTFVocabulary.ts` accepts more spellings                                               |
 | Infantry motion     | `infantryMotion` in `families/infantry/motion.ts`: no `foot` | `lookupDeclaredInfantryMotion` in `packages/engine/src/utils/construction/infantry/infantryMotionFacts.ts`                      |
 | Battle armor motion | `JUMP`, `GROUND`, `UMU`, `MOTORIZED`                         | `parseBlkMovementMode` answers `INF_JUMP`, `INF_LEG`, `INF_UMU`, `INF_MOTORIZED`                                                |
@@ -94,9 +93,8 @@ What is special about a family:
 
 ## The committed catalog
 
-Python converters wrote it. On mm-data `50f7efef0c9f775b0258f8283525ed4f906e1985`
-the last comparison (December 2026) of these converters with them covered 14,134 files
-and found no difference. On purpose, and only for values that no pinned source has:
+The former Python converters wrote it. These converters give another answer on
+purpose, and only for values that no pinned source has:
 
 | Source                                                                                 | Python          | Here                   |
 | -------------------------------------------------------------------------------------- | --------------- | ---------------------- |
@@ -104,8 +102,8 @@ and found no difference. On purpose, and only for values that no pinned source h
 | Small Craft cargo of `inf`, `nan` or `1e300` tons, and most totals from 0 to 1/256 ton | A number        | The source is rejected |
 | A missing source folder, two designs with one file name, digits outside ASCII          | Accepted        | An error               |
 
-The committed files are older than the converters for two families: every aerospace
-file lacks `sourceTechType`, and 4,262 of 4,263 BattleMech files hold other data. The
+The committed files are older than the converters for two families: aerospace
+files lack `sourceTechType`, and BattleMech files hold other data. The
 other families hold the same data, some of them formatted by hand. So `--check`
 against `public/data/units` reports differences today.
 

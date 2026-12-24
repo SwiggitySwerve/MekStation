@@ -112,8 +112,8 @@ export const TURNOVER_MARKET_OPTIONS: Record<string, ICampaignOptionMeta> = {
   contractMarketMethod: {
     key: 'contractMarketMethod',
     group: OptionGroupId.Markets,
-    label: 'Contract Market Method',
-    description: 'Contract market generation method',
+    label: 'Contract Market',
+    description: 'New contracts are offered each month.',
     type: 'enum',
     enumValues: ['none', 'atb_monthly', 'cam_ops'],
     defaultValue: defaults.contractMarketMethod,

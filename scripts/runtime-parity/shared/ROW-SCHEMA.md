@@ -71,10 +71,11 @@ An `ok` row's block is family-shaped: the two sections below are the `battlemech
   the cells owned by the row's added and changed mounts equals `expectedCells` (the caller's cells, for example one bucket's lost cells from
   the BEFORE run) and no cell has two owners. `ownedCellList(row)` lists the owned cells with their owning entry. The compare tool does no
   second ownership computation.
-- The save lens laws (`lens-laws.cjs`, the one owner; leaves compared through `document-leaves.cjs` with no default elision
-  and no vocabulary normalisation; only `id` is exempt). s is the committed source, d1 what the save dialog's writer
+- The save lens laws (`lens-laws.cjs`, the one owner; leaves compared through `document-leaves.cjs` with no default elision;
+  only `id` is exempt). s is the committed source, d1 what the save dialog's writer
   (`serializeCustomLibraryState`) wrote, d2 the same writer on the reopened unit, and v the loaded view:
-  - `documentLosses[]` (L1, `{path, change: lost|changed}`): source leaves d1 lost or changed. Keys only d1 has are allowed;
+  - `documentLosses[]` (L1, `{path, change: lost|changed}`): source leaves d1 lost or changed. Before this comparison only, `document-names.ts` gives
+    the era and the armor locations of both documents the loader's names, because the catalog writes `LEFT_ARM` and the save `Left Arm`. Keys only d1 has are allowed;
     `criticalSlots` and `equipment` are left to the cell and mount fields above.
   - `saveDrift[]` (L2, `{path, change: lost|changed|added}`): every leaf where d2 differs from d1.
   - `viewDrift[]` (L3, the same shape): every leaf where the reopened view's `getEditorDraftFingerprint` differs from v's.
@@ -93,8 +94,7 @@ An `ok` row's block is family-shaped: the two sections below are the `battlemech
   ask if the reopened unit were saved. Its entries are the reopened residual, of which the row records the count
   (`noticeResidual.reopenedResidualCells`); `validateRow` checks the two agree.
 - **One owner:** the shape, the dialog predicate and the third number live in `save-loss.mjs`, the only file that decides them (callers use
-  its exports). Today it is list-based, from the dialog's own inputs. When C3's stage-1 save-loss comparator (`save-loss-detector/DESIGN.md`)
-  is on main, `noSaveLossConfirmation` there switches to call it, with no copy, and unknown stays distinct from clean.
+  its exports). It is list-based, from the dialog's own inputs, and unknown stays distinct from clean.
 
 Checked by `validateRow`: `equal` is true exactly when `residual` equals the `non-system` `lostCells` and `noticeOnly`/`roundTripOnly` are empty;
 `rawIdentityLosses` is exactly `lostCells` + `tokenChanges`; `saveLoss.noticeBefore` is the same list as `noticeResidual.residual` (one owner),
@@ -166,27 +166,3 @@ names the Node version on both sides.
   It is never skipped and never treated as zero.
 - An `error` row counts as a miss in every count and appears in the unit tables with its `stage`.
 - Equality is exact on totals; aggregates that depend on list order (large-aero) compare with a tolerance in the compare tool, not in rows.
-
-## C3 checklist, item by item
-
-| C3 item                                                                     | Where                                                                          |
-| --------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| one row per unit keyed family + id + source path + MTF SHA                  | identity table above                                                           |
-| BV and every `mechBVTerms` term, Java-comparable names                      | `load.terms`, `load.observed.bv`                                               |
-| terms on both ends of a reopen row                                          | `reopen.before.terms`, `reopen.after.terms`                                    |
-| validity                                                                    | `observed.validity`, `load.issues`                                             |
-| load BV and reopen BV                                                       | `reopen.before.bv`, `reopen.after.bv`                                          |
-| lost cells as raw triples with exact-identity bucket                        | `reopen.lostCells[]`                                                           |
-| notice-residual equality                                                    | `reopen.noticeResidual`                                                        |
-| token changes                                                               | `reopen.tokenChanges` (and inside `rawIdentityLosses`)                         |
-| changed and added loaded mounts                                             | `reopen.changedLoadedMounts`, `reopen.addedLoadedMounts`                       |
-| save lens laws L1-L3                                                        | `reopen.documentLosses`, `reopen.saveDrift`, `reopen.viewDrift`                |
-| run provenance: Node version, repo SHA, platform, reference/manifest hashes | run receipt, not rows                                                          |
-| no run-varying values, no normalisation fields                              | every object is `strict`; unknown keys are rejected; `rows.test.mjs` proves it |
-
-## Decisions (C3-approved)
-
-Provenance in the receipt; identity/bucket split; `path`/`sha256` key names; the S0b join for reopen rows; `bv: null`.
-Left out on purpose: the `chassis` fact triple, the full `bvBreakdown`/`weightBreakdown` beyond `terms`, `editorMovement`,
-derived `metricChanges`/`ownerBuckets`, the per-rule `validation` object (passing rules), and the 620-unit aerospace field rows
-(a separate file, not this schema).

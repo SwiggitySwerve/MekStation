@@ -28,6 +28,7 @@ import { CoopCredentialRenewal } from '@/components/campaign/coop/LocalSeatCrede
 import { ModeAvailabilityNotice } from '@/components/multiplayer/ModeAvailabilityNotice';
 import { canUseCampaignGmControls } from '@/lib/campaign/campaignAuthority';
 import { getCoopMatchId } from '@/lib/campaign/coop/coopRuntimeSession';
+import { useHostsCoopSession } from '@/lib/campaign/hooks/useHostsCoopSession';
 
 import { campaignAvailabilitySentenceId } from './CampaignAvailabilityFooter';
 import { CampaignSaveIndicator } from './CampaignSaveIndicator';
@@ -82,6 +83,15 @@ export function CampaignNavigation({
   coopSession,
 }: CampaignNavigationProps): React.ReactElement {
   const canUseGmLedger = canUseCampaignGmControls(coopSession);
+  const hostsSession = useHostsCoopSession(coopSession);
+  const coopRole = hostsSession
+    ? 'Host'
+    : coopSession?.mode === 'guest'
+      ? 'Guest'
+      : null;
+  const coopBadgeLabel = coopRole
+    ? `Co-op session: ${coopRole}`
+    : 'Co-op session';
 
   const tabs: readonly NavTab[] = [
     {
@@ -305,8 +315,10 @@ export function CampaignNavigation({
         {/*
          * "Co-op session" badge — only rendered when a coopSession is set
          * (`wire-coop-campaign-route` task 2.5). Surfaces the local user's
-         * role (Host / Guest) and the session's room code at a glance,
-         * legible from every campaign sub-route. Single-player campaigns
+         * role and the session's room code at a glance, legible from every
+         * campaign sub-route. "Host" and the room code show only once
+         * `useHostsCoopSession` confirms it; a host-mode record opened by
+         * anyone else shows no role. Single-player campaigns
          * MUST not render this badge (spec scenario "Single-player campaign
          * mounts neither co-op surface").
          */}
@@ -314,12 +326,10 @@ export function CampaignNavigation({
           <span
             className="border-accent text-accent bg-surface-deep/60 ml-auto inline-flex items-center rounded border px-1 py-1 text-[11px] leading-4 font-semibold tracking-normal uppercase sm:px-3 sm:text-xs sm:tracking-wider"
             data-testid="coop-session-badge"
-            aria-label={`Co-op session: ${
-              coopSession.mode === 'host' ? 'Host' : 'Guest'
-            }`}
+            aria-label={coopBadgeLabel}
           >
-            Co-op session: {coopSession.mode === 'host' ? 'Host' : 'Guest'}
-            {coopSession.mode === 'host' && coopSession.roomCode ? (
+            {coopBadgeLabel}
+            {hostsSession && coopSession.roomCode ? (
               <span
                 className="text-text-theme-secondary ml-1 font-mono normal-case sm:ml-2"
                 data-testid="coop-session-room-code"
