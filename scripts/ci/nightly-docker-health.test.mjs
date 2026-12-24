@@ -312,11 +312,10 @@ test('the uncompressed size falls back to VirtualSize, then null; an unreadable 
   assert.equal(failed.report.imageStore, 'unknown');
 });
 
-test('the Docker images use the Node version of .nvmrc', () => {
+test('the Docker image uses the Node version of .nvmrc', () => {
   const version = fs.readFileSync('.nvmrc', 'utf8').trim();
-  for (const file of ['Dockerfile', 'Dockerfile.dev'])
-    for (const [, image] of fs
-      .readFileSync(file, 'utf8')
-      .matchAll(/^FROM (node:\S+)/gm))
-      assert.equal(image, `node:${version}-alpine`, file);
+  for (const [, image] of fs
+    .readFileSync('Dockerfile', 'utf8')
+    .matchAll(/^FROM (node:\S+)/gm))
+    assert.equal(image, `node:${version}-alpine`);
 });

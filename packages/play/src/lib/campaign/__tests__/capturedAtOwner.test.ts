@@ -66,7 +66,7 @@ function sourceFiles(dir: string): string[] {
       out.push(...sourceFiles(full));
     } else if (
       /\.(ts|tsx)$/.test(name) &&
-      !/\.(test|spec|stories)\.(ts|tsx)$/.test(name) &&
+      !/\.(test|spec)\.(ts|tsx)$/.test(name) &&
       !/test-helpers?\.(ts|tsx)$/.test(name)
     ) {
       out.push(full);

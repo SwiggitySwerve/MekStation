@@ -15,7 +15,7 @@
  * on an exception whose import is gone. Imports that leave src/ and packages/
  * (scripts/, public/, config/) are not checked.
  *
- * Tests, fixtures and stories are checked only in the packages that
+ * Tests and fixtures are checked only in the packages that
  * "testsChecked" in packages.json lists, by the same table, and there a
  * jest.mock or jest.requireActual of a path counts as an import of it. A test
  * never gets an exception: move it to the highest package it imports.
@@ -42,7 +42,7 @@ const EXCEPTIONS = 'scripts/qc/boundaries/exceptions.json';
 
 const CODE = /\.([cm]?tsx?|jsx?|mjs|cjs)$/;
 const TEST =
-  /(^|\/)(__tests__|__fixtures__|__mocks__|__snapshots__|test-utils)\/|\.(test|spec|stories)\.[a-z]+$/;
+  /(^|\/)(__tests__|__fixtures__|__mocks__|__snapshots__|test-utils)\/|\.(test|spec)\.[a-z]+$/;
 const ROOT_PREFIX = /^(src|packages\/[^/]+\/src)\//;
 const SUFFIXES = [
   '',
@@ -60,12 +60,12 @@ const SUFFIXES = [
   '/index.jsx',
 ];
 
-/** Whether `file` is code that ships, and not a test, fixture or story. */
+/** Whether `file` is code that ships, and not a test or fixture. */
 export function isProductionFile(file) {
   return CODE.test(file) && !TEST.test(file);
 }
 
-/** Whether `file` is code that only tests and stories use. */
+/** Whether `file` is code that only tests use. */
 const isTestFile = (file) => CODE.test(file) && TEST.test(file);
 
 /** The package of the longest mapped path that is `file` or a folder of it. */

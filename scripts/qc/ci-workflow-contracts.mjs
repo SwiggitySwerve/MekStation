@@ -25,7 +25,7 @@ const gates = CI_SUITES.find(({ name }) => name === 'gates');
 export const requiredProtectedContexts = ['Lint and Test'];
 
 // CI-SPEED round 2 folded Schema Bridge into static-checks, the corpus
-// suites and Validate Combat Suite into catalog-and-model-tests, and Build and
+// suites and the combat checks into catalog-and-model-tests, and Build and
 // Linux Pack into simulation-checks; the token contracts below still pin
 // each of those gates.
 export const requiredAggregatorNeeds = [
@@ -79,7 +79,9 @@ export const requiredStaticChecks = {
       // Includes the resolution snapshot, additive-only and category guards
       // of the equipment catalog (#2580).
       name: 'Test equipment catalog generator and resolution guards',
-      run: ['node --test scripts/equipment-catalog/*.test.mjs'],
+      run: [
+        'node --test scripts/equipment-catalog/*.test.mjs scripts/equipment-catalog/availability/*.test.mjs',
+      ],
       gates: ['code', 'equipment'],
     },
     {
@@ -97,7 +99,11 @@ export const requiredWorkflowTokens = [
   },
   {
     id: 'combat-gate-runs',
-    tokens: ['name: Validate Combat Suite', 'run: npm run validate:combat'],
+    tokens: [
+      'name: Run full-size combat proofs',
+      // One line, unlike the small-batch run of the same file.
+      'run: npx jest --selectProjects unit --ci --cacheDirectory=.jest-cache --runTestsByPath packages/engine/src/simulation/__tests__/simulation-combat-integration.test.ts',
+    ],
   },
   {
     // The slow combat proofs: nothing else runs 100 games, holds the time

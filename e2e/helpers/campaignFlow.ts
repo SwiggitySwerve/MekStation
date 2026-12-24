@@ -1,10 +1,9 @@
 /**
  * Reusable campaign UI flow sequences for journey and flow-audit coverage.
  *
- * Each helper records the same strict user-visible steps the deep-play audit
- * uses today. Callers may adapt `step` to a normal walkthrough step or a
- * future checkpoint recorder, while the UI actions and their ordering remain
- * shared.
+ * Each helper records strict user-visible steps. Callers may adapt `step` to a
+ * normal walkthrough step or a checkpoint recorder, while the UI actions and
+ * their ordering remain shared.
  */
 
 import {
@@ -20,7 +19,7 @@ import { assertNoMekStationLoading } from './wait';
 export const CAMPAIGN_ROSTER_SIZE = 4;
 
 /**
- * Minimal recorder contract shared by the deep-play driver and future flow
+ * Minimal recorder contract for the callers of these sequences and the flow
  * audit adapters. All sequences below are intentionally strict steps.
  */
 export interface CampaignFlowRecorder {

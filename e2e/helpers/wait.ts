@@ -2,7 +2,6 @@
  * Wait/Assertion Utilities for E2E Tests
  *
  * Provides reusable wait and assertion helpers for Playwright tests.
- * Follows patterns from existing p2p-sync.spec.ts.
  */
 
 import { expect, type Page } from '@playwright/test';
