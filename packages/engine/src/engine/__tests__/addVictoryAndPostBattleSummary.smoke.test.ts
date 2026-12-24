@@ -287,6 +287,9 @@ describe('add-victory-and-post-battle-summary — smoke test', () => {
       expect(battleEndLabel({ ...conceded, units: [unit!, third] })).toBe(
         'Last side standing',
       );
+      expect(
+        battleEndLabel({ ...conceded, units: [unit!, third] }, 'defeat'),
+      ).toBe('Last side standing');
       expect(battleEndLabel({ ...conceded, units: [unit!] })).toBe(
         'Opponent conceded',
       );

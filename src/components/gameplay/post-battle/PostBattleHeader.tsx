@@ -85,7 +85,7 @@ export function PostBattleHeader({
         data-testid="post-battle-end-reason"
       >
         {crippleEndLabel(outcome.report, outcomeKey) ??
-          freeForAllEndLabel(outcome.report, outcomeKey) ??
+          freeForAllEndLabel(outcome.report) ??
           endReasonLabel(outcome.endReason, outcomeKey)}{' '}
         &middot; Turn {outcome.report.turnCount}
         {winnerName && <> &middot; {winnerName}</>}

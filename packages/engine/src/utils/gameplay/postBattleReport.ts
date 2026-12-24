@@ -198,11 +198,8 @@ export function crippleEndLabel(
 /** With more than two sides no single concession ends the battle. */
 export function freeForAllEndLabel(
   report: Pick<IPostBattleReport, 'reason' | 'units'>,
-  result: BattleResult,
 ): string | null {
-  return report.reason === 'concede' &&
-    result === 'victory' &&
-    isFreeForAll(battleSides(report.units))
+  return report.reason === 'concede' && isFreeForAll(battleSides(report.units))
     ? DESTRUCTION_LABEL.victory
     : null;
 }
@@ -214,7 +211,7 @@ export function battleEndLabel(
 ): string {
   return (
     crippleEndLabel(report, result) ??
-    freeForAllEndLabel(report, result) ??
+    freeForAllEndLabel(report) ??
     victoryReasonLabel(report.reason, result)
   );
 }

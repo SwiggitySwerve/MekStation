@@ -17,6 +17,8 @@ import type { ReplayProjection } from './GameReplayPage.types';
 import { ReplayEventText } from './ReplayEventList';
 
 interface ReplayVisualizationProps {
+  /** The animation queue of this map; two maps on one page need two. */
+  readonly mapId?: string;
   readonly overlay?: React.ReactNode;
   readonly hexMapState: ReplayHexMapState;
   readonly replay: ReplayProjection;
@@ -25,12 +27,15 @@ interface ReplayVisualizationProps {
 }
 
 export function ReplayVisualization({
+  mapId = 'replay',
   overlay,
   hexMapState,
   replay,
   currentLine,
   events,
 }: ReplayVisualizationProps): React.ReactElement {
+  // Effects share the tokens' cursor: the whole log would mount every later
+  // attack at once.
   const visibleEvents = useMemo(
     () => selectReplayEventsUpToSequence(events, replay.currentSequence),
     [events, replay.currentSequence],
@@ -62,7 +67,7 @@ export function ReplayVisualization({
       <BattleSidesProvider units={hexMapState.tokens}>
         <DamagePlayheadContext.Provider value={visibleEvents.at(-1)?.id ?? ''}>
           <HexMapDisplay
-            mapId="replay"
+            mapId={mapId}
             projectionMode="tabletop"
             defaultFrameKey={frameKey}
             overlayChildren={overlay}
