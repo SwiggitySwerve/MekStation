@@ -90,6 +90,12 @@
     {
       "id": "er-medium-laser",
       "location": "CENTER_TORSO"
+    },
+    {
+      "id": "largevibroblade",
+      "location": "LEFT_ARM",
+      "slots": [4, 5, 6, 7],
+      "isOmniPodMounted": true
     }
   ],
   "criticalSlots": {

@@ -82,6 +82,12 @@
     {
       "id": "er-small-laser",
       "location": "HEAD"
+    },
+    {
+      "id": "talons",
+      "location": "REAR_LEFT_LEG",
+      "slots": [4, 5],
+      "isOmniPodMounted": true
     }
   ],
   "criticalSlots": {

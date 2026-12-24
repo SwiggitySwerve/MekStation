@@ -66,6 +66,12 @@
     {
       "id": "er-medium-laser",
       "location": "HEAD"
+    },
+    {
+      "id": "retractable-blade",
+      "location": "LEFT_ARM",
+      "slots": [7, 8, 9],
+      "isOmniPodMounted": true
     }
   ],
   "criticalSlots": {

@@ -70,6 +70,36 @@
     {
       "id": "er-small-laser",
       "location": "HEAD"
+    },
+    {
+      "id": "spikes",
+      "location": "FRONT_LEFT_LEG",
+      "slots": [4],
+      "isOmniPodMounted": true
+    },
+    {
+      "id": "spikes",
+      "location": "FRONT_RIGHT_LEG",
+      "slots": [4],
+      "isOmniPodMounted": true
+    },
+    {
+      "id": "spikes",
+      "location": "LEFT_TORSO",
+      "slots": [5],
+      "isOmniPodMounted": true
+    },
+    {
+      "id": "spikes",
+      "location": "RIGHT_TORSO",
+      "slots": [11],
+      "isOmniPodMounted": true
+    },
+    {
+      "id": "spikes",
+      "location": "CENTER_TORSO",
+      "slots": [11],
+      "isOmniPodMounted": true
     }
   ],
   "criticalSlots": {

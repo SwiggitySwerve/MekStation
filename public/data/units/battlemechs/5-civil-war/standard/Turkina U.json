@@ -102,6 +102,12 @@
     {
       "id": "lrm-15",
       "location": "RIGHT_TORSO"
+    },
+    {
+      "id": "talons",
+      "location": "LEFT_LEG",
+      "slots": [4, 5],
+      "isOmniPodMounted": true
     }
   ],
   "criticalSlots": {

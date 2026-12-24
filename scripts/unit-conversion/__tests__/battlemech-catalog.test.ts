@@ -182,6 +182,18 @@ describe('BattleMech index', () => {
     expect(units[0]?.role).toBe('');
   });
 
+  it('lists the hatchets, claws and tools that the critical slots hold', () => {
+    const unit = (file: string): { equipment: readonly { id: string }[] } =>
+      JSON.parse(readFileSync(path.join(UNITS, file), 'utf8'));
+    const ids = (file: string) => unit(file).equipment.map(({ id }) => id);
+    expect(ids('3-succession-wars/standard/Hatchetman HCT-3F.json')).toContain(
+      'hatchet',
+    );
+    expect(
+      ids('1-age-of-war/advanced/DemolitionMech WI-DM.json'),
+    ).toStrictEqual(expect.arrayContaining(['wrecking-ball', 'rock-cutter']));
+  });
+
   it('is fresh for the committed units', () => {
     const text = readFileSync(path.join(UNITS, 'index.json'), 'utf8');
     const { generatedAt }: { generatedAt: string } = JSON.parse(text);

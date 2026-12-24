@@ -62,6 +62,11 @@
     {
       "id": "light-blazer",
       "location": "RIGHT_ARM"
+    },
+    {
+      "id": "mace",
+      "location": "LEFT_ARM",
+      "slots": [7, 8, 9, 10, 11]
     }
   ],
   "criticalSlots": {

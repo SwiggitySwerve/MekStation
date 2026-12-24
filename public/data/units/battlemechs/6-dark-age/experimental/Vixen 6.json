@@ -82,6 +82,11 @@
     {
       "id": "er-micro-laser",
       "location": "RIGHT_TORSO"
+    },
+    {
+      "id": "talons",
+      "location": "LEFT_LEG",
+      "slots": [4, 5]
     }
   ],
   "criticalSlots": {

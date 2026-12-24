@@ -90,6 +90,12 @@
     {
       "id": "improved-heavy-large-laser",
       "location": "RIGHT_ARM"
+    },
+    {
+      "id": "talons",
+      "location": "LEFT_LEG",
+      "slots": [4, 5],
+      "isOmniPodMounted": true
     }
   ],
   "criticalSlots": {

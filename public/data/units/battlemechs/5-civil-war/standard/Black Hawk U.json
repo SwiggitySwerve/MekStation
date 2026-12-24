@@ -106,6 +106,18 @@
     {
       "id": "machine-gun",
       "location": "RIGHT_TORSO"
+    },
+    {
+      "id": "sword",
+      "location": "LEFT_ARM",
+      "slots": [7, 8, 9, 10],
+      "isOmniPodMounted": true
+    },
+    {
+      "id": "spot-welder",
+      "location": "RIGHT_ARM",
+      "slots": [9],
+      "isOmniPodMounted": true
     }
   ],
   "criticalSlots": {

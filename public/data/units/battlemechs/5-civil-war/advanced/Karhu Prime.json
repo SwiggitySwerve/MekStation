@@ -62,6 +62,12 @@
     {
       "id": "plasma-cannon",
       "location": "RIGHT_ARM"
+    },
+    {
+      "id": "retractable-blade",
+      "location": "RIGHT_ARM",
+      "slots": [4, 5, 6, 7, 8],
+      "isOmniPodMounted": true
     }
   ],
   "criticalSlots": {

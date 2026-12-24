@@ -58,6 +58,12 @@
     {
       "id": "plasma-rifle",
       "location": "HEAD"
+    },
+    {
+      "id": "retractable-blade",
+      "location": "LEFT_ARM",
+      "slots": [4, 5, 6, 7, 8, 9],
+      "isOmniPodMounted": true
     }
   ],
   "criticalSlots": {

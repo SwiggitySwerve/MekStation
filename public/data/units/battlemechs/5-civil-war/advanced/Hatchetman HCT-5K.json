@@ -66,6 +66,11 @@
     {
       "id": "mrm-30",
       "location": "RIGHT_TORSO"
+    },
+    {
+      "id": "sword",
+      "location": "RIGHT_ARM",
+      "slots": [5, 6, 7]
     }
   ],
   "criticalSlots": {

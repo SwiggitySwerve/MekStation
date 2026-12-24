@@ -86,6 +86,12 @@
     {
       "id": "laser-ams",
       "location": "RIGHT_TORSO"
+    },
+    {
+      "id": "lance",
+      "location": "RIGHT_ARM",
+      "slots": [9, 10],
+      "isOmniPodMounted": true
     }
   ],
   "criticalSlots": {

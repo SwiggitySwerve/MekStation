@@ -66,6 +66,12 @@
     {
       "id": "light-ppc",
       "location": "HEAD"
+    },
+    {
+      "id": "retractable-blade",
+      "location": "LEFT_ARM",
+      "slots": [7, 8, 9, 10],
+      "isOmniPodMounted": true
     }
   ],
   "criticalSlots": {

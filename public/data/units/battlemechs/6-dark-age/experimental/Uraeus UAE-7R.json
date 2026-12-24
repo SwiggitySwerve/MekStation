@@ -62,6 +62,11 @@
     {
       "id": "streak-srm-4",
       "location": "RIGHT_TORSO"
+    },
+    {
+      "id": "mediumvibroblade",
+      "location": "LEFT_ARM",
+      "slots": [4, 5]
     }
   ],
   "criticalSlots": {
