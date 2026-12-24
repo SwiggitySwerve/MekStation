@@ -185,7 +185,7 @@ describe('createModelLoader assembled weapon mounts', () => {
         bundle.bodyFiles.board.sha256.slice(0, 16),
       mountPartPath('panther-bare', 'boardPieces') +
         '?v=' +
-        bundle.bodyFiles.boardPieces.sha256.slice(0, 16),
+        bundle.bodyFiles.boardPieces!.sha256.slice(0, 16),
     ]);
   });
 
