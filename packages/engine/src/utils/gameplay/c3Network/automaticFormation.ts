@@ -40,12 +40,6 @@ interface RoleEntry {
   readonly roles: readonly C3UnitRole[];
 }
 
-interface FamilyEntries {
-  readonly c3i: readonly RoleEntry[];
-  readonly nova: readonly RoleEntry[];
-  readonly standard: readonly RoleEntry[];
-}
-
 interface SideEvaluation {
   readonly networks: readonly IC3Network[];
   readonly denials: readonly IC3EquipmentNetworkFormationDenial[];
@@ -134,29 +128,6 @@ function createAmbiguousEquipmentDenials(
         'Mounted C3 equipment implies multiple network roles; player-authored assignment is required.',
       ),
     );
-}
-
-function splitFamilyEntries(roleEntries: readonly RoleEntry[]): FamilyEntries {
-  return {
-    c3i: roleEntries.filter(({ roles }) => roles[0] === 'c3i'),
-    nova: roleEntries.filter(({ roles }) => roles[0] === 'nova'),
-    standard: roleEntries.filter(
-      ({ roles }) => roles[0] === 'master' || roles[0] === 'slave',
-    ),
-  };
-}
-
-function createMixedFamilyDenial(
-  side: GameSide,
-  roleEntries: readonly RoleEntry[],
-): IC3EquipmentNetworkFormationDenial {
-  return createDenial(
-    side,
-    'mixed-network-families',
-    roleEntries.map(({ unitId }) => unitId),
-    ['master', 'slave', 'c3i', 'nova'],
-    'Mounted C3-family equipment from multiple network families shares a side; automatic formation would guess network family selection.',
-  );
 }
 
 function buildC3Members(
@@ -308,51 +279,53 @@ function evaluateStandardFamily(
   return network ? { networks: [network], denials: [] } : EMPTY_EVALUATION;
 }
 
-function evaluateSelectedFamily(
-  side: GameSide,
-  roleEntries: readonly RoleEntry[],
-): SideEvaluation {
-  const families = splitFamilyEntries(roleEntries);
-  const populatedFamilies = [
-    { entries: families.c3i, evaluate: evaluateC3iFamily },
-    { entries: families.nova, evaluate: evaluateNovaFamily },
-    { entries: families.standard, evaluate: evaluateStandardFamily },
-  ].filter(({ entries }) => entries.length > 0);
+/** The kinds of C3 a side can field; each kind links only to its own. */
+const C3_FAMILIES: readonly {
+  readonly roles: readonly C3UnitRole[];
+  readonly evaluate: (
+    side: GameSide,
+    entries: readonly RoleEntry[],
+  ) => SideEvaluation;
+}[] = [
+  { roles: ['c3i'], evaluate: evaluateC3iFamily },
+  { roles: ['nova'], evaluate: evaluateNovaFamily },
+  { roles: ['master', 'slave'], evaluate: evaluateStandardFamily },
+];
 
-  const [family, ...otherFamilies] = populatedFamilies;
-  if (!family) {
-    return EMPTY_EVALUATION;
-  }
-
-  if (otherFamilies.length > 0) {
-    return {
-      networks: [],
-      denials: [createMixedFamilyDenial(side, roleEntries)],
-    };
-  }
-
-  return family.evaluate(side, family.entries);
-}
-
+/**
+ * Judge each kind of C3 on a side by itself. A unit whose mounts imply two
+ * roles is denied, and so is left unlinked every kind it could belong to.
+ */
 function evaluateSideC3Formation(
   units: Readonly<Record<string, IUnitGameState>>,
   side: GameSide,
 ): SideEvaluation {
   const roleEntries = collectRoleEntries(units, side);
-  const ambiguousDenials = createAmbiguousEquipmentDenials(side, roleEntries);
+  const evaluations = C3_FAMILIES.map(({ roles, evaluate }) => {
+    const entries = roleEntries.filter((entry) =>
+      entry.roles.some((role) => roles.includes(role)),
+    );
+    return entries.length === 0 || entries.some((e) => e.roles.length > 1)
+      ? EMPTY_EVALUATION
+      : evaluate(side, entries);
+  });
 
-  if (ambiguousDenials.length > 0) {
-    return { networks: [], denials: ambiguousDenials };
-  }
-
-  return evaluateSelectedFamily(side, roleEntries);
+  return {
+    networks: evaluations.flatMap((evaluation) => evaluation.networks),
+    denials: [
+      ...createAmbiguousEquipmentDenials(side, roleEntries),
+      ...evaluations.flatMap((evaluation) => evaluation.denials),
+    ],
+  };
 }
 
 /**
- * Build only the unambiguous C3/C3i formations that can be inferred from
- * mounted equipment alone. Multiple masters, oversized groups, and same-side
- * partitioning require player/session authoring and intentionally produce no
- * guessed network for that side.
+ * Build only the unambiguous C3 formations that mounted equipment alone gives:
+ * at most one network of each kind per side. Several masters or an oversized
+ * group of one kind need the player's choice and link nobody of that kind.
+ * MegaMek 48fcb2f64a1b links nothing itself in a battle: C3Util.java:67-200
+ * only restores stored links and C3Util.java:505-597 connects on a player's
+ * order.
  */
 export function evaluateConservativeC3NetworkFormationFromUnits(
   units: Readonly<Record<string, IUnitGameState>>,
