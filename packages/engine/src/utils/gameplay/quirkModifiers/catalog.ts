@@ -87,6 +87,7 @@ export const WEAPON_QUIRK_IDS = {
   NO_COOLING: 'no_cooling',
   MISREPAIRED: 'misrepaired_weapon',
   MISREPLACED: 'misreplaced_weapon',
+  AMMO_FEED_PROBLEMS: 'ammo_feed_problems',
 } as const;
 
 // =============================================================================
@@ -143,7 +144,6 @@ const WITHOUT_EFFECT: readonly (readonly [
   ['weak_undercarriage', 'Weak Undercarriage', false],
   ['jettison_capable', 'Jettison-Capable Weapon', true, 'weapon'],
   ['mod_weapons', 'Modular Weapon', true, 'weapon'],
-  ['ammo_feed_problems', 'Ammo Feed Problem', false, 'weapon'],
   ['em_interference', 'EM Interference', false, 'weapon'],
   ['exposed_linkage', 'Exposed Weapon Linkage', false, 'weapon'],
   ['non_functional', 'Non-Functional Weapon', false, 'weapon'],
@@ -681,6 +681,15 @@ export const QUIRK_CATALOG: Record<string, IQuirkCatalogEntry> = {
     category: 'weapon',
     pipelines: ['to-hit'],
     combatEffect: '+1 to-hit for this weapon',
+    isPositive: false,
+  },
+  [WEAPON_QUIRK_IDS.AMMO_FEED_PROBLEMS]: {
+    id: WEAPON_QUIRK_IDS.AMMO_FEED_PROBLEMS,
+    name: 'Ammo Feed Problem',
+    category: 'weapon',
+    pipelines: ['damage'],
+    combatEffect:
+      'On an attack roll of 2 the weapon may jam or a round may go off in it',
     isPositive: false,
   },
   [UNIT_QUIRK_IDS.FRAGILE_FUEL]: {

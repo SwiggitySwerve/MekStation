@@ -151,3 +151,58 @@ describe('Power Reverse', () => {
     });
   });
 });
+
+describe('Ammo Feed Problem', () => {
+  const SWORDSMAN = 'battlemechs/1-age-of-war/standard/Swordsman SWD-1';
+
+  /**
+   * The autocannon fired on an attack roll of `attack`, then `check` as the
+   * two dice of the feed.
+   */
+  function shoot(
+    check: readonly number[],
+    { quirks = ['ammo_feed_problems'], attack = [1, 1], rules = [''] } = {},
+  ) {
+    const file = {
+      ...readCatalogUnit(SWORDSMAN),
+      weaponQuirks: { 'LT:1:Autocannon/5': quirks },
+    } as CatalogUnitFile;
+    const battle = catalogBattle(file, 3, ATLAS, rules.filter(Boolean));
+    const gun = battle.attacker.weapons.find((w) => /ac\/5/i.test(w.name))!;
+    battle.fire([gun.id], [...attack, ...check]);
+    const unit = battle.session.getSession().currentState.units.attacker;
+    return {
+      jammed: unit.jammedWeapons?.includes(gun.id) ?? false,
+      destroyed: unit.componentDamage!.weaponsDestroyed.includes(gun.id),
+      leftTorso: unit.structure.left_torso,
+      rounds: Object.values(unit.ammoState ?? {}).reduce(
+        (sum, bin) => sum + bin.remainingRounds,
+        0,
+      ),
+    };
+  }
+
+  const whole = () => shoot([6, 6], { quirks: [] });
+
+  it('jams the gun and loses the shot on a feed roll of 10 or 11', () => {
+    expect(shoot([5, 5])).toEqual({ ...whole(), jammed: true });
+  });
+
+  it('sets a round off in the gun on a 12', () => {
+    const blown = shoot([6, 6]);
+    expect(blown).toMatchObject({ jammed: true, destroyed: true });
+    expect(blown.leftTorso).toBe(whole().leftTorso - 5);
+    expect(blown.rounds).toBe(whole().rounds);
+  });
+
+  it.each([
+    ['on a 9', [5, 4], {}],
+    ['on any other attack roll', [6, 6], { attack: [1, 2] }],
+    ['with quirks off', [6, 6], { rules: [QUIRKS_OFF] }],
+  ])('leaves the gun alone %s', (_case, check, setting) => {
+    expect(shoot(check, setting)).toMatchObject({
+      jammed: false,
+      destroyed: false,
+    });
+  });
+});

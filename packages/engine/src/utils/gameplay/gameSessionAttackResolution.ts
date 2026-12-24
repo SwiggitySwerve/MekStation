@@ -18,7 +18,7 @@ import {
   getDeclaredAttackLifecycle,
   isExplicitIndirectWeapon,
 } from './attackResolutionLifecycle';
-import { explodeOnTwo } from './attackRollExplosion';
+import { ammoFeedFault, explodeOnTwo } from './attackRollExplosion';
 import {
   jamOnAttackRoll,
   recordWeaponJam,
@@ -181,6 +181,8 @@ function processDeclaration(
 
     let ammoBinIdForResolved: string | null = null;
     let spendRound: (() => void) | undefined;
+    // The bin the shot draws on, for a weapon fed with rounds.
+    let fedFrom: { binId: string; roundsLeft: number } | undefined;
     // Shots of the mode, cut to the rounds left (UltraWeaponHandler.java:78-84).
     let shotsFired = shotsOfMode(weaponData.mode);
     const attackerStateForAmmo = entryAt(
@@ -255,6 +257,10 @@ function processDeclaration(
         }
         ammoBinIdForResolved = firstDrawn.event.binId;
       };
+      fedFrom = {
+        binId: firstDrawn.event.binId,
+        roundsLeft: firstDrawn.event.roundsRemaining,
+      };
     }
     const firesOnMiss = missSpendsAmmoAndHeat(
       weaponId,
@@ -325,6 +331,21 @@ function processDeclaration(
     );
     // A pulse module's laser still fires; an autocannon that blows up does not.
     if (currentSession !== intact && weaponData.mode !== 'Pulse') hit = false;
+    if (fedFrom) {
+      const fed = currentSession;
+      currentSession = ammoFeedFault(
+        currentSession,
+        {
+          unitId: attackerId,
+          weaponId,
+          weaponName,
+          attackRoll: attackRoll.total,
+          ...fedFrom,
+        },
+        d6RollerFromDice(diceRoller),
+      );
+      if (currentSession !== fed) hit = false;
+    }
 
     // Spotter-liveness mid-resolution re-check bound to this specific
     // AttackDeclared event, turn, attacker, and weapon (prevents stale
