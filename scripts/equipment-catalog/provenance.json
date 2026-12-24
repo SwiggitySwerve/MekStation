@@ -228,10 +228,6 @@
       "id": "cl-heavy-flamer-ammo-registry"
     },
     {
-      "internalName": "CLAPGaussRifle Ammo",
-      "id": "clapgaussrifle-ammo-registry"
-    },
-    {
       "internalName": "CLArmoredMotiveSystem",
       "id": "clarmoredmotivesystem-registry"
     },
@@ -376,18 +372,6 @@
       "id": "clmyomerbooster-registry"
     },
     {
-      "internalName": "CLNarcBeacon (I-OS)",
-      "id": "clnarcbeacon-i-os-registry"
-    },
-    {
-      "internalName": "CLNarcBeacon (OS)",
-      "id": "clnarcbeacon-os-registry"
-    },
-    {
-      "internalName": "CLPlasmaCannonAmmo",
-      "id": "clplasmacannonammo-registry"
-    },
-    {
       "internalName": "CLRocketLauncher10Prototype",
       "id": "clrocketlauncher10prototype-registry"
     },
@@ -408,20 +392,12 @@
       "id": "clsrm1os-registry"
     },
     {
-      "internalName": "CLSRM2 (IOS)",
-      "id": "clsrm2-ios-registry"
-    },
-    {
       "internalName": "CLSRM2 (OS)",
       "id": "clsrm2-os-registry"
     },
     {
       "internalName": "CLSRM3OS",
       "id": "clsrm3os-registry"
-    },
-    {
-      "internalName": "CLSRM4 (IOS)",
-      "id": "clsrm4-ios-registry"
     },
     {
       "internalName": "CLSRM4 (OS)",
@@ -432,36 +408,8 @@
       "id": "clsrm5os-registry"
     },
     {
-      "internalName": "CLSRM6 (IOS)",
-      "id": "clsrm6-ios-registry"
-    },
-    {
       "internalName": "CLSRM6 (OS)",
       "id": "clsrm6-os-registry"
-    },
-    {
-      "internalName": "CLStreakSRM2 (IOS)",
-      "id": "clstreaksrm2-ios-registry"
-    },
-    {
-      "internalName": "CLStreakSRM2 (OS)",
-      "id": "clstreaksrm2-os-registry"
-    },
-    {
-      "internalName": "CLStreakSRM4 (IOS)",
-      "id": "clstreaksrm4-ios-registry"
-    },
-    {
-      "internalName": "CLStreakSRM4 (OS)",
-      "id": "clstreaksrm4-os-registry"
-    },
-    {
-      "internalName": "CLStreakSRM6 (IOS)",
-      "id": "clstreaksrm6-ios-registry"
-    },
-    {
-      "internalName": "CLStreakSRM6 (OS)",
-      "id": "clstreaksrm6-os-registry"
     },
     {
       "internalName": "CLTargeting Computer",
@@ -548,40 +496,12 @@
       "id": "clan-ammo-lrm-5-registry"
     },
     {
-      "internalName": "Clan Ammo ProtoMech LRM-12",
-      "id": "clan-ammo-protomech-lrm-12-registry"
-    },
-    {
-      "internalName": "Clan Ammo ProtoMech LRM-2",
-      "id": "clan-ammo-protomech-lrm-2-registry"
-    },
-    {
-      "internalName": "Clan Ammo ProtoMech LRM-3",
-      "id": "clan-ammo-protomech-lrm-3-registry"
-    },
-    {
-      "internalName": "Clan Ammo ProtoMech LRM-4",
-      "id": "clan-ammo-protomech-lrm-4-registry"
-    },
-    {
-      "internalName": "Clan Ammo ProtoMech LRM-6",
-      "id": "clan-ammo-protomech-lrm-6-registry"
-    },
-    {
       "internalName": "Clan Ammo SC Mortar-8",
       "id": "clan-ammo-sc-mortar-8-registry"
     },
     {
-      "internalName": "Clan Ammo SRM-1",
-      "id": "clan-ammo-srm-1-registry"
-    },
-    {
       "internalName": "Clan Ammo SRM-2",
       "id": "clan-ammo-srm-2-registry"
-    },
-    {
-      "internalName": "Clan Ammo SRM-3",
-      "id": "clan-ammo-srm-3-registry"
     },
     {
       "internalName": "Clan Ammo SRM-4",
@@ -592,20 +512,12 @@
       "id": "clan-ammo-srm-4-clan-artemis-capable-registry"
     },
     {
-      "internalName": "Clan Ammo SRM-5",
-      "id": "clan-ammo-srm-5-registry"
-    },
-    {
       "internalName": "Clan Ammo SRM-6",
       "id": "clan-ammo-srm-6-registry"
     },
     {
       "internalName": "Clan Ammo SRM-6 (Clan) Artemis-capable",
       "id": "clan-ammo-srm-6-clan-artemis-capable-registry"
-    },
-    {
-      "internalName": "Clan Ammo iATM-3",
-      "id": "clan-ammo-iatm-3-registry"
     },
     {
       "internalName": "Clan Armor Kit (All)",
@@ -648,60 +560,16 @@
       "id": "clan-lb-10-x-cluster-ammo-registry"
     },
     {
-      "internalName": "Clan LB 2-X AC Ammo",
-      "id": "clan-lb-2-x-ac-ammo-registry"
-    },
-    {
       "internalName": "Clan LB 20-X Cluster Ammo",
       "id": "clan-lb-20-x-cluster-ammo-registry"
-    },
-    {
-      "internalName": "Clan Light Machine Gun Ammo - Proto",
-      "id": "clan-light-machine-gun-ammo-proto-registry"
-    },
-    {
-      "internalName": "Clan Machine Gun Ammo - Proto",
-      "id": "clan-machine-gun-ammo-proto-registry"
     },
     {
       "internalName": "Clan Mech Mortar-8",
       "id": "clan-mech-mortar-8-registry"
     },
     {
-      "internalName": "Clan ProtoMech AC/2 Ammo",
-      "id": "clan-protomech-ac-2-ammo-registry"
-    },
-    {
       "internalName": "Clan Reflective",
       "id": "clan-reflective-registry"
-    },
-    {
-      "internalName": "Clan Streak LRM 5 Ammo",
-      "id": "clan-streak-lrm-5-ammo-registry"
-    },
-    {
-      "internalName": "Clan Streak SRM 1 Ammo",
-      "id": "clan-streak-srm-1-ammo-registry"
-    },
-    {
-      "internalName": "Clan Streak SRM 2 Ammo",
-      "id": "clan-streak-srm-2-ammo-registry"
-    },
-    {
-      "internalName": "Clan Streak SRM 3 Ammo",
-      "id": "clan-streak-srm-3-ammo-registry"
-    },
-    {
-      "internalName": "Clan Streak SRM 4 Ammo",
-      "id": "clan-streak-srm-4-ammo-registry"
-    },
-    {
-      "internalName": "Clan Streak SRM 5 Ammo",
-      "id": "clan-streak-srm-5-ammo-registry"
-    },
-    {
-      "internalName": "Clan Streak SRM 6 Ammo",
-      "id": "clan-streak-srm-6-ammo-registry"
     },
     {
       "internalName": "Clan Ultra AC/10 Ammo",
@@ -1228,22 +1096,6 @@
       "id": "isbaplasmarifle-registry"
     },
     {
-      "internalName": "ISBARL1",
-      "id": "isbarl1-registry"
-    },
-    {
-      "internalName": "ISBARL2",
-      "id": "isbarl2-registry"
-    },
-    {
-      "internalName": "ISBARL4",
-      "id": "isbarl4-registry"
-    },
-    {
-      "internalName": "ISBARL5",
-      "id": "isbarl5-registry"
-    },
-    {
       "internalName": "ISBARemoteSensorDispenser",
       "id": "isbaremotesensordispenser-registry"
     },
@@ -1354,10 +1206,6 @@
     {
       "internalName": "ISLongTom",
       "id": "islongtom-registry"
-    },
-    {
-      "internalName": "ISLongTomCannon",
-      "id": "islongtomcannon-registry"
     },
     {
       "internalName": "ISMGA",
@@ -1768,10 +1616,6 @@
       "id": "myomer-vest-registry"
     },
     {
-      "internalName": "Nail/Rivet Gun",
-      "id": "nail-rivet-gun-registry"
-    },
-    {
       "internalName": "Naval Autocannon (NAC/10)",
       "id": "naval-autocannon-nac-10-registry"
     },
@@ -2152,52 +1996,8 @@
       "id": "ammo-alamo-registry"
     },
     {
-      "internalName": "Ammo Barracuda",
-      "id": "ammo-barracuda-registry"
-    },
-    {
-      "internalName": "Ammo Barracuda-T",
-      "id": "ammo-barracuda-t-registry"
-    },
-    {
-      "internalName": "Ammo Heavy N-Gauss",
-      "id": "ammo-heavy-n-gauss-registry"
-    },
-    {
       "internalName": "Ammo Kraken",
       "id": "ammo-kraken-registry"
-    },
-    {
-      "internalName": "Ammo Light N-Gauss",
-      "id": "ammo-light-n-gauss-registry"
-    },
-    {
-      "internalName": "Ammo Medium N-Gauss",
-      "id": "ammo-medium-n-gauss-registry"
-    },
-    {
-      "internalName": "Ammo NAC/10",
-      "id": "ammo-nac-10-registry"
-    },
-    {
-      "internalName": "Ammo NAC/20",
-      "id": "ammo-nac-20-registry"
-    },
-    {
-      "internalName": "Ammo NAC/25",
-      "id": "ammo-nac-25-registry"
-    },
-    {
-      "internalName": "Ammo NAC/30",
-      "id": "ammo-nac-30-registry"
-    },
-    {
-      "internalName": "Ammo NAC/35",
-      "id": "ammo-nac-35-registry"
-    },
-    {
-      "internalName": "Ammo NAC/40",
-      "id": "ammo-nac-40-registry"
     },
     {
       "internalName": "Ammo Peacemaker",
@@ -2214,18 +2014,6 @@
     {
       "internalName": "Capital Missile Launcher (Kraken)",
       "id": "capital-missile-launcher-kraken-registry"
-    },
-    {
-      "internalName": "Naval Gauss (Heavy)",
-      "id": "naval-gauss-heavy-registry"
-    },
-    {
-      "internalName": "Naval Gauss (Light)",
-      "id": "naval-gauss-light-registry"
-    },
-    {
-      "internalName": "Naval Gauss (Medium)",
-      "id": "naval-gauss-medium-registry"
     },
     {
       "internalName": "Tele-operated Missile (Barracuda-T)",
@@ -2260,14 +2048,6 @@
       "id": "cllbxac5prototype-registry"
     },
     {
-      "internalName": "CLStreakSRM4Prototype",
-      "id": "clstreaksrm4prototype-registry"
-    },
-    {
-      "internalName": "CLStreakSRM6Prototype",
-      "id": "clstreaksrm6prototype-registry"
-    },
-    {
       "internalName": "CLUltraAC10Prototype",
       "id": "clultraac10prototype-registry"
     },
@@ -2282,10 +2062,6 @@
     {
       "internalName": "ISERLargeLaserPrototype",
       "id": "iserlargelaserprototype-registry"
-    },
-    {
-      "internalName": "ISGaussRiflePrototype",
-      "id": "isgaussrifleprototype-registry"
     },
     {
       "internalName": "ISLBXAC10Prototype",
@@ -2304,10 +2080,6 @@
       "id": "ismediumpulselaserrecovered-registry"
     },
     {
-      "internalName": "ISNarcBeaconPrototype",
-      "id": "isnarcbeaconprototype-registry"
-    },
-    {
       "internalName": "ISPrimitiveLongTom",
       "id": "isprimitivelongtom-registry"
     },
@@ -2320,22 +2092,6 @@
       "id": "issmallpulselaserprototype-registry"
     },
     {
-      "internalName": "Primitive Prototype LRM 10",
-      "id": "primitive-prototype-lrm-10-registry"
-    },
-    {
-      "internalName": "Primitive Prototype LRM 15",
-      "id": "primitive-prototype-lrm-15-registry"
-    },
-    {
-      "internalName": "Primitive Prototype LRM 20",
-      "id": "primitive-prototype-lrm-20-registry"
-    },
-    {
-      "internalName": "Primitive Prototype LRM 5",
-      "id": "primitive-prototype-lrm-5-registry"
-    },
-    {
       "internalName": "Primitive Prototype Large Laser",
       "id": "primitive-prototype-large-laser-registry"
     },
@@ -2346,18 +2102,6 @@
     {
       "internalName": "Primitive Prototype PPC",
       "id": "primitive-prototype-ppc-registry"
-    },
-    {
-      "internalName": "Primitive Prototype SRM 2",
-      "id": "primitive-prototype-srm-2-registry"
-    },
-    {
-      "internalName": "Primitive Prototype SRM 4",
-      "id": "primitive-prototype-srm-4-registry"
-    },
-    {
-      "internalName": "Primitive Prototype SRM 6",
-      "id": "primitive-prototype-srm-6-registry"
     },
     {
       "internalName": "Primitive Prototype Small Laser",

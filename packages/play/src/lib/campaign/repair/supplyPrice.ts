@@ -29,8 +29,7 @@ import {
   WEAPON_CATALOG_FILES,
 } from '@/utils/construction/equipmentBV/catalogData';
 
-import { BIN_PART } from '../compatibleAmmunition';
-import { partIdFor } from '../partIdentity';
+import { BIN_PART, partIdFor } from '../partIdentity';
 import { isActiveRepairTicket } from './repairTicketLifecycle';
 
 /** Stand-in C-bills per point, round or component where nothing prices it. */

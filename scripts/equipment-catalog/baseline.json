@@ -2055,14 +2055,14 @@
     "file": "weapons/ballistic-gauss.json",
     "index": 11,
     "id": "naval-gauss-heavy",
-    "sha256": "73194e537c2e4f586595dad4102e90ea35524a8ab50ebf77547318360400a584",
+    "sha256": "eea48e80d7aec7b2d8206a94426d3e8bebc0e0d0969050a3b6cf6235c7ecd1a6",
     "item": {
       "id": "naval-gauss-heavy",
       "name": "Naval Gauss (Heavy)",
       "category": "Ballistic",
       "subType": "Gauss",
       "techBase": "BOTH",
-      "rulesLevel": "UNOFFICIAL",
+      "rulesLevel": "STANDARD",
       "damage": 30,
       "heat": 18,
       "ranges": {
@@ -2082,7 +2082,7 @@
       "battleValue": 6048,
       "introductionYear": 2435,
       "special": [],
-      "extinctionYear": 2950,
+      "extinctionYear": 2955,
       "reintroductionYear": 3052,
       "allowedUnitTypes": [
         "Aerospace",
@@ -2099,14 +2099,14 @@
     "file": "weapons/ballistic-gauss.json",
     "index": 12,
     "id": "naval-gauss-light",
-    "sha256": "9fa7ef21ad4aeb70d74b55c0a9f77049645c0e01a58e9c2419ffb15783014ee2",
+    "sha256": "aabeee962cfe5f0cc5cd44a9bb069723173e6cbf169046d9a31ebbfbe3c533cc",
     "item": {
       "id": "naval-gauss-light",
       "name": "Naval Gauss (Light)",
       "category": "Ballistic",
       "subType": "Gauss",
       "techBase": "BOTH",
-      "rulesLevel": "UNOFFICIAL",
+      "rulesLevel": "STANDARD",
       "damage": 15,
       "heat": 9,
       "ranges": {
@@ -2126,7 +2126,7 @@
       "battleValue": 3024,
       "introductionYear": 2435,
       "special": [],
-      "extinctionYear": 2950,
+      "extinctionYear": 2955,
       "reintroductionYear": 3052,
       "allowedUnitTypes": [
         "Aerospace",
@@ -2143,14 +2143,14 @@
     "file": "weapons/ballistic-gauss.json",
     "index": 13,
     "id": "naval-gauss-medium",
-    "sha256": "aeab01296606cd57f88384d007be92597633b6377edd35801322c7cbb26d1d86",
+    "sha256": "437c24556c3fe40042e1194b5185706a4c8c4dab70dfd33263108ad3e74e90f0",
     "item": {
       "id": "naval-gauss-medium",
       "name": "Naval Gauss (Medium)",
       "category": "Ballistic",
       "subType": "Gauss",
       "techBase": "BOTH",
-      "rulesLevel": "UNOFFICIAL",
+      "rulesLevel": "STANDARD",
       "damage": 25,
       "heat": 15,
       "ranges": {
@@ -2170,7 +2170,7 @@
       "battleValue": 5040,
       "introductionYear": 2435,
       "special": [],
-      "extinctionYear": 2950,
+      "extinctionYear": 2955,
       "reintroductionYear": 3052,
       "allowedUnitTypes": [
         "Aerospace",
@@ -2336,14 +2336,14 @@
     "file": "weapons/ballistic-gauss.json",
     "index": 17,
     "id": "gaussrifleprototype",
-    "sha256": "8886a88f96ea6e216b4dd5573fbd7c9a730a880731da868a1c6cde0f544ddeb7",
+    "sha256": "2d6ab08bafba187b77aa36d922df6db7928f3ede618983b838e2fb2255de3bc0",
     "item": {
       "id": "gaussrifleprototype",
       "name": "Prototype Gauss Rifle",
       "category": "Ballistic",
       "subType": "Gauss",
       "techBase": "INNER_SPHERE",
-      "rulesLevel": "UNOFFICIAL",
+      "rulesLevel": "EXPERIMENTAL",
       "damage": 15,
       "heat": 1,
       "ranges": {
@@ -2363,8 +2363,8 @@
       "battleValue": 320,
       "introductionYear": 2587,
       "special": [],
-      "extinctionYear": 2590,
-      "reintroductionYear": 3038,
+      "extinctionYear": 2595,
+      "reintroductionYear": 3033,
       "allowedUnitTypes": [
         "BattleMech",
         "OmniMech",
@@ -3190,21 +3190,22 @@
     "file": "weapons/ballistic-other.json",
     "index": 5,
     "id": "nail-rivet-gun",
-    "sha256": "082f625b2546a7ce7dc06188561934a5d4a1ae63bff36af2c173e78bbbc33cff",
+    "sha256": "2297d5feb50f32a75a4bd9dc83db24e56e846690460187321ff16dcb20db72da",
     "item": {
       "id": "nail-rivet-gun",
       "name": "Nail/Rivet Gun",
       "category": "Ballistic",
       "subType": "Autocannon",
       "techBase": "BOTH",
-      "rulesLevel": "UNOFFICIAL",
+      "rulesLevel": "STANDARD",
       "damage": 0,
       "heat": 0,
       "ranges": {
         "minimum": 0,
         "short": 1,
         "medium": 1,
-        "long": 1
+        "long": 1,
+        "extreme": 1
       },
       "weight": 0.5,
       "criticalSlots": 1,
@@ -5069,7 +5070,7 @@
     "file": "weapons/ballistic-other.json",
     "index": 57,
     "id": "long-tom",
-    "sha256": "5d23adca5e4b2ca07d3f0c09a076d1201292578597b0e0f26b4927b42a71b4ee",
+    "sha256": "336f7cafbc9219a284fb7ef090df744bacb3ba79ea8ac9783ad561f1ebec50f5",
     "item": {
       "id": "long-tom",
       "name": "Long Tom Cannon",
@@ -5083,7 +5084,8 @@
         "minimum": 4,
         "short": 6,
         "medium": 13,
-        "long": 20
+        "long": 20,
+        "extreme": 30
       },
       "weight": 20,
       "criticalSlots": 15,
@@ -9802,21 +9804,22 @@
     "file": "weapons/missile-lrm.json",
     "index": 92,
     "id": "primitive-prototype-lrm-10",
-    "sha256": "a8a7a97a3eb3bad7a44927f632df6e6570b6baa93ae74fcf6d0f98eed2e05607",
+    "sha256": "70622bb1002d6756b8b66e03761cec9de9a362608fa899ad02008c884016de8b",
     "item": {
       "id": "primitive-prototype-lrm-10",
       "name": "Primitive Prototype LRM 10",
       "category": "Missile",
       "subType": "LRM",
       "techBase": "INNER_SPHERE",
-      "rulesLevel": "UNOFFICIAL",
+      "rulesLevel": "EXPERIMENTAL",
       "damage": "1/missile",
       "heat": 4,
       "ranges": {
         "minimum": 6,
         "short": 7,
         "medium": 14,
-        "long": 21
+        "long": 21,
+        "extreme": 28
       },
       "weight": 5,
       "criticalSlots": 2,
@@ -9851,21 +9854,22 @@
     "file": "weapons/missile-lrm.json",
     "index": 93,
     "id": "primitive-prototype-lrm-15",
-    "sha256": "7b62b5dc6621c574563ed8b7595a925c952fb48d3c6f612eceadbb88b8d1796e",
+    "sha256": "c92b219119b78179fa424afe6e8a14be908126b14c5464df4e01bdfdf50b6e94",
     "item": {
       "id": "primitive-prototype-lrm-15",
       "name": "Primitive Prototype LRM 15",
       "category": "Missile",
       "subType": "LRM",
       "techBase": "INNER_SPHERE",
-      "rulesLevel": "UNOFFICIAL",
+      "rulesLevel": "EXPERIMENTAL",
       "damage": "1/missile",
       "heat": 5,
       "ranges": {
         "minimum": 6,
         "short": 7,
         "medium": 14,
-        "long": 21
+        "long": 21,
+        "extreme": 28
       },
       "weight": 7,
       "criticalSlots": 3,
@@ -9900,21 +9904,22 @@
     "file": "weapons/missile-lrm.json",
     "index": 94,
     "id": "primitive-prototype-lrm-20",
-    "sha256": "297e3a047085045c0c77dad067de232aa9dd4f26f7d6b785e275ddb5f7e4c18e",
+    "sha256": "bd509ad3d51844fea7a3e888df57ef71b674f80afa2aabacd46421fa9e2fad84",
     "item": {
       "id": "primitive-prototype-lrm-20",
       "name": "Primitive Prototype LRM 20",
       "category": "Missile",
       "subType": "LRM",
       "techBase": "INNER_SPHERE",
-      "rulesLevel": "UNOFFICIAL",
+      "rulesLevel": "EXPERIMENTAL",
       "damage": "1/missile",
       "heat": 6,
       "ranges": {
         "minimum": 6,
         "short": 7,
         "medium": 14,
-        "long": 21
+        "long": 21,
+        "extreme": 28
       },
       "weight": 10,
       "criticalSlots": 5,
@@ -9949,21 +9954,22 @@
     "file": "weapons/missile-lrm.json",
     "index": 95,
     "id": "primitive-prototype-lrm-5",
-    "sha256": "9f6d6d4a64cee780a01fd0adecd9808318bbd306e1cc2563f24b0ad35c5182a7",
+    "sha256": "9f72c6171989af06c1a934c9a31046901f9f7c4b325ed4beffd608e42cfb04a9",
     "item": {
       "id": "primitive-prototype-lrm-5",
       "name": "Primitive Prototype LRM 5",
       "category": "Missile",
       "subType": "LRM",
       "techBase": "INNER_SPHERE",
-      "rulesLevel": "UNOFFICIAL",
+      "rulesLevel": "EXPERIMENTAL",
       "damage": "1/missile",
       "heat": 2,
       "ranges": {
         "minimum": 6,
         "short": 7,
         "medium": 14,
-        "long": 21
+        "long": 21,
+        "extreme": 28
       },
       "weight": 2,
       "criticalSlots": 1,
@@ -12670,14 +12676,14 @@
     "file": "weapons/missile-other.json",
     "index": 40,
     "id": "rl1",
-    "sha256": "f89b0455ee79bd6871dea20034fc3d98768cacbf9c126a98dac41d429acdf9b8",
+    "sha256": "8d045ba6efbae5421a5d99de774f9e4ac80a88e960677c3c752d57494a029385",
     "item": {
       "id": "rl1",
       "name": "Rocket Launcher 1",
       "category": "Missile",
       "subType": "Missile",
       "techBase": "INNER_SPHERE",
-      "rulesLevel": "UNOFFICIAL",
+      "rulesLevel": "STANDARD",
       "damage": "1/missile",
       "heat": 0,
       "ranges": {
@@ -12695,7 +12701,7 @@
       },
       "costCBills": 1500,
       "battleValue": 2,
-      "introductionYear": 3064,
+      "introductionYear": 3045,
       "special": [],
       "allowedUnitTypes": ["Battle Armor"]
     }
@@ -12704,14 +12710,14 @@
     "file": "weapons/missile-other.json",
     "index": 41,
     "id": "rl2",
-    "sha256": "c9e0fdb015abc80c164e585cf7165dda5f6defcc364ac5a5332bad87f40ead8b",
+    "sha256": "50416a989871de9a051356db7aac1abb5f7f09d7a0ebac054f01ef11cb3a667d",
     "item": {
       "id": "rl2",
       "name": "Rocket Launcher 2",
       "category": "Missile",
       "subType": "Missile",
       "techBase": "INNER_SPHERE",
-      "rulesLevel": "UNOFFICIAL",
+      "rulesLevel": "STANDARD",
       "damage": "1/missile",
       "heat": 0,
       "ranges": {
@@ -12729,7 +12735,7 @@
       },
       "costCBills": 3000,
       "battleValue": 3,
-      "introductionYear": 3064,
+      "introductionYear": 3045,
       "special": [],
       "allowedUnitTypes": ["Battle Armor"]
     }
@@ -12772,14 +12778,14 @@
     "file": "weapons/missile-other.json",
     "index": 43,
     "id": "rl4",
-    "sha256": "2fada0e0d08a0c9e049e967e4e3178ae5143aade36c97cb47a12d1c30f4be542",
+    "sha256": "d78961585427c492e6e839f060f51ebc0ed3f5d570203b86d5c414a3e8a91b5c",
     "item": {
       "id": "rl4",
       "name": "Rocket Launcher 4",
       "category": "Missile",
       "subType": "Missile",
       "techBase": "INNER_SPHERE",
-      "rulesLevel": "UNOFFICIAL",
+      "rulesLevel": "STANDARD",
       "damage": "1/missile",
       "heat": 0,
       "ranges": {
@@ -12797,7 +12803,7 @@
       },
       "costCBills": 6000,
       "battleValue": 5,
-      "introductionYear": 3064,
+      "introductionYear": 3045,
       "special": [],
       "allowedUnitTypes": ["Battle Armor"]
     }
@@ -12806,14 +12812,14 @@
     "file": "weapons/missile-other.json",
     "index": 44,
     "id": "rl-5",
-    "sha256": "bc0c301e391f2e5fec52e47d895afc557e7f73f9c927df2d0348ea902604672f",
+    "sha256": "25413aefbff6808923b2cdb03fdaedfcc6988db76341f410946546005980ba7b",
     "item": {
       "id": "rl-5",
       "name": "Rocket Launcher 5",
       "category": "Missile",
       "subType": "Missile",
       "techBase": "INNER_SPHERE",
-      "rulesLevel": "UNOFFICIAL",
+      "rulesLevel": "STANDARD",
       "damage": "1/missile",
       "heat": 0,
       "ranges": {
@@ -12831,7 +12837,7 @@
       },
       "costCBills": 6000,
       "battleValue": 6,
-      "introductionYear": 3064,
+      "introductionYear": 3045,
       "special": [],
       "allowedUnitTypes": ["Battle Armor"]
     }
@@ -13597,14 +13603,14 @@
     "file": "weapons/missile-other.json",
     "index": 61,
     "id": "narcbeacon-i-os",
-    "sha256": "48ab3750e69dbf2fdd44fb54e5270cb5eb0f840926cc3eb4162f28c2cf2bbfb7",
+    "sha256": "d6f44d686734af857ab5fd89023c553ee673c52a9bde39cce0aae3b577390b92",
     "item": {
       "id": "narcbeacon-i-os",
       "name": "Narc (I-OS)",
       "category": "Missile",
       "subType": "NARC",
       "techBase": "CLAN",
-      "rulesLevel": "UNOFFICIAL",
+      "rulesLevel": "STANDARD",
       "damage": 0,
       "heat": 0,
       "ranges": {
@@ -13616,9 +13622,10 @@
       },
       "weight": 1.5,
       "criticalSlots": 1,
+      "vehicleSlots": { "tank": 1, "supportVehicle": 1 },
       "costCBills": 100000,
       "battleValue": 6,
-      "introductionYear": 3081,
+      "introductionYear": 3058,
       "special": [],
       "allowedUnitTypes": [
         "BattleMech",
@@ -13641,14 +13648,14 @@
     "file": "weapons/missile-other.json",
     "index": 62,
     "id": "narcbeacon-os",
-    "sha256": "7bf030766fab2aea96279caffa5d0a85f0c9f63c3382b7dec026c2ccf31a80f0",
+    "sha256": "addb7b837f27e4428e1b9b43efedc91c1668c5e6fc5e5e3d8fd49cc935e41a86",
     "item": {
       "id": "narcbeacon-os",
       "name": "Narc (OS)",
       "category": "Missile",
       "subType": "NARC",
       "techBase": "CLAN",
-      "rulesLevel": "UNOFFICIAL",
+      "rulesLevel": "STANDARD",
       "damage": 0,
       "heat": 0,
       "ranges": {
@@ -13660,9 +13667,10 @@
       },
       "weight": 2.5,
       "criticalSlots": 1,
+      "vehicleSlots": { "tank": 1, "supportVehicle": 1 },
       "costCBills": 100000,
       "battleValue": 6,
-      "introductionYear": 2828,
+      "introductionYear": 2815,
       "special": [],
       "allowedUnitTypes": [
         "BattleMech",
@@ -13782,14 +13790,14 @@
     "file": "weapons/missile-other.json",
     "index": 65,
     "id": "narcbeaconprototype",
-    "sha256": "f4c0b67c91a1f0a783866929ac3b73d1766119a476a7eae240e5c677adede1bf",
+    "sha256": "02360bd1eb51c694ac6fb6ad5e08217bc185f2852b5800427b8c39bb209a3d0c",
     "item": {
       "id": "narcbeaconprototype",
       "name": "Prototype Narc Missile Beacon",
       "category": "Missile",
       "subType": "NARC",
       "techBase": "INNER_SPHERE",
-      "rulesLevel": "UNOFFICIAL",
+      "rulesLevel": "EXPERIMENTAL",
       "damage": 0,
       "heat": 0,
       "ranges": {
@@ -13809,7 +13817,7 @@
       "battleValue": 15,
       "introductionYear": 2580,
       "special": [],
-      "extinctionYear": 2587,
+      "extinctionYear": 2592,
       "allowedUnitTypes": [
         "BattleMech",
         "OmniMech",
@@ -15708,14 +15716,14 @@
     "file": "weapons/missile-srm.json",
     "index": 33,
     "id": "primitive-prototype-srm-2",
-    "sha256": "29724a555e97c3e9a13220cf70b78a0c557ce507a605fda84a2cb0b1f30153f8",
+    "sha256": "0f03f6fa24c301ebb7eff04085a01692fef44854b05e7cd05b7b7677bc457934",
     "item": {
       "id": "primitive-prototype-srm-2",
       "name": "Primitive Prototype SRM 2",
       "category": "Missile",
       "subType": "SRM",
       "techBase": "INNER_SPHERE",
-      "rulesLevel": "UNOFFICIAL",
+      "rulesLevel": "EXPERIMENTAL",
       "damage": "2/missile",
       "heat": 2,
       "ranges": {
@@ -15758,14 +15766,14 @@
     "file": "weapons/missile-srm.json",
     "index": 34,
     "id": "primitive-prototype-srm-4",
-    "sha256": "a704798c1c27ba90fcf1743543d18078cfd1c7dfd1f70881788955abd73b6f85",
+    "sha256": "3b2502bec4768b4c29766901f34c264cc160c37ecaaaa12e7cbc8eb2a7de1d5e",
     "item": {
       "id": "primitive-prototype-srm-4",
       "name": "Primitive Prototype SRM 4",
       "category": "Missile",
       "subType": "SRM",
       "techBase": "INNER_SPHERE",
-      "rulesLevel": "UNOFFICIAL",
+      "rulesLevel": "EXPERIMENTAL",
       "damage": "2/missile",
       "heat": 3,
       "ranges": {
@@ -15808,14 +15816,14 @@
     "file": "weapons/missile-srm.json",
     "index": 35,
     "id": "primitive-prototype-srm-6",
-    "sha256": "b4610ea7ab479923cfac79eef5d9e14f52247a4fc2ad177d0630abfbf6a6d6f8",
+    "sha256": "fc76a1db4938501d6a0186e4b657914ab070f6d41a37a87e04e0c9d5f94ded13",
     "item": {
       "id": "primitive-prototype-srm-6",
       "name": "Primitive Prototype SRM 6",
       "category": "Missile",
       "subType": "SRM",
       "techBase": "INNER_SPHERE",
-      "rulesLevel": "UNOFFICIAL",
+      "rulesLevel": "EXPERIMENTAL",
       "damage": "2/missile",
       "heat": 4,
       "ranges": {
@@ -15858,14 +15866,14 @@
     "file": "weapons/missile-srm.json",
     "index": 36,
     "id": "streaksrm4prototype",
-    "sha256": "dad26b490a566a8481c68a58ec761860380e6d38274da3bb63a99743773a3471",
+    "sha256": "60dd4cc7f261602d29e5541911f15e9249198f99c88f7d721cc39978fde601cf",
     "item": {
       "id": "streaksrm4prototype",
       "name": "Prototype Streak SRM 4",
       "category": "Missile",
       "subType": "SRM",
       "techBase": "CLAN",
-      "rulesLevel": "UNOFFICIAL",
+      "rulesLevel": "STANDARD",
       "damage": "2/missile",
       "heat": 3,
       "ranges": {
@@ -15886,7 +15894,7 @@
       "battleValue": 59,
       "introductionYear": 2814,
       "special": [],
-      "extinctionYear": 2826,
+      "extinctionYear": 2831,
       "allowedUnitTypes": [
         "BattleMech",
         "OmniMech",
@@ -15908,14 +15916,14 @@
     "file": "weapons/missile-srm.json",
     "index": 37,
     "id": "streaksrm6prototype",
-    "sha256": "500e519a43297919606acd80a7a5bb73c030c860435b1b73b734860d4ef7428a",
+    "sha256": "12f8544af6e03e266329f14756c621f3e811efe57f068a28b4648f70209e7e20",
     "item": {
       "id": "streaksrm6prototype",
       "name": "Prototype Streak SRM 6",
       "category": "Missile",
       "subType": "SRM",
       "techBase": "CLAN",
-      "rulesLevel": "UNOFFICIAL",
+      "rulesLevel": "STANDARD",
       "damage": "2/missile",
       "heat": 4,
       "ranges": {
@@ -15936,7 +15944,7 @@
       "battleValue": 89,
       "introductionYear": 2814,
       "special": [],
-      "extinctionYear": 2826,
+      "extinctionYear": 2831,
       "allowedUnitTypes": [
         "BattleMech",
         "OmniMech",
@@ -16111,14 +16119,14 @@
     "file": "weapons/missile-srm.json",
     "index": 41,
     "id": "srm2-ios",
-    "sha256": "c61550b5b4ed0571f1656d5aa5a41c10c75f6ae04f08f41155a2dbef19438611",
+    "sha256": "cfa1a3b4aa92149be26bca10d63590aaafe5c8aaba9b856cd1fb36b04a2efb09",
     "item": {
       "id": "srm2-ios",
       "name": "SRM 2 (I-OS)",
       "category": "Missile",
       "subType": "SRM",
       "techBase": "CLAN",
-      "rulesLevel": "UNOFFICIAL",
+      "rulesLevel": "STANDARD",
       "damage": "2/missile",
       "heat": 2,
       "ranges": {
@@ -16130,6 +16138,7 @@
       },
       "weight": 0.25,
       "criticalSlots": 1,
+      "vehicleSlots": { "tank": 1, "supportVehicle": 1 },
       "costCBills": 8000,
       "battleValue": 4,
       "introductionYear": 3058,
@@ -16155,14 +16164,14 @@
     "file": "weapons/missile-srm.json",
     "index": 42,
     "id": "srm4-ios",
-    "sha256": "b9fa5ff84ee4efd27509e06d64b1dc4f9e9345fe1a370b6d472a63589ec7081a",
+    "sha256": "953c273a15c5ab7b91f19dcc074c8b7811fad9f611752fb858d650452de6c078",
     "item": {
       "id": "srm4-ios",
       "name": "SRM 4 (I-OS)",
       "category": "Missile",
       "subType": "SRM",
       "techBase": "CLAN",
-      "rulesLevel": "UNOFFICIAL",
+      "rulesLevel": "STANDARD",
       "damage": "2/missile",
       "heat": 3,
       "ranges": {
@@ -16174,6 +16183,7 @@
       },
       "weight": 0.5,
       "criticalSlots": 1,
+      "vehicleSlots": { "tank": 1, "supportVehicle": 1 },
       "costCBills": 48000,
       "battleValue": 8,
       "introductionYear": 3058,
@@ -16199,14 +16209,14 @@
     "file": "weapons/missile-srm.json",
     "index": 43,
     "id": "srm6-ios",
-    "sha256": "4c293682eef05e38e367899760b1d5001e5ab00d4810b62b9135ca960e9cf8a1",
+    "sha256": "7e9c26545f04a70960bdc0ea797f0a25318a7295924471ff4e608b99606c6d37",
     "item": {
       "id": "srm6-ios",
       "name": "SRM 6 (I-OS)",
       "category": "Missile",
       "subType": "SRM",
       "techBase": "CLAN",
-      "rulesLevel": "UNOFFICIAL",
+      "rulesLevel": "STANDARD",
       "damage": "2/missile",
       "heat": 4,
       "ranges": {
@@ -16218,6 +16228,7 @@
       },
       "weight": 1,
       "criticalSlots": 1,
+      "vehicleSlots": { "tank": 1, "supportVehicle": 1 },
       "costCBills": 64000,
       "battleValue": 12,
       "introductionYear": 3058,
@@ -16348,14 +16359,14 @@
     "file": "weapons/missile-srm.json",
     "index": 47,
     "id": "streaksrm2-ios",
-    "sha256": "e9081ee86b28a7229fd59905fef1bc882bdda95f5548b880208bb647d9353468",
+    "sha256": "b5f09540e84f26e7d8ae9113b6bec4425881a0d5779a76ea1faf338d212ab022",
     "item": {
       "id": "streaksrm2-ios",
       "name": "Streak SRM 2 (I-OS)",
       "category": "Missile",
       "subType": "SRM",
       "techBase": "CLAN",
-      "rulesLevel": "UNOFFICIAL",
+      "rulesLevel": "STANDARD",
       "damage": "2/missile",
       "heat": 2,
       "ranges": {
@@ -16367,6 +16378,7 @@
       },
       "weight": 0.5,
       "criticalSlots": 1,
+      "vehicleSlots": { "tank": 1, "supportVehicle": 1 },
       "costCBills": 12000,
       "battleValue": 8,
       "introductionYear": 3058,
@@ -16392,14 +16404,14 @@
     "file": "weapons/missile-srm.json",
     "index": 48,
     "id": "streaksrm2-os",
-    "sha256": "193d4b3e409cba63c24236fee6a6df787383d27a6e55b9d72ba62e5528f28307",
+    "sha256": "004ad8f8dbe82d26e59a88a050850cf835f8487b8b897ec80c5aeef3a985d1ea",
     "item": {
       "id": "streaksrm2-os",
       "name": "Streak SRM 2 (OS)",
       "category": "Missile",
       "subType": "SRM",
       "techBase": "CLAN",
-      "rulesLevel": "UNOFFICIAL",
+      "rulesLevel": "STANDARD",
       "damage": "2/missile",
       "heat": 2,
       "ranges": {
@@ -16440,14 +16452,14 @@
     "file": "weapons/missile-srm.json",
     "index": 49,
     "id": "streaksrm4-ios",
-    "sha256": "26adc8772fc8f7095044565b29fcb1ab63fa0e89188968043f26a740059ee37d",
+    "sha256": "35981f48ded846c7b474506a6dd13ba58ff6237a2e7135b9faf54d6475b1a6f6",
     "item": {
       "id": "streaksrm4-ios",
       "name": "Streak SRM 4 (I-OS)",
       "category": "Missile",
       "subType": "SRM",
       "techBase": "CLAN",
-      "rulesLevel": "UNOFFICIAL",
+      "rulesLevel": "STANDARD",
       "damage": "2/missile",
       "heat": 3,
       "ranges": {
@@ -16459,6 +16471,7 @@
       },
       "weight": 1.5,
       "criticalSlots": 1,
+      "vehicleSlots": { "tank": 1, "supportVehicle": 1 },
       "costCBills": 72000,
       "battleValue": 16,
       "introductionYear": 3058,
@@ -16484,14 +16497,14 @@
     "file": "weapons/missile-srm.json",
     "index": 50,
     "id": "streaksrm4-os",
-    "sha256": "f50a248b2d37fc8289937acbfe1e19849aafe02e05b8f2a720c8742572e4a1db",
+    "sha256": "446a5beef472dafd80afdbeb59da5ca7f01717e77c5f0dc3b85ca4907dcc4b1c",
     "item": {
       "id": "streaksrm4-os",
       "name": "Streak SRM 4 (OS)",
       "category": "Missile",
       "subType": "SRM",
       "techBase": "CLAN",
-      "rulesLevel": "UNOFFICIAL",
+      "rulesLevel": "STANDARD",
       "damage": "2/missile",
       "heat": 3,
       "ranges": {
@@ -16532,14 +16545,14 @@
     "file": "weapons/missile-srm.json",
     "index": 51,
     "id": "streaksrm6-ios",
-    "sha256": "b829d7fa435dcbb238fbf43e4765e534ee3831c1e1556f6132506a5455d4d534",
+    "sha256": "1e665d7168f2e3f7e1dc94a520f662fd35db45aed78301ed1dcfd7c8aca3d4f2",
     "item": {
       "id": "streaksrm6-ios",
       "name": "Streak SRM 6 (I-OS)",
       "category": "Missile",
       "subType": "SRM",
       "techBase": "CLAN",
-      "rulesLevel": "UNOFFICIAL",
+      "rulesLevel": "STANDARD",
       "damage": "2/missile",
       "heat": 4,
       "ranges": {
@@ -16551,6 +16564,7 @@
       },
       "weight": 2.5,
       "criticalSlots": 2,
+      "vehicleSlots": { "tank": 1, "supportVehicle": 2 },
       "costCBills": 96000,
       "battleValue": 24,
       "introductionYear": 3058,
@@ -16576,14 +16590,14 @@
     "file": "weapons/missile-srm.json",
     "index": 52,
     "id": "streaksrm6-os",
-    "sha256": "bc11b98d9f7b038244d3484d6c1b4601b8bd48b912aa6007ba5c4c4ba54eb0e0",
+    "sha256": "34a99aef84cb47f33d0e996b457f6967a5c36673a8929ceb8f064af293f56e40",
     "item": {
       "id": "streaksrm6-os",
       "name": "Streak SRM 6 (OS)",
       "category": "Missile",
       "subType": "SRM",
       "techBase": "CLAN",
-      "rulesLevel": "UNOFFICIAL",
+      "rulesLevel": "STANDARD",
       "damage": "2/missile",
       "heat": 4,
       "ranges": {
@@ -20546,23 +20560,28 @@
     "file": "ammunition/atm.json",
     "index": 15,
     "id": "clan-ammo-iatm-3",
-    "sha256": "e79f3a91d04fb73aaf658f93e233aa93df112ccdb69045529b207606f8c62599",
+    "sha256": "2e5419d8285f45a11d134eceebdbc66bc9999cb45984a7639a90448bf629ae7a",
     "item": {
       "id": "clan-ammo-iatm-3",
       "name": "Standard iATM/3 Ammo",
       "category": "ATM",
       "variant": "Standard",
       "techBase": "CLAN",
-      "rulesLevel": "UNOFFICIAL",
-      "compatibleWeaponIds": [],
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["iatm3", "fusillade-registry"],
       "shotsPerTon": 20,
+      "kgPerShot": 50,
       "weight": 1,
       "criticalSlots": 1,
       "costPerTon": 75000,
       "battleValue": 21,
       "isExplosive": true,
-      "introductionYear": 3070,
-      "special": []
+      "introductionYear": 3049,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo iATM-3",
+        "Java ammoType:rackSize IATM:3",
+        "Java munitions: M_STANDARD"
+      ]
     }
   },
   {
@@ -21441,23 +21460,28 @@
     "file": "ammunition/autocannon.json",
     "index": 19,
     "id": "clan-protomech-ac-2",
-    "sha256": "03fdc7a4d5d128347a1ed446a7d052661bcaaf57f98456b8147a1a257dde4073",
+    "sha256": "ba6d5892a9c5a15f3c9e14bf120b9624de4a6322989c880453014c9fc173e8f3",
     "item": {
       "id": "clan-protomech-ac-2",
       "name": "ProtoMech AC/2 Ammo",
       "category": "Autocannon",
       "variant": "Standard",
       "techBase": "CLAN",
-      "rulesLevel": "EXPERIMENTAL",
-      "compatibleWeaponIds": [],
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["protomechac2"],
       "shotsPerTon": 40,
+      "kgPerShot": 25,
       "weight": 1,
       "criticalSlots": 1,
       "costPerTon": 1200,
       "battleValue": 4,
       "isExplosive": true,
-      "introductionYear": 3070,
-      "special": []
+      "introductionYear": 3065,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan ProtoMech AC/2 Ammo",
+        "Java ammoType:rackSize PAC:2",
+        "Java munitions: M_STANDARD"
+      ]
     }
   },
   {
@@ -21556,23 +21580,29 @@
     "file": "ammunition/autocannon.json",
     "index": 24,
     "id": "clan-lb-2-x-ac",
-    "sha256": "825bbe7a82adbddc8b1993aa727585129fe1c2c53c27903871318ebeb7bc0751",
+    "sha256": "4f1ffeb8f3859d4b0ec537dcae305068827a1b0449e635f97a1bdf3c92e76f76",
     "item": {
       "id": "clan-lb-2-x-ac",
       "name": "LB 2-X AC Ammo",
       "category": "Autocannon",
       "variant": "Standard",
       "techBase": "CLAN",
-      "rulesLevel": "ADVANCED",
-      "compatibleWeaponIds": [],
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["clan-lb-2-x-ac", "lb-2-x-ac"],
       "shotsPerTon": 45,
+      "kgPerShot": 20,
       "weight": 1,
       "criticalSlots": 1,
       "costPerTon": 2000,
       "battleValue": 6,
       "isExplosive": true,
-      "introductionYear": 2826,
-      "special": []
+      "introductionYear": 2819,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan LB 2-X AC Ammo",
+        "Java ammoType:rackSize AC_LBX:2",
+        "Java munitions: M_STANDARD",
+        "Unrepresented compatible Java weapons: CLLBXAC2Prototype"
+      ]
     }
   },
   {
@@ -21694,16 +21724,17 @@
     "file": "ammunition/autocannon.json",
     "index": 30,
     "id": "ammo-nac-10",
-    "sha256": "c21365632b3d9af180edee8b304dc7807b4d9951f02815ec708ab0b0590b2458",
+    "sha256": "c4d104c040975cef94ead2586b3538369f70db3ff4a90af900e50a5e677dc89c",
     "item": {
       "id": "ammo-nac-10",
       "name": "NAC/10 Ammo",
       "category": "Autocannon",
       "variant": "Standard",
       "techBase": "BOTH",
-      "rulesLevel": "UNOFFICIAL",
-      "compatibleWeaponIds": [],
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["naval-autocannon-nac-10-registry"],
       "shotsPerTon": 1,
+      "kgPerShot": 1000,
       "weight": 0.2,
       "criticalSlots": 1,
       "costPerTon": 30000,
@@ -21711,8 +21742,12 @@
       "isExplosive": true,
       "introductionYear": 2100,
       "clanIntroductionYear": 2095,
-      "special": [],
-      "extinctionYear": 2950,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Ammo NAC/10",
+        "Java ammoType:rackSize NAC:10",
+        "Java munitions: M_STANDARD"
+      ],
+      "extinctionYear": 2955,
       "reintroductionYear": 3051
     }
   },
@@ -21720,16 +21755,17 @@
     "file": "ammunition/autocannon.json",
     "index": 31,
     "id": "ammo-nac-20",
-    "sha256": "2e11ce2611898a28bdbd542153489f853474906ade3947066d87c40686ef0aa4",
+    "sha256": "a3416d5530f61733c4bd3b2f3ce82bdd79e850cca91c2ace091ccf2904c640a6",
     "item": {
       "id": "ammo-nac-20",
       "name": "NAC/20 Ammo",
       "category": "Autocannon",
       "variant": "Standard",
       "techBase": "BOTH",
-      "rulesLevel": "UNOFFICIAL",
-      "compatibleWeaponIds": [],
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["naval-autocannon-nac-20-registry"],
       "shotsPerTon": 1,
+      "kgPerShot": 1000,
       "weight": 0.4,
       "criticalSlots": 1,
       "costPerTon": 60000,
@@ -21737,8 +21773,12 @@
       "isExplosive": true,
       "introductionYear": 2100,
       "clanIntroductionYear": 2095,
-      "special": [],
-      "extinctionYear": 2950,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Ammo NAC/20",
+        "Java ammoType:rackSize NAC:20",
+        "Java munitions: M_STANDARD"
+      ],
+      "extinctionYear": 2955,
       "reintroductionYear": 3051
     }
   },
@@ -21746,16 +21786,17 @@
     "file": "ammunition/autocannon.json",
     "index": 32,
     "id": "ammo-nac-25",
-    "sha256": "e92b843905c876f74bb5ef9732d0f1c30dc7f6adcb845dfef20826e734dd1402",
+    "sha256": "1835a94577c21a4ffbe0fb23b00137ec32a2bd468ec0ceb6b3c38f22eca4d60b",
     "item": {
       "id": "ammo-nac-25",
       "name": "NAC/25 Ammo",
       "category": "Autocannon",
       "variant": "Standard",
       "techBase": "BOTH",
-      "rulesLevel": "UNOFFICIAL",
-      "compatibleWeaponIds": [],
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["naval-autocannon-nac-25-registry"],
       "shotsPerTon": 1,
+      "kgPerShot": 1000,
       "weight": 0.6,
       "criticalSlots": 1,
       "costPerTon": 75000,
@@ -21763,8 +21804,12 @@
       "isExplosive": true,
       "introductionYear": 2100,
       "clanIntroductionYear": 2095,
-      "special": [],
-      "extinctionYear": 2950,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Ammo NAC/25",
+        "Java ammoType:rackSize NAC:25",
+        "Java munitions: M_STANDARD"
+      ],
+      "extinctionYear": 2955,
       "reintroductionYear": 3051
     }
   },
@@ -21772,16 +21817,17 @@
     "file": "ammunition/autocannon.json",
     "index": 33,
     "id": "ammo-nac-30",
-    "sha256": "821dca3b226a307d4a0c42d2634cafd6966e70bfb97a93471051f9236918394a",
+    "sha256": "830dfd2ad3842d663453af138f8b741a3c147ad25a0c16d20bed65d77a994c59",
     "item": {
       "id": "ammo-nac-30",
       "name": "NAC/30 Ammo",
       "category": "Autocannon",
       "variant": "Standard",
       "techBase": "BOTH",
-      "rulesLevel": "UNOFFICIAL",
-      "compatibleWeaponIds": [],
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["naval-autocannon-nac-30-registry"],
       "shotsPerTon": 1,
+      "kgPerShot": 1000,
       "weight": 0.8,
       "criticalSlots": 1,
       "costPerTon": 90000,
@@ -21789,8 +21835,12 @@
       "isExplosive": true,
       "introductionYear": 2100,
       "clanIntroductionYear": 2095,
-      "special": [],
-      "extinctionYear": 2950,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Ammo NAC/30",
+        "Java ammoType:rackSize NAC:30",
+        "Java munitions: M_STANDARD"
+      ],
+      "extinctionYear": 2955,
       "reintroductionYear": 3051
     }
   },
@@ -21798,16 +21848,17 @@
     "file": "ammunition/autocannon.json",
     "index": 34,
     "id": "ammo-nac-35",
-    "sha256": "c0960fe7868570d3651afd6a152ecda2dc5d0852374a8e7c17e7d7dd857fb75b",
+    "sha256": "70bc695dbd2ed1ee4bef9aa17ec2cd4d3440103608558471ec578b78fc870b8f",
     "item": {
       "id": "ammo-nac-35",
       "name": "NAC/35 Ammo",
       "category": "Autocannon",
       "variant": "Standard",
       "techBase": "BOTH",
-      "rulesLevel": "UNOFFICIAL",
-      "compatibleWeaponIds": [],
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["naval-autocannon-nac-35-registry"],
       "shotsPerTon": 1,
+      "kgPerShot": 1000,
       "weight": 1,
       "criticalSlots": 1,
       "costPerTon": 105000,
@@ -21815,8 +21866,12 @@
       "isExplosive": true,
       "introductionYear": 2100,
       "clanIntroductionYear": 2095,
-      "special": [],
-      "extinctionYear": 2950,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Ammo NAC/35",
+        "Java ammoType:rackSize NAC:35",
+        "Java munitions: M_STANDARD"
+      ],
+      "extinctionYear": 2955,
       "reintroductionYear": 3051
     }
   },
@@ -21824,16 +21879,17 @@
     "file": "ammunition/autocannon.json",
     "index": 35,
     "id": "ammo-nac-40",
-    "sha256": "aeb521436e77619b1add8dc1f2a6dda9170b1f14085c2879e37cdafafd8d16aa",
+    "sha256": "f78d0babd2453d691381821ed2398ece404a7e1acf67b33afd4b807927bd5138",
     "item": {
       "id": "ammo-nac-40",
       "name": "NAC/40 Ammo",
       "category": "Autocannon",
       "variant": "Standard",
       "techBase": "BOTH",
-      "rulesLevel": "UNOFFICIAL",
-      "compatibleWeaponIds": [],
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["naval-autocannon-nac-40-registry"],
       "shotsPerTon": 1,
+      "kgPerShot": 1000,
       "weight": 1.2,
       "criticalSlots": 1,
       "costPerTon": 120000,
@@ -21841,8 +21897,12 @@
       "isExplosive": true,
       "introductionYear": 2100,
       "clanIntroductionYear": 2095,
-      "special": [],
-      "extinctionYear": 2950,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Ammo NAC/40",
+        "Java ammoType:rackSize NAC:40",
+        "Java munitions: M_STANDARD"
+      ],
+      "extinctionYear": 2955,
       "reintroductionYear": 3051
     }
   },
@@ -21850,24 +21910,29 @@
     "file": "ammunition/autocannon.json",
     "index": 36,
     "id": "ammo-barracuda",
-    "sha256": "9af3ebfc12a34369fdab2c70f7bf1152c3afb1080f4b9ca388e1584047c3054c",
+    "sha256": "ebd64dd43cd3cfe87b3a947757229fbf7227c709320f732d91875e07bb9617a6",
     "item": {
       "id": "ammo-barracuda",
       "name": "Barracuda Ammo",
       "category": "Autocannon",
       "variant": "Standard",
       "techBase": "BOTH",
-      "rulesLevel": "UNOFFICIAL",
-      "compatibleWeaponIds": [],
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["capital-missile-launcher-barracuda-registry"],
       "shotsPerTon": 1,
+      "kgPerShot": 1000,
       "weight": 30,
       "criticalSlots": 1,
       "costPerTon": 8000,
       "battleValue": 65,
       "isExplosive": true,
       "introductionYear": 2195,
-      "special": [],
-      "extinctionYear": 2950,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Ammo Barracuda",
+        "Java ammoType:rackSize BARRACUDA:0",
+        "Java munitions: M_STANDARD"
+      ],
+      "extinctionYear": 2955,
       "reintroductionYear": 3051
     }
   },
@@ -21875,23 +21940,28 @@
     "file": "ammunition/autocannon.json",
     "index": 37,
     "id": "ammo-barracuda-t",
-    "sha256": "c4569cd209e22193413f75ac837505aad57dc441b1cb40ce0b5c260961877643",
+    "sha256": "fd50d12cd1ab6d18bde27298f1671a3429dd597d6ab6cbe69c49fc4a16b23a9c",
     "item": {
       "id": "ammo-barracuda-t",
       "name": "Barracuda (Tele-Operated) Ammo",
       "category": "Autocannon",
-      "variant": "Extended Range",
+      "variant": "Standard",
       "techBase": "INNER_SPHERE",
-      "rulesLevel": "UNOFFICIAL",
-      "compatibleWeaponIds": [],
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["tele-operated-missile-barracuda-t-registry"],
       "shotsPerTon": 1,
+      "kgPerShot": 1000,
       "weight": 30,
       "criticalSlots": 1,
       "costPerTon": 8000,
       "battleValue": 65,
       "isExplosive": true,
-      "introductionYear": 3056,
-      "special": []
+      "introductionYear": 3053,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Ammo Barracuda-T",
+        "Java ammoType:rackSize BARRACUDA_T:0",
+        "Java munitions: M_STANDARD"
+      ]
     }
   },
   {
@@ -22663,23 +22733,28 @@
     "file": "ammunition/gauss.json",
     "index": 7,
     "id": "apgaussrifle",
-    "sha256": "1f2cae842a484969ad00f1b8af97acb7a88e6bfd96bdf33a058025ac74f5d7ab",
+    "sha256": "2e5d9d514c54f5a41293f03c4fd0ccb165f270d9f14b525bd5334bd07ee249d5",
     "item": {
       "id": "apgaussrifle",
       "name": "Anti-Personnel Gauss Rifle Ammo",
       "category": "Gauss",
-      "variant": "Extended Range",
+      "variant": "Standard",
       "techBase": "CLAN",
-      "rulesLevel": "UNOFFICIAL",
-      "compatibleWeaponIds": [],
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["ap-gauss-rifle"],
       "shotsPerTon": 40,
+      "kgPerShot": 25,
       "weight": 1,
       "criticalSlots": 1,
       "costPerTon": 1000,
       "battleValue": 3,
       "isExplosive": false,
-      "introductionYear": 3069,
-      "special": []
+      "introductionYear": 3060,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: CLAPGaussRifle Ammo",
+        "Java ammoType:rackSize APGAUSS:0",
+        "Java munitions: M_STANDARD"
+      ]
     }
   },
   {
@@ -22732,24 +22807,29 @@
     "file": "ammunition/gauss.json",
     "index": 10,
     "id": "ammo-light-n-gauss",
-    "sha256": "a303f2ba46578e18ca243a4732cd2183f57cb0cad4ea88dc70a7e410b8fddfc8",
+    "sha256": "6d14c29e8aa5fe8cc3a749bf730f864743c48aed96c06935dd4089c3adef5bfe",
     "item": {
       "id": "ammo-light-n-gauss",
       "name": "Light N-Gauss Ammo",
       "category": "Gauss",
       "variant": "Standard",
       "techBase": "BOTH",
-      "rulesLevel": "UNOFFICIAL",
-      "compatibleWeaponIds": [],
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["naval-gauss-light"],
       "shotsPerTon": 1,
+      "kgPerShot": 1000,
       "weight": 0.2,
       "criticalSlots": 1,
       "costPerTon": 45000,
       "battleValue": 378,
       "isExplosive": true,
       "introductionYear": 2435,
-      "special": [],
-      "extinctionYear": 2950,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Ammo Light N-Gauss",
+        "Java ammoType:rackSize LIGHT_NGAUSS:0",
+        "Java munitions: M_STANDARD"
+      ],
+      "extinctionYear": 2955,
       "reintroductionYear": 3052
     }
   },
@@ -22757,24 +22837,29 @@
     "file": "ammunition/gauss.json",
     "index": 11,
     "id": "ammo-medium-n-gauss",
-    "sha256": "8b94769134ce14cbd26c36686ccd66b9956dddcd40b23b0da43830710771ec5f",
+    "sha256": "5c79eec9830e74f8d67a5412c4de86cfe847d158ff87df82e212f0ba65e7fe0a",
     "item": {
       "id": "ammo-medium-n-gauss",
       "name": "Medium N-Gauss Ammo",
       "category": "Gauss",
       "variant": "Standard",
       "techBase": "BOTH",
-      "rulesLevel": "UNOFFICIAL",
-      "compatibleWeaponIds": [],
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["naval-gauss-medium"],
       "shotsPerTon": 1,
+      "kgPerShot": 1000,
       "weight": 0.4,
       "criticalSlots": 1,
       "costPerTon": 75000,
       "battleValue": 630,
       "isExplosive": true,
       "introductionYear": 2435,
-      "special": [],
-      "extinctionYear": 2950,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Ammo Medium N-Gauss",
+        "Java ammoType:rackSize MED_NGAUSS:0",
+        "Java munitions: M_STANDARD"
+      ],
+      "extinctionYear": 2955,
       "reintroductionYear": 3052
     }
   },
@@ -22782,24 +22867,29 @@
     "file": "ammunition/gauss.json",
     "index": 12,
     "id": "ammo-heavy-n-gauss",
-    "sha256": "fb8847d32ecccf3148b7033a5e3bf0e4d6bb39625d2af37e756fe38d5d62c3b4",
+    "sha256": "3e682f67f21e3989a54eb45c22f04e915bd30cbc511df92edf53e133370fe364",
     "item": {
       "id": "ammo-heavy-n-gauss",
       "name": "Heavy N-Gauss Ammo",
       "category": "Gauss",
-      "variant": "High Explosive",
+      "variant": "Standard",
       "techBase": "BOTH",
-      "rulesLevel": "UNOFFICIAL",
-      "compatibleWeaponIds": [],
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["naval-gauss-heavy"],
       "shotsPerTon": 1,
+      "kgPerShot": 1000,
       "weight": 0.5,
       "criticalSlots": 1,
       "costPerTon": 90000,
       "battleValue": 756,
       "isExplosive": true,
       "introductionYear": 2435,
-      "special": [],
-      "extinctionYear": 2950,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Ammo Heavy N-Gauss",
+        "Java ammoType:rackSize HEAVY_NGAUSS:0",
+        "Java munitions: M_STANDARD"
+      ],
+      "extinctionYear": 2955,
       "reintroductionYear": 3052
     }
   },
@@ -23214,23 +23304,28 @@
     "file": "ammunition/lrm.json",
     "index": 16,
     "id": "clan-streak-lrm-5",
-    "sha256": "c0083269095c0e0e408b1f722d3841cd035bed0e3d6125b772e2f607f35304b4",
+    "sha256": "0f7d5ec5b34ee0d03a8734082d044b2e859394904a728d61cd9c2e9df5d5a944",
     "item": {
       "id": "clan-streak-lrm-5",
       "name": "Streak LRM 5 Ammo",
       "category": "LRM",
       "variant": "Standard",
       "techBase": "CLAN",
-      "rulesLevel": "EXPERIMENTAL",
-      "compatibleWeaponIds": [],
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["streaklrm5", "iosstreaklrm5", "osstreaklrm5"],
       "shotsPerTon": 24,
+      "kgPerShot": 41.65,
       "weight": 1,
       "criticalSlots": 1,
       "costPerTon": 60000,
       "battleValue": 11,
       "isExplosive": true,
       "introductionYear": 3057,
-      "special": []
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Streak LRM 5 Ammo",
+        "Java ammoType:rackSize LRM_STREAK:5",
+        "Java munitions: M_STANDARD"
+      ]
     }
   },
   {
@@ -23697,92 +23792,133 @@
     "file": "ammunition/lrm.json",
     "index": 37,
     "id": "clan-ammo-protomech-lrm-2",
-    "sha256": "da7c2664c027aebc365838d7b304dae15f79bf2b095ead136fe8dd33f6d7effe",
+    "sha256": "92ae7e17bfbdb821ae59fe6ea353956951294bbadbc6f906ebddb0e7841302a4",
     "item": {
       "id": "clan-ammo-protomech-lrm-2",
       "name": "LRM 2 Ammo",
       "category": "LRM",
       "variant": "Standard",
       "techBase": "CLAN",
-      "rulesLevel": "UNOFFICIAL",
-      "compatibleWeaponIds": [],
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": [
+        "clan-lrm-2",
+        "cllrm2os-registry",
+        "balrm2",
+        "isbalrm2-registry",
+        "balrm2os",
+        "isbalrm2os-registry"
+      ],
       "shotsPerTon": 100,
+      "kgPerShot": 16.66,
       "weight": 1,
       "criticalSlots": 1,
       "costPerTon": 0,
       "battleValue": 3,
       "isExplosive": true,
-      "introductionYear": 3060,
-      "special": []
+      "introductionYear": 3050,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo ProtoMech LRM-2",
+        "Java ammoType:rackSize LRM:2",
+        "Java munitions: M_STANDARD"
+      ]
     }
   },
   {
     "file": "ammunition/lrm.json",
     "index": 38,
     "id": "clan-ammo-protomech-lrm-3",
-    "sha256": "a76a2c2ee442663e2d18f9b02d345db394efd75fdd93dd88700812fd73909b3b",
+    "sha256": "5183a0627a3d71ba7c540cc788163c78bc06944bff0847425db58ab5b7fd106c",
     "item": {
       "id": "clan-ammo-protomech-lrm-3",
       "name": "LRM 3 Ammo",
       "category": "LRM",
       "variant": "Standard",
       "techBase": "CLAN",
-      "rulesLevel": "UNOFFICIAL",
-      "compatibleWeaponIds": [],
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": [
+        "clan-lrm-3",
+        "cllrm3os-registry",
+        "balrm3",
+        "isbalrm3-registry",
+        "balrm3os",
+        "isbalrm3os-registry"
+      ],
       "shotsPerTon": 100,
+      "kgPerShot": 24.99,
       "weight": 1,
       "criticalSlots": 1,
       "costPerTon": 0,
       "battleValue": 4,
       "isExplosive": true,
-      "introductionYear": 3060,
-      "special": []
+      "introductionYear": 3050,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo ProtoMech LRM-3",
+        "Java ammoType:rackSize LRM:3",
+        "Java munitions: M_STANDARD"
+      ]
     }
   },
   {
     "file": "ammunition/lrm.json",
     "index": 39,
     "id": "clan-ammo-protomech-lrm-4",
-    "sha256": "b50aaffe7a7c4cbea7d04d19bed843fae2a2c9637f817037302837de2f791490",
+    "sha256": "6f0d551a9a4a647ad9bfa1a6089c631f31f431eec171ecea9e1c5b3d1653275a",
     "item": {
       "id": "clan-ammo-protomech-lrm-4",
       "name": "LRM 4 Ammo",
       "category": "LRM",
       "variant": "Standard",
       "techBase": "CLAN",
-      "rulesLevel": "UNOFFICIAL",
-      "compatibleWeaponIds": [],
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": [
+        "clan-lrm-4",
+        "cllrm4os-registry",
+        "balrm4",
+        "isbalrm4-registry",
+        "balrm4os",
+        "isbalrm4os-registry"
+      ],
       "shotsPerTon": 100,
+      "kgPerShot": 33.32,
       "weight": 1,
       "criticalSlots": 1,
       "costPerTon": 0,
       "battleValue": 6,
       "isExplosive": true,
-      "introductionYear": 3060,
-      "special": []
+      "introductionYear": 3050,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo ProtoMech LRM-4",
+        "Java ammoType:rackSize LRM:4",
+        "Java munitions: M_STANDARD"
+      ]
     }
   },
   {
     "file": "ammunition/lrm.json",
     "index": 40,
     "id": "clan-ammo-protomech-lrm-6",
-    "sha256": "ee146182248f2d0cc8642ef4f6e4159b850d841e5b0fd41e65d0bf3885005ac9",
+    "sha256": "230fb5792a29f37660420d19aa70a73619cfe8bf745a247aefa701a581d77095",
     "item": {
       "id": "clan-ammo-protomech-lrm-6",
       "name": "LRM 6 Ammo",
       "category": "LRM",
       "variant": "Standard",
       "techBase": "CLAN",
-      "rulesLevel": "UNOFFICIAL",
-      "compatibleWeaponIds": [],
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["lrm6"],
       "shotsPerTon": 100,
+      "kgPerShot": 49.98,
       "weight": 1,
       "criticalSlots": 1,
       "costPerTon": 0,
       "battleValue": 9,
       "isExplosive": true,
-      "introductionYear": 3060,
-      "special": []
+      "introductionYear": 3050,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo ProtoMech LRM-6",
+        "Java ammoType:rackSize LRM:6",
+        "Java munitions: M_STANDARD"
+      ]
     }
   },
   {
@@ -23881,23 +24017,28 @@
     "file": "ammunition/lrm.json",
     "index": 45,
     "id": "clan-ammo-protomech-lrm-12",
-    "sha256": "de60132bc3aa920ce5045446f4fa809b2b0f93f1e01ae20b2c6aa606663cb8ff",
+    "sha256": "08db4662681e34fcb75c90793b87825d21c0123306c074b014f0c6b8f4e4b24b",
     "item": {
       "id": "clan-ammo-protomech-lrm-12",
       "name": "LRM 12 Ammo",
       "category": "LRM",
       "variant": "Standard",
       "techBase": "CLAN",
-      "rulesLevel": "UNOFFICIAL",
-      "compatibleWeaponIds": [],
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["lrm12"],
       "shotsPerTon": 100,
+      "kgPerShot": 99.96,
       "weight": 1,
       "criticalSlots": 1,
       "costPerTon": 0,
       "battleValue": 18,
       "isExplosive": true,
-      "introductionYear": 3060,
-      "special": []
+      "introductionYear": 3050,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo ProtoMech LRM-12",
+        "Java ammoType:rackSize LRM:12",
+        "Java munitions: M_STANDARD"
+      ]
     }
   },
   {
@@ -24626,46 +24767,66 @@
     "file": "ammunition/machinegun.json",
     "index": 11,
     "id": "clan-machine-gun-ammo-proto",
-    "sha256": "8dba27efe65f4a47efa04dadb9ce9abfb1ed8fcbf7139caf9249f75965e6cd48",
+    "sha256": "67a51729bb59e6f9e59dd690cd9a46c956604f778de2601a2420690b9d3dfcc4",
     "item": {
       "id": "clan-machine-gun-ammo-proto",
       "name": "Machine Gun Ammo",
       "category": "Machine Gun",
       "variant": "Standard",
       "techBase": "CLAN",
-      "rulesLevel": "UNOFFICIAL",
-      "compatibleWeaponIds": [],
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": [
+        "clan-machine-gun",
+        "mga",
+        "machine-gun",
+        "ismga-registry"
+      ],
       "shotsPerTon": 200,
+      "kgPerShot": 5,
       "weight": 1,
       "criticalSlots": 1,
       "costPerTon": 0,
       "battleValue": 1,
       "isExplosive": true,
-      "introductionYear": 3060,
-      "special": []
+      "introductionYear": 3050,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Machine Gun Ammo - Proto",
+        "Java ammoType:rackSize MG:2",
+        "Java munitions: M_STANDARD"
+      ]
     }
   },
   {
     "file": "ammunition/machinegun.json",
     "index": 12,
     "id": "clan-light-machine-gun-ammo-proto",
-    "sha256": "17969f92f5ce5aa1989e2078635054c5e63150828030230c6dfebb4647b78ca5",
+    "sha256": "2f9e5413e47de2295071fb64400333b4307d457a3510ec445a96772106ddde6d",
     "item": {
       "id": "clan-light-machine-gun-ammo-proto",
       "name": "Light Machine Gun Ammo",
       "category": "Machine Gun",
       "variant": "Standard",
       "techBase": "CLAN",
-      "rulesLevel": "UNOFFICIAL",
-      "compatibleWeaponIds": [],
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": [
+        "lmga",
+        "clan-light-machine-gun",
+        "islmga-registry",
+        "light-machine-gun"
+      ],
       "shotsPerTon": 200,
+      "kgPerShot": 5,
       "weight": 1,
       "criticalSlots": 1,
       "costPerTon": 0,
       "battleValue": 1,
       "isExplosive": true,
-      "introductionYear": 3060,
-      "special": []
+      "introductionYear": 3050,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Light Machine Gun Ammo - Proto",
+        "Java ammoType:rackSize MG_LIGHT:1",
+        "Java munitions: M_STANDARD"
+      ]
     }
   },
   {
@@ -25810,7 +25971,7 @@
     "file": "ammunition/other.json",
     "index": 30,
     "id": "clan-plasma-cannon-ammo",
-    "sha256": "ce762bf4dc989df77a070ba5b844a795f39c6ec10393d5f3da871d55feb74b55",
+    "sha256": "0dbfaf6af17c6e9b91ec141adbc5d4b900170f2c45bbc980280bb295b738015b",
     "item": {
       "id": "clan-plasma-cannon-ammo",
       "name": "Plasma Cannon Ammo",
@@ -25820,13 +25981,19 @@
       "rulesLevel": "STANDARD",
       "compatibleWeaponIds": ["clan-plasma-cannon"],
       "shotsPerTon": 10,
+      "kgPerShot": 100,
       "weight": 1,
       "criticalSlots": 1,
       "costPerTon": 30000,
       "battleValue": 21,
       "isExplosive": false,
-      "introductionYear": 3069,
-      "special": ["AmmoWeapon plasma rounds"]
+      "introductionYear": 3063,
+      "special": [
+        "AmmoWeapon plasma rounds",
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: CLPlasmaCannonAmmo",
+        "Java ammoType:rackSize PLASMA:2",
+        "Java munitions: M_STANDARD"
+      ]
     }
   },
   {
@@ -26105,207 +26272,296 @@
     "file": "ammunition/srm.json",
     "index": 8,
     "id": "clan-ammo-srm-1",
-    "sha256": "6a3f2b8bebe9036ae8258cedc0de8af5b8f7f910e5b52f81fd21097324c9c2c5",
+    "sha256": "6f48408d72674c4c67ec75567cbb0e1cf0b71bafedd92dacb8ac1285c2ffda92",
     "item": {
       "id": "clan-ammo-srm-1",
       "name": "SRM 1 Ammo",
       "category": "SRM",
       "variant": "Standard",
       "techBase": "CLAN",
-      "rulesLevel": "UNOFFICIAL",
-      "compatibleWeaponIds": [],
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": [
+        "clsrm1os-registry",
+        "basrm1",
+        "isbasrm1-registry",
+        "basrm1os",
+        "isbasrm1os-registry"
+      ],
       "shotsPerTon": 100,
+      "kgPerShot": 10,
       "weight": 1,
       "criticalSlots": 1,
       "costPerTon": 0,
       "battleValue": 2,
       "isExplosive": true,
-      "introductionYear": 3060,
-      "special": []
+      "introductionYear": 3050,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo SRM-1",
+        "Java ammoType:rackSize SRM:1",
+        "Java munitions: M_STANDARD",
+        "Unrepresented compatible Java weapons: CLSRM1"
+      ]
     }
   },
   {
     "file": "ammunition/srm.json",
     "index": 9,
     "id": "clan-ammo-srm-3",
-    "sha256": "d6fe835551b806f127f5897c8977e75cc869aa00c1fdd626e5437268a9386677",
+    "sha256": "4e0f097ec22043e6fb7067d73e36167cdaafd5d16b295017593d592262960dba",
     "item": {
       "id": "clan-ammo-srm-3",
       "name": "SRM 3 Ammo",
       "category": "SRM",
       "variant": "Standard",
       "techBase": "CLAN",
-      "rulesLevel": "UNOFFICIAL",
-      "compatibleWeaponIds": [],
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": [
+        "clsrm3os-registry",
+        "basrm3",
+        "isbasrm3-registry",
+        "clbasrm3-os-registry",
+        "isbasrm3os-registry"
+      ],
       "shotsPerTon": 100,
+      "kgPerShot": 30,
       "weight": 1,
       "criticalSlots": 1,
       "costPerTon": 0,
       "battleValue": 4,
       "isExplosive": true,
-      "introductionYear": 3060,
-      "special": []
+      "introductionYear": 3050,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo SRM-3",
+        "Java ammoType:rackSize SRM:3",
+        "Java munitions: M_STANDARD",
+        "Unrepresented compatible Java weapons: CLSRM3"
+      ]
     }
   },
   {
     "file": "ammunition/srm.json",
     "index": 10,
     "id": "clan-ammo-srm-5",
-    "sha256": "6491089330ebb104e46c9ebc87f45acc578c6ca5eb51cde500fa26392693535c",
+    "sha256": "d27efbe02f3f1e2cec6d35f435f0a6e0c84dc0de480c217f9571c9a02530b73c",
     "item": {
       "id": "clan-ammo-srm-5",
       "name": "SRM 5 Ammo",
       "category": "SRM",
       "variant": "Standard",
       "techBase": "CLAN",
-      "rulesLevel": "UNOFFICIAL",
-      "compatibleWeaponIds": [],
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": [
+        "clsrm5os-registry",
+        "basrm5",
+        "isbasrm5-registry",
+        "basrm5os",
+        "isbasrm5os-registry"
+      ],
       "shotsPerTon": 100,
+      "kgPerShot": 50,
       "weight": 1,
       "criticalSlots": 1,
       "costPerTon": 0,
       "battleValue": 6,
       "isExplosive": true,
-      "introductionYear": 3060,
-      "special": []
+      "introductionYear": 3050,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo SRM-5",
+        "Java ammoType:rackSize SRM:5",
+        "Java munitions: M_STANDARD",
+        "Unrepresented compatible Java weapons: CLSRM5"
+      ]
     }
   },
   {
     "file": "ammunition/srm.json",
     "index": 11,
     "id": "clan-streak-srm-2",
-    "sha256": "e0883c386474ca6da680b9c2419862b9f17169f509ae1b7ca08a8d0eb37188cf",
+    "sha256": "f7e994f58fad34e2a2a34a5a72496ba0147f262bdb9e126d181f29bc5240877e",
     "item": {
       "id": "clan-streak-srm-2",
       "name": "Streak SRM 2 Ammo",
       "category": "SRM",
       "variant": "Standard",
       "techBase": "CLAN",
-      "rulesLevel": "UNOFFICIAL",
-      "compatibleWeaponIds": [],
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": [
+        "clan-streak-srm-2",
+        "streak-srm-2",
+        "streaksrm2-ios",
+        "streaksrm2-os",
+        "isstreaksrm2ios-registry",
+        "isstreaksrm2os-registry"
+      ],
       "shotsPerTon": 50,
+      "kgPerShot": 10,
       "weight": 1,
       "criticalSlots": 1,
       "costPerTon": 54000,
       "battleValue": 5,
       "isExplosive": true,
       "introductionYear": 2814,
-      "special": []
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Streak SRM 2 Ammo",
+        "Java ammoType:rackSize SRM_STREAK:2",
+        "Java munitions: M_STANDARD"
+      ]
     }
   },
   {
     "file": "ammunition/srm.json",
     "index": 12,
     "id": "clan-streak-srm-4",
-    "sha256": "79bb18e41b96b4ff8cf92533d5c2e7484257689a5c2b6e6e5b0bdd8b9a4530a2",
+    "sha256": "a1642dceffb943f2ea2f72dc47fa7502de6c676592c14a12e47e7ee20c3b4d7a",
     "item": {
       "id": "clan-streak-srm-4",
       "name": "Streak SRM 4 Ammo",
       "category": "SRM",
       "variant": "Standard",
       "techBase": "CLAN",
-      "rulesLevel": "UNOFFICIAL",
-      "compatibleWeaponIds": [],
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": [
+        "clan-streak-srm-4",
+        "streaksrm4prototype",
+        "streak-srm-4",
+        "streaksrm4-ios",
+        "streaksrm4-os",
+        "isstreaksrm4ios-registry",
+        "isstreaksrm4os-registry"
+      ],
       "shotsPerTon": 25,
+      "kgPerShot": 40,
       "weight": 1,
       "criticalSlots": 1,
       "costPerTon": 54000,
       "battleValue": 10,
       "isExplosive": true,
       "introductionYear": 2814,
-      "special": []
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Streak SRM 4 Ammo",
+        "Java ammoType:rackSize SRM_STREAK:4",
+        "Java munitions: M_STANDARD"
+      ]
     }
   },
   {
     "file": "ammunition/srm.json",
     "index": 13,
     "id": "clan-streak-srm-6",
-    "sha256": "4ae25f68121cc7b843ae160ed14a2bb769a9e9470ea253245a31838832a23d63",
+    "sha256": "ed139b12a70ab4834d623b40b95878c1df35b4c317292637623ce9a1dd171d66",
     "item": {
       "id": "clan-streak-srm-6",
       "name": "Streak SRM 6 Ammo",
       "category": "SRM",
       "variant": "Standard",
       "techBase": "CLAN",
-      "rulesLevel": "UNOFFICIAL",
-      "compatibleWeaponIds": [],
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": [
+        "clan-streak-srm-6",
+        "streaksrm6prototype",
+        "streak-srm-6",
+        "streaksrm6-ios",
+        "streaksrm6-os",
+        "isstreaksrm6ios-registry",
+        "isstreaksrm6os-registry"
+      ],
       "shotsPerTon": 15,
+      "kgPerShot": 60,
       "weight": 1,
       "criticalSlots": 1,
       "costPerTon": 54000,
       "battleValue": 15,
       "isExplosive": true,
       "introductionYear": 2814,
-      "special": []
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Streak SRM 6 Ammo",
+        "Java ammoType:rackSize SRM_STREAK:6",
+        "Java munitions: M_STANDARD"
+      ]
     }
   },
   {
     "file": "ammunition/srm.json",
     "index": 14,
     "id": "clan-streak-srm-1",
-    "sha256": "54df52252b53799d4f22770f003782160ce540fc12763401d34a54d1f9d2af72",
+    "sha256": "03c5fcbaf670ed1b858bcbb57b866fedfb7eef577ede8876e1b1e1b279a61d54",
     "item": {
       "id": "clan-streak-srm-1",
       "name": "Streak SRM 1 Ammo",
       "category": "SRM",
       "variant": "Standard",
       "techBase": "CLAN",
-      "rulesLevel": "UNOFFICIAL",
-      "compatibleWeaponIds": [],
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["streaksrm1"],
       "shotsPerTon": 100,
+      "kgPerShot": 10,
       "weight": 1,
       "criticalSlots": 1,
       "costPerTon": 0,
       "battleValue": 3,
       "isExplosive": true,
-      "introductionYear": 3060,
-      "special": []
+      "introductionYear": 3055,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Streak SRM 1 Ammo",
+        "Java ammoType:rackSize SRM_STREAK:1",
+        "Java munitions: M_STANDARD"
+      ]
     }
   },
   {
     "file": "ammunition/srm.json",
     "index": 15,
     "id": "clan-streak-srm-3",
-    "sha256": "33fb9ffe7193b925a4c04a76fe8961e34b4e929aba39cc2e6266c08e4b63694d",
+    "sha256": "2d6b4f003e36a2c81f28478a8e2984e174f0cbc4e289321bc59948190b495e82",
     "item": {
       "id": "clan-streak-srm-3",
       "name": "Streak SRM 3 Ammo",
       "category": "SRM",
       "variant": "Standard",
       "techBase": "CLAN",
-      "rulesLevel": "UNOFFICIAL",
-      "compatibleWeaponIds": [],
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["streaksrm3"],
       "shotsPerTon": 100,
+      "kgPerShot": 30,
       "weight": 1,
       "criticalSlots": 1,
       "costPerTon": 0,
       "battleValue": 7,
       "isExplosive": true,
-      "introductionYear": 3060,
-      "special": []
+      "introductionYear": 3055,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Streak SRM 3 Ammo",
+        "Java ammoType:rackSize SRM_STREAK:3",
+        "Java munitions: M_STANDARD"
+      ]
     }
   },
   {
     "file": "ammunition/srm.json",
     "index": 16,
     "id": "clan-streak-srm-5",
-    "sha256": "755161d61ee74a8038b01ee098ea601cdb0c524268dc14ca944451e5aeaa65a5",
+    "sha256": "5ddacffcc4c3686a8ee437714da60c2ceb09508a4f967d3e8b2e75a4cf133d31",
     "item": {
       "id": "clan-streak-srm-5",
       "name": "Streak SRM 5 Ammo",
       "category": "SRM",
       "variant": "Standard",
       "techBase": "CLAN",
-      "rulesLevel": "UNOFFICIAL",
-      "compatibleWeaponIds": [],
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["streaksrm5"],
       "shotsPerTon": 100,
+      "kgPerShot": 50,
       "weight": 1,
       "criticalSlots": 1,
       "costPerTon": 0,
       "battleValue": 13,
       "isExplosive": true,
-      "introductionYear": 3060,
-      "special": []
+      "introductionYear": 3055,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Streak SRM 5 Ammo",
+        "Java ammoType:rackSize SRM_STREAK:5",
+        "Java munitions: M_STANDARD"
+      ]
     }
   },
   {
@@ -36047,7 +36303,7 @@
   },
   {
     "file": "weapons/java-registry.json",
-    "index": 297,
+    "index": 280,
     "id": "alamomissile-registry",
     "sha256": "3c7dc5048e0a716d5df245378ee75a61665c402ad3735609b41045d96c76c285",
     "item": {
@@ -36082,7 +36338,7 @@
   },
   {
     "file": "weapons/java-registry.json",
-    "index": 298,
+    "index": 281,
     "id": "capital-missile-launcher-kraken-registry",
     "sha256": "f79496180ecee6507a5740e498db5828e4fd1f4277f80c79336c61dac831880c",
     "item": {
@@ -36117,142 +36373,7 @@
   },
   {
     "file": "weapons/java-registry.json",
-    "index": 299,
-    "id": "naval-gauss-heavy-registry",
-    "sha256": "dfcc0828bbbc83168a96c52f906ca0bee5d36cc7509cde455ae103864f2648b0",
-    "item": {
-      "id": "naval-gauss-heavy-registry",
-      "name": "Naval Gauss (Heavy)",
-      "category": "Ballistic",
-      "techBase": "BOTH",
-      "rulesLevel": "STANDARD",
-      "weight": 7000,
-      "criticalSlots": 0,
-      "vehicleSlots": {
-        "tank": 1,
-        "supportVehicle": 0
-      },
-      "battleValue": 6048,
-      "introductionYear": 2435,
-      "allowedUnitTypes": [
-        "Aerospace",
-        "Conventional Fighter",
-        "Small Craft",
-        "DropShip",
-        "JumpShip",
-        "WarShip",
-        "Space Station"
-      ],
-      "reintroductionYear": 3052,
-      "costCBills": 50050000,
-      "subType": "NGaussWeaponHeavy",
-      "damage": 30,
-      "heat": 18,
-      "ranges": {
-        "long": 36,
-        "extreme": 48,
-        "short": 12,
-        "minimum": 0,
-        "medium": 24
-      },
-      "special": [
-        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/weapons/capitalWeapons/naval/NGaussWeaponHeavy.java: Naval Gauss (Heavy)"
-      ]
-    }
-  },
-  {
-    "file": "weapons/java-registry.json",
-    "index": 300,
-    "id": "naval-gauss-light-registry",
-    "sha256": "1ea83ed0660cf51c8e9f4c4ead229dfb75564e679f89c49ea682657304ff3421",
-    "item": {
-      "id": "naval-gauss-light-registry",
-      "name": "Naval Gauss (Light)",
-      "category": "Ballistic",
-      "techBase": "BOTH",
-      "rulesLevel": "STANDARD",
-      "weight": 4500,
-      "criticalSlots": 0,
-      "vehicleSlots": {
-        "tank": 1,
-        "supportVehicle": 0
-      },
-      "battleValue": 3024,
-      "introductionYear": 2435,
-      "allowedUnitTypes": [
-        "Aerospace",
-        "Conventional Fighter",
-        "Small Craft",
-        "DropShip",
-        "JumpShip",
-        "WarShip",
-        "Space Station"
-      ],
-      "reintroductionYear": 3052,
-      "costCBills": 20300000,
-      "subType": "NGaussWeaponLight",
-      "damage": 15,
-      "heat": 9,
-      "ranges": {
-        "long": 40,
-        "extreme": 56,
-        "short": 14,
-        "minimum": 0,
-        "medium": 28
-      },
-      "special": [
-        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/weapons/capitalWeapons/naval/NGaussWeaponLight.java: Naval Gauss (Light)"
-      ]
-    }
-  },
-  {
-    "file": "weapons/java-registry.json",
-    "index": 301,
-    "id": "naval-gauss-medium-registry",
-    "sha256": "6fa783f29a5133e10b253503792d017c38854b95a7decbe9bf2667e56890d7be",
-    "item": {
-      "id": "naval-gauss-medium-registry",
-      "name": "Naval Gauss (Medium)",
-      "category": "Ballistic",
-      "techBase": "BOTH",
-      "rulesLevel": "STANDARD",
-      "weight": 5500,
-      "criticalSlots": 0,
-      "vehicleSlots": {
-        "tank": 1,
-        "supportVehicle": 0
-      },
-      "battleValue": 5040,
-      "introductionYear": 2435,
-      "allowedUnitTypes": [
-        "Aerospace",
-        "Conventional Fighter",
-        "Small Craft",
-        "DropShip",
-        "JumpShip",
-        "WarShip",
-        "Space Station"
-      ],
-      "reintroductionYear": 3052,
-      "costCBills": 30350000,
-      "subType": "NGaussWeaponMedium",
-      "damage": 25,
-      "heat": 15,
-      "ranges": {
-        "long": 39,
-        "extreme": 52,
-        "short": 13,
-        "minimum": 0,
-        "medium": 26
-      },
-      "special": [
-        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/weapons/capitalWeapons/naval/NGaussWeaponMedium.java: Naval Gauss (Medium)"
-      ]
-    }
-  },
-  {
-    "file": "weapons/java-registry.json",
-    "index": 302,
+    "index": 282,
     "id": "tele-operated-missile-barracuda-t-registry",
     "sha256": "895a2bf9e58e5ddbd60d46008e09e510933df55f0c36a9d824834a441ae234da",
     "item": {
@@ -36287,7 +36408,7 @@
   },
   {
     "file": "weapons/java-registry.json",
-    "index": 303,
+    "index": 283,
     "id": "tele-operated-missile-white-shark-t-registry",
     "sha256": "925859e668ad8c63983d9dcec316c027ec6921be2242406fd3f38fc127e07d5e",
     "item": {
@@ -36322,7 +36443,7 @@
   },
   {
     "file": "ammunition/java-registry.json",
-    "index": 133,
+    "index": 111,
     "id": "alamomissile-ammo-registry",
     "sha256": "39fb5abfe75d0e03ed160bca42dcf4c38a2e0814facf73e7f891a1a1da480b6c",
     "item": {
@@ -36350,7 +36471,7 @@
   },
   {
     "file": "ammunition/java-registry.json",
-    "index": 134,
+    "index": 112,
     "id": "ammo-ar10-barracuda-t-registry",
     "sha256": "c56da41822c02b4b5a0e7d19dcc6622632225b1e2379fd79ce3d5409949f369c",
     "item": {
@@ -36380,7 +36501,7 @@
   },
   {
     "file": "ammunition/java-registry.json",
-    "index": 135,
+    "index": 113,
     "id": "ammo-ar10-killer-whale-t-registry",
     "sha256": "aa3df9d026298c635df58cb549dfb685ee317784c7f60f337288ce423fb7c263",
     "item": {
@@ -36410,7 +36531,7 @@
   },
   {
     "file": "ammunition/java-registry.json",
-    "index": 136,
+    "index": 114,
     "id": "ammo-ar10-peacemaker-registry",
     "sha256": "2e54a741ae4016951813d70fa8a270dcc86f6f18a063b0dc48ff79780a9d8475",
     "item": {
@@ -36440,7 +36561,7 @@
   },
   {
     "file": "ammunition/java-registry.json",
-    "index": 137,
+    "index": 115,
     "id": "ammo-ar10-santa-anna-registry",
     "sha256": "8cf179457c4d538cc05e0c9f2fa60127af2a92177ecabd5ada46b36553808f13",
     "item": {
@@ -36470,7 +36591,7 @@
   },
   {
     "file": "ammunition/java-registry.json",
-    "index": 138,
+    "index": 116,
     "id": "ammo-ar10-white-shark-t-registry",
     "sha256": "b5633b199ba0715bb6b76890bf74ad70d751d4963d835111c9caf712bfcd9618",
     "item": {
@@ -36500,7 +36621,7 @@
   },
   {
     "file": "ammunition/java-registry.json",
-    "index": 139,
+    "index": 117,
     "id": "ammo-alamo-registry",
     "sha256": "b313795c4220b3710853ee128d7b9d6f633ed6fbb48f77bc5605c898711e081f",
     "item": {
@@ -36528,93 +36649,7 @@
   },
   {
     "file": "ammunition/java-registry.json",
-    "index": 140,
-    "id": "ammo-barracuda-registry",
-    "sha256": "8e56cb2d68fde4a2df995b51d3e5d107d1d9fb491f6a3047c987abf381a35c78",
-    "item": {
-      "id": "ammo-barracuda-registry",
-      "name": "Barracuda Ammo",
-      "category": "Other",
-      "techBase": "BOTH",
-      "rulesLevel": "STANDARD",
-      "weight": 30,
-      "criticalSlots": 1,
-      "battleValue": 65,
-      "introductionYear": 2195,
-      "reintroductionYear": 3051,
-      "variant": "Standard",
-      "shotsPerTon": 1,
-      "kgPerShot": 1000,
-      "compatibleWeaponIds": ["capital-missile-launcher-barracuda-registry"],
-      "costPerTon": 8000,
-      "isExplosive": true,
-      "special": [
-        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Ammo Barracuda",
-        "Java ammoType:rackSize BARRACUDA:0",
-        "Java munitions: M_STANDARD"
-      ]
-    }
-  },
-  {
-    "file": "ammunition/java-registry.json",
-    "index": 141,
-    "id": "ammo-barracuda-t-registry",
-    "sha256": "50fd7970ace76f2beba28572282a8cabbb1849786556e2a959ba4d065821cf94",
-    "item": {
-      "id": "ammo-barracuda-t-registry",
-      "name": "Barracuda (Tele-Operated) Ammo",
-      "category": "Other",
-      "techBase": "INNER_SPHERE",
-      "rulesLevel": "STANDARD",
-      "weight": 30,
-      "criticalSlots": 1,
-      "battleValue": 65,
-      "introductionYear": 3053,
-      "variant": "Standard",
-      "shotsPerTon": 1,
-      "kgPerShot": 1000,
-      "compatibleWeaponIds": ["tele-operated-missile-barracuda-t-registry"],
-      "costPerTon": 8000,
-      "isExplosive": true,
-      "special": [
-        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Ammo Barracuda-T",
-        "Java ammoType:rackSize BARRACUDA_T:0",
-        "Java munitions: M_STANDARD"
-      ]
-    }
-  },
-  {
-    "file": "ammunition/java-registry.json",
-    "index": 142,
-    "id": "ammo-heavy-n-gauss-registry",
-    "sha256": "05fffe6269a2ee539ac4fc703206f92dc87197523bbd91d88e00dc608936ee6e",
-    "item": {
-      "id": "ammo-heavy-n-gauss-registry",
-      "name": "Heavy N-Gauss Ammo",
-      "category": "Other",
-      "techBase": "BOTH",
-      "rulesLevel": "STANDARD",
-      "weight": 0.5,
-      "criticalSlots": 1,
-      "battleValue": 756,
-      "introductionYear": 2435,
-      "reintroductionYear": 3052,
-      "variant": "Standard",
-      "shotsPerTon": 1,
-      "kgPerShot": 1000,
-      "compatibleWeaponIds": ["naval-gauss-heavy-registry"],
-      "costPerTon": 90000,
-      "isExplosive": true,
-      "special": [
-        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Ammo Heavy N-Gauss",
-        "Java ammoType:rackSize HEAVY_NGAUSS:0",
-        "Java munitions: M_STANDARD"
-      ]
-    }
-  },
-  {
-    "file": "ammunition/java-registry.json",
-    "index": 143,
+    "index": 118,
     "id": "ammo-kraken-registry",
     "sha256": "9be34001d49a363b0703301c663ed4a3f057e8678acace7b95c5772d50f15af6",
     "item": {
@@ -36642,239 +36677,7 @@
   },
   {
     "file": "ammunition/java-registry.json",
-    "index": 144,
-    "id": "ammo-light-n-gauss-registry",
-    "sha256": "a0162ca8eb0eabd5d4a52d15c8b36fdab43c0ae5813d1107cf3f7c9c43397f6c",
-    "item": {
-      "id": "ammo-light-n-gauss-registry",
-      "name": "Light N-Gauss Ammo",
-      "category": "Other",
-      "techBase": "BOTH",
-      "rulesLevel": "STANDARD",
-      "weight": 0.2,
-      "criticalSlots": 1,
-      "battleValue": 378,
-      "introductionYear": 2435,
-      "reintroductionYear": 3052,
-      "variant": "Standard",
-      "shotsPerTon": 1,
-      "kgPerShot": 1000,
-      "compatibleWeaponIds": ["naval-gauss-light-registry"],
-      "costPerTon": 45000,
-      "isExplosive": true,
-      "special": [
-        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Ammo Light N-Gauss",
-        "Java ammoType:rackSize LIGHT_NGAUSS:0",
-        "Java munitions: M_STANDARD"
-      ]
-    }
-  },
-  {
-    "file": "ammunition/java-registry.json",
-    "index": 145,
-    "id": "ammo-medium-n-gauss-registry",
-    "sha256": "a6847d12c7b4c48c8a37cf163bee932c7cdab75ea5b7368a9c281241e9149e7f",
-    "item": {
-      "id": "ammo-medium-n-gauss-registry",
-      "name": "Medium N-Gauss Ammo",
-      "category": "Other",
-      "techBase": "BOTH",
-      "rulesLevel": "STANDARD",
-      "weight": 0.4,
-      "criticalSlots": 1,
-      "battleValue": 630,
-      "introductionYear": 2435,
-      "reintroductionYear": 3052,
-      "variant": "Standard",
-      "shotsPerTon": 1,
-      "kgPerShot": 1000,
-      "compatibleWeaponIds": ["naval-gauss-medium-registry"],
-      "costPerTon": 75000,
-      "isExplosive": true,
-      "special": [
-        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Ammo Medium N-Gauss",
-        "Java ammoType:rackSize MED_NGAUSS:0",
-        "Java munitions: M_STANDARD"
-      ]
-    }
-  },
-  {
-    "file": "ammunition/java-registry.json",
-    "index": 146,
-    "id": "ammo-nac-10-registry",
-    "sha256": "1860fd4bed021483c974e6e4a25df208a9f1ffee6f055b2c12c5d2cc9fd2028d",
-    "item": {
-      "id": "ammo-nac-10-registry",
-      "name": "NAC/10 Ammo",
-      "category": "Other",
-      "techBase": "BOTH",
-      "rulesLevel": "STANDARD",
-      "weight": 0.2,
-      "criticalSlots": 1,
-      "battleValue": 237,
-      "introductionYear": 2095,
-      "reintroductionYear": 3051,
-      "variant": "Standard",
-      "shotsPerTon": 1,
-      "kgPerShot": 1000,
-      "compatibleWeaponIds": ["naval-autocannon-nac-10-registry"],
-      "costPerTon": 30000,
-      "isExplosive": true,
-      "special": [
-        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Ammo NAC/10",
-        "Java ammoType:rackSize NAC:10",
-        "Java munitions: M_STANDARD"
-      ]
-    }
-  },
-  {
-    "file": "ammunition/java-registry.json",
-    "index": 147,
-    "id": "ammo-nac-20-registry",
-    "sha256": "aa9cd40b0fe845a9204e75dac5d34e81a8b53c28b8314e39179fdec32a584829",
-    "item": {
-      "id": "ammo-nac-20-registry",
-      "name": "NAC/20 Ammo",
-      "category": "Other",
-      "techBase": "BOTH",
-      "rulesLevel": "STANDARD",
-      "weight": 0.4,
-      "criticalSlots": 1,
-      "battleValue": 474,
-      "introductionYear": 2095,
-      "reintroductionYear": 3051,
-      "variant": "Standard",
-      "shotsPerTon": 1,
-      "kgPerShot": 1000,
-      "compatibleWeaponIds": ["naval-autocannon-nac-20-registry"],
-      "costPerTon": 60000,
-      "isExplosive": true,
-      "special": [
-        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Ammo NAC/20",
-        "Java ammoType:rackSize NAC:20",
-        "Java munitions: M_STANDARD"
-      ]
-    }
-  },
-  {
-    "file": "ammunition/java-registry.json",
-    "index": 148,
-    "id": "ammo-nac-25-registry",
-    "sha256": "8c20ed9ed2f806b062da1d1bf79b56191427b9b7e76db3a06083b8280e812b97",
-    "item": {
-      "id": "ammo-nac-25-registry",
-      "name": "NAC/25 Ammo",
-      "category": "Other",
-      "techBase": "BOTH",
-      "rulesLevel": "STANDARD",
-      "weight": 0.6,
-      "criticalSlots": 1,
-      "battleValue": 593,
-      "introductionYear": 2095,
-      "reintroductionYear": 3051,
-      "variant": "Standard",
-      "shotsPerTon": 1,
-      "kgPerShot": 1000,
-      "compatibleWeaponIds": ["naval-autocannon-nac-25-registry"],
-      "costPerTon": 75000,
-      "isExplosive": true,
-      "special": [
-        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Ammo NAC/25",
-        "Java ammoType:rackSize NAC:25",
-        "Java munitions: M_STANDARD"
-      ]
-    }
-  },
-  {
-    "file": "ammunition/java-registry.json",
-    "index": 149,
-    "id": "ammo-nac-30-registry",
-    "sha256": "9f639c3653aa33f79439f701dff0ab3a0eb209b16ab26f2119620e0be9a82f1a",
-    "item": {
-      "id": "ammo-nac-30-registry",
-      "name": "NAC/30 Ammo",
-      "category": "Other",
-      "techBase": "BOTH",
-      "rulesLevel": "STANDARD",
-      "weight": 0.8,
-      "criticalSlots": 1,
-      "battleValue": 711,
-      "introductionYear": 2095,
-      "reintroductionYear": 3051,
-      "variant": "Standard",
-      "shotsPerTon": 1,
-      "kgPerShot": 1000,
-      "compatibleWeaponIds": ["naval-autocannon-nac-30-registry"],
-      "costPerTon": 90000,
-      "isExplosive": true,
-      "special": [
-        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Ammo NAC/30",
-        "Java ammoType:rackSize NAC:30",
-        "Java munitions: M_STANDARD"
-      ]
-    }
-  },
-  {
-    "file": "ammunition/java-registry.json",
-    "index": 150,
-    "id": "ammo-nac-35-registry",
-    "sha256": "db963d4e79bc4432d2af0c5c810feb0fb7753f72975c603fabfef369f00e9639",
-    "item": {
-      "id": "ammo-nac-35-registry",
-      "name": "NAC/35 Ammo",
-      "category": "Other",
-      "techBase": "BOTH",
-      "rulesLevel": "STANDARD",
-      "weight": 1,
-      "criticalSlots": 1,
-      "battleValue": 620,
-      "introductionYear": 2095,
-      "reintroductionYear": 3051,
-      "variant": "Standard",
-      "shotsPerTon": 1,
-      "kgPerShot": 1000,
-      "compatibleWeaponIds": ["naval-autocannon-nac-35-registry"],
-      "costPerTon": 105000,
-      "isExplosive": true,
-      "special": [
-        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Ammo NAC/35",
-        "Java ammoType:rackSize NAC:35",
-        "Java munitions: M_STANDARD"
-      ]
-    }
-  },
-  {
-    "file": "ammunition/java-registry.json",
-    "index": 151,
-    "id": "ammo-nac-40-registry",
-    "sha256": "20f7c1f4182c46f7edf9d9c161509147d2081a07656c4a35afab65fd7dcc1187",
-    "item": {
-      "id": "ammo-nac-40-registry",
-      "name": "NAC/40 Ammo",
-      "category": "Other",
-      "techBase": "BOTH",
-      "rulesLevel": "STANDARD",
-      "weight": 1.2,
-      "criticalSlots": 1,
-      "battleValue": 708,
-      "introductionYear": 2095,
-      "reintroductionYear": 3051,
-      "variant": "Standard",
-      "shotsPerTon": 1,
-      "kgPerShot": 1000,
-      "compatibleWeaponIds": ["naval-autocannon-nac-40-registry"],
-      "costPerTon": 120000,
-      "isExplosive": true,
-      "special": [
-        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Ammo NAC/40",
-        "Java ammoType:rackSize NAC:40",
-        "Java munitions: M_STANDARD"
-      ]
-    }
-  },
-  {
-    "file": "ammunition/java-registry.json",
-    "index": 152,
+    "index": 119,
     "id": "ammo-peacemaker-registry",
     "sha256": "5e94d099e8e72402d847501b2e52a46281950d9aea34b72336f95f9d3dc8b15e",
     "item": {
@@ -36902,7 +36705,7 @@
   },
   {
     "file": "ammunition/java-registry.json",
-    "index": 153,
+    "index": 120,
     "id": "ammo-santa-anna-registry",
     "sha256": "d5eb728223e12f5777eba8fe6b0e63e4c206a53fdcdbc811cc6bfa0951c6846e",
     "item": {
@@ -36930,7 +36733,7 @@
   },
   {
     "file": "ammunition/java-registry.json",
-    "index": 154,
+    "index": 121,
     "id": "ammo-white-shark-t-registry",
     "sha256": "63ede485a9d49b3e2e20679c27b2df111920393845a5c1e99198ab3a5db0db6c",
     "item": {
@@ -36958,7 +36761,7 @@
   },
   {
     "file": "weapons/java-registry.json",
-    "index": 304,
+    "index": 284,
     "id": "autocannon-2p-registry",
     "sha256": "7cb0d0857eea54cbac82da9f540eea85e82b109c5ffacf8bc33e477c23f2b264",
     "item": {
@@ -37008,7 +36811,7 @@
   },
   {
     "file": "weapons/java-registry.json",
-    "index": 305,
+    "index": 285,
     "id": "bombrlp-registry",
     "sha256": "8d10c9782276217f704f89e42a8b1c37029d10751cf20c5e96a98256e49ed84e",
     "item": {
@@ -37052,7 +36855,7 @@
   },
   {
     "file": "weapons/java-registry.json",
-    "index": 306,
+    "index": 286,
     "id": "clersmalllaserprototype-registry",
     "sha256": "33d99c5468ae2bf6ead3378d1a072136ff69e10582881a90ce908b5446b8702e",
     "item": {
@@ -37103,7 +36906,7 @@
   },
   {
     "file": "weapons/java-registry.json",
-    "index": 307,
+    "index": 287,
     "id": "cllbxac20prototype-registry",
     "sha256": "9b454b66310033abf4e86d794347f33bfb7a63fc3a46917472ab040f86faf638",
     "item": {
@@ -37154,7 +36957,7 @@
   },
   {
     "file": "weapons/java-registry.json",
-    "index": 308,
+    "index": 288,
     "id": "cllbxac2prototype-registry",
     "sha256": "d370469ab01fd6896e7e36c38ff6159684987fb545a80cc9e9132dfbc44c0eaa",
     "item": {
@@ -37205,7 +37008,7 @@
   },
   {
     "file": "weapons/java-registry.json",
-    "index": 309,
+    "index": 289,
     "id": "cllbxac5prototype-registry",
     "sha256": "eb75a0917307efc49ce88f9730b990da97edfae7cf384b72479265b61e88f968",
     "item": {
@@ -37256,103 +37059,7 @@
   },
   {
     "file": "weapons/java-registry.json",
-    "index": 310,
-    "id": "clstreaksrm4prototype-registry",
-    "sha256": "73215d376c646bb5fdeb81d8d8daae01530d6cfe0b05297b2983522f8d73606a",
-    "item": {
-      "id": "clstreaksrm4prototype-registry",
-      "name": "Prototype Streak SRM 4",
-      "category": "Missile",
-      "techBase": "CLAN",
-      "rulesLevel": "STANDARD",
-      "weight": 3,
-      "criticalSlots": 2,
-      "battleValue": 59,
-      "introductionYear": 2814,
-      "allowedUnitTypes": [
-        "BattleMech",
-        "OmniMech",
-        "IndustrialMech",
-        "Vehicle",
-        "VTOL",
-        "Support Vehicle",
-        "Aerospace",
-        "Conventional Fighter",
-        "Small Craft",
-        "DropShip",
-        "JumpShip",
-        "WarShip",
-        "Space Station"
-      ],
-      "extinctionYear": 2831,
-      "costCBills": 60000,
-      "subType": "CLStreakSRM4Prototype",
-      "damage": "2/missile",
-      "heat": 3,
-      "ranges": {
-        "long": 9,
-        "extreme": 12,
-        "short": 3,
-        "minimum": 0,
-        "medium": 6
-      },
-      "special": [
-        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/weapons/prototypes/clan/CLStreakSRM4Prototype.java: CLStreakSRM4Prototype",
-        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/weapons/handlers/srm/SRMHandler.java#L66"
-      ]
-    }
-  },
-  {
-    "file": "weapons/java-registry.json",
-    "index": 311,
-    "id": "clstreaksrm6prototype-registry",
-    "sha256": "269a43469710db9eeb32b2e2d6ab306701c235ba950376a29f528001d3c29e47",
-    "item": {
-      "id": "clstreaksrm6prototype-registry",
-      "name": "Prototype Streak SRM 6",
-      "category": "Missile",
-      "techBase": "CLAN",
-      "rulesLevel": "STANDARD",
-      "weight": 4.5,
-      "criticalSlots": 2,
-      "battleValue": 89,
-      "introductionYear": 2814,
-      "allowedUnitTypes": [
-        "BattleMech",
-        "OmniMech",
-        "IndustrialMech",
-        "Vehicle",
-        "VTOL",
-        "Support Vehicle",
-        "Aerospace",
-        "Conventional Fighter",
-        "Small Craft",
-        "DropShip",
-        "JumpShip",
-        "WarShip",
-        "Space Station"
-      ],
-      "extinctionYear": 2831,
-      "costCBills": 120000,
-      "subType": "CLStreakSRM6Prototype",
-      "damage": "2/missile",
-      "heat": 4,
-      "ranges": {
-        "long": 9,
-        "extreme": 12,
-        "short": 3,
-        "minimum": 0,
-        "medium": 6
-      },
-      "special": [
-        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/weapons/prototypes/clan/CLStreakSRM6Prototype.java: CLStreakSRM6Prototype",
-        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/weapons/handlers/srm/SRMHandler.java#L66"
-      ]
-    }
-  },
-  {
-    "file": "weapons/java-registry.json",
-    "index": 312,
+    "index": 290,
     "id": "clultraac10prototype-registry",
     "sha256": "124379e9c37b2843c0eb777f7911c82d197673bb08fb085899fbda527a7db48d",
     "item": {
@@ -37403,7 +37110,7 @@
   },
   {
     "file": "weapons/java-registry.json",
-    "index": 313,
+    "index": 291,
     "id": "clultraac20prototype-registry",
     "sha256": "8b226b4bde3da2a21760ab0fd045f25ac7093417fdfbd91bcd7e9a09b9905f45",
     "item": {
@@ -37454,7 +37161,7 @@
   },
   {
     "file": "weapons/java-registry.json",
-    "index": 314,
+    "index": 292,
     "id": "clultraac2prototype-registry",
     "sha256": "a345890ac02094d6cabfd55018f5e259f06b9470685f30783ad008662fa73c64",
     "item": {
@@ -37506,7 +37213,7 @@
   },
   {
     "file": "weapons/java-registry.json",
-    "index": 315,
+    "index": 293,
     "id": "iserlargelaserprototype-registry",
     "sha256": "dfa71cff233e543925cbdafeac72ee0fd1d4fb00d54c2361ca1d6dedd227d7b8",
     "item": {
@@ -37558,56 +37265,7 @@
   },
   {
     "file": "weapons/java-registry.json",
-    "index": 316,
-    "id": "isgaussrifleprototype-registry",
-    "sha256": "ca9ae3b5e538da2c75f883183d63fce782bb2a90eaf3e8073fbf7c10f17f03a6",
-    "item": {
-      "id": "isgaussrifleprototype-registry",
-      "name": "Prototype Gauss Rifle",
-      "category": "Ballistic",
-      "techBase": "INNER_SPHERE",
-      "rulesLevel": "EXPERIMENTAL",
-      "weight": 15,
-      "criticalSlots": 8,
-      "battleValue": 320,
-      "introductionYear": 2587,
-      "allowedUnitTypes": [
-        "BattleMech",
-        "OmniMech",
-        "IndustrialMech",
-        "ProtoMech",
-        "Vehicle",
-        "VTOL",
-        "Support Vehicle",
-        "Aerospace",
-        "Conventional Fighter",
-        "Small Craft",
-        "DropShip",
-        "JumpShip",
-        "WarShip",
-        "Space Station"
-      ],
-      "extinctionYear": 2595,
-      "reintroductionYear": 3033,
-      "costCBills": 1200000,
-      "subType": "ISGaussRiflePrototype",
-      "damage": 15,
-      "heat": 1,
-      "ranges": {
-        "long": 22,
-        "extreme": 33,
-        "short": 7,
-        "minimum": 2,
-        "medium": 15
-      },
-      "special": [
-        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/weapons/prototypes/innerSphere/ISGaussRiflePrototype.java: ISGaussRiflePrototype"
-      ]
-    }
-  },
-  {
-    "file": "weapons/java-registry.json",
-    "index": 317,
+    "index": 294,
     "id": "islbxac10prototype-registry",
     "sha256": "b9caffc0b60e2a079cbd1c35ed72587675c71380651337ce335bc34d7e9e6a5d",
     "item": {
@@ -37660,7 +37318,7 @@
   },
   {
     "file": "weapons/java-registry.json",
-    "index": 318,
+    "index": 295,
     "id": "islargepulselaserprototype-registry",
     "sha256": "4c954acb10a92b036d205f44a60165c95ce96992a49864f0b950d81f2a18fca2",
     "item": {
@@ -37712,7 +37370,7 @@
   },
   {
     "file": "weapons/java-registry.json",
-    "index": 319,
+    "index": 296,
     "id": "ismediumpulselaserprototype-registry",
     "sha256": "6048bd3fd7dbda19b5bc00cbce646a041ac811b36f95ba9f60b4191d8067a6ec",
     "item": {
@@ -37764,7 +37422,7 @@
   },
   {
     "file": "weapons/java-registry.json",
-    "index": 320,
+    "index": 297,
     "id": "ismediumpulselaserrecovered-registry",
     "sha256": "c81951a0707431ad6f12390387d0c2fa9484a387707e3913cee1b4a865cde0cd",
     "item": {
@@ -37816,59 +37474,7 @@
   },
   {
     "file": "weapons/java-registry.json",
-    "index": 321,
-    "id": "isnarcbeaconprototype-registry",
-    "sha256": "40b93265505bcc349be38ee4c751fdbcc0ad3f5ea7383ead020a9e64c0784861",
-    "item": {
-      "id": "isnarcbeaconprototype-registry",
-      "name": "Prototype Narc Missile Beacon",
-      "category": "Missile",
-      "techBase": "INNER_SPHERE",
-      "rulesLevel": "EXPERIMENTAL",
-      "weight": 3,
-      "criticalSlots": 2,
-      "vehicleSlots": {
-        "tank": 1,
-        "supportVehicle": 2
-      },
-      "battleValue": 15,
-      "introductionYear": 2580,
-      "allowedUnitTypes": [
-        "BattleMech",
-        "OmniMech",
-        "IndustrialMech",
-        "ProtoMech",
-        "Vehicle",
-        "VTOL",
-        "Support Vehicle",
-        "Aerospace",
-        "Conventional Fighter",
-        "Small Craft",
-        "DropShip",
-        "JumpShip",
-        "WarShip",
-        "Space Station"
-      ],
-      "extinctionYear": 2592,
-      "costCBills": 300000,
-      "subType": "ISNarcPrototype",
-      "damage": "Java variable damage (-2)",
-      "heat": 0,
-      "ranges": {
-        "long": 9,
-        "extreme": 12,
-        "short": 3,
-        "minimum": 0,
-        "medium": 6
-      },
-      "special": [
-        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/weapons/prototypes/innerSphere/ISNarcPrototype.java: ISNarcBeaconPrototype"
-      ]
-    }
-  },
-  {
-    "file": "weapons/java-registry.json",
-    "index": 322,
+    "index": 298,
     "id": "isprimitivelongtom-registry",
     "sha256": "cbf432ebaa83f33cc5b44cd6defb2723395c9aae88647a33ccb9b085d1a0d270",
     "item": {
@@ -37919,7 +37525,7 @@
   },
   {
     "file": "weapons/java-registry.json",
-    "index": 323,
+    "index": 299,
     "id": "isprototypetag-registry",
     "sha256": "79dd91fe8b4bfc8b773a80bc1ff6f8590ceb2bf2a9473af477ff347c035cc0c8",
     "item": {
@@ -37970,7 +37576,7 @@
   },
   {
     "file": "weapons/java-registry.json",
-    "index": 324,
+    "index": 300,
     "id": "issmallpulselaserprototype-registry",
     "sha256": "a44a7cc088406c7b8a65778f6432a8cff64549534c60d524312fc1d30222f879",
     "item": {
@@ -38022,211 +37628,7 @@
   },
   {
     "file": "weapons/java-registry.json",
-    "index": 325,
-    "id": "primitive-prototype-lrm-10-registry",
-    "sha256": "e9f4b425f27ac41e265ebc518009108b25efdb3df02cc74fbbedcfb4d3ce5602",
-    "item": {
-      "id": "primitive-prototype-lrm-10-registry",
-      "name": "Primitive Prototype LRM 10",
-      "category": "Missile",
-      "techBase": "INNER_SPHERE",
-      "rulesLevel": "EXPERIMENTAL",
-      "weight": 5,
-      "criticalSlots": 2,
-      "vehicleSlots": {
-        "tank": 1,
-        "supportVehicle": 2
-      },
-      "battleValue": 90,
-      "introductionYear": 2295,
-      "allowedUnitTypes": [
-        "BattleMech",
-        "OmniMech",
-        "IndustrialMech",
-        "ProtoMech",
-        "Vehicle",
-        "VTOL",
-        "Support Vehicle",
-        "Aerospace",
-        "Conventional Fighter",
-        "Small Craft",
-        "DropShip",
-        "JumpShip",
-        "WarShip",
-        "Space Station"
-      ],
-      "costCBills": 100000,
-      "subType": "ISLRM10Primitive",
-      "damage": "1/missile",
-      "heat": 4,
-      "ranges": {
-        "long": 21,
-        "extreme": 28,
-        "short": 7,
-        "minimum": 6,
-        "medium": 14
-      },
-      "special": [
-        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/weapons/primitive/ISLRM10Primitive.java: Primitive Prototype LRM 10"
-      ]
-    }
-  },
-  {
-    "file": "weapons/java-registry.json",
-    "index": 326,
-    "id": "primitive-prototype-lrm-15-registry",
-    "sha256": "5924ba03f1a7c223ebcfc1c37273f421443726fa76d439a85db0f5575fecfdd8",
-    "item": {
-      "id": "primitive-prototype-lrm-15-registry",
-      "name": "Primitive Prototype LRM 15",
-      "category": "Missile",
-      "techBase": "INNER_SPHERE",
-      "rulesLevel": "EXPERIMENTAL",
-      "weight": 7,
-      "criticalSlots": 3,
-      "vehicleSlots": {
-        "tank": 1,
-        "supportVehicle": 3
-      },
-      "battleValue": 136,
-      "introductionYear": 2295,
-      "allowedUnitTypes": [
-        "BattleMech",
-        "OmniMech",
-        "IndustrialMech",
-        "ProtoMech",
-        "Vehicle",
-        "VTOL",
-        "Support Vehicle",
-        "Aerospace",
-        "Conventional Fighter",
-        "Small Craft",
-        "DropShip",
-        "JumpShip",
-        "WarShip",
-        "Space Station"
-      ],
-      "costCBills": 175000,
-      "subType": "ISLRM15Primitive",
-      "damage": "1/missile",
-      "heat": 5,
-      "ranges": {
-        "long": 21,
-        "extreme": 28,
-        "short": 7,
-        "minimum": 6,
-        "medium": 14
-      },
-      "special": [
-        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/weapons/primitive/ISLRM15Primitive.java: Primitive Prototype LRM 15"
-      ]
-    }
-  },
-  {
-    "file": "weapons/java-registry.json",
-    "index": 327,
-    "id": "primitive-prototype-lrm-20-registry",
-    "sha256": "21fc8bf0ce4c30c919d6a4b6647c0eb447757839d768427496bbd067f73135b6",
-    "item": {
-      "id": "primitive-prototype-lrm-20-registry",
-      "name": "Primitive Prototype LRM 20",
-      "category": "Missile",
-      "techBase": "INNER_SPHERE",
-      "rulesLevel": "EXPERIMENTAL",
-      "weight": 10,
-      "criticalSlots": 5,
-      "vehicleSlots": {
-        "tank": 1,
-        "supportVehicle": 5
-      },
-      "battleValue": 181,
-      "introductionYear": 2295,
-      "allowedUnitTypes": [
-        "BattleMech",
-        "OmniMech",
-        "IndustrialMech",
-        "ProtoMech",
-        "Vehicle",
-        "VTOL",
-        "Support Vehicle",
-        "Aerospace",
-        "Conventional Fighter",
-        "Small Craft",
-        "DropShip",
-        "JumpShip",
-        "WarShip",
-        "Space Station"
-      ],
-      "costCBills": 250000,
-      "subType": "ISLRM20Primitive",
-      "damage": "1/missile",
-      "heat": 6,
-      "ranges": {
-        "long": 21,
-        "extreme": 28,
-        "short": 7,
-        "minimum": 6,
-        "medium": 14
-      },
-      "special": [
-        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/weapons/primitive/ISLRM20Primitive.java: Primitive Prototype LRM 20"
-      ]
-    }
-  },
-  {
-    "file": "weapons/java-registry.json",
-    "index": 328,
-    "id": "primitive-prototype-lrm-5-registry",
-    "sha256": "006a99f5829712e726e2f1b86a42263b00cea11ce491b9605e1716d451b37ef3",
-    "item": {
-      "id": "primitive-prototype-lrm-5-registry",
-      "name": "Primitive Prototype LRM 5",
-      "category": "Missile",
-      "techBase": "INNER_SPHERE",
-      "rulesLevel": "EXPERIMENTAL",
-      "weight": 2,
-      "criticalSlots": 1,
-      "vehicleSlots": {
-        "tank": 1,
-        "supportVehicle": 1
-      },
-      "battleValue": 45,
-      "introductionYear": 2295,
-      "allowedUnitTypes": [
-        "BattleMech",
-        "OmniMech",
-        "IndustrialMech",
-        "ProtoMech",
-        "Vehicle",
-        "VTOL",
-        "Support Vehicle",
-        "Aerospace",
-        "Conventional Fighter",
-        "Small Craft",
-        "DropShip",
-        "JumpShip",
-        "WarShip",
-        "Space Station"
-      ],
-      "costCBills": 30000,
-      "subType": "ISLRM5Primitive",
-      "damage": "1/missile",
-      "heat": 2,
-      "ranges": {
-        "long": 21,
-        "extreme": 28,
-        "short": 7,
-        "minimum": 6,
-        "medium": 14
-      },
-      "special": [
-        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/weapons/primitive/ISLRM5Primitive.java: Primitive Prototype LRM 5"
-      ]
-    }
-  },
-  {
-    "file": "weapons/java-registry.json",
-    "index": 329,
+    "index": 301,
     "id": "primitive-prototype-large-laser-registry",
     "sha256": "0d49c15d3993490b043d30eac75ec822e6cb15014a352061269e58125ac1de98",
     "item": {
@@ -38277,7 +37679,7 @@
   },
   {
     "file": "weapons/java-registry.json",
-    "index": 330,
+    "index": 302,
     "id": "primitive-prototype-medium-laser-registry",
     "sha256": "1c0ba9e6896708dcfa7e52913a1639c21858c473cec3cfe7d0713c581e4a0d5c",
     "item": {
@@ -38328,7 +37730,7 @@
   },
   {
     "file": "weapons/java-registry.json",
-    "index": 331,
+    "index": 303,
     "id": "primitive-prototype-ppc-registry",
     "sha256": "70e227188b74b7e440f58241614c75b2c6e4a276519b7573a091af8155517b83",
     "item": {
@@ -38379,160 +37781,7 @@
   },
   {
     "file": "weapons/java-registry.json",
-    "index": 332,
-    "id": "primitive-prototype-srm-2-registry",
-    "sha256": "e16ab14bc7841122c9910f4ed5d155d0647452953999a37882caa54edb59a74c",
-    "item": {
-      "id": "primitive-prototype-srm-2-registry",
-      "name": "Primitive Prototype SRM 2",
-      "category": "Missile",
-      "techBase": "INNER_SPHERE",
-      "rulesLevel": "EXPERIMENTAL",
-      "weight": 1,
-      "criticalSlots": 1,
-      "vehicleSlots": {
-        "tank": 1,
-        "supportVehicle": 1
-      },
-      "battleValue": 21,
-      "introductionYear": 2365,
-      "allowedUnitTypes": [
-        "BattleMech",
-        "OmniMech",
-        "IndustrialMech",
-        "ProtoMech",
-        "Vehicle",
-        "VTOL",
-        "Support Vehicle",
-        "Aerospace",
-        "Conventional Fighter",
-        "Small Craft",
-        "DropShip",
-        "JumpShip",
-        "WarShip",
-        "Space Station"
-      ],
-      "costCBills": 10000,
-      "subType": "ISSRM2Primitive",
-      "damage": "2/missile",
-      "heat": 2,
-      "ranges": {
-        "long": 9,
-        "extreme": 12,
-        "short": 3,
-        "minimum": 0,
-        "medium": 6
-      },
-      "special": [
-        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/weapons/primitive/ISSRM2Primitive.java: Primitive Prototype SRM 2"
-      ]
-    }
-  },
-  {
-    "file": "weapons/java-registry.json",
-    "index": 333,
-    "id": "primitive-prototype-srm-4-registry",
-    "sha256": "c48985a7be1a8bf390c32410856f5725c6ecdba4b4b2b3833ee352f562f32419",
-    "item": {
-      "id": "primitive-prototype-srm-4-registry",
-      "name": "Primitive Prototype SRM 4",
-      "category": "Missile",
-      "techBase": "INNER_SPHERE",
-      "rulesLevel": "EXPERIMENTAL",
-      "weight": 2,
-      "criticalSlots": 1,
-      "vehicleSlots": {
-        "tank": 1,
-        "supportVehicle": 1
-      },
-      "battleValue": 39,
-      "introductionYear": 2365,
-      "allowedUnitTypes": [
-        "BattleMech",
-        "OmniMech",
-        "IndustrialMech",
-        "ProtoMech",
-        "Vehicle",
-        "VTOL",
-        "Support Vehicle",
-        "Aerospace",
-        "Conventional Fighter",
-        "Small Craft",
-        "DropShip",
-        "JumpShip",
-        "WarShip",
-        "Space Station"
-      ],
-      "costCBills": 60000,
-      "subType": "ISSRM4Primitive",
-      "damage": "2/missile",
-      "heat": 3,
-      "ranges": {
-        "long": 9,
-        "extreme": 12,
-        "short": 3,
-        "minimum": 0,
-        "medium": 6
-      },
-      "special": [
-        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/weapons/primitive/ISSRM4Primitive.java: Primitive Prototype SRM 4"
-      ]
-    }
-  },
-  {
-    "file": "weapons/java-registry.json",
-    "index": 334,
-    "id": "primitive-prototype-srm-6-registry",
-    "sha256": "5b0fe40bfe1fe3047f98e6214e65cb28fd37341eda364330c8a801035556f059",
-    "item": {
-      "id": "primitive-prototype-srm-6-registry",
-      "name": "Primitive Prototype SRM 6",
-      "category": "Missile",
-      "techBase": "INNER_SPHERE",
-      "rulesLevel": "EXPERIMENTAL",
-      "weight": 3,
-      "criticalSlots": 2,
-      "vehicleSlots": {
-        "tank": 1,
-        "supportVehicle": 2
-      },
-      "battleValue": 59,
-      "introductionYear": 2365,
-      "allowedUnitTypes": [
-        "BattleMech",
-        "OmniMech",
-        "IndustrialMech",
-        "ProtoMech",
-        "Vehicle",
-        "VTOL",
-        "Support Vehicle",
-        "Aerospace",
-        "Conventional Fighter",
-        "Small Craft",
-        "DropShip",
-        "JumpShip",
-        "WarShip",
-        "Space Station"
-      ],
-      "costCBills": 80000,
-      "subType": "ISSRM6Primitive",
-      "damage": "2/missile",
-      "heat": 4,
-      "ranges": {
-        "long": 9,
-        "extreme": 12,
-        "short": 3,
-        "minimum": 0,
-        "medium": 6
-      },
-      "special": [
-        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/weapons/primitive/ISSRM6Primitive.java: Primitive Prototype SRM 6"
-      ]
-    }
-  },
-  {
-    "file": "weapons/java-registry.json",
-    "index": 335,
+    "index": 304,
     "id": "primitive-prototype-small-laser-registry",
     "sha256": "a7e0e2c98e6bcc052f67ea9a42f3b308b1a0ebdad216bb0178c6f115b0ea6b9c",
     "item": {
@@ -38583,7 +37832,7 @@
   },
   {
     "file": "weapons/java-registry.json",
-    "index": 336,
+    "index": 305,
     "id": "prototypearrowiv-registry",
     "sha256": "9ea22044b1931a6a0464be741dffa22e0e573dd4be2566292e13ef2f0be8b429",
     "item": {

@@ -31,12 +31,14 @@ export function largeAerospaceAmmoBVMultiplier(
  * seeds type.getShots(); AmmoType.java:6665,6700-6701 half-bin entries (CAT-Q1)
  * already contain that capacity, without another tonnage multiplier.
  * The catalog's :NN suffix specifies shots in this bin, not a bin multiplier.
+ * `isAmmo` is the saved mount's own word: some bins share a launcher's id.
  */
 export function resolveNativeAmmoBin(
   id: string,
   name?: string,
+  isAmmo = isAmmunitionEquipmentId(id),
 ): { ammoId: string; shots: number } | undefined {
-  if (!isAmmunitionEquipmentId(id)) return undefined;
+  if (!isAmmo) return undefined;
   // BLKFile.java:279-291,361-365 (48fcb2f64): retain shots before identity lookup.
   const nativeCount = id.match(/:shots(\d+)#/i);
   const token = id.replace(/:omni$/i, '');

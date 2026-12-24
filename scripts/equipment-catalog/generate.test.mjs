@@ -76,6 +76,16 @@ test('a registry gap becomes a cited ammo entry with Java aliases and exact per-
     id,
   );
 });
+test('a retired identity leads to the record that remains and adds none of its own', () => {
+  // routing.retiredIds names this fixture's generated id for that record.
+  const kept = { id: 'clan-ammo-protomech-lrm-3', shotsPerTon: 100 };
+  assert.equal(run().items[0].entry.id, `${kept.id}-registry`);
+  assert.equal(run().items[0].retired, false);
+  const result = run([kept]);
+  assert.equal(result.items[0].retired, true);
+  assert.equal(result.items[0].entry.id, kept.id);
+  assert.equal(result.aliases[alias], kept.id);
+});
 test('colliding generated slugs are rejected instead of overwriting existing identities', () => {
   const id = run().items[0].entry.id;
   assert.throws(() => run([{ id }]), /collision/i);

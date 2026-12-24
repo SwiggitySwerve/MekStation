@@ -506,8 +506,6 @@ const EXPECTED_STRING_DAMAGE_RESOLUTIONS = {
   srt5os: 10,
   'srt6-ios': 12,
   'srt6-os': 12,
-  'clstreaksrm4prototype-registry': 8,
-  'clstreaksrm6prototype-registry': 12,
   'clan-lrm-1': 1,
   'clan-lrm-2': 2,
   'clan-lrm-3': 3,
@@ -756,15 +754,7 @@ const EXPECTED_STREAK_WEAPON_FAMILY_IDS = {
     'clan-streak-srm-2',
     'clan-streak-srm-4',
     'clan-streak-srm-6',
-    // Follow-up 93: pinned Java Clan Streak SRM I-OS/OS and IS Streak SRM OS additions.
-    'clstreaksrm2-ios-registry',
-    'clstreaksrm2-os-registry',
-    'clstreaksrm4-ios-registry',
-    'clstreaksrm4-os-registry',
-    'clstreaksrm4prototype-registry',
-    'clstreaksrm6-ios-registry',
-    'clstreaksrm6-os-registry',
-    'clstreaksrm6prototype-registry',
+    // Follow-up 93: pinned Java IS Streak SRM OS additions.
     'iosstreaklrm10',
     'iosstreaklrm15',
     'iosstreaklrm20',
@@ -840,16 +830,12 @@ const EXPECTED_DESIGNATOR_DEFENSIVE_SPECIAL_FAMILY_IDS = {
   narc: [
     'bacompactnarc',
     'clan-narc',
-    // Follow-up 93: pinned Java CLNarcBeacon (I-OS) / (OS) additions.
-    'clnarcbeacon-i-os-registry',
-    'clnarcbeacon-os-registry',
     'improvednarc',
     'improvednarc-os',
     'inarc',
     // Follow-up 92 slice 4: pinned Java ISNarcIOS / ISNarcOS additions.
     'isnarcbeacon-i-os-registry',
     'isnarcbeacon-os-registry',
-    'isnarcbeaconprototype-registry',
     'narc',
     'narcbeacon',
     'narcbeacon-i-os',

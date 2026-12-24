@@ -13,6 +13,7 @@ import {
   getMechDiagnosticAmmoBVGroup,
   getNativeAmmoBVGroup,
 } from '@/utils/construction/battleValueAmmo';
+import { currentEquipmentId } from '@/utils/construction/equipmentBV/sourceLookupAliases';
 import { torpedoMount } from '@/utils/gameplay/underwaterAttacks';
 import { itemAt } from '@/utils/indexed';
 
@@ -25,7 +26,7 @@ import type { IAmmoConstructionData, IAmmoConsumeResult } from './types';
  * bins feed a weapon.
  */
 export function normalizeAmmoWeaponType(weaponType: string): string {
-  const raw = weaponType.toLowerCase().trim();
+  const raw = currentEquipmentId(weaponType).toLowerCase().trim();
   const compact = raw.replace(/[^a-z0-9]+/g, '');
   if (
     /^(?:cl|clan)?plasmacannon(?:ammo)?$/.test(compact) ||

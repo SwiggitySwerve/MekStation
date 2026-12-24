@@ -26,6 +26,7 @@ import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { HeatSinkType } from '@/types/construction/HeatSinkType';
 import { AerospaceLocation } from '@/types/construction/UnitLocation';
 import { RulesLevel } from '@/types/enums/RulesLevel';
+import { EquipmentCategory } from '@/types/equipment';
 import {
   AerospaceCockpitType,
   AerospaceEngineType,
@@ -53,6 +54,7 @@ import {
 import { defaultSI } from '@/utils/construction/aerospace/siCalculations';
 import { calculateMaxThrust } from '@/utils/construction/aerospace/thrustCalculations';
 import { getAerospaceWeightClass } from '@/utils/construction/aerospace/weightClass';
+import { bareMountId } from '@/utils/construction/equipmentBV/sourceLookupAliases';
 import { calculateHeatDissipation } from '@/utils/construction/heatSinkCalculations';
 import { generateUUID } from '@/utils/uuid';
 
@@ -106,7 +108,10 @@ export function createAerospaceMountedEquipment(
 ): IAerospaceMountedEquipment {
   return {
     id: instanceId,
-    equipmentId: item.id,
+    equipmentId: bareMountId(
+      item.id,
+      item.category === EquipmentCategory.AMMUNITION,
+    ),
     name: item.name,
     location: location ?? AerospaceLocation.NOSE,
     linkedAmmoId: undefined,

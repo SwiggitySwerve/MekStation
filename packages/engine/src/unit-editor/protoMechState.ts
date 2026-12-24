@@ -14,6 +14,7 @@ import type { UnitIdentityActions } from '@/unit-editor/unitStoreIdentityActions
 import { ProtoMechLocation } from '@/types/construction/UnitLocation';
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
+import { EquipmentCategory } from '@/types/equipment';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import {
   ProtoChassis,
@@ -22,6 +23,7 @@ import {
   type IProtoArmorByLocation,
   type IProtoMechUnit,
 } from '@/types/unit/ProtoMechInterfaces';
+import { bareMountId } from '@/utils/construction/equipmentBV/sourceLookupAliases';
 import {
   computeProtoEngineRating,
   computeRunMP,
@@ -89,7 +91,10 @@ export function createProtoMechMountedEquipment(
   return {
     id: instanceId,
     sourceRow: null,
-    equipmentId: item.id,
+    equipmentId: bareMountId(
+      item.id,
+      item.category === EquipmentCategory.AMMUNITION,
+    ),
     name: item.name,
     location: location ?? ProtoMechLocation.TORSO,
     linkedAmmoId: undefined,

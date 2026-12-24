@@ -42,8 +42,8 @@ it.each([
   ['long-tom', 20, 20],
   // weapons/infantry/smg/InfantrySMGBoudicca7.java:68
   ['smg-boudicca-7', 0.6875, 3],
-  ['primitive-prototype-lrm-15-registry', 15, 21],
-  ['primitive-prototype-srm-6-registry', 12, 9],
+  ['primitive-prototype-lrm-15', 15, 21],
+  ['primitive-prototype-srm-6', 12, 9],
 ])('%s does %d damage and reaches %d hexes', (id, damage, longRange) => {
   expect(getWeaponData(id)).toMatchObject({ damage, longRange });
 });

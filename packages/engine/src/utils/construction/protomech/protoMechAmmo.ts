@@ -4,15 +4,16 @@
  * kgPerShot x shots / 1000 x bv (AmmoType.java:17103-17105), where `bv` is the
  * AmmoType's per-ton value and the BLK count `(N)` is the shot count.
  *
- * kgPerShot, bv and the Java ammoType:rackSize pool come from the generated
- * Java registry record of that internal name (scripts/equipment-catalog).
+ * kgPerShot, bv and the Java ammoType:rackSize pool come from the
+ * catalog record of that internal name (scripts/equipment-catalog).
  * Java's kgPerShot is not 1000 / shotsPerTon (ProtoMech LRM-3 is 24.99 kg).
  * Names without such a record keep the ton-bin lookup.
  */
 import { itemAt } from '@/utils/indexed';
 
-import registryAmmo from '../../../../../../public/data/equipment/official/ammunition/java-registry.json';
 import { getNativeAmmoBVGroup } from '../battleValueAmmo';
+import { AMMUNITION_CATALOG_FILES } from '../equipmentBV/catalogData';
+import { currentEquipmentId } from '../equipmentBV/sourceLookupAliases';
 import { normalizeEquipmentId } from '../equipmentBVResolver';
 
 interface ProtoAmmo {
@@ -23,30 +24,34 @@ interface ProtoAmmo {
 }
 
 // The generator names each record `${slug(internalName)}-registry`
-// (scripts/equipment-catalog/generate.mjs:16,38).
+// (scripts/equipment-catalog/generate.mjs); a retired one leads to its record.
 const registryId = (name: string): string =>
   `${(name.toLowerCase().match(/[a-z0-9]+/g) ?? []).join('-')}-registry`;
 const PROTO_AMMO = new Map<string, ProtoAmmo>();
-for (const item of registryAmmo.items as ReadonlyArray<{
-  id: string;
-  battleValue: number;
-  kgPerShot?: number;
-  special?: string[];
-}>) {
-  const group = item.special
+for (const item of AMMUNITION_CATALOG_FILES.flatMap(
+  (file) => file.items ?? [],
+)) {
+  const { id, battleValue, kgPerShot, special } = item as {
+    id?: string;
+    battleValue?: number;
+    kgPerShot?: number;
+    special?: string[];
+  };
+  const group = special
     ?.find((value) => value.startsWith('Java ammoType:rackSize '))
     ?.slice('Java ammoType:rackSize '.length);
-  if (item.kgPerShot !== undefined && group)
-    PROTO_AMMO.set(item.id, {
-      kgPerShot: item.kgPerShot,
-      battleValue: item.battleValue,
-      group,
-    });
+  if (
+    id !== undefined &&
+    battleValue !== undefined &&
+    kgPerShot !== undefined &&
+    group
+  )
+    PROTO_AMMO.set(id, { kgPerShot, battleValue, group });
 }
 
 /** Per-shot facts of a Java ammo internal name such as `Clan Ammo SRM-2`. */
 export function getProtoAmmo(name: string): ProtoAmmo | undefined {
-  return PROTO_AMMO.get(registryId(name.trim()));
+  return PROTO_AMMO.get(currentEquipmentId(registryId(name.trim())));
 }
 
 /** BV of one BLK ammo mount such as `Clan Ammo SRM-2 (10)`; the count is its shots.

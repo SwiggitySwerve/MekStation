@@ -10,6 +10,7 @@ import {
 } from '@/utils/construction/battleValueAmmo';
 import { isAmmunitionEquipmentId } from '@/utils/construction/equipmentBV/catalogLoader';
 import { nativeOneShotAmmoMounts } from '@/utils/construction/equipmentBV/nativeOneShotAmmoMounts';
+import { currentEquipmentId } from '@/utils/construction/equipmentBV/sourceLookupAliases';
 import { AMMUNITION_CATALOG_FILES } from '@/utils/construction/equipmentBVCatalogData';
 import { lbxRoundType } from '@/utils/gameplay/ammoTracking/state';
 import { selectedAmmoWeaponType } from '@/utils/gameplay/ammoTracking/weapons';
@@ -246,6 +247,10 @@ export function hydrateAmmoStateFromFullUnit(
   return Object.keys(ammoState).length > 0 ? ammoState : undefined;
 }
 
+// Stored campaigns, repair tickets and battles find a bin by its name, and these
+// launchers' bins were named after the catalog id that is now retired.
+const BATTLE_ARMOR_ROCKETS = /-(isbarl\d)-(?:registry-)?\d+$/;
+
 /**
  * The rounds that come with one-shot launchers. MegaMek gives each its own
  * ammunition at no location, one round and two for the Fusillade
@@ -268,7 +273,8 @@ export function oneShotAmmoState(
     if (listedRounds === undefined && !weapon.isOneShot) continue;
     const mount = (mounts.get(weaponType) ?? 0) + 1;
     mounts.set(weaponType, mount);
-    const binId = `one-shot-${weaponType}-${mount}`;
+    const rocket = BATTLE_ARMOR_ROCKETS.exec(weapon.id)?.[1];
+    const binId = `one-shot-${rocket ? `${rocket}-registry` : weaponType}-${mount}`;
     // An SRM, Streak or Narc one-shot that resolved to its ordinary launcher.
     const rounds = listedRounds ?? 1;
     state[binId] = {
@@ -292,7 +298,7 @@ function hydrateNativeAmmo(
 ): Record<string, IAmmoSlotState> | undefined {
   const state: Record<string, IAmmoSlotState> = {};
   equipmentEntriesFromFullUnit(fullUnit).forEach((mount, index) => {
-    const bin = resolveNativeAmmoBin(mount.id, mount.name);
+    const bin = resolveNativeAmmoBin(mount.id, mount.name, mount.isAmmo);
     if (!bin) return;
     const ammo = ammoLookup(bin.ammoId);
     if (!ammo) return;
@@ -318,7 +324,9 @@ function hydrateNativeAmmo(
         ? weaponType
         : mount.id;
     const location = mount.location.toLowerCase();
-    const binId = `${location}-${index}-${bin.ammoId}`;
+    // A design saved with a retired id keeps the bin name its campaign holds.
+    const named = currentEquipmentId(mount.id) === bin.ammoId;
+    const binId = `${location}-${index}-${named ? mount.id : bin.ammoId}`;
     const munition = binMunition(`${mount.id} ${mount.name ?? ''}`, ammo.id);
     state[binId] = {
       binId,

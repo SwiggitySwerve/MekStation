@@ -323,16 +323,21 @@
       "category": "Autocannon",
       "variant": "Standard",
       "techBase": "CLAN",
-      "rulesLevel": "EXPERIMENTAL",
-      "compatibleWeaponIds": [],
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["protomechac2"],
       "shotsPerTon": 40,
+      "kgPerShot": 25,
       "weight": 1,
       "criticalSlots": 1,
       "costPerTon": 1200,
       "battleValue": 4,
       "isExplosive": true,
-      "introductionYear": 3070,
-      "special": []
+      "introductionYear": 3065,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan ProtoMech AC/2 Ammo",
+        "Java ammoType:rackSize PAC:2",
+        "Java munitions: M_STANDARD"
+      ]
     },
     {
       "id": "clan-protomech-ac-4",
@@ -408,16 +413,22 @@
       "category": "Autocannon",
       "variant": "Standard",
       "techBase": "CLAN",
-      "rulesLevel": "ADVANCED",
-      "compatibleWeaponIds": [],
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["clan-lb-2-x-ac", "lb-2-x-ac"],
       "shotsPerTon": 45,
+      "kgPerShot": 20,
       "weight": 1,
       "criticalSlots": 1,
       "costPerTon": 2000,
       "battleValue": 6,
       "isExplosive": true,
-      "introductionYear": 2826,
-      "special": []
+      "introductionYear": 2819,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan LB 2-X AC Ammo",
+        "Java ammoType:rackSize AC_LBX:2",
+        "Java munitions: M_STANDARD",
+        "Unrepresented compatible Java weapons: CLLBXAC2Prototype"
+      ]
     },
     {
       "id": "clan-lb-5-x-ac",
@@ -510,9 +521,10 @@
       "category": "Autocannon",
       "variant": "Standard",
       "techBase": "BOTH",
-      "rulesLevel": "UNOFFICIAL",
-      "compatibleWeaponIds": [],
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["naval-autocannon-nac-10-registry"],
       "shotsPerTon": 1,
+      "kgPerShot": 1000,
       "weight": 0.2,
       "criticalSlots": 1,
       "costPerTon": 30000,
@@ -520,8 +532,12 @@
       "isExplosive": true,
       "introductionYear": 2100,
       "clanIntroductionYear": 2095,
-      "special": [],
-      "extinctionYear": 2950,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Ammo NAC/10",
+        "Java ammoType:rackSize NAC:10",
+        "Java munitions: M_STANDARD"
+      ],
+      "extinctionYear": 2955,
       "reintroductionYear": 3051
     },
     {
@@ -530,9 +546,10 @@
       "category": "Autocannon",
       "variant": "Standard",
       "techBase": "BOTH",
-      "rulesLevel": "UNOFFICIAL",
-      "compatibleWeaponIds": [],
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["naval-autocannon-nac-20-registry"],
       "shotsPerTon": 1,
+      "kgPerShot": 1000,
       "weight": 0.4,
       "criticalSlots": 1,
       "costPerTon": 60000,
@@ -540,8 +557,12 @@
       "isExplosive": true,
       "introductionYear": 2100,
       "clanIntroductionYear": 2095,
-      "special": [],
-      "extinctionYear": 2950,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Ammo NAC/20",
+        "Java ammoType:rackSize NAC:20",
+        "Java munitions: M_STANDARD"
+      ],
+      "extinctionYear": 2955,
       "reintroductionYear": 3051
     },
     {
@@ -550,9 +571,10 @@
       "category": "Autocannon",
       "variant": "Standard",
       "techBase": "BOTH",
-      "rulesLevel": "UNOFFICIAL",
-      "compatibleWeaponIds": [],
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["naval-autocannon-nac-25-registry"],
       "shotsPerTon": 1,
+      "kgPerShot": 1000,
       "weight": 0.6,
       "criticalSlots": 1,
       "costPerTon": 75000,
@@ -560,8 +582,12 @@
       "isExplosive": true,
       "introductionYear": 2100,
       "clanIntroductionYear": 2095,
-      "special": [],
-      "extinctionYear": 2950,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Ammo NAC/25",
+        "Java ammoType:rackSize NAC:25",
+        "Java munitions: M_STANDARD"
+      ],
+      "extinctionYear": 2955,
       "reintroductionYear": 3051
     },
     {
@@ -570,9 +596,10 @@
       "category": "Autocannon",
       "variant": "Standard",
       "techBase": "BOTH",
-      "rulesLevel": "UNOFFICIAL",
-      "compatibleWeaponIds": [],
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["naval-autocannon-nac-30-registry"],
       "shotsPerTon": 1,
+      "kgPerShot": 1000,
       "weight": 0.8,
       "criticalSlots": 1,
       "costPerTon": 90000,
@@ -580,8 +607,12 @@
       "isExplosive": true,
       "introductionYear": 2100,
       "clanIntroductionYear": 2095,
-      "special": [],
-      "extinctionYear": 2950,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Ammo NAC/30",
+        "Java ammoType:rackSize NAC:30",
+        "Java munitions: M_STANDARD"
+      ],
+      "extinctionYear": 2955,
       "reintroductionYear": 3051
     },
     {
@@ -590,9 +621,10 @@
       "category": "Autocannon",
       "variant": "Standard",
       "techBase": "BOTH",
-      "rulesLevel": "UNOFFICIAL",
-      "compatibleWeaponIds": [],
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["naval-autocannon-nac-35-registry"],
       "shotsPerTon": 1,
+      "kgPerShot": 1000,
       "weight": 1,
       "criticalSlots": 1,
       "costPerTon": 105000,
@@ -600,8 +632,12 @@
       "isExplosive": true,
       "introductionYear": 2100,
       "clanIntroductionYear": 2095,
-      "special": [],
-      "extinctionYear": 2950,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Ammo NAC/35",
+        "Java ammoType:rackSize NAC:35",
+        "Java munitions: M_STANDARD"
+      ],
+      "extinctionYear": 2955,
       "reintroductionYear": 3051
     },
     {
@@ -610,9 +646,10 @@
       "category": "Autocannon",
       "variant": "Standard",
       "techBase": "BOTH",
-      "rulesLevel": "UNOFFICIAL",
-      "compatibleWeaponIds": [],
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["naval-autocannon-nac-40-registry"],
       "shotsPerTon": 1,
+      "kgPerShot": 1000,
       "weight": 1.2,
       "criticalSlots": 1,
       "costPerTon": 120000,
@@ -620,8 +657,12 @@
       "isExplosive": true,
       "introductionYear": 2100,
       "clanIntroductionYear": 2095,
-      "special": [],
-      "extinctionYear": 2950,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Ammo NAC/40",
+        "Java ammoType:rackSize NAC:40",
+        "Java munitions: M_STANDARD"
+      ],
+      "extinctionYear": 2955,
       "reintroductionYear": 3051
     },
     {
@@ -630,35 +671,45 @@
       "category": "Autocannon",
       "variant": "Standard",
       "techBase": "BOTH",
-      "rulesLevel": "UNOFFICIAL",
-      "compatibleWeaponIds": [],
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["capital-missile-launcher-barracuda-registry"],
       "shotsPerTon": 1,
+      "kgPerShot": 1000,
       "weight": 30,
       "criticalSlots": 1,
       "costPerTon": 8000,
       "battleValue": 65,
       "isExplosive": true,
       "introductionYear": 2195,
-      "special": [],
-      "extinctionYear": 2950,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Ammo Barracuda",
+        "Java ammoType:rackSize BARRACUDA:0",
+        "Java munitions: M_STANDARD"
+      ],
+      "extinctionYear": 2955,
       "reintroductionYear": 3051
     },
     {
       "id": "ammo-barracuda-t",
       "name": "Barracuda (Tele-Operated) Ammo",
       "category": "Autocannon",
-      "variant": "Extended Range",
+      "variant": "Standard",
       "techBase": "INNER_SPHERE",
-      "rulesLevel": "UNOFFICIAL",
-      "compatibleWeaponIds": [],
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["tele-operated-missile-barracuda-t-registry"],
       "shotsPerTon": 1,
+      "kgPerShot": 1000,
       "weight": 30,
       "criticalSlots": 1,
       "costPerTon": 8000,
       "battleValue": 65,
       "isExplosive": true,
-      "introductionYear": 3056,
-      "special": []
+      "introductionYear": 3053,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Ammo Barracuda-T",
+        "Java ammoType:rackSize BARRACUDA_T:0",
+        "Java munitions: M_STANDARD"
+      ]
     },
     {
       "id": "ammo-ac-2-primitive",

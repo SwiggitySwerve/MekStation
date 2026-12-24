@@ -82,6 +82,7 @@ export function equipmentEntriesFromFullUnit(
         id: entry.id,
         location: entry.location,
         ...(typeof entry.name === 'string' ? { name: entry.name } : {}),
+        ...(typeof entry.isAmmo === 'boolean' ? { isAmmo: entry.isAmmo } : {}),
         ...(entry.isRearMounted !== undefined
           ? { isRearMounted: entry.isRearMounted }
           : {}),
