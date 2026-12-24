@@ -67,6 +67,8 @@ Take an item off when it is built. Add one when you leave something undone.
 - **Solo campaign days.** Days between missions on the Solo desk cost pay, upkeep and loan repayment. They do not run markets, events, turnover or maintenance checks: an order shows its result before the player accepts it, so a step that rolls dice needs a way to say so first. _Source:_ `docs/audits/2026-12-19-solo-two-missions.md`.
 - **Getting back into your own campaign.** Losing the browser's owner credential locks the owner out, with no recovery route. Any route must not hand the campaign to someone else. _Where:_ `packages/server/src/lib/campaign/authority/soloAuthority.RULES.md`.
 
+- **Selling a unit the employer has paid for.** After a battle loss is compensated, the wreck stays on the roster and can still be sold, so the campaign is paid twice for it, even at 100% compensation. Decide whether the sale is refused, reduced or allowed. _Where:_ `unitSaleRefusal` in `packages/play/src/lib/campaign/markets/unitSale.ts`, which does not look at the payment from `battleLossCompensation.ts`.
+
 ## Battles and rules
 
 - **"Custom objective" as a victory condition.** No battle can judge it, so new encounters do not offer it; a saved one shows what decides it instead. It needs someone to say when it is met. _Where:_ `unjudgedVictoryNote` in `packages/engine/src/types/encounter/EncounterInterfaces.ts`.
@@ -157,6 +159,10 @@ Smaller known limits are written beside the code in its `*.RULES.md` files: heat
   - The unit list for a direct skirmish shows catalog units only, so a saved design has to join through a force.
   - No test proves that a custom design reaches a co-op battle, that a battle rewinds to it, or that three people can play one through a campaign. _Where:_ `packages/engine/src/engine/InteractiveSession.recovery.ts`.
 
+- **Saved design versions.**
+  - Restoring an old version from a page that is out of date replaces a newer save without a warning. The newer save stays in the history. The request does not say which version the page was showing. _Where:_ `src/pages/api/units/custom/[id]/revert/[version].ts`.
+  - A new design and its first version are written in two steps, so a failure between them leaves a design without a history. _Where:_ `create` in `packages/server/src/services/units/UnitRepository.ts`.
+
 ## Desktop app and data
 
 - **Solo campaigns on another computer.** Import Data brings back everything an export holds, but exports leave out sign-ins, so a solo campaign cannot be opened on a computer that never had it. _Where:_ `desktop/services/local/dataImport.ts`, `carryOverSecrets` in `dataExport.ts`.
@@ -182,7 +188,7 @@ This work moves to its own repository. Until then its records stay where its scr
 - **A slow miniature test runs too often.** `stockMounts.test.ts` re-runs when anything in `public/` or `scripts/` changes. Narrow what it reads. _Where:_ `scripts/jest/cached-tests.js`.
 - **Run the miniature model tests on pull requests again.** They are left to main until the models have their own repository. _Where:_ "Still to do" in [Tests](ci/tests.md#still-to-do).
 - **Re-capture two co-op scenario packs.** `coop-host-review` and `coop-guest-proposal` have no approved generator, so the Nightly re-capture skips them. It stops skipping a pack when this entry no longer names it. _Where:_ `e2e/scenario-packs/quarantine.ts`.
-- **Packages with a known fault.** On 23 December 2026 `npm audit` reports 28 packages for the app and 16 for the desktop app. Update them package by package; for Jest, jsdom and `electron-builder` it proposes an older version, so wait for theirs. _Reaches a player:_ Electron 43.2.0 itself, `js-yaml` and `semver` through `electron-updater`. _Only while installing, building or testing:_ `cross-spawn`, `glob`, `minimatch`, `browserslist` and `semver` through Jest; `parse5` through `jest-environment-jsdom`; `tinypool` through `oxfmt`; `fflate` through `@types/three`; `semver` through `better-sqlite3`; `@xmldom/xmldom`, `fast-uri`, `http-cache-semantics`, `js-yaml`, `minimatch`, `semver`, `tar` and `cross-spawn` through `electron-builder`; `tar`, `undici` and `cross-spawn` through `@electron/rebuild`; `undici` through `electron`.
+- **Packages with a known fault.** After the updates of 23 December 2026 `npm audit` reports 24 packages for the app and 7 for the desktop app. None of them reaches a player. All but `oxfmt` wait for a new version of the package that uses them; for `oxfmt` 0.84 has the fix, and it needs a change of its own because it can reformat files. _App, only while testing or formatting:_ `glob` and `minimatch` through Jest, `parse5` through `jest-environment-jsdom`, `tinypool` through `oxfmt`. _Desktop, only while building:_ `tar` 7 (fixed in 8) and `minimatch` through `electron-builder` and `@electron/rebuild`. The `semver` override in `desktop/package.json` can go once `electron-updater` and `app-builder-lib` accept 7.8.6 or newer.
 - **Test shared battles on the development server.** Pull requests and the Nightly test them on the built server only, so a fault in the live connection under `npm run dev` goes unnoticed. _Where:_ `scripts/next/run-dev.mjs`, `MEKSTATION_E2E_SERVER_COMMAND` in `.github/workflows/`.
 - **The offline page is never shown.** `public/offline.html` exists and a browser test reads it, but the service worker does not send it when the connection is gone. Use it or remove it with its test. _Where:_ `public/service-worker.js`, `e2e/pwa.spec.ts`.
 - **Browser proof for thirteen campaign areas.** No browser test plays these through.

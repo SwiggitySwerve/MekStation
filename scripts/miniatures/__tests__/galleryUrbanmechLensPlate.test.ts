@@ -45,7 +45,7 @@ jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
 
-const variants = ['r60', 'r60l', 'r63', 'r68', 'r69', 'r70', 'r80'].map(
+const variants = ['r60', 'r60l', 'r63', 'r68', 'r69', 'r70', 'r80', 'r96'].map(
   (v) => 'urbanmech-um-' + v,
 );
 const modelId = 'urbanmech-metro-1';
@@ -335,8 +335,8 @@ itWithModels(
       const lasers = guns.filter(
         ({ styles }) => styles.length && !styles.some(isLauncherStyle),
       );
-      // The R60G has no gun on the lens, and the R27's launcher stands in
-      // front of the plate.
+      // The R60G has no gun on the lens, and the R27's launcher sits
+      // against the outer side of the arm.
       const left = guns.filter((gun) => !lasers.includes(gun));
       expect(left.map(({ id }) => id)).toEqual([
         'urbanmech-um-r27',

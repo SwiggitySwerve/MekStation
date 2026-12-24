@@ -1,0 +1,964 @@
+{
+  "body": "urbanmech-metro-1",
+  "tonnage": 30,
+  "surfaceHash": {
+    "studio": "bf0d9442dd36e3e534a770f5f3733c44f4e896b2251785539bce2764863005bc",
+    "board": "a8754fffc994ee8647e58bb1272863447a6d718bf1e513c70020af45a76996e7"
+  },
+  "seats": [
+    {
+      "id": "hd-front",
+      "section": "head",
+      "location": "Head",
+      "facing": "front",
+      "group": "upper",
+      "anchor": {
+        "kind": "seat",
+        "seatId": "hd-front",
+        "rest": {
+          "origin": [0, 5.49, 45.16],
+          "forward": [0, 1, 0],
+          "up": [0, 0, 1],
+          "scale": 0.5075999999999999
+        }
+      },
+      "collarFront": 1,
+      "existing": true,
+      "moved": {
+        "from": [0.14687500000000142, 10.031954614501952, 42.446875],
+        "why": "Center the gun on the sloping roof above the visor, with room for the lower rim of a launcher."
+      }
+    },
+    {
+      "id": "ct-front",
+      "section": "center-torso",
+      "location": "Center Torso",
+      "facing": "front",
+      "group": "upper",
+      "anchor": {
+        "kind": "seat",
+        "seatId": "ct-front",
+        "rest": {
+          "origin": [0, 11.61, 34.85],
+          "forward": [0, 1, 0],
+          "up": [0, 0, 1],
+          "scale": 0.9667721518987341
+        }
+      },
+      "collarFront": 1,
+      "existing": true,
+      "moved": {
+        "from": [-0.14687499999999787, 11.978291517812995, 34.221875],
+        "why": "Center the breech on the raised chest panel and leave the lower plate clear for a second gun."
+      }
+    },
+    {
+      "id": "ct-lower",
+      "section": "center-torso",
+      "location": "Center Torso",
+      "facing": "front",
+      "group": "upper",
+      "anchor": {
+        "kind": "seat",
+        "seatId": "ct-lower",
+        "rest": {
+          "origin": [0, 7.72, 30.74],
+          "forward": [0, 1, 0],
+          "up": [0, 0, 1],
+          "scale": 1
+        }
+      },
+      "extraPoint": { "width": 4.14, "height": 3.5, "length": 9.14 },
+      "existing": false
+    },
+    {
+      "id": "ll-front",
+      "section": "left-shin",
+      "location": "Left Leg",
+      "facing": "front",
+      "group": "lower",
+      "anchor": {
+        "kind": "seat",
+        "seatId": "ll-front",
+        "rest": {
+          "origin": [-7.53, -2.51, 9.25],
+          "forward": [0, 1, 0],
+          "up": [0, 0, 1],
+          "scale": 0.5205696202531646
+        }
+      },
+      "collarFront": 1,
+      "existing": true,
+      "moved": {
+        "from": [-7.196874999999999, -1.6014932360226595, 9.840624999999996],
+        "why": "Center the gun on the flat forward edge of the trailing knee guard."
+      }
+    },
+    {
+      "id": "ll-upper",
+      "section": "left-shin",
+      "location": "Left Leg",
+      "facing": "front",
+      "group": "lower",
+      "anchor": {
+        "kind": "seat",
+        "seatId": "ll-upper",
+        "rest": {
+          "origin": [-7.53, -4.04, 13.05],
+          "forward": [0, 1, 0],
+          "up": [0, 0, 1],
+          "scale": 1
+        }
+      },
+      "extraPoint": { "width": 4.14, "height": 3.5, "length": 9.14 },
+      "existing": false
+    },
+    {
+      "id": "rl-front",
+      "section": "right-shin",
+      "location": "Right Leg",
+      "facing": "front",
+      "group": "lower",
+      "anchor": {
+        "kind": "seat",
+        "seatId": "rl-front",
+        "rest": {
+          "origin": [7.51, 11.12, 12.72],
+          "forward": [0, 1, 0],
+          "up": [0, 0, 1],
+          "scale": 0.5205696202531646
+        }
+      },
+      "collarFront": 1,
+      "existing": true,
+      "moved": {
+        "from": [7.490625000000001, 10.174803737205796, 10.428125000000001],
+        "why": "Seat the gun in the middle of the leading knee guard, above the sloping shin."
+      }
+    },
+    {
+      "id": "rl-lower",
+      "section": "right-shin",
+      "location": "Right Leg",
+      "facing": "front",
+      "group": "lower",
+      "anchor": {
+        "kind": "seat",
+        "seatId": "rl-lower",
+        "rest": {
+          "origin": [7.51, 7.41, 7.04],
+          "forward": [0, 1, 0],
+          "up": [0, 0, 1],
+          "scale": 1
+        }
+      },
+      "extraPoint": { "width": 4.14, "height": 3.5, "length": 9.14 },
+      "existing": false
+    },
+    {
+      "id": "lt-front",
+      "section": "left-torso",
+      "location": "Left Torso",
+      "facing": "front",
+      "group": "upper",
+      "anchor": {
+        "kind": "seat",
+        "seatId": "lt-front",
+        "rest": {
+          "origin": [-6.48, 8.24, 35.5],
+          "forward": [0, 1, 0],
+          "up": [0, 0, 1],
+          "scale": 0.81216
+        }
+      },
+      "collarFront": 1,
+      "existing": true,
+      "moved": {
+        "from": [-7.784374999999999, 4.266364047021485, 38.921875],
+        "why": "The old point was on the receding shoulder rim. The raised breastplate supports the inner half of the gun and a saddle backs the outer corners."
+      },
+      "saddle": {
+        "center": [-1.071217, -0.818804, 0],
+        "size": [2.142435, 2.253251, 4.087864]
+      }
+    },
+    {
+      "id": "lt-crown",
+      "section": "left-torso",
+      "location": "Left Torso",
+      "facing": "front",
+      "group": "upper",
+      "anchor": {
+        "kind": "seat",
+        "seatId": "lt-crown",
+        "rest": {
+          "origin": [-7.85, -6.54, 43.53],
+          "forward": [0, 1, 0],
+          "up": [1, 0, 0],
+          "scale": 1
+        }
+      },
+      "extraPoint": {
+        "width": 5.2,
+        "height": 4.4,
+        "length": 9.14,
+        "side": "right"
+      },
+      "existing": false
+    },
+    {
+      "id": "lt-lower",
+      "section": "left-torso",
+      "location": "Left Torso",
+      "facing": "front",
+      "group": "upper",
+      "anchor": {
+        "kind": "seat",
+        "seatId": "lt-lower",
+        "rest": {
+          "origin": [-5.66, 6.95, 29.94],
+          "forward": [0, 1, 0],
+          "up": [0, 0, 1],
+          "scale": 1
+        }
+      },
+      "extraPoint": { "width": 5.17, "height": 4.37, "length": 9.14 },
+      "existing": false,
+      "saddle": { "center": [-0.855, -1.53, 0], "size": [1.71, 3.56, 3.32] }
+    },
+    {
+      "id": "lt-upper",
+      "section": "left-torso",
+      "location": "Left Torso",
+      "facing": "front",
+      "group": "upper",
+      "anchor": {
+        "kind": "seat",
+        "seatId": "lt-upper",
+        "rest": {
+          "origin": [-5.82, 6.87, 41.16],
+          "forward": [0, 1, 0],
+          "up": [0, 0, 1],
+          "scale": 1
+        }
+      },
+      "extraPoint": { "width": 5.17, "height": 4.37, "length": 9.14 },
+      "existing": false,
+      "saddle": { "center": [-0.855, -1.795, 0], "size": [1.71, 4.09, 3.32] }
+    },
+    {
+      "id": "lt-wrap-5",
+      "section": "left-torso",
+      "location": "Left Torso",
+      "facing": "front",
+      "group": "upper",
+      "anchor": {
+        "kind": "seat",
+        "seatId": "lt-wrap-5",
+        "rest": {
+          "origin": [-6.4, 7.65, 27.12],
+          "forward": [0, 1, 0],
+          "up": [0, 0, 1],
+          "scale": 1
+        }
+      },
+      "extraPoint": { "width": 3, "height": 2.46, "length": 6.56 },
+      "existing": false,
+      "saddle": { "center": [-0.6, -1.21, 0], "size": [1.2, 2.92, 1.94] }
+    },
+    {
+      "id": "lt-wrap-6",
+      "section": "left-torso",
+      "location": "Left Torso",
+      "facing": "front",
+      "group": "upper",
+      "anchor": {
+        "kind": "seat",
+        "seatId": "lt-wrap-6",
+        "rest": {
+          "origin": [-6.15, 8.15, 32.66],
+          "forward": [0, 1, 0],
+          "up": [0, 0, 1],
+          "scale": 1
+        }
+      },
+      "extraPoint": { "width": 3, "height": 2.46, "length": 6.56 },
+      "existing": false,
+      "saddle": { "center": [-0.62, -1.04, 0], "size": [1.24, 2.58, 1.96] }
+    },
+    {
+      "id": "lt-wrap-7",
+      "section": "left-torso",
+      "location": "Left Torso",
+      "facing": "front",
+      "group": "upper",
+      "anchor": {
+        "kind": "seat",
+        "seatId": "lt-wrap-7",
+        "rest": {
+          "origin": [-6.4, 7.93, 38.31],
+          "forward": [0, 1, 0],
+          "up": [0, 0, 1],
+          "scale": 1
+        }
+      },
+      "extraPoint": { "width": 3, "height": 2.46, "length": 6.56 },
+      "existing": false,
+      "saddle": { "center": [-0.625, -1.285, 0], "size": [1.25, 3.07, 1.98] }
+    },
+    {
+      "id": "lt-wrap-8",
+      "section": "left-torso",
+      "location": "Left Torso",
+      "facing": "front",
+      "group": "upper",
+      "anchor": {
+        "kind": "seat",
+        "seatId": "lt-wrap-8",
+        "rest": {
+          "origin": [-10.18, 4.67, 27.12],
+          "forward": [0, 1, 0],
+          "up": [0, 0, 1],
+          "scale": 1
+        }
+      },
+      "extraPoint": { "width": 3, "height": 2.46, "length": 6.56 },
+      "existing": false,
+      "saddle": { "center": [1.845, -1.25, 0], "size": [3.69, 3, 1.48] }
+    },
+    {
+      "id": "lt-wrap-9",
+      "section": "left-torso",
+      "location": "Left Torso",
+      "facing": "front",
+      "group": "upper",
+      "anchor": {
+        "kind": "seat",
+        "seatId": "lt-wrap-9",
+        "rest": {
+          "origin": [-9.04, 2.92, 29.92],
+          "forward": [0, 1, 0],
+          "up": [0, 0, 1],
+          "scale": 1
+        }
+      },
+      "extraPoint": { "width": 3, "height": 2.46, "length": 6.56 },
+      "existing": false,
+      "saddle": { "center": [1.775, -0.725, 0], "size": [3.55, 1.95, 1.48] }
+    },
+    {
+      "id": "lt-wrap-10",
+      "section": "left-torso",
+      "location": "Left Torso",
+      "facing": "front",
+      "group": "upper",
+      "anchor": {
+        "kind": "seat",
+        "seatId": "lt-wrap-10",
+        "rest": {
+          "origin": [-9.09, 5.5, 32.49],
+          "forward": [0, 1, 0],
+          "up": [0, 0, 1],
+          "scale": 1
+        }
+      },
+      "extraPoint": { "width": 3, "height": 2.46, "length": 6.56 },
+      "existing": false,
+      "saddle": { "center": [1.25, -0.625, 0], "size": [2.5, 1.75, 1.48] }
+    },
+    {
+      "id": "lt-wrap-11",
+      "section": "left-torso",
+      "location": "Left Torso",
+      "facing": "front",
+      "group": "upper",
+      "anchor": {
+        "kind": "seat",
+        "seatId": "lt-wrap-11",
+        "rest": {
+          "origin": [-10.02, 2.72, 41.05],
+          "forward": [0, 1, 0],
+          "up": [0, 0, 1],
+          "scale": 1
+        }
+      },
+      "extraPoint": { "width": 3, "height": 2.46, "length": 6.56 },
+      "existing": false,
+      "saddle": { "center": [1.5, -0.575, 0], "size": [3, 1.65, 1.48] }
+    },
+    {
+      "id": "lt-wrap-12",
+      "section": "left-torso",
+      "location": "Left Torso",
+      "facing": "front",
+      "group": "upper",
+      "anchor": {
+        "kind": "seat",
+        "seatId": "lt-wrap-12",
+        "rest": {
+          "origin": [-9.66, 6.23, 38.84],
+          "forward": [0, 1, 0],
+          "up": [0, 0, 1],
+          "scale": 1
+        }
+      },
+      "extraPoint": { "width": 3, "height": 2.46, "length": 6.56 },
+      "existing": false,
+      "saddle": { "center": [0.94, -1.225, 0], "size": [1.88, 2.95, 1.62] }
+    },
+    {
+      "id": "rt-front",
+      "section": "right-torso",
+      "location": "Right Torso",
+      "facing": "front",
+      "group": "upper",
+      "anchor": {
+        "kind": "seat",
+        "seatId": "rt-front",
+        "rest": {
+          "origin": [6.48, 8.24, 35.5],
+          "forward": [0, 1, 0],
+          "up": [0, 0, 1],
+          "scale": 0.81216
+        }
+      },
+      "collarFront": 1,
+      "existing": true,
+      "moved": {
+        "from": [7.784375000000001, 4.2663282842346195, 38.921875],
+        "why": "The old point was on the receding shoulder rim. The raised breastplate supports the inner half of the gun and a saddle backs the outer corners."
+      },
+      "saddle": {
+        "center": [1.071217, -0.818804, 0],
+        "size": [2.142435, 2.253251, 4.087864]
+      }
+    },
+    {
+      "id": "rt-crown",
+      "section": "right-torso",
+      "location": "Right Torso",
+      "facing": "front",
+      "group": "upper",
+      "anchor": {
+        "kind": "seat",
+        "seatId": "rt-crown",
+        "rest": {
+          "origin": [7.85, -6.54, 43.53],
+          "forward": [0, 1, 0],
+          "up": [-1, 0, 0],
+          "scale": 1
+        }
+      },
+      "extraPoint": {
+        "width": 5.2,
+        "height": 4.4,
+        "length": 9.14,
+        "side": "left"
+      },
+      "existing": false
+    },
+    {
+      "id": "rt-lower",
+      "section": "right-torso",
+      "location": "Right Torso",
+      "facing": "front",
+      "group": "upper",
+      "anchor": {
+        "kind": "seat",
+        "seatId": "rt-lower",
+        "rest": {
+          "origin": [5.66, 6.95, 29.94],
+          "forward": [0, 1, 0],
+          "up": [0, 0, 1],
+          "scale": 1
+        }
+      },
+      "extraPoint": { "width": 5.17, "height": 4.37, "length": 9.14 },
+      "existing": false,
+      "saddle": { "center": [0.855, -1.53, 0], "size": [1.71, 3.56, 3.32] }
+    },
+    {
+      "id": "rt-upper",
+      "section": "right-torso",
+      "location": "Right Torso",
+      "facing": "front",
+      "group": "upper",
+      "anchor": {
+        "kind": "seat",
+        "seatId": "rt-upper",
+        "rest": {
+          "origin": [5.82, 6.87, 41.16],
+          "forward": [0, 1, 0],
+          "up": [0, 0, 1],
+          "scale": 1
+        }
+      },
+      "extraPoint": { "width": 5.17, "height": 4.37, "length": 9.14 },
+      "existing": false,
+      "saddle": { "center": [0.855, -1.795, 0], "size": [1.71, 4.09, 3.32] }
+    },
+    {
+      "id": "rt-wrap-5",
+      "section": "right-torso",
+      "location": "Right Torso",
+      "facing": "front",
+      "group": "upper",
+      "anchor": {
+        "kind": "seat",
+        "seatId": "rt-wrap-5",
+        "rest": {
+          "origin": [6.4, 7.65, 27.12],
+          "forward": [0, 1, 0],
+          "up": [0, 0, 1],
+          "scale": 1
+        }
+      },
+      "extraPoint": { "width": 3, "height": 2.46, "length": 6.56 },
+      "existing": false,
+      "saddle": { "center": [0.6, -1.21, 0], "size": [1.2, 2.92, 1.94] }
+    },
+    {
+      "id": "rt-wrap-6",
+      "section": "right-torso",
+      "location": "Right Torso",
+      "facing": "front",
+      "group": "upper",
+      "anchor": {
+        "kind": "seat",
+        "seatId": "rt-wrap-6",
+        "rest": {
+          "origin": [6.15, 8.15, 32.66],
+          "forward": [0, 1, 0],
+          "up": [0, 0, 1],
+          "scale": 1
+        }
+      },
+      "extraPoint": { "width": 3, "height": 2.46, "length": 6.56 },
+      "existing": false,
+      "saddle": { "center": [0.62, -1.04, 0], "size": [1.24, 2.58, 1.96] }
+    },
+    {
+      "id": "rt-wrap-7",
+      "section": "right-torso",
+      "location": "Right Torso",
+      "facing": "front",
+      "group": "upper",
+      "anchor": {
+        "kind": "seat",
+        "seatId": "rt-wrap-7",
+        "rest": {
+          "origin": [6.4, 7.93, 38.31],
+          "forward": [0, 1, 0],
+          "up": [0, 0, 1],
+          "scale": 1
+        }
+      },
+      "extraPoint": { "width": 3, "height": 2.46, "length": 6.56 },
+      "existing": false,
+      "saddle": { "center": [0.625, -1.285, 0], "size": [1.25, 3.07, 1.98] }
+    },
+    {
+      "id": "rt-wrap-8",
+      "section": "right-torso",
+      "location": "Right Torso",
+      "facing": "front",
+      "group": "upper",
+      "anchor": {
+        "kind": "seat",
+        "seatId": "rt-wrap-8",
+        "rest": {
+          "origin": [10.18, 4.67, 27.12],
+          "forward": [0, 1, 0],
+          "up": [0, 0, 1],
+          "scale": 1
+        }
+      },
+      "extraPoint": { "width": 3, "height": 2.46, "length": 6.56 },
+      "existing": false,
+      "saddle": { "center": [-1.845, -1.25, 0], "size": [3.69, 3, 1.48] }
+    },
+    {
+      "id": "rt-wrap-9",
+      "section": "right-torso",
+      "location": "Right Torso",
+      "facing": "front",
+      "group": "upper",
+      "anchor": {
+        "kind": "seat",
+        "seatId": "rt-wrap-9",
+        "rest": {
+          "origin": [9.04, 2.92, 29.92],
+          "forward": [0, 1, 0],
+          "up": [0, 0, 1],
+          "scale": 1
+        }
+      },
+      "extraPoint": { "width": 3, "height": 2.46, "length": 6.56 },
+      "existing": false,
+      "saddle": { "center": [-1.775, -0.725, 0], "size": [3.55, 1.95, 1.48] }
+    },
+    {
+      "id": "rt-wrap-10",
+      "section": "right-torso",
+      "location": "Right Torso",
+      "facing": "front",
+      "group": "upper",
+      "anchor": {
+        "kind": "seat",
+        "seatId": "rt-wrap-10",
+        "rest": {
+          "origin": [9.09, 5.5, 32.49],
+          "forward": [0, 1, 0],
+          "up": [0, 0, 1],
+          "scale": 1
+        }
+      },
+      "extraPoint": { "width": 3, "height": 2.46, "length": 6.56 },
+      "existing": false,
+      "saddle": { "center": [-1.25, -0.625, 0], "size": [2.5, 1.75, 1.48] }
+    },
+    {
+      "id": "rt-wrap-11",
+      "section": "right-torso",
+      "location": "Right Torso",
+      "facing": "front",
+      "group": "upper",
+      "anchor": {
+        "kind": "seat",
+        "seatId": "rt-wrap-11",
+        "rest": {
+          "origin": [10.02, 2.72, 41.05],
+          "forward": [0, 1, 0],
+          "up": [0, 0, 1],
+          "scale": 1
+        }
+      },
+      "extraPoint": { "width": 3, "height": 2.46, "length": 6.56 },
+      "existing": false,
+      "saddle": { "center": [-1.5, -0.575, 0], "size": [3, 1.65, 1.48] }
+    },
+    {
+      "id": "rt-wrap-12",
+      "section": "right-torso",
+      "location": "Right Torso",
+      "facing": "front",
+      "group": "upper",
+      "anchor": {
+        "kind": "seat",
+        "seatId": "rt-wrap-12",
+        "rest": {
+          "origin": [9.66, 6.23, 38.84],
+          "forward": [0, 1, 0],
+          "up": [0, 0, 1],
+          "scale": 1
+        }
+      },
+      "extraPoint": { "width": 3, "height": 2.46, "length": 6.56 },
+      "existing": false,
+      "saddle": { "center": [-0.94, -1.225, 0], "size": [1.88, 2.95, 1.62] }
+    },
+    {
+      "id": "la-side",
+      "section": "left-upper-arm",
+      "location": "Left Arm",
+      "facing": "front",
+      "group": "upper",
+      "anchor": {
+        "kind": "seat",
+        "seatId": "la-side",
+        "rest": {
+          "origin": [-15.01, -3.24, 36.6],
+          "forward": [0, 1, 0],
+          "up": [0, 0, 1],
+          "scale": 1
+        }
+      },
+      "extraPoint": {
+        "width": 5.2,
+        "height": 4.4,
+        "length": 9.14,
+        "side": "right"
+      },
+      "existing": false
+    },
+    {
+      "id": "la-top",
+      "section": "left-upper-arm",
+      "location": "Left Arm",
+      "facing": "front",
+      "group": "upper",
+      "anchor": {
+        "kind": "seat",
+        "seatId": "la-top",
+        "rest": {
+          "origin": [-12.84, -5.14, 42.22],
+          "forward": [0, 1, 0],
+          "up": [0, 0, 1],
+          "scale": 1
+        }
+      },
+      "extraPoint": {
+        "width": 5.2,
+        "height": 4.4,
+        "length": 9.14,
+        "side": "bottom"
+      },
+      "existing": false
+    },
+    {
+      "id": "la-under",
+      "section": "left-upper-arm",
+      "location": "Left Arm",
+      "facing": "front",
+      "group": "upper",
+      "anchor": {
+        "kind": "seat",
+        "seatId": "la-under",
+        "rest": {
+          "origin": [-12.84, -4.74, 31.65],
+          "forward": [0, 1, 0],
+          "up": [0, 0, -1],
+          "scale": 1
+        }
+      },
+      "extraPoint": {
+        "width": 5.2,
+        "height": 4.4,
+        "length": 9.14,
+        "side": "bottom"
+      },
+      "existing": false
+    },
+    {
+      "id": "la-wrap-5",
+      "section": "left-upper-arm",
+      "location": "Left Arm",
+      "facing": "front",
+      "group": "upper",
+      "anchor": {
+        "kind": "seat",
+        "seatId": "la-wrap-5",
+        "rest": {
+          "origin": [-12.84, 6.73, 39.75],
+          "forward": [0, 1, 0],
+          "up": [0, 0, 1],
+          "scale": 1
+        }
+      },
+      "extraPoint": { "width": 3, "height": 2.46, "length": 6.56 },
+      "existing": false
+    },
+    {
+      "id": "la-wrap-6",
+      "section": "left-upper-arm",
+      "location": "Left Arm",
+      "facing": "front",
+      "group": "upper",
+      "anchor": {
+        "kind": "seat",
+        "seatId": "la-wrap-6",
+        "rest": {
+          "origin": [-12.84, 6.05, 33.7],
+          "forward": [0, 1, 0],
+          "up": [0, 0, 1],
+          "scale": 1
+        }
+      },
+      "extraPoint": { "width": 3, "height": 2.46, "length": 6.56 },
+      "existing": false
+    },
+    {
+      "id": "la-wrap-7",
+      "section": "left-upper-arm",
+      "location": "Left Arm",
+      "facing": "front",
+      "group": "upper",
+      "anchor": {
+        "kind": "seat",
+        "seatId": "la-wrap-7",
+        "rest": {
+          "origin": [-16.24, 4.62, 33.56],
+          "forward": [0, 1, 0],
+          "up": [0, 0, 1],
+          "scale": 1
+        }
+      },
+      "extraPoint": { "width": 3, "height": 2.46, "length": 6.56 },
+      "existing": false,
+      "saddle": { "center": [1.365, -0.54, 0], "size": [2.73, 1.58, 1.56] }
+    },
+    {
+      "id": "la-wrap-8",
+      "section": "left-upper-arm",
+      "location": "Left Arm",
+      "facing": "front",
+      "group": "upper",
+      "anchor": {
+        "kind": "seat",
+        "seatId": "la-wrap-8",
+        "rest": {
+          "origin": [-16.24, 4.62, 39.7],
+          "forward": [0, 1, 0],
+          "up": [0, 0, 1],
+          "scale": 1
+        }
+      },
+      "extraPoint": { "width": 3, "height": 2.46, "length": 6.56 },
+      "existing": false,
+      "saddle": { "center": [1.365, -0.54, 0], "size": [2.73, 1.58, 1.56] }
+    },
+    {
+      "id": "ra-side",
+      "section": "right-upper-arm",
+      "location": "Right Arm",
+      "facing": "front",
+      "group": "upper",
+      "anchor": {
+        "kind": "seat",
+        "seatId": "ra-side",
+        "rest": {
+          "origin": [17.49, -7.3, 37.55],
+          "forward": [0, 1, 0],
+          "up": [0, 0, 1],
+          "scale": 1
+        }
+      },
+      "extraPoint": {
+        "width": 5.2,
+        "height": 4.4,
+        "length": 9.14,
+        "side": "left"
+      },
+      "existing": false
+    },
+    {
+      "id": "ra-top",
+      "section": "right-upper-arm",
+      "location": "Right Arm",
+      "facing": "front",
+      "group": "upper",
+      "anchor": {
+        "kind": "seat",
+        "seatId": "ra-top",
+        "rest": {
+          "origin": [12.83, -5.14, 42.61],
+          "forward": [0, 1, 0],
+          "up": [0, 0, 1],
+          "scale": 1
+        }
+      },
+      "extraPoint": {
+        "width": 6.24,
+        "height": 5.36,
+        "length": 9.14,
+        "side": "bottom"
+      },
+      "existing": false
+    },
+    {
+      "id": "ra-under",
+      "section": "right-upper-arm",
+      "location": "Right Arm",
+      "facing": "front",
+      "group": "upper",
+      "anchor": {
+        "kind": "seat",
+        "seatId": "ra-under",
+        "rest": {
+          "origin": [12.83, -4.74, 31.62],
+          "forward": [0, 1, 0],
+          "up": [0, 0, -1],
+          "scale": 1
+        }
+      },
+      "extraPoint": {
+        "width": 5.2,
+        "height": 4.4,
+        "length": 9.14,
+        "side": "bottom"
+      },
+      "existing": false
+    },
+    {
+      "id": "ra-wrap-6",
+      "section": "right-upper-arm",
+      "location": "Right Arm",
+      "facing": "front",
+      "group": "upper",
+      "anchor": {
+        "kind": "seat",
+        "seatId": "ra-wrap-6",
+        "rest": {
+          "origin": [13.1, 5.68, 40.74],
+          "forward": [0, 1, 0],
+          "up": [0, 0, 1],
+          "scale": 1
+        }
+      },
+      "extraPoint": { "width": 3, "height": 2.46, "length": 6.56 },
+      "existing": false
+    },
+    {
+      "id": "ra-vent",
+      "section": "right-upper-arm",
+      "location": "Right Arm",
+      "facing": "front",
+      "group": "upper",
+      "anchor": {
+        "kind": "seat",
+        "seatId": "ra-vent",
+        "rest": {
+          "origin": [15, -3.7, 33.46],
+          "forward": [0, 1, 0],
+          "up": [0, 0, 1],
+          "scale": 1
+        }
+      },
+      "extraPoint": {
+        "width": 4.14,
+        "height": 3.5,
+        "length": 6.3,
+        "side": "left"
+      },
+      "existing": false
+    },
+    {
+      "id": "ra-wrap-7",
+      "section": "right-upper-arm",
+      "location": "Right Arm",
+      "facing": "front",
+      "group": "upper",
+      "anchor": {
+        "kind": "seat",
+        "seatId": "ra-wrap-7",
+        "rest": {
+          "origin": [15.55, 3.1, 37.39],
+          "forward": [0, 1, 0],
+          "up": [0, 0, 1],
+          "scale": 1
+        }
+      },
+      "extraPoint": { "width": 3, "height": 2.46, "length": 6.56 },
+      "existing": false
+    },
+    {
+      "id": "ra-wrap-8",
+      "section": "right-upper-arm",
+      "location": "Right Arm",
+      "facing": "front",
+      "group": "upper",
+      "anchor": {
+        "kind": "seat",
+        "seatId": "ra-wrap-8",
+        "rest": {
+          "origin": [16.19, 3.2, 40.57],
+          "forward": [0, 1, 0],
+          "up": [0, 0, 1],
+          "scale": 1
+        }
+      },
+      "extraPoint": { "width": 3, "height": 2.46, "length": 6.56 },
+      "existing": false
+    }
+  ]
+}
