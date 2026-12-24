@@ -83,7 +83,9 @@ The rules of each format are in `BLK_RULES.md`, `MTF_RULES.md`,
 What is special about a family:
 
 - **BattleMechs**: own index without `unitType`; folders by era and rules level;
-  `--preserve-ids-from` keeps ids; weapons are matched against critical slots.
+  designs of the catalog in `--out` or `--preserve-ids-from` keep their id and
+  file, so a folder does not tell the rules level (`rulesLevel` does); weapons
+  are matched against critical slots.
 - **Infantry**: divisors are floats; numbers follow an `isdigit` rule; strict UTF-8.
 - **Vehicles**: the strict export takes fixed-wing support units through
   `convertOther` (the aerospace converter).

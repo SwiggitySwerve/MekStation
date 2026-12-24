@@ -183,6 +183,21 @@ describe('AerospaceUnitHandler', () => {
     });
   });
 
+  // Lucifer III LCR-3 and Seydlitz SYD-45X carry this laser and no bomb bay
+  // (MiscType.java:12413-12419 registers only "Bomb Bay").
+  it.each([
+    ['Bombast Laser', false],
+    ['Bomb Bay', true],
+  ])('reads %s as a bomb bay: %s', (name, expected) => {
+    const result = handler.parse(
+      createMockBlkDocument({
+        equipmentByLocation: { 'Nose Equipment': [name] },
+      }),
+    );
+
+    expect(result.data?.unit?.hasBombBay).toBe(expected);
+  });
+
   describe('validate', () => {
     it('should pass validation for valid aerospace', () => {
       const doc = createMockBlkDocument();
