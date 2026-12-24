@@ -31,6 +31,7 @@ const UNIT_FIELDS = {
   conversionMode: 'public',
   isQuad: 'public',
   isTripod: 'public',
+  crewType: 'public',
   armorByLocation: 'public',
   structureByLocation: 'public',
   armsFlipped: 'public',

@@ -52,6 +52,7 @@ import { aimableLocations, aimedLocationOf } from '@/utils/gameplay/aimedShots';
 import { isAMSMount } from '@/utils/gameplay/amsEligibility';
 import { fireModeHeat, shotsOfMode } from '@/utils/gameplay/autocannonModes';
 import { callableShots, calledShotCover } from '@/utils/gameplay/calledShots';
+import { primaryTargetLimit } from '@/utils/gameplay/crewSeats';
 import { tracksHeat } from '@/utils/gameplay/damage/plasmaCannon';
 import { getTwistedFacing } from '@/utils/gameplay/firingArc';
 import { standingHeat } from '@/utils/gameplay/heat';
@@ -190,18 +191,15 @@ function buildWeaponPaletteRow(
 ): IWeaponPaletteRow {
   const { intent, context, geometry, viewState, primaryTargetId } = rowContext;
   const assignment = rowContext.assignmentByWeaponId.get(weapon.id);
-  const isSecondary =
-    assignment !== undefined &&
-    primaryTargetId !== null &&
-    assignment.targetId !== primaryTargetId;
   const secondaryContext =
-    assignment && isSecondary
+    assignment && assignment.targetId !== primaryTargetId
       ? deriveSecondaryTargetContext(
           intent,
           assignment.targetId,
           geometry.attacker,
           viewState.units[assignment.targetId]?.position ??
             geometry.attacker.position,
+          primaryTargetLimit(context.unit!),
         )
       : undefined;
   const legality = rowContext.legalityByWeaponId.get(weapon.id);
@@ -246,7 +244,7 @@ function buildWeaponPaletteRow(
     location: weapon.location,
     assignedTargetId: assignment?.targetId ?? null,
     assignedTargetName: unitName(context, assignment?.targetId ?? null),
-    isSecondaryAssignment: isSecondary,
+    isSecondaryAssignment: secondaryContext !== undefined,
     secondaryPenalty: secondaryPenalty(secondaryContext),
     finalToHit: forecast?.finalToHit ?? null,
     hitProbability: forecast?.hitProbability ?? null,

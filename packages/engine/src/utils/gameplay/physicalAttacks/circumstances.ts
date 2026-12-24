@@ -3,6 +3,7 @@ import type { ITerrainFeature } from '@/types/gameplay/TerrainTypes';
 
 import type { IPhysicalAttackInput } from './types';
 
+import { hasDedicatedPilot, hasDualCockpitGunner } from '../crewSeats';
 import { determineArc } from '../firingArcs';
 import { isDrivingQuadVee } from '../movement/quadVee';
 import {
@@ -45,6 +46,7 @@ export function physicalAttackCircumstances(
   | 'targetDodgeModifier'
   | 'targetIsAirborne'
   | 'attackerHasModularArmor'
+  | 'attackerTripodPilot'
   | 'targetIsLargeSupport'
   | 'attackerCriticalSlots'
   | 'targetCriticalSlots'
@@ -63,6 +65,7 @@ export function physicalAttackCircumstances(
     calculateAttackerMovementModifier(attacker.movementThisTurn, {
       unitType: attacker.unitType,
       combatStateKind: attacker.combatState?.kind,
+      dualCockpitGunner: hasDualCockpitGunner(attacker),
     }).value +
     (calculateJumpingJackModifier(
       attacker.abilities ?? [],
@@ -73,6 +76,8 @@ export function physicalAttackCircumstances(
     attackerMovementModifier,
     attackerSprinted: attacker.sprintedThisTurn,
     attackerHasModularArmor,
+    ...(attacker.isTripod &&
+      hasDedicatedPilot(attacker) && { attackerTripodPilot: true }),
     attackerCriticalSlots: attacker.criticalSlotManifest,
     ...((isDrivingQuadVee(attacker) ||
       normalizedLamConversionMode(attacker.conversionMode) === 'fighter') && {

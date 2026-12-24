@@ -11,12 +11,14 @@ import type {
 } from '@/types/gameplay';
 
 import { indirectTrajectoryBlockedReason } from './attackLegality';
+import { isSecondaryTarget } from './attackTargets';
 import {
   formatMinimumRangeReason,
   minimumRangePenaltyForWeapon,
   type targetIdsAtHex,
 } from './combatProjection.targeting';
 import { weaponImpactForStatus } from './combatProjection.weaponOptions';
+import { primaryTargetLimit } from './crewSeats';
 import { stealthSecondaryTargetBlockedReason } from './electronicWarfare/fromUnits';
 import { coordToKey } from './hexMath';
 import {
@@ -154,13 +156,20 @@ function obscuredTargetIds(
 function shotBlockedReason(
   attacker: IGameState['units'][string] | undefined,
   target: IGameState['units'][string] | undefined,
-  primaryTargetId: string | undefined,
+  firedTargetIds: readonly string[] | undefined,
 ): string | undefined {
   return (
     (attacker && sensorsDestroyedReason(attacker)) ??
     nativeDamageTargetBlockedReason(target) ??
     (target &&
-      stealthSecondaryTargetBlockedReason(target, target.id, primaryTargetId))
+      stealthSecondaryTargetBlockedReason(
+        target,
+        isSecondaryTarget(
+          target.id,
+          firedTargetIds,
+          attacker && primaryTargetLimit(attacker),
+        ),
+      ))
   );
 }
 
@@ -169,20 +178,20 @@ export function createWeaponRuleBlocker({
   projectedTargetUnit,
   directLos,
   attackerIsRepresentedVehicle,
-  primaryTargetId,
+  firedTargetIds,
   proneFire,
 }: {
   readonly attackerUnit?: IGameState['units'][string];
   readonly projectedTargetUnit?: IGameState['units'][string];
   readonly directLos?: boolean;
   readonly attackerIsRepresentedVehicle: boolean;
-  readonly primaryTargetId?: string;
+  readonly firedTargetIds?: readonly string[];
   readonly proneFire?: IVolleyFireContext;
 }): (weapon: IWeaponStatus) => string | undefined {
   const unavailable = shotBlockedReason(
     attackerUnit,
     projectedTargetUnit,
-    primaryTargetId,
+    firedTargetIds,
   );
   return (weapon) =>
     unavailable ??
@@ -211,7 +220,7 @@ export function deriveWeaponEnvironmentInvalidState({
   projectedTargetUnit,
   directLos,
   attackerIsRepresentedVehicle,
-  primaryTargetId,
+  firedTargetIds,
   proneFire,
 }: {
   readonly grid: IHexGrid;
@@ -223,13 +232,13 @@ export function deriveWeaponEnvironmentInvalidState({
   readonly projectedTargetUnit?: IGameState['units'][string];
   readonly directLos?: boolean;
   readonly attackerIsRepresentedVehicle: boolean;
-  readonly primaryTargetId?: string;
+  readonly firedTargetIds?: readonly string[];
   readonly proneFire?: IVolleyFireContext;
 }): IAttackInvalidState | undefined {
   const unavailable = shotBlockedReason(
     attackerUnit,
     projectedTargetUnit,
-    primaryTargetId,
+    firedTargetIds,
   );
   if (unavailable) return { reason: 'InvalidTarget', details: unavailable };
   return (

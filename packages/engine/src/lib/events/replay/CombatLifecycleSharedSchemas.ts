@@ -42,6 +42,7 @@ import { GamePhase, GameSide } from '@/types/gameplay/GameSessionCoreTypes';
 import { RangeBracket } from '@/types/gameplay/HexGridInterfaces';
 import { recordedHouseRulesSchema } from '@/types/gameplay/HouseRules';
 import { TerrainType } from '@/types/gameplay/TerrainTypeDefinitions';
+import { MECH_CREW_TYPES } from '@/types/pilot/MechCrewType';
 import { SPA_UNIT_TYPES } from '@/types/pilot/SPADesignation';
 import { Era } from '@/types/temporal/Era';
 import {
@@ -825,6 +826,7 @@ export const gameUnitSchema = z
     motionType: z.string().optional(),
     isQuad: z.boolean().optional(),
     isTripod: z.boolean().optional(),
+    crewType: z.enum(MECH_CREW_TYPES).optional(),
     armsFlipped: z.boolean().optional(),
     isPassenger: z.boolean().optional(),
     isSwarming: z.boolean().optional(),

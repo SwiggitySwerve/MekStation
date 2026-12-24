@@ -3,6 +3,7 @@
  * Extracted from GameSessionInterfaces.ts to keep focused type modules under the lint line cap.
  */
 
+import type { MechCrewRole } from '@/types/pilot/MechCrewType';
 import type { ObjectiveSide } from '@/types/scenario/ScenarioInterfaces';
 
 import type {
@@ -179,6 +180,8 @@ export interface IPilotWakeUpRolledPayload {
   readonly targetNumber: number;
   readonly roll: number;
   readonly awake: boolean;
+  /** Of a crew of several: the one who rolled. */
+  readonly crewRole?: MechCrewRole;
 }
 
 export interface ICommandResultPublishedPayload {

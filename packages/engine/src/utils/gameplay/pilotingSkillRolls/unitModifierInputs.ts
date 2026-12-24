@@ -3,6 +3,7 @@ import type { IGameUnit, IUnitGameState } from '@/types/gameplay';
 import type { IPSRResolutionOptions } from './modifierResolution';
 
 import { pilotingFatigueModifier } from '../crewFatigue';
+import { pilotSeatModifier } from '../crewSeats';
 import { isDrivingQuadVee, isQuadVee } from '../movement/quadVee';
 import { isRuntimeConversionInProgress } from '../movement/runtimeConversionMode';
 import { destroyedSensorSlots } from '../sensorDamage';
@@ -23,6 +24,7 @@ type IPsrUnitModifierInputs = Required<
     | 'pilotConscious'
     | 'cockpitType'
     | 'headSensorHits'
+    | 'pilotSeatModifier'
     | 'weatherModifiers'
     | 'sprintedThisTurn'
     | 'fatigueModifier'
@@ -55,6 +57,7 @@ export function buildPsrUnitModifierInputs(
     pilotConscious: state.pilotConscious,
     unitType: state.unitType ?? unit?.unitType,
     cockpitType: state.cockpitType,
+    ...(state.crewType ? { pilotSeatModifier: pilotSeatModifier(state) } : {}),
     ...(state.sprintedThisTurn ? { sprintedThisTurn: true } : {}),
     ...(state.crewFatigue
       ? { fatigueModifier: pilotingFatigueModifier(state) }

@@ -12,7 +12,7 @@ import type {
 import {
   focusTargetReducer,
   toggleWeaponAssignmentReducer,
-  selectPrimaryTargetId,
+  selectTargetIds,
   selectVolleyGroups,
 } from '@/lib/battle-session/planning/attackIntent';
 import { unitStateToToken } from '@/lib/battle-session/unitStateToToken';
@@ -190,7 +190,7 @@ export function projectComposerAssignments(
 ): IComposerProjection {
   return projectVolleyGroups(
     selectVolleyGroups(intent),
-    selectPrimaryTargetId(intent) ?? undefined,
+    selectTargetIds(intent),
     intent,
     context,
   );
@@ -268,7 +268,7 @@ function projectCandidates(
   };
   const { forecasts, focusedCombat } = projectVolleyGroups(
     [previewGroup],
-    selectPrimaryTargetId(intent) ?? focusedTargetId,
+    [...selectTargetIds(intent), focusedTargetId],
     intent,
     context,
   );
@@ -300,7 +300,7 @@ export function previewWeaponAtTarget(
   if (!group) return undefined;
   return projectVolleyGroups(
     [{ ...group, weaponIds: [weaponId] }],
-    selectPrimaryTargetId(draft) ?? undefined,
+    selectTargetIds(draft),
     draft,
     context,
   ).focusedCombat;
@@ -308,7 +308,7 @@ export function previewWeaponAtTarget(
 
 function projectVolleyGroups(
   groups: readonly VolleyGroup[],
-  primaryTargetId: string | undefined,
+  firedTargetIds: readonly string[] | undefined,
   intent: IAttackIntentState,
   context: IAttackComposerContext,
 ): IComposerProjection {
@@ -388,7 +388,7 @@ function projectVolleyGroups(
     const common = {
       attacker,
       targetUnitId: targetId,
-      primaryTargetId,
+      firedTargetIds,
       declaredWeaponIds,
       combatState,
       optionalRules: session.config?.optionalRules,

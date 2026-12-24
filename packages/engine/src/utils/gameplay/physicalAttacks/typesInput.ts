@@ -144,6 +144,8 @@ export interface IPhysicalAttackInput {
    */
   readonly attackerStuck?: boolean;
   readonly attackerHasModularArmor?: boolean;
+  /** A tripod with a pilot who does not also fire the guns. */
+  readonly attackerTripodPilot?: boolean;
   /** The target is a large support vehicle. */
   readonly targetIsLargeSupport?: boolean;
   /**

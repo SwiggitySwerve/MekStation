@@ -74,7 +74,7 @@ export function buildWeaponAttackShotContext(options: {
   readonly gameId: string;
   readonly unitId: string;
   readonly weaponId: string;
-  readonly primaryTargetId?: string;
+  readonly firedTargetIds?: readonly string[];
   readonly grid?: IHexGrid;
   readonly optionalRules?: readonly string[];
   readonly manifestsByUnit?: Map<string, CriticalSlotManifest>;
@@ -155,7 +155,7 @@ export function buildWeaponAttackShotContext(options: {
       options.currentState,
       options.unitId,
       options.targetId,
-      options.primaryTargetId,
+      options.firedTargetIds,
     ),
     {
       firingFacts:

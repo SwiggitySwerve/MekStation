@@ -29,7 +29,9 @@ import { getFrontCombatLocation } from '@/types/gameplay/CombatLocationHelpers';
 import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
 
 import { groundToAirIndirectWeaponBlockedReason } from './aerospace/groundToAir';
+import { isSecondaryTarget } from './attackTargets';
 import { swarmHostId } from './battlearmor/swarm';
+import { primaryTargetLimit } from './crewSeats';
 import {
   analyzeLegacyNameOnlyWeaponEntries,
   buildEffectiveRosterForWeapon,
@@ -583,13 +585,18 @@ export function evaluateAttackDeclaration(input: {
   if (!targetOnField.onField) {
     return invalidTargetFailure(targetOnField.details!, input.weaponIds[0]);
   }
-  const [first] = declaredAttacksForTurn(input.session, input.attackerId);
   const unavailable =
     nativeDamageTargetBlockedReason(input.targetUnit) ??
     stealthSecondaryTargetBlockedReason(
       input.targetUnit,
-      input.targetId,
-      first?.targetId,
+      isSecondaryTarget(
+        input.targetId,
+        Array.from(
+          declaredAttacksForTurn(input.session, input.attackerId),
+          ({ targetId }) => targetId,
+        ),
+        primaryTargetLimit(input.attackerUnit),
+      ),
     );
   if (unavailable) return invalidTargetFailure(unavailable, input.weaponIds[0]);
   const [duplicateId] = findDuplicateWeaponIds(input.weaponIds);

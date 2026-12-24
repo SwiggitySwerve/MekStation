@@ -9,6 +9,7 @@ import type { IC3EquipmentMountState } from '@/utils/gameplay/c3Network';
 import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution';
 
 import type { EngineType } from '../construction/EngineType';
+import type { MechCrewType } from '../pilot/MechCrewType';
 import type { SPAUnitType } from '../pilot/SPADesignation';
 import type { GroundMotionType } from '../unit/BaseUnitInterfaces';
 import type { TurretType } from '../unit/VehicleInterfaces';
@@ -402,6 +403,8 @@ export interface IGameUnit {
    * tripod hit-location tables and leg rules (MegaMek 48fcb2f64 `TripodMek.java:111-113`).
    */
   readonly isTripod?: boolean;
+  /** A 'Mech's crew of several people; absent means one pilot. */
+  readonly crewType?: MechCrewType;
   /**
    * Optional arm-posture state copied into combat state. Explicit true blocks
    * source-backed push declarations with rear-flipped arms.

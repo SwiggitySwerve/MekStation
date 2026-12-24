@@ -59,6 +59,7 @@ export interface IPSRResolutionOptions extends Pick<
   readonly cockpitType?: string;
   /** Destroyed sensor slots in the head, for a torso-mounted cockpit. */
   readonly headSensorHits?: number;
+  readonly pilotSeatModifier?: number;
   /** The weather's lines, read off the unit (`weatherPilotingModifiers`). */
   readonly weatherModifiers?: ReturnType<typeof weatherPilotingModifiers>;
 }
@@ -90,6 +91,7 @@ interface INormalizedPSRResolutionOptions extends Pick<
   readonly cockpitType?: string;
   /** Destroyed sensor slots in the head, for a torso-mounted cockpit. */
   readonly headSensorHits?: number;
+  readonly pilotSeatModifier?: number;
   readonly weatherModifiers?: ReturnType<typeof weatherPilotingModifiers>;
 }
 
@@ -155,6 +157,7 @@ export function normalizeResolutionOptions(
     pilotConscious: options.pilotConscious,
     cockpitType: options.cockpitType,
     headSensorHits: options.headSensorHits,
+    pilotSeatModifier: options.pilotSeatModifier,
     weatherModifiers: options.weatherModifiers,
     sprintedThisTurn: options.sprintedThisTurn,
     fatigueModifier: options.fatigueModifier,

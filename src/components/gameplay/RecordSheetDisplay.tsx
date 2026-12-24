@@ -258,7 +258,7 @@ export function RecordSheetDisplay({
             className={`mt-3 overflow-hidden rounded-md border ${SHEET_TONE.border} ${SHEET_TONE.card}`}
           >
             <SheetHeading className="px-3 pt-2">
-              {crew ? 'Crew' : 'Pilot'}
+              {crew || state.crewType ? 'Crew' : 'Pilot'}
             </SheetHeading>
             <PilotStatus
               name={pilotName}
@@ -268,6 +268,7 @@ export function RecordSheetDisplay({
               wounds={state.pilotWounds}
               conscious={state.pilotConscious}
               crew={crew}
+              several={state.crewType !== undefined}
             />
             {tracksHeat(state) && (
               <div className={`border-t ${SHEET_TONE.border}`}>

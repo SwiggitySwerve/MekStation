@@ -26,6 +26,7 @@ import { entryAt, itemAt } from '@/utils/indexed';
 import type { D6Roller } from './diceTypes';
 
 import { dislodgeByFall } from './battlearmor/swarmDislodge';
+import { crewRoster } from './crewSeats';
 import {
   checkTACTrigger,
   processTAC,
@@ -473,6 +474,7 @@ export function appendPilotDamage(
       turn,
       unitId,
       pilotConscious: unit.pilotConscious,
+      crew: crewRoster(unit),
     },
   );
   const killed = totalWounds >= PILOT_DEATH_WOUND_THRESHOLD;
@@ -490,6 +492,7 @@ export function appendPilotDamage(
       check.consciousnessCheckRequired,
       !killed && unit.pilotConscious && (check.conscious ?? true),
       {
+        knockedOutRoles: check.knockedOutRoles,
         edgeReroll: check.edgeReroll,
         edgeSuperseded: check.edgeSuperseded,
         edgeTrigger: check.edgeTrigger,

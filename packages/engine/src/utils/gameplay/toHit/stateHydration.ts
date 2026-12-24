@@ -18,6 +18,7 @@ import { armDamageByWeapon } from '../armDamage';
 import { isArmorPiercingBin } from '../armorPiercing';
 import { deriveTargetIsAirborne } from '../combatAirborne';
 import { isRepresentedTargetImmobile } from '../combatImmobility';
+import { hasDualCockpitGunner, hasDualCockpitPilot } from '../crewSeats';
 import { paysForSpotting } from '../designatorMarkers';
 import { isStealthArmorActive } from '../electronicWarfare/fromUnits';
 import { proneFireModifier } from '../proneFire';
@@ -123,6 +124,7 @@ export function buildWeaponAttackAttackerToHitState(
       !unit.combatState && isBattleMechLikeUnitType(unit.unitType)
         ? unit.pilotWounds
         : undefined,
+    ...(hasDualCockpitGunner(unit) && { dualCockpitGunner: true }),
     sensorHits: unitSensorHits(unit),
     cockpitType: unit.cockpitType,
     hasIndustrialStructure: unit.hasIndustrialStructure,
@@ -198,6 +200,7 @@ export function buildWeaponAttackTargetToHitState(
         : unit.motionType,
     movementType: unit.movementThisTurn,
     isAirborne: deriveTargetIsAirborne(unit, airborneContext.terrainFeatures),
+    ...(hasDualCockpitPilot(unit) && { dualCockpitPilot: true }),
     hexesMoved: unit.hexesMovedThisTurn,
     prone: unit.prone ?? false,
     // Audit B-1 (W1.1): MegaMek's Targetable immobile contract covers

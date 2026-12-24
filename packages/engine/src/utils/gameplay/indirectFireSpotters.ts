@@ -45,6 +45,7 @@ import type {
 
 import { isGroundToAirAerospaceAttack } from './aerospace/groundToAir';
 import { attackingUnitIdsForState } from './attackResolutionLifecycle';
+import { hasActiveCommander } from './crewSeats';
 import { hasAerospaceUnitType, isAirborneGameUnit } from './groundToGround';
 import { infantryKind } from './infantry/identity';
 import {
@@ -186,7 +187,8 @@ function buildSpotterCandidateFromUnit(
     isAirborneAerospace: isAirborneAerospaceGameUnit(unit),
     airborneAeroSpottingEquipment: getAirborneAeroSpottingEquipment(unit),
     pilotSpas: pilotSpasOverride ?? unit.pilotSpas ?? unit.abilities,
-    attackedThisTurn,
+    // A command console's second crew member spots (ComputeToHit.java:1695).
+    attackedThisTurn: attackedThisTurn && !hasActiveCommander(unit),
   };
 }
 

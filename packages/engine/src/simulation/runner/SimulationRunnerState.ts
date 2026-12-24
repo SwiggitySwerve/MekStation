@@ -227,6 +227,8 @@ export function buildDamageState(
     pilotWounds: unit.pilotWounds,
     pilotToughness: unit.pilotToughness,
     pilotConscious: unit.pilotConscious,
+    crewType: unit.crewType,
+    crewSeats: unit.crewSeats,
     pilotAbilities: unit.abilities,
     neuralInterfaceActive: unit.neuralInterfaceActive,
     edgePointsRemaining: unit.edgePointsRemaining,
@@ -332,6 +334,7 @@ export function applyDamageResultToState(
         ...addCowlDamage(target, damageResult.locationDamages),
         pilotWounds: damageState.pilotWounds,
         pilotConscious: damageState.pilotConscious,
+        ...(damageState.crewSeats && { crewSeats: damageState.crewSeats }),
         edgePointsRemaining:
           damageState.edgePointsRemaining ?? target.edgePointsRemaining,
         destroyed: damageResult.unitDestroyed,

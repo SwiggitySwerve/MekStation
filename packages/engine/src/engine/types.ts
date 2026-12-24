@@ -82,7 +82,7 @@ export type IVehiclePod = Pick<
 > & { readonly name: 'B-Pod' | 'M-Pod' };
 
 export interface IAdaptedUnit extends IUnitGameState {
-  /** Seats of a multi-crew cockpit (`mekCrewSlots`); absent means one. */
+  /** Seats of a multi-crew cockpit (`mekCrewType`); absent means one. */
   readonly crewSlots?: number;
   readonly vehicleInit?: IGameUnit['vehicleInit'];
   readonly vehiclePods?: readonly IVehiclePod[];

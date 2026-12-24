@@ -16,6 +16,7 @@ export const CONSTRUCTION_FIELDS = [
   'caseProtection',
   'cockpitType',
   'conversionMode',
+  'crewType',
   'criticalSlotManifest',
   'ecmSuites',
   'gyroType',

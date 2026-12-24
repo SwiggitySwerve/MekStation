@@ -221,6 +221,8 @@ const SOURCE = {
   ammo: 'battle',
   pilotWounds: 'battle',
   pilotConscious: 'battle',
+  crewType: { unit: `${MEKS}/2-star-league/experimental/Atlas AS7-D-DC` },
+  crewSeats: 'battle',
   destroyed: 'battle',
   destructionCause: 'battle',
   lockState: 'battle',

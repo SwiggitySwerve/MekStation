@@ -34,13 +34,14 @@ import { hydrateHeatSinksFromFullUnit } from '@/simulation/runner/UnitHydrationM
 import { hydrateDNICockpitModFromFullUnit } from '@/simulation/runner/UnitHydrationNeuralInterface';
 import { GameSide, LockState } from '@/types/gameplay/GameSessionInterfaces';
 import { Facing, MovementType } from '@/types/gameplay/HexGridInterfaces';
+import { getMechCrewRoles } from '@/types/pilot/MechCrewType';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 import { assertCombatFamily } from '@/types/unit/CombatUnitFamily';
 import {
   formatUnitReference,
   parseUnitReference,
 } from '@/types/unit/UnitIndex';
-import { mekCrewSlots } from '@/utils/gameplay/crewFatigue';
+import { mekCrewType } from '@/utils/gameplay/crewFatigue';
 
 import type {
   CustomUnitDefinitionReader,
@@ -197,7 +198,7 @@ export function adaptUnitFromData(
       : undefined;
   const tonnage = (unitData.tonnage as number) ?? 50;
   const heatSinks = hydrateHeatSinksFromFullUnit(fullUnit);
-  const crewSlots = mekCrewSlots(chassisIdentity, tonnage, unitData.cockpit);
+  const crewType = mekCrewType(chassisIdentity, tonnage, unitData.cockpit);
   const armor =
     vehicle?.armor ?? extractArmor(mechArmorAllocation(fullUnit) ?? {});
   if (!vehicle) applyInitialDamageToArmor(armor, initialDamage);
@@ -263,7 +264,9 @@ export function adaptUnitFromData(
     ...(isQuad ? { isQuad: true } : {}),
     ...(isTripod ? { isTripod: true } : {}),
     ...(cockpitType ? { cockpitType } : {}),
-    ...(crewSlots > 1 ? { crewSlots } : {}),
+    ...(crewType
+      ? { crewType, crewSlots: getMechCrewRoles(crewType).length }
+      : {}),
     ...unitEquipment(fullUnit),
     ...(chassisIdentity ? mekEquipment(fullUnit, criticalSlotManifest) : {}),
     ...(vehicle ? vehicleOrFighterEquipment(fullUnit, weapons) : {}),

@@ -145,6 +145,8 @@ interface IRangedUnitIdentity {
 }
 
 export interface IAttackerState extends IRangedUnitIdentity {
+  /** Moving and lost sensors cost a dual cockpit's gunner half. */
+  readonly dualCockpitGunner?: boolean;
   readonly gunnery: number;
   readonly movementType: MovementType;
   readonly isAirborne?: boolean;
@@ -227,6 +229,8 @@ export interface IAttackerState extends IRangedUnitIdentity {
  * Target combat state for to-hit calculation.
  */
 export interface ITargetState extends IRangedUnitIdentity {
+  /** Harder to hit while it moves on the ground. */
+  readonly dualCockpitPilot?: boolean;
   readonly motionType?: string;
   readonly movementType: MovementType;
   readonly isAirborne?: boolean;

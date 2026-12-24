@@ -351,7 +351,7 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
   [GameEventType.PilotWakeUpRolled]: condition<IPilotWakeUpRolledPayload>(
     'Pilot recovery',
     (p) =>
-      `${p.awake ? 'Pilot came to' : 'Pilot still unconscious'}${rollComparison(p.roll, p.targetNumber)}`,
+      `${p.crewRole ?? 'Pilot'} ${p.awake ? 'came to' : 'still unconscious'}${rollComparison(p.roll, p.targetNumber)}`,
   ),
   [GameEventType.StartupAttempt]: condition<IStartupAttemptPayload>(
     'Restart attempt',

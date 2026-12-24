@@ -17,7 +17,7 @@ import type {
 import { calculateGroundToAirAltitudeModifier } from './aerospace/groundToAir';
 import {
   buildSecondaryTargetState,
-  primaryFireTargetThisTurn,
+  fireTargetsThisTurn,
 } from './attackTargets';
 import { hydrateC3NetworkStateFromGameState } from './c3Network';
 import { airborneTerrainFeaturesFromSession } from './combatAirborneTerrain';
@@ -110,7 +110,7 @@ function buildBaseToHit(
           context.session.currentState,
           context.attackerId,
           context.targetId,
-          primaryFireTargetThisTurn(context.session, context.attackerId),
+          fireTargetsThisTurn(context.session, context.attackerId),
         ),
     {
       volley: context.weapons,

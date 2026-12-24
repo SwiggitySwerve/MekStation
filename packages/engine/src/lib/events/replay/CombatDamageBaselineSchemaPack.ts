@@ -28,6 +28,7 @@ import type { IGameUnit } from '@/types/gameplay';
 
 import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
 import { UNIT_DESTROYED_CAUSES } from '@/types/gameplay/UnitDestroyedCause';
+import { MECH_CREW_ROLES } from '@/types/pilot/MechCrewType';
 
 import type { IReplayEventSchemaRegistration } from './ReplaySchemaRegistry';
 
@@ -172,6 +173,7 @@ const COMBAT_DAMAGE_PAYLOAD_SCHEMAS = {
       ]),
       consciousnessCheckRequired: z.boolean(),
       consciousnessCheckPassed: z.boolean().optional(),
+      knockedOutRoles: z.array(z.enum(MECH_CREW_ROLES)).optional(),
       edgeReroll: z.boolean().optional(),
       edgeSuperseded: z.boolean().optional(),
       edgeTrigger: z.string().optional(),
@@ -185,6 +187,7 @@ const COMBAT_DAMAGE_PAYLOAD_SCHEMAS = {
       targetNumber: finiteNumber,
       roll: finiteNumber,
       awake: z.boolean(),
+      crewRole: z.enum(MECH_CREW_ROLES).optional(),
     })
     .strict(),
   [GameEventType.UnitDestroyed]: z.union([

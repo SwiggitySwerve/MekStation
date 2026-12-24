@@ -57,7 +57,7 @@ interface IToHitProjectionInput {
   readonly firingFacts?: IRecordedFiringFacts;
   readonly attacker: IUnitToken;
   readonly targetUnitId?: string;
-  readonly primaryTargetId?: string;
+  readonly firedTargetIds?: readonly string[];
   readonly combatState?: IGameState | null;
   readonly rangeBracket: RangeBracket;
   readonly distance: number;
@@ -259,7 +259,7 @@ function calculateProjectionToHit(
           combatState,
           attacker.unitId,
           targetUnitId,
-          input.primaryTargetId,
+          input.firedTargetIds,
         ),
   });
   const resolvedTargetTerrainFeatures =

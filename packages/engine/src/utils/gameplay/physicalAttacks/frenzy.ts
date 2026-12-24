@@ -85,6 +85,7 @@ export function calculateFrenzyToHit(
     ...input,
     attackerSpotting: undefined,
     attackerHasModularArmor: undefined,
+    attackerTripodPilot: undefined,
     targetIsLargeSupport: undefined,
     targetUnitType: undefined,
   });

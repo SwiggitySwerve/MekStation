@@ -110,7 +110,7 @@ function conditionFlags(unit: IUnitGameState): string[] {
     unit.destroyed && 'Destroyed',
     unit.prone && 'Prone',
     unit.shutdown && 'Shut down',
-    !unit.pilotConscious && 'Pilot unconscious',
+    !unit.pilotConscious && `${unit.crewType ? 'Crew' : 'Pilot'} unconscious`,
     unit.isWithdrawing && 'Withdrawing',
     ...unitSystemStatus(unit),
   ].filter((flag): flag is string => typeof flag === 'string');
