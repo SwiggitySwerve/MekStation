@@ -61,6 +61,7 @@ import {
   SAMPLE_CANDIDATES,
   SAMPLE_OFFERS,
 } from '@/stores/campaign/__fixtures__/commandFixtures';
+import { chooseBattleLoss } from '@/stores/campaign/battleLossActions';
 import { agreeContractTerms } from '@/stores/campaign/contractNegotiationActions';
 import {
   buyUnit,
@@ -312,6 +313,53 @@ describe('co-op unit trade', () => {
     expect(guest.at(-1)!.balance).toBe(START - PRICE + quote.price);
     expect(guest.at(-1)!.rosterUnits).toEqual({});
     expect(await sellUnit(BOUGHT, quote.price)).toMatchObject({
+      applied: false,
+    });
+    expect(rowTransactions()).toHaveLength(2);
+  });
+
+  it("commits the host's choice of the money: wreck gone, paid once", async () => {
+    const { guest } = await hostSession();
+    await buyUnit('umo-1');
+    campaignStore()
+      .getState()
+      .updateCampaign({
+        battleLossOffers: [
+          {
+            matchId: 'match-1',
+            contractId: 'contract-1',
+            unitId: BOUGHT,
+            unitName: 'Locust LCT-1V',
+            amount: 600_000,
+          },
+        ],
+        unitCombatStates: {
+          [BOUGHT]: {
+            unitId: BOUGHT,
+            currentArmorPerLocation: { CT: 0 },
+            currentStructurePerLocation: { CT: 0 },
+            destroyedLocations: ['CT'],
+            destroyedComponents: [],
+            heatEnd: 0,
+            ammoRemaining: {},
+            combatReady: false,
+            lastCombatOutcomeId: 'match-1',
+            lastUpdated: null,
+          },
+        },
+      });
+    expect((await save()).status).toBe('saved');
+    expect(row().body.battleLossOffers).toHaveLength(1);
+
+    expect(await chooseBattleLoss(BOUGHT, 'money')).toEqual({ applied: true });
+
+    expect(row().body.finances.balance).toBe(START - PRICE + 600_000);
+    expect(row().body.battleLossOffers).toEqual([]);
+    expect(rowUnits()).toEqual([]);
+    expect(rowForceUnits()).toEqual([]);
+    expect(guest.at(-1)!.balance).toBe(START - PRICE + 600_000);
+    expect(guest.at(-1)!.rosterUnits).toEqual({});
+    expect(await chooseBattleLoss(BOUGHT, 'money')).toMatchObject({
       applied: false,
     });
     expect(rowTransactions()).toHaveLength(2);

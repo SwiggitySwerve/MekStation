@@ -75,11 +75,19 @@ Solo operations close after one battle and keep the old rules.
     of spares, and transport off a journey to the contract's system
     (`employerSupport.ts`). MekHQ pays its support on repair costs; repairs here
     cost parts instead.
-  - From step 9, support also pays part of a lost unit's purchase price (10, 20,
-    30, 40, 50, 75 and then 100%) from the contract of that battle, once per
+  - From step 9, support also offers part of a lost unit's purchase price (10,
+    20, 30, 40, 50, 75 and then 100%) from the contract of that battle, once per
     match and unit (`battleLossCompensation.ts`). Only a unit beyond repair
     counts (`../repair/RULES.md`): a recovered wreck is repaired instead. A
     lost unit with no price is reported in the day's events.
+  - The employer takes the wreck it pays for, so the player chooses (own rule,
+    24 December 2026). The offer is saved in `battleLossOffers` and waits as
+    long as the player likes. Take the Money pays once and the wreck leaves the
+    roster; its pilot stays. Keep the Wreck pays nothing, and the wreck counts
+    as recovered: it can be repaired unless its frame is gone, or sold. Until
+    then it is not repaired, refitted or sold. In co-op the host chooses. Older
+    saves paid at once and left the wreck: the money stays, and that wreck can
+    no longer be sold or refitted.
   - Exchange salvage (step 3) pays the share in cash and leaves the wrecks.
   - Command rights decide which weekly battles count as lost when refused
     (`turningPoint`). A battle that is fought always counts.

@@ -17,6 +17,7 @@ import type {
 import type { IGmCampaignProjectedEffect } from '../interventions/GmCampaignInterventionTypes';
 import type { IGmTimeCascadeProjectedEffect } from '../interventions/GmTimeCascadeInterventionTypes';
 import type { IShoppingList } from './acquisition/acquisitionTypes';
+import type { IBattleLossOffer } from './BattleLossOffer';
 import type { IPendingBattleUnitManifest } from './BattleUnitManifest';
 import type { ICampaignOptions } from './CampaignOptions';
 import type { ICoopSession } from './CoopSession';
@@ -269,6 +270,8 @@ export interface ICampaign {
 
   /** How well each unit is kept, by unit id. Absent means standard quality. */
   readonly unitMaintenance?: Readonly<Record<string, IUnitMaintenance>>;
+  /** Wrecks the employer offers money for, until the player chooses. */
+  readonly battleLossOffers?: readonly IBattleLossOffer[];
 
   /**
    * Company morale state (`add-campaign-refit-and-prestige`, design D8).

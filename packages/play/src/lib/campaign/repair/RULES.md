@@ -37,6 +37,7 @@ A vehicle's motive system and its wounded crew positions are component tickets w
 - A recovered 'Mech is lost without its center torso. A vehicle is lost without any location but a turret, the rotor or the body (`Unit.java:1073-1100`). Engine hits, a dead pilot or an ammunition explosion do not lose a unit whose frame holds.
 - A recovered wreck is saved with `wreckRecovered` and cannot deploy until no location, part or structure point is missing; armor and ammunition may stay short, as on any damaged unit. With nothing broken (only the pilot was lost) it can fight at once.
 - A record that cannot fight and has no `wreckRecovered` is written off, which keeps every unit destroyed in an older save lost, paid or not.
+- A wreck the player keeps instead of the employer's money counts as recovered (`keepBattleLossWreck`), also from a lost field.
 
 ## Lifecycle and pruning
 

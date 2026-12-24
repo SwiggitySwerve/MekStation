@@ -1,6 +1,5 @@
 /**
- * Selling a unit: what it brings in, when it cannot be sold, and everything in
- * the campaign that leaves with it.
+ * Selling a unit: what it brings in and when it cannot be sold.
  *
  * MekHQ e7adc2c6f sells a unit for the value of its parts, each multiplied by
  * its technology, its quality and, when broken, the damaged price (Part.java:
@@ -25,8 +24,10 @@ import {
   saleQuirkModifiers,
 } from '@/utils/gameplay/quirkModifiers';
 
+import { wreckClaimRefusal } from '../contracts/battleLossCompensation';
 import { isOpenRefitOrder } from '../refit/refitPipeline';
 import { unitTradeRefusal } from './offerLifecycle';
+import { campaignWithoutUnit } from './unitDeparture';
 
 /**
  * MekHQ's used part prices by quality are 0.1, 0.2, 0.3, 0.5, 0.7 and 0.9.
@@ -123,16 +124,7 @@ export function unitSaleRefusal(
     )
   )
     return 'Cancel the refit of this unit first.';
-  return undefined;
-}
-
-function without<T>(
-  record: Readonly<Record<string, T>> | undefined,
-  unitId: string,
-): Record<string, T> | undefined {
-  if (!record) return undefined;
-  const { [unitId]: _sold, ...rest } = record;
-  return rest;
+  return wreckClaimRefusal(campaign, unitId);
 }
 
 /** The campaign after the sale: paid once, with nothing of the unit left. */
@@ -140,22 +132,10 @@ export function sellUnitFromCampaign(
   campaign: ICampaign,
   unit: { readonly unitId: string; readonly unitName: string },
   price: number,
-): Partial<ICampaign> {
+): ReturnType<typeof campaignWithoutUnit> {
   const { unitId, unitName } = unit;
-  const now = new Date().toISOString();
   return {
-    forces: new Map(
-      Array.from(campaign.forces, ([id, force]) => [
-        id,
-        force.unitIds.includes(unitId)
-          ? {
-              ...force,
-              unitIds: force.unitIds.filter((one) => one !== unitId),
-              updatedAt: now,
-            }
-          : force,
-      ]),
-    ),
+    ...campaignWithoutUnit(campaign, unitId),
     finances: {
       ...campaign.finances,
       ...recordTransaction(campaign.finances, {
@@ -166,12 +146,5 @@ export function sellUnitFromCampaign(
         description: `Sold ${unitName}`,
       }),
     },
-    unitCombatStates: without(campaign.unitCombatStates, unitId) ?? {},
-    unitMaxStates: without(campaign.unitMaxStates, unitId),
-    unitMaintenance: without(campaign.unitMaintenance, unitId),
-    unitConfigurations: without(campaign.unitConfigurations, unitId),
-    repairQueue: campaign.repairQueue?.filter(
-      (ticket) => ticket.unitId !== unitId,
-    ),
   };
 }
