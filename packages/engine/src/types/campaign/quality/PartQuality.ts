@@ -1,3 +1,4 @@
+import { itemAt } from '@/utils/indexed';
 export enum PartQuality {
   A = 'A',
   B = 'B',
@@ -31,14 +32,14 @@ const QUALITY_INDEX = new Map<PartQuality, number>(
 
 export function degradeQuality(quality: PartQuality): PartQuality {
   const index = QUALITY_INDEX.get(quality)!;
-  return index === 0 ? quality : QUALITY_ORDER[index - 1];
+  return index === 0 ? quality : itemAt(QUALITY_ORDER, index - 1);
 }
 
 export function improveQuality(quality: PartQuality): PartQuality {
   const index = QUALITY_INDEX.get(quality)!;
   return index === QUALITY_ORDER.length - 1
     ? quality
-    : QUALITY_ORDER[index + 1];
+    : itemAt(QUALITY_ORDER, index + 1);
 }
 
 const QUALITY_DISPLAY_NAMES: Record<PartQuality, string> = {

@@ -27,6 +27,7 @@ import {
   splitPartners,
 } from '@/utils/construction/slotOperations/splitAllocation';
 import { weaponCategoryToEquipmentCategory } from '@/utils/equipment/categoryRegistry';
+import { itemAt } from '@/utils/indexed';
 
 import { mapMechLocation } from './componentMappers';
 import { parseCriticalSlotToken } from './equipmentResolution';
@@ -279,7 +280,7 @@ export function sourceCriticalWeapons(
       }));
       mounts.push({
         equipmentId: slot.equipmentId,
-        ...positions[0],
+        ...itemAt(positions, 0),
         weight: slot.item.weight,
         criticalSlots: slot.item.criticalSlots,
         isRearMounted: slot.isRearMounted,

@@ -49,6 +49,7 @@ import { projectProtoMechEquipment } from '@/utils/construction/protomech/equipm
 import { calculateProtoMechBV } from '@/utils/construction/protomech/protoMechBV';
 import { isProtoMagneticClampEquipment } from '@/utils/construction/protomech/systemEquipment';
 import { getProtoSourceConstructionErrors } from '@/utils/construction/protomech/validation';
+import { itemAt } from '@/utils/indexed';
 
 import {
   AbstractUnitTypeHandler,
@@ -268,7 +269,7 @@ export class ProtoMechUnitHandler extends AbstractUnitTypeHandler<IProtoMech> {
 
     BLK_PROTOMECH_ARMOR_LOCATIONS.forEach((loc, index) => {
       if (index < armor.length) {
-        result[loc] = armor[index];
+        result[loc] = itemAt(armor, index);
       }
     });
 

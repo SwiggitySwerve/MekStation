@@ -1,11 +1,11 @@
 import type { IHitLocationEdgeSpend } from '@/types/gameplay/GameSessionAttackEvents';
-import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
 
 import {
   type CombatLocation,
   FiringArc,
   type IGameSession,
 } from '@/types/gameplay';
+import { entryAt } from '@/utils/indexed';
 
 import { LEG_ATTACK_HARDENED_CRIT_MODIFIER } from './battlearmor/legAttackResolver';
 import { humanTroCriticalModifier } from './criticalHitResolution/humanTro';
@@ -70,7 +70,8 @@ function appendNativeMeleeDamage(
     return undefined;
   for (const damage of clusters) {
     const { units } = currentSession.currentState;
-    if (units[unitId].destroyed) break;
+    const targetState = entryAt(units, unitId);
+    if (targetState.destroyed) break;
     const events = resolveNativeMeleeHitEvents({
       gameId: currentSession.id,
       turn: options.turn,
@@ -78,7 +79,7 @@ function appendNativeMeleeDamage(
       roster: currentSession.units,
       attackerId: options.payload.attackerId,
       attackerPosition: units[options.payload.attackerId]?.position,
-      targetState: units[unitId],
+      targetState,
       damage,
       hitArc,
       d6Roller: options.d6Roller,
@@ -119,7 +120,10 @@ function appendTargetPhysicalDamageEvents(
             result.hitTable ??
               (payload.attackType === 'kick' ? 'kick' : 'punch'),
             {
-              defender: currentSession.currentState.units[payload.targetId],
+              defender: entryAt(
+                currentSession.currentState.units,
+                payload.targetId,
+              ),
               turn: options.turn,
               d6Roller: options.d6Roller,
               arc: result.hitArc,
@@ -144,7 +148,7 @@ function appendTargetPhysicalDamageEvents(
       damageResult: resolvePhysicalLocationDamage(
         currentSession,
         withEdgeSpent(
-          currentSession.currentState.units[payload.targetId],
+          entryAt(currentSession.currentState.units, payload.targetId),
           edge,
         ),
         location,
@@ -167,7 +171,7 @@ function appendLancePierceEvents(
   location: CombatLocation,
 ): IGameSession {
   const { d6Roller, payload, session } = options;
-  const target = session.currentState.units[payload.targetId];
+  const target = entryAt(session.currentState.units, payload.targetId);
   if (!rollLancePierce(payload.attackType, target, location, d6Roller)) {
     return session;
   }
@@ -243,7 +247,7 @@ function appendDfaAttackerLegDamageEvents(
       d6Roller: options.d6Roller,
       damageResult: resolvePhysicalLocationDamage(
         currentSession,
-        currentSession.currentState.units[payload.attackerId],
+        entryAt(currentSession.currentState.units, payload.attackerId),
         leg,
         clusterDamage,
         options.d6Roller,
@@ -279,7 +283,10 @@ function appendChargeAttackerDamageEvents(
   );
   if (native) return native;
   for (const clusterDamage of attackerClusters) {
-    let attacker = currentSession.currentState.units[payload.attackerId];
+    let attacker = entryAt(
+      currentSession.currentState.units,
+      payload.attackerId,
+    );
     const { location, edge } = rollMeleeHitLocation(
       result.hitTable ?? 'punch',
       {
@@ -296,7 +303,7 @@ function appendChargeAttackerDamageEvents(
       clusterDamage,
     );
     currentSession = spiked.session;
-    attacker = currentSession.currentState.units[payload.attackerId];
+    attacker = entryAt(currentSession.currentState.units, payload.attackerId);
     currentSession = appendPhysicalLocationDamage({
       session: currentSession,
       turn: options.turn,
@@ -367,8 +374,9 @@ function appendLegAttackCheck(
   if (payload.attackType !== 'leg-attack' || !result.hit || !hitLocation) {
     return session;
   }
-  const { [payload.targetId]: target, [payload.attackerId]: attacker } =
-    session.currentState.units;
+  const { units } = session.currentState;
+  const target = entryAt(units, payload.targetId);
+  const attacker = units[payload.attackerId];
   if (target.destroyedLocations.includes(hitLocation)) return session;
   return appendPhysicalCriticalChecks(session, {
     unitId: payload.targetId,

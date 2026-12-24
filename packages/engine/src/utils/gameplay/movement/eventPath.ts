@@ -127,11 +127,10 @@ export function facingForPathEnd(
   path: readonly IHexCoordinate[],
   fallback: Facing,
 ): Facing {
-  if (path.length < 2) return fallback;
-  return (
-    facingForHexTransition(path[path.length - 2], path[path.length - 1]) ??
-    fallback
-  );
+  const previous = path[path.length - 2];
+  const end = path[path.length - 1];
+  if (!previous || !end) return fallback;
+  return facingForHexTransition(previous, end) ?? fallback;
 }
 
 /**
@@ -165,15 +164,15 @@ export function prepareGroundPathTurningMpCost(params: {
   readonly turnRules?: IGroundTurnRules;
 }): (toFacing: Facing) => number {
   const { path, fromFacing, turnRules } = params;
-  if (path.length === 0) return () => 0;
+  const start = path[0];
+  if (!start) return () => 0;
 
   let currentFacing: Facing = fromFacing;
-  let currentCoord: IHexCoordinate = path[0];
+  let currentCoord: IHexCoordinate = start;
   let turningMpCost = 0;
   let turnsAreFree = params.startsAfterStanding === true;
 
-  for (let i = 1; i < path.length; i++) {
-    const next = path[i];
+  for (const next of path.slice(1)) {
     if (hexEquals(currentCoord, next)) continue;
 
     const requiredFacing = facingForHexTransition(currentCoord, next);
@@ -238,8 +237,10 @@ export function calculateFinalFacingTurningMpCost(params: {
  */
 export function hexesEnteredAlongPath(path: readonly IHexCoordinate[]): number {
   let hexes = 0;
-  for (let i = 1; i < path.length; i++) {
-    hexes += hexDistance(path[i - 1], path[i]);
+  let previous: IHexCoordinate | undefined;
+  for (const hex of path) {
+    if (previous) hexes += hexDistance(previous, hex);
+    previous = hex;
   }
   return hexes;
 }

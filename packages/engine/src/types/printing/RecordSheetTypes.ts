@@ -291,10 +291,8 @@ const ALL_MECH_LOCATIONS: MechLocation[] = [
  *
  * @see LOCATION_ABBREVIATION_MAP in MechConfigurationSystem for full mapping
  */
-export const LOCATION_ABBREVIATIONS: Record<string, string> =
-  Object.fromEntries(
-    ALL_MECH_LOCATIONS.map((loc) => [loc, LOCATION_ABBREVIATION_MAP[loc]]),
-  );
+export const LOCATION_ABBREVIATIONS: Record<string, string> &
+  Record<MechLocation, string> = { ...LOCATION_ABBREVIATION_MAP };
 
 /**
  * Location display names (all mech types for record sheets)

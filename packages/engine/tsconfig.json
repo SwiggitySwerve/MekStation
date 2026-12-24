@@ -6,6 +6,7 @@
     "incremental": false,
     "plugins": [],
     "noImplicitReturns": true,
+    "noUncheckedIndexedAccess": true,
     "verbatimModuleSyntax": true
   },
   "include": ["src/**/*.ts", "src/**/*.tsx"],

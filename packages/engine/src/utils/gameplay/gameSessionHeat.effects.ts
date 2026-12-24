@@ -10,6 +10,7 @@ import {
   type IGameEvent,
   type IGameSession,
 } from '@/types/gameplay';
+import { entryAt, itemAt } from '@/utils/indexed';
 
 import type {
   HeatCriticalContext,
@@ -50,7 +51,10 @@ function appendStartupAttemptIfEligible(
   context: HeatPhaseUnitContext,
   finalHeat: number,
 ): IGameSession {
-  const stateAfterDissipation = session.currentState.units[context.unitId];
+  const stateAfterDissipation = entryAt(
+    session.currentState.units,
+    context.unitId,
+  );
   if (!canAttemptHeatStartup(stateAfterDissipation, finalHeat)) {
     return session;
   }
@@ -113,7 +117,7 @@ function appendShutdownCheckEvents(
   finalHeat: number,
 ): IGameSession {
   const check = getHeatShutdownCheck(
-    session.currentState.units[context.unitId],
+    entryAt(session.currentState.units, context.unitId),
     finalHeat,
   );
   if (check !== 'roll') {
@@ -189,7 +193,10 @@ function appendHeatAmmoExplosionIfTriggered(
     return session;
   }
 
-  const unitAmmoState = session.currentState.units[context.unitId].ammoState;
+  const unitAmmoState = entryAt(
+    session.currentState.units,
+    context.unitId,
+  ).ammoState;
   if (!unitAmmoState) {
     return session;
   }
@@ -221,7 +228,7 @@ function maxTechPilotHeatDamage(
 ): number {
   if (
     !hasSPA(
-      session.currentState.units[context.unitId].abilities ??
+      entryAt(session.currentState.units, context.unitId).abilities ??
         context.unit.abilities ??
         [],
       'artificial_pain_shunt',
@@ -260,9 +267,9 @@ function appendPilotHeatDamageIfNeeded(
     return session;
   }
 
-  const currentUnitState = session.currentState.units[context.unitId];
+  const currentUnitState = entryAt(session.currentState.units, context.unitId);
   const totalWounds = currentUnitState.pilotWounds + pilotDamage;
-  const d6Roller = () => context.diceRoller().dice[0];
+  const d6Roller = () => itemAt(context.diceRoller().dice, 0);
   const consciousnessCheck = resolvePilotConsciousnessCheck(
     totalWounds,
     pilotDamage,
@@ -315,7 +322,7 @@ function appendMaxTechHeatCriticalsIfNeeded(
     return session;
   }
 
-  const currentUnitState = session.currentState.units[context.unitId];
+  const currentUnitState = entryAt(session.currentState.units, context.unitId);
   const heatCriticalResult = resolveMaxTechHeatCriticalDamage({
     unitId: context.unitId,
     heat: finalHeat,
@@ -353,9 +360,12 @@ export function resolveHeatForUnit(
     turnEvents,
   );
 
-  const finalHeat = currentSession.currentState.units[context.unitId].heat;
+  const finalHeat = entryAt(
+    currentSession.currentState.units,
+    context.unitId,
+  ).heat;
   const action = getHeatStartupShutdownAction(
-    currentSession.currentState.units[context.unitId],
+    entryAt(currentSession.currentState.units, context.unitId),
     finalHeat,
   );
   if (action === 'startup') {

@@ -1,5 +1,7 @@
 import type { ISerializedFluff } from '@/types/unit/UnitSerialization';
 
+import { itemAt } from '@/utils/indexed';
+
 import { normalizeEquipmentId, normalizeLocation } from './MTFParser.mapping';
 import {
   findMtfLine,
@@ -167,8 +169,8 @@ export function parseWeapons(
 
       const match = line.match(/^(.+),\s*(.+)$/);
       if (match) {
-        let weaponName = match[1].trim();
-        const location = normalizeLocation(match[2].trim());
+        let weaponName = itemAt(match, 1).trim();
+        const location = normalizeLocation(itemAt(match, 2).trim());
 
         const isOmniPodMounted = weaponName.toLowerCase().includes('(omnipod)');
         if (isOmniPodMounted) {
@@ -308,7 +310,7 @@ export function parseFluff(lines: string[]): ISerializedFluff {
       const content = line.substring(19).trim();
       const match = content.match(/^([A-Z_]+):(.+)$/);
       if (match) {
-        systemManufacturer[match[1]] = match[2].trim();
+        systemManufacturer[itemAt(match, 1)] = itemAt(match, 2).trim();
       }
     }
   }

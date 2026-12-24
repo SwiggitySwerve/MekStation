@@ -13,7 +13,7 @@ import type {
   VehicleHitLocation,
 } from '@/types/gameplay';
 
-import { type D6Roller, defaultD6Roller, roll2d6 } from './diceTypes';
+import { type D6Roller, defaultD6Roller, dicePair, roll2d6 } from './diceTypes';
 
 /** The side facing the attacker. */
 const STRUCK_SIDE: Readonly<
@@ -195,7 +195,7 @@ export function determineVehicleHitLocation(
   const dice = roll2d6(diceRoller);
   return determineVehicleHitLocationFromRoll(
     direction,
-    [dice.dice[0], dice.dice[1]],
+    dicePair(dice),
     options,
     diceRoller,
   );

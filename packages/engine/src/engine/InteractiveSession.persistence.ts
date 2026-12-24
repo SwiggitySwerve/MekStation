@@ -259,10 +259,8 @@ async function reportTailDivergenceIfNeeded(
   }
 
   const diskTailSequence = await storage.getLastSequence(matchId);
-  const memoryTailSequence =
-    session.events.length === 0
-      ? null
-      : session.events[session.events.length - 1].sequence;
+  const lastEvent = session.events[session.events.length - 1];
+  const memoryTailSequence = lastEvent ? lastEvent.sequence : null;
   if (diskTailSequence !== memoryTailSequence) {
     showMatchLogDivergenceToast();
   }

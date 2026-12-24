@@ -39,6 +39,7 @@ import {
 } from '@/utils/construction/vehicle/equipmentMounts';
 import { validateVehicleSourceRules } from '@/utils/construction/vehicle/vehicleValidation';
 import { getVehicleWeightClass } from '@/utils/construction/vehicle/weightClass';
+import { itemAt } from '@/utils/indexed';
 
 import {
   AbstractUnitTypeHandler,
@@ -214,7 +215,7 @@ export class VTOLUnitHandler extends AbstractUnitTypeHandler<IVTOL> {
 
     BLK_VTOL_ARMOR_LOCATIONS.forEach((loc, index) => {
       if (index < armor.length) {
-        result[loc] = armor[index];
+        result[loc] = itemAt(armor, index);
       }
     });
 

@@ -46,6 +46,7 @@ import {
   mapVehicleInternalType,
   resolveSavedVehicleEquipmentId,
 } from '@/utils/construction/vehicle/vehicleContractProjection';
+import { itemAt } from '@/utils/indexed';
 import { carriedQuirkFacts } from '@/utils/serialization/designQuirks';
 import { generateUUID } from '@/utils/uuid';
 
@@ -384,12 +385,17 @@ export function mapToVehicleState(input: unknown): VehicleState {
       // Saved canonical identities are already resolved; resolving them again
       // can change technology or ammunition identity in mixed-tech designs.
       equipmentId: resolveSavedVehicleEquipmentId(
-        definition.equipment?.[index].id,
+        definition.equipment && itemAt(definition.equipment, index).id,
         mounts[index],
         item.equipmentId,
       ),
-      isRearMounted: definition.equipment?.[index].isRearMounted ?? false,
-      isOmniPodMounted: definition.equipment?.[index].isOmniPodMounted,
+      isRearMounted:
+        (definition.equipment &&
+          itemAt(definition.equipment, index).isRearMounted) ??
+        false,
+      isOmniPodMounted:
+        definition.equipment &&
+        itemAt(definition.equipment, index).isOmniPodMounted,
       resolutionWarning: undefined,
       ...mounts[index],
     }));

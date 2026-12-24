@@ -27,7 +27,7 @@ import type {
 
 import { VehicleLocation } from '@/types/construction/UnitLocation';
 
-import { type D6Roller, defaultD6Roller, roll2d6 } from './diceTypes';
+import { type D6Roller, defaultD6Roller, dicePair, roll2d6 } from './diceTypes';
 import { stunCrew } from './vehicleCrewStun';
 import {
   engineHasFuelTank,
@@ -87,12 +87,9 @@ export function rollVehicleCrit(
 ): IVehicleCritRollResult {
   const rolled = roll2d6(diceRoller);
   if (context) {
-    return vehicleCritFromRollForLocation(
-      [rolled.dice[0], rolled.dice[1]],
-      context,
-    );
+    return vehicleCritFromRollForLocation(dicePair(rolled), context);
   }
-  return vehicleCritFromRoll([rolled.dice[0], rolled.dice[1]]);
+  return vehicleCritFromRoll(dicePair(rolled));
 }
 
 // =============================================================================

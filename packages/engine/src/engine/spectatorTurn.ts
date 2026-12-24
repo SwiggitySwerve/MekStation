@@ -1,6 +1,7 @@
 import { GamePhase, GameSide, type IGameSession } from '@/types/gameplay';
 import { opposingSide } from '@/utils/gameplay/morale/moraleShift';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
+import { entryAt } from '@/utils/indexed';
 
 import type { InteractiveSession } from './InteractiveSession';
 
@@ -46,7 +47,10 @@ export function runSpectatorTurn(session: InteractiveSession): {
       const winner = pendingInitiativeWinner(before);
       const active = session.getActiveUnitId();
       if (active)
-        session.runAITurn(before.currentState.units[active].side, active);
+        session.runAITurn(
+          entryAt(before.currentState.units, active).side,
+          active,
+        );
       else session.advancePhase(winner ? opposingSide(winner) : undefined);
       if (session.getSession().events.length === before.events.length)
         throw new Error('Spectator turn stalled');

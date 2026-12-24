@@ -13,7 +13,12 @@ import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
 
 import type { IProtoMechCombatState } from './state';
 
-import { type D6Roller, defaultD6Roller, roll2d6 } from '../diceTypes';
+import {
+  type D6Roller,
+  defaultD6Roller,
+  dicePair,
+  roll2d6,
+} from '../diceTypes';
 import { type ProtoEvent, ProtoEventType } from './events';
 
 // =============================================================================
@@ -73,10 +78,7 @@ export function resolveGliderFallCheck(
   diceRoller: D6Roller = defaultD6Roller,
 ): IGliderFallCheckResult {
   const rolled = roll2d6(diceRoller);
-  return resolveGliderFallCheckFromRoll(state, [
-    rolled.dice[0],
-    rolled.dice[1],
-  ]);
+  return resolveGliderFallCheckFromRoll(state, dicePair(rolled));
 }
 
 // =============================================================================

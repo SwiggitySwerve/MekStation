@@ -3,6 +3,7 @@ import { EngineType } from '@/types/construction/EngineType';
 import { STRUCTURE_POINTS_TABLE } from '@/types/construction/InternalStructureType';
 import { isArmLocation } from '@/types/construction/mechConfigHelpers';
 import { MechConfiguration } from '@/types/construction/MechConfigTypes';
+import { itemAt } from '@/utils/indexed';
 
 import type { CockpitType } from './battleValueCalculations';
 import type { UnitData } from './validate-bv-types';
@@ -158,7 +159,7 @@ export function isClanEquipAtLocation(
   criticalSlots?: Record<string, (string | null)[]>,
 ): boolean {
   if (!criticalSlots) return false;
-  const locKey = location.split(',')[0].toUpperCase();
+  const locKey = itemAt(location.split(','), 0).toUpperCase();
   const locVariants = [locKey, location];
   const eqNorm = normalizeEquipId(equipId);
 
@@ -194,7 +195,7 @@ export function countISEquipTokensAtLocation(
   criticalSlots?: Record<string, (string | null)[]>,
 ): number {
   const slots =
-    criticalSlots?.[location.split(',')[0].toUpperCase()] ??
+    criticalSlots?.[itemAt(location.split(','), 0).toUpperCase()] ??
     criticalSlots?.[location];
   const eqNorm = normalizeEquipId(equipId);
   return (slots ?? []).filter((slot) => {

@@ -22,6 +22,7 @@ import {
   BLK_SUPERHEAVY_ARMOR_LOCATIONS,
   BLK_VTOL_ARMOR_LOCATIONS,
 } from '@/types/formats/BlkFormat';
+import { entryAt } from '@/utils/indexed';
 
 /**
  * Armor names the dual-turret pair Turret / Turret 2; equipment blocks name the
@@ -42,7 +43,7 @@ const EQUIPMENT_BLOCK_TO_ARMOR_KEY: Readonly<Record<string, string>> = {
 export function blkEquipmentBlockLocation(blockName: string): string {
   const key = blockName.toLowerCase();
   return Object.hasOwn(EQUIPMENT_BLOCK_TO_ARMOR_KEY, key)
-    ? EQUIPMENT_BLOCK_TO_ARMOR_KEY[key]
+    ? entryAt(EQUIPMENT_BLOCK_TO_ARMOR_KEY, key)
     : blockName;
 }
 

@@ -37,6 +37,7 @@ import {
   isAerospaceOrCapitalUnitType,
 } from '@/utils/construction/aerospace/weightClass';
 import { getSavedVehicleWeightClass } from '@/utils/construction/vehicle/weightClass';
+import { itemAt } from '@/utils/indexed';
 import { unitTechFields } from '@/utils/unit/unitTechLabel';
 
 import { getFamilyForUnitType } from './unitLoaderService/definitionTypes';
@@ -311,7 +312,7 @@ export function resolveRevertFallbackMetadata(
     return DEFAULT_CUSTOM_UNIT_METADATA;
   }
   let effective =
-    priorVersions[0].version === 1
+    itemAt(priorVersions, 0).version === 1
       ? DEFAULT_CUSTOM_UNIT_METADATA
       : currentMetadata;
   const byVersion = new Map<number, CustomUnitMetadata>();

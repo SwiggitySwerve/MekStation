@@ -126,7 +126,7 @@ export function parseNumericRaw(
 ): number {
   const value = rawTags[key];
   if (Array.isArray(value)) {
-    return parseFloat(value[0]) || 0;
+    return parseFloat(String(value[0])) || 0;
   }
   return parseFloat(String(value)) || 0;
 }

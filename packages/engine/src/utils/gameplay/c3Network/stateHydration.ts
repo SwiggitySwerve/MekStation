@@ -114,11 +114,13 @@ export function hydrateC3NetworkStateFromGameState(
         // the slots folded from GameCreated and CriticalHitResolved.
         // Entity.java:7970-7975: active stealth armor leaves the network.
         operational:
+          unit !== undefined &&
           canUnitParticipateInC3(
             unit,
             member.role,
             manifestsByUnit?.get(member.entityId) ?? unit?.criticalSlotManifest,
-          ) && !isStealthArmorActive(unit),
+          ) &&
+          !isStealthArmorActive(unit),
         ecmDisrupted:
           resolveC3ECMDisruption([current], against).get(member.entityId) ??
           false,

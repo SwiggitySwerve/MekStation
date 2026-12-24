@@ -544,7 +544,7 @@ export abstract class AbstractUnitTypeHandler<T extends IBaseUnit = IBaseUnit> {
       const mappedType = BLK_UNIT_TYPE_MAP[rawType];
       if (
         mappedType === this.unitType ||
-        this.alternateUnitTypes.includes(mappedType)
+        this.alternateUnitTypes.some((type) => type === mappedType)
       ) {
         return true;
       }

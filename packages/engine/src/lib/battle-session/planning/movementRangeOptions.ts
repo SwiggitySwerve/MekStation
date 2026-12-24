@@ -1,13 +1,14 @@
-/**
- * One range hex for every way to move there: the best mode leads and the
- * others stay with it as `movementModeOptions`.
- */
 import type {
   IMovementRangeHex,
   IMovementRangeModeOption,
 } from '@/types/gameplay';
 
 import { MovementType } from '@/types/gameplay';
+/**
+ * One range hex for every way to move there: the best mode leads and the
+ * others stay with it as `movementModeOptions`.
+ */
+import { itemAt } from '@/utils/indexed';
 
 const MOVEMENT_TYPE_PRIORITY: Record<MovementType, number> = {
   [MovementType.Stationary]: 0,
@@ -69,7 +70,7 @@ export function withSameHexMovementOptions(
   candidates: readonly IMovementRangeHex[],
 ): IMovementRangeHex {
   const sorted = [...candidates].sort(compareMovementRangePrimary);
-  const primary = sorted[0];
+  const primary = itemAt(sorted, 0);
   if (sorted.length === 1) return primary;
   return {
     ...primary,

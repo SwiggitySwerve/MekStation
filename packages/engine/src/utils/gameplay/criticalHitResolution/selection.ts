@@ -1,3 +1,5 @@
+import { itemAt } from '@/utils/indexed';
+
 import type {
   CombatLocation,
   CriticalSlotManifest,
@@ -162,7 +164,7 @@ export function selectSlotFromLocation<T>(
     }
 
     const index = rollValue % slots.length;
-    const slot = slots[index];
+    const slot = itemAt(slots, index);
     if (isCandidate(slot)) {
       return slot;
     }

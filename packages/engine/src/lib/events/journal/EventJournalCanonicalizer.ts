@@ -143,9 +143,10 @@ function canonicalizeObject(value: object, ancestors: object[] | null): string {
   if (ancestors) assertPlainObject(value, keys.length);
   keys.sort();
   let text = '{';
-  for (let index = 0; index < keys.length; index += 1) {
-    const key = keys[index];
-    if (index > 0) text += ',';
+  let separator = '';
+  for (const key of keys) {
+    text += separator;
+    separator = ',';
     text += canonicalizeString(key);
     text += ':';
     text += canonicalize(
@@ -207,10 +208,11 @@ export function normalizeEntityRefsV1(
       compareUtf16(left.entityId, right.entityId) ||
       compareUtf16(left.role, right.role),
   );
-  for (let index = 1; index < sorted.length; index += 1) {
+  for (const [index, current] of sorted.entries()) {
+    // The first ref has no predecessor.
     const previous = sorted[index - 1];
-    const current = sorted[index];
     if (
+      previous &&
       current.entityType === previous.entityType &&
       current.entityId === previous.entityId &&
       current.role === previous.role

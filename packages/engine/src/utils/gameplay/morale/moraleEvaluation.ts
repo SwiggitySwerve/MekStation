@@ -86,17 +86,17 @@ export function deriveAllMoraleShifts(
   let priorState: IGameState | undefined;
   let folded = 0;
 
-  for (let i = 0; i < ordered.length; i++) {
-    const event = ordered[i];
+  for (const [i, event] of ordered.entries()) {
     if (!canShiftMorale(event, vitalCritCounted)) continue;
 
     // Morale shifts are evaluated against the state BEFORE this
     // event's own reducer runs — `UnitDestroyed` for a unit must still
     // be able to read that unit's side and heaviness.
     priorState ??= createInitialGameState(event.gameId);
-    for (; folded < i; folded++) {
-      priorState = applyEvent(priorState, ordered[folded]);
+    for (const earlier of ordered.slice(folded, i)) {
+      priorState = applyEvent(priorState, earlier);
     }
+    folded = i;
     const shifts = computeMoraleShifts(priorState, event, vitalCritCounted);
     for (const shift of shifts) {
       if (shift.delta === 0) continue;

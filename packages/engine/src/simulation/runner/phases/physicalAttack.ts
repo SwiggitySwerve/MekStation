@@ -15,6 +15,7 @@ import {
   type PhysicalAttackType,
 } from '@/utils/gameplay/physicalAttacks';
 import { unitAbilityIds } from '@/utils/gameplay/spaModifiers/canonicalize';
+import { entryAt } from '@/utils/indexed';
 
 import type { IAIPlayer } from '../../ai/IAIPlayer';
 import type { SeededRandom } from '../../core/SeededRandom';
@@ -100,7 +101,7 @@ export function runPhysicalAttackPhase(options: {
       first &&
       !options.early &&
       getAllowedPhysicalAttackCount(
-        unitAbilityIds(currentState.units[unitId]),
+        unitAbilityIds(entryAt(currentState.units, unitId)),
       ) > BASE_ALLOWED_PHYSICAL_ATTACKS
     ) {
       strike([first.attackType === 'punch' ? 'kick' : 'punch']);

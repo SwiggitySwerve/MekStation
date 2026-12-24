@@ -88,7 +88,7 @@ export function calculateGunneryClassModifier(
   if (!ability || !hasSPA(abilities, ability)) return null;
 
   return {
-    name: `Gunnery: ${category[0].toUpperCase()}${category.slice(1)}`,
+    name: `Gunnery: ${category.charAt(0).toUpperCase()}${category.slice(1)}`,
     value: -1,
     source: 'spa',
     description: `${category} specialization: -1`,

@@ -8,6 +8,7 @@ import {
   type IGameEvent,
   type IGameSession,
 } from '@/types/gameplay';
+import { entryAt } from '@/utils/indexed';
 import { logger } from '@/utils/logger';
 
 import type {
@@ -365,8 +366,10 @@ export function appendHeatSourcesAndDissipation(
     session.config.environmentalConditions,
     Object.values(totals).reduce((sum, amount) => sum + amount, 0),
   );
-  const currentHeatBeforeDissipation =
-    heatGeneratedSession.currentState.units[context.unitId].heat;
+  const currentHeatBeforeDissipation = entryAt(
+    heatGeneratedSession.currentState.units,
+    context.unitId,
+  ).heat;
   const newHeat = Math.max(
     0,
     currentHeatBeforeDissipation - breakdown.totalDissipation,

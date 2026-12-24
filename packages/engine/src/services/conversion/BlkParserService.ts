@@ -251,13 +251,14 @@ export class BlkParserService {
       Dropship: 'dropship',
       SpaceStation: 'spacestation',
     };
-    if (ut in unsupportedReasonMap) {
+    const unsupportedReason = unsupportedReasonMap[ut];
+    if (unsupportedReason !== undefined) {
       return {
         success: true,
         result: {
           kind: 'unsupported',
           data: {
-            reason: unsupportedReasonMap[ut],
+            reason: unsupportedReason,
             name: doc.name,
             blkUnitType: ut,
           },

@@ -362,7 +362,7 @@ export function matchSourceMounts<
           key === keys[index] &&
           (!sameFacing || item.isRearMounted === original.isRearMounted),
       );
-      if (match >= 0) matches[index] = current.splice(match, 1)[0].item;
+      if (match >= 0) matches[index] = current.splice(match, 1)[0]?.item;
     });
   }
   return matches;

@@ -5,6 +5,7 @@ import type { IResolveDamageResult } from '@/utils/gameplay/damage/types';
 import { INARC_EXPLOSIVE_DAMAGE } from '@/utils/gameplay/designatorMarkers';
 import { applyPhysicalEquipmentCriticalEvents } from '@/utils/gameplay/physicalAttacks/equipmentLifecycle';
 import { resolveLowProfileGlancingHit } from '@/utils/gameplay/quirkModifiers';
+import { entryAt } from '@/utils/indexed';
 
 export function applyHitLocationEdgePoints(
   currentState: IGameState,
@@ -13,7 +14,7 @@ export function applyHitLocationEdgePoints(
 ): IGameState {
   if (edgePointsRemaining === undefined) return currentState;
 
-  const target = currentState.units[targetId];
+  const target = entryAt(currentState.units, targetId);
   return {
     ...currentState,
     units: {
@@ -76,11 +77,12 @@ export function applyEquipmentCriticalEventsToState(
   targetId: string,
   criticalEvents: IResolveDamageResult['criticalEvents'],
 ): IGameState {
+  const target = entryAt(currentState.units, targetId);
   const targetAfterCriticals = applyPhysicalEquipmentCriticalEvents(
-    currentState.units[targetId],
+    target,
     criticalEvents,
   );
-  if (targetAfterCriticals === currentState.units[targetId]) {
+  if (targetAfterCriticals === target) {
     return currentState;
   }
 

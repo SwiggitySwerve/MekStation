@@ -8,6 +8,7 @@ import {
 } from '@/types/gameplay';
 import { consumeAmmo } from '@/utils/gameplay/ammoTracking';
 import { usableAMSAmmoState } from '@/utils/gameplay/amsEligibility';
+import { entryAt } from '@/utils/indexed';
 
 import type { IResolvedAMSInterception } from './weaponAttackAMS';
 
@@ -83,11 +84,13 @@ export function applyAMSInterceptionResult(options: {
       units: {
         ...currentState.units,
         [targetId]: {
-          ...currentState.units[targetId],
+          ...entryAt(currentState.units, targetId),
           ammoState: {
             ...ammoStateBefore,
-            [ammoResult.event.binId]:
-              ammoResult.updatedAmmoState[ammoResult.event.binId],
+            [ammoResult.event.binId]: entryAt(
+              ammoResult.updatedAmmoState,
+              ammoResult.event.binId,
+            ),
           },
         },
       },

@@ -3,7 +3,6 @@ import { STRUCTURE_POINTS_TABLE } from '@/types/construction/InternalStructureTy
 import {
   type IRecordSheetArmor,
   type ILocationArmor,
-  LOCATION_NAMES,
   LOCATION_ABBREVIATIONS,
 } from '@/types/printing';
 import { getMaxHeadArmor } from '@/utils/construction/armorCalculations/limits';
@@ -21,14 +20,14 @@ export function extractArmor(unit: IUnitConfig): IRecordSheetArmor {
 
   const baseLocations: ILocationArmor[] = [
     {
-      location: LOCATION_NAMES[MechLocation.HEAD],
+      location: MechLocation.HEAD,
       abbreviation: LOCATION_ABBREVIATIONS[MechLocation.HEAD],
       current: armor.allocation.head,
       // MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587, TestMek.java:685-692, Mek.java:7167-7169.
       maximum: getMaxHeadArmor(tonnage),
     },
     {
-      location: LOCATION_NAMES[MechLocation.CENTER_TORSO],
+      location: MechLocation.CENTER_TORSO,
       abbreviation: LOCATION_ABBREVIATIONS[MechLocation.CENTER_TORSO],
       current: armor.allocation.centerTorso,
       maximum: structurePoints.centerTorso * 2,
@@ -36,7 +35,7 @@ export function extractArmor(unit: IUnitConfig): IRecordSheetArmor {
       rearMaximum: structurePoints.centerTorso,
     },
     {
-      location: LOCATION_NAMES[MechLocation.LEFT_TORSO],
+      location: MechLocation.LEFT_TORSO,
       abbreviation: LOCATION_ABBREVIATIONS[MechLocation.LEFT_TORSO],
       current: armor.allocation.leftTorso,
       maximum: structurePoints.sideTorso * 2,
@@ -44,7 +43,7 @@ export function extractArmor(unit: IUnitConfig): IRecordSheetArmor {
       rearMaximum: structurePoints.sideTorso,
     },
     {
-      location: LOCATION_NAMES[MechLocation.RIGHT_TORSO],
+      location: MechLocation.RIGHT_TORSO,
       abbreviation: LOCATION_ABBREVIATIONS[MechLocation.RIGHT_TORSO],
       current: armor.allocation.rightTorso,
       maximum: structurePoints.sideTorso * 2,
@@ -85,31 +84,31 @@ export function extractArmor(unit: IUnitConfig): IRecordSheetArmor {
   } else if (mechType === 'tripod') {
     limbLocations = [
       {
-        location: LOCATION_NAMES[MechLocation.LEFT_ARM],
+        location: MechLocation.LEFT_ARM,
         abbreviation: LOCATION_ABBREVIATIONS[MechLocation.LEFT_ARM],
         current: armor.allocation.leftArm,
         maximum: structurePoints.arm * 2,
       },
       {
-        location: LOCATION_NAMES[MechLocation.RIGHT_ARM],
+        location: MechLocation.RIGHT_ARM,
         abbreviation: LOCATION_ABBREVIATIONS[MechLocation.RIGHT_ARM],
         current: armor.allocation.rightArm,
         maximum: structurePoints.arm * 2,
       },
       {
-        location: LOCATION_NAMES[MechLocation.LEFT_LEG],
+        location: MechLocation.LEFT_LEG,
         abbreviation: LOCATION_ABBREVIATIONS[MechLocation.LEFT_LEG],
         current: armor.allocation.leftLeg,
         maximum: structurePoints.leg * 2,
       },
       {
-        location: LOCATION_NAMES[MechLocation.RIGHT_LEG],
+        location: MechLocation.RIGHT_LEG,
         abbreviation: LOCATION_ABBREVIATIONS[MechLocation.RIGHT_LEG],
         current: armor.allocation.rightLeg,
         maximum: structurePoints.leg * 2,
       },
       {
-        location: LOCATION_NAMES[MechLocation.CENTER_LEG],
+        location: MechLocation.CENTER_LEG,
         abbreviation: LOCATION_ABBREVIATIONS[MechLocation.CENTER_LEG],
         current: armor.allocation.centerLeg ?? 0,
         maximum: structurePoints.leg * 2,
@@ -118,25 +117,25 @@ export function extractArmor(unit: IUnitConfig): IRecordSheetArmor {
   } else {
     limbLocations = [
       {
-        location: LOCATION_NAMES[MechLocation.LEFT_ARM],
+        location: MechLocation.LEFT_ARM,
         abbreviation: LOCATION_ABBREVIATIONS[MechLocation.LEFT_ARM],
         current: armor.allocation.leftArm,
         maximum: structurePoints.arm * 2,
       },
       {
-        location: LOCATION_NAMES[MechLocation.RIGHT_ARM],
+        location: MechLocation.RIGHT_ARM,
         abbreviation: LOCATION_ABBREVIATIONS[MechLocation.RIGHT_ARM],
         current: armor.allocation.rightArm,
         maximum: structurePoints.arm * 2,
       },
       {
-        location: LOCATION_NAMES[MechLocation.LEFT_LEG],
+        location: MechLocation.LEFT_LEG,
         abbreviation: LOCATION_ABBREVIATIONS[MechLocation.LEFT_LEG],
         current: armor.allocation.leftLeg,
         maximum: structurePoints.leg * 2,
       },
       {
-        location: LOCATION_NAMES[MechLocation.RIGHT_LEG],
+        location: MechLocation.RIGHT_LEG,
         abbreviation: LOCATION_ABBREVIATIONS[MechLocation.RIGHT_LEG],
         current: armor.allocation.rightLeg,
         maximum: structurePoints.leg * 2,

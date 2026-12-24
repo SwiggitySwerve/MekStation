@@ -9,6 +9,8 @@
 
 import type { IDiceRoll } from '@/types/gameplay';
 
+import { itemAt } from '@/utils/indexed';
+
 // =============================================================================
 // Dice Roller Types
 // =============================================================================
@@ -35,7 +37,7 @@ export function diceRollerFromD6(d6: D6Roller): DiceRoller {
 
 /** Single dice from a 2d6 roller: its own source, or the first of each pair. */
 export function d6RollerFromDice(diceRoller: DiceRoller): D6Roller {
-  return diceRoller.d6 ?? (() => diceRoller().dice[0]);
+  return diceRoller.d6 ?? (() => itemAt(diceRoller().dice, 0));
 }
 
 // =============================================================================
@@ -66,4 +68,9 @@ export function roll2d6(diceRoller: D6Roller = defaultD6Roller): IDiceRoll {
     isSnakeEyes: total === 2,
     isBoxcars: total === 12,
   };
+}
+
+/** The two dice of a 2d6 roll, in the order drawn, as a new pair. */
+export function dicePair(roll: IDiceRoll): [number, number] {
+  return [itemAt(roll.dice, 0), itemAt(roll.dice, 1)];
 }

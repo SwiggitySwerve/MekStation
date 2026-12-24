@@ -16,7 +16,12 @@
 
 import type { AerospaceArc } from '../../../types/unit/AerospaceInterfaces';
 
-import { defaultD6Roller, roll2d6, type D6Roller } from '../diceTypes';
+import {
+  defaultD6Roller,
+  dicePair,
+  roll2d6,
+  type D6Roller,
+} from '../diceTypes';
 import {
   AerospaceEventType,
   type AerospaceEvent,
@@ -176,7 +181,7 @@ export function resolveAerospaceCriticalHit(
     state: newState,
     rolled: true,
     rollTotal: roll.total,
-    dice: [roll.dice[0], roll.dice[1]],
+    dice: dicePair(roll),
     category,
     events,
   };

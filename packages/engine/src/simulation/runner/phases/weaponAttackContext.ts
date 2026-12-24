@@ -64,7 +64,9 @@ export function weaponPhaseEnemyUnits(options: {
   return allAIUnits.filter((aiEnemy) => {
     const enemy = state.units[aiEnemy.unitId];
     return (
-      !isUnavailableWeaponAttackTarget(enemy) && enemy.side !== attacker.side
+      enemy !== undefined &&
+      !isUnavailableWeaponAttackTarget(enemy) &&
+      enemy.side !== attacker.side
     );
   });
 }

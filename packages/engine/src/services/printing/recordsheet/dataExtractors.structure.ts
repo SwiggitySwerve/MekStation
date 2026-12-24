@@ -3,7 +3,6 @@ import { STRUCTURE_POINTS_TABLE } from '@/types/construction/InternalStructureTy
 import {
   type IRecordSheetStructure,
   type ILocationStructure,
-  LOCATION_NAMES,
   LOCATION_ABBREVIATIONS,
 } from '@/types/printing';
 import { getBattleMechLocationStructurePoints } from '@/utils/construction/armorCalculations/limits';
@@ -34,22 +33,22 @@ export function extractStructure(unit: IUnitConfig): IRecordSheetStructure {
 
   const baseLocations: ILocationStructure[] = [
     {
-      location: LOCATION_NAMES[MechLocation.HEAD],
+      location: MechLocation.HEAD,
       abbreviation: LOCATION_ABBREVIATIONS[MechLocation.HEAD],
       points: structurePoints.head,
     },
     {
-      location: LOCATION_NAMES[MechLocation.CENTER_TORSO],
+      location: MechLocation.CENTER_TORSO,
       abbreviation: LOCATION_ABBREVIATIONS[MechLocation.CENTER_TORSO],
       points: structurePoints.centerTorso,
     },
     {
-      location: LOCATION_NAMES[MechLocation.LEFT_TORSO],
+      location: MechLocation.LEFT_TORSO,
       abbreviation: LOCATION_ABBREVIATIONS[MechLocation.LEFT_TORSO],
       points: structurePoints.sideTorso,
     },
     {
-      location: LOCATION_NAMES[MechLocation.RIGHT_TORSO],
+      location: MechLocation.RIGHT_TORSO,
       abbreviation: LOCATION_ABBREVIATIONS[MechLocation.RIGHT_TORSO],
       points: structurePoints.sideTorso,
     },
@@ -83,27 +82,27 @@ export function extractStructure(unit: IUnitConfig): IRecordSheetStructure {
   } else if (mechType === 'tripod') {
     limbLocations = [
       {
-        location: LOCATION_NAMES[MechLocation.LEFT_ARM],
+        location: MechLocation.LEFT_ARM,
         abbreviation: LOCATION_ABBREVIATIONS[MechLocation.LEFT_ARM],
         points: structurePoints.arm,
       },
       {
-        location: LOCATION_NAMES[MechLocation.RIGHT_ARM],
+        location: MechLocation.RIGHT_ARM,
         abbreviation: LOCATION_ABBREVIATIONS[MechLocation.RIGHT_ARM],
         points: structurePoints.arm,
       },
       {
-        location: LOCATION_NAMES[MechLocation.LEFT_LEG],
+        location: MechLocation.LEFT_LEG,
         abbreviation: LOCATION_ABBREVIATIONS[MechLocation.LEFT_LEG],
         points: structurePoints.leg,
       },
       {
-        location: LOCATION_NAMES[MechLocation.RIGHT_LEG],
+        location: MechLocation.RIGHT_LEG,
         abbreviation: LOCATION_ABBREVIATIONS[MechLocation.RIGHT_LEG],
         points: structurePoints.leg,
       },
       {
-        location: LOCATION_NAMES[MechLocation.CENTER_LEG],
+        location: MechLocation.CENTER_LEG,
         abbreviation: LOCATION_ABBREVIATIONS[MechLocation.CENTER_LEG],
         points: structurePoints.leg,
       },
@@ -111,22 +110,22 @@ export function extractStructure(unit: IUnitConfig): IRecordSheetStructure {
   } else {
     limbLocations = [
       {
-        location: LOCATION_NAMES[MechLocation.LEFT_ARM],
+        location: MechLocation.LEFT_ARM,
         abbreviation: LOCATION_ABBREVIATIONS[MechLocation.LEFT_ARM],
         points: structurePoints.arm,
       },
       {
-        location: LOCATION_NAMES[MechLocation.RIGHT_ARM],
+        location: MechLocation.RIGHT_ARM,
         abbreviation: LOCATION_ABBREVIATIONS[MechLocation.RIGHT_ARM],
         points: structurePoints.arm,
       },
       {
-        location: LOCATION_NAMES[MechLocation.LEFT_LEG],
+        location: MechLocation.LEFT_LEG,
         abbreviation: LOCATION_ABBREVIATIONS[MechLocation.LEFT_LEG],
         points: structurePoints.leg,
       },
       {
-        location: LOCATION_NAMES[MechLocation.RIGHT_LEG],
+        location: MechLocation.RIGHT_LEG,
         abbreviation: LOCATION_ABBREVIATIONS[MechLocation.RIGHT_LEG],
         points: structurePoints.leg,
       },

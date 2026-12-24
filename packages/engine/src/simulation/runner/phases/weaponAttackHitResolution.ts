@@ -30,6 +30,7 @@ import { buildDefaultComponentDamageState } from '@/utils/gameplay/gameSessionAt
 import { determineHitLocation } from '@/utils/gameplay/hitLocation';
 import { getPrototypeCriticalHitModifier } from '@/utils/gameplay/quirkModifiers';
 import { criticalSlotsNow } from '@/utils/gameplay/weaponExplosion';
+import { entryAt } from '@/utils/indexed';
 
 import type { IWeapon } from '../../ai/types';
 
@@ -237,7 +238,7 @@ export function resolveWeaponHit(options: {
     [location],
   );
 
-  const targetBefore = currentState.units[targetId];
+  const targetBefore = entryAt(currentState.units, targetId);
   const { damage, targetHeat } = hitEffect(
     {
       weaponId: weapon.id,
@@ -389,7 +390,7 @@ export function resolveWeaponHit(options: {
     targetId,
     damageResultForCriticals.criticalEvents,
   );
-  const targetAfter = currentState.units[targetId];
+  const targetAfter = entryAt(currentState.units, targetId);
 
   const prevDamage = targetAfter.damageThisPhase ?? 0;
   currentState = {
@@ -532,7 +533,7 @@ export function resolveWeaponHit(options: {
     attackerId: unitId,
     targetId,
     damageResult: damageResultForCriticals,
-    target: currentState.units[targetId],
+    target: entryAt(currentState.units, targetId),
   });
 
   // Emit `UnitDestroyed` once if the shot killed the target, sourcing
@@ -544,7 +545,7 @@ export function resolveWeaponHit(options: {
     attackerId: unitId,
     targetId,
     targetWasDestroyed: targetBefore.destroyed,
-    targetIsDestroyed: currentState.units[targetId].destroyed,
+    targetIsDestroyed: entryAt(currentState.units, targetId).destroyed,
     damageResult: damageResultForCriticals,
     critUnitDestroyed,
     critDestructionCause,

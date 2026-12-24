@@ -7,6 +7,8 @@ import { sha256 as sha256Pure } from 'js-sha256';
 
 import type { IBaseEvent, IEventChunk } from '@/types/events';
 
+import { itemAt } from '@/utils/indexed';
+
 // =============================================================================
 // Deterministic JSON Serialization
 // =============================================================================
@@ -156,7 +158,7 @@ export function verifyChainIntegrity(
   }
 
   // First chunk should have null previousHash
-  if (chunks[0].previousHash !== null) {
+  if (itemAt(chunks, 0).previousHash !== null) {
     return {
       valid: false,
       brokenAtIndex: 0,
@@ -166,8 +168,8 @@ export function verifyChainIntegrity(
 
   // Verify chain links
   for (let i = 1; i < chunks.length; i++) {
-    const previousChunk = chunks[i - 1];
-    const currentChunk = chunks[i];
+    const previousChunk = itemAt(chunks, i - 1);
+    const currentChunk = itemAt(chunks, i);
 
     if (currentChunk.previousHash !== previousChunk.hash) {
       return {

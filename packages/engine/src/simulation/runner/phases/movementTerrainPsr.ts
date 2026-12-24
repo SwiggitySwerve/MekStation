@@ -16,6 +16,7 @@ import {
   type TerrainBearingMovementStep,
 } from '@/utils/gameplay/movement/terrainPsrTriggers';
 import { projectPsrTriggerTarget } from '@/utils/gameplay/pilotingSkillRolls/eventTargets';
+import { entryAt } from '@/utils/indexed';
 
 import { queuePendingPSR } from './physicalAttackPsr';
 
@@ -66,7 +67,7 @@ export function queueMovementTerrainPSRs(options: {
         units: {
           ...currentState.units,
           [unitId]: {
-            ...currentState.units[unitId],
+            ...entryAt(currentState.units, unitId),
             isStuck: true,
           },
         },

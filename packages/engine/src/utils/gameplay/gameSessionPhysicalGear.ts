@@ -1,7 +1,3 @@
-/**
- * What the gear of either unit adds to a resolved melee attack: spikes answer
- * the striker, and a retractable blade may break.
- */
 import type { IPhysicalAttackDeclaredPayload } from '@/types/gameplay';
 
 import {
@@ -10,6 +6,11 @@ import {
   type IGameSession,
   type IHexGrid,
 } from '@/types/gameplay';
+/**
+ * What the gear of either unit adds to a resolved melee attack: spikes answer
+ * the striker, and a retractable blade may break.
+ */
+import { entryAt } from '@/utils/indexed';
 
 import type { D6Roller } from './diceTypes';
 
@@ -72,7 +73,7 @@ export function appendSpikeRetaliation(
       d6Roller: options.d6Roller,
       damageResult: resolvePhysicalLocationDamage(
         session,
-        session.currentState.units[strikerId],
+        entryAt(session.currentState.units, strikerId),
         hurt.location,
         hurt.damage,
         options.d6Roller,
@@ -93,7 +94,8 @@ export function appendPushSpikeEvents(
   if (
     !result.hit ||
     payload.attackType !== 'push' ||
-    !hasWorkingSpikes(target?.criticalSlotManifest)
+    !target ||
+    !hasWorkingSpikes(target.criticalSlotManifest)
   ) {
     return session;
   }

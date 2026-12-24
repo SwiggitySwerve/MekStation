@@ -12,6 +12,7 @@ import {
   contractUnitToBVUnit,
   type IContractBVSource,
 } from '@/utils/construction/contractBVUnitAdapter';
+import { itemAt } from '@/utils/indexed';
 
 import type { IUnitDefinitionReference } from './definitionTypes';
 
@@ -159,7 +160,9 @@ export function tallyCapitalRows(
 }
 
 function transportRow(entry: string): ICapitalShipRow {
-  const [key, size, doors] = entry.split(':');
+  const fields = entry.split(':');
+  const key = itemAt(fields, 0);
+  const [, size, doors] = fields;
   const [label, unit] = BAYS[key.toLowerCase()] ?? [key, null];
   const parts = [
     unit && size ? `${Number(size).toLocaleString('en-US')} ${unit}` : '',

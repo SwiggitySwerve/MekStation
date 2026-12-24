@@ -177,27 +177,24 @@ export function hasAlreadyInterceptedIncomingAttack(input: {
   readonly targetId: string;
   readonly incomingWeaponId: string;
 }): boolean {
-  let startIndex = 0;
-  for (let i = input.events.length - 1; i >= 0; i -= 1) {
-    const event = input.events[i];
-    if (
-      event.turn === input.turn &&
-      event.type === GameEventType.AttackDeclared
-    ) {
-      const payload = event.payload as IAttackDeclaredPayload;
+  // Just after the last declaration of this shot, or 0 when there is none.
+  const startIndex =
+    input.events.findLastIndex((event) => {
       if (
+        event.turn !== input.turn ||
+        event.type !== GameEventType.AttackDeclared
+      ) {
+        return false;
+      }
+      const payload = event.payload as IAttackDeclaredPayload;
+      return (
         payload.attackerId === input.attackerId &&
         payload.targetId === input.targetId &&
         payload.weapons.includes(input.incomingWeaponId)
-      ) {
-        startIndex = i + 1;
-        break;
-      }
-    }
-  }
+      );
+    }) + 1;
 
-  for (let i = startIndex; i < input.events.length; i += 1) {
-    const event = input.events[i];
+  for (const event of input.events.slice(startIndex)) {
     if (
       event.turn !== input.turn ||
       event.type !== GameEventType.AMSInterception

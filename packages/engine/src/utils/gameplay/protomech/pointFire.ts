@@ -12,7 +12,12 @@
  * fight on their own in the default MVP.
  */
 
-import { type D6Roller, defaultD6Roller, roll2d6 } from '../diceTypes';
+import {
+  type D6Roller,
+  defaultD6Roller,
+  dicePair,
+  roll2d6,
+} from '../diceTypes';
 import { type ProtoEvent, ProtoEventType } from './events';
 
 // =============================================================================
@@ -157,10 +162,7 @@ export function resolveProtoPointAttack(
   diceRoller: D6Roller = defaultD6Roller,
 ): IProtoPointAttackResult {
   const rolled = roll2d6(diceRoller);
-  return resolveProtoPointAttackFromRoll(input, [
-    rolled.dice[0],
-    rolled.dice[1],
-  ]);
+  return resolveProtoPointAttackFromRoll(input, dicePair(rolled));
 }
 
 // =============================================================================

@@ -14,6 +14,7 @@ import { normalizeLocation } from '@/utils/gameplay/criticalHitResolution/manife
 import { applyEvent } from '@/utils/gameplay/gameState';
 import { stampFoldRevision } from '@/utils/gameplay/gameState/foldRevision';
 import { type IUnitFall, unitFallEvents } from '@/utils/gameplay/unitFall';
+import { entryAt } from '@/utils/indexed';
 
 /** What the runner keeps beside its state and a fall needs to read. */
 export interface IRunnerFallContext {
@@ -67,11 +68,12 @@ export function applyRunnerCombatLog(
   events.push(...written);
   const after = written.map(onTorsoSlots).reduce(applyEvent, before);
 
-  const nextManifest = after.units[unitId].criticalSlotManifest;
+  const writtenUnit = entryAt(after.units, unitId);
+  const nextManifest = writtenUnit.criticalSlotManifest;
   if (nextManifest) manifestsByUnit?.set(unitId, nextManifest);
   if (unit.criticalSlotManifest || !manifest) return after;
   // The side table owns this unit's slots; keep the copy out of its state.
-  const { criticalSlotManifest: _slots, ...landed } = after.units[unitId];
+  const { criticalSlotManifest: _slots, ...landed } = writtenUnit;
   return { ...after, units: { ...after.units, [unitId]: landed } };
 }
 

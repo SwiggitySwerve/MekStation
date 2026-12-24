@@ -1,6 +1,6 @@
 import type { Facing, IHexCoordinate } from '@/types/gameplay';
 
-import { AXIAL_DIRECTION_DELTAS } from '@/types/gameplay';
+import { AXIAL_DIRECTION_DELTAS, FACINGS } from '@/types/gameplay';
 
 import type { IGroundTurnRules } from './groundTurnRules';
 
@@ -14,10 +14,10 @@ export function facingForHexTransition(
 ): Facing | null {
   const dq = to.q - from.q;
   const dr = to.r - from.r;
-  for (let i = 0; i < AXIAL_DIRECTION_DELTAS.length; i++) {
-    const delta = AXIAL_DIRECTION_DELTAS[i];
+  for (const facing of FACINGS) {
+    const delta = AXIAL_DIRECTION_DELTAS[facing];
     if (delta.q === dq && delta.r === dr) {
-      return i as Facing;
+      return facing;
     }
   }
   return null;

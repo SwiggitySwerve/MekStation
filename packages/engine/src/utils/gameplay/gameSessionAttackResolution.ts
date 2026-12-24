@@ -6,6 +6,7 @@ import {
   type IGameSession,
   type IHexGrid,
 } from '@/types/gameplay';
+import { entryAt } from '@/utils/indexed';
 import { logger } from '@/utils/logger';
 
 import type { ILiveWeaponCandidate } from './attackLegality';
@@ -181,8 +182,11 @@ function processDeclaration(
     let spendRound: (() => void) | undefined;
     // Shots of the mode, cut to the rounds left (UltraWeaponHandler.java:78-84).
     let shotsFired = shotsOfMode(weaponData.mode);
-    const attackerStateForAmmo = currentSession.currentState.units[attackerId];
-    const ammoState = attackerStateForAmmo?.ammoState ?? {};
+    const attackerStateForAmmo = entryAt(
+      currentSession.currentState.units,
+      attackerId,
+    );
+    const ammoState = attackerStateForAmmo.ammoState ?? {};
     const personal = platoonAmmunition(attackerStateForAmmo, {
       id: weaponId,
       name: weaponName,
@@ -203,7 +207,8 @@ function processDeclaration(
         roundsPerShot(weaponId, weaponName) * shotsFired,
         weaponId,
       );
-      if (!drawn.length) {
+      const [firstDrawn] = drawn;
+      if (!firstDrawn) {
         const invalidSequence = currentSession.events.length;
         const { turn: invalidTurn } = currentSession.currentState;
         currentSession = appendEvent(
@@ -243,7 +248,7 @@ function processDeclaration(
             ),
           );
         }
-        ammoBinIdForResolved = drawn[0].event.binId;
+        ammoBinIdForResolved = firstDrawn.event.binId;
       };
     }
     const firesOnMiss = missSpendsAmmoAndHeat(weaponId, weaponName);
@@ -348,8 +353,8 @@ function processDeclaration(
     const { turn } = currentSession.currentState;
 
     const { units } = sessionCombatState(currentSession);
-    const attackerState = units[attackerId];
-    const targetState = units[shotTargetId];
+    const attackerState = entryAt(units, attackerId);
+    const targetState = entryAt(units, shotTargetId);
     const firingArc = calculateFiringArc(
       attackerState.position,
       targetState.position,
@@ -408,7 +413,10 @@ function processDeclaration(
             {
               ...shot,
               session: board,
-              targetState: sessionCombatState(board).units[shotTargetId],
+              targetState: entryAt(
+                sessionCombatState(board).units,
+                shotTargetId,
+              ),
             },
             prepared,
           ),
@@ -478,7 +486,7 @@ function queueHeavyGaussRecoil(
   attackerId: string,
   weaponName: string,
 ): IGameSession {
-  const attacker = session.currentState.units[attackerId];
+  const attacker = entryAt(session.currentState.units, attackerId);
   const psr = heavyGaussRecoilPsr(attacker, weaponName);
   if (!psr) return session;
   return appendEvent(

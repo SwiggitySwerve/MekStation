@@ -14,7 +14,7 @@ import type {
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { computeFlankMP } from '@/utils/construction/vehicle/engine';
 
-import { type D6Roller, roll2d6 } from './diceTypes';
+import { type D6Roller, dicePair, roll2d6 } from './diceTypes';
 
 // =============================================================================
 // Motive-Damage Table
@@ -30,8 +30,8 @@ export function rollMotiveDamage(
   modifier: number,
   cruiseMP: number,
 ): IMotiveDamageRollResult {
-  const { dice } = roll2d6(diceRoller);
-  return motiveDamageFromRoll([dice[0], dice[1]], modifier, cruiseMP);
+  const dice = dicePair(roll2d6(diceRoller));
+  return motiveDamageFromRoll(dice, modifier, cruiseMP);
 }
 
 /**

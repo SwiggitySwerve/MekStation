@@ -10,6 +10,7 @@ import {
   type IGameSession,
   PSRTrigger,
 } from '@/types/gameplay';
+import { entryAt } from '@/utils/indexed';
 
 import type { CriticalHitEvent } from './criticalHitResolution/types';
 import type { D6Roller } from './diceTypes';
@@ -261,7 +262,10 @@ export function emitDamageCriticalEvents(input: {
       });
       if (currentSession !== beforeExplosions) {
         // Explosions can score criticals of their own; carry those forward.
-        const exploded = currentSession.currentState.units[input.targetId];
+        const exploded = entryAt(
+          currentSession.currentState.units,
+          input.targetId,
+        );
         manifest = exploded.criticalSlotManifest ?? manifest;
         targetComponentDamage =
           exploded.componentDamage ?? targetComponentDamage;
@@ -332,7 +336,7 @@ export function emitDamageCriticalEvents(input: {
     damageResult: withBufferedFeedback({
       damageResult: input.damageResult,
       before: input.targetStateForDamage,
-      now: currentSession.currentState.units[input.targetId],
+      now: entryAt(currentSession.currentState.units, input.targetId),
       criticalEvents: slotHits,
       roller: input.d6Roller,
     }),

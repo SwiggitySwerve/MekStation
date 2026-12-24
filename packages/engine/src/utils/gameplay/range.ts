@@ -9,6 +9,7 @@ import {
   RangeBracket,
   RANGE_BRACKET_DEFINITIONS,
 } from '@/types/gameplay';
+import { itemAt } from '@/utils/indexed';
 
 import { hexDistance } from './hexMath';
 
@@ -128,7 +129,7 @@ const BRACKET_ORDER: readonly RangeBracket[] = [
 
 export function nextBracketOut(bracket: RangeBracket): RangeBracket {
   const index = BRACKET_ORDER.indexOf(bracket);
-  return BRACKET_ORDER[Math.min(index + 1, BRACKET_ORDER.length - 1)];
+  return itemAt(BRACKET_ORDER, Math.min(index + 1, BRACKET_ORDER.length - 1));
 }
 
 /**

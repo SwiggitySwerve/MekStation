@@ -22,6 +22,7 @@ import type {
 } from '@/types/gameplay';
 
 import { type D6Roller, defaultD6Roller } from '@/utils/gameplay/diceTypes';
+import { itemAt } from '@/utils/indexed';
 
 // =============================================================================
 // §1 — Squad state helpers
@@ -180,7 +181,7 @@ export function allocateSquadDamage(
     }
 
     // Apply 1 damage point to the trooper.
-    const trooper = troopers[trooperIndex];
+    const trooper = itemAt(troopers, trooperIndex);
     trooper.armorRemaining = Math.max(0, trooper.armorRemaining - 1);
 
     // Kill the trooper when armor is exhausted.
@@ -238,15 +239,15 @@ function selectAliveTrooper(
   for (let attempt = 0; attempt < 100; attempt++) {
     const roll = rng(); // 1–6
     const idx = roll - 1;
-    if (idx < troopers.length && troopers[idx].alive) {
+    if (idx < troopers.length && itemAt(troopers, idx).alive) {
       return { trooperIndex: idx, roll };
     }
   }
 
   // Fallback: linear scan for the first alive trooper (deterministic safety).
   // Synthesize the matching raw roll so crit confirmation stays well-defined.
-  for (let j = 0; j < troopers.length; j++) {
-    if (troopers[j].alive) return { trooperIndex: j, roll: j + 1 };
+  for (const [j, trooper] of troopers.entries()) {
+    if (trooper.alive) return { trooperIndex: j, roll: j + 1 };
   }
 
   return null;

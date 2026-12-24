@@ -13,6 +13,7 @@ import {
   type ICriticalSlotIssue,
   UnitValidationSeverity,
 } from '@/types/validation/UnitValidationInterfaces';
+import { itemAt } from '@/utils/indexed';
 
 import type { ArmActuatorConfig } from './topology';
 
@@ -185,7 +186,9 @@ export function getEquipmentSlotIssues(
         } else occupants.set(key, item);
       }
       const sorted = [...slots].sort((a, b) => a - b);
-      if (sorted.some((index, i) => i > 0 && index !== sorted[i - 1] + 1))
+      if (
+        sorted.some((index, i) => i > 0 && index !== itemAt(sorted, i - 1) + 1)
+      )
         add(item, `${item.name} needs contiguous slots in ${partLocation}.`);
     }
   }

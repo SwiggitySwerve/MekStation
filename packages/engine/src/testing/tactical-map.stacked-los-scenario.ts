@@ -15,6 +15,7 @@ import {
   TokenUnitType,
 } from '@/types/gameplay';
 import { deriveCombatRangeHexes } from '@/utils/gameplay/combatProjection';
+import { entryAt } from '@/utils/indexed';
 
 import {
   requireCombatProjection,
@@ -79,13 +80,13 @@ export const tacticalMapStackedLosCombatState: IGameState = {
   ...tacticalMapCombatState,
   units: {
     attacker: {
-      ...tacticalMapCombatState.units.attacker,
+      ...entryAt(tacticalMapCombatState.units, 'attacker'),
       position: tacticalMapStackedLosAttackerHex,
       facing: Facing.Southeast,
       movementThisTurn: MovementType.Stationary,
     },
     [tacticalMapStackedLosTargetId]: {
-      ...tacticalMapCombatState.units['blocked-target'],
+      ...entryAt(tacticalMapCombatState.units, 'blocked-target'),
       id: tacticalMapStackedLosTargetId,
       side: GameSide.Opponent,
       position: tacticalMapStackedLosTargetHex,

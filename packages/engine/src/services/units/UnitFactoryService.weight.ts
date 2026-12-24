@@ -110,7 +110,12 @@ function hasCompletePatchworkArmorMap(
   }
 
   for (const location of armorLocationsForConfiguration(configuration)) {
-    if (allocation[location] > 0 && !resolvedLocations.has(location)) {
+    const points = allocation[location];
+    if (
+      points !== undefined &&
+      points > 0 &&
+      !resolvedLocations.has(location)
+    ) {
       return false;
     }
   }

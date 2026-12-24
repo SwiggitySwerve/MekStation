@@ -399,7 +399,10 @@ export const BREAKTHROUGH_TEMPLATE: IScenarioTemplate = {
 /**
  * All available scenario templates.
  */
-export const SCENARIO_TEMPLATES: readonly IScenarioTemplate[] = [
+export const SCENARIO_TEMPLATES: readonly [
+  IScenarioTemplate,
+  ...IScenarioTemplate[],
+] = [
   STANDUP_FIGHT_TEMPLATE,
   BASE_ASSAULT_TEMPLATE,
   DEFENSIVE_HOLD_TEMPLATE,

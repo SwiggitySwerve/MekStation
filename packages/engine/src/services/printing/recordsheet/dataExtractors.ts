@@ -12,7 +12,6 @@ import {
   type ILocationCriticals,
   type IRecordSheetCriticalSlot,
   LOCATION_ABBREVIATIONS,
-  LOCATION_NAMES,
 } from '@/types/printing';
 import { composeUnitName } from '@/utils/unit/composeUnitName';
 
@@ -178,7 +177,7 @@ export function extractCriticals(
     }
 
     return {
-      location: LOCATION_NAMES[loc],
+      location: loc,
       abbreviation: LOCATION_ABBREVIATIONS[loc],
       slots,
     };

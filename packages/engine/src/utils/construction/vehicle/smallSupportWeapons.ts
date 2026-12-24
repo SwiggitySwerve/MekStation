@@ -1,3 +1,5 @@
+import { entryAt } from '@/utils/indexed';
+
 import { hasNativeWeaponBVFlag } from '../equipmentBV/nativeWeaponFlags';
 import { getNativeEquipmentLookupToken } from '../equipmentBV/normalization';
 import { SOURCE_LOOKUP_ALIASES } from '../equipmentBV/sourceLookupAliases';
@@ -8,7 +10,7 @@ import { getMountSourceSize } from './variableEquipmentMass';
 // native name also matches a battle-armor item. Within a small support
 // vehicle, resolve both the BLK spelling and its converted slug as infantry.
 // An explicit battle-armor ID must still fail support-vehicle admission.
-const INFANTRY_LIGHT_MG = SOURCE_LOOKUP_ALIASES['machine-gun-light'];
+const INFANTRY_LIGHT_MG = entryAt(SOURCE_LOOKUP_ALIASES, 'machine-gun-light');
 export function smallSupportEquipmentId(sourceId: string): string {
   const token = getNativeEquipmentLookupToken(sourceId);
   return token === 'machine gun (light)' || token === 'machine-gun-light'

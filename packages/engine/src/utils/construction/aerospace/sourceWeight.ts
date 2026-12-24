@@ -7,6 +7,7 @@ import {
   getEngineDefinition,
 } from '@/types/construction/EngineType';
 import { isClanTechLevel } from '@/types/formats/ArmorTechSide';
+import { itemAt } from '@/utils/indexed';
 import {
   ceilToHalfTon as half,
   isValidWeight,
@@ -299,7 +300,9 @@ export function resolveAerospaceSourceWeight(
         .replace(/^(?:(?:\(R\)|\(B\))\s*)+/i, '')
         .replace(/^(?:r-|b-)+/i, '')
         .replace(/:OMNI$/i, '');
-      const [name, quantity] = cleaned.split(':'),
+      const parts = cleaned.split(':'),
+        name = itemAt(parts, 0),
+        quantity = parts[1],
         lower = name.toLowerCase(),
         entry = getEquipmentEntry(name);
       let mass = 0,

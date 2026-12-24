@@ -35,6 +35,7 @@ import {
   floodSearchSpace,
 } from '@/utils/gameplay/movement/pathfinding';
 import { TurnAwareGroundSearch } from '@/utils/gameplay/movement/turnAwareGroundSearch';
+import { itemAt } from '@/utils/indexed';
 
 import type { IBotBehavior, IMove } from './types';
 
@@ -299,7 +300,7 @@ export function enrichScoreContext(
     };
   }
 
-  const movementType = moves[0].movementType;
+  const movementType = itemAt(moves, 0).movementType;
   const capability = ctx.capability ?? deriveCapability(moves, movementType);
   const pathByDestination = findAllPaths(
     ctx.grid,

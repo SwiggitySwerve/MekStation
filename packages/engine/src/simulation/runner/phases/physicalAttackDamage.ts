@@ -38,6 +38,7 @@ import {
 import { applyPhysicalEquipmentCriticalEvents } from '@/utils/gameplay/physicalAttacks/equipmentLifecycle';
 import { spikedBlow } from '@/utils/gameplay/physicalAttacks/spikes';
 import { criticalSlotsNow } from '@/utils/gameplay/weaponExplosion';
+import { entryAt } from '@/utils/indexed';
 
 import { applyNativeRunnerEvents } from '../SimulationRunner.nativeUnits';
 import { emitPhysicalCriticalEvents } from './physicalAttackCriticalEvents';
@@ -70,17 +71,13 @@ export function applyPhysicalDamageClusters(options: {
   spikes?: ISpikedCluster;
 }): IGameState {
   let currentState = options.state;
-  for (let i = 0; i < options.clusters.length; i++) {
-    const native = applyNativeMeleeDamage(
-      options,
-      currentState,
-      options.clusters[i],
-    );
+  for (const [i, cluster] of options.clusters.entries()) {
+    const native = applyNativeMeleeDamage(options, currentState, cluster);
     if (native) {
       currentState = native;
       continue;
     }
-    const unit = currentState.units[options.unitId];
+    const unit = entryAt(currentState.units, options.unitId);
     const { location, edge } =
       i === 0 && options.firstHitLocation
         ? { location: options.firstHitLocation, edge: options.firstHitEdge }
@@ -105,7 +102,7 @@ export function applyPhysicalDamageClusters(options: {
     const spiked = applySpikeRetaliation(
       { ...options, state: currentState },
       location,
-      options.clusters[i],
+      cluster,
     );
     currentState = applyPhysicalDamage({
       edge,
@@ -191,7 +188,7 @@ function applyNativeMeleeDamage(
 ): IGameState | undefined {
   const { events, unitId } = options;
   const targetState = state.units[unitId];
-  if (!hasNativeHitTable(targetState)) return undefined;
+  if (!targetState || !hasNativeHitTable(targetState)) return undefined;
   if (targetState.destroyed) return state;
   const attackerId = options.sourceUnitId ?? unitId;
   const opening = events[0];
@@ -360,8 +357,8 @@ function explodeAmmunition(
 ): IGameState {
   const { events, gameId, sourceUnitId, state, unitId } = options;
   const after = applyPhysicalAmmoExplosions({ ...options, criticalEvents });
-  const unit = after.units[unitId];
-  if (unit.destroyed && !state.units[unitId].destroyed) {
+  const unit = entryAt(after.units, unitId);
+  if (unit.destroyed && !entryAt(state.units, unitId).destroyed) {
     appendUnitDestroyedEvent({
       events,
       gameId,

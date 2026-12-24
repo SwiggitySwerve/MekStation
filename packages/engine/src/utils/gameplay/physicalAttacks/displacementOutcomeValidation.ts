@@ -81,7 +81,6 @@ function chooseBreakGrappleDestination(options: {
     });
   }
 
-  if (candidates.length === 0) return null;
   candidates.sort((a, b) => {
     const scoreDelta = options.preferDangerous
       ? b.score - a.score
@@ -89,7 +88,8 @@ function chooseBreakGrappleDestination(options: {
     if (scoreDelta !== 0) return scoreDelta;
     return a.facing - b.facing;
   });
-  return candidates[0].coord;
+  const [best] = candidates;
+  return best ? best.coord : null;
 }
 
 function appendAttackerFollowThrough(

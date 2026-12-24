@@ -4,6 +4,7 @@ import type { ISerializedEquipment } from '@/types/unit/UnitSerialization';
 import { ARMOR_IDENTITY_ROWS } from '@/types/formats/ArmorIdentity';
 import armorCodes from '@/types/formats/blk-armor-codes.json';
 import vocabulary from '@/types/formats/mtf-component-vocabulary.json';
+import { entryAt, itemAt } from '@/utils/indexed';
 
 import {
   type MtfLine,
@@ -31,6 +32,11 @@ const ENGINE_NAMES = [
   ['battery', 'BATTERY', 'Battery Engine'],
 ] as const;
 
+/** The `cockpitOrder` rows of the shared vocabulary as [full, short] pairs. */
+const COCKPIT_ORDER = vocabulary.cockpitOrder.map(
+  (row) => [itemAt(row, 0), itemAt(row, 1)] as const,
+);
+
 /** Exact native critical-system identities, separate from equipment aliases.
  * Bare tokens only: critical-cell decorations belong to parseCriticalSlotToken.
  */
@@ -41,7 +47,7 @@ export const MTF_CRITICAL_SLOT_SYSTEM_NAMES: readonly string[] = [
   ...vocabulary.criticalSlotSystems,
   ...ENGINE_NAMES.map(([, , name]) => name),
   ...GYRO_SYSTEM_NAMES,
-  ...vocabulary.cockpitOrder.map(([name]) => name),
+  ...COCKPIT_ORDER.map(([name]) => name),
 ];
 const criticalSystemIdentities = new Map(
   MTF_CRITICAL_SLOT_SYSTEM_NAMES.map((name) => [
@@ -53,7 +59,7 @@ for (const [, , name] of ENGINE_NAMES)
   criticalSystemIdentities.set(name.toLowerCase(), 'engine');
 for (const name of GYRO_SYSTEM_NAMES)
   criticalSystemIdentities.set(name.toLowerCase(), 'gyro');
-for (const [name] of vocabulary.cockpitOrder)
+for (const [name] of COCKPIT_ORDER)
   criticalSystemIdentities.set(name.toLowerCase(), 'cockpit');
 
 /** Exact native system identity, including actuator and component-name aliases. */
@@ -108,11 +114,11 @@ const ARMOR_NAMES = ARMOR_MTF_ROWS.flatMap(({ tag, mtf }) =>
 const ENGINE_PARSE_NAMES: Record<string, string> = Object.fromEntries(
   ENGINE_NAMES.map(([name, type]) => [name, type]),
 );
-ENGINE_PARSE_NAMES['fuel-cell'] = ENGINE_PARSE_NAMES['fuel cell'];
+ENGINE_PARSE_NAMES['fuel-cell'] = entryAt(ENGINE_PARSE_NAMES, 'fuel cell');
 const ARMOR_PARSE_NAMES: Record<string, string> = Object.fromEntries(
   ARMOR_NAMES.map(([name, type]) => [name, type]),
 );
-ARMOR_PARSE_NAMES[''] = ARMOR_PARSE_NAMES.standard;
+ARMOR_PARSE_NAMES[''] = entryAt(ARMOR_PARSE_NAMES, 'standard');
 
 const ENGINE_EXPORT_NAMES: Record<string, string> = Object.fromEntries(
   ENGINE_NAMES.map(([, type, name]) => [type, name]),
@@ -150,12 +156,12 @@ export function formatEngineType(type: string): string {
     ENGINE_EXPORT_ALIASES,
     type,
   )
-    ? ENGINE_EXPORT_ALIASES[type]
+    ? entryAt(ENGINE_EXPORT_ALIASES, type)
     : type;
   if (!Object.prototype.hasOwnProperty.call(ENGINE_EXPORT_NAMES, canonical)) {
     throw new Error(`Unsupported MTF engine identity: ${type}`);
   }
-  return ENGINE_EXPORT_NAMES[canonical];
+  return entryAt(ENGINE_EXPORT_NAMES, canonical);
 }
 
 export function formatArmorType(type: string): string {
@@ -163,12 +169,12 @@ export function formatArmorType(type: string): string {
     ARMOR_EXPORT_ALIASES,
     type,
   )
-    ? ARMOR_EXPORT_ALIASES[type]
+    ? entryAt(ARMOR_EXPORT_ALIASES, type)
     : type;
   if (!Object.prototype.hasOwnProperty.call(ARMOR_EXPORT_NAMES, canonical)) {
     throw new Error(`Unsupported MTF armor identity: ${type}`);
   }
-  return ARMOR_EXPORT_NAMES[canonical];
+  return entryAt(ARMOR_EXPORT_NAMES, canonical);
 }
 
 function lookup(table: Readonly<Record<string, string>>, name: string) {
@@ -193,7 +199,7 @@ export function parseUnlocatedEquipment(
   for (const line of lines) {
     const match = /^nocrit:([^:]+)(?::\s*(?:none)?)?$/i.exec(line);
     if (!match) continue;
-    const id = unlocatedIds.get(match[1].trim().toLowerCase());
+    const id = unlocatedIds.get(itemAt(match, 1).trim().toLowerCase());
     if (id) equipment.push({ id, location: 'Unallocated' });
   }
   return equipment;
@@ -235,7 +241,7 @@ export function mapCockpitType(cockpit: string): IMappedComponent {
   const name = cockpit.trim();
   const standard = vocabulary.cockpit['Standard Cockpit'];
   if (!name) return { type: standard };
-  const order = vocabulary.cockpitOrder;
+  const order = COCKPIT_ORDER;
   let index = order.findIndex(
     ([full, short]) => name === full || name === short,
   );
@@ -245,9 +251,11 @@ export function mapCockpitType(cockpit: string): IMappedComponent {
     );
   }
   if (index < 0) return { type: standard, defaulted: true };
-  const identity = lookup(vocabulary.cockpit, order[index][0]);
+  const identity = lookup(vocabulary.cockpit, itemAt(order, index)[0]);
   if (!identity) {
-    throw new Error(`MTF vocabulary has no identity for ${order[index][0]}`);
+    throw new Error(
+      `MTF vocabulary has no identity for ${itemAt(order, index)[0]}`,
+    );
   }
   return { type: identity };
 }
@@ -340,12 +348,15 @@ export function mapEngineType(engineType: string): string {
     .trim()
     .replace(/\s+/g, ' ');
   if (normalized === 'xl')
-    return ENGINE_PARSE_NAMES[lower.includes('clan') ? 'xl clan' : 'xl'];
+    return entryAt(
+      ENGINE_PARSE_NAMES,
+      lower.includes('clan') ? 'xl clan' : 'xl',
+    );
   const types = ENGINE_PARSE_NAMES;
   if (Object.prototype.hasOwnProperty.call(types, normalized))
-    return types[normalized];
+    return entryAt(types, normalized);
   if (!normalized && /\bfusion\b/.test(lower))
-    return ENGINE_PARSE_NAMES.standard;
+    return entryAt(ENGINE_PARSE_NAMES, 'standard');
   return `UNSUPPORTED_ENGINE:${engineType}`;
 }
 

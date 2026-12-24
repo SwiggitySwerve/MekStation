@@ -114,7 +114,9 @@ export function tacticalMapWeapon(params: {
 
 export function tacticalMapUnitWeapons(
   ...weapons: readonly IWeaponStatus[]
-): Record<string, readonly IWeaponStatus[]> {
+): Record<string, readonly IWeaponStatus[]> & {
+  readonly attacker: readonly IWeaponStatus[];
+} {
   return { attacker: weapons };
 }
 

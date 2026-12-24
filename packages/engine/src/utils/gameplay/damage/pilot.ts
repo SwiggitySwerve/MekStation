@@ -1,3 +1,5 @@
+import { itemAt } from '@/utils/indexed';
+
 import type { D6Roller } from '../diceTypes';
 import type {
   IPilotDamageResultWithState,
@@ -53,7 +55,7 @@ const CONSCIOUSNESS_TARGETS = [3, 5, 7, 10, 11] as const;
  */
 export function consciousnessTargetForHits(totalHits: number): number {
   const index = Math.min(totalHits, CONSCIOUSNESS_TARGETS.length) - 1;
-  return CONSCIOUSNESS_TARGETS[Math.max(0, index)];
+  return itemAt(CONSCIOUSNESS_TARGETS, Math.max(0, index));
 }
 
 function getConsciousnessTarget(

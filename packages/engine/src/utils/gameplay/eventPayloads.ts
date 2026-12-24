@@ -251,12 +251,7 @@ export function getLastEventOfType<T extends GameEventType>(
   events: readonly IGameEvent[],
   type: T,
 ): IGameEvent | null {
-  for (let i = events.length - 1; i >= 0; i--) {
-    if (events[i].type === type) {
-      return events[i];
-    }
-  }
-  return null;
+  return events.findLast((event) => event.type === type) ?? null;
 }
 
 /**

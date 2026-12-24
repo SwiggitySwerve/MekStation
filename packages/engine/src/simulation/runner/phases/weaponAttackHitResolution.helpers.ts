@@ -12,6 +12,7 @@ import { roundsPerShot } from '@/utils/gameplay/clusterWeapons';
 import { phaseDamageField, type resolveDamage } from '@/utils/gameplay/damage';
 import { canFall } from '@/utils/gameplay/movement/terrainPsrTriggers';
 import { checkPhaseDamagePSR } from '@/utils/gameplay/pilotingSkillRolls';
+import { entryAt } from '@/utils/indexed';
 
 import type { IWeapon } from '../../ai/types';
 
@@ -119,7 +120,7 @@ export function consumeWeaponAmmo(options: {
   let { currentState } = options;
   if (options.ammoSpent) return currentState;
 
-  const attackerForAmmo = currentState.units[attackerId];
+  const attackerForAmmo = entryAt(currentState.units, attackerId);
   const ammoStateBefore = attackerForAmmo.ammoState;
   const personal = platoonAmmunition(attackerForAmmo, weapon);
   if (personal === 'personal') return currentState;
@@ -143,7 +144,7 @@ export function consumeWeaponAmmo(options: {
         units: {
           ...currentState.units,
           [attackerId]: {
-            ...currentState.units[attackerId],
+            ...entryAt(currentState.units, attackerId),
             ammoState: updatedAmmoState,
           },
         },
@@ -221,8 +222,7 @@ export function emitDamageChainEvents(options: {
   } = options;
 
   const locationDamages = damageResult.result.locationDamages;
-  for (let i = 0; i < locationDamages.length; i++) {
-    const locDmg = locationDamages[i];
+  for (const [i, locDmg] of locationDamages.entries()) {
     const isTransferStep = i > 0;
 
     events.push(
@@ -440,7 +440,7 @@ export function applyDamageThresholdPSR(
   currentState: IGameState,
   targetId: string,
 ): IGameState {
-  const targetPostDamage = currentState.units[targetId];
+  const targetPostDamage = entryAt(currentState.units, targetId);
   if (targetPostDamage.destroyed || !canFall(targetPostDamage)) {
     return currentState;
   }

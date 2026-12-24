@@ -24,6 +24,7 @@ import {
 import { isActivationComplete } from '@/utils/gameplay/gameSessionActivation';
 import { gridWithUnitOccupants } from '@/utils/gameplay/movement/occupancy';
 import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runtimeCapability';
+import { entryAt } from '@/utils/indexed';
 
 import { declareAuthoritativeAIAttack } from './aiAttackDeclaration';
 import { executeAuthoritativeAIMovement } from './aiMovementResolution';
@@ -53,7 +54,7 @@ export function runMovementPhase(
   );
 
   for (const unitId of Object.keys(updatedSession.currentState.units)) {
-    const unit = updatedSession.currentState.units[unitId];
+    const unit = entryAt(updatedSession.currentState.units, unitId);
     if (unit.destroyed) {
       updatedSession = lockMovement(updatedSession, unitId);
       continue;
@@ -147,7 +148,7 @@ export function runAttackPhase(
 
   const allAIUnits = Object.keys(updatedSession.currentState.units).map(
     (uid) => {
-      const u = updatedSession.currentState.units[uid];
+      const u = entryAt(updatedSession.currentState.units, uid);
       const w = weaponsByUnit.get(uid) ?? [];
       const g = gunneryByUnit.get(uid) ?? 4;
       return toAIUnitState(u, w, g);
@@ -155,7 +156,7 @@ export function runAttackPhase(
   );
 
   for (const unitId of Object.keys(updatedSession.currentState.units)) {
-    const unit = updatedSession.currentState.units[unitId];
+    const unit = entryAt(updatedSession.currentState.units, unitId);
     if (isActivationComplete(unit)) continue;
     if (unit.destroyed) {
       updatedSession = lockAttack(updatedSession, unitId);
@@ -166,11 +167,10 @@ export function runAttackPhase(
     const weapons = weaponsByUnit.get(unitId) ?? [];
     const gunnery = gunneryByUnit.get(unitId) ?? 4;
     const aiUnit = toAIUnitState(unit, weapons, gunnery);
-    const enemies = allAIUnits.filter(
-      (a) =>
-        canUnitBeTargeted(updatedSession.currentState.units[a.unitId]) &&
-        updatedSession.currentState.units[a.unitId].side !== unit.side,
-    );
+    const enemies = allAIUnits.filter((a) => {
+      const target = entryAt(updatedSession.currentState.units, a.unitId);
+      return canUnitBeTargeted(target) && target.side !== unit.side;
+    });
 
     const shooter = withAttackSight(aiUnit, enemies, grid, {
       currentState: updatedSession.currentState,
@@ -227,7 +227,7 @@ export function runPhysicalAttackPhase(input: {
 
   const allAIUnits = Object.keys(updatedSession.currentState.units).map(
     (uid) => {
-      const u = updatedSession.currentState.units[uid];
+      const u = entryAt(updatedSession.currentState.units, uid);
       const w = weaponsByUnit.get(uid) ?? [];
       const g = gunneryByUnit.get(uid) ?? 4;
       return toAIUnitState(u, w, g);
@@ -235,18 +235,17 @@ export function runPhysicalAttackPhase(input: {
   );
 
   for (const unitId of Object.keys(updatedSession.currentState.units)) {
-    const unit = updatedSession.currentState.units[unitId];
+    const unit = entryAt(updatedSession.currentState.units, unitId);
     if (isActivationComplete(unit)) continue;
     if (!canUnitAct(unit)) continue;
 
     updatedSession = declareAIPhysicalAttack({
       session: updatedSession,
       unit,
-      enemies: allAIUnits.filter(
-        (a) =>
-          canUnitBeTargeted(updatedSession.currentState.units[a.unitId]) &&
-          updatedSession.currentState.units[a.unitId].side !== unit.side,
-      ),
+      enemies: allAIUnits.filter((a) => {
+        const target = entryAt(updatedSession.currentState.units, a.unitId);
+        return canUnitBeTargeted(target) && target.side !== unit.side;
+      }),
       botPlayer,
       weaponsByUnit,
       gunneryByUnit,

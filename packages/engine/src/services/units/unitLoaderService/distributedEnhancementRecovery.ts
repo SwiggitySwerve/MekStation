@@ -18,6 +18,7 @@ import {
   getEnhancementEquipmentId,
 } from '@/utils/equipment/enhancementEquipmentUtils';
 import { ENHANCEMENT_EQUIPMENT_IDS } from '@/utils/equipment/equipmentConstants';
+import { itemAt } from '@/utils/indexed';
 
 import type {
   ICriticalSlotRecognitionInput,
@@ -129,7 +130,7 @@ export function recoverDistributedEnhancement(
   )
     return [];
   return mounts.map((mount, index) => {
-    const { location, slot } = cells[index];
+    const { location, slot } = itemAt(cells, index);
     return {
       ...mount,
       instanceId: recoveredMountInstanceId(mount.equipmentId, [
@@ -172,7 +173,9 @@ export function isPreservableMobility(
       (cell) => cell.equipmentId !== supercharger,
     )?.equipmentId;
     return (
-      mobility.every((cell) => cell.equipmentId === mobility[0].equipmentId) ||
+      mobility.every(
+        (cell) => cell.equipmentId === itemAt(mobility, 0).equipmentId,
+      ) ||
       (MASC_IDS.has(masc) &&
         mobility.every(
           (cell) =>

@@ -25,6 +25,7 @@ import {
 } from '@/utils/gameplay/naturalAptitude';
 import { smallUnitDamageGroups } from '@/utils/gameplay/smallUnitFire';
 import { incomingArcOnMount } from '@/utils/gameplay/weaponMountFiringArc';
+import { entryAt } from '@/utils/indexed';
 
 import type { IWeapon } from '../../ai/types';
 import type { validateLineOfSightForAttack } from './weaponAttackLineOfSight';
@@ -103,7 +104,7 @@ function hasRoundFor(
   const { attackerId, baseWeapon, events, gameId, targetId, weaponId } = shot;
   if (
     hasAmmoForValidShot(
-      currentState.units[attackerId],
+      entryAt(currentState.units, attackerId),
       baseWeapon,
       shot.selectedMode,
     )
@@ -241,8 +242,8 @@ function resolveShotOnBoard(
   } = shot;
   if (!hasRoundFor(state, shot)) return state;
   let currentState = state;
-  const attackerBefore = currentState.units[unitId];
-  const targetBefore = currentState.units[targetId];
+  const attackerBefore = entryAt(currentState.units, unitId);
+  const targetBefore = entryAt(currentState.units, targetId);
 
   // One attack roll covers every shot (UltraWeaponHandler.java:92-111).
   const attackRoll =

@@ -7,6 +7,7 @@ import type {
 
 import { declaredMovementHeatForUnit } from '@/utils/gameplay/movement/declaredHeat';
 import { getHeatStartupShutdownAction } from '@/utils/gameplay/shutdownStartup';
+import { entryAt } from '@/utils/indexed';
 
 import type { IWeapon } from '../../ai/types';
 import type { SeededRandom } from '../../core/SeededRandom';
@@ -61,7 +62,7 @@ export function runHeatPhase(options: {
   );
 
   for (const unitId of Object.keys(currentState.units)) {
-    const unit = currentState.units[unitId];
+    const unit = entryAt(currentState.units, unitId);
     if (unit.destroyed) {
       continue;
     }

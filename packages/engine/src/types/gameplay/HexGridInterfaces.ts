@@ -465,11 +465,24 @@ export function isUnitPosition(obj: unknown): obj is IUnitPosition {
 // Utility Types
 // =============================================================================
 
+/** One value for each facing, in Facing order. */
+export type PerFacing<T> = readonly [T, T, T, T, T, T];
+
+/** The six facings, clockwise from north. */
+export const FACINGS: PerFacing<Facing> = [
+  Facing.North,
+  Facing.Northeast,
+  Facing.Southeast,
+  Facing.South,
+  Facing.Southwest,
+  Facing.Northwest,
+];
+
 /**
  * Direction deltas for axial coordinates (flat-top hexes).
  * Index corresponds to Facing enum value.
  */
-export const AXIAL_DIRECTION_DELTAS: readonly IHexCoordinate[] = [
+export const AXIAL_DIRECTION_DELTAS: PerFacing<IHexCoordinate> = [
   { q: 0, r: -1 }, // North (0)
   { q: 1, r: -1 }, // Northeast (1)
   { q: 1, r: 0 }, // Southeast (2)

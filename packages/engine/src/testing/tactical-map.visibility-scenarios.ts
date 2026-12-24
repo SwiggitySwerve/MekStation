@@ -12,6 +12,7 @@ import type {
 import { buildGameplayTokens } from '@/lib/battle-session/gameplayTokens';
 import { Facing, GameSide, TerrainType } from '@/types/gameplay';
 import { deriveCombatRangeHexes } from '@/utils/gameplay/combatProjection';
+import { entryAt } from '@/utils/indexed';
 
 import {
   requireCombatProjection,
@@ -279,7 +280,10 @@ const tacticalMapFogLosUnitInfo = {
 };
 
 function tacticalMapFogLosTokensForGrid(grid: IHexGrid): readonly IUnitToken[] {
-  const target = tacticalMapFogLosCombatState.units[tacticalMapFogLosTargetId];
+  const target = entryAt(
+    tacticalMapFogLosCombatState.units,
+    tacticalMapFogLosTargetId,
+  );
   return buildGameplayTokens({
     currentState: tacticalMapFogLosCombatState,
     config: tacticalMapFogLosSessionStub.config,

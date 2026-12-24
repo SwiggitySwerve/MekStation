@@ -345,16 +345,20 @@ export function calculatePathMovementCost(
   { startsMove = true }: IPathMovementCostOptions = {},
 ): number {
   let total = 0;
-  for (let i = 1; i < path.length; i++) {
-    const prev = path[i - 1];
-    const curr = path[i];
-    total += getHexMovementCost(
-      grid,
-      curr,
-      movementType,
-      prev,
-      movementCostContextForStep(context, startsMove && i === 1),
-    );
+  let prev: IHexCoordinate | undefined;
+  let isFirstStep = true;
+  for (const curr of path) {
+    if (prev) {
+      total += getHexMovementCost(
+        grid,
+        curr,
+        movementType,
+        prev,
+        movementCostContextForStep(context, startsMove && isFirstStep),
+      );
+      isFirstStep = false;
+    }
+    prev = curr;
   }
   return total;
 }

@@ -37,6 +37,7 @@ import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runt
 import { physicalAttackDeclarationsForTurn } from '@/utils/gameplay/physicalAttacks';
 import { physicalAttackLimit } from '@/utils/gameplay/physicalTiming';
 import { viewerKnownSessionUnits } from '@/utils/gameplay/viewerVisibility';
+import { entryAt } from '@/utils/indexed';
 
 import { declareAuthoritativeAIAttack } from './aiAttackDeclaration';
 import { giveGearOrder } from './aiGearOrders';
@@ -141,7 +142,7 @@ function runInteractiveSessionMovementAI(
 
     emitRetreatIfNeeded(context, unitId, weapons, gunnery);
     session = context.getSession();
-    const refreshedUnit = session.currentState.units[unitId];
+    const refreshedUnit = entryAt(session.currentState.units, unitId);
     const cap =
       resolveRuntimeMovementCapability(refreshedUnit, rawCap) ?? rawCap;
     // V211-01: plan and validate against live occupancy (every unit's

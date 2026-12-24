@@ -23,6 +23,7 @@ import {
   weaponJamClearedEvent,
   withWeaponJamCleared,
 } from '@/utils/gameplay/vehicleWeaponJam';
+import { entryAt } from '@/utils/indexed';
 
 import type { IAttackEvent } from '../../ai/AIPlayerEvents';
 import type { IAIPlayer } from '../../ai/IAIPlayer';
@@ -54,7 +55,7 @@ function applyPlannedTorsoTwist(
   { payload: { secondaryFacing, frontTurretFacing } }: IAttackEvent,
 ): IGameState {
   const { currentState, events, gameId, unitId } = options;
-  const unit = currentState.units[unitId];
+  const unit = entryAt(currentState.units, unitId);
   const turns = [
     ...(secondaryFacing === undefined
       ? []
@@ -139,7 +140,11 @@ export function declareWeaponAttacksForUnit(options: {
   readonly shots: readonly IDeclaredWeaponShot[];
 } {
   const unit = options.currentState.units[options.unitId];
-  if (isInactiveWeaponPhaseUnit(unit) || sensorsDestroyedReason(unit)) {
+  if (
+    !unit ||
+    isInactiveWeaponPhaseUnit(unit) ||
+    sensorsDestroyedReason(unit)
+  ) {
     return { state: options.currentState, shots: [] };
   }
 

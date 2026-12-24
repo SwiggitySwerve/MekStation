@@ -20,6 +20,7 @@ import {
   resolveDamage,
 } from '@/utils/gameplay/damage';
 import { criticalSlotsNow } from '@/utils/gameplay/weaponExplosion';
+import { entryAt } from '@/utils/indexed';
 
 import {
   emitMovementDamageChainEvents,
@@ -62,7 +63,7 @@ export function applyMineBlowToBattleMech(options: {
 } {
   const { damage, d6Roller, events, gameId, location, phase, unitId } = options;
   let currentState = options.currentState;
-  const unitBeforeDamage = currentState.units[unitId];
+  const unitBeforeDamage = entryAt(currentState.units, unitId);
   const damageState = buildDamageState(unitBeforeDamage);
   const damageResult = resolveDamage(
     withCriticalSlots(damageState, unitBeforeDamage, options.manifestsByUnit),
@@ -84,6 +85,7 @@ export function applyMineBlowToBattleMech(options: {
     targetId: unitId,
     manifest: damageResult.manifest,
   });
+  const unitAfterDamage = entryAt(currentState.units, unitId);
   emitMovementDamageChainEvents({
     events,
     gameId,
@@ -92,10 +94,9 @@ export function applyMineBlowToBattleMech(options: {
     unitId,
     damageResult,
     previouslyDestroyed: damageState.destroyedLocations,
-    target: currentState.units[unitId],
+    target: unitAfterDamage,
   });
 
-  const unitAfterDamage = currentState.units[unitId];
   return {
     state: {
       ...currentState,
@@ -123,7 +124,7 @@ export function settleMineDamage(options: {
 }): IGameState {
   const { events, gameId, phase, unitId } = options;
   const currentState = queueMineDamageThresholdPSR(options);
-  const unit = currentState.units[unitId];
+  const unit = entryAt(currentState.units, unitId);
   if (unit.destroyed) {
     appendUnitDestroyedEvent({
       events,

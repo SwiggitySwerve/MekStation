@@ -11,6 +11,7 @@ import {
   createSingleton,
   type SingletonFactory,
 } from '@/services/core/createSingleton';
+import { entryAt } from '@/utils/indexed';
 
 import type {
   IVariableEquipmentContext,
@@ -52,7 +53,7 @@ export function standardEquipmentCost(
   techBase?: IVariableEquipmentContext['techBase'],
 ): number {
   const formulas = formulasForTech(
-    VARIABLE_EQUIPMENT_FORMULAS[equipmentId],
+    entryAt(VARIABLE_EQUIPMENT_FORMULAS, equipmentId),
     techBase,
   );
   const usesWeight = formulaEvaluator

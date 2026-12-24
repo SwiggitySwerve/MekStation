@@ -1,4 +1,5 @@
 import { type IHexCoordinate, RangeBracket } from '@/types/gameplay';
+import { itemAt } from '@/utils/indexed';
 
 import type {
   IC3NetworkState,
@@ -183,7 +184,7 @@ function membersInTouch(
     .filter((member) => member.entityId !== attackerEntityId)
     .sort((a, b) => distanceTo(a) - distanceTo(b));
   const reaches = (from: number): boolean => {
-    const { cutFrom = [] } = spotters[from];
+    const { cutFrom = [] } = itemAt(spotters, from);
     return (
       !cutFrom.includes(attackerEntityId) ||
       spotters.some(

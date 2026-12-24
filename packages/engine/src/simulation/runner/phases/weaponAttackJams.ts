@@ -13,6 +13,7 @@ import {
   type WeaponJam,
 } from '@/utils/gameplay/autocannonJam';
 import { unitAfterOrder } from '@/utils/gameplay/unitOrders';
+import { entryAt } from '@/utils/indexed';
 
 import { createGameEvent } from './utils';
 
@@ -38,7 +39,7 @@ export function recordRunnerJam(
     ...state,
     units: {
       ...state.units,
-      [unitId]: withWeaponJam(state.units[unitId], jam),
+      [unitId]: withWeaponJam(entryAt(state.units, unitId), jam),
     },
   };
 }
@@ -66,7 +67,7 @@ export function orderJamCleared(
     ...state,
     units: {
       ...state.units,
-      [unitId]: unitAfterOrder(state.units[unitId], order),
+      [unitId]: unitAfterOrder(entryAt(state.units, unitId), order),
     },
   };
 }

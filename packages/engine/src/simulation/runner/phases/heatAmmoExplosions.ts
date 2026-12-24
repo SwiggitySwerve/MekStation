@@ -9,6 +9,7 @@ import {
   type IGameState,
   type IUnitGameState,
 } from '@/types/gameplay';
+import { entryAt } from '@/utils/indexed';
 
 import type { IWeapon } from '../../ai/types';
 
@@ -135,7 +136,7 @@ export function applyHeatInducedAmmoExplosions(
       'HeatInduced',
     );
 
-    const finalUnit = currentState.units[unitId];
+    const finalUnit = entryAt(currentState.units, unitId);
     if (finalUnit.destroyed) {
       appendUnitDestroyedEvent({
         events,

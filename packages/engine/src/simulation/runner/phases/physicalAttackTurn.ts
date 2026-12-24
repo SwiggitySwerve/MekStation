@@ -22,6 +22,7 @@ import {
   isAdjacentEnemy,
   movementAttack,
 } from '@/utils/gameplay/physicalTiming';
+import { entryAt } from '@/utils/indexed';
 
 import type { IAIPlayer } from '../../ai/IAIPlayer';
 import type { SeededRandom } from '../../core/SeededRandom';
@@ -72,7 +73,7 @@ export function runPhysicalAttackForUnit(options: {
   /** The only types this blow may be; any when absent. */
   readonly attackTypes?: readonly PhysicalAttackType[];
 }): { readonly state: IGameState; readonly grid?: IHexGrid } {
-  const stored = options.currentState.units[options.unitId];
+  const stored = entryAt(options.currentState.units, options.unitId);
   // The slots as this run has damaged them, which say what the arms still hold.
   const manifest = options.manifestsByUnit?.get(options.unitId);
   const unit = manifest

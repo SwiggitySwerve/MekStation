@@ -31,6 +31,7 @@ import {
   resolveWeaponFireMode,
 } from '@/utils/gameplay/weaponAttackBuilder';
 import { weaponAttackDistance } from '@/utils/gameplay/weaponAttackDistance';
+import { entryAt } from '@/utils/indexed';
 
 import type { IAttackEvent } from '../../ai/AIPlayerEvents';
 import type { IWeapon } from '../../ai/types';
@@ -300,7 +301,7 @@ export function buildWeaponAttackShotContext(options: {
 
   if (
     isWeaponJammed(
-      options.currentState.units[options.unitId],
+      entryAt(options.currentState.units, options.unitId),
       options.baseWeapon.id,
     )
   ) {

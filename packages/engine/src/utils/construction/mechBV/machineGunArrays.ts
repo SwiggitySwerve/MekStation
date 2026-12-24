@@ -1,3 +1,5 @@
+import { itemAt } from '@/utils/indexed';
+
 import type { WeaponEntry } from '../validate-bv-calculator-weapons';
 import type { UnitData } from '../validate-bv-types';
 
@@ -121,7 +123,7 @@ export function applyMechMachineGunArrays(
     // F_MG gun of the array's rack size, whatever its tech base.
     const gun = policy ? undefined : catalogMachineGunKey(rawId);
     return {
-      location: w.location.split(',')[0].toUpperCase(),
+      location: itemAt(w.location.split(','), 0).toUpperCase(),
       baseBV: w.bv,
       bv: w.bv,
       ammoGroup: policy
@@ -152,7 +154,7 @@ export function applyMechMachineGunArrays(
     arrays.push({
       sourceId: rawId,
       sourceLocation: eq.location,
-      location: eq.location.split(',')[0].toUpperCase(),
+      location: itemAt(eq.location.split(','), 0).toUpperCase(),
       baseBV: 0,
       bv: 0,
       arrayGroup,

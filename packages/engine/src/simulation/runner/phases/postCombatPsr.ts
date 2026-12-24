@@ -3,7 +3,6 @@ import type { D6Roller } from '@/utils/gameplay/hitLocation';
 
 import {
   GameEventType,
-  type GamePhase,
   type IComponentDamageState,
   type IEnvironmentalConditions,
   type IGameEvent,
@@ -13,6 +12,7 @@ import {
 } from '@/types/gameplay';
 import { failedBogDownGrantsJumpUnstick } from '@/utils/gameplay/movement/stuckState';
 import { canFall } from '@/utils/gameplay/movement/terrainPsrTriggers';
+import { entryAt } from '@/utils/indexed';
 
 import type { SeededRandom } from '../../core/SeededRandom';
 
@@ -163,7 +163,7 @@ export function runPSRPhase(options: {
   };
 
   for (const unitId of Object.keys(currentState.units)) {
-    const unit = currentState.units[unitId];
+    const unit = entryAt(currentState.units, unitId);
     // Only a standing Mek rolls: a prone one has already fallen
     // (MegaMek 48fcb2f64 TWGameManager.java:18360).
     if (unit.destroyed || !canFall(unit)) {

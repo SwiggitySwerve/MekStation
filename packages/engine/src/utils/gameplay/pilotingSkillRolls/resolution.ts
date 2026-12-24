@@ -241,8 +241,7 @@ export function resolveAllPSRs(...args: ResolveAllPSRsArgs): IPSRBatchResult {
   const results: IPSRResult[] = [];
   const clearedPSRs: IPendingPSR[] = [];
 
-  for (let i = 0; i < pendingPSRs.length; i++) {
-    const psr = pendingPSRs[i];
+  for (const [i, psr] of pendingPSRs.entries()) {
     const result = resolvePSR({
       pilotingSkill,
       psr,
@@ -269,8 +268,8 @@ export function resolveAllPSRs(...args: ResolveAllPSRsArgs): IPSRBatchResult {
 
     if (!result.passed) {
       // First failure: clear all remaining PSRs
-      for (let j = i + 1; j < pendingPSRs.length; j++) {
-        clearedPSRs.push(pendingPSRs[j]);
+      for (const cleared of pendingPSRs.slice(i + 1)) {
+        clearedPSRs.push(cleared);
       }
       if (isStuckFailurePSR(psr)) {
         return {

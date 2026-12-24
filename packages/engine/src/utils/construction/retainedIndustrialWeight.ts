@@ -2,6 +2,7 @@ import type { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 
 import { parseCriticalSlotToken } from '@/services/units/unitLoaderService/equipmentResolution';
 import { configurationRegistry } from '@/types/construction/mechConfigRegistry';
+import { itemAt } from '@/utils/indexed';
 import { ceilToHalfTon } from '@/utils/physical/weightUtils';
 
 import type { RetainedEquipmentWeightInput } from './retainedEquipmentWeight';
@@ -83,7 +84,7 @@ export function getRetainedIndustrialWeightBreakdown(
     // In MTF the pod marker can precede the size, and armor follows it.
     const name = (
       size
-        ? parseCriticalSlotToken(parsed.lookupToken.split(/:size:/i)[0])
+        ? parseCriticalSlotToken(itemAt(parsed.lookupToken.split(/:size:/i), 0))
             .lookupToken
         : parsed.lookupToken
     ).toLowerCase();

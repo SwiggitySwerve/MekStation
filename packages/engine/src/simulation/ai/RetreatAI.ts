@@ -69,7 +69,8 @@ export function resolveEdge(
   const dWest = position.q - -mapRadius;
 
   // Find min and tie-break in canonical order.
-  const candidates: { edge: ConcreteRetreatEdge; distance: number }[] = [
+  type Candidate = { edge: ConcreteRetreatEdge; distance: number };
+  const candidates: [Candidate, Candidate, Candidate, Candidate] = [
     { edge: 'north', distance: dNorth },
     { edge: 'east', distance: dEast },
     { edge: 'south', distance: dSouth },

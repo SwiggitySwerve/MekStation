@@ -18,6 +18,7 @@ import { parseJavaInt } from '@/services/conversion/BlkParserService.helpers';
 import { isClanSourceChassis } from '@/services/conversion/ValueMappings';
 import { JAVA_PRIMITIVE_FIGHTER_ARMOR_CODE } from '@/types/construction/ArmorIntroduction';
 import { isClanTechLevel } from '@/types/formats/ArmorTechSide';
+import { entryAt } from '@/utils/indexed';
 
 import { hasKnownChassisTechBase } from './aerospacePayloadLookup';
 import { getAerospaceSlotsPerArc } from './aerospaceVariableMass';
@@ -259,7 +260,7 @@ export function computeTestAeroAvailableSpace(
         gaps: [`Unsupported TestAero armor_type ${armorCode} for slot limits`],
       };
     }
-    const pair = FIGHTER_ARMOR_SLOTS[armorCode];
+    const pair = entryAt(FIGHTER_ARMOR_SLOTS, armorCode);
     let spaceUsedByArmor = pair[0];
     if (pair[0] !== pair[1]) {
       const clanSide = resolveUniformArmorClanSide(source);

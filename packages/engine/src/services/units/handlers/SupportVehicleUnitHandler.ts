@@ -391,7 +391,7 @@ export class SupportVehicleUnitHandler extends AbstractUnitTypeHandler<ISupportV
     const rawTags = document.rawTags || {};
     const cargoStr = rawTags['cargo'] || rawTags['cargocapacity'];
     if (Array.isArray(cargoStr)) {
-      return parseFloat(cargoStr[0]) || 0;
+      return parseFloat(String(cargoStr[0])) || 0;
     }
     return parseFloat(String(cargoStr)) || 0;
   }

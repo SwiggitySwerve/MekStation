@@ -22,6 +22,7 @@ import {
   MovementType,
 } from '@/types/gameplay/HexGridInterfaces';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
+import { itemAt } from '@/utils/indexed';
 
 import type { SeededRandom } from '../core/SeededRandom';
 import type { ISimulationConfig } from '../core/types';
@@ -95,7 +96,7 @@ export class ScenarioGenerator {
     const { placements, objectives } = simulationDeployment(config, gameUnits);
     const unitStates: Record<string, IUnitGameState> = {};
     gameUnits.forEach((unit, index) => {
-      const { position, facing } = placements[index];
+      const { position, facing } = itemAt(placements, index);
       unitStates[unit.id] = this.createUnitGameState(
         unit,
         position,

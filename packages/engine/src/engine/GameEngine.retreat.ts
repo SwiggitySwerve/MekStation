@@ -4,6 +4,7 @@ import type { IGameSession } from '@/types/gameplay/GameSessionInterfaces';
 
 import { createRetreatTriggeredEvent } from '@/utils/gameplay/gameEvents';
 import { appendEvent } from '@/utils/gameplay/gameSession';
+import { entryAt } from '@/utils/indexed';
 
 import { toAIUnitState } from './GameEngine.helpers';
 import { canUnitAct } from './GameEngine.phaseGuards';
@@ -20,7 +21,7 @@ export function emitRetreatTriggers(
 ): IGameSession {
   let updated = session;
   for (const unitId of Object.keys(updated.currentState.units)) {
-    const unit = updated.currentState.units[unitId];
+    const unit = entryAt(updated.currentState.units, unitId);
     if (!canUnitAct(unit)) continue;
     const weapons = weaponsByUnit.get(unitId) ?? [];
     const gunnery = gunneryByUnit.get(unitId) ?? 4;

@@ -1,6 +1,7 @@
 import type { IAmmoSlotState } from '@/types/gameplay';
 
 import { getNativeAmmoBVGroup } from '@/utils/construction/battleValueAmmo';
+import { itemAt } from '@/utils/indexed';
 
 import { roundsPerShot } from '../clusterWeapons/missileRack';
 import { drawsFromBin, isInfernoBin } from './state';
@@ -25,7 +26,8 @@ export function explosionDamagePerRound(
     bin.weaponType,
   );
   if (missiles) {
-    const perMissile = { er: 1, he: 3, lrm: 1, srm: 2 }[missiles[3]] ?? 1;
+    const perMissile =
+      { er: 1, he: 3, lrm: 1, srm: 2 }[itemAt(missiles, 3)] ?? 1;
     return Number(missiles[2]) * perMissile;
   }
   // A missile explodes for its usual 2 points (AmmoMounted.java:89-131).

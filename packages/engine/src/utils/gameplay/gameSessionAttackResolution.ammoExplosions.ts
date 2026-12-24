@@ -6,6 +6,7 @@ import {
   type IAmmoSlotState,
   type IGameSession,
 } from '@/types/gameplay';
+import { entryAt } from '@/utils/indexed';
 
 import type { CriticalHitEvent } from './criticalHitResolution';
 import type { D6Roller } from './diceTypes';
@@ -101,7 +102,7 @@ function appendExplosionDamageCascade<Log extends ICombatLog>(
   d6Roller: D6Roller,
   rollCriticals: boolean,
 ): { readonly session: Log; readonly unitDestroyed: boolean } {
-  const unit = session.currentState.units[unitId];
+  const unit = entryAt(session.currentState.units, unitId);
   const damageResult = resolveExplosionDamage({
     rollCriticals,
     unit,

@@ -174,11 +174,9 @@ export function checkSequenceMonotonicity(
 ): readonly IViolation[] {
   const violations: IViolation[] = [];
 
-  for (let i = 1; i < events.length; i++) {
-    const prev = events[i - 1];
-    const curr = events[i];
-
-    if (curr.sequence <= prev.sequence) {
+  let prev: IGameEvent | undefined;
+  for (const curr of events) {
+    if (prev && curr.sequence <= prev.sequence) {
       violations.push({
         invariant: 'sequence_monotonicity',
         severity: 'critical',
@@ -191,6 +189,7 @@ export function checkSequenceMonotonicity(
         },
       });
     }
+    prev = curr;
   }
 
   return violations;

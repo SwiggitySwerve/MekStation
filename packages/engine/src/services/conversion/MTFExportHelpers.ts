@@ -13,6 +13,7 @@ import {
 } from '@/types/construction/CockpitType';
 import vocabulary from '@/types/formats/mtf-component-vocabulary.json';
 import { defaultFrankenTonnage } from '@/utils/construction/structureCalculations';
+import { itemAt } from '@/utils/indexed';
 import { parseNativeWeaponQuirkKey } from '@/utils/serialization/weaponQuirkParsing';
 
 import { MTF_LOCATION_CODES, normalizeLocation } from './MTFParser.mapping';
@@ -245,9 +246,11 @@ export function formatStructureLines(
     tonnage:
       structure.locationTonnage?.[location] ?? defaultFrankenTonnage(tonnage),
   }));
-  const hybrid = locations.some(({ type }) => type !== locations[0].type);
+  const hybrid = locations.some(
+    ({ type }) => type !== itemAt(locations, 0).type,
+  );
   return [
-    `structure:${hybrid ? 'Hybrid' : locations[0].type}`,
+    `structure:${hybrid ? 'Hybrid' : itemAt(locations, 0).type}`,
     ...locations.map(
       (entry) =>
         `${entry.code} structure:${hybrid ? `${entry.type}:` : ''}${entry.tonnage}`,

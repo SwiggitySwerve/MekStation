@@ -34,6 +34,7 @@ import {
   isFwsArmorStatePatchwork,
   isFwsBlkPatchwork,
 } from '@/utils/construction/aerospace/fwsArmorIdentity';
+import { entryAt } from '@/utils/indexed';
 
 import type { IBlkExportResult } from './BlkExportServiceCore.types';
 
@@ -163,7 +164,7 @@ export function exportAerospaceUnit(
       } else {
         armorTypeCode = 7;
         for (const arcKey of armorOrder.fighter) {
-          const label = PATCHWORK_ARC_LABELS[arcKey];
+          const label = entryAt(PATCHWORK_ARC_LABELS, arcKey);
           const code = resolvePatchworkArcCode(armorTypeByArc, arcKey, label);
           if (code === undefined || !Number.isInteger(code) || code === 7) {
             errors.push(

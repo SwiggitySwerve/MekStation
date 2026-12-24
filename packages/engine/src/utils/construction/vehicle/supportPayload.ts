@@ -12,6 +12,7 @@ import {
 import { isAmmunitionEquipmentId } from '@/utils/construction/equipmentBV/catalogLoader';
 import { getAmmunitionWeightEntry } from '@/utils/construction/equipmentBV/resolution';
 import { isFireWeaponCategory } from '@/utils/equipment/ammunitionCompatibility';
+import { itemAt } from '@/utils/indexed';
 import { isValidWeight } from '@/utils/physical/weightUtils';
 
 import {
@@ -249,7 +250,7 @@ export function computeSupportPayloadWeights(
   mounts.forEach((mount, index) => {
     if (!isVehicleMechanismMountId(mount.id) && !isVehicleDumperId(mount.id))
       return;
-    const weight = mechanisms[index].weight;
+    const weight = itemAt(mechanisms, index).weight;
     if (weight === null) unresolved.push(mount.equipmentId);
     else mount.weight = weight;
   });

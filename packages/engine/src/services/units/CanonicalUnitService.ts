@@ -20,6 +20,7 @@ import {
   type UnitLookupOptions,
 } from '@/types/unit/UnitIndex';
 import { getBrowserPage } from '@/utils/browserPage';
+import { itemAt } from '@/utils/indexed';
 
 import type { IUnitIndexEntry, IUnitQueryCriteria } from '../core/types';
 
@@ -226,7 +227,7 @@ export class CanonicalUnitService implements ICanonicalUnitService {
         }
       }),
     );
-    return indexes.length === 1 ? indexes[0] : indexes.flat();
+    return indexes.length === 1 ? itemAt(indexes, 0) : indexes.flat();
   };
 
   /** Distinguishes an absent catalog from a present, empty family index. */

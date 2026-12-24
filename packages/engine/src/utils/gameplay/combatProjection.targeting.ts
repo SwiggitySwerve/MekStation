@@ -9,6 +9,8 @@ import type {
 import type { RangeBracket } from '@/types/gameplay';
 import type { classifyLOS } from '@/utils/overlays/losClassifier';
 
+import { itemAt } from '@/utils/indexed';
+
 import type { determineArc } from './firingArcs';
 
 import {
@@ -61,7 +63,7 @@ export function deriveWeaponReadinessInvalidState(
   ) {
     const details =
       nonJammedWeapons.length === 1
-        ? `No matching non-empty ammo bin for "${nonJammedWeapons[0].name}"`
+        ? `No matching non-empty ammo bin for "${itemAt(nonJammedWeapons, 0).name}"`
         : 'No selected weapons have ammunition remaining';
     return {
       reason: 'OutOfAmmo',

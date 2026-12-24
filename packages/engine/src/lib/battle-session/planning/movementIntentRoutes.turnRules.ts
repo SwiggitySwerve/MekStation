@@ -248,16 +248,21 @@ export function singleStepLateralTurningPricing(params: {
     startsAfterStanding,
     turnRules,
   });
+  const [onlyLeg, secondLeg] = legs;
+  const [from, to, third] = path;
   if (
-    legs.length === 1 &&
-    path.length === 2 &&
-    legs[0].to.facingChange === 0 &&
+    onlyLeg &&
+    !secondLeg &&
+    from &&
+    to &&
+    !third &&
+    onlyLeg.to.facingChange === 0 &&
     mode !== MovementType.Jump &&
     mode !== MovementType.Stationary
   ) {
     const lateralSurcharge = resolveSingleForwardLateralShiftSurcharge({
-      from: path[0],
-      to: path[1],
+      from,
+      to,
       fromFacing: unit.facing,
       toFacing: unit.facing,
       movementType: mode,
