@@ -75,22 +75,58 @@ const BAR_POINT_COST: Readonly<Record<number, number>> = {
   10: 625,
 };
 
-/** Engine price a ton, over 5000 (common/equipment/Engine.java:795-807). */
-const ENGINE_FACTOR: Readonly<Partial<Record<VehicleEngineType, number>>> = {
+/**
+ * Engine price a ton, over 5000 (common/equipment/Engine.java:795-807), by the
+ * engine's type, or by the file's own name where no type stands for it.
+ */
+const ENGINE_FACTOR: Readonly<Record<string, number>> = {
   [VehicleOnlyEngineType.STEAM]: 0.8,
   [EngineType.ICE]: 1,
   [VehicleOnlyEngineType.BATTERY]: 1.2,
   [EngineType.FUEL_CELL]: 1.4,
+  SOLAR: 1.6,
+  MAGLEV: 2.5,
   [EngineType.FISSION]: 3,
   [EngineType.STANDARD]: 2,
 };
 
-function engineType(unit: ISupportVehicleCostUnit): VehicleEngineType {
-  const source = unit.engine?.type ?? '';
+/** The engine a support vehicle's file names. */
+function engineType(source: string, techBase: string): VehicleEngineType {
   const own = Object.values(VehicleOnlyEngineType).find(
     (one) => one.toUpperCase() === source,
   );
-  return own ?? mapEngineType(source, mapTechBase(unit.techBase));
+  return own ?? mapEngineType(source, mapTechBase(techBase));
+}
+
+/** Undefined for an engine a support vehicle has no price factor for. */
+export const supportEngineFactor = (
+  source: string,
+  techBase: string,
+): number | undefined =>
+  ENGINE_FACTOR[source] ?? ENGINE_FACTOR[engineType(source, techBase)];
+
+/** The chassis modifications mounted, with their price factors. */
+export const fittedChassisMods = (
+  mounts: readonly IUnitMount[],
+): { readonly key: string; readonly price: number }[] =>
+  // In CHASSIS_PRICE order, which is the order MegaMek multiplies in.
+  CHASSIS_PRICE.flatMap(([pattern, price]) => {
+    const mount = mounts.find(({ key }) => pattern.test(key));
+    return mount ? [{ key: mount.key, price }] : [];
+  });
+
+/** BAR armor is priced by the point (CVC:133-147, FWSC:99-104). */
+export function barArmorCost(
+  barRating: number | undefined,
+  points: Readonly<Record<string, number>> | undefined,
+  unpriced: Set<string>,
+): number {
+  const perPoint = BAR_POINT_COST[barRating ?? 0];
+  if (perPoint === undefined || !points) {
+    unpriced.add(`armor BAR ${barRating ?? 'unknown'}`);
+    return 0;
+  }
+  return perPoint * Object.values(points).reduce((a, b) => a + b, 0);
 }
 
 /** Points on the unit, at the BAR rating's price; other armor by the ton (CVC:133-147). */
@@ -107,12 +143,7 @@ function supportArmorCost(
       },
       unpriced,
     );
-  const perPoint = BAR_POINT_COST[barRating ?? 0];
-  if (perPoint === undefined || !byLocation) {
-    unpriced.add(`armor BAR ${barRating ?? 'unknown'}`);
-    return 0;
-  }
-  return perPoint * Object.values(byLocation).reduce((a, b) => a + b, 0);
+  return barArmorCost(barRating, byLocation, unpriced);
 }
 
 /**
@@ -150,8 +181,9 @@ export function calculateSupportVehicleCost(
   const { tonnage } = unit;
   const { motion, perDoubling } = vehicleMotion(unit.motionType, unpriced);
   const mounts = mountsOf(unit);
-  const type = engineType(unit);
-  const factor = ENGINE_FACTOR[type];
+  const source = unit.engine?.type ?? '';
+  const type = engineType(source, unit.techBase);
+  const factor = supportEngineFactor(source, unit.techBase);
   const engineTons =
     type === VehicleOnlyEngineType.NONE
       ? 0
@@ -163,11 +195,7 @@ export function calculateSupportVehicleCost(
         });
   if (type !== VehicleOnlyEngineType.NONE && factor === undefined)
     unpriced.add(`engine ${type}`);
-  // In CHASSIS_PRICE order, which is the order MegaMek multiplies in.
-  const fitted = CHASSIS_PRICE.flatMap(([pattern, price]) => {
-    const mount = mounts.find(({ key }) => pattern.test(key));
-    return mount ? [{ key: mount.key, price }] : [];
-  });
+  const fitted = fittedChassisMods(mounts);
   const chassisFactor = fitted.reduce((all, { price }) => all * price, 1);
   const rating = unit.structuralTechRating;
   if (rating === undefined) unpriced.add('structural tech rating');

@@ -30,6 +30,11 @@ import {
   type IAeroEquipmentUnit,
 } from './aeroEquipmentCost';
 import { tonsOf, wholeCents, type IUnitMount } from './mounts';
+import {
+  barArmorCost,
+  fittedChassisMods,
+  supportEngineFactor,
+} from './supportVehicleCost';
 import { supportStructureTons } from './supportVehicleStructure';
 
 /** The parts of a canonical support aircraft file that make its price. */
@@ -47,44 +52,6 @@ export interface IAeroSupportUnit extends IAeroEquipmentUnit {
   };
 }
 
-/** C-bills per armor point by BAR rating (ArmorType.java:1843-2047). */
-const BAR_POINT_COST: Readonly<Record<number, number>> = {
-  2: 50,
-  3: 100,
-  4: 150,
-  5: 200,
-  6: 250,
-  7: 300,
-  8: 400,
-  9: 500,
-  10: 625,
-};
-
-/** Engine price factors by engine (Engine.java:795-806); 1 for combustion. */
-const ENGINE_FACTOR: Readonly<Record<string, number>> = {
-  FUSION: 2,
-  FISSION: 3,
-  FUEL_CELL: 1.4,
-  BATTERY: 1.2,
-  SOLAR: 1.6,
-  MAGLEV: 2.5,
-  STEAM: 0.8,
-};
-
-/**
- * Chassis changes and what each does to the chassis price (FWSC:58-78). Their
- * effect on the structure weight is in the construction rule.
- */
-const CHASSIS_MODS: readonly (readonly [RegExp, number])[] = [
-  [/^amphibious/, 1.25],
-  [/^armoredchassis/, 2],
-  [/^environmentalsealing/, 1.75],
-  [/^propchassis/, 0.75],
-  [/^stolchassis/, 1.5],
-  [/^ultralightchassis/, 1.5],
-  [/^vstolchassis/, 2],
-];
-
 /** 2500 a ton of structure, times the chassis changes. */
 function chassisCost(
   unit: IAeroSupportUnit,
@@ -97,9 +64,9 @@ function chassisCost(
     unit.structuralTechRating,
     mounts,
   );
-  return CHASSIS_MODS.reduce(
-    (cost, [mod, factor]) =>
-      mounts.some(({ key }) => mod.test(key)) ? cost * factor : cost,
+  // FWSC:58-78 multiplies by the same factors as a ground support vehicle.
+  return fittedChassisMods(mounts).reduce(
+    (cost, { price }) => cost * price,
     2_500 * tons,
   );
 }
@@ -124,27 +91,23 @@ function supportEngineCost(
             engineTechRating: unit.engineTechRating,
           },
         );
-  if (!Number.isFinite(tons)) {
+  const factor = supportEngineFactor(source ?? '', unit.techBase);
+  if (!Number.isFinite(tons) || factor === undefined) {
     unpriced.add(`engine ${source ?? 'unknown'}`);
     return 0;
   }
-  return 5_000 * tons * (ENGINE_FACTOR[source ?? ''] ?? 1);
+  return 5_000 * tons * factor;
 }
 
 /** BAR armor is priced by the point (FWSC:99-104); other armor is named. */
-function barArmorCost(unit: IAeroSupportUnit, unpriced: Set<string>): number {
-  const perPoint =
-    unit.armor?.type === 'BAR'
-      ? BAR_POINT_COST[unit.armor.barRating ?? 0]
-      : undefined;
-  if (perPoint === undefined || !unit.armor?.byArc) {
-    unpriced.add(`armor ${unit.armor?.type ?? 'unknown'}`);
-    return 0;
-  }
-  return (
-    perPoint *
-    Object.values(unit.armor.byArc).reduce((sum, points) => sum + points, 0)
-  );
+function supportArmorCost(
+  { armor }: IAeroSupportUnit,
+  unpriced: Set<string>,
+): number {
+  if (armor?.type === 'BAR')
+    return barArmorCost(armor.barRating, armor.byArc, unpriced);
+  unpriced.add(`armor ${armor?.type ?? 'unknown'}`);
+  return 0;
 }
 
 /**
@@ -192,7 +155,7 @@ export function calculateAeroSupportCost(
   const structure =
     (chassisCost(unit, mounts) +
       supportEngineCost(unit, unpriced) +
-      barArmorCost(unit, unpriced)) *
+      supportArmorCost(unit, unpriced)) *
     (0.5 + (unit.structuralTechRating ?? 3) * 0.25);
   const cost =
     structure +

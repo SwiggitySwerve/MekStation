@@ -29,6 +29,7 @@ import {
   type IMechCostUnit,
 } from './mechCostSlots';
 import { VARIABLE_PRICES } from './mechVariablePrices';
+import { FREE_NAMES } from './unpricedItems';
 
 /**
  * Slots that add no equipment price: armor and structure crits, and the heat
@@ -43,9 +44,6 @@ export const AMMUNITION = /ammo|pods$|^coolantpod$|c3sensors$/;
 /** Weapons and equipment MegaMek flags explosive, which Clan CASE covers. */
 export const EXPLOSIVE_ITEM =
   /tsemp|taser|risclaserpulsemodule|gauss|hag\d|magshot|sbgr|improved\w*heavy\w*laser|hyperlaser|ppccapacitor|blueshield|boobytrap|emergencycoolant/;
-
-/** MegaMek prices these at nothing (equipment list, ISRISCLaserPulseModule). */
-const FREE_ITEMS = /^isrisclaserpulsemodule$/;
 
 /** Items installed once however many locations their slots are spread over. */
 const ONE_PER_UNIT =
@@ -156,6 +154,12 @@ export function oneShotAmmoPrice(
       token,
     )?.[1];
   if (rocket) return Number(rocket) * 100;
+  // A fusillade launcher holds two iATM 3 shots, each in a bin of its own
+  // (weapons/other/clan/CLFussilade.java, Entity.java:5171-5180).
+  if (/^fus+il+ade$/i.test(token)) {
+    const bin = priceOf('clan-ammo-iatm-3', 'ammunition');
+    return bin && 2 * bin;
+  }
   if (!/OS$|\((I-?)?OS\)/.test(token)) return 'not one-shot';
   const id = /streak.*srm/i.test(token)
     ? 'streak-srm-ammo'
@@ -266,7 +270,7 @@ function itemCost(
       cost += armored;
       continue;
     }
-    if (FREE_ITEMS.test(first.key)) continue;
+    if (FREE_NAMES.mechItems.test(first.key)) continue;
     const price = entry && priceOf(entry.id, 'equipment');
     if (!entry || !price) {
       unpriced.add(first.token);

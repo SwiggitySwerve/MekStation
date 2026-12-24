@@ -40,4 +40,24 @@ describe('ProtoMech price', () => {
       unpriced: [],
     });
   });
+
+  it('prices the quad melee system under the name unit files write', () => {
+    // 7 tons. Cockpit 500000, life support 75000, (sensors 2000 + muscle 2000
+    // + arms 360 + legs 540 + structure 500) x 7 = 37800, engine 21000,
+    // armor 40000, SRM 4 60000, its ammo 27000, melee system 70000
+    // = 830800, x 1.07 = 888956.
+    expect(
+      calculateUnitCost(unit('Basilisk ProtoMech (Quad)'), catalogPrice),
+    ).toEqual({ total: 888_956, unpriced: [] });
+  });
+
+  it('adds the two iATM 3 shots of each fusillade launcher', () => {
+    // 15 tons. Cockpit 800000, life 75000, sensors, muscle, arms, legs and
+    // structure 79500, engine 75000, jets 75000, sinks 8000, armor 40625,
+    // two chemical lasers 60000 and one bin 30000, two launchers 200000,
+    // four shots of 75000 = 1743125, x 1.15 = 2004593.75.
+    expect(
+      calculateUnitCost(unit('Sprite Ultraheavy ProtoMech 3'), catalogPrice),
+    ).toEqual({ total: 2_004_593.75, unpriced: [] });
+  });
 });

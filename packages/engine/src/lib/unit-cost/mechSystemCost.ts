@@ -93,7 +93,7 @@ export const STRUCTURE_COST: Readonly<
 };
 
 /** A mapper falls back to Standard; say so unless the file asked for it. */
-function fellBack(mapped: boolean, source: string): boolean {
+export function fellBack(mapped: boolean, source: string): boolean {
   return mapped && !/standard|fusion|single/i.test(source);
 }
 
@@ -128,10 +128,10 @@ function musculatureCost(
 }
 
 /**
- * MCC:89,197-218. MegaMek prices the structure on the unit's own tonnage and
- * one structure type, so locations of different tonnage change nothing
- * (common/units/Mek.java:969-974). Locations of different types are not
- * priced: MegaMek's type for them depends on the order it loads them.
+ * MCC:89,197-218. MegaMek prices the whole structure on the unit's own tonnage
+ * and one structure type, the one the file records, so locations of another
+ * type or tonnage change nothing (common/loaders/MtfFile.java:370-385,
+ * common/units/Mek.java:969-974).
  */
 export function mechStructureCost(
   unit: IMechCostUnit,
@@ -139,13 +139,8 @@ export function mechStructureCost(
   unpriced: Set<string>,
 ): number {
   const source = unit.structure?.type;
-  if (
-    source === undefined ||
-    Object.values(unit.structure?.typeByLocation ?? {}).some(
-      (type) => type !== source,
-    )
-  ) {
-    unpriced.add(source ? 'mixed internal structure' : 'internal structure');
+  if (source === undefined) {
+    unpriced.add('internal structure');
     return 0;
   }
   const type = mapStructureType(source, mapTechBase(unit.techBase));

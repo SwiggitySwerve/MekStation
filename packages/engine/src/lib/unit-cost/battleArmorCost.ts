@@ -8,6 +8,7 @@ import type { EquipmentPriceLookup } from './priceLookup';
 import { AUGMENTATION_COST } from './infantryCost';
 import { AMMUNITION } from './mechEquipmentCost';
 import { mountsCost, mountsOf, wholeCents, type IMountingUnit } from './mounts';
+import { FREE_NAMES } from './unpricedItems';
 
 /** The parts of a canonical battle armor file that its price is made from. */
 export interface IBattleArmorCostUnit extends IMountingUnit {
@@ -52,14 +53,6 @@ const ARMOR_POINT_COST: Readonly<Record<string, number>> = {
 const ARMOR_SLOT =
   /^(IS|Clan) BA (Standard|Advanced|Stealth|Fire Resistant|Mimetic|Reactive|Laser Reflective)/;
 
-/** Battle armor rounds have no price (common/equipment/AmmoType.java:14756). */
-const FREE_ROUNDS =
-  /^(baadvancedsrm|basrm|baclammolrm|isbaammolrm|ismrm|bacompactnarcammo)/;
-
-/** Items MegaMek prices at nothing (MiscType.java, its default cost). */
-const FREE_ITEMS =
-  /^(camosystem|missionequipmentstorage|machinegunbearhunterac)$/;
-
 /**
  * The one shot that comes with a launcher, where it costs something: the pop-up
  * mine (AmmoType.java:14318), the taser (:12279) and the micro bomb (:14237).
@@ -92,7 +85,11 @@ function variablePrice(
   weightClass: string,
 ): number | undefined {
   // Jets, rotors and UMUs are paid for by jump MP.
-  if (/^ba(jumpjet|vtol|umu)$/.test(key) || FREE_ITEMS.test(key)) return 0;
+  if (
+    /^ba(jumpjet|vtol|umu)$/.test(key) ||
+    FREE_NAMES.battleArmorItems.test(key)
+  )
+    return 0;
   const heavier = /^(HEAVY|ASSAULT)$/i.test(weightClass);
   // MiscType.java:938-940, cut to whole C-bills (CostCalculator.java:165).
   if (/bamyomerbooster$/.test(key))
@@ -143,7 +140,7 @@ export function calculateBattleArmorCost(
       },
     );
     const cost = mountsCost(
-      mounts.filter(({ key }) => !FREE_ROUNDS.test(key)),
+      mounts.filter(({ key }) => !FREE_NAMES.battleArmorRounds.test(key)),
       (mount) =>
         variablePrice(
           mount.key,

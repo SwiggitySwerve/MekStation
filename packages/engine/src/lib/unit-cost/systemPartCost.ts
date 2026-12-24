@@ -39,6 +39,7 @@ import { catalogItem, mechEquipmentCost } from './mechEquipmentCost';
 import {
   COCKPIT_COST,
   engineCost,
+  fellBack,
   GYRO_COST,
   STRUCTURE_COST,
 } from './mechSystemCost';
@@ -82,10 +83,6 @@ const SHORT_NAMES: Readonly<Record<string, string>> = {
   rrl: 'leg',
 };
 
-/** A mapper answers Standard for a type it does not know. */
-const unknownType = (isStandard: boolean, source: string): boolean =>
-  isStandard && !/standard|fusion/i.test(source);
-
 /**
  * One point of the unit's own armor: MegaMek's price per ton of that type over
  * its points per ton (parts/Armor.java:135). Patchwork is not priced, because a
@@ -99,7 +96,7 @@ function armorPoint(unit: ISizedDesign): number | undefined {
       ArmorTypeEnum.STANDARD,
     source,
   );
-  if (unknownType(type === ArmorTypeEnum.STANDARD, source)) return undefined;
+  if (fellBack(type === ArmorTypeEnum.STANDARD, source)) return undefined;
   const definition = getArmorDefinition(type);
   return (
     definition && (definition.costMultiplier * 10_000) / definition.pointsPerTon
@@ -119,7 +116,7 @@ function structurePoint(
   const source = unit.structure?.type;
   if (source === undefined) return undefined;
   const type = mapStructureType(source, mapTechBase(unit.techBase));
-  if (unknownType(type === InternalStructureType.STANDARD, source))
+  if (fellBack(type === InternalStructureType.STANDARD, source))
     return undefined;
   const name = location.replace(/[^a-z]/g, '');
   const points = getStructurePoints(unit.tonnage, SHORT_NAMES[name] ?? name);
@@ -138,7 +135,7 @@ function gyro(unit: ISizedDesign): number | undefined {
   const walk = unit.movement?.walk;
   if (source === undefined || walk === undefined) return undefined;
   const type = mapGyroType(source);
-  if (unknownType(type === GyroType.STANDARD, source)) return undefined;
+  if (fellBack(type === GyroType.STANDARD, source)) return undefined;
   return GYRO_COST[type] * Math.ceil((walk * unit.tonnage) / 100);
 }
 

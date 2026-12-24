@@ -4,14 +4,12 @@
  * counts as a weapon, after 48fcb2f64 common/equipment/MiscType.java getCost
  * ("cost") and getTonnage ("tons"). Combat and support vehicles share them.
  */
-import { EquipmentCategory } from '@/types/equipment/EquipmentCategory';
-import { countsTowardTargetingComputer } from '@/utils/construction/targetingComputerMass';
 import { roundSupportComponentWeight } from '@/utils/construction/vehicle/supportRounding';
 import { isSmallSupportVehicle } from '@/utils/construction/vehicle/supportSize';
 
 import type { EquipmentPriceLookup } from './priceLookup';
 
-import { tonsOf, type IUnitMount } from './mounts';
+import { tonsOf, unitPricedItem, type IUnitMount } from './mounts';
 
 /** Hull changes that raise the whole price of a combat vehicle. */
 export const SEALED_HULL = /flotationhull$|environmentalseal/;
@@ -36,10 +34,6 @@ export const vehicleItemHeat = (mounts: readonly IUnitMount[]): number =>
       sum + (ITEM_HEAT.find(([item]) => item.test(key))?.[1] ?? 0),
     0,
   );
-
-/** MegaMek's weapon list: TAG, APDS and the M- and B-pods are weapons there too. */
-export const isVehicleWeapon = ({ weapon, entry, key }: IUnitMount): boolean =>
-  weapon || entry?.category === 'TAG' || /^(is|cl)([mb]pod|apds)$/.test(key);
 
 /**
  * Items MegaMek prices at 0: the trailer hitch (MiscType.java:10703), the
@@ -119,20 +113,16 @@ function workedPrice(
   const { key, token } = mount;
   const { tonnage, mounts, priceOf, unpriced } = context;
   if (SEALED_HULL.test(key) || OFF_ROAD.test(key) || FREE.test(key)) return 0;
-  const size = Number(/:SIZE:([\d.]+)/i.exec(token)?.[1] ?? Number.NaN);
-  if (/^communicationsequipment/.test(key)) return size * 10_000;
+  const size = Number(/:SIZE:([\d.]+)/i.exec(token)?.[1] ?? 0);
+  const shared = unitPricedItem(key, {
+    tonnage,
+    size,
+    mounts,
+    priceOf,
+    unpriced,
+  });
+  if (shared !== undefined) return shared;
   if (/^ladder/.test(key)) return size * 5;
-  // MASH weighs 2.5 t and a ton a theater (:820-824); a drone carrier console
-  // 2 t and half a ton a drone.
-  if (/^mashequipment/.test(key)) return (2.5 + size) * 10_000;
-  if (/^isdronecarriercontrolsystem/.test(key))
-    return (2 + size * 0.5) * 10_000;
-  if (key === 'isdroneoperatingsystem')
-    return (tonnage / 10 + 0.5) * 10_000 + 5_000;
-  if (key === 'smartroboticcontrolsystem') {
-    const tons = tonnage >= 10 ? standardTons(tonnage * 0.05, context) : 0;
-    return tons * 10_000 + 5_000;
-  }
   const amphibious = /^is(limited|fully)amphibiouschassis$/.exec(key)?.[1];
   if (amphibious) {
     const share = amphibious === 'limited' ? 25 : 10;
@@ -148,27 +138,7 @@ function workedPrice(
     return (context.supportEngineTons ?? context.engineRating) * 10_000;
   if (key === 'sponsonturret') return sponsonPrice(context);
   if (key === 'pintleturret') return pintlePrice(mount, context);
-  const fireControl = /^(basic|advanced)firecontrol$/.exec(key)?.[1];
-  if (fireControl) {
-    const guns = mounts.filter(isVehicleWeapon);
-    const cost = guns.reduce((sum, { entry, token: gun }) => {
-      const price = entry && priceOf(entry.id, 'equipment');
-      if (price === undefined) unpriced.add(gun);
-      return sum + (price ?? 0);
-    }, 0);
-    return cost * (fireControl === 'basic' ? 0.05 : 0.1);
-  }
-  const computer = /^(is|cl)targetingcomputer$/.exec(key)?.[1];
-  if (!computer) return undefined;
-  const aimed = mounts.filter(
-    ({ entry, weapon }) =>
-      weapon &&
-      entry &&
-      countsTowardTargetingComputer(entry.id, EquipmentCategory.ENERGY_WEAPON),
-  );
-  return (
-    10_000 * Math.ceil(tonsOf(aimed, unpriced) / (computer === 'is' ? 4 : 5))
-  );
+  return undefined;
 }
 
 /**

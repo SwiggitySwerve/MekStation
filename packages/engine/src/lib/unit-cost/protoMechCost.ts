@@ -1,3 +1,5 @@
+import { isProtoQuadMeleeKey } from '@/utils/construction/protomech/systemEquipment';
+
 /**
  * The C-bill price of a canonical ProtoMech, after MegaMek 48fcb2f64
  * common/cost/ProtoMekCostCalculator.java ("PCC").
@@ -13,6 +15,7 @@ import {
   type IMountingUnit,
   type IUnitMount,
 } from './mounts';
+import { FREE_NAMES } from './unpricedItems';
 
 /** The parts of a canonical ProtoMech file that its price is made from. */
 export interface IProtoMechCostUnit extends IMountingUnit {
@@ -35,13 +38,6 @@ const ARMOR_POINT_COST: Readonly<Record<string, number>> = {
   ELECTRIC_DISCHARGE: 1_250,
 };
 
-/**
- * Bins MegaMek gives no price (common/equipment/AmmoType.java, its default
- * cost): ProtoMech LRM, SRM 1, 3 and 5, their Streaks and Proto machine guns.
- */
-const FREE_ROUNDS =
-  /^clanammoprotomechlrm|^clanammosrm[135]\d|machinegunammoproto|^clanstreaksrm[135]ammo/;
-
 /** common/verifier/TestProtoMek.java:548-563. */
 function engineRating(walk: number, tons: number, efficient: boolean): number {
   const rating = Math.trunc(
@@ -55,7 +51,11 @@ function variablePrice(
   { key }: IUnitMount,
   rating: number,
   tonnage: number,
+  priceOf: EquipmentPriceLookup,
 ): number | undefined {
+  // Unit files write `ProtoQuadMeleeSystem`, which names no catalog entry.
+  if (isProtoQuadMeleeKey(key))
+    return priceOf('protomech-quad-melee-system', 'equipment');
   // The EI interface is built in (CostCalculator.java:160-164), an armor slot
   // is paid for by the armor points (:142) and jump jets by jump MP below.
   if (key === 'eiinterface' || /electricdischarge|jumpjet/.test(key)) return 0;
@@ -113,8 +113,8 @@ export function calculateProtoMechCost(
     2_000 * sinks +
     points * (perPoint ?? 0) +
     mountsCost(
-      mounts.filter(({ key }) => !FREE_ROUNDS.test(key)),
-      (mount) => variablePrice(mount, rating, tonnage),
+      mounts.filter(({ key }) => !FREE_NAMES.protoMechRounds.test(key)),
+      (mount) => variablePrice(mount, rating, tonnage, priceOf),
       priceOf,
       unpriced,
     );

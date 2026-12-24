@@ -110,6 +110,27 @@ badropchutereuse
   },
 ];
 
+/**
+ * What MegaMek prices at 0, by the name a unit file writes (lower case, letters
+ * and digits only), for each calculator that has to skip it.
+ */
+export const FREE_NAMES = {
+  /** 'Mech critical slots: the RISC module and the chain drapes (MiscType.java). */
+  mechItems: /^isrisclaserpulsemodule$|^chaindrape(apron|cape|poncho)$/,
+  /** MiscType.java, its default cost. */
+  battleArmorItems:
+    /^(camosystem|missionequipmentstorage|machinegunbearhunterac)$/,
+  /** Battle armor rounds (common/equipment/AmmoType.java:14756). */
+  battleArmorRounds:
+    /^(baadvancedsrm|basrm|baclammolrm|isbaammolrm|ismrm|bacompactnarcammo)/,
+  /**
+   * ProtoMech LRM, SRM 1, 3 and 5, their Streaks and Proto machine guns
+   * (common/equipment/AmmoType.java, its default cost).
+   */
+  protoMechRounds:
+    /^clanammoprotomechlrm|^clanammosrm[135]\d|machinegunammoproto|^clanstreaksrm[135]ammo/,
+} as const;
+
 /** Catalog items whose price is not MegaMek's, and where it comes from. */
 export const OTHER_PRICES: readonly {
   readonly reason: string;

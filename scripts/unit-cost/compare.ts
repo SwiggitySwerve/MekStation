@@ -5,8 +5,10 @@
  *     [--unit "Chassis Model"] [--kind Dropship]
  *
  * `units.jsonl` comes from PriceReference.java; README.md says how to make it.
- * Prints, for each kind of unit, how many are equal to the C-bill, then the
- * largest differences beside MegaMek's own cost report.
+ * A unit file is matched to MegaMek's by chassis and model. It is equal when
+ * the two prices are less than 1 C-bill apart. Prints, for each family, a count
+ * of each outcome by kind, the parts without a price, then the largest
+ * differences (N of them) beside MegaMek's own cost report.
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';

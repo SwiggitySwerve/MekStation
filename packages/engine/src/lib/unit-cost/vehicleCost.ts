@@ -29,13 +29,9 @@ import type { IUnitCost } from './mechCost';
 import type { IMechCostUnit } from './mechCostSlots';
 import type { EquipmentPriceLookup } from './priceLookup';
 
-import {
-  AMMUNITION,
-  EXPLOSIVE_ITEM,
-  oneShotAmmoPrice,
-} from './mechEquipmentCost';
 import { armorCost, engineCost } from './mechSystemCost';
 import {
+  inWeaponList,
   mountsCost,
   mountsOf,
   tonsOf,
@@ -46,7 +42,6 @@ import { vehicleBayCost } from './vehicleBays';
 import {
   OFF_ROAD,
   SEALED_HULL,
-  isVehicleWeapon,
   vehicleItemHeat,
   vehicleItemPrice,
   type IVehicleItemContext,
@@ -124,7 +119,7 @@ export function weaponSupportCost(
   roundTons: (tons: number) => number,
   unpriced: Set<string>,
 ): number {
-  const weapons = mounts.filter(isVehicleWeapon);
+  const weapons = mounts.filter(inWeaponList);
   const capacitors = mounts.filter(({ key }) => /ppccapacitor/.test(key));
   const heat = weapons.reduce(
     (sum, { entry }) =>
@@ -164,34 +159,23 @@ export function vehicleEquipmentCost(
 ): number {
   const { mounts, priceOf, unpriced } = context;
   const clan = (unit.componentTechBases?.chassis ?? unit.techBase) === 'CLAN';
-  // Gauss ammunition is not explosive, though its name reads like the weapon.
-  const inert = 'INERT';
   const explosive = new Set<string>();
   const cost = mountsCost(
-    mounts.map((mount) =>
-      AMMUNITION.test(mount.key) && EXPLOSIVE_ITEM.test(mount.key)
-        ? { ...mount, location: inert }
-        : mount,
-    ),
+    mounts,
     (mount) => vehicleItemPrice(mount, context),
     priceOf,
     unpriced,
     explosive,
   );
-  explosive.delete(inert);
-  // Plasma ammunition keeps MegaMek's explosive default (AmmoType.java:12143-12223).
+  // MegaMek's own answer charges CASE where a vehicle stows plasma ammunition
+  // (units.jsonl, Epona Pursuit Tank E).
   for (const { key, location } of mounts)
     if (/plasma(cannon|rifle)ammo|ammo.*plasma/.test(key))
       explosive.add(location);
-  // A one-shot weapon and a support vehicle's infantry weapon carry their own
-  // explosive rounds (AmmoType.java:2069).
-  for (const mount of mounts)
-    if (
-      oneShotAmmoPrice(mount, priceOf) !== 'not one-shot' ||
-      (context.supportEngineTons !== undefined &&
-        mount.entry?.subType?.startsWith('Infantry'))
-    )
-      explosive.add(mount.location);
+  // A support vehicle's infantry weapon carries its own explosive rounds.
+  if (context.supportEngineTons !== undefined)
+    for (const { entry, location } of mounts)
+      if (entry?.subType?.startsWith('Infantry')) explosive.add(location);
   // Tank.java:1838-1855.
   const cases = mounts.filter(({ key }) => /^(is|cl)case$/.test(key)).length;
   return (

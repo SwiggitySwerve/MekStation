@@ -304,11 +304,21 @@ describe('calculateMechCost', () => {
     });
   });
 
-  it('leaves locations with different structure types unpriced', () => {
+  it('prices locations of different structure types on the one type', () => {
+    // Endo steel legs on a standard 100 ton frame: structure 400 x 100.
+    // 700000 + 50000 + 200000 + 200000 + 40000 + 95000 + 10666666.67
+    // + 2400000 + 90000 sinks + 120000 armor = 14561666.67, weapons, bins and
+    // CASE 1284000: 15845666.67 x 2.
     const gustav = unit('5-civil-war/standard/Schwerer Gustav Unknown.json');
-    expect(calculateMechCost(gustav, priceOf).unpriced).toContain(
-      'mixed internal structure',
-    );
+    expect(calculateMechCost(gustav, priceOf)).toEqual({
+      total: 31_691_333.34,
+      unpriced: [],
+    });
+  });
+
+  it('counts a chain drape as free, not as a part without a price', () => {
+    const knight = unit('6-dark-age/standard/UrbanKnight UM-DKX.json');
+    expect(calculateMechCost(knight, priceOf).unpriced).toEqual([]);
   });
 
   it('leaves patchwork ferro of unknown technology unpriced', () => {
