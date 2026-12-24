@@ -90,7 +90,10 @@ export function AerospaceEquipmentTab({
       data-testid="aerospace-equipment-tab"
     >
       {/* Equipment Browser */}
-      <div className="min-h-0 flex-1" data-testid="aerospace-equipment-browser">
+      <div
+        className="min-h-[26rem] flex-1"
+        data-testid="aerospace-equipment-browser"
+      >
         <EquipmentBrowser
           viewOwner={viewOwner}
           unitType={unitType}

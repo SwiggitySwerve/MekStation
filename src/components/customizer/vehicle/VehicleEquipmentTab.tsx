@@ -135,7 +135,10 @@ export function VehicleEquipmentTab({
         </p>
       )}
       {/* Equipment Browser Section */}
-      <div className="min-h-0 flex-1" data-testid="vehicle-equipment-browser">
+      <div
+        className="min-h-[26rem] flex-1"
+        data-testid="vehicle-equipment-browser"
+      >
         <EquipmentBrowser
           unitType={useVehicleStore((state) => state.unitType)}
           key={unitId}

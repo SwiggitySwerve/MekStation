@@ -148,7 +148,7 @@ export function BattleArmorSquadTab({
           viewOwner={viewOwner}
           unitType={useBattleArmorStore((state) => state.unitType)}
           onAddEquipment={handleAddEquipment}
-          className="h-64"
+          className="h-[26rem]"
         />
       </EditorCard>
 

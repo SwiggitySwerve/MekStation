@@ -175,12 +175,12 @@ export function CompactFilterBar({
   return (
     <div className={`flex shrink-0 flex-col ${className}`}>
       <div
-        className="border-border-theme flex min-h-12 shrink-0 flex-wrap items-center gap-x-2 gap-y-0 border-b px-3 py-0.5"
+        className="border-border-theme flex min-h-12 shrink-0 flex-wrap items-center gap-y-0 border-b px-3 py-0.5 sm:gap-x-2"
         data-testid="equipment-search-controls"
       >
         {/* Wide screens give Search its own row, so the Filters summary and
             How to Add get a full row under it instead of squeezing beside it. */}
-        <div className="max-w-full min-w-32 flex-1 basis-0 lg:basis-full">
+        <div className="max-w-full min-w-28 flex-1 basis-0 lg:basis-full">
           <SearchField
             data-equipment-search
             label="Search equipment"
@@ -200,12 +200,20 @@ export function CompactFilterBar({
           className="max-w-full min-w-0 [&>button]:max-w-full"
           label={
             <span className="truncate" title={activeFilters}>
-              Filters
+              {/* Phone: the icon stands in for the word, so Search, Filters
+                  and Sort share one line. */}
+              <AppIcon
+                name="filter"
+                size="control"
+                aria-hidden="true"
+                className="inline sm:hidden"
+              />
+              <span className="hidden sm:inline">Filters</span>
               {activeFilters && (
                 <span className="hidden sm:inline"> · {activeFilters}</span>
               )}
               {compactFilters && (
-                <span className="sm:hidden"> · {compactFilters}</span>
+                <span className="sm:hidden"> {compactFilters}</span>
               )}
             </span>
           }
