@@ -49,6 +49,7 @@ import {
   formatAerospaceEquipmentLine,
   FWS_BLOCK_ORDER,
   getAerospaceArmorAllocation,
+  loadedPatchworkArcTechName,
   PATCHWORK_ARC_LABELS,
   resolveAerospaceBlkUnitType,
   resolveAerospaceEquipmentBlock,
@@ -58,6 +59,7 @@ import {
   resolvePatchworkArcCode,
   resolveTransporters,
   SMALL_CRAFT_BLOCK_ORDER,
+  UNARMORED_FIGHTER_ARCS,
   type ExportableAerospaceUnit,
 } from './BlkExportAerospaceHelpers';
 import {
@@ -162,9 +164,14 @@ export function exportAerospaceUnit(
         );
       } else {
         armorTypeCode = 7;
-        for (const arcKey of armorOrder.fighter) {
+        for (const arcKey of [
+          ...armorOrder.fighter,
+          ...UNARMORED_FIGHTER_ARCS,
+        ]) {
           const label = PATCHWORK_ARC_LABELS[arcKey];
           const code = resolvePatchworkArcCode(armorTypeByArc, arcKey, label);
+          const unarmored = UNARMORED_FIGHTER_ARCS.includes(arcKey);
+          if (unarmored && code === undefined) continue;
           if (code === undefined || !Number.isInteger(code) || code === 7) {
             errors.push(
               `Incomplete patchwork aerospace armor: missing valid code for ${label}`,
@@ -182,15 +189,15 @@ export function exportAerospaceUnit(
               : undefined;
           if (sourceArcTech !== undefined) {
             patchworkTags.push(tag(`${label}_armor_tech`, sourceArcTech));
-          } else if (identity.techBaseMode === TechBaseMode.MIXED) {
-            errors.push(
-              `Mixed Tech patchwork aerospace armor requires per-arc ${label}_armor_tech`,
-            );
           } else {
+            // A Mixed unit has no one side: write what MegaMek would save.
+            const chassisName = isClanChassis ? 'Clan' : 'Inner Sphere';
             patchworkTags.push(
               tag(
                 `${label}_armor_tech`,
-                isClanChassis ? 'Clan' : 'Inner Sphere',
+                unarmored || identity.techBaseMode === TechBaseMode.MIXED
+                  ? loadedPatchworkArcTechName(code)
+                  : chassisName,
               ),
             );
           }
