@@ -5,11 +5,11 @@ import type { IObjectiveMarker } from '@/types/scenario/ScenarioInterfaces';
 
 import { Facing, GameSide, type IGameUnit } from '@/types/gameplay';
 import { ScenarioObjectiveType } from '@/types/scenario/ScenarioInterfaces';
+import { deployPlacementsFor } from '@/utils/gameplay/deployPlacement';
 import {
-  deployPlacementsFor,
-  PLAYER_DEPLOY_ROW,
   OPPONENT_DEPLOY_ROW,
-} from '@/utils/gameplay/deployPlacement';
+  PLAYER_DEPLOY_ROW,
+} from '@/utils/gameplay/deployRows';
 import {
   deriveObjectivePlacementConfig,
   placeObjectives,

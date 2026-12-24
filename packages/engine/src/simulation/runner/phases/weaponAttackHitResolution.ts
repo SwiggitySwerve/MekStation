@@ -25,6 +25,7 @@ import {
   hardenedCriticalModifier,
   phaseDamageOf,
   resolveDamage,
+  takeOffLocation,
 } from '@/utils/gameplay/damage';
 import { resolveNeuralFeedback } from '@/utils/gameplay/damage/neuralFeedback';
 import { weaponHitKind } from '@/utils/gameplay/damage/specialArmor';
@@ -321,6 +322,7 @@ export function resolveWeaponHit(options: {
   // A hit without damage lists no location and scores no critical
   // (TWDamageManager.java:796).
   const extraRolls: (readonly [CombatLocation, number])[] = [];
+  let { locationDamages } = damageResult.result;
   if (tacLocation && firstHit && !armorNegatedHit(firstHit))
     extraRolls.push([
       tacLocation,
@@ -353,6 +355,11 @@ export function resolveWeaponHit(options: {
     manifestAfterCriticals = tacResult.updatedManifest;
     componentDamageAfterCriticals = tacResult.updatedComponentDamage;
     criticalEventsAfterDamage.push(...tacResult.events);
+    if (firstHit && (tacResult.locationBlownOff || tacResult.headDestroyed)) {
+      const takenOff = takeOffLocation(damageStateAfterCriticals, firstHit);
+      damageStateAfterCriticals = takenOff.state;
+      locationDamages = [takenOff.hit, ...locationDamages.slice(1)];
+    }
     if (tacResult.edgePointsRemaining !== undefined) {
       damageStateAfterCriticals = {
         ...damageStateAfterCriticals,
@@ -375,6 +382,7 @@ export function resolveWeaponHit(options: {
 
   const damageResultForCriticals = {
     ...damageResult,
+    result: { ...damageResult.result, locationDamages },
     neuralFeedbackPilotDamage,
     state: damageStateAfterCriticals,
     manifest: manifestAfterCriticals,

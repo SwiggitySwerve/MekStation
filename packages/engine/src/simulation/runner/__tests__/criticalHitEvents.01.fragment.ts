@@ -233,6 +233,11 @@ it('VDNI rolls neural feedback on internal structure damage and wounds on 8+', (
   const state: IUnitDamageState = {
     ...buildPrimedDamageState({ location: 'center_torso' }),
     pilotAbilities: ['vdni'],
+    criticalContext: {
+      unitId: 'opponent-1',
+      manifest: buildDefaultCriticalSlotManifest(),
+      componentDamage: DEFAULT_COMPONENT_DAMAGE,
+    },
   };
 
   const { state: after, neuralFeedbackPilotDamage } = resolveDamage(
@@ -291,6 +296,11 @@ it('does not infer VDNI neural feedback for Prototype DNI internal damage', () =
   const state: IUnitDamageState = {
     ...buildPrimedDamageState({ location: 'center_torso' }),
     pilotAbilities: ['proto_dni'],
+    criticalContext: {
+      unitId: 'opponent-1',
+      manifest: buildDefaultCriticalSlotManifest(),
+      componentDamage: DEFAULT_COMPONENT_DAMAGE,
+    },
   };
 
   const { state: after, neuralFeedbackPilotDamage } = resolveDamage(
