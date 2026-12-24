@@ -162,7 +162,7 @@ test('each player commands their own unit and the host can take over', async ({
 
     // The host corrects a teammate's 'Mech, and the opponent reads it too.
     const fix = dana.getByTestId('networked-gm-correction');
-    await fix.getByRole('button', { name: 'Correct a Value' }).click();
+    await fix.getByText('Correct a Value').click();
     await fix.getByLabel('Unit', { exact: true }).selectOption('bea-locust');
     await fix.getByLabel('Location').selectOption('left_arm');
     await fix.getByLabel('Armor').fill('2');
