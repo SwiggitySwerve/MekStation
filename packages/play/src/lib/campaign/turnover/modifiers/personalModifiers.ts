@@ -4,6 +4,10 @@ import type { IPilot } from '@/types/pilot/PilotInterfaces';
 
 import { calculateAge } from '@/lib/campaign/events/eventProbability';
 import {
+  effectiveFatigue,
+  fatigueTurnoverModifier,
+} from '@/lib/campaign/fatigue/fatigue';
+import {
   EXPERIENCE_RANK,
   experienceRank,
 } from '@/lib/campaign/personnel/supportSkills';
@@ -214,4 +218,12 @@ export function getLoyaltyModifier(entry: ICampaignRosterEntry): number {
   if (entry.loyalty === undefined) return 0;
   const score = entry.loyalty + (entry.isCommander ? COMMANDER_LOYALTY : 0);
   return LOYALTY_MODIFIERS.find(([from]) => score >= from)?.[1] ?? 0;
+}
+
+/** Listed only while fatigue is on: `RetirementDefectionTracker.java:487-495`. */
+export function getFatigueModifier(
+  entry: ICampaignRosterEntry,
+  pilot: IPilot | null,
+): number {
+  return fatigueTurnoverModifier(effectiveFatigue(entry, pilot));
 }

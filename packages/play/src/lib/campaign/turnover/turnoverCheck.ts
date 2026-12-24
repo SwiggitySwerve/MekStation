@@ -87,6 +87,8 @@ function isEligibleForCheck(
   // Only active entries receive a turnover check
   if (entry.status !== CampaignPilotStatus.Active) return false;
   if (isRosterPilotDeparted(entry)) return false;
+  // `RetirementDefectionTracker.java:277` (e7adc2c).
+  if (entry.isBondsman) return false;
 
   // Commander immunity: skip the check for the unit commander when the option
   // is enabled; `isCommander` lives on the roster entry.
@@ -102,7 +104,9 @@ function calculateModifiers(
   campaign: ICampaign,
   roster: readonly ICampaignRosterEntry[],
 ): TurnoverModifierResult[] {
-  return TURNOVER_MODIFIER_REGISTRY.map((definition) => ({
+  return TURNOVER_MODIFIER_REGISTRY.filter(
+    (definition) => definition.appliesTo?.(campaign) ?? true,
+  ).map((definition) => ({
     modifierId: definition.id,
     displayName: definition.displayName,
     value: definition.evaluate(entry, pilot, campaign, roster),

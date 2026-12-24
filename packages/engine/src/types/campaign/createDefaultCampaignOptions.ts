@@ -95,6 +95,9 @@ export function createDefaultCampaignOptions(): ICampaignOptions {
     turnoverCommanderImmune: true,
     turnoverPayoutMultiplier: 12,
 
+    useFatigue: false,
+    fatigueRate: 1,
+
     trackFactionStanding: true,
     regardChangeMultiplier: 1.0,
 

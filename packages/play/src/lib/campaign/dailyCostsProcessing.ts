@@ -21,7 +21,7 @@ import type { ICampaignLoan } from '@/types/campaign/CampaignLoan';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { Transaction } from '@/types/campaign/Transaction';
 
-import { isRosterPilotSalaryEligible } from '@/lib/campaign/personnel/statusRules';
+import { isRosterPilotPaid } from '@/lib/campaign/personnel/statusRules';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { getAllUnits } from '@/types/campaign/Force';
 import { Money } from '@/types/campaign/Money';
@@ -112,10 +112,9 @@ export function processDailyCosts(
 
   // Count billable personnel for salary — from the roster
   // (canonical source per PR4 of `wire-iperson-hard-cutover`).
-  // Injury and MIA statuses still draw salary; deaths and departures do not.
-  const personnelCount = rosterEntries.filter(
-    isRosterPilotSalaryEligible,
-  ).length;
+  // Injury and MIA statuses still draw salary; deaths, departures
+  // and bondsmen do not.
+  const personnelCount = rosterEntries.filter(isRosterPilotPaid).length;
 
   // Calculate salary costs
   let salaries = Money.ZERO;

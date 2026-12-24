@@ -7,6 +7,7 @@
  */
 import type { ICampaignOptions } from '@/types/campaign/CampaignOptions';
 
+import { MedicalSystem } from '@/lib/campaign/medical/medicalTypes';
 import {
   RANK_SYSTEM_CLAN,
   RANK_SYSTEM_COMSTAR,
@@ -42,6 +43,7 @@ export interface ICampaignOptionField {
 
 const byRole = (o: ICampaignOptions) => o.useRoleBasedSalaries;
 const taxed = (o: ICampaignOptions) => byRole(o) && o.useTaxes;
+const tires = (o: ICampaignOptions) => o.useFatigue === true;
 const leaves = (o: ICampaignOptions) => o.useTurnover;
 const paysParts = (o: ICampaignOptions) =>
   o.payForRepairs || o.payForAmmunition;
@@ -158,11 +160,21 @@ const SECTIONS: readonly {
       { key: 'vocationalXPTargetNumber', appliesWhen: trains },
       { key: 'vocationalXPCheckFrequency', appliesWhen: trains },
       { key: 'xpCostMultiplier' },
+      {
+        key: 'medicalSystem',
+        choices: [
+          { value: MedicalSystem.ADVANCED, label: 'Advanced' },
+          { value: MedicalSystem.STANDARD, label: 'Standard' },
+        ],
+      },
       { key: 'healingRateMultiplier' },
       { key: 'healingWaitingPeriod' },
       { key: 'maxPatientsPerDoctor' },
       { key: 'doctorsUseAdministration' },
-      { key: 'tougherHealing' },
+      {
+        key: 'tougherHealing',
+        appliesWhen: (o) => o.medicalSystem !== MedicalSystem.ADVANCED,
+      },
       { key: 'permanentInjuries', whenAbsent: false },
       { key: 'taskXP' },
       { key: 'nTasksXP', appliesWhen: (o) => o.taskXP !== 0 },
@@ -204,6 +216,9 @@ const SECTIONS: readonly {
         whenAbsent: false,
         appliesWhen: leaves,
       },
+      { key: 'useFatigue', whenAbsent: false },
+      { key: 'fatigueRate', appliesWhen: tires },
+      { key: 'trackTimeInService' },
       { key: 'automaticAwards', whenAbsent: false },
       ...awardSwitches,
       { key: 'useHRStrain', whenAbsent: false, appliesWhen: leaves },
@@ -225,12 +240,14 @@ const SECTIONS: readonly {
     options: [
       { key: 'maxUnitsPerLance' },
       { key: 'allowMixedFormations' },
+      { key: 'maxLancesPerCompany' },
       { key: 'enforceFormationRules' },
+      { key: 'requireForceCommanders' },
     ],
   },
   {
     title: 'Rules Of Battle',
-    options: [{ key: 'playWithoutQuirks' }],
+    options: [{ key: 'playWithoutQuirks' }, { key: 'useEdge' }],
   },
   {
     title: 'Contracts',
