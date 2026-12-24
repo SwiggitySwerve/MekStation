@@ -2968,6 +2968,7 @@
   "scripts/miniatures/__tests__/bodySpider.test.ts",
   "scripts/miniatures/__tests__/bodyStinger.test.ts",
   "scripts/miniatures/__tests__/bodyTrebuchet.test.ts",
+  "scripts/miniatures/__tests__/bodyVindicator.test.ts",
   "scripts/miniatures/__tests__/bodyVulcan.test.ts",
   "scripts/miniatures/__tests__/bodyWolverine.test.ts",
   "scripts/miniatures/__tests__/convert.test.ts",

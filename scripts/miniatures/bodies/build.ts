@@ -24,6 +24,7 @@ import { spider } from './spider';
 import { stinger, STINGER_PRINT } from './stinger';
 import { encodeStl, isFiniteMesh, readTriangles } from './stlFile';
 import { trebuchet, TREBUCHET_INPUTS } from './trebuchet';
+import { vindicator } from './vindicator';
 import { vulcan, VULCAN_PRINT } from './vulcan';
 import { wolverine, WOLVERINE_PRINT } from './wolverine';
 
@@ -83,6 +84,7 @@ export const BODIES: Readonly<Record<string, IBodyEntry>> = {
       return trebuchet(readPrint(files, torso), readPrint(files, legs));
     },
   },
+  vindicator: { make: vindicator },
   vulcan: fromPrint(VULCAN_PRINT, vulcan),
   wolverine: fromPrint(WOLVERINE_PRINT, wolverine),
 };
