@@ -2,6 +2,7 @@ import type {
   AimedLocation,
   CalledShot,
 } from '@/types/gameplay/CombatLocationTypes';
+import type { WeaponFireMode } from '@/types/gameplay/IndirectFireInterfaces';
 import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution/types';
 
 import {
@@ -339,7 +340,7 @@ function resolveShotOnBoard(
             unitId,
             weaponId,
             weaponName: baseWeapon.name,
-            mode: selectedMode?.id === 'Pulse' ? 'Pulse' : undefined,
+            mode: selectedMode?.id as WeaponFireMode | undefined,
             attackRoll,
           },
           d6Roller,
@@ -388,16 +389,13 @@ function resolveShotOnBoard(
       toHitNumber: declaredAttack.toHitNumber,
       firingArc,
     });
-  // A gun that blows up fires nothing, whatever the roll had to beat. It
-  // explodes by the rounds left once this shot's is spent.
+  // A gun that blows up, or a prototype Ultra lost as it jams, fires nothing,
+  // whatever the roll had to beat. `explodeOnTwo` destroys it, by the rounds
+  // left once this shot's are spent.
   const gunBlows =
-    attackRoll === 2 && isHyperVelocityAutocannon(baseWeapon.name);
-  if (
-    gunBlows ||
-    spotterLost ||
     jamSpoilsShot(jam) ||
-    attackRoll < declaredAttack.toHitNumber
-  ) {
+    (attackRoll === 2 && isHyperVelocityAutocannon(baseWeapon.name));
+  if (gunBlows || spotterLost || attackRoll < declaredAttack.toHitNumber) {
     currentState = miss();
     return gunBlows ? explode(currentState) : currentState;
   }
