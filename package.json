@@ -10,7 +10,7 @@
   },
   "scripts": {
     "dev": "node scripts/next/run-dev.mjs",
-    "build": "npm run sync:mm-data-config && node scripts/next/set-aside-previous-build.mjs && node scripts/next/run-next.mjs build --turbopack && node scripts/next/hydrate-next-standalone-multiplayer-server.mjs",
+    "build": "npm run sync:mm-data-config && node scripts/next/build.mjs",
     "build:analyze": "npm run sync:mm-data-config && next analyze",
     "start": "node .next/standalone/server.js",
     "start:server": "node scripts/server/build-api-server.mjs && node --enable-source-maps packages/server/out/server-runtime/api-server.cjs",

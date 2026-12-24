@@ -3,6 +3,11 @@
 /* Print styles for unit cards */
 @import '../components/unit-card/UnitCard.print.css';
 
+/* Browser tests and documents name classes the app does not use. A build must
+   not read them: scripts/next/build-reuse.mjs keeps a build when they change. */
+@source not '../../e2e';
+@source not '../../docs';
+
 @custom-variant dark (&:where([data-color-scheme='dark'], [data-color-scheme='dark'] *));
 
 :root {

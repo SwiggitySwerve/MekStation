@@ -31,12 +31,12 @@ Run a script from the repository root. Most have a command in [`package.json`](.
 
 ## Building and running the app
 
-| Folder            | What it does                                                            | Commands                                        |
-| ----------------- | ----------------------------------------------------------------------- | ----------------------------------------------- |
-| `next/`           | Starts the development server and builds the app                        | `dev`, `build`                                  |
-| `server/`         | Builds the server without the web app; checks online play on a real one | `start:server`, `validate:multiplayer:*-socket` |
-| `desktop-update/` | Checks on Windows that an update keeps the player's data                | `desktop-update-windows.yml` runs it            |
-| `miniatures/`     | Builds and fetches the 3D models                                        | [`README.md`](./miniatures/README.md)           |
+| Folder            | What it does                                                                                                                      | Commands                                        |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
+| `next/`           | Starts the development server and builds the app; a local build that would be the same is kept (`build -- --force` builds anyway) | `dev`, `build`                                  |
+| `server/`         | Builds the server without the web app; checks online play on a real one                                                           | `start:server`, `validate:multiplayer:*-socket` |
+| `desktop-update/` | Checks on Windows that an update keeps the player's data                                                                          | `desktop-update-windows.yml` runs it            |
+| `miniatures/`     | Builds and fetches the 3D models                                                                                                  | [`README.md`](./miniatures/README.md)           |
 
 ## Tests and checks
 
