@@ -248,7 +248,17 @@ export async function checkSettledDesk(
     after.missions.filter((row) => row.gameSessionId === matchId),
   ).toHaveLength(1);
   expect(after.balance).toBe(before.balance + receipt.payment);
-  expect(after.transactions).toHaveLength(before.transactions.length + 1);
+  // The contract pays once; an employer that keeps the salvage pays for it too.
+  expect(after.transactions.slice(0, before.transactions.length)).toEqual(
+    before.transactions,
+  );
+  const added = after.transactions.slice(before.transactions.length);
+  const share = `tx-salvage-exchange-${matchId}`;
+  expect(added.filter(({ id }) => id !== share)).toHaveLength(1);
+  expect(added.filter(({ id }) => id === share).length).toBeLessThanOrEqual(1);
+  expect(added.reduce((sum, { amount }) => sum + amount, 0)).toBe(
+    receipt.payment,
+  );
   expect(after.salvage[matchId].totalValueMercenary).toBe(receipt.salvageValue);
   expect(
     after.repairs.filter((ticket) => ticket.matchId === matchId),
