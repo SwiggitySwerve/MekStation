@@ -49,6 +49,7 @@ const COPPER = '2-star-league/advanced/Copper CPK-19 SecurityMech';
 const ZEUS = '4-clan-invasion/standard/Zeus-X ZEU-X';
 // The last SUCCESSION_WARS year in Early Succession Wars, and the first in Late.
 const ZEUS_6S = '3-succession-wars/standard/Zeus ZEU-6S';
+const URBANMECH = '4-clan-invasion/standard/UrbanMech UM-R60B';
 const ORION = '3-succession-wars/standard/Orion ON1-VA';
 
 function catalog(file: string): IRawSerializedUnit {
@@ -112,7 +113,7 @@ describe('an unedited save keeps the stored document', () => {
   });
 
   it('keeps the UNOFFICIAL rules level the editor shows as Standard', () => {
-    const source = catalog(AKUMA);
+    const source = catalog(URBANMECH);
     expect(source.rulesLevel).toBe('UNOFFICIAL');
     const store = open(source);
     expect(store.getState().rulesLevel).toBe(RulesLevel.STANDARD);
