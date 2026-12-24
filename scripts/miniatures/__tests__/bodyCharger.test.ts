@@ -3,7 +3,7 @@ import { attachedGroups } from '../bodies/attach';
 import { brokenParts, buildBody, repeatedParts } from '../bodies/build';
 import { charger } from '../bodies/charger';
 import { bounds, shells } from '../bodies/measure';
-import { type Mesh } from '../bodies/mesh';
+import { lerp, type Mesh } from '../bodies/mesh';
 import { hull } from '../bodies/solids';
 import { asDownload, written } from './bodyShapes.test-support';
 
@@ -17,7 +17,7 @@ function print(toe: number): Mesh {
           [-1, 1].map(
             (end) =>
               [
-                sign * 19 + (z === 100 ? 7 : 0),
+                sign * 13 + (z === 100 ? 7 : 0),
                 end * 11 + (z === 0 && end > 0 ? toe : 0),
                 z,
               ] as const,
@@ -47,18 +47,44 @@ it('pins the input and refuses a print without a standing shell', () => {
 });
 
 it('writes two independent capped legs and a connected, unarmed body', () => {
-  const parts = charger(print(10));
+  const source = print(10);
+  const parts = charger(source);
   expect(brokenParts(parts)).toEqual([]);
   expect(repeatedParts(parts)).toEqual([]);
   const mesh = written(parts.flatMap((p) => p.mesh));
   expect(bounds(mesh).lo[2]).toBe(0);
   expect(bounds(mesh).hi[2]).toBe(100);
   expect(attachedGroups(mesh)).toHaveLength(1);
+
+  // Split every triangle without changing the shape. Only the two retained
+  // legs may carry the extra faces through to the written parts.
+  const split = source.flatMap(([a, b, c]): Mesh => {
+    const p = lerp(lerp(a, b, 0.5), c, 0.5);
+    return [
+      [a, b, p],
+      [b, c, p],
+      [c, a, p],
+    ];
+  });
   const legs = parts.filter((p) => p.name.startsWith('print-leg'));
   expect(legs).toHaveLength(2);
-  for (const { mesh: leg } of legs) {
-    expect(shells(written(leg))).toHaveLength(1);
-    expect(bounds(leg).hi[2]).toBeLessThan(54);
+  const refined = charger(split);
+  expect(refined.map((p) => p.name)).toEqual(parts.map((p) => p.name));
+  for (const [i, { name, mesh }] of parts.entries()) {
+    if (name === 'print-leg-left' || name === 'print-leg-right')
+      expect(refined[i].mesh.length).toBeGreaterThan(mesh.length);
+    else expect(written(refined[i].mesh)).toEqual(written(mesh));
+  }
+
+  // The sloping inner cuts are closest at the soles. The overhang shifts
+  // the two knee midpoints by different amounts on this synthetic print.
+  for (const side of ['left', 'right']) {
+    const leg = written(legs.find((p) => p.name === 'print-leg-' + side)!.mesh);
+    expect(shells(leg)).toHaveLength(1);
+    const { lo, hi } = bounds(leg);
+    expect(hi[2]).toBe(51.5);
+    if (side === 'left') expect(hi[0]).toBeCloseTo(-2.0875, 4);
+    else expect(lo[0]).toBeCloseTo(1.0725, 4);
   }
   expect(parts.some((p) => p.name.startsWith('WEAPON-'))).toBe(false);
 });
