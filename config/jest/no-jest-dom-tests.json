@@ -197,6 +197,7 @@
   "packages/engine/src/engine/__tests__/customUnitCriticalManifest.l006.test.ts",
   "packages/engine/src/engine/__tests__/damageableCover.integration.test.ts",
   "packages/engine/src/engine/__tests__/demoBattle.test.ts",
+  "packages/engine/src/engine/__tests__/demolitionCharges.test.ts",
   "packages/engine/src/engine/__tests__/electronicWarfare.catalogBattle.test.ts",
   "packages/engine/src/engine/__tests__/engineBotMovement.standAndHullDown.test.ts",
   "packages/engine/src/engine/__tests__/engineBotMovement.turnPosture.test.ts",

@@ -132,6 +132,7 @@ export const REASON_COPY: Record<PhysicalAttackInvalidReason, string> = {
   SquadCannotClimb: "This unit is not able to attack a 'Mech this way",
   SquadJumpedOnBooster: 'The squad jumped on its mechanical booster',
   SquadSwarming: 'The squad is swarming a unit',
+  LayingCharges: 'This unit is laying demolition charges',
   AttackerHasNoEffuser: 'No gas effuser of that kind',
   TargetNotPlatoon: 'Gas affects only infantry platoons',
   TargetProtectedFromGas: 'The target is protected from gas',

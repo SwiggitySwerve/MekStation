@@ -379,6 +379,9 @@ export function adaptInfantryConstruction(
     ...(effective.effectiveArmorFlags.includes('spacesuit') && {
       sealedSuits: true,
     }),
+    ...(source.equipment?.some(({ id }) => id === 'demolition-charge') && {
+      demolitionCharges: true as const,
+    }),
     numberOfSquads: state.numberOfSquads,
     platoonStrength: troopers,
     primaryWeapon: state.primaryWeapon,

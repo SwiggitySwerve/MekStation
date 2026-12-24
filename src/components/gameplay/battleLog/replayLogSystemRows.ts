@@ -54,6 +54,13 @@ const ORDER_ROWS: Readonly<
   dodge: { sign: 'shield', text: 'Dodging', result: 'TN +2' },
   'clear-jam': { text: 'Jam: clearing' },
   detonate: { sign: 'ammo-explosion', text: 'Implants detonate' },
+  'lay-charges': { text: 'Laying charges' },
+  'set-charges': { text: 'Charges set' },
+  'detonate-charges': {
+    sign: 'ammo-explosion',
+    text: 'Charges',
+    result: 'end of turn',
+  },
 };
 
 const EMP_RESULT: Readonly<
@@ -177,7 +184,8 @@ function buildRow(
         actor: unit(p.attackerId),
         text: p.weaponName,
         target: ground(p.targetKind, p.hex),
-        roll: rolled(p.roll, p.toHitNumber),
+        // A demolition charge explodes without a roll.
+        ...(p.toHitNumber > 0 && { roll: rolled(p.roll, p.toHitNumber) }),
         result: p.hit ? `Damage ${p.damage}` : 'Miss',
         muted: !p.hit,
       };

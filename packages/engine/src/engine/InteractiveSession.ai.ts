@@ -136,6 +136,7 @@ function runInteractiveSessionMovementAI(
       unitSide !== context.side ||
       unit.destroyed ||
       swarmHostId(unit) !== undefined ||
+      unit.layingCharges !== undefined ||
       isHeldByChainWhip(unit) ||
       isActivationComplete(unit)
     ) {
@@ -300,6 +301,10 @@ function runInteractiveSessionWeaponAI(
       !canUnitAct(unit) ||
       isActivationComplete(unit)
     ) {
+      continue;
+    }
+    if (unit.layingCharges) {
+      setSession(lockAttack(session, unitId));
       continue;
     }
     // An attached squad hits its host without an order; it may let go.

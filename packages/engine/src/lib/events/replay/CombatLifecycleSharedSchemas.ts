@@ -529,6 +529,7 @@ const infantryInitSchema = z
     // IInfantry
     damageDivisor: finiteNumber.positive().optional(),
     sealedSuits: z.boolean().optional(),
+    demolitionCharges: z.literal(true).optional(),
     hasPheromoneEffuser: z.boolean().optional(),
     isArmorEncumbering: z.boolean().optional(),
     isMountainTroops: z.boolean().optional(),

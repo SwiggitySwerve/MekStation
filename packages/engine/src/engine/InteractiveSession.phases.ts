@@ -26,6 +26,7 @@ import {
   type IGameSession,
 } from '@/types/gameplay/GameSessionInterfaces';
 import { resolveJumpShakeOff } from '@/utils/gameplay/battlearmor/swarmSession';
+import { resolveDemolition } from '@/utils/gameplay/demolitionCharges';
 import { checkFlawedCooling } from '@/utils/gameplay/flawedCooling';
 import {
   advancePhase,
@@ -268,6 +269,10 @@ export function advanceInteractiveSessionPhase(
   }
 
   if (session.currentState.phase === GamePhase.End) {
+    const grid = context.grid?.();
+    const blown = resolveDemolition(session, grid);
+    applyChangedSessionTerrain(grid, session, blown);
+    session = blown;
     // Per `wire-piloting-skill-rolls` § 7: drain the PSR queue for
     // every unit. Failures invoke `applyFall` (→ `UnitFell` +
     // `PilotHit`) and clear the remaining queue on that unit.

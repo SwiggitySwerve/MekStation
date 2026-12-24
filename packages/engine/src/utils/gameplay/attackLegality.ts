@@ -48,6 +48,7 @@ import {
   type IWeaponIdentityCandidate,
   type LegacyNameOnlyMatchPolicy,
 } from './criticalWeaponIdentity';
+import { demolitionBlockedReason } from './demolitionState';
 import { tagTargetBlockedReason } from './designatorMarkers';
 import { stealthSecondaryTargetBlockedReason } from './electronicWarfare/fromUnits';
 import { normalizeWeaponMountLocation } from './hullDownRestrictions';
@@ -609,7 +610,9 @@ export function evaluateAttackDeclaration(input: {
       input.weaponIds[0],
     );
   }
-  const blind = sensorsDestroyedReason(input.attackerUnit);
+  const blind =
+    demolitionBlockedReason(input.attackerUnit) ??
+    sensorsDestroyedReason(input.attackerUnit);
   if (blind) return invalidTargetFailure(blind, input.weaponIds[0]);
   const targetOnField = checkTargetOnField(input.targetId, input.targetUnit);
   if (!targetOnField.onField) {

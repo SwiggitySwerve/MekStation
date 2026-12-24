@@ -26,6 +26,7 @@ export interface IAntiMekFacts {
   /** The squad jumped this turn, and only its booster lets it jump. */
   readonly jumpedOnBooster: boolean;
   readonly swarming: boolean;
+  readonly layingCharges?: true;
   readonly targetQuirks: readonly string[];
   /** A mountain platoon takes 2 off (Compute.java:5989-5992). */
   readonly mountainTroops?: true;
@@ -45,6 +46,7 @@ export function antiMekFacts(
       burdened: false,
       jumpedOnBooster: false,
       swarming: swarmingUnitId !== undefined,
+      layingCharges: attacker.layingCharges && true,
       targetQuirks,
       mountainTroops,
       prostheticAntiMek: hasEnhancedProsthetics(attacker.abilities ?? [])
@@ -86,6 +88,9 @@ export function antiMekRestriction(
   }
   if (facts.swarming) {
     return blocked('The squad is swarming a unit', 'SquadSwarming');
+  }
+  if (facts.layingCharges) {
+    return blocked('This unit is laying demolition charges', 'LayingCharges');
   }
   return { allowed: true };
 }

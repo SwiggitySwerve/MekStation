@@ -285,6 +285,7 @@ export type PhysicalAttackInvalidReason =
   | 'SquadCannotClimb'
   | 'SquadJumpedOnBooster'
   | 'SquadSwarming'
+  | 'LayingCharges'
   | 'SquadNotSwarming'
   | 'TargetNotInWater'
   | 'AttackerHasNoEffuser'

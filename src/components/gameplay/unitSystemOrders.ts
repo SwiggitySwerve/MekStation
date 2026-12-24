@@ -81,6 +81,21 @@ export const UNIT_ORDER_TEXT: Readonly<
     detail:
       "Every trooper goes before this turn's fire and the unit is destroyed. A platoon also damages every unit in its hex, friend or foe.",
   },
+  'lay-charges': {
+    label: 'Lay Charges',
+    detail:
+      'From next turn, each turn of work in this building adds damage, for up to six turns. It cannot move or attack meanwhile.',
+  },
+  'set-charges': {
+    label: 'Set Charges',
+    detail:
+      'Ends the work. Your side can explode the charges in any later turn.',
+  },
+  'detonate-charges': {
+    label: 'Explode Charges',
+    detail:
+      'All charges your side has set explode at the end of this turn. This unit can still attack.',
+  },
 };
 
 export const stealthArmorOrder = (order: 'on' | 'off') => ({

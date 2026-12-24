@@ -200,6 +200,9 @@ const UNIT_ORDER_LOG_TEXT: Readonly<Record<UnitOrder, string>> = {
   dodge: 'Dodging: +2 to physical attacks against it this turn',
   'clear-jam': 'Clearing a jam, so it makes no attacks this turn',
   detonate: "Suicide implants set off; they go before this turn's fire",
+  'lay-charges': 'Starts laying demolition charges',
+  'set-charges': 'Demolition charges set',
+  'detonate-charges': 'Demolition charges explode at the end of the turn',
 };
 
 /** What an equipment order says in the log. */
@@ -298,7 +301,7 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
   [GameEventType.HexAttackResolved]: condition<IHexAttackResolvedPayload>(
     'Shot at a hex',
     (p, name) =>
-      `${name(p.attackerId)}: ${p.weaponName} ${p.hit ? `hit the ${p.targetKind} at ${p.hex.q},${p.hex.r} for ${p.damage}` : `missed the ${p.targetKind} at ${p.hex.q},${p.hex.r}`}${rollComparison(p.roll, p.toHitNumber)}`,
+      `${name(p.attackerId)}: ${p.weaponName} ${p.hit ? `hit the ${p.targetKind} at ${p.hex.q},${p.hex.r} for ${p.damage}` : `missed the ${p.targetKind} at ${p.hex.q},${p.hex.r}`}${p.toHitNumber ? rollComparison(p.roll, p.toHitNumber) : ''}`,
     'attackerId',
   ),
   [GameEventType.SpottingDeclared]: condition<ISpottingDeclaredPayload>(

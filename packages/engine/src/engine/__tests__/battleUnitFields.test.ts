@@ -243,6 +243,7 @@ const SOURCE = {
   jammedWeapons: 'battle',
   rotaryJams: 'battle',
   clearingJams: 'battle',
+  layingCharges: 'battle',
   narcedBy: 'battle',
   iNarcPods: 'battle',
   tagDesignated: 'battle',

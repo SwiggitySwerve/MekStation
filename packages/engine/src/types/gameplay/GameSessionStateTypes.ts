@@ -805,6 +805,11 @@ export interface IUnitGameState {
     readonly weaponId: string;
     readonly weaponName: string;
   }[];
+  /** A demolition charge the troopers work on, and for how many turns. */
+  readonly layingCharges?: {
+    readonly hex: IHexCoordinate;
+    readonly turns: number;
+  };
   /** The crew clears them this turn and does not attack. */
   readonly clearingJams?: boolean;
   /** Weapons that are jammed (UAC/RAC jam mechanic) */
@@ -984,6 +989,15 @@ export interface IRepresentedMinefieldState {
   readonly source?: 'scenario' | 'event' | 'test';
 }
 
+/** Demolition charges set in a building, for their side to set off. */
+export interface IDemolitionCharge {
+  readonly hex: IHexCoordinate;
+  readonly side: GameSide;
+  readonly damage: number;
+  /** The unit that gave the order; it explodes at the end of the turn. */
+  readonly setOffBy?: string;
+}
+
 /**
  * Overall game state derived from events.
  */
@@ -1036,6 +1050,7 @@ export interface IGameState {
   readonly terrainOverrides?: Record<string, IGameTerrainOverride>;
   /** Represented battle-wide minefield damage keyed by canonical `"q,r"` hex. */
   readonly minefields?: Readonly<Record<string, IRepresentedMinefieldState>>;
+  readonly demolitionCharges?: readonly IDemolitionCharge[];
   /** Lost arms and legs lying in each hex, keyed by `"q,r"`. */
   readonly limbsInHex?: Readonly<Record<string, number>>;
   /** Represented carryable ground objects keyed by object id. */

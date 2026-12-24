@@ -2,6 +2,7 @@ import { GamePhase, type IUnitGameState } from '@/types/gameplay';
 
 import { swarmSitsOutPhase } from './battlearmor/swarm';
 import { chainWhipSitsOutPhase } from './chainWhipHold';
+import { demolitionSitsOutPhase } from './demolitionState';
 
 /**
  * How a unit left the battle without being destroyed. MegaMek removes an
@@ -119,6 +120,7 @@ export function isPhaseActivationEligible(
       (phase === GamePhase.WeaponAttack || phase === GamePhase.PhysicalAttack)
     ) &&
     !swarmSitsOutPhase(unit, phase) &&
+    !demolitionSitsOutPhase(unit, phase) &&
     !chainWhipSitsOutPhase(unit, phase),
   );
 }

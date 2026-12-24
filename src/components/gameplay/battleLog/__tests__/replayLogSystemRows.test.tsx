@@ -106,6 +106,21 @@ it.each<[GameEventType, unknown, string]>([
     '<swords> Atlas LRM 15 → Woods 4,-1 <roll>9<to-hit>7+ <close>',
   ],
   [
+    T.HexAttackResolved,
+    {
+      attackerId: 'p1',
+      hex,
+      targetKind: 'building',
+      weaponId: 'demolition-charge',
+      weaponName: 'Demolition Charge',
+      roll: 0,
+      toHitNumber: 0,
+      hit: true,
+      damage: 32,
+    },
+    '<swords> Atlas Demolition Charge → Building 4,-1 <impact> 32',
+  ],
+  [
     T.UnitOrderGiven,
     { ...unit, order: 'eccm' },
     '<sensors> Atlas ECCM next turn',

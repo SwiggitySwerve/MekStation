@@ -1,8 +1,3 @@
-/**
- * The orders that change how a unit stands: an ECM suite's mode, the range its
- * Variable Range Targeting is set to, shutting down or starting up, dodging,
- * clearing a jam, and setting off suicide implants. MegaMek 48fcb2f64a1b.
- */
 import {
   GameEventType,
   GamePhase,
@@ -21,6 +16,18 @@ import type { IOrderLog } from './orderLog';
 import { clearableRotaryJams } from './autocannonJam';
 import { deriveTargetIsAirborne } from './combatAirborne';
 import { crewFatigueStatus } from './crewFatigue';
+import { mayOrderDemolition } from './demolitionCharges';
+/**
+ * The orders that change how a unit stands: an ECM suite's mode, the range its
+ * Variable Range Targeting is set to, shutting down or starting up, dodging,
+ * clearing a jam, setting off suicide implants and laying
+ * demolition charges (`demolitionCharges.ts`). MegaMek 48fcb2f64a1b.
+ */
+import {
+  demolitionStatus,
+  isDemolitionOrder,
+  type DemolitionOrder,
+} from './demolitionState';
 import {
   ecmSuiteMode,
   hasSwitchableStealthArmor,
@@ -153,6 +160,7 @@ function mayOrderInActivation(
       RANGE_ORDER_MODES[order] !==
         (unit.pendingVariableRangeMode ?? unit.variableRangeMode ?? 'long')
     );
+  if (isDemolitionOrder(order)) return mayOrderDemolition(log, unit, order);
   switch (order) {
     case 'shut-down':
       return (
@@ -243,7 +251,7 @@ export function ecmOrderEvent(
 
 /**
  * The session with the order recorded, or unchanged if it may not be given.
- * An order that takes effect next turn, and clearing a jam, leave the unit free
+ * An order that takes effect next turn, clearing a jam and exploding charges leave the unit free
  * to act; the others also end the unit's activation. Shutting down a flying vehicle also forces it
  * down, which needs dice: without them it is not ordered.
  */
@@ -261,7 +269,10 @@ export function giveUnitOrder(
     deriveTargetIsAirborne(unit) === true;
   if (flying && !dice) return session;
   const acted =
-    isECMOrder(order) || isRangeOrder(order) || order === 'clear-jam'
+    isECMOrder(order) ||
+    isRangeOrder(order) ||
+    order === 'clear-jam' ||
+    order === 'detonate-charges'
       ? session
       : passPhaseActivation(session, unitId);
   // The activation passed above; the order keeps the phase it was given in.
@@ -301,6 +312,8 @@ export function unitSystemStatus(unit: IUnitGameState): readonly string[] {
   if (fatigue) lines.push(fatigue);
   if (unit.isDodging) lines.push('Dodging');
   if (unit.clearingJams) lines.push('Clearing a Jam');
+  const demolition = demolitionStatus(unit);
+  if (demolition) lines.push(demolition);
   if (hasPoorPerformance(unit)) {
     lines.push(
       `Poor Performance: spent ${unit.movementMpLastTurn ?? 0} MP last turn, and goes faster than a walk only after spending all its walking MP`,
@@ -312,7 +325,7 @@ export function unitSystemStatus(unit: IUnitGameState): readonly string[] {
 /** The unit's state after an order, as the order's event records it. */
 export function unitAfterOrder(
   unit: IUnitGameState,
-  order: UnitOrder,
+  order: Exclude<UnitOrder, DemolitionOrder>,
 ): IUnitGameState {
   if (isECMOrder(order)) {
     const [suite] = intactECMSuites(unit);

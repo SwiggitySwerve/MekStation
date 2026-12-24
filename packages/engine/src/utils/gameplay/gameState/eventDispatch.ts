@@ -68,6 +68,7 @@ import {
 } from '../battlearmor/swarmState';
 import { applyC3NetworkChosen } from '../c3Network/order';
 import { withTargetHeat } from '../damage/targetHeat';
+import { chargesAfterBlast } from '../demolitionState';
 import { applyCoolingFlawChecked } from '../flawedCooling';
 import {
   applyAttackDeclared,
@@ -207,15 +208,22 @@ function applyShotsFired(
   };
 }
 
-/** A shot at a hex marks its weapon fired and spends a charged capacitor. */
+/**
+ * A shot at a hex marks its weapon fired and spends a charged capacitor; a
+ * demolition charge that went off is gone.
+ */
 function applyHexAttackResolved(
   state: IGameState,
-  { attackerId, weaponId, shotsFired }: IHexAttackResolvedPayload,
+  { attackerId, weaponId, shotsFired, hex }: IHexAttackResolvedPayload,
 ): IGameState {
-  return spendPpcCharge(
-    applyShotsFired(state, { attackerId, weaponId, shotsFired }),
-    attackerId,
+  return chargesAfterBlast(
+    spendPpcCharge(
+      applyShotsFired(state, { attackerId, weaponId, shotsFired }),
+      attackerId,
+      weaponId,
+    ),
     weaponId,
+    hex,
   );
 }
 

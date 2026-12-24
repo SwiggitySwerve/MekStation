@@ -265,6 +265,8 @@ export interface IInfantry extends ISquadUnit {
   readonly damageDivisor?: number;
   /** Space suits, which keep gas out. */
   readonly sealedSuits?: boolean;
+  /** Carries demolition charges to lay in buildings. */
+  readonly demolitionCharges?: true;
   /** Adds 0.05 defensive structure BV per trooper. */
   readonly hasPheromoneEffuser?: boolean;
   /** A mountain platoon, which climbs a 'Mech more easily. */

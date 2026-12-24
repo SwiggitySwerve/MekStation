@@ -18,6 +18,7 @@ import { itemAt } from '@/utils/indexed';
 
 import { swarmSitsOutPhase } from '../battlearmor/swarm';
 import { chainWhipSitsOutPhase } from '../chainWhipHold';
+import { demolitionSitsOutPhase } from '../demolitionState';
 import { applyEvent } from './eventDispatch';
 import {
   foldRevisionMatches,
@@ -154,6 +155,7 @@ export function allUnitsLocked(state: IGameState): boolean {
     (unit) =>
       getUnitOperability(unit).canAct &&
       !swarmSitsOutPhase(unit, state.phase) &&
+      !demolitionSitsOutPhase(unit, state.phase) &&
       !chainWhipSitsOutPhase(unit, state.phase),
   );
 

@@ -56,6 +56,8 @@ export interface IInfantryCombatState {
   readonly damageDivisor: number;
   /** Space suits, which keep gas out. */
   readonly sealedSuits?: boolean;
+  /** Carries demolition charges to lay in buildings. */
+  readonly demolitionCharges?: true;
   /** A pheromone cloud took it: +1 to its fire for the rest of the battle. */
   readonly pheromoneImpaired?: boolean;
   /** Armor kit (affects Flak ballistic reduction). */
@@ -191,7 +193,11 @@ export function createInfantryCombatStateFromUnit(
     fieldGunCrew: crew,
     fieldGunAmmo: ammo,
   });
-  return unit.sealedSuits ? { ...created, sealedSuits: true } : created;
+  return {
+    ...created,
+    ...(unit.sealedSuits && { sealedSuits: true }),
+    ...(unit.demolitionCharges && { demolitionCharges: true }),
+  };
 }
 
 // ============================================================================

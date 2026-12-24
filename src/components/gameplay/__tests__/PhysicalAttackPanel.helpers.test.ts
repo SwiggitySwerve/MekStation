@@ -116,6 +116,7 @@ const ALL_REASON_CODES = [
   'SquadCannotClimb',
   'SquadJumpedOnBooster',
   'SquadSwarming',
+  'LayingCharges',
   'SquadNotSwarming',
   'TargetNotInWater',
   'AttackerHasNoEffuser',
