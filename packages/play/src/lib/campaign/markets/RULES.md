@@ -61,6 +61,17 @@ to `MekHQ/src/mekhq/`):
   `applyPreset` opens it for every new campaign except Solo, which has no hiring
   screen. A save without the setting still reads as disabled.
 
+## Which designs a month offers
+
+`unitMarket.ts` `designDraw` follows MekHQ `AbstractUnitMarket.java`. A drawn
+Clan design is not offered when the campaign's options do not allow Clan
+equipment (200-207), with automatic acquisitions too: unlike a part order, the
+market has no such exemption there. An older save's unchosen limit reads as
+allowed (`withPartLimits`). Nor is it offered to a company that is not Clan
+before the Battle of Tukayyid, 21 May 3052 (227-230, `MHQConstants.java:600`).
+The other offers keep their dice. The technology level does not limit the
+market. Offers already made stay.
+
 ## Selling a unit
 
 `unitSale.ts` owns the price and what leaves the campaign with the unit;

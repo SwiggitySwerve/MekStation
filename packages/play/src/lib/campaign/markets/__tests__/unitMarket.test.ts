@@ -632,12 +632,83 @@ describe('Unit Market', () => {
       );
     });
 
+    /** The Clan designs among a year of salvage from Clan Wolf. */
+    const clanSalvage = (date: string, options: object = {}) => {
+      const base = createTestCampaign(date);
+      const campaign = {
+        ...base,
+        options: { ...base.options, partLimitsCount: true, ...options },
+        missions: new Map([contract('contract-1', 'Kurita', 'Wolf')]),
+      };
+      const clan = UNIT_MARKET_DESIGNS.filter((one) => one.clan).map(
+        (one) => one.id,
+      );
+      return Array.from({ length: 200 }, (_, seed) =>
+        generateUnitOffers(campaign, createSeededRandom(seed * 7919 + 1)),
+      )
+        .flat()
+        .filter((one) => clan.includes(one.unitId));
+    };
+
+    it('offers no Clan unit to others before the Battle of Tukayyid', () => {
+      expect(clanSalvage('3052-05-20T00:00:00Z')).toEqual([]);
+      expect(clanSalvage('3052-05-21T00:00:00Z')).not.toEqual([]);
+    });
+
+    it('offers no Clan unit when Clan equipment is not allowed, with or without a roll', () => {
+      for (const useAcquisitionSystem of [true, false])
+        expect(
+          clanSalvage('3055-06-15T00:00:00Z', {
+            allowClanEquipment: false,
+            useAcquisitionSystem,
+          }),
+        ).toEqual([]);
+    });
+
+    it('reads the unchosen Clan limit of an older save as no limit', () => {
+      expect(
+        clanSalvage('3055-06-15T00:00:00Z', {
+          allowClanEquipment: false,
+          partLimitsCount: undefined,
+        }),
+      ).not.toEqual([]);
+    });
+
+    it('drops only the Clan offers, the others rolling as before', () => {
+      const allowed = serving('3055', 'Kurita', 'Wolf');
+      const refused = {
+        ...allowed,
+        options: {
+          ...allowed.options,
+          partLimitsCount: true,
+          allowClanEquipment: false,
+        },
+      };
+      const rolls = (campaign: ICampaign) =>
+        Array.from({ length: 20 }, (_, seed) =>
+          generateUnitOffers(campaign, createSeededRandom(seed * 7919 + 1)),
+        )
+          .flat()
+          .map(({ unitId, quality, pricePercent }) => ({
+            unitId,
+            quality,
+            pricePercent,
+          }));
+      const clan = UNIT_MARKET_DESIGNS.filter((one) => one.clan).map(
+        (one) => one.id,
+      );
+      expect(rolls(refused)).toEqual(
+        rolls(allowed).filter(({ unitId }) => !clan.includes(unitId)),
+      );
+      expect(rolls(refused).length).toBeLessThan(rolls(allowed).length);
+    });
+
     it('rolls for every active contract, the same for the same day', () => {
       const campaign = {
         ...createTestCampaign('3050-06-15T00:00:00Z'),
         missions: new Map([
           contract('contract-1', 'Kurita', 'Davion'),
-          contract('contract-2', 'Steiner', 'Wolf'),
+          contract('contract-2', 'Steiner', 'Liao'),
         ]),
       };
       // A die of four gives each of the four rare rolls two offers.

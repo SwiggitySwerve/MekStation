@@ -30,6 +30,7 @@ import {
   MARKET_TYPE_QUALITY,
 } from '@/types/campaign/markets/marketTypes';
 import { Money } from '@/types/campaign/Money';
+import { withPartLimits } from '@/types/campaign/options/partLimits';
 import { NEW_UNIT_MAINTENANCE } from '@/types/campaign/quality/IUnitQuality';
 import { itemAt } from '@/utils/indexed';
 
@@ -75,6 +76,12 @@ const PRICE_MODIFIER_STEP = 5;
 
 /** Base price percentage (100% = no markup/discount). */
 const BASE_PRICE_PERCENT = 100;
+
+/**
+ * Only a Clan company is offered Clan units before this day (MekHQ e7adc2c6f
+ * AbstractUnitMarket.java:227-230, MHQConstants.java:600).
+ */
+const BATTLE_OF_TUKAYYID = Date.UTC(3052, 4, 21);
 
 // =============================================================================
 // Core Functions
@@ -194,13 +201,23 @@ function unitMarketSources(campaign: ICampaign): readonly IUnitMarketSource[] {
  * A draw of one design for a roll: by the weights of the faction's own table,
  * else evenly from the general list of the company's technology. Both sell a
  * design only from its introduction year. Absent when there is nothing to sell.
+ * A draw gives nothing for a Clan design when the campaign's options do not
+ * allow Clan equipment, with or without a roll for parts
+ * (AbstractUnitMarket.java:200-207), or when a company that is not Clan may not
+ * be offered one yet.
  */
 function designDraw(
   campaign: ICampaign,
   vehicles: boolean,
   faction: string | undefined,
   random: RandomFn,
-): (() => IUnitMarketDesign) | undefined {
+): (() => IUnitMarketDesign | undefined) | undefined {
+  const { allowClanEquipment } = withPartLimits(campaign.options);
+  const isClan = campaign.campaignType === CampaignType.CLAN;
+  const tooEarly =
+    !isClan && campaign.currentDate.getTime() < BATTLE_OF_TUKAYYID;
+  const offerable = (drawn: IUnitMarketDesign) =>
+    drawn.clan && (tooEarly || !allowClanEquipment) ? undefined : drawn;
   const year = campaign.currentDate.getUTCFullYear();
   const built = new Map(
     UNIT_MARKET_DESIGNS.filter(
@@ -212,14 +229,16 @@ function designDraw(
   if (table && entries?.length) {
     const sold = { ...table, entries };
     return () =>
-      built.get(selectUnitFromRAT(sold, undefined, random).sourceUnitId)!;
+      offerable(
+        built.get(selectUnitFromRAT(sold, undefined, random).sourceUnitId)!,
+      );
   }
-  const isClan = campaign.campaignType === CampaignType.CLAN;
   const general = Array.from(built.values()).filter(
     ({ clan, tableOnly }) => clan === isClan && !tableOnly,
   );
   if (general.length === 0) return undefined;
-  return () => itemAt(general, Math.floor(random() * general.length));
+  return () =>
+    offerable(itemAt(general, Math.floor(random() * general.length)));
 }
 
 /**
@@ -249,16 +268,20 @@ export function generateUnitOffers(
     // A roll of one counts as none (AtBMonthlyUnitMarket.java:390).
     if (count <= 1) continue;
     for (let i = 0; i < count; i++) {
-      const { id, name, baseCost } = draw();
+      const drawn = draw();
+      // Rolled for a dropped design too, so later offers keep their dice.
+      const quality = getMarketTypeQuality(marketType, random);
+      const pricePercent = calculatePricePercent(random, priceModifier);
+      if (!drawn) continue;
       offers.push({
         id: `umo-${campaign.id}-${day}-${offers.length}`,
-        unitId: id,
-        unitName: name,
+        unitId: drawn.id,
+        unitName: drawn.name,
         rarity,
         marketType,
-        quality: getMarketTypeQuality(marketType, random),
-        pricePercent: calculatePricePercent(random, priceModifier),
-        baseCost,
+        quality,
+        pricePercent,
+        baseCost: drawn.baseCost,
         expirationDate,
       });
     }
