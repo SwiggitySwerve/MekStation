@@ -28,6 +28,7 @@ import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 
 import { campaignRouteIdFromRouter } from './campaignRouteIdentity';
 import { useGuestRecordRefresh } from './useGuestRecordRefresh';
+import { useHostSessionHandover } from './useHostSessionHandover';
 
 type CampaignPageId = string | string[] | undefined;
 type CampaignQuery = NextRouter['query'];
@@ -224,13 +225,18 @@ export function useCampaignRouteLoader({
 
   const routeMatches = !routeCampaignId || campaign?.id === routeCampaignId;
   const needsRouteLoad = Boolean(isClient && routeCampaignId && !routeMatches);
+  const awaitsHostSession = useHostSessionHandover(
+    routeMatches ? campaign?.coopSession : undefined,
+    isClient,
+  );
 
   return {
-    campaign: routeMatches ? campaign : null,
+    campaign: routeMatches && !awaitsHostSession ? campaign : null,
     routeCampaignId,
     isLoadingCampaign:
-      needsRouteLoad &&
-      (requestedCampaignId !== routeCampaignId || saveState === 'saving'),
+      awaitsHostSession ||
+      (needsRouteLoad &&
+        (requestedCampaignId !== routeCampaignId || saveState === 'saving')),
   };
 }
 
