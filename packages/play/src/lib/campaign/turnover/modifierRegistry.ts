@@ -7,11 +7,13 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { IPilot } from '@/types/pilot/PilotInterfaces';
 
+import { campaignFaction } from '../campaignFaction';
 import { fatigueOptions } from '../fatigue/fatigue';
 import {
   getAgeModifier,
   getBaseTargetModifier,
   getClanOriginModifier,
+  getFactionEnemyModifier,
   getFactionLoyaltyModifier,
   getFatigueModifier,
   getFounderModifier,
@@ -154,6 +156,13 @@ export const TURNOVER_MODIFIER_REGISTRY: readonly TurnoverModifierDefinition[] =
       displayName: 'Clan Origin',
       evaluate: (entry, _pilot, campaign) =>
         getClanOriginModifier(entry, campaign),
+    },
+    {
+      id: 'factionEnemy',
+      displayName: 'Enemy Faction',
+      appliesTo: (campaign) => campaignFaction(campaign) !== undefined,
+      evaluate: (entry, _pilot, campaign) =>
+        getFactionEnemyModifier(entry, campaign),
     },
     {
       id: 'age',

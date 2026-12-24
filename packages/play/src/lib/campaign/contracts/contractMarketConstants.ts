@@ -93,6 +93,10 @@ export function employersOn(date: Date): readonly string[] {
   });
 }
 
+/** Whether the faction no longer exists on `date`. */
+export const hasEnded = (faction: string, date: Date): boolean =>
+  date.getUTCFullYear() > (EMPLOYER_YEARS[faction]?.to ?? Infinity);
+
 /**
  * Placeholder BV per unit (until real BV calculator is integrated).
  */

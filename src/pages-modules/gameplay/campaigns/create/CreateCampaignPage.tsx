@@ -4,10 +4,14 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { RosterUnitSource } from '@/types/campaign/RosterUnitSource';
 
 import { useToast } from '@/components/shared/Toast';
-import { Button, Notice, PageLayout, StepIndicator } from '@/components/ui';
+import { Notice, PageLayout, StepIndicator } from '@/components/ui';
+import { campaignFactionsOn } from '@/lib/campaign/campaignFaction';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 import { CampaignPreset, ALL_PRESETS } from '@/types/campaign/CampaignPreset';
-import { DEFAULT_CAMPAIGN_START } from '@/types/campaign/campaignStart';
+import {
+  campaignDateFrom,
+  DEFAULT_CAMPAIGN_START,
+} from '@/types/campaign/campaignStart';
 import { CampaignType } from '@/types/campaign/CampaignType';
 
 import type {
@@ -16,6 +20,7 @@ import type {
   SelectedUnit,
 } from './CreateCampaignPage.types';
 
+import { CampaignWizardActions } from './CreateCampaignPage.actions';
 import {
   useCampaignRosterDraft,
   useCampaignWizardNavigation,
@@ -49,6 +54,8 @@ interface StepContentInput {
   campaignType: CampaignType;
   currentStep: number;
   description: string;
+  factionId?: string;
+  onSelectFaction: (faction: string) => void;
   name: string;
   pilotAssignments: PilotAssignments;
   selectedPilots: SelectedPilot[];
@@ -76,19 +83,12 @@ interface StepContentInput {
   onStartDateChange: (day: string) => void;
 }
 
-interface CampaignWizardActionsProps {
-  currentStep: number;
-  isSubmitting: boolean;
-  onBack: () => void;
-  onCancel: () => void;
-  onNext: () => void;
-  onSubmit: () => void;
-}
-
 function renderStepContent({
   campaignType,
   currentStep,
   description,
+  factionId,
+  onSelectFaction,
   name,
   pilotAssignments,
   selectedPilots,
@@ -125,6 +125,9 @@ function renderStepContent({
         <CampaignTypeStep
           campaignType={campaignType}
           onSelectType={onSelectType}
+          startDate={startDate}
+          factionId={factionId}
+          onSelectFaction={onSelectFaction}
         />
       );
     case 2:
@@ -156,6 +159,7 @@ function renderStepContent({
           name={name}
           description={description}
           campaignType={campaignType}
+          factionId={factionId}
           selectedPreset={selectedPreset}
           selectedPresetName={selectedPresetDef?.name}
           selectedPresetDescription={selectedPresetDef?.description}
@@ -166,52 +170,6 @@ function renderStepContent({
     default:
       return null;
   }
-}
-
-function CampaignWizardActions({
-  currentStep,
-  isSubmitting,
-  onBack,
-  onCancel,
-  onNext,
-  onSubmit,
-}: CampaignWizardActionsProps): React.ReactElement {
-  const isFirstStep = currentStep === 0;
-  const isReviewStep = currentStep === WIZARD_STEPS.length - 1;
-
-  return (
-    <div className="mx-auto flex max-w-3xl justify-between">
-      <Button
-        type="button"
-        variant="ghost"
-        onClick={isFirstStep ? onCancel : onBack}
-        data-testid={isFirstStep ? 'wizard-cancel-btn' : 'wizard-back-btn'}
-      >
-        {isFirstStep ? 'Cancel' : 'Back'}
-      </Button>
-
-      {isReviewStep ? (
-        <Button
-          type="button"
-          variant="primary"
-          onClick={onSubmit}
-          disabled={isSubmitting}
-          data-testid="wizard-submit-btn"
-        >
-          {isSubmitting ? 'Creating...' : 'Create Campaign'}
-        </Button>
-      ) : (
-        <Button
-          type="button"
-          variant="primary"
-          onClick={onNext}
-          data-testid="wizard-next-btn"
-        >
-          Continue
-        </Button>
-      )}
-    </div>
-  );
 }
 
 export default function CreateCampaignPage(): React.ReactElement {
@@ -230,6 +188,16 @@ export default function CreateCampaignPage(): React.ReactElement {
     CampaignPreset.STANDARD,
   );
   const [isSubmitting, setIsSubmitting] = useState(false);
+  // The first choice stands until the player picks one, and again whenever the
+  // type or date rules their pick out.
+  const [pickedFaction, setPickedFaction] = useState('');
+  const factions = campaignFactionsOn(
+    campaignType,
+    campaignDateFrom(startDate),
+  );
+  const factionId = factions.includes(pickedFaction)
+    ? pickedFaction
+    : factions[0];
 
   const {
     selectedUnits,
@@ -266,6 +234,7 @@ export default function CreateCampaignPage(): React.ReactElement {
             description,
             startDate,
             campaignType,
+            factionId,
             selectedPreset,
             selectedUnits,
             selectedPilots,
@@ -280,6 +249,7 @@ export default function CreateCampaignPage(): React.ReactElement {
       description,
       startDate,
       campaignType,
+      factionId,
       selectedPreset,
       selectedUnits,
       selectedPilots,
@@ -292,6 +262,7 @@ export default function CreateCampaignPage(): React.ReactElement {
       submitCampaignCreation({
         campaignType,
         description,
+        factionId,
         name,
         pilotAssignments,
         router,
@@ -307,6 +278,7 @@ export default function CreateCampaignPage(): React.ReactElement {
     [
       campaignType,
       description,
+      factionId,
       name,
       pilotAssignments,
       router,
@@ -354,6 +326,8 @@ export default function CreateCampaignPage(): React.ReactElement {
     campaignType,
     currentStep,
     description,
+    factionId,
+    onSelectFaction: setPickedFaction,
     name,
     pilotAssignments,
     selectedPilots,
@@ -401,6 +375,7 @@ export default function CreateCampaignPage(): React.ReactElement {
 
       <CampaignWizardActions
         currentStep={currentStep}
+        stepCount={WIZARD_STEPS.length}
         isSubmitting={soloDerivation ? soloSubmit.isSubmitting : isSubmitting}
         onBack={handleBack}
         onCancel={handleCancel}

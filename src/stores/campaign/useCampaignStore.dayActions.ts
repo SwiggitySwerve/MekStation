@@ -13,6 +13,7 @@ import {
 import { loadPilotVaultFor } from '@/lib/campaign/processors/pilotVaultReadiness';
 import { loadWreckDesigns } from '@/lib/campaign/salvage/wreckDesigns';
 import { mayOfferContractBattle } from '@/lib/campaign/scenario/scenarioConditions';
+import { originsNeedStarMap } from '@/lib/campaign/turnover/modifiers/originModifiers';
 import { isStarMapLoaded } from '@/lib/starmap/starMap';
 import {
   logTravelCommitSucceeded,
@@ -121,8 +122,8 @@ function advanceDayAction(
  * not up then warns that guests may need to refetch once the save committed.
  * Finding parts by the planet the company is on needs the star map first, and
  * so does a contract battle, for its gravity, a housing bill that standing
- * changes, and a refresh of either market. A campaign opened while the map
- * or the vault loads is left alone.
+ * changes, a refresh of either market, and the turnover of someone who names
+ * a faction. A campaign opened while the map or the vault loads is left alone.
  */
 function advanceOneDay(
   set: CampaignSet,
@@ -146,7 +147,8 @@ function advanceOneDay(
       standingChangesHousingCost(campaign) ||
       mayOfferContractBattle(campaign) ||
       refreshesContractMarket(campaign, campaign.currentDate) ||
-      refreshesUnitMarket(campaign, campaign.currentDate)) &&
+      refreshesUnitMarket(campaign, campaign.currentDate) ||
+      originsNeedStarMap(campaignDayStores.roster.getState().pilots)) &&
     !isStarMapLoaded()
   ) {
     return withStarMap(null, () =>

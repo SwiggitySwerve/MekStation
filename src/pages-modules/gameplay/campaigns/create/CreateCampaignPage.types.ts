@@ -33,6 +33,11 @@ export interface BasicInfoStepProps {
 
 export interface CampaignTypeStepProps {
   campaignType: CampaignType;
+  /** `YYYY-MM-DD`; only factions that exist then are offered. */
+  startDate: string;
+  /** The House or Clan, for the types that have one. */
+  factionId?: string;
+  onSelectFaction: (faction: string) => void;
   onSelectType: (type: CampaignType) => void;
 }
 
@@ -68,6 +73,7 @@ export interface ReviewStepProps {
   name: string;
   description: string;
   campaignType: CampaignType;
+  factionId?: string;
   selectedPreset: CampaignPreset;
   selectedPresetName?: string;
   selectedPresetDescription?: string;

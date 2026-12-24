@@ -1,6 +1,7 @@
 /** Changing one option of the loaded campaign. */
 import type { ICampaign } from '@/types/campaign/Campaign';
 
+import { capturingForce } from '@/lib/campaign/prisoners/fate';
 import {
   campaignOptionRefusal,
   campaignOptionResetRefusal,
@@ -37,6 +38,23 @@ export function changeCampaignOption(
   if (reason) return { applied: false, reason };
   store.getState().updateCampaign({
     options: campaignOptionsWith(campaign.options, id, value),
+  });
+  useCampaignPersistenceStore.getState().markDirty();
+  return { applied: true };
+}
+
+/** The campaign's House or Clan, set under the same rule as the options. */
+export function changeCampaignFaction(factionId: string): ICommandActionResult {
+  const store = getCampaignStore();
+  const { campaign } = store.getState();
+  if (!campaign) return { applied: false, reason: 'No campaign loaded' };
+  const reason = optionChangeRefusal(campaign);
+  if (reason) return { applied: false, reason };
+  // Some older saves name their kind of force only in `factionId`, so it is
+  // kept in the type before the faction takes that place.
+  store.getState().updateCampaign({
+    factionId,
+    campaignType: capturingForce(campaign),
   });
   useCampaignPersistenceStore.getState().markDirty();
   return { applied: true };

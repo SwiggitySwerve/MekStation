@@ -15,6 +15,7 @@ import {
   refreshesContractMarket,
   refreshesUnitMarket,
 } from '@/lib/campaign/processors/marketProcessors';
+import { originsNeedStarMap } from '@/lib/campaign/turnover/modifiers/originModifiers';
 import { isStarMapLoaded } from '@/lib/starmap/starMap';
 import { buildStarmapTravelPreview } from '@/lib/starmap/starmapTravelPreview';
 import { ICampaign } from '@/types/campaign/Campaign';
@@ -93,6 +94,7 @@ export function finishOwedDay(
   if (oldest === undefined) return undefined;
   const needsMap =
     campaign.owedJourney ||
+    originsNeedStarMap(campaignDayStores.roster.getState().pilots) ||
     campaign.owedDayWork?.some(
       (day) =>
         refreshesContractMarket(campaign, new Date(day)) ||

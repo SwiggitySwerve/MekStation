@@ -82,6 +82,8 @@ interface AddSelectedPilotInput {
 interface SubmitCampaignInput {
   campaignType: CampaignType;
   description: string;
+  /** The chosen House or Clan; absent for the types without one. */
+  factionId?: string;
   name: string;
   pilotAssignments: PilotAssignments;
   router: NextRouter;
@@ -254,6 +256,7 @@ function addSelectedPilotToRoster(input: AddSelectedPilotInput): void {
 export async function submitCampaignCreation({
   campaignType,
   description,
+  factionId,
   name,
   pilotAssignments,
   router,
@@ -289,6 +292,7 @@ export async function submitCampaignCreation({
     const choices = JSON.stringify([
       campaignType,
       description,
+      factionId,
       name,
       pilotAssignments,
       selectedPilots,
@@ -305,7 +309,8 @@ export async function submitCampaignCreation({
       const presetOptions = applyPreset(selectedPreset, campaignType);
       campaignId = store
         .getState()
-        .createCampaign(name.trim(), campaignType, presetOptions, {
+        // A type without a House or Clan is recorded as the faction itself.
+        .createCampaign(name.trim(), factionId ?? campaignType, presetOptions, {
           campaignType,
           startDate: campaignDateFrom(startDate),
           replacesId: retried?.campaignId,

@@ -36,6 +36,7 @@ export interface ISoloEnrollmentDraft {
   readonly description: string;
   readonly startDate: string;
   readonly campaignType: CampaignType;
+  readonly factionId?: string;
   readonly selectedPreset: CampaignPreset;
   readonly selectedUnits: readonly SelectedUnit[];
   readonly selectedPilots: readonly SelectedPilot[];
@@ -75,6 +76,7 @@ function candidateEnrollment(draft: ISoloEnrollmentDraft): unknown {
     description: draft.description,
     startDate: draft.startDate,
     campaignType: draft.campaignType,
+    ...(draft.factionId === undefined ? {} : { factionId: draft.factionId }),
     selectedPreset: draft.selectedPreset,
     // Source and pinned revision travel whenever present: a custom design
     // without them would enroll as a different design.

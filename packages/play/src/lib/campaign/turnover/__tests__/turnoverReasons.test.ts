@@ -1,4 +1,4 @@
-import { describe, expect, it } from '@jest/globals';
+import { beforeAll, describe, expect, it } from '@jest/globals';
 
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
@@ -7,6 +7,7 @@ import {
   deserializeRosterEntry,
   serializeRosterEntry,
 } from '@/lib/campaign/persistence/rosterEntry';
+import { loadStarMap } from '@/lib/starmap/starMap';
 import { createCampaign } from '@/types/campaign/Campaign';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignType } from '@/types/campaign/CampaignType';
@@ -95,6 +96,27 @@ describe('unit rating', () => {
 });
 
 describe('origin faction', () => {
+  beforeAll(loadStarMap);
+
+  it('keeps a House its own people and turns its enemies, once chosen', () => {
+    const of = (originFaction: string, factionId: string) =>
+      reasons(person('recruit', { originFaction }), {
+        ...force(CampaignType.HOUSE_COMMAND),
+        factionId,
+      });
+    expect(of('Davion', 'Davion')).toMatchObject({ 'Faction Loyalty': -1 });
+    // 3025, the third Succession War: the Combine fights the Federated Suns,
+    // the Lyrans do not.
+    expect(of('Kurita', 'Davion')).toMatchObject({ 'Enemy Faction': 4 });
+    expect(of('Steiner', 'Davion')).not.toHaveProperty('Enemy Faction');
+    expect(of('Steiner', 'Davion')).not.toHaveProperty('Faction Loyalty');
+    // A campaign from before the choice names only its type.
+    for (const origin of ['Davion', 'Kurita']) {
+      const unchosen = of(origin, CampaignType.HOUSE_COMMAND);
+      expect(unchosen).not.toHaveProperty('Enemy Faction');
+      expect(unchosen).not.toHaveProperty('Faction Loyalty');
+    }
+  });
   it('gives a company its own people the reasons of its kind', () => {
     const own = person('own');
     expect(reasons(own, force(CampaignType.HOUSE_COMMAND))).toMatchObject({

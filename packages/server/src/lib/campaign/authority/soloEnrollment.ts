@@ -20,6 +20,7 @@ import {
   type AssignedConstruction,
   adaptAssignedConstruction,
 } from '@/engine/adapters/adaptAssignedDesign';
+import { campaignFactionsOn } from '@/lib/campaign/campaignFaction';
 import { createCampaignRootForce } from '@/lib/campaign/campaignRootForce';
 import { initializePersonnelMarket } from '@/lib/campaign/markets/personnelMarket';
 import {
@@ -227,6 +228,17 @@ export function buildSoloEnrollment(
     );
   const id = soloRequestIdSchema.parse(campaignId);
   const enrollment = soloEnrollmentSchema.parse(input);
+  const startDate = campaignDateFrom(
+    enrollment.startDate ?? DEFAULT_CAMPAIGN_START,
+  );
+  const { factionId, campaignType } = enrollment;
+  if (
+    factionId !== undefined &&
+    !campaignFactionsOn(campaignType, startDate).includes(factionId)
+  )
+    throw new SoloEnrollmentError(
+      `"${factionId}" is not a faction this campaign can belong to.`,
+    );
   const localAssignments = resolveAssignments(enrollment);
   // Resolve every design before any vault write.
   const designs = enrollment.selectedUnits.map((unit) =>
@@ -239,8 +251,8 @@ export function buildSoloEnrollment(
 
   const created = createCampaign(
     enrollment.name.trim(),
-    // The wizard passes the campaign type as the faction id.
-    enrollment.campaignType,
+    // A type without a House or Clan is recorded as the faction itself.
+    factionId ?? campaignType,
     {
       ...applyPreset(enrollment.selectedPreset, enrollment.campaignType),
       // The Solo desk has no unit market.
@@ -249,7 +261,7 @@ export function buildSoloEnrollment(
       soloDayChecks: true,
     },
     enrollment.campaignType,
-    campaignDateFrom(enrollment.startDate ?? DEFAULT_CAMPAIGN_START),
+    startDate,
   );
   const description = enrollment.description.trim();
   const unitIds = designs.map(({ unit }) => unit.unitId);

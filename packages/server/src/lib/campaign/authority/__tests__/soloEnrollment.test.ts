@@ -162,6 +162,21 @@ function expectNothingCommitted(campaignId = 'solo-enrolled-1') {
 }
 
 describe('buildSoloEnrollment', () => {
+  it("accepts a House of the campaign's type and refuses any other name", () => {
+    const input = company(saveCustomDesign());
+    for (const factionId of ['Wolf', 'davion', 'house_command'])
+      expect(() => enroll({ ...input, factionId })).toThrow(
+        'is not a faction this campaign can belong to',
+      );
+    expectNothingCommitted();
+    expect(enroll({ ...input, factionId: 'Liao' }).envelope.body).toMatchObject(
+      {
+        factionId: 'Liao',
+        campaignType: CampaignType.HOUSE_COMMAND,
+      },
+    );
+  });
+
   it.each(['snapshot', 'journal'] as const)(
     'creates a %s campaign with pinned duplicate designs, one root force and reserve pilots',
     (mode) => {

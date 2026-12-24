@@ -13,7 +13,7 @@ import type {
 import type { ICampaignSummary } from '@/types/campaign/SerializedCampaign';
 
 import { CampaignFact } from '@/components/campaign/CampaignRow';
-import { factionName } from '@/components/campaign/factionName';
+import { campaignFactionName } from '@/components/campaign/factionName';
 import { plural } from '@/components/gameplay/soloDesk/roster/soloRosterModel';
 import {
   Badge,
@@ -111,7 +111,7 @@ function CampaignCard({
         <CampaignFact icon="calendar" word="Date">
           {formatCampaignDate(campaign.currentDate)}
         </CampaignFact>
-        <span>Faction: {factionName(campaign.factionId)}</span>
+        <span>Faction: {campaignFactionName(campaign.factionId)}</span>
         {typeof campaign.balance === 'number' && (
           <CampaignFact icon="c-bills" word="Balance">
             {formatCBills(campaign.balance)}

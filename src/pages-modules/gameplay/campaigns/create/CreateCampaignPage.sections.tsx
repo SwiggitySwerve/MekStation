@@ -1,11 +1,14 @@
 import type { AppIconName } from '@/components/ui/AppIcon';
 
 import { CampaignChoiceCard } from '@/components/campaign/CampaignChoiceCard';
+import { CampaignFactionField } from '@/components/campaign/CampaignFactionField';
 import { CampaignFactList } from '@/components/campaign/CampaignFactList';
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { CampaignStartField } from '@/components/campaign/CampaignStartField';
+import { campaignFactionName } from '@/components/campaign/factionName';
 import { Input, Textarea } from '@/components/ui';
 import { ALL_PRESETS, CampaignPreset } from '@/types/campaign/CampaignPreset';
+import { campaignDateFrom } from '@/types/campaign/campaignStart';
 import {
   CAMPAIGN_TYPE_DESCRIPTIONS,
   CAMPAIGN_TYPE_DISPLAY,
@@ -115,6 +118,9 @@ function ChoiceStep({
 
 export function CampaignTypeStep({
   campaignType,
+  startDate,
+  factionId,
+  onSelectFaction,
   onSelectType,
 }: CampaignTypeStepProps): React.ReactElement {
   return (
@@ -133,6 +139,14 @@ export function CampaignTypeStep({
             onSelect={() => onSelectType(type)}
           />
         ))}
+      </div>
+      <div className="mt-4 empty:hidden">
+        <CampaignFactionField
+          type={campaignType}
+          date={campaignDateFrom(startDate)}
+          value={factionId}
+          onChange={onSelectFaction}
+        />
       </div>
     </ChoiceStep>
   );
@@ -172,6 +186,7 @@ export function ReviewStep({
   name,
   description,
   campaignType,
+  factionId,
   selectedPresetName,
   selectedPresetDescription,
   unitCount,
@@ -189,6 +204,9 @@ export function ReviewStep({
             label: 'Campaign Type',
             value: CAMPAIGN_TYPE_DISPLAY[campaignType],
           },
+          ...(factionId
+            ? [{ label: 'Faction', value: campaignFactionName(factionId) }]
+            : []),
           { label: 'Start Date', value: startDate },
           { label: 'Preset', value: selectedPresetName ?? 'Custom' },
           {

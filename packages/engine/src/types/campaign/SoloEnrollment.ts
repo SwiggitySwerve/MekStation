@@ -49,6 +49,8 @@ const soloEnrollmentFields = z.strictObject({
   /** `YYYY-MM-DD`; 1 January 3025 when absent. */
   startDate: z.string().optional(),
   campaignType: z.enum(CampaignType),
+  /** The House or Clan; the server accepts only the type's own choices. */
+  factionId: z.string().max(120).optional(),
   selectedPreset: z.enum(CampaignPreset),
   selectedUnits: z.array(soloEnrollmentUnitSchema).min(1).max(64),
   selectedPilots: z.array(soloEnrollmentPilotSchema).min(1).max(128),
