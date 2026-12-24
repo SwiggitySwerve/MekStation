@@ -47,6 +47,7 @@ const SHARED_ACTIVITY_LOG_ERROR_FALLBACK =
 function plainMessage(message: string): string {
   return message
     .replace(/^Launchable encounter created for .*$/, 'Battle ready to launch')
+    .replace(/^Removed participant pid_\S+/, 'Removed participant Player')
     .replace(
       /^(Scenario generated for .*: )([a-z_]+)$/,
       (_, start: string, type: string) => start + formatScenarioType(type),
