@@ -187,6 +187,29 @@ When the artist supplies separate parts, position them at their sockets and keep
 
 Use separate appearances for different physical weapon kits. The Panther gun numbers identify the artist's supplied parts. They have no assigned stock code. The Blackjack Omni kits are additional manual choices on the 50-ton frame. They leave the existing automatic selections in place.
 
+## Bodies modelled in code
+
+A body that MekStation models itself lives in `scripts/miniatures/bodies/`: one folder per chassis for its shape, with the shared solids, shapes and checks beside it. Build one from the repository root:
+
+```
+node --import tsx scripts/miniatures/bodies/build.ts shadowhawk <dir>/Shadow-Hawk-SHD-2H.stl
+node --import tsx scripts/miniatures/bodies/build.ts stinger <dir>/Stinger-STG-3R.stl <folder with the print>
+```
+
+The same source writes the same bytes. Before it writes anything, the build reads the parts back as the gallery will and refuses the body when:
+
+- a part is not made of closed solids facing outward. This also holds for a downloaded print: close its gaps in the chassis's own build step, before the parts are returned. A gap of no visible width counts, and so does an inside-out piece that only touches a sound one, or pokes out of it. So does a hollow that lies free inside. Inside-out pieces too small to see can pass: films thinner than 0.01, and specks where a print's surface crosses itself, up to about 0.25 square units and 1% of each connected surface.
+- a part loses a shell to rounding, or has a coordinate that is not a number.
+- a triangle is in the body twice: a part was added twice, or a print has a doubled face.
+- a part named `WEAPON-...` shares a corner with another part. The two would weld into one shell, and the fitter could no longer lift the weapon out. Give every sculpted weapon that prefix.
+- a shell, or a group of shells, is detached from the rest.
+- the body does not stand from z 0 to z 100. The converter scales every print to that height, so only a body that already has it keeps its measurements.
+- the output path holds a print that any body here is built from.
+
+The STL then enters the pipeline like any other print: a row in `sources.json` with its SHA-256.
+
+To add a chassis, add `bodies/<chassis>/`, import the shared helpers, and add one entry to `BODIES` in `bodies/build.ts`. For a body made from a downloaded print that entry is `fromPrint(<the file's name and SHA-256>, <its build>)`; pass the folder holding the file after the output path. The build stops if the file is missing or has other bytes. `bodies/printCut.ts` stands a print up, picks its shells, measures where a tube of it ends, cuts shells at planes and closes gaps. Type no number read off the artist's shells: measure it when the build runs. No artist geometry goes into git.
+
 ## File conventions
 
 Each appearance has a `.board.glb`, a `.studio.glb` and a transparent 224 px WebP preview. Each binary glTF 2.0 file is self-contained with a grounded base, a separate upper group on articulated designs, indexed triangles, unit normals, named materials, source credit and identity. Standard glTF coordinates are Y up and negative Z forward. Import restores the game convention. The views rotate about the vertical axis at the origin. The camera and battle tonnage transform apply after import.
