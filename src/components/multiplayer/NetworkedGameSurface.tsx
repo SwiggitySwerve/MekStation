@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 
 import type {
   IMatchClosedInfo,
@@ -36,6 +36,7 @@ import type { IHexCoordinate } from '@/types/gameplay/HexGridInterfaces';
 import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 
 import { BattleEventAnnouncer } from '@/components/gameplay/BattleEventAnnouncer';
+import { KeptLogContext } from '@/components/gameplay/effects/pastEvents';
 import { HexMapDisplay } from '@/components/gameplay/HexMapDisplay/HexMapDisplay';
 import { PhaseBanner } from '@/components/gameplay/PhaseBanner';
 import { ServerBattle } from '@/components/gameplay/serverBattle/ServerBattle';
@@ -243,8 +244,21 @@ export interface INetworkedGameSurfaceProps {
  *   - `MatchClosedPanel` once the server sends `Close`.
  *   - otherwise the tactical map + `PhaseBanner` + `NetworkedActionBar`,
  *     with the `MatchPauseOverlay` layered on top while paused.
+ *
+ * It outlives its board while the connection is down, so it keeps the record
+ * of the events the board has drawn.
  */
-export function NetworkedGameSurface({
+export function NetworkedGameSurface(
+  props: INetworkedGameSurfaceProps,
+): React.ReactElement {
+  return (
+    <KeptLogContext.Provider value={useRef(null)}>
+      <MatchSurface {...props} />
+    </KeptLogContext.Provider>
+  );
+}
+
+function MatchSurface({
   playerAdapted,
   mirrorSession,
   fitViewport = false,

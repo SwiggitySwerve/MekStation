@@ -1,3 +1,5 @@
+import type { RefObject } from 'react';
+
 import { createContext, useContext, useEffect, useMemo } from 'react';
 
 import type { IGameEvent } from '@/types/gameplay';
@@ -11,6 +13,20 @@ interface IDrawnLog {
 
 /** Outside a map nothing has been drawn yet, so every event is new. */
 export const DrawnLogContext = createContext<IDrawnLog>({ ids: new Set() });
+
+/** What a map had drawn when it left the page, and of which battle. */
+interface IKeptLog extends IDrawnLog {
+  mapId: string | undefined;
+}
+
+/**
+ * A screen that takes its map away for a while, as a match does when the
+ * connection drops, provides a ref here. The next map of the same battle
+ * carries on from it, so it plays what was missed in between.
+ */
+export const KeptLogContext = createContext<RefObject<IKeptLog | null> | null>(
+  null,
+);
 
 /**
  * The one record of which events a map has already drawn. The map owns it,
@@ -26,9 +42,15 @@ export function useDrawnLog(
   events: readonly IGameEvent[] = NO_EVENTS,
   playheadId: string | null,
 ): IDrawnLog {
+  const kept = useContext(KeptLogContext);
   const hasEvents = events.length > 0;
   const log = useMemo<IDrawnLog>(
-    () => ({ ids: idsOf(events.filter(({ id }) => id !== playheadId)) }),
+    () => {
+      const before = kept?.current;
+      return before?.mapId === mapId && before?.ids.size
+        ? { ids: before.ids }
+        : { ids: idsOf(events.filter(({ id }) => id !== playheadId)) };
+    },
     // Later events must not reopen the log.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [mapId, hasEvents],
@@ -36,7 +58,8 @@ export function useDrawnLog(
   // Runs after the effects of every child, which still see the earlier log.
   useEffect(() => {
     log.ids = idsOf(events);
-  }, [log, events]);
+    if (kept) kept.current = { mapId, ids: log.ids };
+  }, [log, events, kept, mapId]);
   return log;
 }
 

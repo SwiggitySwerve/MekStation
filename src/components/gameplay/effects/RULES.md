@@ -21,7 +21,9 @@ Opening a battle plays nothing that was already in its log. The map keeps
 that mount later read it instead of trusting their own first render. An empty
 log is still loading: the first log with events is the past. In a replay the
 event at the cursor stays new, so opening in the middle plays that event.
-What arrives later plays, including events missed while disconnected.
+What arrives later plays. A dropped connection takes the board of an online
+match away; `NetworkedGameSurface` keeps the record meanwhile, so the new
+board plays the events missed and nothing older. A reloaded page plays nothing.
 Lasting marks come from the whole log and show at once.
 
 An attack is drawn only while it plays.
