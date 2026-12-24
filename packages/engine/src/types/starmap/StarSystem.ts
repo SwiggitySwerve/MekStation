@@ -19,6 +19,8 @@ export interface IStarSystem {
   readonly isClan: boolean;
   /** Whether nobody lives there. */
   readonly isAbandoned: boolean;
+  /** Whether an owner rules its realm from here. */
+  readonly isCapital: boolean;
   readonly population?: number;
 }
 

@@ -114,7 +114,10 @@ function createStarMap(file: IStarMapFile): IStarMap {
     file.owners[owner].every((index) => file.factions[index][0] === 'UND');
 
   /** The owners' names and marks, worked out once for each owner and year. */
-  type Owner = Omit<IStarSystem, 'id' | 'name' | 'position' | 'population'>;
+  type Owner = Pick<
+    IStarSystem,
+    'faction' | 'factionCodes' | 'color' | 'isClan' | 'isAbandoned'
+  > & { readonly capitals: readonly (string | undefined)[] };
   const ownersByYear = new Map<number, Owner[]>();
   const ownerIn = (year: number, owner: number | undefined): Owner => {
     let owners = ownersByYear.get(year);
@@ -132,6 +135,10 @@ function createStarMap(file: IStarMapFile): IStarMap {
           color: colors[indexes[0]],
           isClan: factions.some(([, , , kind]) => kind === 'clan'),
           isAbandoned: factions.every(([, , , kind]) => kind === 'nobody'),
+          capitals: factions.map(
+            ([, , , , , capitals]) =>
+              capitals.findLast(([since]) => since <= year)?.[1],
+          ),
         };
       });
       ownersByYear.set(year, owners);
@@ -143,16 +150,22 @@ function createStarMap(file: IStarMapFile): IStarMap {
           color: ABANDONED_COLOR,
           isClan: false,
           isAbandoned: true,
+          capitals: [],
         }
       : owners[owner];
   };
   const systemOf = (row: StarMapWorldRow, day: number): IStarSystem => {
     const [id, name, , x, y, , owners, , population] = row;
+    const { capitals, ...owner } = ownerIn(
+      Math.floor(day / 10_000),
+      valueOn(owners, day),
+    );
     return {
       id,
       name,
       position: { x, y: -y },
-      ...ownerIn(Math.floor(day / 10_000), valueOn(owners, day)),
+      ...owner,
+      isCapital: !owner.isAbandoned && capitals.includes(id),
       population: valueOn(population, day),
     };
   };

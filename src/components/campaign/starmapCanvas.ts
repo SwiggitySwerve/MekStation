@@ -16,7 +16,7 @@ export interface IStarmapScene extends Pick<
   | 'selectedSystem'
   | 'systemAnnotations'
 > {
-  /** Most populous first: the first names drawn keep their place. */
+  /** Capitals, then the most populous first: the first names drawn keep their place. */
   readonly systems: readonly IStarmapDisplaySystem[];
   readonly hoveredSystem: string | null;
 }

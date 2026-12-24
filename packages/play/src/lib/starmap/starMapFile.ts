@@ -12,6 +12,8 @@ export type StarMapFactionRow = readonly [
   /** 'nobody' stands for abandoned and undiscovered worlds. */
   kind: 'clan' | 'nobody' | '',
   nameChanges: readonly (readonly [year: number, name: string])[],
+  /** System ids, the first from year 0. */
+  capitals: readonly (readonly [year: number, id: string])[],
 ];
 
 export type StarMapWorldRow = readonly [

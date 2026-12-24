@@ -18,7 +18,11 @@ const faction = (
 });
 
 const FACTIONS = [
-  faction('FS', { nameChanges: { 3060: 'Late', 3028: 'Early' } }),
+  faction('FS', {
+    nameChanges: { 3060: 'Late', 3028: 'Early' },
+    capital: 'Atreus (FWL)',
+    capitalChanges: { 2900: 'New Avalon' },
+  }),
   faction('DC'),
   faction('ABN', { tags: ['ABANDONED'] }),
   faction('IND'),
@@ -151,6 +155,10 @@ it('copies places, gravity, faction names by year and the notice', () => {
     [
       [3028, 'Early'],
       [3060, 'Late'],
+    ],
+    [
+      [0, 'atreus'],
+      [2900, 'new-avalon'],
     ],
   ]);
   expect(map.notice).toEqual(['the notice']);

@@ -102,6 +102,26 @@ describe('the star map', () => {
     });
   });
 
+  it('knows the capitals of the realms', () => {
+    const capitals = starMap()
+      .systemsOn(in3025)
+      .filter(({ isCapital }) => isCapital)
+      .map(({ id }) => id);
+    expect(capitals).toEqual(
+      expect.arrayContaining([
+        'new-avalon',
+        'tharkad',
+        'luthien',
+        'atreus',
+        'sian',
+        'terra',
+        'taurus',
+        'canopus',
+      ]),
+    );
+    expect(capitals).not.toContain('new-samarkand');
+  });
+
   it('draws the Periphery below and the Federated Suns to the right', () => {
     const { position } = starMap().findSystem('taurus', in3025)!;
     expect(position.x).toBeCloseTo(191.381);

@@ -94,7 +94,9 @@ export function StarmapDisplay({
   const scene = useMemo<IStarmapScene>(
     () => ({
       systems: [...systems].sort(
-        (a, b) => (b.population ?? 0) - (a.population ?? 0),
+        (a, b) =>
+          Number(b.isCapital ?? false) - Number(a.isCapital ?? false) ||
+          (b.population ?? 0) - (a.population ?? 0),
       ),
       currentSystem,
       hoveredSystem: null,

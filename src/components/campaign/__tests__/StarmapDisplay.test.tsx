@@ -287,6 +287,22 @@ describe('StarmapDisplay', () => {
     expect(names).not.toContain('SMALL');
   });
 
+  it('names a capital before a more populous system', () => {
+    render(
+      <StarmapDisplay
+        systems={[
+          system('home', 0, 0),
+          system('crowded', 20, 0, 9_000),
+          { ...system('capital', 21, 0, 10), isCapital: true },
+        ]}
+        currentSystem="home"
+      />,
+    );
+    flushFrames();
+    expect(names).toContain('CAPITAL');
+    expect(names).not.toContain('CROWDED');
+  });
+
   it('draws the system under the mouse with its name', () => {
     openMap({
       systems: [

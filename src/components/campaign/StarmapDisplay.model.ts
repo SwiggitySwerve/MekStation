@@ -29,6 +29,8 @@ export interface IStarmapDisplaySystem {
   /** The owner's colour. */
   readonly color: string;
   readonly population?: number;
+  /** Named before every other system. */
+  readonly isCapital?: boolean;
   /** Drawn without the glow that joins a realm's systems. */
   readonly isAbandoned?: boolean;
 }

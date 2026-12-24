@@ -15,6 +15,7 @@ const system = (name: string, population = 0): IStarSystem => ({
   color: '#ffdd00',
   isClan: false,
   isAbandoned: false,
+  isCapital: false,
   population,
 });
 

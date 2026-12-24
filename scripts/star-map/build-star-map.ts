@@ -34,6 +34,9 @@ export interface ISourceFaction {
   readonly key: string;
   readonly name: string;
   readonly nameChanges?: Readonly<Record<string, string>>;
+  /** Named by a system's id in the source. */
+  readonly capital?: string;
+  readonly capitalChanges?: Readonly<Record<string, string>>;
   readonly tags?: readonly string[];
   readonly color?: {
     readonly red: number;
@@ -198,6 +201,15 @@ function populationChanges(
   return kept;
 }
 
+const systemId = (sourceId: string): string =>
+  KEPT_NAMES[sourceId]?.id ?? systemSlug(sourceId);
+
+/** A faction's entries by year, the earliest first. */
+const byYear = (changes: Readonly<Record<string, string>> = {}) =>
+  Object.entries(changes)
+    .map(([year, value]): [number, string] => [Number(year), value])
+    .sort(([a], [b]) => a - b);
+
 function factionRow(faction: ISourceFaction): StarMapFactionRow {
   const { red = 128, green = 128, blue = 128 } = faction.color ?? {};
   const hex = [red, green, blue]
@@ -214,9 +226,11 @@ function factionRow(faction: ISourceFaction): StarMapFactionRow {
     faction.name,
     `#${hex}`,
     kind,
-    Object.entries(faction.nameChanges ?? {})
-      .map(([year, name]): [number, string] => [Number(year), name])
-      .sort(([a], [b]) => a - b),
+    byYear(faction.nameChanges),
+    byYear({
+      ...(faction.capital ? { 0: faction.capital } : {}),
+      ...faction.capitalChanges,
+    }).map(([year, capital]) => [year, systemId(capital)]),
   ];
 }
 
@@ -263,7 +277,7 @@ export function buildStarMap(source: {
     const primary = primaryOf(system);
     const events = primary ? sortedEvents(primary) : [];
     return [
-      kept?.id ?? systemSlug(system.id),
+      systemId(system.id),
       name,
       name === system.id ? 0 : system.id,
       system.xcood,
