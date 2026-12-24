@@ -4,7 +4,6 @@
  */
 
 import * as fs from 'fs';
-import * as os from 'os';
 import * as path from 'path';
 
 import type { ISnapshot } from '@/lib/simulation-files/SnapshotManager';
@@ -13,12 +12,10 @@ import type { IViolation } from '@/simulation/invariants/types';
 import type { ISimulationRunResult } from '@/simulation/runner/types';
 
 import { SnapshotManager } from '@/lib/simulation-files/SnapshotManager';
+import { makeTempFolder } from '@/test-utils/tempFolders';
 
 // Test directory
-const TEST_SNAPSHOT_DIR = path.join(
-  fs.mkdtempSync(path.join(os.tmpdir(), 'mek-snapshots-')),
-  'test',
-);
+const TEST_SNAPSHOT_DIR = path.join(makeTempFolder('mek-snapshots-'), 'test');
 
 // Helper to create test result
 function createTestResult(

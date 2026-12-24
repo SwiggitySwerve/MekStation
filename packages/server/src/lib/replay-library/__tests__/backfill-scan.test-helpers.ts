@@ -17,11 +17,11 @@
  */
 
 import { promises as fs } from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 
 import type { IReplayManifestEntry } from '@/lib/replay-library/types';
 
+import { makeTempFolder } from '@/test-utils/tempFolders';
 import { GameEventType, GameSide, ReplaySource } from '@/types/gameplay';
 import { disableTestMode, enableTestMode } from '@/utils/logger';
 
@@ -36,9 +36,7 @@ import { scanReplayDirectory } from '../backfill-scan';
  * Each test gets its own tmpdir so concurrent runs cannot stomp each other.
  */
 export async function makeTmpCwd(): Promise<string> {
-  const dir = await fs.mkdtemp(
-    path.join(os.tmpdir(), 'replay-library-backfill-'),
-  );
+  const dir = makeTempFolder('replay-library-backfill-');
   await fs.mkdir(path.join(dir, 'simulation-reports'), { recursive: true });
   return dir;
 }
@@ -142,7 +140,7 @@ export function turnStartedEvent(
 // Spec scenarios
 // ---------------------------------------------------------------------------
 
-export { fs, os, path, GameSide, ReplaySource, scanReplayDirectory };
+export { fs, path, GameSide, ReplaySource, scanReplayDirectory };
 export type { IReplayManifestEntry };
 
 export function setupBackfillScanTestMode(): jest.SpyInstance {

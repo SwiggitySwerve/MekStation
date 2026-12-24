@@ -1,14 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';
 
+import { makeTempFolder } from '@/test-utils/tempFolders';
+
 import {
   GameSide,
   type IReplayManifestEntry,
   ReplaySource,
-  fs,
   gameCreatedEvent,
   gameEndedEvent,
   makeTmpCwd,
-  os,
   path,
   scanReplayDirectory,
   setupBackfillScanTestMode,
@@ -71,9 +71,7 @@ describe('scanReplayDirectory', () => {
 
   it('returns an empty array when simulation-reports/ does not exist', async () => {
     // Use a tmp parent without creating `simulation-reports/` inside.
-    const cwd = await fs.mkdtemp(
-      path.join(os.tmpdir(), 'replay-library-backfill-missing-'),
-    );
+    const cwd = makeTempFolder('replay-library-backfill-missing-');
     const entries = await scanReplayDirectory({ cwd });
     expect(entries).toEqual([]);
   });

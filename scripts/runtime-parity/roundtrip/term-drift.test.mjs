@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 
+import { makeTempFolder } from '../../../packages/engine/src/test-utils/tempFolders.ts';
 import { bvTermDrift, main, summarizeTermDrift } from './term-drift.mjs';
 
 // Black Lanner F's left arm in the superseded reopen-working-41 rows: the same two Clan light MG
@@ -167,7 +167,7 @@ test('summarizeTermDrift counts drift and relabels and names drifted units only'
 });
 
 test('the CLI reads a rows file read-only and exits 1 only when a unit drifted', async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'term-drift-'));
+  const dir = makeTempFolder('term-drift-');
   const write = (name, rows) => {
     const file = path.join(dir, name);
     fs.writeFileSync(file, rows.map((r) => JSON.stringify(r) + '\n').join(''));

@@ -20,6 +20,7 @@ import type {
   ISwarmReplayManifestEntry,
 } from '@/lib/replay-library/types';
 
+import { makeTempFolder } from '@/test-utils/tempFolders';
 import { GameSide, ReplaySource } from '@/types/gameplay';
 import { disableTestMode, enableTestMode, logger } from '@/utils/logger';
 
@@ -30,9 +31,7 @@ import { readReplayIndex } from '../index-reader';
 // runs cannot stomp each other (jest --runInBand is not assumed).
 // ---------------------------------------------------------------------------
 async function makeTmpCwd(): Promise<string> {
-  const dir = await fs.mkdtemp(
-    path.join(os.tmpdir(), 'replay-library-reader-'),
-  );
+  const dir = makeTempFolder('replay-library-reader-');
   await fs.mkdir(path.join(dir, 'simulation-reports'), { recursive: true });
   return dir;
 }

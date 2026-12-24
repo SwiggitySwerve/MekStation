@@ -3,6 +3,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 
+import { makeTempFolder } from '../../packages/engine/src/test-utils/tempFolders';
 import {
   BOUNDARY_GATE,
   copyHookScripts,
@@ -281,7 +282,7 @@ describe('pre-commit hook leaves the shared stash stack alone', () => {
   // only takes a backup when HEAD exists. The commit object is written
   // directly, so no identity, signing or config is involved.
   function fixture(): string {
-    const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'precommit-stash-'));
+    const cwd = makeTempFolder('precommit-stash-');
     git(['init', '--quiet'], cwd);
     fs.writeFileSync(path.join(cwd, 'probe.json'), 'before\n');
     git(['add', 'probe.json'], cwd);
@@ -345,10 +346,7 @@ describe('pre-commit hook leaves the shared stash stack alone', () => {
   });
 
   it('would catch the default backup (the hook without --no-stash stores a stash)', () => {
-    const mutant = path.join(
-      fs.mkdtempSync(path.join(os.tmpdir(), 'precommit-mutant-')),
-      'pre-commit',
-    );
+    const mutant = path.join(makeTempFolder('precommit-mutant-'), 'pre-commit');
     const hook = fs.readFileSync(hookPath, 'utf8');
     const command =
       'node node_modules/lint-staged/bin/lint-staged.js --no-stash $hide_flag ||';
