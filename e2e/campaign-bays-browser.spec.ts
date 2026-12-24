@@ -520,6 +520,8 @@ test('a lost unit waits for the choice, and the money takes the wreck', async ({
   await saved(page, id, () =>
     offers.getByRole('button', { name: /^Take the Money/ }).click(),
   );
+  // The page writes its log line after the save has answered.
+  await expect(offers).toHaveCount(0);
   await page.reload();
   await expect(page.getByTestId('day-advance-current-date')).toBeVisible();
   await expect(offers).toHaveCount(0);
