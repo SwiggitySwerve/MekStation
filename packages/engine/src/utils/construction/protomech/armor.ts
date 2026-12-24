@@ -1,8 +1,9 @@
 ﻿import { ProtoMechLocation as L } from '@/types/construction/UnitLocation';
 import {
-  IProtoArmorMaxByTonnage,
+  type IProtoArmorMaxByTonnage,
   ProtoChassis,
 } from '@/types/unit/ProtoMechInterfaces';
+import { itemAt } from '@/utils/indexed';
 
 import {
   computeProtoStructure,
@@ -47,8 +48,10 @@ export function computeProtoArmorLimits(
     chassis === ProtoChassis.QUAD ? 0 : tonnage < 6 ? 2 : tonnage < 10 ? 4 : 6;
   return {
     total:
-      TOTAL_CAPS[Math.max(0, Math.min(TOTAL_CAPS.length - 1, weight - 2))] +
-      (hasMainGun ? (tonnage > 9 ? 6 : 3) : 0),
+      itemAt(
+        TOTAL_CAPS,
+        Math.max(0, Math.min(TOTAL_CAPS.length - 1, weight - 2)),
+      ) + (hasMainGun ? (tonnage > 9 ? 6 : 3) : 0),
     byLocation: {
       [L.HEAD]: 2 + Math.trunc(weight / 2),
       [L.TORSO]: 2 * original[L.TORSO],

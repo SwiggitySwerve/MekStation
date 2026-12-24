@@ -6,6 +6,8 @@ import type {
 } from '@/types/gameplay';
 import type { IMovementCostContext } from '@/utils/gameplay/movement';
 
+import { itemAt } from '@/utils/indexed';
+
 import type { SeededRandom } from '../core/SeededRandom';
 import type { IAIUnitState, IBotBehavior, IMove } from './types';
 
@@ -100,11 +102,11 @@ export class MoveAI {
       }
 
       const idx = random.nextInt(bestMoves.length);
-      return bestMoves[idx];
+      return itemAt(bestMoves, idx);
     }
 
     const index = random.nextInt(moves.length);
-    return moves[index];
+    return itemAt(moves, index);
   }
 }
 

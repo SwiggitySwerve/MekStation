@@ -1,6 +1,6 @@
-import { IHexCoordinate } from '@/types/gameplay';
+import type { IHexCoordinate } from '@/types/gameplay';
 
-import { IC3Network, IC3NetworkState } from './types';
+import type { IC3Network, IC3NetworkState } from './types';
 
 /**
  * Create an empty C3 network state.

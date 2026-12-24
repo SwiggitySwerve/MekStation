@@ -1,5 +1,6 @@
+import type { IRecordSheetEquipment } from '@/types/printing';
+
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
-import { IRecordSheetEquipment } from '@/types/printing';
 import { getEquipmentEntry } from '@/utils/construction/equipmentBVResolver';
 import { smallUnitEquipmentName } from '@/utils/construction/smallUnitEquipmentName';
 

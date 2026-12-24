@@ -1,20 +1,20 @@
 import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
+import type { IForce } from '@/types/campaign/Force';
 import type { IUnitMarketOffer } from '@/types/campaign/markets/marketTypes';
+import type { IMission } from '@/types/campaign/Mission';
 
 import { initializePersonnelMarket } from '@/lib/campaign/markets/personnelMarket';
 import {
-  ICampaign,
+  type ICampaign,
   createDefaultCampaignOptions,
 } from '@/types/campaign/Campaign';
 import { CampaignType } from '@/types/campaign/CampaignType';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
-import { IForce } from '@/types/campaign/Force';
 import {
   MarketExperienceLevel,
   PersonnelMarketStyle,
   type IPersonnelMarketOffer,
 } from '@/types/campaign/markets/marketTypes';
-import { IMission } from '@/types/campaign/Mission';
 import { Money } from '@/types/campaign/Money';
 
 import { DayPhase } from '../../dayPipeline';

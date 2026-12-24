@@ -7,7 +7,7 @@
 
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
-import { WeaponCategory, IWeapon } from '@/types/equipment';
+import { WeaponCategory, type IWeapon } from '@/types/equipment';
 
 import {
   getDamageCode,

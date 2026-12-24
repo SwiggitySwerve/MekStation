@@ -17,8 +17,8 @@ import {
   MovementType,
   RangeBracket,
   FiringArc,
-  IGameConfig,
-  IGameUnit,
+  type IGameConfig,
+  type IGameUnit,
   IGameSession,
   IGameState,
   IUnitGameState,
@@ -34,7 +34,7 @@ import {
   applyDamageWithTransfer,
   applyDamageToLocation,
   createDamageState,
-  IUnitDamageState,
+  type IUnitDamageState,
 } from '../damage';
 import { createDamageAppliedEvent } from '../gameEvents';
 import {

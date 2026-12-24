@@ -1,4 +1,7 @@
 import type { ICampaign } from '@/types/campaign/Campaign';
+import type { IForce } from '@/types/campaign/Force';
+import type { IFinances } from '@/types/campaign/IFinances';
+import type { IContract } from '@/types/campaign/Mission';
 
 import { createDefaultCampaignOptions } from '@/types/campaign/Campaign';
 import { CampaignType } from '@/types/campaign/CampaignType';
@@ -8,9 +11,6 @@ import {
 } from '@/types/campaign/contracts/contractTypes';
 import { ForceRole, FormationLevel } from '@/types/campaign/enums';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
-import { IForce } from '@/types/campaign/Force';
-import { IFinances } from '@/types/campaign/IFinances';
-import { IContract } from '@/types/campaign/Mission';
 import { Money } from '@/types/campaign/Money';
 
 import {
@@ -18,7 +18,7 @@ import {
   generateContracts,
   generateAtBContracts,
   calculateAtBBasePayment,
-  RandomFn,
+  type RandomFn,
   EMPLOYER_FACTIONS,
 } from '../../contractMarket';
 

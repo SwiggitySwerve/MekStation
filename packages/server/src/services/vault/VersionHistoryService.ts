@@ -13,9 +13,10 @@ import type {
 } from '@/types/vault';
 
 import { createSingleton } from '@/services/core/createSingleton';
+import { itemAt } from '@/utils/indexed';
 
 import {
-  VersionHistoryRepository,
+  type VersionHistoryRepository,
   getVersionHistoryRepository,
 } from './VersionHistoryRepository';
 
@@ -178,8 +179,10 @@ export class VersionHistoryService {
       currentVersion,
       totalVersions: versions.length,
       oldestVersion:
-        versions.length > 0 ? versions[versions.length - 1].createdAt : null,
-      newestVersion: versions.length > 0 ? versions[0].createdAt : null,
+        versions.length > 0
+          ? itemAt(versions, versions.length - 1).createdAt
+          : null,
+      newestVersion: versions.length > 0 ? itemAt(versions, 0).createdAt : null,
       totalSizeBytes,
     };
   };

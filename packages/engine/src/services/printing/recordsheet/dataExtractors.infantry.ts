@@ -5,7 +5,7 @@
  * shape while preserving support for the smaller test fixture shape.
  */
 
-import {
+import type {
   IInfantryFieldGunSheet,
   IInfantryPlatoonCompositionSheet,
   IInfantryRecordSheetData,
@@ -14,11 +14,12 @@ import {
   IRecordSheetSPAEntry,
   InfantryRecordSheetMotiveType,
 } from '@/types/printing';
-import {
+import type {
   IFieldGun,
   IInfantryFieldGun,
   IPlatoonComposition,
 } from '@/types/unit/InfantryInterfaces';
+
 import { findFieldGunById } from '@/utils/construction/infantry/fieldGuns';
 import {
   resolveInfantryWeapon,

@@ -1,5 +1,7 @@
 import type { IGameEvent, IGameState } from '@/types/gameplay';
 
+import { itemAt } from '@/utils/indexed';
+
 /**
  * The events array a state was folded from, and its length then.
  *
@@ -76,7 +78,7 @@ export function mapEventSuffix(
     throw new RangeError('Invalid event suffix boundary');
   const result = source.slice();
   for (let index = from; index < source.length; index++) {
-    result[index] = update(source[index], index);
+    result[index] = update(itemAt(source, index), index);
   }
   inheritEventPrefix(source, result, from);
   return result;

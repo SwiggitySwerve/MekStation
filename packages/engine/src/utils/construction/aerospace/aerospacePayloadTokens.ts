@@ -1,4 +1,5 @@
 import { EquipmentCategory } from '@/types/equipment/EquipmentCategory';
+import { itemAt } from '@/utils/indexed';
 
 import type { AerospaceChassisFamily as AerospacePayloadFamily } from './sourceFamily';
 
@@ -97,7 +98,10 @@ export function parseAerospaceBlkMountLine(
         rawToken,
       };
     }
-    const [baseName, shotText] = [parts[0].trim(), parts[1].trim()];
+    const [baseName, shotText] = [
+      itemAt(parts, 0).trim(),
+      itemAt(parts, 1).trim(),
+    ];
     if (!baseName) {
       return {
         ok: false,

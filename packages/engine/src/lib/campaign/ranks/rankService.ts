@@ -13,7 +13,7 @@ import type { IRank } from '@/types/campaign/ranks/rankTypes';
 import { isRosterPilotDeparted } from '@/lib/campaign/personnel/statusRules';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
-import { Profession, IRankSystem } from '@/types/campaign/ranks/rankTypes';
+import { Profession, type IRankSystem } from '@/types/campaign/ranks/rankTypes';
 
 // =============================================================================
 // Role → Profession Mapping

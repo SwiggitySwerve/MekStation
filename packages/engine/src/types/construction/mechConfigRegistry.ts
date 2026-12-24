@@ -9,9 +9,9 @@ import { BIPED_CONFIGURATION } from './bipedConfig';
 import { LAM_CONFIGURATION } from './lamConfig';
 import {
   MechConfiguration,
-  MechLocation,
+  type MechLocation,
   LAMMode,
-  QuadVeeMode,
+  type QuadVeeMode,
   QUADVEE_MODES,
 } from './MechConfigTypes';
 import { QUAD_CONFIGURATION } from './quadConfig';

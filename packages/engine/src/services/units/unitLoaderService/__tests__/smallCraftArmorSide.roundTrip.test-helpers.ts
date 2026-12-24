@@ -4,7 +4,8 @@ import { UnitContract } from '@/types/contracts';
 import { getEraForYear } from '@/types/temporal/Era';
 import { serializeCustomAerospaceState } from '@/utils/serialization/CustomUnitSerializer';
 
-import { mapAerospaceDefinitionToState } from '../aerospaceDefinitionMapper';
+import type { mapAerospaceDefinitionToState } from '../aerospaceDefinitionMapper';
+
 import { isDefinitionForFamily } from '../definitionTypes';
 
 export const rawBus = fixtures.nativeValidity.rows.find((r) =>

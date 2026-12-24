@@ -1,8 +1,8 @@
 import {
-  IGameEvent,
-  IGameState,
-  IHexGrid,
-  IMovementCapability,
+  type IGameEvent,
+  type IGameState,
+  type IHexGrid,
+  type IMovementCapability,
   type IPhysicalDominoStepOutDecisionPayload,
   MovementType,
 } from '@/types/gameplay';
@@ -23,10 +23,11 @@ import {
 import { carriedPhysicalWeapons } from '@/utils/gameplay/physicalAttacks/carriedWeapons';
 import { physicalAttackCircumstances } from '@/utils/gameplay/physicalAttacks/circumstances';
 import { raisedShieldArms } from '@/utils/gameplay/shields';
+import { itemAt } from '@/utils/indexed';
 
 import type { IAIPlayer } from '../../ai/IAIPlayer';
+import type { SeededRandom } from '../../core/SeededRandom';
 
-import { SeededRandom } from '../../core/SeededRandom';
 import {
   DEFAULT_COMPONENT_DAMAGE,
   DEFAULT_PILOTING,
@@ -268,8 +269,10 @@ function automaticPhysicalAttackSelection(options: {
   readonly weaponUsage: PhysicalAttackWeaponUsage;
   readonly movement: PhysicalAttackMovementContext;
 }): PhysicalAttackSelection | undefined {
-  const target =
-    options.enemies[options.random.nextInt(options.enemies.length)];
+  const target = itemAt(
+    options.enemies,
+    options.random.nextInt(options.enemies.length),
+  );
   const elevationDifference = elevationDifferenceBetween(
     options.grid,
     options.unit,

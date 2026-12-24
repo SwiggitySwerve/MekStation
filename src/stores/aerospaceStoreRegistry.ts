@@ -133,18 +133,6 @@ export function getAerospaceStore(
   return aerospaceRegistry.get(aerospaceId);
 }
 
-export function hasAerospaceStore(aerospaceId: string): boolean {
-  return aerospaceRegistry.has(aerospaceId);
-}
-
-export function getAllAerospaceIds(): string[] {
-  return aerospaceRegistry.getAllIds();
-}
-
-export function getAerospaceStoreCount(): number {
-  return aerospaceRegistry.getCount();
-}
-
 export function createAndRegisterAerospace(
   options: CreateAerospaceOptions,
 ): StoreApi<AerospaceStore> {
@@ -160,10 +148,6 @@ export function hydrateOrCreateAerospace(
   fallbackOptions: CreateAerospaceOptions,
 ): StoreApi<AerospaceStore> {
   return aerospaceRegistry.hydrateOrCreate(aerospaceId, fallbackOptions);
-}
-
-export function unregisterAerospaceStore(aerospaceId: string): boolean {
-  return aerospaceRegistry.unregister(aerospaceId);
 }
 
 export function deleteAerospace(aerospaceId: string): boolean {

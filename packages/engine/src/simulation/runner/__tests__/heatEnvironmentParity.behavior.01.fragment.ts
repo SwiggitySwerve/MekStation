@@ -9,10 +9,10 @@
 
 import {
   GameEventType,
-  IGameEvent,
-  IHeatEffectAppliedPayload,
-  IHeatPayload,
-  IShutdownCheckPayload,
+  type IGameEvent,
+  type IHeatEffectAppliedPayload,
+  type IHeatPayload,
+  type IShutdownCheckPayload,
 } from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { resolveHeatPhase } from '@/utils/gameplay/gameSession';

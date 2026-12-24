@@ -12,6 +12,8 @@ import type {
   IBattleArmorTrooperState,
 } from '@/types/gameplay';
 
+import { itemAt } from '@/utils/indexed';
+
 // =============================================================================
 // Constructors
 // =============================================================================
@@ -98,8 +100,7 @@ export function getSurvivingTrooperIndices(
   state: IBattleArmorCombatState,
 ): readonly number[] {
   const out: number[] = [];
-  for (let i = 0; i < state.troopers.length; i++) {
-    const t = state.troopers[i];
+  for (const [i, t] of state.troopers.entries()) {
     if (t.alive) {
       out.push(i);
     }
@@ -122,7 +123,7 @@ export function killTrooper(
   if (trooperIndex < 0 || trooperIndex >= state.troopers.length) {
     return state;
   }
-  const existing = state.troopers[trooperIndex];
+  const existing = itemAt(state.troopers, trooperIndex);
   if (!existing.alive) {
     return state;
   }
@@ -153,7 +154,7 @@ export function adjustTrooperArmor(
   if (trooperIndex < 0 || trooperIndex >= state.troopers.length) {
     return state;
   }
-  const existing = state.troopers[trooperIndex];
+  const existing = itemAt(state.troopers, trooperIndex);
   const newArmor = Math.max(0, existing.armorRemaining + delta);
   const newTroopers = state.troopers.slice();
   newTroopers[trooperIndex] = {

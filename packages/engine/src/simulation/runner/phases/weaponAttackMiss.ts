@@ -1,4 +1,4 @@
-import { FiringArc, type IGameEvent, type IGameState } from '@/types/gameplay';
+import type { FiringArc, IGameEvent, IGameState } from '@/types/gameplay';
 
 import type { IWeapon } from '../../ai/types';
 

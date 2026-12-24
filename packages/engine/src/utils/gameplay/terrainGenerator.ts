@@ -1,9 +1,10 @@
 import {
   TerrainType,
-  IHexTerrain,
-  ITerrainFeature,
+  type IHexTerrain,
+  type ITerrainFeature,
   type IGeneratedMap,
 } from '@/types/gameplay/TerrainTypes';
+import { itemAt } from '@/utils/indexed';
 
 import {
   applyPresetFeatures,
@@ -70,8 +71,8 @@ export const BIOME_WEIGHTS: BiomeWeights = {
   },
 };
 
-function createGradients(rng: SeededRandom, size: number): number[][] {
-  const gradients: number[][] = [];
+function createGradients(rng: SeededRandom, size: number): [number, number][] {
+  const gradients: [number, number][] = [];
   for (let i = 0; i < size * size; i++) {
     const angle = rng.next() * Math.PI * 2;
     gradients.push([Math.cos(angle), Math.sin(angle)]);
@@ -80,7 +81,7 @@ function createGradients(rng: SeededRandom, size: number): number[][] {
 }
 
 function dotGridGradient(
-  gradients: number[][],
+  gradients: [number, number][],
   size: number,
   ix: number,
   iy: number,
@@ -90,7 +91,7 @@ function dotGridGradient(
   const dx = x - ix;
   const dy = y - iy;
   const idx = ((iy % size) * size + (ix % size) + size * size) % (size * size);
-  const gradient = gradients[idx];
+  const gradient = itemAt(gradients, idx);
   return dx * gradient[0] + dy * gradient[1];
 }
 
@@ -103,7 +104,7 @@ function lerp(a: number, b: number, t: number): number {
 }
 
 function perlinNoise(
-  gradients: number[][],
+  gradients: [number, number][],
   size: number,
   x: number,
   y: number,
@@ -128,7 +129,7 @@ function perlinNoise(
 }
 
 function octaveNoise(
-  gradients: number[][],
+  gradients: [number, number][],
   size: number,
   x: number,
   y: number,
@@ -190,7 +191,7 @@ function selectTerrainFromWeights(
     }
   }
 
-  return entries[0][0];
+  return itemAt(entries, 0)[0];
 }
 
 export function generateTerrain(config: TerrainGeneratorConfig): IHexTerrain[] {

@@ -4,23 +4,22 @@
  * Defines the complete BattleMech unit model with all component references.
  */
 
+import type { ArmorTypeEnum } from '../construction/ArmorType';
+import type { CockpitType } from '../construction/CockpitType';
 import type { IArmorAllocation } from '../construction/ComponentInterfaces';
-import type { IUnitMountedEquipmentIdentity } from './MountedEquipmentInterfaces';
-
-import { ArmorTypeEnum } from '../construction/ArmorType';
-import { CockpitType } from '../construction/CockpitType';
-import { MechLocation } from '../construction/CriticalSlotAllocation';
-import { EngineType } from '../construction/EngineType';
-import { GyroType } from '../construction/GyroType';
-import { HeatSinkType } from '../construction/HeatSinkType';
-import { InternalStructureType } from '../construction/InternalStructureType';
-import {
+import type { MechLocation } from '../construction/CriticalSlotAllocation';
+import type { EngineType } from '../construction/EngineType';
+import type { GyroType } from '../construction/GyroType';
+import type { HeatSinkType } from '../construction/HeatSinkType';
+import type { InternalStructureType } from '../construction/InternalStructureType';
+import type {
   IEntity,
   ITechBaseEntity,
   ITemporalEntity,
   IValuedComponent,
 } from '../core';
-import { RulesLevel, Era, WeightClass } from '../enums';
+import type { RulesLevel, Era, WeightClass } from '../enums';
+import type { IUnitMountedEquipmentIdentity } from './MountedEquipmentInterfaces';
 
 /**
  * Unit type enumeration

@@ -28,12 +28,10 @@ const TERRAIN_TYPE_VALUES: ReadonlySet<string> = new Set<string>(
 function getPrimaryTerrainFeatureFromFeatures(
   features: readonly { type: TerrainType; level: number }[],
 ): { type: TerrainType; level: number } | null {
-  if (features.length === 0) return null;
-
-  const sortedFeatures = [...features].sort(
+  const [primary] = [...features].sort(
     (a, b) => TERRAIN_LAYER_ORDER[b.type] - TERRAIN_LAYER_ORDER[a.type],
   );
-  return sortedFeatures[0];
+  return primary ?? null;
 }
 
 /**

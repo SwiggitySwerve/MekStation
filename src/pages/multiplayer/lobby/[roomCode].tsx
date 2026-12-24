@@ -9,7 +9,7 @@ import type { MultiplayerTokenState } from '@/lib/multiplayer/client/playerToken
 import { LobbyPanel } from '@/components/multiplayer/LobbyPanel';
 import { NetworkedGameSurface } from '@/components/multiplayer/NetworkedGameSurface';
 import { ReplayReloadRequired } from '@/components/multiplayer/ReplayReloadRequired';
-import { Button } from '@/components/ui/Button';
+import { Button, Input, LoadingState, Notice } from '@/components/ui';
 import { useMultiplayerSession } from '@/hooks/useMultiplayerSession';
 import { buildWsUrl, mintToken } from '@/lib/multiplayer/client/playerToken';
 import {
@@ -114,7 +114,7 @@ function LobbyResolveError({
     <div className="text-text-theme-primary mx-auto max-w-2xl px-4 py-8">
       <BackToMultiplayerLink />
       <h1 className="mt-2 text-2xl font-bold">Lobby not found</h1>
-      <p className="mt-2 text-sm text-rose-400">{error}</p>
+      <Notice className="mt-2">{error}</Notice>
     </div>
   );
 }
@@ -141,26 +141,23 @@ function LobbyAuthPrompt({
         <span className="text-text-theme-primary font-mono">{roomCode}</span>{' '}
         requires a signed identity. Enter your vault password to mint a token.
       </p>
-      <input
+      <Input
         type="password"
         value={password}
         onChange={(e) => onPasswordChange(e.target.value)}
-        className="border-border-theme bg-surface-deep text-text-theme-primary mt-3 w-full rounded border px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
+        className="mt-3"
         placeholder="Vault password"
       />
-      <button
-        type="button"
+      <Button
+        variant="primary"
+        fullWidth
         onClick={onSubmit}
         disabled={password.length === 0}
-        className="disabled:bg-surface-raised mt-2 w-full rounded bg-emerald-600 px-3 py-2 text-sm font-medium text-white hover:bg-emerald-500 disabled:cursor-not-allowed"
+        className="mt-2"
       >
         Connect to lobby
-      </button>
-      {authError && (
-        <p className="mt-2 text-xs text-rose-400" role="alert">
-          {authError}
-        </p>
-      )}
+      </Button>
+      <Notice className="mt-2">{authError}</Notice>
     </div>
   );
 }
@@ -176,13 +173,13 @@ function LobbyJoiningState({
     <div className="text-text-theme-primary mx-auto max-w-2xl px-4 py-8">
       <BackToMultiplayerLink />
       <h1 className="mt-2 text-2xl font-bold">Joining lobby...</h1>
-      <p className="text-text-theme-secondary mt-2 text-xs">
-        Status: {status}. Waiting for the first lobby snapshot.
-      </p>
+      <LoadingState
+        message={`Status: ${status}. Waiting for the first lobby snapshot.`}
+      />
       {error && (
-        <p className="mt-2 text-xs text-rose-400" role="alert">
+        <Notice className="mt-2">
           {error.code ?? 'ERROR'}: {error.reason}
-        </p>
+        </Notice>
       )}
     </div>
   );
@@ -200,16 +197,15 @@ function LobbyUnavailableState({
     >
       <BackToMultiplayerLink />
       <h1 className="mt-2 text-2xl font-bold">Multiplayer unavailable</h1>
-      <p className="text-text-theme-secondary mt-2 text-sm" role="status">
+      <Notice
+        tone="warning"
+        className="mt-2"
+        action={onReconnect && <Button onClick={onReconnect}>Reconnect</Button>}
+      >
         {onReconnect
           ? 'The connection was lost. Reconnect to load the latest match state.'
           : 'The server could not attach this lobby to the live multiplayer host. Return to the multiplayer hub and try the invite again.'}
-      </p>
-      {onReconnect && (
-        <Button className="mt-4" onClick={onReconnect}>
-          Reconnect
-        </Button>
-      )}
+      </Notice>
     </div>
   );
 }
@@ -329,11 +325,7 @@ export default function LobbyPage(): React.ReactElement {
   );
 
   if (!roomCode) {
-    return (
-      <div className="text-text-theme-primary mx-auto max-w-2xl px-4 py-8">
-        <p>Loading...</p>
-      </div>
-    );
+    return <LoadingState />;
   }
 
   if (resolveError) {

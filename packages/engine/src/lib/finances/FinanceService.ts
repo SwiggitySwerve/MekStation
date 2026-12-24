@@ -13,17 +13,18 @@
  * @module lib/finances/FinanceService
  */
 
-import { ICampaign } from '@/types/campaign/Campaign';
+import type { ICampaign } from '@/types/campaign/Campaign';
+import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
+import type { IFinances } from '@/types/campaign/IFinances';
+import type { IContract } from '@/types/campaign/Mission';
+import type { Transaction } from '@/types/campaign/Transaction';
+
 import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
-import { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import { isTerminalMissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { getAllUnits } from '@/types/campaign/Force';
-import { IFinances } from '@/types/campaign/IFinances';
-import { IContract } from '@/types/campaign/Mission';
 import { getTotalPayout } from '@/types/campaign/Mission';
 import { Money } from '@/types/campaign/Money';
-import { Transaction } from '@/types/campaign/Transaction';
 
 // =============================================================================
 // Constants
@@ -98,7 +99,7 @@ export function recordTransaction(
  *
  * @example
  * const balance = getBalance(finances);
- * logger.debug(balance.format()); // "1,000,000.00 C-bills"
+ * logger.debug(balance.format()); // "1,000,000 C-bills"
  */
 export function getBalance(finances: IFinances): Money {
   return finances.transactions.reduce((balance, transaction) => {

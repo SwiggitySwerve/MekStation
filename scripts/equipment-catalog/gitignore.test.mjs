@@ -1,16 +1,11 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import {
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  symlinkSync,
-  writeFileSync,
-} from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { delimiter, dirname, join, posix, resolve } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+
+import { makeTempFolder } from '../../packages/engine/src/test-utils/tempFolders.ts';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const official = 'public/data/equipment/official';
@@ -48,7 +43,7 @@ const representatives = [
 ];
 
 function fixture(files = representatives, stageBeforePolicy = false, policy) {
-  const cwd = mkdtempSync(join(tmpdir(), 'catalog-gitignore-'));
+  const cwd = makeTempFolder('catalog-gitignore-');
   checkedGit(['init', '--quiet'], cwd);
   for (const file of files) {
     mkdirSync(dirname(resolve(cwd, file)), { recursive: true });

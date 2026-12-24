@@ -10,6 +10,7 @@ import type {
 import type { IMovementInvalidPayload } from '@/types/gameplay/GameSessionMovementEvents';
 
 import { MovementType } from '@/types/gameplay';
+import { itemAt } from '@/utils/indexed';
 
 import { hexEquals } from '../hexMath';
 import {
@@ -432,8 +433,8 @@ function pathsMatch(
   b: readonly IHexCoordinate[],
 ): boolean {
   if (a.length !== b.length) return false;
-  for (let i = 0; i < a.length; i++) {
-    if (!hexEquals(a[i], b[i])) return false;
+  for (const [i, hex] of a.entries()) {
+    if (!hexEquals(hex, itemAt(b, i))) return false;
   }
   return true;
 }

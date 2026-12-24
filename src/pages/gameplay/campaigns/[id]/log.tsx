@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 /**
  * Campaign Activity Log Page
  *
- * Full activity list for one campaign. Both this table and the
+ * Full activity list for one campaign. Both this log and the
  * dashboard card call `useCampaignActivityFeed` so they cannot drift
  * by one surface still reading the browser FIFO.
  */
@@ -11,8 +11,12 @@ import type { ICampaignActivityDisplayRow } from '@/lib/campaign/activity/campai
 import type { ActivityLogCategory } from '@/types/campaign/ActivityLog';
 
 import { CampaignAvailabilityFooter } from '@/components/campaign/CampaignAvailabilityFooter';
+import { CATEGORY_LABELS } from '@/components/campaign/campaignLogLine';
+import { CampaignLogRow } from '@/components/campaign/CampaignLogRow';
 import { CampaignNavigation } from '@/components/campaign/CampaignNavigation';
-import { PageLayout } from '@/components/ui';
+import { PageLayout, SearchField, Select } from '@/components/ui';
+import { LogHeading } from '@/components/ui/Log';
+import { KindSign } from '@/components/ui/LogKind';
 import {
   campaignActivityFeedNotice,
   displayRowsFromCampaignActivityFeed,
@@ -25,15 +29,13 @@ import {
 } from '@/pages-modules/gameplay/campaigns/campaignPageShell';
 import { ACTIVITY_LOG_CATEGORIES } from '@/types/campaign/ActivityLog';
 
-const CATEGORY_LABELS: Record<ActivityLogCategory, string> = {
-  battle: 'Battle',
-  personnel: 'Personnel',
-  medical: 'Medical',
-  finances: 'Finances',
-  acquisitions: 'Acquisitions',
-  technical: 'Technical',
-  travel: 'Travel',
-};
+const CATEGORY_OPTIONS = [
+  { value: 'all', label: 'All Categories' },
+  ...ACTIVITY_LOG_CATEGORIES.map((value) => ({
+    value,
+    label: CATEGORY_LABELS[value],
+  })),
+];
 
 export default function CampaignActivityLogPage(): React.ReactElement {
   const shell = useCampaignPageShell('Activity Log');
@@ -97,89 +99,51 @@ export default function CampaignActivityLogPage(): React.ReactElement {
       {(!notice || notice.keepsEntries) && (
         <>
           <div className="my-4 flex flex-wrap items-center gap-2">
-            <label
-              htmlFor="activity-log-category-filter"
-              className="text-text-theme-secondary text-xs"
-            >
-              Category:
-            </label>
-            <select
-              id="activity-log-category-filter"
-              data-testid="activity-log-category-filter"
-              value={category}
-              onChange={(e) =>
-                setCategory(e.target.value as ActivityLogCategory | 'all')
-              }
-              className="border-border-theme bg-surface-deep text-text-theme-primary rounded border px-2 py-1 text-sm"
-            >
-              <option value="all">All categories</option>
-              {ACTIVITY_LOG_CATEGORIES.map((cat) => (
-                <option key={cat} value={cat}>
-                  {CATEGORY_LABELS[cat]}
-                </option>
-              ))}
-            </select>
-
-            <label
-              htmlFor="activity-log-search"
-              className="text-text-theme-secondary ml-4 text-xs"
-            >
-              Search:
-            </label>
-            <input
-              id="activity-log-search"
-              data-testid="activity-log-search"
-              type="search"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Filter messages…"
-              className="border-border-theme bg-surface-deep text-text-theme-primary rounded border px-2 py-1 text-sm"
-            />
+            <div className="w-48">
+              <Select
+                aria-label="Category"
+                data-testid="activity-log-category-filter"
+                value={category}
+                onChange={(e) =>
+                  setCategory(e.target.value as ActivityLogCategory | 'all')
+                }
+                options={CATEGORY_OPTIONS}
+              />
+            </div>
+            <div className="min-w-48 flex-1 sm:max-w-xs">
+              <SearchField
+                label="Search log"
+                data-testid="activity-log-search"
+                value={search}
+                onChange={setSearch}
+              />
+            </div>
           </div>
 
-          <table
-            data-testid="activity-log-table"
-            className="w-full border-collapse text-sm"
-          >
-            <thead>
-              <tr className="border-border-theme text-text-theme-secondary border-b text-xs tracking-wide uppercase">
-                <th className="py-2 text-left">Day</th>
-                <th className="py-2 text-left">Category</th>
-                <th className="py-2 text-left">Message</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.length === 0 ? (
-                <tr>
-                  <td
-                    colSpan={3}
-                    data-testid="activity-log-empty"
-                    className="text-text-theme-muted py-6 text-center text-xs"
-                  >
-                    No matching entries.
-                  </td>
-                </tr>
-              ) : (
-                filtered.map((entry) => (
-                  <tr
-                    key={entry.id}
+          <div data-testid="activity-log-table">
+            {filtered.length === 0 ? (
+              <p
+                data-testid="activity-log-empty"
+                className="text-text-theme-muted py-6 text-center text-xs"
+              >
+                No matching entries.
+              </p>
+            ) : (
+              filtered.map((entry, index) => (
+                <React.Fragment key={entry.id}>
+                  {entry.campaignDay !== filtered[index - 1]?.campaignDay && (
+                    <LogHeading>
+                      <KindSign kind="date" /> {entry.campaignDay}
+                    </LogHeading>
+                  )}
+                  <CampaignLogRow
+                    entry={entry}
                     data-testid={`activity-log-row-${entry.id}`}
-                    className="border-border-theme-subtle border-b"
-                  >
-                    <td className="text-text-theme-secondary py-2 font-mono">
-                      {entry.campaignDay}
-                    </td>
-                    <td className="text-text-theme-secondary py-2">
-                      {CATEGORY_LABELS[entry.category]}
-                    </td>
-                    <td className="text-text-theme-primary py-2">
-                      {entry.message}
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+                  />
+                </React.Fragment>
+              ))
+            )}
+          </div>
         </>
       )}
       <CampaignAvailabilityFooter

@@ -3,13 +3,13 @@
  */
 
 import {
-  IGameState,
-  IUnitGameState,
+  type IGameState,
+  type IUnitGameState,
   GamePhase,
   GameStatus,
   GameSide,
   LockState,
-  IGameEvent,
+  type IGameEvent,
   GameEventType,
 } from '@/types/gameplay';
 import { Facing, MovementType } from '@/types/gameplay';

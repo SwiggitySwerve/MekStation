@@ -549,7 +549,8 @@ describe('BLK handler failed-equipment runtime integration', () => {
       const edited = appendToEquipmentBlock(
         hoverpod,
         'Body Equipment',
-        'InfantryLaserRifle:SIZE:2',
+        // A clip count that is no number: the weapon is known, its weight is not.
+        'InfantryLaserRifle:SIZE:x',
       );
       const { unit, validation } = loadThroughRegistry(edited);
       expect(validation.errors).toEqual([

@@ -6,7 +6,7 @@
 import {
   createEventContext,
   EventCategory,
-  IBaseEvent,
+  type IBaseEvent,
   isBaseEvent,
   isEventCategory,
   isCausedBy,

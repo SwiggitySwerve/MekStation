@@ -246,9 +246,10 @@ export function enrichAttackDeclaredEventFromProjection(input: {
     const payload = event.payload as IAttackDeclaredPayload;
     return payload.attackerId === attackerId && payload.targetId === targetId;
   });
-  if (eventIndex === -1) return session;
-
+  // No match gives index -1, which holds no event.
   const event = session.events[eventIndex];
+  if (!event) return session;
+
   const payload = event.payload as IAttackDeclaredPayload;
   let enrichedPayload: IAttackDeclaredPayload;
   if (projection === undefined) {

@@ -4,7 +4,8 @@
  * Comprehensive tests for Infantry BLK parsing, validation, calculations, and serialization
  */
 
-import { IBlkDocument } from '@/types/formats/BlkFormat';
+import type { IBlkDocument } from '@/types/formats/BlkFormat';
+
 import { SquadMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import {

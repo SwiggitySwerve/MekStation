@@ -14,6 +14,7 @@ import {
   deriveObjectivePlacementConfig,
   placeObjectives,
 } from '@/utils/gameplay/objectives';
+import { itemAt } from '@/utils/indexed';
 
 import type { ISimulationConfig } from './core/types';
 
@@ -32,9 +33,11 @@ export function simulationDeployment(
 } {
   const placements = deployPlacementsFor(roster, config.mapRadius);
   const rows = placements.map((p) => p.position.r);
-  const playerRows = rows.filter((_, i) => roster[i].side === GameSide.Player);
+  const playerRows = rows.filter(
+    (_, i) => itemAt(roster, i).side === GameSide.Player,
+  );
   const opponentRows = rows.filter(
-    (_, i) => roster[i].side === GameSide.Opponent,
+    (_, i) => itemAt(roster, i).side === GameSide.Opponent,
   );
   // A fitted force may span several rows. Keep every occupied row clear
   // of capture objectives, and put defenders on their back row.

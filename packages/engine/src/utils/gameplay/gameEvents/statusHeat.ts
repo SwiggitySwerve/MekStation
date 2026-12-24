@@ -1,8 +1,8 @@
 import {
   GameEventType,
   GamePhase,
-  IGameEvent,
-  IHeatPayload,
+  type IGameEvent,
+  type IHeatPayload,
 } from '@/types/gameplay';
 
 import type { IGameplayEventContext } from './eventContext';

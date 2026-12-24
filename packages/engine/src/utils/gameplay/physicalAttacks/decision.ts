@@ -1,11 +1,12 @@
-import { IComponentDamageState } from '@/types/gameplay';
+import type { IComponentDamageState } from '@/types/gameplay';
 
-import { collectPhysicalAttackCandidates } from './decisionCandidates';
-import {
+import type {
   IChooseBestPhysicalAttackOptions,
   IPhysicalAttackInput,
   PhysicalAttackType,
 } from './types';
+
+import { collectPhysicalAttackCandidates } from './decisionCandidates';
 
 export function chooseBestPhysicalAttack(
   attackerTonnage: number,
@@ -97,10 +98,7 @@ export function chooseBestPhysicalAttack(
 
   const candidates = collectPhysicalAttackCandidates(baseInput, options);
 
-  if (candidates.length === 0) {
-    return null;
-  }
-
   candidates.sort((a, b) => b.expectedDamage - a.expectedDamage);
-  return candidates[0].type;
+  const [best] = candidates;
+  return best ? best.type : null;
 }

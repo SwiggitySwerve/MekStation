@@ -7,6 +7,7 @@ import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { TechBase } from '@/types/enums/TechBase';
 import { standardArmorTechLevel } from '@/types/formats/ArmorTechSide';
 import armorCodes from '@/types/formats/blk-armor-codes.json';
+import { itemAt } from '@/utils/indexed';
 
 // TechConstants.java:58-59 (48fcb2f64)
 const TECH_LEVEL_IS = standardArmorTechLevel(TechBase.INNER_SPHERE);
@@ -94,7 +95,7 @@ export function resolveSmallCraftArmorTag(
     entries.find(([rawCode]) => {
       const n = Number(rawCode);
       return n >= 11 && n <= 41;
-    }) ?? entries[0];
+    }) ?? itemAt(entries, 0);
   const code = Number(preferred[0]);
   if (code === 1 || code === 19) {
     const techLevel =

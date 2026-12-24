@@ -431,7 +431,7 @@ test.describe('Campaign economy browser proof', () => {
           page.getByTestId('dashboard-card-day-advance'),
         ).toBeVisible();
         await expect(page.getByTestId('finances-balance')).toContainText(
-          '2,500,000.00 C-bills',
+          '2,500,000 C-bills',
         );
         const dateBefore = await page
           .getByTestId('day-advance-current-date')
@@ -497,11 +497,11 @@ test.describe('Campaign economy browser proof', () => {
         // Decline then accept exercises the real enrollment decision.
         await page.getByTestId('salvage-decline-enemy-atlas').click();
         await expect(page.getByTestId('salvage-value-total')).toContainText(
-          '0 C-Bills',
+          '0 C-bills',
         );
         await page.getByTestId('salvage-accept-enemy-atlas').click();
         await expect(page.getByTestId('salvage-value-total')).toContainText(
-          '625,000 C-Bills',
+          '625,000 C-bills',
         );
         const salvageSnapshot = await readCampaignEconomySnapshot(page);
         expect(salvageSnapshot).toMatchObject({
@@ -547,7 +547,7 @@ test.describe('Campaign economy browser proof', () => {
         await waitForLoadedCampaign(page, seeded.campaignId);
         await expect(page.getByTestId('salvage-panel')).toBeVisible();
         await expect(page.getByTestId('salvage-value-total')).toContainText(
-          '625,000 C-Bills',
+          '625,000 C-bills',
         );
         await expect(readCampaignEconomySnapshot(page)).resolves.toMatchObject({
           acceptedSalvageValue: 625_000,
@@ -558,11 +558,11 @@ test.describe('Campaign economy browser proof', () => {
         await waitForLoadedCampaign(page, seeded.campaignId);
         await expect(page.getByTestId('finances-panel')).toBeVisible();
         await expect(page.getByTestId('finances-balance')).toContainText(
-          '2,500,000.00 C-bills',
+          '2,500,000 C-bills',
         );
         await page.getByTestId('loan-submit').click();
         await expect(page.getByTestId('finances-balance')).toContainText(
-          '3,500,000.00 C-bills',
+          '3,500,000 C-bills',
         );
         await expect(page.getByTestId('finances-ledger')).toBeVisible();
         await expect(page.getByTestId('finances-loan-list')).toBeVisible();
@@ -572,7 +572,7 @@ test.describe('Campaign economy browser proof', () => {
           loanCount: 1,
         });
         expect(financeSnapshot.ledgerDescriptions).toContain(
-          'Loan disbursement: 1,000,000.00 C-bills',
+          'Loan disbursement: 1,000,000 C-bills',
         );
 
         await saveCampaignInContext(page);
@@ -580,7 +580,7 @@ test.describe('Campaign economy browser proof', () => {
         await waitForLoadedCampaign(page, seeded.campaignId);
         await expect(page.getByTestId('finances-panel')).toBeVisible();
         await expect(page.getByTestId('finances-balance')).toContainText(
-          '3,500,000.00 C-bills',
+          '3,500,000 C-bills',
         );
         await expect(page.getByTestId('finances-loan-list')).toBeVisible();
         const reloadedFinanceSnapshot = await readCampaignEconomySnapshot(page);
@@ -589,7 +589,7 @@ test.describe('Campaign economy browser proof', () => {
           loanCount: 1,
         });
         expect(reloadedFinanceSnapshot.ledgerDescriptions).toContain(
-          'Loan disbursement: 1,000,000.00 C-bills',
+          'Loan disbursement: 1,000,000 C-bills',
         );
 
         await page.goto(`/gameplay/campaigns/${seeded.campaignId}`);

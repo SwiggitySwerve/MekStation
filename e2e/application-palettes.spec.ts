@@ -91,23 +91,29 @@ for (const palette of palettes) {
       );
     });
     const form = page.getByLabel('Font Size', { exact: true });
-    const formColors = await form.evaluate((el) => ({
-      background: getComputedStyle(el).backgroundColor,
-      text: getComputedStyle(el).color,
-    }));
-    const rgb = (hex: string) =>
-      `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`;
-    expect(formColors).toEqual({
-      background: rgb(tokens['surface-raised']),
-      text: rgb(tokens['text-primary']),
-    });
-    await page.emulateMedia({ colorScheme: 'dark' });
-    expect(
-      await form.evaluate((el) => ({
+    const readForm = () =>
+      form.evaluate((el) => ({
         background: getComputedStyle(el).backgroundColor,
         text: getComputedStyle(el).color,
-      })),
-    ).toEqual(formColors);
+      }));
+    // A form field is the palette's raised surface at half strength.
+    const fieldBackground = await page.evaluate((raised) => {
+      const probe = document.body.appendChild(document.createElement('i'));
+      probe.style.backgroundColor = `color-mix(in oklab, ${raised} 50%, transparent)`;
+      const color = getComputedStyle(probe).backgroundColor;
+      probe.remove();
+      return color;
+    }, tokens['surface-raised']);
+    const rgb = (hex: string) =>
+      `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`;
+    const formColors = {
+      background: fieldBackground,
+      text: rgb(tokens['text-primary']),
+    };
+    // The field fades to its new colour.
+    await expect.poll(readForm).toEqual(formColors);
+    await page.emulateMedia({ colorScheme: 'dark' });
+    expect(await readForm()).toEqual(formColors);
     await page.emulateMedia({ colorScheme: 'light' });
     const contrasts: Record<string, number> = {};
     for (const text of ['text-primary', 'text-secondary', 'text-muted']) {

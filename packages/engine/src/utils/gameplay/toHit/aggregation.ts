@@ -1,7 +1,8 @@
 import type { IToHitModifier } from '@/types/gameplay';
+import type { IToHitCalculation, IToHitModifierDetail } from '@/types/gameplay';
 
-import { MovementType, RangeBracket } from '@/types/gameplay';
-import { IToHitCalculation, IToHitModifierDetail } from '@/types/gameplay';
+import { MovementType, type RangeBracket } from '@/types/gameplay';
+import { itemAt } from '@/utils/indexed';
 
 import { bestTwoOfThreeProbability } from '../naturalAptitude';
 import { createBaseModifier } from './baseModifier';
@@ -35,13 +36,15 @@ export function modifiersEqual(
 ): boolean {
   return (
     left.length === right.length &&
-    left.every(
-      (item, i) =>
-        item.name === right[i].name &&
-        item.value === right[i].value &&
-        item.source === right[i].source &&
-        item.description === right[i].description,
-    )
+    left.every((item, i) => {
+      const other = itemAt(right, i);
+      return (
+        item.name === other.name &&
+        item.value === other.value &&
+        item.source === other.source &&
+        item.description === other.description
+      );
+    })
   );
 }
 

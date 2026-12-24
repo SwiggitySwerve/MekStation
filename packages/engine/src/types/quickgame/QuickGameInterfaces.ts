@@ -4,14 +4,14 @@
  */
 
 import type { IEnvironmentalConditions } from '../gameplay/EnvironmentalConditions';
+import type { IGeneratedScenario } from '../scenario';
 
 import {
   GameStatus,
   GamePhase,
-  IGameEvent,
+  type IGameEvent,
   type IGameSession,
 } from '../gameplay';
-import { IGeneratedScenario } from '../scenario';
 import { Era } from '../temporal/Era';
 
 // =============================================================================

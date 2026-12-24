@@ -8,14 +8,15 @@
  */
 
 import {
-  Facing,
+  type Facing,
   FiringArc,
-  IHexCoordinate,
-  IHexGrid,
+  type IHexCoordinate,
+  type IHexGrid,
   type IPhysicalDominoStepOutDecisionPayload,
-  IPhysicalDisplacement,
+  type IPhysicalDisplacement,
 } from '@/types/gameplay';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { itemAt } from '@/utils/indexed';
 
 import { determineArc } from '../firingArcs';
 import { isInBounds } from '../hexGrid';
@@ -256,9 +257,9 @@ function isLegalBlockerStepOutDecision(
   if (!decision.psrPassed) return false;
   if (!decision.context.sideEntered) return false;
   if (decision.context.blockerJumped) return false;
-  if (decision.path.length === 0) return false;
 
   const finalStep = decision.path[decision.path.length - 1];
+  if (!finalStep) return false;
   if (
     !decision.context.legalStepOptions.some((option) =>
       coordMatches(option.to, finalStep),
@@ -296,10 +297,11 @@ function usesBlockerStepOutDecision(
   displacements: readonly IPhysicalDisplacement[],
   decision: IDisplacementBlockerStepOutDecision | undefined,
 ): boolean {
-  if (!decision || displacements.length === 0 || decision.path.length === 0) {
+  if (!decision || displacements.length === 0) {
     return false;
   }
   const finalStep = decision.path[decision.path.length - 1];
+  if (!finalStep) return false;
   return displacements.some(
     (displacement) =>
       displacement.unitId === decision.blockerUnitId &&
@@ -467,7 +469,7 @@ function computeDominoChainFromDestination(
       {
         unitId: blockingUnitId,
         from: destination,
-        to: path[path.length - 1],
+        to: itemAt(path, path.length - 1),
         reason: 'domino_step_out',
       },
     ];

@@ -31,16 +31,16 @@ import {
   GameSide,
   GameStatus,
   IAmmoExplosionPayload,
-  IAmmoSlotState,
+  type IAmmoSlotState,
   IComponentDestroyedPayload,
   ICriticalHitResolvedPayload,
   IDamageAppliedPayload,
-  IGameEvent,
-  IGameState,
+  type IGameEvent,
+  type IGameState,
   IPilotHitPayload,
   IPSRTriggeredPayload,
   IUnitDestroyedPayload,
-  IUnitGameState,
+  type IUnitGameState,
   LockState,
   MovementType,
   PSRTrigger,
@@ -53,11 +53,11 @@ import { resolveDamage } from '@/utils/gameplay/damage';
 import { applyEvent } from '@/utils/gameplay/gameState/gameStateReducer';
 
 import type { IWeapon } from '../../ai/types';
+import type { IViolation } from '../../invariants/types';
 
 import { BotPlayer } from '../../ai/BotPlayer';
 import { SeededRandom } from '../../core/SeededRandom';
 import { InvariantRunner } from '../../invariants/InvariantRunner';
-import { IViolation } from '../../invariants/types';
 import { runAttackPhase } from '../phases/weaponAttack';
 import { applyCritAmmoExplosions } from '../phases/weaponAttackAmmoExplosions';
 import { emitCritEvents } from '../phases/weaponAttackHelpers';

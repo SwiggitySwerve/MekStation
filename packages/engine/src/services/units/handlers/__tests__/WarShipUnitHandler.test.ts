@@ -10,7 +10,7 @@ import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { CapitalArc, KFDriveType } from '@/types/unit/CapitalShipInterfaces';
 
 import {
-  WarShipUnitHandler,
+  type WarShipUnitHandler,
   createWarShipHandler,
 } from '../WarShipUnitHandler';
 // ============================================================================

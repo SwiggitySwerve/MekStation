@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
+import { makeTempFolder } from '../../packages/engine/src/test-utils/tempFolders.ts';
 import {
   assertPinnedInputs,
   assignSlots,
@@ -233,7 +233,7 @@ test('the sweep facts that reproduce the catalog are pinned', () => {
 });
 
 test('a vehicle-slots input that differs from its pin is rejected', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'vehicle-slots-pins-'));
+  const dir = makeTempFolder('vehicle-slots-pins-');
   const file = join(dir, 'sweep-facts-3.json');
   writeFileSync(file, '{}');
   assert.throws(

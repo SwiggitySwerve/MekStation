@@ -3,7 +3,7 @@ import {
   type IGameEvent,
   type IGameState,
   type IPendingPSR,
-  MovementType,
+  type MovementType,
 } from '@/types/gameplay';
 import { createPSRTriggeredEvent } from '@/utils/gameplay/gameEvents/statusChecks';
 import {

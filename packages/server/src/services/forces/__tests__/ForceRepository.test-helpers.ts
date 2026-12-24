@@ -21,7 +21,7 @@ import {
   ForceType,
   ForceStatus,
   ForcePosition,
-  ICreateForceRequest,
+  type ICreateForceRequest,
 } from '@/types/force';
 
 // Test database path

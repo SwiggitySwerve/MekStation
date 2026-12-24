@@ -11,6 +11,7 @@
 
 import { isSuperHeavyTank } from '@/services/conversion/blkVehicleArmorLayout';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
+import { entryAt } from '@/utils/indexed';
 import { ceilToHalfTon } from '@/utils/physical/weightUtils';
 
 import type { VehicleTurretKind } from './vehicleBVTypes';
@@ -152,7 +153,9 @@ function getStructureRow(tonnage: number): {
 } {
   // Round up to nearest 5-ton bracket (min 5, max 100 for standard vehicles)
   const bracket = Math.min(100, Math.max(5, Math.ceil(tonnage / 5) * 5));
-  return VEHICLE_STRUCTURE_TABLE[bracket] ?? VEHICLE_STRUCTURE_TABLE[100];
+  return (
+    VEHICLE_STRUCTURE_TABLE[bracket] ?? entryAt(VEHICLE_STRUCTURE_TABLE, 100)
+  );
 }
 
 // =============================================================================

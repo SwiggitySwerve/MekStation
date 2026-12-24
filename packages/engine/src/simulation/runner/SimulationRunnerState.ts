@@ -6,15 +6,15 @@ import type {
 import type { IUnitDamageState } from '@/utils/gameplay/damage';
 
 import {
-  CombatLocation,
+  type CombatLocation,
   type CombatLocationValues,
   GamePhase,
   GameSide,
   GameStatus,
-  IGameState,
-  IHexCoordinate,
-  IMovementStep,
-  IUnitGameState,
+  type IGameState,
+  type IHexCoordinate,
+  type IMovementStep,
+  type IUnitGameState,
   MovementType,
 } from '@/types/gameplay';
 import { clearAttackLinks } from '@/utils/gameplay/attackLinks';
@@ -30,6 +30,7 @@ import { shieldFacts, withShieldHits } from '@/utils/gameplay/shields';
 import { resolveTurnLimitWinner } from '@/utils/gameplay/turnLimitOutcome';
 import { getUnitOperability } from '@/utils/gameplay/unitOperability';
 import { advanceVehicleCrewStun } from '@/utils/gameplay/vehicleCrewStun';
+import { itemAt } from '@/utils/indexed';
 
 import type { ISimulationConfig } from '../core/types';
 
@@ -52,13 +53,6 @@ import {} from './UnitHydration';
  */
 export type UnitHydrationMap = ReadonlyMap<string, IRunnerHydratedUnitData>;
 
-export function buildObjectivesForConfig(
-  config: ISimulationConfig,
-): ReturnType<typeof simulationDeployment>['objectives'] {
-  return simulationDeployment(config, synthesizeGameUnits(config, undefined))
-    .objectives;
-}
-
 export function createInitialState(
   config: ISimulationConfig,
   hydration?: UnitHydrationMap,
@@ -67,7 +61,7 @@ export function createInitialState(
   const units: Record<string, IUnitGameState> = {};
   const { placements, objectives } = simulationDeployment(config, roster);
   roster.forEach(({ id, side }, i) => {
-    const { position, facing } = placements[i];
+    const { position, facing } = itemAt(placements, i);
     const hydrated = hydration?.get(id);
     const data = hydrated && { ...hydrated, runnerUnitId: id, side, position };
     const unit = data

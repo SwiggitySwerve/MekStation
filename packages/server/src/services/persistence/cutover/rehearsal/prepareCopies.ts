@@ -6,6 +6,8 @@
 import { mkdir, mkdtemp } from 'node:fs/promises';
 import path from 'node:path';
 
+import { entryAt } from '@/utils/indexed';
+
 import { prepareCampaignCutover } from '../campaign/prepareCampaignCutover';
 import {
   backupFiles,
@@ -188,7 +190,7 @@ export async function prepareCopies(
     paths: Readonly<Record<string, string>>,
   ): Promise<ICopyPaths> {
     return Object.freeze({
-      campaign: paths.campaign,
+      campaign: entryAt(paths, 'campaign'),
       matches: paths.matches ?? null,
       browser: await copyProfile(backup.browser, root, original.browser),
       files: await copyFiles(backup.files, root, original.files),

@@ -1,8 +1,8 @@
 import { spawnSync } from 'node:child_process';
 import * as fs from 'node:fs';
-import * as os from 'node:os';
 import * as path from 'node:path';
 
+import { makeTempFolder } from '../../packages/engine/src/test-utils/tempFolders';
 import { srcPath } from '../lib/package-roots.cjs';
 import {
   auditDomainOwnership,
@@ -96,7 +96,7 @@ const PLANTED: Record<string, { file: string; line: string }> = {
 };
 
 function plant(files: Record<string, string>): string {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'domain-ownership-'));
+  const root = makeTempFolder('domain-ownership-');
   for (const [rel, text] of Object.entries(files)) {
     fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
     fs.writeFileSync(path.join(root, rel), text);

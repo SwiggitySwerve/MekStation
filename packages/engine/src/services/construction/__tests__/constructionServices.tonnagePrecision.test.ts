@@ -17,9 +17,10 @@ import { HeatSinkType } from '@/types/construction/HeatSinkType';
 import { InternalStructureType } from '@/types/construction/InternalStructureType';
 import { TechBase } from '@/types/enums/TechBase';
 
+import type { IEditableMech } from '../editableMech.types';
+
 import { CalculationService } from '../CalculationService';
 import { calculateEditableComponentWeight } from '../CalculationService.calculations';
-import { IEditableMech } from '../editableMech.types';
 
 let armorWeightOverride: number | undefined;
 let heatSinkWeightOverride: number | undefined;

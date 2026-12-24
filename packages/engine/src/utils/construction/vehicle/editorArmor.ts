@@ -1,6 +1,6 @@
 /** Vehicle armor editor figures and pinned automatic allocation. See RULES.md. */
 import {
-  ArmorTypeEnum,
+  type ArmorTypeEnum,
   getArmorDefinition,
 } from '@/types/construction/ArmorType';
 import { resolveBarMaterialRating } from '@/types/construction/SupportArmorCodes';
@@ -8,6 +8,7 @@ import {
   VehicleLocation,
   VTOLLocation,
 } from '@/types/construction/UnitLocation';
+import { entryAt } from '@/utils/indexed';
 
 import {
   computeVehicleArmorPoints,
@@ -213,6 +214,7 @@ export function autoAllocateVehicleArmor(
     allocation[location] = points;
     allocated += points;
   }
-  allocation[VehicleLocation.FRONT] += remaining - allocated;
+  allocation[VehicleLocation.FRONT] =
+    entryAt(allocation, VehicleLocation.FRONT) + (remaining - allocated);
   return allocation;
 }

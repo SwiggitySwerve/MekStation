@@ -178,7 +178,7 @@ export function effectiveSafeThrust(
 export function arcArmorKey(
   arc: Exclude<AerospaceArc, AerospaceArc.FUSELAGE>,
 ): string {
-  return arc[0].toLowerCase() + arc.slice(1);
+  return arc.charAt(0).toLowerCase() + arc.slice(1);
 }
 
 const arcArmorReaders: Record<

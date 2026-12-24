@@ -28,6 +28,7 @@ import { applyCampaignEvent } from '@/lib/campaign/sync/applyCampaignEvent';
 import { CAMPAIGN_BASELINE_SCHEMA_PACK } from '@/lib/events/replay/CampaignBaselineSchemaPack';
 import { parseCampaignCoopSnapshot } from '@/types/campaign/campaignCoopSnapshot';
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
+import { itemAt } from '@/utils/indexed';
 
 /** A viewer's held authoritative state plus the cursor it holds it at. */
 export interface ICampaignAuthoritativeFold {
@@ -141,7 +142,7 @@ export function foldCampaignHydration(
   const facts = (hydrationFacts ?? []).filter(
     (fact, index, all): fact is ICampaignEvent<'CampaignMissionLaunched'> =>
       isLaunchFact(snapshot.campaignId, fact) &&
-      (index === 0 || fact.sequence > all[index - 1].sequence),
+      (index === 0 || fact.sequence > itemAt(all, index - 1).sequence),
   );
   if (
     !hydrationFacts ||

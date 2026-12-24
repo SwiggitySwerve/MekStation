@@ -29,8 +29,8 @@ import {
 import { getHotDogHeatTargetNumberModifier } from '@/utils/gameplay/spaModifiers';
 
 import type { IWeapon } from '../../ai/types';
+import type { SeededRandom } from '../../core/SeededRandom';
 
-import { SeededRandom } from '../../core/SeededRandom';
 import {
   BASE_HEAT_SINKS,
   DEFAULT_COMPONENT_DAMAGE,

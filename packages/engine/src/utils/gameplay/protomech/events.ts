@@ -6,7 +6,7 @@
  * and fan them out onto whatever event bus / replay log is in use.
  */
 
-import { ProtoLocation } from '@/types/unit/ProtoMechInterfaces';
+import type { ProtoLocation } from '@/types/unit/ProtoMechInterfaces';
 
 // =============================================================================
 // Event tag enum

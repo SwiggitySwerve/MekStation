@@ -18,7 +18,7 @@ import { readSoloReviewRules } from '@/components/gameplay/soloReview/soloReview
 import { ModeAvailabilityNotice } from '@/components/multiplayer/ModeAvailabilityNotice';
 import { NetworkedGameSurface } from '@/components/multiplayer/NetworkedGameSurface';
 import { ReplayReloadRequired } from '@/components/multiplayer/ReplayReloadRequired';
-import { Button } from '@/components/ui/Button';
+import { Button, LoadingState, Notice } from '@/components/ui';
 import { useMultiplayerSession } from '@/hooks/useMultiplayerSession';
 import { buildWsUrl } from '@/lib/multiplayer/client/playerToken';
 import { useCoopAssignedCatalogUnits } from '@/pages-modules/multiplayer/coopAssignedCatalogUnits';
@@ -95,22 +95,21 @@ function CoopMissionRefusal({
   readonly onRetry?: () => void;
 }): ReactElement {
   return (
-    <section
-      className={panelClass}
+    <Notice
+      title="Cannot join the hosted mission"
+      className="mb-6"
       data-testid="coop-mission-refusal"
-      role="alert"
+      action={
+        onRetry && (
+          <Button variant="secondary" onClick={onRetry}>
+            Try again
+          </Button>
+        )
+      }
     >
-      <h2 className="text-text-theme-primary text-sm font-semibold">
-        Cannot join the hosted mission
-      </h2>
-      <p className="text-text-theme-secondary mt-2 text-sm">{message}</p>
+      <p>{message}</p>
       <RejoinLinks {...links} />
-      {onRetry && (
-        <Button className="mt-3" variant="secondary" onClick={onRetry}>
-          Try again
-        </Button>
-      )}
-    </section>
+    </Notice>
   );
 }
 
@@ -254,11 +253,7 @@ export function CoopMissionTacticalPanel(
       return null;
     case 'checking':
       return (
-        <section className={panelClass} role="status">
-          <p className="text-text-theme-secondary text-sm">
-            Verifying your seat in the hosted mission...
-          </p>
-        </section>
+        <LoadingState message="Verifying your seat in the hosted mission..." />
       );
     case 'refused':
       return (

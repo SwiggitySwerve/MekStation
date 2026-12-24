@@ -1,9 +1,3 @@
-/**
- * The company's prisoners of war: how many are held against how many it can
- * guard, the open matter awaiting an answer, and for each prisoner release,
- * recruit a willing one or accept the ransom on offer. A co-op guest sees no
- * buttons. Renders nothing when there are none and no answer was just given.
- */
 import React, { useState } from 'react';
 
 import type { ICommandActionResult } from '@/stores/campaign/campaignCommandActions';
@@ -21,6 +15,13 @@ import {
   releasePrisoner,
 } from '@/stores/campaign/prisonerActions';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
+/**
+ * The company's prisoners of war: how many are held against how many it can
+ * guard, the open matter awaiting an answer, and for each prisoner release,
+ * recruit a willing one or accept the ransom on offer. A co-op guest sees no
+ * buttons. Renders nothing when there are none and no answer was just given.
+ */
+import { formatCBills } from '@/types/campaign/Money';
 
 import { PrisonerMatter } from './PrisonerMatter';
 
@@ -85,7 +86,7 @@ export function PrisonersCard({
       {offer && (
         <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
           <p className="text-text-theme-secondary text-sm">
-            Ransom offered: {offer.amount.toLocaleString('en-US')} C-bills for{' '}
+            Ransom offered: {formatCBills(offer.amount)} for{' '}
             {offer.prisonerIds.length} of {prisoners.length}. The offer lapses
             at the start of next month.
           </p>

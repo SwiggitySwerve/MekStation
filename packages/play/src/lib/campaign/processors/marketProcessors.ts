@@ -21,6 +21,9 @@
  * @module lib/campaign/processors/marketProcessors
  */
 
+import type { ICampaign } from '@/types/campaign/Campaign';
+import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
+
 import { generateAtBContracts } from '@/lib/campaign/contractMarket';
 import { normalizeMarketOffers } from '@/lib/campaign/markets/offerLifecycle';
 import {
@@ -30,14 +33,13 @@ import {
 } from '@/lib/campaign/markets/personnelMarket';
 import { generateUnitOffers } from '@/lib/campaign/markets/unitMarket';
 import { createDailyRandom } from '@/lib/campaign/utils/campaignRng';
-import { ICampaign } from '@/types/campaign/Campaign';
-import { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
+import { itemAt } from '@/utils/indexed';
 
 import {
-  IDayProcessor,
-  IDayProcessorResult,
+  type IDayProcessor,
+  type IDayProcessorResult,
   DayPhase,
-  IDayEvent,
+  type IDayEvent,
   isFirstOfMonth,
 } from '../dayPipeline';
 
@@ -136,7 +138,7 @@ export const personnelMarketProcessor: IDayProcessor = {
     // intentionally excluded from local recovery, not from daily expiry.
     const retained = removeExpiredOffers(
       extended.personnelMarket ?? [],
-      campaign.currentDate.toISOString().split('T')[0],
+      itemAt(campaign.currentDate.toISOString().split('T'), 0),
     );
     const updated: ICampaignWithCommand = {
       ...campaign,

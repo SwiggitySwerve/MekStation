@@ -8,6 +8,7 @@ import React from 'react';
 import { AppIcon } from '@/components/ui/AppIcon';
 
 import { Breadcrumb, BreadcrumbItem } from './Breadcrumb';
+import { buttonClasses } from './Button';
 import { Notice } from './Notice';
 
 interface PageLayoutProps {
@@ -23,6 +24,7 @@ interface PageLayoutProps {
   backLabel?: string;
   /** Callback for custom back navigation (e.g., state change instead of route) */
   onBack?: () => void;
+  backTestId?: string;
   headerContent?: React.ReactNode;
   gradient?: boolean;
   'data-testid'?: string;
@@ -44,6 +46,7 @@ export function PageLayout({
   backLink,
   backLabel = 'Back',
   onBack,
+  backTestId,
   headerContent,
   gradient = false,
   'data-testid': testId,
@@ -77,6 +80,7 @@ export function PageLayout({
           (onBack ? (
             <button
               onClick={onBack}
+              data-testid={backTestId}
               className="text-text-theme-secondary hover:text-accent mb-6 inline-flex items-center transition-colors"
             >
               <BackIcon />
@@ -134,19 +138,17 @@ export function PageError({
     <div className="bg-surface-deep flex min-h-screen items-center justify-center p-8">
       <Notice
         title={title}
+        asPageHeading
         className="max-w-md"
         action={
           backLink && (
-            <Link
-              href={backLink}
-              className="bg-surface-raised hover:bg-border-theme text-text-theme-primary rounded-lg px-4 py-2 transition-colors"
-            >
+            <Link href={backLink} className={buttonClasses()}>
               {backLabel}
             </Link>
           )
         }
       >
-        {message}
+        <p>{message}</p>
       </Notice>
     </div>
   );

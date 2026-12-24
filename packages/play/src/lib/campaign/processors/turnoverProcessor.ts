@@ -14,10 +14,10 @@ import type { ICampaignDayStores } from '../campaignDayStores';
 import type { TurnoverReport } from '../turnover/turnoverCheck';
 
 import {
-  IDayProcessor,
-  IDayProcessorResult,
+  type IDayProcessor,
+  type IDayProcessorResult,
   DayPhase,
-  IDayEvent,
+  type IDayEvent,
   getDayPipeline,
   isMonday,
   isFirstOfMonth,

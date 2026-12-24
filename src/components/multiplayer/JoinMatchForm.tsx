@@ -11,6 +11,7 @@ import { useState } from 'react';
  */
 
 import { ModeAvailabilityNotice } from '@/components/multiplayer/ModeAvailabilityNotice';
+import { Button, Input, Notice } from '@/components/ui';
 
 // =============================================================================
 // Props
@@ -44,41 +45,23 @@ export function JoinMatchForm(props: IJoinMatchFormProps): React.ReactElement {
         mode="hosted"
         compact={props.compactAvailability}
       />
-      <div>
-        <label
-          htmlFor="jm-roomCode"
-          className="text-text-theme-secondary block text-xs font-medium tracking-wide uppercase"
-        >
-          Room code
-        </label>
-        <input
-          id="jm-roomCode"
-          type="text"
-          value={roomCode}
-          onChange={(e) => setRoomCode(e.target.value)}
-          maxLength={12}
-          autoComplete="off"
-          placeholder="e.g. KR4P7M"
-          className="border-border-theme bg-surface-deep text-text-theme-primary focus:border-accent mt-1 w-full rounded border px-3 py-2 text-sm uppercase focus:outline-none"
-          required
-        />
-      </div>
-      {props.error && (
-        <p className="text-xs text-rose-400" role="alert">
-          {props.error}
-        </p>
-      )}
-      <button
-        type="submit"
-        disabled={props.busy}
-        className={`w-full rounded px-4 py-2 text-sm font-medium ${
-          props.busy
-            ? 'bg-surface-raised text-text-theme-secondary cursor-not-allowed'
-            : 'bg-accent text-on-accent hover:bg-accent-hover'
-        }`}
-      >
+      <Input
+        id="jm-roomCode"
+        label="Room code"
+        variant="compact"
+        type="text"
+        value={roomCode}
+        onChange={(e) => setRoomCode(e.target.value)}
+        maxLength={12}
+        autoComplete="off"
+        placeholder="e.g. KR4P7M"
+        className="uppercase"
+        required
+      />
+      <Notice>{props.error}</Notice>
+      <Button type="submit" variant="primary" fullWidth disabled={props.busy}>
         {props.busy ? 'Joining…' : 'Join match'}
-      </button>
+      </Button>
     </form>
   );
 }

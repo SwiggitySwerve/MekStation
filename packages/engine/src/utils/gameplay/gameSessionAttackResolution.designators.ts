@@ -1,10 +1,3 @@
-/**
- * TAG and Narc in a session's attack resolution. MegaMek fires TAG in the
- * offboard phase, before the weapon phase (ComputeToHitIsImpossible.java:
- * 668-675, 48fcb2f64a1b). There is no such phase here: TAG shots resolve before
- * the other shots of the same weapon phase, so a semi-guided missile fired in
- * it can use the mark.
- */
 import type {
   IGameEvent,
   IGameSession,
@@ -13,6 +6,14 @@ import type {
 } from '@/types/gameplay';
 
 import { GameEventType } from '@/types/gameplay';
+/**
+ * TAG and Narc in a session's attack resolution. MegaMek fires TAG in the
+ * offboard phase, before the weapon phase (ComputeToHitIsImpossible.java:
+ * 668-675, 48fcb2f64a1b). There is no such phase here: TAG shots resolve before
+ * the other shots of the same weapon phase, so a semi-guided missile fired in
+ * it can use the mark.
+ */
+import { entryAt } from '@/utils/indexed';
 
 import type { DiceRoller } from './diceTypes';
 import type { IResolveWeaponHitInput } from './gameSessionAttackResolution.hit';
@@ -44,17 +45,19 @@ export function markedToHitNumber(
   const payload = attackEvent.payload as IResolveWeaponHitInput['payload'];
   const weapon = payload.weaponAttacks?.find((w) => w.weaponId === weaponId);
   const { units } = session.currentState;
-  const attacker = units[payload.attackerId];
   const target = units[payload.targetId];
   if (!weapon || !target?.tagDesignated) return undefined;
   return semiGuidedTagResolutionToHit(
     weapon.toHitNumber ?? payload.toHitNumber,
     weapon.modifiers ?? payload.modifiers,
     {
-      isSemiGuided: loadedSemiGuided(attacker.ammoState, {
-        id: weaponId,
-        name: weapon.weaponName,
-      }),
+      isSemiGuided: loadedSemiGuided(
+        entryAt(units, payload.attackerId).ammoState,
+        {
+          id: weaponId,
+          name: weapon.weaponName,
+        },
+      ),
       targetTagDesignated: true,
       isIndirectFire: indirect,
     },
@@ -192,7 +195,7 @@ export function rollNemesisShots(
         0,
         firingArcToString(
           calculateFiringArc(
-            units[attackerId].position,
+            entryAt(units, attackerId).position,
             target.position,
             target.facing,
           ),

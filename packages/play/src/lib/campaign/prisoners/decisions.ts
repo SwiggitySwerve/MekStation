@@ -9,6 +9,7 @@ import type { IPrisonerDecision } from '@/types/campaign/Prisoner';
 
 import { selectActiveContracts } from '@/lib/campaign/campaignCommandSelectors';
 import { AtBMoraleLevel } from '@/types/campaign/scenario/scenarioTypes';
+import { itemAt } from '@/utils/indexed';
 
 import type { IPrisonerEventResponse } from '../events/prisoner/eventResponses';
 
@@ -111,7 +112,7 @@ function intelBreach(
       moraleLevel !== AtBMoraleLevel.OVERWHELMING,
   );
   if (!breaches || !contracts.length) return { campaign };
-  const contract = contracts[Math.floor(random() * contracts.length)];
+  const contract = itemAt(contracts, Math.floor(random() * contracts.length));
   const moraleLevel = shiftMorale(contract, breaches);
   const raised: IContract = { ...contract, moraleLevel };
   return {

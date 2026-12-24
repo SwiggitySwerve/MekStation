@@ -28,9 +28,10 @@ import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
 import { GameSide } from '@/types/gameplay';
 import { GameEventType } from '@/types/gameplay';
 
-import { ISimulationConfig } from '../core/types';
+import type { ISimulationConfig } from '../core/types';
+import type { IHydratedUnitData } from '../runner/UnitHydration';
+
 import { SimulationRunner } from '../runner/SimulationRunner';
-import { type IHydratedUnitData } from '../runner/UnitHydration';
 
 jest.setTimeout(60_000);
 

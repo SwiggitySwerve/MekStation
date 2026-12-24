@@ -1,6 +1,7 @@
-import { EquipmentFlag } from '@/types/enums/EquipmentFlag';
-import { RulesLevel } from '@/types/enums/RulesLevel';
-import { TechBase } from '@/types/enums/TechBase';
+import type { EquipmentFlag } from '@/types/enums/EquipmentFlag';
+import type { RulesLevel } from '@/types/enums/RulesLevel';
+import type { TechBase } from '@/types/enums/TechBase';
+
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { isOfTechBase } from '@/utils/equipment/equipmentTechSide';
 

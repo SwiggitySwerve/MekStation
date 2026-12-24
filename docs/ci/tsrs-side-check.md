@@ -1,7 +1,8 @@
 # tsrs typecheck and its side-check
 
 `npm run typecheck` runs [`tsrs`](https://github.com/oxc-project/tsrs), a Rust
-build of the TypeScript 7 compiler, for the root, scripts and script-test projects. The
+build of the TypeScript 7 compiler, for every project listed in
+`scripts/qc/typecheck.mjs`, all at once. The
 pre-commit hook and the pull-request `Type Check` step run the same script.
 Microsoft's compiler stays installed as `typescript7`, and a CI step
 compares the two.
@@ -69,6 +70,6 @@ and run the side-check before merging.
 
 ## Going back
 
-In `package.json`, change every `node_modules/tsrs/bin/tsrs` path in `typecheck`
+In `scripts/qc/typecheck.mjs`, change `COMPILER` from `node_modules/tsrs/bin/tsrs`
 to `node_modules/typescript7/bin/tsc`. Nothing else in the build uses `tsrs`.
 The two toolchain tests name the path, so update them in the same change.

@@ -18,6 +18,7 @@ import {
   shieldOrder,
   vibrobladeOrderArm,
 } from '@/types/gameplay/GameSessionStatusEvents';
+import { itemAt } from '@/utils/indexed';
 
 import type { ICriticalSlotEntry } from '../criticalHitResolution/types';
 
@@ -113,7 +114,7 @@ export function ppcCapacitorMounts(unit: Gear): readonly IPpcCapacitorMount[] {
         .filter((entry) => isNamed(entry, 'ppccapacitor'))
         .slice(0, ppcs.length)
         .map((entry, index) => ({
-          weaponId: ppcs[index],
+          weaponId: itemAt(ppcs, index),
           location,
           slotIndex: entry.slotIndex,
           working:

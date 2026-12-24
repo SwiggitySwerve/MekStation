@@ -13,9 +13,12 @@
 
 import { MedicalSystem } from '@/lib/campaign/medical/medicalTypes';
 
+import type { IForce } from '../Force';
+import type { IFinances } from '../IFinances';
+
 import {
-  ICampaign,
-  IMission,
+  type ICampaign,
+  type IMission,
   getTotalPersonnel,
   getTotalForces,
   getAllUnits,
@@ -36,8 +39,6 @@ import {
 } from '../Campaign';
 import { CampaignType } from '../CampaignType';
 import { MissionStatus, ForceRole, FormationLevel } from '../enums';
-import { IForce } from '../Force';
-import { IFinances } from '../IFinances';
 import { Money } from '../Money';
 
 // =============================================================================
@@ -285,7 +286,7 @@ describe('Integration Tests', () => {
       });
 
       expect(getBalance(campaign).amount).toBe(25000000);
-      expect(getBalance(campaign).format()).toBe('25,000,000.00 C-bills');
+      expect(getBalance(campaign).format()).toBe('25,000,000 C-bills');
     });
   });
 });

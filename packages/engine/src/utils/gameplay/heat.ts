@@ -14,7 +14,7 @@ import { getEngineCriticalHeat, STEALTH_ARMOR_HEAT } from '@/constants/heat';
 import {
   TerrainType,
   TERRAIN_PROPERTIES,
-  ITerrainFeature,
+  type ITerrainFeature,
 } from '@/types/gameplay/TerrainTypes';
 import { isBattleMechLikeUnitType } from '@/utils/unit/mekUnitTypeTokens';
 

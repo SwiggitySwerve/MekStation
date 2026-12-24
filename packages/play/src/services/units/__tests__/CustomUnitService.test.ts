@@ -4,11 +4,12 @@
  * Tests for CRUD operations on user-created unit variants.
  */
 
+import type { IFullUnit } from '@/services/units/CanonicalUnitService';
+
 import {
   getIndexedDBService,
   STORES,
 } from '@/services/persistence/IndexedDBService';
-import { IFullUnit } from '@/services/units/CanonicalUnitService';
 import { CustomUnitService } from '@/services/units/CustomUnitService';
 import { Era } from '@/types/enums/Era';
 import { TechBase } from '@/types/enums/TechBase';

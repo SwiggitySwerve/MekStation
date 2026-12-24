@@ -15,7 +15,7 @@ import { describe, expect, it } from '@jest/globals';
 
 import {
   AXIAL_DIRECTION_DELTAS,
-  Facing,
+  type Facing,
   GameSide,
   MovementType,
   PSRTrigger,

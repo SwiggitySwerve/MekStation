@@ -5,14 +5,14 @@
  */
 
 import {
-  IForce,
-  IAssignment,
+  type IForce,
+  type IAssignment,
   ForceType,
   ForceStatus,
   ForcePosition,
   getDefaultSlotCount,
 } from '@/types/force';
-import { IPilot, PilotType, PilotStatus } from '@/types/pilot';
+import { type IPilot, PilotType, PilotStatus } from '@/types/pilot';
 
 // =============================================================================
 // Mock Repositories

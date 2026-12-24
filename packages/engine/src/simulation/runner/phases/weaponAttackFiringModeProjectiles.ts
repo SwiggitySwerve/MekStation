@@ -10,6 +10,7 @@ import {
   weaponClusterModifier,
 } from '@/utils/gameplay/clusterWeapons';
 import { autocannonDamageGroups } from '@/utils/gameplay/clusterWeapons/autocannonFire';
+import { itemAt } from '@/utils/indexed';
 
 import type { IWeapon, IWeaponFiringMode } from '../../ai/types';
 
@@ -121,7 +122,7 @@ function resolveMissileClusterHit(options: {
     clusterDice.push(a, b);
     return a + b;
   });
-  const clusterRoll = parts[0].roll;
+  const clusterRoll = itemAt(parts, 0).roll;
   const clusterModifier =
     weaponClusterModifier(
       baseWeapon.id,

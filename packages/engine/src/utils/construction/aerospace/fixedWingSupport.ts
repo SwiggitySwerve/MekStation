@@ -1,5 +1,7 @@
 ﻿import type { IBlkDocument } from '@/types/formats/BlkFormat';
 
+import { itemAt } from '@/utils/indexed';
+
 import {
   extractWeaponTypeFromAmmoId,
   getCatalogAmmoBVGroup,
@@ -85,7 +87,7 @@ export function validateFixedWingSupport(d: IBlkDocument): string[] {
     .flatMap(([, v]) =>
       Array.isArray(v) ? v : v.split(/\r?\n/).filter(Boolean),
     )
-    .map((raw) => raw.replace(/:OMNI$/i, '').split(':')[0]);
+    .map((raw) => itemAt(raw.replace(/:OMNI$/i, '').split(':'), 0));
   const amphibious = mounts.some((id) =>
     /^(?:sv)?amphibious(?:chassis(?:mod)?)?$/i.test(
       id.replace(/[^a-z0-9]/gi, ''),

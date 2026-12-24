@@ -15,13 +15,13 @@ import * as fs from 'fs';
 import * as path from 'path';
 
 import {
-  EquipmentLoaderService,
+  type EquipmentLoaderService,
   getEquipmentLoader,
 } from '@/services/equipment/EquipmentLoaderService';
 import {
-  EquipmentRegistry,
+  type EquipmentRegistry,
   getEquipmentRegistry,
-  IEquipmentLookupResult,
+  type IEquipmentLookupResult,
 } from '@/services/equipment/EquipmentRegistry';
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';

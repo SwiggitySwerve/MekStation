@@ -1,8 +1,9 @@
-import { IHexCoordinate } from '@/types/gameplay';
+import type { IHexCoordinate } from '@/types/gameplay';
+
+import type { IECMSuite, IElectronicWarfareState } from './types';
 
 import { hexDistance } from '../hexMath';
 import { ECM_RADIUS } from './constants';
-import { IECMSuite, IElectronicWarfareState } from './types';
 
 /** Whether `position` lies within the suite's own reach. */
 export function reaches(ecm: IECMSuite, position: IHexCoordinate): boolean {

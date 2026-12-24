@@ -1,11 +1,12 @@
 import * as fs from 'fs';
 import { z } from 'zod';
 
-import { ISimulationConfig } from '../../packages/engine/src/simulation/core/types';
+import type { ISimulationConfig } from '../../packages/engine/src/simulation/core/types';
+
 import { STANDARD_LANCE } from '../../packages/engine/src/simulation/generator/presets';
 import { PilotSkillTemplate } from '../../packages/engine/src/types/encounter/EncounterInterfaces';
 import {
-  SwarmConfig,
+  type SwarmConfig,
   SwarmConfigSchema,
   nonEmptyText,
   oneOf,

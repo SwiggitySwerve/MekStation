@@ -19,8 +19,12 @@ import {
   type UnitIndexOptions,
   type UnitLookupOptions,
 } from '@/types/unit/UnitIndex';
+import { getBrowserPage } from '@/utils/browserPage';
+import { itemAt } from '@/utils/indexed';
+import { RecentCache } from '@/utils/recentCache';
 
-import { IUnitIndexEntry, IUnitQueryCriteria } from '../core/types';
+import type { IUnitIndexEntry, IUnitQueryCriteria } from '../core/types';
+
 import { mapRawIndexRows, type RawUnitIndexEntry } from './unitIndexMapper';
 import { assertUnitShape } from './unitShapeGuard';
 
@@ -69,7 +73,7 @@ export interface ICanonicalUnitService {
  * On client-side, relative URLs work fine
  */
 function getBaseUrl(): string {
-  if (typeof window !== 'undefined') {
+  if (getBrowserPage() !== undefined) {
     // Client-side: use relative URL
     return '';
   }
@@ -119,6 +123,12 @@ function unitLoadKey(key: string, strict = false): string {
 export const MISSING_FAMILY_TTL_MS = 30_000;
 
 /**
+ * How many full units a unit service keeps, about 5 MB. The largest force lists
+ * fit; a pass over the whole catalog reads each unit once and lets it go.
+ */
+export const UNIT_CACHE_LIMIT = 500;
+
+/**
  * Canonical Unit Service implementation
  */
 export class CanonicalUnitService implements ICanonicalUnitService {
@@ -131,7 +141,7 @@ export class CanonicalUnitService implements ICanonicalUnitService {
    */
   private indexLoads = new Map<UnitFamily, Promise<IUnitIndexEntry[]>>();
   private unitLoads = new Map<string, Promise<IFullUnit | null>>();
-  private unitCache: Map<string, IFullUnit> = new Map();
+  private unitCache = new RecentCache<IFullUnit>(UNIT_CACHE_LIMIT);
 
   private isFamilyMissing(family: UnitFamily): boolean {
     const expiresAt = this.missingFamilies.get(family);
@@ -224,7 +234,7 @@ export class CanonicalUnitService implements ICanonicalUnitService {
         }
       }),
     );
-    return indexes.length === 1 ? indexes[0] : indexes.flat();
+    return indexes.length === 1 ? itemAt(indexes, 0) : indexes.flat();
   };
 
   /** Distinguishes an absent catalog from a present, empty family index. */
@@ -243,9 +253,8 @@ export class CanonicalUnitService implements ICanonicalUnitService {
     const { id, family } = parseUnitReference(referenceId, options.family);
     // Check cache first
     const key = unitFamilyKey(id, family);
-    if (this.unitCache.has(key)) {
-      return this.unitCache.get(key)!;
-    }
+    const cached = this.unitCache.get(key);
+    if (cached) return cached;
 
     // Strict and lenient callers fail differently, so they never share a load.
     const loadKey = unitLoadKey(key, options.strict);
@@ -372,10 +381,5 @@ export function getCanonicalUnitService(): CanonicalUnitService {
 }
 
 export function resetCanonicalUnitService(): void {
-  canonicalUnitServiceFactory.reset();
-}
-
-/** @internal Legacy alias */
-export function _resetCanonicalUnitService(): void {
   canonicalUnitServiceFactory.reset();
 }

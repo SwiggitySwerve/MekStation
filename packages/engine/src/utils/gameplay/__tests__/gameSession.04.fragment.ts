@@ -13,10 +13,10 @@ import {
   LockState,
   Facing,
   MovementType,
-  IGameConfig,
-  IGameUnit,
-  IGameSession,
-  IGameEvent,
+  type IGameConfig,
+  type IGameUnit,
+  type IGameSession,
+  type IGameEvent,
   IHexCoordinate,
 } from '@/types/gameplay';
 

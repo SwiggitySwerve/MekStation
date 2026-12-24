@@ -95,13 +95,14 @@ function battleWarnings(
       const open = allOpen.filter(({ id }) => !askedAbout.has(id));
       const warnings: IDayWarning[] = [];
       const missed = open.filter(({ dueOn }) => dueOn < dayAfter);
-      if (missed.length)
+      const [firstMissed] = missed;
+      if (firstMissed)
         warnings.push({
           id: `battle-due-${contract.id}`,
           text:
             missed.length === 1
-              ? `${contract.name}: the battle that must be fought by ${missed[0].dueOn} would be missed. ${costOfMissing(missed)}`
-              : `${contract.name}: ${missed.length} battles would be missed, the first due by ${missed[0].dueOn}. ${costOfMissing(missed)}`,
+              ? `${contract.name}: the battle that must be fought by ${firstMissed.dueOn} would be missed. ${costOfMissing(missed)}`
+              : `${contract.name}: ${missed.length} battles would be missed, the first due by ${firstMissed.dueOn}. ${costOfMissing(missed)}`,
           ...link,
         });
       const end = contract.endDate ? new Date(contract.endDate) : undefined;
@@ -245,13 +246,14 @@ export function dayAdvanceWarnings(
   facts: IDayWarningFacts,
 ): readonly IDayWarning[] {
   const waiting = facts.queuedOutcomes;
+  const [firstWaiting] = waiting;
   return [
-    ...(waiting.length
+    ...(firstWaiting
       ? [
           {
             id: 'battle-results',
             text: `${counted(waiting.length, 'battle result')} not yet applied to the campaign. Advancing applies ${waiting.length === 1 ? 'it' : 'them'}, so review first if you want to check.`,
-            href: `/gameplay/games/${waiting[0].matchId}/review`,
+            href: `/gameplay/games/${firstWaiting.matchId}/review`,
             linkLabel: 'Review Result',
           },
         ]

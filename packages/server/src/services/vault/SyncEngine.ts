@@ -37,7 +37,7 @@ import {
 } from '@/services/vault/SyncEngine.folders';
 
 import {
-  ChangeLogRepository,
+  type ChangeLogRepository,
   getChangeLogRepository,
 } from './ChangeLogRepository';
 

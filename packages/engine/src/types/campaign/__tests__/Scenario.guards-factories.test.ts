@@ -11,8 +11,8 @@
 
 import { ScenarioStatus } from '../enums/ScenarioStatus';
 import {
-  IScenario,
-  IObjective,
+  type IScenario,
+  type IObjective,
   ObjectiveType,
   isScenarioComplete,
   isScenarioSuccess,

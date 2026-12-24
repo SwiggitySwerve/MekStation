@@ -15,9 +15,9 @@
  */
 
 import {
-  IGameEvent,
-  ILocationDestroyedPayload,
-  ITransferDamagePayload,
+  type IGameEvent,
+  type ILocationDestroyedPayload,
+  type ITransferDamagePayload,
   GameEventType,
 } from '@/types/gameplay';
 

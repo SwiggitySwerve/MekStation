@@ -1,13 +1,14 @@
+import type { IWeaponAttack } from '@/types/gameplay';
+
+import { projectCommittedAttack } from '@/utils/gameplay/combatProjection.committedAttack';
+import { nemesisInterceptors } from '@/utils/gameplay/designatorMarkers';
 /**
  * Missiles that may go for a friendly unit with an iNarc Nemesis pod first.
  * The number for that shot is set at the declaration, by the same projection
  * as the shot's own; the roll is made at resolution
  * (MissileWeaponHandler.java:704-745).
  */
-import type { IWeaponAttack } from '@/types/gameplay';
-
-import { projectCommittedAttack } from '@/utils/gameplay/combatProjection.committedAttack';
-import { nemesisInterceptors } from '@/utils/gameplay/designatorMarkers';
+import { entryAt } from '@/utils/indexed';
 
 import type { IApplyAttackInput } from './InteractiveSession.actions.attackTypes';
 
@@ -26,7 +27,7 @@ function redirectedShot(
       weaponModesByWeaponId: input.weaponModesByWeaponId,
     },
     weaponAttacks: [weapon],
-    targetHex: input.session.currentState.units[targetId].position,
+    targetHex: entryAt(input.session.currentState.units, targetId).position,
   });
   if (!shot?.attackable || shot.toHitNumber === undefined) return undefined;
   // A redirected shot is no secondary target (ComputeAttackerToHitMods.java:209).
@@ -52,7 +53,7 @@ export function withNemesisShots(
       {
         weapon: { id: weapon.weaponId, name: weapon.weaponName },
         ammunition: weapon.weaponName,
-        ammoState: units[input.attackerId].ammoState,
+        ammoState: entryAt(units, input.attackerId).ammoState,
         indirect: weapon.mode === 'Indirect',
         artemisLinked: weapon.guidance !== undefined,
       },

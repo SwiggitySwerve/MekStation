@@ -7,7 +7,7 @@
 
 import {
   FormulaEvaluator,
-  FormulaContext,
+  type FormulaContext,
 } from '@/services/equipment/FormulaEvaluator';
 import {
   fixed,
@@ -21,7 +21,7 @@ import {
   min,
   max,
   plus,
-  IFormula,
+  type IFormula,
 } from '@/types/equipment/VariableEquipment';
 
 describe('FormulaEvaluator', () => {

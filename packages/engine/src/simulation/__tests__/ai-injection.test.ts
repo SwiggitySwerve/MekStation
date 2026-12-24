@@ -15,9 +15,9 @@
 import { GameEventType, MovementType } from '@/types/gameplay';
 
 import type { IAIPlayer, IAIUnitState, IMovementEvent } from '../ai/IAIPlayer';
+import type { ISimulationConfig } from '../core/types';
 
 import { StandStillAIPlayer } from '../ai/StandStillAIPlayer';
-import { ISimulationConfig } from '../core/types';
 import { SimulationRunner } from '../runner/SimulationRunner';
 
 /** Minimal 1v1 config with a short turn limit so tests run fast. */

@@ -7,12 +7,13 @@
  * Based on MekHQ ShoppingList.java queue management patterns.
  */
 
-import type { IPartsInventoryItem } from '@/types/campaign/PartsInventory';
-
-import {
+import type {
   IAcquisitionRequest,
   IShoppingList,
 } from '@/types/campaign/acquisition/acquisitionTypes';
+import type { IPartsInventoryItem } from '@/types/campaign/PartsInventory';
+
+import { itemAt } from '@/utils/indexed';
 import { generateUUID } from '@/utils/uuid';
 
 import { campaignDaysBetween } from '../campaignCalendar';
@@ -73,7 +74,8 @@ export function normalizeShoppingList(
     const prior = keepers.get(item.id);
     if (
       prior === undefined ||
-      (item.status === 'delivered' && list.items[prior].status !== 'delivered')
+      (item.status === 'delivered' &&
+        itemAt(list.items, prior).status !== 'delivered')
     ) {
       keepers.set(item.id, index);
     }

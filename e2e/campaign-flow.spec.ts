@@ -894,7 +894,7 @@ test.describe('Campaign Flow - Damage Carry-Forward', () => {
         await page.getByTestId('salvage-accept-salvage-medium-laser').click();
         await partSaved;
         await expect(page.getByTestId('salvage-value-total')).toContainText(
-          '250,000 C-Bills',
+          '250,000 C-bills',
         );
 
         await page.goto(`/gameplay/campaigns/${seeded.campaignId}/finances`);
@@ -903,7 +903,7 @@ test.describe('Campaign Flow - Damage Carry-Forward', () => {
           timeout: 20_000,
         });
         await expect(page.getByTestId('finances-balance')).toContainText(
-          '2,500,000.00 C-bills',
+          '2,500,000 C-bills',
         );
 
         const reloadedState = await readPostBattleCarryForwardSnapshot(

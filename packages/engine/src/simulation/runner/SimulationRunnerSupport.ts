@@ -1,10 +1,10 @@
 import {
-  GameSide,
-  IHexCoordinate,
-  IHexGrid,
-  IHexTerrain,
-  IMovementCapability,
-  IUnitGameState,
+  type GameSide,
+  type IHexCoordinate,
+  type IHexGrid,
+  type IHexTerrain,
+  type IMovementCapability,
+  type IUnitGameState,
   LockState,
   MovementType,
 } from '@/types/gameplay';

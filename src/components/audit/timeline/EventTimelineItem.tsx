@@ -1,179 +1,43 @@
-/**
- * EventTimelineItem Component
- * Displays a single event in the timeline with icon, type badge, timestamp, and payload summary.
- */
-
+/** One event of the audit timeline as a log line. */
 import React from 'react';
+
+import type { LogRow } from '@/components/ui/Log';
 
 import {
   formatAuditEventType,
+  formatAuditTime,
   formatAuditTimestamp,
 } from '@/components/audit/auditEventFormatters';
-import { generatePayloadSummary } from '@/components/audit/timeline/payloadSummary';
-import { Badge } from '@/components/ui/Badge';
-import { Card, type CardAccentColor } from '@/components/ui/Card';
-import { SvgIcon } from '@/components/ui/SvgIcon';
-import { IBaseEvent, EventCategory, ICausedBy } from '@/types/events';
+import { payloadSummary } from '@/components/audit/timeline/payloadSummary';
+import { CATEGORY_LABELS } from '@/components/campaign/campaignLogLine';
+import { CampaignLogRow } from '@/components/campaign/CampaignLogRow';
+import { Disclosure } from '@/components/ui/Disclosure';
+import { LogSign } from '@/components/ui/Log';
+import { KindLogRow, LOG_KINDS, type LogKind } from '@/components/ui/LogKind';
+import { campaignDateOf } from '@/hooks/audit/useEventTimeline';
+import {
+  type ActivityLogCategory,
+  ACTIVITY_LOG_CATEGORIES,
+} from '@/types/campaign/ActivityLog';
+import { EventCategory, type IBaseEvent, type ICausedBy } from '@/types/events';
 
-// =============================================================================
-// Types
-// =============================================================================
-
-export interface EventTimelineItemProps {
-  /** The event to display */
-  event: IBaseEvent;
-  /** Click handler for the event item */
-  onClick?: () => void;
-  /** Whether this item is currently selected */
-  isSelected?: boolean;
+interface EventTimelineItemProps {
+  readonly event: IBaseEvent;
+  /** The event that led to this one, if it is known. */
+  readonly cause?: IBaseEvent;
+  readonly onClick?: () => void;
+  /** Opens what else was recorded, under the line. */
+  readonly isSelected?: boolean;
 }
 
-// =============================================================================
-// Category Configuration
-// =============================================================================
-
-type CategoryConfig = {
-  color: CardAccentColor;
-  badgeVariant: 'amber' | 'cyan' | 'emerald' | 'violet' | 'rose' | 'slate';
-  icon: React.ReactNode;
+const EVENT_CATEGORY_KIND: Readonly<Record<EventCategory, LogKind>> = {
+  [EventCategory.Game]: 'battle',
+  [EventCategory.Campaign]: 'campaign',
+  [EventCategory.Pilot]: 'person',
+  [EventCategory.Repair]: 'repair',
+  [EventCategory.Award]: 'award',
+  [EventCategory.Meta]: 'system',
 };
-
-const CATEGORY_CONFIG: Record<EventCategory, CategoryConfig> = {
-  [EventCategory.Game]: {
-    color: 'amber',
-    badgeVariant: 'amber',
-    icon: (
-      <SvgIcon
-        size="inline"
-        xmlns="http://www.w3.org/2000/svg"
-        fill="none"
-        viewBox="0 0 24 24"
-        stroke="currentColor"
-        className="h-4 w-4"
-      >
-        <path
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          d="M15.362 5.214A8.252 8.252 0 0 1 12 21 8.25 8.25 0 0 1 6.038 7.047 8.287 8.287 0 0 0 9 9.601a8.983 8.983 0 0 1 3.361-6.867 8.21 8.21 0 0 0 3 2.48Z"
-        />
-        <path
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          d="M12 18a3.75 3.75 0 0 0 .495-7.468 5.99 5.99 0 0 0-1.925 3.547 5.975 5.975 0 0 1-2.133-1.001A3.75 3.75 0 0 0 12 18Z"
-        />
-      </SvgIcon>
-    ),
-  },
-  [EventCategory.Campaign]: {
-    color: 'cyan',
-    badgeVariant: 'cyan',
-    icon: (
-      <SvgIcon
-        size="inline"
-        xmlns="http://www.w3.org/2000/svg"
-        fill="none"
-        viewBox="0 0 24 24"
-        stroke="currentColor"
-        className="h-4 w-4"
-      >
-        <path
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          d="M3 3v1.5M3 21v-6m0 0 2.77-.693a9 9 0 0 1 6.208.682l.108.054a9 9 0 0 0 6.086.71l3.114-.732a48.524 48.524 0 0 1-.005-10.499l-3.11.732a9 9 0 0 1-6.085-.711l-.108-.054a9 9 0 0 0-6.208-.682L3 4.5M3 15V4.5"
-        />
-      </SvgIcon>
-    ),
-  },
-  [EventCategory.Pilot]: {
-    color: 'emerald',
-    badgeVariant: 'emerald',
-    icon: (
-      <SvgIcon
-        size="inline"
-        xmlns="http://www.w3.org/2000/svg"
-        fill="none"
-        viewBox="0 0 24 24"
-        stroke="currentColor"
-        className="h-4 w-4"
-      >
-        <path
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.501 20.118a7.5 7.5 0 0 1 14.998 0A17.933 17.933 0 0 1 12 21.75c-2.676 0-5.216-.584-7.499-1.632Z"
-        />
-      </SvgIcon>
-    ),
-  },
-  [EventCategory.Repair]: {
-    color: 'violet',
-    badgeVariant: 'violet',
-    icon: (
-      <SvgIcon
-        size="inline"
-        xmlns="http://www.w3.org/2000/svg"
-        fill="none"
-        viewBox="0 0 24 24"
-        stroke="currentColor"
-        className="h-4 w-4"
-      >
-        <path
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          d="M11.42 15.17 17.25 21A2.652 2.652 0 0 0 21 17.25l-5.877-5.877M11.42 15.17l2.496-3.03c.317-.384.74-.626 1.208-.766M11.42 15.17l-4.655 5.653a2.548 2.548 0 1 1-3.586-3.586l6.837-5.63m5.108-.233c.55-.164 1.163-.188 1.743-.14a4.5 4.5 0 0 0 4.486-6.336l-3.276 3.277a3.004 3.004 0 0 1-2.25-2.25l3.276-3.276a4.5 4.5 0 0 0-6.336 4.486c.091 1.076-.071 2.264-.904 2.95l-.102.085m-1.745 1.437L5.909 7.5H4.5L2.25 3.75l1.5-1.5L7.5 4.5v1.409l4.26 4.26m-1.745 1.437 1.745-1.437m6.615 8.206L15.75 15.75M4.867 19.125h.008v.008h-.008v-.008Z"
-        />
-      </SvgIcon>
-    ),
-  },
-  [EventCategory.Award]: {
-    color: 'rose',
-    badgeVariant: 'rose',
-    icon: (
-      <SvgIcon
-        size="inline"
-        xmlns="http://www.w3.org/2000/svg"
-        fill="none"
-        viewBox="0 0 24 24"
-        stroke="currentColor"
-        className="h-4 w-4"
-      >
-        <path
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          d="M16.5 18.75h-9m9 0a3 3 0 0 1 3 3h-15a3 3 0 0 1 3-3m9 0v-3.375c0-.621-.503-1.125-1.125-1.125h-.871M7.5 18.75v-3.375c0-.621.504-1.125 1.125-1.125h.872m5.007 0H9.497m5.007 0a7.454 7.454 0 0 1-.982-3.172M9.497 14.25a7.454 7.454 0 0 0 .981-3.172M5.25 4.236c-.982.143-1.954.317-2.916.52A6.003 6.003 0 0 0 7.73 9.728M5.25 4.236V4.5c0 2.108.966 3.99 2.48 5.228M5.25 4.236V2.721C7.456 2.41 9.71 2.25 12 2.25c2.291 0 4.545.16 6.75.47v1.516M7.73 9.728a6.726 6.726 0 0 0 2.748 1.35m8.272-6.842V4.5c0 2.108-.966 3.99-2.48 5.228m2.48-5.492a46.32 46.32 0 0 1 2.916.52 6.003 6.003 0 0 1-5.395 4.972m0 0a6.726 6.726 0 0 1-2.749 1.35m0 0a6.772 6.772 0 0 1-2.927 0"
-        />
-      </SvgIcon>
-    ),
-  },
-  [EventCategory.Meta]: {
-    color: 'amber', // Using amber since slate isn't in CardAccentColor
-    badgeVariant: 'slate',
-    icon: (
-      <SvgIcon
-        size="inline"
-        xmlns="http://www.w3.org/2000/svg"
-        fill="none"
-        viewBox="0 0 24 24"
-        stroke="currentColor"
-        className="h-4 w-4"
-      >
-        <path
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          d="M9.594 3.94c.09-.542.56-.94 1.11-.94h2.593c.55 0 1.02.398 1.11.94l.213 1.281c.063.374.313.686.645.87.074.04.147.083.22.127.325.196.72.257 1.075.124l1.217-.456a1.125 1.125 0 0 1 1.37.49l1.296 2.247a1.125 1.125 0 0 1-.26 1.431l-1.003.827c-.293.241-.438.613-.43.992a7.723 7.723 0 0 1 0 .255c-.008.378.137.75.43.991l1.004.827c.424.35.534.955.26 1.43l-1.298 2.247a1.125 1.125 0 0 1-1.369.491l-1.217-.456c-.355-.133-.75-.072-1.076.124a6.47 6.47 0 0 1-.22.128c-.331.183-.581.495-.644.869l-.213 1.281c-.09.543-.56.94-1.11.94h-2.594c-.55 0-1.019-.398-1.11-.94l-.213-1.281c-.062-.374-.312-.686-.644-.87a6.52 6.52 0 0 1-.22-.127c-.325-.196-.72-.257-1.076-.124l-1.217.456a1.125 1.125 0 0 1-1.369-.49l-1.297-2.247a1.125 1.125 0 0 1 .26-1.431l1.004-.827c.292-.24.437-.613.43-.991a6.932 6.932 0 0 1 0-.255c.007-.38-.138-.751-.43-.992l-1.004-.827a1.125 1.125 0 0 1-.26-1.43l1.297-2.247a1.125 1.125 0 0 1 1.37-.491l1.216.456c.356.133.751.072 1.076-.124.072-.044.146-.086.22-.128.332-.183.582-.495.644-.869l.214-1.28Z"
-        />
-        <path
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"
-        />
-      </SvgIcon>
-    ),
-  },
-};
-
-// =============================================================================
-// Helper Functions
-// =============================================================================
 
 const CAUSALITY_LABELS: Partial<Record<ICausedBy['relationship'], string>> = {
   triggered: 'Triggered by',
@@ -182,112 +46,102 @@ const CAUSALITY_LABELS: Partial<Record<ICausedBy['relationship'], string>> = {
   superseded: 'Superseded by',
 };
 
-/**
- * Get causality indicator text.
- */
-function getCausalityLabel(causedBy: ICausedBy): string {
-  return CAUSALITY_LABELS[causedBy.relationship] ?? 'Related to';
+/** The campaign log's own category, for an entry that log wrote. */
+function campaignCategory(type: string): ActivityLogCategory | undefined {
+  return ACTIVITY_LOG_CATEGORIES.find(
+    (category) => type === `campaign.${category}`,
+  );
 }
 
-// =============================================================================
-// Component
-// =============================================================================
+/** What the category filter calls events of this type. */
+export function eventTypeLabel(type: string): string {
+  const category = campaignCategory(type);
+  return category ? CATEGORY_LABELS[category] : formatAuditEventType(type);
+}
+
+function EventLine({
+  event,
+  cause,
+  ...rest
+}: { readonly event: IBaseEvent; readonly cause?: string } & Pick<
+  React.ComponentProps<typeof LogRow>,
+  'current' | 'onSelect'
+>): React.ReactElement {
+  const category = campaignCategory(event.type);
+  const date = campaignDateOf(event);
+  const summary = payloadSummary(event.payload);
+  if (category && summary)
+    return (
+      <CampaignLogRow
+        // The day stands in the heading over the line.
+        entry={{ category, message: summary.replace(`${date}: `, '') }}
+        {...rest}
+      />
+    );
+  const kind = EVENT_CATEGORY_KIND[event.category] ?? 'system';
+  const name = formatAuditEventType(event.type);
+  return (
+    <KindLogRow
+      kind={kind}
+      word={name.includes(LOG_KINDS[kind].word) ? '' : undefined}
+      text={
+        <>
+          <span className="font-semibold">{name}</span> {summary}
+        </>
+      }
+      detail={
+        cause && (
+          <span className="text-text-theme-secondary" title={cause}>
+            <LogSign icon="link" word={cause} />
+          </span>
+        )
+      }
+      result={
+        !date && (
+          <span className="text-text-theme-secondary text-xs">
+            {formatAuditTime(event.timestamp)}
+          </span>
+        )
+      }
+      {...rest}
+    />
+  );
+}
 
 export function EventTimelineItem({
   event,
+  cause,
   onClick,
   isSelected = false,
 }: EventTimelineItemProps): React.ReactElement {
-  const config =
-    CATEGORY_CONFIG[event.category] || CATEGORY_CONFIG[EventCategory.Meta];
-  const payloadSummary = generatePayloadSummary(event.payload);
-  const eventType = formatAuditEventType(event.type);
-  const badge = (
-    <Badge
-      variant={config.badgeVariant}
-      size="sm"
-      pill
-      className="min-w-0 break-words whitespace-normal"
-    >
-      {eventType}
-    </Badge>
-  );
-
+  const { causedBy } = event;
+  const causeText =
+    causedBy &&
+    `${CAUSALITY_LABELS[causedBy.relationship] ?? 'Related to'}: ${
+      cause ? formatAuditEventType(cause.type) : 'an earlier event'
+    }`;
   return (
-    <Card
-      variant="accent-left"
-      accentColor={config.color}
-      className={`group relative transition-all duration-200 ${isSelected ? 'ring-accent/50 bg-surface-base/70 ring-2' : ''} ${onClick ? 'hover:translate-x-1' : ''} `}
-    >
-      {/* Header Row: Icon + Type Badge + Timestamp */}
-      <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-        <div className="flex min-w-0 items-center gap-2">
-          {/* Category Icon */}
-          <span
-            className={`bg-surface-raised/80 text-text-theme-secondary group-hover:text-text-theme-primary flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-lg transition-colors`}
-          >
-            {config.icon}
-          </span>
-
-          {/* Event Type Badge */}
-          {onClick ? (
-            <button
-              type="button"
-              onClick={onClick}
-              aria-label={`${eventType} #${event.sequence}`}
-              aria-current={isSelected || undefined}
-              className="focus-visible:after:ring-accent min-w-0 cursor-pointer text-left after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none focus-visible:after:ring-2"
-            >
-              {badge}
-            </button>
-          ) : (
-            badge
-          )}
-        </div>
-
-        {/* Timestamp */}
-        <span className="text-text-theme-muted flex-shrink-0 text-xs whitespace-nowrap">
-          {formatAuditTimestamp(event.timestamp, { includeSeconds: true })}
-        </span>
-      </div>
-
-      {/* Payload Summary */}
-      {payloadSummary && (
-        <p className="text-text-theme-secondary mb-1 text-sm break-words">
-          {payloadSummary}
-        </p>
-      )}
-
-      {/* Causality Indicator */}
-      {event.causedBy && (
-        <div className="text-text-theme-muted border-border-theme-subtle/30 mt-2 flex items-center gap-1.5 border-t pt-2 text-xs">
-          <SvgIcon
-            size="inline"
-            xmlns="http://www.w3.org/2000/svg"
-            fill="none"
-            viewBox="0 0 24 24"
-            stroke="currentColor"
-            className="h-3.5 w-3.5"
-          >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              d="M13.19 8.688a4.5 4.5 0 0 1 1.242 7.244l-4.5 4.5a4.5 4.5 0 0 1-6.364-6.364l1.757-1.757m13.35-.622 1.757-1.757a4.5 4.5 0 0 0-6.364-6.364l-4.5 4.5a4.5 4.5 0 0 0 1.242 7.244"
-            />
-          </SvgIcon>
-          <span>{getCausalityLabel(event.causedBy)}</span>
-          <code className="bg-surface-raised/50 text-text-theme-secondary rounded px-1.5 py-0.5 font-mono">
-            {event.causedBy.eventId.slice(0, 8)}...
-          </code>
+    <>
+      <EventLine
+        event={event}
+        cause={causeText}
+        current={isSelected}
+        onSelect={onClick}
+      />
+      {isSelected && (
+        <div
+          className="text-text-theme-secondary space-y-2 py-2 pr-2 pl-8 text-xs"
+          data-testid="event-details"
+        >
+          <p>Recorded {formatAuditTimestamp(event.timestamp)}</p>
+          {causeText && <p>{causeText}</p>}
+          <Disclosure title="Raw Data">
+            <pre className="overflow-x-auto">
+              <code>{JSON.stringify(event, null, 2)}</code>
+            </pre>
+          </Disclosure>
         </div>
       )}
-
-      {/* Sequence indicator (subtle, for debugging) */}
-      <div className="pointer-events-none absolute top-2 right-2 opacity-0 transition-opacity group-hover:opacity-100">
-        <span className="text-text-theme-muted bg-surface-raised/50 rounded px-1.5 py-0.5 font-mono text-[10px]">
-          #{event.sequence}
-        </span>
-      </div>
-    </Card>
+    </>
   );
 }

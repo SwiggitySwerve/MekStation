@@ -11,18 +11,20 @@ import {
   createSingleton,
   type SingletonFactory,
 } from '@/services/core/createSingleton';
+import { entryAt } from '@/utils/indexed';
 
-import { ValidationError } from '../core/errors';
-import {
+import type {
   IVariableEquipmentContext,
   ICalculatedEquipmentProperties,
 } from '../core/types';
+
+import { ValidationError } from '../core/errors';
 import {
   formulaEvaluator,
-  IFormulaEvaluator,
-  FormulaContext,
+  type IFormulaEvaluator,
+  type FormulaContext,
 } from './FormulaEvaluator';
-import { formulaRegistry, IFormulaRegistry } from './FormulaRegistry';
+import { formulaRegistry, type IFormulaRegistry } from './FormulaRegistry';
 import { VARIABLE_EQUIPMENT_FORMULAS } from './variableEquipmentFormulas';
 
 /**
@@ -51,7 +53,7 @@ export function standardEquipmentCost(
   techBase?: IVariableEquipmentContext['techBase'],
 ): number {
   const formulas = formulasForTech(
-    VARIABLE_EQUIPMENT_FORMULAS[equipmentId],
+    entryAt(VARIABLE_EQUIPMENT_FORMULAS, equipmentId),
     techBase,
   );
   const usesWeight = formulaEvaluator

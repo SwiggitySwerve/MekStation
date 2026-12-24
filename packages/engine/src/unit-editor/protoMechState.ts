@@ -1,5 +1,7 @@
 import type { IUnitTechBaseIdentity } from '@/types/construction/TechBaseConfiguration';
 import type { IUnitContract } from '@/types/contracts';
+import type { IEquipmentItem } from '@/types/equipment';
+import type { IProtoMechMountedEquipment } from '@/types/unit/PersonnelInterfaces';
 import type { StoreEquipmentActions } from '@/unit-editor/equipmentStoreActions';
 /**
  * ProtoMech State Interface
@@ -12,13 +14,11 @@ import type { UnitIdentityActions } from '@/unit-editor/unitStoreIdentityActions
 import { ProtoMechLocation } from '@/types/construction/UnitLocation';
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
-import { IEquipmentItem } from '@/types/equipment';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
-import { IProtoMechMountedEquipment } from '@/types/unit/PersonnelInterfaces';
 import {
   ProtoChassis,
   ProtoLocation,
-  ProtoWeightClass,
+  type ProtoWeightClass,
   type IProtoArmorByLocation,
   type IProtoMechUnit,
 } from '@/types/unit/ProtoMechInterfaces';

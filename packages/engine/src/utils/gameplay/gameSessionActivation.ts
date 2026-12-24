@@ -7,6 +7,7 @@ import {
   type IGameSession,
   type IUnitGameState,
 } from '@/types/gameplay';
+import { entryAt } from '@/utils/indexed';
 
 import { alternatingOrder } from './alternatingOrder';
 import {
@@ -125,7 +126,7 @@ export function getActivePhaseUnitId(session: IGameSession): string | null {
     return null;
   return (
     getPhaseActivationOrder(session).find((unitId) => {
-      const lock = session.currentState.units[unitId].lockState;
+      const lock = entryAt(session.currentState.units, unitId).lockState;
       return lock === LockState.Pending || lock === LockState.Planning;
     }) ?? null
   );

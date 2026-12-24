@@ -1,7 +1,8 @@
-import { IAward } from '@/types/award/AwardInterfaces';
+import type { IAward } from '@/types/award/AwardInterfaces';
+import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
+import type { IPilot, IPilotBattleRecord } from '@/types/pilot/PilotInterfaces';
+
 import { AutoAwardCategory } from '@/types/campaign/awards/autoAwardTypes';
-import { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
-import { IPilot, IPilotBattleRecord } from '@/types/pilot/PilotInterfaces';
 
 import { checkAwardCriteria } from './awardCriteria';
 import { derivePilotStats } from './derivePilotStats';

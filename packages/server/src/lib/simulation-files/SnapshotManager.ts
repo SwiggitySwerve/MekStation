@@ -6,9 +6,10 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
-import { ISimulationConfig } from '@/simulation/core/types';
-import { IViolation } from '@/simulation/invariants/types';
-import { ISimulationRunResult } from '@/simulation/runner/types';
+import type { ISimulationConfig } from '@/simulation/core/types';
+import type { IViolation } from '@/simulation/invariants/types';
+import type { ISimulationRunResult } from '@/simulation/runner/types';
+
 import {
   GameEventType,
   GamePhase,

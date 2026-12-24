@@ -23,8 +23,8 @@ import {
   TerrainPreset,
   VictoryConditionType,
   PilotSkillTemplate,
-  IVictoryCondition,
-  IOpForConfig,
+  type IVictoryCondition,
+  type IOpForConfig,
 } from '@/types/encounter';
 
 // Test database path

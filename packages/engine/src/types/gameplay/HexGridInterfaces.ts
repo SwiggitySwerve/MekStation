@@ -445,31 +445,28 @@ export function isHexCoordinate(obj: unknown): obj is IHexCoordinate {
   );
 }
 
-/**
- * Type guard to check if an object is an IUnitPosition.
- */
-export function isUnitPosition(obj: unknown): obj is IUnitPosition {
-  if (typeof obj !== 'object' || obj === null) return false;
-  const pos = obj as IUnitPosition;
-  return (
-    typeof pos.unitId === 'string' &&
-    isHexCoordinate(pos.coord) &&
-    typeof pos.facing === 'number' &&
-    pos.facing >= 0 &&
-    pos.facing <= 5 &&
-    typeof pos.prone === 'boolean'
-  );
-}
-
 // =============================================================================
 // Utility Types
 // =============================================================================
+
+/** One value for each facing, in Facing order. */
+export type PerFacing<T> = readonly [T, T, T, T, T, T];
+
+/** The six facings, clockwise from north. */
+export const FACINGS: PerFacing<Facing> = [
+  Facing.North,
+  Facing.Northeast,
+  Facing.Southeast,
+  Facing.South,
+  Facing.Southwest,
+  Facing.Northwest,
+];
 
 /**
  * Direction deltas for axial coordinates (flat-top hexes).
  * Index corresponds to Facing enum value.
  */
-export const AXIAL_DIRECTION_DELTAS: readonly IHexCoordinate[] = [
+export const AXIAL_DIRECTION_DELTAS: PerFacing<IHexCoordinate> = [
   { q: 0, r: -1 }, // North (0)
   { q: 1, r: -1 }, // Northeast (1)
   { q: 1, r: 0 }, // Southeast (2)

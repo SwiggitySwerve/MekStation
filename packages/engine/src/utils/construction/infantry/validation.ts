@@ -13,12 +13,14 @@
  *   VAL-INF-ANTI-MECH — anti-mech training × motive legality
  */
 
+import type { IInfantry } from '@/types/unit/PersonnelInterfaces';
+
 import { STANDARD_ARTILLERY } from '@/types/equipment/ArtilleryTypes';
 import {
   ANTI_MECH_ELIGIBLE_MOTIVES,
-  InfantryArmorKitType,
+  type InfantryArmorKitType,
   InfantryMotive,
-  IInfantryFieldGun,
+  type IInfantryFieldGun,
   PLATOON_DEFAULTS,
   PLATOON_MAX_TROOPERS,
   PLATOON_MIN_TROOPERS,
@@ -26,7 +28,6 @@ import {
   SNEAK_ELIGIBLE_MOTIVES,
   VTOL_MAX_TROOPERS,
 } from '@/types/unit/InfantryInterfaces';
-import { type IInfantry } from '@/types/unit/PersonnelInterfaces';
 
 import { getEquipmentEntry } from '../equipmentBVResolver';
 import {

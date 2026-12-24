@@ -7,7 +7,11 @@
  * so the validation catalog does not overstate runner parity.
  */
 
-import { GameEventType, IGameEvent, IHeatPayload } from '@/types/gameplay';
+import {
+  GameEventType,
+  type IGameEvent,
+  type IHeatPayload,
+} from '@/types/gameplay';
 import { createEnvironmentalConditions } from '@/utils/gameplay/environmentalModifiers';
 import { resolveHeatPhase } from '@/utils/gameplay/gameSession';
 

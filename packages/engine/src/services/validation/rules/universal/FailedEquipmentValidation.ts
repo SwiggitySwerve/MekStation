@@ -108,8 +108,7 @@ export const FailedEquipmentValidation: IUnitValidationRuleDefinition = {
 
     const messages = failedEquipmentErrors(unignored, { profile });
     const errors: IUnitValidationError[] = [];
-    for (let i = 0; i < unignored.length; i++) {
-      const name = unignored[i];
+    for (const [i, name] of unignored.entries()) {
       addRuleDiagnostic(
         errors,
         this,

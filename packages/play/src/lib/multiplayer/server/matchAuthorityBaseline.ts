@@ -27,6 +27,7 @@ import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 import { canonicalizeJsonV1 } from '@/lib/events/journal/EventJournalCanonicalizer';
 import { ROOT_EVENT_BRANCH_ID } from '@/lib/events/journal/EventJournalContract';
 import { sha256Sync } from '@/utils/events/hashUtils';
+import { itemAt } from '@/utils/indexed';
 
 /** Where a baseline's history came from. */
 export type MatchBaselineSource =
@@ -157,12 +158,12 @@ export function importMatchAuthorityBaseline(
     return { kind: 'empty-log' };
   }
 
-  const firstRetainedRevision = sequenceOf(deps.retained[0]);
+  const firstRetainedRevision = sequenceOf(itemAt(deps.retained, 0));
   const baseline: IMatchAuthorityBaseline = {
     streamType: 'match',
     streamId: deps.matchId,
     branchId: MATCH_BASELINE_BRANCH_ID,
-    revision: sequenceOf(deps.retained[deps.retained.length - 1]),
+    revision: sequenceOf(itemAt(deps.retained, deps.retained.length - 1)),
     digest: digestRetainedMatchHistory(deps.retained),
     effectiveGeneration: MATCH_BASELINE_FIRST_GENERATION,
     source:

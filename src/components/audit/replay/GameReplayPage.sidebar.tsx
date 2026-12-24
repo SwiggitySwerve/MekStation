@@ -1,14 +1,14 @@
 import { useId } from 'react';
 
+import type { IReplayEventLine } from '@/components/gameplay/battleLog/replayEventLines';
 import type { IGameEvent } from '@/types/gameplay';
 
 import { JsonlFileLoader } from '@/components/audit/replay';
-import { AppIcon } from '@/components/ui/AppIcon';
+import { IconButton } from '@/components/ui/IconButton';
 import { ModalOverlay } from '@/components/ui/ModalOverlay';
 
 import type { ReplayViewTab, ReplayProjection } from './GameReplayPage.types';
 import type { IReplayBattleRules } from './replayBattleRules';
-import type { IReplayEventLine } from './replayEventLines';
 
 import { ReplayBattleRules } from './GameReplayPage.header';
 import styles from './GameReplayPage.module.css';
@@ -65,14 +65,11 @@ export function ReplaySidebar({
         <h2 id={heading} className="text-text-theme-primary font-semibold">
           Replay details
         </h2>
-        <button
-          type="button"
-          className="text-text-theme-secondary hover:text-text-theme-primary touch-target grid place-items-center rounded"
-          aria-label="Close replay details"
+        <IconButton
+          icon="close"
+          label="Close replay details"
           onClick={onCloseDetails}
-        >
-          <AppIcon name="close" size="control" aria-hidden="true" />
-        </button>
+        />
       </div>
       <ReplayDetails {...sidebar} battleRules={battleRules} />
     </ModalOverlay>

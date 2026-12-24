@@ -19,9 +19,9 @@ import {
   resolveRevertFallbackMetadata,
 } from '@/services/units/customUnitMetadata';
 import {
-  IVersionRecord,
-  IVersionMetadata,
-  IUnitOperationResult,
+  type IVersionRecord,
+  type IVersionMetadata,
+  type IUnitOperationResult,
   UnitErrorCode,
 } from '@/types/persistence/UnitPersistence';
 import { generateUUID } from '@/utils/uuid';

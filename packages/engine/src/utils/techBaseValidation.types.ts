@@ -13,13 +13,14 @@
  * it is a leaf.
  */
 
+import type { TechBase } from '@/types/enums/TechBase';
+
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { CockpitType } from '@/types/construction/CockpitType';
 import { EngineType } from '@/types/construction/EngineType';
 import { GyroType } from '@/types/construction/GyroType';
 import { HeatSinkType } from '@/types/construction/HeatSinkType';
 import { InternalStructureType } from '@/types/construction/InternalStructureType';
-import { TechBase } from '@/types/enums/TechBase';
 
 import { isComponentAllowedForTechMode } from './techBaseValidation.compatibility';
 import {

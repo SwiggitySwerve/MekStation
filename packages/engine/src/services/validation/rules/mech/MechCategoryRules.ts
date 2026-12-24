@@ -10,10 +10,10 @@ import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { ValidationCategory } from '@/types/validation/rules/ValidationRuleInterfaces';
 import {
   UnitValidationSeverity,
-  IUnitValidationRuleDefinition,
-  IUnitValidationContext,
-  IUnitValidationRuleResult,
-  IUnitValidationError,
+  type IUnitValidationRuleDefinition,
+  type IUnitValidationContext,
+  type IUnitValidationRuleResult,
+  type IUnitValidationError,
 } from '@/types/validation/UnitValidationInterfaces';
 import { getWeightFreeEngineHeatSinks } from '@/utils/construction/engineCalculations';
 import {

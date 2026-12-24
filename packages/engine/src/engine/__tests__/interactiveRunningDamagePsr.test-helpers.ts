@@ -1,7 +1,7 @@
 import { ActuatorType } from '@/types/construction/MechConfigurationSystem';
 import {
   GameEventType,
-  GameSide,
+  type GameSide,
   type IGameEvent,
   type IGameSession,
   type IGameUnit,

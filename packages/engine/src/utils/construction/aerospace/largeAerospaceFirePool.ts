@@ -1,4 +1,5 @@
 import { CapitalArc } from '@/types/unit/CapitalShipInterfaces';
+import { itemAt } from '@/utils/indexed';
 
 import { sumCappedAmmoBV } from '../battleValueAmmo';
 import { calculateOffensiveSpeedFactorForMP } from '../battleValueMovement';
@@ -131,20 +132,19 @@ export function calculateLargeAerospaceFirePool(
   });
   const candidates = input.isWarship ? [0, 3, 6, 7] : [0, 1, 2, 3, 4, 5];
   const ccwOf = (i: number): number =>
-    input.isWarship ? [1, 6, 3, 4, 7, 0, 2, 5][i] : (i + 1) % 6;
+    input.isWarship ? itemAt([1, 6, 3, 4, 7, 0, 2, 5], i) : (i + 1) % 6;
   const cwOf = (i: number): number =>
-    input.isWarship ? [5, 0, 6, 2, 3, 7, 1, 4][i] : (i + 5) % 6;
+    input.isWarship ? itemAt([5, 0, 6, 2, 3, 7, 1, 4], i) : (i + 5) % 6;
   const opposite = (i: number): number =>
-    input.isWarship ? [3, 4, 5, 0, 1, 2, 7, 6][i] : (i + 3) % 6;
+    input.isWarship ? itemAt([3, 4, 5, 0, 1, 2, 7, 6], i) : (i + 3) % 6;
+  const selectionBV = (i: number): number => itemAt(arcs, i).weaponSelectionBV;
   let primary = 0;
   for (const i of candidates) {
-    if (arcs[i].weaponSelectionBV > arcs[primary].weaponSelectionBV)
-      primary = i;
+    if (selectionBV(i) > selectionBV(primary)) primary = i;
   }
   const ccw = ccwOf(primary);
   const cw = cwOf(primary);
-  const left =
-    arcs[ccw].weaponSelectionBV > arcs[cw].weaponSelectionBV ? ccw : cw;
+  const left = selectionBV(ccw) > selectionBV(cw) ? ccw : cw;
   const right = left === ccw ? cw : ccw;
   const rear = opposite(primary);
   const order = input.isWarship
@@ -168,7 +168,7 @@ export function calculateLargeAerospaceFirePool(
       ];
   let heat = 0;
   const arcContributions = order.map((index, position) => {
-    const arc = arcs[index];
+    const arc = itemAt(arcs, index);
     // Native heat is checked after each entire arc, strictly greater than capacity.
     const exceeded = heat > input.heatCapacity;
     const weight =
@@ -209,7 +209,7 @@ export function calculateLargeAerospaceFirePool(
   const ammoBV = arcContributions.reduce((sum, arc) => sum + arc.ammoBV, 0);
   const speedFactor = calculateOffensiveSpeedFactorForMP(input.maxThrust);
   return {
-    primaryArc: arcs[primary].arc,
+    primaryArc: itemAt(arcs, primary).arc,
     arcContributions,
     weaponFirePoolBV,
     ammoBV,

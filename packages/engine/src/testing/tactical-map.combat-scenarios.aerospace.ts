@@ -5,6 +5,7 @@ import { unitStateToToken } from '@/lib/battle-session/unitStateToToken';
 import { Facing, GameSide } from '@/types/gameplay';
 import { createAerospaceCombatState } from '@/utils/gameplay/aerospace/state';
 import { deriveCombatRangeHexes } from '@/utils/gameplay/combatProjection';
+import { entryAt } from '@/utils/indexed';
 
 import {
   requireCombatProjection,
@@ -120,7 +121,7 @@ const tacticalMapAirborneAerospaceIndirectWeapons = tacticalMapSelectedWeapons(
 export const tacticalMapAirborneAerospaceIndirectUnitWeapons: typeof tacticalMapUnitWeapons =
   {
     ...tacticalMapUnitWeapons,
-    attacker: tacticalMapUnitWeapons.attacker.map((weapon) =>
+    attacker: entryAt(tacticalMapUnitWeapons, 'attacker').map((weapon) =>
       tacticalMapAirborneAerospaceIndirectSelectedWeaponIds.includes(weapon.id)
         ? { ...weapon, mode: 'Indirect' as const }
         : weapon,

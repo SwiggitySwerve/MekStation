@@ -9,6 +9,7 @@ import { detachCustomCombatSnapshot } from '@/engine/InteractiveSession.recovery
 import { gameUnitsWithAdaptedCombatSeeds } from '@/engine/InteractiveSession.setup';
 import { environmentalConditionsSchema } from '@/lib/events/replay/CombatLifecycleSharedSchemas';
 import { projectSkirmishPilotAbilities } from '@/utils/gameplay/pilotAbilityProjection';
+import { itemAt } from '@/utils/indexed';
 
 import type { IMatchUnitBootstrapEntry } from './IMatchStore';
 
@@ -75,5 +76,5 @@ export function buildHostGameUnitFromAdapted(
   adapted: IAdaptedUnit,
 ): IGameUnit {
   const base = buildBaseHostGameUnit(entry, side, adapted);
-  return gameUnitsWithAdaptedCombatSeeds([base], [adapted], [])[0];
+  return itemAt(gameUnitsWithAdaptedCombatSeeds([base], [adapted], []), 0);
 }

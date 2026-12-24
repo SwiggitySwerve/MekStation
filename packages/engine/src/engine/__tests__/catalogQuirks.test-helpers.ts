@@ -1,4 +1,4 @@
-import { GameEventType, GamePhase } from '@/types/gameplay';
+import type { GameEventType, GamePhase } from '@/types/gameplay';
 
 import {
   catalogUnitFiles,

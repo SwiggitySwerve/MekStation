@@ -106,15 +106,6 @@ export const tacticalMapLamAirborneFighterTokens: readonly IUnitToken[] = [
   }),
 ];
 
-export const tacticalMapLamAirborneAirMekTokens: readonly IUnitToken[] = [
-  createTacticalMapPlayerMechToken({
-    unitId: 'attacker',
-    name: 'LAM Airborne AirMek Mode',
-    designation: 'LAA',
-    position: tacticalMapLamConversionSelectedHex,
-  }),
-];
-
 export const tacticalMapLamAirborneFighterMovementRange: readonly IMovementRangeHex[] =
   [
     requireTacticalMapMovementProjection(

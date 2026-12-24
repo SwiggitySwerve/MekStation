@@ -1,13 +1,14 @@
+import type { EngineType } from '@/types/construction/EngineType';
+import type { GyroType } from '@/types/construction/GyroType';
+import type { MechConfiguration } from '@/types/construction/MechConfigurationSystem';
+import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
+
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import {
-  MechLocation,
+  type MechLocation,
   LOCATION_SLOT_COUNTS,
 } from '@/types/construction/CriticalSlotAllocation';
-import { EngineType } from '@/types/construction/EngineType';
-import { GyroType } from '@/types/construction/GyroType';
 import { InternalStructureType } from '@/types/construction/InternalStructureType';
-import { MechConfiguration } from '@/types/construction/MechConfigurationSystem';
-import { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
 
 import { getSlotParts } from './parts';
 import { getFixedSlotNames, type ArmActuatorConfig } from './topology';

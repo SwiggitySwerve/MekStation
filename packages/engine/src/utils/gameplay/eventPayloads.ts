@@ -4,24 +4,24 @@
  */
 
 import {
-  IGameEvent,
+  type IGameEvent,
   GameEventType,
-  IGameCreatedPayload,
-  IGameStartedPayload,
-  IGameEndedPayload,
-  IPhaseChangedPayload,
-  IInitiativeRolledPayload,
-  IMovementDeclaredPayload,
-  IMovementLockedPayload,
-  IAttackDeclaredPayload,
-  IAttacksRevealedPayload,
-  IAttackResolvedPayload,
-  IDamageAppliedPayload,
-  IHeatPayload,
-  IHexCoordinate,
-  IPilotHitPayload,
-  MovementAnimationMode,
-  IUnitDestroyedPayload,
+  type IGameCreatedPayload,
+  type IGameStartedPayload,
+  type IGameEndedPayload,
+  type IPhaseChangedPayload,
+  type IInitiativeRolledPayload,
+  type IMovementDeclaredPayload,
+  type IMovementLockedPayload,
+  type IAttackDeclaredPayload,
+  type IAttacksRevealedPayload,
+  type IAttackResolvedPayload,
+  type IDamageAppliedPayload,
+  type IHeatPayload,
+  type IHexCoordinate,
+  type IPilotHitPayload,
+  type MovementAnimationMode,
+  type IUnitDestroyedPayload,
 } from '@/types/gameplay';
 import {
   movementAnimationModeForType,
@@ -251,12 +251,7 @@ export function getLastEventOfType<T extends GameEventType>(
   events: readonly IGameEvent[],
   type: T,
 ): IGameEvent | null {
-  for (let i = events.length - 1; i >= 0; i--) {
-    if (events[i].type === type) {
-      return events[i];
-    }
-  }
-  return null;
+  return events.findLast((event) => event.type === type) ?? null;
 }
 
 /**

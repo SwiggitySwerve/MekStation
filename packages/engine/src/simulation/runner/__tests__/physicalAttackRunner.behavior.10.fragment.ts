@@ -7,7 +7,7 @@ import { ActuatorType } from '@/types/construction/MechConfigurationSystem';
 import {
   GameEventType,
   GamePhase,
-  ICriticalHitResolvedPayload,
+  type ICriticalHitResolvedPayload,
 } from '@/types/gameplay';
 import {
   buildCriticalSlotManifest,

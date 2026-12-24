@@ -2,7 +2,7 @@ import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolutio
 
 import { getHeatMovementPenalty } from '@/constants/heat';
 import {
-  Facing,
+  type Facing,
   GameEventType,
   GamePhase,
   type IEnvironmentalConditions,
@@ -25,6 +25,7 @@ import { resolveMovementCapabilityWithUnitLegProfile } from '@/utils/gameplay/mo
 import { gridWithUnitOccupants } from '@/utils/gameplay/movement/occupancy';
 import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runtimeCapability';
 import { appendMovementBoosterChecks } from '@/utils/gameplay/movementBoosterCheck';
+import { entryAt } from '@/utils/indexed';
 
 import type { IMovementEvent } from '../../ai/AIPlayerEvents';
 import type { IWeapon } from '../../ai/types';
@@ -231,7 +232,7 @@ export function runMovementUnitTurn(
     gameId,
     grid,
     unitId,
-    unit: boostedState.units[unitId],
+    unit: entryAt(boostedState.units, unitId),
     payload: moveEvent.payload,
     validationCapability,
     mpCost: validation.mpCost,

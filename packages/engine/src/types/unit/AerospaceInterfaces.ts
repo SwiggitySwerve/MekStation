@@ -5,10 +5,10 @@
  * Extended by add-aerospace-construction to include construction-time types.
  */
 
+import type { AerospaceLocation } from '../construction/UnitLocation';
+import type { IAerospaceUnit, AerospaceMotionType } from './BaseUnitInterfaces';
 import type { IUnitMountedEquipmentIdentity } from './MountedEquipmentInterfaces';
 
-import { AerospaceLocation } from '../construction/UnitLocation';
-import { IAerospaceUnit, AerospaceMotionType } from './BaseUnitInterfaces';
 import { UnitType } from './BattleMechInterfaces';
 export { AerospaceArc } from './AerospaceArcTypes';
 

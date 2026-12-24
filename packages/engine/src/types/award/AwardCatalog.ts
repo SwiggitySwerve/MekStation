@@ -12,11 +12,4 @@ export { AUTO_INJURY_AWARDS } from './categories/AutoInjuryAwards';
 export { AUTO_RANK_AWARDS } from './categories/AutoRankAwards';
 export { AUTO_SKILL_AWARDS } from './categories/AutoSkillAwards';
 
-export {
-  getAwardById,
-  getAwardsByCategory,
-  getAwardsByRarity,
-  getVisibleAwards,
-  getSortedAwards,
-  getAutoGrantableAwards,
-} from './awardUtils';
+export { getAwardById, getAutoGrantableAwards } from './awardUtils';

@@ -1,5 +1,6 @@
+import type { IAttackerState, ITargetState } from '@/types/gameplay';
+
 import { MovementType, RangeBracket } from '@/types/gameplay';
-import { IAttackerState, ITargetState } from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 
 import {

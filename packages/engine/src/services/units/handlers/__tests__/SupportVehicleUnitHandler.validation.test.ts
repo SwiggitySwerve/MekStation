@@ -13,7 +13,7 @@ import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { SupportVehicleSizeClass } from '@/types/unit/VehicleInterfaces';
 
 import {
-  SupportVehicleUnitHandler,
+  type SupportVehicleUnitHandler,
   createSupportVehicleHandler,
 } from '../SupportVehicleUnitHandler';
 // ============================================================================

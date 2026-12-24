@@ -1,164 +1,82 @@
-import React, { useState, useCallback, memo } from 'react';
+import React, { useState } from 'react';
 
 import type { TurnoverDepartureEvent } from '@/lib/campaign/dayAdvancement';
 
+import { RollText } from '@/components/gameplay/RollText';
 import { AppIcon } from '@/components/ui/AppIcon';
+import { LogHeading, LogRow } from '@/components/ui/Log';
+import { KindLogRow, KindSign, LogMoney } from '@/components/ui/LogKind';
 import { Money } from '@/types/campaign/Money';
 
 interface TurnoverReportPanelProps {
   departures: readonly TurnoverDepartureEvent[];
 }
 
-interface ModifierRowProps {
-  displayName: string;
-  value: number;
-}
-
-const ModifierRow = memo(function ModifierRow({
-  displayName,
-  value,
-}: ModifierRowProps) {
-  if (value === 0) return null;
-
-  const sign = value > 0 ? '+' : '';
-  const colorClass = value > 0 ? 'text-red-400' : 'text-green-400';
-
-  return (
-    <div className="flex justify-between py-0.5 text-xs">
-      <span className="text-text-theme-secondary">{displayName}</span>
-      <span className={`font-mono ${colorClass}`}>
-        {sign}
-        {value}
-      </span>
-    </div>
-  );
-});
-
-interface DepartureCardProps {
-  departure: TurnoverDepartureEvent;
-}
-
-const DepartureCard = memo(function DepartureCard({
+function Departure({
   departure,
-}: DepartureCardProps) {
+}: {
+  readonly departure: TurnoverDepartureEvent;
+}): React.ReactElement {
   const [expanded, setExpanded] = useState(false);
-
-  const toggleExpanded = useCallback(() => {
-    setExpanded((prev) => !prev);
-  }, []);
-
-  const isDeserted = departure.departureType === 'deserted';
-  const statusColor = isDeserted ? 'text-red-400' : 'text-amber-400';
-  const statusLabel = isDeserted ? 'Deserted' : 'Retired';
-  const payout = new Money(departure.payoutAmount);
-  const passed = departure.roll >= departure.targetNumber;
-
+  const reasons = departure.modifiers.filter(({ value }) => value !== 0);
   return (
-    <div className="bg-surface-deep border-border-theme-subtle overflow-hidden rounded-lg border">
-      <button
-        type="button"
-        onClick={toggleExpanded}
-        className="hover:bg-surface-raised/30 flex w-full items-center justify-between p-3 text-left transition-colors"
+    <>
+      <KindLogRow
+        kind={departure.departureType === 'deserted' ? 'deserted' : 'left'}
+        word={departure.departureType === 'deserted' ? 'Deserted' : 'Retired'}
+        onSelect={() => setExpanded((open) => !open)}
         aria-expanded={expanded}
-        aria-label={`${departure.personName} — ${statusLabel}. Click to ${expanded ? 'collapse' : 'expand'} details`}
-      >
-        <div className="flex min-w-0 items-center gap-3">
-          <div
-            className={`h-2 w-2 flex-shrink-0 rounded-full ${isDeserted ? 'bg-red-400' : 'bg-amber-400'}`}
+        title={`${departure.departureType === 'deserted' ? 'Deserted' : 'Retired'}: Show What Counted`}
+        text={<span className="font-semibold">{departure.personName}</span>}
+        detail={
+          <RollText
+            text={`(rolled ${departure.roll}, needed ${departure.targetNumber})`}
           />
-          <div className="min-w-0">
-            <span className="text-text-theme-primary block truncate text-sm font-medium">
-              {departure.personName}
-            </span>
-            <span className={`text-xs ${statusColor}`}>{statusLabel}</span>
-          </div>
-        </div>
-
-        <div className="flex flex-shrink-0 items-center gap-3">
-          <div className="text-right text-xs">
-            <div className="text-text-theme-secondary">
-              Roll:{' '}
-              <span
-                className={`font-mono ${passed ? 'text-green-400' : 'text-red-400'}`}
-              >
-                {departure.roll}
-              </span>
-              {' / '}
-              <span className="text-text-theme-primary font-mono">
-                {departure.targetNumber}
-              </span>
-            </div>
+        }
+        result={
+          <span className="flex items-center gap-1">
             {departure.payoutAmount > 0 && (
-              <div className="text-amber-400">{payout.format()}</div>
+              <span>
+                <KindSign kind="moneyOut" word="Payout" />{' '}
+                <LogMoney text={new Money(departure.payoutAmount).format()} />
+              </span>
             )}
-          </div>
-          <AppIcon
-            name="chevron-down"
-            className={`text-text-theme-muted h-4 w-4 transition-transform ${expanded ? 'rotate-180' : ''}`}
+            <AppIcon
+              name={expanded ? 'chevron-up' : 'chevron-down'}
+              size="inline"
+            />
+          </span>
+        }
+      />
+      {expanded &&
+        reasons.map(({ modifierId, displayName, value }) => (
+          <LogRow
+            key={modifierId}
+            className="pl-7!"
+            muted
+            text={<span>{displayName}</span>}
+            result={
+              <span className={value > 0 ? 'text-red-400' : 'text-green-400'}>
+                {value > 0 ? `+${value}` : value}
+              </span>
+            }
           />
-        </div>
-      </button>
-
-      {expanded && departure.modifiers.length > 0 && (
-        <div className="border-border-theme-subtle border-t px-3 pb-3">
-          <div className="space-y-0 pt-2">
-            {departure.modifiers.map((mod) => (
-              <ModifierRow
-                key={mod.modifierId}
-                displayName={mod.displayName}
-                value={mod.value}
-              />
-            ))}
-          </div>
-          <div className="border-border-theme-subtle mt-2 flex justify-between border-t pt-2 text-xs font-medium">
-            <span className="text-text-theme-primary">Target Number</span>
-            <span className="text-text-theme-primary font-mono">
-              {departure.targetNumber}
-            </span>
-          </div>
-        </div>
-      )}
-    </div>
-  );
-});
-
-export const TurnoverReportPanel = memo(function TurnoverReportPanel({
-  departures,
-}: TurnoverReportPanelProps) {
-  if (departures.length === 0) return null;
-
-  const totalPayout = departures.reduce((sum, d) => sum + d.payoutAmount, 0);
-  const retiredCount = departures.filter(
-    (d) => d.departureType === 'retired',
-  ).length;
-  const desertedCount = departures.filter(
-    (d) => d.departureType === 'deserted',
-  ).length;
-
-  return (
-    <div className="mb-3" data-testid="turnover-report-panel">
-      <h4 className="text-text-theme-secondary mb-1 flex items-center gap-2 text-sm font-medium">
-        <AppIcon name="sign-out" size="inline" className="text-amber-400" />
-        Personnel Departures ({departures.length})
-      </h4>
-
-      <div className="text-text-theme-secondary mb-2 flex gap-3 text-xs">
-        {retiredCount > 0 && (
-          <span className="text-amber-400">{retiredCount} retired</span>
-        )}
-        {desertedCount > 0 && (
-          <span className="text-red-400">{desertedCount} deserted</span>
-        )}
-        {totalPayout > 0 && (
-          <span>Payouts: {new Money(totalPayout).format()}</span>
-        )}
-      </div>
-
-      <div className="space-y-1.5">
-        {departures.map((departure) => (
-          <DepartureCard key={departure.personId} departure={departure} />
         ))}
-      </div>
+    </>
+  );
+}
+
+/** Who left the company, with the roll that decided it. */
+export function TurnoverReportPanel({
+  departures,
+}: TurnoverReportPanelProps): React.ReactElement | null {
+  if (departures.length === 0) return null;
+  return (
+    <div data-testid="turnover-report-panel">
+      <LogHeading>Personnel Departures ({departures.length})</LogHeading>
+      {departures.map((departure) => (
+        <Departure key={departure.personId} departure={departure} />
+      ))}
     </div>
   );
-});
+}

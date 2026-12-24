@@ -24,6 +24,12 @@ import { withDesignQuirks } from '@/utils/serialization/designQuirks';
 import { generateUUID } from '@/utils/uuid';
 
 import type { IUnitDefinitionReference } from './definitionTypes';
+import type {
+  FamilyEditorState,
+  IRawSerializedUnit,
+  UnitSource,
+  ILoadUnitResult,
+} from './types';
 
 import { mapAerospaceDefinitionToState } from './aerospaceDefinitionMapper';
 import { mapCapitalDefinitionToView } from './capitalShipView';
@@ -48,12 +54,6 @@ import {
   mapProtoMechDefinitionToState,
   mapBattleArmorDefinitionToState,
 } from './smallUnitDefinitionMapper';
-import {
-  FamilyEditorState,
-  IRawSerializedUnit,
-  UnitSource,
-  ILoadUnitResult,
-} from './types';
 import { mapToVehicleState } from './vehicleMapping';
 
 function unitLoadErrorMessage(error: unknown, fallback: string): string {

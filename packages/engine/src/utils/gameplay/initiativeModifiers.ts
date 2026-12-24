@@ -1,7 +1,7 @@
-import {
+import type {
   GameSide,
-  type IGameState,
-  type IInitiativeEquipmentProfile,
+  IGameState,
+  IInitiativeEquipmentProfile,
 } from '@/types/gameplay';
 
 import {

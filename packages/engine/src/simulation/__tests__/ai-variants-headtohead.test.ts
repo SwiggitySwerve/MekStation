@@ -15,13 +15,14 @@
  * preset, isolating the variant as the only variable between two runs.
  */
 
+import type { ISimulationConfig } from '../core/types';
+
 import {
   BEHAVIOR_VARIANTS,
   getBehaviorVariant,
   type AIVariantName,
 } from '../ai/behaviorVariants';
 import { BotPlayer } from '../ai/BotPlayer';
-import { ISimulationConfig } from '../core/types';
 import { SimulationRunner } from '../runner/SimulationRunner';
 
 /** 2v2, 20-turn limit — enough turns for behavior differences to materialise. */

@@ -3,7 +3,7 @@
  * Type definitions for game state invariant checking.
  */
 
-import { IGameState } from '@/types/gameplay';
+import type { IGameState } from '@/types/gameplay';
 
 /**
  * Severity level for invariant violations.

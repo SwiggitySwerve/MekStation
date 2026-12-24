@@ -5,11 +5,12 @@
  * Conventional fighters are atmospheric-only aircraft that cannot operate in space.
  */
 
+import type { IBlkDocument } from '@/types/formats/BlkFormat';
+
 import { AerospaceLocation } from '@/types/construction/UnitLocation';
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
 import { WeightClass } from '@/types/enums/WeightClass';
-import { IBlkDocument } from '@/types/formats/BlkFormat';
 import {
   ConventionalFighterEngineType,
   AerospaceCockpitType,

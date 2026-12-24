@@ -21,7 +21,7 @@ import {
   type IGameConfig,
   type IGameUnit,
 } from '@/types/gameplay';
-import { crippleVictoryToken } from '@/utils/gameplay/objectives/crippleVictory';
+import { crippleVictoryToken } from '@/utils/gameplay/objectives/crippleCondition';
 import { RETREAT_VICTORY_TOKEN } from '@/utils/gameplay/objectives/retreatVictory';
 import { projectAssignedPilotAbilities } from '@/utils/gameplay/pilotAbilityProjection';
 

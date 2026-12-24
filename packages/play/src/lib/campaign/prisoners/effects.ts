@@ -7,8 +7,9 @@ import type { IRandomEventEffect } from '@/types/campaign/events/randomEventType
 
 import { recordTransaction } from '@/lib/finances/FinanceService';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
-import { Money } from '@/types/campaign/Money';
+import { Money, formatCBills } from '@/types/campaign/Money';
 import { MORALE_DEFAULT } from '@/types/campaign/Prestige';
+import { itemAt } from '@/utils/indexed';
 
 import type { RandomFn } from '../utils/campaignRng';
 
@@ -34,9 +35,8 @@ export function drawIds(
   random: RandomFn,
 ): string[] {
   const left = [...ids];
-  return Array.from(
-    { length: Math.min(count, left.length) },
-    () => left.splice(Math.floor(random() * left.length), 1)[0],
+  return Array.from({ length: Math.min(count, left.length) }, () =>
+    itemAt(left.splice(Math.floor(random() * left.length), 1), 0),
   );
 }
 
@@ -86,7 +86,7 @@ export function applyPrisonerEffect(
           }),
         },
       },
-      note: `${Math.abs(effect.amount)} C-bills ${effect.amount < 0 ? 'spent' : 'received'}.`,
+      note: `${formatCBills(Math.abs(effect.amount))} ${effect.amount < 0 ? 'spent' : 'received'}.`,
     };
   }
   if (effect.type === 'morale_change') {

@@ -1,8 +1,8 @@
 import {
   GameEventType,
   GamePhase,
-  IGameEvent,
-  IGameState,
+  type IGameEvent,
+  type IGameState,
   type IDesignatorMarkerAppliedPayload,
 } from '@/types/gameplay';
 import { nemesisInterceptors } from '@/utils/gameplay/designatorMarkers';

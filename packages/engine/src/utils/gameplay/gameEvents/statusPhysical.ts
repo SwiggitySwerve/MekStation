@@ -1,14 +1,14 @@
 import {
   GameEventType,
   GamePhase,
-  IAttackLockedPayload,
-  IGameEvent,
-  IPhysicalAttackDeclaredPayload,
-  IPhysicalAttackResolvedPayload,
-  IRetreatTriggeredPayload,
-  IUnitEjectedPayload,
-  IUnitRetreatedPayload,
-  PhysicalAttackEventType,
+  type IAttackLockedPayload,
+  type IGameEvent,
+  type IPhysicalAttackDeclaredPayload,
+  type IPhysicalAttackResolvedPayload,
+  type IRetreatTriggeredPayload,
+  type IUnitEjectedPayload,
+  type IUnitRetreatedPayload,
+  type PhysicalAttackEventType,
 } from '@/types/gameplay';
 
 import type { IGameplayEventContext } from './eventContext';

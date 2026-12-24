@@ -19,6 +19,7 @@ import {
   movementDeclarationLockInvalidState,
 } from '@/utils/gameplay/movement';
 import { facingForPathEnd } from '@/utils/gameplay/movement/eventPath';
+import { itemAt } from '@/utils/indexed';
 
 export interface IEffectiveMovementMps {
   readonly walkMP: number;
@@ -245,7 +246,7 @@ function chooseGroundOverlayPrimary(
     (preferred === MovementType.Walk || (activeRun && !activeRun.reachable))
   )
     return reachableWalk;
-  return activeRun ?? candidates[0];
+  return activeRun ?? itemAt(candidates, 0);
 }
 
 function withPrimaryMovementOptions(

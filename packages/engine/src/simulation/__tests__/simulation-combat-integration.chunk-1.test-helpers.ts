@@ -7,9 +7,9 @@ import { GameEventType } from '@/types/gameplay';
 import { SUPPORTED_PHYSICAL_ATTACK_TYPES } from '@/utils/gameplay/physicalAttacks/types';
 
 import type { AIPlayerFactory } from '../ai/IAIPlayer';
+import type { ISimulationConfig } from '../core/types';
 
 import { BotPlayer } from '../ai/BotPlayer';
-import { ISimulationConfig } from '../core/types';
 import { LIGHT_SKIRMISH, STANDARD_LANCE } from '../generator/presets';
 import { checkArmorBounds, checkHeatNonNegative } from '../invariants/checkers';
 import { InvariantRunner } from '../invariants/InvariantRunner';

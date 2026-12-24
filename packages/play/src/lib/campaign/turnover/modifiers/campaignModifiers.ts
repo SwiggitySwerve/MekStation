@@ -35,9 +35,8 @@ export function getMissionStatusModifier(campaign: ICampaign): number {
       m.status === MissionStatus.BREACH,
   );
 
-  if (completedMissions.length === 0) return 0;
-
   const lastMission = completedMissions[completedMissions.length - 1];
+  if (!lastMission) return 0;
 
   switch (lastMission.status) {
     case MissionStatus.SUCCESS:

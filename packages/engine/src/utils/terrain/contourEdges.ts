@@ -15,6 +15,7 @@
 import type { IHexCoordinate } from '@/types/gameplay';
 
 import { HEX_SIZE } from '@/constants/hexMap';
+import { itemAt } from '@/utils/indexed';
 
 import { isDarkShading } from './elevationShading';
 
@@ -84,7 +85,7 @@ export function contourSegmentsFor(
   // directions in the same clockwise order starting from the right —
   // we align them directly because both iterate 6-fold in the same
   // rotation sense.
-  for (let edgeIndex = 0; edgeIndex < 6; edgeIndex++) {
+  for (const [edgeIndex, start] of verts.entries()) {
     const neighborElev = neighborElevations[edgeIndex];
     if (neighborElev == null) continue;
 
@@ -92,8 +93,7 @@ export function contourSegmentsFor(
     if (delta < 1) continue;
 
     const width = delta >= 2 ? 2 : 1;
-    const start = verts[edgeIndex];
-    const end = verts[(edgeIndex + 1) % 6];
+    const end = itemAt(verts, (edgeIndex + 1) % 6);
 
     segments.push({
       x1: start.x,

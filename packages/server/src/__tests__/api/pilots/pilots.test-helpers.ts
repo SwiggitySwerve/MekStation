@@ -9,7 +9,7 @@
  * - POST /api/pilots/[id]/purchase-ability - Special abilities
  */
 
-import { NextApiRequest, NextApiResponse } from 'next';
+import type { NextApiRequest, NextApiResponse } from 'next';
 
 import idHandler from '@/pages/api/pilots/[id]';
 import improveGunneryHandler from '@/pages/api/pilots/[id]/improve-gunnery';
@@ -19,11 +19,11 @@ import indexHandler from '@/pages/api/pilots/index';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { getPilotService, getPilotRepository } from '@/services/pilots';
 import {
-  IPilot,
+  type IPilot,
   PilotType,
   PilotStatus,
   PilotExperienceLevel,
-  ICreatePilotOptions,
+  type ICreatePilotOptions,
 } from '@/types/pilot';
 
 // =============================================================================

@@ -48,6 +48,7 @@ import {
   assertSegmentAnchor,
   resolveBranchPath,
 } from '@/lib/events/journal/EventHistoryBranchResolver';
+import { itemAt } from '@/utils/indexed';
 
 import type {
   IEventHistoryCorrectionLease,
@@ -139,7 +140,7 @@ export function readCandidateLeaseRef(
   if (parts.length < 4 || parts[0] !== CANDIDATE_REASON_TAG) return null;
   const fencingEpoch = Number(parts[2]);
   if (!Number.isSafeInteger(fencingEpoch) || fencingEpoch < 1) return null;
-  return Object.freeze({ leaseId: parts[1], fencingEpoch });
+  return Object.freeze({ leaseId: itemAt(parts, 1), fencingEpoch });
 }
 
 /**
@@ -315,13 +316,14 @@ function requireBaseEvent(
       segment.fromRevision < baseRevision &&
       segment.throughRevision === baseRevision,
   );
-  if (ownerIndex < 0) {
+  const ownerSegment = segments[ownerIndex];
+  if (!ownerSegment) {
     throw new EventHistoryBranchError(
       'branch-integrity',
       `No branch in the history of '${parent.branchId}' owns revision ${baseRevision}`,
     );
   }
-  const owner = segments[ownerIndex].branchId;
+  const owner = ownerSegment.branchId;
   const row = db
     .prepare(
       `SELECT event_id AS eventId, event_digest AS eventDigest

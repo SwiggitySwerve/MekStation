@@ -12,7 +12,7 @@ import {
 } from '@/utils/gameplay/attackLegality';
 import { sessionAttackLineOfSight } from '@/utils/gameplay/combatProjection.los';
 import {
-  determineArc,
+  type determineArc,
   firingArcProjectionLabel,
 } from '@/utils/gameplay/firingArcs';
 import { appendAttackInvalid } from '@/utils/gameplay/gameSessionAttackResolutionValidation';

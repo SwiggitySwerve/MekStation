@@ -6,7 +6,7 @@
 import {
   GameEventType,
   GamePhase,
-  ICriticalHitResolvedPayload,
+  type ICriticalHitResolvedPayload,
 } from '@/types/gameplay';
 import {
   buildCriticalSlotManifest,

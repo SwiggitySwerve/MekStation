@@ -12,6 +12,8 @@
 
 import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 
+import { Badge, Button } from '@/components/ui';
+
 // =============================================================================
 // Props
 // =============================================================================
@@ -38,49 +40,21 @@ export interface ISeatRowProps {
 
 interface ISeatStatus {
   readonly label: string;
-  readonly badgeClassName: string;
+  readonly variant: 'amber' | 'slate' | 'emerald' | 'sky';
 }
 
+/** The badge wording and colour for a seat: AI, empty, ready or not ready. */
 function getSeatStatus(seat: IMatchSeat, isAi: boolean): ISeatStatus {
   if (isAi) {
-    return {
-      label: `AI (${seat.aiProfile ?? 'basic'})`,
-      badgeClassName: 'bg-amber-700 text-amber-100',
-    };
+    return { label: `AI (${seat.aiProfile ?? 'basic'})`, variant: 'amber' };
   }
-
   if (!seat.occupant) {
-    return {
-      label: 'Empty',
-      badgeClassName: 'bg-surface-raised text-text-theme-secondary',
-    };
+    return { label: 'Empty', variant: 'slate' };
   }
-
   if (seat.ready) {
-    return {
-      label: 'Ready',
-      badgeClassName: 'bg-emerald-700 text-emerald-100',
-    };
+    return { label: 'Ready', variant: 'emerald' };
   }
-
-  return {
-    label: 'Not ready',
-    badgeClassName: 'bg-sky-700 text-sky-100',
-  };
-}
-
-function SeatStatusBadge({
-  status,
-}: {
-  readonly status: ISeatStatus;
-}): React.ReactElement {
-  return (
-    <span
-      className={`rounded px-2 py-0.5 text-xs font-medium ${status.badgeClassName}`}
-    >
-      {status.label}
-    </span>
-  );
+  return { label: 'Not ready', variant: 'sky' };
 }
 
 /**
@@ -95,19 +69,18 @@ function MoveMenu({
   if (props.moveTargets.length === 0) return null;
   return (
     <details aria-label={`Move ${props.seat.occupant?.displayName}`}>
-      <summary className="cursor-pointer list-none rounded bg-sky-700 px-2 py-1 text-xs font-medium text-white hover:bg-sky-600 [&::-webkit-details-marker]:hidden">
+      <summary className="border-border-theme bg-surface-raised text-text-theme-primary hover:border-border-theme-strong flex min-h-[44px] cursor-pointer list-none items-center justify-center rounded-lg border px-3 text-sm font-medium [&::-webkit-details-marker]:hidden">
         Move To…
       </summary>
       <div className="mt-1 flex flex-col gap-1">
         {props.moveTargets.map((target) => (
-          <button
+          <Button
             key={target.slotId}
-            type="button"
-            className="border-border-theme bg-surface-raised text-text-theme-primary rounded border px-2 py-1 text-xs font-medium hover:border-sky-500"
+            size="sm"
             onClick={() => props.onMove(target)}
           >
             {target.side} Seat {target.seatNumber}
-          </button>
+          </Button>
         ))}
       </div>
     </details>
@@ -128,53 +101,33 @@ function SeatActions({
   return (
     <div className="flex flex-wrap items-start justify-end gap-1">
       {props.canOccupy && isEmpty && (
-        <button
-          type="button"
-          className="rounded bg-emerald-600 px-2 py-1 text-xs font-medium text-white hover:bg-emerald-500"
-          onClick={props.onOccupy}
-        >
+        <Button size="sm" onClick={props.onOccupy}>
           Sit here
-        </button>
+        </Button>
       )}
       {props.canLeave && (
-        <button
-          type="button"
-          className="rounded bg-rose-700 px-2 py-1 text-xs font-medium text-white hover:bg-rose-600"
-          onClick={props.onLeave}
-        >
+        <Button size="sm" variant="danger" onClick={props.onLeave}>
           Leave
-        </button>
+        </Button>
       )}
       {props.canToggleReady && (
-        <button
-          type="button"
-          className={`rounded px-2 py-1 text-xs font-medium text-white ${
-            seat.ready
-              ? 'bg-amber-700 hover:bg-amber-600'
-              : 'bg-emerald-600 hover:bg-emerald-500'
-          }`}
+        <Button
+          size="sm"
+          variant={seat.ready ? 'secondary' : 'primary'}
           onClick={() => props.onToggleReady(!seat.ready)}
         >
           {seat.ready ? 'Unready' : 'Ready'}
-        </button>
+        </Button>
       )}
       {props.canHostManage && !isAi && (
-        <button
-          type="button"
-          className="rounded bg-amber-700 px-2 py-1 text-xs font-medium text-white hover:bg-amber-600"
-          onClick={props.onSetAi}
-        >
+        <Button size="sm" onClick={props.onSetAi}>
           Set AI
-        </button>
+        </Button>
       )}
       {props.canHostManage && isAi && (
-        <button
-          type="button"
-          className="bg-surface-raised hover:bg-surface-raised rounded px-2 py-1 text-xs font-medium text-white"
-          onClick={props.onSetHuman}
-        >
+        <Button size="sm" onClick={props.onSetHuman}>
           Set human
-        </button>
+        </Button>
       )}
       <MoveMenu props={props} />
     </div>
@@ -210,7 +163,9 @@ export function SeatRow(props: ISeatRowProps): React.ReactElement {
         </span>
       </div>
       <div className="flex flex-wrap items-center justify-end gap-2">
-        <SeatStatusBadge status={status} />
+        <Badge variant={status.variant} size="sm">
+          {status.label}
+        </Badge>
         <SeatActions props={props} isAi={isAi} isEmpty={isEmpty} />
       </div>
     </div>

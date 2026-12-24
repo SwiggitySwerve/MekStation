@@ -1,10 +1,10 @@
-import { ActuatorType } from '@/types/construction/MechConfigurationSystem';
-import {
+import type { ActuatorType } from '@/types/construction/MechConfigurationSystem';
+import type {
   CombatLocation,
   CriticalEffectType,
   ICriticalEffect,
 } from '@/types/gameplay';
-import {
+import type {
   IComponentDamageState,
   ICriticalHitResolvedPayload,
   IPilotHitPayload,

@@ -22,6 +22,7 @@ import {
 } from '@/types/gameplay/HouseRules';
 import { ReplayFidelityVersionError } from '@/types/gameplay/ReplayFidelityVersion';
 import { toCanonicalJson } from '@/utils/events/hashUtils';
+import { itemAt } from '@/utils/indexed';
 import { isBattleMechLikeUnitType } from '@/utils/unit/mekUnitTypeTokens';
 
 import { validateBattleFlags } from './houseRules';
@@ -83,14 +84,14 @@ export function invalidBattleEventAt(
   index: number,
   filtered: boolean,
 ): boolean {
-  const event = events[index];
+  const event = itemAt(events, index);
   return (
     !expectedGameId ||
     event.gameId !== expectedGameId ||
     (index > 0 && event.type === GameEventType.GameCreated) ||
     (filtered && index > 0
       ? !Number.isSafeInteger(event.sequence) ||
-        event.sequence <= events[index - 1].sequence
+        event.sequence <= itemAt(events, index - 1).sequence
       : event.sequence !== index)
   );
 }
@@ -227,7 +228,7 @@ export function copyBattleDecisionEvents(
   const opening = assertBattleOpeningMatches(session);
   if (!opening || !isVerifiedOpening(opening))
     return eventStorageCopy(session.events);
-  const { payload: _payload, ...envelope } = session.events[0];
+  const { payload: _payload, ...envelope } = itemAt(session.events, 0);
   return [
     { ...eventStorageCopy(envelope), payload: opening },
     ...eventStorageCopy(session.events.slice(1)),

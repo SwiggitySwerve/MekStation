@@ -8,7 +8,7 @@
  * Requirement: Small Craft Crew Quarters
  */
 
-import { ISmallCraftCrew } from '../../../types/unit/AerospaceInterfaces';
+import type { ISmallCraftCrew } from '../../../types/unit/AerospaceInterfaces';
 
 // ============================================================================
 // Constants

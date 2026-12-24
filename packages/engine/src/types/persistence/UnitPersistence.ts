@@ -7,10 +7,10 @@
 import type { ResultType } from '@/types/common/result';
 import type { ISerializedUnitEnvelope as ISerializedUnitEnvelopeGeneric } from '@/types/unit/UnitSerialization';
 
-import { Era } from '../enums/Era';
-import { RulesLevel } from '../enums/RulesLevel';
-import { TechBase } from '../enums/TechBase';
-import { WeightClass } from '../enums/WeightClass';
+import type { Era } from '../enums/Era';
+import type { RulesLevel } from '../enums/RulesLevel';
+import type { TechBase } from '../enums/TechBase';
+import type { WeightClass } from '../enums/WeightClass';
 
 /**
  * Custom unit record as stored in database

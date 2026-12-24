@@ -1,4 +1,9 @@
-import { IGameState, IHexGrid, IPhysicalDisplacement } from '@/types/gameplay';
+import type {
+  IGameState,
+  IHexGrid,
+  IPhysicalDisplacement,
+} from '@/types/gameplay';
+
 import { coordToKey } from '@/utils/gameplay/hexMath';
 import {
   computeChargeDisplacementOutcome,
@@ -8,7 +13,7 @@ import {
   computeMissedChargeDisplacement,
   computePushDisplacementOutcome,
   type IDisplacementBlockerStepOutDecision,
-  PhysicalAttackType,
+  type PhysicalAttackType,
 } from '@/utils/gameplay/physicalAttacks';
 
 interface IPhysicalDisplacementOutcome {

@@ -5,6 +5,7 @@ import {
   EngineType,
   type VehicleEngineType,
 } from '@/types/construction/EngineType';
+import { itemAt } from '@/utils/indexed';
 import { ceilToHalfTon, isValidWeight } from '@/utils/physical/weightUtils';
 
 import type { EquipmentCatalogEntry } from '../equipmentBV/types';
@@ -205,10 +206,8 @@ export function collectAerospaceLocationEntries(
       ([loc]) => loc.trim().toLowerCase() === 'nose',
     );
     if (noseIdx >= 0) {
-      entries[noseIdx] = [
-        entries[noseIdx][0],
-        [...injected, ...entries[noseIdx][1]],
-      ];
+      const [location, lines] = itemAt(entries, noseIdx);
+      entries[noseIdx] = [location, [...injected, ...lines]];
     } else {
       entries.unshift(['Nose', injected]);
     }

@@ -5,6 +5,7 @@ import {
   averageAutocannonDamage,
   type IClusterPilot,
 } from '@/utils/gameplay/damage/expectedDamage';
+import { itemAt } from '@/utils/indexed';
 /**
  * AI Weapon-Mode Selector — multi-mode weapon mode choice.
  *
@@ -186,7 +187,8 @@ function selectClusterSlugMode(
   const loaded = [cluster, slug].filter(
     (mode) => ctx.hasRounds?.(mode) ?? true,
   );
-  if (loaded.length === 1) return loaded[0];
+  const [onlyLoaded, otherLoaded] = loaded;
+  if (onlyLoaded && !otherLoaded) return onlyLoaded;
   // Cluster against an opened or evading target.
   if (exposed || evading) return cluster;
   // Slug against a fresh target only at short range — `weapon.shortRange`
@@ -213,7 +215,7 @@ function selectRateOfFireMode(
 ): IWeaponFiringMode {
   const ranked = [...modes].sort((a, b) => a.shotsPerTurn - b.shotsPerTurn);
   for (let i = ranked.length - 1; i >= 1; i--) {
-    const mode = ranked[i];
+    const mode = itemAt(ranked, i);
     const heatFits = mode.heat <= ctx.heatHeadroom;
     // Firing `shotsPerTurn` rounds a turn must leave a runway above the
     // floor — `Infinity` ammo (unknown / energy) always passes.
@@ -225,7 +227,7 @@ function selectRateOfFireMode(
     if (heatFits && ammoFits) return mode;
   }
   // Heat or ammo constrained — drop to the lowest-consumption (single) mode.
-  return ranked[0];
+  return itemAt(ranked, 0);
 }
 
 /**
@@ -238,7 +240,9 @@ function selectPulseMode(
   modes: readonly IWeaponFiringMode[],
   ctx: IWeaponModeContext,
 ): IWeaponFiringMode {
-  const [direct, pulse] = modes;
+  // A pulse weapon lists its direct mode and then its pulse mode.
+  const direct = itemAt(modes, 0);
+  const pulse = itemAt(modes, 1);
   return (ctx.toHit ?? 0) >= PULSE_MIN_TO_HIT && pulse.heat <= ctx.heatHeadroom
     ? pulse
     : direct;
@@ -249,7 +253,7 @@ function selectAmmoMode(
   modes: readonly IWeaponFiringMode[],
   ctx: IWeaponModeContext,
 ): IWeaponFiringMode {
-  const srm = modes.find((m) => m.id === MML_SRM_MODE_ID) ?? modes[0];
+  const srm = modes.find((m) => m.id === MML_SRM_MODE_ID) ?? itemAt(modes, 0);
   const lrm = modes.find((m) => m.id === MML_LRM_MODE_ID) ?? srm;
   return ctx.distance <= weapon.shortRange ? srm : lrm;
 }
@@ -278,12 +282,13 @@ export function selectWeaponMode(
   // the default mode unchanged. For a metadata-bearing weapon we still
   // resolve the default mode so the engine gets the right numbers; for a
   // metadata-free weapon we fall back to the weapon's base stats.
-  if (!modes || modes.modes.length === 0) {
+  const firstMode = modes?.modes[0];
+  if (!modes || !firstMode) {
     return singleModeSelection(weapon);
   }
 
   const defaultMode =
-    modes.modes.find((m) => m.id === modes.defaultModeId) ?? modes.modes[0];
+    modes.modes.find((m) => m.id === modes.defaultModeId) ?? firstMode;
 
   if (!enabled) {
     return modeToSelection(weapon, defaultMode, ctx);
@@ -291,10 +296,10 @@ export function selectWeaponMode(
 
   if (modes.kind === 'cluster-slug') {
     const cluster =
-      modes.modes.find((m) => m.id === LBX_CLUSTER_MODE_ID) ?? modes.modes[0];
+      modes.modes.find((m) => m.id === LBX_CLUSTER_MODE_ID) ?? firstMode;
     const slug =
       modes.modes.find((m) => m.id === LBX_SLUG_MODE_ID) ??
-      modes.modes[modes.modes.length - 1];
+      itemAt(modes.modes, modes.modes.length - 1);
     return modeToSelection(
       weapon,
       selectClusterSlugMode(weapon, cluster, slug, ctx),

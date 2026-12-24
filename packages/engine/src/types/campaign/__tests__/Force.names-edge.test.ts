@@ -4,7 +4,7 @@
 
 import { ForceRole, FormationLevel } from '../enums';
 import {
-  IForce,
+  type IForce,
   getAllParents,
   getAllSubForces,
   getAllUnits,

@@ -21,23 +21,24 @@ export const tacticalMapSameHexTargetId = 'same-hex-target';
 export const tacticalMapSameHexTargetHex = { q: 0, r: 0 } as const;
 export const tacticalMapSameHexSelectedWeaponIds = ['medium-laser'];
 
-export const tacticalMapSameHexTokens: readonly IUnitToken[] = [
-  createTacticalMapPlayerMechToken({
-    unitId: 'attacker',
-    name: 'Shadow Hawk SHD-2H',
-    designation: 'SHD',
-    position: tacticalMapSameHexTargetHex,
-    facing: Facing.North,
-  }),
-  createTacticalMapMechToken({
-    unitId: tacticalMapSameHexTargetId,
-    name: 'Same Hex Target',
-    designation: 'SHT',
-    position: tacticalMapSameHexTargetHex,
-    facing: Facing.South,
-    isActiveTarget: true,
-  }),
-];
+export const tacticalMapSameHexTokens: readonly [IUnitToken, ...IUnitToken[]] =
+  [
+    createTacticalMapPlayerMechToken({
+      unitId: 'attacker',
+      name: 'Shadow Hawk SHD-2H',
+      designation: 'SHD',
+      position: tacticalMapSameHexTargetHex,
+      facing: Facing.North,
+    }),
+    createTacticalMapMechToken({
+      unitId: tacticalMapSameHexTargetId,
+      name: 'Same Hex Target',
+      designation: 'SHT',
+      position: tacticalMapSameHexTargetHex,
+      facing: Facing.South,
+      isActiveTarget: true,
+    }),
+  ];
 
 export const tacticalMapSameHexCombatState: IGameState =
   createTacticalMapGameStateForTokens(tacticalMapSameHexTokens);

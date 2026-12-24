@@ -7,6 +7,8 @@
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { IInjury } from '@/types/campaign/Person';
 
+import { itemAt } from '@/utils/indexed';
+
 /** Days one battle wound takes to heal with rest alone. */
 export const DAYS_PER_WOUND = 7;
 
@@ -79,8 +81,10 @@ export function battleInjuries({
   readonly random: () => number;
 }): IInjury[] {
   return Array.from({ length: wounds }, (_, index) => {
-    const [type, location] =
-      BATTLE_INJURIES[Math.floor(random() * BATTLE_INJURIES.length)];
+    const [type, location] = itemAt(
+      BATTLE_INJURIES,
+      Math.floor(random() * BATTLE_INJURIES.length),
+    );
     return {
       id: `${matchId}:${pilotId}:${index}`,
       type,

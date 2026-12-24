@@ -7,9 +7,10 @@ function appendNativeQuirk(
   result: Record<string, string[]>,
   entry: string,
 ): void {
-  const parts = entry.split(':').map((part) => part.trim());
-  if (parts.length !== 4) return;
-  const [quirk, location, rawSlot, weapon] = parts;
+  const [quirk, location, rawSlot, weapon, ...extra] = entry
+    .split(':')
+    .map((part) => part.trim());
+  if (quirk === undefined || rawSlot === undefined || extra.length > 0) return;
   const slot = Number(rawSlot);
   if (
     !location ||
@@ -25,9 +26,8 @@ function appendNativeQuirk(
 export function parseNativeWeaponQuirkKey(
   key: string,
 ): { location: string; slot: number; weapon: string } | undefined {
-  const parts = key.split(':');
-  if (parts.length !== 3) return undefined;
-  const [location, rawSlot, weapon] = parts;
+  const [location, rawSlot, weapon, ...extra] = key.split(':');
+  if (rawSlot === undefined || extra.length > 0) return undefined;
   const slot = Number(rawSlot);
   return location &&
     /^\d+$/.test(rawSlot) &&
@@ -57,9 +57,9 @@ export function parseMtfWeaponQuirkLines(
       continue;
     }
     if (!line.startsWith('weapon_quirk:')) continue;
-    const parts = line.substring('weapon_quirk:'.length).split(':');
-    if (parts.length < 2) continue;
-    appendQuirk(result, parts[0].trim(), parts[1].trim());
+    const [quirk, weapon] = line.substring('weapon_quirk:'.length).split(':');
+    if (quirk === undefined || weapon === undefined) continue;
+    appendQuirk(result, quirk.trim(), weapon.trim());
   }
   return result;
 }

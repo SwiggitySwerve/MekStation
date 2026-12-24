@@ -4,7 +4,10 @@
 
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 
-import { parseCriticalSlots, SourceCriticalEntry } from '../LocationMappings';
+import {
+  parseCriticalSlots,
+  type SourceCriticalEntry,
+} from '../LocationMappings';
 
 describe('LocationMappings critical slots', () => {
   describe('parseCriticalSlots', () => {

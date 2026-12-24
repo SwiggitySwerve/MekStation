@@ -13,6 +13,7 @@ import {
   type IPhysicalAttackResolvedPayload,
   type IUnitDestroyedPayload,
 } from '@/types/gameplay';
+import { itemAt } from '@/utils/indexed';
 
 import {
   getAttackResolvedPayload,
@@ -161,12 +162,11 @@ function damageCarriedOn(
   index: number,
   lostLocations: ReadonlySet<string>,
 ): number {
-  const payload = getDamageAppliedPayload(events[index]);
+  const payload = getDamageAppliedPayload(itemAt(events, index));
   if (!payload?.locationDestroyed) return 0;
   const next = getTransferCombatLocation(payload.location as CombatLocation);
   if (!next) return 0;
-  for (let i = index + 1; i < events.length; i++) {
-    const event = events[i];
+  for (const event of events.slice(index + 1)) {
     if (eventUnitId(event) !== payload.unitId) return 0;
     if (event.type === GameEventType.LocationDestroyed) continue;
     if (event.type === GameEventType.TransferDamage) {
@@ -289,7 +289,7 @@ export function damageCreditsByEvent(
     (event) => event.type === GameEventType.DamageApplied,
   );
   const credits = projectCombatCredits(events).damage;
-  return new Map(applied.map((event, i) => [event, credits[i]]));
+  return new Map(applied.map((event, i) => [event, itemAt(credits, i)]));
 }
 
 /** Every DamageApplied event with its source; see {@link projectCombatCredits}. */

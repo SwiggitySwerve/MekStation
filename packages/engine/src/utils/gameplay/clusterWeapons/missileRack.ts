@@ -31,7 +31,8 @@ function rackIn(
   weaponName: string,
 ): number | undefined {
   const match = weaponTypeText(weaponId, weaponName).match(pattern);
-  const size = match ? parseInt(match[1], 10) : 0;
+  const digits = match?.[1];
+  const size = digits ? parseInt(digits, 10) : 0;
   return size > 0 ? size : undefined;
 }
 

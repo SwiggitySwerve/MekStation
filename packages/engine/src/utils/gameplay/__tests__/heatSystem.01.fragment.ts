@@ -19,11 +19,11 @@ import {
   Facing,
   MovementType,
   LockState,
-  IGameEvent,
-  IGameUnit,
+  type IGameEvent,
+  type IGameUnit,
   IAmmoExplosionPayload,
   IDamageAppliedPayload,
-  IComponentDamageState,
+  type IComponentDamageState,
   IShutdownCheckPayload,
   IStartupAttemptPayload,
   IPilotHitPayload,
@@ -37,7 +37,7 @@ import {
   startGame,
   advancePhase,
   resolveHeatPhase,
-  DiceRoller,
+  type DiceRoller,
 } from '../gameSession';
 
 // =============================================================================

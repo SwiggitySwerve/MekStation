@@ -1,8 +1,10 @@
 import type {
+  IAmmoExplosionPayload,
   ICriticalHitResolvedPayload,
   IDamageAppliedPayload,
   IFormattedEvent,
   IGameCreatedPayload,
+  IGameEndedPayload,
   IGameEvent,
   IHitGroup,
   IIndirectFireSpotterSelectedPayload,
@@ -15,10 +17,7 @@ import type {
   ISpottingDeclaredPayload,
 } from '@/types/gameplay';
 
-import {
-  criticalOutcome,
-  stripLeadingGlyph,
-} from '@/components/gameplay/damageFeedback';
+import { criticalOutcome } from '@/components/gameplay/damageFeedback';
 import { damageLocationShortLabel } from '@/components/gameplay/effects/damageEffectHelpers';
 import { isCompleteSentence } from '@/components/gameplay/EventLogDisplay.conditionText';
 import { MOVED } from '@/components/gameplay/EventLogDisplay.formatters';
@@ -27,6 +26,7 @@ import { rollComparison } from '@/components/gameplay/rollReadout';
 import { deriveLabelNames } from '@/components/gameplay/tabletop/labelNames';
 import { revealedWeaponNames } from '@/components/gameplay/turnSequence/shotSummary';
 import {
+  battleOutcomeLabel,
   initiativeRerolls,
   initiativeScores,
   turnSideLabel,
@@ -128,6 +128,9 @@ function mapUnits(
   ]);
 }
 
+const isSide = (side: unknown): side is GameSide =>
+  side === GameSide.Player || side === GameSide.Opponent;
+
 const place = (location: unknown): string | undefined =>
   typeof location === 'string'
     ? (damageLocationShortLabel(location) ?? undefined)
@@ -149,13 +152,12 @@ function groupsAt(groups: readonly IHitGroup[]): string {
   return [...byPlace].map(([at, damage]) => `${damage} ${at}`).join(', ');
 }
 
-/** An event's text without its sign and the unit's own name, which the row
+/** An event's text without the unit's own name, which the row
  * leads with. */
 function textAfterActor(line: string, actor?: string): string {
-  const text = stripLeadingGlyph(line);
-  return actor && text.startsWith(actor)
-    ? text.slice(actor.length).replace(/^:? /, '')
-    : text;
+  return actor && line.startsWith(actor)
+    ? line.slice(actor.length).replace(/^:? /, '')
+    : line;
 }
 
 function rowParts(
@@ -310,6 +312,24 @@ function rowParts(
           .join(' '),
       };
     }
+    case GameEventType.AmmoExplosion: {
+      const blast = event.payload as IAmmoExplosionPayload;
+      return {
+        icon: 'critical',
+        actor: unit(blast.unitId),
+        text: ['Ammo explosion', blast.weaponType].filter(Boolean).join(': '),
+        result: damageAt(blast.damage, blast.location),
+      };
+    }
+    case GameEventType.GameEnded: {
+      const { winner, reason } = event.payload as Partial<IGameEndedPayload>;
+      if (!reason || (winner !== 'draw' && !isSide(winner))) return undefined;
+      return {
+        icon: 'status',
+        text: `Game ended · ${battleOutcomeLabel(winner)}`,
+        result: reason.replace(/_/g, ' '),
+      };
+    }
     case GameEventType.CriticalHitResolved: {
       const critical = event.payload as ICriticalHitResolvedPayload;
       if (!critical.componentName) return undefined;
@@ -379,9 +399,7 @@ export function replayLog(
       index: last,
       first: waiting ?? index,
       last,
-      sentence: [full.actor, stripLeadingGlyph(full.text)]
-        .filter(Boolean)
-        .join(' '),
+      sentence: [full.actor, full.text].filter(Boolean).join(' '),
     });
     waiting = undefined;
   };

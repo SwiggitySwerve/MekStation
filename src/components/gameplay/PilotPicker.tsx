@@ -13,7 +13,7 @@ import { useMemo } from 'react';
 import type { IPilot } from '@/types/pilot';
 import type { ISkirmishUnitSelection } from '@/utils/gameplay/preBattleSessionBuilder';
 
-import { Badge, Card } from '@/components/ui';
+import { Badge, Card, Select } from '@/components/ui';
 
 // =============================================================================
 // Public Props
@@ -124,7 +124,8 @@ export function PilotPicker({
                   )}
                 </div>
 
-                <select
+                <Select
+                  variant="compact"
                   value={selectedPilotId}
                   onChange={(e) => {
                     const next = e.target.value;
@@ -137,7 +138,6 @@ export function PilotPicker({
                       onAssignPilot(unit.unitId, pilot);
                     }
                   }}
-                  className="bg-surface-base text-text-theme-primary border-border-theme w-full rounded border px-2 py-1 text-sm"
                   data-testid={`${side}-pilot-select-${unit.unitId}`}
                   aria-label={`Pilot for ${unit.designation}`}
                 >
@@ -161,7 +161,7 @@ export function PilotPicker({
                       </option>
                     );
                   })}
-                </select>
+                </Select>
 
                 {sortedPilots.length === 0 && (
                   <p

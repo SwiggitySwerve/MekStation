@@ -1,15 +1,14 @@
 import type { IEnvironmentalConditions } from '@/types/gameplay/EnvironmentalConditions';
 import type { IGeneratedMap } from '@/types/gameplay/TerrainTypes';
 
-import type { IMapPreset, IBattleModifier } from './ScenarioEnvironment';
-import type { IOpForGeneratorResult } from './ScenarioOpFor';
-import type { IScenarioTemplate } from './ScenarioTemplates';
-
-import {
+import type {
   ScenarioObjectiveType,
   BiomeType,
   OpForSkillLevel,
 } from './ScenarioEnums';
+import type { IMapPreset, IBattleModifier } from './ScenarioEnvironment';
+import type { IOpForGeneratorResult } from './ScenarioOpFor';
+import type { IScenarioTemplate } from './ScenarioTemplates';
 
 // =============================================================================
 // Complete Scenario Configuration

@@ -186,7 +186,7 @@ function mountGroups(
   unit: IMechCostUnit,
   slots: readonly IMechCostSlot[],
 ): readonly IMountGroup[] {
-  const byName = new Map<string, IMechCostSlot[]>();
+  const byName = new Map<string, [IMechCostSlot, ...IMechCostSlot[]]>();
   for (const slot of slots) {
     const group = byName.get(slot.key);
     if (group) group.push(slot);

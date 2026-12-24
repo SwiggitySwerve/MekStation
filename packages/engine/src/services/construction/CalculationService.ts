@@ -16,6 +16,8 @@ import { calculateRunMP } from '@/utils/construction/movementCalculations';
 import { logger } from '@/utils/logger';
 import { assessUnitWeight } from '@/utils/validation/unitWeight';
 
+import type { IEditableMech } from './editableMech.types';
+
 import {
   calculateEditableComponentWeight,
   calculateTotalArmorPoints,
@@ -27,7 +29,6 @@ import {
   HEAT_SINK_CAPACITY_SINGLE,
   HEAT_SINK_CAPACITY_DOUBLE,
 } from './constructionConstants';
-import { IEditableMech } from './editableMech.types';
 import { buildEditableMechBVInput } from './editableMechProjection';
 
 /**
@@ -197,10 +198,6 @@ const calculationServiceFactory: SingletonFactory<CalculationService> =
 
 export function getCalculationService(): CalculationService {
   return calculationServiceFactory.get();
-}
-
-export function resetCalculationService(): void {
-  calculationServiceFactory.reset();
 }
 
 /** @internal Legacy alias */

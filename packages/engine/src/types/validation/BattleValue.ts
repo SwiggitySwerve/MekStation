@@ -4,6 +4,8 @@
  * Defines BV calculation types and interfaces.
  */
 
+import { entryAt, itemAt } from '@/utils/indexed';
+
 import { EngineType } from '../construction/EngineType';
 
 /**
@@ -140,7 +142,7 @@ export function getNativeArmorName(type: string | number): string {
 export function getArmorBVMultiplier(armorType: string | number): number {
   const name = getNativeArmorName(armorType);
   return Object.hasOwn(ARMOR_BV_MULTIPLIERS, name)
-    ? ARMOR_BV_MULTIPLIERS[name]
+    ? entryAt(ARMOR_BV_MULTIPLIERS, name)
     : 1;
 }
 
@@ -191,5 +193,6 @@ export function getPilotSkillModifier(
   const g = Math.max(0, Math.min(8, Math.floor(gunnery)));
   const p = Math.max(0, Math.min(8, Math.floor(piloting)));
 
-  return PILOT_SKILL_MULTIPLIERS[g][p];
+  // A piloting value that is not a number has no column and gives NaN.
+  return itemAt(PILOT_SKILL_MULTIPLIERS, g)[p] ?? Number.NaN;
 }

@@ -11,6 +11,7 @@
 
 import { TechBase } from '@/types/enums/TechBase';
 import { EquipmentCategory } from '@/types/equipment/EquipmentCategory';
+import { itemAt } from '@/utils/indexed';
 
 import type { IUnitTechnologyIdentity } from './unitTechnology';
 
@@ -144,7 +145,7 @@ const CANONICAL_EQUIPMENT_TECH_SIDES: Readonly<
  * (aligned with `equipmentBV/normalization.ts:146-148`).
  */
 function stripEquipmentMountDecorators(raw: string): string {
-  const base = raw.split(':')[0].trim();
+  const base = itemAt(raw.split(':'), 0).trim();
   if (!base) return '';
   if (loadEquipmentCatalog().has(base.toLowerCase())) {
     return base;

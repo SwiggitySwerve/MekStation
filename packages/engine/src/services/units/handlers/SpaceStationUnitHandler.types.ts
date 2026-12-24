@@ -11,12 +11,12 @@
  * from the orchestrator.
  */
 
-import {
+import type {
   AerospaceMotionType,
   IBaseUnit,
 } from '@/types/unit/BaseUnitInterfaces';
-import { UnitType } from '@/types/unit/BattleMechInterfaces';
-import {
+import type { UnitType } from '@/types/unit/BattleMechInterfaces';
+import type {
   ICapitalCrewConfiguration,
   ICapitalMountedEquipment,
   ICrewQuarters,

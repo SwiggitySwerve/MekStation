@@ -8,8 +8,8 @@
 import { TechBase, RulesLevel, Era } from '@/types/enums';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import {
-  IValidatableUnit,
-  IUnitValidationContext,
+  type IValidatableUnit,
+  type IUnitValidationContext,
   UnitCategory,
   UnitValidationSeverity,
 } from '@/types/validation/UnitValidationInterfaces';

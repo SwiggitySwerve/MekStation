@@ -4,6 +4,7 @@
  */
 
 import type { IGameOutcome } from '@/lib/battle-session/GameOutcomeCalculator';
+import type { IDeriveCombatOutcomeOptions } from '@/lib/battle-session/outcome/combatOutcome';
 import type { IWeapon } from '@/simulation/ai/types';
 import type { IAssignedCatalogUnit } from '@/types/campaign/AssignedDesign';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
@@ -13,6 +14,12 @@ import type {
   IGameplaySessionPort,
 } from '@/types/gameplay/GameplaySessionPort';
 import type { IRuntimeMovementStateChangedPayload } from '@/types/gameplay/GameSessionMovementEvents';
+import type {
+  Facing,
+  IHexCoordinate,
+  IHexGrid,
+  IMovementCapability,
+} from '@/types/gameplay/HexGridInterfaces';
 import type {
   IIndirectFireResolution,
   WeaponFireMode,
@@ -24,7 +31,6 @@ import type {
 } from '@/utils/gameplay/physicalAttacks';
 import type { VehicleTurret } from '@/utils/gameplay/vehicleTurretLifecycle';
 
-import { type IDeriveCombatOutcomeOptions } from '@/lib/battle-session/outcome/combatOutcome';
 import { BotPlayer } from '@/simulation/ai/BotPlayer';
 import { SeededD6Roller, SeededRandom } from '@/simulation/core';
 import {
@@ -41,12 +47,6 @@ import {
   type StandUpMode,
   type UnitOrder,
 } from '@/types/gameplay/GameSessionInterfaces';
-import {
-  Facing,
-  type IHexCoordinate,
-  type IHexGrid,
-  type IMovementCapability,
-} from '@/types/gameplay/HexGridInterfaces';
 import {
   dispatchVibroClawAttack,
   type VibroClawDispatchResult,

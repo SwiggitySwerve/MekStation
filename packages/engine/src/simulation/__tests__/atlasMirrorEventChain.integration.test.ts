@@ -27,16 +27,17 @@ import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
 import {
   GameEventType,
   GameSide,
-  IAttackDeclaredPayload,
-  IAttackResolvedPayload,
-  IDamageAppliedPayload,
-  ILocationDestroyedPayload,
-  ITransferDamagePayload,
+  type IAttackDeclaredPayload,
+  type IAttackResolvedPayload,
+  type IDamageAppliedPayload,
+  type ILocationDestroyedPayload,
+  type ITransferDamagePayload,
 } from '@/types/gameplay';
 
-import { ISimulationConfig, ISimulationResult } from '../core/types';
+import type { ISimulationConfig, ISimulationResult } from '../core/types';
+import type { IHydratedUnitData } from '../runner/UnitHydration';
+
 import { SimulationRunner } from '../runner/SimulationRunner';
-import { type IHydratedUnitData } from '../runner/UnitHydration';
 import { expectDeclaredThenResolved } from './declaredThenResolved';
 
 jest.setTimeout(60_000);

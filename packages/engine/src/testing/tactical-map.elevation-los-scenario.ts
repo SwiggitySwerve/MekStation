@@ -9,6 +9,7 @@ import type {
 
 import { Facing, GameSide, MovementType, TerrainType } from '@/types/gameplay';
 import { deriveCombatRangeHexes } from '@/utils/gameplay/combatProjection';
+import { entryAt } from '@/utils/indexed';
 
 import {
   requireCombatProjection,
@@ -126,13 +127,13 @@ export const tacticalMapElevationLosCombatState: IGameState = {
   ...tacticalMapCombatState,
   units: {
     attacker: {
-      ...tacticalMapCombatState.units.attacker,
+      ...entryAt(tacticalMapCombatState.units, 'attacker'),
       position: tacticalMapElevationLosAttackerHex,
       facing: Facing.Southeast,
       movementThisTurn: MovementType.Stationary,
     },
     [tacticalMapElevationLosTargetId]: {
-      ...tacticalMapCombatState.units['blocked-target'],
+      ...entryAt(tacticalMapCombatState.units, 'blocked-target'),
       id: tacticalMapElevationLosTargetId,
       side: GameSide.Opponent,
       position: tacticalMapElevationLosTargetHex,
@@ -140,7 +141,7 @@ export const tacticalMapElevationLosCombatState: IGameState = {
       movementThisTurn: MovementType.Stationary,
     },
     [tacticalMapElevationCoverTargetId]: {
-      ...tacticalMapCombatState.units['blocked-target'],
+      ...entryAt(tacticalMapCombatState.units, 'blocked-target'),
       id: tacticalMapElevationCoverTargetId,
       side: GameSide.Opponent,
       position: tacticalMapElevationCoverTargetHex,
@@ -154,13 +155,13 @@ export const tacticalMapWoodsLosCombatState: IGameState = {
   ...tacticalMapCombatState,
   units: {
     attacker: {
-      ...tacticalMapCombatState.units.attacker,
+      ...entryAt(tacticalMapCombatState.units, 'attacker'),
       position: tacticalMapElevationLosAttackerHex,
       facing: Facing.Southeast,
       movementThisTurn: MovementType.Stationary,
     },
     [tacticalMapWoodsLosTargetId]: {
-      ...tacticalMapCombatState.units['blocked-target'],
+      ...entryAt(tacticalMapCombatState.units, 'blocked-target'),
       id: tacticalMapWoodsLosTargetId,
       side: GameSide.Opponent,
       position: tacticalMapWoodsLosTargetHex,

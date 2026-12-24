@@ -5,8 +5,9 @@
  * Validates that all 13 handlers work correctly with the UnitTypeRegistry.
  */
 
+import type { IBlkDocument } from '@/types/formats/BlkFormat';
+
 import { BlkParserService } from '@/services/conversion/BlkParserService';
-import { IBlkDocument } from '@/types/formats/BlkFormat';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 import aerospaceCapitalFixture from './fixtures/aerospace-capital-validity.json';

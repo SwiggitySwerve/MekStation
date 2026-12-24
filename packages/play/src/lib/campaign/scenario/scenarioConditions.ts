@@ -14,6 +14,7 @@ import { GRAVITY_RANGE } from '@/constants/scenario/battleConditions';
 import { selectActiveContracts } from '@/lib/campaign/campaignCommandSelectors';
 import { starMap } from '@/lib/starmap/starMap';
 import { type IScenarioConditions } from '@/types/campaign/scenario/scenarioTypes';
+import { itemAt } from '@/utils/indexed';
 
 import { type RandomFn } from './battleChance';
 
@@ -94,7 +95,7 @@ const WIND_ODDS: Odds<NonNullable<IScenarioConditions['wind']>> = [
 function drawFrom<T>(odds: Odds<T>, random: RandomFn): T {
   let left = random() * odds.reduce((sum, [, weight]) => sum + weight, 0);
   const drawn = odds.find(([, weight]) => (left -= weight) < 0);
-  return (drawn ?? odds[odds.length - 1])[0];
+  return (drawn ?? itemAt(odds, odds.length - 1))[0];
 }
 
 /**

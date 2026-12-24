@@ -7,15 +7,15 @@
  */
 
 import {
-  IGameState,
-  IGameConfig,
-  IGameEvent,
+  type IGameState,
+  type IGameConfig,
+  type IGameEvent,
   GameStatus,
   GamePhase,
   GameSide,
   GameEventType,
   LockState,
-  IUnitGameState,
+  type IUnitGameState,
   Facing,
   MovementType,
 } from '@/types/gameplay';
@@ -25,7 +25,7 @@ import {
   calculateGameOutcome,
   isGameEnded,
   determineWinner,
-  IOutcomeCalculationInput,
+  type IOutcomeCalculationInput,
 } from '../GameOutcomeCalculator';
 
 // =============================================================================

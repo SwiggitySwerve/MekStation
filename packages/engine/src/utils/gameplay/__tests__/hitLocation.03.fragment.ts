@@ -4,7 +4,7 @@
  * Tests for BattleTech hit location tables and damage location determination.
  */
 
-import { FiringArc, CombatLocation } from '@/types/gameplay';
+import { FiringArc, type CombatLocation } from '@/types/gameplay';
 
 import {
   FRONT_HIT_LOCATION_TABLE,

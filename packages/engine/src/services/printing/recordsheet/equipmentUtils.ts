@@ -4,7 +4,11 @@
  * Helper functions for weapon lookup, damage calculation, and equipment classification.
  */
 
-import { IAmmunition, IWeapon, WeaponCategory } from '@/types/equipment';
+import {
+  type IAmmunition,
+  type IWeapon,
+  WeaponCategory,
+} from '@/types/equipment';
 import { nativeIdentityId } from '@/utils/construction/equipmentBV/sourceLookupAliases';
 import {
   isLegacyEquipmentId,

@@ -8,7 +8,7 @@ import {
   createDefaultAutoAwardConfig,
 } from '@/types/campaign/awards/autoAwardTypes';
 import {
-  ICampaign,
+  type ICampaign,
   createDefaultCampaignOptions,
 } from '@/types/campaign/Campaign';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';

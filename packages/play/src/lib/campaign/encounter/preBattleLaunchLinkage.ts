@@ -131,11 +131,8 @@ export function resolveLaunchCampaign(
       : { campaignId: fromLinkage, conflict: false };
   }
 
-  if (slotCampaignIds.size > 1) {
-    return { campaignId: null, conflict: true };
-  }
-  if (slotCampaignIds.size === 1) {
-    return { campaignId: Array.from(slotCampaignIds)[0], conflict: false };
-  }
-  return { campaignId: null, conflict: false };
+  const [campaignId = null, ...others] = Array.from(slotCampaignIds);
+  return others.length > 0
+    ? { campaignId: null, conflict: true }
+    : { campaignId, conflict: false };
 }

@@ -16,14 +16,14 @@
  */
 
 import {
-  IPilot,
-  IPilotAbilityDesignation,
-  IPilotIdentity,
+  type IPilot,
+  type IPilotAbilityDesignation,
+  type IPilotIdentity,
   PilotStatus,
   PilotType,
 } from '@/types/pilot';
 
-import { IPilotOperationResult, PilotErrorCode } from '../PilotRepository';
+import { type IPilotOperationResult, PilotErrorCode } from '../PilotRepository';
 
 // =============================================================================
 // In-memory repository mock

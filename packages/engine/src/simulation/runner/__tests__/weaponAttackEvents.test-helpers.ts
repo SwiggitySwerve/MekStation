@@ -21,9 +21,9 @@ import {
   GamePhase,
   GameSide,
   GameStatus,
-  IGameEvent,
-  IGameState,
-  IUnitGameState,
+  type IGameEvent,
+  type IGameState,
+  type IUnitGameState,
   LockState,
   MovementType,
   GameEventType,
@@ -32,11 +32,11 @@ import { WEAPON_CATALOG_FILES } from '@/utils/construction/equipmentBVCatalogDat
 
 import type { IAIPlayer, IAIUnitState, IAttackEvent } from '../../ai/IAIPlayer';
 import type { IBotBehavior, IWeapon } from '../../ai/types';
+import type { IViolation } from '../../invariants/types';
 
 import { BotPlayer } from '../../ai/BotPlayer';
 import { SeededRandom } from '../../core/SeededRandom';
 import { InvariantRunner } from '../../invariants/InvariantRunner';
-import { IViolation } from '../../invariants/types';
 import { runAttackPhase } from '../phases/weaponAttack';
 import { DEFAULT_COMPONENT_DAMAGE } from '../SimulationRunnerConstants';
 import { buildWeaponLookupFromCatalogFiles } from '../UnitHydration';

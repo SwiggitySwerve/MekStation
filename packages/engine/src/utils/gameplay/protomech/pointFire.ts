@@ -12,8 +12,13 @@
  * fight on their own in the default MVP.
  */
 
-import { D6Roller, defaultD6Roller, roll2d6 } from '../diceTypes';
-import { ProtoEvent, ProtoEventType } from './events';
+import {
+  type D6Roller,
+  defaultD6Roller,
+  dicePair,
+  roll2d6,
+} from '../diceTypes';
+import { type ProtoEvent, ProtoEventType } from './events';
 
 // =============================================================================
 // Cluster distribution table
@@ -157,10 +162,7 @@ export function resolveProtoPointAttack(
   diceRoller: D6Roller = defaultD6Roller,
 ): IProtoPointAttackResult {
   const rolled = roll2d6(diceRoller);
-  return resolveProtoPointAttackFromRoll(input, [
-    rolled.dice[0],
-    rolled.dice[1],
-  ]);
+  return resolveProtoPointAttackFromRoll(input, dicePair(rolled));
 }
 
 // =============================================================================

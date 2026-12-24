@@ -9,13 +9,17 @@
  * - Indirect fire LOS validation (spotter→target, not attacker→target)
  */
 
+import type {
+  IHexCoordinate,
+  IHexGrid,
+} from '@/types/gameplay/HexGridInterfaces';
+
 import {
   MovementType,
   type IndirectFireBasis,
   type IUnitGameState,
   type WeaponFireMode,
 } from '@/types/gameplay';
-import { IHexCoordinate, IHexGrid } from '@/types/gameplay/HexGridInterfaces';
 
 import { resolveDropshipIsSpheroid } from './aerospace/groundedDropshipHit';
 import { hexDistance } from './hexMath';

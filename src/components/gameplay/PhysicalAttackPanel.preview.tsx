@@ -14,6 +14,7 @@ import type {
   PhysicalHitTable,
 } from '@/utils/gameplay/physicalAttacks/types';
 
+import { Button, Checkbox, Notice } from '@/components/ui';
 import { hasPhysicalAptitude } from '@/utils/gameplay/naturalAptitude';
 import { calculatePhysicalDamage } from '@/utils/gameplay/physicalAttacks/damage';
 import { calculatePhysicalToHit } from '@/utils/gameplay/physicalAttacks/toHit';
@@ -94,27 +95,18 @@ export function PhysicalAttackPreview({
       </header>
 
       {showZweihanderToggle && (
-        <label className="bg-surface-base border-border-theme-subtle flex min-h-11 items-center gap-2 rounded border px-2 py-2 text-sm">
-          <input
-            type="checkbox"
-            checked={zweihanderTwoHanded}
-            onChange={(event) =>
-              onZweihanderTwoHandedChange?.(event.currentTarget.checked)
-            }
-            data-testid="physical-forecast-zweihander-toggle"
-          />
-          <span className="text-text-theme-primary">Two-handed Zweihander</span>
-        </label>
+        <Checkbox
+          label="Two-handed Zweihander"
+          checked={zweihanderTwoHanded}
+          onChange={(checked) => onZweihanderTwoHandedChange?.(checked)}
+          data-testid="physical-forecast-zweihander-toggle"
+        />
       )}
 
       {!toHit.allowed && (
-        <p
-          className="rounded border border-red-300 bg-red-50 p-2 text-sm text-red-700"
-          role="alert"
-          data-testid="physical-forecast-restriction"
-        >
+        <Notice data-testid="physical-forecast-restriction">
           {toHit.restrictionReason ?? 'Attack not allowed'}
-        </p>
+        </Notice>
       )}
 
       {toHit.allowed && (
@@ -187,7 +179,7 @@ export function PhysicalAttackPreview({
             </p>
             {damage.attackerDamage > 0 && (
               <p
-                className="mt-1 text-xs text-red-700"
+                className="mt-1 text-xs text-red-400"
                 data-testid="physical-forecast-self-damage"
               >
                 Self-risk: {damage.attackerDamage} damage to attacker
@@ -199,27 +191,22 @@ export function PhysicalAttackPreview({
       )}
 
       <div className="flex flex-wrap items-center justify-end gap-2">
-        <button
+        <Button
           type="button"
           onClick={onClose}
-          className="bg-surface-deep text-text-theme-primary hover:bg-surface-base min-h-11 rounded px-4 py-2 font-medium focus:ring-2 focus:ring-offset-2 focus:outline-none"
           data-testid="physical-forecast-back-button"
         >
           Close Preview
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
+          variant="primary"
           onClick={onDeclare}
           disabled={!toHit.allowed}
-          className={`min-h-11 rounded px-4 py-2 font-medium focus:ring-2 focus:ring-offset-2 focus:outline-none ${
-            toHit.allowed
-              ? 'bg-accent text-on-accent hover:bg-accent-hover focus:ring-accent'
-              : 'bg-surface-raised text-text-theme-muted cursor-not-allowed'
-          }`}
           data-testid="physical-forecast-confirm-button"
         >
           Declare {label}
-        </button>
+        </Button>
       </div>
     </section>
   );

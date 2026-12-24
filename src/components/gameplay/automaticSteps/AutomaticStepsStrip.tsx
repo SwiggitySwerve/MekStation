@@ -4,14 +4,19 @@
  */
 import React, { useId, useMemo, useState } from 'react';
 
+import type { IFormattedEvent } from '@/types/gameplay';
+
 import { AppIcon } from '@/components/ui/AppIcon';
+import { LogHeading, LogRow } from '@/components/ui/Log';
 import { useTacticalSettingsStore } from '@/stores/useTacticalSettingsStore';
 import { plural } from '@/utils/formatting/plural';
 
 import type { IAutomaticSteps } from './useAutomaticSteps';
 
+import { EVENT_ICON_NAMES } from '../battleLog/BattleLogRow';
+import { BattleLogWords } from '../battleLog/BattleLogWords';
 import { formatEvent } from '../EventLogDisplay.formatters';
-import { getPhaseDisplayName } from '../EventLogDisplay.helpers';
+import { getIconColor, getPhaseDisplayName } from '../EventLogDisplay.helpers';
 
 const BUTTON =
   'text-tactical-text hover:bg-tactical-surface-hover focus-visible:outline-tactical-primary min-h-11 min-w-11 rounded-md px-3 text-xs font-semibold focus-visible:outline-2';
@@ -37,12 +42,13 @@ export function AutomaticStepsStrip({
   const open = start !== null && openRun === start;
   const groups = useMemo(() => {
     if (!open) return [];
-    const byPhase: { title: string; key: number; lines: string[] }[] = [];
+    const byPhase: { title: string; key: number; lines: IFormattedEvent[] }[] =
+      [];
     for (const event of skipped) {
       const title = `Turn ${event.turn} · ${getPhaseDisplayName(event.phase)}`;
       if (byPhase.at(-1)?.title !== title)
         byPhase.push({ title, key: event.sequence, lines: [] });
-      byPhase.at(-1)!.lines.push(formatEvent(event, weaponNames, names).text);
+      byPhase.at(-1)!.lines.push(formatEvent(event, weaponNames, names));
     }
     return byPhase;
   }, [open, skipped, weaponNames, names]);
@@ -117,13 +123,17 @@ export function AutomaticStepsStrip({
         </p>
         {groups.map(({ title, key, lines }) => (
           <div key={key} className="mb-2">
-            <h3 className="text-tactical-text-strong text-xs font-semibold">
-              {title}
-            </h3>
-            <ul className="text-tactical-text-secondary text-xs">
-              {lines.map((line, index) => (
+            <LogHeading>{title}</LogHeading>
+            <ul>
+              {lines.map(({ icon, text }, index) => (
                 // Lines repeat; a run only ever grows at its end.
-                <li key={index}>{line}</li>
+                <li key={index}>
+                  <LogRow
+                    icon={EVENT_ICON_NAMES[icon]}
+                    iconClassName={getIconColor(icon)}
+                    text={<BattleLogWords text={text} />}
+                  />
+                </li>
               ))}
             </ul>
           </div>

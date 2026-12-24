@@ -10,19 +10,19 @@ import {
   GameSide,
   Facing,
   MovementType,
-  IGameConfig,
-  IGameUnit,
-  IGameSession,
-  IHexCoordinate,
+  type IGameConfig,
+  type IGameUnit,
+  type IGameSession,
+  type IHexCoordinate,
   RangeBracket,
   FiringArc,
-  IWeaponAttack,
+  type IWeaponAttack,
   GameEventType,
   IAMSInterceptionPayload,
   IAmmoConsumedPayload,
   IAttackResolvedPayload,
   IAttackDeclaredPayload,
-  IHeatPayload,
+  type IHeatPayload,
 } from '@/types/gameplay';
 
 import {
@@ -36,7 +36,7 @@ import {
   lockAttack,
   resolveAllAttacks,
   resolveHeatPhase,
-  DiceRoller,
+  type DiceRoller,
 } from '../gameSession';
 import { createDiceRoll } from '../hitLocation';
 

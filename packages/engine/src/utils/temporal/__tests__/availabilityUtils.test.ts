@@ -14,7 +14,7 @@ import {
   getIntroductionEra,
   getExtinctionEra,
   getAvailableEras,
-  MinimalTemporalEntity,
+  type MinimalTemporalEntity,
 } from '@/utils/temporal/availabilityUtils';
 
 describe('availabilityUtils', () => {

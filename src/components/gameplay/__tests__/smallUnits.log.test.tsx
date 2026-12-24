@@ -2,7 +2,7 @@
 import '@testing-library/jest-dom';
 import { render, screen } from '@testing-library/react';
 
-import { replayLog } from '@/components/audit/replay/replayLogRows';
+import { replayLog } from '@/components/gameplay/battleLog/replayLogRows';
 import { BattleLosses } from '@/components/gameplay/post-battle/BattleLosses';
 import { unitStatusKind } from '@/components/gameplay/soloReview/unitStatusWording';
 import { deriveHexMapStateFromEvents } from '@/hooks/replay/useHexMapStateFromEvents';
@@ -88,10 +88,10 @@ it('words platoon and trooper hits in the event log', () => {
     .slice(1)
     .map((entry) => formatEvent(entry, {}, names).text);
   expect(text).toEqual([
-    '✓ Foot Platoon: Platoon loses 6 troopers, 22 left',
-    '✓ Suit Squad: Trooper 3 takes 4 damage, 2 armor left',
-    '✕ Suit Squad: Trooper 3 takes 3 damage and is killed',
-    '✕ Suit Squad loses a trooper, 3 left',
+    'Foot Platoon: Platoon loses 6 troopers, 22 left',
+    'Suit Squad: Trooper 3 takes 4 damage, 2 armor left',
+    'Suit Squad: Trooper 3 takes 3 damage and is killed',
+    'Suit Squad loses a trooper, 3 left',
   ]);
 });
 

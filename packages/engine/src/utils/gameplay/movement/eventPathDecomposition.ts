@@ -169,8 +169,8 @@ function decomposeGroundMove(
   const lateral = tryDecomposeLateralStep(input, state);
   if (lateral) return lateral;
 
-  for (let i = 1; i < path.length; i++) {
-    appendGroundTransition(state, input, path[i]);
+  for (const hex of path.slice(1)) {
+    appendGroundTransition(state, input, hex);
   }
   appendTurnSteps(state, input.toFacing);
 

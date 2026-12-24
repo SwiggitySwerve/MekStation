@@ -11,6 +11,9 @@
  * - `equipment/EquipmentType.java:138` (`T_STRUCTURE_UNKNOWN = -1`)
  */
 
+import type { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
+import type { TechBase } from '@/types/enums/TechBase';
+import type { UnitType } from '@/types/unit/BattleMechInterfaces';
 import type {
   IVehicle,
   IVehicleMountedEquipment,
@@ -26,10 +29,7 @@ import {
   VehicleOnlyEngineType,
   type VehicleEngineType,
 } from '@/types/construction/EngineType';
-import { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
-import { TechBase } from '@/types/enums/TechBase';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
-import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { isAmmunitionEquipmentId } from '@/utils/construction/equipmentBV/catalogLoader';
 import { getNativeWeightLookupToken } from '@/utils/construction/equipmentBV/normalization';
 import {

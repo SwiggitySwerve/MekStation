@@ -1,4 +1,4 @@
-import { FiringArc } from '@/types/gameplay';
+import type { FiringArc } from '@/types/gameplay';
 
 import { canFireFromArc } from './firingArcs';
 

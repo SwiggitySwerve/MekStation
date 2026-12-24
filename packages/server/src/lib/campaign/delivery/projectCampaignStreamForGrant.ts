@@ -56,7 +56,7 @@ import {
 } from '@/lib/events/journal/EventJournalContract';
 import {
   AuthorizedViewerError,
-  AuthorizedViewerResolver,
+  type AuthorizedViewerResolver,
   isAuthorizedViewer,
 } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
 import {

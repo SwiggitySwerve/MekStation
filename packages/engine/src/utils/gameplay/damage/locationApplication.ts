@@ -1,10 +1,16 @@
 import {
-  CombatLocation,
+  type CombatLocation,
   type CombatLocationValues,
   getFrontCombatLocation,
   getTransferCombatLocation,
   isRearCombatLocation,
 } from '@/types/gameplay';
+
+import type {
+  ILocationDamageResult,
+  IUnitDamageState,
+  RearArmorLocation,
+} from './types';
 
 import {
   addDestroyedLocation,
@@ -13,11 +19,6 @@ import {
   isLocationDestroyed,
 } from './helpers';
 import { absorbWithArmor, type ArmorHitKind } from './specialArmor';
-import {
-  ILocationDamageResult,
-  IUnitDamageState,
-  RearArmorLocation,
-} from './types';
 
 interface DamageLocationContext {
   readonly location: CombatLocation;

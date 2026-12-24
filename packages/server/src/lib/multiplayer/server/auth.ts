@@ -276,9 +276,9 @@ export function extractTokenFromRequest(
 
 function readBearer(authorization: string | undefined): string | null {
   if (!authorization) return null;
-  const match = /^Bearer\s+(.+)$/i.exec(authorization);
-  if (!match) return null;
-  const trimmed = match[1].trim();
+  const token = /^Bearer\s+(.+)$/i.exec(authorization)?.[1];
+  if (!token) return null;
+  const trimmed = token.trim();
   return trimmed.length > 0 ? trimmed : null;
 }
 

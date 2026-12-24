@@ -3,9 +3,9 @@
  * Orchestrates running all registered invariants and collecting violations.
  */
 
-import { IGameState } from '@/types/gameplay';
+import type { IGameState } from '@/types/gameplay';
 
-import { IInvariant, IViolation, ViolationSeverity } from './types';
+import type { IInvariant, IViolation, ViolationSeverity } from './types';
 
 export class InvariantRunner {
   private invariants: IInvariant[] = [];

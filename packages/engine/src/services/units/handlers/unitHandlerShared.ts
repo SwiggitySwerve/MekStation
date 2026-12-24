@@ -5,7 +5,12 @@ import type {
 } from '@/types/unit/BaseUnitInterfaces';
 import type { IUnitValidateResult } from '@/types/unit/UnitTypeHandler';
 
-import { Era, TechBase, RulesLevel, WeightClass } from '@/types/enums';
+import {
+  type Era,
+  TechBase,
+  RulesLevel,
+  type WeightClass,
+} from '@/types/enums';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import {
   UNOFFICIAL_RULES_LEVEL,
@@ -14,6 +19,7 @@ import {
   decodeMtfUnitTechnology,
   type IUnitTechnologyIdentity,
 } from '@/utils/construction/unitTechnology';
+import { itemAt } from '@/utils/indexed';
 
 export interface UnitFieldParseMessages {
   readonly errors: string[];
@@ -319,7 +325,7 @@ function tryDecodeQualifiedMixedVariant(
 ): IUnitTechnologyIdentity | undefined {
   const match = QUALIFIED_MIXED_VARIANT_PATTERN.exec(type);
   if (!match) return undefined;
-  const chassis = match[1].toLowerCase() === 'clan' ? 'Clan' : 'IS';
+  const chassis = itemAt(match, 1).toLowerCase() === 'clan' ? 'Clan' : 'IS';
   const suffixKey = match[2]?.toLowerCase();
   const suffix = suffixKey ? (MIXED_SUFFIX_CANONICAL[suffixKey] ?? '') : '';
   return decodeBlkUnitTechnology(

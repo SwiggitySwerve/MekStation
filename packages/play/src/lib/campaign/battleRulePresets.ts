@@ -10,6 +10,7 @@ import {
   type HouseRulesDraft,
 } from '@/types/gameplay/HouseRules';
 import { resolveHouseRules } from '@/utils/gameplay/houseRules';
+import { itemAt } from '@/utils/indexed';
 
 export const BATTLE_RULE_PRESETS_STORAGE_KEY = 'mekstation.battleRulePresets';
 const BATTLE_RULE_PRESET_FORMAT_VERSION = 1;
@@ -188,7 +189,7 @@ export function saveBattleRulePreset(
 ): BattleRulePresetResult {
   const parsedName = presetNameSchema.safeParse(name);
   if (!parsedName.success)
-    return { ok: false, error: parsedName.error.issues[0].message };
+    return { ok: false, error: itemAt(parsedName.error.issues, 0).message };
   // Only the draft fields: a campaign revision or other settings never travel.
   // The revision passed here is a placeholder; it cannot affect the values.
   const resolved = resolveHouseRules({

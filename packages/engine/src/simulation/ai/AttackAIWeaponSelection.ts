@@ -1,6 +1,6 @@
 import type { IHexGrid } from '@/types/gameplay';
+import type { FiringArc } from '@/types/gameplay';
 
-import { FiringArc } from '@/types/gameplay';
 import { hasAmmoForAI } from '@/utils/gameplay/ammoTracking/weapons';
 import { determineArc } from '@/utils/gameplay/firingArcs';
 import {
@@ -367,9 +367,11 @@ export function applyHeatBudget(
     // descending-efficiency invariant from `orderWeaponsByEfficiency`
     // (task 5.3: removal comes from the tail of the sorted list).
     let worstIdx = 0;
-    for (let i = 1; i < result.length; i++) {
-      if (efficiency(result[i]) < efficiency(result[worstIdx])) {
+    let worst: IWeapon | undefined;
+    for (const [i, weapon] of result.entries()) {
+      if (!worst || efficiency(weapon) < efficiency(worst)) {
         worstIdx = i;
+        worst = weapon;
       }
     }
     result.splice(worstIdx, 1);

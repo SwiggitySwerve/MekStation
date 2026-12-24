@@ -6,57 +6,65 @@ import React from 'react';
 
 import { AppIcon } from '@/components/ui/AppIcon';
 
-type ButtonVariant =
+/**
+ * What the button means, never how loud it should look:
+ * - `primary`: the next step, one on a screen.
+ * - `secondary`: everything else that does something.
+ * - `ghost`: quiet, for Back, Cancel and Leave.
+ * - `danger`: loses something. Opens a question.
+ * - `danger-confirm`: the answer to that question, only inside the question.
+ */
+export type ButtonVariant =
   | 'primary'
   | 'secondary'
   | 'ghost'
-  | 'pagination'
   | 'danger'
-  | 'success';
-type ButtonSize = 'sm' | 'md' | 'lg';
+  | 'danger-confirm';
 
 interface ButtonProps extends React.ComponentPropsWithRef<'button'> {
   variant?: ButtonVariant;
-  size?: ButtonSize;
+  /** Has no effect: every button has one size. Do not write it in new code. */
+  size?: 'sm' | 'md' | 'lg';
   isLoading?: boolean;
   leftIcon?: React.ReactNode;
   rightIcon?: React.ReactNode;
   fullWidth?: boolean;
 }
 
-const variantClasses: Record<ButtonVariant, string> = {
-  primary: 'bg-accent hover:bg-accent-hover text-on-accent border-transparent',
-  secondary:
-    'bg-surface-raised hover:bg-border-theme border border-border-theme text-text-theme-secondary',
-  ghost:
-    'bg-transparent hover:bg-surface-raised/50 text-text-theme-secondary hover:text-text-theme-primary border-transparent',
-  pagination:
-    'bg-surface-base border border-border-theme-subtle text-text-theme-secondary hover:text-text-theme-primary hover:border-border-theme',
-  danger: 'bg-red-600 hover:bg-red-500 text-white border-transparent',
-  success: 'bg-emerald-600 hover:bg-emerald-500 text-white border-transparent',
-};
-
 /**
- * Shared disabled-button style: a solid 1px default border, transparent
- * background, slightly dimmed secondary text, `not-allowed` cursor and no
- * hover change. The outline (about 2.3:1 on a panel) and text (about 6:1) stay
- * legible on navy, while the missing fill keeps it clearly off.
- * Never dashed: a dashed border means "empty slot to fill" in Critical Slots.
+ * Shared disabled style of every button without a fill: a faint solid border,
+ * no fill, dimmed text, `not-allowed` cursor and no hover change. Never
+ * dashed: a dashed border means "empty slot to fill" in Critical Slots.
  * Important modifiers beat variant hovers and the global `button:disabled` fade.
  */
 export const disabledButtonClasses =
-  'disabled:!border disabled:!border-solid disabled:!border-border-theme disabled:!bg-transparent disabled:!text-text-theme-secondary/85 disabled:!opacity-100 disabled:!shadow-none disabled:!cursor-not-allowed';
+  'disabled:!border disabled:!border-solid disabled:!border-border-theme disabled:!bg-transparent disabled:!text-text-theme-secondary/60 disabled:!opacity-100 disabled:!shadow-none disabled:!cursor-not-allowed';
 
-const sizeClasses: Record<ButtonSize, string> = {
-  sm: 'px-3 py-1.5 text-sm min-h-[44px]',
-  md: 'px-4 py-2 text-sm min-h-[44px]',
-  lg: 'px-6 py-3 text-base min-h-[44px]',
+/** A filled button that is off keeps its shape, with the fill dimmed. */
+const disabledFilled =
+  'disabled:!opacity-100 disabled:!shadow-none disabled:!cursor-not-allowed disabled:!text-text-theme-primary/70';
+
+const variantClasses: Record<ButtonVariant, string> = {
+  primary: `bg-accent hover:bg-accent-hover text-on-accent border-transparent disabled:!bg-accent/25 ${disabledFilled}`,
+  secondary: `bg-transparent hover:bg-surface-raised border-border-theme-strong/60 text-text-theme-primary ${disabledButtonClasses}`,
+  ghost:
+    'bg-transparent hover:bg-surface-raised/50 text-text-theme-secondary hover:text-text-theme-primary border-transparent disabled:!bg-transparent disabled:!text-text-theme-secondary/60 disabled:!opacity-100 disabled:!cursor-not-allowed',
+  danger: `bg-transparent hover:bg-red-950/40 border-red-500/60 text-red-400 ${disabledButtonClasses}`,
+  'danger-confirm': `bg-red-600 hover:bg-red-500 text-white border-transparent disabled:!bg-red-600/30 ${disabledFilled}`,
 };
+
+/**
+ * The look of a button, also for a link that stands among buttons. 32 px with
+ * a mouse, 44 px for touch and on a phone-sized screen. `app-button` opts out of the global `button` rule.
+ */
+export function buttonClasses(variant: ButtonVariant = 'secondary'): string {
+  return `app-button inline-flex min-h-[44px] items-center justify-center gap-2 rounded-md border px-3 py-1 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-text-theme-primary focus-visible:ring-offset-2 focus-visible:ring-offset-surface-deep focus-visible:outline-none md:pointer-fine:min-h-8 ${variantClasses[variant]}`;
+}
 
 export function Button({
   children,
   variant = 'secondary',
-  size = 'md',
+  size: _size,
   isLoading = false,
   leftIcon,
   rightIcon,
@@ -65,12 +73,11 @@ export function Button({
   className = '',
   ...props
 }: ButtonProps): React.ReactElement {
-  const baseClasses = `rounded-lg font-medium transition-colors inline-flex items-center justify-center gap-2 ${disabledButtonClasses} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-text-theme-primary focus-visible:ring-offset-2 focus-visible:ring-offset-surface-deep`;
   const widthClass = fullWidth ? 'w-full' : '';
 
   return (
     <button
-      className={`${baseClasses} ${sizeClasses[size]} ${variantClasses[variant]} ${widthClass} ${className}`}
+      className={`${buttonClasses(variant)} ${widthClass} ${className}`}
       disabled={disabled || isLoading}
       {...props}
     >
@@ -101,15 +108,10 @@ export function PaginationButtons({
 
   return (
     <div className="flex items-center justify-center gap-2">
-      <Button
-        variant="pagination"
-        onClick={() => onPageChange(1)}
-        disabled={currentPage === 1}
-      >
+      <Button onClick={() => onPageChange(1)} disabled={currentPage === 1}>
         First
       </Button>
       <Button
-        variant="pagination"
         onClick={() => onPageChange(Math.max(1, currentPage - 1))}
         disabled={currentPage === 1}
       >
@@ -119,14 +121,12 @@ export function PaginationButtons({
         Page {currentPage} of {totalPages}
       </span>
       <Button
-        variant="pagination"
         onClick={() => onPageChange(Math.min(totalPages, currentPage + 1))}
         disabled={currentPage === totalPages}
       >
         Next
       </Button>
       <Button
-        variant="pagination"
         onClick={() => onPageChange(totalPages)}
         disabled={currentPage === totalPages}
       >

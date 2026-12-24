@@ -1,8 +1,8 @@
 import {
   GameEventType,
   GamePhase,
-  IAttacksRevealedPayload,
-  IGameEvent,
+  type IAttacksRevealedPayload,
+  type IGameEvent,
 } from '@/types/gameplay';
 
 import { createEventBase } from './base';

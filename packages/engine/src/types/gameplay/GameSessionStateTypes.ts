@@ -3,6 +3,7 @@
  * Extracted from GameSessionInterfaces.ts to keep focused type modules under the lint line cap.
  */
 
+import type { ActuatorType } from '@/types/construction/MechConfigurationSystem';
 import type { IObjectiveMarker } from '@/types/scenario/ScenarioInterfaces';
 import type { IAerospaceCombatState } from '@/utils/gameplay/aerospace/state';
 import type {
@@ -19,34 +20,31 @@ import type { IInfantryCombatState } from '@/utils/gameplay/infantry/state';
 import type { IProtoMechCombatState } from '@/utils/gameplay/protomech/state';
 import type { VariableRangeMode } from '@/utils/gameplay/quirkModifiers/types';
 
-import { ActuatorType } from '@/types/construction/MechConfigurationSystem';
-
 import type { SPAUnitType } from '../pilot/SPADesignation';
 import type { IBattleArmorCombatState } from './BattleArmorCombatInterfaces';
 import type { CombatLocation } from './CombatLocationTypes';
 import type { IEnvironmentalConditions } from './EnvironmentalConditions';
 import type { IUnitDestroyedPayload } from './GameSessionAttackEvents';
-import type { IRepresentedGroundObjectState } from './GameSessionGroundObjectEvents';
-import type { IGameEvent } from './GameSessionStatusEvents';
-import type { IGameConfig, IGameUnit } from './GameSessionUnitTypes';
-import type { RangedRules } from './HouseRules';
-import type { IVehicleCombatState } from './VehicleCombatInterfaces';
-
-import {
+import type {
   GamePhase,
   GameSide,
   GameStatus,
   LockState,
-  type MoraleLevel,
+  MoraleLevel,
 } from './GameSessionCoreTypes';
-import {
+import type { IRepresentedGroundObjectState } from './GameSessionGroundObjectEvents';
+import type { IGameEvent } from './GameSessionStatusEvents';
+import type { IGameConfig, IGameUnit } from './GameSessionUnitTypes';
+import type {
   Facing,
   IHexCoordinate,
   MovementType,
-  type MovementConversionMode,
+  MovementConversionMode,
   RangeBracket,
 } from './HexGridInterfaces';
-import { PSRTrigger } from './PSRTriggerCodes';
+import type { RangedRules } from './HouseRules';
+import type { PSRTrigger } from './PSRTriggerCodes';
+import type { IVehicleCombatState } from './VehicleCombatInterfaces';
 
 // Component Damage & Combat State Types
 // =============================================================================

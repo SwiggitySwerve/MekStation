@@ -13,20 +13,13 @@ import type { ICampaignActivityDisplayRow } from '@/lib/campaign/activity/campai
 import type { CampaignActivityFeedState } from '@/lib/campaign/hooks/useCampaignActivityFeed';
 import type { ActivityLogCategory } from '@/types/campaign/ActivityLog';
 
+import { KindSign } from '@/components/ui/LogKind';
 import { campaignActivityFeedNotice } from '@/lib/campaign/activity/campaignActivityDisplay';
 import { ACTIVITY_LOG_CATEGORIES } from '@/types/campaign/ActivityLog';
 
+import { CATEGORY_LABELS } from '../campaignLogLine';
+import { CampaignLogRow } from '../CampaignLogRow';
 import { DashboardCard } from './CampaignDashboardCardShell';
-
-const CATEGORY_LABELS: Record<ActivityLogCategory, string> = {
-  battle: 'Battle',
-  personnel: 'Personnel',
-  medical: 'Medical',
-  finances: 'Finances',
-  acquisitions: 'Acquisitions',
-  technical: 'Technical',
-  travel: 'Travel',
-};
 
 export interface IActivityLogCardProps {
   readonly campaignId: string;
@@ -103,20 +96,20 @@ export function ActivityLogCard({
               No {CATEGORY_LABELS[activeCategory].toLowerCase()} entries yet.
             </p>
           ) : (
-            <ul className="text-text-theme-primary mt-3 space-y-1 text-xs">
+            <div className="mt-2">
               {filtered.map((entry) => (
-                <li
+                <CampaignLogRow
                   key={entry.id}
+                  entry={entry}
                   data-testid={`activity-log-entry-${entry.id}`}
-                  className="flex justify-between gap-2"
-                >
-                  <span className="truncate">{entry.message}</span>
-                  <span className="text-text-theme-muted shrink-0 font-mono">
-                    Day {entry.campaignDay}
-                  </span>
-                </li>
+                  result={
+                    <>
+                      <KindSign kind="date" /> {entry.campaignDay}
+                    </>
+                  }
+                />
               ))}
-            </ul>
+            </div>
           )}
         </>
       )}

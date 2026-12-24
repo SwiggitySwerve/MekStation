@@ -6,7 +6,7 @@
 
 import { BATTLEMECH_TONNAGE } from '@/services/construction/constructionConstants';
 import {
-  ArmorTypeEnum,
+  type ArmorTypeEnum,
   getArmorDefinition,
 } from '@/types/construction/ArmorType';
 import { getCockpitDefinition } from '@/types/construction/CockpitType';
