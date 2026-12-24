@@ -88,6 +88,52 @@ function phaseCommitments(
   return { locked, volleyStarted };
 }
 
+/** ProtoMechs of a Point (TWGameManager.java:26394-26410). */
+const POINT_SIZE = 5;
+
+/**
+ * The activations of one side: a unit each, except that the ProtoMechs of a
+ * Point act one after the other in a single activation. A Point is five
+ * ProtoMechs in roster order, whoever of them is left
+ * (TWGameManager.java:2020-2050, 3160-3190).
+ */
+function activationsOf(
+  unitIds: readonly string[],
+  units: Readonly<Record<string, IUnitGameState>>,
+): readonly (readonly string[])[] {
+  const side = units[unitIds[0] ?? '']?.side;
+  const protoMechs = Object.values(units)
+    .filter((unit) => unit.side === side && unit.combatState?.kind === 'proto')
+    .map(({ id }) => id);
+  const activations: string[][] = [];
+  const points = new Map<number, string[]>();
+  for (const id of unitIds) {
+    const place = protoMechs.indexOf(id);
+    const number = Math.floor(place / POINT_SIZE);
+    const point = place < 0 ? undefined : points.get(number);
+    if (point) {
+      point.push(id);
+      continue;
+    }
+    const activation = [id];
+    if (place >= 0) points.set(number, activation);
+    activations.push(activation);
+  }
+  return activations;
+}
+
+/** The two sides' units in the order they act, the leading side first. */
+export function alternatingActivations(
+  leading: readonly string[],
+  replying: readonly string[],
+  units: Readonly<Record<string, IUnitGameState>>,
+): string[] {
+  return alternatingOrder(
+    activationsOf(leading, units),
+    activationsOf(replying, units),
+  ).flat();
+}
+
 /** Eligible actors in alternating order, preserving slots already consumed. */
 export function getPhaseActivationOrder(session: IActivationSource): string[] {
   const { phase, units } = session.currentState;
@@ -113,7 +159,7 @@ export function getPhaseActivationOrder(session: IActivationSource): string[] {
     if (side === firstMover) firstMoverUnits.push(gameUnit.id);
     else if (side === opposingSide) opposingUnits.push(gameUnit.id);
   }
-  const order = alternatingOrder(firstMoverUnits, opposingUnits);
+  const order = alternatingActivations(firstMoverUnits, opposingUnits, units);
   return order.filter((unitId) =>
     isPhaseActivationEligible(units[unitId], phase),
   );
