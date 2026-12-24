@@ -1130,6 +1130,9 @@ async function runLoad(
         writeLiveCampaign(loadedCampaign, 'server');
         restoreRosterProjection(id, migrated.body.rosterProjection);
       }
+      // The campaign is on screen from here on, while the limits below still
+      // load. An edit made in that time is not in the row that was read.
+      const installedEditSeq = get().editSeq;
       // A valid browser cache can predate version-aware repair limits.
       // A guarded command refresh must never write through the live store.
       if (
@@ -1145,9 +1148,13 @@ async function runLoad(
       if (!current()) return false;
       writeCachedCampaignKey(migrated);
       if (!current()) return false;
+      // A co-op copy has no ordinary save to wait for: its session writes.
+      const editedSinceInstall =
+        get().editSeq !== installedEditSeq &&
+        !isCoopCampaign(readLiveCampaign());
       // The bridge excludes server installs. A timer from an earlier edit
       // must also be disarmed before record-loaded acknowledges this row.
-      clearAutoSaveTimer();
+      if (!editedSinceInstall) clearAutoSaveTimer();
       // A commit refresh that read the row this client already holds (a
       // snapshot-authority row, which a co-op command does not move)
       // adopted nothing, so a fold the row lacks is still unsaved (2.3.61).
@@ -1156,7 +1163,7 @@ async function runLoad(
         campaignId: id,
         record: migrated,
         campaign: loadedCampaign,
-        keepsUnsaved: refresh && cacheStands,
+        keepsUnsaved: (refresh && cacheStands) || editedSinceInstall,
       });
       // T1: migrate legacy session-keyed combat states once the roster is
       // restored; an ordinary edit after the load, so autosave persists it.

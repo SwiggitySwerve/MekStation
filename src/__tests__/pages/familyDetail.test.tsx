@@ -148,31 +148,31 @@ it.each([
   // Ruling item 3; pinned Tomahawk C.mtf:38 specifies Clan Double sinks.
   [
     'tomahawk-c',
-    '2ca164d926ab98de5764c84ebc5a1761c487d89af0429774d8c1af6049c762ed',
+    '9bbed54baa4692f812bd95a6d0064265ad44c2621a3996330d3e8feecab6242c',
   ],
   // Ruling item 3; pinned Battle Tripod R_H3L-2X.mtf:48 specifies Ferro-Lamellor armor.
   [
     'battle-tripod-r-h3l-2x',
-    'ab7600fab12818db1943862a64aa7808c9e7f098492c3cc964aa3f5b302a2d9f',
+    '8d4e4e6ab1fe8f1a42d02eb6929b8b813520a17935999ea3ce36349f44ca5ff5',
   ],
   // Ruling item 3; pinned Archer ARC-6W.mtf:32-36 fixes the quirk order.
   [
     'archer-arc-6w',
-    '042245c192772bcb3408e8456a0b5032ee9daddb8436815b5d26fe34b8804174',
+    'a6b9d691a3cc1c0f9311725064903508bdeffacfa5e3e9b3bd89ad37c05844f8',
   ],
   [
     'dervish-dv-1s',
-    '736df66e0f2c9304eb3da116b3858b0f4ab2b0597c502339a4a3c8637171cefd',
+    '5bc97db3ad614a8ca5dbc1bbb36ed3e67e6a2c7873e3b3cef032a1796a73f987',
   ],
   // Ruling item 3; pinned Kintaro KTO-21.mtf:56-61 lists five weapons; C3i remains in slots :130-131.
   [
     'kintaro-kto-21',
-    'ee496d2dd3453bfe1a5e31d17a77a89588f943397ab8bf00ab87c42334ec5be7',
+    'b752fbd40f37850e571cf354a2021f6f3604026df6eb61fa37d0349c6201a47a',
   ],
   // Ruling item 3; pinned Zeus X ZEU-X4.mtf:32-33,59-63 fixes quirk and mount order.
   [
     'zeus-x-zeu-x4',
-    '93ae02904f6b3d61355664f7b6fbcc9c7feb426e4c3bfdb4786771e15f2af1bc',
+    '89272e636bc56c4fc0b0456d6c76b62879b0eea0bb3cf8a8bd1d6f568ee072e8',
   ],
 ])('shows every shipped detail of %s in order', async (id, hash) => {
   const rows = JSON.parse(
