@@ -55,8 +55,9 @@ export interface ICampaignUnitRecord {
  */
 export function battleCondition(
   design: IAdaptedUnit,
-  { name, state, pilotWounds, heat = 0 }: ICampaignUnitRecord,
+  record: ICampaignUnitRecord,
 ): CampaignCondition {
+  const { name, state, pilotWounds } = record;
   const limits = unitMaxStateFromAdapted(state?.unitId ?? design.id, design);
   if (state && deriveRosterReadiness(state, limits) === 'Destroyed')
     throw new Error(`${name} is destroyed and cannot deploy.`);
@@ -64,6 +65,19 @@ export function battleCondition(
   if (staysHome) throw new Error(`${name} cannot deploy. ${staysHome}`);
   if (pilotWounds >= PILOT_DEATH_WOUND_THRESHOLD)
     throw new Error(`The pilot of ${name} is dead and cannot deploy.`);
+  return recordedCondition(design, record);
+}
+
+/**
+ * The record as a battle's opening holds it, without asking whether the unit
+ * may go out. A settlement compares this with the opening of a battle that is
+ * already fought, perhaps from before a rule that would refuse the unit today.
+ */
+export function recordedCondition(
+  design: IAdaptedUnit,
+  { state, pilotWounds, heat = 0 }: Omit<ICampaignUnitRecord, 'name'>,
+): CampaignCondition {
+  const limits = unitMaxStateFromAdapted(state?.unitId ?? design.id, design);
   const armor = pointsLeft(
     limits.maxArmorPerLocation,
     state?.currentArmorPerLocation,
