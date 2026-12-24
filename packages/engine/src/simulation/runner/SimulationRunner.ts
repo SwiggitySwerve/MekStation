@@ -40,6 +40,7 @@ import {
 import {
   checkRunnerCooling,
   checkRunnerSearchlights,
+  searchRunnerMines,
 } from './phases/runnerUnitFall';
 import { runInitiativePhase } from './phases/turnOrder';
 import {
@@ -350,6 +351,7 @@ export class SimulationRunner {
         ),
       };
 
+      currentState = searchRunnerMines(currentState, fallContext, coolingDice);
       currentState = runWithdrawalPhase(currentState, fallContext, settings);
       checkCooling();
 

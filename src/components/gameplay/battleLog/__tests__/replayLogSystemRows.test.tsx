@@ -46,6 +46,7 @@ function seen(...told: readonly [GameEventType, unknown][]): string {
 }
 
 const hex = { q: 4, r: -1 };
+const FOUND_FIELD = { damagePerLeg: 0, hidden: false, revealed: true };
 const hexShot = {
   attackerId: 'p1',
   hex,
@@ -77,6 +78,11 @@ it.each<[GameEventType, unknown, string]>([
     T.MinefieldChanged,
     { operation: 'detonate', hex, sourceUnitId: 'o1' },
     '<mine> 4,-1',
+  ],
+  [
+    T.MinefieldChanged,
+    { operation: 'set', reason: 'detection', hex, minefield: FOUND_FIELD },
+    '<mine> found 4,-1',
   ],
   // Any other change gives no hex: the field may be hidden.
   [T.MinefieldChanged, { operation: 'add', hex }, '<mine> changed'],

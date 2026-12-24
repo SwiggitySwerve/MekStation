@@ -133,6 +133,7 @@
   "packages/engine/src/engine/__tests__/catalogPilotWakeUp.scenario.test.ts",
   "packages/engine/src/engine/__tests__/catalogPlasmaCannon.scenario.test.ts",
   "packages/engine/src/engine/__tests__/catalogPrimitivePpc.scenario.test.ts",
+  "packages/engine/src/engine/__tests__/catalogProbeMines.scenario.test.ts",
   "packages/engine/src/engine/__tests__/catalogProbeWoods.scenario.test.ts",
   "packages/engine/src/engine/__tests__/catalogProneFire.scenario.test.ts",
   "packages/engine/src/engine/__tests__/catalogQuirks.scenario.test.ts",

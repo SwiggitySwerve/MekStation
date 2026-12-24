@@ -243,3 +243,13 @@ it('does not say who laid or found a minefield', () => {
     expect(unitId).toBeUndefined();
   }
 });
+
+it('says where an active probe found a minefield', () => {
+  const { text } = line(GameEventType.MinefieldChanged, {
+    operation: 'set',
+    reason: 'detection',
+    hex: { q: 1, r: 2 },
+    minefield: { damagePerLeg: 0, hidden: false, revealed: true },
+  });
+  expect(text).toBe('Active probe found a minefield at 1,2');
+});

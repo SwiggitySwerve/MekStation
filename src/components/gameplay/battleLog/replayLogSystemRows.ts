@@ -142,12 +142,17 @@ function buildRow(
 ): SystemRow | undefined {
   const actor = unit((event.payload as { unitId?: string }).unitId);
   switch (event.type) {
-    // Only a detonation is public. Laying, finding and clearing mines stays
-    // unspecific so the row cannot give a hidden field away.
+    // Only a detonation and a field a probe revealed are public. Laying and
+    // clearing mines stays unspecific so the row cannot give a hidden field away.
     case GameEventType.MinefieldChanged: {
       const p = event.payload as IMinefieldChangedPayload;
       const exploded =
         p.operation === 'detonate' || p.reason === 'movement_detonation';
+      if (p.reason === 'detection' && p.minefield?.revealed && p.hex)
+        return {
+          icon: 'status',
+          text: `Minefield: found ${p.hex.q},${p.hex.r}`,
+        };
       return exploded && p.hex
         ? {
             icon: 'status',

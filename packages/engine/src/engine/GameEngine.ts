@@ -41,6 +41,7 @@ import { createLocationIndexRollerFromD6 } from '@/utils/gameplay/gameSessionHea
 import { rollSessionStuckRecovery } from '@/utils/gameplay/gameSessionStuckRecovery';
 import { resolveBattleSeed } from '@/utils/gameplay/identitySeed';
 import { layMinefields } from '@/utils/gameplay/minefields/minefieldSetting';
+import { searchForMines } from '@/utils/gameplay/minefields/probeSearch';
 import {
   forcedWithdrawalApplies,
   runMoraleAndWithdrawalPass,
@@ -241,6 +242,7 @@ export class GameEngine {
         d6Roller,
       );
       session = resolveJumpShakeOff(session, { d6Roller, grid });
+      session = searchForMines(session, d6Roller);
       session = checkSearchlights(session, diceRoller);
       if (withdraws) session = runMoraleAndWithdrawalPass(session);
       session = advancePhase(session);
