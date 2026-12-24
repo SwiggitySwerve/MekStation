@@ -6,6 +6,7 @@ import {
   type IGameEvent,
   type IGameState,
   type IHexGrid,
+  type IMovementCapability,
 } from '@/types/gameplay';
 
 import type { IAIPlayer } from '../../ai/IAIPlayer';
@@ -21,7 +22,7 @@ import {
   type IRunnerPhysicalDeclaration,
   resolveRunnerPhysicalAttack,
 } from './physicalAttackTurn';
-import { applyRunnerSwarmDamage } from './swarmTurn';
+import { applyRunnerSwarmDamage, dropRunnerRiders } from './swarmTurn';
 import { createD6Roller, resetPhaseDamage } from './utils';
 import { assignRunnerAMS } from './weaponAttackAMS';
 import { clearRunnerJams } from './weaponAttackJams';
@@ -73,6 +74,8 @@ export function runAttackPhase(options: {
    * on hit) per turn.
    */
   weaponsByUnit?: ReadonlyMap<string, readonly IWeapon[]>;
+  /** Tells which riders fly when a flyer falls. */
+  movementCapabilitiesByUnit?: ReadonlyMap<string, IMovementCapability>;
   /**
    * Per `add-combat-fidelity-suite` Phase 3: per-unit critical-slot
    * manifest, keyed by runner unit id. The runner persists post-crit
@@ -99,6 +102,7 @@ export function runAttackPhase(options: {
     state,
     violations,
     weaponsByUnit,
+    movementCapabilitiesByUnit,
     manifestsByUnit,
     environmentalConditions,
     optionalRules,
@@ -181,11 +185,24 @@ export function runAttackPhase(options: {
     environmentalConditions,
   };
   currentState = clearRunnerJams(currentState, events, gameId, d6Roller);
+  const beforeFire = { currentState, events: [...events] };
   currentState = assignRunnerAMS(currentState, shots).reduce(
     resolveDeclaredWeaponShot,
     currentState,
   );
-  currentState = applyRunnerSwarmDamage(currentState, swarmContext, d6Roller);
+  currentState = dropRunnerRiders(
+    beforeFire,
+    currentState,
+    swarmContext,
+    d6Roller,
+    movementCapabilitiesByUnit,
+  );
+  currentState = applyRunnerSwarmDamage(
+    currentState,
+    swarmContext,
+    d6Roller,
+    movementCapabilitiesByUnit,
+  );
   resolveOrders(false);
   currentState = applyRunnerImplantReactions(
     currentState,

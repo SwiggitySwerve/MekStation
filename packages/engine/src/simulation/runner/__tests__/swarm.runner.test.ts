@@ -22,7 +22,7 @@ import {
   runMovementPhase,
   runPhysicalAttackPhase,
 } from '../phases';
-import { applyRunnerJumpShakeOff } from '../phases/swarmTurn';
+import { applyRunnerJumpShakeOff, dropRunnerRiders } from '../phases/swarmTurn';
 import { runnerConstruction } from '../SimulationRunner.nativeUnits';
 
 /** Every die shows the same face. */
@@ -39,7 +39,10 @@ const SQUAD = 'squad';
 const HOST = 'host';
 
 /** A squad and an Atlas in one hex, and the phases of the simulator. */
-function battle(squad: string) {
+function battle(
+  squad: string,
+  hostFile = 'battlemechs/2-star-league/standard/Atlas AS7-D',
+) {
   const build = (id: string, side: GameSide, file: string) =>
     runnerConstruction({
       runnerUnitId: id,
@@ -48,11 +51,7 @@ function battle(squad: string) {
       fullUnit: readCatalogUnit(file),
     });
   const rider = build(SQUAD, GameSide.Player, squad);
-  const host = build(
-    HOST,
-    GameSide.Opponent,
-    'battlemechs/2-star-league/standard/Atlas AS7-D',
-  );
+  const host = build(HOST, GameSide.Opponent, hostFile);
   const events: IGameEvent[] = [];
   const random = new Loaded(5);
   const context = {
@@ -64,6 +63,10 @@ function battle(squad: string) {
     random,
     grid: createMinimalGrid(8),
     weaponsByUnit: new Map([[SQUAD, rider.weapons]]),
+    movementCapabilitiesByUnit: new Map([
+      [SQUAD, rider.movement],
+      [HOST, host.movement],
+    ]),
   };
   const start: IGameState = {
     gameId: 'swarm',
@@ -104,8 +107,30 @@ function attached(squad: string) {
   return { ...run, state };
 }
 
+/** The squad already on a vehicle. */
+function riding(squad: string, vehicle: string) {
+  const run = battle(squad, vehicle);
+  const rider = run.start.units[SQUAD].combatState;
+  if (rider?.kind !== 'squad') throw new Error('No squad');
+  const state = change(
+    change(run.start, HOST, { swarmedByUnitId: SQUAD }),
+    SQUAD,
+    {
+      combatState: {
+        ...rider,
+        state: { ...rider.state, swarmingUnitId: HOST },
+      },
+    },
+  );
+  return { ...run, state };
+}
+
 /** Its swarm does more than its guns and more than a leg attack. */
 const SWARMER = 'battlearmor/Sylph Battle Armor XR(Sqd4)';
+const JUMPER = 'battlearmor/Elemental Battle Armor [Laser](Sqd5)';
+const WALKER = 'battlearmor/Angerona Scout Suit (Sqd5)';
+const TANK = 'vehicles/Manticore Heavy Tank';
+const VTOL = 'vehicles/Aeron Strike VTOL';
 
 it('attaches in the weapon phase, hits its host next turn and rides along', () => {
   const { of, fire, state } = attached(SWARMER);
@@ -174,4 +199,61 @@ it('lets go when it leaves the battle', () => {
     expect.objectContaining({ cause: 'let_go' }),
   ]);
   expect(swarmHostId(after.units[SQUAD])).toBeUndefined();
+});
+
+it('is shaken off by a tank that spends its move on it', () => {
+  const driven = (face: number) => {
+    const { move, of, random, state } = riding(SWARMER, TANK);
+    random.face = face;
+    const after = move(state);
+    expect(of(GameEventType.MovementDeclared)).toEqual([
+      expect.objectContaining({
+        unitId: HOST,
+        movementType: MovementType.Run,
+        hexesMoved: 0,
+        shakeOffSwarm: true,
+      }),
+    ]);
+    return {
+      attached: swarmHostId(after.units[SQUAD]) !== undefined,
+      left: of(GameEventType.SwarmDismounted),
+    };
+  };
+  expect(driven(6)).toEqual({
+    attached: false,
+    left: [
+      expect.objectContaining({ cause: 'dismount_roll', dismountDamage: 1 }),
+    ],
+  });
+  expect(driven(1)).toEqual({ attached: true, left: [] });
+});
+
+it('falls with a VTOL that the fire brings down, unless it flies', () => {
+  const fallen = (squad: string) => {
+    const { context, of, state } = riding(squad, VTOL);
+    const vtol = state.units[HOST].combatState;
+    if (vtol?.kind !== 'vehicle') throw new Error('No VTOL');
+    const before = change(state, HOST, {
+      combatState: { ...vtol, state: { ...vtol.state, altitude: 3 } },
+    });
+    const { swarmedByUnitId: _cut, ...wreck } = before.units[HOST];
+    const after = dropRunnerRiders(
+      { currentState: before, events: [...context.events] },
+      {
+        ...before,
+        units: { ...before.units, [HOST]: { ...wreck, destroyed: true } },
+      },
+      context,
+      () => 3,
+      context.movementCapabilitiesByUnit,
+    );
+    expect(swarmHostId(after.units[SQUAD])).toBeUndefined();
+    return of(GameEventType.SwarmDismounted);
+  };
+  expect(fallen(JUMPER)).toEqual([
+    expect.objectContaining({ cause: 'target_destroyed', dismountDamage: 0 }),
+  ]);
+  expect(fallen(WALKER)).toEqual([
+    expect.objectContaining({ cause: 'target_destroyed', dismountDamage: 3 }),
+  ]);
 });
