@@ -5,11 +5,13 @@ import type {
   IMotivePenaltyAppliedPayload,
   IMovementDeclaredPayload,
   IMovementInterruptedPayload,
+  IPhysicalAttackResolvedPayload,
   IPilotHitPayload,
   IPSRResolvedPayload,
   ISwarmAttachedPayload,
   ISwarmDamagePayload,
   ISwarmDismountedPayload,
+  IUnitDestroyedPayload,
   IUnitFellPayload,
   IUnitStoodPayload,
   IVehicleImmobilizedPayload,
@@ -52,6 +54,32 @@ interface IRunRow {
 }
 
 /**
+ * Whom the unit's chain whip still held before `index`. Spending movement
+ * points lets go (`releaseChainWhipOnMove`); the move's event does not say so.
+ */
+function whipHeldBefore(
+  events: readonly IGameEvent[],
+  index: number,
+  holderId: string,
+): string | undefined {
+  const gone = new Set<string>();
+  for (let i = index - 1; i >= 0; i--) {
+    const { type, payload } = events[i];
+    if (type === GameEventType.UnitDestroyed)
+      gone.add((payload as IUnitDestroyedPayload).unitId);
+    if (type === GameEventType.MovementDeclared) {
+      const move = payload as IMovementDeclaredPayload;
+      if (move.unitId === holderId && move.mpUsed > 0) return undefined;
+    }
+    if (type !== GameEventType.PhysicalAttackResolved) continue;
+    const melee = payload as IPhysicalAttackResolvedPayload;
+    if (melee.attackerId !== holderId || !melee.chainWhipGrapple) continue;
+    return melee.hit && !gone.has(melee.targetId) ? melee.targetId : undefined;
+  }
+  return undefined;
+}
+
+/**
  * The short row of one event about a move, a check, a vehicle's motive system
  * or a squad on a unit. Nothing for an event without enough to say.
  */
@@ -65,10 +93,17 @@ export function moveRowParts(
     case GameEventType.MovementDeclared: {
       const move = event.payload as IMovementDeclaredPayload;
       if (!finite(move.mpUsed)) return undefined;
+      const freed =
+        move.mpUsed > 0
+          ? whipHeldBefore(events, index, move.unitId)
+          : undefined;
       return {
         icon: 'movement',
         actor: unit(move.unitId),
-        text: movedText(move),
+        text: freed
+          ? `${movedText(move)} · chain whip lets go`
+          : movedText(move),
+        ...(freed && { target: unit(freed) }),
         result: move.mpUsed > 0 ? `${move.mpUsed} MP` : undefined,
       };
     }
