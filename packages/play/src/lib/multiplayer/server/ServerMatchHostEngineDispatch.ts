@@ -195,6 +195,9 @@ const ENGINE_INTENT_HANDLERS: EngineIntentHandlers = {
     const side = intent.side === 'player' ? GameSide.Player : GameSide.Opponent;
     session.concede(side);
   },
+  GmCorrection: (session, intent) => {
+    session.applyGmCorrection(intent.correction);
+  },
 };
 
 function assertDeclarationOpen(

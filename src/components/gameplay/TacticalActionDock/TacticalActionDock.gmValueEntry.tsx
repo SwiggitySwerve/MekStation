@@ -1,6 +1,10 @@
 import React, { useState } from 'react';
 
-import type { IGameSession, IUnitGameState } from '@/types/gameplay';
+import type {
+  IGameSession,
+  ITacticalCommandContext,
+  IUnitGameState,
+} from '@/types/gameplay';
 import type { GmCombatInterventionCorrection } from '@/types/interventions';
 import type { ObjectiveSide } from '@/types/scenario/ScenarioInterfaces';
 
@@ -22,7 +26,13 @@ import { ChoiceField, NumberField, whole } from './TacticalActionDock.gmFields';
 type OnChange = (correction: GmCombatInterventionCorrection) => void;
 
 interface GmValueEntryProps {
-  readonly request: IGmTacticalCommandPreviewRequest;
+  /** The command, and the unit it is about. */
+  readonly request: Pick<IGmTacticalCommandPreviewRequest, 'commandId'> & {
+    readonly ctx: Pick<
+      ITacticalCommandContext,
+      'selectedUnitId' | 'activeUnitId'
+    >;
+  };
   readonly session: IGameSession;
   readonly onChange: OnChange;
 }

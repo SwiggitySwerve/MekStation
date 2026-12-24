@@ -30,6 +30,7 @@ export const MATCH_INTENT_KINDS = {
   Pass: { route: 'engine' },
   AdvancePhase: { route: 'engine' },
   Concede: { route: 'engine' },
+  GmCorrection: { route: 'engine' },
   Eject: { route: 'engine' },
   Withdraw: { route: 'engine' },
   OccupySeat: { route: 'lobby', hostOnly: false, statuses: ['lobby'] },

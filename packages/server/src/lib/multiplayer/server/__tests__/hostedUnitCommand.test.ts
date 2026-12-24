@@ -85,9 +85,10 @@ const takeOver = (by: string, slotId: string) =>
 
 /** Every order that names a unit it acts with. A new kind must be added. */
 const UNIT_ORDERS: {
-  readonly [K in Exclude<EngineIntent['kind'], 'AdvancePhase' | 'Concede'>]: (
-    unitId: string,
-  ) => Extract<EngineIntent, { kind: K }>;
+  readonly [K in Exclude<
+    EngineIntent['kind'],
+    'AdvancePhase' | 'Concede' | 'GmCorrection'
+  >]: (unitId: string) => Extract<EngineIntent, { kind: K }>;
 } = {
   Move: (unitId) => ({
     kind: 'Move',

@@ -451,6 +451,7 @@ export const GAME_INTENT_TYPES = [
   'eject',
   'withdraw',
   'concede',
+  'gmCorrection',
 ] as const;
 
 export type GameIntentType = (typeof GAME_INTENT_TYPES)[number];

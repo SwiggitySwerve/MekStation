@@ -53,7 +53,10 @@ import {
   buildNetworkedTacticalAuthorityProjection,
   extractPlayerSafeCommandResults,
 } from '@/lib/command-screen';
-import { concedeIntent } from '@/lib/multiplayer/gameIntentMap';
+import {
+  concedeIntent,
+  gmCorrectionIntent,
+} from '@/lib/multiplayer/gameIntentMap';
 import { hostedBattleIntent } from '@/lib/multiplayer/hostedBattleIntent';
 import { type NetworkedMovementCapabilities } from '@/lib/multiplayer/hostedMovementPlan';
 import { tacticalCommandAvailability } from '@/lib/multiplayer/tacticalCommandGate';
@@ -85,6 +88,7 @@ import {
 } from './NetworkedGameSurface.actionContext';
 import { markBoardSelection } from './NetworkedGameSurface.boardMarks';
 import { ConcedeControl } from './NetworkedGameSurface.concede';
+import { NetworkedGmCorrection } from './NetworkedGameSurface.gmCorrection';
 import {
   NetworkedGmRewindControls,
   useGmRewindFlow,
@@ -648,7 +652,17 @@ function NetworkedBattle({
             the raw player id - a spectator holding the host's id is still a
             spectator - and the lobby route is their only mount. */}
       {authorityProjection.viewerRole === 'host-gm' && !spectator && (
-        <NetworkedGmRewindControls rewind={rewind} paused={paused} />
+        <>
+          <NetworkedGmRewindControls rewind={rewind} paused={paused} />
+          <NetworkedGmCorrection
+            session={mirrorSession}
+            unitNames={unitNames}
+            paused={paused || status !== 'ready'}
+            onCorrect={(correction) =>
+              onSendGameIntent(gmCorrectionIntent(playerId, correction))
+            }
+          />
+        </>
       )}
 
       <NetworkedCommandResultFeed results={commandResults} />

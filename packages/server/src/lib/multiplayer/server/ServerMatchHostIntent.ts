@@ -636,7 +636,8 @@ async function refuseUnauthorizedCommand(
 /**
  * Refuses a command the caller may not give: an order for a unit someone
  * else commands, a concession for a side they do not play on, and a phase
- * advance from a caller who commands no unit. A mission is conceded only by
+ * advance from a caller who commands no unit. Only the host corrects the
+ * battle, on either side. A mission is conceded only by
  * its host; elsewhere not while a teammate still fights. Before the launch
  * every battle command is refused.
  *
@@ -670,6 +671,10 @@ async function refuseForeignUnitCommand(
 
   const meta = await ctx.store.getMatchMeta(ctx.matchId);
   if (awaitsLaunch(meta)) return refuse('match-not-launched');
+  if (intent.kind === 'GmCorrection')
+    return verifiedPrincipalId === meta.hostPlayerId
+      ? null
+      : refuse('not-host', 'Only the host can correct the battle.');
 
   const actorUnitId = readActorUnitId(intent);
   const unitSide = actorUnitId === null ? undefined : units[actorUnitId]?.side;

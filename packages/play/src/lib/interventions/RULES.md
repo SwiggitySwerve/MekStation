@@ -42,8 +42,9 @@ successful approvals.
 - Public summaries name the unit, never its id, and the dock shows no state
   references.
 - The event carries no reason or note; those stay in the GM ledger.
-- Corrections work only in a battle played on this device. A battle shared with a
-  peer refuses them, and a hosted battle has no GM tools.
+- A hosted battle takes the same corrections as a `GmCorrection` order. The server
+  accepts it from the match host alone, for a unit on either side, and applies it
+  through `applyGmCorrection`. A battle shared with a peer refuses corrections.
 - Attack correction, unit reload and resource grants retain their existing
   unsupported/deferred boundaries. Pure domain projection previews remain
   available to their owning modules; they do not authorize live state edits.
