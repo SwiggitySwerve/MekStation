@@ -26,7 +26,12 @@ interface UseCampaignWizardNavigationOptions {
   campaignName: string;
   startDate: string;
   campaignType: CampaignType;
+  /** Why the chosen units cannot go on, or null. */
+  rosterProblem: string | null;
 }
+
+/** The wizard step where units are chosen. */
+const ROSTER_STEP = 3;
 
 interface UseCampaignWizardNavigationResult {
   currentStep: number;
@@ -48,6 +53,7 @@ interface UseCampaignRosterDraftResult {
     unitRef: string,
     unitSource?: RosterUnitSource,
     sourceVersion?: number,
+    year?: number,
   ) => void;
   handleRemoveUnit: (unitId: string) => void;
   handleAddPilot: () => void;
@@ -60,6 +66,7 @@ export function useCampaignWizardNavigation({
   campaignName,
   startDate,
   campaignType,
+  rosterProblem,
 }: UseCampaignWizardNavigationOptions): UseCampaignWizardNavigationResult {
   const [currentStep, setCurrentStep] = useState(0);
   const [localError, setLocalError] = useState<string | null>(null);
@@ -78,14 +85,23 @@ export function useCampaignWizardNavigation({
     )
       return;
     const problem =
-      currentStep > 0 ? campaignStartProblem(startDate, campaignType) : null;
+      (currentStep > 0
+        ? campaignStartProblem(startDate, campaignType)
+        : null) ?? (currentStep === ROSTER_STEP ? rosterProblem : null);
     if (problem) {
       setLocalError(problem);
       return;
     }
 
     setCurrentStep((previous) => Math.min(previous + 1, stepCount - 1));
-  }, [campaignName, campaignType, currentStep, startDate, stepCount]);
+  }, [
+    campaignName,
+    campaignType,
+    currentStep,
+    rosterProblem,
+    startDate,
+    stepCount,
+  ]);
 
   const handleBack = useCallback(() => {
     setCurrentStep((previous) => Math.max(previous - 1, 0));
@@ -117,6 +133,7 @@ export function useCampaignRosterDraft(): UseCampaignRosterDraftResult {
       unitRef: string,
       unitSource?: RosterUnitSource,
       sourceVersion?: number,
+      year?: number,
     ) => {
       const refusal = customEnrollmentRefusal({
         name: templateName,
@@ -133,6 +150,7 @@ export function useCampaignRosterDraft(): UseCampaignRosterDraftResult {
             id: unitId,
             name: templateName,
             tonnage,
+            year,
             unitRef,
             ...(unitSource ? { unitSource } : {}),
             sourceVersion: pinSourceVersion(sourceVersion),

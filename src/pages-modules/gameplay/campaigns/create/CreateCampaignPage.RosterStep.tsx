@@ -8,7 +8,10 @@ import { listCampaignRosterDesigns } from '@/services/units/listCampaignRosterDe
 
 import type { RosterStepProps } from './CreateCampaignPage.types';
 
-import { getAssignedUnitIdForPilot } from './CreateCampaignPage.utils';
+import {
+  getAssignedUnitIdForPilot,
+  unitYearProblem,
+} from './CreateCampaignPage.utils';
 
 /** Test id kept stable for e2e helpers: `add-unit-light-mech`, etc. */
 function stockTemplateTestId(weightClass: string): string {
@@ -24,9 +27,12 @@ export function RosterStep({
   onAddPilot,
   onRemovePilot,
   onAssignPilot,
+  startDate,
   loadSavedDesignIndex = listCampaignRosterDesigns,
   enrollmentRefusal = null,
 }: RosterStepProps): React.ReactElement {
+  const startYear = Number(startDate.slice(0, 4));
+  const yearProblem = unitYearProblem(selectedUnits, startDate);
   return (
     <CampaignPanel
       title="Configure Roster"
@@ -39,6 +45,7 @@ export function RosterStep({
         </h3>
 
         {enrollmentRefusal ? <Notice>{enrollmentRefusal}</Notice> : null}
+        {yearProblem ? <Notice>{yearProblem}</Notice> : null}
 
         {selectedUnits.length > 0 ? (
           <ul className="space-y-2">
@@ -97,7 +104,9 @@ export function RosterStep({
         </h3>
         {/* Rows, not choice cards: each press adds another copy. */}
         <ul className="grid gap-2 sm:grid-cols-2">
-          {WIZARD_REPRESENTATIVE_UNITS.map((representativeUnit) => (
+          {WIZARD_REPRESENTATIVE_UNITS.filter(
+            ({ year }) => year <= startYear,
+          ).map((representativeUnit) => (
             <CampaignRow
               key={representativeUnit.unitRef}
               level={4}
@@ -124,6 +133,7 @@ export function RosterStep({
                       representativeUnit.unitRef,
                       'canonical',
                       CANONICAL_LIBRARY_SOURCE_VERSION,
+                      representativeUnit.year,
                     )
                   }
                   data-testid={stockTemplateTestId(
@@ -139,8 +149,16 @@ export function RosterStep({
 
         <SavedDesignPicker
           loadSavedDesignIndex={loadSavedDesignIndex}
-          onAdd={(name, tonnage, unitRef, sourceVersion) =>
-            onAddTemplateUnit(name, tonnage, unitRef, 'custom', sourceVersion)
+          latestYear={startYear}
+          onAdd={(name, tonnage, unitRef, sourceVersion, year) =>
+            onAddTemplateUnit(
+              name,
+              tonnage,
+              unitRef,
+              'custom',
+              sourceVersion,
+              year,
+            )
           }
         />
       </div>

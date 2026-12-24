@@ -461,6 +461,7 @@ describe('CreateCampaignPage submit roster persistence', () => {
     const noop = jest.fn();
     render(
       createElement(RosterStep, {
+        startDate: '3025-01-01',
         selectedUnits: [customMech],
         selectedPilots: [],
         pilotAssignments: {},

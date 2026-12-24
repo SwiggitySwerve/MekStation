@@ -41,6 +41,7 @@ import {
   forgetFailedCreation,
   submitCampaignCreation,
 } from './CreateCampaignPage.submit';
+import { unitYearProblem } from './CreateCampaignPage.utils';
 
 const WIZARD_STEPS = ['Basic Info', 'Type', 'Preset', 'Roster', 'Review'];
 
@@ -62,6 +63,7 @@ interface StepContentInput {
     unitRef: string,
     unitSource?: RosterUnitSource,
     sourceVersion?: number,
+    year?: number,
   ) => void;
   onAssignPilot: (unitId: string, pilotId: string) => void;
   onDescriptionChange: (description: string) => void;
@@ -135,6 +137,7 @@ function renderStepContent({
     case 3:
       return (
         <RosterStep
+          startDate={startDate}
           selectedUnits={selectedUnits}
           selectedPilots={selectedPilots}
           pilotAssignments={pilotAssignments}
@@ -246,6 +249,7 @@ export default function CreateCampaignPage(): React.ReactElement {
       campaignName: name,
       startDate,
       campaignType,
+      rosterProblem: unitYearProblem(selectedUnits, startDate),
     });
 
   const selectedPresetDef = useMemo(() => {
