@@ -197,6 +197,8 @@ node --import tsx scripts/miniatures/bodies/build.ts shadowhawk <dir>/Shadow-Haw
 node --import tsx scripts/miniatures/bodies/build.ts stinger <dir>/Stinger-STG-3R.stl <folder with the print>
 node --import tsx scripts/miniatures/bodies/build.ts cyclops <dir>/Cyclops-CP-10-Z.stl <folder with the print>
 node --import tsx scripts/miniatures/bodies/build.ts trebuchet <dir>/Trebuchet-TBT-5N.stl <folder with the print>
+
+node --import tsx scripts/miniatures/bodies/build.ts vulcan <dir>/Vulcan-VL-2T.stl <folder with the print>
 ```
 
 Download these prints yourself and pass their folder to the builder. They are never committed:
