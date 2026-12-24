@@ -709,6 +709,7 @@ describe('game session role and intent contracts', () => {
       'eject',
       'withdraw',
       'concede',
+      'gmCorrection',
     ]);
     expect(isGameIntent(intent)).toBe(true);
     expect(
