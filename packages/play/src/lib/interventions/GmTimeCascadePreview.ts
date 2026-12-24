@@ -1,5 +1,4 @@
 import type { ICampaignDayStores } from '@/lib/campaign/campaignDayStores';
-import type { IDayEvent, IDayProcessor } from '@/lib/campaign/dayPipeline';
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
 import type {
@@ -9,16 +8,12 @@ import type {
   IGmTimeCascadeProjectedEffect,
 } from '@/types/interventions';
 
-import {
-  contractProcessor,
-  createDailyCostsProcessor,
-  createFinancialProcessor,
-  repairProgressProcessor,
-  unitMarketProcessor,
-  personnelMarketProcessor,
-  contractMarketProcessor,
-} from '@/lib/campaign/processors';
+import { rehearseDays, type IDayRehearsal } from '@/lib/campaign/dayRehearsal';
 import { findSystemById } from '@/lib/starmap/loadInnerSphereSeed';
+import {
+  buildStarmapTravelPreview,
+  departForSystem,
+} from '@/lib/starmap/starmapTravelPreview';
 
 import type { CampaignAffectedFamily } from './GmCampaignAffectedFamilies';
 
@@ -26,6 +21,7 @@ import {
   CAMPAIGN_ROOT_FIELDS,
   declareAffectedFamilies,
 } from './GmCampaignAffectedFamilies';
+import { rosterChanges } from './GmTimeJumpEffects';
 
 export interface IGmTimeCascadeProjectedEffectResult {
   readonly effect: IGmTimeCascadeProjectedEffect;
@@ -47,26 +43,11 @@ export interface IGmTimeCascadeProjectedEffectFailure {
   readonly affectedRefs?: readonly string[];
 }
 
-const DAY_MS = 24 * 60 * 60 * 1000;
-
 /**
- * The steps of an ordinary day that a jump repeats, in the order the day runs
- * them. Both cost steps are here because each covers one salary mode and skips
- * the other, so a day is charged once whichever mode the campaign uses.
+ * A jump played on copies (rehearseDays): the ordinary days, after the
+ * ordinary departure when it has a destination. `destinationSystemId` other
+ * than where the company is costs the trip's fee and at least its days.
  */
-const timeCascadeProcessors = (
-  stores: ICampaignDayStores,
-): readonly IDayProcessor[] =>
-  [
-    repairProgressProcessor,
-    contractProcessor,
-    createDailyCostsProcessor(stores),
-    createFinancialProcessor(stores),
-    unitMarketProcessor,
-    personnelMarketProcessor,
-    contractMarketProcessor,
-  ].sort((a, b) => a.phase - b.phase);
-
 export function buildGmTimeCascadeProjectedEffect(
   payload: IGmTimeCascadeInterventionCommandPayload,
   state: IGmTimeCascadeInterventionState,
@@ -123,44 +104,48 @@ export function buildGmTimeCascadeProjectedEffect(
     );
   }
 
-  const generatedAt = correction.generatedAt ?? new Date().toISOString();
-  const initialCampaign = applyTravelDestination(
-    state,
-    correction.destinationSystemId,
-  );
-  const projection = projectDays(
-    initialCampaign,
-    correction.days,
-    generatedAt,
-    stores,
-  );
-  const externalEffects = correction.projectedExternalEffects ?? [];
-  const externalConflicts = buildExternalConflicts(
-    correction.externalEffectRefs,
-    externalEffects,
-  );
-  const explicitConflicts = normalizeConflicts(payload.conflicts);
+  if (state.owedDayWork?.length) {
+    return failure(
+      'time-cascade-day-owed',
+      'The campaign still owes the work of a day the host already advanced. Advance the day once to finish it, then jump.',
+      [campaignFieldRef(state.id, 'owedDayWork')],
+    );
+  }
+
+  const departed = depart(state, correction, stores);
+  if ('code' in departed) return departed;
+  let jump: IDayRehearsal;
+  try {
+    jump = rehearseDays(departed.campaign, correction.days, stores);
+  } catch (error) {
+    return failure(
+      'time-cascade-day-failed',
+      error instanceof Error ? error.message : String(error),
+      [campaignRef(state.id)],
+    );
+  }
+  const people = rosterChanges(state.id, jump.rosterBefore, jump.rosterAfter);
+  const conflicts = normalizeConflicts(payload.conflicts);
   const changedStateRefs = uniqueRefs([
-    ...computeChangedStateRefs(state, projection.campaign),
-    ...externalEffects.map((effect) => effect.ref),
-    ...externalConflicts.flatMap((conflict) => conflict.affectedRefs ?? []),
-    ...explicitConflicts.flatMap((conflict) => conflict.affectedRefs ?? []),
+    ...computeChangedStateRefs(state, jump.campaign),
+    ...people.map((effect) => effect.ref),
+    ...conflicts.flatMap((conflict) => conflict.affectedRefs ?? []),
   ]);
   const summary =
     payload.publicSummary ??
     buildPublicSummary({
       days: correction.days,
       fromDate: state.currentDate.toISOString(),
-      toDate: projection.campaign.currentDate.toISOString(),
+      toDate: jump.campaign.currentDate.toISOString(),
       fromSystemId: state.currentSystemId,
-      toSystemId: projection.campaign.currentSystemId,
+      toSystemId: jump.campaign.currentSystemId,
     });
 
   return {
     affectedFamilies: declareAffectedFamilies(state.id, changedStateRefs),
     summary,
     changedStateRefs,
-    conflicts: [...externalConflicts, ...explicitConflicts],
+    conflicts,
     effect: {
       type: 'gm.campaign.time_cascade_applied',
       domain: 'time',
@@ -168,12 +153,19 @@ export function buildGmTimeCascadeProjectedEffect(
       days: correction.days,
       destinationSystemId: correction.destinationSystemId,
       before: snapshotState(state),
-      after: snapshotState(projection.campaign),
-      afterCampaign: projection.campaign,
-      daySummaries: projection.daySummaries,
-      generatedEvents: projection.events,
+      after: snapshotState(jump.campaign),
+      afterCampaign: jump.campaign,
+      daySummaries: jump.days.map((day, index) => ({
+        dayIndex: index + 1,
+        processedDate: day.date.toISOString(),
+        resultingDate: day.campaign.currentDate.toISOString(),
+        eventCount: day.events.length,
+        eventTypes: uniqueRefs(day.events.map((event) => event.type)),
+        processorsRun: day.processorsRun,
+      })),
+      generatedEvents: jump.days.flatMap((day) => day.events),
       changedStateRefs,
-      externalEffects,
+      externalEffects: people,
       publicSummary: summary,
     },
   };
@@ -187,80 +179,33 @@ export function campaignFieldRef(campaignId: string, field: string): string {
   return `campaign:${campaignId}:${field}`;
 }
 
-function projectDays(
-  campaign: ICampaign,
-  days: number,
-  generatedAt: string,
-  stores: ICampaignDayStores,
-): {
-  readonly campaign: ICampaignWithCommand;
-  readonly daySummaries: IGmTimeCascadeProjectedEffect['daySummaries'];
-  readonly events: readonly IDayEvent[];
-} {
-  const processors = timeCascadeProcessors(stores);
-  let current = campaign as ICampaignWithCommand;
-  const allEvents: IDayEvent[] = [];
-  const daySummaries: IGmTimeCascadeProjectedEffect['daySummaries'][number][] =
-    [];
-
-  for (let dayIndex = 1; dayIndex <= days; dayIndex += 1) {
-    const processedDate = current.currentDate;
-    const processorsRun: string[] = [];
-    const dayEvents: IDayEvent[] = [];
-    let working = current;
-
-    for (const processor of processors) {
-      const result = processor.process(working, processedDate);
-      working = result.campaign as ICampaignWithCommand;
-      dayEvents.push(...result.events);
-      processorsRun.push(processor.id);
-    }
-
-    const resultingDate = new Date(processedDate.getTime() + DAY_MS);
-    current = {
-      ...working,
-      currentDate: resultingDate,
-      updatedAt: generatedAt,
-    };
-
-    allEvents.push(...dayEvents);
-    daySummaries.push({
-      dayIndex,
-      processedDate: processedDate.toISOString(),
-      resultingDate: resultingDate.toISOString(),
-      eventCount: dayEvents.length,
-      eventTypes: uniqueRefs(dayEvents.map((event) => event.type)),
-      processorsRun,
-    });
-  }
-
-  return { campaign: current, daySummaries, events: allEvents };
-}
-
-function applyTravelDestination(
+/** `state` as it leaves for the jump's destination, or why it cannot. */
+function depart(
   state: IGmTimeCascadeInterventionState,
-  destinationSystemId: string | undefined,
-): ICampaignWithCommand {
-  if (!destinationSystemId) return state;
-  return {
-    ...state,
-    currentSystemId: destinationSystemId,
-  };
-}
-
-function buildExternalConflicts(
-  externalRefs: readonly string[] | undefined,
-  externalEffects: readonly { readonly ref: string }[],
-): readonly IGmTimeCascadeInterventionConflictInput[] {
-  const projectedRefs = new Set(externalEffects.map((effect) => effect.ref));
-  return (externalRefs ?? [])
-    .filter((ref) => !projectedRefs.has(ref))
-    .map((ref) => ({
-      code: 'time-cascade-external-effect-unprojected',
-      message: `External time effect "${ref}" requires manual projection before approval.`,
-      affectedRefs: [ref],
-      requiresManualTakeover: true,
-    }));
+  correction: IGmTimeCascadeInterventionCommandPayload['correction'],
+  stores: ICampaignDayStores,
+): { readonly campaign: ICampaign } | IGmTimeCascadeProjectedEffectFailure {
+  const { destinationSystemId, generatedAt, days } = correction;
+  if (!destinationSystemId) return { campaign: state };
+  const trip = buildStarmapTravelPreview(state, destinationSystemId, stores, {
+    generatedAt,
+  });
+  const refs = [campaignFieldRef(state.id, 'currentSystemId')];
+  if (trip.status !== 'ready' || !trip.destinationSystem) {
+    return failure(
+      'time-cascade-trip-blocked',
+      trip.reasons.map((reason) => reason.replace(/^[a-z-]+: /, '')).join(' '),
+      refs,
+    );
+  }
+  if (days < trip.elapsedDays) {
+    return failure(
+      'time-cascade-trip-longer',
+      `The trip to ${trip.destinationSystem.name} takes ${trip.elapsedDays} days. Enter at least that many.`,
+      refs,
+    );
+  }
+  return { campaign: departForSystem(state, trip) };
 }
 
 function normalizeConflicts(
@@ -274,7 +219,7 @@ function normalizeConflicts(
 
 function computeChangedStateRefs(
   before: IGmTimeCascadeInterventionState,
-  after: ICampaignWithCommand,
+  after: ICampaign,
 ): readonly string[] {
   const refs = CAMPAIGN_ROOT_FIELDS.filter(
     (field) =>

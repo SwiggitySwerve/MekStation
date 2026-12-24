@@ -20,7 +20,7 @@ import {
 import { createEquipmentPriceLookup } from '@/lib/unit-cost/priceLookup';
 import { getEquipmentLoader } from '@/services/equipment/EquipmentLoaderService';
 
-import { campaignDayFor } from './campaignDayCommit';
+import { campaignDayFor } from './campaignDayActivity';
 import { ensureCampaignUnitMaxStates } from './campaignUnitMaxStates';
 import { useCampaignRosterStore } from './useCampaignRosterStore';
 import { useCampaignStore as getCampaignStore } from './useCampaignStore';

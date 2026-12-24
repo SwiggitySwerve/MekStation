@@ -36,8 +36,6 @@
  * another writer got there first - the persistence layer's roster, a roster
  * edit made while the save was out - that writer's state is kept.
  */
-import type { StateCreator } from 'zustand';
-
 import type { IActivityLogEntry } from '@/types/campaign/ActivityLog';
 import type { ICampaign, IMission } from '@/types/campaign/Campaign';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
@@ -48,15 +46,12 @@ import type { IPilot } from '@/types/pilot';
 import { usePilotStore } from '@/stores/usePilotStore';
 import { clearUnsavedPilotAwards } from '@/stores/usePilotStore.api';
 
-import type { CampaignStore } from './useCampaignStore.types';
+import type { CampaignGet, CampaignSet } from './useCampaignStore.types';
 
 import { restoreBattleOutcomeState } from './campaignBattleOutcomeState';
 import { useCampaignPersistenceStore } from './useCampaignPersistenceStore';
 import { useCampaignRosterStore } from './useCampaignRosterStore';
 import { persistCampaignRecord } from './useCampaignStore.persistence';
-
-type CampaignSet = Parameters<StateCreator<CampaignStore>>[0];
-type CampaignGet = Parameters<StateCreator<CampaignStore>>[1];
 
 export interface IDayAdvanceSnapshot {
   readonly campaign: ICampaign;

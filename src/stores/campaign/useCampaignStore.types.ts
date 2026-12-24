@@ -1,4 +1,4 @@
-import type { StoreApi } from 'zustand';
+import type { StateCreator, StoreApi } from 'zustand';
 
 import type { DayReport } from '@/lib/campaign/dayAdvancement';
 import type { ICampaignCacheKey } from '@/lib/campaign/persistence/campaignCacheKey';
@@ -11,6 +11,7 @@ import type { ICampaignAuthoritativeState } from '@/types/campaign/CampaignSync'
 import type { ICoopSession } from '@/types/campaign/CoopSession';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
+import type { IGmTimeCascadeProjectedEffect } from '@/types/interventions';
 
 import type { CampaignPendingOutcomeSource } from './campaignBattleOutcomeState';
 import type { ForcesStore } from './useForcesStore';
@@ -142,6 +143,13 @@ export interface CampaignActions {
   saveCampaign: () => MaybePromise<CampaignCommitResult>;
   advanceDay: () => MaybePromise<DayReport | null>;
   advanceDays: (count: number) => MaybePromise<DayReport[] | null>;
+  /**
+   * Play the time jump a game master accepted, as one commit of ordinary
+   * days. Null once it stands, else why it was refused.
+   */
+  jumpTime: (
+    effect: IGmTimeCascadeProjectedEffect,
+  ) => MaybePromise<string | null>;
   getCampaign: () => ICampaign | null;
   updateCampaign: (updates: Partial<ICampaign>) => MaybePromise<void>;
   /**
@@ -198,3 +206,7 @@ export interface CampaignActions {
 }
 
 export type CampaignStore = CampaignState & CampaignActions;
+
+/** The campaign store's own `set` and `get`, as its actions take them. */
+export type CampaignSet = Parameters<StateCreator<CampaignStore>>[0];
+export type CampaignGet = Parameters<StateCreator<CampaignStore>>[1];

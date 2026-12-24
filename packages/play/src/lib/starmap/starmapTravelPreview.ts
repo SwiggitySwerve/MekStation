@@ -15,6 +15,7 @@ import { createFinancialProcessor } from '@/lib/campaign/processors/financialPro
 import { projectDays, sumDailyCosts } from '@/lib/campaign/projectDays';
 import {
   findSystemById,
+  loadInnerSphereSeed,
   resolveSystemId,
 } from '@/lib/starmap/loadInnerSphereSeed';
 import { isTerminalMissionStatus } from '@/types/campaign/enums/MissionStatus';
@@ -64,6 +65,44 @@ const estimateProcessors = (
     createFinancialProcessor(stores),
   ].sort((a, b) => a.phase - b.phase);
 
+/** Jumps and days for `distanceLy`. */
+function tripLength(
+  distanceLy: number,
+  rules: IStarmapTravelRules,
+): { readonly jumpCount: number; readonly elapsedDays: number } {
+  const jumpCount = Math.max(
+    1,
+    Math.ceil(distanceLy / rules.maxJumpDistanceLy),
+  );
+  return {
+    jumpCount,
+    elapsedDays:
+      jumpCount * rules.rechargeDaysPerJump + rules.transitBufferDays,
+  };
+}
+
+/** Every system one travel order reaches from `fromSystemId`, by name. */
+export function travelDestinations(
+  fromSystemId = 'terra',
+  rules: IStarmapTravelRules = DEFAULT_STARMAP_TRAVEL_RULES,
+): readonly {
+  readonly id: string;
+  readonly name: string;
+  readonly days: number;
+}[] {
+  const from = findSystemById(fromSystemId) ?? findSystemById('terra');
+  if (!from) return [];
+  return loadInnerSphereSeed()
+    .systems.filter(({ id }) => id !== from.id)
+    .map((system) => ({
+      system,
+      ...tripLength(distanceBetweenSystems(from, system), rules),
+    }))
+    .filter(({ jumpCount }) => jumpCount <= rules.maxJumpsPerTravelOrder)
+    .map(({ system: { id, name }, elapsedDays: days }) => ({ id, name, days }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
 export function buildStarmapTravelPreview(
   campaign: ICampaign,
   destinationSystemId: string,
@@ -110,10 +149,7 @@ export function buildStarmapTravelPreview(
   }
 
   const distanceLy = distanceBetweenSystems(fallbackFrom, destinationSystem);
-  const jumpCount = Math.max(
-    1,
-    Math.ceil(distanceLy / rules.maxJumpDistanceLy),
-  );
+  const { jumpCount, elapsedDays } = tripLength(distanceLy, rules);
   const routeLegs = buildStarmapRouteLegs({
     fromSystem: fallbackFrom,
     destinationSystem,
@@ -121,8 +157,6 @@ export function buildStarmapTravelPreview(
     distanceLy,
     rules,
   });
-  const elapsedDays =
-    jumpCount * rules.rechargeDaysPerJump + rules.transitBufferDays;
   const arrivalDate = addCampaignDays(
     campaign.currentDate,
     elapsedDays,

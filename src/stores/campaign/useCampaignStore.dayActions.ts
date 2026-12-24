@@ -1,4 +1,5 @@
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
+import type { IGmTimeCascadeProjectedEffect } from '@/types/interventions';
 
 import { toast } from '@/components/shared/Toast';
 import { campaignDay } from '@/lib/campaign/contracts/contractBattles';
@@ -15,18 +16,18 @@ import {
 import { buildStarmapTravelPreview } from '@/lib/starmap/starmapTravelPreview';
 import { ICampaign } from '@/types/campaign/Campaign';
 
-import type { CampaignStore, MaybePromise } from './useCampaignStore.types';
+import type {
+  CampaignGet,
+  CampaignSet,
+  CampaignStore,
+  MaybePromise,
+} from './useCampaignStore.types';
 
-import {
-  advanceDayLocally,
-  isPromiseLike,
-  ONE_DAY,
-  type CampaignGet,
-  type CampaignSet,
-  type ICampaignAdvance,
-} from './campaignDayCommit';
+import { advanceDayLocally, isPromiseLike } from './campaignDayCommit';
+import { ONE_DAY, type ICampaignAdvance } from './campaignDayCompute';
 import { campaignDayStores } from './campaignDayStores';
 import { journeyAdvance } from './campaignJourney';
+import { timeJumpAdvance } from './campaignTimeJump';
 import {
   advanceCoopDayThroughHost,
   coopHostTransport,
@@ -306,6 +307,41 @@ function travelToSystemAction(
     });
 }
 
+/**
+ * Play a game master's accepted time jump: one commit of its days through the
+ * path Advance Day uses (advanceOneDay), so it does what playing them does. A
+ * jump that would differ from the preview, fails or is not saved leaves the
+ * campaign as it was. Null once the jump stands, else why it does not.
+ */
+function jumpTimeAction(
+  set: CampaignSet,
+  get: CampaignGet,
+): CampaignStore['jumpTime'] {
+  return (effect: IGmTimeCascadeProjectedEffect) =>
+    runExclusive<string | null>(
+      set,
+      get,
+      'The clock is already moving.',
+      () => {
+        const { campaign } = get();
+        if (!campaign) return 'No campaign is open.';
+        const settle = (): string | null =>
+          get().campaign?.timeCascadeEvents?.some(
+            ({ interventionId }) => interventionId === effect.interventionId,
+          )
+            ? null
+            : 'The time jump was not applied. Check the campaign date, then generate it again.';
+        const report = advanceOneDay(
+          set,
+          get,
+          loadPilotVault,
+          timeJumpAdvance(get, campaign, effect),
+        );
+        return isPromiseLike(report) ? report.then(settle) : settle();
+      },
+    );
+}
+
 function previewTravelToSystemAction(
   get: CampaignGet,
 ): CampaignStore['previewTravelToSystem'] {
@@ -335,11 +371,16 @@ export function createCampaignDayActions(
   get: CampaignGet,
 ): Pick<
   CampaignStore,
-  'advanceDay' | 'advanceDays' | 'previewTravelToSystem' | 'travelToSystem'
+  | 'advanceDay'
+  | 'advanceDays'
+  | 'jumpTime'
+  | 'previewTravelToSystem'
+  | 'travelToSystem'
 > {
   return {
     advanceDay: advanceDayAction(set, get),
     advanceDays: advanceDaysAction(set, get),
+    jumpTime: jumpTimeAction(set, get),
     previewTravelToSystem: previewTravelToSystemAction(get),
     travelToSystem: travelToSystemAction(set, get),
   };
