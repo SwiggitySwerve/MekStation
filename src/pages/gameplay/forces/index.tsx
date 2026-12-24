@@ -171,16 +171,12 @@ export default function ForceRosterPage(): React.ReactElement {
                   selected={selectedIds.has(force.id)}
                   onSelectedChange={(ticked) => setSelected(force.id, ticked)}
                 >
-                  <Link
-                    prefetch={false}
+                  <ForceCard
+                    force={force}
                     href={`/gameplay/forces/${force.id}`}
-                    onClick={() => selectForce(force.id)}
-                  >
-                    <ForceCard
-                      force={force}
-                      data-testid={`force-card-${force.id}`}
-                    />
-                  </Link>
+                    onOpen={() => selectForce(force.id)}
+                    data-testid={`force-card-${force.id}`}
+                  />
                 </SelectableCard>
               ))}
             </div>

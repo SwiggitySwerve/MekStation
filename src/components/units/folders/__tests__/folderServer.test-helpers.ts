@@ -21,11 +21,12 @@ export function fakeFolder(
   id: string,
   name: string,
   items: ReadonlyArray<readonly [string, string]> = [],
+  parentId: string | null = null,
 ): IFakeFolder {
   return {
     id,
     name,
-    parentId: null,
+    parentId,
     items: items.map(([itemType, itemId]) => ({ itemType, itemId })),
   };
 }
@@ -48,14 +49,21 @@ export function fakeFolderServer(initial: IFakeFolder[]): {
       const [, id, items] = match;
       if (!id) {
         if (method === 'GET') return reply({ folders: server.folders });
-        server.folders.push(fakeFolder('folder-new', body.name));
+        server.folders.push(
+          fakeFolder('folder-new', body.name, [], body.parentId ?? null),
+        );
         return reply({ success: true }, 201);
       }
       const target = server.folders.find((candidate) => candidate.id === id);
       if (!target) return reply({ error: 'Folder not found' }, 404);
       if (!items) {
-        if (method === 'DELETE')
+        if (method === 'PATCH') Object.assign(target, body);
+        if (method === 'DELETE') {
+          // As the repository does: folders inside move up one level.
+          for (const other of server.folders)
+            if (other.parentId === target.id) other.parentId = target.parentId;
           server.folders = server.folders.filter((other) => other !== target);
+        }
         return reply({ success: true });
       }
       if (method === 'GET') return reply({ items: target.items });

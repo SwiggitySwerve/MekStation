@@ -321,6 +321,10 @@ export function normalizeVehicleConfiguration(
     turret: configuredTurret,
     secondaryTurret,
     isTrailer: definition.isTrailer ?? false,
+    extraCrewSeats:
+      unitType === UnitType.SUPPORT_VEHICLE
+        ? 0
+        : (definition.extraCrewSeats ?? 0),
     // BLKTankFile.java:268-270, BLKLargeSupportTankFile.java:188-190,
     // BLKSupportVTOLFile.java:189-191 (MegaMek 48fcb2f64a1b); BLKVTOLFile never
     // reads hasNoControlSystems. Preserve explicit true/false and leave absence

@@ -131,28 +131,37 @@ export function DeleteFolderDialog({
   );
 }
 
-export function AddToFolderDialog({
+/** Asks for one folder from a list: where to file, or where to move to. */
+export function FolderChoiceDialog({
+  title,
+  submitLabel,
+  fieldLabel,
   options,
+  initialValue = options[0]?.value ?? '',
   onSubmit,
   onClose,
 }: {
+  readonly title: string;
+  readonly submitLabel: string;
+  readonly fieldLabel: string;
   readonly options: Array<{ value: string; label: string }>;
-  readonly onSubmit: (folderId: string) => Promise<string | null>;
+  readonly initialValue?: string;
+  readonly onSubmit: (value: string) => Promise<string | null>;
   readonly onClose: () => void;
 }): React.ReactElement {
-  const [folderId, setFolderId] = useState(options[0]?.value ?? '');
+  const [value, setValue] = useState(initialValue);
   return (
     <FolderDialog
-      title="Add To Folder"
-      submitLabel="Add"
-      onSubmit={() => onSubmit(folderId)}
+      title={title}
+      submitLabel={submitLabel}
+      onSubmit={() => onSubmit(value)}
       onClose={onClose}
     >
       <Select
-        label="Folder"
+        label={fieldLabel}
         options={options}
-        value={folderId}
-        onChange={(event) => setFolderId(event.target.value)}
+        value={value}
+        onChange={(event) => setValue(event.target.value)}
       />
     </FolderDialog>
   );

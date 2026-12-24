@@ -32,6 +32,18 @@ export const FOLDER_ITEM_KINDS: Record<
   },
 };
 
+/** "1 design", "2 pilots". */
+export function countedItems(count: number, kind: FolderItemKind): string {
+  const { one, many } = FOLDER_ITEM_KINDS[kind];
+  return `${count} ${count === 1 ? one : many}`;
+}
+
+/** "a", "a and b" or "a, b and c". */
+export function joinWords(words: readonly string[]): string {
+  if (words.length < 2) return words[0] ?? '';
+  return `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`;
+}
+
 /**
  * "designs", "designs and pilots" or "designs, pilots and forces": the kinds a
  * folder holds, the page's own kind first, or that kind alone when it holds
@@ -45,6 +57,5 @@ export function heldKindWords(
   const words = Array.from(new Set(kinds))
     .filter((kind) => held.has(kind))
     .map((kind) => FOLDER_ITEM_KINDS[kind].many);
-  if (words.length < 2) return words[0] ?? FOLDER_ITEM_KINDS[pageKind].many;
-  return `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`;
+  return joinWords(words) || FOLDER_ITEM_KINDS[pageKind].many;
 }
