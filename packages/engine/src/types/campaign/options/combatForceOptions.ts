@@ -1,3 +1,8 @@
+import {
+  CAPPED_EXPLOSIONS,
+  NARC_HELPS_TO_HIT,
+} from '@/constants/scenario/battleSetupRules';
+
 import type { ICampaignOptionMeta } from './campaignOptionMeta';
 
 import { defaults, OptionGroupId } from './campaignOptionMeta';
@@ -78,11 +83,18 @@ export const COMBAT_FORCE_OPTIONS: Record<string, ICampaignOptionMeta> = {
   cappedAmmoExplosions: {
     key: 'cappedAmmoExplosions',
     group: OptionGroupId.Combat,
-    label: 'Capped Ammo Explosions',
-    description:
-      "An explosion inside a 'Mech does at most 20 damage to its structure, 10 with CASE and 1 with CASE II, and wounds the pilot once.",
+    label: CAPPED_EXPLOSIONS.label,
+    description: CAPPED_EXPLOSIONS.description,
     type: 'boolean',
     defaultValue: defaults.cappedAmmoExplosions ?? false,
+  },
+  narcImprovesToHit: {
+    key: 'narcImprovesToHit',
+    group: OptionGroupId.Combat,
+    label: NARC_HELPS_TO_HIT.label,
+    description: NARC_HELPS_TO_HIT.description,
+    type: 'boolean',
+    defaultValue: defaults.narcImprovesToHit ?? false,
   },
   useAtBScenarios: {
     key: 'useAtBScenarios',

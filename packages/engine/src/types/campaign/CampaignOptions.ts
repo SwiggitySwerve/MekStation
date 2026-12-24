@@ -80,6 +80,8 @@ export interface ICampaignOptions {
   readonly playWithoutQuirks?: boolean;
   /** Set to cap what an ammunition explosion does inside a 'Mech. */
   readonly cappedAmmoExplosions?: boolean;
+  /** Set to give missiles at a target with a Narc pod -1 to hit. */
+  readonly narcImprovesToHit?: boolean;
   readonly useAtBScenarios?: boolean;
   readonly difficultyMultiplier?: number;
 

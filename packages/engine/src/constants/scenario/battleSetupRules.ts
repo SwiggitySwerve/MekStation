@@ -4,10 +4,10 @@
  */
 import { CAPPED_AMMO_EXPLOSIONS } from '@/utils/gameplay/ammoTracking/cappedExplosions';
 import { FORCED_WITHDRAWAL } from '@/utils/gameplay/morale/forcedWithdrawalId';
+import { NARC_TO_HIT } from '@/utils/gameplay/narcToHitId';
 import { QUIRKS_OFF } from '@/utils/gameplay/quirkModifiers/battleQuirks';
 import { TURN_LIMIT_BY_DAMAGE } from '@/utils/gameplay/turnLimitOutcome';
 
-/** A hosted match and a campaign offer these two as well. */
 const PLAY_WITHOUT_QUIRKS = {
   id: QUIRKS_OFF,
   label: 'Play Without Quirks',
@@ -15,18 +15,31 @@ const PLAY_WITHOUT_QUIRKS = {
     "Design quirks change nothing in this battle. Without this every unit's quirks apply.",
 } as const;
 
-const CAPPED_EXPLOSIONS = {
+export const CAPPED_EXPLOSIONS = {
   id: CAPPED_AMMO_EXPLOSIONS,
   label: 'Capped Ammo Explosions',
   description:
-    "An explosion inside a 'Mech does at most 20 damage to its structure, 10 with CASE and 1 with CASE II, and wounds the pilot once. The rest blows out armor, at the rear in a torso. Without this the full damage spreads inward and the pilot takes 2 wounds.",
+    "An explosion inside a 'Mech does at most 20 damage to its structure (10 with CASE, 1 with CASE II), blows the rest out through the armor and wounds the pilot once.",
 } as const;
 
-export const HOSTED_BATTLE_RULES = [
-  PLAY_WITHOUT_QUIRKS,
-  CAPPED_EXPLOSIONS,
-] as const;
+export const NARC_HELPS_TO_HIT = {
+  id: NARC_TO_HIT,
+  label: 'Narc Improves To-Hit',
+  description:
+    "Missiles fired directly at a target with your side's Narc pod also get -1 to hit, unless ECM covers the target.",
+} as const;
 
+/**
+ * Rules of the Core rulebook that a player can choose over Total Warfare's.
+ * Every place that offers battle rules lists them under this heading.
+ */
+export const CORE_RULES_HEADING = 'Core Rules';
+export const CORE_RULES = [CAPPED_EXPLOSIONS, NARC_HELPS_TO_HIT] as const;
+
+/** What a hosted match offers besides the Core rules. */
+export const HOSTED_BATTLE_RULES = [PLAY_WITHOUT_QUIRKS] as const;
+
+/** What Quick Game and encounters offer besides the Core rules. */
 export const BATTLE_SETUP_RULES = [
   {
     id: FORCED_WITHDRAWAL,

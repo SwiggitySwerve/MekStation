@@ -21,6 +21,7 @@ import {
   type IGameState,
   GameEventType,
 } from '@/types/gameplay';
+import { NARC_TO_HIT } from '@/utils/gameplay/narcToHitId';
 
 import { resolveSpecialProjectileHit } from '../phases/weaponAttackFiringModes';
 import {
@@ -145,6 +146,34 @@ it('iNARC homing pods apply the source-backed missile to-hit bonus', () => {
     ]),
   );
 });
+
+it.each([
+  [undefined, 0],
+  [[NARC_TO_HIT], -1],
+])(
+  'missiles at a Narc pod with the rules %j change to-hit by %i',
+  (optionalRules, change) => {
+    const lrm = createLRM10();
+    const [clean, narced] = [[], [GameSide.Player]].map((narcedBy) => {
+      const { state, weaponsByUnit } = buildScenario({
+        attackerWeapons: [lrm],
+        targetStateOverride: { narcedBy },
+      });
+      const { events } = runPhaseWithResult({
+        state,
+        weaponsByUnit,
+        botPlayer: new ScriptedAttackAI(lrm.id),
+        random: new SequenceRandom([6, 6, 1, 1]),
+        optionalRules,
+      });
+      return events.find(
+        (event) => event.type === GameEventType.AttackDeclared,
+      )!.payload as IAttackDeclaredPayload;
+    });
+
+    expect(narced.toHitNumber - clean.toHitNumber).toBe(change);
+  },
+);
 
 it('target ECM suppresses source-backed iNARC homing to-hit guidance', () => {
   const lrm = createLRM10();

@@ -155,6 +155,10 @@ export interface IAIUnitState {
     Record<string, import('@/types/gameplay').IAmmoSlotState>
   >;
   readonly iNarcHomingTeams?: readonly string[];
+  /** The teams with a Narc or a homing iNarc pod on it. */
+  readonly narcPodTeams?: readonly string[];
+  /** Its battle plays the Core rule for Narc pods. */
+  readonly narcHelpsToHit?: boolean;
   /** Its Blue Shield is up, which halves PPC hits. */
   readonly blueShieldActive?: boolean;
 

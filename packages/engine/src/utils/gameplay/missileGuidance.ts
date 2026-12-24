@@ -74,6 +74,13 @@ export function narcMarkedTeams(
   });
 }
 
+/** The teams with a Narc or a homing iNarc pod on the unit. */
+export function narcPodTeams(
+  unit: IGameState['units'][string],
+): readonly string[] {
+  return [...narcMarkedTeams(unit), ...iNarcHomingTeams(unit)];
+}
+
 export function hasINarcPodType(
   unit: IGameState['units'][string] | undefined,
   podType: IINarcPodState['podType'],

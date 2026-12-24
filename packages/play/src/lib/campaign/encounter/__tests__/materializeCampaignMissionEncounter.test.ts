@@ -238,6 +238,12 @@ describe('materializeCampaignMissionEncounter', () => {
       ['forced_withdrawal'],
       ['forced_withdrawal', 'capped_ammo_explosions'],
     ],
+    [
+      'gives Narc pods their to-hit bonus in',
+      { narcImprovesToHit: true },
+      ['capped_ammo_explosions'],
+      ['narc_to_hit'],
+    ],
   ])(
     '%s an encounter the mission already has',
     async (_, options, held, wanted) => {

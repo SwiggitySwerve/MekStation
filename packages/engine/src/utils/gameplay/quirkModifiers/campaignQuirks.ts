@@ -8,28 +8,33 @@ import type { ICampaignOptions } from '@/types/campaign/CampaignOptions';
 import { itemAt } from '@/utils/indexed';
 
 import { CAPPED_AMMO_EXPLOSIONS } from '../ammoTracking/cappedExplosions';
+import { NARC_TO_HIT } from '../narcToHitId';
 import { QUIRKS_OFF } from './battleQuirks';
 import { findQuirk, hasQuirk } from './catalog';
 import { getRuggedMaintenanceMultiplier } from './defensiveQuirks';
 
 type QuirkOption = Pick<ICampaignOptions, 'playWithoutQuirks'>;
 
+/** The campaign option that sets each battle rule. */
+const RULE_OF_OPTION = {
+  playWithoutQuirks: QUIRKS_OFF,
+  cappedAmmoExplosions: CAPPED_AMMO_EXPLOSIONS,
+  narcImprovesToHit: NARC_TO_HIT,
+} as const satisfies Partial<Record<keyof ICampaignOptions, string>>;
+
+type RuleOption = keyof typeof RULE_OF_OPTION;
+
 /** The rules a campaign decides for its battles, whatever an encounter holds. */
-export const CAMPAIGN_BATTLE_RULES: readonly string[] = [
-  QUIRKS_OFF,
-  CAPPED_AMMO_EXPLOSIONS,
-];
+export const CAMPAIGN_BATTLE_RULES: readonly string[] =
+  Object.values(RULE_OF_OPTION);
 
 /** The optional rules every battle the campaign starts takes from it. */
 export function campaignOptionalRules(
-  options:
-    | Pick<ICampaignOptions, 'playWithoutQuirks' | 'cappedAmmoExplosions'>
-    | undefined,
+  options: Pick<ICampaignOptions, RuleOption> | undefined,
 ): readonly string[] {
-  return [
-    ...(options?.playWithoutQuirks ? [QUIRKS_OFF] : []),
-    ...(options?.cappedAmmoExplosions ? [CAPPED_AMMO_EXPLOSIONS] : []),
-  ];
+  return Object.entries(RULE_OF_OPTION)
+    .filter(([option]) => options?.[option as RuleOption])
+    .map(([, rule]) => rule);
 }
 
 /** A unit's quirks as this campaign's own rules see them. */

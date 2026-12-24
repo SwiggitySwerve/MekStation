@@ -30,7 +30,10 @@ import type {
 
 import { calculateGroundToAirAltitudeModifier } from '@/utils/gameplay/aerospace/groundToAir';
 import { buildEnvironmentalAttackModifiers } from '@/utils/gameplay/combatProjection.conditions';
-import { iNarcHomingModifier } from '@/utils/gameplay/designatorMarkers';
+import {
+  iNarcHomingModifier,
+  narcPodModifier,
+} from '@/utils/gameplay/designatorMarkers';
 import { isGroundToGroundGameAttack } from '@/utils/gameplay/groundToGround';
 import { calculateLOS } from '@/utils/gameplay/lineOfSight';
 import { strictestApplicableMinimumRange } from '@/utils/gameplay/range';
@@ -175,15 +178,23 @@ function evaluateShot(
   ];
   const altitude = calculateGroundToAirAltitudeModifier(shooter, target);
   if (altitude) modifiers.push(altitude);
-  const homing =
-    weapon &&
-    iNarcHomingModifier({
-      attackerTeamId: ctx.attacker.side,
-      homingTeams: ctx.target.iNarcHomingTeams ?? [],
-      weapon,
-      ammoState: ctx.attacker.ammoState,
+  if (weapon) {
+    const { side, ammoState, narcHelpsToHit = false } = ctx.attacker;
+    const { iNarcHomingTeams = [], narcPodTeams = [] } = ctx.target;
+    const guided = { attackerTeamId: side, weapon, ammoState };
+    const homing = iNarcHomingModifier({
+      ...guided,
+      homingTeams: iNarcHomingTeams,
     });
-  if (homing) modifiers.push(homing);
+    if (homing) modifiers.push(homing);
+    const mark = narcPodModifier({
+      ...guided,
+      markedTeams: narcPodTeams,
+      isIndirect: ctx.usesIndirectFire,
+      ruleOn: narcHelpsToHit,
+    });
+    if (mark) modifiers.push(mark);
+  }
   if (indirect) {
     const terrain = calculateInterveningTerrainModifier(
       indirect.spotterLos?.interveningTerrainEffects ?? [],

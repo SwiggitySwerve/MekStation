@@ -22,7 +22,7 @@ import {
 import { hydrateC3NetworkStateFromGameState } from './c3Network';
 import { airborneTerrainFeaturesFromSession } from './combatAirborneTerrain';
 import { buildC3TargetingOptions } from './combatProjection.conditions';
-import { boardINarcPodModifiers } from './designatorMarkers';
+import { boardNarcPodModifiers } from './designatorMarkers';
 import { isTagShot } from './gameSessionAttackResolution.designators';
 import { isGroundToGroundGameAttack } from './groundToGround';
 import { loadedSemiGuided } from './indirectFireSemiGuided';
@@ -136,11 +136,17 @@ function buildBaseToHit(
   const shotModifiers = [
     ...(groundToAirAltitudeModifier ? [groundToAirAltitudeModifier] : []),
     ...(primaryWeapon
-      ? boardINarcPodModifiers(
+      ? boardNarcPodModifiers(
           context.session.currentState.units,
           context.attackerId,
           context.targetId,
           { id: primaryWeapon.weaponId, name: primaryWeapon.weaponName },
+          {
+            isIndirect:
+              indirectFireResolution?.permitted === true &&
+              indirectFireResolution.isIndirect,
+            optionalRules: context.session.config.optionalRules,
+          },
         )
       : []),
   ];

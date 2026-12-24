@@ -21,7 +21,11 @@ import {
 } from '@/components/multiplayer/CustomRosterFields';
 import { ModeAvailabilityNotice } from '@/components/multiplayer/ModeAvailabilityNotice';
 import { Button, Checkbox, Input, Select } from '@/components/ui';
-import { HOSTED_BATTLE_RULES } from '@/constants/scenario/battleSetupRules';
+import {
+  CORE_RULES,
+  CORE_RULES_HEADING,
+  HOSTED_BATTLE_RULES,
+} from '@/constants/scenario/battleSetupRules';
 import {
   buildMatchUnitBootstrapForCustomRoster,
   buildMatchUnitBootstrapForPreset,
@@ -94,6 +98,24 @@ export function CreateMatchForm(
     DEFAULT_MATCH_ROSTER_PRESET_ID,
   );
   const customRoster = useCustomRoster(layout, rosterMode === 'custom');
+
+  const ruleBox = ({
+    id,
+    label,
+    description,
+  }: (typeof HOSTED_BATTLE_RULES | typeof CORE_RULES)[number]) => (
+    <Checkbox
+      key={id}
+      label={label}
+      description={description}
+      checked={battleRules.includes(id)}
+      onChange={(checked) =>
+        setBattleRules((held) =>
+          checked ? [...held, id] : held.filter((rule) => rule !== id),
+        )
+      }
+    />
+  );
 
   return (
     <form
@@ -218,19 +240,11 @@ export function CreateMatchForm(
           onChange={(e) => setTurnLimit(Number(e.target.value))}
         />
       </div>
-      {HOSTED_BATTLE_RULES.map(({ id, label, description }) => (
-        <Checkbox
-          key={id}
-          label={label}
-          description={description}
-          checked={battleRules.includes(id)}
-          onChange={(checked) =>
-            setBattleRules((held) =>
-              checked ? [...held, id] : held.filter((rule) => rule !== id),
-            )
-          }
-        />
-      ))}
+      {HOSTED_BATTLE_RULES.map(ruleBox)}
+      <h3 className="text-text-theme-primary text-sm font-semibold">
+        {CORE_RULES_HEADING}
+      </h3>
+      {CORE_RULES.map(ruleBox)}
       <Checkbox
         label="Double-blind (fog of war)"
         description="Fog of war is unavailable in multiplayer in this release."

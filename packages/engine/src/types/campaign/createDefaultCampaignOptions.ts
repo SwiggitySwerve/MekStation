@@ -68,6 +68,7 @@ export function createDefaultCampaignOptions(): ICampaignOptions {
     trackAmmunition: true,
     playWithoutQuirks: false,
     cappedAmmoExplosions: false,
+    narcImprovesToHit: false,
 
     maxUnitsPerLance: 4,
     maxLancesPerCompany: 3,

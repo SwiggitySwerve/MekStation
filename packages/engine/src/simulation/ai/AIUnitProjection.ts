@@ -16,7 +16,10 @@ import {
 } from '@/utils/gameplay/gameState/switchedEquipmentState';
 import { standingHeat, workingHeatSinkCapacity } from '@/utils/gameplay/heat';
 import { workingMachineGunArray } from '@/utils/gameplay/machineGunArrays';
-import { iNarcHomingTeams } from '@/utils/gameplay/missileGuidance';
+import {
+  iNarcHomingTeams,
+  narcPodTeams,
+} from '@/utils/gameplay/missileGuidance';
 import { pilotMovementFacts } from '@/utils/gameplay/movement/costContext';
 import { nativeDamageTargetBlockedReason } from '@/utils/gameplay/nativeDamageTarget';
 import { combatComputerCooling } from '@/utils/gameplay/quirkModifiers';
@@ -132,6 +135,9 @@ export function projectAIUnit(
     heat: unit.heat,
     ...(unit.iNarcPods?.length
       ? { iNarcHomingTeams: iNarcHomingTeams(unit) }
+      : {}),
+    ...(unit.iNarcPods?.length || unit.narcedBy?.length
+      ? { narcPodTeams: narcPodTeams(unit) }
       : {}),
     ...(blueShieldActive(unit) ? { blueShieldActive: true } : {}),
     side: unit.side,
