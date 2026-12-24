@@ -28,6 +28,7 @@ export interface IBlkExportIdentity {
   readonly techBase: TechBase;
   readonly rulesLevel: RulesLevel;
   readonly role?: string;
+  readonly source?: string;
   readonly techBaseMode?: TechBaseMode;
   readonly chassisTechBase?: TechBase;
 }
@@ -41,6 +42,8 @@ type IdentityCandidate = Partial<IUnitTechBaseIdentity> & {
   readonly rulesLevel: RulesLevel;
   readonly role?: string;
   readonly metadata?: IUnitMetadata;
+  /** The definition an infantry, battle armor or ProtoMech editor was opened from. */
+  readonly librarySource?: { readonly role?: string; readonly source?: string };
 };
 
 /**
@@ -67,7 +70,8 @@ export function extractBlkIdentity(
     year,
     techBase: unit.techBase,
     rulesLevel: unit.rulesLevel,
-    role: unit.role ?? unit.metadata?.role,
+    role: unit.role ?? unit.metadata?.role ?? unit.librarySource?.role,
+    source: unit.metadata?.source ?? unit.librarySource?.source,
     techBaseMode: unit.techBaseMode,
     chassisTechBase: unit.chassisTechBase,
   };
@@ -148,7 +152,9 @@ export function blkQuirkBlocks(
 }
 
 /**
- * Write the standard BLK preamble and identity header (`BLKFile.java:752-810`).
+ * Write the standard BLK preamble and identity header (`BLKFile.java:752-810`)
+ * and the source book (`:1132-1134`). `includeRole` writes `Undefined` for a
+ * unit without a role; a known role is always written.
  */
 export function writeBlkCommonHeader(
   lines: string[],
@@ -170,9 +176,10 @@ export function writeBlkCommonHeader(
 
   lines.push(tag('year', identity.year.toString()));
   lines.push(tag('type', formatBlkTypeHeader(identity)));
-  if (options.includeRole) {
+  if (identity.role || options.includeRole) {
     lines.push(tag('role', identity.role || 'Undefined'));
   }
+  if (identity.source) lines.push(tag('source', identity.source));
   lines.push('');
 }
 

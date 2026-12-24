@@ -7,47 +7,12 @@ import type { VehicleState } from '@/unit-editor/vehicleState';
 import { VehicleLocation } from '@/types/construction/UnitLocation';
 import { TechBase } from '@/types/enums/TechBase';
 import { battleArmorEquipmentBlock } from '@/utils/construction/battlearmor/sourceEquipment';
-import { parseNativeWeaponQuirkKey } from '@/utils/serialization/weaponQuirkParsing';
-
-import type {
-  ExportableBlkUnit,
-  IBlkExportResult,
-} from './BlkExportServiceCore.types';
 
 import { aerospaceLocationToBlockName } from './BlkExportServiceCore.formatters';
 import { getBlkProtoEquipmentByLocation } from './BlkProtoEquipment';
 
 export function tag(name: string, value: string): string {
   return `<${name}>\n${value}\n</${name}>`;
-}
-
-/**
- * The result with the unit's quirk blocks appended, in the form
- * BLKFile.java:825-849 writes them (MegaMek 48fcb2f64). A weapon quirk saved
- * under a name alone has no location and slot, so it is not written.
- */
-export function withBlkQuirkBlocks(
-  result: IBlkExportResult,
-  unit: ExportableBlkUnit,
-): IBlkExportResult {
-  if (result.content === undefined) return result;
-  const quirks = 'quirks' in unit ? (unit.quirks ?? []) : [];
-  const saved: Readonly<Record<string, readonly string[]>> =
-    ('weaponQuirks' in unit && unit.weaponQuirks) || {};
-  const weaponQuirks = Object.entries(saved).flatMap(([key, names]) =>
-    parseNativeWeaponQuirkKey(key) ? names.map((name) => `${name}:${key}`) : [],
-  );
-  const added = [
-    ...(quirks.length > 0 ? [tag('quirks', quirks.join('\n'))] : []),
-    ...(weaponQuirks.length > 0
-      ? [tag('weaponQuirks', weaponQuirks.join('\n'))]
-      : []),
-  ];
-  if (added.length === 0) return result;
-  return {
-    ...result,
-    content: `${result.content.replace(/\n*$/, '')}\n${added.join('\n')}\n`,
-  };
 }
 
 export function writeLicenseHeader(lines: string[]): void {

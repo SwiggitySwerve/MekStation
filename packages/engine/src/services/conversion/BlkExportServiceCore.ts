@@ -29,18 +29,21 @@ import type { BattleArmorState } from '@/unit-editor/battleArmorState';
 import type { InfantryState } from '@/unit-editor/infantryState';
 import type { ProtoMechState } from '@/unit-editor/protoMechState';
 import type { VehicleState } from '@/unit-editor/vehicleState';
+import type { ICarriedQuirks } from '@/utils/serialization/designQuirks';
 
 import {
   createSingleton,
   type SingletonFactory,
 } from '@/services/core/createSingleton';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { mountedSourceQuirks } from '@/utils/serialization/designQuirks';
 
 import type {
   ExportableBlkUnit,
   IBlkExportResult,
 } from './BlkExportServiceCore.types';
 
+import { blkQuirkBlocks } from './BlkExportCommon';
 import {
   exportVehicle,
   exportAerospace,
@@ -48,11 +51,22 @@ import {
   exportInfantry,
   exportProtoMech,
 } from './BlkExportServiceCore.exporters';
-import { withBlkQuirkBlocks } from './BlkExportServiceCore.writers';
 
 // Re-export leaf types so existing consumers (BlkExportService.ts shim,
 // exporters.ts file, and downstream importers) keep working unchanged.
 export type { ExportableBlkUnit } from './BlkExportServiceCore.types';
+
+/**
+ * The quirks an exported unit has. An infantry, battle armor or ProtoMech editor
+ * holds its file's quirks in `librarySource`; the other units hold their own.
+ */
+function exportedQuirks(unit: ExportableBlkUnit): ICarriedQuirks {
+  if (!('librarySource' in unit)) return unit as ICarriedQuirks;
+  return mountedSourceQuirks(
+    unit.librarySource,
+    'fieldGuns' in unit ? unit.fieldGuns : unit.equipment,
+  );
+}
 
 /**
  * BLK Export Service
@@ -62,7 +76,16 @@ export class BlkExportService {
    * Export unit state or native parsed unit object to BLK format string
    */
   export(unit: ExportableBlkUnit): IBlkExportResult {
-    return withBlkQuirkBlocks(this.exportFamily(unit), unit);
+    const result = this.exportFamily(unit);
+    if (result.content === undefined) return result;
+    const errors: string[] = [];
+    const blocks = blkQuirkBlocks(exportedQuirks(unit), errors);
+    if (errors.length > 0) return { success: false, errors };
+    if (blocks.length === 0) return result;
+    return {
+      ...result,
+      content: [result.content.trimEnd(), '', ...blocks].join('\n'),
+    };
   }
 
   /** The file written by the unit type's own exporter. */

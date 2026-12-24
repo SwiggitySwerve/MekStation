@@ -3,13 +3,6 @@
  * shown final Battle Value.
  */
 
-jest.mock('jspdf', () => ({
-  jsPDF: jest.fn().mockImplementation(() => ({
-    addImage: jest.fn(),
-    save: jest.fn(),
-  })),
-}));
-
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import fs from 'fs';
 import React from 'react';
