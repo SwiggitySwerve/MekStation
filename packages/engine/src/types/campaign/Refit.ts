@@ -1,5 +1,5 @@
 /**
- * Refit Order Model — campaign equipment-swap / variant / chassis refit
+ * Refit Order Model — a changed design for an owned campaign unit
  *
  * An `IRefitOrder` describes a target configuration for an owned campaign
  * unit, modelled on the repair-ticket pipeline: it carries an hour budget
@@ -24,17 +24,18 @@ import type { IUnitMaxState } from './UnitCombatState';
 // =============================================================================
 
 /**
- * Difficulty / scope class of a refit, graded by how disruptive the change
- * is. The classifier (`classifyRefit`) returns the least-disruptive class
- * that covers the diff between the unit's current and target configuration.
- *
- * - `EquipmentSwap` — swap mounted items, same chassis/variant; cheap, fast
- * - `VariantUpgrade` — change armour / heat-sink loadout to a known variant
- *   of the same chassis; moderate cost and time
- * - `ChassisConversion` — structural change (engine, internal structure);
- *   expensive and slow
+ * How big a refit is, as MekHQ grades it: `Omni` for pods only, then A to F.
+ * `refitWork.ts` owns the grading. The last three are from before that; orders
+ * saved with them keep their class, price and time.
  */
 export enum RefitClass {
+  Omni = 'omni',
+  A = 'class-a',
+  B = 'class-b',
+  C = 'class-c',
+  D = 'class-d',
+  E = 'class-e',
+  F = 'class-f',
   EquipmentSwap = 'equipment-swap',
   VariantUpgrade = 'variant-upgrade',
   ChassisConversion = 'chassis-conversion',
@@ -120,10 +121,10 @@ export interface IRefitOrder {
    */
   readonly targetDesign?: IRefitTargetDesign;
 
-  /** Classified scope of the refit. */
+  /** The class of the refit's biggest change. */
   readonly refitClass: RefitClass;
 
-  /** Estimated C-bill cost, fixed at commit time. */
+  /** C-bills for the parts it fits, fixed at commit time. */
   readonly estimatedCost: number;
 
   /** C-bills paid when work was ordered. Absent on orders that were free. */

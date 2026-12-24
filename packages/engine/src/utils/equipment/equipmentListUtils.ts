@@ -14,6 +14,7 @@ export {
   getJumpJetEquipment,
   createJumpJetEquipmentList,
   filterOutJumpJets,
+  resizeJumpJetEquipment,
 } from './jumpJetUtils';
 
 export {

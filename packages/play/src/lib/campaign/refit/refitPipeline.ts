@@ -19,7 +19,7 @@
 
 import type { IAdaptedUnit } from '@/engine/types';
 import type { IPartsInventory } from '@/types/campaign/PartsInventory';
-import type { IRefitOrder } from '@/types/campaign/Refit';
+import type { IRefitOrder, RefitClass } from '@/types/campaign/Refit';
 import type { MechBuildConfig } from '@/utils/construction/constructionRules/types';
 
 import { validateConstruction } from '@/utils/construction/constructionRules/validation';
@@ -28,7 +28,6 @@ import { getEquipmentEntry } from '@/utils/construction/equipmentBV/resolution';
 import { partOrderRefusal } from '../acquisition/orderableParts';
 import { partIdFor } from '../partIdentity';
 import { countParts } from '../partsInventory';
-import { estimateRefit } from './refitEstimator';
 
 // =============================================================================
 // Daily Tech-Hour Budget
@@ -142,45 +141,26 @@ export interface ICreateRefitOrderParams {
   readonly id: string;
   /** The owned campaign unit being refit. */
   readonly unitId: string;
-  /** The unit's current configuration. */
-  readonly currentConfiguration: MechBuildConfig;
   /** The desired target configuration. */
   readonly targetConfiguration: MechBuildConfig;
-  /** The design also differs in something the configurations do not hold. */
-  readonly loadoutChanged?: boolean;
+  readonly refitClass: RefitClass;
+  /** C-bills for the parts it fits, and whole hours of work (`refitWork.ts`). */
+  readonly estimatedCost: number;
+  readonly estimatedHours: number;
   /** Creation timestamp (ISO 8601). */
   readonly createdAt: string;
 }
 
 /**
- * Create a `proposed` refit order with a fixed estimate.
- *
- * The refit class, cost, and hours are computed from the diff between the
- * current and target configurations and fixed on the order — they do not
- * change after creation (design D3). The order starts at `proposed`; it
+ * Create a `proposed` refit order. Its class, cost and hours are fixed here and
+ * do not change afterwards. The order starts at `proposed`; it
  * must pass `advanceRefitOrder` to begin consuming tech-hours.
  *
  * @param params - the order parameters
  * @returns a freshly created `proposed` refit order
  */
 export function createRefitOrder(params: ICreateRefitOrderParams): IRefitOrder {
-  const estimate = estimateRefit(
-    params.currentConfiguration,
-    params.targetConfiguration,
-    params.loadoutChanged,
-  );
-
-  return {
-    id: params.id,
-    unitId: params.unitId,
-    targetConfiguration: params.targetConfiguration,
-    refitClass: estimate.refitClass,
-    estimatedCost: estimate.estimatedCost,
-    estimatedHours: estimate.estimatedHours,
-    hoursCompleted: 0,
-    status: 'proposed',
-    createdAt: params.createdAt,
-  };
+  return { ...params, hoursCompleted: 0, status: 'proposed' };
 }
 
 // =============================================================================

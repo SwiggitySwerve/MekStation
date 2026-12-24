@@ -18,7 +18,10 @@ import {
 } from '@/types/equipment/MiscEquipmentTypes';
 import { generateUUID } from '@/utils/uuid';
 
-import { createConfigurationMountedEquipment } from './configurationMountedEquipment';
+import {
+  createConfigurationMountedEquipment,
+  resizeConfigurationEquipment,
+} from './configurationMountedEquipment';
 import { HEAT_SINK_EQUIPMENT_IDS } from './equipmentConstants';
 
 const HEAT_SINK_FALLBACKS: Record<string, IMiscEquipment> = {
@@ -150,34 +153,17 @@ export function filterOutHeatSinks(
   );
 }
 
-/**
- * The equipment with `externalCount` heat sinks of one type outside the engine.
- * Sinks of that type stay where they are mounted. Too many: those without a
- * place go first, then pod-mounted ones, then the last in the list. Too few:
- * new ones are added without a place. Sinks of another type are replaced.
- */
+/** The equipment with this many heat sinks of one type outside the engine. */
 export function resizeHeatSinkEquipment(
   equipment: readonly IMountedEquipmentInstance[],
   heatSinkType: HeatSinkType,
   externalCount: number,
 ): IMountedEquipmentInstance[] {
-  const id = getHeatSinkEquipmentId(heatSinkType);
-  const goesLater = (sink: IMountedEquipmentInstance) =>
-    !sink.location ? 0 : sink.isOmniPodMounted ? 1 : 2;
-  const same = equipment.filter(({ equipmentId }) => equipmentId === id);
-  const removed = new Set(
-    same
-      .toReversed()
-      .toSorted((a, b) => goesLater(a) - goesLater(b))
-      .slice(0, Math.max(0, same.length - externalCount)),
+  return resizeConfigurationEquipment(
+    equipment,
+    getHeatSinkEquipmentId(heatSinkType),
+    HEAT_SINK_EQUIPMENT_IDS,
+    externalCount,
+    (missing) => createHeatSinkEquipmentList(heatSinkType, missing),
   );
-  const kept = equipment.filter((item) =>
-    item.equipmentId === id
-      ? !removed.has(item)
-      : !HEAT_SINK_EQUIPMENT_IDS.includes(item.equipmentId),
-  );
-  return [
-    ...kept,
-    ...createHeatSinkEquipmentList(heatSinkType, externalCount - same.length),
-  ];
 }

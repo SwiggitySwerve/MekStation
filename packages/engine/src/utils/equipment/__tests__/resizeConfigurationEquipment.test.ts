@@ -1,13 +1,18 @@
-/** Changing heat sinks keeps the ones that stay where they are mounted. */
+/** Changing heat sinks or jump jets keeps the ones that stay mounted. */
 import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
 
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { HeatSinkType } from '@/types/construction/HeatSinkType';
+import { JumpJetType } from '@/utils/construction/movementCalculations';
 
 import {
   createHeatSinkEquipmentList,
   resizeHeatSinkEquipment,
 } from '../heatSinkEquipmentUtils';
+import {
+  createJumpJetEquipmentList,
+  resizeJumpJetEquipment,
+} from '../jumpJetUtils';
 
 const laser = {
   ...createHeatSinkEquipmentList(HeatSinkType.SINGLE, 1)[0]!,
@@ -69,4 +74,20 @@ it('fits new sinks without a place when the type changes', () => {
     'double-heat-sink',
   ]);
   expect(after.slice(1).every(({ location }) => !location)).toBe(true);
+});
+
+it('leaves the jump jets placed the same way', () => {
+  const jets = createJumpJetEquipmentList(50, 3, JumpJetType.STANDARD).map(
+    (jet, slot) => ({
+      ...jet,
+      location: MechLocation.LEFT_TORSO,
+      slots: [slot],
+    }),
+  );
+  const resize = (equipment: IMountedEquipmentInstance[], jumpMP: number) =>
+    resizeJumpJetEquipment(equipment, 50, jumpMP, JumpJetType.STANDARD);
+  const more = resize([laser, ...jets], 5);
+  expect(more.slice(0, 4)).toEqual([laser, ...jets]);
+  expect(more).toHaveLength(6);
+  expect(resize(more, 3)).toEqual([laser, ...jets]);
 });

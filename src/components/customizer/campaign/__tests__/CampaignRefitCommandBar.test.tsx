@@ -20,7 +20,7 @@ import {
   extractMechBuildConfigFromUnitState,
 } from '@/lib/campaign/customizer/campaignCustomizerSession';
 import { loadCampaignRefitDesign } from '@/lib/campaign/customizer/campaignRefitAssignedDesign';
-import { estimateRefit } from '@/lib/campaign/refit/refitEstimator';
+import { refitPartsCost } from '@/lib/campaign/refit/refitParts';
 import { DEFAULT_UNIT_CONFIGURATION } from '@/lib/campaign/refit/unitConfiguration';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
@@ -29,6 +29,7 @@ import {
   quoteRefit,
 } from '@/stores/campaign/campaignRefitActions';
 import { UnitStoreContext, createUnitStore } from '@/stores/useUnitStore';
+import { createDefaultCampaignOptions } from '@/types/campaign/createDefaultCampaignOptions';
 import { RefitClass } from '@/types/campaign/Refit';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { InternalStructureType } from '@/types/construction/InternalStructureType';
@@ -200,7 +201,7 @@ describe('CampaignRefitCommandBar', () => {
     expect(mockCommitRefitOrder).toHaveBeenCalledWith(
       expect.objectContaining({
         unitId: 'campaign-unit-atlas',
-        currentConfiguration: DEFAULT_UNIT_CONFIGURATION,
+        work: expect.objectContaining({ refitClass: RefitClass.C }),
       }),
     );
     await waitFor(() => expect(mockSaveCampaign).toHaveBeenCalledTimes(1));
@@ -445,30 +446,40 @@ describe('CampaignRefitCommandBar loadout changes', () => {
     jest
       .mocked(quoteRefit)
       .mockReset()
-      .mockImplementation((current, target, loadoutChanged) => ({
-        price: estimateRefit(current, target, loadoutChanged).estimatedCost,
+      .mockImplementation((work) => ({
+        price: refitPartsCost(createDefaultCampaignOptions(), work),
       }));
     mockCommitRefitOrder
       .mockReset()
       .mockResolvedValue({ applied: false, reason: 'Stop here.' });
   });
 
-  it('saves a weapon-only change and prices it as changed equipment', async () => {
+  it('saves a weapon-only change, with its price, class and reason', async () => {
     const { store } = renderCommandBar({ opened });
     act(() => {
       store.getState().removeEquipment('left');
-      const id = store.getState().addEquipment({ ...laser, id: 'ppc' });
+      const id = store
+        .getState()
+        .addEquipment({ ...laser, id: 'ppc', name: 'PPC' });
       store.getState().updateEquipmentLocation(id, MechLocation.LEFT_ARM, [4]);
     });
     expect(count()).toHaveTextContent('1 change to this unit');
     expect(screen.getByTestId('campaign-refit-price')).toHaveTextContent(
-      'This refit costs 85,000 C-bills',
+      'This refit costs 200,000 C-bills, paid when you order it.',
+    );
+    expect(screen.getByTestId('campaign-refit-class')).toHaveTextContent(
+      'Class B Refit: field work. It takes 12 hours.Adding PPC to the Left Arm, where something was removed',
     );
     expect(save()).toBeEnabled();
     fireEvent.click(save());
     await waitFor(() =>
       expect(mockCommitRefitOrder).toHaveBeenCalledWith(
-        expect.objectContaining({ loadoutChanged: true }),
+        expect.objectContaining({
+          work: expect.objectContaining({
+            refitClass: RefitClass.B,
+            hours: 12,
+          }),
+        }),
       ),
     );
   });
@@ -516,20 +527,33 @@ describe('CampaignRefitCommandBar loadout changes', () => {
     );
     expect(count()).toHaveTextContent('1 change to this unit');
     expect(screen.getByTestId('campaign-refit-price')).toHaveTextContent(
-      'This refit costs 85,000 C-bills',
+      'This refit is free.',
     );
     expect(save()).toBeEnabled();
   });
 
-  it('keeps the price of a frame-only change, heat sinks and all', () => {
+  it('orders a changed arm actuator like any part', () => {
     const { store } = renderCommandBar({ opened });
-    act(() => store.getState().setHeatSinkCount(12));
+    act(() =>
+      store.getState().setArmActuator(MechLocation.LEFT_ARM, 'hand', false),
+    );
     expect(count()).toHaveTextContent('1 change to this unit');
-    // (25,000 + one field at 60,000) x 3 for a variant upgrade.
-    expect(screen.getByTestId('campaign-refit-price')).toHaveTextContent(
-      'This refit costs 255,000 C-bills',
+    expect(screen.getByTestId('campaign-refit-class')).toHaveTextContent(
+      'Class A Refit: field work. It takes 3 hours.Removing components',
     );
     expect(save()).toBeEnabled();
+  });
+
+  it('refuses a change of quirks alone, and says why', () => {
+    const { store } = renderCommandBar({ opened });
+    act(() => store.setState({ quirks: ['easy_maintain'] }));
+    expect(count()).toHaveTextContent('1 change to this unit');
+    expect(screen.getByTestId('campaign-refit-no-work')).toHaveTextContent(
+      'These changes need no work on the unit: quirks belong to a design',
+    );
+    expect(save()).toBeDisabled();
+    expect(screen.queryByTestId('campaign-refit-price')).toBeNull();
+    expect(screen.queryByTestId('campaign-refit-class')).toBeNull();
   });
 
   it('refuses a design made too heavy by its weapons', () => {
@@ -609,7 +633,7 @@ async function openAtlas() {
   return { opened, store, changes };
 }
 
-const NOTHING = { count: 0, loadoutChanged: false, unplaced: [] };
+const NOTHING = { count: 0, unplaced: [] };
 
 describe('describeRefitChanges on an opened design', () => {
   it('finds nothing whatever the ids and order of the items', async () => {
@@ -629,33 +653,28 @@ describe('describeRefitChanges on an opened design', () => {
       .getState()
       .equipment.find((item) => item.equipmentId === 'medium-laser')!;
     store.getState().removeEquipment(laser.instanceId);
-    expect(changes()).toEqual({
-      count: 1,
-      loadoutChanged: true,
-      unplaced: [],
-    });
+    expect(changes()).toEqual({ count: 1, unplaced: [] });
   });
 
-  it.each([
-    [
-      'heat sinks',
-      (store: ReturnType<typeof createUnitStore>) =>
-        store.getState().setHeatSinkCount(21),
-    ],
-    [
-      'internal structure',
-      (store: ReturnType<typeof createUnitStore>) =>
-        store
-          .getState()
-          .setInternalStructureType(InternalStructureType.ENDO_STEEL_IS),
-    ],
-  ])('leaves a change of %s to its build field', async (_name, edit) => {
+  it('leaves the heat sinks placed when their number goes up and back', async () => {
     const { store, changes } = await openAtlas();
-    edit(store);
+    const { heatSinkCount, setHeatSinkCount } = store.getState();
+    setHeatSinkCount(heatSinkCount + 2);
     expect(changes()).toEqual({
       count: 1,
-      loadoutChanged: false,
-      unplaced: [],
+      unplaced: ['Heat Sink', 'Heat Sink'],
     });
+    setHeatSinkCount(heatSinkCount);
+    expect(changes()).toEqual(NOTHING);
+  });
+
+  it('asks for a place for each slot of a new frame', async () => {
+    const { store, changes } = await openAtlas();
+    store
+      .getState()
+      .setInternalStructureType(InternalStructureType.ENDO_STEEL_IS);
+    const { count, unplaced } = changes();
+    expect(count).toBe(1);
+    expect(unplaced).toHaveLength(14);
   });
 });

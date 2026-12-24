@@ -21,7 +21,7 @@ use its predicates instead of repeating status classifications.
 - Orders from before designs were recorded cannot be finished without guessing
   weapons and armor placement. The day step cancels them with a warning.
 - Work is paid for when it is ordered, in the same campaign change, at the
-  order's estimate under the campaign's price options
+  price of the parts it fits under the campaign's price options
   ([prices](../repair/supplyPrice.ts), [payment](../repair/orderPayment.ts)).
   An order the campaign cannot pay for is refused before its design is saved.
   The order keeps what was paid (`price`); an older order has none.
@@ -40,6 +40,30 @@ use its predicates instead of repeating status classifications.
 - Campaign actions refuse guest writes and stale campaign contexts before
   mutation. Host changes use the existing versioned campaign save path.
   Refits have no dedicated journal intent; no protocol is introduced here.
+
+## Class, time and price
+
+[refitWork](refitWork.ts) compares the unit as it is with its new design and
+answers all three, as MekHQ does (`Refit.java` 544-1137, 1735-1833,
+`RefitClassGrader.java`). An order keeps the answer it was placed with, so a
+later rule never changes a running refit. Orders from before MekHQ's classes
+keep their old class, price and time.
+
+- The class is that of the biggest change. A: parts off, armor. B: a part where
+  another came out, a turned part, the heat sinks inside the engine. C: a part
+  where nothing came out, or moved to another location. D: a part across
+  locations, CASE where there was none, the gyro. E: the engine or the cockpit.
+  F: the internal structure, the myomer, or a fixed part of an Omni. An Omni
+  that changes only pods is a pod swap: 30 minutes for each location.
+- The time is every part's own time, in and out, times the class: 2, 3, 5, 8, 9
+  and 10 for A to F, in whole hours.
+- The price is that of the parts the unit did not have
+  ([refitParts](refitParts.ts)). Taking off, moving and labor are free. Armor
+  is bought only for the points the whole unit gains.
+- Quirks, and other slots inside the same location, need no work. A refit that
+  changes nothing else is refused, as MekHQ grades it as no change.
+- Not taken over: parts in stores are not used for a refit, a refit's
+  difficulty, and the quality a unit loses in a big refit without a kit.
 
 ## Pinned MekHQ
 

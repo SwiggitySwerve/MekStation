@@ -36,6 +36,7 @@ import { sizeRoboticControl } from '@/utils/construction/roboticControl';
 import {
   createJumpJetEquipmentList,
   filterOutJumpJets,
+  resizeJumpJetEquipment,
   createInternalStructureEquipmentList,
   filterOutInternalStructure,
   createArmorEquipmentList,
@@ -270,15 +271,13 @@ export function applyJumpMPChange(
   const maxJump = getMaxJumpMP(walkMP, jumpJetType);
   const clampedJumpMP = Math.max(0, Math.min(newJumpMP, maxJump));
 
-  const nonJumpEquipment = filterOutJumpJets(equipment);
-  const jumpJetEquipment = createJumpJetEquipmentList(
-    tonnage,
-    clampedJumpMP,
-    jumpJetType,
-  );
-
   return {
-    equipment: [...nonJumpEquipment, ...jumpJetEquipment],
+    equipment: resizeJumpJetEquipment(
+      equipment,
+      tonnage,
+      clampedJumpMP,
+      jumpJetType,
+    ),
     jumpMP: clampedJumpMP,
   };
 }
@@ -295,15 +294,13 @@ export function applyJumpJetTypeChange(
   const maxJump = getMaxJumpMP(walkMP, newJumpJetType);
   const clampedJumpMP = Math.min(currentJumpMP, maxJump);
 
-  const nonJumpEquipment = filterOutJumpJets(equipment);
-  const jumpJetEquipment = createJumpJetEquipmentList(
-    tonnage,
-    clampedJumpMP,
-    newJumpJetType,
-  );
-
   return {
-    equipment: [...nonJumpEquipment, ...jumpJetEquipment],
+    equipment: resizeJumpJetEquipment(
+      equipment,
+      tonnage,
+      clampedJumpMP,
+      newJumpJetType,
+    ),
     jumpMP: clampedJumpMP,
   };
 }
