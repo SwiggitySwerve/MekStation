@@ -105,6 +105,7 @@
   "scripts/validate-units/__tests__/validate-bv-vrrp.test.ts": 2180,
   "scripts/__tests__/validate-multiplayer-packaged-socket.test.ts": 3340,
   "scripts/java-reference/__tests__/export.test.ts": 660,
+  "scripts/miniatures/__tests__/bodyBlackjack.test.ts": 1120,
   "scripts/miniatures/__tests__/bodyBuild.test.ts": 10000,
   "scripts/miniatures/__tests__/bodyCyclops.test.ts": 7100,
   "scripts/miniatures/__tests__/bodyHelpers.test.ts": 1500,

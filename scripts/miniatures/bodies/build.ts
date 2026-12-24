@@ -11,6 +11,7 @@ import { dirname } from 'node:path';
 import { hash } from '../digest';
 import { findSourceFiles, type IPinnedInput } from '../sourceFiles';
 import { attachedGroups } from './attach';
+import { blackjack, BLACKJACK_KITS, type Kit } from './blackjack';
 import { cyclops, CYCLOPS_PRINT } from './cyclops';
 import { bounds, isSolid, shells } from './measure';
 import { weldKey, type IPart, type Mesh } from './mesh';
@@ -34,7 +35,26 @@ export const fromPrint = (
   make: (files) => body(readTriangles(readFileSync(files.get(input.sha256)!))),
 });
 
+function blackjackKit(kit: Kit): IBodyEntry {
+  const inputs = BLACKJACK_KITS[kit];
+  return {
+    inputs,
+    make(files) {
+      const [torso, arm, legs] = inputs.map((input) =>
+        readTriangles(readFileSync(files.get(input.sha256)!)),
+      );
+      return blackjack(kit, torso, arm, legs);
+    },
+  };
+}
+
 export const BODIES: Readonly<Record<string, IBodyEntry>> = {
+  ...Object.fromEntries(
+    (Object.keys(BLACKJACK_KITS) as Kit[]).map((kit) => [
+      'blackjack-' + kit,
+      blackjackKit(kit),
+    ]),
+  ),
   shadowhawk: { make: () => shadowHawk() },
   stinger: fromPrint(STINGER_PRINT, stinger),
   cyclops: fromPrint(CYCLOPS_PRINT, cyclops),

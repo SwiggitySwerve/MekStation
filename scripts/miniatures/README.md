@@ -192,12 +192,15 @@ Use separate appearances for different physical weapon kits. The Panther gun num
 A body that MekStation models itself lives in `scripts/miniatures/bodies/`: one folder per chassis for its shape, with the shared solids, shapes and checks beside it. Build one from the repository root:
 
 ```
+node --import tsx scripts/miniatures/bodies/build.ts blackjack-bj-1 <dir>/Blackjack-BJ-1.stl <folder with the kit>
 node --import tsx scripts/miniatures/bodies/build.ts shadowhawk <dir>/Shadow-Hawk-SHD-2H.stl
 node --import tsx scripts/miniatures/bodies/build.ts stinger <dir>/Stinger-STG-3R.stl <folder with the print>
 node --import tsx scripts/miniatures/bodies/build.ts cyclops <dir>/Cyclops-CP-10-Z.stl <folder with the print>
 ```
 
 The Stinger uses `B-StinJaRest.stl` from UnrestedGuy’s [Stinger Battlemech](https://www.thingiverse.com/thing:7310347), licensed under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). Download the print separately and pass its folder to the builder.
+
+For the 45-ton Blackjack, use the repaired files from [MiniHulkMechs’ BattleTech Blackjack Collection](https://www.thingiverse.com/thing:7053742) ([CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)). The [kit list](bodies/blackjack/kits.ts) pins the torso, right arm and static legs for each version. Replace `bj-1` in the command with `bj-1db`, `bj-1dc`, `bj-1x`, `bj-2`, `bj-2r`, `bj-3`, `bj-4` or `bj-5` and give each print its own output file. The builder measures the sockets before mirroring the arm, adds armour and separates the weapons and joints.
 
 The same source writes the same bytes. Before it writes anything, the build reads the parts back as the gallery will and refuses the body when:
 
