@@ -377,7 +377,13 @@ async function expectDemoSource(view: Page, total: number) {
   ).toBe(true);
   const clear = source.getByRole('button', { name: 'Clear demo replay' });
   const bounds = await clear.boundingBox();
-  expect(Math.min(bounds!.width, bounds!.height)).toBeGreaterThanOrEqual(44);
+  // One button size: 32 px with a mouse, 44 px for touch (UI.RULES.md).
+  const touch = await view.evaluate(
+    () => matchMedia('(pointer: coarse)').matches,
+  );
+  expect(Math.min(bounds!.width, bounds!.height)).toBeGreaterThanOrEqual(
+    touch ? 44 : 32,
+  );
 }
 
 test.describe('Demo Replay @game', () => {
