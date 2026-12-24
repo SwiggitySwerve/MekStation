@@ -6,8 +6,6 @@
 
 import type { MechCrewRole, MechCrewType } from '../pilot/MechCrewType';
 
-import { MechLocation } from '../construction/CriticalSlotAllocation';
-import { LOCATION_ABBREVIATION_MAP } from '../construction/MechConfigurationSystem';
 export type {
   RecordSheetVehicleMotionType,
   RecordSheetVehicleTurretConfig,
@@ -260,48 +258,6 @@ export interface IRect {
   readonly width: number;
   readonly height: number;
 }
-
-/**
- * All mech locations for abbreviation mapping
- * Includes biped, quad, tripod, and aerospace locations
- */
-const ALL_MECH_LOCATIONS: MechLocation[] = [
-  MechLocation.HEAD,
-  MechLocation.CENTER_TORSO,
-  MechLocation.LEFT_TORSO,
-  MechLocation.RIGHT_TORSO,
-  MechLocation.LEFT_ARM,
-  MechLocation.RIGHT_ARM,
-  MechLocation.LEFT_LEG,
-  MechLocation.RIGHT_LEG,
-  MechLocation.CENTER_LEG, // Tripod
-  MechLocation.FRONT_LEFT_LEG, // Quad
-  MechLocation.FRONT_RIGHT_LEG, // Quad
-  MechLocation.REAR_LEFT_LEG, // Quad
-  MechLocation.REAR_RIGHT_LEG, // Quad
-  MechLocation.NOSE, // LAM/Aerospace
-  MechLocation.LEFT_WING, // LAM/Aerospace
-  MechLocation.RIGHT_WING, // LAM/Aerospace
-  MechLocation.AFT, // LAM/Aerospace
-  MechLocation.FUSELAGE, // LAM/Aerospace
-];
-
-/**
- * Location abbreviation mapping (all mech types for record sheets)
- *
- * @see LOCATION_ABBREVIATION_MAP in MechConfigurationSystem for full mapping
- */
-export const LOCATION_ABBREVIATIONS: Record<string, string> &
-  Record<MechLocation, string> = { ...LOCATION_ABBREVIATION_MAP };
-
-/**
- * Location display names (all mech types for record sheets)
- *
- * Note: MechLocation enum values are already display names (e.g., 'Left Arm')
- */
-export const LOCATION_NAMES: Record<string, string> = Object.fromEntries(
-  ALL_MECH_LOCATIONS.map((loc) => [loc, loc]),
-);
 
 /**
  * Options for PDF export

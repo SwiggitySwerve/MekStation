@@ -5,13 +5,13 @@
  */
 
 import { LOCATION_SLOT_COUNTS } from '@/types/construction/CriticalSlotAllocation';
+import { LOCATION_ABBREVIATION_MAP } from '@/types/construction/MechConfigurationSystem';
 import {
   type IRecordSheetHeader,
   type IRecordSheetMovement,
   type IRecordSheetHeatSinks,
   type ILocationCriticals,
   type IRecordSheetCriticalSlot,
-  LOCATION_ABBREVIATIONS,
 } from '@/types/printing';
 import { composeUnitName } from '@/utils/unit/composeUnitName';
 
@@ -178,7 +178,7 @@ export function extractCriticals(
 
     return {
       location: loc,
-      abbreviation: LOCATION_ABBREVIATIONS[loc],
+      abbreviation: LOCATION_ABBREVIATION_MAP[loc],
       slots,
     };
   });

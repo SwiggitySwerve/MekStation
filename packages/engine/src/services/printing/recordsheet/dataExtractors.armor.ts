@@ -1,10 +1,7 @@
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { STRUCTURE_POINTS_TABLE } from '@/types/construction/InternalStructureType';
-import {
-  type IRecordSheetArmor,
-  type ILocationArmor,
-  LOCATION_ABBREVIATIONS,
-} from '@/types/printing';
+import { LOCATION_ABBREVIATION_MAP } from '@/types/construction/MechConfigurationSystem';
+import { type IRecordSheetArmor, type ILocationArmor } from '@/types/printing';
 import { getMaxHeadArmor } from '@/utils/construction/armorCalculations/limits';
 
 import type { IUnitConfig } from './types';
@@ -21,14 +18,14 @@ export function extractArmor(unit: IUnitConfig): IRecordSheetArmor {
   const baseLocations: ILocationArmor[] = [
     {
       location: MechLocation.HEAD,
-      abbreviation: LOCATION_ABBREVIATIONS[MechLocation.HEAD],
+      abbreviation: LOCATION_ABBREVIATION_MAP[MechLocation.HEAD],
       current: armor.allocation.head,
       // MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587, TestMek.java:685-692, Mek.java:7167-7169.
       maximum: getMaxHeadArmor(tonnage),
     },
     {
       location: MechLocation.CENTER_TORSO,
-      abbreviation: LOCATION_ABBREVIATIONS[MechLocation.CENTER_TORSO],
+      abbreviation: LOCATION_ABBREVIATION_MAP[MechLocation.CENTER_TORSO],
       current: armor.allocation.centerTorso,
       maximum: structurePoints.centerTorso * 2,
       rear: armor.allocation.centerTorsoRear,
@@ -36,7 +33,7 @@ export function extractArmor(unit: IUnitConfig): IRecordSheetArmor {
     },
     {
       location: MechLocation.LEFT_TORSO,
-      abbreviation: LOCATION_ABBREVIATIONS[MechLocation.LEFT_TORSO],
+      abbreviation: LOCATION_ABBREVIATION_MAP[MechLocation.LEFT_TORSO],
       current: armor.allocation.leftTorso,
       maximum: structurePoints.sideTorso * 2,
       rear: armor.allocation.leftTorsoRear,
@@ -44,7 +41,7 @@ export function extractArmor(unit: IUnitConfig): IRecordSheetArmor {
     },
     {
       location: MechLocation.RIGHT_TORSO,
-      abbreviation: LOCATION_ABBREVIATIONS[MechLocation.RIGHT_TORSO],
+      abbreviation: LOCATION_ABBREVIATION_MAP[MechLocation.RIGHT_TORSO],
       current: armor.allocation.rightTorso,
       maximum: structurePoints.sideTorso * 2,
       rear: armor.allocation.rightTorsoRear,
@@ -85,31 +82,31 @@ export function extractArmor(unit: IUnitConfig): IRecordSheetArmor {
     limbLocations = [
       {
         location: MechLocation.LEFT_ARM,
-        abbreviation: LOCATION_ABBREVIATIONS[MechLocation.LEFT_ARM],
+        abbreviation: LOCATION_ABBREVIATION_MAP[MechLocation.LEFT_ARM],
         current: armor.allocation.leftArm,
         maximum: structurePoints.arm * 2,
       },
       {
         location: MechLocation.RIGHT_ARM,
-        abbreviation: LOCATION_ABBREVIATIONS[MechLocation.RIGHT_ARM],
+        abbreviation: LOCATION_ABBREVIATION_MAP[MechLocation.RIGHT_ARM],
         current: armor.allocation.rightArm,
         maximum: structurePoints.arm * 2,
       },
       {
         location: MechLocation.LEFT_LEG,
-        abbreviation: LOCATION_ABBREVIATIONS[MechLocation.LEFT_LEG],
+        abbreviation: LOCATION_ABBREVIATION_MAP[MechLocation.LEFT_LEG],
         current: armor.allocation.leftLeg,
         maximum: structurePoints.leg * 2,
       },
       {
         location: MechLocation.RIGHT_LEG,
-        abbreviation: LOCATION_ABBREVIATIONS[MechLocation.RIGHT_LEG],
+        abbreviation: LOCATION_ABBREVIATION_MAP[MechLocation.RIGHT_LEG],
         current: armor.allocation.rightLeg,
         maximum: structurePoints.leg * 2,
       },
       {
         location: MechLocation.CENTER_LEG,
-        abbreviation: LOCATION_ABBREVIATIONS[MechLocation.CENTER_LEG],
+        abbreviation: LOCATION_ABBREVIATION_MAP[MechLocation.CENTER_LEG],
         current: armor.allocation.centerLeg ?? 0,
         maximum: structurePoints.leg * 2,
       },
@@ -118,25 +115,25 @@ export function extractArmor(unit: IUnitConfig): IRecordSheetArmor {
     limbLocations = [
       {
         location: MechLocation.LEFT_ARM,
-        abbreviation: LOCATION_ABBREVIATIONS[MechLocation.LEFT_ARM],
+        abbreviation: LOCATION_ABBREVIATION_MAP[MechLocation.LEFT_ARM],
         current: armor.allocation.leftArm,
         maximum: structurePoints.arm * 2,
       },
       {
         location: MechLocation.RIGHT_ARM,
-        abbreviation: LOCATION_ABBREVIATIONS[MechLocation.RIGHT_ARM],
+        abbreviation: LOCATION_ABBREVIATION_MAP[MechLocation.RIGHT_ARM],
         current: armor.allocation.rightArm,
         maximum: structurePoints.arm * 2,
       },
       {
         location: MechLocation.LEFT_LEG,
-        abbreviation: LOCATION_ABBREVIATIONS[MechLocation.LEFT_LEG],
+        abbreviation: LOCATION_ABBREVIATION_MAP[MechLocation.LEFT_LEG],
         current: armor.allocation.leftLeg,
         maximum: structurePoints.leg * 2,
       },
       {
         location: MechLocation.RIGHT_LEG,
-        abbreviation: LOCATION_ABBREVIATIONS[MechLocation.RIGHT_LEG],
+        abbreviation: LOCATION_ABBREVIATION_MAP[MechLocation.RIGHT_LEG],
         current: armor.allocation.rightLeg,
         maximum: structurePoints.leg * 2,
       },
@@ -147,7 +144,7 @@ export function extractArmor(unit: IUnitConfig): IRecordSheetArmor {
     const points = frankenLocationPoints(unit, entry.abbreviation);
     // The head's limit does not follow from its structure.
     return points === undefined ||
-      entry.abbreviation === LOCATION_ABBREVIATIONS[MechLocation.HEAD]
+      entry.abbreviation === LOCATION_ABBREVIATION_MAP[MechLocation.HEAD]
       ? entry
       : {
           ...entry,
