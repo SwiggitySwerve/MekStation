@@ -140,9 +140,6 @@ export const ICON_ARTWORK = [
   'src/components/gameplay/terrain/',
   'src/components/ui/AppIcon.tsx',
   'src/components/ui/SvgIcon.tsx',
-  // Waiting for the shared log part; take these off when it lands.
-  'src/components/audit/timeline/',
-  'src/pages/audit/timeline.tsx',
 ];
 
 const OWN_DRAWING_RE = /<(?:svg|SvgIcon)\b|createElement\(\s*['"]svg['"]/;
