@@ -36,7 +36,9 @@ The first entry names the game's version, rules, catalog fingerprint, GM and pla
 - There is no second list. The proof stands in the same row as the event, in the match database, and is written in the same transaction. The first entry has its own small table, because putting it into the first event would change every replay. _Where:_ `DurableMatchStore.record.ts` and `matchRecord.ts` in `packages/server/src/lib/multiplayer/server/`.
 - The record starts when the match leaves its lobby, because the players can change until then.
 - A rewind moves the old entries and their proofs aside. The new ones continue from the last entry that stayed.
-- After a restart the server checks the record before it opens the match. A match with a missing, moved, changed or added entry stays closed, and the message names the entry. Reaching another state than the recorded one is only logged, because a newer build may keep more about a unit.
+- After a restart the server checks the record before it opens the match. A match with a missing, moved, changed or added entry stays closed. The server's log names the entry; the player reads only that the history is damaged. A finished battle with a damaged record stays stored, but gives no result to its campaign. Reaching another state than the recorded one is only logged, because a newer build may keep more about a unit.
+- Every signature is checked, not only the last. The chain covers the events, but the fingerprint of a state is covered only by the signature of its own entry.
+- Keeping the record costs about half a millisecond for each event, next to the 0.1 to 0.2 ms of saving it. Checking takes about 0.13 ms for each event: 0.4 seconds for a battle of 24 units and 3,300 events. That happens at a restart for running battles, and when a finished co-op battle is read. Most of it is the signatures. Reading only the units that changed keeps the state fingerprint cheap; reading all of them took 6 ms. Measured on 23 December 2026 on a busy machine.
 - The rules fingerprint covers the source of `packages/engine`, the catalog fingerprint the files in `public/data`. Both are set when the app is built, so two builds of the same source agree.
 - The key belongs to the computer, not to a person. A person's identity key is locked with a password, so a server could not sign with it by itself. It is an Ed25519 key in the match database; Export Data leaves it out and an import keeps the computer's own.
 - The state fingerprint today covers what the GM knows, sealed choices included. It must not go to a player as it is: a player could try all choices until the fingerprint fits.
@@ -117,6 +119,7 @@ Battles from before step 1 stay readable as they are and are never signed afterw
 - The server must answer the local network, and only people with the code. Today it answers only its own computer.
 - Send the first entry, fingerprints and signatures to the players' devices and check them there. In a browser on plain `http` this needs the small library named above.
 - Decide which device's key leads a game, and show it when a player joins. Today an entry signed by another key is accepted if the signature is right.
+- Tell the players which entry is damaged, and offer them the intact part. Today only the server's log says it.
 - An entry that says "continued by another device or build", and one that says "rewound". Today only the signer changes, and a rewind is kept outside the record.
 - A state fingerprint without sealed choices, or one that is sent only after they are shown.
 - Refuse a device that does not name its rules. Today it is let in, because older clients do not send them.
