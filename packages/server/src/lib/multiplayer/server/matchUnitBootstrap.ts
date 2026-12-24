@@ -27,7 +27,6 @@ import {
   isCustomCombatUnitRef,
 } from '@/engine/InteractiveSession.recovery';
 import { battleCondition } from '@/lib/campaign/battle/battleCondition';
-import { WIZARD_REPRESENTATIVE_UNITS } from '@/lib/campaign/wizard/representativeUnits';
 import { buildMatchRoster } from '@/lib/multiplayer/matchRoster';
 import {
   buildHostGameUnitFromAdapted,
@@ -192,15 +191,12 @@ async function adaptBootstrapUnit(
   };
 }
 
-/** A co-op mission's opponents are stock designs stored without a name. */
+/** A co-op mission's opponents are stored without a name. */
 function opponentName(
-  { unitRef }: IMatchUnitBootstrapEntry,
+  entry: IMatchUnitBootstrapEntry,
   { name }: IGameUnit,
 ): string {
-  return (
-    WIZARD_REPRESENTATIVE_UNITS.find((design) => design.unitRef === unitRef)
-      ?.unitName ?? name
-  );
+  return nameMatchUnits([entry])[0]?.name ?? name;
 }
 
 function buildHostBootstrapLinkage(meta: IMatchMeta): IBattleLaunchLinkage {
