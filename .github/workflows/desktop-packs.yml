@@ -172,3 +172,10 @@ jobs:
             [ -n "$mac_apps" ] || exit 1
           fi
           node ../scripts/ci/check-server-runtime.mjs --pack release --expect ../.next/standalone
+
+      # Reads the packed app.asar and resources: window isolation, preload,
+      # IPC path sandbox, security headers and the loopback server.
+      - name: Check the packaged app's security settings
+        working-directory: desktop
+        shell: bash
+        run: npm run test:packaged-security -- --output-dir=release
