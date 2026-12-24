@@ -79,7 +79,7 @@ export function QuadVeeArmorDiagram(
               onClick={() => handleModeChange(modeDefinition.mode)}
               className={`rounded-md px-4 py-2 text-sm font-medium transition-colors ${
                 currentMode === modeDefinition.mode
-                  ? 'bg-accent text-white'
+                  ? 'bg-accent text-on-accent'
                   : 'text-text-theme-secondary hover:bg-surface-base hover:text-white'
               }`}
               title={modeDefinition.description}

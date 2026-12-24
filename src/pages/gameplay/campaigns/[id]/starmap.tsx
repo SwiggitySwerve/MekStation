@@ -255,7 +255,7 @@ function CampaignStarmap({
             disabled={travelDisabled}
             className={
               canApproveTravel
-                ? 'bg-accent text-text-on-accent mt-4 w-full rounded px-4 py-2 text-sm font-semibold transition-colors hover:opacity-90'
+                ? 'bg-accent text-on-accent mt-4 w-full rounded px-4 py-2 text-sm font-semibold transition-colors hover:opacity-90'
                 : 'border-border-theme-subtle bg-surface-raised text-text-theme-secondary mt-4 w-full cursor-not-allowed rounded border px-4 py-2 text-sm font-semibold'
             }
             data-testid="starmap-travel-btn"

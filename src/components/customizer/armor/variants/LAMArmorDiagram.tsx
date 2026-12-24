@@ -129,7 +129,7 @@ function LamModeSelector({
             onClick={() => onModeChange(mode)}
             className={`rounded px-3 py-1.5 text-sm font-medium transition-colors ${
               currentMode === mode
-                ? 'bg-accent text-white'
+                ? 'bg-accent text-on-accent'
                 : 'text-text-theme-secondary hover:text-white'
             }`}
           >
