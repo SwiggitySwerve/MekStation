@@ -1,7 +1,7 @@
 {
   "genesisSource": "fast-forward:maintenance-repairbay",
-  "mintedAt": "2026-12-24T11:45:21.321Z",
-  "baseCommit": "8a50fa05921bb6baaa4946d47af5f5aa6dc24056",
+  "mintedAt": "2026-12-24T12:27:02.953Z",
+  "baseCommit": "fc4d977bc6403ad30dd904e47f35d970f8c5f343",
   "invariantSummary": {
     "battles": [
       {
@@ -59,8 +59,8 @@
       {
         "scenarioId": "scn-fast-forward-fixture-contract-3025-06-13-ff-team-force-2",
         "contractId": "fast-forward-fixture-contract",
-        "winner": "player",
-        "endReason": "destruction",
+        "winner": "draw",
+        "endReason": "turn_limit",
         "unitDeltas": [
           {
             "unitId": "opponent-1-atlas-as7-d",
@@ -69,18 +69,19 @@
             "finalStatus": "intact",
             "armorRemaining": {
               "head": 4,
-              "center_torso": 32,
-              "left_torso": 14,
-              "right_torso": 22
+              "center_torso": 37,
+              "left_torso": 17,
+              "right_torso": 7,
+              "right_torso_rear": 2
             },
             "internalsRemaining": {
               "head": 3,
               "center_torso": 31,
               "left_torso": 21,
               "right_torso": 21,
-              "center_torso_rear": 31,
               "left_torso_rear": 21,
-              "right_torso_rear": 21
+              "right_torso_rear": 21,
+              "center_torso_rear": 31
             }
           },
           {
@@ -89,10 +90,10 @@
             "destroyed": false,
             "finalStatus": "intact",
             "armorRemaining": {
-              "head": 9,
+              "head": 4,
               "center_torso": 16,
-              "left_torso": 11,
-              "right_torso": 21
+              "left_torso": 1,
+              "right_torso": 16
             },
             "internalsRemaining": {
               "head": 3,
@@ -217,28 +218,28 @@
       {
         "scenarioId": "scn-fast-forward-fixture-contract-3025-06-13-ff-team-force-7",
         "contractId": "fast-forward-fixture-contract",
-        "winner": "opponent",
+        "winner": "player",
         "endReason": "destruction",
         "unitDeltas": [
           {
             "unitId": "opponent-1-locust-lct-1v",
             "side": "opponent",
-            "destroyed": false,
-            "finalStatus": "intact",
+            "destroyed": true,
+            "finalStatus": "destroyed",
             "armorRemaining": {
-              "head": 9,
-              "center_torso": 20,
-              "left_torso": 3,
-              "right_torso": 5,
-              "center_torso_rear": 5
+              "head": 4,
+              "center_torso": 15,
+              "left_torso": 0,
+              "right_torso": 10,
+              "left_arm": 0
             },
             "internalsRemaining": {
               "head": 3,
               "center_torso": 10,
-              "left_torso": 5,
+              "left_torso": 0,
               "right_torso": 5,
-              "left_torso_rear": 5,
-              "right_torso_rear": 5,
+              "left_arm": 0,
+              "left_torso_rear": 0,
               "center_torso_rear": 10
             }
           },
@@ -250,9 +251,10 @@
             "armorRemaining": {
               "head": 9,
               "center_torso": 20,
-              "left_torso": 7,
-              "right_torso": 12,
-              "center_torso_rear": 0
+              "left_torso": 12,
+              "right_torso": 17,
+              "center_torso_rear": 5,
+              "right_torso_rear": 2
             },
             "internalsRemaining": {
               "head": 3,
@@ -327,9 +329,9 @@
       },
       {
         "unitId": "ff-roster-unit-7",
-        "xp": 4,
-        "campaignXpEarned": 4,
-        "campaignKills": 0,
+        "xp": 5,
+        "campaignXpEarned": 5,
+        "campaignKills": 1,
         "campaignMissions": 1
       },
       {
@@ -349,11 +351,11 @@
     "repairTickets": [
       {
         "kind": "armor",
-        "count": 16
+        "count": 17
       },
       {
         "kind": "component",
-        "count": 3
+        "count": 1
       }
     ]
   }
