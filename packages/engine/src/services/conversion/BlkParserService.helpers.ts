@@ -346,6 +346,27 @@ export function readBlkIntBlock(
   return { values, lines };
 }
 
+/**
+ * One warning per non-empty `... Equipment` block no BLK reader knows. MegaMek
+ * reads blocks by name (BLKTankFile.java:207-238) and passes over the rest
+ * without a message. `slotless_equipment` (BLKFile.loadSlotlessEquipment) and
+ * `Sponson Turret Equipment` are not reported.
+ */
+export function unknownBlkEquipmentBlockWarnings(
+  rawTags: BlkRawTags,
+): readonly string[] {
+  return Object.entries(rawTags).flatMap(([tagName, value]) => {
+    const unknown =
+      / equipment$/i.test(tagName) &&
+      !isBlkEquipmentBlock(tagName) &&
+      tagName.toLowerCase() !== 'sponson turret equipment';
+    const items = unknown ? parseBlkLineList(value) : undefined;
+    return items
+      ? [`Ignored unknown equipment block <${tagName}>: ${items.join(', ')}`]
+      : [];
+  });
+}
+
 export function parseBlkEquipmentBlocks(
   rawTags: BlkRawTags,
 ): Record<string, readonly string[]> {

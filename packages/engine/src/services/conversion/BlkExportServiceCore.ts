@@ -48,6 +48,7 @@ import {
   exportInfantry,
   exportProtoMech,
 } from './BlkExportServiceCore.exporters';
+import { withBlkQuirkBlocks } from './BlkExportServiceCore.writers';
 
 // Re-export leaf types so existing consumers (BlkExportService.ts shim,
 // exporters.ts file, and downstream importers) keep working unchanged.
@@ -61,6 +62,11 @@ export class BlkExportService {
    * Export unit state or native parsed unit object to BLK format string
    */
   export(unit: ExportableBlkUnit): IBlkExportResult {
+    return withBlkQuirkBlocks(this.exportFamily(unit), unit);
+  }
+
+  /** The file written by the unit type's own exporter. */
+  private exportFamily(unit: ExportableBlkUnit): IBlkExportResult {
     const errors: string[] = [];
 
     try {

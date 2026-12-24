@@ -3,6 +3,7 @@ import type { ProtoMechState } from '@/unit-editor/protoMechState';
 
 import { ProtoMechLocation } from '@/types/construction/UnitLocation';
 import { getProtoMainGunTopologyError } from '@/utils/construction/protomech';
+import { PROTO_ARMOR_CODES } from '@/utils/construction/protomech/armorType';
 
 import type { IBlkExportResult } from './BlkExportServiceCore.types';
 
@@ -54,6 +55,22 @@ export function exportInfantry(unit: ExportableInfantryUnit): IBlkExportResult {
   return exportInfantryUnit(unit);
 }
 
+/**
+ * The armor tech level to write (BLKFile.java:1950-1958 reads it): the parsed
+ * unit's own, or the loaded definition's while its armor type is unchanged.
+ */
+function protoArmorTechLevel(
+  unit: ProtoMechState | IProtoMech,
+): number | undefined {
+  if ('sourceArmorTech' in unit) return unit.sourceArmorTech;
+  const source =
+    'librarySource' in unit ? unit.librarySource?.armor : undefined;
+  const code = Object.entries(PROTO_ARMOR_CODES).find(
+    ([name]) => name === source?.type,
+  )?.[1];
+  return code === unit.armorType ? source?.sourceTechLevel : undefined;
+}
+
 export function exportProtoMech(
   unit: ProtoMechState | IProtoMech,
 ): IBlkExportResult {
@@ -92,6 +109,10 @@ export function exportProtoMech(
     lines.push(tag('motion_type', formatProtoMechMotion(unit.chassisType)));
     if (unit.armorType !== undefined && unit.armorType !== 0) {
       lines.push(tag('armor_type', unit.armorType.toString()));
+    }
+    const armorTechLevel = protoArmorTechLevel(unit);
+    if (armorTechLevel !== undefined) {
+      lines.push(tag('armor_tech_level', armorTechLevel.toString()));
     }
     lines.push(tag('armor', formatProtoMechArmor(unit)));
     lines.push('');
