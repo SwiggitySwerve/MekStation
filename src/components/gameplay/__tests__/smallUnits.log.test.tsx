@@ -88,10 +88,10 @@ it('words platoon and trooper hits in the event log', () => {
     .slice(1)
     .map((entry) => formatEvent(entry, {}, names).text);
   expect(text).toEqual([
-    '✓ Foot Platoon: Platoon loses 6 troopers, 22 left',
-    '✓ Suit Squad: Trooper 3 takes 4 damage, 2 armor left',
-    '✕ Suit Squad: Trooper 3 takes 3 damage and is killed',
-    '✕ Suit Squad loses a trooper, 3 left',
+    'Foot Platoon: Platoon loses 6 troopers, 22 left',
+    'Suit Squad: Trooper 3 takes 4 damage, 2 armor left',
+    'Suit Squad: Trooper 3 takes 3 damage and is killed',
+    'Suit Squad loses a trooper, 3 left',
   ]);
 });
 
