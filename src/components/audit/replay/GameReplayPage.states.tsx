@@ -1,6 +1,6 @@
 import { KeyboardShortcutsHelp } from '@/components/audit/replay';
-import { Button, LoadingState } from '@/components/ui';
-import { AppIcon } from '@/components/ui/AppIcon';
+import { Button, IconButton, LoadingState, Notice } from '@/components/ui';
+import { ModalOverlay } from '@/components/ui/ModalOverlay';
 
 export function ReplayLoading(): React.ReactElement {
   return <LoadingState fullPage message="Loading game replay..." />;
@@ -18,17 +18,16 @@ export function ReplayError({
   isRetrying,
 }: ReplayErrorProps): React.ReactElement {
   return (
-    <div
-      role="alert"
-      className="bg-surface-base border-border-theme flex flex-shrink-0 flex-wrap items-center gap-3 border-b px-4 py-3"
+    <Notice
+      className="m-2 shrink-0"
+      action={
+        <Button onClick={onRetry} isLoading={isRetrying} aria-busy={isRetrying}>
+          {isRetrying ? 'Retrying...' : 'Retry'}
+        </Button>
+      }
     >
-      <p className="text-text-theme-primary min-w-0 flex-1 text-sm break-words">
-        {message}
-      </p>
-      <Button onClick={onRetry} isLoading={isRetrying} aria-busy={isRetrying}>
-        {isRetrying ? 'Retrying...' : 'Retry'}
-      </Button>
-    </div>
+      {message}
+    </Notice>
   );
 }
 
@@ -40,22 +39,18 @@ export function ReplayKeyboardHelpModal({
   onClose,
 }: ReplayKeyboardHelpModalProps): React.ReactElement {
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="keyboard-shortcuts-title"
+    <ModalOverlay
+      isOpen
+      onClose={onClose}
+      ariaLabelledBy="keyboard-shortcuts-title"
+      className="flex max-w-md items-start gap-3 p-4"
     >
-      <div className="relative">
-        <KeyboardShortcutsHelp />
-        <button
-          onClick={onClose}
-          className="text-text-theme-secondary hover:text-text-theme-primary absolute top-4 right-4 p-2 transition-colors"
-          aria-label="Close keyboard shortcuts"
-        >
-          <AppIcon name="close" />
-        </button>
-      </div>
-    </div>
+      <KeyboardShortcutsHelp className="min-w-0 flex-1" />
+      <IconButton
+        icon="close"
+        label="Close keyboard shortcuts"
+        onClick={onClose}
+      />
+    </ModalOverlay>
   );
 }
