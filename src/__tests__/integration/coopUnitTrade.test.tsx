@@ -52,6 +52,7 @@ import {
 } from '@/lib/multiplayer/server/CampaignHostRegistry';
 import { getDefaultMatchStore } from '@/lib/multiplayer/server/getDefaultMatchStore';
 import { useCampaignMirrorStore } from '@/lib/p2p/campaignMirrorStore';
+import { loadStarMap } from '@/lib/starmap/starMap';
 import ContractMarketPage from '@/pages/gameplay/campaigns/[id]/contract-market';
 import HiringPage from '@/pages/gameplay/campaigns/[id]/hiring';
 import UnitMarketPage from '@/pages/gameplay/campaigns/[id]/unit-market';
@@ -80,6 +81,9 @@ import {
   UnitMarketType,
 } from '@/types/campaign/markets/marketTypes';
 import { Money } from '@/types/campaign/Money';
+
+// A month start draws contract offers, which need the map.
+beforeAll(loadStarMap);
 
 jest.mock('@/lib/campaign/fetchAssignedDesign', () => ({
   fetchAssignedDesign: jest.fn(),

@@ -26,7 +26,7 @@ export interface IStarmapSystemLens {
 }
 
 /** MegaMek's codes for the faction names campaigns and contracts use. */
-const FACTION_CODES: Readonly<Record<string, readonly string[]>> = {
+export const FACTION_CODES: Readonly<Record<string, readonly string[]>> = {
   davion: ['FS', 'FC'],
   steiner: ['LA', 'FC'],
   lyran: ['LA', 'FC'],

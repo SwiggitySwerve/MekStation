@@ -2,7 +2,7 @@
  * Contract Selection - Random attribute selection for contract generation
  *
  * Provides the pure selection functions that pick a contract's type, employer,
- * target, system, duration, salvage percentage, name, and ID. Extracted from
+ * target, duration, salvage percentage, name, and ID. Extracted from
  * contractMarket.ts so the main module focuses on assembling IContract objects
  * while these reusable, individually testable pickers live together.
  *
@@ -27,7 +27,6 @@ import {
   EMPLOYER_FACTIONS,
   SALVAGE_MAX_PERCENT,
   SALVAGE_MIN_PERCENT,
-  SYSTEMS,
 } from './contractMarketConstants';
 import {
   defaultRandom,
@@ -134,16 +133,6 @@ export function randomTarget(
 ): string {
   const targets = EMPLOYER_FACTIONS.filter((f) => f !== employer);
   return pickRandom(targets, random);
-}
-
-/**
- * Select a random star system.
- *
- * @param random - Random function (default: Math.random)
- * @returns Random system name
- */
-export function randomSystem(random: RandomFn = defaultRandom): string {
-  return pickRandom(SYSTEMS, random);
 }
 
 /**

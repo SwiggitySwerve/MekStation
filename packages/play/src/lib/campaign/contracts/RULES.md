@@ -91,6 +91,10 @@ Solo operations close after one battle and keep the old rules.
   - Exchange salvage (step 3) pays the share in cash and leaves the wrecks.
   - Command rights decide which weekly battles count as lost when refused
     (`turningPoint`). A battle that is fought always counts.
+- **Where** (`contractLocation.ts`): an offer's system lies on the border of
+  employer and enemy, after MekHQ (`MissionTargetFinder.java:119-190`). On
+  garrison types the enemy attacks, otherwise the company does. It needs the
+  star map and takes one random number. Saved contracts keep their system.
 - **Signing** costs regard with the faction the contract is against
   (`standingsAfterAccept`), in the browser and on the server.
 

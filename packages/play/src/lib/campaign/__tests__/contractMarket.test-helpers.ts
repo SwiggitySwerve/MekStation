@@ -12,6 +12,7 @@ import type { IForce } from '@/types/campaign/Force';
 import type { IFinances } from '@/types/campaign/IFinances';
 
 import { isInvalidatedCampaignArtifactRefusal } from '@/lib/interventions/GmCampaignArtifactUseGuard';
+import { loadStarMap, starMap } from '@/lib/starmap/starMap';
 import {
   type ICampaign,
   createDefaultCampaignOptions,
@@ -43,12 +44,10 @@ import {
   randomContractType,
   randomEmployer,
   randomTarget,
-  randomSystem,
   selectAtBContractType,
   generateAtBContracts,
   CONTRACT_TYPES,
   EMPLOYER_FACTIONS,
-  SYSTEMS,
   PLACEHOLDER_BV_PER_UNIT,
   CBILLS_PER_BV,
   PAYMENT_MULTIPLIERS,
@@ -131,6 +130,9 @@ function createSeededRandom(seed: number): RandomFn {
 // =============================================================================
 // Tests
 // =============================================================================
+
+// Offers are placed on the map.
+beforeAll(loadStarMap);
 
 describe('Contract Market', () => {
   // ===========================================================================
@@ -351,7 +353,7 @@ describe('Contract Market', () => {
       const campaign = createCampaignWithUnits(4);
       const contracts = generateContracts(campaign, 20, createSeededRandom(7));
       contracts.forEach((contract) => {
-        expect(SYSTEMS).toContain(contract.systemId);
+        expect(starMap().resolveId(contract.systemId)).toBeDefined();
       });
     });
 
@@ -746,15 +748,6 @@ describe('Contract Market', () => {
         }
       });
     });
-
-    describe('randomSystem', () => {
-      it('should return a valid system', () => {
-        for (let i = 0; i < 50; i++) {
-          const system = randomSystem();
-          expect(SYSTEMS).toContain(system);
-        }
-      });
-    });
   });
 
   // ===========================================================================
@@ -910,10 +903,6 @@ describe('Contract Market', () => {
       expect(EMPLOYER_FACTIONS).toHaveLength(10);
     });
 
-    it('should have 15 systems', () => {
-      expect(SYSTEMS).toHaveLength(15);
-    });
-
     it('should have correct BV placeholder', () => {
       expect(PLACEHOLDER_BV_PER_UNIT).toBe(1000);
     });
@@ -943,7 +932,6 @@ describe('Contract Market', () => {
     it('should have frozen constant arrays', () => {
       expect(Object.isFrozen(CONTRACT_TYPES)).toBe(true);
       expect(Object.isFrozen(EMPLOYER_FACTIONS)).toBe(true);
-      expect(Object.isFrozen(SYSTEMS)).toBe(true);
     });
   });
 });
