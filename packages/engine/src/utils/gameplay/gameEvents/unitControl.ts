@@ -14,7 +14,7 @@ interface ICreateUnitControlChangedEventInput extends IUnitControlChangedPayload
   readonly phase: GamePhase;
 }
 
-/** Builds the event that names a co-op mission unit's new commander. */
+/** Builds the event that names a unit's new commander in a shared battle. */
 export function createUnitControlChangedEvent(
   input: ICreateUnitControlChangedEventInput,
 ): IGameEvent {

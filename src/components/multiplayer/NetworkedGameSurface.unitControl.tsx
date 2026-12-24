@@ -1,82 +1,136 @@
 /**
- * Co-op mission: says who commands whose units, and closes the order
- * controls while a teammate's unit is the active one. The server refuses
- * such an order anyway; this keeps the player from having to find out.
+ * Who commands whose units of a shared battle, for the screen. The order
+ * controls close while a teammate's unit is the active one. The server
+ * refuses such an order anyway; this keeps the player from finding out.
  */
 import { useMemo, type ReactElement } from 'react';
 
-import type { IGameSession } from '@/types/gameplay/GameSessionInterfaces';
+import type {
+  GameSide,
+  IGameSession,
+} from '@/types/gameplay/GameSessionInterfaces';
 import type { CommandAvailability } from '@/types/gameplay/TacticalCommandInterfaces';
+import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 
 import {
+  commandsAnyUnit,
+  mayCommandUnit,
+  seatUnitOwners,
+  teammateStillFights,
   unitCommander,
   type UnitOwners,
-} from '@/lib/multiplayer/coopUnitControl';
+} from '@/lib/multiplayer/unitCommand';
 import {
-  TEAMMATE_ACTIVE_REASON,
+  COMMAND_RETURNS_REASON,
+  commanderName,
+  teammateActiveReason,
   unitControlNotices,
 } from '@/lib/multiplayer/unitControlNotice';
 import { getActivePhaseUnitId } from '@/utils/gameplay/gameSession';
 
 interface ICrewCommandInput {
   readonly session: IGameSession | null;
-  /** Absent for every match but a hosted co-op mission. */
-  readonly owners: UnitOwners | undefined;
+  /** Recorded owners of a hosted co-op mission; absent, the seats say it. */
+  readonly missionOwners: UnitOwners | undefined;
+  readonly seats: readonly IMatchSeat[];
+  readonly localSide: GameSide | null;
   readonly playerId: string;
+  readonly hostPlayerId: string | null | undefined;
   readonly gate: CommandAvailability;
 }
 
 export interface ICrewCommand {
+  readonly owners: UnitOwners;
   /** Whether this player may give the unit orders, as far as the crew goes. */
   readonly commands: (unitId: string) => boolean;
-  /** The incoming gate, closed as well while a teammate's unit is active. */
+  /** Who commands a unit of this side that is not this player's to order. */
+  readonly commandedBy: (unitId: string) => string | undefined;
+  /** Who the battle waits for while a teammate's unit is the active one. */
+  readonly waitingFor: string | undefined;
+  /** The incoming gate, closed as well while this player has nothing to order. */
   readonly gate: CommandAvailability;
+  /** Why this player cannot concede for the whole side now. */
+  readonly concedeRefusal: string | undefined;
 }
 
+/** A null side is a spectator: they read who commands what, and order nothing. */
 export function useCrewCommand({
   session,
-  owners,
+  missionOwners,
+  seats,
+  localSide,
   playerId,
+  hostPlayerId,
   gate,
 }: ICrewCommandInput): ICrewCommand {
   return useMemo(() => {
-    const commands = (unitId: string): boolean => {
-      const commander =
-        session && owners
-          ? unitCommander(owners, session.currentState.units, unitId)
-          : undefined;
-      return commander === undefined || commander === playerId;
+    const owners = missionOwners ?? seatUnitOwners(seats, session?.units ?? []);
+    const units = session?.currentState.units ?? {};
+    const commands = (unitId: string): boolean =>
+      mayCommandUnit(owners, units, unitId, playerId) !== false;
+    const commandedBy = (unitId: string): string | undefined => {
+      const commander = unitCommander(owners, units, unitId);
+      return commander === undefined ||
+        commander === playerId ||
+        units[unitId]?.side !== localSide
+        ? undefined
+        : commanderName(seats, commander, hostPlayerId);
     };
-    const active =
-      session && owners && session.currentState.sequencedTurns
-        ? getActivePhaseUnitId(session)
-        : null;
+    const active = session?.currentState.sequencedTurns
+      ? getActivePhaseUnitId(session)
+      : null;
+    const waitingFor = active === null ? undefined : commandedBy(active);
+    const awaitsReturn =
+      Array.from(owners.values()).includes(playerId) &&
+      !commandsAnyUnit(owners, units, playerId);
+    const refusal = waitingFor
+      ? teammateActiveReason(waitingFor)
+      : active === null && awaitsReturn
+        ? COMMAND_RETURNS_REASON
+        : undefined;
     return {
+      owners,
       commands,
+      commandedBy,
+      waitingFor,
       gate:
-        gate.available && active !== null && !commands(active)
-          ? { available: false, reason: TEAMMATE_ACTIVE_REASON }
+        gate.available && refusal && localSide !== null
+          ? { available: false, reason: refusal }
           : gate,
+      // A mission has its own rule: whoever commands a unit there may concede.
+      concedeRefusal:
+        !missionOwners &&
+        localSide !== null &&
+        teammateStillFights(owners, units, localSide, playerId)
+          ? 'A teammate still fights. One player cannot concede for the whole side.'
+          : undefined,
     };
-  }, [session, owners, playerId, gate]);
+  }, [session, missionOwners, seats, localSide, playerId, hostPlayerId, gate]);
 }
 
 export function UnitControlNotice({
   session,
   owners,
+  seats,
   playerId,
   hostPlayerId,
   unitName,
 }: {
   readonly session: IGameSession;
-  readonly owners: UnitOwners | undefined;
+  readonly owners: UnitOwners;
+  readonly seats: readonly IMatchSeat[];
   readonly playerId: string;
   readonly hostPlayerId: string | null | undefined;
   readonly unitName: (unitId: string) => string;
 }): ReactElement {
-  const notices = owners
-    ? unitControlNotices({ session, owners, playerId, hostPlayerId, unitName })
-    : [];
+  const notices = unitControlNotices({
+    session,
+    owners,
+    seats,
+    playerId,
+    hostPlayerId,
+    unitName,
+  });
   // The live region stays mounted, so a sentence that arrives is announced.
   return (
     <div

@@ -17,6 +17,7 @@ import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import { nowIso } from '@/types/multiplayer/Protocol';
 
 import { intentRefusalMessage } from './intentRefusal';
+import { missionSlotId } from './ServerMatchHostUnitControl';
 
 export interface IServerMatchHostReconnectContext extends IServerMatchHostCaptureContext {
   readonly matchId: string;
@@ -33,19 +34,16 @@ export interface IServerMatchHostReconnectContext extends IServerMatchHostCaptur
   /** Current pause snapshot across every cause; null when none is active. */
   readonly pauseSnapshot: () => IMatchPaused | null;
   /**
-   * Co-op missions only: hand the missing player's units to a teammate
-   * instead of conceding. False when this match has no such rule.
+   * Hand the missing player's units to a teammate instead of conceding.
+   * False when nobody is left on their side to do so.
    */
   readonly takeOverUnits?: (playerId: string) => boolean;
 }
 
-/** P1A missions persist participant identities without lobby seats. */
-const missionSlotId = (playerId: string): string => `coop:${playerId}`;
-
 export interface IPauseCauses {
   readonly matchId: string;
   readonly pending: readonly IPendingPeerEntry[];
-  /** Mission players past their reconnect time with nobody to stand in. */
+  /** Seats past their reconnect time with nobody to stand in yet. */
   readonly unattended?: readonly string[];
   readonly gmAbsent: boolean;
   readonly opponentFaulted: boolean;
@@ -60,7 +58,7 @@ export interface IPauseCauses {
 export function buildPauseSnapshot(causes: IPauseCauses): IMatchPaused | null {
   const missingSlots = [
     ...causes.pending.map((p) => p.slotId),
-    ...(causes.unattended ?? []).map(missionSlotId),
+    ...(causes.unattended ?? []),
   ];
   const reason: MatchPauseReason | null = causes.opponentFaulted
     ? 'opponent-fault'
@@ -184,8 +182,9 @@ function broadcastPauseSnapshot(ctx: IServerMatchHostReconnectContext): void {
 }
 
 /**
- * Conclude a match whose reconnect grace window expired. A co-op mission
- * never gets here: its units change hands instead (`takeOverUnits`).
+ * Conclude a match whose reconnect grace window expired. While a teammate
+ * can stand in, units change hands instead (`takeOverUnits`), and a co-op
+ * mission never gets here.
  *
  * Per `harden-multiplayer-transport` design D5: a server-authoritative
  * match must NOT end via the legacy `reason: 'aborted'` abort path.

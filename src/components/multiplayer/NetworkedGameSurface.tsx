@@ -6,9 +6,9 @@ import type {
   IMultiplayerError,
 } from '@/hooks/useMultiplayerSession';
 import type { IClientLifecycleState } from '@/lib/multiplayer/client';
-import type { UnitOwners } from '@/lib/multiplayer/coopUnitControl';
 import type { GmCombatRewindCommitResult } from '@/lib/multiplayer/server/history/GmCombatRewindResult';
 import type { TacticalLifecycleProjectionSignal } from '@/lib/multiplayer/tacticalLifecycleState';
+import type { UnitOwners } from '@/lib/multiplayer/unitCommand';
 /**
  * NetworkedGameSurface — the playable client surface for a launched
  * networked match.
@@ -99,7 +99,7 @@ import {
   MatchClosedPanel,
   MatchLoadingState,
   MatchPauseOverlay,
-  ComputerTakeover,
+  AwaitedSeatActions,
   SpectatorIndicator,
 } from './NetworkedGameSurface.overlays';
 import {
@@ -159,6 +159,8 @@ export interface INetworkedGameSurfaceProps {
   /** Forward a player action to the server (D3). */
   readonly onSendGameIntent: (intent: IGameIntent) => boolean;
   readonly hostPlayerId?: string | null;
+  /** Command an awaited teammate's unit; only the host sees it. */
+  readonly onTakeOver?: (slotId: string) => void;
   /** Hand an awaited player's seat to the computer; only the host sees it. */
   readonly onMarkSeatAi?: (slotId: string) => void;
   /**
@@ -216,8 +218,7 @@ export interface INetworkedGameSurfaceProps {
   readonly verifiedLocalSide?: GameSide;
   /**
    * Who deployed each unit of a hosted co-op mission, from the same server
-   * metadata. With it, the surface offers orders only for units this player
-   * commands and says who commands a missing teammate's units.
+   * metadata. Absent, the seats say whose each unit is.
    */
   readonly unitOwners?: UnitOwners;
   /**
@@ -256,6 +257,7 @@ export function NetworkedGameSurface({
   onClearIntentError,
   onSendGameIntent,
   hostPlayerId,
+  onTakeOver,
   onMarkSeatAi,
   onPreviewHostGmCorrection,
   onApproveHostGmCorrection,
@@ -332,8 +334,11 @@ export function NetworkedGameSurface({
   }, [tacticalLifecycle, alternating, status]);
   const crew = useCrewCommand({
     session: mirrorSession,
-    owners: spectator ? undefined : unitOwners,
+    missionOwners: unitOwners,
+    seats,
+    localSide,
     playerId,
+    hostPlayerId: resolvedHostPlayerId,
     gate: commandGate,
   });
   // `status === 'paused'` is kept as its own arm rather than folded into
@@ -494,16 +499,18 @@ export function NetworkedGameSurface({
   const pauseNotice = paused ? pausedInfo : null;
   const isPlayerTurn = ownership.canAct;
   const pauseOverlay = pauseNotice && (
-    <MatchPauseOverlay info={pauseNotice}>
+    <MatchPauseOverlay info={pauseNotice} seats={seats}>
       {intentError?.kind === IntentNoticeKind.HostChanged && (
         <p role="status" className="mt-2 text-sm font-medium text-amber-200">
           {intentError.reason}
         </p>
       )}
-      {onMarkSeatAi && hostPlayerId === playerId && (
-        <ComputerTakeover
+      {hostPlayerId === playerId && (
+        <AwaitedSeatActions
           seats={seats}
           pendingSlots={pauseNotice.pendingSlots}
+          hostPlayerId={playerId}
+          onTakeOver={onTakeOver}
           onMarkSeatAi={onMarkSeatAi}
         />
       )}
@@ -559,10 +566,11 @@ export function NetworkedGameSurface({
       onDismiss={onClearIntentError}
     />
   );
-  const crewNotice = unitOwners && (
+  const crewNotice = crew.owners.size > 0 && (
     <UnitControlNotice
       session={mirrorSession}
-      owners={unitOwners}
+      owners={crew.owners}
+      seats={seats}
       playerId={spectator ? '' : playerId}
       hostPlayerId={resolvedHostPlayerId}
       unitName={(unitId) => unitNames.get(unitId)?.full ?? 'a unit'}
@@ -588,6 +596,7 @@ export function NetworkedGameSurface({
           targetUnitId={targetUnitId}
           paused={paused}
           commandGate={crew.gate}
+          crew={crew}
           recoveryAction={tacticalLifecycle.recoveryAction ?? null}
           onSendIntent={onSendGameIntent}
         />
@@ -654,6 +663,7 @@ export function NetworkedGameSurface({
             activeUnitId={projectActiveUnitId(playerSession)}
             playerSide={localSide}
             gate={gate}
+            commandedBy={crew.commandedBy}
             playerAdapted={playerAdapted}
             movementCapabilities={movementCapabilities}
             onOrder={(order) => {

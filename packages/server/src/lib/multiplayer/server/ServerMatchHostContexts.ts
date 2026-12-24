@@ -73,6 +73,9 @@ export interface IServerMatchHostInternals extends IServerMatchHostCaptureContex
   readonly maybeResume: () => boolean;
   /** Co-op missions: a teammate takes over instead of a concession. */
   readonly takeOverUnits: (playerId: string) => boolean;
+  readonly takeOverSeat: IServerMatchHostLobbyContext['takeOverSeat'];
+  readonly noteSeatReplaced: IServerMatchHostLobbyContext['noteSeatReplaced'];
+  readonly unattendedSlots: readonly string[];
   readonly tryPublishOutcome: () => void;
   /** M-H3: current pause snapshot across every cause (live, not captured). */
   readonly pauseSnapshot: () => IMatchPaused | null;
@@ -219,6 +222,9 @@ export function buildLobbyContext(
     sendRefusal: host.sendRefusal,
     broadcastEvent: host.broadcastEvent,
     maybeResume: host.maybeResume,
+    takeOverSeat: host.takeOverSeat,
+    noteSeatReplaced: host.noteSeatReplaced,
+    unattendedSlots: host.unattendedSlots,
     installFreshCapture: host.installFreshCapture,
     drainNewEvents: host.drainNewEvents,
     stampRollsOnNewEvents: host.stampRollsOnNewEvents,

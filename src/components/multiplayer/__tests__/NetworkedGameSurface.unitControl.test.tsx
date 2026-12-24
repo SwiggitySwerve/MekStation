@@ -3,15 +3,17 @@
  * offered only for a unit this player commands.
  */
 import '@testing-library/jest-dom';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 
+import type { IMatchPausedInfo } from '@/hooks/useMultiplayerSession';
 import type {
   IGameSession,
   IUnitControlChangedPayload,
 } from '@/types/gameplay/GameSessionInterfaces';
+import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 
 import { buildMirrorSession } from '@/lib/multiplayer/mirrorMatchSession';
-import { TEAMMATE_ACTIVE_REASON } from '@/lib/multiplayer/unitControlNotice';
+import { teammateActiveReason } from '@/lib/multiplayer/unitControlNotice';
 import { GamePhase, GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import { createUnitControlChangedEvent } from '@/utils/gameplay/gameEvents';
 import {
@@ -28,6 +30,10 @@ import {
 
 import { NetworkedGameSurface } from '../NetworkedGameSurface';
 import { MatchPauseOverlay } from '../NetworkedGameSurface.overlays';
+
+jest.mock('next/router', () => ({ useRouter: () => ({ push: jest.fn() }) }));
+
+const TEAMMATE_ACTIVE_REASON = /commands the active unit/;
 
 const OWNERS = new Map([
   ['player-1', 'pid_guest'],
@@ -224,5 +230,181 @@ describe('co-op pause overlay', () => {
     const overlay = screen.getByTestId('match-pause-overlay');
     expect(overlay).toHaveTextContent('Waiting for bravo-1 to reconnect.');
     expect(overlay).not.toHaveTextContent('teammate');
+  });
+});
+
+describe('two players on one side of a hosted match', () => {
+  const seat = (
+    slotId: string,
+    side: IMatchSeat['side'],
+    player: readonly [id: string, name: string] | null,
+  ): IMatchSeat => ({
+    slotId,
+    side,
+    seatNumber: Number(slotId.slice(-1)),
+    kind: player ? 'human' : 'ai',
+    ready: true,
+    occupant: player && { playerId: player[0], displayName: player[1] },
+    ...(player ? {} : { aiProfile: 'basic' }),
+  });
+  // Atlas and Awesome belong to Dana's seat, Locust to Bea's.
+  const seats = [
+    seat('alpha-1', 'Alpha', ['pid_dana', 'Dana']),
+    seat('alpha-2', 'Alpha', ['pid_bea', 'Bea']),
+    seat('bravo-1', 'Bravo', ['pid_cal', 'Cal']),
+    seat('bravo-2', 'Bravo', null),
+  ];
+  const battle = crewBattle();
+  const pausedFor = (...pendingSlots: string[]): IMatchPausedInfo => ({
+    reason: 'peer-pending',
+    pendingSlots,
+    graceRemainingMs: 30_000,
+    pendingExpiresAtMs: null,
+  });
+  const onTakeOver = jest.fn();
+  const onMarkSeatAi = jest.fn();
+  const onSendGameIntent = jest.fn(() => true);
+  beforeEach(() => jest.clearAllMocks());
+
+  function show(
+    playerId: string,
+    session: IGameSession = battle,
+    pausedInfo: IMatchPausedInfo | null = null,
+  ) {
+    render(
+      <NetworkedGameSurface
+        fitViewport
+        mirrorSession={buildMirrorSession(session.events)}
+        mirrorEvents={session.events}
+        seats={seats}
+        playerId={playerId}
+        hostPlayerId="pid_dana"
+        status={pausedInfo ? 'paused' : 'ready'}
+        pausedInfo={pausedInfo}
+        closedInfo={null}
+        intentError={null}
+        onClearIntentError={jest.fn()}
+        onSendGameIntent={onSendGameIntent}
+        onTakeOver={onTakeOver}
+        onMarkSeatAi={onMarkSeatAi}
+      />,
+    );
+  }
+
+  it('offers orders to the player whose unit is up', () => {
+    show('pid_dana');
+    expect(screen.queryByText(/commands the active unit/)).toBeNull();
+    expect(screen.queryByText('Waiting for Dana')).toBeNull();
+  });
+
+  it('names the teammate whose unit is up and offers no orders for it', () => {
+    show('pid_bea');
+    expect(
+      screen
+        .getAllByRole('status')
+        .filter((each) => each.textContent === teammateActiveReason('Dana')),
+    ).toHaveLength(1);
+    expect(
+      screen.getAllByRole('button', { name: 'Waiting for Dana' })[0],
+    ).toBeDisabled();
+    expect(screen.queryByRole('button', { name: /pass/i })).toBeNull();
+  });
+
+  const openDetails = () => {
+    fireEvent.click(screen.getByTestId('compact-menu'));
+    fireEvent.click(screen.getByRole('button', { name: 'Match details' }));
+  };
+
+  it("keeps a teammate's active unit out of the details panel", () => {
+    show('pid_bea');
+    openDetails();
+    expect(screen.queryByRole('button', { name: /eject/i })).toBeNull();
+  });
+
+  it("opens a teammate's unit to look at and names who commands it", () => {
+    show('pid_dana');
+    fireEvent.click(screen.getByTestId('unit-token-player-2'));
+    const sheet = within(screen.getByTestId('record-sheet-panel'));
+    expect(sheet.getByText('Bea commands this unit.')).toBeVisible();
+    fireEvent.click(screen.getByTestId('unit-token-player-1'));
+    expect(screen.queryByText(/commands this unit/)).toBeNull();
+    expect(onSendGameIntent).not.toHaveBeenCalled();
+  });
+
+  it("does not show an opponent's turn as a teammate's", () => {
+    show('pid_cal');
+    expect(screen.queryByText(/commands the active unit/)).toBeNull();
+  });
+
+  it('names both players when one stands in for the other', () => {
+    const taken = appendEvent(
+      battle,
+      createUnitControlChangedEvent({
+        gameId: battle.id,
+        sequence: battle.events.length,
+        turn: battle.currentState.turn,
+        phase: battle.currentState.phase,
+        unitId: 'player-2',
+        ownerPlayerId: 'pid_bea',
+        controllerPlayerId: 'pid_dana',
+        reason: 'owner-disconnected',
+      }),
+    );
+    show('pid_cal', taken);
+    expect(notice()).toHaveTextContent(
+      'Bea lost connection. Dana now commands Locust until they return.',
+    );
+  });
+
+  it('does not let one player concede while a teammate still fights', () => {
+    show('pid_dana');
+    openDetails();
+    expect(screen.getByTestId('concede-button')).toBeDisabled();
+    expect(
+      screen.getByText(
+        'A teammate still fights. One player cannot concede for the whole side.',
+      ),
+    ).toBeVisible();
+  });
+
+  describe('while a player is away', () => {
+    const overlay = () => within(screen.getByTestId('match-pause-overlay'));
+
+    it('lets the host take over a teammate', () => {
+      show('pid_dana', battle, pausedFor('alpha-2'));
+      expect(screen.getByTestId('match-pause-overlay')).toHaveTextContent(
+        'Waiting for Bea to reconnect.',
+      );
+      expect(screen.getByTestId('match-pause-overlay')).toHaveTextContent(
+        'a teammate commands their unit until they return',
+      );
+      fireEvent.click(
+        overlay().getByRole('button', { name: 'Take Over For Bea' }),
+      );
+      expect(onTakeOver).toHaveBeenCalledWith('alpha-2');
+      expect(
+        overlay().getByRole('button', {
+          name: 'Let The Computer Play For Bea',
+        }),
+      ).toBeEnabled();
+    });
+
+    it('offers the host only the computer for the other side', () => {
+      show('pid_dana', battle, pausedFor('bravo-1'));
+      expect(overlay().queryByRole('button', { name: /Take Over/ })).toBeNull();
+      expect(
+        overlay().getByRole('button', {
+          name: 'Let The Computer Play For Cal',
+        }),
+      ).toBeEnabled();
+      expect(screen.getByTestId('match-pause-overlay')).toHaveTextContent(
+        'their side loses the battle',
+      );
+    });
+
+    it('offers nothing to a player who is not the host', () => {
+      show('pid_cal', battle, pausedFor('alpha-2'));
+      expect(overlay().queryByRole('button', { name: /For Bea/ })).toBeNull();
+    });
   });
 });

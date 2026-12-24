@@ -14,7 +14,7 @@
  * the surface and the bar stays a thin, testable presentational unit.
  */
 
-import React from 'react';
+import React, { useId } from 'react';
 
 import type { IUnitToken } from '@/types/gameplay';
 import type { IGameSession } from '@/types/gameplay/GameSessionInterfaces';
@@ -39,6 +39,8 @@ import { GamePhase, GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import { MovementType } from '@/types/gameplay/HexGridInterfaces';
 import { hasEjectionSystem } from '@/utils/gameplay/ejection';
 import { getActivePhaseUnitId } from '@/utils/gameplay/gameSessionActivation';
+
+import type { ICrewCommand } from './NetworkedGameSurface.unitControl';
 
 import { ConfirmedOrder } from './NetworkedConfirmedOrder';
 import {
@@ -85,6 +87,8 @@ export interface INetworkedActionBarProps {
    * stream, and the three convergence states. Absent means ungated.
    */
   readonly commandGate?: CommandAvailability;
+  /** What a teammate's units mean for this player's orders. */
+  readonly crew?: Pick<ICrewCommand, 'waitingFor' | 'concedeRefusal'>;
   /**
    * Server recoveryAction from a branch refusal, rendered verbatim.
    * Absent or empty means the bar names no recovery of its own.
@@ -135,6 +139,7 @@ export function NetworkedActionBar({
   onTargetChange,
   moveDraft,
   commandGate,
+  crew,
   recoveryAction = null,
   menuHost,
   onSendIntent,
@@ -176,25 +181,42 @@ export function NetworkedActionBar({
     recoveryAction,
   });
 
+  const concedeRefusal = crew?.concedeRefusal;
+  const concedeReasonId = useId();
+  // A teammate's active unit is theirs to eject, not this player's.
+  const ownActorId = crew?.waitingFor
+    ? null
+    : activeLocalOrderId(session, ownership.localSide);
   const concede = (
-    <ConcedeControl
-      enabled={!paused && !controlContext.refused}
-      describedBy={controlContext.describedBy}
-      authorityKey={session.id + ':' + localSide}
-      onConcede={() =>
-        controlContext.onSendIntent(
-          concedeIntent(authorPeerId, { side: localSide }),
-        )
-      }
-    />
+    <>
+      <ConcedeControl
+        enabled={!paused && !controlContext.refused && !concedeRefusal}
+        describedBy={
+          concedeRefusal ? concedeReasonId : controlContext.describedBy
+        }
+        authorityKey={session.id + ':' + localSide}
+        onConcede={() =>
+          controlContext.onSendIntent(
+            concedeIntent(authorPeerId, { side: localSide }),
+          )
+        }
+      />
+      {concedeRefusal && (
+        <p
+          id={concedeReasonId}
+          className="text-text-theme-secondary min-w-0 flex-1 text-sm"
+        >
+          {concedeRefusal}
+        </p>
+      )}
+    </>
   );
 
   if (detailsOnly) {
     // The shared board keeps the description mounted after this panel closes.
-    const actor = activeLocalOrderId(session, ownership.localSide);
     return (
       <div className="flex flex-wrap items-center gap-2">
-        {actor && <EjectOrder context={controlContext} id={actor} />}
+        {ownActorId && <EjectOrder context={controlContext} id={ownActorId} />}
         {concede}
         <BranchRecoveryInstruction
           recoveryAction={controlContext.recoveryAction}
@@ -227,9 +249,7 @@ export function NetworkedActionBar({
 
   // Immersive: the bar keeps the acting controls and the menu owns the
   // irreversible orders, each rendered exactly once.
-  const ejectId = immersive
-    ? activeLocalOrderId(session, ownership.localSide)
-    : null;
+  const ejectId = immersive ? ownActorId : null;
 
   return (
     <div

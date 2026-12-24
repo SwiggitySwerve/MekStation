@@ -1,0 +1,173 @@
+/**
+ * Who commands which unit of a shared battle. The server and the screen
+ * both read it here, so an order the screen offers is one the server takes.
+ *
+ * Each player commands only their own unit (owner decision, 24 December
+ * 2026). While its owner is away, one teammate stands in for them.
+ */
+import type { IGameState } from '@/types/gameplay/GameSessionInterfaces';
+
+import {
+  battleSidesOfSeats,
+  unitsOfSeats,
+} from '@/lib/multiplayer/server/sideAssignments';
+import { isPlayingSeat, type IMatchSeat } from '@/types/multiplayer/Lobby';
+import { getUnitOperability } from '@/utils/gameplay/unitOperability';
+
+/** Unit id to the player it belongs to; null for a unit the computer plays. */
+export type UnitOwners = ReadonlyMap<string, string | null>;
+
+type BattleUnits = IGameState['units'];
+
+/** Owners as recorded when a co-op mission launched. They never change. */
+export function readUnitOwners(
+  units:
+    | readonly { readonly unitId: string; readonly ownerPlayerId?: string }[]
+    | undefined,
+): UnitOwners {
+  const owners = new Map<string, string>();
+  for (const { unitId, ownerPlayerId } of units ?? [])
+    if (ownerPlayerId) owners.set(unitId, ownerPlayerId);
+  return owners;
+}
+
+/**
+ * Owners in a hosted match: the units of a seat belong to who sits in it.
+ * Nothing about it is stored, so a match from before this rule has owners
+ * too. A match without seats names none and keeps the rule of its sides.
+ */
+export function seatUnitOwners(
+  seats: readonly IMatchSeat[],
+  units: readonly { readonly id: string; readonly side: string }[],
+): UnitOwners {
+  const owned = unitsOfSeats(seats, units);
+  const owners = new Map<string, string | null>();
+  for (const { kind, slotId, occupant } of seats) {
+    const owner = kind === 'ai' ? null : occupant?.playerId;
+    if (owner === undefined) continue;
+    for (const { id } of owned.get(slotId) ?? []) owners.set(id, owner);
+  }
+  return owners;
+}
+
+/**
+ * Owners in a stored match: a mission recorded them, a lobby seats them. A
+ * co-op campaign session pools every unit on one side and names no owner.
+ */
+export function matchUnitOwners(
+  match: {
+    readonly coopMission?: object;
+    readonly coopCampaign?: object;
+    readonly unitBootstrap?: Parameters<typeof readUnitOwners>[0];
+    readonly seats?: readonly IMatchSeat[];
+  },
+  units: Parameters<typeof seatUnitOwners>[1],
+): UnitOwners {
+  if (match.coopCampaign) return new Map();
+  return match.coopMission
+    ? readUnitOwners(match.unitBootstrap)
+    : seatUnitOwners(match.seats ?? [], units);
+}
+
+/** The player whose orders the unit takes now: its owner, or a stand-in. */
+export function unitCommander(
+  owners: UnitOwners,
+  units: BattleUnits,
+  unitId: string,
+): string | null | undefined {
+  const owner = owners.get(unitId);
+  return owner && (units[unitId]?.controllerPlayerId ?? owner);
+}
+
+/**
+ * The one answer to "may this player command this unit". Undefined when the
+ * match names no owner for it; the caller then decides.
+ */
+export function mayCommandUnit(
+  owners: UnitOwners,
+  units: BattleUnits,
+  unitId: string,
+  playerId: string,
+): boolean | undefined {
+  const commander = unitCommander(owners, units, unitId);
+  return commander === undefined ? undefined : commander === playerId;
+}
+
+/** Whether the player owns, or stands in for the owner of, any unit. */
+export function commandsAnyUnit(
+  owners: UnitOwners,
+  units: BattleUnits,
+  playerId: string,
+): boolean {
+  return Array.from(owners.keys()).some(
+    (unitId) => mayCommandUnit(owners, units, unitId, playerId) === true,
+  );
+}
+
+export interface ICommandedUnit {
+  readonly unitId: string;
+  readonly side: string;
+  readonly owner: string;
+  readonly commander: string;
+}
+
+/** Every player's unit still on the field, with its owner and commander. */
+export function fieldCommands(
+  owners: UnitOwners,
+  units: BattleUnits,
+): readonly ICommandedUnit[] {
+  return Array.from(owners).flatMap(([unitId, owner]) => {
+    const unit = units[unitId];
+    return owner && unit && getUnitOperability(unit).onField
+      ? [
+          {
+            unitId,
+            side: unit.side,
+            owner,
+            commander: unit.controllerPlayerId ?? owner,
+          },
+        ]
+      : [];
+  });
+}
+
+/**
+ * Whether another player of the side still commands a unit on the field. One
+ * player then cannot concede the battle for both.
+ */
+export function teammateStillFights(
+  owners: UnitOwners,
+  units: BattleUnits,
+  side: string,
+  playerId: string,
+): boolean {
+  return fieldCommands(owners, units).some(
+    (unit) => unit.side === side && unit.commander !== playerId,
+  );
+}
+
+/**
+ * Whether the host may take over the seat now: its player is being waited
+ * for and is on the host's own side. A seat on the other side would show the
+ * host both hands, so that one goes to a teammate there or to the computer.
+ */
+export function mayTakeOverSeat(
+  seats: readonly IMatchSeat[],
+  awaitedSlots: readonly string[],
+  slotId: string,
+  hostPlayerId: string,
+): boolean {
+  const playing = seats.filter(
+    (seat) => seat.kind === 'human' && seat.occupant,
+  );
+  const sides = battleSidesOfSeats(seats.filter(isPlayingSeat));
+  const awaited = playing.find((seat) => seat.slotId === slotId);
+  const own = playing.find((seat) => seat.occupant?.playerId === hostPlayerId);
+  return (
+    awaited !== undefined &&
+    own !== undefined &&
+    awaited !== own &&
+    awaitedSlots.includes(slotId) &&
+    sides.get(awaited.side) === sides.get(own.side)
+  );
+}

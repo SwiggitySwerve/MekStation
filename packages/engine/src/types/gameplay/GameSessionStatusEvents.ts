@@ -529,8 +529,8 @@ export interface IForcedWithdrawalTriggeredPayload {
 }
 
 /**
- * Names the player who commands a co-op mission unit from this event on.
- * `ownerPlayerId` is the player who deployed it and never changes, so
+ * Names the player who commands a unit of a shared battle from this event
+ * on. `ownerPlayerId` is the player it belongs to and never changes, so
  * campaign results stay with the owner's unit and pilot.
  */
 export interface IUnitControlChangedPayload {
@@ -538,7 +538,8 @@ export interface IUnitControlChangedPayload {
   readonly ownerPlayerId: string;
   readonly controllerPlayerId: string;
   /**
-   * `owner-disconnected`: the owner's reconnect time ran out.
+   * `owner-disconnected`: the owner's reconnect time ran out, or the host
+   * took over before that.
    * `controller-disconnected`: the teammate standing in dropped as well.
    * `owner-returned`: the owner is back and commands the unit again.
    */

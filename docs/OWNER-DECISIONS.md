@@ -52,6 +52,8 @@ _Source:_ `openspec/planning/2026-09-12-roadmap-completion/roadmap.json`, `OD-mv
 - **How weapons sit on a body.** The owner's orientation rules are in the [connection plan](miniature-weapon-mounts.md#orientation-rules-the-owner-set), with their exact words in the [19 December record](audits/2026-12-19-miniatures-ship.md#the-owners-decisions).
 - **No simple fallback pieces.** 19 December 2026: "Kill all the old fallbacks, they will never be used." _Source:_ `openspec/changes/artist-model-hotswap-no-procedural-fallback`.
 - **Model files leave this repository.** 19 December 2026: "Yeah we need to package the models elsewhere and then get a manifest and pull all the resources down to keep the install light enough to go fast". _Source:_ `docs/audits/2026-12-19-miniatures-ship.md`.
+- **In a hosted match each player commands only their own 'Mech.** 24 December 2026, about two people on one side: "each player controls only their own, host can take over". The server refuses an order for a teammate's unit. When a player drops out, a teammate stands in until they return; the host may do so at once. The rule is in [`unitCommand.ts`](../packages/play/src/lib/multiplayer/unitCommand.ts). _Chosen by an agent:_ the host cannot take over a unit of the other side, because they would then see both hands; the owner commands again from the next phase; and one player cannot concede while a teammate still fights.
+
 - **Which artist prints to use.** Four choices of 20 December and those of 21 December are in the [classic miniatures record](audits/2026-12-20-classic-miniatures.md).
 
 ## Splitting the repository

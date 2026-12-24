@@ -26,6 +26,7 @@ import type { CommandAvailability } from '@/types/gameplay/TacticalCommandInterf
 import type { ShellMode } from '@/types/gameplay/TacticalShellInterfaces';
 import type { ITacticalMapProjectionFrame } from '@/utils/gameplay/tacticalMapProjection';
 
+import { Notice } from '@/components/ui';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
 import type { IAttackComposerContext } from './AttackIntentComposer';
@@ -204,7 +205,8 @@ export function GameplayLayoutView(
   const passControl =
     liveControls &&
     activeId &&
-    session.currentState.units[activeId]?.side === playerSide
+    session.currentState.units[activeId]?.side === playerSide &&
+    !view.serverBattle?.commandedBy?.(activeId)
       ? {
           unitName: eventActorLookup[activeId] ?? activeId,
           disabled: busy,
@@ -261,17 +263,27 @@ export function GameplayLayoutView(
     );
   };
   const recordSheetBody = sheetFor(selectedUnitId);
-  const inspectSheet = (id: string | null) => (
-    <RecordSheetOrInspector
-      selectedUnitId={id}
-      session={session}
-      viewerPlayerId={localFogPlayerId}
-      viewerSide={playerSide}
-      fogContactFor={fogContactFor}
-      supplemental={supplemental}
-      friendlyRecordSheet={sheetFor(id)}
-    />
-  );
+  const inspectSheet = (id: string | null) => {
+    const commander = id && view.serverBattle?.commandedBy?.(id);
+    return (
+      <>
+        {commander && (
+          <Notice tone="info" className="mb-2">
+            {commander} commands this unit.
+          </Notice>
+        )}
+        <RecordSheetOrInspector
+          selectedUnitId={id}
+          session={session}
+          viewerPlayerId={localFogPlayerId}
+          viewerSide={playerSide}
+          fogContactFor={fogContactFor}
+          supplemental={supplemental}
+          friendlyRecordSheet={sheetFor(id)}
+        />
+      </>
+    );
+  };
   const turnBar = liveControls && (
     <>
       <LocalTurnBar
