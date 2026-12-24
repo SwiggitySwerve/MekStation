@@ -335,7 +335,7 @@ export function MapConfigEditor({
             <select
               id="map-radius-select"
               data-testid="map-radius-select"
-              className="bg-surface-theme text-text-theme-primary border-border-theme w-full rounded border px-2 py-1 text-sm"
+              className="bg-surface-base text-text-theme-primary border-border-theme w-full rounded border px-2 py-1 text-sm"
               value={mapConfig.radius}
               disabled={disabled}
               onChange={(e) => onChange({ radius: Number(e.target.value) })}
@@ -357,7 +357,7 @@ export function MapConfigEditor({
             <select
               id="terrain-preset-select"
               data-testid="terrain-preset-select"
-              className="bg-surface-theme text-text-theme-primary border-border-theme w-full rounded border px-2 py-1 text-sm"
+              className="bg-surface-base text-text-theme-primary border-border-theme w-full rounded border px-2 py-1 text-sm"
               value={mapConfig.terrain}
               disabled={disabled}
               onChange={(e) =>

@@ -96,7 +96,7 @@ export function OverviewOmniControls({
         <button
           type="button"
           onClick={handleResetChassis}
-          className="border-border-theme-subtle bg-surface-deep hover:bg-surface-default text-content-secondary hover:text-content-primary min-h-11 rounded border px-3 py-1 text-sm transition-colors sm:ml-auto"
+          className="border-border-theme-subtle bg-surface-deep hover:bg-surface-raised text-text-theme-secondary hover:text-text-theme-primary min-h-11 rounded border px-3 py-1 text-sm transition-colors sm:ml-auto"
           data-testid="reset-chassis-button"
         >
           Reset Chassis

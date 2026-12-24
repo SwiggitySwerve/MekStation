@@ -89,7 +89,7 @@ export function FamilyBuildStatus({
         aria-expanded={panel.open}
         aria-controls={panel.open ? panel.panelProps.id : undefined}
         onClick={panel.toggle}
-        className={`hover:bg-surface-hover focus-visible:outline-accent-theme min-h-11 rounded !p-0 focus-visible:outline-2 ${className}`}
+        className={`hover:bg-surface-raised focus-visible:outline-accent min-h-11 rounded !p-0 focus-visible:outline-2 ${className}`}
       >
         {compact ? (
           <span className="text-text-theme-secondary inline-flex items-center gap-1">

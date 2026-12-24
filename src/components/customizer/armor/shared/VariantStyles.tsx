@@ -53,7 +53,7 @@ const CLEAN_TECH_STYLE: VariantStyleConfig = {
 
   headerTextClass: 'text-lg font-semibold text-white',
 
-  buttonNormalClass: 'bg-accent hover:bg-accent text-white',
+  buttonNormalClass: 'bg-accent hover:bg-accent text-on-accent',
   buttonOverClass: 'bg-red-600 hover:bg-red-500 text-white',
 
   legendDotClass: 'w-3 h-3 rounded',

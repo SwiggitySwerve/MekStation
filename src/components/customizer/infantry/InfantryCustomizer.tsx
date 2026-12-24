@@ -126,7 +126,7 @@ function InfantryCustomizerInner({
           <button
             type="button"
             onClick={() => setBvDialogOpen(true)}
-            className="hover:bg-surface-hover focus:ring-accent-theme min-h-11 rounded !p-0 transition focus:ring-2 focus:outline-none"
+            className="hover:bg-surface-raised focus:ring-accent min-h-11 rounded !p-0 transition focus:ring-2 focus:outline-none"
             aria-label="Show Battle Value breakdown"
             data-testid="infantry-bv-status-item"
           >

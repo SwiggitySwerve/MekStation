@@ -206,7 +206,7 @@ export function UnitSelector({
             <select
               value={weightClassFilter}
               onChange={(e) => setWeightClassFilter(e.target.value)}
-              className="bg-surface-theme-elevated border-border-theme-subtle text-text-theme-primary rounded border px-2 py-1 text-sm"
+              className="bg-surface-raised border-border-theme-subtle text-text-theme-primary rounded border px-2 py-1 text-sm"
             >
               <option value="all">All</option>
               <option value="light">Light</option>
@@ -222,7 +222,7 @@ export function UnitSelector({
             <select
               value={techBaseFilter}
               onChange={(e) => setTechBaseFilter(e.target.value)}
-              className="bg-surface-theme-elevated border-border-theme-subtle text-text-theme-primary rounded border px-2 py-1 text-sm"
+              className="bg-surface-raised border-border-theme-subtle text-text-theme-primary rounded border px-2 py-1 text-sm"
             >
               <option value="all">All</option>
               <option value="is">Inner Sphere</option>

@@ -72,14 +72,14 @@ export function QuadVeeArmorDiagram(
       className={className}
     >
       <div className="mb-4 flex justify-center">
-        <div className="bg-surface-elevated inline-flex gap-1 rounded-lg p-1">
+        <div className="bg-surface-raised inline-flex gap-1 rounded-lg p-1">
           {QUADVEE_MODES.map((modeDefinition) => (
             <button
               key={modeDefinition.mode}
               onClick={() => handleModeChange(modeDefinition.mode)}
               className={`rounded-md px-4 py-2 text-sm font-medium transition-colors ${
                 currentMode === modeDefinition.mode
-                  ? 'bg-accent text-white'
+                  ? 'bg-accent text-on-accent'
                   : 'text-text-theme-secondary hover:bg-surface-base hover:text-white'
               }`}
               title={modeDefinition.description}

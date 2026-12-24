@@ -48,7 +48,7 @@ function StepIndicator({
           <div key={stepInfo.step} className="flex items-center">
             {index > 0 && (
               <div
-                className={`h-0.5 w-12 ${
+                className={`h-0.5 w-4 sm:w-12 ${
                   isCompleted ? 'bg-cyan-500' : 'bg-surface-raised'
                 }`}
               />

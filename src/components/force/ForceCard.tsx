@@ -178,7 +178,7 @@ export function ForceCard({
 
           {/* Readiness bar */}
           <div className="mt-2">
-            <div className="bg-surface-theme-elevated h-1 overflow-hidden rounded-full">
+            <div className="bg-surface-raised h-1 overflow-hidden rounded-full">
               <div
                 className={`h-full transition-all ${
                   readinessPercent === 100
