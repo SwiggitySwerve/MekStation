@@ -4,7 +4,10 @@ import type { ILoan } from '@/types/campaign/Loan';
 import type { Transaction } from '@/types/campaign/Transaction';
 import type { IPilot } from '@/types/pilot/PilotInterfaces';
 
-import { maintenanceToday } from '@/lib/finances/FinanceService';
+import {
+  maintenanceToday,
+  recordTransaction,
+} from '@/lib/finances/FinanceService';
 import { makePayment, isLoanPaidOff } from '@/lib/finances/loanService';
 import { isSelfMaintained } from '@/lib/finances/maintenanceCost';
 import { calculateTotalMonthlySalary } from '@/lib/finances/salaryService';
@@ -54,6 +57,24 @@ function createTransactionEvent(
   };
 }
 
+/** Records a cost and tells it; a cost below half a C-bill is nothing. */
+function charge(campaign: ICampaign, cost: Transaction): FinancialStepResult {
+  const amount = cost.amount.rounded();
+  if (amount.isZero()) return { events: [], campaign };
+  const finances = recordTransaction(campaign.finances, cost);
+  return {
+    events: [
+      createTransactionEvent(
+        cost.type,
+        amount,
+        cost.description,
+        finances.balance,
+      ),
+    ],
+    campaign: { ...campaign, finances },
+  };
+}
+
 function processMonthlySalaries(
   campaign: ICampaign,
   date: Date,
@@ -66,39 +87,13 @@ function processMonthlySalaries(
     campaign.options,
   );
 
-  if (salaryBreakdown.total.isZero()) {
-    return { events: [], campaign };
-  }
-
-  const newBalance = campaign.finances.balance.subtract(salaryBreakdown.total);
-  const tx: Transaction = {
+  return charge(campaign, {
     id: `tx-salary-${date.toISOString()}`,
     type: TransactionType.Salary,
     amount: salaryBreakdown.total,
     date,
     description: `Monthly salaries for ${salaryBreakdown.personnelCount} personnel`,
-  };
-
-  const updatedCampaign: ICampaign = {
-    ...campaign,
-    finances: {
-      ...campaign.finances,
-      transactions: [...campaign.finances.transactions, tx],
-      balance: newBalance,
-    },
-  };
-
-  return {
-    events: [
-      createTransactionEvent(
-        TransactionType.Salary,
-        salaryBreakdown.total,
-        tx.description,
-        newBalance,
-      ),
-    ],
-    campaign: updatedCampaign,
-  };
+  });
 }
 
 function processOverhead(
@@ -109,39 +104,13 @@ function processOverhead(
 ): FinancialStepResult {
   const overhead = calculateMonthlyOverhead(entries, pilots, campaign.options);
 
-  if (overhead.isZero()) {
-    return { events: [], campaign };
-  }
-
-  const newBalance = campaign.finances.balance.subtract(overhead);
-  const tx: Transaction = {
+  return charge(campaign, {
     id: `tx-overhead-${date.toISOString()}`,
     type: TransactionType.Overhead,
     amount: overhead,
     date,
     description: `Monthly overhead (${campaign.options.overheadPercent}% of salary)`,
-  };
-
-  const updatedCampaign: ICampaign = {
-    ...campaign,
-    finances: {
-      ...campaign.finances,
-      transactions: [...campaign.finances.transactions, tx],
-      balance: newBalance,
-    },
-  };
-
-  return {
-    events: [
-      createTransactionEvent(
-        TransactionType.Overhead,
-        overhead,
-        tx.description,
-        newBalance,
-      ),
-    ],
-    campaign: updatedCampaign,
-  };
+  });
 }
 
 function processFoodAndHousing(
@@ -158,39 +127,13 @@ function processFoodAndHousing(
     housingStandingMultiplier(campaign, date),
   );
 
-  if (foodCost.isZero()) {
-    return { events: [], campaign };
-  }
-
-  const newBalance = campaign.finances.balance.subtract(foodCost);
-  const tx: Transaction = {
+  return charge(campaign, {
     id: `tx-food-housing-${date.toISOString()}`,
     type: TransactionType.FoodAndHousing,
     amount: foodCost,
     date,
     description: 'Monthly food and housing costs',
-  };
-
-  const updatedCampaign: ICampaign = {
-    ...campaign,
-    finances: {
-      ...campaign.finances,
-      transactions: [...campaign.finances.transactions, tx],
-      balance: newBalance,
-    },
-  };
-
-  return {
-    events: [
-      createTransactionEvent(
-        TransactionType.FoodAndHousing,
-        foodCost,
-        tx.description,
-        newBalance,
-      ),
-    ],
-    campaign: updatedCampaign,
-  };
+  });
 }
 
 function processLoanPayments(
@@ -203,8 +146,7 @@ function processLoanPayments(
   }
 
   const events: IDayEvent[] = [];
-  let currentBalance = campaign.finances.balance;
-  const transactions = [...campaign.finances.transactions];
+  let paid = campaign;
   const updatedLoans: ILoan[] = [];
 
   for (const loan of loans) {
@@ -214,41 +156,22 @@ function processLoanPayments(
     }
 
     const paymentResult = makePayment(loan);
-    currentBalance = currentBalance.subtract(
-      paymentResult.paymentBreakdown.totalPayment,
-    );
-
-    const tx: Transaction = {
+    const step = charge(paid, {
       id: `tx-loan-${loan.id}-${date.toISOString()}`,
       type: TransactionType.LoanPayment,
       amount: paymentResult.paymentBreakdown.totalPayment,
       date,
       description: `Loan payment (${paymentResult.paymentBreakdown.principalPortion.format()} principal, ${paymentResult.paymentBreakdown.interestPortion.format()} interest)`,
-    };
-
-    transactions.push(tx);
+    });
+    paid = step.campaign;
+    events.push(...step.events);
     updatedLoans.push(paymentResult.updatedLoan);
-    events.push(
-      createTransactionEvent(
-        TransactionType.LoanPayment,
-        paymentResult.paymentBreakdown.totalPayment,
-        tx.description,
-        currentBalance,
-      ),
-    );
   }
 
-  const updatedCampaign: ICampaign = {
-    ...campaign,
-    finances: {
-      ...campaign.finances,
-      transactions,
-      balance: currentBalance,
-      loans: updatedLoans,
-    },
+  return {
+    events,
+    campaign: { ...paid, finances: { ...paid.finances, loans: updatedLoans } },
   };
-
-  return { events, campaign: updatedCampaign };
 }
 
 /** Whether tax is collected on this day under the campaign's setting. */
@@ -268,39 +191,13 @@ function processTaxes(campaign: ICampaign, date: Date): FinancialStepResult {
 
   const taxAmount = calculateTaxes(campaign);
 
-  if (taxAmount.isZero()) {
-    return { events: [], campaign };
-  }
-
-  const newBalance = campaign.finances.balance.subtract(taxAmount);
-  const tx: Transaction = {
+  return charge(campaign, {
     id: `tx-tax-${date.toISOString()}`,
     type: TransactionType.Tax,
     amount: taxAmount,
     date,
     description: `Taxes (${campaign.options.taxRate}% on profits)`,
-  };
-
-  const updatedCampaign: ICampaign = {
-    ...campaign,
-    finances: {
-      ...campaign.finances,
-      transactions: [...campaign.finances.transactions, tx],
-      balance: newBalance,
-    },
-  };
-
-  return {
-    events: [
-      createTransactionEvent(
-        TransactionType.Tax,
-        taxAmount,
-        tx.description,
-        newBalance,
-      ),
-    ],
-    campaign: updatedCampaign,
-  };
+  });
 }
 
 function processDailyMaintenance(
@@ -323,35 +220,13 @@ function processDailyMaintenance(
 
   const totalMaintenance = new Money(today.costOf(allUnitIds));
 
-  const newBalance = campaign.finances.balance.subtract(totalMaintenance);
-  const tx: Transaction = {
+  return charge(campaign, {
     id: `tx-maintenance-${date.toISOString()}`,
     type: TransactionType.Maintenance,
     amount: totalMaintenance,
     date,
     description: `Daily maintenance for ${unitCount} units`,
-  };
-
-  const updatedCampaign: ICampaign = {
-    ...campaign,
-    finances: {
-      ...campaign.finances,
-      transactions: [...campaign.finances.transactions, tx],
-      balance: newBalance,
-    },
-  };
-
-  return {
-    events: [
-      createTransactionEvent(
-        TransactionType.Maintenance,
-        totalMaintenance,
-        tx.description,
-        newBalance,
-      ),
-    ],
-    campaign: updatedCampaign,
-  };
+  });
 }
 
 export function createFinancialProcessor(

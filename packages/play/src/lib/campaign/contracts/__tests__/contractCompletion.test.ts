@@ -40,7 +40,7 @@ describe('staged completion owner (no production callers)', () => {
     ).toThrow();
   });
   it.each([1, 29, 30, 31, 59, 60, 61, 90, 180])(
-    'plans exact cents for term %i',
+    'plans whole C-bills for term %i, the settlement pays the rest',
     (term) => {
       for (const base of [0, 1, 2, 17, 10001, 132000000, 999999999999]) {
         const contract = stagedContract(term, base);
@@ -48,7 +48,9 @@ describe('staged completion owner (no production callers)', () => {
         const n = Math.max(1, Math.ceil(term / 30));
         expect(plan).toHaveLength(n - 1);
         for (const [index, installment] of plan.entries()) {
-          expect(installment.amountCents).toBe(Math.floor(base / n));
+          expect(installment.amountCents).toBe(
+            Math.floor(base / n / 100) * 100,
+          );
           expect(Number.isSafeInteger(installment.amountCents)).toBe(true);
           expect(installment.dueOn).toBe(
             new Date(
@@ -84,9 +86,14 @@ describe('staged completion owner (no production callers)', () => {
                 ? 37
                 : 11;
           expect(amount.totalCents).toBe(base + bonus + 8);
-          expect(amount.paidCents).toBe(base + bonus + 8 - credited);
+          expect(amount.paidCents).toBe(
+            Math.round((base + bonus + 8 - credited) / 100) * 100,
+          );
           expect(amount.paidCents).toBeGreaterThanOrEqual(0);
-          expect(credited + amount.paidCents).toBe(amount.totalCents);
+          // Less than a C-bill apart from the exact total.
+          expect(
+            Math.abs(credited + amount.paidCents - amount.totalCents),
+          ).toBeLessThan(100);
         }
       }
     },
@@ -200,7 +207,7 @@ describe('staged completion owner (no production callers)', () => {
     expect(result.contract.lifecycle?.settlement).toEqual({
       verdict: 'SUCCESS',
       settledOn: '3025-04-01',
-      paidCents: 10080,
+      paidCents: 10100,
       txId: result.transaction.id,
     });
     expect(JSON.stringify(contract)).toBe(before);

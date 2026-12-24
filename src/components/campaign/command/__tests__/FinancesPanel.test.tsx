@@ -74,6 +74,30 @@ describe('FinancesPanel', () => {
     expect(ledger).toHaveTextContent('3,014 C-bills each');
   });
 
+  it('sums older entries with fractions as it lists them', () => {
+    render(
+      <FinancesPanel
+        currentDate={CURRENT_DATE}
+        balance={new Money(1000.2)}
+        transactions={Array.from({ length: 15 }, (_, index) => ({
+          id: `upkeep-${index}`,
+          type: TransactionType.Maintenance,
+          amount: new Money(2.68),
+          date: new Date('3025-02-03T00:00:00.000Z'),
+          description: 'Daily maintenance for 1 units',
+        }))}
+        dailyCost={EMPTY_DAILY}
+        activeLoans={[]}
+        loanRate={null}
+        onTakeLoan={() => {}}
+      />,
+    );
+    const ledger = screen.getByTestId('finances-ledger');
+    expect(ledger).toHaveTextContent('3 C-bills each');
+    expect(ledger).toHaveTextContent('45 C-bills');
+    expect(ledger).not.toHaveTextContent('40 C-bills');
+  });
+
   it('says salaries and maintenance in the ledger with icons', () => {
     const entry = (id: string, type: TransactionType, description: string) => ({
       id,

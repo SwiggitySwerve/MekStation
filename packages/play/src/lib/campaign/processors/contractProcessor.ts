@@ -22,6 +22,7 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 import type { Transaction } from '@/types/campaign/Transaction';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
+import { recordTransaction } from '@/lib/finances/FinanceService';
 import { isContractInert } from '@/types/campaign/ContractLifecycleRules';
 import { isContract, type IMission } from '@/types/campaign/Mission';
 import { logger } from '@/utils/logger';
@@ -129,8 +130,11 @@ export const contractProcessor: IDayProcessor = {
         queued.filter((one) => one.contractId === id).map((one) => one.matchId),
       );
       workingMissions.set(id, day.contract);
-      for (const payment of day.payments) balance = balance.add(payment.amount);
-      transactions = [...transactions, ...day.payments];
+      for (const payment of day.payments)
+        ({ balance, transactions } = recordTransaction(
+          { balance, transactions },
+          payment,
+        ));
       events.push(...day.events);
     }
 

@@ -34,6 +34,43 @@ function createTestTransaction(overrides?: Partial<Transaction>): Transaction {
 // =============================================================================
 
 describe('recordTransaction', () => {
+  it('records whole C-bills, so the entries add up to the balance', () => {
+    let finances = createTestFinances({ balance: new Money(1000) });
+    for (let day = 0; day < 15; day++)
+      finances = recordTransaction(
+        finances,
+        createTestTransaction({
+          type: TransactionType.Maintenance,
+          amount: new Money(2.68),
+        }),
+      );
+    expect(finances.transactions.map(({ amount }) => amount.amount)).toEqual(
+      Array(15).fill(3),
+    );
+    expect(finances.balance.amount).toBe(1000 - 15 * 3);
+  });
+
+  it('drops the fraction of an older balance with the next entry', () => {
+    const { balance } = recordTransaction(
+      createTestFinances({ balance: new Money(4_997_832.8) }),
+      createTestTransaction({ amount: new Money(100) }),
+    );
+    expect(balance.amount).toBe(4_997_933);
+  });
+
+  it.each([TransactionType.ContractPayment, TransactionType.LoanDisbursement])(
+    'adds a %s and keeps the loans',
+    (type) => {
+      const loans: IFinances['loans'] = [];
+      const result = recordTransaction(
+        createTestFinances({ loans }),
+        createTestTransaction({ type, amount: new Money(700) }),
+      );
+      expect(result.balance.amount).toBe(700);
+      expect(result.loans).toBe(loans);
+    },
+  );
+
   it('should add an income transaction and increase balance', () => {
     const finances = createTestFinances({ balance: new Money(1000) });
     const tx = createTestTransaction({
@@ -44,7 +81,7 @@ describe('recordTransaction', () => {
     const result = recordTransaction(finances, tx);
 
     expect(result.transactions).toHaveLength(1);
-    expect(result.transactions[0]).toBe(tx);
+    expect(result.transactions[0]).toEqual(tx);
     expect(result.balance.amount).toBe(1500);
   });
 

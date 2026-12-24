@@ -173,7 +173,10 @@ function LedgerLine({
   readonly group: readonly Transaction[];
 }): React.ReactElement {
   const [latest] = group;
-  const total = group.reduce((sum, tx) => sum.add(tx.amount), new Money(0));
+  const total = group.reduce(
+    (sum, tx) => sum.add(tx.amount.rounded()),
+    new Money(0),
+  );
   const single = group.length === 1;
   return (
     <li

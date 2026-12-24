@@ -112,7 +112,7 @@ it("multiplies food and housing by the holder's standing", () => {
     'FS',
   );
   expect(charged(company(ON))).toBe(552 * 0.75);
-  expect(charged(company(ON, { davion: 30 }))).toBeCloseTo(552 * 0.85);
+  expect(charged(company(ON, { davion: 30 }))).toBe(469);
 });
 
 it('charges as before with the option off or in a save without it', () => {

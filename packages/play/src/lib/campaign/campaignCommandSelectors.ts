@@ -34,6 +34,7 @@ import {
   monthlyPeacetimeCosts,
   type IPeacetimeCosts,
 } from '@/lib/finances/peacetimeCost';
+import { loanInstalment } from '@/types/campaign/CampaignLoan';
 import { isContractInert } from '@/types/campaign/ContractLifecycleRules';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { getAllUnits } from '@/types/campaign/Force';
@@ -150,7 +151,7 @@ export function selectActiveLoanDailyRepayment(
 ): number {
   return selectLoans(campaign)
     .filter((loan) => loan.status === 'active')
-    .reduce((sum, loan) => sum + loan.dailyRepayment, 0);
+    .reduce((sum, loan) => sum + Math.round(loanInstalment(loan)), 0);
 }
 
 /**
@@ -173,12 +174,14 @@ export function selectDailyCostProjection(
   const options = campaign.options;
 
   const salaries = options.payForSalaries
-    ? DEFAULT_DAILY_SALARY * options.salaryMultiplier * pilotCount
+    ? Math.round(DEFAULT_DAILY_SALARY * options.salaryMultiplier * pilotCount)
     : 0;
 
   const rootForce = campaign.forces.get(campaign.rootForceId);
-  const maintenance = maintenanceToday(campaign).costOf(
-    rootForce ? getAllUnits(rootForce, campaign.forces) : [],
+  const maintenance = Math.round(
+    maintenanceToday(campaign).costOf(
+      rootForce ? getAllUnits(rootForce, campaign.forces) : [],
+    ),
   );
 
   const loanRepayment = selectActiveLoanDailyRepayment(campaign);

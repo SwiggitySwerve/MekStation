@@ -92,7 +92,9 @@ export function summarizeFinancePeriod(
   let transactionCount = 0;
   const totals = new Map<TransactionType, Money>();
 
-  for (const { type, amount, date } of finances.transactions) {
+  for (const { type, amount: saved, date } of finances.transactions) {
+    // Older entries hold fractions; the list shows them whole, so does the sum.
+    const amount = saved.rounded();
     const dayOfEntry = campaignDay(date);
     if (first && dayOfEntry < first) continue;
     const effect = amount.multiply(signFor(type));
@@ -115,7 +117,7 @@ export function summarizeFinancePeriod(
   }
 
   const net = income.subtract(costs).add(loansReceived).subtract(loanPayments);
-  const closingBalance = finances.balance.subtract(later);
+  const closingBalance = finances.balance.rounded().subtract(later);
 
   return {
     openingBalance: closingBalance.subtract(net),

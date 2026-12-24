@@ -200,7 +200,8 @@ export function planInstallments(
     1,
     Math.ceil(state.termDays / contractLengthToDays(1)),
   );
-  const amountCents = Math.floor(baseCents / count);
+  // Whole C-bills; the settlement pays the rest.
+  const amountCents = Math.floor(baseCents / count / 100) * 100;
   const start = dateOf(contract.startDate);
   return Array.from({ length: count - 1 }, (_, index) => {
     const number = index + 1;
@@ -256,7 +257,7 @@ export function settlementAmount(
   return {
     totalCents,
     creditedCents,
-    paidCents: cents(totalCents - creditedCents),
+    paidCents: Math.round(cents(totalCents - creditedCents) / 100) * 100,
   };
 }
 

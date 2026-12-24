@@ -61,14 +61,18 @@ function company(
   };
 }
 
-/** What the day charges, after checking both forecasts say the same. */
+/** The day's exact cost, after checking the charge and forecast round it. */
 function charged(campaign: ICampaign): number {
-  const { maintenance } = processDailyCosts(campaign, []).costs;
-  expect(selectDailyCostProjection(campaign, 0).maintenance).toBe(
-    maintenance.amount,
+  const exact = maintenanceToday(campaign).costOf(['unit']);
+  const { costs, finances } = processDailyCosts(campaign, []);
+  expect(costs.maintenance.amount).toBe(Math.round(exact));
+  expect(finances.balance.amount).toBe(
+    campaign.finances.balance.amount - Math.round(exact),
   );
-  expect(maintenanceToday(campaign).costOf(['unit'])).toBe(maintenance.amount);
-  return maintenance.amount;
+  expect(selectDailyCostProjection(campaign, 0).maintenance).toBe(
+    Math.round(exact),
+  );
+  return exact;
 }
 
 /** C-bills and cents, as `Money` rounds. */

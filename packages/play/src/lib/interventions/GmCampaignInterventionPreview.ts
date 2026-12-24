@@ -13,6 +13,7 @@ import type {
 
 import { completeRepairTicket } from '@/lib/campaign/repair/repairTicketLifecycle';
 import { formatCBills } from '@/types/campaign/Money';
+import { Money } from '@/types/campaign/Money';
 import { TransactionType } from '@/types/campaign/Transaction';
 
 export interface IGmCampaignProjectedEffectResult {
@@ -266,11 +267,13 @@ function buildFundsTransactionEffect(
   }
 
   const beforeBalanceCents = state.finances.balance.centsValue;
-  const afterBalanceCents = beforeBalanceCents + correction.amountCents;
+  const amountCents = Money.fromCents(correction.amountCents).rounded()
+    .centsValue;
+  const afterBalanceCents = beforeBalanceCents + amountCents;
   const transaction = {
     id: correction.transactionId,
     type: correction.transactionType ?? TransactionType.Miscellaneous,
-    amountCents: correction.amountCents,
+    amountCents,
     date: correction.date ?? new Date().toISOString(),
     description: correction.description,
   };
@@ -281,7 +284,7 @@ function buildFundsTransactionEffect(
   ];
   const summary =
     summaryOverride ??
-    `Campaign funds adjusted by ${formatCents(correction.amountCents)}.`;
+    `Campaign funds adjusted by ${formatCents(amountCents)}.`;
 
   return {
     summary,

@@ -268,7 +268,7 @@ function projectOrder(
   const { body } = source.record;
   const { pilot: _pilot, skills, workshop, ...order } = work;
   const date = addCampaignDays(campaign.currentDate, order.days);
-  const amount = new Money(order.cost);
+  const amount = new Money(order.cost).rounded();
   if (
     !Number.isSafeInteger(amount.centsValue) ||
     amount.isNegative() ||

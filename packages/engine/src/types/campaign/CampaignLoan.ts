@@ -59,7 +59,7 @@ export interface ICampaignLoan {
 
 /**
  * Compute the total amount repayable over the loan term:
- * `principal * (1 + interestRate)`.
+ * `principal * (1 + interestRate)`, in whole C-bills.
  *
  * @param principal - C-bills borrowed
  * @param interestRate - fractional rate over the term
@@ -68,12 +68,13 @@ export function computeTotalRepayable(
   principal: number,
   interestRate: number,
 ): number {
-  return principal * (1 + interestRate);
+  return Math.round(principal * (1 + interestRate));
 }
 
 /**
  * Compute the fixed daily repayment for a loan:
- * `principal * (1 + interestRate) / termDays` (design D4).
+ * `principal * (1 + interestRate) / termDays`, up to a whole C-bill, so the last
+ * day repays a little less and the loan ends within its term.
  *
  * @param principal - C-bills borrowed
  * @param interestRate - fractional rate over the term
@@ -85,7 +86,15 @@ export function computeDailyRepayment(
   termDays: number,
 ): number {
   if (termDays <= 0) return 0;
-  return computeTotalRepayable(principal, interestRate) / termDays;
+  return Math.ceil(computeTotalRepayable(principal, interestRate) / termDays);
+}
+
+/** What an active loan costs today. Older loans were saved with fractions. */
+export function loanInstalment(
+  loan: Pick<ICampaignLoan, 'remainingBalance' | 'dailyRepayment'>,
+): number {
+  const due = Math.max(1, Math.round(loan.dailyRepayment));
+  return loan.remainingBalance <= due + 0.01 ? loan.remainingBalance : due;
 }
 
 /**

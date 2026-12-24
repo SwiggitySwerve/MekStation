@@ -252,7 +252,7 @@ export function validateCampaignIntent(
       if (offer.expirationDate.slice(0, 10) < offer.campaignDate.slice(0, 10)) {
         return reject('offer-expired');
       }
-      const cost = offer.hireCost;
+      const cost = Math.round(offer.hireCost);
       // MekHQ debits FIRST and enrols nobody when the debit fails
       // (ForceHumanResources.recruitPerson, e7adc2c).
       // A free hire is refused for no balance and writes no debit.

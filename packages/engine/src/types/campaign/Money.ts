@@ -94,6 +94,12 @@ export class Money {
     return formatCBills(this.amount);
   }
 
+  /** The nearest whole C-bill, as a player sees it. */
+  rounded(): Money {
+    // `+ 0` turns the -0 of a small negative amount into 0.
+    return new Money(Math.round(this.amount) + 0);
+  }
+
   isZero(): boolean {
     return this.centsValue === 0;
   }
