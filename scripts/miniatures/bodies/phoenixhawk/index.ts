@@ -4,6 +4,7 @@ import { arm } from './arms';
 import { helmet } from './helmet';
 import { leg } from './legs';
 import { pack } from './pack';
+import { receiver } from './receiver';
 import { torso } from './torso';
 
 /** Phoenix Hawk PXH-1 in a left-foot lead. */
@@ -16,5 +17,6 @@ export function phoenixHawk(): IPart[] {
     arm(part, side);
     leg(part, side);
   }
+  receiver(part);
   return parts;
 }

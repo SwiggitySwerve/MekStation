@@ -23,7 +23,11 @@ describe('Rifleman body', () => {
   it('writes one connected assembly of closed outward shells', () => {
     expect(brokenParts(parts)).toEqual([]);
     expect(repeatedParts(parts)).toEqual([]);
-    const written = readTriangles(encodeStl(mesh).bytes);
+    const stl = encodeStl(mesh);
+    expect(stl.sha256).toBe(
+      '3f1cc4ffca69a51043232de79de0056d23b0c6d3824abb251df561e5a547f0d9',
+    );
+    const written = readTriangles(stl.bytes);
     expect(bounds(written).lo[2]).toBe(0);
     expect(bounds(written).hi[2]).toBe(100);
     expect(attachedGroups(written).length).toBe(1);
@@ -43,6 +47,10 @@ describe('Rifleman body', () => {
     const span = centerX('rl-frame-knee') - centerX('ll-frame-knee');
     expect(span).toBeGreaterThanOrEqual(23);
     expect(span).toBeLessThanOrEqual(25);
+    const lead =
+      bounds(geometry('rl-heel')).lo[1] - bounds(geometry('ll-heel')).lo[1];
+    expect(lead).toBeGreaterThan(10);
+    expect(lead).toBeLessThan(13);
     for (const leg of ['ll', 'rl']) {
       const side = leg === 'rl' ? 1 : -1;
       for (const end of ['left-toe', 'right-toe', 'heel']) {

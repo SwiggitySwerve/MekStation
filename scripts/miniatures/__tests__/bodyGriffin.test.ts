@@ -45,6 +45,16 @@ describe('Griffin body', () => {
     );
     expect(parts.some((p) => p.name.startsWith('WEAPON-'))).toBe(false);
   });
+  it('keeps every part on its own side', () => {
+    for (const { name, mesh: part } of parts) {
+      const side = /^r[atl]-/.test(name) ? 1 : /^l[atl]-/.test(name) ? -1 : 0;
+      if (!side) continue;
+      const { lo, hi } = bounds(part);
+      expect([name, side * (lo[0] + hi[0]) > 0]).toEqual([name, true]);
+    }
+    expect(bounds(group(/^hd-right-probe$/)).lo[0]).toBeGreaterThan(0);
+    expect(bounds(group(/^lt-collar$/)).hi[0]).toBeLessThan(0);
+  });
   it('keeps the canopy fittings clear of all four panes', () => {
     const glass = group(/^hd-.*-glass$/);
     expect(attachedGroups(glass)).toHaveLength(4);
@@ -73,6 +83,8 @@ describe('Griffin body', () => {
   });
   it('builds the same unarmed body from the registry without a source file', () => {
     const registered = BODIES.griffin.make(new Map()).flatMap((p) => p.mesh);
-    expect(encodeStl(registered).sha256).toBe(encodeStl(mesh).sha256);
+    expect(encodeStl(registered).sha256).toBe(
+      '6ba6bab7396d3a58afad5271730ab555996cc8b53d950915c5c549f0bf538345',
+    );
   });
 });

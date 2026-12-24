@@ -63,6 +63,19 @@ export function helmet(part: AddPart): void {
       { bevel: 0.17 },
     ),
   );
+  // A socket under the jaw, where a head gun clears the windscreen.
+  part(
+    'hd-frame-chin',
+    armour(
+      sym([
+        [2.3, 12.35, 74.9],
+        [2.3, 9.4, 75.3],
+        [2.55, 13.1, 76.9],
+        [2.55, 9.4, 77.3],
+      ]),
+      { bevel: 0.2 },
+    ),
+  );
   part(
     'hd-glass-canopy',
     armour(
