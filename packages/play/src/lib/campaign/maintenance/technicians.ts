@@ -1,7 +1,11 @@
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 
+import { technicianTarget } from '@/lib/campaign/personnel/supportSkills';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
+
+/** What the workshop needs on two dice without hired technicians. */
+export const WORKSHOP_SKILL = 7;
 
 const TECHNICIANS: readonly CampaignPersonnelRole[] = [
   CampaignPersonnelRole.TECH,
@@ -18,4 +22,12 @@ export function hiredTechnicians(
       primaryRole !== undefined &&
       TECHNICIANS.includes(primaryRole),
   );
+}
+
+/** What the best technician on duty needs on two dice, or the workshop. */
+export function bestTechnicianTarget(
+  roster: readonly ICampaignRosterEntry[],
+): number {
+  const targets = hiredTechnicians(roster).map(technicianTarget);
+  return targets.length > 0 ? Math.min(...targets) : WORKSHOP_SKILL;
 }

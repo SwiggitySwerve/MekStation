@@ -206,7 +206,7 @@ node --import tsx scripts/miniatures/bodies/build.ts firestarter <dir>/Firestart
 node --import tsx scripts/miniatures/bodies/build.ts charger <dir>/Charger-CGR-1A1.stl <folder with the print>
 ```
 
-The Spider and Shadow Hawk build from code alone. [plates.ts](bodies/plates.ts) cuts convex hulls into bevelled plates over a recessed core and aligns parts between joints; it refuses planes that leave a solid open and a bevel that uses up its plate. [sculpt.ts](bodies/sculpt.ts) builds tapered shells, vents, face plates, domes and fists from those primitives. A part or fist whose `up` runs along its own direction takes a fixed one instead.
+The Commando, Griffin, Phoenix Hawk, Rifleman, Shadow Hawk, Spider and Valkyrie build from code alone. [plates.ts](bodies/plates.ts) cuts convex hulls into bevelled plates over a recessed core and aligns parts between joints; it refuses planes that leave a solid open and a bevel that uses up its plate. [sculpt.ts](bodies/sculpt.ts) builds tapered shells, vents, face plates, domes and fists from those primitives. A part or fist whose `up` runs along its own direction takes a fixed one instead.
 
 Download these prints yourself and pass their folder to the builder. They are never committed:
 

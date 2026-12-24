@@ -218,6 +218,8 @@ export interface ICampaignOptions
   readonly playWithoutQuirks?: boolean;
   /** Set to let weapons call their shots High, Low, Left or Right. */
   readonly calledShots?: boolean;
+  /** Shots can set woods and buildings on fire. */
+  readonly startingFires?: boolean;
   /** Set to cap what an ammunition explosion does inside a 'Mech. */
   readonly cappedAmmoExplosions?: boolean;
   /** The other Core house rules (see `coreRules.ts`), each off unless set. */
