@@ -114,6 +114,8 @@ const unitJestConfig = {
   coveragePathIgnorePatterns: sharedCoveragePathIgnorePatterns,
   modulePathIgnorePatterns: sharedModulePathIgnorePatterns,
   transform: sharedTransform,
+  // The body builder uses Three's ESM ConvexHull implementation.
+  transformIgnorePatterns: ['node_modules/(?!three/examples/jsm/math/)'],
 };
 
 // =============================================================================

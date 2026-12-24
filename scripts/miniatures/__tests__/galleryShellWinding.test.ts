@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { BoxGeometry } from 'three';
 
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
@@ -9,6 +8,7 @@ import {
   MechPartMaterial as M,
 } from '@/components/gameplay/tabletop/mechKitParts';
 
+import { tallyEdges } from '../gallery/edgeTally';
 import { correctMirror, winding } from '../gallery/shellWinding';
 import { stripMesh } from '../gallery/stripMesh';
 
@@ -38,6 +38,24 @@ function repair(a: IMiniatureSurface, b: IMiniatureSurface = right) {
   const [one, two] = mesh.shells;
   return correctMirror(body, mesh, one, two);
 }
+
+describe('edge tally', () => {
+  it('lists every use of an edge and nets the two directions', () => {
+    // Two triangles meet properly on edge 1-2; the third repeats a corner.
+    const indices = [9, 9, 9, 0, 1, 2, 2, 1, 3, 3, 3, 1];
+    const uses = tallyEdges(indices, [1, 2, 3], 10).map(
+      ({ ends, faces, balance }) => [ends.join('-'), faces, balance],
+    );
+    expect(uses).toEqual([
+      ['0-1', [1], 1],
+      ['1-2', [1, 2], 0],
+      ['0-2', [1], -1],
+      ['1-3', [2, 3, 3], 1],
+      ['2-3', [2], -1],
+      ['3-3', [3], -1],
+    ]);
+  });
+});
 
 describe('closed mirrored-shell winding', () => {
   it('corrects only the negative shell and preserves all positions and original buffers', () => {
