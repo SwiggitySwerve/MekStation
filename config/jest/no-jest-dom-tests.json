@@ -3582,6 +3582,7 @@
   "src/__tests__/integration/forceBV.nonMechParity.test.ts",
   "src/__tests__/integration/forceControls.test.ts",
   "src/__tests__/integration/handleRoomCodeGuestJoin.guestMirror.test.ts",
+  "src/__tests__/integration/homeFactionLater.test.tsx",
   "src/__tests__/integration/hostStampState.observability.test.ts",
   "src/__tests__/integration/moraleOutcomeTimeline.test.ts",
   "src/__tests__/integration/phase3RoundTrip.test.ts",

@@ -1,8 +1,4 @@
-import { useMemo } from 'react';
-
-import { useStarMap } from '@/components/campaign/useStarMap';
-import { Button, Notice, Select } from '@/components/ui';
-import { homeFactionChoices } from '@/lib/campaign/homeFaction';
+import { HomeFactionSelect } from '@/components/campaign/HomeFactionSelect';
 import {
   campaignDateFrom,
   campaignStartProblem,
@@ -27,38 +23,18 @@ export function HomeFactionField({
   homeFaction,
   onHomeFactionChange,
 }: HomeFactionFieldProps): React.ReactElement | null {
-  const isShown =
-    servesFaction(campaignType) &&
-    campaignStartProblem(startDate, campaignType) === null;
-  const { map, retry } = useStarMap(isShown);
-  const isReady = isShown && typeof map !== 'string';
-  const choices = useMemo(
-    () =>
-      isReady
-        ? homeFactionChoices(campaignType, campaignDateFrom(startDate))
-        : [],
-    [campaignType, isReady, startDate],
-  );
-  if (!isShown) return null;
-  if (map === 'failed')
-    return (
-      <Notice tone="warning" className="mt-4">
-        <p>The list of factions could not be loaded.</p>
-        <Button size="sm" variant="secondary" onClick={retry}>
-          Try Again
-        </Button>
-      </Notice>
-    );
+  if (
+    !servesFaction(campaignType) ||
+    campaignStartProblem(startDate, campaignType) !== null
+  )
+    return null;
   return (
     <div className="mt-4 max-w-sm">
-      <Select
-        label="Faction"
-        description="People from a faction at war with yours are more likely to leave. You cannot change this later."
+      <HomeFactionSelect
+        campaignType={campaignType}
+        date={campaignDateFrom(startDate)}
         value={homeFaction}
-        disabled={!isReady}
-        onChange={(event) => onHomeFactionChange(event.target.value)}
-        placeholder={isReady ? 'Not Chosen' : 'Loading Factions'}
-        options={choices.map(({ name, label }) => ({ value: name, label }))}
+        onChange={onHomeFactionChange}
       />
     </div>
   );

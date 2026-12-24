@@ -1,6 +1,9 @@
 /** Changing one option of the loaded campaign. */
 import type { ICampaign } from '@/types/campaign/Campaign';
 
+import { homeFaction, homeFactionChoices } from '@/lib/campaign/homeFaction';
+import { loadStarMap } from '@/lib/starmap/starMap';
+import { servesFaction } from '@/types/campaign/CampaignType';
 import {
   campaignOptionRefusal,
   campaignOptionResetRefusal,
@@ -38,6 +41,42 @@ export function changeCampaignOption(
   store.getState().updateCampaign({
     options: campaignOptionsWith(campaign.options, id, value),
   });
+  useCampaignPersistenceStore.getState().markDirty();
+  return { applied: true };
+}
+
+/**
+ * Names the House or Clan of a campaign that has none yet. It stays from then
+ * on, as with one named in the wizard.
+ */
+export async function setHomeFaction(
+  faction: string,
+): Promise<ICommandActionResult> {
+  const id = getCampaignStore().getState().campaign?.id;
+  try {
+    await loadStarMap();
+  } catch {
+    return {
+      applied: false,
+      reason: 'The list of factions could not be loaded.',
+    };
+  }
+  const { campaign, updateCampaign } = getCampaignStore().getState();
+  if (!campaign || campaign.id !== id)
+    return { applied: false, reason: 'No campaign loaded' };
+  const { campaignType, currentDate } = campaign;
+  const isChoice = homeFactionChoices(campaignType, currentDate).some(
+    ({ name }) => name === faction,
+  );
+  const reason =
+    optionChangeRefusal(campaign) ??
+    (homeFaction(campaign) !== undefined
+      ? 'This campaign already serves a faction.'
+      : !servesFaction(campaignType) || !isChoice
+        ? 'This campaign cannot serve that faction.'
+        : undefined);
+  if (reason) return { applied: false, reason };
+  updateCampaign({ factionId: faction });
   useCampaignPersistenceStore.getState().markDirty();
   return { applied: true };
 }
