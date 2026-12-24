@@ -19,6 +19,8 @@ import type {
 
 import { BASE_HEAT_SINKS } from '@/constants/heat';
 import { VEHICLE_AIMED_LOCATIONS } from '@/types/gameplay/CombatLocationTypes';
+import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
+import { plural } from '@/utils/formatting/plural';
 import { getLiveWeaponLegality } from '@/utils/gameplay/attackLegality';
 import { workingHeatSinkCapacity } from '@/utils/gameplay/heat';
 import {
@@ -193,6 +195,28 @@ const VEHICLE_ARMOR_LABELS: ReadonlyMap<string, string> = new Map(
     VEHICLE_LOCATION_LABELS.get(aimed) ?? aimed,
   ]),
 );
+
+/**
+ * What has happened to a vehicle's crew, empty while it is unhurt; undefined
+ * for any other unit. A crew has no wounds: critical hits strike its driver
+ * and commander (a VTOL's pilot and copilot), stun it or kill it.
+ */
+export function vehicleCrewState(
+  unit: IUnitGameState,
+): readonly string[] | undefined {
+  if (unit.combatState?.kind !== 'vehicle') return undefined;
+  const { motive, motionType, destructionCause } = unit.combatState.state;
+  if (destructionCause === 'crew_killed') return ['Killed'];
+  const flies = motionType === GroundMotionType.VTOL;
+  const stunned = motive.crewStunnedPhases;
+  return [
+    ...(motive.driverHits > 0 ? [flies ? 'Pilot Hit' : 'Driver Hit'] : []),
+    ...(motive.commanderHits > 0
+      ? [flies ? 'Copilot Hit' : 'Commander Hit']
+      : []),
+    ...(stunned > 0 ? [`Stunned, ${plural(stunned, 'Turn')}`] : []),
+  ];
+}
 
 /** The name of the place a vehicle was hit, or undefined for any other place. */
 export function vehicleHitPlaceLabel(location: unknown): string | undefined {

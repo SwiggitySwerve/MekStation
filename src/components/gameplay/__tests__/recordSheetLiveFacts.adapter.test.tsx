@@ -24,6 +24,7 @@ import {
   createDemoWeapons,
 } from '@/__fixtures__/gameplay';
 import { RecordSheetBody } from '@/components/gameplay/GameplayLayout.sections';
+import { vehicleCrewState } from '@/components/gameplay/recordSheetLiveFacts';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { createDefaultComponentDamage } from '@/utils/gameplay/gameSessionPSRResolution';
 import { createVehicleCombatState } from '@/utils/gameplay/vehicleDamage';
@@ -325,6 +326,60 @@ describe('record sheet lists a vehicle armor and structure', () => {
     );
     expect(screen.getByTestId('heat-dissipation')).toBeInTheDocument();
   });
+
+  it('shows its crew in place of pilot wounds, which a BattleMech keeps', () => {
+    renderVehicle(tank);
+    expect(screen.getByTestId('crew-state')).toHaveTextContent('State Unhurt');
+    expect(screen.queryByTestId('pilot-wounds')).toBeNull();
+    cleanup();
+
+    renderSheet(sessionWith({}, {}), { [OWN]: 20 });
+    expect(screen.getByTestId('pilot-wounds')).toBeInTheDocument();
+    expect(screen.queryByTestId('crew-state')).toBeNull();
+  });
+
+  it.each([
+    [
+      GroundMotionType.TRACKED,
+      { driverHits: 1, commanderHits: 1, crewStunnedPhases: 2 },
+      undefined,
+      ['Driver Hit', 'Commander Hit', 'Stunned, 2 Turns'],
+    ],
+    [
+      GroundMotionType.VTOL,
+      { driverHits: 1, commanderHits: 1, crewStunnedPhases: 1 },
+      undefined,
+      ['Pilot Hit', 'Copilot Hit', 'Stunned, 1 Turn'],
+    ],
+    [GroundMotionType.TRACKED, { driverHits: 2 }, 'crew_killed', ['Killed']],
+  ] as const)(
+    'names what happened to the crew (%s, %j)',
+    (motionType, hits, destructionCause, expected) => {
+      const state = createVehicleCombatState({
+        unitId: OWN,
+        motionType,
+        originalCruiseMP: 4,
+        armor: tank as Record<string, number>,
+        structure: tank as Record<string, number>,
+      });
+      const session = sessionWith(
+        {},
+        {
+          combatState: {
+            kind: 'vehicle',
+            state: {
+              ...state,
+              destructionCause,
+              motive: { ...state.motive, ...hits },
+            },
+          },
+        },
+      );
+      expect(vehicleCrewState(session.currentState.units[OWN])).toEqual(
+        expected,
+      );
+    },
+  );
 
   it('keeps a fogged vehicle to the contact panel', () => {
     const session = sessionWith({}, {});
