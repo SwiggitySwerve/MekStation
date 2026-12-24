@@ -150,12 +150,8 @@ const EXPECTED_BATTLEMECH_AMMO_GAP_IDS = {
   'duplicate-runtime-id': [
     'ams',
     'clan-lb-10-x-ac',
-    'clan-lb-2-x-ac',
     'clan-lb-20-x-ac',
     'clan-lb-5-x-ac',
-    'clan-streak-srm-2',
-    'clan-streak-srm-4',
-    'clan-streak-srm-6',
     'mrm-10',
     'mrm-20',
     'mrm-30',
@@ -169,21 +165,10 @@ const UNSUPPORTED_ROTARY_AC_10_20_AMMO_ID_SET: ReadonlySet<string> = new Set(
 
 const PROTOMECH_PROTO_MACHINE_GUN_AMMO_IDS = new Set([
   'clan-heavy-machine-gun-ammo-proto',
-  'clan-light-machine-gun-ammo-proto',
-  'clan-machine-gun-ammo-proto',
 ]);
 
 const EXPECTED_SCOPE_SPLIT_AMMO_GAP_IDS = {
-  'non-battlemech-aerospace-capital-ammo': [
-    'ammo-barracuda',
-    'ammo-barracuda-t',
-    'ammo-nac-10',
-    'ammo-nac-20',
-    'ammo-nac-25',
-    'ammo-nac-30',
-    'ammo-nac-35',
-    'ammo-nac-40',
-  ],
+  'non-battlemech-aerospace-capital-ammo': [],
   'non-battlemech-battle-armor': [
     'ba-advanced-srm-1',
     'ba-advanced-srm-2',
@@ -206,17 +191,12 @@ const EXPECTED_SCOPE_SPLIT_AMMO_GAP_IDS = {
   'non-battlemech-protomech': [
     'clan-ammo-protomech-lrm-1',
     'clan-ammo-protomech-lrm-11',
-    'clan-ammo-protomech-lrm-12',
     'clan-ammo-protomech-lrm-13',
     'clan-ammo-protomech-lrm-14',
     'clan-ammo-protomech-lrm-16',
     'clan-ammo-protomech-lrm-17',
     'clan-ammo-protomech-lrm-18',
     'clan-ammo-protomech-lrm-19',
-    'clan-ammo-protomech-lrm-2',
-    'clan-ammo-protomech-lrm-3',
-    'clan-ammo-protomech-lrm-4',
-    'clan-ammo-protomech-lrm-6',
     'clan-ammo-protomech-lrm-7',
     'clan-ammo-protomech-lrm-8',
     'clan-ammo-protomech-lrm-9',
@@ -237,9 +217,6 @@ const EXPECTED_SCOPE_SPLIT_AMMO_GAP_IDS = {
     'clan-ammo-protomech-lrtorpedo-8',
     'clan-ammo-protomech-lrtorpedo-9',
     'clan-heavy-machine-gun-ammo-proto',
-    'clan-light-machine-gun-ammo-proto',
-    'clan-machine-gun-ammo-proto',
-    'clan-protomech-ac-2',
     'clan-protomech-ac-4',
     'clan-protomech-ac-8',
   ],
@@ -298,7 +275,6 @@ const EXPECTED_EXPERIMENTAL_EMPTY_COMPATIBLE_AMMO_IDS = [
   'clan-streak-lrm-20',
   'clan-streak-lrm-3',
   'clan-streak-lrm-4',
-  'clan-streak-lrm-5',
   'clan-streak-lrm-6',
   'clan-streak-lrm-7',
   'clan-streak-lrm-8',
@@ -321,21 +297,17 @@ const EXPECTED_UNOFFICIAL_EMPTY_COMPATIBLE_AMMO_IDS = [
   'ammo-gac-4',
   'ammo-gac-6',
   'ammo-gac-8',
-  'ammo-heavy-n-gauss',
   'ammo-lac-10',
   'ammo-lac-2',
   'ammo-lac-20',
   'ammo-lac-5',
-  'ammo-light-n-gauss',
   'ammo-lrm-10-primitive',
   'ammo-lrm-15-primitive',
   'ammo-lrm-20-primitive',
   'ammo-lrm-5-primitive',
-  'ammo-medium-n-gauss',
   'ammo-srm-2-primitive',
   'ammo-srm-4-primitive',
   'ammo-srm-6-primitive',
-  'apgaussrifle',
   'clan-ammo-atm-12',
   'clan-ammo-atm-12-er',
   'clan-ammo-atm-12-he',
@@ -351,7 +323,6 @@ const EXPECTED_UNOFFICIAL_EMPTY_COMPATIBLE_AMMO_IDS = [
   'clan-ammo-iatm-12',
   'clan-ammo-iatm-12-er',
   'clan-ammo-iatm-12-he',
-  'clan-ammo-iatm-3',
   'clan-ammo-iatm-3-er',
   'clan-ammo-iatm-3-he',
   'clan-ammo-iatm-6',
@@ -360,12 +331,6 @@ const EXPECTED_UNOFFICIAL_EMPTY_COMPATIBLE_AMMO_IDS = [
   'clan-ammo-iatm-9',
   'clan-ammo-iatm-9-er',
   'clan-ammo-iatm-9-he',
-  'clan-ammo-srm-1',
-  'clan-ammo-srm-3',
-  'clan-ammo-srm-5',
-  'clan-streak-srm-1',
-  'clan-streak-srm-3',
-  'clan-streak-srm-5',
   'clanimpammosrm2',
   'clanimprovedlrm10ammo',
   'clanimprovedlrm15ammo',
@@ -405,6 +370,39 @@ const EXPECTED_UNOFFICIAL_EMPTY_COMPATIBLE_AMMO_IDS = [
 ] satisfies readonly string[];
 
 const EXPECTED_BATTLEMECH_COMPATIBLE_AMMO_IDS = [
+  // Bins that took the launchers of their retired Java twins.
+  'ammo-barracuda',
+  'ammo-barracuda-t',
+  'ammo-heavy-n-gauss',
+  'ammo-light-n-gauss',
+  'ammo-medium-n-gauss',
+  'ammo-nac-10',
+  'ammo-nac-20',
+  'ammo-nac-25',
+  'ammo-nac-30',
+  'ammo-nac-35',
+  'ammo-nac-40',
+  'apgaussrifle',
+  'clan-ammo-iatm-3',
+  'clan-ammo-protomech-lrm-12',
+  'clan-ammo-protomech-lrm-2',
+  'clan-ammo-protomech-lrm-3',
+  'clan-ammo-protomech-lrm-4',
+  'clan-ammo-protomech-lrm-6',
+  'clan-ammo-srm-1',
+  'clan-ammo-srm-3',
+  'clan-ammo-srm-5',
+  'clan-lb-2-x-ac',
+  'clan-light-machine-gun-ammo-proto',
+  'clan-machine-gun-ammo-proto',
+  'clan-protomech-ac-2',
+  'clan-streak-lrm-5',
+  'clan-streak-srm-1',
+  'clan-streak-srm-2',
+  'clan-streak-srm-3',
+  'clan-streak-srm-4',
+  'clan-streak-srm-5',
+  'clan-streak-srm-6',
   'ac-10-ammo',
   'ac-2-ammo',
   'ac-2-ap-ammo',
@@ -720,8 +718,19 @@ const EXPECTED_ZERO_DAMAGE_RANGED_WEAPON_IDS = {
     'clan-plasma-cannon',
     'inarc',
     'narc',
+    'narcbeacon-i-os',
+    'narcbeacon-os',
   ],
-  'standard-rows': ['ams', 'clan-narc', 'clan-plasma-cannon', 'inarc', 'narc'],
+  'standard-rows': [
+    'ams',
+    'clan-narc',
+    'clan-plasma-cannon',
+    'inarc',
+    'nail-rivet-gun',
+    'narc',
+    'narcbeacon-i-os',
+    'narcbeacon-os',
+  ],
 } satisfies Record<string, readonly string[]>;
 
 const EXPECTED_MULTI_MODE_SPECIAL_WEAPON_FAMILY_IDS = {
@@ -1293,6 +1302,9 @@ function zeroDamageClassification(
     expectJavaCatalogAddition(item);
     return 'java-zero-damage';
   }
+
+  // NailRivetGunWeapon.java:66 (48fcb2f64) has no damage.
+  if (item.id === 'nail-rivet-gun') return 'java-zero-damage';
 
   const rulesLevel = typeof item.rulesLevel === 'string' ? item.rulesLevel : '';
   const text = itemText(item);
