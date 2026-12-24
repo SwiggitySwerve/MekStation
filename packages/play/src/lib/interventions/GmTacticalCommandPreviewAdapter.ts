@@ -41,27 +41,6 @@ export const GM_TACTICAL_COMMAND_IDS = [
 
 export type GmTacticalCommandId = (typeof GM_TACTICAL_COMMAND_IDS)[number];
 
-export const GM_TACTICAL_CORRECTIONS_UNAVAILABLE_REASON =
-  'Damage, initiative, rescue and objective corrections are unavailable: the next game action would discard them.';
-
-/**
- * Live tactical support boundary: these commands have no correction event.
- * Heat and position/facing record `GmCorrectionApplied`.
- */
-export function getGmTacticalCorrectionBlockReason(
-  commandId: string,
-): string | undefined {
-  switch (commandId) {
-    case 'gm.set-damage':
-    case 'gm.set-initiative':
-    case 'gm.set-lifecycle':
-    case 'gm.set-objective':
-      return GM_TACTICAL_CORRECTIONS_UNAVAILABLE_REASON;
-    default:
-      return undefined;
-  }
-}
-
 type CombatGmTacticalCommandId = Exclude<
   GmTacticalCommandId,
   'gm.reload-unit' | 'gm.grant-resource'
@@ -69,9 +48,7 @@ type CombatGmTacticalCommandId = Exclude<
 type CombatCorrectionBuilder = <TState>(
   input: ICreateGmTacticalCommandPreviewInput<TState>,
 ) => GmCombatInterventionCorrection;
-type PublicSummaryBuilder = (
-  correction: GmCombatInterventionCorrection,
-) => string;
+type PublicSummaryBuilder = (unitName: string) => string;
 
 export interface IGmTacticalCommandIntent {
   readonly commandId: GmTacticalCommandId;
@@ -170,20 +147,15 @@ const DEFAULT_PUBLIC_SUMMARY_BY_COMMAND: Record<
 > = {
   'gm.advance-phase': () =>
     'GM preview requested for a combat phase correction.',
-  'gm.set-position-facing': (correction) =>
-    `GM correction of position and facing for ${unitIdForSummary(correction)}.`,
-  'gm.set-damage': (correction) =>
-    `GM preview requested for a damage correction on ${unitIdForSummary(correction)}.`,
-  'gm.set-heat-ammo': (correction) =>
-    `GM correction of heat for ${unitIdForSummary(correction)}.`,
-  'gm.set-initiative': () =>
-    'GM preview requested for an initiative or turn-order correction.',
-  'gm.set-lifecycle': (correction) =>
-    `GM preview requested for a lifecycle correction on ${unitIdForSummary(correction)}.`,
+  'gm.set-position-facing': (unitName) =>
+    `GM correction of position and facing for ${unitName}.`,
+  'gm.set-damage': (unitName) => `GM correction of damage for ${unitName}.`,
+  'gm.set-heat-ammo': (unitName) => `GM correction of heat for ${unitName}.`,
+  'gm.set-initiative': () => 'GM correction of initiative.',
+  'gm.set-lifecycle': (unitName) => `GM marked ${unitName} as rescued.`,
   'gm.correct-attack': () =>
     'GM preview requested for an attack-resolution correction.',
-  'gm.set-objective': () =>
-    'GM preview requested for an objective-state correction.',
+  'gm.set-objective': () => 'GM correction of an objective marker.',
   'gm.reload-unit': () => 'GM preview requested for a tactical correction.',
   'gm.grant-resource': () => 'GM preview requested for a tactical correction.',
 };
@@ -299,7 +271,7 @@ function buildUnitReloadCommand<TState>(
     publicSummary:
       unitReloadPayload?.publicSummary ??
       input.publicSummary ??
-      `GM preview requested for active-unit reload on ${unitId}.`,
+      `GM preview requested for active-unit reload on ${unitNameForSummary(input.session, unitId)}.`,
     visibleToPlayerIds:
       unitReloadPayload?.visibleToPlayerIds ?? visibleToPlayerIds,
   };
@@ -401,11 +373,19 @@ function defaultPublicSummary<TState>(
   ) {
     return GM_ROLL_INITIATIVE_PUBLIC_SUMMARY;
   }
-  return DEFAULT_PUBLIC_SUMMARY_BY_COMMAND[input.commandId](correction);
+  return DEFAULT_PUBLIC_SUMMARY_BY_COMMAND[input.commandId](
+    'unitId' in correction
+      ? unitNameForSummary(input.session, correction.unitId)
+      : 'the combat state',
+  );
 }
 
-function unitIdForSummary(correction: GmCombatInterventionCorrection): string {
-  return 'unitId' in correction ? correction.unitId : 'the combat state';
+/** Summaries reach the screen, so they name the unit and never its id. */
+function unitNameForSummary(
+  session: IGameSession | undefined,
+  unitId: string,
+): string {
+  return session?.units.find((unit) => unit.id === unitId)?.name ?? 'the unit';
 }
 
 function selectedOrActiveUnitId(ctx: ITacticalCommandContext): string {

@@ -30,7 +30,14 @@ export interface IMechCostUnit {
   readonly criticalSlots?: Readonly<
     Record<string, readonly (string | null)[] | undefined>
   >;
+  /** Only the items located "Unallocated" are priced from this list. */
+  readonly equipment?: readonly {
+    readonly id: string;
+    readonly location: string;
+  }[];
   readonly quirks?: readonly string[];
+  /** The head ejects whole; written only when true. */
+  readonly fullHeadEjection?: boolean;
 }
 
 /** One name in one critical slot; a shared superheavy slot holds two. */

@@ -21,6 +21,7 @@ import type {
   IGmTimeCascadeProjectedEffect,
 } from '../interventions';
 import type { IShoppingList } from './acquisition/acquisitionTypes';
+import type { IBattleLossOffer } from './BattleLossOffer';
 import type { IPendingBattleUnitManifest } from './BattleUnitManifest';
 import type { IOwedJourney } from './Campaign';
 import type {
@@ -262,6 +263,8 @@ export interface SerializedCampaignBody {
   readonly unitPrestige?: readonly IUnitPrestige[];
   /** How well each unit is kept, by unit id. */
   readonly unitMaintenance?: Readonly<Record<string, IUnitMaintenance>>;
+  /** Wrecks the employer offers money for, until the player chooses. */
+  readonly battleLossOffers?: readonly IBattleLossOffer[];
   /** Company morale state (D8). */
   readonly moraleState?: MoraleState;
   /** Company morale transition history (D9). */

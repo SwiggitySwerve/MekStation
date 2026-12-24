@@ -39,7 +39,9 @@ import {
   type IUnitGameState,
   type IWeaponStatus,
 } from '@/types/gameplay';
+import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { deriveCombatRangeHexes } from '@/utils/gameplay/combatProjection';
+import { createVehicleCombatState } from '@/utils/gameplay/vehicleDamage';
 
 import { BattleSurface } from '../../compactBattle/BattleSurface';
 import { TabletopProjectionContext } from '../../HexMapDisplay/TabletopContext';
@@ -610,6 +612,35 @@ describe('AttackIntentComposer', () => {
 
     fireEvent.click(screen.getByTestId('twist-option-none'));
     expect(screen.getByTestId('weapon-toggle-laser-1')).toBeDisabled();
+  });
+
+  it('shows a vehicle no heat forecast, since it keeps no heat', () => {
+    const sides: Record<string, number> = { Front: 20, Rear: 20 };
+    const unit = {
+      ...ATTACKER_STATE,
+      combatState: {
+        kind: 'vehicle' as const,
+        state: createVehicleCombatState({
+          unitId: 'a1',
+          motionType: GroundMotionType.TRACKED,
+          originalCruiseMP: 4,
+          armor: sides,
+          structure: sides,
+        }),
+      },
+    };
+    render(<AttackIntentComposer context={context({ unit })} />);
+    const ledger = screen.getByTestId('attack-heat-ledger');
+    expect(within(ledger).getByTestId('ledger-expected-damage')).toBeVisible();
+    for (const id of [
+      'projected-heat',
+      'net-heat',
+      'weapon-heat',
+      'total-heat',
+    ])
+      expect(screen.queryByTestId('ledger-' + id)).toBeNull();
+    expect(screen.queryByTestId(/^ledger-chip-/)).toBeNull();
+    expect(screen.queryByTestId('volley-commit-heat')).toBeNull();
   });
 
   it('ALWAYS-VISIBLE CHIPS (D10): chips render safe and flip to risk as composed heat crosses', () => {

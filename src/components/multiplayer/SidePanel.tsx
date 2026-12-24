@@ -17,11 +17,14 @@ const SIDE_LOOK = {
 export function SidePanel({
   name,
   battleSide,
+  summary,
   control,
   children,
 }: {
   readonly name: string;
   readonly battleSide: keyof typeof SIDE_LOOK;
+  /** What the side adds up to, under its name. */
+  readonly summary?: string;
   /** Acts on the whole side, at the right end of its heading. */
   readonly control?: React.ReactNode;
   /** One `<li>` per seat. */
@@ -34,10 +37,17 @@ export function SidePanel({
       className={`border-border-theme bg-surface-base min-w-0 rounded-lg border border-t-2 ${look.edge}`}
     >
       <div className="border-border-theme-subtle flex items-center justify-between gap-3 border-b px-4 py-2">
-        <h2 className="text-text-theme-primary flex items-center gap-2 text-base font-semibold">
-          <span aria-hidden="true" className={`size-2.5 ${look.mark}`} />
-          {name}
-        </h2>
+        <div className="min-w-0 leading-tight">
+          <h2 className="text-text-theme-primary flex items-center gap-2 text-base font-semibold">
+            <span aria-hidden="true" className={`size-2.5 ${look.mark}`} />
+            {name}
+          </h2>
+          {summary && (
+            <p className="text-text-theme-secondary text-xs tabular-nums">
+              {summary}
+            </p>
+          )}
+        </div>
         {control}
       </div>
       <ul className="divide-border-theme-subtle divide-y">{children}</ul>

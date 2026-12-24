@@ -11,6 +11,8 @@ export interface IEligibilityContext {
   readonly weaponsFiredFromRightArm?: readonly string[];
   /** All weapons fired by the attacker this turn. */
   readonly weaponsFiredThisTurn?: readonly string[];
+  /** The attacker fired a weapon of its own this turn; AMS does not count. */
+  readonly attackerFiredThisTurn?: boolean;
   /** Limbs already used for a physical attack this turn. */
   readonly limbsUsedThisTurn?: readonly PhysicalAttackLimb[];
   /** True when the attacker ran this turn — gates charge. */

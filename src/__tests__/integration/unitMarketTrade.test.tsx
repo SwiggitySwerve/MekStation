@@ -14,6 +14,7 @@ import type { IUnitCombatState } from '@/types/campaign/UnitCombatState';
 
 import { fetchAssignedDesign } from '@/lib/campaign/fetchAssignedDesign';
 import { purchaseUnit } from '@/lib/campaign/markets/unitMarket';
+import { BattleLossOffers } from '@/pages-modules/gameplay/campaigns/dashboard/BattleLossOffers';
 import UnitMarketPage from '@/pages/gameplay/campaigns/[id]/unit-market';
 import { getEquipmentLoader } from '@/services/equipment/EquipmentLoaderService';
 import { quoteUnitSale, sellUnit } from '@/stores/campaign/unitMarketActions';
@@ -23,6 +24,7 @@ import {
   resetCampaignStore,
   useCampaignStore as campaignStore,
 } from '@/stores/campaign/useCampaignStore';
+import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import {
   UnitMarketRarity,
   UnitMarketType,
@@ -305,13 +307,20 @@ it.each([
   [
     'other price settings',
     { quality: PartQuality.D },
-    { combatReady: false },
-    { usedEquipmentMultiplier: 0.4, damagedEquipmentMultiplier: 0.5 },
+    { combatReady: false, wreckRecovered: true },
+    { usedPriceQualityD: 0.4, damagedEquipmentMultiplier: 0.5 },
     0.4 * 0.5,
+  ],
+  [
+    'a wreck nobody can repair',
+    { quality: PartQuality.D },
+    { combatReady: false },
+    { unrepairablePartsValueMultiplier: 0.2 },
+    0.5 * 0.2,
   ],
 ])('with %s', async (_what, kept, state, options, share) => {
   own({
-    unitCombatStates: { 'unit-1': damage(state) },
+    unitCombatStates: { 'unit-1': damage(state as Partial<IUnitCombatState>) },
     unitMaintenance: { 'unit-1': { ...kept, cycleDays: 0 } },
   });
   campaignStore()
@@ -320,6 +329,18 @@ it.each([
   expect(await sellUnit('unit-1', Math.round(LOCUST_PRICE * share))).toEqual({
     applied: true,
   });
+});
+
+it('disables selling and says why when the campaign sells no units', () => {
+  own();
+  campaignStore()
+    .getState()
+    .updateCampaign({ options: { ...live().options, sellUnits: false } });
+  render(<UnitMarketPage />);
+  expect(screen.getByTestId('price-unit-unit-1')).toBeDisabled();
+  expect(screen.getByTestId('owned-unit-unit-1')).toHaveTextContent(
+    "Selling units is off in this campaign's options.",
+  );
 });
 
 it('multiplies the used price with the Clan and the mixed technology price', async () => {
@@ -335,11 +356,17 @@ it('multiplies the used price with the Clan and the mixed technology price', asy
     return quote.price / quote.newPrice;
   };
   own();
+  campaignStore()
+    .getState()
+    .updateCampaign({
+      options: {
+        ...live().options,
+        clanUnitPriceMultiplier: 2,
+        mixedTechUnitPriceMultiplier: 1.5,
+      },
+    });
   expect(await price('CLAN')).toBeCloseTo(0.5 * 2, 5);
-  expect(await price('MIXED')).toBeCloseTo(
-    0.5 * live().options.mixedTechPriceMultiplier,
-    5,
-  );
+  expect(await price('MIXED')).toBeCloseTo(0.5 * 1.5, 5);
 });
 
 it('does not sell a unit in refit', async () => {
@@ -352,4 +379,148 @@ it('does not sell a unit in refit', async () => {
     'Cancel the refit of this unit first.',
   );
   expect(roster().units).toHaveLength(1);
+});
+
+describe('a wreck the employer offers money for', () => {
+  const OFFER = {
+    matchId: 'match-1',
+    contractId: 'contract-1',
+    unitId: 'unit-1',
+    unitName: 'Locust LCT-1V',
+    amount: 604_960,
+  };
+  const CHOOSE_FIRST =
+    'Choose first on the campaign page: take the employer’s money or keep the wreck.';
+  /** Left on a lost field with a leg gone: written off, its frame whole. */
+  function lose(): void {
+    own({
+      battleLossOffers: [OFFER],
+      unitCombatStates: {
+        'unit-1': damage({
+          combatReady: false,
+          currentStructurePerLocation: { CT: 6, LL: 0 },
+          destroyedLocations: ['LL'],
+          lastCombatOutcomeId: 'match-1',
+        }),
+      },
+      unitMaxStates: {
+        'unit-1': {
+          unitId: 'unit-1',
+          maxArmorPerLocation: { CT: 1 },
+          maxStructurePerLocation: { CT: 6, LL: 4 },
+          maxAmmoPerBin: {},
+        },
+      },
+    });
+  }
+  const show = () =>
+    render(<BattleLossOffers campaign={live()} isAdvancing={false} />);
+
+  it('is not for sale before the choice', async () => {
+    lose();
+    expect(await sellUnit('unit-1', 1)).toEqual({
+      applied: false,
+      reason: CHOOSE_FIRST,
+    });
+    expect(live().finances.balance.amount).toBe(START);
+  });
+
+  it('takes the money once: the wreck leaves, the pilot stays', async () => {
+    lose();
+    show();
+    expect(screen.getByTestId('battle-loss-offers')).toHaveTextContent(
+      'Locust LCT-1V: 604,960 C-bills',
+    );
+    await userEvent.dblClick(
+      screen.getByRole('button', { name: 'Take the Money for Locust LCT-1V' }),
+    );
+    await waitFor(() => expect(roster().units).toEqual([]));
+    expect(live().finances.balance.amount).toBe(START + 604_960);
+    expect(live().finances.transactions.map(({ id }) => id)).toEqual([
+      'tx-battle-loss-match-1-unit-1',
+    ]);
+    expect(live().battleLossOffers).toEqual([]);
+    expect(live().unitCombatStates).toEqual({});
+    expect(inForces()).toEqual([]);
+    expect(roster().pilots).toHaveLength(1);
+    expect(roster().pilots[0].assignedUnitId).toBeUndefined();
+    expect(campaignStore().getState().activityLog.at(-1)?.message).toBe(
+      'Received 604,960 C-bills for the wreck of Locust LCT-1V',
+    );
+    expect(save).toHaveBeenCalled();
+  });
+
+  it('keeps the wreck unpaid: it can be repaired and sold', async () => {
+    lose();
+    show();
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Keep the Wreck of Locust LCT-1V' }),
+    );
+    await waitFor(() => expect(live().battleLossOffers).toEqual([]));
+    expect(live().finances.transactions).toEqual([]);
+    expect(live().repairQueue).toEqual([
+      expect.objectContaining({ kind: 'structure', location: 'LL' }),
+    ]);
+    expect(campaignStore().getState().activityLog.at(-1)?.message).toBe(
+      'Kept the wreck of Locust LCT-1V instead of 604,960 C-bills',
+    );
+    expect(
+      await sellUnit('unit-1', Math.round(LOCUST_PRICE * 0.5 * 0.33)),
+    ).toEqual({ applied: true });
+  });
+
+  it('goes back to the open offer when the choice cannot be saved', async () => {
+    lose();
+    save.mockResolvedValue({ status: 'error', errorMessage: 'No connection' });
+    show();
+    await userEvent.click(screen.getByRole('button', { name: /^Take/ }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('No connection');
+    expect(live().battleLossOffers).toEqual([OFFER]);
+    expect(live().finances.balance.amount).toBe(START);
+    expect(roster().units).toHaveLength(1);
+  });
+
+  it('cannot be sold when an older save shows it was paid for', async () => {
+    lose();
+    campaignStore()
+      .getState()
+      .updateCampaign({
+        battleLossOffers: undefined,
+        finances: {
+          balance: new Money(START),
+          transactions: [
+            {
+              id: 'tx-battle-loss-match-1-unit-1',
+              type: TransactionType.BattleLossCompensation,
+              amount: new Money(5),
+              date: live().currentDate,
+              description: 'Battle loss compensation for Locust LCT-1V',
+            },
+          ],
+        },
+      });
+    expect(await sellUnit('unit-1', 1)).toEqual({
+      applied: false,
+      reason:
+        'The employer paid for this wreck, so it is no longer yours to sell or refit.',
+    });
+    expect(live().finances.balance.amount).toBe(START);
+  });
+
+  it('shows a guest the offer without the choice', () => {
+    lose();
+    campaignStore()
+      .getState()
+      .updateCampaign({
+        coopSession: { mode: 'guest', roomCode: 'ABC234' } as never,
+      });
+    show();
+    expect(screen.getByRole('button', { name: /^Take/ })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /^Keep/ })).toBeDisabled();
+    expect(
+      screen.getByText(
+        'Only the host chooses between the money and the wreck.',
+      ),
+    ).toBeVisible();
+  });
 });

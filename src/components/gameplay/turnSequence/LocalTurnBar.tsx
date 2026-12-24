@@ -19,7 +19,8 @@ import { InitiativeDecision, VolleyReview } from './TurnReadout';
 interface ILocalTurnProps {
   readonly session: IGameSession;
   readonly events: readonly IGameEvent[];
-  readonly viewer: GameSide;
+  /** Null for a watcher, who has no side. */
+  readonly viewer: GameSide | null;
   readonly activeUnitId: string | null;
   readonly busy: boolean;
   readonly floatingResults?: boolean;

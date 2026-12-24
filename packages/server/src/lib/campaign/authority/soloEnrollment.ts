@@ -37,7 +37,6 @@ import {
 import { CANONICAL_LIBRARY_SOURCE_VERSION } from '@/lib/game-plugin/mekstationGamePlugin';
 import { resolveAssignedConstruction } from '@/services/campaignPersistence/resolveAssignedConstruction';
 import { getPilotRepository } from '@/services/pilots/PilotRepository';
-import { customCombatBattleRefusal } from '@/services/units/serverCustomCombatDefinition';
 import { createCampaign } from '@/types/campaign/Campaign';
 import {
   campaignDateFrom,
@@ -116,9 +115,7 @@ function enrollDesign(
     const snapshot = adapted.customUnitDefinition;
     if (
       unitSource === 'custom' &&
-      (!snapshot ||
-        !campaignFieldsFamily(customCombatSnapshotFamily(snapshot)) ||
-        customCombatBattleRefusal(snapshot))
+      (!snapshot || !campaignFieldsFamily(customCombatSnapshotFamily(snapshot)))
     )
       throw unavailable();
     const newPrice = unitNewPrice(design);

@@ -12,6 +12,7 @@ import {
   pilotHeldBySoloWorkspace,
   SOLO_WORKSPACE_REFUSAL,
 } from '@/api-routes/legacySoloWorkspaceGuard';
+import { removeDeletedFromFolders } from '@/api-routes/removeDeletedFromFolders';
 import {
   initializeApiDatabase as initPilotDb,
   rejectMissingQueryString as readPilotId,
@@ -143,7 +144,7 @@ function handlePut(
 /**
  * DELETE /api/pilots/[id] - Delete a pilot
  */
-function handleDelete(
+async function handleDelete(
   pilotService: ReturnType<typeof getPilotService>,
   id: string,
   res: NextApiResponse<DeleteResponse | ApiErrorResponse>,
@@ -155,6 +156,7 @@ function handleDelete(
     const result = pilotService.deletePilot(id);
 
     if (result.success) {
+      await removeDeletedFromFolders(id, 'pilot');
       return res.status(200).json(result);
     } else {
       return res.status(404).json({

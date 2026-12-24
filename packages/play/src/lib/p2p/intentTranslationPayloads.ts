@@ -49,6 +49,7 @@ export interface IDeclareMovementIntentPayload {
   readonly path?: readonly IHexCoordinate[];
   /** The unit walks backwards. */
   readonly backward?: boolean;
+  readonly backwardHexes?: readonly number[];
 }
 
 export interface IStandIntentPayload {
@@ -146,6 +147,9 @@ export function asMovementPayload(
     heatGenerated: payload.heatGenerated,
     ...(payload.path !== undefined ? { path: payload.path } : {}),
     ...(payload.backward === true ? { backward: true } : {}),
+    ...(Array.isArray(payload.backwardHexes)
+      ? { backwardHexes: payload.backwardHexes.map(Number) }
+      : {}),
   };
 }
 

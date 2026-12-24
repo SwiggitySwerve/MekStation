@@ -58,6 +58,7 @@ import {
   type PhysicalAttackType,
 } from './physicalAttacks';
 import { isPhysicalWeaponAttack } from './physicalAttacks/carriedWeapons';
+import { canGasAttack } from './physicalAttacks/gasAttack';
 import {
   physicalTypeAllowed,
   physicalAttackLimit,
@@ -84,6 +85,8 @@ const STANDARD_PHYSICAL_RESTRICTION_RESOLVERS: Partial<
   grapple: canGrapplePhysical,
   'break-grapple': canBreakGrapplePhysical,
   'leg-attack': canLegAttack,
+  'toxin-gas': canGasAttack,
+  'pheromone-gas': canGasAttack,
   swarm: canSwarmAttack,
   'stop-swarm': canStopSwarm,
 };

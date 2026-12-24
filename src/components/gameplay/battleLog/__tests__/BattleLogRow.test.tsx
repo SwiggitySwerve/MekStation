@@ -45,6 +45,14 @@ it.each<[Partial<IReplayLogRow>, string]>([
     '<chevrons-right> Atlas 5 MP',
   ],
   [
+    {
+      actor: { name: 'Atlas' },
+      text: 'Walked partly backwards',
+      result: '3 MP',
+    },
+    '<chevron-right> Atlas partly backwards 3 MP',
+  ],
+  [
     { actor: { name: 'Atlas' }, text: 'Heat', result: '+7 → 3' },
     '<flame> Atlas +7 → 3',
   ],

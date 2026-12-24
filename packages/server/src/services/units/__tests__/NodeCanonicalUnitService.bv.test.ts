@@ -215,6 +215,27 @@ describe('NodeCanonicalUnitService — live catalog BV across all seven families
     expect(rawAfter.find((e) => e.id === 'atlas-as7-d')?.bv).toBe(99999);
   });
 
+  it('reads the values a build stored and calculates only the missing ones', async () => {
+    const root = trackTempDir(
+      makeSevenFamilyTempCatalog({ includeWildfire: true }),
+    );
+    fs.writeFileSync(
+      path.join(root, 'battle-values.json'),
+      JSON.stringify({ 'battlemechs:atlas-as7-d': 4321, 'vehicles:x': 1 }),
+    );
+    const service = new NodeCanonicalUnitService(root);
+
+    const mechs = await service.getIndexWithBV({ family: 'battlemechs' });
+
+    expect(mechs.map(({ id, bv }) => [id, bv])).toEqual([
+      ['atlas-as7-d', 4321],
+      ['wildfire-p1-wf', 1713],
+    ]);
+    expect(service.getIndexSyncWithBV({ family: 'battlemechs' })).toEqual(
+      mechs,
+    );
+  });
+
   it('preserves valid 0 BV and returns undefined on invalid or unresolved units', async () => {
     const root = trackTempDir(
       fs.mkdtempSync(path.join(os.tmpdir(), 'mek-bv-edge-')),

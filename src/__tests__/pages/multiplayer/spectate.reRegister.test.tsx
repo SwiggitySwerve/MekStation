@@ -247,7 +247,6 @@ describe('the spectate page after the server drops the spectator seat', () => {
     const exit = screen.getByRole('link', { name: 'Back to Multiplayer' });
     expect(surface).toContainElement(exit);
     expect(exit).toHaveAttribute('href', '/multiplayer');
-    expect(surface).toHaveTextContent('Spectator');
     expect(surface).toHaveTextContent('Preview');
     expect(release).not.toHaveBeenCalled();
     view.unmount();

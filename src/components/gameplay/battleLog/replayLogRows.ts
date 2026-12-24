@@ -11,17 +11,24 @@ import type {
   IInitiativeOrderSetPayload,
   IInitiativeRolledPayload,
   IMovementDeclaredPayload,
+  IMovementInterruptedPayload,
   IPhysicalAttackResolvedPayload,
   IPilotHitPayload,
   IPSRResolvedPayload,
   ISpottingDeclaredPayload,
+  IViewedSpotterPayload,
 } from '@/types/gameplay';
 
 import { criticalOutcome } from '@/components/gameplay/damageFeedback';
 import { damageLocationShortLabel } from '@/components/gameplay/effects/damageEffectHelpers';
 import { isCompleteSentence } from '@/components/gameplay/EventLogDisplay.conditionText';
-import { MOVED } from '@/components/gameplay/EventLogDisplay.formatters';
+import {
+  movedText,
+  STOPPED,
+  stoppedAfter,
+} from '@/components/gameplay/EventLogDisplay.formatters';
 import { checkName } from '@/components/gameplay/pilotingReadout';
+import { vehicleHitPlaceLabel } from '@/components/gameplay/recordSheetLiveFacts';
 import { rollComparison } from '@/components/gameplay/rollReadout';
 import { deriveLabelNames } from '@/components/gameplay/tabletop/labelNames';
 import { revealedWeaponNames } from '@/components/gameplay/turnSequence/shotSummary';
@@ -31,7 +38,7 @@ import {
   initiativeScores,
   turnSideLabel,
 } from '@/components/gameplay/turnSequence/turnPresentation';
-import { GameEventType, GameSide } from '@/types/gameplay';
+import { GameEventType, GameSide, UNSEEN_SPOTTER_NAME } from '@/types/gameplay';
 import { plural } from '@/utils/formatting/plural';
 import {
   PLATOON_LOCATION,
@@ -136,9 +143,13 @@ const place = (location: unknown): string | undefined =>
     ? (damageLocationShortLabel(location) ?? undefined)
     : undefined;
 
-/** "20 RT", or whichever half was recorded. */
+/** The same for the target of a shot or blow, which may be a vehicle. */
+const placeHit = (location: unknown): string | undefined =>
+  place(location) ?? vehicleHitPlaceLabel(location);
+
+/** "20 RT" or "20 Turret", or whichever half was recorded. */
 const damageAt = (damage: unknown, location: unknown): string | undefined =>
-  [finite(damage) ? damage : undefined, place(location)]
+  [finite(damage) ? damage : undefined, placeHit(location)]
     .filter((part) => part !== undefined)
     .join(' ') || undefined;
 
@@ -146,7 +157,7 @@ const damageAt = (damage: unknown, location: unknown): string | undefined =>
 function groupsAt(groups: readonly IHitGroup[]): string {
   const byPlace = new Map<string, number>();
   for (const { damage, location } of groups) {
-    const at = place(location) ?? 'cover';
+    const at = placeHit(location) ?? 'cover';
     byPlace.set(at, (byPlace.get(at) ?? 0) + damage);
   }
   return [...byPlace].map(([at, damage]) => `${damage} ${at}`).join(', ');
@@ -193,8 +204,17 @@ function rowParts(
       return {
         icon: 'movement',
         actor: unit(move.unitId),
-        text: MOVED[move.movementType] ?? 'Moved',
+        text: movedText(move),
         result: move.mpUsed > 0 ? `${move.mpUsed} MP` : undefined,
+      };
+    }
+    case GameEventType.MovementInterrupted: {
+      const stop = event.payload as IMovementInterruptedPayload;
+      return {
+        icon: 'movement',
+        actor: unit(stop.unitId),
+        text: STOPPED[stop.cause],
+        result: stoppedAfter(stop),
       };
     }
     case GameEventType.AttackResolved: {
@@ -226,12 +246,13 @@ function rowParts(
       };
     }
     case GameEventType.IndirectFireSpotterSelected: {
-      const spot = event.payload as IIndirectFireSpotterSelectedPayload;
+      const spot =
+        event.payload as IViewedSpotterPayload<IIndirectFireSpotterSelectedPayload>;
       return {
         icon: 'status',
         actor: unit(spot.attackerId),
         text: 'Indirect fire',
-        target: unit(spot.spotterId),
+        target: unit(spot.spotterId) ?? { name: UNSEEN_SPOTTER_NAME },
         spotted: true,
         result: spot.toHitPenalty ? `TN +${spot.toHitPenalty}` : undefined,
       };
@@ -353,7 +374,7 @@ function rowParts(
       return {
         icon: 'status',
         actor: unit(check.unitId),
-        text: checkName(check.reasonCode),
+        text: checkName(check.reasonCode, check.reason),
         result: check.passed ? 'Passed' : 'Failed',
         muted: check.passed,
       };

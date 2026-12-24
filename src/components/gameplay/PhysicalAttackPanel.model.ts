@@ -295,6 +295,7 @@ export function buildPhysicalAttackForecastInput({
     attackerIsAirborneVTOLOrWiGE: isAirborneVTOLOrWiGEForPhysicalAttack(
       selected.state,
       selected.unit.movementMode,
+      buildOptionalTerrainContext(envArgs)?.attackerTerrainFeatures,
     ),
     optionalRules: session?.config.optionalRules,
     attackerDestroyedLocations: selected.state.destroyedLocations,

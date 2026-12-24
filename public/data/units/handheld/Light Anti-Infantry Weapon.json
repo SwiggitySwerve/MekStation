@@ -1,0 +1,58 @@
+{
+  "id": "light-anti-infantry-weapon",
+  "chassis": "Light Anti-Infantry Weapon",
+  "model": "",
+  "unitType": "Handheld Weapon",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "EXPERIMENTAL",
+  "era": "CLAN_INVASION",
+  "year": 3055,
+  "tonnage": 6,
+  "armorPoints": 16,
+  "equipment": [
+    {
+      "id": "machine-gun",
+      "name": "Machine Gun",
+      "location": "GUN"
+    },
+    {
+      "id": "machine-gun",
+      "name": "Machine Gun",
+      "location": "GUN"
+    },
+    {
+      "id": "machine-gun",
+      "name": "Machine Gun",
+      "location": "GUN"
+    },
+    {
+      "id": "machine-gun",
+      "name": "Machine Gun",
+      "location": "GUN"
+    },
+    {
+      "id": "machine-gun",
+      "name": "Machine Gun",
+      "location": "GUN"
+    },
+    {
+      "id": "flamer-vehicle",
+      "name": "Flamer (Vehicle)",
+      "location": "GUN"
+    },
+    {
+      "id": "is-vehicle-flamer-ammo",
+      "name": "IS Vehicle Flamer Ammo:Shots20#",
+      "location": "GUN",
+      "shots": 20
+    },
+    {
+      "id": "is-machine-gun-ammo-half",
+      "name": "IS Machine Gun Ammo - Half:Shots100#",
+      "location": "GUN",
+      "shots": 100
+    }
+  ],
+  "source": "TR:Proto",
+  "sourceTechType": "IS Level 4"
+}

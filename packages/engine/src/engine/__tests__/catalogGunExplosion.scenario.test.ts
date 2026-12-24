@@ -262,3 +262,52 @@ describe('the damage of every gun that explodes', () => {
     expect(slotDamage(ATLAS, /AC|Laser|LRM|SRM/i)).toEqual([undefined]);
   });
 });
+
+/** What a critical on this slot of the attacker does to it. */
+function podBlast(file: string, location: CombatLocation) {
+  const session = catalogBattle(file, 4).session.getSession();
+  const { slotIndex } =
+    session.currentState.units.attacker.criticalSlotManifest![location].find(
+      ({ componentName }) => /^IS[BM]Pod/.test(componentName),
+    )!;
+  // 4 + 4 is one critical; the last two dice pick the pod's slot.
+  const dice = [4, 4, Math.floor(slotIndex / 6) + 1, (slotIndex % 6) + 1];
+  const { events } = appendPhysicalCriticalChecks(session, {
+    unitId: 'attacker',
+    sourceUnitId: 'attacker',
+    locations: [location],
+    d6Roller: () => dice.shift() ?? 1,
+  });
+  return events
+    .slice(session.events.length)
+    .filter(
+      ({ type, payload }) =>
+        type === GameEventType.DamageApplied ||
+        (type === GameEventType.CriticalHitResolved &&
+          /pod/i.test((payload as ICriticalHitResolvedPayload).componentName)),
+    )
+    .map(({ type, payload }) =>
+      type === GameEventType.DamageApplied
+        ? (payload as IDamageAppliedPayload).damage
+        : (payload as ICriticalHitResolvedPayload).componentName,
+    );
+}
+
+describe('a pod hit by a critical (TWRulesExplosions.java:189-194)', () => {
+  // No order fires a pod here, so each is still loaded.
+  it('explodes for 5 as an M-Pod (MPodWeapon.java:78)', () => {
+    expect(
+      podBlast(
+        'battlemechs/4-clan-invasion/standard/Hachiwara HCA-3T',
+        'left_torso',
+      ),
+    ).toEqual(['ISMPod', 5]);
+  });
+
+  it.each([
+    ['battlemechs/5-civil-war/advanced/BattleMaster BLR-10S', 'ISBPod'],
+    ['battlemechs/5-civil-war/advanced/Loki D', 'ISBPod (OMNIPOD)'],
+  ])('explodes for 2 as a B-Pod (BPodWeapon.java:84): %s', (file, name) => {
+    expect(podBlast(file, 'left_leg')).toEqual([name, 2]);
+  });
+});

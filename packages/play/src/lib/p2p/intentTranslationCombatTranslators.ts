@@ -92,6 +92,7 @@ function validateMovementOnGrid(ctx: IMovementContext, grid: IHexGrid) {
     capability,
     ...(payload.path !== undefined ? { path: payload.path } : {}),
     backward: payload.backward,
+    backwardHexes: payload.backwardHexes,
     hasJustStood,
     environmentalConditions: session.config.environmentalConditions,
     optionalRules: session.config.optionalRules,
@@ -243,6 +244,9 @@ export function translateDeclareMovement(
           movementType: payload.movementType,
           ...(payload.path !== undefined ? { path: payload.path } : {}),
           ...(payload.backward ? { backward: true } : {}),
+          ...(payload.backwardHexes
+            ? { backwardHexes: payload.backwardHexes }
+            : {}),
         },
       };
     }
@@ -259,6 +263,7 @@ export function translateDeclareMovement(
     movementType: payload.movementType,
     ...(payload.path !== undefined ? { path: payload.path } : {}),
     backward: payload.backward,
+    backwardHexes: payload.backwardHexes,
     diceRoller: authority.diceRoller ?? FORBID_UNCONTROLLED_DICE_ROLL,
   });
   const emittedEvents = updatedSession.events.slice(eventCountBefore);

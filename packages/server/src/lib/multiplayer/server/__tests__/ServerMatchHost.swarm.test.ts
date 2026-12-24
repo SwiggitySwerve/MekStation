@@ -97,12 +97,18 @@ const flush = async (): Promise<void> => {
   }
 };
 
+const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
+const ELEMENTALS = 'battlearmor/Elemental Battle Armor [Laser](Sqd5)';
+
 it.each([
-  ['squad', 'battlearmor/Elemental Battle Armor [Laser](Sqd5)'],
-  ['platoon', 'infantry/clan-foot-point-anti-mech-flamer'],
+  ['squad', ELEMENTALS, ATLAS],
+  ['platoon', 'infantry/clan-foot-point-anti-mech-flamer', ATLAS],
+  // The same orders against a tank, which then shakes the squad off instead.
+  ['squad', ELEMENTALS, 'vehicles/Manticore Heavy Tank'],
 ])(
-  "carries a %s's swarm, damage and letting go to both players",
-  async (kind, source) => {
+  "carries a %s's swarm from %s onto %s to both players",
+  async (kind, source, hostSource) => {
+    const vehicle = hostSource !== ATLAS;
     const store = new InMemoryMatchStore({ quiet: true });
     const now = new Date().toISOString();
     const players = { 'alpha-1': HOST, 'bravo-1': GUEST } as const;
@@ -142,13 +148,7 @@ it.each([
       sequencedTurns: true,
       grid: createMinimalGrid(8),
       playerUnits: [adapted(source, GameSide.Player, 'squad')],
-      opponentUnits: [
-        adapted(
-          'battlemechs/2-star-league/standard/Atlas AS7-D',
-          GameSide.Opponent,
-          'atlas',
-        ),
-      ],
+      opponentUnits: [adapted(hostSource, GameSide.Opponent, 'atlas')],
       // A piloting skill of 0 needs a 2, so the squad cannot miss.
       gameUnits: [
         { ...pilot('squad', GameSide.Player), piloting: 0 },
@@ -332,6 +332,52 @@ it.each([
         createMinimalGrid(8),
       ).atlas.find(({ attackType }) => attackType === 'swarm')?.toHit.allowed,
     ).toBe(true);
+    /** The tank's driver orders the shake-off where it stands. */
+    const shakeOff = async (): Promise<void> => {
+      await advanceTo(GamePhase.Movement);
+      const active = getActivePhaseUnitId(session());
+      if (active !== 'atlas') {
+        // The squad, if it still moves on its own, stands still first.
+        const { position } = session().currentState.units.squad;
+        await send(
+          HOST,
+          declareMovementIntent(HOST, {
+            unitId: 'squad',
+            to: position,
+            facing: Facing.North,
+            movementType: 'stationary',
+          }),
+        );
+      }
+      expect(getActivePhaseUnitId(session())).toBe('atlas');
+      const { position, facing } = session().currentState.units.atlas;
+      await send(
+        GUEST,
+        declareMovementIntent(GUEST, {
+          unitId: 'atlas',
+          to: position,
+          facing,
+          movementType: 'run',
+          shakeOffSwarm: true,
+        }),
+      );
+    };
+    const declaredShakeOffs = () =>
+      session().events.filter(
+        ({ type, payload }) =>
+          type === GameEventType.MovementDeclared && 'shakeOffSwarm' in payload,
+      );
+    if (vehicle) {
+      // Nothing is on the tank yet, so the order is refused.
+      await shakeOff();
+      expect(declaredShakeOffs()).toHaveLength(0);
+      expect(
+        session().events.some(
+          ({ type }) => type === GameEventType.MovementInvalid,
+        ),
+      ).toBe(true);
+      await advanceTo(GamePhase.PhysicalAttack);
+    }
     await order('swarm');
     await advanceTo(GamePhase.Heat);
     expectLink('squad', 'atlas');
@@ -341,6 +387,28 @@ it.each([
       session().events.some(({ type }) => type === GameEventType.SwarmDamage),
     ).toBe(true);
     expectLink('squad', 'atlas');
+    if (vehicle) {
+      // A swarm hit that stuns the crew keeps them from flanking for a turn.
+      for (let turn = 0; turn < 4 && !declaredShakeOffs().length; turn += 1) {
+        await shakeOff();
+        if (!declaredShakeOffs().length) {
+          await advanceTo(GamePhase.WeaponAttack);
+        }
+      }
+      expect(declaredShakeOffs()).toHaveLength(1);
+      const rolled = session().events.find(
+        ({ type, actorId }) =>
+          type === GameEventType.PSRResolved && actorId === 'atlas',
+      );
+      expect(rolled).toBeDefined();
+      for (const mirror of mirrors()) {
+        expect(mirror.currentState.units.atlas.swarmedByUnitId).toBe(
+          session().currentState.units.atlas.swarmedByUnitId,
+        );
+      }
+      await host.closeMatch();
+      return;
+    }
     await order('stop-swarm');
     await advanceTo(GamePhase.Heat);
     for (const { currentState } of mirrors()) {

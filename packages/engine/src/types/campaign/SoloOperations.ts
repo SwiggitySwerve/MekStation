@@ -11,6 +11,7 @@ import {
   battleRadiusSchema,
   battleTurnLimitSchema,
 } from '@/types/gameplay/BattleLimits';
+import { minefieldSettingSchema } from '@/utils/gameplay/minefields/minefieldSetting';
 
 import type { IPersonnelMarketOffer } from './markets/marketTypes';
 import type { IRepairTicket } from './RepairTicket';
@@ -42,6 +43,7 @@ export const soloOperationSchema = z.strictObject({
   radius: battleRadiusSchema,
   turnLimit: battleTurnLimitSchema(1),
   opponentRef: soloRequestIdSchema.optional(),
+  minefields: minefieldSettingSchema.optional(),
 });
 export type SoloOperation = z.infer<typeof soloOperationSchema>;
 export interface ISoloOffer {

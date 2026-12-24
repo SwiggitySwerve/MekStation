@@ -10,6 +10,7 @@ import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExten
 
 import { CampaignOptionsPanel } from '@/components/campaign/command/CampaignOptionsPanel';
 import { refitPrice } from '@/lib/campaign/repair/supplyPrice';
+import { loadStarMap } from '@/lib/starmap/starMap';
 import ContractMarketPage from '@/pages/gameplay/campaigns/[id]/contract-market';
 import { takeLoan } from '@/stores/campaign/campaignCommandActions';
 import { changeCampaignOption } from '@/stores/campaign/campaignOptionActions';
@@ -23,8 +24,11 @@ import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { createGuestCoopSession } from '@/types/campaign/CoopSession';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { Money } from '@/types/campaign/Money';
+import { CAMPAIGN_OPTION_SECTIONS } from '@/types/campaign/options/campaignOptionSectionList';
 
 const live = (): ICampaign => campaignStore().getState().campaign!;
+
+beforeAll(loadStarMap);
 
 beforeEach(() => {
   window.localStorage.clear();
@@ -196,22 +200,39 @@ describe('the page', () => {
     );
   }
 
-  it('shows an option only while it does something', () => {
+  /** A section has nothing on the page until it is opened. */
+  const open = (...titles: string[]) => {
+    // Found once: a search by label is slow in jsdom on a full page.
+    const jump = screen.getByLabelText('Go To Section');
+    for (const title of titles)
+      fireEvent.change(jump, { target: { value: title } });
+  };
+
+  it('leaves an option off while it does nothing, and says what it needs', () => {
     render(<Page />);
-    expect(screen.queryByLabelText('Tax Rate (%)')).toBeNull();
-    expect(screen.queryByText(/Track Ammunition/i)).toBeNull();
+    open('Pay And Upkeep');
+    const rate = screen.getByLabelText('Tax Rate (%)');
+    expect(rate).toBeDisabled();
+    expect(rate).toHaveAccessibleDescription(
+      /Turn on Salaries By Role and Taxes first\./,
+    );
     fireEvent.click(screen.getByLabelText('Salaries By Role'));
-    expect(screen.getByLabelText('Tax Rate (%)')).toHaveValue(10);
+    expect(rate).toBeEnabled();
+    expect(rate).toHaveValue(10);
     fireEvent.click(screen.getByLabelText('Taxes'));
-    expect(screen.queryByLabelText('Tax Rate (%)')).toBeNull();
+    expect(rate).toBeDisabled();
     expect(live().options).toMatchObject({
       useRoleBasedSalaries: true,
       useTaxes: false,
     });
+    // No section offers ammunition tracking.
+    open(...CAMPAIGN_OPTION_SECTIONS.map(({ title }) => title));
+    expect(screen.queryByText(/Track Ammunition/i)).toBeNull();
   });
 
   it('saves a number when its field is left, and explains a refused one', () => {
     render(<Page />);
+    open('Pay And Upkeep');
     const field = screen.getByLabelText('Salary Multiplier');
     fireEvent.change(field, { target: { value: '99' } });
     fireEvent.blur(field);
@@ -232,6 +253,7 @@ describe('the page', () => {
         options: { ...live().options, personnelMarketStyle: undefined },
       });
     render(<Page />);
+    open('Personnel');
     const field = screen.getByLabelText('Hiring Market');
     expect(field).toHaveValue('disabled');
     fireEvent.change(field, { target: { value: 'mekhq' } });

@@ -3,6 +3,8 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 
 import {
   campaignOptionRefusal,
+  campaignOptionResetRefusal,
+  campaignOptionsReset,
   campaignOptionsWith,
   type CampaignOptionValue,
 } from '@/types/campaign/options/workingOptions';
@@ -35,6 +37,27 @@ export function changeCampaignOption(
   if (reason) return { applied: false, reason };
   store.getState().updateCampaign({
     options: campaignOptionsWith(campaign.options, id, value),
+  });
+  useCampaignPersistenceStore.getState().markDirty();
+  return { applied: true };
+}
+
+/**
+ * Sets the listed fields back to what a new campaign has, in one change.
+ * `PRICE_GROUPS_RESET_ID` among them removes every group price.
+ */
+export function resetCampaignOptions(
+  ids: readonly string[],
+): ICommandActionResult {
+  const store = getCampaignStore();
+  const { campaign } = store.getState();
+  if (!campaign) return { applied: false, reason: 'No campaign loaded' };
+  const reason =
+    optionChangeRefusal(campaign) ??
+    campaignOptionResetRefusal(campaign.options, ids);
+  if (reason) return { applied: false, reason };
+  store.getState().updateCampaign({
+    options: campaignOptionsReset(campaign.options, ids),
   });
   useCampaignPersistenceStore.getState().markDirty();
   return { applied: true };

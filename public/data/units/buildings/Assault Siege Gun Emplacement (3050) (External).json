@@ -1,0 +1,125 @@
+{
+  "id": "assault-siege-gun-emplacement-3050-external",
+  "chassis": "Assault Siege Gun Emplacement",
+  "model": "(3050) (External)",
+  "unitType": "Building",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "STANDARD",
+  "era": "CLAN_INVASION",
+  "year": 3050,
+  "tonnage": 0,
+  "buildingType": "Hardened",
+  "buildingClass": "Gun Emplacement",
+  "height": 1,
+  "constructionFactor": 150,
+  "armorPoints": 150,
+  "equipment": [
+    {
+      "id": "isgaussrifle",
+      "name": "ISGaussRifle(ST)",
+      "location": "Level 0"
+    },
+    {
+      "id": "isgaussrifle",
+      "name": "ISGaussRifle(ST)",
+      "location": "Level 0"
+    },
+    {
+      "id": "isgaussrifle",
+      "name": "ISGaussRifle(ST)",
+      "location": "Level 0"
+    },
+    {
+      "id": "medium-laser",
+      "name": "Medium Laser(ST)",
+      "location": "Level 0"
+    },
+    {
+      "id": "medium-laser",
+      "name": "Medium Laser(ST)",
+      "location": "Level 0"
+    },
+    {
+      "id": "medium-laser",
+      "name": "Medium Laser(ST)",
+      "location": "Level 0"
+    },
+    {
+      "id": "medium-laser",
+      "name": "Medium Laser(ST)",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-gauss-ammo",
+      "name": "IS Gauss Ammo",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-gauss-ammo",
+      "name": "IS Gauss Ammo",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-gauss-ammo",
+      "name": "IS Gauss Ammo",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-gauss-ammo",
+      "name": "IS Gauss Ammo",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-gauss-ammo",
+      "name": "IS Gauss Ammo",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-gauss-ammo",
+      "name": "IS Gauss Ammo",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-gauss-ammo",
+      "name": "IS Gauss Ammo",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-gauss-ammo",
+      "name": "IS Gauss Ammo",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-gauss-ammo",
+      "name": "IS Gauss Ammo",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-gauss-ammo",
+      "name": "IS Gauss Ammo",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-gauss-ammo",
+      "name": "IS Gauss Ammo",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-gauss-ammo",
+      "name": "IS Gauss Ammo",
+      "location": "Level 0"
+    },
+    {
+      "id": "searchlight",
+      "name": "Searchlight(ST)",
+      "location": "Level 0"
+    },
+    {
+      "id": "external-powergenerator",
+      "name": "EXTERNAL PowerGenerator:SIZE:16.0",
+      "location": "Level 0",
+      "size": 16
+    }
+  ],
+  "sourceTechType": "IS Level 2"
+}

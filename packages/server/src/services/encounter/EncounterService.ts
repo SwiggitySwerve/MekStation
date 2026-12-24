@@ -41,6 +41,8 @@ import {
 import { createGameSession } from '@/utils/gameplay/gameSessionCore';
 import { battlePatchError } from '@/utils/gameplay/houseRules';
 import { identitySeed } from '@/utils/gameplay/identitySeed';
+import { layMinefields } from '@/utils/gameplay/minefields/minefieldSetting';
+import { createMinimalGrid } from '@/utils/gameplay/sessionTerrain';
 import { generateUUID } from '@/utils/uuid';
 
 import { getForceRepository } from '../forces/ForceRepository';
@@ -411,7 +413,16 @@ export class EncounterService {
           }
         : config,
       recordedUnits,
-      { id: matchId, encounterMeta, sequencedTurns: true },
+      {
+        id: matchId,
+        encounterMeta,
+        sequencedTurns: true,
+        minefields: layMinefields(
+          createMinimalGrid(config.mapRadius),
+          identitySeed(matchId),
+          encounter.mapConfig.minefields,
+        ),
+      },
     );
     return this.repository.linkGameSession(id, session.id, {}, session.events);
   };

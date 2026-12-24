@@ -14,6 +14,7 @@ import {
   type IVehicleHitLocationResult,
   type IVehicleLocationDamage,
   type IVehicleResolveDamageResult,
+  type VehicleArmorLocation,
   type VehicleCritKind,
 } from '@/types/gameplay';
 import { itemAt } from '@/utils/indexed';
@@ -57,7 +58,7 @@ interface IVehicleCriticalDispatchInput {
   readonly output: INativeHitEventWriter;
   readonly targetDefinition?: IGameUnit;
   readonly targetId: string;
-  readonly location: VehicleLocation | VTOLLocation;
+  readonly location: VehicleArmorLocation;
   readonly hitLocation: IVehicleHitLocationResult;
   readonly damageResult: IVehicleResolveDamageResult;
   readonly targetState: IUnitGameState;
@@ -222,6 +223,65 @@ function resolveOneVehicleCritical(
     explosion > 0 ? explodeWeapon(input, after, explosion) : after,
     engineType,
   );
+}
+
+/**
+ * A gun that blows up as it fires: it is destroyed, and its blast does what a
+ * critical's does, with one more critical for the structure it takes.
+ */
+export function explodeVehicleGun(
+  input: Omit<IVehicleCriticalDispatchInput, 'hitLocation' | 'damageResult'>,
+  state: IVehicleCombatState,
+  gun: { readonly id: string; readonly name: string },
+  damage: number,
+): IVehicleCombatState {
+  const critical = emitVehicleCriticalEvents(
+    input.output,
+    input.targetId,
+    input.location,
+    { dice: [0, 0], roll: 0, kind: 'weapon_destroyed' },
+    false,
+    gun,
+    damage,
+  );
+  const unit = critical
+    ? applyCriticalHitToUnit(input.targetState, critical)
+    : input.targetState;
+  if (damage <= 0) return state;
+  const hitLocation: IVehicleHitLocationResult = {
+    dice: [0, 0],
+    roll: 0,
+    direction: 'front',
+    location: 'front',
+    isTAC: false,
+    motiveModifier: 0,
+  };
+  const struck: IVehicleLocationDamage[] = [];
+  const blast = explodeWeapon(
+    {
+      ...input,
+      hitLocation,
+      damageResult: { state, locationDamages: [], unitDestroyed: false },
+      emitDamage: (damaged) => {
+        struck.push(damaged);
+        input.emitDamage(damaged);
+      },
+    },
+    { vehicle: state, unit, kinds: ['weapon_destroyed'], moreRolls: 0 },
+    damage,
+  );
+  const [structure] = struck;
+  if (!blast.moreRolls || !structure) return blast.vehicle;
+  return resolveVehicleCriticalIfTriggered({
+    ...input,
+    targetState: blast.unit,
+    hitLocation,
+    damageResult: {
+      state: blast.vehicle,
+      locationDamages: [{ ...structure, structureExposed: true }],
+      unitDestroyed: false,
+    },
+  }).vehicle;
 }
 
 /**
@@ -398,7 +458,7 @@ function jammedGun(
 
 function turretIsLocked(
   state: IVehicleCombatState,
-  location: VehicleLocation | VTOLLocation,
+  location: VehicleArmorLocation,
 ): boolean {
   if (location === VehicleLocation.TURRET) return isPrimaryTurretLocked(state);
   return (
@@ -409,7 +469,7 @@ function turretIsLocked(
 function emitVehicleCriticalEvents(
   output: INativeHitEventWriter,
   targetId: string,
-  location: VehicleLocation | VTOLLocation,
+  location: VehicleArmorLocation,
   crit: IVehicleCritRollResult,
   destroyed: boolean,
   gun?: { readonly id: string; readonly name: string },
@@ -507,7 +567,7 @@ function emitVehicleCriticalEvents(
 function emitAmmoExplosionEvent(
   output: INativeHitEventWriter,
   targetId: string,
-  location: VehicleLocation | VTOLLocation,
+  location: VehicleArmorLocation,
   explodedAmmo: IAmmoSlotState | undefined,
 ): void {
   output.emit(
@@ -597,7 +657,7 @@ function hasExplosiveAmmoForVehicle(
 
 function selectExplosiveAmmoForVehicle(
   ammoState: Record<string, IAmmoSlotState> | undefined,
-  location: VehicleLocation | VTOLLocation,
+  location: VehicleArmorLocation,
 ): IAmmoSlotState | undefined {
   const bins = Object.values(ammoState ?? {});
   return (

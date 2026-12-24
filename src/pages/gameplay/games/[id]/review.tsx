@@ -4,7 +4,7 @@
  * Rich review surface bridging the tactical session and the campaign
  * queue. Renders the six post-battle panels (header, casualty, pilot
  * XP, salvage, contract, repair preview) and provides a single
- * "Apply outcome" CTA that drains the matching outcome from the
+ * "Apply Outcome" CTA that drains the matching outcome from the
  * campaign store via `applyPostBattle`.
  *
  * Pages Router (this project does NOT use the App Router). Layout
@@ -15,7 +15,7 @@
 import Head from 'next/head';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 
 import type { IRepairTicket } from '@/types/campaign/RepairTicket';
 import type { ISalvageReport } from '@/types/campaign/Salvage';
@@ -29,15 +29,17 @@ import {
   RepairPreviewPanel,
   SalvagePanel,
 } from '@/components/gameplay/post-battle';
-import { Button } from '@/components/ui/Button';
+import { Button, buttonClasses } from '@/components/ui/Button';
 import { LoadingState } from '@/components/ui/LoadingState';
 import { Notice } from '@/components/ui/Notice';
+import { PageError } from '@/components/ui/PageLayout';
 import { loadPilotVaultFor } from '@/lib/campaign/processors/pilotVaultReadiness';
 import { applyPostBattle } from '@/lib/campaign/processors/postBattleProcessor';
 import { isOutcomeApplied } from '@/stores/campaign/campaignBattleOutcomeState';
 import { emitBattleActivityEntries } from '@/stores/campaign/campaignDayActivity';
 import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
 import { announceAwardGrants } from '@/stores/campaign/useAwardNoticeStore';
+import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 
@@ -48,10 +50,10 @@ import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 export interface PostBattleReviewScreenProps {
   /** Hand-off shape from the engine. */
   readonly outcome: ICombatOutcome;
-  /** Salvage report (Wave 3a); null when no pool was generated. */
+  /** The salvage report; null while the campaign has not worked it out. */
   readonly salvageReport?: ISalvageReport | null;
-  /** Repair tickets (Wave 3b); empty when no repairs needed. */
-  readonly repairTickets?: readonly IRepairTicket[];
+  /** Repair tickets; null while the campaign has not worked them out. */
+  readonly repairTickets?: readonly IRepairTicket[] | null;
   /** Resolved contract metadata for the contract panel. */
   readonly contractName?: string | null;
   readonly employerName?: string | null;
@@ -59,7 +61,7 @@ export interface PostBattleReviewScreenProps {
   readonly pilotNames?: Readonly<Record<string, string>>;
   /** Side this UI player controls. Defaults to Player. */
   readonly playerSide?: GameSide;
-  /** Click handler for "Apply outcome" CTA. */
+  /** Click handler for "Apply Outcome" CTA. */
   readonly onApply?: () => void;
   /** True while the apply action is in flight. */
   readonly isApplying?: boolean;
@@ -69,10 +71,10 @@ export interface PostBattleReviewScreenProps {
    * Per `wire-encounter-to-campaign-round-trip` Wave 5 §11.2: error
    * message recorded by the post-battle processor on its last try to
    * apply this outcome. When set, the screen renders an inline error
-   * panel + a "Retry application" CTA.
+   * panel + a "Retry" CTA.
    */
   readonly applyError?: string | null;
-  /** Click handler for the "Retry application" CTA (Wave 5 §11.3). */
+  /** Click handler for the "Retry" CTA (Wave 5 §11.3). */
   readonly onRetry?: () => void;
   /** True while the retry action is in flight. */
   readonly isRetrying?: boolean;
@@ -85,7 +87,7 @@ export interface PostBattleReviewScreenProps {
 export function PostBattleReviewScreen({
   outcome,
   salvageReport = null,
-  repairTickets = [],
+  repairTickets = null,
   contractName = null,
   employerName = null,
   pilotNames = {},
@@ -97,9 +99,10 @@ export function PostBattleReviewScreen({
   onRetry,
   isRetrying = false,
 }: PostBattleReviewScreenProps): React.ReactElement {
+  const appliedNoteId = useId();
   return (
     <div
-      className="bg-surface-base min-h-screen px-6 py-10"
+      className="bg-surface-deep min-h-screen px-4 py-10 sm:px-6"
       data-testid="post-battle-review-screen"
     >
       <div className="mx-auto max-w-6xl">
@@ -130,7 +133,7 @@ export function PostBattleReviewScreen({
 
         {applyError && (
           <Notice
-            title="Outcome application reported errors."
+            title="The outcome could not be applied."
             className="mt-8"
             data-testid="apply-error-panel"
             action={
@@ -142,14 +145,12 @@ export function PostBattleReviewScreen({
                   disabled={isRetrying}
                   data-testid="retry-application-cta"
                 >
-                  {isRetrying ? 'Retrying…' : 'Retry application'}
+                  {isRetrying ? 'Retrying…' : 'Retry'}
                 </Button>
               )
             }
           >
-            <p className="font-mono text-xs" data-testid="apply-error-message">
-              {applyError}
-            </p>
+            <p data-testid="apply-error-message">{applyError}</p>
           </Notice>
         )}
 
@@ -159,16 +160,23 @@ export function PostBattleReviewScreen({
             size="lg"
             onClick={onApply}
             disabled={applyDisabled || isApplying || !onApply}
+            aria-describedby={applyDisabled ? appliedNoteId : undefined}
             data-testid="apply-outcome-cta"
           >
-            {isApplying ? 'Applying…' : 'Apply outcome'}
+            {isApplying ? 'Applying…' : 'Apply Outcome'}
           </Button>
+          {applyDisabled && (
+            <p id={appliedNoteId} className="text-text-theme-secondary text-sm">
+              This outcome is already part of the campaign.
+            </p>
+          )}
           <Link
+            prefetch={false}
             href="/gameplay/encounters"
-            className="text-text-theme-secondary text-sm hover:underline"
+            className={buttonClasses('ghost')}
             data-testid="review-back-link"
           >
-            Back to Encounter Hub
+            Back to Encounters
           </Link>
         </div>
       </div>
@@ -192,6 +200,17 @@ function findPendingOutcome(
   if (!matchId) return null;
   const pending = store.getState().getPendingOutcomes();
   return pending.find((o) => o.matchId === matchId) ?? null;
+}
+
+/** The roster's name for each unit's pilot; units without one are left out. */
+function rosterPilotNames(outcome: ICombatOutcome): Record<string, string> {
+  const { pilots } = useCampaignRosterStore.getState();
+  const names: Record<string, string> = {};
+  for (const { unitId, pilotRef } of outcome.unitDeltas) {
+    const pilot = pilots.find((p) => p.pilotId === (pilotRef ?? unitId));
+    if (pilot) names[unitId] = pilot.pilotName;
+  }
+  return names;
 }
 
 export default function PostBattleReviewPage(): React.ReactElement {
@@ -235,24 +254,13 @@ export default function PostBattleReviewPage(): React.ReactElement {
 
   if (!outcome) {
     return (
-      <div
-        className="bg-surface-base flex h-screen flex-col items-center justify-center gap-4 px-6 text-center"
-        data-testid="review-no-outcome"
-      >
-        <h2 className="text-text-theme-primary text-xl font-semibold">
-          No pending outcome
-        </h2>
-        <p className="text-text-theme-secondary text-sm">
-          The campaign store does not have a pending outcome for match{' '}
-          <span className="font-mono">{matchId || 'n/a'}</span>. The match may
-          have been applied already, or you arrived here directly.
-        </p>
-        <Link
-          href="/gameplay/encounters"
-          className="bg-accent text-text-theme-primary inline-flex min-h-[44px] items-center rounded-lg px-5 py-3 text-sm font-medium hover:opacity-90"
-        >
-          Back to Encounter Hub
-        </Link>
+      <div data-testid="review-no-outcome">
+        <PageError
+          title="Nothing to Review"
+          message="No battle result is waiting here. It may already be part of the campaign."
+          backLink="/gameplay/encounters"
+          backLabel="Back to Encounters"
+        />
       </div>
     );
   }
@@ -375,7 +383,7 @@ export default function PostBattleReviewPage(): React.ReactElement {
         // message is available via the live store snapshot used in
         // `applyError` below.
         setRetryFailureMessage(
-          'Retry did not apply this outcome. See error details above.',
+          'The outcome still could not be applied. Try again.',
         );
       }
     } finally {
@@ -394,6 +402,11 @@ export default function PostBattleReviewPage(): React.ReactElement {
     outcome.matchId,
   );
 
+  const campaign = store.getState().campaign;
+  const tickets = campaign?.repairQueue?.filter(
+    (ticket) => ticket.matchId === outcome.matchId,
+  );
+
   return (
     <>
       <Head>
@@ -402,6 +415,14 @@ export default function PostBattleReviewPage(): React.ReactElement {
       <PostBattleReviewScreen
         outcome={outcome}
         playerSide={GameSide.Player}
+        salvageReport={campaign?.salvageReports?.[outcome.matchId]}
+        repairTickets={tickets?.length ? tickets : null}
+        contractName={
+          outcome.contractId
+            ? campaign?.missions.get(outcome.contractId)?.name
+            : null
+        }
+        pilotNames={rosterPilotNames(outcome)}
         onApply={handleApply}
         isApplying={isApplying}
         applyDisabled={applied || outcomeApplied}

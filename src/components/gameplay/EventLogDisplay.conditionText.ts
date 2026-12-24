@@ -29,7 +29,6 @@ import {
   type ICoolingFlawCheckedPayload,
   type IForcedWithdrawalTriggeredPayload,
   type IGameEvent,
-  type IGroundObjectDroppedPayload,
   type IHeatEffectAppliedPayload,
   type ILegAttackPayload,
   type ILegAttackResolvedPayload,
@@ -158,6 +157,24 @@ const COMMAND_CHANGED_BY: Record<IUnitControlChangedPayload['reason'], string> =
       'Command changed: stand-in lost connection, another teammate stands in',
     'owner-returned': 'Command changed: player is back',
   };
+
+/** What a game master set, without saying who or why. */
+function gmCorrectionText(p: IGmCorrectionAppliedPayload): string {
+  switch (p.family) {
+    case 'heat':
+      return `Heat: ${p.heat}`;
+    case 'position-facing':
+      return `Placed: ${p.position.q},${p.position.r} ${FACING_LABELS[p.facing]}`;
+    case 'damage':
+      return `${humanLocation(p.location)}: armor ${p.armor}, structure ${p.structure}`;
+    case 'initiative':
+      return `Initiative: ${turnSideLabel(p.winner)} won, ${turnSideLabel(p.firstMover)} moves first`;
+    case 'rescue':
+      return 'Rescued from the battlefield';
+    case 'objective':
+      return `Objective: ${objectiveSide(p.controlSide)} holds it, ${plural(p.holdProgress, 'turn')} held`;
+  }
+}
 
 function flightText(p: IVTOLCrashCheckPayload): string {
   const roll =
@@ -380,10 +397,7 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
       : `Stood up${rollComparison(p.roll, p.targetNumber)}`,
   ),
   [GameEventType.GroundObjectPickedUp]: condition('Picked up an object'),
-  [GameEventType.GroundObjectDropped]: condition<IGroundObjectDroppedPayload>(
-    'Dropped an object',
-    (p) => `${p.reason === 'throw' ? 'Threw' : 'Dropped'} an object`,
-  ),
+  [GameEventType.GroundObjectDropped]: condition('Dropped an object'),
   [GameEventType.RetreatTriggered]: condition<IRetreatTriggeredPayload>(
     'Began to retreat',
     (p) => `Began to retreat toward the ${p.edge} edge`,
@@ -400,10 +414,7 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
     ),
   [GameEventType.GmCorrectionApplied]: condition<IGmCorrectionAppliedPayload>(
     'GM correction',
-    (p) =>
-      p.family === 'heat'
-        ? `Heat: ${p.heat} (GM)`
-        : `Placed: ${p.position.q},${p.position.r} ${FACING_LABELS[p.facing]} (GM)`,
+    (p) => `${gmCorrectionText(p)} (GM)`,
   ),
   [GameEventType.UnitControlChanged]: condition<IUnitControlChangedPayload>(
     'Command changed',

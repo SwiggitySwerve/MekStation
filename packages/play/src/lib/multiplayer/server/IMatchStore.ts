@@ -42,6 +42,7 @@ import type { IHexCoordinate } from '@/types/gameplay/HexGridInterfaces';
 import type { RecordedHouseRules } from '@/types/gameplay/HouseRules';
 import type { IMatchSeat, TeamLayout } from '@/types/multiplayer/Lobby';
 import type { MatchStatus } from '@/types/multiplayer/MatchStatus';
+import type { IMinefieldSetting } from '@/utils/gameplay/minefields/minefieldSetting';
 import type { PilotAbilityProjection } from '@/utils/gameplay/pilotAbilityProjection';
 
 import type { IMatchJournalAuthorityStarted } from './matchJournalAuthority';
@@ -83,6 +84,8 @@ export interface IMatchConfig {
   readonly fogOfWar?: boolean;
   readonly optionalRules?: readonly string[];
   readonly environmentalConditions?: IEnvironmentalConditions;
+  /** Hidden minefields the server lays at the start. Absent: none. */
+  readonly minefields?: IMinefieldSetting;
   /**
    * Settings the server resolved and froze at creation. Trusted internal
    * metadata only: the strict wire schema never admits it. Absent on

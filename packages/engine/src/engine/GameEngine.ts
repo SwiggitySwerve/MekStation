@@ -40,6 +40,7 @@ import { rollSessionControlRolls } from '@/utils/gameplay/gameSessionControlRoll
 import { createLocationIndexRollerFromD6 } from '@/utils/gameplay/gameSessionHeat.helpers';
 import { rollSessionStuckRecovery } from '@/utils/gameplay/gameSessionStuckRecovery';
 import { resolveBattleSeed } from '@/utils/gameplay/identitySeed';
+import { layMinefields } from '@/utils/gameplay/minefields/minefieldSetting';
 import {
   forcedWithdrawalApplies,
   runMoraleAndWithdrawalPass,
@@ -129,14 +130,16 @@ export class GameEngine {
     this.mapRadius = config.mapRadius ?? config.grid?.config.radius ?? 7;
     this.turnLimit = config.turnLimit ?? 30;
     this.victoryConditions = [...(config.victoryConditions ?? ['elimination'])];
-    this.opening = {
-      sequencedTurns: config.sequencedTurns,
-      houseRules: config.houseRules,
-      minefields: config.minefields,
-    };
     this.seed = resolveBattleSeed(config.seed);
     this.random = new SeededRandom(this.seed);
     this.grid = config.grid ?? createMinimalGrid(this.mapRadius);
+    this.opening = {
+      sequencedTurns: config.sequencedTurns,
+      houseRules: config.houseRules,
+      minefields:
+        config.minefields ??
+        layMinefields(this.grid, this.seed, config.minefieldSetting),
+    };
     this.optionalRules = [...(config.optionalRules ?? [])];
     if (config.environmentalConditions !== undefined) {
       this.environmentalConditions = { ...config.environmentalConditions };
@@ -254,7 +257,7 @@ export class GameEngine {
         weaponsByUnit,
         grid,
       );
-      session = resolveSwarmDamage(session, d6Roller);
+      session = resolveSwarmDamage(session, d6Roller, grid);
       session = advancePhase(session);
       // Per `wire-bot-ai-helpers-and-capstone`: PhysicalAttack phase
       // body — declare melee attacks via the bot, then resolve them.

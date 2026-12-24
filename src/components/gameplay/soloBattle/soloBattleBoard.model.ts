@@ -80,7 +80,7 @@ export function buildSoloTokens(
 ): IUnitToken[] {
   return session.units.flatMap((unit) => {
     const state = session.currentState.units[unit.id];
-    if (!state) return [];
+    if (!state || state.hasRetreated) return [];
     const mine = flags.playerIds.has(unit.id);
     const { name, designName, tonnage } = soloUnitPresentation(
       unit,
@@ -297,6 +297,7 @@ export function moveAction(
   facing: number,
   movementType: SoloMovementType,
   backward = false,
+  shakeOffSwarm = false,
 ): CampaignAction {
   return {
     kind: 'Move',
@@ -305,6 +306,7 @@ export function moveAction(
     facing,
     movementType,
     ...(backward ? { backward } : {}),
+    ...(shakeOffSwarm ? { shakeOffSwarm: true as const } : {}),
   };
 }
 

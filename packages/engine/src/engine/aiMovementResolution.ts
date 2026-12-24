@@ -15,6 +15,7 @@ import { shouldClearRotaryJams } from '@/simulation/ai/AIUnitOrders';
 import { canAttemptRunnerStandUp } from '@/simulation/runner/phases/movementStandUp';
 import { GameEventType } from '@/types/gameplay/GameSessionInterfaces';
 import { MovementType } from '@/types/gameplay/HexGridInterfaces';
+import { diceRollerFromD6 } from '@/utils/gameplay/diceTypes';
 import { createGoProneMovementDeclaredEvent } from '@/utils/gameplay/gameEvents';
 import {
   appendEvent,
@@ -27,6 +28,7 @@ import {
   canUnitGoProne,
   getGoProneMpCost,
 } from '@/utils/gameplay/gameSessionProne';
+import { createD6Roller } from '@/utils/gameplay/gameSessionPSRResolution';
 import { hexEquals } from '@/utils/gameplay/hexMath';
 import { getHeatAdjustedMovementCapability } from '@/utils/gameplay/movement/calculations';
 import { hexesEnteredAlongPath } from '@/utils/gameplay/movement/eventPath';
@@ -45,6 +47,7 @@ import {
   planAuthoritativeAIMovement,
   type IAIMovementTurn,
 } from './aiMovementPlanning';
+import { chooseAIShakeOffOrder, executeAIShakeOff } from './aiShakeOffSwarm';
 import {
   diceRollerForResolvers,
   missingDiceRoller,
@@ -222,6 +225,7 @@ function executeProneAIMovement(
       eventPath,
       {
         movementByUnit: input.movementByUnit,
+        grid,
         backward: moveEvent.payload.backward,
         standUpAttempt: true,
         standUpSucceeded: true,
@@ -236,6 +240,9 @@ function executeProneAIMovement(
       fromFacing: unit.facing,
       capability,
       d6Roller: input.d6Roller ?? missingDiceRoller,
+      checkRoller: createD6Roller(
+        diceRollerFromD6(input.d6Roller ?? missingDiceRoller),
+      ),
     });
     return lockMovement(session, unitId);
   }
@@ -323,7 +330,17 @@ export function executeAuthoritativeAIMovement(
   const { grid, unitId, unit, capability } = input;
   if (shouldClearRotaryJams(unit, input.weaponsByUnit.get(unitId) ?? [])) {
     const cleared = giveUnitOrder(input.session, unitId, 'clear-jam');
-    if (cleared !== input.session) return cleared;
+    // The unit still moves, at a walk at most.
+    if (cleared !== input.session) {
+      const next = entryAt(cleared.currentState.units, unitId);
+      const raw = input.movementByUnit?.get(unitId) ?? capability;
+      return executeAuthoritativeAIMovement({
+        ...input,
+        session: cleared,
+        unit: next,
+        capability: resolveRuntimeMovementCapability(next, raw) ?? raw,
+      });
+    }
   }
   const moveEvent = chooseAIMovement(input);
   let session = input.session;
@@ -353,6 +370,14 @@ export function executeAuthoritativeAIMovement(
   if (unit.prone === true) {
     return executeProneAIMovement({ ...input, moveEvent });
   }
+
+  const shakeOff = chooseAIShakeOffOrder(input, moveEvent);
+  if (shakeOff)
+    return executeAIShakeOff(
+      input,
+      shakeOff,
+      diceRollerForResolvers(input.d6Roller),
+    );
 
   if (moveEvent) {
     const validation = planAuthoritativeAIMovement({
@@ -401,6 +426,7 @@ export function executeAuthoritativeAIMovement(
       eventPath,
       {
         movementByUnit: input.movementByUnit,
+        grid,
         backward: moveEvent.payload.backward,
         hexesMoved: hexesEnteredAlongPath(eventPath),
         ...(hullDownExitAttempt ? { hullDownExitAttempt: true } : {}),
@@ -413,6 +439,9 @@ export function executeAuthoritativeAIMovement(
       fromFacing: unit.facing,
       capability,
       d6Roller: input.d6Roller ?? missingDiceRoller,
+      checkRoller: createD6Roller(
+        diceRollerFromD6(input.d6Roller ?? missingDiceRoller),
+      ),
     });
   }
 

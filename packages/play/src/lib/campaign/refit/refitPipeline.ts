@@ -146,6 +146,8 @@ export interface ICreateRefitOrderParams {
   readonly currentConfiguration: MechBuildConfig;
   /** The desired target configuration. */
   readonly targetConfiguration: MechBuildConfig;
+  /** The design also differs in something the configurations do not hold. */
+  readonly loadoutChanged?: boolean;
   /** Creation timestamp (ISO 8601). */
   readonly createdAt: string;
 }
@@ -165,6 +167,7 @@ export function createRefitOrder(params: ICreateRefitOrderParams): IRefitOrder {
   const estimate = estimateRefit(
     params.currentConfiguration,
     params.targetConfiguration,
+    params.loadoutChanged,
   );
 
   return {

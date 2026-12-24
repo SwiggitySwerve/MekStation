@@ -5,7 +5,8 @@
  * reverse the facing on the way in and again on the way out. Only the walk
  * goes backwards (BackwardStep.java, MoveStep.java:777), unless the unit has
  * Power Reverse, and never up or down a level (MoveStep.java:4050-4062)
- * unless the battle has the rule below. A move is backwards from start to end.
+ * unless the battle has the rule below. This file plans a move that is
+ * backwards from start to end; `mixedMove.ts` covers one that is not.
  */
 import {
   type Facing,

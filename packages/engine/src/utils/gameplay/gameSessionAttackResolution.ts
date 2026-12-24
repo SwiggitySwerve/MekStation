@@ -11,7 +11,7 @@ import { logger } from '@/utils/logger';
 
 import type { ILiveWeaponCandidate } from './attackLegality';
 
-import { consumeShotAmmo, isEnergyWeapon } from './ammoTracking';
+import { consumeShotAmmo, firesWithoutAmmo } from './ammoTracking';
 import { platoonAmmunition } from './ammoTracking/weapons';
 import {
   findBoundIndirectSpotter,
@@ -199,7 +199,10 @@ function processDeclaration(
           ?.find((w) => (w.id ?? w.weaponId) === weaponId)?.location ??
         attackerStateForAmmo.weaponLocationById?.[weaponId],
     });
-    if (personal !== 'personal' && (personal || !isEnergyWeapon(weaponName))) {
+    if (
+      personal !== 'personal' &&
+      (personal || !firesWithoutAmmo(ammoState, weaponName, weaponId))
+    ) {
       const drawn = consumeShotAmmo(
         ammoState,
         attackerId,

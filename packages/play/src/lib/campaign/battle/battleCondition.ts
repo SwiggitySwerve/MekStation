@@ -15,6 +15,7 @@ import type { IPilot } from '@/types/pilot/PilotInterfaces';
 
 import { hasLeftoverWounds } from '@/lib/campaign/personnel/statusRules';
 import { deriveRosterReadiness } from '@/types/campaign/RosterUnitProjection';
+import { whyUnitStaysHome } from '@/types/campaign/unitStaysHome';
 import { GameSide } from '@/types/gameplay';
 import { PILOT_DEATH_WOUND_THRESHOLD } from '@/utils/gameplay/damage/constants';
 
@@ -52,7 +53,8 @@ export interface ICampaignUnitRecord {
  * A unit with no record yet starts whole. Damaged parts from records older
  * than `IDestroyedComponent.hits` stay on the repair list but name no slot,
  * so they do not reach the battle. An encounter can be older than the battle
- * that destroyed its unit or pilot, so both are refused here as well.
+ * that destroyed or disabled its unit or killed its pilot, so a destroyed
+ * unit, one that must stay home and a dead pilot are refused here as well.
  */
 export function battleCondition(
   design: IAdaptedUnit,
@@ -61,6 +63,8 @@ export function battleCondition(
   const limits = unitMaxStateFromAdapted(state?.unitId ?? design.id, design);
   if (state && deriveRosterReadiness(state, limits) === 'Destroyed')
     throw new Error(`${name} is destroyed and cannot deploy.`);
+  const staysHome = state && whyUnitStaysHome(state, limits);
+  if (staysHome) throw new Error(`${name} cannot deploy. ${staysHome}`);
   if (pilotWounds >= PILOT_DEATH_WOUND_THRESHOLD)
     throw new Error(`The pilot of ${name} is dead and cannot deploy.`);
   const armor = pointsLeft(

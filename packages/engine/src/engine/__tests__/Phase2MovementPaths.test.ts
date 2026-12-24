@@ -48,6 +48,7 @@ import {
   type IMovementDeclaredPayload,
 } from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
+import { diceRollerFromD6 } from '@/utils/gameplay/diceTypes';
 import {
   advancePhase,
   appendEvent,
@@ -309,6 +310,8 @@ function submitExample(
         facing: example.facing,
         movementType: example.movementType,
         path: submission === 'player with explicit path' ? path : undefined,
+        // Every check on the way passes, so the move is walked in full.
+        diceRoller: diceRollerFromD6(() => 6),
       });
       break;
     case 'interactive AI': {
@@ -334,6 +337,7 @@ function submitExample(
             example.facing,
             example.movementType,
           ),
+          d6Roller: () => 6,
         },
         UNIT_ID,
       );
@@ -348,6 +352,7 @@ function submitExample(
         new Map(),
         movementByUnit,
         new Map(),
+        () => 6,
       );
       break;
   }

@@ -12,6 +12,7 @@ import type { RecordSheetLocationProjection } from './recordSheetLiveFacts';
 import { LocationStatusRow } from './RecordSheetPanels.locations';
 import {
   LOCATION_GRID,
+  LOCATION_GRID_NO_REAR,
   SHEET_LABEL,
   SHEET_NUMBER,
   SHEET_TONE,
@@ -72,6 +73,8 @@ export function LocationRows({
       </p>
     );
   }
+  // A vehicle's rear is a location of its own, so it has no rear column.
+  const hasRear = locations.rows.some((row) => row.rearArmor !== undefined);
   return (
     <div
       role="table"
@@ -81,15 +84,17 @@ export function LocationRows({
       <div role="rowgroup">
         <div
           role="row"
-          className={`${LOCATION_GRID} border-b px-2.5 py-1.5 ${SHEET_TONE.border} ${SHEET_LABEL}`}
+          className={`${hasRear ? LOCATION_GRID : LOCATION_GRID_NO_REAR} border-b px-2.5 py-1.5 ${SHEET_TONE.border} ${SHEET_LABEL}`}
         >
           <span role="columnheader">Location</span>
           <span role="columnheader" className="text-right">
             Armor
           </span>
-          <span role="columnheader" className="text-right">
-            Rear
-          </span>
+          {hasRear && (
+            <span role="columnheader" className="text-right">
+              Rear
+            </span>
+          )}
           <span role="columnheader" className="text-right">
             Structure
           </span>
@@ -100,6 +105,7 @@ export function LocationRows({
           <LocationStatusRow
             key={loc.location}
             {...loc}
+            noRearColumn={!hasRear}
             damageHitCount={damageHitsByLocation[loc.location] ?? 0}
           />
         ))}

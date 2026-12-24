@@ -67,12 +67,14 @@ const SIGN_WORDS = new RegExp(`(${Object.keys(SIGNS).join('|')})(?![\\w-])`);
 export function openingSign(
   text: string,
 ): (ISign & { readonly word: string; readonly rest: string }) | undefined {
-  // Alone, before a colon, a number or "toward": "Heat Sink destroyed" keeps
+  // Alone, before a colon, a number, "toward" or "backwards": "Heat Sink destroyed" keeps
   // its words.
   const word = Object.keys(OPENING_SIGNS).find(
     (start) =>
       text.startsWith(start) &&
-      /^(?:$|:| \d| toward )/.test(text.slice(start.length)),
+      /^(?:$|:| \d| toward | (?:partly )?backwards$)/.test(
+        text.slice(start.length),
+      ),
   );
   if (!word) return undefined;
   const rest = text.slice(word.length).replace(/^:? /, '');

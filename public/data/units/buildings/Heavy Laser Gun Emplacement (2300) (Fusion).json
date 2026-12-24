@@ -1,0 +1,65 @@
+{
+  "id": "heavy-laser-gun-emplacement-2300-fusion",
+  "chassis": "Heavy Laser Gun Emplacement",
+  "model": "(2300) (Fusion)",
+  "unitType": "Building",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "STANDARD",
+  "era": "AGE_OF_WAR",
+  "year": 2300,
+  "tonnage": 0,
+  "buildingType": "Heavy",
+  "buildingClass": "Gun Emplacement",
+  "height": 1,
+  "constructionFactor": 120,
+  "armorPoints": 80,
+  "equipment": [
+    {
+      "id": "large-laser",
+      "name": "Large Laser(ST)",
+      "location": "Level 0"
+    },
+    {
+      "id": "medium-laser",
+      "name": "Medium Laser(ST)",
+      "location": "Level 0"
+    },
+    {
+      "id": "medium-laser",
+      "name": "Medium Laser(ST)",
+      "location": "Level 0"
+    },
+    {
+      "id": "medium-laser",
+      "name": "Medium Laser(ST)",
+      "location": "Level 0"
+    },
+    {
+      "id": "medium-laser",
+      "name": "Medium Laser(ST)",
+      "location": "Level 0"
+    },
+    {
+      "id": "small-laser",
+      "name": "Small Laser(ST)",
+      "location": "Level 0"
+    },
+    {
+      "id": "small-laser",
+      "name": "Small Laser(ST)",
+      "location": "Level 0"
+    },
+    {
+      "id": "searchlight",
+      "name": "Searchlight(ST)",
+      "location": "Level 0"
+    },
+    {
+      "id": "fusion-powergenerator",
+      "name": "FUSION PowerGenerator:SIZE:13.0",
+      "location": "Level 0",
+      "size": 13
+    }
+  ],
+  "sourceTechType": "IS Level 2"
+}

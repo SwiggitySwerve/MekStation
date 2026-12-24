@@ -4,6 +4,7 @@ import type { IPhysicalAttackInput, IPhysicalAttackOption } from './types';
 
 import { carriedPhysicalWeapons, isTorsoLimb } from './carriedWeapons';
 import { buildOption } from './eligibilityOptionFactory';
+import { canGasAttack } from './gasAttack';
 import {
   canBrushOffPhysical,
   canBreakGrapplePhysical,
@@ -224,6 +225,17 @@ export function buildEligibilityAttackOptions(options: {
   } = options;
   const attackOptions: IPhysicalAttackOption[] = [];
 
+  const gases = (['toxin-gas', 'pheromone-gas'] as const)
+    .filter((type) =>
+      type === 'toxin-gas'
+        ? baseInput.gasAttack?.toxin
+        : baseInput.gasAttack?.pheromone,
+    )
+    .map((attackType) => {
+      const input: IPhysicalAttackInput = { ...baseInput, attackType };
+      return buildOption(attackType, input, canGasAttack(input));
+    });
+
   if (baseInput.legAttack) {
     const legAttackInput: IPhysicalAttackInput = {
       ...baseInput,
@@ -243,6 +255,7 @@ export function buildEligibilityAttackOptions(options: {
       attackType: 'swarm',
     };
     return [
+      ...gases,
       buildOption('leg-attack', legAttackInput, canLegAttack(legAttackInput)),
       buildOption('swarm', swarmInput, canSwarmAttack(swarmInput)),
     ];

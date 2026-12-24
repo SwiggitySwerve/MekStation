@@ -54,7 +54,7 @@ interface CategoryConfig {
 }
 
 const CHIP_CLASS =
-  'focus-visible:outline-accent inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 border-b-2 px-2 text-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px]';
+  'focus-visible:outline-accent inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 border-b-2 px-4 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px]';
 const CHIP_SELECTED = 'border-accent text-accent font-medium';
 const CHIP_IDLE =
   'border-transparent text-text-theme-secondary hover:bg-surface-raised/30 hover:text-text-theme-primary';

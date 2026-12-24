@@ -157,7 +157,7 @@ export function applyInitiativeRolled(
 
 export function applyInitiativeOrderSet(
   state: IGameState,
-  payload: IInitiativeOrderSetPayload,
+  payload: Pick<IInitiativeOrderSetPayload, 'winner' | 'firstMover'>,
 ): IGameState {
   return {
     ...state,

@@ -260,8 +260,7 @@ it('adapts every committed vehicle and constructs its engine combat state', asyn
     }
   }
   expect(index.units).toHaveLength(1444);
-  // Six armor sides; sixSideVehicleBattle.scenario.test.ts covers these.
-  expect(refused).toHaveLength(37);
+  expect(refused).toEqual([]);
   expect(failures).toEqual([]);
 });
 it.each([

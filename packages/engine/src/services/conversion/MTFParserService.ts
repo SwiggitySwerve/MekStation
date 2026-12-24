@@ -258,6 +258,10 @@ export class MTFParserService {
         ...(heatSinkKit === 'RISC Heat Sink Override Kit'
           ? { riscHeatSinkOverrideKit: true }
           : {}),
+        // MtfFile.java:273: only this exact text of the `ejection:` line counts.
+        ...(parseField(lines, 'ejection') === 'Full Head Ejection System'
+          ? { fullHeadEjection: true }
+          : {}),
       };
 
       const noCritLines = extractMtfNoCritLines(mtfContent);

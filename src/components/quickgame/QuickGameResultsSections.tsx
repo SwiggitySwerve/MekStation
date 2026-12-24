@@ -311,14 +311,15 @@ export function UnitStatusRow({
 
   return (
     <div className="border-border-theme/50 hover:bg-surface-base/30 border-b px-4 py-3 transition-colors last:border-b-0">
-      <div className="flex items-center justify-between">
-        <div className="min-w-0 flex-1">
-          <p className="text-text-theme-primary truncate font-medium">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+        {/* A name too long for the row gets a line of its own. */}
+        <div className="max-w-full">
+          <p className="text-text-theme-primary font-medium break-words">
             {unit.name}
           </p>
           <div className="text-text-theme-muted flex items-center gap-2 text-xs">
             {unit.pilotName && (
-              <span className="truncate">{unit.pilotName}</span>
+              <span className="min-w-0 break-words">{unit.pilotName}</span>
             )}
             <span
               className={
@@ -329,7 +330,7 @@ export function UnitStatusRow({
             </span>
           </div>
         </div>
-        <div className="flex items-center gap-4">
+        <div className="ml-auto flex items-center gap-4">
           <div className="text-text-theme-muted text-right text-xs">
             <p>{performance.damageDealt} dmg dealt</p>
             <p>{performance.kills} kills</p>

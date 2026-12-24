@@ -30,7 +30,11 @@ export {
   cappedExplosionField,
 } from './ammoTracking/cappedExplosions';
 export { resolveBattleMechAmmoExplosionPilotDamage } from './ammoTracking/pilotDamage';
-export { getFireableWeapons, isEnergyWeapon } from './ammoTracking/weapons';
+export {
+  firesWithoutAmmo,
+  getFireableWeapons,
+  isEnergyWeapon,
+} from './ammoTracking/weapons';
 export type {
   CASEProtectionLevel,
   UnitCASEConfig,

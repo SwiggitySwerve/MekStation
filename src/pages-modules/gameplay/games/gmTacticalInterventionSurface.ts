@@ -25,7 +25,6 @@ import {
   ActionLedger,
   cancelGmCascadePreview,
   createGmTacticalCommandPreview,
-  getGmTacticalCorrectionBlockReason,
   InterventionLedger,
   prepareGmCascadeApproval,
   projectInterventionRecordForPlayer,
@@ -111,14 +110,12 @@ export function useGmTacticalInterventionSurface({
         commandId: request.commandId,
         correction,
       });
-      const correctionBlockReason =
-        getGmTacticalCorrectionBlockReason(request.commandId) ??
-        correctionEventRefusal(
-          request.commandId,
-          correction,
-          interactiveSession,
-          networked,
-        );
+      const correctionBlockReason = correctionEventRefusal(
+        request.commandId,
+        correction,
+        interactiveSession,
+        networked,
+      );
       return correctionBlockReason && previewResult.status !== 'rejected'
         ? {
             ...previewResult,
@@ -158,14 +155,12 @@ export function useGmTacticalInterventionSurface({
       }
       const { commandId, correction } = previewed;
       // Recheck even a formerly ready preview before preparation or ledger writes.
-      const correctionBlockReason =
-        getGmTacticalCorrectionBlockReason(commandId) ??
-        correctionEventRefusal(
-          commandId,
-          correction,
-          interactiveSession,
-          networked,
-        );
+      const correctionBlockReason = correctionEventRefusal(
+        commandId,
+        correction,
+        interactiveSession,
+        networked,
+      );
       if (correctionBlockReason)
         return blockedApprovalResult(correctionBlockReason);
 

@@ -191,5 +191,6 @@
   "weaponQuirks": {
     "RA:5:CLERLargeLaser": ["exposed_linkage"],
     "RT:6:CLERLargeLaser": ["exposed_linkage"]
-  }
+  },
+  "fullHeadEjection": true
 }

@@ -58,6 +58,15 @@ export interface IGameplayMovementHover {
 
 /** Extra commands around a read-only server projection. The normal battle
  * owns the map, draft and all phase controls in every mode. */
+/** Whose view it is: a watcher has no side, whatever side the board uses. */
+export const viewerSideOf = ({
+  shellMode,
+  playerSide,
+}: {
+  readonly shellMode: ShellMode;
+  readonly playerSide: GameSide;
+}): GameSide | null => (shellMode === 'spectator' ? null : playerSide);
+
 export interface IServerBattleControls {
   readonly mode: 'hosted' | 'campaign';
   /** The player at this screen, where several may share a browser. */
@@ -65,6 +74,8 @@ export interface IServerBattleControls {
   /** Who commands a unit of this side that is not this player's to order. */
   readonly commandedBy?: (unitId: string) => string | undefined;
   readonly paused?: boolean;
+  /** Stands in the orders' place for somebody who only watches. */
+  readonly watching?: React.ReactNode;
   readonly source: IGameplaySessionPort;
   readonly details: React.ReactNode;
   readonly detailsLabel: string;
@@ -153,8 +164,9 @@ export interface GameplayLayoutProps {
    * Tactical command shell rendering mode (Wave 7.1 PR-C).
    *
    * Default 'combat' for live play; pass 'replay' from the replay route,
-   * 'gm' for referee mode. Spectator mode renders through `SpectatorView`,
-   * not this layout. Shell mode flows into `TacticalCommandShell` and
+   * 'gm' for referee mode, 'spectator' for a hosted match somebody watches.
+   * The watched AI battle renders through `SpectatorView`, not this layout.
+   * Shell mode flows into `TacticalCommandShell` and
    * drives mode-aware slot owner selection.
    */
   shellMode?: ShellMode;

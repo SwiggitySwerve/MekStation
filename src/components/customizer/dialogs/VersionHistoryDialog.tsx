@@ -12,6 +12,7 @@ import { LogRow, LogSign } from '@/components/ui/Log';
 import { ModalOverlay } from '@/components/ui/ModalOverlay';
 import { Notice } from '@/components/ui/Notice';
 import { IVersionWithData } from '@/services/units/CustomUnitApiService';
+import { getUnitEra } from '@/types/enums/Era';
 import { IVersionMetadata } from '@/types/persistence/UnitPersistence';
 
 import { DerivedValue } from '../shared/EditorParts';
@@ -57,7 +58,12 @@ function getPreviewSummary(previewData: IVersionWithData) {
   );
 
   return {
-    era: String(unitData.era ?? 'N/A'),
+    era: String(
+      getUnitEra(
+        'year' in unitData ? unitData.year : undefined,
+        'era' in unitData ? unitData.era : undefined,
+      ) ?? 'N/A',
+    ),
     equipmentCount: equipmentArr?.length ?? 0,
     hasEquipment: Boolean(equipmentArr),
     massLabel: getNativeMassLabel(kilogramStandard),

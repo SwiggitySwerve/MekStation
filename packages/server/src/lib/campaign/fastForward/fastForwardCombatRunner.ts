@@ -565,6 +565,7 @@ export async function runFastForwardBattle(
     houseRules,
     optionalRules,
     environmentalConditions: mapConfig.conditions,
+    minefieldSetting: mapConfig.minefields,
   });
 
   const linkage: IBattleLaunchLinkage = {

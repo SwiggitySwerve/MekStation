@@ -23,6 +23,7 @@ import { SoloDeploymentCapacityError } from '@/lib/campaign/battle/soloDeploymen
 import { StaleBattleReviewError } from '@/lib/campaign/battle/soloEncounter';
 import { soloOperationDesk } from '@/lib/campaign/battle/soloOperations';
 import { soloApiPath } from '@/lib/campaign/soloRoutes';
+import { loadStarMap } from '@/lib/starmap/starMap';
 import { readCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';
 import {
   hasSoloBinding,
@@ -199,6 +200,8 @@ export default async function handler(
       res.status(200).json({ campaignId });
       return;
     }
+    // The desk and its commands draw contract offers, which need the map.
+    await loadStarMap();
     if (command) {
       res.status(200).json(await executeSoloRequest(access, command));
       return;

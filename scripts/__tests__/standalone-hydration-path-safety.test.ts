@@ -52,6 +52,10 @@ function prepareFixture(root: string): void {
     path.join(root, 'packages/server/src/lib/server/customServerRuntime.ts'),
     'export {};',
   );
+  writeFile(
+    path.join(root, 'packages/server/src/services/units/storeBattleValues.ts'),
+    "require('fs').writeFileSync(process.argv[2] + '/battle-values.json', '{}');",
+  );
   writeFile(path.join(root, 'public/data/units/battlemechs/index.json'), '[]');
   writeFile(
     path.join(root, '.next/standalone/server.next-config.json'),

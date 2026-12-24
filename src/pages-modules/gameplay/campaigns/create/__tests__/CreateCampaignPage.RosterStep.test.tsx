@@ -229,6 +229,6 @@ describe('CreateCampaignPage RosterStep', () => {
       undefined,
     );
     expect(screen.getByText('Stock Templates')).toBeTruthy();
-    expect(screen.getByText('1 saved designs unavailable')).toBeTruthy();
+    expect(screen.getByText('1 saved design unavailable')).toBeTruthy();
   });
 });

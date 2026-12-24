@@ -21,6 +21,7 @@ import {
   EncounterStatus,
   ScenarioTemplateType,
   TerrainPreset,
+  validateEncounter,
   VictoryConditionType,
   PilotSkillTemplate,
   type IVictoryCondition,
@@ -440,6 +441,25 @@ describe('EncounterRepository', () => {
       expect(encounter?.mapConfig.playerDeploymentZone).toBe('south');
     });
 
+    it('stores the minefield setting, takes it away again, and refuses other values', () => {
+      const id = repository.createEncounter({ name: 'Mine Test' }).id!;
+      const stored = () => repository.getEncounterById(id)!.mapConfig;
+      const update = (minefields: { count: number; density: number } | null) =>
+        repository.updateEncounter(id, { mapConfig: { minefields } });
+      expect(stored()).not.toHaveProperty('minefields');
+
+      expect(update({ count: 8, density: 10 }).success).toBe(true);
+      // Another setting leaves it in place.
+      repository.updateEncounter(id, { mapConfig: { radius: 10 } });
+      expect(stored().minefields).toEqual({ count: 8, density: 10 });
+
+      expect(update({ count: 5000, density: 10 }).success).toBe(false);
+      expect(stored().minefields).toEqual({ count: 8, density: 10 });
+
+      expect(update(null).success).toBe(true);
+      expect(stored()).not.toHaveProperty('minefields');
+    });
+
     it('should update victory conditions', () => {
       const createResult = repository.createEncounter({ name: 'Victory Test' });
       const victoryConditions: IVictoryCondition[] = [
@@ -716,18 +736,34 @@ describe('EncounterRepository', () => {
       expect(encounter?.status).toBe(EncounterStatus.Draft);
     });
 
-    it('should remain Draft when player force and opponent force set but no victory conditions', () => {
-      const createResult = repository.createEncounter({
-        name: 'Recalc Test 2',
-      });
-      repository.updateEncounter(createResult.id!, {
+    it('gives a new encounter without a template Destroy All Enemies', () => {
+      const { id } = repository.createEncounter({ name: 'No Template' });
+
+      expect(repository.getEncounterById(id!)?.victoryConditions).toEqual([
+        { type: VictoryConditionType.DestroyAll },
+      ]);
+    });
+
+    it('opens an encounter saved without a victory condition as Destroy All Enemies, ready to launch', () => {
+      const { id } = repository.createEncounter({ name: 'Older Encounter' });
+      repository.updateEncounter(id!, {
         playerForceId: 'force-1',
         opponentForceId: 'force-2',
-        victoryConditions: [], // Explicitly empty
       });
+      // How older versions stored it.
+      getSQLiteService()
+        .getDatabase()
+        .prepare(
+          `UPDATE encounters SET victory_conditions_json = '[]', status = 'draft' WHERE id = ?`,
+        )
+        .run(id);
 
-      const encounter = repository.getEncounterById(createResult.id!);
-      expect(encounter?.status).toBe(EncounterStatus.Draft);
+      const encounter = repository.getEncounterById(id!);
+      expect(encounter?.victoryConditions).toEqual([
+        { type: VictoryConditionType.DestroyAll },
+      ]);
+      expect(encounter?.status).toBe(EncounterStatus.Ready);
+      expect(validateEncounter(encounter!).valid).toBe(true);
     });
 
     it('should become Ready when player force, opponent force, and victory conditions are set', () => {
@@ -791,28 +827,6 @@ describe('EncounterRepository', () => {
       expect(result.success).toBe(false);
       const encounter = repository.getEncounterById(createResult.id!);
       expect(encounter?.status).toBe(EncounterStatus.Completed);
-    });
-
-    it('should revert from Ready to Draft when victory conditions are cleared', () => {
-      const createResult = repository.createEncounter({
-        name: 'Recalc Revert Test',
-      });
-
-      // First make it Ready
-      repository.updateEncounter(createResult.id!, {
-        playerForceId: 'force-1',
-        opponentForceId: 'force-2',
-        victoryConditions: [{ type: VictoryConditionType.DestroyAll }],
-      });
-
-      let encounter = repository.getEncounterById(createResult.id!);
-      expect(encounter?.status).toBe(EncounterStatus.Ready);
-
-      // Clear victory conditions (this field can be set to empty array)
-      repository.updateEncounter(createResult.id!, { victoryConditions: [] });
-
-      encounter = repository.getEncounterById(createResult.id!);
-      expect(encounter?.status).toBe(EncounterStatus.Draft);
     });
   });
 

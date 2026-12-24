@@ -15,6 +15,7 @@ import {
 import { applyPreset } from '@/lib/campaign/presetService';
 import { prisonerCapacity } from '@/lib/campaign/prisoners/capacity';
 import { registerBuiltinProcessors } from '@/lib/campaign/processors';
+import { loadStarMap } from '@/lib/starmap/starMap';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces';
 import { CampaignPreset } from '@/types/campaign/CampaignPreset';
 import { CampaignType } from '@/types/campaign/CampaignType';
@@ -60,6 +61,9 @@ import {
   deserializeCampaign,
   serializeCampaign,
 } from '../useCampaignStore.persistence';
+
+// A month start draws contract offers, which need the map.
+beforeAll(loadStarMap);
 
 const CONTRACT = 'contract-1';
 const state = () => campaignStore().getState();

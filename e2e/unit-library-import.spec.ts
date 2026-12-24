@@ -15,14 +15,18 @@ test('retains unsupported-family, malformed-source and server diagnostics with r
   await page.goto('/units');
   await page.getByRole('button', { name: 'Import Unit', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Import Unit', exact: true });
-  // Handheld weapons are owner-excluded and remain unsupported as BLK families expand.
+  // Handheld weapons can be looked up in the catalog, never imported.
   await dialog.getByLabel('Unit File', { exact: true }).setInputFiles({
     name: 'unsupported.blk',
     mimeType: 'text/plain',
-    buffer: Buffer.from('<UnitType>\nHandheldWeapon\n</UnitType>\n'),
+    buffer: Buffer.from(
+      '<UnitType>\nHandheldWeapon\n</UnitType>\n<Name>\nLight Laser Weapon\n</Name>\n<year>\n3055\n</year>\n<type>\nIS Level 4\n</type>\n<tonnage>\n6.0\n</tonnage>\n',
+    ),
   });
   await dialog.getByRole('button', { name: 'Import', exact: true }).click();
-  await expect(dialog.getByRole('alert')).toContainText('HandheldWeapon');
+  await expect(dialog.getByRole('alert')).toContainText(
+    'handheld weapons are for look-up only',
+  );
   await dialog.getByRole('button', { name: 'Choose Another File' }).click();
   await dialog.getByLabel('Unit File', { exact: true }).setInputFiles({
     name: 'malformed.mtf',

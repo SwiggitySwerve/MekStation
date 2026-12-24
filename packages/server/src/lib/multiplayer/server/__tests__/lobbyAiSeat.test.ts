@@ -26,6 +26,7 @@ import {
   _resetDefaultMatchStore,
   _setDefaultMatchStoreForTests,
 } from '../getDefaultMatchStore';
+import { nameMatchUnits } from '../matchUnitAdmission';
 import {
   buildDefaultMatchUnitBootstrap,
   buildMatchHostBootstrapFromMeta,
@@ -261,10 +262,8 @@ it('names only the seats still awaited after one is handed over', async () => {
 });
 
 it('tells a guest the setup and the unit each seat starts with', async () => {
-  const roster = buildMatchRoster(
-    '2v2',
-    { 'alpha-2': { unitRef: 'locust-lct-1v' } },
-    8,
+  const roster = nameMatchUnits(
+    buildMatchRoster('2v2', { 'alpha-2': { unitRef: 'locust-lct-1v' } }, 8),
   );
   await openLobby('2v2', 'alpha-1', roster, { optionalRules: ['quirks_off'] });
   const frames: IServerMessage[] = [];

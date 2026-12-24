@@ -8,10 +8,9 @@
  */
 
 import type {
-  VehicleLocation,
-  VTOLLocation,
-} from '@/types/construction/UnitLocation';
-import type { IToHitModifierDetail } from '@/types/gameplay';
+  IToHitModifierDetail,
+  VehicleArmorLocation,
+} from '@/types/gameplay';
 
 import { TurretType } from '@/types/unit/VehicleInterfaces';
 
@@ -48,7 +47,7 @@ import { TurretType } from '@/types/unit/VehicleInterfaces';
 export function calculateChinTurretPivotModifier(params: {
   readonly turretType?: TurretType;
   readonly turretPivotedThisTurn: boolean;
-  readonly weaponMountLocation: VehicleLocation | VTOLLocation;
+  readonly weaponMountLocation: VehicleArmorLocation;
   readonly weaponIsTurretMounted: boolean;
 }): IToHitModifierDetail | null {
   // Penalty only applies to weapons in a CHIN turret.

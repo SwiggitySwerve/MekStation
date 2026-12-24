@@ -173,6 +173,10 @@ export const MoveIntentSchema = z.object({
   movementType: z.string().min(1),
   /** The unit walks backwards. */
   backward: z.boolean().optional(),
+  /** Path indexes walked backwards in a move that also goes forwards. */
+  backwardHexes: z.array(z.number().int().min(1)).max(100).optional(),
+  /** A swarmed vehicle's driver shakes the squad off with this move. */
+  shakeOffSwarm: z.literal(true).optional(),
   hullDownEntryAttempt: z.boolean().optional(),
 });
 
@@ -279,7 +283,7 @@ export const PhysicalIntentSchema = z.object({
   twoHandedZweihander: z.literal(true).optional(),
 });
 
-const RequestSpotIntentSchema = z.object({
+export const RequestSpotIntentSchema = z.object({
   kind: z.literal('RequestSpot'),
   unitId: z.string().min(1),
   targetId: z.string().min(1),

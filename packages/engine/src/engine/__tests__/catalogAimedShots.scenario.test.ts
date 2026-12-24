@@ -319,6 +319,7 @@ it('the computer does not aim through partial cover', () => {
 describe('a shot aimed at a vehicle', () => {
   const TANK = 'vehicles/Ajax Assault Tank Prime';
   const VTOL = 'vehicles/Aeron Strike VTOL';
+  const SUPERHEAVY = 'vehicles/Devastator II Superheavy Tank';
   const facing = (target = TANK) => catalogBattle(ARGUS, 3, target);
   /** `turn` is how far the target faces away from the attacker, clockwise. */
   const offered = (battle: ICatalogBattle, turn = 0) => {
@@ -334,6 +335,14 @@ describe('a shot aimed at a vehicle', () => {
     const sides = ['front', 'left_side', 'right_side'];
     expect(offered(facing())).toEqual([...sides, 'turret']);
     expect(offered(facing(VTOL))).toEqual([...sides, 'rotor']);
+    // Six armor sides, seen from the front: every one but the rear.
+    expect(offered(facing(SUPERHEAVY)).slice(0, 5)).toEqual([
+      'front',
+      'front_left',
+      'front_right',
+      'rear_left',
+      'rear_right',
+    ]);
   });
 
   it.each([

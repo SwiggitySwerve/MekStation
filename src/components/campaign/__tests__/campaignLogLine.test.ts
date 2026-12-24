@@ -84,6 +84,24 @@ describe('campaignLogLine', () => {
     ],
     ['acquisitions', 'Sold Stinger', 'sold', '<sold>Stinger'],
     [
+      'acquisitions',
+      'Received 604,960 C-bills for the wreck of Stinger',
+      'moneyIn',
+      '<moneyIn>604,960 C-bills for the wreck of Stinger',
+    ],
+    [
+      'acquisitions',
+      'Kept the wreck of Stinger instead of 604,960 C-bills',
+      'salvage',
+      'Kept the wreck of Stinger instead of 604,960 C-bills',
+    ],
+    [
+      'battle',
+      'Stinger was lost in battle. The employer offers 604,960 C-bills for the wreck, 40% of its price.',
+      'destroyed',
+      'Stinger was lost in battle. The employer offers 604,960 C-bills for the wreck, 40% of its price.',
+    ],
+    [
       'personnel',
       'Rook was promoted to Sergeant',
       'promoted',

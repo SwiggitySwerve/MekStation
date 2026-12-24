@@ -1,6 +1,7 @@
 import type { MedicalSystem } from '../../lib/campaign/medical/medicalTypes';
 import type { IAutoAwardConfig } from './awards/autoAwardTypes';
 import type { PersonnelMarketStyle } from './markets/marketTypes';
+import type { PriceGroupSettings } from './options/priceGroups';
 
 export type TurnoverFrequency =
   | 'weekly'
@@ -48,6 +49,8 @@ export interface ICampaignOptions {
   readonly payForSalaries: boolean;
   readonly payForAmmunition: boolean;
   readonly maintenanceCycleDays: number;
+  /** How a unit's maintenance is priced. Absent in older saves, which means 'flat'. */
+  readonly maintenanceCostMethod?: 'flat' | 'byUnit' | 'byPrice';
   /** Units are checked every cycle and their quality moves. Absent in older saves, which means off. */
   readonly checkMaintenance?: boolean;
   /** Days spent between solo missions cost pay, upkeep and loan repayment.
@@ -67,9 +70,49 @@ export interface ICampaignOptions {
   readonly defaultLoanRate: number;
   readonly taxFrequency: 'monthly' | 'quarterly' | 'annually';
   readonly useFoodAndHousing: boolean;
-  readonly clanPriceMultiplier: number;
-  readonly mixedTechPriceMultiplier: number;
-  readonly usedEquipmentMultiplier: number;
+  /**
+   * One Clan and one mixed technology number for units and parts alike, and
+   * one used price: only in campaigns from before those were split. Read them
+   * through `priceSettings.ts` and `usedPriceShare`.
+   */
+  readonly clanPriceMultiplier?: number;
+  readonly mixedTechPriceMultiplier?: number;
+  readonly usedEquipmentMultiplier?: number;
+  /**
+   * Prices, buying and upkeep (`options/economyOptions.ts`). An older save
+   * lacks them; `legacy` in `workingOptions.ts` says what it does then.
+   */
+  readonly innerSphereUnitPriceMultiplier?: number;
+  readonly clanUnitPriceMultiplier?: number;
+  readonly mixedTechUnitPriceMultiplier?: number;
+  readonly innerSpherePartPriceMultiplier?: number;
+  readonly clanPartPriceMultiplier?: number;
+  readonly commonPartPriceMultiplier?: number;
+  readonly mixedTechPartPriceMultiplier?: number;
+  /** Prices and buying by group of units or equipment. */
+  readonly priceGroups?: PriceGroupSettings;
+  readonly usedPriceQualityA?: number;
+  readonly usedPriceQualityB?: number;
+  readonly usedPriceQualityC?: number;
+  readonly usedPriceQualityD?: number;
+  readonly usedPriceQualityE?: number;
+  readonly usedPriceQualityF?: number;
+  readonly unrepairablePartsValueMultiplier?: number;
+  readonly cancelledOrderRefundMultiplier?: number;
+  readonly allowInnerSpherePurchases?: boolean;
+  readonly clanAcquisitionPenalty?: number;
+  readonly innerSphereAcquisitionPenalty?: number;
+  readonly maxAcquisitions?: number;
+  readonly noClanPartsFromInnerSphere?: boolean;
+  readonly clanPartsFromInnerSpherePenalty?: number;
+  readonly sellUnits?: boolean;
+  readonly sellParts?: boolean;
+  readonly maintenanceOnContract?: boolean;
+  readonly maintenanceOffContract?: boolean;
+  readonly maintenanceInTransit?: boolean;
+  readonly combatMaintenanceCostMultiplier?: number;
+  readonly transitMaintenanceCostMultiplier?: number;
+  readonly unitMarketRarityModifier?: number;
   readonly damagedEquipmentMultiplier: number;
 
   readonly allowPilotCapture: boolean;

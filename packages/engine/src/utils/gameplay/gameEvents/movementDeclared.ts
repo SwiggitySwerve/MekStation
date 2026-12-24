@@ -39,6 +39,10 @@ type MovementDeclaredLegacyArgs = [
 export interface IMovementDeclaredEventOptions {
   /** The unit walked backwards. Recorded only when it entered a hex. */
   readonly backward?: boolean;
+  /** Path indexes entered backwards in a mixed move. */
+  readonly backwardHexes?: readonly number[];
+  /** The move shakes swarming infantry off a vehicle. */
+  readonly shakeOffSwarm?: boolean;
   readonly standUpAttempt?: boolean;
   readonly standUpSucceeded?: boolean;
   readonly standUpMode?: StandUpMode;
@@ -132,6 +136,10 @@ export function movementDeclaredPayload(
     ...(mode ? { mode } : {}),
     path: normalizeMovementEventPath(from, to, path),
     ...(options?.backward && !hexEquals(from, to) ? { backward: true } : {}),
+    ...(options?.backwardHexes?.length
+      ? { backwardHexes: options.backwardHexes }
+      : {}),
+    ...(options?.shakeOffSwarm ? { shakeOffSwarm: true as const } : {}),
     mpUsed,
     heatGenerated,
     ...(conversionStepCount > 0

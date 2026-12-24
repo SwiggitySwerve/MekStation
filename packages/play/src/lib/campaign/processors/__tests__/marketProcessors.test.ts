@@ -4,6 +4,7 @@ import type { IUnitMarketOffer } from '@/types/campaign/markets/marketTypes';
 import type { IMission } from '@/types/campaign/Mission';
 
 import { initializePersonnelMarket } from '@/lib/campaign/markets/personnelMarket';
+import { loadStarMap } from '@/lib/starmap/starMap';
 import {
   type ICampaign,
   createDefaultCampaignOptions,
@@ -23,6 +24,9 @@ import {
   personnelMarketProcessor,
   contractMarketProcessor,
 } from '../marketProcessors';
+
+// A month start draws contract offers, which need the map.
+beforeAll(loadStarMap);
 
 function createTestCampaign(overrides?: Partial<ICampaign>): ICampaign {
   return {

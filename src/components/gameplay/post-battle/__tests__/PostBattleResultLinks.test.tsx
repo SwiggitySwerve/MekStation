@@ -219,16 +219,17 @@ describe('victory page result links', () => {
     expect(screen.queryByTestId('mvp-pilot-name')).not.toBeInTheDocument();
   });
 
-  it('keeps the pilot line on the MVP card for an unrelated match', async () => {
+  it('names the MVP by its unit when no pilot name is known', async () => {
     useGameplayStore.setState({ session: sessionWithMvp('match-q1') });
     setActiveQuickGameMatch('match-other');
 
     render(<VictoryPage />);
 
-    await screen.findByTestId('mvp-display');
-    expect(screen.getByTestId('mvp-pilot-name')).toHaveTextContent(
-      'Unknown Pilot',
+    const mvp = await screen.findByTestId('mvp-display');
+    expect(screen.getByTestId('mvp-unit-name')).toHaveTextContent(
+      'Atlas AS7-D',
     );
+    expect(mvp).not.toHaveTextContent('Unknown Pilot');
   });
 
   it('keeps Continue to Review for campaign-bound matches', async () => {
@@ -318,14 +319,15 @@ describe('match report result links', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('keeps the pilot line and pending XP column for an unrelated match', async () => {
+  it('names the MVP by its unit and keeps the pending XP column for an unrelated match', async () => {
     mockReportFetch('match-q1');
     setActiveQuickGameMatch('match-other');
 
     render(<MatchReportPage />);
 
     await screen.findByTestId('match-report-units');
-    expect(screen.getByTestId('mvp-pilot-name')).toHaveTextContent(
+    expect(screen.getByTestId('mvp-unit-name')).toHaveTextContent(/\S/);
+    expect(screen.getByTestId('mvp-display')).not.toHaveTextContent(
       'Unknown Pilot',
     );
     expect(

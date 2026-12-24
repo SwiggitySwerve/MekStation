@@ -18,6 +18,7 @@ import type {
   IMovementCapability,
 } from '@/types/gameplay/HexGridInterfaces';
 import type { UnitFamily } from '@/types/unit/UnitIndex';
+import type { IMinefieldSetting } from '@/utils/gameplay/minefields/minefieldSetting';
 
 /**
  * Injected reader for persisted custom construction. Server callers pass
@@ -57,6 +58,8 @@ export interface IGameEngineConfig {
   readonly houseRules?: IGameConfig['houseRules'];
   /** Explicit starting state from the scenario, persisted in the opening. */
   readonly minefields?: IGameCreatedPayload['minefields'];
+  /** Fields to lay from the seed, when `minefields` names none. */
+  readonly minefieldSetting?: IMinefieldSetting | null;
   /** When present, stamp the match conditions into GameCreated for replay. */
   readonly environmentalConditions?: IGameConfig['environmentalConditions'];
 }

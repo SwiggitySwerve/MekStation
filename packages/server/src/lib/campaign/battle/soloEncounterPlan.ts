@@ -47,7 +47,7 @@ interface ISoloEncounterPlan extends Pick<
   'staging' | 'prepare'
 > {
   readonly preview: ISoloEncounterPreview;
-  readonly config: IGameConfig;
+  readonly config: IGameConfig & { readonly seed: number };
   readonly encounter: IEncounter;
 }
 

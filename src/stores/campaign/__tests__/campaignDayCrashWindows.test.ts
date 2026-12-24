@@ -24,6 +24,7 @@ import { buildOutcomePaymentTerms } from '@/lib/campaign/contracts/contractPayme
 import { _resetDayPipeline } from '@/lib/campaign/dayPipeline';
 import { _resetBuiltinRegistration } from '@/lib/campaign/processors';
 import { resetEventStore } from '@/lib/events/EventStoreService';
+import { loadStarMap } from '@/lib/starmap/starMap';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { createCampaignStore } from '@/stores/campaign/useCampaignStore';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
@@ -35,6 +36,8 @@ import { createGameSession, startGame } from '@/utils/gameplay/gameSession';
 import { endGame } from '@/utils/gameplay/gameSessionCore';
 
 jest.mock('@/components/shared/Toast', () => ({ toast: jest.fn() }));
+
+beforeAll(loadStarMap);
 
 // ---- recording, freezable storage -------------------------------------------
 const mem = {

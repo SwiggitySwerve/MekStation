@@ -28,6 +28,8 @@ const draftSchema = z.object({
   mapRadius: z.number(),
   turnLimit: z.number(),
   optionalRules: z.array(z.string()).readonly(),
+  /** A Minefields select value; empty or absent is None. */
+  minefields: z.string().optional(),
   /** What the player changed, by seat; every other seat has the defaults. */
   seats: z.record(z.string(), seatSchema),
 });
@@ -41,6 +43,7 @@ export interface IMatchDraft {
   readonly mapRadius: number;
   readonly turnLimit: number;
   readonly optionalRules: readonly string[];
+  readonly minefields?: string;
   readonly seats: Readonly<Record<string, MatchDraftSeat>>;
 }
 

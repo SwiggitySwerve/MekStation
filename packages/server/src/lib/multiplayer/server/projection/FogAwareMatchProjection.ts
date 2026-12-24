@@ -71,6 +71,11 @@ import type {
 } from '@/lib/multiplayer/server/projection/ViewerProjectionTypes';
 import type { IGameEvent, IGameState } from '@/types/gameplay';
 
+import {
+  openingHidesMinefields,
+  withoutDiceRecord,
+  withoutHiddenMinefields,
+} from '@/lib/battle-session/hiddenMinefields';
 import { isAuthorizedViewer } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
 import {
   noPerViewerRevealProjection,
@@ -96,9 +101,10 @@ import { applyEvent, deriveState } from '@/utils/gameplay/gameState';
 
 import { MATCH_STREAM_TYPE } from '../MatchStreamJournalMirror';
 
-/** The one match-store read this service needs: the fog flag and seats. */
+/** The match-store reads this service needs: fog flag, seats and opening. */
 export interface IMatchHistoryMetaReader {
   getMatchMeta(matchId: string): Promise<IMatchMeta>;
+  getEvents(matchId: string, fromSeq?: number): Promise<readonly IGameEvent[]>;
 }
 
 /** Effective-head reads over the same SQLite handle as the journal. */
@@ -261,6 +267,34 @@ export function fogMatchHistoryProjection(
   });
 }
 
+/**
+ * A player's copy of a mined match: no unknown field, no recorded dice and no
+ * state digest, which the copy without them would not fold to.
+ */
+function withoutMinefieldSecrets(
+  identified: IViewerProjectionWithIdentities,
+): IViewerProjectionWithIdentities {
+  const kept = identified.identifiedFacts.map((entry) => {
+    const event = matchEventOf(entry.fact.payload);
+    const open = withoutDiceRecord(withoutHiddenMinefields(event));
+    const payload: JsonValue = {
+      matchEvent: open as unknown as JsonValue,
+      expectedPostStateDigest: null,
+    };
+    return Object.freeze({
+      fact: Object.freeze({ ...entry.fact, payload }),
+      projectedEventIdentity: entry.projectedEventIdentity,
+    });
+  });
+  return Object.freeze({
+    projection: Object.freeze({
+      ...identified.projection,
+      facts: Object.freeze(kept.map((entry) => entry.fact)),
+    }),
+    identifiedFacts: Object.freeze(kept),
+  });
+}
+
 /** The parent's brand-then-scope refusal, with its codes and messages. */
 function assertViewerScope(viewer: IAuthorizedViewer, streamId: string): void {
   if (!isAuthorizedViewer(viewer)) {
@@ -305,10 +339,30 @@ export class FogAwareMatchProjectionService extends ViewerProjectionService {
       request.streamType === MATCH_STREAM_TYPE &&
       noPerViewerRevealProjection(await this.matchConfig(request.streamId))
     ) {
-      await this.requireCurrentSeat(viewer, request);
+      // Membership precedes fog policy: a non-member learns nothing of fog.
+      await this.seatRole(viewer, request);
       throw new ViewerProjectionError('projection-failed', FOG_REFUSAL);
     }
-    return super.projectWithIdentities(viewer, request);
+    const projected = await super.projectWithIdentities(viewer, request);
+    if (
+      request.streamType !== MATCH_STREAM_TYPE ||
+      !(await this.hidesMinefields(request.streamId)) ||
+      (await this.seatRole(viewer, request)) === 'gm'
+    ) {
+      return projected;
+    }
+    return withoutMinefieldSecrets(projected);
+  }
+
+  /** Read from the stored opening: a later page does not carry it. */
+  private async hidesMinefields(matchId: string): Promise<boolean> {
+    try {
+      return openingHidesMinefields(
+        await this.fogDeps.matchMeta.getEvents(matchId, 0),
+      );
+    } catch {
+      projectionFailed();
+    }
   }
 
   /** Authoritative config, or undefined (unknown) when unreadable. */
@@ -322,11 +376,11 @@ export class FogAwareMatchProjectionService extends ViewerProjectionService {
     }
   }
 
-  /** Membership precedes fog policy: a non-member learns nothing of fog. */
-  private async requireCurrentSeat(
+  /** The durable seat's role. Refuses a viewer without a current seat. */
+  private async seatRole(
     viewer: IAuthorizedViewer,
     request: IViewerProjectionRequest,
-  ): Promise<void> {
+  ): Promise<ViewerRole> {
     const seat = await this.fogDeps.seatMembership
       .lookupMembership(viewer.principalId, request.streamId)
       .catch(() => projectionFailed());
@@ -336,5 +390,6 @@ export class FogAwareMatchProjectionService extends ViewerProjectionService {
         VIEWER_PROJECTION_MESSAGES.wrongSession,
       );
     }
+    return seat.role;
   }
 }

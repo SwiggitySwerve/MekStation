@@ -1,4 +1,9 @@
-import type { CombatLocation, IUnitGameState } from '@/types/gameplay';
+import type { VehicleLocation } from '@/types/construction/UnitLocation';
+import type {
+  CombatLocation,
+  IGameCreatedPayload,
+  IUnitGameState,
+} from '@/types/gameplay';
 import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
 import type { WeaponFireMode } from '@/types/gameplay/IndirectFireInterfaces';
 
@@ -19,11 +24,22 @@ import { isClanPrototypeUltra } from './autocannonModes';
 import { resolveCriticalHits } from './criticalHitResolution';
 import { appendCritInducedAmmoExplosionEvents } from './gameSessionAttackResolution.ammoExplosions';
 import { emitCriticalEvents } from './gameSessionAttackResolutionHelpers';
+import { appendEvent } from './gameSessionEvents';
+import {
+  emitLocationDamage,
+  mapVehicleDestructionCause,
+} from './gameSessionVehicleAttackResolution';
+import { explodeVehicleGun } from './gameSessionVehicleCriticalResolution';
+import { buildNativeDamageBatch } from './nativeAttackHitEvents';
 import { WEAPON_QUIRK_IDS } from './quirkModifiers/catalog';
 import { getWeaponQuirks } from './quirkModifiers/weaponQuirks';
 import { workingRiscPulseModule } from './riscPulseModule';
 import { rerollAttackCheck } from './spaModifiers/edgeTriggers';
-import { criticalSlotsNow, isHyperVelocityAutocannon } from './weaponExplosion';
+import {
+  criticalSlotsNow,
+  explosionDamageNow,
+  isHyperVelocityAutocannon,
+} from './weaponExplosion';
 
 interface IShotRoll {
   readonly unitId: string;
@@ -142,12 +158,65 @@ interface IFedShot {
 }
 
 /**
- * Ammo Feed Problem: a 'Mech's weapon fed with rounds, firing on an attack
+ * The vehicle's own blast: the gun is destroyed and its location takes the
+ * round (TWGameManager.java:24495, AmmoWeaponHandler.java:224-242).
+ */
+function blowUpVehicleGun<Log extends ICombatLog>(
+  session: Log,
+  shot: IFedShot,
+  damage: number,
+  d6Roller: D6Roller,
+): Log {
+  const unit = entryAt(session.currentState.units, shot.unitId);
+  const combat = unit.combatState;
+  const created = session.events[0]?.payload as IGameCreatedPayload | undefined;
+  const definition = created?.units?.find(({ id }) => id === shot.unitId);
+  const [location] =
+    Object.entries(
+      definition?.vehicleInit?.criticalAvailability?.weaponsByLocation ?? {},
+    ).find(([, guns]) => guns?.some(({ id }) => id === shot.weaponId)) ?? [];
+  if (combat?.kind !== 'vehicle' || !location) return session;
+  const ids = { attackerId: shot.unitId, targetId: shot.unitId };
+  return buildNativeDamageBatch(
+    {
+      ...ids,
+      gameId: session.id,
+      turn: session.currentState.turn,
+      phase: GamePhase.WeaponAttack,
+      history: session.events,
+    },
+    (output) => {
+      const vehicle = explodeVehicleGun(
+        {
+          output,
+          targetDefinition: definition,
+          targetId: shot.unitId,
+          location: location as VehicleLocation,
+          targetState: unit,
+          d6Roller,
+          emitDamage: (damaged) => emitLocationDamage(ids, [damaged], output),
+        },
+        combat.state,
+        { id: shot.weaponId, name: shot.weaponName },
+        damage,
+      );
+      return vehicle.destroyed
+        ? mapVehicleDestructionCause(vehicle.destructionCause)
+        : undefined;
+    },
+  ).reduce((log, event) => appendEvent(log, event), session);
+}
+
+/**
+ * Ammo Feed Problem: a 'Mech's or vehicle's weapon fed with rounds, firing on an attack
  * roll of 2, rolls 2d6. On 10 or 11 it jams; on 12 a round also goes off in
  * it, doing a round's explosion damage while its bin holds more
  * (AmmoWeaponHandler.java:149-213, WeaponMounted.java:125-135). The shot is
  * lost either way; the same session is returned when nothing happens. Only
- * such a weapon on that roll draws dice.
+ * such a weapon on that roll draws dice. A platoon never rolls
+ * (AmmoWeaponHandler.java:164). Squads, ProtoMechs and aircraft do not roll
+ * here: their damage owners take armor first, and an explosion skips it
+ * (TWDamageManager.java:3482).
  */
 export function ammoFeedFault<Log extends ICombatLog>(
   session: Log,
@@ -157,7 +226,7 @@ export function ammoFeedFault<Log extends ICombatLog>(
   const unit = entryAt(session.currentState.units, shot.unitId);
   if (
     shot.attackRoll !== 2 ||
-    unit.combatState !== undefined ||
+    (unit.combatState && unit.combatState.kind !== 'vehicle') ||
     !getWeaponQuirks(unit.weaponQuirks, shot.weaponId).includes(
       WEAPON_QUIRK_IDS.AMMO_FEED_PROBLEMS,
     )
@@ -171,12 +240,20 @@ export function ammoFeedFault<Log extends ICombatLog>(
     jammed: true,
     roll: shot.attackRoll,
   });
-  const mount = wholeSlot(unit, shot.weaponId);
-  if (roll < 12 || !mount) return jammed;
+  if (roll < 12) return jammed;
   const damage =
     shot.roundsLeft > 0
       ? unit.ammoState?.[shot.binId]?.damagePerRound
       : undefined;
+  if (unit.combatState)
+    return blowUpVehicleGun(
+      jammed,
+      shot,
+      damage ?? explosionDamageNow(shot.weaponId, shot.weaponName, unit),
+      d6Roller,
+    );
+  const mount = wholeSlot(unit, shot.weaponId);
+  if (!mount) return jammed;
   return blowUp(
     jammed,
     shot.unitId,

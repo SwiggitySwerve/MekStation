@@ -1,0 +1,193 @@
+/**
+ * Every campaign option the Options page offers, by section, in the order the
+ * page shows them: money first, then people, forces, contracts and the rest.
+ */
+import { CORE_RULES_HEADING } from '@/constants/scenario/battleSetupRules';
+import { MedicalSystem } from '@/lib/campaign/medical/medicalTypes';
+import {
+  RANK_SYSTEM_CLAN,
+  RANK_SYSTEM_COMSTAR,
+  RANK_SYSTEM_GENERIC_HOUSE,
+  RANK_SYSTEM_MERCENARY,
+  RANK_SYSTEM_SLDF,
+} from '@/lib/campaign/ranks/rankSystems';
+import { PersonnelMarketStyle } from '@/types/campaign/markets/marketTypes';
+import { entryAt } from '@/utils/indexed';
+
+import type { IOptionSection } from './workingOption';
+
+import { OPTION_META } from '../CampaignOptionGroup';
+import { awardSwitches } from './awardSwitches';
+import * as on from './campaignOptionConditions';
+import { MONEY_SECTIONS } from './campaignOptionMoneySections';
+
+export const CAMPAIGN_OPTION_SECTIONS: readonly IOptionSection[] = [
+  ...MONEY_SECTIONS,
+  {
+    title: 'Experience',
+    options: [
+      { key: 'scenarioXP' },
+      { key: 'killXPAward' },
+      { key: 'killsForXP', ...on.killsCount },
+      { key: 'vocationalXP' },
+      { key: 'vocationalXPTargetNumber', ...on.trains },
+      { key: 'vocationalXPCheckFrequency', ...on.trains },
+      { key: 'taskXP' },
+      { key: 'nTasksXP', ...on.worksForXP },
+      { key: 'adminXP' },
+      { key: 'adminXPPeriod', ...on.officeXP },
+      { key: 'missionFailXP' },
+      { key: 'missionSuccessXP' },
+      { key: 'missionOutstandingXP' },
+      { key: 'xpCostMultiplier' },
+      { key: 'awardVeterancyAbilities', whenAbsent: false },
+      { key: 'useAgingEffects', whenAbsent: false },
+    ],
+  },
+  {
+    title: 'Healing',
+    options: [
+      {
+        key: 'medicalSystem',
+        choices: [
+          { value: MedicalSystem.ADVANCED, label: 'Advanced' },
+          { value: MedicalSystem.STANDARD, label: 'Standard' },
+        ],
+      },
+      { key: 'healingRateMultiplier' },
+      { key: 'healingWaitingPeriod' },
+      { key: 'maxPatientsPerDoctor' },
+      { key: 'doctorsUseAdministration' },
+      { key: 'tougherHealing', ...on.standardMedicine },
+      { key: 'permanentInjuries', whenAbsent: false },
+    ],
+  },
+  {
+    title: 'Personnel',
+    options: [
+      {
+        key: 'personnelMarketStyle',
+        choices: [
+          { value: PersonnelMarketStyle.DISABLED, label: 'Off' },
+          { value: PersonnelMarketStyle.MEKHQ, label: 'On' },
+        ],
+      },
+      {
+        key: 'rankSystemCode',
+        // An unknown code uses the mercenary ranks, so they come last.
+        choices: [
+          RANK_SYSTEM_GENERIC_HOUSE,
+          RANK_SYSTEM_SLDF,
+          RANK_SYSTEM_COMSTAR,
+          RANK_SYSTEM_CLAN,
+          RANK_SYSTEM_MERCENARY,
+        ].map(({ code, name }) => ({ value: code, label: name })),
+      },
+      { key: 'useTurnover' },
+      {
+        key: 'turnoverCheckFrequency',
+        ...on.leaving,
+        choices: [
+          { value: 'weekly', label: 'Weekly' },
+          { value: 'monthly', label: 'Monthly' },
+          { value: 'quarterly', label: 'Quarterly' },
+          { value: 'annually', label: 'Yearly' },
+          { value: 'never', label: 'Never' },
+        ],
+      },
+      { key: 'turnoverFixedTargetNumber', ...on.leaving },
+      { key: 'turnoverPayoutMultiplier', ...on.leaving },
+      { key: 'turnoverCommanderImmune', whenAbsent: false, ...on.leaving },
+      { key: 'useHRStrain', whenAbsent: false, ...on.leaving },
+      { key: 'useFatigue', whenAbsent: false },
+      { key: 'fatigueRate', ...on.tires },
+      { key: 'trackTimeInService' },
+    ],
+  },
+  {
+    title: 'Awards',
+    options: [
+      { key: 'automaticAwards', whenAbsent: false },
+      ...awardSwitches.map((one) => ({ ...one, ...on.awards })),
+    ],
+  },
+  {
+    title: 'Force Organization',
+    options: [
+      { key: 'maxUnitsPerLance', about: ['units'] },
+      { key: 'allowMixedFormations', about: ['mixed', 'units'] },
+      { key: 'maxLancesPerCompany', about: ['units'] },
+      { key: 'enforceFormationRules', about: ['units'] },
+      { key: 'requireForceCommanders' },
+    ],
+  },
+  {
+    title: 'Contracts',
+    options: [
+      {
+        key: 'contractMarketMethod',
+        whenAbsent: 'none',
+        choices: [
+          { value: 'atb_monthly', label: 'On' },
+          { value: 'none', label: 'Off' },
+        ],
+      },
+      { key: 'useAtBScenarios' },
+      { key: 'difficultyMultiplier', ...on.weeklyBattles },
+      { key: 'useContractEvents', ...on.weeklyBattles },
+      { key: 'usePrisonerEvents' },
+      { key: 'allowPilotCapture', ...on.prisoners },
+      { key: 'trackFactionStanding' },
+      { key: 'regardChangeMultiplier', ...on.standing },
+    ],
+  },
+  {
+    title: 'Rules Of Battle',
+    options: [
+      {
+        key: 'playWithoutQuirks',
+        whenAbsent: true,
+        about: ['units'],
+        // Saved the other way round: the player turns quirks on.
+        part: {
+          id: 'playWithoutQuirks',
+          label: entryAt(OPTION_META, 'playWithoutQuirks').label,
+          description: entryAt(OPTION_META, 'playWithoutQuirks').description,
+          read: ({ playWithoutQuirks }) =>
+            playWithoutQuirks === undefined ? undefined : !playWithoutQuirks,
+          write: (options, on) => ({ ...options, playWithoutQuirks: !on }),
+        },
+      },
+      { key: 'useEdge' },
+      { key: 'tacopsSprint' },
+      { key: 'calledShots' },
+    ],
+  },
+  {
+    title: CORE_RULES_HEADING,
+    options: [
+      { key: 'cappedAmmoExplosions' },
+      { key: 'narcImprovesToHit' },
+      { key: 'atmGroupsOfSix' },
+      { key: 'coreLegDamage' },
+      { key: 'coreImmobileCharge' },
+      { key: 'coreSeatbelt' },
+      { key: 'coreWater' },
+      { key: 'walkBackwardsLevels' },
+      { key: 'proneFireWithOneArm' },
+      { key: 'ecmLineEndsOnly' },
+    ],
+  },
+  {
+    title: 'Events',
+    options: [
+      { key: 'useRandomEvents' },
+      { key: 'useLifeEvents', ...on.events },
+      { key: 'simulateGrayMonday', whenAbsent: false, ...on.events },
+    ],
+  },
+  {
+    title: 'Display',
+    options: [{ key: 'enableDayReportNotifications' }],
+  },
+];

@@ -7,6 +7,7 @@ import type {
   ICombatLog,
   IGameEvent,
   IGameSession,
+  IHexCoordinate,
   IHexGrid,
   IMovementDeclaredPayload,
   IPhysicalDisplacement,
@@ -171,6 +172,23 @@ export function appendMineEffects<Log extends ICombatLog>(
   return current as Log;
 }
 
+interface IGroundEntry {
+  readonly kind: 'forward';
+  readonly from: IHexCoordinate | undefined;
+  readonly to: IHexCoordinate;
+}
+
+/** The hexes of a ground route after the first, each entered from the last. */
+export function groundEntries(
+  path: readonly IHexCoordinate[],
+): readonly IGroundEntry[] {
+  return path.slice(1).map((to, index) => ({
+    kind: 'forward',
+    from: path[index],
+    to,
+  }));
+}
+
 /**
  * The mines along the route a unit has just declared. The declaration keeps the
  * path, so each hex after the first is entered on the ground; a jump enters
@@ -186,11 +204,7 @@ export function appendMovementMines(
   const steps =
     movementType === MovementType.Jump
       ? [{ kind: 'jump', from, to }]
-      : path.slice(1).map((hex, index) => ({
-          kind: 'forward',
-          from: path[index],
-          to: hex,
-        }));
+      : groundEntries(path);
   return appendMineEffects(session, options, GamePhase.Movement, (host) =>
     enterMinedSteps(host, unitId, steps),
   );
@@ -227,6 +241,8 @@ export function appendDisplacementMines(
     readonly grid: IHexGrid | undefined;
     readonly d6Roller: D6Roller;
     readonly displacements: readonly IPhysicalDisplacement[];
+    /** The phase the units were pushed in; the physical phase when left out. */
+    readonly phase?: GamePhase;
   },
 ): IGameSession {
   const { grid, d6Roller, displacements } = options;
@@ -234,7 +250,7 @@ export function appendDisplacementMines(
   return appendMineEffects(
     session,
     { grid, d6Roller },
-    GamePhase.PhysicalAttack,
+    options.phase ?? GamePhase.PhysicalAttack,
     (host) => {
       for (const { unitId, from, to } of displacements) {
         if (coordToKey(from) === coordToKey(to)) continue;

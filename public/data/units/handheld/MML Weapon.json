@@ -1,0 +1,27 @@
+{
+  "id": "mml-weapon",
+  "chassis": "MML Weapon",
+  "model": "",
+  "unitType": "Handheld Weapon",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "EXPERIMENTAL",
+  "era": "CLAN_INVASION",
+  "year": 3067,
+  "tonnage": 6.5,
+  "armorPoints": 16,
+  "equipment": [
+    {
+      "id": "ismml7",
+      "name": "ISMML7",
+      "location": "GUN"
+    },
+    {
+      "id": "is-ammo-mml-7-lrm",
+      "name": "IS Ammo MML-7 LRM:Shots17#",
+      "location": "GUN",
+      "shots": 17
+    }
+  ],
+  "source": "TR:Proto",
+  "sourceTechType": "IS Level 4"
+}

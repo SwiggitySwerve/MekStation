@@ -2,7 +2,8 @@ import type { ICampaignBattle } from '@/lib/campaign/battle/campaignBattle';
 /**
  * What the local owner, acting as the player, may hold of a solo campaign
  * battle: the props for SoloBattleBoard. The game is open-information, so
- * the board, units, rules and every revealed event pass through. The
+ * the board, units, rules and every revealed event pass through, without
+ * the minefields nobody has been shown. The
  * opponent's tactical declarations stay sealed until the match-wire reveal
  * boundary, and the state is refolded from the visible events so a pending
  * declaration cannot surface through positions, locks or turnEvents.
@@ -10,32 +11,22 @@ import type { ICampaignBattle } from '@/lib/campaign/battle/campaignBattle';
  * opponent's combat profiles stay on the server.
  */
 import type { ISoloPlayerView } from '@/lib/campaign/battle/soloBattleContract';
-import type { IGameEvent } from '@/types/gameplay';
 
+import {
+  withoutDiceRecord,
+  withoutHiddenMinefields,
+} from '@/lib/battle-session/hiddenMinefields';
 import { soloPlayerEvents } from '@/lib/battle-session/sealedChoices';
 import { campaignActivation } from '@/lib/campaign/battle/campaignAction';
-import { GameEventType, GameStatus } from '@/types/gameplay';
+import { GameStatus } from '@/types/gameplay';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSessionCore';
-
-function withoutKey<T extends object>(value: T, key: string): T {
-  if (!Object.hasOwn(value, key)) return value;
-  return Object.fromEntries(
-    Object.entries(value).filter(([name]) => name !== key),
-  ) as T;
-}
-
-/** recoverBattleDice reads every payload `rolls` except MotiveDamaged's,
- * whose two dice are that event's own damage detail. */
-function withoutDiceRecord(event: IGameEvent): IGameEvent {
-  if (event.type === GameEventType.MotiveDamaged) return event;
-  const payload = withoutKey(event.payload, 'rolls');
-  return payload === event.payload ? event : { ...event, payload };
-}
 
 export function soloPlayerView(battle: ICampaignBattle): ISoloPlayerView {
   const { session, deployment } = battle;
   const { events, currentState } = session;
-  const visible = soloPlayerEvents(session).map(withoutDiceRecord);
+  const visible = soloPlayerEvents(session).map((event) =>
+    withoutDiceRecord(withoutHiddenMinefields(event)),
+  );
   // The event-log owner folds from the verified opening, keeps the gaps
   // and serves the opening without its seed.
   return {

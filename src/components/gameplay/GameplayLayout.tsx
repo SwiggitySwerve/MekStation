@@ -486,10 +486,12 @@ export function GameplayLayout({
   const actionContext = useMemo(
     () =>
       buildTacticalActionContext({
+        session,
         selectedUnitId: currentState.sequencedTurns
           ? actingUnitId
           : selectedUnitId,
         activeTargetId,
+        focusedTargetId: attackIntent.focusedTargetId,
         commandPreviewInputs,
         movementProjectionByHex,
         physicalAttackTargetId: physicalTargetId,
@@ -504,7 +506,9 @@ export function GameplayLayout({
         selectedMovementCapability,
       }),
     [
+      session,
       activeTargetId,
+      attackIntent.focusedTargetId,
       actingUnitId,
       currentState.sequencedTurns,
       commandPreviewInputs,
@@ -519,7 +523,6 @@ export function GameplayLayout({
       selectedUnitId,
       selectedUnitModel.selectedUnit,
       selectedUnitModel.selectedUnitMapHex,
-      session.config.optionalRules,
     ],
   );
   const phaseAdvanceControl = useMemo(() => {
@@ -545,7 +548,11 @@ export function GameplayLayout({
   ]);
   const { compact, phoneLayout, battleLayout } = useBattlePresentation(
     session.id,
-    Boolean(currentState.sequencedTurns && shellMode === 'combat' && source),
+    Boolean(
+      currentState.sequencedTurns &&
+      (shellMode === 'combat' || shellMode === 'spectator') &&
+      source,
+    ),
   );
   const advance = serverBattle ? serverBattle.advance : phaseAdvanceControl;
   const automaticSteps = useBattleAutomaticSteps({

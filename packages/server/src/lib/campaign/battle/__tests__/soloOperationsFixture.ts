@@ -83,6 +83,8 @@ export function damagedButDeployable(
     !row.destroyed &&
     row.destroyedLocations.length === 0 &&
     row.destroyedComponents.length === 0 &&
+    // Actuators, engine, gyro and the like are recorded as critical hits.
+    !row.criticalHits?.length &&
     row.pilotState.wounds === 0 &&
     Object.entries(opening.campaignCondition!.armor).some(
       ([location, points]) => armor[location] < points,

@@ -43,7 +43,7 @@ export function C3NetworkOrder({
     member.entityId === unitId ? [] : [member.entityId],
   );
   return (
-    <div className="mb-2" data-testid="c3-network-order">
+    <div className="px-3 pt-3 pb-2" data-testid="c3-network-order">
       <Select
         label="C3 Network"
         description="Can be changed until your side first moves."

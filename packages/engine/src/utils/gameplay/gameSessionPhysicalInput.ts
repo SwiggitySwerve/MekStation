@@ -171,6 +171,7 @@ function buildAttackerStateFields(
     attackerArmsFlipped: attackerState.armsFlipped,
     attackerEvading: attackerState.isEvading,
     attackerSpotting: paysForSpotting(attackerState),
+    attackerFiredThisTurn: attackerWeaponUsage.attackerFiredThisTurn,
     attackerLoadingOrUnloadingCargo: attackerState.isLoadingOrUnloadingCargo,
     attackerTargetedByDisplacementAttackerId:
       attackerState.targetedByDisplacementAttackerId,

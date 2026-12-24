@@ -36,6 +36,7 @@ import {
   runPhysicalAttackPhase,
   runPSRPhase,
 } from './phases';
+import { checkRunnerCooling } from './phases/runnerUnitFall';
 import { runInitiativePhase } from './phases/turnOrder';
 import {
   createD6Roller,
@@ -273,6 +274,10 @@ export class SimulationRunner {
     };
 
     let currentState = state;
+    const coolingDice = createD6Roller(random);
+    const checkCooling = () => {
+      currentState = checkRunnerCooling(currentState, fallContext, coolingDice);
+    };
     let turn = 1;
     const turnLimit =
       settings.turnLimit > 0
@@ -328,10 +333,12 @@ export class SimulationRunner {
       };
 
       currentState = runWithdrawalPhase(currentState, fallContext, settings);
+      checkCooling();
 
       currentState = runEarlyPhysicalAttackPhase({
         ...meleeContext,
         state: currentState,
+        weaponsByUnit: this.weaponsByUnit,
       });
 
       currentState = runAttackPhase({
@@ -354,6 +361,7 @@ export class SimulationRunner {
         ...fallContext,
         random,
       });
+      checkCooling();
 
       if (isGameOver(currentState, settings.turnLimit)) {
         break;
@@ -369,6 +377,7 @@ export class SimulationRunner {
         ...fallContext,
         random,
       });
+      checkCooling();
 
       if (isGameOver(currentState, settings.turnLimit)) {
         break;

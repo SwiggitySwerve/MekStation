@@ -24,6 +24,7 @@ import {
   withoutEventActor,
   withoutHiddenShooter,
   withoutHiddenSource,
+  withoutHiddenSpotter,
   withoutHiddenSweptUnits,
 } from './fogOfWarCreditRedaction';
 import { redactNonOwnerGameCreatedUnit } from './fogOfWarUnitRedaction';
@@ -261,7 +262,9 @@ function filterObserverVisibleEvent(
 
   const isKnown = (id: string) => isUnitKnown(context, id);
   const shown = withoutHiddenShooter(event, isKnown);
-  return shown && withoutHiddenSource(shown, isKnown);
+  return (
+    shown && withoutHiddenSpotter(withoutHiddenSource(shown, isKnown), isKnown)
+  );
 }
 
 function filterTargetVisibleEvent(
@@ -345,6 +348,7 @@ function invalidateCacheForEvent(
 ): void {
   if (
     event.type === GameEventType.MovementDeclared ||
+    event.type === GameEventType.MovementInterrupted ||
     event.type === GameEventType.MovementLocked
   ) {
     const unitId = getUnitIdFromPayload(event.payload);

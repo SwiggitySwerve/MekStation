@@ -94,6 +94,7 @@ export interface CombatVehicleWeightInput extends IVehicleTurretSourceContext {
   readonly equipment: readonly IVehicleMountedEquipment[];
   readonly transporters?: readonly string[];
   readonly hasNoControlSystems: boolean;
+  readonly extraCrewSeats?: number;
 }
 
 /**
@@ -319,6 +320,7 @@ export function measureCombatVehicleWeight(
       powerAmpWeight: 0,
       transporters: input.transporters ?? [],
       hasNoControlSystems: input.hasNoControlSystems,
+      extraCrewSeats: input.extraCrewSeats,
     },
     (id, isAmmo) => lookup.getMountedById(id, isAmmo === true),
   );

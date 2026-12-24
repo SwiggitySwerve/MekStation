@@ -21,6 +21,7 @@ import {
 } from './gameEvents';
 import { hasUnitDestroyedEvent } from './gameSessionAttackResolutionHelpers';
 import { appendEvent } from './gameSessionCore';
+import { appendPhysicalCriticalChecks } from './gameSessionPhysicalCriticals';
 import { appendPhysicalAttackDamageEvents } from './gameSessionPhysicalDamageEvents';
 import {
   computeResolvedPhysicalDisplacementOutcome,
@@ -47,6 +48,7 @@ import {
 } from './physicalAttacks';
 import { rollChainWhipSnare } from './physicalAttacks/chainWhip';
 import { withHeadHitEdge } from './physicalAttacks/resolution';
+import { zweihanderCriticalLocations } from './physicalAttacks/zweihander';
 import { physicalWindowStart } from './physicalTiming';
 
 type UnitState = IGameSession['currentState']['units'][string];
@@ -204,6 +206,16 @@ export function resolvePhysicalAttackDeclaration(options: {
     targetState,
     d6Roller,
     grid,
+  });
+  currentSession = appendPhysicalCriticalChecks(currentSession, {
+    unitId: payload.attackerId,
+    sourceUnitId: payload.attackerId,
+    locations: zweihanderCriticalLocations(
+      input,
+      result,
+      payload.limb ?? context.limb,
+    ),
+    d6Roller,
   });
   currentSession = appendSwarmOrderEvents(currentSession, payload, result);
   const targetSnared = rollChainWhipSnare(

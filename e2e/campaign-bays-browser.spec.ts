@@ -466,3 +466,65 @@ test("a new month changes the enemy's morale on a contract", async ({
   await openReloaded(page, missions);
   await expect(morale).toHaveText(changed);
 });
+
+test('a lost unit waits for the choice, and the money takes the wreck', async ({
+  page,
+}) => {
+  const id = await newCampaign(page, 'Money or Wreck');
+  await seedAtlas(page, id);
+  await page.evaluate((unitId) => {
+    const { updateCampaign } = (
+      window as unknown as StoreWindow
+    ).__ZUSTAND_STORES__.campaign.getState();
+    updateCampaign({
+      unitCombatStates: {
+        [unitId]: {
+          unitId,
+          currentArmorPerLocation: { center_torso: 0 },
+          currentStructurePerLocation: { center_torso: 0 },
+          destroyedLocations: ['center_torso'],
+          destroyedComponents: [],
+          heatEnd: 0,
+          ammoRemaining: {},
+          combatReady: false,
+          lastCombatOutcomeId: 'match-1',
+          lastUpdated: null,
+        },
+      },
+      battleLossOffers: [
+        {
+          matchId: 'match-1',
+          contractId: 'contract-1',
+          unitId,
+          unitName: 'Atlas AS7-D',
+          amount: 3_850_000,
+        },
+      ],
+    });
+  }, UNIT_ID);
+  await saveCampaignInContext(page);
+
+  // Nobody has to choose today.
+  await advanceDay(page, id);
+  await page.reload();
+  const offers = page.getByTestId('battle-loss-offers');
+  await expect(offers).toContainText('Atlas AS7-D: 3,850,000 C-bills');
+
+  await page.goto(`/gameplay/campaigns/${id}/unit-market`);
+  await page.getByTestId(`price-unit-${UNIT_ID}`).click();
+  await expect(
+    page.getByText(/Choose first on the campaign page/),
+  ).toBeVisible();
+
+  await page.goto(`/gameplay/campaigns/${id}`);
+  await saved(page, id, () =>
+    offers.getByRole('button', { name: /^Take the Money/ }).click(),
+  );
+  await page.reload();
+  await expect(page.getByTestId('day-advance-current-date')).toBeVisible();
+  await expect(offers).toHaveCount(0);
+  await openReloaded(page, `/gameplay/campaigns/${id}/unit-market`);
+  await expect(page.getByTestId(`owned-unit-${UNIT_ID}`)).toHaveCount(0);
+  await openReloaded(page, `/gameplay/campaigns/${id}/log`);
+  await expect(page.getByText(/for the wreck of Atlas AS7-D/)).toBeVisible();
+});

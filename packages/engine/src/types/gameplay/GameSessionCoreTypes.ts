@@ -89,6 +89,8 @@ export enum GameEventType {
   MovementDeclared = 'movement_declared',
   MovementInvalid = 'movement_invalid',
   MovementLocked = 'movement_locked',
+  /** A declared move ended early; corrects the `MovementDeclared` before it. */
+  MovementInterrupted = 'movement_interrupted',
   RuntimeMovementStateChanged = 'runtime_movement_state_changed',
   MovementEnhancementActivated = 'movement_enhancement_activated',
   FacingChanged = 'facing_changed',
@@ -377,7 +379,7 @@ export enum GameEventType {
   UnitControlChanged = 'unit_control_changed',
 
   /**
-   * A game master set values of one unit. The payload holds the exact new
+   * A game master set values in the battle. The payload holds the exact new
    * values, so the reducer, a replay and a restart all reach the same state.
    */
   GmCorrectionApplied = 'gm_correction_applied',

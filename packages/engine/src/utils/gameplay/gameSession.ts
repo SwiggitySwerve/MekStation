@@ -19,6 +19,7 @@ export {
   lockAttack,
   lockHeldFire,
   requestSpot,
+  spotRefusal,
   type ICreateGameSessionOptions,
 } from './gameSessionCore';
 
@@ -53,7 +54,6 @@ export { activateMovementEnhancement } from './gameSessionMovementEnhancements';
 export {
   declareGroundObjectDrop,
   declareGroundObjectPickup,
-  declareGroundObjectThrow,
   validateGroundObjectDrop,
   validateGroundObjectPickup,
   type IGroundObjectPickupOptions,

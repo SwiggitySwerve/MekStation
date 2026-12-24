@@ -60,9 +60,6 @@ export function InfantryPlatoonConfigurationSection({
           error={controls.troopersPerSquadRefusal}
           inputProps={{ 'data-build-field': 'inf-troopers-per-squad' }}
         />
-        <DerivedValue label="Platoon Strength">
-          {controls.platoonStrength} soldiers
-        </DerivedValue>
         <DerivedValue label="Ground MP">{controls.groundMP}</DerivedValue>
         <DerivedValue label="Jump MP">{controls.jumpMP}</DerivedValue>
       </FieldGrid>

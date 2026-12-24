@@ -7,6 +7,7 @@ import { isEarlyPhysical } from '@/utils/gameplay/physicalTiming';
 import type { ComposerNextStep } from '../MovementIntentComposer/movementDecision';
 import type { IBattleControlsProps } from './PlayableBattle';
 
+import { viewerSideOf } from '../GameplayLayout.types';
 import { ShellSlot } from '../TacticalCommandShell';
 import { PassActivation } from '../TacticalTurnRail/PassActivation';
 import {
@@ -44,7 +45,7 @@ export function BattlePanelContent({
   readonly roster: React.ReactNode;
 }): React.ReactElement {
   const { view, dock, passControl, inspectSheet, fullscreen } = game;
-  const { compact, controls, playerSide, session } = view;
+  const { compact, controls, session } = view;
   const { currentState } = session;
   const {
     surface,
@@ -258,7 +259,9 @@ export function BattlePanelContent({
         <div hidden={panel !== 'roster'} className={styles.roster}>
           {roster}
           {!compact && panel === 'roster' && (
-            <p>{passReason ?? turnInstruction(currentState, playerSide)}</p>
+            <p>
+              {passReason ?? turnInstruction(currentState, viewerSideOf(view))}
+            </p>
           )}
           {!compact && view.phaseAdvanceControl?.disabledReason && (
             <p>{view.phaseAdvanceControl.disabledReason}</p>
