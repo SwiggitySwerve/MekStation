@@ -49,7 +49,10 @@ export function SoloUnitMarketPanel({
       note="A bought unit needs a pilot or crew. New offers arrive on the first day of each month."
       data-testid="solo-unit-market"
     >
-      <p role="status" className="text-text-theme-primary text-sm">
+      <p
+        role="status"
+        className="text-text-theme-primary mb-2 text-sm empty:mb-0"
+      >
         {boughtToday &&
           `${boughtToday.description}. ${formatCBills(boughtToday.amount)} paid.`}
       </p>
