@@ -394,7 +394,8 @@ describe('materializeCampaignMissionEncounter', () => {
     expect(calls.map((call) => call.url)).toEqual([
       '/api/encounters/enc-existing',
       '/api/encounters/enc-existing/validate',
-      // Read once more for the campaign's quirk setting.
+      // Read again for the units it fields and the campaign's quirk setting.
+      '/api/encounters/enc-existing',
       '/api/encounters/enc-existing',
     ]);
     expect(getCapturedDiagnostics()).toEqual(
