@@ -2,6 +2,7 @@
  * The games this player joined on a friend's computer, for this computer only.
  *
  * `GET`  - the joined games; goes on with the ones a restart interrupted.
+ *          With `?campaign=<matchId>` the kept copy of that campaign.
  * `POST` - `{address, code, name}` joins through a friend's home door and
  *          begins to keep the record; `{matchId}` asks for the address that
  *          opens a joined game in the browser, once.
@@ -31,6 +32,12 @@ export default async function handler(
     return;
   }
   if (req.method === 'GET') {
+    if (isText(req.query.campaign)) {
+      const campaign = games.campaign(req.query.campaign);
+      if (campaign) res.status(200).json({ campaign });
+      else res.status(404).json({ error: 'No copy of that campaign is here.' });
+      return;
+    }
     games.resume();
     res.status(200).json({ games: games.list() });
     return;

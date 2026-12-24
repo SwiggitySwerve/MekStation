@@ -23,6 +23,8 @@ export interface IAwayGame {
   readonly state: AwayGameState;
   /** Battles whose record is here from the first entry to the last. */
   readonly savedBattles: number;
+  /** When the campaign was last copied, or null without a copy. */
+  readonly campaignKeptAt: string | null;
   /** Why a copy is missing or may differ, in plain words. */
   readonly notice: string | null;
 }

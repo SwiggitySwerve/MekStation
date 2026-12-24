@@ -42,6 +42,7 @@ export async function doorGameInfo(game: IDoorGame): Promise<IDoorGameInfo> {
     kind: game.campaignId ? 'campaign' : 'battle',
     matchId: game.matchId,
     roomCode: game.roomCode,
+    campaignId: game.campaignId ?? null,
     build: {
       appVersion: APP_VERSION,
       rulesFingerprint: rulesFingerprint() ?? null,

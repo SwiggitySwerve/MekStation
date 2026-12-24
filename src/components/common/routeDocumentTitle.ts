@@ -32,6 +32,7 @@ const ROUTE_TITLE_LABELS: Readonly<Record<string, string>> = {
   '/compendium/chassis': 'Chassis Index',
   '/multiplayer': 'Multiplayer',
   '/multiplayer/create': "Choose 'Mechs",
+  '/multiplayer/joined/[matchId]': 'Campaign Copy',
   '/multiplayer/lobby/[roomCode]': 'Multiplayer Lobby',
   '/multiplayer/spectate/[matchId]': 'Spectate Match',
   '/gameplay': 'Gameplay',

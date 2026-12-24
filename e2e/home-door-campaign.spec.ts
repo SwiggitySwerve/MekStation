@@ -117,6 +117,28 @@ test('a friend joins the co-op campaign over the home network', async ({
     await expect(friend.getByTestId('coop-join-mission')).toBeVisible();
     await expect(host.getByText('Robin', { exact: false })).not.toHaveCount(0);
     expect(refused).toEqual([]);
+
+    // A player's own MekStation keeps the campaign to read when the host is
+    // away. Here one server plays both computers.
+    const own = await host.context().newPage();
+    await own.goto('/multiplayer');
+    const join = own.getByTestId('away-games');
+    await join.getByLabel('Address').fill(again.url);
+    await join.getByLabel('Code').fill(again.code);
+    await join.getByLabel('Your Name').fill('Kim');
+    await join.getByRole('button', { name: 'Join Game' }).click();
+    const copy = join.getByRole('link', { name: 'Read the Campaign' });
+    await expect(copy).toBeVisible({ timeout: 15_000 });
+    await host.getByRole('button', { name: 'Turn Off' }).click();
+    await picture(own, info, 'own-joined', copy);
+    await copy.click();
+    await expect(own.getByRole('heading', { level: 1 })).toContainText(
+      'Home Door',
+    );
+    await expect(
+      own.getByRole('table', { name: 'Units' }).getByRole('row'),
+    ).not.toHaveCount(1);
+    await picture(own, info, 'own-campaign');
   } finally {
     await Promise.all([host.context().close(), friend.context().close()]);
   }

@@ -130,7 +130,8 @@ Battles from before step 1 stay readable as they are and are never signed afterw
 ### What step 2 needs
 
 - Built: the host can open a second listener for one battle, on one private address, for people with the code. It serves only that battle and closes by itself ten minutes after the end; the app itself still answers only its own computer (`packages/server/src/lib/server/homeDoor.ts`).
-- Built: a friend joins a co-op campaign the same way and stays connected for its battles. They get the pages, their own record and the battles of that campaign, never the host's full campaign record (`packages/server/src/lib/server/homeDoorCampaign.ts`).
+- Built: a friend joins a co-op campaign the same way and stays connected for its battles. They get the pages, the battles and the record of that campaign, without the seed of the host's dice (`packages/server/src/lib/server/homeDoorCampaign.ts`).
+- Built: a friend's own MekStation keeps the last copy of the campaign, to read while the host's computer is off. The copy is not signed and nothing can be changed in it (`packages/server/src/lib/server/awayGame/campaignCopy.ts`).
 - Built: the page of a saved design shares its file with a link, over the same connection and with or without a game. A link gives one file, needs no code, and ends when the host stops sharing, turns the connection off or closes MekStation (`packages/server/src/lib/server/homeDoorDesigns.ts`).
 - Built: a friend who comes back with the new code, from the same browser, is the same player with the same seat, also after a restart. Their key stays in the host's match database and is left out of Export Data.
 - Built: a friend's own MekStation receives the first entry, fingerprints and signatures, checks them and keeps the record. A friend who has only a browser plays, but keeps and checks nothing; that would need the small library named above.

@@ -46,6 +46,8 @@ let friend: DurableMatchStore;
 let door: IHomeDoor;
 let games: IAwayGames;
 let saved: string[];
+/** What the host's app answers for its campaign. */
+let campaign: object | null;
 
 const file = (): string =>
   path.join(fs.mkdtempSync(path.join(root, 'case-')), 'm.db');
@@ -146,13 +148,20 @@ beforeEach(async () => {
   friend = new DurableMatchStore({ path: file() });
   _setDefaultMatchStoreForTests(leader);
   saved = [];
+  campaign = record();
   games = newGames();
   door = createHomeDoor({
     port: 0,
     listAddresses: () => [
       { name: 'lo-test', address: '127.0.0.1', netmask: '255.0.0.0' },
     ],
-    handleRequest: async () => undefined,
+    handleRequest: async (req, res) => {
+      expect(req.url).toBe('/api/campaigns/camp-1');
+      // As the campaign route: no answer without the reader's rules.
+      const reads = req.headers['x-mekstation-lifecycle-rules'];
+      res.statusCode = campaign && reads ? 200 : 426;
+      res.end(JSON.stringify(campaign));
+    },
     acceptSocket: () => undefined,
   });
   await openFor();
@@ -287,6 +296,76 @@ it('follows a campaign to its battles and never ends by itself', async () => {
     state: 'following',
     savedBattles: 1,
   });
+});
+
+function record(readiness = 'Ready') {
+  return {
+    campaignId: 'camp-1',
+    version: 3,
+    body: {
+      name: 'The Robins',
+      factionId: 'mercenary',
+      currentDate: '3025-02-01T00:00:00.000Z',
+      finances: { balance: 1200 },
+      missions: [['m1', { name: 'Raid', status: 'Active', extra: 1 }]],
+      rosterProjection: {
+        units: [
+          { unitId: 'u1', unitName: 'Archer', pilotId: 'p1', readiness },
+          { unitId: 'u2', unitName: 'Locust', readiness: 'Ready' },
+        ],
+        pilots: [
+          { pilotId: 'p1', pilotName: 'Robin', status: 'active', xp: 4 },
+        ],
+      },
+      // Not the shape it should have: the roster's own word is shown.
+      unitCombatStates: { u2: 'broken' },
+    },
+  };
+}
+
+it('keeps a campaign to read while the friend is away', async () => {
+  await door.close();
+  await leader.createMatch({ ...warmReconnectMeta, matchId: 'session-1' });
+  await openFor('camp-1');
+  await join();
+  await until(() => games.list()[0]?.campaignKeptAt !== null);
+  campaign = record('Damaged');
+  await until(
+    () => games.campaign('session-1')?.units[0]?.condition === 'Damaged',
+  );
+  campaign = null;
+  await until(
+    () => games.list()[0]?.notice === 'The campaign could not be copied.',
+  );
+  expect(games.list()[0]?.state).toBe('following');
+  await door.close();
+  await until(() => games.list()[0]?.state === 'away');
+
+  games.stop();
+  games = newGames();
+  expect(games.campaign('session-1')).toEqual({
+    name: 'The Robins',
+    factionId: 'mercenary',
+    currentDate: '3025-02-01T00:00:00.000Z',
+    keptAt: games.list()[0]?.campaignKeptAt,
+    balance: 1200,
+    units: [
+      { id: 'u1', name: 'Archer', pilot: 'Robin', condition: 'Damaged' },
+      { id: 'u2', name: 'Locust', pilot: null, condition: 'Ready' },
+    ],
+    people: [
+      {
+        id: 'p1',
+        name: 'Robin',
+        status: 'active',
+        kills: 0,
+        missions: 0,
+        xp: 4,
+      },
+    ],
+    missions: [{ id: 'm1', name: 'Raid', status: 'Active' }],
+  });
+  expect(games.campaign(MATCH)).toBeNull();
 });
 
 it('sends the browser in once, on a link from another site', async () => {

@@ -593,6 +593,7 @@
         "packages/server/src/lib/server/homeDoor*.ts",
         "packages/server/src/lib/server/awayGame/**",
         "src/components/multiplayer/AwayGames.tsx",
+        "src/components/multiplayer/HomeNetworkSelect.tsx",
         "src/components/multiplayer/HomeDoorControl.tsx",
         "src/components/multiplayer/useHomeDoor.ts",
         "src/components/units/ShareDesignLink.tsx",
@@ -602,6 +603,7 @@
         "src/pages/api/multiplayer/away-games.ts",
         "src/pages/api/multiplayer/home-door-designs.ts",
         "src/pages/api/multiplayer/home-door.ts",
+        "src/pages/multiplayer/joined/**",
         "src/pages/multiplayer/lobby/**"
       ],
       "specs": [

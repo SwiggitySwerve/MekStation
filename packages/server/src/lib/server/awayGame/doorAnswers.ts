@@ -28,6 +28,7 @@ export const gameSchema = z.object({
   kind: z.enum(['battle', 'campaign']),
   matchId: text,
   roomCode: text,
+  campaignId: text.regex(/^[\w-]+$/).nullable(),
   build: z.object({
     // Shown to the player, so kept short.
     appVersion: text.max(64),

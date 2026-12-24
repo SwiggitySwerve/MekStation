@@ -112,14 +112,19 @@ describe('reader gate census', () => {
         offenders.push(`${name}: ${fetches} fetches, ${headers} headers`);
     }
     expect(offenders).toEqual([]);
-    // The design copy reader also sends the header. Keep it distinct
-    // from the four calls that exchange serialized campaign bodies.
+    // The design copy reader and the copy of a friend's campaign also send
+    // the header. Keep them distinct from the four calls that exchange
+    // serialized campaign bodies.
     expect(perSite).toEqual({
       'stores/campaign/useCampaignPersistenceStore.ts': {
         fetches: 4,
         headers: 4,
       },
       'lib/campaign/fetchAssignedDesign.ts': {
+        fetches: 1,
+        headers: 1,
+      },
+      'lib/server/awayGame/doorClient.ts': {
         fetches: 1,
         headers: 1,
       },

@@ -5,6 +5,7 @@
  * browser through the door; nothing here plays or gives orders.
  */
 
+import type { IAwayCampaign } from '@/lib/multiplayer/awayCampaign';
 import type { AwayGameState, IAwayGame } from '@/lib/multiplayer/awayGame';
 import type { IDoorBuild, IDoorGameInfo } from '@/lib/multiplayer/homeDoorGame';
 
@@ -13,12 +14,15 @@ import { logger } from '@/utils/logger';
 import type { AwayGameBook, IAwayGameRow } from './awayGameBook';
 import type { IDoorClient, IDoorClientOptions } from './doorClient';
 
+import { readCampaignCopy } from './campaignCopy';
 import { parseDoorAddress } from './doorAddress';
 import { createDoorClient } from './doorClient';
 import { copyRecord, type IRecordStore } from './recordCopy';
 import { compareBuilds } from './sameBuild';
 
 const ASK_MS = 5000;
+/** A campaign's record is asked for whole, so less often. */
+const CAMPAIGN_ROUNDS = 4;
 /** A computer that does not answer is asked less and less often. */
 const SLOWEST_MS = 60_000;
 /** After this long without an answer the friend has gone home. */
@@ -49,6 +53,8 @@ export interface IAwayGames {
   /** The address that opens a joined game in the browser, once. */
   wayIn(matchId: string): Promise<AwayAnswer<string>>;
   list(): readonly IAwayGame[];
+  /** The kept copy of a campaign, or null. */
+  campaign(matchId: string): IAwayCampaign | null;
   /** Goes on with the games that were not finished when the server stopped. */
   resume(): void;
   stop(): void;
@@ -61,6 +67,9 @@ interface IFollowed {
   readonly saved: Set<string>;
   buildNotice: string | null;
   recordNotice: string | null;
+  campaignNotice: string | null;
+  /** Rounds until the campaign's record is asked for again. */
+  campaignIn: number;
   timer?: NodeJS.Timeout;
   wait: number;
   lastAnswer: number;
@@ -83,8 +92,27 @@ export function createAwayGames(options: IAwayGamesOptions): IAwayGames {
       joinedAt: row.joinedAt,
       state: row.finishedAt ? 'finished' : (game?.state ?? 'away'),
       savedBattles: game?.saved.size ?? 0,
-      notice: game?.recordNotice ?? game?.buildNotice ?? null,
+      campaignKeptAt: book.campaignKeptAt(row.matchId),
+      notice:
+        game?.recordNotice ?? game?.campaignNotice ?? game?.buildNotice ?? null,
     };
+  }
+
+  /** Keeps the campaign's record every few rounds; a refusal is only told. */
+  async function copyCampaign(
+    game: IFollowed,
+    campaignId: string,
+  ): Promise<void> {
+    game.campaignIn -= 1;
+    if (game.campaignIn > 0) return;
+    const answer = await game.door.campaign(campaignId);
+    game.campaignIn = CAMPAIGN_ROUNDS;
+    if (answer.kind === 'answer' && answer.value.campaignId === campaignId) {
+      book.keepCampaign(game.row.matchId, JSON.stringify(answer.value));
+      game.campaignNotice = null;
+    } else {
+      game.campaignNotice = 'The campaign could not be copied.';
+    }
   }
 
   /** Copies what is new; true when nothing more will come. */
@@ -117,6 +145,7 @@ export function createAwayGames(options: IAwayGamesOptions): IAwayGames {
       saved.add(matchId);
     }
     game.recordNotice = notice;
+    if (info.campaignId) await copyCampaign(game, info.campaignId);
     return row.kind === 'battle' && saved.has(row.matchId);
   }
 
@@ -174,6 +203,8 @@ export function createAwayGames(options: IAwayGamesOptions): IAwayGames {
       saved: new Set(),
       buildNotice: null,
       recordNotice: null,
+      campaignNotice: null,
+      campaignIn: 0,
       wait: askMs,
       lastAnswer: Date.now(),
     });
@@ -226,6 +257,11 @@ export function createAwayGames(options: IAwayGamesOptions): IAwayGames {
     },
 
     list: () => book.all().map(view),
+
+    campaign(matchId) {
+      const copy = book.campaign(matchId);
+      return copy ? readCampaignCopy(copy.recordJson, copy.keptAt) : null;
+    },
 
     resume() {
       for (const row of book.all()) {

@@ -4,11 +4,12 @@
  * in the browser, on the friend's computer; this one keeps a copy of every
  * battle and puts it in the Replay Library.
  */
+import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 
 import type { AwayGameState, IAwayGame } from '@/lib/multiplayer/awayGame';
 
-import { Button, Input, Notice } from '@/components/ui';
+import { Button, buttonClasses, Input, Notice } from '@/components/ui';
 
 const URL_PATH = '/api/multiplayer/away-games';
 const REFRESH_MS = 5000;
@@ -142,6 +143,15 @@ export function AwayGames(): React.ReactElement {
                   <p className="text-text-theme-secondary">{game.notice}</p>
                 )}
               </div>
+              {game.campaignKeptAt && (
+                <Link
+                  prefetch={false}
+                  href={`/multiplayer/joined/${encodeURIComponent(game.matchId)}`}
+                  className={buttonClasses('ghost')}
+                >
+                  Read the Campaign
+                </Link>
+              )}
               {game.state === 'following' && (
                 <Button
                   disabled={busy}

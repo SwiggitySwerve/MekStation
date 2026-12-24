@@ -13,6 +13,9 @@ import type {
   IDoorGameInfo,
 } from '@/lib/multiplayer/homeDoorGame';
 
+import { lifecycleRulesRequestHeaders } from '@/lib/campaign/persistence/lifecycleReaderGate';
+
+import { campaignRecordSchema, type ICampaignRecord } from './campaignCopy';
 import { isDoorAddress, type IDoorAddress } from './doorAddress';
 import {
   gameSchema,
@@ -30,6 +33,7 @@ const SESSION = /^mekstation_door_session[\w-]{0,200}=[\w-]{1,128}$/;
 const TIMEOUT_MS = 10_000;
 const SMALL = 64 * 1024;
 const RECORD_PAGE = 8 * 1024 * 1024;
+const CAMPAIGN = 32 * 1024 * 1024;
 
 const PROBLEMS = {
   'wrong-code':
@@ -84,6 +88,8 @@ export interface IDoorClient {
   /** The address that opens the game in this friend's browser, once. */
   wayIn(): Promise<DoorReply<string>>;
   record(matchId: string, from: number): Promise<DoorReply<DoorRecordAnswer>>;
+  /** The campaign's record as a guest may read it. */
+  campaign(campaignId: string): Promise<DoorReply<ICampaignRecord>>;
 }
 
 interface IAnswer {
@@ -146,10 +152,14 @@ export function createDoorClient(options: IDoorClientOptions): IDoorClient {
     path: string,
     limit: number,
     form?: string,
+    extra: Readonly<Record<string, string>> = {},
   ): Promise<IAnswer | IDoorRefusal> {
     return new Promise((resolve) => {
       const lost = (): void => resolve(refused('unreachable'));
-      const headers: Record<string, string> = { Host: `${host}:${port}` };
+      const headers: Record<string, string> = {
+        ...extra,
+        Host: `${host}:${port}`,
+      };
       if (sessions.length > 0) headers.Cookie = sessions.join('; ');
       if (form !== undefined) {
         headers['Content-Type'] = 'application/x-www-form-urlencoded';
@@ -189,8 +199,9 @@ export function createDoorClient(options: IDoorClientOptions): IDoorClient {
     path: string,
     schema: z.ZodType<T>,
     limit = SMALL,
+    extra?: Readonly<Record<string, string>>,
   ): Promise<DoorReply<T>> {
-    const answer = await send(method, path, limit);
+    const answer = await send(method, path, limit, undefined, extra);
     return 'kind' in answer ? answer : jsonResult(answer, schema);
   }
 
@@ -224,6 +235,16 @@ export function createDoorClient(options: IDoorClientOptions): IDoorClient {
         `/api/door/record/${encodeURIComponent(matchId)}/${from}`,
         recordSchema,
         RECORD_PAGE,
+      ),
+
+    campaign: (campaignId) =>
+      ask(
+        'GET',
+        `/api/campaigns/${encodeURIComponent(campaignId)}`,
+        campaignRecordSchema,
+        CAMPAIGN,
+        // The campaign route answers only a reader that names its rules.
+        lifecycleRulesRequestHeaders(),
       ),
   };
 }

@@ -12,6 +12,7 @@ const game: IAwayGame = {
   joinedAt: '2026-12-24T12:00:00.000Z',
   state: 'following',
   savedBattles: 0,
+  campaignKeptAt: null,
   notice: null,
 };
 const URL_OF_GAME = 'http://192.168.1.20:3816/door/enter?pass=x';

@@ -93,6 +93,7 @@ const GAME = {
   kind: 'battle',
   matchId: 'match-1',
   roomCode: 'ABC234',
+  campaignId: null,
   build: {
     appVersion: '1.4.0',
     rulesFingerprint: null,

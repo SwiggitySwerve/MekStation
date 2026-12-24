@@ -22,6 +22,8 @@ export interface IDoorGameInfo {
   /** The match, or the session a campaign's missions are launched from. */
   readonly matchId: string;
   readonly roomCode: string;
+  /** Null for a single battle. */
+  readonly campaignId: string | null;
   readonly build: IDoorBuild;
   /** The public key the host's computer signs records with; null without records. */
   readonly recordKey: string | null;

@@ -200,7 +200,7 @@ describe('data import', () => {
     expect(signIn(empty)).toEqual([{ hash: null }]);
     expect(signingKey(empty)).toEqual([]);
     expect(guestKeys(empty)).toEqual([]);
-    expect(awaySeats(empty)).toEqual([]);
+    expect(awaySeats(empty)).toEqual([{ session: '' }]);
   });
 
   it('replaces existing data, keeps it aside and keeps its sign-ins', async () => {
@@ -246,7 +246,10 @@ describe('data import', () => {
     await swapIn(mine, await journalFor(mine));
 
     expect(guestKeys(mine)).toEqual([{ key: 'guest of mine' }]);
-    expect(awaySeats(mine)).toEqual([{ session: 'seat of mine' }]);
+    expect(awaySeats(mine)).toEqual([
+      { session: '' },
+      { session: 'seat of mine' },
+    ]);
   });
 
   it('imports into data saved before friends were kept', async () => {

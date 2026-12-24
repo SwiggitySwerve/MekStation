@@ -205,7 +205,9 @@ describe('exportUserData', () => {
       expect([name, bytes.includes('SECRET')]).toEqual([name, false]);
     const copy = await databaseIn(zip, 'databases/multiplayer-matches.db');
     expect(copy.prepare('SELECT * FROM mp_home_guests').all()).toEqual([]);
-    expect(copy.prepare('SELECT * FROM mp_away_games').all()).toEqual([]);
+    expect(copy.prepare('SELECT * FROM mp_away_games').all()).toEqual([
+      { match_id: 'm2', session: '' },
+    ]);
     expect(copy.prepare('SELECT id FROM mp_matches').all()).toEqual([
       { id: 'm1' },
     ]);

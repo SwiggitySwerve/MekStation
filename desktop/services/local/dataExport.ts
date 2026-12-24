@@ -44,7 +44,7 @@ const SECRETS: Readonly<Record<string, string>> = {
     'UPDATE solo_campaign_owners SET credential_hash = NULL',
   mp_device_signing_key: 'DELETE FROM mp_device_signing_key',
   mp_home_guests: 'DELETE FROM mp_home_guests',
-  mp_away_games: 'DELETE FROM mp_away_games',
+  mp_away_games: `UPDATE mp_away_games SET session = ''`,
 };
 
 const ALWAYS_LEFT_OUT = [
@@ -53,7 +53,7 @@ const ALWAYS_LEFT_OUT = [
   'Campaign sign-ins',
   'The key this computer signs battle records with',
   'Keys of friends who joined your games over the home network',
-  'Your places in games on a friend’s computer',
+  'Your sign-ins to games on a friend’s computer',
   'Window position, folder locations and recent files',
 ];
 
@@ -227,7 +227,7 @@ const RESTORES: Readonly<Record<string, (columns: string) => string>> = {
     `INSERT OR IGNORE INTO main.mp_device_signing_key (${columns})
      SELECT ${columns} FROM before.mp_device_signing_key`,
   mp_away_games: (columns) =>
-    `INSERT OR IGNORE INTO main.mp_away_games (${columns})
+    `INSERT OR REPLACE INTO main.mp_away_games (${columns})
      SELECT ${columns} FROM before.mp_away_games`,
   // Only for games the imported data holds.
   mp_home_guests: (columns) =>
