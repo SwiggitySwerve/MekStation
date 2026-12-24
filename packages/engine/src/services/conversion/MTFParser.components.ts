@@ -1,6 +1,13 @@
-import type { ISerializedStructure } from '@/types/unit/UnitSerialization';
+import type {
+  ISerializedArmor,
+  ISerializedStructure,
+} from '@/types/unit/UnitSerialization';
 
-import { MTF_LOCATION_CODES, mapStructureType } from './MTFParser.mapping';
+import {
+  MTF_LOCATION_CODES,
+  mapArmorType,
+  mapStructureType,
+} from './MTFParser.mapping';
 import {
   findMtfLine,
   javaTrim,
@@ -9,6 +16,7 @@ import {
   parseRawField,
   requireMtfLine,
 } from './MTFParser.types';
+import { armorCodeOfType } from './MTFVocabulary';
 
 export function parseEngine(lines: string[]): { type: string; rating: number } {
   // MtfFile.java:399 reads the rating up to the first space of the line.
@@ -109,13 +117,39 @@ function requiredArmorLines(config: string): string[][] {
   ];
 }
 
+/** Each location's armor in a Patchwork file: `LA armor:IS Reactive(Inner
+ * Sphere):26` (MtfFile.java:478-525). A line without a side states none. */
+function parsePatchwork(
+  lines: string[],
+): Pick<ISerializedArmor, 'typeByLocation' | 'techBaseByLocation'> {
+  const types: Record<string, number> = {};
+  const sides: Record<string, 'CLAN' | 'INNER_SPHERE'> = {};
+  for (const [code, location] of Object.entries(MTF_LOCATION_CODES)) {
+    const line = findMtfLine(lines, `${code} armor`);
+    const cut = line?.value.lastIndexOf(':') ?? -1;
+    if (!line || cut < 0) continue;
+    const name = line.value.slice(0, cut).trim();
+    const type = armorCodeOfType(mapArmorType(name));
+    if (type === undefined)
+      throw new Error(`Unsupported MTF armor for ${code}: ${name}`);
+    types[location] = type;
+    const lower = name.toLowerCase();
+    if (lower.includes('clan')) sides[location] = 'CLAN';
+    else if (lower.includes('inner sphere')) sides[location] = 'INNER_SPHERE';
+  }
+  return {
+    ...(Object.keys(types).length ? { typeByLocation: types } : {}),
+    ...(Object.keys(sides).length ? { techBaseByLocation: sides } : {}),
+  };
+}
+
 export function parseArmor(
   lines: string[],
   config: string,
 ): {
   type: string;
   allocation: Record<string, number | { front: number; rear: number }>;
-} {
+} & Pick<ISerializedArmor, 'typeByLocation' | 'techBaseByLocation'> {
   const armorType = parseField(lines, 'armor') || 'Standard(Inner Sphere)';
   const allocation: Record<string, number | { front: number; rear: number }> =
     {};
@@ -166,5 +200,9 @@ export function parseArmor(
     }
   }
 
-  return { type: armorType, allocation };
+  return {
+    type: armorType,
+    allocation,
+    ...(armorType.toLowerCase() === 'patchwork' ? parsePatchwork(lines) : {}),
+  };
 }

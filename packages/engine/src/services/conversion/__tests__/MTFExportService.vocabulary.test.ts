@@ -157,7 +157,6 @@ describe('MTF component vocabulary preservation', () => {
   it.each([
     'UNKNOWN',
     'UNSUPPORTED_ARMOR:Patchwork',
-    'PATCHWORK',
     'FERRO_FIBROUS_PROTOTYPE',
     'AEROSPACE',
     'toString',
@@ -180,15 +179,19 @@ describe('MTF component vocabulary preservation', () => {
     expectRejected(unit, unit.armor.type);
   });
   it.each(['Mixed (IS Chassis)', 'Mixed (Clan Chassis)'])(
-    'rejects %s despite retained source and engine',
+    'writes %s with its engine and reads both back',
     (tech) => {
       const unit = parse(
         withRequiredMtfLines(
           `chassis:Mixed\nmass:50\ntechbase:${tech}\nengine:250 XL (Clan) Engine`,
         ),
       );
-      expect(unit.mtfSource.text).toContain(tech);
-      expectRejected(unit, 'chassis-tech-context');
+      const after = roundtrip(unit);
+      expect(after.techBase).toBe('MIXED');
+      expect(after.componentTechBases).toEqual({
+        chassis: tech.includes('Clan') ? 'CLAN' : 'INNER_SPHERE',
+        engine: 'CLAN',
+      });
     },
   );
 
@@ -257,11 +260,11 @@ describe('MTF component vocabulary preservation', () => {
       expect(unit.engine.rating).toBe(
         Number(source.fields.Engine.match(/^\d+/)?.[0]),
       );
-      if (patchwork) expectRejected(unit, 'Patchwork MTF export requires');
-      else if (!supported) expectRejected(unit, unit.armor.type);
-      else if (unit.techBase === 'MIXED')
-        expectRejected(unit, 'chassis-tech-context');
-      else roundtrip(unit);
+      if (!supported) expectRejected(unit, unit.armor.type);
+      else
+        expect(roundtrip(unit).componentTechBases).toEqual(
+          unit.componentTechBases,
+        );
     },
   );
 });

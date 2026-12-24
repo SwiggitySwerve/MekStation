@@ -1,6 +1,8 @@
+import type { ContractTechSide } from '@/types/formats/ArmorTechSide';
 import type { ISerializedEquipment } from '@/types/unit/UnitSerialization';
 
 import { ARMOR_IDENTITY_ROWS } from '@/types/formats/ArmorIdentity';
+import armorCodes from '@/types/formats/blk-armor-codes.json';
 import vocabulary from '@/types/formats/mtf-component-vocabulary.json';
 
 import {
@@ -289,6 +291,43 @@ export function mapRulesLevel(level: string, line?: MtfLine): string {
   throw new MtfNumberFormatError(
     `rules level: '${level}' is not a supported level`,
   );
+}
+
+/** The engine's side in a Mixed file: the side the engine line names when it is
+ * not the chassis side (MtfFile.java:426-466), else the chassis side. */
+export function mixedEngineSide(
+  chassis: ContractTechSide,
+  engine: string,
+): ContractTechSide {
+  const line = engine.toLowerCase();
+  if (chassis === 'CLAN')
+    return line.includes('(is)') || line.includes('inner sphere')
+      ? 'INNER_SPHERE'
+      : 'CLAN';
+  return line.includes('(c)') || line.includes('clan')
+    ? 'CLAN'
+    : 'INNER_SPHERE';
+}
+
+/** The numeric code of an armor tag; both sides of one armor share a code. */
+export function armorCodeOfType(type: string): number | undefined {
+  const tag = type.replace(/_CLAN$/, '');
+  const row = Object.entries(armorCodes).find(([, name]) => name === tag);
+  return row && Number(row[0]);
+}
+
+/** One Patchwork location's armor as Mek.java:5398-5402 writes it. */
+export function formatPatchworkArmor(
+  code: number,
+  side: ContractTechSide,
+): string {
+  const tag = (armorCodes as Readonly<Record<string, string>>)[String(code)];
+  if (!tag) throw new Error(`Unsupported MTF armor code: ${code}`);
+  const clan = side === 'CLAN';
+  // The global writer names carry their side for Standard; a location says it
+  // before the name and in the brackets after it.
+  const name = formatArmorType(tag).replace(/\((?:Clan|Inner Sphere)\)$/, '');
+  return `${clan ? 'Clan' : 'IS'} ${name}(${clan ? 'Clan' : 'Inner Sphere'})`;
 }
 
 export function mapEngineType(engineType: string): string {

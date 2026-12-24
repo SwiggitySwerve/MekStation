@@ -192,7 +192,7 @@ describe('MTFExportService', () => {
       const result = service.export(unit);
 
       expect(result.success).toBe(true);
-      expect(result.content).toContain('heat sinks:50 Double');
+      expect(result.content).toContain('heat sinks:50 IS Double');
     });
 
     it('should handle special characters in chassis name', () => {

@@ -20,6 +20,7 @@ import {
   formatTechBase,
   getLocationDisplayName,
   getLocationOrder,
+  patchworkArmorNames,
   writeArmorValues,
   writeFluff,
   writeLicenseHeader,
@@ -33,6 +34,15 @@ export interface IMTFExportResult {
   readonly errors: string[];
 }
 
+/** Mek.java:5254-5258: a Mixed unit's engine line names the engine's side. */
+function mixedEngineName(unit: ISerializedUnit, engineType: string): string {
+  const side = unit.componentTechBases?.engine;
+  if (unit.techBase !== 'MIXED' || !side || engineType.includes('(')) {
+    return engineType;
+  }
+  return `${engineType} ${side === 'CLAN' ? '(Clan)' : '(IS)'}`;
+}
+
 export class MTFExportService {
   export(unit: ISerializedUnit): IMTFExportResult {
     const errors: string[] = [];
@@ -44,14 +54,8 @@ export class MTFExportService {
         () => formatTechBase(unit.techBase, unit.componentTechBases?.chassis),
         () => formatEngineType(unit.engine.type),
         () => {
-          // Mek.java:5385-5403 requires points, type and tech for every
-          // Patchwork location. The serialized mech shape cannot supply all
-          // three yet; writing only the global name would silently lose armor.
-          if (unit.armor.type === 'PATCHWORK') {
-            throw new Error(
-              'Patchwork MTF export requires per-location armor points, types and tech bases (PATCHWORK)',
-            );
-          }
+          // Refuses a Patchwork unit with a location whose armor is unknown.
+          patchworkArmorNames(unit);
           return formatArmorType(unit.armor.type);
         },
         () => formatCockpitType(unit.cockpit, unit.gyro.type),
@@ -80,6 +84,7 @@ export class MTFExportService {
         mulId?: number;
         role?: string;
         source?: string;
+        lamType?: string;
       };
 
       if (extendedUnit.mulId) {
@@ -119,18 +124,24 @@ export class MTFExportService {
       }
 
       lines.push(`mass:${unit.tonnage}`);
-      lines.push(`engine:${unit.engine.rating} ${engineType}`);
+      lines.push(
+        `engine:${unit.engine.rating} ${mixedEngineName(unit, engineType ?? '')}`,
+      );
       lines.push(`structure:${formatStructureType(unit.structure.type)}`);
       lines.push('myomer:Standard');
+      if (extendedUnit.lamType) lines.push(`lam:${extendedUnit.lamType}`);
       // Mek.java:5312-5319 writes cockpit and gyro together, or neither.
       if (cockpitType !== undefined) {
         lines.push(`cockpit:${cockpitType}`);
         lines.push(`gyro:${gyroType}`);
       }
+      if (unit.riscHeatSinkOverrideKit) {
+        lines.push('heat sink kit:RISC Heat Sink Override Kit');
+      }
       lines.push('');
 
       lines.push(
-        `heat sinks:${unit.heatSinks.count} ${formatHeatSinkType(unit.heatSinks.type)}`,
+        `heat sinks:${unit.heatSinks.count} ${formatHeatSinkType(unit.heatSinks.type, unit.techBase)}`,
       );
       if (unit.isOmni && unit.baseChassisHeatSinks !== undefined) {
         lines.push(`Base Chassis Heat Sinks:${unit.baseChassisHeatSinks}`);
@@ -146,7 +157,12 @@ export class MTFExportService {
       lines.push('');
 
       lines.push(`armor:${armorType}`);
-      writeArmorValues(lines, unit.armor.allocation, unit.configuration);
+      writeArmorValues(
+        lines,
+        unit.armor.allocation,
+        unit.configuration,
+        patchworkArmorNames(unit),
+      );
       lines.push('');
 
       lines.push(`Weapons:${listedEquipment.length}`);
