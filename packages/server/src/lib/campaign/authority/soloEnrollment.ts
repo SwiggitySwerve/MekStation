@@ -43,7 +43,6 @@ import {
   campaignDateFrom,
   DEFAULT_CAMPAIGN_START,
 } from '@/types/campaign/campaignStart';
-import { PersonnelMarketStyle } from '@/types/campaign/markets/marketTypes';
 import { soloRequestIdSchema } from '@/types/campaign/SoloCampaign';
 import {
   type SoloEnrollment,
@@ -235,8 +234,7 @@ export function buildSoloEnrollment(
     enrollment.campaignType,
     {
       ...applyPreset(enrollment.selectedPreset, enrollment.campaignType),
-      // The Solo desk has no hiring and no unit market.
-      personnelMarketStyle: PersonnelMarketStyle.DISABLED,
+      // The Solo desk has no unit market.
       unitMarketMethod: 'none',
       soloDailyCosts: true,
       soloDayChecks: true,

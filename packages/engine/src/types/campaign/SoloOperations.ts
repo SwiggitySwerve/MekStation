@@ -12,6 +12,7 @@ import {
   battleTurnLimitSchema,
 } from '@/types/gameplay/BattleLimits';
 
+import type { IPersonnelMarketOffer } from './markets/marketTypes';
 import type { IRepairTicket } from './RepairTicket';
 import type { ISalvageReport } from './Salvage';
 import type {
@@ -101,6 +102,8 @@ export interface ISoloOperationDesk {
   /** Only available between deployments on a source that supports recovery. */
   readonly recovery?: readonly ISoloRecoveryQuote[];
   readonly recoveryUnavailable?: string;
+  /** Who can be hired; only between deployments. */
+  readonly hiring?: readonly IPersonnelMarketOffer[];
   readonly transactions: readonly SerializedTransaction[];
   readonly salvage: Readonly<Record<string, ISalvageReport>>;
   readonly receipts: readonly SoloSettlementReceipt[];

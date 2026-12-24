@@ -12,6 +12,7 @@ import { rejectUnlessSameHost } from '@/lib/api/sameHostGuard';
 import { soloDatabase } from '@/lib/campaign/authority/soloAuthority';
 import { StaleHouseRulesError } from '@/lib/campaign/authority/soloCampaign';
 import { SoloEnrollmentError } from '@/lib/campaign/authority/soloEnrollment';
+import { SoloHiringRefused } from '@/lib/campaign/authority/soloHiring';
 import { SoloOperationConflict } from '@/lib/campaign/authority/soloOperationConflict';
 import { SoloRecoveryRefused } from '@/lib/campaign/authority/soloRecovery';
 import { assertSoloWorkspace } from '@/lib/campaign/authority/soloWorkspace';
@@ -65,6 +66,10 @@ function reportFailure(res: NextApiResponse, error: unknown) {
     return res
       .status(422)
       .json({ code: 'RECOVERY_REFUSED', error: error.message });
+  if (error instanceof SoloHiringRefused)
+    return res
+      .status(422)
+      .json({ code: 'HIRING_REFUSED', error: error.message });
   if (error instanceof CampaignActionRefused) {
     // Invalid engine events can contain the rejected command and private rolls.
     const message = /^[A-Za-z][A-Za-z .'-]{1,120}$/.test(error.message)

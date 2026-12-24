@@ -6,6 +6,7 @@ import type { ISoloOperationDesk } from '@/types/campaign/SoloOperations';
 
 import { canTakeSeat } from '@/lib/campaign/personnel/pilotSeats';
 import { isRosterPilotDeployable } from '@/lib/campaign/personnel/statusRules';
+import { isCombatRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 
 export interface IAssignmentOption {
   readonly value: string;
@@ -39,6 +40,8 @@ export function buildAssignmentView(desk: ISoloOperationDesk): IAssignmentView {
     .filter(
       (p) =>
         isRosterPilotDeployable(p) &&
+        // A hired doctor or technician crews nothing.
+        (!p.primaryRole || isCombatRole(p.primaryRole)) &&
         canTakeSeat(roster, p.pilotId, (unitId) => lost.has(unitId)),
     )
     .map((p) => {
