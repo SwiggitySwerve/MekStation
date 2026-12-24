@@ -589,6 +589,9 @@ export type IGmCorrectionAppliedPayload =
       readonly holdProgress: number;
     };
 
+/** `controllerPlayerId` of a unit whose seat was given to the computer. */
+export const COMPUTER_CONTROLLER = 'computer';
+
 /**
  * Names the player who commands a unit of a shared battle from this event
  * on. `ownerPlayerId` is the player it belongs to and never changes, so
@@ -603,11 +606,14 @@ export interface IUnitControlChangedPayload {
    * took over before that.
    * `controller-disconnected`: the teammate standing in dropped as well.
    * `owner-returned`: the owner is back and commands the unit again.
+   * `given-to-computer`: the computer plays the seat for the rest of the
+   * battle.
    */
   readonly reason:
     | 'owner-disconnected'
     | 'controller-disconnected'
-    | 'owner-returned';
+    | 'owner-returned'
+    | 'given-to-computer';
 }
 
 /**
