@@ -194,6 +194,7 @@ A body that MekStation models itself lives in `scripts/miniatures/bodies/`: one 
 ```
 node --import tsx scripts/miniatures/bodies/build.ts shadowhawk <dir>/Shadow-Hawk-SHD-2H.stl
 node --import tsx scripts/miniatures/bodies/build.ts stinger <dir>/Stinger-STG-3R.stl <folder with the print>
+node --import tsx scripts/miniatures/bodies/build.ts trebuchet <dir>/Trebuchet-TBT-5N.stl <folder with Trenchie_5N_torso.stl and Trenchie_LEGS_jj_stand.stl>
 ```
 
 The same source writes the same bytes. Before it writes anything, the build reads the parts back as the gallery will and refuses the body when:
