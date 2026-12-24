@@ -75,7 +75,6 @@ export function GmInterventionConfirmationPanel({
     preview.publicEffect?.summary ??
     preview.reason ??
     'No player-visible effect is available yet.';
-  const changedStateRefs = preview.publicEffect?.changedStateRefs ?? [];
   const manualTakeoverRequired =
     preview.status === 'requires-manual-takeover' ||
     preview.conflicts.some((conflict) => conflict.requiresManualTakeover);
@@ -112,7 +111,7 @@ export function GmInterventionConfirmationPanel({
         </div>
         <button
           type="button"
-          className="text-text-theme-secondary hover:text-text-theme-primary focus:ring-border-theme rounded px-2 py-1 text-xs focus:ring-2 focus:outline-none"
+          className="text-text-theme-secondary hover:text-text-theme-primary focus:ring-border-theme min-h-8 rounded px-2 py-1 text-xs focus:ring-2 focus:outline-none pointer-coarse:min-h-11"
           onClick={onCancel}
           data-testid="gm-intervention-cancel"
           aria-label="Cancel GM intervention preview"
@@ -128,11 +127,6 @@ export function GmInterventionConfirmationPanel({
             Player Net Effect
           </h4>
           <p className="text-text-theme-primary">{publicSummary}</p>
-          {changedStateRefs.length > 0 && (
-            <p className="text-text-theme-secondary text-xs">
-              {changedStateRefs.join(', ')}
-            </p>
-          )}
         </section>
 
         <section data-testid="gm-intervention-private-detail">
@@ -178,7 +172,7 @@ export function GmInterventionConfirmationPanel({
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <button
           type="button"
-          className="bg-surface-deep text-text-theme-primary rounded px-3 py-2 font-medium disabled:opacity-50"
+          className="bg-surface-deep text-text-theme-primary rounded px-3 py-2 font-medium disabled:opacity-50 pointer-coarse:min-h-11"
           onClick={onApprove}
           disabled={approveDisabled}
           data-testid="gm-intervention-approve"
@@ -187,7 +181,7 @@ export function GmInterventionConfirmationPanel({
         </button>
         <button
           type="button"
-          className="border-border-theme text-text-theme-primary rounded border px-3 py-2 font-medium disabled:opacity-50"
+          className="border-border-theme text-text-theme-primary rounded border px-3 py-2 font-medium disabled:opacity-50 pointer-coarse:min-h-11"
           onClick={onManualTakeover}
           disabled={manualTakeoverDisabled}
           data-testid="gm-intervention-manual-takeover"
@@ -215,9 +209,6 @@ export function GmInterventionPlayerLog({
       {records.map((record) => (
         <article key={record.id} data-gm-log-record-id={record.id}>
           <span>{record.publicEffect.summary}</span>
-          {record.publicEffect.changedStateRefs.length > 0 && (
-            <span> {record.publicEffect.changedStateRefs.join(', ')}</span>
-          )}
         </article>
       ))}
     </section>

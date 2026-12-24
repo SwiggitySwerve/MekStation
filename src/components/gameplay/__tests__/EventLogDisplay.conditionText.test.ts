@@ -40,6 +40,37 @@ it.each<[GameEventType, Record<string, unknown>, string]>([
     'Placed: 2,-1 SE (GM)',
   ],
   [
+    GameEventType.GmCorrectionApplied,
+    {
+      family: 'damage',
+      unitId: 'a',
+      location: 'left_torso',
+      armor: 3,
+      structure: 7,
+    },
+    'Left Torso: armor 3, structure 7 (GM)',
+  ],
+  [
+    GameEventType.GmCorrectionApplied,
+    { family: 'initiative', winner: 'player', firstMover: 'opponent' },
+    'Initiative: Player won, Opponent moves first (GM)',
+  ],
+  [
+    GameEventType.GmCorrectionApplied,
+    { family: 'rescue', unitId: 'a' },
+    'Rescued from the battlefield (GM)',
+  ],
+  [
+    GameEventType.GmCorrectionApplied,
+    {
+      family: 'objective',
+      objectiveId: 'o',
+      controlSide: 'neutral',
+      holdProgress: 1,
+    },
+    'Objective: Nobody holds it, 1 turn held (GM)',
+  ],
+  [
     GameEventType.AmmoConsumed,
     { unitId: 'a', weaponType: 'AC/20', roundsConsumed: 1, roundsRemaining: 4 },
     'Used 1 round of AC/20 ammo',
