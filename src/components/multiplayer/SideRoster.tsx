@@ -4,60 +4,107 @@
  * not the page around it.
  */
 import type { IMatchRosterSeatRow } from '@/lib/multiplayer/matchRoster';
+import type { IUnitIndexEntry } from '@/services/core/types';
 
-import { Button, Select } from '@/components/ui';
+import { Button } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
-import { MATCH_ROSTER_UNIT_OPTIONS } from '@/lib/multiplayer/matchRoster';
 
 import { pilotSkills } from './SeatPilotDialog';
 import { SidePanel } from './SidePanel';
-
-const MECHS = MATCH_ROSTER_UNIT_OPTIONS.map(({ unitRef, unitName }) => ({
-  value: unitRef,
-  label: unitName,
-}));
-const ALL_MECHS = MECHS.map(({ value, label }) => ({
-  value,
-  label: `All ${label}`,
-}));
-const MIXED = { value: '', label: "Different 'Mechs", disabled: true };
 
 /** "Alpha 1", as the player and a screen reader name a seat. */
 export const seatName = (row: IMatchRosterSeatRow): string =>
   `${row.sideLabel} ${row.seatNumber}`;
 
+/** "400 Tons · 7,588 BV", without a value that is not known for every seat. */
+function sideTotals(
+  mechs: readonly (IUnitIndexEntry | undefined)[],
+): string | undefined {
+  const sum = (values: readonly (number | undefined)[]): number | undefined =>
+    values.reduce<number | undefined>(
+      (total, value) =>
+        total === undefined || value === undefined ? undefined : total + value,
+      0,
+    );
+  const tons = sum(mechs.map((mech) => mech?.tonnage));
+  const value = sum(mechs.map((mech) => mech?.bv));
+  if (tons === undefined) return undefined;
+  return `${tons} Tons${value === undefined ? '' : ` · ${value.toLocaleString()} BV`}`;
+}
+
+/** Names the chosen 'Mech and opens the picker. */
+function MechButton({
+  label,
+  name,
+  invalid = false,
+  onClick,
+}: {
+  readonly label: string;
+  readonly name: string;
+  readonly invalid?: boolean;
+  readonly onClick: () => void;
+}): React.ReactElement {
+  return (
+    <Button
+      variant="secondary"
+      aria-haspopup="dialog"
+      aria-label={`${label}: ${name}`}
+      className={`w-full !justify-between !px-2 ${invalid ? '!border-red-500' : ''}`}
+      onClick={onClick}
+    >
+      <span className="line-clamp-2 min-w-0 text-left leading-tight">
+        {name}
+      </span>
+      <AppIcon
+        name="chevron-down"
+        size="inline"
+        aria-hidden="true"
+        className="shrink-0"
+      />
+    </Button>
+  );
+}
+
 export function SideRoster({
   rows,
-  onUnits,
+  mechOf,
+  mechName,
+  refusals,
+  onPickMech,
   onEditPilot,
 }: {
   /** The seats of one side, at least one. */
   readonly rows: readonly [IMatchRosterSeatRow, ...IMatchRosterSeatRow[]];
-  /** Gives these seats one 'Mech. */
-  readonly onUnits: (slotIds: readonly string[], unitRef: string) => void;
+  /** The catalog's entry for a seat's 'Mech, once it is known. */
+  readonly mechOf: (unitRef: string) => IUnitIndexEntry | undefined;
+  readonly mechName: (unitRef: string) => string;
+  /** Why the server refused a seat's 'Mech, by seat. */
+  readonly refusals: Readonly<Record<string, string>>;
+  /** Asks for one 'Mech for these seats; the title says whose it is. */
+  readonly onPickMech: (slotIds: readonly string[], title: string) => void;
   readonly onEditPilot: (slotId: string) => void;
 }): React.ReactElement {
   const [{ side, sideLabel, unitRef }] = rows;
   const several = rows.length > 1;
   const alike = rows.every((row) => row.unitRef === unitRef);
+  const wholeSide = `Every ${sideLabel} 'Mech`;
   return (
     <SidePanel
       name={sideLabel}
       battleSide={side}
+      summary={sideTotals(rows.map((row) => mechOf(row.unitRef)))}
       control={
         several && (
-          <div className="w-52">
-            <Select
-              aria-label={`Every ${sideLabel} 'Mech`}
-              variant="compact"
-              value={alike ? unitRef : MIXED.value}
-              onChange={(e) =>
-                onUnits(
+          <div className="w-44 shrink-0 sm:w-60">
+            <MechButton
+              label={wholeSide}
+              name={alike ? `All ${mechName(unitRef)}` : "Different 'Mechs"}
+              onClick={() =>
+                onPickMech(
                   rows.map((row) => row.slotId),
-                  e.target.value,
+                  wholeSide,
                 )
               }
-              options={alike ? ALL_MECHS : [MIXED, ...ALL_MECHS]}
             />
           </div>
         )
@@ -67,7 +114,7 @@ export function SideRoster({
         <li
           key={row.slotId}
           data-slot-id={row.slotId}
-          className="flex items-center gap-2 px-4 py-2"
+          className="flex flex-wrap items-center gap-2 px-4 py-2"
         >
           {several && (
             <span className="text-text-theme-secondary w-4 shrink-0 text-sm tabular-nums">
@@ -76,12 +123,11 @@ export function SideRoster({
           )}
           {/* On a phone the 'Mech is read in full and the pilot takes two lines. */}
           <div className="w-44 shrink-0 sm:w-auto sm:min-w-0 sm:flex-[6]">
-            <Select
-              aria-label={`${seatName(row)} 'Mech`}
-              variant="compact"
-              value={row.unitRef}
-              onChange={(e) => onUnits([row.slotId], e.target.value)}
-              options={MECHS}
+            <MechButton
+              label={`${seatName(row)} 'Mech`}
+              name={mechName(row.unitRef)}
+              invalid={refusals[row.slotId] !== undefined}
+              onClick={() => onPickMech([row.slotId], `${seatName(row)} 'Mech`)}
             />
           </div>
           <Button
@@ -106,6 +152,11 @@ export function SideRoster({
               className="ml-auto shrink-0"
             />
           </Button>
+          {refusals[row.slotId] && (
+            <p role="alert" className="w-full text-sm text-red-400">
+              {refusals[row.slotId]}
+            </p>
+          )}
         </li>
       ))}
     </SidePanel>
