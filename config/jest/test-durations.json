@@ -115,6 +115,7 @@
   "scripts/miniatures/__tests__/bodyFirestarter.test.ts": 1750,
   "scripts/miniatures/__tests__/bodyJavelin.test.ts": 1840,
   "scripts/miniatures/__tests__/bodyShadowHawk.test.ts": 1860,
+  "scripts/miniatures/__tests__/bodySpider.test.ts": 7808,
   "scripts/miniatures/__tests__/bodyStinger.test.ts": 7500,
   "scripts/miniatures/__tests__/bodyTrebuchet.test.ts": 1955,
   "scripts/miniatures/__tests__/bodyVulcan.test.ts": 1400,
