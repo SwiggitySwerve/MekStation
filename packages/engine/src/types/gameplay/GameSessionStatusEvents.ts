@@ -566,7 +566,10 @@ export interface ITerrainChangedPayload {
   readonly elevation?: number;
   readonly previousTerrain?: string;
   readonly previousElevation?: number;
-  readonly reason: 'battlefield_wreckage' | 'damageable_cover_hit';
+  readonly reason:
+    | 'battlefield_wreckage'
+    | 'damageable_cover_hit'
+    | 'weapons_fire';
   readonly sourceEventId?: string;
   readonly sourceUnitId?: string;
   readonly optionalRule?: string;

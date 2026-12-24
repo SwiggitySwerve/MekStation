@@ -81,6 +81,13 @@ import { humanLocation } from './damageFeedback';
 import { rollComparison } from './rollReadout';
 import { turnSideLabel } from './turnSequence/turnPresentation';
 
+/** What a terrain change row says happened to the hex. */
+const TERRAIN_CHANGE_TEXT: Record<ITerrainChangedPayload['reason'], string> = {
+  battlefield_wreckage: 'Wreckage left',
+  damageable_cover_hit: 'Cover damaged',
+  weapons_fire: 'Terrain damaged',
+};
+
 type UnitName = (unitId: string) => string;
 
 interface IConditionText {
@@ -329,8 +336,7 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
   ),
   [GameEventType.TerrainChanged]: condition<ITerrainChangedPayload>(
     'Terrain changed',
-    (p) =>
-      `${p.reason === 'battlefield_wreckage' ? 'Wreckage left' : 'Cover damaged'} at ${p.hex.q},${p.hex.r}`,
+    (p) => `${TERRAIN_CHANGE_TEXT[p.reason]} at ${p.hex.q},${p.hex.r}`,
   ),
   // Only a detonation is public. Laying, finding and clearing mines stays
   // unspecific so the row cannot give a hidden field away.
