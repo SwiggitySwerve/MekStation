@@ -192,7 +192,7 @@ export default function ChooseMechsPage(): React.ReactElement {
   };
 
   return (
-    <div className="text-text-theme-primary mx-auto flex min-h-full max-w-4xl flex-col px-4 pt-8 md:min-h-0 md:pb-8">
+    <div className="text-text-theme-primary mx-auto flex min-h-full max-w-4xl flex-col px-4 pt-4 md:min-h-0 md:py-8">
       <MatchPageHeader title="Choose 'Mechs" />
       <div className="flex flex-1 flex-col gap-4">
         <MatchFacts
@@ -219,7 +219,7 @@ export default function ChooseMechsPage(): React.ReactElement {
           ))}
         </div>
         <Notice>{error}</Notice>
-        <MatchActionBar>
+        <MatchActionBar bare>
           <Button
             variant="primary"
             className="flex-1 md:ml-auto md:flex-none"

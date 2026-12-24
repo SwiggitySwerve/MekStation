@@ -30,7 +30,7 @@ export function MatchPageHeader({
   readonly children?: React.ReactNode;
 }): React.ReactElement {
   return (
-    <header className="mb-6">
+    <header className="mb-4 md:mb-6">
       <div className="mb-4 flex min-h-9 items-center justify-between gap-2 pointer-coarse:min-h-11">
         <Link
           href="/multiplayer"
@@ -41,7 +41,7 @@ export function MatchPageHeader({
         </Link>
         {menu}
       </div>
-      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
         <div>
           <h1 className="text-text-theme-primary text-3xl font-bold">
             {title}

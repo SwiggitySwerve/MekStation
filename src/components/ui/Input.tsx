@@ -7,7 +7,7 @@ type InputVariant = 'default' | 'large' | 'compact';
 interface FieldTexts {
   label?: string;
   /** One line under the label. */
-  description?: string;
+  description?: React.ReactNode;
   error?: string;
 }
 

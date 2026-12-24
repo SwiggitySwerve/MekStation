@@ -975,8 +975,7 @@ test.describe('multiplayer live vault-auth flow', () => {
         new RegExp(`/multiplayer/spectate/${matchId}$`),
         { timeout: 60_000 },
       );
-      await spectatorPage.getByLabel('Vault Password').fill(watchPassword);
-      await spectatorPage.getByRole('button', { name: 'Watch match' }).click();
+      // The sign-in of the Multiplayer page still holds: no second password.
       await expect(
         spectatorPage.getByTestId('spectator-indicator'),
       ).toBeVisible({

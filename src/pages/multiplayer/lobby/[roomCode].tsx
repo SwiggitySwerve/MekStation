@@ -125,7 +125,7 @@ function LobbyResolveError({
   readonly error: string;
 }): React.ReactElement {
   return (
-    <div className="text-text-theme-primary mx-auto max-w-2xl px-4 py-8">
+    <div className="text-text-theme-primary mx-auto max-w-2xl px-4 pt-4 pb-8 md:pt-8">
       <MatchPageHeader title="Lobby Not Found" />
       <Notice>{error}</Notice>
     </div>
@@ -146,7 +146,7 @@ function LobbyAuthPrompt({
   readonly onSubmit: () => void;
 }): React.ReactElement {
   return (
-    <div className="text-text-theme-primary mx-auto max-w-md px-4 py-8">
+    <div className="text-text-theme-primary mx-auto max-w-md px-4 pt-4 pb-8 md:pt-8">
       <MatchPageHeader title="Lobby">
         <RoomCode code={roomCode} />
       </MatchPageHeader>
@@ -194,7 +194,7 @@ function LobbyJoiningState({
   readonly error?: ReturnType<typeof useMultiplayerSession>['error'];
 }): React.ReactElement {
   return (
-    <div className="text-text-theme-primary mx-auto max-w-2xl px-4 py-8">
+    <div className="text-text-theme-primary mx-auto max-w-2xl px-4 pt-4 pb-8 md:pt-8">
       <MatchPageHeader title="Lobby" />
       <LoadingState message="Joining lobby..." />
       {error && <Notice className="mt-2">{error.reason}</Notice>}
@@ -210,7 +210,7 @@ function LobbyUnavailableState({
   return (
     <div
       data-testid="multiplayer-unavailable-panel"
-      className="text-text-theme-primary mx-auto max-w-2xl px-4 py-8"
+      className="text-text-theme-primary mx-auto max-w-2xl px-4 pt-4 pb-8 md:pt-8"
     >
       <MatchPageHeader
         title={onReconnect ? 'Connection Lost' : 'Multiplayer Unavailable'}
@@ -238,7 +238,7 @@ function LobbyClosedState(): React.ReactElement {
   return (
     <div
       data-testid="multiplayer-lobby-closed"
-      className="text-text-theme-primary mx-auto max-w-2xl px-4 py-8"
+      className="text-text-theme-primary mx-auto max-w-2xl px-4 pt-4 pb-8 md:pt-8"
     >
       <MatchPageHeader title="Lobby Ended" />
       <Notice tone="info">
@@ -254,16 +254,26 @@ function LobbyClosedState(): React.ReactElement {
  */
 function LobbyFullState({
   lostSeat,
+  replacedByHost,
   onRetry,
 }: {
   /** The seat this player had, as it is now. */
   readonly lostSeat: IMatchSeat | undefined;
+  /** The host changed the seat while this page was connected. */
+  readonly replacedByHost: boolean;
   readonly onRetry: () => void;
 }): React.ReactElement {
+  let seatNews = 'Every seat is taken.';
+  if (lostSeat?.kind === 'ai')
+    seatNews = replacedByHost
+      ? 'You no longer have a seat. The host gave it to the computer.'
+      : 'You lost your seat. The computer has it now.';
+  // The last list came before the loss, so it does not show who has the seat.
+  else if (lostSeat) seatNews = 'You lost your seat.';
   return (
     <div
       data-testid="multiplayer-lobby-full"
-      className="text-text-theme-primary mx-auto max-w-2xl px-4 py-8"
+      className="text-text-theme-primary mx-auto max-w-2xl px-4 pt-4 pb-8 md:pt-8"
     >
       <MatchPageHeader title="Lobby Full" />
       <Notice
@@ -274,25 +284,20 @@ function LobbyFullState({
           </Button>
         }
       >
-        {lostSeat ? (
-          <>
-            You no longer have a seat.
-            {lostSeat.kind === 'ai' && ' The host gave it to the computer.'}
-          </>
-        ) : (
-          'Every seat is taken.'
-        )}{' '}
-        Ask the host to open one, then try again. Once the battle starts, you
-        can watch it from the Multiplayer page.
+        {seatNews} Ask the host to open one, then try again. Once the battle
+        starts, you can watch it from the Multiplayer page.
       </Notice>
     </div>
   );
 }
 
-/** The server's words to a newcomer and to a player the host replaced. */
+/** The server's word when a change by the host leaves a connected player out. */
+const REPLACED_REASON = 'membership revoked';
+
+/** And to anybody who comes, or comes back, without a seat. */
 const NO_SEAT_REASONS: readonly string[] = [
   'not an active member of this match',
-  'membership revoked',
+  REPLACED_REASON,
 ];
 
 /**
@@ -484,6 +489,7 @@ export default function LobbyPage(): React.ReactElement {
         lostSeat={session.lobbyState?.seats.find(
           (seat) => seat.slotId === lastSeat,
         )}
+        replacedByHost={session.closedInfo?.reason === REPLACED_REASON}
         onRetry={() => router.reload()}
       />
     );
@@ -552,7 +558,7 @@ export default function LobbyPage(): React.ReactElement {
     <div
       data-testid="multiplayer-lobby-page"
       data-layout="lobby"
-      className="text-text-theme-primary mx-auto flex min-h-full max-w-4xl flex-col px-4 pt-8 md:min-h-0 md:pb-8"
+      className="text-text-theme-primary mx-auto flex min-h-full max-w-4xl flex-col px-4 pt-4 md:min-h-0 md:py-8"
     >
       {/* Nothing sent now would reach the server, so every control is off. */}
       <fieldset

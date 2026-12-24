@@ -13,6 +13,7 @@ import { useRef, useState } from 'react';
 import type { MultiplayerTokenState } from '@/lib/multiplayer/client/playerToken';
 
 import { CreateMatchForm } from '@/components/multiplayer/CreateMatchForm';
+import { IdentitySetupLink } from '@/components/multiplayer/IdentitySetupLink';
 import { JoinMatchForm } from '@/components/multiplayer/JoinMatchForm';
 import { MatchBrowser } from '@/components/multiplayer/MatchBrowser';
 import { ModeAvailabilityNotice } from '@/components/multiplayer/ModeAvailabilityNotice';
@@ -119,7 +120,7 @@ export default function MultiplayerHubPage(): React.ReactElement {
   }
 
   return (
-    <div className="mx-auto max-w-4xl px-4 py-8">
+    <div className="mx-auto max-w-4xl px-4 pt-4 pb-8 md:pt-8">
       <header className="mb-6">
         <Link
           href="/"
@@ -168,19 +169,15 @@ export default function MultiplayerHubPage(): React.ReactElement {
               {/* Beside the field, below the height of its label. */}
               <Button
                 type="submit"
+                aria-describedby="password-reason"
                 variant="primary"
                 className="shrink-0 md:mt-6 md:self-start md:pointer-fine:min-h-9"
-                disabled={busy === 'auth'}
+                disabled={busy === 'auth' || !password}
               >
                 {busy === 'auth' ? 'Signing In…' : 'Sign In'}
               </Button>
             </form>
-            <Link
-              href="/settings#vault"
-              className="text-text-theme-secondary hover:text-accent inline-flex min-h-9 shrink-0 items-center text-sm underline max-md:mt-2 md:mt-6 pointer-coarse:min-h-11"
-            >
-              First time here? Set up your identity in Settings.
-            </Link>
+            <IdentitySetupLink className="shrink-0 max-md:mt-2 md:mt-6" />
           </div>
         </Card>
       )}

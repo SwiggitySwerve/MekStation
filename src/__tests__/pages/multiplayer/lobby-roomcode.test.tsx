@@ -361,7 +361,17 @@ describe('Multiplayer lobby page — surface swap on status', () => {
     expect(mockReload).toHaveBeenCalledTimes(1);
   });
 
-  it('tells a player who lost the seat what happened to it', async () => {
+  it.each([
+    [
+      'membership revoked',
+      'You no longer have a seat. The host gave it to the computer. Ask the host to open one, then try again. Once the battle starts, you can watch it from the Multiplayer page.',
+    ],
+    // Coming back to a lost seat, the page cannot tell who gave it away.
+    [
+      'not an active member of this match',
+      'You lost your seat. The computer has it now. Ask the host',
+    ],
+  ])('tells a player what happened to the seat: %s', async (reason, text) => {
     mockSession = baseSession('lobby');
     const { rerender } = render(<LobbyPage />);
     await unlockVault();
@@ -379,11 +389,11 @@ describe('Multiplayer lobby page — surface swap on status', () => {
             : seat,
         ),
       },
-      closedInfo: { code: 'AUTH_REJECTED', reason: 'membership revoked' },
+      closedInfo: { code: 'AUTH_REJECTED', reason },
     };
     rerender(<LobbyPage />);
     expect(screen.getByTestId('multiplayer-lobby-full')).toHaveTextContent(
-      'You no longer have a seat. The host gave it to the computer. Ask the host to open one, then try again. Once the battle starts, you can watch it from the Multiplayer page.',
+      text,
     );
   });
 
