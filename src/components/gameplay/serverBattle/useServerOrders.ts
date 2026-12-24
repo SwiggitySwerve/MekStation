@@ -23,6 +23,7 @@ export function useServerOrders(
   orderKey: string,
   send: (action: CampaignAction) => void,
   weaponsOf: ReturnType<BattleDraft['getState']>['hexAttackWeapons'],
+  tonnageOf: ReturnType<BattleDraft['getState']>['hexAttackTonnage'],
 ): BattleDraft {
   // A fresh store drops the previous unit's draft before a render, without
   // remounting the map or resetting the camera on every order.
@@ -97,7 +98,12 @@ export function useServerOrders(
         });
       },
       holdFire: pass,
+      commitAntiMekOrder: (targetId, attackType) => {
+        if (!actor || state.phase !== GamePhase.WeaponAttack) return;
+        send({ kind: 'Physical', attackerId: actor, targetId, attackType });
+      },
       hexAttackWeapons: weaponsOf,
+      hexAttackTonnage: tonnageOf,
       commitHexAttack: (order) => {
         if (!actor || state.phase !== GamePhase.WeaponAttack) return;
         send({
@@ -110,6 +116,6 @@ export function useServerOrders(
         store.setState({ attackIntent: INITIAL_ATTACK_INTENT_STATE });
       },
     });
-  }, [store, session, actor, send, weaponsOf]);
+  }, [store, session, actor, send, weaponsOf, tonnageOf]);
   return store;
 }

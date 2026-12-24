@@ -11,6 +11,7 @@ import type {
   IHexCoordinate,
   IHexGrid,
 } from '@/types/gameplay';
+import type { IBuildingStrike } from '@/utils/gameplay/buildingStrike';
 
 import { Button } from '@/components/ui/Button';
 import { Checkbox } from '@/components/ui/Checkbox';
@@ -22,6 +23,8 @@ import { coordToKey } from '@/utils/gameplay/hexMath';
 import { hexTargetKinds } from '@/utils/gameplay/hexTarget';
 import { hasGunneryAptitude } from '@/utils/gameplay/naturalAptitude';
 import { getTwoD6HitProbability } from '@/utils/gameplay/toHit/forecast';
+
+import { REASON_COPY } from './PhysicalAttackPanel.helpers';
 
 const KIND_LABEL: Record<HexTargetKind, string> = {
   woods: 'Woods',
@@ -35,6 +38,13 @@ const ORDER_LABEL: Record<HexTargetKind, { title: string; fire: string }> = {
   building: { title: 'Shoot at Building', fire: 'Fire at Building' },
   ignite: { title: 'Set Hex on Fire', fire: 'Set on Fire' },
 };
+
+/** What a strike does, or why the 'Mech cannot make it. */
+function strikeText({ damage, extraDice, reasons }: IBuildingStrike): string {
+  if (reasons.length)
+    return reasons.map((reason) => REASON_COPY[reason]).join('; ');
+  return `Always hits · Damage ${damage}${extraDice ? ` + ${extraDice}D6` : ''}`;
+}
 
 interface IHexAttackDialogProps {
   readonly session: IGameSession;
@@ -52,6 +62,7 @@ function HexAttackDialog({
   onClose,
 }: IHexAttackDialogProps): React.ReactElement | null {
   const weaponsOf = useGameplaySelector((state) => state.hexAttackWeapons);
+  const tonnageOf = useGameplaySelector((state) => state.hexAttackTonnage);
   const commit = useGameplaySelector((state) => state.commitHexAttack);
   const kinds = hexTargetKinds(
     grid.hexes.get(coordToKey(hex)),
@@ -59,6 +70,7 @@ function HexAttackDialog({
   );
   const [chosenKind, setChosenKind] = useState<HexTargetKind | null>(null);
   const [left, setLeft] = useState<ReadonlySet<string>>(new Set());
+  const [chosenStrike, setChosenStrike] = useState<string | null>(null);
   const kind = chosenKind ?? kinds[0];
   if (!kind) return null;
 
@@ -73,25 +85,33 @@ function HexAttackDialog({
     chosenWeaponIds: unitWeapons
       .map(({ id }) => id)
       .filter((id) => !left.has(id)),
+    tonnage: tonnageOf(attackerId),
   });
+  const strike = preview.strikes.find(
+    ({ id, reasons }) => id === chosenStrike && !reasons.length,
+  );
   const aptitude = hasGunneryAptitude(
     session.currentState.units[attackerId]?.abilities,
   );
   const weaponIds = preview.weapons
     .filter((weapon) => weapon.shot && !left.has(weapon.weaponId))
     .map((weapon) => weapon.weaponId);
-  // Weapons this order leaves over may still fire at another target.
-  const leavesWeapons = unitWeapons.some(
-    ({ id }) =>
-      !weaponIds.includes(id) &&
-      !declaredWeaponIdsForTurn(session, attackerId).includes(id),
-  );
+  // Weapons this order leaves over may still fire at another target, unless a
+  // strike needs its limb.
+  const mayKeepFiring =
+    weaponIds.length > 0 &&
+    !strike &&
+    unitWeapons.some(
+      ({ id }) =>
+        !weaponIds.includes(id) &&
+        !declaredWeaponIdsForTurn(session, attackerId).includes(id),
+    );
   const fire = (keepsFiring?: true) => {
     commit({
       attackerId,
       hex,
       targetKind: kind,
-      weaponIds,
+      weaponIds: strike ? [...weaponIds, strike.id] : weaponIds,
       ...(keepsFiring && { keepsFiring }),
     });
     onClose();
@@ -112,7 +132,7 @@ function HexAttackDialog({
           <Button variant="ghost" onClick={onClose}>
             Cancel
           </Button>
-          {leavesWeapons && weaponIds.length > 0 && (
+          {mayKeepFiring && (
             <Button variant="secondary" onClick={() => fire(true)}>
               Fire and Keep Shooting
             </Button>
@@ -120,10 +140,12 @@ function HexAttackDialog({
           <Button
             variant="primary"
             data-testid="hex-attack-fire"
-            disabled={!weaponIds.length}
+            disabled={!weaponIds.length && !strike}
             onClick={() => fire()}
           >
-            {ORDER_LABEL[kind].fire}
+            {strike && !weaponIds.length
+              ? 'Strike Building'
+              : ORDER_LABEL[kind].fire}
           </Button>
         </>
       }
@@ -191,12 +213,32 @@ function HexAttackDialog({
             },
           )
         )}
+        {preview.strikes.length > 0 && (
+          <fieldset className="flex flex-col gap-2">
+            <legend className="border-border-theme text-text-theme-primary mb-2 w-full border-t pt-3 text-sm font-semibold">
+              Strike in the Melee Phase
+            </legend>
+            {preview.strikes.map((each) => (
+              <Checkbox
+                key={each.id}
+                label={each.name}
+                disabled={each.reasons.length > 0}
+                checked={each === strike}
+                onChange={(checked) =>
+                  setChosenStrike(checked ? each.id : null)
+                }
+                description={strikeText(each)}
+              />
+            ))}
+          </fieldset>
+        )}
         <p className="text-text-theme-secondary text-xs">
-          {weaponIds.length
-            ? leavesWeapons
+          {weaponIds.length || strike
+            ? mayKeepFiring
               ? `Heat ${heat}. ${ORDER_LABEL[kind].fire} ends this unit's fire. Keep Shooting lets its other weapons fire at a second target, at +1 or more.`
               : `Heat ${heat}. This unit fires at nothing else this turn.`
             : 'No weapon chosen.'}
+          {strike && ' The strike is its only melee attack.'}
         </p>
       </div>
     </Dialog>

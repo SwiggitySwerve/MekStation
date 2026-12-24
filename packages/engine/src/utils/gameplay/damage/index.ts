@@ -3,7 +3,7 @@ export {
   applyDamageWithTransfer,
   applyInternalDamageWithTransfer,
 } from './location';
-export { checkCriticalHitTrigger, getCriticalHitCount } from './critical';
+export { takeOffLocation } from './finalize';
 export {
   applyPilotDamage,
   consciousnessTargetForHits,

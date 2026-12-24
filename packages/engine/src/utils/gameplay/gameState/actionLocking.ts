@@ -24,6 +24,7 @@ import {
 import { declaredMovementState } from '@/utils/gameplay/movement/declaredMovementState';
 import { applyJumpUnstick } from '@/utils/gameplay/movement/stuckState';
 
+import { releaseChainWhipOnMove } from '../attackLinks';
 import { isTagDesignatorWeapon } from '../designatorMarkers';
 import { movingOnAfterOrder } from '../movement/movingOnAfterFall';
 import { withTurretJamCleared } from '../vehicleTurretLifecycle';
@@ -104,13 +105,11 @@ export function applyMovementDeclared(
     }),
   );
 
-  return {
-    ...state,
-    units: {
-      ...state.units,
-      [payload.unitId]: updatedUnit,
-    },
-  };
+  return releaseChainWhipOnMove(
+    { ...state, units: { ...state.units, [payload.unitId]: updatedUnit } },
+    payload.unitId,
+    payload.mpUsed,
+  );
 }
 
 function pathContainsBackwardStep(

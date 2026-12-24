@@ -3,8 +3,12 @@ import '@testing-library/jest-dom';
 import { fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 
+import type { IHexTerrain } from '@/types/gameplay';
+
 import {
   adjacent,
+  depot,
+  placements,
   roster,
   units,
 } from '@/engine/__tests__/damageableCover.test-helpers';
@@ -13,12 +17,19 @@ import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import { GameEventType, TerrainType } from '@/types/gameplay';
 import { START_FIRES } from '@/utils/gameplay/hexFireId';
+import { hexNeighbor } from '@/utils/gameplay/hexMath';
 import { createGridFromHexTerrain } from '@/utils/gameplay/sessionTerrain';
 
 import { useHexAttackPick } from '../HexAttackDialog';
 
-function battle(minRange = 0, rules: readonly string[] = [], weaponCount = 1) {
+function battle(
+  minRange = 0,
+  rules: readonly string[] = [],
+  tiles: readonly IHexTerrain[] = [],
+  weaponCount = 1,
+) {
   const grid = createGridFromHexTerrain(7, [
+    ...tiles,
     {
       coordinate: adjacent,
       elevation: 0,
@@ -98,6 +109,37 @@ it('sends nothing once every weapon is unchecked', () => {
   expect(declared(live)).toEqual([]);
 });
 
+it('strikes a building next door, once the arm holds its fire', () => {
+  const hex = hexNeighbor(placements[0].position, placements[0].facing);
+  const { live, grid } = battle(
+    0,
+    [],
+    [
+      {
+        ...depot,
+        coordinate: hex,
+        features: [{ ...depot.features[0], level: 2 }],
+      },
+    ],
+  );
+  render(<Screen live={live} grid={grid} hex={hex} />);
+  fireEvent.click(screen.getByText('click hex'));
+  fireEvent.click(screen.getByLabelText('Medium Laser'));
+  expect(screen.getByTestId('hex-attack-fire')).toBeDisabled();
+
+  fireEvent.click(screen.getByLabelText('Punch (Left Arm)'));
+  expect(screen.getByLabelText('Punch (Left Arm)')).toBeChecked();
+  fireEvent.click(screen.getByLabelText('Kick (Right Leg)'));
+  expect(screen.getByLabelText('Punch (Left Arm)')).not.toBeChecked();
+  expect(screen.getByLabelText('Kick (Right Leg)')).toHaveAccessibleDescription(
+    'Always hits · Damage 10',
+  );
+  fireEvent.click(screen.getByText('Strike Building'));
+  expect(declared(live)[0]?.payload).toMatchObject({
+    weaponAttacks: [{ weaponId: 'strike:kick:rightLeg' }],
+  });
+});
+
 it('stays closed on a hex with nothing to shoot at', () => {
   const { live, grid } = battle();
   render(<Screen live={live} grid={grid} hex={{ q: 0, r: 0 }} />);
@@ -125,7 +167,7 @@ it('offers to set the hex on fire with Starting Fires', () => {
 });
 
 it('keeps the unit firing when a weapon is left for another target', () => {
-  const { live, grid } = battle(0, [], 2);
+  const { live, grid } = battle(0, [], [], 2);
   useGameplayStore.getState().selectUnit('attacker');
   render(<Screen live={live} grid={grid} hex={adjacent} />);
   fireEvent.click(screen.getByText('click hex'));

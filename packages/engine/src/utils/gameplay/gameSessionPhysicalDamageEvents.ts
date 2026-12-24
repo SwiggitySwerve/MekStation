@@ -26,6 +26,7 @@ import {
   resolvePhysicalLocationDamage,
   shelteredPhysicalBlows,
 } from './gameSessionPhysicalLocationDamage';
+import { weaponPhase } from './gameSessionPhysicalSupport';
 import {
   hasNativeHitTable,
   resolveNativeMeleeHitEvents,
@@ -151,6 +152,7 @@ function appendTargetPhysicalDamageEvents(
     currentSession = appendPhysicalLocationDamage({
       session: currentSession,
       turn: options.turn,
+      phase: weaponPhase(currentSession),
       unitId: payload.targetId,
       sourceUnitId: payload.attackerId,
       d6Roller: options.d6Roller,
@@ -392,6 +394,7 @@ function appendLegAttackCheck(
     unitId: payload.targetId,
     sourceUnitId: payload.attackerId,
     d6Roller: options.d6Roller,
+    phase: weaponPhase(session),
     locations: [hitLocation],
     criticalHitModifier: legAttackCriticalModifier(
       attacker,

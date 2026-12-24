@@ -5,14 +5,23 @@
  * (or `?mode=design`) compares a saved library design with a base. The URL
  * contract lives in `src/pages-modules/compare/designCompareRoute.ts`.
  */
+import dynamic from 'next/dynamic';
 import { useRouter } from 'next/router';
 import { useEffect, useState } from 'react';
 
-import { PageLayout, TabPanel, Tabs } from '@/components/ui';
+import { LoadingState, PageLayout, TabPanel, Tabs } from '@/components/ui';
 import { InvalidLinkNotice } from '@/pages-modules/compare/DesignCompareNotice';
 import { parseCompareRoute } from '@/pages-modules/compare/designCompareRoute';
-import { DesignCompareView } from '@/pages-modules/compare/DesignCompareView';
 import { StockCompareView } from '@/pages-modules/compare/StockCompareView';
+
+// Loaded when it is opened: comparing stock units needs no equipment catalog.
+const DesignCompareView = dynamic(
+  () =>
+    import('@/pages-modules/compare/DesignCompareView').then(
+      (module) => module.DesignCompareView,
+    ),
+  { loading: () => <LoadingState message="Loading comparison..." /> },
+);
 
 const MODES = [
   { id: 'catalog', label: 'Stock Units' },

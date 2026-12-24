@@ -1,3 +1,4 @@
+import type { IAdaptedUnit } from '@/engine/types';
 import type { Facing, HexTargetKind, IHexTerrain } from '@/types/gameplay';
 
 import { COMBAT_MISSION_BASELINE_SCHEMA_PACK } from '@/lib/events/replay/CombatMissionBaselineSchemaPack';
@@ -7,7 +8,7 @@ import { GameEventType, GamePhase, TerrainType } from '@/types/gameplay';
 import { deriveTurnWeaponUsage } from '@/utils/gameplay/attackResolutionLifecycle';
 import { deriveState } from '@/utils/gameplay/gameState/gameStateReducer';
 import { START_FIRES } from '@/utils/gameplay/hexFireId';
-import { coordToKey } from '@/utils/gameplay/hexMath';
+import { coordToKey, hexNeighbor } from '@/utils/gameplay/hexMath';
 import {
   createGridFromHexTerrain,
   createRecoveredGridFromSession,
@@ -36,9 +37,11 @@ function battle(
   dice: number[],
   weaponCount = 1,
   rules: readonly string[] = [],
+  dressed: Partial<IAdaptedUnit> = {},
 ) {
   const grid = createGridFromHexTerrain(7, [tile]);
-  const [attacker, defender] = units(weaponCount);
+  const [plain, defender] = units(weaponCount);
+  const attacker = { ...plain, ...dressed };
   const queue = [6, 6, 1, 1, ...dice];
   const roller = jest.fn(() => {
     const die = queue.shift();
@@ -274,6 +277,148 @@ describe('shooting at a hex in a battle', () => {
         },
       ],
     });
+  });
+
+  // Two stories: a standing 'Mech's arms are above a lower one.
+  const tower = { ...depot, features: [{ ...depot.features[0], level: 2 }] };
+
+  /** Weapon phase beside a building of CF 12, in front of the 50-ton 'Mech. */
+  function besideDepot(dice: number[], dressed: Partial<IAdaptedUnit> = {}) {
+    const { position, facing } = placements[0];
+    const hex = hexNeighbor(position, facing);
+    return {
+      ...battle({ ...tower, coordinate: hex }, dice, 1, [], dressed),
+      hex,
+    };
+  }
+
+  it('punches a building in the melee phase, after the weapons', () => {
+    const { live, grid, hex } = besideDepot([1, 1, 1, 1]);
+    live.applyHexAttack({
+      ...order('building', ['ml-0', 'strike:punch:leftArm']),
+      hex,
+    });
+    live.advancePhase();
+    // The laser takes 5 of the 12; the fist waits.
+    expect(changes(live.getSession())).toHaveLength(1);
+    expect(live.getSession().currentState.phase).toBe(GamePhase.PhysicalAttack);
+    live.advancePhase();
+    const [, blow] = live
+      .getSession()
+      .events.filter(({ type }) => type === GameEventType.HexAttackResolved);
+    expect(blow).toMatchObject({
+      phase: GamePhase.PhysicalAttack,
+      payload: {
+        weaponName: 'Punch (Left Arm)',
+        damage: 5,
+        hit: true,
+        heat: 0,
+      },
+    });
+    expect(features(grid, { ...depot, coordinate: hex })).toEqual([
+      expect.objectContaining({ constructionFactor: 2 }),
+    ]);
+    const { id, events, currentState } = live.getSession();
+    expect(deriveState(id, events)).toEqual(currentState);
+    expect(currentState.units.attacker.weaponsFiredThisTurn).toEqual(['ml-0']);
+  });
+
+  it('adds the dice of a tool to its damage', () => {
+    // Damage 5 of a chainsaw and 1D6 (TWGameManager.java:29626-29645).
+    const { live, hex } = besideDepot([1, 1, 4], {
+      criticalSlotManifest: {
+        right_arm: [
+          {
+            slotIndex: 2,
+            componentType: 'equipment',
+            componentName: 'Chainsaw',
+            destroyed: false,
+          },
+        ],
+      },
+    });
+    live.applyHexAttack({
+      ...order('building', ['strike:chainsaw:rightArm']),
+      hex,
+    });
+    live.advancePhase();
+    expect(changes(live.getSession())).toEqual([]);
+    live.advancePhase();
+    expect(live.getSession().events).toContainEqual(
+      expect.objectContaining({
+        type: GameEventType.HexAttackResolved,
+        payload: expect.objectContaining({
+          weaponName: 'Chainsaw (Right Arm)',
+          damage: 9,
+        }),
+      }),
+    );
+  });
+
+  it('strikes only as the last of its fire', () => {
+    const { live, hex } = besideDepot([]);
+    expect(() =>
+      live.applyHexAttack({
+        ...order('building', ['ml-0', 'strike:punch:leftArm']),
+        hex,
+        keepsFiring: true,
+      }),
+    ).toThrow('Invalid weapon selection');
+
+    // An arm that fired in an earlier order of the turn does not punch.
+    const armed = besideDepot([], {
+      weapons: units(1)[0].weapons.map((weapon) => ({
+        ...weapon,
+        location: 'left_arm',
+      })),
+    });
+    armed.live.applyHexAttack({
+      ...order('building'),
+      hex: armed.hex,
+      keepsFiring: true,
+    });
+    const strike = (id: string) =>
+      armed.live.applyHexAttack({
+        ...order('building', [id]),
+        hex: armed.hex,
+      });
+    expect(() => strike('strike:punch:leftArm')).toThrow(
+      'Invalid weapon selection',
+    );
+    strike('strike:punch:rightArm');
+    expect(types(armed.live)).toContain(GameEventType.AttackLocked);
+  });
+
+  it('refuses two strikes, one with a firing arm and one from afar', () => {
+    const { live, hex } = besideDepot([]);
+    const refuse = (weaponIds: string[], at = hex) =>
+      expect(() =>
+        live.applyHexAttack({ ...order('building', weaponIds), hex: at }),
+      ).toThrow('Invalid weapon selection');
+    refuse(['strike:punch:leftArm', 'strike:kick:rightLeg']);
+    const low = battle({ ...depot, coordinate: hex }, []);
+    expect(() =>
+      low.live.applyHexAttack({
+        ...order('building', ['strike:punch:leftArm']),
+        hex,
+      }),
+    ).toThrow('Invalid weapon selection');
+    const far = battle(depot, []);
+    expect(() =>
+      far.live.applyHexAttack(order('building', ['strike:kick:rightLeg'])),
+    ).toThrow('Invalid weapon selection');
+    const armed = besideDepot([], {
+      weapons: units(1)[0].weapons.map((weapon) => ({
+        ...weapon,
+        location: 'left_arm',
+      })),
+    });
+    expect(() =>
+      armed.live.applyHexAttack({
+        ...order('building', ['ml-0', 'strike:punch:leftArm']),
+        hex: armed.hex,
+      }),
+    ).toThrow('Invalid weapon selection');
   });
 
   it('rolls nothing extra in a battle without such an order', () => {

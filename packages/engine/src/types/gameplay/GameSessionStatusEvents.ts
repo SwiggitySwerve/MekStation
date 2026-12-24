@@ -295,6 +295,8 @@ export interface ILocationDestroyedPayload {
   readonly location: string;
   readonly cascadedTo?: string;
   readonly viaTransfer?: boolean;
+  /** An arm or leg blown off whole, which stays lying in the hex. */
+  readonly blownOff?: true;
 }
 
 /**
@@ -570,6 +572,13 @@ export type IGmCorrectionAppliedPayload =
       readonly location: string;
       readonly armor: number;
       readonly structure: number;
+    }
+  | {
+      /** Rounds left in one ammunition bin of the unit. */
+      readonly family: 'ammo';
+      readonly unitId: string;
+      readonly binId: string;
+      readonly remainingRounds: number;
     }
   | {
       /** The side that won initiative this turn and the side that moves first. */

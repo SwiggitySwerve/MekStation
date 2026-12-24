@@ -48,8 +48,13 @@ function turnInOneHex(squad: string) {
     activationIndex: 0,
     units: {
       'player-1': attacker.state,
-      // Shut down, so it neither shoots nor strikes back.
-      'opponent-1': { ...target.state, shutdown: true },
+      // Shut down, so it neither shoots nor strikes back, and with another
+      // squad on it, so it cannot be swarmed.
+      'opponent-1': {
+        ...target.state,
+        shutdown: true,
+        swarmedByUnitId: 'other',
+      },
     },
     turnEvents: [],
   };

@@ -63,6 +63,9 @@ export interface IRechargeStop extends IRouteStop {
   readonly hasRechargeStation: boolean;
 }
 
+/** Whether a jump from one system, or an empty point, may not end in another. */
+export type BarredJump = (fromId: string | undefined, toId: string) => boolean;
+
 export interface IJumpGraph {
   /** Days from the system's planet to its jump point at 1 g. */
   daysToJumpPoint(id: string): number | undefined;
@@ -81,13 +84,14 @@ export interface IJumpGraph {
    * at the stops between them, as MekHQ plans it (Campaign.java:4409,
    * RouteAlternativesPlanner.java:294-371). Equal ways go by the fewest jumps,
    * then the shortest. It may stop at empty points MegaMek puts between far
-   * systems.
+   * systems. It makes no jump `barred` names.
    */
   routeBetween(
     fromId: string,
     toId: string,
     rangeLy: number,
     date: Date,
+    barred?: BarredJump,
   ): readonly IRechargeStop[] | undefined;
 }
 
@@ -157,7 +161,12 @@ export function createJumpGraph({
    * A wait is never zero, so once the origin's neighbours are in, every stop
    * of one hour count is settled before any of them is left.
    */
-  function fieldFrom(from: number, rangeLy: number, day: number): IField {
+  function fieldFrom(
+    from: number,
+    rangeLy: number,
+    day: number,
+    barred?: BarredJump,
+  ): IField {
     const near = squaresOf(rangeLy);
     const hours = new Int32Array(stops.length).fill(-1);
     const jumps = new Int32Array(stops.length).fill(-1);
@@ -181,6 +190,8 @@ export function createJumpGraph({
         if (known !== -1 && known < total) continue;
         const leg = Math.hypot(position.x - x, position.y - y);
         if (leg > rangeLy) continue;
+        const id = barred && stops[there]?.systemId;
+        if (id && barred(stops[here]?.systemId, id)) continue;
         if (known === total) {
           const most = Number(jumps[there]);
           if (most < count) continue;
@@ -239,10 +250,15 @@ export function createJumpGraph({
           : (field(fromId, rangeLy, dayOf(date))?.jumps[to] ?? -1);
       return jumps === -1 ? undefined : jumps;
     },
-    routeBetween(fromId, toId, rangeLy, date) {
+    routeBetween(fromId, toId, rangeLy, date, barred) {
+      const from = indexById.get(fromId);
       const to = indexById.get(toId);
       const day = dayOf(date);
-      const ways = field(fromId, rangeLy, day);
+      // A barred search is one campaign's; only the open one is kept.
+      const ways =
+        barred && from !== undefined
+          ? fieldFrom(from, rangeLy, day, barred)
+          : field(fromId, rangeLy, day);
       if (to === undefined || !ways || ways.jumps[to] === -1) return undefined;
       const route: IRechargeStop[] = [];
       for (let at = to; at !== -1; at = itemAt(ways.previous, at)) {

@@ -24,8 +24,6 @@ import {
 import {
   applyDamageToLocation,
   applyDamageWithTransfer,
-  checkCriticalHitTrigger,
-  getCriticalHitCount,
   applyPilotDamage,
   checkUnitDestruction,
   createDamageState,
@@ -412,22 +410,6 @@ describe('Damage Application', () => {
       // Should have hit arm and transferred to torso
       expect(results.length).toBeGreaterThanOrEqual(1);
       expect(results[0].location).toBe('left_arm');
-    });
-  });
-
-  describe('checkCriticalHitTrigger', () => {
-    it('should not trigger for 0 structure damage', () => {
-      const result = checkCriticalHitTrigger(0);
-      expect(result.triggered).toBe(false);
-    });
-  });
-
-  describe('getCriticalHitCount', () => {
-    it('should return correct hit counts', () => {
-      expect(getCriticalHitCount(7)).toBe(0);
-      expect(getCriticalHitCount(8)).toBe(1);
-      expect(getCriticalHitCount(10)).toBe(2);
-      expect(getCriticalHitCount(12)).toBe(3);
     });
   });
 

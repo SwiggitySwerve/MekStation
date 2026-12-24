@@ -11,6 +11,7 @@ import {
   getForceTypeName,
 } from '@/types/force';
 import { PilotStatus } from '@/types/pilot';
+import { plural } from '@/utils/formatting/plural';
 
 import { getPilotRepository } from '../pilots/PilotRepository';
 import { mixesTechBases } from './ForceService.techBase';
@@ -74,7 +75,7 @@ export function validateForce(force: IForce): IForceValidation {
   if (emptySlots.length > 0) {
     warnings.push({
       code: 'EMPTY_SLOTS',
-      message: `Force has ${emptySlots.length} empty slot(s)`,
+      message: `Force has ${plural(emptySlots.length, 'empty slot')}`,
     });
   }
 
