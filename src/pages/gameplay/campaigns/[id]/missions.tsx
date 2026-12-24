@@ -5,6 +5,8 @@
 import Link from 'next/link';
 import { useState } from 'react';
 
+import type { ICampaign } from '@/types/campaign/Campaign';
+
 import { CampaignAvailabilityFooter } from '@/components/campaign/CampaignAvailabilityFooter';
 import { CampaignFactList } from '@/components/campaign/CampaignFactList';
 import { CampaignNavigation } from '@/components/campaign/CampaignNavigation';
@@ -73,6 +75,8 @@ function isFightable(mission: IMission): boolean {
 interface MissionCardProps {
   campaignId: string;
   mission: IMission;
+  /** Its options and day decide whether salvage is paid in cash. */
+  campaign?: Pick<ICampaign, 'options' | 'currentDate'>;
   /** The mission to go on with: its button is the main one of the page. */
   next?: boolean;
 }
@@ -80,6 +84,7 @@ interface MissionCardProps {
 export function MissionCard({
   campaignId,
   mission,
+  campaign,
   next = false,
 }: MissionCardProps): React.ReactElement {
   const contract = isContract(mission) ? (mission as IContract) : null;
@@ -161,7 +166,7 @@ export function MissionCard({
                 },
                 {
                   label: 'Salvage Rights',
-                  value: contractSalvageShare(contract),
+                  value: contractSalvageShare(contract, campaign),
                 },
               ]
             : []),
@@ -296,6 +301,7 @@ export default function MissionsPage(): React.ReactElement {
                     key={mission.id}
                     campaignId={campaign.id}
                     mission={mission}
+                    campaign={campaign}
                     next={mission === nextMission}
                   />
                 ))}
