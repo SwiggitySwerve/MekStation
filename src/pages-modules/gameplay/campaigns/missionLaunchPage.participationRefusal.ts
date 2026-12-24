@@ -14,6 +14,7 @@ enum ParticipationRefusalReason {
   ForeignForce = 'foreign-force',
   ForceRequired = 'force-required',
   EmptyForce = 'empty-force',
+  UnitStaysHome = 'unit-stays-home',
   HostOnly = 'host-only',
   NotAParticipant = 'not-a-participant',
   LostRace = 'lost-race',
@@ -25,6 +26,7 @@ const REFUSAL_CODES: Readonly<Record<ParticipationRefusalReason, string>> = {
   [ParticipationRefusalReason.ForeignForce]: 'INVALID_INTENT',
   [ParticipationRefusalReason.ForceRequired]: 'INVALID_INTENT',
   [ParticipationRefusalReason.EmptyForce]: 'INVALID_INTENT',
+  [ParticipationRefusalReason.UnitStaysHome]: 'INVALID_INTENT',
   [ParticipationRefusalReason.HostOnly]: 'INVALID_INTENT',
   [ParticipationRefusalReason.NotAParticipant]: 'INVALID_INTENT',
   [ParticipationRefusalReason.LostRace]: 'INVALID_INTENT',
@@ -39,6 +41,8 @@ const REFUSAL_TEXT: Readonly<Record<ParticipationRefusalReason, string>> = {
     'The server refused your pick because deploying needs a force.',
   [ParticipationRefusalReason.EmptyForce]:
     'The server refused your pick because that force has no units.',
+  [ParticipationRefusalReason.UnitStaysHome]:
+    'The server refused your pick because a unit in that force stays home until it is repaired.',
   [ParticipationRefusalReason.HostOnly]:
     'The server refused your pick because only the game master picks for other players.',
   [ParticipationRefusalReason.NotAParticipant]:

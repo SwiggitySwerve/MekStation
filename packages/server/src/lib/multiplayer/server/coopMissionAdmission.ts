@@ -26,6 +26,7 @@ import {
 } from '@/lib/campaign/battle/battleCondition';
 import { openBattles } from '@/lib/campaign/contracts/contractBattles';
 import { COOP_MISSION_UNIT_LIMIT } from '@/lib/campaign/coop/coopMissionMatchConfig';
+import { whyCampaignUnitStaysHome } from '@/lib/campaign/coop/missionForces';
 import { selectBattleOpponents } from '@/lib/campaign/encounter/battleOpponents';
 import { selectOpponentUnits } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter.forceUnits';
 import { deserializeRosterEntry } from '@/lib/campaign/persistence/rosterEntry';
@@ -186,6 +187,15 @@ export function admitCoopMission(
     if (error instanceof SharedRulesForbidden)
       throw new CoopMissionRefusal(403, 'COOP_MISSION_FORBIDDEN');
     throw new CoopMissionRefusal(409, 'COOP_MISSION_RULES_REVIEW_REQUIRED');
+  }
+  // A pick of a unit that stays home no longer counts below, so the launch
+  // says why here instead of asking for the pick again.
+  for (const unitId of mission.contributions
+    .filter((contribution) => contribution.choice === 'deploy')
+    .flatMap((contribution) => contribution.unitIds)) {
+    const why = whyCampaignUnitStaysHome(campaign.record.body, unitId);
+    if (why)
+      throw new CoopMissionRefusal(409, 'COOP_MISSION_UNIT_NOT_READY', why);
   }
   const records = entry.getParticipationRecords(mission.missionId);
   const members = listActiveCampaignSessionParticipants(
