@@ -18,6 +18,10 @@ import { pilotingFatigueModifier } from '../crewFatigue';
 import { dicePair, roll2d6, type D6Roller } from '../diceTypes';
 import { calculateControlRollQuirkModifier } from '../quirkModifiers/pilotingQuirks';
 import { getHotDogHeatTargetNumberModifier } from '../spaModifiers';
+import {
+  type IEdgeSpend,
+  spendAircraftEdge,
+} from '../spaModifiers/edgeTriggers';
 import { avionicsPenalty, effectiveSafeThrust } from './state';
 
 /** +2 for flying in air, less 1 for a fighter or small craft. */
@@ -70,6 +74,9 @@ export interface IAerospaceControlCheck {
   readonly outOfControl: boolean;
   /** Altitudes lost with the control of the aircraft. */
   readonly altitudeLost?: number;
+  /** Edge spent on another roll for the altitudes. */
+  readonly edgeTrigger?: IEdgeSpend['edgeTrigger'];
+  readonly edgePointsRemaining?: number;
 }
 
 interface IControlCause {
@@ -166,7 +173,8 @@ function heatControlTarget(heat: number): number | undefined {
  * each cause while it is in control, a recovery roll if it started the turn
  * out of control, then the heat roll. Losing control costs 1d6 altitudes
  * (TWGameManager.java:18706-18745); at 0 the aircraft crashes and rolls no
- * more. MegaMek's random movement only spares an aircraft further rolls for
+ * more. Edge rolls once more for a loss that would crash it, except after the
+ * heat roll, whose loss MegaMek does not offer it for. MegaMek's random movement only spares an aircraft further rolls for
  * causes, which change nothing once it is out of control.
  */
 export function aerospaceControlChecks(
@@ -190,6 +198,7 @@ export function aerospaceControlChecks(
     reason: string,
     targetNumber: number,
     after: (passed: boolean) => boolean,
+    mayUseEdge = true,
   ) => {
     const rolled = roll2d6(d6Roller);
     const { total } = rolled;
@@ -197,8 +206,13 @@ export function aerospaceControlChecks(
     const passed = conscious && total >= targetNumber;
     const wasOut = outOfControl;
     outOfControl = after(passed);
-    const altitudeLost =
+    let altitudeLost =
       outOfControl && !wasOut && altitude > 0 ? d6Roller() : undefined;
+    const edge =
+      altitudeLost && mayUseEdge && altitude > 1 && altitudeLost >= altitude
+        ? spendAircraftEdge(unit, 'edge_when_aero_alt_loss')
+        : undefined;
+    if (edge) altitudeLost = d6Roller();
     altitude -= altitudeLost ?? 0;
     checks.push({
       reason,
@@ -209,6 +223,7 @@ export function aerospaceControlChecks(
       passed,
       outOfControl,
       ...(altitudeLost ? { altitudeLost } : {}),
+      ...edge,
     });
   };
   // A tired crew's +1 is part of every piloting roll (Entity.java:8957).
@@ -238,7 +253,7 @@ export function aerospaceControlChecks(
   const heatTarget = heatControlTarget(unit.heat);
   if (heatTarget !== undefined && !outOfControl && !crashed) {
     const hotDog = getHotDogHeatTargetNumberModifier(unit.abilities ?? []);
-    roll(`${unit.heat} heat`, heatTarget + hotDog, (passed) => !passed);
+    roll(`${unit.heat} heat`, heatTarget + hotDog, (passed) => !passed, false);
   }
   return checks;
 }

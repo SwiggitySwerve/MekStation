@@ -11,6 +11,10 @@ import type { AerospaceArc } from '../../../types/unit/AerospaceInterfaces';
 import { absorbWithArmor, type ArmorHitKind } from '../damage/specialArmor';
 import { type D6Roller, defaultD6Roller } from '../diceTypes';
 import {
+  type IEdgeSpend,
+  spendAircraftEdge,
+} from '../spaModifiers/edgeTriggers';
+import {
   resolveAerospaceCriticalHit,
   type IAerospaceCriticalResult,
   type IAerospaceLocationRoll,
@@ -38,6 +42,8 @@ export interface IAerospaceDamageResult {
   readonly siLost: number;
   /** True when this damage event caused SI to reach 0. */
   readonly destroyedThisHit: boolean;
+  /** The last point of Edge spent on this hit. */
+  readonly edge?: IEdgeSpend;
   /** The critical rolls, in order. */
   readonly criticals: readonly IAerospaceCriticalResult[];
   /** All events emitted by this damage event, in order. */
@@ -142,12 +148,18 @@ export function aerospaceResolveDamage(
   const threshold = Math.ceil(
     getArcArmor({ ...state, armorByArc: state.armorByArcMax }, arc) / 10,
   );
+  // Edge saves the pilot of a 12 from every critical of the hit, as MegaMek
+  // returns there (TWGameManager.java:23091-23106).
+  let edge =
+    params.luckyHit && params.location
+      ? spendAircraftEdge(unit, 'edge_when_aero_lucky_crit')
+      : undefined;
   const causes = [
     params.luckyHit === true,
     armorAbsorbed + siLost > threshold,
     siLost > 0,
   ].filter(Boolean);
-  for (const _cause of params.location ? causes : []) {
+  for (const _cause of params.location && !edge ? causes : []) {
     if (state.destroyed || state.currentSI <= 0) break;
     const critical = resolveAerospaceCriticalHit({
       unitId,
@@ -160,15 +172,8 @@ export function aerospaceResolveDamage(
     state = critical.state;
     criticals.push(critical);
     events.push(...critical.events);
-    // The next one cannot take the same gun.
-    if (critical.gun)
-      unit = {
-        ...unit,
-        destroyedEquipment: [
-          ...(unit.destroyedEquipment ?? []),
-          critical.gun.id,
-        ],
-      };
+    edge = critical.edge ?? edge;
+    unit = afterCritical(unit, critical);
   }
 
   // ---- 4. Destruction check ----
@@ -195,6 +200,27 @@ export function aerospaceResolveDamage(
     destroyedThisHit,
     criticals,
     events,
+    ...(edge && { edge }),
+  };
+}
+
+/** The aircraft as the next critical of the hit finds it. */
+function afterCritical(
+  unit: IStruckAircraft,
+  { ammunition, edge, gun }: IAerospaceCriticalResult,
+): IStruckAircraft {
+  return {
+    ...unit,
+    ...(gun && {
+      destroyedEquipment: [...(unit.destroyedEquipment ?? []), gun.id],
+    }),
+    ...(ammunition && {
+      ammoState: {
+        ...unit.ammoState,
+        [ammunition.binId]: { ...ammunition, remainingRounds: 0 },
+      },
+    }),
+    ...(edge && { edgePointsRemaining: edge.edgePointsRemaining }),
   };
 }
 

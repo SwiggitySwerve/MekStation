@@ -18,10 +18,13 @@ type RepresentedBattleMechEdgeTriggerType =
   | EdgeBattleMechTriggerType
   | 'edge_when_masc_fails';
 
-type OutOfScopeAerospaceEdgeTriggerType =
+/** Rerolls of what happens to an aircraft in flight. */
+type AircraftEdgeTriggerType =
   | 'edge_when_aero_alt_loss'
   | 'edge_when_aero_explosion'
-  | 'edge_when_aero_lucky_crit'
+  | 'edge_when_aero_lucky_crit';
+
+type OutOfScopeAerospaceEdgeTriggerType =
   | 'edge_when_aero_nuke_crit'
   | 'edge_when_aero_unit_cargo_lost';
 
@@ -124,21 +127,21 @@ export const REPRESENTED_BATTLEMECH_EDGE_TRIGGERS = [
 ] as const satisfies readonly RepresentedBattleMechEdgeTriggerType[];
 
 export const OUT_OF_SCOPE_AEROSPACE_EDGE_TRIGGERS = [
-  'edge_when_aero_alt_loss',
-  'edge_when_aero_explosion',
-  'edge_when_aero_lucky_crit',
   'edge_when_aero_nuke_crit',
   'edge_when_aero_unit_cargo_lost',
 ] as const satisfies readonly OutOfScopeAerospaceEdgeTriggerType[];
 
 /**
  * The triggers whose roll a battle makes. Any crew's knock-out roll takes
- * `edge_when_aero_ko` too (RulesPilot.java:108-109). The other aerospace
- * triggers wait for rolls no battle makes.
+ * `edge_when_aero_ko` too (RulesPilot.java:108-109). The two aerospace
+ * triggers left out wait for rolls no battle makes.
  */
 export const BATTLE_EDGE_TRIGGERS = [
   ...REPRESENTED_BATTLEMECH_EDGE_TRIGGERS,
   'edge_when_aero_ko',
+  'edge_when_aero_alt_loss',
+  'edge_when_aero_explosion',
+  'edge_when_aero_lucky_crit',
 ] as const;
 
 function normalizeEdgePointCount(
@@ -277,6 +280,26 @@ export function resolveEdgeBattleMechTrigger(
     edgeState: nextEdgeState,
     edgePointsRemaining: nextEdgeState.remainingPoints,
   };
+}
+
+/** A point of Edge that was spent, as an event records it. */
+export interface IEdgeSpend {
+  readonly edgeTrigger: AircraftEdgeTriggerType;
+  readonly edgePointsRemaining: number;
+}
+
+/** A pilot's point of Edge on `trigger`, or undefined without one to spend. */
+export function spendAircraftEdge(
+  unit: {
+    readonly abilities?: readonly string[];
+    readonly edgePointsRemaining?: number;
+  },
+  trigger: AircraftEdgeTriggerType,
+): IEdgeSpend | undefined {
+  const points = unit.edgePointsRemaining ?? 0;
+  return unit.abilities?.includes(trigger) && points > 0
+    ? { edgeTrigger: trigger, edgePointsRemaining: points - 1 }
+    : undefined;
 }
 
 /**

@@ -14,6 +14,7 @@ import type {
 
 import {
   aerospaceResolveDamage,
+  type IAerospaceDamageResult,
   type IAerospaceResolveDamageParams,
 } from './aerospace/damage';
 import { dispatchHitLocation, targetIsSmallCraft } from './aerospace/dispatch';
@@ -29,6 +30,8 @@ import { resolvePilotConsciousnessCheck } from './damage/pilot';
 import { weaponHitKind } from './damage/specialArmor';
 import { hitEffect } from './damage/targetHeat';
 import {
+  createAmmoConsumedEvent,
+  createAmmoExplosionEvent,
   createAttackResolvedEvent,
   createComponentDestroyedEvent,
   createCriticalHitResolvedEvent,
@@ -137,12 +140,14 @@ export function emitAerospaceDamage(
       locationDestroyed: resolved.destroyedThisHit,
       aerospaceState: resolved.state,
       aerospaceEvents: resolved.events,
+      edge: resolved.edge,
     }),
   );
-  let { unit } = params;
+  let unit = params.unit && { ...params.unit, ...pointsLeft(resolved.edge) };
   let killed = false;
   let sinks = 0;
   for (const critical of resolved.criticals) {
+    emitAmmoBlast(critical, params.unitId, output);
     emitLostParts(critical, { ...params, unit }, output, sinks);
     if (critical.category === 'heatSink') sinks += 1;
     if (critical.pilotHit === undefined || unit === undefined) continue;
@@ -157,6 +162,50 @@ export function emitAerospaceDamage(
   }
   if (resolved.destroyedThisHit) return 'damage';
   return killed ? 'pilot_death' : undefined;
+}
+
+/** The pilot's points after Edge was spent on the hit. */
+function pointsLeft(
+  edge: IAerospaceDamageResult['edge'],
+): Pick<IUnitGameState, 'edgePointsRemaining'> {
+  return edge ? { edgePointsRemaining: edge.edgePointsRemaining } : {};
+}
+
+/** The bin of a struck gun blows up and is empty. */
+function emitAmmoBlast(
+  { ammunition }: IAerospaceCriticalResult,
+  unitId: string,
+  output: INativeHitEventWriter,
+): void {
+  if (!ammunition) return;
+  const { binId, damagePerRound, location, remainingRounds, weaponType } =
+    ammunition;
+  output.emit(
+    createAmmoExplosionEvent({
+      gameId: output.gameId,
+      sequence: output.nextSequence,
+      turn: output.turn,
+      phase: GamePhase.WeaponAttack,
+      unitId,
+      location,
+      damage: remainingRounds * (damagePerRound ?? 1),
+      source: 'CritInduced',
+      options: { binId, weaponType, roundsDestroyed: remainingRounds },
+    }),
+  );
+  output.emit(
+    createAmmoConsumedEvent(
+      output.gameId,
+      output.nextSequence,
+      output.turn,
+      GamePhase.WeaponAttack,
+      unitId,
+      binId,
+      weaponType,
+      remainingRounds,
+      0,
+    ),
+  );
 }
 
 /**

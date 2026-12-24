@@ -1679,6 +1679,7 @@
   "packages/engine/src/utils/gameplay/__tests__/wirePilotingSkillRolls.phaseLoop.test.ts",
   "packages/engine/src/utils/gameplay/__tests__/wirePilotingSkillRolls.smoke.test.ts",
   "packages/engine/src/utils/gameplay/__tests__/wireRealWeaponData.smoke.test.ts",
+  "packages/engine/src/utils/gameplay/aerospace/__tests__/aircraftEdge.test.ts",
   "packages/engine/src/utils/gameplay/aerospace/__tests__/bombs.test.ts",
   "packages/engine/src/utils/gameplay/aerospace/__tests__/controlRoll.test.ts",
   "packages/engine/src/utils/gameplay/aerospace/__tests__/criticalHits.test.ts",

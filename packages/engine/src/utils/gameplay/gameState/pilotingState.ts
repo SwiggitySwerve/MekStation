@@ -75,6 +75,9 @@ export function applyPSRResolved(
       const { state } = resolved.combatState;
       return {
         ...resolved,
+        ...(payload.edgePointsRemaining !== undefined
+          ? { edgePointsRemaining: payload.edgePointsRemaining }
+          : {}),
         combatState: {
           kind: 'aero' as const,
           state: {
