@@ -89,5 +89,19 @@
       "studio:strip-unresolved:Left Arm:front:0/1"
     ],
     "why": "The print names no version. The long right arm barrel comes off leaving a closed face, and of the two printed left arm lenses the upper socket gets a flat cap and the lower one an armor plate."
+  },
+  "warhammer-whm-6r": {
+    "sourceHash": "2fda68e083fcdf949bafea648491f999ea2ed0deb396b46a471e172b79df7e19",
+    "notes": [
+      "board:source-chest-housings: Two measured collars. Weapon placement is provisional.",
+      "studio:source-chest-housings: Two measured collars. Weapon placement is provisional.",
+      "strip-unlabeled:warhammer-primitive",
+      "strip-paired:3/9",
+      "board:strip-unresolved:Left Torso:front:0/3",
+      "board:strip-unresolved:Right Torso:front:0/3",
+      "studio:strip-unresolved:Left Torso:front:0/3",
+      "studio:strip-unresolved:Right Torso:front:0/3"
+    ],
+    "why": "The print names no version and shows only two of the six small torso guns, as short chest barrels. Those, both arm guns and the shoulder launcher come off leaving flat closed faces."
   }
 }

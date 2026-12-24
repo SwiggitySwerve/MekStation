@@ -8,6 +8,7 @@
   "seats": [
     {
       "id": "ct-front",
+      "coveredLengths": ["lt-front-4", "rt-front-5"],
       "section": "center-torso",
       "location": "Center Torso",
       "facing": "front",
@@ -381,6 +382,7 @@
     },
     {
       "id": "lt-front",
+      "coveredLengths": ["lt-front-4", "rt-front-5"],
       "section": "left-torso",
       "location": "Left Torso",
       "facing": "front",
@@ -965,6 +967,7 @@
     },
     {
       "id": "rt-front-2",
+      "coveredLengths": ["lt-front-4", "rt-front-5"],
       "section": "right-torso",
       "location": "Right Torso",
       "facing": "front",
