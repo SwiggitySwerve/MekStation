@@ -26,11 +26,17 @@ import {
 import { hexEquals } from '@/utils/gameplay/hexMath';
 
 import type { IGameplayLayoutViewProps } from '../GameplayLayout.render';
+import type { IMapPin, IMapPins } from '../HexMapDisplay/MapPins';
 import type { IMapMenuRequest } from '../HexMapDisplay/useMapMenuTrigger';
 import type { TacticalCommandDispatcher } from '../TacticalActionDock/TacticalActionDock.dispatch';
 import type { IBattlePanels } from './useBattlePanels';
 
 import { isTokenVisibleToViewer } from '../fogVisibility';
+import {
+  MAP_PIN_NAME_LENGTH,
+  MapPinsContext,
+  useMapPins,
+} from '../HexMapDisplay/MapPins';
 import { isAmmoDumpCommand } from '../TacticalActionDock/commands/facingCommands';
 import { MOVEMENT_CANCEL_COMMAND } from '../TacticalActionDock/commands/movementCommands';
 import { useBattleSurface } from './BattleSurface';
@@ -41,6 +47,8 @@ export interface IMapMenuItem {
   readonly label: string;
   readonly detail?: string;
   readonly run: () => void;
+  /** The item opens a question in the menu's place. */
+  readonly keepOpen?: boolean;
 }
 
 interface IMapMenu {
@@ -73,7 +81,7 @@ function MenuItem({
       data-menu-order={item.id}
       onClick={() => {
         item.run();
-        close();
+        if (!item.keepOpen) close();
       }}
     >
       <span>{item.label}</span>
@@ -223,6 +231,66 @@ function useBoardItems(
   return { orders, look };
 }
 
+/** What the menu offers for the player's own pin on its hex. */
+function pinItems(
+  pins: IMapPins,
+  pin: IMapPin | undefined,
+  request: IMapMenuRequest,
+  name: () => void,
+): readonly IMapMenuItem[] {
+  const naming = { id: 'pin', keepOpen: true, run: name };
+  if (!pin) return [{ ...naming, label: 'Pin This Hex' }];
+  return [
+    { ...naming, label: pin.name ? 'Rename Pin' : 'Name Pin' },
+    {
+      id: 'remove-pin',
+      label: 'Remove Pin',
+      detail: pin.name,
+      run: () => pins.remove(request.hex),
+    },
+  ];
+}
+
+/** Asks for the pin's name in the menu's place; an empty one is fine. */
+function PinForm({
+  pin,
+  onPlace,
+  close,
+}: {
+  readonly pin: IMapPin | undefined;
+  readonly onPlace: (name: string) => void;
+  readonly close: () => void;
+}): React.ReactElement {
+  const [name, setName] = useState(pin?.name ?? '');
+  return (
+    <form
+      className={styles.naming}
+      onSubmit={(event) => {
+        event.preventDefault();
+        onPlace(name);
+        close();
+      }}
+    >
+      <label>
+        Pin Name (Optional)
+        <input
+          autoFocus
+          type="text"
+          autoComplete="off"
+          enterKeyHint="done"
+          maxLength={MAP_PIN_NAME_LENGTH}
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+        />
+      </label>
+      <button type="button" onClick={close}>
+        Cancel
+      </button>
+      <button type="submit">{pin ? 'Save Pin' : 'Place Pin'}</button>
+    </form>
+  );
+}
+
 const itemsOf = (menu: HTMLElement): HTMLButtonElement[] =>
   Array.from(menu.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'));
 
@@ -241,17 +309,28 @@ export function MapMenuProvider({
   const [shown, setShown] = useState<{
     readonly request: IMapMenuRequest;
     readonly moment: string;
+    /** The menu asks for the name of the hex's pin instead. */
+    readonly naming?: boolean;
   } | null>(null);
   const [orders, setOrders] = useState<HTMLDivElement | null>(null);
   const root = useRef<HTMLDivElement | null>(null);
   // The menu belongs to one activation, and to a board that can be seen.
   const moment = [session.id, turn, phase, queue.activeUnitId].join('/');
   const request =
-    shown?.moment === moment &&
+    shown &&
+    // A name being typed outlasts another unit's turn.
+    (shown.moment === moment || shown.naming) &&
     !view.serverBattle?.paused &&
     !view.controls.view3d.active
       ? shown.request
       : null;
+  const naming = request !== null && shown?.naming === true;
+  const pins = useMapPins(
+    session.id,
+    view.serverBattle?.viewerId ?? playerSide,
+  );
+  const pin =
+    request && pins.pins.find(({ hex }) => hexEquals(hex, request.hex));
   const token = request?.unitId
     ? view.tokens.find(({ unitId }) => unitId === request.unitId)
     : undefined;
@@ -301,7 +380,7 @@ export function MapMenuProvider({
       Math.max(8, Math.min(at, room - size - 8));
     node.style.left = `${fit(request.x, width, window.innerWidth)}px`;
     node.style.top = `${fit(request.y, height, window.innerHeight)}px`;
-  }, [request, orders]);
+  }, [request, orders, naming]);
   useEffect(() => {
     if (request && root.current)
       itemsOf(root.current)[0]?.focus({ preventScroll: true });
@@ -314,7 +393,10 @@ export function MapMenuProvider({
       )
         setShown(null);
     };
-    const drop = (): void => setShown(null);
+    // A phone's keyboard resizes the window under the name being typed.
+    const drop = (): void => {
+      if (!naming) setShown(null);
+    };
     document.addEventListener('pointerdown', dismiss, true);
     document.addEventListener('wheel', dismiss, true);
     window.addEventListener('resize', drop);
@@ -325,7 +407,7 @@ export function MapMenuProvider({
       window.removeEventListener('resize', drop);
       window.removeEventListener('blur', drop);
     };
-  }, [request]);
+  }, [request, naming]);
 
   // A DOM listener: the orders placed here by `MapMenuOrders` send their React
   // events to the composer that owns them, not to this menu.
@@ -333,6 +415,12 @@ export function MapMenuProvider({
     const node = root.current;
     if (!node || !request) return;
     const onKeyDown = (event: KeyboardEvent): void => {
+      if (naming) {
+        // Typing must not reach the board's shortcuts.
+        event.stopPropagation();
+        if (event.key === 'Escape') close();
+        return;
+      }
       const items = itemsOf(node);
       const at = items.findIndex((item) => item === document.activeElement);
       const to: Record<string, number> = {
@@ -349,7 +437,7 @@ export function MapMenuProvider({
     };
     node.addEventListener('keydown', onKeyDown);
     return () => node.removeEventListener('keydown', onKeyDown);
-  }, [request, close]);
+  }, [request, naming, close]);
 
   const title = token
     ? visible
@@ -360,12 +448,12 @@ export function MapMenuProvider({
       : '';
   return (
     <MapMenuContext.Provider value={surface ? menu : null}>
-      {children}
+      <MapPinsContext.Provider value={pins}>{children}</MapPinsContext.Provider>
       {request && (
         <div
           ref={root}
-          role="menu"
-          aria-label={`Orders for ${title}`}
+          role={naming ? 'dialog' : 'menu'}
+          aria-label={`${naming ? 'Pin on' : 'Orders for'} ${title}`}
           className={styles.menu}
           data-testid="map-menu"
           data-map-menu=""
@@ -375,14 +463,29 @@ export function MapMenuProvider({
           onContextMenu={(event) => event.preventDefault()}
         >
           <p role="presentation">{title}</p>
-          {boardOrders.map((item) => (
-            <MenuItem key={item.id} item={item} close={close} />
-          ))}
-          <div role="presentation" ref={setOrders} />
-          <hr />
-          {look.map((item) => (
-            <MenuItem key={item.id} item={item} close={close} />
-          ))}
+          {naming ? (
+            <PinForm
+              pin={pin ?? undefined}
+              close={close}
+              onPlace={(name) => pins.place(request.hex, name)}
+            />
+          ) : (
+            <>
+              {boardOrders.map((item) => (
+                <MenuItem key={item.id} item={item} close={close} />
+              ))}
+              <div role="presentation" ref={setOrders} />
+              <hr />
+              {[
+                ...look,
+                ...pinItems(pins, pin ?? undefined, request, () =>
+                  setShown((now) => now && { ...now, naming: true }),
+                ),
+              ].map((item) => (
+                <MenuItem key={item.id} item={item} close={close} />
+              ))}
+            </>
+          )}
         </div>
       )}
     </MapMenuContext.Provider>

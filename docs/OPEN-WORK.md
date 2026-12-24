@@ -114,7 +114,7 @@ Take an item off when it is built. Add one when you leave something undone.
 - **Cruise missiles do no damage.** They keep damage 0 until artillery is built.
 - **Introduction years differ from MegaMek.** 137 of the 275 items that both technologies may use state another first year than MegaMek on at least one side, for example AC/2 ammunition 2300 (MegaMek 2290), the Long Tom cannon's ammunition 3079 (3012) and the flamer 2100 (1950). The light battle armor machine gun says 3060, where MegaMek has 3068. The year decides what a design of a given year may carry. _Where:_ `public/data/equipment/official/`, `scripts/equipment-catalog/shared-tech-base.mjs`.
 - **Melee and movement in the simulator resolve one unit at a time.** Only its weapon phase resolves together, as MegaMek does.
-- **Your own pins on the map.** A player cannot mark a hex. _Where:_ a layer in `src/components/gameplay/HexMapDisplay/`, placed from the orders menu (`compactBattle/MapMenu.tsx`).
+- **Your own pins in the 3D view.** A player's pins are drawn on the map, not in the opt-in 3D view, which has no orders menu either. _Where:_ `MapPins.tsx` in `src/components/gameplay/HexMapDisplay/`.
 - **Replays of solo and co-op campaign battles.** The library lists campaign battles fought through an ordinary encounter under Campaign. Battles the server runs for a solo campaign, and hosted co-op missions, are refused by the publication gate and are not saved there. PvP battles are not saved either. _Where:_ `canPublishEncounter` in `packages/server/src/services/encounter/EncounterBattleOpening.ts`.
 
 Smaller known limits are written beside the code in its `*.RULES.md` files: heat, line of sight, terrain cover, cluster weapons, ProtoMechs, vehicles, quirks and pilot status.

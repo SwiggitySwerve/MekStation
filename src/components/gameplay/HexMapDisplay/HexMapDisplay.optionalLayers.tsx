@@ -21,6 +21,7 @@ import {
   ObjectiveMarkersLayer,
   SensorRingsLayer,
 } from './HexMapDisplay.layers';
+import { MapPinsLayer } from './MapPins';
 
 type ObjectiveMarkers = Readonly<Record<string, IObjectiveMarker>>;
 
@@ -55,7 +56,7 @@ export function useLayerAvailability(
   );
 }
 
-/** Objective markers, then sensor rings, each gated by its layer. */
+/** Objective markers and sensor rings, each gated by its layer, then pins. */
 export function OptionalLayers({
   layerState,
   objectives,
@@ -81,6 +82,7 @@ export function OptionalLayers({
       {layerState.sensors.visible && (
         <SensorRingsLayer orderedTokens={orderedTokens} />
       )}
+      <MapPinsLayer />
     </>
   );
 }
