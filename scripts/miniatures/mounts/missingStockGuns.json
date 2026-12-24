@@ -482,6 +482,16 @@
       "collision: ER Large Laser (Clan) + printed-hand (Right Arm)"
     ]
   },
+  "crusader-original": {
+    "crusader-crd-3r-crael": [
+      "withheld: Claw (Left Arm)",
+      "withheld: Claw (Right Arm)"
+    ],
+    "crusader-crd-9br": [
+      "withheld: Claw (Left Arm)",
+      "withheld: Claw (Right Arm)"
+    ]
+  },
   "dart-drt-6t": {
     "dart-drt-3s": ["missing: Small Pulse Laser (Center Torso)"],
     "dart-drt-4s": ["missing: Medium Laser (Center Torso)"],

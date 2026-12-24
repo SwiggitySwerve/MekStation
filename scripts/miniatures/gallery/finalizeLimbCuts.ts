@@ -7,6 +7,7 @@ import type { GalleryTable } from './refine';
 import { archerCutLeftovers } from './archerCutLeftovers';
 import { atlasDishCuts } from './atlasDishCuts';
 import { clintHipCrownCuts } from './clintHipCrownCuts';
+import { crusaderCuts, crusaderSeats } from './crusaderCuts';
 import { cyclopsCuts } from './cyclopsCuts';
 import { dervishTorsoCuts } from './dervishTorsoCuts';
 import { jagermechTorsoCuts } from './jagermechTorsoCuts';
@@ -69,10 +70,11 @@ export function finalizeLimbCuts(
     jagermechWaistTrim,
     dervishTorsoCuts,
     cyclopsCuts,
+    crusaderCuts,
   ])
     cuts = adjust(table.chassisId, surfaces, cuts);
   if (cuts === original) return { table, sectionIssues, adjustedCuts };
-  const final = { ...table, sectionCuts: cuts };
+  const final = crusaderSeats({ ...table, sectionCuts: cuts });
   const changed = new Set(adjustedCuts);
   for (const cut of cuts) if (!original.includes(cut)) changed.add(cut.section);
   for (const cut of original) if (!cuts.includes(cut)) changed.add(cut.section);

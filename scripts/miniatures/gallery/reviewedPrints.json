@@ -40,6 +40,11 @@
     ],
     "why": "The print has a torso laser port on the right where the unit file has the laser on the left, and the stripped body keeps it as a closed blank box, with the arm muzzle and the center port closed flat."
   },
+  "crusader-crd-3r": {
+    "sourceHash": "c42219afff9f744c9f93b1f9d49b646769554852a6a075f38ddbbce89b5b5952",
+    "notes": ["strip-unlabeled:crusader-original", "strip-paired:0/8"],
+    "why": "The Crusader is built without guns. Its forearm drums and hip pods end in flat closed faces, so there is no barrel or rack to remove."
+  },
   "dervish-dv-6m": {
     "sourceHash": "6d5d0b25cdb32d69b98ea23d1c0fc2bc3dd3a0a3b2f6b62af2680b338a7f292d",
     "notes": [

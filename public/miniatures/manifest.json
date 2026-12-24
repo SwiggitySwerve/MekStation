@@ -1227,6 +1227,13 @@
       "listing": "https://www.thingiverse.com/thing:3967995",
       "license": "https://creativecommons.org/licenses/by/4.0/",
       "note": "Daniel Graham (Dridge) describes this Hornet as a scratch build in Microsoft 3D Builder. Converted from the complete 10 mm print."
+    },
+    "crusader-original": {
+      "title": "Crusader (original design)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "Original model built in code for MekStation."
     }
   },
   "bodies": [
@@ -5495,6 +5502,66 @@
           "thumbnail": {
             "sha256": "59b503833e59cd19aab88f7f7b114d38e6f192991724c95d57b582ad64a6a01f",
             "bytes": 20614
+          }
+        }
+      ]
+    },
+    {
+      "referenceId": "crusader-crd-3r",
+      "chassis": "Crusader",
+      "tonnage": 65,
+      "variantIds": [
+        "crusader-crd-10s",
+        "crusader-crd-2r",
+        "crusader-crd-3d",
+        "crusader-crd-3k",
+        "crusader-crd-3l",
+        "crusader-crd-3r",
+        "crusader-crd-3r-bear",
+        "crusader-crd-3r-crael",
+        "crusader-crd-4br",
+        "crusader-crd-4d",
+        "crusader-crd-4k",
+        "crusader-crd-4l",
+        "crusader-crd-5k",
+        "crusader-crd-5m",
+        "crusader-crd-5s",
+        "crusader-crd-6d",
+        "crusader-crd-6m",
+        "crusader-crd-6t",
+        "crusader-crd-7d",
+        "crusader-crd-7l",
+        "crusader-crd-7m",
+        "crusader-crd-7m2",
+        "crusader-crd-7w",
+        "crusader-crd-8l",
+        "crusader-crd-8r",
+        "crusader-crd-8s",
+        "crusader-crd-9br",
+        "crusader-crd-9r",
+        "crusader-crd-9s"
+      ],
+      "defaultModel": "crusader-original",
+      "models": [
+        {
+          "id": "crusader-original",
+          "name": "Original",
+          "source": "crusader-original",
+          "original": "Crusader-CRD-3R.stl",
+          "sourceHash": "c42219afff9f744c9f93b1f9d49b646769554852a6a075f38ddbbce89b5b5952",
+          "board": {
+            "sha256": "2f66a7105f50c9e769f142acd942b9f1c95ea806268a1c8e20a3dc4a4b7f23e2",
+            "bytes": 451556,
+            "triangles": 8778
+          },
+          "studio": {
+            "sha256": "b7e9aa599c9f116d4ba4815c661414f7f623e13c21b8f71a664803c65b9d5962",
+            "bytes": 1626152,
+            "triangles": 41998
+          },
+          "thumbnail": {
+            "sha256": "84012b9d3a8b799a7bcdd9ba63a64c18c60cda7502287e66a03339bfe7e69765",
+            "bytes": 17690
           }
         }
       ]
