@@ -2965,6 +2965,7 @@
   "scripts/miniatures/__tests__/galleryPairedJacket.test.ts",
   "scripts/miniatures/__tests__/galleryPairedLenses.test.ts",
   "scripts/miniatures/__tests__/galleryPairedTools.test.ts",
+  "scripts/miniatures/__tests__/galleryPantherGuns.test.ts",
   "scripts/miniatures/__tests__/galleryParallelArmBarrels.test.ts",
   "scripts/miniatures/__tests__/galleryParallelLip.test.ts",
   "scripts/miniatures/__tests__/galleryPieceEvidence.test.ts",

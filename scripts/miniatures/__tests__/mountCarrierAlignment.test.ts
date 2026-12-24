@@ -461,8 +461,8 @@ describe.each(LEVELS)('carrier alignment at %s detail', (level) => {
     );
     expect(bounds[0].lo[0] + bounds[0].hi[0]).toBeLessThan(0);
     expect((bounds[1].lo[0] + bounds[1].hi[0]) / 2).toBeCloseTo(0.6, 2);
-    // At table size the two cross, so the assembler builds the launcher and
-    // lists the laser.
+    // The isolated plate can take only the launcher. The full Panther
+    // carries the laser above it (galleryPantherGuns.test.ts).
     expect(crosses(meshTree(a.weapons[0]), meshTree(a.weapons[1]))).toBe(true);
     for (const names of [
       ['Medium Pulse Laser', 'Streak SRM 4'],
@@ -474,12 +474,6 @@ describe.each(LEVELS)('carrier alignment at %s detail', (level) => {
         String(names.indexOf('Medium Pulse Laser')),
       ]);
     }
-    expectListed(
-      panther,
-      'Medium Pulse Laser',
-      seat.location,
-      'panther-pnt-12a',
-    );
     // Compare the actual face and emitter vertices to the stock recipe,
     // including depth, at the table size.
     const recipe = recipes.find((r) => r.body.id === panther)!;
@@ -511,8 +505,7 @@ describe.each(LEVELS)('carrier alignment at %s detail', (level) => {
       PANTHER,
     );
     expect(weapons).toHaveLength(2);
-    // At table size the two faces cross, so the assembler builds one and
-    // lists the other.
+    // Only the first fits on this plate. The other needs the upper mount.
     expect(crosses(meshTree(weapons[0]), meshTree(weapons[1]))).toBe(true);
     const built = onPoint(
       panther,
@@ -523,7 +516,6 @@ describe.each(LEVELS)('carrier alignment at %s detail', (level) => {
     );
     expect(built.placements.map((p) => p.style)).toEqual([STREAK]);
     expect(built.leftOff).toEqual(['1']);
-    expectListed(panther, 'Streak SRM 4', seat.location, 'panther-pnt-16k');
     // Each face is half of the recipe's split plate, its tubes at the table
     // size, centred below the seeker heads.
     const both = facePlate('centre-streak4x2-tubes');
