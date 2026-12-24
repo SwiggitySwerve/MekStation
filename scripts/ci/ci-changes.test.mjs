@@ -351,7 +351,6 @@ test('each packaging input turns the packaging gate on', () => {
     'desktop/tsconfig.test.json',
     'desktop/electron/main.ts',
     'desktop/scripts/rebuild-next-standalone.js',
-    'desktop/scripts/electron-native-cache.js',
     'desktop/scripts/electron-native-modules.js',
     'desktop/scripts/electron-builder/afterPack.js',
     'desktop/scripts/linux/after-install.sh',

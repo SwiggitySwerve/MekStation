@@ -3,6 +3,8 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 
+import { nativeModules } from '../../desktop/scripts/electron-native-modules';
+
 const repoRoot = path.resolve(__dirname, '..', '..');
 const NODE = process.execPath;
 const SCRIPT_PATH = path.resolve(
@@ -232,6 +234,8 @@ describe('hydrate-next-standalone-multiplayer-server', () => {
       {
         name: 'native-library',
         main: 'index.cjs',
+        // As better-sqlite3 has since version 13: one file for every import.
+        exports: { '.': './index.cjs', './linux-x64': './linux-x64.cjs' },
       },
       {
         'binding.gyp': '{}',
@@ -918,7 +922,9 @@ describe('standalone deployment contents', () => {
       },
       {
         'lib/index.cjs': 'module.exports = 42;',
-        'build/Release/better_sqlite3.node': 'native binding',
+        [nativeModules[0].runtimeBinding]: 'native binding',
+        'prebuilds/other-platform.node': 'foreign binding',
+        'build/Release/better_sqlite3.node': 'local compile',
         'deps/sqlite3.c': 'native build source',
         'src/database.cc': 'native build source',
         'README.md': 'development documentation',
@@ -931,6 +937,8 @@ describe('standalone deployment contents', () => {
       trace,
       'src/__tests__/fixture.json',
       '.next/static/chunks/app.js.map',
+      'node_modules/better-sqlite3/prebuilds/other-platform.node',
+      'node_modules/better-sqlite3/build',
       'node_modules/better-sqlite3/deps/sqlite3.c',
       'node_modules/better-sqlite3/src/database.cc',
     ])
@@ -953,7 +961,8 @@ describe('standalone deployment contents', () => {
       fs.existsSync(
         path.join(
           image,
-          'node_modules/better-sqlite3/build/Release/better_sqlite3.node',
+          'node_modules/better-sqlite3',
+          nativeModules[0].runtimeBinding,
         ),
       ),
     ).toBe(true);
