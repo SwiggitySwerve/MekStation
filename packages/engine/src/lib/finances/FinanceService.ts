@@ -99,7 +99,7 @@ export function recordTransaction(
  *
  * @example
  * const balance = getBalance(finances);
- * logger.debug(balance.format()); // "1,000,000.00 C-bills"
+ * logger.debug(balance.format()); // "1,000,000 C-bills"
  */
 export function getBalance(finances: IFinances): Money {
   return finances.transactions.reduce((balance, transaction) => {

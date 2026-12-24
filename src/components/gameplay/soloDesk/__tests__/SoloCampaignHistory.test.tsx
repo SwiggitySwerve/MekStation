@@ -142,10 +142,10 @@ describe('SoloCampaignHistory', () => {
       />,
     );
     const draw = missionRow('Mission a');
-    expect(draw).toHaveTextContent(/Draw · Ended on turn 3(?!\d)/);
+    expect(draw).toHaveTextContent(/^Draw Mission a Ended on turn 3(?!\d)/);
     expect(draw).not.toHaveTextContent(/\d turns?\b/);
     const first = missionRow('Mission b');
-    expect(first).toHaveTextContent(/Victory · Ended on turn 1(?!\d)/);
+    expect(first).toHaveTextContent(/^Victory Mission b Ended on turn 1(?!\d)/);
     expect(
       within(first).getByRole('button', { name: 'Replay Mission b' }),
     ).toBeEnabled();
@@ -225,7 +225,7 @@ describe('SoloCampaignHistory', () => {
       />,
     );
     const row = missionRow('Mission a');
-    expect(row).toHaveTextContent(/^Mission aVictory/);
+    expect(row).toHaveTextContent(/^Victory Mission a/);
     expect(row).not.toHaveTextContent('turn');
     const item = within(row).getByRole('listitem');
     expect(item).toHaveTextContent('Locust LCT-1V · vaporised');

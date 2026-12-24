@@ -11,6 +11,8 @@ import React from 'react';
 
 import type { IViewerHistoryLineage } from '@/lib/multiplayer/server/history/ViewerHistoryLineage';
 
+import { LogRow } from '@/components/ui/Log';
+
 export interface MatchHistoryLineageProps {
   readonly lineage: IViewerHistoryLineage;
 }
@@ -19,26 +21,28 @@ export function MatchHistoryLineage({
   lineage,
 }: MatchHistoryLineageProps): React.ReactElement {
   return (
-    <ol
-      data-testid="match-history-lineage"
-      className="text-text-theme-primary space-y-1 text-sm"
-    >
+    <ol data-testid="match-history-lineage">
       {lineage.transitions.map((transition) => (
         <li
           key={`${transition.fromBranchId}:${transition.toBranchId}:${transition.supersededAt}`}
           data-testid="match-history-lineage-transition"
         >
-          <span>
-            {transition.fromBranchId} → {transition.toBranchId}
-          </span>
-          <span> cutoff {transition.baseRevision}</span>
-          <span> {transition.invalidatedArtifacts.length} artifacts</span>
-          {'reason' in transition ? (
-            <span data-testid="match-history-lineage-reason">
-              {' '}
-              {transition.reason}
-            </span>
-          ) : null}
+          <LogRow
+            icon="undo"
+            iconClassName="text-amber-400"
+            text={`${transition.fromBranchId} → ${transition.toBranchId}`}
+            detail={
+              'reason' in transition && (
+                <span
+                  className="text-text-theme-secondary"
+                  data-testid="match-history-lineage-reason"
+                >
+                  {transition.reason}
+                </span>
+              )
+            }
+            result={`cutoff ${transition.baseRevision} · ${transition.invalidatedArtifacts.length} artifacts`}
+          />
         </li>
       ))}
     </ol>

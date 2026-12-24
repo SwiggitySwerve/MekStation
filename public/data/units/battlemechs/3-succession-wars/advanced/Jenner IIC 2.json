@@ -5,7 +5,7 @@
   "unitType": "BattleMech",
   "configuration": "Biped",
   "techBase": "CLAN",
-  "rulesLevel": "ADVANCED",
+  "rulesLevel": "STANDARD",
   "era": "SUCCESSION_WARS",
   "year": 3044,
   "tonnage": 35,

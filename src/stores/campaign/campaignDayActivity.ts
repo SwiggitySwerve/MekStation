@@ -5,6 +5,7 @@ import type { IDayEvent } from '@/lib/campaign/dayPipeline';
 import type { ICampaign } from '@/types/campaign/Campaign';
 
 import { campaignDaysBetween } from '@/lib/campaign/campaignCalendar';
+import { formatCBills } from '@/types/campaign/Money';
 
 import type { CampaignGet, CampaignStore } from './useCampaignStore.types';
 
@@ -94,7 +95,7 @@ function emitDailyCostEntry(
     category: 'finances',
     timestamp,
     campaignDay: dayNumber,
-    message: `Daily costs: ${totalAmount.toLocaleString()} C-bills`,
+    message: `Daily costs: ${formatCBills(totalAmount)}`,
     payload: {
       event: 'daily-costs',
       amount: -totalAmount,

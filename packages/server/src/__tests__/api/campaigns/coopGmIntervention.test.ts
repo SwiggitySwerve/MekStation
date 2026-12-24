@@ -46,7 +46,7 @@ import {
 const MATCH_ID = 'match-u92';
 const HOST = 'pid_host';
 const GUEST = 'pid_guest';
-const SUMMARY = 'Merchant charge corrected by +2,500.00 C-bills.';
+const SUMMARY = 'Merchant charge corrected by +2,500 C-bills.';
 
 const measurements: Record<string, unknown> = {};
 
@@ -279,7 +279,7 @@ describe('U92 ApplyGmIntervention through the live co-op host', () => {
         HOST,
         'gm-debit-1',
         -1500,
-        'Duplicate refund reversed by -1,500.00 C-bills.',
+        'Duplicate refund reversed by -1,500 C-bills.',
       ),
     );
     await until(() => fundsFrames(guest, g0) >= 1);
@@ -310,7 +310,7 @@ describe('U92 ApplyGmIntervention through the live co-op host', () => {
         sequence: expect.any(Number),
         payload: {
           delta: -1500,
-          reason: 'Duplicate refund reversed by -1,500.00 C-bills.',
+          reason: 'Duplicate refund reversed by -1,500 C-bills.',
           balance: before - 1500,
         },
       },

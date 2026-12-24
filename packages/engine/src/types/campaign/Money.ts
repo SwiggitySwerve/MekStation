@@ -5,6 +5,28 @@
  */
 
 /**
+ * A C-bill amount as a player sees it: whole C-bills, never a fraction. The
+ * amount behind it stays exact. The locale is fixed, so that a text does not
+ * depend on the computer that writes it.
+ */
+export function wholeCBills(amount: number): string {
+  // `+ 0` turns the -0 of a small negative amount into 0.
+  return (Math.round(amount) + 0).toLocaleString('en-US');
+}
+
+/** The same with its unit: "1,235 C-bills". */
+export function formatCBills(amount: number): string {
+  return `${wholeCBills(amount)} C-bills`;
+}
+
+/** A text saved before amounts were shown whole: "2,500.00 C-bills" in it. */
+export function withWholeCBills(text: string): string {
+  return text.replace(/-?[\d,]+\.\d+(?= C-bills)/g, (amount) =>
+    wholeCBills(Number(amount.replaceAll(',', ''))),
+  );
+}
+
+/**
  * Immutable Money class
  * All operations return new Money instances
  * Internal storage is in cents (1 C-bill = 100 cents)
@@ -69,11 +91,7 @@ export class Money {
   }
 
   format(): string {
-    const formatted = this.amount.toLocaleString('en-US', {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    });
-    return `${formatted} C-bills`;
+    return formatCBills(this.amount);
   }
 
   isZero(): boolean {

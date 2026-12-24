@@ -221,16 +221,20 @@ describe('ConventionalFighterUnitHandler', () => {
         expect(result.data?.unit?.bombCapacity).toBe(0);
       });
 
-      it('should detect bomb in lowercase', () => {
+      // MiscType.java:12413-12419 registers only "Bomb Bay"; lookup ignores case
+      // (EquipmentType.java:880).
+      it.each([
+        ['bomb bay', true],
+        ['Bombast Laser', false],
+        ['bomb rack', false],
+      ])('reads %s as a bomb bay: %s', (name, expected) => {
         const doc = createMockBlkDocument({
-          equipmentByLocation: {
-            'Fuselage Equipment': ['bomb rack'],
-          },
+          equipmentByLocation: { 'Nose Equipment': [name] },
         });
         const result = handler.parse(doc);
 
         expect(result.success).toBe(true);
-        expect(result.data?.unit?.hasBombBay).toBe(true);
+        expect(result.data?.unit?.hasBombBay).toBe(expected);
       });
     });
 

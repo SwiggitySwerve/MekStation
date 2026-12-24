@@ -36,6 +36,7 @@ import {
   computeTurretWeight,
   isSponsonMechanismPayload,
   isVehicleMechanismMountId,
+  turretRoundsToKilogram,
 } from './turret';
 import {
   applyVehicleDumperWeights,
@@ -309,7 +310,11 @@ export function computeSupportPayloadWeights(
       : computePowerAmplifierWeight(sum((m) => m.energy)); // TestSupportVehicle.java:871-901
   const turret = (location: string) => {
     const weight = sum((m) => !m.ammo && m.location === location);
-    return computeTurretWeight(TurretType.SINGLE, weight, small);
+    return computeTurretWeight(
+      TurretType.SINGLE,
+      weight,
+      turretRoundsToKilogram(location, small),
+    );
   };
   const misc = turret('Turret') + turret('Turret 2'); // TestTank.java:178-235; SV :837-854
   return {

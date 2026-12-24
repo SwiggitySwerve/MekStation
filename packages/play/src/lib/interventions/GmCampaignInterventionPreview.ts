@@ -12,6 +12,7 @@ import type {
 } from '@/types/interventions';
 
 import { completeRepairTicket } from '@/lib/campaign/repair/repairTicketLifecycle';
+import { formatCBills } from '@/types/campaign/Money';
 import { TransactionType } from '@/types/campaign/Transaction';
 
 export interface IGmCampaignProjectedEffectResult {
@@ -570,9 +571,5 @@ function isNonEmptyString(value: unknown): value is string {
 }
 
 function formatCents(amountCents: number): string {
-  const amount = amountCents / 100;
-  return `${amount.toLocaleString('en-US', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })} C-bills`;
+  return formatCBills(amountCents / 100);
 }

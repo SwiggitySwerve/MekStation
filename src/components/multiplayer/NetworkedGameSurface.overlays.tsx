@@ -18,7 +18,7 @@ import type {
 } from '@/hooks/useMultiplayerSession';
 import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 
-import { AppIcon } from '@/components/ui/AppIcon';
+import { AppIcon, Button, IconButton, Notice } from '@/components/ui';
 import { IntentNoticeKind } from '@/hooks/useMultiplayerSession';
 import { MATCH_PAUSE_MESSAGES } from '@/lib/multiplayer/matchPauseCopy';
 
@@ -37,9 +37,10 @@ export function MatchLoadingState(): React.ReactElement {
       data-testid="networked-game-loading"
       className="border-border-theme bg-surface-deep/40 flex min-h-[480px] flex-col items-center justify-center rounded-lg border p-8 text-center"
     >
-      <div
-        className="h-8 w-8 animate-spin rounded-full border-2 border-emerald-500 border-t-transparent"
-        aria-hidden="true"
+      <AppIcon
+        name="loader"
+        size="feature"
+        className="text-accent animate-spin"
       />
       <h2 className="text-text-theme-primary mt-4 text-lg font-semibold">
         Loading match…
@@ -240,14 +241,14 @@ export function ComputerTakeover({
   return (
     <div className="my-3 flex max-w-sm flex-col items-center gap-2">
       {awaited.map((seat) => (
-        <button
+        <Button
           key={seat.slotId}
           type="button"
+          variant="primary"
           onClick={() => onMarkSeatAi(seat.slotId)}
-          className="min-h-11 rounded bg-amber-700 px-4 py-2 text-sm font-medium text-white hover:bg-amber-600 focus-visible:ring-2 focus-visible:ring-amber-400 focus-visible:outline-none"
         >
           Let The Computer Play For {seat.occupant?.displayName}
-        </button>
+        </Button>
       ))}
       <p className="text-text-theme-secondary text-xs">
         The computer keeps the seat for the rest of the battle.
@@ -321,46 +322,35 @@ export function IntentErrorToast({
   reason,
   onDismiss,
 }: IIntentErrorToastProps): React.ReactElement {
-  if (kind !== undefined && kind !== IntentNoticeKind.Rejection) {
-    return (
-      <div
-        data-testid="intent-notice-toast"
-        role="status"
-        className="flex items-center justify-between gap-3 rounded border border-amber-700/60 bg-amber-900/20 px-3 py-1 text-sm text-amber-200"
-      >
-        <span className="py-2">{reason}</span>
-        {/* 44px touch target (WCAG 2.5.5) around the inline glyph. */}
-        <button
-          type="button"
-          onClick={onDismiss}
-          aria-label="Dismiss notice"
-          className="-my-1 -mr-2 inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded text-amber-300 hover:bg-amber-900/40 hover:text-amber-100 focus-visible:ring-2 focus-visible:ring-amber-400 focus-visible:outline-none"
-        >
-          <AppIcon name="close" size="inline" />
-        </button>
-      </div>
-    );
-  }
+  const informational =
+    kind !== undefined && kind !== IntentNoticeKind.Rejection;
   return (
-    <div
-      data-testid="intent-error-toast"
-      role="alert"
-      className="flex items-center justify-between gap-3 rounded border border-rose-700 bg-rose-900/30 px-3 py-1 text-sm text-rose-200"
+    <Notice
+      tone={informational ? 'warning' : 'error'}
+      data-testid={informational ? 'intent-notice-toast' : 'intent-error-toast'}
+      className="!py-1"
+      action={
+        <IconButton
+          icon="close"
+          iconSize="inline"
+          label={informational ? 'Dismiss notice' : 'Dismiss rejected action'}
+          onClick={onDismiss}
+          // 44px touch target (WCAG 2.5.5) with any pointer.
+          className="-my-1 -mr-2 min-h-11 min-w-11"
+        />
+      }
     >
-      <span className="py-2">
-        Action rejected
-        {code ? ` (${code})` : ''}
-        {reason ? `: ${reason}` : '.'}
+      <span>
+        {informational ? (
+          reason
+        ) : (
+          <>
+            Action rejected
+            {code ? ` (${code})` : ''}
+            {reason ? `: ${reason}` : '.'}
+          </>
+        )}
       </span>
-      {/* 44px touch target (WCAG 2.5.5) around the inline glyph. */}
-      <button
-        type="button"
-        onClick={onDismiss}
-        aria-label="Dismiss rejected action"
-        className="-my-1 -mr-2 inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded text-rose-300 hover:bg-rose-900/40 hover:text-rose-100 focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:outline-none"
-      >
-        <AppIcon name="close" size="inline" />
-      </button>
-    </div>
+    </Notice>
   );
 }

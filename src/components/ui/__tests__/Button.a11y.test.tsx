@@ -15,9 +15,8 @@ const VARIANTS = [
   'primary',
   'secondary',
   'ghost',
-  'pagination',
   'danger',
-  'success',
+  'danger-confirm',
 ] as const;
 
 describe('Button a11y', () => {

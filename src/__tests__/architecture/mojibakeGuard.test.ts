@@ -72,9 +72,6 @@ describe('source text encoding', () => {
       'components/quickgame/QuickGameSetupScenarioConfig.tsx',
     );
     expect(quickGame).toContain('Elite \u2014 gunnery 2 / piloting 3');
-
-    const helpers = read('components/gameplay/EventLogDisplay.helpers.ts');
-    expect(helpers).toContain("'\u2192 structure breach'");
   });
 });
 

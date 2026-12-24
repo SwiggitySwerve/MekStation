@@ -336,15 +336,6 @@ export class SmallCraftUnitHandler extends AbstractUnitTypeHandler<ISmallCraft> 
       warnings.push('Small craft has no crew assigned');
     }
 
-    // Escape capacity check
-    const totalPersonnel = unit.crew + unit.passengers;
-    const escapeCapacity = unit.escapePods * 7 + unit.lifeBoats * 6;
-    if (escapeCapacity < totalPersonnel && totalPersonnel > 0) {
-      warnings.push(
-        `Insufficient escape capacity (${escapeCapacity}) for personnel (${totalPersonnel})`,
-      );
-    }
-
     return { errors, warnings, infos };
   }
 

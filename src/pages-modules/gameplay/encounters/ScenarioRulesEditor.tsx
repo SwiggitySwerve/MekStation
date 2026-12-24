@@ -1,6 +1,6 @@
 import type { ReactElement } from 'react';
 
-import { Card } from '@/components/ui';
+import { Card, Checkbox, Input, Select } from '@/components/ui';
 import { BATTLE_SETUP_RULES } from '@/constants/scenario/battleSetupRules';
 import {
   unjudgedVictoryNote,
@@ -196,85 +196,58 @@ export function ScenarioRulesEditor({
           Scenario Rules
         </h3>
         <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-          <div>
-            <label
-              htmlFor="victory-condition-select"
-              className="text-text-theme-muted mb-1 block text-xs"
-            >
-              Primary Objective
-            </label>
-            <select
-              id="victory-condition-select"
-              data-testid="victory-condition-select"
-              className="bg-surface-base text-text-theme-primary border-border-theme w-full rounded border px-2 py-1 text-sm"
-              value={primaryType}
-              disabled={disabled}
-              onChange={(event) =>
-                emitVictoryConditions({
-                  primaryType: event.target
-                    .value as PrimaryVictoryConditionType,
-                })
-              }
-            >
-              {PRIMARY_VICTORY_OPTIONS.filter(
-                ({ type }) =>
-                  type === primaryType || unjudgedVictoryNote(type) === null,
-              ).map((option) => (
-                <option key={option.type} value={option.type}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-          </div>
+          <Select
+            label="Primary Objective"
+            variant="compact"
+            id="victory-condition-select"
+            data-testid="victory-condition-select"
+            value={primaryType}
+            disabled={disabled}
+            onChange={(event) =>
+              emitVictoryConditions({
+                primaryType: event.target.value as PrimaryVictoryConditionType,
+              })
+            }
+            options={PRIMARY_VICTORY_OPTIONS.filter(
+              ({ type }) =>
+                type === primaryType || unjudgedVictoryNote(type) === null,
+            ).map(({ type, label }) => ({ value: type, label }))}
+          />
 
-          <div>
-            <label
-              htmlFor="turn-limit-input"
-              className="text-text-theme-muted mb-1 block text-xs"
-            >
-              Max Turns
-            </label>
-            <input
-              id="turn-limit-input"
-              data-testid="turn-limit-input"
+          <Input
+            label="Max Turns"
+            variant="compact"
+            id="turn-limit-input"
+            data-testid="turn-limit-input"
+            type="number"
+            min={0}
+            max={99}
+            value={turnLimit}
+            disabled={disabled}
+            onChange={(event) =>
+              emitVictoryConditions({
+                turnLimit: clampInteger(Number(event.target.value), 0, 99),
+              })
+            }
+          />
+
+          {primaryType === VictoryConditionType.Cripple ? (
+            <Input
+              label="Cripple Threshold %"
+              variant="compact"
+              id="cripple-threshold-input"
+              data-testid="cripple-threshold-input"
               type="number"
-              min={0}
-              max={99}
-              className="bg-surface-base text-text-theme-primary border-border-theme w-full rounded border px-2 py-1 text-sm"
-              value={turnLimit}
+              min={1}
+              max={100}
+              value={threshold}
               disabled={disabled}
               onChange={(event) =>
                 emitVictoryConditions({
-                  turnLimit: clampInteger(Number(event.target.value), 0, 99),
+                  threshold: clampInteger(Number(event.target.value), 1, 100),
                 })
               }
             />
-          </div>
-
-          {primaryType === VictoryConditionType.Cripple ? (
-            <div>
-              <label
-                htmlFor="cripple-threshold-input"
-                className="text-text-theme-muted mb-1 block text-xs"
-              >
-                Cripple Threshold %
-              </label>
-              <input
-                id="cripple-threshold-input"
-                data-testid="cripple-threshold-input"
-                type="number"
-                min={1}
-                max={100}
-                className="bg-surface-base text-text-theme-primary border-border-theme w-full rounded border px-2 py-1 text-sm"
-                value={threshold}
-                disabled={disabled}
-                onChange={(event) =>
-                  emitVictoryConditions({
-                    threshold: clampInteger(Number(event.target.value), 1, 100),
-                  })
-                }
-              />
-            </div>
           ) : null}
         </div>
 
@@ -302,31 +275,25 @@ export function ScenarioRulesEditor({
 
         <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
           {SCENARIO_OPTIONAL_RULES.map((rule) => (
-            <label
+            <Checkbox
               key={rule.id}
-              className="border-border-theme-subtle bg-surface-raised/40 flex items-start gap-3 rounded border p-3"
-            >
-              <input
-                type="checkbox"
-                className="mt-1"
-                data-testid={`optional-rule-${rule.id}`}
-                checked={
-                  setByObjective(rule.id) || optionalRules.includes(rule.id)
-                }
-                disabled={disabled || setByObjective(rule.id)}
-                onChange={(event) =>
-                  toggleOptionalRule(rule.id, event.target.checked)
-                }
-              />
-              <span>
-                <span className="text-text-theme-primary block text-sm font-medium">
-                  {rule.label}
+              className="border-border-theme-subtle bg-surface-raised/40 rounded border p-3"
+              data-testid={`optional-rule-${rule.id}`}
+              checked={
+                setByObjective(rule.id) || optionalRules.includes(rule.id)
+              }
+              disabled={disabled || setByObjective(rule.id)}
+              onChange={(checked) => toggleOptionalRule(rule.id, checked)}
+              // Both lines are the name, so both are part of the label.
+              label={
+                <span>
+                  <span className="block font-medium">{rule.label}</span>
+                  <span className="text-text-theme-muted block text-xs">
+                    {rule.description}
+                  </span>
                 </span>
-                <span className="text-text-theme-muted block text-xs">
-                  {rule.description}
-                </span>
-              </span>
-            </label>
+              }
+            />
           ))}
         </div>
       </div>

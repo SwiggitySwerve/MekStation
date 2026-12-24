@@ -2,6 +2,7 @@ import Link from 'next/link';
 
 import { ReplaySpeedSelector } from '@/components/audit/replay';
 import { BattleRulesSummary } from '@/components/gameplay/campaignRules/BattleRulesSummary';
+import { Notice } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 
 import type { ReplayProjection } from './GameReplayPage.types';
@@ -32,10 +33,10 @@ export function ReplayBattleRules({
       data-testid="replay-battle-rules"
     >
       {battleRules.kind === 'unreadable' ? (
-        <p role="alert" className="text-sm text-red-400">
+        <Notice>
           The battle rules in this replay could not be read. Nothing was assumed
           in their place.
-        </p>
+        </Notice>
       ) : (
         <BattleRulesSummary
           title={BATTLE_RULES_TITLE}

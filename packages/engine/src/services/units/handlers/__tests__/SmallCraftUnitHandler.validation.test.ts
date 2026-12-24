@@ -105,7 +105,7 @@ describe('SmallCraftUnitHandler', () => {
       ).toBe(true);
     });
 
-    it('should warn for insufficient escape capacity', () => {
+    it('should not judge escape capacity, which MegaMek does not check', () => {
       const doc = createMockBlkDocument({
         crew: 10,
         passengers: 20,
@@ -118,7 +118,7 @@ describe('SmallCraftUnitHandler', () => {
       const validateResult = handler.validate(parseResult.data!.unit);
       expect(
         validateResult.warnings.some((w) => w.includes('escape capacity')),
-      ).toBe(true);
+      ).toBe(false);
     });
   });
 });

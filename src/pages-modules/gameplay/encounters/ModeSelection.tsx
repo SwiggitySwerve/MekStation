@@ -67,7 +67,7 @@ export function ModeSelection({
           >
             <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-lg bg-cyan-500/20">
               {isResolving ? (
-                <div className="h-5 w-5 animate-spin rounded-full border-2 border-cyan-400 border-t-transparent" />
+                <AppIcon name="loader" className="animate-spin text-cyan-400" />
               ) : (
                 <AppIcon name="quick" className="text-cyan-400" />
               )}

@@ -34,3 +34,22 @@ from construction checking. Regression fixtures retain original bytes from
 mm-data `50f7efef0c9f775b0258f8283525ed4f906e1985`, with source index, path, blob and
 SHA-256. These fixtures establish this loading boundary, not equipment resolution,
 engine/turret correctness, serialization/reload or BV parity.
+
+## Capital ship and Small Craft crews
+
+Escape pods and life boats cost mass (7 t each) and are not compared with the
+people aboard: `TestSmallCraft.java:429-430` and `TestAdvancedAerospace.java:491-493`
+weigh them, and no verifier checks a capacity. No verifier asks for a gravity deck
+(`TestAdvancedAerospace.java:909-927` caps count and diameter only) or has a flat
+minimum crew or a minimum WarShip tonnage.
+
+A JumpShip, WarShip or Space Station needs `ceil((crew - bay personnel) / 6)`
+officers (`TestAdvancedAerospace.java:340-342,877-880`), and every craft over 25 t
+needs quarters for its crew, passengers, marines and battle armor less bay
+personnel (`:879-899`; `TestSmallCraft.java:793-812`). Both are errors, checked in
+`utils/construction/aerospace/sourceValidation.ts`. The minimum crew
+(`TestAdvancedAerospace.java:322-333,873-876`; `TestSmallCraft.java:311-323,785-788`)
+and the DropShip and Small Craft officer count (`TestSmallCraft.java:330-332,789-792`)
+are not built: both need the gunners of `Compute.java:7547-7566`.
+
+Authority: MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587`, `common/verifier/`.

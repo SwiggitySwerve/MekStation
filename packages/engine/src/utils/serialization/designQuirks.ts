@@ -146,13 +146,16 @@ export function withDesignQuirks<T extends QuirkState>(
  * The file's weapon quirks whose weapon the unit still mounts, for the families
  * whose mounts do not carry quirks. A key is kept when any mount is that
  * weapon, by resolved catalog id or by name; its location is not checked.
+ * A battle armor mount's qualifiers (`ISBAMediumLaser:DWP`) are not part of
+ * its name: MegaMek writes a quirk under the bare internal name
+ * (BLKFile.java:836-849, MegaMek 48fcb2f64).
  */
 export function mountedWeaponQuirks(
   weaponQuirks: ICarriedQuirks['weaponQuirks'],
   mounts: readonly { readonly equipmentId: string; readonly name: string }[],
 ): ICarriedQuirks['weaponQuirks'] {
   const plain = (name: string) =>
-    name
+    itemAt(name.split(':', 1), 0)
       .replace(/^(IS|CL|Clan )/, '')
       .replace(/[^a-z0-9]/gi, '')
       .toLowerCase();
@@ -167,7 +170,7 @@ export function mountedWeaponQuirks(
     ).resolvedId;
     return mounts.some(
       (mount) =>
-        mount.equipmentId === id ||
+        mount.equipmentId.split(':', 1)[0] === id ||
         plain(mount.name) === plain(name) ||
         plain(mount.equipmentId) === plain(name),
     );

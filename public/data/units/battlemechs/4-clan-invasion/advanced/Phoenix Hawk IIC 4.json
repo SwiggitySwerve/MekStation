@@ -5,7 +5,7 @@
   "unitType": "BattleMech",
   "configuration": "Biped",
   "techBase": "CLAN",
-  "rulesLevel": "ADVANCED",
+  "rulesLevel": "STANDARD",
   "era": "CLAN_INVASION",
   "year": 3065,
   "tonnage": 80,

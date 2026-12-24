@@ -33,7 +33,7 @@ describe('WarShipUnitHandler', () => {
       expect(validateResult.isValid).toBe(true);
     });
 
-    it('should warn for unusually low tonnage', () => {
+    it('should not warn for low tonnage, which MegaMek does not check', () => {
       const doc = createMockBlkDocument({ tonnage: 40000 });
       const parseResult = handler.parse(doc);
       expect(parseResult.success).toBe(true);
@@ -41,7 +41,7 @@ describe('WarShipUnitHandler', () => {
       const validateResult = handler.validate(parseResult.data!.unit);
       expect(
         validateResult.warnings.some((w) => w.includes('unusually low')),
-      ).toBe(true);
+      ).toBe(false);
     });
 
     it('should error for excessive tonnage', () => {
@@ -78,7 +78,7 @@ describe('WarShipUnitHandler', () => {
       expect(validateResult.errors.some((e) => e.includes('SI'))).toBe(true);
     });
 
-    it('should warn for unusually small crew', () => {
+    it('should not apply a flat crew minimum, which MegaMek does not have', () => {
       const doc = createMockBlkDocument({ crew: 50 });
       const parseResult = handler.parse(doc);
       expect(parseResult.success).toBe(true);
@@ -86,10 +86,10 @@ describe('WarShipUnitHandler', () => {
       const validateResult = handler.validate(parseResult.data!.unit);
       expect(
         validateResult.warnings.some((w) => w.includes('small crew')),
-      ).toBe(true);
+      ).toBe(false);
     });
 
-    it('should warn for no gravity decks', () => {
+    it('should not require gravity decks, which MegaMek does not', () => {
       const doc = createMockBlkDocument({
         rawTags: { grav_deck: '0' },
       });
@@ -99,7 +99,7 @@ describe('WarShipUnitHandler', () => {
       const validateResult = handler.validate(parseResult.data!.unit);
       expect(
         validateResult.warnings.some((w) => w.includes('gravity decks')),
-      ).toBe(true);
+      ).toBe(false);
     });
   });
 });

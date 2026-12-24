@@ -219,18 +219,6 @@ export class DropShipUnitHandler extends AbstractUnitTypeHandler<IDropShip> {
       warnings.push('DropShip has no crew assigned');
     }
 
-    // Escape pod check
-    const totalPersonnel =
-      unit.crewConfiguration.crew +
-      unit.crewConfiguration.passengers +
-      unit.crewConfiguration.marines;
-    const escapeCapacity = unit.escapePods * 7 + unit.lifeBoats * 6;
-    if (escapeCapacity < totalPersonnel) {
-      warnings.push(
-        `Insufficient escape capacity (${escapeCapacity}) for personnel (${totalPersonnel})`,
-      );
-    }
-
     return { errors, warnings, infos };
   }
 

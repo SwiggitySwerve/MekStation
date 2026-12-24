@@ -118,8 +118,6 @@ export function SoloDeploymentForm({
   onPrepare,
 }: ISoloDeploymentFormProps): ReactElement {
   const headingId = useId();
-  const radiusErrorId = useId();
-  const turnErrorId = useId();
   const selectionErrorId = useId();
   const firstForce =
     desk.forces.find((force) => force.unitIds.length > 0) ?? desk.forces[0];
@@ -283,44 +281,28 @@ export function SoloDeploymentForm({
           onChange={(event) => setOpponentRef(event.target.value)}
           options={opponentOptions}
         />
-        <div>
-          <Input
-            label="Map radius (hexes)"
-            type="number"
-            inputMode="numeric"
-            min={1}
-            max={50}
-            step={1}
-            value={radius}
-            onChange={(event) => setRadius(event.target.value)}
-            aria-invalid={radiusMessage ? true : undefined}
-            aria-describedby={radiusMessage ? radiusErrorId : undefined}
-          />
-          {radiusMessage && (
-            <p id={radiusErrorId} className="mt-1 text-sm text-red-400">
-              {radiusMessage}
-            </p>
-          )}
-        </div>
-        <div>
-          <Input
-            label="Turn limit"
-            type="number"
-            inputMode="numeric"
-            min={1}
-            max={200}
-            step={1}
-            value={turnLimit}
-            onChange={(event) => setTurnLimit(event.target.value)}
-            aria-invalid={turnMessage ? true : undefined}
-            aria-describedby={turnMessage ? turnErrorId : undefined}
-          />
-          {turnMessage && (
-            <p id={turnErrorId} className="mt-1 text-sm text-red-400">
-              {turnMessage}
-            </p>
-          )}
-        </div>
+        <Input
+          label="Map radius (hexes)"
+          type="number"
+          inputMode="numeric"
+          min={1}
+          max={50}
+          step={1}
+          value={radius}
+          onChange={(event) => setRadius(event.target.value)}
+          error={radiusMessage ?? undefined}
+        />
+        <Input
+          label="Turn limit"
+          type="number"
+          inputMode="numeric"
+          min={1}
+          max={200}
+          step={1}
+          value={turnLimit}
+          onChange={(event) => setTurnLimit(event.target.value)}
+          error={turnMessage ?? undefined}
+        />
       </div>
 
       <Button

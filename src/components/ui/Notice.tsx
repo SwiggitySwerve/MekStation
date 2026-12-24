@@ -9,6 +9,8 @@ interface NoticeProps {
   children?: React.ReactNode;
   tone?: NoticeTone;
   title?: string;
+  /** The title is the page's heading: there is nothing else on the page. */
+  asPageHeading?: boolean;
   /** A button or link that helps, for example Retry. */
   action?: React.ReactNode;
   className?: string;
@@ -46,12 +48,14 @@ export function Notice({
   children,
   tone = 'error',
   title,
+  asPageHeading = false,
   action,
   className = '',
   'data-testid': testId,
 }: NoticeProps): React.ReactElement | null {
   if (!children && !title) return null;
   const { icon, box, mark } = tones[tone];
+  const Title = asPageHeading ? 'h1' : 'p';
   return (
     <div
       role={tone === 'error' ? 'alert' : 'status'}
@@ -59,8 +63,8 @@ export function Notice({
       className={`text-text-theme-primary flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border px-3 py-2 text-sm ${box} ${className}`}
     >
       <AppIcon name={icon} size="inline" className={mark} />
-      <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-        {title && <p className={`font-semibold ${mark}`}>{title}</p>}
+      <div className="min-w-0 flex-1 basis-40 [overflow-wrap:anywhere]">
+        {title && <Title className={`font-semibold ${mark}`}>{title}</Title>}
         {children}
       </div>
       {action}

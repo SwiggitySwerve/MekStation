@@ -34,6 +34,8 @@ import React, { useCallback, useId, useRef, useState } from 'react';
 
 import type { GmCombatRewindCommitResult } from '@/lib/multiplayer/server/history/GmCombatRewindResult';
 
+import { Input } from '@/components/ui';
+
 import type { GmRewindPreviewOutcome } from './gmRewindPreviewPhrasing';
 
 import {
@@ -204,21 +206,24 @@ export function NetworkedHostGmControls({
           >
             Private reason (GM only)
           </label>
-          <input
-            id={reasonId}
-            type="text"
-            data-testid="networked-gm-private-reason"
-            // The route answers a longer reason with a 400 after the GM
-            // has pressed Approve; stopping the typing here avoids that
-            // refusal instead of reporting it afterwards.
-            maxLength={PRIVATE_REASON_MAX_LENGTH}
-            // Uncontrolled on purpose: the reason must not become state
-            // this component can render or a parent can read back.
-            onChange={(event) => {
-              onPrivateReasonChange(event.target.value);
-            }}
-            className="border-border-theme bg-surface-deep text-text-theme-primary min-h-[44px] rounded border px-2 py-1 text-sm focus:border-violet-500 focus:outline-none"
-          />
+          <div className="w-40">
+            <Input
+              id={reasonId}
+              type="text"
+              variant="compact"
+              accent="violet"
+              data-testid="networked-gm-private-reason"
+              // The route answers a longer reason with a 400 after the GM
+              // has pressed Approve; stopping the typing here avoids that
+              // refusal instead of reporting it afterwards.
+              maxLength={PRIVATE_REASON_MAX_LENGTH}
+              // Uncontrolled on purpose: the reason must not become state
+              // this component can render or a parent can read back.
+              onChange={(event) => {
+                onPrivateReasonChange(event.target.value);
+              }}
+            />
+          </div>
         </span>
       )}
 

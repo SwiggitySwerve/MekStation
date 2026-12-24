@@ -286,7 +286,7 @@ describe('Integration Tests', () => {
       });
 
       expect(getBalance(campaign).amount).toBe(25000000);
-      expect(getBalance(campaign).format()).toBe('25,000,000.00 C-bills');
+      expect(getBalance(campaign).format()).toBe('25,000,000 C-bills');
     });
   });
 });

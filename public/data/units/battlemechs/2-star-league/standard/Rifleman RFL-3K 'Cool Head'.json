@@ -5,7 +5,7 @@
   "unitType": "BattleMech",
   "configuration": "Biped",
   "techBase": "INNER_SPHERE",
-  "rulesLevel": "STANDARD",
+  "rulesLevel": "INTRODUCTORY",
   "era": "STAR_LEAGUE",
   "year": 2770,
   "tonnage": 60,

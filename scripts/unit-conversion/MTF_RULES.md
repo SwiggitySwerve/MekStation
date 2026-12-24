@@ -18,7 +18,9 @@ Pinned MegaMekLab `62bf19360382049e2e6a1e8f24e859e27bdc5878`,
 The table's existing named aliases and zero alias retain their values. Zero is
 legacy converter compatibility, not a newly accepted pinned MTF source code.
 The existing fallback and default policies are outside this correction.
-Shipped unit catalogs are not regenerated here. The strict converter census
+The shipped `rulesLevel` values follow this table since 23 December 2026
+(`splice-field.ts`); the files stayed in their older folders, whose names no code
+reads as a level. The strict converter census
 compares source rows byte for byte after removing only each unit's `rulesLevel`.
 
 # MTF source configuration
