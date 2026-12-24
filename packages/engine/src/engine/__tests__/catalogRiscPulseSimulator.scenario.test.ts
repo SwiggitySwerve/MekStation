@@ -1,7 +1,9 @@
 /**
  * A RISC laser pulse module in the simulator: the computer's chooser may pick
  * Pulse, and that shot is the player's: -2 to hit, +2 heat and a module that
- * blows up on an attack roll of 2 (PulseLaserWeaponHandler.java:72-82).
+ * blows up on an attack roll of 2 (PulseLaserWeaponHandler.java:72-82). A
+ * prototype Ultra is lost there as in a player's battle
+ * (PrototypeCLUltraWeaponHandler.java:77-84).
  */
 import type { IAIUnitState } from '@/simulation/ai/IAIPlayer';
 import type {
@@ -106,6 +108,55 @@ describe('a RISC laser pulse module in the simulator', () => {
     expect(run.blown).toEqual([]);
     expect(of(run.events, GameEventType.WeaponJamChanged)).toEqual([
       expect.objectContaining({ roll: 7, edgePointsRemaining: 0 }),
+    ]);
+  });
+});
+
+describe('a Clan prototype Ultra in the simulator', () => {
+  const ENFIELD = 'battlemechs/3-succession-wars/standard/Enfield END-6J-EC';
+
+  function burst(dice: number[]) {
+    const battle = catalogBattle(ENFIELD, 4);
+    const gun = battle.attacker.weapons.find((w) => w.name === 'Ultra AC/10')!;
+    const { ammoState } =
+      battle.session.getSession().currentState.units.attacker;
+    class Twice extends ScriptedAttackAI {
+      override playAttackPhase(attacker: IAIUnitState) {
+        const attack = super.playAttackPhase(attacker);
+        return (
+          attack && {
+            ...attack,
+            payload: {
+              ...attack.payload,
+              weaponModes: { [gun.id]: 'Burst2' },
+            },
+          }
+        );
+      }
+    }
+    const events = runPhase({
+      ...buildScenario({
+        includeSpotter: false,
+        attackerWeapon: gun,
+        attackerOverrides: { gunnery: 0, ammoState: { ...ammoState } },
+      }),
+      grid: makeClearGrid(),
+      botPlayer: new Twice(gun.id),
+      random: new SequenceRandom(dice),
+    });
+    const [shot] = of<IAttackResolvedPayload>(
+      events,
+      GameEventType.AttackResolved,
+    );
+    return { events, shot };
+  }
+
+  it('is jammed, and misses, on a 3 with two shots', () => {
+    const { events, shot } = burst([1, 2]);
+
+    expect(shot.hit).toBe(false);
+    expect(of(events, GameEventType.WeaponJamChanged)).toEqual([
+      expect.objectContaining({ jammed: true, roll: 3 }),
     ]);
   });
 });
