@@ -3,6 +3,9 @@ import type { IEnvironmentalConditions } from '@/types/gameplay';
 import { VictoryConditionType, type IEncounter } from '@/types/encounter';
 import { DEFAULT_CRIPPLE_THRESHOLD } from '@/utils/gameplay/objectives/crippleCondition';
 
+/** Most units one co-op mission match holds, the enemy included. */
+export const COOP_MISSION_UNIT_LIMIT = 24;
+
 /** Turn limit a co-op mission match uses when no victory condition names one. */
 const COOP_MISSION_DEFAULT_TURN_LIMIT = 20;
 
