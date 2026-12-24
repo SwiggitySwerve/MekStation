@@ -23,6 +23,7 @@ const ALL_REASON_CODES = [
   'SameLimbUsedThisTurn',
   'InvalidArmSelection',
   'AttackerEvading',
+  'AttackerSprinted',
   'AttackerCargoInteraction',
   'AttackerStuck',
   'NoJumpThisTurn',
@@ -112,6 +113,7 @@ const ALL_REASON_CODES = [
   'SquadCannotClimb',
   'SquadJumpedOnBooster',
   'SquadSwarming',
+  'SquadNotSwarming',
   'TargetNotInWater',
 ] as const satisfies readonly PhysicalAttackInvalidReason[];
 

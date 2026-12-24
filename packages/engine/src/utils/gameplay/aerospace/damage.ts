@@ -8,6 +8,7 @@
 
 import type { AerospaceArc } from '../../../types/unit/AerospaceInterfaces';
 
+import { absorbWithArmor, type ArmorHitKind } from '../damage/specialArmor';
 import { type D6Roller, defaultD6Roller } from '../diceTypes';
 import {
   resolveAerospaceCriticalHit,
@@ -54,6 +55,10 @@ export interface IAerospaceResolveDamageParams {
   readonly arc: AerospaceArc;
   /** Incoming raw damage (before armor / SI distribution). */
   readonly damage: number;
+  /** The arc's armor type, when it is one that changes the damage it takes. */
+  readonly armorType?: string;
+  /** What the hit is, where armor cares. */
+  readonly hitKind?: ArmorHitKind;
   /**
    * True when the hit was a `TAC` (hit-location roll of 2 or 12).
    * TAC ALWAYS triggers a critical-hit check.
@@ -92,8 +97,8 @@ export function aerospaceResolveDamage(
 
   // ---- 1. Absorb against arc armor ----
   const currentArmor = getArcArmor(state, arc);
-  const armorAbsorbed = Math.min(currentArmor, damage);
-  const excess = damage - armorAbsorbed;
+  const { armorDamage: armorAbsorbed, remainingDamage: excess } =
+    absorbWithArmor(currentArmor, damage, params.armorType, params.hitKind);
 
   if (armorAbsorbed > 0) {
     state = {

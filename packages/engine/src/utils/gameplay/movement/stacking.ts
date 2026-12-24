@@ -402,7 +402,10 @@ export function movementStackingDecision(
   if (isAirborneAeroOrSpace(mover.unit)) return ALL_ALLOWED;
 
   const moverResolved = resolveUnit(mover);
+  // A swarming squad travels with its host, so it blocks no hex for it.
   const seenIds = new Set<string>([mover.unit.id]);
+  const rider = mover.unit.swarmedByUnitId;
+  if (rider !== undefined) seenIds.add(rider);
   const others: IResolvedUnit[] = [];
 
   for (const candidate of occupants) {

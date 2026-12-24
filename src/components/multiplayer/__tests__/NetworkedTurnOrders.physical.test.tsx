@@ -261,3 +261,25 @@ describe('hosted early melee window', () => {
     expect(send).not.toHaveBeenCalled();
   });
 });
+
+it('offers no shot at a squad swarming a unit', () => {
+  const base = earlyMeleeWindow(MovementType.Run);
+  const { p1, ...others } = base.currentState.units;
+  const session: IGameSession = {
+    ...base,
+    currentState: {
+      ...base.currentState,
+      phase: GamePhase.WeaponAttack,
+      units: {
+        ...others,
+        p1: {
+          ...p1,
+          combatState: { kind: 'squad', state: { swarmingUnitId: 'o1' } },
+        } as unknown as typeof p1,
+      },
+    },
+  };
+  renderSeat(session, GameSide.Opponent, GUEST, 'o1');
+  expect(screen.getByRole('option', { name: 'p2' })).toBeInTheDocument();
+  expect(screen.queryByRole('option', { name: 'p1' })).toBeNull();
+});

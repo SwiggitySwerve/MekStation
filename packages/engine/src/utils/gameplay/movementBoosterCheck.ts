@@ -14,11 +14,11 @@ import type {
   IMovementCapability,
   IPendingPSR,
   IUnitGameState,
-  MovementType,
 } from '@/types/gameplay';
 import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
 
 import { VehicleLocation } from '@/types/construction/UnitLocation';
+import { MovementType } from '@/types/gameplay';
 import { entryAt, itemAt } from '@/utils/indexed';
 
 import type { D6Roller } from './diceTypes';
@@ -47,6 +47,7 @@ import {
   hasWorkingMASC,
   hasWorkingSupercharger,
 } from './movement/movementBoosterState';
+import { getMaxMP } from './movement/movementCapability';
 import { isSuperchargerName } from './movement/movementEnhancementFailure';
 import {
   boosterMPFigures,
@@ -83,8 +84,13 @@ export function movementBoosterChecks(
   const superchargerArmed =
     unit.activeSupercharger === true && hasWorkingSupercharger(unit);
   if (!capability || (!mascArmed && !superchargerArmed)) return [];
+  // A sprint no farther than a boosted run uses the booster as that run does
+  // (MoveStep.java:2499-2517).
+  const withinRun =
+    move.movementType === MovementType.Sprint &&
+    move.mpUsed <= getMaxMP(capability, MovementType.Run, move.heatPenalty);
   return planMovementEnhancementChecks({
-    movementType: move.movementType,
+    movementType: withinRun ? MovementType.Run : move.movementType,
     mpUsed: move.mpUsed,
     unitType: unit.unitType,
     masc: {
@@ -189,7 +195,6 @@ function appendCheckEvents<Log extends ICombatLog>(
           sequence: log.events.length,
           targetNumber: resolution.check.targetNumber + penalty,
           roll: attempt.roll,
-          rolls: attempt.dice,
           modifiers: penalty,
           passed: attempt.passed,
           reason: psr.reason,

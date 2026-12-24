@@ -1,10 +1,11 @@
-import type {
-  IEnvironmentalConditions,
-  IGameEvent,
-  IGameState,
-  IHexGrid,
+import {
+  GameEventType,
+  type IAttackDeclaredPayload,
+  type IEnvironmentalConditions,
+  type IGameEvent,
+  type IGameState,
+  type IHexGrid,
 } from '@/types/gameplay';
-
 import { declaredMovementHeatForUnit } from '@/utils/gameplay/movement/declaredHeat';
 import { getHeatStartupShutdownAction } from '@/utils/gameplay/shutdownStartup';
 import { entryAt } from '@/utils/indexed';
@@ -19,6 +20,7 @@ import {
 } from './postCombatHeatAccounting';
 import {
   applyHeatAmmoExplosions,
+  applyHeatBlueShield,
   applyHeatCriticalDamage,
   applyHeatPilotDamage,
   applyHeatRadicalSinks,
@@ -46,6 +48,7 @@ export function runHeatPhase(options: {
   environmentalConditions?: IEnvironmentalConditions;
   maxTechHeatScale?: boolean;
   manifestsByUnit?: CriticalSlotManifestsByUnit;
+  optionalRules?: readonly string[];
 }): IGameState {
   const {
     environmentalConditions,
@@ -72,6 +75,7 @@ export function runHeatPhase(options: {
       unit,
       unitId,
       declaredMovementHeat: declaredMovementHeatForUnit(turnEvents, unitId),
+      pulsedWeaponIds: pulsedWeaponIds(turnEvents, unitId),
       weaponsByUnit,
       grid,
       environmentalConditions,
@@ -124,6 +128,7 @@ export function runHeatPhase(options: {
       targetNumberModifier: accounting.hotDogTargetNumberModifier,
       maxTechHeatScale,
       manifestsByUnit,
+      optionalRules: options.optionalRules,
     });
     currentState = ammoResult.state;
     // An explosion's criticals add to the damage counted at the phase start.
@@ -164,7 +169,23 @@ export function runHeatPhase(options: {
       shutdown: shutdownResult.shutdown,
       criticalEvents: criticalResult.criticalEvents,
     });
+    currentState = applyHeatBlueShield(currentState, unitId, emission);
   }
 
   return currentState;
+}
+
+/** The weapons the unit declared in Pulse mode. */
+function pulsedWeaponIds(
+  turnEvents: readonly IGameEvent[],
+  unitId: string,
+): ReadonlySet<string> {
+  return new Set(
+    turnEvents
+      .filter((event) => event.type === GameEventType.AttackDeclared)
+      .map((event) => event.payload as IAttackDeclaredPayload)
+      .filter(({ attackerId }) => attackerId === unitId)
+      .flatMap(({ weaponModes }) => Object.entries(weaponModes ?? {}))
+      .flatMap(([weaponId, mode]) => (mode === 'Pulse' ? [weaponId] : [])),
+  );
 }

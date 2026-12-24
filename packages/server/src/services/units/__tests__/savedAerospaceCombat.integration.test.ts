@@ -35,7 +35,6 @@ import {
 } from '@/types/gameplay';
 import { Era } from '@/types/temporal/Era';
 import { assertSkirmishUnitReference } from '@/types/unit/CombatUnitFamily';
-import { SavedDesignEligibilityReason } from '@/types/unit/SavedDesignEligibility';
 import { parseUnitReference } from '@/types/unit/UnitIndex';
 import { serializeCustomAerospaceState } from '@/utils/serialization/CustomUnitSerializer';
 
@@ -125,7 +124,7 @@ describe('a saved custom aerospace fighter in real play', () => {
       AFT: stock.AFT - 6,
     });
 
-    // The saved design report: combat yes, Solo refused for its family.
+    // The saved design report: combat and Solo.
     expect(readSavedDesignEligibility(libraryId)).toEqual({
       designId: libraryId,
       name: 'Stuka Lancer',
@@ -136,10 +135,8 @@ describe('a saved custom aerospace fighter in real play', () => {
         message: 'The combat engine accepts this design.',
       },
       solo: {
-        eligible: false,
-        reason: SavedDesignEligibilityReason.FAMILY_NOT_ENROLLABLE,
-        message: "Solo campaigns don't enroll saved Aerospace designs yet.",
-        nextStep: 'Use a saved BattleMech to start a Solo campaign.',
+        eligible: true,
+        message: 'Can join a new Solo campaign at saved version 1.',
       },
     });
     // Solo's own design check accepts the catalog Stuka in the same slot.

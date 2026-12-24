@@ -27,7 +27,10 @@ import type {
 import type { IMovementCapability } from '@/types/gameplay/HexGridInterfaces';
 
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
-import { assertVehicleCanBattle } from '@/types/unit/CombatUnitFamily';
+import {
+  assertPlatoonCanFight,
+  assertVehicleCanBattle,
+} from '@/types/unit/CombatUnitFamily';
 import { isAerospaceUnitType } from '@/utils/construction/aerospace/aerospaceBVUnitAdapter';
 import { getWeaponBV } from '@/utils/construction/battleValueWeapons';
 import { projectAdaptedUnits } from '@/utils/gameplay/adaptedUnitProjection';
@@ -106,6 +109,7 @@ export function gameUnitsWithAdaptedCombatSeeds(
   gameUnits: readonly IGameUnit[],
   playerUnits: readonly IAdaptedUnit[],
   opponentUnits: readonly IAdaptedUnit[],
+  temperature?: string,
 ): readonly IGameUnit[] {
   const adaptedByUnit = new Map(
     [...playerUnits, ...opponentUnits].map((unit) => [unit.id, unit]),
@@ -115,6 +119,7 @@ export function gameUnitsWithAdaptedCombatSeeds(
     const adapted = adaptedByUnit.get(unit.id);
     if (!adapted) return unit;
 
+    if (adapted.infantryInit) assertPlatoonCanFight(unit.name, temperature);
     const patch = adaptedCombatSeedPatch(unit, adapted);
     return patch ? { ...unit, ...patch } : unit;
   });
@@ -167,6 +172,11 @@ function adaptedCombatSeedPatch(
       patch.infantryInit = unit.infantryInit ?? adapted.infantryInit;
     if (adapted.battleArmorInit)
       patch.battleArmorInit = unit.battleArmorInit ?? adapted.battleArmorInit;
+    // What the troopers are built with joins what their pilot brought.
+    const built = adapted.abilities?.filter(
+      (id) => !unit.abilities?.includes(id),
+    );
+    if (built?.length) patch.abilities = [...(unit.abilities ?? []), ...built];
   }
   appendAdaptedArmorSeeds(patch, unit, adapted);
   if (

@@ -39,6 +39,7 @@ import {
   runtimeMovementAltitudeControlContext,
   runtimeMovementProjectionBlockedReason,
 } from './runtimeCapability';
+import { CANNOT_RUN_REASON } from './runtimeLegDamage';
 import { jumpPostureBlockedReason } from './standaloneStandUp';
 import { isStuckMovementBlocked } from './stuckState';
 import { getStandingCost } from './validation';
@@ -87,7 +88,14 @@ function deriveImmobileOrRuntimeBlockedRangeHex(
 ): IMovementRangeHex | null {
   const immobileReason =
     representedUnitImmobileReason(input.unit) ??
-    (isStuckMovementBlocked(input.unit, input.mpType) ? 'Unit is stuck' : null);
+    (isStuckMovementBlocked(input.unit, input.mpType)
+      ? 'Unit is stuck'
+      : null) ??
+    (input.mpType === MovementType.Run &&
+    input.dist > 0 &&
+    input.capability.runBarred
+      ? CANNOT_RUN_REASON
+      : null);
   if (immobileReason) {
     return input.withReservedProjection(
       immobileMovementRangeHex({

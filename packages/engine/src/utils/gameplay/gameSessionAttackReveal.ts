@@ -5,6 +5,7 @@ import {
   type IUnitGameState,
 } from '@/types/gameplay';
 
+import { swarmHostId } from './battlearmor/swarm';
 import { createAttacksRevealedEvent } from './gameEvents';
 import { appendEvent } from './gameSessionEvents';
 import { allUnitsLocked } from './gameState';
@@ -17,6 +18,7 @@ type RevealEligibleUnit = Pick<
   | 'id'
   | 'pilotConscious'
   | 'shutdown'
+  | 'combatState'
 >;
 
 export function appendAttackRevealIfReady(
@@ -74,14 +76,16 @@ function isActiveWeaponPhaseUnit(unit: RevealEligibleUnit): boolean {
     unit.shutdown !== true &&
     !unit.hasRetreated &&
     !unit.hasEjected &&
-    unit.pilotConscious
+    unit.pilotConscious &&
+    swarmHostId(unit) === undefined
   );
 }
 
 function countAttackDeclarationsForTurn(session: IGameSession): number {
   return session.events.filter(
     (event) =>
-      event.type === GameEventType.AttackDeclared &&
+      (event.type === GameEventType.AttackDeclared ||
+        event.type === GameEventType.HexAttackDeclared) &&
       event.turn === session.currentState.turn,
   ).length;
 }

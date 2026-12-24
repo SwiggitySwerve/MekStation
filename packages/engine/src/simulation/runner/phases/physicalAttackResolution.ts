@@ -16,7 +16,6 @@ import {
 } from './physicalAttackDisplacementEffects';
 import {
   applyImpossibleDisplacementDestruction,
-  emitPhysicalAttackDeclaredEvent,
   emitPhysicalAttackResolvedEvent,
 } from './physicalAttackEvents';
 import {
@@ -50,20 +49,6 @@ export function applyPhysicalAttackResolution(
     impossibleDisplacementDestroyedUnitId,
   });
   const brushOffSelectedINarcPod = physicalBrushOffSelectedINarcPod(options);
-
-  emitPhysicalAttackDeclaredEvent({
-    events: options.events,
-    gameId: options.gameId,
-    turn: options.state.turn,
-    attackerId: options.unitId,
-    targetId: options.target.id,
-    attackType: options.attackType,
-    limb: options.effectiveLimb,
-    toHitNumber: options.result.toHitNumber,
-    twoHandedZweihander: options.declaredTwoHandedZweihander,
-    selectedINarcPod: brushOffSelectedINarcPod,
-    blockerStepOutDecision: options.blockerStepOutDecision,
-  });
 
   let currentState = applyPhysicalDamageEffects({
     ...options,

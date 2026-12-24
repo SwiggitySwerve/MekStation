@@ -35,6 +35,7 @@ import {
   findPathInSearchSpace,
 } from './pathfinding';
 import {
+  allowedPathCostFor,
   blockedRangeHex,
   finalStepCost,
   overBudgetRangeHex,
@@ -81,7 +82,15 @@ export function deriveGroundRangeHex(
   );
   const turningCost = calculateGroundProjectionTurningCost(input, path);
   const cost = pathCost + turningCost + input.reservedCost;
-  const maxTotalCost = input.maxPathCost + input.reservedCost;
+  // Turns can take a route over budget; off the road it gets no road bonus.
+  const allowedCost = allowedPathCostFor(
+    input.grid,
+    path,
+    input.movementMode,
+    input.pathBudget,
+    input.maxPathCost,
+  );
+  const maxTotalCost = allowedCost + input.reservedCost;
   if (cost > maxTotalCost) {
     return deriveGroundOverMaxTotalRangeHex(
       input,
@@ -285,7 +294,7 @@ function deriveGroundOverMaxTotalRangeHex(
   const details =
     input.reservedCost > 0
       ? `Path costs ${cost} MP${turningCostDetail(turningCost)} including ${input.reservedNoun}, but only ${maxTotalCost} MP is available`
-      : `Path costs ${cost} MP${turningCostDetail(turningCost)}, but only ${input.maxPathCost} MP is available`;
+      : `Path costs ${cost} MP${turningCostDetail(turningCost)}, but only ${maxTotalCost} MP is available`;
   return input.withReservedProjection({
     hex: input.hex,
     mpCost: cost,

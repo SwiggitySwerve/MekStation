@@ -71,12 +71,13 @@ describe('WithdrawControl', () => {
       <WithdrawControl
         unitId="player-1"
         isWithdrawing
+        edge="north"
         enabled
         onDeclareWithdrawal={() => {}}
       />,
     );
     expect(screen.getByTestId('withdraw-status')).toHaveTextContent(
-      'Withdrawing',
+      'Withdrawing to north Edge',
     );
     expect(
       screen.queryByTestId('withdraw-declare-button'),

@@ -37,6 +37,7 @@ import {
 import { CANONICAL_LIBRARY_SOURCE_VERSION } from '@/lib/game-plugin/mekstationGamePlugin';
 import { resolveAssignedConstruction } from '@/services/campaignPersistence/resolveAssignedConstruction';
 import { getPilotRepository } from '@/services/pilots/PilotRepository';
+import { customCombatBattleRefusal } from '@/services/units/serverCustomCombatDefinition';
 import { createCampaign } from '@/types/campaign/Campaign';
 import { PersonnelMarketStyle } from '@/types/campaign/markets/marketTypes';
 import { soloRequestIdSchema } from '@/types/campaign/SoloCampaign';
@@ -46,6 +47,7 @@ import {
   soloEnrollmentSchema,
 } from '@/types/campaign/SoloEnrollment';
 import { customCombatSnapshotFamily } from '@/types/contracts/CustomCombatSnapshot';
+import { campaignFieldsFamily } from '@/types/unit/CombatUnitFamily';
 import { entryAt } from '@/utils/indexed';
 
 import { getOrCreateHostInstanceId } from './campaignHostInstance';
@@ -108,11 +110,12 @@ function enrollDesign(
       unitSource,
       design,
     } as AssignedConstruction);
-    // Saved custom combat construction is limited to biped BattleMechs.
     const snapshot = adapted.customUnitDefinition;
     if (
       unitSource === 'custom' &&
-      (!snapshot || customCombatSnapshotFamily(snapshot) !== 'battlemechs')
+      (!snapshot ||
+        !campaignFieldsFamily(customCombatSnapshotFamily(snapshot)) ||
+        customCombatBattleRefusal(snapshot))
     )
       throw unavailable();
     const newPrice = unitNewPrice(design);

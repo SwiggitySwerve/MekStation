@@ -6,7 +6,7 @@
 import { Button, Card } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { describeBattleConditions } from '@/constants/scenario/battleConditions';
-import { BATTLE_SETUP_RULES } from '@/constants/scenario/battleSetupRules';
+import { changedRuleLabels } from '@/constants/scenario/battleSetupRules';
 import { getAppliedModifiers } from '@/constants/scenario/modifiers';
 import { modifiersForForce } from '@/constants/scenario/modifiers/batteredForce';
 import { FACTION_NAMES } from '@/constants/scenario/rats';
@@ -102,13 +102,11 @@ function ForceDisplay({
 function chosenRules(
   { scenarioConfig }: IQuickGameInstance,
   turnLimit: number,
-): string[] {
-  return BATTLE_SETUP_RULES.filter(
-    ({ id }) =>
-      scenarioConfig.optionalRules?.includes(id) &&
-      (id !== TURN_LIMIT_BY_DAMAGE || turnLimit > 0),
-  ).map(({ label, listedWhenOff }) =>
-    listedWhenOff ? `${label}: Off` : label,
+): readonly string[] {
+  return changedRuleLabels(
+    scenarioConfig.optionalRules?.filter(
+      (id) => id !== TURN_LIMIT_BY_DAMAGE || turnLimit > 0,
+    ),
   );
 }
 

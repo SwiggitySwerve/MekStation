@@ -1,6 +1,5 @@
 import { BotPlayer } from '@/simulation/ai/BotPlayer';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
-import { runPhysicalAttackForUnit } from '@/simulation/runner/phases/physicalAttackTurn';
 /**
  * Spikes: they soften a blow and hurt whoever struck them, add to the
  * wearer's charge, and break on 9 or more whenever their location is hit
@@ -19,6 +18,7 @@ import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain'
 
 import { catalogBattle } from './catalogBattle';
 import { closeQuarters, type MeleeBattle } from './meleeBattle';
+import { runPhysicalAttackForUnit } from './runPhysicalAttackForUnit';
 import { hasMoved } from './unitCircumstances';
 
 const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
@@ -137,6 +137,21 @@ describe('spikes', () => {
         },
       ).find((row) => row.attackType === 'charge')?.damage.targetDamage ?? 0;
     expect(charge(units.attacker.criticalSlotManifest) - charge({})).toBe(4);
+  });
+
+  it('show in the preview what reaches a spiked location', () => {
+    const { session, attacker } = ready();
+    const { units } = session.getSession().currentState;
+    const options = getEligiblePhysicalAttacks(units.attacker, units.target, {
+      attackerTonnage: attacker.tonnage ?? 0,
+      attackerPilotingSkill: 5,
+    });
+    const onSpikes = (type: string) =>
+      options.find((row) => row.attackType === type)?.damage.damageOnSpikes;
+    expect(onSpikes('punch')).toBe(6);
+    // No spikes on the legs, and a charge is reduced a cluster at a time.
+    expect(onSpikes('kick')).toBeUndefined();
+    expect(onSpikes('charge')).toBeUndefined();
   });
 
   it('work the same in the simulator', () => {

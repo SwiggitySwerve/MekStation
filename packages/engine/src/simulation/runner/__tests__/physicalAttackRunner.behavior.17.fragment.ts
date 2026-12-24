@@ -31,7 +31,18 @@ import {
 it('refreshes runner grid occupancy after displacement before later same-phase attacks', () => {
   const events: IGameEvent[] = [];
   const violations: IViolation[] = [];
-  const state = createSamePhaseDisplacementState();
+  const base = createSamePhaseDisplacementState();
+  // A Street Fighter pushes in the window the other unit charges in.
+  const state = {
+    ...base,
+    units: {
+      ...base.units,
+      'player-1': {
+        ...base.units['player-1'],
+        abilities: ['street_fighter'],
+      },
+    },
+  };
 
   const result = runPhysicalAttackPhase({
     state,
@@ -45,6 +56,7 @@ it('refreshes runner grid occupancy after displacement before later same-phase a
     gameId: state.gameId,
     grid: createSamePhaseDisplacementGrid(),
     random: new SeededRandom(11),
+    early: true,
   });
   const resolved = events
     .filter((event) => event.type === GameEventType.PhysicalAttackResolved)

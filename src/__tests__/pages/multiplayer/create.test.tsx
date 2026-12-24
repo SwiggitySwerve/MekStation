@@ -131,7 +131,7 @@ describe("Choose 'Mechs", () => {
   it('creates the match with the offered units and opens its lobby', async () => {
     open({ mapRadius: 6 });
     expect(screen.getByTestId('match-setup')).toHaveTextContent(
-      '1 vs 1 · Map Radius 6 Hexes · 20 Turns · Quirks On',
+      '1 vs 1 · Map Radius 6 Hexes · 20 Turns',
     );
 
     const body = await create();

@@ -1,7 +1,10 @@
 import type { IQuickGameUnitRequest } from '@/types/quickgame';
 
 import { adaptUnit } from '@/engine/adapters/CompendiumAdapter';
-import { resolveQuickGameDefinitionBV } from '@/lib/battle-session/quickGameBV';
+import {
+  quickGameTonnage,
+  resolveQuickGameDefinitionBV,
+} from '@/lib/battle-session/quickGameBV';
 import { fetchCanonicalCatalogSnapshot } from '@/lib/campaign/readiness/canonicalCatalogAdmission';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
@@ -87,7 +90,7 @@ export async function loadQuickGameSavedDesign(
     name,
     chassis,
     variant,
-    tonnage: definition.tonnage,
+    tonnage: quickGameTonnage(id, definition.tonnage),
     bv,
     maxArmor: { ...adapted.armor },
     maxStructure: { ...adapted.structure },

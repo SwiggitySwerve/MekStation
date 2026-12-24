@@ -13,7 +13,6 @@ import {
   calculateWindMissileModifier,
   scaleMovementPoints,
   scaleFallDamage,
-  getAtmosphereHeatModifier,
   getTemperatureHeatModifier,
   calculateEnvironmentalModifiers,
   calculateEnvironmentalHeatModifier,
@@ -252,28 +251,6 @@ describe('scaleFallDamage', () => {
 
   it('should never go below 0', () => {
     expect(scaleFallDamage(0, 2.0)).toBe(0);
-  });
-});
-
-// =============================================================================
-// Atmosphere Effects
-// =============================================================================
-
-describe('getAtmosphereHeatModifier', () => {
-  it('should return 0 for standard atmosphere', () => {
-    expect(getAtmosphereHeatModifier('standard')).toBe(0);
-  });
-
-  it('should return -2 for thin atmosphere', () => {
-    expect(getAtmosphereHeatModifier('thin')).toBe(-2);
-  });
-
-  it('should return -4 for trace atmosphere', () => {
-    expect(getAtmosphereHeatModifier('trace')).toBe(-4);
-  });
-
-  it('should return -4 for vacuum', () => {
-    expect(getAtmosphereHeatModifier('vacuum')).toBe(-4);
   });
 });
 

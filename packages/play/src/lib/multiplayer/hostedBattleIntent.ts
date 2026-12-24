@@ -5,8 +5,10 @@ import {
   activateMovementEnhancementIntent,
   clearTurretJamIntent,
   clearWeaponJamIntent,
+  chooseC3NetworkIntent,
   concedeIntent,
   declareAttackIntent,
+  declareHexAttackIntent,
   declareMovementIntent,
   declarePhysicalIntent,
   endPhaseIntent,
@@ -45,6 +47,10 @@ export function hostedBattleIntent(
       const { unitId, on, weaponId } = order;
       return switchEquipmentIntent(peer, { unitId, on, weaponId });
     }
+    case 'ChooseC3Network': {
+      const { unitId, peerId } = order;
+      return chooseC3NetworkIntent(peer, { unitId, peerId });
+    }
     case 'UnitOrder': {
       const { unitId, order: given } = order;
       return unitOrderIntent(peer, { unitId, order: given });
@@ -60,6 +66,10 @@ export function hostedBattleIntent(
     case 'Physical': {
       const { kind: _, ...payload } = order;
       return declarePhysicalIntent(peer, payload);
+    }
+    case 'HexAttack': {
+      const { kind: _, ...payload } = order;
+      return declareHexAttackIntent(peer, payload);
     }
     case 'Attack': {
       const { kind: _, secondaryTargets, ...payload } = order;

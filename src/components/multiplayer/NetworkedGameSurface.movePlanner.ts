@@ -1,9 +1,3 @@
-/**
- * Hosted v4 movement planning for the viewer's own active mover: contours,
- * the controlled mode and facing, and the pre-submit preview. Pure previews
- * from the mirror, the viewer's tokens and supplied capabilities; the
- * declaration still goes to the server, which decides.
- */
 import { useMemo } from 'react';
 
 import type { IMovementBandCell } from '@/lib/battle-session/planning/movementBands';
@@ -16,12 +10,16 @@ import type {
   IUnitToken,
 } from '@/types/gameplay';
 
-import { offeredMovementType } from '@/lib/multiplayer/hostedMovementModes';
+import {
+  goesBackward,
+  offeredMovementType,
+} from '@/lib/multiplayer/hostedMovementModes';
 import {
   activeLocalMoverId,
   backwardMoverContext,
   networkedGroundRange,
   networkedJumpRange,
+  networkedSprintRange,
   networkedMovementBands,
   networkedMoverContext,
   previewNetworkedMove,
@@ -30,6 +28,12 @@ import {
   type NetworkedMovePreview,
 } from '@/lib/multiplayer/hostedMovementPlan';
 import { MovementType } from '@/types/gameplay';
+/**
+ * Hosted v4 movement planning for the viewer's own active mover: contours,
+ * the controlled mode and facing, and the pre-submit preview. Pure previews
+ * from the mirror, the viewer's tokens and supplied capabilities; the
+ * declaration still goes to the server, which decides.
+ */
 import { logger } from '@/utils/logger';
 
 import type { IMoveDraftControl } from './NetworkedMoveOrder';
@@ -101,10 +105,15 @@ export function useNetworkedMovePlanner({
     current?.movementType ?? MovementType.Walk,
     context?.capability,
   );
-  const backward = movementType === MovementType.Walk && !!current?.backward;
+  const backward =
+    goesBackward(movementType, context?.capability) && !!current?.backward;
+  const optionalRules = session?.config.optionalRules;
   const rangeContext = useMemo(
-    () => (context && backward ? backwardMoverContext(context) : context),
-    [context, backward],
+    () =>
+      context && backward
+        ? backwardMoverContext(context, optionalRules)
+        : context,
+    [context, backward, optionalRules],
   );
   // The selected gait gets the label on shared hexes. A destination
   // reachable only by running still shows Run even with Walk drafted.
@@ -124,13 +133,12 @@ export function useNetworkedMovePlanner({
   );
 
   const jumping = movementType === MovementType.Jump;
-  const range = useMemo(
-    () =>
-      jumping && session && context
-        ? networkedJumpRange(session, context)
-        : groundRange,
-    [jumping, session, context, groundRange],
-  );
+  const sprinting = movementType === MovementType.Sprint;
+  const range = useMemo(() => {
+    if (!session || !context) return groundRange;
+    if (jumping) return networkedJumpRange(session, context);
+    return sprinting ? networkedSprintRange(session, context) : groundRange;
+  }, [jumping, sprinting, session, context, groundRange]);
   const facing =
     current?.facing ??
     (moverId && session ? session.currentState.units[moverId].facing : null);
@@ -167,6 +175,7 @@ export function useNetworkedMovePlanner({
           onFacingChange: (next: Facing) =>
             setState({ unitId: moverId, movementType, backward, facing: next }),
           capability: context?.capability,
+          optionalRules,
           blocked:
             preview?.kind === 'refused' && preview.blockedBy !== undefined,
         }

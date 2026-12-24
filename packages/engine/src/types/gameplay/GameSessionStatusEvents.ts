@@ -46,6 +46,10 @@ import type {
   IGroundObjectPickedUpPayload,
 } from './GameSessionGroundObjectEvents';
 import type {
+  IHexAttackDeclaredPayload,
+  IHexAttackResolvedPayload,
+} from './GameSessionHexAttackEvents';
+import type {
   IGameCreatedPayload,
   IGameEndedPayload,
   IGameStartedPayload,
@@ -58,6 +62,7 @@ import type {
 import type {
   IFacingChangedPayload,
   IStealthArmorSwitchedPayload,
+  IC3NetworkChosenPayload,
   IUnitOrderGivenPayload,
   IAttackLockedPayload,
   IMovementDeclaredPayload,
@@ -235,17 +240,22 @@ export interface IDesignatorMarkerAppliedPayload {
   readonly fromNextTurn?: boolean;
 }
 
-/** An autocannon jammed as it fired, or its crew rolled to clear it. */
+/**
+ * An autocannon jammed as it fired, its crew rolled to clear it, or Edge
+ * rolled a jam or a RISC module's blast again.
+ */
 export interface IWeaponJamChangedPayload {
   readonly unitId: string;
   readonly weaponId: string;
   readonly weaponName: string;
   /** Whether the gun is jammed now. */
   readonly jammed: boolean;
-  /** The attack roll that jammed it, or the crew's roll. */
+  /** The attack roll that jammed it, the crew's roll or the Edge roll. */
   readonly roll: number;
   /** What the crew needed; absent for the jam itself. */
   readonly targetNumber?: number;
+  readonly edgeTrigger?: string;
+  readonly edgePointsRemaining?: number;
 }
 
 /**
@@ -578,7 +588,10 @@ export interface ITerrainChangedPayload {
   readonly elevation?: number;
   readonly previousTerrain?: string;
   readonly previousElevation?: number;
-  readonly reason: 'battlefield_wreckage' | 'damageable_cover_hit';
+  readonly reason:
+    | 'battlefield_wreckage'
+    | 'damageable_cover_hit'
+    | 'weapons_fire';
   readonly sourceEventId?: string;
   readonly sourceUnitId?: string;
   readonly optionalRule?: string;
@@ -716,6 +729,14 @@ export interface IRadicalHeatSinksCheckedPayload {
   readonly failed: boolean;
 }
 
+/** A Flawed Cooling System roll at a phase's end. */
+export interface ICoolingFlawCheckedPayload {
+  readonly unitId: string;
+  readonly reason: 'damage' | 'fall' | 'struck';
+  readonly roll: number;
+  readonly active: boolean;
+}
+
 /**
  * Union type for all event payloads.
  */
@@ -737,7 +758,9 @@ export type GameEventPayload =
   | IEquipmentSwitchedPayload
   | IBlueShieldCheckedPayload
   | IRadicalHeatSinksCheckedPayload
+  | ICoolingFlawCheckedPayload
   | IUnitOrderGivenPayload
+  | IC3NetworkChosenPayload
   | IAttackDeclaredPayload
   | IAttackLockedPayload
   | IAttacksRevealedPayload
@@ -773,6 +796,8 @@ export type GameEventPayload =
   | IDesignatorMarkerAppliedPayload
   | IWeaponJamChangedPayload
   | ISpottingDeclaredPayload
+  | IHexAttackDeclaredPayload
+  | IHexAttackResolvedPayload
   | IAttackInvalidPayload
   | ILocationDestroyedPayload
   | ITransferDamagePayload

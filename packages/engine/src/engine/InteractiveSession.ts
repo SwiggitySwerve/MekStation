@@ -26,6 +26,7 @@ import type {
   WeaponFireMode,
 } from '@/types/gameplay/IndirectFireInterfaces';
 import type { D6Roller } from '@/utils/gameplay/diceTypes';
+import type { IHexAttackOrder } from '@/utils/gameplay/hexAttack';
 import type {
   PhysicalAttackLimb,
   PhysicalAttackType,
@@ -53,6 +54,7 @@ import {
   type VibroClawDispatchResult,
 } from '@/utils/gameplay/battlearmor/vibroClawDispatch';
 import { assertBattleOpeningMatches } from '@/utils/gameplay/battleOpening';
+import { chooseC3Network } from '@/utils/gameplay/c3Network/order';
 import { orderEquipmentSwitch } from '@/utils/gameplay/equipmentSwitch';
 import { createGmCorrectionAppliedEvent } from '@/utils/gameplay/gameEvents/gmCorrection';
 import {
@@ -105,6 +107,7 @@ import {
   type ApplyMovementArgs,
   type IInteractiveSessionPhysicalAttackOptions,
 } from './InteractiveSession.commands';
+import { applyInteractiveSessionHexAttackCommand } from './InteractiveSession.hexAttack';
 import {
   getInteractiveSessionHost,
   requireHostMatchLog,
@@ -310,6 +313,7 @@ export class InteractiveSession
       gameUnits,
       playerUnits,
       opponentUnits,
+      config.environmentalConditions?.temperature,
     );
 
     this.session = createGameSession(config, gameUnitsWithCombatSeeds, {
@@ -799,7 +803,16 @@ export class InteractiveSession
   giveUnitOrder = (unitId: string, order: UnitOrder): void => {
     assertActiveUnit(this.session, unitId);
     this.assertActiveForAction();
-    this.session = giveUnitOrder(this.session, unitId, order);
+    this.session = giveUnitOrder(this.session, unitId, order, {
+      d6Roller: this.d6Roller ?? (() => this.random.nextInt(6) + 1),
+      grid: this.grid,
+    });
+  };
+
+  /** Who the unit links with, before its side first moves (`c3Network/order`). */
+  chooseC3Network = (unitId: string, peerId: string | null): void => {
+    this.assertActiveForAction();
+    this.session = chooseC3Network(this.session, unitId, peerId);
   };
 
   /** Takes effect next turn; the unit's activation goes on. */
@@ -866,6 +879,12 @@ export class InteractiveSession
       attackerId,
       groups,
     );
+  };
+
+  /** Declare the unit's fire at a hex (hexAttack.ts); refusals throw. */
+  applyHexAttack = (order: IHexAttackOrder): void => {
+    this.assertActiveForAction();
+    applyInteractiveSessionHexAttackCommand(this.runtimeContext, order);
   };
 
   applyPhysicalAttack = (

@@ -19,22 +19,29 @@ import {
 } from '@/services/units/serverCustomCombatDefinition';
 import {
   customCombatSnapshotFamily,
+  isSuperheavyTripodDesign,
   recordedCustomCombatSnapshotSchema,
   type CustomCombatSnapshot,
 } from '@/types/contracts/CustomCombatSnapshot';
+import { campaignFieldsFamily } from '@/types/unit/CombatUnitFamily';
 import {
   SavedDesignEligibilityReason,
   type ISavedDesignEligibility,
   type ISavedDesignVerdict,
 } from '@/types/unit/SavedDesignEligibility';
 import { isSavedDesignVersion } from '@/types/unit/UnitDefinition';
-import { parseUnitReference } from '@/types/unit/UnitIndex';
+import {
+  formatUnitReference,
+  parseUnitReference,
+} from '@/types/unit/UnitIndex';
 
 import { getUnitRepository } from './UnitRepository';
 
 interface IDiscriminant {
   readonly safeParse: (value: unknown) => { readonly success: boolean };
+  /** A literal states `values`; an enum states `options`. */
   readonly values?: ReadonlySet<unknown>;
+  readonly options?: readonly unknown[];
 }
 
 /** Unit type and configuration each recorded combat snapshot accepts. */
@@ -144,7 +151,9 @@ function combatRefusal(
   );
   if (configured.length === 0) {
     const accepted = typed
-      .flatMap((option) => [...(option.configuration?.values ?? [])])
+      .flatMap(({ configuration: stated }) => [
+        ...(stated?.options ?? stated?.values ?? []),
+      ])
       .map(String);
     return refused(
       SavedDesignEligibilityReason.UNSUPPORTED_CONFIGURATION,
@@ -154,6 +163,12 @@ function combatRefusal(
         : `Combat doesn't accept this configuration. Build the design in another configuration and save it.`,
     );
   }
+  if (isSuperheavyTripodDesign(data))
+    return refused(
+      SavedDesignEligibilityReason.UNSUPPORTED_CONFIGURATION,
+      `Saved superheavy Tripod ${unitType} designs can't enter combat yet.`,
+      'Build a Tripod of 100 tons or less, or use the catalog unit.',
+    );
   return refused(
     SavedDesignEligibilityReason.INVALID_CONSTRUCTION,
     "The saved construction doesn't pass the combat check.",
@@ -171,7 +186,10 @@ function soloVerdict(
   const version = record.currentVersion;
   const refusal = soloEnrollmentDesignRefusal({
     id: 'eligibility-check',
-    unitRef: record.id,
+    // A saved non-'Mech is named with its family, as the combat catalog does.
+    unitRef: snapshot
+      ? formatUnitReference(record.id, customCombatSnapshotFamily(snapshot))
+      : record.id,
     unitSource: 'custom',
     sourceVersion: version,
     name,
@@ -194,11 +212,11 @@ function soloVerdict(
       'Solo campaigns enroll only designs that can enter combat.',
       combat.nextStep,
     );
-  if (snapshot && customCombatSnapshotFamily(snapshot) !== 'battlemechs')
+  if (snapshot && !campaignFieldsFamily(customCombatSnapshotFamily(snapshot)))
     return refused(
       SavedDesignEligibilityReason.FAMILY_NOT_ENROLLABLE,
       `Solo campaigns don't enroll saved ${unitType} designs yet.`,
-      'Use a saved BattleMech to start a Solo campaign.',
+      'Use a saved BattleMech, vehicle or aircraft to start a Solo campaign.',
     );
   return refused(
     SavedDesignEligibilityReason.ENROLLMENT_REFUSED,

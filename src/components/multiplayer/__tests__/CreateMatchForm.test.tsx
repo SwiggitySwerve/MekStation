@@ -79,6 +79,16 @@ describe('CreateMatchForm', () => {
     expect(onSubmit).toHaveBeenCalledTimes(1);
   });
 
+  it('offers the Core rules, all off at first', () => {
+    const { onChange } = renderForm();
+    const rule = screen.getByRole('checkbox', { name: 'Lighter Leg Damage' });
+    expect(rule).not.toBeChecked();
+    fireEvent.click(rule);
+    expect(onChange).toHaveBeenLastCalledWith({
+      optionalRules: ['core_leg_damage'],
+    });
+  });
+
   it('has no axe violations', async () => {
     const { container } = renderForm();
     expect(await axe(container)).toHaveNoViolations();

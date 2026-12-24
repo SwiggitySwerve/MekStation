@@ -452,6 +452,23 @@ export function createFriendlyDfaMissGrid(): IHexGrid {
   return { ...grid, hexes };
 }
 
+/** A charge or Death From Above is made in the window before shooting. */
+const isMovementAttack = (attackType: PhysicalAttackType) =>
+  attackType === 'charge' || attackType === 'dfa';
+
+/** A unit, out cold, on every hex the grid marks as taken by an absent one. */
+function withBlockers(state: IGameState, grid?: IHexGrid): IGameState {
+  const units = { ...state.units };
+  for (const hex of Array.from(grid?.hexes.values() ?? [])) {
+    const id = hex.occupantId;
+    if (!id || units[id]) continue;
+    units[id] = createUnit(id, GameSide.Opponent, hex.coord, {
+      pilotConscious: false,
+    });
+  }
+  return { ...state, units };
+}
+
 export function runPhase(
   attackType: PhysicalAttackType,
   options: {
@@ -474,20 +491,23 @@ export function runPhase(
   const events: IGameEvent[] = [];
   const violations: IViolation[] = [];
   const baseState = createState();
-  const state = {
-    ...baseState,
-    units: {
-      ...baseState.units,
-      'player-1': {
-        ...baseState.units['player-1'],
-        ...options.attacker,
-      },
-      'opponent-1': {
-        ...baseState.units['opponent-1'],
-        ...options.target,
+  const state = withBlockers(
+    {
+      ...baseState,
+      units: {
+        ...baseState.units,
+        'player-1': {
+          ...baseState.units['player-1'],
+          ...options.attacker,
+        },
+        'opponent-1': {
+          ...baseState.units['opponent-1'],
+          ...options.target,
+        },
       },
     },
-  };
+    options.grid,
+  );
 
   const result = runPhysicalAttackPhase({
     state,
@@ -506,6 +526,7 @@ export function runPhase(
     optionalRules: options.optionalRules,
     manifestsByUnit: options.manifestsByUnit,
     random: options.random ?? new SeededRandom(11),
+    early: isMovementAttack(attackType),
   });
 
   return { initialState: state, result, events };
@@ -540,6 +561,7 @@ export function runPhaseWithState(
     gameId: state.gameId,
     grid,
     random: options.random ?? new SeededRandom(11),
+    early: isMovementAttack(attackType),
   });
 
   return { result, events };
@@ -551,6 +573,7 @@ export function runAutomaticPhase(
     target?: Partial<IUnitGameState>;
     grid?: IHexGrid;
     movementCapabilitiesByUnit?: ReadonlyMap<string, IMovementCapability>;
+    early?: boolean;
   } = {},
 ): {
   initialState: IGameState;
@@ -583,6 +606,7 @@ export function runAutomaticPhase(
     gameId: state.gameId,
     grid: options.grid,
     movementCapabilitiesByUnit: options.movementCapabilitiesByUnit,
+    early: options.early,
     random: new SeededRandom(11),
   });
 

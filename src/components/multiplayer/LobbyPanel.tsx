@@ -223,11 +223,7 @@ function MatchSummary({ seats, match }: ILobbyUpdated): React.ReactElement {
     teamSize(seats),
     `${filled.length} of ${playing.length} Seats Filled`,
     ...(match
-      ? [
-          `Map Radius ${match.mapRadius} Hexes`,
-          match.goal,
-          `Quirks ${match.quirks ? 'On' : 'Off'}`,
-        ]
+      ? [`Map Radius ${match.mapRadius} Hexes`, match.goal, ...match.rules]
       : []),
   ];
   return <MatchFacts facts={facts} />;

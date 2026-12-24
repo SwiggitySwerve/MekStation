@@ -2,7 +2,23 @@
  * Optional rules a player can switch on for a battle, as ids in
  * `config.optionalRules`. Quick Game and encounters offer the same ones.
  */
+import { CAPPED_AMMO_EXPLOSIONS } from '@/utils/gameplay/ammoTracking/cappedExplosions';
+import { CALLED_SHOTS } from '@/utils/gameplay/calledShotsId';
+import { ATM_GROUPS_OF_SIX } from '@/utils/gameplay/clusterWeapons/atmGroups';
+import {
+  CORE_IMMOBILE_CHARGE,
+  CORE_LEG_DAMAGE,
+  CORE_SEATBELT,
+  CORE_WATER,
+} from '@/utils/gameplay/coreRules';
+import { ECM_LINE_ENDS_ONLY } from '@/utils/gameplay/electronicWarfare/lineRule';
 import { FORCED_WITHDRAWAL } from '@/utils/gameplay/morale/forcedWithdrawalId';
+import {
+  TACOPS_SPRINT,
+  WALK_BACKWARDS_LEVELS,
+} from '@/utils/gameplay/movement/movementRuleIds';
+import { NARC_TO_HIT } from '@/utils/gameplay/narcToHitId';
+import { PRONE_FIRE_ONE_ARM } from '@/utils/gameplay/proneFireId';
 import { QUIRKS_OFF } from '@/utils/gameplay/quirkModifiers/battleQuirks';
 import { TURN_LIMIT_BY_DAMAGE } from '@/utils/gameplay/turnLimitOutcome';
 
@@ -14,7 +30,6 @@ export interface IBattleSetupRule {
   readonly listedWhenOff?: true;
 }
 
-/** A hosted match offers this one too. */
 export const USE_DESIGN_QUIRKS: IBattleSetupRule = {
   id: QUIRKS_OFF,
   label: 'Use Design Quirks',
@@ -22,6 +37,116 @@ export const USE_DESIGN_QUIRKS: IBattleSetupRule = {
   listedWhenOff: true,
 };
 
+export const CAPPED_EXPLOSIONS: IBattleSetupRule = {
+  id: CAPPED_AMMO_EXPLOSIONS,
+  label: 'Capped Ammo Explosions',
+  description:
+    "An explosion inside a 'Mech does at most 20 damage to its structure (10 with CASE, 1 with CASE II), blows the rest out through the armor and wounds the pilot once.",
+};
+
+export const NARC_HELPS_TO_HIT: IBattleSetupRule = {
+  id: NARC_TO_HIT,
+  label: 'Narc Improves To-Hit',
+  description:
+    "Missiles fired directly at a target with your side's Narc pod also get -1 to hit, unless ECM covers the target.",
+};
+
+export const ATM_GROUPS: IBattleSetupRule = {
+  id: ATM_GROUPS_OF_SIX,
+  label: 'ATM Hits in Groups of 6',
+  description:
+    'Missiles from an ATM strike in groups of 6 damage points instead of 5, for the same total damage.',
+};
+
+export const LIGHTER_LEG_DAMAGE: IBattleSetupRule = {
+  id: CORE_LEG_DAMAGE,
+  label: 'Lighter Leg Damage',
+  description:
+    "Each destroyed hip or leg actuator costs 1 MP, never below 1, and a 'Mech that lost a leg can still run.",
+};
+
+export const IMMOBILE_CHARGES: IBattleSetupRule = {
+  id: CORE_IMMOBILE_CHARGE,
+  label: 'Easier Charges at Immobile Targets',
+  description:
+    "A charge or death from above at an immobile target counts the target's piloting skill as 4, whatever it is.",
+};
+
+export const SIMPLER_SEATBELT: IBattleSetupRule = {
+  id: CORE_SEATBELT,
+  label: 'Simpler Seatbelt Rolls',
+  description:
+    "The pilot's roll to avoid a wound in a fall takes only piloting skill and the levels fallen, and a shut down 'Mech's pilot is hurt without a roll.",
+};
+
+export const EASIER_WATER: IBattleSetupRule = {
+  id: CORE_WATER,
+  label: 'Easier Water Movement',
+  description:
+    "A 'Mech walks into water without a piloting roll and may run through water, still rolling when it runs in.",
+};
+
+export const BACKWARDS_BETWEEN_LEVELS: IBattleSetupRule = {
+  id: WALK_BACKWARDS_LEVELS,
+  label: 'Walk Backwards Between Levels',
+  description:
+    "A 'Mech may walk backwards up or down one level, with a piloting roll for each such step. Without this a backward move stays on one level.",
+};
+
+export const PRONE_ONE_ARM: IBattleSetupRule = {
+  id: PRONE_FIRE_ONE_ARM,
+  label: 'Prone Fire With One Arm',
+  description:
+    "A prone 'Mech that has lost one arm may still fire, but not the weapons in the arm it leans on.",
+};
+
+export const ECM_ENDS_ONLY: IBattleSetupRule = {
+  id: ECM_LINE_ENDS_ONLY,
+  label: 'ECM Only at the Two Ends',
+  description:
+    'Enemy ECM between two units jams only when it covers one of their two hexes, not every hex on the line between them.',
+};
+
+/**
+ * Rules of the Core rulebook that a player can choose over Total Warfare's.
+ * Every place that offers battle rules lists them under this heading.
+ */
+export const CORE_RULES_HEADING = 'Core Rules';
+export const CORE_RULES: readonly IBattleSetupRule[] = [
+  CAPPED_EXPLOSIONS,
+  NARC_HELPS_TO_HIT,
+  ATM_GROUPS,
+  LIGHTER_LEG_DAMAGE,
+  IMMOBILE_CHARGES,
+  SIMPLER_SEATBELT,
+  EASIER_WATER,
+  BACKWARDS_BETWEEN_LEVELS,
+  PRONE_ONE_ARM,
+  ECM_ENDS_ONLY,
+];
+
+export const SPRINTING: IBattleSetupRule = {
+  id: TACOPS_SPRINT,
+  label: 'Sprinting',
+  description:
+    "A 'Mech may sprint, moving up to twice its walking MP for 3 heat. That turn it cannot attack or spot, and its piloting rolls take +2.",
+};
+
+export const CALLED_SHOTS_OPTION: IBattleSetupRule = {
+  id: CALLED_SHOTS,
+  label: 'Called Shots',
+  description:
+    'A weapon may call its shot High, Low, Left or Right for +3 to hit, which changes where it lands.',
+};
+
+/** What a hosted match offers besides the Core rules. */
+export const HOSTED_BATTLE_RULES: readonly IBattleSetupRule[] = [
+  SPRINTING,
+  CALLED_SHOTS_OPTION,
+  USE_DESIGN_QUIRKS,
+];
+
+/** What Quick Game and encounters offer besides the Core rules. */
 export const BATTLE_SETUP_RULES: readonly IBattleSetupRule[] = [
   {
     id: FORCED_WITHDRAWAL,
@@ -35,7 +160,7 @@ export const BATTLE_SETUP_RULES: readonly IBattleSetupRule[] = [
     description:
       'At the turn limit the side that dealt more damage wins. Without this the battle is a draw.',
   },
-  USE_DESIGN_QUIRKS,
+  ...HOSTED_BATTLE_RULES,
 ];
 
 /** Whether a battle with these stored ids is played with the rule. */
@@ -54,4 +179,25 @@ export function withSetupRule(
 ): readonly string[] {
   const others = stored.filter((rule) => rule !== id);
   return on !== (listedWhenOff ?? false) ? [...others, id] : others;
+}
+
+/** The rules a battle changes, as its summaries name them. */
+export function changedRuleLabels(
+  stored: readonly string[] | undefined,
+): readonly string[] {
+  return [...BATTLE_SETUP_RULES, ...CORE_RULES]
+    .filter(({ id }) => stored?.includes(id))
+    .map(({ label, listedWhenOff }) =>
+      listedWhenOff ? `${label}: Off` : label,
+    );
+}
+
+/** The title of a folded group of rules, with how many of them are changed. */
+export function ruleGroupTitle(
+  name: string,
+  rules: readonly IBattleSetupRule[],
+  stored: readonly string[] | undefined,
+): string {
+  const changed = rules.filter(({ id }) => stored?.includes(id)).length;
+  return changed > 0 ? `${name} (${changed} Changed)` : name;
 }

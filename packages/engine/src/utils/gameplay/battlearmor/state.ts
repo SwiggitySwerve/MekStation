@@ -33,6 +33,8 @@ interface ICreateBattleArmorCombatStateParams {
   readonly hasMyomerBooster?: true;
   readonly hasBodyLauncher?: true;
   readonly cannotClimbLegs?: true;
+  readonly hasMagneticClaws?: true;
+  readonly swarmDamage?: IBattleArmorCombatState['swarmDamage'];
   readonly jumpsOnBooster?: true;
   readonly motion?: 'vtol' | 'umu';
 }
@@ -68,6 +70,8 @@ export function createBattleArmorCombatState(
     ...(params.hasMyomerBooster && { hasMyomerBooster: true }),
     ...(params.hasBodyLauncher && { hasBodyLauncher: true }),
     ...(params.cannotClimbLegs && { cannotClimbLegs: true }),
+    ...(params.hasMagneticClaws && { hasMagneticClaws: true }),
+    ...(params.swarmDamage && { swarmDamage: params.swarmDamage }),
     ...(params.jumpsOnBooster && { jumpsOnBooster: true }),
     ...(params.motion && { motion: params.motion }),
     destroyed: false,

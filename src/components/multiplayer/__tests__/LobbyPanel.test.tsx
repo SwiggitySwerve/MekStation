@@ -130,7 +130,7 @@ describe('the match everybody is about to play', () => {
   const match = {
     mapRadius: 8,
     goal: 'Destroy All · 20\u00a0Turns',
-    quirks: false,
+    rules: ['Use Design Quirks: Off'],
     units: { 'alpha-1': ['Atlas AS7-D'], 'alpha-2': ['Locust LCT-1V'] },
   };
   const setup = () => screen.getByTestId('match-setup').textContent;
@@ -138,7 +138,7 @@ describe('the match everybody is about to play', () => {
   it.each(['host', 'guest'])('is the same for the %s', (player) => {
     renderLobby(player, seats, match);
     expect(setup()).toBe(
-      '2 vs 2 · 3 of 4 Seats Filled · Map Radius 8 Hexes · Destroy All · 20\u00a0Turns · Quirks Off',
+      '2 vs 2 · 3 of 4 Seats Filled · Map Radius 8 Hexes · Destroy All · 20\u00a0Turns · Use Design Quirks: Off',
     );
     const open = document.querySelector('[data-slot-id="alpha-2"]');
     expect(open).toHaveTextContent('Locust LCT-1V');

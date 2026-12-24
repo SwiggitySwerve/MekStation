@@ -21,6 +21,7 @@ type IPsrUnitModifierInputs = Required<
     | 'cockpitType'
     | 'headSensorHits'
     | 'weatherModifiers'
+    | 'sprintedThisTurn'
   >;
 
 /**
@@ -45,6 +46,7 @@ export function buildPsrUnitModifierInputs(
     pilotConscious: state.pilotConscious,
     unitType: state.unitType ?? unit?.unitType,
     cockpitType: state.cockpitType,
+    ...(state.sprintedThisTurn ? { sprintedThisTurn: true } : {}),
     ...(state.cockpitType !== undefined
       ? { headSensorHits: destroyedSensorSlots(state, 'head') }
       : {}),

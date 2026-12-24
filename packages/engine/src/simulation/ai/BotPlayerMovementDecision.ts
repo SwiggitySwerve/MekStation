@@ -174,7 +174,9 @@ export function selectMovementType(
   if (rolled === MovementType.Jump && fits(rolled, capability.jumpMP))
     return rolled;
   if (capability.walkMP === 0) return MovementType.Stationary;
-  return capability.runMP > 0 && fits(MovementType.Run, capability.runMP)
+  return capability.runMP > 0 &&
+    !capability.runBarred &&
+    fits(MovementType.Run, capability.runMP)
     ? MovementType.Run
     : MovementType.Walk;
 }

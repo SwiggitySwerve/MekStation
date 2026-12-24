@@ -17,8 +17,10 @@ import {
 } from '@/lib/battle-session/planning/attackIntent';
 import { unitStateToToken } from '@/lib/battle-session/unitStateToToken';
 import { GameSide, type Facing } from '@/types/gameplay';
-import { aimedLocationOf } from '@/utils/gameplay/aimedShots';
+import { aimedLocationOf, askedAimOf } from '@/utils/gameplay/aimedShots';
+import { declaredWeaponIdsForTurn } from '@/utils/gameplay/attackLegality';
 import { attackingUnitIdsForState } from '@/utils/gameplay/attackResolutionLifecycle';
+import { callableShots, calledShotCover } from '@/utils/gameplay/calledShots';
 import { deriveCombatRangeHexes } from '@/utils/gameplay/combatProjection';
 import { combatStateForProjection } from '@/utils/gameplay/combatProjection.state';
 import { weaponBracketAtDistance } from '@/utils/gameplay/combatProjection.targeting';
@@ -160,6 +162,18 @@ export function forecastByWeaponId(
   return projectComposerAssignments(intent, context).forecasts;
 }
 
+/** The weapons declared earlier this turn, then the drafted volley's. */
+export function composedWeaponIds(
+  intent: IAttackIntentState,
+  session: IGameSession,
+  attackerId: string,
+): readonly string[] {
+  return [
+    ...declaredWeaponIdsForTurn(session, attackerId),
+    ...selectVolleyGroups(intent).flatMap(({ weaponIds }) => weaponIds),
+  ];
+}
+
 type VolleyGroup = ReturnType<typeof selectVolleyGroups>[number];
 
 interface IComposerProjection {
@@ -238,11 +252,19 @@ function projectCandidates(
   const focusedGroup = selectVolleyGroups(intent).find(
     (group) => group.targetId === focusedTargetId,
   );
+  // Assigned weapons keep their aim; a candidate would take the target's.
+  const targetAim = intent.aimedLocations?.[focusedTargetId];
+  const assignedIds = focusedGroup?.weaponIds ?? [];
+  const aims = [
+    ...assignedIds.map((id) => [id, askedAimOf(focusedGroup!, id)] as const),
+    ...candidates.map((id) => [id, targetAim] as const),
+  ].flatMap(([id, aim]) => (aim ? [[id, aim] as const] : []));
   const previewGroup: VolleyGroup = {
     targetId: focusedTargetId,
-    weaponIds: [...(focusedGroup?.weaponIds ?? []), ...candidates],
+    weaponIds: [...assignedIds, ...candidates],
     modesByWeaponId: focusedGroup?.modesByWeaponId ?? {},
-    aimedLocation: intent.aimedLocations?.[focusedTargetId],
+    calledShots: focusedGroup?.calledShots,
+    aimedLocationsByWeaponId: Object.fromEntries(aims),
   };
   const { forecasts, focusedCombat } = projectVolleyGroups(
     [previewGroup],
@@ -311,6 +333,7 @@ function projectVolleyGroups(
     : session.currentState;
   if (!viewState.units[attackerId]) return result;
 
+  const declaredWeaponIds = composedWeaponIds(intent, session, attackerId);
   for (const group of groups) {
     const { targetId, weaponIds, modesByWeaponId } = group;
     const targetUnit = viewState.units[targetId];
@@ -332,10 +355,20 @@ function projectVolleyGroups(
           unit,
           targetUnit,
           { ...weapon, mode },
-          group.aimedLocation,
+          askedAimOf(group, weapon.id),
         );
+        const call = group.calledShots?.[weapon.id];
+        const called =
+          call !== undefined &&
+          !aimedLocation &&
+          callableShots(
+            session.config?.optionalRules,
+            targetUnit,
+            calledShotCover(grid, unit, targetUnit),
+          ).includes(call);
         return {
           ...weapon,
+          ...(called && { calledShot: true }),
           ...((chosen || mode !== 'Direct') && { mode }),
           ...(aimedLocation && { aimedLocation }),
         };
@@ -356,6 +389,7 @@ function projectVolleyGroups(
       attacker,
       targetUnitId: targetId,
       primaryTargetId,
+      declaredWeaponIds,
       combatState,
       optionalRules: session.config?.optionalRules,
       environmentalConditions: session.config?.environmentalConditions,

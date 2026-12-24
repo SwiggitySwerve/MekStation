@@ -16,7 +16,6 @@ export type C3UnitRole = 'master' | 'slave' | 'c3i' | 'nova';
 
 export type C3EquipmentNetworkFormationDenialReason =
   | 'ambiguous-unit-equipment'
-  | 'mixed-network-families'
   | 'multiple-master-units'
   | 'oversized-master-slave-network'
   | 'incomplete-master-slave-network'

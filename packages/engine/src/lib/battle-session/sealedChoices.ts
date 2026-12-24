@@ -28,12 +28,14 @@ export type SealedFinalizedAudience = (
 export const MATCH_WIRE_SEALED_DECLARATION_TYPES = new Set<GameEventType>([
   GameEventType.MovementDeclared,
   GameEventType.AttackDeclared,
+  GameEventType.HexAttackDeclared,
   GameEventType.PhysicalAttackDeclared,
 ]);
 
 type SealedDeclarationType =
   | GameEventType.MovementDeclared
   | GameEventType.AttackDeclared
+  | GameEventType.HexAttackDeclared
   | GameEventType.PhysicalAttackDeclared;
 
 interface IWireEvent {
@@ -317,7 +319,11 @@ function finalizationKey(turn: number, phase: string): string {
 
 function phaseForDeclaration(type: string): GamePhase | null {
   if (type === GameEventType.MovementDeclared) return GamePhase.Movement;
-  if (type === GameEventType.AttackDeclared) return GamePhase.WeaponAttack;
+  if (
+    type === GameEventType.AttackDeclared ||
+    type === GameEventType.HexAttackDeclared
+  )
+    return GamePhase.WeaponAttack;
   if (type === GameEventType.PhysicalAttackDeclared) {
     return GamePhase.PhysicalAttack;
   }

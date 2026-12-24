@@ -30,9 +30,14 @@ import type {
 
 import { calculateGroundToAirAltitudeModifier } from '@/utils/gameplay/aerospace/groundToAir';
 import { buildEnvironmentalAttackModifiers } from '@/utils/gameplay/combatProjection.conditions';
-import { iNarcHomingModifier } from '@/utils/gameplay/designatorMarkers';
+import {
+  iNarcHomingModifier,
+  narcPodModifier,
+} from '@/utils/gameplay/designatorMarkers';
 import { isGroundToGroundGameAttack } from '@/utils/gameplay/groundToGround';
+import { loadedSemiGuided } from '@/utils/gameplay/indirectFireSemiGuided';
 import { calculateLOS } from '@/utils/gameplay/lineOfSight';
+import { hasGunneryAptitude } from '@/utils/gameplay/naturalAptitude';
 import { strictestApplicableMinimumRange } from '@/utils/gameplay/range';
 import { getTargetCoverInfo } from '@/utils/gameplay/terrainCover';
 import {
@@ -40,6 +45,8 @@ import {
   calculateToHit,
   getRangeBracket,
 } from '@/utils/gameplay/toHit';
+import { aggregateModifiers } from '@/utils/gameplay/toHit/aggregation';
+import { applySemiGuidedTag } from '@/utils/gameplay/toHit/semiGuidedTagModifiers';
 import { weaponAttackDistance } from '@/utils/gameplay/weaponAttackDistance';
 
 import type { IAIUnitState, IWeapon } from './types';
@@ -93,6 +100,8 @@ interface IAITargetToHitEstimate {
   readonly hasLOS: boolean;
   /** True when the estimated shot relies on indirect fire (no direct LOS). */
   readonly usesIndirectFire: boolean;
+  /** True when the target stands in partial cover from this attacker. */
+  readonly partialCover: boolean;
   /** Capped BattleTech target number (`13` when impossible). */
   readonly finalToHit: number;
   /** True when the shot cannot legally be taken or `finalToHit > 12`. */
@@ -126,6 +135,7 @@ function impossibleEstimate(hasLOS: boolean): IAITargetToHitEstimate {
   return {
     hasLOS,
     usesIndirectFire: false,
+    partialCover: false,
     finalToHit: IMPOSSIBLE_TO_HIT,
     impossible: true,
     probability2d6: 0,
@@ -175,15 +185,24 @@ function evaluateShot(
   ];
   const altitude = calculateGroundToAirAltitudeModifier(shooter, target);
   if (altitude) modifiers.push(altitude);
-  const homing =
-    weapon &&
-    iNarcHomingModifier({
-      attackerTeamId: ctx.attacker.side,
-      homingTeams: ctx.target.iNarcHomingTeams ?? [],
-      weapon,
-      ammoState: ctx.attacker.ammoState,
+  if (weapon) {
+    const { side, ammoState, narcHelpsToHit = false } = ctx.attacker;
+    const { iNarcHomingTeams = [], narcPodTeams = [] } = ctx.target;
+    const guided = { attackerTeamId: side, weapon, ammoState };
+    const homing = iNarcHomingModifier({
+      ...guided,
+      homingTeams: iNarcHomingTeams,
     });
-  if (homing) modifiers.push(homing);
+    if (homing) modifiers.push(homing);
+    const mark = narcPodModifier({
+      ...guided,
+      markedTeams: narcPodTeams,
+      isIndirect: ctx.usesIndirectFire,
+      ruleOn: narcHelpsToHit,
+    });
+    if (mark) modifiers.push(mark);
+  }
+  if (ctx.attacker.iNarcHaywire) modifiers.push(ctx.attacker.iNarcHaywire);
   if (indirect) {
     const terrain = calculateInterveningTerrainModifier(
       indirect.spotterLos?.interveningTerrainEffects ?? [],
@@ -207,7 +226,7 @@ function evaluateShot(
     weapon && !ctx.usesIndirectFire
       ? ctx.attacker.c3BracketsByTarget?.get(ctx.target.unitId)?.get(weapon.id)
       : undefined;
-  const calc = calculateToHit({
+  const unmarked = calculateToHit({
     rules: ctx.attacker.rangedRules,
     attacker: buildAttackerToHitState(
       ctx.attacker,
@@ -229,10 +248,24 @@ function evaluateShot(
     ),
     ...(weapon ? { weaponId: weapon.id } : {}),
   });
+  const calc = aggregateModifiers(
+    applySemiGuidedTag(
+      {
+        isSemiGuided:
+          weapon !== undefined &&
+          loadedSemiGuided(ctx.attacker.ammoState, weapon),
+        targetTagDesignated: ctx.target.tagDesignated,
+        isIndirectFire: ctx.usesIndirectFire,
+      },
+      unmarked.modifiers,
+    ),
+    hasGunneryAptitude(ctx.attacker.abilities ?? base?.abilities),
+  );
 
   return {
     hasLOS: ctx.hasDirectLOS,
     usesIndirectFire: ctx.usesIndirectFire,
+    partialCover: ctx.partialCover,
     finalToHit: calc.finalToHit,
     impossible: calc.impossible,
     probability2d6: calc.impossible ? 0 : calc.probability,

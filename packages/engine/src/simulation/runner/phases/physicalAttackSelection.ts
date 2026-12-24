@@ -1,3 +1,4 @@
+import { smallUnitMeleeTypes } from '@/engine/aiLegAttack';
 import {
   type IGameEvent,
   type IGameState,
@@ -215,7 +216,7 @@ function botPhysicalAttackSelection(options: {
     toAIUnitState(options.unit),
     options.enemies.map((enemy) => toAIUnitState(enemy)),
     {
-      attackTypes: options.attackTypes,
+      attackTypes: smallUnitMeleeTypes(options.unit) ?? options.attackTypes,
       attackerTonnage: options.unit.tonnage ?? DEFAULT_TONNAGE,
       pilotingSkill: options.unit.piloting ?? DEFAULT_PILOTING,
       weapons: carriedPhysicalWeapons(options.unit.criticalSlotManifest).map(
@@ -268,6 +269,7 @@ function automaticPhysicalAttackSelection(options: {
   readonly componentDamage: PhysicalAttackComponentDamage;
   readonly weaponUsage: PhysicalAttackWeaponUsage;
   readonly movement: PhysicalAttackMovementContext;
+  readonly toHitFor?: (selection: PhysicalAttackSelection) => number | null;
 }): PhysicalAttackSelection | undefined {
   const target = itemAt(
     options.enemies,
@@ -289,6 +291,9 @@ function automaticPhysicalAttackSelection(options: {
       attackerUnitType: options.unit.unitType,
       attackerCriticalSlots: options.unit.criticalSlotManifest,
       targetArcFromTorso: circumstances.targetArcFromTorso,
+      targetArcFromFeet: circumstances.targetArcFromFeet,
+      muleKick: circumstances.muleKick,
+      attackerIsTripod: circumstances.attackerIsTripod,
       targetProne: circumstances.targetProne,
       weaponsFiredFromLeftArm: options.weaponUsage.weaponsFiredFromLeftArm,
       weaponsFiredFromRightArm: options.weaponUsage.weaponsFiredFromRightArm,
@@ -384,7 +389,7 @@ function automaticPhysicalAttackSelection(options: {
     leftArm: options.weaponUsage.weaponsFiredFromLeftArm.length > 0,
     rightArm: options.weaponUsage.weaponsFiredFromRightArm.length > 0,
   };
-  return {
+  const selection: PhysicalAttackSelection = {
     attackType,
     target,
     // A weapon swings from an arm that has not fired.
@@ -401,4 +406,8 @@ function automaticPhysicalAttackSelection(options: {
     weaponUsage: options.weaponUsage,
     movement: options.movement,
   };
+  // A punch the right arm cannot throw at this target goes with the left.
+  return attackType === 'punch' && options.toHitFor?.(selection) === null
+    ? { ...selection, declaredLimb: 'leftArm' }
+    : selection;
 }
