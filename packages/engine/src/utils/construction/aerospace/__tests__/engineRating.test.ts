@@ -51,7 +51,7 @@ import {
   engineTypeForAerospaceEngine,
   normalizeAerospaceEngineRating,
 } from '../engineRating';
-import { aerospaceEngineTons } from '../sourceWeight';
+import { aerospaceEngineTons } from '../engineTons';
 
 function makeBlkDoc(overrides: Partial<IBlkDocument>): IBlkDocument {
   return {

@@ -22,7 +22,7 @@ import {
 import { AerospaceMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { calculateAerospaceBVFromUnit } from '@/utils/construction/aerospace/aerospaceBVUnitAdapter';
-import { aerospaceEngineTons } from '@/utils/construction/aerospace/sourceWeight';
+import { aerospaceEngineTons } from '@/utils/construction/aerospace/engineTons';
 import { getAerospaceWeightClass } from '@/utils/construction/aerospace/weightClass';
 
 import {

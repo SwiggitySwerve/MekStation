@@ -32,10 +32,10 @@ import {
   capitalLFBatteryWeight,
   capitalSailWeight,
 } from './capitalStructure';
+import { aerospaceEngineTons } from './engineTons';
 import { aerospaceFuelWeight } from './fuelCalculations';
 import { aerospaceStructureTons } from './siCalculations';
 import { aerospaceControlsTons } from './sourceControls';
-import { aerospaceEngineTons } from './sourceWeight';
 
 export { aerospaceControlsTons } from './sourceControls';
 
