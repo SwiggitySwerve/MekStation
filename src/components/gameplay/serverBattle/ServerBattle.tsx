@@ -10,6 +10,7 @@ import type {
   CommandAvailability,
   IGameSession,
   IMovementCapability,
+  IRuntimeMovementStateChangedPayload,
 } from '@/types/gameplay';
 import type { IGameplaySessionPort } from '@/types/gameplay/GameplaySessionPort';
 
@@ -18,6 +19,7 @@ import { BattleDraftContext } from '@/stores/useGameplayStore';
 import { deriveSupplementalDisplayData } from '@/stores/useGameplayStore.session';
 import { GamePhase, GameSide, GameStatus, UNIT_ORDERS } from '@/types/gameplay';
 import { projectAdaptedUnits } from '@/utils/gameplay/adaptedUnitProjection';
+import { orderedAltitudeDirection } from '@/utils/gameplay/movement/altitudeOrder';
 import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
 import { orderedStealthArmorOn } from '@/utils/gameplay/stealthArmorSwitch';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
@@ -325,6 +327,15 @@ function ProjectedBattle({
             unitId: actor,
             weaponId: payload.weaponId,
           });
+        // The server is told the direction, never an altitude or a cost.
+        if (id === 'runtime-movement-state' && actor) {
+          const direction = orderedAltitudeDirection(
+            state.units[actor],
+            payload as Omit<IRuntimeMovementStateChangedPayload, 'unitId'>,
+          );
+          if (direction)
+            send({ kind: 'ChangeAltitude', unitId: actor, direction });
+        }
         if (id === 'activate-masc' && actor)
           send({
             kind: 'ActivateMovementEnhancement',

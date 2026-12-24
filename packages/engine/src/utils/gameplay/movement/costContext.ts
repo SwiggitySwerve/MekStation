@@ -40,6 +40,8 @@ export interface IMovementCostContext {
   readonly backward?: true;
   /** That backward move may go up or down one level. */
   readonly backwardLevels?: true;
+  /** A flying squad that has landed: ground terrain may stop it. */
+  readonly landedInfantry?: true;
   /** The most infantry pays to walk its first hex, whatever is in it. */
   readonly firstHexMaxMP?: number;
   readonly declaredMovementType?: MovementType;
@@ -177,6 +179,7 @@ export function movementCostContextForCapability(
     declaredMovementType: movementType,
     ...(capability.backward ? { backward: true } : {}),
     ...(capability.backwardLevels ? { backwardLevels: true } : {}),
+    ...(capability.landed ? { landedInfantry: true } : {}),
     ...firstHexMaxMP(movementType, capability),
     ...landBudgetFor(movementType, capability),
     ...(stepContext.isFirstStep !== undefined

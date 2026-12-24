@@ -36,6 +36,7 @@ import {
   SwitchEquipmentIntentSchema,
   UnitOrderIntentSchema,
   C3NetworkIntentSchema,
+  ChangeAltitudeIntentSchema,
   MoveIntentSchema,
   type IIntentPayload,
 } from '@/types/multiplayer/Protocol';
@@ -78,6 +79,11 @@ export interface IStandPayload {
 
 export interface IGoPronePayload {
   readonly unitId: string;
+}
+
+export interface IChangeAltitudePayload {
+  readonly unitId: string;
+  readonly direction: 'up' | 'down';
 }
 
 export interface IActivateMovementEnhancementPayload {
@@ -204,6 +210,13 @@ export function goProneIntent(
   payload: IGoPronePayload,
 ): IGameIntent {
   return { type: 'goProne', payload, authorPeerId };
+}
+
+export function changeAltitudeIntent(
+  authorPeerId: string,
+  payload: IChangeAltitudePayload,
+): IGameIntent {
+  return { type: 'changeAltitude', payload, authorPeerId };
 }
 
 export function activateMovementEnhancementIntent(
@@ -371,6 +384,8 @@ const SERVER_INTENT_MAPPERS: Partial<
   declareMovement: toMoveIntent,
   stand: (payload) => toUnitIntent(payload, 'Stand'),
   goProne: (payload) => toUnitIntent(payload, 'GoProne'),
+  changeAltitude: (payload) =>
+    parsedAs('ChangeAltitude', ChangeAltitudeIntentSchema)(payload),
   activateMovementEnhancement: toActivateMovementEnhancementIntent,
   torsoTwist: toTorsoTwistIntent,
   clearTurretJam: (payload) => toUnitIntent(payload, 'ClearTurretJam'),

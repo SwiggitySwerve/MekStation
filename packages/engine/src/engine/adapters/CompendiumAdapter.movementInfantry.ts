@@ -25,6 +25,8 @@ export interface IInfantryMovementPoints {
   readonly walkMP: number;
   /** Ground MP of a squad whose `walkMP` is its UMU MP. */
   readonly landMP?: number;
+  /** Ground MP of one that flies, for when it has landed. */
+  readonly landedMP?: number;
   readonly jumpMP: number;
   readonly movementMode: MovementMotiveMode;
   readonly traits?: IInfantryMovementTraits;
@@ -51,7 +53,7 @@ export function infantryMovementFromUnitData(
  * A platoon's MP: its beast's, or its motion's with the support-weapon,
  * encumbering-armor and field-artillery reductions (MegaMek 48fcb2f64,
  * ConvInfantry.java:1125-1170 and 1739-1760). VTOL platoons fly on the
- * jump figure.
+ * jump figure and walk on the ground one (ConvInfantry.java:1999-2001).
  */
 function platoonMovement(
   unitData: Record<string, unknown>,
@@ -94,7 +96,9 @@ function platoonMovement(
     jumpMP = Math.max(jumpMP - 1, 0);
   }
 
-  if (vtol) return { walkMP: jumpMP, jumpMP: 0, movementMode: 'vtol' };
+  if (vtol) {
+    return { walkMP: jumpMP, landedMP: walk, jumpMP: 0, movementMode: 'vtol' };
+  }
   if (submarine) {
     return { walkMP: umu, jumpMP: 0, movementMode: 'submarine' };
   }
@@ -155,6 +159,10 @@ function beastMovement(motive: string): IInfantryMovementPoints | undefined {
   }
   return {
     traits,
+    // A flying mount walks on its ground MP (ConvInfantry.java:2093-2101).
+    ...(mount.movementMode === 'VTOL' && {
+      landedMP: mount.secondaryGroundMP,
+    }),
     walkMP: mount.movementPoints,
     jumpMP: 0,
     movementMode: swims
@@ -284,7 +292,12 @@ function squadMovement(
   if (motion === 'vtol') {
     // It flies on its jump MP; without any it has only its ground MP
     // (MoveStep.java:2419-2423).
-    return { walkMP: jumpMP || walk, jumpMP: 0, movementMode: 'vtol' };
+    return {
+      walkMP: jumpMP || walk,
+      landedMP: walk,
+      jumpMP: 0,
+      movementMode: 'vtol',
+    };
   }
   // It swims on its UMU MP (MoveStep.java:2404-2408) and walks on the ground
   // MP, whichever is lower on land.

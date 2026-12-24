@@ -84,6 +84,16 @@ const ENGINE_INTENT_HANDLERS: EngineIntentHandlers = {
   GoProne: (session, intent) => {
     session.goProne(intent.unitId);
   },
+  ChangeAltitude: (session, intent) => {
+    const before = session.getSession().events.length;
+    session.changeAltitude(intent.unitId, intent.direction);
+    // The engine records nothing for an order it does not accept.
+    if (session.getSession().events.length === before) {
+      throw new GameplayActionRefused(
+        'This unit cannot change altitude that way now',
+      );
+    }
+  },
   ActivateMovementEnhancement: (session, intent) => {
     session.activateMovementEnhancement(intent.unitId, intent.enhancement);
   },

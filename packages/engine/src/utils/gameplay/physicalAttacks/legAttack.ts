@@ -116,7 +116,7 @@ export function canLegAttack(
   if ((input.weaponsFiredFromArm?.length ?? 0) > 0) {
     return blocked('The unit fired weapons this turn', 'SquadFiredThisTurn');
   }
-  // A VTOL squad has no landed state here, so it is always in flight.
+  // A VTOL squad is refused, landed or not: its altitude is not read here.
   if (facts.motion === 'vtol' || (input.elevationDifference ?? 0) < 0) {
     return blocked('The unit is above the target', 'SquadFlying');
   }

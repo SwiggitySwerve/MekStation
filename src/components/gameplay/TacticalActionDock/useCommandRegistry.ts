@@ -124,6 +124,8 @@ export function useCommandRegistry(
       ctx.activeUnitConversionMode,
       ctx.activeUnitVehicleMotionType,
       ctx.activeUnitVehicleAltitude,
+      ctx.activeUnitInfantryAltitude,
+      ctx.activeUnitAltitudeMpSpent,
       ctx.activeUnitProtoGlider,
       ctx.activeUnitProtoAltitude,
       ctx.activeUnitLamAirMekAltitude,

@@ -433,6 +433,7 @@ export const GAME_INTENT_TYPES = [
   'declareMovement',
   'stand',
   'goProne',
+  'changeAltitude',
   'activateMovementEnhancement',
   'torsoTwist',
   'clearTurretJam',
