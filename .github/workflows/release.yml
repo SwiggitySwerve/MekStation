@@ -533,6 +533,10 @@ jobs:
           # Leave room below GitHub's 125k body limit for the commit appendix.
           body=$(jq -r '.body[:50000]' notes.json)
           {
+            # The tag's warnings come first. A tag older than the script has none.
+            if [ -f scripts/ci/release-notes-warnings.mjs ]; then
+              node scripts/ci/release-notes-warnings.mjs "$CURRENT_TAG"
+            fi
             echo "$body"
             echo ""
             echo "Generated notes are limited to 50,000 characters; full history is linked below."
