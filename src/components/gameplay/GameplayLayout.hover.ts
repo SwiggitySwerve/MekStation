@@ -11,6 +11,7 @@ import type {
 } from './GameplayLayout.types';
 
 const NO_HEXES: readonly IMovementRangeHex[] = [];
+const NO_PATH: readonly IHexCoordinate[] = [];
 
 interface GameplayLayoutHover extends IGameplayMovementHover {
   readonly hoveredHex: IHexCoordinate | null | undefined;
@@ -33,7 +34,8 @@ interface GameplayLayoutHoverProps {
  * layout owns the hovered hex, so a hover re-renders the layout (map and
  * dock both draw it) but not the page above. Without it, the caller's hover
  * props pass through unchanged. A unit ordered to turn while prone goes
- * nowhere, so it gets no hexes to move to.
+ * nowhere, so it gets no hexes to move to
+ * and no preview of a move under the pointer.
  */
 export function useGameplayLayoutHover({
   resolveMovementHover,
@@ -56,5 +58,13 @@ export function useGameplayLayoutHover({
         onHexHover: setOwnHoveredHex,
       }
     : props;
-  return stayingProne ? { ...hover, movementRange: NO_HEXES } : hover;
+  if (!stayingProne) return hover;
+  return {
+    ...hover,
+    movementRange: NO_HEXES,
+    hoverMovementInfo: undefined,
+    highlightPath: NO_PATH,
+    hoverMpCost: undefined,
+    hoverUnreachable: false,
+  };
 }

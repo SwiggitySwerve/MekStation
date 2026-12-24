@@ -262,8 +262,12 @@ export function MovementIntentComposer({
   const handleAddPosture = useCallback(
     (action: PostureActionType, mpCost: number) => {
       addPostureAction(action, mpCost);
+      // Its next step is the facing to turn to.
+      if (action === 'TURN_PRONE' && !surface?.turning) {
+        surface?.toggleTurning?.();
+      }
     },
-    [addPostureAction],
+    [addPostureAction, surface],
   );
 
   // The picked mode may be one a backward walk does not have.

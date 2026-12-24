@@ -70,13 +70,14 @@ function BackwardButton({
   readonly backward: boolean;
   readonly onBackward: (backward: boolean) => void;
 }): React.ReactElement {
+  const compact = useBattleSurface() !== null;
   return (
     <button
       type="button"
       aria-pressed={backward}
       onClick={() => onBackward(!backward)}
       data-testid="walk-backwards"
-      className={`${CHIP} ${backward ? CHIP_CHOSEN : CHIP_READY}`}
+      className={`${CHIP} ${compact ? 'grow justify-center' : ''} ${backward ? CHIP_CHOSEN : CHIP_READY}`}
     >
       {backward && (
         <AppIcon name="check" size="inline" className="text-tactical-primary" />
@@ -108,7 +109,7 @@ function PostureButton({
     : undefined;
 
   return (
-    <div className="relative flex">
+    <div className={`relative flex ${compact ? 'grow' : ''}`}>
       <button
         type="button"
         disabled={disabled}
@@ -131,7 +132,7 @@ function PostureButton({
         aria-label={`${entry.label}, ${posturePrice(entry)}${
           disabled ? ` (unavailable: ${entry.disabledReason ?? ''})` : ''
         }`}
-        className={`${CHIP} ${
+        className={`${CHIP} ${compact ? 'grow justify-center' : ''} ${
           disabled
             ? 'border-tactical-border/60 text-tactical-text-muted decoration-tactical-text-muted/50 cursor-not-allowed bg-transparent line-through'
             : chosen
@@ -154,7 +155,7 @@ function PostureButton({
           </span>
         )}
         {named ? (
-          <span className="flex flex-col items-start leading-4">
+          <span className="flex flex-col leading-4">
             {entry.label}
             {turn && (
               <span className="text-tactical-text-muted">
@@ -212,10 +213,10 @@ export function PosturePalette({
           scrolls here instead of growing the dock and pushing the board
           offscreen. The compact tool panel floats and shows them all. */}
       <div
-        className={`flex flex-wrap content-start items-center gap-1.5 ${
+        className={`flex flex-wrap content-start gap-1.5 ${
           compact
-            ? ''
-            : 'max-h-[5.875rem] overflow-y-auto pointer-fine:max-h-[4.5rem]'
+            ? 'items-stretch'
+            : 'max-h-[5.875rem] items-center overflow-y-auto pointer-fine:max-h-[4.5rem]'
         }`}
         data-testid="movement-posture-palette-list"
       >

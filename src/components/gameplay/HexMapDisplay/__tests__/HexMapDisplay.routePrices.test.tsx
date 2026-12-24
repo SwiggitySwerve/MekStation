@@ -13,8 +13,11 @@ import type {
   IMovementRangeHex,
 } from '@/types/gameplay';
 
-import { waypointRouteTotalLabel } from '@/components/gameplay/overlays/waypointBadge';
-import { MovementType } from '@/types/gameplay';
+import {
+  showTipBadge,
+  waypointRouteTotalLabel,
+} from '@/components/gameplay/overlays/waypointBadge';
+import { Facing, MovementType } from '@/types/gameplay';
 
 import { HexMapDisplay } from '../HexMapDisplay';
 import { makeToken } from './HexMapDisplay.combatProjection.test-helpers';
@@ -71,6 +74,19 @@ it('calls a route walked backwards by the name of its order', () => {
   expect(waypointRouteTotalLabel({ ...total, backward: true })).toBe(
     'Walk Backwards total 1 MP',
   );
+  // The summary beside Lock In does not say it, so the board still does.
+  const path = {
+    legs: [{}],
+    zoom: 1,
+    totalInSummary: true,
+  } as never as Parameters<typeof showTipBadge>[0];
+  const facing = Facing.North;
+  expect(showTipBadge({ ...path, routeTotal: { ...total, facing } })).toBe(
+    false,
+  );
+  expect(
+    showTipBadge({ ...path, routeTotal: { ...total, facing, backward: true } }),
+  ).toBe(true);
 });
 
 describe('Tabletop reach prices on a drafted route', () => {

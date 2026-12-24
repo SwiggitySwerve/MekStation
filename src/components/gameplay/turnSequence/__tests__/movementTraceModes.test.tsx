@@ -393,6 +393,12 @@ describe('the legs a move takes backwards', () => {
     expect(whole.querySelectorAll('[data-icon-name="backwards"]')).toHaveLength(
       2,
     );
+    // The price of a drafted route names one walked backwards throughout.
+    document.body.innerHTML = '';
+    const draft = arrow(
+      trace({ mode: MovementType.Walk, backwardLegs: [1, 2], draft: true }),
+    );
+    expect(draft.querySelector('[data-icon-name="backwards"]')).toBeNull();
     document.body.innerHTML = '';
     expect(
       arrow(trace({ mode: MovementType.Walk })).querySelector(

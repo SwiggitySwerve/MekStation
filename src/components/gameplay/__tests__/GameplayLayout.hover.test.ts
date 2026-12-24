@@ -20,15 +20,21 @@ it('offers no hexes to a unit that turns while prone', () => {
       hoveredHex: null,
       onHexHover: undefined,
       movementRange,
-      hoverMovementInfo: undefined,
-      highlightPath: [],
-      hoverMpCost: undefined,
-      hoverUnreachable: false,
+      hoverMovementInfo: movementRange[0],
+      highlightPath: [{ q: 1, r: 0 }],
+      hoverMpCost: 3,
+      hoverUnreachable: true,
     }),
   );
   expect(result.current.movementRange).toHaveLength(1);
   act(() => useGameplayStore.getState().addPostureAction('TURN_PRONE', 0));
-  expect(result.current.movementRange).toHaveLength(0);
+  expect(result.current).toMatchObject({
+    movementRange: [],
+    hoverMovementInfo: undefined,
+    highlightPath: [],
+    hoverMpCost: undefined,
+    hoverUnreachable: false,
+  });
   act(() => useGameplayStore.getState().removeIntentItem(0));
   expect(result.current.movementRange).toHaveLength(1);
 });

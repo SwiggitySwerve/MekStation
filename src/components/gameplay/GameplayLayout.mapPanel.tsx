@@ -22,6 +22,8 @@ import {
 } from '@/lib/battle-session/planning/movementBands';
 import {
   movementLegPath,
+  isProneTurnItem,
+  selectSameHexTurn,
   turnsWhileProne,
 } from '@/lib/battle-session/planning/movementIntent.composition';
 import { useGameplaySelector } from '@/stores/useGameplayStore';
@@ -253,6 +255,29 @@ export function GameplayMapPanel({
     mapTokens,
     fogOfWar,
   );
+  const removeIntentItem = useGameplaySelector(
+    (state) => state.removeIntentItem,
+  );
+  const proneTurnAt = useGameplaySelector((state) =>
+    state.movementIntent.items.findIndex(isProneTurnItem),
+  );
+  const dropProneTurn = () => removeIntentItem(proneTurnAt);
+  const proneTurnMp = useGameplaySelector(
+    (state) => selectSameHexTurn(state.movementIntent)?.finalFacingMpCost ?? 0,
+  );
+  // A drafted turn while prone shows on the unit itself.
+  const proneTurnFacing = stayingProne ? intentComposer?.finalFacing : null;
+  const shownTokens = useMemo(
+    () =>
+      proneTurnFacing == null
+        ? mapTokens
+        : mapTokens.map((token) =>
+            token.unitId === selectedUnit?.id
+              ? { ...token, facing: proneTurnFacing }
+              : token,
+          ),
+    [mapTokens, proneTurnFacing, selectedUnit?.id],
+  );
   const hoverBackward = useGameplaySelector(
     (state) => state.movementIntent.backward === true,
   );
@@ -333,7 +358,7 @@ export function GameplayMapPanel({
         <HexMapDisplay
           projectionMode="tabletop"
           radius={session.config.mapRadius}
-          tokens={mapTokens}
+          tokens={shownTokens}
           mapId={session.id}
           events={visibleEvents}
           selectedHex={selectedHex}
@@ -380,7 +405,7 @@ export function GameplayMapPanel({
                   <BattleView3D
                     radius={session.config.mapRadius}
                     hexTerrain={boardTerrain}
-                    tokens={mapTokens}
+                    tokens={shownTokens}
                     movementBands={bands}
                     routeTotal={waypoints?.routeTotal}
                     traces={traces}
@@ -449,6 +474,16 @@ export function GameplayMapPanel({
                       key={selectedUnit?.id}
                       anchorHex={facingAnchor}
                       inPlace={!intentComposer.lastWaypointHex}
+                      proneTurn={
+                        stayingProne
+                          ? {
+                              mp: proneTurnMp,
+                              speedChosen:
+                                intentComposer.previewMode !== undefined,
+                              onCancel: dropProneTurn,
+                            }
+                          : undefined
+                      }
                       selected={intentComposer.finalFacing}
                       onSelect={intentComposer.onFacingSelect}
                     />

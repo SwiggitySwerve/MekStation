@@ -70,7 +70,8 @@ export function showTipBadge({
 }: IWaypointPath): boolean {
   return (
     !!legs.length &&
-    !(totalInSummary && routeTotal?.facing != null) &&
+    // The summary does not say that a route is walked backwards.
+    !(totalInSummary && routeTotal?.facing != null && !routeTotal.backward) &&
     (!!routeTotal || (legs.length === 1 && zoom >= COST_CHIP_MIN_ZOOM))
   );
 }
