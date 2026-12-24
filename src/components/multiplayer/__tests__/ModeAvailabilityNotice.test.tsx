@@ -53,7 +53,7 @@ describe('availability on selection surfaces', () => {
       render(<MultiplayerHubPage />);
       expect(screen.getByRole('button', { name: 'Join Match' })).toBeVisible();
       expect(
-        screen.getByRole('button', { name: 'Create Match' }),
+        screen.getByRole('button', { name: "Choose 'Mechs" }),
       ).toBeEnabled();
       expect(screen.getByTestId('match-browser')).toBeVisible();
       expect(

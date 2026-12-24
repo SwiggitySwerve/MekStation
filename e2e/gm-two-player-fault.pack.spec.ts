@@ -21,6 +21,7 @@
  */
 import { expect, test } from '@playwright/test';
 
+import { createMatch } from './helpers/createMatch';
 import {
   advanceToMovement,
   advancePhase,
@@ -69,7 +70,7 @@ test('E2E-13 a one-shot append failure is truthful end to end @E2E-13', async ({
     await hostPage.getByLabel('Map radius').fill('4');
     await hostPage.getByLabel('Turn limit').fill('5');
     const created = await captureMatchCreation(hostPage, () =>
-      hostPage.getByRole('button', { name: 'Create match' }).click(),
+      createMatch(hostPage),
     );
     hostToken = created.hostToken;
     match = created.match;

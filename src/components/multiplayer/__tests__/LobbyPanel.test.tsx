@@ -108,7 +108,7 @@ describe('the one line beside the buttons', () => {
   it('names the one open seat of a side with several', () => {
     renderLobby('guest');
     expect(status()).toHaveTextContent(
-      /^Press Ready\. Waiting for Hana to get ready\. Waiting for somebody to fill Alpha 2\.$/,
+      /^Press Ready\. Waiting for Hana and 1 open seat\.$/,
     );
   });
 

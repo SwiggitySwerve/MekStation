@@ -26,10 +26,7 @@ import {
 } from '@/engine/InteractiveSession.recovery';
 import { battleCondition } from '@/lib/campaign/battle/battleCondition';
 import { WIZARD_REPRESENTATIVE_UNITS } from '@/lib/campaign/wizard/representativeUnits';
-import {
-  buildMatchUnitBootstrapForPreset,
-  DEFAULT_MATCH_ROSTER_PRESET_ID,
-} from '@/lib/multiplayer/matchRosterPresets';
+import { buildMatchRoster } from '@/lib/multiplayer/matchRoster';
 import {
   buildHostGameUnitFromAdapted,
   parseBootstrapEnvironmentalConditions,
@@ -90,19 +87,15 @@ export function resolveRecoveredRandomSeed(
 }
 
 /**
- * Default units for a layout's playing seats: the first choice of the Create
- * Match form, one unit per seat, never per occupant. A spectator-seated GM
+ * Default units for a layout's playing seats: what Choose 'Mechs
+ * offers first, one unit per seat, never per occupant. A spectator-seated GM
  * owns no units; the two 1v1 players still spawn.
  */
 export function buildDefaultMatchUnitBootstrap(
   layout: TeamLayout | undefined,
   mapRadius: number,
 ): readonly IMatchUnitBootstrapEntry[] {
-  return buildMatchUnitBootstrapForPreset(
-    layout ?? '1v1',
-    DEFAULT_MATCH_ROSTER_PRESET_ID,
-    mapRadius,
-  );
+  return buildMatchRoster(layout ?? '1v1', {}, mapRadius);
 }
 
 function gameSideFromBootstrap(

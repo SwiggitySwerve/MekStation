@@ -2,8 +2,6 @@
  * The hosted lobby: who sits where, what is still missing, one next step.
  * Pure: the page owns the connection, the header and what leaving does.
  */
-import { Fragment } from 'react';
-
 import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 import type { ILobbyUpdated } from '@/types/multiplayer/Protocol';
 import type { IIntentPayload } from '@/types/multiplayer/Protocol';
@@ -16,7 +14,10 @@ import {
 import { battleSidesOfSeats } from '@/lib/multiplayer/server/sideAssignments';
 import { isPlayingSeat } from '@/types/multiplayer/Lobby';
 
+import { MatchActionBar } from './MatchActionBar';
+import { MatchFacts } from './MatchFacts';
 import { SeatRow } from './SeatRow';
+import { SidePanel } from './SidePanel';
 import { teamSize } from './teamSize';
 
 export interface ILobbyPanelProps {
@@ -76,19 +77,8 @@ function moveTargetsFor(
   });
 }
 
-/** The colours and shapes the two sides have on the battle map. */
-const SIDE_LOOK = {
-  player: {
-    edge: 'border-t-tactical-allied',
-    mark: 'bg-tactical-allied rounded-full',
-  },
-  opponent: {
-    edge: 'border-t-tactical-opposing',
-    mark: 'bg-tactical-opposing rotate-45',
-  },
-} as const;
-
 const NAMES = new Intl.ListFormat('en', { type: 'conjunction' });
+const EITHER = new Intl.ListFormat('en', { type: 'disjunction' });
 
 /** "Bravo", "Bravo 2" or "the open seats": the seats nobody has taken. */
 function openSeatsText(
@@ -125,7 +115,9 @@ function nextStep(
   if (isHost && open.length > 0)
     todo.push(`fill ${openSeatsText(open, sides)}`);
   if (!isHost && !mine)
-    return open.length > 0 ? 'Take an open seat.' : 'Every seat is taken.';
+    return open.length > 0
+      ? `Take an open seat on ${EITHER.format(new Set(open.map((seat) => seat.side)))}.`
+      : 'Every seat is taken.';
 
   const text: string[] = [];
   if (todo.length > 0) {
@@ -137,10 +129,12 @@ function nextStep(
       ? [occupant.displayName]
       : [],
   );
-  if (unready.length > 0)
-    text.push(`Waiting for ${NAMES.format(unready)} to get ready.`);
   if (!isHost && open.length > 0)
-    text.push(`Waiting for somebody to fill ${openSeatsText(open, sides)}.`);
+    text.push(
+      `Waiting for ${NAMES.format([...unready, open.length === 1 ? '1 open seat' : `${open.length} open seats`])}.`,
+    );
+  else if (unready.length > 0)
+    text.push(`Waiting for ${NAMES.format(unready)} to get ready.`);
   if (text.length > 0) return text.join(' ');
   if (isHost) return 'Everybody is ready.';
   const host = people.find((seat) => seat.occupant?.playerId === hostPlayerId);
@@ -149,10 +143,7 @@ function nextStep(
 
 /**
  * The bar with the next step, the same for host and guest: the quiet way out,
- * what is missing, then Ready and, for the host, Launch Match last. On a phone
- * it stands on the app's navigation from edge to edge; its own colour goes on
- * below it, so no seat shows in between. On a wide screen it is a card that
- * sticks to the bottom when a full lobby scrolls.
+ * what is missing, then Ready and, for the host, Launch Match last.
  */
 function ActionBar({
   lobbyState,
@@ -166,11 +157,7 @@ function ActionBar({
   const mine = seats.find((seat) => seat.occupant?.playerId === myPlayerId);
   const wide = 'flex-1 sm:flex-none';
   return (
-    <div
-      data-testid="lobby-actions"
-      data-menu-avoid
-      className="border-border-theme bg-surface-base sticky bottom-0 z-20 flex flex-wrap items-center gap-x-4 gap-y-2 border-t p-2 after:absolute after:inset-x-0 after:top-full after:h-6 after:bg-inherit max-md:-mx-4 max-md:mt-auto max-md:px-4 sm:flex-nowrap md:bottom-4 md:rounded-lg md:border md:shadow-lg md:after:hidden"
-    >
+    <MatchActionBar data-testid="lobby-actions">
       {/* The host only frees the seat; the lobby menu ends the lobby. */}
       {isHost ? (
         mine && (
@@ -224,7 +211,7 @@ function ActionBar({
           )}
         </div>
       )}
-    </div>
+    </MatchActionBar>
   );
 }
 
@@ -243,23 +230,7 @@ function MatchSummary({ seats, match }: ILobbyUpdated): React.ReactElement {
         ]
       : []),
   ];
-  return (
-    // Balanced lines: a narrow screen must not leave one fact on its own.
-    <p
-      data-testid="match-setup"
-      className="text-text-theme-primary text-sm text-balance"
-    >
-      {facts.map((fact, index) => (
-        <Fragment key={fact}>
-          {index > 0 && ' '}
-          <span className="whitespace-nowrap">
-            {fact}
-            {index < facts.length - 1 && ' ·'}
-          </span>
-        </Fragment>
-      ))}
-    </p>
-  );
+  return <MatchFacts facts={facts} />;
 }
 
 export function LobbyPanel(props: ILobbyPanelProps): React.ReactElement {
@@ -278,53 +249,44 @@ export function LobbyPanel(props: ILobbyPanelProps): React.ReactElement {
     <div className="flex flex-1 flex-col gap-4">
       <MatchSummary {...lobbyState} />
       <div className="grid gap-4 md:grid-cols-2">
-        {Array.from(grouped.entries()).map(([side, sideSeats]) => {
-          const look = SIDE_LOOK[battleSides.get(side) ?? 'player'];
-          return (
-            <section
-              key={side}
-              aria-label={side}
-              className={`border-border-theme bg-surface-base min-w-0 rounded-lg border border-t-2 ${look.edge}`}
-            >
-              <h2 className="border-border-theme-subtle text-text-theme-primary flex items-center gap-2 border-b px-4 py-2 text-base font-semibold">
-                <span aria-hidden="true" className={`size-2.5 ${look.mark}`} />
-                {side}
-              </h2>
-              <ul className="divide-border-theme-subtle divide-y">
-                {sideSeats.map((seat) => (
-                  <SeatRow
-                    key={seat.slotId}
-                    seat={seat}
-                    units={match?.units[seat.slotId] ?? []}
-                    numbered={sideSeats.length > 1}
-                    isOwn={seat.occupant?.playerId === myPlayerId}
-                    isHostSeat={seat.occupant?.playerId === hostPlayerId}
-                    canOccupy={!hasSeat}
-                    canHostManage={isHost}
-                    moveTargets={isHost ? moveTargetsFor(seats, seat) : []}
-                    onMove={(target) =>
-                      onIntent({
-                        kind: 'ReassignSeat',
-                        slotId: seat.slotId,
-                        toSide: target.side,
-                        toSeat: target.seatNumber,
-                      })
-                    }
-                    onOccupy={() =>
-                      onIntent({ kind: 'OccupySeat', slotId: seat.slotId })
-                    }
-                    onSetAi={() =>
-                      onIntent({ kind: 'SetAiSlot', slotId: seat.slotId })
-                    }
-                    onSetHuman={() =>
-                      onIntent({ kind: 'SetHumanSlot', slotId: seat.slotId })
-                    }
-                  />
-                ))}
-              </ul>
-            </section>
-          );
-        })}
+        {Array.from(grouped.entries()).map(([side, sideSeats]) => (
+          <SidePanel
+            key={side}
+            name={side}
+            battleSide={battleSides.get(side) ?? 'player'}
+          >
+            {sideSeats.map((seat) => (
+              <SeatRow
+                key={seat.slotId}
+                seat={seat}
+                units={match?.units[seat.slotId] ?? []}
+                numbered={sideSeats.length > 1}
+                isOwn={seat.occupant?.playerId === myPlayerId}
+                isHostSeat={seat.occupant?.playerId === hostPlayerId}
+                canOccupy={!hasSeat}
+                canHostManage={isHost}
+                moveTargets={isHost ? moveTargetsFor(seats, seat) : []}
+                onMove={(target) =>
+                  onIntent({
+                    kind: 'ReassignSeat',
+                    slotId: seat.slotId,
+                    toSide: target.side,
+                    toSeat: target.seatNumber,
+                  })
+                }
+                onOccupy={() =>
+                  onIntent({ kind: 'OccupySeat', slotId: seat.slotId })
+                }
+                onSetAi={() =>
+                  onIntent({ kind: 'SetAiSlot', slotId: seat.slotId })
+                }
+                onSetHuman={() =>
+                  onIntent({ kind: 'SetHumanSlot', slotId: seat.slotId })
+                }
+              />
+            ))}
+          </SidePanel>
+        ))}
       </div>
       <ActionBar
         {...props}

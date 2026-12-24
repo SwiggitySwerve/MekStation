@@ -339,27 +339,52 @@ describe('Multiplayer lobby page — surface swap on status', () => {
     },
   );
 
-  it.each([
-    ['a newcomer', null, 'not an active member of this match'],
-    ['a player the host replaced', lobbyState('lobby'), 'membership revoked'],
-  ])('tells %s that the lobby is full', async (_who, known, reason) => {
+  it('tells a newcomer that the lobby is full', async () => {
     mockReload.mockClear();
     mockSession = {
       ...baseSession('lobby'),
       status: 'closed',
-      lobbyState: known,
+      lobbyState: null,
       closedInfo: {
         code: 'AUTH_REJECTED',
-        reason,
+        reason: 'not an active member of this match',
       },
     };
     render(<LobbyPage />);
     await unlockVault();
 
-    expect(await screen.findByTestId('multiplayer-lobby-full')).toBeVisible();
+    const full = await screen.findByTestId('multiplayer-lobby-full');
+    expect(full).toHaveTextContent('Every seat is taken. Ask the host');
+    expect(full).not.toHaveTextContent('no longer');
     expect(screen.queryByText('Joining lobby...')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Try Again' }));
     expect(mockReload).toHaveBeenCalledTimes(1);
+  });
+
+  it('tells a player who lost the seat what happened to it', async () => {
+    mockSession = baseSession('lobby');
+    const { rerender } = render(<LobbyPage />);
+    await unlockVault();
+    await screen.findByTestId('match-setup');
+
+    const lobby = lobbyState('lobby');
+    mockSession = {
+      ...baseSession('lobby'),
+      status: 'closed',
+      lobbyState: {
+        ...lobby,
+        seats: lobby.seats.map((seat) =>
+          seat.slotId === 'alpha-1'
+            ? { ...seat, kind: 'ai', occupant: null }
+            : seat,
+        ),
+      },
+      closedInfo: { code: 'AUTH_REJECTED', reason: 'membership revoked' },
+    };
+    rerender(<LobbyPage />);
+    expect(screen.getByTestId('multiplayer-lobby-full')).toHaveTextContent(
+      'You no longer have a seat. The host gave it to the computer. Ask the host to open one, then try again. Once the battle starts, you can watch it from the Multiplayer page.',
+    );
   });
 
   it("hands the planner the capabilities derived for this seat's side", async () => {

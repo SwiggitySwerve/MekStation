@@ -27,6 +27,7 @@ import {
   type TestInfo,
 } from '@playwright/test';
 
+import { createMatch } from './helpers/createMatch';
 import {
   advancePhase,
   deferToOtherSeat,
@@ -665,7 +666,7 @@ test.describe('multiplayer live vault-auth flow', () => {
           waitUntil: 'domcontentloaded',
           timeout: 90_000,
         }),
-        hostPage.getByRole('button', { name: 'Create match' }).click(),
+        createMatch(hostPage),
       ]);
 
       const hostToken = (await (

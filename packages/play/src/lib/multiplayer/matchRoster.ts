@@ -5,46 +5,7 @@ import type { IPilot } from '@/types/pilot';
 import { buildSlotId, seatLayoutSpec } from '@/types/multiplayer/Lobby';
 import { projectAssignedPilotAbilities } from '@/utils/gameplay/pilotAbilityProjection';
 
-export type MatchRosterPresetId =
-  | 'assault-vs-heavy'
-  | 'atlas-mirror'
-  | 'marauder-mirror';
-
-export interface IMatchRosterPreset {
-  readonly id: MatchRosterPresetId;
-  readonly label: string;
-  readonly playerUnitRef: string;
-  readonly opponentUnitRef: string;
-}
-
 type BootstrapSide = IMatchUnitBootstrapEntry['side'];
-
-export const DEFAULT_MATCH_ROSTER_PRESET_ID: MatchRosterPresetId =
-  'assault-vs-heavy';
-
-export const MATCH_ROSTER_PRESETS: readonly [
-  IMatchRosterPreset,
-  ...IMatchRosterPreset[],
-] = [
-  {
-    id: 'assault-vs-heavy',
-    label: 'Atlas vs Marauder',
-    playerUnitRef: 'atlas-as7-d',
-    opponentUnitRef: 'marauder-mad-3r',
-  },
-  {
-    id: 'atlas-mirror',
-    label: 'Atlas Mirror',
-    playerUnitRef: 'atlas-as7-d',
-    opponentUnitRef: 'atlas-as7-d',
-  },
-  {
-    id: 'marauder-mirror',
-    label: 'Marauder Mirror',
-    playerUnitRef: 'marauder-mad-3r',
-    opponentUnitRef: 'marauder-mad-3r',
-  },
-];
 
 export interface IMatchRosterUnitOption {
   readonly unitRef: string;
@@ -63,7 +24,7 @@ export const MATCH_ROSTER_UNIT_OPTIONS: readonly [
   { unitRef: 'locust-lct-1v', unitName: 'Locust LCT-1V' },
 ];
 
-export interface IMatchCustomRosterSeatInput {
+export interface IMatchRosterSeatInput {
   readonly slotId: string;
   readonly unitRef: string;
   readonly pilotName: string;
@@ -73,43 +34,25 @@ export interface IMatchCustomRosterSeatInput {
   readonly savedPilot?: IPilot;
 }
 
-export interface IMatchCustomRosterSeatRow extends IMatchCustomRosterSeatInput {
+export interface IMatchRosterSeatRow extends IMatchRosterSeatInput {
   readonly side: BootstrapSide;
   readonly sideLabel: string;
   readonly seatNumber: number;
   readonly sideSeatIndex: number;
   readonly unitName: string;
-}
-
-function matchRosterPresetById(id: MatchRosterPresetId): IMatchRosterPreset {
-  return (
-    MATCH_ROSTER_PRESETS.find((preset) => preset.id === id) ??
-    MATCH_ROSTER_PRESETS[0]
-  );
+  /** The pilot of this seat without the saved one. */
+  readonly typed: Pick<
+    IMatchRosterSeatInput,
+    'pilotName' | 'gunnery' | 'piloting'
+  >;
 }
 
 function sideForSeatSide(sideIndex: number): BootstrapSide {
   return sideIndex === 0 ? 'player' : 'opponent';
 }
 
-function sideSlug(side: BootstrapSide): string {
-  return side === 'player' ? 'player' : 'opponent';
-}
-
-function unitRefForSide(
-  preset: IMatchRosterPreset,
-  side: BootstrapSide,
-): string {
-  return side === 'player' ? preset.playerUnitRef : preset.opponentUnitRef;
-}
-
 function defaultUnitRefForSide(side: BootstrapSide): string {
   return side === 'player' ? 'atlas-as7-d' : 'marauder-mad-3r';
-}
-
-/** What the battle calls a unit the form offers, without a number. */
-export function rosterUnitName(unitRef: string): string {
-  return unitOptionByRef(unitRef).unitName;
 }
 
 /** Names every unit; a number follows only when its side has that design twice. */
@@ -119,7 +62,7 @@ function named(
   return entries.map((entry, index) => {
     const alike = (other: IMatchUnitBootstrapEntry): boolean =>
       other.side === entry.side && other.unitRef === entry.unitRef;
-    const name = rosterUnitName(entry.unitRef);
+    const name = unitOptionByRef(entry.unitRef).unitName;
     const number = entries.slice(0, index + 1).filter(alike).length;
     return {
       ...entry,
@@ -151,45 +94,14 @@ function startHexFor(
   };
 }
 
-export function buildMatchUnitBootstrapForPreset(
+/** Every seat of the layout with its 'Mech and pilot; a seat without input gets the defaults. */
+export function buildRosterSeatRows(
   layout: TeamLayout,
-  presetId: MatchRosterPresetId,
-  mapRadius: number,
-): readonly IMatchUnitBootstrapEntry[] {
-  const preset = matchRosterPresetById(presetId);
+  inputs: Readonly<Record<string, Partial<IMatchRosterSeatInput>>> = {},
+): readonly IMatchRosterSeatRow[] {
   const spec = seatLayoutSpec(layout);
   const sideCounts = new Map<BootstrapSide, number>();
-  const entries: IMatchUnitBootstrapEntry[] = [];
-
-  spec.sides.forEach((_seatSide, sideIndex) => {
-    const side = sideForSeatSide(sideIndex);
-    for (let seat = 1; seat <= spec.seatsPerSide; seat += 1) {
-      const sideSeatIndex = (sideCounts.get(side) ?? 0) + 1;
-      sideCounts.set(side, sideSeatIndex);
-      const unitRef = unitRefForSide(preset, side);
-      const slug = sideSlug(side);
-      entries.push({
-        unitId: `${slug}-${sideSeatIndex}-${unitRef}`,
-        unitRef,
-        side,
-        pilotRef: `${slug}-${sideSeatIndex}-pilot`,
-        gunnery: 4,
-        piloting: 5,
-        startHex: startHexFor(side, sideSeatIndex, mapRadius),
-      });
-    }
-  });
-
-  return named(entries);
-}
-
-export function buildCustomRosterSeatRows(
-  layout: TeamLayout,
-  inputs: Readonly<Record<string, Partial<IMatchCustomRosterSeatInput>>> = {},
-): readonly IMatchCustomRosterSeatRow[] {
-  const spec = seatLayoutSpec(layout);
-  const sideCounts = new Map<BootstrapSide, number>();
-  const rows: IMatchCustomRosterSeatRow[] = [];
+  const rows: IMatchRosterSeatRow[] = [];
 
   spec.sides.forEach((sideLabel, sideIndex) => {
     const side = sideForSeatSide(sideIndex);
@@ -201,6 +113,11 @@ export function buildCustomRosterSeatRows(
       const unitRef = input.unitRef ?? defaultUnitRefForSide(side);
       const unitOption = unitOptionByRef(unitRef);
       const savedPilot = input.savedPilot;
+      const typed = {
+        pilotName: input.pilotName ?? `${sideLabel} ${seatNumber} Pilot`,
+        gunnery: input.gunnery ?? 4,
+        piloting: input.piloting ?? 5,
+      };
       rows.push({
         slotId,
         side,
@@ -210,12 +127,10 @@ export function buildCustomRosterSeatRows(
         unitRef: unitOption.unitRef,
         unitName: unitOption.unitName,
         savedPilot,
-        pilotName:
-          savedPilot?.name ??
-          input.pilotName ??
-          `${sideLabel} ${seatNumber} ${side === 'player' ? 'Pilot' : 'OPFOR'}`,
-        gunnery: savedPilot?.skills.gunnery ?? input.gunnery ?? 4,
-        piloting: savedPilot?.skills.piloting ?? input.piloting ?? 5,
+        typed,
+        pilotName: savedPilot?.name ?? typed.pilotName,
+        gunnery: savedPilot?.skills.gunnery ?? typed.gunnery,
+        piloting: savedPilot?.skills.piloting ?? typed.piloting,
       });
     }
   });
@@ -243,20 +158,21 @@ function savedPilotAbilities(
  * The name sent as `pilotRef`, cut to the request's 128-character limit. A
  * saved pilot with a blank name sends its id; a blank typed name, a seat id.
  */
-function seatPilotRef(row: IMatchCustomRosterSeatRow): string {
+function seatPilotRef(row: IMatchRosterSeatRow): string {
   return (
     row.pilotName.trim().slice(0, 128) ||
     (row.savedPilot?.id ?? `${row.slotId}-pilot`)
   );
 }
 
-export function buildMatchUnitBootstrapForCustomRoster(
+/** One unit per playing seat, as a create request and the server's default carry them. */
+export function buildMatchRoster(
   layout: TeamLayout,
-  inputs: Readonly<Record<string, Partial<IMatchCustomRosterSeatInput>>>,
+  inputs: Readonly<Record<string, Partial<IMatchRosterSeatInput>>>,
   mapRadius: number,
 ): readonly IMatchUnitBootstrapEntry[] {
-  const entries = buildCustomRosterSeatRows(layout, inputs).map((row) => ({
-    unitId: `${row.slotId}-${row.unitRef}`,
+  const entries = buildRosterSeatRows(layout, inputs).map((row) => ({
+    unitId: `${row.side}-${row.sideSeatIndex}-${row.unitRef}`,
     unitRef: row.unitRef,
     side: row.side,
     pilotRef: seatPilotRef(row),

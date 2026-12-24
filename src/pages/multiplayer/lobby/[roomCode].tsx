@@ -5,6 +5,7 @@ import { useRouter } from 'next/router';
 import { useEffect, useMemo, useState } from 'react';
 
 import type { MultiplayerTokenState } from '@/lib/multiplayer/client/playerToken';
+import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 
 import { LobbyMenu } from '@/components/multiplayer/LobbyMenu';
 import { LobbyPanel } from '@/components/multiplayer/LobbyPanel';
@@ -247,10 +248,16 @@ function LobbyClosedState(): React.ReactElement {
   );
 }
 
-/** Every seat is taken; one is free again when somebody leaves or the host opens it. */
+/**
+ * Every seat is taken; one is free again when somebody leaves or the host
+ * opens it. Someone who sat here reads first what happened to the seat.
+ */
 function LobbyFullState({
+  lostSeat,
   onRetry,
 }: {
+  /** The seat this player had, as it is now. */
+  readonly lostSeat: IMatchSeat | undefined;
   readonly onRetry: () => void;
 }): React.ReactElement {
   return (
@@ -267,7 +274,16 @@ function LobbyFullState({
           </Button>
         }
       >
-        Every seat is taken. Ask the host to open one, or join another match.
+        {lostSeat ? (
+          <>
+            You no longer have a seat.
+            {lostSeat.kind === 'ai' && ' The host gave it to the computer.'}
+          </>
+        ) : (
+          'Every seat is taken.'
+        )}{' '}
+        Ask the host to open one, then try again. Once the battle starts, you
+        can watch it from the Multiplayer page.
       </Notice>
     </div>
   );
@@ -371,6 +387,11 @@ export default function LobbyPage(): React.ReactElement {
     { maxReconnectAttempts: 2 },
   );
   useAutoOccupySeat(session, tokenState);
+  const ownSeat = session.lobbyState?.seats.find(
+    (seat) => seat.occupant?.playerId === tokenState?.token.playerId,
+  )?.slotId;
+  const [lastSeat, setLastSeat] = useState(ownSeat);
+  if (ownSeat !== undefined && ownSeat !== lastSeat) setLastSeat(ownSeat);
   const terminalStaleCredentialRejected = isTerminalStaleCredentialRejection(
     session.closedInfo?.code,
     tokenState,
@@ -458,7 +479,14 @@ export default function LobbyPage(): React.ReactElement {
   }
 
   if (isLobbyFull(session, resolution))
-    return <LobbyFullState onRetry={() => router.reload()} />;
+    return (
+      <LobbyFullState
+        lostSeat={session.lobbyState?.seats.find(
+          (seat) => seat.slotId === lastSeat,
+        )}
+        onRetry={() => router.reload()}
+      />
+    );
 
   if (!resolution || !session.lobbyState) {
     return <LobbyJoiningState error={session.error} />;
@@ -545,9 +573,12 @@ export default function LobbyPage(): React.ReactElement {
           <RoomCode
             code={roomCode}
             note={
-              hasOpenSeat
-                ? 'Friends join with this code and get an open seat. The host can fill seats with AI.'
-                : undefined
+              !hasOpenSeat
+                ? undefined
+                : ownSeat === undefined &&
+                    playerId !== session.lobbyState.hostPlayerId
+                  ? 'The host can fill seats with AI.'
+                  : 'Friends join with this code and get an open seat. The host can fill seats with AI.'
             }
           />
         </MatchPageHeader>

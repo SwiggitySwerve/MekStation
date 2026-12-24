@@ -100,6 +100,16 @@ export const excludedEntries: readonly ExcludedScreenEntry[] = [
       'e2e/quick-play.spec.ts already seeds match state for a future pack.',
   },
   {
+    id: 'excluded-multiplayer-create',
+    class: 'excluded',
+    label: "choose 'Mechs",
+    manifestPaths: ['/multiplayer/create'],
+    reason:
+      'Opens only for a signed-in player who comes from the Multiplayer page; anybody else is sent back there.',
+    followUp:
+      'e2e/multiplayer-live-vault-auth.spec.ts already goes through this page.',
+  },
+  {
     id: 'excluded-multiplayer-lobby',
     class: 'excluded',
     label: 'multiplayer lobby',

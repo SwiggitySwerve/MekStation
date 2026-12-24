@@ -85,7 +85,7 @@ const MATCH_COLUMNS: readonly DataColumn<ISpectatableMatch>[] = [
 
 const FREE_SEATS: DataColumn<ISpectatableMatch> = {
   key: 'free',
-  header: 'Free Seats',
+  header: 'Open Seats',
   numeric: true,
   className: 'whitespace-nowrap',
   cell: ({ occupancy }) => occupancy.openHumanSeats,
@@ -163,9 +163,9 @@ export function MatchBrowser({
   if (!wireToken) {
     return (
       <section data-testid="match-browser">
-        <h3 className="text-text-theme-primary text-base font-semibold">
+        <h2 className="text-text-theme-primary text-lg font-semibold">
           Open Lobbies
-        </h3>
+        </h2>
         <p className="text-text-theme-secondary mt-1 text-sm">
           Sign in to see them.
         </p>
@@ -176,11 +176,13 @@ export function MatchBrowser({
   return (
     <section data-testid="match-browser">
       <div className="mb-2 flex items-center justify-between gap-2">
-        <h3 className="text-text-theme-primary text-base font-semibold">
+        <h2 className="text-text-theme-primary text-lg font-semibold">
           Open Lobbies
-        </h3>
+        </h2>
         <Button
           variant="ghost"
+          // The word, not its frame, ends at the edge of the list.
+          className="-mr-3"
           data-testid="match-browser-refresh"
           onClick={() => {
             void refresh();
@@ -225,6 +227,8 @@ export function MatchBrowser({
               {
                 key: 'join',
                 header: 'Action',
+                hideHeader: true,
+                className: '!py-1 text-right',
                 cell: (lobby) => (
                   <Button
                     data-testid="match-browser-join"
@@ -242,9 +246,9 @@ export function MatchBrowser({
 
       {running.length > 0 && (
         <>
-          <h3 className="text-text-theme-primary mt-6 mb-2 text-base font-semibold">
+          <h2 className="text-text-theme-primary mt-6 mb-2 text-lg font-semibold">
             Running Matches
-          </h3>
+          </h2>
           <DataTable
             label="Running Matches"
             rows={running}
@@ -255,6 +259,8 @@ export function MatchBrowser({
               {
                 key: 'watch',
                 header: 'Action',
+                hideHeader: true,
+                className: '!py-1 text-right',
                 cell: (match) => (
                   <Link
                     href={`/multiplayer/spectate/${encodeURIComponent(match.matchId)}`}

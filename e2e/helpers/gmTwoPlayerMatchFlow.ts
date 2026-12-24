@@ -22,6 +22,7 @@ import {
   type Page,
 } from '@playwright/test';
 
+import { createMatch } from './createMatch';
 import {
   captureAuthToken,
   captureMatchCreation,
@@ -178,7 +179,7 @@ export async function launchOneVersusOne(input: {
     await hostPage.getByLabel('Map radius').fill(String(input.mapRadius ?? 4));
     await hostPage.getByLabel('Turn limit').fill(input.turnLimit ?? '5');
     const { hostToken, match } = await captureMatchCreation(hostPage, () =>
-      hostPage.getByRole('button', { name: 'Create match' }).click(),
+      createMatch(hostPage),
     );
     await hostPage.waitForURL(/\/multiplayer\/lobby\/[A-Z0-9]+$/, {
       timeout: 30_000,

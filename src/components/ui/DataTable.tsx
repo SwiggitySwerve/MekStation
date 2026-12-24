@@ -10,6 +10,8 @@ export interface TableSort<Key extends string = string> {
 export interface DataColumn<Row, Key extends string = string> {
   key: Key;
   header: string;
+  /** Only for a screen reader: the cells say what they are, like buttons. */
+  hideHeader?: boolean;
   cell: (row: Row) => React.ReactNode;
   /** Numbers stand right, in even-width digits. */
   numeric?: boolean;
@@ -145,6 +147,8 @@ function HeaderCell<Row, Key extends string>({
             />
           )}
         </button>
+      ) : column.hideHeader ? (
+        <span className="sr-only">{column.header}</span>
       ) : (
         column.header
       )}

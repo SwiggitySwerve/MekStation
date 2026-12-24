@@ -18,6 +18,10 @@ const accentFocusClasses: Record<InputAccent, string> = {
   violet: 'focus:border-violet-500',
 };
 
+/** A wrong value stays red while its field has the focus. */
+const errorClasses =
+  '!border-red-500 focus:!shadow-[0_0_0_3px_rgb(239_68_68/0.3)]';
+
 /** `compact` is for dense editors: 36 px with a mouse, 44 px for touch. */
 const variantClasses: Record<InputVariant, string> = {
   default: 'px-4 py-2 rounded-lg min-h-[44px]',
@@ -113,7 +117,7 @@ export function Input({
     <Field texts={texts} ids={ids}>
       <input
         {...ids.control}
-        className={`${controlClasses} ${variantClasses[variant]} ${accentFocusClasses[accent]} ${error ? 'border-red-500' : ''} ${className}`}
+        className={`${controlClasses} ${variantClasses[variant]} ${accentFocusClasses[accent]} ${error ? errorClasses : ''} ${className}`}
         {...props}
       />
     </Field>
@@ -150,7 +154,7 @@ export function Select({
     <Field texts={texts} ids={ids}>
       <select
         {...ids.control}
-        className={`${controlClasses} ${variantClasses[variant]} ${accentFocusClasses[accent]} truncate !pr-9 ${error ? 'border-red-500' : ''} ${className}`}
+        className={`${controlClasses} ${variantClasses[variant]} ${accentFocusClasses[accent]} truncate !pr-9 ${error ? errorClasses : ''} ${className}`}
         {...props}
       >
         {placeholder && <option value="">{placeholder}</option>}
@@ -190,7 +194,7 @@ export function Textarea({
     <Field texts={texts} ids={ids}>
       <textarea
         {...ids.control}
-        className={`${controlClasses} ${variantClasses.default} resize-none ${accentFocusClasses[accent]} ${error ? 'border-red-500' : ''} ${className}`}
+        className={`${controlClasses} ${variantClasses.default} resize-none ${accentFocusClasses[accent]} ${error ? errorClasses : ''} ${className}`}
         {...props}
       />
     </Field>

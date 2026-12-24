@@ -29,15 +29,15 @@ export function JoinMatchForm({
       <Input
         id="jm-roomCode"
         label="Room Code"
-        description="A friend who hosts sees it in their lobby."
+        description="Enter the code from your host."
         variant="compact"
         type="text"
         value={roomCode}
         onChange={(e) => setRoomCode(e.target.value)}
         maxLength={12}
         autoComplete="off"
-        placeholder="KR4P7M"
-        className="uppercase"
+        placeholder="Example: KR4P7M"
+        className="uppercase placeholder:normal-case"
         error={error ?? undefined}
         required
       />

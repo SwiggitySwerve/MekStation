@@ -27,6 +27,7 @@ import {
   type Page,
 } from '@playwright/test';
 
+import { createMatch } from './helpers/createMatch';
 import {
   advancePhase,
   advanceToMovement,
@@ -257,7 +258,7 @@ async function openTacticalFixture(
     await hostPage.getByLabel('Map radius').fill('4');
     await hostPage.getByLabel('Turn limit').fill('5');
     const created = await captureMatchCreation(hostPage, () =>
-      hostPage.getByRole('button', { name: 'Create match' }).click(),
+      createMatch(hostPage),
     );
     hostToken = created.hostToken;
     match = created.match;

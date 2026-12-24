@@ -15,6 +15,7 @@ jest.mock('@/components/multiplayer/MatchBrowser', () => ({
   MatchBrowser: () => <div data-testid="match-browser" />,
 }));
 jest.mock('@/types/multiplayer/Player', () => ({
+  ...jest.requireActual<object>('@/types/multiplayer/Player'),
   decodeTokenFromWire: jest.fn(),
 }));
 
@@ -47,7 +48,7 @@ describe('MultiplayerHubPage vault gate', () => {
     render(<MultiplayerHubPage />);
 
     expect(screen.getByLabelText('Vault Password')).toHaveAccessibleDescription(
-      'It shows the other players that it is you.',
+      "Your vault password shows the other players that it is you. Once it is typed, Join Match and Choose 'Mechs also sign you in.",
     );
     expect(
       screen.getByRole('link', { name: /set up your identity/i }),

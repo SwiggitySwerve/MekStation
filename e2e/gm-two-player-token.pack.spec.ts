@@ -24,6 +24,7 @@ import {
   type Page,
 } from '@playwright/test';
 
+import { createMatch } from './helpers/createMatch';
 import {
   EXPIRED_INVITE_WIRE,
   refuseExpiredRoomCodeOnCampaignWire,
@@ -164,7 +165,7 @@ test('E2E-16 expired participant reauthenticates without a URL bearer @E2E-16', 
       hostPage.waitForURL(/\/multiplayer\/lobby\/[A-Z0-9]+$/, {
         timeout: 30_000,
       }),
-      hostPage.getByRole('button', { name: 'Create match' }).click(),
+      createMatch(hostPage),
     ]);
     hostToken = await readToken(createTokenResponse);
     match = await readMatch(createdResponse);

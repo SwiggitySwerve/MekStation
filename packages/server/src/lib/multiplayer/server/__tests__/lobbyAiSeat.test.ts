@@ -6,7 +6,7 @@ import path from 'node:path';
 import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 import type { IIntent, IServerMessage } from '@/types/multiplayer/Protocol';
 
-import { buildMatchUnitBootstrapForCustomRoster } from '@/lib/multiplayer/matchRosterPresets';
+import { buildMatchRoster } from '@/lib/multiplayer/matchRoster';
 import {
   getSQLiteService,
   resetSQLiteService,
@@ -261,7 +261,7 @@ it('names only the seats still awaited after one is handed over', async () => {
 });
 
 it('tells a guest the setup and the unit each seat starts with', async () => {
-  const roster = buildMatchUnitBootstrapForCustomRoster(
+  const roster = buildMatchRoster(
     '2v2',
     { 'alpha-2': { unitRef: 'locust-lct-1v' } },
     8,
@@ -292,7 +292,8 @@ it('tells a guest the setup and the unit each seat starts with', async () => {
     },
   });
   for (const { id, name } of host!.getSessionForTests().units) {
-    const slotId = id.split('-').slice(0, 2).join('-');
+    const [side, seat] = id.split('-');
+    const slotId = `${side === 'player' ? 'alpha' : 'bravo'}-${seat}`;
     expect(setup?.units[slotId]).toEqual([name]);
   }
 });
