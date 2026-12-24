@@ -1,7 +1,7 @@
 import React from 'react';
 
 import { LogSign } from '@/components/ui/Log';
-import { type LogKind, KindLogRow } from '@/components/ui/LogKind';
+import { KindLogRow, KindSign, type LogKind } from '@/components/ui/LogKind';
 
 import type {
   GmLedgerRow,
@@ -94,6 +94,8 @@ export function LedgerProjection({
                 word="approved"
                 className="text-emerald-400"
               />
+            ) : row.status === 'manual' ? (
+              <KindSign kind="byHand" word="manual" />
             ) : (
               row.status
             )

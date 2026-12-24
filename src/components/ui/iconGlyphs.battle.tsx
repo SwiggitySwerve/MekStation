@@ -140,4 +140,11 @@ export const battleGlyphs = {
       <ellipse cx="12" cy="12" rx="11" ry="3" transform="rotate(-33 12 12)" />
     </>
   ),
+  'ammo-explosion': (
+    <>
+      <path d="M8 22V13c0-3 2-4 4-6 2 2 4 3 4 6v9H8ZM8 17h8" />
+      <path d="M12 1v2M5 4l2 2M19 4l-2 2M2 11h2M22 11h-2" />
+    </>
+  ),
+  unconscious: <path d="M3 9h10L3 21h10M14 3h7l-7 8h7" />,
 } satisfies Record<string, React.ReactNode>;

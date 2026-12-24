@@ -23,6 +23,23 @@ export const LOG_KINDS = kinds({
     word: 'Destroyed',
     className: 'text-red-400',
   },
+  damaged: { icon: 'impact', word: 'Damaged', className: 'text-red-400' },
+  withdrawal: {
+    icon: 'sign-out',
+    word: 'Withdrawal',
+    className: 'text-amber-400',
+  },
+  objective: {
+    icon: 'objective',
+    word: 'Objective met',
+    className: 'text-emerald-400',
+  },
+  concede: {
+    icon: 'concede',
+    word: 'Conceded',
+    className: 'text-amber-400',
+  },
+  timeUp: { icon: 'time-up', word: 'Expired', className: 'text-amber-400' },
   notFought: {
     icon: 'unavailable',
     word: 'Not fought',
@@ -31,6 +48,16 @@ export const LOG_KINDS = kinds({
   person: { icon: 'pilot', word: 'Personnel', className: 'text-emerald-400' },
   hired: { icon: 'add-person', word: 'Hired', className: 'text-emerald-400' },
   left: { icon: 'sign-out', word: 'Left', className: 'text-amber-400' },
+  deserted: {
+    icon: 'deserted',
+    word: 'Deserted',
+    className: 'text-red-400',
+  },
+  promoted: {
+    icon: 'promoted',
+    word: 'Promoted',
+    className: 'text-emerald-400',
+  },
   wounded: { icon: 'wound', word: 'Wounded', className: 'text-red-400' },
   killed: { icon: 'destroyed', word: 'KIA', className: 'text-red-400' },
   missing: { icon: 'missing', word: 'MIA', className: 'text-amber-400' },
@@ -45,9 +72,33 @@ export const LOG_KINDS = kinds({
     className: 'text-emerald-400',
   },
   moneyOut: { icon: 'money-out', word: 'Spent', className: 'text-red-400' },
+  cbills: { icon: 'c-bills', word: 'C-bills', className: '' },
+  balance: {
+    icon: 'balance',
+    word: 'Balance',
+    className: 'text-text-theme-secondary',
+  },
+  loan: { icon: 'loan', word: 'Loan payment', className: 'text-amber-400' },
+  company: {
+    icon: 'force',
+    word: 'Company share',
+    className: 'text-emerald-400',
+  },
+  employer: {
+    icon: 'employer',
+    word: 'Employer share',
+    className: 'text-amber-400',
+  },
   contract: { icon: 'contract', word: 'Contract', className: 'text-cyan-400' },
   bought: { icon: 'purchase', word: 'Bought', className: 'text-cyan-400' },
+  sold: { icon: 'sold', word: 'Sold', className: 'text-emerald-400' },
   salvage: { icon: 'salvage', word: 'Salvage', className: 'text-amber-400' },
+  refit: {
+    icon: 'customizer',
+    word: 'Refit',
+    className: 'text-violet-400',
+  },
+  byHand: { icon: 'edit', word: 'Manual', className: 'text-amber-400' },
   repair: { icon: 'repair', word: 'Repair', className: 'text-violet-400' },
   travel: { icon: 'travel', word: 'Travel', className: 'text-cyan-400' },
   date: {
@@ -83,11 +134,32 @@ export function KindSign({
   );
 }
 
+/** Text of a log, with the C-bills sign beside every amount. */
+export function LogMoney({
+  text,
+}: {
+  readonly text: string;
+}): React.ReactElement {
+  return (
+    <>
+      {text
+        .split(/(?<=\d )(C-[Bb]ills)/)
+        .map((part, index) =>
+          index % 2 ? <KindSign key={index} kind="cbills" word={part} /> : part,
+        )}
+    </>
+  );
+}
+
+const withMoney = (content: React.ReactNode): React.ReactNode =>
+  typeof content === 'string' ? <LogMoney text={content} /> : content;
+
 /** A log line that starts with the icon of its kind. */
 export function KindLogRow({
   kind,
   word = LOG_KINDS[kind].word,
   text,
+  result,
   ...rest
 }: Omit<
   React.ComponentProps<typeof LogRow>,
@@ -106,9 +178,10 @@ export function KindLogRow({
       title={word || LOG_KINDS[kind].word}
       text={
         <>
-          {word && <span className="sr-only">{word}</span>} {text}
+          {word && <span className="sr-only">{word}</span>} {withMoney(text)}
         </>
       }
+      result={withMoney(result)}
       {...rest}
     />
   );

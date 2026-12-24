@@ -121,4 +121,31 @@ export const campaignGlyphs = {
       <path d="m13 3-3 6 4 3-3 9" />
     </>
   ),
+  'c-bills': <path d="M18 7a7.5 7.5 0 1 0 0 10M10 2v20M14 2v20" />,
+  balance: (
+    <>
+      <path d="M18 7V3H5a2.5 2.5 0 0 0 0 5h16v13H5a2.5 2.5 0 0 1-2.5-2.5v-13" />
+      <circle cx="16.5" cy="14.5" r="1.5" fill="currentColor" stroke="none" />
+    </>
+  ),
+  loan: <path d="M2 9 12 2l10 7H2ZM5 9v9M10 9v9M14 9v9M19 9v9M2 21h20" />,
+  sold: (
+    <>
+      <path d="M12 2h10v10L12 22 2 12 12 2Z" />
+      <circle cx="17" cy="7" r="1.5" fill="currentColor" stroke="none" />
+    </>
+  ),
+  deserted: (
+    <>
+      <circle cx="15" cy="3.5" r="2" fill="currentColor" />
+      <path d="M5 10l4-3h5l-3 7 5 3v5M11 14l-3 4H3M14 8l2 3h4" />
+    </>
+  ),
+  promoted: <path d="m4 9 8-6 8 6M4 15l8-6 8 6M4 21l8-6 8 6" />,
+  employer: (
+    <>
+      <rect x="2" y="7" width="20" height="14" rx="2" />
+      <path d="M8 7V3h8v4M2 13h20M12 11v4" />
+    </>
+  ),
 } satisfies Record<string, React.ReactNode>;

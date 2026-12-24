@@ -347,4 +347,7 @@ export const generalGlyphs = {
   ),
   map: <path d="m2 5 7-2 6 2 7-2v16l-7 2-6-2-7 2V5ZM9 3v16m6-14v16" />,
   pin: <path d="m9 4 11 11m-9-9-4 5-4 1 9 9 1-4 5-4M7.5 16.5 3 21" />,
+  'time-up': (
+    <path d="M4 2h16M4 22h16M6 2v4l6 6 6-6V2M6 22v-4l6-6 6 6v4M9 19h6" />
+  ),
 } satisfies Record<string, React.ReactNode>;

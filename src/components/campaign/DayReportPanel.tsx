@@ -1,7 +1,12 @@
 import { Card } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { LogSign } from '@/components/ui/Log';
-import { KindLogRow, KindSign, type LogKind } from '@/components/ui/LogKind';
+import {
+  KindLogRow,
+  KindSign,
+  type LogKind,
+  LogMoney,
+} from '@/components/ui/LogKind';
 import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import {
   DayReport,
@@ -106,7 +111,15 @@ function Sentences({
   return (
     <>
       {sentences.map((sentence, index) => (
-        <KindLogRow key={index} kind={kind} text={<span>{sentence}</span>} />
+        <KindLogRow
+          key={index}
+          kind={kind}
+          text={
+            <span>
+              <LogMoney text={sentence} />
+            </span>
+          }
+        />
       ))}
     </>
   );
@@ -160,11 +173,11 @@ function DayReportDayBody({
             <span className="inline-flex flex-wrap gap-x-3">
               <span>
                 <KindSign kind="person" word="Salaries:" />{' '}
-                {costs.salaries.format()}
+                <LogMoney text={costs.salaries.format()} />
               </span>
               <span>
                 <KindSign kind="repair" word="Maintenance:" />{' '}
-                {costs.maintenance.format()}
+                <LogMoney text={costs.maintenance.format()} />
               </span>
             </span>
           }
@@ -173,7 +186,7 @@ function DayReportDayBody({
               className={`font-semibold ${balanceNegative ? 'text-red-400' : ''}`}
             >
               <span className="sr-only">Total: </span>
-              {costs.total.format()}
+              <LogMoney text={costs.total.format()} />
             </span>
           }
         />
@@ -181,8 +194,12 @@ function DayReportDayBody({
       {costs.total.amount > 0 && balanceNegative && (
         <KindLogRow
           kind="warning"
-          text="Balance is negative"
-          result={<span className="text-red-400">{balance.format()}</span>}
+          text={<KindSign kind="balance" word="Balance is negative" />}
+          result={
+            <span className="text-red-400">
+              <LogMoney text={balance.format()} />
+            </span>
+          }
         />
       )}
       {healedPersonnel.map((evt) => (
