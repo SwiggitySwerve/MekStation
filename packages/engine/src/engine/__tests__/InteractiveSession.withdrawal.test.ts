@@ -21,6 +21,7 @@ import {
   type IGameUnit,
 } from '@/types/gameplay';
 import { createPhysicalAttackResolvedEvent } from '@/utils/gameplay/gameEvents/statusPhysical';
+import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSession';
 import { deriveState } from '@/utils/gameplay/gameState/gameStateReducer';
 
 import type { IAdaptedUnit } from '../types';
@@ -225,3 +226,31 @@ it.each(['south', 'north'] as const)(
     );
   },
 );
+
+// A battle saved while 'north' still meant the bottom row: the log replays as
+// recorded, and the unit now has the top row to reach.
+it('keeps playing a saved withdrawal whose edge name has changed ends', () => {
+  const session = makeSession();
+  session.advancePhase();
+  session.declareWithdrawal('unit-player', 'north');
+  const start = session.getState().units['unit-player'].position;
+  const moved = { q: start.q, r: start.r - 1 };
+  session.applyMovement('unit-player', moved, Facing.North, MovementType.Walk);
+  const saved = session.getSession();
+  const loaded = hydrateGameSessionFromEvents(saved.id, saved.events);
+  expect(loaded.currentState.units).toEqual(saved.currentState.units);
+
+  const resumed = InteractiveSession.fromSession(loaded, () => 3);
+  resumed.advancePhase();
+  resumed.advancePhase();
+  expect(resumed.getState().units['unit-player']).toMatchObject({
+    position: moved,
+    isWithdrawing: true,
+    retreatTargetEdge: 'north',
+  });
+  expect(
+    resumed
+      .getSession()
+      .events.filter((e) => e.type === GameEventType.UnitRetreated),
+  ).toHaveLength(0);
+});
