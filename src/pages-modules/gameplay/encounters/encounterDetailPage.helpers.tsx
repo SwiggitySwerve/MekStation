@@ -20,6 +20,7 @@ import {
   EncounterForcesCard,
   EncounterValidationCard,
 } from '@/pages-modules/gameplay/encounters/EncounterDetailPage.sections';
+import { EncounterRulesSection } from '@/pages-modules/gameplay/encounters/EncounterRulesSection';
 import { encounterBrokenRefs } from '@/services/encounter/encounterBrokenRefs';
 import { EncounterStatus, SCENARIO_TEMPLATES } from '@/types/encounter';
 import { getStatusColor, getStatusLabel } from '@/utils/encounterStatus';
@@ -153,6 +154,7 @@ export function EncounterDetailBody({
   onGenerateScenario,
   onDeleteRequest,
   onQuickResolveComplete,
+  onSaveRules,
 }: {
   readonly encounter: IEncounter;
   readonly encounterId: string;
@@ -178,6 +180,9 @@ export function EncounterDetailBody({
   >[0]['onGenerate'];
   readonly onDeleteRequest: () => void;
   readonly onQuickResolveComplete: (result: IBatchResult) => void;
+  readonly onSaveRules: React.ComponentProps<
+    typeof EncounterRulesSection
+  >['onSave'];
 }): React.ReactElement {
   const brokenRefs = encounterBrokenRefs(
     encounter,
@@ -223,6 +228,10 @@ export function EncounterDetailBody({
           template={template}
         />
       </div>
+
+      {!isBattleLocked && (
+        <EncounterRulesSection encounter={encounter} onSave={onSaveRules} />
+      )}
 
       {!isBattleLocked && encounter.playerForce && (
         <EncounterScenarioGeneratorSection

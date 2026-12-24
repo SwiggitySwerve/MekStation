@@ -158,7 +158,7 @@ describe('Post-battle review panels', () => {
       'VICTORY',
     );
     expect(screen.getByTestId('post-battle-end-reason')).toHaveTextContent(
-      'Objective Met',
+      'Objective complete',
     );
     expect(screen.getByTestId('post-battle-contract-name')).toHaveTextContent(
       'Test Contract',
@@ -268,7 +268,7 @@ describe('Post-battle review panels', () => {
       'Major Test',
     );
     expect(screen.getByTestId('pilot-status-unit-player-1')).toHaveTextContent(
-      'WOUNDED',
+      'Wounded',
     );
     // 1 scenario + 1 kill (player won) = 2.
     expect(screen.getByTestId('pilot-row-unit-player-1')).toHaveTextContent(
@@ -294,7 +294,9 @@ describe('Post-battle review panels', () => {
 
   it('SalvagePanel shows empty state when report is null', () => {
     render(<SalvagePanel report={null} />);
-    expect(screen.getByTestId('salvage-empty')).toBeInTheDocument();
+    expect(screen.getByTestId('salvage-empty')).toHaveTextContent(
+      'Salvage is worked out when the campaign day advances.',
+    );
   });
 
   it('ContractPanel hides entirely when outcome has no contractId', () => {
@@ -304,7 +306,7 @@ describe('Post-battle review panels', () => {
     expect(container.firstChild).toBeNull();
   });
 
-  it('ContractPanel shows COMPLETED status for player-won objective', () => {
+  it('ContractPanel shows Completed status for player-won objective', () => {
     render(
       <ContractPanel
         outcome={makeOutcome()}
@@ -314,7 +316,7 @@ describe('Post-battle review panels', () => {
     );
     expect(screen.getByTestId('contract-name')).toHaveTextContent('Wolf Hunt');
     expect(screen.getByTestId('contract-status')).toHaveTextContent(
-      'COMPLETED',
+      'Completed',
     );
   });
 
@@ -334,6 +336,62 @@ describe('Post-battle review panels', () => {
   it('RepairPreviewPanel shows empty state when no tickets queued', () => {
     render(<RepairPreviewPanel tickets={[]} />);
     expect(screen.getByTestId('repair-empty')).toBeInTheDocument();
+  });
+
+  it('says repairs are not worked out yet instead of claiming there are none', () => {
+    render(<PostBattleReviewScreen outcome={makeOutcome()} />);
+    expect(screen.getByTestId('repair-empty')).toHaveTextContent(
+      'Repairs are worked out when the campaign day advances.',
+    );
+  });
+
+  it('shows no id where a name is missing, and no code words', () => {
+    const outcome = makeOutcome();
+    const report = makeSalvageReport();
+    const { container } = render(
+      <PostBattleReviewScreen
+        outcome={{
+          ...outcome,
+          unitDeltas: [
+            { ...outcome.unitDeltas[0], destroyedLocations: ['left_arm'] },
+          ],
+        }}
+        salvageReport={{
+          ...report,
+          candidates: [
+            { ...report.candidates[0], disposition: 'auction-mercenary' },
+          ],
+        }}
+      />,
+    );
+    expect(container).toHaveTextContent('Pilot of Atlas AS7-D');
+    expect(container).toHaveTextContent('Destroyed Locations: Left Arm');
+    expect(container).toHaveTextContent('Your Company (Auction)');
+    expect(container).not.toHaveTextContent(
+      /match-001|contract-1|unit-player-1|ac20-bin|left_arm|auction-/,
+    );
+  });
+
+  it('tells the losing player that they conceded, as the victory screen does', () => {
+    const outcome = makeOutcome({ endReason: CombatEndReason.Concede });
+    render(
+      <PostBattleHeader
+        outcome={{
+          ...outcome,
+          report: { ...outcome.report, winner: GameSide.Opponent },
+        }}
+      />,
+    );
+    expect(screen.getByTestId('post-battle-end-reason')).toHaveTextContent(
+      'You conceded',
+    );
+  });
+
+  it('says why Apply Outcome is off once it is done', () => {
+    render(<PostBattleReviewScreen outcome={makeOutcome()} applyDisabled />);
+    expect(screen.getByTestId('apply-outcome-cta')).toHaveAccessibleDescription(
+      'This outcome is already part of the campaign.',
+    );
   });
 
   it('PostBattleReviewScreen fires onApply when CTA is clicked', () => {
@@ -356,11 +414,12 @@ describe('Post-battle review panels', () => {
   // readable string so the spec's "all required sections" scenario stays
   // legible regardless of how the engine ended.
   it.each([
-    [CombatEndReason.Destruction, 'Destruction'],
-    [CombatEndReason.Concede, 'Concede'],
-    [CombatEndReason.TurnLimit, 'Turn Limit'],
-    [CombatEndReason.ObjectiveMet, 'Objective Met'],
+    [CombatEndReason.Destruction, 'Last side standing'],
+    [CombatEndReason.Concede, 'Opponent conceded'],
+    [CombatEndReason.TurnLimit, 'Turn limit reached'],
+    [CombatEndReason.ObjectiveMet, 'Objective complete'],
     [CombatEndReason.Withdrawal, 'Withdrawal'],
+    [CombatEndReason.Aborted, 'Battle aborted'],
   ])(
     'PostBattleHeader maps %s to its human-readable label',
     (reason, label) => {
@@ -376,7 +435,7 @@ describe('Post-battle review panels', () => {
   it('CasualtyPanel surfaces ammo bins remaining for damaged units', () => {
     render(<CasualtyPanel outcome={makeOutcome()} />);
     expect(screen.getByTestId('casualty-ammo-unit-player-1')).toHaveTextContent(
-      'ac20-bin-1: 4',
+      'Ammo Left: 4 shots in 1 bin',
     );
   });
 

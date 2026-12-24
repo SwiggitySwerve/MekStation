@@ -12,6 +12,10 @@ import {
   battleResultForSide,
   BATTLE_RESULT_LABEL,
 } from '@/types/gameplay/BattleResult';
+import {
+  type IPostBattleReport,
+  victoryReasonLabel,
+} from '@/utils/gameplay/postBattleReport';
 
 export function GameLoading(): React.ReactElement {
   return (
@@ -68,16 +72,19 @@ export function CompletedGame({
       className="bg-surface-deep flex h-screen items-center justify-center"
       data-testid="game-completed"
     >
-      <div className="max-w-lg text-center">
+      <div className="max-w-lg px-4 text-center">
         <div className={`mb-4 text-6xl font-bold ${winnerColor}`}>
           {winnerText}
         </div>
-        <p className="text-text-theme-secondary mb-8 text-lg capitalize">
-          {reason.replace('_', ' ')}
+        <p className="text-text-theme-secondary mb-8 text-lg">
+          {victoryReasonLabel(
+            reason as IPostBattleReport['reason'],
+            result === 'defeat' ? 'loser' : 'winner',
+          )}
         </p>
 
         {session?.currentState.sequencedTurns && (
-          <div className="mb-4">
+          <div className="mb-4 text-left">
             <CompletedVolley session={session} />
           </div>
         )}
