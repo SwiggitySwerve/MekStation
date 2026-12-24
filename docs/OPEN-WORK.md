@@ -150,7 +150,7 @@ Smaller known limits are written beside the code in its `*.RULES.md` files: heat
 - **Show how an infantry platoon's Battle Value is made up.** Other unit types have a breakdown. _Where:_ `src/components/customizer/infantry/InfantryCustomizer.tsx`.
 - **Drag equipment by touch.** Dragging needs a mouse; tapping to place works. Low value.
 - **Import every published unit correctly.** Most units match MegaMek. Known gaps, last measured on 10 November 2026, so measure each again first:
-  - DropShips and other capital ships cannot be imported from a file, only read in the catalog.
+  - An imported capital ship lists construction issues that are partly wrong: the WarShip reader looks for a `gravdecks` block, so every WarShip file is told it has no gravity decks (123 of 123). Of 394 published capital files, 313 list at least one issue and 44 are marked invalid. _Where:_ `WarShipUnitHandler.helpers.ts` and the capital handlers' validation in `packages/engine/src/services/units/handlers/`.
   - Quirks are never printed on a record sheet.
   - 607 units with mixed technology are listed as Inner Sphere, and five DropShips lose the Mixed label.
   - Seven torpedo launchers and the Orion ON1-H's primitive AC/10 use the ordinary launcher and gun records.
