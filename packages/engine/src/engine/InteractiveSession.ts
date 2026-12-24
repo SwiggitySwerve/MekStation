@@ -972,20 +972,23 @@ export class InteractiveSession
   };
 
   /**
-   * Records a GM's exact new values for one unit as a battle event. Refuses,
-   * and records nothing, when the values do not fit the battle.
+   * Records a GM's exact new values as a battle event. Refuses, and records
+   * nothing, when the values do not fit the battle. A rescue that takes a
+   * side's last unit ends the battle.
    */
   applyGmCorrection = (correction: IGmCorrectionAppliedPayload): void => {
     const refusal = this.getGmCorrectionRefusal(correction);
     if (refusal) throw new Error(refusal);
     this.appendEvent(createGmCorrectionAppliedEvent(this.session, correction));
+    if (correction.family === 'rescue')
+      tryFinalizeAndPublishInteractiveSession(this.runtimeContext);
   };
 
   /** Why applyGmCorrection would refuse these values, or undefined. */
   getGmCorrectionRefusal = (
     correction: IGmCorrectionAppliedPayload,
   ): string | undefined =>
-    getGmCorrectionRefusal(this.session.currentState, this.grid, correction);
+    getGmCorrectionRefusal(this.session, this.grid, correction);
 
   advancePhase = (firstMover?: GameSide): void => {
     advanceInteractiveSession(this.runtimeContext, firstMover);

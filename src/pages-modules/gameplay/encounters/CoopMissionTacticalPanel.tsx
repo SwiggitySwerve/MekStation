@@ -209,6 +209,9 @@ function CoopMissionTacticalSession({
         verifiedLocalSide={localSide}
         spectator={!localSide}
         unitOwners={unitOwners}
+        onTakeOver={(slotId) =>
+          session.sendIntent({ kind: 'TakeOver', slotId })
+        }
         status={session.status}
         pausedInfo={session.pausedInfo}
         closedInfo={session.closedInfo}

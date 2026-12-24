@@ -36,6 +36,11 @@ import {
   type IPSRResolvedPayload,
   type IUnitFellPayload,
   type IUnitDestroyedPayload,
+  type IIndirectFireForwardObserverPayload,
+  type IIndirectFireSpotterLostPayload,
+  type IIndirectFireSpotterSelectedPayload,
+  type IViewedSpotterPayload,
+  UNSEEN_SPOTTER_NAME,
 } from '@/types/gameplay';
 import { plural } from '@/utils/formatting/plural';
 import { shotsOfMode } from '@/utils/gameplay/autocannonModes';
@@ -537,15 +542,14 @@ function formatIndirectFireSpotterSelected(
   event: IGameEvent,
   { unitName }: IEventFormatContext,
 ): IEventFormatParts {
-  const payload = event.payload as {
-    attackerId: string;
-    spotterId: string;
-    weaponId: string;
-    toHitPenalty: number;
-  };
+  const payload =
+    event.payload as IViewedSpotterPayload<IIndirectFireSpotterSelectedPayload>;
+  const spotter = payload.spotterId
+    ? unitName(payload.spotterId)
+    : UNSEEN_SPOTTER_NAME;
   return {
     unitId: payload.attackerId,
-    text: `Indirect fire: spotted by ${unitName(payload.spotterId)} (+${payload.toHitPenalty} TN)`,
+    text: `Indirect fire: spotted by ${spotter} (+${payload.toHitPenalty} TN)`,
   };
 }
 
@@ -565,13 +569,14 @@ function formatIndirectFireForwardObserver(
   event: IGameEvent,
   { unitName }: IEventFormatContext,
 ): IEventFormatParts {
-  const payload = event.payload as {
-    attackerId: string;
-    spotterId: string;
-  };
+  const payload =
+    event.payload as IViewedSpotterPayload<IIndirectFireForwardObserverPayload>;
+  const observer = payload.spotterId
+    ? `Forward Observer ${unitName(payload.spotterId)}`
+    : 'an unseen Forward Observer';
   return {
     unitId: payload.attackerId,
-    text: `Indirect fire: Forward Observer ${unitName(payload.spotterId)} cancels walking penalty`,
+    text: `Indirect fire: ${observer} cancels walking penalty`,
   };
 }
 
@@ -579,14 +584,14 @@ function formatIndirectFireSpotterLost(
   event: IGameEvent,
   { unitName }: IEventFormatContext,
 ): IEventFormatParts {
-  const payload = event.payload as {
-    attackerId: string;
-    spotterId: string;
-    reason: string;
-  };
+  const payload =
+    event.payload as IViewedSpotterPayload<IIndirectFireSpotterLostPayload>;
+  const spotter = payload.spotterId
+    ? `spotter ${unitName(payload.spotterId)}`
+    : UNSEEN_SPOTTER_NAME;
   return {
     unitId: payload.attackerId,
-    text: `Indirect fire: spotter ${unitName(payload.spotterId)} lost — attack misses (${payload.reason})`,
+    text: `Indirect fire: ${spotter} lost — attack misses (${payload.reason})`,
   };
 }
 

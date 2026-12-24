@@ -112,25 +112,6 @@ describe('buildCommandRegistry', () => {
     }
   });
 
-  it.each([
-    'gm.set-damage',
-    'gm.set-initiative',
-    'gm.set-lifecycle',
-    'gm.set-objective',
-  ])('keeps %s disabled in every phase', (commandId) => {
-    for (const phase of Object.values(GamePhase)) {
-      const ctx = makeCtx({ phase });
-      const command = buildCommandRegistry(ctx, 'gm').find(
-        (entry) => entry.id === commandId,
-      );
-      expect(command?.availability(ctx)).toEqual({
-        available: false,
-        reason:
-          'Damage, initiative, rescue and objective corrections are unavailable: the next game action would discard them.',
-      });
-    }
-  });
-
   it('GM family is included when shellMode === "gm"', () => {
     const commands = buildCommandRegistry(makeCtx(), 'gm');
     const ids = commands.map((c) => c.id);

@@ -46,6 +46,7 @@ import {
 } from '../getDefaultMatchStore';
 import { commitGmCombatRewind } from '../history/GmCombatRewindCommit';
 import { matchStreamRef } from '../history/GmCombatRewindPreview';
+import { recoverActiveMatches } from '../MatchRecovery';
 import {
   buildMatchHostBootstrapFromMeta,
   recoverStoredMatchSession,
@@ -436,8 +437,8 @@ export class CrewBattle {
     );
   }
 
-  /** The server process dies and a new one recovers the battle. */
-  async restart(): Promise<void> {
+  /** The server process dies; the new one has recovered nothing yet. */
+  private async die(): Promise<void> {
     const close = jest
       .spyOn(this.store, 'closeMatch')
       .mockResolvedValue(undefined);
@@ -446,12 +447,24 @@ export class CrewBattle {
     this.store.close();
     this.openStores();
     this.sockets.clear();
+  }
+
+  /** The server process dies and a new one recovers the battle. */
+  async restart(): Promise<void> {
+    await this.die();
     const rebuilt = await recoverStoredMatchSession(
       foldMatchSession(CREW_MATCH, await this.store.getEvents(CREW_MATCH)),
       await this.store.getMatchMeta(CREW_MATCH),
     );
     this.host = await ServerMatchHost.recover(CREW_MATCH, this.store, rebuilt);
     await this.host.restorePersistedViewerDeliveries();
+  }
+
+  /** The same, recovered by the sweep the server runs when it starts. */
+  async restartByBootSweep(): Promise<void> {
+    await this.die();
+    const { hosts } = await recoverActiveMatches(this.store);
+    this.host = hosts.get(CREW_MATCH)!;
   }
 
   /** The GM rewinds the battle so that `sequence` is its last event. */

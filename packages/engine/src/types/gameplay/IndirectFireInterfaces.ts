@@ -144,6 +144,17 @@ export interface IIndirectFireEventBase {
   readonly spotterAttackedThisTurn?: boolean;
 }
 
+/** What a reader calls a spotter the delivered event does not name. */
+export const UNSEEN_SPOTTER_NAME = 'an unseen spotter';
+
+/**
+ * A spotter event as a viewer receives it. The stored event names the spotter;
+ * in a fog-of-war match the copy sent to a viewer who does not know that unit
+ * has no `spotterId`.
+ */
+export type IViewedSpotterPayload<TPayload extends IIndirectFireEventBase> =
+  Omit<TPayload, 'spotterId'> & { readonly spotterId?: TPayload['spotterId'] };
+
 /**
  * Emitted when a friendly LOS spotter is successfully elected for an
  * indirect-fire attack (basis='los').
