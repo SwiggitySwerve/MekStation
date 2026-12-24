@@ -1252,6 +1252,9 @@
     ],
     "perseus-p1w": ["missing: ER Medium Laser (Left Torso)"]
   },
+  "phoenix-hawk-original": {
+    "phoenix-hawk-pxh-1t": ["withheld: Sword (Right Arm)"]
+  },
   "pouncer-prime": {
     "pouncer-a": [
       "missing: ER Medium Laser (Clan) (Left Torso)",

@@ -18,6 +18,17 @@ const scoop = [
   [100, 8.73, 13.22, -5.06, -3.5, -4.15],
 ];
 const down: Vec3 = [0, -0.5, -Math.sqrt(0.75)];
+const nozzles: readonly Vec3[] = [
+  [8.45, -14.3, 70.6],
+  [13.25, -14.3, 70.6],
+  [10.85, -18.1, 72.79],
+];
+/** The open ends of the right pack's bells, for keeping guns out of the jets. */
+export const exhausts = nozzles.map(([x, y, z]) => ({
+  outlet: [x, y + 9.52 * down[1], z + 9.52 * down[2]] as Vec3,
+  axis: down,
+  radius: 2.35,
+}));
 
 export function pack(add: AddPart, s: Side): void {
   const part: AddPart = (name, m) => add((s > 0 ? 'rt-' : 'lt-') + name, m);
@@ -150,11 +161,7 @@ export function pack(add: AddPart, s: Side): void {
       ]),
     ),
   );
-  for (const [i, [x, y, z]] of [
-    [8.45, -14.3, 70.6],
-    [13.25, -14.3, 70.6],
-    [10.85, -18.1, 72.79],
-  ].entries()) {
+  for (const [i, [x, y, z]] of nozzles.entries()) {
     const base = side([x, y, z]);
     part(
       'frame-exhaust-' + i,

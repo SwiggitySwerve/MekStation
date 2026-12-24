@@ -18,7 +18,7 @@ describe('Phoenix Hawk body', () => {
     const entry = BODIES.phoenixhawk;
     expect(entry).toBeDefined();
     expect(print.sha256).toBe(
-      '3b23fa2bcb1fae2531f572ed727231e109b017cb8a95b42ce1717204fbdffc9a',
+      '2169e68e6d1d2140d917b6a0119b8034f8083296a3db6ee6b1ca960caa8e0c89',
     );
     expect(entry.inputs ?? []).toEqual([]);
     expect(select(/^WEAPON-/)).toHaveLength(0);

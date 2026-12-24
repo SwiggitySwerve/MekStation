@@ -158,5 +158,7 @@ export function arm(addPart: AddPart, s: Side): void {
       ),
     ),
   );
-  fist(part, 'frame-hand-', wrist, elbow, s, 1.095);
+  // The raised grip hangs a little low in its cuff, clear of the barrel.
+  const drop: Vec3 = [0, 0, s > 0 ? -0.85 : 0];
+  fist(part, 'frame-hand-', add(wrist, drop), add(elbow, drop), s, 1.095);
 }

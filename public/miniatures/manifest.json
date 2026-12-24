@@ -1227,6 +1227,13 @@
       "listing": "https://www.thingiverse.com/thing:3967995",
       "license": "https://creativecommons.org/licenses/by/4.0/",
       "note": "Daniel Graham (Dridge) describes this Hornet as a scratch build in Microsoft 3D Builder. Converted from the complete 10 mm print."
+    },
+    "phoenix-hawk-original": {
+      "title": "Phoenix Hawk (original design)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "Original model built in code for MekStation."
     }
   },
   "bodies": [
@@ -11803,6 +11810,72 @@
           "thumbnail": {
             "sha256": "68bb0526981188b76c46551a4157dbcb5cff3925dc37d5b2c6f362fa275aac7d",
             "bytes": 13948
+          }
+        }
+      ]
+    },
+    {
+      "referenceId": "phoenix-hawk-pxh-1",
+      "chassis": "Phoenix Hawk",
+      "tonnage": 45,
+      "variantIds": [
+        "phoenix-hawk-c",
+        "phoenix-hawk-c-2",
+        "phoenix-hawk-pxh-1",
+        "phoenix-hawk-pxh-1-ec",
+        "phoenix-hawk-pxh-1d",
+        "phoenix-hawk-pxh-1gu-special",
+        "phoenix-hawk-pxh-1k",
+        "phoenix-hawk-pxh-1kk",
+        "phoenix-hawk-pxh-1t",
+        "phoenix-hawk-pxh-1vc",
+        "phoenix-hawk-pxh-1b-special",
+        "phoenix-hawk-pxh-1bc",
+        "phoenix-hawk-pxh-1c-special",
+        "phoenix-hawk-pxh-2",
+        "phoenix-hawk-pxh-2k",
+        "phoenix-hawk-pxh-3d",
+        "phoenix-hawk-pxh-3d-jiemin",
+        "phoenix-hawk-pxh-3k",
+        "phoenix-hawk-pxh-3m",
+        "phoenix-hawk-pxh-3m-masters",
+        "phoenix-hawk-pxh-3pl",
+        "phoenix-hawk-pxh-3s",
+        "phoenix-hawk-pxh-4l",
+        "phoenix-hawk-pxh-4l-sante",
+        "phoenix-hawk-pxh-4m",
+        "phoenix-hawk-pxh-4w",
+        "phoenix-hawk-pxh-5l",
+        "phoenix-hawk-pxh-6d",
+        "phoenix-hawk-pxh-7cs",
+        "phoenix-hawk-pxh-7k",
+        "phoenix-hawk-pxh-7kj-jasmine",
+        "phoenix-hawk-pxh-7s",
+        "phoenix-hawk-pxh-8cs",
+        "phoenix-hawk-pxh-9",
+        "phoenix-hawk-pxh-99"
+      ],
+      "defaultModel": "phoenix-hawk-original",
+      "models": [
+        {
+          "id": "phoenix-hawk-original",
+          "name": "Original",
+          "source": "phoenix-hawk-original",
+          "original": "Phoenix-Hawk-PXH-1.stl",
+          "sourceHash": "2169e68e6d1d2140d917b6a0119b8034f8083296a3db6ee6b1ca960caa8e0c89",
+          "board": {
+            "sha256": "bcbca78b7c34f7bc1a73502c40d1907e240126c3696d63ecf8fd7e1b96ff90a1",
+            "bytes": 423292,
+            "triangles": 8980
+          },
+          "studio": {
+            "sha256": "7bcafd93d3ac840b342fafde777ce862a69d17be07e619cf5bd794a9dc0ab7fd",
+            "bytes": 1388040,
+            "triangles": 42324
+          },
+          "thumbnail": {
+            "sha256": "88f63d7816890d53f54e9585d2be46246372a5af0ad3654eaa4151a514a8d578",
+            "bytes": 14612
           }
         }
       ]

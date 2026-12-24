@@ -20,6 +20,7 @@ import { marauderJointCuts } from './marauderJointCuts';
 import { mediumArmCuts } from './mediumArmCuts';
 import { mediumLegCuts } from './mediumLegCuts';
 import { orionCuts } from './orionCuts';
+import { phoenixHawkArmSeats, phoenixHawkCuts } from './phoenixHawkCuts';
 import { refinedHipCuts } from './refinedHipCuts';
 import { refinedShoulderCuts } from './refinedShoulderCuts';
 import { waistTrimCuts } from './waistTrimCuts';
@@ -69,10 +70,11 @@ export function finalizeLimbCuts(
     jagermechWaistTrim,
     dervishTorsoCuts,
     cyclopsCuts,
+    phoenixHawkCuts,
   ])
     cuts = adjust(table.chassisId, surfaces, cuts);
   if (cuts === original) return { table, sectionIssues, adjustedCuts };
-  const final = { ...table, sectionCuts: cuts };
+  const final = phoenixHawkArmSeats({ ...table, sectionCuts: cuts });
   const changed = new Set(adjustedCuts);
   for (const cut of cuts) if (!original.includes(cut)) changed.add(cut.section);
   for (const cut of original) if (!cuts.includes(cut)) changed.add(cut.section);

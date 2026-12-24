@@ -78,6 +78,11 @@
     "notes": ["strip-unlabeled:ostscout-mid-jump"],
     "why": "The print names no version, and its one gun comes off leaving a short collar in the lower chest which is capped flat."
   },
+  "phoenix-hawk-pxh-1": {
+    "sourceHash": "2169e68e6d1d2140d917b6a0119b8034f8083296a3db6ee6b1ca960caa8e0c89",
+    "notes": ["strip-unlabeled:phoenix-hawk-original", "strip-paired:0/5"],
+    "why": "The Phoenix Hawk is built without guns. The large laser fits on the open receiver of the right forearm and the others on closed armor, so the bare print has no barrels to remove."
+  },
   "thunderbolt-tdr-5s": {
     "sourceHash": "8f23df82a1b925e2907b3df96ba9aa57908d90105df64b0bbffa3f58db6a5778",
     "notes": [
