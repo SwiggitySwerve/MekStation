@@ -32,7 +32,7 @@ import {
 } from './AITierRegistry';
 import { collectWeaponModes } from './AIWeaponModeSelector';
 import { AttackAI } from './AttackAI';
-import { turnTorsoToBestVolley } from './AttackAI.twist';
+import { turnToBestVolley } from './AttackAI.twist';
 import { selectCoordinatedTarget } from './BotPlayerAttackDecision';
 import {
   buildMoveScoreContext,
@@ -436,7 +436,7 @@ export class BotPlayer implements IAIPlayer {
     // other facings must not use up a draw, so each look gets its own dice.
     const aimed = holdsTorso
       ? arcAttacker
-      : turnTorsoToBestVolley(arcAttacker, (turned) => {
+      : turnToBestVolley(arcAttacker, (turned) => {
           const target = this.chooseTarget(
             turned,
             disciplinedTargets,
@@ -508,6 +508,14 @@ export class BotPlayer implements IAIPlayer {
           : {}),
         ...(aimed.armsFlipped && !arcAttacker.armsFlipped
           ? { flipArms: true }
+          : {}),
+        ...(aimed.turnedMounts
+          ? {
+              turnMounts: aimed.turnedMounts.map(({ weaponId, on }) => ({
+                weaponId,
+                on,
+              })),
+            }
           : {}),
       },
     };

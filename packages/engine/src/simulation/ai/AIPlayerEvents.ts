@@ -36,6 +36,8 @@ export interface IAttackEvent {
     weapons: readonly string[];
     /** Present when the plan flips the arms to the rear first. */
     flipArms?: true;
+    /** Present when the plan turns directional torso mounts first. */
+    turnMounts?: readonly { readonly weaponId: string; readonly on: boolean }[];
     /**
      * Optional per-weapon target override for multi-target fire. When absent,
      * every declared weapon uses `targetId`, preserving the legacy single-target

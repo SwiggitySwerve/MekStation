@@ -9,10 +9,13 @@ import type {
 } from '@/types/gameplay';
 
 import { unitStateToToken } from '@/lib/battle-session/unitStateToToken';
+import { projectAIUnit } from '@/simulation/ai/AIUnitProjection';
+import { rollMountJam } from '@/simulation/runner/phases/mountJam';
 import {
   Facing,
   GameEventType,
   GamePhase,
+  GameSide,
   MovementType,
 } from '@/types/gameplay';
 import { equipmentOrders } from '@/utils/gameplay/equipmentSwitch';
@@ -127,6 +130,43 @@ describe('a directional torso mount', () => {
     expect(turns(battle).map((o) => o.label)).toEqual([
       'Turn Mount Rear (Center Torso)',
     ]);
+  });
+
+  it('is turned by the computer for a target behind it', () => {
+    const battle = turnedAway(unit(BARGHEST));
+    const guns = weaponsAt(battle, 'left_torso');
+    battle.session.runAITurn(GameSide.Player, battle.attacker.id);
+    const facing = battle.state().mountFacings?.[guns[0]!];
+    expect([2, 3, 4]).toContain(facing);
+    const [shot] = payloads<IAttackDeclaredPayload>(
+      battle,
+      GameEventType.AttackDeclared,
+    );
+    expect(guns).toEqual(expect.arrayContaining([...shot!.weapons]));
+    expect(shot!.weapons.length).toBeGreaterThan(0);
+  });
+
+  it('gives the computer no turn for a jammed mount or without the quirk', () => {
+    const battle = turnedAway(unit(BARGHEST));
+    const seen = (state: ReturnType<typeof battle.state>) =>
+      projectAIUnit(state, battle.attacker.weapons, 4, {}).mountTurns;
+    expect(seen(battle.state())).toHaveLength(5);
+    expect(
+      seen({ ...battle.state(), jammedMounts: ['left_torso'] }),
+    ).toBeUndefined();
+    expect(seen(turnedAway(plain(BARGHEST)).state())).toBeUndefined();
+  });
+
+  it('jams in the simulator as in a battle', () => {
+    const battle = turnedAway(unit(BARGHEST));
+    const { currentState } = battle.session.getSession();
+    const { id } = battle.attacker;
+    const hit = { location: 'left_torso', damage: 5 };
+    const jammed = rollMountJam(currentState, id, hit, () => 5);
+    expect(jammed.jam).toEqual({ mountJamRoll: 10 });
+    expect(jammed.state.units[id]!.jammedMounts).toEqual(['left_torso']);
+    const held = rollMountJam(currentState, id, hit, () => 4);
+    expect(held.state.units[id]!.jammedMounts).toBeUndefined();
   });
 });
 

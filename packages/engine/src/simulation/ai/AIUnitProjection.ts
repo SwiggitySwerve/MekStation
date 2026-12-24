@@ -14,6 +14,7 @@ import {
   iNarcLoadedStatus,
   isTagDesignatorWeapon,
 } from '@/utils/gameplay/designatorMarkers';
+import { mountTurns } from '@/utils/gameplay/directionalTorsoMounts';
 import { applyDestroyedArtemisFcsToWeapons } from '@/utils/gameplay/fireControlLoss';
 import {
   blueShieldActive,
@@ -121,6 +122,7 @@ export function projectAIUnit(
   const targetState = buildWeaponAttackTargetToHitState(unit, false);
   const projectedAirborne = targetState.isAirborne ?? unit.isAirborne;
   const haywire = iNarcHaywireModifier(unit);
+  const turns = mountTurns(unit);
 
   return {
     unitId: unit.id,
@@ -133,6 +135,7 @@ export function projectAIUnit(
       ? { secondaryFacing: unit.secondaryFacing }
       : {}),
     ...(unit.mountFacings ? { mountFacings: unit.mountFacings } : {}),
+    ...(turns.length > 0 ? { mountTurns: turns } : {}),
     ...(unit.armsFlipped ? { armsFlipped: true } : {}),
     ...(canFlipArms(unit) ? { armsMayFlip: true } : {}),
     ...(frontTurretFacingOf(unit) !== undefined

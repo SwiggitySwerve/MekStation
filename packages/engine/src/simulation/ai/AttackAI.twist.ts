@@ -6,11 +6,39 @@ import {
 import type { IAIUnitState } from './types';
 
 /**
- * `attacker` with its torso or turrets turned to the facings where
- * `volleyDamage` is highest, or with its arms flipped when that does more. The
- * unit itself comes back when nothing does better, or when nothing can turn.
+ * `attacker` with its torso, turrets, arms and directional mounts turned to
+ * where `volleyDamage` is highest. The unit itself comes back when nothing does
+ * better, or when nothing can turn.
  */
-export function turnTorsoToBestVolley(
+export function turnToBestVolley(
+  attacker: IAIUnitState,
+  volleyDamage: (turned: IAIUnitState) => number,
+): IAIUnitState {
+  let best = turnTorsoToBestVolley(attacker, volleyDamage);
+  if (!attacker.mountTurns) return best;
+  let most = volleyDamage(best);
+  for (const mountTurn of attacker.mountTurns) {
+    const turned = {
+      ...best,
+      mountFacings: { ...best.mountFacings, ...mountTurn.facings },
+      turnedMounts: [
+        ...(best.turnedMounts ?? []).filter(
+          ({ location }) => location !== mountTurn.location,
+        ),
+        mountTurn,
+      ],
+    };
+    const damage = volleyDamage(turned);
+    if (damage > most) {
+      most = damage;
+      best = turned;
+    }
+  }
+  return best;
+}
+
+/** The torso, turrets or arms alone; arms flip only when that does more. */
+function turnTorsoToBestVolley(
   attacker: IAIUnitState,
   volleyDamage: (turned: IAIUnitState) => number,
 ): IAIUnitState {

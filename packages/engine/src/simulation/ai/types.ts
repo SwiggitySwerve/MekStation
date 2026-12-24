@@ -15,6 +15,7 @@ import type {
  * Interfaces for bot behavior, movement, and weapon handling.
  */
 import type { IWeapon } from '@/types/gameplay/CombatWeaponTypes';
+import type { IMountTurn } from '@/utils/gameplay/directionalTorsoMounts';
 import type { IVehicleTerrainFacts } from '@/utils/gameplay/movement/vehicleTerrain';
 import type { IRecordedFiringFacts } from '@/utils/gameplay/recordedFiringFacts';
 
@@ -291,6 +292,10 @@ export interface IAIUnitState {
   readonly secondaryFacing?: Facing;
   /** As `IUnitGameState.mountFacings`. */
   readonly mountFacings?: Readonly<Record<string, number>>;
+  /** The turns its directional mounts may take; absent when it has none. */
+  readonly mountTurns?: readonly IMountTurn[];
+  /** The turns this plan gives its mounts first, one for a mount. */
+  readonly turnedMounts?: readonly IMountTurn[];
   /** As `IUnitGameState.armsFlipped`. */
   readonly armsFlipped?: boolean;
   /** The unit may flip its arms to the rear; absent when it may not. */

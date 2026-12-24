@@ -7,8 +7,7 @@ import type { IEquipmentOrder, IUnitGameState } from '@/types/gameplay';
  * 'Mech's 360 mount any hexside (DirectionalTorsoMountRules.java:118-195,
  * TurretFacing.java:76-78,141-145). MegaMek 48fcb2f64.
  *
- * A hit can jam a mount (`mountJamRoll`). The automatic simulator makes no
- * such roll for weapon hits: nothing there turns a mount.
+ * A hit can jam a mount (`mountJamRoll`).
  */
 import { itemAt } from '@/utils/indexed';
 
@@ -201,6 +200,31 @@ export function mountFacingsAfter(
     facings[weapon.weaponId] = facing;
   }
   return facings;
+}
+
+/** One turn a mount may be given, and what its weapons then face. */
+export interface IMountTurn {
+  readonly weaponId: string;
+  readonly on: boolean;
+  readonly location: string;
+  /** The new facing of each weapon in this mount. */
+  readonly facings: Readonly<Record<string, number>>;
+}
+
+/** Every turn open to a unit that has declared no fire. */
+export function mountTurns(unit: Carrier): readonly IMountTurn[] {
+  if (!unit.unitQuirks?.length && !unit.weaponQuirks) return [];
+  const weapons = directionalWeapons(unit);
+  return mountOrders(unit, []).flatMap(({ weaponId = '', on }) => {
+    const location = weaponId.split(':')[1] ?? '';
+    const after = mountFacingsAfter(unit, weaponId, on);
+    const facings = Object.fromEntries(
+      weapons
+        .filter((weapon) => weapon.location === location)
+        .map((weapon) => [weapon.weaponId, after[weapon.weaponId] ?? 0]),
+    );
+    return [{ weaponId, on, location, facings }];
+  });
 }
 
 /** What an order reads as in the event log. */
