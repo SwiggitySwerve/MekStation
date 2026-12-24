@@ -90,17 +90,18 @@ export function cover(
   );
 }
 
-/** Keep the reviewed contact surface against the forearm. Extend the
- * saddle in to the bore axis so it also supports a narrower replacement. */
+/** Extend a side saddle to the bore axis for a narrower replacement.
+ * Keep both edges of a backing plate that already spans the axis. */
 export function saddle(f: Sculpt, { center, size }: ISeatSaddle): void {
   const [x, y, z] = center;
   const [w, d, h] = size;
-  const edge = x + (Math.sign(x) * w) / 2;
+  const left = Math.min(0, x - w / 2);
+  const right = Math.max(0, x + w / 2);
   f.block(
     'saddle',
     M.Frame,
-    [edge / 2, y, z],
-    [Math.abs(edge), d, h],
+    [(left + right) / 2, y, z],
+    [right - left, d, h],
     0.06,
     0.05,
   );

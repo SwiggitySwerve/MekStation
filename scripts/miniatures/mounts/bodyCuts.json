@@ -649,5 +649,126 @@
         "bounds": { "lo": [4, -8.5, -0.5], "hi": [16, 13, 6.5] }
       }
     ]
+  },
+  "catapult-cplt-c3": {
+    "sectionCuts": [],
+    "seatRoles": {
+      "right-torso-laser": "alternate"
+    },
+    "customSeats": [
+      {
+        "id": "right-shoulder",
+        "location": "Right Torso",
+        "section": "right-torso",
+        "group": "upper",
+        "facing": "front",
+        "rest": {
+          "origin": [7.0, 5.8, 32.2],
+          "forward": [0, 1, 0],
+          "up": [0, 0, 1],
+          "scale": 1
+        }
+      },
+      {
+        "id": "right-cheek",
+        "location": "Right Torso",
+        "section": "right-torso",
+        "group": "upper",
+        "facing": "front",
+        "rest": {
+          "origin": [5.65, 13.43, 27.74],
+          "forward": [0, 1, 0],
+          "up": [1, 0, 0],
+          "scale": 1
+        }
+      }
+    ]
+  },
+  "catapult-cplt-k3": {
+    "sectionCuts": [],
+    "seatRoles": {
+      "left-torso-mg": "clear-only",
+      "right-torso-mg": "clear-only"
+    },
+    "customSeats": [
+      {
+        "id": "left-pod",
+        "location": "Left Arm",
+        "section": "left-upper-arm",
+        "group": "upper",
+        "facing": "front",
+        "rest": {
+          "origin": [-16.53, 8.07, 37.35],
+          "forward": [-0.00897863098805884, 0.9999596912803936, 0],
+          "up": [0, 0, 1],
+          "scale": 1
+        }
+      },
+      {
+        "id": "right-pod",
+        "location": "Right Arm",
+        "section": "right-upper-arm",
+        "group": "upper",
+        "facing": "front",
+        "rest": {
+          "origin": [16.39, 8.37, 37.35],
+          "forward": [-0.00897863098805884, 0.9999596912803936, 0],
+          "up": [0, 0, 1],
+          "scale": 1
+        }
+      },
+      {
+        "id": "left-torso-laser",
+        "location": "Left Torso",
+        "section": "left-torso",
+        "group": "upper",
+        "facing": "front",
+        "rest": {
+          "origin": [-5.91, 13.25, 29.54],
+          "forward": [-0.00897863098805884, 0.9999596912803936, 0],
+          "up": [0.9999596912803936, 0.00897863098805884, 0],
+          "scale": 1
+        }
+      },
+      {
+        "id": "left-torso-machine-gun",
+        "location": "Left Torso",
+        "section": "left-torso",
+        "group": "upper",
+        "facing": "front",
+        "rest": {
+          "origin": [-5.9, 14.37, 26.95],
+          "forward": [-0.00897863098805884, 0.9999596912803936, 0],
+          "up": [0, 0, 1],
+          "scale": 1
+        }
+      },
+      {
+        "id": "right-torso-laser",
+        "location": "Right Torso",
+        "section": "right-torso",
+        "group": "upper",
+        "facing": "front",
+        "rest": {
+          "origin": [5.61, 13.35, 29.54],
+          "forward": [-0.00897863098805884, 0.9999596912803936, 0],
+          "up": [0.9999596912803936, 0.00897863098805884, 0],
+          "scale": 1
+        }
+      },
+      {
+        "id": "right-torso-machine-gun",
+        "location": "Right Torso",
+        "section": "right-torso",
+        "group": "upper",
+        "facing": "front",
+        "rest": {
+          "origin": [5.62, 14.48, 26.95],
+          "forward": [-0.00897863098805884, 0.9999596912803936, 0],
+          "up": [0, 0, 1],
+          "scale": 1
+        }
+      }
+    ]
   }
 }

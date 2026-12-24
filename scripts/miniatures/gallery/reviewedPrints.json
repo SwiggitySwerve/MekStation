@@ -21,6 +21,23 @@
     ],
     "why": "The four wrist guns come off leaving recesses with closed backs, and the torso launchers have nothing to remove because the print shows their doors closed."
   },
+  "jagermech-jm6-s": {
+    "sourceHash": "e0143843e027020120e3c31262db4f57f4c93ea54db325c37439e75ae62eead9",
+    "notes": [
+      "strip-unlabeled:jagermech-rangefinder",
+      "strip-paired:4/6",
+      "board:strip-unresolved:Left Torso:front:0/1",
+      "board:strip-unresolved:Right Torso:front:0/1",
+      "studio:strip-unresolved:Left Torso:front:0/1",
+      "studio:strip-unresolved:Right Torso:front:0/1"
+    ],
+    "why": "The print names no version and has no torso lasers to remove, and its four arm barrels come off leaving closed sleeves."
+  },
+  "locust-lct-1v": {
+    "sourceHash": "d2f3ecbe750705753b9a8f63237a43df9cceccca7d7bc419cfbd8718d672eee7",
+    "notes": ["strip-unlabeled:locust-primitive"],
+    "why": "The print names no version, and all three of its guns come off leaving closed round faces on both arm pods and in the chin mount."
+  },
   "marauder-mad-3r": {
     "sourceHash": "e6dc5a6ebdfe35ab88bc537b2e194ddcdd309924a6628d380c3d16e0d8332593",
     "notes": ["strip-unlabeled:marauder-neutral"],
@@ -30,5 +47,17 @@
     "sourceHash": "2fded9a0098aa691e1628579e06f5ab937e29ea4e9403847f19d76408cc05232",
     "notes": ["strip-unlabeled:ostscout-mid-jump"],
     "why": "The print names no version, and its one gun comes off leaving a short collar in the lower chest which is capped flat."
+  },
+  "urbanmech-um-r60": {
+    "sourceHash": "cb7a0c8cafd27aad0103ceca005294a980950fce1972374b3402f4275bd703e2",
+    "notes": [
+      "board:source-arm-optics:Left Arm:2/1",
+      "studio:source-arm-optics:Left Arm:2/1",
+      "strip-unlabeled:urbanmech-metro-1",
+      "strip-paired:1/2",
+      "board:strip-unresolved:Left Arm:front:0/1",
+      "studio:strip-unresolved:Left Arm:front:0/1"
+    ],
+    "why": "The print names no version. The long right arm barrel comes off leaving a closed face, and of the two printed left arm lenses the upper socket gets a flat cap and the lower one an armor plate."
   }
 }

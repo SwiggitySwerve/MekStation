@@ -266,7 +266,7 @@ describe.each(LEVELS)('prepared pod fit at %s detail', (level) => {
     },
   );
 
-  it('draws both SRM 6 of each Butterbee arm on its pod face', () => {
+  it('can still split a Butterbee pod face when no side bracket is available', () => {
     const style = 'missile.srm.s1.r6';
     const arms = [
       { id: 'left-pod', location: L.LEFT_ARM },
@@ -275,7 +275,11 @@ describe.each(LEVELS)('prepared pod fit at %s detail', (level) => {
     const loadout = arms.flatMap(({ location }) =>
       [0, 1].map((i) => weapon(location, 'SRM 6', i)),
     );
-    const result = assembleCustomMount({ ...input, loadout });
+    const table = {
+      ...pod,
+      hardpoints: pod.hardpoints.filter((s) => s.podFace),
+    };
+    const result = assembleCustomMount({ ...input, table, loadout });
     expect(result.leftOff).toEqual([]);
     expect(result.placements.map((p) => p.hardpointId)).toEqual([
       'left-pod',
@@ -299,6 +303,7 @@ describe.each(LEVELS)('prepared pod fit at %s detail', (level) => {
       }
       const lost = assembleCustomMount({
         ...input,
+        table,
         loadout,
         omittedSections: [seat.section],
       });
