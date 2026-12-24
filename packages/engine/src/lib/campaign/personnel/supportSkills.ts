@@ -101,15 +101,25 @@ const treatsPatients = (role: CampaignPersonnelRole | undefined) =>
 const doesOfficeWork = (role: CampaignPersonnelRole | undefined) =>
   role !== undefined && ADMIN_ROLES.has(role);
 
-/** The second jobs someone can take: none like the job they have. */
+/**
+ * The second jobs someone can take: the crew trades they learned, and support
+ * jobs that are not like the job they have.
+ */
 export function secondJobsFor({
   primaryRole,
-}: WithRoles): readonly CampaignPersonnelRole[] {
-  return SECOND_JOBS.filter((job) =>
-    treatsPatients(job)
-      ? !treatsPatients(primaryRole)
-      : !doesOfficeWork(primaryRole),
-  );
+  trades = [],
+}: Pick<
+  ICampaignRosterEntry,
+  'primaryRole' | 'trades'
+>): readonly CampaignPersonnelRole[] {
+  return [
+    ...trades.filter((trade) => trade !== primaryRole),
+    ...SECOND_JOBS.filter((job) =>
+      treatsPatients(job)
+        ? !treatsPatients(primaryRole)
+        : !doesOfficeWork(primaryRole),
+    ),
+  ];
 }
 
 export function isTechnician({ primaryRole }: WithRoles): boolean {

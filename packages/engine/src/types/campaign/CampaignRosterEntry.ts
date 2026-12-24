@@ -254,6 +254,9 @@ export interface ICampaignRosterEntry {
   /** A second job, paid at half that job's base salary. */
   readonly secondaryRole?: CampaignPersonnelRole;
 
+  /** Crew trades learned here, which can be chosen as the second job. */
+  readonly trades?: readonly CampaignPersonnelRole[];
+
   /** Finished jobs since the last experience earned for them. */
   readonly tasksTowardXp?: number;
 

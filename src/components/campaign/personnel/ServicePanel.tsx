@@ -41,6 +41,7 @@ import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { isSupportRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 
 import { LeadershipSkill } from './LeadershipSkill';
+import { LearnTrade } from './LearnTrade';
 
 interface ServicePanelProps {
   /** Roster pilot id */
@@ -167,6 +168,9 @@ export function ServicePanel({
             ))}
           </Select>
         </div>
+        {pilot && !guest && serving && (
+          <LearnTrade key={pilotId} entry={entry} pilot={pilot} />
+        )}
         <StatList className="space-y-1">
           <StatRow mono={false} label="Role" value={entry.primaryRole} />
           <StatRow
