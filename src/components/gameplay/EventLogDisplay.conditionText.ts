@@ -53,6 +53,7 @@ import {
   type ITransferDamagePayload,
   type ITrooperKilledPayload,
   type ITurretLockedPayload,
+  type IGmCorrectionAppliedPayload,
   type IUnitControlChangedPayload,
   type IUnitEjectedPayload,
   type IUnitRetreatedPayload,
@@ -76,6 +77,7 @@ import {
 } from '@/utils/gameplay/directionalTorsoMounts';
 
 import { humanLocation } from './damageFeedback';
+import { FACING_LABELS } from './FacingPicker.model';
 import { rollComparison } from './rollReadout';
 import { turnSideLabel } from './turnSequence/turnPresentation';
 
@@ -359,6 +361,13 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
       'Forced to withdraw',
       (p) => `Forced to withdraw (${words(p.reason)})`,
     ),
+  [GameEventType.GmCorrectionApplied]: condition<IGmCorrectionAppliedPayload>(
+    'GM correction',
+    (p) =>
+      p.family === 'heat'
+        ? `Heat: ${p.heat} (GM)`
+        : `Placed: ${p.position.q},${p.position.r} ${FACING_LABELS[p.facing]} (GM)`,
+  ),
   [GameEventType.UnitControlChanged]: condition<IUnitControlChangedPayload>(
     'Command changed',
     (p) => COMMAND_CHANGED_BY[p.reason],

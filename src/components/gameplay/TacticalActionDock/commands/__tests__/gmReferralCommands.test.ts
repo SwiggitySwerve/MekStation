@@ -115,7 +115,7 @@ describe('gmReferralCommands', () => {
       const cmd = wrappedCommands.find((command) => command.id === id)!;
       for (const context of AVAILABLE_UNIT_CONTEXTS) {
         expect(cmd.availability(makeCtx(context))).toEqual(
-          id === 'gm.reload-unit'
+          id !== 'gm.set-damage' && id !== 'gm.set-lifecycle'
             ? { available: true }
             : {
                 available: false,
