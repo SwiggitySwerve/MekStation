@@ -568,7 +568,7 @@ describe('Pilot Detail Page', () => {
 
       expect(screen.getAllByTestId('add-ability-btn')).toHaveLength(1);
       expect(screen.queryByText('Special Abilities')).not.toBeInTheDocument();
-      expect(screen.queryByText('Creation flow')).not.toBeInTheDocument();
+      expect(screen.queryByText('New Pilot')).not.toBeInTheDocument();
     });
 
     it('opens the editor in the creation flow after ?creating=1', async () => {
@@ -578,7 +578,7 @@ describe('Pilot Detail Page', () => {
         renderPage();
       });
 
-      expect(screen.getByText('Creation flow')).toBeInTheDocument();
+      expect(screen.getByText('New Pilot')).toBeInTheDocument();
     });
 
     it('lists the abilities of a pilot who can no longer advance', async () => {
