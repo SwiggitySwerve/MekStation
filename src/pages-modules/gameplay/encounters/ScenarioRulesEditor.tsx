@@ -3,7 +3,7 @@ import { Fragment, type ReactElement } from 'react';
 import { Card, Checkbox, Input, Select } from '@/components/ui';
 import {
   BATTLE_SETUP_RULES,
-  CORE_BATTLE_RULES,
+  CORE_RULES,
   CORE_RULES_HEADING,
 } from '@/constants/scenario/battleSetupRules';
 import {
@@ -35,13 +35,8 @@ interface ScenarioRuleOption {
   readonly description: string;
 }
 
-function isCoreRule(ruleId: string): boolean {
-  return CORE_BATTLE_RULES.some(({ id }) => id === ruleId);
-}
-
 export const SCENARIO_OPTIONAL_RULES: readonly ScenarioRuleOption[] = [
-  // The Core rules come last, together under their heading.
-  ...BATTLE_SETUP_RULES.filter(({ id }) => !isCoreRule(id)),
+  ...BATTLE_SETUP_RULES,
   {
     id: 'tacops_los1',
     label: 'TacOps LOS diagram',
@@ -62,8 +57,10 @@ export const SCENARIO_OPTIONAL_RULES: readonly ScenarioRuleOption[] = [
     label: 'TacOps grappling',
     description: 'Allow represented grappling attack eligibility checks.',
   },
-  ...CORE_BATTLE_RULES,
+  ...CORE_RULES,
 ];
+
+const FIRST_CORE_RULE = CORE_RULES[0].id;
 
 const PRIMARY_VICTORY_OPTIONS: readonly {
   readonly type: PrimaryVictoryConditionType;
@@ -286,10 +283,10 @@ export function ScenarioRulesEditor({
         <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
           {SCENARIO_OPTIONAL_RULES.map((rule) => (
             <Fragment key={rule.id}>
-              {rule.id === CORE_BATTLE_RULES[0].id && (
-                <h4 className="col-span-full text-sm font-semibold">
+              {rule.id === FIRST_CORE_RULE && (
+                <h3 className="text-text-theme-primary mt-2 text-sm font-semibold md:col-span-2">
                   {CORE_RULES_HEADING}
-                </h4>
+                </h3>
               )}
               <Checkbox
                 className="border-border-theme-subtle bg-surface-raised/40 rounded border p-3"

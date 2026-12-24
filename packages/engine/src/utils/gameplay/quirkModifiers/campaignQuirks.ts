@@ -8,6 +8,7 @@ import type { ICampaignOptions } from '@/types/campaign/CampaignOptions';
 import { itemAt } from '@/utils/indexed';
 
 import { CAPPED_AMMO_EXPLOSIONS } from '../ammoTracking/cappedExplosions';
+import { ATM_GROUPS_OF_SIX } from '../clusterWeapons/atmGroups';
 import {
   CORE_IMMOBILE_CHARGE,
   CORE_LEG_DAMAGE,
@@ -15,36 +16,39 @@ import {
   CORE_WATER,
 } from '../coreRules';
 import { WALK_BACKWARDS_LEVELS } from '../movement/backwardMove';
+import { NARC_TO_HIT } from '../narcToHitId';
 import { QUIRKS_OFF } from './battleQuirks';
 import { findQuirk, hasQuirk } from './catalog';
 import { getRuggedMaintenanceMultiplier } from './defensiveQuirks';
 
 type QuirkOption = Pick<ICampaignOptions, 'playWithoutQuirks'>;
 
-/** Each campaign option that switches a battle rule, with the rule's id. */
-const CAMPAIGN_RULE_OPTIONS = [
-  ['playWithoutQuirks', QUIRKS_OFF],
-  ['cappedAmmoExplosions', CAPPED_AMMO_EXPLOSIONS],
-  ['coreLegDamage', CORE_LEG_DAMAGE],
-  ['coreImmobileCharge', CORE_IMMOBILE_CHARGE],
-  ['coreSeatbelt', CORE_SEATBELT],
-  ['coreWater', CORE_WATER],
-  ['walkBackwardsLevels', WALK_BACKWARDS_LEVELS],
-] as const;
+/** The campaign option that sets each battle rule. */
+const RULE_OF_OPTION = {
+  playWithoutQuirks: QUIRKS_OFF,
+  cappedAmmoExplosions: CAPPED_AMMO_EXPLOSIONS,
+  narcImprovesToHit: NARC_TO_HIT,
+  atmGroupsOfSix: ATM_GROUPS_OF_SIX,
+  coreLegDamage: CORE_LEG_DAMAGE,
+  coreImmobileCharge: CORE_IMMOBILE_CHARGE,
+  coreSeatbelt: CORE_SEATBELT,
+  coreWater: CORE_WATER,
+  walkBackwardsLevels: WALK_BACKWARDS_LEVELS,
+} as const satisfies Partial<Record<keyof ICampaignOptions, string>>;
+
+type RuleOption = keyof typeof RULE_OF_OPTION;
 
 /** The rules a campaign decides for its battles, whatever an encounter holds. */
 export const CAMPAIGN_BATTLE_RULES: readonly string[] =
-  CAMPAIGN_RULE_OPTIONS.map(([, rule]) => rule);
+  Object.values(RULE_OF_OPTION);
 
 /** The optional rules every battle the campaign starts takes from it. */
 export function campaignOptionalRules(
-  options:
-    | Pick<ICampaignOptions, (typeof CAMPAIGN_RULE_OPTIONS)[number][0]>
-    | undefined,
+  options: Pick<ICampaignOptions, RuleOption> | undefined,
 ): readonly string[] {
-  return CAMPAIGN_RULE_OPTIONS.filter(([option]) => options?.[option]).map(
-    ([, rule]) => rule,
-  );
+  return Object.entries(RULE_OF_OPTION)
+    .filter(([option]) => options?.[option as RuleOption])
+    .map(([, rule]) => rule);
 }
 
 /** A unit's quirks as this campaign's own rules see them. */

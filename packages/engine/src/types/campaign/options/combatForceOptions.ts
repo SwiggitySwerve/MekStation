@@ -1,40 +1,17 @@
-import { CORE_BATTLE_RULES } from '@/constants/scenario/battleSetupRules';
-import { CAPPED_AMMO_EXPLOSIONS } from '@/utils/gameplay/ammoTracking/cappedExplosions';
 import {
-  CORE_IMMOBILE_CHARGE,
-  CORE_LEG_DAMAGE,
-  CORE_SEATBELT,
-  CORE_WATER,
-} from '@/utils/gameplay/coreRules';
-import { WALK_BACKWARDS_LEVELS } from '@/utils/gameplay/movement/backwardMove';
+  ATM_GROUPS,
+  BACKWARDS_BETWEEN_LEVELS,
+  CAPPED_EXPLOSIONS,
+  EASIER_WATER,
+  IMMOBILE_CHARGES,
+  LIGHTER_LEG_DAMAGE,
+  NARC_HELPS_TO_HIT,
+  SIMPLER_SEATBELT,
+} from '@/constants/scenario/battleSetupRules';
 
 import type { ICampaignOptionMeta } from './campaignOptionMeta';
 
 import { defaults, OptionGroupId } from './campaignOptionMeta';
-
-/** The campaign switch for a Core rule, worded as the battle setup words it. */
-function coreRuleOption(
-  key:
-    | 'cappedAmmoExplosions'
-    | 'coreLegDamage'
-    | 'coreImmobileCharge'
-    | 'coreSeatbelt'
-    | 'coreWater'
-    | 'walkBackwardsLevels',
-  id: (typeof CORE_BATTLE_RULES)[number]['id'],
-): ICampaignOptionMeta {
-  const rules: readonly { id: string; label: string; description: string }[] =
-    CORE_BATTLE_RULES;
-  const rule = rules.find((candidate) => candidate.id === id);
-  return {
-    key,
-    group: OptionGroupId.Combat,
-    label: rule?.label ?? key,
-    description: rule?.description ?? '',
-    type: 'boolean',
-    defaultValue: defaults[key] ?? false,
-  };
-}
 
 export const COMBAT_FORCE_OPTIONS: Record<string, ICampaignOptionMeta> = {
   useAutoResolve: {
@@ -109,21 +86,70 @@ export const COMBAT_FORCE_OPTIONS: Record<string, ICampaignOptionMeta> = {
     type: 'boolean',
     defaultValue: defaults.playWithoutQuirks ?? false,
   },
-  cappedAmmoExplosions: coreRuleOption(
-    'cappedAmmoExplosions',
-    CAPPED_AMMO_EXPLOSIONS,
-  ),
-  coreLegDamage: coreRuleOption('coreLegDamage', CORE_LEG_DAMAGE),
-  coreImmobileCharge: coreRuleOption(
-    'coreImmobileCharge',
-    CORE_IMMOBILE_CHARGE,
-  ),
-  coreSeatbelt: coreRuleOption('coreSeatbelt', CORE_SEATBELT),
-  coreWater: coreRuleOption('coreWater', CORE_WATER),
-  walkBackwardsLevels: coreRuleOption(
-    'walkBackwardsLevels',
-    WALK_BACKWARDS_LEVELS,
-  ),
+  cappedAmmoExplosions: {
+    key: 'cappedAmmoExplosions',
+    group: OptionGroupId.Combat,
+    label: CAPPED_EXPLOSIONS.label,
+    description: CAPPED_EXPLOSIONS.description,
+    type: 'boolean',
+    defaultValue: defaults.cappedAmmoExplosions ?? false,
+  },
+  narcImprovesToHit: {
+    key: 'narcImprovesToHit',
+    group: OptionGroupId.Combat,
+    label: NARC_HELPS_TO_HIT.label,
+    description: NARC_HELPS_TO_HIT.description,
+    type: 'boolean',
+    defaultValue: defaults.narcImprovesToHit ?? false,
+  },
+  atmGroupsOfSix: {
+    key: 'atmGroupsOfSix',
+    group: OptionGroupId.Combat,
+    label: ATM_GROUPS.label,
+    description: ATM_GROUPS.description,
+    type: 'boolean',
+    defaultValue: defaults.atmGroupsOfSix ?? false,
+  },
+  coreLegDamage: {
+    key: 'coreLegDamage',
+    group: OptionGroupId.Combat,
+    label: LIGHTER_LEG_DAMAGE.label,
+    description: LIGHTER_LEG_DAMAGE.description,
+    type: 'boolean',
+    defaultValue: defaults.coreLegDamage ?? false,
+  },
+  coreImmobileCharge: {
+    key: 'coreImmobileCharge',
+    group: OptionGroupId.Combat,
+    label: IMMOBILE_CHARGES.label,
+    description: IMMOBILE_CHARGES.description,
+    type: 'boolean',
+    defaultValue: defaults.coreImmobileCharge ?? false,
+  },
+  coreSeatbelt: {
+    key: 'coreSeatbelt',
+    group: OptionGroupId.Combat,
+    label: SIMPLER_SEATBELT.label,
+    description: SIMPLER_SEATBELT.description,
+    type: 'boolean',
+    defaultValue: defaults.coreSeatbelt ?? false,
+  },
+  coreWater: {
+    key: 'coreWater',
+    group: OptionGroupId.Combat,
+    label: EASIER_WATER.label,
+    description: EASIER_WATER.description,
+    type: 'boolean',
+    defaultValue: defaults.coreWater ?? false,
+  },
+  walkBackwardsLevels: {
+    key: 'walkBackwardsLevels',
+    group: OptionGroupId.Combat,
+    label: BACKWARDS_BETWEEN_LEVELS.label,
+    description: BACKWARDS_BETWEEN_LEVELS.description,
+    type: 'boolean',
+    defaultValue: defaults.walkBackwardsLevels ?? false,
+  },
   useAtBScenarios: {
     key: 'useAtBScenarios',
     group: OptionGroupId.Combat,

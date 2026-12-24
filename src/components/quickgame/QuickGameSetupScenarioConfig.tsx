@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 
 import type {
   IQuickGameInstance,
@@ -9,7 +9,7 @@ import { BattleConditionsControls } from '@/components/gameplay/BattleConditions
 import { Button, Card, Select } from '@/components/ui';
 import {
   BATTLE_SETUP_RULES,
-  CORE_BATTLE_RULES,
+  CORE_RULES,
   CORE_RULES_HEADING,
 } from '@/constants/scenario/battleSetupRules';
 import { expectedOpponentBV } from '@/lib/quick-game/quickGameOpponent';
@@ -283,28 +283,33 @@ function BattleRulesControl({
   setScenarioConfig,
 }: ScenarioControlProps): React.ReactElement {
   const chosen = config?.optionalRules ?? [];
+  const ruleSwitch = ({
+    id,
+    label,
+    description,
+  }: (typeof BATTLE_SETUP_RULES | typeof CORE_RULES)[number]) => (
+    <RuleSwitch
+      key={id}
+      id={`quick-game-${id}`}
+      label={label}
+      description={description}
+      checked={chosen.includes(id)}
+      onChange={(checked) =>
+        setScenarioConfig({
+          optionalRules: checked
+            ? [...chosen, id]
+            : chosen.filter((rule) => rule !== id),
+        })
+      }
+    />
+  );
   return (
     <>
-      {BATTLE_SETUP_RULES.map(({ id, label, description }) => (
-        <Fragment key={id}>
-          {id === CORE_BATTLE_RULES[0].id && (
-            <h3 className="text-sm font-semibold">{CORE_RULES_HEADING}</h3>
-          )}
-          <RuleSwitch
-            id={`quick-game-${id}`}
-            label={label}
-            description={description}
-            checked={chosen.includes(id)}
-            onChange={(checked) =>
-              setScenarioConfig({
-                optionalRules: checked
-                  ? [...chosen, id]
-                  : chosen.filter((rule) => rule !== id),
-              })
-            }
-          />
-        </Fragment>
-      ))}
+      {BATTLE_SETUP_RULES.map(ruleSwitch)}
+      <h3 className="text-text-theme-primary border-border-theme-subtle border-t pt-4 text-sm font-semibold">
+        {CORE_RULES_HEADING}
+      </h3>
+      {CORE_RULES.map(ruleSwitch)}
     </>
   );
 }

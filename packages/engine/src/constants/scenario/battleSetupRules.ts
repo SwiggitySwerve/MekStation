@@ -3,6 +3,7 @@
  * `config.optionalRules`. Quick Game and encounters offer the same ones.
  */
 import { CAPPED_AMMO_EXPLOSIONS } from '@/utils/gameplay/ammoTracking/cappedExplosions';
+import { ATM_GROUPS_OF_SIX } from '@/utils/gameplay/clusterWeapons/atmGroups';
 import {
   CORE_IMMOBILE_CHARGE,
   CORE_LEG_DAMAGE,
@@ -12,10 +13,10 @@ import {
 import { FORCED_WITHDRAWAL } from '@/utils/gameplay/morale/forcedWithdrawalId';
 import { WALK_BACKWARDS_LEVELS } from '@/utils/gameplay/movement/backwardMove';
 import { TACOPS_SPRINT } from '@/utils/gameplay/movement/sprint';
+import { NARC_TO_HIT } from '@/utils/gameplay/narcToHitId';
 import { QUIRKS_OFF } from '@/utils/gameplay/quirkModifiers/battleQuirks';
 import { TURN_LIMIT_BY_DAMAGE } from '@/utils/gameplay/turnLimitOutcome';
 
-/** A hosted match and a campaign offer this as well. */
 const PLAY_WITHOUT_QUIRKS = {
   id: QUIRKS_OFF,
   label: 'Play Without Quirks',
@@ -23,57 +24,82 @@ const PLAY_WITHOUT_QUIRKS = {
     "Design quirks change nothing in this battle. Without this every unit's quirks apply.",
 } as const;
 
-const CAPPED_EXPLOSIONS = {
+export const CAPPED_EXPLOSIONS = {
   id: CAPPED_AMMO_EXPLOSIONS,
   label: 'Capped Ammo Explosions',
   description:
-    "An explosion inside a 'Mech does at most 20 damage to its structure, 10 with CASE and 1 with CASE II, and wounds the pilot once. The rest blows out armor, at the rear in a torso. Without this the full damage spreads inward and the pilot takes 2 wounds.",
+    "An explosion inside a 'Mech does at most 20 damage to its structure (10 with CASE, 1 with CASE II), blows the rest out through the armor and wounds the pilot once.",
 } as const;
 
-/** The heading every screen puts over the Core house rules. */
+export const NARC_HELPS_TO_HIT = {
+  id: NARC_TO_HIT,
+  label: 'Narc Improves To-Hit',
+  description:
+    "Missiles fired directly at a target with your side's Narc pod also get -1 to hit, unless ECM covers the target.",
+} as const;
+
+export const ATM_GROUPS = {
+  id: ATM_GROUPS_OF_SIX,
+  label: 'ATM Hits in Groups of 6',
+  description:
+    'Missiles from an ATM strike in groups of 6 damage points instead of 5, for the same total damage.',
+} as const;
+
+export const LIGHTER_LEG_DAMAGE = {
+  id: CORE_LEG_DAMAGE,
+  label: 'Lighter Leg Damage',
+  description:
+    "Each destroyed hip or leg actuator costs 1 MP, never below 1, and a 'Mech that lost a leg can still run.",
+} as const;
+
+export const IMMOBILE_CHARGES = {
+  id: CORE_IMMOBILE_CHARGE,
+  label: 'Easier Charges at Immobile Targets',
+  description:
+    "A charge or death from above at an immobile target counts the target's piloting skill as 4, whatever it is.",
+} as const;
+
+export const SIMPLER_SEATBELT = {
+  id: CORE_SEATBELT,
+  label: 'Simpler Seatbelt Rolls',
+  description:
+    "The pilot's roll to avoid a wound in a fall takes only piloting skill and the levels fallen, and a shut down 'Mech's pilot is hurt without a roll.",
+} as const;
+
+export const EASIER_WATER = {
+  id: CORE_WATER,
+  label: 'Easier Water Movement',
+  description:
+    "A 'Mech walks into water without a piloting roll and may run through water, still rolling when it runs in.",
+} as const;
+
+export const BACKWARDS_BETWEEN_LEVELS = {
+  id: WALK_BACKWARDS_LEVELS,
+  label: 'Walk Backwards Between Levels',
+  description:
+    "A 'Mech may walk backwards up or down one level, with a piloting roll for each such step. Without this a backward move stays on one level.",
+} as const;
+
+/**
+ * Rules of the Core rulebook that a player can choose over Total Warfare's.
+ * Every place that offers battle rules lists them under this heading.
+ */
 export const CORE_RULES_HEADING = 'Core Rules';
-
-/** The Core rules a player can switch on; off, Total Warfare applies. */
-export const CORE_BATTLE_RULES = [
+export const CORE_RULES = [
   CAPPED_EXPLOSIONS,
-  {
-    id: CORE_LEG_DAMAGE,
-    label: 'Lighter Leg Damage',
-    description:
-      "Each destroyed hip or leg actuator costs 1 MP, never below 1, and a 'Mech that lost a leg can still run.",
-  },
-  {
-    id: CORE_IMMOBILE_CHARGE,
-    label: 'Easier Charges at Immobile Targets',
-    description:
-      "A charge or death from above at an immobile target counts the target's piloting skill as 4, whatever it is.",
-  },
-  {
-    id: CORE_SEATBELT,
-    label: 'Simpler Seatbelt Rolls',
-    description:
-      "The pilot's roll to avoid a wound in a fall takes only piloting skill and the levels fallen, and a shut down 'Mech's pilot is hurt without a roll.",
-  },
-  {
-    id: CORE_WATER,
-    label: 'Easier Water Movement',
-    description:
-      "A 'Mech walks into water without a piloting roll and may run through water, still rolling when it runs in.",
-  },
-  {
-    id: WALK_BACKWARDS_LEVELS,
-    label: 'Walk Backwards Between Levels',
-    description:
-      "A 'Mech may walk backwards up or down one level, with a piloting roll for each such step. Without this a backward move stays on one level.",
-  },
+  NARC_HELPS_TO_HIT,
+  ATM_GROUPS,
+  LIGHTER_LEG_DAMAGE,
+  IMMOBILE_CHARGES,
+  SIMPLER_SEATBELT,
+  EASIER_WATER,
+  BACKWARDS_BETWEEN_LEVELS,
 ] as const;
 
-/** A hosted match offers these; a campaign has an option for each. */
-export const HOSTED_BATTLE_RULES = [
-  PLAY_WITHOUT_QUIRKS,
-  ...CORE_BATTLE_RULES,
-] as const;
+/** What a hosted match offers besides the Core rules. */
+export const HOSTED_BATTLE_RULES = [PLAY_WITHOUT_QUIRKS] as const;
 
+/** What Quick Game and encounters offer besides the Core rules. */
 export const BATTLE_SETUP_RULES = [
   {
     id: FORCED_WITHDRAWAL,

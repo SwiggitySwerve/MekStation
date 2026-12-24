@@ -11,10 +11,15 @@ import type { ILOSDamageableCoverProvider } from '@/utils/gameplay/lineOfSight';
 import { aimedLocationOf } from '@/utils/gameplay/aimedShots';
 import { resolveTargetDamageableCoverProvider } from '@/utils/gameplay/damageableCover';
 import {
+  narcHelpsToHit,
+  narcPodModifier,
+} from '@/utils/gameplay/designatorMarkers';
+import {
   getECMProtectedFlag,
   electronicWarfareFromUnits,
 } from '@/utils/gameplay/electronicWarfare';
 import { calculateFiringArc } from '@/utils/gameplay/firingArc';
+import { narcPodTeams } from '@/utils/gameplay/missileGuidance';
 import { recordedFiringFacts } from '@/utils/gameplay/recordedFiringFacts';
 import { terrainFeaturesAt } from '@/utils/gameplay/sessionTerrain';
 import {
@@ -159,12 +164,13 @@ export function buildWeaponAttackShotContext(options: {
       applyLocalCalledShotAbilityReduction: false,
     },
   );
-  const attackerState = isClusterSlugMode(
-    options.baseWeapon,
-    options.selectedMode,
-  )
-    ? { ...hydratedAttacker, firesClusterRound: true }
-    : hydratedAttacker;
+  const attackerState = {
+    ...hydratedAttacker,
+    ...(isClusterSlugMode(options.baseWeapon, options.selectedMode) && {
+      firesClusterRound: true,
+    }),
+    ...(options.selectedMode?.id === 'Pulse' && { riscPulseShot: true }),
+  };
   const fireMode = requestedWeaponFireMode(
     options.weaponId,
     options.attackEvent.payload,
@@ -278,6 +284,15 @@ export function buildWeaponAttackShotContext(options: {
     weapon: options.baseWeapon,
     ammoState: options.attackerNow.ammoState,
   });
+  const narcMark = narcPodModifier({
+    attackerTeamId: options.attackerNow.side,
+    markedTeams: narcPodTeams(options.targetNow),
+    targetEcmProtected,
+    weapon: options.baseWeapon,
+    ammoState: options.attackerNow.ammoState,
+    isIndirect: isIndirectFire,
+    ruleOn: narcHelpsToHit(options.optionalRules),
+  });
   const iNarcHaywireModifier = iNarcHaywireToHitModifier(options.attackerNow);
   const firingArc = calculateFiringArc(
     options.attackerNow.position,
@@ -288,6 +303,7 @@ export function buildWeaponAttackShotContext(options: {
     toHitCalc,
     indirectFirePenalty,
     iNarcHomingModifier,
+    narcPodModifier: narcMark,
     iNarcHaywireModifier,
     grid: options.grid,
     lineOfSight,

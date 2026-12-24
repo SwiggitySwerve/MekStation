@@ -15,6 +15,7 @@ import type {
 import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution/types';
 
 import { hydrateC3NetworkStateFromGameState } from '@/utils/gameplay/c3Network';
+import { narcHelpsToHit } from '@/utils/gameplay/designatorMarkers';
 import { isIndirectFireCapable } from '@/utils/gameplay/indirectFire';
 import { resolveIndirectFireLosContext } from '@/utils/gameplay/indirectFireSpotters';
 import { calculateLOS, type ILOSResult } from '@/utils/gameplay/lineOfSight';
@@ -58,14 +59,19 @@ export function withAttackSight(
   const firingFacts = recordedFiringFacts(currentState, events, rosterUnits)?.[
     attacker.unitId
   ];
+  const narcRule = narcHelpsToHit(optionalRules);
   const shooter =
-    firingFacts || environmentalConditions || currentState.rangedRules
+    firingFacts ||
+    environmentalConditions ||
+    currentState.rangedRules ||
+    narcRule
       ? {
           ...attacker,
           ...(currentState.rangedRules && {
             rangedRules: currentState.rangedRules,
           }),
           ...(environmentalConditions && { environmentalConditions }),
+          ...(narcRule && { narcHelpsToHit: true }),
           ...(firingFacts && { firingFacts }),
         }
       : attacker;

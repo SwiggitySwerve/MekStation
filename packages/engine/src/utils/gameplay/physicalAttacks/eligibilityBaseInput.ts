@@ -2,6 +2,7 @@ import { type IUnitGameState, MovementType } from '@/types/gameplay';
 
 import type { IEligibilityContext } from './eligibilityContext';
 
+import { paysForSpotting } from '../designatorMarkers';
 import { raisedShieldArms } from '../shields';
 import { physicalAttackCircumstances } from './circumstances';
 import { isTargetDirectlyAhead, isTargetInFrontArc } from './displacement';
@@ -203,7 +204,7 @@ export function buildEligibilityBaseInput(options: {
     targetUnitType: context.targetUnitType ?? target.unitType,
     targetPilotingSkill: target.piloting,
     attackerEvading: attacker.isEvading,
-    attackerSpotting: attacker.isSpotting,
+    attackerSpotting: paysForSpotting(attacker),
     attackerLoadingOrUnloadingCargo: attacker.isLoadingOrUnloadingCargo,
     retractableBladeExtended: context.retractableBladeExtended,
     attackerTargetedByDisplacementAttackerId:

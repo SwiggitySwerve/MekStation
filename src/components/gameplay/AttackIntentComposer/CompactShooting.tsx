@@ -166,7 +166,7 @@ function fireModeItems(
         .map((other) => ({
           id: `fire-mode.${weaponId}.${other}`,
           label: weaponName,
-          detail: fireModeLabel(other, weaponId, weaponName),
+          detail: fireModeLabel(other, weaponId, weaponName, fireModes),
           run: () => onMode(weaponId, other),
         })),
     );
@@ -241,7 +241,7 @@ export function CompactShooting(
     selected && modes[(modes.indexOf(selected.mode) + 1) % modes.length];
   const modeLabel =
     selected &&
-    fireModeLabel(selected.mode, selected.weaponId, selected.weaponName);
+    fireModeLabel(selected.mode, selected.weaponId, selected.weaponName, modes);
 
   const status = context.weapons.find((w) => w.id === selected?.weaponId);
   const quad = unit.isQuad ?? false;

@@ -237,14 +237,21 @@ function strikeVehicle(
   output: INativeHitEventWriter,
 ): IBlowResult {
   const { params, definition, hitLocation, damage, physical, pierce } = blow;
+  // A blow struck by hand or a lance fires no round.
+  const roundBin =
+    physical || pierce
+      ? undefined
+      : params.attackerState?.ammoState?.[params.ammoBinId ?? ''];
+  const hitKind = physical
+    ? undefined
+    : weaponHitKind(params.weaponId, params.weaponData.weaponName, roundBin);
   const damageResult = vehicleResolveDamage(vehicle, hitLocation, damage, {
     diceRoller: params.d6Roller,
     armorTypeByLocation: unit.armorTypeByLocation,
     armoredMotiveSystem: definition?.vehicleInit?.armoredMotiveSystem,
     physical,
-    energy:
-      !physical &&
-      weaponHitKind(params.weaponId, params.weaponData.weaponName) === 'energy',
+    energy: hitKind === 'energy',
+    armorPiercing: hitKind === 'armor-piercing',
     internal: pierce || blow.structureOnly,
   });
   emitLocationDamage(params, damageResult.locationDamages, output);
@@ -267,10 +274,7 @@ function strikeVehicle(
     targetState: unit,
     d6Roller: params.d6Roller,
     emitDamage: (damaged) => emitLocationDamage(params, [damaged], output),
-    roundBin:
-      physical || pierce
-        ? undefined
-        : params.attackerState?.ammoState?.[params.ammoBinId ?? ''],
+    roundBin,
     rollBonus: pierce
       ? LANCE_PIERCE_CRITICAL_MODIFIER
       : physical

@@ -27,6 +27,7 @@ import {
 import { lbxAmmunition, shotsOfMode } from './autocannonModes';
 import { missSpendsAmmoAndHeat, roundsPerShot } from './clusterWeapons';
 import { shotMode } from './damage/targetHeat';
+import { iNarcAmmunition } from './designatorMarkers';
 import { d6RollerFromDice, type D6Roller, type DiceRoller } from './diceTypes';
 import { loseChargedPpcOnTwo } from './equipmentSwitch';
 import { calculateFiringArc } from './firingArc';
@@ -203,6 +204,10 @@ function processDeclaration(
         personal?.family ??
           mmlAmmunition(weaponId, weaponName, weaponData.mode, ammoState) ??
           lbxAmmunition(weaponId, weaponName, weaponData.mode) ??
+          iNarcAmmunition(
+            { id: weaponId, name: weaponName },
+            weaponData.mode,
+          ) ??
           weaponName,
         roundsPerShot(weaponId, weaponName) * shotsFired,
         weaponId,
@@ -251,7 +256,11 @@ function processDeclaration(
         ammoBinIdForResolved = firstDrawn.event.binId;
       };
     }
-    const firesOnMiss = missSpendsAmmoAndHeat(weaponId, weaponName);
+    const firesOnMiss = missSpendsAmmoAndHeat(
+      weaponId,
+      weaponName,
+      weaponData.mode,
+    );
     if (firesOnMiss) spendRound?.();
 
     const skillRoll = () =>
@@ -287,6 +296,8 @@ function processDeclaration(
         { id: weaponId, name: weaponName },
         shotsFired,
         attackRoll.total,
+        entryAt(currentSession.currentState.units, attackerId),
+        d6RollerFromDice(diceRoller),
       ),
     );
     currentSession = queueHeavyGaussRecoil(

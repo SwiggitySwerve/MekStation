@@ -237,6 +237,8 @@ const SECTIONS: readonly {
     title: CORE_RULES_HEADING,
     options: [
       { key: 'cappedAmmoExplosions' },
+      { key: 'narcImprovesToHit' },
+      { key: 'atmGroupsOfSix' },
       { key: 'coreLegDamage' },
       { key: 'coreImmobileCharge' },
       { key: 'coreSeatbelt' },

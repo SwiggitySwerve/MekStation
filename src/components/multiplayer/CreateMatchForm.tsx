@@ -1,4 +1,4 @@
-import { Fragment, useState } from 'react';
+import { useState } from 'react';
 /**
  * CreateMatchForm — render the create-match form on the multiplayer hub.
  *
@@ -22,7 +22,7 @@ import {
 import { ModeAvailabilityNotice } from '@/components/multiplayer/ModeAvailabilityNotice';
 import { Button, Checkbox, Input, Select } from '@/components/ui';
 import {
-  CORE_BATTLE_RULES,
+  CORE_RULES,
   CORE_RULES_HEADING,
   HOSTED_BATTLE_RULES,
 } from '@/constants/scenario/battleSetupRules';
@@ -98,6 +98,24 @@ export function CreateMatchForm(
     DEFAULT_MATCH_ROSTER_PRESET_ID,
   );
   const customRoster = useCustomRoster(layout, rosterMode === 'custom');
+
+  const ruleBox = ({
+    id,
+    label,
+    description,
+  }: (typeof HOSTED_BATTLE_RULES | typeof CORE_RULES)[number]) => (
+    <Checkbox
+      key={id}
+      label={label}
+      description={description}
+      checked={battleRules.includes(id)}
+      onChange={(checked) =>
+        setBattleRules((held) =>
+          checked ? [...held, id] : held.filter((rule) => rule !== id),
+        )
+      }
+    />
+  );
 
   return (
     <form
@@ -222,23 +240,11 @@ export function CreateMatchForm(
           onChange={(e) => setTurnLimit(Number(e.target.value))}
         />
       </div>
-      {HOSTED_BATTLE_RULES.map(({ id, label, description }) => (
-        <Fragment key={id}>
-          {id === CORE_BATTLE_RULES[0].id && (
-            <h3 className="text-sm font-semibold">{CORE_RULES_HEADING}</h3>
-          )}
-          <Checkbox
-            label={label}
-            description={description}
-            checked={battleRules.includes(id)}
-            onChange={(checked) =>
-              setBattleRules((held) =>
-                checked ? [...held, id] : held.filter((rule) => rule !== id),
-              )
-            }
-          />
-        </Fragment>
-      ))}
+      {HOSTED_BATTLE_RULES.map(ruleBox)}
+      <h3 className="text-text-theme-primary text-sm font-semibold">
+        {CORE_RULES_HEADING}
+      </h3>
+      {CORE_RULES.map(ruleBox)}
       <Checkbox
         label="Double-blind (fog of war)"
         description="Fog of war is unavailable in multiplayer in this release."

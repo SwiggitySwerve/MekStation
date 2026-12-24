@@ -11,11 +11,13 @@ import {
   type RangeBracket,
 } from '@/types/gameplay';
 import { findAvailableAmmoBin } from '@/utils/gameplay/ammoTracking';
-import { jamOnAttackRoll } from '@/utils/gameplay/autocannonJam';
+import { explodeOnTwo } from '@/utils/gameplay/attackRollExplosion';
+import { jamOnAttackRoll, jamSpoilsShot } from '@/utils/gameplay/autocannonJam';
 import { autocannonDamageGroups } from '@/utils/gameplay/clusterWeapons/autocannonFire';
 import { plasmaDamageGroups } from '@/utils/gameplay/damage/plasmaCannon';
 import { damageAtRange } from '@/utils/gameplay/damage/rangeDamage';
 import { shotMode } from '@/utils/gameplay/damage/targetHeat';
+import { firstNemesisHit } from '@/utils/gameplay/designatorMarkers';
 import { createIndirectFireSpotterLostEvent } from '@/utils/gameplay/gameEvents';
 import { mergeHitGroupEvents } from '@/utils/gameplay/hitGroups';
 import { missileShotContext } from '@/utils/gameplay/missileGuidance';
@@ -24,6 +26,7 @@ import {
   rollSkillDice,
 } from '@/utils/gameplay/naturalAptitude';
 import { smallUnitDamageGroups } from '@/utils/gameplay/smallUnitFire';
+import { isHyperVelocityAutocannon } from '@/utils/gameplay/weaponExplosion';
 import { incomingArcOnMount } from '@/utils/gameplay/weaponMountFiringArc';
 import { entryAt } from '@/utils/indexed';
 
@@ -31,7 +34,12 @@ import type { IWeapon } from '../../ai/types';
 import type { validateLineOfSightForAttack } from './weaponAttackLineOfSight';
 import type { buildWeaponAttackModifierPayload } from './weaponAttackModifierPayload';
 
-import { type createD6Roller, createGameEvent } from './utils';
+import { applyRunnerCombatLog } from './runnerUnitFall';
+import {
+  appendAttackResolvedEvent,
+  type createD6Roller,
+  createGameEvent,
+} from './utils';
 import { applyAMSInterceptionResult } from './weaponAttackAMSResolution';
 import {
   appendWeaponAttackInvalidEvent,
@@ -94,6 +102,8 @@ export interface IDeclaredWeaponShot {
   readonly distance: number;
   /** Rolled early, when anti-missile systems had to choose (assignRunnerAMS). */
   readonly attackRoll?: number;
+  /** The same fire at units whose Nemesis pod may take it first, in order. */
+  readonly nemesisShots?: readonly IDeclaredWeaponShot[];
 }
 
 /** Whether a round is left for the shot; the log says so when none is. */
@@ -241,6 +251,46 @@ function resolveShotOnBoard(
     weaponsByUnit,
   } = shot;
   if (!hasRoundFor(state, shot)) return state;
+  // A Nemesis pod may take the missiles before they reach their target.
+  const taken = firstNemesisHit(
+    (shot.nemesisShots ?? []).map((own) => ({
+      own,
+      targetId: own.targetId,
+      toHitNumber: own.declaredAttack.toHitNumber,
+    })),
+    {
+      destroyed: (id) => state.units[id]?.destroyed !== false,
+      roll: () =>
+        rollSkillDice(
+          d6Roller,
+          hasGunneryAptitude(entryAt(state.units, unitId).abilities),
+        ),
+      miss: ({ own, targetId: missed, toHitNumber }, thrown) =>
+        appendAttackResolvedEvent({
+          events,
+          gameId,
+          turn: state.turn,
+          payload: {
+            attackerId: unitId,
+            targetId: missed,
+            weaponId,
+            roll: thrown.total,
+            toHitNumber,
+            hit: false,
+            damage: 0,
+            heat: 0,
+            attackerArc: own.firingArc,
+          },
+          actorId: unitId,
+        }),
+    },
+  );
+  if (taken) {
+    return resolveShotOnBoard(state, {
+      ...taken.shot.own,
+      attackRoll: taken.thrown.total,
+    });
+  }
   let currentState = state;
   const attackerBefore = entryAt(currentState.units, unitId);
   const targetBefore = entryAt(currentState.units, targetId);
@@ -261,9 +311,35 @@ function resolveShotOnBoard(
   );
   // The attack that jams the weapon still resolves: RACHandler.java:72-120
   // marks the jam and carries on with the hit.
-  const jam = jamOnAttackRoll(baseWeapon, shotsFired, attackRoll);
+  const jam = jamOnAttackRoll(
+    baseWeapon,
+    shotsFired,
+    attackRoll,
+    entryAt(currentState.units, unitId),
+    d6Roller,
+  );
   if (jam)
     currentState = recordRunnerJam(currentState, events, gameId, unitId, jam);
+  // Weapons blow up by the same rule as in a player's battle.
+  const explode = (before: IGameState): IGameState =>
+    applyRunnerCombatLog(
+      before,
+      { events, gameId, manifestsByUnit, optionalRules },
+      unitId,
+      (log) =>
+        explodeOnTwo(
+          log,
+          {
+            unitId,
+            weaponId,
+            weaponName: baseWeapon.name,
+            mode: selectedMode?.id === 'Pulse' ? 'Pulse' : undefined,
+            attackRoll,
+          },
+          d6Roller,
+        ).events.slice(log.events.length),
+    );
+  if (selectedMode?.id === 'Pulse') currentState = explode(currentState);
   const modeShots = selectedShotCount(baseWeapon, selectedMode);
 
   currentState = applyHeavyGaussRecoilPSR({
@@ -275,8 +351,8 @@ function resolveShotOnBoard(
   });
 
   const spotterLost = hasLostSpotter(currentState, shot);
-  if (spotterLost || attackRoll < declaredAttack.toHitNumber) {
-    return resolveWeaponAttackMiss({
+  const miss = (): IGameState =>
+    resolveWeaponAttackMiss({
       currentState,
       events,
       gameId,
@@ -284,6 +360,7 @@ function resolveShotOnBoard(
       targetId,
       weaponId,
       weapon: baseWeapon,
+      indirect: indirectFireResolution?.isIndirect === true,
       modeHeat: shotWeapon.heat * modeShots,
       modeShots,
       shotsFired,
@@ -292,6 +369,18 @@ function resolveShotOnBoard(
       toHitNumber: declaredAttack.toHitNumber,
       firingArc,
     });
+  // A gun that blows up fires nothing, whatever the roll had to beat. It
+  // explodes by the rounds left once this shot's is spent.
+  const gunBlows =
+    attackRoll === 2 && isHyperVelocityAutocannon(baseWeapon.name);
+  if (
+    gunBlows ||
+    spotterLost ||
+    jamSpoilsShot(jam) ||
+    attackRoll < declaredAttack.toHitNumber
+  ) {
+    currentState = miss();
+    return gunBlows ? explode(currentState) : currentState;
   }
 
   currentState = markWeaponFiredForHeat(
@@ -325,6 +414,10 @@ function resolveShotOnBoard(
     isIndirectFire:
       indirectFireResolution?.permitted === true &&
       indirectFireResolution.isIndirect,
+    // An indirect shot of an improved ATM has no lock (CLIATMHandler.java:508).
+    ...(indirectFireResolution?.isIndirect === true && {
+      streakLockBroken: true,
+    }),
     attackRange: distance,
     incomingAttackArc: incomingArcOnMount(
       targetStateForAMS,

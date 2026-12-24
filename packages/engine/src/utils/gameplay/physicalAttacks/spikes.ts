@@ -10,7 +10,12 @@ import type {
 } from '../criticalHitResolution/types';
 
 import { isPhysicalWeaponAttack, slotKey } from './carriedWeapons';
-import { type PhysicalAttackLimb, type PhysicalAttackType } from './types';
+import {
+  type IPhysicalAttackInput,
+  type IPhysicalDamageResult,
+  type PhysicalAttackLimb,
+  type PhysicalAttackType,
+} from './types';
 
 /** The working spike slots of a location (`center_torso`, `left_arm`, ...). */
 export function workingSpikeSlots(
@@ -88,6 +93,39 @@ export interface ISpikedBlow {
     readonly location: CombatLocation;
     readonly damage: number;
   }[];
+}
+
+/**
+ * The damage as a preview shows it: with what a punch, kick or hand weapon does
+ * to a location of the hit table that has working spikes, when the target has
+ * one. A charge or death from above is reduced a cluster at a time and gets no
+ * figure.
+ */
+export function withDamageOnSpikes(
+  input: IPhysicalAttackInput,
+  damage: IPhysicalDamageResult,
+): IPhysicalDamageResult {
+  const { attackType, limb, targetCriticalSlots } = input;
+  const oneBlow =
+    attackType === 'punch' ||
+    attackType === 'kick' ||
+    isPhysicalWeaponAttack(attackType);
+  const location = Object.keys(targetCriticalSlots ?? {}).find(
+    (at) =>
+      (damage.hitTable === 'normal' ||
+        at.endsWith('leg') === (damage.hitTable === 'kick')) &&
+      workingSpikeSlots(targetCriticalSlots, at).length > 0,
+  );
+  if (!oneBlow || !location) return damage;
+  const blow = spikedBlow({
+    attackType,
+    limb,
+    location,
+    damage: damage.targetDamage,
+    wearer: targetCriticalSlots,
+    striker: input.attackerCriticalSlots,
+  });
+  return { ...damage, damageOnSpikes: blow.damage };
 }
 
 /**

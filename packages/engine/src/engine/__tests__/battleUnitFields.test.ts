@@ -150,6 +150,7 @@ const SOURCE = {
   radicalHeatSinkUsed: 'battle',
   radicalHeatSinkWentUp: 'battle',
   radicalHeatSinksFailed: 'battle',
+  radicalHeatSinksDamagedInMovement: 'battle',
   hasBlueShield: {
     unit: `${MEKS}/6-dark-age/standard/Quasimodo QSM-3D`,
   },
@@ -182,6 +183,7 @@ const SOURCE = {
   targetedByDisplacementAttackerId: 'battle',
   isEvading: 'battle',
   isSpotting: 'battle',
+  firedTag: 'battle',
   spotTargetId: 'battle',
   evasionBonus: 'battle',
   sprintedThisTurn: 'battle',

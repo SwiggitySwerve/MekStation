@@ -38,6 +38,7 @@ export function physicalAttackCircumstances(
   | 'targetIsAirborne'
   | 'attackerHasModularArmor'
   | 'attackerCriticalSlots'
+  | 'targetCriticalSlots'
   | 'targetArcFromTorso'
   | 'targetArcFromFeet'
   | 'attackerIsTripod'
@@ -79,6 +80,7 @@ export function physicalAttackCircumstances(
   const swarm = swarmFacts(attacker, target);
   return {
     ...own,
+    targetCriticalSlots: target.criticalSlotManifest,
     ...(legAttack && { legAttack }),
     ...(swarm && { swarm }),
     targetArcFromTorso,

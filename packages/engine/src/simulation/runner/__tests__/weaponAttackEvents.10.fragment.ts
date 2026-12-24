@@ -226,7 +226,8 @@ it('iNARC Nemesis pods redirect source-backed confusable missiles to friendly in
     (event) => event.type === GameEventType.AttackResolved,
   ) as IGameEvent & { payload: IAttackResolvedPayload };
 
-  expect(declared.payload.targetId).toBe('player-2');
+  // Declared at its own target; the pod takes the shot at resolution.
+  expect(declared.payload.targetId).toBe('opponent-1');
   expect(resolved.payload).toMatchObject({
     targetId: 'player-2',
     hit: true,
@@ -237,4 +238,41 @@ it('iNARC Nemesis pods redirect source-backed confusable missiles to friendly in
   expect(result.state.units['opponent-1'].armor).toEqual(
     scenario.state.units['opponent-1'].armor,
   );
+});
+
+it('missiles a Nemesis pod fails to take roll again at their target', () => {
+  const lrm = createLRM10();
+  const scenario = buildScenario({
+    attackerWeapons: [lrm],
+    attackerPosition: { q: 0, r: 0 },
+    targetPosition: { q: 7, r: 0 },
+  });
+  const nemesisCarrier = {
+    ...createUnit('player-2', GameSide.Player, { q: 3, r: 0 }),
+    iNarcPods: [{ teamId: GameSide.Opponent, podType: 'nemesis' as const }],
+  };
+  const weaponsByUnit = new Map(scenario.weaponsByUnit);
+  weaponsByUnit.set('player-2', []);
+
+  const result = runPhaseWithResult({
+    state: {
+      ...scenario.state,
+      units: { ...scenario.state.units, 'player-2': nemesisCarrier },
+    },
+    weaponsByUnit,
+    botPlayer: new ScriptedAttackAI(lrm.id),
+    random: new SequenceRandom([1, 1, 6, 6, 3, 3, 3, 3]),
+  });
+
+  const resolved = result.events
+    .filter((event) => event.type === GameEventType.AttackResolved)
+    .map((event) => event.payload as IAttackResolvedPayload)
+    .filter((payload) => payload.attackerId === 'player-1');
+
+  expect(resolved.map(({ targetId, hit }) => [targetId, hit])[0]).toEqual([
+    'player-2',
+    false,
+  ]);
+  expect(resolved[1]).toMatchObject({ targetId: 'opponent-1', hit: true });
+  expect(result.state.units['player-2'].armor).toEqual(nemesisCarrier.armor);
 });

@@ -291,7 +291,10 @@ export function resolveWeaponHit(options: {
     location,
     damage,
     d6Roller,
-    { hitKind: weaponHitKind(weaponId, weapon.name), shields: true },
+    {
+      hitKind: weaponHitKind(weaponId, weapon.name, options.roundBin),
+      shields: true,
+    },
   );
   let manifestAfterCriticals = damageResult.manifest ?? targetManifest;
   let componentDamageAfterCriticals =

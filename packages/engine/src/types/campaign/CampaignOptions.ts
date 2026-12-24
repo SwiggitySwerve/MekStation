@@ -80,12 +80,16 @@ export interface ICampaignOptions {
   readonly playWithoutQuirks?: boolean;
   /** Set to cap what an ammunition explosion does inside a 'Mech. */
   readonly cappedAmmoExplosions?: boolean;
-  /** The other Core house rules (`CORE_BATTLE_RULES`), each off unless set. */
+  /** The other Core house rules (see `coreRules.ts`), each off unless set. */
   readonly coreLegDamage?: boolean;
   readonly coreImmobileCharge?: boolean;
   readonly coreSeatbelt?: boolean;
   readonly coreWater?: boolean;
   readonly walkBackwardsLevels?: boolean;
+  /** Set to give missiles at a target with a Narc pod -1 to hit. */
+  readonly narcImprovesToHit?: boolean;
+  /** Set to land ATM hits in groups of 6 points instead of 5. */
+  readonly atmGroupsOfSix?: boolean;
   readonly useAtBScenarios?: boolean;
   readonly difficultyMultiplier?: number;
 

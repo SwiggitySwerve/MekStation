@@ -30,16 +30,26 @@ export function isStreakLauncher(
   return isStreakWeapon(weaponTypeText(weaponId, weaponName));
 }
 
+/** True for an improved ATM, by either of its catalog names. */
+export function isImprovedATM(weaponId: string, weaponName?: string): boolean {
+  return /\biatm|improved[\s-]atm/i.test(weaponTypeText(weaponId, weaponName));
+}
+
 /**
  * Whether a missed shot still uses its round and makes its heat. A Streak
  * launcher that fails to lock on does not fire, so it does neither (MegaMek
- * 48fcb2f64 StreakHandler.java:160 useAmmo, :195 addHeat).
+ * 48fcb2f64 StreakHandler.java:160 useAmmo, :195 addHeat). An improved ATM
+ * fired indirectly has no lock and spends both (CLIATMHandler.java:429-511).
  */
 export function missSpendsAmmoAndHeat(
   weaponId: string,
   weaponName: string,
+  mode?: string,
 ): boolean {
-  return !isStreakLauncher(weaponId, weaponName);
+  return (
+    (mode === 'Indirect' && isImprovedATM(weaponId, weaponName)) ||
+    !isStreakLauncher(weaponId, weaponName)
+  );
 }
 
 /**

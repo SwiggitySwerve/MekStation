@@ -39,6 +39,7 @@ function landedShot(
   shotWeapon: IWeapon,
   rackSize: number,
   projectileCount: number,
+  optionalRules: readonly string[] | undefined,
 ): IResolvedShotWeapon {
   const damage = damageForProjectiles(
     shotWeapon.damage,
@@ -53,6 +54,7 @@ function landedShot(
       weaponName: baseWeapon.name,
       perProjectile: shotWeapon.damage / rackSize,
       landedDamage: damage,
+      optionalRules,
     }),
   };
 }
@@ -144,7 +146,13 @@ function resolveMissileClusterHit(options: {
   const projectileCount = amsInterception?.projectilesRemaining ?? clusterHits;
 
   return {
-    ...landedShot(baseWeapon, shotWeapon, rackSize, projectileCount),
+    ...landedShot(
+      baseWeapon,
+      shotWeapon,
+      rackSize,
+      projectileCount,
+      clusterContext?.optionalRules,
+    ),
     ...(amsInterception !== undefined ? { amsInterception } : {}),
   };
 }
@@ -183,6 +191,7 @@ function resolveStreakModeHit(options: {
       shotWeapon,
       projectileCount,
       remainingProjectiles,
+      clusterContext?.optionalRules,
     ),
     ...(amsInterception !== undefined ? { amsInterception } : {}),
   };

@@ -73,6 +73,8 @@ export function createDefaultCampaignOptions(): ICampaignOptions {
     coreSeatbelt: false,
     coreWater: false,
     walkBackwardsLevels: false,
+    narcImprovesToHit: false,
+    atmGroupsOfSix: false,
 
     maxUnitsPerLance: 4,
     maxLancesPerCompany: 3,

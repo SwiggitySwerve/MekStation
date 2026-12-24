@@ -279,7 +279,7 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
     'Weapon jam',
     (p) =>
       p.targetNumber === undefined
-        ? `${p.weaponName} jammed (rolled ${p.roll})`
+        ? `${p.weaponName} ${p.jammed ? 'jammed' : 'held'} (rolled ${p.roll})`
         : `${p.jammed ? 'Failed to clear' : 'Cleared'} the jammed ${p.weaponName}${rollComparison(p.roll, p.targetNumber)}`,
   ),
   [GameEventType.HeatEffectApplied]: condition<IHeatEffectAppliedPayload>(

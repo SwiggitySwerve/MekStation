@@ -337,6 +337,8 @@ export function PhysicalControls(
                     }
                   />{' '}
                   · {option.damage.targetDamage} dmg
+                  {option.damage.damageOnSpikes !== undefined &&
+                    ` (${option.damage.damageOnSpikes} on spikes)`}
                 </span>
               </span>
             ),
