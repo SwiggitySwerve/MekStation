@@ -21,7 +21,15 @@ import {
   isShallow,
 } from '@/components/gameplay/miniatureAssets/weaponSize';
 import { isCabLaserLayout } from '@/components/gameplay/miniatureHierarchy/cabLaserLayout';
-import { HEEL_INSET } from '@/components/gameplay/miniatureHierarchy/hardpoints';
+import {
+  IDENTITY_FRAME,
+  type FrameVec3,
+} from '@/components/gameplay/miniatureHierarchy/frames';
+import { isFiniteVec3 } from '@/components/gameplay/miniatureHierarchy/hardpointGeometry';
+import {
+  ChassisSource,
+  HEEL_INSET,
+} from '@/components/gameplay/miniatureHierarchy/hardpoints';
 import { layoutKey } from '@/components/gameplay/miniatureHierarchy/weaponLayouts';
 
 export const POINTS_DIR = join(__dirname, 'points');
@@ -72,6 +80,9 @@ export interface IPointsFile {
   readonly body: string;
   readonly surfaceHash: Readonly<Partial<Record<MountLevel, string>>>;
   readonly seats: readonly ISeatPoint[];
+  /** Replace the twin brackets of a prepared seat with a single gun at this
+   * seat-local offset. Its partner uses an extra point of the same facing. */
+  readonly splitPairs?: Readonly<Record<string, FrameVec3>>;
 }
 
 export function readPointsFile(
@@ -253,6 +264,44 @@ export function mergePoints<T extends IChassisHardpointTable>(
         ...(!level && origins ? { origins } : {}),
       },
     });
+  }
+  // A reviewed pair normally wins over every extra point. Only retire a
+  // bracket where both identical guns now have measured places of their own.
+  for (const [id, origin] of Object.entries(file.splitPairs ?? {})) {
+    const seat = seats.get(id);
+    const where = `${file.body} seat ${id}: `;
+    if (!isFiniteVec3(origin)) throw Error(where + 'invalid split origin');
+    if (
+      table.source !== ChassisSource.PREPARED_BODY ||
+      seat?.podFace ||
+      !seat?.weaponLayouts?.some((l) => l.slots.length > 1)
+    )
+      throw Error(where + 'expected a prepared pair');
+    if (
+      !file.seats.some(
+        (p) =>
+          p.extraPoint &&
+          p.location === seat.location &&
+          p.facing === seat.facing,
+      )
+    )
+      throw Error(where + 'missing extra point for the second gun');
+    const weaponLayouts = seat.weaponLayouts.map((layout) => {
+      const { slots } = layout;
+      if (slots.length === 1) return layout;
+      if (
+        slots.length !== 2 ||
+        slots[0].style !== slots[1].style ||
+        slots.some((s) => s.plate)
+      )
+        throw Error(where + 'expected a pair of identical guns');
+      return {
+        slots: [
+          { style: slots[0].style, frame: { ...IDENTITY_FRAME, origin } },
+        ],
+      };
+    });
+    seats.set(id, { ...seat, weaponLayouts });
   }
   return { ...table, hardpoints: [...seats.values()] };
 }

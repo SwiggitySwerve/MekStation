@@ -4,6 +4,7 @@
  */
 
 import type { CustomCombatSnapshot } from '@/types/contracts/CustomCombatSnapshot';
+import type { ISerializedStructure } from '@/types/unit/UnitSerialization';
 
 import {
   type IFullUnit,
@@ -193,6 +194,7 @@ export function adaptUnitFromData(
     mechStructureByLocation(
       tonnage,
       isTripod ? MechConfiguration.TRIPOD : unitData.configuration,
+      unitData.structure as ISerializedStructure | undefined,
     );
   const rawEquipment =
     vehicle?.equipment ??

@@ -2,6 +2,8 @@
 import type { IStarMapFile } from './starMapFile';
 
 export interface IRouteStop {
+  /** Absent at an empty point between systems. */
+  readonly systemId?: string;
   readonly name: string;
   readonly position: { readonly x: number; readonly y: number };
 }
@@ -40,7 +42,11 @@ export function createJumpGraph({
   jumpPoints,
 }: Pick<IStarMapFile, 'worlds' | 'jumpPoints'>): IJumpGraph {
   const stops: readonly IRouteStop[] = [
-    ...worlds.map(([, name, , x, y]) => ({ name, position: { x, y: -y } })),
+    ...worlds.map(([systemId, name, , x, y]) => ({
+      systemId,
+      name,
+      position: { x, y: -y },
+    })),
     ...jumpPoints.map(([id, x, y]) => ({
       name: `Jump Point ${id}`,
       position: { x, y: -y },

@@ -14,7 +14,7 @@
       "costPerTon": 1000,
       "battleValue": 5,
       "isExplosive": true,
-      "introductionYear": 2300
+      "introductionYear": 2290
     },
     {
       "id": "ac-5-ammo",
@@ -30,7 +30,7 @@
       "costPerTon": 4500,
       "battleValue": 9,
       "isExplosive": true,
-      "introductionYear": 2250
+      "introductionYear": 2240
     },
     {
       "id": "ac-10-ammo",
@@ -46,7 +46,7 @@
       "costPerTon": 6000,
       "battleValue": 15,
       "isExplosive": true,
-      "introductionYear": 2460
+      "introductionYear": 2443
     },
     {
       "id": "ac-20-ammo",
@@ -62,7 +62,7 @@
       "costPerTon": 10000,
       "battleValue": 22,
       "isExplosive": true,
-      "introductionYear": 2500
+      "introductionYear": 2488
     },
     {
       "id": "ac-2-ap-ammo",
@@ -518,7 +518,8 @@
       "costPerTon": 30000,
       "battleValue": 237,
       "isExplosive": true,
-      "introductionYear": 2200,
+      "introductionYear": 2100,
+      "clanIntroductionYear": 2095,
       "special": [],
       "extinctionYear": 2950,
       "reintroductionYear": 3051
@@ -537,7 +538,8 @@
       "costPerTon": 60000,
       "battleValue": 474,
       "isExplosive": true,
-      "introductionYear": 2200,
+      "introductionYear": 2100,
+      "clanIntroductionYear": 2095,
       "special": [],
       "extinctionYear": 2950,
       "reintroductionYear": 3051
@@ -556,7 +558,8 @@
       "costPerTon": 75000,
       "battleValue": 593,
       "isExplosive": true,
-      "introductionYear": 2200,
+      "introductionYear": 2100,
+      "clanIntroductionYear": 2095,
       "special": [],
       "extinctionYear": 2950,
       "reintroductionYear": 3051
@@ -575,7 +578,8 @@
       "costPerTon": 90000,
       "battleValue": 711,
       "isExplosive": true,
-      "introductionYear": 2200,
+      "introductionYear": 2100,
+      "clanIntroductionYear": 2095,
       "special": [],
       "extinctionYear": 2950,
       "reintroductionYear": 3051
@@ -594,7 +598,8 @@
       "costPerTon": 105000,
       "battleValue": 620,
       "isExplosive": true,
-      "introductionYear": 2200,
+      "introductionYear": 2100,
+      "clanIntroductionYear": 2095,
       "special": [],
       "extinctionYear": 2950,
       "reintroductionYear": 3051
@@ -613,7 +618,8 @@
       "costPerTon": 120000,
       "battleValue": 708,
       "isExplosive": true,
-      "introductionYear": 2200,
+      "introductionYear": 2100,
+      "clanIntroductionYear": 2095,
       "special": [],
       "extinctionYear": 2950,
       "reintroductionYear": 3051
@@ -632,7 +638,7 @@
       "costPerTon": 8000,
       "battleValue": 65,
       "isExplosive": true,
-      "introductionYear": 2305,
+      "introductionYear": 2195,
       "special": [],
       "extinctionYear": 2950,
       "reintroductionYear": 3051
@@ -812,7 +818,7 @@
       "costPerTon": 8500,
       "battleValue": 22,
       "isExplosive": true,
-      "introductionYear": 2500,
+      "introductionYear": 2488,
       "special": []
     },
     {

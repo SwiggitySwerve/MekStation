@@ -3,6 +3,7 @@
  * unit contract, SQLite custom_units row and the production loader.
  */
 
+import { CockpitType } from '@/types/construction/CockpitType';
 import { UnitContract } from '@/types/contracts';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 import { getUnitLibraryFingerprint } from '@/unit-editor/unitEditSnapshot';
@@ -65,6 +66,20 @@ describe('crew seats in the saved unit record', () => {
       false,
     );
     expect(legacy).not.toHaveProperty('crewSeats');
+  });
+
+  it('keeps the pilot and the commander of a command console', () => {
+    const crew = [seats[0], { ...seats[1], slotIndex: 1 }];
+    const saved = save({
+      ...stateFor(MechConfiguration.BIPED, 50, crew),
+      cockpitType: CockpitType.COMMAND_CONSOLE,
+    });
+    expect(UnitContract.safeParse(saved).success).toBe(true);
+    const reopened = new UnitLoaderService().mapToUnitState(
+      parseUnit(saved),
+      false,
+    );
+    expect(reopened.crewSeats).toEqual(crew);
   });
 
   it('changes the library fingerprint when a seat changes', () => {

@@ -29,6 +29,7 @@ import {
 } from '@/lib/campaign/scenario/contractMorale';
 import { createDailyRandom } from '@/lib/campaign/utils/campaignRng';
 import { resetEventStore } from '@/lib/events/EventStoreService';
+import { loadStarMap } from '@/lib/starmap/starMap';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { createCampaignStore } from '@/stores/campaign/useCampaignStore';
 import { createDefaultCampaignOptions } from '@/types/campaign/Campaign';
@@ -284,6 +285,8 @@ afterEach(() => {
   jest.restoreAllMocks();
   useCampaignRosterStore.getState().reset();
 });
+
+beforeAll(loadStarMap);
 
 describe('row 1: nothing happens except on the 1st', () => {
   it('leaves the contract untouched on every other day, and a held check adds no field', () => {

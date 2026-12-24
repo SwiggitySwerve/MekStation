@@ -306,7 +306,7 @@ export function parseFluff(lines: string[]): ISerializedFluff {
   for (const line of lines) {
     if (line.startsWith('systemmanufacturer:')) {
       const content = line.substring(19).trim();
-      const match = content.match(/^([A-Z]+):(.+)$/);
+      const match = content.match(/^([A-Z_]+):(.+)$/);
       if (match) {
         systemManufacturer[match[1]] = match[2].trim();
       }

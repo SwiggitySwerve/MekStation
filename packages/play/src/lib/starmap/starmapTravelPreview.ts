@@ -17,9 +17,11 @@ import { isTerminalMissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { Money } from '@/types/campaign/Money';
 
+import type { IRouteStop } from './jumpGraph';
 import type {
   IStarmapDeadlineWarning,
   IStarmapProgressSummary,
+  IStarmapRouteContract,
   IStarmapTravelPreview,
 } from './starmapTravelTypes';
 
@@ -148,6 +150,7 @@ export function buildStarmapTravelPreview(
     });
   }
   const routeLegs = buildStarmapRouteLegs(route);
+  const routeContracts = contractsOnRoute(campaign, route);
   const jumpCount = routeLegs.length;
   const distanceLy = routeLegs.reduce((sum, leg) => sum + leg.distanceLy, 0);
   const elapsedDays = tripDays(jumpCount, rules);
@@ -175,6 +178,7 @@ export function buildStarmapTravelPreview(
       destinationSystem,
       route,
       routeLegs,
+      routeContracts,
       distanceLy,
       jumpCount,
       elapsedDays,
@@ -223,6 +227,7 @@ export function buildStarmapTravelPreview(
     destinationSystem,
     route,
     routeLegs,
+    routeContracts,
     distanceLy,
     jumpCount,
     elapsedDays,
@@ -282,6 +287,31 @@ export function departForSystem(
     },
     updatedAt: generatedAt,
   };
+}
+
+/** The unfinished missions at the systems `route` stops at after departure. */
+function contractsOnRoute(
+  campaign: ICampaign,
+  route: readonly IRouteStop[],
+): readonly IStarmapRouteContract[] {
+  const missions = [...campaign.missions.values()].filter(
+    ({ status }) => !isTerminalMissionStatus(status),
+  );
+  return route.slice(1).flatMap((stop, index) =>
+    missions
+      .filter(
+        ({ systemId }) =>
+          stop.systemId !== undefined &&
+          starMap().resolveId(systemId) === stop.systemId,
+      )
+      .map(({ id, name }) => ({
+        missionId: id,
+        missionName: name,
+        systemName: stop.name,
+        jump: index + 1,
+        isAtDestination: index === route.length - 2,
+      })),
+  );
 }
 
 function buildDeadlineWarnings(
@@ -354,6 +384,7 @@ function blockedPreview(input: {
     destinationSystem: input.destinationSystem,
     route: [],
     routeLegs: [],
+    routeContracts: [],
     distanceLy: 0,
     jumpCount: 0,
     elapsedDays: 0,
