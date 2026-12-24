@@ -115,7 +115,9 @@ function PendingUnits({
         data-minimap-avoid
         disabled={!next}
         aria-label={
-          next ? `${label}. Show ${view.eventActorLookup[next]}` : label
+          next
+            ? `${label}. Show ${view.isHiddenFromViewer(next) ? 'Unknown Contact' : view.eventActorLookup[next]}`
+            : label
         }
         title={next ? 'Show the next unit to act' : undefined}
         onClick={() => {

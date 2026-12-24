@@ -15,6 +15,8 @@ export interface IStarSystem {
   readonly factionCodes: readonly string[];
   /** The owner's colour, light enough for a dark map. */
   readonly color: string;
+  /** The colours of all owners, in the order of `factionCodes`. */
+  readonly ownerColors: readonly string[];
   /** Whether a Clan owns it, alone or with others. */
   readonly isClan: boolean;
   /** Whether nobody lives there. */

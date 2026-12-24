@@ -87,6 +87,8 @@ const MECHS = [
   'battlemechs/3-succession-wars/standard/Archer ARC-2D.json',
   'battlemechs/4-clan-invasion/experimental/Mantis MTS-T.json',
   'battlemechs/1-age-of-war/standard/Crossbow CRS-6B.json',
+  // A FrankenMek whose locations differ in tonnage and structure.
+  'battlemechs/5-civil-war/standard/Temax Cat Ninjabolt TMC-NB.json',
 ];
 const BLK_DESIGNS = [
   'vehicles/AC-2 Carrier.json',
@@ -113,8 +115,8 @@ describe('supported families download and read back', () => {
       expect(result.file.filename).toBe(
         `${source.chassis} ${source.variant}.mtf`,
       );
-      expect(result.readBackMatches).toBe(true);
       expect(result.caveats).toEqual([]);
+      expect(result.readBackMatches).toBe(true);
 
       // Independently of the helper's own check: the real parser reads the
       // saved grid back, cell for cell, never an empty grid.
@@ -171,6 +173,37 @@ describe('supported families download and read back', () => {
       expect(result.file.content).not.toContain('saved-design-1');
     },
   );
+
+  // A support vehicle, a combat vehicle's fuel and a Clan platoon.
+  it.each([
+    ['vehicles/Dune Buggy.json', 'IS Level 5', 'PETROCHEMICALS'],
+    [
+      'vehicles/Hesiod Utility Vehicle A (Harvester).json',
+      undefined,
+      'ALCOHOL',
+    ],
+    ['infantry/clan-foot-point-lrm.json', 'Clan Level 5', undefined],
+  ])('keeps the level and fuel type of %s', async (file, level, fuelType) => {
+    const result = expectReady(await exportSavedUnitDesign(savedDesign(file)));
+    expect(result.caveats).toEqual([]);
+    const parsed = new BlkParserService().parse(result.file.content);
+    if (!parsed.success) throw new Error(JSON.stringify(parsed.error));
+    const { type, rawTags } = parsed.data.document;
+    if (level) expect(type).toBe(level);
+    else expect(type).not.toMatch(/Level 5/);
+    expect(rawTags.fuelType).toBe(fuelType);
+  });
+
+  it('writes the level of an Unofficial design changed to Advanced', async () => {
+    const result = expectReady(
+      await exportSavedUnitDesign(
+        savedDesign('vehicles/Dune Buggy.json', (definition) => {
+          definition.rulesLevel = 'ADVANCED';
+        }),
+      ),
+    );
+    expect(result.file.content).toContain('IS Level 3');
+  });
 });
 
 describe('caveats name what does not survive', () => {
@@ -266,13 +299,16 @@ describe('caveats name what does not survive', () => {
   });
 
   it('names where a nested saved setting parts ways with the file', async () => {
+    // The file's system names are single words in capitals.
     const result = expectReady(
       await exportSavedUnitDesign(
-        savedDesign('battlemechs/4-clan-invasion/advanced/Panther PNT-C.json'),
+        savedDesign(MECHS[0], (definition) => {
+          definition.fluff = { systemManufacturer: { 'Jump Jet': 'HildCo' } };
+        }),
       ),
     );
-    expect(result.caveats).toContain(
-      'Saved settings that read back differently: fluff differs at systemManufacturer.JUMP_JET.',
+    expect(result.caveats).toContainEqual(
+      expect.stringContaining('fluff differs'),
     );
   });
 

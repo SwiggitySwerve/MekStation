@@ -142,6 +142,40 @@ it('a squad loses the trooper hit past his armor, and no one else', () => {
   ).toEqual({ alive: false, armorRemaining: 0, equipmentDestroyed: [] });
 });
 
+it('records, with its heat, a shot at a squad the same volley wiped out', () => {
+  const battle = catalogBattle(ATLAS, 3, SQUAD);
+  const weaponId = (name: string) =>
+    battle.attacker.weapons!.find(({ id }) => id.includes(name))!.id;
+  const cannon = weaponId('ac-20');
+  for (let turn = 0; turn < 4; turn++) {
+    battle.fire([cannon], [6, 6]);
+    battle.nextWeaponPhase();
+  }
+  const { events } = battle.fire(
+    // The cannon resolves first and kills the last trooper.
+    [cannon, weaponId('medium-laser-1')],
+    [6, 6, 6, 6],
+  );
+  expect(unit(battle, 'target').destroyed).toBe(true);
+  expect(
+    events
+      .filter(({ type }) => type === GameEventType.AttackResolved)
+      .map(({ payload }) => (payload as { heat?: number }).heat)
+      .sort(),
+  ).toEqual([3, 7]);
+  expect(
+    events.filter(({ type }) => type === GameEventType.UnitDestroyed),
+  ).toHaveLength(1);
+});
+
+it.each([PLATOON, SQUAD])('%s cannot eject', (small) => {
+  const battle = catalogBattle(small, 3);
+  battle.session.ejectUnit('attacker');
+  expect(unit(battle, 'attacker').hasEjected).toBeFalsy();
+  battle.session.ejectUnit('target');
+  expect(unit(battle, 'target').hasEjected).toBe(true);
+});
+
 it('a platoon in the hex of a BattleMech is stomped for a tenth of the kick', () => {
   const attacker = adapted(ATLAS, GameSide.Player, 'attacker');
   const kick = {

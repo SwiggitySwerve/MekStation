@@ -307,13 +307,14 @@ export type NormalizedUnitConfiguration = Omit<
   'id' | 'isModified' | 'createdAt' | 'lastModifiedAt' | 'sourceDefinition'
 >;
 
-/** Saved Tripod/QuadVee seats; a configuration without native seats reopens blank. */
+/** Saved crew seats; a 'Mech without native seats reopens blank. */
 function deriveCrewSeats(
   serialized: IRawSerializedUnit,
   configuration: MechConfiguration,
   tonnage: number,
+  cockpitType: string,
 ): UnitState['crewSeats'] {
-  return getMechCrewType(configuration, tonnage)
+  return getMechCrewType(configuration, tonnage, cockpitType)
     ? normalizeMechCrewSeats(serialized.crewSeats)
     : undefined;
 }
@@ -355,6 +356,7 @@ export function normalizeUnitConfiguration(
     serialized,
     normalized.configuration,
     normalized.tonnage,
+    normalized.cockpitType,
   );
   return {
     ...normalized,

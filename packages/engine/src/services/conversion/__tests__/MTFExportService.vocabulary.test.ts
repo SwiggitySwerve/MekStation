@@ -247,16 +247,12 @@ describe('MTF component vocabulary preservation', () => {
           identity += '_CLAN';
         expect(unit.armor.type).toBe(identity);
       }
-      expect(UnitContract.safeParse(unit).success).toBe(
-        supported && !source.fields.Config.includes('FrankenMek'),
-      );
+      expect(UnitContract.safeParse(unit).success).toBe(supported);
       const loaded = await loadUnitDefinition(
         { read: async () => unit },
         { source: 'custom', id: unit.id },
       );
-      expect(loaded.success).toBe(
-        supported && !source.fields.Config.includes('FrankenMek'),
-      );
+      expect(loaded.success).toBe(supported);
       expect(unit.engine.rating).toBe(
         Number(source.fields.Engine.match(/^\d+/)?.[0]),
       );

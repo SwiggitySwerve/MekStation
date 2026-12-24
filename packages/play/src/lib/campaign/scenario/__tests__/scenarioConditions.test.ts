@@ -4,11 +4,13 @@
  * @module campaign/scenario/__tests__/scenarioConditions
  */
 
+import { loadStarMap } from '@/lib/starmap/starMap';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { type IScenarioConditions } from '@/types/campaign/scenario/scenarioTypes';
 
 import { type RandomFn } from '../battleChance';
 import {
+  contractGravity,
   generateRandomConditions,
   getConditionEffects,
 } from '../scenarioConditions';
@@ -21,7 +23,7 @@ describe('scenarioConditions', () => {
   describe('generateRandomConditions', () => {
     it('should generate conditions with all fields populated', () => {
       const mockRandom: RandomFn = () => 0.5;
-      const conditions = generateRandomConditions(mockRandom);
+      const conditions = generateRandomConditions(mockRandom, 1);
 
       expect(conditions).toBeDefined();
       expect(conditions.light).toBeDefined();
@@ -42,7 +44,7 @@ describe('scenarioConditions', () => {
         'pitch_black',
       ];
       const mockRandom: RandomFn = () => 0.5;
-      const conditions = generateRandomConditions(mockRandom);
+      const conditions = generateRandomConditions(mockRandom, 1);
 
       expect(validLights).toContain(conditions.light);
     });
@@ -58,22 +60,14 @@ describe('scenarioConditions', () => {
         'sandstorm',
       ];
       const mockRandom: RandomFn = () => 0.5;
-      const conditions = generateRandomConditions(mockRandom);
+      const conditions = generateRandomConditions(mockRandom, 1);
 
       expect(validWeathers).toContain(conditions.weather);
     });
 
-    it('should generate gravity within valid range (0.2 - 1.5)', () => {
-      const mockRandom: RandomFn = () => 0.5;
-      const conditions = generateRandomConditions(mockRandom);
-
-      expect(conditions.gravity).toBeGreaterThanOrEqual(0.2);
-      expect(conditions.gravity).toBeLessThanOrEqual(1.5);
-    });
-
     it('should generate temperature within valid range (-30 to +50 Celsius)', () => {
       const mockRandom: RandomFn = () => 0.5;
-      const conditions = generateRandomConditions(mockRandom);
+      const conditions = generateRandomConditions(mockRandom, 1);
 
       expect(conditions.temperature).toBeGreaterThanOrEqual(-30);
       expect(conditions.temperature).toBeLessThanOrEqual(50);
@@ -88,7 +82,7 @@ describe('scenarioConditions', () => {
         'tainted',
       ];
       const mockRandom: RandomFn = () => 0.5;
-      const conditions = generateRandomConditions(mockRandom);
+      const conditions = generateRandomConditions(mockRandom, 1);
 
       expect(validAtmospheres).toContain(conditions.atmosphere);
     });
@@ -96,7 +90,7 @@ describe('scenarioConditions', () => {
     it('makes daylight and calm common, and pitch black rare', () => {
       const random = new SeededRandom(3025);
       const rolled = Array.from({ length: 2000 }, () =>
-        generateRandomConditions(() => random.next()),
+        generateRandomConditions(() => random.next(), 1),
       );
       const share = (test: (one: IScenarioConditions) => boolean) =>
         rolled.filter(test).length / rolled.length;
@@ -114,7 +108,7 @@ describe('scenarioConditions', () => {
         return 0.5;
       };
 
-      generateRandomConditions(mockRandom);
+      generateRandomConditions(mockRandom, 1);
 
       // Should call random multiple times (at least once per field)
       expect(callCount).toBeGreaterThan(0);
@@ -131,14 +125,13 @@ describe('scenarioConditions', () => {
       const mockRandom2: RandomFn = () =>
         randomSequence2[randomIndex++ % randomSequence2.length];
 
-      const conditions1 = generateRandomConditions(mockRandom1);
-      const conditions2 = generateRandomConditions(mockRandom2);
+      const conditions1 = generateRandomConditions(mockRandom1, 1);
+      const conditions2 = generateRandomConditions(mockRandom2, 1);
 
       // At least one field should differ with extreme random values
       const differ =
         conditions1.light !== conditions2.light ||
         conditions1.weather !== conditions2.weather ||
-        conditions1.gravity !== conditions2.gravity ||
         conditions1.temperature !== conditions2.temperature ||
         conditions1.atmosphere !== conditions2.atmosphere;
 
@@ -147,24 +140,38 @@ describe('scenarioConditions', () => {
 
     it('should handle edge case: random = 0', () => {
       const mockRandom: RandomFn = () => 0;
-      const conditions = generateRandomConditions(mockRandom);
+      const conditions = generateRandomConditions(mockRandom, 1);
 
       expect(conditions.light).toBeDefined();
       expect(conditions.weather).toBeDefined();
-      expect(conditions.gravity).toBeGreaterThanOrEqual(0.2);
       expect(conditions.temperature).toBeGreaterThanOrEqual(-30);
       expect(conditions.atmosphere).toBeDefined();
     });
 
     it('should handle edge case: random = 0.999', () => {
       const mockRandom: RandomFn = () => 0.999;
-      const conditions = generateRandomConditions(mockRandom);
+      const conditions = generateRandomConditions(mockRandom, 1);
 
       expect(conditions.light).toBeDefined();
       expect(conditions.weather).toBeDefined();
-      expect(conditions.gravity).toBeLessThanOrEqual(1.5);
       expect(conditions.temperature).toBeLessThanOrEqual(50);
       expect(conditions.atmosphere).toBeDefined();
+    });
+  });
+
+  describe('contractGravity', () => {
+    beforeAll(loadStarMap);
+    const on = (systemId: string) =>
+      contractGravity({ systemId }, new Date('3025-01-01T00:00:00.000Z'));
+
+    it.each([
+      ['Tamar', 1.2],
+      ['solaris-vii', 1.1],
+      // Below what a battle can be set up with.
+      ['Dark Nebula', 0.1],
+      ['Unknown System', 1],
+    ])('on %s is %d G', (systemId, gravity) => {
+      expect(on(systemId)).toBe(gravity);
     });
   });
 

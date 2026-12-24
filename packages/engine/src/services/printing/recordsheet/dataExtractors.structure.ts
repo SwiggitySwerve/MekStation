@@ -6,10 +6,26 @@ import {
   LOCATION_NAMES,
   LOCATION_ABBREVIATIONS,
 } from '@/types/printing';
+import { getBattleMechLocationStructurePoints } from '@/utils/construction/armorCalculations/limits';
 
 import type { IUnitConfig } from './types';
 
 import { getMechType } from './mechTypeUtils';
+
+/**
+ * The structure points of a FrankenMek location, from the tonnage it was built
+ * for (Mek.java:1130-1135); undefined for any other 'Mech.
+ */
+export function frankenLocationPoints(
+  { tonnage, structure }: IUnitConfig,
+  abbreviation: string,
+): number | undefined {
+  return structure.locationTonnage
+    ? getBattleMechLocationStructurePoints(tonnage, abbreviation, {
+        frankenStructure: structure,
+      })
+    : undefined;
+}
 
 export function extractStructure(unit: IUnitConfig): IRecordSheetStructure {
   const structurePoints =
@@ -117,7 +133,10 @@ export function extractStructure(unit: IUnitConfig): IRecordSheetStructure {
     ];
   }
 
-  const locations = [...baseLocations, ...limbLocations];
+  const locations = [...baseLocations, ...limbLocations].map((entry) => ({
+    ...entry,
+    points: frankenLocationPoints(unit, entry.abbreviation) ?? entry.points,
+  }));
   const totalPoints = locations.reduce((sum, loc) => sum + loc.points, 0);
 
   return {

@@ -196,6 +196,58 @@ describe('starmap travel preview', () => {
     expect(preview.deadlineWarnings[0].daysLate).toBeGreaterThan(0);
   });
 
+  it('names the contracts on the way and at the destination, in order', () => {
+    const plain = makeCampaign();
+    const previewWith = (missions: ReturnType<typeof createContract>[]) =>
+      buildStarmapTravelPreview(
+        {
+          ...plain,
+          missions: new Map(missions.map((mission) => [mission.id, mission])),
+        },
+        'luthien',
+        campaignDayStores,
+      );
+    // Contracts are saved with the system's name.
+    const stop = previewWith([]).route[3].name;
+    const contractAt = (
+      id: string,
+      systemId: string,
+      status = MissionStatus.ACTIVE,
+    ) =>
+      createContract({
+        id,
+        name: id,
+        employerId: 'Davion',
+        targetId: 'Kurita',
+        systemId,
+        status,
+      });
+
+    const { routeContracts } = previewWith([
+      contractAt('end', 'Luthien'),
+      contractAt('way', stop),
+      contractAt('done', stop, MissionStatus.SUCCESS),
+      contractAt('start', 'Terra'),
+      contractAt('elsewhere', 'New Avalon'),
+    ]);
+    expect(routeContracts).toEqual([
+      {
+        missionId: 'way',
+        missionName: 'way',
+        systemName: stop,
+        jump: 3,
+        isAtDestination: false,
+      },
+      {
+        missionId: 'end',
+        missionName: 'end',
+        systemName: 'Luthien',
+        jump: 14,
+        isAtDestination: true,
+      },
+    ]);
+  });
+
   it('blocks route approval when custom travel rules make the order illegal', () => {
     const campaign = makeCampaign();
     const preview = buildStarmapTravelPreview(

@@ -292,8 +292,9 @@ function CampaignStarmap({
       <div className="text-text-theme-secondary mt-4 text-xs">
         {systems.length} systems in {campaign.currentDate.getUTCFullYear()}. The
         dashed circle is one jump,{' '}
-        {DEFAULT_STARMAP_TRAVEL_RULES.maxJumpDistanceLy} light-years. Map data:
-        adapted from{' '}
+        {DEFAULT_STARMAP_TRAVEL_RULES.maxJumpDistanceLy} light-years. Blue lines
+        lead to every system one jump from the selected one. Stripes mark a
+        disputed system. Map data: adapted from{' '}
         <a
           className="underline"
           href="https://github.com/MegaMek/mm-data"

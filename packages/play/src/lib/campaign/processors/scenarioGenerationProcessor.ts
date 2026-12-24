@@ -52,7 +52,10 @@ import {
   type RandomFn,
 } from '@/lib/campaign/scenario/battleChance';
 import { calculateOpForBV } from '@/lib/campaign/scenario/opForGeneration';
-import { generateRandomConditions } from '@/lib/campaign/scenario/scenarioConditions';
+import {
+  contractGravity,
+  generateRandomConditions,
+} from '@/lib/campaign/scenario/scenarioConditions';
 import { selectScenarioType } from '@/lib/campaign/scenario/scenarioTypeSelection';
 import { createDailyRandom } from '@/lib/campaign/utils/campaignRng';
 import { ICampaign } from '@/types/campaign/Campaign';
@@ -322,7 +325,10 @@ function runScenarioGeneration(
       const opForBV = calculateOpForBV(playerBV, difficulty, random);
 
       // Generate conditions
-      const conditions = generateRandomConditions(random);
+      const conditions = generateRandomConditions(
+        random,
+        contractGravity(contract, date),
+      );
 
       // Wave 5 §8.1: stamp the scenario with a stable id so the
       // resulting encounter / session can record it for round-trip

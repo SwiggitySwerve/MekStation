@@ -1,8 +1,7 @@
 /**
  * The JR7-C, D, K and N carry a centre-torso SRM-4. Seat it on the dorsal
  * rack measured on the same artist's JR7-D print instead of the JR7-F chin
- * (owner ruling, 2026-12-20). The JR7-F, C2 and C3 have no launcher and
- * keep the original fit. The rack must stay on the armour after a head loss.
+ * (owner ruling, 2026-12-20). The rack must stay on the armour after a head loss.
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { isDeepStrictEqual } from 'node:util';
@@ -122,13 +121,19 @@ const ownParts = (weapons: IVariant['weapons']) => [
 
 /** The bare centre-torso chin plug that the round-1 fit uses. */
 function chinSeat(table: Table): ISeatHardpoint | undefined {
+  // A spare front point fills only after the chin. A side bracket could
+  // take the SRM first, so it still makes the stock assignment ambiguous.
   const seats = table.hardpoints.filter(
-    (s) => s.location === L.CENTER_TORSO && s.facing === HardpointFacing.FRONT,
+    (s) =>
+      s.location === L.CENTER_TORSO &&
+      s.facing === HardpointFacing.FRONT &&
+      (!s.extraPoint || s.extraPoint.side),
   );
   const [seat] = seats;
   if (
     seats.length !== 1 ||
     seat.id !== 'ct-front' ||
+    seat.extraPoint ||
     !isPrimarySeat(seat) ||
     !seat.customOnly ||
     seat.allowed ||

@@ -122,12 +122,12 @@ describe('parts-mode builder guards in build.ts', () => {
     const save = jest.fn();
     const build = (parts: boolean) =>
       buildMounts(
-        { stores: [], bodies: ['wasp-wsp-1l'], draft: false, parts },
+        { stores: [], bodies: ['catapult-cplt-c1'], draft: false, parts },
         save,
         () => undefined,
       );
     await expect(build(true)).rejects.toThrow(
-      /^Not ready for a pack:\nwasp-wsp-1l has \d+ stock guns without a good place: .*wasp-wsp-1w missing Small Laser \(Right Arm\)/,
+      /^Not ready for a pack:\ncatapult-cplt-c1 has \d+ stock guns without a good place: .*catapult-cplt-h2 missing PPC \(Left Arm\)/,
     );
     // The installed pack holds finished files, whose guns no table draws.
     await expect(build(false)).rejects.not.toThrow(/Not ready/);
