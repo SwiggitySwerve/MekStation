@@ -37,8 +37,8 @@ it('shows what a running contract has done and when it pays next', () => {
   expect(shown(contract)).toEqual([
     'Battles Won / Lost: 1 / 0',
     'Enemy Morale: Weakened',
-    'Paid So Far: 0.00 C-bills',
-    expect.stringMatching(/^Next Payment: 300\.00 C-bills on .*3025/),
+    'Paid So Far: 0 C-bills',
+    expect.stringMatching(/^Next Payment: 300 C-bills on .*3025/),
   ]);
   // Nothing monthly is left once a rout has moved the end date up.
   expect(

@@ -16,6 +16,7 @@ import React from 'react';
 
 import { Badge } from '@/components/ui/Badge';
 import { Card, CardSection } from '@/components/ui/Card';
+import { wholeCBills } from '@/types/campaign/Money';
 import {
   type ICombatOutcome,
   CombatEndReason,
@@ -65,7 +66,7 @@ function statusBadgeProps(status: 'success' | 'failed' | 'unchanged'): {
 
 function formatPaymentDelta(delta: number): string {
   const sign = delta >= 0 ? '+' : '−';
-  return `${sign}${Math.abs(delta).toLocaleString('en-US')} CB`;
+  return `${sign}${wholeCBills(Math.abs(delta))} CB`;
 }
 
 export function ContractPanel({

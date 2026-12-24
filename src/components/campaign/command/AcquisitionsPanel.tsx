@@ -10,6 +10,7 @@ import type { IPartsInventoryItem } from '@/types/campaign/PartsInventory';
 
 import { Button, Card, Input, Select, EmptyState } from '@/components/ui';
 import { AvailabilityRating } from '@/types/campaign/acquisition/acquisitionTypes';
+import { formatCBills } from '@/types/campaign/Money';
 
 import { NameSearch } from '../NameSearch';
 
@@ -82,7 +83,7 @@ function OrderPrice({
       className={`text-sm ${price > funds ? 'text-red-400' : 'text-text-theme-secondary'}`}
       data-testid={testId}
     >
-      {price === 0 ? 'No charge' : `${price.toLocaleString('en-US')} C-bills`}
+      {price === 0 ? 'No charge' : formatCBills(price)}
       {price > funds ? ' (not enough funds)' : ''}
     </p>
   );
@@ -117,9 +118,7 @@ function AcquisitionRequestRow({
           <p className="text-text-theme-secondary mt-1 text-sm">
             Qty {request.quantity} - Availability {request.availability} -
             Attempts {request.attempts}
-            {request.price
-              ? ` - Paid ${request.price.toLocaleString('en-US')} C-bills`
-              : ''}
+            {request.price ? ` - Paid ${formatCBills(request.price)}` : ''}
           </p>
           <p className="text-text-theme-secondary mt-1 text-xs">
             Ordered {formatDate(request.orderedDate)} - Delivery{' '}
@@ -323,7 +322,7 @@ export function AcquisitionsPanel({
             className="text-text-theme-secondary text-sm"
             data-testid="acquisition-funds"
           >
-            Funds: {funds.toLocaleString('en-US')} C-bills
+            Funds: {formatCBills(funds)}
           </p>
           {formPrice !== null ? (
             <OrderPrice

@@ -138,7 +138,7 @@ describe('monthly contract events', () => {
 
   it('adds a tenth of a month to the balance and says so', () => {
     const { news, before } = newsOf(/adds a tenth/);
-    expect(news).toContain('100.00');
+    expect(news).toContain('100 C-bills');
     expect(balance() - before).toBe(100);
   });
 

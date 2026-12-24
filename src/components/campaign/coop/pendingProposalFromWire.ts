@@ -15,6 +15,8 @@ import type { IPendingProposal } from '@/lib/multiplayer/server/CampaignGmArbite
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IGuestProposal } from '@/types/campaign/CoopCampaign';
 
+import { formatCBills } from '@/types/campaign/Money';
+
 export function pendingProposalFromWire(
   value: unknown,
   campaign: ICampaign,
@@ -83,7 +85,7 @@ function describeProposalEffect(proposal: IGuestProposal): string {
   const intent = proposal.intent;
   switch (intent.kind) {
     case 'SpendFunds':
-      return `Spend ${intent.payload.amount.toLocaleString()} C-bills - ${intent.payload.reason}`;
+      return `Spend ${formatCBills(intent.payload.amount)} - ${intent.payload.reason}`;
     case 'HirePilot':
       return `Hire pilot ${intent.payload.pilot.name}`;
     case 'HireOffer':
@@ -91,7 +93,7 @@ function describeProposalEffect(proposal: IGuestProposal): string {
     case 'AcceptContract':
       return `Accept contract ${intent.payload.contract.name}`;
     case 'AllocateSalvage':
-      return `Allocate ${intent.payload.value.toLocaleString()} C-bills of salvage`;
+      return `Allocate ${formatCBills(intent.payload.value)} of salvage`;
     case 'AdvanceDay':
       return intent.payload.travelToSystemId
         ? `Jump to ${intent.payload.travelToSystemId} (${intent.payload.days ?? 1} days)`

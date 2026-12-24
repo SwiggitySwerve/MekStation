@@ -49,7 +49,7 @@ import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
 
 const CAMPAIGN_ID = 'campaign-u92-ledger';
 const MATCH_ID = 'match-u92-ledger';
-const SUMMARY = 'Funds corrected by +2,500.00 C-bills.';
+const SUMMARY = 'Funds corrected by +2,500 C-bills.';
 
 const mockUpdateCampaign = jest.fn((_updates: unknown) => true);
 const mockToast = jest.fn();
