@@ -243,7 +243,14 @@ const COMBAT_MISSION_PAYLOAD_SCHEMAS = {
     .object({
       unitId: z.string(),
       turn: finiteNumber,
-      reason: z.enum(['player_declared', 'forced', 'pilot_survival']),
+      reason: z.enum([
+        'player_declared',
+        'automatic',
+        'forced',
+        'pilot_survival',
+      ]),
+      targetNumber: finiteNumber.optional(),
+      roll: finiteNumber.optional(),
     })
     .strict(),
   [GameEventType.ObjectiveCaptured]: z

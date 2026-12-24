@@ -429,7 +429,8 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
   ),
   [GameEventType.UnitEjected]: condition<IUnitEjectedPayload>(
     'Pilot ejected',
-    () => 'Pilot ejected',
+    (p) =>
+      `Pilot ejected${p.reason === 'automatic' ? ' automatically' : ''}${p.roll === undefined ? '' : rollComparison(p.roll, p.targetNumber)}`,
   ),
   [GameEventType.NeuralInterfaceStateChanged]:
     condition<INeuralInterfaceStateChangedPayload>(

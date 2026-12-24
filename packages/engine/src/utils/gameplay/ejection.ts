@@ -1,8 +1,30 @@
-import type { IUnitGameState } from '@/types/gameplay';
+import type {
+  Facing,
+  IEnvironmentalConditions,
+  IGameEvent,
+  IHexGrid,
+  IPilotHitPayload,
+  IUnitEjectedPayload,
+  IUnitGameState,
+} from '@/types/gameplay';
+import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
 
 import { CockpitType } from '@/types/construction/CockpitType';
+import { TerrainType } from '@/types/gameplay/TerrainTypes';
+import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
+import { isRepresentedAerospaceAirborne } from './combatAirborne';
+import {
+  PILOT_DEATH_WOUND_THRESHOLD,
+  resolvePilotConsciousnessCheck,
+} from './damage';
+import { roll2d6, type D6Roller } from './diceTypes';
+import { createPilotHitEvent, createUnitEjectedEvent } from './gameEvents';
+import { hexNeighbor } from './hexMath';
+import { maximumBuildingHeight } from './lineOfSight.terrain';
 import { UNIT_QUIRK_IDS, hasQuirk } from './quirkModifiers/catalog';
+import { effectiveSessionGrid, terrainFeaturesAt } from './sessionTerrain';
+import { getUnitOperability } from './unitOperability';
 
 /**
  * A torso-mounted cockpit has no ejection seat, and neither has a unit with No
@@ -20,4 +42,204 @@ export function hasEjectionSystem(
     unit?.cockpitType !== CockpitType.TORSO_MOUNTED &&
     !hasQuirk(unit?.unitQuirks ?? [], UNIT_QUIRK_IDS.NO_EJECTION)
   );
+}
+
+/** Crews of these fly in a craft too large for the one roll below. */
+const LARGE_CRAFT: readonly (string | undefined)[] = [
+  UnitType.SMALL_CRAFT,
+  UnitType.DROPSHIP,
+  UnitType.JUMPSHIP,
+  UnitType.WARSHIP,
+  UnitType.SPACE_STATION,
+];
+
+/**
+ * Only the pilot of a 'Mech or a fighter rolls. Every other crew climbs out
+ * unhurt (TWGameManager.java:30047,30213).
+ */
+function rollsToEject(unit: IUnitGameState): boolean {
+  const kind = unit.combatState?.kind;
+  return (
+    kind === undefined ||
+    (kind === 'aero' && !LARGE_CRAFT.includes(unit.unitType))
+  );
+}
+
+/** What the hex behind the unit adds (TWGameManager.java:30626-30655). */
+function landingModifier(
+  unit: IUnitGameState,
+  grid: IHexGrid | undefined,
+): number {
+  if (isRepresentedAerospaceAirborne(unit)) return 0;
+  const behind = hexNeighbor(unit.position, ((unit.facing + 3) % 6) as Facing);
+  const features = terrainFeaturesAt(grid, behind);
+  const has = (type: TerrainType): boolean =>
+    features.some((feature) => feature.type === type);
+  const frozen =
+    has(TerrainType.Ice) || features.some((feature) => feature.isFrozen);
+  const wet = features.some(
+    (feature) => feature.type === TerrainType.Water && feature.level > 0,
+  );
+  if (wet && !frozen) return -1;
+  if (has(TerrainType.Rough) || has(TerrainType.Rubble)) return 0;
+  if (has(TerrainType.LightWoods)) return 2;
+  if (has(TerrainType.HeavyWoods)) return 3;
+  // Clear ground, and equally a pilot who lands off the board.
+  return maximumBuildingHeight(features) || -2;
+}
+
+/** Gravity, air and weather (TWGameManager.java:30657-30695). */
+function conditionsModifier(
+  conditions: IEnvironmentalConditions | undefined,
+): number {
+  if (!conditions) return 0;
+  const { atmosphere, gravity, wind } = conditions;
+  const pull = gravity === 0 ? 3 : gravity < 0.8 || gravity > 1.2 ? 2 : 0;
+  const air = atmosphere === 'vacuum' ? 3 : atmosphere === 'trace' ? 2 : 0;
+  return pull + air + (wind === 'strong' ? 2 : 0);
+}
+
+/** The piloting roll to leave unhurt (TWGameManager.java:30584-30697). */
+export function ejectionTargetNumber(
+  unit: IUnitGameState,
+  battle: Pick<IEjectionInput, 'grid' | 'conditions' | 'reason'>,
+): number {
+  const headLost = unit.combatState
+    ? 0
+    : Math.max(
+        0,
+        (unit.startingInternalStructure?.head ?? 0) -
+          (unit.structure.head ?? 0),
+      );
+  return (
+    (unit.piloting ?? 5) +
+    (unit.prone ? 5 : 0) +
+    (unit.pilotConscious ? 0 : 3) +
+    (battle.reason === 'automatic' ? 1 : 0) +
+    (unit.combatState?.kind === 'aero' && unit.combatState.state.outOfControl
+      ? 5
+      : 0) +
+    headLost +
+    landingModifier(unit, battle.grid) +
+    conditionsModifier(battle.conditions)
+  );
+}
+
+/**
+ * Hits for a failed roll: none for a miss by one, else the margin, halved for
+ * a 'MechWarrior, and one more with Difficult Ejection
+ * (TWGameManager.java:30104-30114).
+ */
+function ejectionHits(unit: IUnitGameState, margin: number): number {
+  if (margin <= 1) return 0;
+  return (
+    (unit.combatState ? margin : Math.floor(margin / 2)) +
+    (hasQuirk(unit.unitQuirks ?? [], UNIT_QUIRK_IDS.DIFFICULT_EJECT) ? 1 : 0)
+  );
+}
+
+export interface IEjectionInput {
+  readonly reason: IUnitEjectedPayload['reason'];
+  readonly turn: number;
+  readonly grid?: IHexGrid;
+  readonly conditions?: IEnvironmentalConditions;
+  readonly d6Roller?: D6Roller;
+}
+
+export interface IEjection {
+  readonly ejected: IUnitEjectedPayload;
+  /** The hits of a bad ejection. The unit is empty whatever the roll. */
+  readonly pilotHit?: IPilotHitPayload;
+}
+
+/**
+ * One crew leaving its unit, for a player's battle, a hosted one and the
+ * simulator alike. Undefined when it has left already or has no seat.
+ */
+export function resolveEjection(
+  unit: IUnitGameState,
+  input: IEjectionInput,
+): IEjection | undefined {
+  if (!getUnitOperability(unit).onField || !hasEjectionSystem(unit))
+    return undefined;
+  const { d6Roller, reason, turn } = input;
+  if (!rollsToEject(unit))
+    return { ejected: { unitId: unit.id, turn, reason } };
+
+  const targetNumber = ejectionTargetNumber(unit, input);
+  const { total } = roll2d6(d6Roller);
+  const ejected = { unitId: unit.id, turn, reason, targetNumber, roll: total };
+  const wounds = ejectionHits(unit, targetNumber - total);
+  if (wounds === 0) return { ejected };
+
+  const totalWounds = unit.pilotWounds + wounds;
+  const check = resolvePilotConsciousnessCheck(
+    totalWounds,
+    wounds,
+    unit.abilities ?? [],
+    d6Roller,
+    unit.pilotToughness,
+    {
+      edgePointsRemaining: unit.edgePointsRemaining,
+      turn,
+      unitId: unit.id,
+      pilotConscious: unit.pilotConscious,
+    },
+  );
+  return {
+    ejected,
+    pilotHit: {
+      unitId: unit.id,
+      wounds,
+      totalWounds,
+      source: 'ejection',
+      consciousnessCheckRequired: check.consciousnessCheckRequired,
+      consciousnessCheckPassed:
+        totalWounds < PILOT_DEATH_WOUND_THRESHOLD &&
+        unit.pilotConscious &&
+        (check.conscious ?? true),
+      edgeReroll: check.edgeReroll,
+      edgeSuperseded: check.edgeSuperseded,
+      edgeTrigger: check.edgeTrigger,
+      edgePointsRemaining: check.edgePointsRemaining,
+    },
+  };
+}
+
+/** The events of a unit's ejection in a session; none when it cannot. */
+export function ejectionEvents(
+  session: ICombatLog,
+  unitId: string,
+  input: Pick<IEjectionInput, 'd6Roller' | 'grid' | 'reason'>,
+): readonly IGameEvent[] {
+  const { phase, turn, units } = session.currentState;
+  const unit = units[unitId];
+  const ejection =
+    unit &&
+    resolveEjection(unit, {
+      ...input,
+      turn,
+      grid: effectiveSessionGrid(session, input.grid),
+      conditions: session.config.environmentalConditions,
+    });
+  if (!ejection) return [];
+  const { ejected, pilotHit } = ejection;
+  const { unitId: _unit, turn: _turn, reason: _reason, ...roll } = ejected;
+  const sequence = session.events.length;
+  const at = [session.id, sequence, turn, phase] as const;
+  return [
+    createUnitEjectedEvent(...at, unitId, ejected.reason, roll),
+    ...(pilotHit
+      ? [
+          createPilotHitEvent({
+            ...pilotHit,
+            edge: pilotHit,
+            gameId: session.id,
+            sequence: sequence + 1,
+            turn,
+            phase,
+          }),
+        ]
+      : []),
+  ];
 }

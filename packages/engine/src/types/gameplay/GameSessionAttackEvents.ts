@@ -416,7 +416,8 @@ export interface IPilotHitPayload {
     | 'mech_destruction'
     | 'fall'
     | 'heat'
-    | 'neural_feedback';
+    | 'neural_feedback'
+    | 'ejection';
   /** Consciousness check required? */
   readonly consciousnessCheckRequired: boolean;
   /** Consciousness check result (if required) */
