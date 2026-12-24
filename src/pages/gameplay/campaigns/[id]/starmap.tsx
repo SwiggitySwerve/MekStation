@@ -14,8 +14,27 @@ import {
   renderPendingCampaignPage,
   useCampaignPageShell,
 } from '@/pages-modules/gameplay/campaigns/campaignPageShell';
+import { type KnownFaction } from '@/types/starmap/StarSystem';
 
 type SystemAnnotationTone = 'safe' | 'warn' | 'risk';
+
+const FACTION_COLORS: Readonly<Record<KnownFaction, string>> = {
+  Lyran: '#1e40af',
+  // Davion gold keeps House Davion distinct from Kurita's Dragon red.
+  Davion: '#eab308',
+  Liao: '#15803d',
+  Kurita: '#dc2626',
+  Marik: '#7c3aed',
+  Steiner: '#2563eb',
+  Periphery: '#a16207',
+  ComStar: '#f5f5f5',
+  Clan: '#059669',
+  Independent: '#6b7280',
+};
+const LEGEND = Object.entries(FACTION_COLORS).map(([name, color]) => ({
+  name,
+  color,
+}));
 
 export default function CampaignStarmapPage(): React.ReactElement {
   const shell = useCampaignPageShell('Starmap');
@@ -84,6 +103,15 @@ export default function CampaignStarmapPage(): React.ReactElement {
         ]),
     );
   }, [campaignCurrentSystemId, selectedSystemId, systemLenses]);
+
+  const mapSystems = useMemo(
+    () =>
+      seed.systems.map((system) => ({
+        ...system,
+        color: FACTION_COLORS[system.faction],
+      })),
+    [seed.systems],
+  );
 
   const pending = renderPendingCampaignPage(shell, {
     title: 'Starmap',
@@ -239,20 +267,16 @@ export default function CampaignStarmapPage(): React.ReactElement {
       </div>
 
       <div
-        className="border-border-theme h-[600px] w-full overflow-hidden rounded border"
+        className="border-border-theme h-[60vh] w-full overflow-hidden rounded border sm:h-[600px]"
         data-testid="starmap-container"
       >
         <StarmapDisplay
-          systems={seed.systems.map((system) => ({
-            id: system.id,
-            name: system.name,
-            position: { x: system.position.x, y: system.position.y },
-            faction: system.faction,
-            population: system.population,
-          }))}
+          systems={mapSystems}
+          legend={LEGEND}
+          currentSystem={loadedCampaign.currentSystemId ?? 'terra'}
           selectedSystem={selectedSystemId}
           systemAnnotations={systemAnnotations}
-          onSystemClick={(systemId) => setSelectedSystemId(systemId)}
+          onSystemClick={setSelectedSystemId}
         />
       </div>
 
