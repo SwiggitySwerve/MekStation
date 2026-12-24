@@ -8,6 +8,7 @@
  */
 import { UnitTypeCategory } from '@/types/scenario';
 import { itemAt } from '@/utils/indexed';
+import { composeUnitName } from '@/utils/unit/composeUnitName';
 
 import type { IRATEntry } from './ratTypes';
 
@@ -69,7 +70,7 @@ export function createFactionForces(file: IFactionForcesFile): IFactionForces {
             sourceUnitId: id,
             chassis,
             variant: model,
-            designation: `${chassis} ${model}`,
+            designation: composeUnitName(chassis, model),
             bv,
             tonnage,
             unitType: UnitTypeCategory.BattleMech,

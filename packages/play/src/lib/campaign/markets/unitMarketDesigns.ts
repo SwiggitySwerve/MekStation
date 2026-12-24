@@ -1,4 +1,5 @@
 import { formatUnitReference } from '@/types/unit/UnitIndex';
+import { composeUnitName } from '@/utils/unit/composeUnitName';
 
 /**
  * The 'Mechs and vehicles the unit market sells, each from the year it was
@@ -41,8 +42,7 @@ const design = (
   unitType: 'BattleMech',
   techBase: clan ? 'CLAN' : 'INNER_SPHERE',
   tonnage,
-  // The unit files say "Unknown" for the first version of a Clan design.
-  name: variant === 'Unknown' ? chassis : `${chassis} ${variant}`,
+  name: composeUnitName(chassis, variant),
   variant: variant === 'Unknown' ? 'Standard' : variant,
   year,
   baseCost,
@@ -60,7 +60,7 @@ const vehicle = (
   id: formatUnitReference(id, 'vehicles'),
   unitType: 'Vehicle',
   techBase: clan ? 'CLAN' : 'INNER_SPHERE',
-  name: model ? `${chassis} ${model}` : chassis,
+  name: composeUnitName(chassis, model),
   variant: model || 'Standard',
   year,
   baseCost,

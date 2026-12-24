@@ -21,6 +21,7 @@ import {
   isVehicleUnitType,
 } from '@/utils/construction/vehicle/weightClass';
 import { logger } from '@/utils/logger';
+import { composeUnitName } from '@/utils/unit/composeUnitName';
 import { unitTechFields } from '@/utils/unit/unitTechLabel';
 import { isValidUnitType } from '@/utils/validation/UnitCategoryMapper';
 
@@ -119,7 +120,7 @@ export function mapRawIndexEntry(
   return {
     ...(family !== 'battlemechs' && { family }),
     id: raw.id,
-    name: `${raw.chassis} ${raw.model}`,
+    name: composeUnitName(raw.chassis, raw.model),
     chassis: raw.chassis,
     variant: raw.model,
     tonnage: raw.tonnage,

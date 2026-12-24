@@ -46,6 +46,7 @@ import { usePreparedQuickSimBattle } from '../quickSimPage.helpers';
 
 jest.mock('@/services/units/CanonicalUnitService', () => ({
   getCanonicalUnitService: () => ({
+    getIndex: async () => [],
     getById: jest.fn(async (id: string) =>
       id === 'atlas-as7-d' ? { ...atlas, id } : null,
     ),
