@@ -1,7 +1,3 @@
-/**
- * The company's own people in enemy hands: who holds them, what the enemy asks
- * and how they come home. Renders nothing when there are none.
- */
 import React, { useState } from 'react';
 
 import type { ICommandActionResult } from '@/stores/campaign/campaignCommandActions';
@@ -16,9 +12,11 @@ import {
 } from '@/lib/campaign/prisoners/captives';
 import { ransomCaptives } from '@/stores/campaign/prisonerActions';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
-
-const cbills = (amount: number): string =>
-  `${amount.toLocaleString('en-US')} C-bills`;
+/**
+ * The company's own people in enemy hands: who holds them, what the enemy asks
+ * and how they come home. Renders nothing when there are none.
+ */
+import { formatCBills } from '@/types/campaign/Money';
 
 export function CapturedPeopleCard({
   campaign,
@@ -45,14 +43,11 @@ export function CapturedPeopleCard({
         {offer && (
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-text-theme-secondary text-sm">
-              The enemy asks {cbills(offer.amount)} for {offer.pilotIds.length}{' '}
-              of {captives.length}. The offer lapses at the start of next month.
+              The enemy asks {formatCBills(offer.amount)} for{' '}
+              {offer.pilotIds.length} of {captives.length}. The offer lapses at
+              the start of next month.
             </p>
-            <Button
-              variant="primary"
-              size="sm"
-              onClick={() => run(ransomCaptives())}
-            >
+            <Button variant="primary" onClick={() => run(ransomCaptives())}>
               Pay Ransom
             </Button>
           </div>
@@ -82,11 +77,11 @@ export function CapturedPeopleCard({
                   )}
                   {isContractOver(campaign, captive) && (
                     <Button
-                      size="sm"
                       aria-label={`Buy Back ${name}`}
                       onClick={() => run(ransomCaptives(pilotId))}
                     >
-                      Buy Back for {cbills(captiveValue([pilotId], pilots))}
+                      Buy Back for{' '}
+                      {formatCBills(captiveValue([pilotId], pilots))}
                     </Button>
                   )}
                 </>

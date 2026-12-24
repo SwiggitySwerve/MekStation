@@ -3,6 +3,13 @@ import { useEffect, useState } from 'react';
 import type { IUnitIndexEntry } from '@/services/core/types';
 import type { ISkirmishUnitSelection } from '@/utils/gameplay/preBattleSessionBuilder';
 
+import {
+  Checkbox,
+  LoadingState,
+  Notice,
+  SearchField,
+  Select,
+} from '@/components/ui';
 import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import {
   formatUnitReference,
@@ -147,15 +154,12 @@ export function CatalogPicker({
     <div className="border-border-theme-subtle border-t pt-4">
       <CatalogControls {...controls} />
       {family === 'battlemechs' && (
-        <label className="text-text-theme-secondary mb-2 flex min-h-10 cursor-pointer items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            className="accent-accent size-4"
-            checked={modelsOnly}
-            onChange={(event) => setModelsOnly(event.currentTarget.checked)}
-          />
-          3D models only
-        </label>
+        <Checkbox
+          label="3D models only"
+          className="mb-2"
+          checked={modelsOnly}
+          onChange={setModelsOnly}
+        />
       )}
       <CatalogResults
         setPage={modelsOnly && family === 'battlemechs' ? setPage : undefined}
@@ -183,41 +187,38 @@ function CatalogControls({
 }: ICatalogControls): React.ReactElement {
   return (
     <div className="mb-3 grid grid-cols-1 gap-2 md:grid-cols-2">
-      <select
+      <Select
+        variant="compact"
         value={family}
         aria-label={`Unit family for ${title}`}
-        className="bg-surface-base border-border-theme text-text-theme-primary min-h-11 rounded border px-2 py-1 text-sm"
         onChange={(event) => {
           const value = event.target.value;
           if (isUnitFamily(value) && isSkirmishFamily(value)) setFamily(value);
         }}
-      >
-        {SKIRMISH_UNIT_FAMILIES.map((value) => (
-          <option key={value} value={value}>
-            {FAMILY_LABELS[value]}
-          </option>
-        ))}
-      </select>
+        options={SKIRMISH_UNIT_FAMILIES.map((value) => ({
+          value,
+          label: FAMILY_LABELS[value],
+        }))}
+      />
       <p className="text-text-theme-muted text-xs">
         Capital ships are read-only.{unavailableFamilies()}
       </p>
-      <input
-        type="text"
+      <SearchField
+        variant="compact"
+        label={`Search units for ${title}`}
         placeholder="Search by chassis or variant"
         value={searchQuery}
-        onChange={(event) => setSearchQuery(event.target.value)}
-        className="bg-surface-base border-border-theme text-text-theme-primary rounded border px-2 py-1 text-sm"
+        onChange={setSearchQuery}
         data-testid={`${side}-search-input`}
-        aria-label={`Search units for ${title}`}
       />
       {/* Platoons and squads have no weight band to filter by. */}
       {!infantryKind({ unitType: family }) && (
-        <select
+        <Select
+          variant="compact"
           value={tonnageFilter}
           onChange={(event) =>
             setTonnageFilter(event.target.value as TonnageFilter)
           }
-          className="bg-surface-base border-border-theme text-text-theme-primary rounded border px-2 py-1 text-sm"
           data-testid={`${side}-tonnage-filter`}
           aria-label={`Filter by weight class for ${title}`}
         >
@@ -235,7 +236,7 @@ function CatalogControls({
           <option value="assault">
             Assault{family === 'vehicles' ? '' : ' (76T+)'}
           </option>
-        </select>
+        </Select>
       )}
     </div>
   );
@@ -264,17 +265,14 @@ export function CatalogResults({
 }): React.ReactElement {
   const choices = useMiniatureChoices();
   if (isLoading) {
-    return <p className="text-text-theme-muted text-sm">Loading catalog…</p>;
+    return <LoadingState message="Loading catalog…" />;
   }
 
   if (loadError) {
     return (
-      <p
-        className="text-sm text-amber-400"
-        data-testid={`${side}-catalog-error`}
-      >
+      <Notice data-testid={`${side}-catalog-error`}>
         Catalog error: {loadError}
-      </p>
+      </Notice>
     );
   }
 

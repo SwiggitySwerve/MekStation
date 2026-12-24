@@ -125,7 +125,7 @@ export function LocalSeatCredentialPanel(): React.ReactElement {
             }))}
           />
         </div>
-        <Button size="sm" disabled={busy} onClick={() => void refresh()}>
+        <Button disabled={busy} onClick={() => void refresh()}>
           {busy
             ? 'Loading local seats…'
             : 'Show / Refresh Local Seat Availability'}
@@ -154,7 +154,6 @@ export function LocalSeatCredentialPanel(): React.ReactElement {
         use its “Forget Choice and Match Sign-In” control to remove its bearer.
       </p>
       <Button
-        size="sm"
         className="mt-2"
         disabled={busy}
         onClick={() => {
@@ -335,7 +334,7 @@ export function CoopCredentialRenewal({
                 aria-describedby={`${id}-policy`}
               />
             </div>
-            <Button type="submit" size="sm" variant="primary" disabled={busy}>
+            <Button type="submit" variant="primary" disabled={busy}>
               {busy
                 ? 'Renewing…'
                 : expired
@@ -356,7 +355,7 @@ export function CoopCredentialRenewal({
         reclaim with its new password; the GM must admit its new player
         identity. A replacement player is refused here.
       </p>
-      <Button size="sm" className="mt-2" disabled={busy} onClick={forget}>
+      <Button className="mt-2" disabled={busy} onClick={forget}>
         Forget Choice and Match Sign-In; Return to Co-op Entry
       </Button>
       <p className="mt-2">

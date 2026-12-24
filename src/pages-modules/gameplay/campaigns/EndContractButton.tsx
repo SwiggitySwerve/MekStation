@@ -21,7 +21,6 @@ export function EndContractButton({
   return (
     <>
       <Button
-        size="sm"
         className="border-red-500/50 text-red-400"
         onClick={() => setAsking(true)}
         data-testid={`contract-end-${contract.id}`}

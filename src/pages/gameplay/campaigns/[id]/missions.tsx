@@ -224,7 +224,6 @@ export default function MissionsPage(): React.ReactElement {
           {FILTERS.map(({ id, label }) => (
             <Button
               key={id}
-              size="sm"
               variant={filter === id ? 'primary' : 'secondary'}
               aria-pressed={filter === id}
               onClick={() => setFilter(id)}

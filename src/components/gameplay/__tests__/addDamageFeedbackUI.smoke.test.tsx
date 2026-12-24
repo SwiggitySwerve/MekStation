@@ -2,8 +2,7 @@
  * Per-change smoke test for add-damage-feedback-ui.
  *
  * Asserts:
- * - Damage entry formatters produce human-readable strings with
- *   leading glyphs (✓ hit, ⚠ critical, ✕ destroyed) per spec § 9.5
+ * - Damage entry formatters produce human-readable strings
  */
 
 import type {
@@ -38,7 +37,7 @@ describe('add-damage-feedback-ui — smoke test', () => {
     const resolveName = (id: string) =>
       ({ hbk: 'Hunchback', mad: 'Marauder' })[id] ?? id;
 
-    it('formats a normal hit with the ✓ glyph', () => {
+    it('formats a normal hit', () => {
       const payload: IDamageAppliedPayload = {
         unitId: 'mad',
         location: 'center_torso',
@@ -48,13 +47,12 @@ describe('add-damage-feedback-ui — smoke test', () => {
         locationDestroyed: false,
       };
       const entry = formatDamageEntry(payload, resolveName);
-      expect(entry).toContain('✓');
       expect(entry).toContain('Marauder');
       expect(entry).toContain('5 damage');
       expect(entry).toContain('Center Torso');
     });
 
-    it('emits the destruction message + ✕ glyph when locationDestroyed', () => {
+    it('emits the destruction message when locationDestroyed', () => {
       const payload: IDamageAppliedPayload = {
         unitId: 'mad',
         location: 'left_arm',
@@ -64,7 +62,6 @@ describe('add-damage-feedback-ui — smoke test', () => {
         locationDestroyed: true,
       };
       const entry = formatDamageEntry(payload, resolveName);
-      expect(entry).toContain('✕');
       expect(entry).toContain('location destroyed');
     });
 
@@ -84,7 +81,7 @@ describe('add-damage-feedback-ui — smoke test', () => {
   });
 
   describe('formatCriticalEntry', () => {
-    it('formats critical hits with the ⚠ glyph and component name', () => {
+    it('formats critical hits with the component name', () => {
       const payload: ICriticalHitResolvedPayload = {
         unitId: 'mad',
         location: 'center_torso',
@@ -95,7 +92,6 @@ describe('add-damage-feedback-ui — smoke test', () => {
         destroyed: true,
       };
       const entry = formatCriticalEntry(payload, () => 'Marauder');
-      expect(entry).toContain('⚠');
       expect(entry).toContain('Double Heat Sink destroyed');
       // One lost slot leaves the engine running.
       expect(
@@ -112,7 +108,7 @@ describe('add-damage-feedback-ui — smoke test', () => {
   });
 
   describe('formatPilotHitEntry', () => {
-    it('formats pilot wound with ⚠ + wound count', () => {
+    it('formats pilot wound with its count', () => {
       const payload: IPilotHitPayload = {
         unitId: 'mad',
         wounds: 1,
@@ -122,13 +118,12 @@ describe('add-damage-feedback-ui — smoke test', () => {
         consciousnessCheckPassed: true,
       };
       const entry = formatPilotHitEntry(payload, () => 'Marauder');
-      expect(entry).toContain('⚠');
       expect(entry).toContain('1 hit');
       expect(entry).toContain('2/6');
       expect(entry).toContain('head hit');
     });
 
-    it('formats pilot death with ✕ at 6+ wounds', () => {
+    it('formats pilot death at 6+ wounds', () => {
       const payload: IPilotHitPayload = {
         unitId: 'mad',
         wounds: 1,
@@ -137,7 +132,6 @@ describe('add-damage-feedback-ui — smoke test', () => {
         consciousnessCheckRequired: false,
       };
       const entry = formatPilotHitEntry(payload, () => 'Marauder');
-      expect(entry).toContain('✕');
       expect(entry).toContain('Pilot killed');
       expect(entry).toContain('head hit');
     });
@@ -158,13 +152,12 @@ describe('add-damage-feedback-ui — smoke test', () => {
   });
 
   describe('formatUnitDestroyedEntry', () => {
-    it('formats unit destruction with ✕ and a human-readable cause', () => {
+    it('formats unit destruction with a human-readable cause', () => {
       const payload: IUnitDestroyedPayload = {
         unitId: 'mad',
         cause: 'ammo_explosion',
       };
       const entry = formatUnitDestroyedEntry(payload, () => 'Marauder');
-      expect(entry).toContain('✕');
       expect(entry).toContain('Marauder destroyed');
       expect(entry).toContain('ammo explosion');
     });

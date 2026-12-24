@@ -59,7 +59,6 @@ export function ContractBattleList({
               <div className="mt-2 flex justify-end gap-2">
                 {!guest && (
                   <Button
-                    size="sm"
                     onClick={() => setDeclining(battle.id)}
                     data-testid={`contract-battle-decline-${battle.id}`}
                   >

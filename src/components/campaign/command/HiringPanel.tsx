@@ -90,7 +90,6 @@ function CandidateCard({
           <Button
             type="button"
             variant="primary"
-            size="sm"
             onClick={() => onHire(offer.id)}
             disabled={isHiring || !!blockedReason}
             title={blockedReason}

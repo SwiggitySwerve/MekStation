@@ -124,7 +124,6 @@ export function PersonnelSidePanel({
       actions={
         <Button
           variant="secondary"
-          size="sm"
           onClick={onClose}
           data-testid="personnel-side-panel-close"
         >

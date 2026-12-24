@@ -130,7 +130,6 @@ export function OfferCard({
           {onNegotiate && offer.terms && inertReason === null && (
             <Button
               type="button"
-              size="sm"
               onClick={() => onNegotiate(offer.id)}
               disabled={isBusy || !!blockedReason}
               title={blockedReason}
@@ -141,7 +140,6 @@ export function OfferCard({
           <Button
             type="button"
             variant="primary"
-            size="sm"
             onClick={() => onAccept(offer.id)}
             disabled={isBusy || !!acceptBlockedReason}
             title={acceptBlockedReason}
@@ -151,7 +149,6 @@ export function OfferCard({
           </Button>
           <Button
             type="button"
-            size="sm"
             onClick={() => onDecline(offer.id)}
             disabled={isBusy || !!blockedReason}
             title={blockedReason}

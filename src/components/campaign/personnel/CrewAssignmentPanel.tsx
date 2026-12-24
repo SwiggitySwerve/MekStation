@@ -55,7 +55,6 @@ export function CrewAssignmentPanel({
           </p>
           <Button
             variant="secondary"
-            size="sm"
             onClick={() =>
               setError(unassignCampaignPilot(pilotId).reason ?? null)
             }
@@ -94,7 +93,6 @@ export function CrewAssignmentPanel({
                     actions={
                       <Button
                         variant="primary"
-                        size="sm"
                         aria-label={`Assign to ${unit.unitName}`}
                         onClick={() =>
                           setError(

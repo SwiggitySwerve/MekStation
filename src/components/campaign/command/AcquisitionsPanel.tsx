@@ -21,6 +21,7 @@ import {
   StatCard,
 } from '@/components/ui';
 import { AvailabilityRating } from '@/types/campaign/acquisition/acquisitionTypes';
+import { formatCBills } from '@/types/campaign/Money';
 
 import { NameSearch } from '../NameSearch';
 
@@ -89,7 +90,7 @@ function OrderPrice({
       className={`text-sm ${price > funds ? 'text-red-400' : 'text-text-theme-secondary'}`}
       data-testid={testId}
     >
-      {price === 0 ? 'No charge' : `${price.toLocaleString('en-US')} C-bills`}
+      {price === 0 ? 'No charge' : formatCBills(price)}
       {price > funds ? ' (not enough funds)' : ''}
     </p>
   );
@@ -115,7 +116,7 @@ function AcquisitionRequestRow({
           <span>Attempts {request.attempts}</span>
           {request.price ? (
             <CampaignFact icon="money" word="Paid">
-              {request.price.toLocaleString('en-US')} C-bills
+              {formatCBills(request.price)}
             </CampaignFact>
           ) : null}
           <span>Ordered: {formatDate(request.orderedDate)}</span>
@@ -134,7 +135,6 @@ function AcquisitionRequestRow({
           <Button
             type="button"
             variant="ghost"
-            size="sm"
             onClick={() => onRemove(request.id)}
             data-testid={`acquisition-remove-${request.id}`}
           >
@@ -312,8 +312,7 @@ export function AcquisitionsPanel({
             className="text-text-theme-secondary text-sm"
             data-testid="acquisition-funds"
           >
-            Funds:
-            {funds.toLocaleString('en-US')} C-bills
+            Funds: {formatCBills(funds)}
           </p>
           {formPrice !== null ? (
             <OrderPrice
@@ -355,7 +354,6 @@ export function AcquisitionsPanel({
                     <Button
                       type="button"
                       variant="secondary"
-                      size="sm"
                       aria-label={`Order ${need.partName}`}
                       disabled={price > funds}
                       onClick={() => onAddRequest({ ...need, availability })}

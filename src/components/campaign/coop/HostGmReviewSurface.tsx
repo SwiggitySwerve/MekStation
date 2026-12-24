@@ -30,6 +30,7 @@ import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { CampaignFact, CampaignRow } from '@/components/campaign/CampaignRow';
 import { LifecycleStateBanner } from '@/components/common/LifecycleStateBanner';
 import { Badge, Button, Notice } from '@/components/ui';
+import { formatCBills } from '@/types/campaign/Money';
 
 import { VetoConfirmationDialog } from './VetoConfirmationDialog';
 
@@ -76,11 +77,6 @@ export interface HostGmReviewSurfaceProps {
 // =============================================================================
 // Helpers
 // =============================================================================
-
-/** Format a C-bill amount with thousands separators for the review UI. */
-function formatCbills(amount: number): string {
-  return `${Math.round(amount).toLocaleString('en-US')} C-bills`;
-}
 
 /**
  * Whether the server would refuse this exact decision right now.
@@ -272,7 +268,6 @@ export function HostGmReviewSurface({
                 <Button
                   ref={recoveryRef}
                   type="button"
-                  size="sm"
                   variant="primary"
                   data-testid="gm-lifecycle-recovery"
                   data-recovery-code={lifecycle.recovery.code}
@@ -381,7 +376,7 @@ export function HostGmReviewSurface({
                           word="Current balance"
                           data-testid={`proposal-balance-${proposalId}`}
                         >
-                          {formatCbills(entry.balanceAtSubmit)}
+                          {formatCBills(entry.balanceAtSubmit)}
                         </CampaignFact>
                         {entry.relevantStanding !== null && (
                           <span data-testid={`proposal-standing-${proposalId}`}>
@@ -397,7 +392,6 @@ export function HostGmReviewSurface({
                       <>
                         {onPreview && (
                           <Button
-                            size="sm"
                             data-testid={`preview-${proposalId}`}
                             onClick={() => onPreview(proposalId)}
                           >
@@ -405,8 +399,6 @@ export function HostGmReviewSurface({
                           </Button>
                         )}
                         <Button
-                          size="sm"
-                          variant="success"
                           data-testid={`approve-${proposalId}`}
                           disabled={refused}
                           // The reason rides the control, so a disabled button
@@ -427,7 +419,6 @@ export function HostGmReviewSurface({
                           Approve
                         </Button>
                         <Button
-                          size="sm"
                           variant="danger"
                           data-testid={`veto-${proposalId}`}
                           // Any other control taking focus clears the rescue
@@ -443,7 +434,6 @@ export function HostGmReviewSurface({
                         </Button>
                         {onManualTakeover && (
                           <Button
-                            size="sm"
                             data-testid={`manual-takeover-${proposalId}`}
                             onClick={() => onManualTakeover(proposalId)}
                           >
@@ -452,7 +442,6 @@ export function HostGmReviewSurface({
                         )}
                         {onGmCorrection && (
                           <Button
-                            size="sm"
                             data-testid={`gm-correction-${proposalId}`}
                             onClick={() => onGmCorrection(proposalId)}
                           >

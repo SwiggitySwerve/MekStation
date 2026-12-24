@@ -4,7 +4,14 @@ import type { IQuickGameUnitRequest } from '@/types/quickgame';
 
 import { AppearanceSelect } from '@/components/gameplay/miniatureAssets/AppearanceSelect';
 import { SmallUnitLine } from '@/components/gameplay/smallUnitLine';
-import { Button, Card } from '@/components/ui';
+import {
+  Button,
+  Card,
+  IconButton,
+  LoadingState,
+  Notice,
+  Select,
+} from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { SavedDesignPicker } from '@/components/units/SavedDesignPicker';
 import {
@@ -26,6 +33,12 @@ import {
   loadQuickGameStockDesign,
   SMALL_STARTER_SECTIONS,
 } from './quickGameSetup.helpers';
+
+const PILOT_SKILLS = [
+  { value: '3/4', label: 'Elite (3/4)' },
+  { value: '4/5', label: 'Regular (4/5)' },
+  { value: '5/6', label: 'Green (5/6)' },
+];
 
 /** Platoons and squads have no tonnage to show and no miniature to choose. */
 function isSmallUnit(reference: string): boolean {
@@ -159,26 +172,25 @@ export function UnitSelectionStep(): React.ReactElement {
                     </div>
                   </div>
                   <div className="flex items-center gap-2">
-                    <select
-                      aria-label={'Pilot skill for ' + unit.name}
-                      value={`${unit.gunnery}/${unit.piloting}`}
-                      onChange={(e) => {
-                        const [g, p] = e.target.value.split('/').map(Number);
-                        updateUnitSkills(unit.instanceId, g, p);
-                      }}
-                      className="border-border-theme bg-surface-raised text-text-theme-secondary rounded border px-2 py-1 text-xs"
-                    >
-                      <option value="3/4">Elite (3/4)</option>
-                      <option value="4/5">Regular (4/5)</option>
-                      <option value="5/6">Green (5/6)</option>
-                    </select>
-                    <button
+                    <div className="w-36">
+                      <Select
+                        variant="compact"
+                        aria-label={'Pilot skill for ' + unit.name}
+                        value={`${unit.gunnery}/${unit.piloting}`}
+                        onChange={(e) => {
+                          const [g, p] = e.target.value.split('/').map(Number);
+                          updateUnitSkills(unit.instanceId, g, p);
+                        }}
+                        options={PILOT_SKILLS}
+                      />
+                    </div>
+                    <IconButton
+                      icon="close"
+                      iconSize="inline"
+                      label="Remove unit"
                       onClick={() => removeUnit(unit.instanceId)}
-                      className="p-1 text-red-400 hover:text-red-300"
-                      aria-label="Remove unit"
-                    >
-                      <AppIcon name="close" size="inline" />
-                    </button>
+                      className="!text-red-400 hover:!text-red-300"
+                    />
                   </div>
                   {!isSmallUnit(unit.sourceUnitId) && (
                     <AppearanceSelect
@@ -201,13 +213,9 @@ export function UnitSelectionStep(): React.ReactElement {
             <h3 className="text-text-theme-primary font-medium">
               {browse ? 'Units with 3D models' : 'Available Units'}
             </h3>
-            <button
-              type="button"
-              className="border-border-theme text-accent min-h-11 rounded-lg border px-3 text-sm"
-              onClick={() => setBrowse(!browse)}
-            >
+            <Button type="button" size="sm" onClick={() => setBrowse(!browse)}>
               {browse ? 'Show starter units' : 'Browse 3D models'}
-            </button>
+            </Button>
           </div>
           <p className="text-text-theme-muted mt-1 text-xs">
             {browse
@@ -282,15 +290,9 @@ export function UnitSelectionStep(): React.ReactElement {
           </div>
         )}
         {pending === 'stock' && (
-          <p className="p-3" role="status">
-            Loading stock design…
-          </p>
+          <LoadingState message="Loading stock design…" />
         )}
-        {loadError && (
-          <p className="p-3" role="alert">
-            {loadError}
-          </p>
-        )}
+        <Notice className="m-3">{loadError}</Notice>
       </Card>
 
       <Card className="mb-6 p-4">
@@ -304,7 +306,7 @@ export function UnitSelectionStep(): React.ReactElement {
           onAdd={(_name, _tonnage, id) => void handleAddDesign(id, 'saved')}
         />
         {pending === 'saved' && (
-          <p role="status">Loading saved construction…</p>
+          <LoadingState message="Loading saved construction…" />
         )}
       </Card>
 

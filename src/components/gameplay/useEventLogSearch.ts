@@ -8,7 +8,7 @@
  */
 import { useCallback, useMemo, useState } from 'react';
 
-import type { IReplayLogRow } from '@/components/audit/replay/replayLogRows';
+import type { IReplayLogRow } from '@/components/gameplay/battleLog/replayLogRows';
 
 import { eventRowSearchText } from './EventLogDisplayRow';
 

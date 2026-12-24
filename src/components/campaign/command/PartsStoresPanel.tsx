@@ -60,7 +60,6 @@ function PartRow({
           </div>
           <Button
             variant="secondary"
-            size="sm"
             disabled={!!refusal}
             aria-label={`Sell ${partName}`}
             onClick={() => onSell(partId, quantity)}

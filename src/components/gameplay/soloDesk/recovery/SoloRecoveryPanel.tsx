@@ -65,7 +65,7 @@ export function SoloRecoveryPanel({
 
   if (desk.operation !== null) return null;
   if (desk.recoveryUnavailable)
-    return <Notice tone="info">{desk.recoveryUnavailable}</Notice>;
+    return <Notice tone="warning">{desk.recoveryUnavailable}</Notice>;
   if (!hasOrders && outcome?.kind !== 'done') return null;
 
   const submit = (event: FormEvent) => {

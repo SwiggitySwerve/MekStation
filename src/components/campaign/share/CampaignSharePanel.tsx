@@ -70,7 +70,6 @@ function grantRow(
           ) : (
             <Button
               variant="danger"
-              size="sm"
               data-testid={`share-grant-revoke-${grant.grantId}`}
               onClick={() => onRevoke(grant.grantId)}
             >

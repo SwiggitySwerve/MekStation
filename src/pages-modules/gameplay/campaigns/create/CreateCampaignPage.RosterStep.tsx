@@ -152,7 +152,6 @@ export function RosterStep({
           </h3>
           <Button
             variant="secondary"
-            size="sm"
             onClick={onAddPilot}
             data-testid="add-pilot-btn"
           >

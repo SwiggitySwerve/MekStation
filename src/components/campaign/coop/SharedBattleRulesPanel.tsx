@@ -62,7 +62,7 @@ export function SharedBattleRulesPanel({
       title="Campaign battle rules"
       data-testid="shared-battle-rules"
       actions={
-        <Button variant="secondary" size="sm" onClick={onRefresh}>
+        <Button variant="secondary" onClick={onRefresh}>
           Refresh rules
         </Button>
       }

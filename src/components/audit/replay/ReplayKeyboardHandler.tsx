@@ -240,7 +240,10 @@ export function KeyboardShortcutsHelp({
 }): React.ReactElement {
   return (
     <div className={`text-text-theme-muted text-xs ${className}`}>
-      <div className="text-text-theme-secondary mb-2 font-medium">
+      <div
+        id="keyboard-shortcuts-title"
+        className="text-text-theme-secondary mb-2 font-medium"
+      >
         Keyboard Shortcuts
       </div>
       <div className="grid grid-cols-2 gap-x-4 gap-y-1">

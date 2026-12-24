@@ -184,7 +184,6 @@ export function GuestProposalSurface({
           action={
             syncPosture.recovery.actionable && (
               <Button
-                size="sm"
                 variant="primary"
                 data-testid="guest-lifecycle-recovery"
                 data-recovery-code={syncPosture.recovery.code}

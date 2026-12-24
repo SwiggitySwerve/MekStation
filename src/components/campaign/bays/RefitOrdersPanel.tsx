@@ -82,7 +82,6 @@ export function RefitOrdersPanel({
             action={
               <Button
                 type="button"
-                size="sm"
                 disabled={readOnly}
                 onClick={() => void cancel(operation.orderId)}
               >
@@ -117,7 +116,6 @@ export function RefitOrdersPanel({
             actions={
               <Button
                 type="button"
-                size="sm"
                 disabled={readOnly || busy || operation.status === 'error'}
                 onClick={() => void cancel(order.id)}
               >

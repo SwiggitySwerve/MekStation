@@ -68,7 +68,7 @@ export const SAMPLE_TRANSACTIONS: readonly Transaction[] = [
     type: TransactionType.LoanDisbursement,
     amount: new Money(1000000),
     date: new Date('3025-01-10'),
-    description: 'Loan disbursement: 1,000,000.00 C-bills',
+    description: 'Loan disbursement: 1,000,000 C-bills',
   },
   {
     id: 'tx-002',

@@ -142,7 +142,7 @@ function HostPlayers({
                 Keep Player
               </Button>
               <Button
-                variant="danger"
+                variant="danger-confirm"
                 onClick={() => void remove(leaving)}
                 disabled={busy}
               >

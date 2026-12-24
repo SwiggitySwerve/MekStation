@@ -108,9 +108,7 @@ export function PrisonerMatter({
         {answers.map((answer) => (
           <li key={answer.id} className="flex flex-wrap items-center gap-2">
             {!guest && (
-              <Button size="sm" onClick={() => choose(answer)}>
-                {answer.label}
-              </Button>
+              <Button onClick={() => choose(answer)}>{answer.label}</Button>
             )}
             <span className="text-text-theme-secondary text-xs">
               {guest ? `${answer.label}: ${answer.terms}` : answer.terms}

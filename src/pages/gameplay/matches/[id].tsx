@@ -9,6 +9,8 @@ import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { useEffect, useMemo, useState } from 'react';
 
+import type { DataColumn } from '@/components/ui/DataTable';
+
 import { MvpDisplay } from '@/components/gameplay/MvpDisplay';
 import { BattleLosses } from '@/components/gameplay/post-battle/BattleLosses';
 import { battleResultBanner } from '@/components/gameplay/post-battle/battleResultBanner';
@@ -16,6 +18,11 @@ import {
   PostBattleResultLinks,
   useIsActiveQuickGameMatch,
 } from '@/components/gameplay/post-battle/PostBattleResultLinks';
+import { UNIT_RESULT_COLUMNS } from '@/components/gameplay/post-battle/unitResultColumns';
+import { AppIcon } from '@/components/ui/AppIcon';
+import { DataTable } from '@/components/ui/DataTable';
+import { LoadingState } from '@/components/ui/LoadingState';
+import { PageError } from '@/components/ui/PageLayout';
 import { REPLAY_FIDELITY_READER_MAX_QUERY } from '@/types/gameplay/ReplayFidelityVersion';
 import { assertReadableBattleHistory } from '@/utils/gameplay/battleOpening';
 import {
@@ -29,39 +36,19 @@ interface FetchState {
   readonly errorMessage?: string;
 }
 
-function MatchReportLoading(): React.ReactElement {
-  return (
-    <div
-      className="bg-surface-deep flex h-screen items-center justify-center"
-      data-testid="match-report-loading"
-    >
-      <p className="text-text-theme-secondary">Loading post-battle report...</p>
-    </div>
-  );
-}
-
 function MatchReportError({
   message,
 }: {
   readonly message?: string;
 }): React.ReactElement {
   return (
-    <div
-      className="bg-surface-deep flex h-screen flex-col items-center justify-center gap-4 px-6 text-center"
-      data-testid="match-report-error"
-    >
-      <h2 className="text-xl font-semibold text-white">
-        Could not load match report
-      </h2>
-      <p className="text-text-theme-secondary text-sm">
-        {message ?? 'unknown error'}
-      </p>
-      <Link
-        href="/gameplay/encounters"
-        className="bg-accent text-on-accent hover:bg-accent-hover inline-flex min-h-[44px] items-center rounded-lg px-5 py-3 text-sm font-medium"
-      >
-        Back to Encounter Hub
-      </Link>
+    <div data-testid="match-report-error">
+      <PageError
+        title="Could not load match report"
+        message={message ?? 'unknown error'}
+        backLink="/gameplay/encounters"
+        backLabel="Back to Encounter Hub"
+      />
     </div>
   );
 }
@@ -128,58 +115,56 @@ function UnitSummaryTable({
   /** False for a Quick Game, which never awards campaign XP. */
   readonly showXp: boolean;
 }): React.ReactElement {
+  const columns: DataColumn<IPostBattleReport['units'][number]>[] = [
+    ...UNIT_RESULT_COLUMNS,
+    {
+      key: 'heat',
+      header: 'Heat Problems',
+      cell: (unit) => unit.heatProblems,
+      numeric: true,
+    },
+    {
+      key: 'physical',
+      header: 'Physical Attacks',
+      cell: (unit) => unit.physicalAttacks,
+      numeric: true,
+    },
+  ];
+  if (showXp) {
+    columns.push({
+      key: 'xp',
+      header: 'XP',
+      cell: (unit) => (
+        <span
+          className="text-text-theme-secondary text-xs italic"
+          data-testid={`match-report-xp-${unit.unitId}`}
+        >
+          pending campaign integration
+        </span>
+      ),
+      numeric: true,
+    });
+  }
+
   return (
     <div
-      className="border-border-theme bg-surface-base overflow-x-auto rounded-lg border"
+      className="bg-surface-base border-border-theme-subtle overflow-hidden rounded-lg border"
       data-testid="match-report-units"
     >
-      <table className="w-full text-sm">
-        <thead className="bg-surface-deep text-text-theme-secondary text-xs tracking-wider uppercase">
-          <tr>
-            <th className="px-4 py-3 text-left">Unit</th>
-            <th className="px-4 py-3 text-left">Side</th>
-            <th className="px-4 py-3 text-right">Damage Dealt</th>
-            <th className="px-4 py-3 text-right">Damage Taken</th>
-            <th className="px-4 py-3 text-right">Kills</th>
-            <th className="px-4 py-3 text-right">Heat Problems</th>
-            <th className="px-4 py-3 text-right">Physical Attacks</th>
-            {showXp ? <th className="px-4 py-3 text-right">XP</th> : null}
-          </tr>
-        </thead>
-        <tbody className="text-text-theme-primary">
-          {report.units.map((unit) => {
-            const isMvp = mvpIds.has(unit.unitId);
-            return (
-              <tr
-                key={unit.unitId}
-                className={
-                  isMvp
-                    ? 'border-t border-amber-500/40 bg-amber-500/10'
-                    : 'border-border-theme border-t'
-                }
-                data-testid={`match-report-row-${unit.unitId}`}
-                data-mvp={isMvp || undefined}
-              >
-                <td className="px-4 py-3 font-medium">{unit.designation}</td>
-                <td className="px-4 py-3 capitalize">{unit.side}</td>
-                <td className="px-4 py-3 text-right">{unit.damageDealt}</td>
-                <td className="px-4 py-3 text-right">{unit.damageReceived}</td>
-                <td className="px-4 py-3 text-right">{unit.kills}</td>
-                <td className="px-4 py-3 text-right">{unit.heatProblems}</td>
-                <td className="px-4 py-3 text-right">{unit.physicalAttacks}</td>
-                {showXp ? (
-                  <td
-                    className="text-text-theme-secondary px-4 py-3 text-right text-xs italic"
-                    data-testid={`match-report-xp-${unit.unitId}`}
-                  >
-                    pending campaign integration
-                  </td>
-                ) : null}
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+      <DataTable
+        label="Unit results"
+        columns={columns}
+        rows={report.units}
+        rowKey={(unit) => unit.unitId}
+        rowProps={(unit) => {
+          const isMvp = mvpIds.has(unit.unitId);
+          return {
+            'data-testid': `match-report-row-${unit.unitId}`,
+            'data-mvp': isMvp || undefined,
+            className: isMvp ? 'bg-amber-500/10' : undefined,
+          };
+        }}
+      />
     </div>
   );
 }
@@ -206,7 +191,11 @@ function EventLogSection({
           Event Log ({report.log.length}{' '}
           {report.log.length === 1 ? 'event' : 'events'})
         </span>
-        <span aria-hidden="true">{eventLogOpen ? 'v' : '>'}</span>
+        <AppIcon
+          name="chevron-down"
+          size="inline"
+          className={`transition-transform ${eventLogOpen ? 'rotate-180' : ''}`}
+        />
       </button>
       {eventLogOpen ? (
         <div
@@ -302,7 +291,13 @@ export default function MatchReportPage(): React.ReactElement {
   }, [state.report?.mvpUnitId]);
 
   if (state.status === 'loading') {
-    return <MatchReportLoading />;
+    return (
+      <LoadingState
+        fullPage
+        message="Loading post-battle report..."
+        data-testid="match-report-loading"
+      />
+    );
   }
 
   if (state.status === 'error' || !state.report) {

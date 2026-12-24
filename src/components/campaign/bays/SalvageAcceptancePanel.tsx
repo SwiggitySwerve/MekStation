@@ -22,15 +22,11 @@ import { CampaignFact, CampaignRow } from '@/components/campaign/CampaignRow';
 import { Badge, Button, Card, EmptyState } from '@/components/ui';
 import { computeAcceptedSalvageValue } from '@/lib/campaign/bays/campaignBaySelectors';
 import { type SalvageDecision } from '@/stores/campaign/campaignBayActions';
+import { formatCBills } from '@/types/campaign/Money';
 
 // =============================================================================
 // Formatting
 // =============================================================================
-
-/** Format a C-Bills figure for display. */
-function formatCBills(value: number): string {
-  return `${value.toLocaleString('en-US')} C-Bills`;
-}
 
 const STATUS_VARIANT = {
   accepted: 'emerald',
@@ -77,8 +73,6 @@ function SalvageRow({ item, onDecide }: SalvageRowProps): React.ReactElement {
         <>
           <Badge variant={STATUS_VARIANT[item.status]}>{item.status}</Badge>
           <Button
-            variant="success"
-            size="sm"
             onClick={() => onDecide(item.partId, 'accepted')}
             disabled={item.status === 'accepted'}
             data-testid={`salvage-accept-${item.partId}`}
@@ -86,7 +80,6 @@ function SalvageRow({ item, onDecide }: SalvageRowProps): React.ReactElement {
             Accept
           </Button>
           <Button
-            size="sm"
             onClick={() => onDecide(item.partId, 'declined')}
             disabled={item.status === 'declined' || item.status === 'accepted'}
             data-testid={`salvage-decline-${item.partId}`}

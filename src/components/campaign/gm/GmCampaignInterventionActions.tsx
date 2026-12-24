@@ -302,7 +302,6 @@ export function GmCampaignInterventionActions({
             {destination ? (
               <Button
                 variant="ghost"
-                size="sm"
                 onClick={() => edit(() => setDestinationId(''))}
                 data-testid="gm-ledger-stay"
               >
@@ -358,7 +357,7 @@ export function GmCampaignInterventionActions({
       </Button>
       <Button
         type="button"
-        variant={canApprove ? 'success' : 'secondary'}
+        variant={canApprove ? 'primary' : 'secondary'}
         className={canApprove ? '!text-text-theme-primary font-bold' : ''}
         onClick={onApprove}
         disabled={!canApprove}

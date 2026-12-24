@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 
+import { replayLog } from '@/components/gameplay/battleLog/replayLogRows';
 import {
   GameEventType,
   GamePhase,
@@ -8,7 +9,6 @@ import {
 } from '@/types/gameplay';
 
 import { ReplayEventList } from '../ReplayEventList';
-import { replayLog } from '../replayLogRows';
 
 let sequence = 0;
 const event = (

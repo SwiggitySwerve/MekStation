@@ -10,6 +10,7 @@ import type { ISoloCombatProfile } from '@/lib/battle-session/soloRoster';
 import type { CampaignAction } from '@/lib/campaign/battle/campaignAction';
 import type { IGameSession, IHexCoordinate } from '@/types/gameplay';
 
+import { Notice } from '@/components/ui';
 import { soloPlayerEvents } from '@/lib/battle-session/sealedChoices';
 import { weaponOptions } from '@/lib/battle-session/soloBattleWeaponForecast';
 import { projectSoloRoster } from '@/lib/battle-session/soloRoster';
@@ -141,9 +142,9 @@ function LiveCampaignBattle({
   }, [session, playerAdapted]);
   if (!visible) {
     return (
-      <p role="alert">
+      <Notice>
         This battle view is out of sync. Reload to get the latest orders.
-      </p>
+      </Notice>
     );
   }
   return (

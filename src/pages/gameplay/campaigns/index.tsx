@@ -31,6 +31,7 @@ import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersis
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 import { ICampaign } from '@/types/campaign/Campaign';
+import { formatCBills } from '@/types/campaign/Money';
 
 interface CampaignListEntry {
   readonly solo?: ICampaignSummary['solo'];
@@ -117,7 +118,7 @@ function CampaignCard({
         <span>{plural(campaign.missionsCount ?? 0, 'Mission')}</span>
         {typeof campaign.balance === 'number' && (
           <CampaignFact icon="money" word="Balance">
-            {campaign.balance.toLocaleString()} C-bills
+            {formatCBills(campaign.balance)}
           </CampaignFact>
         )}
       </div>

@@ -24,7 +24,7 @@ import { Badge, Button, EmptyState, Input } from '@/components/ui';
 import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import { computeDailyRepayment } from '@/types/campaign/CampaignLoan';
 import { displayTransactionType } from '@/types/campaign/enums/TransactionType';
-import { Money } from '@/types/campaign/Money';
+import { Money, withWholeCBills } from '@/types/campaign/Money';
 
 import { FinanceSummarySection } from './FinanceSummarySection';
 
@@ -107,7 +107,7 @@ function Ledger({ transactions }: LedgerProps): React.ReactElement {
       {transactions.map((tx) => (
         <CampaignRow
           key={tx.id}
-          title={tx.description}
+          title={withWholeCBills(tx.description)}
           data-testid={`ledger-row-${tx.id}`}
           facts={
             <>

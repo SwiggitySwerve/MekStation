@@ -178,7 +178,6 @@ export function NegotiateDialog({
       <Notice className="mt-2">{refusal}</Notice>
       <div className="border-border-theme mt-4 border-t pt-3">
         <Button
-          size="sm"
           disabled={noHaggle !== undefined}
           onClick={() => save(haggleOverOffer(offer.id))}
         >

@@ -181,7 +181,6 @@ function MechBayRow({
           {onLaunchRefit && !isVehicleReference(unit.unitRef) ? (
             <Button
               variant="ghost"
-              size="sm"
               onClick={() => onLaunchRefit(unit.unitId)}
               data-testid={`mech-bay-refit-${unit.unitId}`}
             >

@@ -12,6 +12,7 @@ import {
   type DemoTeamSize,
 } from '@/components/gameplay/battleDemo/types';
 import { AppIcon } from '@/components/ui/AppIcon';
+import { LoadingState } from '@/components/ui/LoadingState';
 
 import styles from './GuidedBattleViewer.module.css';
 
@@ -21,11 +22,8 @@ import styles from './GuidedBattleViewer.module.css';
 const BattleViewer = dynamic(() => import('./GuidedBattleViewer'), {
   ssr: false,
   loading: () => (
-    <div
-      role="status"
-      className="text-tactical-text-secondary bg-tactical-surface grid min-h-0 flex-1 place-items-center"
-    >
-      Preparing the battlefield…
+    <div className="bg-tactical-surface grid min-h-0 flex-1 place-items-center">
+      <LoadingState message="Preparing the battlefield…" />
     </div>
   ),
 });

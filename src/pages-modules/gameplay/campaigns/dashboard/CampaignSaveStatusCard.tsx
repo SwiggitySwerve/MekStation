@@ -326,7 +326,6 @@ export function CampaignSaveStatusCard({
             data-testid={`campaign-outdated-tab-${notice.campaignId}`}
             action={
               <Button
-                size="sm"
                 onClick={() => dismissOutdatedTabNotice(notice.campaignId)}
               >
                 Dismiss

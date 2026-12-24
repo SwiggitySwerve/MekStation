@@ -289,7 +289,7 @@ export function SoloDeploymentForm({
           step={1}
           value={radius}
           onChange={(event) => setRadius(event.target.value)}
-          error={radiusMessage}
+          error={radiusMessage ?? undefined}
         />
         <Input
           label="Turn limit"
@@ -300,7 +300,7 @@ export function SoloDeploymentForm({
           step={1}
           value={turnLimit}
           onChange={(event) => setTurnLimit(event.target.value)}
-          error={turnMessage}
+          error={turnMessage ?? undefined}
         />
       </div>
 

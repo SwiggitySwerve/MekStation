@@ -114,7 +114,6 @@ export function UnitMarketPanel({
                   }
                   actions={
                     <Button
-                      size="sm"
                       disabled={held || short}
                       title={blockedReason}
                       onClick={() => onBuy(offer.id)}
@@ -155,7 +154,6 @@ export function UnitMarketPanel({
                     quote ? (
                       <>
                         <Button
-                          size="sm"
                           variant="secondary"
                           disabled={busy}
                           onClick={onKeep}
@@ -163,7 +161,6 @@ export function UnitMarketPanel({
                           Keep
                         </Button>
                         <Button
-                          size="sm"
                           disabled={held}
                           onClick={() => onSell(quote)}
                           data-testid={`sell-unit-${unit.unitId}`}
@@ -173,7 +170,6 @@ export function UnitMarketPanel({
                       </>
                     ) : (
                       <Button
-                        size="sm"
                         variant="secondary"
                         disabled={held}
                         title={blockedReason}

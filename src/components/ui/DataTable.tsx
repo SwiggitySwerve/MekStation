@@ -24,6 +24,11 @@ interface DataTableProps<Row, Key extends string> {
   columns: readonly DataColumn<Row, Key>[];
   rows: readonly Row[];
   rowKey: (row: Row) => string;
+  /** A test id, or a colour for a row that stands out. */
+  rowProps?: (
+    row: Row,
+  ) => React.HTMLAttributes<HTMLTableRowElement> &
+    Record<`data-${string}`, string | boolean | undefined>;
   sort?: TableSort<Key>;
   onSort?: (column: Key) => void;
   /** Shown in place of the rows when there are none. */
@@ -38,6 +43,7 @@ export function DataTable<Row, Key extends string>({
   columns,
   rows,
   rowKey,
+  rowProps,
   sort,
   onSort,
   empty = 'Nothing to show',
@@ -72,21 +78,26 @@ export function DataTable<Row, Key extends string>({
               </td>
             </tr>
           )}
-          {rows.map((row) => (
-            <tr
-              key={rowKey(row)}
-              className="hover:bg-surface-raised/30 h-7 transition-colors pointer-coarse:h-11"
-            >
-              {columns.map((column) => (
-                <td
-                  key={column.key}
-                  className={`px-2 py-0.5 ${column.numeric ? 'text-right tabular-nums' : ''} ${column.className ?? ''}`}
-                >
-                  {column.cell(row)}
-                </td>
-              ))}
-            </tr>
-          ))}
+          {rows.map((row) => {
+            const { className: rowClass = '', ...rowRest } =
+              rowProps?.(row) ?? {};
+            return (
+              <tr
+                key={rowKey(row)}
+                {...rowRest}
+                className={`hover:bg-surface-raised/30 h-7 transition-colors pointer-coarse:h-11 ${rowClass}`}
+              >
+                {columns.map((column) => (
+                  <td
+                    key={column.key}
+                    className={`px-2 py-0.5 ${column.numeric ? 'text-right tabular-nums' : ''} ${column.className ?? ''}`}
+                  >
+                    {column.cell(row)}
+                  </td>
+                ))}
+              </tr>
+            );
+          })}
         </tbody>
       </table>
     </div>

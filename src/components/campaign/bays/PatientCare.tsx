@@ -77,7 +77,6 @@ export function PatientCare({
                 {alive && injury.permanent && !injury.hasProsthetic && (
                   <Button
                     variant="secondary"
-                    size="sm"
                     disabled={!injury.surgeryOrdered && !!refusal}
                     title={refusal}
                     onClick={() =>

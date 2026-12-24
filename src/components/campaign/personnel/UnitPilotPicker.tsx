@@ -59,7 +59,6 @@ export function UnitPilotPicker({
                   actions={
                     <Button
                       variant="primary"
-                      size="sm"
                       aria-label={`Assign ${pilot.pilotName}`}
                       onClick={() =>
                         setError(

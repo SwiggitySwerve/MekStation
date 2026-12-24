@@ -128,7 +128,6 @@ export function LocalSeatOperatorPanel(): React.ReactElement {
   return (
     <section className="border-border-theme bg-surface-deep/50 mb-6 rounded-lg border px-4 py-3">
       <Button
-        size="sm"
         disabled={busy}
         aria-expanded={open}
         onClick={() => {
@@ -160,7 +159,7 @@ export function LocalSeatOperatorPanel(): React.ReactElement {
             ))}
           </ul>
           {message && <p role="alert">{message}</p>}
-          <Button size="sm" disabled={busy} onClick={() => void load()}>
+          <Button disabled={busy} onClick={() => void load()}>
             Retry Refresh
           </Button>
           <form
@@ -217,13 +216,12 @@ export function LocalSeatOperatorPanel(): React.ReactElement {
                 />
               )}
               <div className="flex flex-wrap gap-2">
-                <Button type="submit" size="sm" variant="primary">
+                <Button type="submit" variant="primary">
                   {reprovision
                     ? 'Re-provision Seat (New Identity)'
                     : 'Provision Seat'}
                 </Button>
                 <Button
-                  size="sm"
                   variant="danger"
                   disabled={!reprovision}
                   onClick={() => void submit('revoke')}

@@ -132,7 +132,6 @@ export function DayAdvanceCard({
       </p>
       <div className="mt-3 flex flex-col gap-2">
         <Button
-          size="sm"
           data-testid="day-advance-one-day"
           onClick={onAdvanceDay}
           disabled={isAdvancing}
@@ -140,7 +139,6 @@ export function DayAdvanceCard({
           Advance One Day
         </Button>
         <Button
-          size="sm"
           data-testid="day-advance-one-week"
           onClick={onAdvanceWeek}
           disabled={isAdvancing}

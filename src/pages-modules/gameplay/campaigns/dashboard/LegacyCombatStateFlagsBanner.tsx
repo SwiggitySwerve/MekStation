@@ -92,7 +92,6 @@ export function LegacyCombatStateFlagsBanner({
               </p>
               <Button
                 variant="secondary"
-                size="sm"
                 onClick={() => onDismiss(flag)}
                 data-testid={`legacy-combat-state-flag-dismiss-${key}`}
               >

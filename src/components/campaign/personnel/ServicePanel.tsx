@@ -185,7 +185,6 @@ export function ServicePanel({
       </StatList>
       {!guest && (commander || isRosterPilotDeployable(entry)) && (
         <Button
-          size="sm"
           className="mr-2"
           onClick={() =>
             setError(
@@ -199,7 +198,6 @@ export function ServicePanel({
       )}
       {training && !guest && (
         <Button
-          size="sm"
           disabled={entry.xp < training.cost}
           onClick={() => setError(trainStaff(pilotId).reason ?? null)}
         >

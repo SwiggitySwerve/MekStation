@@ -463,11 +463,7 @@ function CampaignErrorNotice({
       title={campaignErrorTitles[surface]}
       action={
         onRetry && (
-          <Button
-            size="sm"
-            onClick={onRetry}
-            data-testid={`${surface}-error-retry`}
-          >
+          <Button onClick={onRetry} data-testid={`${surface}-error-retry`}>
             {retryLabel}
           </Button>
         )

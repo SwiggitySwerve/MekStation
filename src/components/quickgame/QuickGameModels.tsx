@@ -9,6 +9,7 @@ import {
   filterCatalog,
   useCanonicalUnitCatalog,
 } from '@/components/gameplay/UnitPicker.parts';
+import { Input } from '@/components/ui';
 
 export function QuickGameModels({
   onAdd,
@@ -35,10 +36,9 @@ export function QuickGameModels({
   );
   return (
     <div className="space-y-2 p-4">
-      <input
+      <Input
         type="search"
         aria-label="Search 3D units"
-        className="bg-surface-base text-text-theme-primary border-border-theme min-h-11 w-full rounded border px-3 text-sm"
         placeholder="Search chassis or variant"
         value={query}
         onChange={(event) => {

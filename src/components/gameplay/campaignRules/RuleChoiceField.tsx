@@ -69,7 +69,6 @@ export function RuleChoiceField({
           <Button
             type="button"
             variant="ghost"
-            size="sm"
             disabled={disabled}
             onClick={() => onReset(ruleKey)}
             aria-label={`Reset ${definition.label}`}

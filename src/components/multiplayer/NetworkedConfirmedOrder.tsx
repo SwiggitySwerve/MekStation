@@ -116,7 +116,7 @@ export function ConfirmedOrder({
             </Button>
             <Button
               type="button"
-              variant="danger"
+              variant="danger-confirm"
               data-testid={testId + '-confirm'}
               onClick={confirm}
             >

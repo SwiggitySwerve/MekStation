@@ -8,6 +8,7 @@ import type {
 } from '@/lib/campaign/hooks/useCampaignDashboardSummary';
 
 import { AppIcon, type AppIconName } from '@/components/ui/AppIcon';
+import { wholeCBills } from '@/types/campaign/Money';
 
 import { CampaignFactList } from '../CampaignFactList';
 import { CampaignLinkButton } from '../CampaignLinkButton';
@@ -210,7 +211,7 @@ export function FinancesCard({
           label,
           value: (
             <span className="font-mono" data-testid={`finances-daily-${id}`}>
-              {amount.toLocaleString()}/day
+              {wholeCBills(amount)}/day
             </span>
           ),
         }))}

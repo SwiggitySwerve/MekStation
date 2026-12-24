@@ -107,7 +107,6 @@ function RecordedRules({
       <Button
         type="button"
         variant="ghost"
-        size="sm"
         className="mt-3"
         aria-expanded={expanded}
         aria-controls={panelId}
