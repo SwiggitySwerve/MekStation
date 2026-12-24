@@ -269,6 +269,22 @@ describe('a ProtoMech in a mined hex', () => {
     );
   });
 
+  it('loses a location to every third inferno missile', () => {
+    // Density 8 is four missiles: one location, here the legs on a 5.
+    const mined = minedBattle(PROTO, {
+      type: 'inferno',
+      damagePerLeg: 0,
+      density: 8,
+    });
+    mined.walkIn([4, 5, 2, 3]);
+    const hurt = mined.state().units[mined.battle.attacker.id];
+    expect(hurt.destroyedLocations).toEqual([ProtoLocation.LEGS]);
+    // The fourth waits for more this turn.
+    expect(hurt.pendingExternalHeat).toBe(4);
+    const { id, events: log } = mined.battle.session.getSession();
+    expect(deriveState(id, log).units).toEqual(mined.state().units);
+  });
+
   it('leaves the field alone below the number', () => {
     expect(hits(minedBattle(PROTO, field).walkIn([4, 4]))).toEqual([]);
   });

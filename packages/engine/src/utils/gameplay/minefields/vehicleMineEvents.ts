@@ -10,10 +10,10 @@ import type {
   IUnitGameState,
 } from '@/types/gameplay';
 
-import { FiringArc, type GamePhase } from '@/types/gameplay';
+import { FiringArc, GameEventType, type GamePhase } from '@/types/gameplay';
 
-import type { D6Roller } from '../diceTypes';
-
+import { type D6Roller, roll2d6 } from '../diceTypes';
+import { SRM_DAMAGE } from '../gameSessionProtoMechAttackResolution';
 import {
   emitMotiveDamage,
   emitVehicleInfernoHit,
@@ -21,6 +21,7 @@ import {
 import { applyMotiveDamageToState } from '../motiveDamage';
 import {
   buildNativeDamageBatch,
+  resolveNativeAttackHitEvents,
   resolveNativeMeleeHitEvents,
 } from '../nativeAttackHitEvents';
 import { motiveRollFor } from '../vehicleDamage';
@@ -82,6 +83,42 @@ export function vehicleMineInferno(
         output,
       ),
   ).map((event) => ({ ...event, phase }));
+}
+
+/** The inferno missiles of a mine on a ProtoMech. */
+export function protoMechMineInfernos(
+  input: IVehicleMineInput,
+  missiles: number,
+): readonly IGameEvent[] {
+  const { unit, phase, d6Roller, history } = input;
+  const events =
+    resolveNativeAttackHitEvents({
+      ...input,
+      attackerId: unit.id,
+      attackerPosition: unit.position,
+      targetId: unit.id,
+      targetState: unit,
+      weaponId: 'inferno-mine',
+      weaponData: {
+        weaponId: 'inferno-mine',
+        weaponName: 'SRM',
+        mode: 'Heat',
+        damage: missiles * SRM_DAMAGE,
+        heat: 0,
+      },
+      attackRollTotal: 0,
+      toHitNumber: 0,
+      attackDirection: 'front',
+      diceRoller: () => roll2d6(d6Roller),
+    }) ?? [];
+  // The mine is no shot; the field's own event reports it.
+  return events
+    .filter(({ type }) => type !== GameEventType.AttackResolved)
+    .map((event, index) => ({
+      ...event,
+      phase,
+      sequence: history.length + index,
+    }));
 }
 
 /**

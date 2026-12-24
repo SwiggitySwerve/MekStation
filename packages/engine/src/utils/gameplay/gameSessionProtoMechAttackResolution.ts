@@ -422,7 +422,7 @@ function emitNearMiss({ input, output, protoState }: IResolutionContext): void {
 }
 
 /** Damage of the standard missile an inferno replaces, which counts them. */
-const SRM_DAMAGE = 2;
+export const SRM_DAMAGE = 2;
 /** Inferno missiles that burn one location away. */
 const INFERNOS_PER_LOCATION = 3;
 

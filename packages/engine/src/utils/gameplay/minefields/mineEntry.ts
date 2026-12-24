@@ -64,6 +64,8 @@ export interface IMineHost {
   ) => void;
   /** One inferno missile on a vehicle. */
   readonly infernoVehicle: (unitId: string) => void;
+  /** All inferno missiles of a field on a ProtoMech. */
+  readonly infernoProtoMech: (unitId: string, missiles: number) => void;
   /** The motive roll a mine makes a vehicle take, as from a side hit. */
   readonly shakeVehicleMotive: (unitId: string) => void;
   readonly queuePsr: (unitId: string, psr: IPendingPSR) => void;
@@ -236,8 +238,7 @@ function setOffOnMech(
  * an active field (:8051-8055), hover and WiGE need 12 whatever else applies
  * (:8058-8079), and the field's strength comes in blows of five on the front
  * table, for a vehicle followed by one motive roll as from a side (:8152-8171).
- * An inferno field delivers half its strength in missiles to a vehicle instead
- * (:8127-8135); a ProtoMech does not set one off yet.
+ * An inferno field delivers half its strength in missiles instead (:8127-8135).
  */
 function enterMinedHexByNative(
   host: IMineHost,
@@ -248,14 +249,13 @@ function enterMinedHexByNative(
   if (isFlyingNative(unit)) return;
   if (minefield.effect === 'active-ground-suppressed') return;
   const burns = minefield.effect === 'inferno-external-heat';
-  if (burns && unit.combatState?.kind === 'proto') return;
   const triggered = skimsTheGround(unit)
     ? roll2d6(host.d6Roller).total >= HOVER_WIGE_DETONATION_TARGET
     : detonates(unit, host.d6Roller, minefield.detonationTarget);
   if (!triggered) return;
 
   if (burns) {
-    burnVehicle(host, unit.id, to, minefield);
+    burnNative(host, unit, to, minefield);
   } else {
     blastNative(
       host,
@@ -316,20 +316,29 @@ function blastNative(host: IMineHost, unitId: string, strength: number): void {
   }
 }
 
-/** The field's missiles one by one; a vehicle takes no heat from them. */
-function burnVehicle(
+/**
+ * The field's missiles. A vehicle takes them one by one and no heat from them; a
+ * ProtoMech counts them with the others of the turn, as `emitInfernoHit` does.
+ */
+function burnNative(
   host: IMineHost,
-  unitId: string,
+  unit: IUnitGameState,
   hex: IHexCoordinate,
   minefield: RepresentedMinefieldEntry,
 ): void {
   // The entry's external heat is two for each missile.
-  for (let left = (minefield.externalHeat ?? 0) / 2; left > 0; left -= 1) {
-    if (entryAt(host.state().units, unitId).destroyed) break;
-    host.infernoVehicle(unitId);
+  const missiles = (minefield.externalHeat ?? 0) / 2;
+  const isProtoMech = unit.combatState?.kind === 'proto';
+  if (isProtoMech) {
+    host.infernoProtoMech(unit.id, missiles);
+  } else {
+    for (let left = missiles; left > 0; left -= 1) {
+      if (entryAt(host.state().units, unit.id).destroyed) break;
+      host.infernoVehicle(unit.id);
+    }
   }
   // Nothing else records that the field is now known to be there.
-  host.infernoHeat(unitId, 0, hex);
+  host.infernoHeat(unit.id, isProtoMech ? missiles : 0, hex);
 }
 
 function detonates(
