@@ -13,39 +13,28 @@
  * @module components/campaign/bays/RepairBay
  */
 
+import Link from 'next/link';
 import React from 'react';
 
 import type { IRepairBayItem } from '@/types/campaign/CampaignInventory';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 
+import { CampaignFact, CampaignRow } from '@/components/campaign/CampaignRow';
 import {
   repairKindDisplayLabel,
   repairStatusDisplayLabel,
   unitLocationDisplayLabel,
 } from '@/components/campaign/campaignStatusLabels';
-import { Badge, Card, EmptyState } from '@/components/ui';
-import { AppIcon } from '@/components/ui/AppIcon';
+import { Badge, buttonClasses, EmptyState, IconButton } from '@/components/ui';
 import { groupRepairBayByUnit } from '@/lib/campaign/bays/campaignBaySelectors';
 import { formatTechHours } from '@/lib/campaign/repair/techHours';
 
-// =============================================================================
-// Ticket Status / Kind Badges
-// =============================================================================
-
-/** Map a repair-ticket status onto a `Badge` colour. */
-function statusClasses(status: IRepairBayItem['status']): string {
-  switch (status) {
-    case 'done':
-      return 'bg-emerald-500/20 text-emerald-400';
-    case 'in-progress':
-      return 'bg-blue-500/20 text-blue-400';
-    case 'parts-needed':
-      return 'bg-red-500/20 text-red-400';
-    case 'queued':
-    default:
-      return 'bg-surface-raised/20 text-text-theme-secondary';
-  }
-}
+const STATUS_VARIANT = {
+  done: 'emerald',
+  'in-progress': 'blue',
+  'parts-needed': 'red',
+  queued: 'slate',
+} as const;
 
 // =============================================================================
 // Ticket Row
@@ -94,32 +83,25 @@ function RepairTicketRow({
         : 'Parts Needed';
 
   return (
-    <Card className="p-3" data-testid={`repair-ticket-${ticket.ticketId}`}>
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <Badge className="bg-accent/20 text-accent">
-            {repairKindDisplayLabel(ticket.kind)}
-          </Badge>
-          {ticket.componentName && (
-            <span className="text-text-theme-primary text-sm">
-              {ticket.componentName}
-            </span>
-          )}
+    <CampaignRow
+      level={4}
+      data-testid={`repair-ticket-${ticket.ticketId}`}
+      title={repairKindDisplayLabel(ticket.kind)}
+      facts={
+        <>
+          {ticket.componentName && <span>{ticket.componentName}</span>}
           {ticket.location && (
-            <span className="text-text-theme-secondary text-xs">
+            <CampaignFact icon="location" word="Location">
               {unitLocationDisplayLabel(ticket.location)}
-            </span>
+            </CampaignFact>
           )}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-3 text-sm">
-          <span
-            className="text-text-theme-secondary"
+          <CampaignFact
+            icon="clock"
+            word="Time"
             data-testid={`repair-ticket-hours-${ticket.ticketId}`}
           >
             {formatTechHours(ticket.expectedHours)}h
-          </span>
-
+          </CampaignFact>
           <span
             className={
               ticket.partsReady || fromStores
@@ -130,37 +112,40 @@ function RepairTicketRow({
           >
             {partsText}
           </span>
-
-          <Badge className={statusClasses(status)}>
+        </>
+      }
+      actions={
+        <>
+          <Badge variant={STATUS_VARIANT[status]}>
             {repairStatusDisplayLabel(status === 'done' ? 'completed' : status)}
           </Badge>
-
-          {/* Priority reorder controls — the only mutation (design D3). */}
-          <div className="flex items-center gap-1">
-            <button
-              type="button"
-              onClick={onMoveUp}
-              disabled={isFirst}
-              aria-label="Raise repair priority"
-              className="text-text-theme-secondary hover:text-text-theme-primary disabled:cursor-not-allowed disabled:opacity-30"
-              data-testid={`repair-ticket-up-${ticket.ticketId}`}
-            >
-              <AppIcon name="arrow-up" size="inline" aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              onClick={onMoveDown}
-              disabled={isLast}
-              aria-label="Lower repair priority"
-              className="text-text-theme-secondary hover:text-text-theme-primary disabled:cursor-not-allowed disabled:opacity-30"
-              data-testid={`repair-ticket-down-${ticket.ticketId}`}
-            >
-              <AppIcon name="arrow-down" size="inline" aria-hidden="true" />
-            </button>
-          </div>
-        </div>
-      </div>
-    </Card>
+          {/* Priority reorder controls — the only mutation (design D3). One
+              ticket alone has no order to change. */}
+          {!(isFirst && isLast) && (
+            <>
+              <IconButton
+                icon="arrow-up"
+                iconSize="inline"
+                label="Raise Repair Priority"
+                onClick={onMoveUp}
+                disabled={isFirst}
+                className="disabled:opacity-30"
+                data-testid={`repair-ticket-up-${ticket.ticketId}`}
+              />
+              <IconButton
+                icon="arrow-down"
+                iconSize="inline"
+                label="Lower Repair Priority"
+                onClick={onMoveDown}
+                disabled={isLast}
+                className="disabled:opacity-30"
+                data-testid={`repair-ticket-down-${ticket.ticketId}`}
+              />
+            </>
+          )}
+        </>
+      }
+    />
   );
 }
 
@@ -171,7 +156,7 @@ function RepairTicketRow({
 interface RepairUnitGroupProps {
   /** The unit this group belongs to. */
   readonly unitId: string;
-  /** The unit's name; a unit that has left the roster shows its id. */
+  /** The unit's name, while the unit is on the roster. */
   readonly unitName?: string;
   /** The tickets for this unit, in current work order. */
   readonly tickets: readonly IRepairBayItem[];
@@ -208,22 +193,24 @@ function RepairUnitGroup({
   return (
     <div className="space-y-2" data-testid={`repair-unit-group-${unitId}`}>
       <h3 className="text-text-theme-primary text-sm font-semibold">
-        {unitName ?? unitId}
+        {unitName ?? 'Unit no longer on the roster'}
         <span className="text-text-theme-muted ml-2 text-xs font-normal">
           {tickets.length} {tickets.length === 1 ? 'ticket' : 'tickets'}
         </span>
       </h3>
-      {tickets.map((ticket, index) => (
-        <RepairTicketRow
-          key={ticket.ticketId}
-          ticket={ticket}
-          inStores={inStores?.has(ticket.ticketId) ?? false}
-          isFirst={index === 0}
-          isLast={index === tickets.length - 1}
-          onMoveUp={() => move(index, -1)}
-          onMoveDown={() => move(index, 1)}
-        />
-      ))}
+      <ul className="space-y-2">
+        {tickets.map((ticket, index) => (
+          <RepairTicketRow
+            key={ticket.ticketId}
+            ticket={ticket}
+            inStores={inStores?.has(ticket.ticketId) ?? false}
+            isFirst={index === 0}
+            isLast={index === tickets.length - 1}
+            onMoveUp={() => move(index, -1)}
+            onMoveDown={() => move(index, 1)}
+          />
+        ))}
+      </ul>
     </div>
   );
 }
@@ -249,6 +236,8 @@ export interface RepairBayProps {
    * in from the Mech Bay (`?unit=` query param).
    */
   readonly focusUnitId?: string;
+  /** Campaign id, for the way to the missions from an empty bay. */
+  readonly campaignId?: string;
 }
 
 /**
@@ -262,12 +251,24 @@ export function RepairBay({
   inStores,
   onReorder,
   focusUnitId,
+  campaignId,
 }: RepairBayProps): React.ReactElement {
   if (repairBay.length === 0) {
     return (
       <EmptyState
         title="No Repair Tickets"
         message="Repair tickets appear here after a battle damages a unit."
+        action={
+          campaignId && (
+            <Link
+              prefetch={false}
+              href={`/gameplay/campaigns/${campaignId}/missions`}
+              className={buttonClasses('secondary')}
+            >
+              Go to Missions
+            </Link>
+          )
+        }
         data-testid="bay-empty"
       />
     );

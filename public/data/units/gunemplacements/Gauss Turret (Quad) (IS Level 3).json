@@ -1,0 +1,98 @@
+{
+  "id": "gauss-turret-quad-is-level-3",
+  "chassis": "Gauss Turret",
+  "model": "(Quad)",
+  "unitType": "Gun Emplacement",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "ADVANCED",
+  "era": "STAR_LEAGUE",
+  "year": 2590,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "isgaussrifle",
+      "name": "ISGaussRifle",
+      "location": "GUNS"
+    },
+    {
+      "id": "isgaussrifle",
+      "name": "ISGaussRifle",
+      "location": "GUNS"
+    },
+    {
+      "id": "isgaussrifle",
+      "name": "ISGaussRifle",
+      "location": "GUNS"
+    },
+    {
+      "id": "isgaussrifle",
+      "name": "ISGaussRifle",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-gauss-ammo",
+      "name": "IS Gauss Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-gauss-ammo",
+      "name": "IS Gauss Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-gauss-ammo",
+      "name": "IS Gauss Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-gauss-ammo",
+      "name": "IS Gauss Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-gauss-ammo",
+      "name": "IS Gauss Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-gauss-ammo",
+      "name": "IS Gauss Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-gauss-ammo",
+      "name": "IS Gauss Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-gauss-ammo",
+      "name": "IS Gauss Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-gauss-ammo",
+      "name": "IS Gauss Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-gauss-ammo",
+      "name": "IS Gauss Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-gauss-ammo",
+      "name": "IS Gauss Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-gauss-ammo",
+      "name": "IS Gauss Ammo",
+      "location": "GUNS"
+    }
+  ],
+  "fluff": {
+    "history": "Bringer of Pain"
+  },
+  "sourceTechType": "IS Level 3"
+}

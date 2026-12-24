@@ -1,0 +1,85 @@
+{
+  "id": "hag-20-turret-quad-clan-level-5",
+  "chassis": "HAG/20 Turret",
+  "model": "(Quad)",
+  "unitType": "Gun Emplacement",
+  "techBase": "CLAN",
+  "rulesLevel": "UNOFFICIAL",
+  "era": "CIVIL_WAR",
+  "year": 3072,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "clhag20",
+      "name": "CLHAG20",
+      "location": "GUNS"
+    },
+    {
+      "id": "clhag20",
+      "name": "CLHAG20",
+      "location": "GUNS"
+    },
+    {
+      "id": "clhag20",
+      "name": "CLHAG20",
+      "location": "GUNS"
+    },
+    {
+      "id": "clhag20",
+      "name": "CLHAG20",
+      "location": "GUNS"
+    },
+    {
+      "id": "hyper-assault-gauss-rifle-20-ammo",
+      "name": "Hyper-Assault Gauss Rifle/20 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "hyper-assault-gauss-rifle-20-ammo",
+      "name": "Hyper-Assault Gauss Rifle/20 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "hyper-assault-gauss-rifle-20-ammo",
+      "name": "Hyper-Assault Gauss Rifle/20 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "hyper-assault-gauss-rifle-20-ammo",
+      "name": "Hyper-Assault Gauss Rifle/20 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "hyper-assault-gauss-rifle-20-ammo",
+      "name": "Hyper-Assault Gauss Rifle/20 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "hyper-assault-gauss-rifle-20-ammo",
+      "name": "Hyper-Assault Gauss Rifle/20 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "hyper-assault-gauss-rifle-20-ammo",
+      "name": "Hyper-Assault Gauss Rifle/20 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "hyper-assault-gauss-rifle-20-ammo",
+      "name": "Hyper-Assault Gauss Rifle/20 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "hyper-assault-gauss-rifle-20-ammo",
+      "name": "Hyper-Assault Gauss Rifle/20 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "hyper-assault-gauss-rifle-20-ammo",
+      "name": "Hyper-Assault Gauss Rifle/20 Ammo",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "Clan Level 5"
+}

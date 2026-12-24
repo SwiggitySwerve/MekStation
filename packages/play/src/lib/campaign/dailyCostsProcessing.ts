@@ -186,7 +186,7 @@ export function processDailyCosts(
       type: TransactionType.LoanPayment,
       amount: loanRepayment,
       date: campaign.currentDate,
-      description: `Loan repayment: ${loanRepayment.format()}`,
+      description: 'Loan repayment',
     });
 
     currentBalance = currentBalance.subtract(loanRepayment);

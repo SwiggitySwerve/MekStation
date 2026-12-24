@@ -1,0 +1,60 @@
+{
+  "id": "uac-2-turret-triple-clan-level-2",
+  "chassis": "UAC/2 Turret",
+  "model": "(Triple)",
+  "unitType": "Gun Emplacement",
+  "techBase": "CLAN",
+  "rulesLevel": "STANDARD",
+  "era": "CLAN_INVASION",
+  "year": 3057,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "clultraac2",
+      "name": "CLUltraAC2",
+      "location": "GUNS"
+    },
+    {
+      "id": "clultraac2",
+      "name": "CLUltraAC2",
+      "location": "GUNS"
+    },
+    {
+      "id": "clultraac2",
+      "name": "CLUltraAC2",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ultra-ac-2-ammo",
+      "name": "Clan Ultra AC/2 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ultra-ac-2-ammo",
+      "name": "Clan Ultra AC/2 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ultra-ac-2-ammo",
+      "name": "Clan Ultra AC/2 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ultra-ac-2-ammo",
+      "name": "Clan Ultra AC/2 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ultra-ac-2-ammo",
+      "name": "Clan Ultra AC/2 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ultra-ac-2-ammo",
+      "name": "Clan Ultra AC/2 Ammo",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "Clan Level 2"
+}

@@ -1,0 +1,35 @@
+{
+  "id": "er-ppc-turret-quad-clan-level-5",
+  "chassis": "ER PPC Turret",
+  "model": "(Quad)",
+  "unitType": "Gun Emplacement",
+  "techBase": "CLAN",
+  "rulesLevel": "UNOFFICIAL",
+  "era": "SUCCESSION_WARS",
+  "year": 2828,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "clerppc",
+      "name": "CLERPPC",
+      "location": "GUNS"
+    },
+    {
+      "id": "clerppc",
+      "name": "CLERPPC",
+      "location": "GUNS"
+    },
+    {
+      "id": "clerppc",
+      "name": "CLERPPC",
+      "location": "GUNS"
+    },
+    {
+      "id": "clerppc",
+      "name": "CLERPPC",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "Clan Level 5"
+}

@@ -368,12 +368,12 @@ export function MissingCampaignState({
   return (
     <PageLayout
       title={title}
-      subtitle="Campaign not found"
+      subtitle="Campaign Not Found"
       maxWidth="wide"
       breadcrumbs={breadcrumbs}
     >
       <EmptyState
-        title="Campaign not found"
+        title="Campaign Not Found"
         message="Return to campaigns list to select a campaign."
       />
     </PageLayout>
@@ -463,11 +463,7 @@ function CampaignErrorNotice({
       title={campaignErrorTitles[surface]}
       action={
         onRetry && (
-          <Button
-            size="sm"
-            onClick={onRetry}
-            data-testid={`${surface}-error-retry`}
-          >
+          <Button onClick={onRetry} data-testid={`${surface}-error-retry`}>
             {retryLabel}
           </Button>
         )

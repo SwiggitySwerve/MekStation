@@ -1,0 +1,95 @@
+{
+  "id": "thumper-artillery-turret-quad-is-level-5",
+  "chassis": "Thumper Artillery Turret",
+  "model": "(Quad)",
+  "unitType": "Gun Emplacement",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "UNOFFICIAL",
+  "era": "EARLY_SPACEFLIGHT",
+  "year": 1950,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "isthumper",
+      "name": "ISThumper",
+      "location": "GUNS"
+    },
+    {
+      "id": "isthumper",
+      "name": "ISThumper",
+      "location": "GUNS"
+    },
+    {
+      "id": "isthumper",
+      "name": "ISThumper",
+      "location": "GUNS"
+    },
+    {
+      "id": "isthumper",
+      "name": "ISThumper",
+      "location": "GUNS"
+    },
+    {
+      "id": "isthumperammo",
+      "name": "ISThumperAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "isthumperammo",
+      "name": "ISThumperAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "isthumperammo",
+      "name": "ISThumperAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "isthumperammo",
+      "name": "ISThumperAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "isthumperammo",
+      "name": "ISThumperAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "isthumperammo",
+      "name": "ISThumperAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "isthumperammo",
+      "name": "ISThumperAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "isthumperammo",
+      "name": "ISThumperAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "isthumperammo",
+      "name": "ISThumperAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "isthumperammo",
+      "name": "ISThumperAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "isthumperammo",
+      "name": "ISThumperAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "isthumperammo",
+      "name": "ISThumperAmmo",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "IS Level 5"
+}

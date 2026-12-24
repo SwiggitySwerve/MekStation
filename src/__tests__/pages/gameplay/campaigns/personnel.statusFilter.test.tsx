@@ -56,8 +56,9 @@ function addPerson(
 }
 
 const row = (id: string) => screen.queryByTestId(`pilot-row-${id}`);
-const filters = () => screen.queryByRole('group', { name: 'Status' });
-const filter = (name: string) => screen.getByRole('button', { name });
+const filters = () => screen.queryByRole('tablist', { name: 'Status' });
+const filter = (name: string) =>
+  screen.getByRole('tab', { name: new RegExp(`^${name}`) });
 
 beforeEach(() => {
   window.localStorage.clear();
@@ -88,15 +89,15 @@ it('narrows the list to one status and closes a panel it hides', async () => {
   expect(row('Bo')).not.toHaveTextContent('Age');
   expect(
     Array.from(filters()!.querySelectorAll('button'), (b) => b.textContent),
-  ).toEqual(['All (4)', 'Active (2)', 'Missing (1)', 'Killed (1)']);
+  ).toEqual(['All4', 'Active2', 'Missing1', 'Killed1']);
 
   await userEvent.click(row('Ann')!);
-  await userEvent.click(filter('Active (2)'));
-  expect(filter('Active (2)')).toHaveAttribute('aria-pressed', 'true');
+  await userEvent.click(filter('Active'));
+  expect(filter('Active')).toHaveAttribute('aria-selected', 'true');
   expect(screen.getByText('Panel of Ann')).toBeVisible();
   expect(row('Cy')).not.toBeInTheDocument();
 
-  await userEvent.click(filter('Missing (1)'));
+  await userEvent.click(filter('Missing'));
   expect(row('Cy')).toBeInTheDocument();
   expect(row('Ann')).not.toBeInTheDocument();
   expect(screen.queryByText('Panel of Ann')).not.toBeInTheDocument();

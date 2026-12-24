@@ -42,6 +42,7 @@ jest.mock('@/lib/campaign/presetService', () => {
 });
 
 jest.mock('@/components/ui', () => ({
+  ...jest.requireActual('@/components/ui'),
   Button: ({
     children,
     variant: _variant,
@@ -322,7 +323,7 @@ describe('CampaignCoopEntryPanel onboarding affordances', () => {
       await screen.findByTestId('create-coop-unavailable'),
     ).toHaveTextContent('Cleanup failed');
     expect(screen.getByTestId('create-coop-campaign-btn')).toHaveTextContent(
-      'Retry cleanup',
+      'Retry Cleanup',
     );
     expect(mockCampaignSetState).not.toHaveBeenCalled();
     fireEvent.click(screen.getByTestId('create-coop-campaign-btn'));
@@ -403,9 +404,9 @@ describe('CampaignCoopEntryPanel onboarding affordances', () => {
     });
     render(<CampaignCoopEntryPanel />);
     expect(mockFetch).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Manage local seats' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Manage Local Seats' }));
     expect(
-      await screen.findByRole('group', { name: 'Local seat credentials' }),
+      await screen.findByRole('group', { name: 'Local Seat Credentials' }),
     ).toBeInTheDocument();
     await waitFor(() => expect(mockFetch).toHaveBeenCalledTimes(1));
     expect(mockFetch).toHaveBeenCalledWith(
@@ -1054,7 +1055,7 @@ describe('CampaignCoopEntryPanel credential choice (LSC-2)', () => {
     });
   }
   const chooser = () =>
-    screen.getByRole('combobox', { name: 'This browser profile joins as' });
+    screen.getByRole('combobox', { name: 'This Browser Profile Joins As' });
   // Primary is the default; only a seat choice needs the chooser.
   const choose = (value: string) => {
     if (value !== 'primary') fireEvent.change(chooser(), { target: { value } });
@@ -1693,28 +1694,28 @@ describe('CampaignCoopEntryPanel credential choice (LSC-2)', () => {
     );
 
     render(<CampaignCoopEntryPanel />);
-    fireEvent.click(screen.getByRole('button', { name: 'Manage local seats' }));
-    await screen.findByRole('group', { name: 'Local seat credentials' });
+    fireEvent.click(screen.getByRole('button', { name: 'Manage Local Seats' }));
+    await screen.findByRole('group', { name: 'Local Seat Credentials' });
     const fill = () => {
-      fireEvent.change(screen.getByLabelText('Seat label'), {
+      fireEvent.change(screen.getByLabelText('Seat Label'), {
         target: { value: 'Scout' },
       });
-      fireEvent.change(screen.getByLabelText('Primary vault password'), {
+      fireEvent.change(screen.getByLabelText('Primary Vault Password'), {
         target: { value: 'operator-secret' },
       });
-      fireEvent.change(screen.getByLabelText('New seat password'), {
+      fireEvent.change(screen.getByLabelText('New Seat Password'), {
         target: { value: 'seat-secret-1' },
       });
     };
     fill();
-    fireEvent.click(screen.getByRole('button', { name: 'Provision seat' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Provision Seat' }));
     await waitFor(() => expect(lists).toBe(2));
     expect(writes).toHaveLength(1);
 
     const provision = () =>
       screen.getByRole('button', { name: /provision seat/i });
     expect(provision()).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Revoke seat' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Revoke Seat' })).toBeDisabled();
     fireEvent.submit(provision().closest('form')!);
     expect(writes).toHaveLength(1);
 

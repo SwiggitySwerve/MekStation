@@ -54,7 +54,8 @@
         "SupportVehicle",
         "ConventionalFighter",
         "SmallCraft",
-        "BATTLEARMOR"
+        "BATTLEARMOR",
+        "Gun Emplacement"
       ],
       "description": "Type of unit"
     },
@@ -1219,6 +1220,11 @@
               "not": {
                 "$ref": "#/$defs/protoMechUnitType"
               }
+            },
+            {
+              "not": {
+                "$ref": "#/$defs/gunEmplacementUnitType"
+              }
             }
           ]
         },
@@ -1483,6 +1489,30 @@
         },
         "tonnage": { "type": "number", "maximum": 250 }
       }
+    },
+    {
+      "required": ["unitType"],
+      "properties": {
+        "unitType": { "$ref": "#/$defs/gunEmplacementUnitType" },
+        "armor": false,
+        "movement": false,
+        "equipment": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "unitLocation": false,
+              "isDWPMounted": false,
+              "isSquadSupportWeapon": false,
+              "isAPMMounted": false,
+              "shots": false,
+              "size": false
+            }
+          }
+        },
+        "isTurret": { "type": "boolean" },
+        "tonnage": { "type": "number", "maximum": 0 }
+      }
     }
   ],
   "$defs": {
@@ -1582,7 +1612,8 @@
       "enum": ["DropShip", "JumpShip", "WarShip", "Space Station"]
     },
     "infantryUnitType": { "enum": ["Infantry"] },
-    "protoMechUnitType": { "enum": ["ProtoMech"] }
+    "protoMechUnitType": { "enum": ["ProtoMech"] },
+    "gunEmplacementUnitType": { "enum": ["Gun Emplacement"] }
   },
   "allOf": [
     {

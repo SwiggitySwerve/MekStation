@@ -13,6 +13,7 @@ import {
 
 import type { ISoloOperationDesk } from '@/types/campaign/SoloOperations';
 
+import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { Button, Select } from '@/components/ui';
 
 import { buildAssignmentView } from './soloAssignmentModel';
@@ -28,7 +29,6 @@ export function SoloAssignmentPanel({
   busy,
   onAssign,
 }: ISoloAssignmentPanelProps): ReactElement {
-  const headingId = useId();
   const noteId = useId();
   const view = useMemo(() => buildAssignmentView(desk), [desk]);
   const [unitChoice, setUnitChoice] = useState('');
@@ -46,24 +46,30 @@ export function SoloAssignmentPanel({
     if (locked || !unitId || !pilotId) return;
     onAssign(unitId, pilotId);
   };
+  // Nothing can be chosen while blocked, so only the reason is shown.
+  if (view.blocked)
+    return (
+      <CampaignPanel
+        title="Pilot Assignment"
+        data-testid="solo-assignment-panel"
+      >
+        <p role="status" className="text-text-theme-secondary text-sm">
+          {view.blocked}
+        </p>
+      </CampaignPanel>
+    );
+  const incomplete = !unitId || !pilotId;
   return (
-    <section
-      aria-labelledby={headingId}
-      className="border-border-theme bg-surface-base space-y-3 rounded-xl border p-4 shadow-sm"
-      data-testid="solo-assignment-panel"
-    >
-      <h2 id={headingId} className="text-text-theme-primary font-semibold">
-        Pilot Assignment
-      </h2>
+    <CampaignPanel title="Pilot Assignment" data-testid="solo-assignment-panel">
       <form
         aria-describedby={noteId}
-        className="grid items-end gap-3 sm:grid-cols-[1fr_1fr_auto]"
+        className="mb-3 grid items-end gap-3 sm:grid-cols-[1fr_1fr_auto]"
         onSubmit={submit}
       >
         <Select
           label="Unit"
           value={unitId}
-          disabled={locked}
+          disabled={busy}
           onChange={(event) => setUnitChoice(event.target.value)}
           options={[...view.units]}
           placeholder="Choose a unit"
@@ -71,27 +77,25 @@ export function SoloAssignmentPanel({
         <Select
           label="Available Pilot"
           value={pilotId}
-          disabled={locked}
+          disabled={busy}
           onChange={(event) => setPilotChoice(event.target.value)}
           options={[...view.pilots]}
           placeholder="Choose an available pilot"
         />
         <Button
           type="submit"
-          variant="primary"
-          disabled={locked || !unitId || !pilotId}
+          variant="secondary"
+          disabled={busy || incomplete}
+          aria-describedby={incomplete ? noteId : undefined}
           isLoading={busy}
         >
           Assign Pilot
         </Button>
       </form>
-      <p
-        id={noteId}
-        className="text-text-theme-secondary text-xs"
-        role={view.blocked ? 'status' : undefined}
-      >
-        {view.blocked ?? 'The replaced pilot stays on the roster as a reserve.'}
+      <p id={noteId} className="text-text-theme-secondary text-xs">
+        {incomplete ? 'Choose a unit and a pilot. ' : ''}
+        The replaced pilot stays on the roster as a reserve.
       </p>
-    </section>
+    </CampaignPanel>
   );
 }

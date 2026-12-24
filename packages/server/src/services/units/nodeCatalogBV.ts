@@ -5,7 +5,7 @@
  * chunked asynchronous (`getIndexWithBV`) catalog enrichment in
  * `NodeCanonicalUnitService`.
  *
- * - Computes live BV across all seven canonical families via `calculateUnitBV`
+ * - Computes live BV across every family a battle or force can use via `calculateUnitBV`
  *   and family-qualified `getByIdSync`.
  * - Preserves valid `0` BV and emits `undefined` (unavailable) for invalid or
  *   unresolved definitions, overwriting any stale index BV without mutating
@@ -21,7 +21,6 @@ import * as fs from 'fs';
 
 import type { IUnitIndexEntry } from '@/services/core/types';
 import type { IFullUnit } from '@/services/units/CanonicalUnitService';
-import type { UnitFamily, UnitLookupOptions } from '@/types/unit/UnitIndex';
 
 import {
   buildBVReportLookupFromJson,
@@ -31,6 +30,11 @@ import {
   resolveCatalogEntryIdentity,
   resolveExplicitReportPath,
 } from '@/services/units/catalogBVReport';
+import {
+  isLookUpOnlyFamily,
+  type UnitFamily,
+  type UnitLookupOptions,
+} from '@/types/unit/UnitIndex';
 import { calculateUnitBV } from '@/utils/construction/bvAdapter';
 import { getEquipmentDependencyRevision } from '@/utils/construction/equipmentBV/catalogLoader';
 
@@ -188,6 +192,8 @@ export class NodeCatalogBVEnricher {
     generation: number,
     equipmentRevision: number,
   ): { readonly bv: number | undefined; readonly computed: boolean } {
+    // No Battle Value is worked out for these, so their files stay unread.
+    if (isLookUpOnlyFamily(family)) return { bv: undefined, computed: false };
     const identity = resolveCatalogEntryIdentity(entry, family);
     if (
       this.isCurrentLiveGeneration(generation, equipmentRevision) &&

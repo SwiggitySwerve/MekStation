@@ -1,0 +1,55 @@
+{
+  "id": "heavy-gauss-turret-dual-is-level-2",
+  "chassis": "Heavy Gauss Turret",
+  "model": "(Dual)",
+  "unitType": "Gun Emplacement",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "STANDARD",
+  "era": "CLAN_INVASION",
+  "year": 3061,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "isheavygaussrifle",
+      "name": "ISHeavyGaussRifle",
+      "location": "GUNS"
+    },
+    {
+      "id": "isheavygaussrifle",
+      "name": "ISHeavyGaussRifle",
+      "location": "GUNS"
+    },
+    {
+      "id": "isheavygauss-ammo",
+      "name": "ISHeavyGauss Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "isheavygauss-ammo",
+      "name": "ISHeavyGauss Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "isheavygauss-ammo",
+      "name": "ISHeavyGauss Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "isheavygauss-ammo",
+      "name": "ISHeavyGauss Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "isheavygauss-ammo",
+      "name": "ISHeavyGauss Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "isheavygauss-ammo",
+      "name": "ISHeavyGauss Ammo",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "IS Level 2"
+}

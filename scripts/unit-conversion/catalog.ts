@@ -82,7 +82,7 @@ export interface BlkFamily {
   /** Unit types that the run log counts apart from other skipped files. */
   readonly unsupportedUnitTypes?: ReadonlySet<string>;
   /** The unit file name without `.json`; by default `/` and `:` become `-`. */
-  readonly fileName?: (designName: string) => string;
+  readonly fileName?: (designName: string, unit: Unit) => string;
   readonly parity: {
     readonly targets: readonly ParityTarget[];
     /** The manifest field that every target checks. */
@@ -258,7 +258,7 @@ function buildBlkCatalog(family: BlkFamily, options: CatalogOptions): Catalog {
   const fileName =
     family.fileName ?? ((name: string) => name.replace(/[/:]/g, '-'));
   for (const unit of units) {
-    const file = `${fileName(strip(`${unit.chassis} ${unit.model}`))}.json`;
+    const file = `${fileName(strip(`${unit.chassis} ${unit.model}`), unit)}.json`;
     if (files.has(file)) errors.push(`Two designs share the file ${file}`);
     files.set(file, pretty(unit));
     named.push([file, unit]);

@@ -1,5 +1,5 @@
 /**
- * Optional "Between missions" orders on the solo desk. The player picks one
+ * Optional "Between Missions" orders on the solo desk. The player picks one
  * server quote, reviews it and confirms it; only the quote id leaves this
  * panel. Skipping it never blocks deployment, and a choice the fresh desk no
  * longer offers is dropped instead of being sent.
@@ -15,10 +15,10 @@ import {
 
 import type { ISoloOperationDesk } from '@/types/campaign/SoloOperations';
 
+import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { Button, Notice, Select } from '@/components/ui';
-import { formatCostFull } from '@/utils/formatting/gameValueFormatters';
+import { formatCBills } from '@/types/campaign/Money';
 
-import { panelClass } from '../deployment/SoloDeploymentSections';
 import {
   dayOf,
   groupRecoveryQuotes,
@@ -43,8 +43,6 @@ export function SoloRecoveryPanel({
   busy,
   onRecover,
 }: ISoloRecoveryPanelProps): ReactElement | null {
-  const headingId = useId();
-  const hintId = useId();
   const blockedId = useId();
   const selectRef = useRef<HTMLSelectElement>(null);
   const statusRef = useRef<HTMLParagraphElement>(null);
@@ -94,33 +92,23 @@ export function SoloRecoveryPanel({
 
   const message =
     outcome?.kind === 'done'
-      ? `${outcome.title} complete. Date ${dayOf(desk.currentDate)} · balance ${formatCostFull(desk.balance)}.`
+      ? `${outcome.title} complete. Date ${dayOf(desk.currentDate)} · balance ${formatCBills(desk.balance)}.`
       : outcome?.kind === 'unconfirmed' && selected
         ? 'Order not confirmed. It may already be saved. Retry this order safely or reload to check the date and balance.'
         : '';
 
   return (
-    <section
-      aria-labelledby={headingId}
-      aria-describedby={hintId}
-      className={`${panelClass} space-y-3`}
+    <CampaignPanel
+      title="Between Missions"
+      note="Repair, reload, treat injuries or train before the next deployment. You can skip this to deploy as you are."
       data-testid="solo-recovery"
     >
-      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <h2 id={headingId} className="text-text-theme-primary font-semibold">
-          Between missions
-        </h2>
-        <p id={hintId} className="text-text-theme-secondary text-xs">
-          Repair, reload, treat injuries or train before the next deployment.
-          You can skip this to deploy as you are.
-        </p>
-      </div>
       {hasOrders && (
         <form className="space-y-3" onSubmit={submit}>
           <div className="sm:max-w-md">
             <Select
               ref={selectRef}
-              label="Recovery order"
+              label="Recovery Order"
               placeholder="Choose an order…"
               value={selected?.id ?? ''}
               disabled={busy || sending}
@@ -147,7 +135,7 @@ export function SoloRecoveryPanel({
               <div className="flex flex-wrap items-center gap-3">
                 <Button
                   type="submit"
-                  variant="primary"
+                  variant="secondary"
                   className="w-full sm:w-auto"
                   disabled={busy || Boolean(selected.blocked)}
                   isLoading={sending}
@@ -174,11 +162,11 @@ export function SoloRecoveryPanel({
         ref={statusRef}
         tabIndex={-1}
         role="status"
-        className="text-text-theme-primary text-sm empty:sr-only"
+        className="text-text-theme-primary mt-3 text-sm empty:sr-only"
         data-testid="recovery-outcome"
       >
         {message}
       </p>
-    </section>
+    </CampaignPanel>
   );
 }

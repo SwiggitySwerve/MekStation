@@ -1,19 +1,4 @@
-import type { UnitReadiness } from '@/stores/campaign/useCampaignRosterStore';
-
 import type { MissionResult } from './CampaignDashboardPage.types';
-
-export function getReadinessBadge(
-  readiness: UnitReadiness,
-): 'success' | 'warning' | 'red' {
-  switch (readiness) {
-    case 'Ready':
-      return 'success';
-    case 'Damaged':
-      return 'warning';
-    case 'Destroyed':
-      return 'red';
-  }
-}
 
 export function getMissionResultBadge(
   result: MissionResult,

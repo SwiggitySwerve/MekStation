@@ -20,6 +20,8 @@ import Link from 'next/link';
 
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
+import { Notice } from '@/components/ui';
+
 export interface PendingOutcomesBannerProps {
   /** Live snapshot from `useCampaignStore.getPendingOutcomes()`. */
   readonly outcomes: readonly ICombatOutcome[];
@@ -48,39 +50,27 @@ export function PendingOutcomesBanner({
   const errorCount = Object.keys(applyErrors).length;
 
   return (
-    <div
-      className={`mb-6 rounded-lg border px-4 py-3 ${
-        errorCount > 0
-          ? 'border-red-500/40 bg-red-500/10'
-          : 'border-amber-500/40 bg-amber-500/10'
-      }`}
+    <Notice
+      tone={errorCount > 0 ? 'error' : 'warning'}
+      className="mb-6"
       data-testid="pending-outcomes-banner"
-      role="status"
     >
-      <div className="flex items-start justify-between gap-4">
-        <div className="text-text-theme-primary">
-          <p
-            className="text-sm font-semibold"
-            data-testid="pending-outcomes-count"
-          >
-            {outcomes.length} pending battle outcome
-            {outcomes.length === 1 ? '' : 's'} — advance day to apply
-          </p>
-          {errorCount > 0 && (
-            <p
-              className="mt-1 text-xs font-medium text-red-300"
-              data-testid="pending-outcomes-error-count"
-            >
-              {errorCount} outcome{errorCount === 1 ? '' : 's'} failed to apply
-              — see details
-            </p>
-          )}
-          <p className="text-text-theme-secondary mt-1 text-xs">
-            Review individual matches before the day pipeline drains the queue.
-          </p>
-        </div>
-      </div>
-
+      <p className="font-semibold" data-testid="pending-outcomes-count">
+        {outcomes.length} pending battle outcome
+        {outcomes.length === 1 ? '' : 's'} — advance day to apply
+      </p>
+      {errorCount > 0 && (
+        <p
+          className="mt-1 text-xs font-medium text-red-300"
+          data-testid="pending-outcomes-error-count"
+        >
+          {errorCount} outcome{errorCount === 1 ? '' : 's'} failed to apply —
+          see details
+        </p>
+      )}
+      <p className="text-text-theme-secondary mt-1 text-xs">
+        Review individual matches before the day pipeline drains the queue.
+      </p>
       <ul className="mt-3 flex flex-wrap gap-2">
         {outcomes.map((outcome) => {
           const error = applyErrors[outcome.matchId];
@@ -88,6 +78,7 @@ export function PendingOutcomesBanner({
           return (
             <li key={outcome.matchId}>
               <Link
+                prefetch={false}
                 href={`/gameplay/games/${outcome.matchId}/review`}
                 className={`inline-flex min-h-[32px] items-center rounded-md px-3 py-1.5 text-xs font-medium ${
                   isError
@@ -106,6 +97,6 @@ export function PendingOutcomesBanner({
           );
         })}
       </ul>
-    </div>
+    </Notice>
   );
 }

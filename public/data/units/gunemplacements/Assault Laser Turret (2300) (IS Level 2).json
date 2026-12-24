@@ -1,0 +1,60 @@
+{
+  "id": "assault-laser-turret-2300-is-level-2",
+  "chassis": "Assault Laser Turret",
+  "model": "(2300)",
+  "unitType": "Gun Emplacement",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "STANDARD",
+  "era": "AGE_OF_WAR",
+  "year": 2300,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "large-laser",
+      "name": "Large Laser",
+      "location": "GUNS"
+    },
+    {
+      "id": "large-laser",
+      "name": "Large Laser",
+      "location": "GUNS"
+    },
+    {
+      "id": "medium-laser",
+      "name": "Medium Laser",
+      "location": "GUNS"
+    },
+    {
+      "id": "medium-laser",
+      "name": "Medium Laser",
+      "location": "GUNS"
+    },
+    {
+      "id": "medium-laser",
+      "name": "Medium Laser",
+      "location": "GUNS"
+    },
+    {
+      "id": "medium-laser",
+      "name": "Medium Laser",
+      "location": "GUNS"
+    },
+    {
+      "id": "small-laser",
+      "name": "Small Laser",
+      "location": "GUNS"
+    },
+    {
+      "id": "small-laser",
+      "name": "Small Laser",
+      "location": "GUNS"
+    },
+    {
+      "id": "searchlight",
+      "name": "Searchlight",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "IS Level 2"
+}

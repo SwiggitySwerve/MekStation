@@ -1,0 +1,85 @@
+{
+  "id": "improved-atm-12-turret-dual-clan-level-5",
+  "chassis": "Improved ATM/12 Turret",
+  "model": "(Dual)",
+  "unitType": "Gun Emplacement",
+  "techBase": "CLAN",
+  "rulesLevel": "UNOFFICIAL",
+  "era": "CIVIL_WAR",
+  "year": 3070,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "cliatm12",
+      "name": "CLiATM12",
+      "location": "GUNS"
+    },
+    {
+      "id": "cliatm12",
+      "name": "CLiATM12",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-iatm-12-er",
+      "name": "Clan Ammo iATM-12 ER",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-iatm-12",
+      "name": "Clan Ammo iATM-12",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-iatm-12-he",
+      "name": "Clan Ammo iATM-12 HE",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-iatm-12-er",
+      "name": "Clan Ammo iATM-12 ER",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-iatm-12",
+      "name": "Clan Ammo iATM-12",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-iatm-12-he",
+      "name": "Clan Ammo iATM-12 HE",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-iatm-12-er",
+      "name": "Clan Ammo iATM-12 ER",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-iatm-12",
+      "name": "Clan Ammo iATM-12",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-iatm-12-he",
+      "name": "Clan Ammo iATM-12 HE",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-iatm-12-er",
+      "name": "Clan Ammo iATM-12 ER",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-iatm-12",
+      "name": "Clan Ammo iATM-12",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-iatm-12-he",
+      "name": "Clan Ammo iATM-12 HE",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "Clan Level 5"
+}

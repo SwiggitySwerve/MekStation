@@ -1,0 +1,110 @@
+{
+  "id": "heavy-missile-turret-3039-is-level-2",
+  "chassis": "Heavy Missile Turret",
+  "model": "(3039)",
+  "unitType": "Gun Emplacement",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "STANDARD",
+  "era": "SUCCESSION_WARS",
+  "year": 3039,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "lrm-5",
+      "name": "LRM 5",
+      "location": "GUNS"
+    },
+    {
+      "id": "isartemisiv",
+      "name": "ISArtemisIV",
+      "location": "GUNS"
+    },
+    {
+      "id": "lrm-5",
+      "name": "LRM 5",
+      "location": "GUNS"
+    },
+    {
+      "id": "isartemisiv",
+      "name": "ISArtemisIV",
+      "location": "GUNS"
+    },
+    {
+      "id": "lrm-10",
+      "name": "LRM 10",
+      "location": "GUNS"
+    },
+    {
+      "id": "isartemisiv",
+      "name": "ISArtemisIV",
+      "location": "GUNS"
+    },
+    {
+      "id": "lrm-10",
+      "name": "LRM 10",
+      "location": "GUNS"
+    },
+    {
+      "id": "isartemisiv",
+      "name": "ISArtemisIV",
+      "location": "GUNS"
+    },
+    {
+      "id": "machine-gun",
+      "name": "Machine Gun",
+      "location": "GUNS"
+    },
+    {
+      "id": "machine-gun",
+      "name": "Machine Gun",
+      "location": "GUNS"
+    },
+    {
+      "id": "searchlight",
+      "name": "Searchlight",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-mg-full",
+      "name": "IS Ammo MG - Full",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-lrm-5-artemis-capable",
+      "name": "IS Ammo LRM-5 Artemis-capable",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-lrm-5-artemis-capable",
+      "name": "IS Ammo LRM-5 Artemis-capable",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-lrm-5-artemis-capable",
+      "name": "IS Ammo LRM-5 Artemis-capable",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-lrm-10-artemis-capable",
+      "name": "IS Ammo LRM-10 Artemis-capable",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-lrm-10-artemis-capable",
+      "name": "IS Ammo LRM-10 Artemis-capable",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-lrm-10-artemis-capable",
+      "name": "IS Ammo LRM-10 Artemis-capable",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-lrm-10-artemis-capable",
+      "name": "IS Ammo LRM-10 Artemis-capable",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "IS Level 2"
+}

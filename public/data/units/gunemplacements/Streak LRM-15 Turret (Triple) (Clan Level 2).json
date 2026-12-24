@@ -1,0 +1,60 @@
+{
+  "id": "streak-lrm-15-turret-triple-clan-level-2",
+  "chassis": "Streak LRM/15 Turret",
+  "model": "(Triple)",
+  "unitType": "Gun Emplacement",
+  "techBase": "CLAN",
+  "rulesLevel": "STANDARD",
+  "era": "DARK_AGE",
+  "year": 3088,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "clstreaklrm15",
+      "name": "CLStreakLRM15",
+      "location": "GUNS"
+    },
+    {
+      "id": "clstreaklrm15",
+      "name": "CLStreakLRM15",
+      "location": "GUNS"
+    },
+    {
+      "id": "clstreaklrm15",
+      "name": "CLStreakLRM15",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-streak-lrm-15-ammo",
+      "name": "Clan Streak LRM 15 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-streak-lrm-15-ammo",
+      "name": "Clan Streak LRM 15 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-streak-lrm-15-ammo",
+      "name": "Clan Streak LRM 15 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-streak-lrm-15-ammo",
+      "name": "Clan Streak LRM 15 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-streak-lrm-15-ammo",
+      "name": "Clan Streak LRM 15 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-streak-lrm-15-ammo",
+      "name": "Clan Streak LRM 15 Ammo",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "Clan Level 2"
+}

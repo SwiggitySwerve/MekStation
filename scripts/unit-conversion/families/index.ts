@@ -5,6 +5,7 @@ import { aerospaceFamily } from './aerospace';
 import { battlearmorFamily } from './battlearmor';
 import { battlemechFamily } from './battlemech';
 import { capitalFamily } from './capital';
+import { gunEmplacementFamily } from './gunemplacement';
 import { infantryFamily } from './infantry';
 import { protomechFamily } from './protomech';
 import { vehicleFamily } from './vehicle';
@@ -14,6 +15,7 @@ export const FAMILIES: readonly Family[] = [
   battlearmorFamily,
   battlemechFamily,
   capitalFamily,
+  gunEmplacementFamily,
   infantryFamily,
   protomechFamily,
   vehicleFamily,

@@ -7,8 +7,7 @@ import React, { useState } from 'react';
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IPrisonerDecision } from '@/types/campaign/Prisoner';
 
-import { Button } from '@/components/ui';
-import { Dialog } from '@/components/ui/Dialog';
+import { Button, ConfirmDialog } from '@/components/ui';
 import { EVENT_RESPONSES } from '@/lib/campaign/events/prisoner/eventResponses';
 import { MAJOR_EVENT_DEFINITIONS } from '@/lib/campaign/events/prisoner/majorEventDefinitions';
 import { MINOR_EVENT_DEFINITIONS } from '@/lib/campaign/events/prisoner/minorEventDefinitions';
@@ -109,9 +108,7 @@ export function PrisonerMatter({
         {answers.map((answer) => (
           <li key={answer.id} className="flex flex-wrap items-center gap-2">
             {!guest && (
-              <Button size="sm" onClick={() => choose(answer)}>
-                {answer.label}
-              </Button>
+              <Button onClick={() => choose(answer)}>{answer.label}</Button>
             )}
             <span className="text-text-theme-secondary text-xs">
               {guest ? `${answer.label}: ${answer.terms}` : answer.terms}
@@ -119,29 +116,18 @@ export function PrisonerMatter({
           </li>
         ))}
       </ul>
-      <Dialog
+      <ConfirmDialog
         isOpen={executing !== null}
-        onClose={() => setExecuting(null)}
         title="Execute Prisoners"
-        footer={
-          <>
-            <Button onClick={() => setExecuting(null)}>Cancel</Button>
-            <Button
-              variant="primary"
-              onClick={() => {
-                if (executing) onAnswer(executing.id);
-                setExecuting(null);
-              }}
-            >
-              Confirm Execution
-            </Button>
-          </>
-        }
+        confirmLabel="Confirm Execution"
+        onCancel={() => setExecuting(null)}
+        onConfirm={() => {
+          if (executing) onAnswer(executing.id);
+          setExecuting(null);
+        }}
       >
-        <p className="text-text-theme-secondary text-sm">
-          {executing?.terms} This cannot be undone.
-        </p>
-      </Dialog>
+        {executing?.terms} This cannot be undone.
+      </ConfirmDialog>
     </div>
   );
 }

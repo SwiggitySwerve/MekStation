@@ -30,6 +30,7 @@ jest.mock('next/router', () => ({
   }),
 }));
 jest.mock('@/components/ui', () => ({
+  Notice: jest.requireActual('@/components/ui/Notice').Notice,
   PageLayout: ({
     title,
     headerContent,
@@ -98,14 +99,6 @@ jest.mock(
 jest.mock(
   '@/pages-modules/gameplay/campaigns/dashboard/PendingOutcomesBanner',
   () => ({ PendingOutcomesBanner: () => <div /> }),
-);
-jest.mock(
-  '@/pages-modules/gameplay/campaigns/dashboard/CampaignDashboardPage.cards',
-  () => ({
-    CampaignInformationCard: () => <div />,
-    CampaignMissionHistoryCard: () => <div />,
-    CampaignQuickActionsCard: () => <div />,
-  }),
 );
 jest.mock(
   '@/pages-modules/gameplay/campaigns/dashboard/CampaignDashboardPage.hooks',

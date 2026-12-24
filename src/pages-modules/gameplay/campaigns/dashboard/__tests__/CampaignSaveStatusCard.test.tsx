@@ -488,7 +488,7 @@ describe('CampaignSaveStatusCard single derived badge', () => {
     });
     render(<CampaignSaveStatusCard />);
     expect(screen.getByTestId('campaign-flush-skipped')).toHaveTextContent(
-      'Too large to save when closing. Use Save now.',
+      'Too large to save when closing. Use Save Now.',
     );
   });
 });
@@ -626,7 +626,7 @@ describe('CampaignSaveStatusCard pending-write conflict', () => {
       screen.getByRole('heading', { name: 'Campaign Save' }),
     ).toHaveAttribute('id', 'campaign-save-status');
     expect(
-      screen.queryByRole('button', { name: 'Save now' }),
+      screen.queryByRole('button', { name: 'Save Now' }),
     ).not.toBeInTheDocument();
     expect(
       screen.queryByTestId('campaign-flush-skipped'),

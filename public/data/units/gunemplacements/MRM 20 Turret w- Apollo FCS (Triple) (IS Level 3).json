@@ -1,0 +1,75 @@
+{
+  "id": "mrm-20-turret-w-apollo-fcs-triple-is-level-3",
+  "chassis": "MRM 20 Turret w/ Apollo FCS",
+  "model": "(Triple)",
+  "unitType": "Gun Emplacement",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "ADVANCED",
+  "era": "CIVIL_WAR",
+  "year": 3071,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "mrm-20",
+      "name": "MRM 20",
+      "location": "GUNS"
+    },
+    {
+      "id": "isapollo",
+      "name": "ISApollo",
+      "location": "GUNS"
+    },
+    {
+      "id": "mrm-20",
+      "name": "MRM 20",
+      "location": "GUNS"
+    },
+    {
+      "id": "isapollo",
+      "name": "ISApollo",
+      "location": "GUNS"
+    },
+    {
+      "id": "mrm-20",
+      "name": "MRM 20",
+      "location": "GUNS"
+    },
+    {
+      "id": "isapollo",
+      "name": "ISApollo",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-mrm-20-ammo",
+      "name": "IS MRM 20 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-mrm-20-ammo",
+      "name": "IS MRM 20 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-mrm-20-ammo",
+      "name": "IS MRM 20 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-mrm-20-ammo",
+      "name": "IS MRM 20 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-mrm-20-ammo",
+      "name": "IS MRM 20 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-mrm-20-ammo",
+      "name": "IS MRM 20 Ammo",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "IS Level 3"
+}

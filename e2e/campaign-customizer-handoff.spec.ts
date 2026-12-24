@@ -606,7 +606,7 @@ test.describe('campaign customizer handoff @campaign @customizer', () => {
     await page.reload();
     const row = page.locator('[data-testid^="mech-bay-row-"]').first();
     await expect(row).toBeVisible();
-    const heading = row.locator('h3');
+    const heading = row.locator('h3 [data-unit-ref]');
     await expect(heading).toHaveAttribute('data-unit-source', 'custom');
     await expect(heading).toHaveAttribute('data-unit-ref', savedId);
     await expect(heading).toHaveText(savedName);
@@ -638,7 +638,7 @@ test.describe('campaign customizer handoff @campaign @customizer', () => {
     ).toBeVisible();
     const unresolvedHeading = page
       .getByTestId(`mech-bay-row-${instanceId}`)
-      .locator('h3');
+      .locator('h3 [data-unit-ref]');
     await expect(unresolvedHeading).toHaveAttribute(
       'data-unit-source',
       'custom',

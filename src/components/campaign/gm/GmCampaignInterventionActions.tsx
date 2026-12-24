@@ -1,10 +1,10 @@
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
 
 import type { Transaction } from '@/types/campaign/Transaction';
 import type { IStarSystem } from '@/types/starmap/StarSystem';
 
 import { StarSystemSearch } from '@/components/campaign/StarSystemSearch';
-import { Button, Input, Select } from '@/components/ui';
+import { Button, Input, Notice, Select } from '@/components/ui';
 
 import type {
   GmRecordFixType,
@@ -147,6 +147,15 @@ export function GmCampaignInterventionActions({
   const tripDays = destination && tripDaysTo(destination.id);
   const [reason, setReason] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const reasonId = useId();
+  // Why Approve is off: said beside the buttons.
+  const approveRefusal = canApprove
+    ? null
+    : !canGenerate
+      ? 'Applying the approved correction...'
+      : canTakeManualControl
+        ? 'This preview conflicts with the campaign. Take manual control or change the inputs.'
+        : 'Preview a correction to approve it.';
 
   const edit = (apply: () => void): void => {
     apply();
@@ -302,7 +311,6 @@ export function GmCampaignInterventionActions({
             {destination ? (
               <Button
                 variant="ghost"
-                size="sm"
                 onClick={() => edit(() => setDestinationId(''))}
                 data-testid="gm-ledger-stay"
               >
@@ -333,59 +341,51 @@ export function GmCampaignInterventionActions({
           data-testid="gm-ledger-reason"
         />
       </div>
-      {error ? (
+      <Notice className="w-full" data-testid="gm-ledger-input-error">
+        {error}
+      </Notice>
+      {approveRefusal && (
         <p
-          role="alert"
-          className="w-full text-sm text-amber-300"
-          data-testid="gm-ledger-input-error"
+          id={reasonId}
+          className="text-text-theme-secondary w-full text-right text-sm"
         >
-          {error}
+          {approveRefusal}
         </p>
-      ) : null}
-      {/* Exactly ONE filled primary per state (doctrine / re-audit VD-02):
-          before a preview exists, generating one is the decisive act; once a
-          preview is ready (or requires takeover), the resolution action takes
-          the filled treatment and the generator demotes to secondary. Dark
-          text on the amber/emerald fills keeps the labels >= 4.5:1
-          (re-audit A11Y-R3 — white-on-amber measured ~2:1). */}
-      <Button
-        type="button"
-        variant={canApprove || canTakeManualControl ? 'secondary' : 'primary'}
-        className={
-          canApprove || canTakeManualControl
-            ? ''
-            : '!text-text-theme-primary font-bold'
-        }
-        onClick={handleGenerateCorrection}
-        disabled={!canGenerate}
-        data-testid="gm-ledger-preview-btn"
-      >
-        Generate correction
-      </Button>
-      <Button
-        type="button"
-        variant={canApprove ? 'primary' : 'secondary'}
-        className={canApprove ? '!text-text-theme-primary font-bold' : ''}
-        onClick={onApprove}
-        disabled={!canApprove}
-        data-testid="gm-ledger-approve-btn"
-      >
-        Approve cascade
-      </Button>
-      {/* Destructive takeover is deliberately LOW-salience: outline styling,
-          separated to the row's end — never a third filled CTA competing with
-          the happy path (re-audit IS-03). */}
-      {canTakeManualControl ? (
+      )}
+      <div className="flex w-full flex-wrap justify-end gap-2">
+        {canTakeManualControl ? (
+          <Button
+            type="button"
+            variant="danger"
+            className="mr-auto"
+            onClick={onManualTakeover}
+            data-testid="gm-ledger-manual-btn"
+          >
+            Take Manual Control
+          </Button>
+        ) : null}
+        {/* One primary per state: preview first, then the resolution. */}
         <Button
           type="button"
-          variant="ghost"
-          className="ml-auto border border-red-500/60 !text-red-300 hover:!bg-red-950/40"
-          onClick={onManualTakeover}
-          data-testid="gm-ledger-manual-btn"
+          variant={canApprove || canTakeManualControl ? 'secondary' : 'primary'}
+          onClick={handleGenerateCorrection}
+          disabled={!canGenerate}
+          aria-describedby={canGenerate ? undefined : reasonId}
+          data-testid="gm-ledger-preview-btn"
         >
-          Take manual control
+          Preview Correction
         </Button>
-      ) : null}
+        <Button
+          type="button"
+          variant={canApprove ? 'primary' : 'secondary'}
+          onClick={onApprove}
+          disabled={!canApprove}
+          aria-describedby={canApprove ? undefined : reasonId}
+          data-testid="gm-ledger-approve-btn"
+        >
+          Approve Correction
+        </Button>
+      </div>
     </div>
   );
 }

@@ -9,7 +9,7 @@ import type {
   ISoloRosterUnit,
 } from '@/types/campaign/SoloOperations';
 
-import { Button, Input, Select } from '@/components/ui';
+import { Button, Checkbox, Input, Select } from '@/components/ui';
 import { WIZARD_REPRESENTATIVE_UNITS } from '@/lib/campaign/wizard/representativeUnits';
 import { TerrainPreset } from '@/types/encounter';
 
@@ -28,7 +28,7 @@ import {
   turnLimitError,
   type SoloPrepareInput,
 } from './soloDeploymentModel';
-import { OfferTerms, subPanelClass } from './SoloDeploymentSections';
+import { OfferTerms } from './SoloDeploymentSections';
 
 export interface ISoloDeploymentFormProps {
   readonly desk: ISoloOperationDesk;
@@ -70,28 +70,27 @@ function UnitChoice({
   const variant = variantSuffix(unitName, chassisVariant);
   return (
     <li>
-      <label className={choiceClass}>
-        <input
-          type="checkbox"
-          className={controlClass}
-          checked={checked}
-          disabled={unit.status === 'blocked'}
-          onChange={onToggle}
-          aria-describedby={unit.reasons.length ? reasonsId : undefined}
-          data-testid={`solo-deploy-unit-${unitId}`}
-        />
-        <span className="flex flex-wrap gap-x-3 text-sm">
-          <span className="text-text-theme-primary font-medium">
-            {variant ? `${unitName} ${variant}` : unitName}
+      <Checkbox
+        className="border-border-theme-subtle hover:border-border-theme flex min-h-[44px] flex-col justify-center rounded-lg border px-3 py-1"
+        checked={checked}
+        disabled={unit.status === 'blocked'}
+        onChange={onToggle}
+        aria-describedby={unit.reasons.length ? reasonsId : undefined}
+        data-testid={`solo-deploy-unit-${unitId}`}
+        label={
+          <span className="flex flex-wrap gap-x-3">
+            <span className="font-medium">
+              {variant ? `${unitName} ${variant}` : unitName}
+            </span>
+            <span className="sr-only">, </span>
+            <span className="text-text-theme-secondary">{pilotName}</span>
+            <span className="sr-only">, </span>
+            <span className="text-text-theme-muted">
+              {READINESS_LABEL[unit.status]}
+            </span>
           </span>
-          <span className="sr-only">, </span>
-          <span className="text-text-theme-secondary">{pilotName}</span>
-          <span className="sr-only">, </span>
-          <span className="text-text-theme-muted">
-            {READINESS_LABEL[unit.status]}
-          </span>
-        </span>
-      </label>
+        }
+      />
       {unit.reasons.length > 0 && (
         <ul id={reasonsId} className="mt-1 ml-10 space-y-0.5 text-xs">
           {unit.reasons.map((reason) => (
@@ -117,8 +116,9 @@ export function SoloDeploymentForm({
   busy,
   onPrepare,
 }: ISoloDeploymentFormProps): ReactElement {
-  const headingId = useId();
   const selectionErrorId = useId();
+  const noUnitsId = useId();
+  const blockerId = useId();
   const firstForce =
     desk.forces.find((force) => force.unitIds.length > 0) ?? desk.forces[0];
   const [offerId, setOfferId] = useState(desk.offers[0]?.id ?? '');
@@ -150,9 +150,25 @@ export function SoloDeploymentForm({
     opponentRef,
   });
 
+  // Why the proposal cannot be reviewed. The unit messages are already on the
+  // page; only a cause named nowhere near the button gets its own line.
+  const blocker =
+    !offerId || !forceId
+      ? 'Choose a contract and a force.'
+      : radiusMessage || turnMessage
+        ? `Correct the ${radiusMessage ? 'map radius' : 'turn limit'} above.`
+        : undefined;
+  const reasonId = blocker
+    ? blockerId
+    : selectionMessage
+      ? selectionErrorId
+      : rosterUnitIds.length === 0
+        ? noUnitsId
+        : undefined;
+
   if (desk.offers.length === 0)
     return (
-      <p className="text-text-theme-secondary mt-3 text-sm">
+      <p className="text-text-theme-secondary text-sm">
         No contracts are on offer.
       </p>
     );
@@ -179,18 +195,11 @@ export function SoloDeploymentForm({
 
   return (
     <form
-      aria-labelledby={headingId}
+      aria-label="Prepare Deployment"
       onSubmit={submit}
-      className="mt-3 space-y-5"
+      className="space-y-5"
       data-testid="solo-deploy-form"
     >
-      <h3
-        id={headingId}
-        className="text-text-theme-primary text-sm font-semibold"
-      >
-        Prepare deployment
-      </h3>
-
       <div className="grid gap-4 lg:grid-cols-2">
         <fieldset className={fieldsetClass}>
           <legend className={legendClass}>Contract</legend>
@@ -219,10 +228,10 @@ export function SoloDeploymentForm({
             ))}
           </ul>
         </fieldset>
-        {offer && <OfferTerms offer={offer} />}
+        {offer && <OfferTerms offer={offer} chosen />}
       </div>
 
-      <div className={subPanelClass}>
+      <div>
         <Select
           label="Force"
           value={forceId}
@@ -237,7 +246,7 @@ export function SoloDeploymentForm({
           className={`${fieldsetClass} mt-4`}
           aria-describedby={selectionMessage ? selectionErrorId : undefined}
         >
-          <legend className={legendClass}>Units to deploy</legend>
+          <legend className={legendClass}>Units to Deploy</legend>
           {candidates.length === 0 ? (
             <p className="text-text-theme-secondary text-sm">
               This force has no units.
@@ -256,7 +265,7 @@ export function SoloDeploymentForm({
             </ul>
           )}
           {rosterUnitIds.length === 0 && (
-            <p className="text-text-theme-secondary text-sm">
+            <p id={noUnitsId} className="text-text-theme-secondary text-sm">
               Choose at least one ready unit.
             </p>
           )}
@@ -268,7 +277,7 @@ export function SoloDeploymentForm({
         </fieldset>
       </div>
 
-      <div className={`${subPanelClass} grid gap-4 sm:grid-cols-2`}>
+      <div className="grid gap-4 sm:grid-cols-2">
         <Select
           label="Terrain"
           value={terrain}
@@ -282,7 +291,7 @@ export function SoloDeploymentForm({
           options={opponentOptions}
         />
         <Input
-          label="Map radius (hexes)"
+          label="Map Radius (Hexes)"
           type="number"
           inputMode="numeric"
           min={1}
@@ -293,7 +302,7 @@ export function SoloDeploymentForm({
           error={radiusMessage ?? undefined}
         />
         <Input
-          label="Turn limit"
+          label="Turn Limit"
           type="number"
           inputMode="numeric"
           min={1}
@@ -305,15 +314,23 @@ export function SoloDeploymentForm({
         />
       </div>
 
-      <Button
-        type="submit"
-        variant="primary"
-        disabled={busy || !input}
-        isLoading={busy}
-        data-testid="solo-deploy-prepare"
-      >
-        Review deployment
-      </Button>
+      <div className="flex flex-wrap items-center gap-3">
+        <Button
+          type="submit"
+          variant="primary"
+          disabled={busy || !input}
+          isLoading={busy}
+          aria-describedby={input ? undefined : reasonId}
+          data-testid="solo-deploy-prepare"
+        >
+          Review Deployment
+        </Button>
+        {blocker && (
+          <p id={blockerId} className="text-text-theme-secondary text-sm">
+            {blocker}
+          </p>
+        )}
+      </div>
     </form>
   );
 }

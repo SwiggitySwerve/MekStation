@@ -1,0 +1,35 @@
+{
+  "id": "mrm-30-turret-w-apollo-fcs-single-is-level-3",
+  "chassis": "MRM 30 Turret w/ Apollo FCS",
+  "model": "(Single)",
+  "unitType": "Gun Emplacement",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "ADVANCED",
+  "era": "CIVIL_WAR",
+  "year": 3071,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "mrm-30",
+      "name": "MRM 30",
+      "location": "GUNS"
+    },
+    {
+      "id": "isapollo",
+      "name": "ISApollo",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-mrm-30-ammo",
+      "name": "IS MRM 30 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-mrm-30-ammo",
+      "name": "IS MRM 30 Ammo",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "IS Level 3"
+}

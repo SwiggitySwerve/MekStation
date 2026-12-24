@@ -1,0 +1,75 @@
+{
+  "id": "mml-9-turret-w-artemis-iv-triple-is-level-5",
+  "chassis": "MML/9 Turret (w/ Artemis IV)",
+  "model": "(Triple)",
+  "unitType": "Gun Emplacement",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "UNOFFICIAL",
+  "era": "CLAN_INVASION",
+  "year": 3058,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "ismml9",
+      "name": "ISMML9",
+      "location": "GUNS"
+    },
+    {
+      "id": "isartemisiv",
+      "name": "ISArtemisIV",
+      "location": "GUNS"
+    },
+    {
+      "id": "ismml9",
+      "name": "ISMML9",
+      "location": "GUNS"
+    },
+    {
+      "id": "isartemisiv",
+      "name": "ISArtemisIV",
+      "location": "GUNS"
+    },
+    {
+      "id": "ismml9",
+      "name": "ISMML9",
+      "location": "GUNS"
+    },
+    {
+      "id": "isartemisiv",
+      "name": "ISArtemisIV",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-mml-9-lrm-artemis-capable",
+      "name": "IS Ammo MML-9 LRM Artemis-capable",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-mml-9-srm-artemis-capable",
+      "name": "IS Ammo MML-9 SRM Artemis-capable",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-mml-9-lrm-artemis-capable",
+      "name": "IS Ammo MML-9 LRM Artemis-capable",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-mml-9-srm-artemis-capable",
+      "name": "IS Ammo MML-9 SRM Artemis-capable",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-mml-9-lrm-artemis-capable",
+      "name": "IS Ammo MML-9 LRM Artemis-capable",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-mml-9-srm-artemis-capable",
+      "name": "IS Ammo MML-9 SRM Artemis-capable",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "IS Level 5"
+}

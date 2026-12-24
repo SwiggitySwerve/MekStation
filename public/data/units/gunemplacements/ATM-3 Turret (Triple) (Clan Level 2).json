@@ -1,0 +1,120 @@
+{
+  "id": "atm-3-turret-triple-clan-level-2",
+  "chassis": "ATM/3 Turret",
+  "model": "(Triple)",
+  "unitType": "Gun Emplacement",
+  "techBase": "CLAN",
+  "rulesLevel": "STANDARD",
+  "era": "SUCCESSION_WARS",
+  "year": 3049,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "clatm3",
+      "name": "CLATM3",
+      "location": "GUNS"
+    },
+    {
+      "id": "clatm3",
+      "name": "CLATM3",
+      "location": "GUNS"
+    },
+    {
+      "id": "clatm3",
+      "name": "CLATM3",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-atm-3-er",
+      "name": "Clan Ammo ATM-3 ER",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-atm-3",
+      "name": "Clan Ammo ATM-3",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-atm-3-he",
+      "name": "Clan Ammo ATM-3 HE",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-atm-3-er",
+      "name": "Clan Ammo ATM-3 ER",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-atm-3",
+      "name": "Clan Ammo ATM-3",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-atm-3-he",
+      "name": "Clan Ammo ATM-3 HE",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-atm-3-er",
+      "name": "Clan Ammo ATM-3 ER",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-atm-3",
+      "name": "Clan Ammo ATM-3",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-atm-3-he",
+      "name": "Clan Ammo ATM-3 HE",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-atm-3-er",
+      "name": "Clan Ammo ATM-3 ER",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-atm-3",
+      "name": "Clan Ammo ATM-3",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-atm-3-he",
+      "name": "Clan Ammo ATM-3 HE",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-atm-3-er",
+      "name": "Clan Ammo ATM-3 ER",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-atm-3",
+      "name": "Clan Ammo ATM-3",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-atm-3-he",
+      "name": "Clan Ammo ATM-3 HE",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-atm-3-er",
+      "name": "Clan Ammo ATM-3 ER",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-atm-3",
+      "name": "Clan Ammo ATM-3",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-atm-3-he",
+      "name": "Clan Ammo ATM-3 HE",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "Clan Level 2"
+}

@@ -1,0 +1,20 @@
+{
+  "id": "watchdog-ecm-bunker-clan-level-3",
+  "chassis": "Watchdog ECM Bunker",
+  "model": "",
+  "unitType": "Gun Emplacement",
+  "techBase": "CLAN",
+  "rulesLevel": "ADVANCED",
+  "era": "CIVIL_WAR",
+  "year": 3080,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "watchdogecmsuite",
+      "name": "WatchdogECMSuite",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "Clan Level 3"
+}

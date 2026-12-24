@@ -70,7 +70,7 @@ test.describe('Solo campaign operations @campaign', () => {
     const reviewed = await stage(page, initial, initial.units[0].unit.unitId);
     const editor = await context.newPage();
     expect(await openCompany(editor, initial.campaignId)).toEqual(reviewed);
-    await button(editor, 'Edit battle rules').click();
+    await button(editor, 'Edit Battle Rules').click();
     await editor.getByRole('button', { name: /^Reset Ranged penalty/ }).click();
     const inherited = editor.getByRole('radio', {
       name: '+1 (default)',
@@ -84,22 +84,22 @@ test.describe('Solo campaign operations @campaign', () => {
     await expect(
       editor.getByRole('radio', { name: '0', exact: true }),
     ).toBeChecked();
-    await button(editor, 'Reset all choices').click();
-    await button(editor, 'Keep changes').click();
-    await expect(button(editor, 'Reset all choices')).toBeFocused();
-    await button(editor, 'Cancel rule changes').click();
+    await button(editor, 'Reset All Choices').click();
+    await button(editor, 'Keep Changes').click();
+    await expect(button(editor, 'Reset All Choices')).toBeFocused();
+    await button(editor, 'Cancel Rule Changes').click();
     const updated = await resetRules(editor);
     expect(updated.operation?.kind).toBe('review');
     const refreshed = await after(page, 'Desk', async () => {
-      const response = await command(page, 'Launch', 'Launch battle', 409);
+      const response = await command(page, 'Launch', 'Launch Battle', 409);
       expect(response.code).toBe('STALE_REVIEW');
     });
     expect(refreshed.desk).toEqual(updated);
-    await expect(summary(page, 'Rules for this battle')).toContainText(
+    await expect(summary(page, 'Rules for This Battle')).toContainText(
       'Using defaults',
     );
     await expect(page.getByTestId('solo-battle-board')).toHaveCount(0);
-    const { desk } = await command(page, 'Cancel', 'Cancel deployment');
+    const { desk } = await command(page, 'Cancel', 'Cancel Deployment');
     expect(desk.operation).toBeNull();
     expect(desk.missions).toEqual(initial.missions);
     expect(desk.pilots).toEqual(initial.pilots);
@@ -138,7 +138,7 @@ async function checkSoloHistory(page: Page, layout: 'desktop' | 'phone') {
 
 async function checkFrozenRules(page: Page, expected: string) {
   await openBattleDetails(page, 'Campaign');
-  await expect(summary(page, 'Rules frozen for this battle')).toContainText(
+  await expect(summary(page, 'Rules Frozen for This Battle')).toContainText(
     expected,
   );
   await expect(button(page, 'Return to campaign')).toBeEnabled();
@@ -248,7 +248,7 @@ async function journey(page: Page, desk: IDesk) {
   );
   const reset = await resetRules(reopened);
   expect(reset.operation).toEqual(playing.operation);
-  const resumed = await command(reopened, 'Battle', 'Resume battle');
+  const resumed = await command(reopened, 'Battle', 'Resume Battle');
   expect(resumed.battle).toEqual(mid);
   await checkFrozenRules(reopened, 'Stack');
   const final = await finish(reopened);
@@ -273,23 +273,23 @@ async function journey(page: Page, desk: IDesk) {
   await assertPreviewAccessibility(next);
   let updated = settled;
   if (updated.head.kind === 'head') {
-    await button(next, 'Edit battle rules').click();
+    await button(next, 'Edit Battle Rules').click();
     await expect(
-      next.getByRole('combobox', { name: 'Saved presets' }),
+      next.getByRole('combobox', { name: 'Saved Presets' }),
     ).toHaveValue('Valley rules');
-    await button(next, 'Apply preset').click();
+    await button(next, 'Apply Preset').click();
     await expect(
       next.getByRole('list', { name: 'Differences' }).getByRole('listitem'),
     ).toHaveCount(2);
-    await button(next, 'Apply to draft').click();
+    await button(next, 'Apply to Draft').click();
     await expect(
       next.getByRole('radio', { name: 'Stack', exact: true }),
     ).toBeChecked();
-    await button(next, 'Delete preset').click();
+    await button(next, 'Delete Preset').click();
     await button(next, 'Delete').click();
     await expect(next.getByText('No saved presets yet.')).toBeVisible();
-    await button(next, 'Cancel rule changes').click();
-    await expect(summary(next, 'Saved rules for future battles')).toContainText(
+    await button(next, 'Cancel Rule Changes').click();
+    await expect(summary(next, 'Saved Rules for Future Battles')).toContainText(
       'Using defaults',
     );
     const assignment = summary(next, 'Pilot Assignment');
@@ -302,7 +302,7 @@ async function journey(page: Page, desk: IDesk) {
     updated = (await command(next, 'AssignPilot', 'Assign Pilot')).desk;
     expect(updated.units[0].unit.pilotId).toBe(desk.pilots[2].pilotId);
   }
-  const recordedMission = summary(next, 'Mission history')
+  const recordedMission = summary(next, 'Mission History')
     .getByRole('listitem')
     .filter({ has: next.getByRole('button', { name: /Replay / }) })
     .first();
@@ -411,7 +411,7 @@ async function checkDesktopBoardFits(page: Page) {
     }
   }
   await expect(
-    page.getByRole('heading', { name: 'Campaign battle', level: 1 }),
+    page.getByRole('heading', { name: 'Campaign Battle', level: 1 }),
   ).toBeAttached();
   await expect(page.getByTestId('battle-rules-summary')).toHaveCount(0);
   await page.setViewportSize(originalSize);

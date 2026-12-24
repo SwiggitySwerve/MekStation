@@ -6,15 +6,7 @@ import {
   type ReactNode,
 } from 'react';
 
-const focusRing =
-  'focus-visible:ring-text-theme-primary focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-surface-deep focus-visible:outline-none';
-
-export const actionButtonClass = `bg-surface-raised hover:bg-border-theme border-border-theme text-text-theme-secondary inline-flex min-h-[44px] items-center justify-center rounded-lg border px-4 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-70 ${focusRing}`;
-
-export const fieldClass =
-  'bg-surface-base text-text-theme-primary border-border-theme aria-[invalid=true]:border-red-500 min-h-[44px] w-full rounded-lg border px-3 text-sm disabled:cursor-not-allowed disabled:opacity-70';
-
-const confirmClass = `inline-flex min-h-[44px] items-center justify-center rounded-lg border border-transparent px-4 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-70 ${focusRing}`;
+import { Button } from '@/components/ui';
 
 export interface IConfirmStripProps {
   readonly title: string;
@@ -65,22 +57,22 @@ export function ConfirmStrip({
       </p>
       <div className="text-text-theme-secondary mt-1 text-sm">{children}</div>
       <div className="mt-3 flex flex-wrap gap-2">
-        <button
+        <Button
           ref={cancelRef}
           type="button"
+          variant="ghost"
           onClick={onCancel}
-          className={actionButtonClass}
         >
           {cancelLabel}
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
+          variant={danger ? 'danger' : 'primary'}
           disabled={disabled}
           onClick={onConfirm}
-          className={`${confirmClass} ${danger ? 'bg-red-600 text-white hover:bg-red-500' : 'bg-accent hover:bg-accent-hover text-on-accent'}`}
         >
           {confirmLabel}
-        </button>
+        </Button>
       </div>
     </div>
   );

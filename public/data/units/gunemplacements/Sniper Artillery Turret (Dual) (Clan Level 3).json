@@ -1,0 +1,75 @@
+{
+  "id": "sniper-artillery-turret-dual-clan-level-3",
+  "chassis": "Sniper Artillery Turret",
+  "model": "(Dual)",
+  "unitType": "Gun Emplacement",
+  "techBase": "CLAN",
+  "rulesLevel": "ADVANCED",
+  "era": "SUCCESSION_WARS",
+  "year": 2820,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "issniper",
+      "name": "ISSniper",
+      "location": "GUNS"
+    },
+    {
+      "id": "issniper",
+      "name": "ISSniper",
+      "location": "GUNS"
+    },
+    {
+      "id": "issniperammo",
+      "name": "ISSniperAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "issniperammo",
+      "name": "ISSniperAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "issniperammo",
+      "name": "ISSniperAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "issniperammo",
+      "name": "ISSniperAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "issniperammo",
+      "name": "ISSniperAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "issniperammo",
+      "name": "ISSniperAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "issniperammo",
+      "name": "ISSniperAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "issniperammo",
+      "name": "ISSniperAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "issniperammo",
+      "name": "ISSniperAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "issniperammo",
+      "name": "ISSniperAmmo",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "Clan Level 3"
+}

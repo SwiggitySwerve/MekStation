@@ -10,7 +10,6 @@ import type {
   IInfantry,
   IProtoMech,
 } from '@/types/unit/PersonnelInterfaces';
-import type { UnitFamily } from '@/types/unit/UnitIndex';
 import type { IUnitTypeHandler } from '@/types/unit/UnitTypeHandler';
 import type {
   ISupportVehicle,
@@ -23,6 +22,7 @@ import { isClanSourceChassis } from '@/services/conversion/ValueMappings';
 import { TechBase } from '@/types/enums/TechBase';
 import { blkComponentTechBases } from '@/types/formats/ArmorTechSide';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { LOOK_UP_ONLY_REFUSAL, type UnitFamily } from '@/types/unit/UnitIndex';
 import { battleArmorArmManipulators } from '@/utils/construction/battlearmor/manipulators';
 
 import type { importMTFDefinition } from './importMTFDefinition';
@@ -188,6 +188,8 @@ function parseSupportedDocument(document: IBlkDocument) {
 function unsupportedBlkTypeMessage(document: IBlkDocument): string {
   const refused = `Unsupported BLK unit type ${document.unitType}.`;
   switch (document.mappedUnitType) {
+    case UnitType.GUN_EMPLACEMENT:
+      return LOOK_UP_ONLY_REFUSAL;
     case UnitType.BATTLEMECH:
     case UnitType.INDUSTRIALMECH:
       return `${refused} Mek designs use MTF files; choose the unit's .mtf file.`;

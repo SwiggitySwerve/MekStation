@@ -1,0 +1,35 @@
+{
+  "id": "enhanced-ppc-turret-quad-clan-level-5",
+  "chassis": "Enhanced PPC Turret",
+  "model": "(Quad)",
+  "unitType": "Gun Emplacement",
+  "techBase": "CLAN",
+  "rulesLevel": "UNOFFICIAL",
+  "era": "SUCCESSION_WARS",
+  "year": 2823,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "clwerppc",
+      "name": "CLWERPPC",
+      "location": "GUNS"
+    },
+    {
+      "id": "clwerppc",
+      "name": "CLWERPPC",
+      "location": "GUNS"
+    },
+    {
+      "id": "clwerppc",
+      "name": "CLWERPPC",
+      "location": "GUNS"
+    },
+    {
+      "id": "clwerppc",
+      "name": "CLWERPPC",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "Clan Level 5"
+}

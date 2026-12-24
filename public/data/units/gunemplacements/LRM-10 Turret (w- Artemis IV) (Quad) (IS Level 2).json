@@ -1,0 +1,85 @@
+{
+  "id": "lrm-10-turret-w-artemis-iv-quad-is-level-2",
+  "chassis": "LRM/10 Turret (w/ Artemis IV)",
+  "model": "(Quad)",
+  "unitType": "Gun Emplacement",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "STANDARD",
+  "era": "STAR_LEAGUE",
+  "year": 2598,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "lrm-10",
+      "name": "LRM 10",
+      "location": "GUNS"
+    },
+    {
+      "id": "isartemisiv",
+      "name": "ISArtemisIV",
+      "location": "GUNS"
+    },
+    {
+      "id": "lrm-10",
+      "name": "LRM 10",
+      "location": "GUNS"
+    },
+    {
+      "id": "isartemisiv",
+      "name": "ISArtemisIV",
+      "location": "GUNS"
+    },
+    {
+      "id": "lrm-10",
+      "name": "LRM 10",
+      "location": "GUNS"
+    },
+    {
+      "id": "isartemisiv",
+      "name": "ISArtemisIV",
+      "location": "GUNS"
+    },
+    {
+      "id": "lrm-10",
+      "name": "LRM 10",
+      "location": "GUNS"
+    },
+    {
+      "id": "isartemisiv",
+      "name": "ISArtemisIV",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-lrm-10-artemis-capable",
+      "name": "IS Ammo LRM-10 Artemis-capable",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-lrm-10-artemis-capable",
+      "name": "IS Ammo LRM-10 Artemis-capable",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-lrm-10-artemis-capable",
+      "name": "IS Ammo LRM-10 Artemis-capable",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-lrm-10-artemis-capable",
+      "name": "IS Ammo LRM-10 Artemis-capable",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-lrm-10-artemis-capable",
+      "name": "IS Ammo LRM-10 Artemis-capable",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-lrm-10-artemis-capable",
+      "name": "IS Ammo LRM-10 Artemis-capable",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "IS Level 2"
+}

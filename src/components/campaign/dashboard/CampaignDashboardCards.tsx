@@ -1,17 +1,14 @@
 /**
- * Stable export surface for the 6 campaign dashboard cards composed by
- * `<CampaignDashboard>`.
+ * Stable export surface for the campaign dashboard cards.
  */
 
 export {
   ActivityLogCard,
-  DayAdvanceCard,
   OperationsQueueCard,
-  QuickActionsCard,
 } from './CampaignDashboardActivityCards';
 
 export {
   ActiveContractCard,
   FinancesCard,
-  ForceSnapshotCard,
+  ForceCounts,
 } from './CampaignDashboardSummaryCards';

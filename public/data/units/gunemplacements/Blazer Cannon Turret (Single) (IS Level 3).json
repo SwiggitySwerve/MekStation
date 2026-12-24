@@ -1,0 +1,20 @@
+{
+  "id": "blazer-cannon-turret-single-is-level-3",
+  "chassis": "Blazer Cannon Turret",
+  "model": "(Single)",
+  "unitType": "Gun Emplacement",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "ADVANCED",
+  "era": "SUCCESSION_WARS",
+  "year": 2812,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "binary-laser-blazer-cannon",
+      "name": "Binary Laser (Blazer) Cannon",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "IS Level 3"
+}

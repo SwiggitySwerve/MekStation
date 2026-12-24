@@ -8,7 +8,7 @@ import type {
   ISoloRecoveryStock,
 } from '@/types/campaign/SoloRecovery';
 
-import { formatCostFull } from '@/utils/formatting/gameValueFormatters';
+import { formatCBills } from '@/types/campaign/Money';
 
 import { pilotNameFor } from '../deployment/soloDeploymentModel';
 
@@ -75,7 +75,7 @@ export function daysLabel(days: number): string {
 }
 
 export function costLabel(cost: number): string {
-  return cost > 0 ? formatCostFull(cost) : 'No charge';
+  return cost > 0 ? formatCBills(cost) : 'No charge';
 }
 
 /** Calendar day of a server ISO date, shown the way the desk subtitle shows it. */
@@ -86,9 +86,9 @@ export function dayOf(iso: string): string {
 /** The confirm button names what the player gives up: money, time or both. */
 export function recoveryActionLabel(quote: ISoloRecoveryQuote): string {
   if (quote.training) {
-    return `Spend ${formatCostFull(quote.cost)}, ${quote.training.xpCost} XP and ${daysLabel(quote.days)}`;
+    return `Spend ${formatCBills(quote.cost)}, ${quote.training.xpCost} XP and ${daysLabel(quote.days)}`;
   }
-  const pay = quote.cost > 0 ? `Pay ${formatCostFull(quote.cost)}` : '';
+  const pay = quote.cost > 0 ? `Pay ${formatCBills(quote.cost)}` : '';
   const spend = quote.days > 0 ? `spend ${daysLabel(quote.days)}` : '';
   if (pay && spend) return `${pay} and ${spend}`;
   if (pay) return pay;
@@ -100,7 +100,7 @@ export function stockLine(stock: ISoloRecoveryStock): string {
   const use = `Use ${stock.use} of ${stock.available} on hand`;
   const buy =
     stock.buy > 0
-      ? `Buy ${stock.buy} · ${formatCostFull(stock.cost)}`
+      ? `Buy ${stock.buy} · ${formatCBills(stock.cost)}`
       : 'No purchase';
   return `${use} · ${buy}`;
 }

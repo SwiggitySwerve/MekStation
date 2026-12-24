@@ -100,7 +100,7 @@ describe('guest decision announcement', () => {
     expect(announcement).toHaveAttribute('role', 'status');
     expect(announcement).toHaveAttribute('aria-live', 'polite');
     expect(announcement).toHaveAttribute('aria-atomic', 'true');
-    expect(announcement).toHaveTextContent('HirePilot');
+    expect(announcement).toHaveTextContent('Hire Pilot');
     expect(announcement).toHaveTextContent('Approved by the GM');
   });
 
@@ -158,8 +158,8 @@ describe('guest decision announcement', () => {
     );
 
     const announcement = screen.getByTestId('guest-decision-announcement');
-    expect(announcement).toHaveTextContent('SpendFunds');
-    expect(announcement).not.toHaveTextContent('HirePilot');
+    expect(announcement).toHaveTextContent('Spend Funds');
+    expect(announcement).not.toHaveTextContent('Hire Pilot');
   });
 });
 

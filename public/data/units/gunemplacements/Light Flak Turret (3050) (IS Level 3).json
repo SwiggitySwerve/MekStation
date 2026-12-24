@@ -1,0 +1,46 @@
+{
+  "id": "light-flak-turret-3050-is-level-3",
+  "chassis": "Light Flak Turret",
+  "model": "(3050)",
+  "unitType": "Gun Emplacement",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "ADVANCED",
+  "era": "CLAN_INVASION",
+  "year": 3050,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "islbxac2",
+      "name": "ISLBXAC2",
+      "location": "GUNS"
+    },
+    {
+      "id": "islbxac2",
+      "name": "ISLBXAC2",
+      "location": "GUNS"
+    },
+    {
+      "id": "searchlight",
+      "name": "Searchlight",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-lb-2-x-cluster-ammo",
+      "name": "IS LB 2-X Cluster Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-lb-2-x-cluster-ammo",
+      "name": "IS LB 2-X Cluster Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-lb-2-x-cluster-ammo",
+      "name": "IS LB 2-X Cluster Ammo",
+      "location": "GUNS"
+    }
+  ],
+  "quirks": ["anti_air"],
+  "sourceTechType": "IS Level 3"
+}

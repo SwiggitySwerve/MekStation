@@ -1,0 +1,25 @@
+{
+  "id": "er-flamer-turret-dual-clan-level-2",
+  "chassis": "ER Flamer Turret",
+  "model": "(Dual)",
+  "unitType": "Gun Emplacement",
+  "techBase": "CLAN",
+  "rulesLevel": "STANDARD",
+  "era": "DARK_AGE",
+  "year": 3081,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "clerflamer",
+      "name": "CLERFlamer",
+      "location": "GUNS"
+    },
+    {
+      "id": "clerflamer",
+      "name": "CLERFlamer",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "Clan Level 2"
+}

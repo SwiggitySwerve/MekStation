@@ -1,0 +1,140 @@
+{
+  "id": "fwl-advanced-missile-turret-3075-is-level-3",
+  "chassis": "FWL Advanced Missile Turret",
+  "model": "(3075)",
+  "unitType": "Gun Emplacement",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "ADVANCED",
+  "era": "CIVIL_WAR",
+  "year": 3075,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "lrm-20",
+      "name": "LRM 20",
+      "location": "GUNS"
+    },
+    {
+      "id": "lrm-20",
+      "name": "LRM 20",
+      "location": "GUNS"
+    },
+    {
+      "id": "lrm-10",
+      "name": "LRM 10",
+      "location": "GUNS"
+    },
+    {
+      "id": "lrm-10",
+      "name": "LRM 10",
+      "location": "GUNS"
+    },
+    {
+      "id": "lrm-10",
+      "name": "LRM 10",
+      "location": "GUNS"
+    },
+    {
+      "id": "istag",
+      "name": "ISTAG",
+      "location": "GUNS"
+    },
+    {
+      "id": "istag",
+      "name": "ISTAG",
+      "location": "GUNS"
+    },
+    {
+      "id": "isermediumlaser",
+      "name": "ISERMediumLaser",
+      "location": "GUNS"
+    },
+    {
+      "id": "isermediumlaser",
+      "name": "ISERMediumLaser",
+      "location": "GUNS"
+    },
+    {
+      "id": "isermediumlaser",
+      "name": "ISERMediumLaser",
+      "location": "GUNS"
+    },
+    {
+      "id": "searchlight",
+      "name": "Searchlight",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-lrm-20-semi-guided",
+      "name": "IS Ammo LRM-20 Semi-Guided",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-lrm-20-semi-guided",
+      "name": "IS Ammo LRM-20 Semi-Guided",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-lrm-20-semi-guided",
+      "name": "IS Ammo LRM-20 Semi-Guided",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-lrm-20-semi-guided",
+      "name": "IS Ammo LRM-20 Semi-Guided",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-lrm-20-swarm-i",
+      "name": "IS Ammo LRM-20 Swarm-I",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-lrm-20-swarm-i",
+      "name": "IS Ammo LRM-20 Swarm-I",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-lrm-20-swarm-i",
+      "name": "IS Ammo LRM-20 Swarm-I",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-lrm-20-swarm-i",
+      "name": "IS Ammo LRM-20 Swarm-I",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-lrm-10-swarm-i",
+      "name": "IS Ammo LRM-10 Swarm-I",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-lrm-10-swarm-i",
+      "name": "IS Ammo LRM-10 Swarm-I",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-lrm-10-swarm-i",
+      "name": "IS Ammo LRM-10 Swarm-I",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-lrm-10-swarm-i",
+      "name": "IS Ammo LRM-10 Swarm-I",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-lrm-10-swarm-i",
+      "name": "IS Ammo LRM-10 Swarm-I",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-lrm-10-swarm-i",
+      "name": "IS Ammo LRM-10 Swarm-I",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "IS Level 3"
+}

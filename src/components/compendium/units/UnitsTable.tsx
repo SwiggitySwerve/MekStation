@@ -52,7 +52,7 @@ function unitColumns(
       sortable: true,
       numeric: true,
       className: 'w-20 whitespace-nowrap',
-      cell: (unit) => `${unit.tonnage} t`,
+      cell: (unit) => (unit.tonnage > 0 ? `${unit.tonnage} t` : '—'),
     },
     {
       key: 'year',
@@ -67,7 +67,13 @@ function unitColumns(
       header: 'Class',
       sortable: true,
       className: 'w-24',
-      cell: (unit) => <WeightClassBadge weightClass={unit.weightClass} />,
+      cell: (unit) =>
+        // A gun emplacement has no weight, so its class would be made up.
+        unit.family === 'gunemplacements' ? (
+          '—'
+        ) : (
+          <WeightClassBadge weightClass={unit.weightClass} />
+        ),
     },
     {
       key: 'techBase',

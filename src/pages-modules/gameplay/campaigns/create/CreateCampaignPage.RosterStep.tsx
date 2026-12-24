@@ -1,5 +1,6 @@
-import { Button, Card, Badge } from '@/components/ui';
-import { AppIcon } from '@/components/ui/AppIcon';
+import { CampaignPanel } from '@/components/campaign/CampaignPanel';
+import { CampaignFact, CampaignRow } from '@/components/campaign/CampaignRow';
+import { Badge, Button, IconButton, Notice, Select } from '@/components/ui';
 import { SavedDesignPicker } from '@/components/units/SavedDesignPicker';
 import { WIZARD_REPRESENTATIVE_UNITS } from '@/lib/campaign/wizard/representativeUnits';
 import { CANONICAL_LIBRARY_SOURCE_VERSION } from '@/lib/game-plugin/mekstationGamePlugin';
@@ -30,78 +31,24 @@ export function RosterStep({
   enrollmentRefusal = null,
 }: RosterStepProps): React.ReactElement {
   return (
-    <Card className="mx-auto max-w-2xl">
-      <h2 className="text-text-theme-primary mb-2 text-xl font-semibold">
-        Configure Roster
-      </h2>
-      <p className="text-text-theme-secondary mb-6">
-        Select BattleMechs and assign pilots for your campaign
-      </p>
-
-      <div className="mb-6">
-        <div className="mb-3 flex items-center justify-between">
-          <h3 className="text-text-theme-primary text-sm font-medium">
-            Units ({selectedUnits.length})
-          </h3>
-        </div>
-
-        <h3 className="text-text-theme-primary mb-2 text-sm font-medium">
-          Stock Templates
+    <CampaignPanel
+      title="Configure Roster"
+      note="Select BattleMechs and assign pilots for your campaign."
+      className="mx-auto max-w-3xl"
+    >
+      <div className="mb-6 space-y-3">
+        <h3 className="text-text-theme-primary text-sm font-medium">
+          Units ({selectedUnits.length})
         </h3>
-        <div className="mb-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
-          {WIZARD_REPRESENTATIVE_UNITS.map((representativeUnit) => (
-            <button
-              key={representativeUnit.unitRef}
-              type="button"
-              aria-label={`Add stock template ${representativeUnit.unitName}`}
-              onClick={() =>
-                onAddTemplateUnit(
-                  representativeUnit.unitName,
-                  representativeUnit.tonnage,
-                  representativeUnit.unitRef,
-                  'canonical',
-                  CANONICAL_LIBRARY_SOURCE_VERSION,
-                )
-              }
-              className="border-border-theme-subtle bg-surface-deep hover:border-accent/50 hover:bg-surface-raised/50 flex items-center gap-3 rounded-lg border p-3 text-left transition-all"
-              data-testid={stockTemplateTestId(representativeUnit.weightClass)}
-            >
-              <div className="bg-accent/10 text-accent flex h-10 w-10 items-center justify-center rounded-lg text-sm font-bold">
-                {representativeUnit.tonnage}t
-              </div>
-              <div>
-                <div className="text-text-theme-primary text-sm font-medium">
-                  {representativeUnit.weightClass} -{' '}
-                  {representativeUnit.unitName}
-                </div>
-                <div className="text-text-theme-muted text-xs">
-                  Walk {representativeUnit.walkMP} / Jump{' '}
-                  {representativeUnit.jumpMP}
-                </div>
-              </div>
-            </button>
-          ))}
-        </div>
 
-        <SavedDesignPicker
-          loadSavedDesignIndex={loadSavedDesignIndex}
-          onAdd={(name, tonnage, unitRef, sourceVersion) =>
-            onAddTemplateUnit(name, tonnage, unitRef, 'custom', sourceVersion)
-          }
-        />
+        {enrollmentRefusal ? <Notice>{enrollmentRefusal}</Notice> : null}
 
-        {enrollmentRefusal ? (
-          <p className="mb-4 text-sm text-red-400" role="alert">
-            {enrollmentRefusal}
-          </p>
-        ) : null}
-
-        {selectedUnits.length > 0 && (
-          <div className="space-y-2">
+        {selectedUnits.length > 0 ? (
+          <ul className="space-y-2">
             {selectedUnits.map((unit) => (
-              <div
+              <li
                 key={unit.id}
-                className="bg-surface-deep border-border-theme-subtle flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3"
+                className="border-border-theme-subtle bg-surface-base/50 flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2"
                 data-testid={`roster-unit-${unit.id}`}
                 data-unit-ref={unit.unitRef ?? ''}
                 data-unit-source={unit.unitSource ?? ''}
@@ -116,40 +63,87 @@ export function RosterStep({
                   </span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <select
-                    aria-label={`Assign pilot to ${unit.name}`}
-                    value={pilotAssignments[unit.id] ?? ''}
-                    onChange={(event) =>
-                      onAssignPilot(unit.id, event.target.value)
-                    }
-                    className="bg-surface-raised border-border-theme-subtle text-text-theme-primary rounded border px-2 py-1 text-xs"
-                  >
-                    <option value="">No pilot</option>
-                    {selectedPilots.map((pilot) => (
-                      <option key={pilot.id} value={pilot.id}>
-                        {pilot.name}
-                      </option>
-                    ))}
-                  </select>
-                  <button
-                    type="button"
-                    aria-label={`Remove ${unit.name} from roster`}
+                  <div className="w-40">
+                    <Select
+                      variant="compact"
+                      aria-label={`Assign pilot to ${unit.name}`}
+                      value={pilotAssignments[unit.id] ?? ''}
+                      onChange={(event) =>
+                        onAssignPilot(unit.id, event.target.value)
+                      }
+                      placeholder="No pilot"
+                      options={selectedPilots.map((pilot) => ({
+                        value: pilot.id,
+                        label: pilot.name,
+                      }))}
+                    />
+                  </div>
+                  <IconButton
+                    icon="trash"
+                    label={`Remove ${unit.name} from roster`}
                     onClick={() => onRemoveUnit(unit.id)}
-                    className="text-text-theme-muted p-1 transition-colors hover:text-red-400"
-                  >
-                    <AppIcon name="close" size="inline" />
-                  </button>
+                  />
                 </div>
-              </div>
+              </li>
             ))}
-          </div>
-        )}
-
-        {selectedUnits.length === 0 && (
-          <p className="text-text-theme-muted py-4 text-center text-sm">
-            Click a unit type above to add it to your roster
+          </ul>
+        ) : (
+          <p className="border-border-theme text-text-theme-secondary rounded-lg border border-dashed px-3 py-4 text-center text-sm">
+            No units yet. Add a stock template or a saved design below.
           </p>
         )}
+
+        <h3 className="text-text-theme-primary pt-2 text-sm font-medium">
+          Stock Templates
+        </h3>
+        {/* Rows, not choice cards: each press adds another copy. */}
+        <ul className="grid gap-2 sm:grid-cols-2">
+          {WIZARD_REPRESENTATIVE_UNITS.map((representativeUnit) => (
+            <CampaignRow
+              key={representativeUnit.unitRef}
+              level={4}
+              title={representativeUnit.unitName}
+              facts={
+                <>
+                  <CampaignFact icon="weight" word="Weight">
+                    {`${representativeUnit.weightClass}, ${representativeUnit.tonnage}t`}
+                  </CampaignFact>
+                  <span>
+                    Walk {representativeUnit.walkMP} / Jump{' '}
+                    {representativeUnit.jumpMP}
+                  </span>
+                </>
+              }
+              actions={
+                <Button
+                  variant="secondary"
+                  aria-label={`Add stock template ${representativeUnit.unitName}`}
+                  onClick={() =>
+                    onAddTemplateUnit(
+                      representativeUnit.unitName,
+                      representativeUnit.tonnage,
+                      representativeUnit.unitRef,
+                      'canonical',
+                      CANONICAL_LIBRARY_SOURCE_VERSION,
+                    )
+                  }
+                  data-testid={stockTemplateTestId(
+                    representativeUnit.weightClass,
+                  )}
+                >
+                  Add
+                </Button>
+              }
+            />
+          ))}
+        </ul>
+
+        <SavedDesignPicker
+          loadSavedDesignIndex={loadSavedDesignIndex}
+          onAdd={(name, tonnage, unitRef, sourceVersion) =>
+            onAddTemplateUnit(name, tonnage, unitRef, 'custom', sourceVersion)
+          }
+        />
       </div>
 
       <div>
@@ -159,7 +153,6 @@ export function RosterStep({
           </h3>
           <Button
             variant="secondary"
-            size="sm"
             onClick={onAddPilot}
             data-testid="add-pilot-btn"
           >
@@ -168,7 +161,7 @@ export function RosterStep({
         </div>
 
         {selectedPilots.length > 0 ? (
-          <div className="space-y-2">
+          <ul className="space-y-2">
             {selectedPilots.map((pilot) => {
               const assignedUnitId = getAssignedUnitIdForPilot(
                 pilotAssignments,
@@ -179,43 +172,34 @@ export function RosterStep({
                 : undefined;
 
               return (
-                <div
+                <CampaignRow
                   key={pilot.id}
-                  className="bg-surface-deep border-border-theme-subtle flex items-center justify-between rounded-lg border p-3"
-                >
-                  <div className="flex items-center gap-3">
-                    <div className="flex h-8 w-8 items-center justify-center rounded-full bg-emerald-500/20 text-emerald-400">
-                      <AppIcon name="pilot" size="inline" />
-                    </div>
-                    <div>
-                      <span className="text-text-theme-primary text-sm font-medium">
-                        {pilot.name}
-                      </span>
-                      {unitName && (
-                        <span className="text-text-theme-muted ml-2 text-xs">
-                          -&gt; {unitName}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    aria-label={`Remove ${pilot.name} from roster`}
-                    onClick={() => onRemovePilot(pilot.id)}
-                    className="text-text-theme-muted p-1 transition-colors hover:text-red-400"
-                  >
-                    <AppIcon name="close" size="inline" />
-                  </button>
-                </div>
+                  level={4}
+                  title={pilot.name}
+                  facts={
+                    unitName && (
+                      <CampaignFact icon="mech" word="Unit">
+                        {unitName}
+                      </CampaignFact>
+                    )
+                  }
+                  actions={
+                    <IconButton
+                      icon="trash"
+                      label={`Remove ${pilot.name} from roster`}
+                      onClick={() => onRemovePilot(pilot.id)}
+                    />
+                  }
+                />
               );
             })}
-          </div>
+          </ul>
         ) : (
-          <p className="text-text-theme-muted py-4 text-center text-sm">
-            Add pilots to crew your BattleMechs
+          <p className="border-border-theme text-text-theme-secondary rounded-lg border border-dashed px-3 py-4 text-center text-sm">
+            No pilots yet. Add pilots to crew your BattleMechs.
           </p>
         )}
       </div>
-    </Card>
+    </CampaignPanel>
   );
 }

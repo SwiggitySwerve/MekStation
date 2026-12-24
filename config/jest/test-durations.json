@@ -675,7 +675,7 @@
   "src/components/campaign/coop/__tests__/campaignCoopSurfaceHelpers.test.ts": 580,
   "src/components/campaign/coop/__tests__/scopedPerspectiveUi.test.tsx": 1180,
   "src/components/campaign/coop/__tests__/useSharedBattleRules.head.test.ts": 1150,
-  "src/components/campaign/dashboard/__tests__/CampaignDashboard.advanceButtons.test.tsx": 1010,
+  "src/pages-modules/gameplay/campaigns/dashboard/__tests__/CampaignDayHeader.advanceButtons.test.tsx": 1010,
   "src/components/campaign/gm/__tests__/GmCampaignInterventionControlPlane.test.tsx": 1530,
   "src/components/campaign/share/__tests__/CampaignSharePanelConnected.test.tsx": 650,
   "src/pages-modules/compare/__tests__/DesignDiffView.test.tsx": 590,

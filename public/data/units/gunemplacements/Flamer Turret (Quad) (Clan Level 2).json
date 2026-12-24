@@ -1,0 +1,35 @@
+{
+  "id": "flamer-turret-quad-clan-level-2",
+  "chassis": "Flamer Turret",
+  "model": "(Quad)",
+  "unitType": "Gun Emplacement",
+  "techBase": "CLAN",
+  "rulesLevel": "STANDARD",
+  "era": "SUCCESSION_WARS",
+  "year": 2828,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "clflamer",
+      "name": "CLFlamer",
+      "location": "GUNS"
+    },
+    {
+      "id": "clflamer",
+      "name": "CLFlamer",
+      "location": "GUNS"
+    },
+    {
+      "id": "clflamer",
+      "name": "CLFlamer",
+      "location": "GUNS"
+    },
+    {
+      "id": "clflamer",
+      "name": "CLFlamer",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "Clan Level 2"
+}

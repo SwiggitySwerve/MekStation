@@ -511,3 +511,24 @@ it('refuses a platoon in a campaign battle and says why', () => {
     ) as string,
   });
 });
+
+it('refuses a gun emplacement in a campaign battle and says why', () => {
+  const verdict = verifyAssignedCombatDesign('gunemplacements:calliope', {
+    kind: 'bound',
+    unitSource: 'canonical',
+    digest: 'c'.repeat(64),
+    design: {
+      id: 'calliope',
+      chassis: 'Calliope Turret',
+      variant: '(2800)',
+      unitType: 'Gun Emplacement',
+      tonnage: 0,
+    } as never,
+  });
+  expect(verdict).toEqual({
+    kind: 'refused',
+    message: expect.stringContaining(
+      'Gun emplacements are for look-up only',
+    ) as string,
+  });
+});

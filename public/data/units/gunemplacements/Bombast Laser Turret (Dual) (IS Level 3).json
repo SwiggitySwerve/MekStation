@@ -1,0 +1,25 @@
+{
+  "id": "bombast-laser-turret-dual-is-level-3",
+  "chassis": "Bombast Laser Turret",
+  "model": "(Dual)",
+  "unitType": "Gun Emplacement",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "ADVANCED",
+  "era": "DARK_AGE",
+  "year": 3085,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "bombast-laser",
+      "name": "Bombast Laser",
+      "location": "GUNS"
+    },
+    {
+      "id": "bombast-laser",
+      "name": "Bombast Laser",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "IS Level 3"
+}

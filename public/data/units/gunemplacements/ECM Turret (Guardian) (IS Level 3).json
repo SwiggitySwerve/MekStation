@@ -1,0 +1,20 @@
+{
+  "id": "ecm-turret-guardian-is-level-3",
+  "chassis": "ECM Turret (Guardian)",
+  "model": "",
+  "unitType": "Gun Emplacement",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "ADVANCED",
+  "era": "STAR_LEAGUE",
+  "year": 2597,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "isguardianecmsuite",
+      "name": "ISGuardianECMSuite",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "IS Level 3"
+}

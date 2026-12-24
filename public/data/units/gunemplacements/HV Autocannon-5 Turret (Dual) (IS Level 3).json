@@ -1,0 +1,55 @@
+{
+  "id": "hv-autocannon-5-turret-dual-is-level-3",
+  "chassis": "HV Autocannon/5 Turret",
+  "model": "(Dual)",
+  "unitType": "Gun Emplacement",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "ADVANCED",
+  "era": "CIVIL_WAR",
+  "year": 3079,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "hyper-velocity-auto-cannon-5",
+      "name": "Hyper Velocity Auto Cannon/5",
+      "location": "GUNS"
+    },
+    {
+      "id": "hyper-velocity-auto-cannon-5",
+      "name": "Hyper Velocity Auto Cannon/5",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-hvac-5",
+      "name": "IS Ammo HVAC/5",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-hvac-5",
+      "name": "IS Ammo HVAC/5",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-hvac-5",
+      "name": "IS Ammo HVAC/5",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-hvac-5",
+      "name": "IS Ammo HVAC/5",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-hvac-5",
+      "name": "IS Ammo HVAC/5",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-hvac-5",
+      "name": "IS Ammo HVAC/5",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "IS Level 3"
+}

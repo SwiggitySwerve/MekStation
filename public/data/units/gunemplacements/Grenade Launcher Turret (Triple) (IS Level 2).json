@@ -1,0 +1,30 @@
+{
+  "id": "grenade-launcher-turret-triple-is-level-2",
+  "chassis": "Grenade Launcher Turret",
+  "model": "(Triple)",
+  "unitType": "Gun Emplacement",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "STANDARD",
+  "era": "AGE_OF_WAR",
+  "year": 2005,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "isvehiculargrenadelauncher",
+      "name": "ISVehicularGrenadeLauncher",
+      "location": "GUNS"
+    },
+    {
+      "id": "isvehiculargrenadelauncher",
+      "name": "ISVehicularGrenadeLauncher",
+      "location": "GUNS"
+    },
+    {
+      "id": "isvehiculargrenadelauncher",
+      "name": "ISVehicularGrenadeLauncher",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "IS Level 2"
+}

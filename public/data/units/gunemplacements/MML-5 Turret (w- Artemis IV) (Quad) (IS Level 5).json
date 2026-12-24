@@ -1,0 +1,95 @@
+{
+  "id": "mml-5-turret-w-artemis-iv-quad-is-level-5",
+  "chassis": "MML/5 Turret (w/ Artemis IV)",
+  "model": "(Quad)",
+  "unitType": "Gun Emplacement",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "UNOFFICIAL",
+  "era": "CLAN_INVASION",
+  "year": 3058,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "ismml5",
+      "name": "ISMML5",
+      "location": "GUNS"
+    },
+    {
+      "id": "isartemisiv",
+      "name": "ISArtemisIV",
+      "location": "GUNS"
+    },
+    {
+      "id": "ismml5",
+      "name": "ISMML5",
+      "location": "GUNS"
+    },
+    {
+      "id": "isartemisiv",
+      "name": "ISArtemisIV",
+      "location": "GUNS"
+    },
+    {
+      "id": "ismml5",
+      "name": "ISMML5",
+      "location": "GUNS"
+    },
+    {
+      "id": "isartemisiv",
+      "name": "ISArtemisIV",
+      "location": "GUNS"
+    },
+    {
+      "id": "ismml5",
+      "name": "ISMML5",
+      "location": "GUNS"
+    },
+    {
+      "id": "isartemisiv",
+      "name": "ISArtemisIV",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-mml-5-lrm-artemis-capable",
+      "name": "IS Ammo MML-5 LRM Artemis-capable",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-mml-5-srm-artemis-capable",
+      "name": "IS Ammo MML-5 SRM Artemis-capable",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-mml-5-lrm-artemis-capable",
+      "name": "IS Ammo MML-5 LRM Artemis-capable",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-mml-5-srm-artemis-capable",
+      "name": "IS Ammo MML-5 SRM Artemis-capable",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-mml-5-lrm-artemis-capable",
+      "name": "IS Ammo MML-5 LRM Artemis-capable",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-mml-5-srm-artemis-capable",
+      "name": "IS Ammo MML-5 SRM Artemis-capable",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-mml-5-lrm-artemis-capable",
+      "name": "IS Ammo MML-5 LRM Artemis-capable",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-mml-5-srm-artemis-capable",
+      "name": "IS Ammo MML-5 SRM Artemis-capable",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "IS Level 5"
+}

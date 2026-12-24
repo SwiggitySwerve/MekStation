@@ -1,5 +1,5 @@
 /**
- * "Solo campaign battles" path of the creation wizard.
+ * "Solo Campaign Battles" path of the creation wizard.
  * The solo submit sends one validated SoloEnrollment to the server through
  * the client helper and never writes the browser campaign or pilot stores.
  * The ordinary wizard is unchanged when the choice is off.
@@ -107,7 +107,7 @@ async function openWizard({
   });
   if (solo)
     fireEvent.click(
-      screen.getByRole('checkbox', { name: /Solo campaign battles/ }),
+      screen.getByRole('checkbox', { name: /Solo Campaign Battles/ }),
     );
   next(); // -> Type
 }
@@ -155,7 +155,7 @@ describe('solo campaign battles choice', () => {
     try {
       render(<CreateCampaignPage />);
       expect(
-        screen.getByRole('checkbox', { name: /Solo campaign battles/ }),
+        screen.getByRole('checkbox', { name: /Solo Campaign Battles/ }),
       ).not.toBeChecked();
       fireEvent.change(screen.getByTestId('campaign-name-input'), {
         target: { value: 'Solo Lance' },
@@ -177,7 +177,7 @@ describe('solo campaign battles choice', () => {
   it('describes the mode honestly without calling it development only', () => {
     render(<CreateCampaignPage />);
     const toggle = screen.getByRole('checkbox', {
-      name: 'Solo campaign battles',
+      name: 'Solo Campaign Battles',
     });
     expect(toggle).not.toBeChecked();
     expect(toggle).not.toHaveAccessibleDescription(/development only/i);
@@ -202,7 +202,7 @@ describe('solo campaign battles choice', () => {
   it('is off by default and keeps the ordinary path', async () => {
     render(<CreateCampaignPage />);
     const toggle = screen.getByRole('checkbox', {
-      name: /Solo campaign battles/,
+      name: /Solo Campaign Battles/,
     });
     expect(toggle).not.toBeChecked();
     fireEvent.change(screen.getByTestId('campaign-name-input'), {
@@ -229,7 +229,7 @@ describe('solo campaign creation submit', () => {
       }),
     );
     await openWizard({ solo: true });
-    fireEvent.click(screen.getByRole('heading', { name: 'Pirate Band' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Pirate Band' }));
     await toRoster();
     addTemplate(0);
     fireEvent.click(screen.getByTestId('add-pilot-btn'));

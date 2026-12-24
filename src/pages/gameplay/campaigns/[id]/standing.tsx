@@ -38,7 +38,7 @@ export default function FactionStandingPage(): React.ReactElement {
       shell={shell}
       frame={{
         title: 'Faction Standing',
-        subtitle: campaign.name,
+        subtitle: 'How each faction regards your company.',
         currentPage: 'standing',
       }}
     >
