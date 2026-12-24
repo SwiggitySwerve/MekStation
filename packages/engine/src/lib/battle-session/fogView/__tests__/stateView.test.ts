@@ -1,0 +1,149 @@
+import type { IGameCreatedPayload, IUnitGameState } from '@/types/gameplay';
+import type { FogDetail, IFogContact } from '@/types/gameplay/FogView';
+
+import { GameSide } from '@/types/gameplay';
+import { deriveState } from '@/utils/gameplay/gameState';
+
+import { buildFogView } from '../stateView';
+import { fogBattle } from './fogBattle.test-helpers';
+
+/** Late enough for damage, heat and orders in the state. */
+const events = fogBattle().slice(0, 160);
+const opening = events[0].payload as IGameCreatedPayload;
+const session = {
+  config: { ...opening.config, seed: 7654321 },
+  createdAt: events[0].timestamp,
+  units: opening.units,
+  events,
+  currentState: deriveState('battle', events),
+};
+const red = session.currentState.units['red-1'] as IUnitGameState;
+
+const contact = (detail: FogDetail, seen: boolean): IFogContact => ({
+  detail,
+  seen,
+  turn: 1,
+  lastKnown: { position: { q: 0, r: 0 }, facing: 0 },
+});
+
+function viewWith(
+  unit: IUnitGameState,
+  contacts: Readonly<Record<string, IFogContact>>,
+  audience: GameSide | 'watcher' = GameSide.Player,
+): string {
+  const { currentState } = session;
+  return JSON.stringify(
+    buildFogView({
+      session: {
+        ...session,
+        currentState: {
+          ...currentState,
+          units: { ...currentState.units, 'red-1': unit },
+        },
+      },
+      audience,
+      contacts,
+    }),
+  );
+}
+
+/** What a mark on the map shows of the unit under it. */
+const MARK = [
+  'id',
+  'side',
+  'position',
+  'facing',
+  'unitType',
+  'destroyed',
+  'hasRetreated',
+  'hasEjected',
+  'lockState',
+  'isAirborne',
+  'boardId',
+  'unitHeight',
+  'lamAirMekAltitude',
+];
+
+function altered(value: unknown): unknown {
+  if (typeof value === 'number') return value + 1;
+  if (typeof value === 'boolean') return !value;
+  if (typeof value === 'string') return `${value} altered`;
+  if (Array.isArray(value)) return [...value, 'altered'];
+  return { ...(value as object), altered: 1 };
+}
+
+/** Every field the unit has, one at a time, with another value. */
+const FIELDS = Object.entries(red).filter(([key]) => !MARK.includes(key));
+
+describe('a field of an enemy unit', () => {
+  it('is among many', () => expect(FIELDS.length).toBeGreaterThan(15));
+
+  it.each(FIELDS)('%s changes no byte before it may be known', (key, held) => {
+    // Keep the state valid: turn order reads these two of the true battle.
+    if (key === 'destroyed' || key === 'lockState') return;
+    const other = { ...red, [key]: altered(held) } as IUnitGameState;
+    const unseen: readonly Readonly<Record<string, IFogContact>>[] = [
+      {},
+      { 'red-1': contact('exact', false) },
+    ];
+    for (const known of unseen)
+      expect(viewWith(other, known)).toBe(viewWith(red, known));
+    const mark = { 'red-1': contact('contact', true) };
+    expect(viewWith(other, mark)).toBe(viewWith(red, mark));
+  });
+
+  it('shows where and what a mark stands for, and no more', () => {
+    const view = JSON.parse(
+      viewWith(red, { 'red-1': contact('contact', true) }),
+    ) as { roster: Record<string, unknown> };
+    expect(view.roster['red-1']).toEqual({
+      id: 'red-1',
+      side: 'opponent',
+      name: 'Unknown Contact',
+      unitRef: '',
+      pilotRef: '',
+      gunnery: 4,
+      piloting: 5,
+    });
+  });
+
+  it('gives armour in quarters until the unit is known exactly', () => {
+    const full = 9;
+    const armorAt = (detail: FogDetail, points: number): unknown =>
+      (
+        JSON.parse(
+          viewWith(
+            {
+              ...red,
+              armor: { ...red.armor, head: points },
+              startingArmor: { head: full },
+            },
+            { 'red-1': contact(detail, true) },
+          ),
+        ) as { state: { units: Record<string, IUnitGameState> } }
+      ).state.units['red-1'].armor.head;
+    expect(armorAt('exact', full - 1)).toBe(full - 1);
+    expect([1, 2, 3, 4].map((points) => armorAt('identified', points))).toEqual(
+      [1, 2, 3, 4].map((points) =>
+        Math.round((full * Math.ceil((4 * points) / full)) / 4),
+      ),
+    );
+    expect(armorAt('identified', 0)).toBe(0);
+  });
+
+  it('comes without the seed of the dice', () => {
+    for (const side of [GameSide.Player, GameSide.Opponent, 'watcher'] as const)
+      expect(viewWith(red, {}, side)).not.toMatch(/seed|7654321/);
+  });
+
+  it('is whole for its own side', () => {
+    const view = JSON.parse(viewWith(red, {}, GameSide.Opponent)) as {
+      state: { units: Record<string, unknown> };
+    };
+    expect(view.state.units['red-1']).toEqual(JSON.parse(JSON.stringify(red)));
+  });
+
+  it('names no unit to a watcher that only one side knows', () => {
+    expect(viewWith(red, {}, 'watcher')).not.toMatch(/(blue|red)-[12]/);
+  });
+});

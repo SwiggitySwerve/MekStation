@@ -1,0 +1,152 @@
+/** A whole recorded battle between computer sides that start out of sight. */
+import type { IAdaptedUnit } from '@/engine/types';
+import type { IGameEvent, IGameUnit } from '@/types/gameplay';
+import type { FogAudience, IFogView } from '@/types/gameplay/FogView';
+
+import { GameEngine } from '@/engine/GameEngine';
+import { createMinimalGrid } from '@/engine/GameEngine.helpers';
+import { GameSide, LockState } from '@/types/gameplay';
+import {
+  Facing,
+  MovementType,
+  type IHexGrid,
+} from '@/types/gameplay/HexGridInterfaces';
+
+import { FogViewFold, type IFogViewFrame } from '../fold';
+import { applyViewChanges } from '../viewPatch';
+
+/** A ridge two levels high between the two starting rows hides them. */
+function ridgeGrid(): IHexGrid {
+  const grid = createMinimalGrid(12);
+  const hexes = [...grid.hexes].map(
+    ([key, hex]) =>
+      [
+        key,
+        Math.abs(hex.coord.r) < 2 ? { ...hex, elevation: 2 } : hex,
+      ] as const,
+  );
+  return { ...grid, hexes: new Map(hexes) };
+}
+
+export const GRID = ridgeGrid();
+
+function fighter(
+  id: string,
+  side: GameSide,
+  position: { q: number; r: number },
+): IAdaptedUnit {
+  return {
+    id,
+    side,
+    position,
+    facing: side === GameSide.Player ? Facing.North : Facing.South,
+    heat: 0,
+    movementThisTurn: MovementType.Stationary,
+    hexesMovedThisTurn: 0,
+    armor: {
+      head: 4,
+      center_torso: 9,
+      left_torso: 7,
+      right_torso: 7,
+      left_arm: 6,
+      right_arm: 6,
+      left_leg: 7,
+      right_leg: 7,
+    },
+    structure: {
+      head: 3,
+      center_torso: 11,
+      left_torso: 8,
+      right_torso: 8,
+      left_arm: 6,
+      right_arm: 6,
+      left_leg: 8,
+      right_leg: 8,
+    },
+    destroyedLocations: [],
+    destroyedEquipment: [],
+    ammo: {},
+    pilotWounds: 0,
+    pilotConscious: true,
+    destroyed: false,
+    lockState: LockState.Pending,
+    weapons: ['a', 'b', 'c'].map((mount) => ({
+      id: `${id}-laser-${mount}`,
+      name: 'Medium Laser',
+      shortRange: 3,
+      mediumRange: 6,
+      longRange: 9,
+      damage: 5,
+      heat: 3,
+      minRange: 0,
+      ammoPerTon: -1,
+      destroyed: false,
+    })),
+    walkMP: 2,
+    runMP: 3,
+    jumpMP: 0,
+  };
+}
+
+function rosterUnit({ id, side }: IAdaptedUnit): IGameUnit {
+  return {
+    id,
+    side,
+    name: `Design of ${id}`,
+    unitRef: `ref-${id}`,
+    pilotRef: `Pilot of ${id}`,
+    gunnery: 3,
+    piloting: 4,
+  };
+}
+
+let recorded: readonly IGameEvent[] | undefined;
+
+/** Two against two, starting further apart than sensors reach. */
+export function fogBattle(): readonly IGameEvent[] {
+  if (recorded) return recorded;
+  const mine = [
+    fighter('blue-1', GameSide.Player, { q: 0, r: 5 }),
+    fighter('blue-2', GameSide.Player, { q: 3, r: 5 }),
+  ];
+  const theirs = [
+    fighter('red-1', GameSide.Opponent, { q: 0, r: -5 }),
+    fighter('red-2', GameSide.Opponent, { q: -3, r: -5 }),
+  ];
+  recorded = new GameEngine({
+    seed: 7,
+    grid: GRID,
+    turnLimit: 12,
+    sequencedTurns: true,
+  }).runToCompletion(mine, theirs, [...mine, ...theirs].map(rosterUnit)).events;
+  return recorded;
+}
+
+export const AUDIENCES: readonly FogAudience[] = [
+  GameSide.Player,
+  GameSide.Opponent,
+  'watcher',
+];
+
+export function newFold(audience: FogAudience): FogViewFold {
+  return new FogViewFold({ gameId: 'battle', audience, grid: GRID });
+}
+
+/** One entry for each recorded event; null where nothing is sent. */
+export function framesFor(
+  audience: FogAudience,
+  events: readonly IGameEvent[],
+): readonly (IFogViewFrame | null)[] {
+  const fold = newFold(audience);
+  return events.map((event) => fold.next(event));
+}
+
+/** What a device holds after these frames. */
+export function deviceView(
+  frames: readonly (IFogViewFrame | null)[],
+): IFogView {
+  return frames.reduce<unknown>(
+    (view, frame) => (frame ? applyViewChanges(view, frame.changes) : view),
+    {},
+  ) as IFogView;
+}

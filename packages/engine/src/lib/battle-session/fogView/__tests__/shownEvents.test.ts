@@ -1,0 +1,537 @@
+import type { IGameEvent } from '@/types/gameplay';
+import type { FogDetail } from '@/types/gameplay/FogView';
+
+import { GameEventType, GameSide } from '@/types/gameplay';
+
+import type { IFogEventAudience } from '../stateView';
+
+import { EVENT_RULES, shownEvent } from '../shownEvents';
+
+/** In sight now; `lost` was seen once and is not now; `unseen` never was. */
+const HIDDEN = ['foe-lost', 'foe-unseen'];
+const UNITS = ['own-1', 'foe-seen', ...HIDDEN];
+
+interface ISight {
+  readonly seen?: Readonly<Record<string, FogDetail>>;
+  readonly before?: readonly string[];
+  readonly unseenHexes?: readonly number[];
+}
+
+function audience({
+  seen = {},
+  before = Object.keys(seen),
+  unseenHexes = [],
+}: ISight = {}): IFogEventAudience {
+  const owns = (id: string): boolean => id.startsWith('own-');
+  return {
+    audience: GameSide.Player,
+    owns,
+    sees: (id) => owns(id) || id in seen,
+    saw: (id) => owns(id) || before.includes(id),
+    detail: (id) =>
+      owns(id) ? 'exact' : (seen[id] ?? (id === 'foe-lost' ? 'exact' : null)),
+    seesHex: (id, { q }) => owns(id) || !unseenHexes.includes(q),
+  };
+}
+
+const SIGHT = audience({ seen: { 'foe-seen': 'contact' } });
+
+function freeze<T>(value: T): T {
+  if (typeof value === 'object' && value !== null) {
+    Object.values(value).forEach(freeze);
+    Object.freeze(value);
+  }
+  return value;
+}
+
+function event(
+  type: GameEventType,
+  payload: object,
+  actorId?: string,
+): IGameEvent {
+  return freeze({
+    id: 'e-1',
+    gameId: 'g-1',
+    sequence: 7,
+    timestamp: '2026-12-24T00:00:00.000Z',
+    type,
+    turn: 2,
+    phase: 'weapon_attack',
+    visibility: 'public',
+    ...(actorId ? { actorId, side: GameSide.Opponent } : {}),
+    payload,
+  }) as unknown as IGameEvent;
+}
+
+const shown = (
+  type: GameEventType,
+  payload: object,
+  sight: IFogEventAudience = SIGHT,
+): unknown => shownEvent(event(type, payload), sight)?.payload ?? null;
+
+const hex = (q: number) => ({ q, r: 0 });
+
+/** Values for fields that hold records or lists naming further units. */
+function nested(unit: string): Record<string, unknown> {
+  const shift = { unitId: unit, from: hex(1), to: hex(2), reason: 'push' };
+  const fall = { unitId: unit, targetId: unit, hit: true, damage: 5 };
+  return {
+    unitIds: [unit, 'own-1'],
+    sweptINarcPods: [unit],
+    displacements: [shift],
+    displaced: [shift],
+    fallsOnUnits: [fall],
+    fallOnUnit: fall,
+    steps: [{ kind: 'chargeDeclared', targetId: unit }],
+    weaponAttacks: [
+      {
+        weaponId: 'w-1',
+        nemesisShots: [{ targetId: unit, toHitNumber: 4, modifiers: [] }],
+      },
+    ],
+    blockerStepOutDecision: { blockerUnitId: unit },
+    peerId: unit,
+    triggerSource: unit,
+  };
+}
+
+/** Every way of giving each role one of the units. */
+function castings(keys: readonly string[]): readonly Record<string, string>[] {
+  return keys.reduce<Record<string, string>[]>(
+    (all, key) =>
+      all.flatMap((one) => UNITS.map((id) => ({ ...one, [key]: id }))),
+    [{}],
+  );
+}
+
+describe('shownEvent over every event kind', () => {
+  it.each(Object.values(GameEventType))('%s names no hidden unit', (type) => {
+    const rule = EVENT_RULES[type];
+    if (!rule) {
+      expect(shown(type, { unitId: 'own-1', result: 'x' })).toBeNull();
+      return;
+    }
+    const declared = Object.keys(rule.fields);
+    const roleKeys: readonly string[] = Object.values(rule.roles);
+    for (const cast of castings(roleKeys)) {
+      for (const hidden of HIDDEN) {
+        const other = nested(hidden);
+        const payload = {
+          ...Object.fromEntries(
+            declared.map((key) => [key, other[key] ?? 'sentinel']),
+          ),
+          ...cast,
+          intentId: 'intent',
+          undeclared: hidden,
+        };
+        const input = event(type, payload, hidden);
+        const before = JSON.stringify(input);
+        const output = shownEvent(input, SIGHT);
+        expect(JSON.stringify(input)).toBe(before);
+        if (!output) continue;
+        const text = JSON.stringify(output);
+        HIDDEN.forEach((id) => expect(text).not.toContain(id));
+        expect(output).not.toHaveProperty('actorId');
+        expect(output).not.toHaveProperty('side');
+        expect(declared).toEqual(
+          expect.arrayContaining(Object.keys(output.payload)),
+        );
+      }
+    }
+  });
+});
+
+describe('attacks', () => {
+  const shot = {
+    attackerId: 'foe-lost',
+    targetId: 'own-1',
+    weaponId: 'ac-20',
+    roll: 9,
+    toHitNumber: 8,
+    hit: true,
+    location: 'center_torso',
+    damage: 20,
+    heat: 7,
+    ammoBinId: 'bin-1',
+    attackerArc: 'rear',
+    rolls: [4, 5],
+  };
+
+  it('tells an own target of a hidden shooter only its own part', () => {
+    const output = shownEvent(
+      event(GameEventType.AttackResolved, shot, 'foe-lost'),
+      SIGHT,
+    );
+    expect(output).toEqual({
+      id: 'e-1',
+      gameId: 'g-1',
+      sequence: 7,
+      timestamp: '2026-12-24T00:00:00.000Z',
+      type: GameEventType.AttackResolved,
+      turn: 2,
+      phase: 'weapon_attack',
+      payload: {
+        targetId: 'own-1',
+        roll: 9,
+        hit: true,
+        location: 'center_torso',
+        damage: 20,
+        attackerArc: 'rear',
+        rolls: [4, 5],
+      },
+    });
+  });
+
+  it('adds the weapon of an identified shooter, not its sheet', () => {
+    expect(
+      shown(
+        GameEventType.AttackResolved,
+        { ...shot, attackerId: 'foe-seen' },
+        audience({ seen: { 'foe-seen': 'identified' } }),
+      ),
+    ).toEqual({
+      attackerId: 'foe-seen',
+      targetId: 'own-1',
+      weaponId: 'ac-20',
+      roll: 9,
+      toHitNumber: 8,
+      hit: true,
+      location: 'center_torso',
+      damage: 20,
+      attackerArc: 'rear',
+      rolls: [4, 5],
+    });
+  });
+
+  it('keeps an own shooter whole against a unit in sight', () => {
+    const own = { ...shot, attackerId: 'own-1', targetId: 'foe-seen' };
+    expect(shown(GameEventType.AttackResolved, own)).toEqual(own);
+  });
+
+  it('cuts an unseen target from an own shot', () => {
+    expect(
+      shown(GameEventType.AttackResolved, {
+        ...shot,
+        attackerId: 'own-1',
+        targetId: 'foe-unseen',
+      }),
+    ).toEqual({
+      attackerId: 'own-1',
+      weaponId: 'ac-20',
+      roll: 9,
+      hit: true,
+      heat: 7,
+      ammoBinId: 'bin-1',
+    });
+  });
+
+  it('tells nothing of a shot between two units out of sight', () => {
+    expect(
+      shown(GameEventType.AttackResolved, {
+        ...shot,
+        targetId: 'foe-unseen',
+      }),
+    ).toBeNull();
+  });
+
+  it('shows own damage without its hidden source', () => {
+    expect(
+      shown(GameEventType.DamageApplied, {
+        unitId: 'own-1',
+        location: 'head',
+        damage: 5,
+        armorRemaining: 4,
+        structureRemaining: 3,
+        locationDestroyed: false,
+        sourceUnitId: 'foe-unseen',
+        attackId: 'attack-foe-unseen',
+      }),
+    ).toEqual({
+      unitId: 'own-1',
+      location: 'head',
+      damage: 5,
+      armorRemaining: 4,
+      structureRemaining: 3,
+      locationDestroyed: false,
+    });
+  });
+
+  it('leaves the defender its part of a hidden missile shot', () => {
+    const defence = {
+      defenderId: 'own-1',
+      targetId: 'own-1',
+      amsWeaponId: 'ams',
+      projectilesIntercepted: 3,
+      ammoConsumed: 1,
+      roll: [2, 3],
+      ammoBinId: 'bin-2',
+      ammoRemaining: 11,
+    };
+    expect(
+      shown(GameEventType.AMSInterception, {
+        ...defence,
+        attackerId: 'foe-unseen',
+        incomingWeaponId: 'lrm-20',
+        incomingProjectiles: 20,
+        projectilesRemaining: 17,
+        clusterRoll: 7,
+      }),
+    ).toEqual(defence);
+  });
+
+  it('tells a declaration only with the attacker in sight', () => {
+    const declaration = {
+      attackerId: 'foe-lost',
+      targetId: 'own-1',
+      weapons: ['ac-20'],
+      toHitNumber: 8,
+      modifiers: [],
+    };
+    expect(shown(GameEventType.AttackDeclared, declaration)).toBeNull();
+    expect(
+      shown(GameEventType.AttackDeclared, {
+        ...declaration,
+        attackerId: 'foe-seen',
+      }),
+    ).toEqual({ attackerId: 'foe-seen', targetId: 'own-1' });
+  });
+
+  it('keeps the guns of an own shot at a hex whole', () => {
+    const declaration = {
+      attackerId: 'own-1',
+      hex: hex(2),
+      targetKind: 'woods',
+      range: 2,
+      weaponAttacks: [{ weaponId: 'w-1', toHitNumber: 4, modifiers: [] }],
+    };
+    expect(shown(GameEventType.HexAttackDeclared, declaration)).toEqual(
+      declaration,
+    );
+  });
+
+  it('counts only the attackers it lists', () => {
+    expect(
+      shown(GameEventType.AttacksRevealed, {
+        unitIds: ['own-1', 'foe-lost', 'foe-seen'],
+        attackCount: 5,
+      }),
+    ).toEqual({ unitIds: ['own-1', 'foe-seen'], attackCount: 2 });
+  });
+
+  it('drops a hidden spotter, and all of a hidden indirect shooter', () => {
+    const indirect = {
+      attackerId: 'own-1',
+      spotterId: 'foe-unseen',
+      weaponId: 'lrm-10',
+      targetHex: hex(3),
+      toHitPenalty: 2,
+      basis: 'los',
+    };
+    const { spotterId, toHitPenalty, ...rest } = indirect;
+    expect(shown(GameEventType.IndirectFireSpotterSelected, indirect)).toEqual(
+      rest,
+    );
+    expect(
+      shown(GameEventType.IndirectFireSpotterSelected, {
+        ...indirect,
+        attackerId: 'foe-unseen',
+        spotterId: 'own-1',
+      }),
+    ).toBeNull();
+  });
+});
+
+describe('a unit and its moves', () => {
+  const move = {
+    unitId: 'foe-seen',
+    from: hex(1),
+    to: hex(3),
+    facing: 0,
+    movementType: 'walk',
+    path: [hex(1), hex(2), hex(3)],
+    mpUsed: 4,
+    heatGenerated: 1,
+    steps: [{ kind: 'forward' }],
+  };
+
+  it('tells an enemy move seen from end to end', () => {
+    const { mpUsed, heatGenerated, steps, ...watched } = move;
+    expect(shown(GameEventType.MovementDeclared, move)).toEqual(watched);
+  });
+
+  it.each([
+    ['one hex out of sight', { unseenHexes: [2] }],
+    ['not in sight before', { before: [] }],
+    ['not in sight after', { seen: {}, before: ['foe-seen'] }],
+  ])('tells nothing of an enemy move with %s', (_name, sight) => {
+    const seen = { 'foe-seen': 'exact' } as const;
+    expect(
+      shown(GameEventType.MovementDeclared, move, audience({ seen, ...sight })),
+    ).toBeNull();
+  });
+
+  it('keeps an own move whole but for a target out of sight', () => {
+    const own = {
+      ...move,
+      unitId: 'own-1',
+      steps: [
+        { kind: 'forward' },
+        { kind: 'chargeDeclared', targetId: 'foe-lost' },
+      ],
+    };
+    expect(shown(GameEventType.MovementDeclared, own)).toEqual({
+      ...own,
+      steps: [{ kind: 'forward' }],
+    });
+  });
+
+  it('tells nothing of an unseen unit destroyed, fallen or ejected', () => {
+    for (const type of [
+      GameEventType.UnitDestroyed,
+      GameEventType.UnitFell,
+      GameEventType.UnitEjected,
+      GameEventType.UnitRetreated,
+    ]) {
+      expect(shown(type, { unitId: 'foe-unseen' })).toBeNull();
+    }
+  });
+
+  it('hides a hidden killer and the cause of an unrecognised wreck', () => {
+    const death = { cause: 'damage', killerUnitId: 'foe-unseen' };
+    expect(
+      shown(GameEventType.UnitDestroyed, { ...death, unitId: 'own-1' }),
+    ).toEqual({ unitId: 'own-1', cause: 'damage' });
+    expect(
+      shown(GameEventType.UnitDestroyed, { ...death, unitId: 'foe-seen' }),
+    ).toEqual({ unitId: 'foe-seen' });
+  });
+
+  it('tells of a watched unit leaving the map', () => {
+    const left = { unitId: 'foe-seen', retreatEdge: 'north', turn: 2 };
+    expect(
+      shown(
+        GameEventType.UnitRetreated,
+        left,
+        audience({ before: ['foe-seen'], seen: {} }),
+      ),
+    ).toBeNull();
+    expect(shown(GameEventType.UnitRetreated, left)).toEqual(left);
+  });
+
+  it('keeps orders to the owner', () => {
+    const order = { unitId: 'own-1', order: 'dodge' };
+    expect(shown(GameEventType.UnitOrderGiven, order)).toEqual(order);
+    expect(
+      shown(
+        GameEventType.UnitOrderGiven,
+        { ...order, unitId: 'foe-seen' },
+        audience({ seen: { 'foe-seen': 'exact' } }),
+      ),
+    ).toBeNull();
+  });
+});
+
+describe('facts of the whole battle', () => {
+  it('lists only swept pods in sight', () => {
+    expect(
+      shown(GameEventType.PhaseChanged, {
+        fromPhase: 'end',
+        toPhase: 'initiative',
+        sweptINarcPods: ['foe-unseen', 'own-1'],
+      }),
+    ).toEqual({
+      fromPhase: 'end',
+      toPhase: 'initiative',
+      sweptINarcPods: ['own-1'],
+    });
+  });
+
+  it('keeps the initiative dice but not the other side modifier or total', () => {
+    const roll = {
+      playerRoll: 7,
+      opponentRoll: 6,
+      playerModifier: 1,
+      opponentModifier: 2,
+      playerTotal: 8,
+      opponentTotal: 8,
+      winner: 'player',
+      movesFirst: 'opponent',
+      rolls: [3, 4, 3, 3],
+    };
+    const { opponentModifier, opponentTotal, ...mine } = roll;
+    expect(shown(GameEventType.InitiativeRolled, roll)).toEqual(mine);
+  });
+
+  it('never tells of morale, which moves with unseen losses', () => {
+    for (const side of ['player', 'opponent'])
+      expect(
+        shown(GameEventType.MoraleShifted, {
+          side,
+          from: 'STEADY',
+          to: 'SHAKEN',
+          turn: 2,
+          cause: 'enemy unit destroyed',
+        }),
+      ).toBeNull();
+  });
+
+  it('tells of wreckage only with the wreck in sight', () => {
+    const wreck = {
+      hex: hex(4),
+      terrain: 'rough',
+      reason: 'battlefield_wreckage',
+      sourceEventId: 'event-9',
+    };
+    expect(
+      shown(GameEventType.TerrainChanged, {
+        ...wreck,
+        sourceUnitId: 'foe-unseen',
+      }),
+    ).toBeNull();
+    expect(
+      shown(GameEventType.TerrainChanged, {
+        ...wreck,
+        reason: 'weapons_fire',
+        sourceUnitId: 'foe-unseen',
+      }),
+    ).toEqual({ hex: hex(4), terrain: 'rough', reason: 'weapons_fire' });
+  });
+
+  it('keeps a hidden minefield hidden and shows a revealed one', () => {
+    const field = { damagePerLeg: 6, hidden: true };
+    const change = {
+      operation: 'reveal',
+      hex: hex(5),
+      sourceUnitId: 'foe-unseen',
+      externalHeat: 4,
+    };
+    expect(
+      shown(GameEventType.MinefieldChanged, { ...change, minefield: field }),
+    ).toBeNull();
+    const revealed = { ...field, revealed: true };
+    expect(
+      shown(GameEventType.MinefieldChanged, {
+        ...change,
+        minefield: revealed,
+      }),
+    ).toEqual({ operation: 'reveal', hex: hex(5), minefield: revealed });
+  });
+
+  it('corrects an unseen unit in silence', () => {
+    expect(
+      shown(GameEventType.GmCorrectionApplied, {
+        family: 'heat',
+        unitId: 'foe-unseen',
+        heat: 3,
+      }),
+    ).toBeNull();
+    const won = { family: 'initiative', winner: 'player', firstMover: 'x' };
+    expect(shown(GameEventType.GmCorrectionApplied, won)).toEqual(won);
+  });
+
+  it('says nothing for a kind outside the table', () => {
+    expect(
+      shownEvent(event('toString' as GameEventType, {}), SIGHT),
+    ).toBeNull();
+  });
+});
