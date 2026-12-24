@@ -60,7 +60,8 @@ function setCorrectedPip(
 
 /**
  * Puts the values of a GM correction on the replayed unit's token. A token
- * shows nothing of initiative or objectives, and a rescued unit's is removed.
+ * shows nothing of ammunition, initiative or objectives, and a rescued unit's
+ * is removed.
  */
 export function applyGmCorrectionToToken(
   event: IGameEvent,

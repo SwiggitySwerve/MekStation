@@ -8,6 +8,7 @@ import type { ObjectiveSide } from '@/types/scenario/ScenarioInterfaces';
  * Redacted and imported events can lack any field, so a sentence is used
  * only when it is complete. Otherwise the row says what kind of event it was.
  */
+import { ammoBinTitle } from '@/lib/campaign/repair/partDisplayName';
 import {
   GameEventType,
   GameSide,
@@ -183,6 +184,8 @@ function gmCorrectionText(p: IGmCorrectionAppliedPayload): string {
       return `Placed: ${p.position.q},${p.position.r} ${FACING_LABELS[p.facing]}`;
     case 'damage':
       return `${humanLocation(p.location)}: armor ${p.armor}, structure ${p.structure}`;
+    case 'ammo':
+      return `${ammoBinTitle(p.binId) ?? 'Ammunition'}: ${plural(p.remainingRounds, 'round')}`;
     case 'initiative':
       return `Initiative: ${turnSideLabel(p.winner)} won, ${turnSideLabel(p.firstMover)} moves first`;
     case 'rescue':

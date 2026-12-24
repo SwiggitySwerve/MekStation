@@ -124,6 +124,19 @@ describe('TacticalActionDock GM intervention surface', () => {
               id: 'unit-player-1',
               armor: { head: 9, center_torso_rear: 6 },
               structure: { head: 3, center_torso: 16 },
+              ammoState: Object.fromEntries(
+                [4, 5].map((remainingRounds, index) => [
+                  `left_torso-${index}-ac-20-ammo`,
+                  {
+                    binId: `left_torso-${index}-ac-20-ammo`,
+                    weaponType: 'ac-20',
+                    location: 'left_torso',
+                    remainingRounds,
+                    maxRounds: 5,
+                    isExplosive: true,
+                  },
+                ]),
+              ),
             },
           },
           objectives: {
@@ -172,6 +185,40 @@ describe('TacticalActionDock GM intervention surface', () => {
           armor: { center_torso_rear: 2 },
           structure: { center_torso: 16 },
         },
+      }),
+    );
+  });
+
+  it('lists the ammunition bins and asks for the rounds of one', () => {
+    const previewFor = openGmCommand('gm.set-heat-ammo');
+    expect(
+      screen.getAllByRole('option').map((option) => option.textContent),
+    ).toEqual([
+      'AC/20 Ammo, Left Torso, 4 of 5 rounds',
+      'AC/20 Ammo, Left Torso (2), 5 of 5 rounds',
+    ]);
+    choose('bin', 'left_torso-1-ac-20-ammo');
+    expect(screen.getByLabelText('Rounds')).toHaveValue(5);
+    choose('rounds', '2');
+    expect(previewFor).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        correction: {
+          family: 'heat-ammo',
+          unitId: 'unit-player-1',
+          ammoState: {
+            'left_torso-1-ac-20-ammo': expect.objectContaining({
+              remainingRounds: 2,
+            }),
+          },
+        },
+      }),
+    );
+    // One correction at a time: the other field goes back to what is so.
+    choose('heat', '7');
+    expect(screen.getByLabelText('Rounds')).toHaveValue(5);
+    expect(previewFor).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        correction: { family: 'heat-ammo', unitId: 'unit-player-1', heat: 7 },
       }),
     );
   });
@@ -402,7 +449,10 @@ describe('TacticalActionDock GM intervention surface', () => {
     expect(dialog).toHaveAttribute('data-gm-preview-status', 'ready');
     expect(
       within(dialog).getByTestId('gm-intervention-private-detail'),
-    ).toHaveTextContent('Secret GM correction reason.');
+    ).toHaveTextContent('Hidden ambush branch.');
+    // Neither the status word nor the recorded reason is shown.
+    expect(dialog).not.toHaveTextContent('Secret GM correction reason.');
+    expect(dialog).not.toHaveTextContent(/\bready\b/);
     expect(
       within(dialog).getByTestId('gm-intervention-public-effect'),
     ).toHaveTextContent('Atlas damage corrected by the GM.');
@@ -441,9 +491,12 @@ describe('TacticalActionDock GM intervention surface', () => {
       name: 'Grant Resource (GM)',
     });
     expect(dialog).toHaveAttribute('data-gm-preview-status', 'rejected');
-    expect(dialog).toHaveTextContent(
-      'Only the owning GM can request GM intervention previews.',
+    expect(
+      within(dialog).getByTestId('gm-intervention-refusal'),
+    ).toHaveTextContent(
+      'Why It CannotOnly the owning GM can request GM intervention previews.',
     );
+    expect(dialog).not.toHaveTextContent(/rejected|Unavailable|Conflicts/);
     expect(
       within(dialog).getByRole('button', { name: 'Approve' }),
     ).toBeDisabled();
