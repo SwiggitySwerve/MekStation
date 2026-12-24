@@ -17,6 +17,7 @@ import type { SPAUnitType } from '../pilot/SPADesignation';
 import type { GroundMotionType } from '../unit/BaseUnitInterfaces';
 import type { TurretType } from '../unit/VehicleInterfaces';
 import type { IAmmoConstructionInit } from './AmmoTypes';
+import type { ICrewFatigue } from './CrewFatigue';
 import type { IEnvironmentalConditions } from './EnvironmentalConditions';
 import type { GameSide } from './GameSessionCoreTypes';
 import type { IUnitGameState } from './GameSessionStateTypes';
@@ -165,6 +166,8 @@ export interface IWeaponFirepower {
 export interface IGameUnit {
   /** Development opening only. Construction values below remain full maxima. */
   readonly campaignCondition?: CampaignCondition;
+  /** Set only by a campaign with fatigue on (`CrewFatigue.ts`). */
+  readonly crewFatigue?: ICrewFatigue;
   /** Unit ID */
   readonly id: string;
   /** Unit name */

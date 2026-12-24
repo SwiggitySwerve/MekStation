@@ -20,6 +20,7 @@ import type { IOrderLog } from './orderLog';
 
 import { clearableRotaryJams } from './autocannonJam';
 import { deriveTargetIsAirborne } from './combatAirborne';
+import { crewFatigueStatus } from './crewFatigue';
 import {
   ecmSuiteMode,
   hasSwitchableStealthArmor,
@@ -259,8 +260,8 @@ export function giveUnitOrder(
 }
 
 /**
- * What the unit's ECM suite, range targeting, dodge and shields read as, for a
- * unit's details.
+ * What the unit's ECM suite, range targeting, crew fatigue, dodge and shields
+ * read as, for a unit's details.
  */
 export function unitSystemStatus(unit: IUnitGameState): readonly string[] {
   const [suite] = intactECMSuites(unit);
@@ -281,6 +282,8 @@ export function unitSystemStatus(unit: IUnitGameState): readonly string[] {
         (pending ? `, ${RANGE_NAMES[pending]} from next turn` : ''),
     );
   }
+  const fatigue = crewFatigueStatus(unit);
+  if (fatigue) lines.push(fatigue);
   if (unit.isDodging) lines.push('Dodging');
   if (unit.clearingJams) lines.push('Clearing a Jam');
   if (hasPoorPerformance(unit)) {

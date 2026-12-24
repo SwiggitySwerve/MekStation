@@ -45,6 +45,7 @@ const SOURCE = {
   initiativeHQBonus: 'nothing yet',
   initiativeCommandBonus: 'nothing yet',
   neuralInterfaceMode: 'scenario',
+  crewFatigue: 'scenario',
 
   gunnery: 'pilot',
   piloting: 'pilot',

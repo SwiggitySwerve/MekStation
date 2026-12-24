@@ -18,6 +18,7 @@ import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { itemAt } from '@/utils/indexed';
 
+import { pilotingFatigueModifier } from './crewFatigue';
 import { type D6Roller } from './diceTypes';
 import { computeEffectiveMP, steeringPenalty } from './motiveDamage';
 import { hasPilotingAptitude, rollSkillDice } from './naturalAptitude';
@@ -126,7 +127,7 @@ function canRollToLand(
 /**
  * Driving skill, worse by steering damage, 1 with the commander or copilot hit,
  * 2 with the driver hit (Tank.java:1484-1493) and 3 without the flight
- * stabilizer.
+ * stabilizer, and 1 more with a fatigued crew.
  */
 export function drivingTarget({ unit, vehicle }: IStruckVehicle): number {
   const rotor =
@@ -136,7 +137,8 @@ export function drivingTarget({ unit, vehicle }: IStruckVehicle): number {
     steeringPenalty(vehicle.motive) +
     (vehicle.motive.commanderHits > 0 ? 1 : 0) +
     (vehicle.motive.driverHits > 0 ? 2 : 0) +
-    (rotor?.flightStabilizerHit === true ? 3 : 0)
+    (rotor?.flightStabilizerHit === true ? 3 : 0) +
+    pilotingFatigueModifier(unit)
   );
 }
 

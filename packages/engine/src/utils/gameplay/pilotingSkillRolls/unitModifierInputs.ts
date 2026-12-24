@@ -2,6 +2,7 @@ import type { IGameUnit, IUnitGameState } from '@/types/gameplay';
 
 import type { IPSRResolutionOptions } from './modifierResolution';
 
+import { pilotingFatigueModifier } from '../crewFatigue';
 import { destroyedSensorSlots } from '../sensorDamage';
 import { weatherPilotingModifiers } from './weatherModifiers';
 
@@ -22,6 +23,7 @@ type IPsrUnitModifierInputs = Required<
     | 'headSensorHits'
     | 'weatherModifiers'
     | 'sprintedThisTurn'
+    | 'fatigueModifier'
   >;
 
 /**
@@ -47,6 +49,9 @@ export function buildPsrUnitModifierInputs(
     unitType: state.unitType ?? unit?.unitType,
     cockpitType: state.cockpitType,
     ...(state.sprintedThisTurn ? { sprintedThisTurn: true } : {}),
+    ...(state.crewFatigue
+      ? { fatigueModifier: pilotingFatigueModifier(state) }
+      : {}),
     ...(state.cockpitType !== undefined
       ? { headSensorHits: destroyedSensorSlots(state, 'head') }
       : {}),
