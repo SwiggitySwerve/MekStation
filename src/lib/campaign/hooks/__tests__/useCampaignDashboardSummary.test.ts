@@ -35,6 +35,7 @@ import {
 } from '@/types/campaign/enums';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { createContract } from '@/types/campaign/Mission';
+import { Money } from '@/types/campaign/Money';
 
 function makeUnit(
   overrides: Partial<IRosterUnitProjection> = {},
@@ -198,6 +199,23 @@ describe('campaign dashboard active-contract summary', () => {
     expect(selectActiveContract(store.getState().campaign)).toBeNull();
     expect(result.current?.activeContract.contract).toBeNull();
     unmount();
+  });
+
+  it('counts no days of money in debt', () => {
+    const campaign = createCampaign('Debt Co.', 'mercenary');
+    act(() => {
+      useCampaignStore().setState({
+        campaign: {
+          ...campaign,
+          finances: { transactions: [], balance: new Money(-350) },
+        },
+      });
+      useCampaignRosterStore.setState({ pilots: [makePilot()] });
+    });
+
+    const { result } = renderHook(() => useCampaignDashboardSummary());
+
+    expect(result.current?.finances.runwayDays).toBe(0);
   });
 
   it('counts the battles fought for the active contract, each once', () => {

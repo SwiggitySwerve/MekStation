@@ -36,6 +36,7 @@ import { isActiveRepairTicket } from '@/lib/campaign/repair/repairTicketLifecycl
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 import { getAllUnits } from '@/types/campaign/Force';
+import { plural } from '@/utils/formatting/plural';
 
 // =============================================================================
 // Summary shape
@@ -249,7 +250,7 @@ function extractFinancesSummary(
   const runwayDays =
     dailyTotalAmount === 0
       ? Number.POSITIVE_INFINITY
-      : Math.floor(balanceAmount / dailyTotalAmount);
+      : Math.max(0, Math.floor(balanceAmount / dailyTotalAmount));
 
   return {
     balanceFormatted,
@@ -405,9 +406,7 @@ function buildCampaignOperationsSummary(
     items.push({
       id: 'finance-runway',
       title: 'Funds Running Low',
-      detail: `${finances.runwayDays} day${
-        finances.runwayDays === 1 ? '' : 's'
-      } of money left at the current daily costs.`,
+      detail: `${plural(finances.runwayDays, 'day')} of money left at the current daily costs.`,
       href: `${campaignHref}/finances`,
       ctaLabel: 'Review Finances',
       priority: finances.runwayDays <= 7 ? 'critical' : 'warning',
