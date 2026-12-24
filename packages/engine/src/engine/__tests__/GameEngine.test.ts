@@ -642,7 +642,7 @@ describe('GameEngine', () => {
         }
         expect(digestReplayCheckpointState(strippedEvents)).toBe(
           seed === 42
-            ? '54a22897802c538234389c9b8a314fc3d1e85ab63e5b6d4608f1e437552e10ba'
+            ? 'cb66bb42c449f82a9642062f4957d9240a15b6b7b361f544a3b4da6579f241f6'
             : '11356d95ca4e1ed6d9dcf216e305f8b3f24b041b26dc318af43561d0fd0a9e5d',
         );
         const actual = {
@@ -665,20 +665,23 @@ describe('GameEngine', () => {
         // Both again for combat round 7: a hit that passes inward counts once
         // towards the 20-point roll, the computer player may walk backwards,
         // and it aims at an unconscious pilot's 'Mech (TWRulesTarget.java:78-86).
+        // Seed 42 on 2026-12-24: a kick reaches the front leg's arc only, a prone
+        // 'Mech does not punch and fires only with both arms, and the computer aims
+        // at the weakest location of an immobile 'Mech.
         expect(actual).toEqual(
           {
             '42': {
               seed: 42,
-              declarations: 44,
+              declarations: 56,
               events:
-                '51a690273c120cae76b1d615ef11d340f2e8afb403eca2005f3cb0a31c06d35d',
+                '86c33123009b4fafcfbbe3469f578bfd81621c1dc6c3933e7f659c4b2872ec61',
               outcome: {
-                winner: 'player',
-                reason: 'destruction',
-                turns: 15,
+                winner: 'draw',
+                reason: 'turn_limit',
+                turns: 20,
               },
               units:
-                '3bd1184a4182e938c5ae215a2ca122233ee03118d6cd5bbdbb47aea0e2173e3a',
+                '83673b1ee7844741af8dcc7c5c9efb6dac9938f57bdc428ef9ed1da6316e8276',
             },
             '111': {
               seed: 111,
