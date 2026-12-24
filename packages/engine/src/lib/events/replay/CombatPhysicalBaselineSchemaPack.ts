@@ -310,7 +310,7 @@ const COMBAT_PHYSICAL_PAYLOAD_SCHEMAS = {
       unitId: z.string(),
       objectId: z.string(),
       to: hexCoordinateSchema,
-      reason: z.enum(['drop', 'throw']),
+      reason: z.literal('drop'),
     })
     .strict(),
 } satisfies Record<CombatPhysicalEventType, z.ZodType>;
