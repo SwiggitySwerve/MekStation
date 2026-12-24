@@ -1023,14 +1023,6 @@
       "collision: Machine Gun (Clan) + Machine Gun (Clan) (Right Torso)"
     ]
   },
-  "jenner-jr7-f": {
-    "jenner-jr10-x": ["missing: Medium Laser (Head)"],
-    "jenner-jr7-d-webster": [
-      "missing: Medium Laser (Left Arm)",
-      "missing: Medium Laser (Right Arm)"
-    ],
-    "jenner-jr7-k-samuli": ["missing: LRM 15 (Right Arm)"]
-  },
   "juggernaut-build-1": {
     "juggernaut-jg-r9t1": [
       "collision: Large Pulse Laser + Medium Pulse Laser (Left Arm)",
