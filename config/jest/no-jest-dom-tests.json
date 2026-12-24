@@ -2339,6 +2339,7 @@
   "packages/server/src/lib/campaign/authority/__tests__/soloHouseRules.test.ts",
   "packages/server/src/lib/campaign/authority/__tests__/soloJournal.proofCache.test.ts",
   "packages/server/src/lib/campaign/authority/__tests__/soloJournalProofCache.unit.test.ts",
+  "packages/server/src/lib/campaign/authority/__tests__/soloOptions.test.ts",
   "packages/server/src/lib/campaign/authority/__tests__/soloRecoverySafety.test.ts",
   "packages/server/src/lib/campaign/authority/__tests__/soloWorkspace.test.ts",
   "packages/server/src/lib/campaign/battle/__tests__/adaptedUnitProjection.campaignBattle.test.ts",
