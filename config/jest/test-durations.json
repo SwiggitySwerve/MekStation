@@ -173,6 +173,7 @@
   "scripts/miniatures/__tests__/galleryHipTops.test.ts": 4810,
   "scripts/miniatures/__tests__/galleryInputs.test.ts": 1790,
   "scripts/miniatures/__tests__/galleryInsetRacks.test.ts": 870,
+  "scripts/miniatures/__tests__/galleryJennerGuns.test.ts": 14670,
   "scripts/miniatures/__tests__/galleryJumpBase.test.ts": 500,
   "scripts/miniatures/__tests__/galleryLauncherClearance.test.ts": 1210,
   "scripts/miniatures/__tests__/galleryLauncherGrade.test.ts": 1070,
