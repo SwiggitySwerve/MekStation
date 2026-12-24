@@ -18,8 +18,6 @@ import { linkEncounterSession } from '@/services/encounter/encounterLifecycleCli
 import { buildGameConfigFromEncounter } from '@/services/encounter/encounterToGameSession';
 import { EncounterStatus, type IEncounter } from '@/types/encounter';
 import { GameSide, type IGameUnit } from '@/types/gameplay';
-import { vehicleBattleRefusal } from '@/types/unit/CombatUnitFamily';
-import { parseUnitReference } from '@/types/unit/UnitIndex';
 import { sameNormalizedUnitIdentity } from '@/types/unit/UnitReference';
 import {
   projectAssignedPilotAbilities,
@@ -272,46 +270,13 @@ export function usePreBattleSkirmish({
     );
   }, []);
 
-  // The catalog list does not say how many armor sides a vehicle has, so a
-  // picked vehicle is read and taken out again when no battle can use it.
-  const refuseUnfitVehicle = useCallback(
-    async (
-      { unitId, designation }: ISkirmishUnitSelection,
-      remove: (unitId: string) => void,
-    ) => {
-      if (parseUnitReference(unitId).family !== 'vehicles') return;
-      try {
-        const adapted = await adaptUnit(unitId);
-        const refusal = vehicleBattleRefusal(
-          designation,
-          adapted?.vehicleInit?.armor,
-        );
-        if (!refusal) return;
-        remove(unitId);
-        showToast({ message: refusal, variant: 'error' });
-      } catch (error) {
-        // Launching reads the unit again and reports what is wrong with it.
-        logger.warn('Picked vehicle could not be read:', error);
-      }
-    },
-    [showToast],
-  );
+  const addPlayerUnit = useCallback((selection: ISkirmishUnitSelection) => {
+    setPlayerUnits((prev) => addUniqueSkirmishUnit(prev, selection));
+  }, []);
 
-  const addPlayerUnit = useCallback(
-    (selection: ISkirmishUnitSelection) => {
-      setPlayerUnits((prev) => addUniqueSkirmishUnit(prev, selection));
-      void refuseUnfitVehicle(selection, removePlayerUnit);
-    },
-    [refuseUnfitVehicle, removePlayerUnit],
-  );
-
-  const addOpponentUnit = useCallback(
-    (selection: ISkirmishUnitSelection) => {
-      setOpponentUnits((prev) => addUniqueSkirmishUnit(prev, selection));
-      void refuseUnfitVehicle(selection, removeOpponentUnit);
-    },
-    [refuseUnfitVehicle, removeOpponentUnit],
-  );
+  const addOpponentUnit = useCallback((selection: ISkirmishUnitSelection) => {
+    setOpponentUnits((prev) => addUniqueSkirmishUnit(prev, selection));
+  }, []);
 
   const assignPlayerPilot = useCallback(
     (unitId: string, pilot: IPilot | null) => {

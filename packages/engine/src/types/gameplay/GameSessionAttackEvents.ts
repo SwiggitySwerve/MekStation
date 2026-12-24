@@ -1,17 +1,13 @@
-import type {
-  VehicleLocation,
-  VTOLLocation,
-} from '@/types/construction/UnitLocation';
 import type { UnitDestroyedCause } from '@/types/gameplay/UnitDestroyedCause';
-/**
- * Game session attack, heat, and PSR event payloads
- * Extracted from GameSessionInterfaces.ts to keep focused type modules under the lint line cap.
- */
 
 import type {
   AttackVisualCategory,
   HeatVisualThreshold,
 } from './GameSessionCoreTypes';
+/**
+ * Game session attack, heat, and PSR event payloads
+ * Extracted from GameSessionInterfaces.ts to keep focused type modules under the lint line cap.
+ */
 import type {
   IINarcPodState,
   IFallDrop,
@@ -19,6 +15,7 @@ import type {
 } from './GameSessionStateTypes';
 import type { Facing, FiringArc, IHexCoordinate } from './HexGridInterfaces';
 import type { PSRTrigger } from './PSRTriggerCodes';
+import type { VehicleArmorLocation } from './VehicleCombatInterfaces';
 
 /**
  * Attack declared event payload.
@@ -90,7 +87,7 @@ export interface ISelectedAMSWeaponMountData {
   /** Multi-arc mount coverage, when known. */
   readonly mountingArcs?: readonly FiringArc[];
   /** A vehicle's mount: a turret system covers its turret's forward arc. */
-  readonly vehicleMountLocation?: VehicleLocation | VTOLLocation;
+  readonly vehicleMountLocation?: VehicleArmorLocation;
   /** Explicit multi-use AMS mount state, when already authored. */
   readonly amsMultiUse?: boolean;
 }
@@ -286,7 +283,8 @@ export interface IAttackInvalidPayload {
     | 'WeaponDestroyed'
     | 'WeaponJammed'
     | 'AttackerEvading'
-    | 'AttackerSprinted';
+    | 'AttackerSprinted'
+    | 'AttackerCharging';
   readonly details?: string;
 }
 
@@ -732,6 +730,8 @@ export type PhysicalAttackEventType =
   | 'grapple'
   | 'break-grapple'
   | 'leg-attack'
+  | 'toxin-gas'
+  | 'pheromone-gas'
   | 'swarm'
   | 'stop-swarm'
   | 'hatchet'

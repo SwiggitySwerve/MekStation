@@ -18,6 +18,7 @@ import {
   MoveIntentSchema,
   PassIntentSchema,
   PhysicalIntentSchema,
+  RequestSpotIntentSchema,
   SwitchStealthArmorIntentSchema,
   SwitchEquipmentIntentSchema,
   UnitOrderIntentSchema,
@@ -30,6 +31,7 @@ import {
   GameplayActionRefused as CampaignActionRefused,
 } from '@/utils/gameplay/gameSessionActivation';
 import { mayOrderMovementEnhancement } from '@/utils/gameplay/movement/movementBoosterState';
+import { spotRefusal } from '@/utils/gameplay/spotRefusal';
 import {
   mayOrderStealthArmorSwitch,
   orderedStealthArmorOn,
@@ -48,6 +50,7 @@ export const campaignActionSchema = z.discriminatedUnion('kind', [
   AttackIntentSchema.strict(),
   HexAttackIntentSchema.strict(),
   PhysicalIntentSchema.strict(),
+  RequestSpotIntentSchema.strict(),
   AdvancePhaseIntentSchema.strict(),
   ConcedeIntentSchema.strict(),
   PassIntentSchema.strict(),
@@ -118,6 +121,10 @@ export function parseCampaignAction(
     (action.kind === 'Physical' && phase !== GamePhase.PhysicalAttack)
   )
     throw new CampaignActionRefused('Action is not available in this phase');
+  if (action.kind === 'RequestSpot') {
+    const refusal = spotRefusal(session, unitId, action.targetId);
+    if (refusal) throw new CampaignActionRefused(refusal);
+  }
   if (
     action.kind === 'ClearTurretJam' &&
     !mayOrderTurretJamCleared(session, unitId)

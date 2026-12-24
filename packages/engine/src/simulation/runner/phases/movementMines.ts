@@ -21,7 +21,7 @@ import { applyRunnerCombatLog } from './runnerUnitFall';
 
 type MineBearingMovementStep = {
   readonly kind: string;
-  readonly index: number;
+  readonly index?: number;
   readonly from?: IHexCoordinate;
   readonly to?: IHexCoordinate;
   readonly terrainEntered?: string;

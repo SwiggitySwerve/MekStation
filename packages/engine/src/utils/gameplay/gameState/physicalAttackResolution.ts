@@ -51,7 +51,30 @@ export function applyPhysicalAttackResolved(
     units = applyBreakGrappleResolution(units, payload);
   }
 
+  if (payload.hit && payload.attackType === 'pheromone-gas') {
+    units = applyPheromoneImpairment(units, payload.targetId);
+  }
+
   return { ...state, units };
+}
+
+/** PheromoneAttackAction's effect: it lasts the battle (TWGameManager.java:13857-13860). */
+export function applyPheromoneImpairment(
+  units: IGameState['units'],
+  targetId: string,
+): IGameState['units'] {
+  const target = units[targetId];
+  if (target?.combatState?.kind !== 'platoon') return units;
+  return {
+    ...units,
+    [targetId]: {
+      ...target,
+      combatState: {
+        kind: 'platoon',
+        state: { ...target.combatState.state, pheromoneImpaired: true },
+      },
+    },
+  };
 }
 
 function applyPhysicalHitPayload(

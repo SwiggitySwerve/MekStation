@@ -67,7 +67,11 @@ export function NetworkedMoveForecast({
             />
             <Fact
               label="Own to-hit"
-              value={signed(preview.forecast.attackerToHitModifier)}
+              value={
+                movementType === MovementType.Sprint
+                  ? 'No Attacks'
+                  : signed(preview.forecast.attackerToHitModifier)
+              }
               testId="to-hit"
             />
             <Fact

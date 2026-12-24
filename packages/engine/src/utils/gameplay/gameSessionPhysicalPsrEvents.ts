@@ -166,6 +166,7 @@ function appendPhysicalPsrEvent(
     readonly unitId: string;
     readonly descriptor: IPhysicalPsrDescriptor;
     readonly basePilotingSkill?: number;
+    readonly phase?: GamePhase;
   },
 ): IGameSession {
   return appendEvent(
@@ -174,7 +175,7 @@ function appendPhysicalPsrEvent(
       gameId: session.id,
       sequence: session.events.length,
       turn: options.turn,
-      phase: GamePhase.PhysicalAttack,
+      phase: options.phase ?? GamePhase.PhysicalAttack,
       unitId: options.unitId,
       reason: options.descriptor.reason,
       additionalModifier: options.descriptor.additionalModifier,
@@ -185,14 +186,22 @@ function appendPhysicalPsrEvent(
   );
 }
 
+interface IShovedChecks {
+  readonly turn: number;
+  readonly displacements: readonly IPhysicalDisplacement[];
+  /** The unit that did the displacing; its own checks are not owed here. */
+  readonly moverId: string;
+  readonly grid?: IHexGrid;
+  /** Omitted: the physical attack phase. */
+  readonly phase?: GamePhase;
+}
+
+/** The domino and fallen-on rolls of every unit pushed aside. */
 function appendPushedAsidePsrEvents(
   session: IGameSession,
-  options: {
-    readonly turn: number;
-    readonly displacements: readonly IPhysicalDisplacement[];
-  },
+  { turn, displacements, phase }: IShovedChecks,
 ): IGameSession {
-  return options.displacements.reduce((current, displacement) => {
+  return displacements.reduce((current, displacement) => {
     const descriptor = createPushedAsidePSR(displacement);
     if (!descriptor) return current;
     const { unitId } = displacement;
@@ -200,22 +209,22 @@ function appendPushedAsidePsrEvents(
       current.currentState.units[unitId] ??
       current.units.find(({ id }) => id === unitId);
     return appendPhysicalPsrEvent(current, {
-      turn: options.turn,
+      turn,
       unitId,
       descriptor,
       basePilotingSkill: unit?.piloting,
+      phase,
     });
   }, session);
 }
 
-/** The water, swamp and building rolls of every unit the attack displaced. */
+/** The water, swamp and building rolls of every displaced unit. */
 function appendShovedTerrainPsrEvents(
   session: IGameSession,
-  options: IAppendPhysicalAttackPsrEventsOptions,
+  { grid, turn, displacements, moverId, phase }: IShovedChecks,
 ): IGameSession {
-  const { grid, payload, turn } = options;
   if (!grid) return session;
-  return options.displacements.reduce((current, displacement) => {
+  return displacements.reduce((current, displacement) => {
     const { unitId } = displacement;
     const state = current.currentState.units[unitId];
     if (!state || state.destroyed) return current;
@@ -228,7 +237,7 @@ function appendShovedTerrainPsrEvents(
         tonnage: state.tonnage ?? roster?.tonnage,
       },
       displacement,
-      attackerId: payload.attackerId,
+      attackerId: moverId,
       optionalRules: current.config.optionalRules,
     }).reduce(
       (next, psr) =>
@@ -237,10 +246,22 @@ function appendShovedTerrainPsrEvents(
           unitId,
           descriptor: psr,
           basePilotingSkill: roster?.piloting,
+          phase,
         }),
       current,
     );
   }, session);
+}
+
+/** Every roll units owe for being displaced. */
+export function appendDisplacedUnitChecks(
+  session: IGameSession,
+  options: IShovedChecks,
+): IGameSession {
+  return appendShovedTerrainPsrEvents(
+    appendPushedAsidePsrEvents(session, options),
+    options,
+  );
 }
 
 export function appendPhysicalAttackPsrEvents(
@@ -305,9 +326,10 @@ export function appendPhysicalAttackPsrEvents(
     });
   }
 
-  currentSession = appendPushedAsidePsrEvents(currentSession, {
+  return appendDisplacedUnitChecks(currentSession, {
     turn: options.turn,
     displacements: options.displacements,
+    moverId: payload.attackerId,
+    grid: options.grid,
   });
-  return appendShovedTerrainPsrEvents(currentSession, options);
 }

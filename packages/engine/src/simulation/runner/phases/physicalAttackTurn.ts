@@ -31,6 +31,7 @@ import {
 import { entryAt } from '@/utils/indexed';
 
 import type { IAIPlayer } from '../../ai/IAIPlayer';
+import type { IWeapon } from '../../ai/types';
 import type { SeededRandom } from '../../core/SeededRandom';
 
 import { emitPhysicalAttackDeclaredEvent } from './physicalAttackEvents';
@@ -62,6 +63,7 @@ export interface IRunnerPhysicalTurnOptions {
   readonly environmentalConditions?: IEnvironmentalConditions;
   /** The window before shooting. */
   readonly early?: boolean;
+  readonly weaponsByUnit?: ReadonlyMap<string, readonly IWeapon[]>;
   /** The only types this blow may be; any when absent. */
   readonly attackTypes?: readonly PhysicalAttackType[];
 }
@@ -141,6 +143,9 @@ export function declareRunnerPhysicalAttack(
     events: options.events,
     turn: state.turn,
     attackTypes,
+    shootingStillAhead: options.early
+      ? options.weaponsByUnit?.get(options.unitId)
+      : undefined,
     toHitFor: (candidate) => {
       if (refused(candidate.attackType)) return null;
       const { allowed, finalToHit } = calculatePhysicalToHit(

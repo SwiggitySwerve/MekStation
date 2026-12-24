@@ -48,8 +48,12 @@ export type MekAimedLocation = (typeof MEK_AIMED_LOCATIONS)[number];
 /** What a player may aim at on a vehicle or VTOL, in the same order. */
 export const VEHICLE_AIMED_LOCATIONS = [
   'front',
+  'front_left',
+  'front_right',
   'left_side',
   'right_side',
+  'rear_left',
+  'rear_right',
   'rear',
   'turret',
   'turret_2',

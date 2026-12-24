@@ -167,6 +167,6 @@ export function applySpottingDeclared(
     ...unit,
     isSpotting: true,
     spotTargetId: payload.targetId,
-    lockState: LockState.Locked,
+    ...(payload.mayFire ? {} : { lockState: LockState.Locked }),
   }));
 }

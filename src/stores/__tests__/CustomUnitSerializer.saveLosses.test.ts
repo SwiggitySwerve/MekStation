@@ -869,9 +869,9 @@ describe('weapon quirks stay with their weapon', () => {
 
 // Deliberate recorded-payload change (S1, parity/s1-mech-serializer-spread):
 // a custom mech saved from a quirked canon unit now records its unit quirks in
-// the GameCreated combat snapshot. Java plays with quirks; the snapshot still
-// omits weapon quirks and the publication source.
-it('records unit quirks, not weapon quirks or source, in the combat snapshot', () => {
+// the GameCreated combat snapshot, and its weapon quirks. The snapshot omits
+// the publication source.
+it('records unit and weapon quirks, not the source, in the combat snapshot', () => {
   const original = source('2-star-league/advanced/Sentinel STN-3L.json');
   expect(original).toMatchObject({
     quirks: ['imp_com'],
@@ -888,6 +888,6 @@ it('records unit quirks, not weapon quirks or source, in the combat snapshot', (
   );
   expect(snapshot).not.toBeNull();
   expect(snapshot).toHaveProperty('quirks', ['imp_com']);
-  expect(snapshot).not.toHaveProperty('weaponQuirks');
+  expect(snapshot).toHaveProperty('weaponQuirks', original.weaponQuirks);
   expect(snapshot).not.toHaveProperty('source');
 });

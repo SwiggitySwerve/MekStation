@@ -24,10 +24,26 @@ export function CampaignLogWords({
   readonly parts: readonly ICampaignLogPart[];
   readonly rowKind: LogKind;
 }): React.ReactElement {
+  // The icon says "Contract", so what is left starts the sentence. After any
+  // other word stands a name, which keeps its own letters.
+  const start =
+    rowKind === 'contract'
+      ? parts.findIndex(({ kind }) => kind !== rowKind)
+      : -1;
   return (
     <>
       {parts.map(({ text, kind }, index) => {
-        if (!kind) return <LogMoney key={index} text={text} />;
+        if (!kind)
+          return (
+            <LogMoney
+              key={index}
+              text={
+                index === start
+                  ? text.charAt(0).toUpperCase() + text.slice(1)
+                  : text
+              }
+            />
+          );
         if (kind === rowKind)
           return (
             <span key={index} className="sr-only">

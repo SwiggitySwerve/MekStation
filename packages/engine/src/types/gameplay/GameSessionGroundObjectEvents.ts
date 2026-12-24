@@ -31,5 +31,5 @@ export interface IGroundObjectDroppedPayload {
   readonly unitId: string;
   readonly objectId: string;
   readonly to: IHexCoordinate;
-  readonly reason: 'drop' | 'throw';
+  readonly reason: 'drop';
 }

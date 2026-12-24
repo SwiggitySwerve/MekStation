@@ -35,6 +35,8 @@ type CloseCombatFacts = Pick<
   ISmallUnitWeaponFacts,
   | 'prostheticDamage'
   | 'prostheticAntiInfantryDamage'
+  | 'extraLimbDamage'
+  | 'extraLimbAntiInfantryDamage'
   | 'prostheticToHit'
   | 'mountDamage'
   | 'mountBurstDice'
@@ -50,20 +52,29 @@ export function closeCombatFacts({
   readonly prostheticCounts?: Readonly<Record<string, number>>;
   readonly mount?: IInfantryMountDefinition;
 }): CloseCombatFacts {
-  let any = 0;
-  let antiInfantry = 0;
+  // Enhanced limbs and extraneous ones are separate implants, each with its
+  // own ability (InfantryWeaponHandler.java:129-219).
+  const enhanced = { any: 0, antiInfantry: 0 };
+  const extra = { any: 0, antiInfantry: 0 };
   let melee = false;
   for (const [slot, name] of Object.entries(prosthetics)) {
     const count = prostheticCounts[slot] ?? 0;
     if (count <= 0) continue;
     const damage = entryAt(PROSTHETIC_DAMAGE, name) * count;
-    if (ANTI_INFANTRY_PROSTHETICS.has(name)) antiInfantry += damage;
-    else any += damage;
+    const limbs = slot.startsWith('extraneous') ? extra : enhanced;
+    if (ANTI_INFANTRY_PROSTHETICS.has(name)) limbs.antiInfantry += damage;
+    else limbs.any += damage;
     melee ||= MELEE_PROSTHETICS.has(name);
   }
   return {
-    ...(any > 0 && { prostheticDamage: any }),
-    ...(antiInfantry > 0 && { prostheticAntiInfantryDamage: antiInfantry }),
+    ...(enhanced.any > 0 && { prostheticDamage: enhanced.any }),
+    ...(enhanced.antiInfantry > 0 && {
+      prostheticAntiInfantryDamage: enhanced.antiInfantry,
+    }),
+    ...(extra.any > 0 && { extraLimbDamage: extra.any }),
+    ...(extra.antiInfantry > 0 && {
+      extraLimbAntiInfantryDamage: extra.antiInfantry,
+    }),
     ...(melee && { prostheticToHit: 2 }),
     ...(mount &&
       mount.vehicleDamage > 0 && { mountDamage: mount.vehicleDamage }),
@@ -90,7 +101,7 @@ export function hasEnhancedProsthetics(abilities: readonly string[]): boolean {
 /**
  * The extra damage of one infantry weapon hit at range 0
  * (InfantryWeaponHandler.java:129-244): per trooper from TSM implants,
- * enhanced prosthetics and the prosthetic tail, and once per platoon from the
+ * enhanced prosthetics, extraneous limbs and the prosthetic tail, and once per platoon from the
  * beast, which rolls its burst dice against conventional infantry and does its
  * fixed damage to anything else.
  */
@@ -107,10 +118,15 @@ export function sameHexFire(
     ? (facts.prostheticDamage ?? 0) +
       (targetIsPlatoon ? (facts.prostheticAntiInfantryDamage ?? 0) : 0)
     : 0;
+  const extraLimbs = hasSPA(abilities, 'pl_extra_limbs')
+    ? (facts.extraLimbDamage ?? 0) +
+      (targetIsPlatoon ? (facts.extraLimbAntiInfantryDamage ?? 0) : 0)
+    : 0;
   return {
     perTrooper:
       (hasSPA(abilities, 'tsm_implant') ? 0.14 : 0) +
       prosthetics +
+      extraLimbs +
       // Only a platoon can have the tail; a suit's line is not one.
       (facts.carriedBy === 'platoon' && hasSPA(abilities, 'pl_tail')
         ? 0.21

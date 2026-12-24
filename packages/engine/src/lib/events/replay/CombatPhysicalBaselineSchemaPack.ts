@@ -62,6 +62,8 @@ const physicalAttackTypeSchema = z.enum([
   'grapple',
   'break-grapple',
   'leg-attack',
+  'toxin-gas',
+  'pheromone-gas',
   'swarm',
   'stop-swarm',
   'hatchet',
@@ -118,7 +120,7 @@ const dominoStepOutDecisionSchema = z
   })
   .strict();
 
-const physicalDisplacementSchema = z
+export const physicalDisplacementSchema = z
   .object({
     unitId: z.string(),
     from: hexCoordinateSchema,
@@ -137,7 +139,7 @@ const physicalDisplacementSchema = z
   })
   .strict();
 
-const fallOnUnitSchema = z
+export const fallOnUnitSchema = z
   .object({
     unitId: z.string(),
     targetId: z.string(),
@@ -310,7 +312,7 @@ const COMBAT_PHYSICAL_PAYLOAD_SCHEMAS = {
       unitId: z.string(),
       objectId: z.string(),
       to: hexCoordinateSchema,
-      reason: z.enum(['drop', 'throw']),
+      reason: z.literal('drop'),
     })
     .strict(),
 } satisfies Record<CombatPhysicalEventType, z.ZodType>;

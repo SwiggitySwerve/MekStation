@@ -438,7 +438,7 @@ test('E2E-76 rewind confirmation prevents accidental invalidation @rewind-pack @
   await withRewindMatch(browser, request, async (match) => {
     const eventsBefore = storeCensus(match.matchId).events;
     // The guest's opened battle menu never offers the GM control.
-    await openBattleDetails(match.guestPage, 'Match details');
+    await openBattleDetails(match.guestPage, 'Match Details');
     await expect(
       match.guestPage.getByTestId('networked-surface-side'),
     ).toBeVisible();

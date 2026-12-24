@@ -196,11 +196,12 @@ it('lets hydrated special-mode weapons participate in AI mode selection', () => 
     effectiveShots: 1,
   });
 
+  // Past 5 hexes the launcher switches to long-range missiles.
   expect(
     selectWeaponMode(
       mml,
       {
-        distance: 5,
+        distance: 6,
         heatHeadroom: 99,
         ammoTurnsRemaining: 20,
       },

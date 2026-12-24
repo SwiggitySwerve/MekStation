@@ -21,6 +21,8 @@ import { defectionChance } from '../fate';
 import { processPrisonerDay } from '../prisonerDay';
 
 const CAPTURES = 1000;
+/** No people and no units of our own. */
+const NOBODY = { pilots: [], units: [] };
 
 /** A campaign of the given kind fighting `target`; the wizard stores the kind as the faction id. */
 function fighting(
@@ -176,13 +178,13 @@ it('counts no bondsman against the guards or in a ransom', () => {
       },
     },
   };
-  expect(openPrisonerDecision(crowded, [])).toBeUndefined();
+  expect(openPrisonerDecision(crowded, NOBODY)).toBeUndefined();
   let next = crowded;
   for (let day = 2; day < 6; day += 1)
     next = processPrisonerDay(
       next,
       new Date(`3025-01-0${day}T00:00:00.000Z`),
-      [],
+      NOBODY,
     ).campaign;
   expect(next.prisonerRansomOffer?.prisonerIds ?? ['p200']).toEqual(['p200']);
   expect(bondsmen(next.prisoners!).some((one) => one.contractEnded)).toBe(
@@ -199,7 +201,7 @@ it('reports the dead once and each bondsman on their day', () => {
     },
   };
   const on = (next: ICampaign, day: string) =>
-    processPrisonerDay(next, new Date(`${day}T00:00:00.000Z`), []);
+    processPrisonerDay(next, new Date(`${day}T00:00:00.000Z`), NOBODY);
   const first = on(campaign, '3025-01-02');
   expect(first.events.map(({ title }) => title)).toEqual(['Seppuku']);
   expect(first.campaign.prisonerCustody?.fallen).toBeUndefined();

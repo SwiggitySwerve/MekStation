@@ -53,7 +53,6 @@ export { activateMovementEnhancement } from './gameSessionMovementEnhancements';
 export {
   declareGroundObjectDrop,
   declareGroundObjectPickup,
-  declareGroundObjectThrow,
   validateGroundObjectDrop,
   validateGroundObjectPickup,
   type IGroundObjectPickupOptions,

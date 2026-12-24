@@ -232,6 +232,30 @@ describe('AIWeaponModeSelector.selectWeaponMode', () => {
     });
   });
 
+  describe('MML ammunition (Princess FireControl.java:3812-3852)', () => {
+    const pick = (distance: number, loaded: readonly string[]) =>
+      selectWeaponMode(
+        mmlWeapon(),
+        ctx({ distance, hasRounds: ({ id }) => loaded.includes(id) }),
+        true,
+      ).modeId;
+
+    it('fires short-range missiles to 5 hexes and long-range ones from 6', () => {
+      const both = ['srm', 'LRM'];
+      expect([4, 5, 6, 9].map((distance) => pick(distance, both))).toEqual([
+        'srm',
+        'srm',
+        'LRM',
+        'LRM',
+      ]);
+    });
+
+    it('fires the kind it has left', () => {
+      expect(pick(2, ['LRM'])).toBe('LRM');
+      expect(pick(8, ['srm'])).toBe('srm');
+    });
+  });
+
   describe('single-mode weapon passes through unchanged', () => {
     it('a weapon with no firingModes returns its default mode', () => {
       const sel = selectWeaponMode(singleModeWeapon(), ctx(), true);

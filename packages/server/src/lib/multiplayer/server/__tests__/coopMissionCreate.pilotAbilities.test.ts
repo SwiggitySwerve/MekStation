@@ -137,3 +137,24 @@ it('sends a recorded pilot out with no Edge points when the mission plays withou
   expect(ace?.abilities).toEqual(['edge_when_tac']);
   expect(ace).not.toHaveProperty('edgePointsRemaining');
 });
+
+it('sends every crew of a fatigue campaign out with its fatigue', async () => {
+  fixture = await openRevisionFixture(() => ({
+    host: [{ unitId: 'unit-ace', unitRef: 'atlas-as7-d', fatigue: 9 }],
+    guest: [{ unitId: 'unit-guest', unitRef: 'marauder-mad-3r' }],
+  }));
+
+  const response = await post(fixture.request, fixture.host);
+  assert.equal(response.status, 201, JSON.stringify(response.body));
+  const { matchId } = CreatedSchema.parse(response.body);
+  const launched = await launchedUnits(fixture.store, matchId);
+  expect(launched.get('unit-ace')?.crewFatigue).toEqual({ points: 9 });
+  expect(launched.get('unit-guest')?.crewFatigue).toEqual({ points: 0 });
+  const opponents = Array.from(launched.values()).filter(
+    (unit) => unit.side === 'opponent',
+  );
+  expect(opponents.length).toBeGreaterThan(0);
+  for (const opponent of opponents) {
+    expect(opponent.crewFatigue).toEqual({ points: 0 });
+  }
+});

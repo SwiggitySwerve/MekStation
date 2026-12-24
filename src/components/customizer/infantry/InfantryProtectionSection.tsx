@@ -75,7 +75,7 @@ export function InfantryProtectionSection({
           }))}
         />
         <CheckField
-          label="Anti-Mech Training"
+          label="Anti-'Mech Training"
           data-build-field="inf-anti-mech"
           checked={hasAntiMechTraining}
           onChange={setAntiMechTraining}

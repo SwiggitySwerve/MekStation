@@ -11,6 +11,7 @@ import { Button, ConfirmDialog } from '@/components/ui';
 import { EVENT_RESPONSES } from '@/lib/campaign/events/prisoner/eventResponses';
 import { MAJOR_EVENT_DEFINITIONS } from '@/lib/campaign/events/prisoner/majorEventDefinitions';
 import { MINOR_EVENT_DEFINITIONS } from '@/lib/campaign/events/prisoner/minorEventDefinitions';
+import { prisonerPlaces } from '@/lib/campaign/prisoners/capacity';
 import { guardedPrisoners } from '@/lib/campaign/prisoners/fate';
 
 interface IAnswer {
@@ -53,9 +54,12 @@ function matterOf(
   const regard = campaign.options.trackFactionStanding
     ? `standing with ${factions} falls`
     : 'nothing more follows';
+  const held = guardedPrisoners(campaign).length;
+  const places = prisonerPlaces(campaign);
+  const taking = places > held ? `, who take ${places} places,` : '';
   return {
     title: 'Too Many Prisoners',
-    description: `You hold ${guardedPrisoners(campaign).length} and can guard ${capacity}. This choice lapses at the next check.`,
+    description: `You hold ${held}${taking} and can guard ${capacity}. This choice lapses at the next check.`,
     answers: [
       {
         id: 'free',

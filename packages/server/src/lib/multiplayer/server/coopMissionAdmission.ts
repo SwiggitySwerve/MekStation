@@ -7,6 +7,7 @@ import type {
   IMatchUnitBootstrapEntry,
 } from '@/lib/multiplayer/server/IMatchStore';
 import type { IAssignedCatalogUnit } from '@/types/campaign/AssignedDesign';
+import type { CampaignType } from '@/types/campaign/CampaignType';
 import type { SerializedCampaignRosterEntry } from '@/types/campaign/SerializedCampaign';
 import type { IPilotSkills } from '@/types/pilot';
 
@@ -29,6 +30,7 @@ import { COOP_MISSION_UNIT_LIMIT } from '@/lib/campaign/coop/coopMissionMatchCon
 import { whyCampaignUnitStaysHome } from '@/lib/campaign/coop/missionForces';
 import { selectBattleOpponents } from '@/lib/campaign/encounter/battleOpponents';
 import { selectOpponentUnits } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter.forceUnits';
+import { battleCrewFatigue } from '@/lib/campaign/fatigue/fatigue';
 import { deserializeRosterEntry } from '@/lib/campaign/persistence/rosterEntry';
 import {
   selectUnitReadiness,
@@ -68,6 +70,8 @@ export type CoopUnitRecord = ICampaignUnitRecord & {
   /** Absent for a unit without a known pilot, who fights as Regular. */
   readonly skills?: IPilotSkills;
   readonly pilotAbilities?: PilotAbilityProjection;
+  /** Only in a campaign with fatigue on (`battleCrewFatigue`). */
+  readonly fatiguePoints?: number;
 };
 /** Keyed by roster unit id. */
 export type CoopUnitRecords = ReadonlyMap<string, CoopUnitRecord>;
@@ -296,7 +300,17 @@ export function admitCoopMission(
     const pilot = storedRoster?.pilots.find(
       (entry) => entry.pilotId === unit.pilotId,
     );
+    const crewFatigue = battleCrewFatigue(
+      {
+        ...campaign.record.body,
+        campaignType: campaign.record.body.campaignType as CampaignType,
+      },
+      pilot && deserializeRosterEntry(pilot),
+      (pilot && getPilotRepository().getById(pilot.pilotId)) ?? null,
+      undefined,
+    );
     unitRecords.set(unitId, {
+      ...(crewFatigue && { fatiguePoints: crewFatigue.points }),
       name: unit.unitName,
       state: campaign.record.body.unitCombatStates[unitId],
       pilotWounds: pilotBattleWounds(pilot && deserializeRosterEntry(pilot)),

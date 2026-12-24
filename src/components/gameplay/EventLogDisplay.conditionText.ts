@@ -29,7 +29,6 @@ import {
   type ICoolingFlawCheckedPayload,
   type IForcedWithdrawalTriggeredPayload,
   type IGameEvent,
-  type IGroundObjectDroppedPayload,
   type IHeatEffectAppliedPayload,
   type ILegAttackPayload,
   type ILegAttackResolvedPayload,
@@ -398,10 +397,7 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
       : `Stood up${rollComparison(p.roll, p.targetNumber)}`,
   ),
   [GameEventType.GroundObjectPickedUp]: condition('Picked up an object'),
-  [GameEventType.GroundObjectDropped]: condition<IGroundObjectDroppedPayload>(
-    'Dropped an object',
-    (p) => `${p.reason === 'throw' ? 'Threw' : 'Dropped'} an object`,
-  ),
+  [GameEventType.GroundObjectDropped]: condition('Dropped an object'),
   [GameEventType.RetreatTriggered]: condition<IRetreatTriggeredPayload>(
     'Began to retreat',
     (p) => `Began to retreat toward the ${p.edge} edge`,

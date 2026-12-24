@@ -69,6 +69,7 @@ const UNIT_FIELDS = {
   caseProtection: 'owner',
   cockpitType: 'owner',
   criticalSlotManifest: 'owner',
+  crewFatigue: 'owner',
   customUnitDefinition: 'owner',
   designatedClusterWeaponType: 'owner',
   designatedEnvironment: 'owner',

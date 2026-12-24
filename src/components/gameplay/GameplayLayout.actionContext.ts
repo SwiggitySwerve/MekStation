@@ -1,5 +1,6 @@
 import type { IPlannedMovement } from '@/lib/battle-session/planning/plannedOrders';
 import type {
+  IGameSession,
   IHex,
   IMovementCapability,
   IMovementRangeHex,
@@ -13,6 +14,7 @@ import {
   hasWorkingMASC,
   hasWorkingSupercharger,
 } from '@/utils/gameplay/movement/movementBoosterState';
+import { spotRefusal } from '@/utils/gameplay/spotRefusal';
 import { isPhaseActivationEligible } from '@/utils/gameplay/unitOperability';
 
 import type { ICommandPreviewInputs } from './TacticalActionDock';
@@ -21,8 +23,10 @@ import type { ICommandRegistryContext } from './TacticalActionDock/useCommandReg
 import { smallUnitKind } from './SmallUnitStatus';
 
 interface BuildTacticalActionContextParams {
+  readonly session: IGameSession;
   readonly selectedUnitId: string | null;
   readonly activeTargetId: string | null;
+  readonly focusedTargetId: string | null;
   readonly commandPreviewInputs: ICommandPreviewInputs;
   readonly movementProjectionByHex: Readonly<Record<string, IMovementRangeHex>>;
   readonly physicalAttackTargetId: string | null;
@@ -40,8 +44,10 @@ interface BuildTacticalActionContextParams {
 }
 
 export function buildTacticalActionContext({
+  session,
   selectedUnitId,
   activeTargetId,
+  focusedTargetId,
   commandPreviewInputs,
   movementProjectionByHex,
   physicalAttackTargetId,
@@ -56,6 +62,9 @@ export function buildTacticalActionContext({
   selectedMovementCapability,
 }: BuildTacticalActionContextParams): ICommandRegistryContext {
   const smallKind = smallUnitKind(selectedUnit ?? undefined);
+  const cannotSpot = selectedUnitId
+    ? spotRefusal(session, selectedUnitId, activeTargetId ?? focusedTargetId)
+    : null;
   return {
     // Keep inspection selection, but offer unit commands only to live actors.
     activeUnitId: isPhaseActivationEligible(selectedUnit ?? undefined, phase)
@@ -63,6 +72,7 @@ export function buildTacticalActionContext({
       : null,
     selectedUnitId,
     targetUnitId: activeTargetId ?? null,
+    focusedTargetUnitId: focusedTargetId,
     targetCombatProjection: getTargetCombatProjection(
       activeTargetId,
       commandPreviewInputs,
@@ -99,6 +109,7 @@ export function buildTacticalActionContext({
     activeUnitLamAirMekAltitude: selectedUnit?.lamAirMekAltitude,
     activeUnitTerrain: selectedUnitMapHex?.terrain,
     activeUnitElevation: selectedUnitMapHex?.elevation,
+    ...(cannotSpot ? { activeUnitSpotRefusal: cannotSpot } : {}),
     ...(smallKind ? { activeUnitSmallKind: smallKind } : {}),
     activeUnitInfantryMounted: selectedUnit?.infantryMounted,
     activeUnitInfantryMountHeight: selectedUnit?.infantryMountHeight,

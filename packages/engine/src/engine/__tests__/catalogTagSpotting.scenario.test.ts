@@ -106,6 +106,29 @@ describe('a unit that both tags and spots', () => {
   });
 });
 
+describe('a unit that spots and then fires', () => {
+  /** The number its LRM 5 needs, with or without spotting first. */
+  function volley(spots: boolean) {
+    const battle = catalogBattle(SLING, 8);
+    battle.nextWeaponPhase();
+    const { session, attacker, target } = battle;
+    if (spots) session.requestSpot(attacker.id, target.id);
+    const from = session.getSession().events.length;
+    const lrm = weaponId(battle, /LRM 5/);
+    session.applyAttack(attacker.id, target.id, [lrm]);
+    session.advancePhase();
+    return shot(session.getSession().events.slice(from), attacker.id, lrm);
+  }
+
+  it('fires in the same phase at +1 (ComputeAttackerToHitMods.java:213)', () => {
+    const plain = volley(false);
+    const spotting = volley(true);
+
+    expect(spotting.declared).toBe(plain.declared + 1);
+    expect(spotting.resolved).toBe(plain.resolved + 1);
+  });
+});
+
 it('forgets the TAG shot when the turn ends', () => {
   const battle = catalogBattle(SLING, 3);
   battle.fire([weaponId(battle, /^TAG/)], [6, 6]);

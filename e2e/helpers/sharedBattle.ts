@@ -70,7 +70,7 @@ export async function concedeLocalBattle(page: Page): Promise<void> {
 
 export async function openBattleDetails(
   page: Page,
-  name: 'Campaign' | 'Match details',
+  name: 'Campaign' | 'Match Details',
 ): Promise<void> {
   const panel = battlePanel(page);
   if ((await panel.getAttribute('data-battle-panel')) === 'details') return;

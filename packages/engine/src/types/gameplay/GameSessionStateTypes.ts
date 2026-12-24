@@ -23,6 +23,7 @@ import type { VariableRangeMode } from '@/utils/gameplay/quirkModifiers/types';
 import type { SPAUnitType } from '../pilot/SPADesignation';
 import type { IBattleArmorCombatState } from './BattleArmorCombatInterfaces';
 import type { CombatLocation } from './CombatLocationTypes';
+import type { ICrewFatigueState } from './CrewFatigue';
 import type { IEnvironmentalConditions } from './EnvironmentalConditions';
 import type { IUnitDestroyedPayload } from './GameSessionAttackEvents';
 import type {
@@ -357,6 +358,8 @@ export interface IUnitGameState {
    * sprinting-attacker ranged attack invalidation.
    */
   readonly sprintedThisTurn?: boolean;
+  /** It skidded this turn: attacks on it take +2 (Compute.java:3074). */
+  readonly skiddedThisTurn?: boolean;
   /**
    * Whether this unit is loading or unloading cargo this turn. Explicit true
    * blocks source-backed physical attack declarations by this attacker;
@@ -712,6 +715,11 @@ export interface IUnitGameState {
   readonly pendingPSRs?: readonly IPendingPSR[];
   readonly weaponsFiredThisTurn?: readonly string[];
   /**
+   * The unit declared a charge or a jump attack this turn, so it has no weapon
+   * fire and cannot spot (`physicalAttacks/chargeAndFire.ts`).
+   */
+  readonly madeMovementAttackThisTurn?: boolean;
+  /**
    * Mounted weapon location by runtime weapon id. Used by physical legality
    * gates to distinguish arm-fired weapons from torso/head/leg weapons.
    */
@@ -738,6 +746,8 @@ export interface IUnitGameState {
   /** Native game option and construction evidence retained independently. */
   readonly neuralInterfaceMode?: IGameConfig['neuralInterfaceMode'];
   readonly hasDNICockpitMod?: IGameUnit['hasDNICockpitMod'];
+  /** Campaign fatigue and the round it has reached (`crewFatigue.ts`). */
+  readonly crewFatigue?: ICrewFatigueState;
   /** Flat SPA designation fields consumed by the to-hit modifier pipeline. */
   readonly designatedWeaponType?: string;
   readonly designatedWeaponCategory?: string;

@@ -119,6 +119,20 @@ export function calculateTargetEvasionModifier(
   };
 }
 
+/** +2 against a unit that skidded this turn (Compute.java:3074-3076). */
+export function calculateTargetSkiddedModifier(
+  skiddedThisTurn: boolean | undefined,
+): IToHitModifierDetail | null {
+  if (skiddedThisTurn !== true) return null;
+
+  return {
+    name: 'Target Skidded',
+    value: 2,
+    source: 'target_movement',
+    description: 'Target skidded this turn: +2',
+  };
+}
+
 export function calculateTargetSprintedModifier(
   sprintedThisTurn: boolean | undefined,
 ): IToHitModifierDetail | null {

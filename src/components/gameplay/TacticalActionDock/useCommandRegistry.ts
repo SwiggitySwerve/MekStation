@@ -44,7 +44,7 @@ const NOT_FOR_SMALL_UNITS: ReadonlySet<string> = new Set([
 ]);
 
 /** Of the physical attacks, a platoon or squad keeps only the vibro-claw, the
- * leg attack and the swarm orders. */
+ * leg attack, the swarm orders and the gas attacks. */
 function isForSmallUnit(id: string): boolean {
   if (id.startsWith('physical.'))
     return [
@@ -52,6 +52,8 @@ function isForSmallUnit(id: string): boolean {
       'physical.leg-attack',
       'physical.swarm',
       'physical.stop-swarm',
+      'physical.toxin-gas',
+      'physical.pheromone-gas',
     ].includes(id);
   return !NOT_FOR_SMALL_UNITS.has(id);
 }

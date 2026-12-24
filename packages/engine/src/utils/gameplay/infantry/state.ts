@@ -54,6 +54,10 @@ export interface IInfantryCombatState {
   readonly mechanized: boolean;
   /** Divides the casualties of every hit: armor, implants and mount. */
   readonly damageDivisor: number;
+  /** Space suits, which keep gas out. */
+  readonly sealedSuits?: boolean;
+  /** A pheromone cloud took it: +1 to its fire for the rest of the battle. */
+  readonly pheromoneImpaired?: boolean;
   /** Armor kit (affects Flak ballistic reduction). */
   readonly armorKit: InfantryArmorKit;
   /** Morale status. */
@@ -80,7 +84,7 @@ export interface IInfantryCombatState {
   readonly motion?: 'umu';
   /** The platoon's damage per trooper; without it the platoon cannot swarm. */
   readonly damagePerTrooper?: number;
-  /** The 'Mech the platoon is attached to, while it swarms one. */
+  /** The unit the platoon is attached to, while it swarms one. */
   swarmingUnitId?: string;
   /** True when `survivingTroopers === 0` OR the platoon has routed. */
   destroyed: boolean;
@@ -169,7 +173,7 @@ export function createInfantryCombatStateFromUnit(
   const gun = unit.fieldGuns[0];
   const crew = overrides?.fieldGunCrew ?? gun?.crew ?? 0;
   const ammo = overrides?.fieldGunAmmo ?? (gun !== undefined ? 10 : 0);
-  return createInfantryCombatState({
+  const created = createInfantryCombatState({
     startingTroopers: unit.platoonStrength,
     mechanized: MECHANIZED_MOTION.has(unit.motionType),
     damageDivisor: unit.damageDivisor,
@@ -182,6 +186,7 @@ export function createInfantryCombatStateFromUnit(
     fieldGunCrew: crew,
     fieldGunAmmo: ammo,
   });
+  return unit.sealedSuits ? { ...created, sealedSuits: true } : created;
 }
 
 // ============================================================================

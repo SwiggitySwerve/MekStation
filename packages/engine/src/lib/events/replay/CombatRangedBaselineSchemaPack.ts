@@ -259,6 +259,7 @@ const COMBAT_RANGED_PAYLOAD_SCHEMAS = {
         'WeaponJammed',
         'AttackerEvading',
         'AttackerSprinted',
+        'AttackerCharging',
       ]),
       details: z.string().optional(),
     })
@@ -309,6 +310,7 @@ const COMBAT_RANGED_PAYLOAD_SCHEMAS = {
       unitId: z.string(),
       targetId: z.string(),
       turn: finiteNumber,
+      mayFire: z.literal(true).optional(),
     })
     .strict(),
   [GameEventType.IndirectFireSpotterSelected]: z

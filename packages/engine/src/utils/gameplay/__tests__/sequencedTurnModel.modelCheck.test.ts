@@ -167,7 +167,8 @@ describe('version 4 turn model (bounded, exhaustive)', () => {
       '1:ordinary:punch': 252,
       '1:ordinary:kick': 252,
     });
-    expect(coverage.attacksDeclared).toBe(580);
+    // A unit that declared a charge or Death From Above has its shot refused.
+    expect(coverage.attacksDeclared).toBe(516);
     expect(coverage.physicalResolutions).toBe(1160);
   });
 

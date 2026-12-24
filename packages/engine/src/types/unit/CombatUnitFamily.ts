@@ -1,5 +1,3 @@
-import { SuperHeavyVehicleLocation } from '@/types/construction/UnitLocation';
-
 import {
   isLookUpOnlyFamily,
   LOOK_UP_ONLY_REFUSAL,
@@ -77,31 +75,6 @@ export function assertFamilyCanBattle(
   ...unit: Parameters<typeof familyBattleRefusal>
 ): void {
   const refusal = familyBattleRefusal(...unit);
-  if (refusal) throw new UnsupportedBattleUnitError(refusal);
-}
-
-/**
- * Why a battle cannot use this vehicle, or undefined. MegaMek gives superheavy
- * tanks and large support vehicles six armor sides, each with its own attack
- * direction, hit table, firing arc and criticals (SuperHeavyTank.java:134-330,
- * LargeSupportTank.java:122-275, 48fcb2f64). Our battles know four sides, so a
- * hit could not land where it should.
- */
-export function vehicleBattleRefusal(
-  name: string,
-  armor: Readonly<Record<string, number | undefined>> | undefined,
-): string | undefined {
-  if (armor?.[SuperHeavyVehicleLocation.FRONT_RIGHT] === undefined)
-    return undefined;
-  return `${name} has six armor sides, and battles cannot use vehicles that large yet. Choose another unit.`;
-}
-
-/** Every battle start calls this, so no path meets a half-supported vehicle. */
-export function assertVehicleCanBattle(
-  name: string,
-  armor: Readonly<Record<string, number | undefined>> | undefined,
-): void {
-  const refusal = vehicleBattleRefusal(name, armor);
   if (refusal) throw new UnsupportedBattleUnitError(refusal);
 }
 

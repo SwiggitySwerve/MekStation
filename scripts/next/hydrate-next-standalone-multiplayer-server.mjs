@@ -18,6 +18,7 @@ import {
   runtimeLoaders,
 } from './runtime-packages.mjs';
 import { bundleServerRuntime } from './server-runtime-bundle.mjs';
+import { storeBattleValues } from './store-battle-values.mjs';
 
 const require = createRequire(import.meta.url);
 const {
@@ -434,6 +435,9 @@ async function main() {
   // loading bundles built from the old one.
   const serverRuntimeDir = path.join(standaloneDir, SERVER_RUNTIME_BUNDLE_DIR);
   fs.rmSync(serverRuntimeDir, { recursive: true, force: true });
+  const battleValues = storeBattleValues(root, standaloneDir);
+  // Awaited below; a failure of an earlier step is reported first.
+  battleValues.catch(() => undefined);
   fs.writeFileSync(standaloneConfigPath, `${nextConfigJson}\n`);
   fs.copyFileSync(
     path.join(root, 'server.js'),
@@ -510,6 +514,7 @@ async function main() {
       serverRuntime.externals,
       runtimePackages.requests,
     );
+    await battleValues;
   } catch (error) {
     fs.rmSync(serverRuntimeDir, { recursive: true, force: true });
     throw error;

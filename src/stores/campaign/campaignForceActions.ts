@@ -10,9 +10,10 @@ import {
   withUnitInForce,
 } from '@/lib/campaign/campaignForces';
 import { readUnitTechBases } from '@/lib/campaign/campaignUnitTechBases';
+import { openBattles } from '@/lib/campaign/contracts/contractBattles';
 import { buildPilotLookup } from '@/lib/campaign/utils/pilotLookup';
 import { usePilotStore } from '@/stores/usePilotStore';
-import { FormationLevel } from '@/types/campaign/enums';
+import { ForceRole, FormationLevel } from '@/types/campaign/enums';
 import { generateUUID } from '@/utils/uuid';
 
 import { useCampaignPersistenceStore } from './useCampaignPersistenceStore';
@@ -104,6 +105,33 @@ export function setForceCommander(
       commandRoster(),
     ),
   );
+}
+
+/**
+ * Makes a force a combat force or a security force. A security force guards
+ * prisoners and is not met by the enemy (getCombatTeamsForContract), so it
+ * cannot be made one while a battle is waiting for it.
+ */
+export function assignForceType(
+  forceId: string,
+  forceType: ForceRole.STANDARD | ForceRole.SECURITY,
+): Promise<string | null> {
+  return changeForces((campaign) => {
+    const force = campaign.forces.get(forceId);
+    if (!force) return 'That force is no longer in the campaign.';
+    if (
+      forceType === ForceRole.SECURITY &&
+      Array.from(campaign.missions.values()).some((mission) =>
+        openBattles(mission).some((battle) => battle.forceId === forceId),
+      )
+    )
+      return 'This force has a battle waiting. Fight or decline it first.';
+    return new Map(campaign.forces).set(forceId, {
+      ...force,
+      forceType,
+      updatedAt: new Date().toISOString(),
+    });
+  });
 }
 
 export async function moveUnitToForce(

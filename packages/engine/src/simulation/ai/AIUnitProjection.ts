@@ -7,6 +7,7 @@ import {
 } from '@/utils/gameplay/ammoTracking/weapons';
 import { isAMSMount } from '@/utils/gameplay/amsEligibility';
 import { applyLiveWeaponLegalityToWeapons } from '@/utils/gameplay/attackLegality';
+import { tracksHeat } from '@/utils/gameplay/damage/plasmaCannon';
 import {
   iNarcHaywireModifier,
   iNarcLoadedStatus,
@@ -194,6 +195,7 @@ export function projectAIUnit(
     ...(unit.combatState?.kind !== undefined
       ? { combatStateKind: unit.combatState.kind }
       : {}),
+    ...(!tracksHeat(unit) && { tracksHeat: false }),
     ...(projectedAirborne !== undefined
       ? { isAirborne: projectedAirborne }
       : {}),

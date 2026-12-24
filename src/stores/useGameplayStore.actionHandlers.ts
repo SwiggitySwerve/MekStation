@@ -42,6 +42,7 @@ import {
 import { getActivePhaseUnitId } from '@/utils/gameplay/gameSessionActivation';
 import { isSupportedPhysicalAttackType } from '@/utils/gameplay/physicalAttacks/types';
 import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
+import { spotRefusal } from '@/utils/gameplay/spotRefusal';
 import {
   orderedStealthArmorOn,
   orderStealthArmor,
@@ -412,17 +413,15 @@ function handleRequestSpotAction(context: GameplayActionContext): void {
 
   const unitId = selectedUnitId;
   const targetId = payload?.targetUnitId ?? ui.targetUnitId;
-  if (!unitId || !targetId || !canRequestSpot(session, unitId, targetId)) {
-    return;
-  }
+  if (!unitId || !targetId || spotRefusal(session, unitId, targetId)) return;
 
   if (interactiveSession) {
     interactiveSession.requestSpot(unitId, targetId);
-    clearSelectedUnit(context, interactiveSession.getSession());
+    setSessionFromInteractive(context);
     return;
   }
 
-  clearSelectedUnit(context, requestSpot(session, unitId, targetId));
+  context.set({ session: requestSpot(session, unitId, targetId) });
 }
 
 function handlePhysicalAttackAction(context: GameplayActionContext): void {
@@ -637,29 +636,4 @@ function syncStoreAfterInteractiveAdvance(
 function rotateFacing(facing: Facing, delta: 1 | -1): Facing {
   const next = (facing + delta + 6) % 6;
   return next as Facing;
-}
-
-function canRequestSpot(
-  session: IGameSession,
-  unitId: string,
-  targetId: string,
-): boolean {
-  const unit = session.currentState.units[unitId];
-  const target = session.currentState.units[targetId];
-  if (!unit || !target) return false;
-
-  return (
-    !unit.destroyed &&
-    !unit.hasRetreated &&
-    !unit.hasEjected &&
-    !unit.shutdown &&
-    unit.pilotConscious &&
-    !unit.sprintedThisTurn &&
-    !unit.isEvading &&
-    !unit.isSpotting &&
-    !target.destroyed &&
-    !target.hasRetreated &&
-    !target.hasEjected &&
-    unit.side !== target.side
-  );
 }

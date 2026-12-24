@@ -166,6 +166,9 @@ export function capturePrisoners(
         matchId: outcome.matchId,
         contractId: contract.id,
         willingToDefect: wouldJoin && !bondsman,
+        ...(delta.pilotState.wounds > 0 && {
+          wounds: delta.pilotState.wounds,
+        }),
         ...(bondsman && {
           bondsmanFrom: bondsmanDate(campaign.currentDate, fateRandom),
         }),

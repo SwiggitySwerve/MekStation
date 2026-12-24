@@ -10,7 +10,10 @@ import React from 'react';
 import type { ICampaignBattle } from '@/lib/campaign/battle/campaignBattle';
 
 import { NetworkedGameSurface } from '@/components/multiplayer/NetworkedGameSurface';
-import { playerId } from '@/lib/campaign/battle/__tests__/campaignBattleFixture';
+import {
+  opponentId,
+  playerId,
+} from '@/lib/campaign/battle/__tests__/campaignBattleFixture';
 import {
   ammunitionBattle,
   boosterBattle,
@@ -20,6 +23,7 @@ import {
   stealthBattle,
   tankBattle,
 } from '@/lib/campaign/battle/__tests__/systemOrders.test-helpers';
+import { campaignActivation } from '@/lib/campaign/battle/campaignAction';
 import { resolveCampaignAction } from '@/lib/campaign/battle/campaignBattle';
 import { soloPlayerView } from '@/lib/campaign/battle/soloPlayerView';
 import { GameSide } from '@/types/gameplay';
@@ -134,6 +138,25 @@ describe('a campaign battle', () => {
     expect(onAction.mock.calls).toEqual([[boost]]);
     view.rerender(<Campaign battle={resolveCampaignAction(battle, boost)} />);
     expect(screen.queryByRole('button', BOOST)).toBeNull();
+  });
+
+  it('proposes spotting the chosen enemy, and the unit may then still fire', async () => {
+    const battle = tankBattle();
+    const spot = { name: 'Request Spot' };
+    const view = render(<Campaign battle={battle} />);
+    expect(corner().queryByRole('button', spot)).toBeNull();
+    await userEvent.click(screen.getByTestId(`unit-token-${opponentId}`));
+    await userEvent.click(corner().getByRole('button', spot));
+    const order = {
+      kind: 'RequestSpot',
+      unitId: playerId,
+      targetId: opponentId,
+    } as const;
+    expect(onAction.mock.calls).toEqual([[order]]);
+    const spotted = resolveCampaignAction(battle, order);
+    expect(campaignActivation(spotted.session)).toBe(playerId);
+    view.rerender(<Campaign battle={spotted} />);
+    expect(corner().queryByRole('button', spot)).toBeNull();
   });
 
   it('keeps the ammunition of an Atlas off the board, and asks there', async () => {

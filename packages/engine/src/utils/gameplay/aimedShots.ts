@@ -31,6 +31,7 @@ import { hasSPA, unitAbilityIds } from './spaModifiers/canonicalize';
 import { targetingComputerAidsShot } from './toHit/equipmentModifiers';
 import { hasAvailableTurret, hasTwoTurrets } from './vehicleFiringArc';
 import { sideFacingAway } from './vehicleHitLocation';
+import { vehicleSixSideClass, vehicleSixSideFacing } from './vehicleSixSides';
 import { weaponTypeText } from './weaponTypeText';
 
 interface IAimedWeapon {
@@ -90,24 +91,37 @@ function locationsOf(
 ): readonly AimedLocation[] {
   const { combatState } = target;
   if (combatState?.kind === 'vehicle') {
-    const has = {
+    const sixSides =
+      vehicleSixSideClass(combatState.state.armor, target.unitType) !==
+      undefined;
+    const has: Partial<Record<AimedLocation, boolean>> = {
+      left_side: !sixSides,
+      right_side: !sixSides,
+      front_left: sixSides,
+      front_right: sixSides,
+      rear_left: sixSides,
+      rear_right: sixSides,
       turret: hasAvailableTurret(target),
       turret_2: hasTwoTurrets(target),
       rotor: combatState.state.motionType === GroundMotionType.VTOL,
     };
     const away = sideFacingAway(
-      firingArcToString(
-        calculateFiringArc(attacker.position, target.position, target.facing),
-      ),
+      sixSides
+        ? vehicleSixSideFacing(
+            target.position,
+            target.facing,
+            attacker.position,
+          )
+        : firingArcToString(
+            calculateFiringArc(
+              attacker.position,
+              target.position,
+              target.facing,
+            ),
+          ),
     );
     return VEHICLE_AIMED_LOCATIONS.filter(
-      (location) =>
-        location !== away &&
-        (location !== 'turret' &&
-        location !== 'turret_2' &&
-        location !== 'rotor'
-          ? true
-          : has[location]),
+      (location) => location !== away && has[location] !== false,
     );
   }
   if (combatState || !isBattleMechLikeUnitType(target.unitType)) return [];

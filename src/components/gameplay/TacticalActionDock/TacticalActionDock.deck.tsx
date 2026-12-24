@@ -62,6 +62,7 @@ function entryGroups(entries: readonly IDockCommandEntry[]) {
 const UNIT_SYSTEM_ORDERS: ReadonlySet<string> = new Set([
   'facing.clear-turret-jam',
   'facing.stealth-armor',
+  'utility.request-spot',
 ]);
 
 export function CommandDeck({

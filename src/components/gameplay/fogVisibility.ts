@@ -83,7 +83,11 @@ export function useMoveOriginWitness(
 ): ((event: IGameEvent) => boolean) | undefined {
   const priorVisibleRef = useRef<ReadonlySet<string> | null>(null);
   const sawOrigin = useCallback((event: IGameEvent) => {
-    if (event.type !== GameEventType.MovementDeclared) return true;
+    if (
+      event.type !== GameEventType.MovementDeclared &&
+      event.type !== GameEventType.MovementInterrupted
+    )
+      return true;
     const { unitId } = event.payload as IMovementDeclaredPayload;
     return priorVisibleRef.current?.has(unitId) === true;
   }, []);

@@ -15,6 +15,11 @@ import {
   type IMovementCapability,
 } from '@/types/gameplay/HexGridInterfaces';
 import { applyAirMekLandingControlPSR } from '@/utils/gameplay/airMekLandingPsr';
+import {
+  appendShakeOffSwarm,
+  shakeOffSwarmMoveBlockedReason,
+  shakeOffSwarmMpCost,
+} from '@/utils/gameplay/battlearmor/swarmShakeOff';
 import { d6RollerFromDice, roll2d6 } from '@/utils/gameplay/diceTypes';
 import { createRuntimeMovementStateChangedEvent } from '@/utils/gameplay/gameEvents';
 import {
@@ -24,6 +29,7 @@ import {
 } from '@/utils/gameplay/gameSession';
 import { appendEvent } from '@/utils/gameplay/gameSession';
 import { appendInteractiveMovementTerrainEffects } from '@/utils/gameplay/gameSessionMovementTerrain';
+import { createD6Roller } from '@/utils/gameplay/gameSessionPSRResolution';
 import {
   calculateMovementHeat,
   getMaxMP,
@@ -46,6 +52,7 @@ import {
 } from '@/utils/gameplay/movement/conversionAccounting';
 import { pendingRuntimeMovementOptions } from '@/utils/gameplay/movement/declaredOptions';
 import { hexesEnteredAlongPath } from '@/utils/gameplay/movement/eventPath';
+import { hexesMovedSinceGearChange } from '@/utils/gameplay/movement/mixedMove';
 import { appendMovementBoosterChecks } from '@/utils/gameplay/movementBoosterCheck';
 import { movementAttemptsStandUp } from '@/utils/gameplay/standUpRules';
 
@@ -67,6 +74,10 @@ export interface IApplyMovementInput {
   readonly path?: readonly IHexCoordinate[];
   /** The unit walks backwards to `to`. */
   readonly backward?: boolean;
+  /** Path indexes entered backwards, for a move that mixes the two. */
+  readonly backwardHexes?: readonly number[];
+  /** The driver of a swarmed vehicle shakes the squad off with this move. */
+  readonly shakeOffSwarm?: boolean;
   /** Optional authoritative roller for stand-up PSR resolution. */
   readonly diceRoller?: DiceRoller;
   /** Normal GET_UP or TacOps CAREFUL_STAND for prone stand-up attempts. */
@@ -115,6 +126,7 @@ export function applyInteractiveSessionMovement(
     capability: movementCapability,
     path: input.path,
     backward: input.backward,
+    backwardHexes: input.backwardHexes,
     standUpMode: input.standUpMode,
     hasJustStood,
     environmentalConditions: input.session.config.environmentalConditions,
@@ -134,6 +146,31 @@ export function applyInteractiveSessionMovement(
       mpCost: validation.mpCost,
       heatGenerated: validation.heatGenerated,
     });
+  }
+
+  let shakeOffMp = 0;
+  if (input.shakeOffSwarm) {
+    const reason = shakeOffSwarmMoveBlockedReason(
+      unit,
+      movementCapability,
+      input.movementType,
+      validation.mpCost,
+    );
+    if (reason || !movementCapability) {
+      return appendInteractiveMovementInvalid({
+        session: input.session,
+        unitId: input.unitId,
+        from,
+        to: input.to,
+        facing: input.facing,
+        movementType: input.movementType,
+        reason: 'InvalidDestination',
+        details: reason ?? undefined,
+        mpCost: validation.mpCost,
+        heatGenerated: validation.heatGenerated,
+      });
+    }
+    shakeOffMp = shakeOffSwarmMpCost(unit, movementCapability);
   }
 
   if (input.hullDownEntryAttempt === true) {
@@ -254,7 +291,7 @@ export function applyInteractiveSessionMovement(
       unit,
       capability: movementCapability,
       movementType: input.movementType,
-      mpUsed: validation.mpCost,
+      mpUsed: validation.mpCost + shakeOffMp,
       heatPenalty: getHeatMovementPenalty(unit.heat),
       optionalRules: input.session.config.optionalRules,
     },
@@ -302,12 +339,15 @@ export function applyInteractiveSessionMovement(
     input.to,
     input.facing,
     input.movementType,
-    validation.mpCost,
+    validation.mpCost + shakeOffMp,
     validation.heatGenerated,
     validation.path,
     {
       movementByUnit: input.movementByUnit,
-      backward: input.backward,
+      grid: input.grid,
+      backward: input.backward || validation.backward,
+      backwardHexes: validation.backwardHexes,
+      shakeOffSwarm: input.shakeOffSwarm,
       standUpAttempt,
       standUpSucceeded,
       standUpMode,
@@ -316,7 +356,10 @@ export function applyInteractiveSessionMovement(
         pendingConversion,
         pendingAltitudeControl,
       ),
-      hexesMoved: hexesEnteredAlongPath(validation.path),
+      hexesMoved: hexesMovedSinceGearChange(
+        validation.path,
+        validation.backwardHexes,
+      ),
     },
   );
   session = appendInteractiveMovementTerrainEffects(session, {
@@ -325,6 +368,7 @@ export function applyInteractiveSessionMovement(
     fromFacing: unit.facing,
     capability: movementCapability,
     d6Roller: d6RollerFromDice(input.diceRoller ?? roll2d6),
+    checkRoller: createD6Roller(input.diceRoller ?? roll2d6),
   });
   const automaticLandingPatch = automaticWigeLandingRuntimePatch(
     unit,
@@ -344,6 +388,18 @@ export function applyInteractiveSessionMovement(
         automaticLandingPatch,
       ),
     );
+  }
+  if (input.shakeOffSwarm) {
+    const squadId = unit.swarmedByUnitId ?? '';
+    const squad = input.session.currentState.units[squadId]?.combatState;
+    session = appendShakeOffSwarm(session, {
+      unitId: input.unitId,
+      grid: input.grid,
+      squadFlies:
+        (input.movementByUnit.get(squadId)?.jumpMP ?? 0) > 0 ||
+        (squad?.kind === 'squad' && squad.state.motion === 'vtol'),
+      d6Roller: d6RollerFromDice(input.diceRoller ?? roll2d6),
+    });
   }
   session = lockMovement(session, input.unitId);
   return session;

@@ -240,8 +240,6 @@ export function declareGroundObjectDrop(
   session: IGameSession,
   unitId: string,
   objectId: string,
-  to?: IHexCoordinate,
-  reason: 'drop' | 'throw' = 'drop',
 ): GroundObjectActionResult {
   const validation = validateGroundObjectDrop(
     session.currentState,
@@ -269,18 +267,9 @@ export function declareGroundObjectDrop(
         phase,
         unitId,
         objectId,
-        to ?? entryAt(session.currentState.units, unitId).position,
-        reason,
+        entryAt(session.currentState.units, unitId).position,
+        'drop',
       ),
     ),
   };
-}
-
-export function declareGroundObjectThrow(
-  session: IGameSession,
-  unitId: string,
-  objectId: string,
-  to: IHexCoordinate,
-): GroundObjectActionResult {
-  return declareGroundObjectDrop(session, unitId, objectId, to, 'throw');
 }

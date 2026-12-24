@@ -1439,7 +1439,8 @@ describe('movement stacking pure rule owner', () => {
         canLeaveStart: true,
       });
 
-      // LargeSupportTank (height 1) is blocked by a VTOL at elev 1, but not immobilized by one at elev 2.
+      // LargeSupportTank (height 1) cannot stop under a VTOL at elev 1 but can
+      // under one at elev 2; it may move on from neither (MoveStep.java:4142-4146).
       const largeSupport = stackingUnit({
         id: 'p-lst',
         side: GameSide.Player,
@@ -1460,8 +1461,8 @@ describe('movement stacking pure rule owner', () => {
       expect(movementStackingDecision(largeSupport, [friendlyVtol2])).toEqual({
         canEndGround: true,
         canEndJump: true,
-        canPassGround: true,
-        canLeaveStart: true,
+        canPassGround: false,
+        canLeaveStart: false,
       });
     });
   });

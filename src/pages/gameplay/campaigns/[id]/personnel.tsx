@@ -174,7 +174,9 @@ export default function PersonnelPage(): React.ReactElement {
   const shell = useCampaignPageShell('Personnel');
   const pilots = useCampaignRosterStore((state) => state.pilots);
   const units = useCampaignRosterStore((state) => state.units);
-  const [selectedPilotId, setSelectedPilotId] = useState<string | null>(null);
+  const [selectedPilotId, setSelectedPilotId] = useState<
+    string | null | undefined
+  >();
   const [statusFilter, setStatusFilter] = useState<CampaignPilotStatus | null>(
     null,
   );
@@ -197,7 +199,7 @@ export default function PersonnelPage(): React.ReactElement {
   if (pending) return pending;
 
   const campaign = getLoadedCampaign(shell);
-  const { intent, unit: intentUnitId } = shell.query;
+  const { intent, unit: intentUnitId, pilot: linkedPilotId } = shell.query;
   const statuses = Object.values(CampaignPilotStatus).filter((status) =>
     pilots.some((pilot) => pilot.status === status),
   );
@@ -209,7 +211,10 @@ export default function PersonnelPage(): React.ReactElement {
   const shown = pilots.filter(
     (pilot) => status === null || pilot.status === status,
   );
-  const selected = shown.find((pilot) => pilot.pilotId === selectedPilotId);
+  // A link to a person opens them until somebody else is picked or closed.
+  const openPilotId =
+    selectedPilotId === undefined ? linkedPilotId : selectedPilotId;
+  const selected = shown.find((pilot) => pilot.pilotId === openPilotId);
   const vault = buildPilotLookup(vaultPilots);
   const ageOf = (pilot: ICampaignRosterEntry) => {
     const birthDate = birthDateOf(pilot, vault.get(pilot.pilotId));
@@ -237,7 +242,7 @@ export default function PersonnelPage(): React.ReactElement {
           unitName={
             units.find((unit) => unit.unitId === pilot.assignedUnitId)?.unitName
           }
-          isSelected={selectedPilotId === pilot.pilotId}
+          isSelected={selected?.pilotId === pilot.pilotId}
           onClick={() => setSelectedPilotId(pilot.pilotId)}
         />
       ))}
