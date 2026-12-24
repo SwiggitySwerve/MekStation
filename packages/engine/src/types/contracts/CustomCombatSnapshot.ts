@@ -84,6 +84,7 @@ export const customCombatSnapshotSchema = mech
     fuel: true,
     fuelType: true,
     isTrailer: true,
+    extraCrewSeats: true,
     hasNoControlSystems: true,
     clanEngine: true,
     structuralTechRating: true,

@@ -945,6 +945,14 @@ export const UnitContract = z
           .optional(),
         fuelType: z.string().min(1).optional(),
         isTrailer: z.boolean().optional(),
+        extraCrewSeats: z
+          .number()
+          .int()
+          .gte(0)
+          .describe(
+            'Combat vehicle crew seats beyond the required crew (BLK extra_seats).',
+          )
+          .optional(),
         hasNoControlSystems: z.boolean().optional(),
         clanEngine: z.boolean().optional(),
         structuralTechRating: z.number().int().gte(0).lte(5).optional(),
@@ -1540,6 +1548,14 @@ export const UnitContract = z
           .optional(),
         fuelType: z.string().min(1).optional(),
         isTrailer: z.boolean().optional(),
+        extraCrewSeats: z
+          .number()
+          .int()
+          .gte(0)
+          .describe(
+            'Combat vehicle crew seats beyond the required crew (BLK extra_seats).',
+          )
+          .optional(),
         hasNoControlSystems: z.boolean().optional(),
         clanEngine: z.boolean().optional(),
         structuralTechRating: z.number().int().gte(0).lte(5).optional(),
