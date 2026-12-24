@@ -40,7 +40,7 @@ export function EncounterRulesSection({
   return (
     <Disclosure
       title="Edit Victory Conditions and Rules"
-      className="border-border-theme-subtle mt-6 rounded-xl border"
+      className="mt-6"
       data-testid="encounter-rules-section"
     >
       <ScenarioRulesEditor

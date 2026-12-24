@@ -89,15 +89,17 @@ export function ContractPanel({
     <Card data-testid="contract-panel">
       <CardSection title="Contract" titleColor="violet">
         <div className="space-y-2 text-sm">
-          <div className="flex items-center justify-between">
-            <span className="text-text-theme-secondary">Contract</span>
-            <span
-              className="text-text-theme-primary font-medium"
-              data-testid="contract-name"
-            >
-              {contractName ?? 'Unnamed Contract'}
-            </span>
-          </div>
+          {contractName ? (
+            <div className="flex items-center justify-between">
+              <span className="text-text-theme-secondary">Name</span>
+              <span
+                className="text-text-theme-primary font-medium"
+                data-testid="contract-name"
+              >
+                {contractName}
+              </span>
+            </div>
+          ) : null}
           {employerName ? (
             <div className="flex items-center justify-between">
               <span className="text-text-theme-secondary">Employer</span>

@@ -158,7 +158,7 @@ describe('Post-battle review panels', () => {
       'VICTORY',
     );
     expect(screen.getByTestId('post-battle-end-reason')).toHaveTextContent(
-      'Objective Met',
+      'Objective complete',
     );
     expect(screen.getByTestId('post-battle-contract-name')).toHaveTextContent(
       'Test Contract',
@@ -358,6 +358,21 @@ describe('Post-battle review panels', () => {
     );
   });
 
+  it('tells the losing player that they conceded, as the victory screen does', () => {
+    const outcome = makeOutcome({ endReason: CombatEndReason.Concede });
+    render(
+      <PostBattleHeader
+        outcome={{
+          ...outcome,
+          report: { ...outcome.report, winner: GameSide.Opponent },
+        }}
+      />,
+    );
+    expect(screen.getByTestId('post-battle-end-reason')).toHaveTextContent(
+      'You conceded',
+    );
+  });
+
   it('says why Apply Outcome is off once it is done', () => {
     render(<PostBattleReviewScreen outcome={makeOutcome()} applyDisabled />);
     expect(screen.getByTestId('apply-outcome-cta')).toHaveAccessibleDescription(
@@ -385,11 +400,12 @@ describe('Post-battle review panels', () => {
   // readable string so the spec's "all required sections" scenario stays
   // legible regardless of how the engine ended.
   it.each([
-    [CombatEndReason.Destruction, 'Destruction'],
-    [CombatEndReason.Concede, 'Concede'],
-    [CombatEndReason.TurnLimit, 'Turn Limit'],
-    [CombatEndReason.ObjectiveMet, 'Objective Met'],
+    [CombatEndReason.Destruction, 'Last side standing'],
+    [CombatEndReason.Concede, 'Opponent conceded'],
+    [CombatEndReason.TurnLimit, 'Turn limit reached'],
+    [CombatEndReason.ObjectiveMet, 'Objective complete'],
     [CombatEndReason.Withdrawal, 'Withdrawal'],
+    [CombatEndReason.Aborted, 'Battle aborted'],
   ])(
     'PostBattleHeader maps %s to its human-readable label',
     (reason, label) => {

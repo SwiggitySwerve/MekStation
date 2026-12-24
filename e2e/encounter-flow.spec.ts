@@ -452,6 +452,46 @@ test.describe('Encounter Flow - Auto-Resolve', () => {
     });
 });
 
+test(
+  'keeps victory conditions edited on the encounter page',
+  { tag: ['@encounter'] },
+  async ({ page }) => {
+    const { encounterId } = await createConfiguredEncounter(
+      page,
+      'Edited Conditions Flow',
+    );
+    await page.goto(`/gameplay/encounters/${encounterId}`);
+    await expect(page.getByTestId('launch-encounter-btn')).toBeEnabled({
+      timeout: 15000,
+    });
+
+    await page.getByText('Edit Victory Conditions and Rules').click();
+    await page.getByLabel('Primary Objective').selectOption('cripple');
+    await page.getByLabel('Max Turns').selectText();
+    await page.getByLabel('Max Turns').pressSequentially('15');
+    await expect(page.getByLabel('Max Turns')).toHaveValue('15');
+    await expect
+      .poll(async () => {
+        const response = await page.request.get(
+          `/api/encounters/${encounterId}`,
+        );
+        return (await response.json()).encounter.victoryConditions;
+      })
+      .toEqual([
+        { type: 'cripple', threshold: 50 },
+        { type: 'turn_limit', turnLimit: 15 },
+      ]);
+
+    await page.reload();
+    await expect(page.getByTestId('victory-conditions-list')).toContainText(
+      '15',
+    );
+    await expect(page.getByTestId('launch-encounter-btn')).toBeEnabled({
+      timeout: 15000,
+    });
+  },
+);
+
 // =============================================================================
 // Encounter Game Session Verification
 // =============================================================================

@@ -72,7 +72,7 @@ export function CompletedGame({
       className="bg-surface-deep flex h-screen items-center justify-center"
       data-testid="game-completed"
     >
-      <div className="max-w-lg text-center">
+      <div className="max-w-lg px-4 text-center">
         <div className={`mb-4 text-6xl font-bold ${winnerColor}`}>
           {winnerText}
         </div>
@@ -84,7 +84,7 @@ export function CompletedGame({
         </p>
 
         {session?.currentState.sequencedTurns && (
-          <div className="mb-4">
+          <div className="mb-4 text-left">
             <CompletedVolley session={session} />
           </div>
         )}

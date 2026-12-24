@@ -19,7 +19,10 @@ import {
   CombatEndReason,
 } from '@/types/combat/CombatOutcome';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
-import { crippleEndLabel } from '@/utils/gameplay/postBattleReport';
+import {
+  crippleEndLabel,
+  victoryReasonLabel,
+} from '@/utils/gameplay/postBattleReport';
 
 import { battleResultBanner } from './battleResultBanner';
 
@@ -32,25 +35,24 @@ export interface PostBattleHeaderProps {
   readonly contractName?: string | null;
 }
 
-/**
- * Map the engine's `CombatEndReason` enum onto a short, human-readable
- * label rendered in the header. The engine uses snake-case identifiers,
- * the UI uses Title Case.
- */
-function endReasonLabel(reason: CombatEndReason): string {
+/** The same words as the victory screen, from this player's side. */
+function endReasonLabel(
+  reason: CombatEndReason,
+  perspective: 'winner' | 'loser',
+): string {
   switch (reason) {
     case CombatEndReason.Destruction:
-      return 'Destruction';
+      return victoryReasonLabel('destruction');
     case CombatEndReason.Concede:
-      return 'Concede';
+      return victoryReasonLabel('concede', perspective);
     case CombatEndReason.TurnLimit:
-      return 'Turn Limit';
+      return victoryReasonLabel('turn_limit');
     case CombatEndReason.ObjectiveMet:
-      return 'Objective Met';
+      return victoryReasonLabel('objective');
     case CombatEndReason.Withdrawal:
       return 'Withdrawal';
-    default:
-      return String(reason);
+    case CombatEndReason.Aborted:
+      return 'Battle aborted';
   }
 }
 
@@ -64,6 +66,7 @@ export function PostBattleHeader({
     label: outcomeLabel,
     color: outcomeColorClass,
   } = battleResultBanner(outcome.report.winner, playerSide);
+  const perspective = outcomeKey === 'defeat' ? 'loser' : 'winner';
 
   return (
     <div
@@ -81,10 +84,8 @@ export function PostBattleHeader({
         className="text-text-theme-secondary mt-2 text-base"
         data-testid="post-battle-end-reason"
       >
-        {crippleEndLabel(
-          outcome.report,
-          outcomeKey === 'defeat' ? 'loser' : 'winner',
-        ) ?? endReasonLabel(outcome.endReason)}{' '}
+        {crippleEndLabel(outcome.report, perspective) ??
+          endReasonLabel(outcome.endReason, perspective)}{' '}
         &middot; Turn {outcome.report.turnCount}
       </p>
       {contractName ? (
