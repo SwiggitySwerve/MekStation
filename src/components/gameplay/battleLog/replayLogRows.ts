@@ -22,8 +22,9 @@ import { criticalOutcome } from '@/components/gameplay/damageFeedback';
 import { damageLocationShortLabel } from '@/components/gameplay/effects/damageEffectHelpers';
 import { isCompleteSentence } from '@/components/gameplay/EventLogDisplay.conditionText';
 import {
-  MOVED,
+  movedText,
   STOPPED,
+  stoppedAfter,
 } from '@/components/gameplay/EventLogDisplay.formatters';
 import { checkName } from '@/components/gameplay/pilotingReadout';
 import { rollComparison } from '@/components/gameplay/rollReadout';
@@ -197,7 +198,7 @@ function rowParts(
       return {
         icon: 'movement',
         actor: unit(move.unitId),
-        text: MOVED[move.movementType] ?? 'Moved',
+        text: movedText(move),
         result: move.mpUsed > 0 ? `${move.mpUsed} MP` : undefined,
       };
     }
@@ -207,7 +208,7 @@ function rowParts(
         icon: 'movement',
         actor: unit(stop.unitId),
         text: STOPPED[stop.cause],
-        result: `${stop.hexesMoved} ${stop.hexesMoved === 1 ? 'hex' : 'hexes'}`,
+        result: stoppedAfter(stop),
       };
     }
     case GameEventType.AttackResolved: {
@@ -366,7 +367,7 @@ function rowParts(
       return {
         icon: 'status',
         actor: unit(check.unitId),
-        text: checkName(check.reasonCode),
+        text: checkName(check.reasonCode, check.reason),
         result: check.passed ? 'Passed' : 'Failed',
         muted: check.passed,
       };

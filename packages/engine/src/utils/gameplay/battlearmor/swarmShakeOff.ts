@@ -38,6 +38,8 @@ import { dislodgeByShakeOff } from './swarmDislodge';
 
 /** The order's name on the movement bar and in hosted matches. */
 export const SHAKE_OFF_SWARM_LABEL = 'Shake Off Swarm';
+/** The reason its roll records, which names the roll in the log. */
+export const SHAKE_OFF_SWARM_REASON = 'Shake off swarming infantry';
 
 function mpFor(
   unit: Pick<IUnitGameState, 'heat'>,
@@ -190,7 +192,7 @@ export function appendShakeOffSwarm(
   const roll = input.d6Roller() + input.d6Roller();
   const passed = roll >= targetNumber;
   const { turn, phase } = session.currentState;
-  const reason: IPendingPSR['reason'] = 'Shake off swarming infantry';
+  const reason: IPendingPSR['reason'] = SHAKE_OFF_SWARM_REASON;
   const rolled = appendEvent(
     session,
     createPSRResolvedEvent({
