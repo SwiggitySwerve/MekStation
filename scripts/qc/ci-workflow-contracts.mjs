@@ -102,7 +102,9 @@ export const requiredWorkflowTokens = [
     tokens: [
       'name: Run full-size combat proofs',
       // One line, unlike the small-batch run of the same file.
-      'run: npx jest --selectProjects unit --ci --cacheDirectory=.jest-cache --runTestsByPath packages/engine/src/simulation/__tests__/simulation-combat-integration.test.ts',
+      'run: node scripts/ci/background-step.mjs start combat-proofs -- npx jest --selectProjects unit --ci --cacheDirectory=.jest-cache --runTestsByPath packages/engine/src/simulation/__tests__/simulation-combat-integration.test.ts',
+      // It runs in the background: only this step reports its result.
+      'run: node scripts/ci/background-step.mjs wait combat-proofs',
     ],
   },
   {

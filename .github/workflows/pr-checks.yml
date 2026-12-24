@@ -644,6 +644,15 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-jest-transform-${{ hashFiles('package-lock.json', 'jest.config.js') }}-
 
+      # The package tests leave this perf-sensitive file out, and Simulation
+      # Checks plays it with small batches; here it plays its full counts. It is
+      # one file on one core and holds no time budget (no perf env), so it runs
+      # beside the corpus tests, which leave a core free, and the pack download.
+      # "Finish full-size combat proofs" prints its log and fails when it failed.
+      - name: Run full-size combat proofs
+        if: ${{ !cancelled() && needs.detect-changes.outputs.combat == 'true' }}
+        run: node scripts/ci/background-step.mjs start combat-proofs -- npx jest --selectProjects unit --ci --cacheDirectory=.jest-cache --runTestsByPath packages/engine/src/simulation/__tests__/simulation-combat-integration.test.ts
+
       # The whole-catalog suites (config/jest/corpus-suites.js), with the same
       # per-file result cache as the package tests.
       - name: Restore corpus Jest result seed from main
@@ -683,12 +692,6 @@ jobs:
           path: .jest-result-cache-corpus
           key: ${{ runner.os }}-jest-results-corpus-${{ github.event_name == 'pull_request' && 'pr' || 'main' }}-${{ github.run_id }}
 
-      # The package tests leave this perf-sensitive file out, and Simulation
-      # Checks plays it with small batches; here it plays its full counts.
-      - name: Run full-size combat proofs
-        if: ${{ !cancelled() && needs.detect-changes.outputs.combat == 'true' }}
-        run: npx jest --selectProjects unit --ci --cacheDirectory=.jest-cache --runTestsByPath packages/engine/src/simulation/__tests__/simulation-combat-integration.test.ts
-
       # The Jest files that read miniature model bytes. Git holds only the two
       # pack manifests, so the package tests run without the model files and
       # skip those tests. Here the pack is downloaded from the release pinned
@@ -698,11 +701,17 @@ jobs:
       # test was skipped. It runs the pr part only: the gallery tests under
       # scripts/miniatures rebuild model bodies for hours, so Nightly
       # Validation runs them (gallery-model-tests). No Actions cache: the pack
-      # is 1.7 GB and the cache holds 10 GB for the whole repository. Last, so
-      # nothing before it sees the pack.
+      # is 1.7 GB and the cache holds 10 GB for the whole repository. After
+      # the corpus tests, whose saved results must not depend on the pack.
       - name: Fetch the miniature model pack
         if: ${{ !cancelled() && needs.detect-changes.outputs.miniatures == 'true' }}
         run: npm run miniatures:fetch
+
+      # Before the model tests, which use every core.
+      - name: Finish full-size combat proofs
+        if: ${{ !cancelled() && needs.detect-changes.outputs.combat == 'true' }}
+        timeout-minutes: 10
+        run: node scripts/ci/background-step.mjs wait combat-proofs
 
       - name: Miniature model tests
         if: ${{ !cancelled() && needs.detect-changes.outputs.miniatures == 'true' }}

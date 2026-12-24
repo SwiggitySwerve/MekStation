@@ -131,7 +131,12 @@ test('the suites job runs the corpus, combat and model suites, each behind its g
     [
       'Run full-size combat proofs',
       'combat',
-      /^npx jest --selectProjects unit --ci .* --runTestsByPath \S+\/simulation-combat-integration\.test\.ts$/,
+      /^node scripts\/ci\/background-step\.mjs start combat-proofs -- npx jest --selectProjects unit --ci .* --runTestsByPath \S+\/simulation-combat-integration\.test\.ts$/,
+    ],
+    [
+      'Finish full-size combat proofs',
+      'combat',
+      /^node scripts\/ci\/background-step\.mjs wait combat-proofs$/,
     ],
     [
       'Fetch the miniature model pack',
@@ -154,8 +159,16 @@ test('the suites job runs the corpus, combat and model suites, each behind its g
   }
   // Full batch counts: nothing lowers them on this step.
   assert.equal(steps[at('Run full-size combat proofs')].env, undefined);
+  // The proofs run beside the corpus tests and the download, and end before the
+  // model tests take every core. The step that reports them has their gate.
+  assert.ok(at('Run full-size combat proofs') < at('Run corpus tests'));
   assert.ok(
-    at('Fetch the miniature model pack') > at('Run full-size combat proofs'),
+    at('Finish full-size combat proofs') > at('Fetch the miniature model pack'),
+  );
+  assert.ok(at('Finish full-size combat proofs') < at('Miniature model tests'));
+  assert.equal(
+    steps[at('Finish full-size combat proofs')].if,
+    steps[at('Run full-size combat proofs')].if,
   );
   assert.ok(
     at('Miniature model tests') > at('Fetch the miniature model pack'),
