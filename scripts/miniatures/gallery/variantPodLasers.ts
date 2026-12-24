@@ -123,7 +123,10 @@ function fittedSlots(row: Carriers[MountLevel], roots: readonly IRemoval[]) {
   const measured = collarMatches(roots, table.hardpoints, stockPlacements);
   const slots: ISlot[] = [];
   for (const [side, section] of arms) {
-    const seats = table.hardpoints.filter((s) => s.location === side);
+    // Only the two original sockets register against the printed wrist.
+    const seats = table.hardpoints.filter(
+      (s) => s.location === side && !s.extraPoint,
+    );
     const laser = seats.find((s) => s.barrelFit),
       pod = seats.find((s) => s.podFace);
     const face = pod?.podFace,
