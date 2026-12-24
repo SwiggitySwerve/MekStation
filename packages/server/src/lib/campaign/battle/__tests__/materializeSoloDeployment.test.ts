@@ -270,6 +270,20 @@ describe.each(['snapshot', 'journal'] as const)('%s campaign', (mode) => {
     expect(new Set(opposing.map((slot) => slot.pilotId)).size).toBe(3);
   });
 
+  it('stores the chosen minefields with the mission encounter', () => {
+    const { access } = setupCampaign(mode);
+    const selection = inCaller(() =>
+      materializeSoloDeployment(access, {
+        ...request,
+        minefields: { count: 16, density: 10 },
+      }),
+    );
+    expect(
+      getEncounterService().getEncounter(selection.encounterId)!.mapConfig
+        .minefields,
+    ).toEqual({ count: 16, density: 10 });
+  });
+
   it('sizes the opponent to a subset of the force and previews that subset', () => {
     const { access } = setupCampaign(mode);
     const rosterUnitIds = ['unit-b', 'unit-pinned'];
