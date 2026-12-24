@@ -69,6 +69,7 @@ test('leaves the setup to actions/setup-node when the image has no fitting Node'
     { nvmrc: '27', versions },
     { nvmrc: 'lts/*', versions },
     { nvmrc: '26', versions: { '26.15.0': false } },
+    { nvmrc: '26.15.0', versions: { '26.15.0': false } },
     { nvmrc: '26', versions, arch: 'ARM64' },
     { nvmrc: '26', versions, runnerOs: 'Windows' },
     { nvmrc: '26', versions, runnerOs: 'macOS' },
