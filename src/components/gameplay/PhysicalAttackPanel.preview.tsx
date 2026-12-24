@@ -149,7 +149,7 @@ export function PhysicalAttackPreview({
                 data-testid="physical-forecast-modifiers"
               >
                 <li className="flex justify-between">
-                  <span>Piloting base</span>
+                  <span>Base</span>
                   <span className="font-mono">{signed(toHit.baseToHit)}</span>
                 </li>
                 {toHit.modifiers.map((modifier, index) => (

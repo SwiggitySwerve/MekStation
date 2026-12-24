@@ -61,6 +61,7 @@ import {
   buildSelectedUnitModel,
   resolveSelectedMovementCapability,
   resolveSelectedStandUpImpossibleReason,
+  unitTonnages,
 } from './GameplayLayout.selection';
 import { useGameplayTacticalProjection } from './GameplayLayout.tacticalProjection';
 import {
@@ -226,10 +227,14 @@ export function GameplayLayout({
       ? null
       : selectedUnitId;
 
+  const tonnageByUnit = useMemo(
+    () => serverBattle?.tonnageByUnit ?? unitTonnages(source, units),
+    [serverBattle?.tonnageByUnit, source, units],
+  );
   const meleeOptionsFor = useCallback(
     (attackerId: string | null) =>
       buildPhysicalAttackOptionsByTargetId({
-        tonnageByUnitId: serverBattle?.tonnageByUnit,
+        tonnageByUnitId: tonnageByUnit,
         currentState,
         unitBindings: units,
         isTargetHidden: isHiddenFromViewer,
@@ -244,7 +249,7 @@ export function GameplayLayout({
       }),
     [
       source,
-      serverBattle?.tonnageByUnit,
+      tonnageByUnit,
       isHiddenFromViewer,
       combatGrid,
       config.optionalRules,
