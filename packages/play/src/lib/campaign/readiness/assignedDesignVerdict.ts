@@ -11,7 +11,7 @@ import {
 } from '@/types/campaign/AssignedDesign';
 import {
   isSkirmishFamily,
-  smallUnitRefusal,
+  familyBattleRefusal,
 } from '@/types/unit/CombatUnitFamily';
 import { parseUnitReference } from '@/types/unit/UnitIndex';
 
@@ -84,8 +84,8 @@ export function verifyAssignedCombatDesign(
       message: 'The stored design identity does not match the roster.',
     };
   const { family } = parseUnitReference(unitRef);
-  const smallUnit = smallUnitRefusal('This unit', 'campaign', family);
-  if (smallUnit) return { kind: 'refused', message: smallUnit };
+  const refusal = familyBattleRefusal('This unit', 'campaign', family);
+  if (refusal) return { kind: 'refused', message: refusal };
   if (!isSkirmishFamily(family))
     return {
       kind: 'refused',

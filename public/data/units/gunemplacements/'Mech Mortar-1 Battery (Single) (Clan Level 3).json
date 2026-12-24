@@ -1,0 +1,70 @@
+{
+  "id": "mech-mortar-1-battery-single-clan-level-3",
+  "chassis": "'Mech Mortar/1 Battery",
+  "model": "(Single)",
+  "unitType": "Gun Emplacement",
+  "techBase": "CLAN",
+  "rulesLevel": "ADVANCED",
+  "era": "SUCCESSION_WARS",
+  "year": 2840,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "clan-mech-mortar-1",
+      "name": "Clan Mech Mortar-1",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-sc-mortar-1",
+      "name": "Clan Ammo SC Mortar-1",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-sc-mortar-1",
+      "name": "Clan Ammo SC Mortar-1",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-sc-mortar-1",
+      "name": "Clan Ammo SC Mortar-1",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-sc-mortar-1",
+      "name": "Clan Ammo SC Mortar-1",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-sc-mortar-1",
+      "name": "Clan Ammo SC Mortar-1",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-sc-mortar-1",
+      "name": "Clan Ammo SC Mortar-1",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-sc-mortar-1",
+      "name": "Clan Ammo SC Mortar-1",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-sc-mortar-1",
+      "name": "Clan Ammo SC Mortar-1",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-sc-mortar-1",
+      "name": "Clan Ammo SC Mortar-1",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-sc-mortar-1",
+      "name": "Clan Ammo SC Mortar-1",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "Clan Level 3"
+}

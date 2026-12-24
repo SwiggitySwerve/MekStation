@@ -1,0 +1,30 @@
+{
+  "id": "ams-turret-single-clan-level-2",
+  "chassis": "AMS Turret",
+  "model": "(Single)",
+  "unitType": "Gun Emplacement",
+  "techBase": "CLAN",
+  "rulesLevel": "STANDARD",
+  "era": "SUCCESSION_WARS",
+  "year": 2835,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "clantimissilesystem",
+      "name": "CLAntiMissileSystem",
+      "location": "GUNS"
+    },
+    {
+      "id": "clams-ammo",
+      "name": "CLAMS Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clams-ammo",
+      "name": "CLAMS Ammo",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "Clan Level 2"
+}

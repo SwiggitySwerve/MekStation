@@ -1,0 +1,55 @@
+{
+  "id": "heavy-laser-turret-3039-is-level-2",
+  "chassis": "Heavy Laser Turret",
+  "model": "(3039)",
+  "unitType": "Gun Emplacement",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "STANDARD",
+  "era": "SUCCESSION_WARS",
+  "year": 3039,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "iserlargelaser",
+      "name": "ISERLargeLaser",
+      "location": "GUNS"
+    },
+    {
+      "id": "medium-laser",
+      "name": "Medium Laser",
+      "location": "GUNS"
+    },
+    {
+      "id": "medium-laser",
+      "name": "Medium Laser",
+      "location": "GUNS"
+    },
+    {
+      "id": "medium-laser",
+      "name": "Medium Laser",
+      "location": "GUNS"
+    },
+    {
+      "id": "medium-laser",
+      "name": "Medium Laser",
+      "location": "GUNS"
+    },
+    {
+      "id": "small-laser",
+      "name": "Small Laser",
+      "location": "GUNS"
+    },
+    {
+      "id": "small-laser",
+      "name": "Small Laser",
+      "location": "GUNS"
+    },
+    {
+      "id": "searchlight",
+      "name": "Searchlight",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "IS Level 2"
+}

@@ -1,0 +1,45 @@
+{
+  "id": "extended-lrm-10-turret-dual-is-level-2",
+  "chassis": "Extended LRM/10 Turret",
+  "model": "(Dual)",
+  "unitType": "Gun Emplacement",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "STANDARD",
+  "era": "CIVIL_WAR",
+  "year": 3078,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "extended-lrm-10",
+      "name": "Extended LRM 10",
+      "location": "GUNS"
+    },
+    {
+      "id": "extended-lrm-10",
+      "name": "Extended LRM 10",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-extended-lrm-10",
+      "name": "IS Ammo Extended LRM-10",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-extended-lrm-10",
+      "name": "IS Ammo Extended LRM-10",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-extended-lrm-10",
+      "name": "IS Ammo Extended LRM-10",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-extended-lrm-10",
+      "name": "IS Ammo Extended LRM-10",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "IS Level 2"
+}

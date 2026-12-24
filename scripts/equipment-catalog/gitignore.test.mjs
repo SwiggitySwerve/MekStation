@@ -208,7 +208,11 @@ test('new unreviewed catalog contents and artifacts remain ignored', () => {
   const isolated = fixture();
   for (const dir of catalogDirectories) {
     // These three pre-existing generator scopes intentionally accept new output.
-    if (/^public\/data\/units\/(aerospace|capital|vehicles)(\/|$)/.test(dir))
+    if (
+      /^public\/data\/units\/(aerospace|capital|gunemplacements|vehicles)(\/|$)/.test(
+        dir,
+      )
+    )
       continue;
     for (const name of [
       'g4-unreviewed.json',
@@ -236,7 +240,12 @@ test('existing generator exceptions and artifact exclusions remain narrow', () =
     assertIgnored(`${official}/${category}/java-registry.json`, false);
     assertIgnored(`${official}/${category}/arbitrary-unreviewed.json`, true);
   }
-  for (const family of ['vehicles', 'aerospace', 'capital']) {
+  for (const family of [
+    'vehicles',
+    'aerospace',
+    'capital',
+    'gunemplacements',
+  ]) {
     assertIgnored(`public/data/units/${family}/new-converted.json`, false);
   }
   for (const path of [

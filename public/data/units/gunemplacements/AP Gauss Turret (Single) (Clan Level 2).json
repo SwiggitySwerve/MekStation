@@ -1,0 +1,55 @@
+{
+  "id": "ap-gauss-turret-single-clan-level-2",
+  "chassis": "AP Gauss Turret",
+  "model": "(Single)",
+  "unitType": "Gun Emplacement",
+  "techBase": "CLAN",
+  "rulesLevel": "STANDARD",
+  "era": "CIVIL_WAR",
+  "year": 3072,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "clapgaussrifle",
+      "name": "CLAPGaussRifle",
+      "location": "GUNS"
+    },
+    {
+      "id": "clapgaussrifle",
+      "name": "CLAPGaussRifle",
+      "location": "GUNS"
+    },
+    {
+      "id": "clapgaussrifle-ammo",
+      "name": "CLAPGaussRifle Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clapgaussrifle-ammo",
+      "name": "CLAPGaussRifle Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clapgaussrifle-ammo",
+      "name": "CLAPGaussRifle Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clapgaussrifle-ammo",
+      "name": "CLAPGaussRifle Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clapgaussrifle-ammo",
+      "name": "CLAPGaussRifle Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clapgaussrifle-ammo",
+      "name": "CLAPGaussRifle Ammo",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "Clan Level 2"
+}

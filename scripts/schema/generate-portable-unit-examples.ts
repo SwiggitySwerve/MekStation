@@ -36,6 +36,7 @@ export const PORTABLE_EXAMPLE_SOURCES = {
   battlearmor: 'battlearmor/Achileus Light Battle Armor (WoB)(Sqd4).json',
   infantry: 'infantry/bandit-motorized-point-rifle.json',
   protomechs: 'protomechs/Basilisk.json',
+  gunemplacements: 'gunemplacements/Calliope Turret (2800) (IS Level 3).json',
 } as const satisfies Record<UnitFamily, string>;
 
 // Preserve separate rows for identical mounts without persisting random editor IDs.
@@ -96,8 +97,9 @@ function savedDefinition(source: IUnitContract, family: UnitFamily) {
         identityFor(state),
       );
     }
-    // Capital has no editable store; preserve its validated construction directly.
+    // These have no editable store; preserve the validated construction directly.
     case 'capital':
+    case 'gunemplacements':
       return source;
   }
 }

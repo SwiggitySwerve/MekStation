@@ -7,7 +7,7 @@ import { CanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { NodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
 import { UnitSearchService } from '@/services/units/UnitSearchService';
 import { Era } from '@/types/temporal/Era';
-import { UNIT_FAMILIES } from '@/types/unit/UnitIndex';
+import { UNIT_FAMILIES, USABLE_UNIT_FAMILIES } from '@/types/unit/UnitIndex';
 
 jest.mock('@/services/units/CustomUnitApiService', () => ({
   customUnitApiService: { list: async () => [] },
@@ -63,7 +63,9 @@ describe('canonical era labels, search and filters', () => {
     }
     const search = new UnitSearchService();
     await search.initialize();
-    expect(search.getAllUnits('all')).toHaveLength(UNIT_FAMILIES.length * 10);
+    expect(search.getAllUnits('all')).toHaveLength(
+      USABLE_UNIT_FAMILIES.length * 10,
+    );
     expect(search.getUnitById(datedMechRow.id)?.era).toBe(Era.JIHAD);
     expect(search.getUnitById('undated-0', 'vehicles')?.era).toBeUndefined();
   });

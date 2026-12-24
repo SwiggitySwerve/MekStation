@@ -90,10 +90,14 @@ export class BlkParserService {
 
       const model =
         getBlkString(rawTags['Model']) ?? getBlkString(rawTags['model']) ?? '';
-      // Tonnage is required for most unit types but absent in Battle Armor and
-      // Infantry BLK files (those units use per-trooper/per-soldier weight).
+      // Tonnage is required for most unit types but absent in Battle Armor,
+      // Infantry and gun emplacement BLK files.
       // Default to 0 for those types so the document parses successfully.
-      const TONLESS_TYPES = new Set(['BattleArmor', 'Infantry']);
+      const TONLESS_TYPES = new Set([
+        'BattleArmor',
+        'Infantry',
+        'GunEmplacement',
+      ]);
       const tonnageRaw =
         parseBlkNumber(rawTags['Tonnage']) ??
         parseBlkNumber(rawTags['tonnage']);

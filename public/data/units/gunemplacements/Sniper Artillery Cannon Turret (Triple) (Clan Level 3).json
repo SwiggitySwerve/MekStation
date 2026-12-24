@@ -1,0 +1,80 @@
+{
+  "id": "sniper-artillery-cannon-turret-triple-clan-level-3",
+  "chassis": "Sniper Artillery Cannon Turret",
+  "model": "(Triple)",
+  "unitType": "Gun Emplacement",
+  "techBase": "CLAN",
+  "rulesLevel": "ADVANCED",
+  "era": "CIVIL_WAR",
+  "year": 3079,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "issnipercannon",
+      "name": "ISSniperCannon",
+      "location": "GUNS"
+    },
+    {
+      "id": "issnipercannon",
+      "name": "ISSniperCannon",
+      "location": "GUNS"
+    },
+    {
+      "id": "issnipercannon",
+      "name": "ISSniperCannon",
+      "location": "GUNS"
+    },
+    {
+      "id": "issnipercannonammo",
+      "name": "ISSniperCannonAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "issnipercannonammo",
+      "name": "ISSniperCannonAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "issnipercannonammo",
+      "name": "ISSniperCannonAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "issnipercannonammo",
+      "name": "ISSniperCannonAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "issnipercannonammo",
+      "name": "ISSniperCannonAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "issnipercannonammo",
+      "name": "ISSniperCannonAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "issnipercannonammo",
+      "name": "ISSniperCannonAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "issnipercannonammo",
+      "name": "ISSniperCannonAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "issnipercannonammo",
+      "name": "ISSniperCannonAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "issnipercannonammo",
+      "name": "ISSniperCannonAmmo",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "Clan Level 3"
+}

@@ -1,0 +1,20 @@
+{
+  "id": "er-large-laser-turret-single-clan-level-2",
+  "chassis": "ER Large Laser Turret",
+  "model": "(Single)",
+  "unitType": "Gun Emplacement",
+  "techBase": "CLAN",
+  "rulesLevel": "STANDARD",
+  "era": "SUCCESSION_WARS",
+  "year": 2830,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "clerlargelaser",
+      "name": "CLERLargeLaser",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "Clan Level 2"
+}

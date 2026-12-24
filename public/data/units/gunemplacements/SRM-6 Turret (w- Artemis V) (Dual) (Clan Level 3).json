@@ -1,0 +1,55 @@
+{
+  "id": "srm-6-turret-w-artemis-v-dual-clan-level-3",
+  "chassis": "SRM/6 Turret (w/ Artemis V)",
+  "model": "(Dual)",
+  "unitType": "Gun Emplacement",
+  "techBase": "CLAN",
+  "rulesLevel": "ADVANCED",
+  "era": "DARK_AGE",
+  "year": 3095,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "clsrm6",
+      "name": "CLSRM6",
+      "location": "GUNS"
+    },
+    {
+      "id": "clartemisv",
+      "name": "CLArtemisV",
+      "location": "GUNS"
+    },
+    {
+      "id": "clsrm6",
+      "name": "CLSRM6",
+      "location": "GUNS"
+    },
+    {
+      "id": "clartemisv",
+      "name": "CLArtemisV",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-srm-6-clan-artemis-v-capable",
+      "name": "Clan Ammo SRM-6 (Clan) Artemis V-capable",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-srm-6-clan-artemis-v-capable",
+      "name": "Clan Ammo SRM-6 (Clan) Artemis V-capable",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-srm-6-clan-artemis-v-capable",
+      "name": "Clan Ammo SRM-6 (Clan) Artemis V-capable",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-srm-6-clan-artemis-v-capable",
+      "name": "Clan Ammo SRM-6 (Clan) Artemis V-capable",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "Clan Level 3"
+}

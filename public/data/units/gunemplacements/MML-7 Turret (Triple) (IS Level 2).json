@@ -1,0 +1,60 @@
+{
+  "id": "mml-7-turret-triple-is-level-2",
+  "chassis": "MML/7 Turret",
+  "model": "(Triple)",
+  "unitType": "Gun Emplacement",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "STANDARD",
+  "era": "CLAN_INVASION",
+  "year": 3058,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "ismml7",
+      "name": "ISMML7",
+      "location": "GUNS"
+    },
+    {
+      "id": "ismml7",
+      "name": "ISMML7",
+      "location": "GUNS"
+    },
+    {
+      "id": "ismml7",
+      "name": "ISMML7",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-mml-7-lrm",
+      "name": "IS Ammo MML-7 LRM",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-mml-7-srm",
+      "name": "IS Ammo MML-7 SRM",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-mml-7-lrm",
+      "name": "IS Ammo MML-7 LRM",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-mml-7-srm",
+      "name": "IS Ammo MML-7 SRM",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-mml-7-lrm",
+      "name": "IS Ammo MML-7 LRM",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-mml-7-srm",
+      "name": "IS Ammo MML-7 SRM",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "IS Level 2"
+}

@@ -1,0 +1,55 @@
+{
+  "id": "srm-4-turret-quad-clan-level-2",
+  "chassis": "SRM/4 Turret",
+  "model": "(Quad)",
+  "unitType": "Gun Emplacement",
+  "techBase": "CLAN",
+  "rulesLevel": "STANDARD",
+  "era": "SUCCESSION_WARS",
+  "year": 2825,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "clsrm4",
+      "name": "CLSRM4",
+      "location": "GUNS"
+    },
+    {
+      "id": "clsrm4",
+      "name": "CLSRM4",
+      "location": "GUNS"
+    },
+    {
+      "id": "clsrm4",
+      "name": "CLSRM4",
+      "location": "GUNS"
+    },
+    {
+      "id": "clsrm4",
+      "name": "CLSRM4",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-srm-4",
+      "name": "Clan Ammo SRM-4",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-srm-4",
+      "name": "Clan Ammo SRM-4",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-srm-4",
+      "name": "Clan Ammo SRM-4",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-srm-4",
+      "name": "Clan Ammo SRM-4",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "Clan Level 2"
+}

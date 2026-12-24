@@ -1,0 +1,55 @@
+{
+  "id": "lb-2-x-turret-dual-clan-level-2",
+  "chassis": "LB-2-X Turret",
+  "model": "(Dual)",
+  "unitType": "Gun Emplacement",
+  "techBase": "CLAN",
+  "rulesLevel": "STANDARD",
+  "era": "SUCCESSION_WARS",
+  "year": 2828,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "cllbxac2",
+      "name": "CLLBXAC2",
+      "location": "GUNS"
+    },
+    {
+      "id": "cllbxac2",
+      "name": "CLLBXAC2",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-lb-2-x-ac-ammo",
+      "name": "Clan LB 2-X AC Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-lb-2-x-ac-ammo",
+      "name": "Clan LB 2-X AC Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-lb-2-x-ac-ammo",
+      "name": "Clan LB 2-X AC Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-lb-2-x-cluster-ammo",
+      "name": "Clan LB 2-X Cluster Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-lb-2-x-cluster-ammo",
+      "name": "Clan LB 2-X Cluster Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-lb-2-x-cluster-ammo",
+      "name": "Clan LB 2-X Cluster Ammo",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "Clan Level 2"
+}

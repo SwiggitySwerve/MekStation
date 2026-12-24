@@ -1,0 +1,35 @@
+{
+  "id": "mg-turret-w-array-dual-is-level-2",
+  "chassis": "MG Turret w/ Array",
+  "model": "(Dual)",
+  "unitType": "Gun Emplacement",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "STANDARD",
+  "era": "CIVIL_WAR",
+  "year": 3068,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "machine-gun",
+      "name": "Machine Gun",
+      "location": "GUNS"
+    },
+    {
+      "id": "machine-gun",
+      "name": "Machine Gun",
+      "location": "GUNS"
+    },
+    {
+      "id": "ismga",
+      "name": "ISMGA",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-mg-full",
+      "name": "IS Ammo MG - Full",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "IS Level 2"
+}

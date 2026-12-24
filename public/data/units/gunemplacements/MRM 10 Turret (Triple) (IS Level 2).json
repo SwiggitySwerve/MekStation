@@ -1,0 +1,60 @@
+{
+  "id": "mrm-10-turret-triple-is-level-2",
+  "chassis": "MRM 10 Turret",
+  "model": "(Triple)",
+  "unitType": "Gun Emplacement",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "STANDARD",
+  "era": "CLAN_INVASION",
+  "year": 3058,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "mrm-10",
+      "name": "MRM 10",
+      "location": "GUNS"
+    },
+    {
+      "id": "mrm-10",
+      "name": "MRM 10",
+      "location": "GUNS"
+    },
+    {
+      "id": "mrm-10",
+      "name": "MRM 10",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-mrm-10-ammo",
+      "name": "IS MRM 10 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-mrm-10-ammo",
+      "name": "IS MRM 10 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-mrm-10-ammo",
+      "name": "IS MRM 10 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-mrm-10-ammo",
+      "name": "IS MRM 10 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-mrm-10-ammo",
+      "name": "IS MRM 10 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-mrm-10-ammo",
+      "name": "IS MRM 10 Ammo",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "IS Level 2"
+}

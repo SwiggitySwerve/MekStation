@@ -1,0 +1,45 @@
+{
+  "id": "streak-srm-4-turret-triple-clan-level-2",
+  "chassis": "Streak SRM/4 Turret",
+  "model": "(Triple)",
+  "unitType": "Gun Emplacement",
+  "techBase": "CLAN",
+  "rulesLevel": "STANDARD",
+  "era": "SUCCESSION_WARS",
+  "year": 2830,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "clstreaksrm4",
+      "name": "CLStreakSRM4",
+      "location": "GUNS"
+    },
+    {
+      "id": "clstreaksrm4",
+      "name": "CLStreakSRM4",
+      "location": "GUNS"
+    },
+    {
+      "id": "clstreaksrm4",
+      "name": "CLStreakSRM4",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-streak-srm-4-ammo",
+      "name": "Clan Streak SRM 4 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-streak-srm-4-ammo",
+      "name": "Clan Streak SRM 4 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-streak-srm-4-ammo",
+      "name": "Clan Streak SRM 4 Ammo",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "Clan Level 2"
+}

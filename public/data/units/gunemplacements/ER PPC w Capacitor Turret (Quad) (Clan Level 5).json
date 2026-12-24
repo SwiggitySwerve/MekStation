@@ -1,0 +1,55 @@
+{
+  "id": "er-ppc-w-capacitor-turret-quad-clan-level-5",
+  "chassis": "ER PPC w Capacitor Turret",
+  "model": "(Quad)",
+  "unitType": "Gun Emplacement",
+  "techBase": "CLAN",
+  "rulesLevel": "UNOFFICIAL",
+  "era": "DARK_AGE",
+  "year": 3101,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "clerppc",
+      "name": "CLERPPC",
+      "location": "GUNS"
+    },
+    {
+      "id": "ppc-capacitor",
+      "name": "PPC Capacitor",
+      "location": "GUNS"
+    },
+    {
+      "id": "clerppc",
+      "name": "CLERPPC",
+      "location": "GUNS"
+    },
+    {
+      "id": "ppc-capacitor",
+      "name": "PPC Capacitor",
+      "location": "GUNS"
+    },
+    {
+      "id": "clerppc",
+      "name": "CLERPPC",
+      "location": "GUNS"
+    },
+    {
+      "id": "ppc-capacitor",
+      "name": "PPC Capacitor",
+      "location": "GUNS"
+    },
+    {
+      "id": "clerppc",
+      "name": "CLERPPC",
+      "location": "GUNS"
+    },
+    {
+      "id": "ppc-capacitor",
+      "name": "PPC Capacitor",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "Clan Level 5"
+}

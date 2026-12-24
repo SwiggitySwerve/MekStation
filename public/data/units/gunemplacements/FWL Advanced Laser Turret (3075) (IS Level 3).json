@@ -1,0 +1,80 @@
+{
+  "id": "fwl-advanced-laser-turret-3075-is-level-3",
+  "chassis": "FWL Advanced Laser Turret",
+  "model": "(3075)",
+  "unitType": "Gun Emplacement",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "ADVANCED",
+  "era": "CIVIL_WAR",
+  "year": 3075,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "islargevsplaser",
+      "name": "ISLargeVSPLaser",
+      "location": "GUNS"
+    },
+    {
+      "id": "islargevsplaser",
+      "name": "ISLargeVSPLaser",
+      "location": "GUNS"
+    },
+    {
+      "id": "ismediumvsplaser",
+      "name": "ISMediumVSPLaser",
+      "location": "GUNS"
+    },
+    {
+      "id": "ismediumvsplaser",
+      "name": "ISMediumVSPLaser",
+      "location": "GUNS"
+    },
+    {
+      "id": "ismediumvsplaser",
+      "name": "ISMediumVSPLaser",
+      "location": "GUNS"
+    },
+    {
+      "id": "ismediumvsplaser",
+      "name": "ISMediumVSPLaser",
+      "location": "GUNS"
+    },
+    {
+      "id": "isermediumlaser",
+      "name": "ISERMediumLaser",
+      "location": "GUNS"
+    },
+    {
+      "id": "isermediumlaser",
+      "name": "ISERMediumLaser",
+      "location": "GUNS"
+    },
+    {
+      "id": "isermediumlaser",
+      "name": "ISERMediumLaser",
+      "location": "GUNS"
+    },
+    {
+      "id": "isermediumlaser",
+      "name": "ISERMediumLaser",
+      "location": "GUNS"
+    },
+    {
+      "id": "isermediumlaser",
+      "name": "ISERMediumLaser",
+      "location": "GUNS"
+    },
+    {
+      "id": "isermediumlaser",
+      "name": "ISERMediumLaser",
+      "location": "GUNS"
+    },
+    {
+      "id": "searchlight",
+      "name": "Searchlight",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "IS Level 3"
+}

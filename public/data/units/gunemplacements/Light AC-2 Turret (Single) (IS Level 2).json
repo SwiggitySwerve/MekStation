@@ -1,0 +1,50 @@
+{
+  "id": "light-ac-2-turret-single-is-level-2",
+  "chassis": "Light AC/2 Turret",
+  "model": "(Single)",
+  "unitType": "Gun Emplacement",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "STANDARD",
+  "era": "CIVIL_WAR",
+  "year": 3068,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "light-auto-cannon-2",
+      "name": "Light Auto Cannon/2",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-lac-2",
+      "name": "IS Ammo LAC/2",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-lac-2",
+      "name": "IS Ammo LAC/2",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-lac-2",
+      "name": "IS Ammo LAC/2",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-lac-2",
+      "name": "IS Ammo LAC/2",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-lac-2",
+      "name": "IS Ammo LAC/2",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-lac-2",
+      "name": "IS Ammo LAC/2",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "IS Level 2"
+}

@@ -1,0 +1,30 @@
+{
+  "id": "heavy-ppc-turret-triple-is-level-2",
+  "chassis": "Heavy PPC Turret",
+  "model": "(Triple)",
+  "unitType": "Gun Emplacement",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "STANDARD",
+  "era": "CLAN_INVASION",
+  "year": 3067,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "heavy-ppc",
+      "name": "Heavy PPC",
+      "location": "GUNS"
+    },
+    {
+      "id": "heavy-ppc",
+      "name": "Heavy PPC",
+      "location": "GUNS"
+    },
+    {
+      "id": "heavy-ppc",
+      "name": "Heavy PPC",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "IS Level 2"
+}
