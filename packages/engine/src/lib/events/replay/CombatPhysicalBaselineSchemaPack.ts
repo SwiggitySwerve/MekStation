@@ -21,7 +21,10 @@
 
 import { z } from 'zod';
 
-import { PHYSICAL_ATTACK_LIMBS } from '@/types/gameplay/GameSessionAttackEvents';
+import {
+  IMPROVISED_CLUB_TYPES,
+  PHYSICAL_ATTACK_LIMBS,
+} from '@/types/gameplay/GameSessionAttackEvents';
 import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
 import { Facing } from '@/types/gameplay/HexGridInterfaces';
 import { PSRTrigger } from '@/types/gameplay/PSRTriggerCodes';
@@ -67,6 +70,8 @@ const physicalAttackTypeSchema = z.enum([
   'swarm',
   'stop-swarm',
   'frenzy',
+  'find-club',
+  'club',
   'hatchet',
   'sword',
   'mace',
@@ -173,6 +178,16 @@ const physicalAttackResolvedBase = z
     automaticHit: z.boolean().optional(),
     automaticHitReason: z.string().optional(),
     selectedINarcPod: iNarcPodSelectionSchema.optional(),
+    chainWhipGrapple: z
+      .object({
+        attackerArm: z.enum(['left', 'right']),
+        targetArm: z.enum(['left', 'right']),
+        check: z.literal('hold').optional(),
+      })
+      .strict()
+      .optional(),
+    foundClub: z.enum(IMPROVISED_CLUB_TYPES).optional(),
+    clubLost: z.literal(true).optional(),
     rolls: z.array(finiteNumber).optional(),
   })
   .strict();

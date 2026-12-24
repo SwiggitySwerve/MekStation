@@ -29,6 +29,7 @@ import { TokenUnitType, VehicleMotionType } from '@/types/gameplay';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
 import { getSurvivingTroopers as baSurvivingTroopers } from '@/utils/gameplay/battlearmor/state';
+import { chainWhipPartnerId } from '@/utils/gameplay/chainWhipHold';
 import {
   frontTurretFacingOf,
   hasAvailableTurret,
@@ -355,6 +356,9 @@ export function unitStateToToken(
       : {}),
     ...(state.mountFacings && !isHidden
       ? { mountFacings: state.mountFacings }
+      : {}),
+    ...(chainWhipPartnerId(state) !== undefined && !isHidden
+      ? { chainWhipGripped: true }
       : {}),
     isSelected: flags.isSelected ?? false,
     isValidTarget: flags.isValidTarget ?? false,

@@ -3,6 +3,7 @@ import type { IEligibilityContext } from './eligibilityContext';
 import type { IPhysicalAttackInput, IPhysicalAttackOption } from './types';
 
 import { carriedPhysicalWeapons, isTorsoLimb } from './carriedWeapons';
+import { canClub, canFindClub } from './clubs';
 import { buildOption } from './eligibilityOptionFactory';
 import { canGasAttack } from './gasAttack';
 import {
@@ -181,6 +182,37 @@ function appendJumpJetOption(
   );
 }
 
+/**
+ * Pick Up Club, only while the unit may, and Club while it carries one. The
+ * first is aimed at no one; it rides with the rows of each enemy in reach.
+ */
+function appendClubOptions(
+  attackOptions: IPhysicalAttackOption[],
+  baseInput: EligibilityBaseInput,
+  context: IEligibilityContext,
+): void {
+  const weaponsFiredFromArm = [
+    ...(context.weaponsFiredFromLeftArm ?? []),
+    ...(context.weaponsFiredFromRightArm ?? []),
+  ];
+  const find: IPhysicalAttackInput = {
+    ...baseInput,
+    attackType: 'find-club',
+    weaponsFiredFromArm,
+  };
+  const restriction = canFindClub(find);
+  if (restriction.allowed) {
+    attackOptions.push(buildOption('find-club', find, restriction));
+  }
+  if (!baseInput.attackerCarriedClub) return;
+  const swing: IPhysicalAttackInput = {
+    ...baseInput,
+    attackType: 'club',
+    weaponsFiredFromArm,
+  };
+  attackOptions.push(buildOption('club', swing, canClub(swing)));
+}
+
 function appendMeleeWeaponOptions(
   attackOptions: IPhysicalAttackOption[],
   baseInput: EligibilityBaseInput,
@@ -352,6 +384,7 @@ export function buildEligibilityAttackOptions(options: {
   appendThrashOption(attackOptions, baseInput, context, targetDistance);
   appendJumpJetOption(attackOptions, baseInput, context, targetDistance);
   appendMeleeWeaponOptions(attackOptions, baseInput, context);
+  appendClubOptions(attackOptions, baseInput, context);
 
   return attackOptions;
 }

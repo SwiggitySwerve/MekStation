@@ -4,7 +4,7 @@ import type { IUnitGameState } from '@/types/gameplay/GameSessionInterfaces';
 import type { IHexGrid } from '@/types/gameplay/HexGridInterfaces';
 import type { PhysicalAttackType } from '@/utils/gameplay/physicalAttacks';
 
-import { swarmDamage } from '@/utils/gameplay/battlearmor/swarm';
+import { swarmDamage, swarmHostId } from '@/utils/gameplay/battlearmor/swarm';
 import { isSmallUnit } from '@/utils/gameplay/infantry/identity';
 import { getEligiblePhysicalAttacks } from '@/utils/gameplay/physicalAttacks';
 import { physicalAttackCircumstances } from '@/utils/gameplay/physicalAttacks/circumstances';
@@ -18,17 +18,16 @@ import { buildEnginePhysicalContext } from './InteractiveSession.physicalAttackC
 const CRITICAL_ROLL_WORTH = 4;
 
 /**
- * The melee attacks of a ProtoMech, and those the simulator gives infantry and
- * battle armor; undefined
- * for any other unit, which may choose among its own.
+ * The melee attacks of a ProtoMech, and what infantry and battle armor may do
+ * in the melee phase; undefined for any other unit, which may choose among its
+ * own. The attacks of infantry and battle armor on a 'Mech belong to the weapon
+ * phase.
  */
 export function smallUnitMeleeTypes(
   unit: IUnitGameState,
 ): readonly PhysicalAttackType[] | undefined {
   if (unit.combatState?.kind === 'proto') return ['frenzy'];
-  return isSmallUnit(unit)
-    ? [...gasAttackTypes(unit.abilities), 'leg-attack']
-    : undefined;
+  return isSmallUnit(unit) ? gasAttackTypes(unit.abilities) : undefined;
 }
 
 interface ILegAttackChoice {
@@ -42,8 +41,6 @@ interface ILegAttackChoice {
   readonly piloting: number | undefined;
   readonly tonnageByUnit?: ReadonlyMap<string, number>;
   readonly grid?: IHexGrid;
-  /** The attacks the caller can order; leg and swarm when left out. */
-  readonly attacks?: readonly AntiMekAttack[];
 }
 
 type AntiMekChoice = Pick<
@@ -51,7 +48,25 @@ type AntiMekChoice = Pick<
   'unit' | 'enemies' | 'piloting' | 'tonnageByUnit' | 'grid'
 >;
 
+export interface IAntiMekOrder {
+  readonly targetId: string;
+  readonly attackType: AntiMekAttack | 'stop-swarm';
+}
+
 type AntiMekAttack = 'leg-attack' | 'swarm';
+
+/**
+ * Whom a swarming squad of the computer's lets go: its host when it is leaving
+ * the battle or does no damage (Princess.java:1844-1850; 1884 and 2019-2034).
+ * Null while it holds on.
+ */
+export function letGoOrder(unit: IUnitGameState): IAntiMekOrder | null {
+  const hostId = swarmHostId(unit);
+  return hostId !== undefined &&
+    (unit.isWithdrawing || unit.isRetreating || swarmDamage(unit) === 0)
+    ? { targetId: hostId, attackType: 'stop-swarm' }
+    : null;
+}
 
 /** Average worth of one attack on `enemy`; 0 when the rules refuse it. */
 function antiMekWorth(
@@ -82,40 +97,32 @@ function antiMekWorth(
   return getProbability(option.toHit.finalToHit) * damage;
 }
 
-function bestWorth(choice: AntiMekChoice, attackType: AntiMekAttack): number {
-  return Math.max(
-    0,
-    ...choice.enemies.map((enemy) => antiMekWorth(choice, enemy, attackType)),
-  );
-}
-
-/** A squad's two attacks on a unit in its hex, the better one first. */
-export function rankAntiMekAttacks(
-  choice: AntiMekChoice,
-): readonly AntiMekAttack[] {
-  return bestWorth(choice, 'swarm') > bestWorth(choice, 'leg-attack')
-    ? ['swarm', 'leg-attack']
-    : ['leg-attack', 'swarm'];
-}
-
 /**
- * Whether the computer's squad holds its fire to attack a 'Mech's legs, or swarm
- * a unit, in the melee phase: the attack is legal now and does more on average than
- * the volley. The volley's chance counts gunnery and how both units moved, which
- * is what fire inside one hex rolls on.
+ * The attack on a 'Mech's legs, or the swarm, that the computer's squad makes
+ * instead of its volley, or null when it keeps to its weapons: the attack is
+ * legal now and does more on average than the volley. The volley's chance
+ * counts gunnery and how both units moved, which is what fire inside one hex
+ * rolls on.
  */
-export function prefersLegAttack(choice: ILegAttackChoice): boolean {
+export function chooseAntiMekOrder(
+  choice: ILegAttackChoice,
+): IAntiMekOrder | null {
   const { attack, enemies, gunnery, unit, weapons } = choice;
   // A squad that leaves the battle gets no melee order (BotPlayer).
-  if (unit.isRetreating || unit.isWithdrawing) return false;
-  const best = Math.max(
-    ...(choice.attacks ?? (['leg-attack', 'swarm'] as const)).map(
-      (attackType) => bestWorth(choice, attackType),
-    ),
-  );
-  if (best === 0) return false;
+  if (unit.isRetreating || unit.isWithdrawing) return null;
+  let best = 0;
+  let order: IAntiMekOrder | null = null;
+  for (const attackType of ['leg-attack', 'swarm'] as const) {
+    for (const enemy of enemies) {
+      const worth = antiMekWorth(choice, enemy, attackType);
+      if (worth <= best) continue;
+      best = worth;
+      order = { targetId: enemy.id, attackType };
+    }
+  }
+  if (!order) return null;
   const target = enemies.find(({ id }) => id === attack?.payload.targetId);
-  if (!attack || !target) return true;
+  if (!attack || !target) return order;
   const { attackerMovementModifier = 0, targetMovementModifier = 0 } =
     physicalAttackCircumstances(unit, target);
   const damage = weapons
@@ -134,11 +141,8 @@ export function prefersLegAttack(choice: ILegAttackChoice): boolean {
         }) ?? weapon.damage),
       0,
     );
-  return (
-    best >
+  const volley =
     damage *
-      getProbability(
-        gunnery + attackerMovementModifier + targetMovementModifier,
-      )
-  );
+    getProbability(gunnery + attackerMovementModifier + targetMovementModifier);
+  return best > volley ? order : null;
 }

@@ -148,6 +148,8 @@ export interface IAttackerState extends IRangedUnitIdentity {
   /** Moving and lost sensors cost a dual cockpit's gunner half. */
   readonly dualCockpitGunner?: boolean;
   readonly gunnery: number;
+  /** In a chain whip grip, so shooting the other unit in it. */
+  readonly chainWhipGripped?: boolean;
   readonly movementType: MovementType;
   readonly isAirborne?: boolean;
   readonly outOfControl?: boolean;
@@ -232,6 +234,7 @@ export interface ITargetState extends IRangedUnitIdentity {
   /** Harder to hit while it moves on the ground. */
   readonly dualCockpitPilot?: boolean;
   readonly motionType?: string;
+  readonly chainWhipGripped?: boolean;
   readonly movementType: MovementType;
   readonly isAirborne?: boolean;
   readonly hexesMoved: number;

@@ -17,7 +17,10 @@ import {
   type IUnitGameState,
   MovementType,
 } from '@/types/gameplay';
-import { clearAttackLinks } from '@/utils/gameplay/attackLinks';
+import {
+  clearAttackLinks,
+  releaseChainWhipOnMove,
+} from '@/utils/gameplay/attackLinks';
 import { buildConservativeC3NetworkStateFromUnits } from '@/utils/gameplay/c3Network';
 import { addCowlDamage, cowlArmorAgainst } from '@/utils/gameplay/damage/cowl';
 import { sweepINarcPods } from '@/utils/gameplay/iNarcPodSweep';
@@ -194,13 +197,11 @@ export function applyMovementEvent(
     ...(wentProne ? { infernoBurning: false } : {}),
   };
 
-  return {
-    ...state,
-    units: {
-      ...state.units,
-      [unitId]: updatedUnit,
-    },
-  };
+  return releaseChainWhipOnMove(
+    { ...state, units: { ...state.units, [unitId]: updatedUnit } },
+    unitId,
+    payload.mpUsed,
+  );
 }
 
 export function buildDamageState(

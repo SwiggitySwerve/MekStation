@@ -51,16 +51,7 @@ export function buildPhysicalAttackCommands(
     PhysicalFlailCommand,
     PhysicalWreckingBallCommand,
     ...carriedToolCommands(ctx),
-    ...(ctx?.activeUnitSmallKind === 'proto'
-      ? [ownHexCommand('frenzy', 'Frenzy')]
-      : []),
-    ...(ctx?.activeUnitSmallKind && ctx.activeUnitSmallKind !== 'proto'
-      ? [
-          PhysicalLegAttackCommand,
-          ownHexCommand('swarm', 'Swarm Attack'),
-          ownHexCommand('stop-swarm', 'Stop Swarming'),
-        ]
-      : []),
+    ...(ctx?.activeUnitSmallKind === 'proto' ? [PhysicalFrenzyCommand] : []),
     ...(ctx?.activeUnitSmallKind === 'platoon' ? gasCommands(ctx) : []),
     ...(showVibroClaw ? [PhysicalVibroClawCommand] : []),
   ];
@@ -96,43 +87,22 @@ function gasCommands(
     }));
 }
 
-/** Shown for platoons and battle armor squads only. */
-const PhysicalLegAttackCommand: ITacticalCommand = {
-  id: 'physical.leg-attack',
+/** A ProtoMech's attack on a unit in its own hex. */
+const PhysicalFrenzyCommand: ITacticalCommand = {
+  id: 'physical.frenzy',
   category: 'physical',
-  label: 'Leg Attack',
+  label: 'Frenzy',
   phaseConstraints: [GamePhase.PhysicalAttack],
   requiresConfirmation: true,
   undoable: false,
   targetsEnemy: true,
   availability(ctx) {
-    return requireProjectedPhysicalAttack(ctx, ['leg-attack']);
+    return requireProjectedPhysicalAttack(ctx, ['frenzy']);
   },
   commit() {
-    return {
-      actionId: 'physical-attack',
-      payload: { attackType: 'leg-attack' },
-    };
+    return { actionId: 'physical-attack', payload: { attackType: 'frenzy' } };
   },
 };
-
-/** Another attack on the unit in the attacker's own hex. */
-function ownHexCommand(
-  attackType: 'swarm' | 'stop-swarm' | 'frenzy',
-  label: string,
-): ITacticalCommand {
-  return {
-    ...PhysicalLegAttackCommand,
-    id: `physical.${attackType}`,
-    label,
-    availability(ctx) {
-      return requireProjectedPhysicalAttack(ctx, [attackType]);
-    },
-    commit() {
-      return { actionId: 'physical-attack', payload: { attackType } };
-    },
-  };
-}
 
 const PhysicalVibroClawCommand: ITacticalCommand = {
   id: 'physical.vibro-claw',
@@ -428,7 +398,18 @@ const TOOL_COMMANDS = TOOL_ATTACK_TYPES.map((attackType) => ({
   ),
 }));
 
-/** The commands of the tools and blades the projection says the unit mounts. */
+/** Picking a club up and swinging it; 'physical.club' is the hatchet's. */
+const CLUB_COMMANDS = (
+  [
+    ['physical.find-club', 'find-club'],
+    ['physical.improvised-club', 'club'],
+  ] as const
+).map(([id, attackType]) => ({
+  attackType,
+  command: weaponCommand(id, attackType, physicalAttackTypeLabel(attackType)),
+}));
+
+/** The commands of the tools, blades and clubs the projection lists. */
 function carriedToolCommands(
   ctx: ITacticalCommandContext | undefined,
 ): readonly ITacticalCommand[] {
@@ -438,7 +419,7 @@ function carriedToolCommands(
       ...(ctx?.targetPhysicalAttackOptions ?? []),
     ].map((option) => option?.attackType),
   );
-  return TOOL_COMMANDS.filter(({ attackType }) =>
-    projected.has(attackType),
-  ).map(({ command }) => command);
+  return [...TOOL_COMMANDS, ...CLUB_COMMANDS]
+    .filter(({ attackType }) => projected.has(attackType))
+    .map(({ command }) => command);
 }

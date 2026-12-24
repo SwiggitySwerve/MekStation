@@ -7,6 +7,7 @@ import {
 } from '@/utils/gameplay/ammoTracking/weapons';
 import { isAMSMount } from '@/utils/gameplay/amsEligibility';
 import { applyLiveWeaponLegalityToWeapons } from '@/utils/gameplay/attackLegality';
+import { chainWhipPartnerId } from '@/utils/gameplay/chainWhipHold';
 import { tracksHeat } from '@/utils/gameplay/damage/plasmaCannon';
 import {
   iNarcHaywireModifier,
@@ -121,8 +122,10 @@ export function projectAIUnit(
   const projectedAirborne = targetState.isAirborne ?? unit.isAirborne;
   const haywire = iNarcHaywireModifier(unit);
 
+  const gripPartner = chainWhipPartnerId(unit);
   return {
     unitId: unit.id,
+    ...(gripPartner !== undefined && { chainWhipPartnerId: gripPartner }),
     ...(nativeDamageTargetBlockedReason(unit) && {
       nativeDamageUnavailable: true,
     }),

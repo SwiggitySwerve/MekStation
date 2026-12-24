@@ -136,7 +136,18 @@ export function ServerBattle(props: IServerBattleProps): React.ReactElement {
       playerAdapted?.find((unit) => unit.id === id)?.weapons ?? [],
     [playerAdapted],
   );
-  const store = useServerOrders(session, actor, key, send, weaponsOf);
+  const tonnageOf = useCallback(
+    (id: string) => playerAdapted?.find((unit) => unit.id === id)?.tonnage,
+    [playerAdapted],
+  );
+  const store = useServerOrders(
+    session,
+    actor,
+    key,
+    send,
+    weaponsOf,
+    tonnageOf,
+  );
   return (
     <BattleDraftContext.Provider value={store}>
       <ProjectedBattle
@@ -268,6 +279,9 @@ function ProjectedBattle({
     isHidden: (id) => isUnitHiddenFromViewer(viewer, id),
     tonnageByUnit: tonnage,
     weapons: actor ? display.unitWeapons[actor] : undefined,
+    attackerJumpMP: actor
+      ? source.getMovementCapability(actor)?.jumpMP
+      : undefined,
     send,
   });
   return (

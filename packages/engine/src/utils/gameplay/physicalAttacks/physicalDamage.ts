@@ -12,6 +12,7 @@ import {
   calculateBrushOffDamage,
   calculateChargeDamageToAttacker,
   calculateChargeDamageToTarget,
+  calculateClubDamage,
   calculateDFADamageToAttacker,
   calculateDFADamageToTarget,
   calculateFlailDamage,
@@ -115,6 +116,9 @@ const PHYSICAL_DAMAGE_RESOLVERS = {
   'break-grapple': noDamageResult,
   swarm: noDamageResult,
   'stop-swarm': noDamageResult,
+  'find-club': noDamageResult,
+  club: (input) =>
+    noDamageResult(input, { targetDamage: calculateClubDamage(input) }),
   'leg-attack': (input) =>
     noDamageResult(input, {
       targetDamage: calculateLegAttackHitDamage(input),
@@ -167,6 +171,16 @@ const PHYSICAL_DAMAGE_RESOLVERS = {
       targetDamage: calculateVibrobladeDamage(input),
     }),
 } satisfies Record<PhysicalAttackType, PhysicalDamageResolver>;
+
+/**
+ * What a blow that lands is worth to the one who makes it: the damage to the
+ * target less the damage to itself, which only a charge and a Death From Above
+ * do. The computer scores those two with this.
+ */
+export function netPhysicalDamage(input: IPhysicalAttackInput): number {
+  const { targetDamage, attackerDamage } = calculatePhysicalDamage(input);
+  return targetDamage - attackerDamage;
+}
 
 export function calculatePhysicalDamage(
   input: IPhysicalAttackInput,

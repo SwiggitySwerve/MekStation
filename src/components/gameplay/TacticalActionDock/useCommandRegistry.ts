@@ -43,8 +43,8 @@ const POSTURES: ReadonlySet<string> = new Set([
   'movement.hullDown',
 ]);
 
-/** Of the physical attacks, a platoon or squad keeps only the vibro-claw, the
- * leg attack, the swarm orders and the gas attacks; a ProtoMech has its frenzy. */
+/** Of the physical attacks, a platoon or squad keeps only the vibro-claw and
+ * the gas attacks; a ProtoMech has its frenzy. */
 function isForSmallUnit(
   id: string,
   kind: NonNullable<ICommandRegistryContext['activeUnitSmallKind']>,
@@ -55,9 +55,6 @@ function isForSmallUnit(
   if (id.startsWith('physical.'))
     return [
       'physical.vibro-claw',
-      'physical.leg-attack',
-      'physical.swarm',
-      'physical.stop-swarm',
       'physical.toxin-gas',
       'physical.pheromone-gas',
     ].includes(id);

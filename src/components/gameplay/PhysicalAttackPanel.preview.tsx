@@ -119,7 +119,7 @@ export function PhysicalAttackPreview({
 
       {toHit.allowed && (
         <>
-          {!needsNoRoll(attackInput.attackType) && (
+          {!needsNoRoll(attackInput.attackType, toHit.finalToHit) && (
             <div
               className="bg-surface-base border-border-theme-subtle rounded border p-2"
               data-testid="physical-forecast-tn-section"

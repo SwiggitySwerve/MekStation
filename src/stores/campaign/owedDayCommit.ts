@@ -90,6 +90,7 @@ export function finishOwedDay(
   if (oldest === undefined) return undefined;
   const needsMap =
     campaign.owedJourney ||
+    campaign.options.usePlanetaryCostReductions ||
     campaign.owedDayWork?.some((day) =>
       refreshesContractMarket(campaign, new Date(day)),
     );

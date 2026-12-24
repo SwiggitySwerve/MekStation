@@ -125,30 +125,26 @@ async function accepts(
 
 async function attack(unitId: string): Promise<boolean> {
   const player = ownerOf(unitId);
+  const melee = battle.state.phase === GamePhase.PhysicalAttack;
+  const attackType = MELEE[unitId];
+  // The squad gives up its fire for the legs, in the weapon phase; a
+  // ProtoMech's frenzy belongs to the melee phase.
+  if (melee && attackType !== 'frenzy') return false;
   for (const targetId of TARGETS[unitId].filter(
     (id) => battle.state.units[id],
   )) {
-    if (battle.state.phase === GamePhase.PhysicalAttack) {
-      const attackType = MELEE[unitId];
-      if (!attackType) return false;
-      if (
-        await accepts(player, {
-          kind: 'Physical',
-          attackerId: unitId,
-          targetId,
-          attackType,
-        })
+    if (
+      await accepts(
+        player,
+        attackType && (melee || attackType === 'leg-attack')
+          ? { kind: 'Physical', attackerId: unitId, targetId, attackType }
+          : {
+              kind: 'Attack',
+              attackerId: unitId,
+              targetId,
+              weaponIds: ['all-weapons'],
+            },
       )
-        return true;
-    } else if (
-      // The squad keeps its fire for the legs.
-      unitId !== 'squad' &&
-      (await accepts(player, {
-        kind: 'Attack',
-        attackerId: unitId,
-        targetId,
-        weaponIds: ['all-weapons'],
-      }))
     )
       return true;
   }

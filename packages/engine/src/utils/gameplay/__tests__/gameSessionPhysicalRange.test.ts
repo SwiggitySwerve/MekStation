@@ -167,12 +167,9 @@ describe('declarePhysicalAttack target range', () => {
     ).toBe(false);
   });
 
-  it('persists MegaMek hull-down punch hit-table selection on declaration', () => {
+  // Arms level with the target's base strike the legs (PunchAttackAction.java:348-354).
+  it('persists the leg table for a punch one level up on declaration', () => {
     const session = buildPhysicalSession({ q: 1, r: 0 });
-    session.currentState.units.attacker = {
-      ...session.currentState.units.attacker,
-      hullDown: true,
-    };
 
     const next = declarePhysicalAttack(session, 'attacker', 'target', 'punch', {
       ...PUNCH_CONTEXT,

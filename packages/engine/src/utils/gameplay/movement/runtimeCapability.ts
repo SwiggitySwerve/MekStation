@@ -34,7 +34,7 @@ import {
   withPartialWing,
   withWorkingJumpJets,
 } from './runtimeEquipment';
-import { withInfantryAbilityMP } from './runtimeInfantryMP';
+import { withInfantryAbilities } from './runtimeInfantryMP';
 import { withLegDamage, withLegDamageRunLimits } from './runtimeLegDamage';
 import { withImpPulse, withMotiveDamage } from './runtimeMotiveDamage';
 import { withProtoMechDamage } from './runtimeProtoMech';
@@ -412,7 +412,7 @@ export function resolveRuntimeMovementCapability(
   const converted = profile?.kind === 'quadvee' ? drives : otherMode;
   const driven = withProtoMechDamage(
     unit,
-    withMotiveDamage(unit, withInfantryAbilityMP(unit, capability)),
+    withMotiveDamage(unit, withInfantryAbilities(unit, capability)),
   );
   const jetted = withWorkingJumpJets(unit, driven);
   const damaged = withImpPulse(

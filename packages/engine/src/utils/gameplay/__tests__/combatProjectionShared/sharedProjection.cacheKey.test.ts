@@ -322,6 +322,7 @@ describe('shared projection cache key (perf P5)', () => {
       sensorRange: 7,
       isDestroyed: true,
       isProne: true,
+      chainWhipGripped: true,
       designation: 'ZZZ',
       unitType: TokenUnitType.Vehicle,
       weightClass: 'assault',

@@ -376,6 +376,8 @@ export interface IAIUnitState {
     ReadonlyMap<string, RangeBracket>
   >;
   readonly nativeDamageUnavailable?: boolean;
+  /** The one unit it may shoot while a chain whip grips it. */
+  readonly chainWhipPartnerId?: string;
   /** Public weather and lighting at this activation, including boardless games. */
   readonly environmentalConditions?: IEnvironmentalConditions;
 }

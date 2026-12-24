@@ -24,11 +24,9 @@ export type RearArmorLocation = 'center_torso' | 'left_torso' | 'right_torso';
  * (`loseSideTorsoEngineSlots`), so every damage path supplies it.
  *
  * Per `add-combat-fidelity-suite` Phase 3: when present, `resolveDamage`
- * dispatches `resolveCriticalHits()` on every triggered crit roll and
- * populates `IDamageResult.criticalHits[]` with the resolved slots. When
- * absent (legacy callers, low-level damage tests), the trigger fires
- * but slot resolution is deferred to the runner — `criticalHits[]`
- * stays empty in that case.
+ * dispatches `resolveCriticalHits()` for every location whose structure was
+ * damaged and populates `IDamageResult.criticalHits[]` with the resolved
+ * slots. Without it no critical is rolled.
  *
  * The fields mirror the `resolveCriticalHits` parameter list. Held here as a
  * single bundle so callers don't have to thread positional arguments through
@@ -131,18 +129,6 @@ export interface IResolveDamageResult {
    * no context was supplied.
    */
   criticalEvents?: readonly CriticalHitEvent[];
-  /**
-   * Per `add-combat-fidelity-suite` Phase 3: per-location crit-trigger
-   * count. Maps a `CombatLocation` (the location that took structure
-   * damage) to the number of crits that triggered there in this single
-   * `resolveDamage` call. The runner emits one `CriticalHit` event per
-   * unit (location, count) entry. Undefined when no context was
-   * supplied.
-   */
-  criticalTriggers?: ReadonlyArray<{
-    readonly location: CombatLocation;
-    readonly count: number;
-  }>;
   /**
    * Per `add-combat-fidelity-suite` Phase 3: post-resolution slot
    * manifest with destroyed flags applied. The runner threads this
