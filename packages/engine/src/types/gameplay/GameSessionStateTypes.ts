@@ -391,6 +391,8 @@ export interface IUnitGameState {
    * front, by weapon id. It stays until the mount is turned again.
    */
   readonly mountFacings?: Readonly<Record<string, number>>;
+  /** Locations whose directional mount a hit jammed; it turns no more. */
+  readonly jammedMounts?: readonly string[];
   /**
    * Hexsides clockwise from the hull to a dual-turret vehicle's front turret.
    * It keeps this bearing until turned again (Tank.java:583-585).

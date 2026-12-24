@@ -7,10 +7,12 @@ import type { IEquipmentOrder, IUnitGameState } from '@/types/gameplay';
  * 'Mech's 360 mount any hexside (DirectionalTorsoMountRules.java:118-195,
  * TurretFacing.java:76-78,141-145). MegaMek 48fcb2f64.
  *
- * Not built: the roll of 9+ on a hit that locks the mount
- * (DirectionalTorsoMountRules.java:64-107).
+ * A hit can jam a mount (`mountJamRoll`). The automatic simulator makes no
+ * such roll for weapon hits: nothing there turns a mount.
  */
 import { itemAt } from '@/utils/indexed';
+
+import type { D6Roller } from './diceTypes';
 
 /** The `weaponId` of a mount order: `mount:<location>[:<facing>]`. */
 const ORDER_PREFIX = 'mount:';
@@ -47,6 +49,7 @@ type Carrier = Pick<
   | 'weaponQuirks'
   | 'isQuad'
   | 'mountFacings'
+  | 'jammedMounts'
 >;
 
 interface IDirectionalWeapon {
@@ -114,6 +117,41 @@ function directionalWeapons(unit: Carrier): readonly IDirectionalWeapon[] {
   });
 }
 
+/** A jam roll this high leaves the mount as it is for good. */
+const JAM_TARGET = 9;
+
+/**
+ * The 2d6 a hit on this location makes against its mount, if it holds one that
+ * still turns (DirectionalTorsoMountRules.java:64-107, TWDamageManager.java:494).
+ */
+export function mountJamRoll(
+  unit: Carrier | undefined,
+  hit: { readonly location: string; readonly damage: number },
+  d6Roller: D6Roller,
+): { readonly mountJamRoll?: number } {
+  return unit &&
+    hit.damage > 0 &&
+    !unit.jammedMounts?.includes(hit.location) &&
+    directionalWeapons(unit).some(({ location }) => location === hit.location)
+    ? { mountJamRoll: d6Roller() + d6Roller() }
+    : {};
+}
+
+export function mountJams(roll: number | undefined): boolean {
+  return roll !== undefined && roll >= JAM_TARGET;
+}
+
+/** The unit's jammed mounts after a hit with this jam roll. */
+export function withMountJam(
+  unit: Pick<IUnitGameState, 'jammedMounts'>,
+  location: string,
+  roll: number | undefined,
+): Pick<IUnitGameState, 'jammedMounts'> {
+  return mountJams(roll)
+    ? { jammedMounts: [...(unit.jammedMounts ?? []), location] }
+    : {};
+}
+
 export function isMountOrder(weaponId: string): boolean {
   return weaponId.startsWith(ORDER_PREFIX);
 }
@@ -129,6 +167,7 @@ export function mountOrders(
   const weapons = directionalWeapons(unit);
   const locations = Array.from(new Set(weapons.map((w) => w.location)));
   return locations.flatMap((location): IEquipmentOrder[] => {
+    if (unit.jammedMounts?.includes(location)) return [];
     const mount = weapons.filter((w) => w.location === location);
     if (mount.some((w) => declared.includes(w.weaponId))) return [];
     const present = unit.mountFacings?.[itemAt(mount, 0).weaponId] ?? 0;

@@ -27,6 +27,7 @@ import {
   phaseDamageField,
   type resolveDamage as resolveDamagePipeline,
 } from './damage';
+import { mountJamRoll } from './directionalTorsoMounts';
 import {
   createDamageAppliedEvent,
   createLocationDestroyedEvent,
@@ -108,6 +109,7 @@ export function emitLocationDamageEvents<Log extends ICombatLog>(input: {
   readonly previousDestroyedLocations: readonly CombatLocation[];
   readonly turn: number;
   readonly targetId: string;
+  readonly d6Roller: D6Roller;
 }): Log {
   let currentSession = input.session;
   const newlyDestroyed = newlyDestroyedLocations(
@@ -130,6 +132,13 @@ export function emitLocationDamageEvents<Log extends ICombatLog>(input: {
         armorRemaining: locationDamage.armorRemaining,
         structureRemaining: locationDamage.structureRemaining,
         locationDestroyed: locationDamage.destroyed,
+        ...(locationDamage === locationDamages[0]
+          ? mountJamRoll(
+              currentSession.currentState.units[input.targetId],
+              locationDamage,
+              input.d6Roller,
+            )
+          : {}),
       }),
     );
 

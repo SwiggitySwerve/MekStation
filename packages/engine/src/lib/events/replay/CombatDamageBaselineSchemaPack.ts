@@ -115,6 +115,7 @@ const COMBAT_DAMAGE_PAYLOAD_SCHEMAS = {
       damage: finiteNumber,
       phaseDamage: finiteNumber.optional(),
       cowlDamage: finiteNumber.optional(),
+      mountJamRoll: finiteNumber.optional(),
       shieldAbsorbed: z
         .array(
           z

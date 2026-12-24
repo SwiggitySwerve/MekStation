@@ -29,6 +29,7 @@ import {
 } from '@/components/gameplay/turnSequence/turnPresentation';
 import { GameEventType, GameSide, UNSEEN_SPOTTER_NAME } from '@/types/gameplay';
 import { plural } from '@/utils/formatting/plural';
+import { mountJams } from '@/utils/gameplay/directionalTorsoMounts';
 import {
   PLATOON_LOCATION,
   trooperIndexOf,
@@ -271,7 +272,9 @@ function rowParts(
             ? `${at} damaged`
             : breached
               ? `${at} armor gone`
-              : 'Damaged',
+              : mountJams(hit.mountJamRoll)
+                ? `${at} mount jammed`
+                : 'Damaged',
         result: repeatsShot(events, index, hit)
           ? undefined
           : trooper

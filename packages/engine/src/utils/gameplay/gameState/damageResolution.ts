@@ -21,6 +21,7 @@ import {
   normalizeLocation,
 } from '../criticalHitResolution/manifest';
 import { addCowlDamage } from '../damage/cowl';
+import { withMountJam } from '../directionalTorsoMounts';
 import { withShieldHits } from '../shields';
 import { applyCriticalHitComponentDamage } from './criticalHitComponentDamage';
 import { applyCriticalHitEquipmentState } from './criticalHitEquipmentState';
@@ -115,6 +116,7 @@ export function applyDamageApplied(
 
   const unitAfterDamage: IUnitGameState = {
     ...unit,
+    ...withMountJam(unit, payload.location, payload.mountJamRoll),
     armor: aerospace ? { ...aerospace.armorByArc } : newArmor,
     structure: aerospace ? { si: aerospace.currentSI } : newStructure,
     ...(aerospace ? { destroyed: aerospace.destroyed } : {}),

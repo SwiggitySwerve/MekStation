@@ -3,7 +3,10 @@
  * same unit read without the quirk. MegaMek 48fcb2f64: Mounted.java:1752-1801,
  * TurretFacing.java:76-78, DirectionalTorsoMountRules.java:118-195.
  */
-import type { IAttackDeclaredPayload } from '@/types/gameplay';
+import type {
+  IAttackDeclaredPayload,
+  IDamageAppliedPayload,
+} from '@/types/gameplay';
 
 import { unitStateToToken } from '@/lib/battle-session/unitStateToToken';
 import {
@@ -124,5 +127,49 @@ describe('a directional torso mount', () => {
     expect(turns(battle).map((o) => o.label)).toEqual([
       'Turn Mount Rear (Center Torso)',
     ]);
+  });
+});
+
+/** One hit on a Barghest: the location dice, then the dice of the jam check. */
+function struck(location: number[], check: number[], file = unit(BARGHEST)) {
+  const battle = catalogBattle(ATLAS, 3, file);
+  const { session, attacker, target } = battle;
+  reach(battle, GamePhase.WeaponAttack);
+  const laser = attacker.weapons.find(({ name }) => /medium laser/i.test(name));
+  session.applyAttack(attacker.id, target.id, [laser!.id]);
+  // To hit, then where; the check takes the first of two dice, twice.
+  battle.load([6, 6, ...location, ...check.flatMap((die) => [die, 1])]);
+  reach(battle, GamePhase.PhysicalAttack);
+  const hit = payloads<IDamageAppliedPayload>(
+    battle,
+    GameEventType.DamageApplied,
+  )[0];
+  reach(battle, GamePhase.Movement);
+  reach(battle, GamePhase.WeaponAttack);
+  const turnable = equipmentOrders(session.getSession(), target.id).some(
+    ({ label }) => label.startsWith('Turn Mount'),
+  );
+  return { hit, turnable };
+}
+
+describe('a hit on a directional torso mount', () => {
+  // TWDamageManager.java:494-500, DirectionalTorsoMountRules.java:64-107.
+  it.each([
+    [[5, 4], 9, false],
+    [[4, 4], 8, true],
+  ])('rolling %j', (check, mountJamRoll, turns) => {
+    const { hit, turnable } = struck([4, 4], check);
+    expect(hit).toMatchObject({ location: 'left_torso', mountJamRoll });
+    expect(turnable).toBe(turns);
+  });
+
+  it('rolls nothing where no weapon turns', () => {
+    const elsewhere = struck([4, 3], [6, 6]);
+    expect(elsewhere.hit.location).toBe('center_torso');
+    expect(elsewhere.hit).not.toHaveProperty('mountJamRoll');
+    expect(elsewhere.turnable).toBe(true);
+    expect(struck([4, 4], [6, 6], plain(BARGHEST)).hit).not.toHaveProperty(
+      'mountJamRoll',
+    );
   });
 });
