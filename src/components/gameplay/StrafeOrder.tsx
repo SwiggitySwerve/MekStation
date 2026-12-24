@@ -18,50 +18,23 @@ import {
 } from '@/components/ui';
 import {
   planStrafe,
-  unitsSeenInRun,
-} from '@/engine/InteractiveSession.strafing';
+  worthwhileRuns,
+  type StrafeView,
+} from '@/lib/battle-session/planning/strafeRuns';
 import { useGameplaySelector } from '@/stores/useGameplayStore';
-import { runsOf } from '@/utils/gameplay/aerospace/strafing';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 import { hasGunneryAptitude } from '@/utils/gameplay/naturalAptitude';
 import { getTwoD6HitProbability } from '@/utils/gameplay/toHit/forecast';
 
+import { BattleOutlet } from './compactBattle/BattleSurface';
 import { MapMenuOrders } from './compactBattle/MapMenu';
-
-type Battle = Parameters<typeof unitsSeenInRun>[0];
-
-/** The runs that find someone, the one with the most foes and fewest hexes first. */
-function worthwhileRuns(
-  battle: Battle,
-): readonly (readonly IHexCoordinate[])[] {
-  const { units } = battle.session.currentState;
-  const attacker = units[battle.attackerId];
-  if (!attacker) return [];
-  const runs = runsOf(attacker);
-  const seen = new Map(
-    runs
-      .filter((hexes) => hexes.length === 1)
-      .flat()
-      .map((hex) => [coordToKey(hex), unitsSeenInRun(battle, hex)]),
-  );
-  const below = (hex: IHexCoordinate) => seen.get(coordToKey(hex)) ?? [];
-  const gain = (hexes: readonly IHexCoordinate[]) =>
-    hexes
-      .flatMap(below)
-      .reduce((sum, { side }) => sum + (side === attacker.side ? -1 : 1), 0);
-  return runs
-    .filter((hexes) => hexes.some((hex) => below(hex).length > 0))
-    .map((hexes) => ({ hexes, gain: gain(hexes) }))
-    .sort((a, b) => b.gain - a.gain || a.hexes.length - b.hexes.length)
-    .map(({ hexes }) => hexes);
-}
 
 function StrafeDialog({
   battle,
   runs,
   onClose,
 }: {
-  readonly battle: Battle;
+  readonly battle: StrafeView;
   readonly runs: readonly (readonly IHexCoordinate[])[];
   readonly onClose: () => void;
 }): React.ReactElement {
@@ -79,7 +52,9 @@ function StrafeDialog({
       weaponIds,
       weaponsByUnit: new Map([[attackerId, weapons]]),
     });
-  const rows = weapons.map((weapon) => ({ weapon, alone: plan([weapon.id]) }));
+  const rows = weapons
+    .map((weapon) => ({ weapon, alone: plan([weapon.id]) }))
+    .sort((a, b) => Number(b.alone.ok) - Number(a.alone.ok));
   const chosen = rows.filter(
     ({ weapon, alone }) => alone.ok && !left.has(weapon.id),
   );
@@ -104,6 +79,8 @@ function StrafeDialog({
   return (
     <Dialog
       isOpen
+      // The controls it is drawn among let clicks through to the map.
+      topLayer
       onClose={onClose}
       title="Strafe"
       subtitle={nameOf(attackerId)}
@@ -127,7 +104,7 @@ function StrafeDialog({
         </>
       }
     >
-      <div className="flex max-h-[55dvh] flex-col gap-3 overflow-y-auto">
+      <div className="flex flex-col gap-3">
         <div className="flex flex-wrap items-end gap-4">
           <Select
             label="First Hex"
@@ -187,6 +164,10 @@ function StrafeDialog({
         ) : (
           <Notice>{planned.reason}.</Notice>
         )}
+        <p className="text-text-theme-secondary text-xs">
+          Heat {heat}. Each weapon fires at every unit in these hexes, friends
+          too, and at nothing else this turn.
+        </p>
         <div className="flex flex-col gap-2">
           {rows.map(({ weapon, alone }) => (
             <Checkbox
@@ -204,23 +185,17 @@ function StrafeDialog({
             />
           ))}
         </div>
-        <p className="text-text-theme-secondary text-xs">
-          Heat {heat}. Each weapon fires at every unit in these hexes, friends
-          too, and at nothing else this turn.
-        </p>
       </div>
     </Dialog>
   );
 }
 
-/** The order's button, or its line in the orders menu; none without a run. */
+/** The order's button and its line in the orders menu; none without a run. */
 export function StrafeOrder({
   context: { session, grid, attackerId },
-  compact,
   disabled,
 }: {
   readonly context: IAttackComposerContext;
-  readonly compact: boolean;
   readonly disabled: boolean;
 }): React.ReactElement | null {
   const [open, setOpen] = useState(false);
@@ -232,18 +207,16 @@ export function StrafeOrder({
   if (!battle || runs.length === 0) return null;
   return (
     <>
-      {!compact ? (
+      {/* On the board it stands with the orders of the unit's own gear. */}
+      <BattleOutlet into="systems">
         <Button type="button" disabled={disabled} onClick={() => setOpen(true)}>
           Strafe
         </Button>
-      ) : (
-        !disabled && (
-          <MapMenuOrders
-            items={[
-              { id: 'strafe', label: 'Strafe', run: () => setOpen(true) },
-            ]}
-          />
-        )
+      </BattleOutlet>
+      {!disabled && (
+        <MapMenuOrders
+          items={[{ id: 'strafe', label: 'Strafe', run: () => setOpen(true) }]}
+        />
       )}
       {open && !disabled && (
         <StrafeDialog

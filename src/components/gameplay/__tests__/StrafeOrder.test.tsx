@@ -9,13 +9,22 @@ import { GameEventType, type IAttackDeclaredPayload } from '@/types/gameplay';
 
 import { StrafeOrder } from '../StrafeOrder';
 
+// jsdom has no native dialogs.
+beforeAll(() => {
+  HTMLDialogElement.prototype.showModal = function () {
+    this.setAttribute('open', '');
+  };
+  HTMLDialogElement.prototype.close = function () {
+    this.removeAttribute('open');
+  };
+});
+
 function show(altitude: number) {
   const live = overflown(altitude);
   const session = live.getSession();
   useGameplayStore.setState({ interactiveSession: live, session });
   render(
     <StrafeOrder
-      compact={false}
       disabled={false}
       context={{
         active: true,

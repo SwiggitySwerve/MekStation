@@ -181,9 +181,7 @@ export function AttackIntentComposer({
         ? null
         : `No legal assignment in the volley — adjust targets, fire mode or ${turrets?.length ? 'turret' : 'twist'}.`);
 
-  const strafe = (
-    <StrafeOrder context={context} compact={compact} disabled={!!blocked} />
-  );
+  const strafe = <StrafeOrder context={context} disabled={blocked !== null} />;
   if (compact && unit)
     return (
       <>

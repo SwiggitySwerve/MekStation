@@ -528,3 +528,48 @@ test('a Stuka turns, flies its orders and takes no ground moves @game', async ({
     .not.toEqual(before.position);
   await onBothScreens(page, info, 'flown', async () => {});
 });
+
+test('a Stuka strafes the enemy under its path @game', async ({
+  page,
+}, info) => {
+  await startMovement(page, 'aerospace:stuka-stu-k5', 'Stuka STU-K5');
+  await openOrders(page);
+  const flight = page.getByRole('group', { name: 'Flight Orders' });
+  const lower = flight.getByRole('button', { name: 'Decrease Altitude' });
+  for (const altitude of [4, 3]) {
+    await lower.click();
+    await expect(flight.getByTestId('flight-summary')).toContainText(
+      `altitude ${altitude}`,
+    );
+  }
+  await flight.getByRole('button', { name: 'Fly', exact: true }).click();
+  await expect
+    .poll(async () => (await playerUnit(page)).lockState)
+    .not.toBe('pending');
+  await holdUntilShooting(page);
+
+  await page.setViewportSize(DESKTOP);
+  await page.getByRole('button', { name: 'Strafe', exact: true }).click();
+  const dialog = page.getByTestId('strafe-dialog');
+  await onBothScreens(page, info, 'strafe', async () => {
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByText(/To hit \d+\+/)).toBeVisible();
+    await expect(dialog.getByTestId('strafe-fire')).toBeInViewport({
+      ratio: 1,
+    });
+  });
+  await dialog.getByTestId('strafe-fire').click();
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        window
+          .__ZUSTAND_STORES__!.gameplay.getState()
+          .interactiveSession!.getSession()
+          .events.some(
+            ({ type, payload }) =>
+              type === 'attack_declared' && 'strafing' in payload,
+          ),
+      ),
+    )
+    .toBe(true);
+});
