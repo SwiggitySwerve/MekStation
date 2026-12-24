@@ -170,6 +170,15 @@ export function createAcquisitionProcessor(
               date,
               rolls,
               stores?.roster.getState().pilots ?? [],
+              // An order rolled unit by unit has a stream of its own, so it
+              // moves no other order's dice.
+              (requestId) =>
+                random ??
+                createDailyRandom(
+                  campaign,
+                  date,
+                  `${processorId}:${requestId}`,
+                ),
             )
           : shipAll(campaign, updatedList, date, rolls);
       updatedList = pendingResult.updatedList;

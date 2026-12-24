@@ -24,6 +24,7 @@ import { Money } from '@/types/campaign/Money';
 
 import { campaignDayFor } from './campaignDayActivity';
 import { ensureCampaignUnitMaxStates } from './campaignUnitMaxStates';
+import { saveBeforeTrade } from './saveBeforeTrade';
 import { useCampaignRosterStore } from './useCampaignRosterStore';
 import { useCampaignStore as getCampaignStore } from './useCampaignStore';
 
@@ -70,6 +71,8 @@ export function logUnitEvent(
  * once, or is listed as on the way until its arrival day.
  */
 export async function buyUnit(offerId: string): Promise<UnitTradeResult> {
+  const unsaved = await saveBeforeTrade();
+  if (unsaved) return refuse(unsaved);
   const { campaign, dayAdvanceInFlight, commitRosterEnrollment } =
     getCampaignStore().getState();
   if (!campaign) return refuse('No campaign loaded');
@@ -169,7 +172,7 @@ export async function quoteUnitSale(unitId: string): Promise<UnitSaleQuote> {
       ...loader.getAllMiscEquipment(),
     ]),
   );
-  if (!cost) return no("Only 'Mechs and combat vehicles can be sold so far.");
+  if (!cost) return no('This unit has no price, so it cannot be sold.');
   const { total, unpriced } = cost;
   const campaign = getCampaignStore().getState().campaign;
   if (campaign?.id !== id) return no('No campaign loaded');
@@ -205,6 +208,8 @@ export async function sellUnit(
   if (quote.kind === 'refused') return refuse(quote.reason);
   if (quote.price !== quotedPrice)
     return refuse('The price has changed. Look at it again.');
+  const unsaved = await saveBeforeTrade();
+  if (unsaved) return refuse(unsaved);
   const { campaign, commitRosterChange } = getCampaignStore().getState();
   const unit = useCampaignRosterStore
     .getState()

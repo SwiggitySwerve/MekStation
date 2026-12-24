@@ -16,8 +16,6 @@ import {
   MERCENARY_EMPLOYERS,
 } from './contractMarketConstants';
 
-/** How far from the company MekHQ looks (CampaignOption.java:1025-1026). */
-export const SEARCH_RADIUS_LY = 800;
 /** MHQConstants.java:56-57; the larger of the two sides counts. */
 const BORDER_LY = 60;
 const CLAN_BORDER_LY = 90;
@@ -32,7 +30,12 @@ export interface ICompany {
   readonly currentDate: Date;
   /** Absent counts as a mercenary company. */
   readonly campaignType?: CampaignType;
+  readonly options?: { readonly contractSearchRadius?: number };
 }
+
+/** How far from the company MekHQ looks (CampaignOption.java:1025-1026). */
+export const searchRadius = ({ options }: ICompany): number =>
+  options?.contractSearchRadius ?? 800;
 
 export interface IContractWork {
   readonly employer: string;
@@ -154,14 +157,13 @@ function candidates(
   known: readonly IStarSystem[],
   home: IStarSystem,
   date: Date,
+  radius: number,
 ): { systems: readonly IStarSystem[]; profile: Profile } {
   const defensive = isDefensive(sides);
   const [attacker, defender] = (
     defensive ? [sides.target, sides.employer] : [sides.employer, sides.target]
   ) as [string, string];
-  const local = known.filter(
-    (system) => apart(system, home) <= SEARCH_RADIUS_LY ** 2,
-  );
+  const local = known.filter((system) => apart(system, home) <= radius ** 2);
   const profile = (sides.type && PROFILES[sides.type]) || 'border';
   const pick = (
     systems: readonly IStarSystem[],
@@ -284,7 +286,13 @@ export function contractSystem(
   const home = homeOf(campaign);
   // systemsOn leaves out retired worlds, and a route reaches every other one,
   // so no jump field is built here (tens of milliseconds for each new date).
-  const found = candidates(sides, map.systemsOn(date), home, date);
+  const found = candidates(
+    sides,
+    map.systemsOn(date),
+    home,
+    date,
+    searchRadius(campaign),
+  );
   const weights = found.systems.map((system) =>
     weightOf(system, found.profile, date),
   );

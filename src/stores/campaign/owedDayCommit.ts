@@ -92,6 +92,7 @@ export function finishOwedDay(
   const needsMap =
     campaign.owedJourney ||
     turnoverNeedsStarMap(campaign) ||
+    campaign.options.usePlanetaryCostReductions ||
     campaign.owedDayWork?.some((day) =>
       refreshesContractMarket(campaign, new Date(day)),
     );

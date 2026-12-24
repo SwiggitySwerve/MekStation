@@ -271,8 +271,12 @@ async function withMissingFacts(
   const saved = limits.newPrice;
   const mech = saved?.priceGroup?.startsWith('mech');
   const squad = saved?.priceGroup === 'battleArmor';
+  const platoon = saved?.priceGroup === 'infantry';
   const priced =
-    saved?.upkeep && (saved.enginePart || !mech) && (saved.suitPart || !squad);
+    saved?.upkeep &&
+    (saved.enginePart || !mech) &&
+    (saved.suitPart || !squad) &&
+    (saved.upkeep.infantryMotion || !platoon);
   const uncounted =
     isVehicleTrade(limits.crewRole) && limits.crewSize === undefined;
   const unfed = lacksFacilities(limits);
@@ -460,7 +464,13 @@ async function nextAssignedLimits(
       next.newPrice?.enginePart === limits.newPrice?.enginePart &&
       next.newPrice?.suitPart === limits.newPrice?.suitPart &&
       // A price saved without the facts of upkeep takes them on this load.
-      !next.newPrice?.upkeep === !limits.newPrice?.upkeep
+      !next.newPrice?.upkeep === !limits.newPrice?.upkeep &&
+      // So do the facts pay by unit type asks.
+      next.newPrice?.upkeep?.lam === limits.newPrice?.upkeep?.lam &&
+      next.newPrice?.upkeep?.industrial ===
+        limits.newPrice?.upkeep?.industrial &&
+      next.newPrice?.upkeep?.infantryMotion ===
+        limits.newPrice?.upkeep?.infantryMotion
       ? KEEP
       : next;
   }

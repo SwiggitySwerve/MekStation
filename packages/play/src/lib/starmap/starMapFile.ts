@@ -105,4 +105,6 @@ export interface IStarMapFile {
     y: number,
     star: StarMapStar,
   ])[];
+  /** Systems that ever have a hiring hall, its level (`HiringHallLevel`) by day. */
+  readonly halls: readonly (readonly [id: string, levels: StarMapTimeline])[];
 }

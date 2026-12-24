@@ -243,3 +243,46 @@ it('writes diplomacy as dated rows and appends a guest without systems', () => {
     map.factions.map(([code]) => code),
   );
 });
+
+it('rates the hiring hall of a system by its best planet', () => {
+  const map = build(
+    system(
+      'A',
+      [
+        // HPG A (5) and technology A (3) make a standard hall.
+        {
+          date: '2700-01-01',
+          faction: 'FS',
+          population: 9,
+          hpg: 'A',
+          socioIndustrial: 'A-A-A-A-A',
+        },
+        // Clans keep no hiring hall; a hall the source names overrules that.
+        { date: '2900-01-01', faction: 'CLAN' },
+        { date: '3000-01-01', hiringHall: { value: 'GREAT' } },
+      ],
+      [
+        {
+          name: 'Other',
+          sysPos: 1,
+          // HPG B (3) and technology C (1) reach 4, one short of minor.
+          event: [
+            {
+              date: '2700-01-01',
+              faction: 'FS',
+              population: 9,
+              hpg: 'B',
+              socioIndustrial: 'C-C-C-C-C',
+            },
+            { date: '2950-01-01', socioIndustrial: 'B-C-C-C-C' },
+          ],
+        },
+      ],
+    ),
+    // Nobody lives here.
+    system('B', [{ date: '2700-01-01', faction: 'FS', hpg: 'A' }]),
+  );
+  expect(map.halls).toEqual([
+    ['a', [0, 3, 29000101, 0, 29500101, 2, 30000101, 4]],
+  ]);
+});

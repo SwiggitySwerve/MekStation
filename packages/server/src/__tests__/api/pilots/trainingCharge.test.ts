@@ -48,30 +48,17 @@ describe('improve-gunnery with paid training', () => {
     (getPilotService as jest.Mock).mockReturnValue(service);
   });
 
-  // Gunnery 5 to 4 reaches Regular: 100 support points, 1,000,000 C-bills.
-  it('refuses in words and takes no XP when the funds are short', async () => {
-    const { status, body } = await improve({
-      trainingCostsMoney: true,
-      funds: 999_999,
-    });
+  // Gunnery 5 to 4 reaches Regular: 1,000,000 C-bills.
+  it('leaves a step that costs C-bills to the campaign save', async () => {
+    const { status, body } = await improve({ trainingCostsMoney: true });
     expect(status).toBe(400);
-    expect(body.error).toMatch(/^Training costs .*1,000,000/);
+    expect(body.error).toMatch(/costs C-bills/);
     expect(service.improveGunnery).not.toHaveBeenCalled();
   });
 
-  it('takes the XP and names the charge when the funds cover it', async () => {
-    const { status, body } = await improve({
-      trainingCostsMoney: true,
-      funds: 1_000_000,
-    });
-    expect(status).toBe(200);
-    expect(body.trainingCost).toBe(1_000_000);
-    expect(service.improveGunnery).toHaveBeenCalledTimes(1);
-  });
-
   it('charges nothing for a campaign that does not pay for training', async () => {
-    const { status, body } = await improve({ funds: 0 });
+    const { status, body } = await improve({});
     expect(status).toBe(200);
-    expect(body).not.toHaveProperty('trainingCost');
+    expect(service.improveGunnery).toHaveBeenCalledTimes(1);
   });
 });

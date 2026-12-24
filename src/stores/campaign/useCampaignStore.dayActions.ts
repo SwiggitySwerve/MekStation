@@ -141,6 +141,7 @@ function advanceOneDay(
   }
   if (
     (campaign.options.planetAffectsParts ||
+      campaign.options.usePlanetaryCostReductions ||
       standingChangesHousingCost(campaign) ||
       mayOfferContractBattle(campaign) ||
       turnoverNeedsStarMap(campaign) ||
