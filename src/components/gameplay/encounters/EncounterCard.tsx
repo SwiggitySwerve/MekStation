@@ -7,11 +7,11 @@
  *
  *  - "set + valid"     — gray pill with the force name (or `OpFor: Generated`
  *                        for an opponent slot fed by `opForConfig`).
- *  - "missing"         — yellow pill with `Player force missing` /
+ *  - "missing"         — amber pill with `Player force missing` /
  *                        `Opponent force missing` when the row stored a
  *                        forceId but the hydrated reference came back null
  *                        (the force was deleted out from under the row).
- *  - "empty"           — yellow pill with `No Player Force` / `No Opponent`
+ *  - "empty"           — amber pill with `No Player Force` / `No Opponent`
  *                        when the row never had a force in that slot.
  *
  * Broken-state detection runs through `encounterBrokenRefs(encounter,
@@ -36,7 +36,6 @@ export interface EncounterCardProps {
    * builds) that don't have the rawForceIds payload.
    */
   readonly rawForceIds?: IRawForceIds | null;
-  readonly onClick: () => void;
 }
 
 const EMPTY_RAW_IDS: IRawForceIds = {
@@ -47,7 +46,6 @@ const EMPTY_RAW_IDS: IRawForceIds = {
 export function EncounterCard({
   encounter,
   rawForceIds,
-  onClick,
 }: EncounterCardProps): React.ReactElement {
   const template = encounter.template
     ? SCENARIO_TEMPLATES.find((t) => t.type === encounter.template)
@@ -61,17 +59,17 @@ export function EncounterCard({
 
   return (
     <Card
-      className="hover:border-accent/50 cursor-pointer transition-all"
-      onClick={onClick}
+      variant="interactive"
+      className="h-full"
       data-testid={`encounter-card-${encounter.id}`}
     >
-      <div className="mb-3 flex items-start justify-between">
-        <h3
-          className="text-text-theme-primary truncate font-medium"
+      <div className="mb-3 flex items-start justify-between gap-2">
+        <h2
+          className="text-text-theme-primary min-w-0 font-semibold [overflow-wrap:anywhere]"
           data-testid="encounter-name"
         >
           {encounter.name}
-        </h3>
+        </h2>
         <Badge
           variant={getStatusColor(encounter.status)}
           data-testid="encounter-status"
@@ -93,46 +91,37 @@ export function EncounterCard({
       )}
 
       <div className="flex flex-wrap gap-2 text-xs">
-        {/* Player slot — broken (yellow + "missing") wins over the empty
-            yellow pill, which itself wins over the gray "Set" pill. */}
+        {/* Player slot — broken (amber + "missing") wins over the empty
+            amber pill, which itself wins over the gray "Set" pill. */}
         {broken.playerForceMissing ? (
-          <span
-            className="rounded bg-yellow-900/20 px-2 py-1 text-yellow-400"
-            data-testid="encounter-card-player-missing"
-          >
+          <Badge variant="warning" data-testid="encounter-card-player-missing">
             Player force missing
-          </span>
+          </Badge>
         ) : encounter.playerForce ? (
-          <span className="bg-surface-raised text-text-theme-secondary rounded px-2 py-1">
+          <Badge variant="muted">
             Player: {encounter.playerForce.forceName || 'Set'}
-          </span>
+          </Badge>
         ) : (
-          <span className="rounded bg-yellow-900/20 px-2 py-1 text-yellow-400">
-            No Player Force
-          </span>
+          <Badge variant="warning">No Player Force</Badge>
         )}
 
         {/* Opponent slot — same precedence: broken > set > opForConfig
             generation > empty. */}
         {broken.opponentForceMissing ? (
-          <span
-            className="rounded bg-yellow-900/20 px-2 py-1 text-yellow-400"
+          <Badge
+            variant="warning"
             data-testid="encounter-card-opponent-missing"
           >
             Opponent force missing
-          </span>
+          </Badge>
         ) : encounter.opponentForce ? (
-          <span className="bg-surface-raised text-text-theme-secondary rounded px-2 py-1">
+          <Badge variant="muted">
             Opponent: {encounter.opponentForce.forceName || 'Set'}
-          </span>
+          </Badge>
         ) : encounter.opForConfig ? (
-          <span className="bg-surface-raised text-text-theme-secondary rounded px-2 py-1">
-            OpFor: Generated
-          </span>
+          <Badge variant="muted">OpFor: Generated</Badge>
         ) : (
-          <span className="rounded bg-yellow-900/20 px-2 py-1 text-yellow-400">
-            No Opponent
-          </span>
+          <Badge variant="warning">No Opponent</Badge>
         )}
       </div>
 

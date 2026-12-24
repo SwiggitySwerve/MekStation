@@ -5,54 +5,20 @@ import { useRouter } from 'next/router';
  */
 import { useState, useCallback } from 'react';
 
+import { CampaignChoiceCard } from '@/components/campaign/CampaignChoiceCard';
 import { useToast } from '@/components/shared/Toast';
-import { PageLayout, Card, Input, Textarea, Button } from '@/components/ui';
+import {
+  PageLayout,
+  Card,
+  CardSection,
+  Input,
+  Notice,
+  Textarea,
+  Button,
+} from '@/components/ui';
 import { buildEncounterDetailHref } from '@/lib/encounters/encounterRouteIdentity';
 import { useEncounterSelector } from '@/stores/useEncounterStore';
 import { SCENARIO_TEMPLATES, ScenarioTemplateType } from '@/types/encounter';
-
-// =============================================================================
-// Template Card Component
-// =============================================================================
-
-interface TemplateCardProps {
-  template: (typeof SCENARIO_TEMPLATES)[number];
-  selected: boolean;
-  onSelect: () => void;
-}
-
-function TemplateCard({
-  template,
-  selected,
-  onSelect,
-}: TemplateCardProps): React.ReactElement {
-  return (
-    <Card
-      className={`cursor-pointer transition-all ${
-        selected
-          ? 'border-accent ring-accent/30 ring-1'
-          : 'hover:border-accent/50'
-      }`}
-      onClick={onSelect}
-      data-testid={`template-${template.type}`}
-    >
-      <h3 className="text-text-theme-primary mb-1 font-medium">
-        {template.name}
-      </h3>
-      <p className="text-text-theme-secondary mb-3 text-sm">
-        {template.description}
-      </p>
-      <div className="text-text-theme-muted space-y-1 text-xs">
-        <div>Suggested Units: {template.suggestedUnitCount} per side</div>
-        <div>
-          BV Range: {template.suggestedBVRange.min.toLocaleString()} -{' '}
-          {template.suggestedBVRange.max.toLocaleString()}
-        </div>
-        <div>Map Radius: {template.defaultMapConfig.radius} hexes</div>
-      </div>
-    </Card>
-  );
-}
 
 // =============================================================================
 // Main Page Component
@@ -72,17 +38,17 @@ export default function CreateEncounterPage(): React.ReactElement {
   const [description, setDescription] = useState('');
   const [selectedTemplate, setSelectedTemplate] =
     useState<ScenarioTemplateType | null>(null);
-  const [localError, setLocalError] = useState<string | null>(null);
+  const [nameError, setNameError] = useState<string | null>(null);
 
   // Handle form submission
   const handleSubmit = useCallback(
     async (e: React.FormEvent) => {
       e.preventDefault();
       clearError();
-      setLocalError(null);
+      setNameError(null);
 
       if (!name.trim()) {
-        setLocalError('Encounter name is required');
+        setNameError('Encounter name is required');
         return;
       }
 
@@ -127,36 +93,20 @@ export default function CreateEncounterPage(): React.ReactElement {
       <form onSubmit={handleSubmit}>
         {/* Basic Info */}
         <Card className="mb-6">
-          <h2 className="text-text-theme-primary mb-4 text-lg font-medium">
-            Basic Information
-          </h2>
+          <CardSection title="Basic Information" className="mb-4" />
 
           <div className="space-y-4">
-            <div>
-              <label
-                htmlFor="name"
-                className="text-text-theme-primary mb-1 block text-sm font-medium"
-              >
-                Encounter Name *
-              </label>
-              <Input
-                id="name"
-                type="text"
-                placeholder="e.g., Operation Serpent - Battle 1"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                required
-                data-testid="encounter-name-input"
-              />
-              {localError && localError.includes('name') && (
-                <p
-                  className="mt-1 text-sm text-red-400"
-                  data-testid="name-error"
-                >
-                  {localError}
-                </p>
-              )}
-            </div>
+            <Input
+              id="name"
+              type="text"
+              label="Encounter Name *"
+              placeholder="e.g., Operation Serpent - Battle 1"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              error={nameError ?? undefined}
+              required
+              data-testid="encounter-name-input"
+            />
 
             <Textarea
               id="description"
@@ -172,9 +122,7 @@ export default function CreateEncounterPage(): React.ReactElement {
 
         {/* Template Selection */}
         <Card className="mb-6">
-          <h2 className="text-text-theme-primary mb-4 text-lg font-medium">
-            Scenario Template
-          </h2>
+          <CardSection title="Scenario Template" className="mb-4" />
           <p className="text-text-theme-secondary mb-4 text-sm">
             Choose a template to pre-configure map size, victory conditions, and
             recommended force sizes. You can customize these settings after
@@ -183,11 +131,21 @@ export default function CreateEncounterPage(): React.ReactElement {
 
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             {SCENARIO_TEMPLATES.map((template) => (
-              <TemplateCard
+              <CampaignChoiceCard
                 key={template.type}
-                template={template}
+                icon="encounter"
+                title={template.name}
+                description={template.description}
+                features={[
+                  `${template.suggestedUnitCount} ${
+                    template.suggestedUnitCount === 1 ? 'unit' : 'units'
+                  } per side`,
+                  `${template.suggestedBVRange.min.toLocaleString()} - ${template.suggestedBVRange.max.toLocaleString()} BV`,
+                  `Map radius ${template.defaultMapConfig.radius} hexes`,
+                ]}
                 selected={selectedTemplate === template.type}
                 onSelect={() => setSelectedTemplate(template.type)}
+                data-testid={`template-${template.type}`}
               />
             ))}
           </div>
@@ -205,18 +163,13 @@ export default function CreateEncounterPage(): React.ReactElement {
           )}
         </Card>
 
-        {/* Error Display */}
-        {(error || localError) && (
-          <div className="mb-6 rounded-lg border border-red-600/30 bg-red-900/20 p-4">
-            <p className="text-sm text-red-400">{error || localError}</p>
-          </div>
-        )}
+        <Notice className="mb-6">{error}</Notice>
 
         {/* Actions */}
         <div className="flex justify-end gap-3">
           <Button
             type="button"
-            variant="secondary"
+            variant="ghost"
             onClick={handleCancel}
             data-testid="cancel-btn"
           >
