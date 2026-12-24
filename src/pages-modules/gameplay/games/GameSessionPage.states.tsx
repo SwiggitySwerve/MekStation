@@ -5,7 +5,7 @@ import { useCallback } from 'react';
 import type { IGameSession } from '@/types/gameplay/GameSessionInterfaces';
 
 import { CompletedVolley } from '@/components/gameplay/turnSequence/LocalTurnBar';
-import { Button, LoadingState, Notice } from '@/components/ui';
+import { Button, buttonClasses, LoadingState, Notice } from '@/components/ui';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { GameSide } from '@/types/gameplay';
 import {
@@ -94,29 +94,28 @@ export function CompletedGame({
           )}
 
           <div className="flex items-center justify-center gap-4">
-            <Link href={`/gameplay/games/${gameId}/replay`}>
-              <Button
-                variant={campaignId ? 'secondary' : 'primary'}
-                size="lg"
-                data-testid="replay-game-btn"
-              >
-                Replay Game
-              </Button>
+            <Link
+              prefetch={false}
+              href={`/gameplay/games/${gameId}/replay`}
+              className={buttonClasses(campaignId ? 'secondary' : 'primary')}
+              data-testid="replay-game-btn"
+            >
+              Replay Game
             </Link>
-            <Link href="/gameplay/games">
-              <Button
-                variant="secondary"
-                size="lg"
-                data-testid="back-to-games-btn"
-              >
-                Back to Games
-              </Button>
+            <Link
+              prefetch={false}
+              href="/gameplay/games"
+              className={buttonClasses()}
+              data-testid="back-to-games-btn"
+            >
+              Back to Games
             </Link>
           </div>
         </div>
 
         <div className="border-border-theme mt-8 border-t pt-8">
           <Link
+            prefetch={false}
             href={`/audit/timeline?gameId=${gameId}`}
             className="flex items-center justify-center gap-2 text-sm text-cyan-400 transition-colors hover:text-cyan-300"
           >
@@ -154,10 +153,13 @@ export function GameError({
             >
               Try Again
             </Button>
-            <Link href="/gameplay/games">
-              <Button variant="secondary" data-testid="back-to-games-btn">
-                Back to Games
-              </Button>
+            <Link
+              prefetch={false}
+              href="/gameplay/games"
+              className={buttonClasses()}
+              data-testid="back-to-games-btn"
+            >
+              Back to Games
             </Link>
           </>
         }
