@@ -19,6 +19,10 @@ import {
   mayMoveBackward,
 } from '@/utils/gameplay/movement/backwardMove';
 
+import {
+  AntiMekOrders,
+  type IAntiMekOrdersProps,
+} from '../AttackIntentComposer/AntiMekOrders';
 import { FacingPicker } from '../FacingPicker';
 import { FACING_LABELS } from '../FacingPicker.model';
 import { backwardLabel } from '../movementTypeLabels';
@@ -215,7 +219,10 @@ export interface IWeaponControlsProps {
 }
 
 export function WeaponControls(
-  props: IWeaponControlsProps & { readonly declaring?: boolean },
+  props: IWeaponControlsProps & {
+    readonly declaring?: boolean;
+    readonly antiMekOptions?: IAntiMekOrdersProps['optionsByTargetId'];
+  },
 ): React.ReactElement {
   const { targets, targetId, weapons, weaponIds, busy } = props;
   const legal = weaponIds.filter((id) =>
@@ -269,6 +276,24 @@ export function WeaponControls(
           </label>
         ))}
       </fieldset>
+      <div className="flex flex-wrap gap-2 empty:hidden">
+        <AntiMekOrders
+          optionsByTargetId={props.antiMekOptions}
+          targetName={(id) =>
+            targets.find((target) => target.unitId === id)?.name ?? id
+          }
+          disabled={busy}
+          onOrder={(target, attackType) =>
+            props.onAction({
+              kind: 'Physical',
+              attackerId: props.unitId,
+              targetId: target,
+              attackType,
+            })
+          }
+          buttonClassName={optionClass}
+        />
+      </div>
       {legal.length > 0 && (
         <p className="text-text-theme-secondary text-xs" aria-live="polite">
           {plural(legal.length, 'weapon')} · +{heat} heat

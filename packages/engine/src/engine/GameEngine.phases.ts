@@ -30,7 +30,10 @@ import { entryAt } from '@/utils/indexed';
 
 import { declareAuthoritativeAIAttack } from './aiAttackDeclaration';
 import { executeAuthoritativeAIMovement } from './aiMovementResolution';
-import { declareAIPhysicalAttack } from './aiPhysicalAttack';
+import {
+  declareAIAntiMekOrder,
+  declareAIPhysicalAttack,
+} from './aiPhysicalAttack';
 import { toAIUnitState } from './GameEngine.helpers';
 import { canUnitAct, canUnitBeTargeted } from './GameEngine.phaseGuards';
 import { emitRetreatTriggers } from './GameEngine.retreat';
@@ -142,6 +145,11 @@ export function runAttackPhase(
   // pre-K5 contract — no indirect-fire dispatch.
   grid?: IHexGrid,
   optionalRules?: readonly string[],
+  /** What the leg and swarm attacks of infantry roll on. */
+  skills?: {
+    readonly pilotingByUnit: ReadonlyMap<string, number>;
+    readonly tonnageByUnit?: ReadonlyMap<string, number>;
+  },
 ): IGameSession {
   // Per `wire-bot-ai-helpers-and-capstone`: re-evaluate retreat — a
   // unit might have crossed the threshold from damage taken during
@@ -164,9 +172,21 @@ export function runAttackPhase(
 
   for (const unitId of Object.keys(updatedSession.currentState.units)) {
     const unit = entryAt(updatedSession.currentState.units, unitId);
-    if (isActivationComplete(unit) || swarmHostId(unit) !== undefined) continue;
-    if (unit.destroyed) {
-      updatedSession = lockAttack(updatedSession, unitId);
+    if (isActivationComplete(unit)) continue;
+    const antiMekTurn = {
+      session: updatedSession,
+      unit,
+      weaponsByUnit,
+      gunneryByUnit,
+      pilotingByUnit: skills?.pilotingByUnit ?? new Map<string, number>(),
+      tonnageByUnit: skills?.tonnageByUnit,
+      grid,
+    };
+    if (unit.destroyed || swarmHostId(unit) !== undefined) {
+      const letGo = canUnitAct(unit)
+        ? declareAIAntiMekOrder(antiMekTurn, [], null)
+        : null;
+      updatedSession = lockAttack(letGo ?? updatedSession, unitId);
       continue;
     }
     if (!canUnitAct(unit)) continue;
@@ -190,6 +210,17 @@ export function runAttackPhase(
       grid === undefined
         ? botPlayer.playAttackPhase(shooter, enemies)
         : botPlayer.playAttackPhase(shooter, enemies, undefined, grid);
+    const antiMek = declareAIAntiMekOrder(
+      antiMekTurn,
+      Object.values(updatedSession.currentState.units).filter(
+        (target) => canUnitBeTargeted(target) && target.side !== unit.side,
+      ),
+      atkEvt,
+    );
+    if (antiMek) {
+      updatedSession = lockAttack(antiMek, unitId);
+      continue;
+    }
     if (atkEvt) {
       updatedSession = declareAuthoritativeAIAttack({
         session: updatedSession,

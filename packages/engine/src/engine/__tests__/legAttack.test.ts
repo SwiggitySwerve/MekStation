@@ -10,6 +10,7 @@ import {
   GameEventType,
   GamePhase,
   GameSide,
+  LockState,
   MovementType,
 } from '@/types/gameplay';
 import { DEFAULT_COMPONENT_DAMAGE } from '@/utils/gameplay/componentDamage';
@@ -27,7 +28,7 @@ import {
   type ILegAttackFacts,
 } from '@/utils/gameplay/physicalAttacks/legAttack';
 
-import { prefersLegAttack } from '../aiLegAttack';
+import { chooseAntiMekOrder } from '../aiLegAttack';
 import { createMinimalGrid } from '../GameEngine.helpers';
 import { InteractiveSession } from '../InteractiveSession';
 import {
@@ -155,8 +156,7 @@ function expectReloads({ session }: ICatalogBattle): void {
 it('a player orders it, the leg is hit and rolls for a critical', () => {
   const battle = catalogBattle(SQUAD, 0);
   const { session } = battle;
-  session.advancePhase();
-  expect(state(battle).phase).toBe(GamePhase.PhysicalAttack);
+  expect(state(battle).phase).toBe(GamePhase.WeaponAttack);
   const from = session.getSession().events.length;
   session.applyPhysicalAttack('attacker', 'target', 'leg-attack');
   const leg = state(battle).units.target.armor.right_leg;
@@ -176,11 +176,52 @@ it('a player orders it, the leg is hit and rolls for a critical', () => {
     location: 'right_leg',
   });
   expect(state(battle).units.target.armor.right_leg).toBe(leg - 4);
+  // The whole attack belongs to the weapon phase.
+  expect(
+    events
+      .filter(({ type }) =>
+        [
+          GameEventType.PhysicalAttackDeclared,
+          GameEventType.PhysicalAttackResolved,
+          GameEventType.DamageApplied,
+        ].includes(type),
+      )
+      .map(({ phase }) => phase),
+  ).toEqual([
+    GamePhase.WeaponAttack,
+    GamePhase.WeaponAttack,
+    GamePhase.WeaponAttack,
+  ]);
   expect(
     events.filter(({ type }) => type === GameEventType.CriticalHitResolved)
       .length,
   ).toBeGreaterThan(0);
   expectReloads(battle);
+});
+
+// ComputeToHitIsImpossible.java:1744-1779.
+it('is no order of the melee phase', () => {
+  const battle = catalogBattle(SQUAD, 0);
+  battle.session.advancePhase();
+  expect(state(battle).phase).toBe(GamePhase.PhysicalAttack);
+  battle.session.applyPhysicalAttack('attacker', 'target', 'leg-attack');
+  expect(
+    battle.session
+      .getSession()
+      .events.some(({ type }) => type === GameEventType.PhysicalAttackDeclared),
+  ).toBe(false);
+});
+
+it('is the only attack: the squad cannot fire as well', () => {
+  const battle = catalogBattle(SQUAD, 0);
+  const [{ id }] = battle.attacker.weapons ?? [];
+  battle.session.applyPhysicalAttack('attacker', 'target', 'leg-attack');
+  battle.session.applyAttack('attacker', 'target', [id]);
+  expect(
+    battle.session
+      .getSession()
+      .events.some(({ type }) => type === GameEventType.AttackDeclared),
+  ).toBe(false);
 });
 
 it('a squad that fired has no leg attack left', () => {
@@ -202,8 +243,6 @@ it.each([
 ])("the computer's %s attacks the legs: %s", (squad, attacks) => {
   const battle = catalogBattle(squad, 0);
   const { session } = battle;
-  session.runAITurn(GameSide.Player);
-  session.advancePhase();
   session.runAITurn(GameSide.Player);
   const orders = session
     .getSession()
@@ -229,13 +268,14 @@ it.each([
   'Angerona Scout Suit (Recon)(Sqd4)',
 ])('%s cannot attack legs, nor after a reload', (name) => {
   const battle = catalogBattle(`battlearmor/${name}`, 0);
-  battle.session.advancePhase();
   battle.session.applyPhysicalAttack('attacker', 'target', 'leg-attack');
   expect(
     battle.session
       .getSession()
       .events.some(({ type }) => type === GameEventType.PhysicalAttackDeclared),
   ).toBe(false);
+  // The refused order does not cost the squad its turn.
+  expect(state(battle).units.attacker.lockState).toBe(LockState.Pending);
   expectReloads(battle);
 });
 
@@ -253,13 +293,11 @@ it('a Baka squad attacks legs only once its one-shot launchers are fired', () =>
     .filter(({ name }) => name.includes('SRM'))
     .map(({ id }) => id);
   expect(launchers).toHaveLength(2);
-  session.advancePhase();
   session.applyPhysicalAttack('attacker', 'target', 'leg-attack');
   expect(legOrders()).toBe(0);
   battle.nextWeaponPhase();
   battle.fire(launchers, [6, 6]);
   battle.nextWeaponPhase();
-  session.advancePhase();
   session.applyPhysicalAttack('attacker', 'target', 'leg-attack');
   expect(legOrders()).toBe(1);
   expectReloads(battle);
@@ -275,7 +313,8 @@ it.each([
     // One that leaves gets no melee order, so holding fire would waste its turn.
     const { attacker, target } = state(catalogBattle(BOOSTED, 0)).units;
     expect(
-      prefersLegAttack({
+      chooseAntiMekOrder({
+        attacks: ['leg-attack'],
         unit: { ...attacker, ...leaving },
         enemies: [target],
         attack: null,
@@ -283,7 +322,7 @@ it.each([
         gunnery: 4,
         piloting: 5,
       }),
-    ).toBe(holds);
+    ).toEqual(holds ? { targetId: 'target', attackType: 'leg-attack' } : null);
   },
 );
 
@@ -364,10 +403,8 @@ it.each([
     const turn = now().turn;
     while (now().turn === turn) {
       play((id) => {
-        if (id !== 'attacker' || now().phase !== GamePhase.PhysicalAttack)
-          return;
+        if (id !== 'attacker' || now().phase !== GamePhase.WeaponAttack) return;
         session.applyPhysicalAttack('attacker', 'target', 'leg-attack');
-        // Both physical windows ask; only the one that resolves uses the dice.
         queue.splice(0, queue.length, ...[6, 6, 1].flatMap((die) => [die, 3]));
       });
     }

@@ -9,7 +9,12 @@
  * DFA miss).
  */
 
-import { GamePhase, type IGameSession, type IHexGrid } from '@/types/gameplay';
+import {
+  GamePhase,
+  type IGameSession,
+  type IHexGrid,
+  type IPhysicalAttackDeclaredPayload,
+} from '@/types/gameplay';
 
 import type { IPhysicalAttackContext } from './gameSessionPhysicalHelpers';
 
@@ -32,7 +37,10 @@ import {
   physicalAttackDeclarationsForCurrentTurn,
   resolvePhysicalAttackDeclaration,
 } from './gameSessionPhysicalResolution';
-import { selectedINarcPodForBrushOff } from './gameSessionPhysicalSupport';
+import {
+  selectedINarcPodForBrushOff,
+  weaponPhase,
+} from './gameSessionPhysicalSupport';
 import { roll2d6 as rollDice } from './hitLocation';
 import {
   calculatePhysicalToHit,
@@ -141,11 +149,13 @@ export function declarePhysicalAttack(
 
   if (
     session.currentState.sequencedTurns &&
-    (!canActInPhysicalAttack(session, attackerId) ||
-      (!picksUpClub && !isAdjacentEnemy(attackerState, targetState)) ||
-      !physicalTypeAllowed(session.currentState, attackerState, attackType))
+    (!canActInPhysicalAttack(session, attackerId, attackType) ||
+      (!picksUpClub && !isAdjacentEnemy(attackerState, targetState)))
   )
     return session;
+  if (!physicalTypeAllowed(session.currentState, attackerState, attackType)) {
+    return session;
+  }
   const declaredLimb = physicalAttackLimbForDeclaration(attackType, {
     limb: context.limb,
     arm: context.arm,
@@ -225,6 +235,13 @@ export function declarePhysicalAttack(
         false,
         undefined,
         buildRestrictionEventReason(restriction),
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        weaponPhase(session),
       ),
     );
   }
@@ -253,8 +270,45 @@ export function declarePhysicalAttack(
       context.twoHandedZweihander,
       selectedINarcPodForBrushOff(attackType, context, targetState),
       context.blockerStepOutDecision,
+      weaponPhase(session),
     ),
   );
+}
+
+/**
+ * Resolve the leg attacks, or the swarm orders, declared in the weapon phase.
+ * The caller resolves legs before the volleys, so a squad strikes with the
+ * troopers it declared with, and swarms after them, so that fire aimed at a
+ * squad still finds it on the ground.
+ */
+export function resolveAntiMekOrders(
+  session: IGameSession,
+  orders: 'legs' | 'swarms',
+  contextByAttacker: Map<string, IPhysicalAttackContext>,
+  diceRoller: DiceRoller,
+  grid?: IHexGrid,
+): IGameSession {
+  const { turn, phase } = session.currentState;
+  if (phase !== GamePhase.WeaponAttack) return session;
+  return physicalAttackDeclarationsForCurrentTurn(session)
+    .filter(
+      ({ payload }) =>
+        ((payload as IPhysicalAttackDeclaredPayload).attackType ===
+          'leg-attack') ===
+        (orders === 'legs'),
+    )
+    .reduce(
+      (current, declaration) =>
+        resolvePhysicalAttackDeclaration({
+          session: current,
+          declaration,
+          contextByAttacker,
+          diceRoller,
+          grid,
+          turn,
+        }),
+      session,
+    );
 }
 
 /**

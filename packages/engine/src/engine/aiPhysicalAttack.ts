@@ -1,4 +1,7 @@
-import type { IPhysicalAttackEvent } from '@/simulation/ai/AIPlayerEvents';
+import type {
+  IAttackEvent,
+  IPhysicalAttackEvent,
+} from '@/simulation/ai/AIPlayerEvents';
 import type {
   IAIPlayer,
   IPhysicalAttackOrder,
@@ -19,7 +22,6 @@ import { declarePhysicalAttack } from '@/utils/gameplay/gameSessionPhysical';
 import { isSmallUnit } from '@/utils/gameplay/infantry/identity';
 import { physicalAttackDeclarationsForTurn } from '@/utils/gameplay/physicalAttacks';
 import { carriedPhysicalWeapons } from '@/utils/gameplay/physicalAttacks/carriedWeapons';
-import { gasAttackTypes } from '@/utils/gameplay/physicalAttacks/gasAttack';
 import {
   isAdjacentEnemy,
   isEarlyPhysical,
@@ -27,7 +29,11 @@ import {
 } from '@/utils/gameplay/physicalTiming';
 import { mayGiveUnitOrder, giveUnitOrder } from '@/utils/gameplay/unitOrders';
 
-import { rankAntiMekAttacks, smallUnitMeleeTypes } from './aiLegAttack';
+import {
+  chooseAntiMekOrder,
+  type IAntiMekOrder,
+  smallUnitMeleeTypes,
+} from './aiLegAttack';
 import { toAIUnitState } from './GameEngine.helpers';
 import { canUnitAct } from './GameEngine.phaseGuards';
 import { buildEnginePhysicalContext } from './InteractiveSession.physicalAttackContext';
@@ -47,9 +53,12 @@ interface IAIPhysicalAttackTurn {
   readonly attackTypes?: readonly PhysicalAttackType[];
 }
 
+/** What a trial order needs to know of the turn. */
+type AntiMekTurn = Omit<IAIPhysicalAttackTurn, 'enemies' | 'botPlayer'>;
+
 /** The session after the attack, declared the way a player declares it. */
 function declare(
-  input: IAIPhysicalAttackTurn,
+  input: AntiMekTurn,
   targetId: string,
   { attackType, limb, twoHandedZweihander }: IPhysicalAttackOrder,
 ): IGameSession {
@@ -71,7 +80,7 @@ function declare(
 
 /** The number the attack needs, or null when the rules refuse it. */
 function toHitOf(
-  input: IAIPhysicalAttackTurn,
+  input: AntiMekTurn,
   targetId: string,
   order: IPhysicalAttackOrder,
 ): number | null {
@@ -91,23 +100,6 @@ export function chooseAIPhysicalAttack(
   input: IAIPhysicalAttackTurn,
 ): IPhysicalAttackEvent | null {
   const { session, unit } = input;
-  // A swarming squad lets go when it is leaving the battle or does no damage
-  // (Princess.java:1844-1850; 1884 and 2019-2034). Its firing plans never
-  // hold the order itself (FireControl.java:2696-2702).
-  const hostId = swarmHostId(unit);
-  if (
-    hostId !== undefined &&
-    (unit.isWithdrawing || unit.isRetreating || swarmDamage(unit) === 0)
-  ) {
-    return {
-      type: GameEventType.PhysicalAttackDeclared,
-      payload: {
-        attackerId: unit.id,
-        targetId: hostId,
-        attackType: 'stop-swarm',
-      },
-    };
-  }
   const early = isEarlyPhysical(session.currentState)
     ? movementAttack(unit)
     : null;
@@ -123,9 +115,13 @@ export function chooseAIPhysicalAttack(
       input.enemies,
       {
         attackTypes,
-        weapons: carriedPhysicalWeapons(unit.criticalSlotManifest).map(
-          ({ attackType }) => attackType,
-        ),
+        weapons: [
+          ...carriedPhysicalWeapons(unit.criticalSlotManifest).map(
+            ({ attackType }) => attackType,
+          ),
+          // One a player picked up before the computer took the unit over.
+          ...(unit.carriedClub ? (['club'] as const) : []),
+        ],
         criticalSlots: unit.criticalSlotManifest,
         // Before shooting a charge or a jump attack costs this turn's volley.
         shootingStillAhead: early
@@ -142,25 +138,53 @@ export function chooseAIPhysicalAttack(
   const brushOff =
     unit.swarmedByUnitId === undefined ? null : choose(['brush-off']);
   if (brushOff) return brushOff;
-  // Infantry's melee attacks are on the unit in its hex.
   return choose(
-    unit.combatState?.kind === 'squad' || unit.combatState?.kind === 'platoon'
-      ? [
-          ...gasAttackTypes(unit.abilities),
-          ...rankAntiMekAttacks({
-            unit,
-            enemies: input.enemies.flatMap(
-              ({ unitId }) => session.currentState.units[unitId] ?? [],
-            ),
-            piloting: input.pilotingByUnit.get(unit.id),
-            tonnageByUnit: input.tonnageByUnit,
-            grid: input.grid,
-          }),
-        ]
-      : (smallUnitMeleeTypes(unit) ??
-          input.attackTypes ??
-          (early ? [early] : undefined)),
+    smallUnitMeleeTypes(unit) ??
+      input.attackTypes ??
+      (early ? [early] : undefined),
   );
+}
+
+/**
+ * The computer's leg or swarm attack in place of `volley`; null when its
+ * infantry keeps to its weapons or the unit is no infantry. A squad that is
+ * swarming lets go when it is leaving the battle or does no damage
+ * (Princess.java:1844-1850; 1884 and 2019-2034), and else holds on.
+ */
+export function chooseAIAntiMekOrder(
+  input: AntiMekTurn,
+  /** The other side's units as the computer knows them. */
+  enemies: readonly IUnitGameState[],
+  volley: IAttackEvent | null,
+): IAntiMekOrder | null {
+  const { unit } = input;
+  if (!isSmallUnit(unit)) return null;
+  const hostId = swarmHostId(unit);
+  if (hostId !== undefined) {
+    return unit.isWithdrawing || unit.isRetreating || swarmDamage(unit) === 0
+      ? { targetId: hostId, attackType: 'stop-swarm' }
+      : null;
+  }
+  const order = chooseAntiMekOrder({
+    unit,
+    enemies,
+    attack: volley,
+    weapons: input.weaponsByUnit.get(unit.id) ?? [],
+    gunnery: input.gunneryByUnit.get(unit.id) ?? 4,
+    piloting: input.pilotingByUnit.get(unit.id),
+    tonnageByUnit: input.tonnageByUnit,
+    grid: input.grid,
+  });
+  // A trial declaration asks the rules, as for every other melee order.
+  return order && toHitOf(input, order.targetId, order) !== null ? order : null;
+}
+
+/** The session with that order given as a player gives it; null for none. */
+export function declareAIAntiMekOrder(
+  ...turn: Parameters<typeof chooseAIAntiMekOrder>
+): IGameSession | null {
+  const order = chooseAIAntiMekOrder(...turn);
+  return order && declare(turn[0], order.targetId, order);
 }
 
 /** An attack that needs this much or more is worth less than a dodge. */

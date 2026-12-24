@@ -64,9 +64,9 @@ const session = (battle: ICatalogBattle): IGameSession =>
 const units = (battle: ICatalogBattle) => session(battle).currentState.units;
 
 function attach(battle: ICatalogBattle): ICatalogBattle {
-  battle.session.advancePhase();
   if (units(battle).target.combatState?.kind === 'vehicle') {
-    battle.session.completePhysicalAttack('target');
+    // A vehicle acts before infantry and holds its fire.
+    battle.session.applyVolley('target', []);
   }
   battle.session.applyPhysicalAttack('attacker', 'target', 'swarm');
   battle.load([6, 3, 6, 3]);
@@ -254,7 +254,6 @@ describe("a platoon's swarm damage", () => {
   it('hits 2 better on a leg or as a swarm with grapplers', () => {
     const toHit = (facts: object, attack: 'swarm' | 'leg-attack') => {
       const { battle } = platoonOf(withFacts(PLATOON, facts));
-      battle.session.advancePhase();
       battle.session.applyPhysicalAttack('attacker', 'target', attack);
       const declared = session(battle).events.find(
         ({ type }) => type === GameEventType.PhysicalAttackDeclared,
@@ -302,7 +301,6 @@ describe('beast mounts and anti-Mek attacks', () => {
     );
     expect(state.cannotLegAttack).toBeUndefined();
     expect(swarmFacts(attacker, target)?.cannotClimb).toBe(true);
-    battle.session.advancePhase();
     battle.session.applyPhysicalAttack('attacker', 'target', 'leg-attack');
     expect(
       session(battle).events.some(
@@ -312,7 +310,7 @@ describe('beast mounts and anti-Mek attacks', () => {
   });
 });
 
-/** What the computer on `side` declares in this melee phase. */
+/** What the computer on `side` declares in this phase. */
 function computerDeclares(battle: ICatalogBattle) {
   const from = session(battle).events.length;
   battle.session.runAITurn(GameSide.Player);
@@ -320,12 +318,6 @@ function computerDeclares(battle: ICatalogBattle) {
     .events.slice(from)
     .filter(({ type }) => type === GameEventType.PhysicalAttackDeclared)
     .map(({ payload }) => payload);
-}
-
-function nextMelee(battle: ICatalogBattle): void {
-  battle.nextWeaponPhase();
-  battle.session.advancePhase();
-  expect(session(battle).currentState.phase).toBe(GamePhase.PhysicalAttack);
 }
 
 // Princess.java:1844-1850 and 1884, 2019-2034.
@@ -338,7 +330,7 @@ describe('a computer squad that is swarming', () => {
         attackerPilot: { piloting: 0 },
       }),
     );
-    nextMelee(battle);
+    battle.nextWeaponPhase();
     expect(computerDeclares(battle)).toEqual([]);
   });
 
@@ -348,7 +340,7 @@ describe('a computer squad that is swarming', () => {
         attackerPilot: { piloting: 0 },
       }),
     );
-    nextMelee(battle);
+    battle.nextWeaponPhase();
     expect(computerDeclares(battle)).toMatchObject(letGo);
   });
 
@@ -356,7 +348,6 @@ describe('a computer squad that is swarming', () => {
     const battle = attach(catalogBattle(ELEMENTAL, 0));
     battle.nextWeaponPhase();
     battle.session.declareWithdrawal('attacker', 'south');
-    battle.session.advancePhase();
     expect(computerDeclares(battle)).toMatchObject(letGo);
   });
 });

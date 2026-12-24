@@ -28,15 +28,16 @@ export function swarmHostId(
 }
 
 /**
- * Whether an attached squad has no turn in this phase: it moves with its host
- * and cannot fire elsewhere. Its one order, letting go, is a melee order.
+ * Whether an attached squad has no turn in this phase: it moves with its host.
+ * Its one order, letting go, is given in the weapon phase, where it cannot
+ * fire at anything else.
  */
 export function swarmSitsOutPhase(
   unit: Pick<IUnitGameState, 'combatState'>,
   phase: GamePhase | undefined,
 ): boolean {
   return (
-    (phase === GamePhase.Movement || phase === GamePhase.WeaponAttack) &&
+    (phase === GamePhase.Movement || phase === GamePhase.PhysicalAttack) &&
     swarmHostId(unit) !== undefined
   );
 }

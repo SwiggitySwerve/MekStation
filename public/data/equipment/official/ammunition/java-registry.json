@@ -492,7 +492,6 @@
       "compatibleWeaponIds": [
         "clbalrm5-registry",
         "isbalrm5-registry",
-        "clbalrm5-os-registry",
         "clan-lrm-5",
         "lrm-5",
         "cllrm5-os-registry",
@@ -890,8 +889,7 @@
         "balrm5-os",
         "lrm-5-i-os-registry",
         "clbalrm5-registry",
-        "isbalrm5-registry",
-        "clbalrm5-os-registry"
+        "isbalrm5-registry"
       ],
       "costPerTon": 30000,
       "isExplosive": true,
@@ -947,7 +945,7 @@
         "issrm2os-registry",
         "clbasrm2-registry",
         "isbasrm2-registry",
-        "clbasrm2-os-registry",
+        "basrm2-os",
         "isbasrm2os-registry"
       ],
       "costPerTon": 27000,
@@ -1546,8 +1544,7 @@
         "balrm5-os",
         "cllrm5-os-registry",
         "isbalrm5-registry",
-        "clbalrm5-registry",
-        "clbalrm5-os-registry"
+        "clbalrm5-registry"
       ],
       "costPerTon": 60000,
       "isExplosive": true,
@@ -2067,7 +2064,7 @@
         "isbasrm2-registry",
         "clbasrm2-registry",
         "isbasrm2os-registry",
-        "clbasrm2-os-registry"
+        "basrm2-os"
       ],
       "costPerTon": 54000,
       "isExplosive": true,

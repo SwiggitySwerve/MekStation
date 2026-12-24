@@ -18,6 +18,7 @@ import { entryAt, itemAt } from '@/utils/indexed';
 import { generateUUID } from '@/utils/uuid';
 
 import type { IC3NetworkState } from './c3Network';
+import type { PhysicalAttackType } from './physicalAttacks/types';
 
 import { swarmHostId } from './battlearmor/swarm';
 import {
@@ -48,6 +49,7 @@ import {
 import { appendAttackRevealIfReady } from './gameSessionAttackReveal';
 import { projectRevealedLocks } from './gameSessionBroadcast';
 import { vehiclesSweepingINarcPods } from './iNarcPodSweep';
+import { phaseOfMeleeOrder } from './physicalTiming';
 import { spotRefusal } from './spotRefusal';
 import {
   mayOrderTurretJamCleared,
@@ -430,15 +432,16 @@ export function lockHeldFire(
   return lockAttack(session, unitId, false, gun);
 }
 
-function canCompletePhysicalAttack(
+function canCompleteAttack(
   session: IGameSession,
   unitId: string,
+  phase: GamePhase,
 ): boolean {
-  if (session.currentState.phase !== GamePhase.PhysicalAttack) return false;
+  if (session.currentState.phase !== phase) return false;
 
   const unit = session.currentState.units[unitId];
   if (
-    !isPhaseActivationEligible(unit, GamePhase.PhysicalAttack) ||
+    !isPhaseActivationEligible(unit, phase) ||
     (unit.lockState !== LockState.Pending &&
       unit.lockState !== LockState.Planning)
   ) {
@@ -450,14 +453,20 @@ function canCompletePhysicalAttack(
 }
 
 /**
- * Whether the unit may declare a melee order now. A withdrawing unit may not,
- * but a swarming squad may still let go.
+ * Whether it is the unit's turn to give a melee order, or one of this type. A
+ * withdrawing unit may not, but a swarming squad may still let go.
  */
 export function canActInPhysicalAttack(
   session: IGameSession,
   unitId: string,
+  type?: PhysicalAttackType,
 ): boolean {
-  if (!canCompletePhysicalAttack(session, unitId)) return false;
+  const inTurn = canCompleteAttack(
+    session,
+    unitId,
+    type ? phaseOfMeleeOrder(type) : GamePhase.PhysicalAttack,
+  );
+  if (!inTurn) return false;
   const unit = session.currentState.units[unitId]!;
   return !unit.isWithdrawing || swarmHostId(unit) !== undefined;
 }
@@ -466,7 +475,9 @@ export function lockPhysicalAttack(
   session: IGameSession,
   unitId: string,
 ): IGameSession {
-  if (!canCompletePhysicalAttack(session, unitId)) return session;
+  if (!canCompleteAttack(session, unitId, GamePhase.PhysicalAttack)) {
+    return session;
+  }
 
   const sequence = session.events.length;
   const { turn } = session.currentState;

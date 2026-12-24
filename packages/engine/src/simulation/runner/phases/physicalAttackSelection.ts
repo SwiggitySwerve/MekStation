@@ -228,7 +228,7 @@ function botPhysicalAttackSelection(options: {
     toAIUnitState(options.unit),
     options.enemies.map((enemy) => toAIUnitState(enemy)),
     {
-      attackTypes: smallUnitMeleeTypes(options.unit) ?? options.attackTypes,
+      attackTypes: options.attackTypes ?? smallUnitMeleeTypes(options.unit),
       shootingStillAhead: options.shootingStillAhead,
       attackerTonnage: options.unit.tonnage ?? DEFAULT_TONNAGE,
       pilotingSkill: options.unit.piloting ?? DEFAULT_PILOTING,

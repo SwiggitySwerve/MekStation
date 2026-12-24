@@ -107,7 +107,6 @@ const units = (battle: ICatalogBattle) => session(battle).currentState.units;
 /** A battle in which the squad has just attached to the Atlas. */
 function attached(): ICatalogBattle {
   const battle = catalogBattle(SQUAD, 0);
-  battle.session.advancePhase();
   battle.session.applyPhysicalAttack('attacker', 'target', 'swarm');
   // An attack roll of 12; each die is the first of a pair.
   battle.load([6, 3, 6, 3]);
@@ -167,14 +166,17 @@ it('attaches, cannot be shot, and damages its host every turn', () => {
   expectReloads(battle);
 });
 
-it('rides its host and takes no turn of its own to move or fire', () => {
+it('rides its host and has a turn in the weapon phase only, to let go', () => {
   const battle = attached();
   battle.nextWeaponPhase();
   const { attacker, target } = units(battle);
   expect(attacker.position).toEqual(target.position);
   expect(isPhaseActivationEligible(attacker, GamePhase.Movement)).toBe(false);
-  expect(isPhaseActivationEligible(attacker, GamePhase.WeaponAttack)).toBe(
+  expect(isPhaseActivationEligible(attacker, GamePhase.PhysicalAttack)).toBe(
     false,
+  );
+  expect(isPhaseActivationEligible(attacker, GamePhase.WeaponAttack)).toBe(
+    true,
   );
   const now = session(battle);
   const moved = appendEvent(
@@ -228,13 +230,17 @@ it('does not draw the computer to move toward, face or flee the rider', () => {
   );
 });
 
-it('lets go when ordered', () => {
+it('lets go when ordered, and does no damage that turn', () => {
   const battle = attached();
   battle.nextWeaponPhase();
-  battle.session.advancePhase();
-  expect(session(battle).currentState.phase).toBe(GamePhase.PhysicalAttack);
+  expect(session(battle).currentState.phase).toBe(GamePhase.WeaponAttack);
   battle.session.applyPhysicalAttack('attacker', 'target', 'stop-swarm');
   battle.session.advancePhase();
+  expect(
+    session(battle).events.some(
+      ({ type }) => type === GameEventType.SwarmDamage,
+    ),
+  ).toBe(false);
   expect(units(battle).target.swarmedByUnitId).toBeUndefined();
   expect(units(battle).attacker.combatState).not.toHaveProperty(
     'state.swarmingUnitId',
@@ -244,14 +250,11 @@ it('lets go when ordered', () => {
 
 it('is brushed off by an arm', () => {
   const battle = catalogBattle(SQUAD, 0);
-  battle.session.advancePhase();
   battle.session.applyPhysicalAttack('attacker', 'target', 'swarm');
   battle.load([6, 3, 6, 3]);
   battle.session.advancePhase();
   battle.nextWeaponPhase();
   battle.session.advancePhase();
-  // The squad, first to act, gives no order.
-  battle.session.completePhysicalAttack('attacker');
   battle.session.applyPhysicalAttack(
     'target',
     'attacker',

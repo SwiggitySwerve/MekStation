@@ -9,7 +9,6 @@ import { catalogBattle } from './catalogBattle';
 /** The leg attack a platoon's player orders, or undefined when refused. */
 function legOrder(platoon: string) {
   const battle = catalogBattle(`infantry/${platoon}`, 0);
-  battle.session.advancePhase();
   battle.session.applyPhysicalAttack('attacker', 'target', 'leg-attack');
   return battle.session
     .getSession()
@@ -42,7 +41,6 @@ it.each([
 
 it('does 4 points to a leg whatever the platoon (LegAttackHandler.java:105)', () => {
   const battle = catalogBattle('infantry/clan-foot-point-anti-mech-flamer', 0);
-  battle.session.advancePhase();
   battle.session.applyPhysicalAttack('attacker', 'target', 'leg-attack');
   battle.load([6, 6, 1].flatMap((die) => [die, 3]));
   battle.session.advancePhase();

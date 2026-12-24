@@ -94,6 +94,10 @@ export function useServerOrders(
         });
       },
       holdFire: pass,
+      commitAntiMekOrder: (targetId, attackType) => {
+        if (!actor || state.phase !== GamePhase.WeaponAttack) return;
+        send({ kind: 'Physical', attackerId: actor, targetId, attackType });
+      },
       hexAttackWeapons: weaponsOf,
       commitHexAttack: (order) => {
         if (!actor || state.phase !== GamePhase.WeaponAttack) return;

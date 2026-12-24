@@ -12,6 +12,7 @@ import {
   type IGameSession,
   type IHexGrid,
   type IMovementDeclaredPayload,
+  type IPhysicalAttackDeclaredPayload,
   type IPendingPSR,
 } from '@/types/gameplay';
 
@@ -162,7 +163,22 @@ export function resolveSwarmDamage(
   grid?: IHexGrid,
 ): IGameSession {
   let current = session;
+  // Letting go is the squad's only attack of the turn.
+  const lettingGo = new Set(
+    session.events.flatMap((event) => {
+      if (
+        event.type !== GameEventType.PhysicalAttackDeclared ||
+        event.turn !== session.currentState.turn ||
+        event.phase !== GamePhase.WeaponAttack
+      ) {
+        return [];
+      }
+      const order = event.payload as IPhysicalAttackDeclaredPayload;
+      return order.attackType === 'stop-swarm' ? [order.attackerId] : [];
+    }),
+  );
   for (const { squad, host } of swarmers(session)) {
+    if (lettingGo.has(squad.id)) continue;
     const { units } = current.currentState;
     const attacker = units[squad.id];
     const target = units[host.id];

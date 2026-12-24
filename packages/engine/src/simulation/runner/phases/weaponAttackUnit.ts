@@ -1,6 +1,6 @@
 import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution/types';
 
-import { prefersLegAttack } from '@/engine/aiLegAttack';
+import { chooseAntiMekOrder } from '@/engine/aiLegAttack';
 import {
   GameEventType,
   GamePhase,
@@ -143,6 +143,8 @@ export function declareWeaponAttacksForUnit(options: {
 }): {
   readonly state: IGameState;
   readonly shots: readonly IDeclaredWeaponShot[];
+  /** The unit attacks a 'Mech's legs instead of firing. */
+  readonly attacksLegs?: true;
 } {
   const unit = options.currentState.units[options.unitId];
   // A charging unit has no weapon turn (`physicalAttacks/chargeAndFire.ts`).
@@ -176,6 +178,9 @@ export function declareWeaponAttacksForUnit(options: {
         )
       : options.botPlayer.playAttackPhase(shooter, enemyUnits);
   const fires = hasDeclaredWeaponAttackEvent(attackEvent);
+  if (attacksLegs(options, unit, fires ? attackEvent : null)) {
+    return { state: options.currentState, shots: [], attacksLegs: true };
+  }
   const ordered = giveRunnerGearOrders({
     ...options,
     shooter,
@@ -190,9 +195,6 @@ export function declareWeaponAttacksForUnit(options: {
           entryAt(ordered.units, options.unitId),
         );
     return { state, shots: [] };
-  }
-  if (holdsFireForLegs(options, unit, attackEvent)) {
-    return { state: options.currentState, shots: [] };
   }
 
   const plannedState = applyPlannedTorsoTwist(
@@ -247,18 +249,18 @@ export function declareWeaponAttacksForUnit(options: {
 }
 
 /**
- * Whether infantry or battle armor keeps its fire to attack a 'Mech's legs in
- * the melee phase, on the computer's rule for a player's battle.
+ * Whether infantry or battle armor attacks a 'Mech's legs instead of firing, on
+ * the computer's rule for a player's battle.
  */
-function holdsFireForLegs(
+function attacksLegs(
   options: Parameters<typeof declareWeaponAttacksForUnit>[0],
   unit: IGameState['units'][string],
-  attack: IAttackEvent,
+  attack: IAttackEvent | null,
 ): boolean {
   if (!isSmallUnit(unit)) return false;
   const units = Object.values(options.currentState.units);
-  return prefersLegAttack({
-    // The simulator's melee phase orders no swarm attack.
+  const order = chooseAntiMekOrder({
+    // The simulator orders no swarm attack.
     attacks: ['leg-attack'],
     unit,
     enemies: units.filter(
@@ -276,4 +278,5 @@ function holdsFireForLegs(
     ),
     grid: options.grid,
   });
+  return order !== null;
 }

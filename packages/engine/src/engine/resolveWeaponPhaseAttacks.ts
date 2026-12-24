@@ -1,18 +1,42 @@
 import type { IGameSession, IHexGrid } from '@/types/gameplay';
-import type { DiceRoller } from '@/utils/gameplay/diceTypes';
+import type { D6Roller, DiceRoller } from '@/utils/gameplay/diceTypes';
 import type { WeaponRostersByUnit } from '@/utils/gameplay/gameSessionAttackResolution';
+import type { IPhysicalAttackContext } from '@/utils/gameplay/gameSessionPhysicalHelpers';
 
+import { resolveSwarmDamage } from '@/utils/gameplay/battlearmor/swarmSession';
+import { diceRollerFromD6 } from '@/utils/gameplay/diceTypes';
 import { resolveAllAttacks } from '@/utils/gameplay/gameSession';
+import { resolveAntiMekOrders } from '@/utils/gameplay/gameSessionPhysical';
 import { applyChangedSessionTerrain } from '@/utils/gameplay/sessionTerrain';
 
-/** Shared commit point for interactive and complete-game weapon phases. */
+/**
+ * Shared commit point for interactive and complete-game weapon phases: leg
+ * attacks, the volleys, the damage of squads already attached, then the squads
+ * that attach or let go. A squad that attaches now does its damage from the
+ * next turn on.
+ */
 export function resolveWeaponPhaseAttacks(
   session: IGameSession,
-  diceRoller: DiceRoller | undefined,
-  weaponRosters: WeaponRostersByUnit | undefined,
-  grid: IHexGrid | undefined,
+  options: {
+    readonly diceRoller: DiceRoller | undefined;
+    readonly d6Roller: D6Roller;
+    readonly weaponRosters: WeaponRostersByUnit | undefined;
+    readonly physicalContexts: () => Map<string, IPhysicalAttackContext>;
+    readonly grid: IHexGrid | undefined;
+  },
 ): IGameSession {
-  const resolved = resolveAllAttacks(session, diceRoller, weaponRosters, grid);
-  applyChangedSessionTerrain(grid, session, resolved);
-  return resolved;
+  const { d6Roller, diceRoller, grid, physicalContexts, weaponRosters } =
+    options;
+  const antiMek = (current: IGameSession, orders: 'legs' | 'swarms') =>
+    resolveAntiMekOrders(
+      current,
+      orders,
+      physicalContexts(),
+      diceRoller ?? diceRollerFromD6(d6Roller),
+      grid,
+    );
+  const struck = antiMek(session, 'legs');
+  const resolved = resolveAllAttacks(struck, diceRoller, weaponRosters, grid);
+  applyChangedSessionTerrain(grid, struck, resolved);
+  return antiMek(resolveSwarmDamage(resolved, d6Roller, grid), 'swarms');
 }
