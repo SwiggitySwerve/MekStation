@@ -15,6 +15,7 @@ import {
   test,
   type APIRequestContext,
   type Page,
+  type Route,
 } from '@playwright/test';
 
 import {
@@ -36,6 +37,30 @@ function savedInWindow(page: Page, campaignId: string) {
       response.url().includes(`/api/campaigns/${campaignId}`),
     { timeout: 20_000 },
   );
+}
+
+/** Keeps the window's campaign saves from leaving until `release`. */
+async function holdSaves(page: Page, campaignId: string) {
+  let release = (): void => undefined;
+  const released = new Promise<void>((resolve) => (release = resolve));
+  let arrive = (): void => undefined;
+  const reached = new Promise<void>((resolve) => (arrive = resolve));
+  const url = `**/api/campaigns/${campaignId}`;
+  const hold = async (route: Route): Promise<void> => {
+    if (route.request().method() === 'PUT') {
+      arrive();
+      await released;
+    }
+    await route.fallback();
+  };
+  await page.route(url, hold);
+  return {
+    reached,
+    release: async () => {
+      release();
+      await page.unroute(url, hold);
+    },
+  };
 }
 
 /** The vault identity routes exist only for this run's id. */
@@ -119,17 +144,31 @@ test("the host's other windows are the host too", async ({
     await expect(second.getByTestId('end-coop-session-btn')).toBeVisible();
     await expect(second.getByTestId('sign-in-coop-session-btn')).toHaveCount(0);
 
-    // Days pass in either window; both show them and the server has them.
+    // Days pass in either window; both show them and the server has them. The
+    // other window's next day is asked for while this one's is being saved.
     for (const [acting, watching] of [
       [second, first],
       [first, second],
     ]) {
+      const heldSave = await holdSaves(acting, campaignId);
       const day = await advanceDayInUi(acting);
       await expect.poll(() => campaignDateText(watching)).toBe(day);
-      await expect(acting.getByTestId('campaign-save-refused')).toHaveCount(0);
-      await expect(watching.getByTestId('campaign-save-conflict')).toHaveCount(
-        0,
-      );
+      await heldSave.reached;
+      const saved = savedInWindow(watching, campaignId);
+      await watching.getByTestId('advance-day-btn').click();
+      await expect(watching.getByTestId('advance-day-btn')).toBeDisabled();
+      expect(await campaignDateText(watching)).toBe(day);
+      await heldSave.release();
+      expect((await saved).status()).toBe(200);
+      await expect.poll(() => campaignDateText(watching)).not.toBe(day);
+      await expect
+        .poll(() => campaignDateText(acting))
+        .toBe(await campaignDateText(watching));
+      for (const page of [acting, watching]) {
+        await expect(page.getByTestId('advance-day-btn')).toBeEnabled();
+        await expect(page.getByTestId('campaign-save-refused')).toHaveCount(0);
+        await expect(page.getByTestId('campaign-save-conflict')).toHaveCount(0);
+      }
     }
 
     // With every other window closed the host signs in again.
