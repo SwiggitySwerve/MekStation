@@ -19,6 +19,7 @@ import type {
 } from './gameSessionHeat.types';
 
 import { analyzeTurnAttackLifecycle } from './attackResolutionLifecycle';
+import { tracksHeat } from './damage/plasmaCannon';
 import { externalHeatTaken } from './damage/targetHeat';
 import { calculateEnvironmentalHeatModifier } from './environmentalModifiers';
 import { flawedCoolingHeat } from './flawedCooling';
@@ -284,6 +285,9 @@ function appendPositiveHeatGeneratedEvents(
       addsToRunningHeat: true,
     },
   ];
+
+  // Only 'Mechs and aerospace fighters keep heat (Entity.java:6046-6047).
+  if (!tracksHeat(context.unitState)) return session;
 
   let currentSession = session;
   let runningHeat = context.unitState.heat;
