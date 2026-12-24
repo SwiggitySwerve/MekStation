@@ -214,6 +214,13 @@ test.describe('Tactical Action Menu @smoke @game @wave-7-2', () => {
         const cancel = review.getByRole('button', { name: 'Cancel' });
         await expect(cancel).toBeFocused();
         await expect(cancel).toBeInViewport({ ratio: 1 });
+        // Crossing the map on the way to the answer must not take it away.
+        const map = (await page.getByTestId('hex-grid').boundingBox())!;
+        for (const part of [0.3, 0.4, 0.5])
+          await page.mouse.move(
+            map.x + map.width * part,
+            map.y + map.height * part,
+          );
         const confirm = review.getByRole('button', {
           name: /^(Confirm Eject|Concede match)$/,
         });
