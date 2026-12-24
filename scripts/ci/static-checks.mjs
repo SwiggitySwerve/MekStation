@@ -119,7 +119,7 @@ export const STATIC_CHECKS = [
   {
     name: 'Test schema generator fail-closed definitions and clause refine',
     run: [
-      'node --test scripts/__tests__/schema-local-definitions.test.mjs scripts/__tests__/refine-conditional-clauses.test.mjs scripts/__tests__/route-safe-parse-issues.test.mjs',
+      'node --test scripts/__tests__/schema-local-definitions.test.mjs scripts/__tests__/refine-conditional-clauses.test.mjs scripts/__tests__/route-safe-parse-issues.test.mjs scripts/__tests__/expand-unit-type-requirements.test.mjs scripts/__tests__/hoist-inline-parse-schemas.test.mjs',
     ],
     gates: ['code'],
     seconds: 2,
@@ -134,9 +134,24 @@ export const STATIC_CHECKS = [
   },
   {
     name: 'Test equipment catalog generator and resolution guards',
-    run: ['node --test scripts/equipment-catalog/*.test.mjs'],
+    run: [
+      'node --test scripts/equipment-catalog/*.test.mjs scripts/equipment-catalog/availability/*.test.mjs',
+    ],
     gates: ['code', 'equipment'],
     seconds: 80,
+  },
+  {
+    // The measurements themselves run in parity-runtime.yml.
+    name: 'Test the load and save-and-reopen measurements',
+    run: ['node --test scripts/runtime-parity/*/*.test.mjs'],
+    gates: ['code'],
+    seconds: 8,
+  },
+  {
+    name: 'Test stores without browser storage on the server',
+    run: ['node --test scripts/__tests__/server-storage.test.mjs'],
+    gates: ['code'],
+    seconds: 6,
   },
   {
     // The `a11y` Jest project: **/*.a11y.test.(ts|tsx).
