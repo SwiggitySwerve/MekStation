@@ -18,6 +18,7 @@ import type { TacticalAnimation } from '@/stores/useAnimationQueue';
 import type { IGameEvent, IHexCoordinate, IUnitToken } from '@/types/gameplay';
 
 import { useMovementTween } from '@/components/gameplay/animation/useMovementTween';
+import { usePastEvents } from '@/components/gameplay/effects/pastEvents';
 import {
   isTokenVisibleToViewer,
   useWitnessedEvents,
@@ -48,6 +49,7 @@ import {
   tokenTweenPath,
 } from './UnitTokenForType.metadata';
 import {
+  projectEvents,
   projectTokenEventState,
   projectTokenThermalState,
 } from './UnitTokenForType.projectors';
@@ -165,6 +167,20 @@ function KnownUnitToken({
         visibleToViewer,
       }),
     [token.unitId, events, witnessedEvents, visibleToViewer],
+  );
+  const isPast = usePastEvents();
+  const pastState = useMemo(
+    () =>
+      projectEvents(
+        token.unitId,
+        witnessedEvents?.filter(({ id }) => isPast(id)),
+        // Only counted, never drawn: a unit now in fog keeps its count for
+        // when it comes back into view.
+        { visibleToViewer: true },
+      ),
+    // Only what was past when the token mounted or its battle opened.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [isPast],
   );
   const thermalVisualState = useMemo(
     () =>
@@ -321,7 +337,7 @@ function KnownUnitToken({
       projectHex={projectHex}
       placeScale={shownAnimation ? undefined : place?.scale}
     >
-      {renderUnitTokenForType(renderToken, eventState)}
+      {renderUnitTokenForType(renderToken, eventState, pastState)}
     </UnitTokenWrapper>
   );
 }

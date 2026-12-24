@@ -15,3 +15,13 @@ remembered. Removing an ID on rewind cancels its pending and active effects.
 Stepping forward can then play it again. Changing the map or unit releases
 only that component's effects. A hidden token does not by itself move the
 cursor. Attack timing, hit-location flashes and debris use this same lifetime.
+
+Opening a battle plays nothing that was already in its log. The map keeps
+[the record of drawn events](pastEvents.ts), and tokens, wrecks and effects
+that mount later read it instead of trusting their own first render. An empty
+log is still loading: the first log with events is the past. In a replay the
+event at the cursor stays new, so opening in the middle plays that event.
+What arrives later plays, including events missed while disconnected.
+Lasting marks come from the whole log and show at once.
+
+An attack is drawn only while it plays.

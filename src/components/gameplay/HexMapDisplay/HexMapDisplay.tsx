@@ -1,6 +1,11 @@
 import React from 'react';
 
+import { DamagePlayheadContext } from '@/components/gameplay/DamageFloater';
 import { AttackEffectsLayer } from '@/components/gameplay/effects/AttackEffectsLayer';
+import {
+  DrawnLogContext,
+  useDrawnLog,
+} from '@/components/gameplay/effects/pastEvents';
 import { PersistentEffectsLayer } from '@/components/gameplay/effects/PersistentEffectsLayer';
 import { WaypointMarker } from '@/components/gameplay/overlays/WaypointLayer';
 import { TerrainSymbolDefs } from '@/components/gameplay/terrain/TerrainSymbolDefs';
@@ -46,7 +51,19 @@ import { useTabletopCursor } from './useTabletopCursor';
 
 export type { HexMapDisplayProps } from './HexMapDisplay.types';
 
+/** The map, with its record of the events it has already drawn. */
 export function HexMapDisplay(props: HexMapDisplayProps): React.ReactElement {
+  const playheadId = React.useContext(DamagePlayheadContext);
+  return (
+    <DrawnLogContext.Provider
+      value={useDrawnLog(props.mapId, props.events, playheadId)}
+    >
+      <HexMapBoard {...props} />
+    </DrawnLogContext.Provider>
+  );
+}
+
+function HexMapBoard(props: HexMapDisplayProps): React.ReactElement {
   const {
     className = '',
     friendlySide = GameSide.Player,

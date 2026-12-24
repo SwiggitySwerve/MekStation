@@ -43,6 +43,14 @@ type ILocationDestroyedPayload = H.ILocationDestroyedPayload;
 type IUnitDestroyedPayload = H.IUnitDestroyedPayload;
 type IUnitToken = H.IUnitToken;
 type PipLocationState = H.PipLocationState;
+/** A battle's log is never empty: what follows this event is news. */
+const battleStart = buildEvent(
+  'battle-start',
+  GameEventType.GameStarted,
+  { firstSide: GameSide.Player },
+  0,
+);
+
 describe('damage feedback battlefield integration', () => {
   beforeEach(() => {
     jest.useFakeTimers();
@@ -68,7 +76,7 @@ describe('damage feedback battlefield integration', () => {
       <HexMapDisplay
         radius={2}
         tokens={[mapToken]}
-        events={[]}
+        events={[battleStart]}
         selectedHex={null}
       />,
     );
@@ -86,7 +94,7 @@ describe('damage feedback battlefield integration', () => {
       <HexMapDisplay
         radius={2}
         tokens={[mapToken]}
-        events={[heavyHit]}
+        events={[battleStart, heavyHit]}
         selectedHex={null}
       />,
     );
@@ -116,16 +124,18 @@ describe('damage feedback battlefield integration', () => {
         locations: uniformBipedLocations('full'),
       },
     });
-    const events = [damageEvent] as const;
+    const events = [battleStart, damageEvent] as const;
 
-    render(
+    const map = (log: readonly IGameEvent[]) => (
       <HexMapDisplay
         radius={2}
         tokens={[mapToken]}
-        events={events}
+        events={log}
         selectedHex={null}
-      />,
+      />
     );
+    const { rerender } = render(map([battleStart]));
+    rerender(map(events));
 
     act(() => {
       jest.advanceTimersByTime(0);

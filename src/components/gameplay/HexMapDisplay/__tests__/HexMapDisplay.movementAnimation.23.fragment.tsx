@@ -78,7 +78,7 @@ describe('HexMapDisplay tactical visual layers', () => {
     });
   });
 
-  it('mounts attack and persistent damage effect layers from event history', () => {
+  it('mounts attack and persistent damage effect layers when a shot arrives', () => {
     const attacker = makeToken({
       unitId: 'attacker',
       position: { q: 0, r: 0 },
@@ -117,15 +117,22 @@ describe('HexMapDisplay tactical visual layers', () => {
       ),
     ];
 
-    render(
+    const map = (log: readonly IGameEvent[]) => (
       <HexMapDisplay
         mapId="map-1"
         radius={1}
         tokens={[attacker, target]}
-        events={events}
+        events={log}
         selectedHex={null}
-      />,
+      />
     );
+    const start = makeEvent(
+      GameEventType.GameStarted,
+      { firstSide: GameSide.Player },
+      0,
+    );
+    const { rerender } = render(map([start]));
+    rerender(map([start, ...events]));
 
     expect(screen.getByTestId('attack-effects-layer')).toBeInTheDocument();
     expect(

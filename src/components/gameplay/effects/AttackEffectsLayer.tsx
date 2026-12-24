@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 
 import type { IGameEvent, IUnitToken } from '@/types/gameplay';
 
@@ -74,6 +74,8 @@ export function AttackEffectsLayer({
     return visible;
   }, [witnessedEvents, viewerUnitIds]);
 
+  // An attack is drawn only while it plays.
+  const [playing, setPlaying] = useState<ReadonlySet<string>>(new Set());
   const startAttack = useCallback(
     (event: IGameEvent, schedule: ScheduleEffect) => {
       const entry = effectEvents.get(event);
@@ -102,7 +104,16 @@ export function AttackEffectsLayer({
         eventSequence: entry.event.sequence,
       });
 
-      const complete = () => completeAnimation(animationId);
+      setPlaying((ids) => new Set(ids).add(event.id));
+
+      const complete = () => {
+        completeAnimation(animationId);
+        setPlaying((ids) => {
+          const rest = new Set(ids);
+          rest.delete(event.id);
+          return rest;
+        });
+      };
       schedule(complete, durationMs);
       return complete;
     },
@@ -127,14 +138,17 @@ export function AttackEffectsLayer({
     >
       <AttackEffectStyles />
       <AttackEffectDefs />
-      {Array.from(effectEvents.values(), (entry) =>
-        renderAttackEvent(
-          entry,
-          tokenById,
-          reducedMotion,
-          resolveAttackEventEffect(entry.event),
-          hexCenter,
-        ),
+      {Array.from(
+        effectEvents.values(),
+        (entry) =>
+          playing.has(entry.event.id) &&
+          renderAttackEvent(
+            entry,
+            tokenById,
+            reducedMotion,
+            resolveAttackEventEffect(entry.event),
+            hexCenter,
+          ),
       )}
     </g>
   );
