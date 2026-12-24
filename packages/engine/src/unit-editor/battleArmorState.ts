@@ -13,6 +13,7 @@ import type { IBABreakdown } from '@/utils/construction/battlearmor/battleArmorB
 import { BattleArmorLocation } from '@/types/construction/UnitLocation';
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
+import { EquipmentCategory } from '@/types/equipment';
 import { SquadMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { BAArmorType } from '@/types/unit/BattleArmorInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
@@ -23,6 +24,7 @@ import {
   type IBattleArmorMountedEquipment,
 } from '@/types/unit/PersonnelInterfaces';
 import { deriveBattleArmorSuitMassFromState } from '@/utils/construction/battlearmor/suitMass';
+import { bareMountId } from '@/utils/construction/equipmentBV/sourceLookupAliases';
 import { composeUnitName } from '@/utils/unit/composeUnitName';
 import { generateUUID } from '@/utils/uuid';
 
@@ -44,7 +46,10 @@ export function createBattleArmorMountedEquipment(
   return {
     id: instanceId,
     sourceRow: null,
-    equipmentId: item.id,
+    equipmentId: bareMountId(
+      item.id,
+      item.category === EquipmentCategory.AMMUNITION,
+    ),
     name: item.name,
     location: resolvedLocation,
     isAPMount: false,

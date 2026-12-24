@@ -7,6 +7,10 @@
  */
 import { getEquipmentDependencyRevision } from '@/utils/construction/equipmentBV/catalogLoader';
 import { normalizeEquipmentId } from '@/utils/construction/equipmentBV/normalization';
+import { currentEquipmentId } from '@/utils/construction/equipmentBV/sourceLookupAliases';
+
+/** A repair's ammunition part: `ammo-<location>-<index>-<catalog ammo id>`. */
+export const BIN_PART = /^ammo-[a-z-]+?-\d+-(.+)$/;
 
 /** Mount markings on a slot text: how a part is fitted, not which part it is. */
 const MOUNT_MARKINGS = /\s*\((?:omnipod|armored|r|t)\)/gi;
@@ -29,7 +33,10 @@ export function partIdFor(name: string): string {
     normalizeEquipmentId(bare)
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-+|-+$/g, '') || 'part';
+      .replace(/^-+|-+$/g, '')
+      .replace(BIN_PART, (part: string, ammo: string) =>
+        part.replace(ammo, currentEquipmentId(ammo)),
+      ) || 'part';
   // The first lookup loads the catalog, which moves the revision.
   const revision = getEquipmentDependencyRevision();
   if (revision !== cachedRevision) {

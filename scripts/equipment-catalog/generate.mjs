@@ -111,12 +111,20 @@ export function generateEntries(java, gaps, facts, lookups, before, mappings) {
   const originalCatalog = new Map(before.map((entry) => [entry.id, entry]));
   const ids = new Set(originalCatalog.keys());
   const identities = new Map();
+  // The record that remains stands for a retired one, and keeps its own values.
+  const retired = new Set();
   for (const name of ordered) {
     assert(types.has(name), `Unregistered gap ${name}`);
     const id =
       routing.reroute[name] ??
       routing.canonicalIds[name] ??
       `${slug(name)}-registry`;
+    const kept = routing.retiredIds[facts[name]?.kind]?.[id];
+    if (originalCatalog.has(kept)) {
+      retired.add(name);
+      identities.set(name, kept);
+      continue;
+    }
     assert(id && !ids.has(id), `Catalog id collision: ${name} -> ${id}`);
     ids.add(id);
     identities.set(name, id);
@@ -236,7 +244,12 @@ export function generateEntries(java, gaps, facts, lookups, before, mappings) {
       }
     }
     entry.special = notes;
-    items.push({ kind: fact.kind, entry, internalName: name });
+    items.push({
+      kind: fact.kind,
+      entry,
+      internalName: name,
+      retired: retired.has(name),
+    });
     const gap = gaps.find((gap) => gap.java.internalName === name);
     const inputs =
       gap?.inputs?.map(({ id }) => {
@@ -427,8 +440,10 @@ function runGenerator() {
       ),
     );
   }
+  // Capital facts are keyed by id, so a remaining record takes its twin's.
+  const capitalFacts = generateCapitalBVFacts(result.items, before);
   result.items = retainNativeTechnologyReferences(
-    result.items,
+    result.items.filter((item) => !item.retired),
     documents,
     technologyFacts,
   );
@@ -495,7 +510,7 @@ function runGenerator() {
       originalItems(kind).filter((item) => kind !== 'weapons' || item.ranges)
         .length;
   }
-  write(capitalFactsUrl, generateCapitalBVFacts(result.items, before));
+  write(capitalFactsUrl, capitalFacts);
   const addedIds = new Set(result.items.map((item) => item.entry.id));
   const originalMappings = Object.fromEntries(
     Object.entries(mappings).filter(([, id]) => !addedIds.has(id)),
