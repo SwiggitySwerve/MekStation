@@ -152,7 +152,7 @@ async function makeSeatedHost(): Promise<{
       { playerId: 'pid_host', side: 'player' },
       { playerId: 'pid_guest', side: 'opponent' },
     ],
-    status: 'lobby',
+    status: 'active',
     createdAt: now,
     updatedAt: now,
     config: { mapRadius: 4, turnLimit: 5 },

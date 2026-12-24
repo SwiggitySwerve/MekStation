@@ -133,6 +133,27 @@ describe('lobby presence', () => {
     await lobby.host.closeMatch();
   });
 
+  it('takes no battle order before the launch', async () => {
+    const lobby = await open();
+    const events = (await lobby.store.getEvents(MATCH_ID)).length;
+    const replies = await lobby.host.handleIntent(
+      {
+        kind: 'Intent',
+        matchId: MATCH_ID,
+        ts: nowIso(),
+        playerId: 'pid_friend',
+        intent: { kind: 'AdvancePhase' },
+      },
+      'connection-friend',
+      'pid_friend',
+    );
+    expect(replies).toEqual([
+      expect.objectContaining({ kind: 'Error', code: 'INVALID_INTENT' }),
+    ]);
+    expect(await lobby.store.getEvents(MATCH_ID)).toHaveLength(events);
+    await lobby.host.closeMatch();
+  });
+
   it('refuses to launch for a player who is gone, says why, and launches when they are back', async () => {
     const lobby = await open();
     const seats = (await lobby.store.getMatchMeta(MATCH_ID)).seats ?? [];
