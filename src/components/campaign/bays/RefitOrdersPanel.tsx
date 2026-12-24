@@ -9,6 +9,7 @@ import { refitClassLabel } from '@/lib/campaign/refit/refitClass';
 import {
   getConflictingRefitUnitIds,
   getOpenRefitOrders,
+  hasRefitWorkStarted,
 } from '@/lib/campaign/refit/refitPipeline';
 import { formatCBills } from '@/types/campaign/Money';
 
@@ -36,10 +37,11 @@ type CancellationState =
 
 /** What cancelling the order returns, in words. */
 function whatComesBack(
-  { price, storedParts, hoursCompleted }: IRefitOrder,
+  order: IRefitOrder,
   refundOf: RefitOrdersPanelProps['refundOf'],
 ): string {
-  if (hoursCompleted > 0) return 'No refund: work has started.';
+  const { price, storedParts } = order;
+  if (hasRefitWorkStarted(order)) return 'No refund: work has started.';
   const money = price ? `Refund: ${formatCBills(refundOf(price))}` : '';
   if (!storedParts) return money;
   return money
@@ -174,6 +176,12 @@ export function RefitOrdersPanel({
                 </>
               }
             >
+              {order.failedCheck && (
+                <p className="text-text-theme-primary mt-1 text-sm">
+                  The technician’s roll failed, so the work started over. It
+                  needs no second roll.
+                </p>
+              )}
               {conflicts.has(order.unitId) && (
                 <p className="text-text-theme-primary mt-1 text-sm">
                   Multiple open refits pause this unit until only one remains.

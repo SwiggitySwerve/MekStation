@@ -9,7 +9,11 @@ import {
   type LogKind,
   LogMoney,
 } from '@/components/ui/LogKind';
-import { displayPartNames } from '@/lib/campaign/repair/partDisplayName';
+import {
+  displayPartNames,
+  withUnitNames,
+} from '@/lib/campaign/repair/partDisplayName';
+import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { withWholeCBills } from '@/types/campaign/Money';
 
 import { campaignLogLine, type ICampaignLogPart } from './campaignLogLine';
@@ -63,6 +67,13 @@ export function CampaignLogWords({
   );
 }
 
+/** A stored message with units and parts by name and money in whole C-bills. */
+export function useReadableMessage(): (message: string) => string {
+  const units = useCampaignRosterStore((state) => state.units);
+  return (message) =>
+    displayPartNames(withWholeCBills(withUnitNames(message, units)));
+}
+
 /** One entry of the campaign log, wherever it is listed. */
 export function CampaignLogRow({
   entry,
@@ -73,7 +84,7 @@ export function CampaignLogRow({
   React.ComponentProps<typeof KindLogRow>,
   'kind' | 'word' | 'text' | 'title'
 >): React.ReactElement {
-  const message = displayPartNames(withWholeCBills(entry.message));
+  const message = useReadableMessage()(entry.message);
   const { kind, parts, outcome } = campaignLogLine(entry.category, message);
   return (
     <KindLogRow

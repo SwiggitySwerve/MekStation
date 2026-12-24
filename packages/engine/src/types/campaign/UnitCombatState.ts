@@ -76,6 +76,8 @@ export interface IUnitCombatState {
    * fight is written off, as every destroyed unit was in older saves.
    */
   readonly wreckRecovered?: true;
+  /** True for a wreck left on a field the enemy held. Rules: repair/RULES.md. */
+  readonly leftOnField?: true;
   /** Match id of the most recent applied outcome (null if untouched). */
   readonly lastCombatOutcomeId: string | null;
   /** ISO-8601 timestamp of last update (null if untouched). */

@@ -116,7 +116,7 @@ export interface IMaintenanceCheckResult {
   readonly quality: PartQuality;
 }
 
-function twoDice(random: () => number): number {
+export function twoDice(random: () => number): number {
   const die = (): number => Math.floor(random() * 6) + 1;
   return die() + die();
 }

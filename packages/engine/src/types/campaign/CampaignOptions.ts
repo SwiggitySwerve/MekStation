@@ -300,6 +300,8 @@ export interface ICampaignOptions
 
   readonly trackFactionStanding: boolean;
   readonly regardChangeMultiplier: number;
+  /** Outlawed, the company may not travel through; absent means on. */
+  readonly standingClosesSystems?: boolean;
 
   readonly autoAwardConfig?: IAutoAwardConfig;
 

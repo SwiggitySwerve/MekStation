@@ -33,8 +33,13 @@ import { Button, buttonClasses } from '@/components/ui/Button';
 import { LoadingState } from '@/components/ui/LoadingState';
 import { Notice } from '@/components/ui/Notice';
 import { PageError } from '@/components/ui/PageLayout';
-import { loadPilotVaultFor } from '@/lib/campaign/processors/pilotVaultReadiness';
+import {
+  loadPilotVaultFor,
+  writesPilotVault,
+} from '@/lib/campaign/processors/pilotVaultReadiness';
 import { applyPostBattle } from '@/lib/campaign/processors/postBattleProcessor';
+import { previewBattleSettlement } from '@/lib/campaign/processors/previewBattleSettlement';
+import { loadWreckDesigns } from '@/lib/campaign/salvage/wreckDesigns';
 import { isOutcomeApplied } from '@/stores/campaign/campaignBattleOutcomeState';
 import { emitBattleActivityEntries } from '@/stores/campaign/campaignDayActivity';
 import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
@@ -50,10 +55,12 @@ import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 export interface PostBattleReviewScreenProps {
   /** Hand-off shape from the engine. */
   readonly outcome: ICombatOutcome;
-  /** The salvage report; null while the campaign has not worked it out. */
+  /** The salvage report, recorded or previewed; null when there is none. */
   readonly salvageReport?: ISalvageReport | null;
-  /** Repair tickets; null while the campaign has not worked them out. */
+  /** This battle's repair tickets; null when they could not be worked out. */
   readonly repairTickets?: readonly IRepairTicket[] | null;
+  /** Shown above the panels while their figures are a preview. */
+  readonly previewNote?: string | null;
   /** Resolved contract metadata for the contract panel. */
   readonly contractName?: string | null;
   readonly employerName?: string | null;
@@ -88,6 +95,7 @@ export function PostBattleReviewScreen({
   outcome,
   salvageReport = null,
   repairTickets = null,
+  previewNote = null,
   contractName = null,
   employerName = null,
   pilotNames = {},
@@ -111,6 +119,15 @@ export function PostBattleReviewScreen({
           playerSide={playerSide}
           contractName={contractName}
         />
+
+        {previewNote && (
+          <p
+            className="text-text-theme-secondary mb-4 text-sm"
+            data-testid="settlement-preview-note"
+          >
+            {previewNote}
+          </p>
+        )}
 
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
           <CasualtyPanel outcome={outcome} playerSide={playerSide} />
@@ -234,6 +251,17 @@ export default function PostBattleReviewPage(): React.ReactElement {
     if (!isClient) return null;
     return findPendingOutcome(store, matchId);
   }, [isClient, store, matchId]);
+
+  // Salvage names and prices wrecks from designs that load asynchronously, so
+  // its preview waits for them, as the day advance does.
+  const [designsReadyFor, setDesignsReadyFor] = useState<string | null>(null);
+  useEffect(() => {
+    if (!outcome) return;
+    const ready = () => setDesignsReadyFor(outcome.matchId);
+    const load = loadWreckDesigns([outcome]);
+    if (load) void load.then(ready);
+    else ready();
+  }, [outcome]);
 
   const [isApplying, setIsApplying] = useState(false);
   const [applied, setApplied] = useState(false);
@@ -402,10 +430,32 @@ export default function PostBattleReviewPage(): React.ReactElement {
     outcome.matchId,
   );
 
+  // What the campaign has recorded for this battle wins; until it has any, the
+  // day's own steps are previewed on the campaign as it is.
   const campaign = store.getState().campaign;
-  const tickets = campaign?.repairQueue?.filter(
-    (ticket) => ticket.matchId === outcome.matchId,
-  );
+  const recordedReport = campaign?.salvageReports?.[outcome.matchId];
+  const recordedTickets =
+    campaign?.repairQueue?.filter(
+      (ticket) => ticket.matchId === outcome.matchId,
+    ) ?? [];
+  const recorded = recordedReport !== undefined || recordedTickets.length > 0;
+  const preview =
+    campaign && !recorded
+      ? previewBattleSettlement({
+          campaign,
+          outcome,
+          roster: useCampaignRosterStore.getState().pilots,
+          pilots: campaignDayStores.vault.getState().pilots,
+          nowIso: new Date().toISOString(),
+          writesVault: writesPilotVault(campaign),
+        })
+      : null;
+  const previewReport =
+    designsReadyFor === outcome.matchId ? preview?.salvageReport : null;
+  const previewNote =
+    campaign?.coopSession?.mode === 'guest'
+      ? "This is a preview: the host's campaign decides the final salvage and repairs."
+      : 'This is a preview: salvage and repairs can still change before the campaign day advances.';
 
   return (
     <>
@@ -415,8 +465,11 @@ export default function PostBattleReviewPage(): React.ReactElement {
       <PostBattleReviewScreen
         outcome={outcome}
         playerSide={GameSide.Player}
-        salvageReport={campaign?.salvageReports?.[outcome.matchId]}
-        repairTickets={tickets?.length ? tickets : null}
+        salvageReport={recordedReport ?? previewReport}
+        repairTickets={
+          recorded ? recordedTickets : (preview?.repairTickets ?? null)
+        }
+        previewNote={preview ? previewNote : null}
         contractName={
           outcome.contractId
             ? campaign?.missions.get(outcome.contractId)?.name
