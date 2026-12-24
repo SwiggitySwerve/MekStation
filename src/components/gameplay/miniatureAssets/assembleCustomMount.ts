@@ -255,17 +255,18 @@ function assignSeats(
     const extras = fallback
       ? [...aft, ...extraPoints(HardpointFacing.FRONT)]
       : extraPoints(facing);
-    // A rack on a spare gun bore hangs off the end of the arm. Where the arm
-    // has a point beside or on top of it, the rack lies there instead.
+    // A rack in front of a gun bore or a plain plate juts out by its whole
+    // length. Where the armor has a point beside or on top of it, the rack
+    // lies there instead.
     const beside = isLauncherStyle(style)
       ? extras.filter((s) => s.extraPoint?.side && holds(s, style, sizing))
       : [];
-    const ranked = (
-      fallback
-        ? ordinary.filter((s) => s.facing === HardpointFacing.FRONT)
-        : own
-    )
-      .concat(beside)
+    const ranked = beside
+      .concat(
+        fallback
+          ? ordinary.filter((s) => s.facing === HardpointFacing.FRONT)
+          : own,
+      )
       .map((seat) => ({ seat, priority: socketPriority(seat, style) }))
       .sort((a, b) => a.priority - b.priority);
     const seat = ranked[0]?.seat ?? extras[0];
@@ -309,10 +310,14 @@ function assignSeats(
   const priority = ({ ranked }: (typeof requests)[number]) =>
     (ranked.find(({ seat }) => !used.has(seat)) ?? ranked[0])?.priority ?? 0;
   // Of two racks on one arm the taller lies on top, where none is above it.
-  const rise = ({ ranked, style }: (typeof requests)[number]) =>
-    ranked.some(({ seat }) => seat.extraPoint)
-      ? gunExtents(style, MountLevel.Studio, sizing).height
-      : 0;
+  // Where only one can lie on the armor it is the taller, so that the one in
+  // front of the plate does not cover its tubes.
+  const rise = ({ ranked, style }: (typeof requests)[number]) => {
+    const places = ranked.filter(({ seat }) => seat.extraPoint).length;
+    if (!places) return 0;
+    const { height } = gunExtents(style, MountLevel.Studio, sizing);
+    return places > 1 ? height : -height;
+  };
   const overflow: typeof requests = [];
   for (const request of pending.sort(
     (a, b) => priority(a) - priority(b) || rise(a) - rise(b),
