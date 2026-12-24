@@ -57,6 +57,10 @@ function distinctPoints(points: readonly IPoint[]): readonly IPoint[] {
  * hex corner, so it clears miniature bases on both hexes of the leg. */
 const LOCK_OFFSET = HEX_SIZE * 0.62;
 
+/** Sideways reach of the backwards mark, which unit tokens would cover nearer
+ * the leg. */
+const BACKWARD_OFFSET = HEX_SIZE * 0.95;
+
 /** The dash of a leg walked backwards, in world units at 1:1. */
 const BACKWARD_DASH = [6, 6] as const;
 
@@ -268,8 +272,8 @@ function GroundArrow({
         ))}
       {legs.map(({ a, b }, i) => {
         if (!backward.has(i + 1)) return null;
-        // Beside the leg, on the side away from the padlock.
-        const off = (HEX_SIZE * 0.3) / (Math.hypot(b.x - a.x, b.y - a.y) || 1);
+        // On the side away from the padlock.
+        const off = BACKWARD_OFFSET / (Math.hypot(b.x - a.x, b.y - a.y) || 1);
         const at = {
           x: (a.x + b.x) / 2 - off * (b.y - a.y),
           y: (a.y + b.y) / 2 + off * (b.x - a.x),
