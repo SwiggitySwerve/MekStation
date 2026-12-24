@@ -21,6 +21,9 @@ use its predicates instead of repeating status classifications.
 - Battles from before the refit still open with the design they were fought
   with. The server keeps the replaced built-in copy and gives it out only for
   the digest the battle recorded; a battle holds its own custom designs.
+- A refit can finish while the unit's battle is still open. Its hits then
+  follow the parts through every refit since the launch
+  (`refitsToCarryHitsThrough`), by the same rule as damage from before.
 - Orders from before designs were recorded cannot be finished without guessing
   weapons and armor placement. The day step cancels them with a warning.
 - Work is paid for when it is ordered, in the same campaign change, at the

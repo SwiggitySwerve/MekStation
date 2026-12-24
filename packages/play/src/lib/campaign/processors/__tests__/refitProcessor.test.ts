@@ -297,3 +297,13 @@ describe('refitProcessor', () => {
     ]);
   });
 });
+
+it('records the day a refit finished, and nothing while it runs', () => {
+  const orders = (hoursCompleted: number) =>
+    refitProcessor.process(
+      makeCampaign([makeOrder({ hoursCompleted })]),
+      TEST_DATE,
+    ).campaign.refitOrders;
+  expect(orders(8)?.[0]?.completedOn).toBe(TEST_DATE.toISOString());
+  expect(orders(0)?.[0]?.completedOn).toBeUndefined();
+});
