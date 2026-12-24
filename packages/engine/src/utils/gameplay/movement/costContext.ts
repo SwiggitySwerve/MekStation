@@ -133,9 +133,12 @@ function firstHexMaxMP(
   movementType: MovementType,
   capability: IMovementCapability,
 ): Pick<IMovementCostContext, 'firstHexMaxMP'> {
+  // Artillery platoons pay for turns, and mechanized ones have no infantry
+  // terrain profile, so no one of these marks every platoon and squad.
   const infantry =
     capability.turnsAreFree === true ||
-    capability.movementTerrainProfile === 'infantry';
+    capability.movementTerrainProfile === 'infantry' ||
+    capability.pavementRoadBonusProfile === 'tacops_infantry';
   if (!infantry || movementType !== MovementType.Walk) return {};
   const budget =
     landBudgetFor(movementType, capability).landBudget ??

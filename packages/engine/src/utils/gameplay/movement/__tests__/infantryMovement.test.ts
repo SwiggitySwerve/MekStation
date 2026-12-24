@@ -41,6 +41,7 @@ const TRACKED =
   'infantry/bridge-builder-engineers-take-the-time-iii-chi;-forty-eighth-division.json';
 const WHEELED = 'infantry/clan-mechanized-wheeled-point-laser-advanced.json';
 const HOVER = 'infantry/clan-mechanized-hover-point-er-laser-advanced.json';
+const ARTILLERY = 'infantry/clan-field-artillery-point-tracked-thumper.json';
 const SCUBA = 'infantry/frogmen-blue-water-marine-response-teams-frogmen.json';
 const SQUAD = 'battlearmor/Djinn Battle Armor (Sqd4).json';
 
@@ -171,6 +172,20 @@ describe('a platoon with 1 MP', () => {
     ).filter((hex) => hex.reachable);
     expect(reachable.length).toBe(6);
   });
+});
+
+it('gives a tracked artillery platoon with 1 MP the hex it faces', () => {
+  const { unit, capability } = platoon(ARTILLERY);
+  expect(capability.walkMP).toBe(1);
+  const result = validateCommittedMovement({
+    unit: { ...unit, facing: Facing.Southeast },
+    capability,
+    grid: board([[EAST, [[TerrainType.Rough, 1]], 1]]),
+    to: EAST,
+    facing: Facing.Southeast,
+    movementType: MovementType.Walk,
+  });
+  expect([result.valid, result.mpCost]).toEqual([true, 1]);
 });
 
 it('lets 3 MP infantry walk one hex of 4 MP, but not after another hex', () => {
