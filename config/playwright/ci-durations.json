@@ -59,6 +59,7 @@
     "playtest-subsystem-contracts.spec.ts": 1134,
     "saved-custom-combat-launch.spec.ts": 3662,
     "saved-custom-combat.spec.ts": 1521,
+    "saved-family-quick-game.spec.ts": 5000,
     "scenario-packs/__tests__/manifest.guard.spec.ts": 9,
     "scenario-packs/combat-midbattle.parity.spec.ts": 1479,
     "scenario-packs/coop-guest-proposal.parity.spec.ts": 1313,

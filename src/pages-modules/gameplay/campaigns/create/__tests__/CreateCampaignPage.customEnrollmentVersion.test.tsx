@@ -31,7 +31,7 @@ jest.mock('@/services/units/listCampaignSavedDesigns', () => ({
 
 import CreateCampaignPage from '@/pages-modules/gameplay/campaigns/create/CreateCampaignPage';
 import { listCampaignSavedDesigns } from '@/services/units/listCampaignSavedDesigns';
-import { validateSavedBattleMechIndex } from '@/services/units/savedDesignIndex';
+import { validateSavedDesignIndex } from '@/services/units/savedDesignIndex';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import {
@@ -141,17 +141,20 @@ function submitInput(
 
 describe('saved design index keeps unprovable versions visible but unpinned', () => {
   it('reports no version instead of defaulting to 1, and keeps explicit v1/v2', () => {
-    const { options, rejected } = validateSavedBattleMechIndex([
-      row('missing'),
-      row('zero', 0),
-      row('negative', -2),
-      row('fraction', 1.5),
-      row('string', '2'),
-      row('nan', Number.NaN),
-      row('unsafe', Number.MAX_SAFE_INTEGER + 1),
-      row('v1', 1),
-      row('v2', 2),
-    ]);
+    const { options, rejected } = validateSavedDesignIndex(
+      [
+        row('missing'),
+        row('zero', 0),
+        row('negative', -2),
+        row('fraction', 1.5),
+        row('string', '2'),
+        row('nan', Number.NaN),
+        row('unsafe', Number.MAX_SAFE_INTEGER + 1),
+        row('v1', 1),
+        row('v2', 2),
+      ],
+      true,
+    );
     expect(rejected).toEqual([]);
     expect(
       options.map((option) => [option.id, option.currentVersion ?? null]),

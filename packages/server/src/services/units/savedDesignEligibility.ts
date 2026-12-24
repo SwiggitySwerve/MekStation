@@ -13,7 +13,10 @@ import type { ICustomUnitRecord } from '@/types/persistence/UnitPersistence';
  */
 import { soloEnrollmentDesignRefusal } from '@/lib/campaign/authority/soloEnrollment';
 import { isCustomCombatReference } from '@/services/units/customCombatDefinition';
-import { readServerCustomCombatDefinition } from '@/services/units/serverCustomCombatDefinition';
+import {
+  customCombatBattleRefusal,
+  readServerCustomCombatDefinition,
+} from '@/services/units/serverCustomCombatDefinition';
 import {
   customCombatSnapshotFamily,
   recordedCustomCombatSnapshotSchema,
@@ -58,12 +61,19 @@ export function readSavedDesignEligibility(
     typeof data?.unitType === 'string' ? data.unitType : record.unitType;
   const name = `${record.chassis} ${record.variant}`;
   const snapshot = readServerCustomCombatDefinition(record.id);
-  const combat: ISavedDesignVerdict = snapshot
-    ? {
-        eligible: true,
-        message: 'The combat engine accepts this design.',
-      }
-    : combatRefusal(data, unitType);
+  const battleRefusal = snapshot && customCombatBattleRefusal(snapshot);
+  const combat: ISavedDesignVerdict = !snapshot
+    ? combatRefusal(data, unitType)
+    : battleRefusal
+      ? refused(
+          SavedDesignEligibilityReason.SIX_ARMOR_SIDES,
+          battleRefusal,
+          'Make the vehicle light enough for four armor sides and save it.',
+        )
+      : {
+          eligible: true,
+          message: 'The combat engine accepts this design.',
+        };
   return {
     designId: record.id,
     name,
