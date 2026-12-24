@@ -5,13 +5,15 @@ import type { ViewMode } from '@/pages-modules/shared/pageHelpers';
 import type { ISharedItem } from '@/services/vault/sharedItems';
 
 import { runFinishLoadingOperation } from '@/components/common/runUiOperation';
-import { CountChip } from '@/components/shared/CountChip';
 import {
   Button,
+  ConfirmDialog,
   EmptyState,
   PageError,
   PageLayout,
   LoadingState,
+  TabPanel,
+  Tabs,
 } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { DesignHandOverNote } from '@/components/vault/DesignHandOverNote';
@@ -25,13 +27,6 @@ import {
 import { SharedItemCard } from '@/pages-modules/shared/SharedItemCard';
 import { logger } from '@/utils/logger';
 
-/** Sync states counted above the list, each with its dot colour. */
-const SYNC_COUNTS = [
-  { status: 'synced', word: 'synced', dot: 'bg-emerald-500' },
-  { status: 'pending', word: 'pending', dot: 'bg-amber-500' },
-  { status: 'conflict', word: 'conflicts', dot: 'bg-red-500' },
-] as const;
-
 export default function SharedPage(): React.ReactElement {
   const [sharedWithMe, setSharedWithMe] = useState<ISharedItem[]>([]);
   const [mySharedItems, setMySharedItems] = useState<ISharedItem[]>([]);
@@ -39,7 +34,7 @@ export default function SharedPage(): React.ReactElement {
   const [error, setError] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<ViewMode>('received');
   const [processingId, setProcessingId] = useState<string | null>(null);
-  const [revokeConfirmId, setRevokeConfirmId] = useState<string | null>(null);
+  const [revoking, setRevoking] = useState<ISharedItem | null>(null);
   const [isSyncing, setIsSyncing] = useState(false);
 
   const fetchSharedItems = useCallback(async () => {
@@ -84,7 +79,7 @@ export default function SharedPage(): React.ReactElement {
       } else {
         setMySharedItems((prev) => withoutSharedItem(prev, item.id));
       }
-      setRevokeConfirmId(null);
+      setRevoking(null);
     } catch (err) {
       logger.error('Failed to revoke:', err);
     } finally {
@@ -117,7 +112,7 @@ export default function SharedPage(): React.ReactElement {
 
       <PageLayout
         title="Shared Items"
-        subtitle="View items shared with you and manage your shared content"
+        subtitle="What others shared with you, and what you shared."
         maxWidth="wide"
         backLink={{ href: '/', label: 'Home' }}
         headerContent={
@@ -132,85 +127,47 @@ export default function SharedPage(): React.ReactElement {
           </Button>
         }
       >
-        <div className="mb-6 flex gap-2">
-          <Button
-            variant={viewMode === 'received' ? 'primary' : 'secondary'}
-            onClick={() => setViewMode('received')}
-            leftIcon={<AppIcon name="inbox" size="inline" />}
-            className={
-              viewMode === 'received'
-                ? 'enabled:bg-cyan-600 enabled:hover:bg-cyan-500'
-                : ''
-            }
-          >
-            Shared with Me
-            {sharedWithMe.length > 0 && (
-              <span className="ml-2 rounded bg-white/20 px-1.5 py-0.5 text-xs">
-                {sharedWithMe.length}
-              </span>
-            )}
-          </Button>
-          <Button
-            variant={viewMode === 'shared' ? 'primary' : 'secondary'}
-            onClick={() => setViewMode('shared')}
-            leftIcon={<AppIcon name="share" size="inline" />}
-            className={
-              viewMode === 'shared'
-                ? 'enabled:bg-violet-600 enabled:hover:bg-violet-500'
-                : ''
-            }
-          >
-            My Shared Items
-            {mySharedItems.length > 0 && (
-              <span className="ml-2 rounded bg-white/20 px-1.5 py-0.5 text-xs">
-                {mySharedItems.length}
-              </span>
-            )}
-          </Button>
-        </div>
+        <Tabs
+          idBase="shared"
+          label="Shared Items"
+          tabs={[
+            {
+              id: 'received',
+              label: 'Shared with Me',
+              icon: 'inbox',
+              count: sharedWithMe.length || undefined,
+            },
+            {
+              id: 'shared',
+              label: 'My Shared Items',
+              icon: 'share',
+              count: mySharedItems.length || undefined,
+            },
+          ]}
+          active={viewMode}
+          onChange={setViewMode}
+          className="mb-6"
+        />
 
-        <DesignHandOverNote />
+        <TabPanel idBase="shared" active={viewMode}>
+          <DesignHandOverNote />
 
-        {currentItems.length === 0 ? (
-          <EmptyState
-            icon={
-              <AppIcon
-                name={viewMode === 'received' ? 'inbox' : 'share'}
-                className="text-text-theme-muted"
-                size="hero"
-              />
-            }
-            title={
-              viewMode === 'received'
-                ? 'Nothing shared with you yet'
-                : "You haven't shared anything yet"
-            }
-            message={
-              viewMode === 'received'
-                ? 'Nothing has been shared with this vault.'
-                : 'This vault has not shared anything.'
-            }
-          />
-        ) : (
-          <>
-            <div className="mb-6 flex flex-wrap gap-4">
-              {SYNC_COUNTS.map(({ status, word, dot }) => {
-                const count = currentItems.filter(
-                  (item) => item.syncStatus === status,
-                ).length;
-                // Conflicts show only when there are some.
-                if (status === 'conflict' && count === 0) return null;
-                return (
-                  <CountChip
-                    key={status}
-                    mark={<div className={`h-2 w-2 rounded-full ${dot}`} />}
-                    count={count}
-                    word={word}
-                  />
-                );
-              })}
-            </div>
-
+          {currentItems.length === 0 ? (
+            <EmptyState
+              icon={
+                <AppIcon
+                  name={viewMode === 'received' ? 'inbox' : 'share'}
+                  className="text-text-theme-muted"
+                  size="hero"
+                />
+              }
+              title={
+                viewMode === 'received'
+                  ? 'Nothing shared with you yet'
+                  : "You haven't shared anything yet"
+              }
+            />
+          ) : (
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
               {currentItems.map((item) => (
                 <SharedItemCard
@@ -218,16 +175,31 @@ export default function SharedPage(): React.ReactElement {
                   item={item}
                   viewMode={viewMode}
                   isProcessing={processingId === item.id}
-                  showRevokeConfirm={revokeConfirmId === item.id}
                   onView={() => handleView(item)}
-                  onRevoke={() => setRevokeConfirmId(item.id)}
-                  onConfirmRevoke={() => handleRevoke(item)}
-                  onCancelRevoke={() => setRevokeConfirmId(null)}
+                  onRevoke={() => setRevoking(item)}
                 />
               ))}
             </div>
-          </>
-        )}
+          )}
+        </TabPanel>
+
+        <ConfirmDialog
+          isOpen={revoking !== null}
+          title={
+            viewMode === 'received' ? 'Remove from Library?' : 'Revoke Sharing?'
+          }
+          confirmLabel={viewMode === 'received' ? 'Remove' : 'Revoke Sharing'}
+          busy={processingId !== null}
+          onCancel={() => setRevoking(null)}
+          onConfirm={() => {
+            if (revoking) void handleRevoke(revoking);
+          }}
+        >
+          {viewMode === 'received'
+            ? `${revoking?.name} is removed from your library.`
+            : `The people you shared ${revoking?.name} with lose it.`}{' '}
+          This cannot be undone.
+        </ConfirmDialog>
       </PageLayout>
     </>
   );

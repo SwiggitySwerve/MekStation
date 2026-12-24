@@ -37,6 +37,8 @@ export function EditIdentityModal({
   const [callsign, setCallsign] = useState(pilot.callsign || '');
   const [affiliation, setAffiliation] = useState(pilot.affiliation || '');
   const formId = useId();
+  const reasonId = useId();
+  const hasName = !!name.trim();
 
   // Reset form when pilot changes
   useEffect(() => {
@@ -67,6 +69,11 @@ export function EditIdentityModal({
       className="max-w-md"
       footer={
         <>
+          {!hasName && (
+            <p id={reasonId} className="text-text-theme-secondary text-xs">
+              Enter a name to save.
+            </p>
+          )}
           <Button variant="ghost" onClick={onCancel} disabled={isSaving}>
             Cancel
           </Button>
@@ -75,7 +82,8 @@ export function EditIdentityModal({
             form={formId}
             variant="primary"
             isLoading={isSaving}
-            disabled={!name.trim()}
+            disabled={!hasName}
+            aria-describedby={hasName ? undefined : reasonId}
           >
             Save Changes
           </Button>

@@ -9,7 +9,7 @@ import { UnitBatchImportList } from './UnitBatchImportList';
 import { canRename, useUnitBatchImport } from './useUnitBatchImport';
 import { useUnitImport } from './useUnitImport';
 
-/** Sent when a unit was imported outside the Custom Units page. */
+/** Sent when a unit was imported outside the My Units page. */
 export const UNIT_IMPORTED_EVENT = 'mekstation:unit-imported';
 
 /**
@@ -87,6 +87,12 @@ export function UnitImportDialog({
   const constructionWarnings = success ? state.constructionWarnings : undefined;
   const needsReview = Boolean(constructionWarnings?.length);
   const noticesId = useId();
+  const blocked =
+    state.status === 'idle'
+      ? 'Choose a file to import.'
+      : state.status === 'conflict' && !canSubmit
+        ? 'Enter a new variant name.'
+        : undefined;
   const readyCount =
     batch.lines?.filter((line) => line.status === 'ready').length ?? 0;
   const renameable = batch.lines?.some(canRename) ?? false;
@@ -100,13 +106,22 @@ export function UnitImportDialog({
       footer={
         batch.active ? (
           <>
-            <Button onClick={close} variant="secondary">
+            <Button onClick={close} variant="ghost">
               {batch.running
                 ? 'Stop And Close'
                 : batch.started && readyCount === 0
                   ? 'Done'
                   : 'Cancel'}
             </Button>
+            {renameable && !batch.running && (
+              <Button
+                type="button"
+                variant={readyCount > 0 ? 'secondary' : 'primary'}
+                onClick={() => void batch.renameAll()}
+              >
+                Rename And Import All
+              </Button>
+            )}
             {(readyCount > 0 || batch.running) && (
               <Button
                 type="submit"
@@ -119,25 +134,27 @@ export function UnitImportDialog({
                   : `Import ${readyCount} ${readyCount === 1 ? 'Unit' : 'Units'}`}
               </Button>
             )}
-            {renameable && !batch.running && (
-              <Button
-                type="button"
-                variant="primary"
-                onClick={() => void batch.renameAll()}
-              >
-                Rename And Import All
-              </Button>
-            )}
           </>
         ) : (
           <>
-            <Button onClick={close} variant="secondary">
+            {blocked && (
+              <p
+                id={`${noticesId}-blocked`}
+                className="text-text-theme-secondary mr-auto text-sm"
+              >
+                {blocked}
+              </p>
+            )}
+            <Button onClick={close} variant={success ? 'primary' : 'ghost'}>
               {success ? 'Done' : 'Cancel'}
             </Button>
-            {!success && (
+            {/* A file that could not be read has nothing to retry. */}
+            {!success && !(state.status === 'error' && !state.selection) && (
               <Button
                 type="submit"
                 form="unit-import"
+                variant="primary"
+                aria-describedby={blocked ? `${noticesId}-blocked` : undefined}
                 disabled={!canSubmit || busy}
                 isLoading={busy}
               >
@@ -179,7 +196,7 @@ export function UnitImportDialog({
           <Input
             key={fileInputKey}
             id={fileInputId}
-            label="Unit file"
+            label="Unit File"
             type="file"
             accept=".json,.mtf,.blk"
             multiple
@@ -194,7 +211,7 @@ export function UnitImportDialog({
           <>
             <Notice className="whitespace-pre-wrap">{state.message}</Notice>
             <Button type="button" onClick={restart}>
-              Choose another file
+              Choose Another File
             </Button>
           </>
         )}
@@ -202,12 +219,12 @@ export function UnitImportDialog({
           <>
             <Notice>{state.message}</Notice>
             <Input
-              label="New variant"
+              label="New Variant"
               value={variant ?? state.suggestion}
               onChange={(event) => setVariant(event.target.value)}
             />
             <Button type="button" onClick={restart}>
-              Choose another file
+              Choose Another File
             </Button>
           </>
         )}
@@ -224,7 +241,7 @@ export function UnitImportDialog({
             className="space-y-2"
           >
             <h3 id={`${noticesId}-construction`} className="font-semibold">
-              Construction issues
+              Construction Issues
             </h3>
             <ul className="list-disc space-y-1 pl-5">
               {constructionWarnings!.map((warning, index) => (
@@ -237,7 +254,7 @@ export function UnitImportDialog({
               href={`/units/${encodeURIComponent(state.id)}`}
               className="text-accent inline-block underline"
             >
-              Review saved unit
+              Review Saved Unit
             </Link>
           </section>
         )}
@@ -248,7 +265,7 @@ export function UnitImportDialog({
           >
             {needsReview && (
               <h3 id={`${noticesId}-notes`} className="font-semibold">
-                Import notes
+                Import Notes
               </h3>
             )}
             {warnings.map((warning, index) => (

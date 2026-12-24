@@ -1,9 +1,4 @@
-/**
- * Shared components and types for the Settings page.
- *
- * Contains section navigation, collapsible wrappers, and
- * the AccentColorPicker and UIThemePicker.
- */
+/** The choice controls of the Settings page. */
 
 import React from 'react';
 
@@ -13,126 +8,37 @@ import {
   UITheme,
 } from '@/stores/useAppearanceStore';
 
-export type { SectionId } from './SettingsShared.constants';
-export { isValidSectionId } from './SettingsShared.constants';
+import { UI_THEME_INFO } from './SettingsShared.constants';
 
-import { AppIcon } from '@/components/ui/AppIcon';
-
-import type { SectionId } from './SettingsShared.constants';
-
-import { SECTIONS, UI_THEME_INFO } from './SettingsShared.constants';
-
-/**
- * Common props passed to each settings section sub-component
- */
-export interface SettingsSectionProps {
-  isExpanded: boolean;
-  onToggle: () => void;
-  onRef: (el: HTMLDivElement | null) => void;
-}
-
-/**
- * Quick navigation tags using URL hash anchors
- */
-export function QuickNavigation({
-  activeSection,
-  onNavigate,
-}: {
-  activeSection: SectionId | null;
-  onNavigate: (sectionId: SectionId) => void;
-}): React.ReactElement {
-  return (
-    <div className="bg-surface-deep/95 border-border-theme-subtle sticky top-0 z-10 -mx-4 mb-4 border-b px-4 py-3 backdrop-blur-sm">
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="text-text-theme-muted mr-1 text-xs">Jump to:</span>
-        {SECTIONS.map((section) => {
-          const isActive = activeSection === section.id;
-          return (
-            <a
-              key={section.id}
-              href={`#${section.id}`}
-              onClick={(e) => {
-                e.preventDefault();
-                onNavigate(section.id);
-              }}
-              className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium no-underline transition-all duration-150 ${
-                isActive
-                  ? 'bg-accent/20 text-accent border-accent/30 border'
-                  : 'bg-surface-raised/50 text-text-theme-secondary border-border-theme-subtle hover:bg-surface-raised hover:text-text-theme-primary hover:border-border-theme border'
-              } `}
-            >
-              {section.icon}
-              {section.title}
-            </a>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
-/**
- * Collapsible settings section wrapper
- */
-export function SettingsSection({
-  id,
-  title,
-  description,
-  isExpanded,
-  onToggle,
-  onRef,
+/** One of a few choices; the chosen one is framed in the accent. */
+export function ChoiceTile({
+  label,
+  selected,
+  onSelect,
   children,
 }: {
-  id: SectionId;
-  title: React.ReactNode;
-  description?: string;
-  isExpanded: boolean;
-  onToggle: () => void;
-  onRef?: (el: HTMLDivElement | null) => void;
-  children: React.ReactNode;
+  label: string;
+  selected: boolean;
+  onSelect: () => void;
+  /** A swatch before the name. */
+  children?: React.ReactNode;
 }): React.ReactElement {
   return (
-    <div
-      ref={onRef}
-      id={`section-${id}`}
-      className="bg-surface-base/50 border-border-theme-subtle overflow-hidden rounded-lg border transition-all duration-200"
+    <button
+      type="button"
+      onClick={onSelect}
+      aria-pressed={selected}
+      className={`focus:ring-accent focus:ring-offset-surface-base flex min-h-11 items-center gap-2 rounded-md border-2 p-2 text-left transition-all focus:ring-2 focus:ring-offset-2 focus:outline-none ${
+        selected
+          ? 'border-accent bg-accent-muted'
+          : 'border-border-theme hover:border-border-theme-strong bg-surface-raised/30'
+      }`}
     >
-      {/* Header - always visible, clickable to toggle */}
-      <button
-        onClick={onToggle}
-        className="hover:bg-surface-raised/30 flex w-full items-center justify-between px-5 py-2 text-left transition-colors"
-      >
-        <div className="flex-1">
-          <h3 className="text-text-theme-primary text-lg font-semibold">
-            {title}
-          </h3>
-          {description && !isExpanded && (
-            <p className="text-text-theme-muted mt-0.5 line-clamp-1 text-sm">
-              {description}
-            </p>
-          )}
-        </div>
-        <div
-          className={`text-text-theme-secondary ml-4 transition-transform duration-200 ${isExpanded ? 'rotate-180' : ''}`}
-        >
-          <AppIcon name="chevron-down" />
-        </div>
-      </button>
-
-      {/* Content - collapsible */}
-      <div
-        className={`transition-all duration-200 ease-in-out ${isExpanded ? 'max-h-[2000px] opacity-100' : 'max-h-0 overflow-hidden opacity-0'} `}
-      >
-        <div className="border-border-theme-subtle/50 border-t px-5 pb-5">
-          {description && (
-            <p className="text-text-theme-secondary mt-4 mb-4 text-sm">
-              {description}
-            </p>
-          )}
-          <div className="space-y-4">{children}</div>
-        </div>
-      </div>
-    </div>
+      {children}
+      <span className="text-text-theme-primary text-sm font-medium">
+        {label}
+      </span>
+    </button>
   );
 }
 
@@ -202,26 +108,20 @@ export function UIThemePicker({
         Choose colors for app surfaces and borders. Equipment category colors
         stay consistent.
       </div>
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
         {themes.map((theme) => {
           const info = UI_THEME_INFO[theme];
-          const isSelected = value === theme;
 
           return (
-            <button
+            <ChoiceTile
               key={theme}
-              onClick={() => onChange(theme)}
-              aria-label={info.name}
-              aria-pressed={isSelected}
-              className={`focus:ring-accent focus:ring-offset-surface-base rounded-md border-2 p-3 text-left transition-all focus:ring-2 focus:ring-offset-2 focus:outline-none ${
-                isSelected
-                  ? 'border-accent bg-accent-muted'
-                  : 'border-border-theme hover:border-border-theme-strong bg-surface-raised/30'
-              } `}
+              label={info.name}
+              selected={value === theme}
+              onSelect={() => onChange(theme)}
             >
-              <div
+              <span
                 aria-hidden="true"
-                className={`mb-3 flex h-10 gap-1 rounded border p-1 ${info.preview}`}
+                className={`flex h-6 w-10 shrink-0 gap-0.5 rounded border p-0.5 ${info.preview}`}
                 style={{
                   backgroundColor: 'var(--surface-deep)',
                   borderColor: 'var(--border-default)',
@@ -239,14 +139,8 @@ export function UIThemePicker({
                   className="w-1 rounded-sm"
                   style={{ backgroundColor: 'var(--border-strong)' }}
                 />
-              </div>
-              <div className="text-text-theme-primary text-sm font-medium">
-                {info.name}
-              </div>
-              <div className="text-text-theme-secondary mt-0.5 text-xs">
-                {info.description}
-              </div>
-            </button>
+              </span>
+            </ChoiceTile>
           );
         })}
       </div>

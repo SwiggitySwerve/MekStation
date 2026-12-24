@@ -403,7 +403,7 @@ describe('ForceDetailPage — live production search + detail integration', () =
     expect(screen.queryByText('0 BV')).not.toBeInTheDocument();
 
     // Open UnitSelector on empty slot 4
-    fireEvent.click(screen.getByRole('button', { name: '+ Select Unit' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Select Unit' }));
     const dialogHeading = await screen.findByRole('heading', {
       name: 'Assign Unit',
     });
@@ -431,14 +431,14 @@ describe('ForceDetailPage — live production search + detail integration', () =
       );
     });
 
-    // Reopen UnitSelector, toggle "Show assigned", verify both tomahawk-c identities appear distinctly
-    fireEvent.click(screen.getByRole('button', { name: '+ Select Unit' }));
+    // Reopen UnitSelector, toggle "Show Assigned", verify both tomahawk-c identities appear distinctly
+    fireEvent.click(screen.getByRole('button', { name: 'Select Unit' }));
     const reopenedHeading = await screen.findByRole('heading', {
       name: 'Assign Unit',
     });
     const reopenedRoot =
       reopenedHeading.closest<HTMLElement>('[role="dialog"]')!;
-    fireEvent.click(within(reopenedRoot).getByLabelText('Show assigned'));
+    fireEvent.click(within(reopenedRoot).getByLabelText('Show Assigned'));
     expect(
       within(reopenedRoot).getByText('Showing 5 of 5 units'),
     ).toBeInTheDocument();
@@ -512,7 +512,7 @@ describe('ForceDetailPage — live production search + detail integration', () =
     expect(screen.getByText('100t')).toBeInTheDocument();
     expect(screen.getByText('45t')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: '+ Select Unit' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Select Unit' }));
     const dialogHeading = await screen.findByRole('heading', {
       name: 'Assign Unit',
     });

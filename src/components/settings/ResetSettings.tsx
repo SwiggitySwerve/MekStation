@@ -6,13 +6,7 @@ import { useAppearanceStore } from '@/stores/useAppearanceStore';
 import { useCustomizerSettingsStore } from '@/stores/useCustomizerSettingsStore';
 import { useUIBehaviorStore } from '@/stores/useUIBehaviorStore';
 
-import { SettingsSection, SettingsSectionProps } from './SettingsShared';
-
-export function ResetSettings({
-  isExpanded,
-  onToggle,
-  onRef,
-}: SettingsSectionProps): React.ReactElement {
+export function ResetSettings(): React.ReactElement {
   // Each focused store owns its own reset; trigger all four together to
   // preserve the previous "reset all settings" semantics.
   const resetAppearance = useAppearanceStore((s) => s.resetToDefaults);
@@ -27,18 +21,15 @@ export function ResetSettings({
     setIsConfirming(false);
   };
 
-  useEffect(() => {
-    if (!isExpanded) {
+  useEffect(
+    () => () => {
       pending.current = false;
-      setIsConfirming(false);
-    }
-    return () => {
-      pending.current = false;
-    };
-  }, [isExpanded]);
+    },
+    [],
+  );
 
   const handleReset = () => {
-    if (!isExpanded || !pending.current) return;
+    if (!pending.current) return;
     dismiss();
     resetAppearance();
     resetCustomizer();
@@ -47,36 +38,22 @@ export function ResetSettings({
   };
 
   return (
-    <SettingsSection
-      id="reset"
-      title="Reset"
-      isExpanded={isExpanded}
-      onToggle={onToggle}
-      onRef={onRef}
-    >
-      <div className="flex items-center justify-between">
-        <div>
-          <div className="text-text-theme-primary text-sm font-medium">
-            Reset All Settings
-          </div>
-          <div className="text-text-theme-secondary mt-0.5 text-xs">
-            Restore all settings to their default values
-          </div>
-        </div>
-        <Button
-          variant="danger"
-          onClick={() => {
-            if (!isExpanded) return;
-            pending.current = true;
-            setIsConfirming(true);
-          }}
-        >
-          Reset
-        </Button>
-      </div>
+    <div className="flex flex-wrap items-center justify-between gap-4">
+      <p className="text-text-theme-secondary text-sm">
+        Restore all settings to their default values.
+      </p>
+      <Button
+        variant="danger"
+        onClick={() => {
+          pending.current = true;
+          setIsConfirming(true);
+        }}
+      >
+        Reset All Settings
+      </Button>
       <ConfirmDialog
         topLayer
-        isOpen={isConfirming && isExpanded}
+        isOpen={isConfirming}
         title="Reset All Settings?"
         confirmLabel="Reset Settings"
         onCancel={dismiss}
@@ -84,6 +61,6 @@ export function ResetSettings({
       >
         Restore all settings to their default values? This cannot be undone.
       </ConfirmDialog>
-    </SettingsSection>
+    </div>
   );
 }

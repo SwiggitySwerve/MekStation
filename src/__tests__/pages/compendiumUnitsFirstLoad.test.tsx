@@ -138,7 +138,6 @@ it('keeps the page shell usable with one loading status while the catalog loads'
   expect(loadingStatus()).toBeVisible();
   expect(screen.queryByText(/Showing \d+ of \d+ results/)).toBeNull();
   expect(screen.queryByText(/filtered from/)).toBeNull();
-  expect(screen.queryByText(/Browse 0 /)).toBeNull();
   expect(screen.queryByRole('table')).toBeNull();
   expect(screen.queryByText(/No units are available/)).toBeNull();
   expect(screen.queryByRole('button', { name: /next|previous/i })).toBeNull();
@@ -163,9 +162,6 @@ it('keeps the page shell usable with one loading status while the catalog loads'
   expect(within(table).queryByRole('link', { name: 'Atlas' })).toBeNull();
   expect(screen.getByText(/Showing 1 of 1 results/)).toBeVisible();
   expect(screen.getByText(/filtered from 2 total/)).toBeVisible();
-  expect(
-    screen.getByText('Browse 2 canonical units from all eras'),
-  ).toBeVisible();
 });
 
 it('hides the previous family rows and counts while the next family loads', async () => {
@@ -186,7 +182,7 @@ it('hides the previous family rows and counts while the next family loads', asyn
   expect(loadingStatus()).toBeVisible();
   expect(screen.queryByRole('table')).toBeNull();
   expect(screen.queryByText(/Showing \d+ of \d+ results/)).toBeNull();
-  expect(screen.queryByText(/Browse 2 /)).toBeNull();
+  expect(screen.queryByText(/filtered from/)).toBeNull();
   expect(screen.getByRole('combobox', { name: 'Unit Family' })).toHaveValue(
     'aerospace',
   );
@@ -209,9 +205,7 @@ it('never lets an older family response replace the current family', async () =>
   expect(screen.queryByRole('status')).toBeNull();
   expect(screen.getByRole('link', { name: 'Sparrowhawk' })).toBeVisible();
   expect(screen.queryByRole('link', { name: 'Atlas' })).toBeNull();
-  expect(
-    screen.getByText('Browse 1 canonical units from all eras'),
-  ).toBeVisible();
+  expect(screen.getByText(/Showing 1 of 1 results/)).toBeVisible();
 });
 
 /** Unit names in table order. */

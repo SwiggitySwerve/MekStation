@@ -4,7 +4,7 @@
  */
 import React, { useId } from 'react';
 
-import { Badge, Button, IconButton } from '@/components/ui';
+import { Badge, IconButton } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { ModalOverlay } from '@/components/ui/ModalOverlay';
 import { checkAwardCriteria } from '@/lib/campaign/awards/awardCriteria';
@@ -115,7 +115,7 @@ export function AwardDetailModal({
 
           {/* Award Icon */}
           <div
-            className={`relative inline-flex h-24 w-24 items-center justify-center rounded-full border-2 ${rarityBg} ${isEarned ? `${rarityColor} ring-4 ${rarityRing}` : 'text-text-theme-muted opacity-50'} mb-4 text-3xl font-bold uppercase`}
+            className={`relative inline-flex h-24 w-24 items-center justify-center rounded-full border-2 ${rarityBg} ${isEarned ? `${rarityColor} ring-4 ${rarityRing}` : 'text-text-theme-muted opacity-50'} mb-4 text-2xl font-bold uppercase`}
           >
             {isEarned ? iconLetter : <AppIcon name="lock" size="feature" />}
           </div>
@@ -123,7 +123,7 @@ export function AwardDetailModal({
           {/* Award Name */}
           <h2
             id={titleId}
-            className={`mb-2 text-xl font-bold ${isEarned ? 'text-text-theme-primary' : 'text-text-theme-muted'}`}
+            className={`mb-2 text-lg font-bold ${isEarned ? 'text-text-theme-primary' : 'text-text-theme-muted'}`}
           >
             {isEarned ? award.name : '???'}
           </h2>
@@ -238,20 +238,10 @@ export function AwardDetailModal({
                   <p className="text-text-theme-secondary text-sm font-medium">
                     Not Yet Earned
                   </p>
-                  <p className="text-text-theme-muted text-xs">
-                    Keep playing to unlock this award!
-                  </p>
                 </div>
               </div>
             </div>
           )}
-        </div>
-
-        {/* Footer */}
-        <div className="px-6 pb-6">
-          <Button variant="secondary" fullWidth onClick={onClose}>
-            Close
-          </Button>
         </div>
       </div>
     </ModalOverlay>

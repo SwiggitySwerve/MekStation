@@ -9,7 +9,7 @@
  * page moves to another design or revision, or unmounts, a file still being
  * prepared is dropped and a file under review is no longer offered.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 
 import type { UnitDesignExportResult } from '@/services/units/unitDesignExport';
 
@@ -56,6 +56,7 @@ export function UnitDesignDownloads({
   className,
 }: IUnitDesignDownloadsProps): React.ReactElement {
   const [state, setState] = useState<DownloadState>(IDLE);
+  const reviewId = useId();
   // Next keeps this component mounted across designs; a save or revert moves
   // the revision in place. Either way the previous file is not offered.
   const unitKey = `${unit.id}\u0000${unit.currentVersion}`;
@@ -137,8 +138,8 @@ export function UnitDesignDownloads({
       <Button
         type="button"
         variant="secondary"
-        size="sm"
         disabled={state.kind === 'review'}
+        aria-describedby={state.kind === 'review' ? reviewId : undefined}
         isLoading={preparing}
         aria-busy={preparing}
         onClick={download}
@@ -159,7 +160,7 @@ export function UnitDesignDownloads({
             }
             className="w-full"
           >
-            <p>
+            <p id={reviewId}>
               {state.kind === 'review'
                 ? `${state.result.file.filename} has differences.`
                 : state.result.readBackMatches
@@ -175,18 +176,12 @@ export function UnitDesignDownloads({
             )}
             {state.kind === 'review' && (
               <div className="mt-2 flex flex-wrap gap-2">
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  onClick={keepAnyway}
-                >
-                  Download anyway
+                <Button type="button" variant="secondary" onClick={keepAnyway}>
+                  Download Anyway
                 </Button>
                 <Button
                   type="button"
                   variant="ghost"
-                  size="sm"
                   onClick={() => setState(IDLE)}
                 >
                   Cancel
@@ -195,7 +190,7 @@ export function UnitDesignDownloads({
             )}
           </Notice>
           <Disclosure
-            title="Read-back checks"
+            title="Read-Back Checks"
             className="text-text-theme-secondary w-full"
           >
             <ul className="list-disc space-y-1 pl-5">

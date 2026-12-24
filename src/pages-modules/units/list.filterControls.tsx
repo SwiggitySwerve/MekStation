@@ -1,6 +1,4 @@
-/** The search box, view switch and filters above the Custom Units list. */
-import Link from 'next/link';
-
+/** The search box, view switch and filters above the My Units list. */
 import type { ViewMode } from '@/components/ui';
 import type { FilterState } from '@/pages-modules/units/list.types';
 
@@ -19,7 +17,6 @@ import {
 } from '@/utils/unit/unitTechLabel';
 
 interface FilterToolbarProps extends Omit<FilterPanelProps, 'onClearFilters'> {
-  readonly onImport: () => void;
   readonly viewMode: ViewMode;
   readonly showFilters: boolean;
   readonly activeFilterCount: number;
@@ -73,37 +70,25 @@ export function FilterToolbar({
   onViewModeChange,
   onFilterChange,
   onToggleFilters,
-  onImport,
 }: FilterToolbarProps): React.ReactElement {
   return (
-    <div className="mb-6 flex min-w-0 flex-wrap items-center justify-between gap-4">
-      <div className="flex min-w-0 flex-wrap items-center gap-3">
-        <ViewModeToggle mode={viewMode} onChange={onViewModeChange} />
+    <div className="mb-4 flex min-w-0 flex-wrap items-center gap-3">
+      <ViewModeToggle mode={viewMode} onChange={onViewModeChange} />
 
-        <div className="w-64 max-w-full">
-          <SearchField
-            label="Search units"
-            placeholder="Search units..."
-            value={filters.search}
-            onChange={(value) => onFilterChange('search', value)}
-          />
-        </div>
-
-        <FiltersButton
-          open={showFilters}
-          count={activeFilterCount}
-          onToggle={onToggleFilters}
+      <div className="w-full max-sm:order-last sm:w-64">
+        <SearchField
+          label="Search units"
+          placeholder="Search units..."
+          value={filters.search}
+          onChange={(value) => onFilterChange('search', value)}
         />
       </div>
 
-      <div className="flex shrink-0 flex-wrap gap-2">
-        <Button variant="secondary" onClick={onImport}>
-          Import Unit
-        </Button>
-        <Link href="/customizer">
-          <Button variant="primary">Create Unit</Button>
-        </Link>
-      </div>
+      <FiltersButton
+        open={showFilters}
+        count={activeFilterCount}
+        onToggle={onToggleFilters}
+      />
     </div>
   );
 }
@@ -116,14 +101,13 @@ export function FilterPanel({
 }: FilterPanelProps): React.ReactElement {
   return (
     <div className="bg-surface-base/40 border-border-theme-subtle/50 animate-fadeIn mb-4 rounded-lg border p-3">
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Select
           value={filters.unitType}
           onChange={(e) => onFilterChange('unitType', e.target.value)}
           options={unitTypeOptions}
           placeholder="Unit Type"
           aria-label="Filter by unit type"
-          className="w-40"
         />
         <Select
           value={filters.techBase}
@@ -133,7 +117,6 @@ export function FilterPanel({
           options={techBaseOptions}
           placeholder="Tech Base"
           aria-label="Filter by tech base"
-          className="w-36"
         />
         <Select
           value={filters.rulesLevel}
@@ -141,7 +124,6 @@ export function FilterPanel({
           options={rulesLevelOptions}
           placeholder="Rules Level"
           aria-label="Filter by rules level"
-          className="w-36"
         />
         <Select
           value={filters.weightClass}
@@ -151,14 +133,13 @@ export function FilterPanel({
           options={weightClassOptions}
           placeholder="Weight Class"
           aria-label="Filter by weight class"
-          className="w-36"
         />
-        {hasActiveFilters && (
-          <Button variant="ghost" size="sm" onClick={onClearFilters}>
-            Clear All
-          </Button>
-        )}
       </div>
+      {hasActiveFilters && (
+        <Button variant="ghost" className="mt-2" onClick={onClearFilters}>
+          Clear All
+        </Button>
+      )}
     </div>
   );
 }

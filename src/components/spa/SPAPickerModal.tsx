@@ -77,11 +77,12 @@ export function SPAPickerModal({
       onClose={onClose}
       className="max-h-[85vh] w-[760px] overflow-hidden"
     >
-      <div className="flex h-full max-h-[85vh] flex-col">
+      {/* Bounded so that the list stays above the phone bar. */}
+      <div className="flex max-h-[85vh] flex-col max-md:max-h-[calc(100vh-10rem)]">
         {/* Header — standard close-button pattern used across modals. */}
         <div className="border-border-theme-subtle bg-surface-deep/50 flex flex-shrink-0 items-center justify-between border-b px-6 py-4">
           <div>
-            <h2 className="text-text-theme-primary text-xl font-bold">
+            <h2 className="text-text-theme-primary text-lg font-bold">
               {title}
             </h2>
             <p className="text-text-theme-secondary text-sm">

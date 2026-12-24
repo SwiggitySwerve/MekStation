@@ -25,7 +25,6 @@ interface PageLayoutProps {
   /** Callback for custom back navigation (e.g., state change instead of route) */
   onBack?: () => void;
   headerContent?: React.ReactNode;
-  gradient?: boolean;
   'data-testid'?: string;
 }
 
@@ -46,13 +45,8 @@ export function PageLayout({
   backLabel = 'Back',
   onBack,
   headerContent,
-  gradient = false,
   'data-testid': testId,
 }: PageLayoutProps): React.ReactElement {
-  const bgClasses = gradient
-    ? 'min-h-screen bg-gradient-to-br from-surface-deep via-surface-base to-surface-deep'
-    : 'min-h-screen bg-surface-deep';
-
   // Normalize backLink
   const normalizedBackLink =
     typeof backLink === 'string'
@@ -66,7 +60,10 @@ export function PageLayout({
   const showBackLink = !breadcrumbs && (normalizedBackLink || onBack);
 
   return (
-    <div className={`${bgClasses} px-4 py-6 sm:px-6`} data-testid={testId}>
+    <div
+      className="bg-surface-deep min-h-screen px-4 py-6 sm:px-6"
+      data-testid={testId}
+    >
       <div className={`${maxWidthClasses[maxWidth]} mx-auto`}>
         {/* Breadcrumb navigation - replaces backLink when provided */}
         {breadcrumbs && breadcrumbs.length > 0 && (
@@ -78,7 +75,7 @@ export function PageLayout({
           (onBack ? (
             <button
               onClick={onBack}
-              className="text-text-theme-secondary hover:text-accent mb-6 inline-flex items-center transition-colors"
+              className="text-text-theme-secondary hover:text-accent mb-3 inline-flex min-h-8 items-center transition-colors pointer-coarse:min-h-11"
             >
               <BackIcon />
               {normalizedBackLink?.label || backLabel}
@@ -87,7 +84,7 @@ export function PageLayout({
             normalizedBackLink && (
               <Link
                 href={normalizedBackLink.href}
-                className="text-text-theme-secondary hover:text-accent mb-6 inline-flex items-center transition-colors"
+                className="text-text-theme-secondary hover:text-accent mb-3 inline-flex min-h-8 items-center transition-colors pointer-coarse:min-h-11"
               >
                 <BackIcon />
                 {normalizedBackLink.label}

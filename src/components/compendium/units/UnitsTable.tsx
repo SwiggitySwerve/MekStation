@@ -21,6 +21,8 @@ interface UnitsTableProps {
   onSort: (column: SortColumn) => void;
   /** Battle Value is still being calculated for these rows. */
   bvPending?: boolean;
+  /** Every unit of the list is of one type, so the column says nothing. */
+  hideType?: boolean;
 }
 
 /**
@@ -117,8 +119,15 @@ export function UnitsTable({
   sort,
   onSort,
   bvPending,
+  hideType,
 }: UnitsTableProps): React.ReactElement {
-  const columns = useMemo(() => unitColumns(bvPending), [bvPending]);
+  const columns = useMemo(
+    () =>
+      unitColumns(bvPending).filter(
+        (column) => !(hideType && column.key === 'unitType'),
+      ),
+    [bvPending, hideType],
+  );
 
   return (
     <Card variant="dark" className="overflow-hidden">

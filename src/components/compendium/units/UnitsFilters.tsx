@@ -44,6 +44,8 @@ interface UnitsFiltersProps {
   showAdvancedFilters: boolean;
   onToggleAdvancedFilters: () => void;
   counts: IUnitsResultCounts | null;
+  /** The unit family select, first in the row after the search box. */
+  children: React.ReactNode;
 }
 
 export function UnitsFilters({
@@ -53,11 +55,12 @@ export function UnitsFilters({
   showAdvancedFilters,
   onToggleAdvancedFilters,
   counts,
+  children,
 }: UnitsFiltersProps): React.ReactElement {
   return (
     <Card className="mb-6">
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-6">
-        <div className="lg:col-span-2">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-[minmax(0,2fr)_repeat(4,minmax(0,1fr))_auto]">
+        <div className="col-span-2 md:col-span-4 xl:col-span-1">
           <SearchField
             label="Search units"
             placeholder="Search chassis, model, or variant..."
@@ -65,6 +68,8 @@ export function UnitsFilters({
             onChange={(value) => onFilterChange('search', value)}
           />
         </div>
+
+        {children}
 
         <Select
           value={filters.techBase}
@@ -87,16 +92,16 @@ export function UnitsFilters({
           aria-label="Filter by rules level"
         />
 
-        <div className="flex gap-2">
+        <div className="col-span-2 flex items-center gap-2 md:col-span-4 xl:col-span-1">
           <FiltersButton
             open={showAdvancedFilters}
             count={ADVANCED_FILTERS.filter((key) => filters[key]).length}
             onToggle={onToggleAdvancedFilters}
             className="flex-1"
           />
-          <Button variant="secondary" onClick={onClearFilters} className="px-3">
-            Clear
-          </Button>
+          {Object.values(filters).some(Boolean) && (
+            <Button onClick={onClearFilters}>Clear</Button>
+          )}
         </div>
       </div>
 
@@ -104,7 +109,7 @@ export function UnitsFilters({
         <div className="border-border-theme-subtle mt-4 border-t pt-4">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <div>
-              <label className="text-text-theme-secondary mb-1.5 block text-xs tracking-wide uppercase">
+              <label className="text-text-theme-secondary mb-1.5 block text-sm">
                 Design Year
               </label>
               <div className="flex items-center gap-2">
@@ -131,7 +136,7 @@ export function UnitsFilters({
             </div>
 
             <div>
-              <label className="text-text-theme-secondary mb-1.5 block text-xs tracking-wide uppercase">
+              <label className="text-text-theme-secondary mb-1.5 block text-sm">
                 Tonnage
               </label>
               <div className="flex items-center gap-2">
@@ -160,7 +165,7 @@ export function UnitsFilters({
             </div>
 
             <div>
-              <label className="text-text-theme-secondary mb-1.5 block text-xs tracking-wide uppercase">
+              <label className="text-text-theme-secondary mb-1.5 block text-sm">
                 Battle Value
               </label>
               <div className="flex items-center gap-2">
@@ -193,20 +198,17 @@ export function UnitsFilters({
         </div>
       )}
 
-      <div className="text-text-theme-secondary mt-4 flex items-center justify-between text-sm">
-        {counts ? (
-          <div>
-            Showing {counts.displayed} of {counts.filtered} results
-            {counts.filtered !== counts.total && (
-              <span className="text-accent ml-2">
-                (filtered from {counts.total.toLocaleString()} total)
-              </span>
-            )}
-          </div>
-        ) : (
-          <div />
-        )}
-      </div>
+      {counts && (
+        <div className="text-text-theme-secondary mt-4 text-sm">
+          Showing {counts.displayed} of {counts.filtered.toLocaleString()}{' '}
+          results
+          {counts.filtered !== counts.total && (
+            <span className="text-accent ml-2">
+              (filtered from {counts.total.toLocaleString()} total)
+            </span>
+          )}
+        </div>
+      )}
     </Card>
   );
 }

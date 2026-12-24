@@ -1,14 +1,9 @@
 import type { ComparisonUnit } from '@/pages-modules/compare/compareFetch';
 
-import {
-  Card,
-  EmptyState,
-  IconButton,
-  LoadingState,
-  Notice,
-} from '@/components/ui';
+import { EmptyState, IconButton, LoadingState, Notice } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { NoStockMatches } from '@/pages-modules/compare/DesignCompareNotice';
+import { enumWords } from '@/pages-modules/units/unitWords';
 import { IUnitDetails, calculateTotalArmor } from '@/types/pages';
 import { calculateRunMP } from '@/utils/construction/movementCalculations';
 
@@ -66,7 +61,7 @@ export function CompareSearchResults({
                       {unit.name}
                     </div>
                     <div className="text-text-theme-secondary text-sm">
-                      {unit.tonnage}t - {unit.techBase.replace(/_/g, ' ')}
+                      {unit.tonnage}t - {enumWords(unit.techBase)}
                     </div>
                   </div>
                   {isLoading ? (
@@ -111,207 +106,138 @@ export function ComparisonGrid({
   }
 
   return (
-    <>
-      <MobileComparisonCards
-        onRemoveUnit={onRemoveUnit}
-        selectedUnits={selectedUnits}
-      />
-      <DesktopComparisonTable
-        onRemoveUnit={onRemoveUnit}
-        selectedUnits={selectedUnits}
-      />
-    </>
+    <ComparisonTable
+      onRemoveUnit={onRemoveUnit}
+      selectedUnits={selectedUnits}
+    />
   );
 }
 
 interface CompareSlotsHintProps {
+  id: string;
   maxCompare: number;
   selectedCount: number;
 }
 
 export function CompareSlotsHint({
+  id,
   maxCompare,
   selectedCount,
 }: CompareSlotsHintProps): React.ReactElement | null {
-  if (selectedCount === 0 || selectedCount >= maxCompare) {
-    return null;
-  }
+  if (selectedCount === 0) return null;
 
   const remaining = maxCompare - selectedCount;
 
   return (
-    <div className="text-text-theme-secondary mt-4 text-center text-sm">
-      You can add {remaining} more unit{remaining > 1 ? 's' : ''} to compare
-    </div>
+    <p id={id} className="text-text-theme-secondary text-center text-sm">
+      {remaining > 0
+        ? `You can add ${remaining} more unit${remaining > 1 ? 's' : ''} to compare`
+        : `${maxCompare} units is the most. Remove one to add another.`}
+    </p>
   );
 }
 
-function MobileComparisonCards({
+const COMPARE_ROWS: ReadonlyArray<{
+  label: string;
+  mono?: boolean;
+  value: (unit: IUnitDetails) => string | number;
+}> = [
+  { label: 'Tonnage', mono: true, value: (u) => `${u.tonnage}t` },
+  { label: 'Walk MP', mono: true, value: (u) => u.movement?.walk || '--' },
+  {
+    label: 'Run MP',
+    mono: true,
+    value: (u) =>
+      u.movement?.walk ? calculateRunMP(u.movement.walk, u.armor?.type) : '--',
+  },
+  { label: 'Jump MP', mono: true, value: (u) => u.movement?.jump || 0 },
+  {
+    label: 'Engine',
+    value: (u) =>
+      u.engine ? `${enumWords(u.engine.type)} ${u.engine.rating}` : '--',
+  },
+  {
+    label: 'Heat Sinks',
+    value: (u) =>
+      u.heatSinks
+        ? `${u.heatSinks.count} ${enumWords(u.heatSinks.type)}`
+        : '--',
+  },
+  {
+    label: 'Armor Type',
+    value: (u) => (u.armor?.type ? enumWords(u.armor.type) : '--'),
+  },
+  {
+    label: 'Total Armor',
+    mono: true,
+    value: (u) => (u.armor ? `${calculateTotalArmor(u.armor)} pts` : '--'),
+  },
+];
+
+/** On a phone each stat's name sits on its own line above the units' values. */
+const ROW_CLASSES =
+  'grid grid-cols-[repeat(var(--units),minmax(0,1fr))] md:table-row';
+const CELL_CLASSES = 'min-w-0 px-2 py-1 text-left md:px-4 md:py-3';
+
+function ComparisonTable({
   onRemoveUnit,
   selectedUnits,
 }: ComparisonGridProps): React.ReactElement {
   return (
-    <div className="space-y-4 md:hidden">
-      {selectedUnits.map((unit) => (
-        <Card
-          key={unit.id}
-          variant="dark"
-          className="overflow-hidden p-0! [overflow-wrap:anywhere]"
-        >
-          <div className="bg-surface-base border-border-theme/50 flex items-start justify-between gap-2 border-b p-3">
-            <div className="min-w-0">
-              <h3 className="text-text-theme-primary text-lg font-semibold">
-                {unit.name || `${unit.chassis} ${unit.model}`}
-              </h3>
-              <p className="text-text-theme-secondary text-sm">
-                {unit.tonnage}t - {unit.techBase?.replace(/_/g, ' ')}
-              </p>
-            </div>
-            <RemoveUnitButton onRemoveUnit={onRemoveUnit} unit={unit} />
-          </div>
-          <div className="divide-border-theme/30 divide-y">
-            <MobileStatRow label="Tonnage" value={`${unit.tonnage}t`} mono />
-            <MobileStatRow
-              label="Walk MP"
-              value={unit.movement?.walk || '--'}
-              mono
-            />
-            <MobileStatRow
-              label="Run MP"
-              value={
-                unit.movement?.walk
-                  ? calculateRunMP(unit.movement.walk, unit.armor?.type)
-                  : '--'
-              }
-              mono
-            />
-            <MobileStatRow
-              label="Jump MP"
-              value={unit.movement?.jump || 0}
-              mono
-            />
-            <MobileStatRow
-              label="Engine"
-              value={
-                unit.engine ? `${unit.engine.type} ${unit.engine.rating}` : '--'
-              }
-            />
-            <MobileStatRow
-              label="Heat Sinks"
-              value={
-                unit.heatSinks
-                  ? `${unit.heatSinks.count} ${unit.heatSinks.type}`
-                  : '--'
-              }
-            />
-            <MobileStatRow
-              label="Armor Type"
-              value={unit.armor?.type || '--'}
-            />
-            <MobileStatRow
-              label="Total Armor"
-              value={
-                unit.armor ? `${calculateTotalArmor(unit.armor)} pts` : '--'
-              }
-              mono
-            />
-          </div>
-        </Card>
-      ))}
-    </div>
-  );
-}
-
-function DesktopComparisonTable({
-  onRemoveUnit,
-  selectedUnits,
-}: ComparisonGridProps): React.ReactElement {
-  return (
-    <Card variant="dark" className="hidden overflow-hidden md:block">
-      <div className="overflow-x-auto">
-        <table className="w-full">
-          <thead className="bg-surface-base">
-            <tr>
-              <th className="text-text-theme-secondary w-40 px-4 py-3 text-left font-medium">
-                Stat
+    <div
+      className="bg-surface-base/30 border-border-theme-subtle overflow-hidden rounded-xl border [overflow-wrap:anywhere] md:p-6"
+      style={{ '--units': selectedUnits.length } as React.CSSProperties}
+    >
+      <table className="block w-full text-sm md:table md:table-fixed md:text-base">
+        <thead className="bg-surface-base block md:table-header-group">
+          <tr className={ROW_CLASSES}>
+            <th
+              className={`${CELL_CLASSES} text-text-theme-secondary font-medium max-md:sr-only md:w-40`}
+            >
+              Stat
+            </th>
+            {selectedUnits.map((unit) => (
+              <th
+                key={unit.id}
+                className={`${CELL_CLASSES} py-2 align-top md:py-3`}
+              >
+                <div className="flex flex-col items-start justify-between gap-1 md:flex-row">
+                  <div className="min-w-0">
+                    <div className="text-text-theme-primary font-semibold">
+                      {unit.name || `${unit.chassis} ${unit.model}`}
+                    </div>
+                    <div className="text-text-theme-secondary text-sm font-normal">
+                      {unit.techBase && enumWords(unit.techBase)}
+                    </div>
+                  </div>
+                  <RemoveUnitButton onRemoveUnit={onRemoveUnit} unit={unit} />
+                </div>
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody className="divide-border-theme/50 block divide-y md:table-row-group">
+          {COMPARE_ROWS.map((row) => (
+            <tr key={row.label} className={ROW_CLASSES}>
+              <th
+                scope="row"
+                className={`${CELL_CLASSES} text-text-theme-secondary col-span-full pb-0 font-normal max-md:text-xs md:pb-3`}
+              >
+                {row.label}
               </th>
               {selectedUnits.map((unit) => (
-                <th key={unit.id} className="min-w-[200px] px-4 py-3 text-left">
-                  <div className="flex items-start justify-between">
-                    <div>
-                      <div className="text-text-theme-primary font-semibold">
-                        {unit.name || `${unit.chassis} ${unit.model}`}
-                      </div>
-                      <div className="text-text-theme-secondary text-sm">
-                        {unit.tonnage}t - {unit.techBase?.replace(/_/g, ' ')}
-                      </div>
-                    </div>
-                    <RemoveUnitButton onRemoveUnit={onRemoveUnit} unit={unit} />
-                  </div>
-                </th>
+                <td
+                  key={unit.id}
+                  className={`${CELL_CLASSES} text-text-theme-primary ${row.mono ? 'font-mono' : ''}`}
+                >
+                  {row.value(unit)}
+                </td>
               ))}
             </tr>
-          </thead>
-          <tbody className="divide-border-theme/50 divide-y">
-            <CompareRow
-              label="Tonnage"
-              units={selectedUnits}
-              getValue={(u) => `${u.tonnage}t`}
-              mono
-            />
-            <CompareRow
-              label="Walk MP"
-              units={selectedUnits}
-              getValue={(u) => u.movement?.walk || '--'}
-              mono
-            />
-            <CompareRow
-              label="Run MP"
-              units={selectedUnits}
-              getValue={(u) =>
-                u.movement?.walk
-                  ? calculateRunMP(u.movement.walk, u.armor?.type)
-                  : '--'
-              }
-              mono
-            />
-            <CompareRow
-              label="Jump MP"
-              units={selectedUnits}
-              getValue={(u) => u.movement?.jump || 0}
-              mono
-            />
-            <CompareRow
-              label="Engine"
-              units={selectedUnits}
-              getValue={(u) =>
-                u.engine ? `${u.engine.type} ${u.engine.rating}` : '--'
-              }
-            />
-            <CompareRow
-              label="Heat Sinks"
-              units={selectedUnits}
-              getValue={(u) =>
-                u.heatSinks ? `${u.heatSinks.count} ${u.heatSinks.type}` : '--'
-              }
-            />
-            <CompareRow
-              label="Armor Type"
-              units={selectedUnits}
-              getValue={(u) => u.armor?.type || '--'}
-            />
-            <CompareRow
-              label="Total Armor"
-              units={selectedUnits}
-              getValue={(u) =>
-                u.armor ? `${calculateTotalArmor(u.armor)} pts` : '--'
-              }
-              mono
-            />
-          </tbody>
-        </table>
-      </div>
-    </Card>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
@@ -329,56 +255,7 @@ function RemoveUnitButton({
       icon="close"
       label={`Remove ${unit.name || unit.chassis} from comparison`}
       onClick={() => onRemoveUnit(unit.id)}
-      className="-mt-2 -mr-2 h-11 w-11"
+      className="h-11 w-11 md:-mt-2 md:-mr-2"
     />
-  );
-}
-
-interface CompareRowProps {
-  getValue: (unit: IUnitDetails) => string | number;
-  label: string;
-  mono?: boolean;
-  units: IUnitDetails[];
-}
-
-function CompareRow({
-  getValue,
-  label,
-  mono,
-  units,
-}: CompareRowProps): React.ReactElement {
-  return (
-    <tr className="hover:bg-surface-raised/20">
-      <td className="text-text-theme-secondary px-4 py-3">{label}</td>
-      {units.map((unit) => (
-        <td
-          key={unit.id}
-          className={`text-text-theme-primary px-4 py-3 ${mono ? 'font-mono' : ''}`}
-        >
-          {getValue(unit)}
-        </td>
-      ))}
-    </tr>
-  );
-}
-
-interface MobileStatRowProps {
-  label: string;
-  mono?: boolean;
-  value: string | number;
-}
-
-function MobileStatRow({
-  label,
-  mono,
-  value,
-}: MobileStatRowProps): React.ReactElement {
-  return (
-    <div className="flex flex-wrap items-baseline justify-between gap-x-2 px-3 py-1.5 text-sm">
-      <span className="text-text-theme-secondary">{label}</span>
-      <span className={`text-text-theme-primary ${mono ? 'font-mono' : ''}`}>
-        {value}
-      </span>
-    </div>
   );
 }

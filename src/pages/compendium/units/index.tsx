@@ -267,27 +267,10 @@ export default function CanonicalUnitsListPage(): React.ReactElement {
   return (
     <CompendiumLayout
       title="Unit Database"
-      subtitle={
-        loading
-          ? 'Browse canonical units from all eras'
-          : `Browse ${units.length.toLocaleString()} canonical units from all eras`
-      }
+      subtitle="Canonical units from all eras"
       breadcrumbs={[{ label: 'Units' }]}
       maxWidth="full"
     >
-      <div className="mb-4 w-full sm:w-64">
-        <Select
-          label="Unit Family"
-          value={typeof family === 'string' ? family : ''}
-          onChange={(event) =>
-            void router.push(`/compendium/units?family=${event.target.value}`)
-          }
-          options={UNIT_FAMILIES.map((value) => ({
-            value,
-            label: UNIT_FAMILY_LABELS[value],
-          }))}
-        />
-      </div>
       <UnitsFilters
         filters={filters}
         onFilterChange={handleFilterChange}
@@ -305,7 +288,19 @@ export default function CanonicalUnitsListPage(): React.ReactElement {
                 total: units.length,
               }
         }
-      />
+      >
+        <Select
+          aria-label="Unit Family"
+          value={typeof family === 'string' ? family : ''}
+          onChange={(event) =>
+            void router.push(`/compendium/units?family=${event.target.value}`)
+          }
+          options={UNIT_FAMILIES.map((value) => ({
+            value,
+            label: UNIT_FAMILY_LABELS[value],
+          }))}
+        />
+      </UnitsFilters>
 
       {!loading && bvStatus !== 'ready' && (
         <Notice
@@ -328,6 +323,7 @@ export default function CanonicalUnitsListPage(): React.ReactElement {
           sort={sort}
           onSort={handleSort}
           bvPending={bvStatus === 'pending'}
+          hideType={units.every((unit) => unit.unitType === units[0].unitType)}
         />
       )}
 

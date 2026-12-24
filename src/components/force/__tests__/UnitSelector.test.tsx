@@ -85,8 +85,8 @@ describe('UnitSelector — alias normalization, duplicate ID isolation, malforme
     );
     expect(screen.getByText('Showing 3 of 5 units')).toBeInTheDocument();
 
-    // Toggle "Show assigned": both assigned mechs appear with Assigned badges and ignore click
-    fireEvent.click(screen.getByLabelText('Show assigned'));
+    // Toggle "Show Assigned": both assigned mechs appear with Assigned badges and ignore click
+    fireEvent.click(screen.getByLabelText('Show Assigned'));
     expect(screen.getByText('Showing 5 of 5 units')).toBeInTheDocument();
     expect(screen.getAllByText('Assigned')).toHaveLength(2);
 

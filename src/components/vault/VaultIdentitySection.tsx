@@ -5,7 +5,7 @@
  * Integrates with the identity store and API endpoints.
  */
 
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback, useId } from 'react';
 
 import { Button, Input, LoadingState, Notice } from '@/components/ui';
 import {
@@ -75,17 +75,16 @@ function CreateIdentityForm({
   const displayError = localError || error;
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
-      <Notice tone="info" title="Create Your Vault Identity">
-        Your vault identity is used to sign and verify shared content. Choose a
-        display name others will see and a password to protect your signing key.
-      </Notice>
+    <form onSubmit={handleSubmit} className="max-w-md space-y-4">
+      <p className="text-text-theme-secondary text-sm">
+        Create a vault identity to sign the content you share.
+      </p>
 
       <Notice>{displayError}</Notice>
 
       <Input
         label="Display Name"
-        description="This name will appear on content you share with others."
+        description="Others see this name on content you share."
         value={displayName}
         onChange={(e) => setDisplayName(e.target.value)}
         placeholder="Your name or alias"
@@ -96,7 +95,7 @@ function CreateIdentityForm({
         <Input
           type="password"
           label="Password"
-          description="Used to encrypt your private signing key. Choose a strong password."
+          description="Encrypts your private signing key."
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           placeholder="At least 8 characters"
@@ -119,9 +118,11 @@ function CreateIdentityForm({
         placeholder="Confirm your password"
       />
 
-      <Button type="submit" variant="primary" fullWidth isLoading={loading}>
-        {loading ? 'Creating Identity...' : 'Create Identity'}
-      </Button>
+      <div className="flex justify-end">
+        <Button type="submit" variant="primary" isLoading={loading}>
+          {loading ? 'Creating Identity...' : 'Create Identity'}
+        </Button>
+      </div>
     </form>
   );
 }
@@ -137,6 +138,7 @@ function UnlockIdentityForm({
   onSuccess: () => void;
 }): React.ReactElement {
   const [password, setPassword] = useState('');
+  const reasonId = useId();
   const unlockIdentity = useIdentitySelector((state) => state.unlockIdentity);
   const loading = useIdentitySelector((state) => state.loading);
   const error = useIdentitySelector((state) => state.error);
@@ -157,11 +159,13 @@ function UnlockIdentityForm({
   );
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
-      <Notice tone="warning" title="Vault Locked">
-        Enter your password to unlock your vault identity as{' '}
-        <strong>{displayName}</strong>.
-      </Notice>
+    <form onSubmit={handleSubmit} className="max-w-md space-y-4">
+      <div id={reasonId}>
+        <Notice tone="warning" title="Vault Locked">
+          Enter your password to unlock your vault identity as{' '}
+          <strong>{displayName}</strong>.
+        </Notice>
+      </div>
 
       <Notice>{error}</Notice>
 
@@ -174,15 +178,17 @@ function UnlockIdentityForm({
         autoFocus
       />
 
-      <Button
-        type="submit"
-        variant="primary"
-        fullWidth
-        disabled={!password}
-        isLoading={loading}
-      >
-        {loading ? 'Unlocking...' : 'Unlock Vault'}
-      </Button>
+      <div className="flex justify-end">
+        <Button
+          type="submit"
+          variant="primary"
+          disabled={!password}
+          aria-describedby={password ? undefined : reasonId}
+          isLoading={loading}
+        >
+          {loading ? 'Unlocking...' : 'Unlock Vault'}
+        </Button>
+      </div>
     </form>
   );
 }
@@ -207,15 +213,11 @@ function UnlockedIdentityDisplay(): React.ReactElement {
   if (!publicIdentity) return <></>;
 
   return (
-    <div className="space-y-4">
+    <div className="max-w-md space-y-4">
       <Notice
         tone="success"
         title={publicIdentity.displayName}
-        action={
-          <Button size="sm" onClick={lockIdentity}>
-            Lock
-          </Button>
-        }
+        action={<Button onClick={lockIdentity}>Lock</Button>}
       >
         <p className="text-xs text-emerald-400">Vault Unlocked</p>
       </Notice>
@@ -228,19 +230,12 @@ function UnlockedIdentityDisplay(): React.ReactElement {
           <code className="text-text-theme-primary font-mono text-sm tracking-wider">
             {friendCode}
           </code>
-          <Button size="sm" onClick={handleCopyFriendCode}>
+          <Button onClick={handleCopyFriendCode}>
             {copied ? 'Copied!' : 'Copy'}
           </Button>
         </div>
-        <p className="text-text-theme-muted mt-2 text-xs">
-          Share this code with others so they can verify content you share.
-        </p>
-      </div>
-
-      <div className="text-text-theme-secondary text-sm">
-        <p>
-          Your vault identity is used to sign content you export. Recipients can
-          verify the authenticity of shared units, pilots, and forces.
+        <p className="text-text-theme-secondary mt-2 text-xs">
+          Share this code so others can verify the content you share.
         </p>
       </div>
     </div>

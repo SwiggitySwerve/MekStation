@@ -81,8 +81,7 @@ export function OpenDesignButton(design: DesignToOpen): React.ReactElement {
     <>
       <Button
         type="button"
-        variant="secondary"
-        size="sm"
+        variant="primary"
         isLoading={opening}
         aria-busy={opening}
         onClick={openFromLibrary}
@@ -91,7 +90,7 @@ export function OpenDesignButton(design: DesignToOpen): React.ReactElement {
         {opening
           ? 'Opening…'
           : readOnly
-            ? 'Open read-only'
+            ? 'Open Read-Only'
             : design.source === 'canonical'
               ? 'Customize'
               : 'Edit'}

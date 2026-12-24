@@ -8,7 +8,7 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { unitSearchService } from '@/services/units/UnitSearchService';
 import { useForceSelector } from '@/stores/useForceStore';
 import { usePilotSelector } from '@/stores/usePilotStore';
-import { IForce, IForceValidation, getForceTypeName } from '@/types/force';
+import { IForce, IForceValidation } from '@/types/force';
 import { IUnitIndexEntry } from '@/types/unit/UnitIndex';
 
 import {
@@ -16,7 +16,6 @@ import {
   buildPilotMap,
   buildUnitMap,
   deleteForceAndNavigate,
-  getActivePilotCount,
   getAssignedPilotIds,
   getAssignedUnitIds,
   handleAssignmentResult,
@@ -28,7 +27,6 @@ import {
   ForceErrorBanner,
   ForceHeaderActions,
   ForceLoadingState,
-  ForcePilotsLinkBar,
 } from './ForceDetailPage.sections';
 
 export default function ForceDetailPage(): React.ReactElement {
@@ -65,6 +63,7 @@ export default function ForceDetailPage(): React.ReactElement {
   const [isSaving, setIsSaving] = useState(false);
   const [pilotSelectorOpen, setPilotSelectorOpen] = useState(false);
   const [unitSelectorOpen, setUnitSelectorOpen] = useState(false);
+  const [isSwapping, setIsSwapping] = useState(false);
   const [selectedAssignmentId, setSelectedAssignmentId] = useState<
     string | null
   >(null);
@@ -207,6 +206,7 @@ export default function ForceDetailPage(): React.ReactElement {
 
   const handleSwapAssignments = useCallback(
     async (firstId: string, secondId: string) => {
+      setIsSwapping(false);
       await handleAssignmentResult(
         () => swapAssignments(firstId, secondId),
         () =>
@@ -325,13 +325,14 @@ export default function ForceDetailPage(): React.ReactElement {
   return (
     <PageLayout
       title={force.name}
-      subtitle={`${getForceTypeName(force.forceType)} - ${force.affiliation || 'No affiliation'}`}
       breadcrumbs={breadcrumbs}
       backLink="/gameplay/forces"
       backLabel="Back to Roster"
       maxWidth="wide"
       headerContent={
         <ForceHeaderActions
+          isSwapping={isSwapping}
+          onToggleSwap={() => setIsSwapping((swapping) => !swapping)}
           onEdit={() => setIsEditModalOpen(true)}
           onDelete={() => setIsDeleteModalOpen(true)}
           onCopy={handleCopy}
@@ -350,12 +351,10 @@ export default function ForceDetailPage(): React.ReactElement {
         onSelectPilot={handleSelectPilot}
         onSelectUnit={handleSelectUnit}
         onClearAssignment={handleClearAssignment}
+        isSwapping={isSwapping}
         onSwapAssignments={handleSwapAssignments}
         onMakeLead={handleMakeLead}
-        onEditName={() => setIsEditModalOpen(true)}
       />
-
-      <ForcePilotsLinkBar activePilotCount={getActivePilotCount(pilots)} />
 
       <ConfirmDialog
         isOpen={isDeleteModalOpen}

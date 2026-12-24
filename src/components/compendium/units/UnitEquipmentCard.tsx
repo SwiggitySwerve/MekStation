@@ -1,0 +1,61 @@
+import { Badge, Card, CardSection } from '@/components/ui';
+import { enumWords } from '@/pages-modules/units/unitWords';
+import { formatEquipmentName } from '@/services/conversion/MTFExportHelpers';
+import { type IUnitDetails } from '@/types/pages';
+import { getEquipmentById } from '@/utils/equipment/equipmentAggregation';
+
+/** The catalog's name, else the unit file's own, else words from the id. */
+function equipmentName(mount: {
+  readonly id: string;
+  readonly name?: string;
+}): string {
+  return (
+    getEquipmentById(mount.id)?.name ??
+    mount.name ??
+    formatEquipmentName(mount.id)
+  );
+}
+
+export function UnitEquipmentCard({
+  unit,
+}: {
+  readonly unit: IUnitDetails;
+}): React.ReactElement | null {
+  if (!unit.equipment || unit.equipment.length === 0) return null;
+
+  return (
+    <Card variant="dark" className="mb-6 overflow-hidden">
+      <CardSection title="Equipment" />
+      <div className="overflow-x-auto">
+        <table className="w-full">
+          <thead className="bg-surface-base/50">
+            <tr className="text-text-theme-secondary text-left text-xs">
+              <th className="px-4 py-2 font-medium">Equipment</th>
+              <th className="px-4 py-2 font-medium">Location</th>
+              <th className="px-4 py-2 font-medium">Notes</th>
+            </tr>
+          </thead>
+          <tbody className="divide-border-theme/50 divide-y">
+            {unit.equipment.map((eq, index) => (
+              <tr key={index} className="hover:bg-surface-raised/20">
+                <td className="text-text-theme-primary px-4 py-3">
+                  {equipmentName(eq)}
+                </td>
+                <td className="text-text-theme-primary px-4 py-3">
+                  {enumWords(eq.location)}
+                </td>
+                <td className="text-text-theme-secondary px-4 py-3 text-sm">
+                  {eq.isRearMounted && (
+                    <Badge variant="warning" size="sm">
+                      Rear
+                    </Badge>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </Card>
+  );
+}

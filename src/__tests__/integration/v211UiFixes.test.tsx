@@ -101,7 +101,7 @@ describe('L0-09 custom unit detail page', () => {
 
     // Armor: allocation entries + computed total (9 + 20 + 8 + 16 = 53).
     expect(screen.getByText('Total Armor').nextSibling?.textContent).toBe('53');
-    expect(screen.getByText('CENTER TORSO').nextSibling?.textContent).toBe(
+    expect(screen.getByText('Center Torso').nextSibling?.textContent).toBe(
       '28',
     );
 

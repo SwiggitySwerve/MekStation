@@ -7,18 +7,9 @@ import {
   AnimationLevel,
 } from '@/stores/useAppearanceStore';
 
-import {
-  SettingsSection,
-  SettingsSectionProps,
-  AccentColorPicker,
-  UIThemePicker,
-} from './SettingsShared';
+import { AccentColorPicker, UIThemePicker } from './SettingsShared';
 
-export function AppearanceSettings({
-  isExpanded,
-  onToggle,
-  onRef,
-}: SettingsSectionProps): React.ReactElement {
+export function AppearanceSettings(): React.ReactElement {
   const initDraftAppearance = useAppearanceStore((s) => s.initDraftAppearance);
   const saveOtherAppearance = useAppearanceStore((s) => s.saveOtherAppearance);
   const hasUnsavedOtherAppearance = useAppearanceStore(
@@ -58,14 +49,7 @@ export function AppearanceSettings({
   }, [initDraftAppearance]);
 
   return (
-    <SettingsSection
-      id="appearance"
-      title="Appearance"
-      description="Colors apply immediately and save automatically on this device. Preview and save font and motion changes below."
-      isExpanded={isExpanded}
-      onToggle={onToggle}
-      onRef={onRef}
-    >
+    <>
       <UIThemePicker
         value={effectiveUITheme}
         onChange={(theme) => saveColor(() => setUITheme(theme))}
@@ -78,10 +62,9 @@ export function AppearanceSettings({
         <Notice
           action={
             <Button
-              size="sm"
               onClick={() => saveColor(() => setUITheme(effectiveUITheme))}
             >
-              Retry saving colors
+              Retry Saving Colors
             </Button>
           }
         >
@@ -123,22 +106,16 @@ export function AppearanceSettings({
         ]}
       />
 
-      <div className="border-border-theme-subtle border-t pt-4">
-        <div className="flex items-center justify-between">
-          <div className="text-text-theme-secondary text-sm">
-            {hasUnsavedOtherAppearance
-              ? 'You have unsaved appearance changes'
-              : 'Appearance settings saved'}
-          </div>
-          <Button
-            variant="primary"
-            onClick={saveOtherAppearance}
-            disabled={!hasUnsavedOtherAppearance}
-          >
+      {hasUnsavedOtherAppearance && (
+        <div className="border-border-theme-subtle flex flex-wrap items-center justify-end gap-2 border-t pt-4">
+          <p className="text-text-theme-secondary mr-auto text-sm">
+            You have unsaved appearance changes.
+          </p>
+          <Button variant="primary" onClick={saveOtherAppearance}>
             Save Appearance
           </Button>
         </div>
-      </div>
-    </SettingsSection>
+      )}
+    </>
   );
 }

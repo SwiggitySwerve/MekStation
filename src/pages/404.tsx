@@ -1,7 +1,7 @@
 import Head from 'next/head';
 import Link from 'next/link';
 
-import { Card, PageLayout } from '@/components/ui';
+import { buttonClasses, PageLayout } from '@/components/ui';
 
 export default function NotFoundPage(): React.ReactElement {
   return (
@@ -13,40 +13,21 @@ export default function NotFoundPage(): React.ReactElement {
       <PageLayout
         title="Page Not Found"
         subtitle="This route does not exist or has moved."
-        backLink="/"
-        backLabel="Return Home"
       >
-        <Card
-          variant="dark"
-          className="mx-auto max-w-2xl"
+        <div
+          className="flex flex-wrap gap-2"
           data-testid="global-not-found-recovery"
         >
-          <p className="text-text-theme-secondary mb-6">
-            Use the dashboard to get back to your unit library, campaign work,
-            combat tools, or replay history without losing your place in the
-            app.
-          </p>
-          <div className="flex flex-wrap gap-3">
-            <Link
-              href="/"
-              className="bg-accent-hover hover:bg-accent text-on-accent inline-flex min-h-[44px] items-center justify-center rounded-lg border border-transparent px-4 py-2 text-sm font-medium transition-colors"
-            >
-              Go to Dashboard
-            </Link>
-            <Link
-              href="/gameplay"
-              className="bg-surface-raised hover:bg-border-theme border-border-theme text-text-theme-secondary inline-flex min-h-[44px] items-center justify-center rounded-lg border px-4 py-2 text-sm font-medium transition-colors"
-            >
-              Open Gameplay
-            </Link>
-            <Link
-              href="/replay-library"
-              className="bg-surface-raised hover:bg-border-theme border-border-theme text-text-theme-secondary inline-flex min-h-[44px] items-center justify-center rounded-lg border px-4 py-2 text-sm font-medium transition-colors"
-            >
-              Open Replay Library
-            </Link>
-          </div>
-        </Card>
+          <Link href="/replay-library" className={buttonClasses()}>
+            Open Replay Library
+          </Link>
+          <Link href="/gameplay" className={buttonClasses()}>
+            Open Gameplay
+          </Link>
+          <Link href="/" className={buttonClasses('primary')}>
+            Go to Dashboard
+          </Link>
+        </div>
       </PageLayout>
     </>
   );

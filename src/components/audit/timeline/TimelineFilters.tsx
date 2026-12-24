@@ -107,7 +107,7 @@ export function TimelineFilters({
         <label className="text-text-theme-secondary block text-sm font-medium">
           Category
         </label>
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex flex-wrap gap-2">
           {CATEGORY_OPTIONS.filter(
             (option) =>
               !categories || !option.value || categories.has(option.value),
@@ -123,7 +123,7 @@ export function TimelineFilters({
                 type="button"
                 data-active={isActive}
                 onClick={() => handleCategoryChange(option.value)}
-                className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm font-medium transition-all duration-200 ${
+                className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-md border px-3 py-1 text-sm font-medium transition-colors md:pointer-fine:min-h-8 ${
                   isActive && !option.value
                     ? 'border-accent bg-accent/10 text-accent'
                     : 'border-border-theme-subtle text-text-theme-secondary hover:text-text-theme-primary'

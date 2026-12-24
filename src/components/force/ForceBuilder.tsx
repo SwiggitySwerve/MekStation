@@ -2,14 +2,13 @@
  * Force Builder Component
  *
  * Main component for building and managing a force.
- * Displays all assignment slots with pilot/unit selection,
- * force statistics, and validation warnings.
+ * The force's type, status and totals, the validation messages and every
+ * assignment slot with pilot/unit selection.
  */
 
-import React, { useState, useCallback, useMemo } from 'react';
+import React, { useState } from 'react';
 
-import { Card, Badge, Button, IconButton, Notice } from '@/components/ui';
-import { AppIcon } from '@/components/ui/AppIcon';
+import { Badge, Notice } from '@/components/ui';
 import {
   IForce,
   IForceValidation,
@@ -43,10 +42,10 @@ export interface ForceBuilderProps {
   onClearAssignment?: (assignmentId: string) => void;
   /** Called when a slot should become the lead */
   onMakeLead?: (assignmentId: string) => void;
+  /** True while the next two slots clicked are to change places. */
+  isSwapping?: boolean;
   /** Called when assignments should be swapped */
   onSwapAssignments?: (assignmentId1: string, assignmentId2: string) => void;
-  /** Called when force name should be edited */
-  onEditName?: () => void;
   /** Additional CSS classes */
   className?: string;
 }
@@ -54,6 +53,13 @@ export interface ForceBuilderProps {
 // =============================================================================
 // Helper Functions
 // =============================================================================
+
+/** Warnings the slot count and the slots themselves already say. */
+const SAID_BY_SLOTS = new Set([
+  'EMPTY_SLOTS',
+  'PILOT_NO_MECH',
+  'MECH_NO_PILOT',
+]);
 
 function getStatusBadgeVariant(
   status: ForceStatus,
@@ -110,137 +116,73 @@ export function ForceBuilder({
   onSelectUnit,
   onClearAssignment,
   onMakeLead,
+  isSwapping = false,
   onSwapAssignments,
-  onEditName,
   className = '',
 }: ForceBuilderProps): React.ReactElement {
-  const [selectedSlotId, setSelectedSlotId] = useState<string | null>(null);
-  const [swapMode, setSwapMode] = useState(false);
   const [firstSwapSlot, setFirstSwapSlot] = useState<string | null>(null);
+  // Leaving swap mode forgets the first slot.
+  if (!isSwapping && firstSwapSlot !== null) setFirstSwapSlot(null);
 
-  // Handle slot click for selection/swap
-  const handleSlotClick = useCallback(
-    (assignmentId: string) => {
-      if (swapMode) {
-        if (!firstSwapSlot) {
-          setFirstSwapSlot(assignmentId);
-        } else if (firstSwapSlot !== assignmentId) {
-          onSwapAssignments?.(firstSwapSlot, assignmentId);
-          setSwapMode(false);
-          setFirstSwapSlot(null);
-        }
-      } else {
-        setSelectedSlotId(
-          selectedSlotId === assignmentId ? null : assignmentId,
-        );
-      }
-    },
-    [swapMode, firstSwapSlot, selectedSlotId, onSwapAssignments],
+  const handleSlotClick = (assignmentId: string) => {
+    if (!isSwapping) return;
+    if (!firstSwapSlot) {
+      setFirstSwapSlot(assignmentId);
+    } else if (firstSwapSlot !== assignmentId) {
+      setFirstSwapSlot(null);
+      onSwapAssignments?.(firstSwapSlot, assignmentId);
+    }
+  };
+
+  const readySlots = force.assignments.filter(
+    (a) => a.pilotId && a.unitId,
+  ).length;
+  const warnings = validation?.warnings.filter(
+    (warning) => !SAID_BY_SLOTS.has(warning.code),
   );
 
-  // Cancel swap mode
-  const handleCancelSwap = useCallback(() => {
-    setSwapMode(false);
-    setFirstSwapSlot(null);
-  }, []);
-
-  // Start swap mode
-  const handleStartSwap = useCallback(() => {
-    setSwapMode(true);
-    setFirstSwapSlot(null);
-    setSelectedSlotId(null);
-  }, []);
-
-  // Calculate force readiness stats
-  const stats = useMemo(() => {
-    const total = force.assignments.length;
-    const withPilot = force.assignments.filter((a) => a.pilotId).length;
-    const withUnit = force.assignments.filter((a) => a.unitId).length;
-    const complete = force.assignments.filter(
-      (a) => a.pilotId && a.unitId,
-    ).length;
-    const empty = force.assignments.filter(
-      (a) => !a.pilotId && !a.unitId,
-    ).length;
-
-    return { total, withPilot, withUnit, complete, empty };
-  }, [force.assignments]);
-
   return (
-    <div className={`space-y-6 ${className}`}>
-      {/* Header */}
-      <Card variant="header">
-        <div className="flex items-start justify-between">
-          <div>
-            <div className="mb-2 flex items-center gap-3">
-              <h2 className="text-text-theme-primary text-2xl font-bold">
-                {force.name}
-              </h2>
-              {onEditName && (
-                <IconButton
-                  icon="edit"
-                  iconSize="inline"
-                  label="Edit name"
-                  onClick={onEditName}
-                />
-              )}
-            </div>
-            <div className="flex items-center gap-3">
-              <Badge variant="slate" size="md">
-                {getForceTypeName(force.forceType)}
-              </Badge>
-              <Badge variant={getStatusBadgeVariant(force.status)} size="md">
-                {getStatusLabel(force.status)}
-              </Badge>
-              {force.affiliation && (
-                <span className="text-text-theme-secondary text-sm">
-                  {force.affiliation}
-                </span>
-              )}
-            </div>
-          </div>
-
-          {/* Stats */}
-          <div className="text-right">
-            <ForceStatsCompleteness stats={force.stats} />
-            <div className="flex items-center gap-4 text-sm">
-              <div>
-                <span className="text-text-theme-muted">BV Total: </span>
-                <span className="text-accent font-mono font-bold">
-                  {force.stats.totalBV.toLocaleString()}
-                </span>
-              </div>
-              <div>
-                <span className="text-text-theme-muted">Tonnage: </span>
-                <span className="text-text-theme-primary font-mono font-bold">
-                  {force.stats.totalTonnage}t
-                </span>
-              </div>
-            </div>
-            <div className="text-text-theme-secondary mt-1 text-sm">
-              {stats.complete}/{stats.total} slots ready
-            </div>
-          </div>
-        </div>
-
-        {/* Description */}
-        {force.description && (
-          <p className="text-text-theme-secondary mt-4">{force.description}</p>
+    <div className={`space-y-4 ${className}`}>
+      <div className="-mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+        <Badge variant="slate">{getForceTypeName(force.forceType)}</Badge>
+        <Badge variant={getStatusBadgeVariant(force.status)}>
+          {getStatusLabel(force.status)}
+        </Badge>
+        {force.affiliation && (
+          <span className="text-text-theme-secondary">{force.affiliation}</span>
         )}
-      </Card>
+        <div>
+          <span className="text-text-theme-secondary">BV Total: </span>
+          <span className="text-accent font-mono font-bold">
+            {force.stats.totalBV.toLocaleString()}
+          </span>
+        </div>
+        <div>
+          <span className="text-text-theme-secondary">Tonnage: </span>
+          <span className="text-text-theme-primary font-mono font-bold">
+            {force.stats.totalTonnage}t
+          </span>
+        </div>
+        <span className="text-text-theme-secondary">
+          {readySlots} of {force.assignments.length} slots ready
+        </span>
+      </div>
+      <ForceStatsCompleteness stats={force.stats} />
 
-      {/* Validation Warnings */}
-      {validation && validation.warnings.length > 0 && (
+      {force.description && (
+        <p className="text-text-theme-secondary text-sm">{force.description}</p>
+      )}
+
+      {warnings && warnings.length > 0 && (
         <Notice tone="warning" title="Warnings">
           <ul className="space-y-1">
-            {validation.warnings.map((warning, index) => (
+            {warnings.map((warning, index) => (
               <li key={`${warning.code}-${index}`}>{warning.message}</li>
             ))}
           </ul>
         </Notice>
       )}
 
-      {/* Validation Errors */}
       {validation && validation.errors.length > 0 && (
         <Notice title="Errors">
           <ul className="space-y-1">
@@ -251,26 +193,13 @@ export function ForceBuilder({
         </Notice>
       )}
 
-      {/* Actions */}
-      <div className="flex items-center gap-3">
-        {swapMode ? (
-          <>
-            <span className="text-text-theme-secondary text-sm">
-              {firstSwapSlot
-                ? 'Select second slot to swap with'
-                : 'Select first slot to swap'}
-            </span>
-            <Button variant="ghost" size="sm" onClick={handleCancelSwap}>
-              Cancel
-            </Button>
-          </>
-        ) : (
-          <Button variant="ghost" size="sm" onClick={handleStartSwap}>
-            <AppIcon name="swap" size="inline" className="mr-1" />
-            Swap Slots
-          </Button>
-        )}
-      </div>
+      {isSwapping && (
+        <p role="status" className="text-accent text-sm">
+          {firstSwapSlot
+            ? 'Select second slot to swap with'
+            : 'Select first slot to swap'}
+        </p>
+      )}
 
       {/* Assignment Grid */}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
@@ -290,11 +219,10 @@ export function ForceBuilder({
               unitName={unit?.name}
               unitBV={unit?.bv}
               unitTonnage={unit?.tonnage}
-              isSelected={
-                selectedSlotId === assignment.id ||
-                firstSwapSlot === assignment.id
+              isSelected={firstSwapSlot === assignment.id}
+              onClick={
+                isSwapping ? () => handleSlotClick(assignment.id) : undefined
               }
-              onClick={() => handleSlotClick(assignment.id)}
               onSelectPilot={() => onSelectPilot?.(assignment.id)}
               onSelectUnit={() => onSelectUnit?.(assignment.id)}
               onClear={() => onClearAssignment?.(assignment.id)}

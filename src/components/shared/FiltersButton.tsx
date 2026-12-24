@@ -16,7 +16,7 @@ export function FiltersButton({
 }): React.ReactElement {
   return (
     <Button
-      variant={count > 0 ? 'primary' : 'ghost'}
+      variant={count > 0 ? 'secondary' : 'ghost'}
       aria-expanded={open}
       onClick={onToggle}
       className={className}

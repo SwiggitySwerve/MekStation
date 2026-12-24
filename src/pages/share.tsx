@@ -7,8 +7,8 @@ import type { IShareLink } from '@/types/vault';
 import { runBusyErrorOperation } from '@/components/common/runUiOperation';
 import {
   Badge,
-  Button,
   Card,
+  ConfirmDialog,
   DataTable,
   EmptyState,
   IconButton,
@@ -36,12 +36,20 @@ import {
 import { formatExpiry } from '@/utils/formatting';
 import { logger } from '@/utils/logger';
 
+function levelName(level: string): string {
+  return level.charAt(0).toUpperCase() + level.slice(1);
+}
+
+function usesText({ useCount, maxUses }: IShareLink): string {
+  return maxUses === null ? `${useCount}` : `${useCount}/${maxUses}`;
+}
+
 export default function ManageShareLinksPage(): React.ReactElement {
   const [links, setLinks] = useState<IShareLink[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [actionState, setActionState] = useState<ActionState>(idleShareAction);
-  const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState<IShareLink | null>(null);
 
   const fetchLinks = useCallback(async () => {
     await runBusyErrorOperation(
@@ -75,7 +83,7 @@ export default function ManageShareLinksPage(): React.ReactElement {
     try {
       await deleteShareLink(link.id);
       setLinks((prev) => withoutShareLink(prev, link.id));
-      setDeleteConfirmId(null);
+      setDeleting(null);
     } catch (err) {
       logger.error('Failed to delete:', err);
     } finally {
@@ -98,6 +106,8 @@ export default function ManageShareLinksPage(): React.ReactElement {
     );
   }
 
+  // A phone has no room for the middle columns; they stand under the label.
+  const wide = 'max-md:hidden';
   const columns: DataColumn<IShareLink>[] = [
     {
       key: 'label',
@@ -107,19 +117,21 @@ export default function ManageShareLinksPage(): React.ReactElement {
           <span className="text-text-theme-primary font-medium">
             {link.label || 'Untitled'}
           </span>
-          <span className="text-text-theme-muted font-mono text-xs">
-            {link.token.slice(0, 12)}...
+          <span className="text-text-theme-secondary text-xs md:hidden">
+            {getScopeDisplay(link)} · {levelName(link.level)} · Uses{' '}
+            {usesText(link)} · Expires {formatExpiry(link.expiresAt).text}
           </span>
         </div>
       ),
     },
-    { key: 'scope', header: 'Scope', cell: getScopeDisplay },
+    { key: 'scope', header: 'Scope', className: wide, cell: getScopeDisplay },
     {
       key: 'level',
       header: 'Level',
+      className: wide,
       cell: (link) => (
         <Badge variant={getLevelVariant(link.level)} size="sm">
-          {link.level.charAt(0).toUpperCase() + link.level.slice(1)}
+          {levelName(link.level)}
         </Badge>
       ),
     },
@@ -127,18 +139,13 @@ export default function ManageShareLinksPage(): React.ReactElement {
       key: 'uses',
       header: 'Uses',
       numeric: true,
-      cell: (link) => (
-        <span className="font-mono">
-          {link.useCount}
-          {link.maxUses !== null && (
-            <span className="text-text-theme-muted">/{link.maxUses}</span>
-          )}
-        </span>
-      ),
+      className: wide,
+      cell: (link) => <span className="font-mono">{usesText(link)}</span>,
     },
     {
       key: 'expires',
       header: 'Expires',
+      className: wide,
       cell: (link) => {
         const expiry = formatExpiry(link.expiresAt);
         return (
@@ -169,44 +176,20 @@ export default function ManageShareLinksPage(): React.ReactElement {
         const isToggling = isProcessing && actionState.type === 'toggle';
         return (
           <div className="flex items-center justify-end gap-1">
-            {deleteConfirmId === link.id ? (
-              <>
-                <Button
-                  variant="danger"
-                  size="sm"
-                  onClick={() => handleDelete(link)}
-                  disabled={isProcessing}
-                  isLoading={isProcessing && actionState.type === 'delete'}
-                >
-                  Confirm
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setDeleteConfirmId(null)}
-                  disabled={isProcessing}
-                >
-                  Cancel
-                </Button>
-              </>
-            ) : (
-              <>
-                <IconButton
-                  icon={isToggling ? 'loader' : 'power'}
-                  label={link.isActive ? 'Deactivate link' : 'Activate link'}
-                  onClick={() => handleToggleActive(link)}
-                  disabled={isProcessing}
-                  className={`${link.isActive ? '[&>svg]:text-amber-400' : ''} ${isToggling ? '[&>svg]:animate-spin' : ''}`}
-                />
-                <IconButton
-                  icon="trash"
-                  label="Delete link"
-                  onClick={() => setDeleteConfirmId(link.id)}
-                  disabled={isProcessing}
-                  className="[&>svg]:text-red-400"
-                />
-              </>
-            )}
+            <IconButton
+              icon={isToggling ? 'loader' : 'power'}
+              label={link.isActive ? 'Deactivate link' : 'Activate link'}
+              onClick={() => handleToggleActive(link)}
+              disabled={isProcessing}
+              className={`${link.isActive ? '[&>svg]:text-amber-400' : ''} ${isToggling ? '[&>svg]:animate-spin' : ''}`}
+            />
+            <IconButton
+              icon="trash"
+              label="Delete link"
+              onClick={() => setDeleting(link)}
+              disabled={isProcessing}
+              className="[&>svg]:text-red-400"
+            />
           </div>
         );
       },
@@ -245,7 +228,6 @@ export default function ManageShareLinksPage(): React.ReactElement {
               />
             }
             title="No share links yet"
-            message="There are no stored share links."
           />
         ) : (
           <Card variant="dark" className="overflow-hidden">
@@ -254,22 +236,21 @@ export default function ManageShareLinksPage(): React.ReactElement {
               columns={rowColumns}
               rows={links}
               rowKey={(link) => link.id}
-              className="min-w-[900px]"
             />
-
-            <div className="bg-surface-base/50 border-border-theme-subtle/50 border-t px-4 py-3">
-              <div className="text-text-theme-muted flex items-center justify-between text-xs">
-                <span>
-                  {links.filter((l) => l.isActive).length} active •{' '}
-                  {links.filter((l) => !l.isActive).length} inactive
-                </span>
-                <span>
-                  Total uses: {links.reduce((sum, l) => sum + l.useCount, 0)}
-                </span>
-              </div>
-            </div>
           </Card>
         )}
+        <ConfirmDialog
+          isOpen={deleting !== null}
+          title="Delete Link?"
+          confirmLabel="Delete Link"
+          busy={actionState.type === 'delete'}
+          onCancel={() => setDeleting(null)}
+          onConfirm={() => {
+            if (deleting) void handleDelete(deleting);
+          }}
+        >
+          {deleting?.label || 'This link'} stops working. This cannot be undone.
+        </ConfirmDialog>
       </PageLayout>
     </>
   );

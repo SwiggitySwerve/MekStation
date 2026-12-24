@@ -20,7 +20,7 @@ const ROUTE_TITLE_LABELS: Readonly<Record<string, string>> = {
   '/audit/timeline': 'Event Timeline',
   '/compare': 'Unit Comparison',
   '/customizer': 'Customizer',
-  '/units': 'Custom Units',
+  '/units': 'My Units',
   '/units/[id]': 'Custom Unit',
   '/compendium': 'Compendium',
   '/compendium/units': 'Unit Database',

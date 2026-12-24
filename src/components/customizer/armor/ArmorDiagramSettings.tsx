@@ -13,7 +13,9 @@ import React, { useEffect, useState } from 'react';
 
 import type { MechConfigType } from '@/types/construction/MechConfigType';
 
+import { Button } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
+import { pressedTint } from '@/components/units/pressedTint';
 import {
   resolveArmorDiagramVariant,
   useCustomizerSettingsStore,
@@ -74,25 +76,20 @@ export function ArmorDiagramSettings({
   return (
     <div className={className}>
       {/* Mech Type Selector Bar */}
-      <div className="bg-surface-raised/50 border-border-theme mb-4 rounded-lg border p-1">
-        <div className="flex gap-1">
-          {mechConfigTypes.map((configType) => {
-            const isSelected = previewMechType === configType;
-            return (
-              <button
-                key={configType}
-                onClick={() => setPreviewMechType(configType)}
-                className={`flex-1 rounded-md px-3 py-2 text-sm font-medium transition-all ${
-                  isSelected
-                    ? 'bg-accent text-on-accent shadow-sm'
-                    : 'text-text-theme-secondary hover:text-text-theme-primary hover:bg-surface-raised'
-                }`}
-              >
-                {MECH_CONFIG_DISPLAY_NAMES[configType]}
-              </button>
-            );
-          })}
-        </div>
+      <div className="mb-4 flex flex-wrap gap-2">
+        {mechConfigTypes.map((configType) => {
+          const isSelected = previewMechType === configType;
+          return (
+            <Button
+              key={configType}
+              aria-pressed={isSelected}
+              onClick={() => setPreviewMechType(configType)}
+              className={pressedTint}
+            >
+              {MECH_CONFIG_DISPLAY_NAMES[configType]}
+            </Button>
+          );
+        })}
       </div>
 
       {/* Responsive layout: stacked on mobile, side-by-side on desktop */}
@@ -106,8 +103,10 @@ export function ArmorDiagramSettings({
             return (
               <button
                 key={variant}
+                type="button"
+                aria-pressed={isSelected}
                 onClick={() => setDraftArmorDiagramVariant(variant)}
-                className={`flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left transition-colors ${
+                className={`flex w-full items-center gap-3 rounded-md px-3 py-2 text-left transition-colors ${
                   isSelected
                     ? 'bg-accent/20 border-accent border'
                     : 'bg-surface-raised/30 hover:bg-surface-raised hover:border-border-theme border border-transparent'
@@ -140,7 +139,7 @@ export function ArmorDiagramSettings({
 
       {/* Save indicator */}
       {hasUnsavedCustomizer && (
-        <div className="mt-4 flex items-center justify-between rounded-lg border border-amber-500/30 bg-amber-500/10 p-3">
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3">
           <div className="flex items-center gap-2">
             <AppIcon
               name="info"
@@ -149,15 +148,12 @@ export function ArmorDiagramSettings({
               aria-hidden="true"
             />
             <span className="text-sm text-amber-200">
-              Diagram style preview active — save to keep changes
+              Save to keep this diagram style.
             </span>
           </div>
-          <button
-            onClick={saveCustomizer}
-            className="text-text-theme-primary rounded-md bg-amber-600 px-3 py-1.5 text-sm font-medium transition-colors hover:bg-amber-500"
-          >
+          <Button variant="primary" onClick={saveCustomizer}>
             Save Diagram Style
-          </button>
+          </Button>
         </div>
       )}
     </div>

@@ -1,5 +1,4 @@
 import Head from 'next/head';
-import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { useEffect, useState } from 'react';
 
@@ -38,26 +37,32 @@ export default function ChassisPage(): React.ReactElement {
   const selected = index?.chassis.find((chassis) => chassis.id === requestedId);
   const breadcrumbs = requestedId
     ? [
-        { label: 'Chassis index', href: '/compendium/chassis' },
+        { label: 'Chassis Index', href: '/compendium/chassis' },
         { label: selected?.name ?? 'Chassis' },
       ]
-    : [{ label: 'Chassis index' }];
+    : [{ label: 'Chassis Index' }];
 
   return (
     <CompendiumLayout
-      title="Chassis index"
-      subtitle="Browse BattleMech chassis, alternate names, and canonical variants."
+      title={selected?.name ?? 'Chassis Index'}
+      subtitle={
+        selected
+          ? selected.aliases.length > 0
+            ? `Also known as ${selected.aliases.join(', ')}`
+            : undefined
+          : 'BattleMech chassis, alternate names and canonical variants.'
+      }
       breadcrumbs={breadcrumbs}
       maxWidth="wide"
     >
       <Head>
-        <title>{`${selected ? `${selected.name} · ` : ''}Chassis index | MekStation`}</title>
+        <title>{`${selected ? `${selected.name} · ` : ''}Chassis Index | MekStation`}</title>
       </Head>
       {error ? (
         <Notice
           action={
             <Button onClick={() => setAttempt((value) => value + 1)}>
-              Try again
+              Try Again
             </Button>
           }
         >
@@ -66,20 +71,11 @@ export default function ChassisPage(): React.ReactElement {
       ) : !index || !router.isReady ? (
         <LoadingState message="Loading chassis index…" />
       ) : requestedId !== undefined ? (
-        <>
-          <Link
-            href="/compendium/chassis"
-            shallow
-            className="text-accent focus-visible:ring-accent mb-4 inline-flex min-h-11 items-center rounded focus-visible:ring-2"
-          >
-            Back to chassis index
-          </Link>
-          {selected ? (
-            <ChassisDetail chassis={selected} />
-          ) : (
-            <Notice>This chassis is not in the catalog.</Notice>
-          )}
-        </>
+        selected ? (
+          <ChassisDetail chassis={selected} />
+        ) : (
+          <Notice>This chassis is not in the catalog.</Notice>
+        )
       ) : (
         <ChassisBrowser index={index} />
       )}

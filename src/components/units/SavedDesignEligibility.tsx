@@ -53,16 +53,14 @@ function VerdictRow({
     <li
       aria-label={label}
       data-reason={verdict.eligible ? undefined : verdict.reason}
-      className="border-border-theme-subtle flex min-w-0 flex-col gap-1 rounded-md border px-3 py-2 [overflow-wrap:anywhere]"
+      className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 [overflow-wrap:anywhere]"
     >
-      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-        <span className="text-text-theme-primary text-sm font-medium">
-          {label}
-        </span>
-        <Badge variant={verdict.eligible ? 'success' : 'red'} size="sm">
-          {verdict.eligible ? 'Eligible' : 'Not Eligible'}
-        </Badge>
-      </div>
+      <span className="text-text-theme-primary text-sm font-medium">
+        {label}
+      </span>
+      <Badge variant={verdict.eligible ? 'success' : 'red'} size="sm">
+        {verdict.eligible ? 'Eligible' : 'Not Eligible'}
+      </Badge>
       <p className="text-text-theme-secondary text-xs">{verdict.message}</p>
       {verdict.eligible ? null : (
         <p data-next-step className="text-text-theme-secondary text-xs">
@@ -90,7 +88,7 @@ function StaleNotice({
       data-testid="saved-design-eligibility-stale"
       action={
         onReload ? (
-          <Button variant="secondary" size="sm" onClick={onReload}>
+          <Button variant="secondary" onClick={onReload}>
             Reload
           </Button>
         ) : null
@@ -128,7 +126,6 @@ export function SavedDesignEligibility({
           action={
             <Button
               variant="secondary"
-              size="sm"
               aria-label="Retry Eligibility Check"
               onClick={retry}
             >
@@ -154,7 +151,7 @@ export function SavedDesignEligibility({
             version={version}
             onReload={onReload}
           />
-          <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2">
+          <ul className="grid grid-cols-1 gap-2">
             <VerdictRow label="Combat" verdict={state.eligibility.combat} />
             <VerdictRow
               label="Solo Campaign"

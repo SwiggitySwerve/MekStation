@@ -7,7 +7,10 @@ import {
   RoomCodeDialog,
 } from '@/components/sync';
 import { Button, EmptyState, IconButton, Input, Notice } from '@/components/ui';
-import { isModeDisabled } from '@/lib/multiplayer/modeAvailability';
+import {
+  getModeNotice,
+  isModeDisabled,
+} from '@/lib/multiplayer/modeAvailability';
 import { ConnectionState } from '@/lib/p2p/types';
 import {
   useSyncRoomSelector,
@@ -16,13 +19,7 @@ import {
   useRoomCode,
 } from '@/lib/p2p/useSyncRoomStore';
 
-import { SettingsSection, SettingsSectionProps } from './SettingsShared';
-
-export function P2PSyncSettings({
-  isExpanded,
-  onToggle,
-  onRef,
-}: SettingsSectionProps): React.ReactElement {
+export function P2PSyncSettings(): React.ReactElement {
   const reasonId = React.useId();
   const sharingDisabled = isModeDisabled('p2p');
   const connectionState = useConnectionState();
@@ -52,19 +49,10 @@ export function P2PSyncSettings({
   };
 
   return (
-    <SettingsSection
-      id="p2p-sync"
-      title={
-        <>
-          <span>P2P Sync</span>{' '}
-          <ModeAvailabilityNotice mode="p2p" purpose="vault-sharing" compact />
-        </>
-      }
-      description="Share vault items with peers"
-      isExpanded={isExpanded}
-      onToggle={onToggle}
-      onRef={onRef}
-    >
+    <>
+      <p className="text-text-theme-secondary text-sm">
+        Share vault items with peers
+      </p>
       <ModeAvailabilityNotice
         mode="p2p"
         purpose="vault-sharing"
@@ -87,13 +75,12 @@ export function P2PSyncSettings({
         </div>
         <div className="flex items-center gap-2">
           {isConnected ? (
-            <Button variant="danger" size="sm" onClick={leaveRoom}>
+            <Button variant="danger" onClick={leaveRoom}>
               Disconnect
             </Button>
           ) : (
             <Button
               variant="primary"
-              size="sm"
               onClick={() => {
                 if (!isModeDisabled('p2p')) setShowRoomDialog(true);
               }}
@@ -123,13 +110,9 @@ export function P2PSyncSettings({
           onChange={(e) => setPeerNameInput(e.target.value)}
           placeholder="Enter your name"
         />
-        <Button
-          variant="primary"
-          onClick={handleSavePeerName}
-          disabled={!peerNameInput.trim() || peerNameInput === localPeerName}
-        >
-          Save
-        </Button>
+        {peerNameInput.trim() && peerNameInput !== localPeerName && (
+          <Button onClick={handleSavePeerName}>Save</Button>
+        )}
       </div>
 
       {isConnected && (
@@ -149,35 +132,30 @@ export function P2PSyncSettings({
         </div>
       )}
 
-      <div className="border-border-theme-subtle border-t pt-4">
-        <h3 className="font-medium">Peer-to-Peer Matches</h3>
-        <ModeAvailabilityNotice mode="p2p" />
-        <div className="text-text-theme-primary mb-2 text-sm font-medium">
+      <div className="border-border-theme-subtle text-text-theme-secondary border-t pt-4 text-sm">
+        <h2 className="text-text-theme-primary mb-2 text-sm font-medium">
           How Vault Sharing Works
-        </div>
-        <ul className="text-text-theme-secondary space-y-2 text-xs">
-          <li className="flex items-start gap-2">
-            <span className="text-accent">1.</span>
-            Create a room or join with a room code
-          </li>
-          <li className="flex items-start gap-2">
-            <span className="text-accent">2.</span>
-            Share the room code with your gaming group
-          </li>
-          <li className="flex items-start gap-2">
-            <span className="text-accent">3.</span>
-            Enable sync on vault items you want to share
-          </li>
-          <li className="flex items-start gap-2">
-            <span className="text-accent">4.</span>
-            Changes sync automatically in real-time
-          </li>
-        </ul>
-        <Notice tone="warning" className="mt-3">
+        </h2>
+        <ol className="list-decimal space-y-1 pl-5">
+          <li>Create a room or join with a room code</li>
+          <li>Share the room code with your gaming group</li>
+          <li>Enable sync on vault items you want to share</li>
+          <li>Changes sync automatically in real-time</li>
+        </ol>
+        <p className="mt-3">
           P2P sync uses WebRTC for direct peer connections. All data stays
           between you and your peers - no server storage.
-        </Notice>
+        </p>
       </div>
+
+      {getModeNotice('p2p') && (
+        <div>
+          <h2 className="text-text-theme-primary text-sm font-medium">
+            Peer-to-Peer Matches
+          </h2>
+          <ModeAvailabilityNotice mode="p2p" />
+        </div>
+      )}
 
       <RoomCodeDialog
         isOpen={showRoomDialog && !sharingDisabled}
@@ -201,6 +179,6 @@ export function P2PSyncSettings({
         error={error}
         onClearError={clearError}
       />
-    </SettingsSection>
+    </>
   );
 }

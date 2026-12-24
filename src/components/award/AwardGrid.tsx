@@ -202,24 +202,6 @@ export function AwardGrid({
             ))}
           </div>
         )}
-
-        {/* Progress Bar */}
-        {totalVisible > 0 && (
-          <div className="border-border-theme-subtle mt-6 border-t pt-4">
-            <div className="mb-2 flex items-center justify-between">
-              <span className="text-text-theme-muted text-xs">Progress</span>
-              <span className="text-text-theme-secondary text-xs font-medium">
-                {Math.round((earnedCount / totalVisible) * 100)}%
-              </span>
-            </div>
-            <div className="bg-surface-deep h-2 overflow-hidden rounded-full">
-              <div
-                className="h-full bg-gradient-to-r from-emerald-500 to-amber-500 transition-all duration-500"
-                style={{ width: `${(earnedCount / totalVisible) * 100}%` }}
-              />
-            </div>
-          </div>
-        )}
       </Card>
 
       {/* Detail Modal */}

@@ -25,7 +25,6 @@ export function CompendiumLayout({
   return (
     <PageLayout
       {...page}
-      gradient
       maxWidth={widths[maxWidth]}
       headerContent={headerActions}
       breadcrumbs={

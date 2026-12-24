@@ -114,7 +114,7 @@ export function LoadErrorNotice({
   );
 }
 
-/** The mode switch above it offers both fresh starts, so this only explains. */
+/** The mode tabs above it offer both fresh starts, so this only explains. */
 export function InvalidLinkNotice({
   message,
 }: {

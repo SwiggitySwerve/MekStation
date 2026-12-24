@@ -112,7 +112,6 @@ function EquipmentHeaderActions({
       <div className="order-last w-full sm:order-none sm:w-64">
         <SearchField
           label="Search equipment"
-          placeholder="Search..."
           value={filters.search}
           onChange={(value) => onFilterChange('search', value)}
         />

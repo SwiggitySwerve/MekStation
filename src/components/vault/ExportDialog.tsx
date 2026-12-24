@@ -5,7 +5,7 @@
  * Requires password for server-side signing.
  */
 
-import React, { useState, useCallback, useEffect } from 'react';
+import React, { useState, useCallback, useEffect, useId } from 'react';
 
 import type {
   IExportableUnit,
@@ -125,6 +125,7 @@ export function ExportDialog({
   const [description, setDescription] = useState('');
   const [password, setPassword] = useState('');
   const [copied, setCopied] = useState(false);
+  const reasonId = useId();
 
   const publicIdentity = useIdentitySelector((state) => state.publicIdentity);
   const isUnlocked = useIdentitySelector((state) => state.isUnlocked);
@@ -260,6 +261,14 @@ export function ExportDialog({
       preventClose={exporting}
       footer={
         <>
+          {!password && (
+            <p
+              id={reasonId}
+              className="text-text-theme-secondary mr-auto text-xs"
+            >
+              Enter your password to export.
+            </p>
+          )}
           <Button onClick={handleClose} disabled={exporting}>
             Cancel
           </Button>
@@ -267,6 +276,7 @@ export function ExportDialog({
             variant="primary"
             onClick={handleExport}
             disabled={!password}
+            aria-describedby={password ? undefined : reasonId}
             isLoading={exporting}
           >
             {exporting ? 'Exporting...' : 'Export'}

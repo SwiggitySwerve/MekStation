@@ -71,7 +71,7 @@ function ready(overrides: Partial<Ready> = {}): Ready {
 describe('DesignDiffView', () => {
   it('labels the base as the recorded original and links both sides', () => {
     render(<DesignDiffView result={ready()} />);
-    expect(screen.getByText('Recorded original')).toBeInTheDocument();
+    expect(screen.getByText('Recorded Original')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Atlas AS7-X' })).toHaveAttribute(
       'href',
       '/units/custom-1',
@@ -89,8 +89,8 @@ describe('DesignDiffView', () => {
         result={ready({ base: { ...ready().base, source: 'chosen' } })}
       />,
     );
-    expect(screen.queryByText('Recorded original')).not.toBeInTheDocument();
-    expect(screen.getByText('Chosen base')).toBeInTheDocument();
+    expect(screen.queryByText('Recorded Original')).not.toBeInTheDocument();
+    expect(screen.getByText('Chosen Base')).toBeInTheDocument();
   });
 
   it('marks changed stats in text and shows missing values', () => {
@@ -100,7 +100,7 @@ describe('DesignDiffView', () => {
     expect(within(jump).getByText('Not recorded')).toBeInTheDocument();
     expect(within(jump).getByText('Changed')).toBeInTheDocument();
     expect(within(stats).queryByRole('row', { name: /Tonnage/ })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Show all' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Show All' }));
     const tonnage = within(stats).getByRole('row', { name: /Tonnage/ });
     expect(within(tonnage).queryByText('Changed')).not.toBeInTheDocument();
   });
@@ -164,11 +164,11 @@ describe('DesignDiffView', () => {
     const row = (name: RegExp) => screen.queryByRole('row', { name });
     expect(row(/Head/)).toBeNull();
     expect(row(/Tonnage/)).toBeNull();
-    const toggle = screen.getByRole('button', { name: 'Show all' });
+    const toggle = screen.getByRole('button', { name: 'Show All' });
     fireEvent.click(toggle);
     expect(row(/Head/)).toBeInTheDocument();
     expect(row(/Tonnage/)).toBeInTheDocument();
-    expect(toggle).toHaveAccessibleName('Changes only');
+    expect(toggle).toHaveAccessibleName('Changes Only');
     fireEvent.click(toggle);
     expect(row(/Head/)).toBeNull();
     expect(row(/Tonnage/)).toBeNull();
@@ -194,7 +194,7 @@ describe('DesignDiffView', () => {
     expect(screen.queryByRole('table')).toBeNull();
     expect(screen.queryByText('None')).toBeNull();
     expect(screen.getByText('4 mounts unchanged')).toBeVisible();
-    fireEvent.click(screen.getByRole('button', { name: 'Show all' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Show All' }));
     expect(screen.getAllByRole('table')).toHaveLength(2);
   });
 

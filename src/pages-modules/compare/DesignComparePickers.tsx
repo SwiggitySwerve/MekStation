@@ -21,6 +21,7 @@ import {
   Select,
 } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
+import { pressedTint } from '@/components/units/pressedTint';
 import { NoStockMatches } from '@/pages-modules/compare/DesignCompareNotice';
 import {
   buildDesignCompareHref,
@@ -307,10 +308,8 @@ export function DesignComparePickers({
                 return (
                   <Button
                     key={kind}
-                    size="sm"
                     fullWidth
-                    className="min-w-0 px-1! [overflow-wrap:anywhere] whitespace-normal"
-                    variant={applied ? 'primary' : 'secondary'}
+                    className={`min-w-0 [overflow-wrap:anywhere] whitespace-normal ${pressedTint}`}
                     aria-pressed={applied}
                     aria-expanded={chooser ? editing === kind : undefined}
                     aria-controls={

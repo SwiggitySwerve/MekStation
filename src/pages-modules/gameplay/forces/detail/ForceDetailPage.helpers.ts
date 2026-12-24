@@ -2,7 +2,7 @@ import type { UnitInfo } from '@/components/force';
 import type { IForce, IForceValidation } from '@/types/force';
 
 import { getFamilyForUnitType } from '@/services/units/unitLoaderService/definitionTypes';
-import { type IPilot, PilotStatus } from '@/types/pilot';
+import { type IPilot } from '@/types/pilot';
 import {
   formatUnitReference,
   isUnitFamily,
@@ -138,10 +138,6 @@ export function buildAvailableUnits(
       weightClass: mapWeightClass(unit.weightClass),
     };
   });
-}
-
-export function getActivePilotCount(pilots: readonly IPilot[]): number {
-  return pilots.filter((pilot) => pilot.status === PilotStatus.Active).length;
 }
 
 export async function refreshForceDetail({

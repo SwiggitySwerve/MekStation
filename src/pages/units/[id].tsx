@@ -5,19 +5,13 @@ import type { UnitData } from '@/pages-modules/units/detail.types';
 
 import {
   Badge,
-  Card,
-  CardSection,
-  DataTable,
   PageError,
   PageLayout,
   LoadingState,
   StatGrid,
-  StatList,
-  StatRow,
   TechBaseBadge,
   WeightClassBadge,
 } from '@/components/ui';
-import { AppIcon } from '@/components/ui/AppIcon';
 import { SavedDesignEligibility } from '@/components/units/SavedDesignEligibility';
 import { UnitDesignDownloads } from '@/components/units/UnitDesignDownloads';
 import { UnitQuirkSummary } from '@/components/units/UnitQuirkSummary';
@@ -33,238 +27,35 @@ import {
   VersionHistoryViewNotice,
 } from '@/components/units/VersionHistoryViewNotice';
 import { buildDesignCompareHref } from '@/pages-modules/compare/designCompareRoute';
-import { getUnitTypeDisplay } from '@/pages-modules/units/detail.constants';
 import {
   parseUnitFields,
   resolveWeightClass,
-  type IDetailEquipmentRow,
-  type IParsedUnitFields,
 } from '@/pages-modules/units/detail.parse';
+import { getUnitTypeDisplay } from '@/pages-modules/units/list.constants';
 import { OpenDesignButton } from '@/pages-modules/units/OpenDesignButton';
+import {
+  ArmorCard,
+  EquipmentCard,
+  HeatManagementCard,
+  MovementCard,
+  PhysicalPropertiesCard,
+  UnitInformationCard,
+} from '@/pages-modules/units/SavedUnitFacts';
 import { UnitComparisonLink } from '@/pages-modules/units/UnitComparisonLink';
+import { rulesLevelName } from '@/pages-modules/units/unitWords';
 import { isReadOnlyUnitDefinition } from '@/services/units/unitLoaderService/definitionTypes';
-import { unitTechFields, unitTechLabel } from '@/utils/unit/unitTechLabel';
+import { unitTechFields } from '@/utils/unit/unitTechLabel';
 
-type BadgeVariant = React.ComponentProps<typeof Badge>['variant'];
-
-function UnitHeaderActions({
-  unit,
-  isOldVersion,
-}: {
-  readonly unit: UnitData;
-  readonly isOldVersion: boolean;
-}) {
+function UnitBadges({ unit }: { readonly unit: UnitData }) {
   const typeDisplay = getUnitTypeDisplay(unit.unitType);
 
   return (
-    <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <Badge variant={typeDisplay.badgeVariant as BadgeVariant}>
-          {typeDisplay.label}
-        </Badge>
-        <TechBaseBadge {...unitTechFields(unit.techBase)} />
-        <WeightClassBadge weightClass={resolveWeightClass(unit)} />
-        <Badge variant="muted">{unit.rulesLevel.replace(/_/g, ' ')}</Badge>
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        {/* The editor opens the current version, so an old one has no button. */}
-        {!isOldVersion && (
-          <OpenDesignButton
-            source="custom"
-            id={unit.id}
-            family={unit.parsedData.family}
-            unitType={unit.unitType}
-          />
-        )}
-        <UnitComparisonLink
-          source="custom"
-          id={unit.id}
-          version={unit.currentVersion}
-        />
-      </div>
+    <div className="mb-6 flex flex-wrap items-center gap-2">
+      <Badge variant={typeDisplay.badgeVariant}>{typeDisplay.label}</Badge>
+      <TechBaseBadge {...unitTechFields(unit.techBase)} />
+      <WeightClassBadge weightClass={resolveWeightClass(unit)} />
+      <Badge variant="muted">{rulesLevelName(unit.rulesLevel)}</Badge>
     </div>
-  );
-}
-
-function PhysicalPropertiesCard({
-  unit,
-  structure,
-  engine,
-}: {
-  readonly unit: UnitData;
-  readonly structure?: IParsedUnitFields['structure'];
-  readonly engine?: IParsedUnitFields['engine'];
-}) {
-  return (
-    <CardSection
-      asCard
-      title="Physical Properties"
-      icon={<AppIcon name="weight" />}
-      titleColor="emerald"
-    >
-      <StatList>
-        <StatRow label="Tonnage" value={`${unit.tonnage} tons`} highlight />
-        <StatRow label="Weight Class" value={resolveWeightClass(unit)} />
-        {structure?.type && (
-          <StatRow
-            label="Internal Structure"
-            value={structure.type.replace(/_/g, ' ')}
-          />
-        )}
-        {engine?.type && (
-          <StatRow label="Engine Type" value={engine.type.replace(/_/g, ' ')} />
-        )}
-        {engine?.rating && (
-          <StatRow label="Engine Rating" value={engine.rating} />
-        )}
-      </StatList>
-    </CardSection>
-  );
-}
-
-function MovementCard({
-  movement,
-}: {
-  readonly movement?: IParsedUnitFields['movement'];
-}) {
-  return (
-    <CardSection
-      asCard
-      title="Movement"
-      icon={<AppIcon name="movement" />}
-      titleColor="cyan"
-    >
-      <StatList>
-        {movement?.walkMP !== undefined && (
-          <StatRow label="Walk MP" value={movement.walkMP} highlight />
-        )}
-        {movement?.runMP !== undefined && (
-          <StatRow label="Run MP" value={movement.runMP} />
-        )}
-        {movement?.cruiseMP !== undefined && (
-          <StatRow label="Cruise MP" value={movement.cruiseMP} highlight />
-        )}
-        {movement?.flankMP !== undefined && (
-          <StatRow label="Flank MP" value={movement.flankMP} />
-        )}
-        {movement?.jumpMP !== undefined && movement.jumpMP > 0 && (
-          <StatRow label="Jump MP" value={movement.jumpMP} />
-        )}
-      </StatList>
-    </CardSection>
-  );
-}
-
-function ArmorCard({
-  armor,
-  totalArmor,
-}: {
-  readonly armor?: IParsedUnitFields['armor'];
-  readonly totalArmor?: IParsedUnitFields['totalArmor'];
-}) {
-  return (
-    <CardSection
-      asCard
-      title="Armor"
-      icon={<AppIcon name="shield" />}
-      titleColor="rose"
-    >
-      <StatList>
-        {totalArmor !== undefined && (
-          <StatRow label="Total Armor" value={totalArmor} highlight />
-        )}
-        {armor &&
-          Object.entries(armor).map(([location, points]) => (
-            <StatRow
-              key={location}
-              label={location.replace(/_/g, ' ')}
-              value={points}
-            />
-          ))}
-      </StatList>
-    </CardSection>
-  );
-}
-
-function HeatManagementCard({
-  heatSinks,
-}: {
-  readonly heatSinks?: IParsedUnitFields['heatSinks'];
-}) {
-  if (!heatSinks) return null;
-
-  return (
-    <CardSection
-      asCard
-      title="Heat Management"
-      icon={<AppIcon name="flame" />}
-      titleColor="amber"
-    >
-      <StatList>
-        {heatSinks.total !== undefined && (
-          <StatRow label="Heat Sinks" value={heatSinks.total} highlight />
-        )}
-        {heatSinks.type && (
-          <StatRow label="Type" value={heatSinks.type.replace(/_/g, ' ')} />
-        )}
-      </StatList>
-    </CardSection>
-  );
-}
-
-const EQUIPMENT_COLUMNS = [
-  {
-    key: 'name',
-    header: 'Equipment',
-    cell: (row: IDetailEquipmentRow) => row.name,
-  },
-  {
-    key: 'location',
-    header: 'Location',
-    className: 'text-text-theme-secondary',
-    cell: (row: IDetailEquipmentRow) => row.location?.replace(/_/g, ' '),
-  },
-];
-
-function EquipmentCard({
-  equipment,
-}: {
-  readonly equipment?: IParsedUnitFields['equipment'];
-}) {
-  if (!equipment || equipment.length === 0) return null;
-
-  return (
-    <Card variant="dark" className="mb-6">
-      <CardSection title="Mounted Equipment" />
-      <DataTable
-        label="Mounted Equipment"
-        columns={EQUIPMENT_COLUMNS}
-        // The same item can be mounted twice in one place, so rows are keyed by
-        // their position.
-        rows={equipment.map((item, index) => ({ ...item, index }))}
-        rowKey={(row) => String(row.index)}
-      />
-    </Card>
-  );
-}
-
-function UnitInformationCard({ unit }: { readonly unit: UnitData }) {
-  return (
-    <Card variant="dark">
-      <CardSection title="Unit Information" />
-      <StatList>
-        <StatRow label="Era" value={unit.era} />
-        <StatRow label="Version" value={`v${unit.currentVersion}`} />
-        <StatRow
-          label="Created"
-          value={new Date(unit.createdAt).toLocaleDateString()}
-        />
-        <StatRow
-          label="Last Updated"
-          value={new Date(unit.updatedAt).toLocaleDateString()}
-        />
-      </StatList>
-    </Card>
   );
 }
 
@@ -347,7 +138,7 @@ function SavedUnitDetail({ id }: { readonly id: string }): React.ReactElement {
         title="Unit Not Found"
         message={error || 'The requested unit could not be found.'}
         backLink="/units"
-        backLabel="Back to Custom Units"
+        backLabel="Back to My Units"
       />
     );
   }
@@ -362,22 +153,40 @@ function SavedUnitDetail({ id }: { readonly id: string }): React.ReactElement {
 
   const breadcrumbs = [
     { label: 'Home', href: '/' },
-    { label: 'Units', href: '/units' },
+    { label: 'My Units', href: '/units' },
     { label: unitName },
   ];
 
   return (
     <PageLayout
       title={unitName}
-      subtitle={
-        fields?.role
-          ? `Role: ${fields.role}`
-          : shown
-            ? `${shown.tonnage} tons • ${unitTechLabel(unitTechFields(shown.techBase))}`
-            : undefined
+      subtitle={fields?.role ? `Role: ${fields.role}` : undefined}
+      headerContent={
+        shown &&
+        fields && (
+          <div className="flex max-w-full flex-wrap items-start gap-2">
+            <UnitComparisonLink
+              source="custom"
+              id={shown.id}
+              version={shown.currentVersion}
+            />
+            {/* The editor opens the current version, so an old one has no button. */}
+            {!isOldVersion && (
+              <>
+                <UnitDesignDownloads unit={unit} />
+                <OpenDesignButton
+                  source="custom"
+                  id={shown.id}
+                  family={shown.parsedData.family}
+                  unitType={shown.unitType}
+                />
+              </>
+            )}
+          </div>
+        )
       }
       backLink="/units"
-      backLabel="Back to Custom Units"
+      backLabel="Back to My Units"
       breadcrumbs={breadcrumbs}
     >
       <VersionHistoryOutcome message={restore.outcome} />
@@ -392,19 +201,14 @@ function SavedUnitDetail({ id }: { readonly id: string }): React.ReactElement {
       )}
       {shown && fields && (
         <>
-          <UnitHeaderActions unit={shown} isOldVersion={isOldVersion} />
+          <UnitBadges unit={shown} />
           {!isOldVersion && (
-            <div className="mb-6 grid gap-4 md:grid-cols-2">
-              <SavedDesignEligibility
-                designId={unit.id}
-                version={unit.currentVersion}
-                onReload={() => router.reload()}
-              />
-              <Card variant="dark">
-                <CardSection title="Design file" />
-                <UnitDesignDownloads unit={unit} />
-              </Card>
-            </div>
+            <SavedDesignEligibility
+              designId={unit.id}
+              version={unit.currentVersion}
+              onReload={() => router.reload()}
+              className="mb-6"
+            />
           )}
 
           <StatGrid cols={2} className="mb-6">

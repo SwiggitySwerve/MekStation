@@ -18,7 +18,8 @@ import { AppIcon } from '@/components/ui/AppIcon';
  * Equipment Detail Page (Compendium Section)
  * Displays full specifications for a single equipment item.
  */
-import { wholeCBills } from '@/types/campaign/Money';
+import { enumWords, rulesLevelName } from '@/pages-modules/units/unitWords';
+import { formatCBills } from '@/types/campaign/Money';
 import { TechBase } from '@/types/enums/TechBase';
 
 interface EquipmentData {
@@ -53,39 +54,15 @@ interface EquipmentData {
   battleValue?: number;
 }
 
-// Category display names
-const categoryLabels: Record<string, string> = {
-  ENERGY_WEAPON: 'Energy Weapon',
-  BALLISTIC_WEAPON: 'Ballistic Weapon',
-  MISSILE_WEAPON: 'Missile Weapon',
-  AMMUNITION: 'Ammunition',
-  PHYSICAL_WEAPON: 'Physical Weapon',
-  ELECTRONICS: 'Electronics',
-  HEAT_SINK: 'Heat Sink',
-  JUMP_JET: 'Jump Jet',
-  MYOMER: 'Myomer Enhancement',
-  MOVEMENT_ENHANCEMENT: 'Movement Enhancement',
-  TARGETING_SYSTEM: 'Targeting System',
-  INDUSTRIAL: 'Industrial Equipment',
-  MISC_EQUIPMENT: 'Misc Equipment',
-};
-
-function equipmentCategoryLabel(category: string): string {
-  return categoryLabels[category] || category.replace(/_/g, ' ');
-}
-
-function EquipmentHeaderActions({
+/** What stands under the name: category, tech base and rules level. */
+function EquipmentBadges({
   equipment,
 }: {
   readonly equipment: EquipmentData;
 }): React.ReactElement {
   return (
-    <div className="flex flex-wrap gap-2">
-      {equipment.category && (
-        <Badge variant="cyan">
-          {equipmentCategoryLabel(equipment.category)}
-        </Badge>
-      )}
+    <div className="-mt-3 mb-6 flex flex-wrap gap-2">
+      {equipment.category && <Badge variant="cyan">{equipment.category}</Badge>}
       {equipment.techBase && (
         <TechBaseBadge
           techBase={equipment.techBase}
@@ -93,7 +70,9 @@ function EquipmentHeaderActions({
         />
       )}
       {equipment.rulesLevel && (
-        <Badge variant="muted">{equipment.rulesLevel.replace(/_/g, ' ')}</Badge>
+        <Badge variant="muted">
+          {enumWords(rulesLevelName(equipment.rulesLevel))}
+        </Badge>
       )}
     </div>
   );
@@ -120,8 +99,8 @@ function PhysicalPropertiesCard({
         )}
         {equipment.costCBills !== undefined && (
           <StatRow
-            label="Cost (C-Bills)"
-            value={wholeCBills(equipment.costCBills)}
+            label="Cost"
+            value={formatCBills(equipment.costCBills)}
             highlight
           />
         )}
@@ -319,8 +298,9 @@ export default function EquipmentDetailPage(): React.ReactElement {
         { label: 'Equipment', href: '/compendium/equipment' },
         { label: equipment.name },
       ]}
-      headerActions={<EquipmentHeaderActions equipment={equipment} />}
     >
+      <EquipmentBadges equipment={equipment} />
+
       {/* Basic Stats */}
       <StatGrid cols={2} className="mb-6">
         <PhysicalPropertiesCard equipment={equipment} />

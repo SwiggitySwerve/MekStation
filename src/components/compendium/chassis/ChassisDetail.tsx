@@ -3,6 +3,7 @@ import Link from 'next/link';
 import type { ChassisTechBase, IChassisEntry } from '@/types/unit/ChassisIndex';
 
 import { Card } from '@/components/ui/Card';
+import { enumWords } from '@/pages-modules/units/unitWords';
 
 export const CHASSIS_TECH_LABELS: Record<ChassisTechBase, string> = {
   INNER_SPHERE: 'Inner Sphere',
@@ -18,15 +19,7 @@ export function ChassisDetail({
   return (
     <section aria-label={`${chassis.name} details`}>
       <Card className="mb-6">
-        <h2 className="text-text-theme-primary text-2xl font-bold">
-          {chassis.name}
-        </h2>
-        {chassis.aliases.length > 0 && (
-          <p className="text-text-theme-secondary mt-1">
-            Also known as {chassis.aliases.join(', ')}
-          </p>
-        )}
-        <dl className="mt-5 grid grid-cols-2 gap-4 sm:grid-cols-4">
+        <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
           <div>
             <dt className="text-text-theme-secondary text-sm">Weight</dt>
             <dd>{chassis.weights.join(' / ')} t</dd>
@@ -48,12 +41,6 @@ export function ChassisDetail({
             <dd>{chassis.introductionYear}</dd>
           </div>
         </dl>
-      </Card>
-      <Card className="mb-6">
-        <h3 className="text-text-theme-primary font-semibold">3D models</h3>
-        <p className="text-text-theme-secondary mt-2">
-          No preview has been added for this chassis yet.
-        </p>
       </Card>
       <h3 className="text-text-theme-primary mb-2 text-lg font-semibold">
         Variants ({chassis.variants.length})
@@ -77,7 +64,9 @@ export function ChassisDetail({
                 {variant.introductionYear}
               </span>
               <span className="text-text-theme-secondary mt-1 block text-sm">
-                {variant.rulesLevel ?? 'Rules level unspecified'}
+                {variant.rulesLevel
+                  ? enumWords(variant.rulesLevel)
+                  : 'Rules level unspecified'}
                 {variant.role ? ` · ${variant.role}` : ''}
               </span>
             </Link>

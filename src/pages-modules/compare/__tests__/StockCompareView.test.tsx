@@ -108,5 +108,10 @@ describe('StockCompareView', () => {
     expect(
       await screen.findByText('You can add 3 more units to compare'),
     ).toBeInTheDocument();
+    // One table serves every width, so each stat is named once.
+    expect(screen.getAllByRole('table')).toHaveLength(1);
+    expect(screen.getAllByRole('rowheader', { name: 'Tonnage' })).toHaveLength(
+      1,
+    );
   });
 });

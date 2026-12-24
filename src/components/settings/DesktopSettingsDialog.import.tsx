@@ -42,7 +42,7 @@ type State =
   | { readonly step: 'failed'; readonly error: string };
 
 const ROWS: readonly (readonly [keyof ICounted, string])[] = [
-  ['customUnits', 'Custom Units'],
+  ['customUnits', 'My Units'],
   ['campaigns', 'Campaigns'],
   ['pilots', 'Pilots'],
   ['forces', 'Forces'],

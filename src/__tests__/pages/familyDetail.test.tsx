@@ -73,10 +73,10 @@ const cases = [
       ['Max Thrust', '12'],
     ],
     armor: [
-      ['NOSE', '72'],
-      ['LEFT WING', '52'],
-      ['RIGHT WING', '52'],
-      ['AFT', '35'],
+      ['Nose', '72'],
+      ['Left Wing', '52'],
+      ['Right Wing', '52'],
+      ['Aft', '35'],
     ],
   },
   {
@@ -90,11 +90,11 @@ const cases = [
       ['Jump MP', '0'],
     ],
     armor: [
-      ['FRONT', '60'],
-      ['RIGHT', '50'],
-      ['LEFT', '50'],
-      ['REAR', '40'],
-      ['TURRET', '59'],
+      ['Front', '60'],
+      ['Right', '50'],
+      ['Left', '50'],
+      ['Rear', '40'],
+      ['Turret', '59'],
     ],
   },
   {
@@ -107,10 +107,10 @@ const cases = [
       ['Max Thrust', '5'],
     ],
     armor: [
-      ['NOSE', '180'],
-      ['RIGHT SIDE', '180'],
-      ['LEFT SIDE', '180'],
-      ['AFT', '120'],
+      ['Nose', '180'],
+      ['Right Side', '180'],
+      ['Left Side', '180'],
+      ['Aft', '120'],
     ],
   },
 ];

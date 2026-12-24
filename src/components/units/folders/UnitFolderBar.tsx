@@ -5,6 +5,7 @@
 import { useEffect, useRef, useState } from 'react';
 
 import { Button, Notice } from '@/components/ui';
+import { pressedTint } from '@/components/units/pressedTint';
 
 import {
   addUnitsToFolder,
@@ -63,11 +64,9 @@ function ViewButton({
 }): React.ReactElement {
   return (
     <Button
-      variant={active ? 'primary' : 'secondary'}
-      size="sm"
       aria-pressed={active}
       onClick={onClick}
-      className="max-w-full"
+      className={`max-w-full ${pressedTint}`}
     >
       <span className="min-w-0 text-left [overflow-wrap:anywhere]">
         {label}
@@ -239,11 +238,7 @@ export function UnitFolderBar({
                 onClick={() => choose(folder.id)}
               />
             ))}
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => openDialog('create')}
-            >
+            <Button variant="ghost" onClick={() => openDialog('create')}>
               New Folder
             </Button>
           </>
@@ -258,7 +253,7 @@ export function UnitFolderBar({
       {state.status === 'error' && (
         <Notice
           action={
-            <Button variant="secondary" size="sm" onClick={() => void reload()}>
+            <Button variant="secondary" onClick={() => void reload()}>
               Retry
             </Button>
           }
@@ -272,13 +267,7 @@ export function UnitFolderBar({
           {ticked.length > 0 && (
             <>
               {folders.length > 0 ? (
-                <Button
-                  variant="primary"
-                  size="sm"
-                  onClick={() => openDialog('add')}
-                >
-                  Add To Folder
-                </Button>
+                <Button onClick={() => openDialog('add')}>Add To Folder</Button>
               ) : (
                 <span className="text-text-theme-secondary text-sm">
                   Make a folder to group the selected designs.
@@ -287,7 +276,6 @@ export function UnitFolderBar({
               {open && tickedInOpen.length > 0 && (
                 <Button
                   variant="secondary"
-                  size="sm"
                   isLoading={removing}
                   onClick={() => void removeTicked(open.folder)}
                 >
@@ -298,18 +286,10 @@ export function UnitFolderBar({
           )}
           {open && (
             <>
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => openDialog('rename')}
-              >
+              <Button variant="secondary" onClick={() => openDialog('rename')}>
                 Rename Folder
               </Button>
-              <Button
-                variant="danger"
-                size="sm"
-                onClick={() => openDialog('delete')}
-              >
+              <Button variant="danger" onClick={() => openDialog('delete')}>
                 Delete Folder
               </Button>
             </>

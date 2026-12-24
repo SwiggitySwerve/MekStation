@@ -8,8 +8,8 @@
 import React, { useState, useMemo } from 'react';
 
 import { PilotStatusBadge } from '@/components/pilots/PilotStatusBadge';
+import { SkillLevelBadge } from '@/components/pilots/SkillLevel';
 import {
-  Card,
   Badge,
   Button,
   Checkbox,
@@ -17,7 +17,7 @@ import {
   EmptyState,
   SearchField,
 } from '@/components/ui';
-import { IPilot, PilotStatus, getSkillLabel } from '@/types/pilot';
+import { IPilot, PilotStatus } from '@/types/pilot';
 
 // =============================================================================
 // Types
@@ -120,13 +120,14 @@ function PilotSelectorFilters({
     <div className="flex items-center gap-4">
       <div className="flex-1">
         <SearchField
-          label="Search pilots..."
+          label="Search pilots"
+          placeholder="Search pilots..."
           value={searchQuery}
           onChange={onSearchQueryChange}
         />
       </div>
       <Checkbox
-        label="Show unavailable"
+        label="Show Unavailable"
         checked={showUnavailable}
         onChange={onShowUnavailableChange}
       />
@@ -148,47 +149,45 @@ function PilotCard({
   const isUnavailable = !isAvailableForAssignment(pilot) || isAssigned;
 
   return (
-    <Card
-      key={pilot.id}
-      variant={isUnavailable ? 'dark' : 'interactive'}
-      onClick={isUnavailable ? undefined : () => onSelect(pilot.id)}
-      className={isUnavailable ? 'opacity-50' : ''}
-    >
-      <div className="flex items-center justify-between">
-        <div>
-          <div className="flex items-center gap-2">
+    <li>
+      <button
+        type="button"
+        disabled={isUnavailable}
+        onClick={() => onSelect(pilot.id)}
+        className="border-border-theme-subtle bg-surface-base/30 enabled:hover:border-border-theme enabled:hover:bg-surface-base/50 flex w-full items-center justify-between gap-3 rounded-lg border p-3 text-left"
+      >
+        <span>
+          <span className="flex flex-wrap items-center gap-2">
             <span className="text-text-theme-primary font-medium">
               {pilot.callsign || pilot.name}
             </span>
             {pilot.callsign && (
-              <span className="text-text-theme-secondary text-sm">
-                ({pilot.name})
-              </span>
+              <span className="text-text-theme-secondary">({pilot.name})</span>
             )}
-            <PilotStatusBadge status={pilot.status} size="sm" />
+            {pilot.status !== PilotStatus.Active && (
+              <PilotStatusBadge status={pilot.status} size="sm" />
+            )}
             {isAssigned && (
               <Badge variant="muted" size="sm">
                 Assigned
               </Badge>
             )}
-          </div>
+          </span>
           {pilot.affiliation && (
-            <div className="text-text-theme-muted mt-1 text-sm">
+            <span className="text-text-theme-secondary mt-1 block text-xs">
               {pilot.affiliation}
-            </div>
+            </span>
           )}
-        </div>
+        </span>
 
-        <div className="text-right">
-          <div className="text-accent font-mono text-lg">
+        <span className="flex flex-col items-end gap-1">
+          <span className="text-accent font-mono">
             {pilot.skills.gunnery}/{pilot.skills.piloting}
-          </div>
-          <div className="text-text-theme-muted text-xs">
-            {getSkillLabel(pilot.skills.gunnery)}
-          </div>
-        </div>
-      </div>
-    </Card>
+          </span>
+          <SkillLevelBadge value={pilot.skills.gunnery} />
+        </span>
+      </button>
+    </li>
   );
 }
 
@@ -204,18 +203,23 @@ function PilotList({
   onSelect,
 }: PilotListProps): React.ReactElement {
   return (
-    <div className="flex-1 space-y-2 overflow-y-auto pr-2">
+    <div className="flex-1 overflow-y-auto pr-2">
       {pilots.length === 0 ? (
-        <EmptyState title="No pilots found" />
+        <EmptyState
+          title="No pilots found"
+          message="Change the search, or turn on Show Unavailable."
+        />
       ) : (
-        pilots.map((pilot) => (
-          <PilotCard
-            key={pilot.id}
-            pilot={pilot}
-            isAssigned={assignedPilotIds.includes(pilot.id)}
-            onSelect={onSelect}
-          />
-        ))
+        <ul className="space-y-2">
+          {pilots.map((pilot) => (
+            <PilotCard
+              key={pilot.id}
+              pilot={pilot}
+              isAssigned={assignedPilotIds.includes(pilot.id)}
+              onSelect={onSelect}
+            />
+          ))}
+        </ul>
       )}
     </div>
   );

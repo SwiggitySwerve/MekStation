@@ -9,6 +9,7 @@ import {
   fireEvent,
   waitFor,
   act,
+  within,
 } from '@testing-library/react';
 import React from 'react';
 
@@ -265,9 +266,9 @@ describe('Contacts Page', () => {
       expect(screen.getByText('No contacts yet')).toBeInTheDocument();
     });
 
-    it('shows Add Your First Contact button in empty state', async () => {
+    it('offers Add Contact once in the empty state', async () => {
       await renderContacts([]);
-      expect(screen.getByText('Add Your First Contact')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Add Contact' })).toBeEnabled();
     });
 
     it('shows explanation message in empty state', async () => {
@@ -299,11 +300,10 @@ describe('Contacts Page', () => {
       expect(screen.getByText('Alice')).toBeInTheDocument();
     });
 
-    it('shows trusted shield icon for trusted contacts', async () => {
+    it('marks only the trusted contacts', async () => {
       await renderContacts();
-      // Trusted contacts (Alice, Charlie) should have shield icons
-      // Untrusted (Bob) should show "Unverified"
-      expect(screen.getByText('Unverified')).toBeInTheDocument();
+      expect(screen.getAllByText('Trusted')).toHaveLength(2);
+      expect(screen.queryByText('Unverified')).not.toBeInTheDocument();
     });
 
     it('shows notes preview for contacts with notes', async () => {
@@ -312,41 +312,25 @@ describe('Contacts Page', () => {
       expect(screen.getByText('Met at GenCon')).toBeInTheDocument();
     });
 
-    it('shows truncated friend codes', async () => {
+    it('shows every friend code once and whole', async () => {
       await renderContacts();
-      // MK-AAAA-BBBB-CCCC → MK-AAA...CCCC (truncated)
-      const friendCodes = screen.getAllByText(/MK-/);
-      expect(friendCodes.length).toBeGreaterThanOrEqual(3);
+      for (const contact of mockContacts) {
+        expect(screen.getAllByText(contact.friendCode)).toHaveLength(1);
+      }
+      expect(screen.queryByText(/\.\.\./)).not.toBeInTheDocument();
     });
 
-    it('shows "Never" for contacts with no lastSeenAt', async () => {
-      await renderContacts();
-      // Bob has lastSeenAt: null
-      expect(screen.getByText(/Last seen: Never/)).toBeInTheDocument();
+    it('names a contact without a name by the code, once', async () => {
+      await renderContacts([makeContact({ displayName: 'MK-AAAA-BBBB-CCCC' })]);
+      expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent(
+        'MK-AAAA-BBBB-CCCC',
+      );
+      expect(screen.getAllByText('MK-AAAA-BBBB-CCCC')).toHaveLength(1);
     });
 
-    it('shows status badges for all contacts (default offline)', async () => {
+    it('shows no presence, which nothing ever reports', async () => {
       await renderContacts();
-      const offlineBadges = screen.getAllByText('Offline');
-      expect(offlineBadges.length).toBe(3);
-    });
-  });
-
-  // ===========================================================================
-  // Stats Summary
-  // ===========================================================================
-
-  describe('Stats Summary', () => {
-    it('shows online count', async () => {
-      await renderContacts();
-      expect(screen.getByText('0')).toBeInTheDocument();
-      expect(screen.getByText('online')).toBeInTheDocument();
-    });
-
-    it('shows trusted count', async () => {
-      await renderContacts();
-      expect(screen.getByText('2')).toBeInTheDocument();
-      expect(screen.getByText('trusted')).toBeInTheDocument();
+      expect(screen.queryByText(/offline|online|last seen/i)).toBeNull();
     });
   });
 
@@ -368,12 +352,10 @@ describe('Contacts Page', () => {
       });
 
       expect(
-        screen.getByText('Connect with another MekStation user'),
+        screen.getByRole('dialog', { name: 'Add Contact' }),
       ).toBeInTheDocument();
       expect(
-        screen.getByPlaceholderText(
-          'Enter friend code (e.g., MK-XXXX-XXXX-XXXX)',
-        ),
+        screen.getByPlaceholderText('XXXX-XXXX-XXXX-XXXX'),
       ).toBeInTheDocument();
     });
 
@@ -390,9 +372,7 @@ describe('Contacts Page', () => {
       });
 
       expect(
-        screen.getByPlaceholderText(
-          'Enter friend code (e.g., MK-XXXX-XXXX-XXXX)',
-        ),
+        screen.getByPlaceholderText('XXXX-XXXX-XXXX-XXXX'),
       ).toBeInTheDocument();
       expect(
         screen.getByPlaceholderText('Give this contact a nickname'),
@@ -400,6 +380,23 @@ describe('Contacts Page', () => {
       expect(
         screen.getByPlaceholderText('Add notes about this contact...'),
       ).toBeInTheDocument();
+    });
+
+    it('says why Add Contact is off until a code is entered', async () => {
+      await renderContacts([]);
+      fireEvent.click(screen.getByRole('button', { name: 'Add Contact' }));
+      const submit = within(
+        screen.getByRole('dialog', { name: 'Add Contact' }),
+      ).getByRole('button', { name: 'Add Contact' });
+
+      expect(submit).toBeDisabled();
+      expect(submit).toHaveAccessibleDescription('Enter a friend code.');
+
+      fireEvent.change(screen.getByPlaceholderText('XXXX-XXXX-XXXX-XXXX'), {
+        target: { value: 'A3CD-EFGH-JKMN-PQRS' },
+      });
+      expect(submit).toBeEnabled();
+      expect(submit).not.toHaveAccessibleDescription();
     });
 
     it('has Cancel button in add dialog', async () => {
@@ -430,7 +427,7 @@ describe('Contacts Page', () => {
       });
 
       expect(
-        screen.getByText('Connect with another MekStation user'),
+        screen.getByRole('dialog', { name: 'Add Contact' }),
       ).toBeInTheDocument();
 
       await act(async () => {
@@ -438,7 +435,7 @@ describe('Contacts Page', () => {
       });
 
       expect(
-        screen.queryByText('Connect with another MekStation user'),
+        screen.queryByRole('dialog', { name: 'Add Contact' }),
       ).not.toBeInTheDocument();
     });
 
@@ -456,7 +453,7 @@ describe('Contacts Page', () => {
 
       // Fill in friend code
       const friendCodeInput = screen.getByPlaceholderText(
-        'Enter friend code (e.g., MK-XXXX-XXXX-XXXX)',
+        'XXXX-XXXX-XXXX-XXXX',
       );
       await act(async () => {
         fireEvent.change(friendCodeInput, {
@@ -584,55 +581,38 @@ describe('Contacts Page', () => {
   // ===========================================================================
 
   describe('Delete Contact Flow', () => {
-    it('shows delete confirmation when clicking delete button', async () => {
+    async function askToDelete() {
       await renderContacts();
-
       const deleteButtons = screen.getAllByTitle('Delete contact');
       expect(deleteButtons.length).toBe(3);
-
       await act(async () => {
         fireEvent.click(deleteButtons[0]);
       });
+      return screen.getByRole('dialog', { name: 'Delete Contact?' });
+    }
 
-      expect(screen.getByText('Delete this contact?')).toBeInTheDocument();
-      expect(screen.getByText('Confirm')).toBeInTheDocument();
+    it('asks before deleting and names the contact', async () => {
+      expect(await askToDelete()).toHaveTextContent('Ally is removed');
+      expect(fetchMock).toHaveBeenCalledTimes(1);
     });
 
-    it('cancels delete confirmation', async () => {
-      await renderContacts();
-
-      const deleteButtons = screen.getAllByTitle('Delete contact');
+    it('cancels without deleting', async () => {
+      const dialog = await askToDelete();
       await act(async () => {
-        fireEvent.click(deleteButtons[0]);
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
       });
 
-      expect(screen.getByText('Delete this contact?')).toBeInTheDocument();
-
-      // Click Cancel on the confirmation
-      const cancelButtons = screen.getAllByText('Cancel');
-      const confirmCancel = cancelButtons.find(
-        (el) => el.closest('button') !== null,
-      );
-
-      await act(async () => {
-        fireEvent.click(confirmCancel!);
-      });
-
-      expect(
-        screen.queryByText('Delete this contact?'),
-      ).not.toBeInTheDocument();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(screen.getByText('Ally')).toBeInTheDocument();
+      expect(fetchMock).toHaveBeenCalledTimes(1);
     });
 
     it('confirms delete and calls DELETE endpoint', async () => {
-      await renderContacts();
-
-      const deleteButtons = screen.getAllByTitle('Delete contact');
+      const dialog = await askToDelete();
       await act(async () => {
-        fireEvent.click(deleteButtons[0]);
-      });
-
-      await act(async () => {
-        fireEvent.click(screen.getByText('Confirm'));
+        fireEvent.click(
+          within(dialog).getByRole('button', { name: 'Delete Contact' }),
+        );
       });
 
       await waitFor(() => {
@@ -641,6 +621,7 @@ describe('Contacts Page', () => {
           expect.objectContaining({ method: 'DELETE' }),
         );
       });
+      expect(screen.queryByText('Ally')).not.toBeInTheDocument();
     });
   });
 
@@ -695,24 +676,6 @@ describe('Contacts Page', () => {
     it('calls GET /api/vault/contacts on mount', async () => {
       await renderContacts();
       expect(fetchMock).toHaveBeenCalledWith('/api/vault/contacts');
-    });
-  });
-
-  // ===========================================================================
-  // Add from Empty State
-  // ===========================================================================
-
-  describe('Add from Empty State', () => {
-    it('opens add dialog from empty state button', async () => {
-      await renderContacts([]);
-
-      await act(async () => {
-        fireEvent.click(screen.getByText('Add Your First Contact'));
-      });
-
-      expect(
-        screen.getByText('Connect with another MekStation user'),
-      ).toBeInTheDocument();
     });
   });
 });

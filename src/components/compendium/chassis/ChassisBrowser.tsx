@@ -3,8 +3,10 @@ import { useState } from 'react';
 
 import type { IChassisIndex } from '@/types/unit/ChassisIndex';
 
-import { Button } from '@/components/ui/Button';
-import { Input, Select } from '@/components/ui/Input';
+import { Button, PaginationButtons } from '@/components/ui/Button';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { Select } from '@/components/ui/Input';
+import { SearchField } from '@/components/ui/SearchField';
 import { searchChassisIndex } from '@/services/units/chassis/chassisIndex';
 import { MECH_WEIGHT_CLASSES } from '@/types/enums/WeightClass';
 
@@ -23,55 +25,52 @@ export function ChassisBrowser({
   const filtered = searchChassisIndex(index.chassis, query, weightClass);
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const visible = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const clearFilters = () => {
+    setQuery('');
+    setWeightClass('');
+    setPage(1);
+  };
 
   return (
     <>
-      <p className="text-text-theme-secondary mb-5">
-        {index.chassis.length.toLocaleString()} chassis ·{' '}
-        {index.totalVariants.toLocaleString()} variants
-      </p>
-      <div className="mb-4 grid items-end gap-3 sm:grid-cols-[1fr_12rem_auto]">
-        <Input
-          label="Search chassis"
+      <div className="mb-4 grid items-center gap-3 sm:grid-cols-[1fr_12rem_auto]">
+        <SearchField
+          label="Search Chassis"
           placeholder="Name, alternate name, or variant…"
           value={query}
-          onChange={(event) => {
-            setQuery(event.target.value);
+          onChange={(value) => {
+            setQuery(value);
             setPage(1);
           }}
         />
         <Select
-          label="Weight class"
+          aria-label="Weight Class"
           value={weightClass}
           onChange={(event) => {
             setWeightClass(event.target.value);
             setPage(1);
           }}
           options={[
-            { value: '', label: 'All classes' },
+            { value: '', label: 'All Classes' },
             ...MECH_WEIGHT_CLASSES.map((value) => ({
               value,
               label: value,
             })),
           ]}
         />
-        <Button
-          onClick={() => {
-            setQuery('');
-            setWeightClass('');
-            setPage(1);
-          }}
-        >
-          Clear filters
-        </Button>
+        <Button onClick={clearFilters}>Clear Filters</Button>
       </div>
       <p role="status" className="text-text-theme-secondary mb-4 text-sm">
         {filtered.length} chassis found
+        {!query && !weightClass
+          ? ` · ${index.totalVariants.toLocaleString()} variants`
+          : ''}
       </p>
       {visible.length === 0 ? (
-        <p className="border-border-theme-subtle rounded-xl border p-8">
-          No chassis match these filters. Try another name or clear the filters.
-        </p>
+        <EmptyState
+          title="No chassis match these filters."
+          message="Try another name or clear the filters."
+        />
       ) : (
         <ul className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {visible.map((chassis) => (
@@ -110,25 +109,12 @@ export function ChassisBrowser({
         </ul>
       )}
       {totalPages > 1 && (
-        <nav
-          aria-label="Chassis pages"
-          className="flex flex-wrap items-center justify-center gap-3"
-        >
-          <Button
-            disabled={page === 1}
-            onClick={() => setPage((value) => value - 1)}
-          >
-            Previous
-          </Button>
-          <span className="text-text-theme-secondary text-sm">
-            Page {page} of {totalPages}
-          </span>
-          <Button
-            disabled={page === totalPages}
-            onClick={() => setPage((value) => value + 1)}
-          >
-            Next
-          </Button>
+        <nav aria-label="Chassis pages">
+          <PaginationButtons
+            currentPage={page}
+            totalPages={totalPages}
+            onPageChange={setPage}
+          />
         </nav>
       )}
     </>

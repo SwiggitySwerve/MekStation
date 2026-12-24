@@ -36,8 +36,9 @@ export function UnitSelectionBar({
     resetExport.current();
   }, [selectedIds]);
 
-  if (units.length === 0) return null;
   const count = selectedIds.size;
+  const allSelected = matching.every((unit) => selectedIds.has(unit.id));
+  if (units.length === 0 || (count === 0 && allSelected)) return null;
   const exportSelected = () =>
     void exportUnits(units.filter((unit) => selectedIds.has(unit.id)));
 
@@ -45,43 +46,38 @@ export function UnitSelectionBar({
     <div
       role="region"
       aria-label="Selection"
-      className={`mb-4 rounded-lg border p-3 ${
-        count > 0
-          ? 'border-accent bg-accent/10'
-          : 'border-border-theme-subtle/50 bg-surface-base/40'
-      }`}
+      className={`mb-4 ${count > 0 ? 'border-accent bg-accent/10 rounded-lg border p-3' : ''}`}
     >
       <div className="flex flex-wrap items-center gap-2">
-        <span className="text-text-theme-primary mr-auto font-semibold">
-          {count} Selected
-        </span>
-        <Button
-          size="sm"
-          disabled={matching.every((unit) => selectedIds.has(unit.id))}
-          onClick={() =>
-            onChange(
-              new Set([...selectedIds, ...matching.map((unit) => unit.id)]),
-            )
-          }
-        >
-          Select All
-        </Button>
-        <Button
-          size="sm"
-          disabled={count === 0}
-          onClick={() => onChange(new Set<string>())}
-        >
-          Clear Selection
-        </Button>
-        <Button
-          size="sm"
-          variant="primary"
-          disabled={count === 0}
-          isLoading={state.status === 'exporting'}
-          onClick={exportSelected}
-        >
-          Export Selected
-        </Button>
+        {count > 0 && (
+          <span className="text-text-theme-primary mr-auto font-semibold">
+            {count} Selected
+          </span>
+        )}
+        {!allSelected && (
+          <Button
+            onClick={() =>
+              onChange(
+                new Set([...selectedIds, ...matching.map((unit) => unit.id)]),
+              )
+            }
+          >
+            Select All
+          </Button>
+        )}
+        {count > 0 && (
+          <>
+            <Button onClick={() => onChange(new Set<string>())}>
+              Clear Selection
+            </Button>
+            <Button
+              isLoading={state.status === 'exporting'}
+              onClick={exportSelected}
+            >
+              Export Selected
+            </Button>
+          </>
+        )}
       </div>
       {state.status === 'exporting' && (
         <p role="status" className="mt-2 text-sm">
@@ -92,11 +88,7 @@ export function UnitSelectionBar({
         <Notice
           className="mt-2"
           title="Nothing was exported. These designs could not be read:"
-          action={
-            <Button size="sm" onClick={exportSelected}>
-              Try Again
-            </Button>
-          }
+          action={<Button onClick={exportSelected}>Try Again</Button>}
         >
           <ul className="list-disc pl-5">
             {state.failed.map((name, index) => (

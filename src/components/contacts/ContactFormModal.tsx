@@ -36,8 +36,8 @@ interface ContactDialogProps {
   onClose: () => void;
   onSubmit: () => Promise<void>;
   submitLabel: string;
-  submitClassName: string;
-  submitDisabled?: boolean;
+  /** Why the submit button is off; while there is one, it is off. */
+  disabledReason?: string;
   isBusy: boolean;
   children: React.ReactNode;
 }
@@ -50,12 +50,12 @@ function ContactDialog({
   onClose,
   onSubmit,
   submitLabel,
-  submitClassName,
-  submitDisabled,
+  disabledReason,
   isBusy,
   children,
 }: ContactDialogProps): React.ReactElement {
   const formId = useId();
+  const reasonId = useId();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -70,16 +70,24 @@ function ContactDialog({
       subtitle={subtitle}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose}>
+          {disabledReason && (
+            <p
+              id={reasonId}
+              className="text-text-theme-secondary mr-auto min-w-0 text-xs"
+            >
+              {disabledReason}
+            </p>
+          )}
+          <Button variant="ghost" onClick={onClose}>
             Cancel
           </Button>
           <Button
             type="submit"
             form={formId}
             variant="primary"
-            disabled={submitDisabled}
+            disabled={Boolean(disabledReason)}
+            aria-describedby={disabledReason ? reasonId : undefined}
             isLoading={isBusy}
-            className={submitClassName}
           >
             {submitLabel}
           </Button>
@@ -127,45 +135,43 @@ export function AddContactDialog({
     <ContactDialog
       isOpen={isOpen}
       title="Add Contact"
-      subtitle="Connect with another MekStation user"
+      subtitle="Kept on this computer"
       onClose={handleClose}
       onSubmit={() => onSubmit(formData)}
       submitLabel="Add Contact"
-      submitClassName="enabled:bg-cyan-600 enabled:hover:bg-cyan-500"
-      submitDisabled={!formData.friendCode.trim() || isSubmitting}
+      disabledReason={
+        formData.friendCode.trim() ? undefined : 'Enter a friend code.'
+      }
       isBusy={isSubmitting}
     >
       <Input
         type="text"
-        label="Friend Code *"
-        description="Ask your contact for their friend code from their Profile settings"
+        label="Friend Code"
+        description="Your contact finds it in Settings, under Vault & Sharing."
         value={formData.friendCode}
         onChange={(e) =>
           setFormData((prev) => ({ ...prev, friendCode: e.target.value }))
         }
-        placeholder="Enter friend code (e.g., MK-XXXX-XXXX-XXXX)"
-        accent="cyan"
+        placeholder="XXXX-XXXX-XXXX-XXXX"
         required
       />
       <Input
         type="text"
-        label="Nickname (optional)"
+        label="Nickname (Optional)"
         value={formData.nickname}
         onChange={(e) =>
           setFormData((prev) => ({ ...prev, nickname: e.target.value }))
         }
         placeholder="Give this contact a nickname"
-        accent="cyan"
       />
       <Textarea
-        label="Notes (optional)"
+        label="Notes (Optional)"
         value={formData.notes}
         onChange={(e) =>
           setFormData((prev) => ({ ...prev, notes: e.target.value }))
         }
         placeholder="Add notes about this contact..."
         rows={3}
-        accent="cyan"
       />
       <Notice>{error}</Notice>
     </ContactDialog>
@@ -209,7 +215,6 @@ export function EditContactDialog({
         if (contact) await onSave(contact.id, nickname, notes);
       }}
       submitLabel="Save Changes"
-      submitClassName="enabled:bg-violet-600 enabled:hover:bg-violet-500"
       isBusy={isSaving}
     >
       <Input
@@ -218,7 +223,6 @@ export function EditContactDialog({
         value={nickname}
         onChange={(e) => setNickname(e.target.value)}
         placeholder="Set a nickname"
-        accent="violet"
       />
       <Textarea
         label="Notes"
@@ -226,7 +230,6 @@ export function EditContactDialog({
         onChange={(e) => setNotes(e.target.value)}
         placeholder="Add notes about this contact..."
         rows={3}
-        accent="violet"
       />
     </ContactDialog>
   );

@@ -2,7 +2,7 @@
  * Share page copy must describe what actually happens: redeeming a link only
  * validates it and records one use, and no rendered control creates links.
  */
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import React from 'react';
 
 import type { IShareLink } from '@/types/vault';
@@ -146,7 +146,31 @@ describe('handing a design over', () => {
 
     expect(await screen.findByText('Lance roster')).toBeInTheDocument();
     expect(screen.queryByTitle('Copy share URL')).not.toBeInTheDocument();
+    expect(screen.queryByText(/tok-123/)).not.toBeInTheDocument();
     expect(screen.getByTitle('Delete link')).toBeInTheDocument();
+  });
+
+  it('asks before deleting a link', async () => {
+    jest
+      .mocked(fetchShareLinksList)
+      .mockResolvedValueOnce([redeemedLink as unknown as IShareLink]);
+    global.fetch = jest.fn().mockResolvedValue({ ok: true });
+    HTMLDialogElement.prototype.showModal = function () {
+      this.setAttribute('open', '');
+    };
+    render(<ManageShareLinksPage />);
+
+    fireEvent.click(await screen.findByTitle('Delete link'));
+    expect(global.fetch).not.toHaveBeenCalled();
+    const dialog = screen.getByRole('dialog', { name: 'Delete Link?' });
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Delete Link' }),
+    );
+
+    expect(await screen.findByText('No share links yet')).toBeInTheDocument();
+    expect(global.fetch).toHaveBeenCalledWith('/api/vault/share/link-1', {
+      method: 'DELETE',
+    });
   });
 });
 
@@ -162,7 +186,7 @@ describe('share empty states', () => {
     render(<SharedPage />);
 
     fireEvent.click(
-      await screen.findByRole('button', { name: /my shared items/i }),
+      await screen.findByRole('tab', { name: /my shared items/i }),
     );
     expect(
       screen.getByText("You haven't shared anything yet"),

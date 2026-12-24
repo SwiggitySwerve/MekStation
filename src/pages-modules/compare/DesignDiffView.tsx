@@ -16,6 +16,7 @@ import type {
 
 import { Card, Notice } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
+import { enumWords } from '@/pages-modules/units/unitWords';
 
 import styles from './DesignDiffView.module.css';
 
@@ -31,16 +32,6 @@ const signedChange = new Intl.NumberFormat('en-US', {
   useGrouping: false,
   maximumFractionDigits: 6,
 });
-
-/** `'LEFT_WING'` -> `'Left Wing'`; names already in words stay as written. */
-function placeName(location: string): string {
-  if (location !== location.toUpperCase()) return location;
-  return location
-    .split('_')
-    .filter(Boolean)
-    .map((word) => word.charAt(0) + word.slice(1).toLowerCase())
-    .join(' ');
-}
 
 function versionLine(design: ILoadedDesign): string | null {
   if (design.version === undefined) return null;
@@ -192,7 +183,7 @@ function ArmorTable({ rows }: { rows: readonly IArmorDiffRow[] }) {
         {rows.map((row) => (
           <ChangeRow
             key={row.location}
-            label={placeName(row.location)}
+            label={enumWords(row.location)}
             changed={row.changed}
           >
             <td className={cell}>
@@ -237,7 +228,7 @@ function EquipmentList({
             {entry.count} × {entry.name}
           </span>
           <span className="text-text-theme-secondary text-right">
-            {placeName(entry.location)}
+            {enumWords(entry.location)}
             {entry.rear && ' (rear-facing)'}
           </span>
         </li>
@@ -296,7 +287,7 @@ export function DesignDiffView({
         <SideHeader label="Design" design={design} note={versionLine(design)} />
         <SideHeader
           label={
-            base.source === 'lineage' ? 'Recorded original' : 'Chosen base'
+            base.source === 'lineage' ? 'Recorded Original' : 'Chosen Base'
           }
           design={base}
           note={base.ref.kind === 'stock' ? 'Stock' : versionLine(base)}
@@ -323,7 +314,7 @@ export function DesignDiffView({
               className="text-accent hover:bg-surface-raised ml-auto flex min-h-[44px] items-center justify-center gap-1 px-1 py-1 text-sm"
               onClick={() => setShowAll(!showAll)}
             >
-              {showAll ? 'Changes only' : 'Show all'}
+              {showAll ? 'Changes Only' : 'Show All'}
               <AppIcon
                 name={showAll ? 'chevron-up' : 'chevron-down'}
                 size="inline"

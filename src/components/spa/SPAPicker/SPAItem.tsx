@@ -183,18 +183,18 @@ function SPAHeader({
           {spa.displayName}
         </h4>
         {spa.isOriginOnly && (
-          <span className="rounded border border-amber-600/40 bg-amber-900/20 px-1.5 py-0.5 text-[10px] font-medium tracking-wide text-amber-300 uppercase">
+          <span className="rounded border border-amber-600/40 bg-amber-900/20 px-1.5 py-0.5 text-xs font-medium tracking-wide text-amber-300 uppercase">
             Origin-Only
           </span>
         )}
         {spa.isFlaw && (
-          <span className="rounded border border-rose-600/40 bg-rose-900/20 px-1.5 py-0.5 text-[10px] font-medium tracking-wide text-rose-300 uppercase">
+          <span className="rounded border border-rose-600/40 bg-rose-900/20 px-1.5 py-0.5 text-xs font-medium tracking-wide text-rose-300 uppercase">
             Flaw
           </span>
         )}
         <span
           aria-label={`Source: ${spa.source}`}
-          className="border-border-theme-subtle bg-surface-base text-text-theme-secondary rounded border px-1.5 py-0.5 text-[10px] font-medium tracking-wide uppercase"
+          className="border-border-theme-subtle bg-surface-base text-text-theme-secondary rounded border px-1.5 py-0.5 text-xs font-medium tracking-wide uppercase"
         >
           {spa.source}
         </span>
@@ -216,13 +216,7 @@ function SPASelectAction({
   readonly onSelectClick: () => void;
 }): React.ReactElement {
   return (
-    <Button
-      type="button"
-      variant="primary"
-      size="sm"
-      onClick={onSelectClick}
-      disabled={disabled}
-    >
+    <Button type="button" onClick={onSelectClick} disabled={disabled}>
       {excluded ? 'Already owned' : 'Select'}
     </Button>
   );
@@ -266,10 +260,10 @@ function SPADesignationPrompt({
         </div>
       )}
       <div className="ml-auto flex gap-2">
-        <Button type="button" variant="ghost" size="sm" onClick={onCancel}>
+        <Button type="button" variant="ghost" onClick={onCancel}>
           Cancel
         </Button>
-        <Button type="button" variant="primary" size="sm" onClick={onConfirm}>
+        <Button type="button" variant="primary" onClick={onConfirm}>
           Confirm
         </Button>
       </div>
