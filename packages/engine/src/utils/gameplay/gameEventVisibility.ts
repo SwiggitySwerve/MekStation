@@ -18,6 +18,7 @@ const PUBLIC_EVENTS = new Set<GameEventType>([
 
 const ACTOR_ONLY_EVENTS = new Set<GameEventType>([
   GameEventType.MovementDeclared,
+  GameEventType.MovementInterrupted,
   GameEventType.MovementEnhancementActivated,
   GameEventType.AttackDeclared,
   GameEventType.AttackLocked,

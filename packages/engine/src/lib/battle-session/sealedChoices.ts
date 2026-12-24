@@ -27,12 +27,14 @@ export type SealedFinalizedAudience = (
 /** Tactical choices that are withheld until their authoritative reveal. */
 export const MATCH_WIRE_SEALED_DECLARATION_TYPES = new Set<GameEventType>([
   GameEventType.MovementDeclared,
+  GameEventType.MovementInterrupted,
   GameEventType.AttackDeclared,
   GameEventType.PhysicalAttackDeclared,
 ]);
 
 type SealedDeclarationType =
   | GameEventType.MovementDeclared
+  | GameEventType.MovementInterrupted
   | GameEventType.AttackDeclared
   | GameEventType.PhysicalAttackDeclared;
 
@@ -93,6 +95,7 @@ export function createSealedChoiceReveal(
 ) {
   const closesAt = finalizationEvents(events, visibleThroughSequence);
   const lockFor = movementLockLookup(events, visibleThroughSequence);
+  const lockOfStopped = stoppedMoveLockLookup(events);
   /**
    * `canSeeLock` is absent when the audience is unknown: no early reveal.
    * `canSeeFinalized` is absent when the phase close is public to everyone;
@@ -125,7 +128,7 @@ export function createSealedChoiceReveal(
       return true;
     }
     if (canSeeLock === undefined) return false;
-    const lock = lockFor(declaration);
+    const lock = lockFor(declaration) ?? lockOfStopped(declaration);
     return lock !== undefined && canSeeLock(lock);
   };
 }
@@ -248,12 +251,43 @@ export function movementLockLookup<T extends IMovementWireEvent>(
     list.sort((left, right) => left.sequence - right.sequence);
   }
   return (declaration) => {
-    if (declaration.type !== GameEventType.MovementDeclared) return undefined;
+    if (
+      declaration.type !== GameEventType.MovementDeclared &&
+      declaration.type !== GameEventType.MovementInterrupted
+    )
+      return undefined;
     const unitId = declarationActorId(declaration);
     if (unitId === null) return undefined;
     return locks
       .get(finalizationKey(declaration.turn, unitId))
       ?.find((candidate) => candidate.sequence > declaration.sequence);
+  };
+}
+
+/**
+ * The lock of a move that stopped on the way. Its fall is told as it happens,
+ * so the order goes out in its own place, ahead of the fall, without waiting
+ * for the lock to be published: a screen applying the order after the fall
+ * would stand the unit up again.
+ */
+function stoppedMoveLockLookup<T extends IMovementWireEvent>(
+  events: readonly T[],
+): (declaration: IWireEvent) => T | undefined {
+  const lockFor = movementLockLookup(events, Number.MAX_SAFE_INTEGER);
+  return (declaration) => {
+    const lock = lockFor(declaration);
+    const unitId = declarationActorId(declaration);
+    return lock &&
+      events.some(
+        (event) =>
+          event.type === GameEventType.MovementInterrupted &&
+          event.turn === declaration.turn &&
+          event.sequence >= declaration.sequence &&
+          event.sequence < lock.sequence &&
+          declarationActorId(event) === unitId,
+      )
+      ? lock
+      : undefined;
   };
 }
 
@@ -272,7 +306,8 @@ function movementDeclarationsCommittedBy(
     )?.sequence ?? -1;
   return events.filter(
     (event) =>
-      event.type === GameEventType.MovementDeclared &&
+      (event.type === GameEventType.MovementDeclared ||
+        event.type === GameEventType.MovementInterrupted) &&
       event.turn === lock.turn &&
       event.sequence > previousLock &&
       event.sequence < lock.sequence &&
@@ -316,7 +351,11 @@ function finalizationKey(turn: number, phase: string): string {
 }
 
 function phaseForDeclaration(type: string): GamePhase | null {
-  if (type === GameEventType.MovementDeclared) return GamePhase.Movement;
+  if (
+    type === GameEventType.MovementDeclared ||
+    type === GameEventType.MovementInterrupted
+  )
+    return GamePhase.Movement;
   if (type === GameEventType.AttackDeclared) return GamePhase.WeaponAttack;
   if (type === GameEventType.PhysicalAttackDeclared) {
     return GamePhase.PhysicalAttack;

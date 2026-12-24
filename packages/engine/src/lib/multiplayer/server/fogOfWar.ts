@@ -345,6 +345,7 @@ function invalidateCacheForEvent(
 ): void {
   if (
     event.type === GameEventType.MovementDeclared ||
+    event.type === GameEventType.MovementInterrupted ||
     event.type === GameEventType.MovementLocked
   ) {
     const unitId = getUnitIdFromPayload(event.payload);

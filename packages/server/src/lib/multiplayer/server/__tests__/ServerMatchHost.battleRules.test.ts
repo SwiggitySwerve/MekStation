@@ -291,6 +291,8 @@ async function hosted(battle: IBattle) {
           movementType: movementType as 'walk' | 'run',
         }),
       ),
+    /** The log the other player's screen rebuilds. */
+    observed: () => sockets.get(GUEST)!.mirror(),
     close: () => host.closeMatch(),
   };
 }
@@ -421,4 +423,37 @@ it('uses the Core seatbelt target for the pilot of a fallen unit', async () => {
   };
   expect(await wounds([])).toBe(0);
   expect(await wounds(['core_seatbelt'])).toBe(1);
+});
+
+// Piloting 9 and these dice: the first water check fails.
+it('shows both players a move that ends where its water check failed', async () => {
+  const battle = { unit: ATLAS, piloting: 9, diceSeed: SEED };
+  const probe = await hosted(battle);
+  const { position, facing } = probe.session().currentState.units.mine;
+  await probe.close();
+  const wet = { q: position.q, r: position.r - 1 };
+  const base = createMinimalGrid(8);
+  const hexes = new Map(base.hexes);
+  const key = `${wet.q},${wet.r}`;
+  hexes.set(key, {
+    ...hexes.get(key)!,
+    terrain: terrainStringFromFeatures([{ type: TerrainType.Water, level: 1 }]),
+  });
+
+  const match = await hosted({ ...battle, grid: { ...base, hexes } });
+  await match.move(wet.q, wet.r - 1, facing, MovementType.Walk);
+
+  for (const log of [match.session(), match.observed()]) {
+    expect(count(log.events, GameEventType.MovementInterrupted)).toBe(1);
+    expect(log.currentState.units.mine.position).toEqual(wet);
+    expect(log.currentState.units.mine.prone).toBe(true);
+    // The order reaches both screens ahead of the fall it led to.
+    expect(count(log.events, GameEventType.MovementDeclared)).toBe(1);
+    const at = (type: GameEventType) =>
+      log.events.findIndex((event) => event.type === type);
+    expect(at(GameEventType.MovementDeclared)).toBeLessThan(
+      at(GameEventType.UnitFell),
+    );
+  }
+  await match.close();
 });

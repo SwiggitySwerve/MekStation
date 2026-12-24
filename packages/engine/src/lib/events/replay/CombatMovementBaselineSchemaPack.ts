@@ -32,12 +32,17 @@ import {
   hexCoordinateSchema,
   movementConversionModeSchema,
 } from './CombatLifecycleSharedSchemas';
+import {
+  fallOnUnitSchema,
+  physicalDisplacementSchema,
+} from './CombatPhysicalBaselineSchemaPack';
 
 /** The eight movement discriminants this pack owns. */
 export type CombatMovementEventType =
   | GameEventType.MovementDeclared
   | GameEventType.MovementInvalid
   | GameEventType.MovementLocked
+  | GameEventType.MovementInterrupted
   | GameEventType.RuntimeMovementStateChanged
   | GameEventType.MovementEnhancementActivated
   | GameEventType.FacingChanged
@@ -266,6 +271,18 @@ const COMBAT_MOVEMENT_PAYLOAD_SCHEMAS = {
     })
     .strict(),
   [GameEventType.MovementLocked]: z.object({ unitId: z.string() }).strict(),
+  [GameEventType.MovementInterrupted]: z
+    .object({
+      unitId: z.string(),
+      cause: z.enum(['fall', 'skid', 'sideslip', 'bog-down']),
+      at: hexCoordinateSchema,
+      facing: facingSchema,
+      hexesMoved: finiteInt,
+      path: z.array(hexCoordinateSchema),
+      displaced: z.array(physicalDisplacementSchema).optional(),
+      fallOnUnit: fallOnUnitSchema.optional(),
+    })
+    .strict(),
   [GameEventType.RuntimeMovementStateChanged]: z
     .object({
       unitId: z.string(),

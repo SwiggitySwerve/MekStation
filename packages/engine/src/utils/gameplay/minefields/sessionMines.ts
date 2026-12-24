@@ -193,6 +193,8 @@ export function appendDisplacementMines(
     readonly grid: IHexGrid | undefined;
     readonly d6Roller: D6Roller;
     readonly displacements: readonly IPhysicalDisplacement[];
+    /** The phase the units were pushed in; the physical phase when left out. */
+    readonly phase?: GamePhase;
   },
 ): IGameSession {
   const { grid, d6Roller, displacements } = options;
@@ -200,7 +202,7 @@ export function appendDisplacementMines(
   return runSessionMines(
     session,
     { grid, d6Roller },
-    GamePhase.PhysicalAttack,
+    options.phase ?? GamePhase.PhysicalAttack,
     (host) => {
       for (const { unitId, from, to } of displacements) {
         if (coordToKey(from) === coordToKey(to)) continue;

@@ -25,6 +25,7 @@ import {
   type IMotiveDamagedPayload,
   type IVTOLCrashCheckPayload,
   type IMovementDeclaredPayload,
+  type IMovementInterruptedPayload,
   type IMovementEnhancementActivatedPayload,
   type INeuralInterfaceStateChangedPayload,
   type IObjectiveCapturedPayload,
@@ -113,6 +114,7 @@ import {
   applyGameEnded,
   applyGameStarted,
 } from './lifecycle';
+import { applyMovementInterrupted } from './movementInterrupted';
 import {
   applyObjectiveCaptured,
   applyObjectiveLost,
@@ -230,6 +232,9 @@ const EVENT_HANDLERS: Partial<Record<GameEventType, EventHandler>> = {
     applyMovementDeclared,
   ),
   [GameEventType.MovementLocked]: applyMovementLocked,
+  [GameEventType.MovementInterrupted]: withPayload<IMovementInterruptedPayload>(
+    applyMovementInterrupted,
+  ),
   [GameEventType.RuntimeMovementStateChanged]:
     withPayload<IRuntimeMovementStateChangedPayload>(
       applyRuntimeMovementStateChanged,

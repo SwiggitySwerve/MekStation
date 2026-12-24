@@ -107,6 +107,7 @@ export const REPLAY_INPUT_PROVENANCE_MANIFEST = {
   }),
   [GameEventType.MovementInvalid]: NONE,
   [GameEventType.MovementLocked]: NONE,
+  [GameEventType.MovementInterrupted]: NONE,
   [GameEventType.RuntimeMovementStateChanged]: NONE,
   [GameEventType.MovementEnhancementActivated]: NONE,
   [GameEventType.StealthArmorSwitched]: NONE,

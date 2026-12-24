@@ -24,6 +24,7 @@ import {
 } from '@/utils/gameplay/gameSession';
 import { appendEvent } from '@/utils/gameplay/gameSession';
 import { appendInteractiveMovementTerrainEffects } from '@/utils/gameplay/gameSessionMovementTerrain';
+import { createD6Roller } from '@/utils/gameplay/gameSessionPSRResolution';
 import {
   calculateMovementHeat,
   getMaxMP,
@@ -325,6 +326,7 @@ export function applyInteractiveSessionMovement(
     fromFacing: unit.facing,
     capability: movementCapability,
     d6Roller: d6RollerFromDice(input.diceRoller ?? roll2d6),
+    checkRoller: createD6Roller(input.diceRoller ?? roll2d6),
   });
   const automaticLandingPatch = automaticWigeLandingRuntimePatch(
     unit,

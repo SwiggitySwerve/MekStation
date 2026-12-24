@@ -26,6 +26,7 @@ import {
   type IGameEvent,
   type IInitiativeOrderSetPayload,
   type IInitiativeRolledPayload,
+  type IMovementInterruptedPayload,
   type IPhaseChangedPayload,
   type IAttackDeclaredPayload,
   type IPhysicalAttackDeclaredPayload,
@@ -108,6 +109,7 @@ const EVENT_ICON_BY_TYPE: Partial<
   [GameEventType.MovementDeclared]: 'movement',
   [GameEventType.MovementInvalid]: 'movement',
   [GameEventType.MovementLocked]: 'movement',
+  [GameEventType.MovementInterrupted]: 'movement',
   [GameEventType.FacingChanged]: 'movement',
   [GameEventType.RuntimeMovementStateChanged]: 'movement',
   [GameEventType.AttackDeclared]: 'attack',
@@ -201,6 +203,25 @@ function formatMovementDeclared(event: IGameEvent): IEventFormatParts {
   return {
     unitId: payload.unitId,
     text: `${MOVED[payload.movementType] ?? 'Moved'}${payload.backward ? ' backwards' : ''} (${payload.mpUsed} MP)`,
+  };
+}
+
+/** Why a declared move ended early, and after how many hexes. */
+export const STOPPED: Record<IMovementInterruptedPayload['cause'], string> = {
+  fall: 'Fell while moving',
+  skid: 'Skidded',
+  sideslip: 'Sideslipped',
+  'bog-down': 'Bogged down while moving',
+};
+
+function formatMovementInterrupted(event: IGameEvent): IEventFormatParts {
+  const { unitId, cause, hexesMoved } =
+    event.payload as IMovementInterruptedPayload;
+  const how = STOPPED[cause] ?? 'Stopped while moving';
+  const hexes = hexesMoved === 1 ? 'hex' : 'hexes';
+  return {
+    unitId,
+    text: hexesMoved === undefined ? how : `${how} (${hexesMoved} ${hexes})`,
   };
 }
 
@@ -604,6 +625,7 @@ const EVENT_FORMATTERS: Partial<Record<GameEventType, EventFormatter>> = {
   [GameEventType.InitiativeOrderSet]: formatInitiativeOrder,
   [GameEventType.MovementDeclared]: formatMovementDeclared,
   [GameEventType.MovementLocked]: orderLock('Movement locked'),
+  [GameEventType.MovementInterrupted]: formatMovementInterrupted,
   [GameEventType.AttackLocked]: formatAttackLocked,
   [GameEventType.PhysicalAttackLocked]: orderLock('Melee locked'),
   [GameEventType.MovementInvalid]: formatMovementInvalid,
