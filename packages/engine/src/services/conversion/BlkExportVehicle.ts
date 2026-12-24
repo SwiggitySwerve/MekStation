@@ -13,6 +13,7 @@
  */
 
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
+import { EngineType } from '@/types/construction/EngineType';
 import {
   barRatingFromArmorCode,
   resolveBarMaterialRating,
@@ -227,6 +228,11 @@ export function exportVehicleUnit(
       }
     }
 
+    const fuelType = 'fuelType' in unit ? unit.fuelType : undefined;
+    if (fuelType !== undefined) {
+      validateBlkLine(fuelType, `${blkUnitType} fuelType`, errors);
+    }
+
     // Validate equipment blocks and lines before building output.
     const allowedBlocks: readonly string[] = isVtolLayout
       ? VTOL_BLOCK_ORDER
@@ -280,6 +286,10 @@ export function exportVehicleUnit(
     writeVehicleEngineTags(lines, unit, isClanChassis);
     if (isSupport && 'fuelTonnage' in unit && unit.fuelTonnage !== undefined) {
       lines.push(tag('fuel', unit.fuelTonnage.toString()));
+    }
+    // BLKFile.java:1293-1295: only a combustion engine states what it burns.
+    if (fuelType !== undefined && unit.engineType === EngineType.ICE) {
+      lines.push(tag('fuelType', fuelType));
     }
     lines.push('');
 

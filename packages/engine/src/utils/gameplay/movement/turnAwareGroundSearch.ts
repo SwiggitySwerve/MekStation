@@ -162,7 +162,7 @@ export class TurnAwareGroundSearch {
             ? 0
             : groundTurnMpCost(facing, stepFacing, turnRules);
         const f = current.f + stepCost + turnCost;
-        if (f > maxCost) continue;
+        if (f > maxCost || space.overLandBudget(hex, direction, f)) continue;
         const existing = this.states.get(neighbour)?.[direction];
         if (existing && existing.f <= f) continue;
         put({

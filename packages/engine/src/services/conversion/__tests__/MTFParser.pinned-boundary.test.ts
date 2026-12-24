@@ -255,8 +255,7 @@ describe('pinned original-byte MTF construction boundary', () => {
         expectedArmor += '_CLAN';
       }
     }
-    const unsupported =
-      !expectedArmor || source.fields.Config.includes('FrankenMek');
+    const unsupported = !expectedArmor;
     expect(UnitContract.safeParse(unit).success).toBe(!unsupported);
     const loaded = await loadUnitDefinition(
       { read: async () => unit },
@@ -297,8 +296,10 @@ describe('pinned original-byte MTF construction boundary', () => {
       );
     }
     if (source.fields.Config.includes('FrankenMek')) {
-      expect(unit.configuration).toBe(source.fields.Config);
-      expect(parsed.warnings.join(' ')).toContain('FrankenMek');
+      expect(unit.configuration).toBe(
+        source.fields.Config.replace(' FrankenMek', ''),
+      );
+      expect(unit.structure.locationTonnage).toBeDefined();
     }
     if (
       source.fields.Engine.includes('XL (Clan)') &&
@@ -314,7 +315,7 @@ describe('pinned original-byte MTF construction boundary', () => {
     }
   });
 
-  it.each(['Biped Mystery', 'Biped OmniMek Mystery', 'Biped FrankenMek'])(
+  it.each(['Biped Mystery', 'Biped OmniMek Mystery', 'FrankenMek'])(
     'retains unsupported configuration %s',
     (config) => {
       const result = new MTFParserService().parse(

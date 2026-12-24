@@ -26,12 +26,19 @@ const papers = [
   },
 ];
 const cases = papers.flatMap((paper) =>
-  (['TRIPOD', 'SUPERHEAVY_TRIPOD', 'QUADVEE'] as const).map((crewType) => ({
+  (
+    [
+      ['TRIPOD', 'tripod', 3],
+      ['SUPERHEAVY_TRIPOD', 'tripod', 3],
+      ['QUADVEE', 'quadvee', 2],
+      ['COMMAND_CONSOLE', 'biped', 2],
+      ['DUAL', 'quad', 2],
+    ] as const
+  ).map(([crewType, configuration, nativeSlots]) => ({
     ...paper,
     crewType,
-    configuration:
-      crewType === 'QUADVEE' ? ('quadvee' as const) : ('tripod' as const),
-    nativeSlots: crewType === 'QUADVEE' ? 2 : 3,
+    configuration,
+    nativeSlots,
   })),
 );
 const abilities = buildSPASection([
@@ -113,6 +120,10 @@ function expectCrew(doc: Document, crew: IRecordSheetMechCrew): void {
     ).toBe(slot.pilot ? String(slot.pilot.piloting) : '');
   }
 }
+
+/** The name starts after its label; `Commander` is three 4-unit letters longer than `Gunner`. */
+const secondSeatX = (crew: IRecordSheetMechCrew) =>
+  crew.slots[1].role === 'Commander' ? 45.228 : 33.228;
 
 describe('explicit native Mech crew canonical rendering', () => {
   const originalBBox = Object.getOwnPropertyDescriptor(
@@ -228,7 +239,7 @@ describe('explicit native Mech crew canonical rendering', () => {
           ).toBe('visible');
           expect(
             Number(doc.getElementById(`pilotName${i}`)?.getAttribute('x')),
-          ).toBeCloseTo([29.228, 33.228, 57.228][i]);
+          ).toBeCloseTo([29.228, secondSeatX(crew), 57.228][i]);
         }
       }
       expect(
@@ -271,7 +282,7 @@ describe('explicit native Mech crew canonical rendering', () => {
         doc.getElementById('blankPilotingSkill1')?.getAttribute('visibility'),
       ).toBe('visible');
       expect(doc.getElementById('blankCrewName1')?.getAttribute('d')).toBe(
-        'M 33.228,65 139.6,65',
+        `M ${secondSeatX(crew)},65 139.6,65`,
       );
     },
   );

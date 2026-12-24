@@ -40,7 +40,10 @@ import {
   type IDayProcessorResult,
 } from '../dayPipeline';
 import { calculateOpForBV } from '../scenario/opForGeneration';
-import { generateRandomConditions } from '../scenario/scenarioConditions';
+import {
+  contractGravity,
+  generateRandomConditions,
+} from '../scenario/scenarioConditions';
 import { createDailyRandom, type RandomFn } from '../utils/campaignRng';
 import {
   enemyStrengthPercent,
@@ -143,7 +146,10 @@ function applyEffect(
         role: team.role,
         enemy: contract.targetId,
         scenarioType: effect.scenarioType,
-        conditions: generateRandomConditions(random),
+        conditions: generateRandomConditions(
+          random,
+          contractGravity(contract, date),
+        ),
         strengthPercent: enemyStrengthPercent(contract, enemy, REFERENCE_BV),
         offeredOn: campaignDay(date),
         dueOn,

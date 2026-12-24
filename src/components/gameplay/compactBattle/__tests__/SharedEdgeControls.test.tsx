@@ -163,6 +163,16 @@ describe('the count of units left to act', () => {
     ]);
   });
 
+  it('does not name a contact the viewer only remembers', () => {
+    within(
+      true,
+      top({ ...pendingView(['a']), isHiddenFromViewer: (id) => id === 'a' }),
+    );
+    expect(screen.getByTestId('compact-pending')).toHaveAccessibleName(
+      '1 left to act. Show Unknown Contact',
+    );
+  });
+
   it('only counts when no waiting unit can be shown, and goes when none waits', () => {
     const hidden = within(true, top(pendingView(['e'], 'e')));
     expect(screen.getByTestId('compact-pending')).toBeDisabled();

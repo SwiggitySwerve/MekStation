@@ -70,6 +70,8 @@ async function appFetch(url: string, init?: RequestInit): Promise<Response> {
   return reply();
 }
 
+const LOCUST = 'locust-lct-1v';
+
 const store = () => useForceStore.getState();
 
 async function newForce(forceType = ForceType.Lance): Promise<IForce> {
@@ -220,6 +222,26 @@ describe('force controls through the API', () => {
     const codes = await warnings(reload(force));
 
     expect(codes.includes('MIXED_TECH')).toBe(mixed);
+  });
+
+  it.each([
+    ['an Atlas and two Locusts', ['atlas-as7-d', LOCUST, LOCUST], true],
+    ['two Atlases and a Locust', ['atlas-as7-d', 'atlas-as7-d', LOCUST], false],
+    ['an Atlas and one Locust', ['atlas-as7-d', LOCUST], false],
+    [
+      'a unit nobody can read',
+      ['atlas-as7-d', LOCUST, LOCUST, 'no-such-unit'],
+      false,
+    ],
+  ])('warns about uneven Battle Value: %s', async (_name, units, uneven) => {
+    const force = await newForce();
+    for (const [index, unit] of units.entries()) {
+      await store().assignUnit(force.assignments[index].id, unit);
+    }
+
+    const codes = await warnings(reload(force));
+
+    expect(codes.includes('UNEVEN_BV')).toBe(uneven);
   });
 });
 

@@ -112,6 +112,15 @@ export const AmmunitionContract = z
       .gte(1000)
       .lte(9999)
       .describe('Year the ammunition was introduced'),
+    clanIntroductionYear: z
+      .number()
+      .int()
+      .gte(1000)
+      .lte(9999)
+      .describe(
+        'Year the Clans introduced a shared item, when it differs from introductionYear',
+      )
+      .optional(),
     extinctionYear: z
       .number()
       .int()

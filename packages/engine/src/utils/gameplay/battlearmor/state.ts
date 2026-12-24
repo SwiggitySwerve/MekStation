@@ -28,6 +28,10 @@ interface ICreateBattleArmorCombatStateParams {
   readonly hasMagneticClamp?: boolean;
   readonly hasVibroClaws?: boolean;
   readonly vibroClawCount?: number;
+  readonly hasMyomerBooster?: true;
+  readonly hasBodyLauncher?: true;
+  readonly jumpsOnBooster?: true;
+  readonly motion?: 'vtol' | 'umu';
 }
 
 /**
@@ -58,6 +62,10 @@ export function createBattleArmorCombatState(
     hasMagneticClamp: params.hasMagneticClamp ?? false,
     hasVibroClaws: params.hasVibroClaws ?? false,
     vibroClawCount: params.vibroClawCount ?? 0,
+    ...(params.hasMyomerBooster && { hasMyomerBooster: true }),
+    ...(params.hasBodyLauncher && { hasBodyLauncher: true }),
+    ...(params.jumpsOnBooster && { jumpsOnBooster: true }),
+    ...(params.motion && { motion: params.motion }),
     destroyed: false,
   };
 }

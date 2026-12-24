@@ -3,6 +3,7 @@ import React from 'react';
 
 import { getUnitEditHistory } from '@/stores/unit/unitEditHistory';
 import { createNewUnitStore, UnitStoreContext } from '@/stores/useUnitStore';
+import { CockpitType } from '@/types/construction/CockpitType';
 import { TechBase } from '@/types/enums/TechBase';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 
@@ -57,6 +58,18 @@ describe('CrewCard', () => {
       .getAllByTestId(/^crew-seat-\d$/)
       .map((row) => row.getAttribute('data-role'));
     expect(seats).toEqual(roles);
+  });
+
+  it('seats a pilot and a commander in a command console', () => {
+    const store = storeFor(MechConfiguration.BIPED, 50);
+    store.setState({ cockpitType: CockpitType.COMMAND_CONSOLE });
+    render(show(store));
+    type('Commander Name', 'Cass');
+    type('Commander Gunnery', '3');
+    type('Commander Piloting', '4');
+    expect(store.getState().crewSeats).toEqual([
+      { slotIndex: 1, name: 'Cass', gunnery: 3, piloting: 4 },
+    ]);
   });
 
   it('assigns seats with unequal skills and leaves an unassigned seat blank', () => {

@@ -35,6 +35,7 @@ import { turnsAreFreeFromUnitData } from './CompendiumAdapter.turnRules';
 
 export interface AdaptedMovementState {
   walkMP: number;
+  landMP?: number;
   runMP: number;
   hardenedLegArmor?: boolean;
   jumpMP: number;
@@ -85,6 +86,7 @@ export function calculateMovement(
   const standUpCapability = standUpCapabilityFromUnitData(unitData);
   return {
     walkMP,
+    ...(infantry?.landMP !== undefined ? { landMP: infantry.landMP } : {}),
     runMP,
     jumpMP,
     ...(hardenedLegArmor ? { hardenedLegArmor } : {}),

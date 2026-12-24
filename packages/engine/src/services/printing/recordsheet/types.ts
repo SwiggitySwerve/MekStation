@@ -33,6 +33,8 @@ export interface IUnitConfig extends IBaseRecordSheetUnitConfig {
   crew?: IRecordSheetMechCrew;
   role?: string;
   configuration: string;
+  /** Decides who sits in it; a missing one seats a single pilot. */
+  cockpitType?: string;
   engine: {
     type: string;
     rating: number;
@@ -42,6 +44,8 @@ export interface IUnitConfig extends IBaseRecordSheetUnitConfig {
   };
   structure: {
     type: string;
+    /** FrankenMek only: the tonnage each location was built for. */
+    locationTonnage?: Readonly<Record<string, number>>;
   };
   armor: {
     type: string;
