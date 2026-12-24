@@ -106,6 +106,7 @@ function resolvePhysicalDamageResult(
         options.hitKind === undefined
           ? 'physical'
           : (options.hitKind ?? undefined),
+      shields: true,
     },
   );
 }

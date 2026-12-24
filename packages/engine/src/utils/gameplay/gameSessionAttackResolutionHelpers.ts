@@ -30,6 +30,7 @@ import {
   createUnitDestroyedEvent,
 } from './gameEvents';
 import { appendEvent } from './gameSessionCore';
+import { shieldFacts } from './shields';
 
 export function firingArcToString(
   arc: FiringArc,
@@ -296,6 +297,7 @@ export function buildDamageStateFromUnit(
     edgePointsRemaining: unit.edgePointsRemaining,
     unitId: unit.id,
     destroyed: unit.destroyed,
+    ...shieldFacts(unit),
     criticalContext: {
       unitId: unit.id,
       manifest: unit.criticalSlotManifest ?? buildDefaultCriticalSlotManifest(),

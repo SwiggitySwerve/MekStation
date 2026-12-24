@@ -547,6 +547,10 @@ export interface IUnitGameState {
       >
     >
   >;
+  /** Hits each arm's shield has taken, each 1 point off its capacity. */
+  readonly shieldDamage?: Readonly<
+    Partial<Record<'left_arm' | 'right_arm', number>>
+  >;
   /** A Radical Heat Sink System is mounted; it starts switched off. */
   readonly hasRadicalHeatSinks?: boolean;
   /** Switched on for this turn only. */

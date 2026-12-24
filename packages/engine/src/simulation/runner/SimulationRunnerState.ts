@@ -1,3 +1,4 @@
+import type { ILocationDamage } from '@/types/gameplay/CombatDamageTypes';
 import type {
   IComponentDamageState,
   IGameUnit,
@@ -23,6 +24,7 @@ import { applyJumpUnstick } from '@/utils/gameplay/movement/stuckState';
 import { evaluateObjectiveOutcome } from '@/utils/gameplay/objectives/objectiveEngine';
 import { resetPerTurnUnitFields } from '@/utils/gameplay/perTurnUnitFields';
 import { applyDestroyedLocationPhysicalEquipmentState } from '@/utils/gameplay/physicalAttacks/equipmentLifecycle';
+import { shieldFacts, withShieldHits } from '@/utils/gameplay/shields';
 import { resolveTurnLimitWinner } from '@/utils/gameplay/turnLimitOutcome';
 import { getUnitOperability } from '@/utils/gameplay/unitOperability';
 import { advanceVehicleCrewStun } from '@/utils/gameplay/vehicleCrewStun';
@@ -231,6 +233,7 @@ export function buildDamageState(unit: IUnitGameState): IUnitDamageState {
     unitId: unit.id,
     destroyed: unit.destroyed,
     destructionCause: unit.destructionCause,
+    ...shieldFacts(unit),
   };
 }
 
@@ -244,6 +247,7 @@ export function applyDamageResultToState(
       readonly armorRemaining: number;
       readonly structureRemaining: number;
       readonly destroyed: boolean;
+      readonly shieldAbsorbed?: ILocationDamage['shieldAbsorbed'];
     }[];
     readonly unitDestroyed: boolean;
     readonly destructionCause?: IUnitGameState['destructionCause'];
@@ -259,8 +263,12 @@ export function applyDamageResultToState(
    */
   componentDamage?: IComponentDamageState,
 ): IGameState {
-  const target = state.units[targetId];
-  if (!target) return state;
+  const stored = state.units[targetId];
+  if (!stored) return state;
+  const target = withShieldHits(
+    stored,
+    damageResult.locationDamages.flatMap((hit) => hit.shieldAbsorbed ?? []),
+  );
 
   const newArmor = { ...target.armor };
   const newStructure = { ...target.structure };

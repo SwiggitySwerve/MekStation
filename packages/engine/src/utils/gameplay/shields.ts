@@ -37,12 +37,21 @@ export interface IArmShield {
 type ShieldedUnit = Partial<
   Pick<
     IUnitGameState,
-    'criticalSlotManifest' | 'destroyedLocations' | 'componentDamage'
+    | 'criticalSlotManifest'
+    | 'destroyedLocations'
+    | 'componentDamage'
+    | 'shieldDamage'
   >
 >;
 
+/** What one shield took of one hit. */
+export interface IShieldAbsorption {
+  readonly arm: ShieldArm;
+  readonly absorbed: number;
+}
+
 /** A shielded unit with what decides whether it can hold its shield up. */
-type HoldingUnit = ShieldedUnit &
+export type HoldingUnit = ShieldedUnit &
   Partial<Pick<IUnitGameState, 'shieldModes' | 'shutdown' | 'pilotConscious'>>;
 
 const SIZE_BY_SLOT_NAME: Readonly<Record<string, ShieldSize>> = {
@@ -82,7 +91,8 @@ export function shieldCapacity(unit: ShieldedUnit, shield: IArmShield): number {
     0,
     SHIELD_VALUES[shield.size].capacity -
       5 * shield.damagedSlots -
-      actuatorPenalty(unit, shield.arm),
+      actuatorPenalty(unit, shield.arm) -
+      (unit.shieldDamage?.[shield.arm] ?? 0),
   );
 }
 
@@ -188,6 +198,90 @@ export function raisedShieldsCovering(
   if (rear || (location !== 'center_torso' && location !== 'head')) return [];
   // The right arm's goes first (Mek.java:6083-6095).
   return [...raised].sort().reverse();
+}
+
+/**
+ * What the shields leave of a hit on a location. A raised shield stands in
+ * front of everything it covers, one at the side in front of its arm and the
+ * front of that side torso, and one held out of the way in front of its arm
+ * alone (Mek.java:6079-6151).
+ */
+export function absorbWithShields(
+  unit: HoldingUnit,
+  location: string,
+  damage: number,
+): {
+  readonly damage: number;
+  readonly absorbed: readonly IShieldAbsorption[];
+} {
+  const rear = location.endsWith('_rear');
+  const base = rear ? location.slice(0, -'_rear'.length) : location;
+  const side = rear || base.endsWith('_leg') ? undefined : SIDE_ARM[base];
+  const atSide = armsHolding(unit, 'passive');
+  const outOfTheWay = armsHolding(unit, 'none');
+  const inTheWay = [
+    ...raisedShieldsCovering(unit, base, rear),
+    ...(side && atSide.has(side) ? [side] : []),
+    ...(outOfTheWay.has(base as ShieldArm) ? [base as ShieldArm] : []),
+  ];
+  let left = damage;
+  const absorbed: IShieldAbsorption[] = [];
+  for (const shield of armShields(unit)
+    .filter(({ arm }) => inTheWay.includes(arm))
+    .sort((a, b) => inTheWay.indexOf(a.arm) - inTheWay.indexOf(b.arm))) {
+    if (left <= 0) break;
+    const stopped = Math.min(left, shieldAbsorption(unit, shield));
+    left -= stopped;
+    absorbed.push({ arm: shield.arm, absorbed: stopped });
+  }
+  return { damage: left, absorbed };
+}
+
+/**
+ * What a shield stops of one hit: 1 less for each damaged shield slot, 2 for
+ * the shoulder and 1 for each other actuator (MiscMounted.java:148-194).
+ */
+function shieldAbsorption(unit: ShieldedUnit, shield: IArmShield): number {
+  return Math.max(
+    0,
+    SHIELD_VALUES[shield.size].absorption -
+      shield.damagedSlots -
+      actuatorPenalty(unit, shield.arm),
+  );
+}
+
+/**
+ * The unit after its shields took these hits: each costs the shield 1 point of
+ * capacity, whatever it stopped (Mek.java:6153-6180).
+ */
+export function withShieldHits<T extends Pick<IUnitGameState, 'shieldDamage'>>(
+  unit: T,
+  absorbed: readonly IShieldAbsorption[] | undefined,
+): T {
+  if (!absorbed?.length) return unit;
+  const shieldDamage = { ...unit.shieldDamage };
+  for (const { arm } of absorbed)
+    shieldDamage[arm] = (shieldDamage[arm] ?? 0) + 1;
+  return { ...unit, shieldDamage };
+}
+
+/** What damage needs of a unit that carries shields; nothing without one. */
+export function shieldFacts(unit: HoldingUnit): {
+  readonly shields?: HoldingUnit;
+} {
+  return armShields(unit).length > 0
+    ? {
+        shields: {
+          criticalSlotManifest: unit.criticalSlotManifest,
+          componentDamage: unit.componentDamage,
+          destroyedLocations: unit.destroyedLocations,
+          shieldDamage: unit.shieldDamage,
+          shieldModes: unit.shieldModes,
+          shutdown: unit.shutdown,
+          pilotConscious: unit.pilotConscious,
+        },
+      }
+    : {};
 }
 
 /**

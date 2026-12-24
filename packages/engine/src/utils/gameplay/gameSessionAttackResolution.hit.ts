@@ -452,6 +452,7 @@ function applyHitGroup(
     {
       rollCriticalHits: false,
       hitKind: weaponHitKind(input.weaponId, input.weaponName),
+      shields: true,
     },
   );
 

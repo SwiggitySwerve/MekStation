@@ -360,8 +360,18 @@ function formatDamageApplied(
   const payload = event.payload as IDamageAppliedPayload;
   return {
     unitId: payload.unitId,
-    text: formatDamageEntry(payload, unitName),
+    text: formatDamageEntry(payload, unitName) + shieldNote(payload),
   };
+}
+
+/** What shields took of the hit before it reached the location. */
+function shieldNote({ shieldAbsorbed }: IDamageAppliedPayload): string {
+  return (shieldAbsorbed ?? [])
+    .map(
+      ({ arm, absorbed }) =>
+        ` · ${humanLocation(arm)} shield stopped ${absorbed}`,
+    )
+    .join('');
 }
 
 const HEAT_FROM: Partial<Record<IHeatPayload['source'], string>> = {

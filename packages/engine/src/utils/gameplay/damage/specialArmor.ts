@@ -157,9 +157,11 @@ export function armorNegatedHit(
         | 'structureDamage'
         | 'transferredDamage'
         | 'destroyed'
+        | 'shieldAbsorbed'
       >
     | undefined,
 ): boolean {
+  if (hit?.shieldAbsorbed && hit.damage === 0) return true;
   return (
     hit !== undefined &&
     hit.damage > 0 &&
@@ -215,10 +217,16 @@ export function phaseDamageField(hit: {
   readonly damage: number;
   readonly transferredDamage: number;
   readonly phaseDamage?: number;
+  readonly shieldAbsorbed?: ILocationDamage['shieldAbsorbed'];
 }): {
   readonly phaseDamage?: number;
+  readonly shieldAbsorbed?: ILocationDamage['shieldAbsorbed'];
 } {
-  if (hit.phaseDamage !== undefined) return { phaseDamage: hit.phaseDamage };
+  if (hit.phaseDamage !== undefined)
+    return {
+      phaseDamage: hit.phaseDamage,
+      ...(hit.shieldAbsorbed ? { shieldAbsorbed: hit.shieldAbsorbed } : {}),
+    };
   return hit.transferredDamage > 0
     ? { phaseDamage: hit.damage - hit.transferredDamage }
     : {};

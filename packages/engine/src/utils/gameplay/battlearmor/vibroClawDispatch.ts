@@ -149,7 +149,7 @@ export function dispatchVibroClawAttack(
       clusterDamage,
       input.d6Roller,
       // No rolled critical is recorded below, so none may be rolled for.
-      { rollCriticalHits: false },
+      { rollCriticalHits: false, shields: true },
     );
 
     for (const locationDamage of damageResult.result.locationDamages) {

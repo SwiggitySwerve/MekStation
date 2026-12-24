@@ -67,7 +67,11 @@ export function resolvePhysicalLocationDamage(
     location,
     damage,
     d6Roller,
-    { rollCriticalHits: false, hitKind: hitKind ?? undefined },
+    {
+      rollCriticalHits: false,
+      hitKind: hitKind ?? undefined,
+      shields: true,
+    },
   );
 }
 

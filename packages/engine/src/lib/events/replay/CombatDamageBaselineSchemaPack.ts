@@ -113,6 +113,16 @@ const COMBAT_DAMAGE_PAYLOAD_SCHEMAS = {
       location: z.string(),
       damage: finiteNumber,
       phaseDamage: finiteNumber.optional(),
+      shieldAbsorbed: z
+        .array(
+          z
+            .object({
+              arm: z.enum(['left_arm', 'right_arm']),
+              absorbed: finiteNumber,
+            })
+            .strict(),
+        )
+        .optional(),
       armorRemaining: finiteNumber,
       structureRemaining: finiteNumber,
       locationDestroyed: z.boolean(),

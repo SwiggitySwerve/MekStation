@@ -1,3 +1,7 @@
+import {
+  applyDamageResultToState,
+  buildDamageState,
+} from '@/simulation/runner/SimulationRunnerState';
 /**
  * Shields: what one does without any order, and the order to raise it or hold
  * it at the side (BipedMek.java:154-161,
@@ -6,12 +10,19 @@
 import {
   GameEventType,
   MovementType,
+  type CombatLocation,
   type IAttackDeclaredPayload,
 } from '@/types/gameplay';
 import { shieldOrderId } from '@/types/gameplay/GameSessionStatusEvents';
 import { getLiveWeaponLegality } from '@/utils/gameplay/attackLegality';
+import { resolveDamage } from '@/utils/gameplay/damage';
 import { equipmentOrders } from '@/utils/gameplay/equipmentSwitch';
-import { shieldToHitByWeapon } from '@/utils/gameplay/shields';
+import { buildDamageStateFromUnit } from '@/utils/gameplay/gameSessionAttackResolutionHelpers';
+import {
+  shieldCapacity,
+  armShields,
+  shieldToHitByWeapon,
+} from '@/utils/gameplay/shields';
 
 import { catalogBattle } from './catalogBattle';
 import { closeQuarters, declared } from './meleeBattle';
@@ -98,11 +109,11 @@ describe('the shield order', () => {
         .map(({ label }) => label);
     expect(offered('none')).toEqual([
       'Raise Shield (Right Arm)',
-      'Shield Passive (Right Arm)',
+      'Hold Shield at Side (Right Arm)',
     ]);
     expect(offered('active')).toEqual([
       'Lower Shield (Right Arm)',
-      'Shield Passive (Right Arm)',
+      'Hold Shield at Side (Right Arm)',
     ]);
   });
 
@@ -165,5 +176,99 @@ describe('the shield order', () => {
       return declared(session.getSession().events.slice(from)).length;
     };
     expect([punch(false), punch(true)]).toEqual([1, 0]);
+  });
+});
+
+/** A hit on the Black Knight, its right arm shield held in `mode`. */
+function struck(
+  mode: 'none' | 'active' | 'passive',
+  location: CombatLocation,
+  damage = 10,
+) {
+  const unit = holding(mode).state();
+  const { result } = resolveDamage(
+    buildDamageStateFromUnit(unit),
+    location,
+    damage,
+    () => 1,
+    { shields: true },
+  );
+  return result;
+}
+
+describe('damage against a medium shield', () => {
+  it.each<['none' | 'active' | 'passive', CombatLocation, number]>([
+    ['none', 'right_arm', 5],
+    ['none', 'right_torso', 10],
+    ['passive', 'right_arm', 5],
+    ['passive', 'right_torso', 5],
+    ['passive', 'right_torso_rear', 10],
+    ['passive', 'center_torso', 10],
+    ['active', 'right_torso', 5],
+    ['active', 'right_leg', 5],
+    ['active', 'center_torso', 5],
+    ['active', 'right_torso_rear', 5],
+    ['active', 'center_torso_rear', 10],
+    ['active', 'left_torso', 10],
+  ])('held %s, takes 5 of a hit on the %s: %i left', (mode, location, left) => {
+    const [first] = struck(mode, location).locationDamages;
+    expect(first.damage).toBe(left);
+    // What the shield stopped still counts toward the phase's damage.
+    expect(first.phaseDamage ?? first.damage).toBe(10);
+  });
+
+  it('stops a small head hit, and the pilot is unhurt', () => {
+    const result = struck('active', 'head', 4);
+    expect(result.locationDamages).toMatchObject([
+      { damage: 0, shieldAbsorbed: [{ arm: 'right_arm', absorbed: 4 }] },
+    ]);
+    expect(result.pilotDamage).toBeUndefined();
+  });
+
+  it('takes nothing off a hit that names no blow or shot', () => {
+    const unit = holding('active').state();
+    const { result } = resolveDamage(
+      buildDamageStateFromUnit(unit),
+      'right_torso',
+      10,
+    );
+    expect(result.locationDamages[0].damage).toBe(10);
+  });
+
+  it('loses 1 capacity for each hit of a volley, in battle and simulator', () => {
+    const battle = catalogBattle(ATLAS, 3, BLACK_KNIGHT);
+    const { session } = battle;
+    session.switchEquipment(
+      'target',
+      true,
+      shieldOrderId('right_arm', 'active'),
+    );
+    session.applyVolley('target', []);
+    const weapon = battle.attacker.weapons.find(({ name }) => name === 'AC/20');
+    if (!weapon) throw new Error('No AC/20');
+    const { events } = battle.fire([weapon.id], [6, 6]);
+    expect(
+      events.find(({ type }) => type === GameEventType.DamageApplied)?.payload,
+    ).toMatchObject({
+      location: 'right_torso',
+      damage: 15,
+      phaseDamage: 20,
+      shieldAbsorbed: [{ arm: 'right_arm', absorbed: 5 }],
+    });
+    const state = session.getSession().currentState;
+    const unit = state.units.target;
+    expect(unit.shieldDamage).toEqual({ right_arm: 1 });
+    expect(shieldCapacity(unit, armShields(unit)[0])).toBe(17);
+
+    const damage = buildDamageState(unit);
+    const { result, state: after } = resolveDamage(
+      damage,
+      'right_torso',
+      10,
+      () => 1,
+      { shields: true },
+    );
+    const simulated = applyDamageResultToState(state, 'target', after, result);
+    expect(simulated.units.target.shieldDamage).toEqual({ right_arm: 2 });
   });
 });

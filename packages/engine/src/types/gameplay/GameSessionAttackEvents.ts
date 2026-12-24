@@ -302,6 +302,8 @@ export interface IDamageAppliedPayload extends IHitLocationEdgeSpend {
    * hardened or Ferro-Lamellor armor makes it differ from `damage`.
    */
   readonly phaseDamage?: number;
+  /** What shields took of the hit; each costs its shield 1 capacity. */
+  readonly shieldAbsorbed?: readonly import('./CombatDamageTypes').IShieldAbsorbedEntry[];
   /** Armor remaining after damage (hardened armor can keep a half point) */
   readonly armorRemaining: number;
   /** Structure remaining after damage */
