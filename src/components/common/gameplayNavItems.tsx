@@ -20,7 +20,7 @@ export function getGameplayNavItems(): GameplayHubItem[] {
   return [
     {
       href: '/gameplay/quick',
-      icon: <AppIcon name="impact" />,
+      icon: <AppIcon name="quick" />,
       label: 'Quick Game',
       description: 'Start a standalone auto-resolve or playable skirmish.',
     },
@@ -70,7 +70,7 @@ export function getGameplayNavItems(): GameplayHubItem[] {
     },
     {
       href: '/multiplayer',
-      icon: <AppIcon name="gameplay" />,
+      icon: <AppIcon name="players" />,
       label: 'Multiplayer',
       badge: <ModeAvailabilityNotice mode="hosted" compact />,
       description:

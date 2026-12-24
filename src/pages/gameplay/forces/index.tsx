@@ -200,7 +200,7 @@ export default function ForceRosterPage(): React.ReactElement {
           href="/gameplay/pilots"
           className="text-accent hover:text-accent/80 inline-flex items-center gap-2 transition-colors"
         >
-          <AppIcon name="force" size="inline" />
+          <AppIcon name="pilot" size="inline" />
           Manage Pilots
         </Link>
       </div>

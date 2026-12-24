@@ -15,5 +15,5 @@ export const RULE_SECTIONS: RuleSection[] = [
   { id: 'heatsinks', title: 'Heat Sinks', icon: <AppIcon name="flame" /> },
   { id: 'gyro', title: 'Gyro', icon: <AppIcon name="orbit" /> },
   { id: 'movement', title: 'Movement', icon: <AppIcon name="movement" /> },
-  { id: 'criticals', title: 'Criticals', icon: <AppIcon name="list" /> },
+  { id: 'criticals', title: 'Criticals', icon: <AppIcon name="criticals" /> },
 ];

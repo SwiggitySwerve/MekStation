@@ -68,7 +68,7 @@ export const MODE_INFO: Record<
     title: 'Custom',
     description:
       'Build your pilot from scratch with point-buy skill allocation.',
-    icon: 'customizer',
+    icon: 'edit',
   },
   random: {
     title: 'Random',

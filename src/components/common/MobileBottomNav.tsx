@@ -40,7 +40,7 @@ const navItems: NavItem[] = [
     label: 'Multiplayer',
     href: '/multiplayer',
     // A group of pilots, so Multiplayer reads apart from Gameplay's puzzle piece.
-    icon: <AppIcon name="force" />,
+    icon: <AppIcon name="players" />,
     matchPaths: ['/multiplayer'],
   },
   {
