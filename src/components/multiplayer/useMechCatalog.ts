@@ -1,7 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
 
-import type { IUnitIndexEntry } from '@/services/core/types';
-
 import { useCanonicalUnitCatalog } from '@/components/gameplay/UnitPicker.parts';
 
 import type { IMechCatalog } from './MechPickerDialog';
@@ -13,19 +11,18 @@ import type { IMechCatalog } from './MechPickerDialog';
  */
 export function useMechCatalog(): IMechCatalog {
   const { catalog, isLoading, loadError } = useCanonicalUnitCatalog();
-  const [values, setValues] = useState<ReadonlyMap<string, number | undefined>>(
-    new Map(),
-  );
+  const [values, setValues] = useState<Readonly<Record<string, number>>>({});
   useEffect(() => {
     const controller = new AbortController();
     void (async () => {
       try {
-        const res = await fetch('/api/catalog', { signal: controller.signal });
-        const { data = [] } = (await res.json()) as {
-          data?: readonly Pick<IUnitIndexEntry, 'id' | 'bv'>[];
+        const res = await fetch('/api/catalog?bvOnly=true', {
+          signal: controller.signal,
+        });
+        const { data = {} } = (await res.json()) as {
+          data?: Readonly<Record<string, number>>;
         };
-        if (!controller.signal.aborted)
-          setValues(new Map(data.map(({ id, bv }) => [id, bv])));
+        if (!controller.signal.aborted) setValues(data);
       } catch {
         // The list goes on without values.
       }
@@ -33,7 +30,7 @@ export function useMechCatalog(): IMechCatalog {
     return () => controller.abort();
   }, []);
   const mechs = useMemo(
-    () => catalog.map((mech) => ({ ...mech, bv: values.get(mech.id) })),
+    () => catalog.map((mech) => ({ ...mech, bv: values[mech.id] })),
     [catalog, values],
   );
   return { catalog: mechs, isLoading, loadError };

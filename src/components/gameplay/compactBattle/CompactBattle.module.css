@@ -448,6 +448,17 @@
   font-weight: 720;
   flex: none;
 }
+.row .watching {
+  flex: none;
+  min-height: 44px;
+  border: 1px solid var(--hud-edge);
+  border-radius: 22px;
+  background: var(--tactical-surface);
+}
+.row .watching > * {
+  border: 0;
+  background: none;
+}
 .row .orders[aria-expanded='true'] {
   color: var(--tactical-text-strong);
   border-color: var(--hud-edge);
@@ -1248,6 +1259,10 @@ section.panel .teamList svg {
 .teamList button > svg:first-child,
 .teamList button[aria-current='true'] {
   color: var(--tactical-allied);
+}
+/* The colour of its label on the map. */
+.teamList button[data-side='opponent'] > svg:first-child {
+  color: var(--tactical-opposing);
 }
 .teamList button[aria-pressed='true'] {
   background: color-mix(in srgb, var(--tactical-primary) 10%, transparent);

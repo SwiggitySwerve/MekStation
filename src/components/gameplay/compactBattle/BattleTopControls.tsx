@@ -5,6 +5,7 @@ import { battleGoal } from '@/utils/gameplay/objectives/crippleVictory';
 
 import type { IBattlePanelControls } from './useBattlePanels';
 
+import { viewerSideOf } from '../GameplayLayout.types';
 import { turnStage, turnInstruction } from '../turnSequence/turnPresentation';
 import { COMPACT_MAP_GROUPS, useBattleSurface } from './BattleSurface';
 import styles from './CompactBattle.module.css';
@@ -136,10 +137,10 @@ export function BattleTopControls({
 }: IBattlePanelControls & {
   readonly history: React.ReactNode;
 }): React.ReactElement {
-  const { session, playerSide } = view;
+  const { session } = view;
   const state = session.currentState;
   const descriptionId = React.useId();
-  const instruction = turnInstruction(state, playerSide);
+  const instruction = turnInstruction(state, viewerSideOf(view));
   const stage = turnStage(state);
   const goal = battleGoal(state, session.config.turnLimit);
   const trigger = battlePanelTrigger(panel, show);

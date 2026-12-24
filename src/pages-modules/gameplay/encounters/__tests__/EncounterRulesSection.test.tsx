@@ -59,5 +59,6 @@ it('keeps quick typing and saves one after another, in order', async () => {
 
   // The save was refused: the page shows what is stored.
   await act(async () => finish[1]());
-  expect(limit).toHaveValue(0);
+  expect(limit).toHaveValue(null);
+  expect(limit).toHaveAttribute('placeholder', 'No limit');
 });

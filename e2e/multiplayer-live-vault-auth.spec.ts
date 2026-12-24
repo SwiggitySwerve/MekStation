@@ -80,8 +80,7 @@ interface ICreateMatchResponse {
   };
 }
 
-/** The player surfaces share the skirmish controls. The separate spectator
- * viewport below still proves the read-only layout at both sizes. */
+/** Players and watchers share the skirmish controls. */
 async function checkPlayerBoard(page: Page) {
   const { width, height } = page.viewportSize()!;
   const compact = width < 850 || height < 500;
@@ -209,29 +208,15 @@ async function proveHostedFacingDraft(
   await expect(page.getByTestId('movement-lock-in-btn')).toBeEnabled();
 }
 
-async function expectHostedMapTools(page: Page) {
-  const tools = page.getByTestId('zoom-controls');
-  await expect(tools).toHaveAttribute('data-desktop-controls-layout', 'strip');
-  const buttons = tools.getByRole('button');
-  await expect(buttons).toHaveCount(4);
-  for (const button of await buttons.all()) {
-    await expect(button).toBeInViewport({ ratio: 1 });
-    expect((await button.boundingBox())!.width).toBeGreaterThanOrEqual(44);
-    await button.click({ trial: true, timeout: 2500 });
-  }
-  await expect(page.getByTestId('networked-surface-side')).toBeHidden();
-  await expect(page.getByTestId('concede-button')).toBeHidden();
-  await expect(page.getByTestId('event-log-toggle')).toHaveText('');
-  await expect(page.getByTestId('overlay-toggle-cover')).toBeInViewport({
+/** A watcher has the map controls of a player and nothing to order. */
+async function expectWatcherBoard(page: Page) {
+  await checkPlayerBoard(page);
+  await expect(page.getByTestId('spectator-indicator')).toBeInViewport({
     ratio: 1,
   });
-  const view = page.viewportSize()!;
-  await expect
-    .poll(async () => page.getByTestId('networked-map-viewport').boundingBox())
-    .toEqual({ x: 0, y: 0, ...view });
-  await expect
-    .poll(async () => page.getByTestId('hex-map-container').boundingBox())
-    .toEqual({ x: 0, y: 0, ...view });
+  await expect(pass(page)).toHaveCount(0);
+  await expect(battleAdvance(page)).toHaveCount(0);
+  await expect(page.getByTestId('compact-orders')).toHaveCount(0);
   // Check actual hit testing, including covered or clipped primary actions.
   await expect
     .configure({ soft: true })
@@ -244,7 +229,7 @@ async function expectHostedMapTools(page: Page) {
           )!;
           if (root.scrollTop || root.scrollLeft) blocked.push('map scrolled');
           for (const label of document.querySelectorAll(
-            '[data-testid="phase-name"],[data-testid="turn-indicator"]',
+            '[data-testid="phase-name"]',
           )) {
             if (
               label.scrollWidth > label.clientWidth + 1 ||
@@ -995,7 +980,7 @@ test.describe('multiplayer live vault-auth flow', () => {
         ).toBeVisible();
         await expect(page.locator('[data-miniature-asset]')).toHaveCount(0);
       }
-      await expectHostedMapTools(spectatorPage);
+      await expectWatcherBoard(spectatorPage);
       for (const [page, warhammer, battlemaster] of [
         [hostPage, 'allied', 'opposing'],
         [guestPage, 'opposing', 'allied'],
@@ -1008,7 +993,8 @@ test.describe('multiplayer live vault-auth flow', () => {
           const plate = page.locator(
             `[data-testid="tabletop-label"][data-unit-id="${unit}"]`,
           );
-          const label = side === 'allied' ? plate.getByRole('button') : plate;
+          // A watcher's camera may follow either side.
+          const label = side === 'opposing' ? plate : plate.getByRole('button');
           await expect(label).toHaveAttribute(
             'aria-label',
             new RegExp(`, ${side}, facing `),
@@ -1019,15 +1005,17 @@ test.describe('multiplayer live vault-auth flow', () => {
         path: info.outputPath('spectator-movement.png'),
       });
       await spectatorPage.setViewportSize({ width: 320, height: 568 });
-      await expectHostedMapTools(spectatorPage);
-      await expect(spectatorPage.getByTestId('turn-indicator')).toContainText(
-        first === hostPage ? 'Player' : 'Opponent',
+      await expectWatcherBoard(spectatorPage);
+      await expect(battlePhase(spectatorPage)).toHaveAccessibleDescription(
+        new RegExp(
+          `^${first === hostPage ? 'Player' : 'Opponent'} goes first\\. `,
+        ),
       );
       await spectatorPage.screenshot({
         path: info.outputPath('spectator-movement-320.png'),
       });
-      const spectatorMenu = spectatorPage.getByTestId('networked-menu');
-      await spectatorMenu.click();
+      const spectatorMenu = battleMenu(spectatorPage);
+      await openBattleDetails(spectatorPage, 'Match details');
       const exit = spectatorPage.getByRole('link', {
         name: 'Back to Multiplayer',
       });
@@ -1037,10 +1025,11 @@ test.describe('multiplayer live vault-auth flow', () => {
       await expect(spectatorPage.getByTestId('eject-button')).toHaveCount(0);
       await spectatorPage.keyboard.press('Escape');
       await expect(spectatorMenu).toBeFocused();
+      await spectatorMenu.click();
       await spectatorPage.getByTestId('event-log-toggle').click();
       await expect(spectatorPage.getByTestId('event-log-search')).toBeFocused();
       await spectatorPage.keyboard.press('Escape');
-      await expect(spectatorPage.getByTestId('event-log-toggle')).toBeFocused();
+      await expect(spectatorMenu).toBeFocused();
       // A real stationary declaration is delivered to the other seat
       // after its lock. That late reveal must leave the other seat active.
       const hold = await holdPosition(first);
@@ -1062,9 +1051,12 @@ test.describe('multiplayer live vault-auth flow', () => {
       for (const page of viewers) {
         await expect(page.getByTestId('phase-name')).toHaveText('Shooting');
       }
-      await spectatorPage
-        .getByTestId('unit-token-opponent-1-battlemaster-blr-1g')
-        .click();
+      // The marker over the acting unit never rests, so tap the other one.
+      const idleUnit =
+        first === hostPage
+          ? 'opponent-1-battlemaster-blr-1g'
+          : 'player-1-warhammer-whm-6r';
+      await spectatorPage.getByTestId(`unit-token-${idleUnit}`).click();
       await expect(
         spectatorPage.getByTestId('tabletop-label-target-marker'),
       ).toHaveCount(0);
@@ -1074,6 +1066,11 @@ test.describe('multiplayer live vault-auth flow', () => {
       await expect(
         spectatorPage.getByTestId('networked-action-bar'),
       ).toHaveCount(0);
+      // The tap reads the unit, as it does for a player who may not shoot.
+      await expect(
+        spectatorPage.getByTestId('tactical-unit-inspector'),
+      ).toBeVisible();
+      await closeBattlePanel(spectatorPage);
       await expect(pass(winner)).toHaveCount(0);
       const enemyFor = (page: Page) =>
         page === guestPage
@@ -1213,20 +1210,16 @@ test.describe('multiplayer live vault-auth flow', () => {
       await expect(spectatorPage.getByTestId('phase-name')).toHaveText(outcome);
       await expect(winner.getByTestId('phase-name')).toHaveText(outcome);
       if (outcome !== 'Melee') {
-        await expect(spectatorPage.getByTestId('turn-indicator')).toHaveText(
-          'Complete',
-        );
-        // The turn counter still announces the final turn to screen readers.
         // No player has the next activation once the match is over.
-        await expect(spectatorPage.getByTestId('turn-number')).toHaveText('1');
-        await expect(
-          spectatorPage.getByTestId('phase-banner'),
-        ).not.toContainText(
-          /Melee|Your Turn|(?:Player|Opponent)(?: Side)?'s Turn/i,
+        await expect(battlePhase(spectatorPage)).toHaveAccessibleDescription(
+          'Battle complete.',
         );
+        await expect(battlePhase(spectatorPage)).toContainText('Round 1');
+        await expect(battlePhase(spectatorPage)).not.toContainText('left');
       }
+      await expectWatcherBoard(spectatorPage);
+      await reviewShots(spectatorPage);
       await expectResultTitle(spectatorPage, 1);
-      await expectHostedMapTools(spectatorPage);
       await spectatorPage.getByRole('button', { name: 'Next shot' }).click();
       await expectResultTitle(spectatorPage, 2);
       const observerShot = spectatorPage
@@ -1239,32 +1232,8 @@ test.describe('multiplayer live vault-auth flow', () => {
       await spectatorPage.screenshot({
         path: info.outputPath('spectator-results-320.png'),
       });
-      const observerReview = spectatorPage.getByLabel('Shooting results', {
-        exact: true,
-      });
-      const before = await observerReview.boundingBox();
-      await observerReview
-        .getByRole('button', { name: 'Hide shooting results' })
-        .click();
-      const show = observerReview.getByRole('button', {
-        name: 'Show shooting results',
-      });
-      await expect(show).toBeFocused();
-      await expect(show).toHaveAttribute('aria-expanded', 'false');
-      await expect(observerReview.locator('p')).toHaveCount(0);
-      const after = await observerReview.boundingBox();
-      if (!before || !after) throw new Error('Shooting review is missing');
-      expect(after.width * after.height).toBeLessThan(
-        (before.width * before.height) / 3,
-      );
-      expect((await show.boundingBox())?.height).toBeGreaterThanOrEqual(44);
-      await spectatorPage.screenshot({
-        path: info.outputPath('spectator-hidden-320.png'),
-      });
-      await show.click();
-      await expect(observerShot).toContainText(rolled);
       await expectResultTitle(winner, 1);
-      await spectatorMenu.click();
+      await openBattleDetails(spectatorPage, 'Match details');
       await exit.click();
       await expect(spectatorPage).toHaveURL(/\/multiplayer$/);
       await expect(

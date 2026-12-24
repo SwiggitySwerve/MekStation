@@ -152,10 +152,13 @@ beforeEach(() => {
     }),
   });
   readValues.mockReset().mockResolvedValue({
-    json: async () => ({ success: true, data: CATALOG }),
+    json: async () => ({
+      success: true,
+      data: Object.fromEntries(CATALOG.map(({ id, bv }) => [id, bv])),
+    }),
   });
   globalThis.fetch = jest.fn((url: string, init?: RequestInit) =>
-    url === '/api/catalog' ? readValues() : fetchMock(url, init),
+    url === '/api/catalog?bvOnly=true' ? readValues() : fetchMock(url, init),
   ) as unknown as typeof fetch;
   session = {
     wireToken: 'wire',

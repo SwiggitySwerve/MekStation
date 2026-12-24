@@ -2,7 +2,11 @@
  * The library page selects a file format here. unitDesignExport.ts writes it.
  */
 
-import { isUnitFamily, type UnitFamily } from '@/types/unit/UnitIndex';
+import {
+  isLookUpOnlyFamily,
+  isUnitFamily,
+  type UnitFamily,
+} from '@/types/unit/UnitIndex';
 
 import {
   getFamilyForUnitType,
@@ -28,13 +32,16 @@ export interface IUnitDesignExportSource {
 export const UNIT_DESIGN_EXPORT_READ_ONLY_MESSAGE =
   'Capital ships are view-only in MekStation, so they cannot be downloaded as BLK files yet.';
 
+/** The family a design is written as; none for families that are look-up only. */
 export function getUnitDesignExportFamily(
   source: Pick<IUnitDesignExportSource, 'unitType' | 'parsedData'>,
 ): UnitFamily | undefined {
   const stored = source.parsedData?.family;
-  if (isUnitFamily(stored)) return stored;
   // A family-less saved definition is a BattleMech or a pre-family save.
-  return getFamilyForUnitType(source.unitType);
+  const family = isUnitFamily(stored)
+    ? stored
+    : getFamilyForUnitType(source.unitType);
+  return isLookUpOnlyFamily(family) ? undefined : family;
 }
 
 /** Why this design has no download, or undefined when it has one. */

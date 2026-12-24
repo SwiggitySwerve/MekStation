@@ -68,7 +68,8 @@ describe('pilot list folders', () => {
     fakeFolderServer([]);
     await renderPage();
 
-    expect(screen.getAllByRole('checkbox')).toHaveLength(3);
+    // One for each pilot, and Active Only.
+    expect(screen.getAllByRole('checkbox')).toHaveLength(4);
     expect(tick('Ada Kerr').closest('a')).toBeNull();
   });
 
@@ -83,7 +84,7 @@ describe('pilot list folders', () => {
 
     await clickAndSettle(viewButton('Alpha 2'));
     expect(listed()).toEqual(['Ada Kerr', 'Ben Kerr']);
-    fireEvent.click(screen.getByRole('button', { name: 'Active Only' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Active Only' }));
     expect(listed()).toEqual(['Ada Kerr']);
     search('vane');
     expect(listed()).toEqual([]);

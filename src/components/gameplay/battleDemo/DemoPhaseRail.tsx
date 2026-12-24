@@ -65,13 +65,13 @@ export function DemoPhaseRail({
         <button
           type="button"
           aria-haspopup="dialog"
-          aria-label={`Turn ${active.turn} ${current}`}
+          aria-label={`T${active.turn} ${current}, turn ${active.turn}`}
           onClick={onOpen}
           className="text-tactical-text hover:bg-tactical-surface-hover flex min-h-[44px] w-full items-center gap-[6px] px-[8px]! py-0! text-left text-[length:var(--step-text)]! leading-tight!"
         >
           <span className="text-tactical-primary shrink-0 font-semibold tabular-nums">
             T{active.turn}
-          </span>
+          </span>{' '}
           <span className="min-w-0 [overflow-wrap:anywhere]">{current}</span>
           <AppIcon
             name="chevron-down"
