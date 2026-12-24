@@ -108,16 +108,6 @@ export function randomContractType(random: RandomFn = defaultRandom): string {
 }
 
 /**
- * Select a random employer faction.
- *
- * @param random - Random function (default: Math.random)
- * @returns Random employer faction name
- */
-export function randomEmployer(random: RandomFn = defaultRandom): string {
-  return pickRandom(EMPLOYER_FACTIONS, random);
-}
-
-/**
  * Select a random target faction different from the employer.
  *
  * The employer is filtered out first so a faction is never contracted to

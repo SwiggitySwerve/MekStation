@@ -36,7 +36,11 @@ import {
   calculateContractLength,
   contractLengthToDays,
 } from './contracts/contractLength';
-import { contractSystem } from './contracts/contractLocation';
+import {
+  contractEmployer,
+  contractSystem,
+  contractTarget,
+} from './contracts/contractLocation';
 import {
   ATB_BASE_PAY_PER_MONTH_BY_TYPE,
   ATB_MIN_CONTRACT_BASE_PAY,
@@ -57,7 +61,6 @@ import {
   generateRandomDuration,
   generateRandomSalvagePercent,
   randomContractType,
-  randomEmployer,
   randomTarget,
   selectAtBContractType,
   selectFollowupContractType,
@@ -94,7 +97,6 @@ export {
   generateRandomDuration,
   generateRandomSalvagePercent,
   randomContractType,
-  randomEmployer,
   randomTarget,
   selectAtBContractType,
 } from './contracts/contractSelection';
@@ -140,7 +142,7 @@ export function calculateAtBBasePayment(
 /**
  * Generate random contracts for a campaign.
  *
- * Creates contracts with random types, employers and targets, a system on
+ * Creates contracts with random types, sides near the company, a system on
  * their border and payment terms scaled to the campaign's force BV. Needs the
  * star map (loadStarMap).
  *
@@ -167,8 +169,8 @@ export function generateContracts(
 
   for (let i = 0; i < count; i++) {
     const type = randomContractType(random);
-    const employer = randomEmployer(random);
-    const target = randomTarget(employer, random);
+    const employer = contractEmployer(campaign, random());
+    const target = contractTarget(campaign, employer, random());
     const system = contractSystem(
       campaign,
       { employer, target, typeName: type },
@@ -224,8 +226,8 @@ export function generateAtBContracts(
   for (let i = 0; i < count; i++) {
     const atbType = selectAtBContractType(random);
     const typeDef = CONTRACT_TYPE_DEFINITIONS[atbType];
-    const employer = randomEmployer(random);
-    const target = randomTarget(employer, random);
+    const employer = contractEmployer(campaign, random());
+    const target = contractTarget(campaign, employer, random());
     const system = contractSystem(
       campaign,
       { employer, target, type: atbType },

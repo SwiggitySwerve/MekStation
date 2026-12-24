@@ -91,6 +91,11 @@ Solo operations close after one battle and keep the old rules.
   - Exchange salvage (step 3) pays the share in cash and leaves the wrecks.
   - Command rights decide which weekly battles count as lost when refused
     (`turningPoint`). A battle that is fought always counts.
+- **Who** (`contractLocation.ts`): employer and enemy hold systems within 800
+  light-years of the company, weighted by how many, after MekHQ
+  (`RandomFactionGenerator.java:343-400`, `602-679`). Mercenaries hire where a
+  Great House is in reach and are never the enemy. With no side in reach, the
+  nearest one is used (own rule).
 - **Where** (`contractLocation.ts`): an offer's system lies on the border of
   employer and enemy, after MekHQ (`MissionTargetFinder.java:119-190`). On
   garrison types the enemy attacks, otherwise the company does. It needs the

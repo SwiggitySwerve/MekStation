@@ -222,3 +222,70 @@ describe('contractSystem', () => {
     expect(draws()).toEqual(draws());
   });
 });
+
+describe('the sides of a market offer', () => {
+  beforeAll(async () => {
+    await loadStarMap();
+  });
+
+  const CLANS = ['Wolf', 'Jade Falcon', 'Ghost Bear'];
+  const MERCENARIES = ['Kell Hounds', "Wolf's Dragoons"];
+
+  function offers(year: number, home?: string) {
+    const subject = {
+      ...createCampaign('Sides', 'davion'),
+      currentDate: new Date(`${year}-01-01T00:00:00Z`),
+      currentSystemId: home,
+    };
+    const made = generateAtBContracts(
+      subject,
+      300,
+      0,
+      0,
+      createSeededRandom(5),
+    );
+    return {
+      employers: new Set(made.map(({ employerId }) => employerId)),
+      targets: new Set(made.map(({ targetId }) => targetId)),
+      all: made,
+    };
+  }
+
+  it('offers Terra in 3025 only the Great Houses and mercenary employers', () => {
+    const { employers, targets } = offers(3025);
+    const houses = ['Davion', 'Kurita', 'Liao', 'Marik', 'Steiner'];
+    expect([...targets].sort()).toEqual(houses);
+    expect([...employers].sort()).toEqual([...houses, ...MERCENARIES].sort());
+  });
+
+  it('offers Clan work to a company in the Clan homeworlds', () => {
+    const { employers, targets } = offers(3025, 'strana-mechty');
+    expect([...employers].sort()).toEqual([...CLANS].sort());
+    expect([...targets].sort()).toEqual([...CLANS].sort());
+  });
+
+  it('offers invading Clans at Terra in 3055', () => {
+    const { targets } = offers(3055);
+    expect(CLANS.some((clan) => targets.has(clan))).toBe(true);
+  });
+
+  it('offers the nearest side when none is within reach', () => {
+    const { all, employers, targets } = offers(3025, 'deaths-gaze-cluster');
+    expect(all).toHaveLength(300);
+    expect([...employers, ...targets].every(Boolean)).toBe(true);
+    expect(
+      [...employers].filter((name) => !MERCENARIES.includes(name)),
+    ).toHaveLength(1);
+    for (const { employerId, targetId } of all) {
+      expect(targetId).not.toBe(employerId);
+    }
+  });
+
+  it('gives the same offers for the same seed', () => {
+    const terms = () =>
+      offers(3055).all.map(({ employerId, targetId, systemId, endDate }) =>
+        [employerId, targetId, systemId, endDate].join('|'),
+      );
+    expect(terms()).toEqual(terms());
+  });
+});

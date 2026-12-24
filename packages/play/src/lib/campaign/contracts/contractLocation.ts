@@ -1,7 +1,9 @@
 /**
- * Where a contract is fought: a system on the border of employer and enemy,
- * after MekHQ (MissionTargetFinder.java:96-215, MissionLocationProfile.java,
- * RandomFactionGenerator.java:887-1000). Needs the star map (loadStarMap).
+ * Who a market offer is between and where it is fought, after MekHQ: sides
+ * that hold systems near the company (RandomFactionGenerator.java:343-400,
+ * 602-679) and a system on their border (MissionTargetFinder.java:96-215,
+ * MissionLocationProfile.java, RandomFactionGenerator.java:887-1000). Needs
+ * the star map (loadStarMap).
  */
 import type { IStarSystem } from '@/types/starmap/StarSystem';
 
@@ -9,7 +11,11 @@ import { starMap } from '@/lib/starmap/starMap';
 import { FACTION_CODES } from '@/lib/starmap/starmapTravelLenses';
 import { AtBContractType } from '@/types/campaign/contracts/contractTypes';
 
-import { CLAN_EMPLOYERS, MERCENARY_EMPLOYERS } from './contractMarketConstants';
+import {
+  CLAN_EMPLOYERS,
+  EMPLOYER_FACTIONS,
+  MERCENARY_EMPLOYERS,
+} from './contractMarketConstants';
 
 /** How far from the company MekHQ looks (CampaignOption.java:1025-1026). */
 const SEARCH_RADIUS_LY = 800;
@@ -28,6 +34,12 @@ const SIDE_CODES: Readonly<Record<string, readonly string[]>> = {
 const HOUSES = ['davion', 'steiner', 'liao', 'marik', 'kurita'];
 /** Owners that leave a system lawless, where pirates hide. */
 const NOBODY = ['ABN', 'PIR'];
+
+/** What of a campaign the rules here read. */
+interface ICompany {
+  readonly currentSystemId?: string;
+  readonly currentDate: Date;
+}
 
 export interface IContractSides {
   readonly employer: string;
@@ -153,11 +165,15 @@ function candidates(
   const isLandless = (side: string): boolean =>
     MERCENARY_EMPLOYERS.some((name) => name.toLowerCase() === side);
   const attackerCodes = SIDE_CODES[attacker] ?? [];
-  const defenderCodes = isLandless(defender)
-    ? HOUSES.filter((house) => house !== attacker)
-        .flatMap((house) => SIDE_CODES[house] ?? [])
-        .filter((code) => !attackerCodes.includes(code))
-    : (SIDE_CODES[defender] ?? []);
+  // A world both sides hold, such as the Federated Commonwealth's, is no
+  // enemy's: the stand-in for MekHQ's alliances, which we have no data for.
+  const defenderCodes = (
+    isLandless(defender)
+      ? HOUSES.filter((house) => house !== attacker).flatMap(
+          (house) => SIDE_CODES[house] ?? [],
+        )
+      : (SIDE_CODES[defender] ?? [])
+  ).filter((code) => !attackerCodes.includes(code));
 
   // Pirates (PirateMissionTargetFinder.java:81-120): lawless space, else the
   // other side's border with anybody. No offer of ours names them today.
@@ -233,21 +249,109 @@ function weightOf(system: IStarSystem, profile: Profile, date: Date): number {
   return weight;
 }
 
+/** Where the company is; Terra for a campaign that has not moved. */
+function homeOf(campaign: ICompany): IStarSystem {
+  const map = starMap();
+  const date = campaign.currentDate;
+  const home =
+    map.findSystem(campaign.currentSystemId ?? 'terra', date) ??
+    map.findSystem('terra', date);
+  if (!home) throw new Error('The star map has no Terra.');
+  return home;
+}
+
+interface IWeightedSide {
+  readonly name: string;
+  readonly weight: number;
+}
+
+/**
+ * The sides with systems within the search radius, each weighted by how many.
+ * When none has any, the one side whose system is closest to the company, so
+ * that there is still an offer (MekHQ falls back to rebels, whom we cannot
+ * field as a side).
+ */
+function sidesInReach(
+  campaign: ICompany,
+  sides: readonly { name: string; codes: readonly string[] }[],
+): IWeightedSide[] {
+  const home = homeOf(campaign);
+  const known = starMap().systemsOn(campaign.currentDate);
+  const inReach: IWeightedSide[] = [];
+  let nearest = '';
+  let shortest = Infinity;
+  for (const { name, codes } of sides) {
+    let count = 0;
+    for (const system of heldBy(known, codes)) {
+      const ly = apart(system, home);
+      if (ly <= SEARCH_RADIUS_LY ** 2) count += 1;
+      if (ly < shortest) [nearest, shortest] = [name, ly];
+    }
+    if (count > 0) inReach.push({ name, weight: count });
+  }
+  return inReach.length > 0 ? inReach : [{ name: nearest, weight: 1 }];
+}
+
+/** The side `roll` in [0, 1) falls on. */
+function sideAt(sides: readonly IWeightedSide[], roll: number): string {
+  let left = roll * sides.reduce((sum, side) => sum + side.weight, 0);
+  const found = sides.find((side) => (left -= side.weight) < 0);
+  return found?.name ?? sides[sides.length - 1]?.name ?? '';
+}
+
+/** The sides that hold systems, with the codes they have against `other`. */
+function landedSides(other = ''): { name: string; codes: string[] }[] {
+  const theirs = SIDE_CODES[other.toLowerCase()] ?? [];
+  return EMPLOYER_FACTIONS.filter(
+    (name) => name !== other && !MERCENARY_EMPLOYERS.includes(name),
+  ).map((name) => ({
+    name,
+    codes: (SIDE_CODES[name.toLowerCase()] ?? []).filter(
+      (code) => !theirs.includes(code),
+    ),
+  }));
+}
+
+/**
+ * Who hires the company, from one random number. Mercenary employers hold no
+ * systems: they keep their share of the offers (2 of the 10 employers) where a
+ * Great House, which hires them, is within reach.
+ */
+export function contractEmployer(campaign: ICompany, roll: number): string {
+  const sides = sidesInReach(campaign, landedSides());
+  if (!sides.some(({ name }) => HOUSES.includes(name.toLowerCase()))) {
+    return sideAt(sides, roll);
+  }
+  const share = MERCENARY_EMPLOYERS.length / EMPLOYER_FACTIONS.length;
+  if (roll >= share) return sideAt(sides, (roll - share) / (1 - share));
+  return sideAt(
+    MERCENARY_EMPLOYERS.map((name) => ({ name, weight: 1 })),
+    roll / share,
+  );
+}
+
+/** Whom the contract is against, from one random number; never a mercenary. */
+export function contractTarget(
+  campaign: ICompany,
+  employer: string,
+  roll: number,
+): string {
+  return sideAt(sidesInReach(campaign, landedSides(employer)), roll);
+}
+
 /**
  * The system of an offer, as a contract saves it: its name, or its id where
  * the name is another system's too. `roll` in [0, 1) is the one random number
  * this takes, and the same campaign, sides and roll give the same system.
  */
 export function contractSystem(
-  campaign: { readonly currentSystemId?: string; readonly currentDate: Date },
+  campaign: ICompany,
   sides: IContractSides,
   roll: number,
 ): string {
   const map = starMap();
   const date = campaign.currentDate;
-  const homeId = campaign.currentSystemId ?? 'terra';
-  const home = map.findSystem(homeId, date) ?? map.findSystem('terra', date);
-  if (!home) throw new Error('The star map has no Terra.');
+  const home = homeOf(campaign);
   // systemsOn leaves out retired worlds, and a route reaches every other one,
   // so no jump field is built here (tens of milliseconds for each new date).
   const found = candidates(sides, map.systemsOn(date), home, date);

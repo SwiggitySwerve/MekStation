@@ -42,7 +42,6 @@ import {
   generateRandomDuration,
   generateRandomSalvagePercent,
   randomContractType,
-  randomEmployer,
   randomTarget,
   selectAtBContractType,
   generateAtBContracts,
@@ -719,15 +718,6 @@ describe('Contract Market', () => {
         const seed1 = createSeededRandom(42);
         const seed2 = createSeededRandom(42);
         expect(randomContractType(seed1)).toBe(randomContractType(seed2));
-      });
-    });
-
-    describe('randomEmployer', () => {
-      it('should return a valid employer faction', () => {
-        for (let i = 0; i < 50; i++) {
-          const employer = randomEmployer();
-          expect(EMPLOYER_FACTIONS).toContain(employer);
-        }
       });
     });
 
