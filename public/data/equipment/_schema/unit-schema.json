@@ -1164,6 +1164,11 @@
     },
     "fuelType": { "type": "string", "minLength": 1 },
     "isTrailer": { "type": "boolean" },
+    "extraCrewSeats": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Combat vehicle crew seats beyond the required crew (BLK extra_seats)."
+    },
     "hasNoControlSystems": { "type": "boolean" },
     "clanEngine": { "type": "boolean" },
     "structuralTechRating": { "type": "integer", "minimum": 0, "maximum": 5 },
