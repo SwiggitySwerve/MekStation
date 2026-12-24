@@ -1,3 +1,5 @@
+import { loadStarMap } from '@/lib/starmap/starMap';
+
 import type { IStarmapDisplaySystem } from '../StarmapDisplay.model';
 
 import { realmsOf, type IRealm, type IRealmLoop } from '../starmapRealms';
@@ -58,6 +60,28 @@ describe('realmsOf', () => {
     const whole = area(only(realmsOf(grid(8))).loops);
     expect(area(red.loops) + area(blue.loops)).toBeCloseTo(whole, 0);
   });
+
+  it.each([2822, 3025, 3052, 3145])(
+    'closes every outline of the real map in %i',
+    async (year) => {
+      const map = await loadStarMap();
+      const systems = map.systemsOn(new Date(Date.UTC(year, 0, 1)));
+      // An outline that was not joined properly has a side across the map.
+      const longest = Math.max(
+        ...realmsOf(systems).flatMap(({ loops }) =>
+          loops.flatMap(({ points }) =>
+            points.flatMap((x, at) => {
+              if (at % 2 === 1) return [];
+              const next = (at + 2) % points.length;
+              const y = points[at + 1];
+              return [Math.hypot(points[next] - x, points[next + 1] - y)];
+            }),
+          ),
+        ),
+      );
+      expect(longest).toBeLessThanOrEqual(30);
+    },
+  );
 
   it('gives each owner of a disputed system a share of its land', () => {
     const disputed = system('d', 0, 0, { ...RED, ...BLUE });

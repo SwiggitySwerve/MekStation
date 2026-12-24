@@ -28,10 +28,11 @@ export interface IRealm {
 
 /** Half a jump: land of two systems one jump apart meets. */
 const REALM_REACH_LY = 15;
-const CIRCLE_CORNERS = 16;
+/** Between two corners of a round coast, at most. */
+const COAST_STEP = Math.PI / 9;
 const STRIPE_LY = 3;
 /** Corners nearer than this are one corner that two systems worked out. */
-const SAME_CORNER_LY = 0.02;
+const SAME_CORNER_LY = 1e-4;
 /** A gap inside a realm smaller than one system's land is closed. */
 const SMALL_GAP_LY2 = 600;
 const NOBODY = -1;
@@ -97,65 +98,125 @@ function cut(
   return kept;
 }
 
-/** The land of every system; the systems beyond its edges are named. */
-function landOf(
+interface INeighbour {
+  readonly index: number;
+  readonly distance: number;
+  /** The direction to it. */
+  readonly nx: number;
+  readonly ny: number;
+}
+
+/** The systems whose land may touch that of the system at `index`. */
+function neighboursIn(
   systems: readonly IStarmapDisplaySystem[],
-): readonly (readonly ICorner[])[] {
-  const reach = REALM_REACH_LY;
+): (index: number) => readonly INeighbour[] {
   const squares = new Map<string, number[]>();
-  const squareOf = (value: number): number => Math.floor(value / (2 * reach));
+  const squareOf = (value: number): number =>
+    Math.floor(value / (2 * REALM_REACH_LY));
   systems.forEach(({ position: { x, y } }, index) => {
     const key = `${squareOf(x)},${squareOf(y)}`;
     const square = squares.get(key);
     if (square) square.push(index);
     else squares.set(key, [index]);
   });
+  return (index) => {
+    const { x, y } = systems[index].position;
+    return [-1, 0, 1]
+      .flatMap((dx) =>
+        [-1, 0, 1].flatMap(
+          (dy) => squares.get(`${squareOf(x) + dx},${squareOf(y) + dy}`) ?? [],
+        ),
+      )
+      .flatMap((other) => {
+        const dx = systems[other].position.x - x;
+        const dy = systems[other].position.y - y;
+        const distance = Math.hypot(dx, dy);
+        if (other === index || distance >= 2 * REALM_REACH_LY) return [];
+        return [
+          { index: other, distance, nx: dx / distance, ny: dy / distance },
+        ];
+      });
+  };
+}
 
-  return systems.map(({ position: { x, y } }, index) => {
-    const near: { other: number; distance: number; angle: number }[] = [];
-    for (let column = squareOf(x) - 1; column <= squareOf(x) + 1; column++) {
-      for (let row = squareOf(y) - 1; row <= squareOf(y) + 1; row++) {
-        for (const other of squares.get(`${column},${row}`) ?? []) {
-          const { position } = systems[other];
-          const distance = Math.hypot(position.x - x, position.y - y);
-          if (other === index || distance >= 2 * reach) continue;
-          // Of two systems at one place the first has the land.
-          if (distance === 0 && other < index) return [];
-          if (distance === 0) continue;
-          near.push({
-            other,
-            distance,
-            angle: Math.atan2(position.y - y, position.x - x),
-          });
-        }
-      }
-    }
-    // Both neighbours put a corner where their circles cross, so the outlines
-    // of their land meet there.
-    const angles = [
-      ...Array.from(
-        { length: CIRCLE_CORNERS },
-        (_, corner) => (corner * 2 * Math.PI) / CIRCLE_CORNERS,
-      ),
-      ...near.flatMap(({ distance, angle }) => {
-        const half = Math.acos(distance / (2 * reach));
-        return [angle - half, angle + half].map(
-          (at) => (at + 4 * Math.PI) % (2 * Math.PI),
-        );
-      }),
-    ].sort((a, b) => a - b);
-    let land: readonly ICorner[] = angles.map((angle) => ({
-      x: x + Math.cos(angle) * reach,
-      y: y + Math.sin(angle) * reach,
-      beyond: NOBODY,
-    }));
-    for (const { other, distance, angle } of near) {
-      const nx = Math.cos(angle);
-      const ny = Math.sin(angle);
-      land = cut(land, nx, ny, x * nx + y * ny + distance / 2, other);
-    }
-    return land;
+/**
+ * The land of one system: what is nearer to it than to any neighbour, cut off
+ * by a circle. Both systems beside an edge work out the same ends for it, so
+ * the outlines of their land meet.
+ */
+function landOf(
+  { position }: IStarmapDisplaySystem,
+  neighbours: readonly INeighbour[],
+): readonly ICorner[] {
+  const reach = REALM_REACH_LY;
+  const wide = reach * 2;
+  // Around the system, so its own place is 0, 0 until the end.
+  let cell: readonly ICorner[] = [
+    { x: -wide, y: -wide, beyond: NOBODY },
+    { x: wide, y: -wide, beyond: NOBODY },
+    { x: wide, y: wide, beyond: NOBODY },
+    { x: -wide, y: wide, beyond: NOBODY },
+  ];
+  for (const { index, distance, nx, ny } of neighbours) {
+    cell = cut(cell, nx, ny, distance / 2, index);
+  }
+
+  const byIndex = new Map(neighbours.map((near) => [near.index, near]));
+  /** The parts of the straight edges inside the circle. */
+  const sides = cell.flatMap((from, at) => {
+    const near = byIndex.get(from.beyond);
+    if (!near) return [];
+    const to = cell[(at + 1) % cell.length];
+    const { distance, nx, ny } = near;
+    const half = Math.sqrt(reach ** 2 - (distance / 2) ** 2);
+    const start = Math.max(-half, from.y * nx - from.x * ny);
+    const end = Math.min(half, to.y * nx - to.x * ny);
+    if (start >= end) return [];
+    const pointAt = (along: number) => ({
+      x: (nx * distance) / 2 - ny * along,
+      y: (ny * distance) / 2 + nx * along,
+    });
+    return [
+      {
+        from: pointAt(start),
+        to: pointAt(end),
+        startsAtCoast: start === -half,
+        beyond: from.beyond,
+      },
+    ];
   });
+
+  const land: ICorner[] = [];
+  /** Corners along the circle, after `from` and before `to`. */
+  const addCoast = (from: number, to: number): void => {
+    const steps = Math.ceil((to - from) / COAST_STEP);
+    for (let step = 1; step < steps; step++) {
+      const angle = from + ((to - from) * step) / steps;
+      land.push({
+        x: Math.cos(angle) * reach,
+        y: Math.sin(angle) * reach,
+        beyond: NOBODY,
+      });
+    }
+  };
+  if (sides.length === 0) {
+    land.push({ x: reach, y: 0, beyond: NOBODY });
+    addCoast(0, 2 * Math.PI);
+  }
+  sides.forEach(({ from, beyond, to }, at) => {
+    land.push({ ...from, beyond });
+    const next = sides[(at + 1) % sides.length];
+    if (!next.startsAtCoast) return;
+    const start = Math.atan2(to.y, to.x);
+    const end = Math.atan2(next.from.y, next.from.x);
+    land.push({ ...to, beyond: NOBODY });
+    addCoast(start, end > start ? end : end + 2 * Math.PI);
+  });
+  return land.map(({ x, y, beyond }) => ({
+    x: x + position.x,
+    y: y + position.y,
+    beyond,
+  }));
 }
 
 /** Gives corners that are the same but for rounding one number. */
@@ -262,7 +323,6 @@ function addStripes(
   land: readonly ICorner[],
   stripes: readonly IRealmLoop[][],
 ): void {
-  if (land.length === 0) return;
   const side = Math.SQRT1_2;
   const along = land.map(({ x, y }) => (x + y) * side);
   const last = Math.floor(Math.max(...along) / STRIPE_LY);
@@ -282,9 +342,18 @@ function addStripes(
 }
 
 function buildRealms(
-  systems: readonly IStarmapDisplaySystem[],
+  inhabited: readonly IStarmapDisplaySystem[],
 ): readonly IRealm[] {
-  const lands = landOf(systems);
+  // Of several systems at one place the last has the land.
+  const systems = [
+    ...new Map(
+      inhabited.map((system) => [
+        `${system.position.x},${system.position.y}`,
+        system,
+      ]),
+    ).values(),
+  ];
+  const neighboursOf = neighboursIn(systems);
   const corners = createCorners();
   const realms = new Map<
     string,
@@ -299,7 +368,7 @@ function buildRealms(
       realm = { colors, edges: [], stripes };
       realms.set(system.faction, realm);
     }
-    const land = lands[index];
+    const land = landOf(system, neighboursOf(index));
     if (realm.stripes.length > 0) addStripes(land, realm.stripes);
     const numbers = land.map(({ x, y }) => corners.numberOf(x, y));
     land.forEach(({ beyond }, corner) => {
