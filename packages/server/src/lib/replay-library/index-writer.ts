@@ -34,7 +34,7 @@ import type {
 
 import { ReplaySource } from '@/types/gameplay';
 
-import { readRecordedBv } from './recordedBv';
+import { readRecordedBv, readRecordedTurns } from './recordedBv';
 
 /**
  * Options for the writer. `cwd` lets tests inject a tmpdir without polluting
@@ -242,8 +242,13 @@ export async function repairQuickManifestMetadata(
   });
 }
 
+/** Campaign battles were listed with 0 turns until December 2026. */
+export function lacksTurns(entry: IReplayManifestEntry | undefined): boolean {
+  return entry?.replaySource === ReplaySource.Encounter && entry.turns === 0;
+}
+
 /** One-time repair of legacy zero sentinels. Only the derived index is written. */
-export async function repairStoredManifestBv(
+export async function repairStoredManifest(
   options: IAppendManifestEntryOptions = {},
 ): Promise<readonly IReplayManifestEntry[]> {
   const indexPath = resolveIndexPath(options.cwd);
@@ -251,7 +256,18 @@ export async function repairStoredManifestBv(
     const entries = await readExistingManifest(indexPath);
     let changed = false;
     const repaired: IReplayManifestEntry[] = [];
-    for (const entry of entries) {
+    for (const stored of entries) {
+      let entry = stored;
+      if (lacksTurns(stored) && typeof stored.path === 'string') {
+        const turns = await readRecordedTurns(
+          path.dirname(indexPath),
+          stored.path,
+        );
+        if (turns > 0) {
+          entry = { ...stored, turns };
+          changed = true;
+        }
+      }
       if (entry?.bvTotal !== 0 || entry.bvTotalRecorded === true) {
         repaired.push(entry);
         continue;

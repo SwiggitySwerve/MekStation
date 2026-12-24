@@ -2,6 +2,9 @@ import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
+import type { IGameEvent } from '@/types/gameplay';
+
+import { buildEncounterManifestEntry } from '@/lib/replay-library/persistEncounterGame';
 import { persistQuickGame } from '@/lib/replay-library/persistQuickGame';
 import { GameSide, ReplaySource } from '@/types/gameplay';
 import { createGameSession } from '@/utils/gameplay/gameSession';
@@ -49,7 +52,7 @@ it('repairs unknown, missing and unreadable recordings once and preserves confir
     const originalRecordings = await Promise.all(
       recordingPaths.map((file) => fs.readFile(file, 'utf8')),
     );
-    const first = await readReplayIndex({ cwd, repairStoredBv: true });
+    const first = await readReplayIndex({ cwd, repairStored: true });
     expect(
       await Promise.all(
         recordingPaths.map((file) => fs.readFile(file, 'utf8')),
@@ -72,7 +75,7 @@ it('repairs unknown, missing and unreadable recordings once and preserves confir
         payload: { quickMeta: { bvTotal: 999 } },
       }),
     );
-    expect(await readReplayIndex({ cwd, repairStoredBv: true })).toEqual(first);
+    expect(await readReplayIndex({ cwd, repairStored: true })).toEqual(first);
     expect(await fs.readFile(index, 'utf8')).toBe(before);
   } finally {
     await fs.rm(cwd, { recursive: true, force: true });
@@ -108,10 +111,45 @@ it('repairs recordings written by the production writer', async () => {
         { cwd },
       );
     }
-    const first = await readReplayIndex({ cwd, repairStoredBv: true });
+    const first = await readReplayIndex({ cwd, repairStored: true });
     expect(first.filter((row) => row.bvTotal === 0)).toHaveLength(2);
     expect(first.filter((row) => row.bvTotal === null)).toHaveLength(2);
-    expect(await readReplayIndex({ cwd, repairStoredBv: true })).toEqual(first);
+    expect(await readReplayIndex({ cwd, repairStored: true })).toEqual(first);
+  } finally {
+    await fs.rm(cwd, { recursive: true, force: true });
+  }
+});
+
+it('counts the turns of a campaign battle, and of one listed with 0', async () => {
+  const cwd = await fs.mkdtemp(path.join(os.tmpdir(), 'stored-turns-'));
+  try {
+    // A battle taken turn by turn records no turn_started event.
+    const events = [
+      { type: 'game_created', turn: 0, payload: { units: [] } },
+      { type: 'phase_changed', turn: 3, payload: {} },
+    ] as unknown as readonly IGameEvent[];
+    const entry = buildEncounterManifestEntry({
+      gameId: 'battle',
+      events,
+      winner: 'player',
+      encounterId: 'e',
+      encounterName: 'Raid',
+      templateType: null,
+      playerForceSummary: '',
+      opponentSummary: '',
+    });
+    expect(entry.turns).toBe(3);
+
+    const reports = path.join(cwd, 'simulation-reports');
+    await fs.mkdir(path.join(reports, 'encounter'), { recursive: true });
+    await fs.writeFile(
+      path.join(reports, entry.path),
+      events.map((event) => JSON.stringify(event)).join('\n'),
+    );
+    await appendManifestEntry({ ...entry, turns: 0 }, { cwd });
+    const [listed] = await readReplayIndex({ cwd, repairStored: true });
+    expect(listed?.turns).toBe(3);
+    expect((await readReplayIndex({ cwd }))[0]?.turns).toBe(3);
   } finally {
     await fs.rm(cwd, { recursive: true, force: true });
   }

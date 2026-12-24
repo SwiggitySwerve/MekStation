@@ -22,7 +22,7 @@ import type { IReplayManifestEntry } from '@/lib/replay-library/types';
 import { ReplaySource } from '@/types/gameplay';
 import { logger } from '@/utils/logger';
 
-import { repairStoredManifestBv } from './index-writer';
+import { lacksTurns, repairStoredManifest } from './index-writer';
 
 /**
  * Backfill scan invoked when `replay-index.json` is missing. PR 3 wires the
@@ -57,7 +57,7 @@ export interface IReadReplayIndexOptions {
   /** Override `process.cwd()` for the index path resolution. */
   readonly cwd?: string;
   /** Library listing opts in; persistence dedup reads must remain read-only. */
-  readonly repairStoredBv?: boolean;
+  readonly repairStored?: boolean;
   /** Override the missing-file fallback (defaults to the empty-array stub). */
   readonly backfillScan?: BackfillScan;
 }
@@ -164,12 +164,14 @@ export async function readReplayIndex(
   }
 
   if (
-    options.repairStoredBv &&
+    options.repairStored &&
     recognized.some(
-      (entry) => entry.bvTotal === 0 && entry.bvTotalRecorded !== true,
+      (entry) =>
+        lacksTurns(entry) ||
+        (entry.bvTotal === 0 && entry.bvTotalRecorded !== true),
     )
   ) {
-    return (await repairStoredManifestBv({ cwd })).filter(
+    return (await repairStoredManifest({ cwd })).filter(
       hasRecognizedReplaySource,
     );
   }

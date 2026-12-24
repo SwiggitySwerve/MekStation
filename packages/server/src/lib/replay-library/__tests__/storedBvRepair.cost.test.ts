@@ -38,10 +38,10 @@ it('measures one-time repair of 300 production-written recordings', async () => 
       );
     }
     const start = performance.now();
-    const first = await readReplayIndex({ cwd, repairStoredBv: true });
+    const first = await readReplayIndex({ cwd, repairStored: true });
     const firstMs = performance.now() - start;
     const secondStart = performance.now();
-    expect(await readReplayIndex({ cwd, repairStoredBv: true })).toEqual(first);
+    expect(await readReplayIndex({ cwd, repairStored: true })).toEqual(first);
     const repeatMs = performance.now() - secondStart;
     expect(first.filter((row) => row.bvTotal === 0)).toHaveLength(150);
     expect(first.filter((row) => row.bvTotal === null)).toHaveLength(150);
