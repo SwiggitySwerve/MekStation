@@ -20,6 +20,7 @@ import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import type { D6Roller } from './diceTypes';
 import type { INativeHitEventWriter } from './nativeAttackHitEvents';
 
+import { firesEntered } from './fireCrossing';
 import { appendEvent } from './gameSessionEvents';
 import {
   emitLocationDamage,
@@ -34,7 +35,7 @@ import { getUnitLifecycle } from './unitOperability';
 /** The 2d6 a unit needs to come through a fire unharmed. */
 const SAFE_FROM_FIRE = 8;
 
-/** Whether a unit that ends its move in a fire rolls for harm. */
+/** Whether a fire can harm the unit: 'Mechs take heat instead. */
 export function canBurn(unit: IUnitGameState): boolean {
   if (unit.isAirborne || getUnitLifecycle(unit).standing.kind !== 'onField')
     return false;
@@ -83,10 +84,39 @@ function burnVehicle(
     : undefined;
 }
 
+/** One failed roll: a vehicle's critical, or the end of an infantry unit. */
+function burnOnce<Log extends ICombatLog>(
+  log: Log,
+  id: string,
+  unit: IUnitGameState,
+  definition: IGameUnit | undefined,
+  d6: D6Roller,
+): Log {
+  const { turn, phase } = log.currentState;
+  return buildNativeDamageBatch(
+    {
+      gameId: log.id,
+      turn,
+      phase,
+      history: log.events,
+      targetId: id,
+      attackerId: id,
+    },
+    (output) =>
+      unit.combatState?.kind === 'vehicle'
+        ? burnVehicle(unit, definition, d6, output)
+        : 'fire',
+  )
+    .map((event) => ({ ...event, phase }))
+    .reduce(appendEvent, log);
+}
+
 /**
- * Each vehicle and infantry unit in a burning hex rolls 2d6 (`checkForFlaming-
- * Damage`, `doFlamingDamage`, TWGameManager.java:17570-17690, :17950-17973). On
- * less than 8 a vehicle takes a critical and an infantry unit burns up.
+ * Each vehicle and infantry unit rolls 2d6 for every burning hex it walked into
+ * and once more where it stands (`doFlamingDamage`, TWGameManager.java:17570-
+ * 17690, called from MovePathHandler.java:3990-4010 and `checkForFlamingDamage`,
+ * :17950-17973). On less than 8 a vehicle takes a critical and an infantry unit
+ * burns up.
  */
 export function burnUnitsInFire<Log extends ICombatLog>(
   log: Log,
@@ -98,38 +128,20 @@ export function burnUnitsInFire<Log extends ICombatLog>(
   const created = log.events.find(
     (event) => event.type === GameEventType.GameCreated,
   )?.payload as IGameCreatedPayload | undefined;
+  const moves = log.events.filter(({ turn }) => turn === log.currentState.turn);
   let next = log;
   for (const id of Object.keys(log.currentState.units)) {
-    const unit = next.currentState.units[id];
-    if (
-      !unit ||
-      !canBurn(unit) ||
-      !isBurning(terrainFeaturesAt(board, unit.position)) ||
-      d6() + d6() >= SAFE_FROM_FIRE
-    )
-      continue;
-    const { turn, phase } = next.currentState;
-    next = buildNativeDamageBatch(
-      {
-        gameId: next.id,
-        turn,
-        phase,
-        history: next.events,
-        targetId: id,
-        attackerId: id,
-      },
-      (output) =>
-        unit.combatState?.kind === 'vehicle'
-          ? burnVehicle(
-              unit,
-              created?.units.find((each) => each.id === id),
-              d6,
-              output,
-            )
-          : 'fire',
-    )
-      .map((event) => ({ ...event, phase }))
-      .reduce(appendEvent, next);
+    const placed = log.currentState.units[id];
+    const standing =
+      placed && isBurning(terrainFeaturesAt(board, placed.position)) ? 1 : 0;
+    const rolls = standing + firesEntered(moves, id, board);
+    for (let roll = 0; roll < rolls; roll++) {
+      const unit = next.currentState.units[id];
+      if (!unit || !canBurn(unit)) break;
+      if (d6() + d6() >= SAFE_FROM_FIRE) continue;
+      const definition = created?.units.find((each) => each.id === id);
+      next = burnOnce(next, id, unit, definition, d6);
+    }
   }
   return next;
 }

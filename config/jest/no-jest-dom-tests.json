@@ -1499,6 +1499,7 @@
   "packages/engine/src/utils/gameplay/__tests__/extremeGravity.test.ts",
   "packages/engine/src/utils/gameplay/__tests__/fallMechanics.test.ts",
   "packages/engine/src/utils/gameplay/__tests__/fallOnUnit.test.ts",
+  "packages/engine/src/utils/gameplay/__tests__/fireCrossing.test.ts",
   "packages/engine/src/utils/gameplay/__tests__/firingArc.test.ts",
   "packages/engine/src/utils/gameplay/__tests__/firingArcs.test.ts",
   "packages/engine/src/utils/gameplay/__tests__/fogEventProjection.test.ts",

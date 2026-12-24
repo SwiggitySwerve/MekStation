@@ -263,6 +263,7 @@ export function advanceInteractiveSessionPhase(
       getWaterDepth: (_unitId, position) => context.waterDepthAt(position),
       getEnvironmentHeatEffect: (_unitId, position) =>
         context.environmentHeatEffectAt(position),
+      board: context.grid?.(),
       maxTechCriticalLocationRoller: heatD6Roller
         ? createLocationIndexRollerFromD6(heatD6Roller)
         : undefined,

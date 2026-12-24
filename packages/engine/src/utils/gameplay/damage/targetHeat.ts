@@ -185,15 +185,20 @@ export function withTargetHeat(
 
 /**
  * The waiting heat a unit takes in its Heat Phase. The heat of the fire it
- * stands in counts towards the same limit (HeatResolver.java:260-266).
+ * stands in counts towards the same limit (HeatResolver.java:260-266), and so
+ * does `crossingHeat`, that of the fires it walked out of.
  */
 export function externalHeatTaken(
   unit: Pick<IUnitGameState, 'pendingExternalHeat' | 'externalHeatThisTurn'>,
   terrainHeat: number,
+  crossingHeat = 0,
 ): number {
   const room =
     EXTERNAL_HEAT_CAP_PER_TURN -
     Math.max(0, unit.externalHeatThisTurn ?? 0) -
     terrainHeat;
-  return Math.max(0, Math.min(unit.pendingExternalHeat ?? 0, room));
+  return Math.max(
+    0,
+    Math.min((unit.pendingExternalHeat ?? 0) + crossingHeat, room),
+  );
 }

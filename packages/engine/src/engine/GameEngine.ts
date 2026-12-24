@@ -39,6 +39,7 @@ import {
 import { rollSessionControlRolls } from '@/utils/gameplay/gameSessionControlRolls';
 import { createLocationIndexRollerFromD6 } from '@/utils/gameplay/gameSessionHeat.helpers';
 import { rollSessionStuckRecovery } from '@/utils/gameplay/gameSessionStuckRecovery';
+import { getGridTerrainHeatEffect } from '@/utils/gameplay/heat';
 import { endTurnFires } from '@/utils/gameplay/hexFire';
 import { resolveBattleSeed } from '@/utils/gameplay/identitySeed';
 import { layMinefields } from '@/utils/gameplay/minefields/minefieldSetting';
@@ -285,6 +286,9 @@ export class GameEngine {
           const unit = session.currentState.units[unitId];
           return waterDepthAtPosition(grid, unit?.position ?? position);
         },
+        getEnvironmentHeatEffect: (_unitId, position) =>
+          getGridTerrainHeatEffect(grid, position),
+        board: grid,
         // Per `add-sp-combat-determinism` design D7: the MaxTech
         // heat-scale critical-location roll defaults to `Math.random`
         // when this option is omitted — derive it from this mode's
