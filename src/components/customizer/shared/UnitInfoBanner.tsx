@@ -241,7 +241,7 @@ export function UnitInfoBanner({
       {!compact && (
         <button
           type="button"
-          className="text-text-theme-secondary flex min-h-11 w-full items-center justify-between gap-2 text-xs sm:hidden"
+          className="text-text-theme-secondary flex min-h-11 w-full items-center justify-between gap-2 text-sm sm:hidden"
           aria-expanded={showReadouts}
           aria-controls={readoutsId}
           onClick={() => setShowReadouts((value) => !value)}
