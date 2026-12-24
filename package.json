@@ -71,7 +71,7 @@
     "audit:megamek-boards": "npx tsx scripts/mm-data/audit-megamek-board-import.ts",
     "docker:build": "docker build -t mekstation .",
     "docker:run": "docker run -p 127.0.0.1:3600:3600 -v mekstation-data:/app/data mekstation",
-    "electron:dev": "cd desktop && npm run dev:full",
+    "electron:dev": "cd desktop && npm run dev",
     "electron:build": "npm run build && cd desktop && npm run build",
     "electron:typecheck": "cd desktop && npm run type-check",
     "electron:test": "cd desktop && npm test",

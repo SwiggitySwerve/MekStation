@@ -24,14 +24,12 @@
   "main": "dist/electron/main.js",
   "scripts": {
     "build": "tsc",
-    "build:watch": "tsc --watch",
     "start": "electron dist/electron/main.js",
-    "dev": "concurrently \"npm run build:watch\" \"wait-on dist/electron/main.js && cross-env NODE_ENV=development electron dist/electron/main.js\"",
-    "dev:full": "concurrently \"npm --prefix .. run dev\" \"wait-on http://localhost:3600 && npm run dev\"",
+    "dev": "node scripts/dev.js",
     "rebuild:next-standalone": "node scripts/rebuild-next-standalone.js",
     "pack": "npm run rebuild:next-standalone && electron-builder --dir",
     "dist": "npm run rebuild:next-standalone && electron-builder",
-    "clean": "rimraf dist build release",
+    "clean": "node -e \"for (const d of ['dist', 'release', 'release-test']) fs.rmSync(d, { recursive: true, force: true })\"",
     "postinstall": "electron-builder install-app-deps",
     "test": "jest",
     "lint": "oxlint",
@@ -50,15 +48,11 @@
     "@swc/jest": "^0.2.39",
     "@types/jest": "^30.0.0",
     "@types/node": "^24.19.5",
-    "concurrently": "^9.2.4",
-    "cross-env": "^7.0.3",
     "electron": "^43.2.0",
     "electron-builder": "^26.15.3",
     "jest": "^30.5.2",
     "oxlint": "^1.43.0",
-    "rimraf": "^6.0.1",
-    "typescript": "^7.1.2",
-    "wait-on": "^8.0.1"
+    "typescript": "^7.1.2"
   },
   "engines": {
     "node": ">=24"
