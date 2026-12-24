@@ -191,6 +191,10 @@ export const clanHarderButFound = inOrder(
     'noClanPartsFromInnerSphere',
   ),
 );
+export const recruitsOffered = turnedOn(
+  (o) => (o.personnelMarketStyle ?? 'disabled') !== 'disabled',
+  'personnelMarketStyle',
+);
 export const unitsOffered = turnedOn(
   (o) => o.unitMarketMethod === 'atb_monthly',
   'unitMarketMethod',

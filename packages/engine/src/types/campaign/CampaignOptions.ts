@@ -164,6 +164,14 @@ export interface ICampaignOptions
   readonly contractTransportMultiplier?: number;
   readonly contractSalvageMultiplier?: number;
   readonly repaySalvageOverage?: boolean;
+  readonly useClanSalvageClause?: boolean;
+  /** A running contract makes parts harder or easier to find. */
+  readonly restrictPartsByMission?: boolean;
+  readonly personnelMarketApplicantMultiplier?: number;
+  /** Absent means on, as every offer's length has always been rolled. */
+  readonly variableContractLength?: boolean;
+  /** Light years around the company that contract sides are drawn from. */
+  readonly contractSearchRadius?: number;
   /** Who looks for parts; 'nobody' rolls at fixed odds, as older saves do. */
   readonly partSearchSkill?:
     | 'anyTech'

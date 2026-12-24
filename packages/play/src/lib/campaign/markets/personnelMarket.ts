@@ -289,6 +289,7 @@ function applicant(
 function vtolApplicant(
   campaign: ICampaign,
   marketId: string,
+  multiplier: number,
 ): IPersonnelMarketOffer[] {
   const random = createDailyRandom(
     campaign,
@@ -299,7 +300,7 @@ function vtolApplicant(
     campaign.campaignType === CampaignType.CLAN
       ? VTOL_PER_GROUND_CREW.clan
       : VTOL_PER_GROUND_CREW.innerSphere;
-  if (random() >= GROUND_CREWS_A_DAY * share) return [];
+  if (random() >= GROUND_CREWS_A_DAY * share * multiplier) return [];
   const role = CampaignPersonnelRole.VEHICLE_CREW_VTOL;
   return [applicant(campaign, `${marketId}-vtol`, role, random)];
 }
@@ -313,7 +314,12 @@ export function generatePersonnelForDay(
     return [];
   }
 
-  const count = calculateDailyRecruits(random);
+  // NewPersonnelMarket.java:1251-1258; never below a tenth (:110).
+  const multiplier = Math.max(
+    0.1,
+    campaign.options.personnelMarketApplicantMultiplier ?? 1,
+  );
+  const count = Math.round(calculateDailyRecruits(random) * multiplier);
   const currentDate = itemAt(campaign.currentDate.toISOString().split('T'), 0);
   const marketId = `pmo-${campaign.id}-${resolveCampaignSeed(campaign)}-${currentDate}`;
   const offers: IPersonnelMarketOffer[] = [];
@@ -323,7 +329,7 @@ export function generatePersonnelForDay(
     offers.push(applicant(campaign, `${marketId}-${i}`, role, random));
   }
 
-  return [...offers, ...vtolApplicant(campaign, marketId)];
+  return [...offers, ...vtolApplicant(campaign, marketId, multiplier)];
 }
 
 /**

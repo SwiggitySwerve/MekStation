@@ -101,7 +101,7 @@ const BASE_PRICE_PERCENT = 100;
  * Only a Clan company is offered Clan units before this day (MekHQ e7adc2c6f
  * AbstractUnitMarket.java:227-230, MHQConstants.java:600).
  */
-const BATTLE_OF_TUKAYYID = Date.UTC(3052, 4, 21);
+export const BATTLE_OF_TUKAYYID = Date.UTC(3052, 4, 21);
 
 // =============================================================================
 // Core Functions

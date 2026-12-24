@@ -102,6 +102,12 @@ export function createDefaultCampaignOptions(): ICampaignOptions {
     contractTransportMultiplier: 1,
     contractSalvageMultiplier: 1,
     repaySalvageOverage: false,
+    // MekHQ starts both of these on (CampaignOption.java:1053 and 1099).
+    useClanSalvageClause: false,
+    restrictPartsByMission: false,
+    personnelMarketApplicantMultiplier: 1,
+    variableContractLength: true,
+    contractSearchRadius: 800,
     // MekHQ e7adc2c6f CampaignOption.java, lines in options/supplyOptions.ts
     // and options/payOptions.ts.
     // MekHQ starts at 'Tech' with a hired staff; a company here starts without one.

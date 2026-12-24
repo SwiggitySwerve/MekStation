@@ -100,7 +100,7 @@ export const SUPPLY_OPTIONS = byKey([
   toggle(
     'usePlanetaryCostReductions',
     'Cheaper Planets',
-    'Refits cost half on a planet with a standard or great hiring hall, and three quarters on one with a minor hall. There is no repair fee here to lower.',
+    'Refits cost half on a planet with a standard or great hiring hall, and three quarters on one with a minor hall.',
   ),
   toggle(
     'planetaryCostReductionsOnContract',

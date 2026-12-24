@@ -5,8 +5,11 @@
 import type { IAcquisitionRequest } from '@/types/campaign/acquisition/acquisitionTypes';
 import type { ICampaign } from '@/types/campaign/Campaign';
 
+import { AtBContractType } from '@/types/campaign/contracts/contractTypes';
+
 import type { IAcquisitionModifier } from './acquisitionRoll';
 
+import { selectActiveContracts } from '../campaignCommandSelectors';
 import { GRAY_MONDAY } from '../events/grayMonday';
 import { isOutOfUse, isUnobtainable } from './partTechnology';
 import { acquisitionModifiers, IMPOSSIBLE } from './planetaryModifiers';
@@ -30,6 +33,40 @@ function isGrayMonday(date: Date): boolean {
   );
 }
 
+/** ChaosObjectiveType.java:55-71, by ContractObjectiveType.java:44-119. */
+const CONTRACT_PART_MODIFIERS: Readonly<Record<AtBContractType, number>> = {
+  [AtBContractType.GARRISON_DUTY]: -1,
+  [AtBContractType.CADRE_DUTY]: 0,
+  [AtBContractType.SECURITY_DUTY]: -1,
+  [AtBContractType.RIOT_DUTY]: -1,
+  [AtBContractType.RETAINER]: -1,
+  [AtBContractType.DIVERSIONARY_RAID]: 2,
+  [AtBContractType.OBJECTIVE_RAID]: 2,
+  [AtBContractType.RECON_RAID]: 2,
+  [AtBContractType.EXTRACTION_RAID]: 2,
+  [AtBContractType.ASSASSINATION]: 3,
+  [AtBContractType.OBSERVATION_RAID]: 2,
+  [AtBContractType.GUERRILLA_WARFARE]: 3,
+  [AtBContractType.ESPIONAGE]: 1,
+  [AtBContractType.SABOTAGE]: 1,
+  [AtBContractType.TERRORISM]: 1,
+  [AtBContractType.PLANETARY_ASSAULT]: 2,
+  [AtBContractType.RELIEF_DUTY]: 2,
+  [AtBContractType.PIRATE_HUNTING]: 1,
+  [AtBContractType.MOLE_HUNTING]: 1,
+};
+
+/**
+ * The lowest number among the running contracts, 0 without one
+ * (Campaign.java:4915-4927). An old-style contract has no type and is skipped.
+ */
+function contractPartModifier(campaign: ICampaign): number {
+  const found = selectActiveContracts(campaign).flatMap(({ atbContractType }) =>
+    atbContractType ? [CONTRACT_PART_MODIFIERS[atbContractType]] : [],
+  );
+  return found.length ? Math.min(...found) : 0;
+}
+
 /** What changes the roll on every planet alike (Campaign.java:4861-4913). */
 function campaignModifiers(
   campaign: ICampaign,
@@ -37,7 +74,11 @@ function campaignModifiers(
   date: Date,
 ): readonly IAcquisitionModifier[] {
   const { noExtinctParts, simulateGrayMonday } = campaign.options;
+  const contract = campaign.options.restrictPartsByMission
+    ? contractPartModifier(campaign)
+    : 0;
   return [
+    ...(contract ? [{ name: 'Running Contract', value: contract }] : []),
     ...(noExtinctParts && isExtinct(campaign, request, date)
       ? [{ name: 'Extinct', value: IMPOSSIBLE }]
       : []),

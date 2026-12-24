@@ -72,6 +72,7 @@ export const CAMPAIGN_OPTION_SECTIONS: readonly IOptionSection[] = [
           { value: PersonnelMarketStyle.MEKHQ, label: 'On' },
         ],
       },
+      { key: 'personnelMarketApplicantMultiplier', ...on.recruitsOffered },
       {
         key: 'rankSystemCode',
         // An unknown code uses the mercenary ranks, so they come last.
@@ -136,6 +137,8 @@ export const CAMPAIGN_OPTION_SECTIONS: readonly IOptionSection[] = [
           { value: 'none', label: 'Off' },
         ],
       },
+      { key: 'variableContractLength', ...on.contractsOffered },
+      { key: 'contractSearchRadius', ...on.contractsOffered },
       { key: 'contractBasePayMultiplier', ...on.contractsOffered },
       {
         key: 'contractPayBasis',
@@ -181,6 +184,7 @@ export const CAMPAIGN_OPTION_SECTIONS: readonly IOptionSection[] = [
       { key: 'contractTransportMultiplier', ...on.contractsOffered },
       { key: 'contractSalvageMultiplier', ...on.contractsOffered },
       { key: 'repaySalvageOverage' },
+      { key: 'useClanSalvageClause', about: ['units'] },
       { key: 'useAtBScenarios' },
       { key: 'difficultyMultiplier', ...on.weeklyBattles },
       { key: 'useContractEvents', ...on.weeklyBattles },

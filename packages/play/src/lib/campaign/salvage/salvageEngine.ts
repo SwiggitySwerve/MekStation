@@ -367,6 +367,8 @@ export function computeSalvage(
     readonly lookup?: UnitMetadataLookup;
     readonly newPrices?: SalvageNewPrices;
     readonly hostileTerritory?: boolean;
+    /** The employer takes every wreck and pays the share, as on exchange. */
+    readonly clanSalvageClause?: boolean;
     readonly initialStructure?: ReadonlyMap<
       string,
       Readonly<Record<string, number>>
@@ -393,7 +395,7 @@ export function computeSalvage(
     };
   }
   const percent = resolveSalvagePercent(contract);
-  if (contract.salvageRights === 'Exchange')
+  if (contract.salvageRights === 'Exchange' || options?.clanSalvageClause)
     return splitForCash(pool, percent, outcome);
   return applyHostileTerritoryModifier(splitByContract(pool, percent), outcome);
 }
