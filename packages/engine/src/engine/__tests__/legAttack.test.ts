@@ -21,7 +21,7 @@ import {
 import { catalogBattle, type ICatalogBattle } from './catalogBattle';
 
 const SQUAD = 'battlearmor/Elemental Battle Armor [Laser](Sqd5)';
-const BOOSTED = 'battlearmor/Buraq Fast Battle Armor (Sqd4)';
+const BOOSTED = 'battlearmor/Sylph Battle Armor XR(Sqd4)';
 
 const facts: ILegAttackFacts = {
   squadSize: 5,
@@ -72,6 +72,7 @@ it.each<[string, Partial<ILegAttackFacts>, Partial<IPhysicalAttackInput>]>([
   ['SquadFiredThisTurn', {}, { weaponsFiredFromArm: ['laser'] }],
   ['SquadFlying', { motion: 'vtol' }, {}],
   ['TargetNotInWater', { motion: 'umu' }, {}],
+  ['SquadCannotClimb', { cannotClimb: true }, {}],
   ['SquadBurdened', { burdened: true }, {}],
   ['SquadJumpedOnBooster', { jumpedOnBooster: true }, {}],
   ['SquadSwarming', { swarming: true }, {}],
@@ -201,4 +202,20 @@ it.each([
         : GameEventType.AttackDeclared,
     ]),
   );
+});
+
+it.each([
+  'Fenrir II Assault Battle Armor (Med. Laser)(Sqd5)',
+  // A medium suit with armored gloves only.
+  'Angerona Scout Suit (Recon)(Sqd4)',
+])('%s cannot attack legs, nor after a reload', (name) => {
+  const battle = catalogBattle(`battlearmor/${name}`, 0);
+  battle.session.advancePhase();
+  battle.session.applyPhysicalAttack('attacker', 'target', 'leg-attack');
+  expect(
+    battle.session
+      .getSession()
+      .events.some(({ type }) => type === GameEventType.PhysicalAttackDeclared),
+  ).toBe(false);
+  expectReloads(battle);
 });

@@ -125,6 +125,8 @@ export const REASON_COPY: Record<PhysicalAttackInvalidReason, string> = {
   SquadFiredThisTurn: 'The squad fired weapons this turn',
   SquadFlying: 'The squad is above the target',
   SquadBurdened: 'The squad still carries a loaded body launcher',
+  SquadCannotClimb:
+    'The suits are too heavy, or lack the hands, to attack legs',
   SquadJumpedOnBooster: 'The squad jumped on its mechanical booster',
   SquadSwarming: 'The squad is swarming a unit',
   TargetNotInWater: 'Swimming squads attack legs only in water',
