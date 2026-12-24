@@ -93,7 +93,12 @@ jest.mock('@/pages-modules/gameplay/campaigns/campaignPageShell', () => ({
     const store = jest
       .requireActual('@/stores/campaign/useCampaignStore')
       .useCampaignStore();
-    return { campaign: store().campaign, store, isClient: true };
+    const campaign = store().campaign;
+    // As the real shell does, so an open guest page follows the host's record.
+    jest
+      .requireActual('@/pages-modules/gameplay/campaigns/useGuestRecordRefresh')
+      .useGuestRecordRefresh(campaign);
+    return { campaign, store, isClient: true };
   },
   useCampaignLoadStatus: () => ({}),
   renderPendingCampaignPage: () => null,

@@ -16,6 +16,7 @@ import {
   sendCaughtApiError as sendCustomUnitError,
   type ApiErrorResponse,
 } from '@/api-routes/routeHelpers';
+import { customUnitConflictBody } from '@/services/units/customUnitCas';
 import { getUnitRepository } from '@/services/units/UnitRepository';
 import { getVaultService } from '@/services/vault/VaultService';
 import {
@@ -32,12 +33,6 @@ import { logger } from '@/utils/logger';
 type GetResponse = ICustomUnitRecord & { parsedData: Record<string, unknown> };
 
 type UpdateResponse = IUnitOperationResult;
-
-/** 409 body: the operation result plus the campaign-style conflict fields. */
-type UpdateConflictResponse = IUnitOperationResult & {
-  readonly kind: 'conflict';
-  readonly currentVersion: number;
-};
 
 type DeleteResponse = IUnitOperationResult;
 
@@ -116,9 +111,7 @@ function handlePut(
   unitRepository: ReturnType<typeof getUnitRepository>,
   id: string,
   req: NextApiRequest,
-  res: NextApiResponse<
-    UpdateResponse | UpdateConflictResponse | ApiErrorResponse
-  >,
+  res: NextApiResponse<UpdateResponse | ApiErrorResponse>,
 ) {
   try {
     const body = req.body as IUpdateUnitRequest;
@@ -135,15 +128,8 @@ function handlePut(
     if (result.success) {
       return res.status(200).json(result);
     }
-    const { currentVersion } = result.error;
-    if (
-      result.error.errorCode === UnitErrorCode.VERSION_CONFLICT &&
-      currentVersion !== undefined
-    ) {
-      return res
-        .status(409)
-        .json({ ...result, kind: 'conflict', currentVersion });
-    }
+    const conflict = customUnitConflictBody(result);
+    if (conflict) return res.status(409).json(conflict);
     return res.status(updateFailureStatus(result.error.errorCode)).json(result);
   } catch (error) {
     sendCustomUnitError(res, error, 'Failed to update unit');

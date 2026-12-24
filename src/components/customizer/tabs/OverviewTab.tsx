@@ -10,6 +10,7 @@ import React, { useCallback } from 'react';
 
 import type { CustomizerTabId } from '@/hooks/useCustomizerRouter';
 
+import { Input, Select } from '@/components/ui/Input';
 import { useTabManagerStore } from '@/stores/useTabManagerStore';
 import { useUnitStore } from '@/stores/useUnitStore';
 import { TECH_BASE_MODE_LABELS } from '@/types/construction/TechBaseConfiguration';
@@ -19,6 +20,7 @@ import { MECH_DESIGN_YEAR } from '@/unit-editor/unitTemplates';
 import type { OverviewBuildSummaryData } from './overview/useOverviewBuildSummary';
 
 import { DesignQuirksCard } from '../quirks/DesignQuirksCard';
+import { ReadOnlyNotice } from '../shared/EditorParts';
 import { WithMechBuild } from '../shared/MechBuildContext';
 import { customizerStyles as cs } from '../styles';
 import { BuildSummaryCard } from './overview/BuildSummaryCard';
@@ -104,11 +106,7 @@ function OverviewContent({
           className="min-w-0 @4xl:col-span-2"
         />
 
-        {readOnly && (
-          <div className={`${cs.panel.notice} @4xl:col-span-2`}>
-            This unit is in read-only mode. Changes cannot be made.
-          </div>
-        )}
+        {readOnly && <ReadOnlyNotice unit="unit" className="@4xl:col-span-2" />}
       </div>
     </div>
   );
@@ -155,13 +153,6 @@ function IdentityCard({
     [setChassis, model, updateTabName],
   );
 
-  const handleClanNameChange = useCallback(
-    (e: React.ChangeEvent<HTMLInputElement>) => {
-      setClanName(e.target.value);
-    },
-    [setClanName],
-  );
-
   const handleModelChange = useCallback(
     (e: React.ChangeEvent<HTMLInputElement>) => {
       const newModel = e.target.value;
@@ -190,13 +181,6 @@ function IdentityCard({
     [setYear],
   );
 
-  const handleRulesLevelChange = useCallback(
-    (e: React.ChangeEvent<HTMLSelectElement>) => {
-      setRulesLevel(e.target.value as RulesLevel);
-    },
-    [setRulesLevel],
-  );
-
   return (
     <section
       aria-labelledby="overview-identity-title"
@@ -219,91 +203,74 @@ function IdentityCard({
             too, so Identity and Component Technology together fill the
             column beside the Build Summary at a 44px component-row pitch. */}
         <div className="grid grid-cols-2 gap-x-3 gap-y-4 @lg:gap-x-4">
-          <div className={cs.layout.field}>
-            <label className={cs.text.label}>Chassis</label>
-            <input
-              type="text"
-              aria-label="Chassis"
-              value={chassis}
-              onChange={handleChassisChange}
-              disabled={readOnly}
-              className={cs.input.full}
-              placeholder="New"
-            />
-          </div>
-
-          <div className={cs.layout.field}>
-            <label className={cs.text.label}>Model</label>
-            <input
-              type="text"
-              aria-label="Model"
-              value={model}
-              onChange={handleModelChange}
-              disabled={readOnly}
-              className={cs.input.full}
-              placeholder="Mek"
-            />
-          </div>
-
-          <div className={cs.layout.field}>
-            <label className={cs.text.label}>Year</label>
-            <input
-              type="number"
-              aria-label="Year"
-              value={year}
-              onChange={handleYearChange}
-              disabled={readOnly}
-              min={MECH_DESIGN_YEAR.min}
-              max={MECH_DESIGN_YEAR.max}
-              className={`${cs.input.full} ${cs.input.noSpinners}`}
-            />
-          </div>
-
-          <div className={cs.layout.field}>
-            <label className={cs.text.label}>Tech Level</label>
-            <select
-              aria-label="Tech Level"
-              value={rulesLevel}
-              onChange={handleRulesLevelChange}
-              disabled={readOnly}
-              className={cs.select.full}
+          <Input
+            variant="compact"
+            type="text"
+            label="Chassis"
+            value={chassis}
+            onChange={handleChassisChange}
+            disabled={readOnly}
+            placeholder="New"
+          />
+          <Input
+            variant="compact"
+            type="text"
+            label="Model"
+            value={model}
+            onChange={handleModelChange}
+            disabled={readOnly}
+            placeholder="Mek"
+          />
+          <Input
+            variant="compact"
+            type="number"
+            label="Year"
+            value={year}
+            onChange={handleYearChange}
+            disabled={readOnly}
+            min={MECH_DESIGN_YEAR.min}
+            max={MECH_DESIGN_YEAR.max}
+            className={cs.input.noSpinners}
+          />
+          <Select
+            variant="compact"
+            label="Tech Level"
+            value={rulesLevel}
+            onChange={(e) => setRulesLevel(e.target.value as RulesLevel)}
+            disabled={readOnly}
+            options={ALL_RULES_LEVELS.map((level) => ({
+              value: level,
+              label: level,
+            }))}
+          />
+          {/* Own label: its "(Optional)" tag is muted and not in the name. */}
+          <div>
+            <label
+              htmlFor="overview-clan-name"
+              className={`${cs.text.label} mb-1 block`}
             >
-              {ALL_RULES_LEVELS.map((level) => (
-                <option key={level} value={level}>
-                  {level}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className={cs.layout.field}>
-            <label className={cs.text.label}>
               Clan Name{' '}
               <span className="text-text-theme-muted text-sm">(Optional)</span>
             </label>
-            <input
+            <Input
+              variant="compact"
               type="text"
+              id="overview-clan-name"
               aria-label="Clan Name"
               value={clanName}
-              onChange={handleClanNameChange}
+              onChange={(e) => setClanName(e.target.value)}
               disabled={readOnly}
-              className={cs.input.full}
-              placeholder=""
             />
           </div>
-
-          <div className={cs.layout.field}>
-            <label className={cs.text.label}>MUL ID</label>
-            <input
-              type="text"
-              aria-label="MUL ID"
-              value={mulId}
-              onChange={handleMulIdChange}
-              disabled={readOnly}
-              className={cs.input.full}
-              placeholder="-1"
-            />
-          </div>
+          <Input
+            variant="compact"
+            type="text"
+            label="MUL ID"
+            value={mulId}
+            onChange={handleMulIdChange}
+            disabled={readOnly}
+            placeholder="-1"
+          />
         </div>
 
         <OverviewOmniControls readOnly={readOnly} />

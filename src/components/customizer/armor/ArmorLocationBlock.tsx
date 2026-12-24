@@ -65,7 +65,7 @@ export function ArmorLocationBlock({
     >
       {/* Label row */}
       <div className="flex items-baseline justify-between gap-2">
-        <span className="text-text-theme-secondary text-[10px] font-medium tracking-wide uppercase">
+        <span className="text-text-theme-secondary text-xs font-medium tracking-wide uppercase">
           {label}
         </span>
         <span className={`font-mono text-xs tabular-nums ${accentClass}`}>
@@ -86,9 +86,7 @@ export function ArmorLocationBlock({
           pipSize={pipSize}
         />
       ) : (
-        <span className="text-text-theme-secondary text-[10px] italic">
-          N/A
-        </span>
+        <span className="text-text-theme-secondary text-xs italic">N/A</span>
       )}
     </div>
   );

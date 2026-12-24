@@ -110,7 +110,7 @@ it('keeps the status bar, live preview, PDF and print on the same BAR-aware owne
     .mockResolvedValue(undefined);
   render(
     <AerospaceStoreContext.Provider value={store}>
-      <AerospaceStatusBar compact />
+      <AerospaceStatusBar />
       <AerospacePreviewTab />
     </AerospaceStoreContext.Provider>,
   );
@@ -118,7 +118,10 @@ it('keeps the status bar, live preview, PDF and print on the same BAR-aware owne
     act(() => store.setState({ barRating }));
     const expected = buildAerospaceUnitObject(store.getState()).battleValue;
     await waitFor(() =>
-      expect(screen.queryByText(`BV ${expected}`)).toBeInTheDocument(),
+      expect(
+        screen.getByText('Battle Value', { selector: 'span' })
+          .nextElementSibling?.textContent,
+      ).toBe(String(expected)),
     );
     await waitFor(() =>
       expect(preview.mock.calls.at(-1)?.[1].header.battleValue).toBe(expected),

@@ -233,7 +233,13 @@ describe('ServerMatchHost lobby intents', () => {
   });
 
   /** Fill and ready every seat so LaunchMatch would succeed. */
-  async function makeLaunchable(store: InMemoryMatchStore, matchId: string) {
+  async function makeLaunchable(
+    host: ServerMatchHost,
+    store: InMemoryMatchStore,
+    matchId: string,
+  ) {
+    for (const playerId of ['bravo-1', 'bravo-2'])
+      host.attachSocket(makeMockSocket(), playerId);
     const meta = await store.getMatchMeta(matchId);
     await store.updateMatchMeta(matchId, {
       seats: meta.seats?.map((seat) => ({
@@ -253,7 +259,7 @@ describe('ServerMatchHost lobby intents', () => {
 
   it('refuses a LaunchMatch whose match completes before the write, and logs it', async () => {
     const { host, store, matchId } = await makeLobbyHost();
-    await makeLaunchable(store, matchId);
+    await makeLaunchable(host, store, matchId);
     // The match completes between the handler's read and its write.
     const race = raceMetaWrites(store, matchId, () => ({
       status: 'completed',
@@ -284,7 +290,7 @@ describe('ServerMatchHost lobby intents', () => {
 
   it('maps a status edge the store refuses to a typed, logged INVALID_INTENT', async () => {
     const { host, store, matchId } = await makeLobbyHost();
-    await makeLaunchable(store, matchId);
+    await makeLaunchable(host, store, matchId);
     jest
       .spyOn(store, 'updateMatchMetaIf')
       .mockRejectedValueOnce(

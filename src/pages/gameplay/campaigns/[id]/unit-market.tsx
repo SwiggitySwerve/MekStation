@@ -20,7 +20,6 @@ import {
   useCampaignLoadStatus,
   useCampaignPageShell,
 } from '@/pages-modules/gameplay/campaigns/campaignPageShell';
-import { useGuestMarketRefresh } from '@/pages-modules/gameplay/campaigns/useGuestMarketRefresh';
 import {
   buyUnit,
   quoteUnitSale,
@@ -42,7 +41,6 @@ export default function UnitMarketPage(): React.ReactElement {
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [swindle, setSwindle] = useState<string | null>(null);
-  useGuestMarketRefresh(shell.campaign);
 
   const pendingPage = renderPendingCampaignPage(shell, LOADING);
   if (pendingPage) return pendingPage;

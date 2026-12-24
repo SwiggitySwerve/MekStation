@@ -52,9 +52,15 @@ function expectActiveStepVisible(metrics: StepperMetrics): void {
   expect(metrics.activeRight).toBeLessThanOrEqual(metrics.containerRight);
 }
 
+/** Every step fits, so nothing is cut off and nothing needs to scroll. */
+function expectWholeBarVisible(metrics: StepperMetrics): void {
+  expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.clientWidth);
+  expect(metrics.scrollLeft).toBe(0);
+}
+
 test.describe('campaign creation mobile stepper', () => {
   test(
-    'keeps first and later current steps visible in the stepper after a reload',
+    'shows every step without scrolling, also after a reload',
     { tag: ['@campaign'] },
     async ({ page }, testInfo) =>
       withBrowserDiagnostics(page, testInfo, async () => {
@@ -77,8 +83,7 @@ test.describe('campaign creation mobile stepper', () => {
           await expect(stepper.locator('[aria-current="step"]')).toHaveCount(1);
 
           const first = await measureStepper(page);
-          expect(first.scrollWidth).toBeGreaterThan(first.clientWidth);
-          expect(first.scrollLeft).toBe(0);
+          expectWholeBarVisible(first);
           expect(first.documentScrollLeft).toBe(0);
           expectActiveStepVisible(first);
           await expectNoHorizontalOverflow(page, `${width}:first-step`);
@@ -92,7 +97,7 @@ test.describe('campaign creation mobile stepper', () => {
           );
 
           const later = await measureStepper(page);
-          expect(later.scrollLeft).toBeGreaterThan(0);
+          expectWholeBarVisible(later);
           expect(later.documentScrollLeft).toBe(0);
           expectActiveStepVisible(later);
           await expectNoHorizontalOverflow(page, `${width}:later-step`);
@@ -109,7 +114,7 @@ test.describe('campaign creation mobile stepper', () => {
           );
 
           const reloaded = await measureStepper(page);
-          expect(reloaded.scrollLeft).toBe(0);
+          expectWholeBarVisible(reloaded);
           expect(reloaded.documentScrollLeft).toBe(0);
           expectActiveStepVisible(reloaded);
           await expectNoHorizontalOverflow(page, `${width}:reloaded-step`);

@@ -1,5 +1,6 @@
 /**
- * The server co-op host's market reader (K14b).
+ * The server co-op host's reader of the saved campaign: its markets (K14b)
+ * and the systems closed to it.
  *
  * A server-resident `CampaignMatchHost` holds the ledger, not the markets.
  * The markets live in the campaign's saved `campaigns` row, which the host's
@@ -16,11 +17,16 @@
 import type Database from 'better-sqlite3';
 
 import type { ICampaignIntentContext } from '@/lib/multiplayer/server/CampaignMatchHostIntent';
+import type { ICampaign } from '@/types/campaign/Campaign';
+import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 
 import {
   authoritativeContractOfferOf,
   authoritativePersonnelOfferOf,
 } from '@/lib/campaign/markets/authoritativeOffers';
+import { deserializeCampaignBody } from '@/lib/campaign/persistence/serializeCampaign';
+import { isStarMapLoaded } from '@/lib/starmap/starMap';
+import { closedSystemReason } from '@/lib/starmap/systemAccess';
 
 import {
   isStoredContractOffer,
@@ -28,6 +34,24 @@ import {
   storedCampaignDate,
 } from './campaignAcceptContractCommand';
 import { readCampaignSourcePersonnelMarket } from './campaignHireOfferCommand';
+
+/** The campaign saved under `campaignId`, or null when none can be read. */
+function readSavedCampaign(
+  db: Database.Database,
+  campaignId: string,
+): ICampaign | null {
+  const row = db
+    .prepare('SELECT payload FROM campaigns WHERE id = ?')
+    .get(campaignId) as { readonly payload: string } | undefined;
+  if (row === undefined) return null;
+  try {
+    return deserializeCampaignBody(
+      (JSON.parse(row.payload) as SerializedCampaign).body,
+    );
+  } catch {
+    return null;
+  }
+}
 
 /**
  * The reader bound to `campaignId`'s saved row on `database()`. A row that
@@ -40,6 +64,15 @@ export function sourceRowMarketIntentContext(
   database: () => Database.Database,
 ): ICampaignIntentContext {
   return {
+    // A row that is absent or unreadable closes nothing.
+    journeyClosed: (systemId) => {
+      const campaign = readSavedCampaign(database(), campaignId);
+      return (
+        campaign !== null &&
+        isStarMapLoaded() &&
+        closedSystemReason(campaign, systemId) !== undefined
+      );
+    },
     personnelOffer: (offerId) => {
       const source = readCampaignSourcePersonnelMarket(database(), campaignId);
       if (source === null) return 'source-unavailable';

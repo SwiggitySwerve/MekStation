@@ -5,15 +5,20 @@ import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry'
 import type { IForce } from '@/types/campaign/Force';
 import type { IDailyBattleAuditExtensions } from '@/types/campaign/IDailyBattleAuditEntry';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
-import type { IAppliedCombatOutcome } from '@/types/combat/CombatOutcome';
+import type {
+  IAppliedCombatOutcome,
+  ICombatOutcome,
+} from '@/types/combat/CombatOutcome';
 
 import {
   selectActiveContract,
   selectDailyCostProjection,
 } from '@/lib/campaign/campaignCommandSelectors';
+import { rememberHostedCoopMatch } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import {
   extractForceSnapshot,
   useCampaignDashboardSummary,
+  type ICampaignOperationItem,
 } from '@/lib/campaign/hooks/useCampaignDashboardSummary';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import {
@@ -22,6 +27,7 @@ import {
 } from '@/stores/campaign/useCampaignStore';
 import { createCampaign } from '@/types/campaign/Campaign';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
+import { createHostCoopSession } from '@/types/campaign/CoopSession';
 import {
   CampaignPersonnelRole,
   ForceRole,
@@ -337,4 +343,39 @@ it('counts only active tickets in the dashboard depth', () => {
       ],
     }).repairQueueDepth,
   ).toBe(1);
+});
+
+describe('the queued battle result and who hosts', () => {
+  const MATCH_ID = 'match-queue';
+
+  function pendingItem(): ICampaignOperationItem | undefined {
+    useCampaignStore().setState({
+      campaign: {
+        ...createCampaign('Shared Company', 'mercenary'),
+        coopSession: createHostCoopSession('ROOM12', MATCH_ID),
+      },
+      pendingBattleOutcomes: [{ matchId: 'battle-1' } as ICombatOutcome],
+    });
+    const { result } = renderHook(() => useCampaignDashboardSummary());
+    return result.current?.operations.items.find(
+      (item) => item.id === 'pending-battle-outcomes',
+    );
+  }
+
+  beforeEach(() => {
+    resetCampaignStore();
+    window.localStorage.clear();
+  });
+
+  it('offers no GM Ledger to a browser that does not host the session', () => {
+    const item = pendingItem();
+    expect(item?.detail).toBe('1 result waits for the host to apply it.');
+    expect(item?.href).toBeUndefined();
+    expect(item?.ctaLabel).toBeUndefined();
+  });
+
+  it('offers the GM Ledger to the browser that hosts the session', () => {
+    rememberHostedCoopMatch(MATCH_ID, 'pid_host');
+    expect(pendingItem()?.ctaLabel).toBe('Open GM Ledger');
+  });
 });

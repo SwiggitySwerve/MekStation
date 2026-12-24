@@ -10,6 +10,7 @@ export {
 } from './catalog';
 export { QUIRKS_OFF, withBattleQuirks } from './battleQuirks';
 export {
+  CAMPAIGN_RULE_IDS,
   campaignOptionalRules,
   campaignUnitQuirks,
   maintenanceCycleMultiplier,

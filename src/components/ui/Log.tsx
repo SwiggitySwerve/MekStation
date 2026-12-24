@@ -40,13 +40,15 @@ export function LogSign({
   readonly marked?: boolean;
 }): React.ReactElement {
   const Sign = marked ? 'mark' : 'span';
+  // `relative` keeps the hidden word inside a scrolling table around it;
+  // without it the word widens the whole page.
   return (
     <Sign
-      className={
+      className={`relative ${
         marked
           ? 'bg-tactical-primary text-tactical-surface rounded-sm'
           : className
-      }
+      }`}
     >
       <span className="sr-only">{word}</span>
       <AppIcon
@@ -122,7 +124,7 @@ export function LogRow({
       ref={rowRef}
       {...(onSelect && { type: 'button', onClick: onSelect })}
       aria-current={current || undefined}
-      className={`flex min-h-6 w-full items-center gap-1.5 rounded border-l-2 px-1.5! py-0.5! text-left text-[13px]! leading-4! font-normal! pointer-coarse:min-h-9 ${
+      className={`flex min-h-6 w-full items-center gap-1.5 rounded border-l-2 px-1.5 py-0.5 text-left text-[13px] leading-4 font-normal pointer-coarse:min-h-9 ${
         current ? 'border-accent bg-surface-raised' : 'border-transparent'
       } ${onSelect ? 'hover:bg-surface-raised/60 focus-visible:ring-accent cursor-pointer focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset' : ''} ${
         muted ? 'text-text-theme-secondary' : 'text-text-theme-primary'

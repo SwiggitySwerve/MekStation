@@ -21,6 +21,8 @@ interface UnitsTableProps {
   onSort: (column: SortColumn) => void;
   /** Battle Value is still being calculated for these rows. */
   bvPending?: boolean;
+  /** Columns that say nothing in this list, such as one type for every unit. */
+  hiddenColumns?: readonly SortColumn[];
 }
 
 /**
@@ -123,8 +125,15 @@ export function UnitsTable({
   sort,
   onSort,
   bvPending,
+  hiddenColumns,
 }: UnitsTableProps): React.ReactElement {
-  const columns = useMemo(() => unitColumns(bvPending), [bvPending]);
+  const columns = useMemo(
+    () =>
+      unitColumns(bvPending).filter(
+        (column) => !hiddenColumns?.includes(column.key),
+      ),
+    [bvPending, hiddenColumns],
+  );
 
   return (
     <Card variant="dark" className="overflow-hidden">
@@ -136,7 +145,8 @@ export function UnitsTable({
         sort={sort}
         onSort={onSort}
         empty="No units found matching your filters"
-        className="min-w-[1000px]"
+        // A phone keeps the columns close, so the model is next to the chassis.
+        className="min-w-max md:min-w-[1000px]"
       />
     </Card>
   );
@@ -151,6 +161,7 @@ function UnitDetailLink({
 
   return (
     <Link
+      prefetch={false}
       href={href}
       onClick={(event) => {
         if (

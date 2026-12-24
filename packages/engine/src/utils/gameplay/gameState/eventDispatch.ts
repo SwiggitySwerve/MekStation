@@ -99,6 +99,7 @@ import {
   applyUnitStuck,
   applyWithdrawalDeclared,
 } from './extendedCombat';
+import { applyGmCorrectionApplied } from './gmCorrectionState';
 import {
   applyGroundObjectDropped,
   applyGroundObjectPickedUp,
@@ -373,6 +374,7 @@ const EVENT_HANDLERS: Partial<Record<GameEventType, EventHandler>> = {
   [GameEventType.AmmoExplosion]: noStateChange,
   [GameEventType.ForcedWithdrawalTriggered]: noStateChange,
   [GameEventType.UnitControlChanged]: applyUnitControlChanged,
+  [GameEventType.GmCorrectionApplied]: applyGmCorrectionApplied,
 };
 
 export function applyEvent(state: IGameState, event: IGameEvent): IGameState {

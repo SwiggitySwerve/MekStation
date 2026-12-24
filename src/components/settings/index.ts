@@ -5,14 +5,13 @@
 
 export { AppearanceSettings } from './AppearanceSettings';
 export { CustomizerSettings } from './CustomizerSettings';
-export { VaultSettings } from './VaultSettings';
 export { P2PSyncSettings } from './P2PSyncSettings';
 export { UIBehaviorSettings } from './UIBehaviorSettings';
 export { AccessibilitySettings } from './AccessibilitySettings';
 export { AuditSettings } from './AuditSettings';
 export { ResetSettings } from './ResetSettings';
 export {
-  QuickNavigation,
+  SECTIONS,
   isValidSectionId,
   type SectionId,
-} from './SettingsShared';
+} from './SettingsShared.constants';

@@ -37,9 +37,6 @@ import {
   ServerMessageSchema,
   HEARTBEAT_INTERVAL_MS,
   HEARTBEAT_TIMEOUT_MS,
-  RECONNECT_INITIAL_MS,
-  RECONNECT_MAX_MS,
-  RECONNECT_MULTIPLIER,
   RETRY_COMMITTED_ORDER,
   RETRY_PENDING_ADMISSION,
   type IClientMessage,
@@ -50,6 +47,7 @@ import {
 } from '@/types/multiplayer/Protocol';
 import { readClientBattleOpening } from '@/utils/gameplay/battleOpening';
 
+import { reconnectDelayMs } from './reconnectDelay';
 import { credentialProtocols } from './socketCredentialProtocol';
 
 // =============================================================================
@@ -1472,10 +1470,7 @@ function scheduleReconnect(runtime: IClientRuntime): void {
   }
 
   runtime.state.reconnectAttempt = nextAttempt;
-  const baseDelay =
-    RECONNECT_INITIAL_MS *
-    Math.pow(RECONNECT_MULTIPLIER, runtime.state.reconnectAttempt - 1);
-  const delay = Math.min(baseDelay, RECONNECT_MAX_MS);
+  const delay = reconnectDelayMs(runtime.state.reconnectAttempt);
   emitClientEvent(runtime, 'reconnect', {
     attempt: runtime.state.reconnectAttempt,
     delayMs: delay,

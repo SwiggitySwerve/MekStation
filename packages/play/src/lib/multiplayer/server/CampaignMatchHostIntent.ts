@@ -36,10 +36,7 @@ import {
   freezeCampaignEvent,
   resolveCampaignEventScope,
 } from '@/lib/campaign/sync/campaignEventScope';
-import {
-  CONTRACT_MIN_STANDING,
-  INVALID_CAMPAIGN_INTENT,
-} from '@/types/campaign/CampaignSync';
+import { INVALID_CAMPAIGN_INTENT } from '@/types/campaign/CampaignSync';
 
 /**
  * A campaign event before the host has assigned its `sequence`. The
@@ -118,6 +115,11 @@ export interface IAuthoritativeContractOffer {
 export type AuthoritativeOfferLookup<T> = T | null | 'source-unavailable';
 
 export interface ICampaignIntentContext {
+  /**
+   * Whether the company may not enter the system (systemAccess). An authority
+   * that supplies none judges no journey. Needs the star map (loadStarMap).
+   */
+  readonly journeyClosed?: (systemId: string) => boolean;
   readonly personnelOffer?: (
     offerId: string,
   ) => AuthoritativeOfferLookup<IAuthoritativePersonnelOffer>;
@@ -301,13 +303,6 @@ export function validateCampaignIntent(
           return reject('offer-expired');
         }
       }
-      // Faction-standing gate — the campaign analogue of the combat
-      // "unit ownership" validation (design D4 step 3) - judged on the
-      // employer the market stored.
-      const standing = state.factionStanding[offer.employerFactionId] ?? 0;
-      if (standing < CONTRACT_MIN_STANDING) {
-        return reject('insufficient-standing');
-      }
       const contract = {
         contractId,
         name: offer.name,
@@ -374,6 +369,10 @@ export function validateCampaignIntent(
     }
 
     case 'AdvanceDay': {
+      const { travelToSystemId } = intent.payload;
+      if (travelToSystemId && context?.journeyClosed?.(travelToSystemId)) {
+        return reject('system-closed');
+      }
       const days = intent.payload.days ?? 1;
       return {
         ok: true,

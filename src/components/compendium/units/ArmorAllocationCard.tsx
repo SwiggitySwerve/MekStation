@@ -1,4 +1,5 @@
 import { Card, CardSection } from '@/components/ui';
+import { enumWords } from '@/pages-modules/units/unitWords';
 import { type IArmorConfig, isArmorFrontRear } from '@/types/pages';
 
 export function ArmorAllocationCard({
@@ -11,14 +12,14 @@ export function ArmorAllocationCard({
   return (
     <Card variant="dark" className="mb-6">
       <CardSection title="Armor Allocation" />
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+      <div className="mt-3 grid grid-cols-4 gap-2 lg:grid-cols-8">
         {Object.entries(armor.allocation).map(([location, value]) => (
           <div
             key={location}
-            className="bg-surface-raised/30 rounded-lg p-3 text-center"
+            className="bg-surface-raised/30 flex flex-col justify-between rounded-lg p-2 text-center"
           >
-            <div className="text-text-theme-secondary mb-1 text-xs uppercase">
-              {location.replace(/_/g, ' ')}
+            <div className="text-text-theme-secondary mb-1 text-xs">
+              {enumWords(location)}
             </div>
             <div className="text-text-theme-primary font-mono">
               {typeof value === 'number' ? (

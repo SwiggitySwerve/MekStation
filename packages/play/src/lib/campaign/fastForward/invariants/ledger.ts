@@ -9,8 +9,8 @@
  * individual call site, never via a shared "apply this transaction"
  * helper that every producer goes through. A naive `sum(amounts)`
  * therefore "reconciles" wrong, and worse, the ONE existing shared
- * helper (`FinanceService.recordTransaction` / `.getBalance`,
- * `lib/finances/FinanceService.ts:61-109`) encodes a binary rule —
+ * helper (`FinanceService.recordTransaction` in
+ * `lib/finances/FinanceService.ts`) encodes a binary rule —
  * `Income` and `Salvage` are additive, everything else subtracts — that
  * a real production call site already contradicts:
  * `campaignCommandActions.ts:406-417` credits a loan's principal via

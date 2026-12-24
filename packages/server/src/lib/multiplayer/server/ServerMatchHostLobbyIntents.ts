@@ -8,11 +8,7 @@ import type { PendingPeerTracker } from '@/lib/multiplayer/server/reconnection/P
 import type { IServerMatchHostCaptureContext } from '@/lib/multiplayer/server/ServerMatchHostCaptureContext';
 import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 import type { IPlayerRef } from '@/types/multiplayer/Player';
-import type {
-  IIntent,
-  ILobbyUpdated,
-  IServerMessage,
-} from '@/types/multiplayer/Protocol';
+import type { IIntent, IServerMessage } from '@/types/multiplayer/Protocol';
 
 import { intentRefusalMessage } from '@/lib/multiplayer/server/intentRefusal';
 import {
@@ -41,7 +37,12 @@ import { InvalidMatchStatusTransitionError } from '@/types/multiplayer/MatchStat
 import { nowIso } from '@/types/multiplayer/Protocol';
 import { logger } from '@/utils/logger';
 
+import {
+  disconnectedSlots,
+  LAUNCH_WAITS_FOR_DISCONNECTED,
+} from './lobby/lobbyPresence';
 import { updateMatchSeats, type SeatUpdateResult } from './lobby/seatUpdate';
+import { lobbyUpdate } from './lobbyUpdate';
 import { markMatchCompleted } from './matchCompletion';
 
 export interface IServerMatchHostLobbyContext extends IServerMatchHostCaptureContext {
@@ -64,7 +65,12 @@ export interface IServerMatchHostLobbyContext extends IServerMatchHostCaptureCon
   readonly noteSeatReplaced: (playerId: string) => Promise<void>;
   /** Seats past their reconnect time with nobody to stand in yet. */
   readonly unattendedSlots: readonly string[];
+  /** Whether the player has an open connection to this match. */
+  readonly isConnected: (playerId: string) => boolean;
 }
+
+/** A launch refused because a seated player has no connection. */
+class LaunchWaitsError extends LobbyStateError {}
 
 interface ILobbyIntentMutation {
   readonly seats: IMatchSeat[];
@@ -127,7 +133,7 @@ const LOBBY_INTENT_HANDLERS: LobbyIntentHandlers = {
       intent.ready,
     ),
   }),
-  LaunchMatch: (ctx, seats) => {
+  LaunchMatch: (_ctx, seats) => {
     const nextSeats = seats.slice();
     if (!canLaunch(nextSeats)) {
       throw new LobbyStateError(
@@ -179,7 +185,17 @@ function deriveLobbyMutation(
       `Unhandled lobby intent: ${(intent as { kind: string }).kind}`,
     );
   }
-  return handler(ctx, meta.seats ?? [], envelope, intent as never);
+  const mutation = handler(ctx, meta.seats ?? [], envelope, intent as never);
+  // A battle that starts without a player would only wait for them. Whoever
+  // sent this order is here.
+  const isHere = (playerId: string) =>
+    playerId === envelope.playerId || ctx.isConnected(playerId);
+  if (
+    intent.kind === 'LaunchMatch' &&
+    disconnectedSlots(meta, isHere).length > 0
+  )
+    throw new LaunchWaitsError(LAUNCH_WAITS_FOR_DISCONNECTED);
+  return mutation;
 }
 
 export async function handleLobbyIntent(
@@ -193,13 +209,13 @@ export async function handleLobbyIntent(
   const reject = (
     code: 'AUTH_REJECTED' | 'INVALID_INTENT' | 'STORE_FAILURE',
     reason: string,
+    /** Words the sender may read in place of the general ones. */
+    shown?: string,
   ): readonly IServerMessage[] => {
-    const err = intentRefusalMessage(
-      ctx.matchId,
-      code,
-      reason,
-      envelope.intentId,
-    );
+    const err = {
+      ...intentRefusalMessage(ctx.matchId, code, reason, envelope.intentId),
+      ...(shown === undefined ? {} : { reason: shown }),
+    };
     ctx.sendRefusal(err);
     return [err];
   };
@@ -207,6 +223,7 @@ export async function handleLobbyIntent(
     reject(
       'INVALID_INTENT',
       e instanceof Error ? e.message : 'Lobby state machine rejected',
+      e instanceof LaunchWaitsError ? e.message : undefined,
     );
 
   if (
@@ -230,7 +247,7 @@ export async function handleLobbyIntent(
         ),
       );
     }
-    return handleForfeitMatch(ctx, meta, envelope.intentId);
+    return handleMissingSideForfeit(ctx, meta, envelope.intentId);
   }
 
   // A take-over changes who commands a unit, never who sits in the seat, so
@@ -328,50 +345,94 @@ export async function handleLobbyIntent(
     await ctx.noteSeatReplaced(attempt.mutation.clearPendingFor);
   }
 
-  const update: ILobbyUpdated = {
-    kind: 'LobbyUpdated',
-    intentId: envelope.intentId,
-    matchId: ctx.matchId,
-    ts: nowIso(),
-    seats: [...(result.meta.seats ?? [])],
-    status: result.meta.status,
-    hostPlayerId: result.meta.hostPlayerId,
-  };
+  const update = lobbyUpdate(
+    result.meta,
+    ctx.session.getSession(),
+    ctx.isConnected,
+    envelope.intentId,
+  );
   ctx.broadcast(update);
   out.push(update);
   ctx.maybeResume();
   return out;
 }
 
-async function handleForfeitMatch(
+type ForfeitMeta = Pick<
+  IMatchMeta,
+  'hostPlayerId' | 'sideAssignments' | 'coopMission' | 'seats'
+>;
+
+/**
+ * The side that loses by `ForfeitMatch`, or why the order is refused.
+ *
+ * Between players it is the side facing the host, and only while that side
+ * is missing: it has a human seat and the battle waits for every one of
+ * them. A rival who is there never loses for an absent teammate, as when a
+ * reconnect time runs out and a teammate takes over instead.
+ *
+ * In a mission the other side is the server, so it is the host's own side.
+ */
+function losingSide(
   ctx: IServerMatchHostLobbyContext,
-  meta: Pick<IMatchMeta, 'hostPlayerId' | 'sideAssignments' | 'coopMission'>,
+  meta: ForfeitMeta,
+):
+  | { readonly side: GameSide }
+  | {
+      readonly refusal:
+        | 'side-not-played'
+        | 'forfeit-needs-the-rival-side-missing';
+    } {
+  const hostSide = sideOfPlayer(meta.sideAssignments, meta.hostPlayerId);
+  if (meta.coopMission) {
+    if (hostSide === undefined) return { refusal: 'side-not-played' };
+    return {
+      side: hostSide === 'opponent' ? GameSide.Opponent : GameSide.Player,
+    };
+  }
+  const rivalSide = hostSide === 'opponent' ? 'player' : 'opponent';
+  const awaited = awaitedSlots(ctx);
+  const rivals = (meta.seats ?? []).filter(
+    ({ kind, occupant }) =>
+      kind === 'human' &&
+      occupant !== null &&
+      sideOfPlayer(meta.sideAssignments, occupant.playerId) === rivalSide,
+  );
+  if (
+    rivals.length === 0 ||
+    !rivals.every((seat) => awaited.includes(seat.slotId))
+  )
+    return { refusal: 'forfeit-needs-the-rival-side-missing' };
+  return {
+    side: rivalSide === 'opponent' ? GameSide.Opponent : GameSide.Player,
+  };
+}
+
+/**
+ * End the game by making one side lose (see `losingSide`). A refusal
+ * leaves the reconnect times and the session as they are.
+ */
+async function handleMissingSideForfeit(
+  ctx: IServerMatchHostLobbyContext,
+  meta: ForfeitMeta,
   intentId?: string,
 ): Promise<readonly IServerMessage[]> {
   const out: IServerMessage[] = [];
-  const hostSide = sideOfPlayer(meta.sideAssignments, meta.hostPlayerId);
-  // Between players the host ends the game for a missing rival. In a mission
-  // the other side is the server, so the host can only give up their own.
-  if (meta.coopMission && hostSide === undefined) {
+  const forfeit = losingSide(ctx, meta);
+  if ('refusal' in forfeit) {
     const err = intentRefusalMessage(
       ctx.matchId,
       'INVALID_INTENT',
-      'side-not-played',
+      forfeit.refusal,
       intentId,
     );
     ctx.sendRefusal(err);
     return [err];
   }
-  const [own, other] =
-    hostSide === 'opponent'
-      ? [GameSide.Opponent, GameSide.Player]
-      : [GameSide.Player, GameSide.Opponent];
-  const concededSide = meta.coopMission ? own : other;
 
   ctx.pendingPeers.clearAll();
   ctx.installFreshCapture();
   try {
-    ctx.session.concede(concededSide);
+    ctx.session.concede(forfeit.side);
   } catch (e) {
     const err = intentRefusalMessage(
       ctx.matchId,

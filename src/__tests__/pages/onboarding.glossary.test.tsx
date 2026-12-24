@@ -12,7 +12,7 @@ describe('OnboardingPage glossary', () => {
       'gunnery',
       'piloting',
       'heat',
-      'piloting-skill-roll',
+      'Piloting Skill Roll',
       'PSR',
     ]) {
       expect(screen.getAllByText(new RegExp(term, 'i')).length).toBeGreaterThan(

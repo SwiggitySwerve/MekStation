@@ -15,6 +15,7 @@ import type { RandomFn } from '../utils/campaignRng';
 
 import { evaluateMoraleTransition } from '../prestige/moraleStateMachine';
 import { changedCapacityPercent, DEFAULT_CAPACITY_PERCENT } from './capacity';
+import { guardedPrisoners } from './fate';
 import { withoutPrisoners } from './ransom';
 
 export type PrisonerEffect =
@@ -121,7 +122,7 @@ export function applyPrisonerEffect(
     effect.type !== 'prisoner_release'
   )
     return { campaign };
-  const ids = (campaign.prisoners ?? []).map(({ id }) => id);
+  const ids = guardedPrisoners(campaign).map(({ id }) => id);
   if (!ids.length) return { campaign };
   const gone = drawIds(
     ids,

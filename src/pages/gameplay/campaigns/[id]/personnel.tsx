@@ -30,6 +30,12 @@ import { UnitPilotPicker } from '@/components/campaign/personnel/UnitPilotPicker
 import { getPilotStatusStyles } from '@/components/campaign/RosterStateCards';
 import { Badge, EmptyState, PageLayout, TabPanel, Tabs } from '@/components/ui';
 import { calculateAge } from '@/lib/campaign/events/eventProbability';
+import {
+  effectiveFatigue,
+  fatigueLevel,
+  fatigueOptions,
+  type FatigueLevel,
+} from '@/lib/campaign/fatigue/fatigue';
 import { holdsCommand } from '@/lib/campaign/personnel/statusRules';
 import { birthDateOf } from '@/lib/campaign/progression/aging';
 import {
@@ -62,11 +68,22 @@ const STATUS_LABEL: Readonly<Record<CampaignPilotStatus, string>> = {
   [CampaignPilotStatus.KIA]: 'Killed',
 };
 
+const FATIGUE_BADGE: Readonly<
+  Record<FatigueLevel, { label: string; variant: 'warning' | 'red' }>
+> = {
+  tired: { label: 'Tired', variant: 'warning' },
+  fatigued: { label: 'Fatigued', variant: 'warning' },
+  exhausted: { label: 'Exhausted', variant: 'red' },
+  critical: { label: 'Critical Fatigue', variant: 'red' },
+};
+
 interface PilotRosterRowProps {
   pilot: ICampaignRosterEntry;
   /** Absent while no birth date is known. */
   age?: number;
   unitName?: string;
+  /** Absent while rested or while the campaign has fatigue off. */
+  fatigue?: FatigueLevel;
   isSelected: boolean;
   onClick: () => void;
 }
@@ -92,6 +109,7 @@ function PilotRosterRow({
   pilot,
   age,
   unitName,
+  fatigue,
   isSelected,
   onClick,
 }: PilotRosterRowProps): React.ReactElement {
@@ -129,9 +147,16 @@ function PilotRosterRow({
         </>
       }
       actions={
-        <Badge variant={getPilotStatusStyles(pilot.status).badge}>
-          {STATUS_LABEL[pilot.status]}
-        </Badge>
+        <>
+          {fatigue && (
+            <Badge variant={FATIGUE_BADGE[fatigue].variant}>
+              {FATIGUE_BADGE[fatigue].label}
+            </Badge>
+          )}
+          <Badge variant={getPilotStatusStyles(pilot.status).badge}>
+            {STATUS_LABEL[pilot.status]}
+          </Badge>
+        </>
       }
     />
   );
@@ -192,6 +217,14 @@ export default function PersonnelPage(): React.ReactElement {
       : undefined;
   };
 
+  const { useFatigue } = fatigueOptions(campaign);
+  const fatigueOf = (pilot: ICampaignRosterEntry) =>
+    (useFatigue &&
+      fatigueLevel(
+        effectiveFatigue(pilot, vault.get(pilot.pilotId) ?? null, campaign),
+      )) ||
+    undefined;
+
   const roster = (
     <ul className="space-y-2">
       {shown.map((pilot) => (
@@ -199,6 +232,7 @@ export default function PersonnelPage(): React.ReactElement {
           key={pilot.pilotId}
           pilot={pilot}
           age={ageOf(pilot)}
+          fatigue={fatigueOf(pilot)}
           unitName={
             units.find((unit) => unit.unitId === pilot.assignedUnitId)?.unitName
           }

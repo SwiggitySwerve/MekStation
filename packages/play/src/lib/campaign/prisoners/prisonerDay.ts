@@ -30,6 +30,7 @@ import {
   withoutDecision,
 } from './decisions';
 import { applyPrisonerEffect } from './effects';
+import { captureNews, guardedPrisoners } from './fate';
 import {
   contractEndRansomOffer,
   hasActiveContract,
@@ -54,17 +55,18 @@ function monthlyOffer(
   date: string,
   random: RandomFn,
 ): ICampaign {
+  const guarded = guardedPrisoners(campaign);
   if (
     !date.endsWith('-01') ||
     campaign.prisonerRansomOffer ||
-    !campaign.prisoners?.length ||
+    !guarded.length ||
     !hasActiveContract(campaign) ||
     !isMonthlyOfferMade(random)
   )
     return campaign;
   return {
     ...campaign,
-    prisonerRansomOffer: monthlyRansomOffer(campaign.prisoners, date),
+    prisonerRansomOffer: monthlyRansomOffer(guarded, date),
   };
 }
 
@@ -78,7 +80,7 @@ function contractEndOffer(
   random: RandomFn,
 ): ICampaign {
   if (campaign.prisonerRansomOffer) return campaign;
-  const ended = (campaign.prisoners ?? []).filter((one) => {
+  const ended = guardedPrisoners(campaign).filter((one) => {
     const mission = campaign.missions.get(one.contractId);
     return (
       !one.contractEnded && mission && isTerminalMissionStatus(mission.status)
@@ -156,7 +158,7 @@ function fortnightlyCheck(
   readonly events: readonly IRandomEvent[];
 } {
   const day = date.toISOString().slice(0, 10);
-  const held = campaign.prisoners?.length ?? 0;
+  const held = guardedPrisoners(campaign).length;
   const { total } = prisonerCapacity(campaign, roster);
   let next: ICampaign = {
     ...campaign,
@@ -210,11 +212,30 @@ function fortnightlyCheck(
 }
 
 /**
- * Temporary capacity recovers on Mondays; the rest runs on the prisoner option
- * alone. A Monday already worked through is not worked again. Returns the same
- * campaign when the day changes nothing.
+ * The prisoners' day: the news of the captured, then what happens to those
+ * under guard. Returns the same campaign when the day changes nothing.
  */
 export function processPrisonerDay(
+  campaign: ICampaign,
+  date: Date,
+  roster: readonly ICampaignRosterEntry[],
+): {
+  readonly campaign: ICampaign;
+  readonly events: readonly IRandomEvent[];
+} {
+  const news = captureNews(campaign, date);
+  const guard = processGuardDay(news.campaign, date, roster);
+  return {
+    campaign: guard.campaign,
+    events: [...news.events, ...guard.events],
+  };
+}
+
+/**
+ * Temporary capacity recovers on Mondays; the rest runs on the prisoner option
+ * alone. A Monday already worked through is not worked again.
+ */
+function processGuardDay(
   campaign: ICampaign,
   date: Date,
   roster: readonly ICampaignRosterEntry[],
@@ -243,7 +264,7 @@ export function processPrisonerDay(
       events: [],
     };
   const settled = settleDecision(recovered, date, roster);
-  if (!settled.campaign.prisoners?.length) return settled;
+  if (!guardedPrisoners(settled.campaign).length) return settled;
   const random = createDailyRandom(campaign, date, 'prisoners');
   const next = monthlyOffer(
     contractEndOffer(lapseOffer(settled.campaign, day), day, random),

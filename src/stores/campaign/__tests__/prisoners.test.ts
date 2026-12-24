@@ -304,6 +304,19 @@ it('releases a prisoner and recruits only a willing one', () => {
   ]);
 });
 
+it('takes a bondsman into service once their weeks are over', () => {
+  hold([
+    ...held(1, { id: 'waiting', faction: 'Wolf', bondsmanFrom: '3025-01-08' }),
+    ...held(1, { id: 'bound', faction: 'Wolf', bondsmanFrom: '3025-01-01' }),
+  ]);
+  expect(recruitPrisoner('waiting').applied).toBe(false);
+  expect(recruitPrisoner('bound')).toEqual({ applied: true });
+  expect(prisoners().map(({ id }) => id)).toEqual(['waiting']);
+  expect(useCampaignRosterStore.getState().pilots).toEqual([
+    expect.objectContaining({ pilotId: 'hired-bound', isBondsman: true }),
+  ]);
+});
+
 it('offers a monthly ransom, pays it once and lets it lapse', () => {
   hold(held(12));
   const offer = () => campaign().prisonerRansomOffer;
@@ -365,7 +378,11 @@ it('loses prisoners, money and morale to events when over capacity', () => {
 });
 
 it('keeps prisoners and the offer through both saves', () => {
-  hold(held(2, { willingToDefect: true }));
+  hold(held(2, { willingToDefect: true, bondsmanFrom: '3025-01-08' }));
+  const fallen = [
+    { id: 'x', name: 'Kai', faction: 'Kurita', how: 'seppuku' as const },
+  ];
+  state().updateCampaign({ prisonerCustody: { fallen } });
   const offer = {
     prisonerIds: ['prisoner-0'],
     amount: 5_000,
@@ -384,6 +401,7 @@ it('keeps prisoners and the offer through both saves', () => {
   for (const loaded of [local, server]) {
     expect(loaded.prisoners).toEqual(prisoners());
     expect(loaded.prisonerRansomOffer).toEqual(offer);
+    expect(loaded.prisonerCustody).toEqual({ fallen });
   }
 });
 

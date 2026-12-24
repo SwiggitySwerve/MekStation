@@ -44,6 +44,7 @@ export const CAMPAIGN_STATE_FIELD_KINDS = {
   salvagePool: 'scalar',
   rosterUnits: 'keyed',
   forceUnits: 'keyed',
+  forceCommand: 'keyed',
   pilots: 'keyed',
   contracts: 'keyed',
   factionStanding: 'keyed',

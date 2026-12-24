@@ -18,6 +18,7 @@ import {
   screen,
   waitFor,
   act,
+  within,
 } from '@testing-library/react';
 import React from 'react';
 
@@ -50,16 +51,6 @@ jest.mock(
 jest.mock('@/components/campaign/CampaignNavigation', () => ({
   CampaignNavigation: () => <nav data-testid="campaign-nav-stub" />,
 }));
-
-// PilotProgressionPanel mounts PilotAbilitiesPanel inline, which calls
-// useToast — provide a no-op stub so we don't need a ToastProvider tree.
-jest.mock('@/components/shared/Toast', () => {
-  const actual = jest.requireActual('@/components/shared/Toast');
-  return {
-    ...actual,
-    useToast: () => ({ showToast: jest.fn() }),
-  };
-});
 
 // useCampaignStore is a singleton-factory wrapper around a vanilla
 // Zustand store with persist middleware that demands a fully-realized
@@ -280,9 +271,9 @@ describe('Pilot XP spend from campaign — integration', () => {
     // Open the side panel.
     fireEvent.click(screen.getByTestId('pilot-row-pilot-vault-1'));
 
-    // Pre-condition: gunnery 4 visible. The `4/5` badge is the most
-    // surgical anchor since the bare "4" appears in multiple places.
-    expect(screen.getByText('4/5')).toBeInTheDocument();
+    // Pre-condition: gunnery 4 visible in its own row.
+    const gunnery = () => screen.getByRole('listitem', { name: 'Gunnery' });
+    expect(within(gunnery()).getByText('4')).toBeInTheDocument();
     expect(screen.getAllByText('20')[0]).toBeInTheDocument();
 
     // Click the Gunnery row's Upgrade button. Multiple "Upgrade" buttons
@@ -293,10 +284,10 @@ describe('Pilot XP spend from campaign — integration', () => {
       fireEvent.click(upgradeButtons[0]);
     });
 
-    // After the POST + loadPilots refresh, the Progression tab's badge
+    // After the POST + loadPilots refresh, the Progression tab's row
     // updates to the new gunnery (3) and the XP card shows 8.
     await waitFor(() => {
-      expect(screen.getByText('3/5')).toBeInTheDocument();
+      expect(within(gunnery()).getByText('3')).toBeInTheDocument();
       expect(screen.getAllByText('8')[0]).toBeInTheDocument();
     });
   });

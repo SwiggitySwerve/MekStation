@@ -88,21 +88,23 @@ describe('L0-09 custom unit detail page', () => {
     const { container } = render(React.createElement(CustomUnitDetailPage));
 
     await waitFor(() =>
-      expect(screen.getByText('Physical Properties')).toBeInTheDocument(),
+      expect(screen.getByText('Core Systems')).toBeInTheDocument(),
     );
 
     // Derived weight class instead of an "undefined" badge / blank row.
     expect(container.textContent).not.toContain('undefined');
     expect(screen.getAllByText('Medium').length).toBeGreaterThan(0);
 
-    // Movement: walk 4 -> run 6 (jump 0 hidden).
+    // Movement: walk 4 -> run 6.
     expect(screen.getByText('Walk MP').nextSibling?.textContent).toBe('4');
     expect(screen.getByText('Run MP').nextSibling?.textContent).toBe('6');
 
     // Armor: allocation entries + computed total (9 + 20 + 8 + 16 = 53).
-    expect(screen.getByText('Total Armor').nextSibling?.textContent).toBe('53');
-    expect(screen.getByText('CENTER TORSO').nextSibling?.textContent).toBe(
-      '28',
+    expect(screen.getByText('Total Armor').nextSibling?.textContent).toBe(
+      '53 pts',
+    );
+    expect(screen.getByText('Center Torso').nextSibling?.textContent).toBe(
+      '20 / 8',
     );
 
     // Heat sinks use `count`.

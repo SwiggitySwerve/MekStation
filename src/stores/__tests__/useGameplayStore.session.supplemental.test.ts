@@ -348,7 +348,7 @@ describe('sessions whose unit name is the unit, not the pilot', () => {
   });
 
   it('multiplayer: the preset unit label is not the pilot', () => {
-    // `matchRosterPresets.ts`: name = "<unit> <seat>", pilotRef = pilot name.
+    // `matchRoster.ts`: name = "<unit> <seat>", pilotRef = pilot name.
     const pilotNames = adoptedPilotNames(
       sessionOf(
         gameUnit('slot-a-atlas', GameSide.Player, 'Seat Pilot', 'Atlas 1'),

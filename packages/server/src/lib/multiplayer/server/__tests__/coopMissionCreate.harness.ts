@@ -121,13 +121,19 @@ export function countDurableRows(dbPath: string): {
 }
 
 export async function openRouteFixture(
-  options: { pendingRules?: boolean; fieldCommander?: string } = {},
+  options: {
+    pendingRules?: boolean;
+    fieldCommander?: string;
+    /** A third player, `ally`, who deploys `force-ally`. */
+    ally?: boolean;
+  } = {},
 ): Promise<{
   readonly root: string;
   readonly matchPath: string;
   readonly store: DurableMatchStore;
   readonly host: ReturnType<typeof fixtureIdentity>;
   readonly guest: ReturnType<typeof fixtureIdentity>;
+  readonly ally: ReturnType<typeof fixtureIdentity>;
   readonly entry: ICampaignHostRegistryEntry;
   readonly contributors: readonly IFixtureContribution[];
   readonly close: () => Promise<void>;
@@ -149,6 +155,7 @@ export async function openRouteFixture(
   _setDefaultMatchStoreForTests(store);
   const host = fixtureIdentity();
   const guest = fixtureIdentity();
+  const ally = fixtureIdentity();
   const originalFetch = globalThis.fetch;
   const catalogFetch = jest
     .spyOn(globalThis, 'fetch')
@@ -183,7 +190,9 @@ export async function openRouteFixture(
     await rm(root, { recursive: true });
   };
   try {
-    const state = await seedCoopCampaign(`p1a-${randomUUID()}`);
+    const state = await seedCoopCampaign(`p1a-${randomUUID()}`, {
+      ally: options.ally,
+    });
     const vessel = await post(vesselRequest(state), host);
     assert.equal(vessel.status, 201, JSON.stringify(vessel));
     const { matchId } = z.object({ matchId: z.string() }).parse(vessel.body);
@@ -200,6 +209,15 @@ export async function openRouteFixture(
         forceId: 'force-guest',
         choice: 'deploy' as const,
       },
+      ...(options.ally
+        ? [
+            {
+              playerId: ally.playerId,
+              forceId: 'force-ally',
+              choice: 'deploy' as const,
+            },
+          ]
+        : []),
     ];
     await acceptFixtureParticipation(entry, contributors);
     if (!options.pendingRules)
@@ -213,6 +231,7 @@ export async function openRouteFixture(
       store,
       host,
       guest,
+      ally,
       entry,
       contributors,
       close,

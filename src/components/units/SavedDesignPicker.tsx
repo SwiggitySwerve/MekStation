@@ -68,7 +68,6 @@ export function SavedDesignPicker({
       {status === 'error' ? (
         <Button
           variant="secondary"
-          size="sm"
           aria-label="Retry saved designs"
           onClick={() => setTick((value) => value + 1)}
         >

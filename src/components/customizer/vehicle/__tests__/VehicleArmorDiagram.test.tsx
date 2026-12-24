@@ -1,12 +1,12 @@
 /**
- * Unit tests for VehicleArmorDiagram.
+ * Unit tests for VehicleArmorDiagram and the armor tab's Auto-Allocate.
  *
  * Validates:
  *  - 4 base locations always rendered
  *  - Turret location appears when hasTurret
  *  - Rotor location appears when isVTOL
  *  - Body is omitted from support armor layouts, as in pinned MML
- *  - Auto-allocate button disabled when availablePoints === 0
+ *  - The armor tab's Auto-Allocate asks before overwriting placed armor
  */
 
 import type { StoreApi } from 'zustand';
@@ -116,18 +116,7 @@ describe('VehicleArmorDiagram', () => {
     );
     render(<VehicleArmorDiagram />);
     expect(screen.queryByText('Body')).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole('spinbutton', { name: 'Body armor value' }),
-    ).not.toBeInTheDocument();
-  });
-
-  it('disables auto-allocate button when armorTonnage is 0', () => {
-    mockUseVehicleStore.mockImplementation((selector) =>
-      selector(makeState({ armorTonnage: 0 }) as unknown as VehicleStore),
-    );
-    render(<VehicleArmorDiagram />);
-    const btn = screen.getByTestId('vehicle-armor-auto-allocate');
-    expect(btn).toBeDisabled();
+    expect(screen.queryByLabelText(/^Body armor/)).not.toBeInTheDocument();
   });
 
   it('does not show Turret when turret is null', () => {
@@ -136,7 +125,7 @@ describe('VehicleArmorDiagram', () => {
   });
 });
 
-describe('VehicleArmorDiagram app confirmation with the real store', () => {
+describe('VehicleArmorTab Auto-Allocate confirmation with the real store', () => {
   const actualStore = jest.requireActual<
     typeof import('@/stores/useVehicleStore')
   >('@/stores/useVehicleStore');
@@ -177,7 +166,7 @@ describe('VehicleArmorDiagram app confirmation with the real store', () => {
   function tree(
     store: StoreApi<VehicleStore>,
     mounted = true,
-    content: React.ReactNode = <VehicleArmorDiagram />,
+    content: React.ReactNode = <VehicleArmorTab />,
   ) {
     const state = store.getState();
     return (
@@ -249,6 +238,18 @@ describe('VehicleArmorDiagram app confirmation with the real store', () => {
     expect(request().tagName).toBe('DIALOG');
     expect(store.getState().armorAllocation).toEqual(allocation);
     expect(window.confirm).not.toHaveBeenCalled();
+  });
+
+  it('allocates without a question when no location has points', () => {
+    const store = createStore({
+      armorAllocation: createEmptyVehicleArmorAllocation(),
+    });
+    render(tree(store));
+    fireEvent.click(screen.getByTestId('vehicle-armor-auto-allocate'));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(
+      Object.values(store.getState().armorAllocation).some((n) => (n ?? 0) > 0),
+    ).toBe(true);
   });
 
   it('keeps allocation and modification state unchanged when Cancel is chosen', () => {
@@ -496,7 +497,7 @@ describe('VehicleArmorDiagram app confirmation with the real store', () => {
 
   it('opens canonical Ajax armor and accepts edits above the old cap through both controls', () => {
     const store = actualStore.createVehicleStore(mapToVehicleState(ajax));
-    render(tree(store, true, <VehicleArmorTab />));
+    render(tree(store));
     const input = screen.getByRole('spinbutton', {
       name: 'Front armor allocation',
     });
@@ -505,13 +506,14 @@ describe('VehicleArmorDiagram app confirmation with the real store', () => {
     expect(screen.getByLabelText('Front armor: 76')).toBeInTheDocument();
     fireEvent.change(input, { target: { value: '80' } });
     expect(store.getState().armorAllocation.Front).toBe(80);
-    const diagramInput = screen.getByTestId('vehicle-armor-input-Front');
-    expect(diagramInput).toHaveValue(80);
-    fireEvent.change(diagramInput, { target: { value: '82' } });
+    const slider = screen.getByRole('slider', { name: 'Front armor slider' });
+    expect(slider).toHaveValue('80');
+    fireEvent.change(slider, { target: { value: '82' } });
     expect(store.getState().armorAllocation.Front).toBe(82);
     expect(input).toHaveValue(82);
     expect(input).not.toHaveAttribute('max');
-    expect(diagramInput).not.toHaveAttribute('max');
+    // The diagram shows the edit, still without a cap.
+    expect(screen.getByLabelText('Front armor: 82')).toBeInTheDocument();
   });
 
   it('keeps the rotor input and the real store within the two-point limit', () => {
@@ -520,9 +522,10 @@ describe('VehicleArmorDiagram app confirmation with the real store', () => {
       unitType: UnitType.VTOL,
     });
     render(tree(store));
-    fireEvent.change(screen.getByTestId('vehicle-armor-input-Rotor'), {
-      target: { value: '3' },
-    });
+    fireEvent.change(
+      screen.getByRole('spinbutton', { name: 'Rotor armor allocation' }),
+      { target: { value: '3' } },
+    );
     expect(store.getState().armorAllocation.Rotor).toBe(2);
     act(() => store.getState().setLocationArmor(VTOLLocation.ROTOR, 3));
     expect(store.getState().armorAllocation.Rotor).toBe(2);

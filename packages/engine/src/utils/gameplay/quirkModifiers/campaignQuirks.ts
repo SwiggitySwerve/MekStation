@@ -7,17 +7,26 @@ import type { ICampaignOptions } from '@/types/campaign/CampaignOptions';
 
 import { itemAt } from '@/utils/indexed';
 
+import { EDGE_OFF } from '../spaModifiers/edgeOff';
 import { QUIRKS_OFF } from './battleQuirks';
 import { findQuirk, hasQuirk } from './catalog';
 import { getRuggedMaintenanceMultiplier } from './defensiveQuirks';
 
 type QuirkOption = Pick<ICampaignOptions, 'playWithoutQuirks'>;
 
+/** The optional rules a campaign's own options decide. */
+export const CAMPAIGN_RULE_IDS: readonly string[] = [QUIRKS_OFF, EDGE_OFF];
+
 /** The optional rules every battle the campaign starts takes from it. */
 export function campaignOptionalRules(
-  options: QuirkOption | undefined,
+  options:
+    | (QuirkOption & Partial<Pick<ICampaignOptions, 'useEdge'>>)
+    | undefined,
 ): readonly string[] {
-  return options?.playWithoutQuirks ? [QUIRKS_OFF] : [];
+  return [
+    ...(options?.playWithoutQuirks ? [QUIRKS_OFF] : []),
+    ...(options?.useEdge === false ? [EDGE_OFF] : []),
+  ];
 }
 
 /** A unit's quirks as this campaign's own rules see them. */

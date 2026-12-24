@@ -128,7 +128,7 @@
     "@types/three": "0.182.0",
     "@types/ws": "^8.18.2",
     "@xmldom/xmldom": "^0.9.12",
-    "axe-core": "~4.12.1",
+    "axe-core": "~4.14.1",
     "css.escape": "^1.5.1",
     "esbuild": "0.28.2",
     "fake-indexeddb": "^6.2.5",

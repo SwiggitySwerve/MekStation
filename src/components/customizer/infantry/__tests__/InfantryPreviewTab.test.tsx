@@ -87,7 +87,9 @@ describe('InfantryPreviewTab — non-mech crash regression gate', () => {
     expect(
       screen.getByRole('button', { name: 'Zoom out' }),
     ).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Zoom options' }));
+    await userEvent.click(
+      screen.getByRole('button', { name: /^Zoom options/ }),
+    );
     expect(
       screen.getByRole('menuitemradio', { name: 'Fit Width' }),
     ).toBeInTheDocument();

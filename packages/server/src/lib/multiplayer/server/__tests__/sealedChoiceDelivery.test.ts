@@ -1032,7 +1032,15 @@ describe('concession side selection compatibility', () => {
         sideAssignments: [
           { playerId: 'ally', side },
           { playerId: 'player-one', side },
+          {
+            playerId: 'rival',
+            side: side === 'player' ? 'opponent' : 'player',
+          },
         ],
+        seats: defaultSeats('1v1').map((seat) => {
+          const playerId = seat.slotId === 'alpha-1' ? 'player-one' : 'rival';
+          return { ...seat, occupant: { playerId, displayName: playerId } };
+        }),
       });
       const session = new InteractiveSession(
         6,
@@ -1058,7 +1066,8 @@ describe('concession side selection compatibility', () => {
         maybeResume: jest.fn(),
         takeOverSeat: async () => [],
         noteSeatReplaced: async () => undefined,
-        unattendedSlots: [],
+        unattendedSlots: ['bravo-1'],
+        isConnected: () => false,
         installFreshCapture: jest.fn(),
         drainNewEvents: () => [],
         stampRollsOnNewEvents: (e) => e,

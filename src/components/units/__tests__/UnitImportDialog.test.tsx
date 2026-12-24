@@ -263,7 +263,7 @@ it('labels the input, traps focus, restores it and clears state on reopen', asyn
     .spyOn(trigger, 'getClientRects')
     .mockReturnValue({ length: 1 } as DOMRectList);
   await user.click(trigger);
-  expect(screen.getByLabelText('Unit file')).toHaveAttribute('type', 'file');
+  expect(screen.getByLabelText('Unit File')).toHaveAttribute('type', 'file');
   const close = screen.getByRole('button', { name: 'Close dialog' });
   close.focus();
   await user.tab({ shift: true });
@@ -274,7 +274,7 @@ it('labels the input, traps focus, restores it and clears state on reopen', asyn
   fireEvent(screen.getByRole('dialog'), new Event('cancel'));
   expect(trigger).toHaveFocus();
   await user.click(trigger);
-  expect(screen.getByLabelText('Unit file')).toHaveValue('');
+  expect(screen.getByLabelText('Unit File')).toHaveValue('');
 });
 
 it('shows recoverable diagnostics and never reposts on double-click or Enter after success', async () => {
@@ -292,14 +292,14 @@ it('shows recoverable diagnostics and never reposts on double-click or Enter aft
   const user = userEvent.setup();
   render(<Harness />);
   await user.click(screen.getByRole('button', { name: 'Import Unit' }));
-  await user.upload(screen.getByLabelText('Unit file'), file('A'));
-  expect(screen.getByLabelText('Unit file')).toHaveFocus();
+  await user.upload(screen.getByLabelText('Unit File'), file('A'));
+  expect(screen.getByLabelText('Unit File')).toHaveFocus();
   await user.click(screen.getByRole('button', { name: /^Import$/ }));
   expect(await screen.findByRole('alert')).toHaveTextContent(
     'family not admitted',
   );
   expect(
-    screen.getByRole('button', { name: 'Choose another file' }),
+    screen.getByRole('button', { name: 'Choose Another File' }),
   ).toBeEnabled();
   await user.click(screen.getByRole('button', { name: 'Retry' }));
   expect(await screen.findByRole('alert')).toHaveTextContent(
@@ -330,7 +330,7 @@ it('shows saved construction issues apart from import notes with a review link',
   const user = userEvent.setup();
   render(<Harness />);
   await user.click(screen.getByRole('button', { name: 'Import Unit' }));
-  await user.upload(screen.getByLabelText('Unit file'), file('A'));
+  await user.upload(screen.getByLabelText('Unit File'), file('A'));
   await user.click(screen.getByRole('button', { name: /^Import$/ }));
   await waitFor(() =>
     expect(screen.getByRole('status')).toHaveTextContent(
@@ -338,15 +338,15 @@ it('shows saved construction issues apart from import notes with a review link',
     ),
   );
   const construction = screen.getByRole('region', {
-    name: 'Construction issues',
+    name: 'Construction Issues',
   });
   expect(construction).toHaveTextContent('Cruise MP must be at least 1');
   expect(construction).not.toHaveTextContent('Unknown tag');
-  const notes = screen.getByRole('region', { name: 'Import notes' });
+  const notes = screen.getByRole('region', { name: 'Import Notes' });
   expect(notes).toHaveTextContent('Unknown tag <foo> ignored');
   expect(notes).not.toHaveTextContent('Cruise MP');
   expect(
-    screen.getByRole('link', { name: 'Review saved unit' }),
+    screen.getByRole('link', { name: 'Review Saved Unit' }),
   ).toHaveAttribute('href', '/units/custom-A%201');
 });
 
@@ -358,7 +358,7 @@ it('keeps the plain success message when no construction issues were saved', asy
   const user = userEvent.setup();
   render(<Harness />);
   await user.click(screen.getByRole('button', { name: 'Import Unit' }));
-  await user.upload(screen.getByLabelText('Unit file'), file('A'));
+  await user.upload(screen.getByLabelText('Unit File'), file('A'));
   await user.click(screen.getByRole('button', { name: /^Import$/ }));
   await waitFor(() =>
     expect(screen.getByRole('status')).toHaveTextContent(
@@ -366,9 +366,9 @@ it('keeps the plain success message when no construction issues were saved', asy
     ),
   );
   expect(
-    screen.queryByRole('region', { name: 'Construction issues' }),
+    screen.queryByRole('region', { name: 'Construction Issues' }),
   ).toBeNull();
-  expect(screen.queryByRole('link', { name: 'Review saved unit' })).toBeNull();
+  expect(screen.queryByRole('link', { name: 'Review Saved Unit' })).toBeNull();
 });
 
 it('states which imports report construction issues before a file is chosen', async () => {

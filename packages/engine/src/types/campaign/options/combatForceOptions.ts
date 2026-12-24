@@ -69,9 +69,10 @@ export const COMBAT_FORCE_OPTIONS: Record<string, ICampaignOptionMeta> = {
   playWithoutQuirks: {
     key: 'playWithoutQuirks',
     group: OptionGroupId.Combat,
-    label: 'Play Without Quirks',
+    // The Options page shows the opposite of the stored value.
+    label: 'Use Design Quirks',
     description:
-      "Turns off unit quirks in this campaign's battles, maintenance checks and sale prices.",
+      "Unit quirks count in this campaign's battles, maintenance checks and sale prices.",
     type: 'boolean',
     defaultValue: defaults.playWithoutQuirks ?? false,
   },
@@ -111,8 +112,8 @@ export const COMBAT_FORCE_OPTIONS: Record<string, ICampaignOptionMeta> = {
   maxLancesPerCompany: {
     key: 'maxLancesPerCompany',
     group: OptionGroupId.ForceOrganization,
-    label: 'Max Lances Per Company',
-    description: 'Maximum lances per company',
+    label: 'Lances Per Company',
+    description: 'A company with more lances than this is warned about.',
     type: 'number',
     min: 1,
     max: 12,
@@ -124,7 +125,7 @@ export const COMBAT_FORCE_OPTIONS: Record<string, ICampaignOptionMeta> = {
     group: OptionGroupId.ForceOrganization,
     label: 'Enforce Formation Rules',
     description:
-      'A lance refuses a unit that would break the two rules above. Off, the Forces page only warns. Lances that already break them stay as they are.',
+      'A lance refuses a unit that would break the rules above, and a full company another lance. Off, the Forces page only warns. Forces that already break them stay as they are.',
     type: 'boolean',
     defaultValue: defaults.enforceFormationRules,
   },
@@ -141,7 +142,8 @@ export const COMBAT_FORCE_OPTIONS: Record<string, ICampaignOptionMeta> = {
     key: 'requireForceCommanders',
     group: OptionGroupId.ForceOrganization,
     label: 'Require Force Commanders',
-    description: 'Whether to require commanders for forces',
+    description:
+      'A force that has units but nobody who can command it is warned about.',
     type: 'boolean',
     defaultValue: defaults.requireForceCommanders,
   },

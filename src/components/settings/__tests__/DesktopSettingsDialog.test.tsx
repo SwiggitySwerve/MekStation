@@ -659,7 +659,7 @@ describe('desktop settings Save and Apply ownership', () => {
   );
 });
 function resetDialog() {
-  fireEvent.click(screen.getByRole('button', { name: 'Advanced' }));
+  fireEvent.click(screen.getByRole('tab', { name: 'Advanced' }));
   fireEvent.click(screen.getByRole('button', { name: 'Reset All Settings' }));
   return screen.getByRole('dialog', { name: 'Reset desktop settings?' });
 }
@@ -734,7 +734,7 @@ describe('Desktop settings in-app decisions', () => {
     expect(
       screen.getByRole('button', { name: 'Reset All Settings' }),
     ).toBeDisabled();
-    fireEvent.click(screen.getByRole('button', { name: 'General' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'General' }));
     expect(screen.getByLabelText('Launch at login')).toBeDisabled();
     await act(async () => {
       pending.resolve({ success: true });
@@ -806,7 +806,7 @@ describe('Desktop settings in-app decisions', () => {
     await act(async () => {
       pending.resolve({ success: true });
     });
-    fireEvent.click(screen.getByRole('button', { name: 'General' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'General' }));
     expect(screen.getByLabelText('Launch at login')).toBeChecked();
     expect(
       screen.queryByText('Settings reset successfully.'),

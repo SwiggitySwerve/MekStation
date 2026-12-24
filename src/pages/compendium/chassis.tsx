@@ -1,5 +1,4 @@
 import Head from 'next/head';
-import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { useEffect, useState } from 'react';
 
@@ -8,7 +7,7 @@ import type { IChassisIndex } from '@/types/unit/ChassisIndex';
 import { ChassisBrowser } from '@/components/compendium/chassis/ChassisBrowser';
 import { ChassisDetail } from '@/components/compendium/chassis/ChassisDetail';
 import { CompendiumLayout } from '@/components/compendium/CompendiumLayout';
-import { Button } from '@/components/ui/Button';
+import { Button, LoadingState, Notice } from '@/components/ui';
 
 export default function ChassisPage(): React.ReactElement {
   const router = useRouter();
@@ -38,45 +37,45 @@ export default function ChassisPage(): React.ReactElement {
   const selected = index?.chassis.find((chassis) => chassis.id === requestedId);
   const breadcrumbs = requestedId
     ? [
-        { label: 'Chassis index', href: '/compendium/chassis' },
+        { label: 'Chassis Index', href: '/compendium/chassis' },
         { label: selected?.name ?? 'Chassis' },
       ]
-    : [{ label: 'Chassis index' }];
+    : [{ label: 'Chassis Index' }];
 
   return (
     <CompendiumLayout
-      title="Chassis index"
-      subtitle="Browse BattleMech chassis, alternate names, and canonical variants."
+      title={selected?.name ?? 'Chassis Index'}
+      subtitle={
+        selected
+          ? selected.aliases.length > 0
+            ? `Also known as ${selected.aliases.join(', ')}`
+            : undefined
+          : 'BattleMech chassis, alternate names and canonical variants.'
+      }
       breadcrumbs={breadcrumbs}
       maxWidth="wide"
     >
       <Head>
-        <title>{`${selected ? `${selected.name} · ` : ''}Chassis index | MekStation`}</title>
+        <title>{`${selected ? `${selected.name} · ` : ''}Chassis Index | MekStation`}</title>
       </Head>
       {error ? (
-        <div role="alert">
-          <p className="mb-4">The chassis catalog could not be loaded.</p>
-          <Button onClick={() => setAttempt((value) => value + 1)}>
-            Try again
-          </Button>
-        </div>
+        <Notice
+          action={
+            <Button onClick={() => setAttempt((value) => value + 1)}>
+              Try Again
+            </Button>
+          }
+        >
+          The chassis catalog could not be loaded.
+        </Notice>
       ) : !index || !router.isReady ? (
-        <p role="status">Loading chassis index…</p>
+        <LoadingState message="Loading chassis index…" />
       ) : requestedId !== undefined ? (
-        <>
-          <Link
-            href="/compendium/chassis"
-            shallow
-            className="text-accent focus-visible:ring-accent mb-4 inline-flex min-h-11 items-center rounded focus-visible:ring-2"
-          >
-            Back to chassis index
-          </Link>
-          {selected ? (
-            <ChassisDetail chassis={selected} />
-          ) : (
-            <p role="alert">This chassis is not in the catalog.</p>
-          )}
-        </>
+        selected ? (
+          <ChassisDetail chassis={selected} />
+        ) : (
+          <Notice>This chassis is not in the catalog.</Notice>
+        )
       ) : (
         <ChassisBrowser index={index} />
       )}

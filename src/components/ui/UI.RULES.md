@@ -8,9 +8,12 @@ One part per job, in this folder. A screen composes parts; it does not draw its 
 | Button with words                                | `Button`                                     | `<Button variant="primary" isLoading={saving}>Save</Button>`                            |
 | Link that stands among buttons                   | `buttonClasses`                              | `<Link href="/units" className={buttonClasses('primary')}>`                             |
 | Button that is only an icon                      | `IconButton`                                 | `<IconButton icon="edit" label="Edit Name" onClick={edit} />`                           |
+| Rare actions of a row or card                    | `ActionMenu`                                 | `<ActionMenu label="More Actions for Atlas" items={actions} />`                         |
 | Dialog                                           | `Dialog`                                     | `<Dialog isOpen={open} onClose={close} title="Save Unit" footer={buttons}>`             |
 | Question before a loss                           | `ConfirmDialog`                              | `<ConfirmDialog isOpen={asking} title="Delete Pilot?" confirmLabel="Delete Pilot" ...>` |
 | Text, number                                     | `Input`, `Textarea`                          | `<Input label="Name" error={problem} />`                                                |
+| Number with a unit                               | `Input` with `suffix`                        | `<Input label="Tonnage" type="number" suffix="t" />`                                    |
+| Number changed in steps                          | `Stepper`                                    | `<Stepper label="Walk MP" value={4} min={1} max={8} onChange={setWalk} />`              |
 | One of a list                                    | `Select`                                     | `<Select label="Era" options={eras} />`                                                 |
 | Search box                                       | `SearchField`                                | `<SearchField label="Search units" value={text} onChange={setText} />`                  |
 | Yes or no in a form or list                      | `Checkbox`                                   | `<Checkbox label="Fog of War" checked={fog} onChange={setFog} />`                       |
@@ -45,7 +48,7 @@ The meaning decides the look, not the wish to be seen.
 | Danger    | `danger`         | Loses something: delete, remove, forfeit. Opens a question         | Red text and outline |
 | Confirm   | `danger-confirm` | The answer to that question, inside the question only              | Filled red           |
 
-- One size: 32 px high with a mouse, 44 px for touch and on a phone-sized screen; one radius, one text size. `size` has no effect.
+- One size: 32 px high with a mouse, 44 px for touch and on a phone-sized screen; one radius, one text size. `size` has no effect. `IconButton` and compact fields follow the same rule (`controlSize.ts`).
 - 8 px between buttons (`gap-2`).
 - Off: a filled button keeps its fill, dimmed; the others get a faint outline and dimmed text. The reason stands beside the button, not only in a tooltip.
 - A label never looks like a button. A state is a `Badge` or plain text, a button is what it does.
@@ -54,9 +57,10 @@ The meaning decides the look, not the wish to be seen.
 
 - Same meaning, same icon, same word, same colour everywhere. A state that several screens show has one component that maps it to a `Badge` (`PilotStatusBadge`).
 - An error is a `Notice`, never an `EmptyState`: "nothing found" and "could not load" are different. A field's own error goes into its `error`.
+- `ActionMenu` opens below, above or beside its button. Mark what it must never cover, such as a bar with the next step, with `data-menu-avoid`.
 - `ConfirmDialog` only for what cannot be undone. The button says what it does, never "OK".
 - Compact: 13 px rows of about 28 px with a mouse, at least 36 px for touch (`pointer-coarse:`).
 - Labels in Title Case, sentences in sentence case. Strong colours stay; colour is never the only sign.
 - Every control has a name and a visible focus ring, and works with the keyboard.
 - A part that needs more than two or three options to serve everyone is two parts.
-- The global `button` rule in `globals.css` stands outside the CSS layers, so it beats Tailwind's padding, radius and text size on a `<button>`. A part that needs others writes them with `!`.
+- A button without classes of its own gets its look from `button` in `globals.css`, in the base layer. Any utility wins over it, so `!` is not needed.

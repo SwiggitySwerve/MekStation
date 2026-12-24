@@ -116,7 +116,7 @@ export async function plotGroundRoute(
  */
 export async function beginPlayerMovement(page: Page) {
   const advance = page.getByTestId('sp-advance-phase-button');
-  await expect(advance).toContainText('Roll initiative');
+  await expect(advance).toContainText('Roll Initiative');
   await advance.click();
   const choose = page.getByRole('button', { name: 'Go first', exact: true });
   const shared = await page.locator('[data-battle-root]').isVisible();
