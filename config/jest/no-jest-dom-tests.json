@@ -3031,6 +3031,7 @@
   "scripts/miniatures/__tests__/galleryRoofSupports.test.ts",
   "scripts/miniatures/__tests__/galleryRosters.test.ts",
   "scripts/miniatures/__tests__/galleryScorpion10M.test.ts",
+  "scripts/miniatures/__tests__/galleryScorpionGuns.test.ts",
   "scripts/miniatures/__tests__/galleryScorpionReceiver.test.ts",
   "scripts/miniatures/__tests__/galleryScorpionRoof.test.ts",
   "scripts/miniatures/__tests__/galleryScorpionShells.test.ts",
