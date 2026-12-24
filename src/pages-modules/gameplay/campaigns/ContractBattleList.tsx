@@ -69,6 +69,7 @@ export function ContractBattleList({
                   </Button>
                 )}
                 <Link
+                  prefetch={false}
                   className={buttonClasses(
                     next && index === 0 ? 'primary' : 'secondary',
                   )}

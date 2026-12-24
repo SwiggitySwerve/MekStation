@@ -61,7 +61,7 @@ export function ImplantShop({
                 title={spa.displayName}
                 facts={
                   <CampaignFact
-                    icon="money"
+                    icon="c-bills"
                     word="Price"
                     className="tabular-nums"
                   >

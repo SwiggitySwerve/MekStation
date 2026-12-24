@@ -88,6 +88,7 @@ export function UnitReadinessReasons({
           </span>
           {reason.actionHref ? (
             <Link
+              prefetch={false}
               href={reason.actionHref}
               className="text-accent hover:text-accent/80 font-semibold underline underline-offset-2"
               data-testid={

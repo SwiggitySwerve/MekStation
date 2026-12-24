@@ -115,6 +115,7 @@ export function MissionForcesPanel({
           >
             No free force has units.{' '}
             <Link
+              prefetch={false}
               href={`/gameplay/campaigns/${encodeURIComponent(campaignId)}/forces`}
               className="text-accent underline"
             >

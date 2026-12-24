@@ -51,6 +51,8 @@ describe('MissionCard salvage share', () => {
     };
     render(<MissionCard campaignId="campaign-one" mission={mission} />);
 
-    expect(screen.getByText('Salvage Rights: 35%')).toBeInTheDocument();
+    expect(screen.getByText('Salvage Rights').parentElement).toHaveTextContent(
+      'Salvage Rights35%',
+    );
   });
 });

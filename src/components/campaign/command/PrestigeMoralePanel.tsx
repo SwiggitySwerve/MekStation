@@ -141,6 +141,7 @@ function PrestigeList({
         action={
           campaignHref && (
             <Link
+              prefetch={false}
               href={`${campaignHref}/missions`}
               className={buttonClasses('primary')}
             >

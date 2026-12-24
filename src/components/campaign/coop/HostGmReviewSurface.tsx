@@ -344,7 +344,7 @@ export function HostGmReviewSurface({
                   facts={
                     <>
                       <CampaignFact
-                        icon="money"
+                        icon="c-bills"
                         word="Current balance"
                         data-testid={`proposal-balance-${proposalId}`}
                       >

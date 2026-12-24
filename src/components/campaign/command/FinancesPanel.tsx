@@ -108,12 +108,19 @@ function groupLedger(
     const month = monthOf(new Date(tx.date));
     const groups = months.get(month) ?? new Map<string, Transaction[]>();
     months.set(month, groups);
-    const key = `${tx.type}|${tx.description}|${tx.amount.format()}`;
+    const key = `${tx.type}|${purpose(tx)}|${tx.amount.format()}`;
     const group = groups.get(key);
     if (group) group.push(tx);
     else groups.set(key, [tx]);
   }
   return [...months].map(([month, groups]) => [month, [...groups.values()]]);
+}
+
+/** What was paid for: older entries repeat their own amount at the end. */
+function purpose({ description, amount }: Transaction): string {
+  const text = withWholeCBills(description);
+  const repeated = `: ${amount.format()}`;
+  return text.endsWith(repeated) ? text.slice(0, -repeated.length) : text;
 }
 
 const day = (tx: Transaction): string => formatCampaignDate(new Date(tx.date));
@@ -134,7 +141,7 @@ function LedgerLine({
     >
       <div className="flex items-baseline justify-between gap-3">
         <span className="text-text-theme-primary min-w-0 text-sm [overflow-wrap:anywhere]">
-          {withWholeCBills(latest.description)}
+          {purpose(latest)}
         </span>
         <span className="text-text-theme-primary shrink-0 text-sm tabular-nums">
           {total.format()}
@@ -260,7 +267,7 @@ function OutstandingLoans({
           data-testid={`loan-row-${loan.id}`}
           facts={
             <>
-              <CampaignFact icon="money" word="Remaining">
+              <CampaignFact icon="c-bills" word="Remaining">
                 {new Money(loan.remainingBalance).format()} left
               </CampaignFact>
               <span>

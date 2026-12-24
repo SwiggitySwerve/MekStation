@@ -8,7 +8,7 @@ import type { SoloSettlementReceipt } from '@/types/campaign/SoloSettlement';
 import type { IGameState } from '@/types/gameplay';
 import type { IPostBattleReport } from '@/utils/gameplay/postBattleReport';
 
-import { formatCostFull } from '@/utils/formatting/gameValueFormatters';
+import { formatCBills } from '@/types/campaign/Money';
 
 import { cellClass, panelClass } from '../soloUnitDisplay';
 import { sideLabel, unitStatusLabel, OUTCOME_LABEL } from './soloReviewModel';
@@ -130,8 +130,8 @@ export function SettlementReceiptPanel({
   const headingId = useId();
   const entries: readonly (readonly [string, string])[] = [
     ['Result', OUTCOME_LABEL[receipt.result]],
-    ['Payment', formatCostFull(receipt.payment)],
-    ['Salvage Value', formatCostFull(receipt.salvageValue)],
+    ['Payment', formatCBills(receipt.payment)],
+    ['Salvage Value', formatCBills(receipt.salvageValue)],
     ['Repair Tickets', String(receipt.repairTickets)],
     ['Pilots Updated', String(receipt.pilotIds.length)],
     ['Units Updated', String(receipt.unitIds.length)],

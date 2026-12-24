@@ -75,7 +75,7 @@ const WORD_KINDS: readonly (readonly [RegExp, LogKind])[] = [
   [/^Received (?=[\d,.]+ C-)/, 'moneyIn'],
   [/^Daily costs: /, 'date'],
   [/^Travel fees: /, 'travel'],
-  [/^Loan (?:re)?payment:? /, 'loan'],
+  [/^Loan (?:re)?payment(?::? |$)/, 'loan'],
   [/^Sold /, 'sold'],
   [/^(?:Bought|Purchased) /, 'bought'],
   [/^Hired /, 'hired'],

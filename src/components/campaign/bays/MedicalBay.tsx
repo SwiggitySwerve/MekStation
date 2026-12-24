@@ -111,6 +111,7 @@ export function MedicalBay({
         action={
           campaignId && (
             <Link
+              prefetch={false}
               href={`/gameplay/campaigns/${campaignId}/missions`}
               className={buttonClasses('secondary')}
             >

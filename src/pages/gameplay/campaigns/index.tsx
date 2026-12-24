@@ -113,7 +113,7 @@ function CampaignCard({
         </CampaignFact>
         <span>Faction: {factionName(campaign.factionId)}</span>
         {typeof campaign.balance === 'number' && (
-          <CampaignFact icon="money" word="Balance">
+          <CampaignFact icon="c-bills" word="Balance">
             {formatCBills(campaign.balance)}
           </CampaignFact>
         )}
@@ -332,7 +332,7 @@ export default function CampaignsListPage(): React.ReactElement {
       maxWidth="wide"
       headerContent={isEmpty ? undefined : newCampaign}
     >
-      {/* Beside the list, on a phone above it: a long list never hides it. */}
+      {/* Beside the list where there is room: a long list never hides it. */}
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="min-w-0">
           {campaignListError && campaigns.length > 0 && (
@@ -397,9 +397,7 @@ export default function CampaignsListPage(): React.ReactElement {
             </ul>
           )}
         </div>
-        <div className="max-lg:order-first">
-          <CampaignCoopEntryPanel />
-        </div>
+        <CampaignCoopEntryPanel />
       </div>
     </PageLayout>
   );

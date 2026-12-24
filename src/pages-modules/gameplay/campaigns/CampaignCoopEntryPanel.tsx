@@ -408,6 +408,7 @@ export function CampaignCoopEntryPanel(): React.ReactElement {
               <>
                 {' '}
                 <Link
+                  prefetch={false}
                   href="/settings#vault"
                   className="font-medium underline underline-offset-2"
                 >
@@ -420,6 +421,7 @@ export function CampaignCoopEntryPanel(): React.ReactElement {
 
         {retainedCampaignId && (
           <Link
+            prefetch={false}
             href={`/gameplay/campaigns/${retainedCampaignId}`}
             className="mt-3 inline-block text-sm font-medium text-sky-300 underline underline-offset-2"
           >
@@ -511,6 +513,7 @@ export function CampaignCoopEntryPanel(): React.ReactElement {
               <>
                 {' '}
                 <Link
+                  prefetch={false}
                   href="/settings#vault"
                   className="font-medium underline underline-offset-2"
                 >

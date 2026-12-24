@@ -8,7 +8,7 @@ import type { ISoloOffer } from '@/types/campaign/SoloOperations';
 
 import { CampaignFactList } from '@/components/campaign/CampaignFactList';
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
-import { formatCostFull } from '@/utils/formatting/gameValueFormatters';
+import { formatCBills } from '@/types/campaign/Money';
 
 export { panelClass } from '../../soloUnitDisplay';
 
@@ -31,9 +31,9 @@ export function OfferTerms({
           { label: 'Target', value: offer.target },
           { label: 'System', value: offer.system },
         ]),
-    { label: 'Victory pays', value: formatCostFull(offer.victory) },
-    { label: 'Draw pays', value: formatCostFull(offer.draw) },
-    { label: 'Defeat pays', value: formatCostFull(offer.defeat) },
+    { label: 'Victory pays', value: formatCBills(offer.victory) },
+    { label: 'Draw pays', value: formatCBills(offer.draw) },
+    { label: 'Defeat pays', value: formatCBills(offer.defeat) },
     { label: 'Salvage share', value: `${offer.salvagePercent}%` },
   ];
   return (

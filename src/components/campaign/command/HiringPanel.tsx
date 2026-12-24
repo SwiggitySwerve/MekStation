@@ -181,7 +181,11 @@ export function HiringPanel({
         message="New recruits arrive as days pass. Advance the campaign to find them."
         action={
           campaignHref && (
-            <Link href={campaignHref} className={buttonClasses('primary')}>
+            <Link
+              prefetch={false}
+              href={campaignHref}
+              className={buttonClasses('primary')}
+            >
               Go to the Dashboard
             </Link>
           )

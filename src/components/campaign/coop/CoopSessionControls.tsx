@@ -33,7 +33,7 @@ export function CoopSessionControls({
       tabIndex={-1}
       aria-label="Co-op session"
       data-testid="coop-session-controls"
-      className="mb-6 flex flex-wrap items-center gap-3 focus:outline-none"
+      className={`flex flex-wrap items-center gap-3 focus:outline-none ${hosting ? 'mb-6' : 'mt-3'}`}
     >
       <Button
         variant={hosting ? 'danger' : 'secondary'}

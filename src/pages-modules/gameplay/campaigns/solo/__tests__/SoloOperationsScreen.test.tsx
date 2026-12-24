@@ -174,7 +174,7 @@ it.each(['playing', 'ended', null] as const)(
     ).toBeNull();
     expect(screen.queryByRole('button', { name: 'Assign Pilot' })).toBeNull();
     expect(
-      screen.getByRole('region', { name: 'Mission history' }),
+      screen.getByRole('region', { name: 'Mission History' }),
     ).toHaveTextContent('First contact');
     if (kind) {
       await user.click(
@@ -224,10 +224,10 @@ it('opens the campaign roster and history, proposes a subset, then launches the 
     screen.getByRole('region', { name: 'Roster and Readiness' }),
   ).toHaveTextContent('Jay');
   expect(screen.getByTestId('campaign-balance')).toHaveTextContent(
-    '25,000 C-Bills',
+    '25,000 C-bills',
   );
   expect(
-    screen.getByRole('region', { name: 'Mission history' }),
+    screen.getByRole('region', { name: 'Mission History' }),
   ).toHaveTextContent('First contact');
   await user.click(button('Review Deployment'));
   expect(command(1)).toMatchObject({
@@ -432,7 +432,7 @@ it('refreshes a stale pilot proposal without resubmitting it against a changed r
   await waitFor(() => expect(request).toHaveBeenCalledTimes(3));
   expect(request.mock.calls[2][1].method).toBe('GET');
   expect(screen.getByTestId('campaign-balance')).toHaveTextContent(
-    '23,456 C-Bills',
+    '23,456 C-bills',
   );
   // The reloaded desk has no free pilot: the reason stands, no control does.
   expect(

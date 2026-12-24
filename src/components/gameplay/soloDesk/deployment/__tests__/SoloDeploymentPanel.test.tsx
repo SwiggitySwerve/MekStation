@@ -161,9 +161,9 @@ describe('SoloDeploymentPanel — preparing an operation', () => {
       within(form).getByRole('radio', { name: /Border Raid/ }),
     ).toBeChecked();
     const terms = within(form).getByRole('region', { name: 'Offered Terms' });
-    expect(terms).toHaveTextContent('1,200,000 C-Bills');
-    expect(terms).toHaveTextContent('400,000 C-Bills');
-    expect(terms).toHaveTextContent('150,000 C-Bills');
+    expect(terms).toHaveTextContent('1,200,000 C-bills');
+    expect(terms).toHaveTextContent('400,000 C-bills');
+    expect(terms).toHaveTextContent('150,000 C-bills');
     expect(terms).toHaveTextContent('40%');
 
     expect(within(form).getByRole('combobox', { name: 'Force' })).toHaveValue(

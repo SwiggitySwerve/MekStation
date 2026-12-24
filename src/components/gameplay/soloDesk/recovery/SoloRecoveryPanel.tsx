@@ -17,7 +17,7 @@ import type { ISoloOperationDesk } from '@/types/campaign/SoloOperations';
 
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { Button, Notice, Select } from '@/components/ui';
-import { formatCostFull } from '@/utils/formatting/gameValueFormatters';
+import { formatCBills } from '@/types/campaign/Money';
 
 import {
   dayOf,
@@ -92,7 +92,7 @@ export function SoloRecoveryPanel({
 
   const message =
     outcome?.kind === 'done'
-      ? `${outcome.title} complete. Date ${dayOf(desk.currentDate)} · balance ${formatCostFull(desk.balance)}.`
+      ? `${outcome.title} complete. Date ${dayOf(desk.currentDate)} · balance ${formatCBills(desk.balance)}.`
       : outcome?.kind === 'unconfirmed' && selected
         ? 'Order not confirmed. It may already be saved. Retry this order safely or reload to check the date and balance.'
         : '';

@@ -12,7 +12,7 @@ import { CampaignFactList } from '@/components/campaign/CampaignFactList';
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { readinessStatusVariant } from '@/components/campaign/missionLaunchReadinessPanel';
 import { Badge } from '@/components/ui';
-import { formatCostFull } from '@/utils/formatting/gameValueFormatters';
+import { formatCBills } from '@/types/campaign/Money';
 
 import {
   pilotNameFor,
@@ -44,7 +44,7 @@ export function SoloRecoveryReview({
     ...(quote.upkeep > 0
       ? [{ label: 'Pay and upkeep', value: costLabel(quote.upkeep) }]
       : []),
-    { label: 'Balance after', value: formatCostFull(quote.balanceAfter) },
+    { label: 'Balance after', value: formatCBills(quote.balanceAfter) },
     { label: 'Time', value: daysLabel(quote.days) },
     {
       label: 'Date',

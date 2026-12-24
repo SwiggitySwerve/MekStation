@@ -302,7 +302,7 @@ async function journey(page: Page, desk: IDesk) {
     updated = (await command(next, 'AssignPilot', 'Assign Pilot')).desk;
     expect(updated.units[0].unit.pilotId).toBe(desk.pilots[2].pilotId);
   }
-  const recordedMission = summary(next, 'Mission history')
+  const recordedMission = summary(next, 'Mission History')
     .getByRole('listitem')
     .filter({ has: next.getByRole('button', { name: /Replay / }) })
     .first();

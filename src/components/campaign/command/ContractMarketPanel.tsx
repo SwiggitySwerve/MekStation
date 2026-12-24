@@ -239,6 +239,7 @@ export function ContractMarketPanel({
         action={
           campaignHref && (
             <Link
+              prefetch={false}
               href={`${campaignHref}/options`}
               className={buttonClasses('primary')}
             >
@@ -257,7 +258,11 @@ export function ContractMarketPanel({
         message="New offers come each month. Advance the campaign to the next month."
         action={
           campaignHref && (
-            <Link href={campaignHref} className={buttonClasses('primary')}>
+            <Link
+              prefetch={false}
+              href={campaignHref}
+              className={buttonClasses('primary')}
+            >
               Go to the Dashboard
             </Link>
           )

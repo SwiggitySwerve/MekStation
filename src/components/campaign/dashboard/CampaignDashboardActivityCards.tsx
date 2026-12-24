@@ -75,6 +75,7 @@ export function OperationsQueueCard({
               }
             >
               <Link
+                prefetch={false}
                 href={item.href}
                 data-testid={`operations-queue-link-${item.id}`}
                 className="mt-1 inline-block text-[13px] text-sky-400 hover:text-sky-200"

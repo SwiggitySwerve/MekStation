@@ -49,6 +49,7 @@ export function ActivityLogCard({
       headerNoteTestId="activity-log-source-label"
       footer={
         <Link
+          prefetch={false}
           href={`/gameplay/campaigns/${campaignId}/log`}
           className="text-xs text-sky-400 hover:text-sky-200"
         >

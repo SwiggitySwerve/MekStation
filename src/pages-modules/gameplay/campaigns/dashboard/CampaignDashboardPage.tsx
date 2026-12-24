@@ -385,7 +385,9 @@ export default function CampaignDashboardPage(): React.ReactElement {
       campaignId={campaign.id}
       coopMode={campaign.coopSession?.mode}
       matchId={getCoopMatchId(campaign.coopSession)}
-    />
+    >
+      {!campaign.coopSession && <CoopSessionControls />}
+    </CampaignSharePanelConnected>
   );
 
   return (
@@ -511,12 +513,7 @@ export default function CampaignDashboardPage(): React.ReactElement {
         onResynced={() => setResyncs((count) => count + 1)}
       />
 
-      {!campaign.coopSession && (
-        <>
-          {sharePanel}
-          <CoopSessionControls />
-        </>
-      )}
+      {!campaign.coopSession && sharePanel}
 
       <Notice className="my-4" data-testid="delete-campaign-error">
         {deleteError}

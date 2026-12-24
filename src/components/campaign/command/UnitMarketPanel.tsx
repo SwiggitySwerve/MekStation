@@ -93,6 +93,7 @@ export function UnitMarketPanel({
             action={
               campaignHref && (
                 <Link
+                  prefetch={false}
                   href={marketOpen ? campaignHref : `${campaignHref}/options`}
                   className={buttonClasses('secondary')}
                 >

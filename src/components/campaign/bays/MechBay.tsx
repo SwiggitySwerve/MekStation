@@ -192,6 +192,7 @@ function MechBayRow({
             </Button>
           ) : null}
           <Link
+            prefetch={false}
             href={`/gameplay/campaigns/${campaignId}/repair-bay?unit=${encodeURIComponent(unit.unitId)}`}
             className={buttonClasses('secondary')}
             data-testid={`mech-bay-drilldown-${unit.unitId}`}
@@ -286,6 +287,7 @@ export function MechBay({
         message="The units of this campaign stand here, with what each needs before it can fight."
         action={
           <Link
+            prefetch={false}
             href={`/gameplay/campaigns/${campaignId}/unit-market`}
             className={buttonClasses('primary')}
           >

@@ -64,7 +64,7 @@ function SalvageRow({ item, onDecide }: SalvageRowProps): React.ReactElement {
       facts={
         <>
           <CampaignFact
-            icon="money"
+            icon="c-bills"
             word="Value"
             data-testid={`salvage-value-${item.partId}`}
           >
@@ -146,6 +146,7 @@ export function SalvageAcceptancePanel({
         action={
           campaignId && (
             <Link
+              prefetch={false}
               href={`/gameplay/campaigns/${campaignId}/missions`}
               className={buttonClasses('secondary')}
             >

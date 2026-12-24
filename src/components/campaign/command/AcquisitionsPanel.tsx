@@ -115,7 +115,7 @@ function AcquisitionRequestRow({
           <span>Availability {request.availability}</span>
           <span>Attempts {request.attempts}</span>
           {request.price ? (
-            <CampaignFact icon="money" word="Paid">
+            <CampaignFact icon="c-bills" word="Paid">
               {formatCBills(request.price)}
             </CampaignFact>
           ) : null}

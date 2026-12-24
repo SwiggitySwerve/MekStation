@@ -261,6 +261,7 @@ export function RepairBay({
         action={
           campaignId && (
             <Link
+              prefetch={false}
               href={`/gameplay/campaigns/${campaignId}/missions`}
               className={buttonClasses('secondary')}
             >

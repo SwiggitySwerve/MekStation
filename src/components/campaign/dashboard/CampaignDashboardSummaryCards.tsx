@@ -65,6 +65,7 @@ export function ForceCounts({
       {counts.map(({ id, page, icon, word, count }) => (
         <li key={id}>
           <Link
+            prefetch={false}
             data-testid={`force-snapshot-${id}`}
             href={`/gameplay/campaigns/${campaignId}/${page}`}
             className="inline-flex items-center gap-1.5 text-sky-400 hover:text-sky-200 pointer-coarse:min-h-11"
@@ -117,6 +118,7 @@ export function ActiveContractCard({
       data-testid="dashboard-card-active-contract"
       footer={
         <Link
+          prefetch={false}
           href={`/gameplay/campaigns/${campaignId}/missions`}
           className="text-sky-400 hover:text-sky-200"
         >
@@ -188,6 +190,7 @@ export function FinancesCard({
       data-testid="dashboard-card-finances"
       footer={
         <Link
+          prefetch={false}
           href={`/gameplay/campaigns/${campaignId}/finances`}
           className="text-sky-400 hover:text-sky-200"
         >

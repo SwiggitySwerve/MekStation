@@ -131,10 +131,6 @@ export function MissionCard({
               {contract.employerId}
             </CampaignFact>
             <span>Target: {contract.targetId}</span>
-            <CampaignFact icon="money" word="Base Payment">
-              {contract.paymentTerms.basePayment.format()}
-            </CampaignFact>
-            <span>Salvage Rights: {contractSalvageShare(contract)}</span>
           </>
         )}
         {mission.systemId && (
@@ -152,6 +148,23 @@ export function MissionCard({
       <CampaignFactList
         className="mt-2 sm:grid-cols-2"
         facts={[
+          ...(contract
+            ? [
+                {
+                  label: 'Base Payment',
+                  value: (
+                    <>
+                      <AppIcon name="c-bills" size="inline" />{' '}
+                      {contract.paymentTerms.basePayment.format()}
+                    </>
+                  ),
+                },
+                {
+                  label: 'Salvage Rights',
+                  value: contractSalvageShare(contract),
+                },
+              ]
+            : []),
           ...(contract && inertReason === null
             ? [...contractTermFacts(contract), ...contractProgress(contract)]
             : []),
@@ -179,6 +192,7 @@ export function MissionCard({
           {contract && <EndContractButton contract={contract} />}
           {openBattles(mission).length === 0 && (
             <Link
+              prefetch={false}
               className={buttonClasses(next ? 'primary' : 'secondary')}
               href={`/gameplay/campaigns/${encodeURIComponent(
                 campaignId,
@@ -244,6 +258,7 @@ export default function MissionsPage(): React.ReactElement {
           message="A contract from the market brings the first mission."
           action={
             <Link
+              prefetch={false}
               className={buttonClasses('primary')}
               href={`/gameplay/campaigns/${encodeURIComponent(campaign.id)}/contract-market`}
             >

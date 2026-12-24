@@ -281,7 +281,7 @@ export async function checkSettledDesk(
       checkOutstandingWork(after, now);
     } else expect(now.condition).toEqual(original.condition);
   }
-  await expect(summary(page, 'Mission history')).toContainText('Salvage value');
+  await expect(summary(page, 'Mission History')).toContainText('Salvage value');
   await expect(page.getByTestId('campaign-balance')).toContainText(
     after.balance.toLocaleString('en-US'),
   );

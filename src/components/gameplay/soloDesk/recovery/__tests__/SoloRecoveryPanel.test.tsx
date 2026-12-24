@@ -89,9 +89,9 @@ describe('SoloRecoveryPanel', () => {
     await choose(SERVICE_ID);
     const details = screen.getByTestId('recovery-details');
     expect(within(details).getByText('Restore 12 armor points')).toBeVisible();
-    expect(within(details).getByText('18,500 C-Bills')).toBeVisible();
-    expect(within(details).getByText('900 C-Bills')).toBeVisible();
-    expect(within(details).getByText('980,600 C-Bills')).toBeVisible();
+    expect(within(details).getByText('18,500 C-bills')).toBeVisible();
+    expect(within(details).getByText('900 C-bills')).toBeVisible();
+    expect(within(details).getByText('980,600 C-bills')).toBeVisible();
     expect(within(details).getByText('3 days')).toBeVisible();
     expect(within(details).getByText('3025-02-02 → 3025-02-05')).toBeVisible();
     expect(
@@ -99,7 +99,7 @@ describe('SoloRecoveryPanel', () => {
     ).toBeVisible();
     const armor = within(details).getByTestId('recovery-stock-armor-pt');
     expect(armor).toHaveTextContent('Use 4 of 4 on hand');
-    expect(armor).toHaveTextContent('Buy 8 · 1,600 C-Bills');
+    expect(armor).toHaveTextContent('Buy 8 · 1,600 C-bills');
     expect(
       within(details).getByTestId('recovery-stock-ac20-ammo'),
     ).toHaveTextContent('Use 1 of 2 on hand · No purchase');
@@ -108,7 +108,7 @@ describe('SoloRecoveryPanel', () => {
     expect(readiness).toHaveTextContent('Ready');
     expect(readiness).toHaveTextContent('Armor and ammo full');
     const confirm = screen.getByTestId('confirm-recovery');
-    expect(confirm).toHaveAccessibleName('Pay 18,500 C-Bills and spend 3 days');
+    expect(confirm).toHaveAccessibleName('Pay 18,500 C-bills and spend 3 days');
     expect(onRecover).not.toHaveBeenCalled();
     await userEvent.click(confirm);
     expect(onRecover).toHaveBeenCalledTimes(1);
@@ -246,7 +246,7 @@ describe('SoloRecoveryPanel', () => {
     expect(outcome).toHaveAttribute('role', 'status');
     expect(outcome).toHaveTextContent('Full service: Atlas AS7-D complete');
     expect(outcome).toHaveTextContent('3025-02-05');
-    expect(outcome).toHaveTextContent('980,600 C-Bills');
+    expect(outcome).toHaveTextContent('980,600 C-bills');
     expect(choice()).toHaveValue('');
     expect(choice()).toHaveFocus();
     expect(screen.queryByTestId('confirm-recovery')).not.toBeInTheDocument();

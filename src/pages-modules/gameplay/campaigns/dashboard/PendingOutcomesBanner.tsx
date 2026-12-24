@@ -78,6 +78,7 @@ export function PendingOutcomesBanner({
           return (
             <li key={outcome.matchId}>
               <Link
+                prefetch={false}
                 href={`/gameplay/games/${outcome.matchId}/review`}
                 className={`inline-flex min-h-[32px] items-center rounded-md px-3 py-1.5 text-xs font-medium ${
                   isError

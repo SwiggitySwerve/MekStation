@@ -45,6 +45,8 @@ export interface CampaignSharePanelProps {
    * there is no source instance to hand access to.
    */
   readonly legacyUnadopted?: boolean;
+  /** The control that opens the campaign to other players. */
+  readonly children?: React.ReactNode;
 }
 
 /** Renders one grant row: who holds it, at what scope, and its state. */
@@ -104,6 +106,7 @@ export function CampaignSharePanel(
     onRevoke = () => {
       /* caller wires the mutation */
     },
+    children,
   } = props;
 
   // Checked before authority, because a legacy copy has none. Saying so
@@ -116,11 +119,12 @@ export function CampaignSharePanel(
           This campaign is a legacy copy stored only in this browser. Adopt it
           onto this server to share it with other players.
         </Notice>
+        {children}
       </section>
     );
   }
 
-  if (authority === null) return null;
+  if (authority === null) return <>{children}</>;
 
   if (authority.role === 'replica') {
     return (
@@ -129,6 +133,7 @@ export function CampaignSharePanel(
           This is a shared copy of a campaign hosted elsewhere. Sharing and
           revoking are done by the campaign owner.
         </Notice>
+        {children}
       </section>
     );
   }
@@ -152,6 +157,7 @@ export function CampaignSharePanel(
           {grants.map((grant) => grantRow(grant, onRevoke))}
         </ul>
       )}
+      {children}
     </CampaignPanel>
   );
 }

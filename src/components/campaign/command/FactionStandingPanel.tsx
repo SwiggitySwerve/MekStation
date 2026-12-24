@@ -136,6 +136,7 @@ export function FactionStandingPanel({
         message="Turn it on to see how each faction regards your company."
         action={
           <Link
+            prefetch={false}
             href={`/gameplay/campaigns/${campaign.id}/options`}
             className={buttonClasses('primary')}
           >
@@ -157,6 +158,7 @@ export function FactionStandingPanel({
         message="Standing changes when a contract ends."
         action={
           <Link
+            prefetch={false}
             href={`/gameplay/campaigns/${campaign.id}/missions`}
             className={buttonClasses('primary')}
           >
