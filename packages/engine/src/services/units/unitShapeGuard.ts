@@ -22,7 +22,8 @@
  *   is not adapted as the wrong kind.
  * - `tonnage`: `adaptUnitFromData` defaults an absent value to 50 but not a
  *   wrong-typed one, and `forceSummaryBuilder` / `UnitHydrationMovement` read
- *   it directly. Infantry files carry none, so absent is allowed.
+ *   it directly. Infantry files carry none, so absent is allowed. A gun
+ *   emplacement has no weight in MegaMek, so its tonnage is exactly 0.
  *
  * Display-only fields (`chassis`, `model`, `variant`) are not checked: no
  * reader needs them to adapt a unit, and the contract in CI covers them.
@@ -64,13 +65,17 @@ export function assertUnitShape(
       'unitType',
       `Unit type ${show(unit.unitType)} does not belong to family ${expected.family}`,
     );
+  const weightless = expected.family === 'gunemplacements';
   if (
     unit.tonnage !== undefined &&
-    !(typeof unit.tonnage === 'number' && unit.tonnage > 0)
+    !(
+      typeof unit.tonnage === 'number' &&
+      (weightless ? unit.tonnage === 0 : unit.tonnage > 0)
+    )
   )
     fail(
       'tonnage',
-      `Expected a positive number, received ${show(unit.tonnage)}`,
+      `Expected ${weightless ? '0' : 'a positive number'}, received ${show(unit.tonnage)}`,
     );
 }
 

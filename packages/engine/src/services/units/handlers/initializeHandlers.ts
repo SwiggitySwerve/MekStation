@@ -12,6 +12,7 @@ import { createAerospaceHandler } from './AerospaceUnitHandler';
 import { createBattleArmorHandler } from './BattleArmorUnitHandler';
 import { createConventionalFighterHandler } from './ConventionalFighterUnitHandler';
 import { createDropShipHandler } from './DropShipUnitHandler';
+import { createGunEmplacementHandler } from './GunEmplacementUnitHandler';
 import { createInfantryHandler } from './InfantryUnitHandler';
 import { createJumpShipHandler } from './JumpShipUnitHandler';
 import { createProtoMechHandler } from './ProtoMechUnitHandler';
@@ -55,6 +56,9 @@ export function initializeUnitTypeHandlers(): void {
   registry.register(createBattleArmorHandler());
   registry.register(createInfantryHandler());
   registry.register(createProtoMechHandler());
+
+  // Gun emplacements
+  registry.register(createGunEmplacementHandler());
 
   // Capital ships
   registry.register(createDropShipHandler());

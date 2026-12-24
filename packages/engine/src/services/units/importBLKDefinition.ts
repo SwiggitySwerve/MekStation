@@ -5,6 +5,7 @@ import type {
   ISmallCraft,
 } from '@/types/unit/AerospaceInterfaces';
 import type { IBaseUnit } from '@/types/unit/BaseUnitInterfaces';
+import type { IGunEmplacement } from '@/types/unit/GunEmplacementInterfaces';
 import type {
   IBattleArmor,
   IInfantry,
@@ -33,6 +34,7 @@ import { getUnitSourceTechnology } from './handlers/blkUnitTechnology';
 import { createConventionalFighterHandler } from './handlers/ConventionalFighterUnitHandler';
 import { createDropShipHandler } from './handlers/DropShipUnitHandler';
 import { FixedWingSupportUnitHandler } from './handlers/FixedWingSupportUnitHandler';
+import { createGunEmplacementHandler } from './handlers/GunEmplacementUnitHandler';
 import { createInfantryHandler } from './handlers/InfantryUnitHandler';
 import { createJumpShipHandler } from './handlers/JumpShipUnitHandler';
 import { createProtoMechHandler } from './handlers/ProtoMechUnitHandler';
@@ -67,7 +69,8 @@ type SupportedBlkUnit =
   | IAerospace
   | IConventionalFighter
   | ISmallCraft
-  | CapitalBlkUnit;
+  | CapitalBlkUnit
+  | IGunEmplacement;
 
 function projectSupportedBlkUnit(
   document: IBlkDocument,
@@ -77,6 +80,11 @@ function projectSupportedBlkUnit(
   readonly fields: Record<string, unknown>;
 } {
   switch (unit.unitType) {
+    case UnitType.GUN_EMPLACEMENT:
+      return {
+        family: 'gunemplacements',
+        fields: { isTurret: unit.isTurret, equipment: unit.equipment },
+      };
     case UnitType.BATTLE_ARMOR:
       return {
         family: 'battlearmor',
@@ -146,6 +154,8 @@ function parseWithDiagnostics<T extends IBaseUnit>(
 
 function parseSupportedDocument(document: IBlkDocument) {
   switch (document.mappedUnitType) {
+    case UnitType.GUN_EMPLACEMENT:
+      return parseWithDiagnostics(document, createGunEmplacementHandler());
     case UnitType.INFANTRY:
       return parseWithDiagnostics(document, createInfantryHandler());
     case UnitType.BATTLE_ARMOR:
@@ -192,7 +202,7 @@ function unsupportedBlkTypeMessage(document: IBlkDocument): string {
     case UnitType.INDUSTRIALMECH:
       return `${refused} Mek designs use MTF files; choose the unit's .mtf file.`;
     default:
-      return `${refused} BLK import accepts ProtoMechs, combat and support vehicles, VTOLs, aerospace and conventional fighters, small craft, DropShips, JumpShips, WarShips, Space Stations, Battle Armor and infantry.`;
+      return `${refused} BLK import accepts ProtoMechs, combat and support vehicles, VTOLs, aerospace and conventional fighters, small craft, DropShips, JumpShips, WarShips, Space Stations, Battle Armor, infantry and gun emplacements.`;
   }
 }
 

@@ -76,6 +76,7 @@ const SOURCE_TYPES: Record<UnitFamily, Record<string, number>> = {
   battlearmor: { BattleArmor: 1188 },
   infantry: { Infantry: 1820 },
   protomechs: { ProtoMech: 86 },
+  gunemplacements: { 'Gun Emplacement': 1035 },
 };
 // Owner ruling 2026-11-02: regenerate every pinned Mek, removing stale designs.
 const EXPECTED_TYPES = SOURCE_TYPES;
@@ -162,6 +163,7 @@ export function testCatalog(
         const unresolved = new Set<string>();
         const failures: string[] = [];
         let opened = 0;
+        let refused = 0;
         for (const row of index.units) {
           const unit = read<CatalogUnit>(path.join(directory, row.path));
           const type = row.unitType ?? 'BattleMech';
@@ -197,6 +199,16 @@ export function testCatalog(
               },
             });
             const [tab] = useTabManagerStore.getState().tabs;
+            if (family === 'gunemplacements') {
+              // No editor and no view of its own: opening is refused in words.
+              expect(tab).toBeUndefined();
+              expect(toasts[0]?.variant).toBe('error');
+              expect(toasts[0]?.message).toContain(
+                'cannot be opened in the editor',
+              );
+              refused += 1;
+              continue;
+            }
             expect(tab).toBeDefined();
             expect(navigateToTab).toHaveBeenCalledWith(tab.id);
             expect(toasts[0]?.variant).toBe('success');
@@ -225,7 +237,8 @@ export function testCatalog(
           }
         }
         clearSessions();
-        const allowed: readonly string[] = unresolvedAllowlist[family];
+        const allowed: readonly string[] =
+          family === 'gunemplacements' ? [] : unresolvedAllowlist[family];
         const unexpected = [...unresolved]
           .filter((id) => !allowed.includes(id))
           .sort();
@@ -255,7 +268,10 @@ export function testCatalog(
             JSON.stringify(report, null, 2),
           );
         expect(failures).toEqual([]);
-        expect(opened).toBe(selected.length);
+        expect(opened + refused).toBe(selected.length);
+        expect(refused).toBe(
+          family === 'gunemplacements' ? selected.length : 0,
+        );
         expect(indexTypes).toEqual(expected);
         expect(definitionTypes).toEqual(expected);
         expect({

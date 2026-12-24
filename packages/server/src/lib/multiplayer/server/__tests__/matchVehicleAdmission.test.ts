@@ -1,5 +1,13 @@
 import { assertMatchVehiclesCanBattle } from '../matchVehicleAdmission';
 
+it('refuses a hosted battle with a gun emplacement and says why', async () => {
+  await expect(
+    assertMatchVehiclesCanBattle([
+      { unitId: 'u1', unitRef: 'gunemplacements:x', side: 'player' },
+    ]),
+  ).rejects.toThrow(/Gun emplacements cannot fight yet/);
+});
+
 it.each(['infantry:foot-platoon-rifle', 'battlearmor:any-squad'])(
   'refuses a hosted battle with %s and says why',
   async (unitRef) => {

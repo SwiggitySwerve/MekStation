@@ -57,6 +57,8 @@ export function getCompendiumDetailPresentation(
         ].filter(({ value }) => value !== undefined),
       };
     }
+    case 'gunemplacements':
+      return { armor, movementStats: [] };
   }
   const exhaustive: never = family;
   throw new Error(`Unsupported unit family: ${exhaustive}`);

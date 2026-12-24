@@ -8,14 +8,14 @@ import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitS
 import { readServerCustomCombatDefinition } from '@/services/units/serverCustomCombatDefinition';
 import { isCustomCombatReference } from '@/types/contracts/CustomCombatSnapshot';
 import {
-  assertNoSmallUnit,
+  assertFamilyCanBattle,
   assertVehicleCanBattle,
 } from '@/types/unit/CombatUnitFamily';
 import { parseUnitReference } from '@/types/unit/UnitIndex';
 
 /**
  * Throws `UnsupportedBattleUnitError` for a vehicle no battle can use and for
- * infantry, which hosted battles cannot use yet, so the player hears it before the match exists. A reference that names no unit is
+ * infantry and gun emplacements, which hosted battles cannot use yet, so the player hears it before the match exists. A reference that names no unit is
  * left to the host, which reports it when it builds the battle.
  */
 export async function assertMatchVehiclesCanBattle(
@@ -23,7 +23,7 @@ export async function assertMatchVehiclesCanBattle(
 ): Promise<void> {
   for (const { unitRef, name } of entries) {
     const { id, family } = parseUnitReference(unitRef);
-    assertNoSmallUnit(name ?? unitRef, 'hosted', family);
+    assertFamilyCanBattle(name ?? unitRef, 'hosted', family);
     if (family !== 'vehicles') continue;
     if (isCustomCombatReference(unitRef)) {
       const adapted = await adaptUnit(

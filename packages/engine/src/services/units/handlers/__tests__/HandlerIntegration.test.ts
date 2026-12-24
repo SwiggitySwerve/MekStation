@@ -2,7 +2,7 @@
  * Handler Integration Tests
  *
  * Tests the full handler registration and parsing flow across all unit types.
- * Validates that all 13 handlers work correctly with the UnitTypeRegistry.
+ * Validates that all 14 handlers work correctly with the UnitTypeRegistry.
  */
 
 import { IBlkDocument } from '@/types/formats/BlkFormat';
@@ -56,12 +56,12 @@ describe('Handler Integration', () => {
   // ==========================================================================
 
   describe('handler registration', () => {
-    it('should register all 13 handlers', () => {
+    it('should register all 14 handlers', () => {
       initializeUnitTypeHandlers();
       const registry = getUnitTypeRegistry();
       const registeredTypes = registry.getRegisteredTypes();
 
-      expect(registeredTypes.length).toBe(13);
+      expect(registeredTypes.length).toBe(14);
     });
 
     it('should register vehicle handlers', () => {

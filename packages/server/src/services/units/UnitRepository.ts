@@ -92,7 +92,7 @@ export class UnitRepository implements IUnitRepository {
       return {
         success: false,
         error: {
-          message: 'Capital ship records are read-only.',
+          message: 'Capital ship and gun emplacement records are read-only.',
           errorCode: UnitErrorCode.READ_ONLY,
         },
       };

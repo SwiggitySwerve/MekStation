@@ -240,6 +240,7 @@ const UNIT_TYPE_NAMES: Record<UnitType, string> = {
   [UnitType.INFANTRY]: 'Infantry',
   [UnitType.BATTLE_ARMOR]: 'Battle Armor',
   [UnitType.SUPPORT_VEHICLE]: 'Support Vehicle',
+  [UnitType.GUN_EMPLACEMENT]: 'Gun Emplacement',
 };
 
 // =============================================================================

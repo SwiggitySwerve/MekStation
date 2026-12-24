@@ -42,6 +42,7 @@ export enum UnitType {
   INFANTRY = 'Infantry',
   BATTLE_ARMOR = 'Battle Armor',
   SUPPORT_VEHICLE = 'Support Vehicle',
+  GUN_EMPLACEMENT = 'Gun Emplacement',
 }
 
 /**

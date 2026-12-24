@@ -178,6 +178,7 @@ const UNIT_TYPE_CATEGORY_MAP: Record<UnitType, UnitCategory> = {
   [UnitType.SPACE_STATION]: UnitCategory.AEROSPACE,
   [UnitType.INFANTRY]: UnitCategory.PERSONNEL,
   [UnitType.BATTLE_ARMOR]: UnitCategory.PERSONNEL,
+  [UnitType.GUN_EMPLACEMENT]: UnitCategory.VEHICLE,
 };
 
 /**

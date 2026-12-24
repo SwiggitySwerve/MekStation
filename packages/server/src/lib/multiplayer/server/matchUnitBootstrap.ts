@@ -49,7 +49,7 @@ import {
 } from '@/types/gameplay/ReplayFidelityVersion';
 import { seatLayoutSpec } from '@/types/multiplayer/Lobby';
 import {
-  assertNoSmallUnit,
+  assertFamilyCanBattle,
   assertVehicleCanBattle,
 } from '@/types/unit/CombatUnitFamily';
 import { parseUnitReference } from '@/types/unit/UnitIndex';
@@ -200,7 +200,7 @@ async function adaptBootstrapUnit(
   if (!adapted) {
     throw new MatchUnitReferenceError(entry.unitRef);
   }
-  assertNoSmallUnit(
+  assertFamilyCanBattle(
     entry.name ?? entry.unitRef,
     'hosted',
     parseUnitReference(entry.unitRef).family,

@@ -17,6 +17,7 @@ export const UNIT_FAMILIES = [
   'battlearmor',
   'infantry',
   'protomechs',
+  'gunemplacements',
 ] as const;
 export type UnitFamily = (typeof UNIT_FAMILIES)[number];
 export interface UnitLookupOptions {

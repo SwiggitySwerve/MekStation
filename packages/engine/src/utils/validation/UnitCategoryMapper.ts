@@ -21,6 +21,7 @@ const UNIT_TYPE_TO_CATEGORY: ReadonlyMap<UnitType, UnitCategory> = new Map([
   [UnitType.VEHICLE, UnitCategory.VEHICLE],
   [UnitType.VTOL, UnitCategory.VEHICLE],
   [UnitType.SUPPORT_VEHICLE, UnitCategory.VEHICLE],
+  [UnitType.GUN_EMPLACEMENT, UnitCategory.VEHICLE],
 
   // Aerospace category
   [UnitType.AEROSPACE, UnitCategory.AEROSPACE],
@@ -52,7 +53,12 @@ const CATEGORY_TO_UNIT_TYPES: ReadonlyMap<UnitCategory, readonly UnitType[]> =
     ],
     [
       UnitCategory.VEHICLE,
-      [UnitType.VEHICLE, UnitType.VTOL, UnitType.SUPPORT_VEHICLE],
+      [
+        UnitType.VEHICLE,
+        UnitType.VTOL,
+        UnitType.SUPPORT_VEHICLE,
+        UnitType.GUN_EMPLACEMENT,
+      ],
     ],
     [
       UnitCategory.AEROSPACE,

@@ -511,3 +511,13 @@ it('refuses a platoon in a campaign battle and says why', () => {
     ) as string,
   });
 });
+
+it('refuses a gun emplacement in a campaign battle and says why', () => {
+  const verdict = verifyAssignedCombatDesign('gunemplacements:calliope', {
+    kind: 'bound',
+    unitSource: 'canonical',
+    digest: 'c'.repeat(64),
+    design: { ...platoon, variant: platoon.model, tonnage: 0 },
+  });
+  expect(verdict).toMatchObject({ kind: 'refused' });
+});

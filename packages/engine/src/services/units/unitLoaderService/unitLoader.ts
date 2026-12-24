@@ -184,7 +184,7 @@ export class UnitLoaderService {
     if (store === null) {
       return {
         success: false,
-        error: `The BattleMech editor cannot load ${loaded.definition.unitType} definitions`,
+        error: `${loaded.definition.unitType} units have no editor. You can view them on their unit page.`,
         errorCode: 'unsupported-store-family',
       };
     }

@@ -52,6 +52,7 @@ export const UNIT_DEFINITION_FAMILIES = {
   },
   infantry: { unitTypes: [UnitType.INFANTRY], store: 'infantry' },
   protomechs: { unitTypes: [UnitType.PROTOMECH], store: 'protomech' },
+  gunemplacements: { unitTypes: [UnitType.GUN_EMPLACEMENT], store: null },
 } as const satisfies Record<
   UnitFamily,
   {
@@ -106,19 +107,24 @@ export function isDefinitionForFamily<F extends UnitFamily>(
   return types.includes(definition.unitType);
 }
 
-/** Capital definitions may be imported and viewed, but never construction-edited. */
+/** Families that may be imported and viewed, but never construction-edited. */
+const READ_ONLY_FAMILIES = ['capital', 'gunemplacements'] as const;
+
+/** True for a definition of a family with no construction editor. */
 export function isReadOnlyUnitDefinition(definition: unknown): boolean {
   if (!definition || typeof definition !== 'object') return false;
   const { family, unitType } = definition as {
     family?: unknown;
     unitType?: unknown;
   };
-  const capitalTypes: readonly string[] =
-    UNIT_DEFINITION_FAMILIES.capital.unitTypes;
-  return (
-    family === 'capital' ||
-    (typeof unitType === 'string' && capitalTypes.includes(unitType))
-  );
+  return READ_ONLY_FAMILIES.some((readOnly) => {
+    const types: readonly string[] =
+      UNIT_DEFINITION_FAMILIES[readOnly].unitTypes;
+    return (
+      family === readOnly ||
+      (typeof unitType === 'string' && types.includes(unitType))
+    );
+  });
 }
 
 export interface IUnitDefinitionReader {
