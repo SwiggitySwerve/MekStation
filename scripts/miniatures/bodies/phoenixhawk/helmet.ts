@@ -1,34 +1,45 @@
 import type { AddPart, Vec3 } from '../mesh';
 
-import { loft, sym, X, Z } from '../sculpt';
+import { at, loft, sym, tile, X, Z } from '../sculpt';
 import { beam, facePart, mx, zdrum } from '../shapes';
 import { lathe } from '../solids';
 import { armour } from './armour';
 
+/** Height of the brow edge, dropping from the ears to the peak. */
+const rim = (y: number): number => 83.55 + (16.4 - y) * 0.235;
+
 // The crown section runs front to back. The middle band stays flat across X.
-// [Y, half breadth, height at the canopy, height at the crest]
-const profile = [
+// [Y, half breadth, height at the edge, height at the crest]
+type Row = readonly [number, number, number, number];
+const SPLIT = 6.1;
+const rear: readonly Row[] = [
   [-1.96, 2.36, 83.25, 85.3],
   [-0.58, 4.52, 83.25, 88.1],
   [1.96, 5.51, 83.64, 89.75],
   [4.35, 5.65, 83.91, 90.4],
-  [6.84, 5.58, 84.01, 90.23],
-  [9.53, 5.14, 84.27, 89.18],
-  [11.69, 4.36, 83.95, 87.58],
-  [13.25, 3.13, 83.69, 85.76],
-  [14.23, 1.93, 83.53, 84.08],
+  [SPLIT, 5.63, 84.01, 90.34],
+];
+const front: readonly Row[] = [
+  [SPLIT, 5.63, rim(SPLIT), 90.34],
+  [8.4, 5.42, rim(8.4), 89.74],
+  [10.6, 4.8, rim(10.6), 88.68],
+  [12.6, 3.72, rim(12.6), 87.36],
+  [14.4, 2.36, rim(14.4), 85.96],
+  [15.7, 1.22, rim(15.7), 84.8],
+  [16.4, 0.5, rim(16.4), 84.02],
 ];
 
-function crown(): Vec3[] {
+/** Points over some of the sections, standing `by` proud of them. */
+function crown(rows: readonly Row[], by = 0): Vec3[] {
   return sym(
-    profile.flatMap(([y, w, base, top]) => {
+    rows.flatMap(([y, w, base, top]) => {
       const strip = Math.min(w * 0.76, 1.35);
       return Array.from({ length: 7 }, (_, i): Vec3 => {
         const a = (i * Math.PI) / 12;
         return [
-          strip + (w - strip) * Math.cos(a),
+          strip + (w + by - strip) * Math.cos(a),
           y,
-          base + (top - base) * Math.sin(a),
+          base + (top + by - base) * Math.sin(a),
         ];
       });
     }),
@@ -44,8 +55,9 @@ export function helmet(part: AddPart): void {
         [1.65, 13.24, 76.8],
         [4.5, 8, 77.4],
         [4, 1.2, 78.8],
-        [1.9, 14.15, 79.55],
-        [5.15, 10.2, 80.53],
+        [1.45, 14.3, 79.2],
+        [2.95, 13.24, 79.42],
+        [5.15, 9.7, 80.2],
         [5, 2, 82.5],
       ]),
       { bevel: 0.17 },
@@ -55,21 +67,39 @@ export function helmet(part: AddPart): void {
     'hd-glass-canopy',
     armour(
       sym([
-        [1.82, 13.88, 79.27],
-        [4.83, 10.4, 80.15],
-        [4.9, 5.2, 80],
-        [1.78, 14.05, 83.6],
-        [5.2, 10.6, 84.55],
-        [5, 4.2, 85.3],
+        [1.3, 14.12, 79.3],
+        [2.72, 13.1, 79.55],
+        [4.95, 9.6, 80.2],
+        [4.95, 5.2, 80.1],
+        [1.15, 13.1, 84.6],
+        [2.6, 12.1, 84.85],
+        [4.92, 9.5, 85.35],
+        [4.55, 8.6, 85.3],
+        [4.3, 5.2, 84.9],
       ]),
       { bevel: 0.11 },
+    ),
+  );
+  // One sill wraps the foot of the glass, from ear to ear.
+  part(
+    'hd-sill',
+    armour(
+      sym(
+        [0, 0.42].flatMap((up): Vec3[] => [
+          [1.4, 14.3, 79.28 + up],
+          [2.88, 13.24, 79.5 + up],
+          [5.12, 9.6, 80.22 + up],
+          [5.05, 5.4, 80.3 + up],
+        ]),
+      ),
+      { bevel: 0.1 },
     ),
   );
   part(
     'hd-forelight',
     facePart(
-      [0, 13.52, 84.99],
-      [0, 0.89, 0.45],
+      [0, 15.62, 85.0],
+      [0, 0.97, 0.24],
       lathe(
         [
           [0, -0.6],
@@ -84,15 +114,45 @@ export function helmet(part: AddPart): void {
       ),
     ),
   );
-  const dome = crown();
+  const seams = {
+    cuts: [X(-1.48), X(1.48)],
+    gap: 0.2,
+    depth: 0.28,
+    bevel: 0.12,
+  };
+  part('hd-crown', armour(crown(rear), seams));
+  part('hd-brow', armour(crown(front), seams));
+  // The folded edge runs under the whole brow, ending in the peak.
   part(
-    'hd-crown',
-    armour(dome, {
-      cuts: [X(-1.48), X(1.48)],
-      gap: 0.2,
-      depth: 0.28,
-      bevel: 0.12,
+    'hd-brow-edge',
+    armour(
+      sym(
+        front.flatMap(([y, w, base]): Vec3[] => [
+          [w + 0.16, y + 0.1, base - 0.22],
+          [w + 0.16, y + 0.1, base + 0.3],
+        ]),
+      ),
+      { bevel: 0.1 },
+    ),
+  );
+  // Raised forehead plate, rounded off behind and narrowing to the peak.
+  part(
+    'hd-forehead',
+    armour(crown(front.slice(3), 0.2), {
+      keep: [
+        at([0, 15.9, 84.1], [0, -1.1, -3.4]),
+        ...[1, -1].flatMap((s) => [
+          at([1.95 * s, 0, 0], [s, 0, 0]),
+          at([1.95 * s, 13.6, 0], [0.8 * s, -0.6, 0]),
+          at([1.95 * s, 14.3, 0], [0.92 * s, 0.4, 0]),
+        ]),
+      ],
+      bevel: 0.14,
     }),
+  );
+  part(
+    'hd-hatch',
+    tile([0, 9.4, 89.24], [0, 0.42, 0.91], 1.7, 1.5, 0.22, 0.16),
   );
   part(
     'hd-nape',
@@ -113,11 +173,8 @@ export function helmet(part: AddPart): void {
         'hd-' + tag + name,
         beam(side(a), side(b), [width, depth], [width, depth], 0.09),
       );
-    bar('post', [1.83, 13.89, 79.37], [1.8, 14.02, 83.94], 0.46, 0.64);
-    bar('brace', [2.02, 13.72, 83.6], [4.95, 10.29, 80.59], 0.48, 0.61);
-    bar('sill', [1.72, 13.96, 79.5], [5.04, 10.28, 80.55], 0.38, 0.47);
-    bar('jamb', [4.93, 10.27, 80.35], [5.18, 10.33, 84.82], 0.54, 0.68);
-    bar('visor-edge', [1.65, 14.19, 83.5], [5.38, 10.67, 84.4], 0.45, 0.58);
+    bar('post', [2.74, 13.06, 79.5], [2.62, 12.18, 84.7], 0.34, 0.46);
+    bar('brace', [2.92, 12.28, 84.3], [5.06, 9.8, 80.6], 0.34, 0.5);
     const center = side([3.56, 5.93, 83.31]);
     const axis = side([1, 0, 0]);
     part(

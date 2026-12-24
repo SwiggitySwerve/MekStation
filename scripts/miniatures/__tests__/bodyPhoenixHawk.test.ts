@@ -18,7 +18,7 @@ describe('Phoenix Hawk body', () => {
     const entry = BODIES.phoenixhawk;
     expect(entry).toBeDefined();
     expect(print.sha256).toBe(
-      '2454adf4df6cec428531ed32ddae04e4984800344b53f663384ce1a507c55221',
+      '3b23fa2bcb1fae2531f572ed727231e109b017cb8a95b42ce1717204fbdffc9a',
     );
     expect(entry.inputs ?? []).toEqual([]);
     expect(select(/^WEAPON-/)).toHaveLength(0);
@@ -60,13 +60,32 @@ describe('Phoenix Hawk body', () => {
     const glass = select(/^hd-glass/);
     expect(glass.length).toBeGreaterThan(0);
     const fixtures = parts.filter((p) =>
-      /^hd-(aerial|forelight|hinge)/.test(p.name),
+      /^hd-(aerial|forelight|hinge|hatch|forehead)/.test(p.name),
     );
-    expect(fixtures).toHaveLength(7);
+    expect(fixtures).toHaveLength(9);
     const crossings = fixtures.filter(
       ({ mesh }) => attachedGroups([...glass, ...mesh]).length < 2,
     );
     expect(crossings.map((p) => p.name)).toEqual([]);
+  });
+  it('carries the crown forward to a peak over a visor that reaches the ears', () => {
+    const glass = bounds(select(/^hd-glass/));
+    const brow = bounds(select(/^hd-brow-edge/));
+    expect(brow.hi[1] - glass.hi[1]).toBeGreaterThan(1.8);
+    // Pointed: the front unit of the edge is a small part of its full breadth.
+    const peak = select(/^hd-brow-edge/)
+      .flat()
+      .filter((p) => p[1] > brow.hi[1] - 0.6);
+    expect(Math.max(...peak.map((p) => p[0]))).toBeLessThan(brow.hi[0] * 0.3);
+    // It rises toward the ears, open above the side panes.
+    const ear = select(/^hd-brow-edge/)
+      .flat()
+      .filter((p) => p[1] < brow.lo[1] + 0.6);
+    expect(Math.min(...ear.map((p) => p[2])) - brow.lo[2]).toBeGreaterThan(2);
+    // The panes run back to the ear pods on both sides.
+    const pod = bounds(select(/^hd-ear-right/));
+    expect(glass.lo[1]).toBeLessThan(pod.hi[1]);
+    expect(glass.hi[0]).toBeGreaterThan(pod.lo[0] - 0.8);
   });
   it('keeps the raised right grip, low left hand and paired swept exhaust banks', () => {
     for (const prefix of ['ra', 'la'])
