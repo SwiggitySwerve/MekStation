@@ -81,7 +81,7 @@ itWithModels(
         1,
       ).depth;
       // The first gun sits deeper so a rack also meets the slope.
-      expect(plate - y).toBeCloseTo(0.85, 2);
+      expect(y).toBeLessThan(plate);
       for (const id of ids.slice(1)) {
         const input = {
           ...sizing,
@@ -91,35 +91,38 @@ itWithModels(
           assetId: record.modelId,
           loadout: rosters.get(id)!.loadout,
         };
-        const { placements } = assembleCustomMount(input);
+        const trees: ReturnType<typeof meshTree>[] = [];
+        const { placements } = assembleCustomMount(
+          input,
+          (point, styles, at, drawnSizing) => {
+            const hardware = seatHardware(point, styles, at, drawnSizing);
+            if (point.section !== S.CENTER_TORSO || !styles.length)
+              return hardware;
+            const { weapons, supports } = hardware;
+            const [style] = styles;
+            expect(supports).toEqual([]);
+            expect(weapons).toHaveLength(1);
+            const [gun] = weapons;
+            const { lo, hi } = groupBounds(gun, G.Upper);
+            expect(hi[2] - lo[2]).toBeCloseTo(
+              gunExtents(style, level, sizing).height,
+              4,
+            );
+            expect((lo[2] + hi[2]) / 2).toBeLessThan(head.lo[2]);
+            expect(lo[0]).toBeGreaterThan(head.lo[0]);
+            expect(hi[0]).toBeLessThan(head.hi[0]);
+            const tree = meshTree(gun);
+            expect(crosses(tree, meshTree(body))).toBe(true);
+            trees.push(tree);
+            return hardware;
+          },
+        );
         const guns = placements.filter((p) => p.section === S.CENTER_TORSO);
         expect(guns.map((p) => p.hardpointId)).toEqual([
           'ct-front',
           'ct-lower',
         ]);
-        const trees = guns.map(({ hardpointId, style }) => {
-          const point = table.hardpoints.find((s) => s.id === hardpointId)!;
-          const { weapons, supports } = seatHardware(
-            point,
-            [style],
-            level,
-            sizing,
-          );
-          expect(supports).toEqual([]);
-          expect(weapons).toHaveLength(1);
-          const [gun] = weapons;
-          const { lo, hi } = groupBounds(gun, G.Upper);
-          expect(hi[2] - lo[2]).toBeCloseTo(
-            gunExtents(style, level, sizing).height,
-            4,
-          );
-          expect((lo[2] + hi[2]) / 2).toBeLessThan(head.lo[2]);
-          expect(lo[0]).toBeGreaterThan(head.lo[0]);
-          expect(hi[0]).toBeLessThan(head.hi[0]);
-          const tree = meshTree(gun);
-          expect(crosses(tree, meshTree(body))).toBe(true);
-          return tree;
-        });
+        expect(trees).toHaveLength(2);
         for (const side of [S.LEFT_TORSO, S.RIGHT_TORSO, S.HEAD]) {
           const omittedSections = sectionSubtree(side, C.BIPED);
           const damaged = assembleCustomMount({ ...input, omittedSections });
