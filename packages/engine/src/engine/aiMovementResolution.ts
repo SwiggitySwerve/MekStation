@@ -158,7 +158,8 @@ function executeProneAIMovement(
       .slice(beforeStandEventCount)
       .some((event) => event.type === GameEventType.UnitStood);
 
-    if (!standUpSucceeded) return session;
+    // A failed stand is a fall: with MP left the computer tries again.
+    if (!standUpSucceeded) return endOrder({ ...input, session });
 
     const eventPath = declaredAIMovementPath(
       { ...input, moveEvent },
@@ -194,7 +195,7 @@ function executeProneAIMovement(
         diceRollerFromD6(input.d6Roller ?? missingDiceRoller),
       ),
     });
-    return lockMovement(session, unitId);
+    return endOrder({ ...input, session });
   }
 
   // Stationary / 0-remaining-MP / boxed-in prone unit: attempt in-place GET_UP
@@ -218,19 +219,17 @@ function executeProneAIMovement(
   if (standUpSucceeded) {
     return commitStandUpInPlace(session, movementType, standingCost, true);
   }
-  // A failed stand is a fall: with MP left the computer tries again.
-  session = lockMovementUnlessMovingOn(session, unitId, capability);
-  return orderMovingOn({ ...input, session });
+  return endOrder({ ...input, session });
 }
 
-/** Give the computer the next order of a unit that may move on after a fall. */
-function orderMovingOn(
-  input: IExecuteAuthoritativeAIMovementInput,
-): IGameSession {
-  const unit = entryAt(input.session.currentState.units, input.unitId);
+/** End the unit's move, or give its next order when a fall lets it move on. */
+function endOrder(input: IExecuteAuthoritativeAIMovementInput): IGameSession {
+  const { unitId, capability } = input;
+  const session = lockMovementUnlessMovingOn(input.session, unitId, capability);
+  const unit = entryAt(session.currentState.units, unitId);
   return isActivationComplete(unit)
-    ? input.session
-    : executeAuthoritativeAIMovement({ ...input, unit });
+    ? session
+    : executeAuthoritativeAIMovement({ ...input, session, unit });
 }
 
 /**
@@ -411,6 +410,5 @@ export function executeAuthoritativeAIMovement(
     });
   }
 
-  session = lockMovementUnlessMovingOn(session, unitId, capability);
-  return orderMovingOn({ ...input, session });
+  return endOrder({ ...input, session });
 }

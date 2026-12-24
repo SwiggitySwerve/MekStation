@@ -1363,14 +1363,18 @@ describe.each([
       const STANDS = [...OPENING, 2, 5, 3, 1];
       // A failed roll is a fall. Each d6 of the fall is the first of a pair:
       // the 1 lands the unit on its front, each two 4s hit the left torso, and
-      // the last two keep the pilot unhurt.
+      // the last two keep the pilot unhurt. The opponent tries again while its
+      // MP lasts (MovePathHandler.java:3037-3063).
+      const TRIES = 2;
       const FALLS = [
         ...OPENING,
-        1,
-        2,
-        1,
-        3,
-        ...Array.from({ length: 6 }, () => [4, 3]).flat(),
+        ...Array.from({ length: TRIES }, () => [
+          1,
+          2,
+          1,
+          3,
+          ...Array.from({ length: 6 }, () => [4, 3]).flat(),
+        ]).flat(),
       ];
       const STOOD = [
         GameEventType.PSRTriggered,
@@ -1379,15 +1383,16 @@ describe.each([
         GameEventType.MovementDeclared,
         GameEventType.MovementLocked,
       ];
-      const FELL = [
+      const FELL = Array.from({ length: TRIES }, (_, attempt) => [
         GameEventType.PSRTriggered,
         GameEventType.PSRResolved,
         GameEventType.MovementDeclared,
-        GameEventType.MovementLocked,
+        // The last MP is spent: the move is over before the fall is told.
+        ...(attempt === TRIES - 1 ? [GameEventType.MovementLocked] : []),
         GameEventType.UnitFell,
         GameEventType.DamageApplied,
         GameEventType.DamageApplied,
-      ];
+      ]).flat();
 
       async function guestMove() {
         const unit = host!.getSessionForTests().currentState.units['player-b'];
