@@ -174,6 +174,57 @@ describe('points file', () => {
     expect(hardpointTableErrors(merged)).toEqual(hardpointTableErrors(table));
   });
 
+  it('splits a prepared twin only when its location gains a second seat', () => {
+    const single = {
+      slots: [{ style: 'laser.s1' as const, frame: IDENTITY_FRAME }],
+    };
+    const twin = { style: 'laser.s2' as const, frame: IDENTITY_FRAME };
+    const pair = { slots: [twin, twin] };
+    const prepared = {
+      ...table,
+      source: ChassisSource.PREPARED_BODY,
+      hardpoints: [
+        { ...seat, barrelFit: undefined, weaponLayouts: [single, pair] },
+      ],
+    };
+    const origin = [0, -0.5, 0.25] as const;
+    const split = { ...file(extra), splitPairs: { arm: origin } };
+    const at = mergePoints(prepared, split).hardpoints[0];
+    expect(at.weaponLayouts).toEqual([
+      single,
+      { slots: [{ ...twin, frame: { ...IDENTITY_FRAME, origin } }] },
+    ]);
+    expect(
+      mergePoints(prepared, file(extra)).hardpoints[0].weaponLayouts,
+    ).toEqual([single, pair]);
+    expect(() => mergePoints(prepared, { ...split, seats: [] })).toThrow(
+      /arm.*extra/,
+    );
+    expect(() =>
+      mergePoints(prepared, {
+        ...split,
+        seats: [{ ...extra, facing: HardpointFacing.REAR }],
+      }),
+    ).toThrow(/arm.*extra/);
+    expect(() =>
+      mergePoints(prepared, { ...split, splitPairs: { absent: origin } }),
+    ).toThrow(/absent.*pair/);
+    expect(() =>
+      mergePoints(prepared, { ...split, splitPairs: { arm: [NaN, 0, 0] } }),
+    ).toThrow(/arm.*origin/);
+    expect(() =>
+      mergePoints(
+        {
+          ...prepared,
+          hardpoints: [
+            { ...seat, weaponLayouts: [{ slots: [twin, ...single.slots] }] },
+          ],
+        },
+        split,
+      ),
+    ).toThrow(/arm.*pair/);
+  });
+
   it('adds extra points beside the seats', () => {
     const merged = mergePoints(table, file(point([4, 2, 30]), extra));
     expect(merged.hardpoints.map((s) => s.id)).toEqual(['arm', 'arm-extra-1']);

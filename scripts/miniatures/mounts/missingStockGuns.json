@@ -2298,23 +2298,6 @@
       "missing: ER Medium Laser (Right Arm)"
     ]
   },
-  "wasp-wsp-1l": {
-    "wasp-wsp-1d": ["missing: Small Laser (Left Torso)"],
-    "wasp-wsp-1s": ["missing: Small Laser (Right Torso)"],
-    "wasp-wsp-1w": [
-      "missing: Small Laser (Left Torso)",
-      "missing: Small Laser (Right Arm)",
-      "missing: Small Laser (Right Torso)"
-    ],
-    "wasp-wsp-3s": ["shared: ER Medium Laser + ER Medium Laser (Right Arm)"],
-    "wasp-wsp-3w": [
-      "missing: Small Laser (Left Leg)",
-      "missing: Small Laser (Left Torso)",
-      "missing: Small Pulse Laser (Right Arm)"
-    ],
-    "wasp-wsp-3x": ["shared: Thunderbolt 5 + Thunderbolt 5 (Left Leg)"],
-    "wasp-wsp-4w": ["missing: Small Pulse Laser (Left Leg)"]
-  },
   "wendigo-a": {
     "wendigo-b": [
       "missing: ER Small Laser (Clan) (Head)",
