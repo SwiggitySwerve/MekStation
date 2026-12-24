@@ -1,15 +1,12 @@
 /**
  * A fitted miniature or its procedural fallback, inside the existing SVG
  * token group so the wrapper keeps clicks, tweens and overlays.
- * @spec openspec/changes/render-battle-miniatures/specs/tactical-map-interface/spec.md
  *
  * Everything here sits under `projection.upright`, so it is screen-aligned
  * at the unit's lifted centre. Fogged contacts get a neutral base only.
  *
- * @spec openspec/specs/unit-sprite-system/spec.md
  *        §Homemade Silhouette Sprite Catalog
  *        §Side Tint and Selection Ring
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 
 import React from 'react';

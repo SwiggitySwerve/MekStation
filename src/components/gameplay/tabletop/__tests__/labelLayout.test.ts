@@ -1,6 +1,3 @@
-/**
- * @spec openspec/specs/tactical-map-interface/spec.md
- */
 import {
   chipSize,
   DEFAULT_LABEL_MODEL_BOUNDS,
@@ -487,7 +484,6 @@ describe('movement cost chip keep-outs (compact view)', () => {
     expect(tag).toEqual(plain);
   });
 
-  /** @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md */
   it('protects a focused movement destination even when every tap-enabled name would cover a chip', () => {
     const entry = item('ally', 600, 400, { model: SCOUT, interactive: true });
     const [placement] = layoutTabletopLabels([entry], {
@@ -498,7 +494,6 @@ describe('movement cost chip keep-outs (compact view)', () => {
     expect(placement.plate).toBeNull();
   });
 
-  /** @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md */
   it.each([
     [720, 320],
     [320, 720],

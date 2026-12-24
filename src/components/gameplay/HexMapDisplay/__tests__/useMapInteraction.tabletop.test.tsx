@@ -1,4 +1,3 @@
-/** @spec openspec/specs/tactical-map-interface/spec.md */
 import { act, renderHook } from '@testing-library/react';
 
 import type { IHexTerrain, MapIsometricRotationStep } from '@/types/gameplay';

@@ -1,8 +1,6 @@
 /**
  * The prone rest rule: exact convex hull, the faces that hold the centre of
  * mass, the preference among them, and the frame that lays one down.
- *
- * @spec openspec/specs/unit-sprite-system/spec.md
  */
 import {
   applyFrame,

@@ -6,8 +6,6 @@
  *
  * Wrecks have no live heading: `headingDegrees` is ignored and a cross is
  * drawn instead, so a destroyed unit never shows a false active facing.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 import React from 'react';
 

@@ -2,7 +2,6 @@
  * Tabletop mech kit building blocks: part types and the list builder.
  * Pure data; see mechKit.ts for the figure builder.
  *
- * @spec openspec/specs/unit-sprite-system/spec.md
  *        §Homemade Silhouette Sprite Catalog
  */
 
@@ -36,7 +35,6 @@ export type Vec3 = readonly [number, number, number];
 
 /** Indexed surface, with the ground transform's Y reflection accounted for
  * in triangle winding. Normals are unit vectors in the part's local frame.
- * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
  */
 export interface IPartMesh {
   readonly positions: Float32Array;

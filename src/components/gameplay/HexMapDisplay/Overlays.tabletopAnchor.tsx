@@ -7,8 +7,6 @@
  * supplies that centre; overlays never compute lift or camera maths here.
  * Outside tabletop mode the anchor is exactly `hexToPixel(hex)` and no
  * wrapper element is emitted, so legacy DOM output is unchanged.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 
 import React from 'react';

@@ -2,7 +2,6 @@
  * Tabletop mech kit: every silhouette family builds a distinct original
  * model, and sibling light scouts differ by kit even at the same weight.
  *
- * @spec openspec/specs/unit-sprite-system/spec.md
  *        §Homemade Silhouette Sprite Catalog
  */
 
