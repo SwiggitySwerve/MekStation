@@ -3125,6 +3125,7 @@
   "scripts/miniatures/__tests__/galleryTwinPlates.test.ts",
   "scripts/miniatures/__tests__/galleryUnderFist.test.ts",
   "scripts/miniatures/__tests__/galleryUnderslungLens.test.ts",
+  "scripts/miniatures/__tests__/galleryUrbanmechGuns.test.ts",
   "scripts/miniatures/__tests__/galleryUrbanmechLensPlate.test.ts",
   "scripts/miniatures/__tests__/galleryVariantArmLaunchers.test.ts",
   "scripts/miniatures/__tests__/galleryVariantAttachment.test.ts",

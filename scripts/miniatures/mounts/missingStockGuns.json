@@ -2139,16 +2139,6 @@
       "missing: SRM 4 (Right Torso)"
     ]
   },
-  "urbanmech-metro-1": {
-    "urbanmech-um-r27": ["missing: SRM 6 (Right Arm)"],
-    "urbanmech-um-r60b": ["missing: Heavy Machine Gun (Left Arm)"],
-    "urbanmech-um-r60r": [
-      "missing: Machine Gun (Left Arm)",
-      "missing: Machine Gun (Left Arm)",
-      "missing: Machine Gun (Right Arm)",
-      "missing: Machine Gun (Right Arm)"
-    ]
-  },
   "uziel-uzl-2s": {
     "uziel-uzl-3s": ["missing: LB 2-X AC (Right Arm)"],
     "uziel-uzl-8s": [
