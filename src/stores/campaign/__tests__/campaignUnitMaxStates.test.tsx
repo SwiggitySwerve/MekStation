@@ -1018,10 +1018,21 @@ describe('campaign unit max-state population', () => {
         revertSource: null,
         data: savedCustom as unknown as IFullUnit,
       });
-      // Its price and trade are known, so nothing has to be read again.
+      // Its price, running costs and trade are known, so nothing is read again.
       const existing = {
         'unit-1': limits('unit-1', 99, {
-          newPrice: { cBills: 1 },
+          newPrice: {
+            cBills: 1,
+            upkeep: {
+              tons: 50,
+              runningCosts: {
+                spareParts: 500,
+                ammunition: 0,
+                fuel: 0,
+                hydrogenMade: 280,
+              },
+            },
+          },
           crewRole: CampaignPersonnelRole.PILOT,
         }),
       };
