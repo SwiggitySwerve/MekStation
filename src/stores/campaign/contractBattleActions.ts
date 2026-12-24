@@ -7,6 +7,7 @@ import {
   refuseBattle,
 } from '@/lib/campaign/contracts/contractBattles';
 import { BASE_BATTLE_CHANCE } from '@/lib/campaign/scenario/battleChance';
+import { ForceRole } from '@/types/campaign/enums';
 import {
   CombatRole,
   type ICombatTeam,
@@ -76,8 +77,10 @@ function assignForce(
   change: Partial<Pick<ICombatTeam, 'role' | 'contractId'>>,
 ): ICommandActionResult {
   return applyHostChoice((campaign) => {
-    if (!campaign.forces.has(forceId))
-      return 'That force is no longer in the campaign.';
+    const force = campaign.forces.get(forceId);
+    if (!force) return 'That force is no longer in the campaign.';
+    if (force.forceType === ForceRole.SECURITY)
+      return 'A security force has no contract role.';
     const teams = campaign.combatTeams ?? [];
     const { role, contractId } = {
       role: DEFAULT_FORCE_ROLE,

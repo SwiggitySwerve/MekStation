@@ -13,6 +13,7 @@ import { TURNOVER_MODIFIER_REGISTRY } from './modifierRegistry';
 import {
   ageOn,
   getInjuryModifier,
+  isInUnfinishedBattle,
   isUnderContract,
   monthsOfService,
   RETIREMENT_AGE,
@@ -103,13 +104,14 @@ function calculateModifiers(
   pilot: IPilot | null,
   campaign: ICampaign,
   roster: readonly ICampaignRosterEntry[],
+  pilots: ReadonlyMap<string, IPilot>,
 ): TurnoverModifierResult[] {
   return TURNOVER_MODIFIER_REGISTRY.filter(
     (definition) => definition.appliesTo?.(campaign) ?? true,
   ).map((definition) => ({
     modifierId: definition.id,
     displayName: definition.displayName,
-    value: definition.evaluate(entry, pilot, campaign, roster),
+    value: definition.evaluate(entry, pilot, campaign, roster, pilots),
   }));
 }
 
@@ -145,11 +147,15 @@ function createSkippedResult(
  * Someone who breaks their service contract deserts whatever they roll, unless
  * a permanent injury ends it.
  *
+ * Someone out in an unfinished battle is skipped, but their two dice are still
+ * drawn, so everyone after them rolls the same.
+ *
  * @param entry - The roster entry to check.
  * @param pilot - Resolved vault pilot for the entry, or null for NPCs.
  * @param campaign - Current campaign state (for options + modifiers).
  * @param random - PRNG function (injectable for deterministic testing).
  * @param roster - Everyone in the campaign, for the office they need.
+ * @param pilots - Their pilot records, for their experience.
  */
 export function checkTurnover(
   entry: ICampaignRosterEntry,
@@ -157,12 +163,17 @@ export function checkTurnover(
   campaign: ICampaign,
   random: RandomFn,
   roster: readonly ICampaignRosterEntry[] = [entry],
+  pilots: ReadonlyMap<string, IPilot> = new Map(),
 ): TurnoverCheckResult {
   if (!isEligibleForCheck(entry, pilot, campaign)) {
     return createSkippedResult(entry, pilot);
   }
+  if (isInUnfinishedBattle(entry, campaign)) {
+    roll2d6(random);
+    return createSkippedResult(entry, pilot);
+  }
 
-  const modifiers = calculateModifiers(entry, pilot, campaign, roster);
+  const modifiers = calculateModifiers(entry, pilot, campaign, roster, pilots);
   const targetNumber = modifiers.reduce((sum, m) => sum + m.value, 0);
   const diceRoll = roll2d6(random);
   const passed = diceRoll >= targetNumber;
@@ -230,7 +241,9 @@ export function runTurnoverChecks(
 
   for (const entry of entries) {
     const pilot = pilotsByPilotId.get(entry.pilotId) ?? null;
-    results.push(checkTurnover(entry, pilot, campaign, random, entries));
+    results.push(
+      checkTurnover(entry, pilot, campaign, random, entries, pilotsByPilotId),
+    );
   }
 
   const departures = results.filter((r) => !r.passed);

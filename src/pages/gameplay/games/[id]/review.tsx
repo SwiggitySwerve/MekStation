@@ -36,8 +36,8 @@ import { PageError } from '@/components/ui/PageLayout';
 import { loadPilotVaultFor } from '@/lib/campaign/processors/pilotVaultReadiness';
 import { applyPostBattle } from '@/lib/campaign/processors/postBattleProcessor';
 import { isOutcomeApplied } from '@/stores/campaign/campaignBattleOutcomeState';
+import { emitBattleActivityEntries } from '@/stores/campaign/campaignDayActivity';
 import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
-import { appendContractPaymentActivityEntries } from '@/stores/campaign/contractPaymentActivity';
 import { announceAwardGrants } from '@/stores/campaign/useAwardNoticeStore';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
@@ -320,7 +320,7 @@ export default function PostBattleReviewPage(): React.ReactElement {
       }
       state.updateCampaign(result.campaign);
       announceAwardGrants(result.events);
-      appendContractPaymentActivityEntries(
+      emitBattleActivityEntries(
         state.appendActivityLogEntry,
         result.campaign,
         result.events,

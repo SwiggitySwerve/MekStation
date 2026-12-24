@@ -5,6 +5,7 @@
  */
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
+import type { ICrewFatigue } from '@/types/gameplay/CrewFatigue';
 import type { IPilot } from '@/types/pilot/PilotInterfaces';
 
 import {
@@ -98,6 +99,25 @@ export function effectiveFatigue(
     rank - EXPERIENCE_RANK[MarketExperienceLevel.REGULAR],
   );
   return clampFatigue(entry.fatigue ?? 0) - relief - (isClan ? 2 : 0);
+}
+
+/**
+ * What a unit takes into battle (MekHQ `Unit.java:5948-5964`): its crew's
+ * effective fatigue, never below 0. A unit here has one person aboard, and one
+ * with no record, such as an opponent, is rested. Undefined with fatigue off.
+ */
+export function battleCrewFatigue(
+  campaign: Pick<ICampaign, 'options' | 'factionId' | 'campaignType'>,
+  entry: ICampaignRosterEntry | undefined,
+  pilot: IPilot | null,
+  crewSlots: number | undefined,
+): ICrewFatigue | undefined {
+  if (!fatigueOptions(campaign).useFatigue) return undefined;
+  const effective = entry ? effectiveFatigue(entry, pilot, campaign) : 0;
+  return {
+    points: Math.max(0, effective),
+    ...(crewSlots && { slots: crewSlots }),
+  };
 }
 
 export function fatigueLevel(effective: number): FatigueLevel | null {

@@ -18,6 +18,7 @@ import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { itemAt } from '@/utils/indexed';
 
+import { pilotingFatigueModifier } from './crewFatigue';
 import { type D6Roller } from './diceTypes';
 import { computeEffectiveMP, steeringPenalty } from './motiveDamage';
 import { hasPilotingAptitude, rollSkillDice } from './naturalAptitude';
@@ -143,11 +144,15 @@ export function vehicleDamageDrivingModifier({
 }
 
 /**
- * Driving skill and damage, for the rolls that take nothing from
- * `calculatePSRModifiers`.
+ * Driving skill, damage and a tired crew, for the rolls that take nothing from
+ * `calculatePSRModifiers`, which adds the crew's fatigue itself.
  */
 export function drivingTarget(struck: IStruckVehicle): number {
-  return (struck.unit.piloting ?? 5) + vehicleDamageDrivingModifier(struck);
+  return (
+    (struck.unit.piloting ?? 5) +
+    vehicleDamageDrivingModifier(struck) +
+    pilotingFatigueModifier(struck.unit)
+  );
 }
 
 function atAltitude(

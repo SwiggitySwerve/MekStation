@@ -100,6 +100,11 @@ test('two players launch a co-op mission, fight it and see it counted', async ({
       await page
         .getByRole('button', { name: 'I Have Reviewed These Rules' })
         .click();
+    // The host opens with the main force; until the guest hears of it, that
+    // force looks free and Deploy would take it.
+    await expect(guest.getByTestId('mission-forces')).toContainText(
+      'The Game Master: Co-op Mission',
+    );
     await guest.getByRole('button', { name: /^deploy onto the map/i }).click();
     await host.getByRole('button', { name: /^remain in command hq/i }).click();
     await expect(

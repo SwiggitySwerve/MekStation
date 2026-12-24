@@ -19,6 +19,7 @@ import { createHexGrid } from '@/utils/gameplay/hexGrid';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 import { createMotiveDamageState } from '@/utils/gameplay/motiveDamage';
 
+import { drivingTarget } from '../../vehicleAirborneCrash';
 import { planVehicleControlChecks } from '../vehicleControlChecks';
 
 const A = { q: 0, r: 0 };
@@ -102,6 +103,22 @@ function checks(
 }
 
 describe('vehicle skid and sideslip rolls', () => {
+  it('leaves a tired crew to the roll itself, which adds it once', () => {
+    const fresh = vehicle(GroundMotionType.TRACKED);
+    const tired = {
+      ...fresh,
+      piloting: 5,
+      crewFatigue: { points: 0, round: 14 },
+    };
+    const modifier = (unit: IUnitGameState) =>
+      checks(unit, TerrainType.Pavement)[0].psr.additionalModifier;
+    expect(modifier(tired)).toBe(modifier(fresh));
+    const state = tired.combatState;
+    if (state?.kind !== 'vehicle') throw new Error('a vehicle');
+    // A roll that takes no other modifiers adds it here.
+    expect(drivingTarget({ unit: tired, vehicle: state.state })).toBe(6);
+  });
+
   it('rolls a running turn on pavement with motive and crew hits added', () => {
     const hurt = vehicle(GroundMotionType.TRACKED, {
       steeringDamage: ['moderate'],

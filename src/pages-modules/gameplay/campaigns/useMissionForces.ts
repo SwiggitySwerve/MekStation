@@ -20,6 +20,7 @@ import {
   subscribeCoopParticipation,
 } from '@/lib/campaign/coop/coopRuntimeSession';
 import { whyCampaignUnitStaysHome } from '@/lib/campaign/coop/missionForces';
+import { ForceRole } from '@/types/campaign/enums';
 
 import {
   participationRefusalMessage,
@@ -45,6 +46,7 @@ function openingPick(campaign: ICampaign | null): MissionForcePick {
     (candidate) =>
       candidate &&
       candidate.unitIds.length > 0 &&
+      candidate.forceType !== ForceRole.SECURITY &&
       !candidate.unitIds.some((id) => whyCampaignUnitStaysHome(campaign, id)),
   );
   return force ? { choice: 'deploy', forceId: force.id } : COMMAND_HQ;

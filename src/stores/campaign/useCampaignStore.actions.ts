@@ -101,14 +101,19 @@ function createCampaignAction(
   set: CampaignSet,
 ): CampaignStore['createCampaign'] {
   return (name, factionId, options, setup?: ICreateCampaignSetup) => {
-    const campaign = createCampaignEntity(
+    const created = createCampaignEntity(
       name,
       factionId,
       options,
       setup?.campaignType,
       setup?.startDate,
     );
-    resetPersistenceForCreatedCampaign(campaign.id);
+    const replacesId = setup?.replacesId;
+    const campaign = replacesId ? { ...created, id: replacesId } : created;
+    if (replacesId) {
+      createForcesStore(replacesId).getState().clear();
+      createMissionsStore(replacesId).getState().clear();
+    } else resetPersistenceForCreatedCampaign(campaign.id);
     const rootForce = createRootForce(campaign.rootForceId, name);
     const { forcesStore, missionsStore } = initializeChildStores(
       campaign.id,

@@ -252,7 +252,7 @@ function buildRepairQueue(
     if (perOutcomeCount > 0) {
       events.push({
         type: 'repair-tickets-created',
-        description: `Generated ${perOutcomeCount} repair ticket(s) from match ${outcome.matchId}`,
+        description: `${perOutcomeCount} repair ${perOutcomeCount === 1 ? 'job' : 'jobs'} opened after the battle`,
         severity: 'info',
         data: {
           matchId: outcome.matchId,

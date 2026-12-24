@@ -236,6 +236,7 @@ export function buildSoloEnrollment(
       personnelMarketStyle: PersonnelMarketStyle.DISABLED,
       unitMarketMethod: 'none',
       soloDailyCosts: true,
+      soloDayChecks: true,
     },
     enrollment.campaignType,
     campaignDateFrom(enrollment.startDate ?? DEFAULT_CAMPAIGN_START),

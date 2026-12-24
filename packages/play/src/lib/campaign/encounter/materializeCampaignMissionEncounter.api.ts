@@ -1,5 +1,4 @@
 import type { ICampaign } from '@/types/campaign/Campaign';
-import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 import type { IEncounter, IEncounterValidationResult } from '@/types/encounter';
 import type { IForce } from '@/types/force';
 
@@ -8,6 +7,8 @@ import {
   CAMPAIGN_BATTLE_RULES,
   campaignOptionalRules,
 } from '@/utils/gameplay/quirkModifiers';
+
+import type { AssignedForceUnit } from './materializeCampaignMissionEncounter.forceUnits';
 
 export type FetchImpl = typeof fetch;
 
@@ -108,13 +109,14 @@ export async function encounterWasFought(
 }
 
 /**
- * Whether the encounter's player force still names each roster unit's design.
- * A refit after the encounter was made leaves the old design in its force,
- * and a battle refuses a unit whose force and roster disagree.
+ * Whether the encounter's player force is these roster units in their current
+ * designs. The player may have chosen others since it was made, and a refit
+ * leaves the old design in its force. A force with no roster unit in it was
+ * put together by hand and is kept.
  */
-export async function encounterFieldsCurrentDesigns(
+export async function encounterFieldsUnits(
   encounterId: string,
-  rosterUnits: readonly IRosterUnitProjection[],
+  units: readonly AssignedForceUnit[],
   fetchImpl: FetchImpl,
 ): Promise<boolean> {
   const { encounter } = await readApiJson<{
@@ -131,12 +133,12 @@ export async function encounterFieldsCurrentDesigns(
     await fetchImpl(`/api/forces/${encodeURIComponent(forceId)}`),
     'Failed to read existing encounter force',
   );
-  const refs = new Map(rosterUnits.map((unit) => [unit.unitId, unit.unitRef]));
-  return (force?.assignments ?? []).every(
-    ({ rosterUnitId, unitId }) =>
-      !rosterUnitId ||
-      !refs.has(rosterUnitId) ||
-      refs.get(rosterUnitId) === unitId,
+  const refs = new Map(units.map((unit) => [unit.rosterUnitId, unit.unitRef]));
+  const held = (force?.assignments ?? []).filter((slot) => slot.rosterUnitId);
+  return (
+    held.length === 0 ||
+    (held.length === refs.size &&
+      held.every((slot) => refs.get(slot.rosterUnitId) === slot.unitId))
   );
 }
 

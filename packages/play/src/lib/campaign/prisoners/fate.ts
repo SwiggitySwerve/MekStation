@@ -48,6 +48,9 @@ const die = (random: RandomFn): number => Math.floor(random() * 6) + 1;
 export const isClanFaction = (faction: string): boolean =>
   CLAN_EMPLOYERS.includes(faction);
 
+export const isMercenaryFaction = (faction: string): boolean =>
+  MERCENARY_EMPLOYERS.includes(faction) || /^merc/i.test(faction);
+
 /**
  * What kind of force is capturing. The creation wizard records the chosen kind
  * as the campaign's faction id; otherwise the campaign type says it.
@@ -63,10 +66,8 @@ export function capturingForce(
 
 /** The sides of the die on which one face means this prisoner would change sides. */
 export function defectionChance(faction: string, captor: CampaignType): number {
-  const mercenary =
-    MERCENARY_EMPLOYERS.includes(faction) || /^merc/i.test(faction);
   const chance = Math.round(
-    DEFECTION_CHANCE * (mercenary ? MERCENARY_MULTIPLIER : 1),
+    DEFECTION_CHANCE * (isMercenaryFaction(faction) ? MERCENARY_MULTIPLIER : 1),
   );
   const dezgra =
     captor === CampaignType.PIRATE || captor === CampaignType.MERCENARY;

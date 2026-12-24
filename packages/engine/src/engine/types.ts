@@ -73,6 +73,8 @@ export interface IGameEngineConfig {
  * Carries weapon and movement capability info alongside the base state.
  */
 export interface IAdaptedUnit extends IUnitGameState {
+  /** Seats of a multi-crew cockpit (`mekCrewSlots`); absent means one. */
+  readonly crewSlots?: number;
   readonly vehicleInit?: IGameUnit['vehicleInit'];
   readonly infantryInit?: IGameUnit['infantryInit'];
   readonly battleArmorInit?: IGameUnit['battleArmorInit'];

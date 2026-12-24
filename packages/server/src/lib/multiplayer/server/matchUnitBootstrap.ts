@@ -131,6 +131,7 @@ async function adaptBootstrapUnit(
   record: CoopUnitRecord | undefined,
   optionalRules: readonly string[],
   battle: 'campaign' | 'hosted',
+  fatigue: boolean,
 ): Promise<{ readonly adapted: IAdaptedUnit; readonly gameUnit: IGameUnit }> {
   const side = gameSideFromBootstrap(entry.side);
   const readCustom: ReadCustomCombatDefinition =
@@ -168,18 +169,28 @@ async function adaptBootstrapUnit(
     adaptedWithRuntimeId,
     optionalRules,
   );
+  // With campaign fatigue on, an opponent is a rested crew that tires too.
+  const tired: IGameUnit = fatigue
+    ? {
+        ...gameUnit,
+        crewFatigue: {
+          points: record?.fatiguePoints ?? 0,
+          ...(adapted.crewSlots && { slots: adapted.crewSlots }),
+        },
+      }
+    : gameUnit;
   return {
     adapted: adaptedWithRuntimeId,
     gameUnit: record
       ? {
-          ...gameUnit,
+          ...tired,
           name: record.name,
           pilotRef: record.pilotId ?? gameUnit.pilotRef,
           ...record.skills,
           ...record.pilotAbilities,
           campaignCondition: battleCondition(adaptedWithRuntimeId, record),
         }
-      : { ...gameUnit, name: entry.name ?? opponentName(entry, gameUnit) },
+      : { ...tired, name: entry.name ?? opponentName(entry, gameUnit) },
   };
 }
 
@@ -255,6 +266,10 @@ export async function buildMatchHostBootstrapFromMeta(
   const optionalRules = copyAuthorizedOptionalRules(meta.config.optionalRules);
   const houseRules = parseBoundHouseRules(meta.config, optionalRules);
   const entries = meta.unitBootstrap ?? [];
+  // Admission records points for every player unit of a fatigue campaign.
+  const fatigue = [...(options.unitRecords?.values() ?? [])].some(
+    (record) => record.fatiguePoints !== undefined,
+  );
   const adapted = await Promise.all(
     entries.map((entry) =>
       adaptBootstrapUnit(
@@ -265,6 +280,7 @@ export async function buildMatchHostBootstrapFromMeta(
         optionalRules,
         // A co-op mission is a campaign battle played on a match host.
         meta.coopMission ? 'campaign' : 'hosted',
+        fatigue,
       ),
     ),
   );

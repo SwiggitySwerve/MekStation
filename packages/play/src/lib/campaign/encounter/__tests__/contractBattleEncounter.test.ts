@@ -182,6 +182,83 @@ it('opens a new encounter with the battle’s map, goal and enemy', async () => 
   });
 });
 
+it.each([
+  ['the same units', ['u1'], 'marauder-mad-3r', true],
+  ['fewer units', ['u1', 'u2'], 'marauder-mad-3r', false],
+  ['other units', ['u2'], 'marauder-mad-3r', false],
+  ['a unit from before its refit', ['u1'], 'marauder-mad-3d', false],
+  ['units not taken from the roster', [undefined], 'atlas-as7-d', true],
+])(
+  'opened again for %s: the unfought encounter is kept only when it fields them',
+  async (_name, held, unitId, reused) => {
+    const opened = { ...BATTLE, encounterId: 'enc-old' };
+    const contract = createContract({
+      id: 'contract-1',
+      name: 'Border Raid',
+      employerId: 'Davion',
+      targetId: 'Kurita',
+      status: MissionStatus.ACTIVE,
+      scenarioIds: ['enc-old'],
+    });
+    const fetchImpl = jest.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      let payload: unknown = { success: true };
+      if (url === '/api/encounters/enc-old')
+        payload = { encounter: { playerForce: { forceId: 'force-old' } } };
+      if (url === '/api/encounters/enc-old/validate')
+        payload = { validation: { valid: true, errors: [], warnings: [] } };
+      if (url === '/api/forces/force-old')
+        payload = {
+          force: {
+            assignments: held.map((rosterUnitId) => ({ rosterUnitId, unitId })),
+          },
+        };
+      if (url === '/api/forces')
+        payload = {
+          success: true,
+          id: 'force-new',
+          force: {
+            id: 'force-new',
+            assignments: Array.from({ length: 12 }, (_, i) => ({
+              id: `slot-${i}`,
+            })),
+          },
+        };
+      if (url === '/api/forces/force-new')
+        payload = { force: { stats: { totalBV: 1300 } } };
+      if (url === '/api/encounters') payload = { success: true, id: 'enc-new' };
+      return { ok: true, status: 200, json: async () => payload } as Response;
+    });
+
+    const result = await materializeCampaignMissionEncounter({
+      campaign: {
+        id: 'campaign-1',
+        name: 'Gray Dawn',
+        missions: new Map([[contract.id, { ...contract, battles: [opened] }]]),
+        refitOrders: [],
+      },
+      missionId: contract.id,
+      battle: opened,
+      rosterUnits: [
+        {
+          unitId: 'u1',
+          unitName: 'Marauder',
+          chassisVariant: 'MAD-3R',
+          pilotId: 'p1',
+          unitRef: 'marauder-mad-3r',
+          readiness: 'Ready',
+        },
+      ],
+      catalog: readyCanonicalCatalog(['marauder-mad-3r']),
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+    });
+    expect(result).toMatchObject({
+      reused,
+      encounterId: reused ? 'enc-old' : 'enc-new',
+    });
+  },
+);
+
 const FELT = { light: 'dusk', fog: 'heavy_fog', wind: 'strong', gravity: 0.8 };
 
 it('is fought in the light, weather, wind and gravity it was offered with', () => {

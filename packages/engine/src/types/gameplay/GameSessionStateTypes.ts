@@ -23,6 +23,7 @@ import type { VariableRangeMode } from '@/utils/gameplay/quirkModifiers/types';
 import type { SPAUnitType } from '../pilot/SPADesignation';
 import type { IBattleArmorCombatState } from './BattleArmorCombatInterfaces';
 import type { CombatLocation } from './CombatLocationTypes';
+import type { ICrewFatigueState } from './CrewFatigue';
 import type { IEnvironmentalConditions } from './EnvironmentalConditions';
 import type { IUnitDestroyedPayload } from './GameSessionAttackEvents';
 import type {
@@ -745,6 +746,8 @@ export interface IUnitGameState {
   /** Native game option and construction evidence retained independently. */
   readonly neuralInterfaceMode?: IGameConfig['neuralInterfaceMode'];
   readonly hasDNICockpitMod?: IGameUnit['hasDNICockpitMod'];
+  /** Campaign fatigue and the round it has reached (`crewFatigue.ts`). */
+  readonly crewFatigue?: ICrewFatigueState;
   /** Flat SPA designation fields consumed by the to-hit modifier pipeline. */
   readonly designatedWeaponType?: string;
   readonly designatedWeaponCategory?: string;

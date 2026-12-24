@@ -1,5 +1,5 @@
 import { useRouter } from 'next/router';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import type { RosterUnitSource } from '@/types/campaign/RosterUnitSource';
 
@@ -37,7 +37,10 @@ import {
   SoloBattlesChoice,
   SoloReviewPanel,
 } from './CreateCampaignPage.soloSections';
-import { submitCampaignCreation } from './CreateCampaignPage.submit';
+import {
+  forgetFailedCreation,
+  submitCampaignCreation,
+} from './CreateCampaignPage.submit';
 
 const WIZARD_STEPS = ['Basic Info', 'Type', 'Preset', 'Roster', 'Review'];
 
@@ -212,6 +215,7 @@ export default function CreateCampaignPage(): React.ReactElement {
   const router = useRouter();
   const store = useCampaignStore();
   const { showToast } = useToast();
+  useEffect(() => forgetFailedCreation, []);
 
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');

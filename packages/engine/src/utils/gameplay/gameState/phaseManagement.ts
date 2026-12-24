@@ -121,6 +121,12 @@ export function applyTurnStarted(
     units[unitId] = advanceVehicleCrewStun(
       resetPerTurnUnitFields(held, { presence: 'explicit' }),
     );
+    // A new round counts toward a tired crew's fatigue (Entity.java:8224).
+    if (held.crewFatigue)
+      units[unitId] = {
+        ...units[unitId],
+        crewFatigue: { ...held.crewFatigue, round: event.turn },
+      };
   }
 
   return {

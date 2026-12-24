@@ -271,4 +271,10 @@ export interface ICampaignRosterEntry {
 
   /** Ability id this person gained by becoming a veteran in this campaign. */
   readonly veteranAbility?: string;
+
+  /** Faction a recruit came from; absent means the campaign's own. */
+  readonly originFaction?: string;
+
+  /** Leadership skill level bought here, 1 to 10; absent means none. */
+  readonly leadership?: number;
 }

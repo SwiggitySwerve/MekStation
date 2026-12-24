@@ -35,6 +35,7 @@ import {
 import { authoritativeStateFromSerializedCampaign } from '@/lib/campaign/authority/campaignSourceGenesis';
 import { generateAtBContracts } from '@/lib/campaign/contractMarket';
 import { moveTerm } from '@/lib/campaign/contracts/contractTerms';
+import { projectAuthoritativeStateOntoCampaign } from '@/lib/campaign/coop/campaignMirrorProjection';
 import {
   _resetCampaignSyncTransportsForTest,
   registerCampaignSyncTransport,
@@ -75,6 +76,7 @@ import {
   resetCampaignStore,
   useCampaignStore as campaignStore,
 } from '@/stores/campaign/useCampaignStore';
+import { campaignDateFrom } from '@/types/campaign/campaignStart';
 import { createHostCoopSession } from '@/types/campaign/CoopSession';
 import {
   UnitMarketRarity,
@@ -173,18 +175,19 @@ async function route(
 const save = () => useCampaignPersistenceStore.getState().saveCampaign();
 
 /** A saved co-op host campaign with one unit offer, hosted live, a guest attached. */
-async function hostSession(): Promise<ISession> {
+async function hostSession(start = '3025-01-01'): Promise<ISession> {
   const store = campaignStore();
   const id = store
     .getState()
     .createCampaign('Co-op Trade', 'mercenary', undefined, {
       coopSession: createHostCoopSession(ROOM, MATCH),
+      startDate: campaignDateFrom(start),
     });
   roster().initRoster(id);
   store.setState({
     campaign: {
       ...live(),
-      currentDate: new Date('3025-01-02T00:00:00.000Z'),
+      currentDate: campaignDateFrom(start.replace(/1$/, '2')),
       finances: { transactions: [], balance: new Money(START) },
       personnelMarket: [
         { ...SAMPLE_CANDIDATES[0], expirationDate: '3999-12-31' },
@@ -581,6 +584,38 @@ describe('co-op unit trade', () => {
       expect(screen.queryByTestId('buy-unit-umo-1')).not.toBeInTheDocument(),
     );
   });
+
+  it.each(['2781-01-01', '3131-01-01'])(
+    'gives a guest the dates of a campaign begun on %s',
+    async (start) => {
+      await hostSession(start);
+      const { campaignId } = row();
+      const state = authoritativeStateFromSerializedCampaign(row());
+      resetCampaignStore();
+      roster().reset();
+      useCampaignPersistenceStore.getState().reset();
+      campaignStore().getState().createGuestMirrorCampaign(MATCH, {
+        campaignId,
+        campaignName: 'Co-op Trade',
+        factionId: 'mercenary',
+        roomCode: ROOM,
+        authoritativeState: state,
+      });
+      await useCampaignPersistenceStore.getState().loadCampaign(campaignId);
+      expect(live().campaignStartDate).toEqual(campaignDateFrom(start));
+      expect(live().currentDate).toEqual(
+        campaignDateFrom(start.replace(/1$/, '2')),
+      );
+      // A day the host ends later reaches the guest as a count of days.
+      const later = projectAuthoritativeStateOntoCampaign(live(), campaignId, {
+        ...state,
+        day: state.day + 9,
+      })!;
+      expect(later.currentDate).toEqual(
+        campaignDateFrom(start.replace('01-01', '01-11')),
+      );
+    },
+  );
 
   it('shows a guest the offers, read-only, and the result of the trade', async () => {
     await hostSession();

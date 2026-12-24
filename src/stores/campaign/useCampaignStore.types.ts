@@ -40,6 +40,11 @@ export interface ICreateCampaignSetup {
   readonly campaignType?: CampaignType;
   /** The first campaign day; 1 January 3025 when absent. */
   readonly startDate?: Date;
+  /**
+   * The open campaign this one takes the place of, keeping its id and what was
+   * saved of it: a new campaign whose first save failed, made again.
+   */
+  readonly replacesId?: string;
 }
 
 /**
