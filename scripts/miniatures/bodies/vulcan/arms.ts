@@ -1,4 +1,4 @@
-import { type AddPart, type Point2 } from '../mesh';
+import { type AddPart, lerp, type Point2 } from '../mesh';
 import {
   sx,
   mx,
@@ -17,7 +17,11 @@ export function arms(part: AddPart): void {
   for (const s of [1, -1] as const) {
     const side = s > 0 ? 'right' : 'left';
     const mirror = mx(s);
-    part('shoulder-ball-' + side, ball(mirror([22, -1, 86]), 3.6, 16));
+    // Run from the yoke axle straight down to the wrist line in side view.
+    // A shallow outward rake clears the side pods.
+    const shoulder = mirror([22.5, -1, 89]);
+    const elbow = mirror([26.2, -1, 67]);
+    part('shoulder-ball-' + side, ball(shoulder, 3.6, 16));
     part(
       'shoulder-cap-' + side,
       wing(
@@ -55,8 +59,8 @@ export function arms(part: AddPart): void {
     part(
       'upper-arm-' + side,
       beam(
-        mirror([22.2, -0.8, 84.4]),
-        mirror([25.6, 1.8, 68.6]),
+        lerp(shoulder, elbow, 0.1),
+        lerp(shoulder, elbow, 0.92),
         [3.4, 3.8],
         [3.2, 3.6],
         0.7,
@@ -65,23 +69,17 @@ export function arms(part: AddPart): void {
     part(
       'bicep-' + side,
       beam(
-        mirror([23.8, -0.1, 79]),
-        mirror([25.6, 1.5, 72]),
+        lerp(shoulder, elbow, 0.43),
+        lerp(shoulder, elbow, 0.8),
         [4, 5],
         [3.8, 4.6],
         0.8,
       ),
     );
-    part('elbow-' + side, xdrum([25.8 * s, 2, 67.4], 2.9, 6.2, s, 20));
+    part('elbow-' + side, xdrum(elbow, 2.9, 6.2, s, 20));
     part(
       'forearm-' + side,
-      beam(
-        mirror([26.2, 2.6, 67.2]),
-        mirror([26.2, 9.6, 67]),
-        [5.4, 5.8],
-        [6.4, 6.6],
-        1.3,
-      ),
+      beam(elbow, mirror([26.2, 9.6, 67]), [5.4, 5.8], [6.4, 6.6], 1.3),
     );
     part(
       'forearm-top-' + side,
@@ -97,8 +95,8 @@ export function arms(part: AddPart): void {
       'forearm-flank-' + side,
       slab(
         [
-          [64.6, ...sx(s, 28.6, 30), 3, 9.4],
-          [69.8, ...sx(s, 28.6, 30), 4, 8.6],
+          [64, ...sx(s, 28, 30.5), 2, 12],
+          [70, ...sx(s, 28, 30.5), 2, 12],
         ],
         0.4,
       ),
@@ -120,7 +118,7 @@ export function arms(part: AddPart): void {
   // A different radius at the bore keeps the gun and collar separate in the file.
   function wrist(side: 'ra' | 'la', name: string, profile: Point2[]): void {
     const x = side === 'ra' ? 26.2 : -26.2;
-    part(side + '-collar', collar(x, 15.6, 67, 4.4, 2.2, 1.2, 24));
+    part(side + '-collar', collar(x, 15.6, 67, 4.4, 2.2, 1.2, 12));
     part(side + '-plug', socket([x, 15.9, 67], 1.7, 1.5));
     part('WEAPON-' + name, gun(x, 16.4, 67, profile));
   }

@@ -31,6 +31,11 @@ function print(halfWidth: number, offset: number): Mesh {
 const parts = vulcan(print(2, 3));
 const part = (name: string) => parts.find((p) => p.name === name)!.mesh;
 
+const centre = (name: string, axis: number) => {
+  const { lo, hi } = bounds(part(name));
+  return (lo[axis] + hi[axis]) / 2;
+};
+
 describe('Vulcan body', () => {
   it('requires the pinned download before trying to build', () => {
     expect(BODIES.vulcan.inputs).toEqual([VULCAN_PRINT]);
@@ -69,6 +74,38 @@ describe('Vulcan body', () => {
     expect(collar.size[0]).toBeCloseTo(collar.size[1]);
     expect(collar.size[0]).toBeGreaterThan(10);
     expect(bounds(part('chin')).lo[2]).toBeGreaterThan(cut);
+  });
+
+  it('drops the yoke from a level inner deck to each shoulder', () => {
+    for (const side of ['left', 'right']) {
+      const wing = part('wing-' + side);
+      const deck = bounds(wing).hi[2];
+      const end = wing.flat().filter(([x]) => Math.abs(x) > 18);
+      expect(end.length).toBeGreaterThan(0);
+      expect(Math.max(...end.map((p) => p[2]))).toBeLessThanOrEqual(deck - 4);
+      expect(bounds(part('wing-top-' + side)).hi[2]).toBeGreaterThan(deck);
+    }
+  });
+
+  it('aligns the elbows with the shoulder axle and the wrist sockets', () => {
+    for (const side of ['left', 'right']) {
+      const elbow = 'elbow-' + side;
+      expect(centre(elbow, 1)).toBeCloseTo(
+        centre('shoulder-socket-' + side, 1),
+      );
+      expect(centre(elbow, 0)).toBeCloseTo(centre('wrist-' + side, 0));
+      expect(centre(elbow, 2)).toBeCloseTo(centre('wrist-' + side, 2));
+    }
+  });
+
+  it('plants the feet wider than the knees with equal strides about the hip line', () => {
+    for (const side of ['left', 'right']) {
+      const width = (joint: string) => Math.abs(centre(joint + '-' + side, 0));
+      expect(width('ankle')).toBeGreaterThan(width('knee'));
+      expect(width('knee')).toBeGreaterThan(width('hip-ball'));
+    }
+    expect(centre('ankle-right', 1) + centre('ankle-left', 1)).toBeCloseTo(0);
+    expect(centre('ankle-right', 1) - centre('ankle-left', 1)).toBeCloseTo(8);
   });
 
   it('keeps every shell closed through the STL round trip and all parts connected', () => {

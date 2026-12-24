@@ -144,6 +144,13 @@ export function torso(part: AddPart): void {
         [81, ...sx(s, 11.6, 16.2), -5.2, 6.2],
       ]),
     );
+    // Broad vertical backing between the chest pod and the bulkhead,
+    // reaching below the bottom rib for the lower bank of small weapons.
+    part('torso-rail-' + side, box(...sx(s, 9, 13), 2.5, 6.5, 63.5, 81, 0.5));
+    part(
+      'torso-sill-' + side,
+      box(...sx(s, 5, 12), 3, 6.25, 62.25, 67.25, 0.5),
+    );
     part(
       'torso-skirt-' + side,
       slab(
@@ -222,7 +229,7 @@ export function torso(part: AddPart): void {
     ),
   );
   part('rt-feed', beam([14.2, -4.6, 75], [14.2, -2.4, 82], [3.6, 3], [3.6, 3]));
-  part('rt-collar', collar(14.2, 11.6, 74.2, 3.7, 2.4, 1.3, 24));
+  part('rt-collar', collar(14.2, 11.6, 74.2, 3.7, 2.4, 1.3, 12));
   part('rt-plug', socket([14.2, 11.9, 74.2], 1.9, 1.6));
   part(
     'WEAPON-autocannon',
@@ -252,7 +259,7 @@ export function torso(part: AddPart): void {
       0.9,
     ),
   );
-  part('lt-collar', collar(-14.6, 10, 74.1, 2.9, 1.7, 1.3, 24));
+  part('lt-collar', collar(-14.6, 10, 74.1, 2.9, 1.7, 1.3, 12));
   part('lt-plug', socket([-14.6, 10.3, 74.1], 1.2, 1.6));
   part(
     'WEAPON-laser',
