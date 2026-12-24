@@ -1,22 +1,16 @@
-import { renderHook, waitFor } from '@testing-library/react';
+import { renderHook } from '@testing-library/react';
 
 import type { IGameEvent } from '@/types/gameplay';
 
 import { replayLog } from '@/components/gameplay/battleLog/replayLogRows';
 import { GameEventType, GameSide } from '@/types/gameplay';
 
-import { useReplayDesignNames, withDesignNames } from '../useReplayDesignNames';
-
-const getById = jest.fn();
-jest.mock('@/services/units/CanonicalUnitService', () => ({
-  getCanonicalUnitService: () => ({ getById }),
-}));
+import { useReplayDesignNames } from '../useReplayDesignNames';
 
 interface IRecordedUnit {
   readonly name: string;
   readonly unitRef: string;
   readonly side?: GameSide;
-  readonly customUnitDefinition?: object;
 }
 
 /** A battle in which every unit falls prone, as campaign launches record it. */
@@ -45,6 +39,9 @@ function battle(...recorded: readonly IRecordedUnit[]): readonly IGameEvent[] {
   ] as unknown as readonly IGameEvent[];
 }
 
+const withDesignNames = (events: readonly IGameEvent[]) =>
+  renderHook(() => useReplayDesignNames(events)).result.current;
+
 const openingNames = (events: readonly IGameEvent[]) =>
   (events[0].payload as { units: { name: string }[] }).units.map(
     ({ name }) => name,
@@ -56,10 +53,6 @@ const ENEMY = {
   side: GameSide.Opponent,
 };
 const OWN = { name: 'MechWarrior 1', unitRef: 'locust-lct-1v' };
-
-beforeEach(() => {
-  getById.mockReset().mockResolvedValue(null);
-});
 
 describe("a campaign battle's replay names", () => {
   it("shows 'Mech names in the log and leaves the recording as it is", () => {
@@ -79,17 +72,6 @@ describe("a campaign battle's replay names", () => {
     expect(JSON.stringify(recorded)).toBe(before);
   });
 
-  it('names a refitted unit by the design it was launched with', () => {
-    const refitted = {
-      name: 'Ari Voss',
-      unitRef: 'custom-1',
-      customUnitDefinition: { chassis: 'Griffin', variant: 'GRF-X' },
-    };
-    expect(openingNames(withDesignNames(battle(refitted)))).toEqual([
-      'Griffin GRF-X (Ari Voss)',
-    ]);
-  });
-
   it('returns the same events when every unit is already named', () => {
     const recorded = battle(
       { name: 'Locust LCT-1V', unitRef: 'locust-lct-1v' },
@@ -107,26 +89,5 @@ describe("a campaign battle's replay names", () => {
       ...rest,
     ] as unknown as readonly IGameEvent[];
     expect(withDesignNames(quick)).toBe(quick);
-  });
-
-  it('looks other designs up in the catalog', async () => {
-    getById.mockResolvedValue({
-      chassis: 'Griffin',
-      // As a stock design's file has it.
-      model: 'GRF-1N',
-      tonnage: 55,
-    });
-    const recorded = battle(ENEMY, {
-      name: 'MechWarrior 2',
-      unitRef: 'griffin-grf-1n',
-    });
-    const { result } = renderHook(() => useReplayDesignNames(recorded));
-    await waitFor(() =>
-      expect(openingNames(result.current)).toEqual([
-        'Hunchback HBK-4G',
-        'Griffin GRF-1N (MechWarrior 2)',
-      ]),
-    );
-    expect(getById.mock.calls).toEqual([['griffin-grf-1n']]);
   });
 });

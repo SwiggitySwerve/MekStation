@@ -3760,6 +3760,7 @@
   "src/components/gameplay/__tests__/recordSheetRadicalHeatSinks.test.ts",
   "src/components/gameplay/__tests__/soloUnitDisplay.designation.test.ts",
   "src/components/gameplay/__tests__/tokenKnownHexCallers.test.tsx",
+  "src/components/gameplay/__tests__/unitDesignNames.test.ts",
   "src/components/gameplay/__tests__/useSpectatorPlayback.characterization.test.tsx",
   "src/components/gameplay/animation/__tests__/useLiveMovementAnimations.test.tsx",
   "src/components/gameplay/animation/__tests__/useMovementTween.reducedMotion.test.tsx",
