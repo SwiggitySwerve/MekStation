@@ -317,8 +317,8 @@ function collectHeatAndTargetDefenseModifiers({
     );
   }
 
-  // Total Warfare's large target, for the vehicles that fight on six sides
-  // (ComputeTargetToHitMods.java:303-311, TWRulesTarget.java:63-68).
+  // Total Warfare's large target, in shooting
+  // (ComputeTargetToHitMods.java:303-311; `isLargeTarget` says which units).
   if (target.largeTarget) {
     modifiers.push({
       name: 'Large Target',

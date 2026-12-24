@@ -238,7 +238,7 @@ export interface ITargetState extends IRangedUnitIdentity {
   readonly hullDown?: boolean;
   /** The target has stealth armor and it is on. */
   readonly stealthArmorActive?: boolean;
-  /** A superheavy tank or large support vehicle. */
+  /** Superheavy or large support weight class. */
   readonly largeTarget?: boolean;
   /** The stealth or mimetic armor and camo system of a target squad. */
   readonly squadConcealment?: import('@/utils/gameplay/battlearmor/stealth').ISquadConcealment;

@@ -24,12 +24,12 @@ import { proneFireModifier } from '../proneFire';
 import { unitSensorHits } from '../sensorDamage';
 import { shieldToHitByWeapon } from '../shields';
 import { unitAbilityIds } from '../spaModifiers/canonicalize';
-import { vehicleSixSideClass } from '../vehicleSixSides';
 import {
   deriveVehicleToHitContext,
   type VehicleWeaponToHitContext,
 } from '../vehicleToHitContext';
 import { rangedCrewHitModifiers } from './damageModifiers';
+import { isLargeTarget } from './largeTarget';
 
 interface IWeaponToHitDescriptor extends VehicleWeaponToHitContext {
   readonly id: string;
@@ -205,10 +205,7 @@ export function buildWeaponAttackTargetToHitState(
     hullDown: unit.hullDown ?? false,
     ...(unit.isStuck && { stuck: true }),
     ...(isStealthArmorActive(unit) && { stealthArmorActive: true }),
-    ...(unit.combatState?.kind === 'vehicle' &&
-      vehicleSixSideClass(unit.combatState.state.armor, unit.unitType) && {
-        largeTarget: true,
-      }),
+    ...(isLargeTarget(unit) && { largeTarget: true }),
     ...(unit.combatState?.kind === 'squad' && {
       squadConcealment: {
         stealthKind: unit.combatState.state.stealthKind,
