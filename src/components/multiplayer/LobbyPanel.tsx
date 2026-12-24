@@ -97,7 +97,7 @@ function openSeatsText(
  * everybody waits for.
  */
 function nextStep(
-  { seats, hostPlayerId }: ILobbyUpdated,
+  { seats, hostPlayerId, disconnectedSlots = [] }: ILobbyUpdated,
   sides: ReadonlyMap<string, readonly IMatchSeat[]>,
   myPlayerId: string,
 ): string {
@@ -124,11 +124,22 @@ function nextStep(
     const sentence = todo.join(' and ');
     text.push(`${sentence.charAt(0).toUpperCase()}${sentence.slice(1)}.`);
   }
-  const unready = people.flatMap(({ occupant, ready }) =>
-    occupant && !ready && occupant.playerId !== myPlayerId
-      ? [occupant.displayName]
+  const others = people.flatMap(({ occupant, ready, slotId }) =>
+    occupant && occupant.playerId !== myPlayerId
+      ? [
+          {
+            name: occupant.displayName,
+            ready,
+            lost: disconnectedSlots.includes(slotId),
+          },
+        ]
       : [],
   );
+  const names = (list: typeof others) => list.map(({ name }) => name);
+  const lost = names(others.filter((other) => other.lost));
+  const unready = names(others.filter((other) => !other.lost && !other.ready));
+  if (lost.length > 0)
+    text.push(`Waiting for ${NAMES.format(lost)} to reconnect.`);
   if (!isHost && open.length > 0)
     text.push(
       `Waiting for ${NAMES.format([...unready, open.length === 1 ? '1 open seat' : `${open.length} open seats`])}.`,
@@ -152,7 +163,7 @@ function ActionBar({
   onLeave,
   message,
 }: ILobbyPanelProps & { readonly message: string }): React.ReactElement {
-  const { seats, hostPlayerId } = lobbyState;
+  const { seats, hostPlayerId, disconnectedSlots = [] } = lobbyState;
   const isHost = hostPlayerId === myPlayerId;
   const mine = seats.find((seat) => seat.occupant?.playerId === myPlayerId);
   const wide = 'flex-1 sm:flex-none';
@@ -201,7 +212,7 @@ function ActionBar({
           {isHost && (
             <Button
               variant="primary"
-              disabled={!canLaunch(seats)}
+              disabled={!canLaunch(seats) || disconnectedSlots.length > 0}
               className={wide}
               aria-describedby="lobby-next-step"
               onClick={() => onIntent({ kind: 'LaunchMatch' })}
@@ -258,6 +269,9 @@ export function LobbyPanel(props: ILobbyPanelProps): React.ReactElement {
                 units={match?.units[seat.slotId] ?? []}
                 numbered={sideSeats.length > 1}
                 isOwn={seat.occupant?.playerId === myPlayerId}
+                disconnected={lobbyState.disconnectedSlots?.includes(
+                  seat.slotId,
+                )}
                 isHostSeat={seat.occupant?.playerId === hostPlayerId}
                 canOccupy={!hasSeat}
                 canHostManage={isHost}

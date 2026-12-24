@@ -47,12 +47,15 @@ export interface IServerBattleProps {
   readonly mode: IServerBattleControls['mode'];
   readonly viewerId?: string;
   readonly paused?: boolean;
+  /** Set for somebody who only watches: shown instead of the orders. */
+  readonly watching?: React.ReactNode;
   readonly details: React.ReactNode;
   readonly notice?: React.ReactNode;
 }
 export function ServerBattle(props: IServerBattleProps): React.ReactElement {
   const { session, activeUnitId, playerSide, gate, onOrder, commandedBy } =
     props;
+  const watching = Boolean(props.watching);
   // A teammate's unit takes no orders here, like an opposing one.
   const waitingFor = activeUnitId
     ? props.commandedBy?.(activeUnitId)
@@ -66,6 +69,7 @@ export function ServerBattle(props: IServerBattleProps): React.ReactElement {
     active &&
     inSync &&
     !winner &&
+    !watching &&
     !waitingFor &&
     activeUnitId &&
     state.units[activeUnitId]?.side === playerSide
@@ -82,7 +86,7 @@ export function ServerBattle(props: IServerBattleProps): React.ReactElement {
   ]);
   const send = useCallback(
     (order: CampaignAction) => {
-      if (!gate.available || !inSync || !active) return;
+      if (watching || !gate.available || !inSync || !active) return;
       if (order.kind === 'AdvancePhase') {
         if (
           activeUnitId ||
@@ -106,6 +110,7 @@ export function ServerBattle(props: IServerBattleProps): React.ReactElement {
       onOrder(order);
     },
     [
+      watching,
       gate.available,
       inSync,
       active,
@@ -151,6 +156,7 @@ function ProjectedBattle({
   viewerId,
   mode,
   paused,
+  watching,
   details,
   notice,
   activeUnitId,
@@ -227,7 +233,7 @@ function ProjectedBattle({
   const active = state.status === GameStatus.Active;
   const allowed = active && gate.available && inSync;
   const advance =
-    !active || actor || winner
+    !active || actor || winner || watching
       ? undefined
       : {
           label: opponent
@@ -267,6 +273,7 @@ function ProjectedBattle({
         viewerId,
         commandedBy,
         paused,
+        watching,
         source,
         details,
         detailsLabel: mode === 'hosted' ? 'Match details' : 'Campaign',
@@ -280,8 +287,10 @@ function ProjectedBattle({
       physicalAttackIntent={melee?.intent}
       isPlayerTurn={
         active &&
+        !watching &&
         (!!actor || (!activeUnitId && (!winner || winner === playerSide)))
       }
+      shellMode={watching ? 'spectator' : undefined}
       commandGate={gate}
       selectedUnitId={actor}
       onUnitSelect={chooseTarget}

@@ -49,6 +49,7 @@ function renderLobby(
   myPlayerId: string,
   lobbySeats = seats,
   match?: ILobbyUpdated['match'],
+  disconnectedSlots?: ILobbyUpdated['disconnectedSlots'],
 ) {
   const onIntent = jest.fn();
   const onLeave = jest.fn();
@@ -60,6 +61,7 @@ function renderLobby(
     hostPlayerId: 'host',
     seats: lobbySeats,
     match,
+    disconnectedSlots,
   };
   render(
     <LobbyPanel
@@ -176,6 +178,35 @@ describe('the next step', () => {
       slotId: 'alpha-1',
       ready: false,
     });
+  });
+
+  it('waits for a ready player who lost the connection', () => {
+    const { onIntent } = renderLobby(
+      'host',
+      duel({ ready: true }, { occupant: guest, ready: true }),
+      undefined,
+      ['bravo-1'],
+    );
+    expect(screen.getByText('Disconnected')).toBeVisible();
+    // One state per seat: Gil's Ready counts again once they are back.
+    expect(screen.getAllByText('Ready')).toHaveLength(1);
+    expect(screen.getByText('Waiting for Gil to reconnect.')).toBeVisible();
+    const launch = screen.getByRole('button', { name: 'Launch Match' });
+    expect(launch).toBeDisabled();
+    fireEvent.click(launch);
+    expect(onIntent).not.toHaveBeenCalled();
+    // The host can still free the seat.
+    expect(
+      screen.getByRole('button', { name: 'Manage Bravo Seat' }),
+    ).toBeEnabled();
+  });
+
+  it('does not ask a player who is gone to get ready', () => {
+    renderLobby('host', duel({ ready: true }, { occupant: guest }), undefined, [
+      'bravo-1',
+    ]);
+    expect(screen.getByText('Waiting for Gil to reconnect.')).toBeVisible();
+    expect(screen.queryByText(/get ready/)).toBeNull();
   });
 
   it('launches once everybody is ready', () => {

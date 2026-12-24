@@ -56,6 +56,7 @@ import {
 import { GameplayMainContentArea } from './GameplayLayout.mainContent';
 import { RecordSheetBody } from './GameplayLayout.sections';
 import { GameplayTopBand } from './GameplayLayout.topBand';
+import { viewerSideOf } from './GameplayLayout.types';
 import { TacticalCommandShell } from './TacticalCommandShell';
 import { TacticalTurnRail } from './TacticalTurnRail';
 import { LocalTurnBar } from './turnSequence/LocalTurnBar';
@@ -205,6 +206,7 @@ export function GameplayLayoutView(
   const busy = commandGate?.available === false || !isPlayerTurn;
   const passControl =
     liveControls &&
+    viewerSideOf(view) &&
     activeId &&
     session.currentState.units[activeId]?.side === playerSide &&
     !view.serverBattle?.commandedBy?.(activeId)
@@ -292,7 +294,7 @@ export function GameplayLayoutView(
           selectedUnitId={id}
           session={session}
           viewerPlayerId={localFogPlayerId}
-          viewerSide={playerSide}
+          viewerSide={viewerSideOf(view)}
           fogContactFor={fogContactFor}
           supplemental={supplemental}
           friendlyRecordSheet={sheetFor(id)}
@@ -307,7 +309,7 @@ export function GameplayLayoutView(
         session={session}
         activeUnitId={compact ? null : activeId}
         events={visibleEvents}
-        viewer={playerSide}
+        viewer={viewerSideOf(view)}
         busy={busy}
         names={eventActorLookup}
         weaponNames={eventWeaponLookup}
@@ -330,6 +332,7 @@ export function GameplayLayoutView(
   const board = (
     <GameplayMainContentArea
       serverBattle={view.serverBattle}
+      watching={shellMode === 'spectator'}
       planningPanel={planningPanel}
       eventLog={eventLog}
       containerRef={containerRef}

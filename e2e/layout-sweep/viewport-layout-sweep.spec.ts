@@ -56,6 +56,7 @@ import {
   type LayoutOverlapTarget,
 } from '../helpers/layout';
 import {
+  hostedCoopEntries,
   loadCampaignPack,
   loadEncounterPack,
 } from '../helpers/scenarioPackLoading';
@@ -317,6 +318,9 @@ function campaignIdFromUrl(url: string): string | undefined {
 for (const group of groupPackSeededEntriesByPack(PACK_SEEDED_SWEPT_ENTRIES)) {
   test.describe(`Viewport layout sweep -- pack-seeded (${group.packId})`, () => {
     let campaignId: string | undefined;
+    // What the seeding browser remembers of hosting the pack's co-op session.
+    // Each screen opens in a new browser, which is the host only with it.
+    let hosted: { name: string; value: string }[] = [];
 
     test.beforeAll(async ({ browser }, testInfo) => {
       const context = await browser.newContext();
@@ -328,7 +332,15 @@ for (const group of groupPackSeededEntriesByPack(PACK_SEEDED_SWEPT_ENTRIES)) {
       // never from the loader's return value (see the module-header comment
       // and `campaignIdFromUrl` above).
       campaignId = campaignIdFromUrl(seedPage.url());
+      hosted = await hostedCoopEntries(context);
       await context.close();
+    });
+
+    test.beforeEach(async ({ page }) => {
+      await page.addInitScript((entries) => {
+        for (const { name, value } of entries)
+          window.localStorage.setItem(name, value);
+      }, hosted);
     });
 
     for (const entry of group.entries.filter(

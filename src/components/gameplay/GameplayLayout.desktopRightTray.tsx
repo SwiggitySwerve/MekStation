@@ -12,7 +12,8 @@ export interface RecordSheetOrInspectorProps {
   readonly selectedUnitId: string | null;
   readonly session: IGameSession;
   readonly viewerPlayerId: string;
-  readonly viewerSide: GameSide;
+  /** Null for a watcher, who sees both sides from outside. */
+  readonly viewerSide: GameSide | null;
   /** Non-null when fog hides that unit from the viewer right now. */
   readonly fogContactFor: (unitId: string) => IFoggedContact | null;
   readonly supplemental: IInspectorSupplementalData;

@@ -95,7 +95,7 @@ export function TeamList({
 
   return (
     <ul ref={list} className={styles.teamList} onKeyDown={onKeyDown}>
-      {units.map(({ id, name }) => {
+      {units.map(({ id, name, side }) => {
         const status = deriveUnitStatus(id, queue, session.currentState.units);
         const summary = railStatusLabel(
           { status, prone: session.currentState.units[id]?.prone === true },
@@ -111,6 +111,7 @@ export function TeamList({
               type="button"
               className={teamStyles.item}
               data-unit-id={id}
+              data-side={side}
               tabIndex={id === tabStop ? 0 : -1}
               aria-pressed={focused}
               aria-current={status === 'active' ? 'true' : undefined}
