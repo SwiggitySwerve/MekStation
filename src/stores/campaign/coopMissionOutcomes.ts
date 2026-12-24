@@ -1,23 +1,24 @@
 /**
- * How a hosted co-op battle reaches the campaign that launched it. The server
- * fights the battle and keeps its events; only the campaign host's browser
- * holds and saves the campaign, so it asks the server for a finished
- * mission's outcome and records it. One mission is one match id, and a match
- * already on the campaign is never recorded again.
+ * How a hosted co-op battle reaches the campaign host's page. The server puts
+ * a finished battle on the saved campaign itself, so the page only opens the
+ * new record. When the server could not (a campaign without a shared log), the
+ * page applies the outcome and saves it. One mission is one match id, and a
+ * match already on the campaign is never recorded again.
  */
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IAppliedCombatOutcome } from '@/types/combat/CombatOutcome';
 
+import { withRosterUnits } from '@/lib/campaign/coop/coopBattleResult';
 import { readCoopCampaignToken } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import { coopMissionMatchId } from '@/lib/campaign/coop/coopMissionMatchId';
 import { getCoopMatchId } from '@/types/campaign/CoopSession';
 import { isTerminalMissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { contractBattleIds } from '@/types/campaign/Mission';
 import { assertCombatOutcomeCurrent } from '@/types/combat/CombatOutcome';
-import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 
 import { isOutcomeApplied } from './campaignBattleOutcomeState';
 import { settleQueuedBattles } from './settleQueuedBattles';
+import { useCampaignPersistenceStore } from './useCampaignPersistenceStore';
 import { useCampaignStore as getCampaignStore } from './useCampaignStore';
 
 export type CoopMissionRecordResult =
@@ -26,25 +27,14 @@ export type CoopMissionRecordResult =
   /** This browser does not host the campaign, or the battle is on it already. */
   | 'nothing-to-record';
 
-/** A hosted battle names its units by their roster ids. */
-function withRosterUnits(
-  outcome: IAppliedCombatOutcome,
-): IAppliedCombatOutcome {
-  return {
-    ...outcome,
-    unitManifest: Object.fromEntries(
-      outcome.unitDeltas
-        .filter((delta) => delta.side === GameSide.Player)
-        .map(({ unitId }) => [unitId, { rosterUnitId: unitId }]),
-    ),
-  };
-}
-
 async function readFinishedOutcome(
   matchId: string,
   wireToken: string,
   fetchImpl: typeof fetch,
-): Promise<IAppliedCombatOutcome | null> {
+): Promise<{
+  readonly outcome: IAppliedCombatOutcome;
+  readonly onCampaign: boolean;
+} | null> {
   const response = await fetchImpl(
     `/api/multiplayer/matches/${encodeURIComponent(matchId)}`,
     {
@@ -58,15 +48,16 @@ async function readFinishedOutcome(
     throw new Error(
       `The server did not return the battle's result (${response.status}).`,
     );
-  const { outcome } = (await response.json()) as {
+  const { outcome, onCampaign = false } = (await response.json()) as {
     readonly outcome?: IAppliedCombatOutcome;
+    readonly onCampaign?: boolean;
   };
   if (!outcome) return null;
   assertCombatOutcomeCurrent(outcome);
-  return outcome;
+  return { outcome, onCampaign };
 }
 
-/** Records one finished hosted mission on the live campaign and saves it. */
+/** Brings one finished hosted mission onto the live campaign. */
 export async function recordCoopMissionOutcome(
   campaignId: string,
   missionId: string,
@@ -92,15 +83,22 @@ export async function recordCoopMissionOutcome(
     return 'nothing-to-record';
   const token = readCoopCampaignToken(sessionId);
   if (!token) throw new Error('Your co-op sign-in is missing or has expired.');
-  const outcome = await readFinishedOutcome(
+  const finished = await readFinishedOutcome(
     matchId,
     token.wireToken,
     fetchImpl,
   );
-  if (!outcome) return 'not-finished';
+  if (!finished) return 'not-finished';
   // The player may have opened another campaign while the server answered.
   if (!hosted()) return 'nothing-to-record';
-  store.getState().enqueueOutcome(withRosterUnits(outcome));
+  if (finished.onCampaign) {
+    if (
+      !(await useCampaignPersistenceStore.getState().loadCampaign(campaignId))
+    )
+      throw new Error('The updated campaign could not be opened.');
+    return 'recorded';
+  }
+  store.getState().enqueueOutcome(withRosterUnits(finished.outcome));
   await settleQueuedBattles();
   // The next launch reads the campaign the server holds, not this browser's.
   const saved = await store.getState().saveCampaign();

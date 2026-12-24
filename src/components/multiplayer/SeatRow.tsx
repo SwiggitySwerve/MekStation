@@ -31,6 +31,9 @@ export interface ISeatRowProps {
   readonly onToggleReady: (ready: boolean) => void;
   readonly onSetAi: () => void;
   readonly onSetHuman: () => void;
+  /** Host-only: the seats this player can be moved to. */
+  readonly moveTargets: readonly IMatchSeat[];
+  readonly onMove: (target: IMatchSeat) => void;
 }
 
 interface ISeatStatus {
@@ -80,6 +83,37 @@ function SeatStatusBadge({
   );
 }
 
+/**
+ * The host's "Move To…" menu: a disclosure of seat buttons, so nothing
+ * moves until one is activated. Renders nothing without a target seat.
+ */
+function MoveMenu({
+  props,
+}: {
+  readonly props: ISeatRowProps;
+}): React.ReactElement | null {
+  if (props.moveTargets.length === 0) return null;
+  return (
+    <details aria-label={`Move ${props.seat.occupant?.displayName}`}>
+      <summary className="cursor-pointer list-none rounded bg-sky-700 px-2 py-1 text-xs font-medium text-white hover:bg-sky-600 [&::-webkit-details-marker]:hidden">
+        Move To…
+      </summary>
+      <div className="mt-1 flex flex-col gap-1">
+        {props.moveTargets.map((target) => (
+          <button
+            key={target.slotId}
+            type="button"
+            className="border-border-theme bg-surface-raised text-text-theme-primary rounded border px-2 py-1 text-xs font-medium hover:border-sky-500"
+            onClick={() => props.onMove(target)}
+          >
+            {target.side} Seat {target.seatNumber}
+          </button>
+        ))}
+      </div>
+    </details>
+  );
+}
+
 function SeatActions({
   props,
   isAi,
@@ -92,7 +126,7 @@ function SeatActions({
   const { seat } = props;
 
   return (
-    <div className="flex gap-1">
+    <div className="flex flex-wrap items-start justify-end gap-1">
       {props.canOccupy && isEmpty && (
         <button
           type="button"
@@ -142,6 +176,7 @@ function SeatActions({
           Set human
         </button>
       )}
+      <MoveMenu props={props} />
     </div>
   );
 }
@@ -152,8 +187,8 @@ function SeatActions({
 
 /**
  * Render one lobby seat row. Layout: side+seat label on the left,
- * occupant info in the middle, action buttons on the right. Action
- * buttons are flat — no dropdown — because the seat row is dense.
+ * occupant info in the middle, action buttons on the right. The buttons
+ * wrap on a narrow screen; only "Move To…" opens a list of seats.
  */
 export function SeatRow(props: ISeatRowProps): React.ReactElement {
   const { seat } = props;
@@ -164,7 +199,7 @@ export function SeatRow(props: ISeatRowProps): React.ReactElement {
   return (
     <div
       data-slot-id={seat.slotId}
-      className="border-border-theme bg-surface-base/50 flex items-center justify-between gap-3 rounded-md border px-3 py-2"
+      className="border-border-theme bg-surface-base/50 flex flex-wrap items-center justify-between gap-3 rounded-md border px-3 py-2"
     >
       <div className="flex flex-col">
         <span className="text-text-theme-secondary text-xs tracking-wide uppercase">
@@ -174,7 +209,7 @@ export function SeatRow(props: ISeatRowProps): React.ReactElement {
           {seat.occupant?.displayName ?? (isAi ? 'AI bot' : '—')}
         </span>
       </div>
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center justify-end gap-2">
         <SeatStatusBadge status={status} />
         <SeatActions props={props} isAi={isAi} isEmpty={isEmpty} />
       </div>

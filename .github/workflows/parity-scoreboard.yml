@@ -39,6 +39,9 @@ on:
       # Combat rules and tests are not part of the census.
       - '!src/utils/gameplay/**'
       - '!packages/*/src/utils/gameplay/**'
+      # Saving a unit names its quirks as the unit file does.
+      - 'packages/*/src/utils/gameplay/quirkModifiers/catalog.ts'
+      - 'packages/*/src/utils/gameplay/quirkModifiers/types.ts'
       - '!**/__tests__/**'
       - '!**/*.test.*'
   schedule:

@@ -112,6 +112,71 @@ it('searches and filters the entries, offering only filters that apply', async (
   expect(deliveries()).toHaveLength(1);
 });
 
+it('filters by campaign dates and exports every match, not only the loaded rows', async () => {
+  openCompany();
+  const store = useCampaignStore();
+  const { id } = store.getState().campaign!;
+  act(() => {
+    for (let n = 0; n < 120; n += 1)
+      store.getState().appendActivityLogEntry({
+        id: `note-${n}`,
+        campaignId: id,
+        campaignDate: n < 60 ? '3024-06-01' : '3025-01-10',
+        category: 'battle',
+        timestamp: new Date(2026, 0, 1, 0, 0, n).toISOString(),
+        campaignDay: n,
+        message: `Note ${n}`,
+        payload: {
+          event: 'day-event',
+          dayEventType: 'note',
+          severity: 'info',
+        },
+      });
+  });
+  // jsdom has no scrolling, so nothing more is loaded.
+  window.IntersectionObserver = class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  } as unknown as typeof IntersectionObserver;
+  const saved: Blob[] = [];
+  URL.createObjectURL = (blob: Blob) => `blob:${saved.push(blob)}`;
+  URL.revokeObjectURL = () => undefined;
+  render(<AuditTimelinePage />);
+  const exported = async (): Promise<readonly { id: string }[]> => {
+    fireEvent.click(screen.getByRole('button', { name: /^Export/ }));
+    fireEvent.click(screen.getByText('Export as JSON'));
+    const reader = new FileReader();
+    const text = new Promise<string>((resolve) => {
+      reader.onload = () => resolve(String(reader.result));
+    });
+    reader.readAsText(saved.at(-1)!);
+    return JSON.parse(await text) as { id: string }[];
+  };
+  expect(screen.getByText(/showing 50/)).toBeInTheDocument();
+  expect(await exported()).toHaveLength(120);
+
+  // The campaign is at 25 January 3025.
+  fireEvent.click(screen.getByRole('button', { name: 'Last 30 Days' }));
+  expect(screen.getByRole('button', { name: /Export \(60\)/ })).toBeEnabled();
+  const recent = await exported();
+  expect(recent).toHaveLength(60);
+  expect(recent[0].id).toBe('note-119');
+
+  fireEvent.click(screen.getByRole('button', { name: 'All Dates' }));
+  fireEvent.change(screen.getByLabelText('To'), {
+    target: { value: '3024-12-31' },
+  });
+  expect((await exported())[0].id).toBe('note-59');
+});
+
+it('dates a day by the campaign, not by the clock on the wall', async () => {
+  openCompany();
+  await advanceDay();
+  render(<AuditTimelinePage />);
+  expect(deliveries()[0]).toHaveTextContent('3025-01-25: ');
+});
+
 it('says when no campaign is open and links to the campaigns list', () => {
   render(<AuditTimelinePage />);
   expect(screen.getByText(/No campaign is open/)).toBeInTheDocument();

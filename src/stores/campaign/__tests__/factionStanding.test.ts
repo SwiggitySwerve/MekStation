@@ -13,6 +13,7 @@ import { contractProcessor } from '@/lib/campaign/processors/contractProcessor';
 import { createDailyRandom } from '@/lib/campaign/utils/campaignRng';
 import { CampaignPreset } from '@/types/campaign/CampaignPreset';
 import { CampaignType } from '@/types/campaign/CampaignType';
+import { CONTRACT_TERMS } from '@/types/campaign/contracts/contractTerms';
 import { MissionStatus } from '@/types/campaign/enums';
 import { createContract } from '@/types/campaign/Mission';
 import { Money } from '@/types/campaign/Money';
@@ -111,11 +112,14 @@ afterEach(() => {
 it('raises the employer and lowers the target once when a contract ends, also after a reload', async () => {
   start();
   expect(acceptContractOffer(CONTRACT)).toEqual({ applied: true });
+  // Signing already costs the target's regard; the yearly step on 1 January
+  // gives 0.375 of it back.
+  expect(regard('Kurita')).toBeCloseTo(-1.875 * TWO_MONTHS, 5);
   await untilEnd();
 
   expect(contract().status).toBe(MissionStatus.SUCCESS);
   expect(regard('Davion')).toBeCloseTo(1.875 * TWO_MONTHS, 5);
-  expect(regard('Kurita')).toBeCloseTo(-0.9375 * TWO_MONTHS, 5);
+  expect(regard('Kurita')).toBeCloseTo(0.375 - 2.8125 * TWO_MONTHS, 5);
 
   state().saveCampaign();
   resetCampaignStore();
@@ -222,9 +226,10 @@ it('pays and negotiates each offer by its own employer, with the same draws', ()
       before.paymentTerms.basePayment.amount * 1.2,
       2,
     );
-    offer.clauses!.forEach((clause, i) =>
-      expect(clause.level).toBeGreaterThanOrEqual(before.clauses![i].level),
-    );
+    for (const term of CONTRACT_TERMS)
+      expect(offer.terms!.agreed[term]).toBeGreaterThanOrEqual(
+        before.terms!.agreed[term],
+      );
   });
   expect(friendly).not.toEqual(neutral);
 });

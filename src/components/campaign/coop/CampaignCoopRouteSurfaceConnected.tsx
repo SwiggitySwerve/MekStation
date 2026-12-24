@@ -32,6 +32,7 @@ import {
   subscribeCoopPendingProposals,
 } from '@/lib/campaign/coop/coopRuntimeSession';
 import { useCampaignMirrorStore } from '@/lib/p2p/campaignMirrorStore';
+import { applyBattleExperience } from '@/stores/campaign/guestBattleExperience';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 
 import {
@@ -351,6 +352,7 @@ export function CampaignCoopRouteSurfaceConnected({
         mirrorStore.applySnapshot(event, event.sequence < 0 ? 0 : undefined);
       } else {
         mirrorStore.applyEvent(event);
+        applyBattleExperience(event);
       }
       projectMirrorToCampaign();
     });

@@ -55,6 +55,12 @@ export function experienceRank(
 
 const SURGERY_BASE = 11;
 
+/** SkillType.java:1937, S_TECH_MEK. */
+const TECHNICIAN_BASE = 9;
+
+/** What every technician needed before they had skills of their own. */
+const OLD_TECHNICIAN = 7;
+
 /** The Medicine every doctor had before doctors had skills of their own. */
 const OLD_MEDICINE = 7;
 
@@ -135,6 +141,15 @@ export function administrationSkill(entry: ICampaignRosterEntry): number {
     ? (entry.experienceLevel ?? MarketExperienceLevel.REGULAR)
     : MarketExperienceLevel.GREEN;
   return SUPPORT_SKILL_LEVEL[level];
+}
+
+/** What this technician needs on two dice to maintain a unit. */
+export function technicianTarget({
+  experienceLevel,
+}: Pick<ICampaignRosterEntry, 'experienceLevel'>): number {
+  return experienceLevel
+    ? TECHNICIAN_BASE - SUPPORT_SKILL_LEVEL[experienceLevel]
+    : OLD_TECHNICIAN;
 }
 
 /** What this doctor needs on two dice to heal an injury. */

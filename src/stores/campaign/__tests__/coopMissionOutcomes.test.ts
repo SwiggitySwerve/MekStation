@@ -24,6 +24,7 @@ import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 
 import { recordCoopMissionOutcome } from '../coopMissionOutcomes';
 import { settleQueuedBattles } from '../settleQueuedBattles';
+import { useCampaignPersistenceStore } from '../useCampaignPersistenceStore';
 import {
   resetCampaignStore,
   useCampaignStore as campaignStore,
@@ -105,6 +106,29 @@ it('records a finished mission once', async () => {
   expect(campaignStore().getState().saveCampaign).toHaveBeenCalledTimes(1);
   expect(await record()).toBe('nothing-to-record');
   expect(fetchImpl).toHaveBeenCalledTimes(1);
+});
+
+it('opens the saved campaign instead of applying a battle the server recorded', async () => {
+  const campaignId = open(createHostCoopSession('ROOM', SESSION));
+  const matchId = coopMissionMatchId(campaignId, SESSION, MISSION);
+  const loadCampaign = jest.fn(async () => true);
+  const original = useCampaignPersistenceStore.getState().loadCampaign;
+  useCampaignPersistenceStore.setState({ loadCampaign });
+  try {
+    expect(
+      await recordCoopMissionOutcome(
+        campaignId,
+        MISSION,
+        answering(200, { outcome: outcomeOf(matchId), onCampaign: true }),
+      ),
+    ).toBe('recorded');
+  } finally {
+    useCampaignPersistenceStore.setState({ loadCampaign: original });
+  }
+  expect(loadCampaign).toHaveBeenCalledWith(campaignId);
+  const { retryOutcomeApplication, saveCampaign } = campaignStore().getState();
+  expect(retryOutcomeApplication).not.toHaveBeenCalled();
+  expect(saveCampaign).not.toHaveBeenCalled();
 });
 
 it('looks for the next battle once a contract already counts one', async () => {

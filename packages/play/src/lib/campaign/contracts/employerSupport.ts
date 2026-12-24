@@ -1,0 +1,69 @@
+/**
+ * What the employer of a running contract pays towards the company's costs.
+ * Costs belong to the whole company, so the most generous running contract
+ * counts (MekHQ ContractSupportPayments.getStraightSupportContract, e7adc2c).
+ * The employer's part is taken off the price: a cancelled order can only give
+ * back what the company paid.
+ */
+import type { ICampaign } from '@/types/campaign/Campaign';
+import type { IContract } from '@/types/campaign/Mission';
+
+import { resolveSystemId } from '@/lib/starmap/loadInnerSphereSeed';
+
+import { selectActiveContracts } from '../campaignCommandSelectors';
+import { partIdFor } from '../partIdentity';
+import { partsNeeded } from '../repair/partsNeeded';
+import { orderedPartPrice } from '../repair/supplyPrice';
+import { termShare } from './contractTerms';
+
+function bestShare(
+  contracts: readonly IContract[],
+  term: 'support' | 'transport',
+): number {
+  return Math.max(
+    0,
+    ...contracts.map(({ terms }) =>
+      terms ? termShare(term, terms.agreed[term]) : 0,
+    ),
+  );
+}
+
+/** The share of repair parts an employer pays, 0 to 1. */
+export const repairSupportShare = (campaign: ICampaign): number =>
+  bestShare(selectActiveContracts(campaign), 'support');
+
+/**
+ * What the company pays for `quantity` of a part. The employer shares the cost
+ * of parts an open repair lacks, never of spares.
+ */
+export function companyPartPrice(
+  campaign: ICampaign,
+  part: string,
+  quantity: number,
+): number {
+  const price = orderedPartPrice(campaign.options, part, quantity);
+  const share = repairSupportShare(campaign);
+  if (!share || !(price > 0)) return price;
+  const partId = partIdFor(part);
+  const lacking =
+    partsNeeded(
+      campaign.repairQueue,
+      campaign.partsInventory,
+      campaign.shoppingList,
+    ).find((need) => need.partId === partId)?.quantity ?? 0;
+  const covered = Math.min(1, lacking / quantity);
+  return Math.round(price * (1 - share * covered));
+}
+
+/** The share of a journey to `systemId` paid by an employer there, 0 to 1. */
+export function transportShareTo(
+  campaign: ICampaign,
+  systemId: string,
+): number {
+  return bestShare(
+    selectActiveContracts(campaign).filter(
+      (contract) => resolveSystemId(contract.systemId) === systemId,
+    ),
+    'transport',
+  );
+}

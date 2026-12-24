@@ -22,7 +22,7 @@ import { RETIRED_PILOT_ABILITIES } from '@/types/pilot/SpecialAbilities';
 import { deriveEdgePointCountFromPilotAbilities } from '@/utils/gameplay/spaModifiers/edgeTriggers';
 import { collectAttackerDesignations } from '@/utils/gameplay/spaModifiers/integration';
 
-type PilotAbilityProjection = Pick<
+export type PilotAbilityProjection = Pick<
   IGameUnit,
   | 'abilities'
   | 'designatedWeaponType'

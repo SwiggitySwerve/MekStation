@@ -43,7 +43,22 @@ export async function markMatchCompleted(
   // After the close: a link committed concurrently either is seen here or
   // sees the closed match and completes itself (hosted-link route).
   completeLinkedEncounterForMatch(matchId);
+  await settleCompletedCoopMission(store, matchId);
   return true;
+}
+
+/**
+ * Put a finished co-op mission on its campaign. Loaded on demand: settlement
+ * reads the battle through this module, and other matches never need it.
+ */
+async function settleCompletedCoopMission(
+  store: IMatchStore,
+  matchId: string,
+): Promise<void> {
+  const meta = await readMatchMeta(store, matchId);
+  if (!meta?.coopMission) return;
+  const { settleCoopMission } = await import('./coopBattleSettlement');
+  await settleCoopMission(store, meta);
 }
 
 /**

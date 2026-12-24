@@ -1,12 +1,16 @@
 /** What the player decides about weekly contract battles. */
 import type { ICampaign } from '@/types/campaign/Campaign';
 
+import { selectActiveContracts } from '@/lib/campaign/campaignCommandSelectors';
 import {
   openBattles,
   refuseBattle,
 } from '@/lib/campaign/contracts/contractBattles';
 import { BASE_BATTLE_CHANCE } from '@/lib/campaign/scenario/battleChance';
-import { CombatRole } from '@/types/campaign/scenario/scenarioTypes';
+import {
+  CombatRole,
+  type ICombatTeam,
+} from '@/types/campaign/scenario/scenarioTypes';
 
 import {
   applyCampaignMutation,
@@ -45,7 +49,7 @@ export function applyHostChoice(
   return result;
 }
 
-/** Turns a battle down. It counts as a lost one. */
+/** Turns a battle down. A turning point counts as a lost battle. */
 export function declineContractBattle(
   contractId: string,
   battleId: string,
@@ -66,21 +70,47 @@ export function declineContractBattle(
 /** Front line is where a force without an assigned role serves. */
 export const DEFAULT_FORCE_ROLE = CombatRole.FRONTLINE;
 
+/** Changes a force's assignment, keeping what `change` does not name. */
+function assignForce(
+  forceId: string,
+  change: Partial<Pick<ICombatTeam, 'role' | 'contractId'>>,
+): ICommandActionResult {
+  return applyHostChoice((campaign) => {
+    if (!campaign.forces.has(forceId))
+      return 'That force is no longer in the campaign.';
+    const teams = campaign.combatTeams ?? [];
+    const { role, contractId } = {
+      role: DEFAULT_FORCE_ROLE,
+      ...teams.find((team) => team.forceId === forceId),
+      ...change,
+    };
+    if (
+      change.contractId !== undefined &&
+      !selectActiveContracts(campaign).some(({ id }) => id === contractId)
+    )
+      return 'That contract is no longer running.';
+    return {
+      combatTeams: [
+        ...teams.filter((team) => team.forceId !== forceId),
+        {
+          forceId,
+          role,
+          battleChance: BASE_BATTLE_CHANCE[role],
+          ...(contractId !== undefined && { contractId }),
+        },
+      ],
+    };
+  });
+}
+
 /** Assigns what a force does on contracts, which sets how often it fights. */
-export function assignForceRole(
+export const assignForceRole = (
   forceId: string,
   role: CombatRole,
-): ICommandActionResult {
-  return applyHostChoice((campaign) =>
-    campaign.forces.has(forceId)
-      ? {
-          combatTeams: [
-            ...(campaign.combatTeams ?? []).filter(
-              (team) => team.forceId !== forceId,
-            ),
-            { forceId, role, battleChance: BASE_BATTLE_CHANCE[role] },
-          ],
-        }
-      : 'That force is no longer in the campaign.',
-  );
-}
+): ICommandActionResult => assignForce(forceId, { role });
+
+/** Sends a force to one running contract, or without one to all of them. */
+export const assignForceContract = (
+  forceId: string,
+  contractId: string | undefined,
+): ICommandActionResult => assignForce(forceId, { contractId });

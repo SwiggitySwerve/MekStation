@@ -179,7 +179,7 @@ describe('co-op mission create through real auth, SQLite and combat hosts', () =
 
   it('excludes a command-HQ contribution from the combat bootstrap', async () => {
     // Given
-    acceptFixtureParticipation(
+    await acceptFixtureParticipation(
       fixture.entry,
       fixture.contributors.map((contributor) => ({
         ...contributor,
@@ -198,9 +198,9 @@ describe('co-op mission create through real auth, SQLite and combat hosts', () =
         contributions: fixture.entry
           .getParticipationRecords('mission-2')
           .map((record) => ({
-            forceId: record.force.id,
+            forceId: record.force?.id ?? '',
             choice: record.choice,
-            unitIds: record.force.unitIds,
+            unitIds: [...(record.force?.unitIds ?? [])],
           })),
       },
       unitBootstrap: mission.unitBootstrap.filter(
@@ -1470,7 +1470,7 @@ describe('P2CG1C prepared co-op mission create (callable, not route-reached)', (
     expect(census().launches).toBe(before.launches + 1);
 
     // Given: a second mission whose C release fails after M committed.
-    acceptFixtureParticipation(
+    await acceptFixtureParticipation(
       fixture.entry,
       fixture.contributors,
       'mission-2',
@@ -1669,7 +1669,7 @@ describe('P2CG1C prepared co-op mission create (callable, not route-reached)', (
     const rebuilt = await registry.getOrCreate(fixture.entry.matchId);
     assert.ok(rebuilt?.launch);
     rebuilt.syncSession.noteGmConnected();
-    acceptFixtureParticipation(rebuilt, fixture.contributors);
+    await acceptFixtureParticipation(rebuilt, fixture.contributors);
     return rebuilt;
   }
 

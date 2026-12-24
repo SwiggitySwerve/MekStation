@@ -121,7 +121,6 @@ function writeStandaloneLayout(imageDir: string): void {
       'exports.bindMultiplayerSocketConnection = async () => ({});',
       'exports.bindCampaignSyncConnection = async () => ({});',
       'exports.createCampaignSessionMembershipPort = () => ({});',
-      'exports.createCampaignForceClaimPort = () => ({});',
       'exports.clearStaleE2EFaultSentinels = () => 0;',
       'exports.getSQLiteService = () => ({ initialize() {} });',
     ].join('\n'),
@@ -258,7 +257,6 @@ describe('prebuilt standalone server runtime', () => {
       bindMultiplayerSocketConnection: 'function',
       bootstrapMultiplayerServer: 'function',
       clearStaleE2EFaultSentinels: 'function',
-      createCampaignForceClaimPort: 'function',
       createCampaignSessionMembershipPort: 'function',
       getSQLiteService: 'function',
     });

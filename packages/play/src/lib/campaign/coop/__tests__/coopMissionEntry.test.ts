@@ -104,6 +104,24 @@ describe('resolveCoopMissionEntry', () => {
     expect(entry).toEqual({ kind: 'command-hq' });
   });
 
+  it('lets a host who did not deploy watch the battle on no side', () => {
+    const entry = resolveCoopMissionEntry(
+      meta({
+        coopMission: {
+          ...(meta() as { coopMission: object }).coopMission,
+          deployingPlayerIds: ['pid_guest'],
+        },
+      }),
+      { ...EXPECTED, playerId: 'pid_host' },
+    );
+    expect(entry).toEqual({
+      kind: 'tactical',
+      matchId: MATCH_ID,
+      playerId: 'pid_host',
+      hostPlayerId: 'pid_host',
+    });
+  });
+
   it('reports a completed match as finished instead of seating anyone', () => {
     expect(
       resolveCoopMissionEntry(meta({ status: 'completed' }), EXPECTED),

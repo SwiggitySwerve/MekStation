@@ -10,6 +10,5 @@ export { bootstrapMultiplayerServer } from '@/lib/multiplayer/server/MatchHostRe
 export { bindMultiplayerSocketConnection } from '@/lib/multiplayer/server/bindMultiplayerSocketConnection';
 export { bindCampaignSyncConnection } from '@/lib/multiplayer/server/bindCampaignSyncConnection';
 export { createCampaignSessionMembershipPort } from '@/lib/multiplayer/server/campaignSessionMembershipPort';
-export { createCampaignForceClaimPort } from '@/lib/multiplayer/server/campaignForceClaimPort';
 export { clearStaleE2EFaultSentinels } from '@/lib/multiplayer/server/DurableMatchStore';
 export { getSQLiteService } from '@/services/persistence/SQLiteService';

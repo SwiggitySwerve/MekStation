@@ -3,6 +3,7 @@
  * MekHQ CapturePrisoners.java (e7adc2c).
  */
 import type { ICampaign } from '@/types/campaign/Campaign';
+import type { IContract } from '@/types/campaign/Mission';
 import type { IPrisoner } from '@/types/campaign/Prisoner';
 import type {
   ICombatOutcome,
@@ -35,16 +36,23 @@ const MERCENARY_DEFECTION_CHANCE = 80;
 
 const die = (random: RandomFn): number => Math.floor(random() * 6) + 1;
 
+/** Whether a search finds someone who went to ground. */
+export function isFound(random: RandomFn): boolean {
+  return Array.from(
+    { length: CAPTURE_ATTEMPTS },
+    () => die(random) + die(random) >= CAPTURE_TARGET,
+  ).includes(true);
+}
+
 /**
- * Whether this enemy unit's pilot ends up in our hands. A pilot still in a
- * destroyed or crippled, abandoned unit is picked up; an ejected one has to be
- * found. The dead and those who left the map are gone.
+ * How a unit's living pilot was left behind on the field: ejected, or aboard a
+ * destroyed or crippled, abandoned unit. False for the dead, those who left
+ * the map and those whose unit still stands.
  */
-function isCaptured(
+export function leftOnField(
   outcome: ICombatOutcome,
   delta: IUnitCombatDelta,
-  random: RandomFn,
-): boolean {
+): 'ejected' | 'aboard' | false {
   if (
     delta.pilotState.killed ||
     delta.pilotState.finalStatus === PilotFinalStatus.KIA
@@ -52,17 +60,43 @@ function isCaptured(
     return false;
   const exit = readDeltaExitReason(outcome, delta);
   if (exit === 'retreated') return false;
-  if (exit === 'ejected' || delta.finalStatus === UnitFinalStatus.Ejected) {
-    return Array.from(
-      { length: CAPTURE_ATTEMPTS },
-      () => die(random) + die(random) >= CAPTURE_TARGET,
-    ).includes(true);
-  }
+  if (exit === 'ejected' || delta.finalStatus === UnitFinalStatus.Ejected)
+    return 'ejected';
   return (
-    delta.destroyed ||
-    delta.finalStatus === UnitFinalStatus.Destroyed ||
-    delta.finalStatus === UnitFinalStatus.Crippled
+    (delta.destroyed ||
+      delta.finalStatus === UnitFinalStatus.Destroyed ||
+      delta.finalStatus === UnitFinalStatus.Crippled) &&
+    'aboard'
   );
+}
+
+/** The running contract whose battle may take prisoners, for either side. */
+export function captureContract(
+  campaign: ICampaign,
+  outcome: ICombatOutcome,
+): IContract | undefined {
+  const contract = outcome.contractId
+    ? campaign.missions.get(outcome.contractId)
+    : undefined;
+  return campaign.options.usePrisonerEvents !== false &&
+    contract &&
+    isContract(contract) &&
+    !isContractInert(contract)
+    ? contract
+    : undefined;
+}
+
+/**
+ * Whether this enemy unit's pilot ends up in our hands: picked up from a
+ * wreck, or found after ejecting.
+ */
+function isCaptured(
+  outcome: ICombatOutcome,
+  delta: IUnitCombatDelta,
+  random: RandomFn,
+): boolean {
+  const left = leftOnField(outcome, delta);
+  return left === 'aboard' || (left === 'ejected' && isFound(random));
 }
 
 /**
@@ -75,17 +109,8 @@ export function capturePrisoners(
   outcome: ICombatOutcome,
   playerWon: boolean,
 ): { readonly prisoners?: readonly IPrisoner[] } {
-  const contract = outcome.contractId
-    ? campaign.missions.get(outcome.contractId)
-    : undefined;
-  if (
-    !playerWon ||
-    campaign.options.usePrisonerEvents === false ||
-    !contract ||
-    !isContract(contract) ||
-    isContractInert(contract)
-  )
-    return {};
+  const contract = captureContract(campaign, outcome);
+  if (!playerWon || !contract) return {};
   const created = outcome.report.log.find(
     (event) => event.type === GameEventType.GameCreated,
   )?.payload as IGameCreatedPayload | undefined;
