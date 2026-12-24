@@ -129,7 +129,7 @@
     "@xmldom/xmldom": "^0.8.15",
     "axe-core": "^4.10.3",
     "css.escape": "^1.5.1",
-    "esbuild": "0.25.12",
+    "esbuild": "0.28.2",
     "fake-indexeddb": "^6.2.5",
     "husky": "^9.1.7",
     "jest": "^30.5.2",
