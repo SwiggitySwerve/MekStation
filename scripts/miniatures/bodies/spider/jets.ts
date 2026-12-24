@@ -5,13 +5,13 @@ import { shell } from './forms';
 
 // World-space outlet centres and exhaust directions, after the torso leans.
 // The higher bells sit farther aft to keep exhaust clear of the next row.
-export const bellScale = 0.92;
-export const banks = [
+const bellScale = 0.92;
+const banks = [
   { level: 'top', x: 4.23, y: -14.0, z: 80.2, down: 50, out: 2 },
   { level: 'middle', x: 10.25, y: -11.28, z: 70.25, down: 49, out: 23 },
   { level: 'lower', x: 4.24, y: -9.35, z: 60.1, down: 52, out: 5 },
 ];
-export function jetAxis(down: number, out: number, s: Side): Vec3 {
+function jetAxis(down: number, out: number, s: Side): Vec3 {
   const d = (down * Math.PI) / 180,
     a = (out * Math.PI) / 180;
   return [

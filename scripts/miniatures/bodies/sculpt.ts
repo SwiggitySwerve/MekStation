@@ -7,7 +7,7 @@ import {
   type IPlane,
   type IPlating,
 } from './plates';
-import { beam, box, facePart, type Side } from './shapes';
+import { beam, box, cutRect, facePart, type Side } from './shapes';
 import { drum, place } from './solids';
 
 /** Keep points at or below the specified X coordinate. */
@@ -34,16 +34,7 @@ export type Level = [number, number, number, number, number, number?];
 export const loft = (levels: readonly Level[]): Vec3[] =>
   levels.flatMap(([z, x0, x1, y0, y1, c = 1]) => {
     const k = Math.min(c, (x1 - x0) / 2.5, (y1 - y0) / 2.5);
-    return [
-      [x0 + k, y0, z],
-      [x1 - k, y0, z],
-      [x1, y0 + k, z],
-      [x1, y1 - k, z],
-      [x1 - k, y1, z],
-      [x0 + k, y1, z],
-      [x0, y1 - k, z],
-      [x0, y0 + k, z],
-    ] as Vec3[];
+    return cutRect(x0, x1, y0, y1, k).map(([x, y]): Vec3 => [x, y, z]);
   });
 
 /** Bevel the clipped shell and recess its core under narrow armour seams. */
@@ -67,7 +58,8 @@ export const tile = (
   up?: Vec3,
 ): Mesh => facePart(p, dir, box(-w / 2, w / 2, -0.7, t, -h / 2, h / 2, c), up);
 
-/** A slotted vent: a sunk dark bed shown by slats. */
+/** The slats of a slotted vent, n of them up a w by h opening. The dark bed
+ * that shows between them is a part of its own, which the body adds. */
 export function vent(
   p: Vec3,
   dir: Vec3,
@@ -102,11 +94,11 @@ export function round(
   c: Vec3,
   r: Vec3,
 ): { dome: (low?: number, n?: number, step?: number) => Vec3[] } {
-  /** az turns from the front toward +X, el rises, k is a share of the radius. */
-  const on = (az: number, el: number, k = 1): Vec3 => [
-    c[0] + r[0] * k * Math.sin(az * RAD) * Math.cos(el * RAD),
-    c[1] + r[1] * k * Math.cos(az * RAD) * Math.cos(el * RAD),
-    c[2] + r[2] * k * Math.sin(el * RAD),
+  /** az turns from the front toward +X, el rises. */
+  const on = (az: number, el: number): Vec3 => [
+    c[0] + r[0] * Math.sin(az * RAD) * Math.cos(el * RAD),
+    c[1] + r[1] * Math.cos(az * RAD) * Math.cos(el * RAD),
+    c[2] + r[2] * Math.sin(el * RAD),
   ];
   /** The points of the whole form from el `low` to the top. */
   const dome = (low = 0, n = 28, step = 11): Vec3[] => {
@@ -118,8 +110,10 @@ export function round(
   return { dome };
 }
 
-/** A closed fist past `wrist` on the line from `elbow`, thumb up, its fingers
- * curled toward the body. `size` 1 is a hand about 7 wide. */
+/** A closed fist past `wrist` on the line from `elbow`, its thumb toward `up`
+ * and its fingers curled toward the body. On a forearm that runs along `up`
+ * (vertical, unless told otherwise) the thumb goes where facePart puts a top:
+ * forward on a hanging arm. `size` 1 is a hand about 7 wide. */
 export function fist(
   part: AddPart,
   name: string,
@@ -127,9 +121,10 @@ export function fist(
   elbow: Vec3,
   s: Side,
   size = 1.12,
+  up: Vec3 = [0, 0, 1],
 ): void {
   const end = sub(mul(wrist, 2), elbow);
-  const set = alongLine(wrist, end, [0, 0, 1]);
+  const set = alongLine(wrist, end, up);
   // Local +X is outboard on one side only.
   const probe = set([
     [

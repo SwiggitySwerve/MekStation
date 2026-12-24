@@ -1,7 +1,7 @@
 import type { Mesh, Vec3 } from '../mesh';
 
 import { plates, loft, type Level, round } from '../sculpt';
-import { outward, hull } from '../solids';
+import { hull } from '../solids';
 
 export const shell = (levels: Level[], bevel = 0.55): Mesh =>
   plates(loft(levels), { bevel });
@@ -41,21 +41,4 @@ export function form(rows: Ring[], flat = 0.36): Mesh {
 
 // Skin a succession of equal-sized rings. Connecting corresponding edges
 // retains undercuts at the brow, visor and flared ankle.
-export function sweep(rows: Vec3[][]): Mesh {
-  const out: Mesh = [];
-  const n = rows[0].length;
-  for (let j = 1; j < rows.length; j++) {
-    const a = rows[j - 1],
-      b = rows[j];
-    for (let i = 0; i < n; i++) {
-      const k = (i + 1) % n;
-      out.push([a[i], a[k], b[k]], [a[i], b[k], b[i]]);
-    }
-  }
-  const start = rows[0],
-    end = rows[rows.length - 1];
-  for (let i = 1; i < n - 1; i++) {
-    out.push([start[0], start[i + 1], start[i]], [end[0], end[i], end[i + 1]]);
-  }
-  return outward(out);
-}
+export { loft as sweep } from '../solids';

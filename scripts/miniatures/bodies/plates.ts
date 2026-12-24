@@ -2,6 +2,7 @@
  * Armour plates: a convex solid cut by planes into separate plates, each with
  * bevelled edges, over a smaller core that shows as the seam between them.
  */
+import { bounds } from './measure';
 import {
   add,
   cross,
@@ -13,6 +14,7 @@ import {
   type Mesh,
   type Vec3,
 } from './mesh';
+import { facePart } from './shapes';
 import { hull } from './solids';
 
 /** The points p with n . p <= d. */
@@ -22,6 +24,8 @@ export interface IPlane {
 }
 
 const JOIN = 1e-4;
+/** Half the side of the square a face is cut from. */
+const REACH = 1000;
 
 /** A plane through a point, its normal pointing out of the solid. */
 export const planeAt = (at: Vec3, normal: Vec3): IPlane => {
@@ -32,7 +36,8 @@ export const planeAt = (at: Vec3, normal: Vec3): IPlane => {
 /** Distinct vertices at the tolerance used to join clipped edges. */
 const far = (a: Vec3, b: Vec3): boolean => Math.hypot(...sub(a, b)) > JOIN;
 
-/** Corners of each face of the solid the planes enclose. */
+/** Corners of each face of the solid the planes enclose. A face that keeps a
+ * corner on the rim of its square is one no other plane ends. */
 function faces(planes: readonly IPlane[]): Vec3[][] {
   return planes.map(({ n, d }, i) => {
     const u = unit(cross(n, Math.abs(n[2]) < 0.8 ? [0, 0, 1] : [1, 0, 0]));
@@ -42,7 +47,9 @@ function faces(planes: readonly IPlane[]): Vec3[][] {
       [1, -1],
       [1, 1],
       [-1, 1],
-    ].map(([a, b]) => add(mul(n, d), add(mul(u, a * 1000), mul(v, b * 1000))));
+    ].map(([a, b]) =>
+      add(mul(n, d), add(mul(u, a * REACH), mul(v, b * REACH))),
+    );
     planes.forEach((cut, j) => {
       if (i === j) return;
       const next: Vec3[] = [];
@@ -56,6 +63,16 @@ function faces(planes: readonly IPlane[]): Vec3[][] {
       });
       ring = next;
     });
+    if (
+      ring.some((p) =>
+        [u, v].some((side) => Math.abs(dot(side, p)) > REACH - JOIN),
+      )
+    )
+      throw Error(
+        `bevelled: no plane ends the face at ${d.toFixed(2)} along ${n
+          .map((c) => c.toFixed(2))
+          .join(', ')}, so the solid is open`,
+      );
     return ring.filter((p, k) => far(p, ring[(k + 1) % ring.length]));
   });
 }
@@ -77,10 +94,18 @@ export function planesOf(points: readonly Vec3[]): IPlane[] {
 export const inset = (planes: readonly IPlane[], by: number): IPlane[] =>
   planes.map(({ n, d }) => ({ n, d: d - by }));
 
-/** The solid with every edge sharper than about 20 degrees bevelled, the
- * bevel `width` wide. Nothing when the planes enclose no solid. */
+/** Faces enough to enclose a solid. */
+const encloses = (rings: readonly Vec3[][]): boolean =>
+  rings.filter((ring) => ring.length > 2).length > 3;
+
+/** The solid with every edge sharper than about 20 degrees bevelled. The bevel
+ * is `width` wide, narrower on a blade: an edge whose two faces turn more than
+ * about 157 degrees from one another. One of nearly 180 degrees gets none.
+ * Nothing when the planes enclose no solid; an error when they leave it open,
+ * or when the bevels leave nothing of it. */
 export function bevelled(planes: readonly IPlane[], width: number): Mesh {
   const rings = faces(planes);
+  if (!encloses(rings)) return [];
   const used = planes.map((_, i) => rings[i].length > 2);
   const extra: IPlane[] = [];
   for (let i = 0; i < planes.length; i++)
@@ -99,10 +124,18 @@ export function bevelled(planes: readonly IPlane[], width: number): Mesh {
         d: dot(n, shared[0]) - (width / 2) * (half / Math.max(cosHalf, 0.2)),
       });
     }
+  const cut = faces([...planes, ...extra]);
+  if (!encloses(cut)) {
+    const { lo, hi } = bounds([rings.flat()]);
+    const span = lo.map((v, i) => `${v.toFixed(2)}..${hi[i].toFixed(2)}`);
+    throw Error(
+      `bevelled: a bevel ${width} wide leaves nothing of the plate at ${span.join(', ')}`,
+    );
+  }
   const corners: Vec3[] = [];
-  for (const p of faces([...planes, ...extra]).flat())
+  for (const p of cut.flat())
     if (!corners.some((q) => !far(p, q))) corners.push(p);
-  return corners.length < 4 ? [] : hull(corners);
+  return hull(corners);
 }
 
 /** Plane cuts and bevel dimensions in local body units. */
@@ -144,17 +177,20 @@ export function plated(
     : plates;
 }
 
-/** Moves a part made along +Z, facing +Y, onto the line from a to b. */
+/** Moves a part made along +Z, facing +Y, onto the line from a to b. Its face
+ * leans toward `front`, or where facePart leans a top when the line runs along
+ * `front`. */
 export function alongLine(
   a: Vec3,
   b: Vec3,
   front: Vec3 = [0, 1, 0],
 ): (mesh: Mesh) => Mesh {
-  const z = unit(sub(b, a));
-  const y = unit(sub(front, mul(z, dot(front, z))));
-  const x = cross(y, z);
   return (mesh) =>
-    mapVertices(mesh, (p) =>
-      add(a, add(mul(x, p[0]), add(mul(y, p[1]), mul(z, p[2])))),
+    facePart(
+      a,
+      sub(b, a),
+      // facePart runs +Y along the line and leans +Z toward the front.
+      mapVertices(mesh, ([x, y, z]) => [-x, z, y]),
+      front,
     );
 }
