@@ -314,6 +314,20 @@ jobs:
           path: ${{ env.electron_config_cache }}
           key: ${{ steps.electron-cache.outputs.cache-primary-key }}
 
+      # next-env.d.ts imports the generated route types, so both compilers
+      # need them, as they had after Static Checks generated them; typegen
+      # also writes them when the build did not.
+      - name: Generate Next.js route types
+        if: ${{ !cancelled() && needs.detect-changes.outputs.compilers == 'true' }}
+        run: npx next typegen
+
+      # Beside Linux packaging, which writes only under desktop/ and
+      # .next/standalone, where neither compiler looks. "Compare Microsoft
+      # TypeScript and tsrs diagnostics" below reports the result.
+      - name: Start the compiler comparison
+        if: ${{ !cancelled() && needs.detect-changes.outputs.compilers == 'true' }}
+        run: node scripts/ci/background-step.mjs start compilers -- "node scripts/qc/tsrs-side-check.mjs"
+
       # Every code change builds the unpacked app: the same config, asar,
       # afterPack copy, native modules and server closure, without the
       # archive step. The full installer below runs when packaging inputs
@@ -400,13 +414,6 @@ jobs:
         if: ${{ !cancelled() && needs.detect-changes.outputs.packaging == 'true' }}
         run: node scripts/ci/package-contents.mjs installers
 
-      # next-env.d.ts imports the generated route types, so both compilers
-      # need them, as they had after Static Checks generated them; typegen
-      # also writes them when the build did not.
-      - name: Generate Next.js route types
-        if: ${{ !cancelled() && needs.detect-changes.outputs.compilers == 'true' }}
-        run: npx next typegen
-
       # `npm run typecheck` gates with tsrs; this compares it with Microsoft's
       # compiler and fails this job on a difference. A compiler that keeps
       # timing out or crashing only raises a warning
@@ -416,7 +423,7 @@ jobs:
       - name: Compare Microsoft TypeScript and tsrs diagnostics
         if: ${{ !cancelled() && needs.detect-changes.outputs.compilers == 'true' }}
         timeout-minutes: 10
-        run: node scripts/qc/tsrs-side-check.mjs
+        run: node scripts/ci/background-step.mjs wait compilers
 
   # One job per package (config/jest/test-packages.js), and a change runs the
   # packages it can break: its own and those that may import it
