@@ -104,8 +104,9 @@
     --effects-space: 32px;
   }
 }
-/* The question takes the target list's place until it is answered. */
-.controls:has(.systems [data-order-confirmation])
+/* The question takes the target list's place until it is answered, and so do
+   the dump orders until they are closed. */
+.controls:has(.systems :is([data-order-confirmation], details[open]))
   [data-testid='compact-targets'] {
   visibility: hidden;
 }

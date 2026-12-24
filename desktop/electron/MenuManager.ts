@@ -167,6 +167,11 @@ export class MenuManager {
 
     const submenu: Electron.MenuItemConstructorOptions[] = [
       this.pageItem('New Unit...', 'file:new', `${modifier}+N`),
+      {
+        label: 'New Window',
+        accelerator: `${modifier}+Shift+N`,
+        click: () => this.sendCommand('window:new'),
+      },
       this.pageItem('Open...', 'file:open', `${modifier}+O`),
       {
         label: 'Open Recent',

@@ -8,6 +8,10 @@ import {
   structureLocationOf,
   toGmCorrectionPayload,
 } from '@/lib/interventions';
+import {
+  correctableAmmoBins,
+  tracksHeat,
+} from '@/utils/gameplay/gmCorrectionRules';
 
 export interface IPreviewedCommand {
   readonly commandId: GmTacticalCommandId;
@@ -58,8 +62,19 @@ export function currentValueCorrection(
   const unit = unitId ? state.units[unitId] : undefined;
   if (!unit) return undefined;
   switch (commandId) {
-    case 'gm.set-heat-ammo':
-      return { family: 'heat-ammo', unitId: unit.id, heat: unit.heat };
+    case 'gm.set-heat-ammo': {
+      // A unit without heat starts at its first bin, when it has one.
+      const [bin] = tracksHeat(unit)
+        ? []
+        : correctableAmmoBins(session, unit.id);
+      return bin
+        ? {
+            family: 'heat-ammo',
+            unitId: unit.id,
+            ammoState: { [bin.binId]: bin },
+          }
+        : { family: 'heat-ammo', unitId: unit.id, heat: unit.heat };
+    }
     case 'gm.set-position-facing':
       return {
         family: 'reposition-facing',

@@ -72,6 +72,9 @@ describe('K15 durable mission launch checkpoint', () => {
     'lost remote response',
     'checkpoint conflict',
     'lost local response after guarded link',
+    'failed link, then a reload with changed picks',
+    'lost link reply, then a reload with changed picks',
+    'missing announcement, then a reload with changed picks',
   ] as const)(
     'records exactly one encounter after %s and a cold read',
     async (fault) => {
@@ -86,6 +89,23 @@ describe('K15 durable mission launch checkpoint', () => {
       const ordinaryLaunch = jest.fn();
       const acceptedMatches = new Set<string>();
       let localResponseLost = false;
+      const reloads = fault.includes('reload');
+      const dropsLinkReply =
+        fault === 'lost local response after guarded link' ||
+        fault === 'lost link reply, then a reload with changed picks';
+      let linkDropped = false;
+      // A link that landed, or that failed to announce, is sent again.
+      const linkCalls =
+        fault === 'lost link reply, then a reload with changed picks' ||
+        fault === 'missing announcement, then a reload with changed picks'
+          ? 2
+          : 1;
+      // The create route's announcement fails, then the link route's.
+      if (fault === 'missing announcement, then a reload with changed picks')
+        jest
+          .spyOn(fixture.entry.host, 'announceMissionLaunched')
+          .mockRejectedValueOnce(new Error('announcement lost'))
+          .mockRejectedValueOnce(new Error('announcement lost'));
       const id = fixture.entry.campaignId;
       const missionId = 'mission-1';
       const store = useCampaignStore();
@@ -184,12 +204,15 @@ describe('K15 durable mission launch checkpoint', () => {
             throw new Error('A co-op mission must use the hosted link');
           }
           if (operation === 'hosted-link') {
-            const response = await encounterRequest(linked, init, encounterId);
             if (
-              fault === 'lost local response after guarded link' &&
-              response.ok &&
-              !localResponseLost
+              fault === 'failed link, then a reload with changed picks' &&
+              !linkDropped
             ) {
+              linkDropped = true;
+              throw new Error('The link request never reached the server');
+            }
+            const response = await encounterRequest(linked, init, encounterId);
+            if (dropsLinkReply && response.ok && !localResponseLost) {
               localResponseLost = true;
               throw new Error(
                 'Local launch response lost after the hosted link committed',
@@ -306,10 +329,46 @@ describe('K15 durable mission launch checkpoint', () => {
             expect(input.setLaunchError).toHaveBeenLastCalledWith(
               expect.stringContaining('Resync and retry'),
             );
-          await launchMissionFromPage(input);
+          if (!reloads) await launchMissionFromPage(input);
+        }
+        if (reloads) {
+          // A reloaded page holds no attempt. The guest now stays back and the
+          // campaign's rules changed since the battle started.
+          const current = store.getState().campaign;
+          if (!current) throw new Error('missing campaign after the fault');
+          const changed = {
+            ...current,
+            options: { ...current.options, useEdge: false },
+          };
+          store.setState({ campaign: changed });
+          const reloaded = {
+            ...input,
+            campaign: changed,
+            store: { ...store },
+            contributions: [
+              input.contributions[0],
+              {
+                ...input.contributions[1],
+                participation: 'command-hq' as const,
+              },
+            ],
+          };
+          await launchMissionFromPage(reloaded);
+          if (
+            fault === 'missing announcement, then a reload with changed picks'
+          ) {
+            expect(input.router.push).not.toHaveBeenCalled();
+            await launchMissionFromPage(reloaded);
+          }
         }
         expect(input.router.push).toHaveBeenCalledTimes(1);
-        expect(linked).toHaveBeenCalledTimes(1);
+        expect(linked).toHaveBeenCalledTimes(linkCalls);
+        const announced = await fixture.entry.host
+          .getEventLog()
+          .getCampaignEvents(0);
+        expect(
+          announced.filter((event) => event.type === 'CampaignMissionLaunched'),
+        ).toHaveLength(1);
         expect(ordinaryLaunch).not.toHaveBeenCalled();
         expect(remoteBodies).toHaveLength(
           fault === 'lost remote response' ? 2 : 1,
@@ -318,9 +377,10 @@ describe('K15 durable mission launch checkpoint', () => {
           expect(remoteBodies[1]).toBe(remoteBodies[0]);
         const encounters = repository.getAllEncounters();
         expect(encounters).toHaveLength(1);
-        expect(localResponseLost).toBe(
-          fault === 'lost local response after guarded link',
-        );
+        expect(localResponseLost).toBe(dropsLinkReply);
+        // A create that could not announce answered 500, so read the store.
+        for (const match of await fixture.store.listMatches())
+          if (match.coopMission) acceptedMatches.add(match.matchId);
         expect(acceptedMatches.size).toBe(1);
         expect(encounters[0].gameSessionId).toBe([...acceptedMatches][0]);
         expect(input.setLaunchError.mock.calls.flat().join(' ')).not.toContain(
@@ -359,7 +419,7 @@ describe('K15 durable mission launch checkpoint', () => {
         expect(
           repository.getEncounterById(encounters[0].id)?.gameSessionId,
         ).toBe(encounters[0].gameSessionId);
-        expect(linked).toHaveBeenCalledTimes(1);
+        expect(linked).toHaveBeenCalledTimes(linkCalls);
         expect(ordinaryLaunch).not.toHaveBeenCalled();
         expect(remoteBodies).toHaveLength(
           fault === 'lost remote response' ? 2 : 1,
@@ -380,7 +440,7 @@ describe('K15 durable mission launch checkpoint', () => {
           expect.stringContaining(encounters[0].id),
         );
         expect(checkpointBodies).toHaveLength(guestWrites);
-        expect(linked).toHaveBeenCalledTimes(1);
+        expect(linked).toHaveBeenCalledTimes(linkCalls);
         expect(ordinaryLaunch).not.toHaveBeenCalled();
       } finally {
         globalThis.fetch = catalogFetch;

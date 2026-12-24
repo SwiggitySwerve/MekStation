@@ -83,9 +83,14 @@ keep their old class, price and time.
   cancelled before work starts. A stored part must say that it fits: equipment,
   heat sinks, standard armor and an engine with its rating and tons. A gyro,
   cockpit, actuator or frame names no unit, so a refit buys it.
-- Not taken over: waiting for a part that is on its way to stores, stored
-  ammunition, a refit's difficulty, and the quality a unit loses in a big refit
-  without a kit.
+- When the hours are done the best technician on duty rolls
+  ([refitCheck](refitCheck.ts)): skill, the class's difficulty and the unit's
+  upkeep quirks. A failed roll starts the hours over, once; the second end needs
+  no roll. The order records the difficulty, so older orders finish without a
+  roll. Work done before a failed roll still counts as started: nothing is paid
+  back.
+- Not taken over: a repair site, a technician of the unit's own, waiting for a
+  part that is on its way to stores, and stored ammunition.
 
 ## Pinned MekHQ
 

@@ -627,8 +627,11 @@ describe('ForceService', () => {
       const validation = service.validateForce(forceResult.id!);
 
       expect(validation.isValid).toBe(true); // Empty slots are warnings, not errors
-      expect(validation.warnings.some((w) => w.code === 'EMPTY_SLOTS')).toBe(
-        true,
+      expect(validation.warnings).toContainEqual(
+        expect.objectContaining({
+          code: 'EMPTY_SLOTS',
+          message: expect.stringMatching(/^Force has \d+ empty slots$/),
+        }),
       );
     });
 

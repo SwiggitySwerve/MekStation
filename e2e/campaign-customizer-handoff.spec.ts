@@ -253,6 +253,7 @@ test.describe('campaign customizer handoff @campaign @customizer', () => {
     expect(refitOrders[0]).toMatchObject({
       unitId: 'unit-atlas-e2e',
       status: 'in-progress',
+      estimatedHours: 3,
     });
     // The browser copy survives in storage even when the server refuses the
     // write, so check the server's record too.
@@ -266,6 +267,38 @@ test.describe('campaign customizer handoff @campaign @customizer', () => {
         sourceVersion: 1,
       },
     });
+
+    // One heat sink is under a day's work, also when the technician's roll
+    // fails and it is done twice.
+    const order = page.locator('[data-testid^="refit-order-"]');
+    await expect(order).toContainText('In Progress');
+    await page.goto(`/gameplay/campaigns/${campaignId}`);
+    const date = page.getByTestId('day-advance-current-date');
+    const before = (await date.getAttribute('datetime'))!;
+    await page.getByTestId('advance-day-btn').click();
+    await expect(date).not.toHaveAttribute('datetime', before);
+    await expect
+      .poll(async () => {
+        const { body } = (await (
+          await page.request.get(
+            `/api/campaigns/${encodeURIComponent(campaignId)}`,
+          )
+        ).json()) as {
+          body: {
+            refitOrders?: readonly { status: string }[];
+            rosterProjection?: { units?: readonly { unitRef: string }[] };
+          };
+        };
+        return [
+          body.refitOrders?.[0]?.status,
+          body.rosterProjection?.units?.[0]?.unitRef,
+        ];
+      })
+      .toEqual(['completed', expect.stringMatching(/^custom-/)]);
+
+    await page.goto(`/gameplay/campaigns/${campaignId}/mech-bay`);
+    await expect(page.getByText('No open refit orders.')).toBeVisible();
+    await expect(order).toHaveCount(0);
   });
 
   test('refuses a refit for a roster projection without campaign force ownership', async ({
@@ -660,7 +693,10 @@ test.describe('campaign customizer handoff @campaign @customizer', () => {
     await page.getByTestId('wizard-next-btn').click();
     await page.getByTestId('add-unit-light-mech').click();
     await page.getByTestId('add-pilot-btn').click();
-    await page.locator('select').first().selectOption({ index: 1 });
+    await page
+      .getByLabel(/^Assign pilot to /)
+      .first()
+      .selectOption({ index: 1 });
     await page.getByTestId('wizard-next-btn').click();
     await page.getByTestId('wizard-submit-btn').click();
     await page.waitForURL(/\/gameplay\/campaigns\/(?!create)[^/]+$/);
@@ -725,7 +761,8 @@ test.describe('campaign customizer handoff @campaign @customizer', () => {
     const designRef = (await readOrder())?.targetDesign?.unitRef;
     expect(designRef).toMatch(/^custom-/);
 
-    // Seeded so one day is enough: the order is left one tech-hour of work.
+    // Seeded so one day is enough: the order is left one tech-hour of work, on
+    // its second try, which needs no roll.
     await page.evaluate(() => {
       type Order = { estimatedHours: number; hoursCompleted: number };
       type Campaign = {
@@ -742,6 +779,7 @@ test.describe('campaign customizer handoff @campaign @customizer', () => {
         refitOrders: state.getCampaign().refitOrders.map((order) => ({
           ...order,
           hoursCompleted: order.estimatedHours - 1,
+          failedCheck: true,
         })),
       });
     });

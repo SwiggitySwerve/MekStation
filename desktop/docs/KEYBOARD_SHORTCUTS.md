@@ -9,16 +9,17 @@ This document lists all keyboard shortcuts available in the MekStation desktop a
 
 ## File Menu
 
-| Action      | macOS   | Windows/Linux |
-| ----------- | ------- | ------------- |
-| New Unit    | `Cmd+N` | `Ctrl+N`      |
-| Open        | `Cmd+O` | `Ctrl+O`      |
-| Save        | `Cmd+S` | `Ctrl+S`      |
-| Import      | `Cmd+I` | `Ctrl+I`      |
-| Export      | `Cmd+E` | `Ctrl+E`      |
-| Print       | `Cmd+P` | `Ctrl+P`      |
-| Preferences | `Cmd+,` | `Ctrl+,`      |
-| Quit        | `Cmd+Q` | `Ctrl+Q`      |
+| Action      | macOS         | Windows/Linux  |
+| ----------- | ------------- | -------------- |
+| New Unit    | `Cmd+N`       | `Ctrl+N`       |
+| New Window  | `Cmd+Shift+N` | `Ctrl+Shift+N` |
+| Open        | `Cmd+O`       | `Ctrl+O`       |
+| Save        | `Cmd+S`       | `Ctrl+S`       |
+| Import      | `Cmd+I`       | `Ctrl+I`       |
+| Export      | `Cmd+E`       | `Ctrl+E`       |
+| Print       | `Cmd+P`       | `Ctrl+P`       |
+| Preferences | `Cmd+,`       | `Ctrl+,`       |
+| Quit        | `Cmd+Q`       | `Ctrl+Q`       |
 
 ### Open Recent (Quick Access)
 
@@ -70,3 +71,4 @@ This document lists all keyboard shortcuts available in the MekStation desktop a
 3. **Developer Tools**: Only available in development mode or when enabled in Advanced settings.
 4. **Recent Units**: Up to 9 recent units can be accessed directly via keyboard shortcuts.
 5. **Fullscreen**: Exit fullscreen using the same shortcut or `Esc` key.
+6. **New Window**: Also in the tray menu. Windows share one server and the same saved data. A middle click or `Ctrl`/`Cmd` click on a link inside the app opens it in a new window too.

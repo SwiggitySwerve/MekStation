@@ -2,6 +2,7 @@
  * One unit's melee in the simulator: it declares in turn order, and the blows
  * of a window resolve after all have been declared.
  */
+import type { IAntiMekOrder } from '@/engine/aiLegAttack';
 import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution';
 
 import {
@@ -11,8 +12,10 @@ import {
   type IHexGrid,
   type IMovementCapability,
 } from '@/types/gameplay';
+import { swarmSitsOutPhase } from '@/utils/gameplay/battlearmor/swarm';
 import { createPhysicalAttackResolvedEvent } from '@/utils/gameplay/gameEvents';
 import { departedTargetReason } from '@/utils/gameplay/gameSessionPhysicalSupport';
+import { resolveRuntimePhysicalWeaponUsage } from '@/utils/gameplay/gameSessionPhysicalWeaponUsage';
 import {
   calculatePhysicalToHit,
   physicalAttackLimbsUsedThisTurn,
@@ -21,11 +24,16 @@ import {
   type PhysicalAttackType,
   resolvePhysicalAttack,
 } from '@/utils/gameplay/physicalAttacks';
+import {
+  chainWhipGripsToCheck,
+  rollChainWhipHold,
+} from '@/utils/gameplay/physicalAttacks/chainWhip';
 import { withHeadHitEdge } from '@/utils/gameplay/physicalAttacks/resolution';
 import {
   allowedInPhysicalWindow,
   canFightEarly,
   isAdjacentEnemy,
+  isAntiMekOrder,
   movementAttack,
 } from '@/utils/gameplay/physicalTiming';
 import { entryAt } from '@/utils/indexed';
@@ -34,13 +42,18 @@ import type { IAIPlayer } from '../../ai/IAIPlayer';
 import type { IWeapon } from '../../ai/types';
 import type { SeededRandom } from '../../core/SeededRandom';
 
-import { emitPhysicalAttackDeclaredEvent } from './physicalAttackEvents';
+import { DEFAULT_COMPONENT_DAMAGE } from '../SimulationRunnerConstants';
+import {
+  emitChainWhipRoll,
+  emitPhysicalAttackDeclaredEvent,
+} from './physicalAttackEvents';
 import { buildPhysicalAttackInput } from './physicalAttackInput';
 import { applyPhysicalAttackResolution } from './physicalAttackResolution';
 import {
   isInactivePhysicalAttackUnit,
   isPronePhysicalAttackBlocked,
   physicalAttackEnemyUnits,
+  physicalAttackMovementContext,
   type PhysicalAttackSelection,
   selectPhysicalAttack,
 } from './physicalAttackSelection';
@@ -66,6 +79,8 @@ export interface IRunnerPhysicalTurnOptions {
   readonly weaponsByUnit?: ReadonlyMap<string, readonly IWeapon[]>;
   /** The only types this blow may be; any when absent. */
   readonly attackTypes?: readonly PhysicalAttackType[];
+  /** Infantry's order of the weapon phase, already chosen (`aiLegAttack.ts`). */
+  readonly antiMek?: IAntiMekOrder;
 }
 
 /** A blow as it was declared, waiting for the window to resolve. */
@@ -90,13 +105,42 @@ function unitNow(
   return manifest ? { ...stored, criticalSlotManifest: manifest } : stored;
 }
 
+/** What every blow of the unit reads, whatever it is and whoever it strikes. */
+function plainSelection(
+  options: Pick<
+    IRunnerPhysicalTurnOptions,
+    'currentState' | 'events' | 'movementCapabilitiesByUnit'
+  >,
+  unit: IGameState['units'][string],
+): Omit<PhysicalAttackSelection, 'attackType' | 'target'> {
+  return {
+    declaredTwoHandedZweihander: false,
+    componentDamage: unit.componentDamage ?? DEFAULT_COMPONENT_DAMAGE,
+    weaponUsage: resolveRuntimePhysicalWeaponUsage({
+      unit,
+      unitId: unit.id,
+      events: options.events,
+      turn: options.currentState.turn,
+    }),
+    movement: physicalAttackMovementContext({
+      unit,
+      movementCapabilitiesByUnit: options.movementCapabilitiesByUnit,
+    }),
+  };
+}
+
 /** Choose and log this unit's blow, or nothing. No dice are rolled for it. */
 export function declareRunnerPhysicalAttack(
   options: IRunnerPhysicalTurnOptions,
 ): IRunnerPhysicalDeclaration | undefined {
   const state = options.currentState;
   const unit = unitNow(state, options.unitId, options.manifestsByUnit);
-  if (isInactivePhysicalAttackUnit(unit)) return undefined;
+  // A swarming squad has no turn in the melee phase.
+  if (
+    isInactivePhysicalAttackUnit(unit) ||
+    swarmSitsOutPhase(unit, state.phase)
+  )
+    return undefined;
 
   const enemies = physicalAttackEnemyUnits(state, unit).filter(
     (target) => !options.early || isAdjacentEnemy(unit, target),
@@ -111,6 +155,8 @@ export function declareRunnerPhysicalAttack(
     options.attackTypes ?? (movement ? [movement] : undefined);
   const refused = (attackType: PhysicalAttackType) =>
     options.attackTypes?.includes(attackType) === false ||
+    // Leg attacks and swarms are the weapon phase's own orders.
+    isAntiMekOrder(attackType) !== (options.antiMek !== undefined) ||
     isPronePhysicalAttackBlocked(unit, attackType) ||
     !allowedInPhysicalWindow(
       options.early === true,
@@ -132,28 +178,35 @@ export function declareRunnerPhysicalAttack(
       optionalRules: options.optionalRules,
       limbsUsedThisTurn,
     });
-  const selection = selectPhysicalAttack({
-    unit,
-    enemies,
-    botPlayer: options.botPlayer,
-    random: options.random,
-    grid: options.grid,
-    movementCapabilitiesByUnit: options.movementCapabilitiesByUnit,
-    optionalRules: options.optionalRules,
-    events: options.events,
-    turn: state.turn,
-    attackTypes,
-    shootingStillAhead: options.early
-      ? options.weaponsByUnit?.get(options.unitId)
-      : undefined,
-    toHitFor: (candidate) => {
-      if (refused(candidate.attackType)) return null;
-      const { allowed, finalToHit } = calculatePhysicalToHit(
-        inputFor(candidate).attackInput,
-      );
-      return allowed ? finalToHit : null;
-    },
-  });
+  const ordered = options.antiMek && {
+    ...plainSelection(options, unit),
+    attackType: options.antiMek.attackType,
+    target: entryAt(state.units, options.antiMek.targetId),
+  };
+  const selection =
+    ordered ??
+    selectPhysicalAttack({
+      unit,
+      enemies,
+      botPlayer: options.botPlayer,
+      random: options.random,
+      grid: options.grid,
+      movementCapabilitiesByUnit: options.movementCapabilitiesByUnit,
+      optionalRules: options.optionalRules,
+      events: options.events,
+      turn: state.turn,
+      attackTypes,
+      shootingStillAhead: options.early
+        ? options.weaponsByUnit?.get(options.unitId)
+        : undefined,
+      toHitFor: (candidate) => {
+        if (refused(candidate.attackType)) return null;
+        const { allowed, finalToHit } = calculatePhysicalToHit(
+          inputFor(candidate).attackInput,
+        );
+        return allowed ? finalToHit : null;
+      },
+    });
   if (!selection || refused(selection.attackType)) return undefined;
 
   const built = inputFor(selection);
@@ -280,4 +333,33 @@ export function resolveRunnerPhysicalAttack(
     blockerStepOutDecision: selection.blockerStepOutDecision,
     targetHasINarcPods: built.targetHasINarcPods,
   });
+}
+
+/** Rolls to keep each older chain whip grip as the physical phase ends. */
+export function resolveRunnerChainWhipHolds(
+  options: Omit<IRunnerPhysicalTurnOptions, 'unitId'>,
+): IGameState {
+  return chainWhipGripsToCheck(options.currentState).reduce((state, holder) => {
+    const unit = unitNow(state, holder.id, options.manifestsByUnit);
+    const target =
+      state.units[entryAt(state.units, holder.id).grappledUnitId ?? ''];
+    if (!target) return state;
+    const { attackInput } = buildPhysicalAttackInput({
+      state,
+      grid: options.grid,
+      unit,
+      optionalRules: options.optionalRules,
+      selection: {
+        ...plainSelection({ ...options, currentState: state }, unit),
+        attackType: 'grapple',
+        target,
+      },
+    });
+    return emitChainWhipRoll(
+      options.events,
+      options.gameId,
+      state,
+      rollChainWhipHold(attackInput, unit, target, options.d6Roller),
+    );
+  }, options.currentState);
 }

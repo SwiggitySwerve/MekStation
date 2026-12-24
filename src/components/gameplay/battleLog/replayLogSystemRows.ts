@@ -8,6 +8,7 @@ import type {
   IEquipmentSwitchedPayload,
   IGameEvent,
   IHexAttackDeclaredPayload,
+  HexTargetKind,
   IHexAttackResolvedPayload,
   IHexCoordinate,
   IMinefieldChangedPayload,
@@ -28,6 +29,7 @@ import {
   vibrobladeOrderArm,
 } from '@/types/gameplay/GameSessionStatusEvents';
 import { plural } from '@/utils/formatting/plural';
+import { isStrikeId } from '@/utils/gameplay/buildingStrikeOrder';
 import { isMountOrder } from '@/utils/gameplay/directionalTorsoMounts';
 
 import type { IReplayLogRow, IReplayLogUnit } from './replayLogRows';
@@ -52,6 +54,14 @@ const ORDER_ROWS: Readonly<
   'start-up': { sign: 'power', text: 'Started up' },
   dodge: { sign: 'shield', text: 'Dodging', result: 'TN +2' },
   'clear-jam': { text: 'Jam: clearing' },
+  detonate: { sign: 'ammo-explosion', text: 'Implants detonate' },
+  'lay-charges': { text: 'Laying charges' },
+  'set-charges': { text: 'Charges set' },
+  'detonate-charges': {
+    sign: 'ammo-explosion',
+    text: 'Charges',
+    result: 'end of turn',
+  },
 };
 
 const EMP_RESULT: Readonly<
@@ -70,9 +80,20 @@ const passed = (ok: boolean): Pick<SystemRow, 'result' | 'muted'> => ({
 const rolled = (roll: number, target?: number): string =>
   rollComparison(roll, target).trim();
 
+function hexShotResult(p: IHexAttackResolvedPayload): string {
+  if (!p.hit) return 'Miss';
+  if (p.targetKind !== 'ignite') return `Damage ${p.damage}`;
+  const { ignitionNumber, ignitionRoll } = p;
+  return ignitionNumber !== undefined &&
+    (ignitionRoll ?? ignitionNumber) >= ignitionNumber
+    ? 'Lit'
+    : 'No Fire';
+}
+
 /** The ground a shot was aimed at, with its hex. */
-const ground = (kind: 'woods' | 'building', hex: IHexCoordinate) => ({
-  name: `${kind === 'woods' ? 'Woods' : 'Building'} ${hex.q},${hex.r}`,
+const GROUND_NAME = { woods: 'Woods', building: 'Building', ignite: 'Hex' };
+const ground = (kind: HexTargetKind, hex: IHexCoordinate) => ({
+  name: `${GROUND_NAME[kind]} ${hex.q},${hex.r}`,
 });
 
 /** An order that switches one device; the other equipment orders keep their sentence. */
@@ -159,7 +180,12 @@ function buildRow(
       return {
         icon: 'attack',
         actor: unit(p.attackerId),
-        text: `Aimed ${plural(p.weaponAttacks.length, 'weapon')}`,
+        text: `Aimed ${plural(
+          p.weaponAttacks.length,
+          p.weaponAttacks.some(({ weaponId }) => isStrikeId(weaponId))
+            ? 'attack'
+            : 'weapon',
+        )}`,
         target: ground(p.targetKind, p.hex),
       };
     }
@@ -170,8 +196,9 @@ function buildRow(
         actor: unit(p.attackerId),
         text: p.weaponName,
         target: ground(p.targetKind, p.hex),
-        roll: rolled(p.roll, p.toHitNumber),
-        result: p.hit ? `Damage ${p.damage}` : 'Miss',
+        // A demolition charge explodes without a roll.
+        ...(p.toHitNumber > 0 && { roll: rolled(p.roll, p.toHitNumber) }),
+        result: hexShotResult(p),
         muted: !p.hit,
       };
     }

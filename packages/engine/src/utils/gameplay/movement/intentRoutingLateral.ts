@@ -11,7 +11,7 @@ import {
   type IUnitGameState,
   type StandUpMode,
 } from '@/types/gameplay';
-import { representedUnitImmobileReason } from '@/utils/gameplay/unitImmobility';
+import { representedUnitMoveRefusal } from '@/utils/gameplay/unitImmobility';
 import { itemAt } from '@/utils/indexed';
 
 import type { IMovementProjectionRuleOptions } from './reachableProjectionTypes';
@@ -160,7 +160,7 @@ export function withSingleStepForwardLateralEnvelopeHexes(
   }
   if (
     !canLeaveMovementHex(grid, unit.position, mode, unit.id) ||
-    representedUnitImmobileReason(unit) !== null ||
+    representedUnitMoveRefusal(unit) !== null ||
     isStuckMovementBlocked(unit, mode)
   ) {
     return envelope;

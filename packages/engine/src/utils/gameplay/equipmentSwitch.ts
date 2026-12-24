@@ -62,6 +62,7 @@ const LOCATION_LABEL: Readonly<Record<string, string>> = {
   right_leg: 'Right Leg',
   TURRET: 'Turret',
   NOSE: 'Nose',
+  body: 'Body',
 };
 
 /** The weapons the unit has given a target this turn. */
@@ -183,10 +184,18 @@ function shieldOrders(unit: IUnitGameState): readonly IEquipmentOrder[] {
   });
 }
 
-/** One order for each loaded bin of a 'Mech that is not already dumping. */
+/**
+ * One order for each loaded bin of a 'Mech or vehicle that is not already
+ * dumping.
+ */
 function ammoDumpOrders(unit: IUnitGameState): readonly IEquipmentOrder[] {
-  // The rear hit that sets a dumping bin off is played for 'Mechs only.
-  if (unit.combatState !== undefined) return [];
+  // The rear hit that sets a dumping bin off is played for these two only.
+  const vehicle = unit.combatState?.kind === 'vehicle';
+  if (unit.combatState !== undefined && !vehicle) return [];
+  // MoveStep.java:3915-3930: no run or jump, which a vehicle calls flanking.
+  const limit = vehicle
+    ? 'no flanking or jumping, no fire from this bin, and a rear hit explodes it.'
+    : 'no running or jumping, no fire from this bin, and a rear torso hit explodes it.';
   return Object.values(unit.ammoState ?? {}).flatMap(
     (bin): IEquipmentOrder[] => {
       // A one-shot round is part of its launcher.
@@ -206,7 +215,7 @@ function ammoDumpOrders(unit: IUnitGameState): readonly IEquipmentOrder[] {
           on,
           label: `${on ? 'Dump Ammunition' : 'Keep Ammunition'} (${name})`,
           detail: on
-            ? 'Dumps through the next turn: no running or jumping, no fire from this bin, and a rear torso hit explodes it.'
+            ? `Dumps through the next turn: ${limit}`
             : 'Takes back the order to dump it.',
         },
       ];

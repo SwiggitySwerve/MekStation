@@ -34,6 +34,14 @@ export async function seedLedgerCharge(page: Page): Promise<void> {
       finances: {
         ...finances,
         transactions: [
+          // Pays for the charge: a save must add up to its balance.
+          {
+            id: 'tx-income',
+            type: 'income',
+            amount: new MoneyClass(2_500),
+            date: new Date('3025-01-01T00:00:00.000Z'),
+            description: 'Table gift',
+          },
           {
             id: 'tx-charge',
             type: 'part_purchase',
