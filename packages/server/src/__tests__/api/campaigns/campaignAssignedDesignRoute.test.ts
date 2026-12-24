@@ -32,6 +32,7 @@ import {
 } from '@/services/units/UnitRepository';
 import { resetVersionRepository } from '@/services/units/VersionRepository';
 import { LIFECYCLE_RULES_REQUEST_HEADER } from '@/types/campaign/ContractLifecycleRules';
+import { logger } from '@/utils/logger';
 
 import atlas from '../../../../../../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json';
 import {
@@ -44,10 +45,27 @@ import {
   storedContract,
 } from './campaignLifecycleGateFixture';
 
+/** The unit whose copy cannot be read at all, for one test. */
+let mockThrowFor: string | undefined;
+jest.mock('@/services/campaignPersistence/readAssignedDesign', () => {
+  const actual = jest.requireActual<
+    typeof import('@/services/campaignPersistence/readAssignedDesign')
+  >('@/services/campaignPersistence/readAssignedDesign');
+  return {
+    readAssignedDesign: (
+      ...args: Parameters<typeof actual.readAssignedDesign>
+    ) => {
+      if (args[1].unitId === mockThrowFor) throw new Error('disk fault');
+      return actual.readAssignedDesign(...args);
+    },
+  };
+});
+
 const CAMPAIGN_ID = 'assigned-design-route';
 
 useTempCampaignDatabase('assigned-design-route-');
 afterEach(() => {
+  mockThrowFor = undefined;
   resetUnitRepository();
   resetVersionRepository();
 });
@@ -502,6 +520,19 @@ describe('many units in one request', () => {
     expect(units[0]).not.toHaveProperty('design');
     expect(units[0]).not.toHaveProperty('digest');
     expect(designs).toHaveLength(1);
+  });
+
+  it('refuses only the unit whose read throws, as it is refused alone, and logs it', async () => {
+    seed(canonical, second);
+    mockThrowFor = canonical.unitId;
+    const logged = jest.spyOn(logger, 'error').mockImplementation(() => {});
+    const alone = await get(query(canonical));
+    expectRefused(alone, 500);
+    logged.mockClear();
+    const { units } = await together([query(canonical), query(second)]);
+    expect(units[0]).toEqual({ ...alone.json, unitId: canonical.unitId });
+    expect(units[1]).toMatchObject({ kind: 'bound', unitId: second.unitId });
+    expect(logged).toHaveBeenCalledTimes(1);
   });
 
   it('reads the campaign record once for the whole roster', async () => {

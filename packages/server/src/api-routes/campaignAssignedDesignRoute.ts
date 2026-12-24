@@ -244,6 +244,12 @@ function answerUnit(
   return respond(200, result);
 }
 
+/** What a unit is told when reading it failed, whether asked for alone or not. */
+function readFailed(error: unknown): IAnswer<Refused> {
+  logger.error('[assigned-design] read failed', error);
+  return respond(500, refused('assigned design could not be read'));
+}
+
 /** Every unit's own answer, with equal designs sent once. */
 function answerUnits(
   db: Database.Database,
@@ -255,7 +261,12 @@ function answerUnits(
   const places = new Map<string, number>();
   const rows = units.map((unit) => {
     const { unitId } = unit;
-    const result = answerUnit(db, campaignId, body, parseIdentity(unit)).body;
+    let result: AssignedDesignResult;
+    try {
+      result = answerUnit(db, campaignId, body, parseIdentity(unit)).body;
+    } catch (error) {
+      result = readFailed(error).body;
+    }
     if (result.kind !== 'bound') return { ...result, unitId };
     const text = JSON.stringify(result.design);
     const place = places.get(text) ?? designs.push(result.design) - 1;
@@ -308,9 +319,7 @@ export default function handler(
         : answerUnit(db, campaignId, body, asked),
     );
   } catch (error) {
-    logger.error('[assigned-design] read failed', error);
-    res.status(500).json(refused('assigned design could not be read'));
-    return;
+    outcome = readFailed(error);
   }
   if (outcome) res.status(outcome.status).json(outcome.body);
 }

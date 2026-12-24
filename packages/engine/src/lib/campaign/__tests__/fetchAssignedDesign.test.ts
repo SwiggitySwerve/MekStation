@@ -236,6 +236,16 @@ describe('units asked for together', () => {
     ]);
   });
 
+  it('gives each unit a design of its own, as one asked alone gets', async () => {
+    respond(200, together);
+    const [first, , last] = await ask();
+    if (first.kind !== 'bound' || last.kind !== 'bound')
+      throw new Error('expected designs');
+    expect(last.design).toEqual(first.design);
+    (first.design as { tonnage: number }).tonnage = 1;
+    expect(last.design).toMatchObject({ tonnage: 100 });
+  });
+
   it('keeps campaigns apart', async () => {
     const fetchMock = respond(200, canonicalBody);
     await Promise.all([
@@ -266,12 +276,18 @@ describe('units asked for together', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
-  it('refuses every unit when the campaign is refused, without asking again', async () => {
-    const fetchMock = respond(403, { kind: 'refused', message: 'solo only' });
-    for (const answer of await ask())
-      expect(answer).toEqual({ kind: 'refused', message: 'solo only' });
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-  });
+  it.each([403, 404, 422, 426])(
+    'refuses every unit on a campaign refusal (%i), without asking again',
+    async (status) => {
+      const fetchMock = respond(status, {
+        kind: 'refused',
+        message: 'solo only',
+      });
+      for (const answer of await ask())
+        expect(answer).toEqual({ kind: 'refused', message: 'solo only' });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    },
+  );
 
   it.each([
     ['cut off before the answer', () => Promise.reject(new Error('reset'))],
@@ -280,6 +296,20 @@ describe('units asked for together', () => {
       async () => ({
         status: 200,
         json: () => Promise.reject(new SyntaxError('Unexpected end')),
+      }),
+    ],
+    [
+      'answered with a server error',
+      async () => ({
+        status: 500,
+        json: async () => ({ kind: 'refused', message: 'could not be read' }),
+      }),
+    ],
+    [
+      'too large for the server',
+      async () => ({
+        status: 413,
+        json: async () => ({ error: 'Body exceeded 1mb limit' }),
       }),
     ],
     [

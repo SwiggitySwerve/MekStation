@@ -6,8 +6,8 @@
  * `GET /api/campaigns/:id/assigned-design`, which checks the identity
  * against the stored roster and reads the copy. Units asked for in the same
  * turn go in one `POST` to that address, which gives each unit the answer it
- * would get alone and sends a design they share once. Those units then share
- * the design object too, so a caller must not change it.
+ * would get alone and sends a design they share once. Every unit still gets a
+ * design object of its own.
  *
  * Only an explicit `200 { kind: 'unbound' }` lets a caller fall back to
  * legacy resolution. A transport failure, a non-200 status, a body that
@@ -171,8 +171,9 @@ function readRow(
 }
 
 /**
- * Every unit's answer, in order, or null when the request was cut off or the
- * answer does not cover the units asked for.
+ * Every unit's answer, in order, or null when the request was cut off, the
+ * server failed or found it too large, or the answer does not cover the units
+ * asked for. A refusal of the campaign itself holds for every unit.
  */
 async function askTogether(
   campaignId: string,
@@ -184,6 +185,7 @@ async function askTogether(
         units: asked.map(({ unit }) => identityFields(unit)),
       }),
     });
+    if (response.status >= 500 || response.status === 413) return null;
     const payload: unknown = await response.json();
     if (response.status !== 200) {
       const message =
@@ -195,13 +197,23 @@ async function askTogether(
     const { designs, units } = payload;
     if (!Array.isArray(designs) || !Array.isArray(units)) return null;
     if (units.length !== asked.length) return null;
-    return asked.map((one, index) => readRow(units[index], designs, one));
+    const answers = asked.map((one, i) => readRow(units[i], designs, one));
+    const given = new Set<unknown>();
+    return answers.map((answer) => {
+      if (answer.kind !== 'bound') return answer;
+      if (!given.has(answer.design)) {
+        given.add(answer.design);
+        return answer;
+      }
+      // Parsed JSON, so a trip through text is an exact copy.
+      return { ...answer, design: JSON.parse(JSON.stringify(answer.design)) };
+    });
   } catch {
     return null;
   }
 }
 
-/** A cut-off shared request is asked again unit by unit, so each fails alone. */
+/** A shared request that failed is asked again unit by unit, so each fails alone. */
 async function send(
   campaignId: string,
   asked: readonly IWaiting[],
