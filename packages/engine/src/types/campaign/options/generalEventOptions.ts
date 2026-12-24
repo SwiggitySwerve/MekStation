@@ -24,7 +24,10 @@ export const GENERAL_EVENT_OPTIONS: Record<string, ICampaignOptionMeta> = {
     group: OptionGroupId.General,
     label: 'Highest Technology Level',
     description: 'Parts above this level cannot be ordered.',
-    type: 'enum',
+    type: 'number',
+    min: 0,
+    max: 3,
+    step: 1,
     defaultValue: defaults.techLevel,
   },
   useAcquisitionSystem: {
