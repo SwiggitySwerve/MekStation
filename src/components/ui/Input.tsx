@@ -1,6 +1,8 @@
 /** Text fields and selects. `Field` is the one frame: label, hint and error. */
 import React, { useId } from 'react';
 
+import { CONTROL_HEIGHT } from './controlSize';
+
 type InputAccent = 'amber' | 'cyan' | 'emerald' | 'violet';
 type InputVariant = 'default' | 'large' | 'compact';
 
@@ -18,11 +20,11 @@ const accentFocusClasses: Record<InputAccent, string> = {
   violet: 'focus:border-violet-500',
 };
 
-/** `compact` is for dense editors: 36 px with a mouse, 44 px for touch. */
+/** `compact` is for dense editors and as high as a button. */
 const variantClasses: Record<InputVariant, string> = {
   default: 'px-4 py-2 rounded-lg min-h-[44px]',
   large: 'px-5 py-3 rounded-xl min-h-[44px]',
-  compact: 'px-2 py-1 rounded text-sm min-h-9 pointer-coarse:min-h-11',
+  compact: `px-2 py-1 rounded text-sm ${CONTROL_HEIGHT}`,
 };
 
 const controlClasses =

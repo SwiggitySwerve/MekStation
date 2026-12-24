@@ -30,7 +30,6 @@ export function FixedWingSupportTonnageField({
   return (
     <Input
       variant="compact"
-      className="!min-h-11"
       label="Fixed-Wing Support Tonnage"
       description={`Greater than ${formatTonnage(limits.minTonnageExclusive)} to ${formatTons(limits.maxTonnage, 0)}; large above ${formatTons(limits.largeThreshold, 0)}.`}
       type="number"
@@ -127,7 +126,6 @@ export function FixedWingSupportFields({
         <Select
           key={field}
           variant="compact"
-          className="!min-h-11"
           label={label}
           description={note}
           value={value ?? ''}

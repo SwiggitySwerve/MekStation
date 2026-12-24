@@ -189,7 +189,7 @@ export function ArmorLocationRow({
           min={0}
           max={max ?? undefined}
           disabled={disabled}
-          className={`text-center max-md:min-h-11 ${max === null ? '!w-20' : '!w-14'}`}
+          className={`text-center ${max === null ? '!w-20' : '!w-14'}`}
           suffix={max !== null && `/ ${max}`}
           data-testid={testIds?.input}
         />

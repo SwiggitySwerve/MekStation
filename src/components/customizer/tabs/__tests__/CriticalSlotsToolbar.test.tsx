@@ -8,6 +8,7 @@ import {
 
 import { CriticalSlotsToolbar } from '@/components/customizer/tabs/CriticalSlotsToolbar';
 import { buttonClasses } from '@/components/ui/Button';
+import { CONTROL_SQUARE } from '@/components/ui/controlSize';
 
 const makeProps = () => ({
   autoFillUnhittables: false,
@@ -42,11 +43,11 @@ it('runs the existing sort action directly without resetting equipment', () => {
   );
   expect(
     screen.getByRole('button', { name: 'Reset slot assignments' }),
-  ).toHaveClass('border-red-500/60', 'text-red-400');
+  ).toHaveClass('border-red-500/70', 'text-danger');
   // The menu opener is the shared icon button, 44 px for touch.
   expect(
     screen.getByRole('button', { name: 'Critical slot tools' }),
-  ).toHaveClass('pointer-coarse:h-11', 'pointer-coarse:w-11');
+  ).toHaveClass(...CONTROL_SQUARE.split(' '));
   fireEvent.click(screen.getByRole('button', { name: 'Auto-Arrange' }));
   expect(props.onSort).toHaveBeenCalledTimes(1);
   expect(props.onReset).not.toHaveBeenCalled();

@@ -3,6 +3,7 @@ import React from 'react';
 import type { IconSize } from './SvgIcon';
 
 import { AppIcon, type AppIconName } from './AppIcon';
+import { CONTROL_SQUARE } from './controlSize';
 
 interface IconButtonProps extends Omit<
   React.ComponentPropsWithRef<'button'>,
@@ -16,7 +17,7 @@ interface IconButtonProps extends Omit<
   pressed?: boolean;
 }
 
-/** A button that is only an icon: 36 px with a mouse, 44 px for touch. */
+/** A button that is only an icon, square, in the size of `controlSize`. */
 export function IconButton({
   icon,
   label,
@@ -34,7 +35,7 @@ export function IconButton({
       aria-label={label}
       aria-pressed={pressed}
       title={label}
-      className={`focus-visible:ring-accent inline-flex h-9 w-9 shrink-0 items-center justify-center rounded !p-0 transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed pointer-coarse:h-11 pointer-coarse:w-11 ${
+      className={`focus-visible:ring-accent inline-flex ${CONTROL_SQUARE} shrink-0 items-center justify-center rounded !p-0 transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed ${
         pressed
           ? 'bg-accent/20 text-accent'
           : 'text-text-theme-secondary hover:bg-surface-raised hover:text-text-theme-primary'

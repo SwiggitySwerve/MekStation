@@ -32,6 +32,9 @@
   /* Warning tier (text-warning, border-warning, bg-warning): legal-but-risky states. Orange, never the amber brand accent. */
   --color-warning: var(--warning);
 
+  /* Danger (text-danger): the words of a button that loses something. */
+  --color-danger: var(--danger);
+
   /* Text theme colors (text-text-theme-*) */
   --color-text-theme-primary: var(--text-primary);
   --color-text-theme-secondary: var(--text-secondary);
@@ -118,6 +121,9 @@
 
   /* Warning Color (orange-400): 6.4:1 on --surface-base, 5:1 on its 10% tint. Alerts only; the amber accent stays the action color. */
   --warning: #fb923c;
+
+  /* Danger words: as readable as secondary text in every palette, 9:1 on the default one. */
+  --danger: #fca5a5;
 
   /* Font Size (updated by GlobalStyleProvider) */
   --font-size-base: 16px;
@@ -1277,6 +1283,8 @@ button:disabled {
   --text-primary: #f6f4ed;
   --text-secondary: #c1cbb0;
   --text-muted: #c1cbb0;
+  /* The lightest raised surface of all palettes. */
+  --danger: #ffb4b4;
   --scrollbar-thumb: #697e51;
   --scrollbar-thumb-hover: #c1cbb0;
   --scrollbar-track: #141c0d;
@@ -1457,7 +1465,7 @@ button:disabled {
   --tactical-primary: #f6bc54;
   --tactical-allied: #6fd6ea;
   --tactical-opposing: #ff8f7d;
-  --tactical-danger: #fca5a5;
+  --tactical-danger: var(--danger);
   --tactical-success: #6ee7b7;
 }
 
@@ -1573,6 +1581,7 @@ button:disabled {
     --text-secondary: #333333;
     --text-muted: #666666;
     --accent-primary: #b45309;
+    --danger: #b91c1c;
   }
 
   /* The tactical HUD prints light like the rest of the page. */
@@ -1589,7 +1598,6 @@ button:disabled {
     --tactical-primary: var(--accent-primary);
     --tactical-allied: #0e7490;
     --tactical-opposing: #b91c1c;
-    --tactical-danger: #b91c1c;
     --tactical-success: #047857;
   }
 

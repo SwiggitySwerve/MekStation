@@ -2,18 +2,39 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import React, { useState } from 'react';
 
 import {
+  Button,
   Checkbox,
   ConfirmDialog,
   DataTable,
   Disclosure,
   EmptyState,
   IconButton,
+  Input,
   LoadingState,
   Notice,
   SearchField,
   TabPanel,
   Tabs,
 } from '@/components/ui';
+
+it('gives a button, an icon button and a compact field one height for touch and one for a mouse', () => {
+  render(
+    <>
+      <Button>Save</Button>
+      <IconButton icon="close" label="Close" />
+      <Input variant="compact" aria-label="Tonnage" />
+    </>,
+  );
+  const heights = (el: HTMLElement) =>
+    el.className
+      .split(' ')
+      .filter((name) => /^(\S+:)?(min-)?h-/.test(name))
+      .map((name) => name.replace('min-h-', 'h-'));
+  const rule = ['h-[44px]', 'md:pointer-fine:h-8'];
+  expect(heights(screen.getByRole('button', { name: 'Save' }))).toEqual(rule);
+  expect(heights(screen.getByRole('button', { name: 'Close' }))).toEqual(rule);
+  expect(heights(screen.getByLabelText('Tonnage'))).toEqual(rule);
+});
 
 describe('ConfirmDialog', () => {
   const ask = (props: Partial<React.ComponentProps<typeof ConfirmDialog>>) => {

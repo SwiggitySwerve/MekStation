@@ -6,6 +6,8 @@ import React from 'react';
 
 import { AppIcon } from '@/components/ui/AppIcon';
 
+import { CONTROL_HEIGHT } from './controlSize';
+
 /**
  * What the button means, never how loud it should look:
  * - `primary`: the next step, one on a screen.
@@ -49,16 +51,16 @@ const variantClasses: Record<ButtonVariant, string> = {
   secondary: `bg-transparent hover:bg-surface-raised border-border-theme-strong/60 text-text-theme-primary ${disabledButtonClasses}`,
   ghost:
     'bg-transparent hover:bg-surface-raised/50 text-text-theme-secondary hover:text-text-theme-primary border-transparent disabled:!bg-transparent disabled:!text-text-theme-secondary/60 disabled:!opacity-100 disabled:!cursor-not-allowed',
-  danger: `bg-transparent hover:bg-red-950/40 border-red-500/60 text-red-400 ${disabledButtonClasses}`,
+  danger: `bg-transparent hover:bg-red-950/40 border-red-500/70 text-danger ${disabledButtonClasses}`,
   'danger-confirm': `bg-red-600 hover:bg-red-500 text-white border-transparent disabled:!bg-red-600/30 ${disabledFilled}`,
 };
 
 /**
- * The look of a button, also for a link that stands among buttons. 32 px with
- * a mouse, 44 px for touch and on a phone-sized screen. `app-button` opts out of the global `button` rule.
+ * The look of a button, also for a link that stands among buttons. The
+ * height comes from `controlSize`. `app-button` opts out of the global `button` rule.
  */
 export function buttonClasses(variant: ButtonVariant = 'secondary'): string {
-  return `app-button inline-flex min-h-[44px] items-center justify-center gap-2 rounded-md border px-3 py-1 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-text-theme-primary focus-visible:ring-offset-2 focus-visible:ring-offset-surface-deep focus-visible:outline-none md:pointer-fine:min-h-8 ${variantClasses[variant]}`;
+  return `app-button inline-flex ${CONTROL_HEIGHT} items-center justify-center gap-2 rounded-md border px-3 py-1 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-text-theme-primary focus-visible:ring-offset-2 focus-visible:ring-offset-surface-deep focus-visible:outline-none ${variantClasses[variant]}`;
 }
 
 export function Button({
