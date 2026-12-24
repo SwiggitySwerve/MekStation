@@ -50,6 +50,7 @@ import {
   hullDownVehicleFrontWeaponBlockedReason,
   isRepresentedVehicleAttacker,
 } from './hullDownRestrictions';
+import { isSelfSuppliedArm } from './infantry/ranged';
 import { calculateOccupiedLOS } from './lineOfSight.occupied';
 import { mmlAmmunition } from './mmlRounds';
 import { proneFireBlockedReason } from './proneFire';
@@ -118,12 +119,16 @@ export function hexShotAmmoFamily(
 /** What the shot draws, or undefined for a weapon without ammunition. */
 export function drawHexShotAmmo(
   attackerId: string,
-  unit: Pick<IUnitGameState, 'ammoState'>,
+  unit: Pick<
+    IUnitGameState,
+    'ammoState' | 'combatState' | 'smallUnitWeaponsById' | 'unitType'
+  >,
   weaponId: string,
   weaponName: string,
 ): ReturnType<typeof consumeShotAmmo> | undefined {
   const ammoState = unit.ammoState ?? {};
-  return firesWithoutAmmo(ammoState, weaponName, weaponId)
+  return firesWithoutAmmo(ammoState, weaponName, weaponId) ||
+    isSelfSuppliedArm(unit, { id: weaponId, name: weaponName })
     ? undefined
     : consumeShotAmmo(
         ammoState,
@@ -167,8 +172,16 @@ function unitBlockedReason(context: IHexAttackContext): string | undefined {
   if (unit.isEvading) return 'An evading unit cannot fire';
   if (unit.sprintedThisTurn) return 'A sprinting unit cannot fire';
   const kind = unit.combatState?.kind;
-  if (kind === 'aero' || kind === 'platoon' || kind === 'squad')
-    return 'Infantry and aircraft cannot shoot at a hex';
+  if (kind === 'aero') return 'Aircraft cannot shoot at a hex';
+  // ComputeToHitIsImpossible.java:439-445.
+  if ((kind === 'platoon' || kind === 'squad') && targetKind === 'woods')
+    return 'Infantry cannot clear woods';
+  if (
+    (unit.combatState?.kind === 'platoon' ||
+      unit.combatState?.kind === 'squad') &&
+    unit.combatState.state.swarmingUnitId !== undefined
+  )
+    return 'A swarming unit fires only at the unit it swarms';
   const { optionalRules, environmentalConditions } = session.config;
   const tile = grid.hexes.get(coordToKey(hex));
   if (
@@ -207,7 +220,12 @@ function weaponBlockedReason(
   if (targetKind === 'ignite') {
     const inferno = drawsInfernos(unit, drawn);
     if (
-      ignitionNumber(weapon.weaponId, weapon.weaponName, inferno) === undefined
+      ignitionNumber(
+        weapon.weaponId,
+        weapon.weaponName,
+        inferno,
+        unit.smallUnitWeaponsById?.[weapon.weaponId],
+      ) === undefined
     )
       return 'Starts no fires';
   } else if (!(weapon.damage > 0) || isTagDesignatorWeapon(identity))
@@ -311,6 +329,7 @@ export function previewHexAttack(
         unit,
         drawHexShotAmmo(attackerId, unit, weaponId, weaponName),
       ),
+      unit.smallUnitWeaponsById?.[weaponId],
     );
     return number === ALWAYS_LIGHTS || number === undefined
       ? number

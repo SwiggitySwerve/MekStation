@@ -47,6 +47,8 @@ interface ISmallUnitShot {
   readonly shotsFired: number;
   readonly clusterRound: boolean;
   readonly distance: number;
+  /** A building next door: nothing misses. */
+  readonly everyShotHits?: boolean;
   readonly d6Roller: D6Roller;
 }
 
@@ -89,6 +91,7 @@ export function smallUnitDamageGroups(
       targetIsPlatoon: platoon !== undefined,
       targetIsMechanized: platoon?.mechanized ?? false,
       burst: facts.burst ?? false,
+      everyShotHits: shot.everyShotHits,
       ...(shot.distance === 0 && {
         sameHex: sameHexFire(
           facts,
@@ -118,6 +121,7 @@ export function smallUnitDamageGroups(
         shot.distance,
       ),
       targetIsPlatoon: platoon !== undefined,
+      everyShotHits: shot.everyShotHits,
       d6Roller,
     });
     if (groups.length === 0) return [0];

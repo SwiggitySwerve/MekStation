@@ -16,11 +16,14 @@ damage does. MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587`.
 - Building: the construction factor drops and the building is gone at 0, by the
   rule of [damageable cover](damageableCover.RULES.md).
 
+- Infantry and battle armor cannot clear woods
+  (`ComputeToHitIsImpossible.java:439-445`). At a building next door every
+  trooper hits (`InfantryWeaponHandler.java:112-115`, `WeaponHandler.java:578`).
+
 With Starting Fires a hex can also be lit: [hexFire.RULES.md](hexFire.RULES.md).
 
 Limits. No jungle, ice or
 magma clearing, building armour or damage scaling, damage to units inside a
 building, or fuel tanks. Ultra heavy woods do not exist here. A unit that
 shoots at a hex fires at nothing else that turn, without indirect fire or a
-chosen fire mode. Infantry, battle armour and aircraft cannot shoot at a hex;
-MegaMek refuses infantry only for woods (`ComputeToHitIsImpossible.java:440`).
+chosen fire mode. Aircraft cannot shoot at a hex.

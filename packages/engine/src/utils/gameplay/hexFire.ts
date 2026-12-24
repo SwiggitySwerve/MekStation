@@ -16,6 +16,7 @@ import type {
   ITerrainFeature,
 } from '@/types/gameplay';
 import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
+import type { ISmallUnitWeaponFacts } from '@/types/gameplay/SmallUnitWeaponTypes';
 
 import {
   Facing,
@@ -34,6 +35,7 @@ import { createTerrainChangedEvent } from './gameEvents';
 import { appendEvent } from './gameSessionEvents';
 import { START_FIRES } from './hexFireId';
 import { coordToKey, hexNeighbor } from './hexMath';
+import { smallArmIgnition } from './infantry/ignition';
 import { getTerrainHeight, isFuelTankFeature } from './lineOfSight.terrain';
 import { effectiveSessionGrid } from './sessionTerrain';
 import {
@@ -142,8 +144,11 @@ export function ignitionNumber(
   weaponId: string,
   weaponName: string,
   inferno = false,
+  facts?: ISmallUnitWeaponFacts,
 ): number | undefined {
   if (inferno) return ALWAYS_LIGHTS;
+  if (facts && facts.carriedBy !== 'fieldGun')
+    return smallArmIgnition(facts, weaponName);
   if (startsNoFires(weaponId, weaponName)) return undefined;
   if (isFlamer(weaponId, weaponName)) return 4;
   if (
@@ -277,7 +282,12 @@ export function lightStrayFires<Log extends ICombatLog>(
       coordToKey(target.position),
     );
     const features = terrainFeaturesFromString(tile?.terrain ?? '');
-    const number = ignitionNumber(shot.weaponId, name);
+    const number = ignitionNumber(
+      shot.weaponId,
+      name,
+      false,
+      attacker?.smallUnitWeaponsById?.[shot.weaponId],
+    );
     if (
       number === undefined ||
       ignitionModifier(features, log.config.environmentalConditions) ===

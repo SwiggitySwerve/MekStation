@@ -12,6 +12,8 @@ does; `unitsInFire.ts` owns the harm to units that keep no heat. MegaMek
   laser 7, other weapons 9; plasma and infernos always do
   (`WeaponType.java:898-917`). Building, snow and weather change the number
   (`TWGameManager.java:11980-11998`, `PlanetaryConditions.java:457-490`).
+- Of the arms of infantry and battle armor only a few light anything
+  (`infantry/ignition.ts`).
 - Infernos do 4 a missile to woods and light what is left
   (`TWGameManager.java:7458-7490`).
 - A shot that misses a unit on the ground may light its hex: 3 or less on 2d6,

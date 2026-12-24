@@ -44,6 +44,7 @@ import {
 import { missileHitModifier } from './missileGuidance';
 import { rollSkillCheck, hasGunneryAptitude } from './naturalAptitude';
 import { effectiveSessionGrid } from './sessionTerrain';
+import { smallUnitDamageGroups } from './smallUnitFire';
 import { getPilotClusterModifier } from './specialWeaponMechanics';
 import { weaponTypeText } from './weaponTypeText';
 
@@ -69,6 +70,19 @@ function hexShotDamage(input: {
       holdsCharge(attacker.ppcCapacitors?.[weaponId]),
     ),
   );
+  const small = smallUnitDamageGroups({
+    attacker,
+    // A hex is no unit: neither a platoon's nor a squad's rules apply to it.
+    target: {},
+    facts: attacker.smallUnitWeaponsById?.[weaponId],
+    weapon: { id: weaponId, name: weaponName, damage },
+    shotsFired: 1,
+    clusterRound: false,
+    distance,
+    everyShotHits: input.allShotsHit,
+    d6Roller: d6RollerFromDice(input.diceRoller),
+  });
+  if (small) return small.reduce((sum, group) => sum + group, 0);
   if (input.allShotsHit || !clusterRackSize(weaponId, weaponName, distance))
     return damage;
   return (
@@ -204,7 +218,12 @@ function resolveHexShot(
   // (WeaponHandler.java:1887-1891, TWGameManager.java:7458-7490).
   const number =
     hit && (lights || inferno)
-      ? ignitionNumber(weaponId, weaponName, inferno)
+      ? ignitionNumber(
+          weaponId,
+          weaponName,
+          inferno,
+          attacker.smallUnitWeaponsById?.[weaponId],
+        )
       : undefined;
   const ignition =
     number === undefined
