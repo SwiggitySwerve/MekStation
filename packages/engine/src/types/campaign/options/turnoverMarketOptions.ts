@@ -37,8 +37,9 @@ export const TURNOVER_MARKET_OPTIONS: Record<string, ICampaignOptionMeta> = {
   turnoverCommanderImmune: {
     key: 'turnoverCommanderImmune',
     group: OptionGroupId.Turnover,
-    label: 'Turnover Commander Immune',
-    description: 'Whether the commander is immune to turnover',
+    label: 'Commander Never Leaves',
+    description:
+      'The commander you name on the Personnel page is never checked for turnover. Without a named commander this changes nothing.',
     type: 'boolean',
     defaultValue: defaults.turnoverCommanderImmune,
   },

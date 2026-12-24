@@ -42,13 +42,13 @@ Take an item off when it is built. Add one when you leave something undone.
 
 ## Campaign
 
-- **Campaign options not on the Options page.** Thirty saved options have no control, because what they steer is missing or incomplete. Add each to the page with the system it needs. _Where:_ `packages/engine/src/types/campaign/options/workingOptions.ts`, `packages/engine/src/types/campaign/CampaignOptions.ts`.
-  - Injuries, doctors and pilot death: `medicalSystem`, `healingWaitingPeriod`, `useRandomInjuries`, `pilotDeathChance`, `autoEject`, `allowPilotCapture`.
+- **Campaign options not on the Options page.** Twenty-three saved options have no control, because what they steer is missing or incomplete. Add each to the page with the system it needs. _Where:_ `packages/engine/src/types/campaign/options/workingOptions.ts`, `packages/engine/src/types/campaign/CampaignOptions.ts`.
+  - Injuries, doctors and pilot death: `medicalSystem`, `useRandomInjuries`, `pilotDeathChance`, `autoEject`, `allowPilotCapture`.
   - Birth dates, service time and secondary roles: `retirementAge`, `trackTimeInService`.
   - Experience awards and edge: `xpPerMission`, `xpPerKill`, `useEdge`.
-  - Commanders (nobody can be named one yet) and awards: `turnoverCommanderImmune`, `requireForceCommanders`, `autoAwardConfig`.
+  - Force commanders: `requireForceCommanders`. A campaign commander can be named, a force has none.
   - Contract battles: `useCombatTeams`.
-  - Force rules that forbid instead of warn: `maxUnitsPerLance`, `maxLancesPerCompany`, `enforceFormationRules`, `allowMixedFormations`.
+  - Companies: `maxLancesPerCompany`. A campaign can only make lances.
   - A parts list to order from, in place of a typed name: `techLevel`, `limitByYear`, `allowClanEquipment`, `useFactionRules`.
   - Campaign rules inside a battle: `trackAmmunition`, `useAutoResolve`, `autoResolveCasualtyRate`.
   - Nothing to build: `startingFunds` is spent when the campaign starts, `maxLoanPercent` has no rule in MekHQ, and dates already follow the reader's own format (`dateFormat`).
