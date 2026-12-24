@@ -44,7 +44,7 @@ import {
   listActiveCampaignSessionParticipants,
 } from '@/services/campaignPersistence/CampaignSessionParticipantStore';
 import { hasSoloBinding } from '@/services/campaignPersistence/SoloCampaignStore';
-import { resolveNodeCanonicalUnitStats } from '@/services/forces/ForceRepository.helpers.server';
+import { fieldedBattleValue } from '@/services/forces/ForceRepository.helpers.server';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { getPilotRepository } from '@/services/pilots';
 import { contractBattleIds } from '@/types/campaign/Mission';
@@ -377,13 +377,13 @@ export function admitCoopMission(
     campaign.record.body.missions.find(([id]) => id === mission.missionId)?.[1],
   ).find(({ id }) => id === body.config?.scenarioId);
   const playerBV = battle
-    ? playerUnits.reduce((sum, { unitId, unitRef }) => {
-        const link = { campaignId: mission.campaignId, rosterUnitId: unitId };
-        const stats =
-          resolveNodeCanonicalUnitStats(unitRef, link) ??
-          resolveNodeCanonicalUnitStats(unitRef);
-        return sum + (stats?.bv ?? 0);
-      }, 0)
+    ? fieldedBattleValue(
+        mission.campaignId,
+        playerUnits.map(({ unitId, unitRef }) => ({
+          rosterUnitId: unitId,
+          unitRef,
+        })),
+      )
     : 0;
   const opponents = (
     battle && playerBV > 0
