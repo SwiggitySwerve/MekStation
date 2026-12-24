@@ -58,7 +58,10 @@ import type {
 } from './campaignSaveState';
 
 import { ensureCampaignCombatStateMigration } from './campaignCombatStateMigration';
-import { matchesFlushedCopy } from './campaignFlushedCopy';
+import {
+  isSameCampaignContent,
+  matchesFlushedCopy,
+} from './campaignFlushedCopy';
 import { snapshotCampaignRoster } from './campaignRosterStore.helpers';
 import { registerCampaignSaveSource } from './campaignSaveSource';
 import {
@@ -769,6 +772,10 @@ async function putLiveCampaign(
   });
   if (response.status === 409) {
     const { record, conflict } = readConflictBody(await response.json());
+    // Another window saved this very change first: nothing is left to choose.
+    if (record?.body && isSameCampaignContent(envelope.body, record.body)) {
+      return { status: 'saved', record };
+    }
     return { status: 'conflict', conflictServerRecord: record, conflict };
   }
   // 426/422 are the contract-rules reader gate (S1b): a typed refusal that

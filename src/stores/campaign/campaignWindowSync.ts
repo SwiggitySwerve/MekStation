@@ -3,8 +3,8 @@
  *
  * A window that comes to hold a newer saved version announces it. A window that
  * holds an older one and no unsaved edits reads the campaign again. One with
- * unsaved edits keeps them and says so: its next save is refused, and the
- * player chooses on the save card.
+ * unsaved edits saves them at once: the server takes a change it already holds,
+ * and refuses any other, which the player is told and settles on the save card.
  */
 import { toast } from '@/components/shared/Toast';
 
@@ -56,6 +56,22 @@ function handleSavedElsewhere(saved: ICampaignSaveAnnouncement): void {
     return;
   }
   if (state.saveState === 'conflict') return;
+  if (campaign.coopSession) {
+    // A host's change is on its way to the server, which answers it: it is
+    // saved, or taken back with its own message. Look again once it is.
+    const stop = useCampaignPersistenceStore.subscribe((next) => {
+      if (next.dirty && next.campaignId === saved.campaignId) return;
+      stop();
+      handleSavedElsewhere(saved);
+    });
+    return;
+  }
+  void state.saveCampaign().then((result) => {
+    if (result.status === 'conflict') tellChangedElsewhere();
+  });
+}
+
+function tellChangedElsewhere(): void {
   toast({
     message:
       'This campaign was changed in another window. Your latest changes here cannot be saved on top of it. Open the campaign dashboard to choose.',
