@@ -5,6 +5,9 @@ import { recordedUnitName } from '../recordedUnitName';
 
 type UnitResultColumn = DataColumn<IPostBattleReport['units'][number]>;
 
+/** Narrow cells on a phone, so that the last column is not cut off. */
+export const UNIT_RESULT_TABLE_CLASS = 'max-sm:[&_:is(td,th)]:px-1';
+
 /** What every unit results table starts with. */
 export const UNIT_RESULT_COLUMNS: readonly UnitResultColumn[] = [
   {

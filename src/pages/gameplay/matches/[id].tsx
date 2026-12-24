@@ -18,7 +18,10 @@ import {
   PostBattleResultLinks,
   useIsActiveQuickGameMatch,
 } from '@/components/gameplay/post-battle/PostBattleResultLinks';
-import { UNIT_RESULT_COLUMNS } from '@/components/gameplay/post-battle/unitResultColumns';
+import {
+  UNIT_RESULT_COLUMNS,
+  UNIT_RESULT_TABLE_CLASS,
+} from '@/components/gameplay/post-battle/unitResultColumns';
 import { useNamedReport } from '@/components/gameplay/post-battle/useNamedReport';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { DataTable } from '@/components/ui/DataTable';
@@ -133,6 +136,7 @@ function UnitSummaryTable({
     >
       <DataTable
         label="Unit results"
+        className={UNIT_RESULT_TABLE_CLASS}
         columns={columns}
         rows={report.units}
         rowKey={(unit) => unit.unitId}
@@ -292,7 +296,7 @@ export default function MatchReportPage(): React.ReactElement {
         <title>Match Report - MekStation</title>
       </Head>
       <div
-        className="bg-surface-deep min-h-screen px-6 py-10"
+        className="bg-surface-deep min-h-screen px-4 py-10 sm:px-6"
         data-testid="match-report"
       >
         <div className="mx-auto max-w-5xl">
