@@ -22,6 +22,8 @@ export interface IInfantryBeastSizeSpec {
   readonly supportWeaponsPerCreature: number;
   /** MP a building hex costs the beast on top (MoveStep.java:3622-3623). */
   readonly buildingMP: number;
+  /** What attacks on the platoon add (ComputeTargetToHitMods.java:331-334). */
+  readonly toHit: number;
 }
 
 /** InfantryMount.java:49-53 at 48fcb2f64a1b3f2d575707ce5653dad64927b587. */
@@ -33,18 +35,21 @@ export const INFANTRY_BEAST_SIZE_SPECS: Readonly<
     creaturesPerPlatoon: 21,
     supportWeaponsPerCreature: 0,
     buildingMP: 0,
+    toHit: 0,
   },
   VERY_LARGE: {
     troopsPerCreature: 2,
     creaturesPerPlatoon: 7,
     supportWeaponsPerCreature: 2,
     buildingMP: 1,
+    toHit: -1,
   },
   MONSTROUS: {
     troopsPerCreature: 4,
     creaturesPerPlatoon: 2,
     supportWeaponsPerCreature: 3,
     buildingMP: 2,
+    toHit: -2,
   },
 };
 

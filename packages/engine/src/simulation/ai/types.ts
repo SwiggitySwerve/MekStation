@@ -159,6 +159,8 @@ export interface IAIUnitState {
   readonly narcPodTeams?: readonly string[];
   /** Its battle plays the Core rule for Narc pods. */
   readonly narcHelpsToHit?: boolean;
+  /** Its battle plays Called Shots. */
+  readonly calledShots?: boolean;
   /** Prone, it fires the weapons of one arm: the arm of each arm weapon. */
   readonly oneArmFires?: ReadonlyMap<string, string>;
   /** The +1 of a haywire pod it carries. */
@@ -183,6 +185,9 @@ export interface IAIUnitState {
   readonly tagWeapons?: readonly IWeapon[];
   /** The targets a friend's homing round would follow a mark to. */
   readonly targetsToMark?: ReadonlySet<string>;
+
+  /** A fire where it ends its move can wreck it. */
+  readonly canBurn?: true;
 
   /** Ammo counts by weapon ID (-1 = unlimited for energy weapons) */
   readonly ammo: Readonly<Record<string, number>>;

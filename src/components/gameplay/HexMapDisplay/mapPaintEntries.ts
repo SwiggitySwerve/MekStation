@@ -4,6 +4,7 @@ import {
   MAP_ARC_PAINT,
   MAP_ARTILLERY_PAINT,
   MAP_COVER_RIM,
+  MAP_FIRE_PAINT,
   MAP_FRONT_EDGE,
   MAP_HEX_PAINT,
   MAP_MINE_PAINT,
@@ -11,6 +12,7 @@ import {
   MAP_PIN_PAINT,
   MAP_SENSOR_EDGE,
   MAP_SIGHT_PAINT,
+  MAP_SMOKE_PAINT,
   type IMapPaint,
   type MapFillStrengths,
 } from '@/constants/mapOverlays';
@@ -146,6 +148,18 @@ export function mapKeyEntries(
       label: 'Sensor Range',
       edge: MAP_SENSOR_EDGE,
       dash: '4 3',
+    },
+    {
+      id: 'fire',
+      label: 'Fire',
+      fill: MAP_FIRE_PAINT.fill,
+      icon: 'flame',
+    },
+    {
+      id: 'smoke',
+      label: 'Smoke',
+      fill: MAP_SMOKE_PAINT.fill,
+      icon: 'smoke',
     },
     {
       id: 'mines',

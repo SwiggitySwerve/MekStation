@@ -9,6 +9,7 @@ import type {
   IGameEvent,
   IArtilleryFiredPayload,
   IHexAttackDeclaredPayload,
+  HexTargetKind,
   IHexAttackResolvedPayload,
   IHexCoordinate,
   IMinefieldChangedPayload,
@@ -71,10 +72,25 @@ const passed = (ok: boolean): Pick<SystemRow, 'result' | 'muted'> => ({
 const rolled = (roll: number, target?: number): string =>
   rollComparison(roll, target).trim();
 
+function hexShotResult(p: IHexAttackResolvedPayload): string {
+  if (!p.hit) return missText(p);
+  if (p.targetKind !== 'ignite') return `Damage ${p.damage}`;
+  const { ignitionNumber, ignitionRoll } = p;
+  return ignitionNumber !== undefined &&
+    (ignitionRoll ?? ignitionNumber) >= ignitionNumber
+    ? 'Lit'
+    : 'No Fire';
+}
+
 /** The ground a shot was aimed at, with its hex. */
-const GROUND = { woods: 'Woods', building: 'Building', artillery: 'Hex' };
-const ground = (kind: keyof typeof GROUND, hex: IHexCoordinate) => ({
-  name: `${GROUND[kind]} ${hex.q},${hex.r}`,
+const GROUND_NAME: Record<HexTargetKind, string> = {
+  woods: 'Woods',
+  building: 'Building',
+  ignite: 'Hex',
+  artillery: 'Hex',
+};
+const ground = (kind: HexTargetKind, hex: IHexCoordinate) => ({
+  name: `${GROUND_NAME[kind]} ${hex.q},${hex.r}`,
 });
 
 /** An artillery shell that misses still lands somewhere. */
@@ -194,7 +210,7 @@ function buildRow(
         text: p.weaponName,
         target: unit(p.homing?.targetId) ?? ground(p.targetKind, p.hex),
         roll: rolled(p.roll, p.toHitNumber),
-        result: p.hit ? `Damage ${p.damage}` : missText(p),
+        result: hexShotResult(p),
         muted: !p.hit,
       };
     }

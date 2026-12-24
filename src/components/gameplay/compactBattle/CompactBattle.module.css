@@ -82,8 +82,9 @@
   [data-testid='map-paint-key'] {
   --targets-space: 6.25rem;
 }
-/* The question takes the target list's place until it is answered. */
-.battle:has(.systems [data-order-confirmation])
+/* The question takes the target list's place until it is answered, and so do
+   the dump orders until they are closed. */
+.battle:has(.systems :is([data-order-confirmation], details[open]))
   [data-testid='compact-targets'] {
   visibility: hidden;
 }

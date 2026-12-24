@@ -5,7 +5,7 @@ import type { IGameState } from '@/types/gameplay';
 import { MAP_MINE_PAINT } from '@/constants/mapOverlays';
 import { keyToCoord } from '@/utils/gameplay/hexMath';
 
-import { MapMarkPlate } from './MapMarkPlate';
+import { MapHexTab } from './MapHexTab';
 
 /**
  * The minefields everyone knows of: those that went off and can again. A
@@ -25,20 +25,17 @@ export function MapMinesLayer({
       {known.map(([key, { density }]) => {
         const hex = keyToCoord(key);
         return (
-          <g
+          <MapHexTab
             key={key}
-            role="img"
-            aria-label={`Minefield at hex ${hex.q}, ${hex.r}${density ? `, density ${density}` : ''}`}
-            data-testid={`map-mine-${key}`}
-            data-map-key="mines"
-          >
-            <MapMarkPlate
-              hex={hex}
-              icon="mine"
-              text={density ? `${density}` : undefined}
-              paint={MAP_MINE_PAINT}
-            />
-          </g>
+            hex={hex}
+            icon="mine"
+            paint={MAP_MINE_PAINT}
+            rise={0.3}
+            text={density ? `${density}` : undefined}
+            label={`Minefield at hex ${hex.q}, ${hex.r}${density ? `, density ${density}` : ''}`}
+            mapKey="mines"
+            testId={`map-mine-${key}`}
+          />
         );
       })}
     </g>

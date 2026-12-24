@@ -359,6 +359,7 @@ export function adaptInfantryConstruction(
     isValid: true,
     validationErrors: [],
     motionType: state.motionType,
+    ...(state.beastMount && { beastMount: state.beastMount }),
     movement: {
       groundMP: movement.walkMP,
       jumpMP: movement.jumpMP,
@@ -586,6 +587,8 @@ export function adaptBattleArmorConstruction(
     }),
     ...(load.bodyLauncher && { hasBodyLauncher: true }),
     ...(!load.climbsLegs && { cannotClimbLegs: true }),
+    ...(mapBattleArmorContractArmor(source.armor.type).baArmorType ===
+      BAArmorType.FIRE_RESISTANT && { fireResistant: true }),
     ...(load.jumpBooster && load.ownJumpMP === 0 && { jumpsOnBooster: true }),
     ...((load.motion === 'vtol' || load.motion === 'umu') && {
       motion: load.motion,

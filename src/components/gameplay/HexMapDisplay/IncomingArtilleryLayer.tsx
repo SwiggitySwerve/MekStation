@@ -6,7 +6,7 @@ import { MAP_ARTILLERY_PAINT } from '@/constants/mapOverlays';
 import { incomingShells } from '@/utils/gameplay/artilleryFlight';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 
-import { MapMarkPlate } from './MapMarkPlate';
+import { MapHexTab } from './MapHexTab';
 
 /**
  * The hexes this side's own artillery is still falling on, with the turn the
@@ -30,20 +30,17 @@ export function IncomingArtilleryLayer({
   return (
     <g data-testid="incoming-artillery-layer" pointerEvents="none">
       {[...byHex].map(([key, [hex, turn]]) => (
-        <g
+        <MapHexTab
           key={key}
-          role="img"
-          aria-label={`Artillery lands on hex ${hex.q}, ${hex.r} in turn ${turn}`}
-          data-testid={`incoming-artillery-${key}`}
-          data-map-key="artillery"
-        >
-          <MapMarkPlate
-            hex={hex}
-            icon="indirect-fire"
-            text={`T${turn}`}
-            paint={MAP_ARTILLERY_PAINT}
-          />
-        </g>
+          hex={hex}
+          icon="indirect-fire"
+          paint={MAP_ARTILLERY_PAINT}
+          rise={0.65}
+          text={`T${turn}`}
+          label={`Artillery lands on hex ${hex.q}, ${hex.r} in turn ${turn}`}
+          mapKey="artillery"
+          testId={`incoming-artillery-${key}`}
+        />
       ))}
     </g>
   );

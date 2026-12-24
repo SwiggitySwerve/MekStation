@@ -97,7 +97,10 @@ describe('GameplayLayout tactical GM intervention wiring', () => {
     expect(dialog).toHaveAttribute('data-gm-preview-status', 'ready');
     expect(
       within(dialog).getByTestId('gm-intervention-private-detail'),
-    ).toHaveTextContent('Private correction because imported armor was stale.');
+    ).toHaveTextContent('Hidden GM-only table note.');
+    expect(dialog).not.toHaveTextContent(
+      'Private correction because imported armor was stale.',
+    );
     expect(
       within(dialog).getByTestId('gm-intervention-public-effect'),
     ).toHaveTextContent('Atlas armor corrected by the GM.');

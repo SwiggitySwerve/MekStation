@@ -288,7 +288,7 @@ const COMBAT_RANGED_PAYLOAD_SCHEMAS = {
     .object({
       attackerId: z.string(),
       hex: hexCoordinateSchema,
-      targetKind: z.enum(['woods', 'building', 'artillery']),
+      targetKind: z.enum(['woods', 'building', 'ignite', 'artillery']),
       range: finiteNumber,
       weaponAttacks: z.array(weaponAttackDataSchema),
       spotterIds: z.array(z.string()).optional(),
@@ -307,7 +307,7 @@ const COMBAT_RANGED_PAYLOAD_SCHEMAS = {
     .object({
       attackerId: z.string(),
       hex: hexCoordinateSchema,
-      targetKind: z.enum(['woods', 'building', 'artillery']),
+      targetKind: z.enum(['woods', 'building', 'ignite', 'artillery']),
       weaponId: z.string(),
       weaponName: z.string(),
       roll: finiteNumber,
@@ -326,6 +326,8 @@ const COMBAT_RANGED_PAYLOAD_SCHEMAS = {
         })
         .strict()
         .optional(),
+      ignitionRoll: finiteNumber.optional(),
+      ignitionNumber: finiteNumber.optional(),
     })
     .strict(),
   [GameEventType.SpottingDeclared]: z

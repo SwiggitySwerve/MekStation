@@ -16,13 +16,12 @@ import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
 import { GameEventType, GamePhase } from '@/types/gameplay';
 import { entryAt } from '@/utils/indexed';
 
-import { consumeShotAmmo, firesWithoutAmmo } from './ammoTracking';
 import { isApolloGuided } from './apolloGuidance';
 import { isSupportShot } from './artillery/artillerySupport';
 import { artilleryWeapon, shellOfShot } from './artillery/artilleryWeapons';
 import { landingHex } from './artillery/blast';
 import { artilleryBlastEvents } from './artillery/blastDamage';
-import { binsForShot, HOMING_SPLASH } from './artillery/homing';
+import { HOMING_SPLASH } from './artillery/homing';
 import {
   landArtillery,
   landHomingRounds,
@@ -34,7 +33,6 @@ import { jamOnAttackRoll, recordWeaponJam } from './autocannonJam';
 import {
   clusterRackSize,
   missSpendsAmmoAndHeat,
-  roundsPerShot,
   weaponClusterModifier,
 } from './clusterWeapons';
 import { damageAtRange } from './damage/rangeDamage';
@@ -52,7 +50,9 @@ import { resolveMissileClusterDamage } from './gameSessionAttackResolution.ams';
 import { appendEvent } from './gameSessionEvents';
 import { holdsCharge, ppcHitDamage } from './gameState/switchedEquipmentState';
 import { queueHeavyGaussRecoil } from './heavyGaussRecoil';
-import { hexShotAmmoFamily } from './hexAttack';
+import { drawHexShotAmmo, drawsInfernos } from './hexAttack';
+import { ignitionNumber, lightHex, rollIgnition } from './hexFire';
+import { coordToKey } from './hexMath';
 import {
   computeHexTargetTerrainChange,
   hexTargetAllShotsHit,
@@ -60,6 +60,7 @@ import {
 import { missileHitModifier } from './missileGuidance';
 import { rollSkillCheck, hasGunneryAptitude } from './naturalAptitude';
 import { effectiveSessionGrid } from './sessionTerrain';
+import { smallUnitDamageGroups } from './smallUnitFire';
 import { hasSPA } from './spaModifiers';
 import { getPilotClusterModifier } from './specialWeaponMechanics';
 import { weaponTypeText } from './weaponTypeText';
@@ -86,6 +87,19 @@ function hexShotDamage(input: {
       holdsCharge(attacker.ppcCapacitors?.[weaponId]),
     ),
   );
+  const small = smallUnitDamageGroups({
+    attacker,
+    // A hex is no unit: neither a platoon's nor a squad's rules apply to it.
+    target: {},
+    facts: attacker.smallUnitWeaponsById?.[weaponId],
+    weapon: { id: weaponId, name: weaponName, damage },
+    shotsFired: 1,
+    clusterRound: false,
+    distance,
+    everyShotHits: input.allShotsHit,
+    d6Roller: d6RollerFromDice(input.diceRoller),
+  });
+  if (small) return small.reduce((sum, group) => sum + group, 0);
   if (input.allShotsHit || !clusterRackSize(weaponId, weaponName, distance))
     return damage;
   return (
@@ -130,17 +144,9 @@ function resolveHexShot<Log extends ICombatLog>(
   const { weaponId, weaponName } = shot;
   const { turn } = start.currentState;
   const attacker = entryAt(start.currentState.units, attackerId);
-  const ammoState = attacker.ammoState ?? {};
-  const drawn =
-    isSupportShot(shot) || firesWithoutAmmo(ammoState, weaponName, weaponId)
-      ? undefined
-      : consumeShotAmmo(
-          binsForShot(ammoState, shot.homing),
-          attackerId,
-          hexShotAmmoFamily(weaponId, weaponName, ammoState),
-          roundsPerShot(weaponId, weaponName),
-          weaponId,
-        );
+  const drawn = isSupportShot(shot)
+    ? undefined
+    : drawHexShotAmmo(attackerId, attacker, weaponId, weaponName, shot.homing);
   // The bin was emptied or destroyed after the declaration: nothing fires.
   if (drawn && !drawn.length) return start;
   const spendAmmo = (log: Log): Log =>
@@ -234,17 +240,42 @@ function resolveHexShot<Log extends ICombatLog>(
       d6Roller: d6,
       board,
     });
+  // A shot to light a hex does it no damage, but infernos do 4 a missile to
+  // woods, twice a missile's damage (WeaponHandler.java:1218-1221,
+  // TWGameManager.java:7458-7490).
+  const inferno = drawsInfernos(attacker, drawn);
+  const lights = targetKind === 'ignite';
   let damage = 0;
   if (shell) damage = shot.damage;
-  else if (hit && targetKind !== 'artillery')
-    damage = hexShotDamage({
-      shot,
-      attacker,
-      ammoBinId: drawn?.[0]?.event.binId,
-      distance: range,
-      allShotsHit: hexTargetAllShotsHit(targetKind, range),
-      diceRoller,
-    });
+  else if (targetKind !== 'artillery' && hit && (!lights || inferno))
+    damage =
+      hexShotDamage({
+        shot,
+        attacker,
+        ammoBinId: drawn?.[0]?.event.binId,
+        distance: range,
+        allShotsHit: hexTargetAllShotsHit(
+          targetKind,
+          range,
+          board?.hexes.get(coordToKey(hex)),
+        ),
+        diceRoller,
+      }) * (inferno && targetKind !== 'building' ? 2 : 1);
+  // Only a shot at the hex to light it, or an inferno, starts a fire
+  // (WeaponHandler.java:1887-1891, TWGameManager.java:7458-7490).
+  const number =
+    hit && (lights || inferno)
+      ? ignitionNumber(
+          weaponId,
+          weaponName,
+          inferno,
+          attacker.smallUnitWeaponsById?.[weaponId],
+        )
+      : undefined;
+  const ignition =
+    number === undefined
+      ? undefined
+      : rollIgnition(session, hex, number, d6, grid);
   session = appendEvent(session, {
     ...createEventBase(
       session.id,
@@ -267,6 +298,8 @@ function resolveHexShot<Log extends ICombatLog>(
       heat: spends ? shot.heat : 0,
       shotsFired: 1,
       ...(landed && { landed }),
+      ...(ignition?.roll === undefined ? {} : { ignitionRoll: ignition.roll }),
+      ...(ignition ? { ignitionNumber: ignition.needed } : {}),
     },
   });
   const change =
@@ -275,11 +308,11 @@ function resolveHexShot<Log extends ICombatLog>(
     computeHexTargetTerrainChange({
       grid: board,
       hex,
-      kind: targetKind,
+      kind: lights ? 'woods' : targetKind,
       damage,
       attackerId,
     });
-  return change
+  session = change
     ? appendEvent(
         session,
         createTerrainChangedEvent(
@@ -291,6 +324,7 @@ function resolveHexShot<Log extends ICombatLog>(
         ),
       )
     : session;
+  return ignition?.lit ? lightHex(session, hex, attackerId, grid) : session;
 }
 
 /**

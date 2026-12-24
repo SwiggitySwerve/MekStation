@@ -67,6 +67,7 @@ import {
   followSwarmHosts,
 } from '../battlearmor/swarmState';
 import { applyC3NetworkChosen } from '../c3Network/order';
+import { withImpHits } from '../damage/improvedMagneticPulse';
 import { withTargetHeat } from '../damage/targetHeat';
 import { applyCoolingFlawChecked } from '../flawedCooling';
 import {
@@ -222,7 +223,7 @@ function applyAttackResolved(
   state: IGameState,
   payload: IAttackResolvedPayload,
 ): IGameState {
-  return withTargetHeat(
+  const resolved = withTargetHeat(
     spendPpcCharge(
       applyAttackResolvedEdgeSpend(applyShotsFired(state, payload), payload),
       payload.attackerId,
@@ -230,6 +231,12 @@ function applyAttackResolved(
     ),
     payload.targetId,
     payload.targetHeat,
+  );
+  return withImpHits(
+    resolved,
+    payload.targetId,
+    state.units[payload.attackerId]?.ammoState?.[payload.ammoBinId ?? ''],
+    payload.hit ? (payload.damage ?? 0) : 0,
   );
 }
 

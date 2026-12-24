@@ -13,11 +13,17 @@ import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import { GameEventType, TerrainType } from '@/types/gameplay';
 import { previewHexAttack } from '@/utils/gameplay/hexAttack';
+import { START_FIRES } from '@/utils/gameplay/hexFireId';
 import { createGridFromHexTerrain } from '@/utils/gameplay/sessionTerrain';
 
 import { useHexAttackPick } from '../HexAttackDialog';
 
-function battle(minRange = 0, name?: string, binId = 'bin') {
+function battle(
+  minRange = 0,
+  name?: string,
+  binId = 'bin',
+  rules: readonly string[] = [],
+) {
   const grid = createGridFromHexTerrain(7, [
     {
       coordinate: adjacent,
@@ -54,6 +60,9 @@ function battle(minRange = 0, name?: string, binId = 'bin') {
     [attacker],
     [defender],
     roster,
+    {},
+    undefined,
+    rules,
   );
   live.advancePhase();
   live.advancePhase();
@@ -177,4 +186,15 @@ it('offers artillery any hex and names everyone in the blast', () => {
   expect(live.getSession().currentState.units.attacker.lockState).toBe(
     attacker.lockState,
   );
+});
+
+it('offers to set the hex on fire with Starting Fires', () => {
+  const { live, grid } = battle(0, undefined, 'bin', [START_FIRES]);
+  render(<Screen live={live} grid={grid} hex={adjacent} />);
+  fireEvent.click(screen.getByText('click hex'));
+  fireEvent.click(screen.getByRole('button', { name: 'Set on Fire' }));
+  expect(screen.getByText('Set Hex on Fire')).toBeInTheDocument();
+  expect(screen.getByText(/A hit lights it on 7\+/)).toBeInTheDocument();
+  fireEvent.click(screen.getByTestId('hex-attack-fire'));
+  expect(declared(live)[0].payload).toMatchObject({ targetKind: 'ignite' });
 });

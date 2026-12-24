@@ -23,6 +23,7 @@ import {
   rollGroundedDropshipHit,
 } from './aerospace/groundedDropshipHit';
 import { groundedDropshipTarget } from './aerospace/groundedDropshipTarget';
+import { calledFacing } from './calledShots';
 import { type D6Roller, type DiceRoller, roll2d6 } from './diceTypes';
 import {
   emitAerospaceAttackHit,
@@ -208,6 +209,7 @@ export function resolveNativeAttackHitEvents(
       }
       shipHit = rollGroundedDropshipHit({
         ...ship,
+        facing: calledFacing(ship.facing, input.weaponData.calledShotDirection),
         attackerPosition: input.attackerPosition,
         d6Roller: input.d6Roller,
       });

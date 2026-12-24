@@ -36,6 +36,7 @@ import {
   runPhysicalAttackPhase,
   runPSRPhase,
 } from './phases';
+import { runFires } from './phases/runnerFires';
 import { checkRunnerCooling } from './phases/runnerUnitFall';
 import { runInitiativePhase } from './phases/turnOrder';
 import {
@@ -333,6 +334,12 @@ export class SimulationRunner {
         ),
       };
 
+      currentState = runFires(
+        currentState,
+        fallContext,
+        'movementEnd',
+        coolingDice,
+      );
       const shelled = landRunnerArtillery(currentState, fallContext, random);
       if (shelled !== currentState)
         currentState = runPSRPhase({ state: shelled, ...fallContext, random });
@@ -360,6 +367,12 @@ export class SimulationRunner {
         manifestsByUnit,
         optionalRules: settings.optionalRules,
       });
+      currentState = runFires(
+        currentState,
+        fallContext,
+        'weaponFire',
+        coolingDice,
+      );
 
       currentState = runPSRPhase({
         state: currentState,
@@ -417,6 +430,12 @@ export class SimulationRunner {
         random,
       });
       currentState = runWithdrawalPhase(currentState, fallContext, settings);
+      currentState = runFires(
+        currentState,
+        fallContext,
+        'turnEnd',
+        coolingDice,
+      );
       violations.push(...this.invariantRunner.runAll(currentState));
 
       // Per `add-scenario-objective-engine` (D7 / task 7.2): run the

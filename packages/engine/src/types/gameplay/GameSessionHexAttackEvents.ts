@@ -1,8 +1,11 @@
 import type { IWeaponAttackData } from './GameSessionAttackEvents';
 import type { IHexCoordinate } from './HexGridInterfaces';
 
-/** What of the hex is aimed at; artillery lands on the hex and all in it. */
-type HexTargetKind = 'woods' | 'building' | 'artillery';
+/**
+ * What of a hex is shot at: its woods, its building, or either to set it alight.
+ * Artillery lands on the hex and all in it.
+ */
+export type HexTargetKind = 'woods' | 'building' | 'ignite' | 'artillery';
 
 /** A unit's declared fire at a hex, with each weapon's target number. */
 export interface IHexAttackDeclaredPayload {
@@ -49,4 +52,7 @@ export interface IHexAttackResolvedPayload {
     readonly forwardObserver?: true;
     readonly commImplant?: true;
   };
+  /** The 2d6 to light the hex, and the number it needed; 0 always lights. */
+  readonly ignitionRoll?: number;
+  readonly ignitionNumber?: number;
 }

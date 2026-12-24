@@ -829,3 +829,31 @@ describe('Single-owner AI ranged target-estimate parity', () => {
     });
   });
 });
+
+describe('an armor-piercing round (TWRulesAmmo.java:77-88)', () => {
+  it('is weighed one harder to hit with, as it is resolved', () => {
+    const gun = makeWeapon({ id: 'gun', name: 'AC/20' });
+    const toHit = (munition?: 'armor-piercing') =>
+      estimateAIAttackToHit(
+        makeUnit({
+          unitId: 'shooter',
+          weapons: [gun],
+          ammoState: {
+            bin: {
+              binId: 'bin',
+              weaponType: 'ac-20',
+              location: 'right_torso',
+              remainingRounds: 5,
+              maxRounds: 5,
+              isExplosive: true,
+              ...(munition && { munition }),
+            },
+          },
+        }),
+        makeUnit({ unitId: 'target', position: { q: 0, r: 2 } }),
+        { weapon: gun },
+      ).finalToHit;
+
+    expect(toHit('armor-piercing')).toBe(toHit() + 1);
+  });
+});
