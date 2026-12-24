@@ -2955,6 +2955,7 @@
   "scripts/miniatures/__tests__/appOwners.test.ts",
   "scripts/miniatures/__tests__/bodyBlackjack.test.ts",
   "scripts/miniatures/__tests__/bodyBuild.test.ts",
+  "scripts/miniatures/__tests__/bodyCenturion.test.ts",
   "scripts/miniatures/__tests__/bodyCharger.test.ts",
   "scripts/miniatures/__tests__/bodyCyclops.test.ts",
   "scripts/miniatures/__tests__/bodyFirestarter.test.ts",

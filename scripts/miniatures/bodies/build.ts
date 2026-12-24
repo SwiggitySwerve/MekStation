@@ -12,6 +12,7 @@ import { hash } from '../digest';
 import { findSourceFiles, type IPinnedInput } from '../sourceFiles';
 import { attachedGroups } from './attach';
 import { blackjack, BLACKJACK_KITS, type Kit } from './blackjack';
+import { centurion } from './centurion';
 import { charger, CHARGER_PRINT } from './charger';
 import { cyclops, CYCLOPS_PRINT } from './cyclops';
 import { firestarter, FIRESTARTER_PRINT } from './firestarter';
@@ -71,6 +72,7 @@ export const BODIES: Readonly<Record<string, IBodyEntry>> = {
   goliath: fromPrint(GOLIATH_PRINT, goliath),
   javelin: fromPrint(JAVELIN_PRINT, javelin),
   firestarter: fromPrint(FIRESTARTER_PRINT, firestarter),
+  centurion: { make: centurion },
   charger: fromPrint(CHARGER_PRINT, charger),
   shadowhawk: { make: () => shadowHawk() },
   spider: { make: spider },
