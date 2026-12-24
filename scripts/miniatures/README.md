@@ -196,10 +196,14 @@ node --import tsx scripts/miniatures/bodies/build.ts blackjack-bj-1 <dir>/Blackj
 node --import tsx scripts/miniatures/bodies/build.ts shadowhawk <dir>/Shadow-Hawk-SHD-2H.stl
 node --import tsx scripts/miniatures/bodies/build.ts stinger <dir>/Stinger-STG-3R.stl <folder with the print>
 node --import tsx scripts/miniatures/bodies/build.ts cyclops <dir>/Cyclops-CP-10-Z.stl <folder with the print>
-node --import tsx scripts/miniatures/bodies/build.ts trebuchet <dir>/Trebuchet-TBT-5N.stl <folder with Trenchie_5N_torso.stl and Trenchie_LEGS_jj_stand.stl>
+node --import tsx scripts/miniatures/bodies/build.ts trebuchet <dir>/Trebuchet-TBT-5N.stl <folder with the print>
 ```
 
-The Stinger uses `B-StinJaRest.stl` from UnrestedGuy’s [Stinger Battlemech](https://www.thingiverse.com/thing:7310347), licensed under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). Download the print separately and pass its folder to the builder.
+Download these prints yourself and pass their folder to the builder. They are never committed:
+
+- Stinger: `B-StinJaRest.stl` from UnrestedGuy’s [Stinger Battlemech](https://www.thingiverse.com/thing:7310347), [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/).
+- Cyclops: `Battletech_Cyclops.stl` from JamesJuniper’s [Battletech Cyclops](https://www.thingiverse.com/thing:7352896), [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/).
+- Trebuchet: `Trenchie_5N_torso.stl` and `Trenchie_LEGS_jj_stand.stl` from Cato_Zilks’ [Battletech Trebuchet](https://www.thingiverse.com/thing:5093903), [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/).
 
 For the 45-ton Blackjack, use the repaired files from [MiniHulkMechs’ BattleTech Blackjack Collection](https://www.thingiverse.com/thing:7053742) ([CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)). The [kit list](bodies/blackjack/kits.ts) pins the torso, right arm and static legs for each version. Replace `bj-1` in the command with `bj-1db`, `bj-1dc`, `bj-1x`, `bj-2`, `bj-2r`, `bj-3`, `bj-4` or `bj-5` and give each print its own output file. The builder measures the sockets before mirroring the arm, adds armour and separates the weapons and joints.
 
