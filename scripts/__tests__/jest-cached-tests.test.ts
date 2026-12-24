@@ -1655,6 +1655,98 @@ describe('test result cache key: global inputs that cannot change a result', () 
   });
 });
 
+describe('test result cache key: the jest-dom skip list', () => {
+  const LIST = 'config/jest/no-jest-dom-tests.json';
+  const listOf = (...files: string[]) => JSON.stringify(files);
+  const repo = (list: string) =>
+    makeRepo({
+      [LIST]: list,
+      'config/jest/jest-dom-skip.js':
+        "module.exports = { skips: (file) => require('./no-jest-dom-tests.json').includes(file) };\n",
+      'jest.setup.js': "require('./config/jest/jest-dom-skip');\n",
+      'src/listed.test.ts': "test('x', () => {});\n",
+      'src/unlisted.test.ts': "test('y', () => {});\n",
+      'src/asks.test.ts': "import '../config/jest/jest-dom-skip';\n",
+      'src/imports.test.ts':
+        "import list from '../config/jest/no-jest-dom-tests.json';\n",
+      'src/reads.test.ts':
+        "import * as fs from 'fs';\nfs.readdirSync('config/jest');\n",
+    });
+  const keysAfter = (
+    root: string,
+    list: string,
+    file: string,
+  ): (string | undefined)[] => {
+    const before = keyOf(root, file).key;
+    write(root, { [LIST]: list });
+    return [before, keyOf(root, file).key];
+  };
+
+  it.each(['src/listed.test.ts', 'src/unlisted.test.ts'])(
+    'keeps the key of %s when the list changes for another file',
+    (file) => {
+      const root = repo(listOf('src/listed.test.ts'));
+      const [before, after] = keysAfter(
+        root,
+        listOf('src/a-new.test.ts', 'src/listed.test.ts'),
+        file,
+      );
+      expect(before).toBeDefined();
+      expect(after).toBe(before);
+    },
+  );
+
+  it.each([
+    ['joins', 'src/unlisted.test.ts'],
+    ['leaves', 'src/listed.test.ts'],
+  ])('changes the key of a file that %s the list', (_, file) => {
+    const root = repo(listOf('src/listed.test.ts'));
+    const [before, after] = keysAfter(
+      root,
+      listOf('src/unlisted.test.ts'),
+      file,
+    );
+    expect(after).not.toBe(before);
+  });
+
+  it.each(['src/asks.test.ts', 'src/imports.test.ts', 'src/reads.test.ts'])(
+    'keys %s, which can see other entries, on the whole list',
+    (file) => {
+      const root = repo(listOf('src/listed.test.ts'));
+      const [before, after] = keysAfter(
+        root,
+        listOf('src/a-new.test.ts', 'src/listed.test.ts'),
+        file,
+      );
+      expect(after).not.toBe(before);
+    },
+  );
+
+  it('keys every file on the whole list when another setup file reads it', () => {
+    const root = repo(listOf('src/listed.test.ts'));
+    write(root, {
+      'jest.setup.js':
+        "require('./config/jest/jest-dom-skip');\nrequire('./config/jest/no-jest-dom-tests.json');\n",
+    });
+    const [before, after] = keysAfter(
+      root,
+      listOf('src/a-new.test.ts', 'src/listed.test.ts'),
+      'src/unlisted.test.ts',
+    );
+    expect(after).not.toBe(before);
+  });
+
+  it('keys every file on the whole list when it does not parse as an array', () => {
+    const root = repo('{ "broken');
+    const [before, after] = keysAfter(
+      root,
+      '{ "broken differently',
+      'src/unlisted.test.ts',
+    );
+    expect(after).not.toBe(before);
+  });
+});
+
 describe('renderer IElectronAPI.readFile hermetic exemptions', () => {
   const realRoot = path.resolve(__dirname, '../..');
   const rendererFiles = [
