@@ -1,7 +1,7 @@
 import { Money } from '@/types/campaign/Money';
 import { itemAt } from '@/utils/indexed';
 
-import type { IRouteStop } from './jumpGraph';
+import type { IRechargeStop } from './jumpGraph';
 import type { IStarmapTravelRules } from './starmapTravelRules';
 
 export interface IStarmapRouteLeg {
@@ -9,11 +9,14 @@ export interface IStarmapRouteLeg {
   readonly fromLabel: string;
   readonly toLabel: string;
   readonly distanceLy: number;
+  /** The wait where the jump ends; absent at the destination. */
+  readonly rechargeHours?: number;
+  readonly hasRechargeStation?: boolean;
 }
 
 /** One leg for each jump between the stops of `route`. */
 export function buildStarmapRouteLegs(
-  route: readonly IRouteStop[],
+  route: readonly IRechargeStop[],
 ): readonly IStarmapRouteLeg[] {
   return route.slice(1).map((to, index) => {
     const from = itemAt(route, index);
@@ -25,6 +28,12 @@ export function buildStarmapRouteLegs(
         to.position.x - from.position.x,
         to.position.y - from.position.y,
       ),
+      ...(index < route.length - 2
+        ? {
+            rechargeHours: to.rechargeHours,
+            hasRechargeStation: to.hasRechargeStation,
+          }
+        : {}),
     };
   });
 }

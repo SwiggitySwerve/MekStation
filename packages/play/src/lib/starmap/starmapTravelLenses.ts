@@ -49,6 +49,7 @@ export function buildStarmapSystemLens(
     campaign.currentSystemId ?? 'terra',
     systemId,
     rules.maxJumpDistanceLy,
+    campaign.currentDate,
   );
   const contracts = Array.from(campaign.missions.values()).filter(
     (mission) =>

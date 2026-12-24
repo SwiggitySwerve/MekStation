@@ -36,6 +36,11 @@ export function StarmapPreviewDetails({
                 {leg.index}. {leg.toLabel}{' '}
                 <span className="text-text-theme-secondary text-xs">
                   {formatDistance(leg.distanceLy)} LY
+                  {leg.rechargeHours === undefined
+                    ? ''
+                    : `, ${formatDays(leg.rechargeHours)} days to recharge${
+                        leg.hasRechargeStation ? ' at a station' : ''
+                      }`}
                 </span>
               </li>
             ))}
@@ -161,6 +166,10 @@ export function formatTravelTimingMetric(
     isCurrentSystemBlocker ? preview.departureDate : preview.arrivalDate,
   );
   return isCurrentSystemBlocker ? `${date} (now)` : date;
+}
+
+function formatDays(hours: number): string {
+  return (hours / 24).toFixed(1);
 }
 
 function formatDistance(value: number): string {
