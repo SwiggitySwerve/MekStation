@@ -217,3 +217,18 @@ it.each(['grid', 'list'])(
     expect(push).not.toHaveBeenCalled();
   },
 );
+
+it('lists only the designs of the chosen folder and selects within it', async () => {
+  const user = await openLibrary();
+  await user.click(await screen.findByRole('button', { name: /^Lance/ }));
+  expect(screen.getAllByRole('checkbox')).toHaveLength(2);
+  await user.click(press('Select All'));
+  expect(screen.getByText('2 Selected')).toBeInTheDocument();
+
+  await user.click(screen.getByRole('button', { name: /^Spare/ }));
+  expect(screen.getByText('No designs here')).toBeInTheDocument();
+
+  await user.click(screen.getByRole('button', { name: /^All Designs/ }));
+  expect(screen.getAllByRole('checkbox')).toHaveLength(36);
+  expect(screen.getByText('2 Selected')).toBeInTheDocument();
+});

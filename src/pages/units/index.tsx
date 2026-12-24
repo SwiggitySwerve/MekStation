@@ -16,6 +16,7 @@ import {
   PageLoading,
   PaginationButtons,
 } from '@/components/ui';
+import { UnitFolderBar } from '@/components/units/folders/UnitFolderBar';
 import {
   UNIT_IMPORTED_EVENT,
   UnitImportDialog,
@@ -45,6 +46,8 @@ const EMPTY_FILTERS: FilterState = {
 interface UnitResultsProps {
   readonly selection: UnitSelection;
   readonly units: UnitEntry[];
+  /** The open folder, or the unfiled view, holds no design. */
+  readonly folderEmpty: boolean;
   readonly displayedUnits: UnitEntry[];
   readonly viewMode: ViewMode;
   readonly onClearFilters: () => void;
@@ -61,6 +64,7 @@ const VIEWS = {
 function UnitResults({
   selection,
   units,
+  folderEmpty,
   displayedUnits,
   viewMode,
   onClearFilters,
@@ -77,6 +81,15 @@ function UnitResults({
             </Link>
           </div>
         }
+      />
+    );
+  }
+
+  if (folderEmpty) {
+    return (
+      <EmptyState
+        title="No designs here"
+        message="Choose All Designs to see everything. Select designs there to add them to a folder."
       />
     );
   }
@@ -109,6 +122,8 @@ export default function CustomUnitsListPage(): React.ReactElement {
   const [showFilters, setShowFilters] = useState(false);
   const [filters, setFilters] = useState<FilterState>(EMPTY_FILTERS);
   const [selectedIds, setSelectedIds] = useState(NO_SELECTION);
+  /** The designs of the chosen folder view; null shows all of them. */
+  const [folderIds, setFolderIds] = useState<ReadonlySet<string> | null>(null);
 
   const activeFilterCount = [
     filters.unitType,
@@ -157,13 +172,17 @@ export default function CustomUnitsListPage(): React.ReactElement {
     return () => window.removeEventListener(UNIT_IMPORTED_EVENT, refreshUnits);
   }, [refreshUnits]);
 
+  const folderUnits = useMemo(
+    () => (folderIds ? units.filter((unit) => folderIds.has(unit.id)) : units),
+    [units, folderIds],
+  );
   const filteredUnits = useMemo(
-    () => filterUnits(units, filters),
-    [units, filters],
+    () => filterUnits(folderUnits, filters),
+    [folderUnits, filters],
   );
   useEffect(() => {
     setCurrentPage(1);
-  }, [units, filters]);
+  }, [folderUnits, filters]);
 
   const totalPages = Math.ceil(filteredUnits.length / ITEMS_PER_PAGE);
   const displayedUnits = filteredUnits.slice(
@@ -221,6 +240,14 @@ export default function CustomUnitsListPage(): React.ReactElement {
         />
       )}
 
+      {units.length > 0 && (
+        <UnitFolderBar
+          unitIds={units.map((unit) => unit.id)}
+          selectedIds={selectedIds}
+          onFilterChange={setFolderIds}
+        />
+      )}
+
       <UnitSelectionBar
         units={units}
         matching={filteredUnits}
@@ -231,6 +258,7 @@ export default function CustomUnitsListPage(): React.ReactElement {
       <UnitResults
         selection={{ selectedIds, onChange: setSelectedIds }}
         units={units}
+        folderEmpty={folderUnits.length === 0}
         displayedUnits={displayedUnits}
         viewMode={viewMode}
         onClearFilters={clearFilters}
