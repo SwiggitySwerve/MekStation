@@ -45,17 +45,21 @@ const batch = { runs: 12, baseSeed: 30 };
 class TestWorker {
   static all: TestWorker[] = [];
   static play = playRun;
+  static refuse?: 'start' | 'battle';
   onmessage?: (event: { data: IBatchOutcome }) => void;
   onerror?: () => void;
+  onmessageerror?: () => void;
   run?: number;
   terminated = false;
   private batch!: Exclude<QuickResolveWorkerMessage, number>;
 
   constructor() {
+    if (TestWorker.refuse === 'start') throw new Error('SecurityError');
     TestWorker.all.push(this);
   }
 
   postMessage(message: QuickResolveWorkerMessage) {
+    if (TestWorker.refuse === 'battle') throw new Error('DataCloneError');
     if (typeof message === 'number') this.run = message;
     // The real postMessage copies what it is given.
     else this.batch = JSON.parse(JSON.stringify(message));
@@ -91,6 +95,7 @@ const original = Object.getOwnPropertyDescriptor(globalThis, 'Worker');
 beforeEach(() => {
   TestWorker.all = [];
   TestWorker.play = playRun;
+  TestWorker.refuse = undefined;
   Object.defineProperty(globalThis, 'Worker', {
     configurable: true,
     value: TestWorker,
@@ -137,14 +142,31 @@ describe('playRunsInWorkers', () => {
     expect(TestWorker.all.every((worker) => worker.terminated)).toBe(true);
   });
 
-  it('plays the remaining runs on the page when a worker fails', async () => {
-    const pending = runBatch(battle, { ...batch, playRuns: playRunsInWorkers });
-    TestWorker.all[0].finish();
-    await settle();
-    TestWorker.all[1].onerror?.();
-    expect(await pending).toEqual(await runBatch(battle, batch));
-    expect(TestWorker.all.every((worker) => worker.terminated)).toBe(true);
-  });
+  it.each(['onerror', 'onmessageerror'] as const)(
+    'plays the remaining runs on the page after %s',
+    async (event) => {
+      const pending = runBatch(battle, {
+        ...batch,
+        playRuns: playRunsInWorkers,
+      });
+      TestWorker.all[0].finish();
+      await settle();
+      TestWorker.all[1][event]?.();
+      expect(await pending).toEqual(await runBatch(battle, batch));
+      expect(TestWorker.all.every((worker) => worker.terminated)).toBe(true);
+    },
+  );
+
+  it.each(['start', 'battle'] as const)(
+    'plays on the page when the browser refuses the %s',
+    async (refuse) => {
+      TestWorker.refuse = refuse;
+      expect(
+        await runBatch(battle, { ...batch, playRuns: playRunsInWorkers }),
+      ).toEqual(await runBatch(battle, batch));
+      expect(TestWorker.all.every((worker) => worker.terminated)).toBe(true);
+    },
+  );
 
   it('plays on the page where there are no workers', async () => {
     Reflect.deleteProperty(globalThis, 'Worker');
