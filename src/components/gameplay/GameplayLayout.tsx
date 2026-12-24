@@ -639,12 +639,17 @@ export function GameplayLayout({
     () => setPendingMode(null),
     [movementActor, session.id, currentState.turn],
   );
+  // Only the composer's own envelope; it holds still while the pointer moves.
+  const composerReach = intentComposer?.composerActive
+    ? movementRange
+    : undefined;
   const composerDockContext = useMemo<IMovementComposerContext>(
     () => ({
       active: Boolean(
         intentComposer?.composerActive && actionContext.activeUnitId,
       ),
       budgetOptions: intentComposer?.budgetOptions,
+      reach: composerReach,
       finalFacing: intentComposer?.finalFacing,
       choice: [pendingMode, setPendingMode],
       capability: selectedMovementCapability,
@@ -660,6 +665,7 @@ export function GameplayLayout({
     [
       intentComposer?.composerActive,
       intentComposer?.budgetOptions,
+      composerReach,
       intentComposer?.finalFacing,
       pendingMode,
       selectedMovementCapability,
