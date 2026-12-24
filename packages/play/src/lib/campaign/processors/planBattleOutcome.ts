@@ -15,6 +15,7 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { IUnappliedDeltaQuarantineRecord } from '@/types/campaign/LegacyCombatStateMigration';
 import type { IUnitPrestige } from '@/types/campaign/Prestige';
+import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 import type { IUnitCombatState } from '@/types/campaign/UnitCombatState';
 import type {
   IAppliedCombatOutcome,
@@ -38,7 +39,7 @@ import {
   applyContractStanding,
   standingChangeEvents,
 } from '../factionStanding/contractStanding';
-import { fatigueNewsText } from '../fatigue/fatigue';
+import { fatigueActions } from '../fatigue/fatigue';
 import { applyOutcomePrestige } from '../prestige/applyOutcomePrestige';
 import { captureOwnPeople } from '../prisoners/captives';
 import { capturePrisoners } from '../prisoners/capture';
@@ -76,6 +77,8 @@ export interface IPlanBattleOutcomeInput {
   readonly outcome: ICombatOutcome;
   /** The campaign's roster entries, which the pilot patches are computed from. */
   readonly roster: readonly ICampaignRosterEntry[];
+  /** The campaign's units, which name a vehicle's crew. */
+  readonly units?: readonly IRosterUnitProjection[];
   /** The vault pilots; a roster pilot without one earns no career record. */
   readonly pilots: readonly IPilot[];
   /**
@@ -139,6 +142,7 @@ export function planBattleOutcome({
   campaign,
   outcome,
   roster,
+  units,
   pilots,
   nowIso,
   writesVault,
@@ -188,6 +192,7 @@ export function planBattleOutcome({
     nowIso,
     writesVault,
     roster,
+    units,
     pilots,
   });
   // T3: a per-unit failure fails the whole outcome, before anything is
@@ -198,12 +203,17 @@ export function planBattleOutcome({
   }
   const captured = captureOwnPeople(campaign, outcome, roster);
   const pilotPatches = new Map(battlePatches);
-  for (const { pilotId } of captured) {
+  for (const { pilotId } of captured.held) {
     pilotPatches.set(pilotId, {
       ...pilotPatches.get(pilotId),
       status: CampaignPilotStatus.MIA,
     });
   }
+  for (const { pilotId, patch } of captured.lost) {
+    pilotPatches.set(pilotId, { ...pilotPatches.get(pilotId), ...patch });
+  }
+  // Their own sentence says what became of them.
+  const lostIds = new Set(captured.lost.map(({ pilotId }) => pilotId));
   // D-5: every step that can throw (contract delta, prestige) runs before
   // the caller's commit point, so a partial failure leaves zero side effects
   // and the queued outcome can be re-applied safely.
@@ -271,8 +281,8 @@ export function planBattleOutcome({
     recentlyAppliedOutcomes: recentlyApplied,
     ...unapplied.campaignFields,
     ...capturePrisoners(campaign, outcome, wonByPlayer),
-    ...(captured.length && {
-      capturedPeople: [...(campaign.capturedPeople ?? []), ...captured],
+    ...(captured.held.length && {
+      capturedPeople: [...(campaign.capturedPeople ?? []), ...captured.held],
     }),
     ...(campaign.battleUnitManifests === undefined
       ? {}
@@ -327,17 +337,22 @@ export function planBattleOutcome({
       data: { matchId: outcome.matchId, taken },
     });
   }
-  if (captured.length) {
+  if (captured.held.length) {
     events.push({
       type: 'people_captured',
-      description: `${captured.length} of your people taken prisoner. Winning the contract frees them; the enemy may also ask a ransom.`,
+      description: `${captured.held.length} of your people taken prisoner. Winning the contract frees them; the enemy may also ask a ransom.`,
       severity: 'warning',
       data: {
         matchId: outcome.matchId,
-        pilotIds: captured.map(({ pilotId }) => pilotId),
+        pilotIds: captured.held.map(({ pilotId }) => pilotId),
       },
     });
   }
+  events.push(
+    ...captured.lost.map(({ pilotId, news }) =>
+      personnelNews(pilotId, news, { matchId: outcome.matchId }),
+    ),
+  );
   if (contractDelta?.flippedToTerminal) {
     events.push({
       type: 'contract_fulfilled',
@@ -370,6 +385,7 @@ export function planBattleOutcome({
     const killed =
       patch?.status === CampaignPilotStatus.KIA &&
       entry.status !== CampaignPilotStatus.KIA;
+    if (lostIds.has(entry.pilotId)) continue;
     if (!killed && !((patch?.wounds ?? 0) > entry.wounds)) continue;
     events.push(
       personnelNews(
@@ -381,22 +397,32 @@ export function planBattleOutcome({
       ),
     );
   }
-  // `Fatigue.java:189-236` (e7adc2c) reports after every gain, and only for
-  // people still alive.
+  // `Fatigue.java:189-259` (e7adc2c) reports after every gain, and may send
+  // them on leave, for people still alive.
   for (const entry of roster) {
     const patch = pilotPatches.get(entry.pilotId);
     if (patch?.fatigue === undefined) continue;
-    if (patch.status === CampaignPilotStatus.KIA) continue;
-    const text = fatigueNewsText(
-      { ...entry, ...patch },
+    if (patch.status === CampaignPilotStatus.KIA || lostIds.has(entry.pilotId))
+      continue;
+    const gained = { ...entry, ...patch };
+    const after = fatigueActions(
+      gained,
       pilots.find((pilot) => pilot.id === entry.pilotId) ?? null,
-      campaign,
+      losses.campaign,
     );
-    if (text) {
-      events.push(
-        personnelNews(entry.pilotId, text, { matchId: outcome.matchId }),
-      );
+    if (after.entry !== gained) {
+      const { status, recoveringFromFatigue } = after.entry;
+      pilotPatches.set(entry.pilotId, {
+        ...patch,
+        status,
+        recoveringFromFatigue,
+      });
     }
+    events.push(
+      ...after.news.map((text) =>
+        personnelNews(entry.pilotId, text, { matchId: outcome.matchId }),
+      ),
+    );
   }
   return {
     campaign: losses.campaign,

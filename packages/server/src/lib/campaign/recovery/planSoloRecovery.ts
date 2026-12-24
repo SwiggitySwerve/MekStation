@@ -165,6 +165,7 @@ function projectElapsedDays(
   source: ISoloAuthority,
   campaign: ICampaign,
   roster: SerializedCampaignRosterState,
+  vault: ReadonlyMap<string, IPilot>,
   work: ISoloRecoveryWork,
   endsOn: string,
 ) {
@@ -184,11 +185,16 @@ function projectElapsedDays(
           ? `${entry.pilotName} returns to duty.`
           : `${entry.pilotName} has ${healed.recoveryTime} days of rest left.`,
       );
-    const rested = fatigueAfterDays(healed, campaign, work.days);
-    if (rested !== healed)
+    const rested = fatigueAfterDays(healed, campaign, work.days, {
+      ...roster,
+      vaultPilot: (id) => vault.get(id) ?? null,
+    });
+    if (rested.fatigue !== healed.fatigue)
       details.push(
         `${entry.pilotName}'s fatigue drops from ${healed.fatigue} to ${rested.fatigue}.`,
       );
+    if (healed.recoveringFromFatigue && !rested.recoveringFromFatigue)
+      details.push(`${entry.pilotName} is no longer fatigued.`);
     return rested;
   });
   const states = { ...(workshop ?? body).unitCombatStates };
@@ -298,6 +304,7 @@ function projectOrder(
     source,
     campaign,
     roster,
+    vault,
     work,
     endsOn,
   );

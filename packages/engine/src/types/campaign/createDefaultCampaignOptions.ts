@@ -199,6 +199,10 @@ export function createDefaultCampaignOptions(): ICampaignOptions {
 
     useFatigue: false,
     fatigueRate: 1,
+    fatigueLeaveThreshold: 13,
+    fatigueUndeploymentThreshold: 9,
+    fieldKitchenCapacity: 150,
+    fieldKitchenIgnoreNonCombatants: true,
 
     trackFactionStanding: true,
     regardChangeMultiplier: 1.0,

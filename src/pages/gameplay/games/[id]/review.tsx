@@ -318,7 +318,9 @@ export default function PostBattleReviewPage(): React.ReactElement {
         setRetryFailureMessage(error);
         return;
       }
-      state.updateCampaign(result.campaign);
+      // The roster change has already updated the forces; keep those.
+      const { forces: _before, ...settled } = result.campaign;
+      state.updateCampaign(settled);
       announceAwardGrants(result.events);
       emitBattleActivityEntries(
         state.appendActivityLogEntry,

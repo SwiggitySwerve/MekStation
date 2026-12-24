@@ -139,7 +139,10 @@ export function SettlementReceiptPanel({
     ['Payment', formatCBills(receipt.payment)],
     ['Salvage Value', formatCBills(receipt.salvageValue)],
     ['Repair Tickets', String(receipt.repairTickets)],
-    ['Pilots Updated', String(receipt.pilotIds.length)],
+    [
+      'Pilots Updated',
+      String(receipt.pilotIds.length + (receipt.crewIds?.length ?? 0)),
+    ],
     ['Units Updated', String(receipt.unitIds.length)],
   ];
   return (

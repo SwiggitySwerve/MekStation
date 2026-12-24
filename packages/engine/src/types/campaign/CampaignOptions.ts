@@ -278,6 +278,14 @@ export interface ICampaignOptions
   readonly useFatigue?: boolean;
   /** Fatigue one battle adds; absent means 1. */
   readonly fatigueRate?: number;
+  /** Effective fatigue that sends someone on leave; absent or 0 means never. */
+  readonly fatigueLeaveThreshold?: number;
+  /** Effective fatigue at which half a force stands it down; absent or 0 means never. */
+  readonly fatigueUndeploymentThreshold?: number;
+  /** People one field kitchen feeds; absent means 150. */
+  readonly fieldKitchenCapacity?: number;
+  /** Support staff need no field kitchen; absent means true. */
+  readonly fieldKitchenIgnoreNonCombatants?: boolean;
 
   readonly trackFactionStanding: boolean;
   readonly regardChangeMultiplier: number;

@@ -238,6 +238,17 @@ export interface IUnitMaxState {
    * older saves until a load fills it, and when no trade is known.
    */
   readonly crewRole?: CampaignPersonnelRole;
+  /**
+   * The design's full crew (`designCrewSize`), a vehicle's only. Absent on
+   * older saves until a load fills it, and when it cannot be derived.
+   */
+  readonly crewSize?: number;
+  /**
+   * Field kitchens a vehicle or conventional aircraft mounts
+   * (`fieldKitchensOf`). Absent on other units, and on older saves until a
+   * load fills it.
+   */
+  readonly fieldKitchens?: number;
   /** The design's quirks that the campaign day reads; absent when none. */
   readonly maintenanceQuirks?: readonly string[];
   /**

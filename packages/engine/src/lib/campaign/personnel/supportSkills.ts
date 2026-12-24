@@ -37,7 +37,7 @@ export const EXPERIENCE_RANK: Record<MarketExperienceLevel, number> = {
  * nothing is known.
  */
 export function experienceRank(
-  entry: ICampaignRosterEntry,
+  entry: Pick<ICampaignRosterEntry, 'statblockData' | 'experienceLevel'>,
   pilot: IPilot | null,
 ): number {
   const skills = pilot?.skills ?? entry.statblockData;

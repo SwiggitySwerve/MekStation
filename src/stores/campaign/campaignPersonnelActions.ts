@@ -3,6 +3,7 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { IPilot } from '@/types/pilot/PilotInterfaces';
 
+import { leaveRefusal } from '@/lib/campaign/fatigue/fatigue';
 import {
   surgeryRefusal,
   workingDoctors,
@@ -19,6 +20,7 @@ import {
 } from '@/lib/campaign/turnover/leadership';
 import { buildPilotLookup } from '@/lib/campaign/utils/pilotLookup';
 import { usePilotStore } from '@/stores/usePilotStore';
+import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 
 import type { ICommandActionResult } from './campaignCommandActions';
@@ -96,6 +98,24 @@ export function orderSurgery(
             ? { ...injury, surgeryOrdered: ordered }
             : injury,
         ),
+      }
+    );
+  });
+}
+
+/** Send someone on leave, or call them back. */
+export function setLeave(
+  pilotId: string,
+  onLeave: boolean,
+): ICommandActionResult {
+  return changePerson(pilotId, (entry, { campaign }) => {
+    if (!onLeave)
+      return entry.status === CampaignPilotStatus.OnLeave
+        ? { status: CampaignPilotStatus.Active }
+        : 'They are not on leave.';
+    return (
+      leaveRefusal(entry, campaign) ?? {
+        status: CampaignPilotStatus.OnLeave,
       }
     );
   });

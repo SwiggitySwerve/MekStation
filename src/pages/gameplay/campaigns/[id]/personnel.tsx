@@ -64,6 +64,7 @@ import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 
 const STATUS_LABEL: Readonly<Record<CampaignPilotStatus, string>> = {
   ...PILOT_STATUS_LABEL,
+  [CampaignPilotStatus.OnLeave]: 'On Leave',
   [CampaignPilotStatus.MIA]: 'Missing',
   [CampaignPilotStatus.KIA]: 'Killed',
 };
@@ -139,6 +140,7 @@ function PilotRosterRow({
           <CampaignFact icon="wound" word="Wounds">
             {pilot.wounds}/6
           </CampaignFact>
+          {pilot.departureReason && <span>Has {pilot.departureReason}</span>}
           {pilot.assignedUnitId && (
             <CampaignFact icon="mech" word="Unit">
               {unitName ?? pilot.assignedUnitId}

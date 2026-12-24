@@ -6,6 +6,7 @@ import React from 'react';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 
 import { assignCampaignPilot } from '@/stores/campaign/campaignPilotAssignment';
+import { rosterWithoutUnit } from '@/stores/campaign/unitMarketActions';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import {
@@ -194,4 +195,54 @@ it('shows why an assignment was refused and changes nothing', () => {
   expect(screen.getByRole('alert')).toHaveTextContent('ann cannot deploy.');
   expect(roster().units[0].pilotId).toBeUndefined();
   expect(useCampaignPersistenceStore.getState().dirty).toBe(false);
+});
+
+it('crews a vehicle: a second seat, the driver first, and taking one out', () => {
+  addUnit('tank');
+  campaignStore()
+    .getState()
+    .updateCampaign({
+      unitMaxStates: {
+        tank: {
+          unitId: 'tank',
+          maxArmorPerLocation: {},
+          maxStructurePerLocation: {},
+          maxAmmoPerBin: {},
+          crewRole: CampaignPersonnelRole.VEHICLE_DRIVER,
+          crewSize: 2,
+        },
+      },
+    });
+  roster().applyPilotPatches(
+    new Map(
+      ['ann', 'bo'].map((id) => [
+        id,
+        { primaryRole: CampaignPersonnelRole.VEHICLE_DRIVER },
+      ]),
+    ),
+  );
+  roster().assignPilot('tank', 'ann');
+
+  render(<CrewAssignmentPanel pilotId="bo" />);
+  expect(screen.getByText('Units With a Free Seat')).toBeInTheDocument();
+  expect(screen.getByText('1 of 2 Seats')).toBeInTheDocument();
+  fireEvent.click(screen.getByTestId('assign-button-tank'));
+  expect(roster().units[0]).toMatchObject({
+    pilotId: 'ann',
+    crewIds: ['bo'],
+  });
+  expect(screen.getByText('2 of 2 Seats')).toBeInTheDocument();
+
+  render(<UnitPilotPicker unitId="tank" />);
+  expect(screen.getByTestId('unit-crew')).toHaveTextContent(/ann.*Driver.*bo/);
+  fireEvent.click(screen.getByRole('button', { name: 'Take Out ann' }));
+  expect(roster().units[0]).toEqual(expect.objectContaining({ pilotId: 'bo' }));
+  expect(roster().units[0]).not.toHaveProperty('crewIds');
+
+  // Selling the vehicle leaves nobody assigned to it.
+  assignCampaignPilot('tank', 'ann');
+  expect(rosterWithoutUnit(roster(), 'tank')!.pilots).toEqual([
+    expect.not.objectContaining({ assignedUnitId: 'tank' }),
+    expect.not.objectContaining({ assignedUnitId: 'tank' }),
+  ]);
 });

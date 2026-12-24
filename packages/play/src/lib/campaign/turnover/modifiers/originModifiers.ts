@@ -10,11 +10,7 @@
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 
-import {
-  capturingForce,
-  isClanFaction,
-  isMercenaryFaction,
-} from '@/lib/campaign/prisoners/fate';
+import { capturingForce, factionKind } from '@/lib/campaign/prisoners/fate';
 import { CampaignType } from '@/types/campaign/CampaignType';
 
 /** The kind of faction this person is from. */
@@ -22,12 +18,9 @@ function originKind(
   { originFaction }: ICampaignRosterEntry,
   campaign: ICampaign,
 ): CampaignType {
-  if (originFaction === undefined) return capturingForce(campaign);
-  if (isClanFaction(originFaction)) return CampaignType.CLAN;
-  if (isMercenaryFaction(originFaction)) return CampaignType.MERCENARY;
-  if (/pirate/i.test(originFaction)) return CampaignType.PIRATE;
-  if (/comstar|word of blake/i.test(originFaction)) return CampaignType.COMSTAR;
-  return CampaignType.HOUSE_COMMAND;
+  return originFaction === undefined
+    ? capturingForce(campaign)
+    : factionKind(originFaction);
 }
 
 /** A House keeps its own people, and ComStar those from ComStar. */

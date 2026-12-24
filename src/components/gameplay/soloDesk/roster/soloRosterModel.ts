@@ -16,6 +16,7 @@ import {
   repairWorkLabel,
   unitLocationDisplayLabel,
 } from '@/components/campaign/campaignStatusLabels';
+import { crewOf } from '@/lib/campaign/personnel/pilotSeats';
 import { isActiveRepairTicket } from '@/lib/campaign/repair/repairTicketLifecycle';
 import { formatTechHours } from '@/lib/campaign/repair/techHours';
 import { plural } from '@/utils/formatting/plural';
@@ -225,9 +226,7 @@ export function buildRosterView(desk: ISoloOperationDesk): IRosterView {
   const pilots = new Map(desk.pilots.map((p) => [p.pilotId, p]));
   const repairs = desk.repairs.filter(isActiveRepairTicket);
   const unitIds = new Set(desk.units.map((u) => u.unit.unitId));
-  const assigned = new Set(
-    desk.units.flatMap((u) => (u.unit.pilotId ? [u.unit.pilotId] : [])),
-  );
+  const assigned = new Set(desk.units.flatMap((u) => crewOf(u.unit)));
   const counts = { eligible: 0, risky: 0, blocked: 0 };
   const units = desk.units.map((entry) => {
     const { unitId, pilotId } = entry.unit;

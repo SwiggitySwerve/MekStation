@@ -188,14 +188,24 @@ export const worksForXP = aboveZero((o) => o.taskXP !== 0, 'taskXP');
 export const officeXP = aboveZero((o) => !!o.adminXP, 'adminXP');
 export const tires = turnedOn((o) => o.useFatigue === true, 'useFatigue');
 export const standardMedicine = when(
-  (o) => o.medicalSystem !== MedicalSystem.ADVANCED,
+  (o) =>
+    o.medicalSystem !== MedicalSystem.ADVANCED &&
+    o.medicalSystem !== MedicalSystem.ALTERNATE,
   `Set ${label('medicalSystem')} to Standard first.`,
+  'medicalSystem',
+);
+/** What Alternate Medical does not read: its injuries heal by the roll. */
+export const restHeals = when(
+  (o) => o.medicalSystem !== MedicalSystem.ALTERNATE,
+  `Set ${label('medicalSystem')} to Standard or Advanced first.`,
   'medicalSystem',
 );
 export const weeklyBattles = turnedOn(
   (o) => o.useAtBScenarios === true,
   'useAtBScenarios',
 );
+/** A force is stood down from the weekly battles, by people who tire. */
+export const standsDown = inOrder(tires, weeklyBattles);
 export const prisoners = turnedOn(
   (o) => o.usePrisonerEvents !== false,
   'usePrisonerEvents',

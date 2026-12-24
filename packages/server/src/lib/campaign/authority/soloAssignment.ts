@@ -13,7 +13,11 @@ import {
   soloRoster,
 } from '@/lib/campaign/authority/soloRoster';
 import { crewTradeRefusal } from '@/lib/campaign/personnel/crewTrade';
-import { canTakeSeat, seatPilot } from '@/lib/campaign/personnel/pilotSeats';
+import {
+  canTakeSeat,
+  crewOf,
+  seatPilot,
+} from '@/lib/campaign/personnel/pilotSeats';
 import { isRosterPilotDeployable } from '@/lib/campaign/personnel/statusRules';
 import {
   projectReadinessAuthority,
@@ -55,7 +59,7 @@ export function assignSoloPilot(
       unit.pilotId === undefined
         ? undefined
         : pilots.find((p) => p.pilotId === unit.pilotId);
-    const seats = units.filter((u) => u.pilotId === pilotId);
+    const seats = units.filter((u) => crewOf(u).includes(pilotId));
     if (
       (unit.pilotId !== undefined && prior?.assignedUnitId !== unitId) ||
       seats.length > 1

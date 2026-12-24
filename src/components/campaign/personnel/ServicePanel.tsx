@@ -6,6 +6,7 @@ import type { MarketExperienceLevel } from '@/types/campaign/markets/marketTypes
 
 import { Button, Notice, Select, StatList, StatRow } from '@/components/ui';
 import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
+import { fatigueOptions } from '@/lib/campaign/fatigue/fatigue';
 import {
   holdsCommand,
   isRosterPilotDeployable,
@@ -29,12 +30,14 @@ import {
   chooseSecondJob,
   nameCommander,
   removeCommander,
+  setLeave,
   trainStaff,
 } from '@/stores/campaign/campaignPersonnelActions';
 import { changeRank } from '@/stores/campaign/campaignRankActions';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 import { usePilotById } from '@/stores/usePilotStore';
+import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { isSupportRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 
 import { LeadershipSkill } from './LeadershipSkill';
@@ -71,6 +74,10 @@ export function ServicePanel({
   const serving = isRosterPilotSalaryEligible(entry);
   const contractEnd = serviceContractEnd(entry);
   const commander = holdsCommand(entry);
+  const onLeave = entry.status === CampaignPilotStatus.OnLeave;
+  // Leave can always be ended, also once fatigue has been turned off.
+  const mayTakeLeave =
+    fatigueOptions(campaign).useFatigue && isRosterPilotDeployable(entry);
   const training =
     pilot || !serving ? undefined : staffTraining(entry, campaign.options);
 
@@ -117,7 +124,7 @@ export function ServicePanel({
       </Select>
       {guest && (
         <p className="text-text-theme-secondary">
-          Only the host can change ranks, jobs and the commander.
+          Only the host can change ranks, jobs, leave and the commander.
         </p>
       )}
       <Notice>{error}</Notice>
@@ -215,6 +222,14 @@ export function ServicePanel({
           }
         >
           {commander ? 'Remove Commander' : 'Name Commander'}
+        </Button>
+      )}
+      {!guest && (onLeave || mayTakeLeave) && (
+        <Button
+          className="mr-2"
+          onClick={() => setError(setLeave(pilotId, !onLeave).reason ?? null)}
+        >
+          {onLeave ? 'Recall from Leave' : 'Send on Leave'}
         </Button>
       )}
       {training && !guest && (
