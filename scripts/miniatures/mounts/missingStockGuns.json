@@ -969,25 +969,6 @@
       "collision: Small Pulse Laser + Small Pulse Laser (Right Arm)"
     ]
   },
-  "jagermech-rangefinder": {
-    "jagermech-jm6-a": [
-      "collision: LRM 15 + AC/2 (Left Arm)",
-      "collision: LRM 15 + AC/2 (Right Arm)"
-    ],
-    "jagermech-jm6-b": [
-      "collision: LRM 15 + Large Laser (Left Arm)",
-      "collision: LRM 15 + Large Laser (Right Arm)"
-    ],
-    "jagermech-jm6-dda": ["missing: Medium Laser (Center Torso)"],
-    "jagermech-jm6-dg": ["missing: Medium Laser (Center Torso)"],
-    "jagermech-jm6-dgr": ["missing: ER Medium Laser (Center Torso)"],
-    "jagermech-jm6-h": [
-      "missing: Rocket Launcher 15 (Left Torso)",
-      "missing: Rocket Launcher 15 (Left Torso)",
-      "missing: Rocket Launcher 15 (Right Torso)",
-      "missing: Rocket Launcher 15 (Right Torso)"
-    ]
-  },
   "jaguar-2": {
     "jaguar-2": [
       "collision: Machine Gun (Clan) + Machine Gun (Clan) (Left Torso)",

@@ -2913,6 +2913,7 @@
   "scripts/miniatures/__tests__/galleryInsetRacks.test.ts",
   "scripts/miniatures/__tests__/galleryInwardFist.test.ts",
   "scripts/miniatures/__tests__/galleryJagermechBores.test.ts",
+  "scripts/miniatures/__tests__/galleryJagermechGuns.test.ts",
   "scripts/miniatures/__tests__/galleryJagermechTorsoCuts.test.ts",
   "scripts/miniatures/__tests__/galleryJagermechWaistTrim.test.ts",
   "scripts/miniatures/__tests__/galleryJennerArmCuts.test.ts",
