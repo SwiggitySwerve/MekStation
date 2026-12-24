@@ -395,6 +395,8 @@ The fourth point on each forearm and side torso also takes an SRM 4. Later point
 
 [Clint gun tests](../scripts/miniatures/__tests__/galleryClintGuns.test.ts) check all ten stock variants at both detail levels, representative pairs and triples, and head clearance for the MRM 30 and 40. Each arm and side torso also takes every ordering of four guns drawn from SRM 4s and Medium Lasers, and four SRM 4s followed by Medium Lasers in all remaining slots. The front mount test fills each section one Medium Laser at a time and then all 47 slots together. It checks one point on the head, two each on the center torso and shins, eight on each forearm and twelve on each side torso. This checks geometry only. Larger weapons can exhaust the wide points, and a second rear gun in the left torso can still be left off.
 
+The Hermes II (`hermes-ii-her-4k`) keeps both printed torso collars. On the HER-2M Mercury the second right torso laser sits above the collar and the two Machine Guns lie on the shoulder ridge. The HER-5C carries three ER Medium Lasers on the right arm at the forearm, elbow and upper arm. Its iNARC launcher rests beside the left elbow. The head gun sits below the visor. The [Hermes II tests](../scripts/miniatures/__tests__/galleryHermesIIHardware.test.ts) check all 38 stock guns across 12 designs, four racks per arm and side torso, and 47 separate Medium Lasers. The 24 side torso lasers keep their support when both arms are removed.
+
 #### Scenario: A bay holds both launchers
 
 - **WHEN** two equal launchers share an arm whose plain bay holds both and the arm has an extra point
