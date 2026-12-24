@@ -77,7 +77,7 @@ Take an item off when it is built. Add one when you leave something undone.
 - **A wreck left on a lost field without an offer.** It stays on the roster, can be sold and never repaired, while one with an offer can be kept and repaired. MekHQ loses it. _Where:_ `packages/play/src/lib/campaign/repair/beyondRepair.ts`.
 - **Solo campaign days, the rest.** Turnover, maintenance checks and calendar events run on the days an order takes. Prisoner, captive and contract events and the unit market do not. A hired doctor treats nobody there. Only the latest order's results are shown. Campaigns from before keep days without checks. _Where:_ `packages/play/src/lib/campaign/recovery/soloDayChecks.ts`.
 - **Solo campaigns keep their preset options.** The Solo desk cannot turn on Advanced Medical or fatigue. When it can, it also needs a rest order for somebody who is only tired. A Solo rest also ignores `healingRateMultiplier` (2 in the Casual preset). _Where:_ `packages/play/src/lib/campaign/recovery/`.
-- **Getting back into your own campaign.** Losing the browser's owner credential locks the owner out, with no recovery route. Any route must not hand the campaign to someone else. _Where:_ `packages/server/src/lib/campaign/authority/soloAuthority.RULES.md`.
+- **Getting back into your own campaign.** Losing the browser's owner credential locks the owner out on that computer. In the desktop app, Export Data and then Import Data on a computer that never had the campaign gives a playable copy; importing on the same computer keeps the old, lost sign-in on purpose, because it may be someone else's. The credential also runs out a year after the campaign was created or imported, and nothing renews it. Any route must not hand the campaign to someone else. _Where:_ `packages/server/src/lib/campaign/authority/soloAuthority.RULES.md`, `Max-Age` in `packages/server/src/api-routes/soloCampaignRoute.ts`, `soloCookies` in `desktop/services/local/soloOwnership.ts`.
 - **A false save conflict after two lost answers.** When a save reaches the server, its answer is lost and the page writes again before it reads the campaign, the second write is refused and saving stops with a conflict. No edit is lost; the player has to choose a copy. The pending-write marker names only the last write of each kind. The model check ends 3 of its 1,464 schedules this way. _Where:_ `packages/play/src/lib/campaign/persistence/campaignPendingWrite.ts`, `campaignPendingWriteSchedules.modelCheck.test.ts`.
 
 ## Battles and rules
@@ -189,7 +189,6 @@ Take an item off when it is built. Add one when you leave something undone.
 
 ## Desktop app and data
 
-- **Solo campaigns on another computer.** Import Data brings back everything an export holds, but exports leave out sign-ins, so a solo campaign cannot be opened on a computer that never had it. _Where:_ `desktop/services/local/dataImport.ts`, `carryOverSecrets` in `dataExport.ts`.
 - **The desktop app opens one window only.** Nothing in a campaign stands in the way of a second any more. _Where:_ `desktop/electron/main.window.ts`.
 - **Switch live data to the new format.** The conversion is rehearsed on copies only; no player's data has been switched. _Where:_ [the cutover rules](../packages/server/src/services/persistence/cutover/RULES.md).
 
