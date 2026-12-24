@@ -219,8 +219,12 @@ function validateAsarArtifact(appAsarPath) {
     "HOSTNAME: '127.0.0.1'",
     'Packaged Next server binds to loopback.',
   );
-  // The compiled constant is an export, and the packaged window loads a
-  // `startUrl` that must come from it: the default and the value passed in.
+  // The window may load only the built-in loading page, the development origin
+  // (`appOrigin`) and `startUrl`, which must come from the compiled constant:
+  // the default and the value passed in.
+  const loadedUrls = [...mainWindow.matchAll(/\.loadURL\(([^)]*)\)/g)].map(
+    ([, argument]) => argument,
+  );
   addResult(
     results,
     artifact,
@@ -230,7 +234,10 @@ function validateAsarArtifact(appAsarPath) {
       /startUrl: restoring\s*\? `\$\{exports\.PACKAGED_APP_ORIGIN\}\$\{RESTORE_PATH\}`\s*: exports\.PACKAGED_APP_ORIGIN,/.test(
         mainWindow,
       ) &&
-      mainWindow.includes('loadURL(startUrl)'),
+      loadedUrls.includes('startUrl') &&
+      loadedUrls.every((url) =>
+        ['LOADING_PAGE_URL', 'appOrigin', 'startUrl'].includes(url),
+      ),
     'Packaged renderer loads the loopback app URL.',
   );
 
