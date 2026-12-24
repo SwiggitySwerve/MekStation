@@ -165,6 +165,29 @@ const SHIELDED_PHYSICAL_ATTACKS: ReadonlySet<string> = new Set([
   ...SUPPORTED_PHYSICAL_WEAPON_ATTACK_TYPES,
 ]);
 
+/**
+ * What the building around `target` takes of each blow: a tenth of the factor it
+ * began the phase with, rounded up (IBuilding.java:325). 0 when none shields it.
+ * A shooter in the same building gets past it (WeaponHandler.java:1164-1192).
+ */
+export function shelterAbsorption(
+  scene: Omit<IShelterScene, 'units'>,
+  target: IUnitGameState,
+  attacker?: IUnitGameState,
+): number {
+  if (!scene.board) return 0;
+  const building = standingBuildingOf(
+    phaseStartTerrain(scene, target.position),
+  );
+  if (
+    !building ||
+    !isInside(target, building.level) ||
+    (attacker && firedThroughOneBuilding(scene, attacker, target.position))
+  )
+    return 0;
+  return Math.ceil(building.constructionFactor / 10);
+}
+
 export interface IShelteredBlows {
   /** What reaches the unit of each blow. */
   readonly damages: readonly number[];
@@ -173,12 +196,10 @@ export interface IShelteredBlows {
 }
 
 /**
- * Each blow on a unit inside a building is lowered by a tenth of the building's
- * construction factor, rounded up, which the building takes instead
- * (IBuilding.java:325, WeaponHandler.java:1812-1827). A shooter in the same
- * building gets past it (WeaponHandler.java:1164-1192); leave `attackerId` out
- * for a physical attack, which does not (TWGameManager.java:12514-12526), and
- * name its kind.
+ * Each blow on a unit inside a building is lowered by `shelterAbsorption`, which
+ * the building takes instead (WeaponHandler.java:1812-1827). Leave `attackerId`
+ * out for a physical attack, which is lowered from inside the building too
+ * (TWGameManager.java:12514-12526), and name its kind.
  */
 export function shelterBlows(
   scene: IShelterScene,
@@ -198,16 +219,12 @@ export function shelterBlows(
     return unchanged;
   const target = scene.units[blows.targetId];
   if (!target || !scene.board) return unchanged;
-  const building = standingBuildingOf(
-    phaseStartTerrain(scene, target.position),
+  const absorption = shelterAbsorption(
+    scene,
+    target,
+    blows.attackerId === undefined ? undefined : scene.units[blows.attackerId],
   );
-  if (!building || !isInside(target, building.level)) return unchanged;
-  const attacker =
-    blows.attackerId === undefined ? undefined : scene.units[blows.attackerId];
-  if (attacker && firedThroughOneBuilding(scene, attacker, target.position))
-    return unchanged;
-
-  const absorption = Math.ceil(building.constructionFactor / 10);
+  if (absorption === 0) return unchanged;
   const damages = blows.damages.map((damage) =>
     Math.max(0, damage - absorption),
   );

@@ -30,5 +30,6 @@ emplacement, so no armor and no damage scaling (`IBuilding.java:304-321`,
 and battles record no floor a unit stands on, so everyone but a flying vehicle
 or a hovering AirMek is on the ground floor and nobody falls with the building. The rest of a building never follows its fallen hexes, and a weakened
 floor is not checked against the weight on it. Fuel tanks do none of this.
-Inferno rounds do not reach infantry inside. The computer player does not weigh
-a building's protection.
+Inferno rounds do not reach infantry inside. The damage a forecast shows and the
+computer counts is what the building lets through (`shelterAbsorption`), with
+ATM salvos in groups of five; the computer does not weigh it when it moves.

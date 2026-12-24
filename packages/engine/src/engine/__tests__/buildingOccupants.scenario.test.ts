@@ -2,15 +2,21 @@
  * attack on itself to the infantry there, and falls on everyone when it goes. */
 import type { IHexCoordinate, ITerrainChangedPayload } from '@/types/gameplay';
 
-import { GameEventType } from '@/types/gameplay';
+import { unitStateToToken } from '@/lib/battle-session/unitStateToToken';
+import { withAttackSight } from '@/simulation/ai/AIAttackSight';
+import { damageAgainst } from '@/simulation/ai/AIWeaponDamage';
+import { GameEventType, GameSide } from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
+import { deriveCombatRangeHexes } from '@/utils/gameplay/combatProjection';
 import { deriveState } from '@/utils/gameplay/gameState';
 import { coordToKey, hexLine } from '@/utils/gameplay/hexMath';
+import { weaponRangeProfile } from '@/utils/gameplay/range';
 import {
   terrainFeaturesFromString,
   terrainStringFromFeatures,
 } from '@/utils/gameplay/terrainEncoding';
 
+import { toAIUnitState } from '../GameEngine.helpers';
 import { catalogBattle, type ICatalogBattle } from './catalogBattle';
 
 const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
@@ -193,5 +199,105 @@ describe('a building that collapses', () => {
       payloads<ITerrainChangedPayload>(battle, GameEventType.TerrainChanged),
     ).toHaveLength(1);
     expectReplay(battle);
+  });
+});
+
+/** The damage the map promises for each weapon: of the shots it may fire and of
+ * the list of weapons. */
+function promised(battle: ICatalogBattle, names: readonly string[]) {
+  const { currentState } = battle.session.getSession();
+  const token = (id: 'attacker' | 'target', side: GameSide) =>
+    unitStateToToken(id, at(battle, id), {
+      name: id,
+      side,
+      unitType: at(battle, id).unitType,
+    });
+  const attacker = token('attacker', GameSide.Player);
+  const [hex] = deriveCombatRangeHexes({
+    attacker,
+    targetUnitId: 'target',
+    hexes: [at(battle, 'target').position],
+    grid: battle.session.getGrid(),
+    tokens: [attacker, token('target', GameSide.Opponent)],
+    weapons: names.map((name) => {
+      const gun = battle.attacker.weapons.find(
+        ({ id }) => id === weapon(battle, name),
+      )!;
+      return {
+        id: gun.id,
+        name: gun.name,
+        location: gun.location ?? '',
+        destroyed: false,
+        firedThisTurn: false,
+        heat: gun.heat,
+        damage: gun.damage,
+        ranges: weaponRangeProfile(gun),
+      };
+    }),
+    combatState: currentState,
+  });
+  const listed = hex.weaponRangeOptions.map(({ damage }) => damage);
+  expect(hex.availableWeaponDamage).toBe(
+    listed.reduce((sum, damage) => sum + damage, 0),
+  );
+  return listed;
+}
+
+/** What the computer counts on for the same weapons. */
+function counted(battle: ICatalogBattle, names: readonly string[]) {
+  const { currentState, events, config } = battle.session.getSession();
+  const target = toAIUnitState(at(battle, 'target'), battle.target.weapons, 4);
+  const shooter = withAttackSight(
+    toAIUnitState(at(battle, 'attacker'), battle.attacker.weapons, 4),
+    [target],
+    battle.session.getGrid(),
+    { currentState, events, optionalRules: config.optionalRules },
+  );
+  return names.map((name) =>
+    damageAgainst(
+      battle.attacker.weapons.find(({ id }) => id === weapon(battle, name))!,
+      target,
+      shooter,
+    ),
+  );
+}
+
+describe('the damage expected of a shot into a building', () => {
+  // Factor 40 takes 4 of every blow: one shell, a laser, long-range missiles in
+  // fives and short-range ones singly.
+  const GUNS = ['ac-20', 'medium-laser-1', 'lrm-20', 'srm-6'];
+
+  it.each([
+    ['promised to the player', promised],
+    ['counted on by the computer', counted],
+  ])('is what the building lets through, as %s', (_name, expected) => {
+    const battle = catalogBattle(ATLAS, 3);
+    expect(expected(battle, GUNS)).toEqual([20, 5, 20, 12]);
+    build(battle, [at(battle, 'target').position], 3, 40);
+    expect(expected(battle, GUNS)).toEqual([16, 1, 4, 0]);
+  });
+
+  it.each([
+    ['promised to the player', promised],
+    ['counted on by the computer', counted],
+  ])('is whole from inside the same building, as %s', (_name, expected) => {
+    const battle = catalogBattle(ATLAS, 3);
+    build(
+      battle,
+      hexLine(at(battle, 'attacker').position, at(battle, 'target').position),
+      3,
+      40,
+    );
+    expect(expected(battle, GUNS)).toEqual([20, 5, 20, 12]);
+  });
+
+  it.each([
+    ['promised to the player', promised],
+    ['counted on by the computer', counted],
+  ])('is nothing for a laser at a platoon, as %s', (_name, expected) => {
+    const battle = catalogBattle(ATLAS, 3, PLATOON);
+    expect(expected(battle, ['medium-laser-1'])[0]).toBeGreaterThan(0);
+    build(battle, [at(battle, 'target').position], 1, 40);
+    expect(expected(battle, ['medium-laser-1'])).toEqual([0]);
   });
 });

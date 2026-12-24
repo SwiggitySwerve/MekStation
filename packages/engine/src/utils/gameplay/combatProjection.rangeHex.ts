@@ -10,6 +10,7 @@ import type { ICombatProjectionInput } from './combatProjection.types';
 
 import { canWeaponFireIndirectly } from './attackLegality';
 import { attackingUnitIdsForState } from './attackResolutionLifecycle';
+import { shelterAbsorption } from './buildingShelter';
 import { expectedDamageForProjection } from './combatProjection.expectedDamage';
 import {
   lineOfSightBlockerForLOS,
@@ -148,7 +149,21 @@ function buildCombatRangeHex(
     attackerIsRepresentedVehicle,
     primaryTargetId: input.primaryTargetId,
   });
+  const shelter =
+    combatState && targetState.projectedTargetUnit
+      ? shelterAbsorption(
+          {
+            events: [],
+            turn: combatState.turn,
+            phase: combatState.phase,
+            board: grid,
+          },
+          targetState.projectedTargetUnit,
+          attackerUnit,
+        )
+      : 0;
   const mountState = deriveAvailableWeaponState({
+    shelter,
     distance: rangeArc.distance,
     target: targetState.projectedTargetUnit,
     grid,
@@ -187,6 +202,7 @@ function buildCombatRangeHex(
           indirectCandidates,
           rangeArc.distance,
           targetState.projectedTargetUnit,
+          shelter,
         )
       : mountState;
   const weaponRuleBlockedReason = (weapon: IWeaponStatus) =>
@@ -218,6 +234,7 @@ function buildCombatRangeHex(
     minimumRangeApplies,
   });
   const baseWeaponRangeOptions = deriveCombatWeaponRangeOptions({
+    shelter,
     weapons: input.weapons,
     target: targetState.projectedTargetUnit,
     shooter: attackerUnit,

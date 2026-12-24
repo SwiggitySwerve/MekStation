@@ -11,6 +11,7 @@ import { RangeBracket } from '@/types/gameplay';
 
 import { shotsOfMode } from './autocannonModes';
 import { roundsPerShot } from './clusterWeapons';
+import { averageThroughShelter } from './clusterWeapons/projectileDamage';
 import {
   minimumRangePenaltyForWeapon,
   weaponBracketAtDistance,
@@ -38,20 +39,27 @@ type IProjectedShooter = IClusterPilot &
 
 /** What one shot costs and does, over `distance` hexes, to `target` and from
  * `shooter` when they are known. A hit that rolls on the cluster table with an
- * autocannon counts its average. */
+ * autocannon counts its average. `shelter` is what the building around the
+ * target takes of each hit (`shelterAbsorption`). */
 export function weaponImpactForStatus(
   weapon: IWeaponStatus,
   distance?: number,
   target?: IUnitGameState,
   shooter?: IProjectedShooter,
+  shelter = 0,
 ): ICombatWeaponImpact {
   const ammoRemaining = weapon.ammoRemaining;
+  const listed = damageAtRange(
+    weapon.name,
+    weaponDamageValue(weapon),
+    distance,
+  );
   const damage = ppcHitDamage(
     averageAutocannonDamage(
       {
         id: weapon.id,
         name: weapon.name,
-        damage: damageAtRange(weapon.name, weaponDamageValue(weapon), distance),
+        damage: listed,
         shortRange: weapon.ranges.short,
         mediumRange: weapon.ranges.medium,
       },
@@ -66,21 +74,24 @@ export function weaponImpactForStatus(
   const burned = target && infernoDamage(weapon, target, shooter?.ammoState);
   const smallUnitDamage =
     target &&
-    averageSmallUnitDamage({
-      attacker: shooter ?? {},
-      target,
-      facts: shooter?.smallUnitWeaponsById?.[weapon.id],
-      weapon: {
-        id: weapon.id,
-        name: weapon.name,
-        damage: damageAtRange(weapon.name, weaponDamageValue(weapon), distance),
-        shortRange: weapon.ranges.short,
-        mediumRange: weapon.ranges.medium,
+    averageSmallUnitDamage(
+      {
+        attacker: shooter ?? {},
+        target,
+        facts: shooter?.smallUnitWeaponsById?.[weapon.id],
+        weapon: {
+          id: weapon.id,
+          name: weapon.name,
+          damage: listed,
+          shortRange: weapon.ranges.short,
+          mediumRange: weapon.ranges.medium,
+        },
+        shotsFired: shotsOfMode(weapon.mode),
+        clusterRound: weapon.mode === 'Cluster',
+        distance: distance ?? 0,
       },
-      shotsFired: shotsOfMode(weapon.mode),
-      clusterRound: weapon.mode === 'Cluster',
-      distance: distance ?? 0,
-    });
+      shelter,
+    );
   return {
     weaponId: weapon.id,
     weaponName: weapon.name,
@@ -88,7 +99,13 @@ export function weaponImpactForStatus(
     damage:
       burned ??
       smallUnitDamage ??
-      (target ? averageHitDamage({ ...weapon, damage }, target) : damage),
+      averageThroughShelter(
+        weapon,
+        listed,
+        weapon.mode,
+        target ? averageHitDamage({ ...weapon, damage }, target) : damage,
+        shelter,
+      ),
     ammoConsumed:
       ammoRemaining === undefined
         ? 0
@@ -109,6 +126,8 @@ import { ppcHitDamage } from './gameState/switchedEquipmentState';
 import { averageSmallUnitDamage } from './smallUnitFire';
 
 interface IWeaponRangeOptions {
+  /** What the building around the target takes of each hit. */
+  readonly shelter?: number;
   readonly target?: IUnitGameState;
   readonly shooter?: IProjectedShooter;
   readonly targetFootprint?: readonly IHexCoordinate[];
@@ -162,7 +181,9 @@ function weaponRangeOptionForStatus({
   minimumRangeApplies,
   weaponRuleBlockedReason,
   sensorCheck,
+  shelter,
 }: {
+  readonly shelter?: number;
   readonly target?: IUnitGameState;
   readonly shooter?: IProjectedShooter;
   readonly sensorCheck?: SensorRangeCheck;
@@ -207,7 +228,7 @@ function weaponRangeOptionForStatus({
   );
 
   return {
-    ...weaponImpactForStatus(weapon, distance, target, shooter),
+    ...weaponImpactForStatus(weapon, distance, target, shooter, shelter),
     rangeBracket,
     inRange,
     inArc,

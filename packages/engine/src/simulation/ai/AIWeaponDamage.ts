@@ -8,6 +8,7 @@ import {
   isAntiArmorBin,
 } from '@/utils/gameplay/antiArmorMissiles';
 import { missileRackSize } from '@/utils/gameplay/clusterWeapons/missileRack';
+import { averageThroughShelter } from '@/utils/gameplay/clusterWeapons/projectileDamage';
 import { isImprovedATM } from '@/utils/gameplay/clusterWeapons/streak';
 import {
   expectedClusterHits,
@@ -83,6 +84,7 @@ export function damageAgainst(
   attacker?: Pick<IAIUnitState, 'sightByTarget' | 'ammoState'>,
 ): number {
   const share = antiArmorShare(weapon, target, attacker);
+  const shelter = attacker?.sightByTarget?.get(target.unitId)?.shelter ?? 0;
   const damage = damageThroughBlueShield(
     landedDamage(weapon, target.unitId, attacker) * share,
     weapon.name,
@@ -97,22 +99,31 @@ export function damageAgainst(
   // How many of a squad's or platoon's own weapons hit is not known here.
   const onPlatoon = weapon.smallUnit
     ? undefined
-    : averageSmallUnitDamage({
-        attacker: {},
-        target: { combatState },
-        facts: undefined,
-        weapon,
-        shotsFired: 1,
-        clusterRound: false,
-        distance: 0,
-      });
+    : averageSmallUnitDamage(
+        {
+          attacker: {},
+          target: { combatState },
+          facts: undefined,
+          weapon,
+          shotsFired: 1,
+          clusterRound: false,
+          distance: 0,
+        },
+        shelter,
+      );
   if (onPlatoon !== undefined && share !== 1)
     return antiArmorPlatoonPoints(onPlatoon);
   return (
     onPlatoon ??
-    averageHitDamage(
-      { ...weapon, damage },
-      { unitType: target.unitType, combatState },
+    averageThroughShelter(
+      weapon,
+      weapon.damage,
+      undefined,
+      averageHitDamage(
+        { ...weapon, damage },
+        { unitType: target.unitType, combatState },
+      ),
+      shelter,
     )
   );
 }
