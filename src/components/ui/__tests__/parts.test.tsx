@@ -219,6 +219,30 @@ describe('small parts', () => {
     expect(screen.getByText('Numbers')).toBeVisible();
   });
 
+  it('a Disclosure turns its own arrow only, not that of one inside it', () => {
+    render(
+      <Disclosure title="Outer">
+        <Disclosure title="Inner">
+          <p>Numbers</p>
+        </Disclosure>
+      </Disclosure>,
+    );
+    // The condition in the arrow's "rotate-180" class, asked of the real tree.
+    const isTurned = (title: string): boolean => {
+      const arrow = screen.getByText(title).querySelector('svg');
+      const condition = /\[(\S+)\]:rotate-180/.exec(
+        arrow?.getAttribute('class') ?? '',
+      )?.[1];
+      if (!arrow || !condition) throw new Error(`No turning arrow: ${title}`);
+      return arrow.matches(condition.replace('&', '*'));
+    };
+    expect([isTurned('Outer'), isTurned('Inner')]).toEqual([false, false]);
+    fireEvent.click(screen.getByText('Outer'));
+    expect([isTurned('Outer'), isTurned('Inner')]).toEqual([true, false]);
+    fireEvent.click(screen.getByText('Inner'));
+    expect([isTurned('Outer'), isTurned('Inner')]).toEqual([true, true]);
+  });
+
   it('LoadingState and EmptyState say what is going on', () => {
     render(
       <>
