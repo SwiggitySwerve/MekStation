@@ -30,6 +30,7 @@ import {
 import { useGmCorrectionProducers } from '@/pages-modules/multiplayer/useGmCorrectionProducers';
 import { useGmRewindProducers } from '@/pages-modules/multiplayer/useGmRewindProducers';
 import { useLobbyBattleRoster } from '@/pages-modules/multiplayer/useLobbyMovementCapabilities';
+import { usePlayerSession } from '@/pages-modules/multiplayer/usePlayerSession';
 
 interface IInviteResolution {
   readonly matchId: string;
@@ -351,9 +352,9 @@ export default function LobbyPage(): React.ReactElement {
     typeof router.query.roomCode === 'string' ? router.query.roomCode : null;
 
   const { resolution, resolveError } = useInviteResolution(roomCode);
-  const [tokenState, setTokenState] = useState<MultiplayerTokenState | null>(
-    null,
-  );
+  // Someone who signed in on the Multiplayer page is not asked again.
+  const [signedIn, setSignedIn] = usePlayerSession();
+  const [tokenState, setTokenState] = useState(signedIn);
   // Cold-reload resume (umbrella 6.4): the minted identity survives a
   // hard reload in sessionStorage, so a mid-match refresh rejoins the
   // live session instead of falling back to the password prompt. An
@@ -457,6 +458,7 @@ export default function LobbyPage(): React.ReactElement {
               const t = await mintToken(password);
               if (roomCode)
                 storeMultiplayerToken(roomCode, t, resolution?.matchId ?? null);
+              setSignedIn(t);
               setTokenState(t);
             } catch (e) {
               setAuthError(
