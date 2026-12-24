@@ -4,6 +4,7 @@ import type {
   CommittedMovementValidationResult,
 } from '@/utils/gameplay/movement/commitValidation';
 
+import { STAND_UP_HEAT } from '@/constants/heat';
 import * as movementScenario from '@/testing/__tests__/tactical-map.movement-scenarios.test-context';
 
 type MovementAgreementCase = {
@@ -276,7 +277,11 @@ function assertReachableProjectionAgreement(
   }
 
   expect(result.mpCost).toBe(projection.mpCost);
-  expect(result.heatGenerated).toBe(projection.heatGenerated);
+  // The try to stand has its own heat, counted when it is rolled.
+  const standUpHeat = projection.standUpRequired ? STAND_UP_HEAT : 0;
+  expect((result.heatGenerated ?? 0) + standUpHeat).toBe(
+    projection.heatGenerated ?? 0,
+  );
   if (projection.path !== undefined) {
     expect(result.path).toEqual(projection.path);
   }
