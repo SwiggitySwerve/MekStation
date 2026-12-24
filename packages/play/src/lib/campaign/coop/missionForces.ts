@@ -7,6 +7,7 @@
  * for making a new one, so every device that holds the record agrees on whose
  * force is whose.
  */
+import type { ICampaign } from '@/types/campaign/Campaign';
 import type {
   ICampaignAuthoritativeState,
   ICampaignEvent,
@@ -15,6 +16,7 @@ import type {
 
 import { ForceRole } from '@/types/campaign/enums/ForceRole';
 import { FormationLevel } from '@/types/campaign/enums/FormationLevel';
+import { whyUnitStaysHome } from '@/types/campaign/unitStaysHome';
 
 import type { ICampaignParticipationRecord } from './campaignForceRecords';
 
@@ -26,8 +28,25 @@ export type MissionForceRefusal =
   | 'foreign-force'
   | 'force-required'
   | 'empty-force'
+  | 'unit-stays-home'
   | 'host-only'
   | 'not-a-participant';
+
+/**
+ * The sentence that keeps one unit of the saved campaign at home, or undefined
+ * when its record says nothing of the kind. The server and the page both read
+ * it from the campaign's combat states, as the launch refusal does.
+ */
+export function whyCampaignUnitStaysHome(
+  campaign:
+    | Partial<Pick<ICampaign, 'unitCombatStates' | 'unitMaxStates'>>
+    | null
+    | undefined,
+  unitId: string,
+): string | undefined {
+  const state = campaign?.unitCombatStates?.[unitId];
+  return state && whyUnitStaysHome(state, campaign?.unitMaxStates?.[unitId]);
+}
 
 /**
  * Fold one event into the picks. A new pick replaces that player's earlier
@@ -78,11 +97,15 @@ export function missionForcesOf(
  * Whether `actorId` may make `pick`. A player picks for themselves, any force
  * of the campaign that nobody else has for the mission; the game master may
  * pick for anybody and take a force from another player. Who deploys needs a
- * force with units; who stays in Command HQ needs none.
+ * force with units, none of which stays home; who stays in Command HQ needs
+ * none. A default leaves a standing pick alone, unless that pick deploys a
+ * unit that now stays home.
  */
 export function decideMissionForce(input: {
   readonly picks: MissionForces;
   readonly forceUnits: NonNullable<ICampaignAuthoritativeState['forceUnits']>;
+  /** Whether damage keeps a unit home; absent when nothing is known. */
+  readonly unitStaysHome?: (unitId: string) => boolean;
   readonly actorId: string;
   readonly gameMasterId: string;
   readonly isParticipant: (playerId: string) => boolean;
@@ -102,7 +125,16 @@ export function decideMissionForce(input: {
     (held) =>
       held.missionId === pick.missionId && held.playerId === pick.playerId,
   );
-  if (input.asDefault && standing) return { ok: true, unchanged: true };
+  const staysHome = (forceId: string): boolean =>
+    (input.forceUnits[forceId] ?? []).some(
+      (unitId) => input.unitStaysHome?.(unitId) === true,
+    );
+  const stale =
+    standing?.choice === 'deploy' &&
+    standing.forceId !== undefined &&
+    staysHome(standing.forceId);
+  if (input.asDefault && standing && !stale)
+    return { ok: true, unchanged: true };
   if (pick.forceId === undefined) {
     if (pick.choice === 'deploy') return refuse('force-required');
   } else {
@@ -110,6 +142,8 @@ export function decideMissionForce(input: {
     if (!units) return refuse('foreign-force');
     if (pick.choice === 'deploy' && units.length === 0)
       return refuse('empty-force');
+    if (pick.choice === 'deploy' && staysHome(pick.forceId))
+      return refuse('unit-stays-home');
     const holder = picks.find(
       (held) =>
         held.missionId === pick.missionId && held.forceId === pick.forceId,

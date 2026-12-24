@@ -7,9 +7,16 @@ import type {
 } from '@/types/campaign/markets/marketTypes';
 import type { Money } from '@/types/campaign/Money';
 
+import { unitPriceTech } from '@/lib/finances/equipmentPrice';
+import { groupMayBuy } from '@/lib/finances/priceSettings';
+import {
+  priceGroup,
+  unitPriceGroup,
+} from '@/types/campaign/options/priceGroups';
 import { itemAt } from '@/utils/indexed';
 
 import { removeExpiredOffers } from './personnelMarket';
+import { UNIT_MARKET_DESIGNS } from './unitMarketDesigns';
 
 const COOP_MARKET_REFUSAL =
   'Use the co-op proposal controls for market changes.';
@@ -93,6 +100,30 @@ function unitOfferExpired(offer: IUnitMarketOffer, date: Date): boolean {
   return offer.expirationDate < itemAt(date.toISOString().split('T'), 0);
 }
 
+const TECH_NAMES = {
+  innerSphere: 'Inner Sphere',
+  clan: 'Clan',
+  shared: 'Mixed Technology',
+} as const;
+
+/** Names the group that forbids buying the offered design, if one does. */
+function unitGroupRefusal(
+  campaign: ICampaign,
+  offer: IUnitMarketOffer,
+): string | undefined {
+  const design = UNIT_MARKET_DESIGNS.find(({ id }) => id === offer.unitId);
+  if (!design) return undefined;
+  const tech = unitPriceTech(design);
+  const { value, from } = groupMayBuy(
+    campaign.options,
+    unitPriceGroup(design),
+    tech,
+  );
+  return value
+    ? undefined
+    : `This campaign does not allow buying from the group ${priceGroup(from)?.label} (${TECH_NAMES[tech]}).`;
+}
+
 export function unitOfferRefusal(
   campaign: ICampaign,
   offer: IUnitMarketOffer | undefined,
@@ -100,7 +131,7 @@ export function unitOfferRefusal(
   if (!offer) return 'Offer not found';
   if (isUnitOfferConsumed(campaign, offer)) return 'Offer already consumed';
   if (unitOfferExpired(offer, campaign.currentDate)) return 'Offer expired';
-  return undefined;
+  return unitGroupRefusal(campaign, offer);
 }
 
 interface IBoundPersonnelRoster {

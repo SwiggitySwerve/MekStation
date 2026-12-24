@@ -633,7 +633,12 @@ describe('soloWorkshopOrders', () => {
       unitCombatStates: { atlas: damaged },
       repairQueue: tickets(damaged, atlasMax),
     });
-    const prices = (techBase: string, options = c.options) =>
+    const dear = {
+      ...c.options,
+      clanPartPriceMultiplier: 2,
+      mixedTechPartPriceMultiplier: 1.5,
+    };
+    const prices = (techBase: string, options: typeof c.options = dear) =>
       soloWorkshopOrders(
         { ...c, options },
         roster,
@@ -661,8 +666,7 @@ describe('soloWorkshopOrders', () => {
     expect(
       prices('MIXED', {
         ...c.options,
-        clanPriceMultiplier: 3,
-        mixedTechPriceMultiplier: 1,
+        clanPartPriceMultiplier: 3,
       })[1],
     ).toEqual(['CLERMediumLaser', 240_000]);
   });

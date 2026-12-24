@@ -80,6 +80,7 @@ export interface IRefitEstimate {
 function countChangedFields(
   current: MechBuildConfig,
   target: MechBuildConfig,
+  loadoutChanged: boolean,
 ): number {
   const diff = diffConfigurations(current, target);
   let count = 0;
@@ -89,7 +90,9 @@ function countChangedFields(
   if (diff.armorChanged) count += 1;
   if (diff.heatSinkChanged) count += 1;
   if (diff.jumpChanged) count += 1;
-  if (diff.equipmentChanged) count += 1;
+  // Weapons, ammunition, other equipment and where armor sits are one field
+  // with cockpit and gyro, however many of them changed.
+  if (diff.equipmentChanged || loadoutChanged) count += 1;
   return count;
 }
 
@@ -99,19 +102,22 @@ function countChangedFields(
  *
  * The estimate is `(base + perField × changedFields) × classMultiplier`
  * for both hours and cost, rounded to whole units. It is a pure function
- * of the two configurations — calling it twice with the same inputs
+ * of its inputs — calling it twice with the same ones
  * yields identical output (spec: "Estimation is deterministic").
  *
  * @param current - the unit's current configuration
  * @param target - the desired target configuration
+ * @param loadoutChanged - the design differs in something neither
+ *   configuration holds (`describeRefitChanges`)
  * @returns the classified refit class plus its fixed cost and hour budget
  */
 export function estimateRefit(
   current: MechBuildConfig,
   target: MechBuildConfig,
+  loadoutChanged = false,
 ): IRefitEstimate {
   const refitClass = classifyRefit(current, target);
-  const changedFieldCount = countChangedFields(current, target);
+  const changedFieldCount = countChangedFields(current, target, loadoutChanged);
   const multiplier = CLASS_MULTIPLIER[refitClass];
 
   const estimatedHours = Math.round(

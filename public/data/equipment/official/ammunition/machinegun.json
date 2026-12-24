@@ -43,7 +43,7 @@
       "shotsPerTon": 200,
       "weight": 1,
       "criticalSlots": 1,
-      "costPerTon": 1000,
+      "costPerTon": 500,
       "battleValue": 1,
       "isExplosive": true,
       "introductionYear": 3068

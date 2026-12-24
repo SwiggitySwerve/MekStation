@@ -11,9 +11,7 @@ import type { IUnitMaintenance } from '@/types/campaign/quality/IUnitQuality';
 import type { IRepairTicket } from '@/types/campaign/RepairTicket';
 
 import { technicianTarget } from '@/lib/campaign/personnel/supportSkills';
-import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
-import { CONTRACT_TYPE_DEFINITIONS } from '@/types/campaign/contracts/contractTypes';
-import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
+import { maintenanceToday } from '@/lib/finances/FinanceService';
 import { getAllUnits } from '@/types/campaign/Force';
 import { NEW_UNIT_MAINTENANCE } from '@/types/campaign/quality/IUnitQuality';
 import { isUnitCombatReady } from '@/types/campaign/UnitCombatState';
@@ -25,7 +23,6 @@ import {
 
 import type { ICampaignDayStores } from '../campaignDayStores';
 
-import { selectActiveContracts } from '../campaignCommandSelectors';
 import { DayPhase, type IDayEvent, type IDayProcessor } from '../dayPipeline';
 import { isActiveRefitOrder } from '../refit/refitPipeline';
 import { createDailyRandom } from '../utils/campaignRng';
@@ -33,28 +30,12 @@ import { checkMaintenance, partCheckDamage } from './maintenanceCheck';
 import { breakParts } from './maintenanceDamage';
 import { maintenanceDamageText } from './maintenanceDamageText';
 import { DEFAULT_DAILY_REPAIR_HOURS } from './maintenanceHours';
+import { hiredTechnicians } from './technicians';
 
 const HOURS_PER_CHECK = 1;
 const TECHNICIAN_HOURS = 8;
 /** What the workshop needs on two dice without hired technicians. */
 const WORKSHOP_SKILL = 7;
-const QUIET_DAY = 0.25;
-
-const TECHNICIANS: readonly CampaignPersonnelRole[] = [
-  CampaignPersonnelRole.TECH,
-  CampaignPersonnelRole.MEK_TECH,
-];
-
-/** Days in a contract that is not garrison duty count in full. */
-function dayWeight(campaign: ICampaign): number {
-  return selectActiveContracts(campaign).some(
-    ({ atbContractType: type }) =>
-      !type || CONTRACT_TYPE_DEFINITIONS[type].group !== 'garrison',
-  )
-    ? 1
-    : QUIET_DAY;
-}
-
 function maintainedUnits(campaign: ICampaign): readonly string[] {
   const root = campaign.forces.get(campaign.rootForceId);
   if (!root) return [];
@@ -85,8 +66,11 @@ export function createMaintenanceProcessor(
       if (!options.checkMaintenance || !(cycle > 0))
         return { events: [], campaign };
 
+      // Off, the cycle stands still: nothing is counted or checked.
+      const { runs, pace } = maintenanceToday(campaign, date);
+      if (!runs) return { events: [], campaign };
+
       const day = date.toISOString().slice(0, 10);
-      const weight = dayWeight(campaign);
       const unpaid =
         options.payForMaintenance && campaign.finances.balance.isNegative();
       const random = createDailyRandom(campaign, date, 'maintenance');
@@ -102,14 +86,7 @@ export function createMaintenanceProcessor(
       const states = { ...campaign.unitCombatStates };
       const tickets: IRepairTicket[] = [];
       // One entry for each hour of work, the best technician's first.
-      const hired = stores.roster
-        .getState()
-        .pilots.filter(
-          ({ status, primaryRole }) =>
-            status === CampaignPilotStatus.Active &&
-            primaryRole !== undefined &&
-            TECHNICIANS.includes(primaryRole),
-        )
+      const hired = hiredTechnicians(stores.roster.getState().pilots)
         .map(technicianTarget)
         .sort((a, b) => a - b)
         .flatMap((target) =>
@@ -127,7 +104,7 @@ export function createMaintenanceProcessor(
         );
         const rugged = maintenanceCycleMultiplier(quirks);
         const length = rugged > 1 ? { cycleLength: cycle * rugged } : {};
-        const cycleDays = before.cycleDays + weight;
+        const cycleDays = before.cycleDays + pace;
         if (cycleDays < cycle * rugged) {
           kept[unitId] = { ...before, ...length, cycleDays, countedOn: day };
           continue;

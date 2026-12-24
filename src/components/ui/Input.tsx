@@ -32,7 +32,7 @@ const variantClasses: Record<InputVariant, string> = {
 };
 
 const controlClasses =
-  'w-full bg-surface-raised/50 border border-[var(--field-border,var(--border-default))] hover:border-border-theme-strong text-text-theme-primary placeholder-text-theme-secondary focus:outline-none transition-colors';
+  'w-full bg-surface-raised/50 border border-[var(--field-border,var(--border-default))] hover:border-border-theme-strong text-text-theme-primary placeholder-text-theme-secondary focus:outline-none transition-colors disabled:cursor-not-allowed disabled:opacity-60';
 
 /** The ids and ARIA links between a control and the texts around it. */
 function useFieldIds(
@@ -128,11 +128,11 @@ export function Input({
         // The frame is drawn around both, so a field with a unit is as wide
         // and as high as one without.
         <div
-          className={`${controlClasses} focus-within:border-accent flex items-center rounded ${error ? errorClasses : ''}`}
+          className={`${controlClasses} focus-within:border-accent flex items-center rounded has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60 ${error ? errorClasses : ''}`}
         >
           <input
             {...ids.control}
-            className={`text-text-theme-primary -my-px min-w-0 flex-1 !border-0 !bg-transparent focus:outline-none ${variantClasses[variant]} ${className}`}
+            className={`text-text-theme-primary -my-px min-w-0 flex-1 !border-0 !bg-transparent focus:outline-none disabled:cursor-not-allowed ${variantClasses[variant]} ${className}`}
             {...props}
           />
           <span className="text-text-theme-secondary shrink-0 pr-2 text-xs">

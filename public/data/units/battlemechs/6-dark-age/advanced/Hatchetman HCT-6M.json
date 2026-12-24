@@ -183,5 +183,6 @@
   },
   "mulId": 1416,
   "role": "Brawler",
-  "source": "TR:3085"
+  "source": "TR:3085",
+  "fullHeadEjection": true
 }

@@ -353,6 +353,7 @@ describe('useCampaignCustomizerRouting assigned designs', () => {
     expect(result.current.campaignSession?.currentConfiguration).toEqual({
       from: assignedState,
     });
+    expect(result.current.campaignSession?.openedDesign).toBe(assignedState);
     expect(result.current.unavailableUnitId).toBeNull();
   });
 

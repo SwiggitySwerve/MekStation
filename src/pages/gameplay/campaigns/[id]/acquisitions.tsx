@@ -17,6 +17,7 @@ import {
   partSaleRefusal,
   storedParts,
 } from '@/lib/campaign/markets/partSale';
+import { orderRefund } from '@/lib/campaign/repair/orderPayment';
 import { partsNeeded } from '@/lib/campaign/repair/partsNeeded';
 import {
   CampaignPageFrameFromShell,
@@ -132,6 +133,7 @@ export default function AcquisitionsPage(): React.ReactElement {
           }
           employerShare={repairSupportShare(campaign)}
           funds={campaign.finances.balance.amount}
+          refundOf={(paid) => orderRefund(campaign, paid)}
           rollNeeded={
             campaign.options.useAcquisitionSystem && canRate
               ? ({ availability, isConsumable, partId }) =>

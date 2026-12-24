@@ -27,6 +27,8 @@ interface IMissionForcesPanelProps {
   readonly localPick: MissionForcePick;
   readonly others: readonly IMissionPlayer[];
   readonly isGameMaster: boolean;
+  /** "Name: why" for a unit that damage keeps home. */
+  readonly whyStaysHome: (unitId: string) => string | undefined;
   readonly onChoose: (playerId: string, pick: MissionForcePick) => void;
 }
 
@@ -38,7 +40,8 @@ function forceLabel(force: IForce): string {
 /**
  * Every player's force for the mission. A player picks a free force for
  * themselves; the game master picks for anybody, and giving someone a force
- * that is taken swaps the two players' forces.
+ * that is taken swaps the two players' forces. A force holding a unit that
+ * stays home is listed but cannot be picked, with the reason below.
  */
 export function MissionForcesPanel({
   campaignId,
@@ -47,6 +50,7 @@ export function MissionForcesPanel({
   localPick,
   others,
   isGameMaster,
+  whyStaysHome,
   onChoose,
 }: IMissionForcesPanelProps): React.ReactElement {
   const holders = new Map<string, { playerId: string; name: string }>();
@@ -54,6 +58,15 @@ export function MissionForcesPanel({
     holders.set(localPick.forceId, { playerId: localPlayerId, name: 'You' });
   for (const { playerId, name, record } of others)
     if (record?.forceId) holders.set(record.forceId, { playerId, name });
+
+  const held = new Map<string, readonly { id: string; why: string }[]>();
+  for (const force of forces) {
+    const home = force.unitIds.flatMap((id) => {
+      const why = whyStaysHome(id);
+      return why ? [{ id, why }] : [];
+    });
+    if (home.length > 0) held.set(force.id, home);
+  }
 
   const optionsFor = (playerId: string) =>
     forces.flatMap((force) => {
@@ -63,18 +76,50 @@ export function MissionForcesPanel({
       return [
         {
           value: force.id,
-          label: taken
-            ? `${forceLabel(force)} - Swap With ${holder.name}`
-            : forceLabel(force),
+          disabled: held.has(force.id),
+          label: held.has(force.id)
+            ? `${forceLabel(force)} - Stays Home`
+            : taken
+              ? `${forceLabel(force)} - Swap With ${holder.name}`
+              : forceLabel(force),
         },
       ];
     });
 
   const free = forces.find((force) => {
     const holder = holders.get(force.id);
-    return !holder || holder.playerId === localPlayerId;
+    return (
+      !held.has(force.id) && (!holder || holder.playerId === localPlayerId)
+    );
   });
   const localOptions = optionsFor(localPlayerId);
+  const forcesLink = (
+    <Link
+      prefetch={false}
+      href={`/gameplay/campaigns/${encodeURIComponent(campaignId)}/forces`}
+      className="text-accent underline"
+    >
+      {isGameMaster ? 'Move Units Between Forces' : 'See the Forces'}
+    </Link>
+  );
+  const staysHome = held.size > 0 && (
+    <div
+      data-testid="mission-force-stays-home"
+      className="text-text-theme-secondary space-y-1 text-sm break-words"
+    >
+      {Array.from(held.values())
+        .flat()
+        .map(({ id, why }) => (
+          <p key={id}>{why}</p>
+        ))}
+      <p>{forcesLink}</p>
+    </div>
+  );
+  const canDeploy =
+    free !== undefined ||
+    (localPick.choice === 'deploy' && !held.has(localPick.forceId ?? ''));
+  // With no force to take, the reason stands where Deploy says it is off.
+  const reasonAtDeploy = !canDeploy && held.size > 0;
 
   return (
     <div className="space-y-4" data-testid="mission-forces">
@@ -85,7 +130,8 @@ export function MissionForcesPanel({
           if (choice === 'command-hq') onChoose(localPlayerId, { choice });
           else if (free) onChoose(localPlayerId, { choice, forceId: free.id });
         }}
-        canDeploy={free !== undefined || localPick.choice === 'deploy'}
+        canDeploy={canDeploy}
+        cannotDeployReason={reasonAtDeploy ? staysHome : undefined}
         otherPlayerChoice={
           others.length > 0 &&
           others.every((player) => player.record?.choice === 'command-hq')
@@ -108,19 +154,13 @@ export function MissionForcesPanel({
             }
           />
         )}
-        {!free && localPick.choice !== 'deploy' && (
+        {!reasonAtDeploy && staysHome}
+        {!free && held.size === 0 && localPick.choice !== 'deploy' && (
           <p
             data-testid="mission-force-none-free"
             className="text-text-theme-secondary text-sm"
           >
-            No free force has units.{' '}
-            <Link
-              prefetch={false}
-              href={`/gameplay/campaigns/${encodeURIComponent(campaignId)}/forces`}
-              className="text-accent underline"
-            >
-              {isGameMaster ? 'Move Units Between Forces' : 'See the Forces'}
-            </Link>
+            No free force has units. {forcesLink}
           </p>
         )}
       </CoopParticipationPicker>

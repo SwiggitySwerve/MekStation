@@ -27,10 +27,20 @@ export function soloContracts(
     undefined,
     undefined,
     random,
-    (index) =>
+    String,
+  ).map((contract) => ({
+    ...contract,
+    id:
       'contract-' +
-      hashState([body.id, body.currentDate, stream, index]).slice(0, 32),
-  );
+      hashState([
+        body.id,
+        body.currentDate,
+        stream,
+        // The place in the list, then all the player is shown: a desk that
+        // shows other terms names an offer that is not there any more.
+        describeSoloOffer(contract),
+      ]).slice(0, 32),
+  }));
 }
 export function describeSoloOffer(contract: IContract): ISoloOffer {
   const terms = contract.paymentTerms;
