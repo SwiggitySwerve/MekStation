@@ -89,7 +89,7 @@
         "kind": "seat",
         "seatId": "la-02-wrist",
         "rest": {
-          "origin": [-15.04, 5.922, 22.56],
+          "origin": [-15.04, 5.922, 21.76],
           "forward": [0, 1, 0],
           "up": [0, 0, 1],
           "scale": 1
@@ -107,30 +107,76 @@
       }
     },
     {
-      "id": "la-03-outer",
+      "id": "la-02a-mid",
       "section": "left-forearm",
       "location": "Left Arm",
       "facing": "front",
       "group": "upper",
       "anchor": {
         "kind": "seat",
-        "seatId": "la-03-outer",
+        "seatId": "la-02a-mid",
         "rest": {
-          "origin": [-20.4215, 4.6765, 27.213],
+          "origin": [-13.75, 5.6, 24.84],
           "forward": [0, 1, 0],
           "up": [0, 0, 1],
           "scale": 1
         }
       },
       "extraPoint": {
-        "width": 5.25,
-        "height": 4.48,
+        "width": 1.85,
+        "height": 1.58,
+        "length": 5.8
+      },
+      "existing": false
+    },
+    {
+      "id": "la-02b-mid",
+      "section": "left-forearm",
+      "location": "Left Arm",
+      "facing": "front",
+      "group": "upper",
+      "anchor": {
+        "kind": "seat",
+        "seatId": "la-02b-mid",
+        "rest": {
+          "origin": [-16.33, 5.6, 24.84],
+          "forward": [0, 1, 0],
+          "up": [0, 0, 1],
+          "scale": 1
+        }
+      },
+      "extraPoint": {
+        "width": 1.85,
+        "height": 1.58,
+        "length": 5.8
+      },
+      "existing": false
+    },
+    {
+      "id": "la-03-side",
+      "section": "left-forearm",
+      "location": "Left Arm",
+      "facing": "front",
+      "group": "upper",
+      "anchor": {
+        "kind": "seat",
+        "seatId": "la-03-side",
+        "rest": {
+          "origin": [-19.85, 4.6765, 27.213],
+          "forward": [0, 1, 0],
+          "up": [0, 0, 1],
+          "scale": 1
+        }
+      },
+      "extraPoint": {
+        "width": 4.26,
+        "height": 3.75,
         "length": 10
       },
       "existing": false,
       "saddle": {
-        "center": [0.799, -0.329, -0.1058],
-        "size": [6.815, 1.175, 4.1125]
+        "center": [0.24, -0.329, 0],
+        "size": [4.7, 1.175, 3.8]
       }
     },
     {
@@ -278,7 +324,7 @@
         "kind": "seat",
         "seatId": "la-front",
         "rest": {
-          "origin": [-15.04, 5.405, 27.213],
+          "origin": [-15.04, 5.6, 28],
           "forward": [0, 1, 0],
           "up": [0, 0, 1],
           "scale": 1.0904
@@ -361,43 +407,43 @@
       "existing": false
     },
     {
-      "id": "lt-03-outer",
+      "id": "lt-03-top",
       "section": "left-torso",
       "location": "Left Torso",
       "facing": "front",
       "group": "upper",
       "anchor": {
         "kind": "seat",
-        "seatId": "lt-03-outer",
+        "seatId": "lt-03-top",
         "rest": {
-          "origin": [-13.9355, 6.815, 37.412],
+          "origin": [-8.46, 5.922, 40.749],
           "forward": [0, 1, 0],
           "up": [0, 0, 1],
           "scale": 1
         }
       },
       "extraPoint": {
-        "width": 5.25,
-        "height": 4.48,
-        "length": 10
+        "width": 3.03,
+        "height": 2.48,
+        "length": 6.7
       },
       "existing": false,
       "saddle": {
-        "center": [0.6345, -0.4582, 0.0423],
-        "size": [6.486, 1.4335, 4.4086]
+        "center": [-0.094, -0.376, -0.2467],
+        "size": [2.82, 1.316, 2.9845]
       }
     },
     {
-      "id": "lt-04-outer",
+      "id": "lt-04a-outer",
       "section": "left-torso",
       "location": "Left Torso",
       "facing": "front",
       "group": "upper",
       "anchor": {
         "kind": "seat",
-        "seatId": "lt-04-outer",
+        "seatId": "lt-04a-outer",
         "rest": {
-          "origin": [-13.9355, 6.815, 32.148],
+          "origin": [-14.97, 6.55, 37.412],
           "forward": [0, 1, 0],
           "up": [0, 0, 1],
           "scale": 1
@@ -410,8 +456,35 @@
       },
       "existing": false,
       "saddle": {
-        "center": [0.6345, -0.4582, 0.0423],
-        "size": [6.486, 1.4335, 4.4086]
+        "center": [1.66, -0.345, 0.03],
+        "size": [6.56, 1.21, 4.3]
+      }
+    },
+    {
+      "id": "lt-04b-outer",
+      "section": "left-torso",
+      "location": "Left Torso",
+      "facing": "front",
+      "group": "upper",
+      "anchor": {
+        "kind": "seat",
+        "seatId": "lt-04b-outer",
+        "rest": {
+          "origin": [-14.97, 6.55, 32.148],
+          "forward": [0, 1, 0],
+          "up": [0, 0, 1],
+          "scale": 1
+        }
+      },
+      "extraPoint": {
+        "width": 5.25,
+        "height": 4.48,
+        "length": 10
+      },
+      "existing": false,
+      "saddle": {
+        "center": [1.66, -0.345, 0.03],
+        "size": [6.56, 1.21, 4.3]
       }
     },
     {
@@ -424,7 +497,7 @@
         "kind": "seat",
         "seatId": "lt-05-rail",
         "rest": {
-          "origin": [-5.123, 7.379, 37.412],
+          "origin": [-11.7, 7.38, 37.412],
           "forward": [0, 1, 0],
           "up": [0, 0, 1],
           "scale": 1
@@ -437,8 +510,8 @@
       },
       "existing": false,
       "saddle": {
-        "center": [-0.1128, -0.0306, 0.0235],
-        "size": [3.2336, 0.4841, 2.444]
+        "center": [0.065, -0.115, 0.01],
+        "size": [3.23, 0.63, 2.42]
       }
     },
     {
@@ -451,7 +524,7 @@
         "kind": "seat",
         "seatId": "lt-06-rail",
         "rest": {
-          "origin": [-5.123, 7.379, 32.148],
+          "origin": [-11.7, 7.38, 32.148],
           "forward": [0, 1, 0],
           "up": [0, 0, 1],
           "scale": 1
@@ -464,8 +537,8 @@
       },
       "existing": false,
       "saddle": {
-        "center": [-0.1128, -0.0306, 0.0235],
-        "size": [3.2336, 0.4841, 2.444]
+        "center": [0.065, -0.115, 0.01],
+        "size": [3.23, 0.63, 2.42]
       }
     },
     {
@@ -478,7 +551,7 @@
         "kind": "seat",
         "seatId": "lt-07-rail",
         "rest": {
-          "origin": [-5.123, 7.379, 34.78],
+          "origin": [-11.7, 7.38, 34.78],
           "forward": [0, 1, 0],
           "up": [0, 0, 1],
           "scale": 1
@@ -491,8 +564,8 @@
       },
       "existing": false,
       "saddle": {
-        "center": [-0.1128, -0.0306, 0.0235],
-        "size": [3.2336, 0.4841, 2.444]
+        "center": [0.065, -0.115, 0.01],
+        "size": [3.23, 0.63, 2.42]
       }
     },
     {
@@ -555,7 +628,7 @@
         "kind": "seat",
         "seatId": "lt-10-rail",
         "rest": {
-          "origin": [-5.123, 7.379, 40.749],
+          "origin": [-11.7, 7.25, 29.281],
           "forward": [0, 1, 0],
           "up": [0, 0, 1],
           "scale": 1
@@ -568,35 +641,8 @@
       },
       "existing": false,
       "saddle": {
-        "center": [-0.1128, -0.4465, -0.2467],
-        "size": [3.2336, 1.316, 2.9845]
-      }
-    },
-    {
-      "id": "lt-11-rail",
-      "section": "left-torso",
-      "location": "Left Torso",
-      "facing": "front",
-      "group": "upper",
-      "anchor": {
-        "kind": "seat",
-        "seatId": "lt-11-rail",
-        "rest": {
-          "origin": [-8.46, 5.922, 40.749],
-          "forward": [0, 1, 0],
-          "up": [0, 0, 1],
-          "scale": 1
-        }
-      },
-      "extraPoint": {
-        "width": 3.03,
-        "height": 2.48,
-        "length": 6
-      },
-      "existing": false,
-      "saddle": {
-        "center": [-0.094, -0.376, -0.2467],
-        "size": [2.82, 1.316, 2.9845]
+        "center": [0.08, -0.03, 0.004],
+        "size": [3.26, 0.6, 2.37]
       }
     },
     {
@@ -659,7 +705,7 @@
         "kind": "seat",
         "seatId": "ra-02-wrist",
         "rest": {
-          "origin": [15.04, 5.922, 22.56],
+          "origin": [15.04, 5.922, 21.76],
           "forward": [0, 1, 0],
           "up": [0, 0, 1],
           "scale": 1
@@ -677,30 +723,76 @@
       }
     },
     {
-      "id": "ra-03-outer",
+      "id": "ra-02a-mid",
       "section": "right-forearm",
       "location": "Right Arm",
       "facing": "front",
       "group": "upper",
       "anchor": {
         "kind": "seat",
-        "seatId": "ra-03-outer",
+        "seatId": "ra-02a-mid",
         "rest": {
-          "origin": [20.4215, 4.6765, 27.213],
+          "origin": [13.75, 5.6, 24.84],
           "forward": [0, 1, 0],
           "up": [0, 0, 1],
           "scale": 1
         }
       },
       "extraPoint": {
-        "width": 5.25,
-        "height": 4.48,
+        "width": 1.85,
+        "height": 1.58,
+        "length": 5.8
+      },
+      "existing": false
+    },
+    {
+      "id": "ra-02b-mid",
+      "section": "right-forearm",
+      "location": "Right Arm",
+      "facing": "front",
+      "group": "upper",
+      "anchor": {
+        "kind": "seat",
+        "seatId": "ra-02b-mid",
+        "rest": {
+          "origin": [16.33, 5.6, 24.84],
+          "forward": [0, 1, 0],
+          "up": [0, 0, 1],
+          "scale": 1
+        }
+      },
+      "extraPoint": {
+        "width": 1.85,
+        "height": 1.58,
+        "length": 5.8
+      },
+      "existing": false
+    },
+    {
+      "id": "ra-03-side",
+      "section": "right-forearm",
+      "location": "Right Arm",
+      "facing": "front",
+      "group": "upper",
+      "anchor": {
+        "kind": "seat",
+        "seatId": "ra-03-side",
+        "rest": {
+          "origin": [19.85, 4.6765, 27.213],
+          "forward": [0, 1, 0],
+          "up": [0, 0, 1],
+          "scale": 1
+        }
+      },
+      "extraPoint": {
+        "width": 4.26,
+        "height": 3.75,
         "length": 10
       },
       "existing": false,
       "saddle": {
-        "center": [-0.799, -0.329, -0.1058],
-        "size": [6.815, 1.175, 4.1125]
+        "center": [-0.24, -0.329, 0],
+        "size": [4.7, 1.175, 3.8]
       }
     },
     {
@@ -848,7 +940,7 @@
         "kind": "seat",
         "seatId": "ra-front",
         "rest": {
-          "origin": [15.04, 5.405, 27.213],
+          "origin": [15.04, 5.6, 28],
           "forward": [0, 1, 0],
           "up": [0, 0, 1],
           "scale": 1.0904
@@ -931,43 +1023,43 @@
       "existing": false
     },
     {
-      "id": "rt-03-outer",
+      "id": "rt-03-top",
       "section": "right-torso",
       "location": "Right Torso",
       "facing": "front",
       "group": "upper",
       "anchor": {
         "kind": "seat",
-        "seatId": "rt-03-outer",
+        "seatId": "rt-03-top",
         "rest": {
-          "origin": [13.9355, 6.815, 37.412],
+          "origin": [8.46, 5.922, 40.749],
           "forward": [0, 1, 0],
           "up": [0, 0, 1],
           "scale": 1
         }
       },
       "extraPoint": {
-        "width": 5.25,
-        "height": 4.48,
-        "length": 10
+        "width": 3.03,
+        "height": 2.48,
+        "length": 6.7
       },
       "existing": false,
       "saddle": {
-        "center": [-0.6345, -0.4582, 0.0423],
-        "size": [6.486, 1.4335, 4.4086]
+        "center": [0.094, -0.376, -0.2467],
+        "size": [2.82, 1.316, 2.9845]
       }
     },
     {
-      "id": "rt-04-outer",
+      "id": "rt-04a-outer",
       "section": "right-torso",
       "location": "Right Torso",
       "facing": "front",
       "group": "upper",
       "anchor": {
         "kind": "seat",
-        "seatId": "rt-04-outer",
+        "seatId": "rt-04a-outer",
         "rest": {
-          "origin": [13.9355, 6.815, 32.148],
+          "origin": [14.97, 6.55, 37.412],
           "forward": [0, 1, 0],
           "up": [0, 0, 1],
           "scale": 1
@@ -980,8 +1072,35 @@
       },
       "existing": false,
       "saddle": {
-        "center": [-0.6345, -0.4582, 0.0423],
-        "size": [6.486, 1.4335, 4.4086]
+        "center": [-1.66, -0.345, 0.03],
+        "size": [6.56, 1.21, 4.3]
+      }
+    },
+    {
+      "id": "rt-04b-outer",
+      "section": "right-torso",
+      "location": "Right Torso",
+      "facing": "front",
+      "group": "upper",
+      "anchor": {
+        "kind": "seat",
+        "seatId": "rt-04b-outer",
+        "rest": {
+          "origin": [14.97, 6.55, 32.148],
+          "forward": [0, 1, 0],
+          "up": [0, 0, 1],
+          "scale": 1
+        }
+      },
+      "extraPoint": {
+        "width": 5.25,
+        "height": 4.48,
+        "length": 10
+      },
+      "existing": false,
+      "saddle": {
+        "center": [-1.66, -0.345, 0.03],
+        "size": [6.56, 1.21, 4.3]
       }
     },
     {
@@ -994,7 +1113,7 @@
         "kind": "seat",
         "seatId": "rt-05-rail",
         "rest": {
-          "origin": [5.123, 7.379, 37.412],
+          "origin": [11.7, 7.38, 37.412],
           "forward": [0, 1, 0],
           "up": [0, 0, 1],
           "scale": 1
@@ -1007,8 +1126,8 @@
       },
       "existing": false,
       "saddle": {
-        "center": [0.1128, -0.0306, 0.0235],
-        "size": [3.2336, 0.4841, 2.444]
+        "center": [-0.065, -0.115, 0.01],
+        "size": [3.23, 0.63, 2.42]
       }
     },
     {
@@ -1021,7 +1140,7 @@
         "kind": "seat",
         "seatId": "rt-06-rail",
         "rest": {
-          "origin": [5.123, 7.379, 32.148],
+          "origin": [11.7, 7.38, 32.148],
           "forward": [0, 1, 0],
           "up": [0, 0, 1],
           "scale": 1
@@ -1034,8 +1153,8 @@
       },
       "existing": false,
       "saddle": {
-        "center": [0.1128, -0.0306, 0.0235],
-        "size": [3.2336, 0.4841, 2.444]
+        "center": [-0.065, -0.115, 0.01],
+        "size": [3.23, 0.63, 2.42]
       }
     },
     {
@@ -1048,7 +1167,7 @@
         "kind": "seat",
         "seatId": "rt-07-rail",
         "rest": {
-          "origin": [5.123, 7.379, 34.78],
+          "origin": [11.7, 7.38, 34.78],
           "forward": [0, 1, 0],
           "up": [0, 0, 1],
           "scale": 1
@@ -1061,8 +1180,8 @@
       },
       "existing": false,
       "saddle": {
-        "center": [0.1128, -0.0306, 0.0235],
-        "size": [3.2336, 0.4841, 2.444]
+        "center": [-0.065, -0.115, 0.01],
+        "size": [3.23, 0.63, 2.42]
       }
     },
     {
@@ -1125,7 +1244,7 @@
         "kind": "seat",
         "seatId": "rt-10-rail",
         "rest": {
-          "origin": [5.123, 7.379, 40.749],
+          "origin": [11.7, 7.25, 29.281],
           "forward": [0, 1, 0],
           "up": [0, 0, 1],
           "scale": 1
@@ -1138,35 +1257,8 @@
       },
       "existing": false,
       "saddle": {
-        "center": [0.1128, -0.4465, -0.2467],
-        "size": [3.2336, 1.316, 2.9845]
-      }
-    },
-    {
-      "id": "rt-11-rail",
-      "section": "right-torso",
-      "location": "Right Torso",
-      "facing": "front",
-      "group": "upper",
-      "anchor": {
-        "kind": "seat",
-        "seatId": "rt-11-rail",
-        "rest": {
-          "origin": [8.46, 5.922, 40.749],
-          "forward": [0, 1, 0],
-          "up": [0, 0, 1],
-          "scale": 1
-        }
-      },
-      "extraPoint": {
-        "width": 3.03,
-        "height": 2.48,
-        "length": 6
-      },
-      "existing": false,
-      "saddle": {
-        "center": [0.094, -0.376, -0.2467],
-        "size": [2.82, 1.316, 2.9845]
+        "center": [-0.08, -0.03, 0.004],
+        "size": [3.26, 0.6, 2.37]
       }
     },
     {

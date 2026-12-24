@@ -115,9 +115,11 @@ itWithModels(
 
 for (const level of LEVELS) {
   itWithModels(
-    'supports 47 distinct forward lasers on their own sections on ' + level,
+    'supports stock guns and 47 distinct forward lasers on their own sections on ' +
+      level,
     async () => {
       const {
+        stock,
         tonnage,
         [level]: {
           record: { table, customLoadout },
@@ -140,15 +142,13 @@ for (const level of LEVELS) {
         meshTree(
           segmentBodySurfaces(surfaces, omit, table.sectionCuts).surfaces,
         );
-      const torso = without(
-        [S.LEFT_UPPER_ARM, S.RIGHT_UPPER_ARM, S.HEAD].flatMap((id) =>
-          sectionSubtree(id, table.configuration),
-        ),
-      );
-      // Contact must survive losing the distal parts and disappear when the
-      // named section goes. A wrist mount on the upper arm fails this check.
-      const limbs = new Map(
+      // Removing an arm must leave the torso guns attached. Removing their
+      // side torso must leave no contact with the center plate. Apply the
+      // same check down each limb, including the wrist and shin mounts.
+      const sections = new Map(
         [
+          S.LEFT_TORSO,
+          S.RIGHT_TORSO,
           S.LEFT_UPPER_ARM,
           S.RIGHT_UPPER_ARM,
           S.LEFT_FOREARM,
@@ -166,37 +166,52 @@ for (const level of LEVELS) {
           ] as const;
         }),
       );
+      const checkContact: typeof seatHardware = (seat, styles, at, sizing) => {
+        const hardware = seatHardware(seat, styles, at, sizing);
+        const tree = meshTree([
+          ...hardware.weapons.flat(),
+          ...hardware.supports,
+        ]);
+        expect(seat.anchor.rest.forward).toEqual([0, 1, 0]);
+        if (seat.location === L.HEAD)
+          expect(tree.box.max.z).toBeLessThan(visor.box.min.z);
+        if (seat.location === L.LEFT_TORSO)
+          expect(seat.section).toBe(S.LEFT_TORSO);
+        if (seat.location === L.RIGHT_TORSO)
+          expect(seat.section).toBe(S.RIGHT_TORSO);
+        if (seat.location !== L.HEAD && seat.location !== L.CENTER_TORSO) {
+          const own = sections.get(seat.section)!;
+          expect([
+            seat.id,
+            crosses(tree, own.kept),
+            crosses(tree, own.lost),
+          ]).toEqual([seat.id, true, false]);
+        }
+        return hardware;
+      };
+      for (const { id, roster } of stock) {
+        const { placements } = assembleCustomMount(
+          { ...options, loadout: roster.loadout },
+          checkContact,
+        );
+        const points = placements.map((p) => p.hardpointId);
+        if (id === 'javelin-jvn-11f')
+          for (const arm of ['la', 'ra'])
+            expect(points).toEqual(
+              expect.arrayContaining(
+                ['front', '02-wrist', '02a-mid', '02b-mid'].map(
+                  (end) => arm + '-' + end,
+                ),
+              ),
+            );
+        if (id === 'javelin-jvn-11d' || id === 'javelin-jvn-11d-farrell')
+          expect(points).toContain('rt-03-top');
+        if (id === 'javelin-jvn-11a-fire-javelin')
+          expect(points).toContain('ra-03-side');
+      }
       const { placements } = assembleCustomMount(
         { ...options, loadout: battery },
-        (seat, styles, at, sizing) => {
-          const hardware = seatHardware(seat, styles, at, sizing);
-          const tree = meshTree([
-            ...hardware.weapons.flat(),
-            ...hardware.supports,
-          ]);
-          expect(seat.anchor.rest.forward).toEqual([0, 1, 0]);
-          if (seat.location === L.HEAD)
-            expect(tree.box.max.z).toBeLessThan(visor.box.min.z);
-          if (
-            seat.location === L.LEFT_TORSO ||
-            seat.location === L.RIGHT_TORSO
-          ) {
-            expect([seat.id, crosses(tree, torso)]).toEqual([seat.id, true]);
-          }
-          if (
-            [L.LEFT_ARM, L.RIGHT_ARM, L.LEFT_LEG, L.RIGHT_LEG].includes(
-              seat.location,
-            )
-          ) {
-            const own = limbs.get(seat.section)!;
-            expect([
-              seat.id,
-              crosses(tree, own.kept),
-              crosses(tree, own.lost),
-            ]).toEqual([seat.id, true, false]);
-          }
-          return hardware;
-        },
+        checkContact,
       );
       const ids = new Set(placements.map((p) => p.hardpointId));
       expect(ids.size).toBe(47);
@@ -275,6 +290,9 @@ for (const level of LEVELS) {
           ['LRM 15', 'LRM 10', 'SRM 4', laser],
           ['AC/5', 'Large Laser', 'SRM 2', laser],
           ['PPC', 'SRM 6', 'LRM 5', laser],
+          [laser, 'SRM 4', 'Machine Gun'],
+          ['LRM 15', 'LRM 15', 'Machine Gun', 'Machine Gun'],
+          [laser, laser, laser, 'SRM 4', 'SRM 4'],
         ]) {
           check(names);
           check([...names].reverse());
