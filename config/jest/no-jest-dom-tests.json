@@ -2261,6 +2261,7 @@
   "packages/server/src/__tests__/api/multiplayerMatchHostSeat.test.ts",
   "packages/server/src/__tests__/api/multiplayerMatchMeta.test.ts",
   "packages/server/src/__tests__/api/multiplayerMatchesFog.test.ts",
+  "packages/server/src/__tests__/api/multiplayerMatchesSavedDesign.test.ts",
   "packages/server/src/__tests__/api/multiplayerSpectate.test.ts",
   "packages/server/src/__tests__/api/pilots/pilots.test.ts",
   "packages/server/src/__tests__/api/pilots/purchaseAbilityCreationWindow.test.ts",
