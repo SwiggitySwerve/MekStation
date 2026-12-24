@@ -1,6 +1,7 @@
 import {
   GamePhase,
   type IGameSession,
+  type IHexGrid,
   type IPhysicalDisplacement,
   PSRTrigger,
   type IPhysicalAttackDeclaredPayload,
@@ -8,6 +9,7 @@ import {
 
 import { createPSRTriggeredEvent } from './gameEvents';
 import { appendEvent } from './gameSessionCore';
+import { planShovedTerrainPSRs } from './movement/shovedTerrainPsrs';
 import {
   CHARGE_HIT_PSR_MODIFIER,
   DFA_TARGET_PSR_MODIFIER,
@@ -36,6 +38,7 @@ interface IAppendPhysicalAttackPsrEventsOptions {
   readonly chargeHitDisplacementBlocked: boolean;
   readonly dfaMissFallApplies: boolean;
   readonly targetSnared?: boolean;
+  readonly grid?: IHexGrid;
 }
 
 const TARGET_HIT_PSR_BY_ATTACK_TYPE: Partial<
@@ -205,6 +208,41 @@ function appendPushedAsidePsrEvents(
   }, session);
 }
 
+/** The water, swamp and building rolls of every unit the attack displaced. */
+function appendShovedTerrainPsrEvents(
+  session: IGameSession,
+  options: IAppendPhysicalAttackPsrEventsOptions,
+): IGameSession {
+  const { grid, payload, turn } = options;
+  if (!grid) return session;
+  return options.displacements.reduce((current, displacement) => {
+    const { unitId } = displacement;
+    const state = current.currentState.units[unitId];
+    if (!state || state.destroyed) return current;
+    const roster = current.units.find(({ id }) => id === unitId);
+    return planShovedTerrainPSRs({
+      grid,
+      unit: {
+        ...state,
+        unitType: state.unitType ?? roster?.unitType,
+        tonnage: state.tonnage ?? roster?.tonnage,
+      },
+      displacement,
+      attackerId: payload.attackerId,
+      optionalRules: current.config.optionalRules,
+    }).reduce(
+      (next, psr) =>
+        appendPhysicalPsrEvent(next, {
+          turn,
+          unitId,
+          descriptor: psr,
+          basePilotingSkill: roster?.piloting,
+        }),
+      current,
+    );
+  }, session);
+}
+
 export function appendPhysicalAttackPsrEvents(
   options: IAppendPhysicalAttackPsrEventsOptions,
 ): IGameSession {
@@ -267,8 +305,9 @@ export function appendPhysicalAttackPsrEvents(
     });
   }
 
-  return appendPushedAsidePsrEvents(currentSession, {
+  currentSession = appendPushedAsidePsrEvents(currentSession, {
     turn: options.turn,
     displacements: options.displacements,
   });
+  return appendShovedTerrainPsrEvents(currentSession, options);
 }

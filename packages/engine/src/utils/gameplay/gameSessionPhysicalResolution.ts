@@ -223,6 +223,7 @@ export function resolvePhysicalAttackDeclaration(options: {
     impossibleDisplacementDestroyedUnitId,
     chargeHitDisplacementBlocked,
     dfaMissFallApplies,
+    grid,
   });
 
   currentSession = appendShovedUnitFalls(currentSession, {

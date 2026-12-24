@@ -56,6 +56,15 @@ export function canPunch(
     };
   }
 
+  // PunchAttackAction.java:165-168
+  if (input.attackerArmsFlipped) {
+    return {
+      allowed: false,
+      reason: 'Cannot punch with arms flipped to the rear',
+      reasonCode: 'ArmsFlipped',
+    };
+  }
+
   // PunchAttackAction.java:265-277 lets a prone Mek punch only a vehicle in its
   // own hex, which the distance rule already refuses.
   if (input.attackerProne) {

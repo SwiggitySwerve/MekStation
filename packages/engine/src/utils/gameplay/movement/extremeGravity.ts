@@ -11,7 +11,11 @@ import { MovementType, PSRTrigger } from '@/types/gameplay';
 import { isBattleMechLikeUnitType } from '@/utils/gameplay/minefields/mineEntry';
 
 import { getMaxMP } from './movementCapability';
-import { terrainAt, terrainFeaturesFromTag } from './terrainFeatureQueries';
+import {
+  terrainAt,
+  terrainFeaturesFromTag,
+  terrainPilotingModifier,
+} from './terrainFeatureQueries';
 import { isPavementSurfaceFeature } from './terrainRules';
 
 /** One move's extreme gravity check. */
@@ -61,6 +65,12 @@ export function planExtremeGravityCheck(
       type,
       heat,
     );
+  // A 'Mech's roll takes the ground of the hex it ends in (Entity.java:9423,
+  // TWGameManager.java:29936, MovePathHandler.java:4020-4022).
+  const end = move.path?.[move.path.length - 1] ?? unit.position;
+  const ground = mek
+    ? terrainPilotingModifier(terrainFeaturesFromTag(terrainAt(move.grid, end)))
+    : 0;
   const check = (
     reason: string,
     damage: number,
@@ -73,7 +83,7 @@ export function planExtremeGravityCheck(
             entityId: unitId,
             reason,
             reasonCode: PSRTrigger.ExtremeGravity,
-            additionalModifier,
+            additionalModifier: additionalModifier + ground,
             triggerSource: PSRTrigger.ExtremeGravity,
           },
         }

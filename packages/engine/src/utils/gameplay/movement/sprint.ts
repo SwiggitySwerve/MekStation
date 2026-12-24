@@ -5,6 +5,8 @@
  */
 import {
   MovementType,
+  type IHexCoordinate,
+  type IHexGrid,
   type IMovementCapability,
   type IPendingPSR,
   type IUnitGameState,
@@ -15,6 +17,11 @@ import { hasWorkingMASC, hasWorkingSupercharger } from './movementBoosterState';
 import { getMaxMP, getSprintMPForCapability } from './movementCapability';
 import { boosterMPFigures } from './movementEnhancementPlan';
 import { TACOPS_SPRINT } from './movementRuleIds';
+import {
+  terrainAt,
+  terrainFeaturesFromTag,
+  terrainPilotingModifier,
+} from './terrainFeatureQueries';
 import { canFall } from './terrainPsrTriggers';
 
 /**
@@ -56,7 +63,8 @@ export function standingMover(
  * The three piloting rolls of a sprint with MASC or a Supercharger armed
  * (MovePathHandler.java:1295-1328, Entity.java:9154-9195): more than twice the
  * walk MP, more than two and a half times it, and any sprint that used a
- * booster. The second is rolled even by a unit that cannot fall.
+ * booster. The second is rolled even by a unit that cannot fall. The first two
+ * take the ground of the hex the sprint ends in; the third does not.
  */
 export function planSprintBoosterPSRs(options: {
   readonly unitId: string;
@@ -66,6 +74,8 @@ export function planSprintBoosterPSRs(options: {
   readonly capability: IMovementCapability | undefined;
   readonly heatPenalty: number;
   readonly stepIndex: number;
+  readonly grid: IHexGrid;
+  readonly destination: IHexCoordinate;
 }): readonly IPendingPSR[] {
   const { capability, heatPenalty, mpUsed, unit, unitId } = options;
   if (options.movementType !== MovementType.Sprint || !capability) return [];
@@ -80,9 +90,21 @@ export function planSprintBoosterPSRs(options: {
     unitHeightProfile: capability.unitHeightProfile,
     inMovementPhase: true,
   });
-  const roll = (due: boolean, reason: string): readonly IPendingPSR[] =>
+  const ground = terrainPilotingModifier(
+    terrainFeaturesFromTag(terrainAt(options.grid, options.destination)),
+  );
+  const roll = (
+    due: boolean,
+    reason: string,
+    additionalModifier = ground,
+  ): readonly IPendingPSR[] =>
     due
-      ? [createSprintingWithBoosterPSR(unitId, reason, options.stepIndex)]
+      ? [
+          {
+            ...createSprintingWithBoosterPSR(unitId, reason, options.stepIndex),
+            additionalModifier,
+          },
+        ]
       : [];
   return [
     ...roll(
@@ -96,6 +118,8 @@ export function planSprintBoosterPSRs(options: {
     ...roll(
       falls && mpUsed > boosterMPFigures(capability, heatPenalty).runNoBoost,
       'Booster used in a sprint',
+      // MovePathHandler.java:1325-1327 adds no terrain.
+      0,
     ),
   ];
 }

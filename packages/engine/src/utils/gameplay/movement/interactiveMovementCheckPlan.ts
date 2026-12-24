@@ -185,6 +185,8 @@ export function planInteractiveMovementChecks(
           capability: effectiveCapability,
           heatPenalty: getHeatMovementPenalty(effectiveMover.heat),
           stepIndex: lastStep.index,
+          grid,
+          destination: declared.to,
         }).map((psr) => ({
           effect: { kind: 'psr' as const, psr },
           step: lastStep,

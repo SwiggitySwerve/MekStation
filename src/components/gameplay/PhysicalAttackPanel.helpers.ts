@@ -52,7 +52,7 @@ export const REASON_COPY: Record<PhysicalAttackInvalidReason, string> = {
   AttackerNotProne: 'Attacker must be prone',
   AttackerQuad: 'Quad BattleMechs cannot punch or push',
   AttackerAirborne: 'Attacker is airborne',
-  ArmsFlipped: 'Rear-flipped arms cannot push',
+  ArmsFlipped: 'Rear-flipped arms cannot punch or push',
   TargetNotMek: 'Target must be a Mek',
   TargetNotInfantry: 'Target must be infantry',
   TargetInfantryOrProtoMek: 'Cannot charge Infantry or ProtoMech targets',

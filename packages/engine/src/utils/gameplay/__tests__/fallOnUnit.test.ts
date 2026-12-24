@@ -10,6 +10,7 @@ import type {
   IGameSession,
   IGameUnit,
   IPhysicalAttackResolvedPayload,
+  IPSRTriggeredPayload,
   IUnitFellPayload,
 } from '@/types/gameplay';
 
@@ -109,7 +110,12 @@ function dice(script: readonly number[]) {
   return () => values[drawn++] ?? 6;
 }
 
-function push(session: IGameSession, drop: number, script: readonly number[]) {
+function push(
+  session: IGameSession,
+  drop: number,
+  script: readonly number[],
+  grid = board(drop),
+) {
   const roll = dice(script);
   const context = { attackerTonnage: 50, pilotingSkill: 5 };
   const after = resolvePhysicalAttackDeclaration({
@@ -135,7 +141,7 @@ function push(session: IGameSession, drop: number, script: readonly number[]) {
       [BELOW, context],
     ]),
     diceRoller: () => createDiceRoll(roll(), 6),
-    grid: board(drop),
+    grid,
     turn: session.currentState.turn,
   });
   return { after, added: after.events.slice(session.events.length) };
@@ -305,5 +311,58 @@ describe("a 'Mech shoved onto a unit two levels below", () => {
         armor: other.armor,
       });
     }
+  });
+});
+
+describe("'Mechs shoved into water", () => {
+  /** Flat ground, with water north of the pusher. */
+  function lake(): IHexGrid {
+    const grid = board(0);
+    for (const [key, hex] of grid.hexes) {
+      if (hex.coord.r <= -1) grid.hexes.set(key, { ...hex, terrain: 'water' });
+    }
+    return grid;
+  }
+  const waterRolls = (events: readonly IGameEvent[]) =>
+    payloads<IPSRTriggeredPayload>(events, Event.PSRTriggered)
+      .filter(({ reasonCode }) => reasonCode === PSRTrigger.EnteringWater)
+      .map(({ unitId }) => unitId);
+
+  it('rolls for every unit the push puts in a water hex', () => {
+    const { added } = push(battle(), 0, [], lake());
+    expect(waterRolls(added)).toEqual([SHOVED, BELOW, PUSHER]);
+  });
+
+  it('rolls the same in the simulator', () => {
+    const session = battle();
+    const { units } = session.currentState;
+    const events = [...session.events];
+    const roll = dice([]);
+    const attackInput = {
+      attackerTonnage: 50,
+      pilotingSkill: 5,
+      componentDamage: units[PUSHER].componentDamage,
+      attackType: 'push' as const,
+    } as Parameters<typeof resolvePhysicalAttack>[0];
+    applyPhysicalAttackResolution({
+      state: session.currentState,
+      events,
+      gameId: session.id,
+      unitId: PUSHER,
+      unit: units[PUSHER],
+      target: units[SHOVED],
+      attackType: 'push',
+      attackInput,
+      result: resolvePhysicalAttack(attackInput, roll),
+      d6Roller: roll,
+      grid: gridForForcedMovement(lake(), units),
+      declaredTwoHandedZweihander: false,
+      targetHasINarcPods: false,
+    });
+    expect(waterRolls(events.slice(session.events.length))).toEqual([
+      SHOVED,
+      BELOW,
+      PUSHER,
+    ]);
   });
 });

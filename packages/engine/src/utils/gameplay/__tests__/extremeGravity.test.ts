@@ -184,6 +184,24 @@ describe('extreme gravity', () => {
     }
   });
 
+  it("adds the ground of the hex it ends in to a 'Mech's roll", () => {
+    const session = ran(0.5, 9);
+    const declared = session.events[session.events.length - 1]
+      .payload as Parameters<typeof forecastMovementChecks>[1]['declared'];
+    const sand = grid();
+    const key = `${declared.to.q},${declared.to.r}`;
+    sand.hexes.set(key, { ...sand.hexes.get(key)!, terrain: TerrainType.Sand });
+    expect(
+      forecastMovementChecks(session, {
+        grid: sand,
+        declared,
+        fromFacing: session.currentState.units.m1.facing,
+        mover: session.currentState.units.m1,
+        capability: CAPABILITY,
+      }),
+    ).toMatchObject([{ reasonCode: 'extreme_gravity', targetNumber: 6 }]);
+  });
+
   it('previews the roll', () => {
     const session = ran(0.5, 9);
     const declared = session.events[session.events.length - 1].payload;

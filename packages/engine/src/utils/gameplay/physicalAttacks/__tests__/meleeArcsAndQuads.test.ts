@@ -70,6 +70,13 @@ describe('punch and kick arcs', () => {
     ).toEqual(['TargetNotInArc']);
   });
 
+  it('refuses a punch with the arms flipped to the rear', () => {
+    expect(refused(rows('punch', NORTH, { armsFlipped: true }))).toEqual([
+      ['leftArm', ['ArmsFlipped']],
+      ['rightArm', ['ArmsFlipped']],
+    ]);
+  });
+
   it('refuses a prone punch', () => {
     expect(
       rows('punch', NORTH, { prone: true }).rightArm?.restrictionsFailed,

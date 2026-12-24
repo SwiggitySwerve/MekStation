@@ -139,6 +139,8 @@ describe('TacOps sprinting', () => {
       },
       heatPenalty: 0,
       stepIndex: 1,
+      grid: createHexGrid({ radius: 2 }),
+      destination: { q: 0, r: 0 },
     });
 
     expect(rolls.map((psr) => psr.reason)).toEqual([

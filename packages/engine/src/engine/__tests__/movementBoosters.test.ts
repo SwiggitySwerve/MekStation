@@ -8,6 +8,7 @@ import type {
   ICriticalHitResolvedPayload,
   IGameUnit,
   IPSRResolvedPayload,
+  IPSRTriggeredPayload,
 } from '@/types/gameplay';
 
 import { SeededRandom } from '@/simulation/core';
@@ -50,6 +51,7 @@ function battle(
   dice: number[],
   pilot: Partial<Pick<IGameUnit, 'abilities' | 'edgePointsRemaining'>> = {},
   optionalRules: string[] = [],
+  grid = GRID,
 ) {
   const player = { ...catalogTurnUnit(rel), id: 'p' };
   const opponent = {
@@ -62,7 +64,7 @@ function battle(
     17,
     30,
     new SeededRandom(8),
-    GRID,
+    grid,
     [player],
     [opponent],
     [player, opponent].map(({ id, side }) => ({
@@ -207,6 +209,30 @@ it('adds the sprint piloting rolls when a sprint runs on MASC', () => {
   ]);
   expect(session.getState().units.p.pendingPSRs).toHaveLength(2);
   expectReplaysTheSame(session);
+});
+
+it('adds the ground to the fast sprint roll, not to the booster roll', () => {
+  const grid = createMinimalGrid(17);
+  const session = battle(MERCURY, [6, 6], {}, [TACOPS_SPRINT], grid);
+  const { position, facing } = session.getState().units.p;
+  let end = position;
+  for (let i = 0; i < 17; i++)
+    end = hexNeighbor(end, ((facing + 1) % 6) as Facing);
+  const key = `${end.q},${end.r}`;
+  grid.hexes.set(key, { ...grid.hexes.get(key)!, terrain: 'sand' });
+  session.activateMovementEnhancement('p', 'MASC');
+  const events = move(session, 18, MovementType.Sprint);
+
+  expect(
+    events
+      .filter((event) => event.type === GameEventType.PSRTriggered)
+      .map((event) => event.payload as IPSRTriggeredPayload)
+      .filter((psr) => psr.reasonCode === PSRTrigger.SprintingWithBooster)
+      .map((psr) => [psr.reason, psr.additionalModifier]),
+  ).toEqual([
+    ['Sprinting with MASC or Supercharger', 1],
+    ['Booster used in a sprint', 0],
+  ]);
 });
 
 it('raises the target number when MASC is used turn after turn', () => {
