@@ -3,6 +3,8 @@ import type {
   IInterventionLedgerPreview,
 } from '@/types/interventions';
 
+import { formatCBills } from '@/types/campaign/Money';
+
 export function buildPreviewMetadata(
   preview: IInterventionLedgerPreview,
   previewId: string,
@@ -167,10 +169,7 @@ function summarizeDate(value: string | undefined): string | undefined {
 
 function formatBalance(cents: number | undefined): string | undefined {
   if (cents === undefined) return undefined;
-  return `Balance ${(cents / 100).toLocaleString('en-US', {
-    maximumFractionDigits: 2,
-    minimumFractionDigits: 2,
-  })} C-bills`;
+  return `Balance ${formatCBills(cents / 100)}`;
 }
 
 function readRecord(

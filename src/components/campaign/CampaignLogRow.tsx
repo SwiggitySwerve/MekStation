@@ -4,6 +4,7 @@ import type { ICampaignActivityDisplayRow } from '@/lib/campaign/activity/campai
 
 import { LogSign } from '@/components/ui/Log';
 import { KindLogRow } from '@/components/ui/LogKind';
+import { withWholeCBills } from '@/types/campaign/Money';
 
 import { campaignLogLine } from './campaignLogLine';
 
@@ -17,9 +18,10 @@ export function CampaignLogRow({
   readonly result?: React.ReactNode;
   readonly 'data-testid': string;
 }): React.ReactElement {
+  const message = withWholeCBills(entry.message);
   const { kind, before, said, after, outcome } = campaignLogLine(
     entry.category,
-    entry.message,
+    message,
   );
   return (
     <KindLogRow
@@ -45,7 +47,7 @@ export function CampaignLogRow({
         </>
       }
       result={result}
-      title={entry.message}
+      title={message}
       {...rest}
     />
   );

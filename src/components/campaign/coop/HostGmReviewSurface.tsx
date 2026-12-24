@@ -27,6 +27,7 @@ import type { GmDecision } from '@/types/campaign/CoopCampaign';
 import type { ICommandAuthorityProjection } from '@/types/command-screen';
 
 import { LifecycleStateBanner } from '@/components/common/LifecycleStateBanner';
+import { formatCBills } from '@/types/campaign/Money';
 
 import { VetoConfirmationDialog } from './VetoConfirmationDialog';
 
@@ -73,11 +74,6 @@ export interface HostGmReviewSurfaceProps {
 // =============================================================================
 // Helpers
 // =============================================================================
-
-/** Format a C-bill amount with thousands separators for the review UI. */
-function formatCbills(amount: number): string {
-  return `${Math.round(amount).toLocaleString('en-US')} C-bills`;
-}
 
 /**
  * Whether the server would refuse this exact decision right now.
@@ -374,7 +370,7 @@ export function HostGmReviewSurface({
                   data-testid={`proposal-balance-${entry.proposal.proposalId}`}
                   className="text-text-theme-secondary text-right"
                 >
-                  {formatCbills(entry.balanceAtSubmit)}
+                  {formatCBills(entry.balanceAtSubmit)}
                 </dd>
                 {entry.relevantStanding !== null && (
                   <>
