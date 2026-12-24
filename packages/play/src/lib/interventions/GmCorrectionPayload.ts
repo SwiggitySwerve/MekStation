@@ -35,18 +35,29 @@ export function heldDamageValues(unit: IUnitGameState):
 
 /**
  * The battle event payload for a correction, or undefined when the correction
- * has none: heat alone, a hex with a facing, armor and structure at one
- * location, winner with first mover, a rescue, and an objective's controller
- * with its turns held do.
+ * has none: heat alone, the rounds of one ammunition bin, a hex with a facing,
+ * armor and structure at one location, winner with first mover, a rescue, and
+ * an objective's controller with its turns held do.
  */
 export function toGmCorrectionPayload(
   correction: GmCombatInterventionCorrection,
 ): IGmCorrectionAppliedPayload | undefined {
   if (correction.family === 'heat-ammo') {
     const { unitId, heat, ammo, ammoState } = correction;
-    return heat === undefined || ammo || ammoState
+    // Counts by weapon (`ammo`) name no bin, so they have no event.
+    if (ammo) return undefined;
+    if (!ammoState)
+      return heat === undefined ? undefined : { family: 'heat', unitId, heat };
+    // One event sets one value: the rounds of one bin, with no heat.
+    const [bin, ...others] = Object.entries(ammoState);
+    return heat !== undefined || !bin || others.length
       ? undefined
-      : { family: 'heat', unitId, heat };
+      : {
+          family: 'ammo',
+          unitId,
+          binId: bin[0],
+          remainingRounds: bin[1].remainingRounds,
+        };
   }
   if (correction.family === 'reposition-facing') {
     const { unitId, position, facing, secondaryFacing } = correction;

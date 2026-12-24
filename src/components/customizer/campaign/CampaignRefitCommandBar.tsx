@@ -104,7 +104,9 @@ export function CampaignRefitCommandBar({
   );
   const canOrder = Boolean(work?.refitClass);
   const quote =
-    work?.refitClass && pendingOrderId === null ? quoteRefit(work) : null;
+    work?.refitClass && pendingOrderId === null
+      ? quoteRefit(work, session?.route.unitId)
+      : null;
   // A part limit has its own sentence in the price line.
   const editorErrors = (issues?.results ?? [])
     .flatMap(({ errors }) => errors)
@@ -262,6 +264,16 @@ export function CampaignRefitCommandBar({
               (quote.price === 0
                 ? 'This refit is free.'
                 : `This refit costs ${formatCBills(quote.price)}, paid when you order it.`)}
+          </p>
+        ) : null}
+        {quote?.target !== undefined ? (
+          <p
+            className="text-text-theme-primary mt-0.5 text-xs"
+            data-testid="campaign-refit-check"
+          >
+            {quote.target > 12
+              ? 'This work is beyond your technicians: it has to be done twice.'
+              : `At the end a technician must roll ${Math.max(3, quote.target)} or more on two dice. A failed roll means doing the work once more.`}
           </p>
         ) : null}
         {quote?.fromStores.length ? (

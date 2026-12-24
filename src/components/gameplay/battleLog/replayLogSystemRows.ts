@@ -8,6 +8,7 @@ import type {
   IEquipmentSwitchedPayload,
   IGameEvent,
   IHexAttackDeclaredPayload,
+  HexTargetKind,
   IHexAttackResolvedPayload,
   IHexCoordinate,
   IMinefieldChangedPayload,
@@ -70,9 +71,20 @@ const passed = (ok: boolean): Pick<SystemRow, 'result' | 'muted'> => ({
 const rolled = (roll: number, target?: number): string =>
   rollComparison(roll, target).trim();
 
+function hexShotResult(p: IHexAttackResolvedPayload): string {
+  if (!p.hit) return 'Miss';
+  if (p.targetKind !== 'ignite') return `Damage ${p.damage}`;
+  const { ignitionNumber, ignitionRoll } = p;
+  return ignitionNumber !== undefined &&
+    (ignitionRoll ?? ignitionNumber) >= ignitionNumber
+    ? 'Lit'
+    : 'No Fire';
+}
+
 /** The ground a shot was aimed at, with its hex. */
-const ground = (kind: 'woods' | 'building', hex: IHexCoordinate) => ({
-  name: `${kind === 'woods' ? 'Woods' : 'Building'} ${hex.q},${hex.r}`,
+const GROUND_NAME = { woods: 'Woods', building: 'Building', ignite: 'Hex' };
+const ground = (kind: HexTargetKind, hex: IHexCoordinate) => ({
+  name: `${GROUND_NAME[kind]} ${hex.q},${hex.r}`,
 });
 
 /** An order that switches one device; the other equipment orders keep their sentence. */
@@ -171,7 +183,7 @@ function buildRow(
         text: p.weaponName,
         target: ground(p.targetKind, p.hex),
         roll: rolled(p.roll, p.toHitNumber),
-        result: p.hit ? `Damage ${p.damage}` : 'Miss',
+        result: hexShotResult(p),
         muted: !p.hit,
       };
     }

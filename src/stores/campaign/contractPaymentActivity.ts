@@ -14,6 +14,10 @@ interface IContractPaymentActivityOptions {
   readonly causeOf?: (event: IDayEvent) => string | undefined;
 }
 
+/** The id of the entry for an installment, whose transaction ends in `rest`. */
+export const installmentEntryId = (campaignId: string, rest: string): string =>
+  `act-finances-contract-installment-${campaignId}-${rest}`;
+
 /** The id of the entry for a contract's final payment. */
 export function contractPayoutEntryId(
   campaignId: string,
@@ -39,7 +43,10 @@ export function appendContractPaymentActivityEntries(
     if (event.type === 'contract_installment' && event.data) {
       const { contractId, contractName, number, payoutAmount } = event.data;
       append({
-        id: `act-finances-contract-installment-${campaign.id}-${String(contractId)}-${String(number)}`,
+        id: installmentEntryId(
+          campaign.id,
+          `${String(contractId)}-${String(number)}`,
+        ),
         category: 'finances',
         timestamp,
         campaignDay,
