@@ -34,6 +34,7 @@ import type {
 } from '@/types/gameplay/CombatLocationTypes';
 import type { IRuntimeMovementStateChangedPayload } from '@/types/gameplay/GameSessionMovementEvents';
 import type { IAircraftOrders } from '@/utils/gameplay/aerospace/flightState';
+import type { IBombOrder } from '@/utils/gameplay/bombAttack';
 import type { IHexAttackOrder } from '@/utils/gameplay/hexAttack';
 import type { VehicleTurret } from '@/utils/gameplay/vehicleTurretLifecycle';
 
@@ -394,6 +395,8 @@ interface GameplayActions {
   commitHexAttack: (order: IHexAttackOrder) => void;
   /** Fly a strafing run with the aircraft's energy weapons. */
   commitStrafe: (order: IStrafeOrder) => void;
+  /** Drop an aircraft's bombs on hexes it flew over. */
+  commitBombing: (order: IBombOrder) => void;
   setFlightOrders: (orders: IAircraftOrders | null) => void;
   /** Fly an aircraft by `orders`; null passes, which flies it straight on. */
   commitFlight: (unitId: string, orders: IAircraftOrders | null) => void;
@@ -841,6 +844,8 @@ const gameplayStateCreator: StateCreator<GameplayStore> = (set, get) => ({
     commitFireLogic(get, set, (battle) => battle.applyHexAttack(order)),
   commitStrafe: (order) =>
     commitFireLogic(get, set, (battle) => battle.strafe(order)),
+  commitBombing: (order) =>
+    commitFireLogic(get, set, (battle) => battle.bomb(order)),
   setFlightOrders: (flightOrders) => set({ flightOrders }),
   commitFlight: (unitId, orders) => {
     if (commitFlightLogic(get, set, unitId, orders))

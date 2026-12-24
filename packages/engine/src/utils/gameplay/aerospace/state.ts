@@ -7,7 +7,12 @@
  * this struct is owned by the combat engine.
  */
 
-import type { Facing, IHexCoordinate } from '@/types/gameplay';
+import type {
+  BombingKind,
+  Facing,
+  IBombLoad,
+  IHexCoordinate,
+} from '@/types/gameplay';
 
 import { AerospaceArc } from '../../../types/unit/AerospaceInterfaces';
 
@@ -85,6 +90,8 @@ export interface IFlightState {
    * through at altitude 1, known only while the run is declared.
    */
   readonly strafing?: { readonly terrain: number };
+  /** It drops bombs in place of a strike. */
+  readonly bombed?: BombingKind;
 }
 
 /**
@@ -110,6 +117,10 @@ export interface IAerospaceCombatState {
   fuelRemaining: number;
   /** Set where fuel counts: 0.5 burns half (`fuel.ts`). */
   readonly fuelRate?: 1 | 0.5;
+  /** Bombs it may be loaded with before its first flight; absent for none. */
+  readonly bombCapacity?: number;
+  /** Bombs aboard. Absent until it is loaded. */
+  readonly bombs?: IBombLoad;
   /** Running count of failed control rolls this battle. */
   controlRollsFailed: number;
   /** Set by a failed control roll until a recovery roll passes. */
@@ -226,16 +237,22 @@ export function aircraftEngineHeat(
   return hasSides(state) ? 0 : 2 * (state.engineHits ?? 0);
 }
 
-/** Safe thrust after engine hits and this turn's penalties (floor 0). */
+/** Bombs that cost an aircraft one thrust (AeroSpaceFighter.java:66-68). */
+const BOMBS_PER_THRUST = 5;
+
+/** Safe thrust after engine hits, bombs and this turn's penalties (floor 0). */
 export function effectiveSafeThrust(
   state: Pick<
     IAerospaceCombatState,
-    'armorByArc' | 'baseSafeThrust' | 'engineHits' | 'thrustPenalty'
+    'armorByArc' | 'baseSafeThrust' | 'bombs' | 'engineHits' | 'thrustPenalty'
   >,
 ): number {
+  const { he, cluster } = state.bombs ?? { he: 0, cluster: 0 };
   return Math.max(
     0,
-    thrustAfterEngineHits(state, state.baseSafeThrust) - state.thrustPenalty,
+    thrustAfterEngineHits(state, state.baseSafeThrust) -
+      Math.ceil((he + cluster) / BOMBS_PER_THRUST) -
+      state.thrustPenalty,
   );
 }
 
@@ -334,6 +351,7 @@ export function createAerospaceCombatState(params: {
   /** Dogfight opponent if the scenario starts mid-dogfight. */
   readonly dogfightWith?: string;
   readonly spheroid?: true;
+  readonly bombCapacity?: number;
 }): IAerospaceCombatState {
   const altitude = params.altitude ?? 1;
   const currentVelocity = params.currentVelocity ?? 0;
@@ -361,6 +379,7 @@ export function createAerospaceCombatState(params: {
       params.airborneState ?? (altitude === 0 ? 'grounded' : 'airborne'),
     dogfightWith: params.dogfightWith,
     ...(params.spheroid ? { spheroid: true as const } : {}),
+    ...(params.bombCapacity ? { bombCapacity: params.bombCapacity } : {}),
     baseSafeThrust: params.safeThrust,
     baseMaxThrust: params.maxThrust,
   };

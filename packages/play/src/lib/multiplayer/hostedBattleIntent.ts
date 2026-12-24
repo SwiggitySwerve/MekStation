@@ -15,6 +15,7 @@ import {
   flyIntent,
   passActivationIntent,
   requestSpotIntent,
+  bombIntent,
   strafeIntent,
   switchStealthArmorIntent,
   switchEquipmentIntent,
@@ -85,6 +86,10 @@ export function hostedBattleIntent(
     case 'Strafe': {
       const { kind: _, ...payload } = order;
       return strafeIntent(peer, payload);
+    }
+    case 'Bomb': {
+      const { kind: _, ...payload } = order;
+      return bombIntent(peer, payload);
     }
     case 'Attack': {
       const { kind: _, secondaryTargets, ...payload } = order;

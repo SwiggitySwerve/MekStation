@@ -17,6 +17,7 @@ import {
   type IHexGrid,
   type IUnitGameState,
 } from '@/types/gameplay';
+import { withBombs } from '@/utils/gameplay/aerospace/bombs';
 import { aerospaceControlChecks } from '@/utils/gameplay/aerospace/controlRoll';
 import {
   HEXES_PER_VELOCITY,
@@ -144,11 +145,12 @@ export function clampOrders(orders: IAircraftOrders): IAircraftOrders {
 export function velocityLimits(
   unit: IUnitGameState,
   grid: IHexGrid,
-  { entry }: Pick<IAircraftOrders, 'entry'>,
+  { bombs, entry }: Pick<IAircraftOrders, 'bombs' | 'entry'>,
 ): { readonly min: number; readonly max: number } {
   const straight = {
     ...defaultOrders(unit, grid),
     ...(entry ? { entry } : {}),
+    ...(bombs ? { bombs } : {}),
   };
   const accepts = (velocity: number) =>
     planFlight(unit, { ...straight, velocity }, grid).ok;
@@ -275,7 +277,7 @@ export function flightPlan(
     reason: flightAttackBlockedReason(flown, enemy),
   }));
   const refused = refusals.filter(({ reason }) => reason !== undefined);
-  const aircraft = flyingAircraft(unit);
+  const aircraft = flyingAircraft(withBombs(unit, orders.bombs));
 
   return {
     ok: true,

@@ -18,6 +18,11 @@ import {
 } from '@/components/ui';
 import { useGameplaySelector } from '@/stores/useGameplayStore';
 import {
+  BOMB_TYPES,
+  bombCount,
+  bombsToLoad,
+} from '@/utils/gameplay/aerospace/bombs';
+import {
   MAX_ALTITUDE,
   SPHEROID_HEXES,
 } from '@/utils/gameplay/aerospace/flight';
@@ -48,6 +53,8 @@ export interface IFlightOrdersProps {
    */
   readonly onCommit?: (orders: IAircraftOrders | null) => void;
 }
+
+const BOMB_LABELS = { he: 'HE Bombs', cluster: 'Cluster Bombs' } as const;
 
 /** A control under its drawn caption; the control names itself for readers. */
 function Field({
@@ -169,6 +176,8 @@ export function FlightOrders({
       position.r === orders.entry?.position.r,
   );
   const leavesForGood = orders.leaveForGood === true;
+  const bombPlaces = bombsToLoad(unit);
+  const bombs = orders.bombs ?? { he: 0, cluster: 0 };
 
   return frame(
     <>
@@ -312,6 +321,30 @@ export function FlightOrders({
                 change({ entry: { position: entry.position, facing } });
             }}
           />
+        </div>
+      )}
+
+      {bombPlaces > 0 && (
+        <div className="flex flex-wrap items-end gap-x-4 gap-y-2">
+          {BOMB_TYPES.map((type) => (
+            <Field key={type} caption={BOMB_LABELS[type]}>
+              <Stepper
+                label={BOMB_LABELS[type]}
+                className="w-36"
+                value={bombs[type]}
+                min={0}
+                max={bombPlaces - bombCount(bombs) + bombs[type]}
+                disabled={disabled}
+                onChange={(count) =>
+                  change({ bombs: { ...bombs, [type]: count } })
+                }
+              />
+            </Field>
+          ))}
+          <p className="text-tactical-text-secondary text-xs">
+            {bombCount(bombs)} of {bombPlaces} bombs aboard, loaded before this
+            first flight only. Each 5 of them, or part of 5, cost 1 safe thrust.
+          </p>
         </div>
       )}
 

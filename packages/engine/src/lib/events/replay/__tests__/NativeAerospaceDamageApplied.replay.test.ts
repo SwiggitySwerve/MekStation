@@ -504,6 +504,7 @@ it('stores the state of an aircraft after any flight', () => {
     struck: 'foe',
     pulledUp: true,
     strafing: { terrain: 1 },
+    bombed: 'dive-bomb',
   };
   expect(flightStateSchema.parse(flight)).toEqual(flight);
 });

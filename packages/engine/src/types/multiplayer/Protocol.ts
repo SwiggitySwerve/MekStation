@@ -156,13 +156,17 @@ const DeliveryAckSchema = z.object({
  *
  * Wave 1 supports `Move`, `Stand`, `GoProne`, `ActivateMovementEnhancement`,
  * `TorsoTwist`, `ClearTurretJam`,
- * `ClearWeaponJam`, `SwitchStealthArmor`, `SwitchEquipment`, `UnitOrder`, `Fly`, `Attack`, `HexAttack`, `Strafe`,
+ * `ClearWeaponJam`, `SwitchStealthArmor`, `SwitchEquipment`, `UnitOrder`, `Fly`, `Attack`, `HexAttack`, `Strafe`, `Bomb`,
  * `Physical`,
  * `Pass`, `AdvancePhase`, `Eject`, `Withdraw`, `RequestSpot`, `Concede`.
  * Lobby intents (`OccupySeat`, `LeaveSeat`, `Ready`, `LaunchMatch`) land in Wave 3b and slot in here as additional
  * discriminants.
  */
 const orderHex = z.object({ q: z.number().int(), r: z.number().int() });
+const bombLoad = z.object({
+  he: z.number().int().min(0).max(100),
+  cluster: z.number().int().min(0).max(100),
+});
 export const MoveIntentSchema = z.object({
   kind: z.literal('Move'),
   unitId: z.string().min(1),
@@ -252,6 +256,7 @@ export const FlyIntentSchema = z.object({
         .strict()
         .optional(),
       leaveForGood: z.literal(true).optional(),
+      bombs: bombLoad.strict().optional(),
     })
     .strict(),
 });
@@ -310,6 +315,17 @@ export const StrafeIntentSchema = z.object({
   attackerId: z.string().min(1),
   hexes: z.array(orderHex.strict()).min(1).max(5),
   weaponIds: z.array(z.string().min(1)).min(1),
+});
+
+/** Drop bombs on hexes the aircraft flew over; it fires at nothing else. */
+export const BombIntentSchema = z.object({
+  kind: z.literal('Bomb'),
+  attackerId: z.string().min(1),
+  bombing: z.enum(['dive-bomb', 'altitude-bomb']),
+  drops: z
+    .array(bombLoad.extend({ hex: orderHex.strict() }).strict())
+    .min(1)
+    .max(100),
 });
 
 export const PhysicalIntentSchema = z.object({
@@ -477,6 +493,7 @@ export const IntentPayloadSchema = z.discriminatedUnion('kind', [
   AttackIntentSchema,
   HexAttackIntentSchema,
   StrafeIntentSchema,
+  BombIntentSchema,
   PhysicalIntentSchema,
   RequestSpotIntentSchema,
   AdvancePhaseIntentSchema,

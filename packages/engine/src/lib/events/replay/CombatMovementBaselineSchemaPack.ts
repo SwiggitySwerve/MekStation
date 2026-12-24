@@ -78,6 +78,7 @@ const flownSchema = z
     fuel: finiteInt.optional(),
     exit: z.enum(['return', 'for-good']).optional(),
     entered: z.literal(true).optional(),
+    bombs: z.object({ he: finiteInt, cluster: finiteInt }).strict().optional(),
   })
   .strict();
 

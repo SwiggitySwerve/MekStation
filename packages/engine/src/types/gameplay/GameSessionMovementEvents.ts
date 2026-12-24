@@ -8,6 +8,7 @@ import type {
   IPhysicalDisplacement,
 } from './GameSessionAttackEvents';
 import type { MovementAnimationMode } from './GameSessionCoreTypes';
+import type { IBombLoad } from './GameSessionHexAttackEvents';
 import type {
   Facing,
   IHexCoordinate,
@@ -35,6 +36,8 @@ export interface IFlownMove {
   readonly exit?: 'return' | 'for-good';
   /** It came back onto the map at `from`. */
   readonly entered?: true;
+  /** The bombs it was loaded with, on its first flight only. */
+  readonly bombs?: IBombLoad;
 }
 
 /**

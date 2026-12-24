@@ -36,6 +36,7 @@ import {
   type IAttackInvalidPayload,
 } from '@/types/gameplay';
 
+import { BombOrder } from '../BombOrder';
 import { useBattleSurface } from '../compactBattle/BattleSurface';
 import { StrafeOrder } from '../StrafeOrder';
 import { AimControl } from './AimControl';
@@ -181,11 +182,16 @@ export function AttackIntentComposer({
         ? null
         : `No legal assignment in the volley — adjust targets, fire mode or ${turrets?.length ? 'turret' : 'twist'}.`);
 
-  const strafe = <StrafeOrder context={context} disabled={blocked !== null} />;
+  const airOrders = (
+    <>
+      <StrafeOrder context={context} disabled={blocked !== null} />
+      <BombOrder context={context} disabled={blocked !== null} />
+    </>
+  );
   if (compact && unit)
     return (
       <>
-        {strafe}
+        {airOrders}
         <CompactShooting
           context={context}
           unit={unit}
@@ -238,7 +244,7 @@ export function AttackIntentComposer({
                 className={`border-tactical-border bg-tactical-surface text-tactical-text min-h-11 rounded border px-1 text-xs lg:pointer-fine:min-h-7 ${FOCUS_RING}`}
               />
             )}
-            {strafe}
+            {airOrders}
             <div className="ml-auto max-w-full min-w-0">
               {turrets ? (
                 turrets.map((turret) => (

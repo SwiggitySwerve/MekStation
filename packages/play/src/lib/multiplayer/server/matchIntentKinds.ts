@@ -27,6 +27,7 @@ export const MATCH_INTENT_KINDS = {
   Attack: { route: 'engine' },
   HexAttack: { route: 'engine' },
   Strafe: { route: 'engine' },
+  Bomb: { route: 'engine' },
   Physical: { route: 'engine' },
   RequestSpot: { route: 'engine' },
   Pass: { route: 'engine' },

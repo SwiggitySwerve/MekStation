@@ -446,6 +446,7 @@ export const GAME_INTENT_TYPES = [
   'declareAttack',
   'declareHexAttack',
   'strafe',
+  'bomb',
   'declarePhysical',
   'requestSpot',
   'confirmHeat',

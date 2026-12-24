@@ -2,6 +2,7 @@ import {
   GameEventType,
   type IAMSInterceptionPayload,
   type IAmmoConsumedPayload,
+  type IHexAttackDeclaredPayload,
   type IHexAttackResolvedPayload,
   type IAttackDeclaredPayload,
   type IAttackResolvedPayload,
@@ -117,6 +118,11 @@ import {
   applyGroundObjectPickedUp,
 } from './groundObjects';
 import {
+  applyHexAttackDeclared,
+  applyHexAttackResolved,
+  applyShotsFired,
+} from './hexAttackState';
+import {
   applyGameCreated,
   applyGameEnded,
   applyGameStarted,
@@ -178,45 +184,6 @@ function applyAttackResolvedEdgeSpend(
       },
     },
   };
-}
-
-/** The attacker's fired weapons, one entry per shot the event reports. */
-function applyShotsFired(
-  state: IGameState,
-  {
-    attackerId,
-    weaponId,
-    shotsFired,
-  }: Pick<IAttackResolvedPayload, 'attackerId' | 'weaponId' | 'shotsFired'>,
-): IGameState {
-  const attacker = state.units[attackerId];
-  if (shotsFired === undefined || !attacker) return state;
-
-  return {
-    ...state,
-    units: {
-      ...state.units,
-      [attackerId]: {
-        ...attacker,
-        weaponsFiredThisTurn: [
-          ...(attacker.weaponsFiredThisTurn ?? []),
-          ...Array.from({ length: shotsFired }, () => weaponId),
-        ],
-      },
-    },
-  };
-}
-
-/** A shot at a hex marks its weapon fired and spends a charged capacitor. */
-function applyHexAttackResolved(
-  state: IGameState,
-  { attackerId, weaponId, shotsFired }: IHexAttackResolvedPayload,
-): IGameState {
-  return spendPpcCharge(
-    applyShotsFired(state, { attackerId, weaponId, shotsFired }),
-    attackerId,
-    weaponId,
-  );
 }
 
 function applyAttackResolved(
@@ -299,8 +266,9 @@ const EVENT_HANDLERS: Partial<Record<GameEventType, EventHandler>> = {
   ),
   [GameEventType.VTOLCrashCheck]:
     withPayload<IVTOLCrashCheckPayload>(applyVTOLCrashCheck),
-  // The declaration changes nothing: the lock that follows it does.
-  [GameEventType.HexAttackDeclared]: (state) => state,
+  [GameEventType.HexAttackDeclared]: withPayload<IHexAttackDeclaredPayload>(
+    applyHexAttackDeclared,
+  ),
   [GameEventType.HexAttackResolved]: withPayload<IHexAttackResolvedPayload>(
     applyHexAttackResolved,
   ),

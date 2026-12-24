@@ -119,6 +119,20 @@ export function useServerOrders(
           weaponIds: [...weaponIds],
         });
       },
+      commitBombing: ({ attackerId, bombing, drops }) => {
+        if (attackerId !== actor || state.phase !== GamePhase.WeaponAttack)
+          return;
+        send({
+          kind: 'Bomb',
+          attackerId,
+          bombing,
+          drops: drops.map(({ hex: { q, r }, he, cluster }) => ({
+            hex: { q, r },
+            he,
+            cluster,
+          })),
+        });
+      },
     });
   }, [store, session, actor, send, weaponsOf]);
   return store;

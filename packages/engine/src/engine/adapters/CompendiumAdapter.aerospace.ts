@@ -45,6 +45,23 @@ import {
   aerospaceMountArc,
 } from './CompendiumAdapter.weapons';
 
+/**
+ * Bombs the design can be loaded with: one for each 5 tons of a fighter, one
+ * for each hardpoint of a support aircraft (AeroSpaceFighter.java:57,
+ * FixedWingSupport.java:304, MegaMek 48fcb2f64). A small craft carries none.
+ */
+function bombPlaces(
+  { equipment, subType }: ReturnType<typeof UnitContract.parse>,
+  unitType: UnitType,
+  tonnage: number,
+): number {
+  if (unitType === UnitType.SMALL_CRAFT) return 0;
+  return subType === 'FixedWingSupport'
+    ? (equipment ?? []).filter(({ id }) => id === 'external-stores-hardpoint')
+        .length
+    : Math.round(tonnage / 5);
+}
+
 export function tryAdaptAerospaceUnit(
   fullUnit: IFullUnit,
   options: IAdaptUnitOptions,
@@ -107,6 +124,7 @@ export function tryAdaptAerospaceUnit(
     aft: armor.aft,
   };
   const heatSinks = hydrateHeatSinksFromFullUnit(fullUnit);
+  const bombCapacity = bombPlaces(definition, unitType, tonnage);
   const aerospaceInit = {
     maxSI,
     armorByArc,
@@ -127,6 +145,7 @@ export function tryAdaptAerospaceUnit(
     ...(/spheroid/i.test(definition.motionType ?? '')
       ? { spheroid: true as const }
       : {}),
+    ...(bombCapacity ? { bombCapacity } : {}),
   };
   const source = {
     ...definition,

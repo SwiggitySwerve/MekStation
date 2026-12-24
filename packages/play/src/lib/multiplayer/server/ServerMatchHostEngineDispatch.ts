@@ -161,6 +161,10 @@ const ENGINE_INTENT_HANDLERS: EngineIntentHandlers = {
     assertDeclarationOpen(session, intent.attackerId);
     session.strafe(intent);
   },
+  Bomb: (session, intent) => {
+    assertDeclarationOpen(session, intent.attackerId);
+    session.bomb(intent);
+  },
   Physical: (session, intent) => {
     assertDeclarationOpen(session, intent.attackerId);
     const before = session.getSession();

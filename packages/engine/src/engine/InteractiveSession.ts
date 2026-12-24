@@ -26,6 +26,7 @@ import type {
   WeaponFireMode,
 } from '@/types/gameplay/IndirectFireInterfaces';
 import type { IAircraftOrders } from '@/utils/gameplay/aerospace/flightState';
+import type { IBombOrder } from '@/utils/gameplay/bombAttack';
 import type { D6Roller } from '@/utils/gameplay/diceTypes';
 import type { IHexAttackOrder } from '@/utils/gameplay/hexAttack';
 import type {
@@ -111,7 +112,10 @@ import {
   type ApplyMovementArgs,
   type IInteractiveSessionPhysicalAttackOptions,
 } from './InteractiveSession.commands';
-import { applyInteractiveSessionHexAttackCommand } from './InteractiveSession.hexAttack';
+import {
+  applyInteractiveSessionBombing,
+  applyInteractiveSessionHexAttackCommand,
+} from './InteractiveSession.hexAttack';
 import {
   getInteractiveSessionHost,
   requireHostMatchLog,
@@ -912,6 +916,12 @@ export class InteractiveSession
   strafe = (order: IStrafeOrder): void => {
     this.assertActiveForAction();
     applyInteractiveSessionStrafe(this.runtimeContext, order);
+  };
+
+  /** Drop bombs on hexes the aircraft flew over; refusals throw. */
+  bomb = (order: IBombOrder): void => {
+    this.assertActiveForAction();
+    applyInteractiveSessionBombing(this.runtimeContext, order);
   };
 
   applyPhysicalAttack = (

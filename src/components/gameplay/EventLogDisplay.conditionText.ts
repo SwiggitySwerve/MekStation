@@ -76,6 +76,7 @@ import {
   vibrobladeOrderArm,
 } from '@/types/gameplay/GameSessionStatusEvents';
 import { plural } from '@/utils/formatting/plural';
+import { isBombing } from '@/utils/gameplay/aerospace/bombs';
 import {
   isMountOrder,
   mountOrderText,
@@ -104,6 +105,15 @@ function lightingText({
   if (!hit || ignitionNumber === undefined) return '';
   const lit = (ignitionRoll ?? ignitionNumber) >= ignitionNumber;
   return `, ${lit ? 'set it on fire' : 'no fire'}${ignitionRoll === undefined ? '' : rollComparison(ignitionRoll, ignitionNumber)}`;
+}
+
+/** What became of one bomb of a run. */
+function bombText(p: IHexAttackResolvedPayload): string {
+  const hex = `${p.hex.q},${p.hex.r}`;
+  const fell = p.landed
+    ? `fell at ${p.landed.q},${p.landed.r}`
+    : 'fell off the map';
+  return `${p.weaponName} ${p.hit ? `hit ${hex}` : `missed ${hex} and ${fell}`}${rollComparison(p.roll, p.toHitNumber)}`;
 }
 
 type UnitName = (unitId: string) => string;
@@ -318,17 +328,21 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
   [GameEventType.HexAttackDeclared]: condition<IHexAttackDeclaredPayload>(
     'Shooting at a hex',
     (p, name) =>
-      p.targetKind === 'ignite'
-        ? `${name(p.attackerId)} shoots to light ${p.hex.q},${p.hex.r}`
-        : `${name(p.attackerId)} shoots at the ${p.targetKind} at ${p.hex.q},${p.hex.r}`,
+      isBombing(p.targetKind)
+        ? `${name(p.attackerId)} bombs ${p.hex.q},${p.hex.r}`
+        : p.targetKind === 'ignite'
+          ? `${name(p.attackerId)} shoots to light ${p.hex.q},${p.hex.r}`
+          : `${name(p.attackerId)} shoots at the ${p.targetKind} at ${p.hex.q},${p.hex.r}`,
     'attackerId',
   ),
   [GameEventType.HexAttackResolved]: condition<IHexAttackResolvedPayload>(
     'Shot at a hex',
     (p, name) =>
-      p.targetKind === 'ignite'
-        ? `${name(p.attackerId)}: ${p.weaponName} ${p.hit ? 'hit' : 'missed'} ${p.hex.q},${p.hex.r}${rollComparison(p.roll, p.toHitNumber)}${lightingText(p)}`
-        : `${name(p.attackerId)}: ${p.weaponName} ${p.hit ? `hit the ${p.targetKind} at ${p.hex.q},${p.hex.r} for ${p.damage}` : `missed the ${p.targetKind} at ${p.hex.q},${p.hex.r}`}${rollComparison(p.roll, p.toHitNumber)}`,
+      isBombing(p.targetKind)
+        ? `${name(p.attackerId)}: ${bombText(p)}`
+        : p.targetKind === 'ignite'
+          ? `${name(p.attackerId)}: ${p.weaponName} ${p.hit ? 'hit' : 'missed'} ${p.hex.q},${p.hex.r}${rollComparison(p.roll, p.toHitNumber)}${lightingText(p)}`
+          : `${name(p.attackerId)}: ${p.weaponName} ${p.hit ? `hit the ${p.targetKind} at ${p.hex.q},${p.hex.r} for ${p.damage}` : `missed the ${p.targetKind} at ${p.hex.q},${p.hex.r}`}${rollComparison(p.roll, p.toHitNumber)}`,
     'attackerId',
   ),
   [GameEventType.SpottingDeclared]: condition<ISpottingDeclaredPayload>(

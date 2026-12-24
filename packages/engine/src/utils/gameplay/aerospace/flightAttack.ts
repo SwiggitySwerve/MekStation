@@ -321,7 +321,11 @@ function flightModifierLines(
   const { state } = target.combatState;
   if (strikes) {
     if (own?.altitude === 1) lines.push(['low altitude', 2]);
-    if (state.flight?.struck !== undefined || state.flight?.strafing)
+    if (
+      state.flight?.struck !== undefined ||
+      state.flight?.strafing ||
+      state.flight?.bombed
+    )
       lines.push(['target attacked the ground', -3]);
   } else if (state.altitude === 1 && attacker.position && state.flight) {
     // ComputeTargetToHitMods.java:277-284.
@@ -401,23 +405,24 @@ export function withStrike(
 }
 
 /**
- * A strike costs one altitude, taken when the weapon phase ends
- * (TWGameManager.java:10494, 10600).
+ * A strike costs one altitude and a bombing dive two, taken when the weapon
+ * phase ends (WeaponAttackAction.java:312-327, TWGameManager.java:10600).
  */
 export function afterStrike<T extends Pick<IUnitGameState, 'combatState'>>(
   unit: T,
 ): T {
   const flown = flightOf(unit);
-  if (!flown || flown.flight.struck === undefined || flown.flight.pulledUp)
-    return unit;
+  if (!flown || flown.flight.pulledUp) return unit;
   const { state, flight } = flown;
+  const dived = flight.bombed === 'dive-bomb';
+  if (!dived && flight.struck === undefined) return unit;
   return {
     ...unit,
     combatState: {
       kind: 'aero' as const,
       state: {
         ...state,
-        altitude: state.altitude - 1,
+        altitude: state.altitude - (dived ? 2 : 1),
         flight: { ...flight, pulledUp: true as const },
       },
     },

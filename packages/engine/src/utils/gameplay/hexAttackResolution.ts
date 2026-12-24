@@ -3,6 +3,7 @@
  * Without such a declaration nothing is rolled or appended.
  */
 import type {
+  HexTargetKind,
   IGameSession,
   IHexAttackDeclaredPayload,
   IHexGrid,
@@ -13,9 +14,11 @@ import type {
 import { GameEventType, GamePhase } from '@/types/gameplay';
 import { entryAt } from '@/utils/indexed';
 
+import { isBombing } from './aerospace/bombs';
 import { isApolloGuided } from './apolloGuidance';
 import { ammoFeedFault, explodeOnTwo } from './attackRollExplosion';
 import { jamOnAttackRoll, recordWeaponJam } from './autocannonJam';
+import { resolveBomb } from './bombAttack';
 import {
   clusterRackSize,
   missSpendsAmmoAndHeat,
@@ -118,7 +121,7 @@ function hexShotDamage(input: {
 /** One weapon of one declaration. */
 function resolveHexShot(
   start: IGameSession,
-  declared: IHexAttackDeclaredPayload,
+  declared: IHexAttackDeclaredPayload & { readonly targetKind: HexTargetKind },
   shot: IWeaponAttackData,
   diceRoller: DiceRoller,
   grid: IHexGrid | undefined,
@@ -299,8 +302,24 @@ export function resolveHexAttacks(
     )
     .reduce((board, event) => {
       const declared = event.payload as IHexAttackDeclaredPayload;
+      const { targetKind } = declared;
       return declared.weaponAttacks.reduce(
-        (next, shot) => resolveHexShot(next, declared, shot, diceRoller, grid),
+        (next, shot) =>
+          isBombing(targetKind)
+            ? resolveBomb(
+                next,
+                { ...declared, targetKind },
+                shot,
+                diceRoller,
+                grid,
+              )
+            : resolveHexShot(
+                next,
+                { ...declared, targetKind },
+                shot,
+                diceRoller,
+                grid,
+              ),
         board,
       );
     }, session);

@@ -12,6 +12,7 @@ import {
   AdvancePhaseIntentSchema,
   AttackIntentSchema,
   HexAttackIntentSchema,
+  BombIntentSchema,
   StrafeIntentSchema,
   ClearTurretJamIntentSchema,
   ClearWeaponJamIntentSchema,
@@ -52,6 +53,7 @@ export const campaignActionSchema = z.discriminatedUnion('kind', [
   AttackIntentSchema.strict(),
   HexAttackIntentSchema.strict(),
   StrafeIntentSchema.strict(),
+  BombIntentSchema.strict(),
   PhysicalIntentSchema.strict(),
   RequestSpotIntentSchema.strict(),
   AdvancePhaseIntentSchema.strict(),
@@ -121,7 +123,8 @@ export function parseCampaignAction(
   if (
     ((action.kind === 'Attack' ||
       action.kind === 'HexAttack' ||
-      action.kind === 'Strafe') &&
+      action.kind === 'Strafe' ||
+      action.kind === 'Bomb') &&
       phase !== GamePhase.WeaponAttack) ||
     ((action.kind === 'Move' || action.kind === 'Fly') &&
       phase !== GamePhase.Movement) ||

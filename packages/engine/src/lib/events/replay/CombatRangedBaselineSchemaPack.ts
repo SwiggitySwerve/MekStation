@@ -286,7 +286,13 @@ const COMBAT_RANGED_PAYLOAD_SCHEMAS = {
     .object({
       attackerId: z.string(),
       hex: hexCoordinateSchema,
-      targetKind: z.enum(['woods', 'building', 'ignite']),
+      targetKind: z.enum([
+        'woods',
+        'building',
+        'ignite',
+        'dive-bomb',
+        'altitude-bomb',
+      ]),
       range: finiteNumber,
       weaponAttacks: z.array(weaponAttackDataSchema),
     })
@@ -295,7 +301,13 @@ const COMBAT_RANGED_PAYLOAD_SCHEMAS = {
     .object({
       attackerId: z.string(),
       hex: hexCoordinateSchema,
-      targetKind: z.enum(['woods', 'building', 'ignite']),
+      targetKind: z.enum([
+        'woods',
+        'building',
+        'ignite',
+        'dive-bomb',
+        'altitude-bomb',
+      ]),
       weaponId: z.string(),
       weaponName: z.string(),
       roll: finiteNumber,
@@ -306,6 +318,7 @@ const COMBAT_RANGED_PAYLOAD_SCHEMAS = {
       shotsFired: finiteNumber,
       ignitionRoll: finiteNumber.optional(),
       ignitionNumber: finiteNumber.optional(),
+      landed: hexCoordinateSchema.optional(),
     })
     .strict(),
   [GameEventType.SpottingDeclared]: z

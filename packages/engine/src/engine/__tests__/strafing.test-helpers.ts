@@ -1,5 +1,5 @@
-/** A fighter over a ground battle, for the rules and the screen of strafing. */
-import type { IGameSession, IHexCoordinate } from '@/types/gameplay';
+/** A fighter over a ground battle, for the rules and the screens of strafing and bombing. */
+import type { IBombLoad, IGameSession, IHexCoordinate } from '@/types/gameplay';
 
 import { GamePhase, GameSide } from '@/types/gameplay';
 import { stampFoldRevision } from '@/utils/gameplay/gameState/foldRevision';
@@ -45,6 +45,11 @@ export function overflown(
     friend: { q: 0, r: -2 },
     far: { q: 0, r: -7 },
   },
+  extras: {
+    readonly bombs?: IBombLoad;
+    /** Another unit in place of the foe's 'Mech. */
+    readonly foe?: string;
+  } = {},
 ): InteractiveSession {
   const session = new GameEngine({
     seed: 5,
@@ -53,7 +58,7 @@ export function overflown(
   }).createInteractiveSession(
     [fighter, adapted(MECH, GameSide.Player, 'friend')],
     [
-      adapted(MECH, GameSide.Opponent, 'foe'),
+      adapted(extras.foe ?? MECH, GameSide.Opponent, 'foe'),
       adapted(MECH, GameSide.Opponent, 'far'),
     ],
     [
@@ -71,7 +76,12 @@ export function overflown(
   };
   reach(GamePhase.Movement);
   place(session, { fighter: { q: 0, r: 8 }, ...places });
-  session.fly('fighter', { velocity: 1, altitude, turns: [] });
+  session.fly('fighter', {
+    velocity: 1,
+    altitude,
+    turns: [],
+    ...(extras.bombs ? { bombs: extras.bombs } : {}),
+  });
   reach(GamePhase.WeaponAttack);
   return session;
 }

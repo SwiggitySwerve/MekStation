@@ -4,6 +4,7 @@
  */
 import type {
   Facing,
+  IBombLoad,
   IHexCoordinate,
   IHexGrid,
   IMovementDeclaredPayload,
@@ -19,6 +20,7 @@ import type { FlightExit, IAerospaceCombatState } from './state';
 import { isRepresentedAerospaceAirborne } from '../combatAirborne';
 import { isInBounds } from '../hexGrid';
 import { hexEquals, hexNeighbor } from '../hexMath';
+import { bombCount, loadBlockedReason, withBombs } from './bombs';
 import {
   flyPath,
   roundsUntilReturn,
@@ -39,6 +41,8 @@ export interface IAircraftOrders extends IFlightOrders {
   };
   /** Fly over the edge for good. By default an aircraft comes back. */
   readonly leaveForGood?: true;
+  /** The bombs to load it with; its first flight only. */
+  readonly bombs?: IBombLoad;
 }
 
 type Aircraft = Pick<
@@ -133,16 +137,19 @@ const refused = (reason: string): FlightResult => ({ ok: false, reason });
 
 /** Fly the unit by `orders`, or say why it cannot. */
 export function planFlight(
-  unit: IUnitGameState,
+  parked: IUnitGameState,
   orders: IAircraftOrders,
   grid: IHexGrid,
 ): FlightResult {
+  const { bombs, entry } = orders;
+  const overload = bombs && loadBlockedReason(parked, bombs);
+  if (overload) return refused(overload);
+  const unit = withBombs(parked, bombs);
   const state = aeroState(unit);
   if (!state || !isInFlight(unit)) return refused('Only an aircraft flies');
   if (unit.shutdown) return refused('It is shut down');
   if (!unit.pilotConscious) return refused('The pilot is unconscious');
   if (state.outOfControl) return refused('It is out of control');
-  const { entry } = orders;
   if (state.offMap) {
     if (!state.returning)
       return refused(`It is back in turn ${state.offMapReturnTurn}`);
@@ -190,7 +197,7 @@ export function straightOnOrders(
 /** A flight as the move's event records it. */
 export function flightRecord(
   flight: IFlight,
-  { entry, leaveForGood }: IAircraftOrders,
+  { bombs, entry, leaveForGood }: IAircraftOrders,
 ): NonNullable<IMovementDeclaredPayload['flight']> {
   return {
     velocity: flight.velocity,
@@ -204,6 +211,7 @@ export function flightRecord(
       ? { exit: leaveForGood ? ('for-good' as const) : ('return' as const) }
       : {}),
     ...(entry ? { entered: true as const } : {}),
+    ...(bombs && bombCount(bombs) > 0 ? { bombs } : {}),
   };
 }
 
@@ -226,6 +234,7 @@ export function flownCombatState(
         nextVelocity: flight.velocity,
         fuelRemaining: Math.max(0, state.fuelRemaining - (flight.fuel ?? 0)),
         ...(flight.entered ? { offMap: false, offMapReturnTurn: -1 } : {}),
+        ...(flight.bombs ? { bombs: flight.bombs } : {}),
         flight: {
           path: payload.path ?? [unit.position],
           facings: flight.facings,

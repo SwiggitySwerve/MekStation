@@ -525,6 +525,8 @@ export interface IGameUnit {
     readonly dogfightWith?: string;
     /** A small craft that hovers instead of flying forwards. */
     readonly spheroid?: true;
+    /** Bombs it can be loaded with; absent for none. */
+    readonly bombCapacity?: number;
   };
   readonly infantryInit?: import('@/types/unit/PersonnelInterfaces').IInfantry;
   readonly protoMechInit?: {

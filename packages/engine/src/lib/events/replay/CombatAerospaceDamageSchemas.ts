@@ -75,6 +75,7 @@ export const flightStateSchema = z
     struck: z.string().optional(),
     pulledUp: z.literal(true).optional(),
     strafing: z.object({ terrain: count }).strict().optional(),
+    bombed: z.enum(['dive-bomb', 'altitude-bomb']).optional(),
   })
   .strict();
 
@@ -88,6 +89,8 @@ export const aerospaceCombatStateSchema = z
     heatSinks: amount,
     fuelRemaining: amount,
     fuelRate: z.union([z.literal(1), z.literal(0.5)]).optional(),
+    bombCapacity: count.optional(),
+    bombs: z.object({ he: count, cluster: count }).strict().optional(),
     controlRollsFailed: count,
     outOfControl: z.boolean().optional(),
     thrustPenalty: count,

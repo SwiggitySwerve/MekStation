@@ -26,8 +26,7 @@ import { coordToKey } from '@/utils/gameplay/hexMath';
 import { hasGunneryAptitude } from '@/utils/gameplay/naturalAptitude';
 import { getTwoD6HitProbability } from '@/utils/gameplay/toHit/forecast';
 
-import { BattleOutlet } from './compactBattle/BattleSurface';
-import { MapMenuOrders } from './compactBattle/MapMenu';
+import { BoardOrder } from './BoardOrder';
 
 function StrafeDialog({
   battle,
@@ -198,7 +197,6 @@ export function StrafeOrder({
   readonly context: IAttackComposerContext;
   readonly disabled: boolean;
 }): React.ReactElement | null {
-  const [open, setOpen] = useState(false);
   const battle = useMemo(
     () => session && grid && attackerId && { session, grid, attackerId },
     [session, grid, attackerId],
@@ -206,25 +204,13 @@ export function StrafeOrder({
   const runs = useMemo(() => (battle ? worthwhileRuns(battle) : []), [battle]);
   if (!battle || runs.length === 0) return null;
   return (
-    <>
-      {/* On the board it stands with the orders of the unit's own gear. */}
-      <BattleOutlet into="systems">
-        <Button type="button" disabled={disabled} onClick={() => setOpen(true)}>
-          Strafe
-        </Button>
-      </BattleOutlet>
-      {!disabled && (
-        <MapMenuOrders
-          items={[{ id: 'strafe', label: 'Strafe', run: () => setOpen(true) }]}
-        />
+    <BoardOrder
+      id="strafe"
+      label="Strafe"
+      disabled={disabled}
+      dialog={(onClose) => (
+        <StrafeDialog battle={battle} runs={runs} onClose={onClose} />
       )}
-      {open && !disabled && (
-        <StrafeDialog
-          battle={battle}
-          runs={runs}
-          onClose={() => setOpen(false)}
-        />
-      )}
-    </>
+    />
   );
 }

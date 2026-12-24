@@ -8,6 +8,7 @@ import type {
   IEquipmentSwitchedPayload,
   IGameEvent,
   IHexAttackDeclaredPayload,
+  BombingKind,
   HexTargetKind,
   IHexAttackResolvedPayload,
   IHexCoordinate,
@@ -29,6 +30,7 @@ import {
   vibrobladeOrderArm,
 } from '@/types/gameplay/GameSessionStatusEvents';
 import { plural } from '@/utils/formatting/plural';
+import { isBombing } from '@/utils/gameplay/aerospace/bombs';
 import { isMountOrder } from '@/utils/gameplay/directionalTorsoMounts';
 
 import type { IReplayLogRow, IReplayLogUnit } from './replayLogRows';
@@ -72,6 +74,8 @@ const rolled = (roll: number, target?: number): string =>
   rollComparison(roll, target).trim();
 
 function hexShotResult(p: IHexAttackResolvedPayload): string {
+  if (isBombing(p.targetKind) && !p.hit)
+    return p.landed ? `Fell at ${p.landed.q},${p.landed.r}` : 'Off the Map';
   if (!p.hit) return 'Miss';
   if (p.targetKind !== 'ignite') return `Damage ${p.damage}`;
   const { ignitionNumber, ignitionRoll } = p;
@@ -82,8 +86,14 @@ function hexShotResult(p: IHexAttackResolvedPayload): string {
 }
 
 /** The ground a shot was aimed at, with its hex. */
-const GROUND_NAME = { woods: 'Woods', building: 'Building', ignite: 'Hex' };
-const ground = (kind: HexTargetKind, hex: IHexCoordinate) => ({
+const GROUND_NAME = {
+  woods: 'Woods',
+  building: 'Building',
+  ignite: 'Hex',
+  'dive-bomb': 'Hex',
+  'altitude-bomb': 'Hex',
+};
+const ground = (kind: HexTargetKind | BombingKind, hex: IHexCoordinate) => ({
   name: `${GROUND_NAME[kind]} ${hex.q},${hex.r}`,
 });
 
@@ -171,7 +181,7 @@ function buildRow(
       return {
         icon: 'attack',
         actor: unit(p.attackerId),
-        text: `Aimed ${plural(p.weaponAttacks.length, 'weapon')}`,
+        text: `Aimed ${plural(p.weaponAttacks.length, isBombing(p.targetKind) ? 'bomb' : 'weapon')}`,
         target: ground(p.targetKind, p.hex),
       };
     }

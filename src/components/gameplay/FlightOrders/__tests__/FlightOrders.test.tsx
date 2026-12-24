@@ -75,6 +75,28 @@ describe('FlightOrders', () => {
     );
   });
 
+  it('loads bombs before the first flight, which cost thrust', () => {
+    const { fly } = open({ bombCapacity: 2, flight: undefined });
+    expect(screen.getByTestId('flight-summary')).toHaveTextContent('of 6 safe');
+    press('Increase HE Bombs');
+    press('Increase Cluster Bombs');
+    expect(screen.getByText(/2 of 2 bombs aboard/)).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Increase HE Bombs' }),
+    ).toBeDisabled();
+    expect(screen.getByTestId('flight-summary')).toHaveTextContent('of 5 safe');
+    press('Fly');
+    expect(fly).toHaveBeenCalledWith(
+      'fighter',
+      expect.objectContaining({ bombs: { he: 1, cluster: 1 } }),
+    );
+  });
+
+  it('offers no bombs to an aircraft that has flown', () => {
+    open();
+    expect(screen.queryByText('HE Bombs')).toBeNull();
+  });
+
   it('offers leaving for good only to a flight that leaves the map', () => {
     const { fly } = open();
     expect(screen.queryByRole('switch')).toBeNull();
