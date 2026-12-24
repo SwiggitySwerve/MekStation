@@ -130,7 +130,7 @@ Adjacent units that survived shooting can fight if they did not attack in early 
 
 ## Multiplayer
 
-**Multiplayer** at `/multiplayer` creates or joins a match with a room code. Hosted matches and co-op campaigns are previews and may stop or lose results. Peer-to-peer lobbies cannot connect at present. See [GM Two-Player Campaign](./gm-two-player-campaign.md) for details.
+**Multiplayer** at `/multiplayer` creates or joins a match with a room code. Hosted matches and co-op campaigns are previews and may stop or lose results. Peer-to-peer lobbies cannot connect at present. A friend on another computer at home can join one battle: in the lobby the host chooses **Let a Friend Join** and reads out the address and the code. **Turn Off** ends it. See [GM Two-Player Campaign](./gm-two-player-campaign.md) for details.
 
 ### A Hosted Match
 
