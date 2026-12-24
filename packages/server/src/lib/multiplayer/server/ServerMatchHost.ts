@@ -167,6 +167,7 @@ import {
   deriveMatchJournalAuthorityStartedHead,
   type IMatchJournalAuthorityStartedHead,
 } from './matchJournalAuthorityStartedDerived';
+import { digestRecordedState } from './matchRecord';
 import { proveRewoundEffectiveGeneration } from './matchRewoundRollbackGeneration';
 import {
   deriveServerAdaptedUnits,
@@ -1574,13 +1575,34 @@ export class ServerMatchHost {
         return messages;
       // The order may have opened the phase in which units change hands, and
       // so may the opponent's reply.
-      return [
+      const answered = [
         ...messages,
         ...(await this.settleUnitControl()),
         ...(await this.driveOpponent()),
         ...(await this.settleUnitControl()),
       ];
+      this.compareWithRecord();
+      return answered;
     });
+  };
+
+  /**
+   * The game in memory must stand where its record says it does. The record
+   * leads: a restart plays the match from there, so a difference is reported
+   * and the match goes on.
+   */
+  private compareWithRecord = (): void => {
+    const recorded = this.store.readMatchRecordState?.(this.matchId);
+    const { events, currentState } = this.session.getSession();
+    if (
+      !recorded ||
+      events[events.length - 1]?.sequence !== recorded.sequence ||
+      digestRecordedState(currentState) === recorded.stateDigest
+    )
+      return;
+    logger.error(
+      `[ServerMatchHost ${this.matchId}] the running game differs from its record after entry ${recorded.sequence}`,
+    );
   };
 
   publishHostCommandResult = async (

@@ -297,6 +297,33 @@ async function matchesToRecover(
 }
 
 /**
+ * What is wrong with a match's signed record, or null. Another state than the
+ * recorded one is no damage: a newer build may keep more about a unit. It is
+ * reported and the match goes on.
+ */
+function recordDamage(
+  store: IMatchStore,
+  matchId: string,
+): Pick<IMatchRecoveryBlock, 'reason' | 'evidence'> | null {
+  const record = store.checkMatchRecord?.(matchId);
+  if (record?.kind === 'broken') {
+    logger.error(
+      `[MatchRecovery] the record of match ${matchId} is damaged: ${record.message}`,
+    );
+    return {
+      reason: record.problem === 'missing' ? 'sequence-gap' : 'broken-lineage',
+      evidence: [record.message],
+    };
+  }
+  if (record?.kind === 'intact' && record.stateDiffersAt !== null) {
+    logger.warn(
+      `[MatchRecovery] match ${matchId}, recorded by ${record.header.appVersion}, reaches another state in this build after entry ${record.stateDiffersAt}`,
+    );
+  }
+  return null;
+}
+
+/**
  * Recover every `active` match in the durable store. For each match,
  * the event log is replayed into an `InteractiveSession` and a
  * `ServerMatchHost` is re-instantiated via `ServerMatchHost.recover`.
@@ -346,6 +373,19 @@ export async function recoverActiveMatches(
     // runtime co-op rebuild, where a fresh registration must stay.
     if (matchId === undefined) await releaseLeftoverSpectators(store, meta);
     try {
+      const damage = recordDamage(store, meta.matchId);
+      if (damage !== null) {
+        failed.push(meta.matchId);
+        blocked.push({ matchId: meta.matchId, ...damage });
+        if (quarantine !== undefined) {
+          quarantineAuthorityCorruption(
+            quarantine,
+            { authorityType: 'match', authorityId: meta.matchId },
+            { kind: 'blocked', ...damage },
+          );
+        }
+        continue;
+      }
       // A committed rewind leaves a non-root effective branch. Fold
       // that path here — the store log is still the untruncated line.
       const rewound = await tryFoldActivatedRewindBranch(store, meta.matchId);

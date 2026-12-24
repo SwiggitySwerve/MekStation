@@ -13,6 +13,7 @@ import path from 'node:path';
 import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 
 import { DurableMatchStore } from '@/lib/multiplayer/server/DurableMatchStore';
+import { MATCH_STORE_USER_VERSION } from '@/lib/multiplayer/server/DurableMatchStore.supersede';
 import { _resetDefaultMatchStore } from '@/lib/multiplayer/server/getDefaultMatchStore';
 import {
   _resetMatchHostRegistry,
@@ -33,6 +34,8 @@ jest.mock('@/lib/multiplayer/server/auth', () => ({
     token: {},
   }),
 }));
+
+const NEWER = MATCH_STORE_USER_VERSION + 1;
 
 const MESSAGE =
   /saved by a newer version of MekStation[\s\S]*Update MekStation[\s\S]*Nothing was changed/;
@@ -146,7 +149,7 @@ describe('match database newer than the app', () => {
 
   it('refuses a newer file and adds or changes nothing beside it', async () => {
     await seed(dbPath);
-    setUserVersion(dbPath, 2);
+    setUserVersion(dbPath, NEWER);
     const before = snapshot(dir);
 
     expect(() => new DurableMatchStore({ path: dbPath })).toThrow(
@@ -159,7 +162,7 @@ describe('match database newer than the app', () => {
     await seed(dbPath);
     // Copy the files while a writer holds them: what a crash leaves behind.
     const writer = new Database(dbPath);
-    writer.pragma('user_version = 2');
+    writer.pragma(`user_version = ${NEWER}`);
     const crashed = path.join(dir, 'crashed');
     fs.mkdirSync(crashed);
     for (const suffix of ['', '-wal', '-shm']) {
@@ -182,8 +185,8 @@ describe('match database newer than the app', () => {
     expect(files()).toEqual(before);
   });
 
-  it.each([0, 1])(
-    'opens a file recording version %i with its matches and stamps it 1',
+  it.each([0, 1, 2])(
+    'opens a file recording version %i with its matches and stamps it 2',
     async (version) => {
       await seed(dbPath);
       setUserVersion(dbPath, version);
@@ -193,13 +196,13 @@ describe('match database newer than the app', () => {
         matchId: 'm-kept',
       });
       store.close();
-      expect(userVersion(dbPath)).toBe(1);
+      expect(userVersion(dbPath)).toBe(2);
     },
   );
 
   it('answers listing, creating and joining with the message', async () => {
     await seed(dbPath);
-    setUserVersion(dbPath, 2);
+    setUserVersion(dbPath, NEWER);
     const before = snapshot(dir);
     const mission = {
       config,
@@ -249,7 +252,7 @@ describe('match database newer than the app', () => {
 
   it('hands the message to the server start, which logs it and keeps serving', async () => {
     await seed(dbPath);
-    setUserVersion(dbPath, 2);
+    setUserVersion(dbPath, NEWER);
 
     await expect(bootstrapMultiplayerServer()).rejects.toThrow(MESSAGE);
   });
