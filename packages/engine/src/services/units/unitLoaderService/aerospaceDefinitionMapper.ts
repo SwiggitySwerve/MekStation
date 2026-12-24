@@ -14,13 +14,13 @@ import {
 import { AerospaceLocation } from '@/types/construction/UnitLocation';
 import {
   AerospaceCockpitType,
-  IAerospaceMountedEquipment,
+  type IAerospaceMountedEquipment,
 } from '@/types/unit/AerospaceInterfaces';
 import { aerospaceEditorSchema } from '@/types/unit/AerospaceSerialization';
 import { AerospaceMotionType } from '@/types/unit/BaseUnitInterfaces';
 import {
-  AerospaceState,
-  IAerospaceArmorAllocation,
+  type AerospaceState,
+  type IAerospaceArmorAllocation,
   aerospaceEngineRatingForDesign,
   aerospaceEngineTypeForEngine,
   aerospaceHeatSinkPool,
@@ -142,11 +142,11 @@ function mapEquipment(
   const externalLinks = new Set(
     editor?.mounts.map((mount) => mount.linkedAmmoId),
   );
-  const ids = (definition.equipment ?? []).map((_, index) => {
+  const mountId = (index: number) => {
     let id = `mount-${index}`;
     while (externalLinks.has(id)) id += '-';
     return id;
-  });
+  };
   return (definition.equipment ?? []).map((item, index) => {
     const saved = editor?.mounts[index];
     if (
@@ -157,7 +157,7 @@ function mapEquipment(
     const sourceName = item.name ?? item.id;
     const prefixed = sourceName.startsWith(REAR_PREFIX);
     return {
-      id: ids[index],
+      id: mountId(index),
       equipmentId: !saved && prefixed ? item.id.replace(/^r-/, '') : item.id,
       name:
         saved?.name ??
@@ -169,7 +169,7 @@ function mapEquipment(
             linkedAmmoId:
               saved.linkedAmmoIndex === undefined
                 ? saved.linkedAmmoId
-                : ids[saved.linkedAmmoIndex],
+                : mountId(saved.linkedAmmoIndex),
           }
         : item.isRearMounted || prefixed
           ? { isRearMounted: true }

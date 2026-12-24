@@ -20,6 +20,7 @@ import {
   ScenarioObjectiveType,
 } from '@/types/scenario/ScenarioInterfaces';
 import { coordToKey } from '@/utils/gameplay/hexMath';
+import { itemAt } from '@/utils/indexed';
 
 /**
  * Default consecutive hold turns for a generated Capture scenario.
@@ -150,7 +151,7 @@ function pickSeeded<T>(
   const n = Math.min(count, arr.length);
   for (let i = 0; i < n; i++) {
     const j = i + random.nextInt(arr.length - i);
-    [arr[i], arr[j]] = [arr[j], arr[i]];
+    [arr[i], arr[j]] = [itemAt(arr, j), itemAt(arr, i)];
   }
   return arr.slice(0, n);
 }

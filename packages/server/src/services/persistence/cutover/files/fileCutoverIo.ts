@@ -100,8 +100,8 @@ export async function probeFile(
   const segments = relativePath.split('/');
   let current = path.resolve(root);
   let walked = '';
-  for (let index = 0; index < segments.length; index += 1) {
-    current = path.join(current, segments[index]);
+  for (const [index, segment] of segments.entries()) {
+    current = path.join(current, segment);
     const last = index === segments.length - 1;
     let stat;
     try {

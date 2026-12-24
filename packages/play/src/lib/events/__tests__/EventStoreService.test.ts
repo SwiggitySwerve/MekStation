@@ -2,7 +2,7 @@
  * Tests for Event Store Service
  */
 
-import { EventCategory, IBaseEvent } from '@/types/events';
+import { EventCategory, type IBaseEvent } from '@/types/events';
 import { createEvent, resetSequence } from '@/utils/events/eventFactory';
 
 // Jest globals are available

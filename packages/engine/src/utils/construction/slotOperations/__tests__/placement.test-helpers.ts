@@ -1,6 +1,6 @@
+import type { MechLocation } from '@/types/construction';
 import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
 
-import { MechLocation } from '@/types/construction';
 import { EngineType } from '@/types/construction/EngineType';
 import { GyroType } from '@/types/construction/GyroType';
 import { MechConfiguration } from '@/types/construction/MechConfigurationSystem';

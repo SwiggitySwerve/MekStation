@@ -6,14 +6,15 @@ import {
   roundSupportComponentWeight,
 } from './supportRounding';
 export { ceilSupportWeight } from './supportRounding';
+import type {
+  ISupportVehicle,
+  IVehicleMountedEquipment,
+} from '@/types/unit/VehicleInterfaces';
+
 import { decodeNativeArmorType } from '@/services/conversion/BlkArmorCodes';
 import { decodeBlkVehicleEngine } from '@/services/conversion/blkEngineIdentity';
 import { JAVA_PATCHWORK_ARMOR_CODE } from '@/types/construction/ArmorType';
 import { TechBase } from '@/types/enums/TechBase';
-import {
-  ISupportVehicle,
-  IVehicleMountedEquipment,
-} from '@/types/unit/VehicleInterfaces';
 import { isValidWeight } from '@/utils/physical/weightUtils';
 
 import { constructionAllocation } from '../roundedMass';
@@ -41,9 +42,12 @@ import {
 import { computeSupportTransportWeights } from './supportTransport';
 
 // MegaMek 48fcb2f64a1b TestSupportVehicle.java:90-121 & FixedWingSupport.java:337-345.
-const NAVAL_BASE = [0.12, 0.15, 0.17];
-const RAIL_BASE = [0.15, 0.2, 0.3];
-const BASE: Record<SupportVehicleMotionKind, readonly number[]> = {
+const NAVAL_BASE = [0.12, 0.15, 0.17] as const;
+const RAIL_BASE = [0.15, 0.2, 0.3] as const;
+const BASE: Record<
+  SupportVehicleMotionKind,
+  readonly [number, number, number]
+> = {
   Tracked: [0.13, 0.15, 0.25],
   Wheeled: [0.12, 0.15, 0.18],
   Hover: [0.2, 0.25, 0.3],

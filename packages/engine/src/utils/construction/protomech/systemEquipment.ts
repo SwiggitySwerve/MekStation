@@ -19,6 +19,7 @@
 import type { IProtoMechMountedEquipment } from '@/types/unit/PersonnelInterfaces';
 
 import { ProtoMechLocation } from '@/types/construction/UnitLocation';
+import { itemAt } from '@/utils/indexed';
 
 import {
   isProtoExtendedJumpJet,
@@ -138,8 +139,8 @@ export function setProtoJumpJetEquipment(
   }
   const desired = Math.max(0, Math.trunc(targetJumpMP));
   const jumpIndices: number[] = [];
-  for (let i = 0; i < equipment.length; i += 1) {
-    if (matchesJumpJet(equipment[i])) {
+  for (const [i, mount] of equipment.entries()) {
+    if (matchesJumpJet(mount)) {
       jumpIndices.push(i);
     }
   }
@@ -151,7 +152,7 @@ export function setProtoJumpJetEquipment(
     return equipment.filter((_, index) => !removeIndices.has(index));
   }
   const useExtended = jumpIndices.some((index) =>
-    matchesExtendedJumpJet(equipment[index]),
+    matchesExtendedJumpJet(itemAt(equipment, index)),
   );
   const jetId = useExtended ? PROTO_EXTENDED_JUMP_JET_ID : PROTO_JUMP_JET_ID;
   const usedIds = new Set(equipment.map((mount) => mount.id));

@@ -415,13 +415,6 @@ const defaultMatchLogStorage = new MatchLogStorage();
 
 export const matchLogStorage = defaultMatchLogStorage;
 
-export function appendMatchEvent(
-  matchId: string,
-  event: IGameEvent,
-): Promise<IMatchEventRecord> {
-  return defaultMatchLogStorage.appendEvent(matchId, event);
-}
-
 export function flushMatchLogWrites(): Promise<void> {
   return defaultMatchLogStorage.flushPendingWrites();
 }

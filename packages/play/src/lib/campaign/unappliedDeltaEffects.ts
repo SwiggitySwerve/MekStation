@@ -16,6 +16,7 @@ import {
   legacyCombatStateFlagKey,
   pendingQuarantineKey,
 } from '@/types/campaign/LegacyCombatStateMigration';
+import { itemAt } from '@/utils/indexed';
 
 import type {
   IOutcomeUnitWritePlan,
@@ -61,7 +62,7 @@ function unappliedDeltaRecords(
     sessionUnitId: delta.unitId,
     matchId,
     delta,
-    flag: flags[index],
+    flag: itemAt(flags, index),
   }));
 }
 

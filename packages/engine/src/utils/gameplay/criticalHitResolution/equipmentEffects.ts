@@ -1,6 +1,6 @@
-import { CriticalEffectType, ICriticalEffect } from '@/types/gameplay';
+import { CriticalEffectType, type ICriticalEffect } from '@/types/gameplay';
 
-import {
+import type {
   CriticalHitEvent,
   IComponentDamageState,
   ICriticalSlotEntry,

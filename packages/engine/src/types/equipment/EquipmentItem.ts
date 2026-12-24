@@ -6,9 +6,9 @@ import type { ITemporalEntity } from '@/types/core/ITemporalEntity';
  * browsing, filtering, and lookup purposes.
  */
 
-import { RulesLevel } from '../enums/RulesLevel';
-import { TechBase } from '../enums/TechBase';
-import { EquipmentCategory } from './EquipmentCategory';
+import type { RulesLevel } from '../enums/RulesLevel';
+import type { TechBase } from '../enums/TechBase';
+import type { EquipmentCategory } from './EquipmentCategory';
 
 /**
  * Unified equipment item (for listing/browsing)

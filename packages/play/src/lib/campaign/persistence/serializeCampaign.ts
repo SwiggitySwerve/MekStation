@@ -9,6 +9,8 @@
 
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
+import type { CampaignType } from '@/types/campaign/CampaignType';
+import type { TransactionType } from '@/types/campaign/enums/TransactionType';
 import type { IDailyBattleAuditEntry } from '@/types/campaign/IDailyBattleAuditEntry';
 import type { IFinances } from '@/types/campaign/IFinances';
 import type { ILoan } from '@/types/campaign/Loan';
@@ -20,8 +22,6 @@ import type {
 } from '@/types/campaign/SerializedCampaign';
 import type { Transaction } from '@/types/campaign/Transaction';
 
-import { CampaignType } from '@/types/campaign/CampaignType';
-import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { Money } from '@/types/campaign/Money';
 
 import { normalizeShoppingList } from '../acquisition/shoppingList';

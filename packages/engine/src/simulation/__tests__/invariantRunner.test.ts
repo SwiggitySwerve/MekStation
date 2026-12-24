@@ -3,7 +3,7 @@
  */
 
 import {
-  IGameState,
+  type IGameState,
   GameStatus,
   GamePhase,
   LockState,
@@ -11,8 +11,9 @@ import {
 } from '@/types/gameplay';
 import { Facing, MovementType } from '@/types/gameplay';
 
+import type { IInvariant, IViolation } from '../invariants/types';
+
 import { InvariantRunner } from '../invariants/InvariantRunner';
-import { IInvariant, IViolation } from '../invariants/types';
 
 function createMinimalGameState(): IGameState {
   return {

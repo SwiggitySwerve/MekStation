@@ -1,14 +1,15 @@
 import { mechStructureByLocation } from '@/simulation/runner/UnitHydrationArmor';
 import {
-  CombatLocation,
+  type CombatLocation,
   type CombatLocationValues,
   getFrontCombatLocation,
   isRearCombatLocation,
 } from '@/types/gameplay';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 
+import type { IUnitDamageState, RearArmorLocation } from './types';
+
 import { getRearArmorLocation } from './helpers';
-import { IUnitDamageState, RearArmorLocation } from './types';
 
 export function createDamageState(
   tonnage: number,

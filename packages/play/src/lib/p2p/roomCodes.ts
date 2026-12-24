@@ -36,8 +36,8 @@ export function generateRoomCode(): string {
   if (typeof crypto !== 'undefined' && crypto.getRandomValues) {
     const array = new Uint8Array(length);
     crypto.getRandomValues(array);
-    for (let i = 0; i < length; i++) {
-      code += ROOM_CODE_CHARS[array[i] % ROOM_CODE_CHARS.length];
+    for (const byte of Array.from(array)) {
+      code += ROOM_CODE_CHARS.charAt(byte % ROOM_CODE_CHARS.length);
     }
   } else {
     // Fallback to Math.random

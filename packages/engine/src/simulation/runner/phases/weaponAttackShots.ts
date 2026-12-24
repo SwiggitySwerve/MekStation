@@ -2,13 +2,13 @@ import type { AimedLocation } from '@/types/gameplay/CombatLocationTypes';
 import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution/types';
 
 import {
-  FiringArc,
+  type FiringArc,
   GameEventType,
   GamePhase,
-  IGameEvent,
-  IGameState,
-  IHexGrid,
-  RangeBracket,
+  type IGameEvent,
+  type IGameState,
+  type IHexGrid,
+  type RangeBracket,
 } from '@/types/gameplay';
 import { findAvailableAmmoBin } from '@/utils/gameplay/ammoTracking';
 import { jamOnAttackRoll } from '@/utils/gameplay/autocannonJam';
@@ -25,17 +25,20 @@ import {
 } from '@/utils/gameplay/naturalAptitude';
 import { smallUnitDamageGroups } from '@/utils/gameplay/smallUnitFire';
 import { incomingArcOnMount } from '@/utils/gameplay/weaponMountFiringArc';
+import { entryAt } from '@/utils/indexed';
 
 import type { IWeapon } from '../../ai/types';
+import type { validateLineOfSightForAttack } from './weaponAttackLineOfSight';
+import type { buildWeaponAttackModifierPayload } from './weaponAttackModifierPayload';
 
-import { createD6Roller, createGameEvent } from './utils';
+import { type createD6Roller, createGameEvent } from './utils';
 import { applyAMSInterceptionResult } from './weaponAttackAMSResolution';
 import {
   appendWeaponAttackInvalidEvent,
   isUnavailableWeaponAttackTarget,
 } from './weaponAttackContext';
 import {
-  getSelectedFiringMode,
+  type getSelectedFiringMode,
   hasAmmoForValidShot,
   markWeaponFiredForHeat,
   resolveSpecialProjectileHit,
@@ -48,9 +51,7 @@ import { resolveWeaponHit } from './weaponAttackHitResolution';
 import { consumeWeaponRounds } from './weaponAttackHitResolution.helpers';
 import { appendWeaponAttackIndirectFireEvents } from './weaponAttackIndirectFireEvents';
 import { recordRunnerJam } from './weaponAttackJams';
-import { validateLineOfSightForAttack } from './weaponAttackLineOfSight';
 import { resolveWeaponAttackMiss } from './weaponAttackMiss';
-import { buildWeaponAttackModifierPayload } from './weaponAttackModifierPayload';
 import { applyHeavyGaussRecoilPSR } from './weaponAttackPsrTriggers';
 import { withShotsFired } from './weaponAttackShotsFired';
 
@@ -103,7 +104,7 @@ function hasRoundFor(
   const { attackerId, baseWeapon, events, gameId, targetId, weaponId } = shot;
   if (
     hasAmmoForValidShot(
-      currentState.units[attackerId],
+      entryAt(currentState.units, attackerId),
       baseWeapon,
       shot.selectedMode,
     )
@@ -241,8 +242,8 @@ function resolveShotOnBoard(
   } = shot;
   if (!hasRoundFor(state, shot)) return state;
   let currentState = state;
-  const attackerBefore = currentState.units[unitId];
-  const targetBefore = currentState.units[targetId];
+  const attackerBefore = entryAt(currentState.units, unitId);
+  const targetBefore = entryAt(currentState.units, targetId);
 
   // One attack roll covers every shot (UltraWeaponHandler.java:92-111).
   const attackRoll =

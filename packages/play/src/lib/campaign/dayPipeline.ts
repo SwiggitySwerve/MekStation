@@ -14,10 +14,10 @@
  * @module lib/campaign/dayPipeline
  */
 
+import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IDayEvent } from '@/types/campaign/DayEvent';
 
 import { createSingleton } from '@/services/core/createSingleton';
-import { ICampaign } from '@/types/campaign/Campaign';
 import { logger } from '@/utils/logger';
 
 import { nextCampaignDay } from './campaignCalendar';

@@ -7,13 +7,13 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
+import type { ISimulationConfig } from '@/simulation/core/types';
 import type { IPhysicalAttackResolvedPayload } from '@/types/gameplay';
 
 import { ReportGenerator } from '@/lib/simulation-files/ReportGenerator';
 import { SnapshotManager } from '@/lib/simulation-files/SnapshotManager';
 import { createInvariantRunner } from '@/simulation/__tests__/integration.fixtures.test-helpers';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
-import { ISimulationConfig } from '@/simulation/core/types';
 import { STANDARD_LANCE, LIGHT_SKIRMISH } from '@/simulation/generator/presets';
 import {
   ScenarioGenerator,

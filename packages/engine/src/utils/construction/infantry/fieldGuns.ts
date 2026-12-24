@@ -8,7 +8,7 @@
  * Field guns are only available to Foot and Motorized platoons.
  */
 
-import {
+import type {
   IFieldGun,
   IFieldGunCatalogEntry,
   IInfantryFieldGun,

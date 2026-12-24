@@ -22,6 +22,7 @@ import {
   soloScenarioSchema,
   type SoloEncounterSelection,
 } from '@/types/campaign/SoloEncounter';
+import { itemAt } from '@/utils/indexed';
 
 function activeMission(
   record: SerializedCampaign,
@@ -32,6 +33,7 @@ function activeMission(
   const mission = missions[0]?.[1];
   if (
     missions.length !== 1 ||
+    !mission ||
     mission.id !== missionId ||
     mission.status !== MissionStatus.ACTIVE ||
     !mission.scenarioIds.includes(scenarioId)
@@ -96,7 +98,7 @@ export function assertSoloDeploymentAvailable(
   pilotIds: ReadonlySet<string>,
 ): void {
   for (const { events, deployment } of activeSoloBattles(db, campaignId)) {
-    const { config, units } = events[0].payload as IGameCreatedPayload;
+    const { config, units } = itemAt(events, 0).payload as IGameCreatedPayload;
     if (
       config.scenarioId === scenarioId ||
       Object.values(deployment.unitManifest).some(

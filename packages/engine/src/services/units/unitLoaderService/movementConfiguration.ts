@@ -1,9 +1,10 @@
+import type { TechBase } from '@/types/enums/TechBase';
 import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
 
 import { MovementEnhancementType } from '@/types/construction/MovementEnhancement';
-import { TechBase } from '@/types/enums/TechBase';
 import { JumpJetType } from '@/utils/construction/movementCalculations';
 import { getEnhancementEquipmentId } from '@/utils/equipment/enhancementEquipmentUtils';
+import { itemAt } from '@/utils/indexed';
 
 import type { IRawSerializedUnit } from './types';
 
@@ -50,7 +51,7 @@ export function mapMovementConfiguration(
     );
   }
   const enhancement = requested.length
-    ? enhancements[requested[0].toUpperCase()]
+    ? enhancements[itemAt(requested, 0).toUpperCase()]
     : null;
   if (enhancement === undefined) {
     throw new UnsupportedUnitConfigurationError(

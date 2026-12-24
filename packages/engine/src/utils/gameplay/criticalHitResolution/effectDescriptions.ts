@@ -1,4 +1,4 @@
-import { CriticalEffectType, ICriticalEffect } from '@/types/gameplay';
+import { CriticalEffectType, type ICriticalEffect } from '@/types/gameplay';
 
 const STATIC_EFFECT_DESCRIPTIONS: Partial<Record<CriticalEffectType, string>> =
   {

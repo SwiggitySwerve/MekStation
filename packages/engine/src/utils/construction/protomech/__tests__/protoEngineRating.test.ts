@@ -1,5 +1,6 @@
+import type { IBlkDocument } from '@/types/formats/BlkFormat';
+
 import { ProtoMechUnitHandler } from '@/services/units/handlers/ProtoMechUnitHandler';
-import { IBlkDocument } from '@/types/formats/BlkFormat';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
 import { createDefaultProtoMechState } from '@/unit-editor/protoMechState';

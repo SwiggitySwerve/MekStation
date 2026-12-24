@@ -3,8 +3,12 @@
  * Streak missile detection and attack resolution.
  */
 
-import { FiringArc } from '@/types/gameplay';
-import { IClusterResult, IWeaponAttack, IDiceRoll } from '@/types/gameplay';
+import type { FiringArc } from '@/types/gameplay';
+import type {
+  IClusterResult,
+  IWeaponAttack,
+  IDiceRoll,
+} from '@/types/gameplay';
 
 import { weaponTypeText } from '../weaponTypeText';
 import { determineClusterHitLocations } from './resolution';

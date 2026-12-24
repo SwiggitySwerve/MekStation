@@ -132,9 +132,8 @@ export function occupiedLosEndpoint(
   const occupant = occupantStateForHex(unitId, options.occupants);
   const footprint = occupant?.footprint;
   // An explicit aim point away from the unit stays a hex target.
-  return footprint?.length && hexEquals(footprint[0], position)
-    ? occupant
-    : undefined;
+  const anchor = footprint?.[0];
+  return anchor && hexEquals(anchor, position) ? occupant : undefined;
 }
 
 function traceLine(

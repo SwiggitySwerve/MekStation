@@ -26,6 +26,7 @@ import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventH
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
 import { selectCampaignMissionLaunches } from '@/lib/multiplayer/server/campaignMissionLaunchReplay';
 import { campaignScopeAdmits } from '@/lib/multiplayer/server/campaignWireScopeBoundary';
+import { itemAt } from '@/utils/indexed';
 
 import {
   CAMPAIGN_STREAM_TYPE,
@@ -397,7 +398,7 @@ function deriveLaunchView(
 ): ICampaignLaunchPreparation {
   const events = stored.map(envelopeOf);
   const revisionOf = new Map(
-    events.map((event, index) => [event, stored[index].streamRevision]),
+    events.map((event, index) => [event, itemAt(stored, index).streamRevision]),
   );
   // Committed removals come from the whole verified history, before any
   // viewer filter, and apply even before the seat row is healed.
@@ -430,7 +431,7 @@ function deriveLaunchView(
       (max, event) => Math.max(max, revisionOf.get(event) ?? 0),
       0,
     );
-    const row = inputs.rows[index];
+    const row = itemAt(inputs.rows, index);
     if (
       row === null ||
       row.branchId !== inputs.head.branchId ||
@@ -508,7 +509,7 @@ export class CampaignLaunchView {
     if (this.ports.currentDb() !== this.db)
       return launchPreparation(launchRefusal('context-mismatch'));
     const reached =
-      stored.at(-1)?.eventDigest ?? inputs.path.segments[0].baseDigest;
+      stored.at(-1)?.eventDigest ?? itemAt(inputs.path.segments, 0).baseDigest;
     if (reached !== inputs.head.digest)
       return launchPreparation(launchRefusal('history-integrity'));
     const prepared = deriveLaunchView(key, inputs, stored);

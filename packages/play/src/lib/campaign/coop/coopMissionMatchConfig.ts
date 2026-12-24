@@ -1,7 +1,7 @@
 import type { IEnvironmentalConditions } from '@/types/gameplay';
 
 import { VictoryConditionType, type IEncounter } from '@/types/encounter';
-import { DEFAULT_CRIPPLE_THRESHOLD } from '@/utils/gameplay/objectives/crippleVictory';
+import { DEFAULT_CRIPPLE_THRESHOLD } from '@/utils/gameplay/objectives/crippleCondition';
 
 /** Turn limit a co-op mission match uses when no victory condition names one. */
 const COOP_MISSION_DEFAULT_TURN_LIMIT = 20;

@@ -23,7 +23,7 @@ import type { IIndirectFireForwardObserverPayload } from '@/types/gameplay/Indir
 
 import {
   GameSide,
-  IAttackDeclaredPayload,
+  type IAttackDeclaredPayload,
   MovementType,
   GameEventType,
 } from '@/types/gameplay';

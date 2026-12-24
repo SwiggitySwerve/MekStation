@@ -13,11 +13,12 @@
  * @design D10 — sequential execution (no worker_threads)
  */
 
+import type { SeededRandom } from '../core/SeededRandom';
+import type { ISimulationConfig } from '../core/types';
+
 import { getBehaviorVariant } from '../ai/behaviorVariants';
 import { BotPlayer } from '../ai/BotPlayer';
 import { SideKeyedAIPlayer } from '../ai/SideKeyedAIPlayer';
-import { SeededRandom } from '../core/SeededRandom';
-import { ISimulationConfig } from '../core/types';
 import { SimulationRunner } from '../runner/SimulationRunner';
 
 // =============================================================================

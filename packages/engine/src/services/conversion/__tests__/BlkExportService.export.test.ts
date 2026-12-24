@@ -12,7 +12,7 @@ import type { ProtoMechState } from '@/unit-editor/protoMechState';
 import type { VehicleState } from '@/unit-editor/vehicleState';
 
 import {
-  BlkExportService,
+  type BlkExportService,
   getBlkExportService,
 } from '@/services/conversion/BlkExportService';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';

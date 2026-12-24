@@ -35,7 +35,7 @@ export interface IShapeValidator {
  * (see `validateShapeFromFile`). New shapes only need an entry here
  * plus a default-fallback in the call site.
  */
-const SHAPE_VALIDATORS_BY_SCHEMA_FILE: Record<string, IShapeValidator> = {
+const SHAPE_VALIDATORS = {
   'weapon-schema.json': {
     label: 'WeaponContract',
     safeParse: WeaponContract.safeParse.bind(
@@ -66,7 +66,11 @@ const SHAPE_VALIDATORS_BY_SCHEMA_FILE: Record<string, IShapeValidator> = {
       MiscEquipmentContract,
     ) as IShapeValidator['safeParse'],
   },
-};
+} satisfies Record<string, IShapeValidator>;
+
+/** The same validators, looked up by whatever name a file header carries. */
+const SHAPE_VALIDATORS_BY_SCHEMA_FILE: Record<string, IShapeValidator> =
+  SHAPE_VALIDATORS;
 
 /**
  * Resolve a contract validator from an `IEquipmentFile.$schema` reference.
@@ -160,11 +164,8 @@ export function validateShapeFromFile(
 // physical-weapon shape is reachable via `detectShapeValidator` for
 // files in the weapons/ directory carrying `physical-weapon-schema.json`,
 // so it doesn't need its own pre-bound constant.
-export const WEAPON_SHAPE =
-  SHAPE_VALIDATORS_BY_SCHEMA_FILE['weapon-schema.json'];
-export const AMMUNITION_SHAPE =
-  SHAPE_VALIDATORS_BY_SCHEMA_FILE['ammunition-schema.json'];
-export const ELECTRONICS_SHAPE =
-  SHAPE_VALIDATORS_BY_SCHEMA_FILE['electronics-schema.json'];
+export const WEAPON_SHAPE = SHAPE_VALIDATORS['weapon-schema.json'];
+export const AMMUNITION_SHAPE = SHAPE_VALIDATORS['ammunition-schema.json'];
+export const ELECTRONICS_SHAPE = SHAPE_VALIDATORS['electronics-schema.json'];
 export const MISC_EQUIPMENT_SHAPE =
-  SHAPE_VALIDATORS_BY_SCHEMA_FILE['misc-equipment-schema.json'];
+  SHAPE_VALIDATORS['misc-equipment-schema.json'];

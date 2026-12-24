@@ -37,6 +37,7 @@ import {
   filterWeaponsInMountArc,
   resolveAttackerTorsoFacing,
 } from '@/utils/gameplay/weaponMountFiringArc';
+import { entryAt } from '@/utils/indexed';
 
 function buildComposerProjectionInputs({
   session,
@@ -389,10 +390,10 @@ function projectVolleyGroups(
               hasGunneryAptitude(unit.abilities),
             ),
           );
-          if (projection.indirectFireAvailable) indirect.add(option.weaponId);
+          if (projection?.indirectFireAvailable) indirect.add(option.weaponId);
         } else {
           const reason =
-            option.blockedReason ?? projection.attackInvalidDetails;
+            option.blockedReason ?? projection?.attackInvalidDetails;
           if (reason) blockedReasons.set(option.weaponId, reason);
         }
       }
@@ -403,14 +404,14 @@ function projectVolleyGroups(
     // establish terrain, cover or spotting. Use the normal per-shot rules.
     // Compute.java:2003-2017,2114-2124: grounded DropShips measure from
     // their closest occupied hex.
+    // The composer's combat state keeps every unit of the view state.
+    const combatAttacker = entryAt(combatState.units, attackerId);
+    const combatTarget = entryAt(combatState.units, targetId);
     const { distance, targetFootprint } = weaponAttackGeometry(
-      combatState.units[attackerId],
-      combatState.units[targetId],
+      combatAttacker,
+      combatTarget,
     );
-    const arc = attackerArcContextFromUnitState(
-      attackerId,
-      combatState.units[attackerId],
-    );
+    const arc = attackerArcContextFromUnitState(attackerId, combatAttacker);
     for (const weapon of filterWeaponsInMountArc(
       arc,
       weapons,
@@ -430,12 +431,7 @@ function projectVolleyGroups(
           weapon.id,
           forecastRow(
             shot.toHitNumber,
-            weaponImpactForStatus(
-              weapon,
-              distance,
-              combatState.units[targetId],
-              unit,
-            ).damage,
+            weaponImpactForStatus(weapon, distance, combatTarget, unit).damage,
             hasGunneryAptitude(unit.abilities),
           ),
         );

@@ -1,10 +1,11 @@
+import type { IBlkDocument } from '@/types/formats/BlkFormat';
+
 import { AerospaceLocation } from '@/types/construction/UnitLocation';
 import armorOrder from '@/types/formats/blk-aerospace-armor.json';
 import cockpitCodes from '@/types/formats/blk-aerospace-cockpit.json';
-import { IBlkDocument } from '@/types/formats/BlkFormat';
 import {
   AerospaceCockpitType,
-  IAerospaceMountedEquipment,
+  type IAerospaceMountedEquipment,
 } from '@/types/unit/AerospaceInterfaces';
 import { isBombBayName } from '@/utils/construction/aerospace/bombBays';
 import { calculateMaxThrust } from '@/utils/construction/aerospace/thrustCalculations';

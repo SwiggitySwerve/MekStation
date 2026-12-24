@@ -2,7 +2,7 @@ import type { IGameConfig } from '@/types/gameplay';
 
 import { ScenarioObjectiveType } from '@/types/scenario/ScenarioInterfaces';
 import { prepareUnlinkedBattle } from '@/utils/gameplay/battleOpening';
-import { crippleVictoryToken } from '@/utils/gameplay/objectives/crippleVictory';
+import { crippleVictoryToken } from '@/utils/gameplay/objectives/crippleCondition';
 import { RETREAT_VICTORY_TOKEN } from '@/utils/gameplay/objectives/retreatVictory';
 
 import type { ISimulationConfig } from './core/types';

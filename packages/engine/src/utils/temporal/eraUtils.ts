@@ -5,9 +5,9 @@
  */
 
 import {
-  Era,
+  type Era,
   ERA_DEFINITIONS,
-  EraDefinition,
+  type EraDefinition,
   getEraForYear as getCanonicalEraForYear,
   getEraDefinition,
   isYearInEra as isCanonicalYearInEra,

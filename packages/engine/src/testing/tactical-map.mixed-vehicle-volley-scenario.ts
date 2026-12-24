@@ -7,6 +7,7 @@ import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { TurretType } from '@/types/unit/VehicleInterfaces';
 import { createVehicleCombatState } from '@/utils/gameplay/vehicleDamage';
 import { getVehicleWeaponArcs } from '@/utils/gameplay/vehicleFiringArc';
+import { entryAt } from '@/utils/indexed';
 
 import {
   tacticalMapAttackerToken,
@@ -44,7 +45,10 @@ const tacticalMapMixedLeftBodyArcs = getVehicleWeaponArcs({
   turretLocked: false,
 });
 
-export const tacticalMapMixedChinTurretPivotTokens: readonly IUnitToken[] = [
+export const tacticalMapMixedChinTurretPivotTokens: readonly [
+  IUnitToken,
+  ...IUnitToken[],
+] = [
   tacticalMapAttackerToken({
     name: 'Mixed Chin Body Carrier',
     designation: 'MCB',
@@ -80,7 +84,10 @@ export const tacticalMapMixedChinTurretPivotCombatState: IGameState = {
   units: {
     ...tacticalMapMixedChinTurretPivotBaseCombatState.units,
     attacker: {
-      ...tacticalMapMixedChinTurretPivotBaseCombatState.units.attacker,
+      ...entryAt(
+        tacticalMapMixedChinTurretPivotBaseCombatState.units,
+        'attacker',
+      ),
       secondaryFacing: Facing.Southwest,
       combatState: {
         kind: 'vehicle',
@@ -119,7 +126,7 @@ export const tacticalMapMixedChinTurretPivotCombatProjection =
     targetHex: tacticalMapMixedChinTurretPivotTargetHex,
     grid: tacticalMapMixedChinTurretPivotGrid,
     tokens: tacticalMapMixedChinTurretPivotTokens,
-    weapons: tacticalMapMixedChinTurretPivotUnitWeapons.attacker,
+    weapons: entryAt(tacticalMapMixedChinTurretPivotUnitWeapons, 'attacker'),
     combatState: tacticalMapMixedChinTurretPivotCombatState,
   });
 

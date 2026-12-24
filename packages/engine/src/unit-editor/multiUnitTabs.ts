@@ -4,15 +4,14 @@
  * Type definitions for multi-unit tab management.
  */
 
+import type { ArmorTypeEnum } from '@/types/construction/ArmorType';
+import type { CockpitType } from '@/types/construction/CockpitType';
+import type { EngineType } from '@/types/construction/EngineType';
+import type { GyroType } from '@/types/construction/GyroType';
+import type { HeatSinkType } from '@/types/construction/HeatSinkType';
+import type { InternalStructureType } from '@/types/construction/InternalStructureType';
 import type { ISerializedStructure } from '@/types/unit/UnitSerialization';
-
-import { ArmorTypeEnum } from '@/types/construction/ArmorType';
-import { CockpitType } from '@/types/construction/CockpitType';
-import { EngineType } from '@/types/construction/EngineType';
-import { GyroType } from '@/types/construction/GyroType';
-import { HeatSinkType } from '@/types/construction/HeatSinkType';
-import { InternalStructureType } from '@/types/construction/InternalStructureType';
-import { JumpJetType } from '@/utils/construction/movementCalculations';
+import type { JumpJetType } from '@/utils/construction/movementCalculations';
 
 import {
   UNIT_TEMPLATES as MECH_TEMPLATES,

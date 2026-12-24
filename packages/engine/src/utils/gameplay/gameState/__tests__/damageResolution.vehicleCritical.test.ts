@@ -15,7 +15,7 @@
  */
 
 import {
-  VehicleLocation,
+  type VehicleLocation,
   VTOLLocation,
 } from '@/types/construction/UnitLocation';
 import {

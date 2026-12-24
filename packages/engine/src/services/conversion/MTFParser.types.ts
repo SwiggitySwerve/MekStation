@@ -11,6 +11,8 @@
  * `./MTFParserHelpers` — it is a leaf.
  */
 
+import { itemAt } from '@/utils/indexed';
+
 /**
  * A line as the pinned loader reads it: `String.trim` removes every char up to
  * U+0020 from both ends of each line first (MtfFile.java:737).
@@ -40,7 +42,7 @@ export function findMtfLine(
   for (const [index, line] of lines.entries()) {
     const text = javaTrim(line);
     const match = text.match(pattern);
-    if (match) return { number: index + 1, text, value: match[1] };
+    if (match) return { number: index + 1, text, value: itemAt(match, 1) };
   }
   return undefined;
 }

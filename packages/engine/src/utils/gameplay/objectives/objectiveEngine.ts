@@ -338,7 +338,8 @@ export function evaluateObjectiveOutcome(
 ): IObjectiveOutcome | null {
   const markers = Object.values(state.objectives ?? {});
 
-  if (markers.length === 0) {
+  const [firstMarker] = markers;
+  if (!firstMarker) {
     return (
       evaluateDestroy(state) ??
       evaluateCrippleVictory(state) ??
@@ -347,7 +348,7 @@ export function evaluateObjectiveOutcome(
   }
 
   // Single-objective model: every marker shares one objective type.
-  const objectiveType = markers[0].objectiveType;
+  const objectiveType = firstMarker.objectiveType;
   const sameType = markers.filter((m) => m.objectiveType === objectiveType);
 
   switch (objectiveType) {

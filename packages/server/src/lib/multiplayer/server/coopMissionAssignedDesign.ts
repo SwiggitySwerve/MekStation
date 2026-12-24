@@ -67,9 +67,10 @@ export function readCoopAssignedDesigns(
   const bound = new Map<string, BoundAssignedDesign>();
   for (const unit of playerUnits) {
     const matches = storedUnits.filter((entry) => entry.unitId === unit.unitId);
-    const stored = matches[0];
+    const [stored, ...others] = matches;
     if (
-      matches.length !== 1 ||
+      !stored ||
+      others.length > 0 ||
       (stored.unitSource === 'custom' && stored.unitRef !== unit.unitRef)
     ) {
       return {

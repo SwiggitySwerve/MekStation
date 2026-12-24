@@ -2,6 +2,8 @@ import { z } from 'zod';
 
 import type { ICampaignOptionMeta } from '@/types/campaign/options/campaignOptionMeta';
 
+import { itemAt } from '@/utils/indexed';
+
 type RuleMetadata = Pick<
   ICampaignOptionMeta,
   'label' | 'description' | 'type'
@@ -66,8 +68,7 @@ const reservedFlags = new Set(houseRuleKeys.map((key) => key.toLowerCase()));
 /** Opaque existing flags, including terrain IDs, have no authority over typed choices. */
 export function validateBattleFlags(flags: readonly string[]): void {
   for (const flag of flags) {
-    const name = flag
-      .split(/[:=]/, 1)[0]
+    const name = itemAt(flag.split(/[:=]/, 1), 0)
       .replace(/[-_\s]/g, '')
       .toLowerCase();
     if (reservedFlags.has(name))

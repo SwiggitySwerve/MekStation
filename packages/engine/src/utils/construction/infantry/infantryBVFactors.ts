@@ -4,6 +4,7 @@ import {
   ALL_PROSTHETIC_SLOTS,
   PROSTHETIC_DAMAGE_SLOTS,
 } from '@/types/unit/InfantryInterfaces';
+import { entryAt } from '@/utils/indexed';
 
 import { calculateTMM } from '../battleValueMovement';
 import { resolveInfantryArmorFlags } from './nativeArmorKits';
@@ -46,14 +47,18 @@ export function infantryDefensiveFactor(
 }
 // InfantryBVCalculator.java:253-300: one additive modifier; engineer mask once.
 export function infantrySpecializationModifier(mask: number): number {
-  return [
+  const modifiers = [
     [63, 0.1],
     [64, 0.3],
     [128, 0.2],
     [512, 0.1],
     [4096, 0.1],
     [2048, 0.1],
-  ].reduce((sum, [bits, bonus]) => sum + (mask & bits ? bonus : 0), 1);
+  ] as const;
+  return modifiers.reduce<number>(
+    (sum, [bits, bonus]) => sum + (mask & bits ? bonus : 0),
+    1,
+  );
 }
 // ProstheticEnhancementType.java:44-65; ConvInfantry.java:2318-2325.
 export const PROSTHETIC_DAMAGE: Readonly<Record<string, number>> = {
@@ -132,7 +137,9 @@ export function infantryProstheticDamage(
   return PROSTHETIC_DAMAGE_SLOTS.reduce((sum, slot) => {
     const name = prostheticEnhancements[slot];
     return name
-      ? sum + PROSTHETIC_DAMAGE[name] * prostheticEnhancementCounts[slot]
+      ? sum +
+          entryAt(PROSTHETIC_DAMAGE, name) *
+            entryAt(prostheticEnhancementCounts, slot)
       : sum;
   }, 0);
 }

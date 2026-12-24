@@ -1,10 +1,9 @@
+import type { MechLocation } from '@/types/construction/CriticalSlotAllocation';
+
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
-import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
-import { IAmmunition, WeaponCategory } from '@/types/equipment';
-import {
-  IRecordSheetEquipment,
-  LOCATION_ABBREVIATIONS,
-} from '@/types/printing';
+import { getLocationAbbreviation } from '@/types/construction/MechConfigurationSystem';
+import { type IAmmunition, WeaponCategory } from '@/types/equipment';
+import { type IRecordSheetEquipment } from '@/types/printing';
 import { getEquipmentEntry } from '@/utils/construction/equipmentBVResolver';
 
 import type { IUnitConfig } from './types';
@@ -110,7 +109,7 @@ export function mapCombatEquipment(
 
 function locationAbbr(location: string): string {
   if (!location || location === 'Unassigned') return '—';
-  return LOCATION_ABBREVIATIONS[location as MechLocation] || location;
+  return getLocationAbbreviation(location as MechLocation);
 }
 
 function mapWeaponEquipment(

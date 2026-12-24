@@ -31,6 +31,7 @@ import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runt
 import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 import { mayGiveUnitOrder } from '@/utils/gameplay/unitOrders';
+import { entryAt } from '@/utils/indexed';
 
 import {
   CampaignActionRefused,
@@ -45,7 +46,7 @@ export function chooseCampaignAction(battle: ICampaignBattle): CampaignAction {
   if (winner) return { kind: 'AdvancePhase', firstMover: opposingSide(winner) };
   if (!unitId) return { kind: 'AdvancePhase' };
   const { phase, units } = session.currentState;
-  const unit = units[unitId];
+  const unit = entryAt(units, unitId);
   const pass = { kind: 'Pass', unitId } as const;
   const side = unit.side;
   const { seed } = session.config;

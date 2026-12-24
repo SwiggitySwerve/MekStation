@@ -4,15 +4,16 @@
  * Tests for vehicle BLK parsing and validation
  */
 
+import type { IBlkDocument } from '@/types/formats/BlkFormat';
+
 import { VehicleLocation } from '@/types/construction/UnitLocation';
 import { WeightClass } from '@/types/enums/WeightClass';
-import { IBlkDocument } from '@/types/formats/BlkFormat';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { TurretType } from '@/types/unit/VehicleInterfaces';
 
 import {
-  VehicleUnitHandler,
+  type VehicleUnitHandler,
   createVehicleHandler,
 } from '../VehicleUnitHandler';
 

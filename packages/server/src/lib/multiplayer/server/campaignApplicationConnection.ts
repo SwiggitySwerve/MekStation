@@ -42,6 +42,7 @@ import { selectCampaignMissionLaunches } from '@/lib/multiplayer/server/campaign
 import { campaignScopeAdmits } from '@/lib/multiplayer/server/campaignWireScopeBoundary';
 import { activeCampaignSessionMembership } from '@/services/campaignPersistence/CampaignSessionParticipantStore';
 import { nowIso } from '@/types/multiplayer/Protocol';
+import { itemAt } from '@/utils/indexed';
 
 import type {
   ICampaignSessionMembershipPort,
@@ -118,7 +119,7 @@ async function preparePublicCut(
     captured.path,
   );
   const reached =
-    stored.at(-1)?.eventDigest ?? captured.path.segments[0].baseDigest;
+    stored.at(-1)?.eventDigest ?? itemAt(captured.path.segments, 0).baseDigest;
   if (reached !== captured.head.digest) {
     throw new Error('campaign-application-history-integrity');
   }
@@ -132,7 +133,7 @@ async function preparePublicCut(
     admits,
   );
   const revisionOf = new Map(
-    events.map((event, index) => [event, stored[index].streamRevision]),
+    events.map((event, index) => [event, itemAt(stored, index).streamRevision]),
   );
   return {
     branchId: captured.head.branchId,

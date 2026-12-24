@@ -9,7 +9,8 @@
  * Bomb loads drop one bomb per declared drop hex (bomb bays only).
  */
 
-import { AerospaceArc } from '../../../types/unit/AerospaceInterfaces';
+import type { AerospaceArc } from '../../../types/unit/AerospaceInterfaces';
+
 import {
   AerospaceEventType,
   type IAerospaceFlyOverEvent,

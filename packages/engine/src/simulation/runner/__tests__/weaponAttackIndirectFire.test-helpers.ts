@@ -26,9 +26,9 @@ import {
   GamePhase,
   GameSide,
   GameStatus,
-  IGameEvent,
-  IGameState,
-  IUnitGameState,
+  type IGameEvent,
+  type IGameState,
+  type IUnitGameState,
   LockState,
   MovementType,
   GameEventType,
@@ -37,11 +37,11 @@ import { TerrainType } from '@/types/gameplay/TerrainTypes';
 
 import type { IAIPlayer, IAIUnitState, IAttackEvent } from '../../ai/IAIPlayer';
 import type { IWeapon } from '../../ai/types';
+import type { IViolation } from '../../invariants/types';
 
 import { BotPlayer } from '../../ai/BotPlayer';
 import { SeededRandom } from '../../core/SeededRandom';
 import { InvariantRunner } from '../../invariants/InvariantRunner';
-import { IViolation } from '../../invariants/types';
 import { runAttackPhase } from '../phases/weaponAttack';
 import { DEFAULT_COMPONENT_DAMAGE } from '../SimulationRunnerConstants';
 

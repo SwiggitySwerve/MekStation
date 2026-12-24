@@ -7,7 +7,8 @@
 import type { IHitLocationEdgeSpend } from '@/types/gameplay/GameSessionAttackEvents';
 import type { IFallDrop } from '@/types/gameplay/GameSessionStateTypes';
 
-import { CombatLocation, Facing, FiringArc } from '@/types/gameplay';
+import { type CombatLocation, type Facing, FiringArc } from '@/types/gameplay';
+import { entryAt } from '@/utils/indexed';
 
 import { scaleFallDamage } from './environmentalModifiers';
 import {
@@ -173,7 +174,7 @@ export function resolveFall(
   options: IFallOptions = {},
 ): IFallResult {
   const fallRoll = options.fallRoll ?? rollD6(diceRoller);
-  const fallDirection = FALL_DIRECTION_TABLE[fallRoll];
+  const fallDirection = entryAt(FALL_DIRECTION_TABLE, fallRoll);
   const arc = fallDirectionToArc(fallDirection);
   const { surface, bottom } = fallDamageParts(
     tonnage,

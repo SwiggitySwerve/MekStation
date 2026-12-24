@@ -11,6 +11,7 @@ import {
   sendPlainError,
   type IApiRouteModule,
 } from '@/lib/server/nextApiAdapter';
+import { itemAt } from '@/utils/indexed';
 
 import type { IRequestUrl } from './multiplayerHttpServer';
 
@@ -64,8 +65,9 @@ function matchRoute(
     const matches = segments.every((segment, index) => {
       const name = paramName(segment);
       if (!name) return segment === parts[index];
-      params.push([name, parts[index]]);
-      return parts[index].length > 0;
+      const part = itemAt(parts, index);
+      params.push([name, part]);
+      return part.length > 0;
     });
     if (matches) return { file, params };
   }

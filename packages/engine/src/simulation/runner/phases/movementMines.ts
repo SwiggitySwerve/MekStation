@@ -23,6 +23,7 @@ import {
   vehicleMineBlow,
   vehicleMineMotive,
 } from '@/utils/gameplay/minefields/vehicleMineEvents';
+import { entryAt } from '@/utils/indexed';
 
 import {
   applyInfernoMinefieldExternalHeatToBattleMech,
@@ -84,7 +85,7 @@ function runRunnerMines(
     turn: currentState.turn,
     phase,
     history: events,
-    unit: currentState.units[unitId],
+    unit: entryAt(currentState.units, unitId),
     d6Roller: options.d6Roller ?? DEFAULT_D6_ROLLER,
     grid: options.grid,
   });

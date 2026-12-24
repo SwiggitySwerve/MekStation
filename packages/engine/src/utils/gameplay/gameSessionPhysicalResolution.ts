@@ -1,13 +1,14 @@
 import {
   GameEventType,
   GamePhase,
-  IFallOnUnit,
-  IGameEvent,
-  IGameSession,
-  IHexGrid,
-  IPhysicalDisplacement,
-  IPhysicalAttackDeclaredPayload,
+  type IFallOnUnit,
+  type IGameEvent,
+  type IGameSession,
+  type IHexGrid,
+  type IPhysicalDisplacement,
+  type IPhysicalAttackDeclaredPayload,
 } from '@/types/gameplay';
+import { entryAt, itemAt } from '@/utils/indexed';
 
 import type { DiceRoller } from './diceTypes';
 import type { IPhysicalAttackContext } from './gameSessionPhysicalHelpers';
@@ -98,7 +99,7 @@ export function resolvePhysicalAttackDeclaration(options: {
   );
   const d6Roller = () => {
     const roll = diceRoller();
-    return roll.dice[0];
+    return itemAt(roll.dice, 0);
   };
   const input = buildPhysicalAttackInput({
     session: currentSession,
@@ -202,7 +203,7 @@ export function resolvePhysicalAttackDeclaration(options: {
   const targetSnared = rollChainWhipSnare(
     input,
     result,
-    currentSession.currentState.units[payload.targetId],
+    entryAt(currentSession.currentState.units, payload.targetId),
     d6Roller,
   );
   currentSession = appendPhysicalAttackPsrEvents({

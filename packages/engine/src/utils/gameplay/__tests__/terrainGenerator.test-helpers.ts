@@ -1,10 +1,10 @@
-import { TerrainType, IHexTerrain } from '@/types/gameplay/TerrainTypes';
+import { TerrainType, type IHexTerrain } from '@/types/gameplay/TerrainTypes';
 import {
   generateTerrain,
   generateTerrainMap,
   presetFeaturesToDirectives,
-  TerrainGeneratorConfig,
-  BiomeType,
+  type TerrainGeneratorConfig,
+  type BiomeType,
   BIOME_WEIGHTS,
   type IFeatureDirective,
   type IPresetFeature,

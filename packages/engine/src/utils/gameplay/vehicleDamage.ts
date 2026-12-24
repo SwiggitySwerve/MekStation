@@ -11,11 +11,7 @@
  *     included.
  */
 
-import {
-  VehicleLocation,
-  VTOLLocation,
-} from '@/types/construction/UnitLocation';
-import {
+import type {
   IMotiveDamageResult,
   IVehicleCombatState,
   IVehicleHitLocationResult,
@@ -23,6 +19,11 @@ import {
   IVehicleResolveDamageResult,
   VehicleHitLocation,
 } from '@/types/gameplay';
+
+import {
+  VehicleLocation,
+  VTOLLocation,
+} from '@/types/construction/UnitLocation';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 
 import {
@@ -30,7 +31,7 @@ import {
   type ArmorHitKind,
   type ArmorTypeByLocation,
 } from './damage/specialArmor';
-import { D6Roller, defaultD6Roller } from './diceTypes';
+import { type D6Roller, defaultD6Roller } from './diceTypes';
 import {
   applyMotiveDamageToState,
   computeEffectiveMP,

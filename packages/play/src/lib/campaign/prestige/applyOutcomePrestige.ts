@@ -19,8 +19,6 @@ import type { BattleUnitManifest } from '@/types/campaign/BattleUnitManifest';
 import type { IUnitPrestige } from '@/types/campaign/Prestige';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
-import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
-
 import { resolveDeltaRosterUnit } from '../battleUnitManifest';
 import {
   adjustPrestige,
@@ -74,15 +72,4 @@ export function applyOutcomePrestige(
   }
 
   return Array.from(byUnit.values());
-}
-
-/**
- * Determine whether a `GameSide` is the player's side. Exposed so callers
- * can reason about "the player's units" without re-importing the enum.
- *
- * @param side - the side to test
- * @returns true when the side is the player's
- */
-export function isPlayerSide(side: GameSide): boolean {
-  return side === GameSide.Player;
 }

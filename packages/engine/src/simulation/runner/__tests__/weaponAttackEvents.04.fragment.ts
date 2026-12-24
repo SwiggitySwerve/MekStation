@@ -16,9 +16,9 @@
 
 import {
   GameSide,
-  IAttackResolvedPayload,
-  IDesignatorMarkerAppliedPayload,
-  IGameEvent,
+  type IAttackResolvedPayload,
+  type IDesignatorMarkerAppliedPayload,
+  type IGameEvent,
   GameEventType,
 } from '@/types/gameplay';
 

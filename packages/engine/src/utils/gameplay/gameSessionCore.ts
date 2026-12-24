@@ -2,18 +2,21 @@
 import {
   GameEventType,
   GamePhase,
-  GameSide,
+  type GameSide,
   GameStatus,
-  IEncounterMeta,
-  IGameConfig,
-  IGameCreatedPayload,
-  IGameEvent,
-  IGameSession,
-  IGameUnit,
-  IHexTerrain,
+  type IEncounterMeta,
+  type IGameConfig,
+  type IGameCreatedPayload,
+  type IGameEvent,
+  type IGameSession,
+  type IGameUnit,
+  type IHexTerrain,
   LockState,
 } from '@/types/gameplay';
+import { entryAt, itemAt } from '@/utils/indexed';
 import { generateUUID } from '@/utils/uuid';
+
+import type { IC3NetworkState } from './c3Network';
 
 import {
   invalidBattleEventIndex,
@@ -22,7 +25,6 @@ import {
   battleRuleEnabled,
   type IBattleContinuation,
 } from './battleOpening';
-import { type IC3NetworkState } from './c3Network';
 import {
   createAttackLockedEvent,
   createGameCreatedEvent,
@@ -173,7 +175,7 @@ export function hydrateGameSessionFromEvents(
   }
 
   const orderedEvents = [...events].sort((a, b) => a.sequence - b.sequence);
-  const createdEvent = orderedEvents[0];
+  const createdEvent = itemAt(orderedEvents, 0);
   if (createdEvent.type !== GameEventType.GameCreated) {
     throw new Error('Match log not found');
   }
@@ -201,7 +203,7 @@ export function hydrateGameSessionFromEvents(
       throw new Error('Invalid recorded battle identity or sequence');
     orderedEvents[0] = { ...createdEvent, payload };
   }
-  const lastEvent = orderedEvents[orderedEvents.length - 1];
+  const lastEvent = itemAt(orderedEvents, orderedEvents.length - 1);
   const currentState = deriveFoldedState(
     matchId,
     orderedEvents,
@@ -221,7 +223,10 @@ export function hydrateGameSessionFromEvents(
     config: served.config,
     units: payload.units,
     events: display
-      ? [{ ...orderedEvents[0], payload: served }, ...orderedEvents.slice(1)]
+      ? [
+          { ...itemAt(orderedEvents, 0), payload: served },
+          ...orderedEvents.slice(1),
+        ]
       : orderedEvents,
     currentState,
   };
@@ -414,7 +419,7 @@ export function lockHeldFire(
 ): IGameSession {
   if (mayOrderTurretJamCleared(session, unitId))
     return lockAttack(session, unitId, true);
-  const unit = session.currentState.units[unitId];
+  const unit = entryAt(session.currentState.units, unitId);
   const gun = clearableWeaponJams(unit).find((id) =>
     mayOrderWeaponJamCleared(session, unitId, id),
   );

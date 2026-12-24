@@ -24,7 +24,7 @@ import {
   createDamageState,
   getLocationDamageCapacity,
   getLocationHealthPercent,
-  IUnitDamageState,
+  type IUnitDamageState,
 } from '../damage';
 import * as hitLocation from '../hitLocation';
 

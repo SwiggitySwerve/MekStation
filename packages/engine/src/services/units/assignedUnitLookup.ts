@@ -41,6 +41,7 @@ import {
   type UnitFamily,
 } from '@/types/unit/UnitIndex';
 import { sameNormalizedUnitIdentity } from '@/types/unit/UnitReference';
+import { itemAt } from '@/utils/indexed';
 
 export {
   buildNormalizedUnitReferenceSet,
@@ -245,7 +246,7 @@ async function resolveAssignedCampaignUnit(
   if (matches.length !== 1) {
     return null;
   }
-  const rosterUnit = matches[0];
+  const rosterUnit = itemAt(matches, 0);
   if (
     !rosterUnit.unitRef ||
     !sameNormalizedUnitIdentity(rosterUnit.unitRef, canonicalRef) ||

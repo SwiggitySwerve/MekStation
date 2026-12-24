@@ -5,8 +5,7 @@ import type { UnitDestroyedCause } from '@/types/gameplay/UnitDestroyedCause';
 
 import type { CriticalSeverity, IDiceRoll } from './CombatAttackTypes';
 import type { CombatLocation } from './CombatLocationTypes';
-
-import { FiringArc } from './HexGridInterfaces';
+import type { FiringArc } from './HexGridInterfaces';
 
 export interface IHitLocationRow {
   /** 2d6 roll value */

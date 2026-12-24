@@ -1,22 +1,24 @@
 import { EngineType } from '@/types/construction/EngineType';
 import {
   VehicleLocation,
-  VTOLLocation,
+  type VTOLLocation,
 } from '@/types/construction/UnitLocation';
 import {
   GamePhase,
-  IAmmoSlotState,
+  type IAmmoSlotState,
   type ICriticalHitResolvedPayload,
   type IGameUnit,
-  IUnitGameState,
+  type IUnitGameState,
   type IVehicleCombatState,
-  IVehicleCritRollResult,
-  IVehicleHitLocationResult,
-  IVehicleLocationDamage,
-  IVehicleResolveDamageResult,
-  VehicleCritKind,
+  type IVehicleCritRollResult,
+  type IVehicleHitLocationResult,
+  type IVehicleLocationDamage,
+  type IVehicleResolveDamageResult,
+  type VehicleCritKind,
 } from '@/types/gameplay';
+import { itemAt } from '@/utils/indexed';
 
+import type { D6Roller } from './diceTypes';
 import type { INativeHitEventWriter } from './nativeAttackHitEvents';
 
 import { armorPiercingCriticalModifier } from './armorPiercing';
@@ -25,7 +27,6 @@ import {
   armorNegatedHit,
   hardenedCriticalModifier,
 } from './damage/specialArmor';
-import { type D6Roller } from './diceTypes';
 import {
   createAmmoExplosionEvent,
   createComponentDestroyedEvent,
@@ -110,8 +111,10 @@ export function resolveVehicleCriticalIfTriggered(
   let unit = input.targetState;
   const criticals: VehicleCritKind[] = [];
   const rolls = criticalRolls(input);
-  for (let at = 0; at < rolls.length && !vehicle.destroyed; at += 1) {
-    const applied = resolveOneVehicleCritical(input, vehicle, unit, rolls[at]);
+  // The loop also takes the rolls pushed onto the list while it runs.
+  for (const roll of rolls) {
+    if (vehicle.destroyed) break;
+    const applied = resolveOneVehicleCritical(input, vehicle, unit, roll);
     vehicle = applied.vehicle;
     unit = applied.unit;
     criticals.push(...applied.kinds);
@@ -132,7 +135,8 @@ function resolveOneVehicleCritical(
   readonly kinds: readonly VehicleCritKind[];
   readonly moreRolls: number;
 } {
-  const [hit] = input.damageResult.locationDamages;
+  // There are critical rolls only when there is a hit to roll them for.
+  const hit = itemAt(input.damageResult.locationDamages, 0);
   const engineType =
     state.engineType ??
     input.targetDefinition?.vehicleInit?.engineType ??

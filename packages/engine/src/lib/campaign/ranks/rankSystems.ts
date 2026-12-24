@@ -1,6 +1,6 @@
 import {
-  IRank,
-  IRankSystem,
+  type IRank,
+  type IRankSystem,
   Profession,
   createRanks,
 } from '@/types/campaign/ranks/rankTypes';

@@ -1,17 +1,17 @@
-import {
+import type {
   AutoAwardTrigger,
   IAwardGrantEvent,
 } from '@/types/campaign/awards/autoAwardTypes';
-import { ICampaign } from '@/types/campaign/Campaign';
+import type { ICampaign } from '@/types/campaign/Campaign';
 
 import type { ICampaignDayStores } from '../campaignDayStores';
 
 import { processAutoAwards } from '../awards/autoAwardEngine';
 import { stackAwardGrants } from '../awards/planAutoAwards';
 import {
-  IDayProcessor,
-  IDayProcessorResult,
-  IDayEvent,
+  type IDayProcessor,
+  type IDayProcessorResult,
+  type IDayEvent,
   DayPhase,
   isFirstOfMonth,
   personnelNews,

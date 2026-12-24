@@ -10,6 +10,8 @@
  * only what it sent), and rows a rewind moved aside are history: neither is
  * an issue. Matches with neither outbox nor receipts predate them.
  */
+import { itemAt } from '@/utils/indexed';
+
 import type { ISqliteLinkRow } from '../links/sqliteLinkReader';
 import type { IHostedDeliveryCounts } from './deliveryTypes';
 
@@ -65,13 +67,15 @@ function validReceipts(
   }
   valid.sort((a, b) => a.first - b.first || a.last - b.last);
   for (let i = 1; i < valid.length; i += 1) {
-    if (valid[i].first <= valid[i - 1].last)
+    const current = itemAt(valid, i);
+    const previous = itemAt(valid, i - 1);
+    if (current.first <= previous.last)
       report(
         ctx,
         Code.ReceiptOverlap,
         matchId,
-        { sqlite: [valid[i - 1].row.ref, valid[i].row.ref] },
-        `revisions ${valid[i].first}-${Math.min(valid[i].last, valid[i - 1].last)} claimed twice`,
+        { sqlite: [previous.row.ref, current.row.ref] },
+        `revisions ${current.first}-${Math.min(current.last, previous.last)} claimed twice`,
       );
   }
   return valid;

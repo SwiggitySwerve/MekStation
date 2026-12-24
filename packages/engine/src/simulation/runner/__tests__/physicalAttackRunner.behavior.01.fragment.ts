@@ -6,7 +6,7 @@
 import {
   Facing,
   GameEventType,
-  IPhysicalAttackResolvedPayload,
+  type IPhysicalAttackResolvedPayload,
   PSRTrigger,
 } from '@/types/gameplay';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';

@@ -1,6 +1,6 @@
 import type { CriticalHitEvent } from '@/utils/gameplay/criticalHitResolution';
 
-import { GameEventType, GamePhase, IGameEvent } from '@/types/gameplay';
+import { GameEventType, GamePhase, type IGameEvent } from '@/types/gameplay';
 
 import { appendPsrTriggeredEvent, createGameEvent } from './utils';
 

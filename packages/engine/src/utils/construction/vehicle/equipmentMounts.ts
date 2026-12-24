@@ -14,13 +14,15 @@
  * - Pod-mounted flag for OmniVehicles
  */
 
+import type { IBlkDocument } from '@/types/formats/BlkFormat';
+
 import { VehicleLocation } from '@/types/construction/UnitLocation';
-import { IBlkDocument } from '@/types/formats/BlkFormat';
 import {
-  IVehicleMountedEquipment,
-  ITurretConfiguration,
+  type IVehicleMountedEquipment,
+  type ITurretConfiguration,
   TurretType,
 } from '@/types/unit/VehicleInterfaces';
+import { itemAt } from '@/utils/indexed';
 
 /**
  * A Clan CASE source identity in any spelling (`CLCASE`, `clcase`,
@@ -54,7 +56,7 @@ export function getVehicleMountFlags(
 } {
   const label = locationKey.toLowerCase();
   // BLKFile.java:289-300,1487-1509: decorators describe a mount, not its ID.
-  const mountToken = equipmentName.split(/:size:|:shots/i)[0].trim();
+  const mountToken = itemAt(equipmentName.split(/:size:|:shots/i), 0).trim();
   const token = mountToken.replace(/:omni$/i, '').trim();
   const isTurretMounted = label.includes('turret') || label.includes('chin');
   return {
@@ -102,9 +104,9 @@ export function getPrimaryVehicleTurretConfiguration(
   chinTurret = false,
 ): ITurretConfiguration | undefined {
   const type = getPrimaryVehicleTurretType(
-    Object.keys(source.equipmentByLocation)
-      .filter((location) => source.equipmentByLocation[location]?.length > 0)
-      .map((location) =>
+    Object.entries(source.equipmentByLocation)
+      .filter(([, mounts]) => mounts?.length > 0)
+      .map(([location]) =>
         chinTurret && location === 'Chin' ? 'Turret' : location,
       ),
     explicitType,

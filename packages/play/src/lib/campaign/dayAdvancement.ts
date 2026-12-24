@@ -101,27 +101,28 @@
  * is consistent with the `turnoverProcessor` pattern proven in PR2.
  */
 
-import { ICampaign } from '@/types/campaign/Campaign';
+import type { ICampaign } from '@/types/campaign/Campaign';
+
 import { RandomEventCategory } from '@/types/campaign/events/randomEventTypes';
 import { Money } from '@/types/campaign/Money';
 
 import type { ICampaignDayStores } from './campaignDayStores';
-
-import { nextCampaignDay } from './campaignCalendar';
-import { processContracts } from './contractProcessing';
-import { processDailyCosts } from './dailyCostsProcessing';
-import {
-  IDayPipelineCompleted,
-  IDayEvent,
-  PERSONNEL_NEWS,
-} from './dayPipeline';
-import {
+import type {
   DailyCostBreakdown,
   DayReport,
   ExpiredContractEvent,
   HealedPersonEvent,
   TurnoverDepartureEvent,
 } from './dayReportTypes';
+
+import { nextCampaignDay } from './campaignCalendar';
+import { processContracts } from './contractProcessing';
+import { processDailyCosts } from './dailyCostsProcessing';
+import {
+  type IDayPipelineCompleted,
+  type IDayEvent,
+  PERSONNEL_NEWS,
+} from './dayPipeline';
 import { processHealing } from './healingProcessing';
 import { createDailyRandom } from './utils/campaignRng';
 import { buildPilotLookup } from './utils/pilotLookup';

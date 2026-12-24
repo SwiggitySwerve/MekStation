@@ -5,9 +5,10 @@
  * Uses mock FormulaRegistry and FormulaEvaluator.
  */
 
+import type { IFormulaRegistry } from '@/services/equipment/FormulaRegistry';
+
 import { EquipmentCalculatorService } from '@/services/equipment/EquipmentCalculatorService';
 import { FormulaEvaluator } from '@/services/equipment/FormulaEvaluator';
-import { IFormulaRegistry } from '@/services/equipment/FormulaRegistry';
 
 import { createMockFormulaRegistry } from './MockFormulaRegistry';
 

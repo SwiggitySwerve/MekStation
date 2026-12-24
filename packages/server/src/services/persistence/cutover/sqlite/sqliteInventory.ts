@@ -16,6 +16,8 @@ import type {
   SqliteTableKeys,
 } from '@/services/persistence/cutover/sqlite/sqliteCopy.types';
 
+import { itemAt } from '@/utils/indexed';
+
 import {
   canonicalJson,
   encodeSqliteTuple,
@@ -149,7 +151,7 @@ function inventoryTable(
       }
       const keyValues = new Array<string>(keyWidth);
       for (let i = 0; i < keyWidth; i += 1) {
-        keyValues[i] = encoded[keyIndexes[i]];
+        keyValues[i] = itemAt(encoded, itemAt(keyIndexes, i));
       }
       keyLines.push(JSON.stringify(keyValues));
       rowLines.push(sha256Hex(JSON.stringify(encoded)));
@@ -245,12 +247,12 @@ function inventoryEdges(
       edges.push({
         fromTable: table.name,
         foreignKeyId: id,
-        toTable: parts[0].table,
+        toTable: itemAt(parts, 0).table,
         fromColumns,
         toColumns,
         edgeCount: lines.length,
         edgeHash: hashSortedLines(
-          JSON.stringify([parts[0].table, fromColumns, toColumns]),
+          JSON.stringify([itemAt(parts, 0).table, fromColumns, toColumns]),
           lines,
         ),
         danglingCount: dangling.get(`${table.name}\u0000${id}`) ?? 0,

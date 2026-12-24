@@ -5,8 +5,9 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
+import type { ISimulationReport } from '@/lib/simulation-files/ReportTypes';
+
 import { ReportGenerator } from '@/lib/simulation-files/ReportGenerator';
-import { ISimulationReport } from '@/lib/simulation-files/ReportTypes';
 import { ISimulationConfig } from '@/simulation/core/types';
 import {
   ISimulationMetrics,

@@ -24,6 +24,7 @@ import {
   hasGunneryAptitude,
   rollSkillDice,
 } from '@/utils/gameplay/naturalAptitude';
+import { entryAt } from '@/utils/indexed';
 
 import type { IWeapon } from '../../ai/types';
 import type { IDeclaredWeaponShot } from './weaponAttackShots';
@@ -67,7 +68,7 @@ export function assignRunnerAMS(
 ): readonly IDeclaredWeaponShot[] {
   const defender = (targetId: string) => {
     const shot = shots.find((candidate) => candidate.targetId === targetId);
-    const unit = state.units[targetId];
+    const unit = entryAt(state.units, targetId);
     const manifest = shot?.manifestsByUnit?.get(targetId);
     return {
       state: manifest ? { ...unit, criticalSlotManifest: manifest } : unit,

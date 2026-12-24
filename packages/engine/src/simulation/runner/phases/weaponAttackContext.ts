@@ -2,8 +2,8 @@ import {
   GameEventType,
   GamePhase,
   type IAttackInvalidPayload,
-  IGameEvent,
-  IGameState,
+  type IGameEvent,
+  type IGameState,
   RangeBracket,
 } from '@/types/gameplay';
 import { canFireInSameHex } from '@/utils/gameplay/infantry/ranged';
@@ -11,13 +11,13 @@ import { getUnitOperability } from '@/utils/gameplay/unitOperability';
 
 import type { IAIPlayer } from '../../ai/IAIPlayer';
 import type { IWeapon } from '../../ai/types';
+import type { getSelectedFiringMode } from './weaponAttackFiringModes';
 
 import {
   applyDestroyedArtemisFcsToWeapons,
-  toAIUnitState,
+  type toAIUnitState,
 } from '../SimulationRunnerSupport';
 import { createGameEvent } from './utils';
-import { getSelectedFiringMode } from './weaponAttackFiringModes';
 
 export {
   selectPrimaryWeaponAttackTargetId,
@@ -64,7 +64,9 @@ export function weaponPhaseEnemyUnits(options: {
   return allAIUnits.filter((aiEnemy) => {
     const enemy = state.units[aiEnemy.unitId];
     return (
-      !isUnavailableWeaponAttackTarget(enemy) && enemy.side !== attacker.side
+      enemy !== undefined &&
+      !isUnavailableWeaponAttackTarget(enemy) &&
+      enemy.side !== attacker.side
     );
   });
 }

@@ -1,16 +1,16 @@
+import type { ICampaignOptions } from '@/types/campaign/Campaign';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
+import type { IInjury } from '@/types/campaign/Person';
 import type { IPilot } from '@/types/pilot/PilotInterfaces';
 
 import {
-  IMedicalCheckResult,
+  type IMedicalCheckResult,
   MedicalSystem,
 } from '@/lib/campaign/medical/medicalTypes';
-import { ICampaignOptions } from '@/types/campaign/Campaign';
-import { IInjury } from '@/types/campaign/Person';
 
 import { advancedMedicalCheck } from './advancedMedical';
 import { alternateMedicalCheck } from './alternateMedical';
-import { standardMedicalCheck, RandomFn } from './standardMedical';
+import { standardMedicalCheck, type RandomFn } from './standardMedical';
 
 export interface IMedicalCheckContext {
   readonly system: MedicalSystem;

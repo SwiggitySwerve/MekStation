@@ -1,5 +1,7 @@
 import type { ICombatRangeHex, IUnitToken } from '@/types/gameplay';
 
+import { itemAt } from '@/utils/indexed';
+
 import type { ICombatProjectionInput } from './combatProjection.types';
 
 import { deriveCombatRangeHexes } from './combatProjection.rangeHex';
@@ -142,11 +144,11 @@ export function deriveSharedCombatRangeHexes(
 
   const withTarget = deriveCombatRangeHexes({
     ...input,
-    hexes: targetIndexes.map((index) => input.hexes[index]),
+    hexes: targetIndexes.map((index) => itemAt(input.hexes, index)),
   });
   const result = base.slice();
   targetIndexes.forEach((hexIndex, index) => {
-    result[hexIndex] = withTarget[index];
+    result[hexIndex] = itemAt(withTarget, index);
   });
   return result;
 }

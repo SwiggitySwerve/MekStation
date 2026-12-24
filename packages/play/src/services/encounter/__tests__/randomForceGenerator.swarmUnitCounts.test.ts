@@ -15,6 +15,8 @@
  * not the configured count.
  */
 
+import type { IUnitIndexEntry } from '@/types/unit/UnitIndex';
+
 import { generateRandomForce } from '@/services/encounter/randomForceGenerator';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { deriveSwarmUnitCounts } from '@/simulation/runner/swarmUnitCounts';
@@ -22,7 +24,6 @@ import { Era } from '@/types/enums/Era';
 import { TechBase } from '@/types/enums/TechBase';
 import { WeightClass } from '@/types/enums/WeightClass';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
-import { IUnitIndexEntry } from '@/types/unit/UnitIndex';
 
 /** Build a minimal IUnitIndexEntry fixture. */
 function makeUnit(id: string, chassis: string, bv: number): IUnitIndexEntry {

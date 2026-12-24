@@ -74,8 +74,8 @@ function selectedUnits(
     throw new Error('Select each campaign unit once');
   return rosterUnitIds.map((rosterUnitId) => {
     const units = roster.units.filter((unit) => unit.unitId === rosterUnitId);
-    const unit = units[0];
-    if (!members.includes(rosterUnitId) || units.length !== 1)
+    const [unit, ...others] = units;
+    if (!members.includes(rosterUnitId) || !unit || others.length > 0)
       throw new Error('A selected unit is not in this campaign force');
     if (!unit.unitRef) throw new Error('A selected unit has no design');
     // The roster reference keeps any pinned custom identity unchanged.

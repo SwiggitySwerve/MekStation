@@ -1,7 +1,7 @@
 import {
   GameEventType,
-  IAmmoConsumedPayload,
-  IGameEvent,
+  type IAmmoConsumedPayload,
+  type IGameEvent,
 } from '@/types/gameplay';
 
 import type { GameplayEventContextArgs } from './eventContext';

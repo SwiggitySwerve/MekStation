@@ -1,4 +1,4 @@
-import { isGameSession, GameSide, IGameUnit } from '@/types/gameplay';
+import { isGameSession, GameSide, type IGameUnit } from '@/types/gameplay';
 
 import { SeededRandom } from '../core/SeededRandom';
 import {

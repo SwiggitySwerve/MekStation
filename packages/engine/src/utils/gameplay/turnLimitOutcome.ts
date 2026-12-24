@@ -106,9 +106,12 @@ export function resolveTurnLimitWinner(
   const start = state.pointsAtOpening;
   if (!start) return 'draw';
   const lost = (side: GameSide): number =>
-    Object.values(state.units)
-      .filter((unit) => unit.side === side && start[unit.id] !== undefined)
-      .reduce((total, unit) => total + start[unit.id] - pointsLeft(unit), 0);
+    Object.values(state.units).reduce((total, unit) => {
+      const atOpening = start[unit.id];
+      return unit.side === side && atOpening !== undefined
+        ? total + atOpening - pointsLeft(unit)
+        : total;
+    }, 0);
   const margin = lost(GameSide.Opponent) - lost(GameSide.Player);
   if (margin === 0) return 'draw';
   return margin > 0 ? GameSide.Player : GameSide.Opponent;

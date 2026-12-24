@@ -3,16 +3,14 @@
  * @see E:\Projects\mekhq\MekHQ\src\mekhq\campaign\againstTheBot\WeightedTable.java
  */
 export class WeightedTable<T> {
-  private readonly weights: number[] = [];
-  private readonly values: T[] = [];
+  private readonly entries: { weight: number; value: T }[] = [];
 
   add(weight: number, value: T): void {
-    this.weights.push(weight);
-    this.values.push(value);
+    this.entries.push({ weight, value });
   }
 
   select(random: () => number, rollMod: number = 0): T | null {
-    const total = this.weights.reduce((sum, w) => sum + w, 0);
+    const total = this.entries.reduce((sum, entry) => sum + entry.weight, 0);
 
     if (total <= 0) {
       return null;
@@ -26,11 +24,11 @@ export class WeightedTable<T> {
 
     let roll = Math.max(0, modifiedRoll);
 
-    for (let i = 0; i < this.weights.length; i++) {
-      if (roll < this.weights[i]) {
-        return this.values[i];
+    for (const { weight, value } of this.entries) {
+      if (roll < weight) {
+        return value;
       }
-      roll -= this.weights[i];
+      roll -= weight;
     }
 
     return null;

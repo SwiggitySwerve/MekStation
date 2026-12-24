@@ -6,7 +6,7 @@
  * The saved turn is the report's turn number, so it reads as the turn the
  * battle ended on, matching the battle review, not as a count of turns.
  */
-import type { ReactElement } from 'react';
+import { Fragment, type ReactElement } from 'react';
 
 import type {
   ISalvageCandidate,
@@ -16,10 +16,17 @@ import type {
 import type { SerializedTransaction } from '@/types/campaign/SerializedCampaign';
 import type { ISoloOperationDesk } from '@/types/campaign/SoloOperations';
 
+import { campaignLogLine } from '@/components/campaign/campaignLogLine';
+import { CampaignLogWords } from '@/components/campaign/CampaignLogRow';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { disabledButtonClasses } from '@/components/ui/Button';
 import { LogSign } from '@/components/ui/Log';
-import { KindLogRow, KindSign, type LogKind } from '@/components/ui/LogKind';
+import {
+  KindLogRow,
+  KindSign,
+  type LogKind,
+  LogMoney,
+} from '@/components/ui/LogKind';
 import { TRANSACTION_TYPE_SIGN } from '@/lib/campaign/fastForward/invariants/ledger';
 import { DamageLevel } from '@/types/campaign/Salvage';
 import { formatCostFull } from '@/utils/formatting/gameValueFormatters';
@@ -34,21 +41,23 @@ interface IHistoryProps {
   readonly onOpen: (matchId: string) => void;
 }
 
-const FINAL_STATUS_LABEL: Readonly<
-  Record<ISalvageCandidate['finalStatus'], string>
+type SavedSign = readonly [kind: LogKind | undefined, label: string];
+
+const FINAL_STATUS: Readonly<
+  Record<ISalvageCandidate['finalStatus'], SavedSign>
 > = {
-  intact: 'Intact',
-  damaged: 'Damaged',
-  crippled: 'Crippled',
-  destroyed: 'Destroyed',
-  ejected: 'Ejected',
+  intact: [undefined, 'Intact'],
+  damaged: ['damaged', 'Damaged'],
+  crippled: [undefined, 'Crippled'],
+  destroyed: ['destroyed', 'Destroyed'],
+  ejected: [undefined, 'Ejected'],
 };
 
-const DISPOSITION_LABEL: Readonly<Record<SalvageDisposition, string>> = {
-  mercenary: 'Company share',
-  employer: 'Employer share',
-  'auction-mercenary': 'Company share (auction)',
-  'auction-employer': 'Employer share (auction)',
+const DISPOSITION: Readonly<Record<SalvageDisposition, SavedSign>> = {
+  mercenary: ['company', 'Company share'],
+  employer: ['employer', 'Employer share'],
+  'auction-mercenary': ['company', 'Company share (auction)'],
+  'auction-employer': ['employer', 'Employer share (auction)'],
 };
 
 /** Money in or out; an entry of an unknown type only says it is money. */
@@ -58,29 +67,43 @@ function moneyKind({ type, amount }: SerializedTransaction): LogKind {
   return signs[type] * amount < 0 ? 'moneyOut' : 'moneyIn';
 }
 
-/** Known codes get a label; an unknown saved code shows as saved. */
-function savedLabel(
-  table: Readonly<Record<string, string>>,
-  code: string | undefined,
-): string | undefined {
-  if (!code) return undefined;
-  return Object.hasOwn(table, code) ? table[code] : code;
+/** A known code shows its icon or its label; an unknown one shows as saved. */
+function SavedCode({
+  table,
+  code,
+}: {
+  readonly table: Readonly<Record<string, SavedSign>>;
+  readonly code: string;
+}): ReactElement {
+  if (!Object.hasOwn(table, code)) return <>{code}</>;
+  const [kind, label] = table[code];
+  return kind ? <KindSign kind={kind} word={label} /> : <>{label}</>;
 }
 
-function salvageFacts(item: ISalvageCandidate): string {
-  const destroyedWreck =
-    item.damageLevel === DamageLevel.Destroyed && item.recoveredValue === 0;
-  return [
+function SalvageFacts({ item }: { item: ISalvageCandidate }): ReactElement {
+  const facts = [
     item.designation,
     item.partId,
-    savedLabel(FINAL_STATUS_LABEL, item.finalStatus),
-    savedLabel(DISPOSITION_LABEL, item.disposition),
-    destroyedWreck
-      ? 'No recoverable value: destroyed beyond salvage'
-      : undefined,
-  ]
-    .filter((part): part is string => Boolean(part))
-    .join(' · ');
+    item.finalStatus && (
+      <SavedCode table={FINAL_STATUS} code={item.finalStatus} />
+    ),
+    item.disposition && (
+      <SavedCode table={DISPOSITION} code={item.disposition} />
+    ),
+    item.damageLevel === DamageLevel.Destroyed &&
+      item.recoveredValue === 0 &&
+      'No recoverable value: destroyed beyond salvage',
+  ].filter(Boolean);
+  return (
+    <>
+      {facts.map((fact, index) => (
+        <Fragment key={index}>
+          {index > 0 && ' · '}
+          {fact}
+        </Fragment>
+      ))}
+    </>
+  );
 }
 
 function SalvageDetails({ report }: { report: ISalvageReport }): ReactElement {
@@ -90,15 +113,17 @@ function SalvageDetails({ report }: { report: ISalvageReport }): ReactElement {
         Salvage · {plural(report.candidates.length, 'item')}
       </summary>
       <p>
-        Company share {formatCostFull(report.totalValueMercenary)} · Employer
-        share {formatCostFull(report.totalValueEmployer)}
+        <KindSign kind="company" />{' '}
+        <LogMoney text={formatCostFull(report.totalValueMercenary)} /> ·{' '}
+        <KindSign kind="employer" />{' '}
+        <LogMoney text={formatCostFull(report.totalValueEmployer)} />
       </p>
       <ul>
         {report.candidates.map((item, index) => (
           <li key={item.unitId + '-' + index}>
             <KindLogRow
               kind="salvage"
-              text={salvageFacts(item)}
+              text={<SalvageFacts item={item} />}
               result={formatCostFull(item.recoveredValue)}
             />
           </li>
@@ -147,7 +172,12 @@ export function SoloCampaignHistory({
                       <span className="text-text-theme-secondary tabular-nums">
                         {row.date.slice(0, 10)}
                       </span>{' '}
-                      {row.description}
+                      <CampaignLogWords
+                        parts={
+                          campaignLogLine('finances', row.description).parts
+                        }
+                        rowKind={moneyKind(row)}
+                      />
                     </>
                   }
                   result={formatCostFull(row.amount)}
@@ -197,11 +227,13 @@ export function SoloCampaignHistory({
                         <>
                           <span>
                             <KindSign kind="moneyIn" word="Payment" />{' '}
-                            {formatCostFull(receipt.payment)}
+                            <LogMoney text={formatCostFull(receipt.payment)} />
                           </span>
                           <span>
                             <KindSign kind="salvage" word="Salvage value" />{' '}
-                            {formatCostFull(receipt.salvageValue)}
+                            <LogMoney
+                              text={formatCostFull(receipt.salvageValue)}
+                            />
                           </span>
                         </>
                       ) : (

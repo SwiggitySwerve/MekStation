@@ -33,6 +33,8 @@ One part per job, in this folder. A screen composes parts; it does not draw its 
 
 `ModalOverlay` is the frame under `Dialog`: focus trap, Escape, focus return. Use it directly only for a dialog with its own layout, such as a full-screen editor.
 
+`Link` gets `prefetch={false}`: a page loads when someone points at or touches its link. Without it Next.js loads every page whose link is in view, which doubled the memory of a small page.
+
 ## Buttons
 
 The meaning decides the look, not the wish to be seen.

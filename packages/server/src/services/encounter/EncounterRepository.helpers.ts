@@ -1,14 +1,14 @@
 import { recalculateEncounterLifecycleStatus } from '@/services/encounter/EncounterLifecycle';
 import {
-  IEncounter,
-  ICreateEncounterInput,
-  IMapConfiguration,
-  IVictoryCondition,
-  IOpForConfig,
-  IForceReference,
-  IUpdateEncounterInput,
+  type IEncounter,
+  type ICreateEncounterInput,
+  type IMapConfiguration,
+  type IVictoryCondition,
+  type IOpForConfig,
+  type IForceReference,
+  type IUpdateEncounterInput,
   EncounterStatus,
-  ScenarioTemplateType,
+  type ScenarioTemplateType,
   TerrainPreset,
   SCENARIO_TEMPLATES,
 } from '@/types/encounter';

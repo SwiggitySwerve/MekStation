@@ -159,14 +159,14 @@ function resolve(
 
     const units = stored.record.body.rosterProjection?.units ?? [];
     const matches = units.filter((unit) => unit.unitId === asked.unitId);
-    if (matches.length === 0)
+    const [unit, ...others] = matches;
+    if (!unit)
       return respond(404, refused(`roster unit ${asked.unitId} not found`));
-    if (matches.length > 1)
+    if (others.length > 0)
       return respond(
         409,
         refused(`roster unit ${asked.unitId} is recorded more than once`),
       );
-    const [unit] = matches;
     // A built-in's roster version is a placeholder, so a caller may omit it.
     const sourceVersion =
       asked.sourceVersion ??

@@ -132,7 +132,7 @@ export function planVolley(
       baseThreshold,
     );
     if (legacyTrim.length > 0) {
-      trimmed = [modeWeapons[0]];
+      trimmed = modeWeapons.slice(0, 1);
     }
   }
   return { planned, weapons: trimmed };

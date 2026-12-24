@@ -1,7 +1,7 @@
 import {
   getEquipmentLoader,
   resetEquipmentLoader,
-  IEquipmentFilter,
+  type IEquipmentFilter,
 } from '@/services/equipment/EquipmentLoaderService';
 import { EquipmentBehaviorFlag } from '@/types/enums/EquipmentFlag';
 import { RulesLevel } from '@/types/enums/RulesLevel';
@@ -9,17 +9,17 @@ import { TechBase } from '@/types/enums/TechBase';
 import {
   AmmoCategory,
   AmmoVariant,
-  IAmmunition,
+  type IAmmunition,
 } from '@/types/equipment/AmmunitionTypes';
 import {
   ElectronicsCategory,
-  IElectronics,
+  type IElectronics,
 } from '@/types/equipment/ElectronicsTypes';
 import {
-  IMiscEquipment,
+  type IMiscEquipment,
   MiscEquipmentCategory,
 } from '@/types/equipment/MiscEquipmentTypes';
-import { IWeapon, WeaponCategory } from '@/types/equipment/weapons';
+import { type IWeapon, WeaponCategory } from '@/types/equipment/weapons';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 /**

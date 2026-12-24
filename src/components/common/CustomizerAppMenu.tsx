@@ -61,6 +61,7 @@ export function CustomizerAppMenu({
             onClick={() => setOpen(false)}
           >
             <Link
+              prefetch={false}
               href="/"
               className="text-text-theme-primary hover:bg-surface-raised focus-visible:outline-accent flex min-h-11 items-center rounded px-3 text-sm focus-visible:outline-2"
             >
@@ -76,9 +77,9 @@ export function CustomizerAppMenu({
                 </p>
                 {group.items.map((item) => (
                   <Link
+                    prefetch={false}
                     key={item.href}
                     href={item.href}
-                    prefetch={item.prefetch}
                     className="text-text-theme-primary hover:bg-surface-raised focus-visible:outline-accent flex min-h-11 items-center gap-3 rounded px-3 text-sm focus-visible:outline-2"
                   >
                     <span className="h-5 w-5" aria-hidden="true">
@@ -90,6 +91,7 @@ export function CustomizerAppMenu({
               </div>
             ))}
             <Link
+              prefetch={false}
               href="/settings"
               className="border-border-theme text-text-theme-primary hover:bg-surface-raised focus-visible:outline-accent flex min-h-11 items-center rounded border-t px-3 text-sm focus-visible:outline-2"
             >

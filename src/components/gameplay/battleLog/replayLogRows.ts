@@ -1,8 +1,10 @@
 import type {
+  IAmmoExplosionPayload,
   ICriticalHitResolvedPayload,
   IDamageAppliedPayload,
   IFormattedEvent,
   IGameCreatedPayload,
+  IGameEndedPayload,
   IGameEvent,
   IHitGroup,
   IIndirectFireSpotterSelectedPayload,
@@ -24,6 +26,7 @@ import { rollComparison } from '@/components/gameplay/rollReadout';
 import { deriveLabelNames } from '@/components/gameplay/tabletop/labelNames';
 import { revealedWeaponNames } from '@/components/gameplay/turnSequence/shotSummary';
 import {
+  battleOutcomeLabel,
   initiativeRerolls,
   initiativeScores,
   turnSideLabel,
@@ -124,6 +127,9 @@ function mapUnits(
     ),
   ]);
 }
+
+const isSide = (side: unknown): side is GameSide =>
+  side === GameSide.Player || side === GameSide.Opponent;
 
 const place = (location: unknown): string | undefined =>
   typeof location === 'string'
@@ -304,6 +310,24 @@ function rowParts(
         ]
           .filter(Boolean)
           .join(' '),
+      };
+    }
+    case GameEventType.AmmoExplosion: {
+      const blast = event.payload as IAmmoExplosionPayload;
+      return {
+        icon: 'critical',
+        actor: unit(blast.unitId),
+        text: ['Ammo explosion', blast.weaponType].filter(Boolean).join(': '),
+        result: damageAt(blast.damage, blast.location),
+      };
+    }
+    case GameEventType.GameEnded: {
+      const { winner, reason } = event.payload as Partial<IGameEndedPayload>;
+      if (!reason || (winner !== 'draw' && !isSide(winner))) return undefined;
+      return {
+        icon: 'status',
+        text: `Game ended · ${battleOutcomeLabel(winner)}`,
+        result: reason.replace(/_/g, ' '),
       };
     }
     case GameEventType.CriticalHitResolved: {

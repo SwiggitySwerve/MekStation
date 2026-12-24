@@ -15,6 +15,7 @@ import {
   TokenUnitType,
 } from '@/types/gameplay';
 import { deriveCombatRangeHexes } from '@/utils/gameplay/combatProjection';
+import { entryAt, itemAt } from '@/utils/indexed';
 
 import {
   requireCombatProjection,
@@ -66,7 +67,7 @@ export const tacticalMapIndirectFireHexTerrain: readonly IHexTerrain[] = [
 ];
 
 const tacticalMapIndirectFireAttackerToken: IUnitToken = {
-  ...tacticalMapTokens[0],
+  ...itemAt(tacticalMapTokens, 0),
   position: tacticalMapIndirectFireAttackerHex,
   facing: Facing.Southeast,
 };
@@ -117,13 +118,13 @@ export const tacticalMapIndirectFireCombatState: IGameState = {
   ...tacticalMapCombatState,
   units: {
     attacker: {
-      ...tacticalMapCombatState.units.attacker,
+      ...entryAt(tacticalMapCombatState.units, 'attacker'),
       position: tacticalMapIndirectFireAttackerHex,
       facing: Facing.Southeast,
       movementThisTurn: MovementType.Stationary,
     },
     [tacticalMapIndirectFireSpotterId]: {
-      ...tacticalMapCombatState.units.attacker,
+      ...entryAt(tacticalMapCombatState.units, 'attacker'),
       id: tacticalMapIndirectFireSpotterId,
       side: GameSide.Player,
       position: tacticalMapIndirectFireSpotterHex,
@@ -131,7 +132,7 @@ export const tacticalMapIndirectFireCombatState: IGameState = {
       movementThisTurn: MovementType.Stationary,
     },
     [tacticalMapIndirectFireTargetId]: {
-      ...tacticalMapCombatState.units['blocked-target'],
+      ...entryAt(tacticalMapCombatState.units, 'blocked-target'),
       id: tacticalMapIndirectFireTargetId,
       side: GameSide.Opponent,
       position: tacticalMapIndirectFireTargetHex,
@@ -150,9 +151,10 @@ export const tacticalMapForwardObserverIndirectFireCombatState: IGameState = {
   units: {
     ...tacticalMapIndirectFireCombatState.units,
     [tacticalMapIndirectFireSpotterId]: {
-      ...tacticalMapIndirectFireCombatState.units[
-        tacticalMapIndirectFireSpotterId
-      ],
+      ...entryAt(
+        tacticalMapIndirectFireCombatState.units,
+        tacticalMapIndirectFireSpotterId,
+      ),
       movementThisTurn: MovementType.Walk,
       pilotSpas: ['forward_observer'],
     },
@@ -164,11 +166,12 @@ export const tacticalMapNarcBeaconIndirectFireHexTerrain =
 export const tacticalMapNarcBeaconIndirectFireCombatState: IGameState = {
   ...tacticalMapIndirectFireCombatState,
   units: {
-    attacker: tacticalMapIndirectFireCombatState.units.attacker,
+    attacker: entryAt(tacticalMapIndirectFireCombatState.units, 'attacker'),
     [tacticalMapIndirectFireTargetId]: {
-      ...tacticalMapIndirectFireCombatState.units[
-        tacticalMapIndirectFireTargetId
-      ],
+      ...entryAt(
+        tacticalMapIndirectFireCombatState.units,
+        tacticalMapIndirectFireTargetId,
+      ),
       narcMarkedByTeams: [GameSide.Player],
     } as IGameState['units'][string] & {
       readonly narcMarkedByTeams: readonly string[];
@@ -180,11 +183,12 @@ export const tacticalMapINarcBeaconIndirectFireHexTerrain =
 export const tacticalMapINarcBeaconIndirectFireCombatState: IGameState = {
   ...tacticalMapIndirectFireCombatState,
   units: {
-    attacker: tacticalMapIndirectFireCombatState.units.attacker,
+    attacker: entryAt(tacticalMapIndirectFireCombatState.units, 'attacker'),
     [tacticalMapIndirectFireTargetId]: {
-      ...tacticalMapIndirectFireCombatState.units[
-        tacticalMapIndirectFireTargetId
-      ],
+      ...entryAt(
+        tacticalMapIndirectFireCombatState.units,
+        tacticalMapIndirectFireTargetId,
+      ),
       iNarcMarkedByTeams: [GameSide.Player],
     } as IGameState['units'][string] & {
       readonly iNarcMarkedByTeams: readonly string[];
@@ -196,11 +200,12 @@ export const tacticalMapSemiGuidedTagIndirectFireHexTerrain =
 export const tacticalMapSemiGuidedTagIndirectFireCombatState: IGameState = {
   ...tacticalMapIndirectFireCombatState,
   units: {
-    attacker: tacticalMapIndirectFireCombatState.units.attacker,
+    attacker: entryAt(tacticalMapIndirectFireCombatState.units, 'attacker'),
     [tacticalMapIndirectFireTargetId]: {
-      ...tacticalMapIndirectFireCombatState.units[
-        tacticalMapIndirectFireTargetId
-      ],
+      ...entryAt(
+        tacticalMapIndirectFireCombatState.units,
+        tacticalMapIndirectFireTargetId,
+      ),
       tagDesignated: true,
     },
   },

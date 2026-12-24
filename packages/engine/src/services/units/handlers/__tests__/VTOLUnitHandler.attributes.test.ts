@@ -4,10 +4,11 @@
  * Tests for VTOL BLK parsing, validation, and serialization
  */
 
-import { TechBase, WeightClass, RulesLevel } from '@/types/enums';
-import { IVTOL } from '@/types/unit/VehicleInterfaces';
+import type { IVTOL } from '@/types/unit/VehicleInterfaces';
 
-import { VTOLUnitHandler, createVTOLHandler } from '../VTOLUnitHandler';
+import { TechBase, WeightClass, RulesLevel } from '@/types/enums';
+
+import { type VTOLUnitHandler, createVTOLHandler } from '../VTOLUnitHandler';
 // ============================================================================
 import {
   createMockBlkDocument,

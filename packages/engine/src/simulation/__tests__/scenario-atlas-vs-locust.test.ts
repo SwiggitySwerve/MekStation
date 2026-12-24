@@ -29,13 +29,14 @@ import { runnerConstruction } from '@/simulation/runner/SimulationRunner.nativeU
 import {
   GameEventType,
   GameSide,
-  IAttackDeclaredPayload,
-  IAttackResolvedPayload,
+  type IAttackDeclaredPayload,
+  type IAttackResolvedPayload,
 } from '@/types/gameplay';
 
-import { ISimulationConfig, ISimulationResult } from '../core/types';
+import type { ISimulationConfig, ISimulationResult } from '../core/types';
+import type { IHydratedUnitData } from '../runner/UnitHydration';
+
 import { SimulationRunner } from '../runner/SimulationRunner';
-import { type IHydratedUnitData } from '../runner/UnitHydration';
 
 jest.setTimeout(60_000);
 

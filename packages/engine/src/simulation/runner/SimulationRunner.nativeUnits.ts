@@ -34,6 +34,7 @@ import { applyEvent, createInitialUnitState } from '@/utils/gameplay/gameState';
 import { applyHeatChange } from '@/utils/gameplay/gameState/damageResolution';
 import { resolveNativeAttackHitEvents } from '@/utils/gameplay/nativeAttackHitEvents';
 import { withBattleQuirks } from '@/utils/gameplay/quirkModifiers';
+import { entryAt, itemAt } from '@/utils/indexed';
 
 import type { IWeapon } from '../ai/types';
 import type { resolveWeaponHit } from './phases/weaponAttackHitResolution';
@@ -95,7 +96,10 @@ export function runnerConstruction(
     id,
     side,
   };
-  const [unit] = gameUnitsWithAdaptedCombatSeeds([base], [adapted], []);
+  const unit = itemAt(
+    gameUnitsWithAdaptedCombatSeeds([base], [adapted], []),
+    0,
+  );
   return {
     unit,
     movement: toMovementCapability(adapted),
@@ -131,7 +135,7 @@ export async function runnerHydrationFromSession(
     hydration.set(id, {
       runnerUnitId: id,
       side: sourceUnit.side,
-      position: session.currentState.units[sourceUnit.id].position,
+      position: entryAt(session.currentState.units, sourceUnit.id).position,
       fullUnit,
       gunnery: sourceUnit.gunnery,
       piloting: sourceUnit.piloting,
@@ -159,7 +163,7 @@ export function tryResolveNativeRunnerHit(
   options: Parameters<typeof resolveWeaponHit>[0],
 ): IGameState | null {
   const { currentState, events, weapon, d6Roller } = options;
-  const targetState = currentState.units[options.targetId];
+  const targetState = entryAt(currentState.units, options.targetId);
   if (!targetState.combatState) return null;
   const created =
     events[0]?.type === GameEventType.GameCreated

@@ -39,6 +39,7 @@ import {
 import { hasCommittedGameEnded } from '@/lib/multiplayer/server/matchTerminalEvent';
 import { normalizeRoomCode } from '@/lib/p2p/roomCodes';
 import { assertMatchCreateStatus } from '@/types/multiplayer/MatchStatus';
+import { itemAt } from '@/utils/indexed';
 import { logger } from '@/utils/logger';
 
 import {
@@ -221,8 +222,8 @@ export class InMemoryMatchStore
     }
 
     const committedAt = new Date().toISOString();
-    const first = batch.events[0].sequence;
-    const last = batch.events[batch.events.length - 1].sequence;
+    const first = itemAt(batch.events, 0).sequence;
+    const last = itemAt(batch.events, batch.events.length - 1).sequence;
     const receipt: IMatchCommandReceipt = {
       commandId: batch.commandId,
       actorId: batch.actorId,

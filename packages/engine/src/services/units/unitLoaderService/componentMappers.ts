@@ -9,7 +9,7 @@ import type { UnitFamily } from '@/types/unit/UnitIndex';
 import type { IUnitPublicationSource } from '@/types/unit/UnitPublication';
 
 import {
-  IArmorAllocation,
+  type IArmorAllocation,
   createEmptyArmorAllocation,
 } from '@/types/construction/ArmorAllocation';
 import {
@@ -25,7 +25,7 @@ import { EngineType } from '@/types/construction/EngineType';
 import { GyroType, getNativeGyroType } from '@/types/construction/GyroType';
 import { HeatSinkType } from '@/types/construction/HeatSinkType';
 import {
-  InternalStructureType,
+  type InternalStructureType,
   mapSerializedStructureType,
 } from '@/types/construction/InternalStructureType';
 import {

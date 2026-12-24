@@ -7,8 +7,9 @@
  * @module services/equipment/aliases/weapon
  */
 
+import type { IWeapon } from '@/types/equipment/weapons/interfaces';
+
 import { TechBase } from '@/types/enums/TechBase';
-import { IWeapon } from '@/types/equipment/weapons/interfaces';
 
 /**
  * Add common aliases for weapons

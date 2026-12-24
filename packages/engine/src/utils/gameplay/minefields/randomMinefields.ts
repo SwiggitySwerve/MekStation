@@ -35,14 +35,16 @@ export function randomMinefields(
   const random = new SeededRandom(seed);
   const fields: Record<string, IRepresentedMinefieldState> = {};
   for (let laid = 0; laid < count; laid++) {
-    const [key] = free.splice(Math.floor(random.next() * free.length), 1);
-    fields[key] = {
-      type: 'conventional',
-      damagePerLeg: 0,
-      density,
-      hidden: true,
-      source: 'scenario',
-    };
+    const drawn = Math.floor(random.next() * free.length);
+    for (const key of free.splice(drawn, 1)) {
+      fields[key] = {
+        type: 'conventional',
+        damagePerLeg: 0,
+        density,
+        hidden: true,
+        source: 'scenario',
+      };
+    }
   }
   return fields;
 }

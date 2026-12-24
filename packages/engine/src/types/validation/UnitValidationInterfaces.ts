@@ -9,12 +9,11 @@
 import type { MechLocation } from '../construction/CriticalSlotAllocation';
 import type { MechConfiguration } from '../construction/MechConfigurationSystem';
 import type { TechBaseMode } from '../construction/TechBaseConfiguration';
+import type { TechBase, RulesLevel, Era } from '../enums';
 import type { IEquipmentItem } from '../equipment/EquipmentItem';
 import type { IMountedEquipmentInstance } from '../equipment/MountedEquipment';
-
-import { TechBase, RulesLevel, Era } from '../enums';
-import { UnitType } from '../unit/BattleMechInterfaces';
-import {
+import type { UnitType } from '../unit/BattleMechInterfaces';
+import type {
   ValidationCategory,
   IValidationOptions,
 } from './rules/ValidationRuleInterfaces';

@@ -5,7 +5,7 @@
  * The recognizers are deliberately narrow and leave an unfamiliar expression
  * unspecified (`null`).
  */
-import { DOMParser } from '@xmldom/xmldom';
+import { DOMParser, type Element } from '@xmldom/xmldom';
 
 import { Float, compareText } from '../unit-conversion/json';
 import { splitLines, strip } from '../unit-conversion/python-values';
@@ -102,13 +102,14 @@ function leadingText(element: Element): string {
 }
 
 function parseXml(xml: string): Element {
-  const fail = (message: string): never => {
-    throw new Error(`Invalid XML: ${message}`);
+  const refuse = (level: string, message: string): never => {
+    throw new Error(`Invalid XML (${level}): ${message}`);
   };
-  const document = new DOMParser({
-    errorHandler: { warning: fail, error: fail, fatalError: fail },
-  }).parseFromString(xml, 'text/xml');
-  return document.documentElement;
+  const document = new DOMParser({ onError: refuse }).parseFromString(
+    xml,
+    'text/xml',
+  );
+  return document.documentElement ?? refuse('fatalError', 'no root element');
 }
 
 /** Resolves the zero-argument interface getters through JAXB fields, defaults and XML. */

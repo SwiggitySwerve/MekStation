@@ -46,20 +46,20 @@ function toBase58(bytes: Uint8Array): string {
   // pattern IdentityService uses for friend-code encoding.
   let value = BigInt(0);
   const eight = BigInt(8);
-  for (let i = 0; i < bytes.length; i += 1) {
-    value = (value << eight) | BigInt(bytes[i]);
-  }
+  bytes.forEach((byte) => {
+    value = (value << eight) | BigInt(byte);
+  });
 
   const out: string[] = [];
   const base = BigInt(58);
   const zero = BigInt(0);
   while (value > zero) {
     const rem = Number(value % base);
-    out.push(BASE58_ALPHABET[rem]);
+    out.push(BASE58_ALPHABET.charAt(rem));
     value = value / base;
   }
   for (let i = 0; i < leadingZeros; i += 1) {
-    out.push(BASE58_ALPHABET[0]);
+    out.push(BASE58_ALPHABET.charAt(0));
   }
   return out.reverse().join('');
 }

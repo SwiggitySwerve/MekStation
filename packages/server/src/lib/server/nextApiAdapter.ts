@@ -19,6 +19,7 @@ import type { ParsedUrlQuery } from 'node:querystring';
 import { createHash } from 'node:crypto';
 import { parse as parseForm } from 'node:querystring';
 
+import { itemAt } from '@/utils/indexed';
 import { logger } from '@/utils/logger';
 
 export interface IApiRouteModule {
@@ -48,7 +49,8 @@ export function bodyLimitBytes(limit: NonNullable<SizeLimit>): number {
   const match = /^(\d+)(kb|mb)$/i.exec(limit);
   if (!match) throw new Error(`Unsupported body size limit: ${limit}`);
   return (
-    Number(match[1]) * (match[2].toLowerCase() === 'kb' ? 1024 : 1024 ** 2)
+    Number(match[1]) *
+    (itemAt(match, 2).toLowerCase() === 'kb' ? 1024 : 1024 ** 2)
   );
 }
 
@@ -103,7 +105,7 @@ async function parseBody(
   limit: NonNullable<SizeLimit>,
 ): Promise<unknown> {
   const contentType = req.headers['content-type'] ?? 'text/plain';
-  const type = contentType.split(';', 1)[0].trim().toLowerCase();
+  const type = itemAt(contentType.split(';', 1), 0).trim().toLowerCase();
   const charset = /;\s*charset\s*=\s*"?([^\s;"]+)/i.exec(contentType)?.[1];
   const text = decodeText(await readBody(req, limit), charset ?? 'utf-8');
   if (type === 'application/x-www-form-urlencoded') return parseForm(text);

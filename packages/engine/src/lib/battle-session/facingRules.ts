@@ -4,12 +4,14 @@
  * a heading and velocity instead; infantry and battle armor have no front.
  */
 
+import type { PerFacing } from '@/types/gameplay';
+
 /**
  * Friendly direction labels for the six hex facings.
  * Aligns with the Facing enum (0=North through 5=Northwest). This is the one
  * owner of the hex6 abbreviations; the picker and unit-position helpers read it.
  */
-export const HEX6_LABELS: readonly string[] = [
+export const HEX6_LABELS: PerFacing<string> = [
   'N',
   'NE',
   'SE',

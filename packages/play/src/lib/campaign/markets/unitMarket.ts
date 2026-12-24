@@ -31,6 +31,7 @@ import {
 } from '@/types/campaign/markets/marketTypes';
 import { Money } from '@/types/campaign/Money';
 import { NEW_UNIT_MAINTENANCE } from '@/types/campaign/quality/IUnitQuality';
+import { itemAt } from '@/utils/indexed';
 
 import {
   boughtUnitId,
@@ -140,7 +141,7 @@ export function getEndOfMonth(date: Date): string {
   const year = date.getUTCFullYear();
   const month = date.getUTCMonth();
   const lastDay = new Date(Date.UTC(year, month + 1, 0));
-  return lastDay.toISOString().split('T')[0];
+  return itemAt(lastDay.toISOString().split('T'), 0);
 }
 
 interface IUnitMarketSource {
@@ -218,7 +219,7 @@ function designDraw(
     ({ clan, tableOnly }) => clan === isClan && !tableOnly,
   );
   if (general.length === 0) return undefined;
-  return () => general[Math.floor(random() * general.length)];
+  return () => itemAt(general, Math.floor(random() * general.length));
 }
 
 /**

@@ -16,9 +16,9 @@
 
 import {
   GameSide,
-  IAttackDeclaredPayload,
-  IGameEvent,
-  IGameState,
+  type IAttackDeclaredPayload,
+  type IGameEvent,
+  type IGameState,
   GameEventType,
 } from '@/types/gameplay';
 

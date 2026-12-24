@@ -1,10 +1,10 @@
 import type { IHex, IUnitGameState } from '@/types/gameplay';
+import type { IToHitModifierDetail } from '@/types/gameplay';
 
 import { hasRepresentedActiveEI } from '@/lib/spa/neuralInterface';
-import { IToHitModifierDetail } from '@/types/gameplay';
 import {
   TerrainType,
-  ITerrainFeature,
+  type ITerrainFeature,
   TERRAIN_PROPERTIES,
 } from '@/types/gameplay/TerrainTypes';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
@@ -275,12 +275,13 @@ export function getTerrainToHitModifier(
     }
   }
 
-  if (targetTerrain.length > 0) {
+  const [firstFeature, ...otherFeatures] = targetTerrain;
+  if (firstFeature) {
     let targetModifier =
-      TERRAIN_PROPERTIES[targetTerrain[0].type].toHitTargetInModifier;
-    for (let i = 1; i < targetTerrain.length; i++) {
+      TERRAIN_PROPERTIES[firstFeature.type].toHitTargetInModifier;
+    for (const feature of otherFeatures) {
       const featureModifier =
-        TERRAIN_PROPERTIES[targetTerrain[i].type].toHitTargetInModifier;
+        TERRAIN_PROPERTIES[feature.type].toHitTargetInModifier;
       if (featureModifier > targetModifier) {
         targetModifier = featureModifier;
       }
@@ -342,9 +343,10 @@ export function calculateInterveningTerrainModifier(
   const value = effects.reduce((total, effect) => total + effect.modifier, 0);
   if (value <= 0) return null;
 
+  const [only] = effects;
   const description =
-    effects.length === 1
-      ? `Firing through ${formatTerrainName(effects[0].terrain)}: +${value}`
+    effects.length === 1 && only
+      ? `Firing through ${formatTerrainName(only.terrain)}: +${value}`
       : `Firing through ${effects.length} intervening terrain hexes: +${value}`;
 
   return {

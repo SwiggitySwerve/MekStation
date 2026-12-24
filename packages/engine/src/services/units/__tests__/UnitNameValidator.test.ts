@@ -1,6 +1,6 @@
+import type { IUnitIndexEntry } from '@/services/core/types';
 import type { ICustomUnitIndexEntry } from '@/types/persistence/UnitPersistence';
 
-import { IUnitIndexEntry } from '@/services/core/types';
 import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { customUnitApiService } from '@/services/units/CustomUnitApiService';
 import { unitNameValidator } from '@/services/units/UnitNameValidator';

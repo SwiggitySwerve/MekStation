@@ -16,6 +16,7 @@ import {
   stuckUnitIdsForRecovery,
 } from '@/utils/gameplay/movement/stuckRecovery';
 import { clearStuck } from '@/utils/gameplay/movement/stuckState';
+import { entryAt } from '@/utils/indexed';
 
 import {
   DEFAULT_COMPONENT_DAMAGE,
@@ -51,7 +52,7 @@ function rollStuckRecovery(options: {
   readonly unitId: string;
 }): IGameState {
   const { currentState, d6Roller, events, gameId, grid, unitId } = options;
-  const unit = currentState.units[unitId];
+  const unit = entryAt(currentState.units, unitId);
   const piloting = unit.piloting ?? DEFAULT_PILOTING;
   const psr = createStuckRecoveryPSR(grid, unitId, unit);
 

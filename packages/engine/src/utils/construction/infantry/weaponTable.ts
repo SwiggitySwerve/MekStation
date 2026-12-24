@@ -15,7 +15,7 @@
  * motive platoons (VAL-INF-WEAPON).
  */
 
-import { IInfantryWeaponEntry } from '@/types/unit/InfantryInterfaces';
+import type { IInfantryWeaponEntry } from '@/types/unit/InfantryInterfaces';
 
 import {
   createCatalogIndex,

@@ -4,8 +4,8 @@ import type {
 } from '@/types/unit/BVBreakdownTypes';
 
 import {
-  IProtoMechMountedEquipment,
-  IProtoMechUnit,
+  type IProtoMechMountedEquipment,
+  type IProtoMechUnit,
   ProtoLocation,
 } from '@/types/unit/ProtoMechInterfaces';
 

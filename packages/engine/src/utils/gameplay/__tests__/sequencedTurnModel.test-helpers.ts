@@ -18,7 +18,7 @@ import {
   GameEventType as Event,
   GamePhase as Phase,
   GameSide as Side,
-  MovementType as Move,
+  type MovementType as Move,
   RangeBracket,
   type IGameEvent,
   type IGameSession,

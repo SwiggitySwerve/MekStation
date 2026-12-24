@@ -13,7 +13,7 @@ import { CriticalSlotOverflowValidation } from '@/services/validation/rules/univ
 import { Era } from '@/types/temporal/Era';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import {
-  IUnitValidationContext,
+  type IUnitValidationContext,
   UnitCategory,
 } from '@/types/validation/UnitValidationInterfaces';
 import { getEquipmentSlotIssues } from '@/utils/construction/slotOperations/placement';

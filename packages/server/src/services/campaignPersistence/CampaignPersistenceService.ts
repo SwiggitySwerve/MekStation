@@ -29,7 +29,7 @@ import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 
 import {
   evaluateSourceMutationGate,
-  REPLICA_NOT_SOURCE_REFUSAL_REASON,
+  type REPLICA_NOT_SOURCE_REFUSAL_REASON,
   sourceCampaignAuthority,
   UNKNOWN_AUTHORITY_ROLE_REASON,
 } from '@/lib/campaign/authority/campaignAuthority';

@@ -4,25 +4,26 @@
  * Handler for parsing, validating, and serializing conventional Infantry units.
  */
 
+import type { IBlkDocument } from '@/types/formats/BlkFormat';
+import type { ISerializedUnit } from '@/types/unit/UnitSerialization';
+import type { IUnitParseResult } from '@/types/unit/UnitTypeHandler';
+
 import {
   parseBlkLineList,
   parseJavaInt,
 } from '@/services/conversion/BlkParserService.helpers';
 import { WeightClass } from '@/types/enums';
-import { IBlkDocument } from '@/types/formats/BlkFormat';
 import {
   SquadMotionType,
-  ISquadMovement,
+  type ISquadMovement,
 } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import {
-  IInfantry,
-  IInfantryFieldGun,
+  type IInfantry,
+  type IInfantryFieldGun,
   InfantryArmorKit,
   InfantrySpecialization,
 } from '@/types/unit/PersonnelInterfaces';
-import { ISerializedUnit } from '@/types/unit/UnitSerialization';
-import { IUnitParseResult } from '@/types/unit/UnitTypeHandler';
 import { getEquipmentEntry } from '@/utils/construction/equipmentBVResolver';
 import {
   calculateInfantryBVFromUnit,
@@ -48,8 +49,8 @@ import {
   createFailureResult,
 } from './AbstractUnitTypeHandler';
 import {
-  UnitFieldParseMessages,
-  UnitValidationMessages,
+  type UnitFieldParseMessages,
+  type UnitValidationMessages,
   buildCommonUnitFields,
   createParseMessages,
   createValidationMessages,

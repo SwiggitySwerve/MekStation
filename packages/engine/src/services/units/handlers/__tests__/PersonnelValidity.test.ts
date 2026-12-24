@@ -2,11 +2,12 @@ import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import type { IBlkDocument } from '@/types/formats/BlkFormat';
+import type { IBaseUnit } from '@/types/unit/BaseUnitInterfaces';
+import type { IInfantry } from '@/types/unit/PersonnelInterfaces';
+import type { IUnitTypeHandler } from '@/types/unit/UnitTypeHandler';
+
 import { BlkParserService } from '@/services/conversion/BlkParserService';
-import { IBlkDocument } from '@/types/formats/BlkFormat';
-import { IBaseUnit } from '@/types/unit/BaseUnitInterfaces';
-import { IInfantry } from '@/types/unit/PersonnelInterfaces';
-import { IUnitTypeHandler } from '@/types/unit/UnitTypeHandler';
 
 import { createBattleArmorHandler } from '../BattleArmorUnitHandler';
 import { createInfantryHandler } from '../InfantryUnitHandler';

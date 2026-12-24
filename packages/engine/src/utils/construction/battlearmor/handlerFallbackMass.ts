@@ -9,6 +9,7 @@ import type {
 } from '@/types/unit/PersonnelInterfaces';
 
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { itemAt } from '@/utils/indexed';
 import { roundWeightToNearestKg } from '@/utils/physical/weightUtils';
 import { assessUnitWeight } from '@/utils/validation/unitWeight';
 
@@ -57,7 +58,7 @@ export function hasUnweighedTrooperEquipmentMounts(
     if (!ANY_TROOPER_UNIT_LOCATION_RE.test(trimmed)) return false;
     const weighedMatch = WEIGHED_TROOPER_UNIT_LOCATION_RE.exec(trimmed);
     if (!weighedMatch) return true;
-    const trooperNumber = Number.parseInt(weighedMatch[1], 10);
+    const trooperNumber = Number.parseInt(itemAt(weighedMatch, 1), 10);
     return (
       !isValidBattleArmorSquadSize(squadSize) ||
       trooperNumber < 1 ||
@@ -119,7 +120,7 @@ export function sameBattleArmorEquipment(
     previous !== undefined &&
     current.length === previous.length &&
     current.every((mount, i) => {
-      const original = previous[i];
+      const original = itemAt(previous, i);
       return (
         mount.equipmentId === original.equipmentId &&
         mount.unitLocation === original.unitLocation &&

@@ -49,7 +49,7 @@ import {
   makeGrid,
   makeUnit,
   psrTuples,
-  IDamageSpec,
+  type IDamageSpec,
 } from './interactiveRunningDamagePsr.test-helpers';
 
 const ORIGIN = { q: 0, r: 0 };

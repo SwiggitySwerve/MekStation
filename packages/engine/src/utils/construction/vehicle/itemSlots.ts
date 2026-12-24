@@ -14,6 +14,7 @@ import {
   WEAPON_CATALOG_FILES,
 } from '@/utils/construction/equipmentBV/catalogData';
 import { isAmmunitionEquipmentId } from '@/utils/construction/equipmentBV/catalogLoader';
+import { itemAt } from '@/utils/indexed';
 
 import { isNativeMegaMekArmorTypeId } from '../catalogWeight';
 import { resolveVehicleClanArmor } from './armor';
@@ -200,7 +201,7 @@ function ammoSlots(ammo: Mounts['ammo']): number {
 /** Troop space once, plus one per non-seat, non-quarters bay. */
 function transportSlots(transporters: readonly string[] = []): number {
   const kinds = transporters.map((line) =>
-    line.split(':')[0].trim().toLowerCase(),
+    itemAt(line.split(':'), 0).trim().toLowerCase(),
   );
   return (
     (kinds.includes('troopspace') ? 1 : 0) +

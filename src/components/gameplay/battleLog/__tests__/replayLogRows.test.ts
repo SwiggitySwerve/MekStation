@@ -89,3 +89,19 @@ it('names a weapon revealed after its shot only when told to', () => {
     'LRM 10: Miss',
   ]);
 });
+
+it('tells an ammunition explosion and the end of the battle in short', () => {
+  const blast = { unitId: 'p1', location: 'left_torso', damage: 40 };
+  expect(
+    rows([
+      opening,
+      event(1, T.AmmoExplosion, { ...blast, weaponType: 'LRM 20' }),
+      event(2, T.AmmoExplosion, blast),
+      event(3, T.GameEnded, { winner: 'draw', reason: 'turn_limit' }),
+    ]),
+  ).toEqual([
+    'Ammo explosion: LRM 20: 40 LT',
+    'Ammo explosion: 40 LT',
+    'Game ended · Draw: turn limit',
+  ]);
+});

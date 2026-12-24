@@ -6,6 +6,7 @@ import type {
 
 import { Facing, GameSide } from '@/types/gameplay';
 import { battleRadiusSchema } from '@/types/gameplay/BattleLimits';
+import { itemAt } from '@/utils/indexed';
 
 import { battleRuleEnabled, readBattleOpening } from './battleOpening';
 import { createInitialUnitState } from './gameState/initialization';
@@ -165,7 +166,8 @@ function placeFootprints(
   const candidates = hexesInRange(center, radius);
   const inZone = (hex: IHexCoordinate, side: number) =>
     hexDistance(hex, center) <= radius && hex.r * side > 0;
-  const sideOf = (index: number) => Math.sign(preferred[index].position.r);
+  const wanted = (index: number) => itemAt(preferred, index).position;
+  const sideOf = (index: number) => Math.sign(wanted(index).r);
   const ships = occupancy.flatMap((kind, index) =>
     kind === 'footprint' ? [index] : [],
   );
@@ -173,7 +175,7 @@ function placeFootprints(
     kind === 'footprint' ? [] : [index],
   );
   const keptSingles = singles.filter((index) =>
-    inZone(preferred[index].position, sideOf(index)),
+    inZone(wanted(index), sideOf(index)),
   );
 
   const placeShips = (avoidSingles: boolean) => {
@@ -181,7 +183,7 @@ function placeFootprints(
     const ground = new Set<string>();
     if (avoidSingles)
       for (const index of keptSingles) {
-        const key = coordToKey(preferred[index].position);
+        const key = coordToKey(wanted(index));
         positions.add(key);
         if (occupancy[index] === 'ground') ground.add(key);
       }
@@ -197,7 +199,7 @@ function placeFootprints(
           )
         );
       };
-      const best = nearest(candidates, preferred[index].position, fits);
+      const best = nearest(candidates, wanted(index), fits);
       if (!best) return undefined;
       centers.set(index, best);
       positions.add(coordToKey(best));
@@ -226,7 +228,7 @@ function placeFootprints(
   };
   const placed = new Map<number, IHexCoordinate>(centers);
   for (const index of keptSingles) {
-    const hex = preferred[index].position;
+    const hex = wanted(index);
     if (free(index, hex)) placed.set(index, take(index, hex));
   }
   for (const index of singles) {
@@ -234,7 +236,7 @@ function placeFootprints(
     const side = sideOf(index);
     const best = nearest(
       candidates,
-      preferred[index].position,
+      wanted(index),
       (hex) => hex.r * side > 0 && free(index, hex),
     );
     if (!best) throw new Error(NO_ROOM);

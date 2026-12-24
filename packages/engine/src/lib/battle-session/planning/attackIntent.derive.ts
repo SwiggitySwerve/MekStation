@@ -31,10 +31,10 @@ import type {
   IWeaponStatus,
   TokenUnitType,
 } from '@/types/gameplay';
+import type { FiringArc } from '@/types/gameplay';
 import type { TorsoTwistDirection } from '@/utils/gameplay/firingArc';
 
 import { selectPrimaryTargetId } from '@/lib/battle-session/planning/attackIntent';
-import { FiringArc } from '@/types/gameplay';
 import { secondaryTargetForPosition } from '@/utils/gameplay/attackTargets';
 import { fireModeHeat } from '@/utils/gameplay/autocannonModes';
 import {

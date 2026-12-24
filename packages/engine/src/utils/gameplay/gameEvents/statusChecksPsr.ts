@@ -5,11 +5,11 @@ import type {
 
 import {
   GameEventType,
-  IGameEvent,
-  IPSRResolvedPayload,
-  IPSRResolutionTarget,
-  IPSRTriggeredPayload,
-  PSRTrigger,
+  type IGameEvent,
+  type IPSRResolvedPayload,
+  type IPSRResolutionTarget,
+  type IPSRTriggeredPayload,
+  type PSRTrigger,
 } from '@/types/gameplay';
 import {
   buildPsrResolvedPayload,

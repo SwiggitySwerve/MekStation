@@ -1,8 +1,9 @@
+import type { IAmmunition } from '@/types/equipment/AmmunitionTypes';
+import type { IElectronics } from '@/types/equipment/ElectronicsTypes';
+import type { IMiscEquipment } from '@/types/equipment/MiscEquipmentTypes';
+import type { IWeapon } from '@/types/equipment/weapons/interfaces';
+
 import { readJsonFile } from '@/services/equipment/EquipmentFileReader';
-import { IAmmunition } from '@/types/equipment/AmmunitionTypes';
-import { IElectronics } from '@/types/equipment/ElectronicsTypes';
-import { IMiscEquipment } from '@/types/equipment/MiscEquipmentTypes';
-import { IWeapon } from '@/types/equipment/weapons/interfaces';
 import { logger } from '@/utils/logger';
 
 import type {

@@ -7,9 +7,9 @@ import {
   Facing,
   GameEventType,
   GameSide,
-  IGameState,
-  IRepresentedMinefieldState,
-  IUnitDestroyedPayload,
+  type IGameState,
+  type IRepresentedMinefieldState,
+  type IUnitDestroyedPayload,
   MovementType,
   PSRTrigger,
 } from '@/types/gameplay';

@@ -1,9 +1,8 @@
 /**
  * Replay Library page component.
  *
- * On mount, fetches `/api/replay-library` and renders the manifest
- * entries as a card grid. Each row shows shared fields (id, createdAt,
- * turns, winner, bvTotal) plus source-specific metadata.
+ * On mount, fetches `/api/replay-library` and renders one row per
+ * recorded battle, newest first.
  */
 
 import dynamic from 'next/dynamic';
@@ -12,6 +11,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 
 import type { IReplayManifestEntry } from '@/lib/replay-library/types';
 
+import { formatAuditTimestamp } from '@/components/audit/auditEventFormatters';
 import {
   ReplayBlockedHistoryPanel,
   type IReplayBlockedHistoryInfo,
@@ -20,18 +20,20 @@ import {
   IReplayLibraryListResponse,
   libraryTab,
   ReplayRow,
-  SOURCE_FILTERS,
+  replayTitle,
   SourceFilter,
+  sourceTabs,
 } from '@/components/replay-library/ReplayLibraryList';
 import {
   Button,
-  Card,
   EmptyState,
+  LoadingState,
+  Notice,
   PageError,
   PageLayout,
-  LoadingState,
+  TabPanel,
+  Tabs,
 } from '@/components/ui';
-import { AppIcon } from '@/components/ui/AppIcon';
 import { IGameEvent } from '@/types/gameplay';
 import { REPLAY_FIDELITY_READER_MAX_QUERY } from '@/types/gameplay/ReplayFidelityVersion';
 import { assertReadableBattleHistory } from '@/utils/gameplay/battleOpening';
@@ -83,7 +85,11 @@ function useReplayManifestEntries(): ReplayManifestState {
         }
         const data = (await res.json()) as IReplayLibraryListResponse;
         if (!cancelled) {
-          setEntries(data.entries);
+          setEntries(
+            [...data.entries].sort((a, b) =>
+              b.createdAt.localeCompare(a.createdAt),
+            ),
+          );
           setLoading(false);
         }
       } catch (err) {
@@ -244,26 +250,13 @@ function ReplayViewerLayout({
 }): React.ReactElement {
   return (
     <PageLayout
-      title="Replay Library"
-      subtitle={
-        viewer.blocked !== null
-          ? `Blocked replay ${viewer.entry.id} (${viewer.entry.replaySource})`
-          : `Watching ${viewer.entry.id} (${viewer.entry.replaySource})`
-      }
+      title={replayTitle(viewer.entry)}
+      subtitle={`Battle of ${formatAuditTimestamp(viewer.entry.createdAt)}`}
       maxWidth="wide"
+      onBack={onBackToList}
+      backLabel="Back to Library"
+      backTestId="back-to-library"
     >
-      <div className="mb-4">
-        <Button
-          variant="secondary"
-          size="sm"
-          onClick={onBackToList}
-          data-testid="back-to-library"
-        >
-          <AppIcon name="arrow-left" size="inline" />
-          Back to library
-        </Button>
-      </div>
-
       <ReplayViewerBody viewer={viewer} onBackToList={onBackToList} />
     </PageLayout>
   );
@@ -287,12 +280,9 @@ function ReplayViewerBody({
 
   if (viewer.error !== null) {
     return (
-      <Card data-testid="replay-viewer-error">
-        <p className="text-text-theme-primary mb-2 font-medium">
-          Failed to load replay
-        </p>
-        <p className="text-text-theme-secondary text-sm">{viewer.error}</p>
-      </Card>
+      <Notice title="Replay Not Available" data-testid="replay-viewer-error">
+        {viewer.error}
+      </Notice>
     );
   }
 
@@ -325,60 +315,38 @@ function ReplayLibraryListView({
   return (
     <PageLayout
       title="Replay Library"
-      subtitle="Browse swarm runs, quick games, and saved replays"
+      subtitle="Watch a finished battle again"
       maxWidth="wide"
     >
-      <ReplaySourceFilter
-        entries={entries}
-        filteredEntries={filteredEntries}
-        filter={filter}
-        onFilterChange={onFilterChange}
-      />
-
-      {filteredEntries.length === 0 ? (
-        <ReplayLibraryEmptyState
-          hasEntries={entries.length > 0}
-          onStartEncounter={onStartEncounter}
-          onStartQuickGame={onStartQuickGame}
+      <div data-testid="source-filter">
+        <Tabs
+          idBase="replay-library"
+          label="Kind of battle"
+          tabs={sourceTabs(entries)}
+          active={filter}
+          onChange={onFilterChange}
         />
-      ) : (
-        <ReplayLibraryGrid entries={filteredEntries} onWatch={onWatch} />
-      )}
+      </div>
+      <TabPanel idBase="replay-library" active={filter} className="py-4">
+        {filteredEntries.length === 0 ? (
+          <ReplayLibraryEmptyState
+            hasEntries={entries.length > 0}
+            onStartEncounter={onStartEncounter}
+            onStartQuickGame={onStartQuickGame}
+          />
+        ) : (
+          <ul>
+            {filteredEntries.map((entry, index) => (
+              <ReplayRow
+                key={`${entry.id}-${index}`}
+                entry={entry}
+                onWatch={onWatch}
+              />
+            ))}
+          </ul>
+        )}
+      </TabPanel>
     </PageLayout>
-  );
-}
-
-function ReplaySourceFilter({
-  entries,
-  filteredEntries,
-  filter,
-  onFilterChange,
-}: {
-  readonly entries: readonly IReplayManifestEntry[];
-  readonly filteredEntries: readonly IReplayManifestEntry[];
-  readonly filter: SourceFilter;
-  readonly onFilterChange: (filter: SourceFilter) => void;
-}): React.ReactElement {
-  return (
-    <Card className="mb-6">
-      <div className="flex flex-wrap gap-2" data-testid="source-filter">
-        {SOURCE_FILTERS.map(({ key, label }) => (
-          <Button
-            key={key}
-            variant={filter === key ? 'primary' : 'secondary'}
-            size="sm"
-            onClick={() => onFilterChange(key)}
-            data-testid={`source-filter-${key}`}
-          >
-            {label}
-          </Button>
-        ))}
-      </div>
-      <div className="text-text-theme-secondary mt-3 text-sm">
-        Showing {filteredEntries.length} of {entries.length} replay
-        {entries.length === 1 ? '' : 's'}
-      </div>
-    </Card>
   );
 }
 
@@ -394,11 +362,11 @@ function ReplayLibraryEmptyState({
   return (
     <EmptyState
       data-testid="replay-library-empty"
-      title={hasEntries ? 'No replays match this filter' : 'No replays yet'}
+      title={hasEntries ? 'No Battles of This Kind' : 'No Replays Yet'}
       message={
         hasEntries
-          ? 'Try a different source filter.'
-          : 'Finish a quick game or set up an encounter, and the resulting replay will show up here. Swarm CLI runs land here too.'
+          ? 'The other tabs have some.'
+          : 'Finish a quick game or an encounter, and you can watch it here.'
       }
       action={
         hasEntries ? undefined : (
@@ -421,22 +389,6 @@ function ReplayLibraryEmptyState({
         )
       }
     />
-  );
-}
-
-function ReplayLibraryGrid({
-  entries,
-  onWatch,
-}: {
-  readonly entries: readonly IReplayManifestEntry[];
-  readonly onWatch: (entry: IReplayManifestEntry) => void;
-}): React.ReactElement {
-  return (
-    <div className="grid grid-cols-1 gap-4 pb-12 md:grid-cols-2 lg:grid-cols-3">
-      {entries.map((entry, idx) => (
-        <ReplayRow key={`${entry.id}-${idx}`} entry={entry} onWatch={onWatch} />
-      ))}
-    </div>
   );
 }
 

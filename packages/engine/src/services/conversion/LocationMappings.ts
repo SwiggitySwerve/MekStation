@@ -5,11 +5,13 @@
  * Handles abbreviated formats (LA, RA) and full names (Left Arm, Right Arm).
  */
 
-import { IArmorAllocation } from '@/types/construction/ComponentInterfaces';
+import type { IArmorAllocation } from '@/types/construction/ComponentInterfaces';
+
 import {
   MechLocation,
   LOCATION_SLOT_COUNTS,
 } from '@/types/construction/CriticalSlotAllocation';
+import { itemAt } from '@/utils/indexed';
 
 // ============================================================================
 // LOCATION NAME MAPPINGS
@@ -458,8 +460,8 @@ export function parseCriticalSlots(
 
   // Handle combined format - all slots concatenated into one entry
   // The converter pads each location to 12 slots
-  if (entries.length === 1 && entries[0].slots.length > 12) {
-    const allSlots = entries[0].slots;
+  if (entries.length === 1 && itemAt(entries, 0).slots.length > 12) {
+    const allSlots = itemAt(entries, 0).slots;
     let offset = 0;
 
     // Split by padded slot count (12 per location)

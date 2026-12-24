@@ -21,11 +21,13 @@ import {
 import {
   CampaignPersonnelRole,
   getRoleCategory,
+  type RoleCategory,
 } from '@/types/campaign/enums/CampaignPersonnelRole';
 import {
   PersonnelMarketStyle,
   MarketExperienceLevel,
 } from '@/types/campaign/markets/marketTypes';
+import { itemAt } from '@/utils/indexed';
 
 // =============================================================================
 // Types
@@ -107,7 +109,7 @@ const SKILL_BY_EXPERIENCE: Record<MarketExperienceLevel, number> = {
 };
 
 /** Base hire cost by role category. */
-const BASE_COST: Record<string, number> = {
+const BASE_COST: Record<RoleCategory, number> = {
   combat: 50000,
   support: 30000,
   civilian: 15000,
@@ -139,10 +141,10 @@ export function calculateDailyRecruits(random: RandomFn): number {
 export function selectRandomRole(random: RandomFn): CampaignPersonnelRole {
   if (random() < 0.6) {
     const index = Math.floor(random() * COMBAT_ROLES.length);
-    return COMBAT_ROLES[index];
+    return itemAt(COMBAT_ROLES, index);
   }
   const index = Math.floor(random() * SUPPORT_ROLES.length);
-  return SUPPORT_ROLES[index];
+  return itemAt(SUPPORT_ROLES, index);
 }
 
 /** Selects experience level: GREEN=40%, REGULAR=35%, VETERAN=20%, ELITE=5%. */
@@ -189,7 +191,7 @@ export function generateRandomName(random: RandomFn): string {
 export function addDays(dateStr: string, days: number): string {
   const date = new Date(dateStr);
   date.setUTCDate(date.getUTCDate() + days);
-  return date.toISOString().split('T')[0];
+  return itemAt(date.toISOString().split('T'), 0);
 }
 
 // =============================================================================
@@ -213,7 +215,7 @@ export function generatePersonnelForDay(
   }
 
   const count = calculateDailyRecruits(random);
-  const currentDate = campaign.currentDate.toISOString().split('T')[0];
+  const currentDate = itemAt(campaign.currentDate.toISOString().split('T'), 0);
   const marketId = `pmo-${campaign.id}-${resolveCampaignSeed(campaign)}-${currentDate}`;
   const offers: IPersonnelMarketOffer[] = [];
 

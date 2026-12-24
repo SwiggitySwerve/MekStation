@@ -1,10 +1,11 @@
-import { ValidationCategory } from '@/types/validation/rules/ValidationRuleInterfaces';
+import type { ValidationCategory } from '@/types/validation/rules/ValidationRuleInterfaces';
+
 import {
-  IUnitValidationError,
-  IUnitValidationRuleDefinition,
-  IUnitValidationRuleResult,
-  IValidationErrorDetails,
-  UnitValidationSeverity,
+  type IUnitValidationError,
+  type IUnitValidationRuleDefinition,
+  type IUnitValidationRuleResult,
+  type IValidationErrorDetails,
+  type UnitValidationSeverity,
   createUnitValidationError,
   createUnitValidationRuleResult,
 } from '@/types/validation/UnitValidationInterfaces';

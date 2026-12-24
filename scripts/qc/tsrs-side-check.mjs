@@ -8,11 +8,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { stripVTControlCharacters } from 'node:util';
 
-export const PROJECTS = [
-  ['root', ['--noEmit', '--skipLibCheck']],
-  ['scripts', ['-p', 'scripts/tsconfig.json', '--noEmit']],
-  ['script tests', ['-p', 'scripts/tsconfig.test.json', '--noEmit']],
-];
+import { COMPILER, PROJECTS } from './typecheck.mjs';
+
 const BLOCK_LIMIT = 64 * 1024;
 const SUMMARY_LIMIT = 900 * 1024;
 // Every run of one check shares TOTAL_MS, version probes included, so hanging
@@ -151,7 +148,7 @@ export function fenced(text, limit = BLOCK_LIMIT) {
 
 const COMPILERS = [
   ['TS7', 'node_modules/typescript7/bin/tsc'],
-  ['tsrs', 'node_modules/tsrs/bin/tsrs'],
+  ['tsrs', COMPILER],
 ];
 
 // One cold compiler process, ended at `deadline` or after RUN_TIMEOUT_MS. The

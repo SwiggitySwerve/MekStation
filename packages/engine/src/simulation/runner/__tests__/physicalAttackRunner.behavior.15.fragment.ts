@@ -8,9 +8,9 @@ import {
   GameEventType,
   GamePhase,
   GameSide,
-  IGameState,
-  IMinefieldChangedPayload,
-  IRepresentedMinefieldState,
+  type IGameState,
+  type IMinefieldChangedPayload,
+  type IRepresentedMinefieldState,
   MovementType,
   PSRTrigger,
 } from '@/types/gameplay';

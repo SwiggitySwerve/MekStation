@@ -1,10 +1,10 @@
 import type { ICampaign } from '@/types/campaign/Campaign';
 
 import {
-  IDayProcessor,
-  IDayProcessorResult,
+  type IDayProcessor,
+  type IDayProcessorResult,
   DayPhase,
-  IDayEvent,
+  type IDayEvent,
   getDayPipeline,
   isFirstOfMonth,
 } from '../dayPipeline';

@@ -4,8 +4,9 @@
  */
 
 import {
-  IHexCoordinate,
-  ICubeCoordinate,
+  type IHexCoordinate,
+  type ICubeCoordinate,
+  type PerFacing,
   AXIAL_DIRECTION_DELTAS,
   Facing,
 } from '@/types/gameplay';
@@ -47,8 +48,8 @@ export function coordToKey(coord: IHexCoordinate): string {
  * Parse a coordinate key back to a coordinate.
  */
 export function keyToCoord(key: string): IHexCoordinate {
-  const [q, r] = key.split(',').map(Number);
-  return { q, r };
+  const parts = key.split(',');
+  return { q: Number(parts[0]), r: Number(parts[1]) };
 }
 
 // =============================================================================
@@ -132,8 +133,16 @@ export function hexNeighbor(
  * Get all six neighbors of a hex.
  * Returns neighbors in order: N, NE, SE, S, SW, NW (Facing 0-5)
  */
-export function hexNeighbors(coord: IHexCoordinate): readonly IHexCoordinate[] {
-  return AXIAL_DIRECTION_DELTAS.map((delta) => hexAdd(coord, delta));
+export function hexNeighbors(coord: IHexCoordinate): PerFacing<IHexCoordinate> {
+  const [n, ne, se, s, sw, nw] = AXIAL_DIRECTION_DELTAS;
+  return [
+    hexAdd(coord, n),
+    hexAdd(coord, ne),
+    hexAdd(coord, se),
+    hexAdd(coord, s),
+    hexAdd(coord, sw),
+    hexAdd(coord, nw),
+  ];
 }
 
 /**

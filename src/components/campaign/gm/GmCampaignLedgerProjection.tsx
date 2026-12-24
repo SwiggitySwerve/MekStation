@@ -1,8 +1,7 @@
 import React from 'react';
 
 import { LogSign } from '@/components/ui/Log';
-import { type LogKind, KindLogRow } from '@/components/ui/LogKind';
-import { withWholeCBills } from '@/types/campaign/Money';
+import { KindLogRow, KindSign, type LogKind } from '@/components/ui/LogKind';
 
 import type {
   GmLedgerRow,
@@ -87,7 +86,7 @@ export function LedgerProjection({
         <KindLogRow
           key={row.id}
           {...familyOf(row.publicEffect.family)}
-          text={withWholeCBills(row.publicEffect.summary)}
+          text={row.publicEffect.summary}
           result={
             row.status === 'approved' ? (
               <LogSign
@@ -95,6 +94,8 @@ export function LedgerProjection({
                 word="approved"
                 className="text-emerald-400"
               />
+            ) : row.status === 'manual' ? (
+              <KindSign kind="byHand" word="manual" />
             ) : (
               row.status
             )
@@ -123,7 +124,7 @@ export function GmLedgerProjection({
           <KindLogRow
             key={row.id}
             {...familyOf(row.publicEffect.family)}
-            text={withWholeCBills(row.publicEffect.summary)}
+            text={row.publicEffect.summary}
             detail={
               notes &&
               [

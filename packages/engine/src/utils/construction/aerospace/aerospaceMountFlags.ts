@@ -1,6 +1,8 @@
 /** Native converted rear marker; preserve the large-craft input guard.
  * MegaMek 48fcb2f64, AeroBVCalculator.java:152-158; BLK equipment mount flags.
  */
+
+import { itemAt } from '@/utils/indexed';
 export function isRearMountedAerospaceEquipment(
   id: string,
   isRearMounted?: boolean,
@@ -16,7 +18,9 @@ export function largeAerospaceMountToken(id: string): string {
 export function parseLargeAerospaceMount(
   raw: string,
 ): { id: string; quantity?: string; size?: number } | undefined {
-  const [id, kind, value, ...extra] = largeAerospaceMountToken(raw).split(':');
+  const parts = largeAerospaceMountToken(raw).split(':');
+  const id = itemAt(parts, 0);
+  const [, kind, value, ...extra] = parts;
   if (extra.length) return undefined;
   if (kind === 'size') {
     if (

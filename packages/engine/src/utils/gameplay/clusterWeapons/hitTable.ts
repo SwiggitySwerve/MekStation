@@ -1,3 +1,4 @@
+import { itemAt } from '@/utils/indexed';
 /**
  * Cluster Hit Table
  * Standard BattleTech cluster hit table (TotalWarfare/MegaMek canonical).
@@ -56,7 +57,7 @@ export const CLUSTER_HIT_TABLE: Readonly<
     Object.fromEntries(
       Object.entries(HITS_BY_RACK_SIZE).map(([size, hits]) => [
         Number(size),
-        hits[index],
+        itemAt(hits, index),
       ]),
     ),
   ]),
@@ -71,6 +72,8 @@ export const CLUSTER_SIZES = [
   23, 24, 25, 26, 27, 28, 29, 30, 40,
 ] as const;
 export type ClusterSize = (typeof CLUSTER_SIZES)[number];
+const DESCENDING_CLUSTER_SIZES: readonly ClusterSize[] =
+  CLUSTER_SIZES.toReversed();
 
 /**
  * Largest column an untabulated size may select. MegaMek resolves an untabulated
@@ -110,8 +113,7 @@ export function clusterParts(size: number): readonly ClusterSize[] {
     return [getNearestClusterSize(size)];
   const parts: ClusterSize[] = [];
   let remaining = size;
-  for (let i = CLUSTER_SIZES.length - 1; i >= 0 && remaining > 0; i--) {
-    const column = CLUSTER_SIZES[i];
+  for (const column of DESCENDING_CLUSTER_SIZES) {
     while (remaining >= column) {
       parts.push(column);
       remaining -= column;

@@ -27,10 +27,10 @@ import {
   acquisitionInventoryId,
 } from '../acquisition/shoppingList';
 import {
-  IDayProcessor,
-  IDayProcessorResult,
+  type IDayProcessor,
+  type IDayProcessorResult,
   DayPhase,
-  IDayEvent,
+  type IDayEvent,
   getDayPipeline,
 } from '../dayPipeline';
 

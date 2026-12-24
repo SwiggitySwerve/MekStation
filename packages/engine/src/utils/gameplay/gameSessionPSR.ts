@@ -7,6 +7,7 @@ import type {
 } from '@/types/gameplay';
 
 import { GameEventType, PSRTrigger } from '@/types/gameplay';
+import { entryAt, itemAt } from '@/utils/indexed';
 
 import { type DiceRoller } from './diceTypes';
 import {
@@ -27,7 +28,7 @@ export function checkAndQueueDamagePSRs(session: IGameSession): IGameSession {
   const unitIds = Object.keys(currentSession.currentState.units);
 
   for (const unitId of unitIds) {
-    const unitState = currentSession.currentState.units[unitId];
+    const unitState = entryAt(currentSession.currentState.units, unitId);
     if (unitState.destroyed) continue;
 
     const damagePSR = checkPhaseDamagePSR(unitState);
@@ -196,7 +197,7 @@ export function attemptStandUp(
     return appendUnitFall(currentSession, {
       unitId,
       pilotingTarget: tn,
-      d6Roller: () => diceRoller().dice[0],
+      d6Roller: () => itemAt(diceRoller().dice, 0),
       grid,
       reason: psr.reason,
       reasonCode: psr.reasonCode,

@@ -5,8 +5,7 @@ import type {
   IUnitGameState,
   MovementTravelMode,
 } from '@/types/gameplay';
-
-import { MovementType } from '@/types/gameplay';
+import type { MovementType } from '@/types/gameplay';
 
 import type {
   HullDownExitProjection,

@@ -12,9 +12,9 @@ import type { IGameCreatedPayload } from '@/types/gameplay';
 import { StandStillAIPlayer } from '@/simulation/ai/StandStillAIPlayer';
 import { GameEventType, GamePhase, GameSide } from '@/types/gameplay';
 
+import type { ISimulationConfig } from '../../core/types';
 import type { IHydratedUnitData } from '../UnitHydration';
 
-import { ISimulationConfig } from '../../core/types';
 import { SimulationRunner } from '../SimulationRunner';
 import {
   createInitialState,

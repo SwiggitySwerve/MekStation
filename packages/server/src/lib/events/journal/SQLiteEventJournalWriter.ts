@@ -12,6 +12,7 @@ import {
   ROOT_EVENT_BRANCH_ID,
 } from '@/lib/events/journal/EventJournalContract';
 import * as Schemas from '@/lib/events/journal/EventJournalSchemas';
+import { itemAt } from '@/utils/indexed';
 
 import { SQLiteEventHistoryBranchStore } from './SQLiteEventHistoryBranchStore';
 import {
@@ -270,7 +271,7 @@ export class SQLiteEventJournalWriter<TPayload = unknown> {
       previousDigest = eventDigest;
       return { ...envelope, eventDigest };
     });
-    const final = events[events.length - 1];
+    const final = itemAt(events, events.length - 1);
     const receipt: Journal.ICommandReceipt = {
       commandId: input.commandId,
       commandDigest,
@@ -279,7 +280,7 @@ export class SQLiteEventJournalWriter<TPayload = unknown> {
       streamId: input.streamId,
       branchId: input.expectedBranchId,
       eventCount: count,
-      firstStreamRevision: events[0].streamRevision,
+      firstStreamRevision: itemAt(events, 0).streamRevision,
       lastStreamRevision: final.streamRevision,
       firstCommitPosition: firstPosition,
       lastCommitPosition: final.commitPosition,

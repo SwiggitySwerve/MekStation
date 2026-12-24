@@ -168,12 +168,12 @@ function rosterBinding(
     );
   }
   const matches = campaignRoster.filter((unit) => unit.unitId === rosterUnitId);
-  if (matches.length !== 1) {
+  const [rosterUnit, duplicate] = matches;
+  if (!rosterUnit || duplicate) {
     throw new Error(
       `Roster unit '${rosterUnitId}' is not uniquely present in the linked campaign roster`,
     );
   }
-  const rosterUnit = matches[0];
   if (
     !rosterUnit.unitRef ||
     !sameNormalizedUnitIdentity(rosterUnit.unitRef, assignment.unitId)

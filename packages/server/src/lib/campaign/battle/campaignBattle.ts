@@ -53,6 +53,7 @@ import {
   hydrateGameSessionFromEvents,
   startGame,
 } from '@/utils/gameplay/gameSession';
+import { entryAt, itemAt } from '@/utils/indexed';
 
 export {
   saveCampaignBattle,
@@ -223,9 +224,10 @@ export function resolveCampaignAction(
     const side =
       action.kind === 'Concede'
         ? action.side
-        : session.currentState.units[
-            'unitId' in action ? action.unitId : action.attackerId
-          ].side;
+        : entryAt(
+            session.currentState.units,
+            'unitId' in action ? action.unitId : action.attackerId,
+          ).side;
     if (actor !== side)
       throw new CampaignActionRefused('A player cannot act for the opponent');
   }
@@ -296,7 +298,10 @@ export function resolveCampaignAction(
       throw new Error('Engine returned an unrelated event or sequence gap');
     next = appendEvent(next, recordedEvent(raw, session.createdAt));
   }
-  next = { ...next, updatedAt: next.events[next.events.length - 1].timestamp };
+  next = {
+    ...next,
+    updatedAt: itemAt(next.events, next.events.length - 1).timestamp,
+  };
   if (digestCommandPostState(next) !== decision.postStateDigest)
     throw new Error('Campaign decision diverges from recorded events');
   return {

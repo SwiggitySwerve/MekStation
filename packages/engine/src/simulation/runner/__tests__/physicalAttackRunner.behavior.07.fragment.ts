@@ -8,7 +8,7 @@ import {
   Facing,
   GameEventType,
   GameSide,
-  IPhysicalAttackDeclaredPayload,
+  type IPhysicalAttackDeclaredPayload,
   MovementType,
 } from '@/types/gameplay';
 

@@ -7,8 +7,8 @@
 import {
   Facing,
   FiringArc,
-  IUnitPosition,
-  IHexCoordinate,
+  type IUnitPosition,
+  type IHexCoordinate,
 } from '@/types/gameplay';
 
 import {

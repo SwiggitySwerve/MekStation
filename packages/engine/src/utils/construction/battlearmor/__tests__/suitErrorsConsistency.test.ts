@@ -1,3 +1,5 @@
+import type { BattleArmorWeightClass } from '@/types/unit/PersonnelInterfaces';
+
 import { BlkParserService } from '@/services/conversion/BlkParserService';
 import { createMockBlkDocument } from '@/services/units/handlers/__tests__/BattleArmorUnitHandler.test-helpers';
 import { createBattleArmorHandler } from '@/services/units/handlers/BattleArmorUnitHandler';
@@ -13,7 +15,6 @@ import {
   BA_WEIGHT_CLASS_LIMITS,
   type IBattleArmorUnit,
 } from '@/types/unit/BattleArmorInterfaces';
-import { BattleArmorWeightClass } from '@/types/unit/PersonnelInterfaces';
 import {
   measureBlkSourceMass,
   type IBlkSourceMass,

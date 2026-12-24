@@ -6,7 +6,7 @@ import type {
   IIndirectFireSpotterSelectedPayload,
 } from '@/types/gameplay/IndirectFireInterfaces';
 
-import { GameEventType, GamePhase, IGameEvent } from '@/types/gameplay';
+import { GameEventType, GamePhase, type IGameEvent } from '@/types/gameplay';
 
 import { createEventBase } from './base';
 

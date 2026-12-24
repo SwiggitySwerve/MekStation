@@ -5,7 +5,7 @@
 
 import type { IIdentifiable } from '@/types/core';
 
-import { Money } from './Money';
+import type { Money } from './Money';
 
 /**
  * Loan interface

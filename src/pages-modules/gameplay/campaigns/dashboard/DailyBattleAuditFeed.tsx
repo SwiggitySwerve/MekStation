@@ -40,6 +40,28 @@ const TOTALS: readonly (readonly [
 /** A match summary opens with its result, as `buildMatchRef` writes it. */
 const RESULT_KINDS = ['victory', 'defeat', 'draw'] as const;
 
+/** How a battle ended, in the words of `buildMatchRef`; the rest stays text. */
+const END_KINDS: Readonly<Record<string, LogKind>> = {
+  destruction: 'destroyed',
+  'objective met': 'objective',
+  withdrawal: 'withdrawal',
+  concede: 'concede',
+  'turn limit': 'timeUp',
+};
+
+/** "destruction (2 pilots)" with icons for its words. */
+function MatchEnd({ text }: { readonly text: string }): React.ReactElement {
+  const [, ended, count, pilots] =
+    /^(.+) \((\d+) (pilots?)\)$/.exec(text) ?? [];
+  if (!Object.hasOwn(END_KINDS, ended)) return <>{text}</>;
+  return (
+    <>
+      <KindSign kind={END_KINDS[ended]} word={ended} /> {count}{' '}
+      <KindSign kind="person" word={pilots} />
+    </>
+  );
+}
+
 export interface DailyBattleAuditFeedProps {
   /** Newest-first list of audit entries from the campaign ledger. */
   readonly entries: readonly IDailyBattleAuditEntry[];
@@ -101,9 +123,15 @@ export function DailyBattleAuditFeed({
                     className="text-accent hover:underline"
                     data-testid={`audit-match-link-${match.matchId}`}
                   >
-                    {kind
-                      ? match.summary.slice(LOG_KINDS[kind].word.length + 3)
-                      : match.summary}
+                    {kind ? (
+                      <MatchEnd
+                        text={match.summary.slice(
+                          LOG_KINDS[kind].word.length + 3,
+                        )}
+                      />
+                    ) : (
+                      match.summary
+                    )}
                   </Link>
                 }
                 title={match.summary}

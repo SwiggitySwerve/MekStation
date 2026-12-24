@@ -1,6 +1,6 @@
 /**
  * Quick Game Results Sub-Components
- * Extracted sections: ResultBanner, BattleSummary, UnitStatusRow, TimelineEventRow.
+ * Extracted sections: ResultBanner, BattleSummary, UnitStatusRow.
  */
 
 import type React from 'react';
@@ -24,7 +24,6 @@ import {
   ResultExplanationCard,
 } from './QuickGameResultExplanation';
 import { isWreckedCondition } from './quickGameResults.derived';
-import { EVENT_LABELS, PHASE_LABELS } from './quickGameResults.helpers';
 
 // =============================================================================
 // Result Banner
@@ -363,45 +362,6 @@ function ConditionBar({
           className={`h-full rounded-full ${barColor} transition-all`}
           style={{ width: `${remainingPercent}%` }}
         />
-      </div>
-    </div>
-  );
-}
-
-// =============================================================================
-// Timeline Event Row
-// =============================================================================
-
-export function TimelineEventRow({
-  event,
-  index,
-  actorName,
-}: {
-  event: {
-    type: string;
-    turn: number;
-    phase: GamePhase;
-    timestamp: string;
-  };
-  index: number;
-  actorName?: string;
-}): React.ReactElement {
-  const label =
-    EVENT_LABELS[event.type as keyof typeof EVENT_LABELS] ?? event.type;
-  const phaseLabel = PHASE_LABELS[event.phase];
-
-  return (
-    <div className="flex items-start gap-3 px-3 py-2 text-sm">
-      <span className="text-text-theme-muted w-8 flex-shrink-0 font-mono">
-        #{index + 1}
-      </span>
-      <div className="min-w-0 flex-1">
-        <span className="text-text-theme-primary">{label}</span>
-        {actorName && <span className="ml-2 text-cyan-400">{actorName}</span>}
-      </div>
-      <div className="text-text-theme-muted flex-shrink-0 text-right text-xs">
-        <p>Turn {event.turn}</p>
-        <p>{phaseLabel}</p>
       </div>
     </div>
   );

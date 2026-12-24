@@ -5,6 +5,7 @@ import {
   dfaMissFall,
   shovedUnitFall,
 } from '@/utils/gameplay/gameSessionPhysicalFalls';
+import { entryAt } from '@/utils/indexed';
 
 import type {
   PhysicalAttackResolutionOptions,
@@ -38,12 +39,15 @@ export function applyPhysicalFalls(
   },
 ): IGameState {
   const { d6Roller, grid, optionalRules, unitId } = options;
-  const fallen = (state: IGameState, id: string) => ({
-    unit: state.units[id],
-    piloting: state.units[id].piloting ?? DEFAULT_PILOTING,
-    optionalRules,
-    d6Roller,
-  });
+  const fallen = (state: IGameState, id: string) => {
+    const unit = entryAt(state.units, id);
+    return {
+      unit,
+      piloting: unit.piloting ?? DEFAULT_PILOTING,
+      optionalRules,
+      d6Roller,
+    };
+  };
   let currentState = options.state;
   for (const displacement of options.displacements) {
     if (!grid || !currentState.units[displacement.unitId]) continue;

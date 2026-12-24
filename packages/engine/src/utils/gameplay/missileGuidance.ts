@@ -1,6 +1,8 @@
 import type { IGameState, IINarcPodState } from '@/types/gameplay';
 import type { AmmoMunition } from '@/types/gameplay/AmmoTypes';
 
+import { entryAt } from '@/utils/indexed';
+
 import {
   getECMProtectedFlag,
   electronicWarfareFromUnits,
@@ -110,8 +112,8 @@ export function missileShotContext(
   toHitNumber: number,
   ammoBinId?: string,
 ): IMissileShotContext {
-  const attacker = state.units[attackerId];
-  const target = state.units[targetId];
+  const attacker = entryAt(state.units, attackerId);
+  const target = entryAt(state.units, targetId);
   const ew = electronicWarfareFromUnits(state.units);
   const targetEcmProtected = getECMProtectedFlag(
     attacker.position,

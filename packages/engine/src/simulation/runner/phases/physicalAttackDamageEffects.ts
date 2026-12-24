@@ -1,4 +1,5 @@
-import { IGameState } from '@/types/gameplay';
+import type { IGameState } from '@/types/gameplay';
+
 import { applyEvent } from '@/utils/gameplay/gameState';
 import {
   chargeAttackerHitArc,
@@ -18,6 +19,7 @@ import {
 import { rollRetractableBladeBreak } from '@/utils/gameplay/physicalAttacks/retractableBlade';
 import { hasWorkingSpikes } from '@/utils/gameplay/physicalAttacks/spikes';
 import { getWeakLegsCriticalLocations } from '@/utils/gameplay/quirkModifiers';
+import { entryAt } from '@/utils/indexed';
 
 import type { PhysicalAttackResolutionOptions } from './physicalAttackResolutionTypes';
 
@@ -166,7 +168,12 @@ function applyLancePierce(
   const location = result.hitLocation;
   if (
     location === undefined ||
-    !rollLancePierce(attackType, state.units[target.id], location, d6Roller)
+    !rollLancePierce(
+      attackType,
+      entryAt(state.units, target.id),
+      location,
+      d6Roller,
+    )
   ) {
     return state;
   }
@@ -191,7 +198,12 @@ function applyChainWhipSnare(
 ): IGameState {
   const { attackInput, d6Roller, result, state, target } = options;
   if (
-    !rollChainWhipSnare(attackInput, result, state.units[target.id], d6Roller)
+    !rollChainWhipSnare(
+      attackInput,
+      result,
+      entryAt(state.units, target.id),
+      d6Roller,
+    )
   ) {
     return state;
   }
@@ -321,7 +333,7 @@ function applyPushSpikes(options: PhysicalAttackResolutionOptions): IGameState {
     return state;
   }
   const { location } = rollMeleeHitLocation('punch', {
-    defender: unit,
+    defender: entryAt(state.units, target.id),
     turn: state.turn,
     d6Roller: options.d6Roller,
     arc: result.hitArc,

@@ -12,7 +12,8 @@ import {
   type UnitFamily,
 } from '@/types/unit/UnitIndex';
 
-import { IUnitIndexEntry } from '../core/types';
+import type { IUnitIndexEntry } from '../core/types';
+
 import { getCanonicalUnitService } from './CanonicalUnitService';
 import { customUnitApiService } from './CustomUnitApiService';
 import { getFamilyForUnitType } from './unitLoaderService/definitionTypes';

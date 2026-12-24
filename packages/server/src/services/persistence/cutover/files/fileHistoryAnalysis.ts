@@ -32,6 +32,7 @@ import {
 } from '@/services/vault/BundleService';
 import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
 import { deserializeEvent } from '@/utils/gameplay/gameEvents/serialization';
+import { itemAt } from '@/utils/indexed';
 
 import type { IInventoriedFile } from './fileCutoverInventory';
 
@@ -94,10 +95,11 @@ function indexLinks(files: readonly IInventoriedFile[]) {
       unknown
     >[];
     record.summary.linkedPaths.forEach((linked, index) => {
-      const seed = entries[index].seed;
+      const entry = itemAt(entries, index);
+      const seed = entry.seed;
       links.set(linked, {
         indexPath: record.path,
-        replaySource: String(entries[index].replaySource),
+        replaySource: String(entry.replaySource),
         entrySeed: typeof seed === 'number' ? seed : null,
       });
     });

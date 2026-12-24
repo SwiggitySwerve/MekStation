@@ -1,5 +1,6 @@
+import type { IHexGrid, IHex } from '@/types/gameplay/HexGridInterfaces';
+
 import { MovementType } from '@/types/gameplay';
-import { IHexGrid, IHex } from '@/types/gameplay/HexGridInterfaces';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 
 import {
@@ -11,8 +12,8 @@ import {
   resolveIndirectFire,
   resolveSemiGuidedLRM,
   resolveIndirectFireWithSemiGuided,
-  ISpotterCandidate,
-  IIndirectFireRequest,
+  type ISpotterCandidate,
+  type IIndirectFireRequest,
   ISemiGuidedContext,
 } from '../indirectFire';
 

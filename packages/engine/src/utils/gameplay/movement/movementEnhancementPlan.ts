@@ -131,8 +131,8 @@ export function planMovementEnhancementChecks(options: {
       ...(masc.armed ? [check('MASC', masc)] : []),
       ...(supercharger.armed ? [check('Supercharger', supercharger)] : []),
     ];
-    if (candidates.length < 2) return candidates;
     const [mascCheck, superchargerCheck] = candidates;
+    if (!mascCheck || !superchargerCheck) return candidates;
     return [
       mascCheck.targetNumber < superchargerCheck.targetNumber
         ? mascCheck

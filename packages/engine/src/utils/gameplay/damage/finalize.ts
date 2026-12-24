@@ -1,10 +1,10 @@
 import type { IComponentDamageState } from '@/types/gameplay/GameSessionInterfaces';
 
 import {
-  CombatLocation,
+  type CombatLocation,
   CriticalSeverity,
-  ICriticalHitResult,
-  IPilotDamageResult,
+  type ICriticalHitResult,
+  type IPilotDamageResult,
 } from '@/types/gameplay';
 
 import type {
@@ -12,6 +12,11 @@ import type {
   CriticalSlotManifest,
 } from '../criticalHitResolution/types';
 import type { D6Roller } from '../diceTypes';
+import type {
+  IPilotDamageResultWithState,
+  IResolveDamageResult,
+  IUnitDamageState,
+} from './types';
 
 import { resolveCriticalHits } from '../criticalHitResolution';
 import { ENGINE_DESTRUCTION_THRESHOLD } from '../criticalHitResolution/constants';
@@ -23,11 +28,6 @@ import { resolveNeuralFeedback } from './neuralFeedback';
 import { applyPilotDamage } from './pilot';
 import { armorNegatedHit } from './specialArmor';
 import { breakSpikes } from './spikeBreakage';
-import {
-  IPilotDamageResultWithState,
-  IResolveDamageResult,
-  IUnitDamageState,
-} from './types';
 
 /** TWDamageManager.java:1229-1230: either stops a head hit's pilot wound. */
 const DERMAL_ARMOR_PILOT_ABILITY_IDS = ['dermal_armor', 'dermal_camo_armor'];

@@ -68,11 +68,13 @@ export function battleCondition(
     limits.maxStructurePerLocation,
     state?.currentStructurePerLocation,
   );
-  const [lost, ...alsoLost] = Object.keys(structure).filter(
-    (place) =>
-      state?.destroyedLocations.includes(place) ||
-      (structure[place] === 0 && limits.maxStructurePerLocation[place] > 0),
-  );
+  const [lost, ...alsoLost] = Object.entries(limits.maxStructurePerLocation)
+    .filter(
+      ([place, max]) =>
+        state?.destroyedLocations.includes(place) ||
+        (structure[place] === 0 && max > 0),
+    )
+    .map(([place]) => place);
   const [hit, ...otherHits] = (state?.destroyedComponents ?? [])
     .flatMap((component) => component.hits ?? [])
     // An aircraft is hit in an arc, which has armor and no structure.

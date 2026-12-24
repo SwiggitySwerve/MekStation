@@ -5,10 +5,11 @@
  */
 
 import type { MechLocation } from '@/types/construction/CriticalSlotAllocation';
+import type { MechConfiguration } from '@/types/construction/MechConfigurationSystem';
 
 import { decodeNativeArmorType } from '@/services/conversion/BlkArmorCodes';
 import {
-  IArmorAllocation,
+  type IArmorAllocation,
   armorLocationsForConfiguration,
   getTotalAllocatedArmor,
 } from '@/types/construction/ArmorAllocation';
@@ -17,7 +18,6 @@ import {
   getLoaderArmorPointsPerTon,
   getUniformArmorMassType,
 } from '@/types/construction/ArmorType';
-import { MechConfiguration } from '@/types/construction/MechConfigurationSystem';
 import { calculateArmorWeight } from '@/utils/construction/armorCalculations/weight';
 import { ceilToHalfTon } from '@/utils/physical/weightUtils';
 

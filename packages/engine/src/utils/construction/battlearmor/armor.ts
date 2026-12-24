@@ -8,8 +8,8 @@
  */
 
 import {
-  BAArmorType,
-  BAWeightClass,
+  type BAArmorType,
+  type BAWeightClass,
   BA_ARMOR_TYPE_DATA,
   BA_VALIDATION_RULES,
   BA_WEIGHT_CLASS_LIMITS,

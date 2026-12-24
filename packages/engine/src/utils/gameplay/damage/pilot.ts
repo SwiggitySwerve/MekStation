@@ -1,4 +1,11 @@
+import { itemAt } from '@/utils/indexed';
+
 import type { D6Roller } from '../diceTypes';
+import type {
+  IPilotDamageResultWithState,
+  IUnitDamageState,
+  PilotDamageSource,
+} from './types';
 
 import { roll2d6 } from '../hitLocation';
 import { hasSPA } from '../spaModifiers';
@@ -8,11 +15,6 @@ import {
   resolveEdgeBattleMechTrigger,
 } from '../spaModifiers';
 import { PILOT_DEATH_WOUND_THRESHOLD } from './constants';
-import {
-  IPilotDamageResultWithState,
-  IUnitDamageState,
-  PilotDamageSource,
-} from './types';
 
 /** Either trigger rerolls a knock-out, once per hit (RulesPilot.java:108-109). */
 const PILOT_KO_EDGE_TRIGGERS = ['edge_when_ko', 'edge_when_aero_ko'] as const;
@@ -53,7 +55,7 @@ const CONSCIOUSNESS_TARGETS = [3, 5, 7, 10, 11] as const;
  */
 export function consciousnessTargetForHits(totalHits: number): number {
   const index = Math.min(totalHits, CONSCIOUSNESS_TARGETS.length) - 1;
-  return CONSCIOUSNESS_TARGETS[Math.max(0, index)];
+  return itemAt(CONSCIOUSNESS_TARGETS, Math.max(0, index));
 }
 
 function getConsciousnessTarget(

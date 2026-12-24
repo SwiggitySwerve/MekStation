@@ -1,6 +1,10 @@
 import type { ILegAttackResolvedPayload } from '@/types/gameplay';
 
-import { GameEventType, GamePhase, IGameEvent } from '@/types/gameplay';
+import {
+  GameEventType,
+  type GamePhase,
+  type IGameEvent,
+} from '@/types/gameplay';
 
 import {
   createBattleArmorEventBase as createBattleArmorLegEventBase,

@@ -17,6 +17,7 @@ import {
 } from '@/services/conversion/MTFVocabulary';
 import { isClanSourceChassis } from '@/services/units/handlers/unitHandlerShared';
 import { getFixedLimbSlotNames } from '@/utils/construction/slotOperations/topology';
+import { itemAt } from '@/utils/indexed';
 import {
   evaluateMtfFailedEquipment,
   unarmoredMtfCriticalSlotToken,
@@ -81,7 +82,7 @@ function deriveTechContext(
   if (mtfSource?.text) {
     const match = /^techbase\s*:(.*)$/im.exec(mtfSource.text);
     if (match) {
-      const value = match[1].trim();
+      const value = itemAt(match, 1).trim();
       return {
         isClan: isClanSourceChassis(value),
         isMixedTech: /\bmixed\b/i.test(value),

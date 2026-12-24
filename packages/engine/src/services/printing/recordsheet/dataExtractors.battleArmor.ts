@@ -4,7 +4,7 @@
  * Produces `IBattleArmorRecordSheetData` from a BattleArmor unit configuration.
  */
 
-import {
+import type {
   IBattleArmorRecordSheetData,
   IBattleArmorTrooper,
   IRecordSheetSPAEntry,

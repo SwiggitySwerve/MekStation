@@ -2,12 +2,15 @@
  * PSR modifier calculation.
  */
 
-import { hasRepresentedActiveEI } from '@/lib/spa/neuralInterface';
-import {
+import type {
   IComponentDamageState,
   IPendingPSR,
-  type IUnitGameState,
+  IUnitGameState,
 } from '@/types/gameplay';
+
+import { hasRepresentedActiveEI } from '@/lib/spa/neuralInterface';
+
+import type { weatherPilotingModifiers } from './weatherModifiers';
 
 import {
   type RepresentedGyroType,
@@ -28,8 +31,7 @@ import {
 import { cockpitPilotingModifiers } from './cockpitModifier';
 import { reactorShutdownPSRModifier } from './environmentFactories';
 import { legPilotingModifiers } from './legModifiers';
-import { IPSRModifier, PSRTrigger } from './types';
-import { type weatherPilotingModifiers } from './weatherModifiers';
+import { type IPSRModifier, PSRTrigger } from './types';
 
 export interface IPSRResolutionOptions extends Pick<
   IUnitGameState,

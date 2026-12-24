@@ -1,20 +1,20 @@
 import type { IPSRTriggerTarget } from '@/types/gameplay/GameSessionStateTypes';
+import type { D6Roller } from '@/utils/gameplay/hitLocation';
 
 import {
   GameEventType,
   GamePhase,
   GameSide,
-  IGameEvent,
+  type IGameEvent,
   type IGameState,
   type IAttackResolvedPayload,
   type IPSRTriggeredPayload,
   type IUnitDestroyedPayload,
-  ReplaySource,
+  type ReplaySource,
 } from '@/types/gameplay';
-import { D6Roller } from '@/utils/gameplay/hitLocation';
 import { projectPsrTriggerTarget } from '@/utils/gameplay/pilotingSkillRolls/eventTargets';
 
-import { SeededRandom } from '../../core/SeededRandom';
+import type { SeededRandom } from '../../core/SeededRandom';
 
 export function createD6Roller(random: SeededRandom): D6Roller {
   return () => Math.floor(random.next() * 6) + 1;

@@ -5,6 +5,8 @@
 
 import type { IPendingPSR } from '@/types/gameplay';
 
+import { itemAt } from '@/utils/indexed';
+
 import { PSRTrigger } from './types';
 
 const MASC_SUPERCHARGER_FAILURE_TARGET_NUMBERS = [
@@ -68,7 +70,7 @@ export function getMASCOrSuperchargerFailureTargetNumber(
       ? Math.max(0, Math.trunc(previousTurnsUsed))
       : 0;
   const index = Math.min(sanitizedTurns, targetNumbers.length - 1);
-  return targetNumbers[index];
+  return itemAt(targetNumbers, index);
 }
 
 /**

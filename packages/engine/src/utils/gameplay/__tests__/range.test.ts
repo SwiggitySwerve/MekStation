@@ -18,7 +18,7 @@ import {
   isAdjacent,
   getCoordinatesAtRange,
   getCoordinatesInRange,
-  IWeaponRangeProfile,
+  type IWeaponRangeProfile,
 } from '@/utils/gameplay/range';
 
 describe('range', () => {

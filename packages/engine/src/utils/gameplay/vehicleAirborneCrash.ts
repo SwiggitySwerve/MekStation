@@ -16,6 +16,7 @@ import type { ITerrainFeature } from '@/types/gameplay/TerrainTypes';
 import { VTOLLocation } from '@/types/construction/UnitLocation';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
+import { itemAt } from '@/utils/indexed';
 
 import { type D6Roller } from './diceTypes';
 import { computeEffectiveMP, steeringPenalty } from './motiveDamage';
@@ -192,7 +193,7 @@ function crash(
   ) {
     fallen = flight.strike(
       fallen,
-      FALL_SIDE[turned],
+      itemAt(FALL_SIDE, turned),
       Math.min(5, left),
       rerollRotor,
     );

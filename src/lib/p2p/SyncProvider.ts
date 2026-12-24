@@ -15,7 +15,6 @@ import { logger } from '@/utils/logger';
 import {
   ISyncRoom,
   ISyncRoomOptions,
-  ConnectionState,
   P2P_CONFIG,
   type SyncEvent,
   type SyncEventListener,
@@ -132,13 +131,6 @@ const closedRooms = new WeakSet<ISyncRoom>();
  */
 export function getActiveRoom(): ISyncRoom | null {
   return activeRoom;
-}
-
-/**
- * Check if there's an active sync room.
- */
-export function hasActiveRoom(): boolean {
-  return activeRoom !== null;
 }
 
 // =============================================================================
@@ -347,21 +339,6 @@ export function leaveCurrentRoom(): void {
 // =============================================================================
 
 /**
- * Get the current connection state.
- */
-export function getConnectionState(): ConnectionState {
-  if (!activeRoom) {
-    return ConnectionState.Disconnected;
-  }
-
-  if (activeRoom.webrtcProvider.connected) {
-    return ConnectionState.Connected;
-  }
-
-  return ConnectionState.Connecting;
-}
-
-/**
  * Get the number of connected peers.
  */
 export function getConnectedPeerCount(): number {
@@ -400,30 +377,9 @@ export function setLocalAwareness(state: Record<string, unknown>): void {
   activeRoom.webrtcProvider.awareness.setLocalStateField('user', state);
 }
 
-/**
- * Get awareness states of all connected peers.
- */
-export function getAllAwarenessStates(): Map<number, Record<string, unknown>> {
-  if (!activeRoom) {
-    return new Map();
-  }
-
-  return activeRoom.webrtcProvider.awareness.getStates() as Map<
-    number,
-    Record<string, unknown>
-  >;
-}
-
 // =============================================================================
 // Document Access
 // =============================================================================
-
-/**
- * Get the Yjs document for the active room.
- */
-export function getYDoc(): Y.Doc | null {
-  return activeRoom?.doc ?? null;
-}
 
 /**
  * Get or create a Y.Map for storing synced data.

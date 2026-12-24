@@ -8,7 +8,7 @@
  * record (audit 2026-06-09 W5.2).
  */
 
-import Database from 'better-sqlite3';
+import type Database from 'better-sqlite3';
 
 import { ACTION_AUDIT_MIGRATION } from './SQLiteService.actionAudit.migration';
 import { ACTION_AUDIT_SESSION_IDENTITY_MIGRATION } from './SQLiteService.actionAuditSessionIdentity.migration';

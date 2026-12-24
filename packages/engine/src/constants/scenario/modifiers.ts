@@ -27,8 +27,6 @@ export {
 export {
   BATTLE_MODIFIERS,
   getModifierById,
-  getModifiersByEffect,
-  getModifiersByTag,
   getModifiersForScenarioType,
   getModifiersForBiome,
   isModifierApplied,

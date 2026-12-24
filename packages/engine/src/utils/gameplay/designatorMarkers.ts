@@ -241,8 +241,10 @@ export function podAttachLocation(
   rolled: string,
 ): string {
   let location = rolled.replace(/_rear$/, '');
-  while (destroyedLocations.includes(location) && INWARD[location]) {
-    location = INWARD[location];
+  let inward = INWARD[location];
+  while (destroyedLocations.includes(location) && inward) {
+    location = inward;
+    inward = INWARD[location];
   }
   return location;
 }

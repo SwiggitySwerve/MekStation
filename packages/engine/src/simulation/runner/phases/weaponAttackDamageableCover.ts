@@ -3,9 +3,9 @@ import type { ILOSDamageableCoverProvider } from '@/utils/gameplay/lineOfSight';
 import {
   GameEventType,
   GamePhase,
-  IGameEvent,
-  IGameState,
-  IHexGrid,
+  type IGameEvent,
+  type IGameState,
+  type IHexGrid,
 } from '@/types/gameplay';
 import { computeDamageableCoverTerrainChange } from '@/utils/gameplay/damageableCover';
 import { applyTerrainChanged } from '@/utils/gameplay/gameState/terrainReducer';

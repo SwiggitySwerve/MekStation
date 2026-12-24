@@ -1,14 +1,15 @@
-import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution/types';
-
-import {
-  type IEnvironmentalConditions,
+import type {
+  IEnvironmentalConditions,
   IGameEvent,
   IGameState,
   IHexGrid,
 } from '@/types/gameplay';
+import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution/types';
+
 import { workingMachineGunArray } from '@/utils/gameplay/machineGunArrays';
 import { loadedWeapon } from '@/utils/gameplay/mmlRounds';
 import { requestedWeaponFireMode } from '@/utils/gameplay/weaponAttackBuilder';
+import { entryAt } from '@/utils/indexed';
 
 import type { IAttackEvent } from '../../ai/AIPlayerEvents';
 import type { IWeapon } from '../../ai/types';
@@ -124,9 +125,10 @@ export function declareWeaponAttackMount(options: {
     targetId = nemesisRedirectTargetId;
   }
 
-  const attackerNow = options.currentState.units[options.unitId];
+  const attackerNow = entryAt(options.currentState.units, options.unitId);
   const targetNow = options.currentState.units[targetId];
-  if (isUnavailableWeaponAttackTarget(targetNow)) return undefined;
+  if (!targetNow || isUnavailableWeaponAttackTarget(targetNow))
+    return undefined;
 
   const weaponRoster = resolveRunnerWeaponRoster(
     options.hydratedWeapons && options.hydratedWeapons.length > 0

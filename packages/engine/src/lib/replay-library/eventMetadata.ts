@@ -1,5 +1,7 @@
 import type { IGameCreatedPayload, IGameEvent } from '@/types/gameplay';
 
+import { itemAt } from '@/utils/indexed';
+
 export function isReplayBvTotal(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0;
 }
@@ -12,7 +14,7 @@ function record(value: unknown): Record<string, unknown> | undefined {
 
 export function replayTurnCount(events: readonly IGameEvent[]): number {
   for (let i = events.length - 1; i >= 0; i--) {
-    const event = events[i];
+    const event = itemAt(events, i);
     const turns = record(event.payload)?.turns;
     if (
       event.type === 'game_ended' &&

@@ -24,7 +24,10 @@ import {
   LOCATION_SLOT_COUNTS,
   MechLocation,
 } from '@/types/construction/CriticalSlotAllocation';
-import { GyroType, getGyroDefinition } from '@/types/construction/GyroType';
+import {
+  type GyroType,
+  getGyroDefinition,
+} from '@/types/construction/GyroType';
 import { getSlotParts } from '@/utils/construction/slotOperations/parts';
 import { syncFrankenStructureToChassis } from '@/utils/construction/structureCalculations';
 

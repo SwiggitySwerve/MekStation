@@ -1,11 +1,11 @@
-import type { ILOSDamageableCoverProvider } from '@/utils/gameplay/lineOfSight';
-
-import {
+import type {
   IGameEvent,
   IGameState,
   IHexGrid,
-  type CombatLocation,
+  CombatLocation,
 } from '@/types/gameplay';
+import type { ILOSDamageableCoverProvider } from '@/utils/gameplay/lineOfSight';
+
 import {
   designatorMarkerPayload,
   isINarcBeaconWeapon,
@@ -17,6 +17,7 @@ import {
 import { applyDesignatorMarkerApplied } from '@/utils/gameplay/gameState/statusReplay';
 import { isLegLocation } from '@/utils/gameplay/hitLocation';
 import { resolveLowProfileGlancingHit } from '@/utils/gameplay/quirkModifiers';
+import { entryAt } from '@/utils/indexed';
 
 import type { IWeapon } from '../../ai/types';
 
@@ -219,7 +220,7 @@ function resolveDesignatorMarkerHit(
     ammo: options.ammoWeaponType,
     teamId: options.currentState.units[options.unitId]?.side,
     location: podAttachLocation(
-      options.currentState.units[targetId].destroyedLocations,
+      entryAt(options.currentState.units, targetId).destroyedLocations,
       options.location,
     ),
     turn: options.currentState.turn,

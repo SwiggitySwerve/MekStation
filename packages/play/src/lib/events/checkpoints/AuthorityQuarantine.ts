@@ -72,12 +72,14 @@ const frozen = (
 function findSequenceGap(
   events: readonly IAuthorityEventIntegrity[],
 ): IAuthorityCorruption | null {
-  for (let index = 1; index < events.length; index += 1) {
-    const expected = events[index - 1].revision + 1;
-    if (events[index].revision === expected) continue;
-    return frozen('sequence-gap', [
-      `revision ${expected} expected, found ${events[index].revision}`,
-    ]);
+  let previous: IAuthorityEventIntegrity | undefined;
+  for (const event of events) {
+    if (previous && event.revision !== previous.revision + 1) {
+      return frozen('sequence-gap', [
+        `revision ${previous.revision + 1} expected, found ${event.revision}`,
+      ]);
+    }
+    previous = event;
   }
   return null;
 }
@@ -91,20 +93,20 @@ function findDigestCorruption(
   events: readonly IAuthorityEventIntegrity[],
 ): IAuthorityCorruption | null {
   if (!events.some((event) => event.digest !== null)) return null;
-  for (let index = 0; index < events.length; index += 1) {
-    const event = events[index];
+  let previous: IAuthorityEventIntegrity | undefined;
+  for (const event of events) {
     if (event.digest === null) {
       return frozen('missing-digest', [
         `revision ${event.revision} carries no digest in a digested history`,
       ]);
     }
-    const expected =
-      index === 0 ? event.previousDigest : events[index - 1].digest;
+    const expected = previous ? previous.digest : event.previousDigest;
     if (event.previousDigest !== expected) {
       return frozen('broken-lineage', [
         `revision ${event.revision} chains from ${event.previousDigest ?? 'nothing'}, not ${expected ?? 'nothing'}`,
       ]);
     }
+    previous = event;
   }
   return null;
 }

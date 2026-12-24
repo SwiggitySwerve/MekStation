@@ -3,17 +3,17 @@ import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolutio
 import {
   GamePhase,
   type IEnvironmentalConditions,
-  IGameEvent,
-  IGameState,
-  IHexGrid,
+  type IGameEvent,
+  type IGameState,
+  type IHexGrid,
 } from '@/types/gameplay';
 
 import type { IAIPlayer } from '../../ai/IAIPlayer';
 import type { IWeapon } from '../../ai/types';
+import type { SeededRandom } from '../../core/SeededRandom';
+import type { InvariantRunner } from '../../invariants/InvariantRunner';
+import type { IViolation } from '../../invariants/types';
 
-import { SeededRandom } from '../../core/SeededRandom';
-import { InvariantRunner } from '../../invariants/InvariantRunner';
-import { IViolation } from '../../invariants/types';
 import { toAIUnitState } from '../SimulationRunnerSupport';
 import { createD6Roller, resetPhaseDamage } from './utils';
 import { assignRunnerAMS } from './weaponAttackAMS';

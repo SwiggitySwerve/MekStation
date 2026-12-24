@@ -16,10 +16,10 @@ import type {
 import {
   GameEventType as Event,
   GamePhase as Phase,
-  GameSide as Side,
+  type GameSide as Side,
   GameStatus,
   LockState,
-  MovementType as Move,
+  type MovementType as Move,
   type IGameEvent,
   type IGameSession,
   type IPhaseChangedPayload,

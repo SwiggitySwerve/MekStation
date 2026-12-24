@@ -9,8 +9,9 @@
  */
 import type { StateCreator, StoreApi, StoreMutatorIdentifier } from 'zustand';
 
+import type { IEquipmentItem } from '@/types/equipment';
+
 import { resolveCatalogMountedEquipment } from '@/services/equipment/catalogMountedEquipment';
-import { IEquipmentItem } from '@/types/equipment';
 import { deriveVehicleCrew } from '@/utils/construction/vehicle/crew';
 
 import type { VehicleState } from './vehicleState';

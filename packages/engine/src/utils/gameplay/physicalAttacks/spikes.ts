@@ -111,8 +111,9 @@ export function spikedBlow(options: {
   if (!from || workingSpikeSlots(options.wearer, location).length === 0) {
     return { damage: options.damage, retaliation: [] };
   }
+  const [striking] = from;
   const guarded =
-    from.length === 0 || workingSpikeSlots(options.striker, from[0]).length > 0;
+    !striking || workingSpikeSlots(options.striker, striking).length > 0;
   return {
     damage: Math.max(1, options.damage - 4),
     retaliation: guarded

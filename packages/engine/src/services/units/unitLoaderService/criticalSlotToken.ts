@@ -1,6 +1,7 @@
 /** Parse a single recorded critical slot without initializing the equipment catalog.
  */
 import { parseEquipmentSizeNumber } from '@/utils/equipment/equipmentSize';
+import { itemAt } from '@/utils/indexed';
 
 export interface ICriticalSlotTokenParameters {
   /** Native :SIZE: value; invalid values retain their raw evidence. */
@@ -88,7 +89,7 @@ export function parseCriticalSlotToken(token: string): {
             legacySize: {
               raw: legacy[0],
               value: Number(legacy[1]),
-              unit: legacy[2].toLowerCase(),
+              unit: itemAt(legacy, 2).toLowerCase(),
             },
           }
         : {}),

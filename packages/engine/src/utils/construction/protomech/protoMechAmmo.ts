@@ -9,6 +9,8 @@
  * Java's kgPerShot is not 1000 / shotsPerTon (ProtoMech LRM-3 is 24.99 kg).
  * Names without such a record keep the ton-bin lookup.
  */
+import { itemAt } from '@/utils/indexed';
+
 import registryAmmo from '../../../../../../public/data/equipment/official/ammunition/java-registry.json';
 import { getNativeAmmoBVGroup } from '../battleValueAmmo';
 import { normalizeEquipmentId } from '../equipmentBVResolver';
@@ -57,7 +59,7 @@ export function resolveProtoAmmoBV(
   | { battleValue: number; weaponType: string; readonly nativeGroup: string }
   | undefined {
   const match = /^(.*?)\s*\((\d+)\)$/.exec(equipmentId.trim());
-  const ammo = match ? getProtoAmmo(match[1]) : undefined;
+  const ammo = match ? getProtoAmmo(itemAt(match, 1)) : undefined;
   if (!match || !ammo) return undefined;
   const weapon = weaponIds.find(
     (id) => getNativeAmmoBVGroup(id) === ammo.group,

@@ -25,7 +25,7 @@ import {
 
 import {
   getShareLinkRepository,
-  ShareLinkRepository,
+  type ShareLinkRepository,
 } from './ShareLinkRepository';
 
 // =============================================================================
@@ -171,15 +171,17 @@ export class ShareLinkService {
    */
   readonly extractToken = (url: string): string | null => {
     // Try custom protocol: mekstation://share/TOKEN
-    const customMatch = url.match(/mekstation:\/\/share\/([A-Za-z0-9_-]+)/);
-    if (customMatch) {
-      return customMatch[1];
+    const customToken = url.match(
+      /mekstation:\/\/share\/([A-Za-z0-9_-]+)/,
+    )?.[1];
+    if (customToken) {
+      return customToken;
     }
 
     // Try web URL: /share/TOKEN or https://example.com/share/TOKEN
-    const webMatch = url.match(/\/share\/([A-Za-z0-9_-]+)/);
-    if (webMatch) {
-      return webMatch[1];
+    const webToken = url.match(/\/share\/([A-Za-z0-9_-]+)/)?.[1];
+    if (webToken) {
+      return webToken;
     }
 
     // Try bare token

@@ -7,8 +7,9 @@
  * @module services/equipment/aliases/ammunition
  */
 
+import type { IAmmunition } from '@/types/equipment/AmmunitionTypes';
+
 import { TechBase } from '@/types/enums/TechBase';
-import { IAmmunition } from '@/types/equipment/AmmunitionTypes';
 
 /**
  * Add aliases for ammunition

@@ -4,7 +4,7 @@ import type { IMovementInvalidPayload } from '@/types/gameplay/GameSessionMoveme
 
 import { getHeatMovementPenalty } from '@/constants/heat';
 import {
-  Facing,
+  type Facing,
   MovementType,
   type IHexCoordinate,
   type IMovementCapability,

@@ -52,7 +52,6 @@ const TopBar: React.FC = () => {
       href: '/customizer',
       icon: <AppIcon name="customizer" />,
       label: 'Customizer',
-      prefetch: false,
     },
     { href: '/compare', icon: <AppIcon name="compare" />, label: 'Compare' },
   ];
@@ -117,6 +116,7 @@ const TopBar: React.FC = () => {
         <div className="flex h-full items-center px-4">
           {/* Left: Logo + Brand */}
           <Link
+            prefetch={false}
             href="/"
             className="focus-visible:outline-accent flex min-h-[44px] shrink-0 items-center transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2"
           >
@@ -233,6 +233,7 @@ const TopBar: React.FC = () => {
             {/* Desktop/Tablet: Settings and GitHub */}
             <div className="hidden items-center gap-1 md:flex">
               <Link
+                prefetch={false}
                 href="/settings"
                 className={`rounded-lg p-2 transition-colors duration-150 ${
                   isPathActive('/settings')

@@ -8,13 +8,12 @@
  * range without entering the consequence path.
  */
 
-import type { ICampaignEvent } from '@/types/campaign/CampaignSync';
-
-import {
-  type CampaignCombatOutcomeInboxResult,
-  type ICampaignCombatOutcomeReceipt,
+import type {
+  CampaignCombatOutcomeInboxResult,
+  ICampaignCombatOutcomeReceipt,
 } from '@/lib/campaign/sync/ICampaignEventStore';
-import { SQLiteEventJournalWriter } from '@/lib/events/journal/SQLiteEventJournalWriter';
+import type { SQLiteEventJournalWriter } from '@/lib/events/journal/SQLiteEventJournalWriter';
+import type { ICampaignEvent } from '@/types/campaign/CampaignSync';
 
 import {
   toJournalBatch,

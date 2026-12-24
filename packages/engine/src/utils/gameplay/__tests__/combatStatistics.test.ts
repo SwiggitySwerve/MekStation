@@ -2,7 +2,7 @@
  * Tests for Combat Statistics Projection Functions
  */
 
-import { IGameEvent, GameEventType, GamePhase } from '@/types/gameplay';
+import { type IGameEvent, GameEventType, GamePhase } from '@/types/gameplay';
 
 import {
   DamageCreditBasis,

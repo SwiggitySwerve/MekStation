@@ -228,11 +228,13 @@ function addCommittedPoints(
     const points = ticket.pointsToRestore ?? 0;
     // The builder treats a missing current value as full, so there is
     // no deficit to offset there.
-    if (key === null || points <= 0 || current[key] == null) continue;
+    if (key === null || points <= 0) continue;
+    const held = (next ?? current)[key];
+    if (held == null) continue;
     const max = maxValues[key];
     if (max === undefined) continue;
     next ??= { ...current };
-    next[key] = Math.min(max, next[key] + points);
+    next[key] = Math.min(max, held + points);
   }
   return next ?? current;
 }

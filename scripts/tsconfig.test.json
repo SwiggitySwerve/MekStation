@@ -6,7 +6,6 @@
   "include": [
     "**/__tests__/**/*.ts",
     "**/*.test.ts",
-    "../src/services/printing/svg-pathdata.d.ts",
     "../e2e/types/window.d.ts"
   ],
   "exclude": ["node_modules", "miniatures/**"]

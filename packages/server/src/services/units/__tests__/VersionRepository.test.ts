@@ -17,7 +17,7 @@ import {
 } from '@/services/units/UnitRepository';
 // Jest is the testing framework used in this project
 import {
-  VersionRepository,
+  type VersionRepository,
   getVersionRepository,
   resetVersionRepository,
 } from '@/services/units/VersionRepository';
